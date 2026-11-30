@@ -1,0 +1,76 @@
+.title-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+}
+
+.game-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  font-weight: normal;
+  line-height: 0.9;
+  text-transform: uppercase;
+  text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.7);
+
+  .retro {
+    color: var(--color-accent);
+    font-size: 48px;
+    letter-spacing: 12px;
+  }
+
+  .kart {
+    color: var(--color-primary);
+    font-size: 96px;
+
+    @media (max-width: 600px) {
+      font-size: 64px;
+    }
+  }
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.menu-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-decoration: none;
+
+  .menu-label {
+    font-size: 32px;
+  }
+
+  .menu-description {
+    color: var(--color-muted);
+    font-size: 16px;
+    text-transform: none;
+  }
+
+  &.soon {
+    opacity: 0.6;
+  }
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  color: var(--color-muted);
+  font-size: 18px;
+
+  b {
+    color: var(--color-text);
+    font-weight: normal;
+  }
+}

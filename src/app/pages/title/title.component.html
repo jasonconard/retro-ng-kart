@@ -1,0 +1,30 @@
+<div class="page">
+  <div class="page-content title-content">
+    <h1 class="game-title">
+      <span class="retro">Retro</span>
+      <span class="kart">NG Kart</span>
+    </h1>
+
+    <nav class="menu">
+      @for (entry of entries; track entry.label) {
+        <a
+          #menuButton
+          class="retro-btn menu-entry"
+          [class.soon]="entry.soon"
+          [routerLink]="entry.link"
+        >
+          <span class="menu-label">{{ entry.label }}</span>
+          <span class="menu-description">
+            {{ entry.soon ? "Bientôt" : entry.description }}
+          </span>
+        </a>
+      }
+    </nav>
+
+    <div class="controls">
+      <span><b>↑ ↓</b> accélérer / freiner</span>
+      <span><b>← →</b> tourner</span>
+      <span><b>D</b> sauter / déraper</span>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,7 @@
+@if (stick(); as stick) {
+  <div class="stick-circle" [style]="contentStyle()">
+    @if (stick.current) {
+      <div class="stick-current" [style]="currentStyle()"></div>
+    }
+  </div>
+}

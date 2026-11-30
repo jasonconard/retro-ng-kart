@@ -1,0 +1,83 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from "@angular/core";
+import { NgClass } from "@angular/common";
+import { DriverService } from "../services/driver.service";
+import { CircuitService } from "../services/circuit.service";
+import { GameService } from "../services/game.service";
+import { ControlsService } from "../services/controls.service";
+import { RaceService } from "../services/race.service";
+import { Rules } from "../models/rules";
+import { StickComponent } from "../stick/stick.component";
+import { TimePipe } from "../../shared/pipes/time.pipe";
+import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
+
+/**
+ * The race screen: the Three.js canvas and the HUD. The HUD reads the game's signals,
+ * so Angular only refreshes it when the lap, the time or the received items change.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "kart-race",
+  templateUrl: "./race.component.html",
+  styleUrls: ["./race.component.scss"],
+  imports: [StickComponent, NgClass, TimePipe, LapTimePipe],
+})
+export class RaceComponent implements OnInit, OnDestroy {
+  private driverService = inject(DriverService);
+  private circuitService = inject(CircuitService);
+  private gameService = inject(GameService);
+  private raceService = inject(RaceService);
+  private controlsService = inject(ControlsService);
+
+  private readonly screenRef =
+    viewChild.required<ElementRef<HTMLElement>>("screen");
+
+  readonly exitRace = output<void>();
+
+  readonly rules = input.required<Rules>();
+
+  public readonly race = this.raceService.race;
+  public readonly isLoading = this.raceService.loading;
+  public readonly time = this.gameService.time;
+  public readonly lap = this.gameService.lap;
+  public readonly lapTimes = this.gameService.lapTimes;
+  public readonly bestLapTime = computed(() => {
+    const times = this.lapTimes();
+    return times.length > 0 ? Math.min(...times) : null;
+  });
+  public readonly receivedItems = this.gameService.receivedItems;
+  public readonly jumpButtonPushed = this.controlsService.jumpPushed;
+
+  public readonly circuitBackground = signal("");
+
+  public readonly isTouchScreen = this.controlsService.isTouchDevice;
+
+  ngOnDestroy(): void {
+    this.raceService.clearRace();
+  }
+
+  ngOnInit(): void {
+    const driver = this.driverService.currentDriver;
+    const circuit = this.circuitService.currentCircuit;
+
+    if (!driver || !circuit) {
+      this.exitRace.emit();
+      return;
+    }
+
+    this.circuitBackground.set(circuit.bgColor);
+
+    this.raceService.initRace(this.screenRef().nativeElement, this.rules());
+  }
+}

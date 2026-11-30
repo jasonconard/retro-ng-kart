@@ -1,0 +1,44 @@
+.driver-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 10px;
+}
+
+.driver-list {
+  display: flex;
+  flex: 1 1 300px;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  padding: 10px;
+  background: var(--color-panel);
+}
+
+.driver-details {
+  flex: 0 1 280px;
+  margin: 0 auto;
+  padding: 10px;
+
+  .driver-name {
+    margin-bottom: 10px;
+    font-size: 36px;
+    text-align: center;
+  }
+}
+
+.retro-btn {
+  text-decoration: none;
+}
+
+// The name pops on each driver change (animate.enter)
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 30px, 0) scale(0.3);
+  }
+}
+
+.pop-enter {
+  animation: pop-in 200ms;
+}

@@ -1,0 +1,32 @@
+<div class="page">
+  <h1 class="page-title">Choix du pilote</h1>
+
+  <div class="page-content driver-choice">
+    <div class="driver-list" #driverList>
+      @for (driver of drivers(); track driver.id) {
+        <app-driver-cell
+          [driver]="driver"
+          [selected]="selectedDriver().id === driver.id"
+          (click)="selectDriver(driver)"
+        ></app-driver-cell>
+      }
+    </div>
+
+    <div class="driver-details">
+      <!-- Keyed on the driver: the name pops on each change -->
+      @for (driver of [selectedDriver()]; track driver.id) {
+        <div class="driver-name" animate.enter="pop-enter">
+          {{ driver.name }}
+        </div>
+      }
+      <app-driver-stats [driver]="selectedDriver()"></app-driver-stats>
+    </div>
+  </div>
+
+  <div class="page-actions">
+    <a class="retro-btn" routerLink="/"> Retour </a>
+    <button class="retro-btn primary" type="button" (click)="confirm()">
+      C'est parti !
+    </button>
+  </div>
+</div>

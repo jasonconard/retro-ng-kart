@@ -1,0 +1,52 @@
+@if (isLoading()) {
+  <div class="game-loading">Chargement en cours ...</div>
+}
+
+<div class="game-content" [class.hidden]="isLoading()">
+  @if (race(); as race) {
+    <div class="hud-top">
+      <div class="hud-lap">
+        Tour {{ lap() }}
+        @if (race.rules.laps; as laps) {
+          / {{ laps }}
+        }
+      </div>
+      <div class="hud-time">{{ time() | time }}</div>
+    </div>
+
+    @if (lapTimes().length > 0) {
+      <ol class="hud-lap-times">
+        @for (lapTime of lapTimes(); track $index) {
+          <li [class.best]="lapTime === bestLapTime()">
+            T{{ $index + 1 }} {{ lapTime | lapTime }}
+          </li>
+        }
+      </ol>
+    }
+
+    <div class="received-items">
+      @for (item of receivedItems(); track item) {
+        <div
+          class="received-item"
+          animate.enter="item-enter"
+          animate.leave="item-leave"
+        >
+          <img [src]="item.img" /> {{ item.libelle }}
+          <span [ngClass]="item.effectClass">{{ item.effect }}</span>
+        </div>
+      }
+    </div>
+  }
+
+  <div class="game-screen" #screen [style.background]="circuitBackground()">
+    @if (isTouchScreen) {
+      <kart-stick></kart-stick>
+
+      <div class="jump-button">
+        <div class="jump-button-content" [class.pushed]="jumpButtonPushed()">
+          JUMP
+        </div>
+      </div>
+    }
+  </div>
+</div>

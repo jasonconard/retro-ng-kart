@@ -1,0 +1,16 @@
+# Compiled output and dependencies
+/dist
+/docs
+/tmp
+/out-tsc
+/node_modules
+/.angular/cache
+/coverage
+
+# Game data (circuits, sprites, sounds…)
+/src/assets
+
+# IDEs and system files
+.idea/
+.vscode/
+.DS_Store

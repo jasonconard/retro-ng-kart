@@ -1,0 +1,15 @@
+@for (stats of statsList(); track stats.label) {
+  <div class="driver-stats">
+    <div class="driver-stats-title">{{ stats.label }}</div>
+    <div class="driver-stats-row">
+      @for (cell of valueCells; track cell) {
+        <div
+          class="driver-stats-cell"
+          [style.background-image]="
+            stats.value >= cell ? backgroundImage() : null
+          "
+        ></div>
+      }
+    </div>
+  </div>
+}

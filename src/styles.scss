@@ -1,0 +1,120 @@
+@font-face {
+  font-family: "Visitor";
+  src: url("assets/fonts/visitor2.ttf") format("truetype");
+  font-style: normal;
+}
+
+:root {
+  --color-text: #fff;
+  --color-muted: #aaa;
+  --color-accent: #e8d744;
+  --color-primary: #cb2468;
+  --color-panel: rgba(0, 0, 0, 0.5);
+}
+
+html {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #111;
+  color: var(--color-text);
+  font-family: "Visitor", sans-serif;
+
+  * {
+    box-sizing: border-box;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+*:focus {
+  outline: none;
+}
+
+.game-screen canvas {
+  position: relative;
+}
+
+// ---- Shared UI ----
+
+/** The routed pages fill the screen */
+.app-content > :not(router-outlet) {
+  display: block;
+  flex: 1;
+  min-height: 0;
+}
+
+/** A page of the menus: title, content, actions at the bottom. */
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1100px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.05);
+
+  .page-title {
+    margin: 10px 50px;
+    font-size: 40px;
+    font-weight: normal;
+    text-align: center;
+  }
+
+  .page-content {
+    flex: 1;
+    overflow: hidden auto;
+  }
+
+  .page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+  }
+}
+
+.retro-btn {
+  padding: 6px 16px;
+  border: 2px solid var(--color-text);
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 24px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  &:active {
+    box-shadow: none;
+    transform: translate(3px, 3px);
+  }
+
+  &.primary {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--color-accent);
+      color: var(--color-text);
+    }
+  }
+}

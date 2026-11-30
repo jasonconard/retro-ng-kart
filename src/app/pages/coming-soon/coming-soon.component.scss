@@ -1,0 +1,22 @@
+.soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  text-align: center;
+
+  p {
+    margin: 4px 0;
+  }
+
+  .soon-badge {
+    margin-bottom: 20px;
+    color: var(--color-accent);
+    font-size: 40px;
+  }
+}
+
+.retro-btn {
+  text-decoration: none;
+}

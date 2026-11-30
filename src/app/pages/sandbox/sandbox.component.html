@@ -1,0 +1,10 @@
+<kart-race [rules]="rules" (exitRace)="backToMenu()"></kart-race>
+
+<div class="race-actions">
+  <button class="retro-btn" type="button" (click)="changeDriver()">
+    Pilote
+  </button>
+  <button class="retro-btn" type="button" title="Échap" (click)="backToMenu()">
+    Menu
+  </button>
+</div>
