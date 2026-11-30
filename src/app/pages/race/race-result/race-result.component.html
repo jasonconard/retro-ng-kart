@@ -1,0 +1,32 @@
+<div class="result" animate.enter="result-enter">
+  <h2 class="result-title">{{ title() }}</h2>
+  <p class="result-position">
+    {{ result().position }}<sup>{{ result().position === 1 ? "er" : "e" }}</sup>
+    <span class="result-time">{{ result().raceTime | lapTime }}</span>
+  </p>
+  @if (bestLap(); as bestLap) {
+    <p class="result-best">Meilleur tour : {{ bestLap | lapTime }}</p>
+  }
+
+  <ol class="result-standings">
+    @for (standing of result().standings; track standing.position) {
+      <li [class.player]="standing.isPlayer">
+        <span class="standing-position">{{ standing.position }}</span>
+        <span class="standing-name">{{ standing.name }}</span>
+        <span class="standing-time">
+          {{ standing.time === null ? "—" : (standing.time | lapTime) }}
+        </span>
+      </li>
+    }
+  </ol>
+
+  <div class="result-actions">
+    <button class="retro-btn" type="button" (click)="menu.emit()">Menu</button>
+    <button class="retro-btn" type="button" (click)="changeDriver.emit()">
+      Pilote
+    </button>
+    <button class="retro-btn primary" type="button" (click)="retry.emit()">
+      Rejouer
+    </button>
+  </div>
+</div>

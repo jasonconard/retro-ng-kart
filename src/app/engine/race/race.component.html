@@ -14,6 +14,31 @@
       <div class="hud-time">{{ time() | time }}</div>
     </div>
 
+    @if (race.racers.length > 1) {
+      <div class="hud-position">
+        {{ position() }}<sup>{{ position() === 1 ? "er" : "e" }}</sup>
+        <span class="hud-position-count">/ {{ race.racers.length }}</span>
+      </div>
+
+      <ol class="hud-standings">
+        @for (standing of standings(); track standing.name) {
+          <li [class.player]="standing.isPlayer">
+            {{ $index + 1 }}. {{ standing.name }}
+          </li>
+        }
+      </ol>
+    }
+
+    @if (countdown() !== null) {
+      <div class="hud-countdown" [class.go]="countdown() === 0">
+        @for (value of [countdown()]; track value) {
+          <span animate.enter="countdown-enter">
+            {{ value === 0 ? "GO !" : value }}
+          </span>
+        }
+      </div>
+    }
+
     @if (lapTimes().length > 0) {
       <ol class="hud-lap-times">
         @for (lapTime of lapTimes(); track $index) {

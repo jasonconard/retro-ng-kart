@@ -24,10 +24,9 @@ export const routes: Routes = [
   {
     path: "course",
     loadComponent: () =>
-      import("./pages/coming-soon/coming-soon.component").then(
-        (m) => m.ComingSoonComponent
+      import("./pages/race/race-page.component").then(
+        (m) => m.RacePageComponent
       ),
-    data: { mode: GameMode.race },
   },
   {
     path: "defis",

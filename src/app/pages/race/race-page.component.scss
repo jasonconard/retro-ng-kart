@@ -1,0 +1,16 @@
+:host {
+  position: relative;
+}
+
+.race-actions {
+  position: absolute;
+  z-index: 15;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  gap: 10px;
+
+  .retro-btn {
+    font-size: 18px;
+  }
+}

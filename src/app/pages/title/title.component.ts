@@ -29,9 +29,8 @@ export class TitleComponent {
   readonly entries: MenuEntry[] = [
     {
       label: "Course",
-      description: "Affronte les IA sur plusieurs tours",
-      link: ["/course"],
-      soon: true,
+      description: "3 tours contre 7 pilotes IA",
+      link: ["/pilote", GameMode.race],
     },
     {
       label: "Défis",
@@ -50,8 +49,8 @@ export class TitleComponent {
     viewChildren<ElementRef<HTMLAnchorElement>>("menuButton");
 
   constructor() {
-    // Sandbox (the only playable mode for now) selected first
-    afterNextRender(() => this.buttons().at(-1)?.nativeElement.focus());
+    // The race selected first
+    afterNextRender(() => this.buttons()[0]?.nativeElement.focus());
   }
 
   /** Up / down arrows move between the menu entries */

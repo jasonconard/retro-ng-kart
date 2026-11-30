@@ -9,6 +9,20 @@ import {
 } from "three";
 import { Checkpoint } from "./checkpoint";
 
+/** State of an AI driver */
+export interface AiState {
+  /** Index of the racing line point the kart is at */
+  lineIndex: number;
+  /** Lateral offset from the racing line (map pixels), so the karts spread out */
+  offset: number;
+  /** 0..1, fraction of its top speed the kart drives at */
+  skill: number;
+  /** Physics ticks spent (almost) still: stuck against a wall */
+  stuckTicks: number;
+  /** Physics ticks left to back up after being stuck */
+  recoverTicks: number;
+}
+
 export const ROTATION_BASE_RATIO = 0.5;
 export const ROTATION_SPEED_RATIO = 12;
 export const ROTATION_HAND_BASE_RATIO = 1;
@@ -91,6 +105,19 @@ export interface Design {
 
 export class Racer {
   driver: Driver;
+  /** Shown in the standings (the driver's name, numbered when it is used twice) */
+  name: string;
+  /** null: the player */
+  ai: AiState | null;
+  /** Color multiplied with the sprite (a driver used twice), null: none */
+  tint: number | null;
+  /** Race time when it crossed the finish line of the last lap (ms), null: racing */
+  finishTime: number | null;
+
+  /** State at the previous physics tick, for the interpolated rendering */
+  prevX: number;
+  prevY: number;
+  prevRotation: number;
   x: number;
   y: number;
   z: number;
@@ -136,12 +163,19 @@ export class Racer {
 
   constructor(o: Partial<Racer>) {
     this.driver = o.driver;
+    this.name = o.name ?? o.driver?.name ?? "";
+    this.ai = o.ai ?? null;
+    this.tint = o.tint ?? null;
+    this.finishTime = o.finishTime ?? null;
 
     this.x = o.x || 0;
     this.y = o.y || 0;
     this.z = o.z;
 
     this.rotation = o.rotation;
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevRotation = this.rotation;
     this.angle = o.angle || 0;
 
     this.driftDirection = o.driftDirection;

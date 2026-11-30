@@ -1,0 +1,293 @@
+import { Checkpoint } from "../models/checkpoint";
+import { Point } from "../models/point";
+
+/** The path the AI karts follow: a loop through every checkpoint, away from the walls. */
+export interface RacingLine {
+  points: Point[];
+  /** Distance to the nearest wall at each point (map pixels) */
+  clearance: number[];
+}
+
+/** Ground under this value is a wall (same threshold as the karts' physics). */
+const WALL = 0.05;
+/** Size of a path-finding cell (map pixels) */
+const CELL = 5;
+/** The more, the farther from the walls the line goes */
+const WALL_AVOIDANCE = 4;
+const SMOOTH_RADIUS = 4;
+const SMOOTH_PASSES = 3;
+const INT32_MAX = 2_147_483_647;
+
+/**
+ * Computes the racing line of a circuit from its grounds (mapGrounds[x][y], 0 = wall,
+ * 1 = road) and its checkpoints in lap order: A* from each checkpoint to the next one
+ * (slower grounds and walls' surroundings cost more), then smoothed.
+ */
+export function computeRacingLine(
+  mapGrounds: number[][],
+  checkpoints: Checkpoint[]
+): RacingLine {
+  const grid = new Grid(mapGrounds);
+  const gates = checkpoints.map((checkpoint) => grid.gate(checkpoint));
+
+  const cells: number[] = [];
+  for (let i = 0; i < gates.length; i++) {
+    const from = gates[(i + gates.length - 1) % gates.length];
+    const segment = grid.findPath(from, gates[i]);
+    // (the last cell is the next segment's first one)
+    cells.push(...segment.slice(0, -1));
+  }
+
+  const raw = cells.map((cell) => grid.center(cell));
+  const smoothed = smoothLoop(raw);
+  // Smoothing cuts the corners: keep the raw point where it would go in a wall
+  const points = smoothed.map((point, i) =>
+    grid.isWall(point.x, point.y) ? raw[i] : point
+  );
+
+  return {
+    points,
+    clearance: points.map((point) => grid.clearanceAt(point.x, point.y)),
+  };
+}
+
+function smoothLoop(points: Point[]): Point[] {
+  let result = points;
+  const count = points.length;
+  const width = 2 * SMOOTH_RADIUS + 1;
+  for (let pass = 0; pass < SMOOTH_PASSES; pass++) {
+    const source = result;
+    result = source.map((_, i) => {
+      let x = 0;
+      let y = 0;
+      for (let j = -SMOOTH_RADIUS; j <= SMOOTH_RADIUS; j++) {
+        const point = source[(i + j + count) % count];
+        x += point.x;
+        y += point.y;
+      }
+      return { x: x / width, y: y / width };
+    });
+  }
+  return result;
+}
+
+/** The map cut in cells of CELL pixels; a cell is identified by x * height + y. */
+class Grid {
+  readonly width: number;
+  readonly height: number;
+  /** Ground value of each cell */
+  private readonly ground: Float32Array;
+  /** Distance to the nearest wall cell, in cells */
+  private readonly clearance: Int32Array;
+
+  constructor(mapGrounds: number[][]) {
+    this.width = Math.floor(mapGrounds.length / CELL);
+    this.height = Math.floor((mapGrounds[0]?.length ?? 0) / CELL);
+    const size = this.width * this.height;
+    this.ground = new Float32Array(size);
+    this.clearance = new Int32Array(size).fill(INT32_MAX);
+
+    const queue: number[] = [];
+    for (let x = 0; x < this.width; x++) {
+      for (let y = 0; y < this.height; y++) {
+        const cell = x * this.height + y;
+        const ground =
+          mapGrounds[x * CELL + (CELL >> 1)][y * CELL + (CELL >> 1)] ?? 0;
+        this.ground[cell] = ground;
+        if (ground <= WALL) {
+          this.clearance[cell] = 0;
+          queue.push(cell);
+        }
+      }
+    }
+
+    // Distance to the walls: breadth-first from every wall cell
+    for (let head = 0; head < queue.length; head++) {
+      const cell = queue[head];
+      for (const next of this.neighbours4(cell)) {
+        if (this.clearance[next] > this.clearance[cell] + 1) {
+          this.clearance[next] = this.clearance[cell] + 1;
+          queue.push(next);
+        }
+      }
+    }
+  }
+
+  cellAt(x: number, y: number): number {
+    const cx = Math.min(this.width - 1, Math.max(0, Math.floor(x / CELL)));
+    const cy = Math.min(this.height - 1, Math.max(0, Math.floor(y / CELL)));
+    return cx * this.height + cy;
+  }
+
+  center(cell: number): Point {
+    return {
+      x: (Math.floor(cell / this.height) + 0.5) * CELL,
+      y: ((cell % this.height) + 0.5) * CELL,
+    };
+  }
+
+  isWall(x: number, y: number): boolean {
+    return this.ground[this.cellAt(x, y)] <= WALL;
+  }
+
+  clearanceAt(x: number, y: number): number {
+    return this.clearance[this.cellAt(x, y)] * CELL;
+  }
+
+  /** The drivable cell of a checkpoint line the farthest from the walls. */
+  gate(checkpoint: Checkpoint): number {
+    let best = -1;
+    let bestClearance = -1;
+    for (let t = 0; t <= 50; t++) {
+      const x = checkpoint.a.x + ((checkpoint.b.x - checkpoint.a.x) * t) / 50;
+      const y = checkpoint.a.y + ((checkpoint.b.y - checkpoint.a.y) * t) / 50;
+      const cell = this.cellAt(x, y);
+      if (this.ground[cell] > WALL && this.clearance[cell] > bestClearance) {
+        best = cell;
+        bestClearance = this.clearance[cell];
+      }
+    }
+    return best >= 0 ? best : this.cellAt(checkpoint.a.x, checkpoint.a.y);
+  }
+
+  /** A* between two cells (8 neighbours). Returns [from, ..., to]. */
+  findPath(from: number, to: number): number[] {
+    const size = this.width * this.height;
+    const cost = new Float64Array(size).fill(Infinity);
+    const previous = new Int32Array(size).fill(-1);
+    const heap = new MinHeap();
+    const toX = Math.floor(to / this.height);
+    const toY = to % this.height;
+
+    cost[from] = 0;
+    heap.push(from, 0);
+    while (heap.size > 0) {
+      const cell = heap.pop();
+      if (cell === to) {
+        break;
+      }
+      const x = Math.floor(cell / this.height);
+      const y = cell % this.height;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (
+            (dx === 0 && dy === 0) ||
+            nx < 0 ||
+            ny < 0 ||
+            nx >= this.width ||
+            ny >= this.height
+          ) {
+            continue;
+          }
+          const next = nx * this.height + ny;
+          const ground = this.ground[next];
+          if (ground <= WALL) {
+            continue;
+          }
+          const step =
+            Math.hypot(dx, dy) *
+            (1 / ground) *
+            (1 + WALL_AVOIDANCE / this.clearance[next]);
+          const nextCost = cost[cell] + step;
+          if (nextCost < cost[next]) {
+            cost[next] = nextCost;
+            previous[next] = cell;
+            heap.push(next, nextCost + Math.hypot(toX - nx, toY - ny));
+          }
+        }
+      }
+    }
+
+    if (from !== to && previous[to] < 0) {
+      // Unreachable (circuit data error): straight line
+      return [from, to];
+    }
+    const path = [to];
+    while (path.at(-1) !== from) {
+      const cell = previous[path.at(-1)];
+      if (cell < 0) {
+        // (cannot happen with positive costs)
+        return [from, to];
+      }
+      path.push(cell);
+    }
+    return path.reverse();
+  }
+
+  private *neighbours4(cell: number): Generator<number> {
+    const x = Math.floor(cell / this.height);
+    const y = cell % this.height;
+    if (x > 0) yield cell - this.height;
+    if (x < this.width - 1) yield cell + this.height;
+    if (y > 0) yield cell - 1;
+    if (y < this.height - 1) yield cell + 1;
+  }
+}
+
+/** Binary min-heap of cells by priority. */
+class MinHeap {
+  private cells: number[] = [];
+  private priorities: number[] = [];
+
+  get size() {
+    return this.cells.length;
+  }
+
+  push(cell: number, priority: number) {
+    this.cells.push(cell);
+    this.priorities.push(priority);
+    let i = this.cells.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.priorities[parent] <= this.priorities[i]) {
+        break;
+      }
+      this.swap(i, parent);
+      i = parent;
+    }
+  }
+
+  pop(): number {
+    const top = this.cells[0];
+    const lastCell = this.cells.pop();
+    const lastPriority = this.priorities.pop();
+    if (this.cells.length > 0) {
+      this.cells[0] = lastCell;
+      this.priorities[0] = lastPriority;
+      let i = 0;
+      for (;;) {
+        const left = 2 * i + 1;
+        const right = left + 1;
+        let smallest = i;
+        if (
+          left < this.cells.length &&
+          this.priorities[left] < this.priorities[smallest]
+        ) {
+          smallest = left;
+        }
+        if (
+          right < this.cells.length &&
+          this.priorities[right] < this.priorities[smallest]
+        ) {
+          smallest = right;
+        }
+        if (smallest === i) {
+          break;
+        }
+        this.swap(i, smallest);
+        i = smallest;
+      }
+    }
+    return top;
+  }
+
+  private swap(a: number, b: number) {
+    [this.cells[a], this.cells[b]] = [this.cells[b], this.cells[a]];
+    [this.priorities[a], this.priorities[b]] = [
+      this.priorities[b],
+      this.priorities[a],
+    ];
+  }
+}

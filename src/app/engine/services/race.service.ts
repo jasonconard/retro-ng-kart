@@ -1,15 +1,23 @@
 import { Injectable, inject, signal } from "@angular/core";
 import { ControlsType } from "../enums/controls";
-import { Racer, RacerStatus, RotateDirection } from "../models/racer";
+import { AiState, Racer, RacerStatus, RotateDirection } from "../models/racer";
 import { CAMERA_HEIGHT } from "../kart.constants";
 import { DriverService } from "./driver.service";
 import { CircuitService } from "./circuit.service";
 import { ControlsService } from "./controls.service";
-import { MathUtils } from "three";
 import { GameService } from "./game.service";
-const degToRad = MathUtils.degToRad;
 import { Race } from "../models/race";
 import { Rules } from "../models/rules";
+import { Driver } from "../models/driver";
+import { Circuit } from "../models/circuit";
+import { Point } from "../models/point";
+
+/** Starting grid: two columns, the second one a bit behind (map pixels) */
+const GRID_ROW_SPACING = 20;
+const GRID_COLUMN_OFFSET = 10;
+const GRID_HALF_WIDTH = 22;
+/** Tints of the karts whose driver is already used (temporary, until 8 drivers) */
+const DUPLICATE_TINTS = [0xff_b0_b0, 0xb0_c8_ff, 0xc0_ff_b0, 0xff_e8_a0];
 
 @Injectable({
   providedIn: "root",
@@ -30,64 +38,45 @@ export class RaceService {
 
   initRace(screenElem: HTMLElement, rules: Rules) {
     this.rules = rules;
-
     this.screenElem = screenElem;
 
     this.clearRace();
-
     this.loading.set(true);
 
     this.controlsService.setMode(
       window["cordova"] ? ControlsType.touchscreen : ControlsType.keyboard
     );
 
-    //this.stereoEnabled = false;
-    //this.accelerometer = null;
-
     const circuit = this.circuitService.currentCircuit;
-    const player = new Racer({
-      driver: this.driverService.currentDriver,
-      rotation: circuit.direction,
-      x: circuit.startPosition.x,
-      y: circuit.startPosition.y,
-      z: CAMERA_HEIGHT,
+    const playerDriver = this.driverService.currentDriver;
+    const drivers = this.pickOpponents(playerDriver, rules.opponents);
+    // The player starts last, the AIs in front of them
+    const grid = this.getGrid(circuit, drivers.length + 1);
 
-      angle: degToRad(0),
-      driftDirection: RotateDirection.front,
-
-      accelerationLevel: 0,
-      speed: 0,
-      ground: 1,
-      groundBeforeJump: 1,
-      zBeforeJump: 0,
-
-      status: RacerStatus.normal,
-      driftingTime: -1,
-
-      canJump: true,
-      rotateDirection: RotateDirection.front,
-
-      bonus: 1,
-      bonusTimeout: null,
-
-      design: null,
-
-      points: 0,
-
-      nbCheckpoint: 0,
-      checkpoint: circuit.checkpoints[0],
-
-      turn: 0,
-      totalTime: 0,
-
-      receivedItems: [],
-      totalItems: [],
-
-      difficulty: rules.difficulty,
+    const usedDrivers = new Map<string, number>([[playerDriver.id, 1]]);
+    const opponents = drivers.map((driver, i) => {
+      const uses = (usedDrivers.get(driver.id) ?? 0) + 1;
+      usedDrivers.set(driver.id, uses);
+      return this.createRacer(circuit, rules, driver, grid[i], {
+        name: uses > 1 ? `${driver.name} ${uses}` : driver.name,
+        tint:
+          uses > 1
+            ? DUPLICATE_TINTS[(uses - 2) % DUPLICATE_TINTS.length]
+            : null,
+        ai: this.createAi(i, drivers.length),
+      });
     });
+    const player = this.createRacer(
+      circuit,
+      rules,
+      playerDriver,
+      grid.at(-1),
+      {}
+    );
 
     this.currentRace = {
       player,
+      racers: [player, ...opponents],
       circuit,
       rules: this.rules,
       result: null,
@@ -113,5 +102,103 @@ export class RaceService {
 
   retry() {
     this.initRace(this.screenElem, this.rules);
+  }
+
+  /** The other drivers first, then again from the start if there are not enough */
+  private pickOpponents(player: Driver, count: number): Driver[] {
+    const all = this.driverService.drivers();
+    const others = all.filter((driver) => driver.id !== player.id);
+    const pool = others.length > 0 ? [...others, ...all] : all;
+    return Array.from({ length: count }, (_, i) => pool[i % pool.length]);
+  }
+
+  /** The AIs at the front are the best ones, they spread on the road */
+  private createAi(index: number, count: number): AiState {
+    return {
+      lineIndex: 0,
+      offset: ((index % 3) - 1) * 10,
+      skill: 1 - (0.12 * index) / Math.max(1, count - 1),
+      stuckTicks: 0,
+      recoverTicks: 0,
+    };
+  }
+
+  /**
+   * Starting positions behind the start position (the front of the grid), in two
+   * columns. The finish line is the circuit's last checkpoint, just ahead.
+   */
+  private getGrid(circuit: Circuit, count: number): Point[] {
+    const angle = (circuit.direction * Math.PI) / 180;
+    // The karts head to (sin(rotation), cos(rotation))
+    const forward = { x: Math.sin(angle), y: Math.cos(angle) };
+    const side = { x: -forward.y, y: forward.x };
+    const start = circuit.startPosition;
+
+    if (count === 1) {
+      return [start];
+    }
+    return Array.from({ length: count }, (_, i) => {
+      const row = Math.floor(i / 2);
+      const column = i % 2;
+      const back = row * GRID_ROW_SPACING + column * GRID_COLUMN_OFFSET;
+      const lateral = column === 0 ? -GRID_HALF_WIDTH : GRID_HALF_WIDTH;
+      return {
+        x: start.x - forward.x * back + side.x * lateral,
+        y: start.y - forward.y * back + side.y * lateral,
+      };
+    });
+  }
+
+  private createRacer(
+    circuit: Circuit,
+    rules: Rules,
+    driver: Driver,
+    position: Point,
+    options: Partial<Racer>
+  ): Racer {
+    const checkpoints = circuit.checkpoints;
+    return new Racer({
+      ...options,
+      driver,
+      rotation: circuit.direction,
+      x: position.x,
+      y: position.y,
+      z: CAMERA_HEIGHT,
+
+      angle: 0,
+      driftDirection: RotateDirection.front,
+
+      accelerationLevel: 0,
+      speed: 0,
+      ground: 1,
+      groundBeforeJump: 1,
+      zBeforeJump: 0,
+
+      status: RacerStatus.normal,
+      driftingTime: -1,
+
+      canJump: true,
+      rotateDirection: RotateDirection.front,
+
+      bonus: 1,
+      bonusTimeout: null,
+
+      design: null,
+
+      points: 0,
+
+      // The karts start before the finish line (the last checkpoint): crossing it
+      // starts the first lap
+      nbCheckpoint: -1,
+      checkpoint: checkpoints.at(-1),
+
+      turn: 0,
+      totalTime: 0,
+
+      receivedItems: [],
+      totalItems: [],
+
+      difficulty: rules.difficulty,
+    });
   }
 }

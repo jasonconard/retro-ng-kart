@@ -50,6 +50,9 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly race = this.raceService.race;
   public readonly isLoading = this.raceService.loading;
   public readonly time = this.gameService.time;
+  public readonly position = this.gameService.position;
+  public readonly standings = this.gameService.standings;
+  public readonly countdown = this.gameService.countdown;
   public readonly lap = this.gameService.lap;
   public readonly lapTimes = this.gameService.lapTimes;
   public readonly bestLapTime = computed(() => {

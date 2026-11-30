@@ -1,3 +1,4 @@
+import { RacingLine } from "../ai/racing-line";
 import { Checkpoint } from "./checkpoint";
 import { Point } from "./point";
 import { Item } from "./item";
@@ -25,6 +26,8 @@ export interface Circuit {
   startPosition: Point;
   direction: number;
   mapGrounds: number[][];
+  /** Computed once from the grounds and the checkpoints */
+  racingLine?: RacingLine;
   three: MeshWrapper;
   checkpoints: Checkpoint[];
   items: Item[];

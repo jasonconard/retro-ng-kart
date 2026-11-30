@@ -5,6 +5,8 @@ import { RaceResult } from "./raceResult";
 
 export interface Race {
   player: Racer;
+  /** Every kart, the player included */
+  racers: Racer[];
   circuit: Circuit;
   rules: Rules;
   result: RaceResult;

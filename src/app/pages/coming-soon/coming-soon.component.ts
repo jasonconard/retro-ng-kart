@@ -8,13 +8,6 @@ import { RouterLink } from "@angular/router";
 import { GameMode } from "../../engine/models/rules";
 
 const CONTENTS: Partial<Record<GameMode, { title: string; text: string[] }>> = {
-  [GameMode.race]: {
-    title: "Course",
-    text: [
-      "Des courses en plusieurs tours contre des pilotes IA.",
-      "Classement en direct, meilleur tour, cylindrées 50cc à 200cc.",
-    ],
-  },
   [GameMode.challenge]: {
     title: "Défis",
     text: [

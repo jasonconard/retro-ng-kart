@@ -56,8 +56,11 @@ export class RacerService {
   private audioService = inject(AudioService);
   private driverService = inject(DriverService);
 
-  /** One geometry per sprite sheet cell, shared by the frames (no GPU upload per frame). */
-  private geometries = new Map<Vector2, PlaneGeometry>();
+  /**
+   * One geometry per kart size and sprite sheet cell, shared by the karts and the frames
+   * (no GPU upload per frame).
+   */
+  private geometries = new Map<number, Map<Vector2, PlaneGeometry>>();
 
   public getGround(x: number, y: number): number {
     return this.circuitService.getGroundValue(x, y);
@@ -163,7 +166,9 @@ export class RacerService {
             "+" + item.value + "pt" + (item.value > 1 ? "s" : "");
           break;
         case ItemType.invert:
-          this.controlsService.invertBindings(item.duration);
+          if (!racer.ai) {
+            this.controlsService.invertBindings(item.duration);
+          }
           receivedItem.effectClass = "supermalus";
           receivedItem.effect = "inversion!!";
           break;
@@ -179,7 +184,9 @@ export class RacerService {
           break;
       }
 
-      if (item.type === ItemType.super_bonus) {
+      if (racer.ai) {
+        // (no sound nor HUD message for the AI karts)
+      } else if (item.type === ItemType.super_bonus) {
         this.audioService.playSound(SoundKey.superbonus);
       } else {
         this.audioService.playSound(SoundKey.bonus);
@@ -408,10 +415,16 @@ export class RacerService {
   }
 
   public updateRacerPic(racer: Racer, picPos: Vector2) {
-    let geometry = this.geometries.get(picPos);
+    const width = racer.driver.stats.width;
+    let sizeGeometries = this.geometries.get(width);
+    if (!sizeGeometries) {
+      sizeGeometries = new Map();
+      this.geometries.set(width, sizeGeometries);
+    }
+    let geometry = sizeGeometries.get(picPos);
     if (!geometry) {
       geometry = this.getGeometryFromRacer(racer, picPos);
-      this.geometries.set(picPos, geometry);
+      sizeGeometries.set(picPos, geometry);
     }
     if (racer.design.plane.geometry !== geometry) {
       racer.design.plane.geometry = geometry;
@@ -420,8 +433,10 @@ export class RacerService {
   }
 
   public disposeRacerGeometries() {
-    for (const geometry of this.geometries.values()) {
-      geometry.dispose();
+    for (const sizeGeometries of this.geometries.values()) {
+      for (const geometry of sizeGeometries.values()) {
+        geometry.dispose();
+      }
     }
     this.geometries.clear();
   }
@@ -430,15 +445,13 @@ export class RacerService {
     return this.loadCharacterMaterial(racer).pipe(
       map((material) => {
         racer.driver.sprite.mat = material;
+        if (racer.tint !== null) {
+          // Same driver used twice: tinted to tell the karts apart
+          material.color.setHex(racer.tint);
+        }
 
-        this.disposeRacerGeometries();
-        const carGeometry = this.getGeometryFromRacer(
-          racer,
-          RACER_PICS.GO_FORWARD
-        );
-        this.geometries.set(RACER_PICS.GO_FORWARD, carGeometry);
-
-        const carPlane = new Mesh(carGeometry, racer.driver.sprite.mat);
+        const carPlane = new Mesh(undefined, material);
+        carPlane.rotation.x = Math.PI / 2;
 
         const carObj = new Object3D();
         carObj.position.x = racer.x;
@@ -446,14 +459,14 @@ export class RacerService {
         carObj.position.z = racer.driver.stats.width * 0.75;
         racer.zBeforeJump = carObj.position.z;
         carObj.add(carPlane);
-        carPlane.rotation.x = Math.PI / 2;
 
         racer.design = {
-          material: material,
-          geometry: carGeometry,
+          material,
+          geometry: null,
           plane: carPlane,
           obj: carObj,
         };
+        this.updateRacerPic(racer, RACER_PICS.GO_FORWARD);
 
         return racer.design;
       })

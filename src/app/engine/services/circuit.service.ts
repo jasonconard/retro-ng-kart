@@ -276,25 +276,25 @@ export class CircuitService {
     return new Observable<Circuit>((observer: Observer<Circuit>) => {
       const mgi = new Image();
       mgi.addEventListener("load", () => {
-        let mgc = document.createElement("canvas");
-        let mgctx = mgc.getContext("2d");
-        mgc.width = mgi.width;
-        mgc.height = mgi.height;
-        mgctx.drawImage(mgi, 0, 0);
+        // The grounds are read once per circuit (kept between races)
+        if (!this.currentCircuit.mapGrounds?.length) {
+          const mgc = document.createElement("canvas");
+          const mgctx = mgc.getContext("2d");
+          mgc.width = mgi.width;
+          mgc.height = mgi.height;
+          mgctx.drawImage(mgi, 0, 0);
 
-        let mgData = mgctx.getImageData(0, 0, mgc.width, mgc.height).data;
-        this.currentCircuit.mapGrounds = [];
-        for (let i = 0; i < mgi.width; i++) {
-          this.currentCircuit.mapGrounds[i] = [];
-          for (let j = 0; j < mgi.height; j++) {
-            const index = j * (mgi.width * 4) + i * 4;
-            this.currentCircuit.mapGrounds[i][j] = mgData[index] / 255;
+          const mgData = mgctx.getImageData(0, 0, mgc.width, mgc.height).data;
+          const mapGrounds: number[][] = [];
+          for (let i = 0; i < mgi.width; i++) {
+            mapGrounds[i] = [];
+            for (let j = 0; j < mgi.height; j++) {
+              const index = j * (mgi.width * 4) + i * 4;
+              mapGrounds[i][j] = mgData[index] / 255;
+            }
           }
+          this.currentCircuit.mapGrounds = mapGrounds;
         }
-
-        mgc = null;
-        mgctx = null;
-        mgData = null;
 
         this.currentCircuit.width = mgi.width;
         this.currentCircuit.height = mgi.height;

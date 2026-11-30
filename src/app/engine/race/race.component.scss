@@ -52,6 +52,63 @@
       pointer-events: none;
     }
 
+    .hud-position {
+      position: absolute;
+      z-index: 2;
+      right: 20px;
+      bottom: 20px;
+      color: var(--color-accent);
+      font-size: 72px;
+      line-height: 1;
+      text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+
+      sup {
+        font-size: 32px;
+      }
+
+      .hud-position-count {
+        color: white;
+        font-size: 28px;
+      }
+    }
+
+    .hud-standings {
+      position: absolute;
+      z-index: 2;
+      top: 70px;
+      left: 20px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: white;
+      font-size: 18px;
+      line-height: 20px;
+      text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+
+      .player {
+        color: var(--color-accent);
+      }
+    }
+
+    .hud-countdown {
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 160px;
+      text-shadow: 6px 6px 0 rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+
+      &.go {
+        color: var(--color-accent);
+      }
+    }
+
     .hud-lap-times {
       position: absolute;
       z-index: 2;
@@ -196,4 +253,16 @@
 
 .item-leave {
   animation: item-slide 200ms reverse forwards;
+}
+
+// Countdown: each number pops (animate.enter)
+@keyframes countdown-pop {
+  from {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+.countdown-enter {
+  animation: countdown-pop 300ms ease-out;
 }
