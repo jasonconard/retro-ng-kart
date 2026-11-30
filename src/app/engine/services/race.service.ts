@@ -16,8 +16,18 @@ import { Point } from "../models/point";
 const GRID_ROW_SPACING = 20;
 const GRID_COLUMN_OFFSET = 10;
 const GRID_HALF_WIDTH = 22;
-/** Tints of the karts whose driver is already used (temporary, until 8 drivers) */
+/** Tints of the karts whose driver is already used (more opponents than drivers) */
 const DUPLICATE_TINTS = [0xff_b0_b0, 0xb0_c8_ff, 0xc0_ff_b0, 0xff_e8_a0];
+
+/** A shuffled copy (Fisher-Yates) */
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
 
 @Injectable({
   providedIn: "root",
@@ -104,11 +114,14 @@ export class RaceService {
     this.initRace(this.screenElem, this.rules);
   }
 
-  /** The other drivers first, then again from the start if there are not enough */
+  /**
+   * The other drivers in a random order, then again (shuffled) if there are not
+   * enough of them
+   */
   private pickOpponents(player: Driver, count: number): Driver[] {
     const all = this.driverService.drivers();
     const others = all.filter((driver) => driver.id !== player.id);
-    const pool = others.length > 0 ? [...others, ...all] : all;
+    const pool = [...shuffle(others), ...shuffle(all)];
     return Array.from({ length: count }, (_, i) => pool[i % pool.length]);
   }
 

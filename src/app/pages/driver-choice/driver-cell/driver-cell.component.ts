@@ -9,7 +9,11 @@ import {
 } from "@angular/core";
 import { Driver } from "../../../engine/models/driver";
 
-const FRAMES = ["-128px 0", "-64px 0", "-128px 0", "-192px 0"];
+/**
+ * Cells of the sprite sheet (forward, left, forward, right). Every sheet is shown
+ * 1280px wide (10 cells of 128px): the 640px ones are scaled up 2x, pixelated.
+ */
+const FRAMES = ["-256px 0", "-128px 0", "-256px 0", "-384px 0"];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

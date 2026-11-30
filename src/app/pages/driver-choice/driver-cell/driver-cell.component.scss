@@ -21,12 +21,12 @@
   }
 
   .driver-cell-sprite {
-    width: 64px;
-    height: 64px;
+    flex: none;
+    width: 128px;
+    height: 128px;
 
     image-rendering: -moz-crisp-edges;
     image-rendering: pixelated;
-
-    transform: scale(2);
+    background-size: 1280px 1280px;
   }
 }

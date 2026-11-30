@@ -2,7 +2,8 @@
 
 Jeu de course rétro en 3D (Angular + Three.js), sur le moteur de ng-awesome-kart.
 
-- **Course** : 3 tours contre 7 pilotes IA (100cc), décompte, classement en direct, résultats.
+- **Course** : 3 tours contre 7 pilotes IA tirés au hasard (100cc), décompte, classement en direct, résultats.
+- **Pilotes** : 12 pilotes, chacun avec ses stats.
 - **Sandbox** : conduite libre dans la ville, tours chronométrés.
 - **Défis** (à venir) : objectifs à remplir sur chaque circuit.
 
@@ -26,6 +27,7 @@ Node.js 22.22+, 24.15+ ou 26+ (voir `.nvmrc`).
   - `models/rules.ts` : modes de jeu (`GameMode`), cylindrées (`Difficulty`), règles d'une course (`laps: null` = sans fin). `models/challenge.ts` : modèle des futurs défis.
 - `src/app/pages/` : les écrans (titre, choix du pilote, sandbox, modes à venir).
 - `src/assets/json/` : données du jeu (`gamedata.json` : pilotes et circuits, `maps/*.json` : un circuit).
+- `src/assets/players/<pilote>/` : `sprite.png`, planche de 10×10 cases (640 px, cases de 64, ou 1280 px, cases de 128) : ligne 0 = virage gauche / tout droit / virage droite (colonnes 1 à 3), lignes 1 à 3 = drift gauche (colonnes 0 à 2) et droite (3 à 5) avec fumée, étincelles bleues, rouges ; `bg.png`, fond de la case de sélection. Les 8 pilotes en 128 px viennent de PixelLab (vues nord-ouest, nord, nord-est).
 
 Angular 22 standalone, zoneless, signals, `OnPush`.
 
