@@ -6,6 +6,8 @@ export interface DriverJson {
   mainColor: string;
   mainBackground: string;
   sprite: string;
+  /** Views all around (360°) in the sprite sheet, for the menu; none: only the back */
+  turntable?: number;
   stats: DriverStats;
 }
 

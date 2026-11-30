@@ -9,6 +9,8 @@ export class Driver {
   //sprites: { [key: string]: SpriteDescriptor };
   mainColor: string;
   mainBackground: string;
+  /** Views all around (360°) in the sprite sheet, 0: none (only the back) */
+  turntable: number;
   stats: DriverStats;
 
   constructor(o: Partial<Driver>) {
@@ -17,6 +19,7 @@ export class Driver {
     this.sprite = o.sprite;
     this.mainColor = o.mainColor;
     this.mainBackground = o.mainBackground;
+    this.turntable = o.turntable ?? 0;
     this.stats = o.stats;
   }
 

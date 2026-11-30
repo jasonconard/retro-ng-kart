@@ -1,11 +1,12 @@
 {
   "drivers": [
     {
-      "id": "jawg-bald",
-      "name": "Jawg Bald",
-      "mainColor": "#FF0000",
-      "mainBackground": "assets/players/jawg-bald/bg.png",
-      "sprite": "assets/players/jawg-bald/sprite.png",
+      "id": "dark-bald",
+      "name": "Dark Bald",
+      "mainColor": "#6A0A1E",
+      "mainBackground": "assets/players/dark-bald/bg.png",
+      "sprite": "assets/players/dark-bald/sprite.png",
+      "turntable": 32,
       "stats": {
         "speed": 2,
         "acceleration": 5,
@@ -17,11 +18,12 @@
       }
     },
     {
-      "id": "gatling",
-      "name": "Gatling",
-      "mainColor": "#FFAA00",
-      "mainBackground": "assets/players/gatling/bg.png",
-      "sprite": "assets/players/gatling/sprite.png",
+      "id": "loki",
+      "name": "Loki",
+      "mainColor": "#8A5A2B",
+      "mainBackground": "assets/players/loki/bg.png",
+      "sprite": "assets/players/loki/sprite.png",
+      "turntable": 32,
       "stats": {
         "speed": 6,
         "acceleration": 1,
@@ -33,27 +35,29 @@
       }
     },
     {
-      "id": "mouse",
-      "name": "Mouse",
-      "mainColor": "#FFAA00",
-      "mainBackground": "assets/players/mouse/bg.png",
-      "sprite": "assets/players/mouse/sprite.png",
+      "id": "tooney",
+      "name": "Tooney",
+      "mainColor": "#F07AA8",
+      "mainBackground": "assets/players/tooney/bg.png",
+      "sprite": "assets/players/tooney/sprite.png",
+      "turntable": 32,
       "stats": {
-        "speed": 6,
-        "acceleration": 1,
-        "weight": 5,
-        "handling": 3,
+        "speed": 4,
+        "acceleration": 5,
+        "weight": 1,
+        "handling": 5,
         "traction": 3,
-        "luck": 2,
-        "width": 6
+        "luck": 4,
+        "width": 5
       }
     },
     {
-      "id": "fou-furieux",
-      "name": "Fou Furieux",
-      "mainColor": "#00AA00",
-      "mainBackground": "assets/players/fou-furieux/bg.png",
-      "sprite": "assets/players/fou-furieux/sprite.png",
+      "id": "hat-trick",
+      "name": "Hat Trick",
+      "mainColor": "#C8A020",
+      "mainBackground": "assets/players/hat-trick/bg.png",
+      "sprite": "assets/players/hat-trick/sprite.png",
+      "turntable": 32,
       "stats": {
         "speed": 4,
         "acceleration": 4,
@@ -78,7 +82,8 @@
         "traction": 3,
         "luck": 3,
         "width": 5
-      }
+      },
+      "turntable": 32
     },
     {
       "id": "captain-bolt",
@@ -94,7 +99,8 @@
         "traction": 4,
         "luck": 1,
         "width": 6
-      }
+      },
+      "turntable": 32
     },
     {
       "id": "nonna-nitro",
@@ -110,7 +116,8 @@
         "traction": 4,
         "luck": 5,
         "width": 5
-      }
+      },
+      "turntable": 32
     },
     {
       "id": "rex-rumble",
@@ -126,7 +133,8 @@
         "traction": 4,
         "luck": 2,
         "width": 6
-      }
+      },
+      "turntable": 32
     },
     {
       "id": "ninja-drift",
@@ -142,7 +150,8 @@
         "traction": 2,
         "luck": 3,
         "width": 5
-      }
+      },
+      "turntable": 32
     },
     {
       "id": "chef-pepper",
@@ -158,7 +167,8 @@
         "traction": 5,
         "luck": 4,
         "width": 6
-      }
+      },
+      "turntable": 32
     },
     {
       "id": "luna-star",
@@ -174,7 +184,8 @@
         "traction": 3,
         "luck": 3,
         "width": 5
-      }
+      },
+      "turntable": 32
     },
     {
       "id": "punk-fox",
@@ -190,7 +201,8 @@
         "traction": 3,
         "luck": 3,
         "width": 5
-      }
+      },
+      "turntable": 32
     }
   ],
   "circuits": [
