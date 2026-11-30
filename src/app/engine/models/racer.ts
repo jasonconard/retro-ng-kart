@@ -40,6 +40,12 @@ export const JUMP_HEIGHT = 2.8;
 export const JUMP_UP_TIME = 140;
 export const JUMP_DOWN_START = 150;
 export const JUMP_DURATION = 301;
+/** Fall into the water: the kart sinks, then is fished out and dropped on the road */
+export const FALL_SINK_TIME = 600;
+export const FALL_SINK_DEPTH = 12;
+export const FALL_DROP_HEIGHT = 14;
+/** Fished out: the kart comes down over this time before the end of the delay */
+export const FALL_DROP_TIME = 500;
 
 export enum RotateDirection {
   front,
@@ -123,6 +129,11 @@ export class Racer {
   z: number;
 
   rotation: number;
+  /**
+   * Direction the kart moves to (degrees): follows the rotation at once on a dry
+   * ground, with a delay on a slippery one
+   */
+  heading: number;
   angle: number;
 
   driftDirection: RotateDirection;
@@ -141,6 +152,13 @@ export class Racer {
   canJump: boolean;
   /** performance.now() at the jump, -1 when not jumping */
   jumpStart: number;
+  /** performance.now() when it fell into the water, -1 when not fallen */
+  fallStart: number;
+  /** Fished out: put back on the road (the fall's second half) */
+  respawned: boolean;
+  /** Last position on the ground (not in the water), map pixels */
+  lastDryX: number;
+  lastDryY: number;
   rotateDirection: RotateDirection;
 
   bonus: number;
@@ -173,6 +191,7 @@ export class Racer {
     this.z = o.z;
 
     this.rotation = o.rotation;
+    this.heading = o.heading ?? o.rotation ?? 0;
     this.prevX = this.x;
     this.prevY = this.y;
     this.prevRotation = this.rotation;
@@ -192,6 +211,10 @@ export class Racer {
 
     this.canJump = o.canJump;
     this.jumpStart = o.jumpStart ?? -1;
+    this.fallStart = o.fallStart ?? -1;
+    this.respawned = o.respawned ?? false;
+    this.lastDryX = o.lastDryX ?? this.x;
+    this.lastDryY = o.lastDryY ?? this.y;
     this.rotateDirection = o.rotateDirection;
 
     this.bonus = o.bonus;

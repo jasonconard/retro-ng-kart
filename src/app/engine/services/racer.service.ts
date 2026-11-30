@@ -25,7 +25,12 @@ import {
   JUMP_DOWN_START,
   JUMP_HEIGHT,
   JUMP_UP_TIME,
+  FALL_DROP_HEIGHT,
+  FALL_DROP_TIME,
+  FALL_SINK_DEPTH,
+  FALL_SINK_TIME,
 } from "../models/racer";
+import { normalizeAngle } from "../ai/ai-driver";
 import { Point } from "../models/point";
 import {
   DoubleSide,
@@ -46,6 +51,24 @@ import { RacerItem } from "../models/racerItem";
 import { ControlsService } from "./controls.service";
 import { AudioService } from "./audio.service";
 import { SoundKey } from "../models/sound";
+
+/** Ground under this value is a wall */
+const WALL = 0.05;
+/** On a slippery ground, the traction stat (1..6) makes the karts grip more */
+const GRIP_BASE = 0.7;
+const GRIP_PER_TRACTION = 0.1;
+/** Slopes: the height difference is read this far ahead (map pixels) */
+const SLOPE_PROBE = 4;
+/** Speed change per unit of slope (height / distance): slower uphill, faster down */
+const SLOPE_EFFECT = 0.8;
+const SLOPE_MIN_FACTOR = 0.6;
+const SLOPE_MAX_FACTOR = 1.4;
+
+export interface FallView {
+  /** Height offset of the kart (sinking: negative, dropped back: positive) */
+  z: number;
+  visible: boolean;
+}
 
 @Injectable({
   providedIn: "root",
@@ -81,14 +104,23 @@ export class RacerService {
     racer.speed =
       this.driverService.getCarCurrentSpeed(racer) / racer.difficulty;
 
-    racer.angle = MathUtils.degToRad(racer.rotation);
+    // Slippery ground: the kart keeps going its former way a bit
+    const grip = this.getGrip(racer);
+    racer.heading =
+      (racer.heading +
+        normalizeAngle(racer.rotation - racer.heading) * grip +
+        360) %
+      360;
+    racer.angle = MathUtils.degToRad(racer.heading);
+    racer.speed *= this.getSlopeFactor(racer);
 
     const nextX = racer.x + Math.sin(racer.angle) * racer.speed;
     const nextY = racer.y + Math.cos(racer.angle) * racer.speed;
 
     const nextGround = this.getGround(nextX, nextY);
 
-    if (nextGround > 0.05) {
+    // (the karts can drive into the water: they fall in)
+    if (nextGround > WALL || this.circuitService.isWater(nextX, nextY)) {
       this.manageCheckpoints(racer, nextX, nextY);
       this.manageItems(racer);
 
@@ -97,6 +129,68 @@ export class RacerService {
     } else {
       racer.accelerationLevel = -Math.round(racer.accelerationLevel * ground);
     }
+  }
+
+  /**
+   * Speed factor of the slope the kart drives on (1 on flat ground): < 1 uphill, > 1
+   * downhill, in the way it moves (forward or backward). Not while jumping.
+   */
+  public getSlopeFactor(racer: Racer): number {
+    if (!racer.speed || racer.jumpStart >= 0) {
+      return 1;
+    }
+    const way = Math.sign(racer.speed) * SLOPE_PROBE;
+    const here = this.circuitService.heightAt(racer.x, racer.y);
+    const ahead = this.circuitService.heightAt(
+      racer.x + Math.sin(racer.angle) * way,
+      racer.y + Math.cos(racer.angle) * way
+    );
+    const slope = (ahead - here) / SLOPE_PROBE;
+    return Math.min(
+      SLOPE_MAX_FACTOR,
+      Math.max(SLOPE_MIN_FACTOR, 1 - slope * SLOPE_EFFECT)
+    );
+  }
+
+  /**
+   * 0..1, share of the gap between the kart's rotation and its moving direction caught
+   * up each tick: 1 on a dry ground
+   */
+  public getGrip(racer: Racer): number {
+    const weatherGrip = this.circuitService.currentCircuit?.weather?.grip ?? 1;
+    if (weatherGrip >= 1) {
+      return 1;
+    }
+    return Math.min(
+      1,
+      weatherGrip *
+        (GRIP_BASE + racer.driver.stats.traction * GRIP_PER_TRACTION)
+    );
+  }
+
+  /**
+   * Where the fallen kart is shown: it sinks, is hidden while fished out, then comes
+   * down on the road just before it can go again.
+   */
+  public getFallView(
+    racer: Racer,
+    now: number,
+    respawnDelay: number
+  ): FallView {
+    if (racer.fallStart < 0) {
+      return { z: 0, visible: true };
+    }
+    const t = now - racer.fallStart;
+    if (t < FALL_SINK_TIME) {
+      const p = t / FALL_SINK_TIME;
+      return { z: -FALL_SINK_DEPTH * p * p, visible: true };
+    }
+    const dropStart = respawnDelay - FALL_DROP_TIME;
+    if (t < dropStart || !racer.respawned) {
+      return { z: 0, visible: false };
+    }
+    const p = Math.min(1, (t - dropStart) / FALL_DROP_TIME);
+    return { z: FALL_DROP_HEIGHT * (1 - p) * (1 - p), visible: true };
   }
 
   public manageCheckpoints(racer: Racer, nextX: number, nextY: number) {
@@ -487,6 +581,8 @@ export class RacerService {
             const mat = new MeshBasicMaterial({
               map: tex,
               transparent: true,
+              // The transparent pixels hide nothing behind (glows, other karts)
+              alphaTest: 0.5,
               side: DoubleSide,
             });
 

@@ -1,4 +1,4 @@
-import { Mesh } from "three";
+import { Object3D } from "three";
 
 export interface Building {
   x: number;
@@ -8,5 +8,7 @@ export interface Building {
   height: number;
   color: number;
   opacity: number;
-  obj: Mesh;
+  /** Key of the circuit's facades, none: plain color */
+  facade?: string;
+  obj: Object3D;
 }

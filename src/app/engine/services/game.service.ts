@@ -9,6 +9,7 @@ import {
 } from "../models/racer";
 import {
   Cache,
+  Color,
   ColorManagement,
   DirectionalLight,
   LinearSRGBColorSpace,
@@ -20,10 +21,11 @@ import {
   Scene,
   Texture,
   Vector2,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { forkJoin, Observable } from "rxjs";
-import { map } from "rxjs/operators";
+import { map, switchMap } from "rxjs/operators";
 import { CircuitService } from "./circuit.service";
 import { RacerService } from "./racer.service";
 import { ItemService } from "./item.service";
@@ -33,7 +35,6 @@ import {
   CAMERA_FOCUS,
   CAMERA_HEIGHT,
   CAMERA_MAX,
-  CLIPPING_DIST,
 } from "../kart.constants";
 import { Race } from "../models/race";
 import { RaceResult, Standing } from "../models/raceResult";
@@ -49,6 +50,10 @@ import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
 import { AudioService } from "./audio.service";
 import { SoundKey } from "../models/sound";
+import { FALL_SINK_TIME } from "../models/racer";
+import { Rain } from "../world/rain";
+import { Splashes } from "../world/splash";
+import { Glows } from "../world/glows";
 
 const degToRad = MathUtils.degToRad;
 
@@ -62,7 +67,6 @@ const PHYSICS_STEP = 1000 / 60;
 /** After a long pause (tab hidden), don't replay the whole lost time. */
 const MAX_FRAME_DELTA = 250;
 const FPS_SAMPLES = 100;
-const CLIPPING_DIST_SQ = CLIPPING_DIST * CLIPPING_DIST;
 const ITEM_ROTATION_PER_STEP = 0.05;
 
 const DRIFT_PICS: Record<
@@ -121,6 +125,15 @@ const WALL = 0.05;
 const STANDINGS_TICKS = 6;
 /** Seen from the camera, an AI kart turned more than this shows its side (degrees) */
 const SIDE_VIEW_ANGLE = 25;
+/** Fished out of the water some time after sinking (ms) */
+const FALL_RESPAWN_PAUSE = 150;
+/** Racing line points ahead, to turn the fished out kart the right way */
+const RESPAWN_HEADING_POINTS = 4;
+/** The rain falls around this point ahead of the camera (map pixels) */
+const RAIN_AHEAD = 35;
+const DEFAULT_RESPAWN_DELAY = 2000;
+/** The camera follows the ground's height smoothly (ms to catch up ~63%) */
+const CAMERA_GROUND_SMOOTHING = 90;
 
 export interface LiveStanding {
   name: string;
@@ -187,6 +200,13 @@ export class GameService {
   private frameDeltaSum = 0;
 
   private placedSprites: PlacedSprite[] = [];
+  private rain: Rain | null = null;
+  private splashes: Splashes | null = null;
+  private glows: Glows | null = null;
+  private readonly rainTarget = new Vector3();
+  /** Ground height the camera follows (smoothed) */
+  private cameraGround = 0;
+  private readonly light: [number, number, number] = [1, 1, 1];
 
   private readonly onWindowResize = () => {
     if (!this.container || !this.camera || !this.renderer) {
@@ -230,6 +250,16 @@ export class GameService {
 
       this.scene = new Scene();
       this.scene.add(directionalLight);
+
+      const weather = race.circuit.weather;
+      this.rain =
+        weather?.type === "rain"
+          ? new Rain(this.scene, weather.density, (x, y) =>
+              // (world y = -map y)
+              this.circuitService.heightAt(x, -y)
+            )
+          : null;
+      this.splashes = race.circuit.water ? new Splashes(this.scene) : null;
 
       window.addEventListener("resize", this.onWindowResize);
 
@@ -278,14 +308,27 @@ export class GameService {
     });
   }
 
+  /**
+   * The circuit first (its water and light are computed with it: the decor is lit
+   * with them), then the rest.
+   */
   private loadResources(): Observable<void[]> {
     const scene = this.scene;
+    return this.circuitService.loadCircuit().pipe(
+      map((circuit) => {
+        scene.add(circuit.three.mesh, circuit.background3d.mesh);
+        const reliefs = this.circuitService.buildReliefs();
+        if (reliefs) {
+          scene.add(reliefs);
+        }
+      }),
+      switchMap(() => this.loadDecorAndKarts())
+    );
+  }
+
+  private loadDecorAndKarts(): Observable<void[]> {
+    const scene = this.scene;
     return forkJoin([
-      this.circuitService.loadCircuit().pipe(
-        map((circuit) => {
-          scene.add(circuit.three.mesh, circuit.background3d.mesh);
-        })
-      ),
       this.circuitService.loadItems().pipe(
         map((objs) => {
           for (const obj of objs) {
@@ -300,8 +343,19 @@ export class GameService {
           }
         })
       ),
+      this.circuitService.loadBarriers().pipe(
+        map((barriers) => {
+          if (barriers) {
+            scene.add(barriers);
+          }
+        })
+      ),
       this.circuitService.loadSprites().pipe(
         map((sprites) => {
+          this.glows = this.circuitService.buildGlows();
+          if (this.glows) {
+            scene.add(this.glows.build());
+          }
           this.placedSprites = [];
           for (const sprite of sprites) {
             for (const position of sprite.positions) {
@@ -329,11 +383,12 @@ export class GameService {
   private prepareAi() {
     const race = this.race;
     const aiRacers = race.racers.filter((racer) => racer.ai);
-    if (aiRacers.length === 0) {
+    const circuit = race.circuit;
+    // (also where the karts fallen into the water are put back)
+    if (aiRacers.length === 0 && !circuit.water) {
       this.line = null;
       return;
     }
-    const circuit = race.circuit;
     circuit.racingLine ??= computeRacingLine(
       circuit.mapGrounds,
       circuit.checkpoints
@@ -362,6 +417,8 @@ export class GameService {
     this.accumulator = 0;
     this.ticks = 0;
     this.ranking = [...this.race.racers].reverse();
+    const player = this.race.player;
+    this.cameraGround = this.circuitService.heightAt(player.x, player.y);
 
     this.animation = requestAnimationFrame(this.frame);
   }
@@ -481,6 +538,13 @@ export class GameService {
     }
 
     for (const racer of race.racers) {
+      if (racer.fallStart >= 0) {
+        this.updateFall(racer, now);
+        if (!racer.ai) {
+          this.defineDriverSound();
+        }
+        continue;
+      }
       if (racer.ai) {
         const actions = getAiActions(racer, this.line, this.topSpeed(racer));
         this.applyActions(racer, actions);
@@ -490,6 +554,7 @@ export class GameService {
         this.defineDriverMaterial(actions, now);
         this.defineDriverSound();
       }
+      this.checkWater(racer, now);
     }
 
     this.collideKarts();
@@ -514,6 +579,103 @@ export class GameService {
     if (this.ticks % STANDINGS_TICKS === 0 && race.racers.length > 1) {
       this.updateRanking();
     }
+  }
+
+  // ---- Water: the karts fall in, are fished out and put back on the road ----
+
+  private get respawnDelay(): number {
+    return this.race.circuit.water?.respawnDelay ?? DEFAULT_RESPAWN_DELAY;
+  }
+
+  /** In the water (and not jumping over it): falls in; else remembers the ground */
+  private checkWater(racer: Racer, now: number) {
+    if (racer.jumpStart >= 0) {
+      return;
+    }
+    if (this.circuitService.isWater(racer.x, racer.y)) {
+      racer.fallStart = now;
+      racer.respawned = false;
+      racer.accelerationLevel = 0;
+      racer.speed = 0;
+      this.racerService.cancelDrift(racer);
+      this.splashes?.splash(
+        racer.x,
+        -racer.y,
+        this.circuitService.heightAt(racer.x, racer.y)
+      );
+      if (!racer.ai) {
+        this.audioService.stopSound(SoundKey.drift);
+      }
+    } else if (this.racerService.getGround(racer.x, racer.y) > WALL) {
+      racer.lastDryX = racer.x;
+      racer.lastDryY = racer.y;
+    }
+  }
+
+  private updateFall(racer: Racer, now: number) {
+    const t = now - racer.fallStart;
+    if (!racer.respawned && t >= FALL_SINK_TIME + FALL_RESPAWN_PAUSE) {
+      this.respawn(racer);
+    }
+    if (t >= this.respawnDelay) {
+      racer.fallStart = -1;
+      racer.respawned = false;
+    }
+  }
+
+  /**
+   * Back on the racing line, at the point closest to where the kart left the ground,
+   * facing the way of the race.
+   */
+  private respawn(racer: Racer) {
+    racer.respawned = true;
+    const points = this.line?.points;
+    if (!points?.length) {
+      racer.x = racer.lastDryX;
+      racer.y = racer.lastDryY;
+      this.savePrevious(racer);
+      return;
+    }
+    let best = 0;
+    let bestDist = Infinity;
+    for (const [i, candidate] of points.entries()) {
+      const d = GameService.getDistSq(
+        candidate.x,
+        candidate.y,
+        racer.lastDryX,
+        racer.lastDryY
+      );
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    const point = points[best];
+    const ahead = points[(best + RESPAWN_HEADING_POINTS) % points.length];
+
+    // A checkpoint between the bank and the line counts as crossed
+    racer.x = racer.lastDryX;
+    racer.y = racer.lastDryY;
+    this.racerService.manageCheckpoints(racer, point.x, point.y);
+
+    racer.x = point.x;
+    racer.y = point.y;
+    racer.lastDryX = point.x;
+    racer.lastDryY = point.y;
+    // The karts head to (sin(rotation), cos(rotation))
+    racer.rotation =
+      ((Math.atan2(ahead.x - point.x, ahead.y - point.y) * 180) / Math.PI +
+        360) %
+      360;
+    racer.heading = racer.rotation;
+    racer.accelerationLevel = 0;
+    racer.speed = 0;
+    if (racer.ai) {
+      racer.ai.lineIndex = best;
+      racer.ai.stuckTicks = 0;
+      racer.ai.recoverTicks = 0;
+    }
+    this.savePrevious(racer);
   }
 
   private savePrevious(racer: Racer) {
@@ -564,6 +726,9 @@ export class GameService {
       for (let j = i + 1; j < racers.length; j++) {
         const a = racers[i];
         const b = racers[j];
+        if (a.fallStart >= 0 || b.fallStart >= 0) {
+          continue;
+        }
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.hypot(dx, dy);
@@ -689,12 +854,52 @@ export class GameService {
   // ---- Rendering (every screen frame, interpolated between two ticks) ----
 
   private render(alpha: number, delta: number, now: number) {
-    const cameraRotation = this.renderPlayer(alpha, now);
+    const cameraRotation = this.renderPlayer(alpha, now, delta);
     this.renderOpponents(alpha, now, cameraRotation);
     this.renderItems(alpha, delta);
     this.renderSprites();
+    this.glows?.update(this.camera.quaternion);
+    this.renderWeather(delta, cameraRotation);
     this.renderer.render(this.scene, this.camera);
   }
+
+  /** Rain around the point the camera looks at, splashes of the fallen karts */
+  private renderWeather(delta: number, cameraRotation: number) {
+    const dt = delta / 1000;
+    this.splashes?.update(dt);
+    if (!this.rain) {
+      return;
+    }
+    const angle = degToRad(cameraRotation - 90);
+    const camera = this.camera.position;
+    this.rainTarget.set(
+      camera.x + RAIN_AHEAD * Math.cos(angle),
+      camera.y + RAIN_AHEAD * Math.sin(angle),
+      0
+    );
+    this.rain.update(dt, this.rainTarget, angle, camera.x, camera.y);
+  }
+
+  /** The kart's colors at its place: dark at night but under the lamps */
+  private lightKart(racer: Racer, x: number, y: number) {
+    const lighting = this.race.circuit.lighting;
+    if (!lighting) {
+      return;
+    }
+    const light = this.circuitService.lightAt(x, y, this.light);
+    const min = lighting.minKartLight;
+    const material = racer.design.material;
+    material.color.setRGB(
+      Math.max(min, light[0]),
+      Math.max(min, light[1]),
+      Math.max(min, light[2])
+    );
+    if (racer.tint !== null) {
+      material.color.multiply(this.tintColor.setHex(racer.tint));
+    }
+  }
+
+  private readonly tintColor = new Color();
 
   /** Interpolated rotation of a kart (the angles wrap at 360) */
   private static interpolateRotation(racer: Racer, alpha: number): number {
@@ -705,7 +910,7 @@ export class GameService {
   }
 
   /** Places the player's kart and the camera behind it; returns the camera's rotation. */
-  private renderPlayer(alpha: number, now: number): number {
+  private renderPlayer(alpha: number, now: number, delta: number): number {
     const player = this.race.player;
     const driverObj = player.design?.obj;
     const rotation = GameService.interpolateRotation(player, alpha);
@@ -722,17 +927,29 @@ export class GameService {
 
     driverObj.position.x = x - 2 * cos;
     driverObj.position.y = -y - 2 * sin;
+    const fall = this.racerService.getFallView(player, now, this.respawnDelay);
+    const ground = this.circuitService.heightAt(x, y);
     driverObj.position.z =
-      player.zBeforeJump + this.racerService.getJumpHeight(player, now);
+      ground +
+      player.zBeforeJump +
+      this.racerService.getJumpHeight(player, now) +
+      fall.z;
+    driverObj.visible = fall.visible;
     player.design.plane.rotation.y = degToRad(rotation - 180);
+    this.lightKart(player, x, y);
 
+    // The camera follows the relief, smoothly (no shaking on small bumps)
+    this.cameraGround +=
+      (ground - this.cameraGround) *
+      (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
     const camera = this.camera;
     camera.position.x = driverObj.position.x + CAMERA_BACK * cos;
     camera.position.y = driverObj.position.y + CAMERA_BACK * sin;
+    camera.position.z = this.cameraGround + player.z;
     camera.lookAt(
       driverObj.position.x + CAMERA_FOCUS * cos,
       driverObj.position.y + CAMERA_FOCUS * sin,
-      player.z - CAMERA_HEIGHT
+      this.cameraGround + player.z - CAMERA_HEIGHT
     );
 
     // Drifting: the kart shakes
@@ -747,7 +964,6 @@ export class GameService {
    * depends on their direction compared with the camera's one.
    */
   private renderOpponents(alpha: number, now: number, cameraRotation: number) {
-    const cameraPos = this.camera.position;
     const facing = degToRad(cameraRotation - 180);
     for (const racer of this.race.racers) {
       const obj = racer.design?.obj;
@@ -758,14 +974,18 @@ export class GameService {
       const y = racer.prevY + (racer.y - racer.prevY) * alpha;
       obj.position.x = x;
       obj.position.y = -y;
+      const fall = this.racerService.getFallView(racer, now, this.respawnDelay);
       obj.position.z =
-        racer.zBeforeJump + this.racerService.getJumpHeight(racer, now);
-      obj.visible =
-        GameService.getDistSq(x, -y, cameraPos.x, cameraPos.y) <
-        CLIPPING_DIST_SQ;
+        this.circuitService.heightAt(x, y) +
+        racer.zBeforeJump +
+        this.racerService.getJumpHeight(racer, now) +
+        fall.z;
+      // (three skips what is out of the camera's view)
+      obj.visible = fall.visible;
       if (!obj.visible) {
         continue;
       }
+      this.lightKart(racer, x, y);
 
       racer.design.plane.rotation.y = facing;
       const relative = normalizeAngle(
@@ -783,7 +1003,6 @@ export class GameService {
 
   private renderItems(alpha: number, delta: number) {
     const rotation = (ITEM_ROTATION_PER_STEP * delta) / PHYSICS_STEP;
-    const cameraPos = this.camera.position;
     for (const item of this.race.circuit.items) {
       const obj = item.obj;
       if (!obj) {
@@ -800,31 +1019,18 @@ export class GameService {
         item.prevPos.x + (item.tempPos.x - item.prevPos.x) * alpha;
       obj.position.y =
         item.prevPos.y + (item.tempPos.y - item.prevPos.y) * alpha;
-
-      obj.visible =
-        GameService.getDistSq(
-          obj.position.x,
-          obj.position.y,
-          cameraPos.x,
-          cameraPos.y
-        ) < CLIPPING_DIST_SQ;
+      obj.visible = true;
     }
   }
 
-  /** Sprites face the camera and are hidden when far away. */
+  /**
+   * The autorotate sprites face the camera. All are always shown (three skips what is
+   * out of the camera's view): no popping in the distance.
+   */
   private renderSprites() {
     const spriteRotation = this.race.player.design.plane.rotation.y;
-    const cameraPos = this.camera.position;
     for (const { sprite, position } of this.placedSprites) {
-      const visible =
-        GameService.getDistSq(
-          position.x,
-          -position.y,
-          cameraPos.x,
-          cameraPos.y
-        ) < CLIPPING_DIST_SQ;
-      position.obj.visible = visible;
-      if (visible && sprite.autorotate) {
+      if (sprite.autorotate) {
         position.obj.rotation.y = spriteRotation;
       }
     }
@@ -855,6 +1061,9 @@ export class GameService {
     this.line = null;
     this.ranking = [];
     this.placedSprites = [];
+    this.rain = null;
+    this.splashes = null;
+    this.glows = null;
 
     this.frameDeltas.fill(0);
     this.frameDeltaIndex = 0;

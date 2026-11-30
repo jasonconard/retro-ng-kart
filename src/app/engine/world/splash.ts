@@ -1,0 +1,87 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Points,
+  PointsMaterial,
+  Scene,
+} from "three";
+
+const DROPLETS = 28;
+const LIFE = 0.7;
+const GRAVITY = 40;
+
+/**
+ * Splashes of the karts falling into the water: square droplets (pixel-art points)
+ * thrown up and falling back. A few splashes at a time, recycled.
+ */
+export class Splashes {
+  private readonly points: Points;
+  private readonly positions: Float32Array;
+  private readonly velocities: Float32Array;
+  private readonly ages: Float32Array;
+  /** Height where each droplet vanishes (the water it fell from) */
+  private readonly floors: Float32Array;
+  private readonly capacity: number;
+  private next = 0;
+
+  constructor(scene: Scene, maxSplashes = 4) {
+    this.capacity = maxSplashes * DROPLETS;
+    this.positions = new Float32Array(this.capacity * 3);
+    this.velocities = new Float32Array(this.capacity * 3);
+    this.ages = new Float32Array(this.capacity).fill(LIFE);
+    this.floors = new Float32Array(this.capacity);
+    // Hidden far below the ground until used
+    for (let i = 0; i < this.capacity; i++) {
+      this.positions[i * 3 + 2] = -1000;
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(this.positions, 3));
+    const material = new PointsMaterial({
+      color: 0xb8_d4_ff,
+      size: 0.28,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    this.points = new Points(geometry, material);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 10;
+    scene.add(this.points);
+  }
+
+  /** A splash at a world position (world x = map x, world y = -map y), on the water z */
+  splash(x: number, y: number, z = 0) {
+    for (let k = 0; k < DROPLETS; k++) {
+      const i = this.next;
+      this.next = (this.next + 1) % this.capacity;
+      const angle = Math.random() * Math.PI * 2;
+      const spread = 3 + Math.random() * 6;
+      this.positions[i * 3] = x;
+      this.positions[i * 3 + 1] = y;
+      this.positions[i * 3 + 2] = z + 0.5;
+      this.floors[i] = z;
+      this.velocities[i * 3] = Math.cos(angle) * spread;
+      this.velocities[i * 3 + 1] = Math.sin(angle) * spread;
+      this.velocities[i * 3 + 2] = 10 + Math.random() * 12;
+      this.ages[i] = 0;
+    }
+  }
+
+  update(dt: number) {
+    for (let i = 0; i < this.capacity; i++) {
+      if (this.ages[i] >= LIFE) {
+        continue;
+      }
+      this.ages[i] += dt;
+      this.velocities[i * 3 + 2] -= GRAVITY * dt;
+      this.positions[i * 3] += this.velocities[i * 3] * dt;
+      this.positions[i * 3 + 1] += this.velocities[i * 3 + 1] * dt;
+      this.positions[i * 3 + 2] += this.velocities[i * 3 + 2] * dt;
+      if (this.ages[i] >= LIFE || this.positions[i * 3 + 2] < this.floors[i]) {
+        this.ages[i] = LIFE;
+        this.positions[i * 3 + 2] = -1000;
+      }
+    }
+    this.points.geometry.getAttribute("position").needsUpdate = true;
+  }
+}
