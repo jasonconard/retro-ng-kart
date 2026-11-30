@@ -19,6 +19,9 @@ export interface Circuit {
   //parallaxes: { img: string, speed: number, elem: HTMLElement }[];
   //parallaxSizes: { x: number, y: number, scale: number, width: number, height: number };
   bgColor: string;
+  /** Music played in loop during the race */
+  music?: string;
+  musicVolume?: number;
   startPosition: Point;
   direction: number;
   mapGrounds: number[][];

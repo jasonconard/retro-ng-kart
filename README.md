@@ -30,4 +30,8 @@ Angular 22 standalone, zoneless, signals, `OnPush`.
 
 ## Circuits
 
-Un circuit = une image du sol (`map`), une image des zones roulables (`normales` : le rouge donne l'adhérence, 0 = mur), un fond panoramique, des checkpoints (dans l'ordre du tour), des bâtiments, des sprites et des objets. Voir `src/assets/json/maps/city.json`.
+Un circuit = une image du sol (`map`), une image des zones roulables (`normales` : le rouge donne l'adhérence, 0 = mur), un fond panoramique, une musique (`music`, `musicVolume`), des checkpoints (dans l'ordre du tour), des bâtiments, des sprites et des objets. Voir `src/assets/json/maps/city.json`.
+
+## Crédits
+
+- Musique de Retro City : « Pixel Speedster », générée avec [Suno](https://suno.com) (offre Basic : usage non commercial, crédit obligatoire).

@@ -19,4 +19,6 @@ export interface Sound {
   audioBackup?: Audio;
   ready?: boolean;
   started?: boolean;
+  /** Loop sound asked to play before its file was loaded: plays once loaded */
+  wanted?: boolean;
 }

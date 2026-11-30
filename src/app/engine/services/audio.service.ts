@@ -11,8 +11,8 @@ export class AudioService {
   private audioListener: AudioListener;
   private audioLoader: AudioLoader;
 
-  // Only the engine and drift sounds for now: musics and item sounds are to come
-  // (playSound / stopSound ignore a sound without file).
+  // Engine and drift sounds; the music is the circuit's one (setSound), item sounds
+  // are to come (playSound / stopSound ignore a sound without file).
   constructor() {
     this.sounds[SoundKey.drift] = {
       url: "assets/wav/drift.wav",
@@ -57,14 +57,42 @@ export class AudioService {
       audioBackup.setLoop(sound.loop);
       audioBackup.setVolume(sound.volume);
 
+      // (replaced by setSound meanwhile)
+      if (this.sounds[soundKey] !== sound) {
+        return;
+      }
+
       sound.audio = audio;
       sound.audioBackup = audioBackup;
       sound.ready = true;
+
+      if (sound.wanted) {
+        this.playSound(soundKey);
+      }
     });
+  }
+
+  /** Sets the file of a sound (e.g. the circuit's music), loaded if it changed. */
+  setSound(soundKey: SoundKey, sound: Sound) {
+    const current: Sound = this.sounds[soundKey];
+    if (current && current.url === sound.url) {
+      current.volume = sound.volume;
+      if (current.ready) {
+        current.audio.setVolume(sound.volume);
+      }
+      return;
+    }
+
+    this.stopSound(soundKey);
+    this.sounds[soundKey] = { ...sound };
+    this.initSound(soundKey);
   }
 
   playSound(soundKey: SoundKey) {
     const sound: Sound = this.sounds[soundKey];
+    if (sound && !sound.ready && sound.loop) {
+      sound.wanted = true;
+    }
     if (sound && sound.ready && !sound.started) {
       if (sound.loop) {
         sound.started = true;
@@ -81,6 +109,9 @@ export class AudioService {
 
   stopSound(soundKey: SoundKey) {
     const sound: Sound = this.sounds[soundKey];
+    if (sound) {
+      sound.wanted = false;
+    }
     if (sound && sound.ready) {
       sound.started = false;
       if (sound.audio.isPlaying) {

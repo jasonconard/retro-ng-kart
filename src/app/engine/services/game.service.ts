@@ -198,6 +198,15 @@ export class GameService {
 
       window.addEventListener("resize", this.onWindowResize);
 
+      // The circuit's music, loaded with the scene (plays once loaded)
+      if (race.circuit.music) {
+        this.audioService.setSound(SoundKey.stageMusic, {
+          url: race.circuit.music,
+          volume: race.circuit.musicVolume ?? 0.5,
+          loop: true,
+        });
+      }
+
       const sub = this.loadResources().subscribe({
         next: () => {
           this.renderer = new WebGLRenderer({
