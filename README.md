@@ -8,6 +8,8 @@ Jeu de course rétro en 3D (Angular + Three.js), sur le moteur de ng-awesome-kar
 - **Sandbox** : conduite libre dans la ville, tours chronométrés.
 - **Défis** (à venir) : objectifs à remplir sur chaque circuit.
 
+En ligne : https://jasonconard.github.io/retro-ng-kart/ (publié sur la branche `gh-pages` à chaque push sur `main`, voir `.github/workflows/gh-pages.yml` : lint, tests, build avec `--base-href /retro-ng-kart/`).
+
 Node.js 22.22+, 24.15+ ou 26+ (voir `.nvmrc`).
 
 ## Commandes
