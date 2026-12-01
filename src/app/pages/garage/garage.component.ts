@@ -20,7 +20,7 @@ import {
   TYRES,
   modeInfo,
 } from "../../menu/catalog";
-import { MenuStateService, isLocked } from "../../menu/menu-state.service";
+import { MenuStateService } from "../../menu/menu-state.service";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { StatBarsComponent } from "../../menu/ui/stat-bars.component";
 import { IconComponent } from "../../menu/ui/icon.component";
@@ -89,7 +89,7 @@ export class GarageComponent {
     LIVERIES.map((livery) => ({
       livery,
       colors: this.colors(livery),
-      locked: isLocked(livery, this.mode()),
+      locked: this.state.isLocked(livery),
       selected: livery.id === this.state.livery().id,
     }))
   );
@@ -120,7 +120,6 @@ export class GarageComponent {
   });
 
   readonly options = computed<GarageOption[]>(() => {
-    const mode = this.mode();
     switch (this.tab()) {
       case "livery":
         return this.liveries().map(({ livery, colors, locked, selected }) => ({
@@ -134,13 +133,9 @@ export class GarageComponent {
           colors,
         }));
       case "gadget":
-        return this.partOptions(
-          this.state.gadgets(),
-          this.state.gadget().id,
-          mode
-        );
+        return this.partOptions(this.state.gadgets(), this.state.gadget().id);
       case "tyres":
-        return this.partOptions(TYRES, this.state.tyres().id, mode);
+        return this.partOptions(TYRES, this.state.tyres().id);
       default:
         return [];
     }
@@ -233,13 +228,9 @@ export class GarageComponent {
     return livery.colors ?? [this.driver().mainColor, "#C9C2B0"];
   }
 
-  private partOptions(
-    parts: GaragePart[],
-    selectedId: string,
-    mode: GameMode
-  ): GarageOption[] {
+  private partOptions(parts: GaragePart[], selectedId: string): GarageOption[] {
     return parts.map((part) => {
-      const locked = isLocked(part, mode);
+      const locked = this.state.isLocked(part);
       return {
         id: part.id,
         name: part.name,

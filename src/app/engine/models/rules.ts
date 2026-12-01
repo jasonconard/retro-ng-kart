@@ -1,3 +1,6 @@
+import { ChallengeRules } from "./challenge";
+import { CircuitWeather } from "./circuit";
+
 export enum GameMode {
   race = "race",
   challenge = "challenge",
@@ -23,6 +26,14 @@ export interface Rules {
   opponents: number;
   /** 3, 2, 1, GO! before the start */
   countdown: boolean;
+  /** The opponents' drivers (a duel), default: picked at random */
+  opponentIds?: string[];
+  /** Skill of all the AIs (1: the best usual one, a boss goes above) */
+  aiSkill?: number;
+  /** Replaces the circuit's weather (a storm), null: dry */
+  weather?: CircuitWeather | null;
+  /** A challenge: stars, coins, gates */
+  challenge?: ChallengeRules;
 }
 
 export const SANDBOX_RULES: Rules = {

@@ -8,6 +8,7 @@ import {
   Vector2,
 } from "three";
 import { Checkpoint } from "./checkpoint";
+import { DEFAULT_HITBOX } from "../world/hitbox";
 
 /** State of an AI driver */
 export interface AiState {
@@ -21,6 +22,11 @@ export interface AiState {
   stuckTicks: number;
   /** Physics ticks left to back up after being stuck */
   recoverTicks: number;
+  /**
+   * Pace (around 1) from the gap to the player: a bit slower far ahead, a bit quicker
+   * far behind (the race stays close). Default 1.
+   */
+  pace?: number;
 }
 
 export const ROTATION_BASE_RATIO = 0.5;
@@ -32,14 +38,35 @@ export const DRIFT_TRACTION_RATIO = 6;
 export const COUNTER_DRIFT_BASE_RATIO = 0.2;
 export const COUNTER_DRIFT_TRACTION_RATIO = 18;
 export const DRIFT_MIN_SPEED = 0.5;
+/** Mini-turbo charged by drifting long: blue sparks after this time (ms), red after */
 export const DRIFT_BLUE_TIME = 1200;
 export const DRIFT_RED_TIME = 2400;
-export const RATIO_TURBO_DRIFT = 0.4;
-export const TIME_TURBO_DRIFT = 750;
-export const JUMP_HEIGHT = 2.8;
-export const JUMP_UP_TIME = 140;
-export const JUMP_DOWN_START = 150;
-export const JUMP_DURATION = 301;
+/** Gravity (world units per tick²) of the karts in the air */
+export const GRAVITY = 0.035;
+/** Ground falling away by more than this under the free fall (per tick): take-off */
+export const TAKE_OFF_GAP = 0.05;
+/** Highest vertical speed taken from a slope (per tick) */
+export const MAX_RISE = 0.6;
+/**
+ * Trick: the jump key pressed this soon after the take-off (or the hop began this soon
+ * before it), with at least this many ticks in the air: a boost on landing
+ */
+export const TRICK_WINDOW = 250;
+export const TRICK_MIN_AIR_TICKS = 14;
+export const TRICK_BOOST = { boost: 1.5, time: 900 };
+/** Fire hops: each hop during a mini-turbo lengthens it (ms), a few times */
+export const FIRE_HOP_EXTEND = 160;
+export const FIRE_HOP_MAX = 5;
+/** Mini-turbos by level (DriftFire): speed factor and duration (ms) */
+export const DRIFT_TURBOS: Record<number, { boost: number; time: number }> = {
+  1: { boost: 1.55, time: 950 },
+  2: { boost: 1.8, time: 1250 },
+};
+/** A short hop (quick enough to chain them: fire hops) */
+export const JUMP_HEIGHT = 1.3;
+export const JUMP_UP_TIME = 80;
+export const JUMP_DOWN_START = 90;
+export const JUMP_DURATION = 171;
 /** Fall into the water: the kart sinks, then is fished out and dropped on the road */
 export const FALL_SINK_TIME = 600;
 export const FALL_SINK_DEPTH = 12;
@@ -62,6 +89,8 @@ export enum MoveAction {
   no_turn,
   jump,
   object,
+  /** Both pedals: holds the speed down to turn tighter */
+  brake_turn,
 }
 
 export enum RacerStatus {
@@ -101,6 +130,47 @@ export const RACER_PICS = {
   DRIFT_RIGHT_RED2: new Vector2(4, 3),
   DRIFT_RIGHT_RED3: new Vector2(5, 3),
 };
+
+/**
+ * The 32 views of the menu's turntable (rows 4 to 7, 8 per row), every 11.25°: 0 from
+ * the front, 16 from behind; above 16 the kart turns left, below it turns right
+ * (20 and 12: the diagonals, as the race's TURN_LEFT and TURN_RIGHT frames).
+ */
+export const TURNTABLE_VIEWS = 32;
+export const REAR_VIEW = 16;
+export const TURNTABLE_PICS = Array.from(
+  { length: TURNTABLE_VIEWS },
+  (_, i) => new Vector2(i % 8, 4 + Math.floor(i / 8))
+);
+
+/**
+ * The view of a kart seen from behind at this angle (degrees, > 0: it heads to the
+ * left of the camera): the race frames straight and on the diagonals, the turntable
+ * between them and beyond (side, front...). Without turntable: the 3 race frames.
+ */
+export function viewPic(relative: number, turntable: number): Vector2 {
+  const step = 360 / TURNTABLE_VIEWS;
+  if (turntable < TURNTABLE_VIEWS) {
+    if (relative > 25) {
+      return RACER_PICS.TURN_LEFT;
+    }
+    return relative < -25 ? RACER_PICS.TURN_RIGHT : RACER_PICS.GO_FORWARD;
+  }
+  const offset = Math.round(relative / step);
+  if (offset === 0) {
+    return RACER_PICS.GO_FORWARD;
+  }
+  if (offset === 4) {
+    return RACER_PICS.TURN_LEFT;
+  }
+  if (offset === -4) {
+    return RACER_PICS.TURN_RIGHT;
+  }
+  const index =
+    (((REAR_VIEW + offset) % TURNTABLE_VIEWS) + TURNTABLE_VIEWS) %
+    TURNTABLE_VIEWS;
+  return TURNTABLE_PICS[index];
+}
 
 export interface Design {
   material: MeshBasicMaterial;
@@ -167,6 +237,43 @@ export class Racer {
   design: Design;
 
   points: number;
+  /** Counted for the challenges: falls into the water, walls hit, drift boosts */
+  falls: number;
+  wallHits: number;
+  miniTurbos: number;
+  /** Blocked by a wall at the last tick (a hit counts once) */
+  againstWall: boolean;
+  /** Both pedals held: turns tighter */
+  braking: boolean;
+  /** The jump key was held at the last tick: a new hop needs a new press */
+  jumpHeld: boolean;
+  /** A drift's mini-turbo runs until then (ms, performance.now): hops lengthen it */
+  turboUntil: number;
+  /** Hops done during this mini-turbo (fire hops) */
+  fireHops: number;
+  /** Ticks spent in another kart's slipstream (a boost once full) */
+  draftTicks: number;
+  /**
+   * Height (world units) and vertical speed (per tick): the kart follows the ground,
+   * and takes off when it falls away faster than gravity (the top of a ramp, a bank,
+   * the edge of a bridge): it flies on with its speed until it lands
+   */
+  h: number;
+  prevH: number;
+  vz: number;
+  airborne: boolean;
+  /** Ticks in the air (this flight) */
+  airTicks: number;
+  /** A trick was done at the take-off (jump key at the right time): boost on landing */
+  trick: boolean;
+  /** When the trick began (ms, performance.now), for its spin */
+  trickStart: number;
+  /** Hitbox, measured on the sprite's drawn pixels (map pixels, from the middle) */
+  hitHalfWidth: number;
+  hitHalfLength: number;
+  /** Push from a bump with another kart (map pixels per tick), fading */
+  knockX: number;
+  knockY: number;
   nbCheckpoint: number;
   turn: number;
 
@@ -223,6 +330,26 @@ export class Racer {
     this.design = o.design;
 
     this.points = o.points;
+    this.falls = o.falls ?? 0;
+    this.wallHits = o.wallHits ?? 0;
+    this.miniTurbos = o.miniTurbos ?? 0;
+    this.againstWall = o.againstWall ?? false;
+    this.braking = false;
+    this.jumpHeld = false;
+    this.turboUntil = -1;
+    this.fireHops = 0;
+    this.draftTicks = 0;
+    this.h = o.h ?? Number.NaN;
+    this.prevH = this.h;
+    this.vz = 0;
+    this.airborne = false;
+    this.airTicks = 0;
+    this.trick = false;
+    this.trickStart = -1;
+    this.hitHalfWidth = o.hitHalfWidth ?? DEFAULT_HITBOX.halfWidth;
+    this.hitHalfLength = o.hitHalfLength ?? DEFAULT_HITBOX.halfLength;
+    this.knockX = 0;
+    this.knockY = 0;
 
     this.turn = o.turn;
     this.totalTime = o.totalTime;

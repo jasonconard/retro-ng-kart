@@ -44,10 +44,12 @@ describe("garage parts", () => {
     expect(result.width).toBe(6);
   });
 
-  it("unlocks everything in the sandbox only", () => {
+  it("unlocks everything in the sandbox, the rest with the challenges", () => {
     const umbrella = part(KART_GADGETS, "umbrella");
     expect(isLocked(umbrella, GameMode.race)).toBe(true);
     expect(isLocked(umbrella, GameMode.sandbox)).toBe(false);
     expect(isLocked(part(KART_GADGETS, "wing"), GameMode.race)).toBe(false);
+    // Won in the challenges
+    expect(isLocked(umbrella, GameMode.race, true)).toBe(false);
   });
 });

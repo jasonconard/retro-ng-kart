@@ -59,28 +59,49 @@ export class RaceService {
 
     const circuit = this.circuitService.currentCircuit;
     const playerDriver = this.driverService.currentDriver;
-    const drivers = this.pickOpponents(playerDriver, rules.opponents);
+    // (a challenge may change the weather)
+    this.circuitService.weatherOverride = rules.weather;
+    // (a challenge's zone: its paths closed, its own start)
+    const zone = rules.challenge?.zone;
+    this.circuitService.closures = zone?.closures ?? [];
+    const start = zone?.start ?? {
+      ...circuit.startPosition,
+      direction: circuit.direction,
+    };
+    const drivers = rules.opponentIds
+      ? rules.opponentIds.map((id) =>
+          this.driverService.drivers().find((driver) => driver.id === id)
+        )
+      : this.pickOpponents(playerDriver, rules.opponents);
     // The player starts last, the AIs in front of them
-    const grid = this.getGrid(circuit, drivers.length + 1);
+    const grid = this.getGrid(start, drivers.length + 1);
 
     const usedDrivers = new Map<string, number>([[playerDriver.id, 1]]);
     const opponents = drivers.map((driver, i) => {
       const uses = (usedDrivers.get(driver.id) ?? 0) + 1;
       usedDrivers.set(driver.id, uses);
-      return this.createRacer(circuit, rules, driver, grid[i], {
-        name: uses > 1 ? `${driver.name} ${uses}` : driver.name,
-        tint:
-          uses > 1
-            ? DUPLICATE_TINTS[(uses - 2) % DUPLICATE_TINTS.length]
-            : null,
-        ai: this.createAi(i, drivers.length),
-      });
+      return this.createRacer(
+        circuit,
+        rules,
+        driver,
+        grid[i],
+        start.direction,
+        {
+          name: uses > 1 ? `${driver.name} ${uses}` : driver.name,
+          tint:
+            uses > 1
+              ? DUPLICATE_TINTS[(uses - 2) % DUPLICATE_TINTS.length]
+              : null,
+          ai: this.createAi(i, drivers.length, rules.aiSkill),
+        }
+      );
     });
     const player = this.createRacer(
       circuit,
       rules,
       playerDriver,
       grid.at(-1),
+      start.direction,
       {}
     );
 
@@ -126,11 +147,11 @@ export class RaceService {
   }
 
   /** The AIs at the front are the best ones, they spread on the road */
-  private createAi(index: number, count: number): AiState {
+  private createAi(index: number, count: number, skill?: number): AiState {
     return {
       lineIndex: 0,
       offset: ((index % 3) - 1) * 10,
-      skill: 1 - (0.12 * index) / Math.max(1, count - 1),
+      skill: skill ?? 1 - (0.12 * index) / Math.max(1, count - 1),
       stuckTicks: 0,
       recoverTicks: 0,
     };
@@ -138,14 +159,17 @@ export class RaceService {
 
   /**
    * Starting positions behind the start position (the front of the grid), in two
-   * columns. The finish line is the circuit's last checkpoint, just ahead.
+   * columns. The finish line is the circuit's last checkpoint, just ahead (a
+   * challenge's zone has its own start).
    */
-  private getGrid(circuit: Circuit, count: number): Point[] {
-    const angle = (circuit.direction * Math.PI) / 180;
+  private getGrid(
+    start: Point & { direction: number },
+    count: number
+  ): Point[] {
+    const angle = (start.direction * Math.PI) / 180;
     // The karts head to (sin(rotation), cos(rotation))
     const forward = { x: Math.sin(angle), y: Math.cos(angle) };
     const side = { x: -forward.y, y: forward.x };
-    const start = circuit.startPosition;
 
     if (count === 1) {
       return [start];
@@ -167,13 +191,14 @@ export class RaceService {
     rules: Rules,
     driver: Driver,
     position: Point,
+    direction: number,
     options: Partial<Racer>
   ): Racer {
     const checkpoints = circuit.checkpoints;
     return new Racer({
       ...options,
       driver,
-      rotation: circuit.direction,
+      rotation: direction,
       x: position.x,
       y: position.y,
       z: CAMERA_HEIGHT,

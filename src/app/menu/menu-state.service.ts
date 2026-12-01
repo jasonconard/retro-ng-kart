@@ -4,6 +4,7 @@ import { Driver } from "../engine/models/driver";
 import { DriverStats } from "../engine/models/driverStats";
 import { GameMode, RACE_RULES, Rules } from "../engine/models/rules";
 import { STATS_MAX } from "../engine/kart.constants";
+import { ProgressService } from "./progress.service";
 import {
   ARENAS,
   ARENA_SETTINGS,
@@ -66,15 +67,23 @@ export function applyDeltas(
   return result;
 }
 
-/** Is the part (or livery) locked? Everything is free in the sandbox. */
-export function isLocked(item: { unlock?: string }, mode: GameMode): boolean {
-  return !!item.unlock && mode !== GameMode.sandbox;
+/**
+ * Is the part (or livery) locked? Everything is free in the sandbox, the rest is won
+ * in the challenges.
+ */
+export function isLocked(
+  item: { unlock?: string },
+  mode: GameMode,
+  unlocked = false
+): boolean {
+  return !!item.unlock && mode !== GameMode.sandbox && !unlocked;
 }
 
 /** Choices made in the menus, kept while the app runs. */
 @Injectable({ providedIn: "root" })
 export class MenuStateService {
   private driverService = inject(DriverService);
+  private progress = inject(ProgressService);
 
   readonly mode = signal<GameMode>(GameMode.race);
   readonly driver = signal<Driver>(
@@ -129,6 +138,15 @@ export class MenuStateService {
     ...RACE_RULES,
     difficulty: this.difficulty().value,
   }));
+
+  /** Locked for the current mode (see isLocked) */
+  isLocked(item: { unlock?: string; unlockKey?: string }): boolean {
+    return isLocked(
+      item,
+      this.mode(),
+      !!item.unlockKey && this.progress.isUnlocked(item.unlockKey)
+    );
+  }
 
   setLoadout(change: Partial<Loadout>) {
     const mode = this.mode();

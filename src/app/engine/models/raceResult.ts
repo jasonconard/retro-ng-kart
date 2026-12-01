@@ -1,4 +1,5 @@
 import { GameMode } from "./rules";
+import { ChallengeStats } from "./challenge";
 
 export interface Standing {
   position: number;
@@ -21,4 +22,11 @@ export interface RaceResult {
   /** Points from the collected items */
   points: number;
   itemNb: number;
+  /** A challenge: what the player did and the stars won */
+  challenge?: {
+    stats: ChallengeStats;
+    stars: number;
+    /** Stopped before the end: the first star could not be won anymore */
+    failed: boolean;
+  };
 }

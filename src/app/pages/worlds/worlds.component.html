@@ -1,12 +1,14 @@
 <app-menu-screen
-  [eyebrow]="'Mode · Défi · 0/' + totalStars + ' étoiles'"
+  [eyebrow]="
+    'Mode · Défi · ' + progress.totalStars() + '/' + totalStars + ' étoiles'
+  "
   title="Défi"
   [steps]="info.steps"
   [current]="0"
   [keys]="keys"
-  [primaryLabel]="world().available ? 'Voir les défis' : 'Bientôt disponible'"
-  [primaryIcon]="world().available ? 'arrow-right' : 'lock'"
-  [primaryDisabled]="!world().available"
+  [primaryLabel]="isOpen(world()) ? 'Voir les défis' : 'Verrouillé'"
+  [primaryIcon]="isOpen(world()) ? 'arrow-right' : 'lock'"
+  [primaryDisabled]="!isOpen(world())"
   (back)="back()"
   (primary)="confirm()"
 >
@@ -17,7 +19,10 @@
         Chaque monde : 8 défis, puis un boss à battre pour débloquer le suivant.
       </p>
     </div>
-    <span class="chip total"><app-icon name="star" />0 / {{ totalStars }}</span>
+    <span class="chip total"
+      ><app-icon name="star" />{{ progress.totalStars() }} /
+      {{ totalStars }}</span
+    >
   </div>
 
   <div class="worlds stagger">
@@ -30,20 +35,28 @@
         (click)="select(item)"
         (dblclick)="confirm()"
       >
-        @if (!item.available) {
+        @if (!isOpen(item)) {
           <span class="lock-overlay">
             <app-icon name="lock" />
             {{ unlockText(item) }}
-            <span class="soon-tag">Bientôt</span>
+            @if (!item.circuitId) {
+              <span class="soon-tag">Bientôt</span>
+            }
           </span>
         }
         <span class="world-info">
           <span class="eyebrow">Monde {{ item.index }}</span>
           <span class="world-name">{{ item.name }}</span>
           <span class="world-progress">
-            <span class="progress-track"><span></span></span>
+            <span class="progress-track"
+              ><span
+                [style.width.%]="
+                  (progress.worldStars(item) / starsPerWorld) * 100
+                "
+              ></span
+            ></span>
             <app-icon name="star" />
-            <b>0/{{ starsPerWorld }}</b>
+            <b>{{ progress.worldStars(item) }}/{{ starsPerWorld }}</b>
           </span>
         </span>
       </button>

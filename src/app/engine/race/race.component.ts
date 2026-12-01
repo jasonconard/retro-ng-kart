@@ -55,6 +55,9 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly countdown = this.gameService.countdown;
   public readonly lap = this.gameService.lap;
   public readonly lapTimes = this.gameService.lapTimes;
+  /** Slipstream gauge (0..1), and its boost (keyed: the text pops at each one) */
+  public readonly slipstream = this.gameService.slipstream;
+  public readonly slipstreamBoost = this.gameService.slipstreamBoost;
   public readonly bestLapTime = computed(() => {
     const times = this.lapTimes();
     return times.length > 0 ? Math.min(...times) : null;

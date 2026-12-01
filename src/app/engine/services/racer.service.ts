@@ -7,6 +7,8 @@ import {
   DRIFT_BLUE_TIME,
   DRIFT_MIN_SPEED,
   DRIFT_RED_TIME,
+  FIRE_HOP_EXTEND,
+  FIRE_HOP_MAX,
   DRIFT_TRACTION_RATIO,
   DriftFire,
   MoveAction,
@@ -14,13 +16,12 @@ import {
   Racer,
   RACER_PICS,
   RacerStatus,
-  RATIO_TURBO_DRIFT,
   RotateDirection,
   ROTATION_BASE_RATIO,
   ROTATION_HAND_BASE_RATIO,
   ROTATION_HANDLING_RATIO,
   ROTATION_SPEED_RATIO,
-  TIME_TURBO_DRIFT,
+  DRIFT_TURBOS,
   JUMP_DURATION,
   JUMP_DOWN_START,
   JUMP_HEIGHT,
@@ -29,10 +30,15 @@ import {
   FALL_DROP_TIME,
   FALL_SINK_DEPTH,
   FALL_SINK_TIME,
+  TURNTABLE_VIEWS,
+  GRAVITY,
+  MAX_RISE,
+  TAKE_OFF_GAP,
 } from "../models/racer";
 import { normalizeAngle } from "../ai/ai-driver";
 import { paintLivery } from "../livery";
 import { Point } from "../models/point";
+import { Hitbox, hitboxOfImage } from "../world/hitbox";
 import {
   DoubleSide,
   MathUtils,
@@ -56,6 +62,14 @@ import { SoundKey } from "../models/sound";
 
 /** Ground under this value is a wall */
 const WALL = 0.05;
+/** A kart's sprite is drawn this many times its width stat wide (a sheet cell) */
+const KART_PLANE_RATIO = 1.5;
+/** Slower than this against a wall: not a hit (pushing against it) */
+const WALL_HIT_SPEED = 0.6;
+/** Share of the speed kept (backwards) when hitting a wall */
+const WALL_BOUNCE = 0.45;
+/** Both pedals: the kart turns this much tighter */
+const BRAKE_TURN_RATIO = 1.45;
 /** On a slippery ground, the traction stat (1..6) makes the karts grip more */
 const GRIP_BASE = 0.7;
 const GRIP_PER_TRACTION = 0.1;
@@ -86,12 +100,19 @@ export class RacerService {
    * (no GPU upload per frame).
    */
   private geometries = new Map<number, Map<Vector2, PlaneGeometry>>();
+  /** Karts' hitboxes by sprite sheet */
+  private hitboxes = new Map<string, Hitbox>();
 
   public getGround(x: number, y: number): number {
     return this.circuitService.getGroundValue(x, y);
   }
 
   public move(racer: Racer, moveAction: MoveAction) {
+    // In the air: the pedals do nothing, the kart flies on with its speed
+    if (racer.airborne) {
+      this.moveComputing(racer);
+      return;
+    }
     racer.ground = this.getGround(racer.x, racer.y);
     racer.accelerationLevel = this.driverService.getCarCurrentAccelerationLevel(
       moveAction,
@@ -128,9 +149,62 @@ export class RacerService {
 
       racer.x = nextX;
       racer.y = nextY;
+      racer.againstWall = false;
     } else {
-      racer.accelerationLevel = -Math.round(racer.accelerationLevel * ground);
+      // A hit (not a kart already stopped against the wall)
+      if (!racer.againstWall && Math.abs(racer.speed) > WALL_HIT_SPEED) {
+        racer.wallHits++;
+      }
+      racer.againstWall = true;
+      // Bounces back, slower
+      racer.accelerationLevel = -racer.accelerationLevel * ground * WALL_BOUNCE;
     }
+  }
+
+  /**
+   * The kart's height for this tick: it follows the ground, or flies (gravity) when
+   * the ground falls away faster than a free fall. Returns what happened.
+   */
+  public updateHeight(racer: Racer): "takeOff" | "landing" | null {
+    const ground = this.circuitService.heightAt(racer.x, racer.y);
+    racer.prevH = Number.isNaN(racer.h) ? ground : racer.h;
+    if (Number.isNaN(racer.h)) {
+      racer.h = ground;
+    }
+    if (racer.airborne) {
+      racer.airTicks++;
+      racer.vz -= GRAVITY;
+      racer.h += racer.vz;
+      if (racer.h <= ground) {
+        racer.h = ground;
+        racer.vz = 0;
+        racer.airborne = false;
+        return "landing";
+      }
+      return null;
+    }
+    const follow = ground - racer.h;
+    const freeFall = Math.min(racer.vz, MAX_RISE) - GRAVITY;
+    // (the ground must go down: a slope that just ends keeps the kart on it)
+    if (follow < freeFall - TAKE_OFF_GAP && follow < -TAKE_OFF_GAP) {
+      racer.airborne = true;
+      racer.airTicks = 0;
+      racer.vz = freeFall;
+      racer.h += racer.vz;
+      return "takeOff";
+    }
+    racer.vz = Math.min(follow, MAX_RISE);
+    racer.h = ground;
+    return null;
+  }
+
+  /** Back on the ground at once (put back on the road, fished out...) */
+  public resetHeight(racer: Racer) {
+    racer.h = this.circuitService.heightAt(racer.x, racer.y);
+    racer.prevH = racer.h;
+    racer.vz = 0;
+    racer.airborne = false;
+    racer.trick = false;
   }
 
   /**
@@ -138,7 +212,7 @@ export class RacerService {
    * downhill, in the way it moves (forward or backward). Not while jumping.
    */
   public getSlopeFactor(racer: Racer): number {
-    if (!racer.speed || racer.jumpStart >= 0) {
+    if (!racer.speed || racer.jumpStart >= 0 || racer.airborne) {
       return 1;
     }
     const way = Math.sign(racer.speed) * SLOPE_PROBE;
@@ -159,7 +233,7 @@ export class RacerService {
    * up each tick: 1 on a dry ground
    */
   public getGrip(racer: Racer): number {
-    const weatherGrip = this.circuitService.currentCircuit?.weather?.grip ?? 1;
+    const weatherGrip = this.circuitService.weather?.grip ?? 1;
     if (weatherGrip >= 1) {
       return 1;
     }
@@ -388,7 +462,7 @@ export class RacerService {
     const handlingVar =
       ROTATION_HAND_BASE_RATIO +
       racer.driver.stats.handling / ROTATION_HANDLING_RATIO;
-    return speedVar * handlingVar;
+    return speedVar * handlingVar * (racer.braking ? BRAKE_TURN_RATIO : 1);
   }
 
   public cancelDrift(racer: Racer) {
@@ -405,6 +479,8 @@ export class RacerService {
       racer.status !== RacerStatus.drifting &&
       racer.status !== RacerStatus.jumping
     ) {
+      // A hop during a mini-turbo (fire hop): lengthens it, no drift on landing
+      const fireHop = this.fireHop(racer);
       racer.canJump = false;
       racer.status = RacerStatus.jumping;
       racer.groundBeforeJump = racer.ground;
@@ -414,6 +490,7 @@ export class RacerService {
         racer.jumpStart = -1;
         racer.groundBeforeJump = null;
         if (
+          !fireHop &&
           racer.speed > DRIFT_MIN_SPEED &&
           racer.rotateDirection !== RotateDirection.front
         ) {
@@ -425,9 +502,13 @@ export class RacerService {
         }
       }, JUMP_DURATION);
 
-      setTimeout(() => {
-        racer.canJump = true;
-      }, 550);
+      // (hopping again at once during a mini-turbo)
+      setTimeout(
+        () => {
+          racer.canJump = true;
+        },
+        fireHop ? JUMP_DURATION + 20 : 550
+      );
     }
   }
 
@@ -447,6 +528,7 @@ export class RacerService {
     return down < JUMP_UP_TIME ? JUMP_HEIGHT * (1 - down / JUMP_UP_TIME) : 0;
   }
 
+  /** Sparks of the drift: charged by drifting long */
   public getDriftingFire(racer: Racer, currentTime: number): DriftFire {
     if (racer.status === RacerStatus.drifting) {
       const driftingDuration = currentTime - racer.driftingTime;
@@ -459,14 +541,31 @@ export class RacerService {
     return DriftFire.none;
   }
 
+  /**
+   * A hop while a mini-turbo runs: lengthens it (a few times). True: it was a fire
+   * hop.
+   */
+  private fireHop(racer: Racer): boolean {
+    const now = performance.now();
+    if (racer.turboUntil < now || racer.fireHops >= FIRE_HOP_MAX) {
+      return false;
+    }
+    racer.fireHops++;
+    racer.turboUntil += FIRE_HOP_EXTEND;
+    this.setBonus(racer, racer.bonus, racer.turboUntil - now);
+    return true;
+  }
+
   public driftTurbo(racer: Racer) {
     if (racer.driftingTime > 0) {
       const driftingFire = this.getDriftingFire(racer, performance.now());
-      this.setBonus(
-        racer,
-        1 + driftingFire * RATIO_TURBO_DRIFT,
-        TIME_TURBO_DRIFT
-      );
+      if (driftingFire !== DriftFire.none) {
+        racer.miniTurbos++;
+        const turbo = DRIFT_TURBOS[driftingFire];
+        racer.turboUntil = performance.now() + turbo.time;
+        racer.fireHops = 0;
+        this.setBonus(racer, turbo.boost, turbo.time);
+      }
     }
 
     this.cancelDrift(racer);
@@ -492,8 +591,8 @@ export class RacerService {
     const y = 1 - picPos.y * step;
 
     const carGeometry = new PlaneGeometry(
-      racer.driver.stats.width * 1.5,
-      racer.driver.stats.width * 1.5,
+      racer.driver.stats.width * KART_PLANE_RATIO,
+      racer.driver.stats.width * KART_PLANE_RATIO,
       1,
       1
     );
@@ -577,6 +676,20 @@ export class RacerService {
         loader.load(
           racer.driver.sprite.url,
           (loaded) => {
+            // The hitbox from the drawn pixels (once per sheet)
+            const url = racer.driver.sprite.url;
+            let hitbox = this.hitboxes.get(url);
+            if (!hitbox) {
+              hitbox = hitboxOfImage(
+                loaded.image,
+                racer.driver.stats.width * KART_PLANE_RATIO,
+                racer.driver.turntable >= TURNTABLE_VIEWS
+              );
+              this.hitboxes.set(url, hitbox);
+            }
+            racer.hitHalfWidth = hitbox.halfWidth;
+            racer.hitHalfLength = hitbox.halfLength;
+
             // The garage's livery repaints the sprite sheet
             const tex = racer.driver.livery
               ? new CanvasTexture(

@@ -1,0 +1,138 @@
+<!-- Keyed on the challenge: the next one starts a new race -->
+@for (key of [info().id]; track key) {
+  @if (ready()) {
+    <kart-race [rules]="rules()" (exitRace)="backToList()"></kart-race>
+  }
+}
+
+@if (!result()) {
+  <aside class="objectives" animate.enter="objectives-in">
+    <span class="obj-eyebrow">
+      <app-icon [name]="isBoss() ? 'crown' : 'trophy'" />
+      {{ worldInfo().name }} · {{ isBoss() ? "Boss" : "Défi" }}
+    </span>
+    <span class="obj-title">{{ info().name }}</span>
+    @if (timeLeft() !== null || nextGate() || coinsLeft()) {
+      <div class="obj-zone">
+        @if (nextGate(); as gate) {
+          <span class="obj-chip"
+            ><app-icon name="flag" /> Porte {{ gate }}</span
+          >
+        }
+        @if (coinsLeft(); as coins) {
+          <span class="obj-chip"><app-icon name="coins" /> {{ coins }}</span>
+        }
+        @if (timeLeft(); as left) {
+          <span class="obj-chip time" [class.hurry]="left < 10000">
+            <app-icon name="timer" /> {{ left | lapTime }}
+          </span>
+        }
+      </div>
+    }
+    <ul class="obj-list">
+      @for (objective of objectives(); track $index; let level = $index) {
+        <li [class]="objective.state">
+          <span class="obj-stars">
+            @for (star of stars; track star) {
+              @if (star <= level + 1) {
+                <app-icon name="star" />
+              }
+            }
+          </span>
+          <span class="obj-label">{{ objective.label }}</span>
+          @if (objective.progress) {
+            <b class="obj-progress">{{ objective.progress }}</b>
+          }
+        </li>
+      }
+    </ul>
+  </aside>
+
+  <button class="obj-quit" type="button" title="Échap" (click)="backToList()">
+    <app-icon name="arrow-left" /> Défis
+  </button>
+}
+
+@if (result(); as result) {
+  @if (result.challenge; as challenge) {
+    <div class="end">
+      <div class="end-card" animate.enter="end-in" [class.failed]="won() === 0">
+        <span class="end-eyebrow">{{ info().name }}</span>
+        <h2 class="end-title">{{ title() }}</h2>
+
+        <div class="end-stars">
+          @for (star of stars; track star) {
+            <span class="end-star" [class.on]="star <= won()">
+              <app-icon name="star" />
+            </span>
+          }
+        </div>
+
+        <ul class="end-criteria">
+          @for (objective of objectives(); track $index) {
+            <li [class.ok]="$index < won()">
+              <app-icon [name]="$index < won() ? 'check' : 'lock'" />
+              {{ objective.label }}
+            </li>
+          }
+        </ul>
+
+        @if (challenge.stats.finished) {
+          <p class="end-time">
+            {{ challenge.stats.time | lapTime }}
+            @if (outcome()?.newBest) {
+              <span class="badge">Nouveau record</span>
+            }
+          </p>
+        } @else {
+          <p class="end-time failed">Abandon : objectif perdu en route</p>
+        }
+
+        @if (outcome(); as outcome) {
+          @if (outcome.bossUnlocked) {
+            <p class="unlock">
+              <app-icon name="crown" /> Le boss de
+              {{ worldInfo().name }} t'attend !
+            </p>
+          }
+          @if (outcome.worldUnlocked; as world) {
+            <p class="unlock">
+              <app-icon name="map" /> Nouveau monde : {{ world.name }}
+            </p>
+          }
+        }
+        @for (reward of rewards(); track reward) {
+          <p class="unlock"><app-icon name="wrench" /> {{ reward }}</p>
+        }
+
+        <div class="end-actions">
+          <button
+            class="square-btn"
+            type="button"
+            title="Liste des défis"
+            (click)="backToList()"
+          >
+            <app-icon name="arrow-left" />
+          </button>
+          @if (won() > 0 && next(); as next) {
+            <button class="btn-ghost" type="button" (click)="retry()">
+              Rejouer
+            </button>
+            <button class="btn-primary" type="button" (click)="playNext()">
+              {{
+                next.id === worldInfo().boss.id
+                  ? "Affronter le boss"
+                  : "Défi suivant"
+              }}
+              <app-icon name="arrow-right" />
+            </button>
+          } @else {
+            <button class="btn-primary" type="button" (click)="retry()">
+              Réessayer <app-icon name="rotate" />
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+}

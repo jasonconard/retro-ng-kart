@@ -3,6 +3,22 @@ import { Injectable, signal } from "@angular/core";
 import { Driver } from "../models/driver";
 import { MoveAction, Racer } from "../models/racer";
 
+/** Top speed (engine units): base + per point of the speed stat (1 to 6) */
+export const MAX_SPEED_BASE = 200;
+export const MAX_SPEED_PER_STAT = 3.2;
+const BACK_SPEED_RATIO = 0.3;
+/** Speed gained per tick: base + per point of the acceleration stat, fading near the top */
+const ACCELERATION_BASE = 1.6;
+const ACCELERATION_PER_STAT = 0.55;
+const ACCELERATION_FADE = 0.65;
+const BACK_RATE = 0.6;
+/** Speed lost per tick: braking, lifting off, both pedals (down to a share of the top) */
+const BRAKE = 5;
+const COAST = 1.6;
+const BRAKE_TURN = 2.2;
+const BRAKE_TURN_SPEED = 0.72;
+const OVER_SPEED_DECAY = 2.5;
+
 @Injectable({
   providedIn: "root",
 })
@@ -22,78 +38,81 @@ export class DriverService {
     this.currentDriver = driver;
   }
 
+  /**
+   * Top speed (engine units: divided by the engine class to get map pixels per tick).
+   * The speed stat only adds a little (+8% from 1 to 6): driving well matters more.
+   */
   public getCarMaxSpeed(racer: Racer): number {
-    return (4 + 0.3 * racer.driver.stats.speed) * 40 * (racer.ground || 1);
+    return (
+      (MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
+      (racer.ground || 1)
+    );
   }
 
   public getCarMaxBackSpeed(racer: Racer): number {
-    return (4 + 0.3 * racer.driver.stats.speed) * 12 * (racer.ground || 1);
+    return this.getCarMaxSpeed(racer) * BACK_SPEED_RATIO;
   }
 
+  /**
+   * The engine level (the speed before the ground and the boosts) after one tick of
+   * the pedals: accelerating fades near the top speed (the acceleration stat makes
+   * it quicker), braking is firm but not instant, both pedals hold the speed around
+   * 3/4 of the top one (to turn tight, see RacerService.rotate).
+   */
   public getCarCurrentAccelerationLevel(
     method: MoveAction,
     racer: Racer
   ): number {
-    let nextAccLevel = racer.accelerationLevel;
+    const level = racer.accelerationLevel;
+    const max = this.getCarMaxSpeed(racer);
+    const backMax = this.getCarMaxBackSpeed(racer);
+    const rate =
+      ACCELERATION_BASE +
+      ACCELERATION_PER_STAT * racer.driver.stats.acceleration;
+    let next = level;
 
     switch (method) {
       case MoveAction.go_forward: {
-        nextAccLevel =
-          racer.accelerationLevel >= 0
-            ? racer.accelerationLevel + 1
-            : racer.accelerationLevel + 3;
-
+        next =
+          level >= 0
+            ? level + rate * (1 - ACCELERATION_FADE * Math.min(1, level / max))
+            : level + BRAKE;
         break;
       }
       case MoveAction.go_backward: {
-        nextAccLevel =
-          racer.accelerationLevel < 0
-            ? racer.accelerationLevel - 1
-            : racer.accelerationLevel - 3;
-
+        next = level > 0 ? level - BRAKE : level - rate * BACK_RATE;
+        break;
+      }
+      case MoveAction.brake_turn: {
+        const hold = max * BRAKE_TURN_SPEED;
+        next =
+          level > hold
+            ? Math.max(hold, level - BRAKE_TURN)
+            : Math.min(hold, level + rate * 0.5);
         break;
       }
       case MoveAction.no_move: {
-        if (racer.accelerationLevel) {
-          nextAccLevel =
-            racer.accelerationLevel >= 0
-              ? racer.accelerationLevel - 1
-              : racer.accelerationLevel + 1;
-        }
-
+        next =
+          level > 0 ? Math.max(0, level - COAST) : Math.min(0, level + COAST);
         break;
       }
       // No default
     }
 
-    const stats = racer.driver.stats;
-
-    if (
-      stats.acceleration * nextAccLevel <= this.getCarMaxSpeed(racer) &&
-      stats.acceleration * nextAccLevel >= -this.getCarMaxBackSpeed(racer)
-    ) {
-      return nextAccLevel;
-    } else {
-      if (racer.accelerationLevel > 0) {
-        return racer.accelerationLevel - 1;
-      } else {
-        return racer.accelerationLevel + 1; // Fix bound out after bonus/malus
-      }
+    // Over the top speed (a slower ground, the end of a boost): slows down smoothly
+    if (next > max) {
+      return Math.max(max, level - OVER_SPEED_DECAY);
     }
+    if (next < -backMax) {
+      return Math.min(-backMax, level + OVER_SPEED_DECAY);
+    }
+    return next;
   }
 
   public getCarCurrentSpeed(racer: Racer) {
     if (racer.bonus > 1 && racer.ground !== 0) {
-      return (
-        racer.driver.stats.acceleration * racer.accelerationLevel * racer.bonus
-      );
-    } else {
-      return (
-        racer.driver.stats.acceleration *
-        racer.accelerationLevel *
-        racer.bonus *
-        racer.ground
-      );
+      return racer.accelerationLevel * racer.bonus;
     }
+    return racer.accelerationLevel * racer.bonus * racer.ground;
   }
 }

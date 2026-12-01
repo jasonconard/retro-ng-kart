@@ -4,6 +4,10 @@ import {
   MoveAction,
   Racer,
   RACER_PICS,
+  TRICK_BOOST,
+  TRICK_MIN_AIR_TICKS,
+  TRICK_WINDOW,
+  viewPic,
   RacerStatus,
   RotateDirection,
 } from "../models/racer";
@@ -54,6 +58,17 @@ import { FALL_SINK_TIME } from "../models/racer";
 import { Rain } from "../world/rain";
 import { Splashes } from "../world/splash";
 import { Glows } from "../world/glows";
+import {
+  ChallengeRules,
+  ChallengeStats,
+  ChallengeZone,
+  emptyStats,
+  isFailed,
+  starsWon,
+} from "../models/challenge";
+import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
+import { Point } from "../models/point";
+import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "./driver.service";
 
 const degToRad = MathUtils.degToRad;
 
@@ -117,14 +132,49 @@ interface PlacedSprite {
 /** 3, 2, 1 before the start, then "GO!" shown a bit (ms) */
 const COUNTDOWN_DURATION = 3000;
 const GO_DURATION = 800;
-/** Karts are discs of this radius for the collisions (map pixels) */
-const KART_RADIUS = 4;
+/** The player's sprite is drawn this far behind its position (map pixels) */
+const PLAYER_SPRITE_BACK = 2;
+/** Field of view, widened by a boost (degrees per unit of boost), eased (ms) */
+const CAMERA_FOV = 100;
+const CAMERA_BOOST_FOV = 22;
+const CAMERA_BOOST_EASE = 120;
+/** Bumps: mass per point of the weight stat, bounciness, push strength, its fading */
+const MASS_BASE = 1;
+const MASS_PER_WEIGHT = 0.3;
+const BUMP_RESTITUTION = 0.3;
+const BUMP_PUSH = 2;
+const KNOCK_FADE = 0.8;
+/** Speed lost by a kart bumped, per unit of impulse over its mass (at most MAX) */
+const BUMP_SLOWDOWN = 0.18;
+const BUMP_SLOWDOWN_MAX = 0.35;
+/**
+ * Slipstream: right behind another kart (map pixels: between NEAR and FAR ahead, less
+ * than WIDE sideways) going fast, for DRAFT_TICKS: a boost
+ */
+const DRAFT_NEAR = 10;
+const DRAFT_FAR = 70;
+const DRAFT_WIDE = 9;
+const DRAFT_MIN_SPEED = 0.6;
+const DRAFT_TICKS = 70;
+const DRAFT_BOOST = 1.3;
+const DRAFT_BOOST_TIME = 1000;
+/** AI pace by the gap to the player (checkpoints): far ahead, far behind */
+const PACE_GAP = 2;
+const PACE_AHEAD = 0.95;
+const PACE_BEHIND = 1.04;
 /** Ground under this value is a wall */
 const WALL = 0.05;
 /** Physics ticks between two standings updates */
 const STANDINGS_TICKS = 6;
-/** Seen from the camera, an AI kart turned more than this shows its side (degrees) */
-const SIDE_VIEW_ANGLE = 25;
+/**
+ * The player's kart leans into a turn: how far it turns on the sprite at full lean
+ * (degrees: the diagonal view), and the lean gained / lost per tick (0..1)
+ */
+const LEAN_ANGLE = 45;
+/** A trick's spin: a full turn in this time (ms) */
+const TRICK_SPIN_MS = 450;
+const LEAN_IN = 0.09;
+const LEAN_OUT = 0.14;
 /** Fished out of the water some time after sinking (ms) */
 const FALL_RESPAWN_PAUSE = 150;
 /** Racing line points ahead, to turn the fished out kart the right way */
@@ -172,6 +222,11 @@ export class GameService {
   public readonly standings = signal<LiveStanding[]>([]);
   /** Seconds before the start (3, 2, 1), 0: "GO!", null: no countdown shown */
   public readonly countdown = signal<number | null>(null);
+  /** A challenge: what the player has done so far, null: not a challenge */
+  public readonly challengeStats = signal<ChallengeStats | null>(null);
+  /** The player's slipstream gauge (0..1) and the time of its last boost */
+  public readonly slipstream = signal(0);
+  public readonly slipstreamBoost = signal(0);
 
   private container: HTMLElement | null = null;
   private camera: PerspectiveCamera | null = null;
@@ -200,6 +255,15 @@ export class GameService {
   private frameDeltaSum = 0;
 
   private placedSprites: PlacedSprite[] = [];
+  private challengeObjects: ChallengeObjects | null = null;
+  /** The challenge can't be won anymore: the race stops */
+  private challengeFailed = false;
+  /** The player's kart leaning into a turn: -1 (right) to 1 (left) */
+  private playerLean = 0;
+  /** The last gate driven through: a kart fallen into the water comes back there */
+  private lastGate: { a: Point; b: Point } | null = null;
+  private coinsTaken = 0;
+  private gatesPassed = 0;
   private rain: Rain | null = null;
   private splashes: Splashes | null = null;
   private glows: Glows | null = null;
@@ -234,9 +298,17 @@ export class GameService {
       this.position.set(race.racers.length);
       this.standings.set([]);
       this.countdown.set(null);
+      this.challengeStats.set(race.rules.challenge ? emptyStats() : null);
+      this.slipstream.set(0);
+      this.slipstreamBoost.set(0);
+      this.challengeFailed = false;
+      this.playerLean = 0;
+      this.coinsTaken = 0;
+      this.gatesPassed = 0;
+      this.lastGate = null;
 
       this.camera = new PerspectiveCamera(
-        100,
+        CAMERA_FOV,
         container.clientWidth / container.clientHeight,
         1,
         CAMERA_MAX
@@ -251,7 +323,7 @@ export class GameService {
       this.scene = new Scene();
       this.scene.add(directionalLight);
 
-      const weather = race.circuit.weather;
+      const weather = this.circuitService.weather;
       this.rain =
         weather?.type === "rain"
           ? new Rain(this.scene, weather.density, (x, y) =>
@@ -275,6 +347,7 @@ export class GameService {
       const sub = this.loadResources().subscribe({
         next: () => {
           this.prepareAi();
+          this.placeChallengeObjects();
 
           this.renderer = new WebGLRenderer({
             alpha: true,
@@ -347,6 +420,13 @@ export class GameService {
         map((barriers) => {
           if (barriers) {
             scene.add(barriers);
+          }
+        })
+      ),
+      this.circuitService.loadClosures().pipe(
+        map((closures) => {
+          if (closures) {
+            scene.add(closures);
           }
         })
       ),
@@ -450,7 +530,7 @@ export class GameService {
   };
 
   private isGameFinished() {
-    return this.race.player.finishTime !== null;
+    return this.race.player.finishTime !== null || this.challengeFailed;
   }
 
   private sendResult() {
@@ -473,6 +553,15 @@ export class GameService {
       points: race.player.points,
       itemNb: race.player.totalItems.length,
     };
+    const challenge = race.rules.challenge;
+    if (challenge) {
+      const stats = this.currentChallengeStats(performance.now());
+      race.result.challenge = {
+        stats,
+        stars: starsWon(challenge, stats),
+        failed: this.challengeFailed,
+      };
+    }
 
     this.audioService.stopSound(SoundKey.drift);
     this.audioService.stopSound(SoundKey.engine);
@@ -554,11 +643,14 @@ export class GameService {
         this.defineDriverMaterial(actions, now);
         this.defineDriverSound();
       }
+      this.updateHeight(racer, now);
       this.checkWater(racer, now);
     }
 
     this.collideKarts();
+    this.updateSlipstream();
     this.updateItems();
+    this.updateChallenge(now);
 
     const player = race.player;
     if (player.turn > this.lastTurn) {
@@ -581,6 +673,112 @@ export class GameService {
     }
   }
 
+  // ---- Challenges: coins, gates, the player's stats ----
+
+  /** The coins and the numbered gates of the challenge */
+  private placeChallengeObjects() {
+    const challenge = this.race.rules.challenge;
+    if (!challenge?.coins?.length && !challenge?.gates?.length) {
+      return;
+    }
+    this.challengeObjects = new ChallengeObjects(
+      this.scene,
+      challenge.coins ?? [],
+      challenge.gates ?? [],
+      (x, y) => this.circuitService.heightAt(x, y)
+    );
+  }
+
+  private updateChallenge(now: number) {
+    const challenge = this.race.rules.challenge;
+    if (!challenge) {
+      return;
+    }
+    const player = this.race.player;
+    const objects = this.challengeObjects;
+    if (objects && player.fallStart < 0 && player.finishTime === null) {
+      for (const coin of objects.coins) {
+        if (
+          !coin.taken &&
+          Math.hypot(coin.x - player.x, coin.y - player.y) < COIN_PICKUP
+        ) {
+          objects.take(coin);
+          this.coinsTaken++;
+          this.audioService.playSound(SoundKey.bonus);
+        }
+      }
+      // Only the next gate counts: they are driven through in their order
+      const gate = objects.next;
+      if (
+        gate &&
+        this.racerService.isThroughCheckpoint(
+          player.prevX,
+          player.prevY,
+          player.x,
+          player.y,
+          gate.a,
+          gate.b
+        )
+      ) {
+        objects.pass(gate);
+        this.gatesPassed++;
+        this.lastGate = gate;
+        this.audioService.playSound(SoundKey.superbonus);
+      }
+    }
+    if (challenge.zone && player.finishTime === null) {
+      this.updateZone(now, challenge);
+    }
+
+    const stats = this.currentChallengeStats(now);
+    if (player.finishTime === null && isFailed(challenge, stats)) {
+      this.challengeFailed = true;
+    }
+    if (this.ticks % 6 === 0 || this.challengeFailed) {
+      this.challengeStats.set(stats);
+    }
+  }
+
+  /**
+   * A challenge in a zone, without laps: done with the last gate or the last coin;
+   * at the time limit, failed with gates left, else done.
+   */
+  private updateZone(now: number, challenge: ChallengeRules) {
+    const player = this.race.player;
+    const elapsed = now - this.startTime;
+    const objects = this.challengeObjects;
+    const gatesLeft = !!challenge.gates?.length && !!objects?.next;
+    const coinsLeft =
+      !!challenge.coins?.length && this.coinsTaken < challenge.coins.length;
+    const objectiveDone =
+      (!!challenge.gates?.length && !gatesLeft) ||
+      (!challenge.gates?.length && !!challenge.coins?.length && !coinsLeft);
+    if (objectiveDone) {
+      player.finishTime = elapsed;
+    } else if (elapsed >= challenge.zone.limit) {
+      if (gatesLeft) {
+        this.challengeFailed = true;
+      } else {
+        player.finishTime = challenge.zone.limit;
+      }
+    }
+  }
+
+  private currentChallengeStats(now: number): ChallengeStats {
+    const player = this.race.player;
+    const rank = this.ranking.indexOf(player);
+    return {
+      time: player.finishTime ?? Math.max(0, now - this.startTime),
+      finished: player.finishTime !== null,
+      position: rank === -1 ? this.race.racers.length : rank + 1,
+      falls: player.falls,
+      walls: player.wallHits,
+      miniTurbos: player.miniTurbos,
+      coins: this.coinsTaken,
+      gates: this.gatesPassed,
+    };
+  }
+
   // ---- Water: the karts fall in, are fished out and put back on the road ----
 
   private get respawnDelay(): number {
@@ -589,11 +787,14 @@ export class GameService {
 
   /** In the water (and not jumping over it): falls in; else remembers the ground */
   private checkWater(racer: Racer, now: number) {
-    if (racer.jumpStart >= 0) {
+    // (flying over the water: falls in where it lands)
+    if (racer.jumpStart >= 0 || racer.airborne) {
       return;
     }
     if (this.circuitService.isWater(racer.x, racer.y)) {
       racer.fallStart = now;
+      racer.falls++;
+      racer.trick = false;
       racer.respawned = false;
       racer.accelerationLevel = 0;
       racer.speed = 0;
@@ -629,10 +830,16 @@ export class GameService {
    */
   private respawn(racer: Racer) {
     racer.respawned = true;
+    const zone = this.race.rules.challenge?.zone;
+    if (zone) {
+      this.respawnInZone(racer, zone);
+      return;
+    }
     const points = this.line?.points;
     if (!points?.length) {
       racer.x = racer.lastDryX;
       racer.y = racer.lastDryY;
+      this.racerService.resetHeight(racer);
       this.savePrevious(racer);
       return;
     }
@@ -675,6 +882,35 @@ export class GameService {
       racer.ai.stuckTicks = 0;
       racer.ai.recoverTicks = 0;
     }
+    this.racerService.resetHeight(racer);
+    this.savePrevious(racer);
+  }
+
+  /**
+   * In a challenge's zone (the racing line may be out of it): back at the last gate
+   * driven through (or the start), heading to the next one
+   */
+  private respawnInZone(racer: Racer, zone: ChallengeZone) {
+    const last = this.lastGate;
+    const from = last
+      ? { x: (last.a.x + last.b.x) / 2, y: (last.a.y + last.b.y) / 2 }
+      : zone.start;
+    const next = this.challengeObjects?.next;
+    const to = next
+      ? { x: (next.a.x + next.b.x) / 2, y: (next.a.y + next.b.y) / 2 }
+      : null;
+    racer.x = from.x;
+    racer.y = from.y;
+    racer.lastDryX = from.x;
+    racer.lastDryY = from.y;
+    // The karts head to (sin(rotation), cos(rotation))
+    racer.rotation = to
+      ? ((Math.atan2(to.x - from.x, to.y - from.y) * 180) / Math.PI + 360) % 360
+      : zone.start.direction;
+    racer.heading = racer.rotation;
+    racer.accelerationLevel = 0;
+    racer.speed = 0;
+    this.racerService.resetHeight(racer);
     this.savePrevious(racer);
   }
 
@@ -691,6 +927,10 @@ export class GameService {
     if (actions[MoveAction.go_forward]) {
       this.racerService.move(racer, MoveAction.go_forward);
     }
+    racer.braking = !!actions[MoveAction.brake_turn];
+    if (racer.braking) {
+      this.racerService.move(racer, MoveAction.brake_turn);
+    }
     if (actions[MoveAction.no_move]) {
       this.racerService.move(racer, MoveAction.no_move);
       this.racerService.cancelDrift(racer);
@@ -706,42 +946,223 @@ export class GameService {
       this.racerService.rotate(racer, RotateDirection.front);
     }
 
+    // One hop per press (holding the key keeps the drift, does not hop again)
+    const jumpPressed = !!actions[MoveAction.jump] && !racer.jumpHeld;
+    racer.jumpHeld = !!actions[MoveAction.jump];
     if (actions[MoveAction.jump]) {
-      this.racerService.jump(racer);
+      if (jumpPressed && racer.airborne) {
+        // Just after the take-off: a trick
+        if (racer.airTicks * PHYSICS_STEP < TRICK_WINDOW) {
+          this.startTrick(racer);
+        }
+      } else if (jumpPressed) {
+        this.racerService.jump(racer);
+      }
     } else {
       this.racerService.driftTurbo(racer);
     }
   }
 
-  /** Speed of a kart at full throttle on the road */
-  private topSpeed(racer: Racer): number {
-    return ((4 + 0.3 * racer.driver.stats.speed) * 40) / racer.difficulty;
+  /**
+   * The kart's height: it flies off the ramps, banks and bridges' edges, lands with a
+   * boost if it did a trick
+   */
+  private updateHeight(racer: Racer, now: number) {
+    const event = this.racerService.updateHeight(racer);
+    if (event === "takeOff") {
+      // The hop began just before the take-off: a trick too
+      if (racer.jumpStart >= 0 && now - racer.jumpStart < TRICK_WINDOW) {
+        this.startTrick(racer);
+      }
+    } else if (event === "landing") {
+      if (racer.trick && racer.airTicks >= TRICK_MIN_AIR_TICKS) {
+        this.racerService.setBonus(racer, TRICK_BOOST.boost, TRICK_BOOST.time);
+        if (!racer.ai) {
+          this.audioService.playSound(SoundKey.superbonus);
+        }
+      }
+      racer.trick = false;
+    }
   }
 
-  /** The karts push each other apart (never into a wall). */
+  private startTrick(racer: Racer) {
+    if (racer.ai || racer.trick) {
+      return;
+    }
+    racer.trick = true;
+    racer.trickStart = performance.now();
+  }
+
+  /** Speed of a kart at full throttle on the road (its pace for an AI) */
+  private topSpeed(racer: Racer): number {
+    return (
+      ((MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
+        (racer.ai?.pace ?? 1)) /
+      racer.difficulty
+    );
+  }
+
+  /** Middle of the kart as drawn (the player's sprite is a bit behind) */
+  private static hitCenter(racer: Racer): Point {
+    if (racer.ai) {
+      return racer;
+    }
+    return {
+      x: racer.x - Math.sin(racer.angle) * PLAYER_SPRITE_BACK,
+      y: racer.y - Math.cos(racer.angle) * PLAYER_SPRITE_BACK,
+    };
+  }
+
+  /**
+   * Radius of the kart's hitbox in the direction (dx, dy): its half length straight
+   * ahead or behind, its half width sideways, an ellipse between (measured on the
+   * sprite's drawn pixels, see world/hitbox.ts)
+   */
+  private static radius(
+    racer: Racer,
+    dx: number,
+    dy: number,
+    dist: number
+  ): number {
+    const along =
+      (dx * Math.sin(racer.angle) + dy * Math.cos(racer.angle)) / dist;
+    const side =
+      (dx * Math.cos(racer.angle) - dy * Math.sin(racer.angle)) / dist;
+    return (
+      1 / Math.hypot(along / racer.hitHalfLength, side / racer.hitHalfWidth)
+    );
+  }
+
+  private static mass(racer: Racer): number {
+    return MASS_BASE + MASS_PER_WEIGHT * racer.driver.stats.weight;
+  }
+
+  /**
+   * The karts bump each other: pushed apart and knocked away by their weight (the
+   * light one flies, the heavy one barely moves), slowed by the hit. Never into a wall.
+   */
   private collideKarts() {
     const racers = this.race.racers;
-    const minDist = 2 * KART_RADIUS;
     for (let i = 0; i < racers.length; i++) {
       for (let j = i + 1; j < racers.length; j++) {
         const a = racers[i];
         const b = racers[j];
-        if (a.fallStart >= 0 || b.fallStart >= 0) {
+        if (
+          a.fallStart >= 0 ||
+          b.fallStart >= 0 ||
+          a.jumpStart >= 0 ||
+          b.jumpStart >= 0
+        ) {
           continue;
         }
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
+        // (where the karts are drawn)
+        const ca = GameService.hitCenter(a);
+        const cb = GameService.hitCenter(b);
+        const dx = cb.x - ca.x;
+        const dy = cb.y - ca.y;
         const dist = Math.hypot(dx, dy);
-        if (dist >= minDist || dist === 0) {
+        if (dist === 0) {
           continue;
         }
-        const push = (minDist - dist) / 2;
+        // The two hitboxes (ellipses) touch: the sum of their radii that way
+        const reach =
+          GameService.radius(a, dx, dy, dist) +
+          GameService.radius(b, dx, dy, dist);
+        if (dist >= reach) {
+          continue;
+        }
         const nx = dx / dist;
         const ny = dy / dist;
-        this.pushKart(a, -nx * push, -ny * push);
-        this.pushKart(b, nx * push, ny * push);
+        const ma = GameService.mass(a);
+        const mb = GameService.mass(b);
+        // Apart, the light one moved more
+        const overlap = reach - dist;
+        this.pushKart(
+          a,
+          (-nx * overlap * mb) / (ma + mb),
+          (-ny * overlap * mb) / (ma + mb)
+        );
+        this.pushKart(
+          b,
+          (nx * overlap * ma) / (ma + mb),
+          (ny * overlap * ma) / (ma + mb)
+        );
+
+        // Coming closer: an impulse along the line between them
+        const closing =
+          (Math.sin(a.angle) * a.speed - Math.sin(b.angle) * b.speed) * nx +
+          (Math.cos(a.angle) * a.speed - Math.cos(b.angle) * b.speed) * ny;
+        if (closing <= 0) {
+          continue;
+        }
+        const impulse =
+          ((1 + BUMP_RESTITUTION) * closing * ma * mb) / (ma + mb);
+        a.knockX -= (nx * impulse * BUMP_PUSH) / ma;
+        a.knockY -= (ny * impulse * BUMP_PUSH) / ma;
+        b.knockX += (nx * impulse * BUMP_PUSH) / mb;
+        b.knockY += (ny * impulse * BUMP_PUSH) / mb;
+        for (const [racer, mass] of [
+          [a, ma],
+          [b, mb],
+        ] as [Racer, number][]) {
+          const slowdown = Math.min(
+            BUMP_SLOWDOWN_MAX,
+            (BUMP_SLOWDOWN * impulse) / mass
+          );
+          racer.accelerationLevel *= 1 - slowdown;
+        }
       }
     }
+    // The knocks fade
+    for (const racer of racers) {
+      if (Math.abs(racer.knockX) + Math.abs(racer.knockY) < 0.01) {
+        racer.knockX = 0;
+        racer.knockY = 0;
+        continue;
+      }
+      this.pushKart(racer, racer.knockX, racer.knockY);
+      racer.knockX *= KNOCK_FADE;
+      racer.knockY *= KNOCK_FADE;
+    }
+  }
+
+  /**
+   * Slipstream: a kart going fast right behind another one fills its gauge; full, it
+   * gets a boost
+   */
+  private updateSlipstream() {
+    const racers = this.race.racers;
+    for (const racer of racers) {
+      const fast = racer.speed > this.topSpeed(racer) * DRAFT_MIN_SPEED;
+      const fx = Math.sin(racer.angle);
+      const fy = Math.cos(racer.angle);
+      const behind =
+        fast &&
+        racer.fallStart < 0 &&
+        racers.some((other) => {
+          if (other === racer || other.fallStart >= 0) {
+            return false;
+          }
+          const dx = other.x - racer.x;
+          const dy = other.y - racer.y;
+          const ahead = dx * fx + dy * fy;
+          const side = Math.abs(dx * fy - dy * fx);
+          return ahead > DRAFT_NEAR && ahead < DRAFT_FAR && side < DRAFT_WIDE;
+        });
+      racer.draftTicks = behind
+        ? racer.draftTicks + 1
+        : Math.max(0, racer.draftTicks - 2);
+      if (racer.draftTicks >= DRAFT_TICKS) {
+        racer.draftTicks = 0;
+        this.racerService.setBonus(racer, DRAFT_BOOST, DRAFT_BOOST_TIME);
+        if (!racer.ai) {
+          this.slipstreamBoost.set(performance.now());
+        }
+      }
+    }
+    // (in 1/20ths: the signal notifies the HUD only when it changes)
+    const gauge = Math.round((this.race.player.draftTicks / DRAFT_TICKS) * 20);
+    this.slipstream.set(gauge / 20);
   }
 
   private pushKart(racer: Racer, dx: number, dy: number) {
@@ -776,6 +1197,20 @@ export class GameService {
       }
       return progress.get(b) - progress.get(a);
     });
+
+    // The AIs far ahead of the player ease off, the ones far behind push
+    const player = progress.get(race.player);
+    for (const racer of race.racers) {
+      if (racer.ai) {
+        const gap = progress.get(racer) - player;
+        racer.ai.pace = 1;
+        if (gap > PACE_GAP) {
+          racer.ai.pace = PACE_AHEAD;
+        } else if (gap < -PACE_GAP) {
+          racer.ai.pace = PACE_BEHIND;
+        }
+      }
+    }
 
     const changed = ranking.some((racer, i) => racer !== this.ranking[i]);
     this.ranking = ranking;
@@ -824,6 +1259,24 @@ export class GameService {
   private defineDriverMaterial(actions: Actions, now: number) {
     const player = this.race.player;
 
+    // Leans into the turn little by little (the views in between), back the same way
+    let target = 0;
+    if (actions[MoveAction.turn_left]) {
+      target = 1;
+    } else if (actions[MoveAction.turn_right]) {
+      target = -1;
+    }
+    const rate =
+      Math.abs(target) > Math.abs(this.playerLean) ? LEAN_IN : LEAN_OUT;
+    this.playerLean += Math.max(
+      -rate,
+      Math.min(rate, target - this.playerLean)
+    );
+    if (player.status === RacerStatus.drifting) {
+      // (drifting: the lean waits on the drift's side)
+      this.playerLean = player.driftDirection === RotateDirection.left ? 1 : -1;
+    }
+
     let racerPic: Vector2 = RACER_PICS.GO_FORWARD;
 
     if (player.status === RacerStatus.drifting) {
@@ -842,10 +1295,12 @@ export class GameService {
         const fire = this.racerService.getDriftingFire(player, now);
         racerPic = DRIFT_PICS[player.driftDirection][fire][frameValue];
       }
-    } else if (actions[MoveAction.turn_left]) {
-      racerPic = player.speed ? RACER_PICS.TURN_LEFT : RACER_PICS.SEE_LEFT;
-    } else if (actions[MoveAction.turn_right]) {
-      racerPic = player.speed ? RACER_PICS.TURN_RIGHT : RACER_PICS.SEE_RIGHT;
+    } else if (player.trick && player.airborne) {
+      // A trick: the kart spins (a full turn on the turntable's views)
+      const spin = (now - player.trickStart) / TRICK_SPIN_MS;
+      racerPic = viewPic(Math.min(1, spin) * 360, player.driver.turntable);
+    } else {
+      racerPic = viewPic(this.playerLean * LEAN_ANGLE, player.driver.turntable);
     }
 
     this.racerService.updateRacerPic(player, racerPic);
@@ -855,12 +1310,27 @@ export class GameService {
 
   private render(alpha: number, delta: number, now: number) {
     const cameraRotation = this.renderPlayer(alpha, now, delta);
+    this.renderBoost(delta);
     this.renderOpponents(alpha, now, cameraRotation);
     this.renderItems(alpha, delta);
     this.renderSprites();
+    this.challengeObjects?.update(now, this.race.player.design?.obj.position);
     this.glows?.update(this.camera.quaternion);
     this.renderWeather(delta, cameraRotation);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** A boost widens the view (the speed is felt), back smoothly after */
+  private renderBoost(delta: number) {
+    const camera = this.camera;
+    const target =
+      CAMERA_FOV + Math.max(0, this.race.player.bonus - 1) * CAMERA_BOOST_FOV;
+    const step = 1 - Math.exp(-delta / CAMERA_BOOST_EASE);
+    const fov = camera.fov + (target - camera.fov) * step;
+    if (Math.abs(fov - camera.fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
   }
 
   /** Rain around the point the camera looks at, splashes of the fallen karts */
@@ -909,6 +1379,14 @@ export class GameService {
     );
   }
 
+  /** The kart's height between two ticks (the ground before the start) */
+  private kartHeight(racer: Racer, x: number, y: number, alpha: number) {
+    if (Number.isNaN(racer.h)) {
+      return this.circuitService.heightAt(x, y);
+    }
+    return racer.prevH + (racer.h - racer.prevH) * alpha;
+  }
+
   /** Places the player's kart and the camera behind it; returns the camera's rotation. */
   private renderPlayer(alpha: number, now: number, delta: number): number {
     const player = this.race.player;
@@ -925,10 +1403,10 @@ export class GameService {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
 
-    driverObj.position.x = x - 2 * cos;
-    driverObj.position.y = -y - 2 * sin;
+    driverObj.position.x = x - PLAYER_SPRITE_BACK * cos;
+    driverObj.position.y = -y - PLAYER_SPRITE_BACK * sin;
     const fall = this.racerService.getFallView(player, now, this.respawnDelay);
-    const ground = this.circuitService.heightAt(x, y);
+    const ground = this.kartHeight(player, x, y, alpha);
     driverObj.position.z =
       ground +
       player.zBeforeJump +
@@ -938,7 +1416,8 @@ export class GameService {
     player.design.plane.rotation.y = degToRad(rotation - 180);
     this.lightKart(player, x, y);
 
-    // The camera follows the relief, smoothly (no shaking on small bumps)
+    // The camera follows the kart's height, smoothly (no shaking on small bumps, a
+    // jump is seen going up)
     this.cameraGround +=
       (ground - this.cameraGround) *
       (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
@@ -976,7 +1455,7 @@ export class GameService {
       obj.position.y = -y;
       const fall = this.racerService.getFallView(racer, now, this.respawnDelay);
       obj.position.z =
-        this.circuitService.heightAt(x, y) +
+        this.kartHeight(racer, x, y, alpha) +
         racer.zBeforeJump +
         this.racerService.getJumpHeight(racer, now) +
         fall.z;
@@ -988,16 +1467,14 @@ export class GameService {
       this.lightKart(racer, x, y);
 
       racer.design.plane.rotation.y = facing;
+      // Its view by its angle to the camera, every 11.25° (side, front...)
       const relative = normalizeAngle(
         GameService.interpolateRotation(racer, alpha) - cameraRotation
       );
-      let pic = RACER_PICS.GO_FORWARD;
-      if (relative > SIDE_VIEW_ANGLE) {
-        pic = RACER_PICS.TURN_LEFT;
-      } else if (relative < -SIDE_VIEW_ANGLE) {
-        pic = RACER_PICS.TURN_RIGHT;
-      }
-      this.racerService.updateRacerPic(racer, pic);
+      this.racerService.updateRacerPic(
+        racer,
+        viewPic(relative, racer.driver.turntable)
+      );
     }
   }
 
@@ -1061,6 +1538,9 @@ export class GameService {
     this.line = null;
     this.ranking = [];
     this.placedSprites = [];
+    this.challengeObjects?.dispose();
+    this.challengeObjects = null;
+    this.challengeStats.set(null);
     this.rain = null;
     this.splashes = null;
     this.glows = null;

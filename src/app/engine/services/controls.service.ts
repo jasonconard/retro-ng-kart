@@ -259,17 +259,20 @@ export class ControlsService {
 
     switch (this.mode) {
       case ControlsType.keyboard: {
-        if (
+        const forward =
           this.down[
             this.inverted ? ControlsKey.arrow_down : ControlsKey.arrow_up
-          ]
-        ) {
-          actions[MoveAction.go_forward] = true;
-        } else if (
+          ];
+        const backward =
           this.down[
             this.inverted ? ControlsKey.arrow_up : ControlsKey.arrow_down
-          ]
-        ) {
+          ];
+        if (forward && backward) {
+          // Both pedals: a tight turn, not a stop
+          actions[MoveAction.brake_turn] = true;
+        } else if (forward) {
+          actions[MoveAction.go_forward] = true;
+        } else if (backward) {
           actions[MoveAction.go_backward] = true;
         } else {
           actions[MoveAction.no_move] = true;

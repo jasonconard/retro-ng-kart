@@ -1,5 +1,16 @@
 import { Difficulty, GameMode } from "../engine/models/rules";
+import { ChallengeRules, Criterion } from "../engine/models/challenge";
+import { CircuitWeather } from "../engine/models/circuit";
 import { DriverStats } from "../engine/models/driverStats";
+import {
+  DOCKS,
+  PARK,
+  PIER,
+  PONDS,
+  RING,
+  STREETS,
+  ZoneLayout,
+} from "./challenge-zones";
 
 /**
  * Content of the menus. What the engine can't play yet is marked `available: false`
@@ -61,7 +72,7 @@ export const MODES: ModeInfo[] = [
     description: "4 mondes, 8 défis et un boss par monde.",
     icon: "trophy",
     link: ["/defis"],
-    steps: ["Monde", "Défi"],
+    steps: ["Monde", "Défi", "Pilote"],
   },
   {
     mode: GameMode.arena,
@@ -253,8 +264,17 @@ export interface ChallengeInfo {
   id: string;
   name: string;
   goal: string;
-  /** What gives 1, 2 and 3 stars */
-  criteria: [string, string, string];
+  /** The race: laps (null: in a zone, no laps), opponents, engine class */
+  laps: number | null;
+  opponents: number;
+  difficulty: Difficulty;
+  /** Stars, coins and gates (engine's rules) */
+  rules: Omit<ChallengeRules, "id">;
+  /** A duel: the opponents' drivers and their skill (1: the best usual AI) */
+  opponentIds?: string[];
+  aiSkill?: number;
+  /** Replaces the circuit's weather (a storm), null: dry */
+  weather?: CircuitWeather | null;
 }
 
 export interface WorldInfo {
@@ -262,9 +282,239 @@ export interface WorldInfo {
   index: number;
   name: string;
   image: string;
-  available: boolean;
+  /** Its circuit (none yet: "Bientôt") */
+  circuitId: string | null;
   challenges: ChallengeInfo[];
-  boss: { name: string; goal: string; driverId: string };
+  boss: ChallengeInfo & { driverId: string };
+}
+
+/** Challenges to succeed in a world (1 star at least) to face its boss */
+export const BOSS_REQUIRED = 6;
+
+const STORM: CircuitWeather = { type: "rain", density: 1, grip: 0.2 };
+const S = 1000;
+
+type ChallengeDraft = Omit<ChallengeInfo, "id">;
+type Stars = [Criterion, Criterion, Criterion];
+
+const ALONE = { opponents: 0, difficulty: Difficulty.cc100 };
+const round = (ms: number) => Math.round(ms / S) * S;
+
+/** Full laps of the circuit, alone */
+function laps(name: string, goal: string, count: number, stars: Stars) {
+  return { ...ALONE, name, goal, laps: count, rules: { stars } };
+}
+
+/** In a part of the circuit closed off: its gates, its coins, a time limit */
+function zone(
+  name: string,
+  goal: string,
+  layout: ZoneLayout,
+  limit: number,
+  stars: Stars
+): ChallengeDraft {
+  return {
+    ...ALONE,
+    name,
+    goal,
+    laps: null,
+    rules: {
+      stars,
+      gates: layout.gates,
+      coins: layout.coins,
+      zone: { start: layout.start, closures: layout.closures, limit },
+    },
+  };
+}
+
+/** Against 7 AIs: finish 3rd, 2nd, then win */
+function pack(name: string, goal: string, weather?: CircuitWeather) {
+  return {
+    name,
+    goal,
+    laps: 3,
+    opponents: 7,
+    difficulty: Difficulty.cc100,
+    weather,
+    rules: {
+      stars: [
+        { kind: "position", max: 3 },
+        { kind: "position", max: 2 },
+        { kind: "position", max: 1 },
+      ] as Stars,
+    },
+  };
+}
+
+function withIds(world: string, drafts: ChallengeDraft[]): ChallengeInfo[] {
+  return drafts.map((draft, i) => ({ ...draft, id: `${world}-${i + 1}` }));
+}
+
+/**
+ * Retro City: laps of the whole circuit and challenges in its parts (the park's
+ * islands, the ring, the ponds, the streets). Times from the circuit's lap times.
+ */
+function cityChallenges(lap: number, fast: number): ChallengeInfo[] {
+  const coins = STREETS.coins?.length ?? 0;
+  return withIds("city", [
+    laps("Premier tour", "Finis 1 tour du circuit", 1, [
+      { kind: "finish" },
+      { kind: "time", max: round(lap * 1.05) },
+      { kind: "walls", max: 0 },
+    ]),
+    zone(
+      "Slalom du parc",
+      "Passe les 8 portes du parc dans l'ordre, autour des îlots",
+      PARK,
+      60 * S,
+      [
+        { kind: "finish" },
+        { kind: "time", max: CITY_ZONES.park[0] },
+        { kind: "time", max: CITY_ZONES.park[1] },
+      ]
+    ),
+    zone(
+      "L'anneau",
+      "Enchaîne les mini-turbos autour de la pelouse en 40 secondes",
+      RING,
+      40 * S,
+      [
+        { kind: "miniTurbos", min: 3 },
+        { kind: "miniTurbos", min: 6 },
+        { kind: "miniTurbos", min: 9 },
+      ]
+    ),
+    zone(
+      "Les pontons",
+      "Aller-retour sur les pontons, sans tomber à l'eau",
+      PONDS,
+      45 * S,
+      [
+        { kind: "finish" },
+        { kind: "falls", max: 0 },
+        { kind: "time", max: CITY_ZONES.ponds },
+      ]
+    ),
+    zone(
+      "Le quartier",
+      `Ramasse les ${coins} pièces des rues en 1:15`,
+      STREETS,
+      75 * S,
+      [
+        { kind: "coins", min: Math.round(coins * 0.5) },
+        { kind: "coins", min: Math.round(coins * 0.75) },
+        { kind: "coins", min: coins },
+      ]
+    ),
+    laps(
+      "Contre-la-montre",
+      `3 tours en moins de ${formatTime(round(lap * 3.3))}`,
+      3,
+      [
+        { kind: "time", max: round(lap * 3.3) },
+        { kind: "time", max: round(lap * 3.05) },
+        { kind: "time", max: round(fast * 3) },
+      ]
+    ),
+    pack("Rattrapage", "Pars dernier, remonte le peloton"),
+    pack("Course sous l'orage", "Gagne sous une pluie battante", STORM),
+  ]);
+}
+
+/**
+ * Neon Harbour: laps of the whole circuit and challenges on the pier and between
+ * the warehouses.
+ */
+function harbourChallenges(lap: number, fast: number): ChallengeInfo[] {
+  const coins = DOCKS.coins?.length ?? 0;
+  return withIds("harbour", [
+    laps("Premier amarrage", "Finis 1 tour du circuit", 1, [
+      { kind: "finish" },
+      { kind: "time", max: round(lap * 1.05) },
+      { kind: "walls", max: 0 },
+    ]),
+    zone(
+      "Slalom du ponton",
+      "Zigzague entre les portes du ponton sans tomber à l'eau",
+      PIER,
+      40 * S,
+      [
+        { kind: "finish" },
+        { kind: "falls", max: 0 },
+        { kind: "time", max: HARBOUR_ZONES.pier },
+      ]
+    ),
+    laps("Glisse sur les quais", "Enchaîne les mini-turbos en 2 tours", 2, [
+      { kind: "miniTurbos", min: 6 },
+      { kind: "miniTurbos", min: 10 },
+      { kind: "miniTurbos", min: 14 },
+    ]),
+    zone(
+      "Dédale des entrepôts",
+      "Trouve ton chemin entre les entrepôts : 8 portes dans l'ordre",
+      DOCKS,
+      60 * S,
+      [
+        { kind: "finish" },
+        { kind: "time", max: HARBOUR_ZONES.docks },
+        { kind: "walls", max: 0 },
+      ]
+    ),
+    zone(
+      "Chasse au trésor",
+      `Ramasse les ${coins} pièces entre les entrepôts en 1:30`,
+      { ...DOCKS, gates: undefined },
+      90 * S,
+      [
+        { kind: "coins", min: Math.round(coins * 0.5) },
+        { kind: "coins", min: Math.round(coins * 0.75) },
+        { kind: "coins", min: coins },
+      ]
+    ),
+    laps(
+      "Course contre la marée",
+      `3 tours en moins de ${formatTime(round(lap * 3.3))}`,
+      3,
+      [
+        { kind: "time", max: round(lap * 3.3) },
+        { kind: "time", max: round(lap * 3.05) },
+        { kind: "time", max: round(fast * 3) },
+      ]
+    ),
+    pack("Remontée du peloton", "Pars dernier, remonte le peloton"),
+    pack("Tempête sur le port", "Gagne sous une pluie battante", STORM),
+  ]);
+}
+
+function boss(
+  world: string,
+  driverId: string,
+  name: string,
+  lap: number
+): WorldInfo["boss"] {
+  return {
+    id: `${world}-boss`,
+    name: `Duel : ${name}`,
+    goal: `Bats ${name} en tête-à-tête sur 3 tours`,
+    driverId,
+    laps: 3,
+    opponents: 1,
+    opponentIds: [driverId],
+    aiSkill: 1.08,
+    difficulty: Difficulty.cc150,
+    rules: {
+      stars: [
+        { kind: "position", max: 1 },
+        { kind: "falls", max: 0 },
+        { kind: "time", max: Math.round((lap * 3 * 0.92) / S) * S },
+      ],
+    },
+  };
+}
+
+function formatTime(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function placeholderChallenges(world: string): ChallengeInfo[] {
@@ -272,9 +522,25 @@ function placeholderChallenges(world: string): ChallengeInfo[] {
     id: `${world}-${i + 1}`,
     name: `Défi ${i + 1}`,
     goal: "À venir",
-    criteria: ["À venir", "À venir", "À venir"],
+    laps: 1,
+    opponents: 0,
+    difficulty: Difficulty.cc100,
+    rules: {
+      stars: [{ kind: "finish" }, { kind: "finish" }, { kind: "finish" }],
+    },
   }));
 }
+
+/** Lap times of the circuits (ms): an average lap, a very good one */
+const CITY_LAP = { lap: 55 * S, fast: 47 * S };
+const HARBOUR_LAP = { lap: 46 * S, fast: 39 * S };
+/**
+ * Times to beat in the zones (ms), from the shortest way through the gates at full
+ * speed (slower on the grass and the quays) plus room for the corners: to be checked
+ * by playing
+ */
+const CITY_ZONES = { park: [37 * S, 28 * S], ponds: 14 * S };
+const HARBOUR_ZONES = { pier: 18 * S, docks: 42 * S };
 
 export const WORLDS: WorldInfo[] = [
   {
@@ -282,106 +548,38 @@ export const WORLDS: WorldInfo[] = [
     index: 1,
     name: "Retro City",
     image: IMG + "track-city.jpg",
-    available: true,
-    challenges: [
-      {
-        id: "city-1",
-        name: "Premier tour",
-        goal: "Finis 1 tour de Retro City",
-        criteria: [
-          "Finir le tour",
-          "… en moins de 0:40",
-          "… sans toucher un mur",
-        ],
-      },
-      {
-        id: "city-2",
-        name: "Contre-la-montre",
-        goal: "3 tours en moins de 3:40",
-        criteria: ["Moins de 3:40", "Moins de 3:20", "Moins de 3:00"],
-      },
-      {
-        id: "city-3",
-        name: "Dérapages",
-        goal: "Enchaîne 10 mini-turbos",
-        criteria: ["10 mini-turbos", "15 mini-turbos", "20 mini-turbos"],
-      },
-      {
-        id: "city-4",
-        name: "Slalom néon",
-        goal: "Passe les 12 portes roses",
-        criteria: ["8 portes", "10 portes", "12 portes"],
-      },
-      {
-        id: "city-5",
-        name: "Pas une goutte",
-        goal: "2 tours sans tomber à l'eau",
-        criteria: [
-          "Finir sans tomber",
-          "… en moins de 1:05",
-          "… sans toucher un mur",
-        ],
-      },
-      {
-        id: "city-6",
-        name: "Rattrapage",
-        goal: "Pars dernier, finis 3ᵉ",
-        criteria: ["Finir 3ᵉ", "Finir 2ᵉ", "Gagner"],
-      },
-      {
-        id: "city-7",
-        name: "Collecteur",
-        goal: "Ramasse 30 pièces en 2 tours",
-        criteria: ["20 pièces", "25 pièces", "30 pièces"],
-      },
-      {
-        id: "city-8",
-        name: "Course sous l'orage",
-        goal: "Gagne sous une pluie battante",
-        criteria: ["Finir 3ᵉ", "Finir 2ᵉ", "Gagner"],
-      },
-    ],
-    boss: {
-      name: "Duel : Dark Bald",
-      goal: "Bats-le en tête-à-tête sur 3 tours",
-      driverId: "dark-bald",
-    },
+    circuitId: "city",
+    challenges: cityChallenges(CITY_LAP.lap, CITY_LAP.fast),
+    boss: boss("city", "dark-bald", "Dark Bald", CITY_LAP.lap),
   },
   {
     id: "harbour",
     index: 2,
     name: "Neon Harbour",
     image: IMG + "world-harbour.jpg",
-    available: false,
-    challenges: placeholderChallenges("harbour"),
-    boss: { name: "Duel : Loki", goal: "À venir", driverId: "loki" },
+    circuitId: "harbour",
+    challenges: harbourChallenges(HARBOUR_LAP.lap, HARBOUR_LAP.fast),
+    boss: boss("harbour", "loki", "Loki", HARBOUR_LAP.lap),
   },
   {
     id: "frost",
     index: 3,
     name: "Frost Peak",
     image: IMG + "world-frost.jpg",
-    available: false,
+    circuitId: null,
     challenges: placeholderChallenges("frost"),
-    boss: { name: "Duel : Luna Star", goal: "À venir", driverId: "luna-star" },
+    boss: { ...boss("frost", "luna-star", "Luna Star", 0), goal: "À venir" },
   },
   {
     id: "lava",
     index: 4,
     name: "Lava Works",
     image: IMG + "world-lava.jpg",
-    available: false,
+    circuitId: null,
     challenges: placeholderChallenges("lava"),
-    boss: {
-      name: "Duel : Rex Rumble",
-      goal: "À venir",
-      driverId: "rex-rumble",
-    },
+    boss: { ...boss("lava", "rex-rumble", "Rex Rumble", 0), goal: "À venir" },
   },
 ];
-
-/** Challenges to succeed in a world to face its boss */
-export const BOSS_REQUIRED = 6;
 
 // ---- Garage ----
 
@@ -393,6 +591,8 @@ export interface GaragePart {
   deltas: StatDeltas;
   /** How to unlock it (locked when set, except in the sandbox) */
   unlock?: string;
+  /** What unlocks it (ProgressService.isUnlocked), default: never yet */
+  unlockKey?: string;
 }
 
 export interface Livery {
@@ -403,6 +603,7 @@ export interface Livery {
   /** CSS filter chain: the garage's preview, and the kart in the race (engine/livery) */
   filter: string;
   unlock?: string;
+  unlockKey?: string;
 }
 
 export const LIVERIES: Livery[] = [
@@ -430,7 +631,8 @@ export const LIVERIES: Livery[] = [
     name: "Or",
     colors: ["#FFC83D", "#6B4A00"],
     filter: "sepia(0.8) saturate(2.4) brightness(1.1)",
-    unlock: "Termine tous les défis de Retro City",
+    unlock: "Réussis tous les défis de Retro City",
+    unlockKey: "world:city",
   },
 ];
 
@@ -472,7 +674,8 @@ export const KART_GADGETS: GaragePart[] = [
     icon: "umbrella",
     description: "Ignore la glisse sous la pluie",
     deltas: { traction: 1, handling: -1 },
-    unlock: "3 étoiles au défi « Pas une goutte »",
+    unlock: "3 étoiles au défi « Les pontons »",
+    unlockKey: "stars:city-4:3",
   },
 ];
 

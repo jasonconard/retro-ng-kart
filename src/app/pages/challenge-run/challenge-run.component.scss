@@ -1,0 +1,354 @@
+@use "../../../styles/menu" as *;
+
+$spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+
+:host {
+  position: relative;
+}
+
+// (not on the host: the race's HUD keeps its own font)
+.objectives,
+.obj-quit,
+.end {
+  font-family: $font-body;
+}
+
+// ---- Objectives, during the race ----
+
+.objectives {
+  position: absolute;
+  z-index: 16;
+  top: 56px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+  padding: 12px 16px;
+  border: 1px solid rgba($accent, 0.4);
+  border-radius: 16px;
+  background: rgba($bg, 0.78);
+  color: $text;
+  transform: translateX(-50%);
+  backdrop-filter: blur(4px);
+}
+
+.objectives-in {
+  animation: objectives-in 500ms $spring;
+}
+
+@keyframes objectives-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -30px);
+  }
+}
+
+.obj-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: $accent;
+  font-family: $font-pixel;
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.obj-title {
+  font-family: $font-display;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.obj-zone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.obj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  &.hurry {
+    color: $bad;
+    border-color: $bad;
+    animation: hurry 0.5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes hurry {
+  to {
+    transform: scale(1.08);
+  }
+}
+
+.obj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    transition: color 200ms;
+
+    &.met {
+      color: $ok;
+
+      .obj-stars {
+        animation: pop 400ms $spring;
+      }
+    }
+
+    &.lost {
+      color: $bad;
+      text-decoration: line-through;
+      opacity: 0.7;
+    }
+  }
+}
+
+.obj-stars {
+  display: inline-flex;
+  width: 40px;
+  color: $gold;
+  font-size: 11px;
+}
+
+.obj-label {
+  flex: 1;
+}
+
+.obj-progress {
+  font-family: $font-pixel;
+  font-size: 9px;
+}
+
+.obj-quit {
+  position: absolute;
+  z-index: 16;
+  bottom: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: rgba($bg, 0.7);
+  color: $text;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+// ---- End: the stars won ----
+
+.end {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle, rgba($bg, 0.55), rgba($bg, 0.9));
+}
+
+.end-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 28px 24px 22px;
+  border: 1px solid rgba($accent, 0.5);
+  border-radius: 24px;
+  background: $surface;
+  box-shadow: 0 0 60px rgba($accent, 0.25);
+  color: $text;
+  text-align: center;
+
+  &.failed {
+    border-color: $line;
+    box-shadow: none;
+  }
+}
+
+.end-in {
+  animation: end-in 520ms $spring;
+}
+
+@keyframes end-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.9);
+  }
+}
+
+.end-eyebrow {
+  color: $accent;
+  font-family: $font-pixel;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.end-title {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 30px;
+  font-weight: 900;
+}
+
+// The stars: one after the other, slammed in with a spin
+.end-stars {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.end-star {
+  display: flex;
+  color: $line;
+  font-size: 52px;
+
+  &.on {
+    color: $gold;
+    filter: drop-shadow(0 0 14px rgba($gold, 0.6));
+    animation: star-in 600ms $spring both;
+  }
+
+  @for $i from 1 through 3 {
+    &:nth-child(#{$i}).on {
+      animation-delay: #{300 + $i * 350}ms;
+    }
+  }
+
+  &:nth-child(2) {
+    font-size: 64px;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes star-in {
+  0% {
+    color: $line;
+    filter: none;
+    transform: scale(2.4) rotate(-40deg);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.85) rotate(8deg);
+  }
+}
+
+.end-criteria {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: $muted;
+
+    &.ok {
+      color: $text;
+
+      app-icon {
+        color: $ok;
+      }
+    }
+  }
+}
+
+.end-time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: $font-pixel;
+  font-size: 16px;
+
+  &.failed {
+    color: $bad;
+    font-family: $font-body;
+    font-size: 14px;
+  }
+}
+
+.badge {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: $gold;
+  color: $bg;
+  font-family: $font-pixel;
+  font-size: 8px;
+  animation: pop 500ms 1.5s $spring both;
+}
+
+.unlock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba($gold, 0.12);
+  color: $gold;
+  font-size: 13px;
+  font-weight: 600;
+  animation: pop 500ms 1.6s $spring both;
+}
+
+.end-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.btn-ghost {
+  padding: 0 20px;
+  border: 1.5px solid $line;
+  border-radius: 999px;
+  background: transparent;
+  color: $text;
+  font-family: $font-display;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media #{$portrait}, #{$landscape} {
+  .objectives {
+    top: 44px;
+    min-width: 220px;
+    padding: 8px 12px;
+  }
+
+  .obj-title {
+    font-size: 14px;
+  }
+}

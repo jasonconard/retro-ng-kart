@@ -12,7 +12,7 @@ import { Router } from "@angular/router";
 import { DriverService } from "../../engine/services/driver.service";
 import { Driver } from "../../engine/models/driver";
 import { GameMode } from "../../engine/models/rules";
-import { TALENTS, modeInfo } from "../../menu/catalog";
+import { TALENTS, WORLDS, modeInfo } from "../../menu/catalog";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { StatBarsComponent } from "../../menu/ui/stat-bars.component";
@@ -30,7 +30,7 @@ export function weightClass(driver: Driver): { icon: string; label: string } {
     : { icon: "sparkles", label: "Équilibré" };
 }
 
-/** Step 1 of the race, sandbox and arena: the driver. */
+/** Step 1 of the race, sandbox and arena, last step of a challenge: the driver. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-driver-choice",
@@ -52,12 +52,35 @@ export class DriverChoiceComponent {
 
   /** Route parameter: the mode to play after the choice */
   readonly mode = input<GameMode>(GameMode.race);
+  /** Route parameters of a challenge: the driver is chosen last */
+  readonly world = input<string>();
+  readonly challenge = input<string>();
+
+  readonly challengeInfo = computed(() => {
+    const world = WORLDS.find((w) => w.id === this.world());
+    const challenge = world
+      ? [...world.challenges, world.boss].find((c) => c.id === this.challenge())
+      : undefined;
+    return world && challenge ? { world, challenge } : null;
+  });
 
   private readonly roster = viewChild<ElementRef<HTMLElement>>("roster");
 
   readonly drivers = inject(DriverService).drivers;
   readonly selected = this.state.driver;
   readonly info = computed(() => modeInfo(this.mode()));
+  /** Step of the driver in the mode, and the steps done before it */
+  readonly step = computed(() => (this.challengeInfo() ? 2 : 0));
+  readonly eyebrow = computed(() => {
+    const info = this.challengeInfo();
+    return info
+      ? `Défi · ${info.challenge.name}`
+      : `Mode · ${this.info().label}`;
+  });
+  readonly done = computed(() => {
+    const info = this.challengeInfo();
+    return info ? [info.world.name, info.challenge.name] : [];
+  });
   readonly weightClass = computed(() => weightClass(this.selected()));
   readonly talent = computed(() => TALENTS[this.selected().id]);
   readonly keys = [
@@ -81,11 +104,17 @@ export class DriverChoiceComponent {
   }
 
   confirm() {
-    this.router.navigate(["/garage", this.mode()]);
+    const info = this.challengeInfo();
+    if (info) {
+      this.router.navigate(["/defis", info.world.id, info.challenge.id]);
+    } else {
+      this.router.navigate(["/garage", this.mode()]);
+    }
   }
 
   back() {
-    this.router.navigate(["/"]);
+    const info = this.challengeInfo();
+    this.router.navigate(info ? ["/defis", info.world.id] : ["/"]);
   }
 
   /** Arrows: choose the driver, Enter: confirm, Escape: back to the menu */

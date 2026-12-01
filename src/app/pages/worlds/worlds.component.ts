@@ -8,6 +8,7 @@ import { Router } from "@angular/router";
 import { GameMode } from "../../engine/models/rules";
 import { WORLDS, WorldInfo, modeInfo } from "../../menu/catalog";
 import { MenuStateService } from "../../menu/menu-state.service";
+import { ProgressService } from "../../menu/progress.service";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { IconComponent } from "../../menu/ui/icon.component";
 
@@ -28,6 +29,7 @@ export const STARS_PER_WORLD = 27;
 export class WorldsComponent {
   private router = inject(Router);
   private state = inject(MenuStateService);
+  readonly progress = inject(ProgressService);
 
   readonly info = modeInfo(GameMode.challenge);
   readonly worlds = WORLDS;
@@ -50,8 +52,13 @@ export class WorldsComponent {
     this.state.worldId.set(world.id);
   }
 
+  /** Its circuit exists and the previous boss is beaten */
+  isOpen(world: WorldInfo): boolean {
+    return !!world.circuitId && this.progress.isWorldOpen(world);
+  }
+
   confirm() {
-    if (this.world().available) {
+    if (this.isOpen(this.world())) {
       this.router.navigate(["/defis", this.world().id]);
     }
   }
@@ -62,8 +69,11 @@ export class WorldsComponent {
 
   /** The previous world unlocks this one */
   unlockText(world: WorldInfo): string {
+    if (!world.circuitId) {
+      return "";
+    }
     const previous = WORLDS[WORLDS.indexOf(world) - 1];
-    return previous ? `Bats le boss de ${previous.name}` : "";
+    return previous ? `Bats ${previous.boss.name.replace("Duel : ", "")}` : "";
   }
 
   onKeydown(event: KeyboardEvent) {

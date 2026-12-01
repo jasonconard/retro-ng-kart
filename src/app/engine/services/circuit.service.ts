@@ -1,5 +1,6 @@
 import { Injectable, inject } from "@angular/core";
-import { Circuit } from "../models/circuit";
+import { Circuit, CircuitWeather } from "../models/circuit";
+import { Rect } from "../models/challenge";
 import {
   BoxGeometry,
   BufferAttribute,
@@ -49,6 +50,9 @@ const FACADE_LIGHT = 0.85;
 const ROOF_COLOR = 0x0b_0a_12;
 /** Barriers' faces (+x, -x, +y, -y, top, bottom): the relief reads better */
 const BARRIER_FACE_SHADES = [0.8, 0.8, 0.7, 0.7, 1, 0.5];
+/** The road blocks closing the paths in a challenge */
+const CLOSURE_TEXTURE = "assets/img/sprites/road-block.png";
+const CLOSURE_HEIGHT = 9;
 /** Light of the lamps' sprites themselves (they give the light) */
 const LAMP_LIGHT = 0.95;
 
@@ -60,6 +64,18 @@ export class CircuitService {
 
   public circuits: CircuitLink[] = [];
   public currentCircuit: Circuit = null;
+  /** Weather of the race when it isn't the circuit's (a challenge), null: dry */
+  public weatherOverride: CircuitWeather | null | undefined = undefined;
+  /** Walls added by a challenge (its zone's closed paths) */
+  public closures: Rect[] = [];
+
+  /** Weather of the current race */
+  public get weather(): CircuitWeather | null | undefined {
+    return this.weatherOverride === undefined
+      ? this.currentCircuit?.weather
+      : this.weatherOverride;
+  }
+
   /** The circuits loaded, by id: what is computed for each is kept (grounds, light...) */
   private readonly loaded = new Map<string, Circuit>();
 
@@ -118,16 +134,30 @@ export class CircuitService {
   }
 
   public getGroundValue(x: number, y: number) {
+    if (this.closures.length > 0 && this.isClosed(x, y)) {
+      return 0;
+    }
     if (
       this.currentCircuit &&
       this.currentCircuit.mapGrounds.length > 0 &&
       x &&
       y
     ) {
-      return this.currentCircuit.mapGrounds[Math.round(x)][Math.round(y)];
+      // (out of the map: a wall)
+      return (
+        this.currentCircuit.mapGrounds[Math.round(x)]?.[Math.round(y)] ?? 0
+      );
     } else {
       return 0;
     }
+  }
+
+  /** In a closure of the challenge (a wall) */
+  private isClosed(x: number, y: number): boolean {
+    return this.closures.some(
+      ([cx, cy, width, height]) =>
+        x >= cx && x < cx + width && y >= cy && y < cy + height
+    );
   }
 
   /** Is there water at this map position (the karts fall in)? */
@@ -437,49 +467,75 @@ export class CircuitService {
       return of(null);
     }
     return CircuitService.loadTexture(barriers.texture).pipe(
-      map((texture) => {
-        const image = texture.image as { width: number; height: number };
-        const light: [number, number, number] = [1, 1, 1];
-        const geometries = barriers.rects.map(([x, y, width, depth]) => {
-          // From the lowest ground under it (no gap on a slope), `height` above the
-          // highest
-          const ground = this.groundRange(x, y, width, depth);
-          const boxHeight = ground.max + barriers.height - ground.min;
-          const geometry = CircuitService.buildBarrier(
-            width,
-            depth,
-            boxHeight,
-            image.width,
-            image.height
-          );
-          geometry.translate(
-            x + width / 2,
-            -(y + depth / 2),
-            ground.min + boxHeight / 2
-          );
-          this.lightAt(x + width / 2, y + depth / 2, light);
-          const min = barriers.minLight ?? 0;
-          const count = geometry.getAttribute("position").count;
-          const colors = new Float32Array(count * 3);
-          for (let i = 0; i < count; i++) {
-            // (4 vertices per face: the sides are a bit darker than the top)
-            const shade = BARRIER_FACE_SHADES[Math.floor(i / 4)];
-            colors[i * 3] = Math.max(min, light[0]) * shade;
-            colors[i * 3 + 1] = Math.max(min, light[1]) * shade;
-            colors[i * 3 + 2] = Math.max(min, light[2]) * shade;
-          }
-          geometry.setAttribute("color", new BufferAttribute(colors, 3));
-          return geometry;
-        });
-        const merged = mergeGeometries(geometries);
-        for (const geometry of geometries) {
-          geometry.dispose();
-        }
-        return new Mesh(
-          merged,
-          new MeshBasicMaterial({ map: texture, vertexColors: true })
-        );
-      })
+      map((texture) =>
+        this.buildBarrierMesh(
+          texture,
+          barriers.rects,
+          barriers.height,
+          barriers.minLight ?? 0
+        )
+      )
+    );
+  }
+
+  /** The closures of a challenge in relief (road blocks), null without them */
+  public loadClosures(): Observable<Mesh | null> {
+    if (this.closures.length === 0) {
+      return of(null);
+    }
+    return CircuitService.loadTexture(CLOSURE_TEXTURE).pipe(
+      map((texture) =>
+        this.buildBarrierMesh(texture, this.closures, CLOSURE_HEIGHT, 0.9)
+      )
+    );
+  }
+
+  /** Boxes repeating the texture, all in one mesh (one draw call), lit where they stand */
+  private buildBarrierMesh(
+    texture: Texture,
+    rects: Rect[],
+    height: number,
+    minLight: number
+  ): Mesh {
+    const image = texture.image as { width: number; height: number };
+    const light: [number, number, number] = [1, 1, 1];
+    const geometries = rects.map(([x, y, width, depth]) => {
+      // From the lowest ground under it (no gap on a slope), `height` above the
+      // highest
+      const ground = this.groundRange(x, y, width, depth);
+      const boxHeight = ground.max + height - ground.min;
+      const geometry = CircuitService.buildBarrier(
+        width,
+        depth,
+        boxHeight,
+        image.width,
+        image.height
+      );
+      geometry.translate(
+        x + width / 2,
+        -(y + depth / 2),
+        ground.min + boxHeight / 2
+      );
+      this.lightAt(x + width / 2, y + depth / 2, light);
+      const count = geometry.getAttribute("position").count;
+      const colors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        // (4 vertices per face: the sides are a bit darker than the top)
+        const shade = BARRIER_FACE_SHADES[Math.floor(i / 4)];
+        colors[i * 3] = Math.max(minLight, light[0]) * shade;
+        colors[i * 3 + 1] = Math.max(minLight, light[1]) * shade;
+        colors[i * 3 + 2] = Math.max(minLight, light[2]) * shade;
+      }
+      geometry.setAttribute("color", new BufferAttribute(colors, 3));
+      return geometry;
+    });
+    const merged = mergeGeometries(geometries);
+    for (const geometry of geometries) {
+      geometry.dispose();
+    }
+    return new Mesh(
+      merged,
+      new MeshBasicMaterial({ map: texture, vertexColors: true })
     );
   }
 

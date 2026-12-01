@@ -97,19 +97,49 @@
 
 .detail-foot {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
   margin-top: auto;
 
+  .record {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
   .best {
+    align-items: flex-end;
     color: $muted;
     font-size: 13px;
+    text-align: right;
 
     b {
       color: $text;
       font-family: $font-pixel;
       font-size: 11px;
     }
+  }
+
+  .mark {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    color: $muted;
+    font-size: 11px;
+
+    i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+  }
+
+  .mark-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
   }
 }
 
@@ -364,4 +394,31 @@
   .criteria {
     gap: 6px;
   }
+}
+
+// ---- Progress ----
+
+.criteria li {
+  color: $muted;
+
+  &.won {
+    color: $text;
+  }
+}
+
+.stars.big {
+  font-size: 20px;
+}
+
+.challenge-tile.done:not(.selected) .tile-num {
+  background: rgba($ok, 0.14);
+  color: $ok;
+}
+
+.boss-tile.locked {
+  filter: grayscale(0.7) brightness(0.75);
+}
+
+.boss-tile:not(.locked) .boss-goal {
+  color: $gold;
 }

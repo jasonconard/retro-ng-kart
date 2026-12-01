@@ -1,15 +1,33 @@
+<ng-template #markTpl let-mark let-done="done">
+  @if (mark) {
+    <span class="mark">
+      <i [style.background]="mark.color"></i>
+      {{ mark.name }}
+      <span class="mark-date">
+        <app-icon name="calendar" /> {{ mark.date }}
+      </span>
+    </span>
+  } @else if (!done) {
+    <span class="mark">Pas encore réussi</span>
+  }
+</ng-template>
+
 <app-menu-screen
-  [eyebrow]="'Défi · ' + worldInfo().name + ' · 0/27 étoiles'"
+  [eyebrow]="
+    'Défi · ' +
+    worldInfo().name +
+    ' · ' +
+    progress.worldStars(worldInfo()) +
+    '/27 étoiles'
+  "
   [title]="worldInfo().name"
   [steps]="info.steps"
   [current]="1"
   [done]="[worldInfo().name]"
   [keys]="keys"
-  [primaryLabel]="
-    isBoss() ? bossRequired + '/8 défis requis' : 'Relever le défi'
-  "
-  [primaryIcon]="isBoss() ? 'lock' : 'flag'"
-  [primaryDisabled]="isBoss()"
+  [primaryLabel]="cta()"
+  [primaryIcon]="playable() ? 'flag' : 'lock'"
+  [primaryDisabled]="!playable()"
   (back)="back()"
   (primary)="play()"
 >
@@ -23,23 +41,18 @@
           {{ isBoss() ? "Défi 9 · Boss" : "Défi " + (selected() + 1) }}
         </span>
       </div>
-      <div class="detail-body">
-        @if (isBoss()) {
-          <h2 class="detail-title">{{ worldInfo().boss.name }}</h2>
-          <p class="detail-desc">{{ worldInfo().boss.goal }}</p>
-          <p class="detail-desc">
-            Réussis {{ bossRequired }} défis sur 8 pour l'affronter.
-          </p>
-        } @else if (challenge(); as challenge) {
-          <h2 class="detail-title">{{ challenge.name }}</h2>
-          <p class="detail-desc">{{ challenge.goal }}</p>
+      @for (item of [challenge()]; track item.id) {
+        <div class="detail-body" animate.enter="zoom-in">
+          <h2 class="detail-title">{{ item.name }}</h2>
+          <p class="detail-desc">{{ item.goal }}</p>
+          @if (isBoss() && bossLocked()) {
+            <p class="detail-desc">
+              Réussis {{ bossRequired }} défis sur 8 pour l'affronter.
+            </p>
+          }
           <ul class="criteria">
-            @for (
-              criterion of challenge.criteria;
-              track $index;
-              let level = $index
-            ) {
-              <li>
+            @for (criterion of criteria(); track $index; let level = $index) {
+              <li [class.won]="progress.stars(item.id) > level">
                 <span class="stars">
                   @for (star of stars; track star) {
                     <app-icon name="star" [class.on]="star <= level + 1" />
@@ -49,12 +62,50 @@
               </li>
             }
           </ul>
-        }
-        <div class="detail-foot">
-          <span class="soon-tag">Bientôt jouable</span>
-          <span class="best">Meilleur temps <b>—</b></span>
+          <div class="detail-foot">
+            <div class="record">
+              <span class="stars big">
+                @for (star of stars; track star) {
+                  <app-icon
+                    name="star"
+                    [class.on]="star <= progress.stars(item.id)"
+                  />
+                }
+              </span>
+              <ng-container
+                *ngTemplateOutlet="
+                  markTpl;
+                  context: {
+                    $implicit: marks().stars,
+                    done: progress.stars(item.id) > 0,
+                  }
+                "
+              />
+            </div>
+            <div class="record best">
+              <span>
+                Meilleur temps
+                <b>
+                  @if (progress.best(item.id); as best) {
+                    {{ best | lapTime }}
+                  } @else {
+                    —
+                  }
+                </b>
+              </span>
+              <ng-container
+                *ngTemplateOutlet="
+                  markTpl;
+                  context: {
+                    $implicit: marks().best,
+                    done: progress.best(item.id) !== null,
+                  }
+                "
+              />
+            </div>
+          </div>
         </div>
-      </div>
+      }
     </section>
 
     <section class="tiles stagger">
@@ -63,16 +114,27 @@
           class="challenge-tile"
           type="button"
           [class.selected]="$index === selected()"
+          [class.done]="progress.stars(item.id) > 0"
           (click)="selected.set($index)"
+          (dblclick)="play()"
         >
-          <span class="tile-num">{{ $index + 1 }}</span>
+          <span class="tile-num">
+            @if (progress.stars(item.id) === 3) {
+              <app-icon name="check" />
+            } @else {
+              {{ $index + 1 }}
+            }
+          </span>
           <span class="tile-text">
             <span class="tile-title">{{ item.name }}</span>
             <span class="tile-goal">{{ item.goal }}</span>
           </span>
           <span class="stars">
             @for (star of stars; track star) {
-              <app-icon name="star" />
+              <app-icon
+                name="star"
+                [class.on]="star <= progress.stars(item.id)"
+              />
             }
           </span>
         </button>
@@ -81,7 +143,9 @@
         class="boss-tile"
         type="button"
         [class.selected]="isBoss()"
+        [class.locked]="bossLocked()"
         (click)="selected.set(challenges().length)"
+        (dblclick)="play()"
       >
         @if (bossDriver(); as boss) {
           <app-driver-cell [driver]="boss" [selected]="isBoss()" />
@@ -89,8 +153,14 @@
         <span class="boss-tag"><app-icon name="crown" />Défi 9 · Boss</span>
         <span class="boss-title">{{ worldInfo().boss.name }}</span>
         <span class="boss-goal">
-          <app-icon name="lock" />
-          {{ succeeded }}/{{ bossRequired }} défis réussis
+          @if (bossLocked()) {
+            <app-icon name="lock" />
+            {{ succeeded() }}/{{ bossRequired }} défis réussis
+          } @else if (progress.isBossBeaten(worldInfo())) {
+            <app-icon name="trophy" /> Battu !
+          } @else {
+            <app-icon name="swords" /> Prêt pour le duel
+          }
         </span>
       </button>
     </section>

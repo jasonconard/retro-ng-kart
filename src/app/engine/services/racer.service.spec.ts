@@ -2,7 +2,15 @@ import { TestBed } from "@angular/core/testing";
 import { RacerService } from "./racer.service";
 import { CircuitService } from "./circuit.service";
 import { Circuit } from "../models/circuit";
-import { FALL_DROP_HEIGHT, FALL_SINK_TIME, Racer } from "../models/racer";
+import {
+  DRIFT_BLUE_TIME,
+  DRIFT_RED_TIME,
+  DriftFire,
+  FALL_DROP_HEIGHT,
+  FALL_SINK_TIME,
+  Racer,
+  RacerStatus,
+} from "../models/racer";
 import { Driver } from "../models/driver";
 import { AudioService } from "./audio.service";
 
@@ -94,6 +102,78 @@ describe("RacerService", () => {
       expect(dropping.visible).toBe(true);
       expect(dropping.z).toBeGreaterThan(0);
       expect(dropping.z).toBeLessThanOrEqual(FALL_DROP_HEIGHT);
+    });
+  });
+
+  describe("drift", () => {
+    it("charges the mini-turbo by drifting long", () => {
+      const kart = new Racer({
+        driver: { stats: { traction: 3, handling: 3 } } as Driver,
+        rotation: 0,
+        status: RacerStatus.drifting,
+        driftingTime: 1000,
+      });
+      expect(service.getDriftingFire(kart, 1000 + DRIFT_BLUE_TIME / 2)).toBe(
+        DriftFire.none
+      );
+      expect(service.getDriftingFire(kart, 1001 + DRIFT_BLUE_TIME)).toBe(
+        DriftFire.blue
+      );
+      expect(service.getDriftingFire(kart, 1001 + DRIFT_RED_TIME)).toBe(
+        DriftFire.red
+      );
+    });
+  });
+
+  describe("height", () => {
+    /** A kart going +x at `speed` px per tick over a ground profile */
+    function fly(profile: (x: number) => number, speed: number, ticks: number) {
+      vi.spyOn(circuitService, "heightAt").mockImplementation((x: number) =>
+        profile(x)
+      );
+      const kart = racer(3);
+      kart.x = 0;
+      kart.y = 0;
+      const events: string[] = [];
+      let maxAir = 0;
+      for (let i = 0; i < ticks; i++) {
+        kart.x += speed;
+        const event = service.updateHeight(kart);
+        if (event) {
+          events.push(`${event}@${Math.round(kart.x)}`);
+        }
+        maxAir = Math.max(maxAir, kart.h - profile(kart.x));
+      }
+      return { kart, events, maxAir };
+    }
+
+    it("sticks to a flat ground and to gentle slopes", () => {
+      expect(fly(() => 0, 1.4, 60).events).toEqual([]);
+      expect(fly((x) => -x * 0.02, 1.4, 60).events).toEqual([]);
+      // A slope that just ends: no take-off
+      expect(fly((x) => Math.min(x, 20) * 0.2, 1.4, 60).events).toEqual([]);
+    });
+
+    it("takes off at the top of a ramp, higher when faster", () => {
+      // Up 5 over 22, then down 5 over 5
+      const ramp = (x: number) =>
+        x < 22 ? (x / 22) * 5 : Math.max(0, 5 - (x - 22));
+      const slow = fly(ramp, 0.7, 120);
+      const fast = fly(ramp, 1.4, 120);
+      expect(fast.events[0]).toMatch(/^takeOff@2[2-4]$/);
+      expect(fast.events[1]).toMatch(/^landing/);
+      expect(fast.maxAir).toBeGreaterThan(slow.maxAir);
+    });
+
+    it("flies on over a drop (a bank) before landing lower", () => {
+      const bank = (x: number) => (x < 20 ? 0 : -4);
+      const { events, kart } = fly(bank, 1.4, 60);
+      expect(events[0]).toMatch(/^takeOff@2[01]$/);
+      const landing = Number(events[1].split("@")[1]);
+      // Carried on some way past the edge
+      expect(landing).toBeGreaterThan(30);
+      expect(kart.airborne).toBe(false);
+      expect(kart.h).toBe(-4);
     });
   });
 });

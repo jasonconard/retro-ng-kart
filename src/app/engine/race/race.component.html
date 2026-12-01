@@ -5,12 +5,15 @@
 <div class="game-content" [class.hidden]="isLoading()">
   @if (race(); as race) {
     <div class="hud-top">
-      <div class="hud-lap">
-        Tour {{ lap() }}
-        @if (race.rules.laps; as laps) {
-          / {{ laps }}
-        }
-      </div>
+      <!-- (a challenge in a zone has no laps) -->
+      @if (!race.rules.challenge?.zone) {
+        <div class="hud-lap">
+          Tour {{ lap() }}
+          @if (race.rules.laps; as laps) {
+            / {{ laps }}
+          }
+        </div>
+      }
       <div class="hud-time">{{ time() | time }}</div>
     </div>
 
@@ -37,6 +40,20 @@
           </span>
         }
       </div>
+    }
+
+    <!-- Slipstream: wind streaks on the edges, thicker as it charges, then a burst -->
+    @if (slipstream() > 0) {
+      <div
+        class="hud-wind"
+        aria-hidden="true"
+        [style.--draft]="slipstream()"
+      ></div>
+    }
+    @if (slipstreamBoost(); as boost) {
+      @for (key of [boost]; track key) {
+        <div class="hud-wind burst" aria-hidden="true"></div>
+      }
     }
 
     @if (lapTimes().length > 0) {

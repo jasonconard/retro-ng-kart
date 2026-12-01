@@ -3,7 +3,8 @@ import { GameMode } from "./engine/models/rules";
 
 /**
  * Race, sandbox, arena: /pilote/:mode → /garage/:mode → /circuit/:mode.
- * Challenges: /defis → /defis/:world.
+ * Challenges: /defis → /defis/:world → /defis/:world/:challenge/pilote →
+ * /defis/:world/:challenge (the race).
  */
 export const routes: Routes = [
   {
@@ -56,14 +57,20 @@ export const routes: Routes = [
         (m) => m.ChallengesComponent
       ),
   },
-  // Placeholders: not playable yet
   {
-    path: "defis/:world/jouer",
+    path: "defis/:world/:challenge/pilote",
     loadComponent: () =>
-      import("./pages/coming-soon/coming-soon.component").then(
-        (m) => m.ComingSoonComponent
+      import("./pages/driver-choice/driver-choice.component").then(
+        (m) => m.DriverChoiceComponent
       ),
     data: { mode: GameMode.challenge },
+  },
+  {
+    path: "defis/:world/:challenge",
+    loadComponent: () =>
+      import("./pages/challenge-run/challenge-run.component").then(
+        (m) => m.ChallengeRunComponent
+      ),
   },
   {
     path: "arene/combat",

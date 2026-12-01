@@ -1,11 +1,12 @@
 <app-menu-screen
-  [eyebrow]="'Mode · ' + info().label"
+  [eyebrow]="eyebrow()"
   [title]="info().label"
   [steps]="info().steps"
-  [current]="0"
+  [current]="step()"
+  [done]="done()"
   [keys]="keys"
-  primaryLabel="Préparer au garage"
-  primaryIcon="wrench"
+  [primaryLabel]="challengeInfo() ? 'Lancer le défi' : 'Préparer au garage'"
+  [primaryIcon]="challengeInfo() ? 'flag' : 'wrench'"
   (back)="back()"
   (primary)="confirm()"
 >
