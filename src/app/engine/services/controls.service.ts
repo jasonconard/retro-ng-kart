@@ -6,6 +6,8 @@ import { MathUtils } from "three";
 import { ControlsKey, ControlsType } from "../enums/controls";
 import { RotateDirection } from "../models/racer";
 const degToRad = MathUtils.degToRad;
+/** Stick: steers past this many pixels sideways */
+const STICK_DEAD_ZONE = 12;
 
 @Injectable({
   providedIn: "root",
@@ -33,9 +35,12 @@ export class ControlsService {
   private GO_BACKWARD_CB = 4;
 
   private directionTouches = null;
-  private driftTouches = null;
 
   public mode: ControlsType = ControlsType.keyboard;
+  /** A race is on (its keys don't reach the page) */
+  private racing = false;
+  /** Driven by touch: the kart accelerates on its own */
+  public touchDriving = false;
   public orientation = screen.orientation ? screen.orientation.angle : 180;
 
   public accelerometer = null;
@@ -47,6 +52,10 @@ export class ControlsService {
       const key: ControlsKey = this.getKeyFromKeyboardEvent(e);
       if (key !== null) {
         this.down[key] = true;
+        // Racing: Space and the arrows don't scroll nor press a focused button
+        if (this.racing) {
+          e.preventDefault();
+        }
       }
       //this.down[e.which] = true;
     });
@@ -60,19 +69,26 @@ export class ControlsService {
   }
 
   getKeyFromKeyboardEvent(e: KeyboardEvent): ControlsKey {
+    // (the keys' places: ZQSD on an AZERTY keyboard, WASD on a QWERTY one)
     switch (e.code) {
       case "ArrowUp":
+      case "KeyW":
         return ControlsKey.arrow_up;
       case "ArrowDown":
+      case "KeyS":
         return ControlsKey.arrow_down;
       case "ArrowLeft":
+      case "KeyA":
         return ControlsKey.arrow_left;
       case "ArrowRight":
-        return ControlsKey.arrow_right;
       case "KeyD":
+        return ControlsKey.arrow_right;
+      case "Space":
         return ControlsKey.jump;
       case "KeyF":
         return ControlsKey.obj;
+      case "KeyR":
+        return ControlsKey.look_back;
     }
     return null;
   }
@@ -95,19 +111,37 @@ export class ControlsService {
     this.jumpPushed.set(jumpPushed);
   }
 
+  /** A race is on: its keys are kept from the page (see the keydown listener) */
+  public setRacing(racing: boolean) {
+    this.racing = racing;
+    if (!racing) {
+      this.down = {};
+    }
+  }
+
+  /** Looking behind (R, or the touch button) */
+  public get lookingBack(): boolean {
+    return !!this.down[ControlsKey.look_back];
+  }
+
+  /** A touch button pressed or released (and the touch screen is used) */
+  public touchButton(key: ControlsKey, pressed: boolean) {
+    this.touchDriving = true;
+    this.down[key] = pressed;
+    if (key === ControlsKey.jump) {
+      this.updateJump(pressed);
+    }
+  }
+
   public bindTouching(canvas: HTMLElement) {
     canvas.addEventListener(
       "touchstart",
       (e) => {
         const touches = e.touches.item(e.touches.length - 1);
         const canvasWidth = canvas.getBoundingClientRect().width;
-        if (touches.clientX > canvasWidth / 2) {
-          if (!this.driftTouches) {
-            this.driftTouches = touches;
-            this.down[ControlsKey.jump] = true;
-            this.updateJump(true);
-          }
-        } else {
+        this.touchDriving = true;
+        // (the right side has its buttons: jump, brake, object)
+        if (touches.clientX <= canvasWidth / 2) {
           this.updateStick({
             begin: { x: touches.clientX, y: touches.clientY },
             current: { x: touches.clientX, y: touches.clientY },
@@ -128,23 +162,12 @@ export class ControlsService {
         this.updateStick(null);
         const currentFingerReleased = e.changedTouches[0];
         if (
-          this.driftTouches &&
-          currentFingerReleased.identifier === this.driftTouches.identifier
-        ) {
-          this.driftTouches = null;
-          this.down[ControlsKey.jump] = false;
-
-          this.updateJump(false);
-        }
-        if (
           this.directionTouches &&
           currentFingerReleased.identifier === this.directionTouches.identifier
         ) {
           this.directionTouches = null;
           this.down[ControlsKey.arrow_left] = false;
           this.down[ControlsKey.arrow_right] = false;
-          this.down[ControlsKey.arrow_up] = false;
-          this.down[ControlsKey.arrow_down] = false;
         }
       },
       false
@@ -203,39 +226,11 @@ export class ControlsService {
             }
           }
 
-          this.down[ControlsKey.arrow_left] = false;
-          this.down[ControlsKey.arrow_right] = false;
-          this.down[ControlsKey.arrow_up] = false;
-          this.down[ControlsKey.arrow_down] = false;
-
-          // SOUTH WEST
-          if (computedAngle >= 0 && computedAngle < 67.5) {
-            this.down[ControlsKey.arrow_left] = true;
-            this.down[ControlsKey.arrow_down] = true;
-          }
-          // SOUTH
-          if (computedAngle >= 67.5 && computedAngle < 112.5) {
-            this.down[ControlsKey.arrow_down] = true;
-          }
-          // SOUTH EAST
-          if (computedAngle >= 112.5 && computedAngle < 180) {
-            this.down[ControlsKey.arrow_down] = true;
-            this.down[ControlsKey.arrow_right] = true;
-          }
-          // NORTH EAST
-          if (computedAngle >= 180 && computedAngle < 247.5) {
-            this.down[ControlsKey.arrow_right] = true;
-            this.down[ControlsKey.arrow_up] = true;
-          }
-          // NORTH
-          if (computedAngle >= 247.5 && computedAngle < 292.5) {
-            this.down[ControlsKey.arrow_up] = true;
-          }
-          // NORTH WEST
-          if (computedAngle >= 292.5 && computedAngle < 360) {
-            this.down[ControlsKey.arrow_up] = true;
-            this.down[ControlsKey.arrow_left] = true;
-          }
+          // The stick only steers (the kart goes on its own, the brake has its
+          // button): left or right, past a small dead zone
+          const dx = currentFingerMoved.clientX - this.directionTouches.clientX;
+          this.down[ControlsKey.arrow_left] = dx < -STICK_DEAD_ZONE;
+          this.down[ControlsKey.arrow_right] = dx > STICK_DEAD_ZONE;
         }
       },
       { passive: false }
@@ -261,10 +256,12 @@ export class ControlsService {
 
     switch (this.mode) {
       case ControlsType.keyboard: {
-        const forward =
-          this.down[
-            this.inverted ? ControlsKey.arrow_down : ControlsKey.arrow_up
-          ];
+        // On a touch screen the kart goes on its own (the brake button stops it)
+        const forward = this.touchDriving
+          ? !this.down[ControlsKey.arrow_down]
+          : this.down[
+              this.inverted ? ControlsKey.arrow_down : ControlsKey.arrow_up
+            ];
         const backward =
           this.down[
             this.inverted ? ControlsKey.arrow_up : ControlsKey.arrow_down

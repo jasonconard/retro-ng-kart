@@ -12,4 +12,6 @@ export enum ControlsKey {
   arrow_right,
   jump,
   obj,
+  /** Looks behind (the camera turns round) */
+  look_back,
 }

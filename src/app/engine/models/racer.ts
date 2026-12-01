@@ -277,6 +277,8 @@ export class Racer {
   powerUseAt: number;
   /** Hit: spins out until then (ms); shielded, poisoned (blurred view), until then */
   spinUntil: number;
+  /** After a hit: nothing can hit it again until then (ms), it blinks */
+  safeUntil: number;
   shieldUntil: number;
   poisonUntil: number;
   /** Leaves an oil trail until then (ms) */
@@ -364,6 +366,7 @@ export class Racer {
     this.powerRollUntil = -1;
     this.powerUseAt = -1;
     this.spinUntil = -1;
+    this.safeUntil = -1;
     this.shieldUntil = -1;
     this.poisonUntil = -1;
     this.oilUntil = -1;

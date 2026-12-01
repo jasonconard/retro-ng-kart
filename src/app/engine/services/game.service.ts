@@ -1042,7 +1042,12 @@ export class GameService {
   private usePower(racer: Racer, input: Actions, now: number) {
     const pressed = !!input[MoveAction.object];
     if (pressed && !this.powerHeld) {
-      this.powers?.use(racer, now);
+      // (holding back: a potion is dropped behind instead of thrown ahead)
+      this.powers?.use(
+        racer,
+        now,
+        input[MoveAction.go_backward] ? "back" : "forward"
+      );
     }
     this.powerHeld = pressed;
   }
@@ -1435,6 +1440,13 @@ export class GameService {
       racerPic = viewPic(this.playerLean * LEAN_ANGLE, player.driver.turntable);
     }
 
+    // Looking behind: the kart seen from the front
+    if (this.controlsService.lookingBack && player.spinUntil <= now) {
+      racerPic = viewPic(
+        180 - this.playerLean * LEAN_ANGLE,
+        player.driver.turntable
+      );
+    }
     this.racerService.updateRacerPic(player, racerPic);
   }
 
@@ -1512,6 +1524,11 @@ export class GameService {
     );
   }
 
+  /** Safe after a hit: the kart blinks (hidden one frame out of two, every 80 ms) */
+  private static blinkOff(racer: Racer, now: number): boolean {
+    return racer.safeUntil > now && Math.floor(now / 80) % 2 === 0;
+  }
+
   /** The kart's height between two ticks (the ground before the start) */
   private kartHeight(racer: Racer, x: number, y: number, alpha: number) {
     if (Number.isNaN(racer.h)) {
@@ -1545,8 +1562,11 @@ export class GameService {
       player.zBeforeJump +
       this.racerService.getJumpHeight(player, now) +
       fall.z;
-    driverObj.visible = fall.visible;
-    player.design.plane.rotation.y = degToRad(rotation - 180);
+    driverObj.visible = fall.visible && !GameService.blinkOff(player, now);
+    // Looking behind (R): the camera in front of the kart, facing it
+    const back = this.controlsService.lookingBack;
+    const view = back ? -1 : 1;
+    player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
     this.lightKart(player, x, y);
 
     // The camera follows the kart's height, smoothly (no shaking on small bumps, a
@@ -1555,12 +1575,12 @@ export class GameService {
       (ground - this.cameraGround) *
       (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
     const camera = this.camera;
-    camera.position.x = driverObj.position.x + CAMERA_BACK * cos;
-    camera.position.y = driverObj.position.y + CAMERA_BACK * sin;
+    camera.position.x = driverObj.position.x + CAMERA_BACK * cos * view;
+    camera.position.y = driverObj.position.y + CAMERA_BACK * sin * view;
     camera.position.z = this.cameraGround + player.z;
     camera.lookAt(
-      driverObj.position.x + CAMERA_FOCUS * cos,
-      driverObj.position.y + CAMERA_FOCUS * sin,
+      driverObj.position.x + CAMERA_FOCUS * cos * view,
+      driverObj.position.y + CAMERA_FOCUS * sin * view,
       this.cameraGround + player.z - CAMERA_HEIGHT
     );
 
@@ -1568,7 +1588,7 @@ export class GameService {
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
       driverObj.position.x += 0.1;
     }
-    return rotation;
+    return back ? (rotation + 180) % 360 : rotation;
   }
 
   /**
@@ -1593,7 +1613,7 @@ export class GameService {
         this.racerService.getJumpHeight(racer, now) +
         fall.z;
       // (three skips what is out of the camera's view)
-      obj.visible = fall.visible;
+      obj.visible = fall.visible && !GameService.blinkOff(racer, now);
       if (!obj.visible) {
         continue;
       }

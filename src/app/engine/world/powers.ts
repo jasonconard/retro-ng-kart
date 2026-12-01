@@ -15,7 +15,7 @@ import {
 } from "three";
 import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
-import { POWERS, drawPower } from "../models/power";
+import { POWERS, PowerId, drawPower } from "../models/power";
 
 const IMG = "assets/img/powers/";
 
@@ -33,12 +33,20 @@ const ROLL_TIME = 1100;
 const SPIN_HIT = 1100;
 const SPIN_SLIP = 750;
 const HIT_SPEED = 0.25;
+/** After a hit (its spin-out), nothing hits the kart again this long (ms) */
+const SAFE_AFTER_HIT = 1500;
 
 const SHOCK_RADIUS = 38;
 const SHOCK_PUSH = 3.2;
-const LIGHTNING_RANGE = 200;
-const HAT_RANGE = 220;
-const SNATCH_RANGE = 250;
+/** Lightning: a kart seen ahead (closer than this, at most ~37° off the way) */
+const LIGHTNING_RANGE = 160;
+const LIGHTNING_CONE = 0.8;
+/** The hat: thrown ahead, comes back (a boomerang) */
+const HAT_SPEED = 4;
+const HAT_OUT_TICKS = 28;
+const HAT_LIFE = 90;
+/** Snatch: a ring around the kart, its radius */
+const SNATCH_RADIUS = 34;
 const CARROT = { boost: 1.45, time: 1300 };
 const BURGER = { boost: 1.3, time: 2800 };
 const SHIELD_TIME = 10_000;
@@ -54,10 +62,13 @@ const POISON_TIME = 3000;
 const SHURIKEN_SPEED = 4.5;
 const SHURIKEN_LIFE = 80;
 const ROCK_SPEED = 2.4;
-const ROCK_FLIGHT = 40;
-const ROCK_FUSE = 1200;
+const ROCK_FLIGHT = 30;
 const ROCK_BLAST = 24;
-const STAR_ZONE = { across: 80, along: 55, time: 2000 };
+/** Thrown potion: speed and flight (a smaller arc than the rock) */
+const POTION_SPEED = 2;
+const POTION_FLIGHT = 22;
+/** The stars fall in a rectangle this far ahead of the kart (it is safe from them) */
+const STAR_ZONE = { across: 80, along: 55, ahead: 45, time: 2000 };
 /** A trap dropped this far behind (map pixels), its owner safe from it a moment */
 const DROP_BEHIND = 9;
 const OWNER_SAFE = 1200;
@@ -106,14 +117,26 @@ type Thing =
       sprite: Sprite;
     }
   | {
-      kind: "rock";
+      /** Thrown in an arc: a rock explodes where it lands, a potion stays there */
+      kind: "thrown";
+      payload: "rock" | "potion";
       x: number;
       y: number;
       vx: number;
       vy: number;
       owner: Racer;
       ticks: number;
-      landedAt: number;
+      flight: number;
+      sprite: Sprite;
+    }
+  | {
+      kind: "hat";
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      owner: Racer;
+      ticks: number;
       sprite: Sprite;
     }
   | {
@@ -289,9 +312,17 @@ export class Powers {
         break;
       }
       case "attack": {
-        const range =
-          racer.power === "shuriken" || racer.power === "rock" ? 110 : 200;
-        const cone = racer.power === "shuriken" ? 0.97 : 0.5;
+        if (racer.power === "snatch") {
+          use ||= this.snatchTarget(racer, now) !== null;
+          break;
+        }
+        const aims: Partial<Record<PowerId, [number, number]>> = {
+          shuriken: [110, 0.97],
+          rock: [100, 0.9],
+          magicHat: [100, 0.9],
+          lightning: [LIGHTNING_RANGE, LIGHTNING_CONE],
+        };
+        const [range, cone] = aims[racer.power] ?? [150, 0.6];
         use ||= nearestAhead(racer, this.racers, range, cone) !== null;
         break;
       }
@@ -319,13 +350,17 @@ export class Powers {
       }
     }
     if (use) {
-      this.use(racer, now);
+      // (a trap: dropped behind, at the karts following)
+      this.use(racer, now, info.kind === "trap" ? "back" : "forward");
       racer.powerUseAt = now + 700;
     }
   }
 
-  /** Uses the kart's object (one use) */
-  use(racer: Racer, now: number) {
+  /**
+   * Uses the kart's object (one use). `aim`: the potion is thrown ahead, or dropped
+   * behind (the player holding back).
+   */
+  use(racer: Racer, now: number, aim: "forward" | "back" = "forward") {
     if (!this.ready(racer, now)) {
       return;
     }
@@ -344,7 +379,25 @@ export class Powers {
         break;
       }
       case "lightning": {
-        const target = nearestAhead(racer, this.racers, LIGHTNING_RANGE);
+        const target = nearestAhead(
+          racer,
+          this.racers,
+          LIGHTNING_RANGE,
+          LIGHTNING_CONE
+        );
+        if (!target) {
+          // Nobody in sight: it strikes the road ahead
+          const reach = LIGHTNING_RANGE * 0.5;
+          this.flash(
+            now,
+            IMG + "lightning-bolt.png",
+            racer.x + f.x * reach,
+            racer.y + f.y * reach,
+            8,
+            24,
+            350
+          );
+        }
         if (target) {
           this.flash(
             now,
@@ -368,12 +421,17 @@ export class Powers {
         break;
       }
       case "magicHat": {
-        const target = nearestAhead(racer, this.racers, HAT_RANGE);
-        if (target) {
-          this.flash(now, IMG + "magic-hat.png", racer.x, racer.y, 7, 7, 500);
-          this.flash(now, IMG + "magic-hat.png", target.x, target.y, 7, 7, 500);
-          this.host.swap(racer, target);
-        }
+        const speed = Math.max(0, racer.speed) + HAT_SPEED;
+        this.things.push({
+          kind: "hat",
+          x: racer.x + f.x * 6,
+          y: racer.y + f.y * 6,
+          vx: f.x * speed,
+          vy: f.y * speed,
+          owner: racer,
+          ticks: 0,
+          sprite: this.sprite(IMG + "magic-hat.png", 6, 6),
+        });
         break;
       }
       case "oil": {
@@ -386,34 +444,20 @@ export class Powers {
         break;
       }
       case "potion": {
-        const x = racer.x - f.x * DROP_BEHIND;
-        const y = racer.y - f.y * DROP_BEHIND;
-        const sprite = this.sprite(IMG + "potion.png", 5, 5);
-        this.place(sprite, x, y, 2.5);
-        this.things.push({
-          kind: "potion",
-          x,
-          y,
-          owner: racer,
-          at: now,
-          sprite,
-        });
+        if (aim === "forward") {
+          this.throw(racer, "potion", POTION_SPEED, POTION_FLIGHT, 5);
+          break;
+        }
+        this.dropPotion(
+          racer,
+          racer.x - f.x * DROP_BEHIND,
+          racer.y - f.y * DROP_BEHIND,
+          now
+        );
         break;
       }
       case "rock": {
-        const speed = Math.max(0, racer.speed) + ROCK_SPEED;
-        const sprite = this.sprite(IMG + "rock.png", 6, 6);
-        this.things.push({
-          kind: "rock",
-          x: racer.x + f.x * 6,
-          y: racer.y + f.y * 6,
-          vx: f.x * speed,
-          vy: f.y * speed,
-          owner: racer,
-          ticks: 0,
-          landedAt: -1,
-          sprite,
-        });
+        this.throw(racer, "rock", ROCK_SPEED, ROCK_FLIGHT, 6);
         break;
       }
       case "shuriken": {
@@ -436,19 +480,17 @@ export class Powers {
         break;
       }
       case "snatch": {
-        const target = nearestAhead(racer, this.racers, SNATCH_RANGE);
+        // A ring around the kart: the nearest kart it touches with an object loses it
+        this.ring(racer, now, 0xff_8a_2a, SNATCH_RADIUS);
+        const target = this.snatchTarget(racer, now);
         if (target) {
           this.flash(now, IMG + "snatch.png", target.x, target.y, 7, 9, 600);
-          if (target.power !== null && now >= target.powerRollUntil) {
-            racer.power = target.power;
-            racer.powerUses = target.powerUses;
-            racer.powerRollUntil = now;
-            racer.powerUseAt = now + 800;
-            target.power = null;
-            target.powerUses = 0;
-          } else {
-            target.accelerationLevel *= 0.55;
-          }
+          racer.power = target.power;
+          racer.powerUses = target.powerUses;
+          racer.powerRollUntil = now;
+          racer.powerUseAt = now + 800;
+          target.power = null;
+          target.powerUses = 0;
         }
         break;
       }
@@ -459,7 +501,7 @@ export class Powers {
 
   /** A kart hit: spins out, slowed (a shield takes the hit instead). True: hit. */
   hit(racer: Racer, now: number, spin: number): boolean {
-    if (racer.fallStart >= 0 || racer.spinUntil > now) {
+    if (racer.fallStart >= 0 || racer.safeUntil > now) {
       return false;
     }
     if (racer.shieldUntil > now) {
@@ -468,6 +510,7 @@ export class Powers {
       return false;
     }
     racer.spinUntil = now + spin;
+    racer.safeUntil = racer.spinUntil + SAFE_AFTER_HIT;
     racer.accelerationLevel *= HIT_SPEED;
     if (!racer.ai) {
       this.host.sound("hit");
@@ -490,10 +533,11 @@ export class Powers {
     }
   }
 
-  private shockwave(racer: Racer, now: number) {
+  /** An expanding ring around the kart (an effect only) */
+  private ring(racer: Racer, now: number, color: number, radius: number) {
     const ring = new Mesh(
       new RingGeometry(0.8, 1, 40),
-      this.meshMaterial(0xb0_66_ff, 0.8)
+      this.meshMaterial(color, 0.8)
     );
     ring.position.set(
       racer.x,
@@ -506,8 +550,62 @@ export class Powers {
       at: now,
       life: 450,
       object: ring,
-      grow: SHOCK_RADIUS,
+      grow: radius,
     });
+  }
+
+  /** The nearest kart in the snatch's ring holding an object (drawn), if any */
+  private snatchTarget(racer: Racer, now: number): Racer | null {
+    let best: Racer | null = null;
+    let bestDist = SNATCH_RADIUS;
+    for (const other of this.racers) {
+      const dist = Math.hypot(other.x - racer.x, other.y - racer.y);
+      if (
+        other !== racer &&
+        other.power !== null &&
+        now >= other.powerRollUntil &&
+        dist < bestDist
+      ) {
+        best = other;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  /** Thrown ahead in an arc (faster than the kart) */
+  private throw(
+    racer: Racer,
+    payload: "rock" | "potion",
+    speed: number,
+    flight: number,
+    size: number
+  ) {
+    const f = forward(racer);
+    const v = Math.max(0, racer.speed) + speed;
+    this.things.push({
+      kind: "thrown",
+      payload,
+      x: racer.x + f.x * 6,
+      y: racer.y + f.y * 6,
+      vx: f.x * v,
+      vy: f.y * v,
+      owner: racer,
+      ticks: 0,
+      flight,
+      sprite: this.sprite(IMG + payload + ".png", size, size),
+    });
+  }
+
+  /** A potion on the road: it bursts into a cloud when a kart touches it */
+  private dropPotion(owner: Racer, x: number, y: number, now: number) {
+    const sprite = this.sprite(IMG + "potion.png", 5, 5);
+    this.place(sprite, x, y, 2.5);
+    this.things.push({ kind: "potion", x, y, owner, at: now, sprite });
+  }
+
+  private shockwave(racer: Racer, now: number) {
+    this.ring(racer, now, 0xb0_66_ff, SHOCK_RADIUS);
     for (const other of this.racers) {
       const dx = other.x - racer.x;
       const dy = other.y - racer.y;
@@ -527,13 +625,14 @@ export class Powers {
   }
 
   private starZone(racer: Racer, now: number) {
-    const sprites = Array.from({ length: 10 }, () =>
-      this.sprite(IMG + "shooting-star.png", 4, 4)
+    const sprites = Array.from({ length: 16 }, () =>
+      this.sprite(IMG + "shooting-star.png", 6, 6)
     );
+    const f = forward(racer);
     this.things.push({
       kind: "stars",
-      x: racer.x,
-      y: racer.y,
+      x: racer.x + f.x * STAR_ZONE.ahead,
+      y: racer.y + f.y * STAR_ZONE.ahead,
       angle: racer.angle,
       owner: racer,
       at: now,
@@ -644,27 +743,61 @@ export class Powers {
         }
         return true;
       }
-      case "rock": {
+      case "thrown": {
         thing.ticks++;
-        if (thing.landedAt < 0) {
-          const nx = thing.x + thing.vx;
-          const ny = thing.y + thing.vy;
-          if (!this.host.isWall(nx, ny)) {
-            thing.x = nx;
-            thing.y = ny;
-          }
-          // An arc, then on the ground
-          const t = thing.ticks / ROCK_FLIGHT;
-          this.place(thing.sprite, thing.x, thing.y, 3 + 14 * t * (1 - t));
-          if (thing.ticks >= ROCK_FLIGHT) {
-            thing.landedAt = now;
-          }
+        const nx = thing.x + thing.vx;
+        const ny = thing.y + thing.vy;
+        if (!this.host.isWall(nx, ny)) {
+          thing.x = nx;
+          thing.y = ny;
+        }
+        // An arc, then where it lands: a rock explodes (hitting all, its thrower
+        // too), a potion stays
+        const t = thing.ticks / thing.flight;
+        this.place(thing.sprite, thing.x, thing.y, 3 + 14 * t * (1 - t));
+        if (thing.ticks < thing.flight) {
           return true;
         }
-        this.place(thing.sprite, thing.x, thing.y, 3);
-        const touched = this.touching(thing.x, thing.y, 6).length > 0;
-        if (touched || now - thing.landedAt > ROCK_FUSE) {
+        if (thing.payload === "rock") {
           this.explode(thing.x, thing.y, now);
+        } else {
+          this.dropPotion(thing.owner, thing.x, thing.y, now);
+        }
+        return false;
+      }
+      case "hat": {
+        thing.ticks++;
+        // Out ahead, then back to its thrower (a boomerang)
+        if (thing.ticks > HAT_OUT_TICKS) {
+          const dx = thing.owner.x - thing.x;
+          const dy = thing.owner.y - thing.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 6 || thing.ticks > HAT_LIFE) {
+            return false;
+          }
+          const speed = Math.max(HAT_SPEED, thing.owner.speed + 1.5);
+          thing.vx = (dx / dist) * speed;
+          thing.vy = (dy / dist) * speed;
+        }
+        thing.x += thing.vx;
+        thing.y += thing.vy;
+        thing.sprite.material.rotation += 0.35;
+        this.place(thing.sprite, thing.x, thing.y, 4);
+        const target = this.touching(thing.x, thing.y, 5).find(
+          (racer) => racer !== thing.owner && racer.safeUntil <= now
+        );
+        if (target) {
+          this.flash(
+            now,
+            IMG + "magic-hat.png",
+            thing.owner.x,
+            thing.owner.y,
+            7,
+            7,
+            500
+          );
+          this.flash(now, IMG + "magic-hat.png", target.x, target.y, 7, 7, 500);
+          this.host.swap(thing.owner, target);
           return false;
         }
         return true;

@@ -65,6 +65,16 @@ describe("objects", () => {
     expect(b.spinUntil).toBeLessThan(1000);
   });
 
+  it("keeps a kart safe a moment after a hit (it can get out of the oil)", () => {
+    const a = kart(0, 0);
+    const powers = new Powers(new Scene(), [a], host, null);
+    expect(powers.hit(a, 1000, 800)).toBe(true);
+    // Spinning, then safe 1.5 s more
+    expect(powers.hit(a, 1500, 800)).toBe(false);
+    expect(powers.hit(a, 3000, 800)).toBe(false);
+    expect(powers.hit(a, 3400, 800)).toBe(true);
+  });
+
   it("shocks the kart touching a shield", () => {
     const a = kart(0, 0);
     const b = kart(0, 5);

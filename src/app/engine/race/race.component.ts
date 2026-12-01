@@ -19,6 +19,7 @@ import { ControlsService } from "../services/controls.service";
 import { RaceService } from "../services/race.service";
 import { Rules } from "../models/rules";
 import { POWERS, POWER_IDS } from "../models/power";
+import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
@@ -80,12 +81,21 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly circuitBackground = signal("");
 
   public readonly isTouchScreen = this.controlsService.isTouchDevice;
+  readonly keys = ControlsKey;
 
   ngOnDestroy(): void {
+    this.controlsService.setRacing(false);
     this.raceService.clearRace();
   }
 
+  /** A touch button pressed or released (the touch keeps its own events) */
+  touch(event: Event, key: ControlsKey, pressed: boolean) {
+    event.preventDefault();
+    this.controlsService.touchButton(key, pressed);
+  }
+
   ngOnInit(): void {
+    this.controlsService.setRacing(true);
     const driver = this.driverService.currentDriver;
     const circuit = this.circuitService.currentCircuit;
 

@@ -25,6 +25,13 @@
   }
 
   .game-content {
+    // (touch screens: the buttons are at the bottom right, the position goes up)
+    &.touch .hud-position {
+      top: 52px;
+      bottom: auto;
+      font-size: 44px;
+    }
+
     position: relative;
     left: 0;
     top: 0;
@@ -57,6 +64,7 @@
       z-index: 2;
       right: 20px;
       bottom: 20px;
+
       color: var(--color-accent);
       font-size: 72px;
       line-height: 1;
@@ -390,41 +398,77 @@
       //height: 448px;
       background-color: white;
 
-      .jump-button {
+      // Bottom right: jump (big), brake, object; look behind (small) above
+      .touch-buttons {
         position: absolute;
-        bottom: 0;
-        right: 0;
-        width: 40%;
-        height: 600px;
-        max-height: 80%;
-        user-select: none;
-        pointer-events: none;
-        display: flex;
-        justify-content: center;
-        align-items: center;
         z-index: 20;
+        right: 16px;
+        bottom: 16px;
+        display: grid;
+        grid-template-areas:
+          ". look"
+          "item ."
+          "brake jump";
+        grid-template-columns: auto auto;
+        align-items: end;
+        justify-items: center;
+        gap: 12px;
+        user-select: none;
+      }
 
-        .jump-button-content {
-          width: 70px;
-          height: 70px;
-          border-radius: 50%;
-          opacity: 0.8;
-          overflow: hidden;
-          background: rgba(255, 255, 255, 0.1);
-          color: white;
-          font-size: 24px;
-          letter-spacing: 2px;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          text-align: center;
+      .touch-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 64px;
+        height: 64px;
+        padding: 0;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-radius: 50%;
+        background: rgba(10, 6, 20, 0.45);
+        color: white;
+        font-family: inherit;
+        font-size: 14px;
+        letter-spacing: 1px;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
 
-          transition: background 60ms ease-in-out;
-
-          &.pushed {
-            background: rgba(255, 255, 255, 0.3);
-          }
+        &:active,
+        &.pushed {
+          background: rgba(255, 255, 255, 0.3);
         }
+
+        img {
+          width: 40px;
+          height: 40px;
+          image-rendering: pixelated;
+        }
+      }
+
+      .touch-btn.jump {
+        grid-area: jump;
+        width: 84px;
+        height: 84px;
+        font-size: 16px;
+      }
+
+      .touch-btn.brake {
+        grid-area: brake;
+      }
+
+      .touch-btn.item {
+        grid-area: item;
+        border-color: rgba(255, 79, 160, 0.7);
+        font-size: 22px;
+      }
+
+      // (discreet)
+      .touch-btn.look {
+        grid-area: look;
+        width: 40px;
+        height: 40px;
+        opacity: 0.6;
+        font-size: 18px;
       }
     }
   }
