@@ -6,7 +6,7 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { Driver } from "../../engine/models/driver";
 
 describe("TitleComponent", () => {
-  it("shows the four modes, each leading to its first menu", async () => {
+  it("shows the five modes, each leading to its first menu", async () => {
     const driver = new Driver({
       id: "test",
       name: "Test",
@@ -29,9 +29,10 @@ describe("TitleComponent", () => {
 
     expect(
       entries.map((a) => a.querySelector(".mode-label").textContent)
-    ).toEqual(["Course", "Sandbox", "Défi", "Arène"]);
+    ).toEqual(["Course", "Coupe", "Sandbox", "Défi", "Arène"]);
     expect(entries.map((a) => a.getAttribute("href"))).toEqual([
       "/pilote/race",
+      "/pilote/cup",
       "/pilote/sandbox",
       "/defis",
       "/pilote/arena",

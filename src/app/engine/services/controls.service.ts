@@ -71,6 +71,8 @@ export class ControlsService {
         return ControlsKey.arrow_right;
       case "KeyD":
         return ControlsKey.jump;
+      case "KeyF":
+        return ControlsKey.obj;
     }
     return null;
   }
@@ -296,6 +298,10 @@ export class ControlsService {
 
         if (this.down[ControlsKey.jump]) {
           actions[MoveAction.jump] = true;
+        }
+
+        if (this.down[ControlsKey.obj]) {
+          actions[MoveAction.object] = true;
         }
 
         break;

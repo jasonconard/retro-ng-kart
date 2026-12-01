@@ -1,0 +1,111 @@
+<!-- Keyed on the race: the next one is a new race -->
+@for (key of [index()]; track key) {
+  @if (ready() && race()) {
+    <kart-race [rules]="rules()" (exitRace)="quit()"></kart-race>
+  }
+}
+
+@if (!result()) {
+  <aside class="cup-hud" animate.enter="objectives-in">
+    <app-icon [name]="cupInfo().icon" />
+    {{ cupInfo().name }} · Course {{ index() + 1 }}/{{ races().length }} ·
+    {{ ccLabel() }}
+  </aside>
+  <button class="cup-quit" type="button" title="Échap" (click)="quit()">
+    <app-icon name="arrow-left" /> Coupes
+  </button>
+}
+
+@if (result() && !finished()) {
+  <div class="end">
+    <div class="end-card" animate.enter="end-in">
+      <span class="end-eyebrow">
+        {{ cupInfo().name }} · Course {{ index() + 1 }}/{{ races().length }}
+      </span>
+      <h2 class="end-title">{{ race()?.name }}</h2>
+
+      <ol class="table">
+        @for (entry of standings(); track entry.name; let n = $index) {
+          <li [class.player]="entry.isPlayer" [style.--row]="n">
+            <span class="pos">{{ n + 1 }}</span>
+            <span class="name">{{ entry.name }}</span>
+            <span class="won">+{{ entry.last }}</span>
+            <b class="points">{{ entry.points }}</b>
+          </li>
+        }
+      </ol>
+
+      <div class="end-actions">
+        <button
+          class="square-btn"
+          type="button"
+          title="Quitter la coupe"
+          (click)="quit()"
+        >
+          <app-icon name="arrow-left" />
+        </button>
+        <button class="btn-primary" type="button" (click)="next()">
+          {{ isLast() ? "Résultats de la coupe" : "Course suivante" }}
+          <app-icon [name]="isLast() ? 'trophy' : 'arrow-right'" />
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (finished()) {
+  <div class="end">
+    <div class="end-card podium-card" animate.enter="end-in">
+      <span class="end-eyebrow">{{ cupInfo().name }} · {{ ccLabel() }}</span>
+      <h2 class="end-title">
+        @switch (playerPlace()) {
+          @case (1) {
+            Coupe gagnée !
+          }
+          @case (2) {
+            2e place
+          }
+          @case (3) {
+            3e place
+          }
+          @default {
+            {{ playerPlace() }}e place
+          }
+        }
+      </h2>
+
+      <div class="podium">
+        @for (entry of podium(); track entry.name; let n = $index) {
+          <div
+            class="podium-step"
+            [class]="'podium-step place-' + (n + 1)"
+            [class.player]="entry.isPlayer"
+          >
+            @if (driver(entry.driverId); as racer) {
+              <app-driver-cell [driver]="racer" [selected]="n === 0" />
+            }
+            <span class="podium-name">{{ entry.name }}</span>
+            <span class="podium-block">
+              <app-icon name="trophy" />
+              <b>{{ n + 1 }}</b>
+              <small>{{ entry.points }} pts</small>
+            </span>
+          </div>
+        }
+      </div>
+
+      @if (newBest()) {
+        <p class="unlock"><app-icon name="trophy" /> Nouveau record</p>
+      }
+
+      <div class="end-actions">
+        <button class="btn-ghost" type="button" (click)="restart()">
+          Recommencer
+        </button>
+        <button class="btn-primary" type="button" (click)="quit()">
+          Coupes <app-icon name="arrow-right" />
+        </button>
+      </div>
+    </div>
+  </div>
+}

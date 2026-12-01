@@ -3,6 +3,8 @@ import { CircuitWeather } from "./circuit";
 
 export enum GameMode {
   race = "race",
+  /** A cup: 4 circuits in a row, points by position */
+  cup = "cup",
   challenge = "challenge",
   sandbox = "sandbox",
   /** Balloon battle in an arena (not playable yet) */
@@ -34,6 +36,8 @@ export interface Rules {
   weather?: CircuitWeather | null;
   /** A challenge: stars, coins, gates */
   challenge?: ChallengeRules;
+  /** Item boxes on the circuit, their objects (races and cups) */
+  items?: boolean;
 }
 
 export const SANDBOX_RULES: Rules = {
@@ -46,6 +50,7 @@ export const SANDBOX_RULES: Rules = {
 
 export const RACE_RULES: Rules = {
   mode: GameMode.race,
+  items: true,
   laps: 3,
   difficulty: Difficulty.cc100,
   opponents: 7,

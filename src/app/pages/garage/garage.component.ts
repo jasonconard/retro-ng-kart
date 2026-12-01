@@ -171,7 +171,10 @@ export class GarageComponent {
   }
 
   confirm() {
-    this.router.navigate(["/circuit", this.mode()]);
+    // (a cup: its own choice)
+    this.router.navigate(
+      this.mode() === GameMode.cup ? ["/coupes"] : ["/circuit", this.mode()]
+    );
   }
 
   back() {

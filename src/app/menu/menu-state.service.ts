@@ -10,6 +10,7 @@ import {
   ARENA_SETTINGS,
   CIRCUITS,
   COMBAT_GADGETS,
+  CUPS,
   DIFFICULTIES,
   GaragePart,
   KART_GADGETS,
@@ -96,6 +97,7 @@ export class MenuStateService {
   readonly difficultyId = signal("cc100");
   readonly worldId = signal(WORLDS[0].id);
   readonly challengeIndex = signal(0);
+  readonly cupId = signal(CUPS[0].id);
   readonly sandboxSettings = signal(defaults(SANDBOX_SETTINGS, [1, 1, 0, 1]));
   readonly arenaSettings = signal(defaults(ARENA_SETTINGS, [0, 0, 0, 1]));
 

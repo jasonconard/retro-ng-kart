@@ -3,6 +3,7 @@ import { GameMode } from "./engine/models/rules";
 
 /**
  * Race, sandbox, arena: /pilote/:mode → /garage/:mode → /circuit/:mode.
+ * Cups: /pilote/cup → /garage/cup → /coupes → /coupes/:cup (the 4 races).
  * Challenges: /defis → /defis/:world → /defis/:world/:challenge/pilote →
  * /defis/:world/:challenge (the race).
  */
@@ -43,6 +44,18 @@ export const routes: Routes = [
     loadComponent: () =>
       import("./pages/race/race-page.component").then(
         (m) => m.RacePageComponent
+      ),
+  },
+  {
+    path: "coupes",
+    loadComponent: () =>
+      import("./pages/cups/cups.component").then((m) => m.CupsComponent),
+  },
+  {
+    path: "coupes/:cup",
+    loadComponent: () =>
+      import("./pages/cup-run/cup-run.component").then(
+        (m) => m.CupRunComponent
       ),
   },
   {

@@ -7,6 +7,7 @@ than its sand paths (soft slopes between them), the water lower than the ground.
 usage: python3 tools/city_heights.py
 """
 import json
+import math
 from PIL import Image, ImageFilter
 
 MAP = "src/assets/img/maps/city.png"
@@ -19,36 +20,31 @@ WATER = -4.0  # world units below the ground
 SLOPE_BLUR = 3  # px: soft slopes between grass and sand
 # The park (map pixels): its grass, fences and banks are at the grass' level
 PARK = (416, 0, 1214, 1148)
-# Ramps on the park's sand, on the racing line (mini kickers): middle (map pixels),
-# direction of the race (unit vector), height (world units). A gentle rise, then a
-# steep drop: the karts take off at the top
-RAMPS = [
-    ((768, 392), (-0.3, -0.95), 5.0),
-    ((655, 292), (-0.83, -0.56), 5.0),
-    ((508, 188), (-0.71, -0.71), 5.0),
+# Natural bumps on the park's sand, mostly on the racing line at the end of the park:
+# middle (map pixels), radius (px), height (world units). Rounded (a cosine), they
+# fade into the grass. Fast karts take off a little over the steepest ones.
+BUMPS = [
+    ((770, 405), 16, 2.0),
+    ((752, 370), 20, 2.6),
+    ((724, 338), 14, 1.6),
+    ((690, 312), 22, 3.0),
+    ((646, 284), 16, 2.0),
+    ((600, 265), 18, 2.4),
+    ((540, 222), 20, 2.8),
+    ((500, 180), 16, 2.0),
+    ((820, 300), 24, 2.2),
+    ((520, 330), 22, 2.0),
+    ((480, 260), 18, 1.8),
 ]
-RAMP_RISE = 22  # px before the top
-RAMP_DROP = 5  # px after it
-RAMP_HALF_WIDTH = 24  # px across, then a soft edge
-RAMP_EDGE = 6
 
 
-def ramp_height(x: float, y: float) -> float:
-    """Height added by the ramps at a map pixel (world units)."""
+def bump_height(x: float, y: float) -> float:
+    """Height added by the bumps at a map pixel (world units)."""
     total = 0.0
-    for (cx, cy), (dx, dy), height in RAMPS:
-        along = (x - cx) * dx + (y - cy) * dy
-        across = abs(-(x - cx) * dy + (y - cy) * dx)
-        if across > RAMP_HALF_WIDTH + RAMP_EDGE:
-            continue
-        if -RAMP_RISE <= along <= 0:
-            profile = (along + RAMP_RISE) / RAMP_RISE
-        elif 0 < along <= RAMP_DROP:
-            profile = 1 - along / RAMP_DROP
-        else:
-            continue
-        edge = min(1.0, max(0.0, (RAMP_HALF_WIDTH + RAMP_EDGE - across) / RAMP_EDGE))
-        total = max(total, height * profile * edge)
+    for (cx, cy), radius, height in BUMPS:
+        r = math.hypot(x - cx, y - cy)
+        if r < radius:
+            total = max(total, height * (0.5 + 0.5 * math.cos(math.pi * r / radius)))
     return total
 
 
@@ -123,7 +119,8 @@ def main():
                 # Bridges at the sand's level, over the water
                 O[x, y] = 128
             else:
-                bump = ramp_height(x, y) if sand(p) else 0.0
+                # (fading out where the grass begins)
+                bump = bump_height(x, y) * (1 - G[x, y] / 255)
                 O[x, y] = level(GRASS * G[x, y] / 255 + bump, scale)
     out.save(OUT, optimize=True)
     print("saved", OUT)

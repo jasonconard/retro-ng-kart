@@ -67,6 +67,8 @@ import {
   starsWon,
 } from "../models/challenge";
 import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
+import { PowerHost, Powers } from "../world/powers";
+import { PowerId } from "../models/power";
 import { Point } from "../models/point";
 import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "./driver.service";
 
@@ -227,6 +229,11 @@ export class GameService {
   /** The player's slipstream gauge (0..1) and the time of its last boost */
   public readonly slipstream = signal(0);
   public readonly slipstreamBoost = signal(0);
+  /** The player's object (item boxes): which one, its uses, still drawn; poisoned */
+  public readonly playerPower = signal<PowerId | null>(null);
+  public readonly playerPowerUses = signal(0);
+  public readonly playerPowerRolling = signal(false);
+  public readonly poisoned = signal(false);
 
   private container: HTMLElement | null = null;
   private camera: PerspectiveCamera | null = null;
@@ -256,6 +263,9 @@ export class GameService {
 
   private placedSprites: PlacedSprite[] = [];
   private challengeObjects: ChallengeObjects | null = null;
+  private powers: Powers | null = null;
+  /** The object key was held at the last tick (one use per press) */
+  private powerHeld = false;
   /** The challenge can't be won anymore: the race stops */
   private challengeFailed = false;
   /** The player's kart leaning into a turn: -1 (right) to 1 (left) */
@@ -303,6 +313,10 @@ export class GameService {
       this.slipstreamBoost.set(0);
       this.challengeFailed = false;
       this.playerLean = 0;
+      this.powerHeld = false;
+      this.playerPower.set(null);
+      this.playerPowerRolling.set(false);
+      this.poisoned.set(false);
       this.coinsTaken = 0;
       this.gatesPassed = 0;
       this.lastGate = null;
@@ -348,6 +362,14 @@ export class GameService {
         next: () => {
           this.prepareAi();
           this.placeChallengeObjects();
+          if (race.rules.items) {
+            this.powers = new Powers(
+              this.scene,
+              race.racers,
+              this.powerHost(),
+              this.line
+            );
+          }
 
           this.renderer = new WebGLRenderer({
             alpha: true,
@@ -465,7 +487,7 @@ export class GameService {
     const aiRacers = race.racers.filter((racer) => racer.ai);
     const circuit = race.circuit;
     // (also where the karts fallen into the water are put back)
-    if (aiRacers.length === 0 && !circuit.water) {
+    if (aiRacers.length === 0 && !circuit.water && !race.rules.items) {
       this.line = null;
       return;
     }
@@ -590,6 +612,11 @@ export class GameService {
 
   /** The signals only notify the template when their value changes. */
   private updateHud(now: number) {
+    const player = this.race.player;
+    this.playerPower.set(player.power);
+    this.playerPowerUses.set(player.powerUses);
+    this.playerPowerRolling.set(player.powerRollUntil > now);
+    this.poisoned.set(player.poisonUntil > now);
     const race = this.race;
     race.time = Math.max(0, now - this.startTime);
     this.time.set(Math.floor(race.time / 1000));
@@ -634,12 +661,23 @@ export class GameService {
         }
         continue;
       }
+      // Hit: spins out, no control
+      const spinning = racer.spinUntil > now;
       if (racer.ai) {
-        const actions = getAiActions(racer, this.line, this.topSpeed(racer));
+        const actions = spinning
+          ? GameService.SPIN_ACTIONS
+          : this.poisonAi(
+              racer,
+              getAiActions(racer, this.line, this.topSpeed(racer)),
+              now
+            );
         this.applyActions(racer, actions);
+        this.powers?.updateAi(racer, now);
       } else {
-        const actions = this.controlsService.getAction();
+        const input = this.controlsService.getAction();
+        const actions = spinning ? GameService.SPIN_ACTIONS : input;
         this.applyActions(racer, actions);
+        this.usePower(racer, input, now);
         this.defineDriverMaterial(actions, now);
         this.defineDriverSound();
       }
@@ -648,6 +686,7 @@ export class GameService {
     }
 
     this.collideKarts();
+    this.powers?.update(now);
     this.updateSlipstream();
     this.updateItems();
     this.updateChallenge(now);
@@ -993,6 +1032,94 @@ export class GameService {
     racer.trickStart = performance.now();
   }
 
+  /** A kart hit spins out: it lifts off, no steering */
+  private static readonly SPIN_ACTIONS: Actions = {
+    [MoveAction.no_move]: true,
+    [MoveAction.no_turn]: true,
+  };
+
+  /** The player's object key: one use per press */
+  private usePower(racer: Racer, input: Actions, now: number) {
+    const pressed = !!input[MoveAction.object];
+    if (pressed && !this.powerHeld) {
+      this.powers?.use(racer, now);
+    }
+    this.powerHeld = pressed;
+  }
+
+  /** A poisoned AI can't see well: it zigzags */
+  private poisonAi(racer: Racer, actions: Actions, now: number): Actions {
+    if (racer.poisonUntil <= now) {
+      return actions;
+    }
+    const left = Math.floor(now / 260) % 2 === 0;
+    return {
+      ...actions,
+      [MoveAction.turn_left]: left,
+      [MoveAction.turn_right]: !left,
+      [MoveAction.no_turn]: false,
+    };
+  }
+
+  /** What the objects need from the game */
+  private powerHost(): PowerHost {
+    return {
+      heightAt: (x, y) => this.circuitService.heightAt(x, y),
+      isWall: (x, y) =>
+        this.racerService.getGround(x, y) <= WALL &&
+        !this.circuitService.isWater(x, y),
+      setBonus: (racer, amount, duration) =>
+        this.racerService.setBonus(racer, amount, duration),
+      push: (racer, dx, dy) => this.pushKart(racer, dx, dy),
+      rankOf: (racer) => {
+        const index = this.ranking.indexOf(racer);
+        const count = this.race.racers.length;
+        return index < 0 || count < 2 ? 0.5 : index / (count - 1);
+      },
+      swap: (a, b) => this.swapKarts(a, b),
+      sound: (kind) => {
+        if (kind !== "hit") {
+          this.audioService.playSound(
+            kind === "pickup" ? SoundKey.bonus : SoundKey.superbonus
+          );
+        }
+      },
+    };
+  }
+
+  /** Two karts swap their places: where they are, where they head, their progress */
+  private swapKarts(a: Racer, b: Racer) {
+    const keys = [
+      "x",
+      "y",
+      "prevX",
+      "prevY",
+      "rotation",
+      "prevRotation",
+      "heading",
+      "angle",
+      "nbCheckpoint",
+      "checkpoint",
+      "turn",
+      "lastDryX",
+      "lastDryY",
+      "h",
+      "prevH",
+      "vz",
+      "airborne",
+    ] as const;
+    for (const key of keys) {
+      const value = a[key];
+      (a as unknown as Record<string, unknown>)[key] = b[key];
+      (b as unknown as Record<string, unknown>)[key] = value;
+    }
+    for (const racer of [a, b]) {
+      if (racer.ai && this.line) {
+        racer.ai.lineIndex = nearestLineIndex(racer, this.line);
+      }
+    }
+  }
+
   /** Speed of a kart at full throttle on the road (its pace for an AI) */
   private topSpeed(racer: Racer): number {
     return (
@@ -1087,6 +1214,8 @@ export class GameService {
           (nx * overlap * ma) / (ma + mb),
           (ny * overlap * ma) / (ma + mb)
         );
+
+        this.powers?.contact(a, b, performance.now());
 
         // Coming closer: an impulse along the line between them
         const closing =
@@ -1295,6 +1424,9 @@ export class GameService {
         const fire = this.racerService.getDriftingFire(player, now);
         racerPic = DRIFT_PICS[player.driftDirection][fire][frameValue];
       }
+    } else if (player.spinUntil > now) {
+      // Hit: spins round and round
+      racerPic = viewPic((now / 2.2) % 360, player.driver.turntable);
     } else if (player.trick && player.airborne) {
       // A trick: the kart spins (a full turn on the turntable's views)
       const spin = (now - player.trickStart) / TRICK_SPIN_MS;
@@ -1315,6 +1447,7 @@ export class GameService {
     this.renderItems(alpha, delta);
     this.renderSprites();
     this.challengeObjects?.update(now, this.race.player.design?.obj.position);
+    this.powers?.render(now);
     this.glows?.update(this.camera.quaternion);
     this.renderWeather(delta, cameraRotation);
     this.renderer.render(this.scene, this.camera);
@@ -1468,8 +1601,9 @@ export class GameService {
 
       racer.design.plane.rotation.y = facing;
       // Its view by its angle to the camera, every 11.25° (side, front...)
+      const spin = racer.spinUntil > now ? (now / 2.2) % 360 : 0;
       const relative = normalizeAngle(
-        GameService.interpolateRotation(racer, alpha) - cameraRotation
+        GameService.interpolateRotation(racer, alpha) - cameraRotation + spin
       );
       this.racerService.updateRacerPic(
         racer,
@@ -1539,6 +1673,10 @@ export class GameService {
     this.ranking = [];
     this.placedSprites = [];
     this.challengeObjects?.dispose();
+    this.powers?.dispose();
+    this.powers = null;
+    this.playerPower.set(null);
+    this.poisoned.set(false);
     this.challengeObjects = null;
     this.challengeStats.set(null);
     this.rain = null;

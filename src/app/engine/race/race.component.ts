@@ -18,6 +18,7 @@ import { GameService } from "../services/game.service";
 import { ControlsService } from "../services/controls.service";
 import { RaceService } from "../services/race.service";
 import { Rules } from "../models/rules";
+import { POWERS, POWER_IDS } from "../models/power";
 import { StickComponent } from "../stick/stick.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
@@ -58,6 +59,17 @@ export class RaceComponent implements OnInit, OnDestroy {
   /** Slipstream gauge (0..1), and its boost (keyed: the text pops at each one) */
   public readonly slipstream = this.gameService.slipstream;
   public readonly slipstreamBoost = this.gameService.slipstreamBoost;
+  /** The object held (item boxes), drawn like a slot machine; the blurred view */
+  public readonly power = computed(() => {
+    const id = this.gameService.playerPower();
+    return id ? POWERS[id] : null;
+  });
+  public readonly powerUses = this.gameService.playerPowerUses;
+  public readonly powerRolling = this.gameService.playerPowerRolling;
+  public readonly poisoned = this.gameService.poisoned;
+  public readonly powerIcons = POWER_IDS.map((id) => POWERS[id].icon);
+  /** Item boxes in this race */
+  public readonly hasItems = computed(() => !!this.race()?.rules.items);
   public readonly bestLapTime = computed(() => {
     const times = this.lapTimes();
     return times.length > 0 ? Math.min(...times) : null;

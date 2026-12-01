@@ -57,8 +57,17 @@ export const MODES: ModeInfo[] = [
     steps: ["Pilote", "Garage", "Circuit"],
   },
   {
-    mode: GameMode.sandbox,
+    mode: GameMode.cup,
     index: "02",
+    label: "Coupe",
+    description: "4 circuits à la suite, des points à chaque course.",
+    icon: "trophy",
+    link: ["/pilote", GameMode.cup],
+    steps: ["Pilote", "Garage", "Coupe"],
+  },
+  {
+    mode: GameMode.sandbox,
+    index: "03",
     label: "Sandbox",
     description: "Roule librement, sans chrono ni adversaire.",
     icon: "map",
@@ -67,16 +76,16 @@ export const MODES: ModeInfo[] = [
   },
   {
     mode: GameMode.challenge,
-    index: "03",
+    index: "04",
     label: "Défi",
     description: "4 mondes, 8 défis et un boss par monde.",
-    icon: "trophy",
+    icon: "star",
     link: ["/defis"],
     steps: ["Monde", "Défi", "Pilote"],
   },
   {
     mode: GameMode.arena,
-    index: "04",
+    index: "05",
     label: "Arène",
     description: "Ballons, objets et coups bas : dernier debout.",
     icon: "swords",
@@ -161,6 +170,159 @@ export const CIRCUITS: CircuitInfo[] = [
     length: "—",
   },
 ];
+
+// ---- Cups ----
+
+/** A race of a cup not built yet: its theme and the driver it belongs to */
+export interface CupPlaceholder {
+  id: string;
+  name: string;
+  /** The theme, in a few words */
+  meta: string;
+  /** The driver whose home it is (its colors and kart on the card) */
+  driverId: string;
+  icon: string;
+}
+
+export interface CupInfo {
+  id: string;
+  name: string;
+  icon: string;
+  /** The 4 races: playable circuits (CIRCUITS' ids) or placeholders */
+  races: (string | CupPlaceholder)[];
+}
+
+/** Points by position at each race of a cup (8 karts) */
+export const CUP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
+
+export const CUPS: CupInfo[] = [
+  {
+    id: "neon",
+    name: "Coupe Néon",
+    icon: "moon",
+    races: ["city", "harbour", "frost", "lava"],
+  },
+  {
+    id: "prestige",
+    name: "Coupe Prestige",
+    icon: "crown",
+    races: [
+      {
+        id: "tina",
+        name: "Circuit Tina",
+        meta: "Circuit classique, gradins à l'arrivée",
+        driverId: "turbo-tina",
+        icon: "flag",
+      },
+      {
+        id: "urban-tour",
+        name: "Visite Urbaine",
+        meta: "Ville à la parisienne, puis la cuisine d'un restaurant",
+        driverId: "chef-pepper",
+        icon: "map",
+      },
+      {
+        id: "illusions",
+        name: "Route des illusions",
+        meta: "Circuit miroir et faux-semblants",
+        driverId: "hat-trick",
+        icon: "sparkles",
+      },
+      {
+        id: "gala",
+        name: "Soirée de Gala",
+        meta: "Jardins d'un manoir, puis ses couloirs la nuit",
+        driverId: "punk-fox",
+        icon: "moon",
+      },
+    ],
+  },
+  {
+    id: "wild",
+    name: "Coupe Sauvage",
+    icon: "mountain",
+    races: [
+      {
+        id: "soup-forest",
+        name: "Forêt Potage",
+        meta: "Forêt enchantée aux légumes géants",
+        driverId: "tooney",
+        icon: "sparkles",
+      },
+      {
+        id: "ninja-maze",
+        name: "Dédale Ninja",
+        meta: "Château japonais aux mille couloirs",
+        driverId: "ninja-drift",
+        icon: "swords",
+      },
+      {
+        id: "volcano-jungle",
+        name: "Jungle Volcanique",
+        meta: "Jungle tropicale, puis zone volcanique sinueuse",
+        driverId: "rex-rumble",
+        icon: "flame",
+      },
+      {
+        id: "valhalla",
+        name: "Valhalla",
+        meta: "Forêt spectrale au bord du vide",
+        driverId: "loki",
+        icon: "ghost",
+      },
+    ],
+  },
+  {
+    id: "galaxy",
+    name: "Coupe Galaxie",
+    icon: "zap",
+    races: [
+      {
+        id: "robot-factory",
+        name: "Usine de robots",
+        meta: "Tapis roulants et chaînes de production",
+        driverId: "captain-bolt",
+        icon: "wrench",
+      },
+      {
+        id: "toxic-lab",
+        name: "Labo Toxique",
+        meta: "Pièges toxiques, fumée verte et brume",
+        driverId: "nonna-nitro",
+        icon: "cloud",
+      },
+      {
+        id: "alien-ship",
+        name: "Vaisseau alien",
+        meta: "Couloirs glauques, lumières qui clignotent",
+        driverId: "dark-bald",
+        icon: "zap",
+      },
+      {
+        id: "orbital-station",
+        name: "Station orbitale",
+        meta: "Routes d'une ville flottant dans l'espace",
+        driverId: "luna-star",
+        icon: "star",
+      },
+    ],
+  },
+];
+
+/** A race of a cup: a circuit of CIRCUITS, or a placeholder */
+export function cupRace(
+  race: string | CupPlaceholder
+): CircuitInfo | CupPlaceholder {
+  return typeof race === "string"
+    ? (CIRCUITS.find((circuit) => circuit.id === race) ?? CIRCUITS[0])
+    : race;
+}
+
+export function isPlayable(
+  race: CircuitInfo | CupPlaceholder
+): race is CircuitInfo {
+  return "available" in race && race.available;
+}
 
 export const ARENAS: Place[] = [
   {

@@ -1,0 +1,131 @@
+<app-menu-screen
+  [eyebrow]="info.label + ' · ' + done().join(' · ')"
+  [title]="info.label"
+  [steps]="info.steps"
+  [current]="2"
+  [done]="done()"
+  [keys]="keys"
+  [primaryLabel]="cta().label"
+  [primaryIcon]="cta().icon"
+  [primaryDisabled]="playable() === 0"
+  (back)="back()"
+  (primary)="launch()"
+>
+  <div class="cups">
+    <section class="detail panel">
+      <div class="detail-head">
+        @for (item of [cup()]; track item.id) {
+          <h2 class="detail-title" animate.enter="pop-enter">
+            <app-icon [name]="item.icon" />{{ item.name }}
+          </h2>
+        }
+        <span class="detail-note">
+          {{ playable() }} course{{ playable() > 1 ? "s" : "" }} sur 4
+          disponible{{ playable() > 1 ? "s" : "" }}
+        </span>
+      </div>
+
+      <!-- Keyed on the cup: its 4 races deal in on each change -->
+      @for (item of [cup()]; track item.id) {
+        <ol class="races stagger">
+          @for (race of races(); track race.id; let n = $index) {
+            <li
+              class="race"
+              [class.soon]="!race.playable"
+              [style.--race-color]="race.color"
+            >
+              @if (race.image) {
+                <span
+                  class="race-img"
+                  [style.background-image]="'url(' + race.image + ')'"
+                ></span>
+              } @else if (race.driverId && driver(race.driverId); as host) {
+                <span class="race-host">
+                  <app-driver-cell [driver]="host" [selected]="false" />
+                </span>
+              }
+              <span class="race-num">{{ n + 1 }}</span>
+              @if (!race.playable) {
+                <span class="race-soon"><app-icon name="lock" />À venir</span>
+              }
+              <span class="race-info">
+                <span class="race-name">
+                  @if (!race.image) {
+                    <app-icon [name]="race.icon" />
+                  }
+                  {{ race.name }}
+                </span>
+                <span class="race-meta">{{ race.meta }}</span>
+              </span>
+            </li>
+          }
+        </ol>
+      }
+
+      <div class="class-picker">
+        <div class="cc-head">
+          <span>Cylindrée</span>
+          @if (best(); as best) {
+            <span class="best" [class.gold]="best.place === 1">
+              <app-icon name="trophy" /> Meilleur : {{ best.place
+              }}{{ best.place === 1 ? "er" : "e" }} · {{ best.points }} pts
+            </span>
+          } @else {
+            <span>Pas encore courue</span>
+          }
+        </div>
+        <div class="cc-options">
+          @for (cc of difficulties; track cc.id) {
+            <button
+              class="cc-option"
+              type="button"
+              [class.on]="cc.id === state.difficultyId()"
+              (click)="state.difficultyId.set(cc.id)"
+            >
+              <span class="cc-value">{{ cc.label }}</span>
+              <span class="cc-bottom">
+                <span class="cc-name">{{ cc.name }}</span>
+                <span class="cc-gauge">
+                  @for (bar of gauge; track bar) {
+                    <i
+                      [class.on]="bar <= cc.level"
+                      [style.height.px]="2 + bar * 2"
+                    ></i>
+                  }
+                </span>
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="cup-list">
+      <h2 class="section-title">Choisis ta coupe</h2>
+      <div class="cup-tiles stagger">
+        @for (item of cups; track item.id) {
+          <button
+            class="cup-tile"
+            type="button"
+            [class.selected]="item.id === cup().id"
+            (click)="select(item)"
+            (dblclick)="launch()"
+          >
+            <span class="cup-icon"><app-icon [name]="item.icon" /></span>
+            <span class="cup-text">
+              <span class="cup-name">{{ item.name }}</span>
+              <span class="cup-meta">
+                {{ playableCount(item) }}/4 courses disponibles
+              </span>
+            </span>
+            @if (progress.best(item.id, state.difficultyId()); as best) {
+              <span class="cup-trophy" [class]="'place-' + best.place">
+                <app-icon name="trophy" />
+              </span>
+            }
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+</app-menu-screen>

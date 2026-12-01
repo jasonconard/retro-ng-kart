@@ -1,0 +1,317 @@
+@use "../../../styles/menu" as *;
+
+.cups {
+  grid-template-rows: minmax(0, 1fr);
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  min-height: 0;
+}
+
+// ---- The selected cup: its 4 races, the engine class ----
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px;
+  overflow: hidden;
+}
+
+.detail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: $font-display;
+  font-size: 26px;
+  font-weight: 800;
+
+  app-icon {
+    color: $gold;
+  }
+}
+
+.detail-note {
+  color: $muted;
+  font-size: 13px;
+}
+
+.races {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.race {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 16px;
+  // A placeholder: the colors of the driver it belongs to
+  background: radial-gradient(
+      circle at 75% 35%,
+      color-mix(in srgb, var(--race-color, #{$surface-2}) 55%, transparent),
+      transparent 70%
+    ),
+    $surface-2;
+
+  // (the text readable over the picture)
+  &::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 35%, rgba($bg, 0.92));
+    content: "";
+  }
+
+  &.soon .race-img {
+    filter: grayscale(0.7) brightness(0.6);
+  }
+}
+
+.race-img {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  image-rendering: pixelated;
+}
+
+.race-host {
+  position: absolute;
+  inset: 0 0 25% 30%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+
+  app-driver-cell {
+    --sprite-scale: 1.3;
+  }
+}
+
+.race-num {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: rgba($bg, 0.75);
+  font-family: $font-pixel;
+  font-size: 12px;
+}
+
+.race-soon {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba($bg, 0.75);
+  color: $muted;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.race-info {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.race-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.race-meta {
+  overflow: hidden;
+  color: $muted;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.best {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &.gold {
+    color: $gold;
+  }
+}
+
+// ---- The cups ----
+
+.cup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.cup-tiles {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+
+.cup-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 0 16px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $surface;
+  color: $text;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &.selected {
+    border: 2px solid $accent;
+    background: $surface-2;
+
+    .cup-icon {
+      background: $accent;
+      color: $bg;
+    }
+  }
+}
+
+.cup-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: $surface-2;
+  font-size: 20px;
+}
+
+.cup-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cup-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.cup-meta {
+  color: $muted;
+  font-size: 13px;
+}
+
+// The best trophy won in this cup (at this engine class)
+.cup-trophy {
+  display: flex;
+  color: #cd7f32;
+  font-size: 22px;
+
+  &.place-1 {
+    color: $gold;
+  }
+
+  &.place-2 {
+    color: #c9d1dc;
+  }
+}
+
+@media #{$portrait} {
+  .cups {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .cup-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cup-tile {
+    padding: 10px;
+  }
+
+  .races {
+    grid-auto-rows: 110px;
+  }
+
+  .detail {
+    flex: none;
+    padding: 14px;
+  }
+}
+
+@media #{$landscape} {
+  .cups {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 12px;
+  }
+
+  .detail {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .detail-title {
+    font-size: 18px;
+  }
+
+  .cup-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .cup-meta {
+    font-size: 11px;
+  }
+}

@@ -9,6 +9,7 @@ import {
 } from "three";
 import { Checkpoint } from "./checkpoint";
 import { DEFAULT_HITBOX } from "../world/hitbox";
+import { PowerId } from "./power";
 
 /** State of an AI driver */
 export interface AiState {
@@ -42,7 +43,7 @@ export const DRIFT_MIN_SPEED = 0.5;
 export const DRIFT_BLUE_TIME = 1200;
 export const DRIFT_RED_TIME = 2400;
 /** Gravity (world units per tick²) of the karts in the air */
-export const GRAVITY = 0.035;
+export const GRAVITY = 0.022;
 /** Ground falling away by more than this under the free fall (per tick): take-off */
 export const TAKE_OFF_GAP = 0.05;
 /** Highest vertical speed taken from a slope (per tick) */
@@ -52,7 +53,7 @@ export const MAX_RISE = 0.6;
  * before it), with at least this many ticks in the air: a boost on landing
  */
 export const TRICK_WINDOW = 250;
-export const TRICK_MIN_AIR_TICKS = 14;
+export const TRICK_MIN_AIR_TICKS = 8;
 export const TRICK_BOOST = { boost: 1.5, time: 900 };
 /** Fire hops: each hop during a mini-turbo lengthens it (ms), a few times */
 export const FIRE_HOP_EXTEND = 160;
@@ -268,6 +269,18 @@ export class Racer {
   trick: boolean;
   /** When the trick began (ms, performance.now), for its spin */
   trickStart: number;
+  /** The object held (item boxes), its uses left, until when it is still drawn (ms) */
+  power: PowerId | null;
+  powerUses: number;
+  powerRollUntil: number;
+  /** An AI uses its object from then (ms) */
+  powerUseAt: number;
+  /** Hit: spins out until then (ms); shielded, poisoned (blurred view), until then */
+  spinUntil: number;
+  shieldUntil: number;
+  poisonUntil: number;
+  /** Leaves an oil trail until then (ms) */
+  oilUntil: number;
   /** Hitbox, measured on the sprite's drawn pixels (map pixels, from the middle) */
   hitHalfWidth: number;
   hitHalfLength: number;
@@ -346,6 +359,14 @@ export class Racer {
     this.airTicks = 0;
     this.trick = false;
     this.trickStart = -1;
+    this.power = null;
+    this.powerUses = 0;
+    this.powerRollUntil = -1;
+    this.powerUseAt = -1;
+    this.spinUntil = -1;
+    this.shieldUntil = -1;
+    this.poisonUntil = -1;
+    this.oilUntil = -1;
     this.hitHalfWidth = o.hitHalfWidth ?? DEFAULT_HITBOX.halfWidth;
     this.hitHalfLength = o.hitHalfLength ?? DEFAULT_HITBOX.halfLength;
     this.knockX = 0;
