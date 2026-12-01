@@ -210,6 +210,11 @@
       "id": "city",
       "name": "Retro City",
       "link": "assets/json/maps/city.json"
+    },
+    {
+      "id": "harbour",
+      "name": "Neon Harbour",
+      "link": "assets/json/maps/harbour.json"
     }
   ]
 }

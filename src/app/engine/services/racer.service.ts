@@ -31,6 +31,7 @@ import {
   FALL_SINK_TIME,
 } from "../models/racer";
 import { normalizeAngle } from "../ai/ai-driver";
+import { paintLivery } from "../livery";
 import { Point } from "../models/point";
 import {
   DoubleSide,
@@ -41,6 +42,7 @@ import {
   Object3D,
   PlaneGeometry,
   TextureLoader,
+  CanvasTexture,
   Vector2,
 } from "three";
 import { Observable, Observer } from "rxjs";
@@ -574,7 +576,16 @@ export class RacerService {
 
         loader.load(
           racer.driver.sprite.url,
-          (tex) => {
+          (loaded) => {
+            // The garage's livery repaints the sprite sheet
+            const tex = racer.driver.livery
+              ? new CanvasTexture(
+                  paintLivery(loaded.image, racer.driver.livery)
+                )
+              : loaded;
+            if (tex !== loaded) {
+              loaded.dispose();
+            }
             tex.magFilter = NearestFilter;
             tex.minFilter = NearestFilter;
 

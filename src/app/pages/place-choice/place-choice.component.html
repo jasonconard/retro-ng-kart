@@ -12,10 +12,15 @@
   (primary)="launch()"
 >
   <div class="places">
-    <section
-      class="preview"
-      [style.background-image]="'url(' + place().image + ')'"
-    >
+    <section class="preview">
+      <!-- Keyed on the place: the picture zooms in on each change -->
+      @for (item of [place()]; track item.id) {
+        <div
+          class="preview-bg"
+          animate.enter="zoom-in"
+          [style.background-image]="'url(' + item.image + ')'"
+        ></div>
+      }
       <div class="preview-tags">
         @for (tag of circuit()?.tags ?? []; track tag.label) {
           <span class="chip"
@@ -106,7 +111,7 @@
       <h2 class="section-title">
         Choisis {{ isArena() ? "ton arène" : "ton circuit" }}
       </h2>
-      <div class="place-grid">
+      <div class="place-grid stagger">
         @for (item of places(); track item.id) {
           <button
             class="place-card"

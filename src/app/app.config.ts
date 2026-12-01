@@ -8,6 +8,7 @@ import {
   provideRouter,
   withComponentInputBinding,
   withHashLocation,
+  withViewTransitions,
 } from "@angular/router";
 import { firstValueFrom } from "rxjs";
 import { routes } from "./app.routes";
@@ -17,7 +18,13 @@ import { InitService } from "./engine/services/init.service";
 // events only, never because of the game loop's requestAnimationFrame or timers.
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideRouter(routes, withHashLocation(), withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withHashLocation(),
+      withComponentInputBinding(),
+      // Screens slide in and out (styles: ::view-transition in styles/_menu-ui.scss)
+      withViewTransitions({ skipInitialTransition: true })
+    ),
     provideHttpClient(),
     // Drivers and circuit loaded before the first page
     provideAppInitializer(() => firstValueFrom(inject(InitService).initData())),

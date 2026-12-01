@@ -347,3 +347,185 @@
     display: none;
   }
 }
+
+// ---- Motion ----
+
+$spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+
+// The city: slow zoom, with rain falling over it
+.title-sky {
+  animation: sky-zoom 30s ease-in-out infinite alternate;
+
+  // Two layers of drops (near: bigger, faster), each tile moved by exactly its size
+  &::after {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+          100deg,
+          transparent 48%,
+          rgba(200, 205, 255, 0.16) 49% 51%,
+          transparent 52%
+        )
+        0 0 / 37px 90px,
+      linear-gradient(
+          100deg,
+          transparent 48%,
+          rgba(200, 205, 255, 0.1) 49% 51%,
+          transparent 52%
+        )
+        11px 30px / 23px 60px;
+    animation: rain 0.5s linear infinite;
+    content: "";
+  }
+}
+
+@keyframes sky-zoom {
+  to {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes rain {
+  to {
+    background-position:
+      0 90px,
+      11px 90px;
+  }
+}
+
+// The logo: "RETRO" flickers like a neon, "NG KART" drops and bounces
+.logo {
+  .logo-top {
+    animation: neon 4s 0.8s infinite;
+    text-shadow: 0 0 12px rgba($accent, 0.8);
+  }
+
+  .logo-main {
+    animation: logo-drop 700ms 100ms $spring both;
+  }
+
+  .logo-kart {
+    background: linear-gradient(90deg, $accent, $gold, $accent) 0 0 / 200% 100%;
+    background-clip: text;
+    animation: shimmer 4s linear infinite;
+  }
+}
+
+@keyframes neon {
+  0%,
+  18%,
+  22%,
+  25%,
+  53%,
+  57%,
+  100% {
+    opacity: 1;
+  }
+  20%,
+  24%,
+  55% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes logo-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) scale(1.2);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+// The modes come in from the left, one after the other
+.mode-card {
+  animation: mode-in 500ms $spring both;
+
+  @for $i from 1 through 4 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{250 + $i * 80}ms;
+    }
+  }
+
+  .mode-chevron {
+    transition: transform 200ms $spring;
+  }
+
+  &:hover .mode-chevron,
+  &:focus .mode-chevron {
+    transform: translateX(4px);
+    animation: nudge 900ms ease-in-out infinite;
+  }
+}
+
+@keyframes mode-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50px);
+  }
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateX(8px);
+  }
+}
+
+// The driver floats in the glow, which breathes
+.title-hero {
+  animation: hero-in 800ms 300ms $spring both;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateX(80px) scale(0.8);
+  }
+}
+
+.title-driver {
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+.title-glow {
+  animation: glow 3s ease-in-out infinite;
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.65;
+    transform: scale(1.1);
+  }
+}
+
+.title-badge {
+  animation: badge-in 500ms 900ms $spring both;
+}
+
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.8);
+  }
+}
+
+.title-foot {
+  animation: foot-in 500ms 700ms ease-out both;
+}
+
+@keyframes foot-in {
+  from {
+    opacity: 0;
+  }
+}

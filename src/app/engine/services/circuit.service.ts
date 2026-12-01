@@ -60,6 +60,28 @@ export class CircuitService {
 
   public circuits: CircuitLink[] = [];
   public currentCircuit: Circuit = null;
+  /** The circuits loaded, by id: what is computed for each is kept (grounds, light...) */
+  private readonly loaded = new Map<string, Circuit>();
+
+  /** Makes a circuit the current one, its data loaded the first time */
+  public selectCircuit(id: string): Observable<Circuit> {
+    const cached = this.loaded.get(id);
+    if (cached) {
+      this.currentCircuit = cached;
+      return of(cached);
+    }
+    const link = this.circuits.find((circuit) => circuit.id === id);
+    if (!link) {
+      throw new Error(`Unknown circuit: ${id}`);
+    }
+    return this.loadCircuitData(link.link).pipe(
+      map((circuit) => {
+        this.loaded.set(id, circuit);
+        this.currentCircuit = circuit;
+        return circuit;
+      })
+    );
+  }
 
   public loadCircuitData(link: string): Observable<Circuit> {
     return this.requestService.getJson<Circuit>(link).pipe(

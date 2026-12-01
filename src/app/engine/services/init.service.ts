@@ -14,7 +14,7 @@ export class InitService {
   private circuitService = inject(CircuitService);
   private driverService = inject(DriverService);
 
-  /** Loads the drivers and the first circuit (run before the app starts). */
+  /** Loads the drivers and the first circuit (the others when chosen) (run before the app starts). */
   initData(): Observable<void> {
     return this.requestService
       .getJson<GameData>("assets/json/gamedata.json")
@@ -24,11 +24,8 @@ export class InitService {
           this.circuitService.circuits = data.circuits;
         }),
         switchMap((data) =>
-          this.circuitService.loadCircuitData(data.circuits[0].link)
+          this.circuitService.selectCircuit(data.circuits[0].id)
         ),
-        tap((circuit) => {
-          this.circuitService.currentCircuit = circuit;
-        }),
         map(() => undefined)
       );
   }

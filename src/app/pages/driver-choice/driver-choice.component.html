@@ -31,10 +31,14 @@
           "
         ></div>
         <div class="stage-floor"></div>
-        <app-driver-cell
-          [driver]="selected()"
-          [selected]="true"
-        ></app-driver-cell>
+        <!-- Keyed on the driver: the kart lands on each change -->
+        @for (driver of [selected()]; track driver.id) {
+          <app-driver-cell
+            animate.enter="kart-in"
+            [driver]="driver"
+            [selected]="true"
+          ></app-driver-cell>
+        }
         <span class="stage-hint">
           <app-icon name="rotate" /> 360° · 32 vues
         </span>
@@ -67,7 +71,7 @@
         <h2 class="section-title">Choisis ton pilote</h2>
         <span class="roster-count">{{ drivers().length }} pilotes</span>
       </div>
-      <div class="roster" #roster>
+      <div class="roster stagger" #roster>
         @for (driver of drivers(); track driver.id) {
           <button
             class="driver-tile"

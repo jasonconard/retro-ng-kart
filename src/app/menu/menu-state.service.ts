@@ -113,9 +113,11 @@ export class MenuStateService {
   /** The chosen driver with the garage's parts */
   readonly preparedDriver = computed(() => {
     const driver = this.driver();
+    const filter = this.livery().filter;
     return new Driver({
       ...driver,
       stats: applyDeltas(driver.stats, this.deltas()),
+      livery: filter === "none" ? null : filter,
     });
   });
   readonly difficulty = computed(

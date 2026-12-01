@@ -19,6 +19,7 @@ import {
   Setting,
   modeInfo,
 } from "../../menu/catalog";
+import { CircuitService } from "../../engine/services/circuit.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { IconComponent } from "../../menu/ui/icon.component";
@@ -38,6 +39,7 @@ const PER_ROW = 2;
 })
 export class PlaceChoiceComponent {
   private router = inject(Router);
+  private circuitService = inject(CircuitService);
   readonly state = inject(MenuStateService);
 
   /** Route parameter */
@@ -122,7 +124,10 @@ export class PlaceChoiceComponent {
       return;
     }
     this.state.commitDriver();
-    this.router.navigate([this.isRace() ? "/course" : "/sandbox"]);
+    // The circuit's data loaded first (once), then the race
+    this.circuitService.selectCircuit(this.place().id).subscribe(() => {
+      this.router.navigate([this.isRace() ? "/course" : "/sandbox"]);
+    });
   }
 
   back() {

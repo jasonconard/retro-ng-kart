@@ -818,3 +818,363 @@ app-stat-bars.compare .stat-base {
     border-radius: 14px;
   }
 }
+
+// ---- Motion: transitions, entrances and "juice" ----
+
+$spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+$ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+  }
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.07);
+  }
+  65% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes glow-pulse {
+  50% {
+    box-shadow: 0 0 34px rgba($accent, 0.55);
+  }
+}
+
+@keyframes gold-pulse {
+  50% {
+    box-shadow: 0 0 40px rgba($gold, 0.45);
+  }
+}
+
+@keyframes shine {
+  0%,
+  60% {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.6;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes drift {
+  to {
+    background-position:
+      120% 30%,
+      -20% 80%;
+  }
+}
+
+// Screens: switched with the View Transitions API (router)
+::view-transition-old(root) {
+  animation: 220ms ease-in both vt-out;
+}
+
+::view-transition-new(root) {
+  animation: 420ms $spring both vt-in;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: translateX(-40px) scale(0.98);
+    filter: blur(3px);
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateX(60px) scale(1.02);
+  }
+}
+
+// A screen comes in: the bars slide, the content rises
+.screen {
+  position: relative;
+  isolation: isolate;
+
+  // Neon light drifting slowly behind
+  &::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+      radial-gradient(circle at center, rgba($accent, 0.1), transparent 45%) 0%
+        20% / 70% 70% no-repeat,
+      radial-gradient(circle at center, rgba(#6a5cff, 0.08), transparent 45%)
+        100% 90% / 80% 80% no-repeat;
+    animation: drift 18s ease-in-out infinite alternate;
+    content: "";
+    pointer-events: none;
+  }
+}
+
+.screen-top {
+  animation: slide-down 420ms $ease-out both;
+}
+
+.screen-foot {
+  animation: slide-up 420ms 120ms $ease-out both;
+}
+
+.screen-body {
+  animation: rise-in 480ms 60ms $ease-out both;
+}
+
+// Lists coming in one after the other
+$enter: rise-in 460ms $spring var(--delay, 0ms) both;
+
+.stagger > * {
+  animation: $enter;
+}
+
+@for $i from 1 through 16 {
+  .stagger > :nth-child(#{$i}) {
+    --delay: #{80 + $i * 35}ms;
+  }
+}
+
+// The current step pops
+.step.current {
+  animation: pop 420ms $spring;
+}
+
+// Hover: cards lift
+.place-card,
+.option-card,
+.driver-tile,
+.world-card,
+.challenge-tile,
+.boss-tile,
+.mode-card {
+  transition:
+    transform 180ms $spring,
+    border-color 150ms,
+    background 150ms,
+    box-shadow 200ms;
+
+  &:hover:not(.locked, :disabled) {
+    transform: translateY(-3px);
+  }
+
+  &:active:not(.locked, :disabled) {
+    transform: translateY(0) scale(0.97);
+  }
+}
+
+// Selected: a pop, then a glow breathing
+.place-card.selected,
+.option-card.selected,
+.driver-tile.selected,
+.world-card.selected,
+.challenge-tile.selected {
+  animation:
+    pop 380ms $spring,
+    glow-pulse 1.8s 380ms ease-in-out infinite;
+}
+
+.boss-tile.selected {
+  animation:
+    pop 380ms $spring,
+    gold-pulse 1.8s 380ms ease-in-out infinite;
+}
+
+// In a list: the entrance stays first, so selecting or leaving a card never plays
+// it again (an animation keeps its state while its name stays at the same place)
+.stagger > .selected {
+  animation:
+    $enter,
+    pop 380ms $spring,
+    glow-pulse 1.8s 380ms ease-in-out infinite;
+}
+
+.stagger > .boss-tile.selected {
+  animation:
+    $enter,
+    pop 380ms $spring,
+    gold-pulse 1.8s 380ms ease-in-out infinite;
+}
+
+.cc-option.on,
+.segmented button.on,
+.swatch.on {
+  animation: pop 360ms $spring;
+}
+
+.segmented button,
+.cc-option {
+  transition:
+    background 160ms,
+    color 160ms;
+}
+
+.opt-check {
+  transition: transform 260ms $spring;
+}
+
+.option-card:not(.selected) .opt-check {
+  transform: scale(0);
+}
+
+// The main button: a light sweeping over it, squashed when pressed
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 160ms $spring,
+    filter 150ms,
+    box-shadow 200ms;
+
+  &::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.45),
+      transparent
+    );
+    animation: shine 3.2s 1s ease-in-out infinite;
+    content: "";
+    pointer-events: none;
+  }
+
+  &:hover:not(:disabled) {
+    box-shadow: 0 10px 32px rgba($accent, 0.55);
+    transform: translateY(-2px);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px) scale(0.96);
+  }
+
+  &:disabled::after {
+    display: none;
+  }
+}
+
+.round-btn,
+.square-btn {
+  transition: transform 160ms $spring;
+
+  &:hover {
+    transform: scale(1.08);
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+// Stat gauges fill with a little overshoot
+.stat-base,
+.stat-delta {
+  transition:
+    width 520ms $spring,
+    left 520ms $spring;
+}
+
+// Keyed blocks (animate.enter) when the choice changes
+.kart-in {
+  animation: kart-in 460ms $spring;
+}
+
+@keyframes kart-in {
+  from {
+    opacity: 0;
+    transform: translateY(-36px) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.06, 0.94);
+  }
+}
+
+.zoom-in {
+  animation: zoom-in 520ms $ease-out;
+}
+
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.pin-in {
+  animation: pin-in 420ms $spring;
+}
+
+@keyframes pin-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.4) rotate(-12deg);
+  }
+}
+
+.stage .stage-halo {
+  animation: breathe 3.5s ease-in-out infinite;
+}
+
+.soon-tag {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+// Less motion asked: no animations, plain cuts between screens
+@media (prefers-reduced-motion: reduce) {
+  .screen *,
+  .screen::before,
+  .title-screen *,
+  .title-screen::before,
+  .title-screen::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

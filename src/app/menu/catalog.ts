@@ -115,16 +115,17 @@ export const CIRCUITS: CircuitInfo[] = [
   {
     id: "harbour",
     name: "Neon Harbour",
-    meta: "Docks · Brouillard · 3 tours",
-    image: IMG + "world-harbour.jpg",
-    available: false,
+    meta: "Docks · Bruine · 3 tours",
+    image: IMG + "track-harbour.jpg",
+    available: true,
     cup: "Coupe Néon · Circuit 2",
     tags: [
       { icon: "moon", label: "Nuit" },
-      { icon: "waves", label: "Docks" },
+      { icon: "rain", label: "Bruine" },
+      { icon: "waves", label: "Pontons" },
     ],
     laps: 3,
-    length: "—",
+    length: "2,8 km",
   },
   {
     id: "frost",
@@ -399,7 +400,7 @@ export interface Livery {
   name: string;
   /** The two colors of the swatch, null: the driver's own */
   colors: [string, string] | null;
-  /** Preview in the garage (the karts aren't recolored in the race yet) */
+  /** CSS filter chain: the garage's preview, and the kart in the race (engine/livery) */
   filter: string;
   unlock?: string;
 }

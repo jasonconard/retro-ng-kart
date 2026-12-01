@@ -127,9 +127,7 @@ export class GarageComponent {
           id: livery.id,
           name: livery.name,
           icon: "brush",
-          description: locked
-            ? livery.unlock
-            : "Aperçu au garage (la course viendra plus tard)",
+          description: locked ? livery.unlock : "Repeint ton kart",
           deltas: [],
           locked,
           selected,
