@@ -1,0 +1,337 @@
+@use "../../../styles/menu" as *;
+
+.garage {
+  grid-template-rows: minmax(0, 1fr);
+  display: grid;
+  flex: 1;
+  grid-template-columns: 260px minmax(0, 1fr) 340px;
+  gap: 28px;
+  min-height: 0;
+}
+
+// ---- Tabs ----
+
+.garage-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tabs-head {
+  margin-bottom: 12px;
+}
+
+.tabs-sub {
+  margin: 6px 0 0;
+  color: $muted;
+  font-size: 14px;
+}
+
+.garage-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: $muted;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  .tab-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: $surface-2;
+    font-size: 18px;
+  }
+
+  .tab-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .tab-name {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .tab-value {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-key {
+    font-family: $font-pixel;
+    font-size: 9px;
+  }
+
+  &.active {
+    border-left-color: $accent;
+    background: $surface-2;
+    color: $text;
+
+    .tab-icon {
+      background: $accent;
+      color: $bg;
+    }
+
+    .tab-value {
+      color: $accent;
+    }
+  }
+}
+
+// ---- Showroom ----
+
+.garage-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+}
+
+.showroom {
+  --sprite-scale: 3.2;
+  flex: 1;
+  align-self: stretch;
+  min-height: 160px;
+
+  .stage-halo {
+    top: -20%;
+    background: radial-gradient(closest-side, rgba($accent, 0.45), transparent);
+  }
+
+  .turntable {
+    position: absolute;
+    // Under the kart: its wheels are 32px below the cell's center
+    top: calc(50% + 32px * var(--sprite-scale) - 24px);
+    width: min(44%, 260px);
+    height: 48px;
+    border: 1.5px solid $accent;
+    border-radius: 50%;
+    background: $bg;
+  }
+
+  app-driver-cell {
+    transition: filter 0.2s;
+  }
+}
+
+.gadget-pin {
+  position: absolute;
+  right: 14%;
+  bottom: 30%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: $accent;
+  color: $bg;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.livery-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.livery-name {
+  min-width: 80px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.compare {
+  align-self: stretch;
+  gap: 6px;
+  padding: 12px 18px;
+  border-radius: 16px;
+}
+
+// ---- Options ----
+
+.garage-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.options-title {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+.talent-note {
+  margin: 4px 0 0;
+  color: $muted;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+// ---- Phone, portrait: showroom, tabs as icons, options below ----
+@media #{$portrait} {
+  .garage {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .garage-center {
+    order: 1;
+  }
+
+  .garage-tabs {
+    order: 2;
+    flex-direction: row;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 16px;
+    background: $surface;
+  }
+
+  .garage-options {
+    order: 3;
+    flex: 1;
+  }
+
+  .tabs-head,
+  .options-title,
+  .compare,
+  .tab-key,
+  .tab-value {
+    display: none;
+  }
+
+  .garage-tab {
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    border-bottom: 2px solid transparent;
+    border-left: none;
+
+    .tab-icon {
+      width: auto;
+      height: auto;
+      background: none;
+      font-size: 20px;
+    }
+
+    .tab-name {
+      font-size: 11px;
+      text-align: center;
+    }
+
+    &.active {
+      border-bottom-color: $accent;
+
+      .tab-icon {
+        background: none;
+        color: $accent;
+      }
+    }
+  }
+
+  .showroom {
+    --sprite-scale: 1.6;
+    flex: none;
+    height: 180px;
+  }
+
+  .livery-name {
+    display: none;
+  }
+
+  .swatch {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+// ---- Phone, landscape: vertical icon tabs, showroom, options ----
+@media #{$landscape} {
+  .garage {
+    grid-template-columns: 72px minmax(0, 1fr) minmax(240px, 300px);
+    gap: 12px;
+  }
+
+  .garage-tabs {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 16px;
+    background: $surface;
+  }
+
+  .tabs-head,
+  .options-title,
+  .compare,
+  .tab-key,
+  .tab-value,
+  .livery-name {
+    display: none;
+  }
+
+  .garage-tab {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px;
+
+    .tab-icon {
+      width: auto;
+      height: auto;
+      background: none;
+      font-size: 18px;
+    }
+
+    .tab-name {
+      font-size: 10px;
+      text-align: center;
+    }
+
+    &.active .tab-icon {
+      background: none;
+      color: $accent;
+    }
+  }
+
+  .showroom {
+    --sprite-scale: 1.4;
+    min-height: 0;
+  }
+
+  .swatch {
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+  }
+}

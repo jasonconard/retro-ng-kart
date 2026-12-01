@@ -1,6 +1,10 @@
 import { Routes } from "@angular/router";
 import { GameMode } from "./engine/models/rules";
 
+/**
+ * Race, sandbox, arena: /pilote/:mode → /garage/:mode → /circuit/:mode.
+ * Challenges: /defis → /defis/:world.
+ */
 export const routes: Routes = [
   {
     path: "",
@@ -12,6 +16,18 @@ export const routes: Routes = [
     loadComponent: () =>
       import("./pages/driver-choice/driver-choice.component").then(
         (m) => m.DriverChoiceComponent
+      ),
+  },
+  {
+    path: "garage/:mode",
+    loadComponent: () =>
+      import("./pages/garage/garage.component").then((m) => m.GarageComponent),
+  },
+  {
+    path: "circuit/:mode",
+    loadComponent: () =>
+      import("./pages/place-choice/place-choice.component").then(
+        (m) => m.PlaceChoiceComponent
       ),
   },
   {
@@ -31,10 +47,31 @@ export const routes: Routes = [
   {
     path: "defis",
     loadComponent: () =>
+      import("./pages/worlds/worlds.component").then((m) => m.WorldsComponent),
+  },
+  {
+    path: "defis/:world",
+    loadComponent: () =>
+      import("./pages/challenges/challenges.component").then(
+        (m) => m.ChallengesComponent
+      ),
+  },
+  // Placeholders: not playable yet
+  {
+    path: "defis/:world/jouer",
+    loadComponent: () =>
       import("./pages/coming-soon/coming-soon.component").then(
         (m) => m.ComingSoonComponent
       ),
     data: { mode: GameMode.challenge },
+  },
+  {
+    path: "arene/combat",
+    loadComponent: () =>
+      import("./pages/coming-soon/coming-soon.component").then(
+        (m) => m.ComingSoonComponent
+      ),
+    data: { mode: GameMode.arena },
   },
   { path: "**", redirectTo: "" },
 ];

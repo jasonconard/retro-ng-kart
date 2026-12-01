@@ -3,47 +3,29 @@ import {
   Component,
   ElementRef,
   afterNextRender,
+  inject,
   viewChildren,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { GameMode } from "../../engine/models/rules";
-
-interface MenuEntry {
-  label: string;
-  description: string;
-  link: string[];
-  soon?: boolean;
-}
+import { MODES } from "../../menu/catalog";
+import { MenuStateService } from "../../menu/menu-state.service";
+import { IconComponent } from "../../menu/ui/icon.component";
+import { DriverCellComponent } from "../driver-choice/driver-cell/driver-cell.component";
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-title",
   templateUrl: "./title.component.html",
   styleUrls: ["./title.component.scss"],
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent, DriverCellComponent],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },
 })
 export class TitleComponent {
-  readonly entries: MenuEntry[] = [
-    {
-      label: "Course",
-      description: "3 tours contre 7 pilotes IA",
-      link: ["/pilote", GameMode.race],
-    },
-    {
-      label: "Défis",
-      description: "Des objectifs à remplir sur chaque circuit",
-      link: ["/defis"],
-      soon: true,
-    },
-    {
-      label: "Sandbox",
-      description: "Roule librement dans la ville",
-      link: ["/pilote", GameMode.sandbox],
-    },
-  ];
+  readonly modes = MODES;
+  /** The last driver chosen, on stage */
+  readonly driver = inject(MenuStateService).driver;
 
   private readonly buttons =
     viewChildren<ElementRef<HTMLAnchorElement>>("menuButton");
@@ -53,7 +35,7 @@ export class TitleComponent {
     afterNextRender(() => this.buttons()[0]?.nativeElement.focus());
   }
 
-  /** Up / down arrows move between the menu entries */
+  /** Up / down arrows move between the modes (Enter follows the link) */
   onKeydown(event: KeyboardEvent) {
     const buttons = this.buttons().map((ref) => ref.nativeElement);
     const index = buttons.indexOf(document.activeElement as HTMLAnchorElement);

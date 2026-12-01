@@ -1,32 +1,45 @@
-<div class="page">
-  <div class="page-content title-content">
-    <h1 class="game-title">
-      <span class="retro">Retro</span>
-      <span class="kart">NG Kart</span>
+<div class="title-screen">
+  <div class="title-sky"></div>
+
+  <div class="title-hero">
+    <div class="title-glow"></div>
+    <app-driver-cell
+      class="title-driver"
+      [driver]="driver()"
+      [selected]="true"
+    ></app-driver-cell>
+    <span class="title-badge">
+      <span class="dot" [style.background]="driver().mainColor"></span>
+      {{ driver().name }} · ton pilote
+    </span>
+  </div>
+
+  <div class="title-menu">
+    <h1 class="logo">
+      <span class="logo-top">Retro</span>
+      <span class="logo-main">NG <span class="logo-kart">Kart</span></span>
     </h1>
 
-    <nav class="menu">
-      @for (entry of entries; track entry.label) {
-        <a
-          #menuButton
-          class="retro-btn menu-entry"
-          [class.soon]="entry.soon"
-          [routerLink]="entry.link"
-        >
-          <span class="menu-label">{{ entry.label }}</span>
-          <span class="menu-description">
-            {{ entry.soon ? "Bientôt" : entry.description }}
+    <nav class="modes">
+      @for (mode of modes; track mode.mode) {
+        <a #menuButton class="mode-card" [routerLink]="mode.link">
+          <span class="mode-icon"><app-icon [name]="mode.icon" /></span>
+          <span class="mode-index">{{ mode.index }}</span>
+          <span class="mode-text">
+            <span class="mode-label">{{ mode.label }}</span>
+            <span class="mode-description">{{ mode.description }}</span>
           </span>
+          <app-icon class="mode-chevron" name="chevron-right" />
         </a>
       }
     </nav>
-
-    <div class="controls">
-      <span><b>↑ ↓</b> accélérer / freiner</span>
-      <span><b>← →</b> tourner</span>
-      <span><b>D</b> sauter / déraper</span>
-    </div>
-
-    <p class="credits">Musique : « Pixel Speedster », générée avec Suno</p>
   </div>
+
+  <footer class="title-foot">
+    <div class="keys">
+      <span class="key-hint"><kbd>↑ ↓</kbd> Choisir</span>
+      <span class="key-hint"><kbd>↵</kbd> Valider</span>
+    </div>
+    <p class="credits">Musique : « Pixel Speedster », générée avec Suno</p>
+  </footer>
 </div>

@@ -1,0 +1,820 @@
+// Shared components of the menus (global classes), see design/retro-ng-kart.pen.
+@use "menu" as *;
+
+// ---- Screen frame (app-menu-screen) ----
+
+app-menu-screen {
+  display: block;
+  height: 100%;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+  padding: 20px 64px 24px;
+  background: radial-gradient(
+    ellipse at 30% 40%,
+    #1a1124 0%,
+    $bg 70%
+  );
+  color: $text;
+  font-family: $font-body;
+}
+
+.screen-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  // Room for the fullscreen button
+  padding-right: 52px;
+}
+
+.round-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid $line;
+  border-radius: 50%;
+  background: transparent;
+  color: $text;
+  font-size: 20px;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $accent;
+  }
+}
+
+.eyebrow {
+  color: $accent;
+  font-family: $font-pixel;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.screen-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  .eyebrow {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.screen-mode-name {
+  font-family: $font-display;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 auto;
+  padding: 6px;
+  border-radius: 999px;
+  background: $surface;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: $muted;
+  line-height: 1;
+
+  .step-num {
+    font-family: $font-pixel;
+    font-size: 10px;
+  }
+
+  .step-label {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &.current {
+    background: $accent;
+    color: $bg;
+  }
+
+  &.done {
+    color: $text;
+
+    .step-num {
+      color: $ok;
+    }
+  }
+}
+
+.screen-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.screen-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.key-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: $muted;
+  font-size: 14px;
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid $line;
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: $surface-2;
+  color: $text;
+  font-family: $font-body;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 28px;
+  border: none;
+  border-radius: 999px;
+  background: $accent;
+  box-shadow: 0 8px 24px rgba($accent, 0.35);
+  color: $bg;
+  font-family: $font-display;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+
+  app-icon {
+    font-size: 18px;
+  }
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    filter: brightness(1.1);
+  }
+
+  &:disabled {
+    background: $surface-2;
+    box-shadow: none;
+    color: $muted;
+    cursor: default;
+  }
+}
+
+.square-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: $surface;
+  color: $text;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.section-title {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: $surface-2;
+  color: $text;
+  font-size: 13px;
+  font-weight: 500;
+
+  app-icon {
+    color: $muted;
+    font-size: 14px;
+  }
+
+  &.soon {
+    background: rgba($gold, 0.15);
+    color: $gold;
+  }
+}
+
+.panel {
+  border: 1px solid $line;
+  border-radius: 20px;
+  background: $surface;
+}
+
+/** The driver's sprite on stage */
+.stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 24px;
+  background: $surface;
+
+  .stage-halo {
+    position: absolute;
+    width: 80%;
+    height: 90%;
+    border-radius: 50%;
+    opacity: 0.55;
+  }
+
+  .stage-floor {
+    position: absolute;
+    bottom: 12%;
+    width: 56%;
+    height: 14%;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .stage-hint {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba($bg, 0.7);
+    color: $muted;
+    font-size: 12px;
+  }
+
+  app-driver-cell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+// ---- Stats ----
+
+app-stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stat-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.stat-label {
+  flex: none;
+  width: 92px;
+  color: $muted;
+  font-size: 13px;
+}
+
+.stat-track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: $surface-2;
+}
+
+.stat-base,
+.stat-delta {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+  background: $accent;
+  transition: width 0.2s;
+}
+
+.stat-delta {
+  border-radius: 0 4px 4px 0;
+  background: $ok;
+
+  &.minus {
+    background: $bad;
+  }
+}
+
+app-stat-bars.compare .stat-base {
+  background: $text;
+}
+
+.stat-value {
+  flex: none;
+  width: 24px;
+  color: $muted;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+
+  &.plus {
+    color: $ok;
+  }
+
+  &.minus {
+    color: $bad;
+  }
+}
+
+// ---- Cards ----
+
+.lock-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: rgba($bg, 0.72);
+  color: $muted;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+
+  app-icon {
+    color: $text;
+    font-size: 26px;
+  }
+}
+
+.place-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: $surface;
+  color: $text;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  .place-img {
+    position: relative;
+    height: 130px;
+    background-position: center;
+    background-size: cover;
+  }
+
+  .place-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px 14px;
+  }
+
+  .place-name {
+    font-family: $font-display;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .place-meta {
+    color: $muted;
+    font-size: 13px;
+  }
+
+  &.selected {
+    border: 2px solid $accent;
+    box-shadow: 0 0 24px rgba($accent, 0.3);
+  }
+}
+
+.option-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $surface;
+  color: $text;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  .opt-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: $surface-2;
+    font-size: 22px;
+  }
+
+  .opt-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .opt-name {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .opt-desc {
+    color: $muted;
+    font-size: 12px;
+  }
+
+  .opt-check {
+    visibility: hidden;
+    color: $accent;
+    font-size: 20px;
+  }
+
+  &.selected {
+    border: 2px solid $accent;
+    background: $surface-2;
+
+    .opt-icon {
+      background: rgba($accent, 0.15);
+      color: $accent;
+    }
+
+    .opt-check {
+      visibility: visible;
+    }
+  }
+
+  &.locked {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.deltas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.delta {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba($ok, 0.12);
+  color: $ok;
+  font-size: 11px;
+  font-weight: 700;
+
+  &.minus {
+    background: rgba($bad, 0.12);
+    color: $bad;
+  }
+}
+
+// ---- Choices ----
+
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .setting-label {
+    color: $muted;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: $surface-2;
+
+  button {
+    flex: 1;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: $muted;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &.on {
+      background: $text;
+      color: $bg;
+    }
+  }
+}
+
+.class-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .cc-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 700;
+
+    span:last-child {
+      color: #b9b6cc;
+      font-size: 12px;
+      font-weight: 400;
+    }
+  }
+
+  .cc-options {
+    display: flex;
+    gap: 8px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba($surface, 0.9);
+  }
+
+  .cc-option {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: $text;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    .cc-value {
+      font-family: $font-display;
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .cc-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    .cc-name {
+      color: $muted;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .cc-gauge {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+
+      i {
+        width: 3px;
+        border-radius: 1px;
+        background: $line;
+
+        &.on {
+          background: $accent;
+        }
+      }
+    }
+
+    &.on {
+      background: $accent;
+      color: $bg;
+
+      .cc-name {
+        color: $bg;
+      }
+
+      .cc-gauge i {
+        background: rgba($bg, 0.25);
+
+        &.on {
+          background: $bg;
+        }
+      }
+    }
+  }
+}
+
+.swatch {
+  display: flex;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border: 2px solid $line;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+
+  span {
+    flex: 1;
+    border-radius: 50%;
+  }
+
+  &.on {
+    border-color: $accent;
+  }
+
+  &.locked {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  color: $line;
+  font-size: 13px;
+
+  .on {
+    color: $gold;
+  }
+}
+
+.soon-tag {
+  display: inline-flex;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba($gold, 0.15);
+  color: $gold;
+  font-family: $font-pixel;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+// ---- Phones ----
+
+@media #{$portrait}, #{$landscape} {
+  .keys {
+    display: none;
+  }
+
+  .steps {
+    padding: 4px;
+  }
+
+  .step {
+    height: 24px;
+    padding: 0 10px;
+
+    &:not(.current) .step-label {
+      display: none;
+    }
+  }
+
+  .section-title {
+    font-size: 20px;
+  }
+}
+
+@media #{$portrait} {
+  .screen {
+    gap: 12px;
+    padding: max(14px, env(safe-area-inset-top)) 16px
+      max(16px, env(safe-area-inset-bottom));
+  }
+
+  .screen-top {
+    gap: 12px;
+  }
+
+  .round-btn {
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: $surface;
+    font-size: 18px;
+  }
+
+  .screen-mode-name {
+    font-size: 18px;
+  }
+
+  .screen-body {
+    overflow: hidden auto;
+  }
+
+  .foot-actions {
+    flex: 1;
+  }
+
+  .btn-primary {
+    flex: 1;
+    height: 52px;
+    border-radius: 16px;
+  }
+}
+
+@media #{$landscape} {
+  .screen {
+    gap: 10px;
+    padding: 10px max(48px, env(safe-area-inset-right)) 12px
+      max(48px, env(safe-area-inset-left));
+  }
+
+  .round-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+
+  .screen-mode-name {
+    font-size: 16px;
+  }
+
+  .screen-foot {
+    justify-content: flex-end;
+  }
+
+  .btn-primary {
+    height: 44px;
+    padding: 0 22px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+
+  .square-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+  }
+}

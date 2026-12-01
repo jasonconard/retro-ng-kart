@@ -6,7 +6,8 @@ import {
 } from "@angular/core";
 import { Router } from "@angular/router";
 import { RaceComponent } from "../../engine/race/race.component";
-import { GameMode, RACE_RULES } from "../../engine/models/rules";
+import { GameMode } from "../../engine/models/rules";
+import { MenuStateService } from "../../menu/menu-state.service";
 import { GameService } from "../../engine/services/game.service";
 import { RaceService } from "../../engine/services/race.service";
 import { RaceResultComponent } from "./race-result/race-result.component";
@@ -26,7 +27,8 @@ export class RacePageComponent implements OnDestroy {
   private router = inject(Router);
   private raceService = inject(RaceService);
 
-  readonly rules = RACE_RULES;
+  /** 3 laps against the AIs, at the engine class chosen in the menu */
+  readonly rules = inject(MenuStateService).raceRules();
   readonly result = inject(GameService).result;
 
   ngOnDestroy(): void {

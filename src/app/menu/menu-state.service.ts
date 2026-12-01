@@ -1,0 +1,157 @@
+import { Injectable, computed, inject, signal } from "@angular/core";
+import { DriverService } from "../engine/services/driver.service";
+import { Driver } from "../engine/models/driver";
+import { DriverStats } from "../engine/models/driverStats";
+import { GameMode, RACE_RULES, Rules } from "../engine/models/rules";
+import { STATS_MAX } from "../engine/kart.constants";
+import {
+  ARENAS,
+  ARENA_SETTINGS,
+  CIRCUITS,
+  COMBAT_GADGETS,
+  DIFFICULTIES,
+  GaragePart,
+  KART_GADGETS,
+  LIVERIES,
+  Livery,
+  NO_PART,
+  SANDBOX_SETTINGS,
+  STATS,
+  Setting,
+  StatDeltas,
+  TYRES,
+  WORLDS,
+} from "./catalog";
+
+/** Highest stat shown and applied (the gauges go from 1 to STATS_MAX - 1) */
+export const STAT_LIMIT = STATS_MAX - 1;
+
+export interface Loadout {
+  livery: string;
+  gadget: string;
+  tyres: string;
+}
+
+const DEFAULT_LOADOUT: Loadout = {
+  livery: "original",
+  gadget: NO_PART.id,
+  tyres: "standard",
+};
+
+/** Sum of the deltas of several parts */
+export function sumDeltas(parts: GaragePart[]): StatDeltas {
+  const total: StatDeltas = {};
+  for (const part of parts) {
+    for (const { key } of STATS) {
+      const delta = part.deltas[key];
+      if (delta) {
+        total[key] = (total[key] ?? 0) + delta;
+      }
+    }
+  }
+  return total;
+}
+
+/** The stats with the deltas, kept between 1 and STAT_LIMIT */
+export function applyDeltas(
+  stats: DriverStats,
+  deltas: StatDeltas
+): DriverStats {
+  const result = new DriverStats({ ...stats });
+  for (const { key } of STATS) {
+    if (deltas[key]) {
+      result[key] = Math.min(STAT_LIMIT, Math.max(1, stats[key] + deltas[key]));
+    }
+  }
+  return result;
+}
+
+/** Is the part (or livery) locked? Everything is free in the sandbox. */
+export function isLocked(item: { unlock?: string }, mode: GameMode): boolean {
+  return !!item.unlock && mode !== GameMode.sandbox;
+}
+
+/** Choices made in the menus, kept while the app runs. */
+@Injectable({ providedIn: "root" })
+export class MenuStateService {
+  private driverService = inject(DriverService);
+
+  readonly mode = signal<GameMode>(GameMode.race);
+  readonly driver = signal<Driver>(
+    this.findDriver(this.driverService.currentDriver?.id)
+  );
+  /** One loadout per mode */
+  private readonly loadouts = signal<Partial<Record<GameMode, Loadout>>>({});
+  readonly circuitId = signal(CIRCUITS[0].id);
+  readonly arenaId = signal(ARENAS[0].id);
+  readonly difficultyId = signal("cc100");
+  readonly worldId = signal(WORLDS[0].id);
+  readonly challengeIndex = signal(0);
+  readonly sandboxSettings = signal(defaults(SANDBOX_SETTINGS, [1, 1, 0, 1]));
+  readonly arenaSettings = signal(defaults(ARENA_SETTINGS, [0, 0, 0, 1]));
+
+  readonly loadout = computed(
+    () => this.loadouts()[this.mode()] ?? DEFAULT_LOADOUT
+  );
+  readonly gadgets = computed(() =>
+    this.mode() === GameMode.arena ? COMBAT_GADGETS : KART_GADGETS
+  );
+  readonly gadget = computed(
+    () =>
+      this.gadgets().find((part) => part.id === this.loadout().gadget) ??
+      NO_PART
+  );
+  readonly tyres = computed(
+    () => TYRES.find((part) => part.id === this.loadout().tyres) ?? TYRES[0]
+  );
+  readonly livery = computed<Livery>(
+    () =>
+      LIVERIES.find((livery) => livery.id === this.loadout().livery) ??
+      LIVERIES[0]
+  );
+  readonly deltas = computed(() => sumDeltas([this.gadget(), this.tyres()]));
+  /** The chosen driver with the garage's parts */
+  readonly preparedDriver = computed(() => {
+    const driver = this.driver();
+    return new Driver({
+      ...driver,
+      stats: applyDeltas(driver.stats, this.deltas()),
+    });
+  });
+  readonly difficulty = computed(
+    () =>
+      DIFFICULTIES.find((info) => info.id === this.difficultyId()) ??
+      DIFFICULTIES[1]
+  );
+  readonly raceRules = computed<Rules>(() => ({
+    ...RACE_RULES,
+    difficulty: this.difficulty().value,
+  }));
+
+  setLoadout(change: Partial<Loadout>) {
+    const mode = this.mode();
+    this.loadouts.update((loadouts) => ({
+      ...loadouts,
+      [mode]: { ...this.loadout(), ...change },
+    }));
+  }
+
+  selectDriver(driver: Driver) {
+    this.driver.set(this.findDriver(driver.id));
+  }
+
+  /** The driver (with its parts) used by the next race */
+  commitDriver() {
+    this.driverService.selectDriver(this.preparedDriver());
+  }
+
+  /** The original driver (without the parts) from its id */
+  private findDriver(id: string | undefined): Driver {
+    const drivers = this.driverService.drivers();
+    return drivers.find((driver) => driver.id === id) ?? drivers[0];
+  }
+}
+
+function defaults(settings: Setting[], choices: number[]) {
+  return Object.fromEntries(settings.map((s, i) => [s.id, choices[i] ?? 0]));
+}

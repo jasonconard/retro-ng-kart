@@ -2,74 +2,90 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  afterNextRender,
   computed,
+  effect,
   inject,
   input,
-  signal,
   viewChild,
 } from "@angular/core";
-import { Router, RouterLink } from "@angular/router";
+import { Router } from "@angular/router";
 import { DriverService } from "../../engine/services/driver.service";
 import { Driver } from "../../engine/models/driver";
 import { GameMode } from "../../engine/models/rules";
+import { TALENTS, modeInfo } from "../../menu/catalog";
+import { MenuStateService } from "../../menu/menu-state.service";
+import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
+import { StatBarsComponent } from "../../menu/ui/stat-bars.component";
+import { IconComponent } from "../../menu/ui/icon.component";
 import { DriverCellComponent } from "./driver-cell/driver-cell.component";
-import { DriverStatsComponent } from "./driver-stats/driver-stats.component";
 
-const MODE_ROUTES: Record<GameMode, string> = {
-  [GameMode.race]: "/course",
-  [GameMode.challenge]: "/defis",
-  [GameMode.sandbox]: "/sandbox",
-};
+/** Weight class shown next to the name */
+export function weightClass(driver: Driver): { icon: string; label: string } {
+  const weight = driver.stats.weight;
+  if (weight >= 5) {
+    return { icon: "anchor", label: "Lourd" };
+  }
+  return weight <= 2
+    ? { icon: "wind", label: "Léger" }
+    : { icon: "sparkles", label: "Équilibré" };
+}
 
-const CELL_WIDTH = 100;
-
+/** Step 1 of the race, sandbox and arena: the driver. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-driver-choice",
   templateUrl: "./driver-choice.component.html",
   styleUrls: ["./driver-choice.component.scss"],
-  imports: [RouterLink, DriverCellComponent, DriverStatsComponent],
+  imports: [
+    MenuScreenComponent,
+    StatBarsComponent,
+    IconComponent,
+    DriverCellComponent,
+  ],
   host: {
     "(document:keydown)": "onKeydown($event)",
-    "(window:resize)": "updateItemsPerRow()",
   },
 })
 export class DriverChoiceComponent {
-  private driverService = inject(DriverService);
   private router = inject(Router);
+  private state = inject(MenuStateService);
 
   /** Route parameter: the mode to play after the choice */
-  readonly mode = input<GameMode>(GameMode.sandbox);
+  readonly mode = input<GameMode>(GameMode.race);
 
-  private readonly driverList =
-    viewChild.required<ElementRef<HTMLElement>>("driverList");
+  private readonly roster = viewChild<ElementRef<HTMLElement>>("roster");
 
-  readonly drivers = this.driverService.drivers;
-  readonly selectedDriver = signal<Driver>(
-    this.driverService.currentDriver ?? this.drivers()[0]
-  );
-  private readonly selectedIndex = computed(() =>
-    this.drivers().indexOf(this.selectedDriver())
-  );
-  private readonly itemsPerRow = signal(1);
+  readonly drivers = inject(DriverService).drivers;
+  readonly selected = this.state.driver;
+  readonly info = computed(() => modeInfo(this.mode()));
+  readonly weightClass = computed(() => weightClass(this.selected()));
+  readonly talent = computed(() => TALENTS[this.selected().id]);
+  readonly keys = [
+    { key: "← ↑ → ↓", label: "Choisir" },
+    { key: "↵", label: "Valider" },
+    { key: "Échap", label: "Retour" },
+  ];
 
   constructor() {
-    afterNextRender(() => this.updateItemsPerRow());
+    effect(() => this.state.mode.set(this.mode()));
   }
 
-  selectDriver(driver: Driver) {
-    this.selectedDriver.set(driver);
+  select(driver: Driver) {
+    this.state.selectDriver(driver);
+  }
+
+  /** A random driver (touch screens) */
+  random() {
+    const drivers = this.drivers();
+    this.select(drivers[Math.floor(Math.random() * drivers.length)]);
   }
 
   confirm() {
-    this.driverService.selectDriver(this.selectedDriver());
-    this.router.navigate([MODE_ROUTES[this.mode()] ?? "/"]);
+    this.router.navigate(["/garage", this.mode()]);
   }
 
-  updateItemsPerRow() {
-    const width = this.driverList().nativeElement.clientWidth;
-    this.itemsPerRow.set(Math.max(1, Math.floor(width / CELL_WIDTH)));
+  back() {
+    this.router.navigate(["/"]);
   }
 
   /** Arrows: choose the driver, Enter: confirm, Escape: back to the menu */
@@ -81,18 +97,30 @@ export class DriverChoiceComponent {
       ArrowUp: -perRow,
       ArrowDown: perRow,
     };
-
     if (event.key in moves) {
       event.preventDefault();
-      const driver = this.drivers()[this.selectedIndex() + moves[event.key]];
+      const index = this.drivers().findIndex(
+        (driver) => driver.id === this.selected().id
+      );
+      const driver = this.drivers()[index + moves[event.key]];
       if (driver) {
-        this.selectDriver(driver);
+        this.select(driver);
       }
     } else if (event.key === "Enter") {
       event.preventDefault();
       this.confirm();
     } else if (event.key === "Escape") {
-      this.router.navigate(["/"]);
+      this.back();
     }
+  }
+
+  /** Tiles on the first row of the grid */
+  private itemsPerRow(): number {
+    const tiles = [...(this.roster()?.nativeElement.children ?? [])];
+    const top = (tiles[0] as HTMLElement)?.offsetTop;
+    return Math.max(
+      1,
+      tiles.filter((tile) => (tile as HTMLElement).offsetTop === top).length
+    );
   }
 }

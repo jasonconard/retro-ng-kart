@@ -1,14 +1,19 @@
-<div class="page">
-  <h1 class="page-title">{{ content()?.title }}</h1>
-
-  <div class="page-content soon">
-    <p class="soon-badge">Bientôt disponible</p>
+<app-menu-screen
+  [eyebrow]="'Mode · ' + info().label"
+  [title]="content()?.title ?? ''"
+  primaryLabel="Menu principal"
+  primaryIcon="arrow-right"
+  [keys]="[{ key: 'Échap', label: 'Retour' }]"
+  (back)="back()"
+  (primary)="home()"
+>
+  <div class="soon panel">
+    <span class="soon-icon"
+      ><app-icon [name]="content()?.icon ?? 'info'"
+    /></span>
+    <span class="soon-tag">Bientôt disponible</span>
     @for (line of content()?.text; track $index) {
       <p>{{ line }}</p>
     }
   </div>
-
-  <div class="page-actions">
-    <a class="retro-btn" routerLink="/"> Retour </a>
-  </div>
-</div>
+</app-menu-screen>

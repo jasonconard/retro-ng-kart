@@ -1,0 +1,148 @@
+<app-menu-screen
+  [eyebrow]="info().label + ' · ' + driver().name"
+  title="Garage"
+  [steps]="info().steps"
+  [current]="1"
+  [done]="[driver().name]"
+  [keys]="keys"
+  [primaryLabel]="isArena() ? 'Choisir l\'arène' : 'Choisir le circuit'"
+  (back)="back()"
+  (primary)="confirm()"
+>
+  <div class="garage">
+    <nav class="garage-tabs">
+      <div class="tabs-head">
+        <h2 class="section-title">Garage</h2>
+        <p class="tabs-sub">Prépare ton kart avant de partir.</p>
+      </div>
+      @for (item of tabs; track item.id) {
+        <button
+          class="garage-tab"
+          type="button"
+          [class.active]="tab() === item.id"
+          (click)="tab.set(item.id)"
+        >
+          <span class="tab-icon"><app-icon [name]="item.icon" /></span>
+          <span class="tab-text">
+            <span class="tab-name">{{
+              item.id === "gadget" ? gadgetLabel() : item.label
+            }}</span>
+            <span class="tab-value">{{ tabValues()[item.id] }}</span>
+          </span>
+          <span class="tab-key">{{ $index + 1 }}</span>
+        </button>
+      }
+    </nav>
+
+    <section class="garage-center">
+      <div class="stage showroom">
+        <div class="stage-halo"></div>
+        <div class="turntable"></div>
+        <app-driver-cell
+          [driver]="driver()"
+          [selected]="true"
+          [style.filter]="state.livery().filter"
+        ></app-driver-cell>
+        @if (state.gadget().id !== "none") {
+          <span class="gadget-pin">
+            <app-icon [name]="state.gadget().icon" />
+            {{ state.gadget().name }}
+          </span>
+        }
+      </div>
+
+      <div class="livery-row">
+        @for (item of liveries(); track item.livery.id) {
+          <button
+            class="swatch"
+            type="button"
+            [title]="item.locked ? item.livery.unlock : item.livery.name"
+            [class.on]="item.selected"
+            [class.locked]="item.locked"
+            (click)="chooseLivery(item.livery.id)"
+          >
+            <span
+              [style.background]="
+                'linear-gradient(135deg, ' +
+                item.colors[0] +
+                ' 50%, ' +
+                item.colors[1] +
+                ' 50%)'
+              "
+            ></span>
+          </button>
+        }
+        <span class="livery-name">{{ state.livery().name }}</span>
+      </div>
+
+      <app-stat-bars
+        class="compare panel"
+        [stats]="driver().stats"
+        [deltas]="state.deltas()"
+        [showDeltas]="true"
+      ></app-stat-bars>
+    </section>
+
+    <section class="garage-options">
+      <h2 class="options-title">{{ tabTitle() }}</h2>
+      <div class="option-list">
+        @if (tab() === "talent") {
+          @if (talent(); as talent) {
+            <div class="option-card selected talent">
+              <span class="opt-icon"><app-icon name="sparkles" /></span>
+              <span class="opt-text">
+                <span class="opt-name">{{ talent.name }}</span>
+                <span class="opt-desc">{{ talent.description }}</span>
+                <span class="soon-tag">Bientôt actif</span>
+              </span>
+            </div>
+          }
+          <p class="talent-note">
+            Chaque pilote a son talent, propre à lui : change de pilote pour en
+            changer.
+          </p>
+        } @else {
+          @for (option of options(); track option.id) {
+            <button
+              class="option-card"
+              type="button"
+              [class.selected]="option.selected"
+              [class.locked]="option.locked"
+              [disabled]="option.locked"
+              (click)="choose(option)"
+            >
+              @if (option.colors && !option.locked) {
+                <span
+                  class="opt-icon"
+                  [style.background]="
+                    'linear-gradient(135deg, ' +
+                    option.colors[0] +
+                    ' 50%, ' +
+                    option.colors[1] +
+                    ' 50%)'
+                  "
+                ></span>
+              } @else {
+                <span class="opt-icon"><app-icon [name]="option.icon" /></span>
+              }
+              <span class="opt-text">
+                <span class="opt-name">{{ option.name }}</span>
+                <span class="opt-desc">{{ option.description }}</span>
+                @if (option.deltas.length) {
+                  <span class="deltas">
+                    @for (delta of option.deltas; track delta.label) {
+                      <span class="delta" [class.minus]="delta.minus">
+                        {{ delta.label }}
+                      </span>
+                    }
+                  </span>
+                }
+              </span>
+              <app-icon class="opt-check" name="circle-check" />
+            </button>
+          }
+        }
+      </div>
+    </section>
+  </div>
+</app-menu-screen>

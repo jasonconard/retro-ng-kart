@@ -1,0 +1,136 @@
+<app-menu-screen
+  [eyebrow]="info().label + ' · ' + done().join(' · ')"
+  [title]="info().label"
+  [steps]="info().steps"
+  [current]="2"
+  [done]="done()"
+  [keys]="keys()"
+  [primaryLabel]="cta().label"
+  [primaryIcon]="cta().icon"
+  [primaryDisabled]="!isArena() && !place().available"
+  (back)="back()"
+  (primary)="launch()"
+>
+  <div class="places">
+    <section
+      class="preview"
+      [style.background-image]="'url(' + place().image + ')'"
+    >
+      <div class="preview-tags">
+        @for (tag of circuit()?.tags ?? []; track tag.label) {
+          <span class="chip"
+            ><app-icon [name]="tag.icon" />{{ tag.label }}</span
+          >
+        }
+        @if (!place().available) {
+          <span class="chip soon"><app-icon name="lock" />Bientôt</span>
+        }
+      </div>
+
+      <div class="preview-info">
+        <span class="eyebrow">
+          @if (circuit(); as circuit) {
+            {{ isRace() ? circuit.cup : "Terrain libre · sans chrono" }}
+          } @else {
+            Bataille de ballons · {{ place().meta }}
+          }
+        </span>
+        <h2 class="preview-title">{{ place().name }}</h2>
+
+        @if (isRace() && circuit(); as circuit) {
+          <div class="facts">
+            <div class="fact">
+              <b>{{ circuit.laps }}</b><span>Tours</span>
+            </div>
+            <div class="fact">
+              <b>{{ circuit.length }}</b><span>Longueur</span>
+            </div>
+            <div class="fact"><b>7 IA</b><span>Adversaires</span></div>
+            <div class="fact gold"><b>—</b><span>Record</span></div>
+          </div>
+
+          <div class="class-picker">
+            <div class="cc-head">
+              <span>Cylindrée</span>
+              <span>IA plus agressives, karts plus rapides</span>
+            </div>
+            <div class="cc-options">
+              @for (cc of difficulties; track cc.id) {
+                <button
+                  class="cc-option"
+                  type="button"
+                  [class.on]="cc.id === state.difficultyId()"
+                  (click)="state.difficultyId.set(cc.id)"
+                >
+                  <span class="cc-value">{{ cc.label }}</span>
+                  <span class="cc-bottom">
+                    <span class="cc-name">{{ cc.name }}</span>
+                    <span class="cc-gauge">
+                      @for (bar of gauge; track bar) {
+                        <i
+                          [class.on]="bar <= cc.level"
+                          [style.height.px]="2 + bar * 2"
+                        ></i>
+                      }
+                    </span>
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="settings">
+            @for (setting of settings(); track setting.id) {
+              <div class="setting">
+                <span class="setting-label">{{ setting.label }}</span>
+                <div class="segmented">
+                  @for (option of setting.options; track $index) {
+                    <button
+                      type="button"
+                      [class.on]="settingValues()[setting.id] === $index"
+                      (click)="setSetting(setting.id, $index)"
+                    >
+                      {{ option }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+          <p class="settings-note">Réglages pas encore appliqués en jeu.</p>
+        }
+      </div>
+    </section>
+
+    <section class="place-list">
+      <h2 class="section-title">
+        Choisis {{ isArena() ? "ton arène" : "ton circuit" }}
+      </h2>
+      <div class="place-grid">
+        @for (item of places(); track item.id) {
+          <button
+            class="place-card"
+            type="button"
+            [class.selected]="item.id === place().id"
+            (click)="select(item)"
+          >
+            <span
+              class="place-img"
+              [style.background-image]="'url(' + item.image + ')'"
+            >
+              @if (!item.available) {
+                <span class="lock-overlay">
+                  <app-icon name="lock" />Bientôt
+                </span>
+              }
+            </span>
+            <span class="place-info">
+              <span class="place-name">{{ item.name }}</span>
+              <span class="place-meta">{{ item.meta }}</span>
+            </span>
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+</app-menu-screen>

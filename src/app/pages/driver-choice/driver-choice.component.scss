@@ -1,44 +1,250 @@
+@use "../../../styles/menu" as *;
+
 .driver-choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  gap: 10px;
+  grid-template-rows: minmax(0, 1fr);
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(320px, 430px) 1fr;
+  gap: 40px;
+  min-height: 0;
 }
 
-.driver-list {
+.driver-stage {
   display: flex;
-  flex: 1 1 300px;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: center;
-  padding: 10px;
-  background: var(--color-panel);
-}
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
 
-.driver-details {
-  flex: 0 1 280px;
-  margin: 0 auto;
-  padding: 10px;
-
-  .driver-name {
-    margin-bottom: 10px;
-    font-size: 36px;
-    text-align: center;
+  .stage {
+    --sprite-scale: 2.4;
+    flex: 1;
+    min-height: 180px;
   }
 }
 
-.retro-btn {
-  text-decoration: none;
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.driver-name {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.driver-bio {
+  margin: 0;
+  color: $muted;
+  font-size: 14px;
+  line-height: 1.45;
+
+  b {
+    color: $text;
+  }
+}
+
+.driver-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.roster-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.roster-count {
+  color: $muted;
+  font-size: 14px;
+}
+
+.roster {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 14px;
+  min-height: 0;
+}
+
+.driver-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $surface;
+  color: $muted;
+  font-family: inherit;
+  cursor: pointer;
+
+  app-driver-cell {
+    --sprite-scale: 1.3;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: radial-gradient(
+      ellipse 55% 40% at 50% 75%,
+      rgba(255, 255, 255, 0.06),
+      transparent
+    );
+  }
+
+  .tile-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+
+    i {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+  }
+
+  &.selected {
+    border: 2px solid $accent;
+    background: $surface-2;
+    box-shadow: 0 0 24px rgba($accent, 0.4);
+    color: $text;
+
+    app-driver-cell {
+      background: radial-gradient(
+        ellipse 55% 40% at 50% 75%,
+        rgba($accent, 0.25),
+        transparent
+      );
+    }
+  }
 }
 
 // The name pops on each driver change (animate.enter)
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 30px, 0) scale(0.3);
+    transform: translate3d(0, 20px, 0) scale(0.5);
   }
 }
 
 .pop-enter {
   animation: pop-in 200ms;
+}
+
+// ---- Phone, portrait: the driver above, the roster below ----
+@media #{$portrait} {
+  .driver-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .driver-stage .stage {
+    --sprite-scale: 1.8;
+    flex: none;
+    height: 190px;
+  }
+
+  .driver-name {
+    font-size: 26px;
+  }
+
+  .driver-bio,
+  .roster-head {
+    display: none;
+  }
+
+  app-stat-bars {
+    gap: 5px;
+  }
+
+  .roster {
+    flex: none;
+    grid-auto-rows: 76px;
+    gap: 8px;
+  }
+
+  .driver-tile {
+    border-radius: 16px;
+
+    .tile-name {
+      display: none;
+    }
+  }
+}
+
+// ---- Phone, landscape: compact stage on the left, 6 per row ----
+@media #{$landscape} {
+  .driver-choice {
+    grid-template-columns: 300px 1fr;
+    gap: 16px;
+  }
+
+  .driver-stage {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 8px 10px;
+    padding: 10px;
+    border: 1px solid $line;
+    border-radius: 20px;
+    background: $surface;
+
+    .stage {
+      --sprite-scale: 1.3;
+      min-height: 0;
+      border: none;
+      background: transparent;
+
+      .stage-hint {
+        display: none;
+      }
+    }
+
+    app-stat-bars {
+      grid-column: 1 / -1;
+      gap: 4px;
+    }
+  }
+
+  .name-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .driver-name {
+    font-size: 22px;
+  }
+
+  .driver-bio,
+  .roster-head {
+    display: none;
+  }
+
+  .roster {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+
+  .driver-tile .tile-name {
+    display: none;
+  }
 }

@@ -11,8 +11,7 @@ import { Driver } from "../../../engine/models/driver";
 
 /**
  * Without the views all around: cells of the sprite sheet (forward, left, forward,
- * right). Every sheet is shown 1280px wide (10 cells of 128px): the 640px ones are
- * scaled up 2x, pixelated.
+ * right). Every sheet is shown 1280px wide (10 cells of 128px).
  */
 const FRAMES = ["-256px 0", "-128px 0", "-256px 0", "-384px 0"];
 const CELL = 128;
@@ -37,9 +36,6 @@ export class DriverCellComponent implements OnInit, OnDestroy {
   private intervalId = -1;
   private readonly frame = signal(0);
 
-  readonly backgroundImage = computed(
-    () => `url("${this.driver().mainBackground}")`
-  );
   readonly spriteImage = computed(() => `url("${this.driver().sprite.url}")`);
   /**
    * With the views all around: from the front, turning on itself when selected.

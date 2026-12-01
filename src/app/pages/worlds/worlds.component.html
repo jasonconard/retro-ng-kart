@@ -1,0 +1,52 @@
+<app-menu-screen
+  [eyebrow]="'Mode · Défi · 0/' + totalStars + ' étoiles'"
+  title="Défi"
+  [steps]="info.steps"
+  [current]="0"
+  [keys]="keys"
+  [primaryLabel]="world().available ? 'Voir les défis' : 'Bientôt disponible'"
+  [primaryIcon]="world().available ? 'arrow-right' : 'lock'"
+  [primaryDisabled]="!world().available"
+  (back)="back()"
+  (primary)="confirm()"
+>
+  <div class="worlds-head">
+    <div>
+      <h2 class="section-title">Choisis un monde</h2>
+      <p class="worlds-sub">
+        Chaque monde : 8 défis, puis un boss à battre pour débloquer le suivant.
+      </p>
+    </div>
+    <span class="chip total"><app-icon name="star" />0 / {{ totalStars }}</span>
+  </div>
+
+  <div class="worlds">
+    @for (item of worlds; track item.id) {
+      <button
+        class="world-card"
+        type="button"
+        [class.selected]="item.id === world().id"
+        [style.background-image]="'url(' + item.image + ')'"
+        (click)="select(item)"
+        (dblclick)="confirm()"
+      >
+        @if (!item.available) {
+          <span class="lock-overlay">
+            <app-icon name="lock" />
+            {{ unlockText(item) }}
+            <span class="soon-tag">Bientôt</span>
+          </span>
+        }
+        <span class="world-info">
+          <span class="eyebrow">Monde {{ item.index }}</span>
+          <span class="world-name">{{ item.name }}</span>
+          <span class="world-progress">
+            <span class="progress-track"><span></span></span>
+            <app-icon name="star" />
+            <b>0/{{ starsPerWorld }}</b>
+          </span>
+        </span>
+      </button>
+    }
+  </div>
+</app-menu-screen>

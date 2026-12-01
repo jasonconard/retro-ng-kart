@@ -1,0 +1,21 @@
+// Design tokens of the menus (see design/retro-ng-kart.pen, "Design System").
+// Only variables: @use it from any stylesheet.
+
+$bg: #0a0a12;
+$surface: #14141f;
+$surface-2: #1d1d2b;
+$line: #2c2c3e;
+$text: #f5f2fa;
+$muted: #8c89a3;
+$accent: #ff4fa0;
+$gold: #ffc83d;
+$ok: #4be38b;
+$bad: #ff6b6b;
+
+$font-display: "Unbounded", "Space Grotesk", sans-serif;
+$font-body: "Space Grotesk", system-ui, sans-serif;
+$font-pixel: "Press Start 2P", monospace;
+
+// Phones: portrait, and landscape (short screens)
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";

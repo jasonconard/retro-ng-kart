@@ -2,6 +2,8 @@ export enum GameMode {
   race = "race",
   challenge = "challenge",
   sandbox = "sandbox",
+  /** Balloon battle in an arena (not playable yet) */
+  arena = "arena",
 }
 
 /** Kart speed class: divides the karts' speed (the higher, the slower). */

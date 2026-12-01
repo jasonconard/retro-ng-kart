@@ -1,32 +1,19 @@
+/**
+ * The driver's sprite (a 128px cell of the sheet), centered in the host and scaled by
+ * --sprite-scale. The host is sized by its parent.
+ */
 :host {
-  margin: 10px;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.driver-cell {
-  width: 80px;
-  height: 80px;
-
+.driver-cell-sprite {
+  flex: none;
+  width: 128px;
+  height: 128px;
+  transform: scale(var(--sprite-scale, 1));
   image-rendering: -moz-crisp-edges;
   image-rendering: pixelated;
-  background-size: cover;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
-
-  &.selected {
-    border: 2px solid white;
-  }
-
-  .driver-cell-sprite {
-    flex: none;
-    width: 128px;
-    height: 128px;
-
-    image-rendering: -moz-crisp-edges;
-    image-rendering: pixelated;
-    background-size: 1280px 1280px;
-  }
+  background-size: 1280px 1280px;
 }

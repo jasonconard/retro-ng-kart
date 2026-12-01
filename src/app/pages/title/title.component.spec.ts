@@ -1,24 +1,40 @@
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
+import { signal } from "@angular/core";
 import { TitleComponent } from "./title.component";
+import { MenuStateService } from "../../menu/menu-state.service";
+import { Driver } from "../../engine/models/driver";
 
 describe("TitleComponent", () => {
-  it("shows the three modes, the race and sandbox leading to the driver choice", async () => {
+  it("shows the four modes, each leading to its first menu", async () => {
+    const driver = new Driver({
+      id: "test",
+      name: "Test",
+      sprite: { url: "sprite.png", mat: null },
+      mainColor: "#fff",
+    });
     await TestBed.configureTestingModule({
       imports: [TitleComponent],
-      providers: [provideRouter([])],
+      providers: [
+        provideRouter([]),
+        { provide: MenuStateService, useValue: { driver: signal(driver) } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(TitleComponent);
     await fixture.whenStable();
     const entries: HTMLAnchorElement[] = [
-      ...fixture.nativeElement.querySelectorAll(".menu-entry"),
+      ...fixture.nativeElement.querySelectorAll(".mode-card"),
     ];
 
     expect(
-      entries.map((a) => a.querySelector(".menu-label").textContent)
-    ).toEqual(["Course", "Défis", "Sandbox"]);
-    expect(entries[0].getAttribute("href")).toBe("/pilote/race");
-    expect(entries[2].getAttribute("href")).toBe("/pilote/sandbox");
+      entries.map((a) => a.querySelector(".mode-label").textContent)
+    ).toEqual(["Course", "Sandbox", "Défi", "Arène"]);
+    expect(entries.map((a) => a.getAttribute("href"))).toEqual([
+      "/pilote/race",
+      "/pilote/sandbox",
+      "/defis",
+      "/pilote/arena",
+    ]);
   });
 });
