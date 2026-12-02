@@ -281,8 +281,6 @@ export class Racer {
   safeUntil: number;
   shieldUntil: number;
   poisonUntil: number;
-  /** Leaves an oil trail until then (ms) */
-  oilUntil: number;
   /** Hitbox, measured on the sprite's drawn pixels (map pixels, from the middle) */
   hitHalfWidth: number;
   hitHalfLength: number;
@@ -369,7 +367,6 @@ export class Racer {
     this.safeUntil = -1;
     this.shieldUntil = -1;
     this.poisonUntil = -1;
-    this.oilUntil = -1;
     this.hitHalfWidth = o.hitHalfWidth ?? DEFAULT_HITBOX.halfWidth;
     this.hitHalfLength = o.hitHalfLength ?? DEFAULT_HITBOX.halfLength;
     this.knockX = 0;

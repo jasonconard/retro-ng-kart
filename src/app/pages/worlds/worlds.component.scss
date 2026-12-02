@@ -119,8 +119,8 @@
   .worlds {
     display: flex;
     gap: 14px;
-    margin: 0 -16px;
-    padding: 0 40px;
+    margin: -24px -16px;
+    padding: 24px 40px;
     overflow: auto hidden;
     scroll-snap-type: x mandatory;
   }

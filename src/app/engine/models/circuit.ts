@@ -7,6 +7,8 @@ import { CircuitSprite } from "./circuitSprite";
 import { MeshWrapper } from "./meshWrapper";
 import { Lightmap } from "../world/lightmap";
 import { Terrain } from "../world/terrain";
+import { LowPolyModel } from "../world/lowpoly";
+import { CircuitVolcano } from "../world/volcano";
 
 /** Weather of a circuit */
 export interface CircuitWeather {
@@ -46,6 +48,8 @@ export interface CircuitLightSource {
   glow: number;
   /** Color of the glow (additive: darker is fainter), default: the light's color */
   glowColor?: string;
+  /** 0..1: the glows flicker (failing lights), more often the higher */
+  flicker?: number;
 }
 
 /** Night: everything is dark (ambient) but around the lamps */
@@ -58,6 +62,8 @@ export interface CircuitLighting {
   minKartLight: number;
   /** Light of the background (sky and far city), 0..1 */
   skyLight: number;
+  /** Now and then the power fails: the screen goes dark a few blinks */
+  flicker?: boolean;
 }
 
 /** Textures of the buildings' walls (2 texture pixels per map pixel) */
@@ -98,6 +104,23 @@ export interface CircuitReliefs {
   rects: [number, number, number, number][];
 }
 
+/** A conveyor belt: a rectangle (map pixels) pushing the karts (pixels per tick) */
+export interface CircuitConveyor {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dx: number;
+  dy: number;
+}
+
+/** A toxic puddle: the karts driving in are poisoned (blurred view, the AIs zigzag) */
+export interface CircuitPoisonZone {
+  x: number;
+  y: number;
+  radius: number;
+}
+
 export interface Circuit {
   id: string;
   name: string;
@@ -133,12 +156,23 @@ export interface Circuit {
   /** The map lit by the lightmap, computed once */
   litMap?: HTMLCanvasElement;
   facades?: Record<string, BuildingFacade>;
+  conveyors?: CircuitConveyor[];
+  poisonZones?: CircuitPoisonZone[];
   barriers?: CircuitBarriers;
   reliefs?: CircuitReliefs;
   /** Relief: grey levels, 128 = ground level (the map's size) */
   heightmap?: string;
   /** World units for 127 grey levels */
   heightScale?: number;
+  /** The heightmap's green channel adds 1/256 of a grey level (high reliefs) */
+  heightPrecise?: boolean;
+  /** Map pixels between two points of the ground's mesh (default 4: a big low-poly
+   * relief needs less) */
+  terrainCell?: number;
   /** Computed once from the heightmap */
   terrain?: Terrain;
+  /** Low-poly props (palms, rocks, fences, a temple...) */
+  models?: LowPolyModel[];
+  /** A volcano: lava lake, smoke, eruptions throwing lava bombs on the track */
+  volcano?: CircuitVolcano;
 }

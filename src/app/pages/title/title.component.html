@@ -22,14 +22,17 @@
 
     <nav class="modes">
       @for (mode of modes; track mode.mode) {
+        <!-- A starting grid: rows between thin lines, the chosen one flagged -->
         <a #menuButton class="mode-card" [routerLink]="mode.link">
-          <span class="mode-icon"><app-icon [name]="mode.icon" /></span>
-          <span class="mode-index">{{ mode.index }}</span>
+          <span class="mode-flag" aria-hidden="true"></span>
           <span class="mode-text">
             <span class="mode-label">{{ mode.label }}</span>
-            <span class="mode-description">{{ mode.description }}</span>
+            <span class="mode-under">
+              <i class="mode-bar" aria-hidden="true"></i>
+              <span class="mode-description">{{ mode.description }}</span>
+            </span>
           </span>
-          <app-icon class="mode-chevron" name="chevron-right" />
+          <span class="mode-index">{{ mode.index }}</span>
         </a>
       }
     </nav>

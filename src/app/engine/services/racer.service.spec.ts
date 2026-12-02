@@ -165,6 +165,14 @@ describe("RacerService", () => {
       expect(fast.maxAir).toBeGreaterThan(slow.maxAir);
     });
 
+    it("lands on a long slope going down and follows it (no hopping)", () => {
+      // Flat, then down a 30% slope: one jump off its top, then on the ground
+      const slope = (x: number) => (x < 20 ? 0 : -(x - 20) * 0.3);
+      const { events, kart } = fly(slope, 2, 150);
+      expect(events.filter((e) => e.startsWith("takeOff"))).toHaveLength(1);
+      expect(kart.airborne).toBe(false);
+    });
+
     it("flies on over a drop (a bank) before landing lower", () => {
       const bank = (x: number) => (x < 20 ? 0 : -4);
       const { events, kart } = fly(bank, 1.4, 60);

@@ -14,7 +14,6 @@
 .garage-tabs {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .tabs-head {
@@ -27,29 +26,46 @@
   font-size: 14px;
 }
 
+// A row of the starting grid, like the title's modes: lines between the rows, a
+// checkered flag on the chosen one
 .garage-tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 0 12px 22px;
   border: none;
-  border-left: 3px solid transparent;
-  border-radius: 14px;
+  border-top: 1px solid $line;
+  border-radius: 0;
   background: transparent;
   color: $muted;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
+  transition: color 0.15s;
+
+  &:last-of-type {
+    border-bottom: 1px solid $line;
+  }
+
+  &::before {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 11px;
+    height: 15px;
+    background: repeating-conic-gradient($text 0 25%, $bg 0 50%) 0 0 / 8px 8px;
+    content: "";
+    visibility: hidden;
+    transform: translateY(-50%);
+  }
 
   .tab-icon {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: $surface-2;
+    width: 24px;
     font-size: 18px;
   }
 
@@ -74,22 +90,35 @@
   }
 
   .tab-key {
+    color: #5e5b74;
     font-family: $font-pixel;
     font-size: 9px;
   }
 
+  &:hover,
+  &:focus-visible {
+    color: $text;
+    outline: none;
+  }
+
   &.active {
-    border-left-color: $accent;
-    background: $surface-2;
     color: $text;
 
-    .tab-icon {
-      background: $accent;
-      color: $bg;
+    &::before {
+      visibility: visible;
+      animation: flag-in 300ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
     }
 
-    .tab-value {
+    .tab-icon,
+    .tab-value,
+    .tab-key {
       color: $accent;
+    }
+
+    .tab-name {
+      font-family: $font-display;
+      font-size: 17px;
+      font-weight: 800;
     }
   }
 }
@@ -117,13 +146,14 @@
 
   .turntable {
     position: absolute;
-    // Under the kart: its wheels are 32px below the cell's center
-    top: calc(50% + 32px * var(--sprite-scale) - 24px);
-    width: min(44%, 260px);
-    height: 48px;
-    border: 1.5px solid $accent;
+    // The kart's shadow, under its wheels (32px below the cell's center)
+    top: calc(50% + 30px * var(--sprite-scale));
+    width: calc(100px * var(--sprite-scale));
+    max-width: 70%;
+    height: calc(18px * var(--sprite-scale));
+    transform: translateY(-50%);
     border-radius: 50%;
-    background: $bg;
+    background: rgba(0, 0, 0, 0.55);
   }
 
   app-driver-cell {
@@ -186,6 +216,10 @@
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  // Room around the cards for their pop and glow, which the scroll would clip
+  // (not above: the cards would scroll under the title)
+  margin: 0 -24px -24px;
+  padding: 12px 24px 24px;
   overflow: hidden auto;
 }
 
@@ -235,8 +269,16 @@
     flex-direction: column;
     gap: 4px;
     padding: 8px 4px;
+    border-top: none;
     border-bottom: 2px solid transparent;
-    border-left: none;
+
+    &::before {
+      display: none;
+    }
+
+    &:last-of-type {
+      border-bottom: 2px solid transparent;
+    }
 
     .tab-icon {
       width: auto;
@@ -252,6 +294,11 @@
 
     &.active {
       border-bottom-color: $accent;
+
+      .tab-name {
+        font-family: inherit;
+        font-size: 11px;
+      }
 
       .tab-icon {
         background: none;
@@ -305,6 +352,15 @@
     justify-content: center;
     gap: 4px;
     padding: 4px;
+    border-top: none;
+
+    &::before {
+      display: none;
+    }
+
+    &:last-of-type {
+      border-bottom: none;
+    }
 
     .tab-icon {
       width: auto;
@@ -318,9 +374,19 @@
       text-align: center;
     }
 
-    &.active .tab-icon {
-      background: none;
-      color: $accent;
+    &.active {
+      background: $surface-2;
+      border-radius: 12px;
+
+      .tab-name {
+        font-family: inherit;
+        font-size: 10px;
+      }
+
+      .tab-icon {
+        background: none;
+        color: $accent;
+      }
     }
   }
 
@@ -333,5 +399,11 @@
     width: 30px;
     height: 30px;
     padding: 3px;
+  }
+}
+
+@keyframes flag-in {
+  from {
+    transform: translateY(-50%) scale(0.4) rotate(-20deg);
   }
 }

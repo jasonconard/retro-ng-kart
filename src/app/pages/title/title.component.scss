@@ -67,80 +67,99 @@
   grid-area: modes;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   max-width: 460px;
 }
 
+// A row of the starting grid: the line above it (and below the last one)
 .mode-card {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 20px;
-  border-left: 4px solid transparent;
-  border-radius: 18px;
-  color: $muted;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid $line;
+  color: #9e9ab5;
   text-decoration: none;
   cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s;
+  transition: color 0.15s;
 
-  .mode-icon {
-    display: none;
+  &:last-child {
+    border-bottom: 1px solid $line;
   }
 
-  .mode-index {
-    font-family: $font-pixel;
-    font-size: 11px;
+  // A small checkered flag, on the chosen row
+  .mode-flag {
+    flex: none;
+    width: 15px;
+    height: 20px;
+    margin-top: 6px;
+    background: repeating-conic-gradient($text 0 25%, $bg 0 50%) 0 0 / 10px 10px;
+    visibility: hidden;
   }
 
   .mode-text {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 4px;
+    gap: 8px;
+    min-width: 0;
   }
 
   .mode-label {
     font-family: $font-display;
-    font-size: 28px;
-    font-weight: 800;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
     transition: font-size 0.15s;
   }
 
-  .mode-description {
+  .mode-under {
     display: none;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .mode-bar {
+    flex: none;
+    width: 36px;
+    height: 3px;
+    background: $accent;
+  }
+
+  .mode-description {
+    color: $muted;
     font-size: 15px;
   }
 
-  .mode-chevron {
-    visibility: hidden;
-    color: $accent;
-    font-size: 24px;
+  .mode-index {
+    margin-top: 8px;
+    color: #5e5b74;
+    font-family: $font-pixel;
+    font-size: 11px;
   }
 
   &:hover,
   &:focus-visible,
   &:focus {
-    border-left-color: $accent;
-    background: linear-gradient(90deg, rgba($accent, 0.2), rgba($accent, 0));
+    padding: 16px 0 14px;
     color: $text;
+    outline: none;
 
-    .mode-index {
-      color: $accent;
+    .mode-flag {
+      visibility: visible;
     }
 
     .mode-label {
       font-size: 34px;
+      font-weight: 800;
     }
 
-    .mode-description {
-      display: block;
-      color: $muted;
+    .mode-under {
+      display: flex;
     }
 
-    .mode-chevron {
-      visibility: visible;
+    .mode-index {
+      margin-top: 14px;
+      color: $accent;
     }
   }
 }
@@ -243,7 +262,6 @@
 
   .modes {
     max-width: none;
-    gap: 10px;
   }
 
   .title-foot .keys {
@@ -251,28 +269,11 @@
   }
 }
 
-// ---- Cards on touch screens (portrait and landscape) ----
+// ---- Touch screens (portrait and landscape): the same grid, smaller; the first
+// row flagged (no hover)
 @media #{$portrait}, #{$landscape} {
   .mode-card {
-    padding: 12px 14px;
-    border: 1px solid $line;
-    background: rgba($surface, 0.9);
-    color: $text;
-
-    .mode-icon {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      background: $surface-2;
-      font-size: 20px;
-    }
-
-    .mode-index {
-      display: none;
-    }
+    padding: 10px 0;
 
     .mode-label,
     &:focus .mode-label,
@@ -280,25 +281,39 @@
       font-size: 18px;
     }
 
+    .mode-under,
+    &:focus .mode-under,
+    &:hover .mode-under {
+      display: flex;
+    }
+
+    .mode-bar {
+      display: none;
+    }
+
     .mode-description {
-      display: block;
-      color: $muted;
       font-size: 12px;
     }
 
-    .mode-chevron {
-      visibility: visible;
-      color: $muted;
-      font-size: 18px;
+    &:hover,
+    &:focus {
+      padding: 10px 0;
     }
 
     &:first-child {
-      border-color: $accent;
-      background: linear-gradient(90deg, rgba($accent, 0.25), $surface);
+      color: $text;
 
-      .mode-icon {
-        background: $accent;
-        color: $bg;
+      .mode-flag {
+        visibility: visible;
+      }
+
+      .mode-bar {
+        display: block;
+        width: 20px;
+      }
+
+      .mode-index {
+        color: $accent;
       }
     }
   }
@@ -333,7 +348,11 @@
 
   .modes {
     align-self: center;
-    gap: 8px;
+  }
+
+  // (short screen: only the flagged row tells what it is)
+  .mode-card:not(:first-child) .mode-under {
+    display: none;
   }
 
   .title-driver {
@@ -415,20 +434,22 @@ $spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
 .mode-card {
   animation: mode-in 500ms $spring both;
 
-  @for $i from 1 through 4 {
+  @for $i from 1 through 5 {
     &:nth-child(#{$i}) {
       animation-delay: #{250 + $i * 80}ms;
     }
   }
 
-  .mode-chevron {
-    transition: transform 200ms $spring;
+  // The chosen row's flag waves in
+  &:hover .mode-flag,
+  &:focus .mode-flag {
+    animation: flag-in 300ms $spring;
   }
+}
 
-  &:hover .mode-chevron,
-  &:focus .mode-chevron {
-    transform: translateX(4px);
-    animation: nudge 900ms ease-in-out infinite;
+@keyframes flag-in {
+  from {
+    transform: scale(0.4) rotate(-20deg);
   }
 }
 
@@ -436,12 +457,6 @@ $spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
   from {
     opacity: 0;
     transform: translateX(-50px);
-  }
-}
-
-@keyframes nudge {
-  50% {
-    transform: translateX(8px);
   }
 }
 

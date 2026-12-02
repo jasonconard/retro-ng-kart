@@ -77,7 +77,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "oil.png",
     kind: "trap",
     uses: 1,
-    description: "Une trace derrière toi fait glisser les autres (20 s)",
+    description: "Une flaque derrière toi fait glisser les autres (20 s)",
   },
   shield: {
     id: "shield",

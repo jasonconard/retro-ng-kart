@@ -1,0 +1,69 @@
+frost/track|64x64|top|seamless tileable top-down texture of an icy mountain asphalt road with frost and snow dust
+frost/off|64x64|top|seamless tileable top-down texture of a fresh snow field with small bumps and footprints
+frost/tree|48x64|sprite|snowy pine tree covered with snow
+frost/rock|48x48|sprite|snow covered grey boulder
+frost/wall|128x128|side|seamless wooden alpine chalet wall seen from the front with small windows and snow on the ledges
+frost/background|400x224|bg|panorama of snowy mountain peaks under a clear blue sky with a few clouds
+lava/track|64x64|top|seamless tileable top-down texture of dark riveted steel foundry floor plates with orange glow in the seams
+lava/wall|128x128|side|seamless industrial foundry furnace wall seen from the front with glowing molten metal openings and pipes
+lava/lamp|16x64|sprite|industrial lamp post with a glowing orange light on top, side view
+lava/crucible|48x64|sprite|giant steel crucible bucket pouring glowing molten metal
+lava/background|400x224|bg|volcanic foundry landscape with smokestacks, smoke and a red glowing sky
+tina/track|64x64|top|seamless tileable top-down texture of racing circuit asphalt with fine grain
+tina/off|64x64|top|seamless tileable top-down texture of short mowed green grass lawn with stripes
+tina/wall|128x128|side|seamless race track grandstand seen from the front with rows of colorful cheering crowd
+tina/flag|24x64|sprite|racing advertising banner flag on a pole, pink and yellow
+tina/tires|48x48|sprite|stack of red and white racing tires barrier
+tina/background|400x224|bg|sunny blue sky with white clouds over a distant city skyline and hills
+urban/track|64x64|top|seamless tileable top-down texture of parisian grey cobblestone street
+urban/track2|64x64|top|seamless tileable top-down texture of black and white checkered restaurant kitchen tile floor
+urban/wall|128x128|side|seamless haussmann parisian building facade seen from the front with balconies, tall windows and a cafe awning
+urban/wall2|128x128|side|seamless restaurant interior wall seen from the front with wood panels, mirrors and shelves of copper pots
+urban/lamp|16x64|sprite|classic parisian green cast iron street lamp with warm light, side view
+urban/background|400x224|bg|parisian rooftops at dusk with an iron tower silhouette and an orange sky
+illusions/track|64x64|top|seamless tileable top-down texture of a purple and gold magic checkerboard floor
+illusions/wall|128x128|side|seamless theater stage curtain wall seen from the front, red velvet with gold trim
+illusions/card|32x48|sprite|giant floating playing card, ace of spades
+illusions/mirror|32x64|sprite|ornate golden magician mirror on a stand
+illusions/background|400x224|bg|starry purple magic night sky with floating playing cards and a big moon
+gala/track|64x64|top|seamless tileable top-down texture of a white gravel garden path
+gala/track2|64x64|top|seamless tileable top-down texture of a red manor carpet with a gold pattern
+gala/wall|128x128|side|seamless tall trimmed green garden hedge wall seen from the front at night
+gala/wall2|128x128|side|seamless luxury manor corridor wall seen from the front with damask wallpaper, golden paintings and candelabra
+gala/lantern|16x64|sprite|elegant garden lantern on a black post glowing warm yellow, side view
+gala/background|400x224|bg|night sky over a luxury manor with colorful fireworks
+forest/track|64x64|top|seamless tileable top-down texture of a brown dirt forest path with fallen leaves
+forest/off|64x64|top|seamless tileable top-down texture of lush green enchanted forest grass with clovers and small flowers
+forest/carrot|48x64|sprite|giant cartoon carrot growing out of the ground with big leaves
+forest/mushroom|48x64|sprite|giant red mushroom with white spots
+forest/broccoli|48x64|sprite|giant broccoli shaped like a tree
+forest/background|400x224|bg|enchanted forest with giant trees, sunbeams and floating sparkles
+ninja/track|64x64|top|seamless tileable top-down texture of polished wooden plank floor of a japanese castle
+ninja/wall|128x128|side|seamless japanese castle interior wall seen from the front with shoji paper screens and dark wood beams
+ninja/wall2|128x128|side|seamless japanese castle wall seen from the front with a painted crane and pine mural
+ninja/lantern|16x48|sprite|japanese paper lantern on a wooden stand glowing warm
+ninja/background|400x224|bg|japanese castle roofs at night with a full moon and cherry blossoms
+jungle/track|64x64|top|seamless tileable top-down texture of a jungle dirt road with roots and puddles
+jungle/track2|64x64|top|seamless tileable top-down texture of black volcanic basalt rock road with glowing cracks
+jungle/off|64x64|top|seamless tileable top-down texture of dense tropical jungle grass with ferns
+jungle/palm|48x64|sprite|tropical palm tree with coconuts
+jungle/rock|48x48|sprite|smoking black volcanic rock with glowing lava cracks
+jungle/background|400x224|bg|tropical jungle landscape with an erupting volcano in the distance
+valhalla/track|64x64|top|seamless tileable top-down texture of an ancient grey stone slab path carved with glowing blue norse runes
+valhalla/off|64x64|top|seamless tileable top-down texture of dark spectral forest ground with blue mist and dead leaves
+valhalla/tree|48x64|sprite|ghostly dead tree glowing pale blue
+valhalla/runestone|32x48|sprite|standing norse runestone with glowing blue runes
+valhalla/background|400x224|bg|aurora borealis night sky over a dark void with floating rocky islands
+factory/track|64x64|top|seamless tileable top-down texture of grey industrial factory concrete floor with yellow safety lines
+factory/conveyor|64x64|top|seamless tileable top-down texture of a dark rubber conveyor belt with metal rollers on the sides
+factory/wall|128x128|side|seamless robot factory wall seen from the front with robotic arms, machinery panels and warning lights
+factory/light|16x64|sprite|industrial warning light pole with an orange rotating beacon, side view
+factory/background|400x224|bg|giant factory ceiling with pipes, catwalks and skylights
+lab/track|64x64|top|seamless tileable top-down texture of white laboratory floor tiles with grime and stains
+lab/wall|128x128|side|seamless laboratory wall seen from the front with glass tanks of bubbling green liquid and pipes
+lab/barrel|32x48|sprite|toxic metal barrel leaking glowing green goo
+lab/background|400x224|bg|dark laboratory ceiling with green fog and hanging pipes
+orbital/track|64x64|top|seamless tileable top-down texture of a futuristic metal road with blue neon lane lights
+orbital/wall|128x128|side|seamless futuristic floating city skyscraper wall seen from the front with lit windows and blue neon
+orbital/light|16x64|sprite|futuristic street light with a blue glowing head, side view
+orbital/background|400x224|bg|outer space with the planet earth, stars and a distant space station

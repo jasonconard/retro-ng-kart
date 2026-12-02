@@ -177,7 +177,8 @@ export class RacerService {
       racer.h += racer.vz;
       if (racer.h <= ground) {
         racer.h = ground;
-        racer.vz = 0;
+        // (its fall speed kept: landed on a slope going down, it follows it, no
+        // bouncing all the way down)
         racer.airborne = false;
         return "landing";
       }

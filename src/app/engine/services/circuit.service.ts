@@ -640,7 +640,8 @@ export class CircuitService {
           -position.y + source.headX * Math.sin(ry),
           source.headZ + this.heightAt(position.x, position.y),
           source.glow,
-          source.glowColor ?? source.color
+          source.glowColor ?? source.color,
+          source.flicker ?? 0
         );
       }
     }
@@ -737,7 +738,9 @@ export class CircuitService {
         CircuitService.readPixels(image),
         image.width,
         image.height,
-        circuit.heightScale ?? 1
+        circuit.heightScale ?? 1,
+        circuit.terrainCell,
+        circuit.heightPrecise
       );
     }
   }

@@ -29,14 +29,16 @@ export class Terrain {
 
   /**
    * From the heightmap's pixels (RGBA, row by row, the map's size): the red channel,
-   * `scale` world units for 127 grey levels.
+   * `scale` world units for 127 grey levels. Precise: the green channel adds 1/256 of
+   * a level (big reliefs: no stairs).
    */
   static fromHeightmap(
     pixels: Uint8ClampedArray,
     width: number,
     height: number,
     scale: number,
-    cell = TERRAIN_CELL
+    cell = TERRAIN_CELL,
+    precise = false
   ): Terrain {
     const columns = Math.floor(width / cell) + 1;
     const rows = Math.floor(height / cell) + 1;
@@ -45,7 +47,8 @@ export class Terrain {
       const y = Math.min(height - 1, row * cell);
       for (let column = 0; column < columns; column++) {
         const x = Math.min(width - 1, column * cell);
-        const level = pixels[(y * width + x) * 4];
+        const index = (y * width + x) * 4;
+        const level = pixels[index] + (precise ? pixels[index + 1] / 256 : 0);
         heights[row * columns + column] = ((level - ZERO_LEVEL) / 127) * scale;
       }
     }

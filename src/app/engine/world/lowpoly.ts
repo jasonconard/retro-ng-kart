@@ -1,0 +1,690 @@
+import {
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+  LinearSRGBColorSpace,
+  Mesh,
+  MeshBasicMaterial,
+  Vector3,
+} from "three";
+
+/**
+ * Low-poly props (Nintendo 64 style): palms, trees, rocks, fences, a temple... built
+ * from a few faces with their flat shading baked in their colors (the scene has no
+ * lights), all in one mesh. Map coordinates (y down), heights in world units.
+ */
+export type LowPolyType =
+  | "palm"
+  | "tree"
+  | "bush"
+  | "rock"
+  | "boulder"
+  | "basalt"
+  | "fence"
+  | "temple"
+  | "hut"
+  | "arch"
+  | "torch"
+  | "spire";
+
+export interface LowPolyModel {
+  type: LowPolyType;
+  x: number;
+  y: number;
+  /** Size factor (1: the usual size) */
+  scale?: number;
+  /** Degrees, around the vertical axis */
+  rotation?: number;
+  /** Fences: the posts' positions (map pixels); arches: the other foot */
+  points?: [number, number][];
+  /** "#rrggbb": the main color (rocks, fences) */
+  color?: string;
+}
+
+type Vec = [number, number, number];
+
+/** The sun: from the south-west, high */
+const SUN = new Vector3(-0.45, -0.55, 0.7).normalize();
+const AMBIENT = 0.55;
+const DIFFUSE = 0.6;
+
+const WOOD = "#8a5a2b";
+const WOOD_DARK = "#5e3a1c";
+const LEAF = "#3fae3a";
+const LEAF_DARK = "#2a7d2c";
+const STONE = "#8d8f7a";
+const MOSS = "#5f7d3c";
+
+/** Builds the triangles; `mesh()` merges them */
+export class LowPolyBuilder {
+  private readonly positions: number[] = [];
+  private readonly colors: number[] = [];
+  private readonly color = new Color();
+  private random: () => number;
+
+  constructor(
+    private readonly heightAt: (x: number, y: number) => number,
+    seed = 1
+  ) {
+    this.random = LowPolyBuilder.seeded(seed);
+  }
+
+  /** A small deterministic random (the props look the same each race) */
+  private static seeded(seed: number): () => number {
+    let state = seed >>> 0 || 1;
+    return () => {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      return (state >>> 0) / 4_294_967_296;
+    };
+  }
+
+  add(model: LowPolyModel) {
+    const s = model.scale ?? 1;
+    const r = ((model.rotation ?? 0) * Math.PI) / 180;
+    const ground = this.heightAt(model.x, model.y);
+    // (world: x = map x, y = - map y)
+    const origin: Vec = [model.x, -model.y, ground];
+    switch (model.type) {
+      case "palm": {
+        this.palm(origin, s, r);
+        break;
+      }
+      case "tree": {
+        this.tree(origin, s, r);
+        break;
+      }
+      case "bush": {
+        this.blob(
+          [origin[0], origin[1], origin[2] + 2 * s],
+          4 * s,
+          3 * s,
+          LEAF
+        );
+        this.blob(
+          [origin[0] + 3 * s, origin[1] + 1 * s, origin[2] + 1.5 * s],
+          3 * s,
+          2.4 * s,
+          LEAF_DARK
+        );
+        break;
+      }
+      case "rock": {
+        this.blob(
+          [origin[0], origin[1], origin[2] + 2 * s],
+          6 * s,
+          4.5 * s,
+          model.color ?? "#6f6a72"
+        );
+        break;
+      }
+      case "boulder": {
+        this.blob(
+          [origin[0], origin[1], origin[2] + 5 * s],
+          10 * s,
+          9 * s,
+          model.color ?? "#4b4450"
+        );
+        break;
+      }
+      case "basalt": {
+        this.basalt(origin, s);
+        break;
+      }
+      case "fence": {
+        this.fence(model.points ?? [], s, model.color ?? WOOD);
+        break;
+      }
+      case "temple": {
+        this.temple(origin, s, r);
+        break;
+      }
+      case "hut": {
+        this.hut(origin, s, r);
+        break;
+      }
+      case "arch": {
+        this.arch(model, s);
+        break;
+      }
+      case "torch": {
+        this.torch(origin, s);
+        break;
+      }
+      case "spire": {
+        this.spire(origin, s, model.color ?? "#3b3238");
+        break;
+      }
+    }
+  }
+
+  mesh(): Mesh | null {
+    if (this.positions.length === 0) {
+      return null;
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new Float32BufferAttribute(this.positions, 3)
+    );
+    geometry.setAttribute("color", new Float32BufferAttribute(this.colors, 3));
+    geometry.computeBoundingSphere();
+    const material = new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+    });
+    return new Mesh(geometry, material);
+  }
+
+  // ---- Shapes ----
+
+  private palm(o: Vec, s: number, r: number) {
+    // A trunk bending away, in rings
+    const lean = 7 * s;
+    const height = 26 * s;
+    const rings = 6;
+    let previous: Vec = o;
+    for (let i = 1; i <= rings; i++) {
+      const t = i / rings;
+      const bend = lean * t * t;
+      const point: Vec = [
+        o[0] + Math.cos(r) * bend,
+        o[1] + Math.sin(r) * bend,
+        o[2] + height * t,
+      ];
+      this.prism(
+        previous,
+        point,
+        (1.9 - 0.7 * ((i - 1) / rings)) * s,
+        (1.9 - 0.7 * t) * s,
+        6,
+        i % 2 ? WOOD : WOOD_DARK
+      );
+      previous = point;
+    }
+    const top = previous;
+    // Fronds drooping all around
+    const fronds = 7;
+    for (let i = 0; i < fronds; i++) {
+      const a = (i / fronds) * Math.PI * 2 + this.random() * 0.4;
+      this.frond(
+        top,
+        a,
+        (13 + this.random() * 4) * s,
+        4.2 * s,
+        i % 2 ? LEAF : LEAF_DARK
+      );
+    }
+    // Coconuts
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      this.blob(
+        [
+          top[0] + Math.cos(a) * 1.6 * s,
+          top[1] + Math.sin(a) * 1.6 * s,
+          top[2] - 1.2 * s,
+        ],
+        1.1 * s,
+        1.1 * s,
+        "#6b4a24",
+        0
+      );
+    }
+  }
+
+  /** A leaf: a strip going out from `top` and falling, wide in its middle */
+  private frond(
+    top: Vec,
+    a: number,
+    length: number,
+    width: number,
+    color: string
+  ) {
+    const steps = 4;
+    const dir: Vec = [Math.cos(a), Math.sin(a), 0];
+    const side: Vec = [-dir[1], dir[0], 0];
+    const points: Vec[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const out = length * t;
+      const drop = length * 0.55 * t * t - length * 0.12 * t;
+      points.push([
+        top[0] + dir[0] * out,
+        top[1] + dir[1] * out,
+        top[2] - drop,
+      ]);
+    }
+    for (let i = 0; i < steps; i++) {
+      const w0 = width * Math.sin((i / steps) * Math.PI) * 0.5 + 0.15;
+      const w1 = width * Math.sin(((i + 1) / steps) * Math.PI) * 0.5 + 0.15;
+      const a0 = points[i];
+      const a1 = points[i + 1];
+      const l0: Vec = [a0[0] + side[0] * w0, a0[1] + side[1] * w0, a0[2] - 0.6];
+      const r0: Vec = [a0[0] - side[0] * w0, a0[1] - side[1] * w0, a0[2] - 0.6];
+      const l1: Vec = [a1[0] + side[0] * w1, a1[1] + side[1] * w1, a1[2] - 0.6];
+      const r1: Vec = [a1[0] - side[0] * w1, a1[1] - side[1] * w1, a1[2] - 0.6];
+      // (a V: the spine above the edges)
+      this.tri(a0, l0, l1, color, true);
+      this.tri(a0, l1, a1, color, true);
+      this.tri(a0, a1, r1, color, true);
+      this.tri(a0, r1, r0, color, true);
+    }
+  }
+
+  private tree(o: Vec, s: number, r: number) {
+    const top: Vec = [o[0], o[1], o[2] + 16 * s];
+    this.prism(o, top, 2.4 * s, 1.6 * s, 5, WOOD_DARK);
+    this.blob([top[0], top[1], top[2] + 5 * s], 12 * s, 8 * s, LEAF_DARK);
+    this.blob(
+      [
+        top[0] + Math.cos(r) * 6 * s,
+        top[1] + Math.sin(r) * 6 * s,
+        top[2] + 9 * s,
+      ],
+      8 * s,
+      6 * s,
+      LEAF
+    );
+    this.blob(
+      [
+        top[0] - Math.cos(r) * 5 * s,
+        top[1] - Math.sin(r) * 4 * s,
+        top[2] + 3 * s,
+      ],
+      7 * s,
+      5 * s,
+      "#4cbb44"
+    );
+  }
+
+  /** Hexagonal columns, the middle ones higher */
+  private basalt(o: Vec, s: number) {
+    const columns = 5 + Math.floor(this.random() * 3);
+    for (let i = 0; i < columns; i++) {
+      const a = this.random() * Math.PI * 2;
+      const d = i === 0 ? 0 : (3 + this.random() * 4) * s;
+      const x = o[0] + Math.cos(a) * d;
+      const y = o[1] + Math.sin(a) * d;
+      const base = this.heightAt(x, -y) - 2;
+      const h = (8 + this.random() * 14 - d * 0.8) * s;
+      this.prism(
+        [x, y, base],
+        [x, y, base + Math.max(4, h)],
+        2.6 * s,
+        2.6 * s,
+        6,
+        "#3e3a44",
+        "#6a6470"
+      );
+    }
+  }
+
+  private fence(points: [number, number][], s: number, color: string) {
+    const posts: Vec[] = points.map(([x, y]) => [x, -y, this.heightAt(x, y)]);
+    for (const p of posts) {
+      this.box(p, 1.4 * s, 1.4 * s, 7 * s, 0, color);
+    }
+    for (let i = 0; i + 1 < posts.length; i++) {
+      const a = posts[i];
+      const b = posts[i + 1];
+      for (const z of [3, 5.6]) {
+        this.prism(
+          [a[0], a[1], a[2] + z * s],
+          [b[0], b[1], b[2] + z * s],
+          0.5 * s,
+          0.5 * s,
+          4,
+          i % 2 ? color : WOOD_DARK
+        );
+      }
+    }
+  }
+
+  /** A stepped pyramid, its stairs facing `r`, a shrine on top */
+  private temple(o: Vec, s: number, r: number) {
+    const steps = 4;
+    let z = o[2] - 3;
+    for (let i = 0; i < steps; i++) {
+      const size = (60 - i * 12) * s;
+      const h = 9 * s;
+      this.box([o[0], o[1], z], size, size, h, r, i % 2 ? STONE : MOSS);
+      z += h;
+    }
+    // The stairs, up the front
+    const dir: Vec = [Math.cos(r), Math.sin(r), 0];
+    for (let i = 0; i < steps * 2; i++) {
+      const out = (30 - i * 3) * s;
+      this.box(
+        [o[0] + dir[0] * out, o[1] + dir[1] * out, o[2] - 3 + i * 4.5 * s],
+        10 * s,
+        12 * s,
+        4.5 * s,
+        r,
+        "#a7a68f"
+      );
+    }
+    // The shrine: dark door, roof
+    this.box([o[0], o[1], z], 14 * s, 14 * s, 10 * s, r, "#6f705e");
+    this.box(
+      [o[0] + dir[0] * 7.2 * s, o[1] + dir[1] * 7.2 * s, z],
+      1 * s,
+      5 * s,
+      7 * s,
+      r,
+      "#1c1a16"
+    );
+    this.pyramid([o[0], o[1], z + 10 * s], 18 * s, 8 * s, r, "#8b3b2b");
+    // Torches on each side of the stairs
+    const side: Vec = [-dir[1], dir[0], 0];
+    for (const k of [-1, 1]) {
+      this.torch(
+        [
+          o[0] + dir[0] * 38 * s + side[0] * 9 * s * k,
+          o[1] + dir[1] * 38 * s + side[1] * 9 * s * k,
+          o[2],
+        ],
+        s
+      );
+    }
+  }
+
+  private hut(o: Vec, s: number, r: number) {
+    // Stilts, the floor, the walls, a straw roof
+    for (const [dx, dy] of [
+      [-7, -7],
+      [7, -7],
+      [-7, 7],
+      [7, 7],
+    ]) {
+      const c = Math.cos(r);
+      const sn = Math.sin(r);
+      this.box(
+        [
+          o[0] + (dx * c - dy * sn) * s,
+          o[1] + (dx * sn + dy * c) * s,
+          o[2] - 2,
+        ],
+        1.2 * s,
+        1.2 * s,
+        6 * s,
+        r,
+        WOOD_DARK
+      );
+    }
+    this.box([o[0], o[1], o[2] + 4 * s], 18 * s, 18 * s, 1.4 * s, r, WOOD);
+    this.box([o[0], o[1], o[2] + 5.4 * s], 14 * s, 14 * s, 8 * s, r, "#b08a4e");
+    this.pyramid([o[0], o[1], o[2] + 13 * s], 24 * s, 11 * s, r, "#d8b75a");
+  }
+
+  /** A rock arch across the road: from (x, y) to its other foot */
+  private arch(model: LowPolyModel, s: number) {
+    const [fx, fy] = model.points?.[0] ?? [model.x + 80, model.y];
+    const a: Vec = [model.x, -model.y, this.heightAt(model.x, model.y)];
+    const b: Vec = [fx, -fy, this.heightAt(fx, fy)];
+    const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const rise = span * 0.55 * s;
+    const blocks = 11;
+    const color = model.color ?? "#5b4f4a";
+    for (let i = 0; i <= blocks; i++) {
+      const t = i / blocks;
+      const x = a[0] + (b[0] - a[0]) * t;
+      const y = a[1] + (b[1] - a[1]) * t;
+      const base = a[2] + (b[2] - a[2]) * t;
+      const z = base + Math.sin(t * Math.PI) * rise;
+      const size = (11 + this.random() * 4) * s;
+      this.blob([x, y, z], size, size * 0.85, i % 2 ? color : "#6e625b");
+    }
+    // Its feet, down to the ground
+    for (const foot of [a, b]) {
+      this.blob([foot[0], foot[1], foot[2] + 6 * s], 13 * s, 10 * s, color);
+    }
+  }
+
+  /** A tall jagged rock (the volcano's peaks): stacked, leaning, narrowing */
+  private spire(o: Vec, s: number, color: string) {
+    const levels = 4;
+    const height = 46 * s;
+    let previous: Vec = [o[0], o[1], o[2] - 4];
+    let radius = 11 * s;
+    for (let i = 1; i <= levels; i++) {
+      const t = i / levels;
+      const point: Vec = [
+        o[0] + (this.random() - 0.5) * 5 * s,
+        o[1] + (this.random() - 0.5) * 5 * s,
+        o[2] + height * t,
+      ];
+      const next =
+        i === levels ? 0.6 * s : radius * (0.62 + this.random() * 0.12);
+      this.prism(
+        previous,
+        point,
+        radius,
+        next,
+        5,
+        i % 2 ? color : "#4a3f45",
+        "#5a4c50"
+      );
+      previous = point;
+      radius = next;
+    }
+  }
+
+  private torch(o: Vec, s: number) {
+    this.prism(o, [o[0], o[1], o[2] + 9 * s], 0.8 * s, 0.6 * s, 5, WOOD_DARK);
+    this.pyramid([o[0], o[1], o[2] + 9 * s], 3 * s, -2 * s, 0, "#3a2a1c");
+    this.blob(
+      [o[0], o[1], o[2] + 10.5 * s],
+      1.6 * s,
+      2.4 * s,
+      "#ffb43a",
+      0,
+      true
+    );
+  }
+
+  // ---- Primitives ----
+
+  /** A rough ball (an icosahedron, its points moved at random): rocks, leaves */
+  blob(
+    c: Vec,
+    radius: number,
+    height: number,
+    color: string,
+    roughness = 0.28,
+    bright = false
+  ) {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const raw: Vec[] = [
+      [-1, t, 0],
+      [1, t, 0],
+      [-1, -t, 0],
+      [1, -t, 0],
+      [0, -1, t],
+      [0, 1, t],
+      [0, -1, -t],
+      [0, 1, -t],
+      [t, 0, -1],
+      [t, 0, 1],
+      [-t, 0, -1],
+      [-t, 0, 1],
+    ];
+    const n = Math.hypot(1, t);
+    const v: Vec[] = raw.map(([x, y, z]) => {
+      const k = 1 + (this.random() * 2 - 1) * roughness;
+      return [
+        c[0] + (x / n) * radius * k,
+        c[1] + (y / n) * radius * k,
+        c[2] + (z / n) * height * k,
+      ];
+    });
+    const faces = [
+      [0, 11, 5],
+      [0, 5, 1],
+      [0, 1, 7],
+      [0, 7, 10],
+      [0, 10, 11],
+      [1, 5, 9],
+      [5, 11, 4],
+      [11, 10, 2],
+      [10, 7, 6],
+      [7, 1, 8],
+      [3, 9, 4],
+      [3, 4, 2],
+      [3, 2, 6],
+      [3, 6, 8],
+      [3, 8, 9],
+      [4, 9, 5],
+      [2, 4, 11],
+      [6, 2, 10],
+      [8, 6, 7],
+      [9, 8, 1],
+    ];
+    for (const [i, j, k] of faces) {
+      this.tri(v[i], v[j], v[k], color, false, bright);
+    }
+  }
+
+  /** A column from a to b, `sides` faces, its radius from ra to rb */
+  prism(
+    a: Vec,
+    b: Vec,
+    ra: number,
+    rb: number,
+    sides: number,
+    color: string,
+    topColor?: string
+  ) {
+    const axis = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    const helper =
+      Math.abs(axis.z) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+    const u = new Vector3().crossVectors(axis, helper).normalize();
+    const w = new Vector3().crossVectors(axis, u).normalize();
+    const ring = (c: Vec, radius: number): Vec[] =>
+      Array.from({ length: sides }, (_, i) => {
+        const angle = (i / sides) * Math.PI * 2;
+        const cos = Math.cos(angle) * radius;
+        const sin = Math.sin(angle) * radius;
+        return [
+          c[0] + u.x * cos + w.x * sin,
+          c[1] + u.y * cos + w.y * sin,
+          c[2] + u.z * cos + w.z * sin,
+        ];
+      });
+    const bottom = ring(a, ra);
+    const top = ring(b, rb);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      this.tri(bottom[i], bottom[j], top[j], color);
+      this.tri(bottom[i], top[j], top[i], color);
+    }
+    for (let i = 1; i + 1 < sides; i++) {
+      this.tri(top[0], top[i], top[i + 1], topColor ?? color);
+    }
+  }
+
+  /** A box standing on (x, y, z), turned by r */
+  box(o: Vec, sx: number, sy: number, sz: number, r: number, color: string) {
+    const c = Math.cos(r);
+    const sn = Math.sin(r);
+    const corner = (dx: number, dy: number, dz: number): Vec => [
+      o[0] + (dx * c - dy * sn),
+      o[1] + (dx * sn + dy * c),
+      o[2] + dz,
+    ];
+    const x = sx / 2;
+    const y = sy / 2;
+    const p = [
+      corner(-x, -y, 0),
+      corner(x, -y, 0),
+      corner(x, y, 0),
+      corner(-x, y, 0),
+      corner(-x, -y, sz),
+      corner(x, -y, sz),
+      corner(x, y, sz),
+      corner(-x, y, sz),
+    ];
+    const quads = [
+      [4, 5, 6, 7],
+      [0, 1, 5, 4],
+      [1, 2, 6, 5],
+      [2, 3, 7, 6],
+      [3, 0, 4, 7],
+    ];
+    for (const [i, j, k, l] of quads) {
+      this.tri(p[i], p[j], p[k], color);
+      this.tri(p[i], p[k], p[l], color);
+    }
+  }
+
+  /** A four-sided roof, its tip `height` above (below if negative) its base */
+  private pyramid(
+    o: Vec,
+    size: number,
+    height: number,
+    r: number,
+    color: string
+  ) {
+    const c = Math.cos(r);
+    const sn = Math.sin(r);
+    const h = size / 2;
+    const corners: Vec[] = [
+      [-h, -h],
+      [h, -h],
+      [h, h],
+      [-h, h],
+    ].map(([dx, dy]) => [
+      o[0] + dx * c - dy * sn,
+      o[1] + dx * sn + dy * c,
+      o[2],
+    ]);
+    const tip: Vec = [o[0], o[1], o[2] + height];
+    for (let i = 0; i < 4; i++) {
+      this.tri(corners[i], corners[(i + 1) % 4], tip, color);
+    }
+  }
+
+  /**
+   * A triangle with its flat shading: lit by the sun (both sides for the thin leaves),
+   * a little random so the faces show
+   */
+  private tri(
+    a: Vec,
+    b: Vec,
+    c: Vec,
+    color: string,
+    twoSided = false,
+    bright = false
+  ) {
+    const ab = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const ac = new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    const normal = ab.cross(ac).normalize();
+    let light = normal.dot(SUN);
+    if (twoSided) {
+      light = Math.abs(light);
+    }
+    const shade = bright
+      ? 1
+      : AMBIENT + DIFFUSE * Math.max(0, light) + (this.random() - 0.5) * 0.06;
+    // (as the textures: the colors as they are, the renderer outputs them so)
+    this.color.setStyle(color, LinearSRGBColorSpace);
+    const r = Math.min(1, this.color.r * shade);
+    const g = Math.min(1, this.color.g * shade);
+    const bl = Math.min(1, this.color.b * shade);
+    this.positions.push(...a, ...b, ...c);
+    this.colors.push(r, g, bl, r, g, bl, r, g, bl);
+  }
+}
+
+/** All the props of a circuit in one mesh */
+export function buildLowPoly(
+  models: LowPolyModel[],
+  heightAt: (x: number, y: number) => number
+): Mesh | null {
+  const builder = new LowPolyBuilder(heightAt, 7);
+  for (const model of models) {
+    builder.add(model);
+  }
+  return builder.mesh();
+}

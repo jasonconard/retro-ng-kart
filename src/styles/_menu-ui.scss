@@ -278,27 +278,17 @@ kbd {
     opacity: 0.55;
   }
 
+  // Under the kart's wheels: the sprite is centered in its 128px cell, the wheels
+  // 32px under its middle, times its scale
   .stage-floor {
     position: absolute;
-    bottom: 12%;
-    width: 56%;
-    height: 14%;
+    top: calc(50% + 30px * var(--sprite-scale, 1));
+    width: calc(100px * var(--sprite-scale, 1));
+    max-width: 70%;
+    height: calc(18px * var(--sprite-scale, 1));
+    transform: translateY(-50%);
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.55);
-  }
-
-  .stage-hint {
-    position: absolute;
-    top: 14px;
-    left: 14px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: rgba($bg, 0.7);
-    color: $muted;
-    font-size: 12px;
   }
 
   app-driver-cell {
@@ -769,7 +759,10 @@ app-stat-bars.compare .stat-base {
     font-size: 18px;
   }
 
+  // The page scrolls: room on the sides for the full-width cards' pop and glow
   .screen-body {
+    margin: 0 -14px;
+    padding: 0 14px;
     overflow: hidden auto;
   }
 

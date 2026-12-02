@@ -70,6 +70,13 @@
         }
       </div>
     }
+    @if (blackout() > 0) {
+      <div
+        class="hud-blackout"
+        aria-hidden="true"
+        [style.opacity]="blackout()"
+      ></div>
+    }
     @if (poisoned()) {
       <div class="hud-poison" aria-hidden="true"></div>
     }

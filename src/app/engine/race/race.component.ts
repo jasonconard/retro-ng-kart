@@ -68,6 +68,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly powerUses = this.gameService.playerPowerUses;
   public readonly powerRolling = this.gameService.playerPowerRolling;
   public readonly poisoned = this.gameService.poisoned;
+  public readonly blackout = this.gameService.blackout;
   public readonly powerIcons = POWER_IDS.map((id) => POWERS[id].icon);
   /** Item boxes in this race */
   public readonly hasItems = computed(() => !!this.race()?.rules.items);

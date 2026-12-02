@@ -68,6 +68,9 @@ import {
 } from "../models/challenge";
 import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
 import { PowerHost, Powers } from "../world/powers";
+import { buildLowPoly } from "../world/lowpoly";
+import { Volcano } from "../world/volcano";
+import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { PowerId } from "../models/power";
 import { Point } from "../models/point";
 import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "./driver.service";
@@ -173,6 +176,10 @@ const STANDINGS_TICKS = 6;
  * (degrees: the diagonal view), and the lean gained / lost per tick (0..1)
  */
 const LEAN_ANGLE = 45;
+/** A toxic puddle poisons this long after leaving it (ms) */
+const POISON_ZONE_TIME = 1500;
+/** A power failure lasts this long (ms) */
+const BLACKOUT_TIME = 700;
 /** A trick's spin: a full turn in this time (ms) */
 const TRICK_SPIN_MS = 450;
 const LEAN_IN = 0.09;
@@ -186,6 +193,28 @@ const RAIN_AHEAD = 35;
 const DEFAULT_RESPAWN_DELAY = 2000;
 /** The camera follows the ground's height smoothly (ms to catch up ~63%) */
 const CAMERA_GROUND_SMOOTHING = 90;
+/**
+ * On a slope the camera looks up or down (the ground this far ahead, map pixels),
+ * smoothly; never under the ground behind the kart
+ */
+const CAMERA_SLOPE_PROBE = 46;
+const CAMERA_SLOPE_LOOK = 0.9;
+const CAMERA_SLOPE_SMOOTHING = 180;
+const CAMERA_GROUND_CLEARANCE = 3;
+/**
+ * Off the road (a slow ground) this long, a magnet comes to carry the kart back onto
+ * it (ticks, 60 a second)
+ */
+const OFFROAD_TICKS = 210;
+const OFFROAD_GROUND = 0.9;
+/** Carried by a magnet: the camera steps back and up (both seen), smoothly (ms) */
+const CARRY_CAMERA_BACK = 10;
+const CARRY_CAMERA_UP = 5;
+const CARRY_CAMERA_SMOOTHING = 220;
+/** A lava bomb landing next to a kart: it spins out (ms), then is safe a while */
+const VOLCANO_SPIN = 1100;
+const VOLCANO_SAFE = 1500;
+const VOLCANO_HIT_SPEED = 0.25;
 
 export interface LiveStanding {
   name: string;
@@ -234,6 +263,8 @@ export class GameService {
   public readonly playerPowerUses = signal(0);
   public readonly playerPowerRolling = signal(false);
   public readonly poisoned = signal(false);
+  /** A power failure (circuits with flickering lights): how dark the screen is, 0..1 */
+  public readonly blackout = signal(0);
 
   private container: HTMLElement | null = null;
   private camera: PerspectiveCamera | null = null;
@@ -264,6 +295,8 @@ export class GameService {
   private placedSprites: PlacedSprite[] = [];
   private challengeObjects: ChallengeObjects | null = null;
   private powers: Powers | null = null;
+  /** The next power failure (ms) */
+  private blackoutAt = 0;
   /** The object key was held at the last tick (one use per press) */
   private powerHeld = false;
   /** The challenge can't be won anymore: the race stops */
@@ -277,6 +310,19 @@ export class GameService {
   private rain: Rain | null = null;
   private splashes: Splashes | null = null;
   private glows: Glows | null = null;
+  private volcano: Volcano | null = null;
+  private magnets: Magnets | null = null;
+  /** The karts a magnet is carrying back to the road */
+  private readonly carries = new Map<
+    Racer,
+    CarryPath & { start: number; rotationFrom: number; rotationTo: number }
+  >();
+  /** Ticks each kart has been off the road */
+  private readonly offroad = new Map<Racer, number>();
+  /** How far up (+) or down the camera looks on a slope (smoothed) */
+  private cameraPitch = 0;
+  /** 0..1: the camera's step back while the player is carried by a magnet */
+  private carryView = 0;
   private readonly rainTarget = new Vector3();
   /** Ground height the camera follows (smoothed) */
   private cameraGround = 0;
@@ -314,6 +360,8 @@ export class GameService {
       this.challengeFailed = false;
       this.playerLean = 0;
       this.powerHeld = false;
+      this.blackoutAt = 0;
+      this.blackout.set(0);
       this.playerPower.set(null);
       this.playerPowerRolling.set(false);
       this.poisoned.set(false);
@@ -336,6 +384,7 @@ export class GameService {
 
       this.scene = new Scene();
       this.scene.add(directionalLight);
+      this.magnets = new Magnets(this.scene);
 
       const weather = this.circuitService.weather;
       this.rain =
@@ -416,6 +465,20 @@ export class GameService {
         if (reliefs) {
           scene.add(reliefs);
         }
+        const heightAt = (x: number, y: number) =>
+          this.circuitService.heightAt(x, y);
+        const props = circuit.models
+          ? buildLowPoly(circuit.models, heightAt)
+          : null;
+        if (props) {
+          scene.add(props);
+        }
+        this.volcano = circuit.volcano
+          ? new Volcano(scene, circuit.volcano, {
+              heightAt,
+              hit: (racer, now) => this.hitKart(racer, now),
+            })
+          : null;
       }),
       switchMap(() => this.loadDecorAndKarts())
     );
@@ -654,6 +717,10 @@ export class GameService {
     }
 
     for (const racer of race.racers) {
+      if (this.carries.has(racer)) {
+        this.updateCarry(racer, now);
+        continue;
+      }
       if (racer.fallStart >= 0) {
         this.updateFall(racer, now);
         if (!racer.ai) {
@@ -682,11 +749,14 @@ export class GameService {
         this.defineDriverSound();
       }
       this.updateHeight(racer, now);
+      this.updateFloor(racer, now);
       this.checkWater(racer, now);
+      this.checkOffroad(racer, now);
     }
 
     this.collideKarts();
     this.powers?.update(now);
+    this.volcano?.tick(now, race.racers, race.player);
     this.updateSlipstream();
     this.updateItems();
     this.updateChallenge(now);
@@ -861,6 +931,131 @@ export class GameService {
       racer.fallStart = -1;
       racer.respawned = false;
     }
+  }
+
+  // ---- Off the road too long: a magnet carries the kart back onto it ----
+
+  private checkOffroad(racer: Racer, now: number) {
+    if (racer.fallStart >= 0 || racer.airborne || racer.finishTime !== null) {
+      return;
+    }
+    const ground = this.racerService.getGround(racer.x, racer.y);
+    const off = ground > WALL && ground < OFFROAD_GROUND;
+    const ticks = off ? (this.offroad.get(racer) ?? 0) + 1 : 0;
+    this.offroad.set(racer, ticks);
+    if (ticks >= OFFROAD_TICKS) {
+      this.offroad.set(racer, 0);
+      this.startCarry(racer, now);
+    }
+  }
+
+  private startCarry(racer: Racer, now: number) {
+    racer.lastDryX = racer.x;
+    racer.lastDryY = racer.y;
+    const target = this.respawnTarget(racer);
+    const heightAt = (x: number, y: number) =>
+      this.circuitService.heightAt(x, y);
+    // (the highest ground on the way: the kart is carried over it)
+    let top = -Infinity;
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      top = Math.max(
+        top,
+        heightAt(
+          racer.x + (target.x - racer.x) * t,
+          racer.y + (target.y - racer.y) * t
+        )
+      );
+    }
+    this.carries.set(racer, {
+      from: { x: racer.x, y: racer.y, z: heightAt(racer.x, racer.y) },
+      to: { x: target.x, y: target.y, z: heightAt(target.x, target.y) },
+      top,
+      start: now,
+      rotationFrom: racer.rotation,
+      rotationTo: target.rotation,
+    });
+    racer.speed = 0;
+    racer.accelerationLevel = 0;
+    racer.trick = false;
+    this.racerService.cancelDrift(racer);
+    if (racer.design?.obj) {
+      this.magnets?.start(racer.design.obj, now);
+    }
+    if (!racer.ai) {
+      this.audioService.stopSound(SoundKey.drift);
+    }
+  }
+
+  private updateCarry(racer: Racer, now: number) {
+    const carry = this.carries.get(racer);
+    if (!carry) {
+      return;
+    }
+    const t = now - carry.start;
+    if (t >= CARRY_RELEASE) {
+      // Put down: exactly as fished out of the water (checkpoints, heading)
+      this.carries.delete(racer);
+      this.respawn(racer);
+      return;
+    }
+    const pose = carryPose(carry, t);
+    racer.prevH = Number.isNaN(racer.h) ? pose.z : racer.h;
+    racer.x = pose.x;
+    racer.y = pose.y;
+    racer.h = pose.z;
+    racer.airborne = true;
+    racer.vz = 0;
+    racer.speed = 0;
+    // Turned the way of the race on the way
+    const turn =
+      ((((carry.rotationTo - carry.rotationFrom) % 360) + 540) % 360) - 180;
+    racer.rotation = (carry.rotationFrom + turn * pose.progress + 360) % 360;
+    racer.heading = racer.rotation;
+  }
+
+  /** Where a kart is put back (the racing line's point closest to where it left) */
+  private respawnTarget(racer: Racer): {
+    x: number;
+    y: number;
+    rotation: number;
+  } {
+    const zone = this.race.rules.challenge?.zone;
+    if (zone) {
+      const last = this.lastGate;
+      const from = last
+        ? { x: (last.a.x + last.b.x) / 2, y: (last.a.y + last.b.y) / 2 }
+        : zone.start;
+      return { x: from.x, y: from.y, rotation: racer.rotation };
+    }
+    const points = this.line?.points;
+    if (!points?.length) {
+      return { x: racer.lastDryX, y: racer.lastDryY, rotation: racer.rotation };
+    }
+    let best = 0;
+    let bestDist = Infinity;
+    for (const [i, candidate] of points.entries()) {
+      const d = GameService.getDistSq(
+        candidate.x,
+        candidate.y,
+        racer.lastDryX,
+        racer.lastDryY
+      );
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    const point = points[best];
+    const ahead = points[(best + RESPAWN_HEADING_POINTS) % points.length];
+    return {
+      x: point.x,
+      y: point.y,
+      rotation:
+        ((Math.atan2(ahead.x - point.x, ahead.y - point.y) * 180) / Math.PI +
+          360) %
+        360,
+    };
   }
 
   /**
@@ -1066,6 +1261,46 @@ export class GameService {
     };
   }
 
+  /** The floor's traps: conveyor belts push the karts, toxic puddles poison them */
+  private updateFloor(racer: Racer, now: number) {
+    if (racer.airborne) {
+      return;
+    }
+    const circuit = this.race.circuit;
+    for (const belt of circuit.conveyors ?? []) {
+      if (
+        racer.x >= belt.x &&
+        racer.x < belt.x + belt.width &&
+        racer.y >= belt.y &&
+        racer.y < belt.y + belt.height
+      ) {
+        this.pushKart(racer, belt.dx, belt.dy);
+      }
+    }
+    for (const zone of circuit.poisonZones ?? []) {
+      if (
+        racer.shieldUntil <= now &&
+        Math.hypot(racer.x - zone.x, racer.y - zone.y) < zone.radius
+      ) {
+        racer.poisonUntil = now + POISON_ZONE_TIME;
+      }
+    }
+  }
+
+  /** Hit by the circuit (a lava bomb): spins out, unless protected */
+  private hitKart(racer: Racer, now: number) {
+    if (this.powers) {
+      this.powers.hit(racer, now, VOLCANO_SPIN);
+      return;
+    }
+    if (racer.fallStart >= 0 || racer.safeUntil > now) {
+      return;
+    }
+    racer.spinUntil = now + VOLCANO_SPIN;
+    racer.safeUntil = racer.spinUntil + VOLCANO_SAFE;
+    racer.accelerationLevel *= VOLCANO_HIT_SPEED;
+  }
+
   /** What the objects need from the game */
   private powerHost(): PowerHost {
     return {
@@ -1180,6 +1415,8 @@ export class GameService {
         const a = racers[i];
         const b = racers[j];
         if (
+          this.carries.has(a) ||
+          this.carries.has(b) ||
           a.fallStart >= 0 ||
           b.fallStart >= 0 ||
           a.jumpStart >= 0 ||
@@ -1456,13 +1693,37 @@ export class GameService {
     const cameraRotation = this.renderPlayer(alpha, now, delta);
     this.renderBoost(delta);
     this.renderOpponents(alpha, now, cameraRotation);
+    this.magnets?.render(now);
     this.renderItems(alpha, delta);
     this.renderSprites();
     this.challengeObjects?.update(now, this.race.player.design?.obj.position);
     this.powers?.render(now);
-    this.glows?.update(this.camera.quaternion);
+    this.volcano?.render(now);
+    this.glows?.update(this.camera.quaternion, now);
+    this.updateBlackout(now);
     this.renderWeather(delta, cameraRotation);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Now and then (every 5 to 11 s) the power fails: a few dark blinks over 0.7 s
+   * (circuits whose lighting flickers)
+   */
+  private updateBlackout(now: number) {
+    if (!this.race.circuit.lighting?.flicker) {
+      return;
+    }
+    if (this.blackoutAt === 0) {
+      this.blackoutAt = now + 4000 + Math.random() * 5000;
+    }
+    const t = now - this.blackoutAt;
+    let dark = 0;
+    if (t > BLACKOUT_TIME) {
+      this.blackoutAt = now + 5000 + Math.random() * 6000;
+    } else if (t > 0) {
+      dark = Math.floor(t / 90) % 2 === 0 ? 0.75 : 0.15;
+    }
+    this.blackout.set(dark);
   }
 
   /** A boost widens the view (the speed is felt), back smoothly after */
@@ -1570,18 +1831,44 @@ export class GameService {
     this.lightKart(player, x, y);
 
     // The camera follows the kart's height, smoothly (no shaking on small bumps, a
-    // jump is seen going up)
-    this.cameraGround +=
-      (ground - this.cameraGround) *
-      (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
+    // jump is seen going up); at once when a magnet carries it
+    const carried = this.carries.has(player);
+    this.cameraGround = carried
+      ? ground
+      : this.cameraGround +
+        (ground - this.cameraGround) *
+          (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
+    this.carryView +=
+      ((carried ? 1 : 0) - this.carryView) *
+      (1 - Math.exp(-delta / CARRY_CAMERA_SMOOTHING));
+    const behind = CAMERA_BACK - CARRY_CAMERA_BACK * this.carryView;
+    // On a slope: looking up (climbing) or down (going down), smoothly
+    const ahead = this.circuitService.heightAt(
+      x + CAMERA_SLOPE_PROBE * cos * view,
+      y - CAMERA_SLOPE_PROBE * sin * view
+    );
+    const pitch = player.airborne ? 0 : (ahead - ground) * CAMERA_SLOPE_LOOK;
+    this.cameraPitch +=
+      (pitch - this.cameraPitch) *
+      (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
     const camera = this.camera;
-    camera.position.x = driverObj.position.x + CAMERA_BACK * cos * view;
-    camera.position.y = driverObj.position.y + CAMERA_BACK * sin * view;
-    camera.position.z = this.cameraGround + player.z;
+    camera.position.x = driverObj.position.x + behind * cos * view;
+    camera.position.y = driverObj.position.y + behind * sin * view;
+    camera.position.z = Math.max(
+      this.cameraGround + player.z + CARRY_CAMERA_UP * this.carryView,
+      this.circuitService.heightAt(camera.position.x, -camera.position.y) +
+        CAMERA_GROUND_CLEARANCE
+    );
+    // A volcano's rumble, a lava bomb landing close: the view shakes
+    const shake = this.volcano?.shake(now, x, y) ?? 0;
+    if (shake > 0) {
+      camera.position.x += (Math.random() - 0.5) * shake;
+      camera.position.z += (Math.random() - 0.5) * shake;
+    }
     camera.lookAt(
       driverObj.position.x + CAMERA_FOCUS * cos * view,
       driverObj.position.y + CAMERA_FOCUS * sin * view,
-      this.cameraGround + player.z - CAMERA_HEIGHT
+      this.cameraGround + player.z - CAMERA_HEIGHT + this.cameraPitch
     );
 
     // Drifting: the kart shakes
@@ -1673,6 +1960,14 @@ export class GameService {
 
     window.removeEventListener("resize", this.onWindowResize);
 
+    this.volcano?.dispose();
+    this.volcano = null;
+    this.magnets?.dispose();
+    this.magnets = null;
+    this.carries.clear();
+    this.offroad.clear();
+    this.carryView = 0;
+    this.cameraPitch = 0;
     if (this.scene) {
       GameService.disposeObject(this.scene);
     }

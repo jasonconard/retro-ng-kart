@@ -147,6 +147,12 @@ export class PlaceChoiceComponent {
       const next = places[places.indexOf(this.place()) + moves[event.key]];
       if (next) {
         this.select(next);
+        // (the list scrolls: the selected card stays in sight)
+        setTimeout(() =>
+          document
+            .querySelector(".place-card.selected")
+            ?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+        );
       }
     } else if (event.key.toLowerCase() === "c" && this.isRace()) {
       const index = DIFFICULTIES.indexOf(this.state.difficulty());

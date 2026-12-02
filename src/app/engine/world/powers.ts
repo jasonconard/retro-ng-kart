@@ -50,10 +50,11 @@ const SNATCH_RADIUS = 34;
 const CARROT = { boost: 1.45, time: 1300 };
 const BURGER = { boost: 1.3, time: 2800 };
 const SHIELD_TIME = 10_000;
-const OIL_TRAIL_TIME = 1600;
-const OIL_DROP_TICKS = 5;
+/** One oil slick behind the kart: its size (map pixels), its life, where it hits */
+const OIL_SIZE = 18;
 const OIL_LIFE = 20_000;
-const OIL_RADIUS = 5;
+const OIL_RADIUS = 8;
+const OIL_BEHIND = 14;
 const POTION_LIFE = 30_000;
 const POTION_RADIUS = 5;
 const CLOUD_LIFE = 4000;
@@ -202,7 +203,6 @@ export class Powers {
   private readonly textures = new Map<string, Texture>();
   private readonly materials: (SpriteMaterial | MeshBasicMaterial)[] = [];
   private readonly shields = new Map<Racer, Mesh>();
-  private ticks = 0;
 
   constructor(
     private readonly scene: Scene,
@@ -246,13 +246,8 @@ export class Powers {
   // ---- Each tick ----
 
   update(now: number) {
-    this.ticks++;
     this.pickBoxes(now);
     for (const racer of this.racers) {
-      // The oil trail
-      if (racer.oilUntil > now && this.ticks % OIL_DROP_TICKS === 0) {
-        this.dropOil(racer, now);
-      }
       if (racer.shieldUntil <= now) {
         this.removeShield(racer);
       }
@@ -435,7 +430,7 @@ export class Powers {
         break;
       }
       case "oil": {
-        racer.oilUntil = now + OIL_TRAIL_TIME;
+        this.dropOil(racer, now);
         break;
       }
       case "shield": {
@@ -655,10 +650,10 @@ export class Powers {
 
   private dropOil(racer: Racer, now: number) {
     const f = forward(racer);
-    const x = racer.x - f.x * DROP_BEHIND;
-    const y = racer.y - f.y * DROP_BEHIND;
+    const x = racer.x - f.x * OIL_BEHIND;
+    const y = racer.y - f.y * OIL_BEHIND;
     const material = this.planeMaterial(IMG + "oil-slick.png");
-    const mesh = new Mesh(new PlaneGeometry(11, 11), material);
+    const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
     mesh.rotation.z = Math.random() * Math.PI * 2;
     mesh.position.set(x, -y, this.host.heightAt(x, y) + 0.08);
     this.scene.add(mesh);

@@ -14,6 +14,34 @@ interface Glow {
   position: Vector3;
   size: number;
   color: string;
+  /** 0..1, how often it flickers off */
+  flicker: number;
+}
+
+/** Flicker: time slots (ms), a value 0..1 per glow and slot (no Math.random: stable) */
+const FLICKER_SLOT = 90;
+
+function hash(a: number, b: number): number {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43_758.5453;
+  return x - Math.floor(x);
+}
+
+/** A glow's brightness now (0: off) */
+export function flickerLevel(
+  flicker: number,
+  index: number,
+  now: number
+): number {
+  if (!flicker) {
+    return 1;
+  }
+  const slot = Math.floor(now / FLICKER_SLOT);
+  // Bursts of off slots, rare, more frequent with `flicker`
+  const burst = hash(index, Math.floor(slot / 12)) < flicker * 0.35;
+  if (burst && hash(index + 0.5, slot) < 0.55) {
+    return 0;
+  }
+  return 0.85 + 0.15 * hash(index + 0.25, slot);
 }
 
 /**
@@ -27,8 +55,15 @@ export class Glows {
   private readonly scale = new Vector3();
 
   /** A glow at a world position (x, y, z up), of a size in world units */
-  add(x: number, y: number, z: number, size: number, color: string) {
-    this.glows.push({ position: new Vector3(x, y, z), size, color });
+  add(
+    x: number,
+    y: number,
+    z: number,
+    size: number,
+    color: string,
+    flicker = 0
+  ) {
+    this.glows.push({ position: new Vector3(x, y, z), size, color, flicker });
   }
 
   get count(): number {
@@ -61,13 +96,14 @@ export class Glows {
   }
 
   /** Every glow faces the camera (its orientation) */
-  update(cameraQuaternion: Quaternion) {
+  update(cameraQuaternion: Quaternion, now = 0) {
     const mesh = this.mesh;
     if (!mesh) {
       return;
     }
     for (const [i, glow] of this.glows.entries()) {
-      this.scale.set(glow.size, glow.size, 1);
+      const size = glow.size * flickerLevel(glow.flicker, i, now);
+      this.scale.set(size, size, 1);
       this.matrix.compose(glow.position, cameraQuaternion, this.scale);
       mesh.setMatrixAt(i, this.matrix);
     }

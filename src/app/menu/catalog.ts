@@ -116,6 +116,27 @@ export interface CircuitInfo extends Place {
   length: string;
 }
 
+/** A circuit built by tools/build_circuits.py (its picture: a shot in the game) */
+function circuit(
+  id: string,
+  name: string,
+  meta: string,
+  cup: string,
+  tags: { icon: string; label: string }[]
+): CircuitInfo {
+  return {
+    id,
+    name,
+    meta,
+    image: IMG + `track-${id}.jpg`,
+    available: true,
+    cup,
+    tags,
+    laps: 3,
+    length: "—",
+  };
+}
+
 export const CIRCUITS: CircuitInfo[] = [
   {
     id: "city",
@@ -148,27 +169,135 @@ export const CIRCUITS: CircuitInfo[] = [
     length: "2,8 km",
   },
   {
-    id: "frost",
-    name: "Frost Peak",
-    meta: "Neige · Verglas · 3 tours",
-    image: IMG + "world-frost.jpg",
-    available: false,
-    cup: "Coupe Néon · Circuit 3",
-    tags: [{ icon: "snow", label: "Neige" }],
+    id: "alien-ship",
+    name: "Vaisseau alien",
+    meta: "Couloirs · Gouffre · 3 tours",
+    image: IMG + "track-alien-ship.jpg",
+    available: true,
+    cup: "Coupe Galaxie · Circuit 3",
+    tags: [
+      { icon: "zap", label: "Lumières" },
+      { icon: "ghost", label: "Glauque" },
+      { icon: "circle-off", label: "Gouffre" },
+    ],
     laps: 3,
-    length: "—",
+    length: "2,6 km",
   },
-  {
-    id: "lava",
-    name: "Lava Works",
-    meta: "Fonderie · Chaleur · 3 tours",
-    image: IMG + "world-lava.jpg",
-    available: false,
-    cup: "Coupe Néon · Circuit 4",
-    tags: [{ icon: "flame", label: "Lave" }],
-    laps: 3,
-    length: "—",
-  },
+  circuit(
+    "frost-peak",
+    "Frost Peak",
+    "Neige · Verglas · 3 tours",
+    "Coupe Néon · Circuit 3",
+    [
+      { icon: "snow", label: "Verglas" },
+      { icon: "mountain", label: "Montagne" },
+    ]
+  ),
+  circuit(
+    "lava-works",
+    "Lava Works",
+    "Fonderie · Lave · 3 tours",
+    "Coupe Néon · Circuit 4",
+    [
+      { icon: "flame", label: "Lave" },
+      { icon: "moon", label: "Nuit" },
+    ]
+  ),
+  circuit(
+    "tina",
+    "Circuit Tina",
+    "Grand circuit · Tribunes · 3 tours",
+    "Coupe Prestige · Circuit 1",
+    [{ icon: "flag", label: "Classique" }]
+  ),
+  circuit(
+    "urban-tour",
+    "Visite Urbaine",
+    "Rues pavées · Restaurant · 3 tours",
+    "Coupe Prestige · Circuit 2",
+    [{ icon: "map", label: "Ville" }]
+  ),
+  circuit(
+    "illusions",
+    "Route des illusions",
+    "Faux murs · Fausses routes · 3 tours",
+    "Coupe Prestige · Circuit 3",
+    [
+      { icon: "sparkles", label: "Illusions" },
+      { icon: "circle-off", label: "Vide" },
+    ]
+  ),
+  circuit(
+    "gala",
+    "Soirée de Gala",
+    "Jardins · Manoir · 3 tours",
+    "Coupe Prestige · Circuit 4",
+    [{ icon: "moon", label: "Nuit" }]
+  ),
+  circuit(
+    "soup-forest",
+    "Forêt Potage",
+    "Légumes géants · 3 tours",
+    "Coupe Sauvage · Circuit 1",
+    [{ icon: "sparkles", label: "Enchantée" }]
+  ),
+  circuit(
+    "ninja-maze",
+    "Dédale Ninja",
+    "Château · Couloirs · 3 tours",
+    "Coupe Sauvage · Circuit 2",
+    [
+      { icon: "swords", label: "Dédale" },
+      { icon: "moon", label: "Nuit" },
+    ]
+  ),
+  circuit(
+    "volcano-jungle",
+    "Jungle Volcanique",
+    "Volcan · Éruptions · 3 tours",
+    "Coupe Sauvage · Circuit 3",
+    [
+      { icon: "mountain", label: "Relief" },
+      { icon: "flame", label: "Éruptions" },
+    ]
+  ),
+  circuit(
+    "valhalla",
+    "Valhalla",
+    "Forêt spectrale · Vide · 3 tours",
+    "Coupe Sauvage · Circuit 4",
+    [
+      { icon: "ghost", label: "Spectral" },
+      { icon: "circle-off", label: "Vide" },
+    ]
+  ),
+  circuit(
+    "robot-factory",
+    "Usine de robots",
+    "Tapis roulants · 3 tours",
+    "Coupe Galaxie · Circuit 1",
+    [{ icon: "wrench", label: "Tapis" }]
+  ),
+  circuit(
+    "toxic-lab",
+    "Labo Toxique",
+    "Flaques toxiques · 3 tours",
+    "Coupe Galaxie · Circuit 2",
+    [
+      { icon: "cloud", label: "Toxique" },
+      { icon: "zap", label: "Pannes" },
+    ]
+  ),
+  circuit(
+    "orbital-station",
+    "Station orbitale",
+    "Routes dans l'espace · 3 tours",
+    "Coupe Galaxie · Circuit 4",
+    [
+      { icon: "star", label: "Espace" },
+      { icon: "circle-off", label: "Vide" },
+    ]
+  ),
 ];
 
 // ---- Cups ----
@@ -200,112 +329,25 @@ export const CUPS: CupInfo[] = [
     id: "neon",
     name: "Coupe Néon",
     icon: "moon",
-    races: ["city", "harbour", "frost", "lava"],
+    races: ["city", "harbour", "frost-peak", "lava-works"],
   },
   {
     id: "prestige",
     name: "Coupe Prestige",
     icon: "crown",
-    races: [
-      {
-        id: "tina",
-        name: "Circuit Tina",
-        meta: "Circuit classique, gradins à l'arrivée",
-        driverId: "turbo-tina",
-        icon: "flag",
-      },
-      {
-        id: "urban-tour",
-        name: "Visite Urbaine",
-        meta: "Ville à la parisienne, puis la cuisine d'un restaurant",
-        driverId: "chef-pepper",
-        icon: "map",
-      },
-      {
-        id: "illusions",
-        name: "Route des illusions",
-        meta: "Circuit miroir et faux-semblants",
-        driverId: "hat-trick",
-        icon: "sparkles",
-      },
-      {
-        id: "gala",
-        name: "Soirée de Gala",
-        meta: "Jardins d'un manoir, puis ses couloirs la nuit",
-        driverId: "punk-fox",
-        icon: "moon",
-      },
-    ],
+    races: ["tina", "urban-tour", "illusions", "gala"],
   },
   {
     id: "wild",
     name: "Coupe Sauvage",
     icon: "mountain",
-    races: [
-      {
-        id: "soup-forest",
-        name: "Forêt Potage",
-        meta: "Forêt enchantée aux légumes géants",
-        driverId: "tooney",
-        icon: "sparkles",
-      },
-      {
-        id: "ninja-maze",
-        name: "Dédale Ninja",
-        meta: "Château japonais aux mille couloirs",
-        driverId: "ninja-drift",
-        icon: "swords",
-      },
-      {
-        id: "volcano-jungle",
-        name: "Jungle Volcanique",
-        meta: "Jungle tropicale, puis zone volcanique sinueuse",
-        driverId: "rex-rumble",
-        icon: "flame",
-      },
-      {
-        id: "valhalla",
-        name: "Valhalla",
-        meta: "Forêt spectrale au bord du vide",
-        driverId: "loki",
-        icon: "ghost",
-      },
-    ],
+    races: ["soup-forest", "ninja-maze", "volcano-jungle", "valhalla"],
   },
   {
     id: "galaxy",
     name: "Coupe Galaxie",
     icon: "zap",
-    races: [
-      {
-        id: "robot-factory",
-        name: "Usine de robots",
-        meta: "Tapis roulants et chaînes de production",
-        driverId: "captain-bolt",
-        icon: "wrench",
-      },
-      {
-        id: "toxic-lab",
-        name: "Labo Toxique",
-        meta: "Pièges toxiques, fumée verte et brume",
-        driverId: "nonna-nitro",
-        icon: "cloud",
-      },
-      {
-        id: "alien-ship",
-        name: "Vaisseau alien",
-        meta: "Couloirs glauques, lumières qui clignotent",
-        driverId: "dark-bald",
-        icon: "zap",
-      },
-      {
-        id: "orbital-station",
-        name: "Station orbitale",
-        meta: "Routes d'une ville flottant dans l'espace",
-        driverId: "luna-star",
-        icon: "star",
-      },
-    ],
+    races: ["robot-factory", "toxic-lab", "alien-ship", "orbital-station"],
   },
 ];
 

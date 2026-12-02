@@ -210,6 +210,15 @@
       }
     }
 
+    // A power failure: the view goes dark
+    .hud-blackout {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      background: #000;
+      pointer-events: none;
+    }
+
     // Poisoned: a green fog and a blur over the view
     .hud-poison {
       position: absolute;

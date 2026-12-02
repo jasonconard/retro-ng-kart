@@ -10,7 +10,6 @@ import { RouterLink } from "@angular/router";
 import { MODES } from "../../menu/catalog";
 import { RainComponent } from "../../menu/ui/rain.component";
 import { MenuStateService } from "../../menu/menu-state.service";
-import { IconComponent } from "../../menu/ui/icon.component";
 import { DriverCellComponent } from "../driver-choice/driver-cell/driver-cell.component";
 
 @Component({
@@ -18,7 +17,7 @@ import { DriverCellComponent } from "../driver-choice/driver-cell/driver-cell.co
   selector: "app-title",
   templateUrl: "./title.component.html",
   styleUrls: ["./title.component.scss"],
-  imports: [RouterLink, IconComponent, DriverCellComponent, RainComponent],
+  imports: [RouterLink, DriverCellComponent, RainComponent],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },
