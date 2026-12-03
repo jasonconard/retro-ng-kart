@@ -289,6 +289,11 @@ export class Racer {
   knockY: number;
   nbCheckpoint: number;
   turn: number;
+  /** A battle: hearts left; when it was knocked out (ms of the battle), -1: still in */
+  hearts: number;
+  outAt: number;
+  /** A battle: the hits it gave with its objects (ties broken by them) */
+  hitsGiven: number;
 
   totalTime: number;
 
@@ -373,6 +378,9 @@ export class Racer {
     this.knockY = 0;
 
     this.turn = o.turn;
+    this.hearts = o.hearts ?? 0;
+    this.outAt = -1;
+    this.hitsGiven = 0;
     this.totalTime = o.totalTime;
 
     this.difficulty = o.difficulty;

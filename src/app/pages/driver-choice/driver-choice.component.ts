@@ -70,7 +70,9 @@ export class DriverChoiceComponent {
   readonly selected = this.state.driver;
   readonly info = computed(() => modeInfo(this.mode()));
   /** Step of the driver in the mode, and the steps done before it */
-  readonly step = computed(() => (this.challengeInfo() ? 2 : 0));
+  readonly step = computed(() =>
+    this.challengeInfo() ? 2 : (this.info().firstStep ?? 0)
+  );
   readonly eyebrow = computed(() => {
     const info = this.challengeInfo();
     return info
@@ -79,7 +81,12 @@ export class DriverChoiceComponent {
   });
   readonly done = computed(() => {
     const info = this.challengeInfo();
-    return info ? [info.world.name, info.challenge.name] : [];
+    if (info) {
+      return [info.world.name, info.challenge.name];
+    }
+    return this.mode() === GameMode.arena
+      ? [this.state.arenaGameInfo().name]
+      : [];
   });
   readonly weightClass = computed(() => weightClass(this.selected()));
   readonly talent = computed(() => TALENTS[this.selected().id]);
@@ -114,7 +121,13 @@ export class DriverChoiceComponent {
 
   back() {
     const info = this.challengeInfo();
-    this.router.navigate(info ? ["/defis", info.world.id] : ["/"]);
+    if (info) {
+      this.router.navigate(["/defis", info.world.id]);
+    } else if (this.mode() === GameMode.arena) {
+      this.router.navigate(["/arene", "mode"]);
+    } else {
+      this.router.navigate(["/"]);
+    }
   }
 
   /** Arrows: choose the driver, Enter: confirm, Escape: back to the menu */

@@ -1,0 +1,84 @@
+<app-menu-screen
+  eyebrow="Mode · Arène"
+  [title]="info.label"
+  [steps]="info.steps"
+  [current]="0"
+  [keys]="keys"
+  primaryLabel="Choisir mon pilote"
+  primaryIcon="arrow-right"
+  (back)="back()"
+  (primary)="confirm()"
+>
+  <div class="games">
+    <!-- A starting grid: rows between thin lines, the chosen one flagged -->
+    <section class="game-list">
+      <span class="eyebrow">{{ games.length }} jeux · 1 arène</span>
+      <h2 class="list-title">Choisis ton jeu</h2>
+      <div class="rows stagger" role="radiogroup" aria-label="Jeu">
+        @for (item of games; track item.id) {
+          <button
+            class="game-row"
+            type="button"
+            role="radio"
+            [attr.aria-checked]="item.id === game().id"
+            [class.selected]="item.id === game().id"
+            (click)="select(item)"
+            (dblclick)="confirm()"
+          >
+            <span class="game-flag" aria-hidden="true"></span>
+            <span class="game-text">
+              <span class="game-name">{{ item.name }}</span>
+              <span class="game-under">
+                <i class="game-bar" aria-hidden="true"></i>
+                <span class="game-short">{{ item.short }}</span>
+              </span>
+            </span>
+            <span class="game-index">{{ index(item) }}</span>
+          </button>
+        }
+      </div>
+    </section>
+
+    <!-- The game chosen, over the arena -->
+    <section class="game-preview">
+      <div
+        class="preview-bg"
+        [style.background-image]="'url(' + arena().image + ')'"
+      ></div>
+      <div class="preview-top">
+        <span class="chip arena-chip">
+          <app-icon name="map" />{{ arena().name }} · 8 joueurs
+        </span>
+        @for (item of [game()]; track item.id) {
+          <span class="game-badge" animate.enter="badge-in">
+            <app-icon [name]="item.icon" />
+          </span>
+        }
+      </div>
+      @for (item of [game()]; track item.id) {
+        <div class="preview-info" animate.enter="info-in">
+          <span class="eyebrow">Jeu {{ index(item) }} · {{ item.kind }}</span>
+          <h2 class="preview-title">{{ item.name }}</h2>
+          <p class="game-description">{{ item.description }}</p>
+          <div class="rules">
+            @for (rule of item.rules; track rule.value) {
+              <div class="rule">
+                <app-icon [name]="rule.icon" />
+                <span class="rule-text">
+                  <b>{{ rule.value }}</b>
+                  <span>{{ rule.label }}</span>
+                </span>
+              </div>
+            }
+          </div>
+          <div class="settings-line">
+            <span>Réglages à l'étape Arène :</span>
+            @for (setting of settings(); track setting) {
+              <span class="setting-chip">{{ setting }}</span>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  </div>
+</app-menu-screen>

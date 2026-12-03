@@ -23,6 +23,10 @@ import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
+import {
+  BUTTON_SCALE,
+  SettingsService,
+} from "../../shared/services/settings.service";
 
 /**
  * The race screen: the Three.js canvas and the HUD. The HUD reads the game's signals,
@@ -77,11 +81,40 @@ export class RaceComponent implements OnInit, OnDestroy {
     return times.length > 0 ? Math.min(...times) : null;
   });
   public readonly receivedItems = this.gameService.receivedItems;
+  /** A battle: everyone's hearts, the time left (s), the player's hearts (full or not) */
+  public readonly battleStandings = this.gameService.battleStandings;
+  public readonly timeLeft = this.gameService.timeLeft;
+  public readonly arenaStatus = this.gameService.arenaStatus;
+  public readonly arenaBoard = this.gameService.arenaBoard;
+  public readonly playerHearts = computed(() => {
+    const total = this.race()?.rules.battle?.hearts ?? 0;
+    const left =
+      this.battleStandings().find((standing) => standing.isPlayer)?.hearts ?? 0;
+    return Array.from({ length: total }, (_, i) => i < left);
+  });
+  public readonly battleView = computed(() =>
+    this.battleStandings().map((standing) => ({
+      ...standing,
+      slots: Array.from({ length: standing.hearts }, (_, i) => i),
+    }))
+  );
+  readonly heart = "assets/img/ui/heart.png";
+  readonly heartEmpty = "assets/img/ui/heart-empty.png";
   public readonly jumpButtonPushed = this.controlsService.jumpPushed;
 
   public readonly circuitBackground = signal("");
 
   public readonly isTouchScreen = this.controlsService.isTouchDevice;
+  /** The settings: the frames per second shown, the touch buttons' side and size */
+  private readonly settings = inject(SettingsService).settings;
+  public readonly showFps = computed(() => this.settings().showFps);
+  public readonly fps = this.gameService.fps;
+  public readonly buttonsLeft = computed(
+    () => this.settings().stickSide === "right"
+  );
+  public readonly buttonScale = computed(
+    () => BUTTON_SCALE[this.settings().buttonSize]
+  );
   readonly keys = ControlsKey;
 
   ngOnDestroy(): void {

@@ -29,15 +29,6 @@ const CONTENTS: Partial<Record<GameMode, Content>> = {
     ],
     back: (world) => (world ? ["/defis", world] : ["/defis"]),
   },
-  [GameMode.arena]: {
-    title: "Arène",
-    icon: "swords",
-    text: [
-      "Les combats en arène arrivent bientôt :",
-      "ballons, objets et coups bas, le dernier debout gagne.",
-    ],
-    back: () => ["/circuit", GameMode.arena],
-  },
 };
 
 /** Placeholder of a mode in development. */

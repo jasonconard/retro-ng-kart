@@ -1,0 +1,388 @@
+<app-menu-screen
+  eyebrow="Menu"
+  title="Paramètres"
+  [keys]="keys()"
+  primaryLabel="Terminé"
+  primaryIcon="check"
+  (back)="back()"
+  (primary)="back()"
+>
+  @if (section() !== "data") {
+    <button
+      foot-secondary
+      class="defaults-btn"
+      type="button"
+      title="Valeurs par défaut"
+      (click)="defaults()"
+    >
+      <app-icon name="rotate-ccw" />
+      <span>Valeurs par défaut</span>
+    </button>
+  }
+
+  <div class="settings-page">
+    <!-- The sections: a starting grid on a computer, tabs on a phone -->
+    <nav class="sections" aria-label="Rubriques">
+      <div class="sections-head">
+        <span class="eyebrow">{{ sections.length }} rubriques</span>
+        <h2 class="sections-title">Rubriques</h2>
+      </div>
+      @for (item of sections; track item.id; let i = $index) {
+        <button
+          class="section"
+          type="button"
+          [class.selected]="item.id === section()"
+          [attr.aria-current]="item.id === section() ? 'page' : null"
+          (click)="selectSection(item.id)"
+        >
+          <i class="section-bar" aria-hidden="true"></i>
+          <app-icon class="section-icon" [name]="item.icon" />
+          <span class="section-text">
+            <span class="section-name">{{ item.name }}</span>
+            <span class="section-sub">{{ item.sub }}</span>
+          </span>
+          <span class="section-index">0{{ i + 1 }}</span>
+        </button>
+      }
+    </nav>
+
+    @for (current of [section()]; track current) {
+      <section
+        class="settings-panel"
+        [class]="'panel-' + current"
+        animate.enter="panel-in"
+      >
+        <header class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ sectionInfo().name }}</h2>
+            <p class="panel-sub">
+              @switch (current) {
+                @case ("data") {
+                  Ta progression vit dans ce navigateur : sauvegarde-la pour ne
+                  pas la perdre.
+                }
+                @case ("controls") {
+                  Le clavier sur ordinateur, les boutons à l'écran sur
+                  téléphone.
+                }
+                @default {
+                  Appliqué tout de suite, gardé dans ce navigateur.
+                }
+              }
+            </p>
+          </div>
+        </header>
+
+        @if (current === "data") {
+          <div class="progress-cards">
+            @for (
+              stat of [
+                {
+                  icon: "star",
+                  name: "Défis",
+                  unit: "étoiles",
+                  gold: true,
+                  data: stars(),
+                },
+                {
+                  icon: "trophy",
+                  name: "Coupes",
+                  unit: "victoires",
+                  gold: false,
+                  data: cupWins(),
+                },
+                {
+                  icon: "wrench",
+                  name: "Garage",
+                  unit: "pièces débloquées",
+                  gold: false,
+                  data: parts(),
+                },
+              ];
+              track stat.name
+            ) {
+              <div class="stat" [class.gold]="stat.gold">
+                <span class="stat-head">
+                  <app-icon [name]="stat.icon" />{{ stat.name }}
+                </span>
+                <span class="stat-value">
+                  <b>{{ stat.data.value }}</b>
+                  <span>/ {{ stat.data.total }} {{ stat.unit }}</span>
+                </span>
+                <span class="stat-bar">
+                  <i
+                    [style.width.%]="
+                      (100 * stat.data.value) / (stat.data.total || 1)
+                    "
+                  ></i>
+                </span>
+              </div>
+            }
+          </div>
+
+          <div class="row data-row">
+            <span class="row-icon"
+              ><app-icon name="hard-drive-download"
+            /></span>
+            <span class="row-label">
+              <b>Sauvegarde</b>
+              <span>
+                Un fichier .json : à garder, ou à charger sur un autre appareil
+              </span>
+            </span>
+            <span class="row-buttons">
+              <button class="pill" type="button" (click)="exportSave()">
+                <app-icon name="download" />Exporter
+              </button>
+              <button class="pill" type="button" (click)="fileInput.click()">
+                <app-icon name="upload" />Importer
+              </button>
+              <input
+                #fileInput
+                type="file"
+                accept="application/json,.json"
+                hidden
+                (change)="importSave(fileInput)"
+              />
+            </span>
+          </div>
+
+          <div class="row data-row danger">
+            <span class="row-icon"><app-icon name="trash-2" /></span>
+            <span class="row-label">
+              <b>Réinitialiser la progression</b>
+              <span>Une confirmation est demandée : impossible à annuler</span>
+            </span>
+            <span class="row-buttons">
+              <button
+                class="pill danger"
+                type="button"
+                (click)="confirming.set('challenges')"
+              >
+                <app-icon name="star" />Défis
+              </button>
+              <button
+                class="pill danger"
+                type="button"
+                (click)="confirming.set('cups')"
+              >
+                <app-icon name="trophy" />Coupes
+              </button>
+              <button
+                class="pill danger"
+                type="button"
+                (click)="confirming.set('all')"
+              >
+                <app-icon name="rotate-ccw" />Tout
+              </button>
+            </span>
+          </div>
+
+          @if (notice(); as message) {
+            <p class="notice" role="status">
+              <app-icon name="info" />{{ message }}
+            </p>
+          }
+
+          <footer class="about">
+            <span class="eyebrow">À propos</span>
+            <p>
+              Retro NG Kart · Angular et Three.js. Musique « Pixel Speedster »
+              générée avec Suno. Pilotes, objets et décors en pixel art :
+              PixelLab.
+            </p>
+          </footer>
+        } @else {
+          <div class="rows-area">
+            <div class="rows">
+              @for (row of rows(); track row.key; let i = $index) {
+                @if (row.group) {
+                  <span class="group eyebrow">{{ row.group }}</span>
+                }
+                <div
+                  class="row"
+                  [class]="'row-' + row.kind"
+                  [class.main]="row.main"
+                  [class.focused]="i === focus()"
+                  (click)="focus.set(i)"
+                >
+                  <span class="row-icon"><app-icon [name]="row.icon" /></span>
+                  <span class="row-label">
+                    <b>{{ row.name }}</b>
+                    @if (row.sub) {
+                      <span>{{ row.sub }}</span>
+                    }
+                  </span>
+
+                  @switch (row.kind) {
+                    @case ("toggle") {
+                      <button
+                        class="switch"
+                        type="button"
+                        role="switch"
+                        [attr.aria-checked]="isOn(row)"
+                        [attr.aria-label]="row.name"
+                        [class.on]="isOn(row)"
+                        (click)="adjust(row, 0)"
+                      >
+                        <i></i>
+                      </button>
+                    }
+                    @case ("choice") {
+                      <span
+                        class="segmented"
+                        role="radiogroup"
+                        [attr.aria-label]="row.name"
+                      >
+                        @for (option of row.options; track option.value) {
+                          <button
+                            type="button"
+                            role="radio"
+                            [attr.aria-checked]="valueOf(row) === option.value"
+                            [class.on]="valueOf(row) === option.value"
+                            (click)="choose(row, option.value)"
+                          >
+                            {{ option.label }}
+                          </button>
+                        }
+                      </span>
+                    }
+                    @default {
+                      <!-- A volume, a level: 10 notches growing -->
+                      <span class="level-control">
+                        <button
+                          class="round-btn small"
+                          type="button"
+                          [attr.aria-label]="row.name + ' moins'"
+                          (click)="adjust(row, -1)"
+                        >
+                          <app-icon name="minus" />
+                        </button>
+                        <span
+                          class="notches"
+                          role="slider"
+                          [attr.aria-label]="row.name"
+                          aria-valuemin="0"
+                          aria-valuemax="10"
+                          [attr.aria-valuenow]="valueOf(row)"
+                        >
+                          @for (n of notches; track n) {
+                            <i
+                              [class.on]="n < +valueOf(row)"
+                              [style.height.%]="40 + n * 6.6"
+                              (click)="setLevel(row, n + 1)"
+                            ></i>
+                          }
+                        </span>
+                        <button
+                          class="round-btn small"
+                          type="button"
+                          [attr.aria-label]="row.name + ' plus'"
+                          (click)="adjust(row, 1)"
+                        >
+                          <app-icon name="plus" />
+                        </button>
+                        <span class="level-value">
+                          {{
+                            row.kind === "volume"
+                              ? +valueOf(row) * 10 + " %"
+                              : valueOf(row) + " / 10"
+                          }}
+                        </span>
+                      </span>
+                    }
+                  }
+                </div>
+              }
+            </div>
+
+            @if (current === "sound") {
+              <div class="listen">
+                <div class="listen-card">
+                  <span class="listen-art"><app-icon name="music" /></span>
+                  <span class="listen-text">
+                    <span class="eyebrow">En écoute</span>
+                    <b>Pixel Speedster</b>
+                    <span>Générée avec Suno</span>
+                  </span>
+                  <button class="pill" type="button" (click)="toggleMusic()">
+                    <app-icon [name]="musicPlaying() ? 'pause' : 'play'" />
+                    {{ musicPlaying() ? "Pause" : "Écouter" }}
+                  </button>
+                </div>
+                <div class="listen-card">
+                  <span class="listen-art"><app-icon name="zap" /></span>
+                  <span class="listen-text">
+                    <span class="eyebrow">Essai</span>
+                    <b>Tester les effets</b>
+                    <span>Un dérapage</span>
+                  </span>
+                  <button class="pill" type="button" (click)="testEffects()">
+                    <app-icon name="play" />Écouter
+                  </button>
+                </div>
+              </div>
+              <p class="hint">
+                <app-icon name="info" />La musique et les effets suivent le
+                volume général.
+              </p>
+            }
+
+            @if (current === "controls") {
+              <!-- The keyboard's keys (on a computer) -->
+              <div class="key-map">
+                <span class="eyebrow"><app-icon name="keyboard" />Clavier</span>
+                @for (line of keyMap; track line.action) {
+                  <div class="key-line">
+                    <span>{{ line.action }}</span>
+                    <span class="caps">
+                      @for (key of line.keys; track $index) {
+                        @if (key === "+") {
+                          <i>+</i>
+                        } @else {
+                          <kbd>{{ key }}</kbd>
+                        }
+                      }
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
+  </div>
+
+  @if (confirming(); as target) {
+    <div class="confirm-backdrop" (click)="confirming.set(null)">
+      <div
+        class="confirm"
+        role="alertdialog"
+        aria-labelledby="confirm-title"
+        (click)="$event.stopPropagation()"
+      >
+        <app-icon class="confirm-icon" name="triangle-alert" />
+        <h3 id="confirm-title">
+          {{ target === "all" ? "Tout effacer ?" : "Effacer ?" }}
+        </h3>
+        <p>
+          Effacer {{ resetLabels[target] }} ? C'est impossible à annuler (pense
+          à exporter ta sauvegarde avant).
+        </p>
+        <div class="confirm-actions">
+          <button class="pill" type="button" (click)="confirming.set(null)">
+            Annuler
+          </button>
+          <button
+            class="pill danger solid"
+            type="button"
+            (click)="confirmReset()"
+          >
+            <app-icon name="trash-2" />Effacer
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</app-menu-screen>

@@ -1,18 +1,25 @@
-import { Injectable, signal } from "@angular/core";
+import { Injectable, inject, signal } from "@angular/core";
 import { MoveAction } from "../models/racer";
 import { Subject } from "rxjs";
 import { Stick } from "../models/stick";
 import { MathUtils } from "three";
 import { ControlsKey, ControlsType } from "../enums/controls";
 import { RotateDirection } from "../models/racer";
+import { SettingsService } from "../../shared/services/settings.service";
 const degToRad = MathUtils.degToRad;
-/** Stick: steers past this many pixels sideways */
+/**
+ * Stick: steers past this many pixels sideways (at the default sensitivity, 6: the
+ * more sensitive, the smaller)
+ */
 const STICK_DEAD_ZONE = 12;
+const DEFAULT_SENSITIVITY = 6;
 
 @Injectable({
   providedIn: "root",
 })
 export class ControlsService {
+  private settings = inject(SettingsService);
+
   /** Touch joystick shown on the screen */
   public readonly stickState = signal<Stick | null>(null);
   public readonly jumpPushed = signal(false);
@@ -140,8 +147,9 @@ export class ControlsService {
         const touches = e.touches.item(e.touches.length - 1);
         const canvasWidth = canvas.getBoundingClientRect().width;
         this.touchDriving = true;
-        // (the right side has its buttons: jump, brake, object)
-        if (touches.clientX <= canvasWidth / 2) {
+        // (the other side has the buttons: jump, brake, object; the settings choose)
+        const left = touches.clientX <= canvasWidth / 2;
+        if (left === (this.settings.value.stickSide === "left")) {
           this.updateStick({
             begin: { x: touches.clientX, y: touches.clientY },
             current: { x: touches.clientX, y: touches.clientY },
@@ -229,8 +237,11 @@ export class ControlsService {
           // The stick only steers (the kart goes on its own, the brake has its
           // button): left or right, past a small dead zone
           const dx = currentFingerMoved.clientX - this.directionTouches.clientX;
-          this.down[ControlsKey.arrow_left] = dx < -STICK_DEAD_ZONE;
-          this.down[ControlsKey.arrow_right] = dx > STICK_DEAD_ZONE;
+          const deadZone =
+            (STICK_DEAD_ZONE * (11 - this.settings.value.stickSensitivity)) /
+            (11 - DEFAULT_SENSITIVITY);
+          this.down[ControlsKey.arrow_left] = dx < -deadZone;
+          this.down[ControlsKey.arrow_right] = dx > deadZone;
         }
       },
       { passive: false }
@@ -256,9 +267,11 @@ export class ControlsService {
 
     switch (this.mode) {
       case ControlsType.keyboard: {
-        // On a touch screen the kart goes on its own (the brake button stops it)
+        // On a touch screen the kart goes on its own (the brake button stops it), or
+        // while the stick is held (the settings)
         const forward = this.touchDriving
-          ? !this.down[ControlsKey.arrow_down]
+          ? !this.down[ControlsKey.arrow_down] &&
+            (this.settings.value.autoAccelerate || !!this.directionTouches)
           : this.down[
               this.inverted ? ControlsKey.arrow_down : ControlsKey.arrow_up
             ];

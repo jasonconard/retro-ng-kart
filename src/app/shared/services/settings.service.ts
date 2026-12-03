@@ -1,0 +1,177 @@
+import { Injectable, effect, inject, signal } from "@angular/core";
+import { AudioService } from "../../engine/services/audio.service";
+
+const STORAGE_KEY = "retro-ng-kart.settings.v1";
+
+export type Quality = "low" | "normal" | "high";
+export type WeatherLevel = "normal" | "light" | "off";
+export type ButtonSize = "small" | "medium" | "large";
+
+/** The player's settings, kept in the browser */
+export interface Settings {
+  /** Volumes, 0 to 10 */
+  masterVolume: number;
+  musicVolume: number;
+  effectsVolume: number;
+  muted: boolean;
+  quality: Quality;
+  /** The 3D in low resolution, scaled up (Nintendo 64 style) */
+  retroPixels: boolean;
+  showFps: boolean;
+  cameraShake: boolean;
+  /** The view widens during a boost */
+  speedEffect: boolean;
+  weather: WeatherLevel;
+  /** Touch screens: the stick's side, the kart going on its own, the buttons */
+  stickSide: "left" | "right";
+  autoAccelerate: boolean;
+  buttonSize: ButtonSize;
+  /** 1 to 10 */
+  stickSensitivity: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  masterVolume: 10,
+  musicVolume: 8,
+  effectsVolume: 8,
+  muted: false,
+  quality: "normal",
+  retroPixels: false,
+  showFps: false,
+  cameraShake: true,
+  speedEffect: true,
+  weather: "normal",
+  stickSide: "left",
+  autoAccelerate: true,
+  buttonSize: "medium",
+  stickSensitivity: 6,
+};
+
+/** A volume (0..10) as a gain: 8 plays the sounds as they were made */
+export const volumeGain = (volume: number) => volume / 8;
+
+/** Renderer pixel ratio by quality, at most (the screen's own one) */
+export const QUALITY_PIXEL_RATIO: Record<Quality, number> = {
+  low: 0.75,
+  normal: 1.5,
+  high: 2,
+};
+/** Retro pixels: the 3D drawn this many lines high, scaled up */
+export const RETRO_LINES = 270;
+/** Share of the drops falling with light rain */
+export const LIGHT_RAIN = 0.35;
+/** Touch buttons' scale by size */
+export const BUTTON_SCALE: Record<ButtonSize, number> = {
+  small: 0.8,
+  medium: 1,
+  large: 1.25,
+};
+
+/**
+ * The settings (sound, display, controls): applied at once (the sound) or at the next
+ * race (the display), kept in the browser.
+ */
+@Injectable({ providedIn: "root" })
+export class SettingsService {
+  private audio = inject(AudioService);
+
+  readonly settings = signal<Settings>(SettingsService.load());
+
+  constructor() {
+    effect(() => {
+      const s = this.settings();
+      this.audio.setVolumes(
+        s.muted ? 0 : s.masterVolume / 10,
+        volumeGain(s.musicVolume),
+        volumeGain(s.effectsVolume)
+      );
+    });
+  }
+
+  /** The current settings (outside a reactive context) */
+  get value(): Settings {
+    return this.settings();
+  }
+
+  update(change: Partial<Settings>) {
+    this.settings.update((settings) => ({ ...settings, ...change }));
+    this.save();
+  }
+
+  /** Back to the default values (all of them, or these ones) */
+  reset(keys?: (keyof Settings)[]) {
+    if (keys) {
+      const change: Partial<Settings> = {};
+      for (const key of keys) {
+        (change as Record<string, unknown>)[key] = DEFAULT_SETTINGS[key];
+      }
+      this.settings.update((settings) => ({ ...settings, ...change }));
+    } else {
+      this.settings.set({ ...DEFAULT_SETTINGS });
+    }
+    this.save();
+  }
+
+  /** Replaces the settings (a save loaded), unknown values ignored */
+  import(saved: unknown) {
+    this.settings.set(SettingsService.clean(saved));
+    this.save();
+  }
+
+  private save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings()));
+    } catch {
+      // (private browsing: kept for the session)
+    }
+  }
+
+  private static load(): Settings {
+    try {
+      return SettingsService.clean(
+        JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
+      );
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  /** The defaults, with the saved values of the right type */
+  static clean(saved: unknown): Settings {
+    const result: Settings = { ...DEFAULT_SETTINGS };
+    if (!saved || typeof saved !== "object") {
+      return result;
+    }
+    const values = saved as Record<string, unknown>;
+    for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+      const value = values[key];
+      if (typeof value === typeof DEFAULT_SETTINGS[key]) {
+        (result as unknown as Record<string, unknown>)[key] = value;
+      }
+    }
+    for (const key of [
+      "masterVolume",
+      "musicVolume",
+      "effectsVolume",
+    ] as const) {
+      result[key] = Math.min(10, Math.max(0, Math.round(result[key])));
+    }
+    result.stickSensitivity = Math.min(
+      10,
+      Math.max(1, Math.round(result.stickSensitivity))
+    );
+    if (!(result.quality in QUALITY_PIXEL_RATIO)) {
+      result.quality = DEFAULT_SETTINGS.quality;
+    }
+    if (!["normal", "light", "off"].includes(result.weather)) {
+      result.weather = DEFAULT_SETTINGS.weather;
+    }
+    if (!["left", "right"].includes(result.stickSide)) {
+      result.stickSide = DEFAULT_SETTINGS.stickSide;
+    }
+    if (!(result.buttonSize in BUTTON_SCALE)) {
+      result.buttonSize = DEFAULT_SETTINGS.buttonSize;
+    }
+    return result;
+  }
+}

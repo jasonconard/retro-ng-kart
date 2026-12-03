@@ -1,5 +1,6 @@
 import { MoveAction, Racer } from "../models/racer";
 import { RacingLine } from "./racing-line";
+import { Point } from "../models/point";
 
 /** How far ahead on the racing line the AI aims (map pixels): base + per speed unit */
 const LOOKAHEAD_BASE = 22;
@@ -8,6 +9,8 @@ const LOOKAHEAD_PER_SPEED = 14;
 const STEER_DEAD_ZONE = 2;
 /** Above this angle the AI lifts off to turn tighter */
 const BRAKE_ANGLE = 40;
+/** Chasing a point (battles): lifts off above this angle, down to a quarter speed */
+const TIGHT_ANGLE = 55;
 const STUCK_SPEED = 0.15;
 const STUCK_TICKS = 45;
 const RECOVER_TICKS = 40;
@@ -28,7 +31,6 @@ export function getAiActions(
   topSpeed: number
 ): Actions {
   const ai = racer.ai;
-  const actions: Actions = {};
   const points = line.points;
   const count = points.length;
 
@@ -48,7 +50,25 @@ export function getAiActions(
     targetIndex = next;
   }
 
-  const target = offsetPoint(line, targetIndex, ai.offset);
+  return driveTowards(
+    racer,
+    offsetPoint(line, targetIndex, ai.offset),
+    topSpeed
+  );
+}
+
+/**
+ * Drives an AI kart towards a point (the racing line's, a kart chased, an item box):
+ * turns to it, lifts off in sharp turns, backs up when stuck against a wall.
+ */
+export function driveTowards(
+  racer: Racer,
+  target: Point,
+  topSpeed: number,
+  tightTurns = false
+): Actions {
+  const ai = racer.ai;
+  const actions: Actions = {};
   // The karts head to (sin(rotation), cos(rotation))
   const targetAngle =
     (Math.atan2(target.x - racer.x, target.y - racer.y) * 180) / Math.PI;
@@ -72,7 +92,11 @@ export function getAiActions(
   }
 
   const tooFast = racer.speed > topSpeed * ai.skill;
-  const sharpTurn = Math.abs(diff) > BRAKE_ANGLE && racer.speed > topSpeed / 2;
+  // (tight turns: lifts off whenever the target is well to the side, so it turns
+  // short instead of circling round it)
+  const sharpTurn =
+    Math.abs(diff) > (tightTurns ? TIGHT_ANGLE : BRAKE_ANGLE) &&
+    racer.speed > (tightTurns ? topSpeed / 4 : topSpeed / 2);
   if (tooFast || sharpTurn) {
     actions[MoveAction.no_move] = true;
   } else {

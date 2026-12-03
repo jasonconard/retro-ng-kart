@@ -31,8 +31,20 @@ export class RaceResultComponent {
     return times.length > 0 ? Math.min(...times) : null;
   });
 
+  readonly battle = computed(() => this.result().battle ?? null);
+
   readonly title = computed(() => {
     const position = this.result().position;
+    const battle = this.battle();
+    if (battle?.title) {
+      return battle.title;
+    }
+    if (battle) {
+      if (position === 1) {
+        return battle.timeUp ? "Victoire aux cœurs !" : "Dernier debout !";
+      }
+      return battle.knockedOut ? "K.O. !" : "Temps écoulé";
+    }
     if (position === 1) {
       return "Victoire !";
     }

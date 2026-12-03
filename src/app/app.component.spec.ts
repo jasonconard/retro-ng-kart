@@ -3,6 +3,7 @@ import { provideRouter } from "@angular/router";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { AppComponent } from "./app.component";
+import { AudioService } from "./engine/services/audio.service";
 
 describe("AppComponent", () => {
   let component: AppComponent;
@@ -15,6 +16,8 @@ describe("AppComponent", () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        // (no Web Audio in the tests)
+        { provide: AudioService, useValue: { setVolumes: () => {} } },
       ],
     }).compileComponents();
 

@@ -2,7 +2,9 @@
   <h2 class="result-title">{{ title() }}</h2>
   <p class="result-position">
     {{ result().position }}<sup>{{ result().position === 1 ? "er" : "e" }}</sup>
-    <span class="result-time">{{ result().raceTime | lapTime }}</span>
+    @if (!battle()) {
+      <span class="result-time">{{ result().raceTime | lapTime }}</span>
+    }
   </p>
   @if (bestLap(); as bestLap) {
     <p class="result-best">Meilleur tour : {{ bestLap | lapTime }}</p>
@@ -13,9 +15,22 @@
       <li [class.player]="standing.isPlayer">
         <span class="standing-position">{{ standing.position }}</span>
         <span class="standing-name">{{ standing.name }}</span>
-        <span class="standing-time">
-          {{ standing.time === null ? "—" : (standing.time | lapTime) }}
-        </span>
+        @if (battle()) {
+          <span class="standing-hearts">
+            @if (standing.score) {
+              {{ standing.score }}
+            } @else if (standing.hearts) {
+              {{ standing.hearts }}
+              <img src="assets/img/ui/heart.png" alt="cœurs" />
+            } @else {
+              KO
+            }
+          </span>
+        } @else {
+          <span class="standing-time">
+            {{ standing.time === null ? "—" : (standing.time | lapTime) }}
+          </span>
+        }
       </li>
     }
   </ol>

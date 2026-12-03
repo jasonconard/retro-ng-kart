@@ -2,11 +2,21 @@ import { Injectable, computed, inject, signal } from "@angular/core";
 import { DriverService } from "../engine/services/driver.service";
 import { Driver } from "../engine/models/driver";
 import { DriverStats } from "../engine/models/driverStats";
-import { GameMode, RACE_RULES, Rules } from "../engine/models/rules";
+import {
+  ArenaGame,
+  Difficulty,
+  GameMode,
+  RACE_RULES,
+  Rules,
+} from "../engine/models/rules";
 import { STATS_MAX } from "../engine/kart.constants";
 import { ProgressService } from "./progress.service";
 import {
   ARENAS,
+  ARENA_DURATIONS,
+  ARENA_GAMES,
+  ARENA_HEARTS,
+  ARENA_RIVALS,
   ARENA_SETTINGS,
   CIRCUITS,
   COMBAT_GADGETS,
@@ -94,12 +104,21 @@ export class MenuStateService {
   private readonly loadouts = signal<Partial<Record<GameMode, Loadout>>>({});
   readonly circuitId = signal(CIRCUITS[0].id);
   readonly arenaId = signal(ARENAS[0].id);
+  readonly arenaGame = signal<ArenaGame>("battle");
+  readonly arenaGameInfo = computed(
+    () =>
+      ARENA_GAMES.find((info) => info.id === this.arenaGame()) ?? ARENA_GAMES[0]
+  );
+  /** The steps done before the driver's (the arena: its game) */
+  readonly doneBefore = computed(() =>
+    this.mode() === GameMode.arena ? [this.arenaGameInfo().name] : []
+  );
   readonly difficultyId = signal("cc100");
   readonly worldId = signal(WORLDS[0].id);
   readonly challengeIndex = signal(0);
   readonly cupId = signal(CUPS[0].id);
   readonly sandboxSettings = signal(defaults(SANDBOX_SETTINGS, [1, 1, 0, 1]));
-  readonly arenaSettings = signal(defaults(ARENA_SETTINGS, [0, 0, 0, 1]));
+  readonly arenaSettings = signal(defaults(ARENA_SETTINGS, [0, 1, 2, 0]));
 
   readonly loadout = computed(
     () => this.loadouts()[this.mode()] ?? DEFAULT_LOADOUT
@@ -140,6 +159,29 @@ export class MenuStateService {
     ...RACE_RULES,
     difficulty: this.difficulty().value,
   }));
+  /** A battle in the arena, with its settings */
+  readonly arenaRules = computed<Rules>(() => {
+    const settings = this.arenaSettings();
+    const game = this.arenaGameInfo();
+    return {
+      mode: GameMode.arena,
+      laps: null,
+      items: game.items,
+      difficulty: Difficulty.cc100,
+      opponents: ARENA_RIVALS[settings["rivals"]] ?? 7,
+      countdown: true,
+      aiSkill: 0.92,
+      battle: {
+        game: game.id,
+        hearts: ARENA_HEARTS[settings["hearts"]] ?? 3,
+        // (the bomb: no time limit, it ends when it goes off)
+        duration: game.settings.includes("duration")
+          ? (ARENA_DURATIONS[settings["duration"]] ?? 180_000)
+          : 0,
+        crazy: game.items && settings["items"] === 1,
+      },
+    };
+  });
 
   /** Locked for the current mode (see isLocked) */
   isLocked(item: { unlock?: string; unlockKey?: string }): boolean {

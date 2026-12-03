@@ -1,0 +1,466 @@
+@use "../../../styles/menu" as *;
+
+.games {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 460px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 40px;
+  min-height: 0;
+}
+
+// ---- The games: a starting grid, as on the title screen ----
+
+.game-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.list-title {
+  margin: 8px 0 18px;
+  font-family: $font-display;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.game-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 12px 0;
+  border: none;
+  border-top: 1px solid $line;
+  background: none;
+  color: #9e9ab5;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s;
+
+  &:last-child {
+    border-bottom: 1px solid $line;
+  }
+
+  // A small checkered flag, on the chosen row
+  .game-flag {
+    flex: none;
+    width: 15px;
+    height: 20px;
+    margin-top: 6px;
+    background: repeating-conic-gradient($text 0 25%, $bg 0 50%) 0 0 / 10px
+      10px;
+    visibility: hidden;
+  }
+
+  .game-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .game-name {
+    font-family: $font-display;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+    transition: font-size 0.15s;
+  }
+
+  .game-under {
+    display: none;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .game-bar {
+    flex: none;
+    width: 36px;
+    height: 3px;
+    background: $accent;
+  }
+
+  .game-short {
+    color: $muted;
+    font-size: 15px;
+  }
+
+  .game-index {
+    margin-top: 8px;
+    color: #5e5b74;
+    font-family: $font-pixel;
+    font-size: 11px;
+  }
+
+  &:hover {
+    color: $text;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 2px;
+  }
+
+  &.selected {
+    padding: 16px 0 14px;
+    color: $text;
+
+    .game-flag {
+      visibility: visible;
+      animation: flag-in 300ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
+    }
+
+    .game-name {
+      font-size: 34px;
+      font-weight: 800;
+    }
+
+    .game-under {
+      display: flex;
+    }
+
+    .game-index {
+      margin-top: 14px;
+      color: $accent;
+    }
+  }
+}
+
+@keyframes flag-in {
+  from {
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+
+// ---- The game chosen, over the arena ----
+
+.game-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 24px;
+  background: $bg;
+
+  &::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba($bg, 0.2) 0%,
+      rgba($bg, 0) 25%,
+      rgba($bg, 0.95) 62%
+    );
+    content: "";
+  }
+}
+
+.preview-bg {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  animation: ken-burns 14s ease-in-out infinite alternate;
+}
+
+@keyframes ken-burns {
+  to {
+    transform: scale(1.1) translate(-2%, 1%);
+  }
+}
+
+.preview-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px;
+}
+
+.arena-chip {
+  background: rgba($bg, 0.7);
+}
+
+.game-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: $accent;
+  color: $bg;
+
+  app-icon {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+.badge-in {
+  animation: badge-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+@keyframes badge-in {
+  from {
+    transform: scale(0.3) rotate(-25deg);
+  }
+}
+
+.preview-info {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 28px 28px;
+}
+
+.info-in {
+  animation: info-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes info-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.preview-title {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 44px;
+  font-weight: 800;
+}
+
+.game-description {
+  margin: 0;
+  color: $muted;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: rgba($surface, 0.8);
+
+  app-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: $accent;
+  }
+}
+
+.rule-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  b {
+    font-family: $font-display;
+    font-size: 15px;
+  }
+
+  span {
+    color: $muted;
+    font-size: 12px;
+  }
+}
+
+.settings-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: $muted;
+  font-size: 13px;
+}
+
+.setting-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: $surface-2;
+  color: $text;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+// ---- Phone, portrait: the game chosen above, the list below ----
+@media #{$portrait} {
+  .games {
+    display: flex;
+    flex: none;
+    flex-direction: column-reverse;
+    gap: 16px;
+  }
+
+  .game-preview {
+    flex: none;
+    padding-top: 40px;
+  }
+
+  .preview-top {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    padding: 12px;
+  }
+
+  .game-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+
+    app-icon {
+      width: 22px;
+      height: 22px;
+    }
+  }
+
+  .preview-info {
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .preview-title {
+    font-size: 26px;
+  }
+
+  .rules {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .rule {
+    padding: 8px 12px;
+  }
+
+  .list-title {
+    display: none;
+  }
+
+  .game-row {
+    padding: 8px 0;
+
+    .game-name {
+      font-size: 18px;
+    }
+
+    &.selected {
+      padding: 10px 0;
+
+      .game-name {
+        font-size: 24px;
+      }
+    }
+  }
+}
+
+// ---- Phone, landscape: the list on the left, the game chosen on the right ----
+@media #{$landscape} {
+  .games {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 14px;
+  }
+
+  .list-title,
+  .game-list .eyebrow,
+  .game-description,
+  .settings-line,
+  .game-row .game-under {
+    display: none;
+  }
+
+  .game-row {
+    padding: 4px 0;
+
+    .game-name {
+      font-size: 15px;
+    }
+
+    .game-flag {
+      margin-top: 2px;
+    }
+
+    .game-index {
+      margin-top: 4px;
+    }
+
+    &.selected {
+      padding: 6px 0;
+
+      .game-name {
+        font-size: 20px;
+      }
+
+      .game-index {
+        margin-top: 6px;
+      }
+    }
+  }
+
+  .preview-top {
+    padding: 10px 12px;
+  }
+
+  .game-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+
+    app-icon {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .preview-info {
+    gap: 8px;
+    padding: 0 14px 14px;
+  }
+
+  .preview-title {
+    font-size: 22px;
+  }
+
+  .rule {
+    padding: 6px 8px;
+
+    app-icon {
+      display: none;
+    }
+  }
+
+  .rule-text b {
+    font-size: 12px;
+  }
+}

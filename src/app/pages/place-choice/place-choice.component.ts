@@ -66,23 +66,30 @@ export class PlaceChoiceComponent {
   readonly circuit = computed(() =>
     this.isArena() ? null : (this.place() as CircuitInfo)
   );
+  /** The arena's game (chosen before the driver): its settings only */
+  readonly arenaGame = this.state.arenaGameInfo;
   readonly settings = computed<Setting[]>(() =>
-    this.isArena() ? ARENA_SETTINGS : SANDBOX_SETTINGS
+    this.isArena()
+      ? ARENA_SETTINGS.filter((setting) =>
+          this.arenaGame().settings.includes(setting.id)
+        )
+      : SANDBOX_SETTINGS
   );
   readonly settingValues = computed(() =>
     this.isArena() ? this.state.arenaSettings() : this.state.sandboxSettings()
   );
 
   readonly done = computed(() => [
+    ...this.state.doneBefore(),
     this.state.driver().name,
     this.state.gadget().id === "none" ? "Garage" : this.state.gadget().name,
   ]);
   readonly cta = computed(() => {
-    if (this.isArena()) {
-      return { label: "Au combat !", icon: "swords" };
-    }
     if (!this.place().available) {
       return { label: "Bientôt disponible", icon: "lock" };
+    }
+    if (this.isArena()) {
+      return { label: "Au combat !", icon: "swords" };
     }
     return this.isRace()
       ? { label: "Lancer la course", icon: "flag" }
@@ -114,19 +121,21 @@ export class PlaceChoiceComponent {
     target.update((values) => ({ ...values, [id]: value }));
   }
 
-  /** Off to the race (the arena is a placeholder page) */
+  /** Off to the race, the ride or the battle */
   launch() {
-    if (this.isArena()) {
-      this.router.navigate(["/arene", "combat"]);
-      return;
-    }
     if (!this.place().available) {
       return;
     }
     this.state.commitDriver();
+    let page = ["/sandbox"];
+    if (this.isArena()) {
+      page = ["/arene", "combat"];
+    } else if (this.isRace()) {
+      page = ["/course"];
+    }
     // The circuit's data loaded first (once), then the race
     this.circuitService.selectCircuit(this.place().id).subscribe(() => {
-      this.router.navigate([this.isRace() ? "/course" : "/sandbox"]);
+      this.router.navigate(page);
     });
   }
 

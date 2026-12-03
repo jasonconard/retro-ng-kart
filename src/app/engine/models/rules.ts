@@ -7,7 +7,7 @@ export enum GameMode {
   cup = "cup",
   challenge = "challenge",
   sandbox = "sandbox",
-  /** Balloon battle in an arena (not playable yet) */
+  /** Battles in an arena */
   arena = "arena",
 }
 
@@ -38,6 +38,26 @@ export interface Rules {
   challenge?: ChallengeRules;
   /** Item boxes on the circuit, their objects (races and cups) */
   items?: boolean;
+  /** A battle in an arena: each kart's hearts, the last one standing wins */
+  battle?: BattleRules;
+}
+
+/**
+ * The games of the arena: battle (hearts), survival (meteors), bomb (hot potato),
+ * virus (tag), zone (king of the hill), flag (capture the flag)
+ */
+export type ArenaGame =
+  "battle" | "survival" | "bomb" | "virus" | "zone" | "flag";
+
+/** A game in the arena (the name: the first one, the battle) */
+export interface BattleRules {
+  game: ArenaGame;
+  /** Hearts of each kart (battle): a hit by an object takes one, none left: out */
+  hearts: number;
+  /** Time limit (ms), 0: none. Then the best score wins */
+  duration: number;
+  /** "Crazy" objects: only attacks, the boxes come back sooner */
+  crazy: boolean;
 }
 
 export const SANDBOX_RULES: Rules = {

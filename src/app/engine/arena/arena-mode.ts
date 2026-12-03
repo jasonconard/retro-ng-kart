@@ -1,0 +1,213 @@
+import {
+  AdditiveBlending,
+  Camera,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  RingGeometry,
+  Scene,
+} from "three";
+import { Point } from "../models/point";
+import { Racer } from "../models/racer";
+
+/** What the game gives an arena game */
+export interface ArenaHost {
+  scene: Scene;
+  /** Every kart, the player first */
+  racers: Racer[];
+  player: Racer;
+  /** The karts still in play */
+  active(): Racer[];
+  heightAt(x: number, y: number): number;
+  /** Can a kart drive there (no wall) */
+  open(x: number, y: number): boolean;
+  /** The arena's floor: its middle, the radius where the karts drive */
+  arena: { x: number; y: number; radius: number };
+  /** Places of the arena (item boxes, starts): goals, a zone's places */
+  spots: Point[];
+  /** Two bases far apart (capture the flag) */
+  bases: [Point, Point];
+  /** Out of the game: it explodes, leaves the arena */
+  knockOut(racer: Racer, now: number): void;
+  /** A hit: spins out a moment (true: hit, not protected) */
+  spin(racer: Racer, now: number): boolean;
+  sound(kind: "good" | "bad" | "boom"): void;
+  /** Faster (a speed factor) for a while (ms) */
+  boost(racer: Racer, amount: number, duration: number): void;
+  /** Time since the start (ms) */
+  elapsed(now: number): number;
+}
+
+/** A line of the HUD's board: a kart (or a team) and its score */
+export interface ArenaBoardRow {
+  name: string;
+  isPlayer: boolean;
+  text: string;
+  out?: boolean;
+  /** "#rrggbb": a team's color */
+  color?: string;
+}
+
+/** The end of a game: the karts from the best, their score, the title */
+export interface ArenaOutcome {
+  title: string;
+  ranking: Racer[];
+  scores: Map<Racer, string>;
+}
+
+/**
+ * A game of the arena (survival, bomb, virus, zone, flag): its rules each tick, what
+ * it shows, where its AIs drive, its end.
+ */
+export interface ArenaMode {
+  /** After the physics tick */
+  tick(now: number): void;
+  /** Every frame (the karts placed) */
+  render(now: number, camera: Camera): void;
+  /** Two karts touched */
+  contact?(a: Racer, b: Racer, now: number): void;
+  /** Hit by an object */
+  hit?(racer: Racer, by: Racer | null, now: number): void;
+  /** Where an AI drives; null: the battle's way (boxes, karts) */
+  aiTarget?(racer: Racer, now: number): Point | null;
+  /** The HUD: a line for the player, the board */
+  status(now: number): string | null;
+  board(): ArenaBoardRow[];
+  /** The game is over (its own end; the time limit is the host's) */
+  over(now: number): boolean;
+  outcome(timeUp: boolean): ArenaOutcome;
+  dispose(): void;
+}
+
+/** Team colors (capture the flag), the infected's */
+export const TEAM_COLORS = ["#2f7fd8", "#d8342f"];
+export const VIRUS_COLOR = "#5ee04a";
+
+/** "#rrggbb" as a number */
+export const hex = (color: string) => Number.parseInt(color.slice(1), 16);
+
+/**
+ * Away from a threat: a point this far, kept in the arena (turning along its edge
+ * when backed against it)
+ */
+export function fleePoint(
+  racer: Point,
+  threat: Point,
+  arena: { x: number; y: number; radius: number },
+  distance = 120
+): Point {
+  let dx = racer.x - threat.x;
+  let dy = racer.y - threat.y;
+  const length = Math.hypot(dx, dy) || 1;
+  dx /= length;
+  dy /= length;
+  const inside = (p: Point) =>
+    Math.hypot(p.x - arena.x, p.y - arena.y) < arena.radius * 0.85;
+  // Straight away, else more and more to the side
+  for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]) {
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    const point = {
+      x: racer.x + (dx * cos - dy * sin) * distance,
+      y: racer.y + (dx * sin + dy * cos) * distance,
+    };
+    if (inside(point)) {
+      return point;
+    }
+  }
+  return { x: arena.x, y: arena.y };
+}
+
+/** A random place of the floor, at most `share` of the radius from the middle */
+export function randomPoint(
+  arena: { x: number; y: number; radius: number },
+  share = 0.8
+): Point {
+  const a = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(Math.random()) * arena.radius * share;
+  return { x: arena.x + Math.cos(a) * r, y: arena.y + Math.sin(a) * r };
+}
+
+/** The nearest kart of a list (null: none) */
+export function nearestOf(from: Point, racers: Racer[]): Racer | null {
+  let best: Racer | null = null;
+  let bestDist = Infinity;
+  for (const racer of racers) {
+    const dist = Math.hypot(racer.x - from.x, racer.y - from.y);
+    if (racer !== from && dist < bestDist) {
+      best = racer;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+/** Where a chased kart will be soon */
+export function ahead(racer: Racer, ticks = 10): Point {
+  return {
+    x: racer.x + Math.sin(racer.angle) * racer.speed * ticks,
+    y: racer.y + Math.cos(racer.angle) * racer.speed * ticks,
+  };
+}
+
+/** A colored ring on the ground under the karts (teams, the infected...) */
+export class KartRings {
+  private readonly rings = new Map<Racer, Mesh>();
+  private readonly geometry = new RingGeometry(4.2, 5.4, 20);
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly heightAt: (x: number, y: number) => number
+  ) {}
+
+  set(racer: Racer, color: string | null) {
+    let ring = this.rings.get(racer);
+    if (!color) {
+      if (ring) {
+        this.scene.remove(ring);
+        (ring.material as MeshBasicMaterial).dispose();
+        this.rings.delete(racer);
+      }
+      return;
+    }
+    if (!ring) {
+      ring = new Mesh(
+        this.geometry,
+        new MeshBasicMaterial({
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          side: DoubleSide,
+          blending: AdditiveBlending,
+        })
+      );
+      this.scene.add(ring);
+      this.rings.set(racer, ring);
+    }
+    (ring.material as MeshBasicMaterial).color.setHex(hex(color));
+  }
+
+  render(now: number) {
+    for (const [racer, ring] of this.rings) {
+      const obj = racer.design?.obj;
+      // (not under the player's kart: right under the camera, it would fill the view)
+      ring.visible = !!obj?.visible && racer.outAt < 0 && !!racer.ai;
+      if (!ring.visible || !obj) {
+        continue;
+      }
+      ring.position.set(
+        obj.position.x,
+        obj.position.y,
+        this.heightAt(racer.x, racer.y) + 0.3
+      );
+      ring.rotation.z = now / 600;
+    }
+  }
+
+  dispose() {
+    for (const racer of this.rings.keys()) {
+      this.set(racer, null);
+    }
+    this.geometry.dispose();
+  }
+}

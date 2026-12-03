@@ -35,7 +35,7 @@ describe("TitleComponent", () => {
       "/pilote/cup",
       "/pilote/sandbox",
       "/defis",
-      "/pilote/arena",
+      "/arene/mode",
     ]);
   });
 });

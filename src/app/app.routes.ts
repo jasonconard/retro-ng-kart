@@ -2,7 +2,9 @@ import { Routes } from "@angular/router";
 import { GameMode } from "./engine/models/rules";
 
 /**
- * Race, sandbox, arena: /pilote/:mode → /garage/:mode → /circuit/:mode.
+ * Race, sandbox: /pilote/:mode → /garage/:mode → /circuit/:mode.
+ * Arena: /arene/mode (its game) → /pilote/arena → /garage/arena → /circuit/arena →
+ * /arene/combat.
  * Cups: /pilote/cup → /garage/cup → /coupes → /coupes/:cup (the 4 races).
  * Challenges: /defis → /defis/:world → /defis/:world/:challenge/pilote →
  * /defis/:world/:challenge (the race).
@@ -86,12 +88,25 @@ export const routes: Routes = [
       ),
   },
   {
+    path: "arene/mode",
+    loadComponent: () =>
+      import("./pages/arena-games/arena-games.component").then(
+        (m) => m.ArenaGamesComponent
+      ),
+  },
+  {
     path: "arene/combat",
     loadComponent: () =>
-      import("./pages/coming-soon/coming-soon.component").then(
-        (m) => m.ComingSoonComponent
+      import("./pages/arena/arena-page.component").then(
+        (m) => m.ArenaPageComponent
       ),
-    data: { mode: GameMode.arena },
+  },
+  {
+    path: "parametres",
+    loadComponent: () =>
+      import("./pages/settings/settings.component").then(
+        (m) => m.SettingsComponent
+      ),
   },
   { path: "**", redirectTo: "" },
 ];

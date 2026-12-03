@@ -1,0 +1,207 @@
+import { Color } from "three";
+import { Point } from "../models/point";
+import { Racer } from "../models/racer";
+import {
+  ArenaBoardRow,
+  ArenaHost,
+  ArenaMode,
+  ArenaOutcome,
+  KartRings,
+  VIRUS_COLOR,
+  ahead,
+  fleePoint,
+  nearestOf,
+  randomPoint,
+} from "./arena-mode";
+import { Puffs } from "./fx";
+import { formatTime } from "./format";
+
+/** The infected AIs go a bit faster (they would never catch anyone) */
+const INFECTED_PACE = 1.06;
+/** The healthy AIs flee an infected kart closer than this (map pixels) */
+const FLEE_RANGE = 220;
+const WANDER_TIME = 2500;
+/** Slime drips off the infected karts this often (ms) */
+const DRIP_EVERY = 260;
+
+/**
+ * Virus: one kart is infected at the start; it infects the karts it touches, who play
+ * with it. Everyone infected: the infected win; the time up with karts still healthy:
+ * the survivors win.
+ */
+export class VirusMode implements ArenaMode {
+  /** When each kart was infected (ms of the game) */
+  private readonly infected = new Map<Racer, number>();
+  private readonly rings: KartRings;
+  private readonly puffs: Puffs;
+  private readonly wander = new Map<Racer, { point: Point; until: number }>();
+  private readonly green = new Color(0.55, 1, 0.5);
+  private dripAt = 0;
+
+  constructor(private readonly host: ArenaHost) {
+    this.rings = new KartRings(host.scene, host.heightAt);
+    this.puffs = new Puffs(host.scene);
+  }
+
+  private healthy(): Racer[] {
+    return this.host.active().filter((racer) => !this.infected.has(racer));
+  }
+
+  tick(now: number) {
+    if (this.infected.size === 0) {
+      // Patient zero: one of the AIs (the player starts healthy)
+      const ais = this.host.racers.filter((racer) => racer.ai);
+      const first = ais[Math.floor(Math.random() * ais.length)];
+      if (first) {
+        this.infect(first, now);
+      }
+    }
+  }
+
+  private infect(racer: Racer, now: number) {
+    this.infected.set(racer, this.host.elapsed(now));
+    this.rings.set(racer, VIRUS_COLOR);
+    if (racer.ai) {
+      racer.ai.pace = INFECTED_PACE;
+    }
+    this.puffs.blast(
+      now,
+      racer.x,
+      racer.y,
+      this.host.heightAt(racer.x, racer.y),
+      "slime",
+      0.6
+    );
+    if (racer === this.host.player) {
+      this.host.sound("bad");
+    }
+  }
+
+  contact(a: Racer, b: Racer, now: number) {
+    const ia = this.infected.has(a);
+    const ib = this.infected.has(b);
+    if (ia !== ib) {
+      this.infect(ia ? b : a, now);
+    }
+  }
+
+  render(now: number) {
+    // The infected karts are green, slime drips off them
+    for (const racer of this.infected.keys()) {
+      racer.design?.material.color.copy(this.green);
+    }
+    if (now - this.dripAt > DRIP_EVERY) {
+      this.dripAt = now;
+      for (const racer of this.infected.keys()) {
+        const obj = racer.design?.obj;
+        if (obj?.visible) {
+          this.puffs.puff(
+            now,
+            "slime",
+            [
+              obj.position.x + (Math.random() - 0.5) * 3,
+              obj.position.y + (Math.random() - 0.5) * 3,
+              obj.position.z + 3,
+            ],
+            [0, 0, 0.004],
+            0.8,
+            0.001,
+            700
+          );
+        }
+      }
+    }
+    this.rings.render(now);
+    this.puffs.render(now);
+  }
+
+  /** The infected hunt the nearest healthy kart, the healthy flee the infected */
+  aiTarget(racer: Racer, now: number): Point {
+    const healthy = this.healthy();
+    if (this.infected.has(racer)) {
+      const prey = nearestOf(racer, healthy);
+      return prey ? ahead(prey, 14) : this.roam(racer, now);
+    }
+    const threat = nearestOf(
+      racer,
+      this.host.active().filter((other) => this.infected.has(other))
+    );
+    if (
+      threat &&
+      Math.hypot(threat.x - racer.x, threat.y - racer.y) < FLEE_RANGE
+    ) {
+      return fleePoint(racer, threat, this.host.arena);
+    }
+    return this.roam(racer, now);
+  }
+
+  private roam(racer: Racer, now: number): Point {
+    let wander = this.wander.get(racer);
+    if (
+      !wander ||
+      now > wander.until ||
+      Math.hypot(wander.point.x - racer.x, wander.point.y - racer.y) < 12
+    ) {
+      wander = {
+        point: randomPoint(this.host.arena, 0.75),
+        until: now + WANDER_TIME,
+      };
+      this.wander.set(racer, wander);
+    }
+    return wander.point;
+  }
+
+  status(): string | null {
+    const left = this.healthy().length;
+    if (this.infected.has(this.host.player)) {
+      return `Contaminé ! Plus que ${left} survivant${left > 1 ? "s" : ""}`;
+    }
+    return `${left} survivant${left > 1 ? "s" : ""} · évite le vert !`;
+  }
+
+  board(): ArenaBoardRow[] {
+    return this.ranking().map((racer) => ({
+      name: racer.name,
+      isPlayer: !racer.ai,
+      text: this.infected.has(racer) ? "contaminé" : "sain",
+      color: this.infected.has(racer) ? VIRUS_COLOR : undefined,
+    }));
+  }
+
+  /** Everyone infected */
+  over(): boolean {
+    return this.infected.size > 0 && this.healthy().length === 0;
+  }
+
+  /** The healthy first, then the last infected first */
+  private ranking(): Racer[] {
+    return [...this.host.racers].sort(
+      (a, b) =>
+        (this.infected.get(b) ?? Infinity) - (this.infected.get(a) ?? Infinity)
+    );
+  }
+
+  outcome(timeUp: boolean): ArenaOutcome {
+    const playerInfected = this.infected.has(this.host.player);
+    let title = "Contaminé…";
+    if (!timeUp || this.healthy().length === 0) {
+      title = "Victoire des contaminés !";
+    } else if (playerInfected) {
+      title = "Les survivants l'emportent";
+    } else {
+      title = "Tu as survécu !";
+    }
+    const scores = new Map(
+      this.host.racers.map((racer) => {
+        const at = this.infected.get(racer);
+        return [racer, at === undefined ? "Sain" : formatTime(at)];
+      })
+    );
+    return { title, ranking: this.ranking(), scores };
+  }
+
+  dispose() {
+    this.rings.dispose();
+    this.puffs.dispose();
+  }
+}

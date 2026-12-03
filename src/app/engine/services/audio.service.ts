@@ -10,6 +10,10 @@ export class AudioService {
 
   private audioListener: AudioListener;
   private audioLoader: AudioLoader;
+  /** The settings' gains: all the sounds, the music, the effects */
+  private master = 1;
+  private music = 1;
+  private effects = 1;
 
   // Engine and drift sounds; the music is the circuit's one (setSound), item sounds
   // are to come (playSound / stopSound ignore a sound without file).
@@ -29,6 +33,7 @@ export class AudioService {
 
   initSounds() {
     this.audioListener = new AudioListener();
+    this.audioListener.setMasterVolume(this.master);
     this.audioLoader = new AudioLoader();
 
     this.initSound(SoundKey.bonus);
@@ -50,12 +55,12 @@ export class AudioService {
       const audio = new Audio(this.audioListener);
       audio.setBuffer(buffer);
       audio.setLoop(sound.loop);
-      audio.setVolume(sound.volume);
+      audio.setVolume(sound.volume * this.gain(soundKey));
 
       const audioBackup = new Audio(this.audioListener);
       audioBackup.setBuffer(buffer);
       audioBackup.setLoop(sound.loop);
-      audioBackup.setVolume(sound.volume);
+      audioBackup.setVolume(sound.volume * this.gain(soundKey));
 
       // (replaced by setSound meanwhile)
       if (this.sounds[soundKey] !== sound) {
@@ -78,7 +83,7 @@ export class AudioService {
     if (current && current.url === sound.url) {
       current.volume = sound.volume;
       if (current.ready) {
-        current.audio.setVolume(sound.volume);
+        current.audio.setVolume(sound.volume * this.gain(soundKey));
       }
       return;
     }
@@ -130,7 +135,37 @@ export class AudioService {
   updateVolume(soundKey: SoundKey, volume: number) {
     const sound: Sound = this.sounds[soundKey];
     if (sound && sound.ready) {
-      sound.audio.setVolume(volume);
+      sound.audio.setVolume(volume * this.gain(soundKey));
     }
+  }
+
+  /**
+   * The settings' volumes: `master` for every sound (0: muted), `music` and
+   * `effects` (gains: 1, the sounds as they were made)
+   */
+  setVolumes(master: number, music: number, effects: number) {
+    this.master = master;
+    this.music = music;
+    this.effects = effects;
+    this.audioListener?.setMasterVolume(master);
+    for (const [key, sound] of this.sounds.entries()) {
+      if (sound?.ready) {
+        sound.audio.setVolume(sound.volume * this.gain(key));
+        sound.audioBackup?.setVolume(sound.volume * this.gain(key));
+      }
+    }
+  }
+
+  /** Is this sound music (else an effect) */
+  private static isMusic(soundKey: SoundKey): boolean {
+    return [
+      SoundKey.stageMusic,
+      SoundKey.stageSuccess,
+      SoundKey.stageFailed,
+    ].includes(soundKey);
+  }
+
+  private gain(soundKey: SoundKey): number {
+    return AudioService.isMusic(soundKey) ? this.music : this.effects;
   }
 }

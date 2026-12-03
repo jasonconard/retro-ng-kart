@@ -171,8 +171,30 @@ export interface Circuit {
   terrainCell?: number;
   /** Computed once from the heightmap */
   terrain?: Terrain;
+  /**
+   * The ground's mesh from another heightmap (its cells: `meshCell`, default 4): the
+   * physics reads `heightmap` (crisp cliffs, `terrainCell` 1), the mesh slopes down
+   * inside the cliffs' walls
+   */
+  meshHeightmap?: string;
+  meshCell?: number;
+  /** Computed once from the meshHeightmap */
+  meshTerrain?: Terrain;
   /** Low-poly props (palms, rocks, fences, a temple...) */
   models?: LowPolyModel[];
   /** A volcano: lava lake, smoke, eruptions throwing lava bombs on the track */
   volcano?: CircuitVolcano;
+  /**
+   * Its cliffs are ledges: a kart drives off them (it jumps), never up them (they stop
+   * it as walls). Their grounds are just above a wall: the AIs' paths avoid them.
+   */
+  ledges?: boolean;
+  /** An arena: where the karts start (the player first) */
+  spawns?: (Point & { direction: number })[];
+  /** An arena: its item boxes (else rows across the racing line) */
+  itemSpots?: Point[];
+  /** An arena: its floor (middle, radius where the karts drive) */
+  arena?: { x: number; y: number; radius: number };
+  /** An arena: two bases far apart (capture the flag) */
+  bases?: Point[];
 }

@@ -51,6 +51,46 @@ describe("RacerService", () => {
     });
   });
 
+  describe("ledges", () => {
+    it("drives off a cliff but never up it", () => {
+      circuitService.currentCircuit = { ledges: true } as Circuit;
+      // A mesa 20 high for y < 0, its cliff 2 px wide
+      vi.spyOn(circuitService, "heightAt").mockImplementation(
+        (_x: number, y: number) => Math.min(20, Math.max(0, -y * 10))
+      );
+      const kart = racer(3);
+      kart.x = 10;
+      kart.y = 3;
+      kart.h = 0;
+      // Up the cliff: stopped, even slowly; along the foot: free
+      expect(service.isLedge(kart, 10, -1)).toBe(true);
+      expect(service.isLedge(kart, 10, 0.5)).toBe(false);
+      kart.y = 0.2;
+      expect(service.isLedge(kart, 10, -0.1)).toBe(true);
+      expect(service.isLedge(kart, 14, 0.2)).toBe(false);
+      // From the top: off the edge
+      kart.y = -3;
+      kart.h = 20;
+      expect(service.isLedge(kart, 10, 1)).toBe(false);
+      // In the air, into the cliff's face
+      kart.y = 1;
+      kart.h = 5;
+      kart.airborne = true;
+      expect(service.isLedge(kart, 10, -1)).toBe(true);
+    });
+
+    it("is off on the other circuits", () => {
+      circuitService.currentCircuit = {} as Circuit;
+      vi.spyOn(circuitService, "heightAt").mockImplementation(
+        (_x: number, y: number) => -y * 10
+      );
+      const kart = racer(3);
+      kart.x = 10;
+      kart.y = 3;
+      expect(service.isLedge(kart, 10, -1)).toBe(false);
+    });
+  });
+
   describe("slopes", () => {
     it("slows down uphill, speeds up downhill, nothing on flat ground", () => {
       const kart = racer(3);

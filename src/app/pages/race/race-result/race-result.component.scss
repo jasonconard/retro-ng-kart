@@ -93,3 +93,17 @@
 .result-enter {
   animation: result-pop 250ms ease-out;
 }
+
+.standing-hearts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--color-accent);
+
+  img {
+    width: 18px;
+    height: 16px;
+    image-rendering: pixelated;
+  }
+}

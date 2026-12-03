@@ -10,6 +10,11 @@ export interface RacingLine {
 
 /** Ground under this value is a wall (same threshold as the karts' physics). */
 const WALL = 0.05;
+/**
+ * More walls for the paths: a cell (its top left pixel, its size) to go round (e.g. a
+ * cliff, driven off but not up)
+ */
+export type CellBlocked = (x: number, y: number, size: number) => boolean;
 /** Size of a path-finding cell (map pixels) */
 const CELL = 5;
 /** The more, the farther from the walls the line goes */
@@ -25,9 +30,10 @@ const INT32_MAX = 2_147_483_647;
  */
 export function computeRacingLine(
   mapGrounds: number[][],
-  checkpoints: Checkpoint[]
+  checkpoints: Checkpoint[],
+  blocked?: CellBlocked
 ): RacingLine {
-  const grid = new Grid(mapGrounds);
+  const grid = new Grid(mapGrounds, blocked);
   const gates = checkpoints.map((checkpoint) => grid.gate(checkpoint));
 
   const cells: number[] = [];
@@ -49,6 +55,27 @@ export function computeRacingLine(
     points,
     clearance: points.map((point) => grid.clearanceAt(point.x, point.y)),
   };
+}
+
+/**
+ * Paths across the map (an arena's AIs: to a box, after a kart), round the walls (and
+ * the cliffs, as walls), away from them
+ */
+export class NavGrid {
+  private readonly grid: Grid;
+
+  constructor(mapGrounds: number[][], blocked?: CellBlocked) {
+    this.grid = new Grid(mapGrounds, blocked);
+  }
+
+  /** The points of the way (every few pixels), `to` last */
+  path(from: Point, to: Point): Point[] {
+    const cells = this.grid.findPath(
+      this.grid.cellAt(from.x, from.y),
+      this.grid.cellAt(to.x, to.y)
+    );
+    return [...cells.slice(1, -1).map((cell) => this.grid.center(cell)), to];
+  }
 }
 
 function smoothLoop(points: Point[]): Point[] {
@@ -80,7 +107,7 @@ class Grid {
   /** Distance to the nearest wall cell, in cells */
   private readonly clearance: Int32Array;
 
-  constructor(mapGrounds: number[][]) {
+  constructor(mapGrounds: number[][], blocked?: CellBlocked) {
     this.width = Math.floor(mapGrounds.length / CELL);
     this.height = Math.floor((mapGrounds[0]?.length ?? 0) / CELL);
     const size = this.width * this.height;
@@ -91,8 +118,9 @@ class Grid {
     for (let x = 0; x < this.width; x++) {
       for (let y = 0; y < this.height; y++) {
         const cell = x * this.height + y;
-        const ground =
-          mapGrounds[x * CELL + (CELL >> 1)][y * CELL + (CELL >> 1)] ?? 0;
+        const ground = blocked?.(x * CELL, y * CELL, CELL)
+          ? 0
+          : (mapGrounds[x * CELL + (CELL >> 1)][y * CELL + (CELL >> 1)] ?? 0);
         this.ground[cell] = ground;
         if (ground <= WALL) {
           this.clearance[cell] = 0;

@@ -1,12 +1,7 @@
-import { ChangeDetectionStrategy, Component, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
-
-type FullscreenDocument = Document & {
-  webkitCancelFullScreen?: () => Promise<void>;
-};
-type FullscreenElement = HTMLElement & {
-  webkitRequestFullScreen?: () => Promise<void>;
-};
+import { FullscreenService } from "./shared/services/fullscreen.service";
+import { SettingsService } from "./shared/services/settings.service";
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,17 +11,15 @@ type FullscreenElement = HTMLElement & {
   imports: [RouterOutlet],
 })
 export class AppComponent {
-  public readonly deviceFullscreenEnabled = signal(false);
+  private readonly fullscreen = inject(FullscreenService);
+  public readonly deviceFullscreenEnabled = this.fullscreen.enabled;
+
+  constructor() {
+    // The settings applied from the start (the sound's volumes)
+    inject(SettingsService);
+  }
 
   toggleFullscreen() {
-    if (this.deviceFullscreenEnabled()) {
-      const doc = document as FullscreenDocument;
-      (doc.exitFullscreen || doc.webkitCancelFullScreen)?.call(doc);
-      this.deviceFullscreenEnabled.set(false);
-    } else {
-      const el = document.documentElement as FullscreenElement;
-      (el.requestFullscreen || el.webkitRequestFullScreen)?.call(el);
-      this.deviceFullscreenEnabled.set(true);
-    }
+    this.fullscreen.toggle();
   }
 }

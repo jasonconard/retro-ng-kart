@@ -1,0 +1,1135 @@
+@use "../../../styles/menu" as *;
+
+$danger: #ff6b6b;
+
+.settings-page {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 56px;
+  min-height: 0;
+}
+
+// ---- The sections: a starting grid ----
+
+.sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.sections-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 18px;
+}
+
+.sections-title {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border: none;
+  border-top: 1px solid $line;
+  background: none;
+  color: #9e9ab5;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: 1px solid $line;
+  }
+
+  .section-bar {
+    width: 3px;
+    height: 0;
+    background: $accent;
+    transition: height 0.2s;
+  }
+
+  .section-icon {
+    width: 18px;
+    height: 18px;
+    color: #5e5b74;
+  }
+
+  .section-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .section-name {
+    font-family: $font-display;
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .section-sub {
+    display: none;
+    color: $muted;
+    font-size: 13px;
+  }
+
+  .section-index {
+    color: #5e5b74;
+    font-family: $font-pixel;
+    font-size: 10px;
+  }
+
+  &:hover {
+    color: $text;
+  }
+
+  &.selected {
+    padding: 16px 0;
+    color: $text;
+
+    .section-bar {
+      height: 34px;
+    }
+
+    .section-icon,
+    .section-index {
+      color: $accent;
+    }
+
+    .section-icon {
+      width: 22px;
+      height: 22px;
+    }
+
+    .section-name {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .section-sub {
+      display: block;
+    }
+  }
+}
+
+// ---- The panel ----
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.panel-in {
+  animation: panel-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.panel-title {
+  margin: 0 0 6px;
+  font-family: $font-display;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.panel-sub {
+  margin: 0;
+  color: $muted;
+  font-size: 14px;
+}
+
+.rows-area {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group {
+  margin-top: 4px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: rgba($surface, 0.8);
+  transition: border-color 0.15s;
+
+  &.focused {
+    border-color: rgba($accent, 0.55);
+  }
+
+  &.main {
+    border-color: rgba($accent, 0.4);
+    background: rgba($accent, 0.08);
+
+    .row-icon {
+      background: $accent;
+      color: $bg;
+    }
+
+    .level-value {
+      color: $accent;
+    }
+  }
+}
+
+.row-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: $surface-2;
+
+  app-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.row-label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  b {
+    font-family: $font-display;
+    font-size: 16px;
+  }
+
+  span {
+    color: $muted;
+    font-size: 12px;
+  }
+}
+
+.row-volume,
+.row-level {
+  .row-label {
+    flex: none;
+    width: 190px;
+  }
+}
+
+// A toggle
+.switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $surface-2;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  i {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: $muted;
+    transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  }
+
+  &.on {
+    border-color: $accent;
+    background: $accent;
+
+    i {
+      background: $bg;
+      transform: translateX(20px);
+    }
+  }
+}
+
+// A choice
+.segmented {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: $surface-2;
+
+  button {
+    padding: 7px 14px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: $muted;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.on {
+      background: $text;
+      color: $bg;
+    }
+  }
+}
+
+// A volume, a level: 10 notches growing, − and +
+.level-control {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+}
+
+.round-btn.small {
+  flex: none;
+  width: 32px;
+  height: 32px;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.notches {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 5px;
+  height: 32px;
+
+  i {
+    flex: 1;
+    border-radius: 3px;
+    background: $surface-2;
+    cursor: pointer;
+    transition: background 0.15s;
+
+    &.on {
+      background: rgba($accent, 0.75);
+    }
+  }
+}
+
+.row.main .notches i.on {
+  background: $accent;
+}
+
+.level-value {
+  min-width: 64px;
+  white-space: nowrap;
+  font-family: $font-pixel;
+  font-size: 11px;
+  text-align: right;
+}
+
+// The sound: listening
+.listen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.listen-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: rgba($surface, 0.8);
+}
+
+.listen-art {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, $accent, $gold);
+  color: $bg;
+
+  app-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.listen-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  b {
+    font-family: $font-display;
+    font-size: 15px;
+  }
+
+  span:last-child {
+    color: $muted;
+    font-size: 12px;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1.5px solid $line;
+  border-radius: 999px;
+  background: transparent;
+  color: $text;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    border-color: $muted;
+  }
+
+  &.danger {
+    border-color: rgba($danger, 0.6);
+    color: $danger;
+  }
+
+  &.danger.solid {
+    border-color: $danger;
+    background: $danger;
+    color: $bg;
+  }
+}
+
+.hint,
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: $muted;
+  font-size: 13px;
+
+  app-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.notice {
+  color: $ok;
+}
+
+// The display: two columns (image, comfort)
+// (two columns: Comfort starts the second one)
+.panel-display .rows {
+  display: block;
+  column-gap: 20px;
+  columns: 2;
+
+  .row,
+  .group {
+    margin-bottom: 10px;
+    break-inside: avoid;
+  }
+
+  .group {
+    display: block;
+  }
+
+  .group:not(:first-child) {
+    break-before: column;
+  }
+}
+
+.panel-display .row-choice {
+  flex-wrap: wrap;
+
+  .segmented {
+    flex: 1 1 100%;
+
+    button {
+      flex: 1;
+    }
+  }
+}
+
+// The controls: the keyboard on the left, the touch screen on the right
+.panel-controls .rows-area {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 20px;
+}
+
+.panel-controls .key-map {
+  order: -1;
+}
+
+.panel-controls .row-choice {
+  flex-wrap: wrap;
+
+  .segmented {
+    flex: 1 1 100%;
+
+    button {
+      flex: 1;
+    }
+  }
+}
+
+.panel-controls .row-level .row-label {
+  width: auto;
+}
+
+.panel-controls .row-level {
+  flex-wrap: wrap;
+
+  .level-control {
+    flex: 1 1 100%;
+  }
+}
+
+.key-map {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: rgba($surface, 0.8);
+
+  > .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+
+    app-icon {
+      width: 14px;
+      height: 14px;
+    }
+  }
+}
+
+.key-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13px;
+
+  & + & {
+    border-top: 1px solid $line;
+  }
+}
+
+.caps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  kbd {
+    min-width: 30px;
+    padding: 5px 9px;
+    border: 1px solid $line;
+    border-radius: 7px;
+    background: $surface-2;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  i {
+    color: $muted;
+    font-style: normal;
+  }
+}
+
+// The data
+.progress-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: rgba($surface, 0.8);
+  --stat: #{$accent};
+
+  &.gold {
+    --stat: #{$gold};
+  }
+}
+
+.stat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: $muted;
+  font-family: $font-pixel;
+  font-size: 8px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--stat);
+  }
+}
+
+.stat-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+
+  b {
+    font-family: $font-display;
+    font-size: 28px;
+  }
+
+  span {
+    color: $muted;
+    font-size: 13px;
+  }
+}
+
+.stat-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: $surface-2;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--stat);
+  }
+}
+
+.data-row {
+  .row-buttons {
+    display: flex;
+    gap: 8px;
+  }
+
+  &.danger {
+    border-color: rgba($danger, 0.25);
+    background: rgba($danger, 0.06);
+
+    .row-icon {
+      background: rgba($danger, 0.15);
+      color: $danger;
+    }
+  }
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid $line;
+
+  p {
+    margin: 0;
+    color: $muted;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
+// The defaults' button (a square on phones)
+.defaults-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 22px;
+  border: 1.5px solid $line;
+  border-radius: 999px;
+  background: transparent;
+  color: $text;
+  font-family: $font-display;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// The reset's confirmation
+.confirm-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba($bg, 0.75);
+  animation: fade-in 200ms;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  padding: 28px;
+  border: 1px solid rgba($danger, 0.4);
+  border-radius: 24px;
+  background: $surface;
+  text-align: center;
+  animation: panel-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
+
+  h3 {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 22px;
+  }
+
+  p {
+    margin: 0;
+    color: $muted;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
+.confirm-icon {
+  width: 32px;
+  height: 32px;
+  color: $danger;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+// ---- Phones: tabs instead of the sections' grid ----
+@media #{$portrait}, #{$landscape} {
+  .section.selected .section-sub,
+  .sections-head,
+  .section-sub,
+  .section-index,
+  .section-bar,
+  .key-map,
+  .panel-head,
+  .defaults-btn span {
+    display: none;
+  }
+
+  .section {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 4px;
+    border: none;
+    border-radius: 12px;
+
+    &:last-child {
+      border: none;
+    }
+
+    .section-text {
+      flex: none;
+      align-items: center;
+    }
+
+    .section-name,
+    &.selected .section-name {
+      font-family: $font-body;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .section-icon,
+    &.selected .section-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    &.selected {
+      padding: 8px 4px;
+      border-bottom: 2px solid $accent;
+      background: $surface-2;
+    }
+  }
+
+  .row {
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+  }
+
+  .row-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+
+    app-icon {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .row-label b {
+    font-size: 14px;
+  }
+
+  .row-label span {
+    font-size: 11px;
+  }
+
+  .row-volume,
+  .row-level {
+    flex-wrap: wrap;
+
+    .row-label {
+      flex: 1;
+      width: auto;
+    }
+
+    .level-control {
+      flex: 1 1 100%;
+      gap: 10px;
+    }
+
+    .notches {
+      height: 22px;
+    }
+  }
+
+  .row-choice {
+    flex-wrap: wrap;
+
+    .segmented {
+      flex: 1 1 100%;
+
+      button {
+        flex: 1;
+        padding: 6px;
+        font-size: 12px;
+      }
+    }
+  }
+
+  .listen {
+    gap: 10px;
+  }
+
+  .listen-card {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .listen-art {
+    width: 36px;
+    height: 36px;
+  }
+
+  .listen-text {
+    b {
+      font-size: 12px;
+    }
+
+    span:last-child {
+      display: none;
+    }
+  }
+
+  .listen-card .pill {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .panel-controls .rows-area {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .progress-cards {
+    gap: 8px;
+  }
+
+  .stat {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .stat-value {
+    b {
+      font-size: 22px;
+    }
+
+    span {
+      font-size: 11px;
+    }
+  }
+
+  .data-row {
+    flex-wrap: wrap;
+
+    .row-buttons {
+      flex: 1 1 100%;
+
+      .pill {
+        flex: 1;
+        height: 32px;
+      }
+    }
+  }
+
+  .defaults-btn {
+    padding: 0;
+    width: 52px;
+    height: 52px;
+    justify-content: center;
+    border-radius: 16px;
+    background: $surface;
+  }
+}
+
+@media #{$portrait} {
+  .settings-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sections {
+    flex-direction: row;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 16px;
+    background: $surface;
+  }
+
+  .settings-panel {
+    flex: 1;
+  }
+}
+
+@media #{$landscape} {
+  .settings-page {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .sections {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 16px;
+    background: $surface;
+
+    .section {
+      flex: 1;
+    }
+  }
+
+  .panel-data {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    align-content: start;
+  }
+
+
+
+  .panel-data .progress-cards,
+  .panel-data .notice {
+    grid-column: 1 / -1;
+  }
+
+  .stat-head {
+    font-size: 6px;
+  }
+}
+
+@media #{$portrait} {
+  .panel-display .rows {
+    columns: 1;
+
+    .group:not(:first-child) {
+      break-before: auto;
+    }
+  }
+}
+
+// Phones, landscape: compact lines (the volumes: their name and notches only)
+@media #{$landscape} {
+  .settings-panel {
+    gap: 8px;
+  }
+
+  .rows,
+  .rows-area {
+    gap: 8px;
+  }
+
+  .row {
+    padding: 4px 10px;
+  }
+
+  .row-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .row-label span {
+    display: none;
+  }
+
+  .row-choice {
+    row-gap: 4px;
+
+    .segmented button {
+      padding: 4px 6px;
+    }
+  }
+
+  .row-volume,
+  .row-level {
+    flex-wrap: nowrap;
+
+    .row-label {
+      flex: none;
+      width: 150px;
+    }
+
+    .level-control {
+      flex: 1 1 auto;
+      gap: 6px;
+    }
+
+    .level-value {
+      min-width: 44px;
+      font-size: 9px;
+    }
+
+    .notches {
+      gap: 3px;
+      height: 16px;
+    }
+
+    .round-btn.small {
+      width: 26px;
+      height: 26px;
+    }
+  }
+
+  .listen {
+    align-content: start;
+  }
+
+  .listen-card {
+    align-self: start;
+    padding: 6px 10px;
+  }
+
+  .listen-art {
+    width: 30px;
+    height: 30px;
+  }
+
+  .listen-text .eyebrow {
+    display: none;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .panel-display .rows .row,
+  .panel-display .rows .group {
+    margin-bottom: 6px;
+  }
+}
+
+@media #{$portrait} {
+  .listen-text .eyebrow {
+    display: none;
+  }
+}
+
+@media #{$landscape} {
+  .panel-controls .rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 8px 12px;
+  }
+}
+
+@media #{$portrait}, #{$landscape} {
+  .about p {
+    font-size: 10px;
+  }
+}

@@ -1,4 +1,4 @@
-import { Difficulty, GameMode } from "../engine/models/rules";
+import { ArenaGame, Difficulty, GameMode } from "../engine/models/rules";
 import { ChallengeRules, Criterion } from "../engine/models/challenge";
 import { CircuitWeather } from "../engine/models/circuit";
 import { DriverStats } from "../engine/models/driverStats";
@@ -44,6 +44,8 @@ export interface ModeInfo {
   link: string[];
   /** Steps shown in the top bar */
   steps: string[];
+  /** Steps before the driver's (the arena: its game) */
+  firstStep?: number;
 }
 
 export const MODES: ModeInfo[] = [
@@ -87,10 +89,11 @@ export const MODES: ModeInfo[] = [
     mode: GameMode.arena,
     index: "05",
     label: "Arène",
-    description: "Ballons, objets et coups bas : dernier debout.",
+    description: "6 jeux : bataille, survie, bombe, zone, drapeau…",
     icon: "swords",
-    link: ["/pilote", GameMode.arena],
-    steps: ["Pilote", "Garage", "Arène"],
+    link: ["/arene", "mode"],
+    steps: ["Mode", "Pilote", "Garage", "Arène"],
+    firstStep: 1,
   },
 ];
 
@@ -368,6 +371,13 @@ export function isPlayable(
 
 export const ARENAS: Place[] = [
   {
+    id: "crater-arena",
+    name: "Cratère",
+    meta: "Désert · Mesa · Tremplins · 8 joueurs",
+    image: IMG + "arena-crater.jpg",
+    available: true,
+  },
+  {
     id: "rooftop",
     name: "Toit Néon",
     meta: "Parking · Nuit · 8 joueurs",
@@ -386,13 +396,6 @@ export const ARENAS: Place[] = [
     name: "Patinoire Glacier",
     meta: "Glace · Glissant · 8 joueurs",
     image: IMG + "arena-ice.jpg",
-    available: false,
-  },
-  {
-    id: "crater",
-    name: "Cratère",
-    meta: "Désert · Rampes · 8 joueurs",
-    image: IMG + "arena-crater.jpg",
     available: false,
   },
 ];
@@ -455,12 +458,132 @@ export const SANDBOX_SETTINGS: Setting[] = [
   { id: "items", label: "Objets", options: ["Off", "On"] },
 ];
 
+/** The games of the arena */
+export interface ArenaGameInfo {
+  id: ArenaGame;
+  name: string;
+  icon: string;
+  /** Its rule in a few words, in full */
+  short: string;
+  description: string;
+  /** Its settings (ids of ARENA_SETTINGS) */
+  settings: string[];
+  /** Item boxes in the arena */
+  items: boolean;
+  /** Its kind (the game choice's eyebrow) */
+  kind: string;
+  /** 3 key points of its rules: an icon, a value, what it is */
+  rules: { icon: string; value: string; label: string }[];
+}
+
+export const ARENA_GAMES: ArenaGameInfo[] = [
+  {
+    id: "battle",
+    name: "Bataille",
+    icon: "heart",
+    short: "Chaque objet reçu coûte un cœur.",
+    description: "Chaque objet reçu coûte un cœur : le dernier debout gagne.",
+    settings: ["hearts", "duration", "rivals", "items"],
+    items: true,
+    kind: "Élimination",
+    rules: [
+      { icon: "heart", value: "3 ou 5", label: "cœurs par pilote" },
+      { icon: "zap", value: "1 objet", label: "= 1 cœur perdu" },
+      { icon: "timer", value: "2 à 5 min", label: "puis le plus de cœurs" },
+    ],
+  },
+  {
+    id: "survival",
+    name: "Survie",
+    icon: "flame",
+    short: "Les météorites tombent, l'arène rétrécit.",
+    description:
+      "Des météorites s'abattent, surtout au centre, et l'arène rétrécit. Touché : éliminé.",
+    settings: ["duration", "rivals"],
+    items: false,
+    kind: "Élimination",
+    rules: [
+      { icon: "flame", value: "Météorites", label: "surtout au centre" },
+      { icon: "target", value: "La zone", label: "rétrécit peu à peu" },
+      { icon: "crown", value: "Le dernier", label: "en vie gagne" },
+    ],
+  },
+  {
+    id: "bomb",
+    name: "Bombe",
+    icon: "bomb",
+    short: "Passe-la avant qu'elle explose.",
+    description:
+      "Percute un kart pour lui passer la bombe. Gardée 10 s, elle explose : partie finie.",
+    settings: ["rivals"],
+    items: false,
+    kind: "Patate chaude",
+    rules: [
+      { icon: "bomb", value: "10 s", label: "et elle explose" },
+      { icon: "zap", value: "Un choc", label: "pour la passer" },
+      { icon: "timer", value: "Le moins", label: "de temps avec gagne" },
+    ],
+  },
+  {
+    id: "virus",
+    name: "Épidémie",
+    icon: "biohazard",
+    short: "Évite le vert jusqu'au bout du chrono.",
+    description:
+      "Un kart est contaminé, il contamine ceux qu'il touche. Tiens jusqu'au bout du chrono.",
+    settings: ["duration", "rivals"],
+    items: false,
+    kind: "Chat perché",
+    rules: [
+      { icon: "biohazard", value: "1 contaminé", label: "au départ" },
+      { icon: "users", value: "Un contact", label: "et tu es des leurs" },
+      { icon: "timer", value: "2 à 5 min", label: "à tenir sain" },
+    ],
+  },
+  {
+    id: "zone",
+    name: "Zone",
+    icon: "target",
+    short: "Le premier dans la zone marque.",
+    description:
+      "Une zone apparaît au hasard : le premier dedans marque. 5 points pour gagner.",
+    settings: ["duration", "rivals", "items"],
+    items: true,
+    kind: "Course au point",
+    rules: [
+      { icon: "target", value: "Une zone", label: "au hasard" },
+      { icon: "flag", value: "Le premier", label: "dedans marque" },
+      { icon: "trophy", value: "5 points", label: "pour gagner" },
+    ],
+  },
+  {
+    id: "flag",
+    name: "Drapeau",
+    icon: "flag",
+    short: "Vole le drapeau, ramène-le à ta base.",
+    description:
+      "Deux équipes : vole le drapeau adverse et ramène-le à ta base. 3 prises pour gagner.",
+    settings: ["duration", "rivals", "items"],
+    items: true,
+    kind: "Équipes",
+    rules: [
+      { icon: "users", value: "2 équipes", label: "bleus contre rouges" },
+      { icon: "flag", value: "Le drapeau", label: "à ramener chez toi" },
+      { icon: "trophy", value: "3 prises", label: "pour gagner" },
+    ],
+  },
+];
+
+/** Arena settings: the values of each option below */
 export const ARENA_SETTINGS: Setting[] = [
-  { id: "balloons", label: "Ballons", options: ["3", "5"] },
-  { id: "duration", label: "Durée", options: ["3 min", "5 min"] },
-  { id: "teams", label: "Équipes", options: ["Solo", "Duo"] },
+  { id: "hearts", label: "Cœurs", options: ["3", "5"] },
+  { id: "duration", label: "Durée", options: ["2 min", "3 min", "5 min"] },
+  { id: "rivals", label: "Adversaires", options: ["3", "5", "7"] },
   { id: "items", label: "Objets", options: ["Normaux", "Fous"] },
 ];
+export const ARENA_HEARTS = [3, 5];
+export const ARENA_DURATIONS = [2, 3, 5].map((minutes) => minutes * 60_000);
+export const ARENA_RIVALS = [3, 5, 7];
 
 // ---- Challenges ----
 

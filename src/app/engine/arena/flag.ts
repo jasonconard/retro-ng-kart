@@ -1,0 +1,363 @@
+import {
+  AdditiveBlending,
+  CircleGeometry,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  RingGeometry,
+} from "three";
+import { Point } from "../models/point";
+import { Racer } from "../models/racer";
+import { LowPolyBuilder } from "../world/lowpoly";
+import {
+  ArenaBoardRow,
+  ArenaHost,
+  ArenaMode,
+  ArenaOutcome,
+  KartRings,
+  TEAM_COLORS,
+  ahead,
+  hex,
+  nearestOf,
+} from "./arena-mode";
+import { Puffs } from "./fx";
+
+/** Captures to win */
+export const FLAG_CAPTURES = 3;
+const TEAM_NAMES = ["Bleus", "Rouges"];
+/** A base's radius, how close a kart takes a flag (map pixels) */
+const BASE_RADIUS = 18;
+const PICK = 9;
+/** A dropped flag goes back to its base after this (ms); its dropper can't take it
+ * again before this */
+const RETURN_TIME = 8000;
+const DROP_COOLDOWN = 1200;
+/** Defenders chase the enemies closer than this to their base (map pixels) */
+const GUARD_RANGE = 170;
+
+interface Flag {
+  team: number;
+  home: Point;
+  x: number;
+  y: number;
+  carrier: Racer | null;
+  /** -1: at its base */
+  droppedAt: number;
+  droppedBy: Racer | null;
+  mesh: Mesh;
+}
+
+/**
+ * Capture the flag: two teams (blue: the player's), a base and a flag each. Take the
+ * enemies' flag and bring it to your base; hit by an object or bumped by an enemy, the
+ * carrier drops it (back to its base after a while, or at once when one of its team
+ * touches it). The first team to 3 captures wins (or the most at the time limit).
+ */
+export class FlagMode implements ArenaMode {
+  private readonly teams = new Map<Racer, number>();
+  private readonly flags: Flag[];
+  private readonly scores = [0, 0];
+  private readonly captures = new Map<Racer, number>();
+  private readonly pads: Mesh[] = [];
+  private readonly rings: KartRings;
+  private readonly puffs: Puffs;
+
+  constructor(private readonly host: ArenaHost) {
+    // The teams alternate in the karts' order (the player first: blue)
+    for (const [i, racer] of host.racers.entries()) {
+      this.teams.set(racer, i % 2);
+    }
+    this.rings = new KartRings(host.scene, host.heightAt);
+    for (const racer of host.racers) {
+      this.rings.set(racer, TEAM_COLORS[this.teams.get(racer) ?? 0]);
+    }
+    this.puffs = new Puffs(host.scene);
+    this.flags = host.bases.map((home, team) => {
+      const b = new LowPolyBuilder(() => 0, 31 + team);
+      b.add({
+        type: "banner",
+        x: 0,
+        y: 0,
+        color: TEAM_COLORS[team],
+        scale: 0.75,
+      });
+      const mesh = b.mesh() ?? new Mesh();
+      host.scene.add(mesh);
+      // Its base: a pad of its color
+      const ground = host.heightAt(home.x, home.y) + 0.25;
+      const pad = new Mesh(
+        new CircleGeometry(BASE_RADIUS, 24),
+        new MeshBasicMaterial({
+          color: hex(TEAM_COLORS[team]),
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false,
+        })
+      );
+      pad.position.set(home.x, -home.y, ground);
+      const ring = new Mesh(
+        new RingGeometry(BASE_RADIUS - 2, BASE_RADIUS, 32),
+        new MeshBasicMaterial({
+          color: hex(TEAM_COLORS[team]),
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false,
+          side: DoubleSide,
+          blending: AdditiveBlending,
+        })
+      );
+      ring.position.set(home.x, -home.y, ground + 0.1);
+      host.scene.add(pad, ring);
+      this.pads.push(pad, ring);
+      return {
+        team,
+        home,
+        x: home.x,
+        y: home.y,
+        carrier: null,
+        droppedAt: -1,
+        droppedBy: null,
+        mesh,
+      };
+    });
+  }
+
+  private teamOf(racer: Racer): number {
+    return this.teams.get(racer) ?? 0;
+  }
+
+  tick(now: number) {
+    for (const flag of this.flags) {
+      const carrier = flag.carrier;
+      if (carrier) {
+        if (carrier.outAt >= 0) {
+          this.drop(flag, now);
+          continue;
+        }
+        flag.x = carrier.x;
+        flag.y = carrier.y;
+        const team = this.teamOf(carrier);
+        const base = this.host.bases[team];
+        if (Math.hypot(carrier.x - base.x, carrier.y - base.y) < BASE_RADIUS) {
+          // Captured: a point, the flag back to its base
+          this.scores[team]++;
+          this.captures.set(carrier, (this.captures.get(carrier) ?? 0) + 1);
+          this.home(flag);
+          this.puffs.blast(
+            now,
+            base.x,
+            base.y,
+            this.host.heightAt(base.x, base.y),
+            "fire",
+            1.4
+          );
+          this.host.sound(
+            team === this.teamOf(this.host.player) ? "good" : "bad"
+          );
+        }
+        continue;
+      }
+      if (flag.droppedAt >= 0 && now - flag.droppedAt > RETURN_TIME) {
+        this.home(flag);
+      }
+      for (const racer of this.host.active()) {
+        if (Math.hypot(racer.x - flag.x, racer.y - flag.y) > PICK) {
+          continue;
+        }
+        if (this.teamOf(racer) === flag.team) {
+          // Its own team touches it where it was dropped: back home
+          if (flag.droppedAt >= 0) {
+            this.home(flag);
+          }
+          continue;
+        }
+        const cooling =
+          racer === flag.droppedBy && now - flag.droppedAt < DROP_COOLDOWN;
+        if (!cooling && racer.spinUntil < now && !this.carrying(racer)) {
+          flag.carrier = racer;
+          if (racer === this.host.player) {
+            this.host.sound("good");
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  private carrying(racer: Racer): boolean {
+    return this.flags.some((flag) => flag.carrier === racer);
+  }
+
+  private home(flag: Flag) {
+    flag.carrier = null;
+    flag.x = flag.home.x;
+    flag.y = flag.home.y;
+    flag.droppedAt = -1;
+    flag.droppedBy = null;
+  }
+
+  private drop(flag: Flag, now: number) {
+    const carrier = flag.carrier;
+    flag.carrier = null;
+    flag.droppedAt = now;
+    flag.droppedBy = carrier;
+    if (carrier === this.host.player) {
+      this.host.sound("bad");
+    }
+  }
+
+  /** Bumped by an enemy: the carrier drops the flag */
+  contact(a: Racer, b: Racer, now: number) {
+    if (this.teamOf(a) === this.teamOf(b)) {
+      return;
+    }
+    for (const flag of this.flags) {
+      if (flag.carrier === a || flag.carrier === b) {
+        this.drop(flag, now);
+      }
+    }
+  }
+
+  /** Hit by an object: drops it too */
+  hit(racer: Racer, _by: Racer | null, now: number) {
+    for (const flag of this.flags) {
+      if (flag.carrier === racer) {
+        this.drop(flag, now);
+      }
+    }
+  }
+
+  render(now: number) {
+    for (const flag of this.flags) {
+      const obj = flag.carrier?.design?.obj;
+      if (obj) {
+        flag.mesh.position.set(
+          obj.position.x,
+          obj.position.y,
+          obj.position.z + 1
+        );
+      } else {
+        flag.mesh.position.set(
+          flag.x,
+          -flag.y,
+          this.host.heightAt(flag.x, flag.y)
+        );
+      }
+      flag.mesh.rotation.z = now / 900;
+    }
+    this.rings.render(now);
+    this.puffs.render(now);
+  }
+
+  /**
+   * The carrier goes home; the others: chase the enemy carrying their flag, bring
+   * theirs back, then half of each team attacks (the enemy flag), half defends
+   */
+  aiTarget(racer: Racer): Point {
+    const team = this.teamOf(racer);
+    const own = this.flags[team];
+    const enemy = this.flags[1 - team];
+    const base = this.host.bases[team];
+    if (enemy.carrier === racer) {
+      return base;
+    }
+    if (own.carrier) {
+      return ahead(own.carrier);
+    }
+    if (own.droppedAt >= 0) {
+      return own;
+    }
+    const mates = this.host.racers.filter(
+      (other) => this.teamOf(other) === team
+    );
+    const attacker = mates.indexOf(racer) % 2 === 0;
+    const enemies = this.host
+      .active()
+      .filter((other) => this.teamOf(other) !== team);
+    if (attacker) {
+      if (enemy.carrier) {
+        // Escort: after the enemy closest to the carrier
+        const threat = nearestOf(enemy.carrier, enemies);
+        return threat ? ahead(threat) : base;
+      }
+      return enemy;
+    }
+    const intruder = nearestOf(base, enemies);
+    if (
+      intruder &&
+      Math.hypot(intruder.x - base.x, intruder.y - base.y) < GUARD_RANGE
+    ) {
+      return ahead(intruder);
+    }
+    const { arena } = this.host;
+    return {
+      x: base.x + (arena.x - base.x) * 0.25,
+      y: base.y + (arena.y - base.y) * 0.25,
+    };
+  }
+
+  status(): string | null {
+    const score = `Bleus ${this.scores[0]} – ${this.scores[1]} Rouges`;
+    return this.carrying(this.host.player)
+      ? `${score} · ramène le drapeau !`
+      : score;
+  }
+
+  board(): ArenaBoardRow[] {
+    return this.ranking().map((racer) => ({
+      name: racer.name,
+      isPlayer: !racer.ai,
+      text: this.carrying(racer)
+        ? "drapeau"
+        : `${this.captures.get(racer) ?? 0} prise`,
+      color: TEAM_COLORS[this.teamOf(racer)],
+    }));
+  }
+
+  over(): boolean {
+    return this.scores.some((score) => score >= FLAG_CAPTURES);
+  }
+
+  /** The winning team first, each by its captures */
+  private ranking(): Racer[] {
+    const winner = this.scores[0] >= this.scores[1] ? 0 : 1;
+    return [...this.host.racers].sort(
+      (a, b) =>
+        Number(this.teamOf(b) === winner) - Number(this.teamOf(a) === winner) ||
+        (this.captures.get(b) ?? 0) - (this.captures.get(a) ?? 0)
+    );
+  }
+
+  outcome(): ArenaOutcome {
+    const mine = this.teamOf(this.host.player);
+    let title = "Égalité";
+    if (this.scores[0] !== this.scores[1]) {
+      const winner = this.scores[0] > this.scores[1] ? 0 : 1;
+      title =
+        winner === mine
+          ? `Victoire des ${TEAM_NAMES[winner]} !`
+          : `Les ${TEAM_NAMES[winner]} gagnent`;
+    }
+    const scores = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        `${TEAM_NAMES[this.teamOf(racer)]} · ${this.captures.get(racer) ?? 0}`,
+      ])
+    );
+    return { title, ranking: this.ranking(), scores };
+  }
+
+  dispose() {
+    for (const flag of this.flags) {
+      this.host.scene.remove(flag.mesh);
+      flag.mesh.geometry.dispose();
+    }
+    for (const pad of this.pads) {
+      this.host.scene.remove(pad);
+      pad.geometry.dispose();
+      (pad.material as MeshBasicMaterial).dispose();
+    }
+    this.rings.dispose();
+    this.puffs.dispose();
+  }
+}

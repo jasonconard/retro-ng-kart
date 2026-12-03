@@ -79,6 +79,13 @@ const SLOPE_PROBE = 4;
 const SLOPE_EFFECT = 0.8;
 const SLOPE_MIN_FACTOR = 0.6;
 const SLOPE_MAX_FACTOR = 1.4;
+/**
+ * Ledges (circuits with cliffs): steeper than this going up stops the kart as a wall;
+ * in the air, ground higher than the kart (plus this) too
+ */
+const LEDGE_SLOPE = 1;
+const LEDGE_AIR = 0.5;
+const LEDGE_PROBE = 3;
 
 export interface FallView {
   /** Height offset of the kart (sinking: negative, dropped back: positive) */
@@ -105,6 +112,43 @@ export class RacerService {
 
   public getGround(x: number, y: number): number {
     return this.circuitService.getGroundValue(x, y);
+  }
+
+  /**
+   * The kart can't go there: a wall, or (circuits with ledges) a cliff going up. Water
+   * is not blocked: the karts fall in.
+   */
+  public blocked(racer: Racer, x: number, y: number): boolean {
+    if (this.getGround(x, y) <= WALL && !this.circuitService.isWater(x, y)) {
+      return true;
+    }
+    return this.isLedge(racer, x, y);
+  }
+
+  /** A cliff up from where the kart is (circuits with ledges) */
+  public isLedge(racer: Racer, x: number, y: number): boolean {
+    if (!this.circuitService.currentCircuit?.ledges) {
+      return false;
+    }
+    const next = this.circuitService.heightAt(x, y);
+    if (racer.airborne && !Number.isNaN(racer.h)) {
+      return next > racer.h + LEDGE_AIR;
+    }
+    const dx = x - racer.x;
+    const dy = y - racer.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist === 0) {
+      return false;
+    }
+    // (read a bit ahead: the relief's cells have gentle corners at a cliff's foot,
+    // pushing on there would climb it little by little)
+    const probe = Math.max(dist, LEDGE_PROBE);
+    const here = this.circuitService.heightAt(racer.x, racer.y);
+    const ahead = this.circuitService.heightAt(
+      racer.x + (dx / dist) * probe,
+      racer.y + (dy / dist) * probe
+    );
+    return (Math.max(next, ahead) - here) / probe > LEDGE_SLOPE;
   }
 
   public move(racer: Racer, moveAction: MoveAction) {
@@ -140,17 +184,8 @@ export class RacerService {
     const nextX = racer.x + Math.sin(racer.angle) * racer.speed;
     const nextY = racer.y + Math.cos(racer.angle) * racer.speed;
 
-    const nextGround = this.getGround(nextX, nextY);
-
     // (the karts can drive into the water: they fall in)
-    if (nextGround > WALL || this.circuitService.isWater(nextX, nextY)) {
-      this.manageCheckpoints(racer, nextX, nextY);
-      this.manageItems(racer);
-
-      racer.x = nextX;
-      racer.y = nextY;
-      racer.againstWall = false;
-    } else {
+    if (this.blocked(racer, nextX, nextY)) {
       // A hit (not a kart already stopped against the wall)
       if (!racer.againstWall && Math.abs(racer.speed) > WALL_HIT_SPEED) {
         racer.wallHits++;
@@ -158,6 +193,13 @@ export class RacerService {
       racer.againstWall = true;
       // Bounces back, slower
       racer.accelerationLevel = -racer.accelerationLevel * ground * WALL_BOUNCE;
+    } else {
+      this.manageCheckpoints(racer, nextX, nextY);
+      this.manageItems(racer);
+
+      racer.x = nextX;
+      racer.y = nextY;
+      racer.againstWall = false;
     }
   }
 

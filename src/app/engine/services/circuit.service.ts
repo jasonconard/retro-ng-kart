@@ -670,7 +670,7 @@ export class CircuitService {
     const material = new MeshBasicMaterial({ map: tex });
     // (in relief with a terrain)
     const geometry =
-      circuit.terrain?.buildGeometry() ??
+      (circuit.meshTerrain ?? circuit.terrain)?.buildGeometry() ??
       new PlaneGeometry(circuit.width, circuit.height, 1, 1);
     const mesh = new Mesh(geometry, material);
     mesh.position.x = circuit.width / 2;
@@ -740,6 +740,17 @@ export class CircuitService {
         image.height,
         circuit.heightScale ?? 1,
         circuit.terrainCell,
+        circuit.heightPrecise
+      );
+    }
+    if (circuit.meshHeightmap && !circuit.meshTerrain) {
+      const image = await CircuitService.loadImage(circuit.meshHeightmap);
+      circuit.meshTerrain = Terrain.fromHeightmap(
+        CircuitService.readPixels(image),
+        image.width,
+        image.height,
+        circuit.heightScale ?? 1,
+        circuit.meshCell,
         circuit.heightPrecise
       );
     }

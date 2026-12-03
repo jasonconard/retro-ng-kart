@@ -73,19 +73,22 @@ export class RaceService {
           this.driverService.drivers().find((driver) => driver.id === id)
         )
       : this.pickOpponents(playerDriver, rules.opponents);
-    // The player starts last, the AIs in front of them
+    // The player starts last, the AIs in front of them; in an arena, all round it
     const grid = this.getGrid(start, drivers.length + 1);
+    const spawns = rules.battle ? circuit.spawns : undefined;
+    const spawnOf = (i: number) => (spawns ? spawns[i % spawns.length] : null);
 
     const usedDrivers = new Map<string, number>([[playerDriver.id, 1]]);
     const opponents = drivers.map((driver, i) => {
       const uses = (usedDrivers.get(driver.id) ?? 0) + 1;
       usedDrivers.set(driver.id, uses);
+      const spawn = spawnOf(i + 1);
       return this.createRacer(
         circuit,
         rules,
         driver,
-        grid[i],
-        start.direction,
+        spawn ?? grid[i],
+        spawn?.direction ?? start.direction,
         {
           name: uses > 1 ? `${driver.name} ${uses}` : driver.name,
           tint:
@@ -96,12 +99,13 @@ export class RaceService {
         }
       );
     });
+    const playerSpawn = spawnOf(0);
     const player = this.createRacer(
       circuit,
       rules,
       playerDriver,
-      grid.at(-1),
-      start.direction,
+      playerSpawn ?? grid.at(-1),
+      playerSpawn?.direction ?? start.direction,
       {}
     );
 

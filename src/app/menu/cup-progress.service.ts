@@ -1,4 +1,4 @@
-import { Injectable, signal } from "@angular/core";
+import { Injectable, computed, signal } from "@angular/core";
 
 const STORAGE_KEY = "retro-ng-kart.cups.v1";
 
@@ -19,6 +19,33 @@ export class CupProgressService {
     CupProgressService.load()
   );
 
+  /** Cups won (first place), every engine class */
+  readonly wins = computed(
+    () =>
+      Object.values(this.records()).filter((record) => record.place === 1)
+        .length
+  );
+
+  /** Every record (a save) */
+  snapshot(): Record<string, CupRecord> {
+    return this.records();
+  }
+
+  /** Replaces the records (a save loaded) */
+  import(saved: unknown) {
+    this.records.set(
+      saved && typeof saved === "object"
+        ? (saved as Record<string, CupRecord>)
+        : {}
+    );
+    this.save();
+  }
+
+  reset() {
+    this.records.set({});
+    this.save();
+  }
+
   best(cupId: string, ccId: string): CupRecord | null {
     return this.records()[`${cupId}:${ccId}`] ?? null;
   }
@@ -33,13 +60,17 @@ export class CupProgressService {
       (result.place === old.place && result.points > old.points);
     if (better) {
       this.records.update((records) => ({ ...records, [key]: result }));
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records()));
-      } catch {
-        // (private browsing: kept for the session)
-      }
+      this.save();
     }
     return better;
+  }
+
+  private save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records()));
+    } catch {
+      // (private browsing: kept for the session)
+    }
   }
 
   private static load(): Record<string, CupRecord> {

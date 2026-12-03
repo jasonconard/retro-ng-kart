@@ -2,12 +2,12 @@
   [eyebrow]="info().label + ' · ' + done().join(' · ')"
   [title]="info().label"
   [steps]="info().steps"
-  [current]="2"
+  [current]="(info().firstStep ?? 0) + 2"
   [done]="done()"
   [keys]="keys()"
   [primaryLabel]="cta().label"
   [primaryIcon]="cta().icon"
-  [primaryDisabled]="!isArena() && !place().available"
+  [primaryDisabled]="!place().available"
   (back)="back()"
   (primary)="launch()"
 >
@@ -37,7 +37,7 @@
           @if (circuit(); as circuit) {
             {{ isRace() ? circuit.cup : "Terrain libre · sans chrono" }}
           } @else {
-            Bataille de ballons · {{ place().meta }}
+            {{ arenaGame().name }} · {{ place().meta }}
           }
         </span>
         <h2 class="preview-title">{{ place().name }}</h2>
@@ -102,7 +102,9 @@
               </div>
             }
           </div>
-          <p class="settings-note">Réglages pas encore appliqués en jeu.</p>
+          @if (!isArena()) {
+            <p class="settings-note">Réglages pas encore appliqués en jeu.</p>
+          }
         }
       </div>
     </section>

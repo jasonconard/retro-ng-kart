@@ -16,6 +16,7 @@ import {
 import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
 import { POWERS, PowerId, drawPower } from "../models/power";
+import { Point } from "../models/point";
 
 const IMG = "assets/img/powers/";
 
@@ -87,6 +88,17 @@ export interface PowerHost {
   /** Two karts swap their places (the race's progress too) */
   swap(a: Racer, b: Racer): void;
   sound(kind: "pickup" | "use" | "hit"): void;
+  /** Draws the object of a box (default: by the kart's place in the race) */
+  draw?(racer: Racer): PowerId;
+  /** A kart was hit (it spins out) */
+  onHit?(racer: Racer, now: number, by: Racer | null): void;
+}
+
+export interface PowersOptions {
+  /** Where the boxes are (else: rows across the racing line) */
+  spots?: Point[];
+  /** Time before a box taken comes back (ms) */
+  respawn?: number;
 }
 
 interface Box {
@@ -204,15 +216,40 @@ export class Powers {
   private readonly materials: (SpriteMaterial | MeshBasicMaterial)[] = [];
   private readonly shields = new Map<Racer, Mesh>();
 
+  private readonly boxRespawn: number;
+
+  /**
+   * `racers`: the karts in play (an arena takes the ones knocked out off this list)
+   */
   constructor(
     private readonly scene: Scene,
     private readonly racers: Racer[],
     private readonly host: PowerHost,
-    line: RacingLine | null
+    line: RacingLine | null,
+    options: PowersOptions = {}
   ) {
-    if (line) {
+    this.boxRespawn = options.respawn ?? BOX_RESPAWN;
+    if (options.spots) {
+      const material = this.spriteMaterial(IMG + "item-box.png");
+      for (const spot of options.spots) {
+        this.addBox(material, spot.x, spot.y);
+      }
+    } else if (line) {
       this.placeBoxes(line);
     }
+  }
+
+  /** The boxes that can be taken now */
+  availableBoxes(now: number): Point[] {
+    return this.boxes.filter((box) => now - box.takenAt >= this.boxRespawn);
+  }
+
+  private addBox(material: SpriteMaterial, x: number, y: number) {
+    const sprite = new Sprite(material);
+    sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
+    sprite.position.set(x, -y, this.host.heightAt(x, y) + BOX_SIZE / 2 + 1);
+    this.scene.add(sprite);
+    this.boxes.push({ x, y, takenAt: -Infinity, sprite });
   }
 
   // ---- Boxes ----
@@ -232,13 +269,7 @@ export class Powers {
       const spacing = Math.min(BOX_SPACING, (2 * room) / (BOXES_PER_ROW - 1));
       for (let i = 0; i < BOXES_PER_ROW; i++) {
         const offset = (i - (BOXES_PER_ROW - 1) / 2) * spacing;
-        const x = p.x + ax * offset;
-        const y = p.y + ay * offset;
-        const sprite = new Sprite(material);
-        sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
-        sprite.position.set(x, -y, this.host.heightAt(x, y) + BOX_SIZE / 2 + 1);
-        this.scene.add(sprite);
-        this.boxes.push({ x, y, takenAt: -Infinity, sprite });
+        this.addBox(material, p.x + ax * offset, p.y + ay * offset);
       }
     }
   }
@@ -257,7 +288,7 @@ export class Powers {
 
   private pickBoxes(now: number) {
     for (const box of this.boxes) {
-      if (now - box.takenAt < BOX_RESPAWN) {
+      if (now - box.takenAt < this.boxRespawn) {
         continue;
       }
       for (const racer of this.racers) {
@@ -268,7 +299,8 @@ export class Powers {
           box.takenAt = now;
           if (racer.power === null && racer.powerRollUntil < now) {
             racer.powerRollUntil = now + ROLL_TIME;
-            racer.power = drawPower(this.host.rankOf(racer));
+            racer.power =
+              this.host.draw?.(racer) ?? drawPower(this.host.rankOf(racer));
             racer.powerUses = POWERS[racer.power].uses;
             // The AIs wait a bit (and the right moment) to use it
             racer.powerUseAt = now + ROLL_TIME + 600 + Math.random() * 2500;
@@ -403,7 +435,7 @@ export class Powers {
             24,
             350
           );
-          this.hit(target, now, SPIN_HIT);
+          this.hit(target, now, SPIN_HIT, racer);
         }
         break;
       }
@@ -494,8 +526,16 @@ export class Powers {
 
   // ---- Hits ----
 
-  /** A kart hit: spins out, slowed (a shield takes the hit instead). True: hit. */
-  hit(racer: Racer, now: number, spin: number): boolean {
+  /**
+   * A kart hit (`by` another one): spins out, slowed (a shield takes the hit instead).
+   * True: hit.
+   */
+  hit(
+    racer: Racer,
+    now: number,
+    spin: number,
+    by: Racer | null = null
+  ): boolean {
     if (racer.fallStart >= 0 || racer.safeUntil > now) {
       return false;
     }
@@ -510,6 +550,7 @@ export class Powers {
     if (!racer.ai) {
       this.host.sound("hit");
     }
+    this.host.onHit?.(racer, now, by === racer ? null : by);
     return true;
   }
 
@@ -520,7 +561,7 @@ export class Powers {
       [b, a],
     ]) {
       if (shielded.shieldUntil > now && other.shieldUntil <= now) {
-        this.hit(other, now, SPIN_HIT);
+        this.hit(other, now, SPIN_HIT, shielded);
         shielded.shieldUntil = -1;
         this.removeShield(shielded);
         return;
@@ -681,7 +722,7 @@ export class Powers {
         }
         for (const racer of this.touching(thing.x, thing.y, OIL_RADIUS)) {
           if (racer !== thing.owner || now - thing.at > OWNER_SAFE) {
-            this.hit(racer, now, SPIN_SLIP);
+            this.hit(racer, now, SPIN_SLIP, thing.owner);
           }
         }
         return true;
@@ -733,7 +774,7 @@ export class Powers {
           (racer) => racer !== thing.owner
         );
         if (target) {
-          this.hit(target, now, SPIN_HIT);
+          this.hit(target, now, SPIN_HIT, thing.owner);
           return false;
         }
         return true;
@@ -754,7 +795,7 @@ export class Powers {
           return true;
         }
         if (thing.payload === "rock") {
-          this.explode(thing.x, thing.y, now);
+          this.explode(thing.x, thing.y, now, thing.owner);
         } else {
           this.dropPotion(thing.owner, thing.x, thing.y, now);
         }
@@ -831,7 +872,7 @@ export class Powers {
             this.inStars(thing, racer)
           ) {
             thing.hit.add(racer);
-            this.hit(racer, now, SPIN_SLIP);
+            this.hit(racer, now, SPIN_SLIP, thing.owner);
           }
         }
         return true;
@@ -853,10 +894,15 @@ export class Powers {
     }
   }
 
-  private explode(x: number, y: number, now: number) {
+  /** An explosion, an effect only (a kart knocked out) */
+  burst(x: number, y: number, now: number) {
+    this.flash(now, IMG + "explosion.png", x, y, 30, 30, 650);
+  }
+
+  private explode(x: number, y: number, now: number, owner: Racer) {
     this.flash(now, IMG + "explosion.png", x, y, 26, 26, 500);
     for (const racer of this.touching(x, y, ROCK_BLAST)) {
-      if (this.hit(racer, now, SPIN_HIT)) {
+      if (this.hit(racer, now, SPIN_HIT, owner)) {
         const dx = racer.x - x;
         const dy = racer.y - y;
         const dist = Math.hypot(dx, dy) || 1;
@@ -882,7 +928,7 @@ export class Powers {
   render(now: number) {
     const spin = Math.cos(now / 260);
     for (const box of this.boxes) {
-      const taken = now - box.takenAt < BOX_RESPAWN;
+      const taken = now - box.takenAt < this.boxRespawn;
       box.sprite.visible = !taken;
       box.sprite.scale.x = BOX_SIZE * (0.75 + 0.25 * Math.abs(spin));
     }

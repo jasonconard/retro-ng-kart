@@ -1,0 +1,374 @@
+import {
+  AdditiveBlending,
+  BufferGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  RingGeometry,
+} from "three";
+import { Point } from "../models/point";
+import { Racer } from "../models/racer";
+import { LowPolyBuilder } from "../world/lowpoly";
+import {
+  ArenaBoardRow,
+  ArenaHost,
+  ArenaMode,
+  ArenaOutcome,
+  fleePoint,
+  randomPoint,
+} from "./arena-mode";
+import { Puffs } from "./fx";
+import { formatTime } from "./format";
+
+/** A meteor's fall (ms), where it comes from (map pixels aside, world units up) */
+const FALL = 1700;
+const FROM_SIDE = 90;
+const FROM_HIGH = 230;
+/** Karts closer than this when it lands are crushed (map pixels), not if this high */
+const BLAST = 15;
+const REACH_HEIGHT = 6;
+const MARKER = 14;
+/** Time between two meteors (ms): at the start, at the end */
+const EVERY_START = 650;
+const EVERY_END = 180;
+/** Aimed: near the middle, at a kart, anywhere in the safe zone */
+const AIM_MIDDLE = 0.5;
+const AIM_KART = 0.25;
+/** The safe zone shrinks down to this radius at this share of the time */
+const MIN_RADIUS = 70;
+const SHRINK_SHARE = 0.8;
+/** Out of the safe zone: a meteor at the kart this often (ms) */
+const OUTSIDE_EVERY = 1100;
+/** The AIs flee a meteor landing within this time (ms), this close (map pixels) */
+const DODGE_TIME = 1300;
+const DODGE_RANGE = 26;
+/** Share of the meteors an AI doesn't see coming */
+const UNSEEN = 0.3;
+const WANDER_TIME = 2500;
+
+interface Meteor {
+  x: number;
+  y: number;
+  launch: number;
+  mesh: Mesh;
+  marker: Mesh;
+  trailAt: number;
+  /** 0..1: the AIs below UNSEEN don't see it */
+  seen: number;
+}
+
+/**
+ * Survival: meteors fall on the arena, more often on its middle (the karts are pushed
+ * to take risks), and the safe zone shrinks (a red wall): outside it, the meteors aim
+ * at you. Crushed: out. The last one standing (or all the survivors at the end) wins.
+ */
+export class SurvivalMode implements ArenaMode {
+  private readonly meteors: Meteor[] = [];
+  private readonly geometry: BufferGeometry;
+  private readonly wall: Mesh;
+  private readonly puffs: Puffs;
+  private next = 0;
+  private readonly outsideSince = new Map<Racer, number>();
+  private readonly wander = new Map<Racer, { point: Point; until: number }>();
+  private radius: number;
+
+  constructor(
+    private readonly host: ArenaHost,
+    private readonly duration: number
+  ) {
+    this.radius = host.arena.radius;
+    const b = new LowPolyBuilder(() => 0, 17);
+    b.blob([0, 0, 0], 6, 6, "#4a3a36", 0.35);
+    b.blob([1, 0.6, 0.5], 5.2, 5.2, "#ff8a2a", 0.4, true);
+    this.geometry = b.mesh()?.geometry ?? new BufferGeometry();
+    this.puffs = new Puffs(host.scene);
+    // The safe zone's edge: a red wall of light (radius 1, scaled)
+    this.wall = new Mesh(
+      new CylinderGeometry(1, 1, 14, 64, 1, true),
+      new MeshBasicMaterial({
+        color: 0xff_3a_1a,
+        transparent: true,
+        opacity: 0.32,
+        depthWrite: false,
+        side: DoubleSide,
+        blending: AdditiveBlending,
+      })
+    );
+    this.wall.rotation.x = Math.PI / 2;
+    host.scene.add(this.wall);
+  }
+
+  /** The safe zone's radius at this time */
+  private safeRadius(now: number): number {
+    const { radius } = this.host.arena;
+    if (!this.duration) {
+      return radius;
+    }
+    const t = Math.min(
+      1,
+      this.host.elapsed(now) / (this.duration * SHRINK_SHARE)
+    );
+    return radius - (radius - MIN_RADIUS) * t;
+  }
+
+  tick(now: number) {
+    const { arena } = this.host;
+    this.radius = this.safeRadius(now);
+    const active = this.host.active();
+    if (this.next === 0) {
+      this.next = now + 1500;
+    }
+    if (now >= this.next) {
+      const t = this.duration
+        ? Math.min(1, this.host.elapsed(now) / this.duration)
+        : 0.5;
+      this.next = now + EVERY_START + (EVERY_END - EVERY_START) * t;
+      this.launch(now, this.aim(active));
+    }
+    // Out of the safe zone: the meteors come for you
+    for (const racer of active) {
+      const out =
+        Math.hypot(racer.x - arena.x, racer.y - arena.y) > this.radius;
+      if (!out) {
+        this.outsideSince.delete(racer);
+        continue;
+      }
+      const since = this.outsideSince.get(racer) ?? now;
+      this.outsideSince.set(racer, since);
+      if (now - since >= OUTSIDE_EVERY) {
+        this.outsideSince.set(racer, now);
+        this.launch(now, { x: racer.x, y: racer.y });
+      }
+    }
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const meteor = this.meteors[i];
+      if (now >= meteor.launch + FALL) {
+        this.land(meteor, now);
+        this.host.scene.remove(meteor.mesh, meteor.marker);
+        (meteor.mesh.material as MeshBasicMaterial).dispose();
+        (meteor.marker.material as MeshBasicMaterial).dispose();
+        meteor.marker.geometry.dispose();
+        this.meteors.splice(i, 1);
+      }
+    }
+  }
+
+  /** Where the next meteor falls: mostly near the middle */
+  private aim(active: Racer[]): Point {
+    const { arena } = this.host;
+    const roll = Math.random();
+    if (roll < AIM_MIDDLE) {
+      // (a gaussian round the middle)
+      const sigma = this.radius * 0.38;
+      const r =
+        Math.sqrt(-2 * Math.log(1 - Math.random() * 0.999)) * sigma * 0.7;
+      const a = Math.random() * Math.PI * 2;
+      return {
+        x: arena.x + Math.cos(a) * Math.min(r, this.radius),
+        y: arena.y + Math.sin(a) * Math.min(r, this.radius),
+      };
+    }
+    if (roll < AIM_MIDDLE + AIM_KART && active.length > 0) {
+      const racer = active[Math.floor(Math.random() * active.length)];
+      return {
+        x: racer.x + Math.sin(racer.angle) * racer.speed * 25,
+        y: racer.y + Math.cos(racer.angle) * racer.speed * 25,
+      };
+    }
+    return randomPoint({ ...arena, radius: this.radius }, 0.95);
+  }
+
+  private launch(now: number, target: Point) {
+    const ground = this.host.heightAt(target.x, target.y);
+    const mesh = new Mesh(
+      this.geometry,
+      new MeshBasicMaterial({ vertexColors: true })
+    );
+    mesh.visible = false;
+    const marker = new Mesh(
+      new RingGeometry(MARKER * 0.82, MARKER, 20),
+      new MeshBasicMaterial({
+        color: 0xff_30_10,
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false,
+      })
+    );
+    marker.add(
+      new Mesh(
+        new CircleGeometry(MARKER * 0.8, 14),
+        new MeshBasicMaterial({
+          color: 0x00_00_00,
+          transparent: true,
+          opacity: 0.45,
+          depthWrite: false,
+        })
+      )
+    );
+    marker.position.set(target.x, -target.y, ground + 1.2);
+    this.host.scene.add(mesh, marker);
+    this.meteors.push({
+      x: target.x,
+      y: target.y,
+      launch: now,
+      mesh,
+      marker,
+      trailAt: 0,
+      seen: Math.random(),
+    });
+  }
+
+  private land(meteor: Meteor, now: number) {
+    const ground = this.host.heightAt(meteor.x, meteor.y);
+    this.puffs.blast(now, meteor.x, meteor.y, ground, "fire", 1.2);
+    for (const racer of this.host.active()) {
+      const close = Math.hypot(racer.x - meteor.x, racer.y - meteor.y) < BLAST;
+      const low = racer.h - this.host.heightAt(racer.x, racer.y) < REACH_HEIGHT;
+      if (close && low) {
+        this.host.knockOut(racer, now);
+      }
+    }
+    if (
+      Math.hypot(this.host.player.x - meteor.x, this.host.player.y - meteor.y) <
+      160
+    ) {
+      this.host.sound("boom");
+    }
+  }
+
+  render(now: number) {
+    const { arena } = this.host;
+    this.wall.scale.set(this.radius, 1, this.radius);
+    this.wall.position.set(arena.x, -arena.y, 4);
+    (this.wall.material as MeshBasicMaterial).opacity =
+      0.13 + 0.06 * Math.sin(now / 200);
+    for (const meteor of this.meteors) {
+      const t = (now - meteor.launch) / FALL;
+      const ground = this.host.heightAt(meteor.x, meteor.y);
+      meteor.mesh.visible = true;
+      // Down a slanted line, spinning; its shadow grows and blinks faster
+      meteor.mesh.position.set(
+        meteor.x + FROM_SIDE * (1 - t),
+        -(meteor.y - FROM_SIDE * 0.6 * (1 - t)),
+        ground + 2 + FROM_HIGH * (1 - t) * (1 - t)
+      );
+      meteor.mesh.rotation.set(now / 140, now / 210, 0);
+      const size = 0.25 + 0.75 * t;
+      meteor.marker.scale.set(size, size, 1);
+      (meteor.marker.material as MeshBasicMaterial).opacity =
+        Math.sin(now / (50 + 140 * (1 - t))) > 0 ? 0.8 : 0.35;
+      if (now - meteor.trailAt > 40) {
+        meteor.trailAt = now;
+        const p = meteor.mesh.position;
+        this.puffs.puff(
+          now,
+          "fire",
+          [p.x, p.y, p.z],
+          [0, 0, 0.003],
+          3.6,
+          0.003,
+          600
+        );
+      }
+    }
+    this.puffs.render(now);
+  }
+
+  /** The AIs dodge the meteors about to land, stay in the safe zone, roam */
+  aiTarget(racer: Racer, now: number): Point {
+    const { arena } = this.host;
+    for (const meteor of this.meteors) {
+      const left = meteor.launch + FALL - now;
+      if (
+        meteor.seen >= UNSEEN &&
+        left < DODGE_TIME &&
+        Math.hypot(racer.x - meteor.x, racer.y - meteor.y) < DODGE_RANGE
+      ) {
+        return fleePoint(racer, meteor, { ...arena, radius: this.radius }, 60);
+      }
+    }
+    if (Math.hypot(racer.x - arena.x, racer.y - arena.y) > this.radius * 0.8) {
+      return {
+        x: arena.x + (racer.x - arena.x) * 0.3,
+        y: arena.y + (racer.y - arena.y) * 0.3,
+      };
+    }
+    let wander = this.wander.get(racer);
+    if (
+      !wander ||
+      now > wander.until ||
+      Math.hypot(wander.point.x - racer.x, wander.point.y - racer.y) < 12
+    ) {
+      wander = {
+        point: randomPoint({ ...arena, radius: this.radius }, 0.7),
+        until: now + WANDER_TIME,
+      };
+      this.wander.set(racer, wander);
+    }
+    return wander.point;
+  }
+
+  status(): string | null {
+    const player = this.host.player;
+    const { arena } = this.host;
+    if (
+      player.outAt < 0 &&
+      Math.hypot(player.x - arena.x, player.y - arena.y) > this.radius
+    ) {
+      return "Hors de la zone : les météorites te visent !";
+    }
+    return `${this.host.active().length} pilotes en vie`;
+  }
+
+  board(): ArenaBoardRow[] {
+    return this.ranking().map((racer) => ({
+      name: racer.name,
+      isPlayer: !racer.ai,
+      text: racer.outAt < 0 ? "en vie" : "KO",
+      out: racer.outAt >= 0,
+    }));
+  }
+
+  over(): boolean {
+    return false;
+  }
+
+  private ranking(): Racer[] {
+    const racers = this.host.racers;
+    return [
+      ...racers.filter((racer) => racer.outAt < 0),
+      ...racers
+        .filter((racer) => racer.outAt >= 0)
+        .sort((a, b) => b.outAt - a.outAt),
+    ];
+  }
+
+  outcome(timeUp: boolean): ArenaOutcome {
+    const player = this.host.player;
+    let title = "Écrasé !";
+    if (player.outAt < 0) {
+      title = timeUp ? "Tu as survécu !" : "Dernier survivant !";
+    }
+    const scores = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        racer.outAt < 0 ? "Survivant" : formatTime(racer.outAt),
+      ])
+    );
+    return { title, ranking: this.ranking(), scores };
+  }
+
+  dispose() {
+    for (const meteor of this.meteors) {
+      this.host.scene.remove(meteor.mesh, meteor.marker);
+    }
+    this.meteors.length = 0;
+    this.host.scene.remove(this.wall);
+    this.wall.geometry.dispose();
+    (this.wall.material as MeshBasicMaterial).dispose();
+    this.geometry.dispose();
+    this.puffs.dispose();
+  }
+}

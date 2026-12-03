@@ -151,6 +151,28 @@ export class ProgressService {
     };
   }
 
+  /** The whole progress (a save) */
+  snapshot(): Progress {
+    return this.progress();
+  }
+
+  /** Replaces the progress (a save loaded) */
+  import(saved: unknown) {
+    const value = saved as Partial<Progress> | null;
+    this.progress.set(
+      value && typeof value === "object" && value.stars && value.best
+        ? { ...empty(), ...value }
+        : empty()
+    );
+    this.save();
+  }
+
+  /** Every star, time and record forgotten */
+  reset() {
+    this.progress.set(empty());
+    this.save();
+  }
+
   private save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.progress()));

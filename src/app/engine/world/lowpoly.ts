@@ -3,11 +3,14 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  Group,
   LinearSRGBColorSpace,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   Vector3,
 } from "three";
+import { WoodBuilder } from "./wood";
 
 /**
  * Low-poly props (Nintendo 64 style): palms, trees, rocks, fences, a temple... built
@@ -26,7 +29,12 @@ export type LowPolyType =
   | "hut"
   | "arch"
   | "torch"
-  | "spire";
+  | "spire"
+  | "cactus"
+  | "crate"
+  | "barrel"
+  | "banner"
+  | "cliff";
 
 export interface LowPolyModel {
   type: LowPolyType;
@@ -40,14 +48,21 @@ export interface LowPolyModel {
   points?: [number, number][];
   /** "#rrggbb": the main color (rocks, fences) */
   color?: string;
+  /** Cliffs: the top of the wall at each point (world units) */
+  tops?: number[];
+  /**
+   * Cliffs: the inner edge of the stone border on their top, a point for each one
+   * (it covers the ground's mesh sloping down to the wall)
+   */
+  inner?: [number, number][];
 }
 
 type Vec = [number, number, number];
 
 /** The sun: from the south-west, high */
-const SUN = new Vector3(-0.45, -0.55, 0.7).normalize();
-const AMBIENT = 0.55;
-const DIFFUSE = 0.6;
+export const SUN = new Vector3(-0.45, -0.55, 0.7).normalize();
+export const AMBIENT = 0.55;
+export const DIFFUSE = 0.6;
 
 const WOOD = "#8a5a2b";
 const WOOD_DARK = "#5e3a1c";
@@ -55,9 +70,15 @@ const LEAF = "#3fae3a";
 const LEAF_DARK = "#2a7d2c";
 const STONE = "#8d8f7a";
 const MOSS = "#5f7d3c";
+/** The rock's layers on the cliffs (desert reds), their height */
+const STRATA = ["#c46c3e", "#a8532f", "#d68c54", "#8c4128", "#b8603a"];
+const STRATA_HEIGHT = 3.2;
+const CLIFF_BORDER = "#dcb47e";
 
 /** Builds the triangles; `mesh()` merges them */
 export class LowPolyBuilder {
+  /** The props of textured wood (crates): `wood.mesh()` */
+  readonly wood = new WoodBuilder();
   private readonly positions: number[] = [];
   private readonly colors: number[] = [];
   private readonly color = new Color();
@@ -155,6 +176,27 @@ export class LowPolyBuilder {
       }
       case "spire": {
         this.spire(origin, s, model.color ?? "#3b3238");
+        break;
+      }
+      case "cactus": {
+        this.cactus(origin, s, r);
+        break;
+      }
+      case "crate": {
+        // (textured wood: in its own mesh)
+        this.wood.crate(origin, 11 * s, r);
+        break;
+      }
+      case "barrel": {
+        this.barrel(origin, s);
+        break;
+      }
+      case "banner": {
+        this.banner(origin, s, model.color ?? "#d8342f");
+        break;
+      }
+      case "cliff": {
+        this.cliff(model.points ?? [], model.tops ?? [], model.inner);
         break;
       }
     }
@@ -471,6 +513,135 @@ export class LowPolyBuilder {
     }
   }
 
+  /**
+   * A rock wall along the points, from under the ground to its tops, in layers of
+   * rock (strata: the same heights all round)
+   */
+  private cliff(
+    points: [number, number][],
+    tops: number[],
+    inner?: [number, number][]
+  ) {
+    const base = (x: number, y: number) =>
+      Math.min(
+        this.heightAt(x, y),
+        this.heightAt(x + 4, y),
+        this.heightAt(x - 4, y),
+        this.heightAt(x, y + 4),
+        this.heightAt(x, y - 4)
+      ) - 1;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [ax, ay] = points[i];
+      const [bx, by] = points[i + 1];
+      const ta = tops[i] ?? 0;
+      const tb = tops[i + 1] ?? ta;
+      const bottom = Math.min(base(ax, ay), base(bx, by));
+      const first = Math.floor(bottom / STRATA_HEIGHT);
+      const last = Math.ceil(Math.max(ta, tb) / STRATA_HEIGHT);
+      for (let level = first; level < last; level++) {
+        const z0 = Math.max(bottom, level * STRATA_HEIGHT);
+        const z1 = (level + 1) * STRATA_HEIGHT;
+        // (each side clipped to its top: a ramp's side goes down to nothing)
+        const a0 = Math.min(z0, ta);
+        const b0 = Math.min(z0, tb);
+        const a1 = Math.min(z1, ta);
+        const b1 = Math.min(z1, tb);
+        if (a1 - a0 <= 0.01 && b1 - b0 <= 0.01) {
+          continue;
+        }
+        const color =
+          STRATA[((level % STRATA.length) + STRATA.length) % STRATA.length];
+        const p0: Vec = [ax, -ay, a0];
+        const p1: Vec = [bx, -by, b0];
+        const p2: Vec = [bx, -by, b1];
+        const p3: Vec = [ax, -ay, a1];
+        this.tri(p0, p1, p2, color, true);
+        this.tri(p0, p2, p3, color, true);
+      }
+      const ia = inner?.[i];
+      const ib = inner?.[i + 1];
+      if (ia && ib && Math.max(ta, tb) > 0.5) {
+        // The border, a little over the top (seen from the karts on it)
+        const lift = 0.15;
+        const o0: Vec = [ax, -ay, ta + lift];
+        const o1: Vec = [bx, -by, tb + lift];
+        const i1: Vec = [ib[0], -ib[1], tb + lift];
+        const i0: Vec = [ia[0], -ia[1], ta + lift];
+        this.tri(o0, o1, i1, CLIFF_BORDER, true);
+        this.tri(o0, i1, i0, CLIFF_BORDER, true);
+      }
+    }
+  }
+
+  /** A saguaro: a ribbed trunk, two arms bending up */
+  private cactus(o: Vec, s: number, r: number) {
+    const green = "#4f9a3c";
+    const dark = "#3b7a2e";
+    const top: Vec = [o[0], o[1], o[2] + 15 * s];
+    this.prism([o[0], o[1], o[2] - 1], top, 2 * s, 1.8 * s, 6, green, dark);
+    this.blob([top[0], top[1], top[2]], 1.8 * s, 1.4 * s, green, 0.1);
+    for (const [side, low, high] of [
+      [1, 6, 11],
+      [-1, 8, 13],
+    ]) {
+      const dx = Math.cos(r) * side;
+      const dy = Math.sin(r) * side;
+      const elbow: Vec = [o[0] + dx * 5 * s, o[1] + dy * 5 * s, o[2] + low * s];
+      this.prism(
+        [o[0] + dx * 1.2 * s, o[1] + dy * 1.2 * s, o[2] + (low - 1.5) * s],
+        elbow,
+        1.2 * s,
+        1.2 * s,
+        5,
+        dark
+      );
+      const tip: Vec = [elbow[0], elbow[1], o[2] + high * s];
+      this.prism(elbow, tip, 1.3 * s, 1.1 * s, 5, green, dark);
+      this.blob(tip, 1.1 * s, 0.9 * s, green, 0.1);
+    }
+  }
+
+  /** A red oil barrel, two dark hoops */
+  private barrel(o: Vec, s: number) {
+    const top = o[2] + 10 * s;
+    this.prism(
+      [o[0], o[1], o[2] - 0.5],
+      [o[0], o[1], top],
+      4 * s,
+      4 * s,
+      8,
+      "#c4362c",
+      "#8e231c"
+    );
+    for (const z of [2.5, 7.5]) {
+      this.prism(
+        [o[0], o[1], o[2] + (z - 0.5) * s],
+        [o[0], o[1], o[2] + (z + 0.5) * s],
+        4.25 * s,
+        4.25 * s,
+        8,
+        "#3a2a26"
+      );
+    }
+  }
+
+  /** A pole and its pennant */
+  private banner(o: Vec, s: number, color: string) {
+    const top: Vec = [o[0], o[1], o[2] + 22 * s];
+    this.prism(o, top, 0.5 * s, 0.4 * s, 5, "#e8e2d4");
+    const a: Vec = [top[0], top[1], top[2] - 0.5 * s];
+    const b: Vec = [top[0], top[1], top[2] - 7 * s];
+    const tip: Vec = [top[0] + 10 * s, top[1] + 1.5 * s, top[2] - 3.5 * s];
+    this.tri(a, b, tip, color, true);
+    this.blob(
+      [top[0], top[1], top[2] + 0.6 * s],
+      0.9 * s,
+      0.9 * s,
+      "#f6c84a",
+      0.1
+    );
+  }
+
   private torch(o: Vec, s: number) {
     this.prism(o, [o[0], o[1], o[2] + 9 * s], 0.8 * s, 0.6 * s, 5, WOOD_DARK);
     this.pyramid([o[0], o[1], o[2] + 9 * s], 3 * s, -2 * s, 0, "#3a2a1c");
@@ -681,10 +852,18 @@ export class LowPolyBuilder {
 export function buildLowPoly(
   models: LowPolyModel[],
   heightAt: (x: number, y: number) => number
-): Mesh | null {
+): Object3D | null {
   const builder = new LowPolyBuilder(heightAt, 7);
   for (const model of models) {
     builder.add(model);
   }
-  return builder.mesh();
+  const meshes = [builder.mesh(), builder.wood.mesh()].filter(
+    (mesh): mesh is Mesh => mesh !== null
+  );
+  if (meshes.length === 0) {
+    return null;
+  }
+  const group = new Group();
+  group.add(...meshes);
+  return group;
 }

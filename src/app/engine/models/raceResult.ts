@@ -8,6 +8,9 @@ export interface Standing {
   isPlayer: boolean;
   /** Race time in ms, null: had not finished when the player did */
   time: number | null;
+  /** A battle: hearts left; another arena game: its score */
+  hearts?: number;
+  score?: string;
 }
 
 export interface RaceResult {
@@ -28,5 +31,12 @@ export interface RaceResult {
     stars: number;
     /** Stopped before the end: the first star could not be won anymore */
     failed: boolean;
+  };
+  /** A battle: the player was knocked out, or the time ran out with karts left */
+  battle?: {
+    knockedOut: boolean;
+    timeUp: boolean;
+    /** Another arena game: its own title */
+    title?: string;
   };
 }

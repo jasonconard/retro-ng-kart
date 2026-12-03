@@ -1,0 +1,187 @@
+import {
+  AdditiveBlending,
+  CylinderGeometry,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  RingGeometry,
+} from "three";
+import { Point } from "../models/point";
+import { Racer } from "../models/racer";
+import {
+  ArenaBoardRow,
+  ArenaHost,
+  ArenaMode,
+  ArenaOutcome,
+} from "./arena-mode";
+import { Puffs } from "./fx";
+
+/** Points to win */
+export const ZONE_POINTS = 5;
+/** The zone's radius (map pixels); the next one this far at least from the last */
+const RADIUS = 20;
+const APART = 160;
+/** Taken: it shows a moment, then the next one appears (ms) */
+const NEXT_DELAY = 900;
+/** A column of light, seen from afar (over the mesa) */
+const COLUMN_HEIGHT = 150;
+
+/**
+ * Zone: a zone appears at a random place of the arena; the first kart in it scores a
+ * point, then it moves. The first to 5 points wins (or the most at the time limit).
+ */
+export class ZoneMode implements ArenaMode {
+  private zone: Point | null = null;
+  private takenAt = -1;
+  private takenBy: Racer | null = null;
+  private readonly points = new Map<Racer, number>();
+  private readonly column: Mesh;
+  private readonly ring: Mesh;
+  private readonly puffs: Puffs;
+
+  constructor(private readonly host: ArenaHost) {
+    const material = () =>
+      new MeshBasicMaterial({
+        color: 0xff_d8_3a,
+        transparent: true,
+        opacity: 0.35,
+        depthWrite: false,
+        side: DoubleSide,
+        blending: AdditiveBlending,
+      });
+    this.column = new Mesh(
+      new CylinderGeometry(RADIUS, RADIUS, COLUMN_HEIGHT, 24, 1, true),
+      material()
+    );
+    this.column.rotation.x = Math.PI / 2;
+    this.ring = new Mesh(
+      new RingGeometry(RADIUS - 2.5, RADIUS, 32),
+      material()
+    );
+    host.scene.add(this.column, this.ring);
+    this.puffs = new Puffs(host.scene);
+  }
+
+  private place() {
+    const spots = this.host.spots;
+    const last = this.zone;
+    const far = spots.filter(
+      (spot) => !last || Math.hypot(spot.x - last.x, spot.y - last.y) > APART
+    );
+    const pool = far.length > 0 ? far : spots;
+    this.zone = pool[Math.floor(Math.random() * pool.length)] ?? {
+      x: this.host.arena.x,
+      y: this.host.arena.y,
+    };
+    this.takenAt = -1;
+    this.takenBy = null;
+  }
+
+  tick(now: number) {
+    if (!this.zone) {
+      this.place();
+    }
+    if (this.takenAt >= 0) {
+      if (now - this.takenAt > NEXT_DELAY && !this.over()) {
+        this.place();
+      }
+      return;
+    }
+    const zone = this.zone;
+    if (!zone) {
+      return;
+    }
+    const inside = this.host
+      .active()
+      .filter(
+        (racer) => Math.hypot(racer.x - zone.x, racer.y - zone.y) < RADIUS
+      );
+    if (inside.length === 0) {
+      return;
+    }
+    const scorer = inside[0];
+    this.points.set(scorer, (this.points.get(scorer) ?? 0) + 1);
+    this.takenAt = now;
+    this.takenBy = scorer;
+    this.puffs.blast(
+      now,
+      zone.x,
+      zone.y,
+      this.host.heightAt(zone.x, zone.y),
+      "fire"
+    );
+    this.host.sound(scorer === this.host.player ? "good" : "bad");
+  }
+
+  render(now: number) {
+    const zone = this.zone;
+    const shown =
+      !!zone && (this.takenAt < 0 || Math.floor(now / 90) % 2 === 0);
+    this.column.visible = shown;
+    this.ring.visible = shown;
+    if (zone) {
+      const ground = this.host.heightAt(zone.x, zone.y);
+      this.column.position.set(zone.x, -zone.y, ground + COLUMN_HEIGHT / 2);
+      this.ring.position.set(zone.x, -zone.y, ground + 0.4);
+      this.ring.rotation.z = now / 500;
+      (this.column.material as MeshBasicMaterial).opacity =
+        0.22 + 0.1 * Math.sin(now / 180);
+    }
+    this.puffs.render(now);
+  }
+
+  /** Everyone races to the zone (the objects are used on the way) */
+  aiTarget(): Point | null {
+    return this.takenAt < 0 ? this.zone : null;
+  }
+
+  status(): string | null {
+    const mine = this.points.get(this.host.player) ?? 0;
+    if (this.takenAt >= 0 && this.takenBy) {
+      return this.takenBy === this.host.player
+        ? "Point pour toi !"
+        : `Point pour ${this.takenBy.name}`;
+    }
+    return `Zone : ${mine} / ${ZONE_POINTS}`;
+  }
+
+  board(): ArenaBoardRow[] {
+    return this.ranking().map((racer) => ({
+      name: racer.name,
+      isPlayer: !racer.ai,
+      text: `${this.points.get(racer) ?? 0} pt`,
+    }));
+  }
+
+  over(): boolean {
+    return [...this.points.values()].some((points) => points >= ZONE_POINTS);
+  }
+
+  private ranking(): Racer[] {
+    return [...this.host.racers].sort(
+      (a, b) => (this.points.get(b) ?? 0) - (this.points.get(a) ?? 0)
+    );
+  }
+
+  outcome(): ArenaOutcome {
+    const ranking = this.ranking();
+    const title =
+      ranking[0] === this.host.player ? "Roi de la zone !" : "Zone perdue";
+    const scores = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        `${this.points.get(racer) ?? 0} pt`,
+      ])
+    );
+    return { title, ranking, scores };
+  }
+
+  dispose() {
+    this.host.scene.remove(this.column, this.ring);
+    for (const mesh of [this.column, this.ring]) {
+      mesh.geometry.dispose();
+      (mesh.material as MeshBasicMaterial).dispose();
+    }
+    this.puffs.dispose();
+  }
+}

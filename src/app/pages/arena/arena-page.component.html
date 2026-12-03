@@ -1,0 +1,24 @@
+<!-- The arena's data loaded first (opened from its link: no circuit chosen yet) -->
+@if (ready()) {
+  <kart-race [rules]="rules" (exitRace)="backToMenu()"></kart-race>
+}
+
+@if (result(); as result) {
+  <app-race-result
+    [result]="result"
+    (retry)="retry()"
+    (changeDriver)="changeDriver()"
+    (menu)="backToMenu()"
+  ></app-race-result>
+} @else {
+  <div class="race-actions">
+    <button
+      class="retro-btn"
+      type="button"
+      title="Échap"
+      (click)="backToMenu()"
+    >
+      Menu
+    </button>
+  </div>
+}
