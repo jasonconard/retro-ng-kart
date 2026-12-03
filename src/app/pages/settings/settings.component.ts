@@ -144,12 +144,19 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "Affichées dans un coin pendant la course",
     },
     {
+      key: "showMinimap",
+      kind: "toggle",
+      icon: "map",
+      name: "Mini-map",
+      sub: "Le tracé, ou toute l'arène, et les karts",
+      group: "Confort",
+    },
+    {
       key: "cameraShake",
       kind: "toggle",
       icon: "vibrate",
       name: "Tremblements de caméra",
       sub: "Volcan, météorites, explosions proches",
-      group: "Confort",
     },
     {
       key: "speedEffect",

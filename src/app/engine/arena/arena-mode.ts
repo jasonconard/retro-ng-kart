@@ -9,6 +9,7 @@ import {
 } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
+import { MinimapMarker } from "../world/minimap";
 
 /** What the game gives an arena game */
 export interface ArenaHost {
@@ -70,6 +71,9 @@ export interface ArenaMode {
   hit?(racer: Racer, by: Racer | null, now: number): void;
   /** Where an AI drives; null: the battle's way (boxes, karts) */
   aiTarget?(racer: Racer, now: number): Point | null;
+  /** The mini-map: a kart's ring color (null: the usual one), what to find */
+  minimapColor?(racer: Racer): string | null;
+  minimapMarkers?(now: number): MinimapMarker[];
   /** The HUD: a line for the player, the board */
   status(now: number): string | null;
   board(): ArenaBoardRow[];

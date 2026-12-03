@@ -104,8 +104,9 @@
     .hud-fps {
       position: absolute;
       z-index: 3;
-      top: 64px;
-      right: 20px;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
       padding: 4px 8px;
       border-radius: 6px;
       background: rgba(10, 10, 18, 0.7);

@@ -64,6 +64,7 @@ import {
   sameGoal,
 } from "../ai/battle-ai";
 import { HeartBadges } from "../world/hearts";
+import { Minimap } from "../world/minimap";
 import { ArenaBoardRow, ArenaHost, ArenaMode } from "../arena/arena-mode";
 import { createArenaMode, isElimination } from "../arena/arena-games";
 import { RacerItem } from "../models/racerItem";
@@ -256,6 +257,8 @@ const BATTLE_ROAM_TIME = 1500;
 const BATTLE_END_DELAY = 1500;
 /** "Crazy" objects: the boxes come back this soon (ms) */
 const CRAZY_BOX_RESPAWN = 1200;
+/** The mini-map is drawn every so many frames */
+const MINIMAP_FRAMES = 3;
 /** An arena's game spins a kart out this long (ms) */
 const ARENA_SPIN = 1100;
 /** An AI's straight path: not up a slope steeper than this */
@@ -391,6 +394,10 @@ export class GameService {
   >();
   private nav: NavGrid | null = null;
   private hearts: HeartBadges | null = null;
+  /** The mini-map, the drivers' heads drawn on it, frames drawn */
+  private minimap: Minimap | null = null;
+  private readonly heads = new Map<Racer, HTMLImageElement>();
+  private frameCount = 0;
   /** The arena's game (survival, bomb...; null: a battle or a race) */
   private arenaMode: ArenaMode | null = null;
   private battleOverAt = 0;
@@ -567,6 +574,7 @@ export class GameService {
           container.append(this.threeCanvas);
 
           this.controlsService.bindTouching(this.threeCanvas);
+          this.buildMinimap();
 
           this.startAnimate();
 
@@ -1177,15 +1185,95 @@ export class GameService {
     this.audioService.playSound(SoundKey.superbonus);
   }
 
+  /** An arena's floor (its middle, its radius), else round the map's middle */
+  private static arenaOf(circuit: Race["circuit"]) {
+    return (
+      circuit.arena ?? {
+        x: circuit.width / 2,
+        y: circuit.height / 2,
+        radius: Math.min(circuit.width, circuit.height) * 0.35,
+      }
+    );
+  }
+
+  // ---- The mini-map ----
+
+  /**
+   * The mini-map (the settings): a race's track outline, or the whole arena, and the
+   * drivers' heads
+   */
+  private buildMinimap() {
+    const race = this.race;
+    if (!this.settings.value.showMinimap || !this.container || !race) {
+      return;
+    }
+    const circuit = race.circuit;
+    const touch = this.controlsService.isTouchDevice;
+    let background: ReturnType<typeof Minimap.raceBackground> | null = null;
+    if (race.rules.battle) {
+      const map = circuit.three?.tex?.image as CanvasImageSource | undefined;
+      if (map) {
+        background = Minimap.arenaBackground(
+          map,
+          GameService.arenaOf(circuit),
+          touch
+        );
+      }
+    } else {
+      // (no AI: the line computed for the mini-map anyway, once per circuit)
+      circuit.racingLine ??= computeRacingLine(
+        circuit.mapGrounds,
+        circuit.checkpoints
+      );
+      background = Minimap.raceBackground(
+        circuit.racingLine.points,
+        circuit.checkpoints.at(-1) ?? null,
+        touch
+      );
+    }
+    if (!background) {
+      return;
+    }
+    this.minimap = new Minimap(
+      this.container,
+      background.image,
+      background.bounds,
+      touch,
+      !!race.rules.battle
+    );
+    this.heads.clear();
+    for (const racer of race.racers) {
+      const head = new Image();
+      head.src = `assets/players/${racer.driver.id}/head.png`;
+      this.heads.set(racer, head);
+    }
+  }
+
+  private drawMinimap(now: number) {
+    const minimap = this.minimap;
+    if (!minimap || this.frameCount++ % MINIMAP_FRAMES !== 0) {
+      return;
+    }
+    const mode = this.arenaMode;
+    const karts = this.race.racers
+      .filter((racer) => racer.outAt < 0)
+      .map((racer) => ({
+        x: racer.x,
+        y: racer.y,
+        head: this.heads.get(racer) ?? null,
+        color: racer.ai
+          ? (mode?.minimapColor?.(racer) ?? "#f5f2fa")
+          : Minimap.ACCENT,
+        player: !racer.ai,
+      }));
+    minimap.draw(karts, mode?.minimapMarkers?.(now) ?? [], now);
+  }
+
   /** What an arena's game needs from the game */
   private arenaHost(): ArenaHost {
     const race = this.race;
     const circuit = race.circuit;
-    const arena = circuit.arena ?? {
-      x: circuit.width / 2,
-      y: circuit.height / 2,
-      radius: Math.min(circuit.width, circuit.height) * 0.35,
-    };
+    const arena = GameService.arenaOf(circuit);
     const bases = circuit.bases ?? [
       { x: arena.x - arena.radius * 0.8, y: arena.y },
       { x: arena.x + arena.radius * 0.8, y: arena.y },
@@ -2268,6 +2356,7 @@ export class GameService {
     this.magnets?.render(now);
     this.hearts?.render(now, this.camera);
     this.arenaMode?.render(now, this.camera);
+    this.drawMinimap(now);
     this.renderItems(alpha, delta);
     this.renderSprites();
     this.challengeObjects?.update(now, this.race.player.design?.obj.position);
@@ -2549,6 +2638,9 @@ export class GameService {
     this.hearts = null;
     this.arenaMode?.dispose();
     this.arenaMode = null;
+    this.minimap?.dispose();
+    this.minimap = null;
+    this.heads.clear();
     this.arenaStatus.set(null);
     this.arenaBoard.set([]);
     this.active = [];

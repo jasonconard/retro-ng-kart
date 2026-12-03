@@ -151,6 +151,10 @@ export class VirusMode implements ArenaMode {
     return wander.point;
   }
 
+  minimapColor(racer: Racer): string | null {
+    return this.infected.has(racer) ? VIRUS_COLOR : null;
+  }
+
   status(): string | null {
     const left = this.healthy().length;
     if (this.infected.has(this.host.player)) {

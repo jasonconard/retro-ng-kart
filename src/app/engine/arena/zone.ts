@@ -15,6 +15,7 @@ import {
   ArenaOutcome,
 } from "./arena-mode";
 import { Puffs } from "./fx";
+import { MinimapMarker } from "../world/minimap";
 
 /** Points to win */
 export const ZONE_POINTS = 5;
@@ -133,6 +134,14 @@ export class ZoneMode implements ArenaMode {
   /** Everyone races to the zone (the objects are used on the way) */
   aiTarget(): Point | null {
     return this.takenAt < 0 ? this.zone : null;
+  }
+
+  /** The zone (while it can be taken) */
+  minimapMarkers(): MinimapMarker[] {
+    const zone = this.zone;
+    return zone && this.takenAt < 0
+      ? [{ x: zone.x, y: zone.y, kind: "zone", color: "#ffd83a" }]
+      : [];
   }
 
   status(): string | null {

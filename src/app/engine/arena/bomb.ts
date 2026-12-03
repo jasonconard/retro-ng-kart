@@ -14,6 +14,7 @@ import {
   randomPoint,
 } from "./arena-mode";
 import { Puffs } from "./fx";
+import { MinimapMarker } from "../world/minimap";
 
 /** Held this long without passing it (ms), the bomb goes off */
 export const FUSE = 10_000;
@@ -221,6 +222,18 @@ export class BombMode implements ArenaMode {
       this.wander.set(racer, wander);
     }
     return wander.point;
+  }
+
+  minimapColor(racer: Racer): string | null {
+    return racer === this.holder ? "#ff3a2a" : null;
+  }
+
+  /** The bomb over its holder */
+  minimapMarkers(): MinimapMarker[] {
+    const holder = this.holder;
+    return holder
+      ? [{ x: holder.x, y: holder.y, kind: "bomb", color: "#ff3a2a" }]
+      : [];
   }
 
   status(now: number): string | null {

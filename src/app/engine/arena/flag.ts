@@ -21,6 +21,7 @@ import {
   nearestOf,
 } from "./arena-mode";
 import { Puffs } from "./fx";
+import { MinimapMarker } from "../world/minimap";
 
 /** Captures to win */
 export const FLAG_CAPTURES = 3;
@@ -294,6 +295,28 @@ export class FlagMode implements ArenaMode {
       x: base.x + (arena.x - base.x) * 0.25,
       y: base.y + (arena.y - base.y) * 0.25,
     };
+  }
+
+  minimapColor(racer: Racer): string | null {
+    return TEAM_COLORS[this.teamOf(racer)];
+  }
+
+  /** The bases, the flags (with their carriers) */
+  minimapMarkers(): MinimapMarker[] {
+    return [
+      ...this.host.bases.map((base, team) => ({
+        x: base.x,
+        y: base.y,
+        kind: "base" as const,
+        color: TEAM_COLORS[team],
+      })),
+      ...this.flags.map((flag) => ({
+        x: flag.x,
+        y: flag.y,
+        kind: "flag" as const,
+        color: TEAM_COLORS[flag.team],
+      })),
+    ];
   }
 
   status(): string | null {

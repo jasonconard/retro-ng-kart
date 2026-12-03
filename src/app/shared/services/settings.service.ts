@@ -18,6 +18,8 @@ export interface Settings {
   /** The 3D in low resolution, scaled up (Nintendo 64 style) */
   retroPixels: boolean;
   showFps: boolean;
+  /** The mini-map in a corner (the track, the arena, the karts) */
+  showMinimap: boolean;
   cameraShake: boolean;
   /** The view widens during a boost */
   speedEffect: boolean;
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: "normal",
   retroPixels: false,
   showFps: false,
+  showMinimap: true,
   cameraShake: true,
   speedEffect: true,
   weather: "normal",

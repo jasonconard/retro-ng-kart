@@ -20,6 +20,7 @@ import {
   randomPoint,
 } from "./arena-mode";
 import { Puffs } from "./fx";
+import { MinimapMarker } from "../world/minimap";
 import { formatTime } from "./format";
 
 /** A meteor's fall (ms), where it comes from (map pixels aside, world units up) */
@@ -308,6 +309,20 @@ export class SurvivalMode implements ArenaMode {
       this.wander.set(racer, wander);
     }
     return wander.point;
+  }
+
+  /** The safe zone's edge */
+  minimapMarkers(): MinimapMarker[] {
+    const { arena } = this.host;
+    return [
+      {
+        x: arena.x,
+        y: arena.y,
+        kind: "circle",
+        color: "#ff5a3a",
+        radius: this.radius,
+      },
+    ];
   }
 
   status(): string | null {
