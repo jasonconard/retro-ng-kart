@@ -55,4 +55,37 @@
   >
     <app-icon name="settings" />
   </a>
+
+  <!-- Install the game (PWA): the browser's dialog, or how to on an iPhone -->
+  @if (pwa.available()) {
+    <button
+      class="title-install"
+      type="button"
+      title="Installer le jeu"
+      (click)="install()"
+    >
+      <app-icon name="download" /><span>Installer le jeu</span>
+    </button>
+  }
+  @if (iosHelp()) {
+    <div class="install-backdrop" (click)="iosHelp.set(false)">
+      <div
+        class="install-help"
+        role="dialog"
+        aria-labelledby="install-title"
+        (click)="$event.stopPropagation()"
+      >
+        <img src="assets/icons/icon-192x192.png" alt="" />
+        <h3 id="install-title">Installer Retro NG Kart</h3>
+        <ol>
+          <li>Touche <b>Partager</b> en bas de Safari</li>
+          <li>Choisis <b>Sur l'écran d'accueil</b></li>
+          <li>Touche <b>Ajouter</b> : le jeu s'ouvre en plein écran</li>
+        </ol>
+        <button class="btn-primary" type="button" (click)="iosHelp.set(false)">
+          Compris
+        </button>
+      </div>
+    </div>
+  }
 </div>

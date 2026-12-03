@@ -11,6 +11,7 @@ import {
   Vector3,
 } from "three";
 import { WoodBuilder } from "./wood";
+import { PROP_BUILDERS } from "./props";
 
 /**
  * Low-poly props (Nintendo 64 style): palms, trees, rocks, fences, a temple... built
@@ -34,7 +35,9 @@ export type LowPolyType =
   | "crate"
   | "barrel"
   | "banner"
-  | "cliff";
+  | "cliff"
+  /** An arena's own props (world/props/: see PROP_BUILDERS) */
+  | (string & {});
 
 export interface LowPolyModel {
   type: LowPolyType;
@@ -57,7 +60,19 @@ export interface LowPolyModel {
   inner?: [number, number][];
 }
 
-type Vec = [number, number, number];
+export type Vec = [number, number, number];
+
+/**
+ * A prop built elsewhere (an arena's own: world/props/): the builder, the prop's
+ * foot (world: x, -map y, ground height), its scale and rotation (radians)
+ */
+export type PropBuilder = (
+  b: LowPolyBuilder,
+  origin: Vec,
+  scale: number,
+  rotation: number,
+  model: LowPolyModel
+) => void;
 
 /** The sun: from the south-west, high */
 export const SUN = new Vector3(-0.45, -0.55, 0.7).normalize();
@@ -198,6 +213,9 @@ export class LowPolyBuilder {
       case "cliff": {
         this.cliff(model.points ?? [], model.tops ?? [], model.inner);
         break;
+      }
+      default: {
+        PROP_BUILDERS[model.type]?.(this, origin, s, r, model);
       }
     }
   }
@@ -790,13 +808,7 @@ export class LowPolyBuilder {
   }
 
   /** A four-sided roof, its tip `height` above (below if negative) its base */
-  private pyramid(
-    o: Vec,
-    size: number,
-    height: number,
-    r: number,
-    color: string
-  ) {
+  pyramid(o: Vec, size: number, height: number, r: number, color: string) {
     const c = Math.cos(r);
     const sn = Math.sin(r);
     const h = size / 2;
@@ -820,14 +832,7 @@ export class LowPolyBuilder {
    * A triangle with its flat shading: lit by the sun (both sides for the thin leaves),
    * a little random so the faces show
    */
-  private tri(
-    a: Vec,
-    b: Vec,
-    c: Vec,
-    color: string,
-    twoSided = false,
-    bright = false
-  ) {
+  tri(a: Vec, b: Vec, c: Vec, color: string, twoSided = false, bright = false) {
     const ab = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const ac = new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
     const normal = ab.cross(ac).normalize();

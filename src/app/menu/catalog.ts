@@ -378,25 +378,25 @@ export const ARENAS: Place[] = [
     available: true,
   },
   {
-    id: "rooftop",
+    id: "rooftop-arena",
     name: "Toit Néon",
-    meta: "Parking · Nuit · 8 joueurs",
+    meta: "Toit-terrasse · Néons · 8 joueurs",
     image: IMG + "arena-parking.jpg",
-    available: false,
+    available: true,
   },
   {
-    id: "dojo",
+    id: "dojo-arena",
     name: "Dojo Sakura",
-    meta: "Cour · Lanternes · 6 joueurs",
+    meta: "Cour · Étang · Lanternes · 8 joueurs",
     image: IMG + "arena-dojo.jpg",
-    available: false,
+    available: true,
   },
   {
-    id: "ice",
+    id: "ice-arena",
     name: "Patinoire Glacier",
     meta: "Glace · Glissant · 8 joueurs",
     image: IMG + "arena-ice.jpg",
-    available: false,
+    available: true,
   },
 ];
 

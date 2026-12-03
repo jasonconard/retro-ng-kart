@@ -21,6 +21,21 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap"
     />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!-- Installable (PWA): the manifest, the icons, the bar's color -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#0a0a12" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="NG Kart" />
+    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+    <script>
+      // The browser's offer to install the game, kept for the install button (it
+      // may come before the app has started)
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        window.__installPrompt = event;
+        window.dispatchEvent(new Event("installpromptready"));
+      });
+    </script>
   </head>
   <body>
     <app-root></app-root>

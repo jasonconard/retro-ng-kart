@@ -1,8 +1,10 @@
 import {
   ApplicationConfig,
   inject,
+  isDevMode,
   provideAppInitializer,
 } from "@angular/core";
+import { provideServiceWorker } from "@angular/service-worker";
 import { provideHttpClient } from "@angular/common/http";
 import {
   provideRouter,
@@ -28,5 +30,11 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     // Drivers and circuit loaded before the first page
     provideAppInitializer(() => firstValueFrom(inject(InitService).initData())),
+    // Installable and playable offline (PWA): the service worker, built for
+    // production only, registered once the app is idle
+    provideServiceWorker("ngsw-worker.js", {
+      enabled: !isDevMode(),
+      registrationStrategy: "registerWhenStable:30000",
+    }),
   ],
 };
