@@ -2,11 +2,9 @@ import { Injectable, inject, signal } from "@angular/core";
 import { MoveAction } from "../models/racer";
 import { Subject } from "rxjs";
 import { Stick } from "../models/stick";
-import { MathUtils } from "three";
 import { ControlsKey, ControlsType } from "../enums/controls";
 import { RotateDirection } from "../models/racer";
 import { SettingsService } from "../../shared/services/settings.service";
-const degToRad = MathUtils.degToRad;
 /**
  * Stick: steers past this many pixels sideways (at the default sensitivity, 6: the
  * more sensitive, the smaller)
@@ -41,7 +39,8 @@ export class ControlsService {
   private GO_FORWARD_CB = 1;
   private GO_BACKWARD_CB = 4;
 
-  private directionTouches = null;
+  /** The stick's finger: where it was put down */
+  private directionTouches: { id: number; x: number; y: number } | null = null;
 
   public mode: ControlsType = ControlsType.keyboard;
   /** A race is on (its keys don't reach the page) */
@@ -141,111 +140,97 @@ export class ControlsService {
   }
 
   public bindTouching(canvas: HTMLElement) {
+    // The game owns every touch on the canvas: without this, Safari (iPhone, iPad)
+    // takes a sliding finger for a scroll or a swipe and cancels it
+    canvas.style.touchAction = "none";
+
     canvas.addEventListener(
       "touchstart",
       (e) => {
-        const touches = e.touches.item(e.touches.length - 1);
-        const canvasWidth = canvas.getBoundingClientRect().width;
+        e.preventDefault();
         this.touchDriving = true;
+        if (this.directionTouches) {
+          return;
+        }
+        const rect = canvas.getBoundingClientRect();
         // (the other side has the buttons: jump, brake, object; the settings choose)
-        const left = touches.clientX <= canvasWidth / 2;
-        if (left === (this.settings.value.stickSide === "left")) {
-          this.updateStick({
-            begin: { x: touches.clientX, y: touches.clientY },
-            current: { x: touches.clientX, y: touches.clientY },
-            radius: this.stickRadius,
-          });
-
-          if (!this.directionTouches) {
-            this.directionTouches = touches;
+        const stickLeft = this.settings.value.stickSide === "left";
+        for (const touch of e.changedTouches) {
+          const left = touch.clientX - rect.left <= rect.width / 2;
+          if (left === stickLeft) {
+            // (a copy: Safari may reuse and update its Touch objects)
+            this.directionTouches = {
+              id: touch.identifier,
+              x: touch.clientX,
+              y: touch.clientY,
+            };
+            this.updateStick({
+              begin: { x: touch.clientX, y: touch.clientY },
+              current: { x: touch.clientX, y: touch.clientY },
+              radius: this.stickRadius,
+            });
+            return;
           }
-        }
-      },
-      false
-    );
-
-    canvas.addEventListener(
-      "touchend",
-      (e) => {
-        this.updateStick(null);
-        const currentFingerReleased = e.changedTouches[0];
-        if (
-          this.directionTouches &&
-          currentFingerReleased.identifier === this.directionTouches.identifier
-        ) {
-          this.directionTouches = null;
-          this.down[ControlsKey.arrow_left] = false;
-          this.down[ControlsKey.arrow_right] = false;
-        }
-      },
-      false
-    );
-
-    canvas.addEventListener(
-      "touchmove",
-      (e) => {
-        if (e["scale"] !== 1) {
-          e.preventDefault();
-        }
-        const currentFingerMoved = e.changedTouches[0];
-        if (
-          this.directionTouches &&
-          currentFingerMoved.identifier === this.directionTouches.identifier
-        ) {
-          const diffX =
-            currentFingerMoved.clientX - this.directionTouches.clientX;
-          const diffY =
-            currentFingerMoved.clientY - this.directionTouches.clientY;
-          const angle =
-            (Math.asin(diffY / Math.hypot(diffX, diffY)) * 180) / Math.PI;
-
-          let computedAngle = angle;
-          if (diffX > 0) {
-            computedAngle = 180 - angle;
-          } else {
-            computedAngle = (360 + angle) % 360;
-          }
-
-          if (this.stick) {
-            const dist = Math.sqrt(
-              Math.pow(this.stick.begin.x - currentFingerMoved.clientX, 2) +
-                Math.pow(this.stick.begin.y - currentFingerMoved.clientY, 2)
-            );
-            if (dist > this.stick.radius - 10) {
-              const x =
-                Math.cos(degToRad(computedAngle)) * (-this.stick.radius + 10);
-              const y =
-                Math.sin(degToRad(computedAngle)) * (this.stick.radius - 10);
-              this.updateStick({
-                ...this.stick,
-                current: {
-                  x: x + this.stick.begin.x,
-                  y: y + this.stick.begin.y,
-                },
-              });
-            } else {
-              this.updateStick({
-                ...this.stick,
-                current: {
-                  x: currentFingerMoved.clientX,
-                  y: currentFingerMoved.clientY,
-                },
-              });
-            }
-          }
-
-          // The stick only steers (the kart goes on its own, the brake has its
-          // button): left or right, past a small dead zone
-          const dx = currentFingerMoved.clientX - this.directionTouches.clientX;
-          const deadZone =
-            (STICK_DEAD_ZONE * (11 - this.settings.value.stickSensitivity)) /
-            (11 - DEFAULT_SENSITIVITY);
-          this.down[ControlsKey.arrow_left] = dx < -deadZone;
-          this.down[ControlsKey.arrow_right] = dx > deadZone;
         }
       },
       { passive: false }
     );
+
+    const release = (e: TouchEvent) => {
+      if (this.stickTouch(e.changedTouches)) {
+        this.directionTouches = null;
+        this.updateStick(null);
+        this.down[ControlsKey.arrow_left] = false;
+        this.down[ControlsKey.arrow_right] = false;
+      }
+    };
+    canvas.addEventListener("touchend", release, false);
+    canvas.addEventListener("touchcancel", release, false);
+
+    canvas.addEventListener(
+      "touchmove",
+      (e) => {
+        e.preventDefault();
+        const finger = this.stickTouch(e.changedTouches);
+        if (!finger) {
+          return;
+        }
+        const start = this.directionTouches;
+        if (this.stick) {
+          // The knob follows the finger, kept inside the circle
+          const max = this.stick.radius - 10;
+          let x = finger.clientX - this.stick.begin.x;
+          let y = finger.clientY - this.stick.begin.y;
+          const dist = Math.hypot(x, y);
+          if (dist > max) {
+            x = (x / dist) * max;
+            y = (y / dist) * max;
+          }
+          this.updateStick({
+            ...this.stick,
+            current: { x: this.stick.begin.x + x, y: this.stick.begin.y + y },
+          });
+        }
+
+        // The stick only steers (the kart goes on its own, the brake has its
+        // button): left or right, past a small dead zone
+        const dx = finger.clientX - start.x;
+        const deadZone =
+          (STICK_DEAD_ZONE * (11 - this.settings.value.stickSensitivity)) /
+          (11 - DEFAULT_SENSITIVITY);
+        this.down[ControlsKey.arrow_left] = dx < -deadZone;
+        this.down[ControlsKey.arrow_right] = dx > deadZone;
+      },
+      { passive: false }
+    );
+  }
+
+  /** The stick's finger among these touches, if there */
+  private stickTouch(touches: TouchList): Touch | undefined {
+    const id = this.directionTouches?.id;
+    return id === undefined
+      ? undefined
+      : [...touches].find((t) => t.identifier === id);
   }
 
   /**
