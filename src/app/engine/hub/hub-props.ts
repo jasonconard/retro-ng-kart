@@ -1407,6 +1407,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   igloo: (b, o) => arenaModel(b, o, ICE_PROPS["ice-igloo"], "ice-igloo"),
   /** A snowman: a carrot nose at its front, a hat, a red scarf */
   snowman: (b, o) => arenaModel(b, o, ICE_PROPS["ice-snowman"], "ice-snowman"),
+  // ---- The village's gardens (gardens.py) ----
+  /** A trimmed hedge's section, 16 long along x (stretched along it, as the fence) */
+  hedge: (b) => hedge(b),
+  /** A swing, a bench, a clothesline or a fruit tree: PARTS, its variants */
+  gardenprop: () => undefined,
 };
 
 /**
@@ -2408,6 +2413,100 @@ function cablePylon(b: LowPolyBuilder) {
   }
 }
 
+// ---- The village's gardens (gardens.py) ----
+const HEDGE = "#4f8a3a";
+const HEDGE_DARK = "#3e7230";
+const HEDGE_TOP = "#64a046";
+const FRUIT_RED = "#d8402e";
+const FRUIT_GOLD = "#e8b23a";
+const ROPE = "#d8cfb4";
+const LINEN = ["#f4f1ea", "#7fb0d0", "#e8a0a0", "#f0d27a"];
+
+/**
+ * A trimmed hedge's section, 16 long along x (the props turned and stretched along
+ * it, as the fence), 3.6 thick, 6 high: a flat top a little lighter, a few leafy
+ * bumps on its sides
+ */
+function hedge(b: LowPolyBuilder) {
+  b.box([0, 0, -0.5], 16.4, 3.6, 6.5, 0, HEDGE);
+  b.box([0, 0, 6], 15.6, 3, 0.5, 0, HEDGE_TOP);
+  for (const [x, y, z] of [
+    [-5, 1.6, 2.2],
+    [3, -1.6, 3.4],
+    [6.5, 1.6, 4.2],
+    [-2, -1.6, 1.6],
+  ]) {
+    b.blob([x, y, z], 1.6, 1.4, HEDGE_DARK, 0.2);
+  }
+}
+
+/**
+ * A garden's props, one per variant (the prop's 6th number, a bit each:
+ * gardens.py's GARDEN_PROPS): a swing (1), a bench facing +y (2), a clothesline
+ * along x (4), a fruit tree (8)
+ */
+function gardenPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    // (an A frame at each end, a beam, two ropes, a seat)
+    for (const x of [-7, 7]) {
+      for (const y of [-3.5, 3.5]) {
+        b.prism([x, y, 0], [x, 0, 12], 0.5, 0.45, 4, WOOD);
+      }
+    }
+    b.prism([-7.6, 0, 12], [7.6, 0, 12], 0.55, 0.55, 4, WOOD_DARK);
+    for (const x of [-1.8, 1.8]) {
+      b.prism([x, 0, 12], [x, 0, 3.6], 0.15, 0.15, 3, ROPE);
+    }
+    b.box([0, 0, 3.2], 4.6, 1.8, 0.5, 0, BARN_RED);
+  });
+  part(2, 1, 0, () => {
+    // (its legs, seat and back)
+    for (const x of [-4.2, 4.2]) {
+      b.box([x, 0.4, 0], 0.8, 2.6, 2.6, 0, WOOD_DARK);
+      b.box([x, -1.2, 2.6], 0.6, 0.6, 3.6, 0, WOOD_DARK);
+    }
+    for (const y of [-0.3, 1.1]) {
+      b.box([0, y, 2.6], 10, 1.2, 0.5, 0, WOOD);
+    }
+    for (const z of [4, 5.4]) {
+      b.box([0, -1.3, z], 10, 0.4, 1, 0, WOOD_LIGHT);
+    }
+  });
+  part(4, 1, 0, () => {
+    // (two posts, a line between them, the washing hung on it)
+    for (const x of [-10, 10]) {
+      b.prism([x, 0, 0], [x, 0, 10], 0.45, 0.4, 4, WOOD);
+      b.box([x, 0, 9.4], 0.6, 3, 0.5, 0, WOOD_DARK);
+    }
+    for (const y of [-1.2, 1.2]) {
+      b.prism([-10, y, 9.6], [10, y, 9.6], 0.1, 0.1, 3, ROPE);
+    }
+    [-6.5, -2.5, 1.5, 5.8].forEach((x, k) => {
+      const w = k % 2 ? 2.6 : 3.4;
+      const h = k % 2 ? 4.2 : 3.2;
+      b.box([x, (k % 2) * 2.4 - 1.2, 9.6 - h], w, 0.2, h, 0, LINEN[k]);
+    });
+  });
+  part(8, 1, 0, () => {
+    // (a short trunk, a round crown, red and golden fruit on it)
+    b.prism([0, 0, 0], [0, 0, 8], 1.3, 1, 5, BARK);
+    b.prism([0, 0, 6], [2.6, 1, 10], 0.7, 0.5, 4, BARK);
+    b.blob([0, 0, 12.5], 7.5, 6, LEAF, 0.2);
+    b.blob([3, 1.5, 11], 4.5, 4, LEAF_DARK, 0.2);
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2;
+      const r = k % 3 ? 7.2 : 5.6;
+      b.blob(
+        [Math.cos(a) * r, Math.sin(a) * r, 10 + (k % 4) * 1.6],
+        0.75,
+        0.75,
+        k % 4 === 3 ? FRUIT_GOLD : FRUIT_RED,
+        0.1
+      );
+    }
+  });
+}
+
 /**
  * 24 × 9, a wreck run aground: a hull heeled over toward -y, sunk to its bilge in the
  * shallows, its planks broken open (the ribs showing), its deck broken, a broken mast,
@@ -3264,11 +3363,13 @@ type PropPart = (
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
- * valley station's only), added after the prop's own model
+ * valley station's only), the gardens' swing, bench, clothesline and fruit tree (one
+ * shown each), added after the prop's own model
  */
 const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   chalet: chaletParts,
   cablestation: cableStationParts,
+  gardenprop: gardenPropParts,
 };
 
 /**

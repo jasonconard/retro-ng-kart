@@ -35,6 +35,7 @@ from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from desert_sites import place_desert_sites
 from farms import DECAL_FADE as FIELD_FADE, place_farms
+from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
 from ground_details import place_details
 from waterfalls import place_falls
 from fauna import place_fauna
@@ -780,7 +781,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the mountain's chalets and refuges, its cable car, mountain_sites.py)
               "chalet", "cablestation", "cablepylon",
               # (Patinoire Glacier's igloo and snowmen, circuits.py)
-              "igloo", "snowman"]
+              "igloo", "snowman",
+              # (the village's and the hamlet's gardens, gardens.py)
+              "hedge", "gardenprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -801,9 +804,10 @@ SHORE_BLUR = 1.2  # cells: the shore field's blur (the waterline's smoothness)  
 CITY_LOT = 150  # px between two city lots' centres
 CITY_ROAD_CLEAR = 72  # px from a road's centreline to a building (the lampposts)
 VILLAGE_RINGS = (460, 660)  # px: the houses around the village square
+VILLAGE_SQUARE = 390  # px: the square's edge (its stalls and well within)
 HAMLET = (700, 2400, 175)  # px along the roads leaving the village: from, to, step
 FARMS = 9
-MAX_DECALS = 6  # the ground's decals (hub-decals.ts): the circuits', then the fields'
+MAX_DECALS = 6  # the ground's decals (hub-decals.ts): the circuits', the fields', the paths'
 # The dunes: the wind's direction (degrees, map: 0 east, 90 south) they face, their
 # spacing (cells), their highest (height units: 900 px each), the crest's place along
 # a dune (0..1: the windward slope's share, the rest is the slip face)
@@ -1212,6 +1216,7 @@ def place_buildings(data, fin):
                     parks.append((x, y))
 
     # --- The village: houses around its square facing it, market stalls, a well
+    village_from = len(out)
     vx, vy = sites["village"]
     meadow = names.index("meadow")
     village_biomes = [meadow, names.index("forest"), names.index("beach")]
@@ -1257,6 +1262,7 @@ def place_buildings(data, fin):
                     kind = houses[rng.integers(len(houses))]
                     try_place(kind, x, y, facing(-nx * side, -ny * side),
                               rng.uniform(125, 140), village_biomes, 60)
+    village_to = len(out)
     # Farms around: a barn facing a road nearby, a windmill beside it
     placed = 0
     barns = []
@@ -1290,7 +1296,15 @@ def place_buildings(data, fin):
     farm_props, fin["farm_decals"], fin["farm_taken"] = place_farms(
         barns, fin, names, taken, blocked, try_place, site_pts, SITE_CLEAR, PROP_TYPES,
         CELL, MAX_DECALS - len(CIRCUITS), SEED + 2006)
-    out += farm_props
+    # The village's and the hamlet's houses given a garden and a path to the road
+    # (gardens.py: its own random numbers; the cells taken marked with the farms')
+    homes = [p for p in out[village_from:village_to] if PROP_TYPES[p[0]] in HOUSES]
+    garden_props, fin["garden_decals"], garden_taken = place_gardens(
+        homes, (vx, vy, VILLAGE_SQUARE), fin, names, taken, blocked, fin["farm_taken"], PROP_TYPES, CELL,
+        FOOTPRINTS, HUB_PROP_SCALE, footprint_cells,
+        MAX_DECALS - len(CIRCUITS) - len(fin["farm_decals"]), SEED + 2017)
+    fin["farm_taken"] |= garden_taken
+    out += farm_props + garden_props
 
     # Flatten the ground under each building (the ring around blending in)
     for jj, ii, rj, ri, target in flatten:
@@ -1736,6 +1750,12 @@ def farm_decals(fin, out_dir):
         name = "fields-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": FIELD_FADE,
+                    "bare": True})
+    # (the village's paths and vegetable patches, gardens.py)
+    for k, (img, x, y, size) in enumerate(fin.get("garden_decals", [])):
+        name = "paths-%d.png" % k
+        img.save(os.path.join(out_dir, name), optimize=True)
+        out.append({"image": name, "x": x, "y": y, "size": size, "fade": GARDEN_FADE,
                     "bare": True})
     return out
 
