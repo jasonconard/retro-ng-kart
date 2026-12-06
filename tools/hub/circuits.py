@@ -1,0 +1,318 @@
+"""
+The circuits laid into the island, to drive around them in the hub: a circuit's own
+relief (its heightmap), grounds (its road), lava, water and props, stamped once into
+the island's grid (island1_map.py --export calls stamp_circuits after finalize), the
+island's ground blended into it around its square, and its road as a wide ribbon.
+
+A circuit's map is turned by `turns` quarter turns clockwise and its top-left corner
+put at (x0, y0) island px (multiples of the 16 px cell). Its heights are relative to
+its own borders (ZERO_LEVEL: 0), set on the island's ground there (the median of the
+island's heights around the square).
+"""
+
+import json
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+ASSETS = os.path.join(ROOT, "src", "assets")
+
+#: The circuits' heightmaps: grey 128 is 0 (src/app/engine/world/terrain.ts)
+ZERO_LEVEL = 128
+#: The island's ground blends into the circuit over this many cells around its square
+BLEND = 20
+#: Water and lava this close to the square's sides (cells) are filled in (they would
+#: stop at the side)
+EDGE_FILL = 8
+#: Below the circuit's water's bed (its relative height): its surface (px)
+WATER_SURFACE = -5.0
+#: Props: the circuit's types -> the hub's (its sprites as low-poly props too)
+MODEL_TYPES = {"palm": "palm", "tree": "oak", "bush": "bush", "rock": "rock",
+               "boulder": "boulder", "basalt": "basalt", "spire": "spire",
+               "temple": "temple", "hut": "hut", "torch": "torch"}
+#: sprite -> (hub type, hub scale %)
+SPRITE_TYPES = {"fern": ("fern", 70), "hibiscus": ("flowers", 90),
+                "bamboo": ("bamboo", 70), "tiki": ("tiki", 67), "lantern": ("torch", 67)}
+#: A fence section's length (model units: the hub's "fence" model)
+FENCE_SECTION = 16
+#: The props drawn HUB_PROP_SCALE bigger in the hub: the circuit's at their own size
+HUB_PROP_SCALE = 1.5
+
+CIRCUITS = [
+    {
+        "id": "volcano-jungle",
+        "x0": 23760, "y0": 8704, "turns": 1,
+        # The road's half width (map px: the circuit's HALF + CURB)
+        "road_half": 52,
+        # Biomes: within `volcano_radius` of the volcano (circuit px) the volcano's
+        "volcano_radius": 520,
+    },
+]
+
+
+def _circuit_module(cid):
+    """The circuit's builder (tools/<id>_map.py): its track's centerline"""
+    tools = os.path.join(ROOT, "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import importlib
+    return importlib.import_module(cid.replace("-", "_") + "_map")
+
+
+def turn(x, y, size, turns):
+    """A circuit point (px) turned `turns` quarter turns clockwise (the map's y down)"""
+    for _ in range(turns % 4):
+        x, y = size - 1 - y, x
+    return x, y
+
+
+def unturn(x, y, size, turns):
+    """The inverse of turn: the circuit's point under an island point"""
+    for _ in range(turns % 4):
+        x, y = y, size - 1 - x
+    return x, y
+
+
+def start_px(spec):
+    """The circuit's start (island px): its site's place"""
+    meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
+    size = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
+    x, y = turn(meta["startPosition"]["x"], meta["startPosition"]["y"], size,
+                spec["turns"])
+    return spec["x0"] + x, spec["y0"] + y
+
+
+#: The circuit's ground fades into the island's over this much of its square's sides
+DECAL_FADE = 64
+
+
+def decal_image(spec, out_dir):
+    """The circuit's own ground for the hub (its map, turned): the baked light of its
+    faces taken out (the hub lights them by the hour; the props' blob shadows kept),
+    its water and lava transparent (the island draws them). Returns its decal entry."""
+    cid = spec["id"]
+    meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
+    image = np.array(Image.open(os.path.join(ASSETS, "img", "maps", cid + ".png"))
+                     .convert("RGB")).astype(np.float64)
+    mod = _circuit_module(cid)
+    t = mod.build()
+    shade = mod.facet_shade(t["grid"])
+    albedo = image / np.maximum(shade, 0.3)[..., None]
+    reserved = np.zeros(image.shape[:2], bool)
+    for h in meta["water"]["colors"]:
+        rgb = [int(h[k:k + 2], 16) for k in (1, 3, 5)]
+        reserved |= (image == rgb).all(-1)
+    # (the light's average brightness kept: the hub's light is about as strong)
+    albedo *= float(np.mean(shade))
+    rgba = np.dstack([np.clip(np.round(albedo), 0, 255),
+                      np.where(reserved, 0, 255)]).astype(np.uint8)
+    rgba = np.rot90(rgba, k=-spec["turns"])
+    name = "circuit-%s.png" % cid
+    Image.fromarray(np.ascontiguousarray(rgba)).save(os.path.join(out_dir, name),
+                                                     optimize=True)
+    return {"image": name, "x": spec["x0"], "y": spec["y0"], "size": rgba.shape[0],
+            "fade": DECAL_FADE}
+
+
+def stamp_circuits(fin, cell, names, prop_types, a_bits):
+    """Stamps every circuit into fin (heights px, biome, water, road, lava, the road's
+    distance, the attributes). Returns (props [type, x, y, scale, rot], roads
+    [[x, y]...] px, the roads' half widths, the squares' mask)"""
+    H, W = fin["h"].shape
+    props, roads, halves = [], [], []
+    mask = np.zeros((H, W), bool)
+    for spec in CIRCUITS:
+        p, r = _stamp(spec, fin, cell, names, prop_types, mask)
+        props += p
+        roads.append(r)
+        halves.append(spec["road_half"])
+    a_water, a_road, a_bridge, a_lava = a_bits
+    attrs = fin["biome"].astype(np.uint8) & 15
+    attrs |= np.where(fin["water"], a_water, 0).astype(np.uint8)
+    attrs |= np.where(fin["road"], a_road, 0).astype(np.uint8)
+    attrs |= np.where(fin["bridge"], a_bridge, 0).astype(np.uint8)
+    attrs |= np.where(fin["lava"], a_lava, 0).astype(np.uint8)
+    fin["attrs"] = attrs
+    return props, roads, halves, mask
+
+
+def _stamp(spec, fin, cell, names, prop_types, mask):
+    cid = spec["id"]
+    meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
+    img = lambda name: np.array(Image.open(os.path.join(ASSETS, "img", "maps", name))
+                                .convert("RGB")).astype(np.int32)
+    heights_img = img(cid + "-heights.png")
+    grounds = img(cid + "-grounds.png")
+    colors = img(cid + ".png")
+    size = heights_img.shape[0]
+    scale = meta.get("heightScale", 1.0)
+    level = heights_img[..., 0] + (heights_img[..., 1] / 256 if meta.get("heightPrecise")
+                                   else 0)
+    rel = (level - ZERO_LEVEL) / 127 * scale
+
+    def palette(hexes):
+        m = np.zeros(colors.shape[:2], bool)
+        for h in hexes:
+            rgb = [int(h[k:k + 2], 16) for k in (1, 3, 5)]
+            m |= (colors == rgb).all(-1)
+        return m
+
+    water_hex = meta["water"]["colors"]
+    # (the circuit's "water" colors: blue ones are water, the warm ones lava)
+    blue = [h for h in water_hex if int(h[5:7], 16) > int(h[1:3], 16)]
+    warm = [h for h in water_hex if h not in blue]
+    c_water = palette(blue)
+    c_lava = palette(warm)
+    c_road = (grounds == 255).all(-1)
+
+    turns = spec["turns"]
+    n = size // cell + 1
+    i0, j0 = spec["x0"] // cell, spec["y0"] // cell
+    H, W = fin["h"].shape
+    jj, ii = np.mgrid[0:n, 0:n]
+    # Each island point of the square: the circuit's pixel under it, the 16 px block
+    # around it (a cell's share of road, water, lava)
+    u = ii * cell
+    v = jj * cell
+    cx, cy = unturn(u, v, size, turns)
+    cx = np.clip(cx, 0, size - 1)
+    cy = np.clip(cy, 0, size - 1)
+    half = cell // 2
+
+    def share(m):
+        f = ndimage.uniform_filter(m.astype(np.float64), size=cell, mode="nearest")
+        return f[cy, cx]
+
+    h_rel = rel[cy, cx]
+    water = share(c_water) > 0.5
+    lava = share(c_lava) > 0.5
+    road = share(c_road) > 0.35
+    # The square's border: water and lava filled in near its sides (no channel stopping
+    # at the side), the ground there at least the border's
+    edge = np.minimum.reduce([ii, jj, n - 1 - ii, n - 1 - jj])
+    fill = edge < EDGE_FILL
+    water &= ~fill
+    lava &= ~fill
+    t = np.clip(1 - edge / EDGE_FILL, 0, 1)
+    h_rel = np.where(fill, np.maximum(h_rel, h_rel * (1 - t)), h_rel)
+    # (no specks)
+    for m in (water, lava):
+        lab, k = ndimage.label(m)
+        sizes = np.bincount(lab.ravel())
+        m &= (sizes >= 4)[lab] & (lab > 0)
+
+    # The island's ground around the square: its median there is the circuit's 0
+    ring = np.zeros((H, W), bool)
+    ring[max(0, j0 - 2):j0 + n + 2, max(0, i0 - 2):i0 + n + 2] = True
+    ring[j0:j0 + n, i0:i0 + n] = False
+    land = ring & ~fin["water"] & ~fin["lava"]
+    base = float(np.median(fin["h"][land]))
+
+    h = base + h_rel
+    volcano = meta.get("volcano")
+    if volcano:
+        vx, vy = volcano["x"], volcano["y"]
+        r = np.hypot(cx - vx, cy - vy)
+        crater = lava & (r < volcano["craterRadius"] + 30)
+        h = np.where(crater, base + volcano["lavaHeight"], h)
+    else:
+        r = np.full(h.shape, np.inf)
+    # (the lava streams: their surface flat across, a little under their banks)
+    stream = lava & (np.isinf(r) | (r >= (volcano or {}).get("craterRadius", 0) + 30))
+    if stream.any():
+        low = ndimage.minimum_filter(h, size=3)
+        h = np.where(stream, low, h)
+    h = np.where(water, base + WATER_SURFACE, h)
+
+    biome = np.full(h.shape, names.index("jungle"))
+    biome[r < spec["volcano_radius"]] = names.index("volcano")
+
+    # --- Into the island
+    sl = (slice(j0, j0 + n), slice(i0, i0 + n))
+    mask[sl] = True
+    fin["h"][sl] = h
+    fin["biome"][sl] = biome
+    fin["water"][sl] = water
+    fin["lava"][sl] = lava
+    fin["road"][sl] = road
+    fin["bridge"][sl] = False
+    fin["frozen"][sl] = False
+    fin["sea"][sl] = False
+
+    # The ring around: the island's ground eased into the square's border
+    J, I = np.mgrid[0:H, 0:W]
+    ni = np.clip(I, i0, i0 + n - 1)
+    nj = np.clip(J, j0, j0 + n - 1)
+    d = np.hypot(I - ni, J - nj)
+    zone = (d > 0) & (d < BLEND) & ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
+    w = np.clip(d / BLEND, 0, 1)
+    w = w * w * (3 - 2 * w)
+    target = fin["h"][nj, ni]
+    fin["h"] = np.where(zone, target * (1 - w) + fin["h"] * w, fin["h"])
+
+    # --- The track: its centerline, turned and moved (a closed loop)
+    mod = _circuit_module(cid)
+    xy, _ = mod.catmull(mod.control_points())
+    tx, ty = turn(xy[:, 0], xy[:, 1], size, turns)
+    track = np.stack([tx + spec["x0"], ty + spec["y0"]], axis=1)
+    # (the road's distance in the square: to the track, if nearer than the island's)
+    tree = cKDTree(track)
+    px = np.stack([(i0 + ii.ravel()) * cell, (j0 + jj.ravel()) * cell], axis=1)
+    dist, idx = tree.query(px)
+    dist = dist.reshape(n, n) / cell
+    idx = idx.reshape(n, n)
+    nearer = dist < fin["road_dist"][sl]
+    fin["road_dist"][sl] = np.where(nearer, dist, fin["road_dist"][sl])
+    fin["road_x"][sl] = np.where(nearer, track[idx, 0] / cell, fin["road_x"][sl])
+    fin["road_y"][sl] = np.where(nearer, track[idx, 1] / cell, fin["road_y"][sl])
+    road_px = [[int(round(x)), int(round(y))] for x, y in track[::5]]
+    road_px.append(road_px[0])
+
+    # --- The props, turned and moved (their own size: the hub draws them bigger)
+    props = []
+    unit = 100 / HUB_PROP_SCALE
+
+    def put(kind, x, y, scale_pct, rot):
+        X, Y = turn(x, y, size, turns)
+        props.append([prop_types.index(kind), int(round(X + spec["x0"])),
+                      int(round(Y + spec["y0"])), int(round(scale_pct)),
+                      int(round(rot - 90 * turns)) % 360])
+
+    for m in meta.get("models", []):
+        kind = m["type"]
+        s = m.get("scale", 1.0)
+        if kind == "fence":
+            pts = m.get("points", [])
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                length = math.hypot(bx - ax, by - ay)
+                # (the section along the model's x: the engine turns it about z, the
+                # map's y going down)
+                rot = math.degrees(math.atan2(-(by - ay), bx - ax))
+                put("fence", (ax + bx) / 2, (ay + by) / 2,
+                    unit * s * length / FENCE_SECTION, rot)
+            continue
+        if kind == "arch":
+            fx, fy = m["points"][0]
+            rot = math.degrees(math.atan2(-(fy - m["y"]), fx - m["x"]))
+            put("rockarch", m["x"], m["y"], unit * s / 0.75, rot)
+            continue
+        hub = MODEL_TYPES.get(kind)
+        if hub:
+            put(hub, m["x"], m["y"], unit * s, m.get("rotation", 0))
+    rng = np.random.default_rng(len(cid) * 977)
+    for name, sprite in meta.get("sprites", {}).items():
+        if name not in SPRITE_TYPES:
+            continue
+        hub, pct = SPRITE_TYPES[name]
+        for p in sprite["positions"]:
+            put(hub, p["x"], p["y"], pct * rng.uniform(0.85, 1.15), rng.integers(360))
+    print("circuit %s: base %.0f px, square %d,%d (%d cells), %d props, water %d, "
+          "lava %d, road %d points" % (cid, base, i0, j0, n, len(props), water.sum(),
+                                       lava.sum(), road.sum()))
+    return props, road_px

@@ -33,6 +33,8 @@ const BEAM_RADIUS = 16;
 const BEAM_HEIGHT = 1600;
 /** The arch: its pillars this far from the road's middle, its height (px) */
 const ARCH_HALF = 44;
+/** The island's roads' half width (chunks.ts) */
+const ROAD_HALF = 26;
 const ARCH_HEIGHT = 58;
 
 interface Marker {
@@ -117,10 +119,15 @@ export class HubMarkers {
    * The road's direction at a site (map px): the road going through it rather than one
    * ending there (a crossroads), else the nearest
    */
-  private roadDirection(site: IslandSite): [number, number] {
+  private roadAt(site: IslandSite): {
+    direction: [number, number];
+    half: number;
+  } {
     let best = Number.POSITIVE_INFINITY;
     let direction: [number, number] = [1, 0];
-    for (const road of this.island.info.roads) {
+    let half = ROAD_HALF;
+    const info = this.island.info;
+    for (const [r, road] of info.roads.entries()) {
       let nearest = 0;
       let distance = Number.POSITIVE_INFINITY;
       road.forEach(([x, y], k) => {
@@ -134,27 +141,33 @@ export class HubMarkers {
         continue;
       }
       const through = nearest > 0 && nearest < road.length - 1;
-      // (a road going through wins over a nearer one ending at the site)
-      const score = distance - (through ? 1000 : 0);
+      // (a road going through wins over a nearer one ending at the site, a circuit's
+      // over the island's: its start line)
+      const wide = (info.roadHalves?.[r] ?? ROAD_HALF) > ROAD_HALF;
+      const score = distance - (through ? 1000 : 0) - (wide ? 2000 : 0);
       if (score < best) {
         best = score;
         const [ax, ay] = road[Math.max(0, nearest - 1)];
         const [bx, by] = road[Math.min(road.length - 1, nearest + 1)];
         const norm = Math.hypot(bx - ax, by - ay) || 1;
         direction = [(bx - ax) / norm, (by - ay) / norm];
+        half = info.roadHalves?.[r] ?? ROAD_HALF;
       }
     }
-    return direction;
+    return { direction, half };
   }
 
   /** An arch over the road at a site, its name on the sign */
   private arch(site: IslandSite) {
+    const road = this.roadAt(site);
+    // (the pillars beside the road, as wide as it is)
+    const archHalf = Math.max(ARCH_HALF, road.half + 18);
     const builder = new LowPolyBuilder(() => 0, site.x + site.y);
     builder.albedo = true;
     const color = COLORS[site.kind];
     const stone = "#3b3550";
     for (const side of [-1, 1]) {
-      const x = side * ARCH_HALF;
+      const x = side * archHalf;
       builder.box([x, 0, 0], 9, 9, ARCH_HEIGHT, 0, stone);
       builder.box([x, 0, ARCH_HEIGHT], 12, 12, 4, 0, stone);
       // (a glowing band up each pillar)
@@ -167,7 +180,7 @@ export class HubMarkers {
         color
       );
     }
-    builder.box([0, 0, ARCH_HEIGHT - 2], ARCH_HALF * 2 + 14, 8, 6, 0, stone);
+    builder.box([0, 0, ARCH_HEIGHT - 2], archHalf * 2 + 14, 8, 6, 0, stone);
     const mesh = builder.mesh();
     if (!mesh) {
       return;
@@ -182,19 +195,20 @@ export class HubMarkers {
     const group = new Object3D();
     group.add(mesh);
     // The sign: the name, readable both ways
-    const sign = this.sign(site.name, color);
+    const sign = this.sign(site.name, color, archHalf);
     if (sign) {
       sign.position.set(0, 0, ARCH_HEIGHT + 12);
       group.add(sign);
     }
-    const [dx, dy] = this.roadDirection(site);
+    const [dx, dy] = road.direction;
     // (the arch's y along the road, its x across: map y down)
     group.rotation.z = Math.atan2(-dx, -dy);
-    group.position.set(site.x, -site.y, this.island.heightAt(site.x, site.y));
+    // (its exported height: its region may not be loaded yet)
+    group.position.set(site.x, -site.y, site.h);
     this.arches.add(group);
   }
 
-  private sign(name: string, color: string): Object3D | null {
+  private sign(name: string, color: string, archHalf: number): Object3D | null {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 96;
@@ -220,8 +234,8 @@ export class HubMarkers {
     texture.anisotropy = 4;
     const material = new MeshBasicMaterial({ map: texture, fog: true });
     const geometry = new PlaneGeometry(
-      ARCH_HALF * 2 + 10,
-      (ARCH_HALF * 2 + 10) * (96 / 512)
+      archHalf * 2 + 10,
+      (archHalf * 2 + 10) * (96 / 512)
     );
     // (upright, facing along the road; a face each way: readable from both sides)
     geometry.rotateX(Math.PI / 2);

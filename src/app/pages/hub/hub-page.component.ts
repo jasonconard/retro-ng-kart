@@ -76,6 +76,8 @@ export class HubPageComponent implements OnDestroy {
   private launching = false;
   /** The island's map open (M): the kart waits */
   readonly mapOpen = signal(false);
+  /** The wind indicator's bars (1-5) */
+  readonly windBars = [1, 2, 3, 4, 5];
 
   toggleMap(open = !this.mapOpen()) {
     if (this.hub.loading() || this.hub.error()) {

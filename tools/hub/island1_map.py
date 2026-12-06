@@ -27,6 +27,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
+from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
+
 SEED = 1987
 CELL = 16
 W, H = 1792, 1280  # cells
@@ -110,6 +112,7 @@ BIOMES = {
     "desert": (222, 176, 104),
     "swamp": (92, 112, 70),
     "wasteland": (170, 160, 130),
+    "mushroom": (54, 62, 86),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -124,6 +127,8 @@ SEEDS = [
     ("desert", 0.57, 0.66), ("desert", 0.68, 0.78), ("desert", 0.55, 0.80),
     ("desert", 0.78, 0.72), ("desert", 0.88, 0.80),
     ("swamp", 0.40, 0.86), ("swamp", 0.33, 0.88),
+    # (the glowing mushroom forest, in the forest east of the Forêt Potage)
+    ("mushroom", 0.505, 0.395),
 ]
 
 # The sites: race entrances (race ids of CIRCUITS / ARENAS) and the hub's village
@@ -142,7 +147,8 @@ SITES = [
     ("valhalla", "Valhalla", 0.41, 0.17),
     ("frost-peak", "Frost Peak", 0.57, 0.23),
     ("ice-arena", "Patinoire Glacier", 0.665, 0.277),
-    ("volcano-jungle", "Jungle Volcanique", 0.79, 0.43),
+    # (on its circuit's start: the circuit is laid into the island, circuits.py)
+    ("volcano-jungle", "Jungle Volcanique", None, None),
     ("lava-works", "Lava Works", 0.875, 0.36),
     ("crater-arena", "Cratère", 0.56, 0.72),
     ("alien-ship", "Vaisseau alien", 0.67, 0.71),
@@ -150,6 +156,17 @@ SITES = [
     ("toxic-lab", "Labo Toxique", 0.41, 0.87),
     ("orbital-station", "Station orbitale", 0.88, 0.81),
 ]
+
+def _circuit_sites():
+    """The sites of the circuits laid into the island: their starts"""
+    for k, (sid, label, x, y) in enumerate(SITES):
+        spec = next((c for c in CIRCUITS if c["id"] == sid), None)
+        if spec:
+            sx, sy = start_px(spec)
+            SITES[k] = (sid, label, sx / (W * CELL), sy / (H * CELL))
+
+
+_circuit_sites()
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
@@ -171,6 +188,10 @@ ROADS = [
      "orbital-station"],
     ["crater-arena", (0.58, 0.80), "illusions"],
     ["toxic-lab", (0.50, 0.83), "illusions"],
+    # A trail through the glowing mushroom forest
+    # (from the Forêt Potage's road west of the river: a road starting on the water
+    # would make a bridge with no bank on that side)
+    [(0.425, 0.35), (0.47, 0.375), (0.51, 0.42), (0.53, 0.47), (0.56, 0.52)],
 ]
 
 # ---------------------------------------------------------------------------
@@ -310,6 +331,50 @@ def road_polylines():
     return roads
 
 
+def dune_profile(phase):
+    """0 in the trough, up the windward slope to 1 at the crest, steeply back down"""
+    f = phase - np.floor(phase)
+    up = smoothstep(0.0, DUNE_CREST, f)
+    down = 1 - smoothstep(DUNE_CREST, 1.0, f)
+    return np.where(f < DUNE_CREST, up, down) ** 1.3
+
+
+def dunes(is_desert, mesa_n, sd):
+    """The desert's dunes (height units), from their own noise: the old dunes' draw
+    is still taken from the island's, the rest of the island stays as it was"""
+    global rng
+    fbm(40, 2)
+    island_rng = rng
+    rng = np.random.default_rng(SEED + 700)
+    try:
+        return _dunes(is_desert, mesa_n, sd)
+    finally:
+        rng = island_rng
+
+
+def _dunes(is_desert, mesa_n, sd):
+    a = np.radians(DUNE_WIND)
+    along = XX * np.cos(a) + YY * np.sin(a)
+    across = -XX * np.sin(a) + YY * np.cos(a)
+    # Big dunes: the line warped, the height wandering, broken into crescents
+    phase = along / DUNE_LENGTH + fbm(90, 3) * 2.4 + fbm(28, 2) * 0.5
+    size = 0.45 + 0.55 * smoothstep(0.25, 0.7, fbm(70, 3) + 0.5)
+    crescents = 0.55 + 0.45 * np.abs(np.sin(across / 34 + fbm(50, 2) * 3))
+    big = dune_profile(phase) * size * crescents * DUNE_HEIGHT
+    # Small dunes on them, at an angle
+    b = a + np.radians(28)
+    phase2 = (XX * np.cos(b) + YY * np.sin(b)) / (DUNE_LENGTH * 0.3) + fbm(36, 2) * 1.6
+    small = dune_profile(phase2) * np.clip(0.7 + fbm(40, 2), 0.3, 1) * DUNE_HEIGHT * 0.2
+    # Ripples: short sharp ridges (the facets catching the light), a little roughness
+    phase3 = along / 6.5 + fbm(20, 2) * 1.2 + fbm(8, 1) * 0.25
+    ripples = dune_profile(phase3) * DUNE_RIPPLE * (0.5 + 0.5 * np.clip(fbm(30, 2) + 0.6, 0, 1))
+    rough = fbm(6, 1) * DUNE_ROUGH
+    mask = ndimage.gaussian_filter(is_desert.astype(float), 14)
+    mask = smoothstep(0.35, 0.8, mask) * smoothstep(25, 70, sd)
+    mask *= 1 - smoothstep(0.24, 0.3, mesa_n)
+    return (big + small + ripples + rough) * mask
+
+
 def generate():
     # --- Coast: the polygon, roughened by noise on its signed distance
     inside = polygon_mask(COAST)
@@ -376,9 +441,11 @@ def generate():
     is_desert = biome == names.index("desert")
     mesa = smoothstep(0.28, 0.34, mesa_n) * 0.05 + smoothstep(0.5, 0.55, mesa_n) * 0.04
     height += np.where(is_desert, mesa, 0) * smoothstep(20, 80, sd)
-    # Dunes
-    dunes = np.abs(np.sin((XX * 0.9 + YY * 0.4) / 9 + fbm(40, 2) * 6)) * 0.006
-    height += np.where(is_desert, dunes, 0)
+    # Dunes: long ridges across the wind (DUNE_WIND), a gentle windward slope up to
+    # a sharp crest, a steep slip face down; their height and line wander, they break
+    # into crescents; smaller dunes and ripples ride on them. Faded at the desert's
+    # edge, off the mesas, by the coast
+    height += dunes(is_desert, mesa_n, sd)
 
     # Swamp ponds: shallow water in the hollows
     is_swamp = biome == names.index("swamp")
@@ -428,21 +495,39 @@ def generate():
         bed = np.minimum.accumulate(along) - 0.008
         bed = np.minimum(bed, np.linspace(bed[0], -0.01, len(bed)) + 0.02)
         bed = np.minimum.accumulate(bed)
+        # The water surface: the bed, through the lakes at their level (never below
+        # it upstream nor above it downstream), blurred between them (a blur keeps it
+        # never uphill; the valley is carved down to it, it may rise over the bed)
+        inside = lake_level[yi, xi]
+        surf = bed.copy()
+        cuts = [0]
+        for run in ndimage.find_objects(ndimage.label(~np.isnan(inside))[0]):
+            a, b = run[0].start, run[0].stop
+            lvl = np.nanmean(inside[a:b])
+            surf[:a] = np.maximum(surf[:a], lvl)
+            surf[a:b] = lvl
+            surf[b:] = np.minimum(surf[b:], lvl)
+            cuts += [a, b]
+        cuts.append(len(surf))
+        for a, b in zip(cuts[::2], cuts[1::2]):
+            if b - a < 2:
+                continue
+            pad = 32  # (the lakes' levels on both sides: no step at their ends)
+            seg = np.concatenate([[surf[max(a - 1, 0)]] * pad, surf[a:b],
+                                  [surf[min(b, len(surf) - 1)]] * pad])
+            surf[a:b] = ndimage.gaussian_filter1d(seg, 8, mode="nearest")[pad:-pad]
         dist, idx = nearest_on_path(path)
         w0, w1 = river["width"]
         half = w0 + (w1 - w0) * frac[idx]
         valley = half * 7
-        level = bed[idx]
+        # (carved down to the surface, not the bed: the banks start at the water)
+        level = surf[idx]
         t = smoothstep(half, valley, dist)
         carved = level + (height - level) * t
         near = dist < valley
         height = np.where(near & (height > carved), carved, height)
         wet = dist < half * (1 + 0.15 * fbm(12, 2))
         river_mask |= wet & land
-        # The water surface: the bed, smoothed without ever rising above it (a min
-        # filter moves each drop upstream, the blur then spreads it)
-        surf = ndimage.minimum_filter1d(bed, 25, mode="nearest")
-        surf = np.minimum(ndimage.gaussian_filter1d(surf, 4, mode="nearest"), bed)
         river_level = np.where(wet, surf[idx], river_level)
 
     # --- Roads: a smoothed band of the relief (bridges where they cross water)
@@ -465,6 +550,10 @@ def generate():
 
     # --- Final land/sea
     land = land & (height > SEA_LEVEL - 0.02)
+    # (the sea only where it reaches the open sea: no pit of sea inside the island)
+    lab, _ = ndimage.label(~land)
+    border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    land |= ~np.isin(lab, border[border > 0])
     height = np.where(land, np.maximum(height, 0.002), -0.03 - np.clip(-sd, 0, 200) / 4000)
     water = ~land | lake_mask | river_mask
 
@@ -585,12 +674,13 @@ ROAD_GRADE = 0.3  # the steepest slope of a road (cuts through the passes)
 BRIDGE_CLEARANCE = 10.0  # px above the water under the deck (spec: >= 8)
 GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
-          "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9}
+          "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
+          "mushroom": 0.88}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
                 "volcano": "Volcan", "desert": "Désert", "swamp": "Marais",
-                "wasteland": "Friche"}
+                "wasteland": "Friche", "mushroom": "Forêt de champignons"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -602,28 +692,47 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "cactus", "deadtree", "bush", "rock", "boulder", "reed", "mushroom",
               "lamppost", "tower", "tower2", "block", "block2", "shop", "warehouse",
               "house", "house2", "cottage", "barn", "stall", "well", "windmill",
-              "grass", "flowers"]
+              "grass", "flowers",
+              # (the circuits' props, circuits.py)
+              "basalt", "spire", "temple", "hut", "torch", "fence", "rockarch",
+              "fern", "bamboo", "tiki",
+              # (the desert's ruins)
+              "ruincolumn", "ruinbroken", "ruinfallen", "ruinwall", "ruinpillar",
+              "ruinlintel", "obelisk", "ruinsteps", "ruinblock",
+              # (the glowing mushroom forest)
+              "glowgiant", "glowtall", "glowshroom", "glowcluster"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
               "block2": (24, 16), "shop": (20, 14), "warehouse": (32, 22),
               "house": (15, 12), "house2": (15, 12), "cottage": (12, 10),
               "barn": (18, 13), "stall": (8, 5), "well": (5, 5), "windmill": (9, 9)}
-HUB_PROP_SCALE = 1.5  # the engine draws the props this much bigger
+HUB_PROP_SCALE = 1.5
+# The shore map: a pixel every SHORE_STRIDE points, SHORE_SCALE values per cell
+SHORE_STRIDE = 2
+SHORE_SCALE = 4
+SHORE_BLUR = 1.2  # cells: the shore field's blur (the waterline's smoothness)  # the engine draws the props this much bigger
 CITY_LOT = 150  # px between two city lots' centres
 CITY_ROAD_CLEAR = 72  # px from a road's centreline to a building (the lampposts)
 VILLAGE_RINGS = (460, 660)  # px: the houses around the village square
 HAMLET = (700, 2400, 175)  # px along the roads leaving the village: from, to, step
 FARMS = 9
-# Small plants: biome -> [(type, grid spacing px, keep probability)]
+# The dunes: the wind's direction (degrees, map: 0 east, 90 south) they face, their
+# spacing (cells), their highest (height units: 900 px each), the crest's place along
+# a dune (0..1: the windward slope's share, the rest is the slip face)
+DUNE_WIND = 20
+DUNE_LENGTH = 44
+DUNE_HEIGHT = 0.055
+DUNE_CREST = 0.8
+# The ripples riding on them, a little roughness (height units)
+DUNE_RIPPLE = 0.0035
+DUNE_ROUGH = 0.0015
+# Small plants: biome -> [(type, grid spacing px, keep probability)] (the grass is
+# grown by the engine around the kart, moving with the wind: only flowers here)
 GROUND_COVER = {
-    "meadow": [("grass", 56, 0.55), ("flowers", 84, 0.3)],
-    "sakura": [("grass", 56, 0.5), ("flowers", 76, 0.45)],
-    "forest": [("grass", 64, 0.35), ("flowers", 120, 0.15)],
-    "taiga": [("grass", 72, 0.25)],
-    "jungle": [("grass", 60, 0.4)],
-    "swamp": [("grass", 64, 0.35)],
-    "beach": [("grass", 140, 0.12)],
+    "meadow": [("flowers", 84, 0.3)],
+    "sakura": [("flowers", 76, 0.45)],
+    "forest": [("flowers", 120, 0.15)],
 }
 # biome: (grid spacing px, keep probability, [(type, weight, (min scale, max scale))])
 PROP_RULES = {
@@ -653,6 +762,13 @@ PROP_RULES = {
 SITE_CLEAR = 320  # px without props around a site
 ROAD_CLEAR = 40  # px without props from a road's centerline
 LAMP_STEP, LAMP_OFFSET = 160, 48  # px along / beside the city roads
+WATER_MIN_POINTS = 6  # smaller bits of pond or river are dropped (land)
+# The banks: the land beside the water (px above its surface, at least / at most more
+# on the first ring), how fast it may rise beyond (px per cell), up to how far (cells)
+BANK_LIP = 2.5
+BANK_LIP_MAX = 4.0
+BANK_SLOPE = 10.0
+BANK_REACH = 4
 MUSHROOM_RADIUS = 2600  # px around the Forêt Potage
 PALM_SHORE = 10  # cells from the sea for the beach palms
 
@@ -692,6 +808,13 @@ def finalize(data):
     lakes = data["lakes"] & ~sea & ~np.isnan(data["lake_level"])
     ponds = data["ponds"] & data["lakes"] & ~sea & ~lakes
     rivers = data["rivers"] & ~sea & ~lakes & ~ponds
+    # (no specks nor 1-point slivers of water: they only make spikes of water)
+    for m in (ponds, rivers):
+        keep = ndimage.binary_opening(m) if m is ponds else m
+        lab, n = ndimage.label(keep)
+        sizes = np.bincount(lab.ravel())
+        keep &= (sizes >= WATER_MIN_POINTS)[lab] & (lab > 0)
+        m &= keep
     surface = np.full((H, W), np.nan)
     surface[sea] = 0.0
     surface[lakes] = data["lake_level"][lakes]
@@ -777,6 +900,12 @@ def finalize(data):
             t = np.linspace(0, 1, b - a + 1)
             lin = prof[a] + (prof[b] - prof[a]) * t
             bump = np.sin(np.pi * t) ** 0.7
+            # (a span reaching the road's end: the deck flat on that side, never a
+            # division by its zero hump)
+            if ids[0] == 0:
+                bump = np.where(t < 0.5, 1.0, bump)
+            if ids[-1] == len(prof) - 1:
+                bump = np.where(t > 0.5, 1.0, bump)
             need = (req[a:b + 1] - lin)[wet[a:b + 1]] / np.maximum(bump[wet[a:b + 1]],
                                                                   1e-3)
             amp = max(0.0, need.max()) if need.size else 0.0
@@ -808,12 +937,10 @@ def finalize(data):
     water &= ~bridge
     lava &= ~bridge
 
-    # --- Banks: the land always a little above the water next to it
-    s_max = ndimage.grey_dilation(np.where(water, surface, -1.0), size=3)
-    bank = ~water & ~lava & ~bridge & (s_max > -1)
-    margin = np.where(s_max <= 0, 1.5, 2.5) / HEIGHT_MAX
-    raised = bank & (h < s_max + margin)
-    h = np.where(raised, s_max + margin, h)
+    # --- Banks: the land next to the water just above it, then rising gently
+    hpx, raised, lowered = shape_banks(np.where(water, surface, h) * HEIGHT_MAX, water,
+                                       sea, bridge | lava, road)
+    h = np.where(water, h, hpx / HEIGHT_MAX)
     l_max = ndimage.grey_dilation(np.where(lava, level, -1.0), size=3)
     lbank = ~lava & (l_max > -1) & (h < l_max + 2.5 / HEIGHT_MAX)
     h = np.where(lbank, l_max + 2.5 / HEIGHT_MAX, h)
@@ -832,8 +959,34 @@ def finalize(data):
     return {"h": out_h, "attrs": attrs, "biome": biome, "water": water, "road": road,
             "bridge": bridge, "lava": lava, "frozen": frozen, "sea": sea,
             "road_dist": rdist, "road_x": path[nearest, 0], "road_y": path[nearest, 1],
-            "raised": int(raised.sum()),
+            "raised": raised, "lowered": lowered,
             "max_cut": max_cut * HEIGHT_MAX}
+
+
+def shape_banks(hpx, water, sea, fixed, no_cut, skip=None):
+    """The banks (px heights, water points at their surface): every land point within
+    BANK_REACH cells of the water at least BANK_LIP above the nearest surface (the
+    highest one next to it on the first ring, diagonals included); and at most
+    BANK_LIP_MAX more on the first ring, rising by BANK_SLOPE per cell beyond (the
+    sea's coast: the first ring only), so no water facet climbs up a bank. `fixed`
+    points never change, `no_cut` ones (roads) are only raised, `skip` ones (the
+    buildings' ground) are left alone. Returns the heights and the counts raised,
+    lowered."""
+    dist, (iy, ix) = ndimage.distance_transform_edt(~water, return_indices=True)
+    s_near = hpx[iy, ix]
+    s_max = ndimage.grey_dilation(np.where(water, hpx, -1e9), size=3)
+    by_sea = sea[iy, ix]
+    lip = np.where(by_sea, 1.5, BANK_LIP)
+    zone = ~water & ~fixed & (dist <= BANK_REACH)
+    if skip is not None:
+        zone &= ~skip
+    low = np.where(s_max > -1e8, s_max, s_near) + lip
+    cap = s_near + lip + BANK_LIP_MAX + BANK_SLOPE * np.maximum(dist - 1.5, 0)
+    cut = zone & ~no_cut & (np.where(by_sea, dist <= 1.5, True)) & (hpx > cap)
+    out = np.where(cut, cap, hpx)
+    lift = zone & (out < low)
+    out = np.where(lift, low, out)
+    return out, int(lift.sum()), int(cut.sum())
 
 
 def facing(dx, dy):
@@ -869,7 +1022,8 @@ def place_buildings(data, fin):
     h = fin["h"]
     rng = np.random.default_rng(SEED + 900)
     taken = np.zeros((H, W), dtype=bool)
-    blocked = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"]
+    blocked = ndimage.binary_dilation(fin["water"]) | fin["lava"] | fin["road"] | \
+        fin["bridge"]
     sites = {sid: np.array(cell((x, y))) * CELL for sid, _, x, y in SITES}
     site_pts = np.array(list(sites.values()))
     sea_dist = ndimage.distance_transform_edt(~fin["sea"]) * CELL
@@ -1016,14 +1170,250 @@ def place_buildings(data, fin):
     return out, taken, parks
 
 
+# The desert's ruins: (model half extents for the cells they take, model units)
+RUIN_FOOTPRINTS = {"ruincolumn": (4, 4), "ruinbroken": (4, 4), "ruinfallen": (10, 4),
+                   "ruinwall": (16, 3), "ruinpillar": (3.5, 3.5), "ruinlintel": (14, 3),
+                   "obelisk": (5, 5), "ruinsteps": (17, 13), "ruinblock": (4, 4)}
+RUIN_SITES = 16  # ruined sites in the desert
+RUIN_APART = 1600  # px between two of them
+RUIN_LONE = (700, 0.18)  # lone pieces: grid spacing px, keep probability
+RUIN_FLAT = 30  # px: the ground's height range allowed under a site
+
+
+def place_ruins(fin, names, taken):
+    """Ruins here and there in the desert: a few sites (a temple's steps and its
+    colonnade, a walled enclosure with its gate, a ring of columns, obelisks), many
+    columns broken or fallen, and lone pieces in the sand. [type, x, y, scale, rot]
+    each; the cells they take marked in `taken`. Their own random numbers."""
+    rng = np.random.default_rng(SEED + 1200)
+    biome = fin["biome"]
+    h = fin["h"]
+    desert = biome == names.index("desert")
+    sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
+    blocked = ndimage.binary_dilation(fin["water"] | fin["lava"] | fin["road"] |
+                                      fin["bridge"], iterations=2)
+    out = []
+
+    def put(kind, x, y, rot, scale=100, mark=True):
+        hx, hy = (v * HUB_PROP_SCALE * scale / 100 for v in RUIN_FOOTPRINTS[kind])
+        jj, ii = footprint_cells(x, y, rot, hx, hy, 4)
+        if len(jj) == 0 or blocked[jj, ii].any() or not desert[jj, ii].all():
+            return False
+        if mark and taken[jj, ii].any():
+            return False
+        taken[jj, ii] = True
+        out.append([PROP_TYPES.index(kind), int(x), int(y), int(scale), int(rot) % 360])
+        return True
+
+    def column(x, y, rot, broken):
+        """A column: standing, broken, or fallen (its drums in the sand)"""
+        roll = rng.uniform()
+        if roll < broken * 0.5:
+            put("ruinfallen", x, y, rot + rng.uniform(-40, 40), int(rng.uniform(90, 110)))
+        elif roll < broken:
+            put("ruinbroken", x, y, rng.uniform(0, 360), int(rng.uniform(85, 115)))
+        else:
+            put("ruincolumn", x, y, rng.uniform(-6, 6), int(rng.uniform(95, 110)))
+
+    def frame(cx, cy, theta):
+        c, s_ = math.cos(math.radians(theta)), math.sin(math.radians(theta))
+        # (local x, y: the site's axes, y up; the map's y down)
+        return lambda lx, ly: (cx + c * lx - s_ * ly, cy - (s_ * lx + c * ly))
+
+    def temple(cx, cy, theta):
+        at = frame(cx, cy, theta)
+        put("ruinsteps", cx, cy, theta, 130)
+        for side in (-1, 1):
+            for k in range(6):
+                x, y = at(side * 62, -100 + k * 40)
+                column(x, y, theta, 0.45)
+        x, y = at(0, 150)
+        put("obelisk", x, y, theta, 110)
+
+    def enclosure(cx, cy, theta):
+        at = frame(cx, cy, theta)
+        size = 4  # wall sections per side (each ~72 px)
+        half = size * 36
+        for side in range(4):
+            a = theta + side * 90
+            fx = frame(cx, cy, a)
+            for k in range(size):
+                if rng.uniform() < 0.25:
+                    continue  # a breach
+                if side == 0 and k in (1, 2):
+                    continue  # the gate
+                x, y = fx(-half + 36 + k * 72, half)
+                put("ruinwall", x, y, a + rng.uniform(-4, 4), int(rng.uniform(95, 110)))
+        # The gate: two pillars, the lintel (or fallen)
+        for gx in (-34, 34):
+            x, y = at(gx, half)
+            put("ruinpillar", x, y, theta)
+        x, y = at(0, half)
+        if rng.uniform() < 0.6:
+            put("ruinlintel", x, y, theta, mark=False)
+        else:
+            x, y = at(rng.uniform(-30, 30), half + 40)
+            put("ruinfallen", x, y, theta + rng.uniform(-30, 30))
+        for _ in range(int(rng.integers(3, 6))):
+            x, y = at(rng.uniform(-half + 30, half - 30), rng.uniform(-half + 30, half - 30))
+            put(["ruinblock", "ruinfallen", "ruinbroken"][rng.integers(3)], x, y,
+                rng.uniform(0, 360), int(rng.uniform(80, 120)))
+
+    def ring(cx, cy, theta):
+        n = int(rng.integers(7, 11))
+        radius = rng.uniform(90, 130)
+        for k in range(n):
+            a = math.radians(theta + k * 360 / n)
+            x, y = cx + math.cos(a) * radius, cy - math.sin(a) * radius
+            column(x, y, theta + k * 360 / n + 90, 0.5)
+        put("obelisk", cx, cy, theta, int(rng.uniform(100, 130)))
+
+    def obelisks(cx, cy, theta):
+        at = frame(cx, cy, theta)
+        for gx in (-50, 50):
+            x, y = at(gx, 0)
+            if rng.uniform() < 0.7:
+                put("obelisk", x, y, theta, int(rng.uniform(100, 125)))
+            else:
+                put("ruinblock", x, y, rng.uniform(0, 360), 120)
+        for _ in range(int(rng.integers(2, 5))):
+            x, y = at(rng.uniform(-120, 120), rng.uniform(-120, 120))
+            put(["ruinblock", "ruinfallen"][rng.integers(2)], x, y, rng.uniform(0, 360),
+                int(rng.uniform(80, 120)))
+
+    # The sites: on fairly flat sand, away from the roads, the race sites, each other
+    jj, ii = np.nonzero(desert & ~blocked)
+    order = rng.permutation(len(jj))
+    placed = []
+    kinds = [temple, enclosure, ring, obelisks]
+    for k in order:
+        if len(placed) >= RUIN_SITES:
+            break
+        x, y = ii[k] * CELL + 8.0, jj[k] * CELL + 8.0
+        if any(math.hypot(x - px, y - py) < RUIN_APART for px, py in placed):
+            continue
+        if np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < SITE_CLEAR + 300:
+            continue
+        r = 14  # cells around (~220 px)
+        j0, j1, i0, i1 = jj[k] - r, jj[k] + r + 1, ii[k] - r, ii[k] + r + 1
+        if j0 < 0 or i0 < 0 or j1 > H or i1 > W:
+            continue
+        if not desert[j0:j1, i0:i1].all() or blocked[j0:j1, i0:i1].any():
+            continue
+        if fin["road_dist"][jj[k], ii[k]] * CELL < 260:
+            continue
+        area = h[j0:j1, i0:i1]
+        if area.max() - area.min() > RUIN_FLAT:
+            continue
+        kinds[len(placed) % len(kinds)](x, y, rng.uniform(0, 360))
+        placed.append((x, y))
+
+    # Lone pieces in the sand
+    step, keep = RUIN_LONE
+    for y in np.arange(step / 2, H * CELL, step):
+        for x in np.arange(step / 2, W * CELL, step):
+            x1 = x + rng.uniform(-0.45, 0.45) * step
+            y1 = y + rng.uniform(-0.45, 0.45) * step
+            roll = rng.uniform()
+            kind = ["ruinbroken", "ruinfallen", "ruinblock", "ruinwall",
+                    "ruincolumn"][rng.integers(5)]
+            if roll >= keep:
+                continue
+            if np.min(np.hypot(sites[:, 0] - x1, sites[:, 1] - y1)) < SITE_CLEAR:
+                continue
+            put(kind, x1, y1, rng.uniform(0, 360), int(rng.uniform(80, 115)))
+    print("ruins: %d sites, %d pieces" % (len(placed), len(out)))
+    return out
+
+
+# The glowing mushroom forest: type -> (grid spacing px, keep, scale range %, its
+# light: intensity, spread in cells)
+GLOW_RULES = {"glowgiant": (210, 0.8, (85, 150), 1.0, 8.0),
+              "glowtall": (120, 0.6, (80, 130), 0.45, 4.5),
+              "glowshroom": (72, 0.5, (70, 140), 0.2, 2.5),
+              "glowcluster": (56, 0.5, (70, 130), 0.14, 2.0)}
+# Their colors (hub-props.ts GLOW_TINTS: the same order)
+GLOW_TINTS = [(200, 255, 58), (57, 255, 122), (46, 230, 214), (155, 92, 255),
+              (255, 79, 216), (255, 138, 42), (255, 225, 74)]
+GLOW_ROAD_CLEAR = 60  # px from a road's centerline
+GLOW_EXPOSURE = 1.6  # the light's exposure (light = 1 - exp(-sum * exposure))
+GLOW_MAX = 0.55  # the light's strongest (linear)
+
+
+def place_glow_forest(fin, names, taken):
+    """The glowing mushroom forest: giants, tall ones, smaller ones and clusters on
+    jittered grids in its biome, their colors in patches (a smooth noise, a little
+    random), and the light they cast: their colors splashed and blurred on a map (a
+    pixel per cell over the biome's box). Returns the props (6 numbers: the 6th their
+    color), the glow map (RGB image) and its box (cells)."""
+    rng = np.random.default_rng(SEED + 1300)
+    biome = fin["biome"] == names.index("mushroom")
+    if not biome.any():
+        return [], None, None
+    blocked = ndimage.binary_dilation(fin["water"] | fin["lava"] | fin["bridge"],
+                                      iterations=1)
+    blocked |= fin["road_dist"] * CELL < GLOW_ROAD_CLEAR
+    js, is_ = np.nonzero(biome)
+    margin = 24
+    j0, j1 = max(0, js.min() - margin), min(H, js.max() + margin + 1)
+    i0, i1 = max(0, is_.min() - margin), min(W, is_.max() + margin + 1)
+    g = rng.uniform(0, 1, ((j1 - j0) // 40 + 3, (i1 - i0) // 40 + 3))
+    patches = ndimage.zoom(g, 40, order=3)[:j1 - j0, :i1 - i0]
+    light = np.zeros((len(GLOW_RULES), j1 - j0, i1 - i0, 3))
+    tints = (np.array(GLOW_TINTS, float) / 255) ** 2.2
+    props = []
+    for k, (kind, (spacing, keep, (s0, s1), power, _)) in enumerate(GLOW_RULES.items()):
+        gx, gy = np.meshgrid(np.arange(i0 * CELL + spacing / 2, i1 * CELL, spacing),
+                             np.arange(j0 * CELL + spacing / 2, j1 * CELL, spacing))
+        x = (gx + rng.uniform(-0.45, 0.45, gx.shape) * spacing).ravel()
+        y = (gy + rng.uniform(-0.45, 0.45, gy.shape) * spacing).ravel()
+        roll = rng.uniform(0, 1, x.shape)
+        u = rng.uniform(0, 1, x.shape)
+        rot = rng.integers(0, 360, x.shape)
+        jitter = rng.uniform(0, 2.2, x.shape)
+        for n in range(len(x)):
+            i = int(round(x[n] / CELL))
+            j = int(round(y[n] / CELL))
+            if not (0 <= i < W and 0 <= j < H) or roll[n] >= keep:
+                continue
+            if not biome[j, i] or blocked[j, i] or taken[j, i]:
+                continue
+            if kind in ("glowgiant", "glowtall"):
+                taken[j, i] = True
+            hue = int(patches[j - j0, i - i0] * len(GLOW_TINTS) + jitter[n]) % len(GLOW_TINTS)
+            scale = int(s0 + (s1 - s0) * u[n])
+            props.append([PROP_TYPES.index(kind), int(x[n]), int(y[n]), scale,
+                          int(rot[n]), hue])
+            light[k, j - j0, i - i0] += tints[hue] * power * scale / 100
+    total = np.zeros((j1 - j0, i1 - i0, 3))
+    for k, (_, (_, _, _, _, spread)) in enumerate(GLOW_RULES.items()):
+        for c in range(3):
+            # (a splash's peak is its power: the blur times its area)
+            total[..., c] += ndimage.gaussian_filter(light[k, ..., c], spread) * \
+                (2 * math.pi * spread * spread)
+    glow = GLOW_MAX * (1 - np.exp(-total * GLOW_EXPOSURE))
+    img = np.clip(np.round((glow ** (1 / 2.2)) * 255), 0, 255).astype(np.uint8)
+    print("glowing mushrooms: %d, glow map %d x %d" % (len(props), i1 - i0, j1 - j0))
+    return props, Image.fromarray(img), tuple(int(v) for v in (i0, j0, i1 - i0, j1 - j0))
+
+
 def place_props(data, fin):
     """[type, x, y, scale, rot] per prop, deterministic"""
     names = data["names"]
     biome = fin["biome"]
     buildings, taken, parks = place_buildings(data, fin)
+    # (before the plants: they keep out of the ruins)
+    buildings += place_ruins(fin, names, taken)
+    glow_props, fin["glow_map"], fin["glow_box"] = place_glow_forest(fin, names, taken)
+    buildings += glow_props
+    # (the flattening never undoes the banks: shaped again around the buildings)
+    fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
+                                 fin["bridge"] | fin["lava"], fin["road"], taken)
     local = np.random.default_rng(SEED + 500)
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
     blocked |= fin["road_dist"] * CELL < ROAD_CLEAR
+    # (the circuits keep their own props)
+    blocked |= ndimage.binary_dilation(fin["circuit"], iterations=2)
     sea_dist = ndimage.distance_transform_edt(~fin["sea"])
     sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
     soup = np.array(cell(next((x, y) for s, _, x, y in SITES if s == "soup-forest"))) * CELL
@@ -1131,7 +1521,7 @@ def place_props(data, fin):
     return buildings + props
 
 
-def minimap(data, fin, scale=32):
+def minimap(data, fin, circuit_roads=(), scale=32):
     names = data["names"]
     palette = np.array([export_color(BIOMES[n]) for n in names], dtype=np.float64)
     color = palette[fin["biome"]]
@@ -1147,17 +1537,47 @@ def minimap(data, fin, scale=32):
     draw = ImageDraw.Draw(img)
     for pts in data["roads"]:
         draw.line([(x * W / f, y * H / f) for x, y in pts], fill=(70, 62, 58), width=2)
+    for pts in circuit_roads:
+        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=3)
     return img
+
+
+def shore_field(fin):
+    """The smooth shore (Int8 per point): the water mask blurred, 0 on the waterline,
+    > 0 in the water, < 0 on land (always the sign of the point's own water flag): the
+    engine cuts the shore's facets where it crosses 0, a smooth line instead of the
+    cells' stairs (all water counts, frozen included: ice is cut the same way)"""
+    water = fin["water"]
+    f = ndimage.gaussian_filter(water.astype(np.float64), SHORE_BLUR) - 0.5
+    v = np.round(f * 254)
+    v = np.where(water, np.maximum(v, 4), np.minimum(v, -4))
+    return np.clip(v, -127, 127).astype(np.int8)
+
+
+def shore_map(fin):
+    """The water's signed distance to the shore (cells: + in the water, - on land),
+    128 + SHORE_SCALE * d, every SHORE_STRIDE points: the engine's foam and shallows
+    (frozen water and bridges count as land)"""
+    water = fin["water"] & ~fin["frozen"] & ~fin["bridge"]
+    inside = ndimage.distance_transform_edt(water)
+    outside = ndimage.distance_transform_edt(~water)
+    d = np.where(water, inside - 0.5, 0.5 - outside)
+    value = np.clip(np.round(128 + SHORE_SCALE * d), 0, 255).astype(np.uint8)
+    return Image.fromarray(value[::SHORE_STRIDE, ::SHORE_STRIDE])
 
 
 def export(data, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     names = data["names"]
     fin = finalize(data)
+    # The circuits laid into the island (their relief, road, lava, water, props)
+    circuit_props, circuit_roads, circuit_halves, fin["circuit"] = stamp_circuits(
+        fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA))
     # (the props first: the ground is flattened under the buildings)
-    props = place_props(data, fin)
+    props = place_props(data, fin) + circuit_props
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
+    shore = shore_field(fin)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -1166,6 +1586,7 @@ def export(data, out_dir):
             with open(os.path.join(out_dir, "r%d-%d.bin" % (rx, ry)), "wb") as f:
                 f.write(hq[np.ix_(jj, ii)].astype("<i2").tobytes())
                 f.write(attrs[np.ix_(jj, ii)].astype(np.uint8).tobytes())
+                f.write(shore[np.ix_(jj, ii)].astype(np.int8).tobytes())
 
     size = REGION * CELL
     per_region = {}
@@ -1177,7 +1598,10 @@ def export(data, out_dir):
             with open(os.path.join(out_dir, "r%d-%d.props.json" % (rx, ry)), "w") as f:
                 json.dump(per_region.get((rx, ry), []), f, separators=(",", ":"))
 
-    minimap(data, fin).save(os.path.join(out_dir, "minimap.png"))
+    if fin["glow_map"] is not None:
+        fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
+    minimap(data, fin, circuit_roads).save(os.path.join(out_dir, "minimap.png"))
+    shore_map(fin).save(os.path.join(out_dir, "shore.png"))
 
     sites = []
     for sid, label, x, y in SITES:
@@ -1206,10 +1630,21 @@ def export(data, out_dir):
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         "sites": sites,
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
-        "roads": [resample_px(r) for r in data["roads"]],
+        "roads": [resample_px(r) for r in data["roads"]] + circuit_roads,
+        # The circuits' own ground (their maps, turned)
+        "decals": [decal_image(c, out_dir) for c in CIRCUITS],
+        # The glowing mushrooms' light (a pixel per cell over its box)
+        **({"glow": {"image": "glow.png", "x": fin["glow_box"][0] * CELL,
+                     "y": fin["glow_box"][1] * CELL, "width": fin["glow_box"][2] * CELL,
+                     "height": fin["glow_box"][3] * CELL}}
+           if fin["glow_map"] is not None else {}),
+        # (each road's half width, map px: the circuits' are wider)
+        "roadHalves": [26] * len(data["roads"]) + circuit_halves,
         "rivers": [resample_px(r) for r in data["river_paths"]],
         "propTypes": PROP_TYPES,
         "minimap": "minimap.png", "minimapScale": 32,
+        "shore": "shore.png", "shoreStride": SHORE_STRIDE,
+        "shoreScale": SHORE_SCALE,
     }
     with open(os.path.join(out_dir, "island.json"), "w", encoding="utf-8") as f:
         json.dump(island, f, ensure_ascii=False, separators=(",", ":"))
@@ -1219,10 +1654,10 @@ def export(data, out_dir):
         "%s %d" % (t, c) for t, c in zip(PROP_TYPES, counts))))
     print("roads cut/filled up to %.0f px to keep a %.0f%% grade" % (
         fin["max_cut"], ROAD_GRADE * 100))
-    print("water %d, road %d, bridge %d, lava %d points; banks raised %d; "
+    print("water %d, road %d, bridge %d, lava %d points; banks raised %d, lowered %d; "
           "heights %.0f..%.0f px; spawn %s" % (
               fin["water"].sum(), fin["road"].sum(), fin["bridge"].sum(),
-              fin["lava"].sum(), fin["raised"], fin["h"].min(), fin["h"].max(),
+              fin["lava"].sum(), fin["raised"], fin["lowered"], fin["h"].min(), fin["h"].max(),
               island["spawn"]))
     return fin, props
 

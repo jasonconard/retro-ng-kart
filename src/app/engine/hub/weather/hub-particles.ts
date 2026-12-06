@@ -56,21 +56,28 @@ interface ParticleStyle {
   day?: boolean;
   /** A round soft dot (else a hard round flake) */
   soft?: boolean;
+  /** More of them with the wind's strength (fewer when calm) */
+  windy?: boolean;
+  /** A streak no longer than this (px) */
+  trail?: number;
 }
 
 /** Points closer to the camera are not drawn (px) */
 const NEAR_HIDE = 70;
+/** Capped streaks (blown sand) closer to the camera are not drawn (px) */
+const TRAIL_HIDE = 60;
 /** Wind speed (px/s) at wind 1 */
 const WIND_SPEED = 420;
 
+// (the rains light: fewer, shorter, fainter streaks; the landscape stays readable)
 const STYLES: ParticleStyle[] = [
   {
     key: "rain",
     kind: "streak",
-    max: 2600,
+    max: 1100,
     colors: [0xd4_e0_f4],
-    size: 52,
-    opacity: 0.8,
+    size: 30,
+    opacity: 0.42,
     fall: 1500,
     spread: 0.2,
     wind: 0.6,
@@ -80,10 +87,10 @@ const STYLES: ParticleStyle[] = [
   {
     key: "drizzle",
     kind: "streak",
-    max: 1500,
+    max: 650,
     colors: [0xd0_d8_e4],
-    size: 22,
-    opacity: 0.6,
+    size: 16,
+    opacity: 0.3,
     fall: 700,
     spread: 0.2,
     wind: 0.6,
@@ -93,10 +100,10 @@ const STYLES: ParticleStyle[] = [
   {
     key: "sunRain",
     kind: "streak",
-    max: 1200,
+    max: 550,
     colors: [0xff_e0_90],
-    size: 34,
-    opacity: 0.75,
+    size: 24,
+    opacity: 0.4,
     fall: 1100,
     spread: 0.2,
     wind: 0.5,
@@ -106,10 +113,10 @@ const STYLES: ParticleStyle[] = [
   {
     key: "acidRain",
     kind: "streak",
-    max: 1800,
+    max: 800,
     colors: [0x9c_ff_3a],
-    size: 46,
-    opacity: 0.75,
+    size: 30,
+    opacity: 0.42,
     fall: 1300,
     spread: 0.2,
     wind: 0.5,
@@ -119,10 +126,10 @@ const STYLES: ParticleStyle[] = [
   {
     key: "poisonRain",
     kind: "streak",
-    max: 1800,
+    max: 800,
     colors: [0xb0_50_ff],
-    size: 46,
-    opacity: 0.75,
+    size: 30,
+    opacity: 0.42,
     fall: 1300,
     spread: 0.2,
     wind: 0.5,
@@ -171,6 +178,40 @@ const STYLES: ParticleStyle[] = [
     wind: 2.2,
     half: 650,
     height: 160,
+  },
+  // Sand blown low over the ground: thin streaks skimming it, and dust motes
+  {
+    key: "drift",
+    kind: "streak",
+    max: 1500,
+    colors: [0xff_f0_d0, 0xf4_dc_a8],
+    size: 0.9,
+    trail: 22,
+    opacity: 0.5,
+    fall: 6,
+    spread: 0.6,
+    wind: 1.7,
+    half: 380,
+    height: 22,
+    low: -4,
+    windy: true,
+  },
+  {
+    key: "drift",
+    kind: "point",
+    max: 2000,
+    colors: [0xf0_d8_a8, 0xe6_c8_90, 0xff_ec_c8],
+    size: 3,
+    opacity: 0.8,
+    fall: 4,
+    spread: 1,
+    sway: 6,
+    swaySpeed: 3,
+    wind: 1.4,
+    half: 420,
+    height: 45,
+    low: -4,
+    windy: true,
   },
   {
     key: "ash",
@@ -240,7 +281,7 @@ const STYLES: ParticleStyle[] = [
     key: "spores",
     kind: "point",
     max: 600,
-    colors: [0x90_ff_c0, 0xc0_a0_ff, 0x70_e0_ff],
+    colors: [0x90_ff_c0, 0xc0_a0_ff, 0x70_e0_ff, 0xff_e0_60, 0xff_70_d0],
     size: 6,
     opacity: 0.9,
     fall: -12,
@@ -620,7 +661,8 @@ export class HubParticles {
 
   /**
    * Each frame: the weather around the camera (its ground height), the wind's direction
-   * (rad, map angle), the night and the daylight (0..1)
+   * (rad, world angle) and strength (HubWind: 0 calm .. ~1.8), the night and the
+   * daylight (0..1)
    */
   update(
     dt: number,
@@ -628,11 +670,13 @@ export class HubParticles {
     camera: Vector3,
     ground: number,
     windAngle: number,
+    windStrength: number,
     night: number,
     day: number
   ) {
     this.time += dt;
-    const windSpeed = weather.wind * WIND_SPEED;
+    // (the gusts too: the island's wind, at least the weather's)
+    const windSpeed = Math.max(weather.wind, windStrength * 0.75) * WIND_SPEED;
     const windX = Math.cos(windAngle) * windSpeed;
     const windY = Math.sin(windAngle) * windSpeed;
     for (const layer of this.layers) {
@@ -643,6 +687,9 @@ export class HubParticles {
       }
       if (style.day) {
         density *= day;
+      }
+      if (style.windy) {
+        density *= Math.min(1.6, 0.3 + windStrength);
       }
       const count = Math.min(
         layer.count,
@@ -725,7 +772,16 @@ export class HubParticles {
       if (style.kind === "streak") {
         // (a drop: a short line along its fall, slanted by the wind)
         const fall = style.fall * speed;
-        const length = style.size / Math.max(1, fall);
+        let length = style.size / Math.max(1, fall);
+        let hide = false;
+        if (style.trail) {
+          const reach = Math.hypot(windX, windY, fall) * carry * length;
+          length *= Math.min(1, style.trail / Math.max(1, reach));
+          // (right before the camera it would cross the screen: hidden)
+          const dx = sx - camera.x;
+          const dy = sy - camera.y;
+          hide = dx * dx + dy * dy < TRAIL_HIDE * TRAIL_HIDE;
+        }
         const index = k * 6;
         positions[index] = sx;
         positions[index + 1] = sy;
@@ -733,6 +789,9 @@ export class HubParticles {
         positions[index + 3] = sx + windX * carry * length;
         positions[index + 4] = sy + windY * carry * length;
         positions[index + 5] = z + fall * length;
+        if (hide) {
+          positions[index + 2] = positions[index + 5] = -1e5;
+        }
       } else {
         const index = k * 3;
         positions[index] = sx;

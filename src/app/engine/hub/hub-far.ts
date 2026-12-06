@@ -7,13 +7,18 @@ import {
   MeshBasicMaterial,
   Vector2,
 } from "three";
+import { setHubGroundBiomes, withHubGround } from "./hub-ground";
 import { GLOW, NO_BIOME, litByHub } from "./hub-light";
+import { ShoreVertex, clipShore } from "./hub-shore";
+import { FAR_RIVER } from "./hub-water";
 import { ATTR_BIOME, ATTR_LAVA, ATTR_WATER, IslandInfo } from "./island";
 
 /**
  * The whole island, coarse (tools/hub/far_terrain.py: a point every few cells, the
  * peaks kept), drawn beyond the chunks: the mountains and the volcano on the horizon.
- * Its fragments near the camera are dropped (the chunks are drawn there).
+ * Its fragments near the camera are dropped (the chunks are drawn there). Its shores
+ * are cut along the waterline as the chunks' (the sea's part left to the plane below),
+ * its rivers and lakes in the toon shallows' color.
  */
 export class FarTerrain {
   readonly mesh: Mesh;
@@ -44,44 +49,80 @@ export class FarTerrain {
       return [color.r, color.g, color.b];
     };
     const biomes = info.biomes.map((biome) => linear(biome.color));
-    const water = linear(info.waterColor);
+    const ice = linear(info.iceColor);
+    const snow = info.biomes.findIndex((biome) => biome.id === "snow");
     const lava = linear(info.lavaColor);
 
     const positions: number[] = [];
     const colors: number[] = [];
     const vertexBiomes: number[] = [];
     const point = (a: number, b: number) => b * cols + a;
-    const tri = (p: number[]) => {
-      const as = p.map((k) => attrs[k]);
-      if (as.every((t) => t & ATTR_WATER && (t & ATTR_BIOME) === 0)) {
-        return;
-      }
-      const v = p.map((k) => {
-        const a = k % cols;
-        const b = Math.floor(k / cols);
-        return [px(a), -py(b), heights[k] * info.heightUnit];
-      });
-      let rgb: number[];
-      let glow = 0;
-      const wet = as.filter((t) => t & ATTR_WATER).length;
-      const b1 = as[1] & ATTR_BIOME;
-      let biome = b1 === (as[2] & ATTR_BIOME) ? b1 : as[0] & ATTR_BIOME;
-      if (as.filter((t) => t & ATTR_LAVA).length >= 2) {
-        rgb = lava;
-        glow = GLOW;
-        biome = NO_BIOME;
-      } else if (wet >= 2) {
-        rgb = water;
-        biome = NO_BIOME;
-      } else {
-        rgb = biomes[biome];
-      }
+    const facet = (
+      v: number[][],
+      rgb: number[],
+      biome: number,
+      glow: number
+    ) => {
       vertexBiomes.push(biome, biome, biome);
       for (const vertex of v) {
         positions.push(...vertex);
         // (the colors as they are: the hub's light shades them)
         colors.push(rgb[0] + glow, rgb[1], rgb[2]);
       }
+    };
+    const xyz = (q: ShoreVertex) => [q.x, q.y, q.z];
+    const tri = (p: number[]) => {
+      const as = p.map((k) => attrs[k]);
+      if (as.every((t) => t & ATTR_WATER && (t & ATTR_BIOME) === 0)) {
+        return;
+      }
+      const v = p.map((k): [number, number, number] => {
+        const a = k % cols;
+        const b = Math.floor(k / cols);
+        return [px(a), -py(b), heights[k] * info.heightUnit];
+      });
+      const wetFlags = as.map((t) => (t & ATTR_WATER) !== 0);
+      const wet = wetFlags.filter(Boolean).length;
+      if (wet === 1 || wet === 2) {
+        // A shore: cut along the waterline (the sea's part: the plane below shows it)
+        const w = wetFlags.indexOf(true);
+        const sea = (as[w] & ATTR_BIOME) === 0;
+        const frozen = (as[w] & ATTR_BIOME) === snow;
+        const landBiome = as[wetFlags.indexOf(false)] & ATTR_BIOME;
+        clipShore(
+          v,
+          wetFlags,
+          (a, b, c) => {
+            if (!sea) {
+              facet(
+                [xyz(a), xyz(b), xyz(c)],
+                frozen ? ice : FAR_RIVER,
+                frozen ? snow : NO_BIOME,
+                0
+              );
+            }
+          },
+          (a, b, c) =>
+            facet([xyz(a), xyz(b), xyz(c)], biomes[landBiome], landBiome, 0)
+        );
+        return;
+      }
+      let rgb: number[];
+      let glow = 0;
+      const b1 = as[1] & ATTR_BIOME;
+      let biome = b1 === (as[2] & ATTR_BIOME) ? b1 : as[0] & ATTR_BIOME;
+      if (as.filter((t) => t & ATTR_LAVA).length >= 2) {
+        rgb = lava;
+        glow = GLOW;
+        biome = NO_BIOME;
+      } else if (wet === 3) {
+        const frozen = as.some((t) => (t & ATTR_BIOME) === snow);
+        rgb = frozen ? ice : FAR_RIVER;
+        biome = frozen ? snow : NO_BIOME;
+      } else {
+        rgb = biomes[biome];
+      }
+      facet(v, rgb, biome, glow);
     };
     for (let b = 0; b < rows - 1; b++) {
       for (let a = 0; a < cols - 1; a++) {
@@ -98,23 +139,27 @@ export class FarTerrain {
     );
     geometry.computeBoundingSphere();
 
-    const material = litByHub(new MeshBasicMaterial({ vertexColors: true }), {
-      key: "-far",
-      patch: (shader) => {
-        Object.assign(shader.uniforms, this.uniforms);
-        shader.vertexShader = shader.vertexShader
-          .replace("void main() {", "varying vec2 vFarXY;\nvoid main() {")
-          .replace(
-            "#include <project_vertex>",
-            "#include <project_vertex>\nvFarXY = (modelMatrix * vec4(transformed, 1.0)).xy;"
+    setHubGroundBiomes(info.biomes.map((biome) => biome.id));
+    const material = litByHub(
+      new MeshBasicMaterial({ vertexColors: true }),
+      withHubGround("far", {
+        key: "-far",
+        patch: (shader) => {
+          Object.assign(shader.uniforms, this.uniforms);
+          shader.vertexShader = shader.vertexShader
+            .replace("void main() {", "varying vec2 vFarXY;\nvoid main() {")
+            .replace(
+              "#include <project_vertex>",
+              "#include <project_vertex>\nvFarXY = (modelMatrix * vec4(transformed, 1.0)).xy;"
+            );
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "void main() {",
+            "varying vec2 vFarXY;\nuniform vec2 uCamera;\nuniform float uHole;\n" +
+              "void main() {\nif (distance(vFarXY, uCamera) < uHole) discard;"
           );
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "void main() {",
-          "varying vec2 vFarXY;\nuniform vec2 uCamera;\nuniform float uHole;\n" +
-            "void main() {\nif (distance(vFarXY, uCamera) < uHole) discard;"
-        );
-      },
-    });
+        },
+      })
+    );
     this.mesh = new Mesh(geometry, material);
     this.mesh.matrixAutoUpdate = false;
   }

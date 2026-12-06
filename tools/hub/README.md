@@ -64,6 +64,60 @@ A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to eas
 - Gameplay hooks available: wetness and puddles, snow / ice / frost / sand cover, wind
   and gusts (to make 2D), tornado lift, geysers, earthquake.
 
+## The desert's ruins (`place_ruins`)
+
+`place_props` places them first (their own random numbers: the other props keep their
+places, out of the ruins' cells): RUIN_SITES sites on fairly flat sand (height range
+under RUIN_FLAT px over ~220 px), RUIN_APART px apart, away from the roads and the race
+sites, in turn a temple (stepped platform, two rows of 6 columns, an obelisk), an
+enclosure (4 x 4 wall sections with breaches, a gate: two pillars and a lintel, or
+the lintel fallen), a ring of columns around an obelisk, a pair of obelisks; columns
+standing, broken or fallen at random; then lone pieces (a grid of RUIN_LONE). Types:
+ruincolumn, ruinbroken, ruinfallen, ruinwall, ruinpillar, ruinlintel, obelisk,
+ruinsteps, ruinblock (`hub-props.ts`, solids in `island.ts`).
+
+## The glowing mushroom forest (`place_glow_forest`)
+
+The biome `mushroom` (a seed east of the Forêt Potage, a trail through it). Its props
+on jittered grids (GLOW_RULES: glowgiant, glowtall, glowshroom, glowcluster), each with
+a 6th number: its color (an index into GLOW_TINTS, the same order as `hub-props.ts`;
+in patches: a smooth noise plus a little random). Their light: each one's color times
+its power splashed (a gaussian, its spread in cells) on a map, a pixel per cell over
+the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`, sRGB: `glow.png` and
+`island.json` `glow` ({image, x, y, width, height} px). The engine adds it to every
+facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
+day up to x1.15 at night.
+
+## Checking the export (`check_island.py`)
+
+    .venv/bin/python tools/hub/check_island.py [island dir] [--json]
+
+Reports height spikes (beyond the known 5 north-coast sea stacks), bridge decks more than
+60 px above their water, walls of water, props in the water or on a road, props of an
+unknown type and missing files; exits 1 when something is beyond its tolerances (the
+night skill runs it after each round).
+
+## Circuits laid into the island (`circuits.py`)
+
+`island1_map.py --export` stamps every circuit of `CIRCUITS` into the grid after
+`finalize` (before the props): its heightmap (relative to grey 128, set on the median
+island height around its square), its grounds' road (white), its water and lava (the
+circuit's `water.colors`: blue = water, warm = lava; filled in within 8 cells of the
+square's sides), biome jungle / volcano (within `volcano_radius` of its volcano), its
+props (models and sprites as hub prop types, at their circuit size: scale / 1.5) and
+its centerline as a closed road (`roadHalves`: its half width). The island's ground is
+eased into the square over 20 cells; its own props stay out of the square. A circuit
+is turned `turns` quarter turns clockwise, its top-left corner at (x0, y0) px; its
+site (race entrance) is moved to its start.
+
+Its ground's texture: `decal_image` writes `circuit-<id>.png` (the circuit's map
+turned, its faces' baked light divided out, the props' blob shadows kept, water and
+lava transparent) and `island.json` `decals` ([{image, x, y, size, fade}] px): the
+engine paints it over the ground, the road ribbons and the far island in its square
+(`hub-decals.ts`, at most 2), fading over `fade` px at its sides.
+
+- Jungle Volcanique: x0 23760, y0 8704, 1 turn, road half 52 px.
+
 ## Runtime data (`--export`)
 
     .venv/bin/python tools/hub/island1_map.py --export   # -> src/assets/hub/island1/
@@ -77,16 +131,22 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   `roadGround`, `bridgeColor`, `lavaColor`, `waterColor`, `iceColor`; `sites` (id, name,
   `kind` race / arena / village, x, y px, `h` height px); `spawn` (x, y, `direction`:
   0 = +y south, 90 = +x east, 180 = north, 270 = west: x += sin, y += cos); `roads`,
-  `rivers` (polylines, int px, a point every ~64 px); `propTypes`; `minimap` and
+  `rivers` (polylines, int px, a point every ~64 px; the circuits' roads closed loops,
+  a point every ~15 px), `roadHalves` (each road's half width px: 26, the circuits'
+  wider); `propTypes`; `minimap` and
   `minimapScale` (map px per minimap px).
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
   the island's last point), little-endian, row-major (j outer, i inner):
-  `Int16[129*129]` heights (units of 0.1 px), then `Uint8[129*129]` attributes:
+  `Int16[129*129]` heights (units of 0.1 px), then `Uint8[129*129]` attributes, then
+  `Int8[129*129]` the smooth shore (the water mask blurred: 0 on the waterline, > 0 in
+  the water, < 0 on land; the engine cuts the shore facets there). The attributes:
   bits 0-3 biome, 16 water (sea, river, lake, pond: falls in), 32 road, 64 bridge
   (drivable deck, never water), 128 lava (falls in).
   Water points carry the water SURFACE (sea 0, lakes flat, rivers going down
-  smoothly, always below their banks); lava points the lava's surface; bridge points
+  smoothly, always below their banks: the land within 4 cells of the water is shaped
+  last, at least 2.5 px above its surface (1.5 px by the sea), at most 4 px more on the
+  first ring and rising by 10 px per cell beyond, no pit of sea inland, no speck of water); lava points the lava's surface; bridge points
   the deck (>= 8 px above the water, linking both banks). Frozen water (the glacier's
   lake and stream) has the `snow` biome: water + snow = ice.
 - `r{rx}-{ry}.props.json`: `[type, x, y, scale, rot]` (type = index in `propTypes`, x / y

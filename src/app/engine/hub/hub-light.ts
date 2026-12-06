@@ -1,5 +1,10 @@
 import {
   Color,
+  DataTexture,
+  LinearFilter,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
   Vector4,
   MeshBasicMaterial,
   Vector3,
@@ -17,6 +22,12 @@ import { SkyState } from "./time-of-day";
  * The weather's ground, per biome (the `hubBiome` vertex / instance attribute; none:
  * biome 0): wet facets are darker; a cover (snow, sand, ash, frost) lies on the facets
  * looking up, in patches growing with it (a threshold per facet).
+ *
+ * Hooks for the `extra.patch` of a material (replace the comment with code):
+ * - vertex `// HUB_VERTEX`: after the world position (vHubWorld; `transformed` already
+ *   projected: move gl_Position too if a vertex is displaced);
+ * - fragment `// HUB_ALBEDO`: the albedo (diffuseColor.rgb, the glow decoded, before the
+ *   weather's ground and the light), vHubWorld, vHubFacet, vHubBiome readable.
  */
 
 /** Added to the red of a glowing vertex (decoded by the shader) */
@@ -39,6 +50,56 @@ export const HUB_LIGHT = {
   },
   uHubWet: { value: new Float32Array(HUB_BIOMES) },
 };
+
+const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
+NO_GLOW.needsUpdate = true;
+
+/**
+ * The light the glowing mushrooms cast around them (tools/hub/island1_map.py: their
+ * colors splashed on a map, a pixel per cell): added to every facet's light, soft by
+ * day, strong at night (the forest seen by its own light)
+ */
+export const HUB_GLOW = {
+  uGlowMap: { value: NO_GLOW as Texture },
+  /** Its top-left corner, its size (map px) */
+  uGlowRect: { value: new Vector4(0, 0, 1, 1) },
+};
+
+/** The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)` */
+export const HUB_GLOW_GLSL = /* glsl */ `
+uniform sampler2D uGlowMap;
+uniform vec4 uGlowRect;
+vec3 hubGlowAt(vec3 world, float night) {
+  vec2 uv = (vec2(world.x, -world.y) - uGlowRect.xy) / uGlowRect.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
+  return texture2D(uGlowMap, uv).rgb * (0.2 + 0.95 * night);
+}`;
+
+/** The island's glow map (its image, its corner and size in map px) */
+export function setHubGlow(
+  base: string,
+  glow?: { image: string; x: number; y: number; width: number; height: number }
+) {
+  disposeHubGlow();
+  if (!glow) {
+    return;
+  }
+  HUB_GLOW.uGlowRect.value.set(glow.x, glow.y, glow.width, glow.height);
+  new TextureLoader().load(`${base}${glow.image}`, (texture) => {
+    texture.colorSpace = SRGBColorSpace;
+    texture.magFilter = LinearFilter;
+    texture.flipY = false;
+    texture.needsUpdate = true;
+    HUB_GLOW.uGlowMap.value = texture;
+  });
+}
+
+export function disposeHubGlow() {
+  if (HUB_GLOW.uGlowMap.value !== NO_GLOW) {
+    HUB_GLOW.uGlowMap.value.dispose();
+    HUB_GLOW.uGlowMap.value = NO_GLOW;
+  }
+}
 
 /** The weather's ground of a biome */
 export function setHubGround(
@@ -73,7 +134,7 @@ export function litByHub<T extends MeshBasicMaterial>(
   }
 ): T {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, HUB_LIGHT);
+    Object.assign(shader.uniforms, HUB_LIGHT, HUB_GLOW);
     shader.vertexShader = shader.vertexShader
       .replace(
         "void main() {",
@@ -92,7 +153,8 @@ export function litByHub<T extends MeshBasicMaterial>(
         #endif
         vHubWorld = (modelMatrix * hubWorld).xyz;
         vHubFacet = vHubWorld;
-        vHubBiome = hubBiome;`
+        vHubBiome = hubBiome;
+        // HUB_VERTEX`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -108,6 +170,20 @@ export function litByHub<T extends MeshBasicMaterial>(
         uniform vec3 uMoonColor;
         uniform vec3 uAmbient;
         uniform float uNight;
+        ${HUB_GLOW_GLSL}
+        float hubCoverHash(vec2 p) {
+          return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+        }
+        float hubCoverNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hubCoverHash(i), hubCoverHash(i + vec2(1.0, 0.0)), f.x),
+            mix(hubCoverHash(i + vec2(0.0, 1.0)), hubCoverHash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
         void main() {`
       )
       .replace(
@@ -115,18 +191,28 @@ export function litByHub<T extends MeshBasicMaterial>(
         `#include <color_fragment>
         float hubGlow = step(1.5, diffuseColor.r);
         diffuseColor.r -= hubGlow * ${GLOW.toFixed(1)};
+        // (the ground's texture as a brightness factor: kept under a cover)
+        float hubDetail = 1.0;
+        // HUB_ALBEDO
         vec3 hubNormal = normalize(cross(dFdx(vHubWorld), dFdy(vHubWorld)));
         int hubB = int(vHubBiome + 0.5);
         float hubDry = 1.0 - hubGlow;
         diffuseColor.rgb *= 1.0 - 0.32 * uHubWet[hubB] * hubDry;
         vec4 hubCover = uHubCover[hubB];
-        float hubUp = smoothstep(0.35, 0.8, hubNormal.z);
-        float hubPatch = fract(sin(dot(floor(vHubFacet.xy * 0.25), vec2(12.9898, 78.233))) * 43758.5453);
-        float hubCovered = smoothstep(hubPatch - 0.08, hubPatch + 0.08, hubCover.a * (0.25 + hubUp));
-        diffuseColor.rgb = mix(diffuseColor.rgb, hubCover.rgb, hubCovered * hubUp * hubDry);
+        float hubUp = smoothstep(0.3, 0.85, hubNormal.z);
+        // (in soft patches growing with the cover, the ground's texture showing through)
+        float hubPatch = hubCoverNoise(vHubWorld.xy * (1.0 / 140.0)) * 0.65
+          + hubCoverNoise(vHubWorld.xy * (1.0 / 37.0) + 11.0) * 0.35;
+        float hubCovered = smoothstep(hubPatch - 0.12, hubPatch + 0.12, hubCover.a * (0.25 + hubUp));
+        diffuseColor.rgb = mix(
+          diffuseColor.rgb,
+          hubCover.rgb * hubDetail,
+          hubCovered * hubUp * hubDry
+        );
         vec3 hubLight = uAmbient
           + uSunColor * max(dot(hubNormal, uSunDir), 0.0)
-          + uMoonColor * max(dot(hubNormal, uMoonDir), 0.0);
+          + uMoonColor * max(dot(hubNormal, uMoonDir), 0.0)
+          + hubGlowAt(vHubWorld, uNight);
         diffuseColor.rgb *= mix(hubLight, vec3(1.0 + 0.25 * uNight), hubGlow);`
       );
     extra?.patch(shader);

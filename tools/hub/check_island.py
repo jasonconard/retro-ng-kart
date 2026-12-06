@@ -1,0 +1,145 @@
+"""
+Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
+through before: height spikes (a point far from its neighbours: a giant column), bridge
+decks or water far too high, props standing in the water or on a road, props of an
+unknown type, missing files. Prints a report; exits 1 when something is beyond the
+tolerances (the night's polishing runs it after each round).
+
+usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
+"""
+
+import json
+import os
+import sys
+
+import numpy as np
+from scipy import ndimage
+
+#: A point this far (px) from the median of its 3x3 neighbours is a spike
+SPIKE = 60.0
+#: Known spikes (sea stacks on the north coast's cliffs, since the first export)
+SPIKES_ALLOWED = 5
+#: A bridge's deck at most this high above the lowest water beside it (px)
+DECK_MAX = 60.0
+#: Props in water / on a road allowed (a few rounding cases at the very edge)
+PROPS_WET_ALLOWED = 20
+PROPS_ROAD_ALLOWED = 40
+#: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
+ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers"}
+
+
+def load(base):
+    info = json.load(open(os.path.join(base, "island.json")))
+    side = info["region"] + 1
+    rows, cols, size = info["rows"], info["cols"], info["region"]
+    heights = np.zeros((rows, cols))
+    attrs = np.zeros((rows, cols), np.uint8)
+    props = []
+    for ry in range(info["regionRows"]):
+        for rx in range(info["regionCols"]):
+            raw = open(os.path.join(base, "r%d-%d.bin" % (rx, ry)), "rb").read()
+            h = np.frombuffer(raw[:side * side * 2], "<i2").reshape(side, side)
+            a = np.frombuffer(raw[side * side * 2:side * side * 3], np.uint8).reshape(side, side)
+            j0, i0 = ry * size, rx * size
+            hh, ww = min(size, rows - j0), min(size, cols - i0)
+            heights[j0:j0 + hh, i0:i0 + ww] = h[:hh, :ww] * info["heightUnit"]
+            attrs[j0:j0 + hh, i0:i0 + ww] = a[:hh, :ww]
+            path = os.path.join(base, "r%d-%d.props.json" % (rx, ry))
+            if os.path.exists(path):
+                props += json.load(open(path))
+    return info, heights, attrs, props
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    base = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..",
+                                             "src", "assets", "hub", "island1")
+    info, h, a, props = load(base)
+    cell = info["cell"]
+    water = (a & 0x10) > 0
+    road = (a & 0x20) > 0
+    bridge = (a & 0x40) > 0
+    lava = (a & 0x80) > 0
+    problems = []
+    report = {}
+
+    # Spikes (not at the lava's edge: the crater's walls are steep by design)
+    med = ndimage.median_filter(h, 3)
+    near_lava = ndimage.binary_dilation(lava, iterations=2)
+    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava)
+    report["spikes"] = len(spikes)
+    if len(spikes) > SPIKES_ALLOWED:
+        problems.append("%d height spikes (allowed %d), first: %s" % (
+            len(spikes), SPIKES_ALLOWED,
+            ", ".join("(%d, %d) %.0f px vs %.0f" % (i * cell, j * cell, h[j, i], med[j, i])
+                      for j, i in spikes[:6])))
+
+    # Bridge decks above the water beside them
+    if bridge.any():
+        low = ndimage.grey_erosion(np.where(water, h, 1e9), size=9)
+        decks = np.argwhere(bridge & (low < 1e8) & (h - low > DECK_MAX))
+        report["high_decks"] = len(decks)
+        if len(decks):
+            problems.append("%d bridge points more than %.0f px above their water, "
+                            "first: %s" % (len(decks), DECK_MAX, ", ".join(
+                                "(%d, %d) %.0f px" % (i * cell, j * cell, h[j, i])
+                                for j, i in decks[:6])))
+
+    # Water higher than all its land neighbours by far (a wall of water)
+    land_max = ndimage.grey_dilation(np.where(water, -1e9, h), size=3)
+    walls = np.argwhere(water & (land_max > -1e8) & (h - land_max > 30))
+    report["water_walls"] = len(walls)
+    if len(walls) > 10:
+        problems.append("%d water points more than 30 px above every land beside "
+                        "them, first: %s" % (len(walls), ", ".join(
+                            "(%d, %d)" % (i * cell, j * cell) for j, i in walls[:6])))
+
+    # Props
+    types = info["propTypes"]
+    unknown = [p for p in props if not 0 <= p[0] < len(types)]
+    report["props"] = len(props)
+    if unknown:
+        problems.append("%d props of an unknown type" % len(unknown))
+    wet = road_props = 0
+    for p in props:
+        if not 0 <= p[0] < len(types):
+            continue
+        i = min(info["cols"] - 1, max(0, round(p[1] / cell)))
+        j = min(info["rows"] - 1, max(0, round(p[2] / cell)))
+        if water[j, i] or lava[j, i]:
+            wet += 1
+        elif (road[j, i] or bridge[j, i]) and types[p[0]] not in ON_ROAD_OK:
+            road_props += 1
+    report["props_wet"] = wet
+    report["props_on_road"] = road_props
+    if wet > PROPS_WET_ALLOWED:
+        problems.append("%d props in the water or the lava" % wet)
+    if road_props > PROPS_ROAD_ALLOWED:
+        problems.append("%d props on a road or a bridge" % road_props)
+
+    # Files the island names
+    for key in ("minimap", "shore"):
+        if info.get(key) and not os.path.exists(os.path.join(base, info[key])):
+            problems.append("missing %s" % info[key])
+    for decal in info.get("decals", []):
+        if not os.path.exists(os.path.join(base, decal["image"])):
+            problems.append("missing decal %s" % decal["image"])
+    if info.get("glow") and not os.path.exists(os.path.join(base, info["glow"]["image"])):
+        problems.append("missing glow map")
+    if not os.path.exists(os.path.join(base, "far.bin")):
+        problems.append("missing far.bin (run tools/hub/far_terrain.py)")
+
+    report["heights"] = [round(float(h.min())), round(float(h.max()))]
+    report["problems"] = problems
+    if "--json" in sys.argv:
+        print(json.dumps(report, indent=2))
+    else:
+        for k, v in report.items():
+            if k != "problems":
+                print("%s: %s" % (k, v))
+        print("OK" if not problems else "PROBLEMS:\n- " + "\n- ".join(problems))
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main()

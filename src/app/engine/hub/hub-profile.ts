@@ -20,6 +20,12 @@ export interface HubProfile {
   buildBudget: number;
   /** The props (trees, rocks...) drawn within this distance (px) */
   propRange: number;
+  /** The grass grown around the kart: how far (px), how thick (clumps per 32 px square) */
+  grassRadius: number;
+  grassDensity: number;
+  /** The sea's waves: half the side of their grid around the camera, its cell (px) */
+  waveHalf: number;
+  waveCell: number;
   /** Share of each weather particle pool drawn */
   particles: number;
   /** The resolution (pixel ratio, at most the screen's): where it starts, its bounds */
@@ -37,6 +43,10 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 0,
     buildBudget: 3,
     propRange: 1700,
+    grassRadius: 220,
+    grassDensity: 14,
+    waveHalf: 1200,
+    waveCell: 48,
     particles: 0.3,
     pixelRatio: 1.25,
     minPixelRatio: 0.6,
@@ -49,6 +59,10 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 1,
     buildBudget: 4,
     propRange: 2200,
+    grassRadius: 300,
+    grassDensity: 20,
+    waveHalf: 1600,
+    waveCell: 44,
     particles: 0.55,
     pixelRatio: 1.5,
     minPixelRatio: 0.75,
@@ -61,6 +75,10 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 1,
     buildBudget: 6,
     propRange: 2600,
+    grassRadius: 420,
+    grassDensity: 28,
+    waveHalf: 2400,
+    waveCell: 40,
     particles: 0.8,
     pixelRatio: 1.5,
     minPixelRatio: 0.85,
@@ -73,6 +91,10 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 2,
     buildBudget: 8,
     propRange: 3400,
+    grassRadius: 520,
+    grassDensity: 32,
+    waveHalf: 3000,
+    waveCell: 36,
     particles: 1,
     pixelRatio: 2,
     minPixelRatio: 1,

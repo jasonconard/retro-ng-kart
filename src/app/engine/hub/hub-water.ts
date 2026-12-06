@@ -1,0 +1,385 @@
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  FrontSide,
+  LinearFilter,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  Texture,
+  TextureLoader,
+  Vector2,
+} from "three";
+import { HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT } from "./hub-light";
+import { HUB_WIND } from "./hub-wind";
+import { IslandInfo } from "./island";
+
+/**
+ * The island's water, toon-shaded: flat bands of color (deep, open, shallow by the
+ * shore), white foam lapping on the shores (a steady line and a wave line coming and
+ * going), foam patterns drifting on the open water, and low-poly waves on the sea
+ * (rolling with the wind, foam on their crests), lit by the hour in two flat tones
+ * with the sun's glints.
+ *
+ * The shore: the island's shore map (the water's signed distance to the land, made by
+ * the island's tool), sampled by world position. Three users: the sea's waves (a grid
+ * around the camera), the sea beyond (a plane), the rivers and lakes (the chunks'
+ * water facets: near their shores, their own distance to the waterline the chunks cut,
+ * the `hubShore` attribute, so the foam follows the drawn shore).
+ */
+
+/** Toon colors (linear): deep sea, open water, shallows, foam */
+const DEEP = "vec3(0.015, 0.13, 0.36)";
+const OPEN = "vec3(0.03, 0.27, 0.58)";
+const SHALLOW = "vec3(0.1, 0.55, 0.68)";
+/** The rivers and lakes far away (hub-far.ts): the shallows' color (linear) */
+export const FAR_RIVER: [number, number, number] = [0.1, 0.55, 0.68];
+/** The bands' distances to the shore (px) */
+const SHALLOW_BAND = 46;
+const OPEN_BAND = 420;
+/** The waves: their height at a strong wind (px), faded beyond this (px) */
+const WAVE_HEIGHT = 5.5;
+
+export interface HubWaterGridOptions {
+  /** The waves' grid: half its side (px), its cell (px) */
+  half: number;
+  cell: number;
+}
+
+const WATER_UNIFORMS = {
+  uWaterTime: { value: 0 },
+  uShore: { value: null as Texture | null },
+  /** Map xy -> the shore map's uv: scale, offset (half a texel: a texel is a point) */
+  uShoreScale: { value: new Vector2(1, 1) },
+  uShoreOffset: { value: new Vector2(0, 0) },
+  /** Shore map value per px of distance */
+  uShoreUnit: { value: 1 },
+  /** Where the waves fade out (px from the camera) */
+  uWaveFar: { value: 1500 },
+};
+
+const COMMON_GLSL = /* glsl */ `
+uniform float uWaterTime;
+uniform sampler2D uShore;
+uniform vec2 uShoreScale;
+uniform vec2 uShoreOffset;
+uniform float uShoreUnit;
+uniform float uWaveFar;
+uniform vec2 uWindDir;
+uniform float uWindStrength;
+uniform float uWindPhase;
+float waterHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float waterNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x),
+    mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+/** The distance to the shore (px: + in the water) */
+float waterShore(vec2 world) {
+  vec2 uv = vec2(world.x, -world.y) * uShoreScale + uShoreOffset;
+  return (texture(uShore, uv).r * 255.0 - 128.0) * uShoreUnit;
+}
+/** The waves' height (-1..1) and their crest share, rolling with the wind */
+float waterWaves(vec2 p, float t) {
+  vec2 d0 = uWindDir;
+  vec2 d1 = vec2(d0.x * 0.87 - d0.y * 0.5, d0.x * 0.5 + d0.y * 0.87);
+  vec2 d2 = vec2(d0.x * 0.82 + d0.y * 0.57, -d0.x * 0.57 + d0.y * 0.82);
+  float w = sin(dot(p, d0) * 0.024 - t * 1.5) * 0.55
+    + sin(dot(p, d1) * 0.041 - t * 2.1 + 1.3) * 0.3
+    + sin(dot(p, d2) * 0.067 - t * 2.7 + 4.1) * 0.15;
+  return w;
+}
+`;
+
+const VERTEX = /* glsl */ `
+  vec4 waterWorld = modelMatrix * vec4(transformed, 1.0);
+  #ifdef WATER_WAVES
+    float waterDepth = smoothstep(10.0, 140.0, waterShore(waterWorld.xy));
+    float waterFade = 1.0 - smoothstep(uWaveFar * 0.6, uWaveFar, distance(waterWorld.xy, cameraPosition.xy));
+    float waterAmp = ${WAVE_HEIGHT.toFixed(1)} * (0.25 + 0.75 * min(uWindStrength, 1.6)) * waterDepth * waterFade;
+    float waterH = waterWaves(waterWorld.xy, uWaterTime);
+    // (only under the sea's level: never through a lake or a river near sea level)
+    waterWorld.z += (waterH - 1.0) * waterAmp;
+    vWaterCrest = waterH * step(0.01, waterAmp);
+  #else
+    vWaterCrest = 0.0;
+  #endif
+  vWaterWorld = waterWorld.xyz;
+  #ifdef WATER_VERTEX_SHORE
+    vWaterShore = hubShore;
+  #else
+    vWaterShore = vec2(0.0);
+  #endif
+  gl_Position = projectionMatrix * viewMatrix * waterWorld;
+`;
+
+const FRAGMENT = /* glsl */ `
+  vec2 wP = vWaterWorld.xy;
+  float wT = uWaterTime;
+  // (rivers, lakes: the distance to their drawn waterline near it, the shore map beyond)
+  float wD = mix(waterShore(wP), vWaterShore.x, vWaterShore.y);
+  float wWob = (waterNoise(wP * 0.012 + wT * 0.05) - 0.5) * 30.0
+    + (waterNoise(wP * 0.05 - wT * 0.1) - 0.5) * 8.0;
+  float wAa = max(fwidth(wD), 0.5);
+  // The bands: shallows by the shore, open water, the deep sea far out
+  float wShallow = smoothstep(${SHALLOW_BAND.toFixed(1)} - wAa, ${SHALLOW_BAND.toFixed(1)} + wAa, wD + wWob);
+  float wDeep = smoothstep(${OPEN_BAND.toFixed(1)} - wAa * 4.0, ${OPEN_BAND.toFixed(1)} + wAa * 4.0, wD + wWob * 3.0);
+  vec3 wCol = mix(${SHALLOW}, ${OPEN}, wShallow);
+  wCol = mix(wCol, ${DEEP}, wDeep);
+  // The foam: a line on the shore, a wave line coming in and going back
+  float wLap = 0.5 + 0.5 * sin(wT * 1.1 + waterNoise(wP * 0.004) * 6.0);
+  float wLine = 11.0 + wLap * 16.0;
+  float wFoam = 1.0 - smoothstep(3.5 - wAa, 3.5 + wAa, wD + wWob * 0.15);
+  float wRing = 1.0 - smoothstep(1.6 - wAa, 1.6 + wAa, abs(wD + wWob * 0.2 - wLine));
+  wRing *= step(0.35, waterNoise(wP * 0.03 + wT * 0.07)) * (1.0 - wLap * 0.6);
+  // Foam patterns on the open water: cell edges drifting with the wind, broken
+  vec2 wQ = wP * 0.0085 - uWindDir * wT * 0.05;
+  vec2 wCell = floor(wQ);
+  vec2 wFr = fract(wQ);
+  float wF1 = 8.0;
+  float wF2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 o = vec2(float(x), float(y));
+      vec2 h = vec2(waterHash(wCell + o), waterHash(wCell + o + 17.3));
+      h = 0.5 + 0.4 * sin(wT * 0.4 + h * 6.2831);
+      float d = length(o + h - wFr);
+      if (d < wF1) {
+        wF2 = wF1;
+        wF1 = d;
+      } else if (d < wF2) {
+        wF2 = d;
+      }
+    }
+  }
+  float wEdge = wF2 - wF1;
+  float wEdgeAa = max(fwidth(wEdge), 0.01);
+  float wPattern = 1.0 - smoothstep(0.035 - wEdgeAa, 0.035 + wEdgeAa, wEdge);
+  wPattern *= step(0.55, waterNoise(wP * 0.004 + 3.0)) * 0.45 * smoothstep(30.0, 90.0, wD);
+  // Foam on the waves' crests
+  float wCrest = smoothstep(0.62, 0.66, vWaterCrest + (waterNoise(wP * 0.04) - 0.5) * 0.3);
+  float wAll = max(max(wFoam, wRing), max(wPattern * (1.0 - wDeep * 0.5), wCrest));
+  // Two flat tones: the faces toward the sun lighter, a glint where it reflects
+  vec3 wN = normalize(cross(dFdx(vWaterWorld), dFdy(vWaterWorld)));
+  wN *= sign(wN.z);
+  vec2 wSunFlat = normalize(uSunDir.xy + vec2(0.0001));
+  float wTone = 0.8 + 0.2 * smoothstep(-0.03, 0.03, dot(wN.xy, wSunFlat));
+  vec3 wView = normalize(cameraPosition - vWaterWorld);
+  float wGlint = step(0.985, dot(reflect(-uSunDir, wN), wView))
+    * step(0.6, waterNoise(wP * 0.08 + wT * 0.6)) * (1.0 - uNight);
+  vec3 wLight = uAmbient + uSunColor * max(uSunDir.z, 0.0) * wTone
+    + uMoonColor * max(uMoonDir.z, 0.0)
+    + hubGlowAt(vWaterWorld, uNight);
+  vec3 wOut = wCol * wLight * 1.15;
+  vec3 wFoamCol = vec3(0.95, 0.98, 1.0) * max(wLight, vec3(0.25 + 0.15 * uNight));
+  wOut = mix(wOut, wFoamCol, wAll);
+  wOut += uSunColor * wGlint * 0.9;
+  diffuseColor.rgb = wOut;
+`;
+
+/**
+ * A water material: the waves on (the sea's grid) or off (the plane, rivers, lakes);
+ * `vertexShore`: the geometry has the `hubShore` attribute (the chunks' water facets)
+ */
+function waterMaterial(
+  waves: boolean,
+  hole?: { center: Vector2; half: { value: number } },
+  vertexShore = false
+): MeshBasicMaterial {
+  // (the chunks' facets wind clockwise seen from above (their y flipped): both sides)
+  const material = new MeshBasicMaterial({
+    color: 0xff_ff_ff,
+    side: vertexShore ? DoubleSide : FrontSide,
+  });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(
+      shader.uniforms,
+      HUB_LIGHT,
+      HUB_GLOW,
+      HUB_WIND,
+      WATER_UNIFORMS
+    );
+    if (hole) {
+      shader.uniforms["uWaterHoleCenter"] = { value: hole.center };
+      shader.uniforms["uWaterHoleHalf"] = hole.half;
+    }
+    const defines =
+      (waves ? "#define WATER_WAVES\n" : "") +
+      (vertexShore ? "#define WATER_VERTEX_SHORE\n" : "");
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "void main() {",
+        `${defines}${COMMON_GLSL}
+        ${vertexShore ? "attribute vec2 hubShore;" : ""}
+        varying vec3 vWaterWorld;
+        varying float vWaterCrest;
+        varying vec2 vWaterShore;
+        void main() {`
+      )
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>\n${VERTEX}`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "void main() {",
+        `${defines}${COMMON_GLSL}
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uMoonDir;
+        uniform vec3 uMoonColor;
+        uniform vec3 uAmbient;
+        uniform float uNight;
+        ${HUB_GLOW_GLSL}
+        ${hole ? "uniform vec2 uWaterHoleCenter;\nuniform float uWaterHoleHalf;" : ""}
+        varying vec3 vWaterWorld;
+        varying float vWaterCrest;
+        varying vec2 vWaterShore;
+        void main() {
+        ${
+          hole
+            ? `vec2 wHole = abs(vWaterWorld.xy - uWaterHoleCenter);
+        if (max(wHole.x, wHole.y) < uWaterHoleHalf) discard;`
+            : ""
+        }`
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>\n${FRAGMENT}`
+      );
+  };
+  material.customProgramCacheKey = () =>
+    `hub-water${waves ? "-waves" : ""}${hole ? "-hole" : ""}${vertexShore ? "-shore" : ""}`;
+  return material;
+}
+
+/** A square grid of `cells` × `cells` facets of `cell` px, centered on its origin */
+function grid(cells: number, cell: number): BufferGeometry {
+  const positions: number[] = [];
+  const half = (cells * cell) / 2;
+  for (let b = 0; b < cells; b++) {
+    for (let a = 0; a < cells; a++) {
+      const x0 = a * cell - half;
+      const y0 = b * cell - half;
+      const x1 = x0 + cell;
+      const y1 = y0 + cell;
+      positions.push(
+        x0,
+        y0,
+        0,
+        x1,
+        y0,
+        0,
+        x1,
+        y1,
+        0,
+        x0,
+        y0,
+        0,
+        x1,
+        y1,
+        0,
+        x0,
+        y1,
+        0
+      );
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  return geometry;
+}
+
+export class HubWater {
+  /** For the chunks' river and lake facets (no waves) */
+  readonly material = waterMaterial(false, undefined, true);
+  private readonly seaMaterial: MeshBasicMaterial;
+  private readonly planeMaterial: MeshBasicMaterial;
+  private readonly waves: Mesh;
+  private readonly plane: Mesh;
+  private readonly holeCenter = new Vector2();
+  private readonly holeHalf = { value: 0 };
+  private readonly cell: number;
+
+  constructor(
+    info: IslandInfo,
+    shoreUrl: string,
+    /** The near scene (the waves' grid), the far one (the plane beyond) */
+    nearParent: Object3D,
+    farParent: Object3D,
+    /** The sea's level (px) */
+    level: number,
+    /** The plane's side (px) */
+    planeSize: number,
+    options: HubWaterGridOptions
+  ) {
+    const stride = info.shoreStride ?? 2;
+    const scale = info.shoreScale ?? 4;
+    const texture = new TextureLoader().load(shoreUrl);
+    texture.flipY = false;
+    texture.magFilter = LinearFilter;
+    texture.minFilter = LinearFilter;
+    texture.generateMipmaps = false;
+    WATER_UNIFORMS.uShore.value = texture;
+    // (the image: a pixel every `stride` points, the first on the point 0)
+    const width = Math.ceil(info.cols / stride);
+    const height = Math.ceil(info.rows / stride);
+    WATER_UNIFORMS.uShoreScale.value.set(
+      1 / (width * stride * info.cell),
+      1 / (height * stride * info.cell)
+    );
+    WATER_UNIFORMS.uShoreOffset.value.set(0.5 / width, 0.5 / height);
+    WATER_UNIFORMS.uShoreUnit.value = info.cell / scale;
+    WATER_UNIFORMS.uWaveFar.value = options.half * 0.95;
+
+    this.cell = options.cell;
+    const cells = Math.ceil((options.half * 2) / options.cell);
+    this.seaMaterial = waterMaterial(true);
+    this.waves = new Mesh(grid(cells, options.cell), this.seaMaterial);
+    this.waves.position.z = level;
+    this.waves.frustumCulled = false;
+    this.holeHalf.value = options.half - options.cell * 2;
+    this.planeMaterial = waterMaterial(false, {
+      center: this.holeCenter,
+      half: this.holeHalf,
+    });
+    this.plane = new Mesh(grid(1, planeSize), this.planeMaterial);
+    this.plane.position.z = level;
+    this.plane.frustumCulled = false;
+    nearParent.add(this.waves);
+    farParent.add(this.plane);
+  }
+
+  /** Each frame: the time goes on, the sea follows the camera (world x, y) */
+  update(dt: number, cameraX: number, cameraY: number) {
+    WATER_UNIFORMS.uWaterTime.value += dt;
+    // (the grid by whole cells: its points stay on the same places of the waves)
+    const x = Math.round(cameraX / this.cell) * this.cell;
+    const y = Math.round(cameraY / this.cell) * this.cell;
+    this.waves.position.x = x;
+    this.waves.position.y = y;
+    this.holeCenter.set(x, y);
+    this.plane.position.x = cameraX;
+    this.plane.position.y = cameraY;
+  }
+
+  dispose() {
+    this.waves.removeFromParent();
+    this.plane.removeFromParent();
+    this.waves.geometry.dispose();
+    this.plane.geometry.dispose();
+    this.material.dispose();
+    this.seaMaterial.dispose();
+    this.planeMaterial.dispose();
+    WATER_UNIFORMS.uShore.value?.dispose();
+    WATER_UNIFORMS.uShore.value = null;
+  }
+}

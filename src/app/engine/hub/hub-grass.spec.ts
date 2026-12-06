@@ -1,0 +1,136 @@
+import { Group } from "three";
+import {
+  GRASS_CLUMP_TRIANGLES,
+  GRASS_STRIDE,
+  GRASS_TILE,
+  GrassIsland,
+  HubGrass,
+} from "./hub-grass";
+import { ATTR_ROAD, ATTR_WATER, IslandInfo } from "./island";
+
+/** A flat island of one biome (index 3: meadow), a road along y = 1000 */
+function fakeIsland(biome = 3, water = false): GrassIsland {
+  const info = {
+    cell: 16,
+    region: 128,
+    biomes: [
+      { id: "sea", name: "", color: [0, 0, 0], ground: 0 },
+      { id: "beach", name: "", color: [0, 0, 0], ground: 1 },
+      { id: "city", name: "", color: [0, 0, 0], ground: 1 },
+      { id: "meadow", name: "", color: [143, 196, 94], ground: 1 },
+      { id: "forest", name: "", color: [0, 0, 0], ground: 1 },
+      { id: "sakura", name: "", color: [0, 0, 0], ground: 1 },
+      { id: "taiga", name: "", color: [0, 0, 0], ground: 1 },
+      { id: "rock", name: "", color: [0, 0, 0], ground: 1 },
+      { id: "snow", name: "", color: [0, 0, 0], ground: 1 },
+    ],
+    roads: [
+      [
+        [0, 1000],
+        [20_000, 1000],
+      ],
+    ],
+  } as unknown as IslandInfo;
+  return {
+    info,
+    width: 20_000,
+    height: 20_000,
+    heightAt: () => 50,
+    attrAt: (_x: number, y: number) =>
+      (water ? ATTR_WATER : 0) |
+      (Math.abs(y - 3000) < 8 ? ATTR_ROAD : 0) |
+      biome,
+    solidAt: () => false,
+    pointLoaded: () => true,
+    ensureRegion: () => Promise.resolve(null),
+  };
+}
+
+describe("hub grass", () => {
+  it("draws the same clumps in a tile each time", () => {
+    const grass = new HubGrass(fakeIsland(), new Group(), {
+      radius: 400,
+      density: 10,
+    });
+    const a = grass.buildTile(20, 20);
+    const b = grass.buildTile(20, 20);
+    expect(a).not.toBeNull();
+    expect(a!.length).toBeGreaterThan(0);
+    expect([...a!]).toEqual([...b!]);
+    // (sorted by rank)
+    for (let i = 1; i < a!.length / GRASS_STRIDE; i++) {
+      expect(a![i * GRASS_STRIDE + 5]).toBeGreaterThanOrEqual(
+        a![(i - 1) * GRASS_STRIDE + 5]
+      );
+    }
+    grass.dispose();
+  });
+
+  it("grows none on water, a bare biome, near a road", () => {
+    const options = { radius: 400, density: 10 };
+    expect(
+      new HubGrass(fakeIsland(3, true), new Group(), options).buildTile(20, 20)!
+        .length
+    ).toBe(0);
+    expect(
+      new HubGrass(fakeIsland(8), new Group(), options).buildTile(20, 20)!
+        .length
+    ).toBe(0);
+    const grass = new HubGrass(fakeIsland(), new Group(), options);
+    // The road (a polyline) along map y 1000, a road's points along y 3000
+    for (const ty of [
+      Math.floor(1000 / GRASS_TILE),
+      Math.floor(3000 / GRASS_TILE),
+    ]) {
+      for (let tx = 10; tx < 14; tx++) {
+        const clumps = grass.buildTile(tx, ty)!;
+        for (let i = 0; i < clumps.length; i += GRASS_STRIDE) {
+          const y = -clumps[i + 1];
+          expect(
+            Math.min(Math.abs(y - 1000), Math.abs(y - 3000))
+          ).toBeGreaterThan(9);
+          expect(Math.abs(y - 1000)).toBeGreaterThan(36);
+        }
+      }
+    }
+  });
+
+  it("waits for the regions", () => {
+    const island = { ...fakeIsland(), pointLoaded: () => false };
+    const grass = new HubGrass(island, new Group(), {
+      radius: 300,
+      density: 8,
+    });
+    expect(grass.buildTile(5, 5)).toBeNull();
+    grass.update(5000, 5000);
+    expect(grass.stats.instances).toBe(0);
+    expect(grass.stats.pending).toBeGreaterThan(0);
+  });
+
+  it("stays within the profiles' budgets (a meadow everywhere)", () => {
+    const budgets: [number, number, number][] = [
+      // (the profiles' radius, density; triangles at most)
+      [300, 6.5, 25_000],
+      [440, 9, 60_000],
+      [640, 12, 150_000],
+      [800, 12, 250_000],
+    ];
+    for (const [radius, density, max] of budgets) {
+      const grass = new HubGrass(fakeIsland(), new Group(), {
+        radius,
+        density,
+        budget: 1e9,
+      });
+      grass.update(10_000, 6000, 1, 0);
+      const { triangles, pending, instances } = grass.stats;
+      expect(pending).toBe(0);
+      expect(instances).toBeGreaterThan(0);
+      expect(triangles).toBeLessThanOrEqual(max);
+      expect(triangles).toBe(instances * GRASS_CLUMP_TRIANGLES);
+      // (nothing changes: nothing rebuilt)
+      grass.update(10_001, 6001, 1, 0);
+      expect(grass.stats.instances).toBe(instances);
+      grass.dispose();
+    }
+  });
+});

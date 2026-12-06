@@ -1,3 +1,8 @@
+import { disposeHubDecals, setHubDecals } from "./hub-decals";
+import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
+import { HubWater } from "./hub-water";
+import { HubGrass } from "./hub-grass";
+import { HubWind } from "./hub-wind";
 import { Injectable, inject, signal } from "@angular/core";
 import {
   Color,
@@ -5,10 +10,7 @@ import {
   Fog,
   LinearSRGBColorSpace,
   MathUtils,
-  Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -45,7 +47,12 @@ import { HubProps } from "./hub-props";
 import { FarTerrain } from "./hub-far";
 import { HubSky } from "./hub-sky";
 import { HubClockService } from "./hub-clock.service";
-import { setHubGround, setHubLight } from "./hub-light";
+import {
+  disposeHubGlow,
+  setHubGlow,
+  setHubGround,
+  setHubLight,
+} from "./hub-light";
 import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
 import { HubWeatherState } from "./weather/hub-weather";
 import { HubMarkers } from "./hub-markers";
@@ -85,6 +92,8 @@ const REGIONS_AROUND = 5200;
 
 /** The far pass: the coarse island, the sea and the sky (map px) */
 const FAR_NEAR = 200;
+/** The sea's surface under the island (px: the sea points are at 0) */
+const SEA_LEVEL = -1;
 const FAR_VIEW = 42_000;
 /** The fog: the island fades into the horizon far away */
 /** The weather's particles with the light weather setting (share of the profile's) */
@@ -125,6 +134,9 @@ export interface HubHud {
   /** The weather here ("Pluie"), its temperature (°C) */
   weather: string;
   temperature: number;
+  /** The weather's icon, the wind: speed (km/h), its word, 1-5 bars */
+  weatherIcon: string;
+  wind: WindInfo;
   x: number;
   y: number;
 }
@@ -139,6 +151,8 @@ export class HubService {
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
+  readonly windArrow = signal(0);
   readonly hud = signal<HubHud>({
     site: null,
     biome: "",
@@ -147,6 +161,8 @@ export class HubService {
     clock: "",
     weather: "",
     temperature: 0,
+    weatherIcon: "",
+    wind: windInfo(0),
     x: 0,
     y: 0,
   });
@@ -157,6 +173,8 @@ export class HubService {
   private camera: PerspectiveCamera | null = null;
   private chunks: Chunks | null = null;
   private props: HubProps | null = null;
+  /** The grass around the kart, moving with the wind */
+  private grass: HubGrass | null = null;
   private sky: HubSky | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
@@ -164,6 +182,8 @@ export class HubService {
   private resolution = new AdaptiveResolution(1, 1);
   private weather: HubWeatherState | null = null;
   private readonly events = new WeatherEvents();
+  /** The wind: its direction and speed (the grass, the leaves, the particles) */
+  private readonly wind = new HubWind();
   private particles: HubParticles | null = null;
   private markers: HubMarkers | null = null;
   private farScene: Scene | null = null;
@@ -171,7 +191,7 @@ export class HubService {
   private farTerrain: FarTerrain | null = null;
   /** The coarse island is not drawn within this distance (the chunks are) */
   private hole = 0;
-  private sea: Mesh | null = null;
+  private water: HubWater | null = null;
   private container: HTMLElement | null = null;
   private player: Racer | null = null;
 
@@ -204,6 +224,9 @@ export class HubService {
       this.island = island;
       this.applyProfile();
       this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
+      // (before the ground's materials: their shader paints the circuits' ground)
+      setHubDecals(ISLAND, island.info.decals);
+      setHubGlow(ISLAND, island.info.glow);
       this.farTerrain = await FarTerrain.load(ISLAND, island.info);
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
@@ -360,6 +383,8 @@ export class HubService {
     this.racerService.terrain = null;
     this.chunks?.dispose();
     this.props?.dispose();
+    this.grass?.dispose();
+    this.grass = null;
     this.particles?.dispose();
     this.particles = null;
     this.markers?.dispose();
@@ -368,11 +393,10 @@ export class HubService {
     this.chunks = null;
     this.props = null;
     this.sky?.dispose();
-    this.sea?.geometry.dispose();
-    (this.sea?.material as MeshBasicMaterial | undefined)?.dispose();
+    this.water?.dispose();
     this.clock.save();
     this.sky = null;
-    this.sea = null;
+    this.water = null;
     this.farTerrain?.dispose();
     this.farTerrain = null;
     this.farScene = null;
@@ -389,6 +413,8 @@ export class HubService {
     this.scene = null;
     this.camera = null;
     this.island = null;
+    disposeHubDecals();
+    disposeHubGlow();
   }
 
   resize() {
@@ -518,16 +544,23 @@ export class HubService {
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
     this.props = new HubProps(island, scene, profile.propRange);
+    this.grass = new HubGrass(island, scene, {
+      radius: profile.grassRadius,
+      density: profile.grassDensity,
+    });
     this.markers = new HubMarkers(island, scene, farScene);
 
-    // The sea: a plane under the island following the camera
-    const sea = new Mesh(
-      new PlaneGeometry(FAR_VIEW * 2.2, FAR_VIEW * 2.2),
-      new MeshBasicMaterial({ color: 0x29_6b_a8 })
+    // The water: toon-shaded, the sea's waves around the camera, a plane beyond
+    this.water = new HubWater(
+      island.info,
+      this.islandAsset(island.info.shore ?? "shore.png"),
+      scene,
+      farScene,
+      SEA_LEVEL,
+      FAR_VIEW * 2.2,
+      { half: profile.waveHalf, cell: profile.waveCell }
     );
-    sea.position.z = -2;
-    farScene.add(sea);
-    this.sea = sea;
+    this.chunks.waterMaterial = this.water.material;
 
     // The sky of the hour: a dome following the camera, the sun, the moon, the stars
     this.sky = new HubSky(FAR_VIEW * 0.9);
@@ -756,6 +789,9 @@ export class HubService {
 
     this.chunks.update(x, y);
     this.props.update(x, y);
+    // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
+    const facing = degToRad(player.rotation);
+    this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
     if (this.ticks % 120 === 0) {
       island.ensureAround(x, y, REGIONS_AROUND / 2);
       island.dropFar(x, y, REGIONS_AROUND);
@@ -764,8 +800,19 @@ export class HubService {
     this.renderPlayer(x, y, alpha, delta, now);
     const camera = this.camera;
     this.updateSky(delta, camera.position, x, y);
-    this.sea.position.x = camera.position.x;
-    this.sea.position.y = camera.position.y;
+    const arrow = windOnScreen(
+      this.wind.angle,
+      this.player.rotation,
+      this.windArrow()
+    );
+    if (Math.abs(arrow - this.windArrow()) > 1) {
+      this.windArrow.set(arrow);
+    }
+    this.water.update(
+      Math.min(0.1, delta / 1000),
+      camera.position.x,
+      camera.position.y
+    );
     const farCamera = this.farCamera;
     farCamera.position.copy(camera.position);
     farCamera.quaternion.copy(camera.quaternion);
@@ -798,6 +845,8 @@ export class HubService {
             this.skyState.night
           )
         ),
+        weatherIcon: weatherIcon(this.weather.local, this.skyState.night),
+        wind: windInfo(this.wind.strength),
         x: Math.round(x),
         y: Math.round(y),
       });
@@ -904,13 +953,14 @@ export class HubService {
       auroraRed: local.auroraRed,
       bloodMoon: local.bloodMoon,
     });
-    const windAngle = 0.6 + Math.sin(this.clock.total() * 0.37) * 1.4;
+    this.wind.update(dt, local.wind, this.clock.total());
     this.particles.update(
       dt,
       local,
       camera,
       this.cameraGround,
-      windAngle,
+      this.wind.angle,
+      this.wind.strength,
       sky.night,
       day
     );
@@ -922,7 +972,6 @@ export class HubService {
       fog.far = far;
     }
     (this.farScene.background as Color).copy(sky.skyHorizon);
-    (this.sea.material as MeshBasicMaterial).color.copy(sky.sea);
     // The kart (a sprite): as bright as a facet facing the sky
     const light = this.kartLight
       .copy(sky.ambient)

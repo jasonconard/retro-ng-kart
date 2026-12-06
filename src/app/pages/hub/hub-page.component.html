@@ -12,9 +12,35 @@
       >{{ hub.hud().clock }}</span
     >
     @if (hub.hud().weather) {
-      <span class="clock" title="N / Maj+N : météo suivante / précédente (test)"
+      <span
+        class="clock weather"
+        title="N / Maj+N : météo suivante / précédente (test)"
+        ><span class="weather-icon" aria-hidden="true">{{
+          hub.hud().weatherIcon
+        }}</span
         >{{ hub.hud().weather }} · {{ hub.hud().temperature }}°</span
       >
+      <span
+        class="clock wind"
+        [title]="
+          'Vent : ' + hub.hud().wind.word + ', ' + hub.hud().wind.kmh + ' km/h'
+        "
+      >
+        <svg
+          class="wind-arrow"
+          viewBox="-10 -10 20 20"
+          aria-hidden="true"
+          [style.transform]="'rotate(' + hub.windArrow() + 'deg)'"
+        >
+          <path d="M0 -8 L5.5 1 L1.8 0 L1.8 8 L-1.8 8 L-1.8 0 L-5.5 1 Z" />
+        </svg>
+        <span class="wind-bars" aria-hidden="true">
+          @for (bar of windBars; track bar) {
+            <i [class.on]="bar <= hub.hud().wind.bars"></i>
+          }
+        </span>
+        {{ hub.hud().wind.kmh }} km/h
+      </span>
     }
     @if (showFps()) {
       <span class="fps">{{ hub.hud().fps }} FPS · {{ hub.hud().profile }}</span>

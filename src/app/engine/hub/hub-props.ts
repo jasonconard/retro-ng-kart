@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  Color,
   DoubleSide,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -12,6 +13,7 @@ import {
 import { LowPolyBuilder, Vec } from "../world/lowpoly";
 import { Island } from "./island";
 import { litByHub } from "./hub-light";
+import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -25,6 +27,53 @@ const DEFAULT_RANGE = 2600;
 const REPLACE_DISTANCE = 300;
 /** At most this many props of one type drawn */
 const MAX_PER_TYPE = 12_000;
+
+/**
+ * The props moved by the wind: how far their top bends at full strength (world px), how
+ * much their leaves flutter (world px). The bend grows from the foot (still) to the top
+ * (the model's height), the leaves (high vertices) shiver on top of it.
+ */
+const SWAY: Record<string, { bend: number; leaves: number }> = {
+  pine: { bend: 4, leaves: 0.6 },
+  snowpine: { bend: 3, leaves: 0.4 },
+  oak: { bend: 5, leaves: 1.2 },
+  birch: { bend: 6, leaves: 1.4 },
+  palm: { bend: 9, leaves: 1.8 },
+  jungletree: { bend: 5, leaves: 1.2 },
+  sakura: { bend: 5, leaves: 1.4 },
+  deadtree: { bend: 1.5, leaves: 0 },
+  bush: { bend: 2.5, leaves: 0.8 },
+  reed: { bend: 6, leaves: 0.6 },
+  grass: { bend: 4, leaves: 0.5 },
+  flowers: { bend: 3, leaves: 0.6 },
+  fern: { bend: 2, leaves: 0.6 },
+  bamboo: { bend: 6, leaves: 1 },
+};
+
+/**
+ * The wind in a prop's vertex shader: the vertex moved downwind by its height over the
+ * model's, the gusts read at the trunk's foot (the whole tree sways as one), the leaves
+ * fluttering each their own way. The world position (lighting, facets) and the screen
+ * position follow.
+ */
+const SWAY_VERTEX = /* glsl */ `
+  #ifdef USE_INSTANCING
+    vec3 hubFoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #else
+    vec3 hubFoot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #endif
+  float hubFlex = clamp(transformed.z / uSwayHeight, 0.0, 1.0);
+  vec2 hubSway = hubWindOffset(hubFoot, hubFlex, uSwayBend);
+  float hubLeaf = smoothstep(0.45, 0.8, hubFlex);
+  float hubSeed = hubWindHash(floor(transformed.xy * 0.7 + transformed.z * 1.3));
+  hubSway += vec2(
+      sin(uWindPhase * 8.3 + hubSeed * 6.2831),
+      cos(uWindPhase * 7.1 + hubSeed * 4.7)
+    ) * hubLeaf * uSwayLeaves * (0.35 + uWindStrength);
+  vHubWorld.xy += hubSway;
+  vHubFacet = vHubWorld;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
+  // HUB_VERTEX`;
 
 const BARK = "#6b4a2b";
 const BARK_DARK = "#4e3520";
@@ -59,6 +108,30 @@ const BARN_RED = "#b03a2e";
 const TRIM = "#f4f1ea";
 const STONE_GREY = "#9a958a";
 const SAIL = "#efe6d0";
+/** The glowing mushrooms: their stems (dark, lit), their glowing parts (tinted) */
+const GLOW_STEM = "#3e5257";
+const GLOW_STEM_DARK = "#2c3b40";
+const GLOW_CAP = "#7a7a7a";
+const GLOW_CAP_EDGE = "#a8a8a8";
+const GLOW_GILL = "#ffffff";
+const GLOW_GILL_DIM = "#c4c4c4";
+/** The glowing mushrooms' colors (a prop's 6th number: its index) */
+const GLOW_TINTS = [
+  "#c8ff3a",
+  "#39ff7a",
+  "#2ee6d6",
+  "#9b5cff",
+  "#ff4fd8",
+  "#ff8a2a",
+  "#ffe14a",
+].map((hex) => new Color(hex));
+/** The props whose glowing parts take their instance's tint */
+const TINTED = new Set(["glowgiant", "glowtall", "glowshroom", "glowcluster"]);
+
+/** The desert's ruins: weathered sandstone */
+const RUIN = "#cfb283";
+const RUIN_LIGHT = "#e3cc9f";
+const RUIN_DARK = "#ae8f62";
 
 /** The models: built at the origin, ground at z 0, scale 1 */
 const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
@@ -597,7 +670,281 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
       }
     }
   },
+  // ---- The circuits' props (circuits.py: the circuit's own, at its size) ----
+  basalt: (b) => b.add({ type: "basalt", x: 0, y: 0 }),
+  spire: (b) => b.add({ type: "spire", x: 0, y: 0 }),
+  temple: (b) => b.add({ type: "temple", x: 0, y: 0 }),
+  hut: (b) => b.add({ type: "hut", x: 0, y: 0 }),
+  torch: (b) => b.add({ type: "torch", x: 0, y: 0 }),
+  /** A fence's section, 16 long along x (the props turned and stretched along it) */
+  fence: (b) =>
+    b.add({
+      type: "fence",
+      x: 0,
+      y: 0,
+      points: [
+        [-8, 0],
+        [8, 0],
+      ],
+    }),
+  /** Jungle Volcanique's stone arch: from its foot along x */
+  rockarch: (b) =>
+    b.add({ type: "arch", x: 0, y: 0, points: [[129, 0]], scale: 0.75 }),
+  /** A fern: leaves spreading from the ground */
+  fern: (b) => {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.4;
+      const l = 5 + (i % 3);
+      b.tri(
+        [Math.cos(a + 0.5) * 0.8, Math.sin(a + 0.5) * 0.8, 0.3],
+        [Math.cos(a - 0.5) * 0.8, Math.sin(a - 0.5) * 0.8, 0.3],
+        [Math.cos(a) * l, Math.sin(a) * l, 2.5 + (i % 2)],
+        i % 2 ? "#3f8f3a" : "#2f7a32",
+        true
+      );
+    }
+  },
+  /** A clump of bamboo: green canes, leaves on top */
+  bamboo: (b) => {
+    for (const [x, y, h] of [
+      [0, 0, 28],
+      [2.4, 1, 24],
+      [-2, 1.6, 26],
+      [0.8, -2.2, 22],
+      [-1.4, -1.6, 19],
+    ]) {
+      b.prism([x, y, 0], [x * 1.3, y * 1.3, h], 0.8, 0.6, 5, "#8fae4a");
+      b.blob([x * 1.35, y * 1.35, h - 1], 3, 2.2, "#5f9a3a");
+    }
+  },
+  // ---- The desert's ruins (weathered sandstone, buried a little in the sand) ----
+  /** A standing column: base, fluted shaft, capital (~30 high) */
+  ruincolumn: (b) => {
+    b.box([0, 0, -3], 8, 8, 4.5, 0, RUIN_DARK);
+    b.prism([0, 0, 1.5], [0, 0, 27], 2.8, 2.5, 8, RUIN, RUIN_LIGHT);
+    b.box([0, 0, 27], 8, 8, 2.5, 0, RUIN_LIGHT);
+  },
+  /** A broken column: its stump, a fallen chunk beside it */
+  ruinbroken: (b) => {
+    b.box([0, 0, -3], 8, 8, 4.5, 0, RUIN_DARK);
+    b.prism([0, 0, 1.5], [0.5, 0.3, 11], 2.8, 2.6, 8, RUIN, RUIN_DARK);
+    b.prism([0.4, 0.2, 10], [-0.6, 0.8, 13.5], 2.2, 0.8, 5, RUIN);
+    b.blob([5.5, 2, 1], 2.4, 1.8, RUIN_DARK);
+  },
+  /** A fallen column: its drums along x in the sand, the capital at the end */
+  ruinfallen: (b) => {
+    b.prism([-9.5, 0, 2.3], [-1, 0, 2.3], 2.7, 2.7, 8, RUIN, RUIN_LIGHT);
+    b.prism([0.4, 0.6, 2.2], [6.5, 1.3, 2.3], 2.6, 2.6, 8, RUIN, RUIN_LIGHT);
+    b.box([9.5, 1.8, -1], 7, 7, 4, 0.35, RUIN_LIGHT);
+  },
+  /** A wall's stretch: its base course, the courses above it worn down (32 long) */
+  ruinwall: (b) => {
+    b.box([0, 0, -3], 32, 5, 9, 0, RUIN_DARK);
+    for (const [x, w, h, color] of [
+      [-11, 10, 7, RUIN],
+      [-1.5, 9, 4, RUIN_LIGHT],
+      [7.5, 8, 9, RUIN],
+      [13.5, 4, 3, RUIN_LIGHT],
+    ] as [number, number, number, string][]) {
+      b.box([x, 0, 6], w, 5, h, 0, color);
+    }
+    b.box([-12, 0, 13], 6, 5, 4, 0, RUIN_LIGHT);
+    b.box([8, 0.3, 15], 5, 4.4, 3, 0.1, RUIN_DARK);
+  },
+  /** A gate's pillar (~31 high) */
+  ruinpillar: (b) => {
+    b.box([0, 0, -3], 7, 7, 31, 0, RUIN);
+    b.box([0, 0, 28], 9, 9, 3, 0, RUIN_LIGHT);
+  },
+  /** A gate's lintel, on its two pillars (34 px either side of it, drawn x1.5) */
+  ruinlintel: (b) => {
+    b.box([0, 0, 31], 52, 8, 5, 0, RUIN_LIGHT);
+    b.box([0, 0, 36], 30, 6, 3, 0, RUIN);
+  },
+  /** An obelisk on its base (~40 high) */
+  obelisk: (b) => {
+    b.box([0, 0, -3], 10, 10, 5, 0, RUIN_DARK);
+    b.prism([0, 0, 2], [0, 0, 36], 3.6, 2.1, 4, RUIN, RUIN_LIGHT);
+    b.pyramid([0, 0, 36], 2.9, 4, Math.PI / 4, RUIN_LIGHT);
+  },
+  /** A temple's stepped platform, a few stones left on it */
+  ruinsteps: (b) => {
+    b.box([0, 0, -6], 34, 26, 9, 0, RUIN_DARK);
+    b.box([0, 0, 3], 28, 20, 4, 0, RUIN);
+    b.box([0, 0, 7], 22, 14, 4, 0, RUIN_LIGHT);
+    b.box([-6, 2, 11], 4, 4, 3, 0.3, RUIN);
+    b.box([5, -3, 11], 5, 3, 2, -0.2, RUIN_DARK);
+  },
+  /** Fallen blocks */
+  ruinblock: (b) => {
+    b.box([0, 0, -1], 7, 6, 5, 0.2, RUIN);
+    b.box([3, 2.5, 3], 4, 4, 3, 0.6, RUIN_LIGHT);
+    b.box([-4, 2, -1], 3, 3, 3, -0.4, RUIN_DARK);
+  },
+  // ---- The glowing mushroom forest (their glowing parts tinted per instance) ----
+  glowgiant: (b) =>
+    glowMushroom(b, {
+      height: 44,
+      radius: 3.6,
+      cap: 24,
+      capHeight: 7,
+      lean: 4,
+      roots: 5,
+      segments: 16,
+    }),
+  glowtall: (b) =>
+    glowMushroom(b, {
+      height: 26,
+      radius: 1.8,
+      cap: 11,
+      capHeight: 4,
+      lean: 2.5,
+      roots: 3,
+      segments: 12,
+    }),
+  glowshroom: (b) =>
+    glowMushroom(b, {
+      height: 8,
+      radius: 1.1,
+      cap: 5.5,
+      capHeight: 3.5,
+      lean: 0.8,
+      roots: 0,
+      segments: 10,
+    }),
+  /** A cluster of little ones */
+  glowcluster: (b) => {
+    for (const [x, y, h, r] of [
+      [0, 0, 5, 2.2],
+      [2.6, 1.2, 3.6, 1.6],
+      [-2.2, 1.6, 4.2, 1.8],
+      [0.8, -2.4, 3, 1.4],
+      [-1.4, -1.8, 2.4, 1.2],
+      [3.4, -1.4, 2.2, 1.1],
+    ]) {
+      glowMushroom(b, {
+        x,
+        y,
+        height: h,
+        radius: r * 0.22,
+        cap: r,
+        capHeight: r * 0.6,
+        lean: 0.3,
+        roots: 0,
+        segments: 7,
+      });
+    }
+  },
+  /** A carved tiki: a post, its face, a crest */
+  tiki: (b) => {
+    b.box([0, 0, 0], 4.5, 4.5, 15, 0, "#7a4e2a");
+    b.box([0, 0, 9], 5.2, 5.2, 3, 0, "#5a3820");
+    b.box([0, -2.4, 10.5], 3, 0.8, 0.8, 0, "#f2d27a");
+    b.pyramid([0, 0, 15], 6, 3, 0, "#3f7a32");
+  },
 };
+
+/**
+ * A glowing mushroom: a leaning stem (roots spreading at its foot on the big ones), a
+ * wide cap, glowing gills striped under it, its top glowing softer, a few bright
+ * spots. The glowing parts are white: tinted per instance (`hubTint`)
+ */
+function glowMushroom(
+  b: LowPolyBuilder,
+  o: {
+    x?: number;
+    y?: number;
+    height: number;
+    radius: number;
+    cap: number;
+    capHeight: number;
+    lean: number;
+    roots: number;
+    segments: number;
+  }
+) {
+  const x0 = o.x ?? 0;
+  const y0 = o.y ?? 0;
+  const steps = 4;
+  // (the stem curves a little, sideways toward the lean)
+  const stem: Vec[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    stem.push([
+      x0 + Math.sin(t * Math.PI * 0.5) * o.lean,
+      y0 + Math.sin(t * Math.PI) * o.lean * 0.35,
+      -1.5 + (o.height + 1.5) * t,
+    ]);
+  }
+  for (let i = 0; i < steps; i++) {
+    const t = i / steps;
+    b.prism(
+      stem[i],
+      stem[i + 1],
+      o.radius * (1.25 - 0.45 * t),
+      o.radius * (1.25 - 0.45 * (t + 1 / steps)),
+      6,
+      i % 2 ? GLOW_STEM : GLOW_STEM_DARK
+    );
+  }
+  for (let k = 0; k < o.roots; k++) {
+    const a = (k / o.roots) * Math.PI * 2 + 0.7;
+    b.prism(
+      [x0 + Math.cos(a) * o.radius * 0.5, y0 + Math.sin(a) * o.radius * 0.5, 4],
+      [x0 + Math.cos(a) * o.radius * 3, y0 + Math.sin(a) * o.radius * 3, -1],
+      o.radius * 0.45,
+      o.radius * 0.15,
+      4,
+      GLOW_STEM_DARK
+    );
+  }
+  const top = stem[steps];
+  const n = o.segments;
+  const peak: Vec = [top[0], top[1], top[2] + o.capHeight];
+  const ring: Vec[] = [];
+  const rim: Vec[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const wave = 1 + 0.05 * Math.sin(a * 3 + o.cap);
+    ring.push([
+      top[0] + Math.cos(a) * o.cap * 0.62 * wave,
+      top[1] + Math.sin(a) * o.cap * 0.62 * wave,
+      top[2] + o.capHeight * 0.7,
+    ]);
+    rim.push([
+      top[0] + Math.cos(a) * o.cap * wave,
+      top[1] + Math.sin(a) * o.cap * wave,
+      top[2] - o.capHeight * 0.1,
+    ]);
+  }
+  const under: Vec = [top[0], top[1], top[2] - 0.4];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    b.tri(peak, ring[i], ring[j], GLOW_CAP, true, true);
+    b.tri(ring[i], rim[i], rim[j], GLOW_CAP_EDGE, true, true);
+    b.tri(ring[i], rim[j], ring[j], GLOW_CAP_EDGE, true, true);
+    // The gills: striped, bright
+    b.tri(under, rim[j], rim[i], i % 2 ? GLOW_GILL : GLOW_GILL_DIM, true, true);
+  }
+  if (o.cap > 8) {
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.7 + 0.4;
+      const d = o.cap * (0.3 + 0.12 * k);
+      b.blob(
+        [
+          top[0] + Math.cos(a) * d,
+          top[1] + Math.sin(a) * d,
+          top[2] + o.capHeight * 0.75,
+        ],
+        o.cap * 0.07,
+        o.cap * 0.03,
+        GLOW_GILL,
+        0.1,
+        true
+      );
+    }
+  }
+}
 
 function pine(b: LowPolyBuilder, o: Vec, snowy: boolean) {
   b.prism(o, [0, 0, 8], 1.6, 1.2, 5, BARK);
@@ -923,11 +1270,68 @@ function house(
   panel(b, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
 }
 
+/** A prop's material swaying in the wind (its model's height, its bends) */
+function swayMaterial(
+  height: number,
+  sway: { bend: number; leaves: number }
+): MeshBasicMaterial {
+  const uniforms = {
+    uSwayHeight: { value: Math.max(1, height) },
+    uSwayBend: { value: sway.bend },
+    uSwayLeaves: { value: sway.leaves },
+  };
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-sway",
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_WIND, uniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "void main() {",
+            `${WIND_GLSL}
+            uniform float uSwayHeight;
+            uniform float uSwayBend;
+            uniform float uSwayLeaves;
+            void main() {`
+          )
+          .replace("// HUB_VERTEX", SWAY_VERTEX);
+      },
+    }
+  );
+}
+
+/** A material whose glowing parts take the instance's tint (`hubTint`) */
+function tintMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-tint",
+      patch: (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "void main() {",
+            "attribute vec3 hubTint;\nvarying vec3 vHubTint;\nvoid main() {"
+          )
+          .replace("// HUB_VERTEX", "vHubTint = hubTint;\n// HUB_VERTEX");
+        shader.fragmentShader = shader.fragmentShader
+          .replace("void main() {", "varying vec3 vHubTint;\nvoid main() {")
+          .replace(
+            "// HUB_ALBEDO",
+            "diffuseColor.rgb *= mix(vec3(1.0), vHubTint, hubGlow);\n// HUB_ALBEDO"
+          );
+      },
+    }
+  );
+}
+
 export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   );
+  private readonly swayMaterials: MeshBasicMaterial[] = [];
+  private tintMaterial: MeshBasicMaterial | null = null;
   private placedAt: [number, number] | null = null;
   private readonly matrix = new Matrix4();
   private readonly position = new Vector3();
@@ -951,7 +1355,21 @@ export class HubProps {
         "hubBiome",
         new InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE), 1)
       );
-      const mesh = new InstancedMesh(geometry, this.material, MAX_PER_TYPE);
+      const sway = SWAY[type];
+      let material = this.material;
+      if (TINTED.has(type)) {
+        geometry.setAttribute(
+          "hubTint",
+          new InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE * 3), 3)
+        );
+        this.tintMaterial ??= tintMaterial();
+        material = this.tintMaterial;
+      } else if (sway) {
+        geometry.computeBoundingBox();
+        material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
+        this.swayMaterials.push(material);
+      }
+      const mesh = new InstancedMesh(geometry, material, MAX_PER_TYPE);
       mesh.count = 0;
       mesh.frustumCulled = false;
       parent.add(mesh);
@@ -1030,6 +1448,14 @@ export class HubProps {
           (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[
             index
           ] = island.biomeIndexAt(prop.x, prop.y);
+          const tint = mesh.geometry.getAttribute("hubTint");
+          if (tint) {
+            const color = GLOW_TINTS[(prop.hue ?? 0) % GLOW_TINTS.length];
+            (tint.array as Float32Array).set(
+              [color.r, color.g, color.b],
+              index * 3
+            );
+          }
         }
       }
     }
@@ -1038,6 +1464,10 @@ export class HubProps {
         mesh.count = counts[type];
         mesh.instanceMatrix.needsUpdate = true;
         mesh.geometry.getAttribute("hubBiome").needsUpdate = true;
+        const tint = mesh.geometry.getAttribute("hubTint");
+        if (tint) {
+          tint.needsUpdate = true;
+        }
       }
     });
   }
@@ -1054,5 +1484,9 @@ export class HubProps {
       mesh?.dispose();
     }
     this.material.dispose();
+    this.tintMaterial?.dispose();
+    for (const material of this.swayMaterials) {
+      material.dispose();
+    }
   }
 }

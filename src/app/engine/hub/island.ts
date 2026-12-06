@@ -1,4 +1,5 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
+import { cutShare, shoreAt } from "./hub-shore";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -26,6 +27,16 @@ export interface IslandSite {
   h: number;
 }
 
+/** A circuit's own ground painted on the island (hub-decals.ts) */
+export interface IslandDecal {
+  image: string;
+  /** Its top-left corner, its size, its fade at its sides (map px) */
+  x: number;
+  y: number;
+  size: number;
+  fade: number;
+}
+
 export interface IslandInfo {
   id: string;
   name: string;
@@ -46,10 +57,21 @@ export interface IslandInfo {
   sites: IslandSite[];
   spawn: { x: number; y: number; direction: number };
   roads: [number, number][][];
+  /** Each road's half width (map px), else ROAD_HALF (the circuits' roads are wider) */
+  roadHalves?: number[];
+  /** The glowing mushrooms' light (hub-light.ts): its image, its box (map px) */
+  glow?: { image: string; x: number; y: number; width: number; height: number };
+  /** The circuits' own ground (their maps) */
+  decals?: IslandDecal[];
   rivers: [number, number][][];
   propTypes: string[];
   minimap: string;
   minimapScale: number;
+  /** The water's distance to the shore (hub-water.ts): its image, a pixel every this
+   * many points, values per cell (128 = the shore, more in the water) */
+  shore?: string;
+  shoreStride?: number;
+  shoreScale?: number;
 }
 
 /** A point's flags (its attribute byte; the low 4 bits: its biome) */
@@ -66,6 +88,8 @@ export interface IslandProp {
   y: number;
   scale: number;
   rotation: number;
+  /** The glowing mushrooms' color (an index) */
+  hue?: number;
 }
 
 /**
@@ -100,6 +124,26 @@ export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
   stall: [8, 5],
   well: 5,
   windmill: 9,
+  // (the circuits' props)
+  basalt: 7,
+  spire: 9,
+  temple: [30, 30],
+  hut: [9, 9],
+  tiki: 2.5,
+  fence: [8, 1],
+  // (the desert's ruins)
+  ruincolumn: 3.5,
+  ruinbroken: 3.5,
+  ruinfallen: [10, 3],
+  ruinwall: [16, 2.5],
+  ruinpillar: 3.8,
+  obelisk: 5,
+  ruinsteps: [17, 13],
+  ruinblock: 3.5,
+  // (the glowing mushrooms' stems)
+  glowgiant: 4.5,
+  glowtall: 2.4,
+  glowshroom: 1.4,
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
@@ -120,7 +164,9 @@ export class IslandRegion {
 
   constructor(
     readonly heights: Int16Array,
-    readonly attrs: Uint8Array
+    readonly attrs: Uint8Array,
+    /** The smooth shore (0 on the waterline, > 0 in the water), if exported */
+    readonly shore: Int8Array | null = null
   ) {}
 }
 
@@ -133,6 +179,12 @@ export class Island implements TerrainProvider {
   readonly height: number;
   private readonly side: number;
   private readonly regions = new Map<number, IslandRegion>();
+  /** The facet under a point (facetAt): its barycentric coordinates, heights, water */
+  private readonly facetL = [0, 0, 0];
+  private readonly facetZ = [0, 0, 0];
+  private readonly facetW = [false, false, false];
+  private readonly facetS = [0, 0, 0];
+  private readonly facet = { z: 0, wet: false };
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
   private readonly solidShape: (number | readonly [number, number])[];
   /** The biggest solid's reach (px): the regions this close to a point are checked */
@@ -216,14 +268,19 @@ export class Island implements TerrainProvider {
     // (copied: the Int16 view must start on an even byte)
     const heights = new Int16Array(bin.slice(0, count * 2));
     const attrs = new Uint8Array(bin, count * 2, count);
-    const region = new IslandRegion(heights, attrs);
-    region.props = (props as number[][]).map(([type, x, y, scale, rot]) => ({
-      type,
-      x,
-      y,
-      scale: (scale / 100) * HUB_PROP_SCALE,
-      rotation: (rot * Math.PI) / 180,
-    }));
+    const shore =
+      bin.byteLength >= count * 4 ? new Int8Array(bin, count * 3, count) : null;
+    const region = new IslandRegion(heights, attrs, shore);
+    region.props = (props as number[][]).map(
+      ([type, x, y, scale, rot, hue]) => ({
+        hue,
+        type,
+        x,
+        y,
+        scale: (scale / 100) * HUB_PROP_SCALE,
+        rotation: (rot * Math.PI) / 180,
+      })
+    );
     for (const prop of region.props) {
       this.addSolid(region, prop);
     }
@@ -340,6 +397,15 @@ export class Island implements TerrainProvider {
     return region ? region.attrs[index] : ATTR_WATER;
   }
 
+  /**
+   * A point's smooth shore (> 0 in the water, < 0 on land, 0 on the waterline; NaN when
+   * not exported): where the shore's facets are cut (hub-shore.ts)
+   */
+  pointShore(i: number, j: number): number {
+    const [region, index] = this.locate(i, j);
+    return region?.shore ? region.shore[index] : Number.NaN;
+  }
+
   /** Is this point's region loaded */
   pointLoaded(i: number, j: number): boolean {
     return this.locate(i, j)[0] !== undefined;
@@ -353,9 +419,17 @@ export class Island implements TerrainProvider {
 
   /**
    * The ground's height, on the facets the mesh draws (each cell cut along its
-   * diagonal from (i, j) to (i + 1, j + 1))
+   * diagonal from (i, j) to (i + 1, j + 1), a shore's facet along its waterline)
    */
   heightAt(x: number, y: number): number {
+    return this.facetAt(x, y).z;
+  }
+
+  /**
+   * The facet the mesh draws under a point: its height, in its water part or not (the
+   * waterline halfway between a water point and a land point, hub-shore.ts)
+   */
+  private facetAt(x: number, y: number): { z: number; wet: boolean } {
     const cell = this.info.cell;
     const gx = Math.max(0, Math.min(this.width, x)) / cell;
     const gy = Math.max(0, Math.min(this.height, y)) / cell;
@@ -363,14 +437,36 @@ export class Island implements TerrainProvider {
     const j = Math.min(this.info.rows - 2, Math.floor(gy));
     const fx = gx - i;
     const fy = gy - j;
-    const h00 = this.pointHeight(i, j);
-    const h11 = this.pointHeight(i + 1, j + 1);
-    if (fx >= fy) {
-      const h10 = this.pointHeight(i + 1, j);
-      return h00 + fx * (h10 - h00) + fy * (h11 - h10);
+    const l = this.facetL;
+    const z = this.facetZ;
+    const w = this.facetW;
+    // (the facet (i, j), (i + 1, j), (i + 1, j + 1) or (i, j), (i + 1, j + 1), (i, j + 1))
+    const upper = fx >= fy;
+    const ia = i + 1;
+    const ja = upper ? j : j + 1;
+    const ib = upper ? i + 1 : i;
+    const jb = j + 1;
+    if (upper) {
+      l[0] = 1 - fx;
+      l[1] = fx - fy;
+      l[2] = fy;
+    } else {
+      l[0] = 1 - fy;
+      l[1] = fx;
+      l[2] = fy - fx;
     }
-    const h01 = this.pointHeight(i, j + 1);
-    return h00 + fy * (h01 - h00) + fx * (h11 - h01);
+    z[0] = this.pointHeight(i, j);
+    z[1] = this.pointHeight(ia, ja);
+    z[2] = this.pointHeight(ib, jb);
+    w[0] = (this.pointAttr(i, j) & ATTR_WATER) !== 0;
+    w[1] = (this.pointAttr(ia, ja) & ATTR_WATER) !== 0;
+    w[2] = (this.pointAttr(ib, jb) & ATTR_WATER) !== 0;
+    const s = this.facetS;
+    s[0] = this.pointShore(i, j);
+    s[1] = this.pointShore(ia, ja);
+    s[2] = this.pointShore(ib, jb);
+    shoreAt(l, z, w, this.facet, (a, b) => cutShare(s[a], s[b]));
+    return this.facet;
   }
 
   /** The nearest point's attribute byte */
@@ -392,11 +488,12 @@ export class Island implements TerrainProvider {
       return 0;
     }
     const attr = this.attrAt(x, y);
+    // (the water as drawn: up to the waterline)
+    if (attr & ATTR_LAVA || this.facetAt(x, y).wet) {
+      return 0;
+    }
     if (attr & ATTR_BRIDGE) {
       return this.info.roadGround;
-    }
-    if (attr & (ATTR_WATER | ATTR_LAVA)) {
-      return 0;
     }
     if (this.solidAt(x, y)) {
       return 0;
@@ -412,8 +509,10 @@ export class Island implements TerrainProvider {
       return false;
     }
     const attr = this.attrAt(x, y);
+    // (the water as drawn: up to the waterline; the lava by its nearest point)
     return (
-      (attr & (ATTR_WATER | ATTR_LAVA)) !== 0 && (attr & ATTR_BRIDGE) === 0
+      ((attr & ATTR_LAVA) !== 0 && (attr & ATTR_BRIDGE) === 0) ||
+      this.facetAt(x, y).wet
     );
   }
 

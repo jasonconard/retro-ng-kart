@@ -5,10 +5,19 @@ import {
   Float32BufferAttribute,
   LinearSRGBColorSpace,
   Mesh,
+  Material,
   MeshBasicMaterial,
   Object3D,
 } from "three";
+import { setHubGroundBiomes, withHubGround } from "./hub-ground";
 import { GLOW, NO_BIOME, litByHub } from "./hub-light";
+import {
+  CutAt,
+  ShoreVertex,
+  WATERLINE,
+  clipShore,
+  cutShare,
+} from "./hub-shore";
 import {
   ATTR_BIOME,
   ATTR_BRIDGE,
@@ -43,6 +52,15 @@ const ROAD_EDGE = 4;
 const ROAD_LIFT = 1.2;
 /** The roads' points every this many map px */
 const ROAD_SAMPLE = 12;
+/** A river's or lake's points: their distance to the shore is searched this far (cells) */
+const SHORE_REACH = 4;
+/**
+ * A bank lower than this above its river or lake (px) stays natural ground (no rock on
+ * its steep cut facets: `hubBank`)
+ */
+const BANK_CLIFF = 20;
+
+type Xyz = [number, number, number];
 
 interface Chunk {
   cx: number;
@@ -53,6 +71,8 @@ interface Chunk {
 
 /** A road sampled every ROAD_SAMPLE px: positions and unit directions */
 interface RoadSamples {
+  /** Half the ribbon's width (map px) */
+  half: number;
   x: Float64Array;
   y: Float64Array;
   dx: Float64Array;
@@ -66,11 +86,16 @@ interface RoadSamples {
 export class Chunks {
   private readonly chunks = new Map<number, Chunk>();
   private readonly material = litByHub(
-    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    withHubGround("terrain")
   );
   private readonly colors: Rgb[];
   /** Each vertex's biome (the weather's ground), filled with the positions */
   private vertexBiomes: number[] = [];
+  /** Each vertex: painted (road, bridge, ice: 1) or natural ground (0) */
+  private vertexPlain: number[] = [];
+  /** Each vertex: a low bank by a river or lake (1: no rock) or not (0) */
+  private vertexBank: number[] = [];
   private readonly road: Rgb;
   private readonly bridge: Rgb;
   private readonly lava: Rgb;
@@ -85,8 +110,15 @@ export class Chunks {
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
-    })
+    }),
+    withHubGround("road")
   );
+  /** The rivers' and lakes' facets (HubWater's material: set before building) */
+  waterMaterial: Material | null = null;
+  /** The chunk being built: its water facets */
+  private waterPositions: number[] = [];
+  /** Their distance to the shore (px) and its weight (1; 0: the shore map's) */
+  private waterShore: number[] = [];
   /** The chunk being built paints its road cells (no ribbon) */
   private paintRoads = true;
   private readonly color = new Color();
@@ -113,7 +145,10 @@ export class Chunks {
     this.water = this.linear(info.waterColor);
     this.ice = this.linear(info.iceColor);
     this.snowBiome = info.biomes.findIndex((biome) => biome.id === "snow");
-    this.roadSamples = info.roads.map((road) => Chunks.sampleRoad(road));
+    this.roadSamples = info.roads.map((road, k) =>
+      Chunks.sampleRoad(road, info.roadHalves?.[k] ?? ROAD_HALF)
+    );
+    setHubGroundBiomes(info.biomes.map((biome) => biome.id));
   }
 
   private linear(rgb: Rgb): Rgb {
@@ -246,18 +281,34 @@ export class Chunks {
     const side = span + 1;
     const hs = new Float32Array(side * side);
     const as = new Uint8Array(side * side);
-    for (let b = 0; b < side; b++) {
-      for (let a = 0; a < side; a++) {
-        const i = i0 + a * step;
-        const j = j0 + b * step;
-        hs[b * side + a] = island.pointHeight(i, j);
-        as[b * side + a] = island.pointAttr(i, j);
+    const len = step * cell;
+    // (with a margin: a water point's distance to the shore looks beyond the chunk)
+    const reach = Math.max(2, Math.ceil(SHORE_REACH / step));
+    const ext = side + 2 * reach;
+    const es = new Uint8Array(ext * ext);
+    // (the smooth shore: where the shore's facets are cut)
+    const ss = new Float32Array(side * side);
+    this.shoreGrid = ss;
+    for (let b = -reach; b < side + reach; b++) {
+      for (let a = -reach; a < side + reach; a++) {
+        const inside = a >= 0 && b >= 0 && a < side && b < side;
+        const [h, t] = this.sample(i0 + a * step, j0 + b * step, step);
+        es[(b + reach) * ext + a + reach] = t;
+        if (inside) {
+          hs[b * side + a] = h;
+          as[b * side + a] = t;
+          ss[b * side + a] = island.pointShore(i0 + a * step, j0 + b * step);
+        }
       }
     }
+    const shore = this.shoreDistances(as, es, side, reach, len);
     const positions: number[] = [];
     const colors: number[] = [];
     this.vertexBiomes = [];
-    const len = step * cell;
+    this.vertexPlain = [];
+    this.vertexBank = [];
+    this.waterPositions = [];
+    this.waterShore = [];
     this.paintRoads = step > RIBBON_MAX_STEP;
     const tri = (
       a0: number,
@@ -267,38 +318,32 @@ export class Chunks {
       a2: number,
       b2: number
     ) => {
-      const p0 = b0 * side + a0;
-      const p1 = b1 * side + a1;
-      const p2 = b2 * side + a2;
-      const attrs = [as[p0], as[p1], as[p2]];
-      // The open sea: drawn by the plane under the island
+      const k = [b0 * side + a0, b1 * side + a1, b2 * side + a2];
+      const attrs = [as[k[0]], as[k[1]], as[k[2]]];
+      const wet = attrs.map((t) => (t & ATTR_WATER) !== 0);
+      const wetCount = (wet[0] ? 1 : 0) + (wet[1] ? 1 : 0) + (wet[2] ? 1 : 0);
+      // The open sea: drawn by the waves' grid and the plane under the island
       if (
-        attrs.every((t) => t & ATTR_WATER && (t & ATTR_BIOME) === 0) &&
-        hs[p0] <= 0 &&
-        hs[p1] <= 0 &&
-        hs[p2] <= 0
+        wetCount === 3 &&
+        attrs.every((t) => (t & ATTR_BIOME) === 0) &&
+        hs[k[0]] <= 0 &&
+        hs[k[1]] <= 0 &&
+        hs[k[2]] <= 0
       ) {
         return;
       }
-      const x0 = a0 * len;
-      const y0 = -b0 * len;
-      const x1 = a1 * len;
-      const y1 = -b1 * len;
-      const x2 = a2 * len;
-      const y2 = -b2 * len;
-      const z0 = hs[p0];
-      const z1 = hs[p1];
-      const z2 = hs[p2];
-      this.pushTri(
-        positions,
-        colors,
-        [x0, y0, z0],
-        [x1, y1, z1],
-        [x2, y2, z2],
-        attrs,
-        i0 + a0 * step,
-        j0 + b0 * step
-      );
+      const p: Xyz[] = [
+        [a0 * len, -b0 * len, hs[k[0]]],
+        [a1 * len, -b1 * len, hs[k[1]]],
+        [a2 * len, -b2 * len, hs[k[2]]],
+      ];
+      const i = i0 + a0 * step;
+      const j = j0 + b0 * step;
+      if (wetCount === 1 || wetCount === 2) {
+        this.pushShore(positions, colors, p, attrs, wet, i, j, k, shore);
+      } else {
+        this.pushTri(positions, colors, p, attrs, i, j, k, shore);
+      }
     };
     for (let b = 0; b < span; b++) {
       for (let a = 0; a < span; a++) {
@@ -307,7 +352,7 @@ export class Chunks {
         tri(a, b, a + 1, b + 1, a, b + 1);
       }
     }
-    this.skirts(positions, colors, hs, as, side, span, len);
+    this.skirts(positions, colors, hs, as, side, span, len, shore);
 
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -316,12 +361,35 @@ export class Chunks {
       "hubBiome",
       new Float32BufferAttribute(this.vertexBiomes, 1)
     );
+    geometry.setAttribute(
+      "hubPlain",
+      new Float32BufferAttribute(this.vertexPlain, 1)
+    );
+    geometry.setAttribute(
+      "hubBank",
+      new Float32BufferAttribute(this.vertexBank, 1)
+    );
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, this.material);
     // (a local origin: float32 vertices stay precise far from the map's corner)
     mesh.position.set(i0 * cell, -j0 * cell, 0);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
+    if (this.waterPositions.length > 0 && this.waterMaterial) {
+      const water = new BufferGeometry();
+      water.setAttribute(
+        "position",
+        new Float32BufferAttribute(this.waterPositions, 3)
+      );
+      water.setAttribute(
+        "hubShore",
+        new Float32BufferAttribute(this.waterShore, 2)
+      );
+      water.computeBoundingSphere();
+      mesh.add(new Mesh(water, this.waterMaterial));
+      this.waterPositions = [];
+      this.waterShore = [];
+    }
     if (!this.paintRoads) {
       const ribbons = this.ribbons(i0 * cell, j0 * cell, CHUNK * cell);
       if (ribbons) {
@@ -333,7 +401,10 @@ export class Chunks {
 
   // ---- The roads' ribbons ----
 
-  private static sampleRoad(road: [number, number][]): RoadSamples {
+  private static sampleRoad(
+    road: [number, number][],
+    half: number
+  ): RoadSamples {
     const xs: number[] = [];
     const ys: number[] = [];
     let carry = 0;
@@ -354,6 +425,7 @@ export class Chunks {
     ys.push(last[1]);
     const n = xs.length;
     const samples: RoadSamples = {
+      half,
       x: Float64Array.from(xs),
       y: Float64Array.from(ys),
       dx: new Float64Array(n),
@@ -385,7 +457,9 @@ export class Chunks {
     const positions: number[] = [];
     const colors: number[] = [];
     this.vertexBiomes = [];
-    const margin = ROAD_HALF + ROAD_SAMPLE;
+    const margin =
+      Math.max(ROAD_HALF, ...this.roadSamples.map((road) => road.half)) +
+      ROAD_SAMPLE;
     const inside = (x: number, y: number) =>
       x >= x0 && x <= x0 + size && y >= y0 && y <= y0 + size;
     const cell = island.info.cell;
@@ -399,13 +473,13 @@ export class Chunks {
       this.road[1] * 0.55,
       this.road[2] * 0.55,
     ];
-    const offsets = [
-      -ROAD_HALF,
-      -ROAD_HALF + ROAD_EDGE,
-      ROAD_HALF - ROAD_EDGE,
-      ROAD_HALF,
-    ];
     for (const road of this.roadSamples) {
+      const offsets = [
+        -road.half,
+        -road.half + ROAD_EDGE,
+        road.half - ROAD_EDGE,
+        road.half,
+      ];
       if (
         road.maxX < x0 - margin ||
         road.minX > x0 + size + margin ||
@@ -492,16 +566,91 @@ export class Chunks {
     }
   }
 
-  /** A facet: its color by what its points are, lit by the sun */
+  /**
+   * A chunk's point at its level of detail: the point itself, or (coarser than 1, a
+   * land point) the river or lake around it if any, at its lowest surface: the narrow
+   * rivers stay drawn far away
+   */
+  private sample(i: number, j: number, step: number): [number, number] {
+    const island = this.island;
+    const h = island.pointHeight(i, j);
+    const t = island.pointAttr(i, j);
+    if (step === 1 || t & (ATTR_WATER | ATTR_BRIDGE)) {
+      return [h, t];
+    }
+    const r = step >> 1;
+    let surface = h;
+    let attr = t;
+    for (let dj = -r; dj <= r; dj++) {
+      for (let di = -r; di <= r; di++) {
+        const u = island.pointAttr(i + di, j + dj);
+        // (inland water only: the coast is wide, and an unloaded point reads as sea)
+        if (u & ATTR_WATER && (u & ATTR_BIOME) !== 0) {
+          const s = island.pointHeight(i + di, j + dj);
+          if (s < surface) {
+            surface = s;
+            attr = u;
+          }
+        }
+      }
+    }
+    return [surface, attr];
+  }
+
+  /** Liquid water (the sea, a river, a lake; not ice) */
+  private liquid(t: number): boolean {
+    return (t & ATTR_WATER) !== 0 && (t & ATTR_BIOME) !== this.snowBiome;
+  }
+
+  /**
+   * The water's points (sea, rivers, lakes): their distance to the waterline (px) and
+   * 1 when a shore is within reach; 0, 0 otherwise (ice, the open water: the shore map
+   * tells). `es`: the attributes with a margin of `reach` points
+   */
+  private shoreDistances(
+    as: Uint8Array,
+    es: Uint8Array,
+    side: number,
+    reach: number,
+    len: number
+  ): Float32Array {
+    const out = new Float32Array(side * side * 2);
+    const ext = side + 2 * reach;
+    for (let b = 0; b < side; b++) {
+      for (let a = 0; a < side; a++) {
+        const t = as[b * side + a];
+        if (!this.liquid(t)) {
+          continue;
+        }
+        let best = Infinity;
+        for (let dj = -reach; dj <= reach; dj++) {
+          const row = (b + reach + dj) * ext + a + reach;
+          for (let di = -reach; di <= reach; di++) {
+            const r2 = di * di + dj * dj;
+            if (r2 < best && !this.liquid(es[row + di])) {
+              best = r2;
+            }
+          }
+        }
+        if (best < Infinity) {
+          out[(b * side + a) * 2] = (Math.sqrt(best) - WATERLINE) * len;
+          out[(b * side + a) * 2 + 1] = 1;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** A facet all water or all land: its color by what its points are */
   private pushTri(
     positions: number[],
     colors: number[],
-    p0: [number, number, number],
-    p1: [number, number, number],
-    p2: [number, number, number],
+    p: Xyz[],
     attrs: number[],
     i: number,
-    j: number
+    j: number,
+    k: number[],
+    shore: Float32Array
   ) {
     const count = (flag: number) =>
       (attrs[0] & flag ? 1 : 0) +
@@ -509,6 +658,7 @@ export class Chunks {
       (attrs[2] & flag ? 1 : 0);
     let rgb: Rgb;
     let glow = 0;
+    let plain = 1;
     // The biome most of its points are in (the first one otherwise)
     const b0 = attrs[0] & ATTR_BIOME;
     const b1 = attrs[1] & ATTR_BIOME;
@@ -520,15 +670,162 @@ export class Chunks {
       glow = GLOW;
       biome = NO_BIOME;
     } else if (count(ATTR_WATER) >= 2) {
-      const frozen = b0 === this.snowBiome;
+      const frozen = !this.liquid(attrs[0]);
+      if (!frozen && this.waterMaterial) {
+        this.waterPositions.push(...p[0], ...p[1], ...p[2]);
+        for (const q of k) {
+          this.waterShore.push(shore[q * 2], shore[q * 2 + 1]);
+        }
+        return;
+      }
       rgb = frozen ? this.ice : this.water;
       biome = frozen ? biome : NO_BIOME;
     } else if (this.paintRoads && count(ATTR_ROAD) >= 2) {
       rgb = this.road;
     } else {
       rgb = this.colors[biome];
+      plain = 0;
     }
+    this.pushFacet(
+      positions,
+      colors,
+      p[0],
+      p[1],
+      p[2],
+      rgb,
+      biome,
+      plain,
+      0,
+      glow,
+      i,
+      j
+    );
+  }
+
+  /**
+   * A facet on a shore (1 or 2 water points), cut along the waterline: the water part
+   * flat at its surface, the land part down to it (a low bank by a river or lake stays
+   * natural ground: no rock on its steep cut)
+   */
+  /** The chunk being built: its points' smooth shore (Island.pointShore) */
+  private shoreGrid = new Float32Array(0);
+
+  /** Where to cut a facet's edge from its water point to its land point (k: indices) */
+  private cutter(k: number[]): CutAt {
+    const ss = this.shoreGrid;
+    return (w, l) => cutShare(ss[k[w]], ss[k[l]]);
+  }
+
+  private pushShore(
+    positions: number[],
+    colors: number[],
+    p: Xyz[],
+    attrs: number[],
+    wet: boolean[],
+    i: number,
+    j: number,
+    k: number[],
+    shore: Float32Array
+  ) {
+    const w = wet.indexOf(true);
+    const waterBiome = attrs[w] & ATTR_BIOME;
+    const frozen = !this.liquid(attrs[w]);
+    const land = attrs.filter((_, n) => !wet[n]);
+    const every = (flag: number) => land.every((t) => t & flag);
+    let top = -Infinity;
+    let surface = -Infinity;
+    for (let n = 0; n < 3; n++) {
+      if (wet[n]) {
+        surface = Math.max(surface, p[n][2]);
+      } else {
+        top = Math.max(top, p[n][2]);
+      }
+    }
+    let biome = land[0] & ATTR_BIOME;
+    let rgb: Rgb;
+    let plain = 1;
+    let glow = 0;
+    if (every(ATTR_BRIDGE)) {
+      rgb = this.bridge;
+    } else if (every(ATTR_LAVA)) {
+      rgb = this.lava;
+      glow = GLOW;
+      biome = NO_BIOME;
+    } else if (this.paintRoads && every(ATTR_ROAD)) {
+      rgb = this.road;
+    } else {
+      rgb = this.colors[biome];
+      plain = 0;
+    }
+    const bank =
+      plain === 0 && waterBiome !== 0 && !frozen && top - surface < BANK_CLIFF
+        ? 1
+        : 0;
+    const xyz = (v: ShoreVertex): Xyz => [v.x, v.y, v.z];
+    clipShore(
+      p,
+      wet,
+      (a, b, c) => {
+        if (frozen || !this.waterMaterial) {
+          this.pushFacet(
+            positions,
+            colors,
+            xyz(a),
+            xyz(b),
+            xyz(c),
+            frozen ? this.ice : this.water,
+            frozen ? waterBiome : NO_BIOME,
+            1,
+            0,
+            0,
+            i,
+            j
+          );
+          return;
+        }
+        for (const v of [a, b, c]) {
+          const q = k[v.from] * 2;
+          this.waterPositions.push(v.x, v.y, v.z);
+          this.waterShore.push(v.line ? 0 : shore[q], shore[q + 1]);
+        }
+      },
+      (a, b, c) =>
+        this.pushFacet(
+          positions,
+          colors,
+          xyz(a),
+          xyz(b),
+          xyz(c),
+          rgb,
+          biome,
+          plain,
+          bank,
+          glow,
+          i,
+          j
+        ),
+      this.cutter(k)
+    );
+  }
+
+  /** A ground facet, lit by the sun */
+  private pushFacet(
+    positions: number[],
+    colors: number[],
+    p0: Xyz,
+    p1: Xyz,
+    p2: Xyz,
+    rgb: Rgb,
+    biome: number,
+    plain: number,
+    bank: number,
+    glow: number,
+    i: number,
+    j: number
+  ) {
     this.vertexBiomes.push(biome, biome, biome);
+    this.vertexPlain.push(plain, plain, plain);
+    this.vertexBank.push(bank, bank, bank);
     // (a little random per facet, always the same: the faces show; the hub's light
     // shades them by the hour)
     const jitter = (Chunks.hash(i, j, p0[1] - p2[1]) - 0.5) * 0.06;
@@ -540,7 +837,10 @@ export class Chunks {
     colors.push(r, g, b, r, g, b, r, g, b);
   }
 
-  /** Walls hanging under the 4 edges: no sky seen between two levels of detail */
+  /**
+   * Walls hanging under the 4 edges: no sky seen between two levels of detail (water
+   * under a river's or lake's edge, cut at the waterline on a shore)
+   */
   private skirts(
     positions: number[],
     colors: number[],
@@ -548,7 +848,8 @@ export class Chunks {
     as: Uint8Array,
     side: number,
     span: number,
-    len: number
+    len: number,
+    shore: Float32Array
   ) {
     const edges: [number, number, number, number][] = [];
     for (let k = 0; k < span; k++) {
@@ -559,52 +860,86 @@ export class Chunks {
         [span, k, span, k + 1]
       );
     }
+    const at = (p: number): [number, number] => [
+      shore[p * 2],
+      shore[p * 2 + 1],
+    ];
     for (const [a0, b0, a1, b1] of edges) {
       const p0 = b0 * side + a0;
       const p1 = b1 * side + a1;
-      if (
-        as[p0] & ATTR_WATER &&
-        as[p1] & ATTR_WATER &&
-        hs[p0] <= 0 &&
-        hs[p1] <= 0
-      ) {
+      const w0 = (as[p0] & ATTR_WATER) !== 0;
+      const w1 = (as[p1] & ATTR_WATER) !== 0;
+      // (the open sea: the waves' grid and the plane)
+      if (w0 && w1 && hs[p0] <= 0 && hs[p1] <= 0) {
         continue;
       }
-      const x0 = a0 * len;
-      const y0 = -b0 * len;
-      const x1 = a1 * len;
-      const y1 = -b1 * len;
-      const rgb = this.colors[as[p0] & ATTR_BIOME];
-      const biome = as[p0] & ATTR_WATER ? NO_BIOME : as[p0] & ATTR_BIOME;
-      for (let v = 0; v < 6; v++) {
-        this.vertexBiomes.push(biome);
+      const top0: Xyz = [a0 * len, -b0 * len, hs[p0]];
+      const top1: Xyz = [a1 * len, -b1 * len, hs[p1]];
+      if (w0 === w1) {
+        this.skirt(positions, colors, top0, top1, as[p0], at(p0), at(p1));
+        continue;
       }
-      const r = rgb[0] * 0.75;
-      const g = rgb[1] * 0.75;
-      const b = rgb[2] * 0.75;
-      positions.push(
-        x0,
-        y0,
-        hs[p0],
-        x1,
-        y1,
-        hs[p1],
-        x1,
-        y1,
-        hs[p1] - SKIRT,
-        x0,
-        y0,
-        hs[p0],
-        x1,
-        y1,
-        hs[p1] - SKIRT,
-        x0,
-        y0,
-        hs[p0] - SKIRT
-      );
-      for (let v = 0; v < 6; v++) {
-        colors.push(r, g, b);
+      // A shore on the edge: the land's wall up to the waterline, the water's beyond
+      const [pw, pl, tw, tl] = w0 ? [p0, p1, top0, top1] : [p1, p0, top1, top0];
+      // (as the facets cut this edge)
+      const t = cutShare(this.shoreGrid[pw], this.shoreGrid[pl]);
+      const cut: Xyz = [
+        tw[0] + (tl[0] - tw[0]) * t,
+        tw[1] + (tl[1] - tw[1]) * t,
+        hs[pw],
+      ];
+      this.skirt(positions, colors, cut, tl, as[pl], [0, 0], [0, 0]);
+      this.skirt(positions, colors, tw, cut, as[pw], at(pw), [
+        0,
+        shore[pw * 2 + 1],
+      ]);
+    }
+  }
+
+  /** A wall under a segment (its top points), as what it hangs from: water, ice, ground */
+  private skirt(
+    positions: number[],
+    colors: number[],
+    t0: Xyz,
+    t1: Xyz,
+    attr: number,
+    shore0: [number, number],
+    shore1: [number, number]
+  ) {
+    const quad = [
+      ...t0,
+      ...t1,
+      t1[0],
+      t1[1],
+      t1[2] - SKIRT,
+      ...t0,
+      t1[0],
+      t1[1],
+      t1[2] - SKIRT,
+      t0[0],
+      t0[1],
+      t0[2] - SKIRT,
+    ];
+    const biome = attr & ATTR_BIOME;
+    const water = (attr & ATTR_WATER) !== 0;
+    if (water && this.liquid(attr)) {
+      // (the sea: its grid and plane are below)
+      if (biome === 0 || !this.waterMaterial) {
+        return;
       }
+      this.waterPositions.push(...quad);
+      for (const s of [shore0, shore1, shore1, shore0, shore1, shore0]) {
+        this.waterShore.push(s[0], s[1]);
+      }
+      return;
+    }
+    const rgb = water ? this.ice : this.colors[biome];
+    positions.push(...quad);
+    for (let v = 0; v < 6; v++) {
+      this.vertexBiomes.push(biome);
+      this.vertexPlain.push(water ? 1 : 0);
+      this.vertexBank.push(0);
+      colors.push(rgb[0] * 0.75, rgb[1] * 0.75, rgb[2] * 0.75);
     }
   }
 

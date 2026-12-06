@@ -42,6 +42,13 @@ const WET_UP = 25;
 const WET_DOWN = 60;
 const COVER_UP = 60;
 const COVER_DOWN = 120;
+/**
+ * The sand always blowing low over some grounds, whatever the weather (the particles
+ * scale it with the wind): biome id -> drift
+ */
+const BIOME_DRIFT: Record<string, number> = { desert: 0.8, beach: 0.15 };
+/** The spores always in the air of a biome (the glowing mushroom forest) */
+const BIOME_SPORES: Record<string, number> = { mushroom: 0.75 };
 
 export interface BiomeWeatherNow {
   /** The weather of the slot, the next one, and how far the fade to it is (0..1) */
@@ -153,8 +160,12 @@ export class HubWeatherState {
   private readonly target = cloneParams(BASE_WEATHER);
   private readonly sum = cloneParams(BASE_WEATHER);
   private started = false;
+  private readonly drift: number[];
+  private readonly spores: number[];
 
   constructor(biomes: readonly string[], seed = 1) {
+    this.drift = biomes.map((id) => BIOME_DRIFT[id] ?? 0);
+    this.spores = biomes.map((id) => BIOME_SPORES[id] ?? 0);
     this.schedule = new HubWeatherSchedule(biomes, seed);
     this.biomeParams = biomes.map(() => cloneParams(BASE_WEATHER));
     this.biomeNow = biomes.map((_, index) => this.schedule.at(index, 0));
@@ -173,6 +184,10 @@ export class HubWeatherState {
         now.next.params,
         now.fade
       );
+      const params = this.biomeParams[b];
+      // (a sandstorm blows the ground's sand too)
+      params.drift = Math.max(params.drift, this.drift[b], params.sand * 0.8);
+      params.spores = Math.max(params.spores, this.spores[b]);
     }
 
     // Around the kart: the nearby biomes' weathers, weighted

@@ -1,20 +1,4 @@
 <div class="app-container">
-  <button
-    class="btn-fullscreen"
-    type="button"
-    title="Plein écran"
-    (click)="toggleFullscreen()"
-  >
-    @if (deviceFullscreenEnabled()) {
-      <img
-        src="assets/img/ui/icon-fullscreen-exit.svg"
-        alt="Quitter le plein écran"
-      />
-    } @else {
-      <img src="assets/img/ui/icon-fullscreen.svg" alt="Plein écran" />
-    }
-  </button>
-
   <main class="app-content">
     <router-outlet></router-outlet>
   </main>

@@ -30,7 +30,8 @@ def main():
         for rx in range(info["regionCols"]):
             raw = open(os.path.join(base, "r%d-%d.bin" % (rx, ry)), "rb").read()
             h = np.frombuffer(raw[:side * side * 2], dtype="<i2").reshape(side, side)
-            a = np.frombuffer(raw[side * side * 2:], dtype=np.uint8).reshape(side, side)
+            a = np.frombuffer(raw[side * side * 2:side * side * 3],
+                              dtype=np.uint8).reshape(side, side)
             i0, j0 = rx * size, ry * size
             w = min(size, cols - i0)
             hh = min(size, rows - j0)

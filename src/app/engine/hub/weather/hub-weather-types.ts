@@ -43,6 +43,8 @@ export interface HubWeatherParams {
   snow: number;
   /** Blown sand (sandstorm) */
   sand: number;
+  /** Sand blown low over the ground, in streaks (the desert's, more with the wind) */
+  drift: number;
   /** Grey ash flakes */
   ash: number;
   /** Autumn leaves */
@@ -132,6 +134,7 @@ export const BASE_WEATHER: Readonly<HubWeatherParams> = {
   sunRain: 0,
   snow: 0,
   sand: 0,
+  drift: 0,
   ash: 0,
   leaves: 0,
   petals: 0,

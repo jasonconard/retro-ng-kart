@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
-import { FullscreenService } from "./shared/services/fullscreen.service";
 import { SettingsService } from "./shared/services/settings.service";
 import { MenuMusicService } from "./shared/services/menu-music.service";
 import { MenuSfxService } from "./shared/services/menu-sfx.service";
@@ -13,9 +12,6 @@ import { MenuSfxService } from "./shared/services/menu-sfx.service";
   imports: [RouterOutlet],
 })
 export class AppComponent {
-  private readonly fullscreen = inject(FullscreenService);
-  public readonly deviceFullscreenEnabled = this.fullscreen.enabled;
-
   constructor() {
     // The settings applied from the start (the sound's volumes)
     inject(SettingsService);
@@ -23,9 +19,5 @@ export class AppComponent {
     inject(MenuMusicService);
     // The menus' sound effects (cursor, confirm, back)
     inject(MenuSfxService);
-  }
-
-  toggleFullscreen() {
-    this.fullscreen.toggle();
   }
 }

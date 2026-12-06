@@ -57,6 +57,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+.weather,
+.wind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.weather-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.wind-arrow {
+  width: 18px;
+  height: 18px;
+  fill: #fff;
+  stroke: rgba(10, 6, 20, 0.6);
+  stroke-width: 1;
+  transition: transform 0.2s linear;
+}
+
+.wind-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+
+  i {
+    width: 3px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.25);
+
+    @for $k from 1 through 5 {
+      &:nth-child(#{$k}) {
+        height: 3px + $k * 2px;
+      }
+    }
+
+    &.on {
+      background: #8fe3ff;
+    }
+  }
+}
+
 .fps {
   padding: 6px 10px;
   border-radius: 8px;

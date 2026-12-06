@@ -1076,6 +1076,15 @@ export const BIOME_WEATHERS: Record<
     ["acid-rain", "R"],
     ["fireworks", "R"],
   ],
+  mushroom: [
+    ["spores", "C"],
+    ["fireflies", "C"],
+    ["morning-mist", "U"],
+    ["fog", "U"],
+    ["drizzle", "U"],
+    ["starry-night", "U"],
+    ["aurora", "R"],
+  ],
   wasteland: [
     ["mars", "C"],
     ["electric", "U"],
