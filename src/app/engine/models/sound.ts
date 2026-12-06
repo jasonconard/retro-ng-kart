@@ -8,6 +8,8 @@ export enum SoundKey {
   stageMusic,
   stageFailed,
   stageSuccess,
+  /** The menus' music (title screen, choices, settings) */
+  menuMusic,
 }
 
 export interface Sound {

@@ -17,7 +17,15 @@ describe("AppComponent", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         // (no Web Audio in the tests)
-        { provide: AudioService, useValue: { setVolumes: () => {} } },
+        {
+          provide: AudioService,
+          useValue: {
+            setVolumes: () => {},
+            setSound: () => {},
+            playSound: () => {},
+            stopSound: () => {},
+          },
+        },
       ],
     }).compileComponents();
 

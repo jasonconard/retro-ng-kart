@@ -43,6 +43,26 @@ export class AudioService {
     this.initSound(SoundKey.stageSuccess);
     this.initSound(SoundKey.drift);
     this.initSound(SoundKey.engine);
+    this.unlockOnGesture();
+  }
+
+  /**
+   * The browser keeps the audio context suspended until the player touches the page
+   * (no music on the title screen before): resumed at the first gesture.
+   */
+  private unlockOnGesture() {
+    if (typeof document === "undefined") {
+      return;
+    }
+    const events = ["pointerdown", "keydown", "touchend"];
+    const unlock = () => {
+      const ctx = this.audioListener?.context;
+      if (ctx && ctx.state !== "running") {
+        ctx.resume().catch(() => {});
+      }
+      events.forEach((e) => document.removeEventListener(e, unlock, true));
+    };
+    events.forEach((e) => document.addEventListener(e, unlock, true));
   }
 
   initSound(soundKey: SoundKey) {
@@ -179,6 +199,7 @@ export class AudioService {
       SoundKey.stageMusic,
       SoundKey.stageSuccess,
       SoundKey.stageFailed,
+      SoundKey.menuMusic,
     ].includes(soundKey);
   }
 

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 import { FullscreenService } from "./shared/services/fullscreen.service";
 import { SettingsService } from "./shared/services/settings.service";
+import { MenuMusicService } from "./shared/services/menu-music.service";
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,6 +18,8 @@ export class AppComponent {
   constructor() {
     // The settings applied from the start (the sound's volumes)
     inject(SettingsService);
+    // The menus' music, following the screens
+    inject(MenuMusicService);
   }
 
   toggleFullscreen() {

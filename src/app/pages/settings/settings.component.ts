@@ -15,6 +15,7 @@ import {
   SettingsService,
 } from "../../shared/services/settings.service";
 import { FullscreenService } from "../../shared/services/fullscreen.service";
+import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { AudioService } from "../../engine/services/audio.service";
 import { SoundKey } from "../../engine/models/sound";
 import { ProgressService } from "../../menu/progress.service";
@@ -261,6 +262,7 @@ export class SettingsComponent implements OnDestroy {
   private audio = inject(AudioService);
   private progress = inject(ProgressService);
   private cups = inject(CupProgressService);
+  private menuMusic = inject(MenuMusicService);
 
   readonly sections = SECTIONS;
   readonly keyMap = KEY_MAP;
@@ -415,6 +417,8 @@ export class SettingsComponent implements OnDestroy {
       this.stopMusic();
       return;
     }
+    // (the race music alone, the menu one back after)
+    this.menuMusic.pause(true);
     this.audio.setSound(SoundKey.stageMusic, {
       url: MUSIC_PREVIEW,
       volume: 0.5,
@@ -428,6 +432,7 @@ export class SettingsComponent implements OnDestroy {
     if (this.musicPlaying()) {
       this.audio.stopSound(SoundKey.stageMusic);
       this.musicPlaying.set(false);
+      this.menuMusic.pause(false);
     }
   }
 
