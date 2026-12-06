@@ -118,6 +118,39 @@ before the plants, flowers and small things are placed: none in the fields. Type
 haystack, livestock (solid), croprow (`hub-props.ts`, tinted per instance like the
 small things; solids in `island.ts`).
 
+## The village's gardens and footpaths (`gardens.py`)
+
+Once the farms are placed, `place_buildings` calls `place_gardens` (its own random
+numbers, SEED + 2017: the other props keep their places) with the village's and the
+hamlet's houses (`house`, `house2`, `cottage`; not the city's nor the farmhouses, which
+have theirs). In each house's frame (u along its front, v behind it; its front at the
+model's +y, the door at v = -half depth):
+
+- a garden behind it (the house's width plus a little, BACK_DEPTH deep), else beside it
+  (SIDE_WIDTH wide, either side): free cells only (meadow, forest or beach, not taken by
+  another building, not a farm's yard or field, GARDEN_ROAD px from a road, its ground
+  rising GARDEN_SLOPE px at most across it). Closed by a `hedge` (HEDGE_SHARE; a trimmed
+  section 16 long, stretched along the sides like the fence) or the circuits' `fence`
+  (sections of about SECTION_PX px), the house's wall closing the side along it, a
+  one-section gate at the front of a garden beside the house. Inside: a vegetable patch
+  on one half (dark soil rows painted, `croprow`s on them, PATCH_ROW px apart), a fruit
+  tree on the other, and in GARDEN_PROP_SHARE of them a swing, a bench or a clothesline
+  (`gardenprop`: one model whose parts are shown by the 6th number's bits, as the
+  chalets' PARTS: 1 swing, 2 bench, 4 clothesline, 8 fruit tree);
+- a footpath from the door: PATH_OUT px straight out, then to the nearest road point
+  (stopping at its edge, ROAD_EDGE px from its centreline) or to the village square's
+  edge (VILLAGE_SQUARE px from its centre), whichever is nearer, PATH_MAX px at most,
+  never back across the house nor over another building, garden, yard or the water.
+  Flagstones (grey stones, grass between) or gravel (beige), PATH_WIDTH px wide.
+
+The paths and the patches are one ground decal (`paths-0.png`, after the fields' in
+`island.json` `decals`: the 6th of MAX_DECALS; 2048 texels over ~4400 px, ~2 px a
+texel; transparent elsewhere), marked `bare` (no wild grass on them: `hub-decals.ts`
+keeps a bare decal's alpha at a texel every 4 px, 1024 a side at most). The gardens'
+and the paths' cells are marked in `taken` with the farms' yards, before the plants,
+flowers and small things. The terrain is unchanged. Types: hedge, gardenprop
+(`hub-props.ts`; solids in `island.ts`: the hedge's section, the props' posts).
+
 ## The desert's oases, statues and camps (`desert_sites.py`)
 
 `place_props` calls `place_desert_sites` right after the ruins (its own random numbers,
@@ -400,7 +433,7 @@ Its ground's texture: `decal_image` writes `circuit-<id>.png` (the circuit's map
 turned, its faces' baked light divided out, the props' blob shadows kept, water and
 lava transparent) and `island.json` `decals` ([{image, x, y, size, fade}] px): the
 engine paints it over the ground, the road ribbons and the far island in its square
-(`hub-decals.ts`, at most 6 with the farms' fields: only those present are compiled
+(`hub-decals.ts`, at most 6 with the farms' fields and the village's paths: only those present are compiled
 into the ground's shader, each a square test and a texture read inside it), fading over
 `fade` px at its sides.
 

@@ -15,10 +15,11 @@ import { IslandDecal } from "./island";
  * map, its baked light taken out, turned as the circuit): over the ground, the road
  * ribbons and the far island, in its square, fading into the island's ground at its
  * sides. Its water and lava are transparent (the island draws them). The farms' fields
- * too (tools/hub/farms.py: their crops' rows, transparent outside the plots). The hub's
- * light, weather (wet, snow, sand) and grass go on top, but no wild grass grows on a
- * `bare` decal (the fields: hubDecalBare reads its alpha, kept on the CPU at MASK_TEXELS
- * a side at most, for hub-grass.ts).
+ * too (tools/hub/farms.py: their crops' rows, transparent outside the plots), and the
+ * village's footpaths and vegetable patches (tools/hub/gardens.py). The hub's light,
+ * weather (wet, snow, sand) and grass go on top, but no wild grass grows on a `bare`
+ * decal (the fields, the paths: hubDecalBare reads its alpha, kept on the CPU at
+ * MASK_PX map px a texel, MASK_TEXELS a side at most, for hub-grass.ts).
  */
 
 /**
@@ -26,7 +27,8 @@ import { IslandDecal } from "./island";
  * each a square test, its texture read inside it only). The ground's fragment shader
  * reads 2 other textures (uHubGroundNoise, uGlowMap; its materials have no map): at
  * most 8 texture units with 6 decals, within the 16 every WebGL 2 device has (and
- * the 8 of the oldest phones). The island has 5: its 3 circuits, its 2 fields' groups.
+ * the 8 of the oldest phones). The island has 6: its 3 circuits, its 2 fields' groups, its
+ * village's paths.
  */
 const MAX_DECALS = 6;
 
@@ -45,8 +47,13 @@ export const HUB_DECALS = {
 
 let count = 0;
 
-/** A bare decal's alpha on the CPU: at most this many texels a side */
-const MASK_TEXELS = 512;
+/**
+ * A bare decal's alpha on the CPU: a texel every MASK_PX map px (the paths are ~13 px
+ * wide), at least MASK_MIN, at most MASK_TEXELS a side (its image's at most)
+ */
+const MASK_PX = 4;
+const MASK_MIN = 512;
+const MASK_TEXELS = 1024;
 
 interface DecalMask {
   x: number;
@@ -68,7 +75,14 @@ function readMask(
   if (typeof document === "undefined") {
     return;
   }
-  const res = Math.max(1, Math.min(MASK_TEXELS, image.width));
+  const res = Math.max(
+    1,
+    Math.min(
+      image.width,
+      MASK_TEXELS,
+      Math.max(MASK_MIN, Math.ceil(decal.size / MASK_PX))
+    )
+  );
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = res;
   const context = canvas.getContext("2d", { willReadFrequently: true });
