@@ -247,6 +247,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the red canyon's natural arches: their two legs; its fairy chimneys)
   stonearch: [6, 5, 25],
   hoodoo: 6.5,
+  // (Cratère's cover: its crates and barrels)
+  crate: [5.7, 5.7],
+  barrel: 4.2,
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

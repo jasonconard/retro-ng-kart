@@ -169,7 +169,7 @@ SITES = [
     # (on its circuit's start: the circuit is laid into the island, circuits.py)
     ("volcano-jungle", "Jungle Volcanique", None, None),
     ("lava-works", "Lava Works", 0.875, 0.36),
-    ("crater-arena", "Cratère", 0.56, 0.72),
+    ("crater-arena", "Cratère", None, None),
     ("alien-ship", "Vaisseau alien", *ALIEN_PAD),
     ("illusions", "Route des illusions", 0.62, 0.85),
     ("toxic-lab", "Labo Toxique", 0.41, 0.87),
@@ -186,6 +186,9 @@ def _circuit_sites():
 
 
 _circuit_sites()
+
+# The desert's crossroads east of Cratère (the arena laid into the island west of it)
+CRATER_JUNCTION = (0.56, 0.72)
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
@@ -204,8 +207,8 @@ ROADS = [
      (0.84, 0.40), "lava-works"],
     # South-east: the desert, the space centre
     # (skirting the alien crater: on from its junction below)
-    [(0.56, 0.52), (0.56, 0.62), "crater-arena", ALIEN_JUNCTION],
-    ["crater-arena", (0.58, 0.80), "illusions"],
+    [(0.56, 0.52), (0.56, 0.62), CRATER_JUNCTION, ALIEN_JUNCTION],
+    [CRATER_JUNCTION, (0.58, 0.80), "illusions"],
     ["toxic-lab", (0.50, 0.83), "illusions"],
     # A trail through the glowing mushroom forest
     # (from the Forêt Potage's road west of the river: a road starting on the water
@@ -217,6 +220,9 @@ TRAIL_ROAD = len(ROADS) - 1  # (the mushroom trail: its bridges of wood)
 ROADS += [
     [ALIEN_JUNCTION, (0.76, 0.76), "orbital-station"],
     ["alien-ship", ALIEN_JUNCTION],
+    # (into Cratère's bowl through the gate in its rim: its start, circuits.py; last,
+    # the other roads keep their meanders' seeds)
+    ["crater-arena", CRATER_JUNCTION],
 ]
 
 # ---------------------------------------------------------------------------
@@ -757,7 +763,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the salt flat and the red canyon, desert_biomes.py)
               "stonearch", "hoodoo",
               # (the wildlife, moved in the shader: fauna.py)
-              "birds", "butterflies", "fish", "crabs"]
+              "birds", "butterflies", "fish", "crabs",
+              # (Cratère's cover, circuits.py)
+              "crate", "barrel"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),

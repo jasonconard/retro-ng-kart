@@ -192,6 +192,11 @@ def shade_of(heights):
     return 0.52 + 0.6 * np.clip(light, 0, 1)
 
 
+def baked_light(t):
+    """The light painted into the map (the hub's decal takes it out: tools/hub/circuits.py)"""
+    return shade_of(t["heights"])
+
+
 def cliffs(heights):
     """Where the ground is too steep to drive up: the cliffs' pixels"""
     gy, gx = np.gradient(heights)
