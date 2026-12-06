@@ -170,6 +170,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   colossus: [16, 20],
   colossushead: [28, 18],
   tent: [11, 7],
+  // (the coast's lighthouses, fishing huts and wrecks; the piers stand on the water)
+  lighthouse: 9.5,
+  fishhut: [10, 9],
+  wreck: [22, 7],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

@@ -103,6 +103,33 @@ const SPIN_VERTEX = /* glsl */ `
   gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
   // HUB_VERTEX`;
 
+/**
+ * The part turning about the model's upright axis (a lighthouse's beam): its vertices
+ * turned around z (model space), reaching out with the night (folded into the axis by
+ * day: nothing drawn)
+ */
+const SPIN_UPRIGHT_VERTEX = /* glsl */ `
+  #ifdef USE_INSTANCING
+    mat4 hubModel = modelMatrix * instanceMatrix;
+  #else
+    mat4 hubModel = modelMatrix;
+  #endif
+  vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float hubAngle = hubSpin * (uWindPhase * uSpinSpeed
+    + hubWindHash(floor(hubFoot.xy)) * 6.2831);
+  vec2 hubArm = transformed.xy * mix(1.0, uNight, hubSpin);
+  float hubCos = cos(hubAngle);
+  float hubSin = sin(hubAngle);
+  vec3 hubSpun = vec3(
+    hubArm.x * hubCos - hubArm.y * hubSin,
+    hubArm.x * hubSin + hubArm.y * hubCos,
+    transformed.z
+  );
+  vHubWorld = (hubModel * vec4(hubSpun, 1.0)).xyz;
+  vHubFacet = vHubWorld;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
+  // HUB_VERTEX`;
+
 const BARK = "#6b4a2b";
 const BARK_DARK = "#4e3520";
 const PINE = "#2f6b45";
@@ -204,6 +231,22 @@ const TENT = "#4e372b";
 const TENT_DARK = "#33241c";
 const TENT_STRIPE = "#c0563a";
 const TENT_LIGHT = "#e6d2a8";
+// The coast's lighthouses, fishing huts, piers and wrecks
+const LIGHTHOUSE_RED = "#c8322b";
+const LIGHTHOUSE_DARK = "#3a3f46";
+const LANTERN = "#fff1b8";
+const BEAM = "#fff6d2";
+const DRIFTWOOD = "#9c7b56";
+const DRIFTWOOD_DARK = "#6f5438";
+const SLATE = "#56636e";
+const SLATE_DARK = "#3e4852";
+const NET = "#cfc6a8";
+const BOAT_BLUE = "#3f6fa8";
+const BOAT_RED = "#b8402f";
+const WRECK = "#5e4632";
+const WRECK_DARK = "#3e2e21";
+const WRECK_LIGHT = "#7d6248";
+const RAG = "#d6ccb2";
 /**
  * The small things' colors per instance (a prop's 6th number: its index), multiplying
  * their model's (linear, 1: as built)
@@ -1165,6 +1208,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   colossus: (b) => colossus(b),
   colossushead: (b) => buriedGiant(b),
   tent: (b) => tent(b),
+  // ---- The coast's lighthouses, fishing villages and wrecks (coast_sites.py) ----
+  lighthouse: (b) => lighthouse(b),
+  fishhut: (b) => fishhut(b),
+  pier: (b) => pier(b),
+  wreck: (b) => wreck(b),
 };
 
 /**
@@ -1540,6 +1588,325 @@ function tent(b: LowPolyBuilder) {
   );
 }
 
+/**
+ * Radius 9.5, ~62 high: a lighthouse, its tower in white and red bands narrowing up, its
+ * door and windows facing +y, the gallery and its railing, the glowing lantern (its
+ * beam: SPINNING), a red cap
+ */
+function lighthouse(b: LowPolyBuilder) {
+  column(b, -3, 3, 9.5, 9, 8, STONE_GREY);
+  const [z0, z1, r0, r1] = [3, 46, 7.6, 5.4];
+  const radius = (z: number) => r0 + ((r1 - r0) * (z - z0)) / (z1 - z0);
+  const bands = 6;
+  for (let k = 0; k < bands; k++) {
+    const za = z0 + ((z1 - z0) * k) / bands;
+    const zb = z0 + ((z1 - z0) * (k + 1)) / bands;
+    column(b, za, zb, radius(za), radius(zb), 8, k % 2 ? LIGHTHOUSE_RED : TRIM);
+  }
+  // The door, two small windows up the tower (in the white bands)
+  const face = (z: number) => radius(z) * Math.cos(Math.PI / 8) + 0.2;
+  for (const [w, za, zb, color] of [
+    [1.8, 3, 9.5, WOOD_DARK],
+    [1, 19, 22.5, WINDOW_DARK],
+    [1, 33, 36.5, WINDOW_DARK],
+  ] as [number, number, number, string][]) {
+    quad(
+      b,
+      [-w, face(za), za],
+      [w, face(za), za],
+      [w, face(zb), zb],
+      [-w, face(zb), zb],
+      color
+    );
+  }
+  // The gallery, its railing
+  column(b, 46, 47.4, 7.4, 7.4, 8, LIGHTHOUSE_DARK);
+  const ring = (r: number, z: number): Vec[] =>
+    Array.from({ length: 8 }, (_, i) => {
+      const a = Math.PI / 2 + ((i + 0.5) / 8) * Math.PI * 2;
+      return [Math.cos(a) * r, Math.sin(a) * r, z];
+    });
+  const posts = ring(7, 47.4);
+  const tops = ring(7, 50.4);
+  for (let i = 0; i < 8; i++) {
+    b.prism(posts[i], tops[i], 0.25, 0.25, 3, LIGHTHOUSE_DARK);
+    b.prism(tops[i], tops[(i + 1) % 8], 0.2, 0.2, 3, LIGHTHOUSE_DARK);
+  }
+  // The lantern (glowing), its frame; the cap, its vane
+  column(b, 47.4, 54, 4.2, 4.2, 8, LANTERN, LANTERN, true);
+  for (const [x, y] of ring(4.35, 0)) {
+    b.prism([x, y, 47.4], [x, y, 54], 0.25, 0.25, 3, LIGHTHOUSE_DARK);
+  }
+  column(b, 54, 55, 5, 5, 8, LIGHTHOUSE_RED);
+  column(b, 55, 59.5, 5, 0.7, 8, LIGHTHOUSE_RED);
+  b.prism([0, 0, 59.5], [0, 0, 62.5], 0.35, 0.2, 4, LIGHTHOUSE_DARK);
+}
+
+/** A rowboat pulled up on the ground at (x, y), its bow toward +y */
+function rowboat(b: LowPolyBuilder, x: number, y: number, color: string) {
+  const g = 3.2;
+  const top: Vec[] = [
+    [x - 2.6, y - 6.5, g],
+    [x - 2.9, y + 2.5, g],
+    [x, y + 8, g + 0.6],
+    [x + 2.9, y + 2.5, g],
+    [x + 2.6, y - 6.5, g],
+  ];
+  const keel: Vec[] = [
+    [x - 1.1, y - 6, 0.3],
+    [x - 1.3, y + 2.5, 0.2],
+    [x, y + 7, 0.6],
+    [x + 1.3, y + 2.5, 0.2],
+    [x + 1.1, y - 6, 0.3],
+  ];
+  for (let i = 0; i < 4; i++) {
+    quad(b, keel[i], keel[i + 1], top[i + 1], top[i], color, false, true);
+  }
+  quad(b, keel[4], keel[0], top[0], top[4], BOAT_RED, false, true);
+  // Its floor, a seat, the oars across
+  quad(
+    b,
+    [x - 1.8, y - 5.6, 1.3],
+    [x + 1.8, y - 5.6, 1.3],
+    [x + 2, y + 2.5, 1.3],
+    [x - 2, y + 2.5, 1.3],
+    WOOD_LIGHT
+  );
+  b.box([x, y - 1, 1.3], 5.2, 1.4, 1.2, 0, WOOD);
+  b.prism([x - 3.4, y - 3, 3.5], [x + 3.4, y + 1, 3.5], 0.25, 0.25, 3, WOOD);
+}
+
+/**
+ * 10 × 9 (the hut), ~19 high: a fisherman's hut on stilts, weathered planks, a slate
+ * roof, its deck and a ladder down in front (+y), nets drying on a rack beside it (-x);
+ * its rowboat pulled up on the sand on the other side (+x)
+ */
+function fishhut(b: LowPolyBuilder) {
+  for (const x of [-8, 0, 8]) {
+    for (const y of [-7, 1, 8.5]) {
+      b.prism([x, y, -4], [x, y, 5], 0.6, 0.6, 4, WOOD_DARK);
+    }
+  }
+  b.box([0, 0.5, 5], 18, 18, 1.2, 0, WOOD);
+  // The hut (7 × 5.5, centred 2 back), its roof (the ridge along x), its gables
+  b.box([0, -2, 6.2], 14, 11, 8.3, 0, DRIFTWOOD);
+  roof(
+    b,
+    [
+      [-8.4, 13.6],
+      [-2, 19],
+      [4.4, 13.6],
+    ],
+    8.2,
+    SLATE
+  );
+  ends(
+    b,
+    [
+      [-7.5, 14.5],
+      [-2, 18.5],
+      [3.5, 14.5],
+    ],
+    7,
+    DRIFTWOOD
+  );
+  b.prism([-8.2, -2, 19], [8.2, -2, 19], 0.5, 0.5, 4, SLATE_DARK);
+  // The door, a window, the planks' seams
+  const front = 3.75;
+  quad(
+    b,
+    [-1.6, front, 6.2],
+    [1.6, front, 6.2],
+    [1.6, front, 12],
+    [-1.6, front, 12],
+    DRIFTWOOD_DARK
+  );
+  quad(
+    b,
+    [3, front, 9],
+    [5.6, front, 9],
+    [5.6, front, 11.6],
+    [3, front, 11.6],
+    WINDOW_DARK
+  );
+  for (const z of [8.4, 10.6, 12.8]) {
+    quad(
+      b,
+      [-7, front, z],
+      [-2.2, front, z],
+      [-2.2, front, z + 0.35],
+      [-7, front, z + 0.35],
+      DRIFTWOOD_DARK
+    );
+  }
+  // The ladder down from the deck
+  for (const x of [-1.2, 1.2]) {
+    b.prism([x, 9.4, 5.8], [x, 12.4, -1], 0.25, 0.25, 3, WOOD_DARK);
+  }
+  for (let k = 1; k < 4; k++) {
+    const t = k / 4;
+    b.prism(
+      [-1.2, 9.4 + 3 * t, 5.8 - 6.8 * t],
+      [1.2, 9.4 + 3 * t, 5.8 - 6.8 * t],
+      0.2,
+      0.2,
+      3,
+      WOOD
+    );
+  }
+  // The nets on their rack
+  for (const y of [-7, 4]) {
+    b.prism([-12, y, -1], [-12, y, 9], 0.35, 0.3, 4, WOOD_DARK);
+  }
+  b.prism([-12, -7, 8.6], [-12, 4, 8.6], 0.25, 0.25, 3, WOOD_DARK);
+  quad(
+    b,
+    [-12, -6.6, 8.4],
+    [-12, 3.6, 8.4],
+    [-12, 3, 3.5],
+    [-12, -6, 4.5],
+    NET,
+    false,
+    true
+  );
+  rowboat(b, 14.5, 1, BOAT_BLUE);
+}
+
+/**
+ * A pier's segment, 20 long (along y: the segments laid end to end), 9 wide: planks
+ * across on two stringers, a pile at each corner standing in the water
+ */
+function pier(b: LowPolyBuilder) {
+  const tints = [WOOD, WOOD_LIGHT, DRIFTWOOD];
+  for (let k = 0; k < 8; k++) {
+    b.box([0, -8.75 + k * 2.5, 2.6], 9, 2.3, 0.8, 0, tints[k % 3]);
+  }
+  for (const x of [-3, 3]) {
+    b.box([x, 0, 1.4], 1.2, 20, 1.2, 0, WOOD_DARK);
+  }
+  for (const x of [-4.6, 4.6]) {
+    for (const y of [-5, 5]) {
+      b.prism([x, y, -24], [x, y, 4.4], 0.75, 0.7, 5, WOOD_DARK);
+    }
+    b.box([x, 0, 0.4], 1, 10, 1, 0, WOOD_DARK);
+  }
+}
+
+/**
+ * 24 × 9, a wreck run aground: a hull heeled over toward -y, sunk to its bilge in the
+ * shallows, its planks broken open (the ribs showing), its deck broken, a broken mast,
+ * another fallen across into the water, a rag of sail
+ */
+function wreck(b: LowPolyBuilder) {
+  const roll = 0.45;
+  const [c, s] = [Math.cos(roll), Math.sin(roll)];
+  const lay = ([x, y, z]: Vec): Vec => [
+    x,
+    y * c - z * s,
+    y * s + z * c - 3 + x * 0.06,
+  ];
+  // The sections (x, width), each: keel, bilge, gunwale (half breadth, z)
+  const sections: [number, number][] = [
+    [-20, 0.75],
+    [-12, 0.95],
+    [-2, 1],
+    [8, 0.95],
+    [16, 0.7],
+  ];
+  const levels: [number, number][] = [
+    [0, -5],
+    [5.5, -2.5],
+    [6.5, 5],
+  ];
+  const point = (k: number, side: number, level: number): Vec => {
+    const [x, w] = sections[k];
+    const [y, z] = levels[level];
+    return lay([x, side * y * w, z]);
+  };
+  // (the planks torn away: the upper strake on the high side, amidships)
+  const torn = (k: number, side: number, level: number) =>
+    side > 0 && level === 1 && (k === 1 || k === 2);
+  for (let k = 0; k + 1 < sections.length; k++) {
+    for (const side of [-1, 1]) {
+      for (let level = 0; level < 2; level++) {
+        if (torn(k, side, level)) {
+          continue;
+        }
+        quad(
+          b,
+          point(k, side, level),
+          point(k + 1, side, level),
+          point(k + 1, side, level + 1),
+          point(k, side, level + 1),
+          level ? WRECK : WRECK_DARK,
+          false,
+          true
+        );
+      }
+    }
+  }
+  // The ribs where the planks are gone
+  for (const x of [-9, -5, 1, 5]) {
+    b.prism(lay([x, 5.4, -2.5]), lay([x, 6.4, 5]), 0.45, 0.45, 3, WRECK_LIGHT);
+  }
+  // The transom; the bow (its stem rising)
+  for (const side of [-1, 1]) {
+    for (let level = 0; level < 2; level++) {
+      b.tri(
+        lay([-20, 0, levels[level][1]]),
+        point(0, side, level),
+        point(0, side, level + 1),
+        WRECK_DARK,
+        true
+      );
+    }
+    b.tri(
+      lay([-20, 0, -5]),
+      lay([-20, 0, 5]),
+      point(0, side, 2),
+      WRECK_DARK,
+      true
+    );
+    quad(
+      b,
+      point(4, side, 0),
+      lay([22, 0, -4]),
+      lay([24, 0, 6.5]),
+      point(4, side, 2),
+      WRECK,
+      false,
+      true
+    );
+  }
+  // The deck, broken amidships
+  for (const [x0, x1] of [
+    [-19, -7],
+    [5, 15],
+  ]) {
+    quad(
+      b,
+      lay([x0, -5.6, 3.6]),
+      lay([x1, -5.6, 3.6]),
+      lay([x1, 5.6, 3.6]),
+      lay([x0, 5.6, 3.6]),
+      WRECK_LIGHT
+    );
+  }
+  // The broken mast, its rag of sail; the other mast fallen into the water
+  b.prism(lay([2, 0, 3.5]), lay([2, 0, 18]), 1, 0.7, 5, WRECK_DARK);
+  quad(
+    b,
+    lay([2, 0.8, 16]),
+    lay([2, 5.5, 14.5]),
+    lay([2, 4.5, 9]),
+    lay([2, 0.8, 10]),
+    RAG,
+    false,
+    true
+  );
+  b.prism(lay([-11, 0, 3.5]), [-22, -15, -1.5], 0.8, 0.6, 5, WRECK_DARK);
+}
+
 /** A small brown mushroom on the ground (x, y), `h` high */
 function smallMushroom(b: LowPolyBuilder, x: number, y: number, h: number) {
   b.prism([x, y, 0], [x, y, h], 0.22 * h, 0.18 * h, 4, MUSHROOM_STEM);
@@ -1835,7 +2202,8 @@ function column(
   r1: number,
   sides: number,
   color: string,
-  topColor = color
+  topColor = color,
+  bright = false
 ) {
   const ring = (z: number, r: number): Vec[] =>
     Array.from({ length: sides }, (_, i) => {
@@ -1846,10 +2214,10 @@ function column(
   const top = ring(z1, r1);
   for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides;
-    quad(b, bottom[i], bottom[j], top[j], top[i], color);
+    quad(b, bottom[i], bottom[j], top[j], top[i], color, bright);
   }
   for (let i = 1; i + 1 < sides; i++) {
-    b.tri(top[0], top[i], top[i + 1], topColor);
+    b.tri(top[0], top[i], top[i + 1], topColor, false, bright);
   }
 }
 
@@ -1973,14 +2341,15 @@ function house(
 }
 
 /**
- * The props with a part turning (the windmills' sails): that part's model, added after
- * the prop's own (its vertices marked `hubSpin` = 1), turned in the vertex shader around
- * a horizontal axis along the model's y, through x = 0, z = `height`: about one turn in
- * 7 s in a calm, faster in the wind, each instance at its own angle.
+ * The props with a part turning (the windmills' sails, the lighthouses' beams): that
+ * part's model, added after the prop's own (its vertices marked `hubSpin` = 1), turned
+ * in the vertex shader around a horizontal axis along the model's y, through x = 0,
+ * z = `height` (or, `upright`, around the model's z axis, reaching out at night only):
+ * about one turn in 7 s in a calm, faster in the wind, each instance at its own angle.
  */
 const SPINNING: Record<
   string,
-  { height: number; build: (b: LowPolyBuilder) => void }
+  { height: number; upright?: boolean; build: (b: LowPolyBuilder) => void }
 > = {
   windmill: {
     height: 30,
@@ -2015,6 +2384,18 @@ const SPINNING: Record<
           false,
           true
         );
+      }
+    },
+  },
+  lighthouse: {
+    height: 51,
+    upright: true,
+    /** Two beams from the lantern, opposite, widening (a cross of thin wedges) */
+    build: (b) => {
+      for (const side of [1, -1]) {
+        const tip = side * 72;
+        b.tri([0, 0, 51], [tip, -7, 51], [tip, 7, 51], BEAM, true, true);
+        b.tri([0, 0, 51], [tip, 0, 45], [tip, 0, 57], BEAM, true, true);
       }
     },
   },
@@ -2059,7 +2440,7 @@ function swayMaterial(
  * model's y, at `height`), by the wind's phase (turning faster in the wind, never
  * jumping), each instance at its own angle (from its foot's position)
  */
-function spinMaterial(height: number): MeshBasicMaterial {
+function spinMaterial(height: number, upright = false): MeshBasicMaterial {
   const uniforms = {
     uSpinHeight: { value: height },
     uSpinSpeed: { value: SPIN_SPEED },
@@ -2067,7 +2448,7 @@ function spinMaterial(height: number): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
-      key: "-spin",
+      key: upright ? "-spin-upright" : "-spin",
       patch: (shader) => {
         Object.assign(shader.uniforms, HUB_WIND, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -2077,9 +2458,13 @@ function spinMaterial(height: number): MeshBasicMaterial {
             attribute float hubSpin;
             uniform float uSpinHeight;
             uniform float uSpinSpeed;
+            uniform float uNight;
             void main() {`
           )
-          .replace("// HUB_VERTEX", SPIN_VERTEX);
+          .replace(
+            "// HUB_VERTEX",
+            upright ? SPIN_UPRIGHT_VERTEX : SPIN_VERTEX
+          );
       },
     }
   );
@@ -2209,7 +2594,7 @@ export class HubProps {
         this.tintMaterial ??= tintMaterial();
         material = this.tintMaterial;
       } else if (SPINNING[type]) {
-        material = spinMaterial(SPINNING[type].height);
+        material = spinMaterial(SPINNING[type].height, SPINNING[type].upright);
         this.spinMaterials.push(material);
       } else if (type === "waterfall") {
         this.waterfallMaterial ??= waterfallMaterial();
