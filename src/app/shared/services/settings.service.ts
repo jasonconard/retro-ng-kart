@@ -1,5 +1,6 @@
 import { Injectable, effect, inject, signal } from "@angular/core";
 import { AudioService } from "../../engine/services/audio.service";
+import { HUB_PROFILES, HubProfileChoice } from "../../engine/hub/hub-profile";
 
 const STORAGE_KEY = "retro-ng-kart.settings.v1";
 
@@ -24,6 +25,8 @@ export interface Settings {
   /** The view widens during a boost */
   speedEffect: boolean;
   weather: WeatherLevel;
+  /** The island's performance profile (auto: the device's) */
+  hubProfile: HubProfileChoice;
   /** Touch screens: the stick's side, the kart going on its own, the buttons */
   stickSide: "left" | "right";
   autoAccelerate: boolean;
@@ -44,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cameraShake: true,
   speedEffect: true,
   weather: "normal",
+  hubProfile: "auto",
   stickSide: "left",
   autoAccelerate: true,
   buttonSize: "medium",
@@ -165,6 +169,9 @@ export class SettingsService {
     );
     if (!(result.quality in QUALITY_PIXEL_RATIO)) {
       result.quality = DEFAULT_SETTINGS.quality;
+    }
+    if (result.hubProfile !== "auto" && !(result.hubProfile in HUB_PROFILES)) {
+      result.hubProfile = DEFAULT_SETTINGS.hubProfile;
     }
     if (!["normal", "light", "off"].includes(result.weather)) {
       result.weather = DEFAULT_SETTINGS.weather;

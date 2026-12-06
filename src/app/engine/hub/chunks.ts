@@ -31,7 +31,6 @@ export const CHUNK = 64;
 /** The skirts go down this far under a chunk's edges (map px) */
 const SKIRT = 60;
 /** Build at most this long per frame (ms), the nearest chunks first */
-const BUILD_BUDGET = 6;
 /**
  * The roads near the kart are smooth ribbons laid on the ground (their cells drawn as
  * the biome under them), far away the cells are painted: the levels of detail up to
@@ -98,7 +97,10 @@ export class Chunks {
     private readonly island: Island,
     private readonly parent: Object3D,
     /** Chunks drawn around the kart's one (by ring) */
-    private radius: number
+    private radius: number,
+    /** Rings of the finest detail, the building time per frame (ms): the profile */
+    private readonly fineRings = 1,
+    private readonly buildBudget = 6
   ) {
     const info = island.info;
     this.chunkCols = Math.ceil((info.cols - 1) / CHUNK);
@@ -125,14 +127,15 @@ export class Chunks {
   }
 
   /** The level of detail of a chunk this many rings away: its facets' size (cells) */
-  static stepAt(ring: number): number {
-    if (ring <= 1) {
+  stepAt(ring: number): number {
+    const fine = this.fineRings;
+    if (ring <= fine) {
       return 1;
     }
-    if (ring === 2) {
+    if (ring === fine + 1) {
       return 2;
     }
-    return ring <= 4 ? 4 : 8;
+    return ring <= fine + 3 ? 4 : 8;
   }
 
   /** Builds, rebuilds or drops the chunks around the kart (map px) */
@@ -166,12 +169,12 @@ export class Chunks {
     const start = performance.now();
     for (const { cx, cy, ring } of wanted) {
       const key = cy * 4096 + cx;
-      const step = Chunks.stepAt(ring);
+      const step = this.stepAt(ring);
       const current = this.chunks.get(key);
       if (current?.step === step) {
         continue;
       }
-      if (performance.now() - start > BUILD_BUDGET && current) {
+      if (performance.now() - start > this.buildBudget && current) {
         continue;
       }
       if (!this.regionReady(cx, cy)) {
@@ -183,7 +186,7 @@ export class Chunks {
       }
       this.parent.add(mesh);
       this.chunks.set(key, { cx, cy, step, mesh });
-      if (performance.now() - start > BUILD_BUDGET * 2) {
+      if (performance.now() - start > this.buildBudget * 2) {
         break;
       }
     }

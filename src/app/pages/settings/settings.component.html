@@ -187,9 +187,9 @@
           <footer class="about">
             <span class="eyebrow">À propos</span>
             <p>
-              Retro NG Kart · Angular et Three.js. Musiques « Pixel Speedster » et
-              « Lap of Leisure » générées avec Suno. Pilotes, objets et décors en pixel art :
-              PixelLab.
+              Retro NG Kart · Angular et Three.js. Musiques « Pixel Speedster »
+              et « Lap of Leisure » générées avec Suno. Pilotes, objets et
+              décors en pixel art : PixelLab.
             </p>
           </footer>
         } @else {
@@ -305,7 +305,12 @@
                     <b>Pixel Speedster</b>
                     <span>Générée avec Suno</span>
                   </span>
-                  <button class="pill" type="button" data-sfx="none" (click)="toggleMusic()">
+                  <button
+                    class="pill"
+                    type="button"
+                    data-sfx="none"
+                    (click)="toggleMusic()"
+                  >
                     <app-icon [name]="musicPlaying() ? 'pause' : 'play'" />
                     {{ musicPlaying() ? "Pause" : "Écouter" }}
                   </button>
@@ -317,7 +322,12 @@
                     <b>Tester les effets</b>
                     <span>Un dérapage</span>
                   </span>
-                  <button class="pill" type="button" data-sfx="none" (click)="testEffects()">
+                  <button
+                    class="pill"
+                    type="button"
+                    data-sfx="none"
+                    (click)="testEffects()"
+                  >
                     <app-icon name="play" />Écouter
                   </button>
                 </div>
@@ -371,7 +381,12 @@
           à exporter ta sauvegarde avant).
         </p>
         <div class="confirm-actions">
-          <button class="pill" type="button" data-sfx="back" (click)="confirming.set(null)">
+          <button
+            class="pill"
+            type="button"
+            data-sfx="back"
+            (click)="confirming.set(null)"
+          >
             Annuler
           </button>
           <button

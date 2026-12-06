@@ -20,7 +20,7 @@ import { litByHub } from "./hub-light";
  */
 
 /** Props drawn within this distance of the kart (map px) */
-const PROP_RANGE = 2600;
+const DEFAULT_RANGE = 2600;
 /** The instances are placed again when the kart has moved this far (map px) */
 const REPLACE_DISTANCE = 300;
 /** At most this many props of one type drawn */
@@ -130,7 +130,9 @@ export class HubProps {
 
   constructor(
     private readonly island: Island,
-    parent: Object3D
+    parent: Object3D,
+    /** Drawn within this distance (px): the profile */
+    private readonly range = DEFAULT_RANGE
   ) {
     this.meshes = island.info.propTypes.map((type) => {
       const geometry = HubProps.model(type);
@@ -180,15 +182,16 @@ export class HubProps {
     const island = this.island;
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
-    const range2 = PROP_RANGE * PROP_RANGE;
+    const range = this.range;
+    const range2 = range * range;
     for (
-      let ry = Math.floor((y - PROP_RANGE) / size);
-      ry <= Math.floor((y + PROP_RANGE) / size);
+      let ry = Math.floor((y - range) / size);
+      ry <= Math.floor((y + range) / size);
       ry++
     ) {
       for (
-        let rx = Math.floor((x - PROP_RANGE) / size);
-        rx <= Math.floor((x + PROP_RANGE) / size);
+        let rx = Math.floor((x - range) / size);
+        rx <= Math.floor((x + range) / size);
         rx++
       ) {
         const region = island.region(rx, ry);

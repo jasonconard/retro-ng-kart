@@ -1,0 +1,181 @@
+/**
+ * The hub's performance profiles: how much of the island is drawn and how finely, by
+ * device (phone, tablet, computer, ultra). "Auto" picks the device's one; the player
+ * may choose another (Affichage). On top of it the resolution adapts to the frame rate:
+ * lowered while the frames are late, raised back when they keep up.
+ */
+
+export type HubProfileId = "phone" | "tablet" | "desktop" | "ultra";
+export type HubProfileChoice = HubProfileId | "auto";
+
+export interface HubProfile {
+  id: HubProfileId;
+  /** French name (settings, HUD) */
+  name: string;
+  /** Chunks drawn around the kart's one (rings of 1024 px) */
+  viewRings: number;
+  /** Rings of the finest detail (1 cell facets): 0 = the kart's chunk only */
+  fineRings: number;
+  /** The chunks built per frame stop after this long (ms) */
+  buildBudget: number;
+  /** The props (trees, rocks...) drawn within this distance (px) */
+  propRange: number;
+  /** Share of each weather particle pool drawn */
+  particles: number;
+  /** The resolution (pixel ratio, at most the screen's): where it starts, its bounds */
+  pixelRatio: number;
+  minPixelRatio: number;
+  /** Frames drawn per second at most (0: as the screen refreshes) */
+  maxFps: number;
+}
+
+export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
+  phone: {
+    id: "phone",
+    name: "Téléphone",
+    viewRings: 2,
+    fineRings: 0,
+    buildBudget: 3,
+    propRange: 1700,
+    particles: 0.3,
+    pixelRatio: 1.25,
+    minPixelRatio: 0.6,
+    maxFps: 60,
+  },
+  tablet: {
+    id: "tablet",
+    name: "Tablette",
+    viewRings: 3,
+    fineRings: 1,
+    buildBudget: 4,
+    propRange: 2200,
+    particles: 0.55,
+    pixelRatio: 1.5,
+    minPixelRatio: 0.75,
+    maxFps: 60,
+  },
+  desktop: {
+    id: "desktop",
+    name: "Ordinateur",
+    viewRings: 3,
+    fineRings: 1,
+    buildBudget: 6,
+    propRange: 2600,
+    particles: 0.8,
+    pixelRatio: 1.5,
+    minPixelRatio: 0.85,
+    maxFps: 0,
+  },
+  ultra: {
+    id: "ultra",
+    name: "Ultra",
+    viewRings: 4,
+    fineRings: 2,
+    buildBudget: 8,
+    propRange: 3400,
+    particles: 1,
+    pixelRatio: 2,
+    minPixelRatio: 1,
+    maxFps: 0,
+  },
+};
+
+/** What the device tells about itself */
+export interface DeviceInfo {
+  touch: boolean;
+  /** The screen's smaller side (CSS px) */
+  screenSide: number;
+  /** navigator.platform, navigator.maxTouchPoints (an iPad says "MacIntel", 5) */
+  platform: string;
+  maxTouchPoints: number;
+}
+
+export function deviceInfo(): DeviceInfo {
+  return {
+    touch: "ontouchstart" in document.documentElement,
+    screenSide: Math.min(screen.width, screen.height),
+    platform: navigator.platform ?? "",
+    maxTouchPoints: navigator.maxTouchPoints ?? 0,
+  };
+}
+
+/** The device's profile: a phone (small touch screen), a tablet, a computer */
+export function detectProfile(device: DeviceInfo): HubProfileId {
+  const ipad = device.platform === "MacIntel" && device.maxTouchPoints > 1;
+  if (!device.touch && !ipad) {
+    return "desktop";
+  }
+  return device.screenSide < 600 ? "phone" : "tablet";
+}
+
+export function hubProfile(
+  choice: HubProfileChoice,
+  device = deviceInfo()
+): HubProfile {
+  return (
+    HUB_PROFILES[choice === "auto" ? detectProfile(device) : choice] ??
+    HUB_PROFILES.desktop
+  );
+}
+
+/** Checked this often (ms of frames) */
+const WINDOW = 2000;
+/** Below this many frames per second the resolution goes down, above it back up */
+const SLOW_FPS = 50;
+const FAST_FPS = 57;
+/** Fast windows in a row before going back up */
+const FAST_WINDOWS = 3;
+const DOWN = 0.85;
+const UP = 1.1;
+
+/**
+ * The resolution following the frame rate: each window of frames, down a step when too
+ * slow, up a step after a few fast ones (never above the start, never below the floor)
+ */
+export class AdaptiveResolution {
+  ratio: number;
+  private elapsed = 0;
+  private frames = 0;
+  private fast = 0;
+
+  constructor(
+    private readonly max: number,
+    private readonly min: number
+  ) {
+    this.ratio = max;
+  }
+
+  /** A frame took this long (ms): the new ratio when it changes, else null */
+  frame(delta: number): number | null {
+    // (a long pause: a hidden tab, a loading, not a slow frame)
+    if (delta > 250) {
+      return null;
+    }
+    this.elapsed += delta;
+    this.frames++;
+    if (this.elapsed < WINDOW) {
+      return null;
+    }
+    const fps = (this.frames * 1000) / this.elapsed;
+    this.elapsed = 0;
+    this.frames = 0;
+    let next = this.ratio;
+    if (fps < SLOW_FPS) {
+      this.fast = 0;
+      next = Math.max(this.min, this.ratio * DOWN);
+    } else if (fps >= FAST_FPS) {
+      this.fast++;
+      if (this.fast >= FAST_WINDOWS) {
+        this.fast = 0;
+        next = Math.min(this.max, this.ratio * UP);
+      }
+    } else {
+      this.fast = 0;
+    }
+    if (Math.abs(next - this.ratio) < 0.01) {
+      return null;
+    }
+    this.ratio = next;
+    return next;
+  }
+}

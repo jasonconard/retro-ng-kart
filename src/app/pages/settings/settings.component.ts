@@ -131,6 +131,20 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "hubProfile",
+      kind: "choice",
+      icon: "mountain",
+      name: "Profil de l'île",
+      sub: "Distance de vue, détails, résolution du mode Île",
+      options: [
+        { value: "auto", label: "Auto" },
+        { value: "phone", label: "Mobile" },
+        { value: "tablet", label: "Tablette" },
+        { value: "desktop", label: "PC" },
+        { value: "ultra", label: "Ultra" },
+      ],
+    },
+    {
       key: "retroPixels",
       kind: "toggle",
       icon: "grid-2x2",

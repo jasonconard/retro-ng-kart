@@ -17,7 +17,7 @@
       >
     }
     @if (showFps()) {
-      <span class="fps">{{ hub.hud().fps }} FPS</span>
+      <span class="fps">{{ hub.hud().fps }} FPS · {{ hub.hud().profile }}</span>
     }
     <button class="back" type="button" data-sfx="back" (click)="back()">
       Menu (Échap)

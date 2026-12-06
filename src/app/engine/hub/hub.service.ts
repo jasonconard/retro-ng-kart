@@ -36,7 +36,6 @@ import { ControlsType } from "../enums/controls";
 import { AudioService } from "../services/audio.service";
 import { normalizeAngle } from "../ai/ai-driver";
 import {
-  QUALITY_PIXEL_RATIO,
   RETRO_LINES,
   SettingsService,
 } from "../../shared/services/settings.service";
@@ -49,6 +48,12 @@ import { HubClockService } from "./hub-clock.service";
 import { setHubGround, setHubLight } from "./hub-light";
 import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
 import { HubWeatherState } from "./weather/hub-weather";
+import {
+  AdaptiveResolution,
+  HUB_PROFILES,
+  HubProfile,
+  hubProfile,
+} from "./hub-profile";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
 import { HubParticles } from "./weather/hub-particles";
 import {
@@ -74,8 +79,6 @@ const MAX_FRAME_DELTA = 250;
 const ISLAND = "assets/hub/island1/";
 
 const CAMERA_FOV = 100;
-/** Chunks drawn around the kart's one, by the quality chosen */
-const VIEW_RINGS = { low: 2, normal: 3, high: 4 } as const;
 /** The regions kept loaded around the kart (map px) */
 const REGIONS_AROUND = 5200;
 
@@ -83,8 +86,8 @@ const REGIONS_AROUND = 5200;
 const FAR_NEAR = 200;
 const FAR_VIEW = 42_000;
 /** The fog: the island fades into the horizon far away */
-/** The weather's particles drawn, by the quality chosen (share of each pool) */
-const PARTICLE_QUALITY = { low: 0.35, normal: 0.7, high: 1 } as const;
+/** The weather's particles with the light weather setting (share of the profile's) */
+const LIGHT_WEATHER = 0.35;
 /** The kart's shaking camera in an earthquake (px) */
 const QUAKE_SHAKE = 7;
 
@@ -112,6 +115,8 @@ export interface HubHud {
   site: IslandSite | null;
   biome: string;
   fps: number;
+  /** The profile and the resolution now ("Tablette ×1.2") */
+  profile: string;
   /** The island's hour ("07:30") */
   clock: string;
   /** The weather here ("Pluie"), its temperature (°C) */
@@ -135,6 +140,7 @@ export class HubService {
     site: null,
     biome: "",
     fps: 0,
+    profile: "",
     clock: "",
     weather: "",
     temperature: 0,
@@ -151,6 +157,8 @@ export class HubService {
   private sky: HubSky | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
+  private profile: HubProfile = HUB_PROFILES.desktop;
+  private resolution = new AdaptiveResolution(1, 1);
   private weather: HubWeatherState | null = null;
   private readonly events = new WeatherEvents();
   private particles: HubParticles | null = null;
@@ -188,6 +196,7 @@ export class HubService {
         return;
       }
       this.island = island;
+      this.applyProfile();
       this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
       this.farTerrain = await FarTerrain.load(ISLAND, island.info);
       const spawn = at
@@ -351,21 +360,29 @@ export class HubService {
     });
   }
 
-  private viewRings(): number {
-    return VIEW_RINGS[this.settings.value.quality] ?? VIEW_RINGS.normal;
-  }
-
+  /** The resolution: the retro one, else the profile's following the frame rate */
   private pixelRatio(): number {
-    const { quality, retroPixels } = this.settings.value;
-    if (retroPixels && this.container) {
+    if (this.settings.value.retroPixels && this.container) {
       return RETRO_LINES / Math.max(1, this.container.clientHeight);
     }
-    return Math.min(window.devicePixelRatio, QUALITY_PIXEL_RATIO[quality]);
+    return Math.min(window.devicePixelRatio, this.resolution.ratio);
+  }
+
+  /** The profile and the resolution following it (at the start) */
+  private applyProfile() {
+    const profile = hubProfile(this.settings.value.hubProfile);
+    this.profile = profile;
+    const max = Math.min(window.devicePixelRatio, profile.pixelRatio);
+    this.resolution = new AdaptiveResolution(
+      max,
+      Math.min(max, profile.minPixelRatio)
+    );
   }
 
   private buildScene(container: HTMLElement) {
     const island = this.island;
-    const rings = this.viewRings();
+    const profile = this.profile;
+    const rings = profile.viewRings;
     const chunkPx = 64 * island.info.cell;
     const far = (rings + 0.6) * chunkPx;
     this.hole = rings * chunkPx - 64;
@@ -400,12 +417,23 @@ export class HubService {
     camera.up.set(0, 0, 1);
     this.camera = camera;
 
-    this.chunks = new Chunks(island, scene, rings);
-    this.particles = new HubParticles(
-      PARTICLE_QUALITY[this.settings.value.quality] ?? PARTICLE_QUALITY.normal
+    this.chunks = new Chunks(
+      island,
+      scene,
+      rings,
+      profile.fineRings,
+      profile.buildBudget
     );
+    const weatherLevel = this.settings.value.weather;
+    let particles = profile.particles;
+    if (weatherLevel === "light") {
+      particles *= LIGHT_WEATHER;
+    } else if (weatherLevel === "off") {
+      particles = 0;
+    }
+    this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
-    this.props = new HubProps(island, scene);
+    this.props = new HubProps(island, scene, profile.propRange);
 
     // The sea: a plane under the island following the camera
     const sea = new Mesh(
@@ -442,8 +470,21 @@ export class HubService {
     if (!this.running || !this.player) {
       return;
     }
+    // (the profile's frame rate at most: the battery of the phones and tablets)
+    const maxFps = this.profile.maxFps;
+    if (maxFps > 0 && now - this.lastFrame < 1000 / maxFps - 2) {
+      this.animation = requestAnimationFrame(this.frame);
+      return;
+    }
     const delta = Math.min(now - this.lastFrame, MAX_FRAME_DELTA);
+    const raw = now - this.lastFrame;
     this.lastFrame = now;
+    if (!this.settings.value.retroPixels) {
+      const ratio = this.resolution.frame(raw);
+      if (ratio !== null) {
+        this.resize();
+      }
+    }
     if (delta > 0) {
       this.fps = this.fps * 0.95 + (1000 / delta) * 0.05;
     }
@@ -661,6 +702,7 @@ export class HubService {
         site: island.siteNear(x, y, SITE_RANGE),
         biome: island.biomeAt(x, y).name,
         fps: Math.round(this.fps),
+        profile: `${this.profile.name} ×${(this.renderer?.getPixelRatio() ?? 0).toFixed(2)}`,
         clock: formatHour(this.clock.hour()),
         weather: this.weatherName(),
         temperature: Math.round(
@@ -765,7 +807,7 @@ export class HubService {
       );
     }
     this.island.grip = local.grip;
-    if (this.events.shake > 0) {
+    if (this.events.shake > 0 && this.settings.value.cameraShake) {
       const shake = this.events.shake * QUAKE_SHAKE;
       camera.x += (Math.random() - 0.5) * shake;
       camera.y += (Math.random() - 0.5) * shake;
