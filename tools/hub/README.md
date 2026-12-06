@@ -280,6 +280,34 @@ colors: grey / sand / basalt / wet / pale stones, brown / autumn / wet / dry woo
 the engine draws these four within DETAIL_RANGE (0.45) of the profile's prop range.
 About 6 000 in all.
 
+## Wildlife (`fauna.py`)
+
+`place_props` calls `place_fauna` after the small things on the ground (its own random
+numbers, SEED + 2011: nothing else moves). Purely decorative: not solids, no AI, no
+physics. Four types, each model holding a group, moved entirely in its vertex shader
+(`hub-props.ts` FAUNA, `faunaMaterial`: each vertex carries `hubFauna` = its member in
+the group and a wing mark; the time is the wind's phase, a per-instance seed comes
+from the instance's position; no per-instance CPU update):
+- `birds`: a flock of 3 to 5 (the count drawn from the seed) circling the prop, its
+  centre, 60 to 90 model units high, radius 40 to 76, clockwise or not, one behind the
+  other, beating their wings with glides; over the forests, taiga, jungle, swamp and
+  cherry orchards (BIRD_BIOMES), the lakes (at least LAKE_REACH cells from the shore)
+  and the coast (gulls, within COAST_REACH cells of the sea's shore). Hue: gull, dark,
+  brown.
+- `butterflies`: a swarm of four fluttering in wandering loops a few units above the
+  meadows, cherry orchards and forests, more by the flowers (FLOWER_BOOST); five hues.
+- `fish`: two fish leaping in turn out of the lakes and calm rivers (unfrozen, at least
+  FISH_REACH cells from the land, the surface flatter than CALM_SLOPE): an arc every
+  ~9 s, nose up then down, a new heading each time; folded away (nothing drawn) the
+  rest of the time. Silver or golden.
+- `crabs`: on the beaches near the sea, a slow step sideways and back, the legs
+  scuttling while they move. Red, orange, sandy.
+Birds and butterflies fold away at night. All are drawn without weather (NO_BIOME:
+no snow on a flying bird) within FAUNA_RANGE (0.55) of the profile's prop range.
+`check_island.py` lets the birds and fish stand over the water (WET_OK) and the birds
+over the roads (ON_ROAD_OK). Today about 410: 109 flocks, 211 swarms, 60 fish pairs,
+31 crabs.
+
 ## Waterfalls and rapids (`waterfalls.py`)
 
 The rivers' surface comes down smoothly (blurred along them), so `place_falls` (called

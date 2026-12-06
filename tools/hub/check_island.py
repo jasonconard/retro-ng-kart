@@ -25,11 +25,12 @@ DECK_MAX = 60.0
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
+#: (and the birds flying above)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
-              "bridgestone", "bridgewood", "bridgedeck"}
+              "bridgestone", "bridgewood", "bridgedeck", "birds"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
-#: the wrecks)
-WET_OK = {"waterfall", "foam", "pier", "wreck"}
+#: the wrecks; the birds above it, the fish leaping out of it)
+WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish"}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: A point's biome byte: no biome (format 2)

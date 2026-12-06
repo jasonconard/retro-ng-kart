@@ -37,6 +37,7 @@ from desert_sites import place_desert_sites
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from ground_details import place_details
 from waterfalls import place_falls
+from fauna import place_fauna
 
 SEED = 1987
 CELL = 16
@@ -754,7 +755,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the alien ship crashed in its crater, its debris, alien_crash.py)
               "alienship", "aliendebris",
               # (the salt flat and the red canyon, desert_biomes.py)
-              "stonearch", "hoodoo"]
+              "stonearch", "hoodoo",
+              # (the wildlife, moved in the shader: fauna.py)
+              "birds", "butterflies", "fish", "crabs"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1640,6 +1643,9 @@ def place_props(data, fin):
     # The small things on the ground (their own random numbers, last)
     props += place_details(fin, names, taken, buildings + props, PROP_TYPES, CELL,
                            sites, SITE_CLEAR, SEED + 2000)
+    # The wildlife: birds, butterflies, fish, crabs (their own random numbers, after all)
+    props += place_fauna(fin, names, taken, buildings + props, PROP_TYPES, CELL, sites,
+                         SITE_CLEAR, SEED + 2011)
     return buildings + props
 
 
