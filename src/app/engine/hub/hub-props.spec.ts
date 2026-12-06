@@ -198,3 +198,30 @@ describe("hub props: the red canyon", () => {
     expect(Math.max(box?.max.x ?? 0, -(box?.min.x ?? 0))).toBeLessThan(10);
   });
 });
+
+describe("hub props: the wildlife", () => {
+  // (members per model, whether some of their vertices beat: wings, legs)
+  const creatures: Record<string, [number, boolean]> = {
+    birds: [5, true],
+    butterflies: [4, true],
+    fish: [2, false],
+    crabs: [1, true],
+  };
+
+  it("marks every creature's vertex with its member and wing", () => {
+    for (const [type, [count, beats]] of Object.entries(creatures)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      const marks = geometry?.getAttribute("hubFauna");
+      expect(marks?.count, type).toBe(geometry?.getAttribute("position").count);
+      let most = 0;
+      let wings = 0;
+      for (let i = 0; i < (marks?.count ?? 0); i++) {
+        most = Math.max(most, marks?.getX(i) ?? 0);
+        wings += marks?.getY(i) ?? 0;
+      }
+      expect(most + 1, type).toBe(count);
+      expect(wings > 0, type).toBe(beats);
+    }
+  });
+});

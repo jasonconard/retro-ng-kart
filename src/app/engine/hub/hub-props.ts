@@ -12,7 +12,7 @@ import {
   Vector3,
 } from "three";
 import { LowPolyBuilder, Vec } from "../world/lowpoly";
-import { Island } from "./island";
+import { Island, NO_BIOME } from "./island";
 import { litByHub } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 
@@ -2957,13 +2957,23 @@ function tintMaterial(): MeshBasicMaterial {
  */
 export function propModel(type: string): BufferGeometry | null {
   const build = MODELS[type];
-  if (!build) {
+  const fauna = FAUNA[type];
+  if (!build && !fauna) {
     return null;
   }
   const builder = new LowPolyBuilder(() => 0, type.length * 31);
   // (lit by the hour in the hub's shader)
   builder.albedo = true;
-  build(builder, [0, 0, 0]);
+  build?.(builder, [0, 0, 0]);
+  // (the creatures: each vertex's member and wing mark)
+  const members: number[] = [];
+  fauna?.build(builder, (member, wing, draw) => {
+    const from = builder.vertexCount;
+    draw();
+    for (let i = from; i < builder.vertexCount; i++) {
+      members.push(member, wing);
+    }
+  });
   const spin = SPINNING[type];
   const fixed = builder.vertexCount;
   spin?.build(builder);
@@ -2976,6 +2986,12 @@ export function propModel(type: string): BufferGeometry | null {
     const marks = new Float32Array(builder.vertexCount);
     marks.fill(1, fixed);
     mesh.geometry.setAttribute("hubSpin", new BufferAttribute(marks, 1));
+  }
+  if (fauna) {
+    mesh.geometry.setAttribute(
+      "hubFauna",
+      new BufferAttribute(new Float32Array(members), 2)
+    );
   }
   return mesh.geometry;
 }
@@ -3005,17 +3021,341 @@ function waterfallMaterial(): MeshBasicMaterial {
   );
 }
 
+// ---- The wildlife (fauna.py): moved in the vertex shader, nothing on the CPU ----
+
+/** The birds: pale (a gull), their wing tips dark; tinted per instance */
+const BIRD = "#e9edf0";
+const BIRD_TIP = "#3b3f45";
+const BIRD_BEAK = "#e0a43a";
+/** The butterflies: pale wings (tinted per instance), a dark body */
+const BUTTERFLY_WING = "#f4f1ea";
+const BUTTERFLY_EDGE = "#3a3028";
+/** The fish: a dark back, a silver belly */
+const FISH_BACK = "#4c6e84";
+const FISH_BELLY = "#d9e5ec";
+/** The crabs: a pale shell (tinted per instance as red, orange, sandy) */
+const CRAB = "#eaa47e";
+const CRAB_DARK = "#b7714f";
+
+/**
+ * A part of a creature's model: its vertices marked with their member (one model holds
+ * a flock, a swarm, two fish) and whether they flap (`wing` 1: their height follows
+ * their distance from the body's axis, model x, turned by the shader's beat)
+ */
+type FaunaPart = (member: number, wing: number, draw: () => void) => void;
+
+/** A bird facing +x: its body and tail (a cross of thin wedges), its two wings (a V) */
+function bird(b: LowPolyBuilder, part: FaunaPart, k: number) {
+  part(k, 0, () => {
+    b.tri([2.6, 0, 0.3], [-1.6, 0, 0.7], [-1.6, 0, -0.3], BIRD, true);
+    b.tri([2.6, 0, 0.3], [3.4, 0, 0.15], [2.6, 0, 0], BIRD_BEAK, true);
+    b.tri([-1, 0, 0.2], [-3, 1.1, 0.3], [-3, -1.1, 0.3], BIRD, true);
+  });
+  part(k, 1, () => {
+    for (const s of [1, -1]) {
+      quad(
+        b,
+        [1.1, 0.3 * s, 0.3],
+        [0.7, 2.8 * s, 0.7],
+        [-0.6, 2.8 * s, 0.7],
+        [-0.9, 0.3 * s, 0.3],
+        BIRD,
+        false,
+        true
+      );
+      b.tri(
+        [0.7, 2.8 * s, 0.7],
+        [-1.4, 5.2 * s, 1],
+        [-0.6, 2.8 * s, 0.7],
+        BIRD_TIP,
+        true
+      );
+    }
+  });
+}
+
+/** A butterfly facing +x: its thin body, its fore- and hind wings */
+function butterfly(b: LowPolyBuilder, part: FaunaPart, k: number) {
+  const s = 1.4;
+  part(k, 0, () => {
+    b.tri(
+      [0.8 * s, 0, 0],
+      [-0.9 * s, 0.12, 0],
+      [-0.9 * s, -0.12, 0],
+      BUTTERFLY_EDGE,
+      true
+    );
+    b.tri(
+      [0.8 * s, 0, 0],
+      [-0.9 * s, 0, 0.2],
+      [-0.9 * s, 0, -0.1],
+      BUTTERFLY_EDGE,
+      true
+    );
+  });
+  part(k, 1, () => {
+    for (const y of [1, -1]) {
+      b.tri(
+        [0.5 * s, 0.1 * y, 0],
+        [0.9 * s, 1.6 * s * y, 0],
+        [-0.2 * s, 1.5 * s * y, 0],
+        BUTTERFLY_WING,
+        true
+      );
+      b.tri(
+        [0.9 * s, 1.6 * s * y, 0],
+        [0.6 * s, 1.75 * s * y, 0],
+        [0.4 * s, 1.55 * s * y, 0],
+        BUTTERFLY_EDGE,
+        true
+      );
+      b.tri(
+        [0, 0.1 * y, 0],
+        [-0.3 * s, 1.25 * s * y, 0],
+        [-1 * s, 0.75 * s * y, 0],
+        BUTTERFLY_WING,
+        true
+      );
+    }
+  });
+}
+
+/** A fish facing +x, flat across (its back, its belly, its tail, a little girth) */
+function fish(b: LowPolyBuilder, part: FaunaPart, k: number) {
+  part(k, 0, () => {
+    b.tri([3, 0, 0], [0, 0, 1.2], [-2.2, 0, 0], FISH_BACK, true);
+    b.tri([3, 0, 0], [-2.2, 0, 0], [0, 0, -0.9], FISH_BELLY, true);
+    b.tri([-1.8, 0, 0], [-3.6, 0, 1.2], [-3.6, 0, -1.2], FISH_BACK, true);
+    for (const y of [0.7, -0.7]) {
+      b.tri([3, 0, 0], [0, y, 0.15], [-2.2, 0, 0], FISH_BELLY, true);
+    }
+  });
+}
+
+/** A crab, sideways along x: its shell, eyes, claws, six legs (they scuttle: `wing`) */
+function crab(b: LowPolyBuilder, part: FaunaPart) {
+  part(0, 0, () => {
+    b.box([0, 0, 0.6], 3.4, 2.4, 1.1, 0, CRAB);
+    b.box([0, 0.1, 1.7], 2.6, 1.8, 0.3, 0, CRAB_DARK);
+    for (const x of [-1, 1]) {
+      b.box([0.6 * x, 1.1, 1.7], 0.35, 0.35, 0.7, 0, BARK_DARK);
+      b.box([2.3 * x, 1.5, 0.5], 1.3, 1.1, 0.9, 0.3 * x, CRAB);
+      b.prism([1.5 * x, 0.7, 0.9], [2.2 * x, 1.3, 0.8], 0.3, 0.3, 4, CRAB_DARK);
+    }
+  });
+  part(0, 1, () => {
+    for (const x of [-1, 1]) {
+      for (const y of [-0.8, 0, 0.8]) {
+        b.prism(
+          [1.5 * x, y, 0.9],
+          [2.6 * x, y - 0.2, 0],
+          0.25,
+          0.2,
+          4,
+          CRAB_DARK
+        );
+      }
+    }
+  });
+}
+
+/**
+ * GLSL helpers of the creatures' vertex shaders: a vertex's wing beat (`wing` 1: turned
+ * up by `angle` about the body's axis, x), a turn about z
+ */
+const FAUNA_GLSL = /* glsl */ `
+attribute vec2 hubFauna;
+uniform float uNight;
+vec3 hubFlap(vec3 p, float wing, float angle) {
+  return vec3(p.x, mix(p.y, p.y * cos(angle), wing), p.z + wing * abs(p.y) * sin(angle));
+}
+vec3 hubTurn(vec3 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+}`;
+
+/**
+ * The wildlife's types: their models (members and wings marked: `hubFauna`), their
+ * motion (vertex shader, model units, before the instance's matrix: `hubK` the member,
+ * `hubWing` the wing mark, `hubSeed` 0..1 from the instance's foot, `hubT` the wind's
+ * phase: about a second each; sets `hubP`), their colors per instance (the prop's 6th
+ * number)
+ */
+const FAUNA: Record<
+  string,
+  {
+    build: (b: LowPolyBuilder, part: FaunaPart) => void;
+    motion: string;
+    tints: readonly (readonly [number, number, number])[];
+  }
+> = {
+  /**
+   * A flock of 3 to 5 birds circling the prop (its centre), 60 to 90 high, each its
+   * radius and height, one behind the other, beating their wings and gliding; gone
+   * to roost at night
+   */
+  birds: {
+    build: (b, part) => {
+      for (let k = 0; k < 5; k++) {
+        bird(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubCount = 3.0 + floor(fract(hubSeed * 5.31) * 2.99);
+      float hubShown = step(hubK, hubCount - 0.5) * (1.0 - smoothstep(0.55, 0.85, uNight));
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubR = 40.0 + 36.0 * fract(hubSeed * 7.31) + hubK * 4.0;
+      float hubA = hubDir * (hubT * 24.0 / hubR - hubK * 0.32) + hubSeed * 6.2831;
+      float hubBeat = sin(hubT * 9.0 + hubK * 1.9 + hubSeed * 6.0) * 0.65
+        * (0.2 + 0.8 * smoothstep(-0.4, 0.2, sin(hubT * 0.8 + hubK * 2.3)));
+      vec3 hubBody = hubTurn(hubFlap(transformed, hubWing, hubBeat), hubA + hubDir * 1.5708);
+      hubP = (vec3(cos(hubA) * hubR, sin(hubA) * hubR,
+        62.0 + 26.0 * fract(hubSeed * 13.7) + hubK * 2.5 + sin(hubT * 0.6 + hubK) * 3.0)
+        + hubBody) * hubShown;`,
+    // (a gull, dark, brown)
+    tints: [
+      [1, 1, 1],
+      [0.3, 0.3, 0.34],
+      [0.78, 0.6, 0.44],
+    ],
+  },
+  /**
+   * A swarm of four butterflies fluttering around the prop, low over the flowers
+   * (wandering loops, a hop up at each beat), facing where they go; hidden at night
+   */
+  butterflies: {
+    build: (b, part) => {
+      for (let k = 0; k < 4; k++) {
+        butterfly(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubShown = 1.0 - smoothstep(0.4, 0.7, uNight);
+      float hubU = hubT * 0.9 + hubK * 2.1 + hubSeed * 6.2831;
+      float hubV = hubT * 0.7 + hubK * 1.3 + hubSeed * 3.7;
+      float hubW = hubT * 2.3 + hubK * 4.1;
+      vec3 hubC = vec3(sin(hubU) * 9.0 + sin(hubW) * 1.5,
+        cos(hubV) * 9.0 + cos(hubW * 1.3) * 1.5,
+        3.5 + 1.6 * sin(hubT * 1.7 + hubK * 0.9) + 0.8 * abs(sin(hubT * 5.0 + hubK)));
+      vec2 hubGo = vec2(cos(hubU) * 8.1 + cos(hubW) * 3.45,
+        -sin(hubV) * 6.3 - sin(hubW * 1.3) * 4.5);
+      float hubBeat = 0.35 + 0.85 * sin(hubT * 24.0 + hubK * 2.0);
+      hubP = (hubC + hubTurn(hubFlap(transformed, hubWing, hubBeat), atan(hubGo.y, hubGo.x)))
+        * hubShown;`,
+    // (yellow, orange, blue, white, pink)
+    tints: [
+      [1.12, 0.95, 0.28],
+      [1.15, 0.55, 0.14],
+      [0.32, 0.58, 1.15],
+      [1.05, 1.05, 1.05],
+      [1.1, 0.5, 0.85],
+    ],
+  },
+  /**
+   * Two fish leaping out of the water in turn, an arc each every ~9 s (nose up, then
+   * down), a new heading at each leap; under the water the rest of the time (folded
+   * away: nothing drawn)
+   */
+  fish: {
+    build: (b, part) => {
+      fish(b, part, 0);
+      fish(b, part, 1);
+    },
+    motion: /* glsl */ `
+      float hubLeaps = hubT * 0.11 + hubSeed + hubK * 0.47;
+      float hubCycle = fract(hubLeaps);
+      float hubS = hubCycle / 0.09;
+      float hubShown = step(hubCycle, 0.09);
+      float hubX = (hubS - 0.5) * 12.0;
+      float hubZ = 24.0 * hubS * (1.0 - hubS) - 1.5;
+      float hubPitch = atan(2.0 * (1.0 - 2.0 * hubS));
+      float hubCp = cos(hubPitch);
+      float hubSp = sin(hubPitch);
+      vec3 hubBody = vec3(transformed.x * hubCp - transformed.z * hubSp, transformed.y,
+        transformed.x * hubSp + transformed.z * hubCp);
+      float hubHead = (hubSeed + hubK * 0.37) * 6.2831 + floor(hubLeaps) * 2.4;
+      vec2 hubAt = vec2(hubK * 14.0 - 7.0, sin(hubSeed * 40.0 + hubK) * 8.0);
+      hubP = (hubTurn(hubBody + vec3(hubX, 0.0, hubZ), hubHead) + vec3(hubAt, 0.0))
+        * hubShown;`,
+    // (silver, golden)
+    tints: [
+      [1, 1, 1],
+      [1.45, 0.92, 0.42],
+    ],
+  },
+  /** A crab taking a slow step sideways and back, its legs scuttling as it goes */
+  crabs: {
+    build: (b, part) => crab(b, part),
+    motion: /* glsl */ `
+      float hubStep = sin(hubT * 0.35 + hubSeed * 6.2831);
+      float hubMoving = 1.0 - abs(hubStep);
+      hubP = transformed + vec3(smoothstep(-0.6, 0.6, hubStep) * 4.0 - 2.0, 0.0,
+        hubWing * max(0.0, sin(hubT * 9.0 + transformed.y * 3.0)) * 0.3 * hubMoving);`,
+    // (red, orange, sandy)
+    tints: [
+      [1, 0.42, 0.3],
+      [1.05, 0.72, 0.42],
+      [1, 0.98, 0.86],
+    ],
+  },
+};
+
+/** The wildlife is drawn within this share of the props' range only */
+const FAUNA_RANGE = 0.55;
+
+/**
+ * A creature's material: its vertices moved by its motion (FAUNA), the world position
+ * (lighting, facets) and the screen position following
+ */
+function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: `-fauna-${type}`,
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_WIND);
+        shader.vertexShader = shader.vertexShader
+          .replace("void main() {", `${WIND_GLSL}${FAUNA_GLSL}\nvoid main() {`)
+          .replace(
+            "// HUB_VERTEX",
+            /* glsl */ `
+            #ifdef USE_INSTANCING
+              mat4 hubModel = modelMatrix * instanceMatrix;
+            #else
+              mat4 hubModel = modelMatrix;
+            #endif
+            vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            float hubSeed = hubWindHash(floor(hubFoot.xy));
+            float hubK = hubFauna.x;
+            float hubWing = hubFauna.y;
+            float hubT = uWindPhase;
+            vec3 hubP = transformed;
+            ${motion}
+            vHubWorld = (hubModel * vec4(hubP, 1.0)).xyz;
+            vHubFacet = vHubWorld;
+            gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
+            // HUB_VERTEX`
+          );
+      },
+    }
+  );
+}
+
 export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
   /** Per type: its instances' colors (the small things on the ground) */
   private readonly tints: ((typeof DETAIL_TINTS)[string] | undefined)[];
+  /** Per type: a creature's (no weather on it: no biome, NO_BIOME) */
+  private readonly fauna: boolean[];
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   );
   private readonly swayMaterials: MeshBasicMaterial[] = [];
   private readonly spinMaterials: MeshBasicMaterial[] = [];
+  private readonly faunaMaterials: MeshBasicMaterial[] = [];
   private tintMaterial: MeshBasicMaterial | null = null;
   private waterfallMaterial: MeshBasicMaterial | null = null;
   private placedAt: [number, number] | null = null;
@@ -3056,13 +3396,16 @@ export class HubProps {
       } else if (type === "waterfall") {
         this.waterfallMaterial ??= waterfallMaterial();
         material = this.waterfallMaterial;
+      } else if (FAUNA[type]) {
+        material = faunaMaterial(type, FAUNA[type].motion);
+        this.faunaMaterials.push(material);
       } else if (sway) {
         geometry.computeBoundingBox();
         material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
         this.swayMaterials.push(material);
       }
       const mesh = new InstancedMesh(geometry, material, MAX_PER_TYPE);
-      if (DETAIL_TINTS[type] || PROP_TINTS[type]) {
+      if (DETAIL_TINTS[type] || PROP_TINTS[type] || FAUNA[type]) {
         mesh.instanceColor = new InstancedBufferAttribute(
           new Float32Array(MAX_PER_TYPE * 3).fill(1),
           3
@@ -3074,12 +3417,18 @@ export class HubProps {
       return mesh;
     });
     this.ranges2 = island.info.propTypes.map((type) => {
-      const r = DETAIL_TINTS[type] ? range * DETAIL_RANGE : range;
+      let r = range;
+      if (DETAIL_TINTS[type]) {
+        r *= DETAIL_RANGE;
+      } else if (FAUNA[type]) {
+        r *= FAUNA_RANGE;
+      }
       return r * r;
     });
     this.tints = island.info.propTypes.map(
-      (type) => DETAIL_TINTS[type] ?? PROP_TINTS[type]
+      (type) => DETAIL_TINTS[type] ?? PROP_TINTS[type] ?? FAUNA[type]?.tints
     );
+    this.fauna = island.info.propTypes.map((type) => !!FAUNA[type]);
   }
 
   /** Places the props around the kart again when it has moved far enough */
@@ -3134,7 +3483,9 @@ export class HubProps {
           mesh.setMatrixAt(index, this.matrix);
           (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[
             index
-          ] = island.biomeIndexAt(prop.x, prop.y);
+          ] = this.fauna[prop.type]
+            ? NO_BIOME
+            : island.biomeIndexAt(prop.x, prop.y);
           const tint = mesh.geometry.getAttribute("hubTint");
           if (tint) {
             const color = GLOW_TINTS[(prop.hue ?? 0) % GLOW_TINTS.length];
@@ -3183,7 +3534,11 @@ export class HubProps {
     this.material.dispose();
     this.tintMaterial?.dispose();
     this.waterfallMaterial?.dispose();
-    for (const material of [...this.swayMaterials, ...this.spinMaterials]) {
+    for (const material of [
+      ...this.swayMaterials,
+      ...this.spinMaterials,
+      ...this.faunaMaterials,
+    ]) {
       material.dispose();
     }
   }
