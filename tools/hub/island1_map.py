@@ -131,7 +131,7 @@ BIOMES = {
     "mushroom": (54, 62, 86),
     # (cut out of the desert after its sites: desert_biomes.py, no seed)
     "saltflat": (236, 234, 226),
-    "redcanyon": (178, 98, 68),
+    "redcanyon": (166, 102, 82),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),

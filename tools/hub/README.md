@@ -109,7 +109,8 @@ group within DECAL_MAX px), one RGBA image per group (`fields-<k>.png`, at most
 DECAL_TEXELS texels a side: about 3 px a texel; transparent outside the plots), written
 by `export` after the circuits' in `island.json` `decals` (MAX_DECALS: 4 in all),
 marked `bare`: `hub-decals.ts` reads them as painted (no sRGB decoding: the hub draws
-without colour management) and keeps their alpha on the CPU (512 texels a side at
+without colour management; the circuits' decals too, else their ground came out
+darker and more saturated than their map) and keeps their alpha on the CPU (512 texels a side at
 most), and `hub-grass.ts` grows no wild grass where it covers half the ground, short
 grass within 12 px of it (the verges). The
 terrain under them stays meadow. Every sown cell (and the yards) is marked in `taken`
@@ -174,8 +175,9 @@ race sites (SITE_FADE):
 rivers' banks: the other small things keep their places). In the engine: LOOKS
 `saltflat` (`cracks`: a hex tiling warped by the noise, raised grey cracks, a shade per
 polygon, faded when a pixel is wider than ~3-8 px; `puddles`: sky-blue mirror patches
-where a large noise is high, a damp rim) and `redcanyon` (`bands`: color bands by
-height, warped by the noise; red rock on the cliffs), both in `uGroundQ` (cracks,
+where a large noise is high, a damp rim) and `redcanyon` (`bands`: thin crisp bands
+by height, 10 px, pale and red-brown, warped by the noise, evened out far away;
+red-brown sandstone rock on the cliffs), both in `uGroundQ` (cracks,
 bands, puddles: the 8th per-biome array of the ground's fragment shader, the cracks
 and puddles not in the far island's); GRASS_BIOMES `redcanyon` (sparse dry tufts);
 BIOME_WEATHERS (salt flat: sunny, mirage, starry night common; heatwave, neutral;
@@ -381,7 +383,7 @@ into the ground's shader, each a square test and a texture read inside it), fadi
   `GATE_SLOPE`): a gate through the rim. Beyond its rim's crest (`rim` 360 px from its
   centre) the crest height eases into the island's ground over `apron` 480 px all round
   (a round mound instead of the square blend ring); its decal fades out at the crest.
-  Its props: cactus, boulder/rock (red: hue 2 via `tints`), spire, crate and barrel
+  Its props: cactus, boulder/rock (red: hue 2 via `tints`), spire (red-brown: hue 1), crate and barrel
   (two hub types added at the end of PROP_TYPES), banners as torches; its cliffs and
   items are left out. The module needs `build()` and, when its map's light isn't
   faceted, `baked_light(t)` (tools/crater_arena_map.py); maps without water/lava work.

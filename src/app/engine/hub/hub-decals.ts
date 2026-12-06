@@ -3,7 +3,6 @@ import {
   LinearMipmapLinearFilter,
   NearestFilter,
   NoColorSpace,
-  SRGBColorSpace,
   Texture,
   TextureLoader,
   Vector4,
@@ -124,9 +123,10 @@ export function setHubDecals(base: string, decals: IslandDecal[] = []) {
       decal.fade
     );
     loader.load(`${base}${decal.image}`, (texture) => {
-      // (the fields' colours as painted: the hub draws without colour management,
-      // so an sRGB image read as linear would come out darker and more saturated)
-      texture.colorSpace = decal.bare ? NoColorSpace : SRGBColorSpace;
+      // (the colours as painted, the circuits' and the fields': the hub draws
+      // without colour management, as its props' colours, so an image decoded from
+      // sRGB would come out darker and more saturated than its circuit's map)
+      texture.colorSpace = NoColorSpace;
       // (pixel art: sharp up close, smooth far away)
       texture.magFilter = NearestFilter;
       texture.minFilter = LinearMipmapLinearFilter;

@@ -41,7 +41,7 @@ import {
   RETRO_LINES,
   SettingsService,
 } from "../../shared/services/settings.service";
-import { Island, IslandSite } from "./island";
+import { Island, IslandSite, nearestFree } from "./island";
 import { Chunks } from "./chunks";
 import { HubProps } from "./hub-props";
 import { FarTerrain } from "./hub-far";
@@ -100,6 +100,8 @@ const FAR_VIEW = 42_000;
 const LIGHT_WEATHER = 0.35;
 /** A teleport next to a tree or a building looks this far for a free place (px) */
 const TELEPORT_SEARCH = 240;
+/** ...and this far from any of them all round (the kart, its camera behind it: px) */
+const TELEPORT_CLEARANCE = 24;
 /** The kart's shaking camera in an earthquake (px) */
 const QUAKE_SHAKE = 7;
 
@@ -367,25 +369,19 @@ export class HubService {
     x: number,
     y: number
   ): { x: number; y: number } | null {
-    const ok = (px: number, py: number) =>
-      island.inside(px, py) &&
-      !island.isWater(px, py) &&
-      !island.solidAt(px, py);
     if (island.isWater(x, y)) {
       return null;
     }
-    for (let radius = 0; radius <= TELEPORT_SEARCH; radius += 16) {
-      const steps = Math.max(1, Math.round((radius * Math.PI * 2) / 24));
-      for (let k = 0; k < steps; k++) {
-        const a = (k / steps) * Math.PI * 2;
-        const px = x + Math.cos(a) * radius;
-        const py = y + Math.sin(a) * radius;
-        if (ok(px, py)) {
-          return { x: px, y: py };
-        }
-      }
-    }
-    return null;
+    return nearestFree(
+      x,
+      y,
+      (px, py) =>
+        island.inside(px, py) &&
+        !island.isWater(px, py) &&
+        !island.solidAt(px, py),
+      TELEPORT_SEARCH,
+      TELEPORT_CLEARANCE
+    );
   }
 
   /** Where the kart is (to come back there after a race) */

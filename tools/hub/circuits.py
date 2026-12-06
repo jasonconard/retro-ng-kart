@@ -75,8 +75,9 @@ CIRCUITS = [
         # Its rim's crest (from its centre, map px), eased down into the island's
         # ground over `apron` px around; its ground drawn up to the crest
         "rim": 360, "apron": 480,
-        # Its red rocks: the hub's red sandstone tint (PROP_TINTS, hub-props.ts)
-        "tints": {"rock": 2, "boulder": 2},
+        # Its red rocks and spires: the hub's red sandstone tints (PROP_TINTS,
+        # hub-props.ts)
+        "tints": {"rock": 2, "boulder": 2, "spire": 1},
     },
 ]
 
