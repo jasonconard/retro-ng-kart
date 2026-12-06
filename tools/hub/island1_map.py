@@ -29,6 +29,7 @@ from scipy import ndimage
 
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
+from coast_sites import place_coast_sites
 from desert_sites import place_desert_sites
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from ground_details import place_details
@@ -721,7 +722,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the desert's oases, statues and camps, desert_sites.py)
               "caravanserai", "colossus", "colossushead", "tent",
               # (the farms' yards, farms.py)
-              "haystack", "livestock", "croprow"]
+              "haystack", "livestock", "croprow",
+              # (the coast's lighthouses, fishing villages and wrecks, coast_sites.py)
+              "lighthouse", "fishhut", "pier", "wreck"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1475,6 +1478,11 @@ def place_props(data, fin):
                                     footprint_cells, HUB_PROP_SCALE, A_WATER, SEED + 2003)
     glow_props, fin["glow_map"], fin["glow_box"] = place_glow_forest(fin, names, taken)
     buildings += glow_props
+    # (the lighthouses, fishing villages and wrecks: their own random numbers)
+    harbour = next((np.array(cell((x, y))) * CELL for s, _, x, y in SITES
+                    if s == "harbour"), None)
+    buildings += place_coast_sites(fin, names, taken, PROP_TYPES, CELL, sites, harbour,
+                                   footprint_cells, HUB_PROP_SCALE, SEED + 2007)
     # (the flattening never undoes the banks: shaped again around the buildings)
     fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
                                  fin["bridge"] | fin["lava"], fin["road"], taken)

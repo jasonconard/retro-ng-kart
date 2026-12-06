@@ -110,3 +110,61 @@ describe("hub props: the farms", () => {
     expect((box?.max.x ?? 0) - (box?.min.x ?? 0)).toBeLessThanOrEqual(16.5);
   });
 });
+
+describe("hub props: the coast's lighthouses, fishing huts, piers and wrecks", () => {
+  it("builds each model", () => {
+    for (const type of ["lighthouse", "fishhut", "pier", "wreck"]) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      expect(geometry?.boundingBox?.max.z, type).toBeGreaterThan(4);
+    }
+  });
+
+  it("keeps the hut and the lighthouse within their solids", () => {
+    // (island.ts SOLID_PROPS: the lighthouse a radius 9.5; the hut 10 × 9, its nets'
+    // rack and its boat beside it, its ladder in front)
+    const tower = propModel("lighthouse");
+    const position = tower?.getAttribute("position");
+    const spin = tower?.getAttribute("hubSpin");
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      if (spin?.getX(i) !== 1) {
+        expect(
+          Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+        ).toBeLessThanOrEqual(9.6);
+      }
+    }
+    const hut = propModel("fishhut");
+    hut?.computeBoundingBox();
+    expect(hut?.boundingBox?.min.y).toBeGreaterThanOrEqual(-9);
+    expect(hut?.boundingBox?.max.y).toBeLessThanOrEqual(13);
+  });
+
+  it("marks the lighthouse's beam (and only it) as turning, from the lantern", () => {
+    const geometry = propModel("lighthouse");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    const color = geometry?.getAttribute("color");
+    let beam = 0;
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      if (spin?.getX(i) === 1) {
+        beam++;
+        // (bright: red + 2; high up, from the lantern's height)
+        expect(color?.getX(i)).toBeGreaterThan(1.5);
+        expect(position?.getZ(i)).toBeGreaterThan(44);
+      }
+    }
+    expect(beam).toBeGreaterThan(0);
+    expect(beam).toBeLessThan(spin?.count ?? 0);
+  });
+
+  it("leaves the pier's deck low over the water, its piles down into it", () => {
+    const geometry = propModel("pier");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.min.z).toBeLessThan(-10);
+    expect(box?.max.z).toBeLessThan(6);
+    // (20 long: the segments end to end)
+    expect((box?.max.y ?? 0) - (box?.min.y ?? 0)).toBeLessThanOrEqual(20.5);
+  });
+});

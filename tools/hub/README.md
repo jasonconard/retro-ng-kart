@@ -136,6 +136,35 @@ flattened under them (a ring around blending in), as under the village's houses.
 Types: caravanserai, colossus, colossushead, tent (`hub-props.ts`, solids in
 `island.ts`: their FOOTPRINTS here are the same half extents).
 
+## The coast's lighthouses, fishing villages and wrecks (`coast_sites.py`)
+
+`place_props` calls `place_coast_sites` after the other sites (the glowing forest),
+before the banks are shaped again and the plants grown (its own random numbers,
+SEED + 2007: the other props keep their places; the cells it takes are marked in
+`taken`). Every site stands APART px from the others, away from the roads (ROAD_CLEAR),
+the race sites (SITE_CLEAR), the `harbour` site (HARBOUR_CLEAR), the circuits and the
+bridges. The coast is read from the sea mask: its distance on land (`d_sea`, cells), in
+the sea (`d_land`), the seaward direction (down the smoothed signed distance), and the
+openness (the sea's share around a point, a gaussian of OPEN_SIGMA cells: a cape has
+much sea around it, a bay little):
+
+- LIGHTHOUSES (LIGHT_APART from each other) on the most open coast (the top CAPE_SHARE
+  of the coast points, 2 to 5 cells from the sea), higher ground a little preferred:
+  the tower facing the sea, the keeper's `cottage` inland, a few rocks along the shore;
+- fishing VILLAGES on the sheltered beaches (the beach biome, the openness under the
+  BAY_SHARE quantile, the sea straight ahead for 16 cells): a `pier` in the middle and
+  another one some way along (PIER_SEGMENT model units per segment, end to end from
+  the first sea cell, as far as the sea goes), `fishhut`s (stilts, a deck, nets, a
+  rowboat on the sand beside it) snapped to the waterline every ~76 px on each side,
+  facing the sea;
+- WRECKS in the shallows (1.5 to 3.5 cells from the land) off a beach, along the shore.
+
+The lighthouses, cottages and huts need a ground range under MAX_SLOPE px; the ground
+is flattened under them. Types: lighthouse, fishhut, pier, wreck (`hub-props.ts`,
+solids in `island.ts` but the piers). The piers and the wrecks stand on the water
+(`check_island.py` WET_OK). The lighthouse's beam turns about its upright axis in the
+vertex shader (`SPINNING`, `upright`), reaching out with the night only.
+
 ## The glowing mushroom forest (`place_glow_forest`)
 
 The biome `mushroom` (a seed east of the Forêt Potage, a trail through it). Its props

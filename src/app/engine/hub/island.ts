@@ -230,6 +230,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the farms' haystacks and animals; their fences above)
   haystack: [7, 9.5],
   livestock: [2.6, 5.5],
+  // (the coast's lighthouses, fishing huts and wrecks; the piers stand on the water)
+  lighthouse: 9.5,
+  fishhut: [10, 9],
+  wreck: [22, 7],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
