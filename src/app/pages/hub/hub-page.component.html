@@ -25,7 +25,15 @@
   </div>
 
   @if (showMinimap()) {
-    <app-hub-minimap class="minimap" />
+    <app-hub-minimap
+      class="minimap"
+      title="Carte de l'île (M)"
+      (click)="toggleMap(true)"
+    />
+  }
+
+  @if (mapOpen()) {
+    <app-hub-map (closed)="toggleMap(false)" (click)="toggleMap(false)" />
   }
 
   @if (hub.hud().site; as site) {

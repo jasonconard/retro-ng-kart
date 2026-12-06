@@ -31,6 +31,34 @@ const BARK_DARK = "#4e3520";
 const PINE = "#2f6b45";
 const PINE_DARK = "#24553a";
 const SNOW = "#eef3f7";
+const WOOD = "#8a5a2b";
+const WOOD_DARK = "#5e3a1c";
+const WOOD_LIGHT = "#b07a44";
+/** The buildings' colors */
+const GLASS = "#3fa0b8";
+const GLASS_DARK = "#24607a";
+const LIT_WARM = "#ffd27a";
+const LAMP_WARM = "#ffe9a6";
+const LAMP_RED = "#ff4a3a";
+const ROOF_BOX = "#9aa3ab";
+const SANDSTONE = "#d9c29a";
+const SANDSTONE_LIGHT = "#efe0c0";
+const WINDOW_DARK = "#3d4f5c";
+const WINDOW_BLUE = "#7fb0d0";
+const SHOP_GLASS = "#f6e7b0";
+const BRICK = "#a8483a";
+const BRICK_DARK = "#7e352b";
+const CONCRETE = "#d8d0c4";
+const MINT = "#a8dcc4";
+const STEEL = "#7f94a8";
+const STEEL_DARK = "#687c90";
+const AWNING_RED = "#d8342f";
+const THATCH = "#9a7440";
+const THATCH_DARK = "#7a5a30";
+const BARN_RED = "#b03a2e";
+const TRIM = "#f4f1ea";
+const STONE_GREY = "#9a958a";
+const SAIL = "#efe6d0";
 
 /** The models: built at the origin, ground at z 0, scale 1 */
 const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
@@ -95,6 +123,480 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.prism([0, 0, 25], [4, 0, 26], 0.6, 0.6, 4, "#3a3d4a");
     b.blob([4, 0, 25], 1.8, 1.4, "#ffe9a6", 0.1, true);
   },
+  // ---- Buildings: each one's front (door, shop window, awning) faces +y, its
+  // walls inside its footprint (half-extents, see each one), from a little under the
+  // ground (the slopes) ----
+  /** 22 × 22, ~100 high: a glass skyscraper */
+  tower: (b) => {
+    const h = 21;
+    // The lobby, the glass shaft, its floors' dark bands
+    b.box([0, 0, -3], 44, 44, 11, 0, "#34414c");
+    panel(b, 22, 22, "front", 0, 10, 0, 7, LIT_WARM, true);
+    panel(b, 22, 22, "front", 0, 14, 7, 8.5, "#d9dee2");
+    b.box([0, 0, 8], h * 2, h * 2, 84, 0, GLASS);
+    for (let z = 13; z < 92; z += 7) {
+      band(b, h, h, z, z + 2, GLASS_DARK);
+    }
+    // A few lit windows
+    for (const [side, u, z] of [
+      ["front", -12, 15],
+      ["front", 6, 36],
+      ["front", -4, 64],
+      ["right", 9, 22],
+      ["right", -13, 50],
+      ["back", 2, 29],
+      ["back", -10, 71],
+      ["left", 12, 43],
+      ["left", -6, 78],
+    ] as [Side, number, number][]) {
+      panel(b, h, h, side, u, 6, z, z + 4.5, LIT_WARM, true, 0.35);
+    }
+    // The crown, a setback, AC boxes, an antenna
+    b.box([0, 0, 92], 44, 44, 2, 0, "#c9d3da");
+    b.box([0, 0, 94], 26, 26, 6, 0, "#5d7686");
+    b.box([-13, 12, 94], 8, 6, 3.5, 0, ROOF_BOX);
+    b.box([13, -12, 94], 6, 8, 3.5, 0, ROOF_BOX);
+    b.prism([4, -4, 100], [4, -4, 116], 0.8, 0.3, 3, "#d8dde2");
+    b.box([4, -4, 115.5], 1.2, 1.2, 1.2, 0, LAMP_RED);
+  },
+  /** 20 × 20, ~80 high: a sandstone office tower, stepped */
+  tower2: (b) => {
+    const tiers: [number, number, number][] = [
+      [20, -3, 55],
+      [15, 55, 68],
+      [10, 68, 78],
+    ];
+    for (const [half, z0, z1] of tiers) {
+      b.box([0, 0, z0], half * 2, half * 2, z1 - z0, 0, SANDSTONE);
+      b.box(
+        [0, 0, z1],
+        half * 2 + 1.6,
+        half * 2 + 1.6,
+        1.5,
+        0,
+        SANDSTONE_LIGHT
+      );
+    }
+    // Window columns, crossed by the floors' bands
+    for (const side of SIDES) {
+      for (const u of [-11, 0, 11]) {
+        panel(b, 20, 20, side, u, 5, 4, 53, WINDOW_DARK);
+      }
+      for (const u of [-6, 6]) {
+        panel(b, 15, 15, side, u, 5, 58, 66, WINDOW_DARK);
+      }
+    }
+    for (let z = 11; z < 53; z += 8) {
+      band(b, 20, 20, z, z + 1.6, SANDSTONE_LIGHT, 0.5);
+    }
+    for (const [side, u, z] of [
+      ["front", -11, 13],
+      ["front", 11, 37],
+      ["right", 0, 21],
+      ["back", -11, 45],
+      ["left", 11, 29],
+      ["left", -6, 59],
+    ] as [Side, number, number][]) {
+      panel(
+        b,
+        z > 55 ? 15 : 20,
+        z > 55 ? 15 : 20,
+        side,
+        u,
+        5,
+        z,
+        z + 5,
+        LIT_WARM,
+        true,
+        0.35
+      );
+    }
+    // The entrance, its canopy; a flagpole on top
+    panel(b, 20, 20, "front", 0, 6, -1, 8, "#3a4650");
+    b.box([0, 21.2, 8], 10, 2.4, 1, 0, "#8a6d4a");
+    b.prism([0, 0, 79.5], [0, 0, 90], 0.4, 0.3, 3, "#d8dde2");
+    b.tri([0, 0, 89.8], [0, 0, 86.3], [0, 5, 88], "#d8342f", true);
+  },
+  /** 26 × 18, ~50 high: a brick apartment block, balconies on the front */
+  block: (b) => {
+    b.box([0, 0, -3], 52, 36, 51, 0, BRICK);
+    b.box([0, 0, 48], 53.2, 37.2, 2, 0, BRICK_DARK);
+    const floors = [4, 15, 26, 37];
+    floors.forEach((z, floor) => {
+      for (const u of [-20, -10, 0, 10, 20]) {
+        if (floor > 0 || u !== 0) {
+          panel(b, 26, 18, "front", u, 5, z, z + 6.5, WINDOW_DARK);
+        }
+      }
+      panel(b, 26, 18, "back", 0, 44, z + 1, z + 6, WINDOW_DARK);
+      panel(b, 26, 18, "left", 0, 26, z + 1, z + 6, WINDOW_DARK);
+      panel(b, 26, 18, "right", 0, 26, z + 1, z + 6, WINDOW_DARK);
+      if (floor > 0) {
+        for (const u of [-10, 10]) {
+          b.box([u, 19.2, z - 0.8], 8, 2.4, 3, 0, CONCRETE);
+        }
+      }
+    });
+    // The door, its little roof
+    panel(b, 26, 18, "front", 0, 5, -1, 8, "#5a3a22");
+    b.box([0, 19.3, 8.5], 9, 2.6, 0.8, 0, CONCRETE);
+    // On the roof: a water tank, the stairs' hut
+    b.box([-14, -6, 50], 7, 7, 1.5, 0, "#5b5f66");
+    b.prism([-14, -6, 51.5], [-14, -6, 58], 3.3, 3.3, 8, "#7d8a94", "#9aa6ae");
+    b.box([12, -8, 50], 8, 6, 4.5, 0, BRICK_DARK);
+  },
+  /** 24 × 16, ~40 high: pastel concrete apartments */
+  block2: (b) => {
+    b.box([0, 0, -3], 48, 32, 6, 0, "#86b8a2");
+    b.box([0, 0, 3], 48, 32, 35, 0, MINT);
+    b.box([0, 0, 38], 49, 33, 2, 0, "#e8efe9");
+    for (const z of [5, 13, 21, 29]) {
+      band(b, 24, 16, z, z + 5, WINDOW_DARK);
+    }
+    // Light piers across the window rows, the door, its canopy
+    for (const u of [-12, 0, 12]) {
+      panel(b, 24, 16, "front", u, 2, 4, 36, "#e8efe9", false, 0.45);
+    }
+    panel(b, 24, 16, "front", 6, 5, -1, 3.5, "#42362c", false, 0.5);
+    b.box([6, 17.2, 3.5], 8, 2.4, 0.8, 0, "#e8efe9");
+    b.box([-10, -6, 40], 9, 7, 4.5, 0, "#c6d6cf");
+  },
+  /** 20 × 14, ~20 high: a shop, its big window and striped awning */
+  shop: (b) => {
+    b.box([0, 0, -3], 40, 28, 19, 0, "#f1e3c8");
+    b.box([0, 0, 16], 41.2, 29.2, 1.6, 0, "#6b5a4e");
+    // The sign, its lit letters; the shop window, the door
+    panel(b, 20, 14, "front", 0, 40, 12, 15.6, "#2e5f9e");
+    panel(b, 20, 14, "front", -2, 22, 13, 14.6, "#ffe9a6", true, 0.35);
+    panel(b, 20, 14, "front", -5, 24, 1, 9.5, SHOP_GLASS, true);
+    panel(b, 20, 14, "front", 12, 6, -1, 9.5, "#7a4a2a");
+    panel(b, 20, 14, "back", 0, 20, 4, 8, WINDOW_DARK);
+    awning(b, -20, 20, 14, 11.5, 2, 8.5, 6, AWNING_RED, "#f6f1e6");
+    b.box([-8, -6, 17.6], 7, 6, 3, 0, ROOF_BOX);
+  },
+  /** 32 × 22, ~24 high: a corrugated warehouse, a big front door */
+  warehouse: (b) => {
+    b.box([0, 0, -3], 64, 44, 19, 0, STEEL);
+    // The roof: its ridge from the front to the back, the gables
+    const profile: [number, number][] = [
+      [-33, 15.5],
+      [0, 24],
+      [33, 15.5],
+    ];
+    roof(b, profile, 23, "#566676", true);
+    ends(
+      b,
+      [
+        [-32, 16],
+        [0, 23.7],
+        [32, 16],
+      ],
+      22,
+      STEEL,
+      true
+    );
+    // The ribs on the sides
+    for (const u of [-15, -5, 5, 15]) {
+      panel(b, 32, 22, "left", u, 2.5, -1, 16, STEEL_DARK);
+      panel(b, 32, 22, "right", u, 2.5, -1, 16, STEEL_DARK);
+    }
+    // The roller door, its slats; a small door, a lamp
+    panel(b, 32, 22, "front", -4, 22, -1, 13, "#d9a83a");
+    for (const z of [3, 7, 11]) {
+      panel(b, 32, 22, "front", -4, 22, z, z + 0.6, "#a87d22", false, 0.35);
+    }
+    panel(b, 32, 22, "front", 18, 5, -1, 9, "#3c4a58");
+    b.box([-4, 22.6, 14], 3, 1.2, 1.2, 0, LAMP_WARM);
+    panel(b, 32, 22, "front", -4, 2.6, 14.1, 15, LAMP_WARM, true, 1.25);
+    panel(b, 32, 22, "back", -16, 10, 9, 13, WINDOW_DARK);
+    panel(b, 32, 22, "back", 16, 10, 9, 13, WINDOW_DARK);
+  },
+  /** 15 × 12, ~24 high: a village house */
+  house: (b) =>
+    house(b, {
+      walls: "#f3e6c4",
+      roof: "#b8432e",
+      ridge: "#8e2f22",
+      door: "#7a4a2a",
+      shutters: "#3f7a4a",
+    }),
+  /** 15 × 12, ~24 high: a pale blue house, a slate roof */
+  house2: (b) =>
+    house(b, {
+      walls: "#b8d4e6",
+      roof: "#3e4652",
+      ridge: "#2c323b",
+      door: "#8a5a2b",
+      shutters: "#f4f4ef",
+    }),
+  /** 12 × 10, ~20 high: a small white cottage, thatched */
+  cottage: (b) => {
+    b.box([0, 0, -3], 24, 20, 13, 0, "#f5f3ee");
+    // A hipped thatch: the ridge along x
+    const eave = 9;
+    const top = 19.5;
+    const [ex, ey, rx] = [13.5, 11.5, 5];
+    quad(
+      b,
+      [-ex, ey, eave],
+      [ex, ey, eave],
+      [rx, 0, top],
+      [-rx, 0, top],
+      THATCH
+    );
+    quad(
+      b,
+      [ex, -ey, eave],
+      [-ex, -ey, eave],
+      [-rx, 0, top],
+      [rx, 0, top],
+      THATCH
+    );
+    b.tri([ex, ey, eave], [ex, -ey, eave], [rx, 0, top], THATCH_DARK);
+    b.tri([-ex, -ey, eave], [-ex, ey, eave], [-rx, 0, top], THATCH_DARK);
+    b.prism([-rx, 0, top], [rx, 0, top], 0.9, 0.9, 4, THATCH_DARK);
+    // The door, the windows, a flower box
+    panel(b, 12, 10, "front", 1, 4, -1, 7.5, "#6e4a2c");
+    panel(b, 12, 10, "front", -7, 3.6, 3.5, 7, WINDOW_BLUE);
+    panel(b, 12, 10, "front", 7.5, 3.6, 3.5, 7, WINDOW_BLUE);
+    panel(b, 12, 10, "back", 0, 4, 3.5, 7, WINDOW_BLUE);
+    b.box([-7, 10.7, 2.2], 5, 1.4, 1.3, 0, "#7a4a2a");
+    for (const [x, color] of [
+      [-8.6, "#e8437a"],
+      [-7, "#ffd23f"],
+      [-5.4, "#b06ae0"],
+    ] as [number, string][]) {
+      b.tri(
+        [x - 0.8, 10.7, 3.4],
+        [x + 0.8, 10.7, 3.4],
+        [x, 11.2, 4.6],
+        color,
+        true
+      );
+    }
+    b.box([7, -5, 14], 2.6, 2.6, 8, 0, "#8d8478");
+  },
+  /** 18 × 13, ~28 high: a red barn, a gambrel roof (its ridge front to back) */
+  barn: (b) => {
+    b.box([0, 0, -3], 36, 26, 17, 0, BARN_RED);
+    roof(
+      b,
+      [
+        [-19, 13.5],
+        [-12.5, 22.5],
+        [0, 27.5],
+        [12.5, 22.5],
+        [19, 13.5],
+      ],
+      14,
+      "#4a4a50",
+      true
+    );
+    ends(
+      b,
+      [
+        [-18, 14],
+        [-12.2, 22.2],
+        [0, 27],
+        [12.2, 22.2],
+        [18, 14],
+      ],
+      13,
+      BARN_RED,
+      true
+    );
+    // White trims: corners, the eaves' line; the doors, their X; the hayloft
+    for (const u of [-17.4, 17.4]) {
+      panel(b, 18, 13, "front", u, 1.2, -1, 14, TRIM);
+    }
+    panel(b, 18, 13, "front", 0, 36, 13.4, 14.4, TRIM);
+    panel(b, 18, 13, "front", 0, 16, -1, 12, TRIM);
+    panel(b, 18, 13, "front", 0, 14, -1, 11, "#8f2a22", false, 0.35);
+    for (const x0 of [-7, 0]) {
+      diagonal(b, [x0, 13.45, -0.5], [x0 + 7, 13.45, 10.5], 0.6, TRIM);
+      diagonal(b, [x0 + 7, 13.45, -0.5], [x0, 13.45, 10.5], 0.6, TRIM);
+    }
+    panel(b, 18, 13, "front", 0, 6, 16, 21, TRIM);
+    panel(b, 18, 13, "front", 0, 4.4, 16.6, 20.4, "#5a1c16", false, 0.35);
+    for (const u of [-8, 8]) {
+      panel(b, 18, 13, "left", u, 4, 5, 9, TRIM);
+      panel(b, 18, 13, "right", u, 4, 5, 9, TRIM);
+    }
+  },
+  /** 8 × 5, ~12 high: a market stall */
+  stall: (b) => {
+    b.box([0, 2, -1], 15, 4, 6, 0, WOOD);
+    b.box([0, 2, 5], 15.6, 4.6, 0.6, 0, WOOD_LIGHT);
+    // The goods
+    b.pyramid([-4.5, 2, 5.6], 3.5, 1.6, 0.3, "#e04a2c");
+    b.pyramid([0, 2, 5.6], 3.5, 1.6, -0.2, "#f2c230");
+    b.pyramid([4.5, 2, 5.6], 3.5, 1.6, 0.1, "#6ab04c");
+    b.box([-3, -3, -1], 4, 3, 4, 0.2, WOOD_LIGHT);
+    for (const [x, y, z] of [
+      [-7.3, 4.3, 10.6],
+      [7.3, 4.3, 10.6],
+      [-7.3, -4.3, 11.8],
+      [7.3, -4.3, 11.8],
+    ]) {
+      b.prism([x, y, -1], [x, y, z], 0.45, 0.45, 3, WOOD);
+    }
+    // The striped canopy, sloping to the front, its edge
+    const stripes = 4;
+    for (let i = 0; i < stripes; i++) {
+      const x0 = -8.5 + (17 * i) / stripes;
+      const x1 = -8.5 + (17 * (i + 1)) / stripes;
+      const color = i % 2 ? "#f6f1e6" : "#2f8fd8";
+      quad(
+        b,
+        [x0, -5.5, 12.3],
+        [x1, -5.5, 12.3],
+        [x1, 5.6, 10.6],
+        [x0, 5.6, 10.6],
+        color,
+        false,
+        true
+      );
+      quad(
+        b,
+        [x0, 5.6, 10.6],
+        [x1, 5.6, 10.6],
+        [x1, 5.6, 9.2],
+        [x0, 5.6, 9.2],
+        color,
+        false,
+        true
+      );
+    }
+  },
+  /** Radius 5, ~12 high: a stone well, a little roof */
+  well: (b) => {
+    column(b, -2, 4, 5, 5, 8, STONE_GREY, "#2f5a7a");
+    column(b, 4, 4.8, 5.2, 5.2, 8, "#a5a093", "#2f5a7a");
+    for (const x of [-4.2, 4.2]) {
+      b.prism([x, 0, 4], [x, 0, 9.5], 0.5, 0.5, 3, WOOD_DARK);
+    }
+    b.prism([-4.4, 0, 8.2], [4.4, 0, 8.2], 0.35, 0.35, 4, WOOD_DARK);
+    roof(
+      b,
+      [
+        [-4.2, 8.6],
+        [0, 12],
+        [4.2, 8.6],
+      ],
+      5.6,
+      "#9a4a32"
+    );
+    b.box([1, 0, 5.5], 1.6, 1.6, 1.6, 0, WOOD);
+  },
+  /** Radius 9, ~45 high: a windmill, its sails facing +y */
+  windmill: (b) => {
+    column(b, -3, 7, 9, 9, 8, STONE_GREY);
+    column(b, 7, 31, 8.4, 6.4, 8, "#efe9dd");
+    column(b, 31, 32, 7.2, 7.2, 8, WOOD_DARK);
+    column(b, 32, 41, 7.2, 0.2, 8, "#8a3a2e");
+    // The door, the windows (on the faces facing +y, x)
+    const front = Math.cos(Math.PI / 8);
+    quad(
+      b,
+      [-1.8, 9 * front + 0.2, -1],
+      [1.8, 9 * front + 0.2, -1],
+      [1.8, 9 * front + 0.2, 5.5],
+      [-1.8, 9 * front + 0.2, 5.5],
+      WOOD_DARK
+    );
+    for (const [z0, z1] of [
+      [14, 18],
+      [23, 27],
+    ]) {
+      const r0 = (8.4 - (2 * (z0 - 7)) / 24) * front + 0.2;
+      const r1 = (8.4 - (2 * (z1 - 7)) / 24) * front + 0.2;
+      quad(
+        b,
+        [-1.2, r0, z0],
+        [1.2, r0, z0],
+        [1.2, r1, z1],
+        [-1.2, r1, z1],
+        WINDOW_DARK
+      );
+      quad(
+        b,
+        [r0, -1.2, z0],
+        [r0, 1.2, z0],
+        [r1, 1.2, z1],
+        [r1, -1.2, z1],
+        WINDOW_DARK
+      );
+    }
+    // The hub, the four sails (an X)
+    b.prism([0, 6, 30], [0, 9.2, 30], 1.3, 1.1, 5, WOOD_DARK);
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const at = (along: number, across: number, y: number): Vec => [
+        c * along - s * across,
+        y,
+        30 + s * along + c * across,
+      ];
+      quad(
+        b,
+        at(0, -0.4, 9.3),
+        at(15, -0.4, 9.3),
+        at(15, 0.4, 9.3),
+        at(0, 0.4, 9.3),
+        WOOD_DARK,
+        false,
+        true
+      );
+      quad(
+        b,
+        at(3, 0.5, 9.1),
+        at(15, 0.5, 9.1),
+        at(15, 3.6, 9.1),
+        at(3, 3, 9.1),
+        SAIL,
+        false,
+        true
+      );
+    }
+  },
+  // ---- Plants ----
+  /** A tuft of thin blades (5 triangles) */
+  grass: (b) => {
+    for (const [x, y, lx, ly, h, color] of [
+      [0, 0, 0.3, 0.2, 4.2, "#5fae3c"],
+      [0.9, 0.4, 1.4, 0.8, 3.4, "#4c9a32"],
+      [-0.8, 0.5, -1.3, 0.9, 3.6, "#6cbc45"],
+      [0.3, -0.9, 0.6, -1.5, 3, "#4c9a32"],
+      [-0.5, -0.6, -1.2, -1.1, 2.8, "#5fae3c"],
+    ] as [number, number, number, number, number, string][]) {
+      const side = 0.35;
+      b.tri(
+        [x - side * y, y + side * x - side, 0],
+        [x + side, y - side * 0.5, 0],
+        [lx, ly, h],
+        color,
+        true
+      );
+    }
+  },
+  /** A few small flowers: stem, head (16 triangles) */
+  flowers: (b) => {
+    for (const [x, y, h, color] of [
+      [0, 0, 3.8, "#ffd23f"],
+      [1.6, 0.8, 3, "#f8f6f0"],
+      [-1.4, 1, 3.4, "#f08ab8"],
+      [0.4, -1.5, 2.8, "#9a62d8"],
+    ] as [number, number, number, string][]) {
+      b.tri([x - 0.2, y, 0], [x + 0.2, y, 0], [x, y, h], "#4c9a32", true);
+      const ring: Vec[] = [0, 1, 2].map((i) => {
+        const a = (i / 3) * Math.PI * 2 + x;
+        return [x + Math.cos(a) * 0.9, y + Math.sin(a) * 0.9, h + 0.5];
+      });
+      for (let i = 0; i < 3; i++) {
+        b.tri([x, y, h - 0.3], ring[i], ring[(i + 1) % 3], color, true);
+      }
+    }
+  },
 };
 
 function pine(b: LowPolyBuilder, o: Vec, snowy: boolean) {
@@ -114,6 +616,311 @@ function pine(b: LowPolyBuilder, o: Vec, snowy: boolean) {
       snowy ? SNOW : PINE_DARK
     );
   }
+}
+
+// ---- The buildings' helpers ----
+
+type Side = "front" | "back" | "left" | "right";
+const SIDES: Side[] = ["front", "back", "left", "right"];
+
+/** Two triangles: a, b, c, d in turn */
+function quad(
+  b: LowPolyBuilder,
+  p0: Vec,
+  p1: Vec,
+  p2: Vec,
+  p3: Vec,
+  color: string,
+  bright = false,
+  twoSided = false
+) {
+  b.tri(p0, p1, p2, color, twoSided, bright);
+  b.tri(p0, p2, p3, color, twoSided, bright);
+}
+
+/**
+ * A flat rectangle laid on a wall of a box (half-extents hx, hy, centred on the
+ * origin), `out` in front of it: centred at u along the wall, w wide, from z0 to z1.
+ * Front: +y, back: -y, right: +x, left: -x
+ */
+function panel(
+  b: LowPolyBuilder,
+  hx: number,
+  hy: number,
+  side: Side,
+  u: number,
+  w: number,
+  z0: number,
+  z1: number,
+  color: string,
+  bright = false,
+  out = 0.25
+) {
+  const a = u - w / 2;
+  const c = u + w / 2;
+  switch (side) {
+    case "front": {
+      const y = hy + out;
+      quad(b, [a, y, z0], [c, y, z0], [c, y, z1], [a, y, z1], color, bright);
+      break;
+    }
+    case "back": {
+      const y = -hy - out;
+      quad(b, [c, y, z0], [a, y, z0], [a, y, z1], [c, y, z1], color, bright);
+      break;
+    }
+    case "right": {
+      const x = hx + out;
+      quad(b, [x, c, z0], [x, a, z0], [x, a, z1], [x, c, z1], color, bright);
+      break;
+    }
+    case "left": {
+      const x = -hx - out;
+      quad(b, [x, a, z0], [x, c, z0], [x, c, z1], [x, a, z1], color, bright);
+      break;
+    }
+  }
+}
+
+/** A band around the four walls of a box (half-extents hx, hy), from z0 to z1 */
+function band(
+  b: LowPolyBuilder,
+  hx: number,
+  hy: number,
+  z0: number,
+  z1: number,
+  color: string,
+  out = 0.25
+) {
+  for (const side of SIDES) {
+    const w = 2 * ((side === "front" || side === "back" ? hx : hy) + out);
+    panel(b, hx, hy, side, 0, w, z0, z1, color, false, out);
+  }
+}
+
+/** Maps (across, along, z): the ridge along x, or along y */
+function ridgeAxis(alongY: boolean) {
+  return (across: number, along: number, z: number): Vec =>
+    alongY ? [across, along, z] : [along, across, z];
+}
+
+/**
+ * A roof from its profile across the ridge ((across, z) points, eave to eave),
+ * running from -length to length along the ridge (x, or y)
+ */
+function roof(
+  b: LowPolyBuilder,
+  profile: [number, number][],
+  length: number,
+  color: string,
+  alongY = false
+) {
+  const p = ridgeAxis(alongY);
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [a0, z0] = profile[i];
+    const [a1, z1] = profile[i + 1];
+    quad(
+      b,
+      p(a0, -length, z0),
+      p(a0, length, z0),
+      p(a1, length, z1),
+      p(a1, -length, z1),
+      color,
+      false,
+      true
+    );
+  }
+}
+
+/** The gables closing a roof's two ends (a convex profile), at ±at along the ridge */
+function ends(
+  b: LowPolyBuilder,
+  profile: [number, number][],
+  at: number,
+  color: string,
+  alongY = false
+) {
+  const p = ridgeAxis(alongY);
+  for (const k of [-at, at]) {
+    for (let i = 1; i + 1 < profile.length; i++) {
+      b.tri(
+        p(profile[0][0], k, profile[0][1]),
+        p(profile[i][0], k, profile[i][1]),
+        p(profile[i + 1][0], k, profile[i + 1][1]),
+        color
+      );
+    }
+  }
+}
+
+/** A thin strip from a to b, in the plane y = constant (a door's cross) */
+function diagonal(
+  b: LowPolyBuilder,
+  a: Vec,
+  c: Vec,
+  width: number,
+  color: string
+) {
+  const length = Math.hypot(c[0] - a[0], c[2] - a[2]);
+  const nx = (-(c[2] - a[2]) / length) * (width / 2);
+  const nz = ((c[0] - a[0]) / length) * (width / 2);
+  quad(
+    b,
+    [a[0] + nx, a[1], a[2] + nz],
+    [c[0] + nx, c[1], c[2] + nz],
+    [c[0] - nx, c[1], c[2] - nz],
+    [a[0] - nx, a[1], a[2] - nz],
+    color
+  );
+}
+
+/**
+ * An upright column around the origin, a face (not an edge, as the builder's prism)
+ * towards +y: its radius from r0 (z0) to r1 (z1), its top closed
+ */
+function column(
+  b: LowPolyBuilder,
+  z0: number,
+  z1: number,
+  r0: number,
+  r1: number,
+  sides: number,
+  color: string,
+  topColor = color
+) {
+  const ring = (z: number, r: number): Vec[] =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = Math.PI / 2 + ((i + 0.5) / sides) * Math.PI * 2;
+      return [Math.cos(a) * r, Math.sin(a) * r, z];
+    });
+  const bottom = ring(z0, r0);
+  const top = ring(z1, r1);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    quad(b, bottom[i], bottom[j], top[j], top[i], color);
+  }
+  for (let i = 1; i + 1 < sides; i++) {
+    b.tri(top[0], top[i], top[i + 1], topColor);
+  }
+}
+
+/**
+ * A striped awning on the front wall (y = wall), from x0 to x1: from z top at the
+ * wall down to z low, `depth` out
+ */
+function awning(
+  b: LowPolyBuilder,
+  x0: number,
+  x1: number,
+  wall: number,
+  top: number,
+  depth: number,
+  low: number,
+  stripes: number,
+  color: string,
+  other: string
+) {
+  for (let i = 0; i < stripes; i++) {
+    const a = x0 + ((x1 - x0) * i) / stripes;
+    const c = x0 + ((x1 - x0) * (i + 1)) / stripes;
+    const tint = i % 2 ? other : color;
+    quad(
+      b,
+      [a, wall + 0.2, top],
+      [c, wall + 0.2, top],
+      [c, wall + depth, low],
+      [a, wall + depth, low],
+      tint,
+      false,
+      true
+    );
+    // (its hanging edge)
+    quad(
+      b,
+      [a, wall + depth, low],
+      [c, wall + depth, low],
+      [c, wall + depth, low - 1.2],
+      [a, wall + depth, low - 1.2],
+      tint,
+      false,
+      true
+    );
+  }
+}
+
+/** A house, 15 × 12, ~24 high: its ridge along x, the door and windows on the front */
+function house(
+  b: LowPolyBuilder,
+  colors: {
+    walls: string;
+    roof: string;
+    ridge: string;
+    door: string;
+    shutters: string;
+  }
+) {
+  const [hx, hy, eave, top] = [15, 12, 13, 24];
+  b.box([0, 0, -3], hx * 2, hy * 2, eave + 3, 0, colors.walls);
+  // The roof, a little over the walls; its gables, its ridge; a chimney
+  const ey = 13.6;
+  const ez = eave - 0.8;
+  roof(
+    b,
+    [
+      [-ey, ez],
+      [0, top],
+      [ey, ez],
+    ],
+    hx + 1.2,
+    colors.roof
+  );
+  ends(
+    b,
+    [
+      [-hy, eave],
+      [0, top - 0.8],
+      [hy, eave],
+    ],
+    hx,
+    colors.walls
+  );
+  b.prism([-hx - 1.2, 0, top], [hx + 1.2, 0, top], 0.7, 0.7, 4, colors.ridge);
+  b.box([8, -5, 15], 3, 3, 12, 0, "#9a5a46");
+  // The door, its step; the windows, their shutters
+  panel(b, hx, hy, "front", 0, 4.4, -1, 8.5, colors.door);
+  b.box([0, 12.9, -3], 6, 1.8, 3.6, 0, "#a5a093");
+  for (const u of [-8.5, 8.5]) {
+    panel(b, hx, hy, "front", u, 4, 4.5, 9.5, WINDOW_BLUE);
+    panel(
+      b,
+      hx,
+      hy,
+      "front",
+      u - 3,
+      1.6,
+      4.5,
+      9.5,
+      colors.shutters,
+      false,
+      0.3
+    );
+    panel(
+      b,
+      hx,
+      hy,
+      "front",
+      u + 3,
+      1.6,
+      4.5,
+      9.5,
+      colors.shutters,
+      false,
+      0.3
+    );
+    panel(b, hx, hy, "back", u, 4, 4.5, 9.5, WINDOW_BLUE);
+  }
+  panel(b, hx, hy, "left", 0, 4, 4.5, 9.5, WINDOW_BLUE);
+  panel(b, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
 }
 
 export class HubProps {

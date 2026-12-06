@@ -600,7 +600,31 @@ A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 16, 32, 64, 128
 
 PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura",
               "cactus", "deadtree", "bush", "rock", "boulder", "reed", "mushroom",
-              "lamppost"]
+              "lamppost", "tower", "tower2", "block", "block2", "shop", "warehouse",
+              "house", "house2", "cottage", "barn", "stall", "well", "windmill",
+              "grass", "flowers"]
+# The buildings' footprints: half width (model x), half depth (model y), model units
+# (as the engine's SOLID_PROPS); a model's front faces its +y
+FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
+              "block2": (24, 16), "shop": (20, 14), "warehouse": (32, 22),
+              "house": (15, 12), "house2": (15, 12), "cottage": (12, 10),
+              "barn": (18, 13), "stall": (8, 5), "well": (5, 5), "windmill": (9, 9)}
+HUB_PROP_SCALE = 1.5  # the engine draws the props this much bigger
+CITY_LOT = 150  # px between two city lots' centres
+CITY_ROAD_CLEAR = 72  # px from a road's centreline to a building (the lampposts)
+VILLAGE_RINGS = (460, 660)  # px: the houses around the village square
+HAMLET = (700, 2400, 175)  # px along the roads leaving the village: from, to, step
+FARMS = 9
+# Small plants: biome -> [(type, grid spacing px, keep probability)]
+GROUND_COVER = {
+    "meadow": [("grass", 56, 0.55), ("flowers", 84, 0.3)],
+    "sakura": [("grass", 56, 0.5), ("flowers", 76, 0.45)],
+    "forest": [("grass", 64, 0.35), ("flowers", 120, 0.15)],
+    "taiga": [("grass", 72, 0.25)],
+    "jungle": [("grass", 60, 0.4)],
+    "swamp": [("grass", 64, 0.35)],
+    "beach": [("grass", 140, 0.12)],
+}
 # biome: (grid spacing px, keep probability, [(type, weight, (min scale, max scale))])
 PROP_RULES = {
     "forest": (90, 0.85, [("oak", 4, (85, 130)), ("birch", 2, (85, 125)),
@@ -807,14 +831,196 @@ def finalize(data):
     attrs |= np.where(lava, A_LAVA, 0).astype(np.uint8)
     return {"h": out_h, "attrs": attrs, "biome": biome, "water": water, "road": road,
             "bridge": bridge, "lava": lava, "frozen": frozen, "sea": sea,
-            "road_dist": rdist, "raised": int(raised.sum()),
+            "road_dist": rdist, "road_x": path[nearest, 0], "road_y": path[nearest, 1],
+            "raised": int(raised.sum()),
             "max_cut": max_cut * HEIGHT_MAX}
+
+
+def facing(dx, dy):
+    """The rotation (degrees) turning a model's front (+y) toward map direction (dx, dy)
+    (the engine turns the models about z, the map's y going down)"""
+    return math.degrees(math.atan2(-dx, -dy)) % 360
+
+
+def footprint_cells(x, y, rot, hx, hy, margin=0.0):
+    """The cells (j, i arrays) under a footprint at (x, y) px turned by rot degrees,
+    half extents hx, hy px (plus a margin, px)"""
+    r = math.radians(rot)
+    reach = math.hypot(hx, hy) + margin
+    i0, i1 = int((x - reach) // CELL), int((x + reach) // CELL) + 1
+    j0, j1 = int((y - reach) // CELL), int((y + reach) // CELL) + 1
+    ii, jj = np.meshgrid(np.arange(max(0, i0), min(W, i1 + 1)),
+                         np.arange(max(0, j0), min(H, j1 + 1)))
+    ox = ii * CELL - x
+    wy = -(jj * CELL - y)
+    lx = math.cos(r) * ox + math.sin(r) * wy
+    ly = -math.sin(r) * ox + math.cos(r) * wy
+    inside = (np.abs(lx) <= hx + margin) & (np.abs(ly) <= hy + margin)
+    return jj[inside], ii[inside]
+
+
+def place_buildings(data, fin):
+    """The city's blocks and the village (its houses, its hamlet, the farms around):
+    [type, x, y, scale, rot] per building, the cells they take (with a margin), the
+    ground flattened under them (fin["h"] changed). Its own random numbers: the other
+    props stay where they were."""
+    names = data["names"]
+    biome = fin["biome"]
+    h = fin["h"]
+    rng = np.random.default_rng(SEED + 900)
+    taken = np.zeros((H, W), dtype=bool)
+    blocked = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"]
+    sites = {sid: np.array(cell((x, y))) * CELL for sid, _, x, y in SITES}
+    site_pts = np.array(list(sites.values()))
+    sea_dist = ndimage.distance_transform_edt(~fin["sea"]) * CELL
+    flatten = []  # (cells j, i of the core, of the ring, target height)
+    out = []
+
+    def try_place(kind, x, y, rot, scale, allowed, road_clear, max_slope=48):
+        hx, hy = (v * HUB_PROP_SCALE * scale / 100 for v in FOOTPRINTS[kind])
+        if np.min(np.hypot(site_pts[:, 0] - x, site_pts[:, 1] - y)) < SITE_CLEAR + max(hx, hy):
+            return False
+        jj, ii = footprint_cells(x, y, rot, hx, hy, CELL)
+        if len(jj) == 0 or blocked[jj, ii].any() or taken[jj, ii].any():
+            return False
+        if not np.isin(biome[jj, ii], allowed).all():
+            return False
+        if (fin["road_dist"][jj, ii] * CELL < road_clear).any():
+            return False
+        core = h[jj, ii]
+        if core.max() - core.min() > max_slope:
+            return False
+        out.append([PROP_TYPES.index(kind), int(x), int(y), int(scale), int(rot) % 360])
+        tj, ti = footprint_cells(x, y, rot, hx, hy, CELL * 1.5)
+        taken[tj, ti] = True
+        rj, ri = footprint_cells(x, y, rot, hx, hy, CELL * 3)
+        flatten.append((jj, ii, rj, ri, float(np.median(core))))
+        return True
+
+    def toward_road(x, y, snap):
+        i = min(W - 1, max(0, round(x / CELL)))
+        j = min(H - 1, max(0, round(y / CELL)))
+        dx = fin["road_x"][j, i] * CELL - x
+        dy = fin["road_y"][j, i] * CELL - y
+        rot = facing(dx, dy)
+        return round(rot / 90) * 90 if snap else rot
+
+    # --- The city: lots on a grid, towers in the centre, shops on the edges,
+    # warehouses by the sea, a few small parks
+    city = names.index("city")
+    cx, cy = sites["city"]
+    parks = []
+    for gy in np.arange(CITY_LOT / 2, H * CELL, CITY_LOT):
+        for gx in np.arange(CITY_LOT / 2, W * CELL, CITY_LOT):
+            i, j = int(gx // CELL), int(gy // CELL)
+            if biome[j, i] != city or blocked[j, i]:
+                continue
+            x = gx + rng.uniform(-8, 8)
+            y = gy + rng.uniform(-8, 8)
+            d = math.hypot(x - cx, y - cy)
+            if rng.uniform() < 0.1:
+                parks.append((x, y))
+                continue
+            if sea_dist[j, i] < 600 and rng.uniform() < 0.6:
+                kinds, scale = ["warehouse"], rng.uniform(85, 110)
+            elif d < 1300:
+                kinds, scale = ["tower", "tower", "tower2", "block"], rng.uniform(95, 130)
+            elif d < 2600:
+                kinds, scale = ["block", "block2", "tower2", "shop"], rng.uniform(90, 115)
+            else:
+                kinds, scale = ["shop", "block2", "block", "house2"], rng.uniform(88, 110)
+            kind = kinds[rng.integers(len(kinds))]
+            near = fin["road_dist"][j, i] * CELL < 420
+            rot = toward_road(x, y, True) if near else 90 * rng.integers(4)
+            if not try_place(kind, x, y, rot, scale, [city], CITY_ROAD_CLEAR):
+                # (a smaller one, or a park)
+                if not try_place("shop", x, y, rot, 90, [city], CITY_ROAD_CLEAR):
+                    parks.append((x, y))
+
+    # --- The village: houses around its square facing it, market stalls, a well
+    vx, vy = sites["village"]
+    meadow = names.index("meadow")
+    village_biomes = [meadow, names.index("forest"), names.index("beach")]
+    houses = ["house", "house", "house2", "house2", "cottage"]
+    for k in range(9):
+        a = 2 * math.pi * k / 9 + 0.2
+        x, y = vx + math.cos(a) * 350, vy + math.sin(a) * 350
+        try_place("stall", x, y, facing(vx - x, vy - y), 130, village_biomes, 50)
+    for k in range(12):
+        a = 2 * math.pi * k / 12 + 0.45
+        if try_place("well", vx + math.cos(a) * 345, vy + math.sin(a) * 345, 0, 110,
+                     village_biomes, 50):
+            break
+    for radius in VILLAGE_RINGS:
+        n = int(2 * math.pi * radius / 118)
+        offset = rng.uniform(0, 2 * math.pi)
+        for k in range(n):
+            a = offset + 2 * math.pi * k / n
+            x, y = vx + math.cos(a) * radius, vy + math.sin(a) * radius
+            kind = houses[rng.integers(len(houses))]
+            try_place(kind, x, y, facing(vx - x, vy - y), rng.uniform(128, 145),
+                      village_biomes, 60)
+    # Its hamlet along the roads leaving it
+    for pts in data["roads"]:
+        px = np.array([cell(p) for p in pts]) * CELL
+        ends = [px, px[::-1]]
+        for path in ends:
+            if math.hypot(path[0, 0] - vx, path[0, 1] - vy) > 64:
+                continue
+            seg = np.hypot(*np.diff(path, axis=0).T)
+            s_along = np.concatenate([[0], np.cumsum(seg)])
+            for d in np.arange(HAMLET[0], min(HAMLET[1], s_along[-1]), HAMLET[2]):
+                rx_, ry_ = np.interp(d, s_along, path[:, 0]), np.interp(d, s_along, path[:, 1])
+                dx = np.interp(d + 8, s_along, path[:, 0]) - np.interp(d - 8, s_along, path[:, 0])
+                dy = np.interp(d + 8, s_along, path[:, 1]) - np.interp(d - 8, s_along, path[:, 1])
+                norm = math.hypot(dx, dy) or 1
+                nx, ny = -dy / norm, dx / norm
+                for side in (1, -1):
+                    if rng.uniform() > 0.6:
+                        continue
+                    off = 115 + rng.uniform(0, 20)
+                    x, y = rx_ + nx * off * side, ry_ + ny * off * side
+                    kind = houses[rng.integers(len(houses))]
+                    try_place(kind, x, y, facing(-nx * side, -ny * side),
+                              rng.uniform(125, 140), village_biomes, 60)
+    # Farms around: a barn facing a road nearby, a windmill beside it
+    placed = 0
+    for _ in range(400):
+        if placed >= FARMS:
+            break
+        a = rng.uniform(0, 2 * math.pi)
+        dist = rng.uniform(1100, 3400)
+        x, y = vx + math.cos(a) * dist, vy + math.sin(a) * dist
+        i = min(W - 1, max(0, round(x / CELL)))
+        j = min(H - 1, max(0, round(y / CELL)))
+        rd = fin["road_dist"][j, i] * CELL
+        if biome[j, i] != meadow or not 160 < rd < 520:
+            continue
+        rot = toward_road(x, y, False)
+        if not try_place("barn", x, y, rot, rng.uniform(130, 145), [meadow], 120, 30):
+            continue
+        placed += 1
+        back = math.radians(rot)
+        # (behind the barn: away from the road)
+        bx, by = math.sin(back) * 150, math.cos(back) * 150
+        for side in (1, -1):
+            sx, sy = -by * 0.9 * side, bx * 0.9 * side
+            if try_place("windmill", x + bx + sx, y + by + sy, rot, 140, [meadow], 100, 30):
+                break
+
+    # Flatten the ground under each building (the ring around blending in)
+    for jj, ii, rj, ri, target in flatten:
+        free = ~(blocked[rj, ri])
+        h[rj[free], ri[free]] = h[rj[free], ri[free]] * 0.5 + target * 0.5
+        h[jj, ii] = target
+    return out, taken, parks
 
 
 def place_props(data, fin):
     """[type, x, y, scale, rot] per prop, deterministic"""
     names = data["names"]
     biome = fin["biome"]
+    buildings, taken, parks = place_buildings(data, fin)
     local = np.random.default_rng(SEED + 500)
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
     blocked |= fin["road_dist"] * CELL < ROAD_CLEAR
@@ -828,7 +1034,7 @@ def place_props(data, fin):
     def free(x, y):
         i = np.clip(np.round(x / CELL).astype(int), 0, W - 1)
         j = np.clip(np.round(y / CELL).astype(int), 0, H - 1)
-        ok = ~blocked[j, i]
+        ok = ~blocked[j, i] & ~taken[j, i]
         d = np.min(np.hypot(x[:, None] - sites[:, 0], y[:, None] - sites[:, 1]), axis=1)
         return ok & (d >= SITE_CLEAR), i, j
 
@@ -888,7 +1094,41 @@ def place_props(data, fin):
                     continue
                 props.append([lamp, int(x), int(y), 100,
                               int(heading + (90 if side > 0 else 270)) % 360])
-    return props
+
+    # The city's parks: a few trees and bushes in the lots left empty
+    rng = np.random.default_rng(SEED + 950)
+    for x, y in parks:
+        for _ in range(rng.integers(2, 5)):
+            px_, py_ = x + rng.uniform(-50, 50), y + rng.uniform(-50, 50)
+            i = min(W - 1, max(0, round(px_ / CELL)))
+            j = min(H - 1, max(0, round(py_ / CELL)))
+            if blocked[j, i] or taken[j, i] or fin["road_dist"][j, i] * CELL < 60:
+                continue
+            kind = ["oak", "birch", "bush", "bush"][rng.integers(4)]
+            props.append([PROP_TYPES.index(kind), int(px_), int(py_),
+                          int(rng.uniform(80, 115)), int(rng.integers(360))])
+
+    # Grass tufts and flowers
+    for name, covers in GROUND_COVER.items():
+        b = names.index(name)
+        for kind, spacing, keep in covers:
+            gx, gy = np.meshgrid(np.arange(spacing / 2, W * CELL, spacing),
+                                 np.arange(spacing / 2, H * CELL, spacing))
+            x = (gx + rng.uniform(-0.5, 0.5, gx.shape) * spacing).ravel()
+            y = (gy + rng.uniform(-0.5, 0.5, gy.shape) * spacing).ravel()
+            x = np.clip(np.floor(x), 0, W * CELL - 1)
+            y = np.clip(np.floor(y), 0, H * CELL - 1)
+            i = np.clip(np.round(x / CELL).astype(int), 0, W - 1)
+            j = np.clip(np.round(y / CELL).astype(int), 0, H - 1)
+            ok = (biome[j, i] == b) & ~blocked[j, i] & ~taken[j, i]
+            ok &= fin["road_dist"][j, i] * CELL > 32
+            ok &= rng.uniform(0, 1, x.shape) < keep
+            scale = rng.uniform(45, 90, x.shape)
+            rot = rng.integers(0, 360, x.shape)
+            for k in np.nonzero(ok)[0]:
+                props.append([PROP_TYPES.index(kind), int(x[k]), int(y[k]),
+                              int(scale[k]), int(rot[k])])
+    return buildings + props
 
 
 def minimap(data, fin, scale=32):
@@ -914,6 +1154,8 @@ def export(data, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     names = data["names"]
     fin = finalize(data)
+    # (the props first: the ground is flattened under the buildings)
+    props = place_props(data, fin)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     rcols, rrows = W // REGION, H // REGION
@@ -925,7 +1167,6 @@ def export(data, out_dir):
                 f.write(hq[np.ix_(jj, ii)].astype("<i2").tobytes())
                 f.write(attrs[np.ix_(jj, ii)].astype(np.uint8).tobytes())
 
-    props = place_props(data, fin)
     size = REGION * CELL
     per_region = {}
     for p in props:

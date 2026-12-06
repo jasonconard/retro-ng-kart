@@ -97,3 +97,15 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
 
 Roads are ~3 points wide (1.75 cells from the centerline), flat across, smoothed along,
 never steeper than 30 % (cut through the passes, raised to meet the sites' plateaus).
+
+## Buildings and small plants (`place_buildings`, `GROUND_COVER`)
+
+- Their own random numbers (SEED + 900 / 950): the trees and rocks stay where they were.
+- `FOOTPRINTS` (model units, the model's front facing its +y) must match the engine's
+  `SOLID_PROPS` (island.ts): the kart is stopped on the whole footprint.
+- The city: lots every `CITY_LOT` px in the city biome, facing the nearest road (snapped
+  to 90°), `CITY_ROAD_CLEAR` px from the roads; the village: rings around the square,
+  the hamlet along the roads leaving it, `FARMS` barns with a windmill.
+- The ground under a building is flattened to its median height (a 3 cell ring blends
+  in), before the region files are written.
+

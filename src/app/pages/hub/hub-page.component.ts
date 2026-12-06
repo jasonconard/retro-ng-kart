@@ -6,6 +6,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  signal,
   viewChild,
 } from "@angular/core";
 import { Router } from "@angular/router";
@@ -21,6 +22,7 @@ import { SettingsService } from "../../shared/services/settings.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
+import { HubMapComponent } from "./hub-map.component";
 
 /** Sizes of the touch buttons (the settings) */
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
@@ -37,7 +39,7 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
   selector: "app-hub-page",
   templateUrl: "./hub-page.component.html",
   styleUrls: ["./hub-page.component.scss"],
-  imports: [StickComponent, HubMinimapComponent],
+  imports: [StickComponent, HubMinimapComponent, HubMapComponent],
   host: {
     "(document:keydown.escape)": "back()",
     "(document:keydown.enter)": "enter()",
@@ -72,6 +74,16 @@ export class HubPageComponent implements OnDestroy {
     return site && HubPageComponent.playable(site) ? site : null;
   });
   private launching = false;
+  /** The island's map open (M): the kart waits */
+  readonly mapOpen = signal(false);
+
+  toggleMap(open = !this.mapOpen()) {
+    if (this.hub.loading() || this.hub.error()) {
+      return;
+    }
+    this.mapOpen.set(open);
+    this.hub.setPaused(open);
+  }
 
   /**
    * [ / ] or Page down / up: an hour less / more (to see the light); N / Shift+N: the
@@ -82,6 +94,8 @@ export class HubPageComponent implements OnDestroy {
       this.hub.clock.shift(-1);
     } else if (event.key === "]" || event.key === "PageUp") {
       this.hub.clock.shift(1);
+    } else if (event.code === "KeyM" && !event.repeat) {
+      this.toggleMap();
     } else if (event.code === "KeyN") {
       this.hub.cycleWeather(event.shiftKey ? -1 : 1);
     }
@@ -117,7 +131,7 @@ export class HubPageComponent implements OnDestroy {
   /** At a race's entrance: off to it (the kart comes back here after) */
   enter() {
     const site = this.entrance();
-    if (!site || this.launching) {
+    if (!site || this.launching || this.mapOpen()) {
       return;
     }
     this.launching = true;
@@ -139,6 +153,10 @@ export class HubPageComponent implements OnDestroy {
   }
 
   back() {
+    if (this.mapOpen()) {
+      this.toggleMap(false);
+      return;
+    }
     this.router.navigate(["/"]);
   }
 

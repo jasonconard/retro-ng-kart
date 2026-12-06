@@ -68,8 +68,12 @@ export interface IslandProp {
   rotation: number;
 }
 
-/** The props that stop the karts: their trunk's radius (map px, at scale 1) */
-export const SOLID_PROPS: Record<string, number> = {
+/**
+ * The props stopping the kart (model units, as drawn at scale 1): a number is a
+ * trunk's radius, a pair a building's footprint (half its width along the model's x,
+ * half its depth along y, turned with the prop)
+ */
+export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
   pine: 3,
   snowpine: 3,
   oak: 3,
@@ -83,14 +87,34 @@ export const SOLID_PROPS: Record<string, number> = {
   boulder: 9,
   mushroom: 6,
   lamppost: 1.5,
+  tower: [22, 22],
+  tower2: [20, 20],
+  block: [26, 18],
+  block2: [24, 16],
+  shop: [20, 14],
+  warehouse: [32, 22],
+  house: [15, 12],
+  house2: [15, 12],
+  cottage: [12, 10],
+  barn: [18, 13],
+  stall: [8, 5],
+  well: 5,
+  windmill: 9,
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
 /** The solid props of a region, in buckets of this size (map px) */
 const BUCKET = 64;
 
+/** A solid's numbers in the buckets: x, y, then a radius and 0, or half width, half
+ * depth and the rotation's cos and sin (a footprint) */
+const SOLID_STRIDE = 6;
+
 export class IslandRegion {
-  /** Solid props by bucket: [x, y, radius] flattened */
+  /**
+   * Solid props by bucket (every bucket each one covers, the island's bucket keys:
+   * the buckets past the region's sides too), SOLID_STRIDE numbers each
+   */
   readonly solids = new Map<number, number[]>();
   props: IslandProp[] = [];
 
@@ -110,7 +134,9 @@ export class Island implements TerrainProvider {
   private readonly side: number;
   private readonly regions = new Map<number, IslandRegion>();
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
-  private readonly solidRadius: number[];
+  private readonly solidShape: (number | readonly [number, number])[];
+  /** The biggest solid's reach (px): the regions this close to a point are checked */
+  private readonly solidReach: number;
 
   private constructor(
     readonly info: IslandInfo,
@@ -119,9 +145,15 @@ export class Island implements TerrainProvider {
     this.side = info.region + 1;
     this.width = (info.cols - 1) * info.cell;
     this.height = (info.rows - 1) * info.cell;
-    this.solidRadius = info.propTypes.map(
-      (type) => (SOLID_PROPS[type] ?? 0) * HUB_PROP_SCALE
-    );
+    this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
+    this.solidReach =
+      Math.max(
+        ...this.solidShape.map((shape) =>
+          typeof shape === "number" ? shape : Math.hypot(shape[0], shape[1])
+        )
+      ) *
+      HUB_PROP_SCALE *
+      2;
   }
 
   /** Loads the island's description (`base`: its folder, ending with /) */
@@ -193,19 +225,56 @@ export class Island implements TerrainProvider {
       rotation: (rot * Math.PI) / 180,
     }));
     for (const prop of region.props) {
-      const radius =
-        this.solidRadius[prop.type] * (prop.scale / HUB_PROP_SCALE);
-      if (radius > 0) {
-        const bucket = this.bucket(prop.x, prop.y);
-        let list = region.solids.get(bucket);
-        if (!list) {
-          list = [];
-          region.solids.set(bucket, list);
-        }
-        list.push(prop.x, prop.y, radius);
-      }
+      this.addSolid(region, prop);
     }
     return region;
+  }
+
+  /** A prop's solid in every bucket it covers */
+  private addSolid(region: IslandRegion, prop: IslandProp) {
+    const shape = this.solidShape[prop.type];
+    // (the model's units drawn at prop.scale)
+    const k = prop.scale;
+    let entry: number[];
+    let reach: number;
+    if (typeof shape === "number") {
+      if (shape <= 0) {
+        return;
+      }
+      reach = shape * k;
+      entry = [prop.x, prop.y, reach, 0, 0, 0];
+    } else {
+      const hx = shape[0] * k;
+      const hy = shape[1] * k;
+      reach = Math.hypot(hx, hy);
+      entry = [
+        prop.x,
+        prop.y,
+        hx,
+        hy,
+        Math.cos(prop.rotation),
+        Math.sin(prop.rotation),
+      ];
+    }
+    for (
+      let by = Math.floor((prop.y - reach) / BUCKET);
+      by <= Math.floor((prop.y + reach) / BUCKET);
+      by++
+    ) {
+      for (
+        let bx = Math.floor((prop.x - reach) / BUCKET);
+        bx <= Math.floor((prop.x + reach) / BUCKET);
+        bx++
+      ) {
+        const key = by * 4096 + bx;
+        let list = region.solids.get(key);
+        if (!list) {
+          list = [];
+          region.solids.set(key, list);
+        }
+        list.push(...entry);
+      }
+    }
   }
 
   private bucket(x: number, y: number): number {
@@ -351,31 +420,51 @@ export class Island implements TerrainProvider {
   /** A tree trunk, a rock... there */
   solidAt(x: number, y: number): boolean {
     const size = this.info.region * this.info.cell;
-    const region = this.regions.get(
-      this.key(
-        Math.min(this.info.regionCols - 1, Math.floor(x / size)),
-        Math.min(this.info.regionRows - 1, Math.floor(y / size))
-      )
+    const reach = this.solidReach;
+    const key = this.bucket(x, y);
+    // (the regions within the biggest solid's reach: a building may stand across a side)
+    const rx0 = Math.max(0, Math.floor((x - reach) / size));
+    const rx1 = Math.min(
+      this.info.regionCols - 1,
+      Math.floor((x + reach) / size)
     );
-    if (!region || region.solids.size === 0) {
-      return false;
+    const ry0 = Math.max(0, Math.floor((y - reach) / size));
+    const ry1 = Math.min(
+      this.info.regionRows - 1,
+      Math.floor((y + reach) / size)
+    );
+    for (let ry = ry0; ry <= ry1; ry++) {
+      for (let rx = rx0; rx <= rx1; rx++) {
+        const list = this.regions.get(this.key(rx, ry))?.solids.get(key);
+        if (list && Island.insideSolid(list, x, y)) {
+          return true;
+        }
+      }
     }
-    const bx = Math.floor(x / BUCKET);
-    const by = Math.floor(y / BUCKET);
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const list = region.solids.get((by + dy) * 4096 + bx + dx);
-        if (!list) {
-          continue;
+    return false;
+  }
+
+  /** Is (x, y) (map px) inside one of the solids of a bucket */
+  static insideSolid(list: number[], x: number, y: number): boolean {
+    for (let k = 0; k < list.length; k += SOLID_STRIDE) {
+      const ox = x - list[k];
+      const oy = y - list[k + 1];
+      const hy = list[k + 3];
+      if (hy === 0) {
+        const r = list[k + 2];
+        if (ox * ox + oy * oy < r * r) {
+          return true;
         }
-        for (let k = 0; k < list.length; k += 3) {
-          const r = list[k + 2];
-          const ox = x - list[k];
-          const oy = y - list[k + 1];
-          if (ox * ox + oy * oy < r * r) {
-            return true;
-          }
-        }
+        continue;
+      }
+      // (the footprint turned with the prop: the model's axes, the map's y down)
+      const cos = list[k + 4];
+      const sin = list[k + 5];
+      const wy = -oy;
+      const lx = cos * ox + sin * wy;
+      const ly = -sin * ox + cos * wy;
+      if (Math.abs(lx) < list[k + 2] && Math.abs(ly) < hy) {
+        return true;
       }
     }
     return false;

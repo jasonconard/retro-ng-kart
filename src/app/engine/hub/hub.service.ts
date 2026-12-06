@@ -48,6 +48,7 @@ import { HubClockService } from "./hub-clock.service";
 import { setHubGround, setHubLight } from "./hub-light";
 import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
 import { HubWeatherState } from "./weather/hub-weather";
+import { HubMarkers } from "./hub-markers";
 import {
   AdaptiveResolution,
   HUB_PROFILES,
@@ -88,6 +89,8 @@ const FAR_VIEW = 42_000;
 /** The fog: the island fades into the horizon far away */
 /** The weather's particles with the light weather setting (share of the profile's) */
 const LIGHT_WEATHER = 0.35;
+/** A teleport next to a tree or a building looks this far for a free place (px) */
+const TELEPORT_SEARCH = 240;
 /** The kart's shaking camera in an earthquake (px) */
 const QUAKE_SHAKE = 7;
 
@@ -162,6 +165,7 @@ export class HubService {
   private weather: HubWeatherState | null = null;
   private readonly events = new WeatherEvents();
   private particles: HubParticles | null = null;
+  private markers: HubMarkers | null = null;
   private farScene: Scene | null = null;
   private farCamera: PerspectiveCamera | null = null;
   private farTerrain: FarTerrain | null = null;
@@ -182,11 +186,13 @@ export class HubService {
   private fps = 0;
   private hudAt = 0;
   private running = false;
+  private paused = false;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
     this.stop();
     this.running = true;
+    this.paused = false;
     this.container = container;
     this.loading.set(true);
     this.error.set(null);
@@ -258,6 +264,82 @@ export class HubService {
     return `${ISLAND}${name}`;
   }
 
+  /** The kart waits (the map open), or drives again */
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    if (!paused) {
+      // (no catching up the time spent on the map)
+      this.lastFrame = performance.now();
+    }
+  }
+
+  /**
+   * The kart taken to a point of the island (map px), if it can drive there: never
+   * in the water or the lava (it would be stuck); next to a tree or a building, the
+   * nearest free place. The place it went to, or null when refused.
+   */
+  async teleport(
+    x: number,
+    y: number
+  ): Promise<{ x: number; y: number } | null> {
+    const island = this.island;
+    const player = this.player;
+    if (!island || !player || !island.inside(x, y)) {
+      return null;
+    }
+    await island.ensureAround(x, y, 2200);
+    if (!this.running || this.player !== player) {
+      return null;
+    }
+    const spot = HubService.freeSpot(island, x, y);
+    if (!spot) {
+      return null;
+    }
+    player.x = player.prevX = spot.x;
+    player.y = player.prevY = spot.y;
+    player.speed = 0;
+    player.accelerationLevel = 0;
+    player.fallStart = -1;
+    this.racerService.resetHeight(player);
+    this.cameraGround = player.h;
+    this.safe = { x: spot.x, y: spot.y, rotation: player.rotation };
+    // The ground and the props around it at once, the weather of the place
+    for (let k = 0; k < 40 && !this.chunks.ready(spot.x, spot.y); k++) {
+      this.chunks.update(spot.x, spot.y);
+    }
+    this.props.update(spot.x, spot.y, true);
+    this.weather?.snap();
+    this.hudAt = 0;
+    return spot;
+  }
+
+  /** A drivable place at (x, y) or near it (a tree, a building in the way) */
+  private static freeSpot(
+    island: Island,
+    x: number,
+    y: number
+  ): { x: number; y: number } | null {
+    const ok = (px: number, py: number) =>
+      island.inside(px, py) &&
+      !island.isWater(px, py) &&
+      !island.solidAt(px, py);
+    if (island.isWater(x, y)) {
+      return null;
+    }
+    for (let radius = 0; radius <= TELEPORT_SEARCH; radius += 16) {
+      const steps = Math.max(1, Math.round((radius * Math.PI * 2) / 24));
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2;
+        const px = x + Math.cos(a) * radius;
+        const py = y + Math.sin(a) * radius;
+        if (ok(px, py)) {
+          return { x: px, y: py };
+        }
+      }
+    }
+    return null;
+  }
+
   /** Where the kart is (to come back there after a race) */
   position(): HubReturn | null {
     const player = this.player;
@@ -280,6 +362,8 @@ export class HubService {
     this.props?.dispose();
     this.particles?.dispose();
     this.particles = null;
+    this.markers?.dispose();
+    this.markers = null;
     this.weather = null;
     this.chunks = null;
     this.props = null;
@@ -434,6 +518,7 @@ export class HubService {
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
     this.props = new HubProps(island, scene, profile.propRange);
+    this.markers = new HubMarkers(island, scene, farScene);
 
     // The sea: a plane under the island following the camera
     const sea = new Mesh(
@@ -488,7 +573,8 @@ export class HubService {
     if (delta > 0) {
       this.fps = this.fps * 0.95 + (1000 / delta) * 0.05;
     }
-    this.accumulator += delta;
+    // (paused: the map open; the scene still drawn, the kart waiting)
+    this.accumulator = this.paused ? 0 : this.accumulator + delta;
     while (this.accumulator >= PHYSICS_STEP) {
       this.tick(now);
       this.accumulator -= PHYSICS_STEP;
@@ -828,6 +914,7 @@ export class HubService {
       sky.night,
       day
     );
+    this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     const [near, far] = fogRange(local.fog);
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);
