@@ -9,10 +9,15 @@ a road and a windmill behind it; place_farms then gives each one:
   the house (rows of `croprow` on dark soil);
 - its fields around: rectangular plots in a patchwork aligned on the barn (grass
   verges between them), each with its crop drawn in rows on the ground (golden wheat,
-  yellow rapeseed, purple lavender, brown ploughed earth, green maize and cabbages).
-  They are painted by ground decals (hub-decals.ts, as the circuits' ground): one image
-  per group of nearby farms, transparent outside the plots, so the meadow's ground and
-  relief stay as they are. Never on a road, the water's banks, a building or a site.
+  pale yellow rapeseed, greyish mauve lavender, mid-brown ploughed earth, tender green
+  cabbages: a soft toon palette, the rows only a little lighter than their furrows),
+  the cabbage plots planted with low `croprow`s along some of their rows (seen up
+  close only: the small things' range). They are painted by ground decals
+  (hub-decals.ts, as the circuits' ground): one image per group of nearby farms,
+  transparent outside the plots, so the meadow's ground and relief stay as they are.
+  The paddocks are painted too (grazed grass). The decals are `bare`: no wild grass
+  grows on them (hub-grass.ts reads their alpha; short grass in the verges). Never on
+  a road, the water's banks, a building or a site.
 
 Its own random numbers (the other props stay where they were). The farmhouses take
 their cells in `taken` at once (as the village's buildings); the yards and the fields
@@ -47,15 +52,24 @@ PLOT_KEEP = 0.85
 #: px: a plot's edge from a road's centreline, from the water, from a race site
 FIELD_ROAD = 44
 FIELD_WATER = 80
-#: The crops: (name, weight, row colour, furrow colour, row px, period px)
+#: The crops: (name, weight, row colour, furrow colour, row px, period px). Soft toon
+#: tones beside the meadow's (128, 178, 82), each furrow ~12 % darker than its row
 CROPS = [
-    ("wheat", 3.0, (226, 190, 92), (196, 156, 70), 8, 11),
-    ("rapeseed", 2.0, (238, 214, 54), (150, 168, 58), 8, 12),
-    ("lavender", 1.2, (156, 112, 196), (104, 116, 70), 6, 12),
-    ("ploughed", 1.5, (136, 96, 62), (104, 72, 46), 6, 10),
-    ("greens", 2.0, (92, 152, 62), (112, 86, 56), 7, 12),
+    ("wheat", 3.0, (224, 194, 116), (200, 170, 100), 8, 11),
+    ("rapeseed", 2.0, (234, 222, 128), (204, 198, 112), 8, 12),
+    ("lavender", 1.2, (168, 150, 180), (146, 138, 150), 6, 12),
+    ("ploughed", 1.5, (152, 118, 86), (134, 102, 74), 6, 10),
+    ("greens", 2.0, (140, 184, 98), (124, 160, 88), 7, 12),
 ]
-GARDEN = ((118, 84, 54), (96, 66, 42), 6, 12)
+GARDEN = ((146, 112, 80), (128, 98, 70), 6, 12)
+#: The paddock's grazed grass (broad faint bands)
+PADDOCK = ((152, 176, 100), (142, 166, 94), 13, 26)
+#: The greens' low crops in relief (green kinds only): on every CROPROW_EVERY-th row, `croprow`s at this
+#: scale (%: 24 px long at 100), CROPROW_GAP px apart, at most CROPROW_MAX on the island
+CROPROW_EVERY = 3
+CROPROW_SCALE = (48, 56)
+CROPROW_GAP = 2
+CROPROW_MAX = 1800
 #: The decals: their side at most (px, a group of farms in each), their image's side at
 #: most (texels: mobiles first), their fade at the edges (px), the margin around
 DECAL_MAX = 3400
@@ -193,13 +207,16 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
             if free(jj, ii, 60):
                 mine[jj, ii] = True
                 put("haystack", hx, hy, rng.uniform(95, 120), rng.uniform(0, 360))
-        # The paddock: its fence (a gate toward the barn), its animals
+        # The paddock: its fence (a gate toward the barn), its animals, its grass
+        paddock = None
         pu, pv = PADDOCK_SIZE[0] / 2, PADDOCK_SIZE[1] / 2
         for cu, cv in PADDOCK_SPOTS:
             jj, ii = cells_in(rect(f, cu - pu - 8, cu + pu + 8, cv - pv - 8, cv + pv + 8))
             if not free(jj, ii, 70):
                 continue
             mine[jj, ii] = True
+            owner[jj, ii] = len(farms)
+            paddock = rect(f, cu - pu - 4, cu + pu + 4, cv - pv - 4, cv + pv + 4)
             corners = [(cu - pu, cv - pv), (cu + pu, cv - pv), (cu + pu, cv + pv),
                        (cu - pu, cv + pv)]
             # (the gate: on the side nearest the barn)
@@ -226,7 +243,7 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
                 put("livestock", ax, ay, ANIMAL_SCALE[kind] * rng.uniform(0.9, 1.1),
                     rng.uniform(0, 360), kind)
             break
-        farms.append((f, garden))
+        farms.append((f, garden, paddock))
 
     # The fields: where a plot may be sown (cells), the water and the sites kept clear
     water_px = ndimage.distance_transform_edt(~fin["water"]) * cell
@@ -243,7 +260,8 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
         ok[j0:j1, i0:i1] &= ~near
     weights = np.array([c[1] for c in CROPS])
     plots = []  # (farm, quad, crop colours, along u or v, frame)
-    for n, (f, garden) in enumerate(farms):
+    rows = []  # the greens' plots: (farm, frame, u0, u1, v0, v1, along u)
+    for n, (f, garden, paddock) in enumerate(farms):
         u = -FIELD_REACH
         while u < FIELD_REACH:
             w = rng.uniform(*PLOT_U)
@@ -269,9 +287,13 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
                     continue
                 owner[cj[sowable], ci[sowable]] = n
                 plots.append((n, q, CROPS[crop][2:], (u1 - u0) >= (v1 - v0), f))
+                if CROPS[crop][0] == "greens":
+                    rows.append((n, f, u0, u1, v0, v1, (u1 - u0) >= (v1 - v0)))
             u += w
         if garden is not None:
             plots.append((n, garden, GARDEN, True, f))
+        if paddock is not None:
+            plots.append((n, paddock, PADDOCK, True, f))
 
     # The decals: the farms in groups (each within DECAL_MAX), one image per group
     boxes = {}
@@ -340,6 +362,38 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
         # The sown cells taken: no tree, rock or flower in the fields
         on = ndimage.binary_dilation(alpha, iterations=1)
         mine[cj[on], ci[on]] = True
+    # The greens' low crops in relief, along every few rows (on the decal's rows: the
+    # same phase), within the sown cells only
+    kept = {n for g in groups for n in g[0]}
+    period, row_px = CROPS[4][5], CROPS[4][4]
+    planted = []
+    for n, f, u0, u1, v0, v1, along_u in rows:
+        if n not in kept:
+            continue
+        a0, a1, b0, b1 = (u0, u1, v0, v1) if along_u else (v0, v1, u0, u1)
+        rot = math.degrees(math.atan2(-f.side[1], f.side[0]) if along_u else
+                           math.atan2(-f.back[1], f.back[0]))
+        kind = (0, 1, 2)[rng.integers(3)]  # (cabbages, lettuces, kale: no beetroot)
+        k = math.ceil((b0 + 6) / period)
+        while k * period + row_px / 2 < b1 - 6:
+            if k % CROPROW_EVERY == 0:
+                across = k * period + row_px / 2
+                scale = rng.uniform(*CROPROW_SCALE)
+                step = 24 * scale / 100 + CROPROW_GAP
+                a = a0 + 8 + step / 2
+                while a < a1 - 8 - step / 2:
+                    x, y = f.at(a, across) if along_u else f.at(across, a)
+                    j, i = int(round(y / cell)), int(round(x / cell))
+                    if 0 <= j < H and 0 <= i < W and owner[j, i] == n and \
+                            road_px[j, i] > FIELD_ROAD + 10:
+                        planted.append((x, y, scale, rot, kind))
+                    a += step
+            k += 1
+    if len(planted) > CROPROW_MAX:
+        planted = [planted[k] for k in sorted(
+            rng.choice(len(planted), CROPROW_MAX, replace=False))]
+    for x, y, scale, rot, kind in planted:
+        put("croprow", x, y, scale, rot, kind)
     sown = sum(1 for n, *_ in plots if any(n in g[0] for g in groups))
     print("farms: %d (%s), %d plots in %d decals%s" % (
         len(barns), ", ".join("%s %d" % kv for kv in counts.items()), sown, len(decals),

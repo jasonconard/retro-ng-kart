@@ -35,6 +35,8 @@ export interface IslandDecal {
   y: number;
   size: number;
   fade: number;
+  /** No wild grass under it (the farms' fields: hub-grass.ts reads its alpha) */
+  bare?: boolean;
 }
 
 export interface IslandInfo {

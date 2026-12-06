@@ -1656,7 +1656,8 @@ def farm_decals(fin, out_dir):
     for k, (img, x, y, size) in enumerate(fin.get("farm_decals", [])):
         name = "fields-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
-        out.append({"image": name, "x": x, "y": y, "size": size, "fade": FIELD_FADE})
+        out.append({"image": name, "x": x, "y": y, "size": size, "fade": FIELD_FADE,
+                    "bare": True})
     return out
 
 
