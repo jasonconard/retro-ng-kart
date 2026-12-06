@@ -5,8 +5,10 @@ import {
   OnDestroy,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { Router } from "@angular/router";
@@ -24,13 +26,17 @@ import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { HubMapComponent } from "./hub-map.component";
 
+/** A teleport pad's flash (ms) before its race starts */
+const TELEPORT_FLASH = 650;
+
 /** Sizes of the touch buttons (the settings) */
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
 
 /**
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
  * race, the minimap), the touch controls on the touch screens. Near a race's entrance,
- * Enter launches it (back on the island after); Escape goes back to the menu. [ / ] (or
+ * Enter launches it (back on the island after); driving onto a teleport pad (the alien
+ * ship's) launches its race after a flash; Escape goes back to the menu. [ / ] (or
  * Page down / up) move the island's clock by an hour, N
  * forces the next weather.
  */
@@ -74,6 +80,9 @@ export class HubPageComponent implements OnDestroy {
     return site && HubPageComponent.playable(site) ? site : null;
   });
   private launching = false;
+  /** A teleport pad's flash on screen (its race about to start) */
+  readonly teleporting = signal(false);
+  private teleportTimer = 0;
   /** The island's map open (M): the kart waits */
   readonly mapOpen = signal(false);
   /** The wind indicator's bars (1-5) */
@@ -104,6 +113,13 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    // Onto a teleport pad: a flash, then its race
+    effect(() => {
+      const pad = this.hub.padEntered();
+      if (pad) {
+        untracked(() => this.teleport(pad));
+      }
+    });
     afterNextRender(() => {
       // (the driver and the parts chosen in the garage)
       this.state.commitDriver();
@@ -117,7 +133,26 @@ export class HubPageComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
+    clearTimeout(this.teleportTimer);
     this.hub.stop();
+  }
+
+  /** The kart on a teleport pad: the screen flashes, the kart waits, its race starts */
+  private teleport(site: IslandSite) {
+    if (
+      !HubPageComponent.playable(site) ||
+      this.launching ||
+      this.teleporting() ||
+      this.mapOpen()
+    ) {
+      return;
+    }
+    this.teleporting.set(true);
+    this.hub.setPaused(true);
+    this.teleportTimer = window.setTimeout(
+      () => this.enter(site),
+      TELEPORT_FLASH
+    );
   }
 
   private static playable(site: IslandSite): boolean {
@@ -130,9 +165,8 @@ export class HubPageComponent implements OnDestroy {
     );
   }
 
-  /** At a race's entrance: off to it (the kart comes back here after) */
-  enter() {
-    const site = this.entrance();
+  /** At a race's entrance (or on its pad): off to it (the kart comes back here after) */
+  enter(site = this.entrance()) {
     if (!site || this.launching || this.mapOpen()) {
       return;
     }
@@ -150,6 +184,10 @@ export class HubPageComponent implements OnDestroy {
       error: () => {
         this.launching = false;
         this.hubState.returnTo.set(null);
+        if (this.teleporting()) {
+          this.teleporting.set(false);
+          this.hub.setPaused(false);
+        }
       },
     });
   }

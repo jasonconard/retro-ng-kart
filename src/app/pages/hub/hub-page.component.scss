@@ -168,6 +168,37 @@
   }
 }
 
+// A teleport pad's flash: a glow rising from the middle, then all white
+.teleport {
+  position: absolute;
+  z-index: 25;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 65%,
+    #ffffff 0%,
+    #9affe4 35%,
+    rgba(92, 255, 210, 0) 70%
+  );
+  animation: teleport-flash 650ms ease-in forwards;
+}
+
+@keyframes teleport-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 0.9;
+    transform: scale(1.4);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(3);
+    background-color: #ffffff;
+  }
+}
+
 .loading {
   position: absolute;
   z-index: 30;

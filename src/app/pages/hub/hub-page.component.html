@@ -86,6 +86,10 @@
     </div>
   }
 
+  @if (teleporting()) {
+    <div class="teleport" aria-hidden="true"></div>
+  }
+
   @if (hub.loading()) {
     <div class="loading">Chargement de l'île…</div>
   }

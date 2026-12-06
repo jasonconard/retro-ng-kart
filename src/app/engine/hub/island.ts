@@ -25,6 +25,11 @@ export interface IslandSite {
   x: number;
   y: number;
   h: number;
+  /**
+   * How the race is entered: "pad", a teleport pad (an interior, as the alien ship:
+   * the race starts when the kart drives onto it, hub-markers.ts); else under an arch
+   */
+  entry?: "pad";
 }
 
 /** A circuit's own ground painted on the island (hub-decals.ts) */
@@ -236,6 +241,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   lighthouse: 9.5,
   fishhut: [10, 9],
   wreck: [22, 7],
+  // (the alien ship in its crater, its debris)
+  alienship: 74,
+  aliendebris: 3.5,
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

@@ -173,6 +173,40 @@ solids in `island.ts` but the piers). The piers and the wrecks stand on the wate
 (`check_island.py` WET_OK). The lighthouse's beam turns about its upright axis in the
 vertex shader (`SPINNING`, `upright`), reaching out with the night only.
 
+## The alien ship's crash crater and its teleport pad (`alien_crash.py`)
+
+The race `alien-ship` is an interior: it is not laid into the island (as the Jungle
+Volcanique is), it is entered by a teleport pad.
+
+- Relief (`generate`): the crater (ALIEN_CRATER: a bowl 0.08 deep, a 0.04 rim), the
+  dunes and mesas faded out of it (`crater_calm`: back beyond 1.05-1.7 crater radii),
+  then the furrow the ship ploughed coming in from FURROW_ANGLE (`carve_furrow`: from
+  FURROW_FROM radii down to FURROW_TO under the ship, deepening and widening as it
+  goes, lumpy banks of sand on each side, the rim broken where it crosses it).
+- Layout (`crash_layout`, at import): the pad on the rim (PAD_ANGLE, PAD_RR: the
+  site's position, a small PAD_FLAT plateau instead of the sites' usual one), and the
+  junction south of the crater (JUNCTION_RR) where the desert road now skirts the rim
+  (the old road through the crater split there: `ROADS` 8 ends at the junction, the
+  road on to the space centre and the pad's spur road are appended after the mushroom
+  trail, `TRAIL_ROAD` keeps the trail's index for its wooden bridges).
+- Props (`place_crash`, first in `place_props`, SEED + 2009): the `alienship` on the
+  bowl's floor, its nose toward where it slid (away from the furrow); `aliendebris`
+  (tinted per instance: DETAIL_TINTS, red kept at 1 so its glowing parts decode)
+  along the furrow, around the ship and before the crater; rocks and pebbles on the
+  furrow's banks, boulders before the nose. The crater (CRATER_TAKEN radii), the
+  furrow and the pad are marked in `taken`: the ruins, the desert's sites, the plants
+  and the small things keep out.
+- Export: the site gets `"entry": "pad"` (PAD_SITES). The engine (`hub-markers.ts`)
+  draws a pad there instead of an arch (a disc with glowing circles whose waves run
+  out in the shader, three emitters, a column of light with rising bands); the kart
+  driving onto it (within PAD_TRIGGER px, on the ground) sets `HubService.padEntered`
+  and the hub's page flashes, then starts the race as Enter does. Not when the kart
+  starts on it (back from the race) or is teleported there: it must drive off first.
+- The ship's model (`hub-props.ts`): a 16-sided lens tilted nose down, half sunk in
+  the sand, a bank of sand before it; a glass cupola ringed with portholes, running
+  lights on the rim (a few dead), the engine ring under the raised back, three swept
+  vanes (one snapped), a plate torn open (its ribs). Solid: a circle (radius 74).
+
 ## The glowing mushroom forest (`place_glow_forest`)
 
 The biome `mushroom` (a seed east of the Forêt Potage, a trail through it). Its props
