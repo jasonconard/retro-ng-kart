@@ -12,7 +12,7 @@ describe("MenuSfxService", () => {
     expect(MenuSfxService.keySound(key("Escape"))).toBe("back");
     expect(MenuSfxService.keySound(key("x"))).toBeNull();
     expect(
-      MenuSfxService.keySound(key("ArrowLeft", { metaKey: true })),
+      MenuSfxService.keySound(key("ArrowLeft", { metaKey: true }))
     ).toBeNull();
   });
 

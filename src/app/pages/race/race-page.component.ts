@@ -11,6 +11,7 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { GameService } from "../../engine/services/game.service";
 import { RaceService } from "../../engine/services/race.service";
 import { RaceResultComponent } from "./race-result/race-result.component";
+import { HubStateService } from "../../engine/hub/hub-state.service";
 
 /** A race against the AIs: 3 laps, the standings at the end. */
 @Component({
@@ -26,6 +27,7 @@ import { RaceResultComponent } from "./race-result/race-result.component";
 export class RacePageComponent implements OnDestroy {
   private router = inject(Router);
   private raceService = inject(RaceService);
+  private hubState = inject(HubStateService);
 
   /** 3 laps against the AIs, at the engine class chosen in the menu */
   readonly rules = inject(MenuStateService).raceRules();
@@ -41,10 +43,12 @@ export class RacePageComponent implements OnDestroy {
   }
 
   backToMenu() {
-    this.router.navigate(["/"]);
+    // (launched from the island: back on it)
+    this.router.navigate(this.hubState.returnTo() ? ["/hub"] : ["/"]);
   }
 
   changeDriver() {
+    this.hubState.returnTo.set(null);
     this.router.navigate(["/pilote", GameMode.race]);
   }
 }

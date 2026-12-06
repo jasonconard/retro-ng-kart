@@ -172,9 +172,11 @@ export class GarageComponent {
 
   confirm() {
     // (a cup: its own choice)
-    this.router.navigate(
-      this.mode() === GameMode.cup ? ["/coupes"] : ["/circuit", this.mode()]
-    );
+    const next: Partial<Record<GameMode, string[]>> = {
+      [GameMode.cup]: ["/coupes"],
+      [GameMode.hub]: ["/hub"],
+    };
+    this.router.navigate(next[this.mode()] ?? ["/circuit", this.mode()]);
   }
 
   back() {

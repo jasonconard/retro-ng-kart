@@ -1,0 +1,1011 @@
+"""
+The hub's first island, generated ONCE from the layout below (then polished by hand):
+its coast, relief (mountain ranges, the volcano, hills, desert mesas, the alien crash
+crater), rivers flowing down to the sea through lakes, biomes, roads and the sites of
+the races.
+
+The island is 28 672 x 20 480 map pixels (a kart crosses it west to east in about
+5 minutes at 100-150cc). Everything is computed on a grid of 16 px cells
+(1792 x 1280), the size of the terrain's low-poly facets.
+
+Layout coordinates are fractions of the island's box: x 0 (west) .. 1 (east),
+y 0 (north) .. 1 (south). Heights are fractions of HEIGHT_MAX (map pixels).
+
+usage: .venv/bin/python tools/hub/island1_map.py [--out DIR] [--export [DIR]]
+  writes DIR/island1-preview.png (the map: relief, biomes, rivers, roads, sites) and
+  DIR/island1-relief.png (the relief alone, shaded); DIR defaults to tools/hub/out.
+  --export also writes the runtime data (island.json, the region heights/attributes,
+  the props, the minimap) to DIR, src/assets/hub/island1 by default (see README.md).
+"""
+
+import argparse
+import json
+import math
+import os
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from scipy import ndimage
+
+SEED = 1987
+CELL = 16
+W, H = 1792, 1280  # cells
+HEIGHT_MAX = 900  # map px for height 1.0
+SEA_LEVEL = 0.0
+
+# ---------------------------------------------------------------------------
+# Layout
+# ---------------------------------------------------------------------------
+
+# The coast, clockwise from the west (then roughened by noise). The western bay is
+# the harbour's.
+COAST = [
+    (0.05, 0.42), (0.08, 0.26), (0.15, 0.13), (0.28, 0.07), (0.42, 0.08),
+    (0.55, 0.04), (0.70, 0.07), (0.84, 0.10), (0.93, 0.22), (0.97, 0.40),
+    (0.96, 0.58), (0.97, 0.72), (0.92, 0.86), (0.80, 0.93), (0.66, 0.95),
+    (0.54, 0.91), (0.46, 0.96), (0.33, 0.95), (0.20, 0.91), (0.10, 0.82),
+    (0.05, 0.68), (0.06, 0.60), (0.11, 0.56), (0.10, 0.50), (0.05, 0.48),
+]
+
+# Mountain ranges: polylines with a height at each point and a half-width
+RIDGES = [
+    # The great northern range (Frost Peak, the glacier)
+    {"points": [(0.44, 0.13), (0.52, 0.15), (0.59, 0.14), (0.66, 0.17),
+                (0.73, 0.15)],
+     "heights": [0.45, 0.80, 1.00, 0.85, 0.50], "width": 0.045},
+    # Its southern spur, between the forest and the jungle
+    {"points": [(0.64, 0.20), (0.65, 0.30), (0.62, 0.42), (0.60, 0.52)],
+     "heights": [0.70, 0.50, 0.32, 0.15], "width": 0.035},
+    # The sakura hills (the ninja castle on top)
+    {"points": [(0.14, 0.24), (0.20, 0.17), (0.27, 0.15)],
+     "heights": [0.12, 0.26, 0.18], "width": 0.04},
+    # The low hills of the south-west (behind the robot factory)
+    {"points": [(0.15, 0.84), (0.24, 0.86)],
+     "heights": [0.08, 0.10], "width": 0.03},
+]
+
+VOLCANO = {"center": (0.84, 0.29), "radius": 0.075, "height": 1.05,
+           "crater": 0.018, "crater_depth": 0.12}
+# The alien ship's crash crater, in the desert
+ALIEN_CRATER = {"center": (0.67, 0.71), "radius": 0.032, "depth": 0.05,
+                "rim": 0.035}
+
+# Rivers: from the source down to the mouth (carved downhill), half-width in cells
+RIVERS = [
+    {"name": "Grand fleuve",
+     "points": [(0.53, 0.20), (0.49, 0.29), (0.43, 0.36), (0.38, 0.47),
+                (0.35, 0.58), (0.38, 0.70), (0.42, 0.80), (0.45, 0.88),
+                (0.47, 0.97)],
+     "width": (3, 9)},
+    {"name": "Rivière de la jungle",
+     "points": [(0.67, 0.24), (0.72, 0.36), (0.78, 0.48), (0.86, 0.58),
+                (0.92, 0.64), (0.99, 0.66)],
+     "width": (3, 7)},
+    {"name": "Ruisseau du port",
+     "points": [(0.27, 0.20), (0.22, 0.31), (0.16, 0.40), (0.11, 0.47),
+                (0.06, 0.53)],
+     "width": (2, 5)},
+]
+# Lakes: center, radius (fraction of the width), crossed by a river or not
+LAKES = [
+    {"center": (0.485, 0.30), "radius": 0.022},  # the forest's lake
+    {"center": (0.665, 0.25), "radius": 0.014},  # the glacier's lake (frozen)
+    {"center": (0.29, 0.66), "radius": 0.012},   # a pond in the plains
+]
+
+# Biome seeds: each cell takes the nearest seed's biome (distances warped by noise),
+# then the altitude and the coast override (snow, rock, beach)
+BIOMES = {
+    "sea": (40, 92, 150),
+    "beach": (226, 208, 150),
+    "city": (150, 140, 160),
+    "meadow": (128, 178, 82),
+    "forest": (60, 126, 62),
+    "sakura": (214, 150, 178),
+    "taiga": (58, 96, 84),
+    "rock": (128, 118, 108),
+    "snow": (236, 240, 246),
+    "jungle": (38, 128, 70),
+    "volcano": (104, 84, 78),
+    "desert": (222, 176, 104),
+    "swamp": (92, 112, 70),
+    "wasteland": (170, 160, 130),
+}
+SEEDS = [
+    ("city", 0.12, 0.52), ("city", 0.13, 0.63),
+    ("meadow", 0.26, 0.55), ("meadow", 0.30, 0.70), ("meadow", 0.22, 0.76),
+    ("meadow", 0.46, 0.60), ("wasteland", 0.20, 0.84),
+    ("forest", 0.32, 0.34), ("forest", 0.42, 0.42), ("forest", 0.50, 0.45),
+    ("sakura", 0.20, 0.22), ("sakura", 0.13, 0.32),
+    ("taiga", 0.40, 0.17), ("taiga", 0.48, 0.24),
+    ("rock", 0.58, 0.18), ("rock", 0.68, 0.18), ("rock", 0.63, 0.32),
+    ("jungle", 0.76, 0.46), ("jungle", 0.86, 0.56), ("jungle", 0.92, 0.42),
+    ("rock", 0.80, 0.18), ("jungle", 0.90, 0.30),
+    ("desert", 0.57, 0.66), ("desert", 0.68, 0.78), ("desert", 0.55, 0.80),
+    ("desert", 0.78, 0.72), ("desert", 0.88, 0.80),
+    ("swamp", 0.40, 0.86), ("swamp", 0.33, 0.88),
+]
+
+# The sites: race entrances (race ids of CIRCUITS / ARENAS) and the hub's village
+SITES = [
+    ("village", "Village du hub", 0.38, 0.56),
+    ("city", "Retro City", 0.13, 0.58),
+    ("harbour", "Neon Harbour", 0.115, 0.53),
+    ("urban-tour", "Visite Urbaine", 0.16, 0.66),
+    ("rooftop-arena", "Toit Néon", 0.15, 0.51),
+    ("tina", "Circuit Tina", 0.26, 0.62),
+    ("gala", "Soirée de Gala", 0.31, 0.75),
+    ("robot-factory", "Usine de robots", 0.21, 0.81),
+    ("soup-forest", "Forêt Potage", 0.36, 0.39),
+    ("dojo-arena", "Dojo Sakura", 0.15, 0.27),
+    ("ninja-maze", "Dédale Ninja", 0.21, 0.18),
+    ("valhalla", "Valhalla", 0.41, 0.17),
+    ("frost-peak", "Frost Peak", 0.57, 0.23),
+    ("ice-arena", "Patinoire Glacier", 0.665, 0.277),
+    ("volcano-jungle", "Jungle Volcanique", 0.79, 0.43),
+    ("lava-works", "Lava Works", 0.875, 0.36),
+    ("crater-arena", "Cratère", 0.56, 0.72),
+    ("alien-ship", "Vaisseau alien", 0.67, 0.71),
+    ("illusions", "Route des illusions", 0.62, 0.85),
+    ("toxic-lab", "Labo Toxique", 0.41, 0.87),
+    ("orbital-station", "Station orbitale", 0.88, 0.81),
+]
+
+# Roads: polylines through the sites (flattened into the relief, bridges over rivers)
+ROADS = [
+    # The west loop: the city, the harbour, the plains
+    ["village", (0.30, 0.57), "tina", (0.20, 0.60), "city", "harbour"],
+    ["city", "rooftop-arena", (0.17, 0.45), (0.17, 0.36), "dojo-arena"],
+    ["city", "urban-tour", (0.19, 0.72), "robot-factory"],
+    ["tina", (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
+    ["dojo-arena", "ninja-maze", (0.30, 0.14), "valhalla"],
+    # North: the forest, the mountain
+    ["village", (0.40, 0.48), "soup-forest", (0.40, 0.28), "valhalla"],
+    ["soup-forest", (0.45, 0.33), (0.52, 0.30), "frost-peak", (0.62, 0.25),
+     "ice-arena"],
+    # East: the jungle and the volcano
+    ["village", (0.46, 0.55), (0.56, 0.52), (0.66, 0.47), "volcano-jungle",
+     (0.84, 0.40), "lava-works"],
+    # South-east: the desert, the space centre
+    [(0.56, 0.52), (0.56, 0.62), "crater-arena", "alien-ship", (0.76, 0.76),
+     "orbital-station"],
+    ["crater-arena", (0.58, 0.80), "illusions"],
+    ["toxic-lab", (0.50, 0.83), "illusions"],
+]
+
+# ---------------------------------------------------------------------------
+# Noise (computed once, from SEED)
+# ---------------------------------------------------------------------------
+
+rng = np.random.default_rng(SEED)
+
+
+def value_noise(cells: int) -> np.ndarray:
+    """Smooth noise in [-1, 1] with features every `cells` cells"""
+    gw, gh = W // cells + 3, H // cells + 3
+    grid = rng.uniform(-1, 1, (gh, gw))
+    big = ndimage.zoom(grid, cells, order=3)
+    oy, ox = rng.integers(0, cells, 2)
+    return big[oy:oy + H, ox:ox + W]
+
+
+def fbm(cells: int, octaves: int, gain: float = 0.5) -> np.ndarray:
+    total = np.zeros((H, W))
+    amp, norm = 1.0, 0.0
+    for _ in range(octaves):
+        total += amp * value_noise(max(2, cells))
+        norm += amp
+        amp *= gain
+        cells //= 2
+    return total / norm
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+YY, XX = np.mgrid[0:H, 0:W].astype(np.float64)
+
+
+def cell(p):
+    return p[0] * W, p[1] * H
+
+
+def polygon_mask(points) -> np.ndarray:
+    img = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(img).polygon([cell(p) for p in points], fill=1)
+    return np.array(img, dtype=bool)
+
+
+def polyline_mask(points, width=1) -> np.ndarray:
+    img = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(img).line([cell(p) for p in points], fill=1, width=width)
+    return np.array(img, dtype=bool)
+
+
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def catmull_rom(points, per_segment=24):
+    """A smooth curve through the points (fractions of the box)"""
+    pts = [np.array(p, dtype=float) for p in points]
+    pts = [pts[0] * 2 - pts[1]] + pts + [pts[-1] * 2 - pts[-2]]
+    out = []
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+        for k in range(per_segment):
+            t = k / per_segment
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t +
+                              (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
+                              (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    out.append(pts[-2])
+    return [tuple(p) for p in out]
+
+
+def meander(points, amplitude, wavelength, seed):
+    """The curve pushed sideways by a smooth noise (rivers, roads): amplitude and
+    wavelength in fractions of the width; the ends stay in place"""
+    curve = np.array(catmull_rom(points), dtype=float)
+    seg = np.diff(curve, axis=0)
+    seglen = np.hypot(seg[:, 0] * W, seg[:, 1] * H)
+    s_along = np.concatenate([[0], np.cumsum(seglen)]) / W
+    local = np.random.default_rng(seed)
+    knots = local.uniform(-1, 1, int(s_along[-1] / wavelength) + 4)
+    offset = np.interp(s_along / wavelength, np.arange(len(knots)), knots)
+    offset = ndimage.gaussian_filter1d(offset, 3)
+    ends = np.minimum(s_along, s_along[-1] - s_along) / max(wavelength, 1e-6)
+    offset *= np.clip(ends, 0, 1) * amplitude
+    tangent = np.gradient(curve * [W, H], axis=0)
+    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True) + 1e-9
+    normal = np.stack([-tangent[:, 1] / W, tangent[:, 0] / H], axis=1) * W
+    return [tuple(p) for p in curve + normal * offset[:, None]]
+
+
+def densify(points, step=2.0):
+    """The polyline's points every `step` cells, with their fraction along it"""
+    pts = [np.array(cell(p)) for p in points]
+    out, frac = [], []
+    lengths = [np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])]
+    total = sum(lengths)
+    done = 0.0
+    for (a, b), length in zip(zip(pts, pts[1:]), lengths):
+        n = max(1, int(length / step))
+        for i in range(n):
+            t = i / n
+            out.append(a + (b - a) * t)
+            frac.append((done + length * t) / total)
+        done += length
+    out.append(pts[-1])
+    frac.append(1.0)
+    return np.array(out), np.array(frac), total
+
+
+def nearest_on_path(path: np.ndarray):
+    """For every cell: distance (cells) to the path and the nearest path index"""
+    mask = np.ones((H, W), dtype=bool)
+    idx_img = np.full((H, W), -1, dtype=np.int32)
+    for i, (x, y) in enumerate(path):
+        xi, yi = int(round(x)), int(round(y))
+        if 0 <= xi < W and 0 <= yi < H:
+            mask[yi, xi] = False
+            idx_img[yi, xi] = i
+    dist, (iy, ix) = ndimage.distance_transform_edt(mask, return_indices=True)
+    return dist, idx_img[iy, ix]
+
+
+# ---------------------------------------------------------------------------
+# Generation
+# ---------------------------------------------------------------------------
+
+
+def road_polylines():
+    """The roads' meandered polylines (fractions of the box), from ROADS"""
+    site_pos = {sid: (x, y) for sid, _, x, y in SITES}
+    roads = []
+    for road in ROADS:
+        pts = [site_pos[p] if isinstance(p, str) else p for p in road]
+        roads.append(meander(pts, 0.004, 0.025, SEED + 100 + len(roads)))
+    return roads
+
+
+def generate():
+    # --- Coast: the polygon, roughened by noise on its signed distance
+    inside = polygon_mask(COAST)
+    d_in = ndimage.distance_transform_edt(inside)
+    d_out = ndimage.distance_transform_edt(~inside)
+    signed = d_in - d_out  # cells, > 0 on land
+    coast_noise = fbm(96, 5) * 28 + fbm(24, 3) * 8
+    sd = signed + coast_noise
+    land = sd > 0
+
+    # --- Base: lowlands rising from the coast, gentle rolling noise
+    height = np.clip(sd / 220.0, 0, 1) ** 0.8 * 0.07
+    height += np.clip(sd / 60.0, 0, 1) * (fbm(128, 5) * 0.025 + 0.01)
+    hills = np.clip(fbm(90, 5), 0, None) ** 1.5 * 0.09
+    height += hills * smoothstep(30, 160, sd)
+
+    # --- Mountain ranges: ridged noise along the polylines
+    ridged = 1 - np.abs(fbm(48, 5))
+    ridged = ridged ** 2
+    for ridge in RIDGES:
+        path, frac, _ = densify(ridge["points"])
+        dist, idx = nearest_on_path(path)
+        hs = np.interp(frac, np.linspace(0, 1, len(ridge["heights"])),
+                       ridge["heights"])
+        top = hs[idx]
+        width = ridge["width"] * W
+        falloff = np.exp(-(dist / width) ** 2)
+        height = np.maximum(height, height + top * falloff * (0.55 + 0.6 * ridged))
+
+    # --- The volcano: a cone, its crater, lava channels down its flanks
+    vx, vy = cell(VOLCANO["center"])
+    r = np.hypot(XX - vx, YY - vy) / W
+    r = r * (1 + 0.12 * fbm(60, 3))
+    cone = np.clip(1 - r / VOLCANO["radius"], 0, 1) ** 1.6 * VOLCANO["height"]
+    angle = np.arctan2(YY - vy, XX - vx)
+    ravines = np.abs(np.sin(angle * 9 + fbm(30, 2) * 3)) ** 0.5
+    fade = smoothstep(VOLCANO["crater"] * 1.5, VOLCANO["crater"] * 4, r)
+    cone *= (1 - 0.14 * fade * (1 - ravines)) * (1 + 0.06 * fbm(16, 3))
+    crater = smoothstep(VOLCANO["crater"] * 1.6, VOLCANO["crater"] * 0.6, r)
+    cone -= crater * VOLCANO["crater_depth"]
+    height = np.maximum(height, cone)
+
+    # --- The alien crash crater: a bowl and its rim
+    ax, ay = cell(ALIEN_CRATER["center"])
+    r = np.hypot(XX - ax, YY - ay) / W
+    rr = r / ALIEN_CRATER["radius"]
+    height += ALIEN_CRATER["rim"] * np.exp(-((rr - 1) / 0.25) ** 2)
+    height -= ALIEN_CRATER["depth"] * smoothstep(1.0, 0.2, rr)
+
+    # --- Biomes: nearest seed, distances warped by noise
+    wx = fbm(200, 5) * 120 + fbm(50, 3) * 55
+    wy = fbm(200, 5) * 120 + fbm(50, 3) * 55
+    best = np.full((H, W), np.inf)
+    biome = np.zeros((H, W), dtype=np.int32)
+    names = list(BIOMES)
+    for name, sx, sy in SEEDS:
+        d = np.hypot(XX + wx - sx * W, YY + wy - sy * H)
+        closer = d < best
+        best[closer] = d[closer]
+        biome[closer] = names.index(name)
+
+    # Desert mesas: terraced plateaus with steep edges
+    mesa_n = fbm(64, 3)
+    is_desert = biome == names.index("desert")
+    mesa = smoothstep(0.28, 0.34, mesa_n) * 0.05 + smoothstep(0.5, 0.55, mesa_n) * 0.04
+    height += np.where(is_desert, mesa, 0) * smoothstep(20, 80, sd)
+    # Dunes
+    dunes = np.abs(np.sin((XX * 0.9 + YY * 0.4) / 9 + fbm(40, 2) * 6)) * 0.006
+    height += np.where(is_desert, dunes, 0)
+
+    # Swamp ponds: shallow water in the hollows
+    is_swamp = biome == names.index("swamp")
+    core = ndimage.gaussian_filter(is_swamp.astype(float), 25)
+    ponds = is_swamp & (fbm(18, 3) > 0.5 - 0.22 * core) & (sd > 20)
+    # No pond on a site's plateau nor on a road (they would only make tiny bridges)
+    clear = np.zeros((H, W), dtype=bool)
+    for _, _, x, y in SITES:
+        sx, sy = cell((x, y))
+        clear |= np.hypot(XX - sx, YY - sy) < 24
+    for pts in road_polylines():
+        clear |= polyline_mask(pts, width=13)
+    ponds &= ~clear
+    flat = np.minimum(height, 0.02 + fbm(60, 2) * 0.01)
+    height = height + (flat - height) * smoothstep(0.3, 0.7, core)
+
+    # --- Lakes: flat water at the level of their shore
+    lake_mask = np.zeros((H, W), dtype=bool)
+    lake_level = np.full((H, W), np.nan)  # the water surface of the lakes (not ponds)
+    for lake in LAKES:
+        lx, ly = cell(lake["center"])
+        r = np.hypot(XX - lx, YY - ly)
+        radius = lake["radius"] * W * (1 + 0.18 * fbm(20, 2))
+        m = r < radius
+        level = np.percentile(height[(r < radius * 1.4) & ~m], 20) if m.any() else 0
+        bank = smoothstep(radius, radius * 1.8, r)
+        height = np.where(r < radius * 1.8,
+                          np.minimum(height, level + (height - level) * bank +
+                                     0.004), height)
+        height[m] = level - 0.006
+        lake_level[m] = level - 0.003
+        lake_mask |= m
+    lake_mask |= ponds
+
+    # --- Rivers: carved downhill, the valley widening downstream
+    river_mask = np.zeros((H, W), dtype=bool)
+    river_level = np.full((H, W), np.nan)
+    river_paths = []
+    for n, river in enumerate(RIVERS):
+        curve = meander(river["points"], 0.016, 0.028, SEED + n)
+        river_paths.append(curve)
+        path, frac, _ = densify(curve, step=1.0)
+        xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
+        yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
+        along = height[yi, xi]
+        # Never uphill: the cumulative minimum, then a steady slope to the sea
+        bed = np.minimum.accumulate(along) - 0.008
+        bed = np.minimum(bed, np.linspace(bed[0], -0.01, len(bed)) + 0.02)
+        bed = np.minimum.accumulate(bed)
+        dist, idx = nearest_on_path(path)
+        w0, w1 = river["width"]
+        half = w0 + (w1 - w0) * frac[idx]
+        valley = half * 7
+        level = bed[idx]
+        t = smoothstep(half, valley, dist)
+        carved = level + (height - level) * t
+        near = dist < valley
+        height = np.where(near & (height > carved), carved, height)
+        wet = dist < half * (1 + 0.15 * fbm(12, 2))
+        river_mask |= wet & land
+        # The water surface: the bed, smoothed without ever rising above it (a min
+        # filter moves each drop upstream, the blur then spreads it)
+        surf = ndimage.minimum_filter1d(bed, 25, mode="nearest")
+        surf = np.minimum(ndimage.gaussian_filter1d(surf, 4, mode="nearest"), bed)
+        river_level = np.where(wet, surf[idx], river_level)
+
+    # --- Roads: a smoothed band of the relief (bridges where they cross water)
+    road_mask = np.zeros((H, W), dtype=bool)
+    roads = road_polylines()
+    for pts in roads:
+        road_mask |= polyline_mask(pts, width=3)
+    smooth = ndimage.gaussian_filter(height, 6)
+    band = ndimage.binary_dilation(road_mask, iterations=4)
+    soft = ndimage.gaussian_filter(band.astype(float), 3)
+    bridges = road_mask & (river_mask | lake_mask)
+    height = np.where(bridges, height, height + (smooth - height) * soft)
+    # Flat site plateaus
+    for sid, _, x, y in SITES:
+        sx, sy = cell((x, y))
+        r = np.hypot(XX - sx, YY - sy)
+        plateau = np.median(height[r < 14])
+        t = smoothstep(14, 40, r)
+        height = np.where(r < 40, plateau + (height - plateau) * t, height)
+
+    # --- Final land/sea
+    land = land & (height > SEA_LEVEL - 0.02)
+    height = np.where(land, np.maximum(height, 0.002), -0.03 - np.clip(-sd, 0, 200) / 4000)
+    water = ~land | lake_mask | river_mask
+
+    # --- Altitude and coast overrides of the biomes
+    alt_noise = fbm(32, 3) * 0.04
+    rock = (height > 0.30 + alt_noise) & (biome != names.index("volcano"))
+    snow = height > 0.48 + alt_noise
+    biome[rock] = names.index("rock")
+    biome[snow] = names.index("snow")
+    beach = land & (sd < 10 + fbm(30, 2) * 6) & (height < 0.03) & \
+        ~np.isin(biome, [names.index("city"), names.index("swamp")])
+    biome[beach] = names.index("beach")
+    biome[~land] = names.index("sea")
+    r_v = np.hypot(XX - vx, YY - vy) / W * (1 + 0.25 * fbm(40, 3))
+    near_volcano = r_v < VOLCANO["radius"] * 0.85
+    biome[near_volcano & land] = names.index("volcano")
+    lava = (np.hypot(XX - vx, YY - vy) / W) * (1 + 0.3 * fbm(8, 2)) < \
+        VOLCANO["crater"] * 0.55
+
+    return {
+        "height": height, "land": land, "water": water, "lakes": lake_mask,
+        "rivers": river_mask, "river_paths": river_paths, "roads": roads, "road_mask": road_mask,
+        "bridges": bridges, "biome": biome, "names": names, "lava": lava,
+        "lake_level": lake_level, "river_level": river_level, "ponds": ponds,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Preview
+# ---------------------------------------------------------------------------
+
+
+def hillshade(height):
+    z = height * HEIGHT_MAX / CELL * 2  # cells (relief exaggerated x2)
+    gy, gx = np.gradient(z)
+    az, alt = math.radians(315), math.radians(40)
+    nx, ny, nz = -gx, -gy, np.ones_like(z)
+    n = np.sqrt(nx * nx + ny * ny + nz * nz)
+    lx = math.cos(alt) * math.sin(az)
+    ly = -math.cos(alt) * math.cos(az)
+    lz = math.sin(alt)
+    return np.clip((nx * lx + ny * ly + nz * lz) / n, 0, 1)
+
+
+def render(data, out_dir):
+    height, biome, names = data["height"], data["biome"], data["names"]
+    palette = np.array([BIOMES[n] for n in names], dtype=np.float64)
+    color = palette[biome]
+    shade = hillshade(height)[..., None]
+    color = color * (0.45 + 0.75 * shade)
+    # Sea: deeper, darker
+    deep = np.clip(-height / 0.08, 0, 1)[..., None]
+    sea = np.array([70, 150, 200]) * (1 - deep) + np.array([24, 60, 120]) * deep
+    color = np.where(data["land"][..., None], color, sea)
+    fresh = data["lakes"] | data["rivers"]
+    color = np.where(fresh[..., None], np.array([62, 140, 210]), color)
+    # Frozen glacier lake
+    color = np.where((fresh & (biome == names.index("snow")))[..., None] |
+                     (fresh & (height > 0.25))[..., None],
+                     np.array([190, 225, 245]), color)
+    color = np.where(data["lava"][..., None], np.array([255, 96, 24]), color)
+    road = data["road_mask"] & ~data["bridges"]
+    color = np.where(road[..., None], np.array([92, 84, 78]), color)
+    color = np.where(data["bridges"][..., None], np.array([150, 100, 60]), color)
+    img = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8))
+
+    relief = Image.fromarray((np.clip(shade[..., 0], 0, 1) * 255).astype(np.uint8))
+    relief.save(os.path.join(out_dir, "island1-relief.png"))
+
+    draw = ImageDraw.Draw(img)
+    font_path = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+    font = ImageFont.truetype(font_path, 20)
+    small = ImageFont.truetype(font_path, 15)
+    for sid, label, x, y in SITES:
+        cx, cy = cell((x, y))
+        village = sid == "village"
+        rad = 11 if village else 8
+        fill = (255, 214, 64) if village else (236, 60, 120)
+        draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=fill,
+                     outline=(20, 20, 30), width=3)
+        tx, ty = cx + rad + 4, cy - 11
+        draw.text((tx, ty), label, font=font, fill=(255, 255, 255),
+                  stroke_width=3, stroke_fill=(20, 20, 30))
+    # Scale bar: 5000 px, and the crossing time
+    bar = 5000 / CELL
+    x0, y0 = 40, H - 50
+    draw.rectangle([x0, y0, x0 + bar, y0 + 8], fill=(255, 255, 255),
+                   outline=(20, 20, 30), width=2)
+    draw.text((x0, y0 - 24), "5 000 px  (~1 min de kart)", font=small,
+              fill=(255, 255, 255), stroke_width=2, stroke_fill=(20, 20, 30))
+    draw.text((40, 30), "Île n°1 · 28 672 × 20 480 px · N en haut", font=font,
+              fill=(255, 255, 255), stroke_width=3, stroke_fill=(20, 20, 30))
+    # Legend
+    legend = [n for n in names if n != "sea"]
+    lx, ly = W - 210, 40
+    draw.rectangle([lx - 12, ly - 12, W - 24, ly + len(legend) * 24 + 4],
+                   fill=(20, 20, 30))
+    labels = {"beach": "Plage", "city": "Ville", "meadow": "Prairie",
+              "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
+              "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
+              "volcano": "Volcan", "desert": "Désert", "swamp": "Marais",
+              "wasteland": "Friche"}
+    for i, n in enumerate(legend):
+        y = ly + i * 24
+        draw.rectangle([lx, y, lx + 18, y + 18], fill=BIOMES[n])
+        draw.text((lx + 28, y), labels.get(n, n), font=small, fill=(240, 240, 240))
+    img.save(os.path.join(out_dir, "island1-preview.png"))
+    return img
+
+# ---------------------------------------------------------------------------
+# Export: the runtime data of the hub (src/assets/hub/island1)
+# ---------------------------------------------------------------------------
+
+REGION = 128  # cells per region file
+HEIGHT_UNIT = 0.1  # map px per Int16 unit
+ROAD_HALF = 1.75  # cells from the centerline (3 points across, ~56 px)
+ROAD_GRADE = 0.3  # the steepest slope of a road (cuts through the passes)
+BRIDGE_CLEARANCE = 10.0  # px above the water under the deck (spec: >= 8)
+GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
+          "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
+          "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9}
+BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
+                "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
+                "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
+                "volcano": "Volcan", "desert": "Désert", "swamp": "Marais",
+                "wasteland": "Friche"}
+ROAD_COLOR = (118, 110, 104)
+BRIDGE_COLOR = (164, 116, 72)
+LAVA_COLOR = (255, 104, 28)
+WATER_COLOR = (62, 140, 210)
+ICE_COLOR = (200, 230, 248)
+A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 16, 32, 64, 128
+
+PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura",
+              "cactus", "deadtree", "bush", "rock", "boulder", "reed", "mushroom",
+              "lamppost"]
+# biome: (grid spacing px, keep probability, [(type, weight, (min scale, max scale))])
+PROP_RULES = {
+    "forest": (90, 0.85, [("oak", 4, (85, 130)), ("birch", 2, (85, 125)),
+                          ("pine", 2, (85, 130)), ("bush", 2, (70, 120))]),
+    "taiga": (85, 0.85, [("pine", 7, (85, 140)), ("birch", 1, (85, 120)),
+                         ("bush", 1, (70, 110)), ("rock", 0.5, (60, 120))]),
+    "jungle": (80, 0.9, [("jungletree", 6, (85, 140)), ("palm", 1, (85, 125)),
+                         ("bush", 3, (80, 140))]),
+    "meadow": (110, None, [("oak", 3, (85, 130)), ("bush", 4, (70, 120)),
+                           ("birch", 1, (85, 120)), ("rock", 0.5, (50, 100))]),
+    "sakura": (110, 0.6, [("sakura", 6, (85, 130)), ("bush", 2, (70, 110)),
+                          ("rock", 0.5, (50, 100))]),
+    "desert": (260, 0.45, [("cactus", 5, (70, 130)), ("rock", 2, (60, 130)),
+                           ("deadtree", 0.5, (80, 120)), ("boulder", 0.5, (70, 120))]),
+    "snow": (240, 0.4, [("snowpine", 3, (80, 130)), ("boulder", 2, (70, 140))]),
+    "rock": (220, 0.45, [("boulder", 4, (70, 150)), ("rock", 3, (60, 130)),
+                         ("pine", 1, (75, 110))]),
+    "beach": (180, 0.5, [("palm", 5, (85, 130)), ("rock", 1, (50, 100))]),
+    "swamp": (110, 0.7, [("reed", 5, (70, 130)), ("deadtree", 2, (80, 125)),
+                         ("bush", 1, (70, 110))]),
+    "volcano": (240, 0.35, [("rock", 3, (60, 140)), ("deadtree", 1, (80, 120)),
+                            ("boulder", 1, (70, 140))]),
+    "wasteland": (200, 0.35, [("deadtree", 2, (80, 120)), ("rock", 2, (60, 120)),
+                              ("bush", 2, (60, 100)), ("boulder", 1, (70, 120))]),
+}
+SITE_CLEAR = 320  # px without props around a site
+ROAD_CLEAR = 40  # px without props from a road's centerline
+LAMP_STEP, LAMP_OFFSET = 160, 48  # px along / beside the city roads
+MUSHROOM_RADIUS = 2600  # px around the Forêt Potage
+PALM_SHORE = 10  # cells from the sea for the beach palms
+
+
+def export_color(rgb):
+    """The biome colours, a touch brighter: they are flat-shaded in 3D"""
+    return [int(min(255, c * 1.06 + 8)) for c in rgb]
+
+
+def sample(arr, x, y, order=1):
+    """arr at cell coordinates (x, y) (arrays), bilinear by default"""
+    return ndimage.map_coordinates(arr, [np.asarray(y), np.asarray(x)], order=order,
+                                   mode="nearest")
+
+
+def resample_px(points, step_px=64):
+    """A polyline (fractions of the box) as int map px, a point every ~step_px"""
+    pts = np.array([cell(p) for p in points]) * CELL
+    seg = np.hypot(*np.diff(pts, axis=0).T)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    n = max(2, int(round(s[-1] / step_px)) + 1)
+    t = np.linspace(0, s[-1], n)
+    xs, ys = np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])
+    return [[int(round(x)), int(round(y))] for x, y in zip(xs, ys)]
+
+
+def finalize(data):
+    """The runtime heights (px: water surfaces on water, decks on bridges) and the
+    attributes (biome + water / road / bridge / lava bits) of every grid point"""
+    names = data["names"]
+    biome = data["biome"].copy()
+    land = data["land"]
+    h = data["height"].copy()
+
+    # --- Water surfaces (fractions of HEIGHT_MAX)
+    sea = ~land
+    lakes = data["lakes"] & ~sea & ~np.isnan(data["lake_level"])
+    ponds = data["ponds"] & data["lakes"] & ~sea & ~lakes
+    rivers = data["rivers"] & ~sea & ~lakes & ~ponds
+    surface = np.full((H, W), np.nan)
+    surface[sea] = 0.0
+    surface[lakes] = data["lake_level"][lakes]
+    rl = data["river_level"]
+    rivers &= ~np.isnan(rl)
+    surface[rivers] = np.maximum(rl[rivers], 0.0)
+    lab, n = ndimage.label(ponds)
+    for k, sl in enumerate(ndimage.find_objects(lab), start=1):
+        sl = tuple(slice(max(0, a.start - 3), a.stop + 3) for a in sl)
+        comp = lab[sl] == k
+        ring = ndimage.binary_dilation(comp, iterations=2) & ~comp & ~sea[sl]
+        level = np.percentile(h[sl][ring], 25) if ring.any() else h[sl][comp].mean()
+        surface[sl][comp] = level - 0.002
+    # A lake crossed by (or feeding) a river: at the river's highest surface beside
+    # it, so the water never steps up from the lake into the river
+    lab, n = ndimage.label(lakes)
+    for k, sl in enumerate(ndimage.find_objects(lab), start=1):
+        sl = tuple(slice(max(0, a.start - 2), a.stop + 2) for a in sl)
+        comp = lab[sl] == k
+        ring = ndimage.binary_dilation(comp, iterations=2) & rivers[sl]
+        if ring.any():
+            surface[sl][comp] = np.minimum(surface[sl][comp], surface[sl][ring].max())
+    water = ~np.isnan(surface)
+
+    # --- Land: no isolated spike or pit outside the mountains
+    med = ndimage.median_filter(h, size=3)
+    all_land = ndimage.minimum_filter(~water, size=3)
+    calm = all_land & (h < 0.3) & (biome != names.index("volcano"))
+    h = np.where(calm, med, h)
+
+    # --- The lava: the crater filled up to the level that keeps the lava's area
+    vx, vy = cell(VOLCANO["center"])
+    r_v = np.hypot(XX - vx, YY - vy) / W
+    bowl = r_v < VOLCANO["crater"] * 1.3
+    level = np.sort(h[bowl])[min(bowl.sum() - 1, int(data["lava"].sum()))]
+    lab, _ = ndimage.label(bowl & (h <= level))
+    centre = lab[int(vy), int(vx)]
+    lava = (lab == centre) if centre else data["lava"]
+    h[lava] = level
+
+    # --- Roads: a smooth profile along each road, decks over the water
+    wet_near = ndimage.binary_dilation(water, iterations=2)
+    s_near = ndimage.grey_dilation(np.where(water, surface, -1.0), size=5)
+    clear = BRIDGE_CLEARANCE / HEIGHT_MAX
+    all_pts, all_prof = [], []
+    grade = ROAD_GRADE * CELL / HEIGHT_MAX  # height fraction per cell
+    site_cells = np.array([cell((x, y)) for _, _, x, y in SITES])
+    max_cut = 0.0
+    for pts in data["roads"]:
+        path, _, _ = densify(pts, step=0.5)
+        step = np.concatenate([[0], np.hypot(*np.diff(path, axis=0).T)])
+        prof = sample(h, path[:, 0], path[:, 1])
+        wet = sample(wet_near.astype(float), path[:, 0], path[:, 1], order=0) > 0.5
+        req = sample(s_near, path[:, 0], path[:, 1], order=0) + clear
+        # land: smoothed (wet samples take the nearest land value first)
+        if wet.any() and (~wet).any():
+            k = np.arange(len(prof))
+            prof = np.where(wet, np.interp(k, k[~wet], prof[~wet]), prof)
+        prof = ndimage.gaussian_filter1d(prof, 10, mode="nearest")
+        # never steeper than ROAD_GRADE: cut down through the passes (lower
+        # envelope), raised only to meet the sites' plateaus (cones from them)
+        terrain = prof.copy()
+        env = prof.copy()
+        for order in (range(1, len(env)), range(len(env) - 2, -1, -1)):
+            for i in order:
+                j = i - 1 if order.step > 0 else i + 1
+                env[i] = min(env[i], env[j] + grade * step[max(i, j)])
+        near_site = np.min(np.hypot(path[:, None, 0] - site_cells[:, 0],
+                                    path[:, None, 1] - site_cells[:, 1]), axis=1) < 12
+        cone = np.where(near_site, prof, -np.inf)
+        for order in (range(1, len(cone)), range(len(cone) - 2, -1, -1)):
+            for i in order:
+                j = i - 1 if order.step > 0 else i + 1
+                cone[i] = max(cone[i], cone[j] - grade * step[max(i, j)])
+        prof = np.maximum(env, cone)
+        max_cut = max(max_cut, (terrain - prof).max(), (prof - terrain).max())
+        # bridges: a deck from bank to bank, lifted by a hump over the water
+        lab1, nspans = ndimage.label(wet)
+        ramp = 24  # samples (12 cells) of ramp on each bank
+        for span in range(1, nspans + 1):
+            ids = np.nonzero(lab1 == span)[0]
+            a, b = max(0, ids[0] - ramp), min(len(prof) - 1, ids[-1] + ramp)
+            t = np.linspace(0, 1, b - a + 1)
+            lin = prof[a] + (prof[b] - prof[a]) * t
+            bump = np.sin(np.pi * t) ** 0.7
+            need = (req[a:b + 1] - lin)[wet[a:b + 1]] / np.maximum(bump[wet[a:b + 1]],
+                                                                  1e-3)
+            amp = max(0.0, need.max()) if need.size else 0.0
+            deck = lin + amp * bump
+            prof[a:b + 1] = np.maximum(prof[a:b + 1], deck) if amp > 0 else \
+                np.where(wet[a:b + 1], np.maximum(prof[a:b + 1], deck), prof[a:b + 1])
+        prof = ndimage.gaussian_filter1d(prof, 2, mode="nearest")
+        prof = np.where(wet, np.maximum(prof, req), prof)
+        all_pts.append(path)
+        all_prof.append(prof)
+    path = np.concatenate(all_pts)
+    prof = np.concatenate(all_prof)
+    mask = np.ones((H, W), dtype=bool)
+    idx_img = np.full((H, W), -1, dtype=np.int64)
+    xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
+    yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
+    mask[yi, xi] = False
+    idx_img[yi, xi] = np.arange(len(path))
+    rdist, (iy, ix) = ndimage.distance_transform_edt(mask, return_indices=True)
+    # exact distance to the nearest sample (the samples are 0.5 cell apart)
+    nearest = idx_img[iy, ix]
+    rdist = np.hypot(XX - path[nearest, 0], YY - path[nearest, 1])
+    P = prof[nearest]
+    road = rdist <= ROAD_HALF
+    bridge = road & (water | lava)
+    shoulder = ~road & (rdist < 8) & ~water & ~lava
+    t = smoothstep(ROAD_HALF, 8, rdist)
+    h = np.where(road, P, np.where(shoulder, P + (h - P) * t, h))
+    water &= ~bridge
+    lava &= ~bridge
+
+    # --- Banks: the land always a little above the water next to it
+    s_max = ndimage.grey_dilation(np.where(water, surface, -1.0), size=3)
+    bank = ~water & ~lava & ~bridge & (s_max > -1)
+    margin = np.where(s_max <= 0, 1.5, 2.5) / HEIGHT_MAX
+    raised = bank & (h < s_max + margin)
+    h = np.where(raised, s_max + margin, h)
+    l_max = ndimage.grey_dilation(np.where(lava, level, -1.0), size=3)
+    lbank = ~lava & (l_max > -1) & (h < l_max + 2.5 / HEIGHT_MAX)
+    h = np.where(lbank, l_max + 2.5 / HEIGHT_MAX, h)
+
+    # --- Frozen water (the glacier's lake and stream): the snow biome
+    frozen = water & ~sea & ((biome == names.index("snow")) | (surface > 0.25))
+    biome[frozen] = names.index("snow")
+    biome[sea] = names.index("sea")
+
+    out_h = np.where(water, surface, h) * HEIGHT_MAX
+    attrs = biome.astype(np.uint8) & 15
+    attrs |= np.where(water, A_WATER, 0).astype(np.uint8)
+    attrs |= np.where(road, A_ROAD, 0).astype(np.uint8)
+    attrs |= np.where(bridge, A_BRIDGE, 0).astype(np.uint8)
+    attrs |= np.where(lava, A_LAVA, 0).astype(np.uint8)
+    return {"h": out_h, "attrs": attrs, "biome": biome, "water": water, "road": road,
+            "bridge": bridge, "lava": lava, "frozen": frozen, "sea": sea,
+            "road_dist": rdist, "raised": int(raised.sum()),
+            "max_cut": max_cut * HEIGHT_MAX}
+
+
+def place_props(data, fin):
+    """[type, x, y, scale, rot] per prop, deterministic"""
+    names = data["names"]
+    biome = fin["biome"]
+    local = np.random.default_rng(SEED + 500)
+    blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
+    blocked |= fin["road_dist"] * CELL < ROAD_CLEAR
+    sea_dist = ndimage.distance_transform_edt(~fin["sea"])
+    sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
+    soup = np.array(cell(next((x, y) for s, _, x, y in SITES if s == "soup-forest"))) * CELL
+    # Meadow clumps: a local smooth noise
+    g = local.uniform(-1, 1, (H // 24 + 3, W // 24 + 3))
+    clumps = ndimage.zoom(g, 24, order=3)[:H, :W]
+
+    def free(x, y):
+        i = np.clip(np.round(x / CELL).astype(int), 0, W - 1)
+        j = np.clip(np.round(y / CELL).astype(int), 0, H - 1)
+        ok = ~blocked[j, i]
+        d = np.min(np.hypot(x[:, None] - sites[:, 0], y[:, None] - sites[:, 1]), axis=1)
+        return ok & (d >= SITE_CLEAR), i, j
+
+    props = []
+    for name, (spacing, keep, kinds) in PROP_RULES.items():
+        b = names.index(name)
+        gx, gy = np.meshgrid(np.arange(spacing / 2, W * CELL, spacing),
+                             np.arange(spacing / 2, H * CELL, spacing))
+        x = (gx + local.uniform(-0.45, 0.45, gx.shape) * spacing).ravel()
+        y = (gy + local.uniform(-0.45, 0.45, gy.shape) * spacing).ravel()
+        x = np.clip(np.floor(x), 0, W * CELL - 1)
+        y = np.clip(np.floor(y), 0, H * CELL - 1)
+        ok, i, j = free(x, y)
+        ok &= biome[j, i] == b
+        roll = local.uniform(0, 1, x.shape)
+        if keep is None:  # meadow: clumps
+            ok &= roll < np.where(clumps[j, i] > 0.35, 0.8, 0.03)
+        else:
+            ok &= roll < keep
+        if name == "beach":
+            ok &= sea_dist[j, i] < PALM_SHORE
+        weights = np.array([w for _, w, _ in kinds], dtype=float)
+        pick = local.choice(len(kinds), size=x.shape, p=weights / weights.sum())
+        u = local.uniform(0, 1, x.shape)
+        rot = local.integers(0, 360, x.shape)
+        mush = local.uniform(0, 1, x.shape)
+        for k in np.nonzero(ok)[0]:
+            kind, _, (s0, s1) = kinds[pick[k]]
+            if name == "forest" and mush[k] < 0.35 and \
+                    math.hypot(x[k] - soup[0], y[k] - soup[1]) < MUSHROOM_RADIUS:
+                kind, s0, s1 = "mushroom", 80, 150
+            props.append([PROP_TYPES.index(kind), int(x[k]), int(y[k]),
+                          int(s0 + (s1 - s0) * u[k]), int(rot[k])])
+
+    # Lampposts along the city roads, both sides
+    city = names.index("city")
+    lamp = PROP_TYPES.index("lamppost")
+    for pts in data["roads"]:
+        px = np.array([cell(p) for p in pts]) * CELL
+        seg = np.hypot(*np.diff(px, axis=0).T)
+        s = np.concatenate([[0], np.cumsum(seg)])
+        for d in np.arange(LAMP_STEP / 2, s[-1], LAMP_STEP):
+            cx, cy = np.interp(d, s, px[:, 0]), np.interp(d, s, px[:, 1])
+            dx = np.interp(d + 8, s, px[:, 0]) - np.interp(d - 8, s, px[:, 0])
+            dy = np.interp(d + 8, s, px[:, 1]) - np.interp(d - 8, s, px[:, 1])
+            norm = math.hypot(dx, dy) or 1
+            nx, ny = -dy / norm, dx / norm
+            heading = math.degrees(math.atan2(dx, dy)) % 360
+            for side in (1, -1):
+                x = int(cx + nx * LAMP_OFFSET * side)
+                y = int(cy + ny * LAMP_OFFSET * side)
+                i = min(W - 1, max(0, round(x / CELL)))
+                j = min(H - 1, max(0, round(y / CELL)))
+                if biome[j, i] != city or fin["water"][j, i] or fin["road"][j, i]:
+                    continue
+                if np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < SITE_CLEAR:
+                    continue
+                props.append([lamp, int(x), int(y), 100,
+                              int(heading + (90 if side > 0 else 270)) % 360])
+    return props
+
+
+def minimap(data, fin, scale=32):
+    names = data["names"]
+    palette = np.array([export_color(BIOMES[n]) for n in names], dtype=np.float64)
+    color = palette[fin["biome"]]
+    shade = hillshade(fin["h"] / HEIGHT_MAX)[..., None]
+    color = color * (0.55 + 0.6 * shade)
+    color = np.where(fin["water"][..., None], np.array(WATER_COLOR), color)
+    color = np.where(fin["sea"][..., None], np.array([48, 112, 176]), color)
+    color = np.where(fin["frozen"][..., None], np.array(ICE_COLOR), color)
+    color = np.where(fin["lava"][..., None], np.array(LAVA_COLOR), color)
+    img = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8))
+    f = scale // CELL
+    img = img.resize((W // f, H // f), Image.BOX)
+    draw = ImageDraw.Draw(img)
+    for pts in data["roads"]:
+        draw.line([(x * W / f, y * H / f) for x, y in pts], fill=(70, 62, 58), width=2)
+    return img
+
+
+def export(data, out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    names = data["names"]
+    fin = finalize(data)
+    hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
+    attrs = fin["attrs"]
+    rcols, rrows = W // REGION, H // REGION
+    for ry in range(rrows):
+        for rx in range(rcols):
+            jj = np.minimum(np.arange(ry * REGION, ry * REGION + REGION + 1), H - 1)
+            ii = np.minimum(np.arange(rx * REGION, rx * REGION + REGION + 1), W - 1)
+            with open(os.path.join(out_dir, "r%d-%d.bin" % (rx, ry)), "wb") as f:
+                f.write(hq[np.ix_(jj, ii)].astype("<i2").tobytes())
+                f.write(attrs[np.ix_(jj, ii)].astype(np.uint8).tobytes())
+
+    props = place_props(data, fin)
+    size = REGION * CELL
+    per_region = {}
+    for p in props:
+        key = (min(rcols - 1, p[1] // size), min(rrows - 1, p[2] // size))
+        per_region.setdefault(key, []).append(p)
+    for ry in range(rrows):
+        for rx in range(rcols):
+            with open(os.path.join(out_dir, "r%d-%d.props.json" % (rx, ry)), "w") as f:
+                json.dump(per_region.get((rx, ry), []), f, separators=(",", ":"))
+
+    minimap(data, fin).save(os.path.join(out_dir, "minimap.png"))
+
+    sites = []
+    for sid, label, x, y in SITES:
+        kind = "arena" if sid.endswith("-arena") else \
+            "village" if sid == "village" else "race"
+        cx, cy = cell((x, y))
+        sites.append({"id": sid, "name": label, "kind": kind,
+                      "x": int(round(cx * CELL)), "y": int(round(cy * CELL)),
+                      "h": round(float(fin["h"][int(round(cy)), int(round(cx))]), 1)})
+    # The spawn: the village, facing the road leaving it eastward
+    village = next(s for s in sites if s["id"] == "village")
+    east = max((resample_px(r) for r in data["roads"] if
+                np.hypot(*(np.array(resample_px(r)[0]) - [village["x"], village["y"]])) < 32),
+               key=lambda r: r[min(8, len(r) - 1)][0])
+    far = next(p for p in east if math.hypot(p[0] - village["x"], p[1] - village["y"]) > 300)
+    direction = math.degrees(math.atan2(far[0] - village["x"], far[1] - village["y"])) % 360
+    island = {
+        "id": "island1", "name": "Île n°1",
+        "cell": CELL, "cols": W, "rows": H,
+        "region": REGION, "regionCols": rcols, "regionRows": rrows,
+        "heightUnit": HEIGHT_UNIT,
+        "biomes": [{"id": n, "name": BIOME_LABELS[n], "color": export_color(BIOMES[n]),
+                    "ground": GROUND[n]} for n in names],
+        "roadColor": list(ROAD_COLOR), "roadGround": 1.0,
+        "bridgeColor": list(BRIDGE_COLOR), "lavaColor": list(LAVA_COLOR),
+        "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
+        "sites": sites,
+        "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
+        "roads": [resample_px(r) for r in data["roads"]],
+        "rivers": [resample_px(r) for r in data["river_paths"]],
+        "propTypes": PROP_TYPES,
+        "minimap": "minimap.png", "minimapScale": 32,
+    }
+    with open(os.path.join(out_dir, "island.json"), "w", encoding="utf-8") as f:
+        json.dump(island, f, ensure_ascii=False, separators=(",", ":"))
+
+    counts = np.bincount([p[0] for p in props], minlength=len(PROP_TYPES))
+    print("props: %d (%s)" % (len(props), ", ".join(
+        "%s %d" % (t, c) for t, c in zip(PROP_TYPES, counts))))
+    print("roads cut/filled up to %.0f px to keep a %.0f%% grade" % (
+        fin["max_cut"], ROAD_GRADE * 100))
+    print("water %d, road %d, bridge %d, lava %d points; banks raised %d; "
+          "heights %.0f..%.0f px; spawn %s" % (
+              fin["water"].sum(), fin["road"].sum(), fin["bridge"].sum(),
+              fin["lava"].sum(), fin["raised"], fin["h"].min(), fin["h"].max(),
+              island["spawn"]))
+    return fin, props
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    root = os.path.dirname(os.path.abspath(__file__))
+    parser.add_argument("--out", default=os.path.join(root, "out"))
+    parser.add_argument("--export", nargs="?", metavar="DIR",
+                        const=os.path.join(root, "..", "..", "src", "assets", "hub",
+                                           "island1"),
+                        help="also write the runtime data (default DIR: "
+                             "src/assets/hub/island1)")
+    args = parser.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    data = generate()
+    render(data, args.out)
+    if args.export:
+        export(data, os.path.normpath(args.export))
+    h = data["height"]
+    print("land %.0f%%, max height %.0f px, rivers %d cells, lakes %d cells" % (
+        data["land"].mean() * 100, h.max() * HEIGHT_MAX,
+        data["rivers"].sum(), data["lakes"].sum()))
+
+
+if __name__ == "__main__":
+    main()

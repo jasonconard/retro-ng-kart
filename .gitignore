@@ -54,3 +54,8 @@ Thumbs.db
 
 # Claude Code (agent worktrees)
 /.claude/
+
+# Python tools (numpy, scipy, pillow)
+/.venv/
+# The hub generator's previews (regenerated)
+/tools/hub/out/

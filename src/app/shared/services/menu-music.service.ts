@@ -51,10 +51,10 @@ export class MenuMusicService {
 
   /** Is this URL a menu screen (else a screen that plays) */
   static isMenu(url: string): boolean {
-    const path = url.split(/[?#]/)[0];
+    const path = url.split(/[#?]/)[0];
     const parts = path.split("/").filter(Boolean);
     const [first] = parts;
-    if (first === "course" || first === "sandbox") {
+    if (first === "course" || first === "sandbox" || first === "hub") {
       return false;
     }
     if (first === "coupes") {

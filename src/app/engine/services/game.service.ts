@@ -1,9 +1,9 @@
 import { Injectable, inject, signal } from "@angular/core";
 import {
-  DriftFire,
   MoveAction,
   Racer,
   RACER_PICS,
+  DRIFT_PICS,
   TRICK_BOOST,
   TRICK_MIN_AIR_TICKS,
   TRICK_WINDOW,
@@ -116,46 +116,6 @@ const PHYSICS_STEP = 1000 / 60;
 const MAX_FRAME_DELTA = 250;
 const FPS_SAMPLES = 100;
 const ITEM_ROTATION_PER_STEP = 0.05;
-
-const DRIFT_PICS: Record<
-  RotateDirection.left | RotateDirection.right,
-  Record<DriftFire, Vector2[]>
-> = {
-  [RotateDirection.left]: {
-    [DriftFire.none]: [
-      RACER_PICS.DRIFT_LEFT_SMOKE,
-      RACER_PICS.DRIFT_LEFT_SMOKE2,
-      RACER_PICS.DRIFT_LEFT_SMOKE3,
-    ],
-    [DriftFire.red]: [
-      RACER_PICS.DRIFT_LEFT_RED,
-      RACER_PICS.DRIFT_LEFT_RED2,
-      RACER_PICS.DRIFT_LEFT_RED3,
-    ],
-    [DriftFire.blue]: [
-      RACER_PICS.DRIFT_LEFT_BLUE,
-      RACER_PICS.DRIFT_LEFT_BLUE2,
-      RACER_PICS.DRIFT_LEFT_BLUE3,
-    ],
-  },
-  [RotateDirection.right]: {
-    [DriftFire.none]: [
-      RACER_PICS.DRIFT_RIGHT_SMOKE,
-      RACER_PICS.DRIFT_RIGHT_SMOKE2,
-      RACER_PICS.DRIFT_RIGHT_SMOKE3,
-    ],
-    [DriftFire.red]: [
-      RACER_PICS.DRIFT_RIGHT_RED,
-      RACER_PICS.DRIFT_RIGHT_RED2,
-      RACER_PICS.DRIFT_RIGHT_RED3,
-    ],
-    [DriftFire.blue]: [
-      RACER_PICS.DRIFT_RIGHT_BLUE,
-      RACER_PICS.DRIFT_RIGHT_BLUE2,
-      RACER_PICS.DRIFT_RIGHT_BLUE3,
-    ],
-  },
-};
 
 interface PlacedSprite {
   sprite: CircuitSprite;

@@ -1,0 +1,81 @@
+<div class="hub">
+  <div class="hub-screen" #screen></div>
+
+  <div class="hud">
+    <div class="place">
+      <span class="eyebrow">Île n°1</span>
+      <b>{{ hub.hud().biome }}</b>
+    </div>
+    @if (showFps()) {
+      <span class="fps">{{ hub.hud().fps }} FPS</span>
+    }
+    <button class="back" type="button" data-sfx="back" (click)="back()">
+      Menu (Échap)
+    </button>
+  </div>
+
+  @if (showMinimap()) {
+    <app-hub-minimap class="minimap" />
+  }
+
+  @if (hub.hud().site; as site) {
+    <div class="site">
+      <span class="eyebrow">
+        @switch (site.kind) {
+          @case ("arena") {
+            Arène
+          }
+          @case ("village") {
+            Village
+          }
+          @default {
+            Circuit
+          }
+        }
+      </span>
+      <b>{{ site.name }}</b>
+      @if (entrance()) {
+        <button class="go" type="button" data-sfx="confirm" (click)="enter()">
+          {{ isTouchScreen ? "Toucher" : "Entrée" }} : jouer
+        </button>
+      }
+    </div>
+  }
+
+  @if (hub.loading()) {
+    <div class="loading">Chargement de l'île…</div>
+  }
+  @if (hub.error(); as error) {
+    <div class="loading">{{ error }}</div>
+  }
+
+  @if (isTouchScreen) {
+    <kart-stick></kart-stick>
+    <div
+      class="touch-buttons"
+      [class.left]="buttonsLeft()"
+      [style.--touch-scale]="buttonScale()"
+    >
+      <button
+        class="touch-btn brake"
+        type="button"
+        aria-label="Frein"
+        (touchstart)="touch($event, keys.arrow_down, true)"
+        (touchend)="touch($event, keys.arrow_down, false)"
+        (touchcancel)="touch($event, keys.arrow_down, false)"
+      >
+        FREIN
+      </button>
+      <button
+        class="touch-btn jump"
+        type="button"
+        aria-label="Saut et dérapage"
+        (touchstart)="touch($event, keys.jump, true)"
+        (touchend)="touch($event, keys.jump, false)"
+        (touchcancel)="touch($event, keys.jump, false)"
+      >
+        SAUT
+      </button>
+    </div>
+  }
+</div>

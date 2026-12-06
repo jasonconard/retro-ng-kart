@@ -132,6 +132,47 @@ export const RACER_PICS = {
   DRIFT_RIGHT_RED3: new Vector2(5, 3),
 };
 
+/** The drift frames: by side, fire, then shaking frame */
+export const DRIFT_PICS: Record<
+  RotateDirection.left | RotateDirection.right,
+  Record<DriftFire, Vector2[]>
+> = {
+  [RotateDirection.left]: {
+    [DriftFire.none]: [
+      RACER_PICS.DRIFT_LEFT_SMOKE,
+      RACER_PICS.DRIFT_LEFT_SMOKE2,
+      RACER_PICS.DRIFT_LEFT_SMOKE3,
+    ],
+    [DriftFire.red]: [
+      RACER_PICS.DRIFT_LEFT_RED,
+      RACER_PICS.DRIFT_LEFT_RED2,
+      RACER_PICS.DRIFT_LEFT_RED3,
+    ],
+    [DriftFire.blue]: [
+      RACER_PICS.DRIFT_LEFT_BLUE,
+      RACER_PICS.DRIFT_LEFT_BLUE2,
+      RACER_PICS.DRIFT_LEFT_BLUE3,
+    ],
+  },
+  [RotateDirection.right]: {
+    [DriftFire.none]: [
+      RACER_PICS.DRIFT_RIGHT_SMOKE,
+      RACER_PICS.DRIFT_RIGHT_SMOKE2,
+      RACER_PICS.DRIFT_RIGHT_SMOKE3,
+    ],
+    [DriftFire.red]: [
+      RACER_PICS.DRIFT_RIGHT_RED,
+      RACER_PICS.DRIFT_RIGHT_RED2,
+      RACER_PICS.DRIFT_RIGHT_RED3,
+    ],
+    [DriftFire.blue]: [
+      RACER_PICS.DRIFT_RIGHT_BLUE,
+      RACER_PICS.DRIFT_RIGHT_BLUE2,
+      RACER_PICS.DRIFT_RIGHT_BLUE3,
+    ],
+  },
+};
+
 /**
  * The 32 views of the menu's turntable (rows 4 to 7, 8 per row), every 11.25°: 0 from
  * the front, 16 from behind; above 16 the kart turns left, below it turns right

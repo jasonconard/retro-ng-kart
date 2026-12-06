@@ -71,7 +71,7 @@ export class MenuSfxService {
       return "back";
     }
     return MOVE_KEYS.has(
-      event.key.length === 1 ? event.key.toLowerCase() : event.key,
+      event.key.length === 1 ? event.key.toLowerCase() : event.key
     )
       ? "move"
       : null;
@@ -80,7 +80,7 @@ export class MenuSfxService {
   /** The sound of a click on this element, if it has one */
   static clickSound(target: Element | null): MenuSfx | null {
     const element = target?.closest?.(
-      "[data-sfx], a[href], button, [role=button]",
+      "[data-sfx], a[href], button, [role=button]"
     );
     if (!element || element.matches(":disabled, [aria-disabled=true]")) {
       return null;
@@ -136,7 +136,7 @@ function note(
     length: number;
     volume?: number;
     type?: OscillatorType;
-  },
+  }
 ) {
   const t = ctx.currentTime + start;
   const osc = ctx.createOscillator();

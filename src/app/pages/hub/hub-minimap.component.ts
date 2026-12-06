@@ -1,0 +1,131 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  afterNextRender,
+  inject,
+  viewChild,
+} from "@angular/core";
+import { HubService } from "../../engine/hub/hub.service";
+
+/** The map shown around the kart: this many map px from its center to its edge */
+const VIEW_RADIUS = 3200;
+/** Canvas size (CSS px) */
+const SIZE = 168;
+
+/**
+ * The island's map around the kart (north up), scrolling with it: the races'
+ * entrances (pink, the village gold) and the kart (an arrow its way).
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-hub-minimap",
+  template: `<canvas #canvas></canvas>`,
+  styles: `
+    :host {
+      display: block;
+      width: ${SIZE}px;
+      height: ${SIZE}px;
+      border: 3px solid rgba(255, 255, 255, 0.55);
+      border-radius: 50%;
+      overflow: hidden;
+      background: #2a5f99;
+      box-shadow: 0 4px 0 rgba(10, 6, 20, 0.45);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  `,
+})
+export class HubMinimapComponent implements OnDestroy {
+  private hub = inject(HubService);
+  private readonly canvas =
+    viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
+  private image: HTMLImageElement | null = null;
+  private frame = 0;
+
+  constructor() {
+    afterNextRender(() => {
+      const canvas = this.canvas().nativeElement;
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = SIZE * ratio;
+      canvas.height = SIZE * ratio;
+      this.frame = requestAnimationFrame(this.draw);
+    });
+  }
+
+  ngOnDestroy() {
+    cancelAnimationFrame(this.frame);
+  }
+
+  private readonly draw = () => {
+    this.frame = requestAnimationFrame(this.draw);
+    const info = this.hub.islandInfo();
+    const at = this.hub.position();
+    const canvas = this.canvas().nativeElement;
+    const ctx = canvas.getContext("2d");
+    if (!info || !at || !ctx) {
+      return;
+    }
+    if (!this.image) {
+      this.image = new Image();
+      this.image.src = this.hub.islandAsset(info.minimap);
+    }
+    const w = canvas.width;
+    const scale = w / (VIEW_RADIUS * 2);
+    ctx.fillStyle = "#2a5f99";
+    ctx.fillRect(0, 0, w, w);
+    if (this.image.complete && this.image.naturalWidth > 0) {
+      const s = info.minimapScale;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        this.image,
+        (at.x - VIEW_RADIUS) / s,
+        (at.y - VIEW_RADIUS) / s,
+        (VIEW_RADIUS * 2) / s,
+        (VIEW_RADIUS * 2) / s,
+        0,
+        0,
+        w,
+        w
+      );
+    }
+    const toCanvas = (x: number, y: number): [number, number] => [
+      (x - at.x + VIEW_RADIUS) * scale,
+      (y - at.y + VIEW_RADIUS) * scale,
+    ];
+    for (const site of info.sites) {
+      const [sx, sy] = toCanvas(site.x, site.y);
+      if (sx < -10 || sy < -10 || sx > w + 10 || sy > w + 10) {
+        continue;
+      }
+      ctx.beginPath();
+      ctx.arc(sx, sy, w * 0.035, 0, Math.PI * 2);
+      ctx.fillStyle = site.kind === "village" ? "#ffd640" : "#ec3c78";
+      ctx.fill();
+      ctx.lineWidth = w * 0.012;
+      ctx.strokeStyle = "#140c1e";
+      ctx.stroke();
+    }
+    // The kart: an arrow its way (rotation 0: south, 90: east)
+    const angle = (at.rotation * Math.PI) / 180;
+    const dx = Math.sin(angle);
+    const dy = Math.cos(angle);
+    const c = w / 2;
+    const r = w * 0.06;
+    ctx.beginPath();
+    ctx.moveTo(c + dx * r * 1.4, c + dy * r * 1.4);
+    ctx.lineTo(c - dx * r + dy * r * 0.8, c - dy * r - dx * r * 0.8);
+    ctx.lineTo(c - dx * r * 0.4, c - dy * r * 0.4);
+    ctx.lineTo(c - dx * r - dy * r * 0.8, c - dy * r + dx * r * 0.8);
+    ctx.closePath();
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = w * 0.014;
+    ctx.strokeStyle = "#ff4fa0";
+    ctx.stroke();
+  };
+}

@@ -25,6 +25,7 @@ describe("MenuMusicService.isMenu", () => {
       "/coupes/mushroom",
       "/defis/city/c1",
       "/arene/combat",
+      "/hub",
       "/course?x=1",
     ]) {
       expect(MenuMusicService.isMenu(url), url).toBe(false);

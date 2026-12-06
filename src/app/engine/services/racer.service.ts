@@ -1,5 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { CircuitService } from "./circuit.service";
+import { TerrainProvider } from "../terrain/terrain-provider";
 import {
   COUNTER_DRIFT_BASE_RATIO,
   COUNTER_DRIFT_TRACTION_RATIO,
@@ -113,8 +114,28 @@ export class RacerService {
   public obstacle: ((racer: Racer, x: number, y: number) => boolean) | null =
     null;
 
+  /**
+   * The ground the karts drive on when it isn't the current circuit's (the hub's
+   * island); null: the circuit
+   */
+  public terrain: TerrainProvider | null = null;
+
   public getGround(x: number, y: number): number {
-    return this.circuitService.getGroundValue(x, y);
+    return this.terrain
+      ? this.terrain.ground(x, y)
+      : this.circuitService.getGroundValue(x, y);
+  }
+
+  private isWater(x: number, y: number): boolean {
+    return this.terrain
+      ? this.terrain.isWater(x, y)
+      : this.circuitService.isWater(x, y);
+  }
+
+  public heightAt(x: number, y: number): number {
+    return this.terrain
+      ? this.terrain.heightAt(x, y)
+      : this.circuitService.heightAt(x, y);
   }
 
   /**
@@ -122,7 +143,7 @@ export class RacerService {
    * is not blocked: the karts fall in.
    */
   public blocked(racer: Racer, x: number, y: number): boolean {
-    if (this.getGround(x, y) <= WALL && !this.circuitService.isWater(x, y)) {
+    if (this.getGround(x, y) <= WALL && !this.isWater(x, y)) {
       return true;
     }
     if (this.obstacle?.(racer, x, y)) {
@@ -133,10 +154,13 @@ export class RacerService {
 
   /** A cliff up from where the kart is (circuits with ledges) */
   public isLedge(racer: Racer, x: number, y: number): boolean {
-    if (!this.circuitService.currentCircuit?.ledges) {
+    const ledges = this.terrain
+      ? this.terrain.ledges
+      : this.circuitService.currentCircuit?.ledges;
+    if (!ledges) {
       return false;
     }
-    const next = this.circuitService.heightAt(x, y);
+    const next = this.heightAt(x, y);
     if (racer.airborne && !Number.isNaN(racer.h)) {
       return next > racer.h + LEDGE_AIR;
     }
@@ -149,8 +173,8 @@ export class RacerService {
     // (read a bit ahead: the relief's cells have gentle corners at a cliff's foot,
     // pushing on there would climb it little by little)
     const probe = Math.max(dist, LEDGE_PROBE);
-    const here = this.circuitService.heightAt(racer.x, racer.y);
-    const ahead = this.circuitService.heightAt(
+    const here = this.heightAt(racer.x, racer.y);
+    const ahead = this.heightAt(
       racer.x + (dx / dist) * probe,
       racer.y + (dy / dist) * probe
     );
@@ -214,7 +238,7 @@ export class RacerService {
    * the ground falls away faster than a free fall. Returns what happened.
    */
   public updateHeight(racer: Racer): "takeOff" | "landing" | null {
-    const ground = this.circuitService.heightAt(racer.x, racer.y);
+    const ground = this.heightAt(racer.x, racer.y);
     racer.prevH = Number.isNaN(racer.h) ? ground : racer.h;
     if (Number.isNaN(racer.h)) {
       racer.h = ground;
@@ -249,7 +273,7 @@ export class RacerService {
 
   /** Back on the ground at once (put back on the road, fished out...) */
   public resetHeight(racer: Racer) {
-    racer.h = this.circuitService.heightAt(racer.x, racer.y);
+    racer.h = this.heightAt(racer.x, racer.y);
     racer.prevH = racer.h;
     racer.vz = 0;
     racer.airborne = false;
@@ -265,8 +289,8 @@ export class RacerService {
       return 1;
     }
     const way = Math.sign(racer.speed) * SLOPE_PROBE;
-    const here = this.circuitService.heightAt(racer.x, racer.y);
-    const ahead = this.circuitService.heightAt(
+    const here = this.heightAt(racer.x, racer.y);
+    const ahead = this.heightAt(
       racer.x + Math.sin(racer.angle) * way,
       racer.y + Math.cos(racer.angle) * way
     );
@@ -282,7 +306,9 @@ export class RacerService {
    * up each tick: 1 on a dry ground
    */
   public getGrip(racer: Racer): number {
-    const weatherGrip = this.circuitService.weather?.grip ?? 1;
+    const weatherGrip = this.terrain
+      ? (this.terrain.grip ?? 1)
+      : (this.circuitService.weather?.grip ?? 1);
     if (weatherGrip >= 1) {
       return 1;
     }
@@ -319,6 +345,10 @@ export class RacerService {
   }
 
   public manageCheckpoints(racer: Racer, nextX: number, nextY: number) {
+    // (no laps: the hub)
+    if (!racer.checkpoint) {
+      return;
+    }
     const passTrough = this.isThroughCheckpoint(
       racer.x,
       racer.y,
@@ -340,8 +370,11 @@ export class RacerService {
   }
 
   public manageItems(racer: Racer) {
+    if (this.terrain) {
+      return;
+    }
     const circuit = this.circuitService.currentCircuit;
-    for (const item of circuit.items) {
+    for (const item of circuit?.items ?? []) {
       if (
         Math.abs(item.tempPos.x - racer.x) < 6 &&
         Math.abs(-item.tempPos.y - racer.y) < 6

@@ -1,0 +1,733 @@
+import { Injectable, inject, signal } from "@angular/core";
+import {
+  BackSide,
+  Color,
+  ColorManagement,
+  Fog,
+  LinearSRGBColorSpace,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  SphereGeometry,
+  Float32BufferAttribute,
+  WebGLRenderer,
+} from "three";
+import {
+  DRIFT_PICS,
+  DriftFire,
+  FALL_DROP_TIME,
+  MoveAction,
+  Racer,
+  RacerStatus,
+  RotateDirection,
+  TRICK_BOOST,
+  TRICK_MIN_AIR_TICKS,
+  TRICK_WINDOW,
+  viewPic,
+} from "../models/racer";
+import { Difficulty } from "../models/rules";
+import { Driver } from "../models/driver";
+import { SoundKey } from "../models/sound";
+import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
+import { RacerService } from "../services/racer.service";
+import { ControlsService } from "../services/controls.service";
+import { ControlsType } from "../enums/controls";
+import { AudioService } from "../services/audio.service";
+import { normalizeAngle } from "../ai/ai-driver";
+import {
+  QUALITY_PIXEL_RATIO,
+  RETRO_LINES,
+  SettingsService,
+} from "../../shared/services/settings.service";
+import { Island, IslandSite } from "./island";
+import { Chunks } from "./chunks";
+import { HubProps } from "./hub-props";
+import { FarTerrain } from "./hub-far";
+import { HubReturn } from "./hub-state.service";
+
+/**
+ * The hub: a vast low-poly island the player drives across freely (no laps, no
+ * opponents yet). Its own loop (fixed 60 Hz physics, interpolated rendering) around the
+ * same kart physics as the races (RacerService, on the island's terrain), the chase
+ * camera, the island's chunks and props, a sky and the sea.
+ */
+
+ColorManagement.enabled = false;
+
+const degToRad = MathUtils.degToRad;
+const PHYSICS_STEP = 1000 / 60;
+const MAX_FRAME_DELTA = 250;
+const ISLAND = "assets/hub/island1/";
+
+const CAMERA_FOV = 100;
+/** Chunks drawn around the kart's one, by the quality chosen */
+const VIEW_RINGS = { low: 2, normal: 3, high: 4 } as const;
+/** The regions kept loaded around the kart (map px) */
+const REGIONS_AROUND = 5200;
+
+/** The far pass: the coarse island, the sea and the sky (map px) */
+const FAR_NEAR = 200;
+const FAR_VIEW = 42_000;
+/** The fog: the island fades into the horizon far away */
+const FOG_NEAR = 1500;
+const FOG_FAR = 30_000;
+
+const SKY_TOP = new Color(0.32, 0.56, 0.86);
+const SKY_HORIZON = new Color(0.72, 0.84, 0.95);
+const SEA = new Color(0.16, 0.42, 0.66);
+
+const PLAYER_SPRITE_BACK = 2;
+const CAMERA_GROUND_SMOOTHING = 90;
+const CAMERA_SLOPE_PROBE = 46;
+const CAMERA_SLOPE_LOOK = 0.9;
+const CAMERA_SLOPE_SMOOTHING = 180;
+const CAMERA_GROUND_CLEARANCE = 3;
+const LEAN_ANGLE = 45;
+const LEAN_IN = 0.09;
+const LEAN_OUT = 0.14;
+const TRICK_SPIN_MS = 450;
+/** Fallen in the water: put back on the last dry ground after this (ms) */
+const RESPAWN_DELAY = 1600;
+/** The last dry place is noted every this many ticks */
+const SAFE_TICKS = 20;
+/** A site's name shows within this distance (map px) */
+const SITE_RANGE = 420;
+
+export interface HubHud {
+  site: IslandSite | null;
+  biome: string;
+  fps: number;
+  x: number;
+  y: number;
+}
+
+@Injectable({ providedIn: "root" })
+export class HubService {
+  private racerService = inject(RacerService);
+  private controls = inject(ControlsService);
+  private audio = inject(AudioService);
+  private settings = inject(SettingsService);
+
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly hud = signal<HubHud>({ site: null, biome: "", fps: 0, x: 0, y: 0 });
+
+  private island: Island | null = null;
+  private renderer: WebGLRenderer | null = null;
+  private scene: Scene | null = null;
+  private camera: PerspectiveCamera | null = null;
+  private chunks: Chunks | null = null;
+  private props: HubProps | null = null;
+  private sky: Mesh | null = null;
+  private farScene: Scene | null = null;
+  private farCamera: PerspectiveCamera | null = null;
+  private farTerrain: FarTerrain | null = null;
+  /** The coarse island is not drawn within this distance (the chunks are) */
+  private hole = 0;
+  private sea: Mesh | null = null;
+  private container: HTMLElement | null = null;
+  private player: Racer | null = null;
+
+  private animation = 0;
+  private lastFrame = 0;
+  private accumulator = 0;
+  private ticks = 0;
+  private lean = 0;
+  private cameraGround = 0;
+  private cameraPitch = 0;
+  private safe = { x: 0, y: 0, rotation: 0 };
+  private fps = 0;
+  private hudAt = 0;
+  private running = false;
+
+  /** Builds the hub in the container and starts driving (the driver chosen) */
+  async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
+    this.stop();
+    this.running = true;
+    this.container = container;
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const island = await Island.load(ISLAND);
+      if (!this.running) {
+        return;
+      }
+      this.island = island;
+      this.farTerrain = await FarTerrain.load(ISLAND, island.info);
+      const spawn = at
+        ? { x: at.x, y: at.y, direction: at.rotation }
+        : island.info.spawn;
+      await island.ensureAround(spawn.x, spawn.y, 2200);
+      if (!this.running) {
+        return;
+      }
+      this.racerService.terrain = island;
+      this.player = this.createPlayer(
+        driver,
+        spawn.x,
+        spawn.y,
+        spawn.direction
+      );
+      this.safe = { x: spawn.x, y: spawn.y, rotation: spawn.direction };
+      this.buildScene(container);
+      await new Promise<void>((resolve, reject) =>
+        this.racerService.loadDesignElement(this.player).subscribe({
+          next: (design) => {
+            this.scene?.add(design.obj);
+            resolve();
+          },
+          error: reject,
+        })
+      );
+      if (!this.running) {
+        return;
+      }
+      // The nearest chunks built before the first frame
+      for (let k = 0; k < 40 && !this.chunks.ready(spawn.x, spawn.y); k++) {
+        this.chunks.update(spawn.x, spawn.y);
+      }
+      this.props.update(spawn.x, spawn.y, true);
+      this.racerService.resetHeight(this.player);
+      this.cameraGround = this.player.h;
+      this.controls.setMode(ControlsType.keyboard);
+      this.controls.setRacing(true);
+      this.controls.bindTouching(this.renderer.domElement);
+      this.audio.playSound(SoundKey.engine);
+      this.loading.set(false);
+      this.lastFrame = performance.now();
+      this.animation = requestAnimationFrame(this.frame);
+    } catch (error) {
+      console.error(error);
+      this.error.set("L'île n'a pas pu être chargée.");
+      this.loading.set(false);
+    }
+  }
+
+  /** The island's description (null before it is loaded) */
+  islandInfo() {
+    return this.island?.info ?? null;
+  }
+
+  /** A file of the island's folder */
+  islandAsset(name: string): string {
+    return `${ISLAND}${name}`;
+  }
+
+  /** Where the kart is (to come back there after a race) */
+  position(): HubReturn | null {
+    const player = this.player;
+    return player
+      ? { x: player.x, y: player.y, rotation: player.rotation }
+      : null;
+  }
+
+  stop() {
+    this.running = false;
+    if (this.animation) {
+      cancelAnimationFrame(this.animation);
+      this.animation = 0;
+    }
+    this.audio.stopSound(SoundKey.engine);
+    this.audio.stopSound(SoundKey.drift);
+    this.controls.setRacing(false);
+    this.racerService.terrain = null;
+    this.chunks?.dispose();
+    this.props?.dispose();
+    this.chunks = null;
+    this.props = null;
+    for (const mesh of [this.sky, this.sea]) {
+      mesh?.geometry.dispose();
+      (mesh?.material as MeshBasicMaterial | undefined)?.dispose();
+    }
+    this.sky = null;
+    this.sea = null;
+    this.farTerrain?.dispose();
+    this.farTerrain = null;
+    this.farScene = null;
+    this.farCamera = null;
+    if (this.player?.design) {
+      this.player.design.material.dispose();
+      this.player.design.obj.removeFromParent();
+    }
+    this.racerService.disposeRacerGeometries();
+    this.player = null;
+    this.renderer?.dispose();
+    this.renderer?.domElement.remove();
+    this.renderer = null;
+    this.scene = null;
+    this.camera = null;
+    this.island = null;
+  }
+
+  resize() {
+    const container = this.container;
+    if (!container || !this.renderer || !this.camera) {
+      return;
+    }
+    this.camera.aspect = container.clientWidth / container.clientHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.pixelRatio());
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+  }
+
+  // ---- Building ----
+
+  private createPlayer(
+    driver: Driver,
+    x: number,
+    y: number,
+    direction: number
+  ): Racer {
+    return new Racer({
+      driver,
+      name: driver.name,
+      ai: null,
+      tint: null,
+      rotation: direction,
+      x,
+      y,
+      z: CAMERA_HEIGHT,
+      angle: 0,
+      driftDirection: RotateDirection.front,
+      accelerationLevel: 0,
+      speed: 0,
+      ground: 1,
+      groundBeforeJump: 1,
+      zBeforeJump: 0,
+      status: RacerStatus.normal,
+      driftingTime: -1,
+      canJump: true,
+      rotateDirection: RotateDirection.front,
+      bonus: 1,
+      bonusTimeout: null,
+      design: null,
+      points: 0,
+      nbCheckpoint: 0,
+      checkpoint: null,
+      turn: 0,
+      totalTime: 0,
+      receivedItems: [],
+      totalItems: [],
+      difficulty: Difficulty.cc100,
+    });
+  }
+
+  private viewRings(): number {
+    return VIEW_RINGS[this.settings.value.quality] ?? VIEW_RINGS.normal;
+  }
+
+  private pixelRatio(): number {
+    const { quality, retroPixels } = this.settings.value;
+    if (retroPixels && this.container) {
+      return RETRO_LINES / Math.max(1, this.container.clientHeight);
+    }
+    return Math.min(window.devicePixelRatio, QUALITY_PIXEL_RATIO[quality]);
+  }
+
+  private buildScene(container: HTMLElement) {
+    const island = this.island;
+    const rings = this.viewRings();
+    const chunkPx = 64 * island.info.cell;
+    const far = (rings + 0.6) * chunkPx;
+    this.hole = rings * chunkPx - 64;
+
+    // Two passes: the far scene (sky, sea, the coarse island) then, its depth
+    // cleared, the near one (the chunks, the props, the kart). The same fog on both.
+    const fog = () => new Fog(SKY_HORIZON.clone(), FOG_NEAR, FOG_FAR);
+    const scene = new Scene();
+    scene.fog = fog();
+    this.scene = scene;
+    const farScene = new Scene();
+    farScene.background = SKY_HORIZON.clone();
+    farScene.fog = fog();
+    this.farScene = farScene;
+    this.farCamera = new PerspectiveCamera(
+      CAMERA_FOV,
+      container.clientWidth / container.clientHeight,
+      FAR_NEAR,
+      FAR_VIEW
+    );
+    this.farCamera.up.set(0, 0, 1);
+    if (this.farTerrain) {
+      farScene.add(this.farTerrain.mesh);
+    }
+
+    const camera = new PerspectiveCamera(
+      CAMERA_FOV,
+      container.clientWidth / container.clientHeight,
+      1,
+      far * 1.05
+    );
+    camera.up.set(0, 0, 1);
+    this.camera = camera;
+
+    this.chunks = new Chunks(island, scene, rings);
+    this.props = new HubProps(island, scene);
+
+    // The sea: a plane under the island following the camera
+    const sea = new Mesh(
+      new PlaneGeometry(FAR_VIEW * 2.2, FAR_VIEW * 2.2),
+      new MeshBasicMaterial({ color: SEA })
+    );
+    sea.position.z = -2;
+    farScene.add(sea);
+    this.sea = sea;
+
+    // The sky: a dome following the camera, blue at the top, pale at the horizon
+    const skyRadius = FAR_VIEW * 0.9;
+    const skyGeometry = new SphereGeometry(skyRadius, 24, 12);
+    const positions = skyGeometry.getAttribute("position");
+    const colors: number[] = [];
+    const color = new Color();
+    for (let k = 0; k < positions.count; k++) {
+      // (the sphere's y axis is its pole: up is the world's z once turned)
+      const up = Math.max(0, positions.getY(k) / skyRadius);
+      color.copy(SKY_HORIZON).lerp(SKY_TOP, Math.pow(up, 0.6));
+      colors.push(color.r, color.g, color.b);
+    }
+    skyGeometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    const sky = new Mesh(
+      skyGeometry,
+      new MeshBasicMaterial({
+        vertexColors: true,
+        side: BackSide,
+        fog: false,
+        depthWrite: false,
+      })
+    );
+    sky.rotation.x = Math.PI / 2;
+    sky.renderOrder = -1;
+    farScene.add(sky);
+    this.sky = sky;
+
+    const renderer = new WebGLRenderer({
+      alpha: false,
+      antialias: false,
+      powerPreference: "high-performance",
+    });
+    renderer.outputColorSpace = LinearSRGBColorSpace;
+    renderer.autoClear = false;
+    renderer.setPixelRatio(this.pixelRatio());
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.domElement.style.imageRendering = this.settings.value.retroPixels
+      ? "pixelated"
+      : "";
+    container.append(renderer.domElement);
+    this.renderer = renderer;
+  }
+
+  // ---- The loop ----
+
+  private readonly frame = (now: number) => {
+    if (!this.running || !this.player) {
+      return;
+    }
+    const delta = Math.min(now - this.lastFrame, MAX_FRAME_DELTA);
+    this.lastFrame = now;
+    if (delta > 0) {
+      this.fps = this.fps * 0.95 + (1000 / delta) * 0.05;
+    }
+    this.accumulator += delta;
+    while (this.accumulator >= PHYSICS_STEP) {
+      this.tick(now);
+      this.accumulator -= PHYSICS_STEP;
+    }
+    this.render(this.accumulator / PHYSICS_STEP, delta, now);
+    this.animation = requestAnimationFrame(this.frame);
+  };
+
+  private tick(now: number) {
+    const player = this.player;
+    this.ticks++;
+    player.prevX = player.x;
+    player.prevY = player.y;
+    player.prevRotation = player.rotation;
+
+    // Fallen in the water: fished out after a while, on the last dry place
+    if (player.fallStart >= 0) {
+      const t = now - player.fallStart;
+      if (!player.respawned && t > RESPAWN_DELAY - FALL_DROP_TIME) {
+        player.x = player.prevX = this.safe.x;
+        player.y = player.prevY = this.safe.y;
+        player.rotation = player.prevRotation = this.safe.rotation;
+        player.heading = this.safe.rotation;
+        player.accelerationLevel = 0;
+        player.speed = 0;
+        this.racerService.resetHeight(player);
+        player.respawned = true;
+      }
+      if (t > RESPAWN_DELAY) {
+        player.fallStart = -1;
+        player.respawned = false;
+      }
+      return;
+    }
+
+    const actions = this.controls.getAction();
+    this.applyActions(player, actions);
+    this.updateHeight(player, now);
+    this.defineDriverPic(actions, now);
+
+    const island = this.island;
+    if (!player.airborne && island.isWater(player.x, player.y)) {
+      player.fallStart = now;
+      player.respawned = false;
+      player.falls++;
+      this.racerService.cancelDrift(player);
+      return;
+    }
+    if (
+      this.ticks % SAFE_TICKS === 0 &&
+      !player.airborne &&
+      island.ground(player.x, player.y) > 0.5
+    ) {
+      // (a little behind: not on the very edge of the water)
+      this.safe = {
+        x: player.prevX,
+        y: player.prevY,
+        rotation: player.rotation,
+      };
+    }
+  }
+
+  /** The player's keys on the kart (as in the races) */
+  private applyActions(
+    racer: Racer,
+    actions: Partial<Record<MoveAction, boolean>>
+  ) {
+    const rs = this.racerService;
+    if (actions[MoveAction.go_backward]) {
+      rs.move(racer, MoveAction.go_backward);
+    }
+    if (actions[MoveAction.go_forward]) {
+      rs.move(racer, MoveAction.go_forward);
+    }
+    racer.braking = !!actions[MoveAction.brake_turn];
+    if (racer.braking) {
+      rs.move(racer, MoveAction.brake_turn);
+    }
+    if (actions[MoveAction.no_move]) {
+      rs.move(racer, MoveAction.no_move);
+      rs.cancelDrift(racer);
+    }
+    if (actions[MoveAction.turn_left]) {
+      rs.rotate(racer, RotateDirection.left);
+    }
+    if (actions[MoveAction.turn_right]) {
+      rs.rotate(racer, RotateDirection.right);
+    }
+    if (actions[MoveAction.no_turn]) {
+      rs.rotate(racer, RotateDirection.front);
+    }
+    const jumpPressed = !!actions[MoveAction.jump] && !racer.jumpHeld;
+    racer.jumpHeld = !!actions[MoveAction.jump];
+    if (actions[MoveAction.jump]) {
+      if (jumpPressed && racer.airborne) {
+        if (racer.airTicks * PHYSICS_STEP < TRICK_WINDOW) {
+          this.startTrick(racer);
+        }
+      } else if (jumpPressed) {
+        rs.jump(racer);
+      }
+    } else {
+      rs.driftTurbo(racer);
+    }
+  }
+
+  private updateHeight(racer: Racer, now: number) {
+    const event = this.racerService.updateHeight(racer);
+    if (event === "takeOff") {
+      if (racer.jumpStart >= 0 && now - racer.jumpStart < TRICK_WINDOW) {
+        this.startTrick(racer);
+      }
+    } else if (event === "landing") {
+      if (racer.trick && racer.airTicks >= TRICK_MIN_AIR_TICKS) {
+        this.racerService.setBonus(racer, TRICK_BOOST.boost, TRICK_BOOST.time);
+        this.audio.playSound(SoundKey.superbonus);
+      }
+      racer.trick = false;
+    }
+  }
+
+  private startTrick(racer: Racer) {
+    if (racer.trick) {
+      return;
+    }
+    racer.trick = true;
+    racer.trickStart = performance.now();
+  }
+
+  /** The kart's view on its sprite sheet: leaning, drifting, a trick */
+  private defineDriverPic(
+    actions: Partial<Record<MoveAction, boolean>>,
+    now: number
+  ) {
+    const player = this.player;
+    let target = 0;
+    if (actions[MoveAction.turn_left]) {
+      target = 1;
+    } else if (actions[MoveAction.turn_right]) {
+      target = -1;
+    }
+    const rate = Math.abs(target) > Math.abs(this.lean) ? LEAN_IN : LEAN_OUT;
+    this.lean += Math.max(-rate, Math.min(rate, target - this.lean));
+    if (player.status === RacerStatus.drifting) {
+      this.lean = player.driftDirection === RotateDirection.left ? 1 : -1;
+    }
+    let pic = viewPic(this.lean * LEAN_ANGLE, player.driver.turntable);
+    if (
+      player.status === RacerStatus.drifting &&
+      (player.driftDirection === RotateDirection.left ||
+        player.driftDirection === RotateDirection.right)
+    ) {
+      const shake = this.ticks % 10;
+      let frame = 1;
+      if (shake > 6) {
+        frame = 2;
+      } else if (shake < 3) {
+        frame = 0;
+      }
+      const fire: DriftFire = this.racerService.getDriftingFire(player, now);
+      pic = DRIFT_PICS[player.driftDirection][fire][frame];
+    } else if (player.trick && player.airborne) {
+      const spin = (now - player.trickStart) / TRICK_SPIN_MS;
+      pic = viewPic(Math.min(1, spin) * 360, player.driver.turntable);
+    }
+    if (this.controls.lookingBack) {
+      pic = viewPic(180 - this.lean * LEAN_ANGLE, player.driver.turntable);
+    }
+    this.racerService.updateRacerPic(player, pic);
+  }
+
+  // ---- Rendering ----
+
+  private render(alpha: number, delta: number, now: number) {
+    const player = this.player;
+    const island = this.island;
+    const x = player.prevX + (player.x - player.prevX) * alpha;
+    const y = player.prevY + (player.y - player.prevY) * alpha;
+
+    this.chunks.update(x, y);
+    this.props.update(x, y);
+    if (this.ticks % 120 === 0) {
+      island.ensureAround(x, y, REGIONS_AROUND / 2);
+      island.dropFar(x, y, REGIONS_AROUND);
+    }
+
+    this.renderPlayer(x, y, alpha, delta, now);
+    const camera = this.camera;
+    this.sky.position.copy(camera.position);
+    this.sea.position.x = camera.position.x;
+    this.sea.position.y = camera.position.y;
+    const farCamera = this.farCamera;
+    farCamera.position.copy(camera.position);
+    farCamera.quaternion.copy(camera.quaternion);
+    if (farCamera.fov !== camera.fov || farCamera.aspect !== camera.aspect) {
+      farCamera.fov = camera.fov;
+      farCamera.aspect = camera.aspect;
+      farCamera.updateProjectionMatrix();
+    }
+    this.farTerrain?.update(camera.position.x, camera.position.y, this.hole);
+    const renderer = this.renderer;
+    renderer.clear();
+    renderer.render(this.farScene, farCamera);
+    renderer.clearDepth();
+    renderer.render(this.scene, camera);
+    this.kartSound();
+
+    if (now - this.hudAt > 250) {
+      this.hudAt = now;
+      this.hud.set({
+        site: island.siteNear(x, y, SITE_RANGE),
+        biome: island.biomeAt(x, y).name,
+        fps: Math.round(this.fps),
+        x: Math.round(x),
+        y: Math.round(y),
+      });
+    }
+  }
+
+  /** The kart and the chase camera behind it (as in the races) */
+  private renderPlayer(
+    x: number,
+    y: number,
+    alpha: number,
+    delta: number,
+    now: number
+  ) {
+    const player = this.player;
+    const obj = player.design?.obj;
+    if (!obj) {
+      return;
+    }
+    const rotation =
+      player.prevRotation +
+      normalizeAngle(player.rotation - player.prevRotation) * alpha;
+    const angle = degToRad(rotation - 90);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    obj.position.x = x - PLAYER_SPRITE_BACK * cos;
+    obj.position.y = -y - PLAYER_SPRITE_BACK * sin;
+    const fall = this.racerService.getFallView(player, now, RESPAWN_DELAY);
+    const ground = Number.isNaN(player.h)
+      ? this.island.heightAt(x, y)
+      : player.prevH + (player.h - player.prevH) * alpha;
+    obj.position.z =
+      ground +
+      player.zBeforeJump +
+      this.racerService.getJumpHeight(player, now) +
+      fall.z;
+    obj.visible = fall.visible;
+    const back = this.controls.lookingBack;
+    const view = back ? -1 : 1;
+    player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
+
+    this.cameraGround +=
+      (ground - this.cameraGround) *
+      (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
+    const ahead = this.island.heightAt(
+      x + CAMERA_SLOPE_PROBE * cos * view,
+      y - CAMERA_SLOPE_PROBE * sin * view
+    );
+    const pitch = player.airborne ? 0 : (ahead - ground) * CAMERA_SLOPE_LOOK;
+    this.cameraPitch +=
+      (pitch - this.cameraPitch) *
+      (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
+    const camera = this.camera;
+    camera.position.x = obj.position.x + CAMERA_BACK * cos * view;
+    camera.position.y = obj.position.y + CAMERA_BACK * sin * view;
+    camera.position.z = Math.max(
+      this.cameraGround + player.z,
+      this.island.heightAt(camera.position.x, -camera.position.y) +
+        CAMERA_GROUND_CLEARANCE
+    );
+    camera.lookAt(
+      obj.position.x + CAMERA_FOCUS * cos * view,
+      obj.position.y + CAMERA_FOCUS * sin * view,
+      this.cameraGround + player.z - CAMERA_HEIGHT + this.cameraPitch
+    );
+    if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
+      obj.position.x += 0.1;
+    }
+  }
+
+  private kartSound() {
+    const player = this.player;
+    if (player.status === RacerStatus.drifting) {
+      this.audio.playSound(SoundKey.drift);
+    } else {
+      this.audio.stopSound(SoundKey.drift);
+    }
+    this.audio.updatePitch(
+      SoundKey.engine,
+      player.speed * (150 * player.driver.stats.weight)
+    );
+    this.audio.updateVolume(
+      SoundKey.engine,
+      Math.min(Math.max(player.speed / 3, 0.2), 0.4)
+    );
+  }
+}

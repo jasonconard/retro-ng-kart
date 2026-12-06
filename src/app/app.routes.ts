@@ -102,6 +102,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: "hub",
+    loadComponent: () =>
+      import("./pages/hub/hub-page.component").then((m) => m.HubPageComponent),
+  },
+  {
     path: "parametres",
     loadComponent: () =>
       import("./pages/settings/settings.component").then(

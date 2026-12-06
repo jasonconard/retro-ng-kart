@@ -95,6 +95,15 @@ export const MODES: ModeInfo[] = [
     steps: ["Mode", "Pilote", "Garage", "Arène"],
     firstStep: 1,
   },
+  {
+    mode: GameMode.hub,
+    index: "06",
+    label: "Île",
+    description: "Une île immense à explorer en kart (bêta).",
+    icon: "mountain",
+    link: ["/pilote", GameMode.hub],
+    steps: ["Pilote", "Garage", "Île"],
+  },
 ];
 
 export function modeInfo(mode: GameMode): ModeInfo {

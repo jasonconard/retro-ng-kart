@@ -9,6 +9,8 @@ export enum GameMode {
   sandbox = "sandbox",
   /** Battles in an arena */
   arena = "arena",
+  /** The island: driven freely, the races' entrances on it */
+  hub = "hub",
 }
 
 /** Kart speed class: divides the karts' speed (the higher, the slower). */

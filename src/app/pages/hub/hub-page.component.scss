@@ -1,0 +1,175 @@
+:host {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: #b8d6f2;
+  overflow: hidden;
+}
+
+.hub,
+.hub-screen {
+  position: absolute;
+  inset: 0;
+}
+
+.hub-screen ::ng-deep canvas {
+  display: block;
+}
+
+.hud {
+  position: absolute;
+  z-index: 20;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+  color: white;
+  text-shadow: 0 2px 0 rgba(10, 6, 20, 0.6);
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(10, 6, 20, 0.45);
+
+  b {
+    font-size: 18px;
+  }
+}
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.fps {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(10, 6, 20, 0.45);
+  font-size: 13px;
+}
+
+.back {
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(10, 6, 20, 0.45);
+  color: white;
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.minimap {
+  position: absolute;
+  z-index: 20;
+  left: 16px;
+  bottom: 16px;
+}
+
+.site {
+  position: absolute;
+  z-index: 20;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 26px;
+  border: 2px solid rgba(255, 79, 160, 0.8);
+  border-radius: 14px;
+  background: rgba(10, 6, 20, 0.55);
+  color: white;
+  pointer-events: none;
+
+  b {
+    font-size: 26px;
+  }
+
+  .go {
+    margin-top: 8px;
+    padding: 6px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: #ff4fa0;
+    color: white;
+    font: inherit;
+    font-size: 14px;
+    pointer-events: auto;
+    cursor: pointer;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.loading {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #1a1430;
+  color: white;
+  font-size: 20px;
+}
+
+.touch-buttons {
+  position: absolute;
+  z-index: 20;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  transform: scale(var(--touch-scale, 1));
+  transform-origin: bottom right;
+  user-select: none;
+
+  &.left {
+    right: auto;
+    left: 16px;
+    transform-origin: bottom left;
+  }
+}
+
+.touch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(10, 6, 20, 0.45);
+  color: white;
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 1px;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  &.jump {
+    width: 84px;
+    height: 84px;
+    font-size: 16px;
+  }
+}
