@@ -26,6 +26,7 @@ import {
   ATTR_WATER,
   Island,
   Rgb,
+  isDeck,
 } from "./island";
 
 /**
@@ -59,6 +60,8 @@ const SHORE_REACH = 4;
  * its steep cut facets: `hubBank`)
  */
 const BANK_CLIFF = 20;
+/** The water under a bridge's deck: its level searched this far around (cells) */
+const DECK_REACH = 6;
 
 type Xyz = [number, number, number];
 
@@ -569,12 +572,15 @@ export class Chunks {
   /**
    * A chunk's point at its level of detail: the point itself, or (coarser than 1, a
    * land point) the river or lake around it if any, at its lowest surface: the narrow
-   * rivers stay drawn far away
+   * rivers stay drawn far away; under a bridge's deck, the water (the bridge is a prop)
    */
   private sample(i: number, j: number, step: number): [number, number] {
     const island = this.island;
     const h = island.pointHeight(i, j);
     const t = island.pointAttr(i, j);
+    if (isDeck(t)) {
+      return this.underDeck(i, j, h, t);
+    }
     if (step === 1 || t & (ATTR_WATER | ATTR_BRIDGE)) {
       return [h, t];
     }
@@ -585,7 +591,7 @@ export class Chunks {
       for (let di = -r; di <= r; di++) {
         const u = island.pointAttr(i + di, j + dj);
         // (inland water only: the coast is wide, and an unloaded point reads as sea)
-        if (u & ATTR_WATER && (u & ATTR_BIOME) !== 0) {
+        if (u & ATTR_WATER && (u & ATTR_BIOME) !== 0 && !isDeck(u)) {
           const s = island.pointHeight(i + di, j + dj);
           if (s < surface) {
             surface = s;
@@ -595,6 +601,41 @@ export class Chunks {
       }
     }
     return [surface, attr];
+  }
+
+  /**
+   * A point under a bridge's deck, drawn as the water beside it: at the surface of the
+   * nearest water points (the lowest of the nearest ring); as a bridge's ground when
+   * none is near
+   */
+  private underDeck(
+    i: number,
+    j: number,
+    h: number,
+    t: number
+  ): [number, number] {
+    const island = this.island;
+    for (let r = 1; r <= DECK_REACH; r++) {
+      let level = Infinity;
+      for (let dj = -r; dj <= r; dj++) {
+        // (the ring's points only: all of the top and bottom rows, the sides' ends)
+        const by = dj === -r || dj === r ? 1 : 2 * r;
+        for (let di = -r; di <= r; di += by) {
+          const u = island.pointAttr(i + di, j + dj);
+          if (
+            u & ATTR_WATER &&
+            !isDeck(u) &&
+            island.pointLoaded(i + di, j + dj)
+          ) {
+            level = Math.min(level, island.pointHeight(i + di, j + dj));
+          }
+        }
+      }
+      if (level < Infinity) {
+        return [level, t & ~ATTR_BRIDGE];
+      }
+    }
+    return [h, t & ~ATTR_WATER];
   }
 
   /** Liquid water (the sea, a river, a lake; not ice) */

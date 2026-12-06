@@ -79,6 +79,11 @@ export const ATTR_BIOME = 0x0f;
 export const ATTR_WATER = 0x10;
 export const ATTR_ROAD = 0x20;
 export const ATTR_BRIDGE = 0x40;
+/**
+ * A bridge's deck over the water (both bits): the kart rolls on its height, the chunks
+ * draw the water under it (its level read from the water beside)
+ */
+export const ATTR_DECK = ATTR_WATER | ATTR_BRIDGE;
 export const ATTR_LAVA = 0x80;
 
 /** A prop: type (index in propTypes), map x, y, scale (1 = normal), rotation (rad) */
@@ -92,12 +97,22 @@ export interface IslandProp {
   hue?: number;
 }
 
+/** A point under a bridge's deck (both bits: not water the kart falls in) */
+export function isDeck(attr: number): boolean {
+  return (attr & ATTR_DECK) === ATTR_DECK;
+}
+
+/** A prop's solid: see SOLID_PROPS */
+export type SolidShape =
+  number | readonly [number, number] | readonly [number, number, number];
+
 /**
  * The props stopping the kart (model units, as drawn at scale 1): a number is a
  * trunk's radius, a pair a building's footprint (half its width along the model's x,
- * half its depth along y, turned with the prop)
+ * half its depth along y, turned with the prop), a triple two such footprints centred
+ * at plus and minus its third number along the model's x (a bridge's parapets)
  */
-export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
+export const SOLID_PROPS: Record<string, SolidShape> = {
   pine: 3,
   snowpine: 3,
   oak: 3,
@@ -146,6 +161,10 @@ export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
   glowshroom: 1.4,
   // (the felled trees: their stump and trunk)
   log: [12.5, 3],
+  // (the bridges' parapets, along each side of their deck)
+  bridgestone: [1.6, 16, 19.5],
+  bridgewood: [1, 8, 19],
+  bridgedeck: [1, 20, 20],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
@@ -188,7 +207,7 @@ export class Island implements TerrainProvider {
   private readonly facetS = [0, 0, 0];
   private readonly facet = { z: 0, wet: false };
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
-  private readonly solidShape: (number | readonly [number, number])[];
+  private readonly solidShape: SolidShape[];
   /** The biggest solid's reach (px): the regions this close to a point are checked */
   private readonly solidReach: number;
 
@@ -203,7 +222,9 @@ export class Island implements TerrainProvider {
     this.solidReach =
       Math.max(
         ...this.solidShape.map((shape) =>
-          typeof shape === "number" ? shape : Math.hypot(shape[0], shape[1])
+          typeof shape === "number"
+            ? shape
+            : Math.hypot(shape[0] + (shape[2] ?? 0), shape[1])
         )
       ) *
       HUB_PROP_SCALE *
@@ -294,35 +315,37 @@ export class Island implements TerrainProvider {
     const shape = this.solidShape[prop.type];
     // (the model's units drawn at prop.scale)
     const k = prop.scale;
-    let entry: number[];
-    let reach: number;
     if (typeof shape === "number") {
-      if (shape <= 0) {
-        return;
+      if (shape > 0) {
+        this.addEntry(region, [prop.x, prop.y, shape * k, 0, 0, 0], shape * k);
       }
-      reach = shape * k;
-      entry = [prop.x, prop.y, reach, 0, 0, 0];
-    } else {
-      const hx = shape[0] * k;
-      const hy = shape[1] * k;
-      reach = Math.hypot(hx, hy);
-      entry = [
-        prop.x,
-        prop.y,
-        hx,
-        hy,
-        Math.cos(prop.rotation),
-        Math.sin(prop.rotation),
-      ];
+      return;
     }
+    const hx = shape[0] * k;
+    const hy = shape[1] * k;
+    const cos = Math.cos(prop.rotation);
+    const sin = Math.sin(prop.rotation);
+    // (a pair of footprints: at plus and minus the gap along the model's x, map
+    // (cos, -sin) with the map's y down)
+    const gap = (shape[2] ?? 0) * k;
+    for (const side of gap > 0 ? [1, -1] : [0]) {
+      const x = prop.x + side * gap * cos;
+      const y = prop.y - side * gap * sin;
+      this.addEntry(region, [x, y, hx, hy, cos, sin], Math.hypot(hx, hy));
+    }
+  }
+
+  /** A solid's numbers (SOLID_STRIDE) in every bucket within `reach` of its centre */
+  private addEntry(region: IslandRegion, entry: number[], reach: number) {
+    const [x, y] = entry;
     for (
-      let by = Math.floor((prop.y - reach) / BUCKET);
-      by <= Math.floor((prop.y + reach) / BUCKET);
+      let by = Math.floor((y - reach) / BUCKET);
+      by <= Math.floor((y + reach) / BUCKET);
       by++
     ) {
       for (
-        let bx = Math.floor((prop.x - reach) / BUCKET);
-        bx <= Math.floor((prop.x + reach) / BUCKET);
+        let bx = Math.floor((x - reach) / BUCKET);
+        bx <= Math.floor((x + reach) / BUCKET);
         bx++
       ) {
         const key = by * 4096 + bx;
@@ -460,9 +483,9 @@ export class Island implements TerrainProvider {
     z[0] = this.pointHeight(i, j);
     z[1] = this.pointHeight(ia, ja);
     z[2] = this.pointHeight(ib, jb);
-    w[0] = (this.pointAttr(i, j) & ATTR_WATER) !== 0;
-    w[1] = (this.pointAttr(ia, ja) & ATTR_WATER) !== 0;
-    w[2] = (this.pointAttr(ib, jb) & ATTR_WATER) !== 0;
+    w[0] = Island.wet(this.pointAttr(i, j));
+    w[1] = Island.wet(this.pointAttr(ia, ja));
+    w[2] = Island.wet(this.pointAttr(ib, jb));
     const s = this.facetS;
     s[0] = this.pointShore(i, j);
     s[1] = this.pointShore(ia, ja);
@@ -495,7 +518,8 @@ export class Island implements TerrainProvider {
       return 0;
     }
     if (attr & ATTR_BRIDGE) {
-      return this.info.roadGround;
+      // (a bridge's parapets stop the kart)
+      return isDeck(attr) && this.solidAt(x, y) ? 0 : this.info.roadGround;
     }
     if (this.solidAt(x, y)) {
       return 0;
@@ -543,6 +567,11 @@ export class Island implements TerrainProvider {
       }
     }
     return false;
+  }
+
+  /** Water the kart falls in (not the water under a bridge's deck) */
+  static wet(attr: number): boolean {
+    return (attr & ATTR_WATER) !== 0 && !isDeck(attr);
   }
 
   /** Is (x, y) (map px) inside one of the solids of a bucket */

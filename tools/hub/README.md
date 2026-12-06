@@ -133,6 +133,21 @@ veils and foam) or on a road, props of an
 unknown type and missing files; exits 1 when something is beyond its tolerances (the
 night skill runs it after each round).
 
+## Bridges (`bridges.py`)
+
+Where a road's centerline crosses a river or a lake: a level deck from bank to bank
+(the banks' line lifted to 10 px above the water all across it, eased back over 12
+cells of ramp on each bank: no hump), its points (the road's over the water and a ring
+of 1 cell beside it) keep the deck's height with the water + bridge bits, and the
+bridge is drawn by props along the road, one per span (a model of unit length,
+stretched by its scale to fit, 85-115 %), 24 px onto each bank: `bridgedeck` (a
+concrete deck on piers, steel railings, 60 px spans) over the lakes and the crossings
+longer than 400 px, `bridgewood` (planks on posts, 24 px) on the mushroom trail and in
+the forest, jungle, swamp, mushroom and taiga, `bridgestone` (a stone arch, 48 px)
+elsewhere. Their parapets stop the kart (`SOLID_PROPS`: two thin footprints at ±19.5
+model units). Laid after every other prop (their placements unchanged). 9 bridges on
+island 1 (3 stone, 5 wood, 1 deck: the forest's lake).
+
 ## Circuits laid into the island (`circuits.py`)
 
 `island1_map.py --export` stamps every circuit of `CIRCUITS` into the grid after
@@ -178,7 +193,11 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   `Int8[129*129]` the smooth shore (the water mask blurred: 0 on the waterline, > 0 in
   the water, < 0 on land; the engine cuts the shore facets there). The attributes:
   bits 0-3 biome, 16 water (sea, river, lake, pond: falls in), 32 road, 64 bridge
-  (drivable deck, never water), 128 lava (falls in).
+  (drivable deck), 128 lava (falls in). Water + bridge (16 + 64) = a real bridge's deck
+  over the water (`bridges.py`): the kart rolls on its height, never falls in; the
+  chunks draw the water there (its level read from the water within 6 cells), the
+  bridge itself is a prop. A bridge alone (64) is the old kind (a road's edge on the
+  water), drawn as the deck's ground.
   Water points carry the water SURFACE (sea 0, lakes flat, rivers going down
   smoothly, always below their banks: the land within 4 cells of the water is shaped
   last, at least 2.5 px above its surface (1.5 px by the sea), at most 4 px more on the
