@@ -165,7 +165,8 @@ never steeper than 30 % (cut through the passes, raised to meet the sites' plate
   `SOLID_PROPS` (island.ts): the kart is stopped on the whole footprint.
 - The city: lots every `CITY_LOT` px in the city biome, facing the nearest road (snapped
   to 90°), `CITY_ROAD_CLEAR` px from the roads; the village: rings around the square,
-  the hamlet along the roads leaving it, `FARMS` barns with a windmill.
+  the hamlet along the roads leaving it, `FARMS` barns with a windmill (its sails turn
+  in the hub's vertex shader: `SPINNING` in `hub-props.ts`, no extra prop type).
 - The ground under a building is flattened to its median height (a 3 cell ring blends
   in), before the region files are written.
 

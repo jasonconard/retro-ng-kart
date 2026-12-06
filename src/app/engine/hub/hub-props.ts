@@ -1,4 +1,5 @@
 import {
+  BufferAttribute,
   BufferGeometry,
   Color,
   DoubleSide,
@@ -71,6 +72,33 @@ const SWAY_VERTEX = /* glsl */ `
       cos(uWindPhase * 7.1 + hubSeed * 4.7)
     ) * hubLeaf * uSwayLeaves * (0.35 + uWindStrength);
   vHubWorld.xy += hubSway;
+  vHubFacet = vHubWorld;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
+  // HUB_VERTEX`;
+
+/**
+ * The spinning part in a prop's vertex shader: its vertices turned around the axis
+ * (model space, before the instance's matrix), the world position (lighting, facets)
+ * and the screen position following.
+ */
+const SPIN_VERTEX = /* glsl */ `
+  #ifdef USE_INSTANCING
+    mat4 hubModel = modelMatrix * instanceMatrix;
+  #else
+    mat4 hubModel = modelMatrix;
+  #endif
+  vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float hubAngle = hubSpin * (uWindPhase * uSpinSpeed
+    + hubWindHash(floor(hubFoot.xy)) * 6.2831);
+  vec2 hubArm = vec2(transformed.x, transformed.z - uSpinHeight);
+  float hubCos = cos(hubAngle);
+  float hubSin = sin(hubAngle);
+  vec3 hubSpun = vec3(
+    hubArm.x * hubCos - hubArm.y * hubSin,
+    transformed.y,
+    uSpinHeight + hubArm.x * hubSin + hubArm.y * hubCos
+  );
+  vHubWorld = (hubModel * vec4(hubSpun, 1.0)).xyz;
   vHubFacet = vHubWorld;
   gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
   // HUB_VERTEX`;
@@ -600,37 +628,7 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
         WINDOW_DARK
       );
     }
-    // The hub, the four sails (an X)
-    b.prism([0, 6, 30], [0, 9.2, 30], 1.3, 1.1, 5, WOOD_DARK);
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + (i * Math.PI) / 2;
-      const [c, s] = [Math.cos(a), Math.sin(a)];
-      const at = (along: number, across: number, y: number): Vec => [
-        c * along - s * across,
-        y,
-        30 + s * along + c * across,
-      ];
-      quad(
-        b,
-        at(0, -0.4, 9.3),
-        at(15, -0.4, 9.3),
-        at(15, 0.4, 9.3),
-        at(0, 0.4, 9.3),
-        WOOD_DARK,
-        false,
-        true
-      );
-      quad(
-        b,
-        at(3, 0.5, 9.1),
-        at(15, 0.5, 9.1),
-        at(15, 3.6, 9.1),
-        at(3, 3, 9.1),
-        SAIL,
-        false,
-        true
-      );
-    }
+    // (the hub and the sails: SPINNING)
   },
   // ---- Plants ----
   /** A tuft of thin blades (5 triangles) */
@@ -1270,6 +1268,57 @@ function house(
   panel(b, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
 }
 
+/**
+ * The props with a part turning (the windmills' sails): that part's model, added after
+ * the prop's own (its vertices marked `hubSpin` = 1), turned in the vertex shader around
+ * a horizontal axis along the model's y, through x = 0, z = `height`: about one turn in
+ * 7 s in a calm, faster in the wind, each instance at its own angle.
+ */
+const SPINNING: Record<
+  string,
+  { height: number; build: (b: LowPolyBuilder) => void }
+> = {
+  windmill: {
+    height: 30,
+    /** The hub, the four sails (an X), facing +y */
+    build: (b) => {
+      b.prism([0, 6, 30], [0, 9.2, 30], 1.3, 1.1, 5, WOOD_DARK);
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        const at = (along: number, across: number, y: number): Vec => [
+          c * along - s * across,
+          y,
+          30 + s * along + c * across,
+        ];
+        quad(
+          b,
+          at(0, -0.4, 9.3),
+          at(15, -0.4, 9.3),
+          at(15, 0.4, 9.3),
+          at(0, 0.4, 9.3),
+          WOOD_DARK,
+          false,
+          true
+        );
+        quad(
+          b,
+          at(3, 0.5, 9.1),
+          at(15, 0.5, 9.1),
+          at(15, 3.6, 9.1),
+          at(3, 3, 9.1),
+          SAIL,
+          false,
+          true
+        );
+      }
+    },
+  },
+};
+
+/** The spinning parts' speed (rad per unit of the wind's phase: ~0.85 a second calm) */
+const SPIN_SPEED = 1.05;
+
 /** A prop's material swaying in the wind (its model's height, its bends) */
 function swayMaterial(
   height: number,
@@ -1301,6 +1350,37 @@ function swayMaterial(
   );
 }
 
+/**
+ * A material turning a prop's spinning part (`hubSpin` = 1) around its axis (along the
+ * model's y, at `height`), by the wind's phase (turning faster in the wind, never
+ * jumping), each instance at its own angle (from its foot's position)
+ */
+function spinMaterial(height: number): MeshBasicMaterial {
+  const uniforms = {
+    uSpinHeight: { value: height },
+    uSpinSpeed: { value: SPIN_SPEED },
+  };
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-spin",
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_WIND, uniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "void main() {",
+            `${WIND_GLSL}
+            attribute float hubSpin;
+            uniform float uSpinHeight;
+            uniform float uSpinSpeed;
+            void main() {`
+          )
+          .replace("// HUB_VERTEX", SPIN_VERTEX);
+      },
+    }
+  );
+}
+
 /** A material whose glowing parts take the instance's tint (`hubTint`) */
 function tintMaterial(): MeshBasicMaterial {
   return litByHub(
@@ -1325,12 +1405,42 @@ function tintMaterial(): MeshBasicMaterial {
   );
 }
 
+/**
+ * A prop type's model (unlit colors, lit in the hub's shader), its spinning part's
+ * vertices (SPINNING) marked `hubSpin` = 1, the others 0; null for an unknown type
+ */
+export function propModel(type: string): BufferGeometry | null {
+  const build = MODELS[type];
+  if (!build) {
+    return null;
+  }
+  const builder = new LowPolyBuilder(() => 0, type.length * 31);
+  // (lit by the hour in the hub's shader)
+  builder.albedo = true;
+  build(builder, [0, 0, 0]);
+  const spin = SPINNING[type];
+  const fixed = builder.vertexCount;
+  spin?.build(builder);
+  const mesh = builder.mesh();
+  if (!mesh) {
+    return null;
+  }
+  (mesh.material as MeshBasicMaterial).dispose();
+  if (spin) {
+    const marks = new Float32Array(builder.vertexCount);
+    marks.fill(1, fixed);
+    mesh.geometry.setAttribute("hubSpin", new BufferAttribute(marks, 1));
+  }
+  return mesh.geometry;
+}
+
 export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   );
   private readonly swayMaterials: MeshBasicMaterial[] = [];
+  private readonly spinMaterials: MeshBasicMaterial[] = [];
   private tintMaterial: MeshBasicMaterial | null = null;
   private placedAt: [number, number] | null = null;
   private readonly matrix = new Matrix4();
@@ -1346,7 +1456,7 @@ export class HubProps {
     private readonly range = DEFAULT_RANGE
   ) {
     this.meshes = island.info.propTypes.map((type) => {
-      const geometry = HubProps.model(type);
+      const geometry = propModel(type);
       if (!geometry) {
         return null;
       }
@@ -1364,6 +1474,9 @@ export class HubProps {
         );
         this.tintMaterial ??= tintMaterial();
         material = this.tintMaterial;
+      } else if (SPINNING[type]) {
+        material = spinMaterial(SPINNING[type].height);
+        this.spinMaterials.push(material);
       } else if (sway) {
         geometry.computeBoundingBox();
         material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
@@ -1375,23 +1488,6 @@ export class HubProps {
       parent.add(mesh);
       return mesh;
     });
-  }
-
-  private static model(type: string): BufferGeometry | null {
-    const build = MODELS[type];
-    if (!build) {
-      return null;
-    }
-    const builder = new LowPolyBuilder(() => 0, type.length * 31);
-    // (lit by the hour in the hub's shader)
-    builder.albedo = true;
-    build(builder, [0, 0, 0]);
-    const mesh = builder.mesh();
-    if (!mesh) {
-      return null;
-    }
-    (mesh.material as MeshBasicMaterial).dispose();
-    return mesh.geometry;
   }
 
   /** Places the props around the kart again when it has moved far enough */
@@ -1485,7 +1581,7 @@ export class HubProps {
     }
     this.material.dispose();
     this.tintMaterial?.dispose();
-    for (const material of this.swayMaterials) {
+    for (const material of [...this.swayMaterials, ...this.spinMaterials]) {
       material.dispose();
     }
   }
