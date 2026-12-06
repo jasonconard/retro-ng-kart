@@ -156,6 +156,13 @@ const GLOW_TINTS = [
 /** The props whose glowing parts take their instance's tint */
 const TINTED = new Set(["glowgiant", "glowtall", "glowshroom", "glowcluster"]);
 
+/** The falls' water and foam */
+const FALL_WATER = "#8cc8e8";
+const FALL_LIGHT = "#b8e0f4";
+const FALL_LIP = "#e4f4fc";
+const FOAM = "#f6fbff";
+const FOAM_SHADE = "#dcecf6";
+
 /** The desert's ruins: weathered sandstone */
 const RUIN = "#cfb283";
 const RUIN_LIGHT = "#e3cc9f";
@@ -999,6 +1006,46 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.blob([1.5, 5.2, 0], 1, 0.6, PEBBLE_LIGHT);
     b.blob([-4.2, -3.4, 0], 0.8, 0.5, PEBBLE_DARK);
   },
+  // ---- The rivers' falls and rapids (on the water, waterfalls.py) ----
+  /**
+   * A fall's veil: a sheet of water leaving the lip (y -10, z 20) and curving down to
+   * its foot (the origin, the lower pool), its front (+y) downstream; 24 wide, scaled
+   * to the drop. Its streaks run down in the shader (`waterfallMaterial`)
+   */
+  waterfall: (b) => {
+    const rows = [0, 0.3, 0.55, 0.78, 1];
+    // (a grid's vertex: on the falling parabola, nudged a little for the facets)
+    const at = (c: number, r: number): Vec => {
+      const t = rows[r];
+      return [
+        -12 + c * 4,
+        -10 + 10 * t + ((c * 2 + r) % 3) * 0.35,
+        20 - 20 * t * t,
+      ];
+    };
+    for (let c = 0; c < 6; c++) {
+      for (let r = 0; r < rows.length - 1; r++) {
+        const stripe = (c + r) % 2 ? FALL_LIGHT : FALL_WATER;
+        const color = r === 0 ? FALL_LIP : stripe;
+        quad(b, at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1), color);
+      }
+    }
+  },
+  /** Foam: white flattened blobs in a ring, just over the water */
+  foam: (b) => {
+    b.blob([0, 0, 0.6], 5, 1.2, FOAM, 0.2);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + 0.4;
+      const r = 5.5 + (k % 2) * 1.5;
+      b.blob(
+        [Math.cos(a) * r, Math.sin(a) * r, 0.5],
+        2.4 + (k % 3) * 0.6,
+        0.9,
+        k % 2 ? FOAM : FOAM_SHADE,
+        0.25
+      );
+    }
+  },
 };
 
 /** A small brown mushroom on the ground (x, y), `h` high */
@@ -1599,6 +1646,31 @@ export function propModel(type: string): BufferGeometry | null {
   return mesh.geometry;
 }
 
+/**
+ * The falls' veils: lighter streaks running down the water (bands of world height
+ * moving with the wind's phase, which grows with time), a little wavy across
+ */
+function waterfallMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-fall",
+      patch: (shader) => {
+        shader.uniforms["uWindPhase"] = HUB_WIND.uWindPhase;
+        shader.fragmentShader = shader.fragmentShader
+          .replace("void main() {", "uniform float uWindPhase;\nvoid main() {")
+          .replace(
+            "// HUB_ALBEDO",
+            `float hubStreak = fract(vHubWorld.z * 0.06 + uWindPhase * 1.6
+              + sin(vHubWorld.x * 0.21 - vHubWorld.y * 0.17) * 0.35);
+            diffuseColor.rgb *= 0.9 + 0.22 * step(0.72, hubStreak);
+            // HUB_ALBEDO`
+          );
+      },
+    }
+  );
+}
+
 export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   /** Per type: the squared distance its props are drawn within */
@@ -1611,6 +1683,7 @@ export class HubProps {
   private readonly swayMaterials: MeshBasicMaterial[] = [];
   private readonly spinMaterials: MeshBasicMaterial[] = [];
   private tintMaterial: MeshBasicMaterial | null = null;
+  private waterfallMaterial: MeshBasicMaterial | null = null;
   private placedAt: [number, number] | null = null;
   private readonly matrix = new Matrix4();
   private readonly position = new Vector3();
@@ -1646,6 +1719,9 @@ export class HubProps {
       } else if (SPINNING[type]) {
         material = spinMaterial(SPINNING[type].height);
         this.spinMaterials.push(material);
+      } else if (type === "waterfall") {
+        this.waterfallMaterial ??= waterfallMaterial();
+        material = this.waterfallMaterial;
       } else if (sway) {
         geometry.computeBoundingBox();
         material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
@@ -1770,6 +1846,7 @@ export class HubProps {
     }
     this.material.dispose();
     this.tintMaterial?.dispose();
+    this.waterfallMaterial?.dispose();
     for (const material of [...this.swayMaterials, ...this.spinMaterials]) {
       material.dispose();
     }

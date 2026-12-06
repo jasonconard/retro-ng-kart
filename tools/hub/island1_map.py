@@ -29,6 +29,7 @@ from scipy import ndimage
 
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
 from ground_details import place_details
+from waterfalls import place_falls
 
 SEED = 1987
 CELL = 16
@@ -703,7 +704,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the glowing mushroom forest)
               "glowgiant", "glowtall", "glowshroom", "glowcluster",
               # (the small things on the ground, ground_details.py)
-              "pebbles", "deadwood", "log", "bones"]
+              "pebbles", "deadwood", "log", "bones",
+              # (the rivers' falls and rapids, waterfalls.py)
+              "waterfall", "foam"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1598,8 +1601,13 @@ def export(data, out_dir):
     # The circuits laid into the island (their relief, road, lava, water, props)
     circuit_props, circuit_roads, circuit_halves, fin["circuit"] = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA))
+    # The rivers' falls (their steep stretches terraced) and rapids, before the banks
+    # are shaped again around the buildings
+    fall_props, falls = place_falls(
+        fin, [densify(c, step=1.0)[0] for c in data["river_paths"]], CELL, PROP_TYPES,
+        SEED + 2005)
     # (the props first: the ground is flattened under the buildings)
-    props = place_props(data, fin) + circuit_props
+    props = place_props(data, fin) + circuit_props + fall_props
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     shore = shore_field(fin)
@@ -1677,6 +1685,7 @@ def export(data, out_dir):
     counts = np.bincount([p[0] for p in props], minlength=len(PROP_TYPES))
     print("props: %d (%s)" % (len(props), ", ".join(
         "%s %d" % (t, c) for t, c in zip(PROP_TYPES, counts))))
+    print("falls: %s" % ", ".join("(%d, %d) %d px" % f for f in falls))
     print("roads cut/filled up to %.0f px to keep a %.0f%% grade" % (
         fin["max_cut"], ROAD_GRADE * 100))
     print("water %d, road %d, bridge %d, lava %d points; banks raised %d, lowered %d; "

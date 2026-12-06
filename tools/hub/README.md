@@ -106,12 +106,30 @@ colors: grey / sand / basalt / wet / pale stones, brown / autumn / wet / dry woo
 the engine draws these four within DETAIL_RANGE (0.45) of the profile's prop range.
 About 6 000 in all.
 
+## Waterfalls and rapids (`waterfalls.py`)
+
+The rivers' surface comes down smoothly (blurred along them), so `place_falls` (called
+by `export` after the circuits, before `place_props`) makes the steps: along each
+river's centreline, where the surface drops more than STEEP (1.6) px per cell (over
+±WINDOW cells; not frozen, not within ROAD_CLEAR px of a road nor near a bridge or a
+circuit) by at least MIN_DROP px, the stretch becomes a staircase of flat pools, about
+FALL_DROP (42) px apart, each one at the level of its downstream end (the water only
+goes down, the banks are shaped again by `place_props`: no wall of water). At each step:
+a few `waterfall` veils side by side across the river (24 x 20 model units, a sheet
+curving down from the lip to its foot, scaled to the drop, facing downstream, its
+streaks running down in the shader with the wind's phase) and `foam` at its foot.
+Stretches between RAPIDS (0.3) and STEEP px per cell get small foam patches every
+RAPID_STEP cells (rapids). Its own random: SEED + 2005. Today: 6 falls of 35-39 px (3 on
+the Grand fleuve north of the forest's lake, 3 on the jungle river below the glacier),
+19 veils, 74 foams. They are not solids; `check_island.py` skips them (WET_OK).
+
 ## Checking the export (`check_island.py`)
 
     .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 
 Reports height spikes (none allowed), bridge decks more than
-60 px above their water, walls of water, props in the water or on a road, props of an
+60 px above their water, walls of water, props in the water (but WET_OK's: the falls'
+veils and foam) or on a road, props of an
 unknown type and missing files; exits 1 when something is beyond its tolerances (the
 night skill runs it after each round).
 

@@ -26,6 +26,8 @@ PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers"}
+#: Props standing on the water by design (the rivers' falls and rapids)
+WET_OK = {"waterfall", "foam"}
 
 
 def load(base):
@@ -106,6 +108,8 @@ def main():
             continue
         i = min(info["cols"] - 1, max(0, round(p[1] / cell)))
         j = min(info["rows"] - 1, max(0, round(p[2] / cell)))
+        if types[p[0]] in WET_OK:
+            continue
         if water[j, i] or lava[j, i]:
             wet += 1
         elif (road[j, i] or bridge[j, i]) and types[p[0]] not in ON_ROAD_OK:
