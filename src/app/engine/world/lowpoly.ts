@@ -226,6 +226,11 @@ export class LowPolyBuilder {
     }
   }
 
+  /** The vertices added so far (3 per triangle) */
+  get vertexCount(): number {
+    return this.positions.length / 3;
+  }
+
   mesh(): Mesh | null {
     if (this.positions.length === 0) {
       return null;
