@@ -8,7 +8,7 @@ import {
   MeshBasicMaterial,
   Object3D,
 } from "three";
-import { AMBIENT, DIFFUSE, SUN } from "../world/lowpoly";
+import { GLOW, litByHub } from "./hub-light";
 import {
   ATTR_BIOME,
   ATTR_BRIDGE,
@@ -21,7 +21,7 @@ import {
 
 /**
  * The island's ground in chunks of CHUNK cells around the kart, low-poly: flat facets
- * colored by biome and lit by the sun (as the props), coarser further away (the level
+ * colored by biome and lit by the hour's sun and moon (as the props), coarser further away (the level
  * of detail by ring), with skirts hiding the cracks between two levels. The open sea
  * is not built: a plane under the island (HubService) shows it.
  */
@@ -66,10 +66,9 @@ interface RoadSamples {
 
 export class Chunks {
   private readonly chunks = new Map<number, Chunk>();
-  private readonly material = new MeshBasicMaterial({
-    vertexColors: true,
-    side: DoubleSide,
-  });
+  private readonly material = litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+  );
   private readonly colors: Rgb[];
   private readonly road: Rgb;
   private readonly bridge: Rgb;
@@ -78,13 +77,15 @@ export class Chunks {
   private readonly ice: Rgb;
   private readonly snowBiome: number;
   private readonly roadSamples: RoadSamples[];
-  private readonly ribbonMaterial = new MeshBasicMaterial({
-    vertexColors: true,
-    side: DoubleSide,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -4,
-  });
+  private readonly ribbonMaterial = litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    })
+  );
   /** The chunk being built paints its road cells (no ribbon) */
   private paintRoads = true;
   private readonly color = new Color();
@@ -465,29 +466,10 @@ export class Chunks {
     const p01 = [from[b], from[b + 1], from[b + 2]];
     const p10 = [to[a], to[a + 1], to[a + 2]];
     const p11 = [to[b], to[b + 1], to[b + 2]];
-    const ux = p10[0] - p00[0];
-    const uy = p10[1] - p00[1];
-    const uz = p10[2] - p00[2];
-    const vx = p01[0] - p00[0];
-    const vy = p01[1] - p00[1];
-    const vz = p01[2] - p00[2];
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    if (nz < 0) {
-      nx = -nx;
-      ny = -ny;
-      nz = -nz;
-    }
-    const light =
-      (nx * SUN.x + ny * SUN.y + nz * SUN.z) / (Math.hypot(nx, ny, nz) || 1);
-    const shade = AMBIENT + DIFFUSE * Math.max(0, light);
-    const r = Math.min(1, rgb[0] * shade);
-    const g = Math.min(1, rgb[1] * shade);
-    const bl = Math.min(1, rgb[2] * shade);
+    // (the colors as they are: the hub's light shades them)
     positions.push(...p00, ...p10, ...p11, ...p00, ...p11, ...p01);
     for (let v = 0; v < 6; v++) {
-      colors.push(r, g, bl);
+      colors.push(rgb[0], rgb[1], rgb[2]);
     }
   }
 
@@ -507,16 +489,15 @@ export class Chunks {
       (attrs[1] & flag ? 1 : 0) +
       (attrs[2] & flag ? 1 : 0);
     let rgb: Rgb;
-    let lit = true;
+    let glow = 0;
     if (count(ATTR_BRIDGE) >= 2) {
       rgb = this.bridge;
     } else if (count(ATTR_LAVA) >= 2) {
       rgb = this.lava;
-      lit = false;
+      glow = GLOW;
     } else if (count(ATTR_WATER) >= 2) {
       const frozen = (attrs[0] & ATTR_BIOME) === this.snowBiome;
       rgb = frozen ? this.ice : this.water;
-      lit = false;
     } else if (this.paintRoads && count(ATTR_ROAD) >= 2) {
       rgb = this.road;
     } else {
@@ -526,29 +507,11 @@ export class Chunks {
       const b2 = attrs[2] & ATTR_BIOME;
       rgb = this.colors[b1 === b2 ? b1 : b0];
     }
-    // The normal (z up), facing the sky
-    const ux = p1[0] - p0[0];
-    const uy = p1[1] - p0[1];
-    const uz = p1[2] - p0[2];
-    const vx = p2[0] - p0[0];
-    const vy = p2[1] - p0[1];
-    const vz = p2[2] - p0[2];
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    if (nz < 0) {
-      nx = -nx;
-      ny = -ny;
-      nz = -nz;
-    }
-    const norm = Math.hypot(nx, ny, nz) || 1;
-    const light = (nx * SUN.x + ny * SUN.y + nz * SUN.z) / norm;
-    // (a little random per facet, always the same: the faces show)
+    // (a little random per facet, always the same: the faces show; the hub's light
+    // shades them by the hour)
     const jitter = (Chunks.hash(i, j, p0[1] - p2[1]) - 0.5) * 0.06;
-    const shade = lit
-      ? AMBIENT + DIFFUSE * Math.max(0, light) + jitter
-      : 0.97 + jitter * 0.5;
-    const r = Math.min(1, rgb[0] * shade);
+    const shade = 1 + jitter;
+    const r = Math.min(1, rgb[0] * shade) + glow;
     const g = Math.min(1, rgb[1] * shade);
     const b = Math.min(1, rgb[2] * shade);
     positions.push(...p0, ...p1, ...p2);
@@ -590,9 +553,9 @@ export class Chunks {
       const x1 = a1 * len;
       const y1 = -b1 * len;
       const rgb = this.colors[as[p0] & ATTR_BIOME];
-      const r = rgb[0] * 0.6;
-      const g = rgb[1] * 0.6;
-      const b = rgb[2] * 0.6;
+      const r = rgb[0] * 0.75;
+      const g = rgb[1] * 0.75;
+      const b = rgb[2] * 0.75;
       positions.push(
         x0,
         y0,

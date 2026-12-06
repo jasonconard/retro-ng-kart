@@ -98,6 +98,11 @@ export class LowPolyBuilder {
   private readonly colors: number[] = [];
   private readonly color = new Color();
   private random: () => number;
+  /**
+   * The colors stored as they are, unlit (the hub lights them in its shader, by the
+   * hour); the bright parts marked to glow (red + 2)
+   */
+  albedo = false;
 
   constructor(
     /** Height of the ground (the physics' relief) at a map position */
@@ -841,12 +846,15 @@ export class LowPolyBuilder {
     if (twoSided) {
       light = Math.abs(light);
     }
-    const shade = bright
-      ? 1
-      : AMBIENT + DIFFUSE * Math.max(0, light) + (this.random() - 0.5) * 0.06;
+    const jitter = (this.random() - 0.5) * 0.06;
+    let shade = bright ? 1 : AMBIENT + DIFFUSE * Math.max(0, light) + jitter;
+    if (this.albedo) {
+      shade = bright ? 1 : 1 + jitter;
+    }
     // (as the textures: the colors as they are, the renderer outputs them so)
     this.color.setStyle(color, LinearSRGBColorSpace);
-    const r = Math.min(1, this.color.r * shade);
+    const r =
+      Math.min(1, this.color.r * shade) + (this.albedo && bright ? 2 : 0);
     const g = Math.min(1, this.color.g * shade);
     const bl = Math.min(1, this.color.b * shade);
     this.positions.push(...a, ...b, ...c);

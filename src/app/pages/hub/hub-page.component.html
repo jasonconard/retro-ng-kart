@@ -6,6 +6,11 @@
       <span class="eyebrow">Île n°1</span>
       <b>{{ hub.hud().biome }}</b>
     </div>
+    <span
+      class="clock"
+      title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
+      >{{ hub.hud().clock }}</span
+    >
     @if (showFps()) {
       <span class="fps">{{ hub.hud().fps }} FPS</span>
     }

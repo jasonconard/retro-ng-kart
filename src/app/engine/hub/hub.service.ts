@@ -1,6 +1,5 @@
 import { Injectable, inject, signal } from "@angular/core";
 import {
-  BackSide,
   Color,
   ColorManagement,
   Fog,
@@ -11,8 +10,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
-  SphereGeometry,
-  Float32BufferAttribute,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import {
@@ -46,6 +44,10 @@ import { Island, IslandSite } from "./island";
 import { Chunks } from "./chunks";
 import { HubProps } from "./hub-props";
 import { FarTerrain } from "./hub-far";
+import { HubSky } from "./hub-sky";
+import { HubClockService } from "./hub-clock.service";
+import { setHubLight } from "./hub-light";
+import { createSkyState, formatHour, skyAt } from "./time-of-day";
 import { HubReturn } from "./hub-state.service";
 
 /**
@@ -75,9 +77,8 @@ const FAR_VIEW = 42_000;
 const FOG_NEAR = 1500;
 const FOG_FAR = 30_000;
 
-const SKY_TOP = new Color(0.32, 0.56, 0.86);
-const SKY_HORIZON = new Color(0.72, 0.84, 0.95);
-const SEA = new Color(0.16, 0.42, 0.66);
+/** The kart's sprite is never darker than this (night) */
+const MIN_KART_LIGHT = 0.32;
 
 const PLAYER_SPRITE_BACK = 2;
 const CAMERA_GROUND_SMOOTHING = 90;
@@ -100,6 +101,8 @@ export interface HubHud {
   site: IslandSite | null;
   biome: string;
   fps: number;
+  /** The island's hour ("07:30") */
+  clock: string;
   x: number;
   y: number;
 }
@@ -110,10 +113,18 @@ export class HubService {
   private controls = inject(ControlsService);
   private audio = inject(AudioService);
   private settings = inject(SettingsService);
+  readonly clock = inject(HubClockService);
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
-  readonly hud = signal<HubHud>({ site: null, biome: "", fps: 0, x: 0, y: 0 });
+  readonly hud = signal<HubHud>({
+    site: null,
+    biome: "",
+    fps: 0,
+    clock: "",
+    x: 0,
+    y: 0,
+  });
 
   private island: Island | null = null;
   private renderer: WebGLRenderer | null = null;
@@ -121,7 +132,9 @@ export class HubService {
   private camera: PerspectiveCamera | null = null;
   private chunks: Chunks | null = null;
   private props: HubProps | null = null;
-  private sky: Mesh | null = null;
+  private sky: HubSky | null = null;
+  private readonly skyState = createSkyState();
+  private readonly kartLight = new Color();
   private farScene: Scene | null = null;
   private farCamera: PerspectiveCamera | null = null;
   private farTerrain: FarTerrain | null = null;
@@ -238,10 +251,10 @@ export class HubService {
     this.props?.dispose();
     this.chunks = null;
     this.props = null;
-    for (const mesh of [this.sky, this.sea]) {
-      mesh?.geometry.dispose();
-      (mesh?.material as MeshBasicMaterial | undefined)?.dispose();
-    }
+    this.sky?.dispose();
+    this.sea?.geometry.dispose();
+    (this.sea?.material as MeshBasicMaterial | undefined)?.dispose();
+    this.clock.save();
     this.sky = null;
     this.sea = null;
     this.farTerrain?.dispose();
@@ -336,12 +349,12 @@ export class HubService {
 
     // Two passes: the far scene (sky, sea, the coarse island) then, its depth
     // cleared, the near one (the chunks, the props, the kart). The same fog on both.
-    const fog = () => new Fog(SKY_HORIZON.clone(), FOG_NEAR, FOG_FAR);
+    const fog = () => new Fog(new Color(), FOG_NEAR, FOG_FAR);
     const scene = new Scene();
     scene.fog = fog();
     this.scene = scene;
     const farScene = new Scene();
-    farScene.background = SKY_HORIZON.clone();
+    farScene.background = new Color();
     farScene.fog = fog();
     this.farScene = farScene;
     this.farCamera = new PerspectiveCamera(
@@ -370,38 +383,15 @@ export class HubService {
     // The sea: a plane under the island following the camera
     const sea = new Mesh(
       new PlaneGeometry(FAR_VIEW * 2.2, FAR_VIEW * 2.2),
-      new MeshBasicMaterial({ color: SEA })
+      new MeshBasicMaterial({ color: 0x29_6b_a8 })
     );
     sea.position.z = -2;
     farScene.add(sea);
     this.sea = sea;
 
-    // The sky: a dome following the camera, blue at the top, pale at the horizon
-    const skyRadius = FAR_VIEW * 0.9;
-    const skyGeometry = new SphereGeometry(skyRadius, 24, 12);
-    const positions = skyGeometry.getAttribute("position");
-    const colors: number[] = [];
-    const color = new Color();
-    for (let k = 0; k < positions.count; k++) {
-      // (the sphere's y axis is its pole: up is the world's z once turned)
-      const up = Math.max(0, positions.getY(k) / skyRadius);
-      color.copy(SKY_HORIZON).lerp(SKY_TOP, Math.pow(up, 0.6));
-      colors.push(color.r, color.g, color.b);
-    }
-    skyGeometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
-    const sky = new Mesh(
-      skyGeometry,
-      new MeshBasicMaterial({
-        vertexColors: true,
-        side: BackSide,
-        fog: false,
-        depthWrite: false,
-      })
-    );
-    sky.rotation.x = Math.PI / 2;
-    sky.renderOrder = -1;
-    farScene.add(sky);
-    this.sky = sky;
+    // The sky of the hour: a dome following the camera, the sun, the moon, the stars
+    this.sky = new HubSky(FAR_VIEW * 0.9);
+    farScene.add(this.sky.group);
 
     const renderer = new WebGLRenderer({
       alpha: false,
@@ -619,7 +609,7 @@ export class HubService {
 
     this.renderPlayer(x, y, alpha, delta, now);
     const camera = this.camera;
-    this.sky.position.copy(camera.position);
+    this.updateSky(delta, camera.position);
     this.sea.position.x = camera.position.x;
     this.sea.position.y = camera.position.y;
     const farCamera = this.farCamera;
@@ -644,6 +634,7 @@ export class HubService {
         site: island.siteNear(x, y, SITE_RANGE),
         biome: island.biomeAt(x, y).name,
         fps: Math.round(this.fps),
+        clock: formatHour(this.clock.hour()),
         x: Math.round(x),
         y: Math.round(y),
       });
@@ -711,6 +702,31 @@ export class HubService {
     );
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
       obj.position.x += 0.1;
+    }
+  }
+
+  /** The hour goes on: the light, the sky, the fog, the sea, the kart's colors */
+  private updateSky(delta: number, camera: Vector3) {
+    this.clock.advance(delta);
+    const sky = skyAt(this.clock.hour(), this.skyState);
+    setHubLight(sky);
+    this.sky.update(sky, camera);
+    (this.scene.fog as Fog).color.copy(sky.skyHorizon);
+    (this.farScene.fog as Fog).color.copy(sky.skyHorizon);
+    (this.farScene.background as Color).copy(sky.skyHorizon);
+    (this.sea.material as MeshBasicMaterial).color.copy(sky.sea);
+    // The kart (a sprite): as bright as a facet facing the sky
+    const light = this.kartLight
+      .copy(sky.ambient)
+      .add(sky.sun.clone().multiplyScalar(Math.max(0, sky.sunDir.z) * 0.7))
+      .add(sky.moon.clone().multiplyScalar(Math.max(0, sky.moonDir.z) * 0.7));
+    const design = this.player?.design;
+    if (design) {
+      design.material.color.setRGB(
+        Math.min(1, Math.max(MIN_KART_LIGHT, light.r * 1.05)),
+        Math.min(1, Math.max(MIN_KART_LIGHT, light.g * 1.05)),
+        Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
+      );
     }
   }
 

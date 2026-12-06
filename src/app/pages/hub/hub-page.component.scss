@@ -49,6 +49,14 @@
   opacity: 0.8;
 }
 
+.clock {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(10, 6, 20, 0.45);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
 .fps {
   padding: 6px 10px;
   border-radius: 8px;

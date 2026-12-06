@@ -10,6 +10,7 @@ import {
 } from "three";
 import { LowPolyBuilder, Vec } from "../world/lowpoly";
 import { Island } from "./island";
+import { litByHub } from "./hub-light";
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -116,10 +117,9 @@ function pine(b: LowPolyBuilder, o: Vec, snowy: boolean) {
 
 export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
-  private readonly material = new MeshBasicMaterial({
-    vertexColors: true,
-    side: DoubleSide,
-  });
+  private readonly material = litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+  );
   private placedAt: [number, number] | null = null;
   private readonly matrix = new Matrix4();
   private readonly position = new Vector3();
@@ -150,6 +150,8 @@ export class HubProps {
       return null;
     }
     const builder = new LowPolyBuilder(() => 0, type.length * 31);
+    // (lit by the hour in the hub's shader)
+    builder.albedo = true;
     build(builder, [0, 0, 0]);
     const mesh = builder.mesh();
     if (!mesh) {
