@@ -690,6 +690,12 @@ BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
 WATER_COLOR = (62, 140, 210)
 ICE_COLOR = (200, 230, 248)
+# The region files' layout (island.json's "format"), (REGION + 1)^2 points each, in rows:
+# Int16 heights (HEIGHT_UNIT), Uint8 flags (the bits below; bits 0..3 free for future
+# flags), Uint8 biome (an index in BIOMES, NO_BIOME: none), Int8 shore. (Format 1, before:
+# the biome in the flags' low 4 bits, no biome byte: at most 15 biomes.)
+ISLAND_FORMAT = 2
+NO_BIOME = 255
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 16, 32, 64, 128
 
 PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura",
@@ -809,7 +815,8 @@ def resample_px(points, step_px=64):
 
 def finalize(data):
     """The runtime heights (px: water surfaces on water, decks on bridges) and the
-    attributes (biome + water / road / bridge / lava bits) of every grid point"""
+    flags (water / road / bridge / lava bits; the biome: its own array) of every grid
+    point"""
     names = data["names"]
     biome = data["biome"].copy()
     land = data["land"]
@@ -975,8 +982,7 @@ def finalize(data):
     biome[sea] = names.index("sea")
 
     out_h = np.where(water, surface, h) * HEIGHT_MAX
-    attrs = biome.astype(np.uint8) & 15
-    attrs |= np.where(water, A_WATER, 0).astype(np.uint8)
+    attrs = np.where(water, A_WATER, 0).astype(np.uint8)
     attrs |= np.where(road, A_ROAD, 0).astype(np.uint8)
     attrs |= np.where(bridge, A_BRIDGE, 0).astype(np.uint8)
     attrs |= np.where(lava, A_LAVA, 0).astype(np.uint8)
@@ -1638,6 +1644,9 @@ def export(data, out_dir):
                          len(data["roads"]) - 1)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
+    # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
+    assert len(names) < NO_BIOME and fin["biome"].min() >= 0, "too many biomes"
+    biomes = fin["biome"].astype(np.uint8)
     shore = shore_field(fin)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
@@ -1647,6 +1656,7 @@ def export(data, out_dir):
             with open(os.path.join(out_dir, "r%d-%d.bin" % (rx, ry)), "wb") as f:
                 f.write(hq[np.ix_(jj, ii)].astype("<i2").tobytes())
                 f.write(attrs[np.ix_(jj, ii)].astype(np.uint8).tobytes())
+                f.write(biomes[np.ix_(jj, ii)].tobytes())
                 f.write(shore[np.ix_(jj, ii)].astype(np.int8).tobytes())
 
     size = REGION * CELL
@@ -1680,6 +1690,7 @@ def export(data, out_dir):
     far = next(p for p in east if math.hypot(p[0] - village["x"], p[1] - village["y"]) > 300)
     direction = math.degrees(math.atan2(far[0] - village["x"], far[1] - village["y"])) % 360
     island = {
+        "format": ISLAND_FORMAT,
         "id": "island1", "name": "Île n°1",
         "cell": CELL, "cols": W, "rows": H,
         "region": REGION, "regionCols": rcols, "regionRows": rrows,

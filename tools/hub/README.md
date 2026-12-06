@@ -203,9 +203,9 @@ engine paints it over the ground, the road ribbons and the far island in its squ
 Deterministic (SEED): rerun it to regenerate everything (preview included). Point
 (i, j) of the grid is at map px (x = i * 16, y = j * 16), x east, y south.
 
-- `island.json`: `cell` 16, `cols` 1792, `rows` 1280, `region` 128 cells,
-  `regionCols` 14 x `regionRows` 10, `heightUnit` 0.1 px; `biomes` (index = the biome
-  id of the attributes: id, name, colour, `ground` speed factor, 1 = road), `roadColor`,
+- `island.json`: `format` 2 (the region files' layout below; absent = 1), `cell` 16, `cols` 1792, `rows` 1280, `region` 128 cells,
+  `regionCols` 14 x `regionRows` 10, `heightUnit` 0.1 px; `biomes` (index = the
+  points' biome byte: id, name, colour, `ground` speed factor, 1 = road), `roadColor`,
   `roadGround`, `bridgeColor`, `lavaColor`, `waterColor`, `iceColor`; `sites` (id, name,
   `kind` race / arena / village, x, y px, `h` height px); `spawn` (x, y, `direction`:
   0 = +y south, 90 = +x east, 180 = north, 270 = west: x += sin, y += cos); `roads`,
@@ -216,11 +216,18 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
   the island's last point), little-endian, row-major (j outer, i inner):
-  `Int16[129*129]` heights (units of 0.1 px), then `Uint8[129*129]` attributes, then
-  `Int8[129*129]` the smooth shore (the water mask blurred: 0 on the waterline, > 0 in
-  the water, < 0 on land; the engine cuts the shore facets there). The attributes:
-  bits 0-3 biome, 16 water (sea, river, lake, pond: falls in), 32 road, 64 bridge
-  (drivable deck), 128 lava (falls in). Water + bridge (16 + 64) = a real bridge's deck
+  `Int16[129*129]` heights (units of 0.1 px), then `Uint8[129*129]` flags, then
+  `Uint8[129*129]` biomes, then `Int8[129*129]` the smooth shore (the water mask
+  blurred: 0 on the waterline, > 0 in the water, < 0 on land; the engine cuts the shore
+  facets there): 5 bytes a point, 83 205 bytes a region. The biome byte: an index in
+  `biomes` (up to 254 biomes; 255 = none). The flags: 16 water (sea, river, lake, pond:
+  falls in), 32 road, 64 bridge (drivable deck), 128 lava (falls in); bits 0-3 are FREE
+  (always 0, kept for future flags). Format 1 (before, 4 bytes a point): no biome byte,
+  the biome in the flags' low 4 bits (at most 15 biomes, 15 = none); the engine
+  (`decodeRegion`, `island.ts`), `far_terrain.py` and `check_island.py` still read it,
+  but the island is meant to be regenerated. In memory the engine keeps a 16-bit word
+  per point: the biome in the low byte (`ATTR_BIOME` 0xff), the flags byte in the high
+  byte (`ATTR_WATER` 0x1000...). Water + bridge (16 + 64) = a real bridge's deck
   over the water (`bridges.py`): the kart rolls on its height, never falls in; the
   chunks draw the water there (its level read from the water within 6 cells), the
   bridge itself is a prop. A bridge alone (64) is the old kind (a road's edge on the
@@ -238,6 +245,18 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   road). Never on water, lava, bridges, within 40 px of a road's centerline (lampposts
   aside) nor 320 px of a site.
 - `minimap.png`: 1 px per 32 map px (896 x 640), biomes, hillshade, water, roads.
+- `far.bin` (`far_terrain.py`): `Int32` cols, rows, step; `Int16` heights; `Uint8`
+  flags; `Uint8` biomes (format 2), a point every 8 cells.
+
+Adding a biome (index 15 and beyond): `BIOMES` (its colour; its place in the dict is
+its index: append it, the others keep theirs), `BIOME_LABELS`, `GROUND` and its seeds /
+rules in `island1_map.py` (its props: `ground_details.py` `DETAILS`...); in the engine,
+optional looks by its id: `LOOKS` (`hub-ground.ts`), `GRASS_BIOMES` (`hub-grass.ts`),
+`BIOME_WEATHERS` (`weather/hub-weather-catalog.ts`), `BIOME_DRIFT` / `BIOME_SPORES`
+(`weather/hub-weather.ts`). The shaders' biome slots follow `biomes` by themselves
+(`setHubBiomeCount`, `hub-light.ts`: the island's biomes + 1 without weather); every
+slot costs a uniform vector per array (7 arrays in the ground's fragment shader), so
+keep the island under ~30 biomes for the phones.
 
 Roads are ~3 points wide (1.75 cells from the centerline), flat across, smoothed along,
 never steeper than 30 % (cut through the passes, raised to meet the sites' plateaus).

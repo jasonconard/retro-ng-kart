@@ -19,9 +19,10 @@ import { SkyState } from "./time-of-day";
  * light. The colors stored are the facets' own (albedo). A vertex whose red is above
  * 1.5 glows (red - 2: lamps, lava): never darkened, brighter at night.
  *
- * The weather's ground, per biome (the `hubBiome` vertex / instance attribute; none:
- * biome 0): wet facets are darker; a cover (snow, sand, ash, frost) lies on the facets
- * looking up, in patches growing with it (a threshold per facet).
+ * The weather's ground, per biome (the `hubBiome` vertex / instance attribute: the
+ * island's biome index; NO_BIOME: none): wet facets are darker; a cover (snow, sand,
+ * ash, frost) lies on the facets looking up, in patches growing with it (a threshold
+ * per facet).
  *
  * Hooks for the `extra.patch` of a material (replace the comment with code):
  * - vertex `// HUB_VERTEX`: after the world position (vHubWorld; `transformed` already
@@ -32,9 +33,28 @@ import { SkyState } from "./time-of-day";
 
 /** Added to the red of a glowing vertex (decoded by the shader) */
 export const GLOW = 2;
-/** The ground's biome slots in the shader; the last one: no weather (water, lava) */
-export const HUB_BIOMES = 16;
-export const NO_BIOME = HUB_BIOMES - 1;
+/**
+ * The ground's biome slots in the shaders: the island's biomes, then one without
+ * weather (water, lava: NO_BIOME and beyond fall in it). Sized to the island
+ * (setHubBiomeCount, before the materials compile): every slot costs a uniform vector
+ * per array, and the phones have few (keep the island under ~30 biomes)
+ */
+let biomeSlots = 16;
+
+/** The biome slots in the shaders now (the island's biomes + 1) */
+export function hubBiomeSlots(): number {
+  return biomeSlots;
+}
+
+/** The shader's slot of a biome index (a GLSL float expression; NO_BIOME: the last) */
+export function hubBiomeSlotGlsl(biome: string): string {
+  return `int(min(${biome}, ${(biomeSlots - 1).toFixed(1)}) + 0.5)`;
+}
+
+/** GLSL: 1.0 for a biome with weather (not NO_BIOME, not the last slot), else 0.0 */
+export function hubHasBiomeGlsl(biome: string): string {
+  return `step(${biome}, ${(biomeSlots - 1.5).toFixed(1)})`;
+}
 
 export const HUB_LIGHT = {
   uSunDir: { value: new Vector3(0, -0.5, 0.8).normalize() },
@@ -46,10 +66,24 @@ export const HUB_LIGHT = {
   uNight: { value: 0 },
   /** Per biome: the cover's color (rgb) and amount (a), the wetness */
   uHubCover: {
-    value: Array.from({ length: HUB_BIOMES }, () => new Vector4(1, 1, 1, 0)),
+    value: Array.from({ length: biomeSlots }, () => new Vector4(1, 1, 1, 0)),
   },
-  uHubWet: { value: new Float32Array(HUB_BIOMES) },
+  uHubWet: { value: new Float32Array(biomeSlots) },
 };
+
+/** Sizes the biome slots to the island's biomes (the same count: kept) */
+export function setHubBiomeCount(count: number) {
+  const slots = count + 1;
+  if (slots === biomeSlots) {
+    return;
+  }
+  biomeSlots = slots;
+  HUB_LIGHT.uHubCover.value = Array.from(
+    { length: slots },
+    () => new Vector4(1, 1, 1, 0)
+  );
+  HUB_LIGHT.uHubWet.value = new Float32Array(slots);
+}
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
@@ -108,7 +142,7 @@ export function setHubGround(
   cover: number,
   color: Color
 ) {
-  if (biome < NO_BIOME) {
+  if (biome < biomeSlots - 1) {
     HUB_LIGHT.uHubWet.value[biome] = wet;
     HUB_LIGHT.uHubCover.value[biome].set(color.r, color.g, color.b, cover);
   }
@@ -162,8 +196,8 @@ export function litByHub<T extends MeshBasicMaterial>(
         `varying vec3 vHubWorld;
         flat varying vec3 vHubFacet;
         flat varying float vHubBiome;
-        uniform vec4 uHubCover[${HUB_BIOMES}];
-        uniform float uHubWet[${HUB_BIOMES}];
+        uniform vec4 uHubCover[${biomeSlots}];
+        uniform float uHubWet[${biomeSlots}];
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
         uniform vec3 uMoonDir;
@@ -195,7 +229,7 @@ export function litByHub<T extends MeshBasicMaterial>(
         float hubDetail = 1.0;
         // HUB_ALBEDO
         vec3 hubNormal = normalize(cross(dFdx(vHubWorld), dFdy(vHubWorld)));
-        int hubB = int(vHubBiome + 0.5);
+        int hubB = ${hubBiomeSlotGlsl("vHubBiome")};
         float hubDry = 1.0 - hubGlow;
         diffuseColor.rgb *= 1.0 - 0.32 * uHubWet[hubB] * hubDry;
         vec4 hubCover = uHubCover[hubB];
@@ -217,6 +251,7 @@ export function litByHub<T extends MeshBasicMaterial>(
       );
     extra?.patch(shader);
   };
-  material.customProgramCacheKey = () => `hub-light${extra?.key ?? ""}`;
+  material.customProgramCacheKey = () =>
+    `hub-light${biomeSlots}${extra?.key ?? ""}`;
   return material;
 }

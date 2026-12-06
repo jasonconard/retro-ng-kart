@@ -133,8 +133,8 @@ def stamp_circuits(fin, cell, names, prop_types, a_bits):
         roads.append(r)
         halves.append(spec["road_half"])
     a_water, a_road, a_bridge, a_lava = a_bits
-    attrs = fin["biome"].astype(np.uint8) & 15
-    attrs |= np.where(fin["water"], a_water, 0).astype(np.uint8)
+    # (the flags alone: the biome has its own array, fin["biome"])
+    attrs = np.where(fin["water"], a_water, 0).astype(np.uint8)
     attrs |= np.where(fin["road"], a_road, 0).astype(np.uint8)
     attrs |= np.where(fin["bridge"], a_bridge, 0).astype(np.uint8)
     attrs |= np.where(fin["lava"], a_lava, 0).astype(np.uint8)

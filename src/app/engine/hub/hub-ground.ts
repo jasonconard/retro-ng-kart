@@ -10,7 +10,12 @@ import {
   WebGLProgramParametersWithUniforms,
 } from "three";
 import { decalPatch, hubDecalsKey } from "./hub-decals";
-import { HUB_BIOMES, NO_BIOME } from "./hub-light";
+import {
+  hubBiomeSlotGlsl,
+  hubBiomeSlots,
+  hubHasBiomeGlsl,
+  setHubBiomeCount,
+} from "./hub-light";
 
 /**
  * The island's natural ground: the biome color of each facet (its vertex color) varied
@@ -205,7 +210,8 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
   },
 };
 
-const slots = <T>(make: () => T) => Array.from({ length: HUB_BIOMES }, make);
+const slots = <T>(make: () => T) =>
+  Array.from({ length: hubBiomeSlots() }, make);
 
 const GROUND = {
   uHubGroundNoise: { value: makeNoise(256) },
@@ -218,9 +224,20 @@ const GROUND = {
   uGroundRock: { value: slots(() => new Vector4(0.5, 0.5, 0.5, 0)) },
 };
 
-/** The looks of the island's biomes, by their slot (the island's biome order) */
+/**
+ * The looks of the island's biomes, by their slot (the island's biome order); sizes the
+ * shaders' biome slots to them (before the materials compile)
+ */
 export function setHubGroundBiomes(ids: string[]) {
-  ids.slice(0, NO_BIOME).forEach((id, slot) => {
+  setHubBiomeCount(ids.length);
+  if (GROUND.uGroundDry.value.length !== hubBiomeSlots()) {
+    GROUND.uGroundDry.value = slots(() => new Color(1, 1, 1));
+    GROUND.uGroundLush.value = slots(() => new Color(1, 1, 1));
+    GROUND.uGroundP.value = slots(() => new Vector4(0, 0, 0, 0));
+    GROUND.uGroundSpeck.value = slots(() => new Color(0.5, 0.5, 0.5));
+    GROUND.uGroundRock.value = slots(() => new Vector4(0.5, 0.5, 0.5, 0));
+  }
+  ids.forEach((id, slot) => {
     const look: GroundLook = { ...NEUTRAL, ...LOOKS[id] };
     GROUND.uGroundDry.value[slot].setRGB(...look.dry);
     GROUND.uGroundLush.value[slot].setRGB(...look.lush);
@@ -271,7 +288,7 @@ function groundPatch(
         "vHubPlain = hubPlain;\nvHubBank = hubBank;\n// HUB_VERTEX"
       );
   }
-  const n = HUB_BIOMES;
+  const n = hubBiomeSlots();
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "void main() {",
@@ -296,7 +313,7 @@ function albedo(mode: HubGroundMode): string {
     return `{
       vec2 gP = vHubWorld.xy;
       vec4 gM = ${mid};
-      float gOn = (1.0 - hubGlow) * step(vHubBiome, ${(NO_BIOME - 0.5).toFixed(1)});
+      float gOn = (1.0 - hubGlow) * ${hubHasBiomeGlsl("vHubBiome")};
       diffuseColor.rgb *= 1.0 + gOn * ((gM.r - 0.5) * 0.1 + (gM.b - 0.5) * 0.1);
     }`;
   }
@@ -310,8 +327,8 @@ function albedo(mode: HubGroundMode): string {
         ? "vec4 gF = vec4(0.5);"
         : "vec4 gF = texture(uHubGroundNoise, mat2(-0.5, 0.866, -0.866, -0.5) * gP * (1.0 / 1370.0) + vec2(0.13, 0.52));"
     }
-    int gB = int(vHubBiome + 0.5);
-    float gOn = (1.0 - hubGlow) * step(vHubBiome, ${(NO_BIOME - 0.5).toFixed(1)});
+    int gB = ${hubBiomeSlotGlsl("vHubBiome")};
+    float gOn = (1.0 - hubGlow) * ${hubHasBiomeGlsl("vHubBiome")};
     vec4 gPar = uGroundP[gB];
     vec3 gBase = diffuseColor.rgb;
     // Dry / light and lush / dark patches (large, broken by the mid scale)

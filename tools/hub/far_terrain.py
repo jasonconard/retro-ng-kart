@@ -6,7 +6,9 @@ the mountains and the volcano show on the horizon.
 
 usage: .venv/bin/python tools/hub/far_terrain.py [island dir]
   writes <island dir>/far.bin: Int32 cols, rows, step; Int16[cols*rows] heights
-  (heightUnit, as the regions); Uint8[cols*rows] attributes (as the regions).
+  (heightUnit, as the regions); Uint8[cols*rows] flags, then (island.json's "format" 2)
+  Uint8[cols*rows] biomes, as the regions (format 1: the attribute bytes alone, the
+  biome in their low 4 bits).
 """
 
 import json
@@ -24,8 +26,10 @@ def main():
     info = json.load(open(os.path.join(base, "island.json")))
     cols, rows, size = info["cols"], info["rows"], info["region"]
     side = size + 1
+    v2 = info.get("format", 1) >= 2
     heights = np.zeros((rows, cols), dtype=np.int16)
     attrs = np.zeros((rows, cols), dtype=np.uint8)
+    biomes = np.zeros((rows, cols), dtype=np.uint8)
     for ry in range(info["regionRows"]):
         for rx in range(info["regionCols"]):
             raw = open(os.path.join(base, "r%d-%d.bin" % (rx, ry)), "rb").read()
@@ -37,11 +41,16 @@ def main():
             hh = min(size, rows - j0)
             heights[j0:j0 + hh, i0:i0 + w] = h[:hh, :w]
             attrs[j0:j0 + hh, i0:i0 + w] = a[:hh, :w]
+            if v2:
+                bs = np.frombuffer(raw[side * side * 3:side * side * 4],
+                                   dtype=np.uint8).reshape(side, side)
+                biomes[j0:j0 + hh, i0:i0 + w] = bs[:hh, :w]
 
     fi = list(range(0, cols, STEP)) + ([cols - 1] if (cols - 1) % STEP else [])
     fj = list(range(0, rows, STEP)) + ([rows - 1] if (rows - 1) % STEP else [])
     out_h = np.zeros((len(fj), len(fi)), dtype=np.int16)
     out_a = np.zeros((len(fj), len(fi)), dtype=np.uint8)
+    out_b = np.zeros((len(fj), len(fi)), dtype=np.uint8)
     half = STEP // 2
     for b, j in enumerate(fj):
         for a, i in enumerate(fi):
@@ -57,13 +66,16 @@ def main():
             else:
                 out_h[b, a] = heights[j, i] if water else max(int(block.max()), 0)
             out_a[b, a] = attr
+            out_b[b, a] = biomes[j, i]
     header = np.array([len(fi), len(fj), STEP], dtype="<i4")
     with open(os.path.join(base, "far.bin"), "wb") as f:
         f.write(header.tobytes())
         f.write(out_h.astype("<i2").tobytes())
         f.write(out_a.tobytes())
+        if v2:
+            f.write(out_b.tobytes())
     print("far.bin: %d x %d points, %d bytes" % (
-        len(fi), len(fj), 12 + out_h.size * 3))
+        len(fi), len(fj), 12 + out_h.size * (4 if v2 else 3)))
 
 
 if __name__ == "__main__":
