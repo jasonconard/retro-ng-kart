@@ -55,7 +55,7 @@ import {
 } from "./hub-light";
 import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
 import { HubWeatherState } from "./weather/hub-weather";
-import { HubMarkers } from "./hub-markers";
+import { HubMarkers, PAD_TRIGGER } from "./hub-markers";
 import {
   AdaptiveResolution,
   HUB_PROFILES,
@@ -153,6 +153,11 @@ export class HubService {
   readonly error = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
+  /**
+   * The teleport pad the kart has just driven onto (its race to start: the hub's page
+   * launches it), null off the pads
+   */
+  readonly padEntered = signal<IslandSite | null>(null);
   readonly hud = signal<HubHud>({
     site: null,
     biome: "",
@@ -207,6 +212,13 @@ export class HubService {
   private hudAt = 0;
   private running = false;
   private paused = false;
+  /** The sites entered by a teleport pad */
+  private pads: IslandSite[] = [];
+  /**
+   * The pad the kart is on: a race starts only when it drives onto one (not when it
+   * starts there, back from that race, or is taken there)
+   */
+  private onPad: IslandSite | null = null;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
@@ -243,6 +255,9 @@ export class HubService {
         spawn.direction
       );
       this.safe = { x: spawn.x, y: spawn.y, rotation: spawn.direction };
+      this.pads = island.info.sites.filter((site) => site.entry === "pad");
+      this.onPad = this.padAt(spawn.x, spawn.y);
+      this.padEntered.set(null);
       this.buildScene(container);
       await new Promise<void>((resolve, reject) =>
         this.racerService.loadDesignElement(this.player).subscribe({
@@ -326,6 +341,8 @@ export class HubService {
     this.racerService.resetHeight(player);
     this.cameraGround = player.h;
     this.safe = { x: spot.x, y: spot.y, rotation: player.rotation };
+    this.onPad = this.padAt(spot.x, spot.y);
+    this.padEntered.set(null);
     // The ground and the props around it at once, the weather of the place
     for (let k = 0; k < 40 && !this.chunks.ready(spot.x, spot.y); k++) {
       this.chunks.update(spot.x, spot.y);
@@ -334,6 +351,14 @@ export class HubService {
     this.weather?.snap();
     this.hudAt = 0;
     return spot;
+  }
+
+  /** The teleport pad at (x, y) (map px), if any */
+  private padAt(x: number, y: number): IslandSite | null {
+    return (
+      this.pads.find((pad) => Math.hypot(pad.x - x, pad.y - y) < PAD_TRIGGER) ??
+      null
+    );
   }
 
   /** A drivable place at (x, y) or near it (a tree, a building in the way) */
@@ -655,6 +680,14 @@ export class HubService {
       player.falls++;
       this.racerService.cancelDrift(player);
       return;
+    }
+    // Onto a teleport pad (on the ground): its race
+    if (!player.airborne) {
+      const pad = this.padAt(player.x, player.y);
+      if (pad !== this.onPad) {
+        this.onPad = pad;
+        this.padEntered.set(pad);
+      }
     }
     if (
       this.ticks % SAFE_TICKS === 0 &&

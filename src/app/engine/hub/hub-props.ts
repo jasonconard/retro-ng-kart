@@ -258,6 +258,19 @@ const WRECK = "#5e4632";
 const WRECK_DARK = "#3e2e21";
 const WRECK_LIGHT = "#7d6248";
 const RAG = "#d6ccb2";
+// The alien ship crashed in its crater, its debris (alien_crash.py)
+const ALIEN_HULL = "#aab5c3";
+const ALIEN_HULL_LIGHT = "#c8d1dc";
+const ALIEN_HULL_DARK = "#737f90";
+const ALIEN_TRIM = "#4b5364";
+const ALIEN_INNER = "#262b36";
+const ALIEN_RIB = "#b5793f";
+const ALIEN_GLASS = "#2f8a86";
+const ALIEN_LIGHT = "#7dffe0";
+const ALIEN_AMBER = "#ffc65a";
+const ALIEN_ENGINE = "#b88cff";
+const ALIEN_DEAD = "#3a414d";
+const SAND_DARK = "#c49558";
 /**
  * The small things' colors per instance (a prop's 6th number: its index), multiplying
  * their model's (linear, 1: as built)
@@ -306,6 +319,14 @@ const DETAIL_TINTS: Record<
     [1.35, 1.3, 0.85],
     [0.6, 0.8, 0.75],
     [1.25, 0.62, 0.7],
+  ],
+  // (the alien ship's debris: its steel, copper, a green alloy, a blue one; the red
+  // kept at 1: their glowing parts' color decoded unchanged)
+  aliendebris: [
+    [1, 1, 1],
+    [1, 0.8, 0.62],
+    [1, 1.12, 0.96],
+    [1, 1.06, 1.14],
   ],
 };
 /** The small things are drawn within this share of the props' range only */
@@ -1288,6 +1309,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   fishhut: (b) => fishhut(b),
   pier: (b) => pier(b),
   wreck: (b) => wreck(b),
+  // ---- The alien ship crashed in its crater, its debris (alien_crash.py) ----
+  alienship: (b) => alienShip(b),
+  aliendebris: (b) => alienDebris(b),
 };
 
 /**
@@ -1980,6 +2004,238 @@ function wreck(b: LowPolyBuilder) {
     true
   );
   b.prism(lay([-11, 0, 3.5]), [-22, -15, -1.5], 0.8, 0.6, 5, WRECK_DARK);
+}
+
+/**
+ * Radius 80 (~74 on the ground, tilted), up to ~36 above the sand: the alien ship
+ * crashed in its crater, a lens of hull plates nose down toward +y (its front sunk in
+ * the sand, a bank of sand pushed up before it), its back raised: a glass cupola ringed
+ * with glowing portholes, running lights around the rim (a few dead), three swept
+ * vanes (one snapped), the engine ring glowing under the raised back, a plate torn
+ * open on top (the ribs showing)
+ */
+function alienShip(b: LowPolyBuilder) {
+  const tilt = 0.3;
+  const [c, s] = [Math.cos(tilt), Math.sin(tilt)];
+  // (tilted about x, the front going down; raised so the back stands out)
+  const lay = ([x, y, z]: Vec): Vec => [x, y * c + z * s, z * c - y * s + 5];
+  const sides = 16;
+  const at = (r: number, z: number, i: number): Vec => {
+    const a = (i / sides) * Math.PI * 2;
+    return lay([Math.cos(a) * r, Math.sin(a) * r, z]);
+  };
+  // The profiles (radius, z): the top from the rim in, the cupola, the underside
+  const top: [number, number][] = [
+    [80, 1.5],
+    [66, 8],
+    [44, 14],
+    [25, 17],
+  ];
+  const cupola: [number, number][] = [
+    [25, 17],
+    [19, 24],
+    [10, 29],
+  ];
+  const under: [number, number][] = [
+    [80, -1.5],
+    [68, -6.5],
+    [50, -10],
+    [46, -10.5],
+    [28, -12],
+  ];
+  const ring = (
+    profile: [number, number][],
+    k: number,
+    i: number,
+    color: string,
+    bright = false
+  ) => {
+    const [r0, z0] = profile[k];
+    const [r1, z1] = profile[k + 1];
+    quad(
+      b,
+      at(r0, z0, i),
+      at(r0, z0, i + 1),
+      at(r1, z1, i + 1),
+      at(r1, z1, i),
+      color,
+      bright,
+      true
+    );
+  };
+  // (the plate torn open on the raised back, its segments)
+  const torn = new Set([11, 12]);
+  for (let i = 0; i < sides; i++) {
+    // The rim: a dark band, a running light on each segment (some dead)
+    quad(
+      b,
+      at(80, -1.5, i),
+      at(80, -1.5, i + 1),
+      at(80, 1.5, i + 1),
+      at(80, 1.5, i),
+      ALIEN_TRIM,
+      false,
+      true
+    );
+    const dead = i === 3 || i === 9 || i === 14;
+    const lamp = i % 4 === 0 ? ALIEN_AMBER : ALIEN_LIGHT;
+    quad(
+      b,
+      at(80.4, -0.9, i + 0.3),
+      at(80.4, -0.9, i + 0.7),
+      at(80.4, 0.9, i + 0.7),
+      at(80.4, 0.9, i + 0.3),
+      dead ? ALIEN_DEAD : lamp,
+      !dead,
+      true
+    );
+    // The top's plates (alternate shades), a dark ring before the cupola
+    ring(top, 0, i, i % 2 ? ALIEN_HULL : ALIEN_HULL_LIGHT);
+    if (!torn.has(i)) {
+      ring(top, 1, i, i % 2 ? ALIEN_HULL_LIGHT : ALIEN_HULL);
+    }
+    ring(top, 2, i, ALIEN_HULL_DARK);
+    // The cupola: its frame and portholes, its glass
+    ring(cupola, 0, i, ALIEN_TRIM);
+    const out = 0.25;
+    const porthole = i % 2 ? ALIEN_AMBER : LIT_WARM;
+    quad(
+      b,
+      at(23.5 + out, 18.6, i + 0.25),
+      at(23.5 + out, 18.6, i + 0.75),
+      at(20.5 + out, 22.4, i + 0.75),
+      at(20.5 + out, 22.4, i + 0.25),
+      i === 6 ? ALIEN_DEAD : porthole,
+      i !== 6,
+      true
+    );
+    ring(cupola, 1, i, ALIEN_GLASS);
+    b.tri(at(10, 29, i), at(10, 29, i + 1), lay([0, 0, 30.5]), ALIEN_GLASS);
+    // The underside, the engine ring glowing
+    for (let k = 0; k + 1 < under.length; k++) {
+      const plate = k % 2 ? ALIEN_TRIM : ALIEN_HULL_DARK;
+      ring(under, k, i, k === 2 ? ALIEN_ENGINE : plate, k === 2);
+    }
+    b.tri(at(28, -12, i + 1), at(28, -12, i), lay([0, 0, -12.5]), ALIEN_TRIM);
+  }
+  // The torn plate: the hull's inside, sunk, its walls; the ribs across the hole
+  const [ra, za] = top[1];
+  const [rb, zb] = top[2];
+  const deep = 4;
+  const [i0, i1] = [11, 13];
+  quad(
+    b,
+    at(ra, za - deep, i0),
+    at(ra, za - deep, i1),
+    at(rb, zb - deep, i1),
+    at(rb, zb - deep, i0),
+    ALIEN_INNER,
+    false,
+    true
+  );
+  for (const [p, q] of [
+    [at(ra, za, i0), at(ra, za, i1)],
+    [at(rb, zb, i1), at(rb, zb, i0)],
+    [at(ra, za, i1), at(rb, zb, i1)],
+    [at(rb, zb, i0), at(ra, za, i0)],
+  ]) {
+    const down = (v: Vec): Vec => [v[0], v[1] - deep * s, v[2] - deep * c];
+    quad(b, p, q, down(q), down(p), ALIEN_INNER, false, true);
+  }
+  for (const i of [11.4, 12, 12.6]) {
+    b.prism(at(ra + 1, za, i), at(rb - 1, zb, i), 0.7, 0.7, 3, ALIEN_RIB);
+  }
+  // A beacon on the cupola's top
+  b.blob(lay([0, 0, 31.2]), 2.2, 1.6, ALIEN_LIGHT, 0.1, true);
+  // The vanes swept back over the top (one snapped), their tips glowing
+  const zTop = (r: number) => {
+    for (let k = 0; k + 1 < top.length; k++) {
+      const [r0, z0] = top[k];
+      const [r1, z1] = top[k + 1];
+      if (r <= r0 && r >= r1) {
+        return z0 + ((z1 - z0) * (r0 - r)) / (r0 - r1);
+      }
+    }
+    return top.at(-1)[1];
+  };
+  for (const [i, snapped] of [
+    [9.5, false],
+    [14.5, false],
+    [4, true],
+  ] as [number, boolean][]) {
+    const tipR = snapped ? 64 : 78;
+    const tipZ = snapped ? zTop(64) + 6 : 22;
+    const tip = at(tipR, tipZ, i);
+    for (const side of [-0.06, 0.06]) {
+      b.tri(
+        at(46, zTop(46), i + side),
+        at(70, zTop(70), i + side),
+        tip,
+        ALIEN_HULL_DARK,
+        true
+      );
+    }
+    b.tri(
+      at(46, zTop(46), i - 0.06),
+      at(46, zTop(46), i + 0.06),
+      tip,
+      ALIEN_TRIM,
+      true
+    );
+    if (!snapped) {
+      b.blob(tip, 1.4, 1.4, ALIEN_LIGHT, 0.1, true);
+    }
+  }
+  // The bank of sand pushed up before the sunk front
+  for (let k = 0; k < 9; k++) {
+    const a = Math.PI * (0.22 + (0.56 * k) / 8);
+    const r = 76 + (k % 3) * 4;
+    b.blob(
+      [Math.cos(a) * r, Math.sin(a) * r * c, 0],
+      13 + (k % 2) * 5,
+      6 + (k % 3) * 2.5,
+      k % 2 ? SAND : SAND_DARK,
+      0.2
+    );
+  }
+}
+
+/**
+ * ~16 × 12, ~8 high: a piece of the alien ship's hull stuck in the sand (a plate bent
+ * along a glowing seam), a strut lying beside it, a glowing shard half buried; tinted
+ * per instance (DETAIL_TINTS)
+ */
+function alienDebris(b: LowPolyBuilder) {
+  const p: Vec[] = [
+    [-6, -1, -1],
+    [6, -1.5, -1],
+    [6.5, 1.5, 5.5],
+    [-5.5, 2, 6],
+    [-4, 5.5, 8.5],
+    [5, 5, 8],
+  ];
+  quad(b, p[0], p[1], p[2], p[3], ALIEN_HULL, false, true);
+  quad(b, p[3], p[2], p[5], p[4], ALIEN_HULL_DARK, false, true);
+  quad(
+    b,
+    [-5.5, 1.8, 6],
+    [6.5, 1.3, 5.5],
+    [6.5, 1.6, 6.4],
+    [-5.5, 2.1, 6.9],
+    ALIEN_LIGHT,
+    true,
+    true
+  );
+  b.prism([-3, -6, 0.6], [7, -3.5, 1.2], 0.7, 0.6, 4, ALIEN_TRIM);
+  const tip: Vec = [-8.3, -3.5, 5.5];
+  const base: Vec[] = [
+    [-9.6, -4.6, -0.5],
+    [-6.6, -4, -0.5],
+    [-8, -2, -0.5],
+  ];
+  for (let k = 0; k < 3; k++) {
+    b.tri(base[k], base[(k + 1) % 3], tip, ALIEN_LIGHT, true, true);
+  }
 }
 
 /** A small brown mushroom on the ground (x, y), `h` high */

@@ -27,6 +27,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
+from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
+                         place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
 from coast_sites import place_coast_sites
@@ -74,9 +76,15 @@ RIDGES = [
 
 VOLCANO = {"center": (0.84, 0.29), "radius": 0.075, "height": 1.05,
            "crater": 0.018, "crater_depth": 0.12}
-# The alien ship's crash crater, in the desert
-ALIEN_CRATER = {"center": (0.67, 0.71), "radius": 0.032, "depth": 0.05,
-                "rim": 0.035}
+# The alien ship's crash crater, in the desert (its ship, furrow and teleport pad:
+# alien_crash.py)
+ALIEN_CRATER = {"center": (0.67, 0.71), "radius": 0.032, "depth": 0.08,
+                "rim": 0.04}
+# The teleport pad on its rim (the race's site), the junction of its spur road on the
+# desert road skirting the crater
+ALIEN_PAD, ALIEN_JUNCTION = crash_layout(ALIEN_CRATER, W, H)
+# The races entered by a teleport pad (an interior: not laid into the island)
+PAD_SITES = {"alien-ship"}
 
 # Rivers: from the source down to the mouth (carved downhill), half-width in cells
 RIVERS = [
@@ -157,7 +165,7 @@ SITES = [
     ("volcano-jungle", "Jungle Volcanique", None, None),
     ("lava-works", "Lava Works", 0.875, 0.36),
     ("crater-arena", "Cratère", 0.56, 0.72),
-    ("alien-ship", "Vaisseau alien", 0.67, 0.71),
+    ("alien-ship", "Vaisseau alien", *ALIEN_PAD),
     ("illusions", "Route des illusions", 0.62, 0.85),
     ("toxic-lab", "Labo Toxique", 0.41, 0.87),
     ("orbital-station", "Station orbitale", 0.88, 0.81),
@@ -190,14 +198,20 @@ ROADS = [
     ["village", (0.46, 0.55), (0.56, 0.52), (0.66, 0.47), "volcano-jungle",
      (0.84, 0.40), "lava-works"],
     # South-east: the desert, the space centre
-    [(0.56, 0.52), (0.56, 0.62), "crater-arena", "alien-ship", (0.76, 0.76),
-     "orbital-station"],
+    # (skirting the alien crater: on from its junction below)
+    [(0.56, 0.52), (0.56, 0.62), "crater-arena", ALIEN_JUNCTION],
     ["crater-arena", (0.58, 0.80), "illusions"],
     ["toxic-lab", (0.50, 0.83), "illusions"],
     # A trail through the glowing mushroom forest
     # (from the Forêt Potage's road west of the river: a road starting on the water
     # would make a bridge with no bank on that side)
     [(0.425, 0.35), (0.47, 0.375), (0.51, 0.42), (0.53, 0.47), (0.56, 0.52)],
+]
+TRAIL_ROAD = len(ROADS) - 1  # (the mushroom trail: its bridges of wood)
+# The desert road on from the alien crater's junction, the teleport pad's spur road
+ROADS += [
+    [ALIEN_JUNCTION, (0.76, 0.76), "orbital-station"],
+    ["alien-ship", ALIEN_JUNCTION],
 ]
 
 # ---------------------------------------------------------------------------
@@ -429,6 +443,7 @@ def generate():
     rr = r / ALIEN_CRATER["radius"]
     height += ALIEN_CRATER["rim"] * np.exp(-((rr - 1) / 0.25) ** 2)
     height -= ALIEN_CRATER["depth"] * smoothstep(1.0, 0.2, rr)
+    crater_rr = rr
 
     # --- Biomes: nearest seed, distances warped by noise
     wx = fbm(200, 5) * 120 + fbm(50, 3) * 55
@@ -446,12 +461,16 @@ def generate():
     mesa_n = fbm(64, 3)
     is_desert = biome == names.index("desert")
     mesa = smoothstep(0.28, 0.34, mesa_n) * 0.05 + smoothstep(0.5, 0.55, mesa_n) * 0.04
-    height += np.where(is_desert, mesa, 0) * smoothstep(20, 80, sd)
+    # (none in the alien crater: its bowl stays smooth)
+    height += np.where(is_desert, mesa, 0) * smoothstep(20, 80, sd) * \
+        crater_calm(crater_rr)
     # Dunes: long ridges across the wind (DUNE_WIND), a gentle windward slope up to
     # a sharp crest, a steep slip face down; their height and line wander, they break
     # into crescents; smaller dunes and ripples ride on them. Faded at the desert's
     # edge, off the mesas, by the coast
-    height += dunes(is_desert, mesa_n, sd)
+    height += dunes(is_desert, mesa_n, sd) * crater_calm(crater_rr, 0.08)
+    # The furrow the alien ship ploughed into the desert, down into its crater
+    height = carve_furrow(height, XX, YY, (ax, ay), ALIEN_CRATER["radius"] * W)
 
     # Swamp ponds: shallow water in the hollows
     is_swamp = biome == names.index("swamp")
@@ -550,9 +569,11 @@ def generate():
     for sid, _, x, y in SITES:
         sx, sy = cell((x, y))
         r = np.hypot(XX - sx, YY - sy)
-        plateau = np.median(height[r < 14])
-        t = smoothstep(14, 40, r)
-        height = np.where(r < 40, plateau + (height - plateau) * t, height)
+        # (a teleport pad's smaller: on the crater's rim)
+        flat, out = PAD_FLAT if sid in PAD_SITES else (14, 40)
+        plateau = np.median(height[r < flat])
+        t = smoothstep(flat, out, r)
+        height = np.where(r < out, plateau + (height - plateau) * t, height)
 
     # --- Final land/sea
     land = land & (height > SEA_LEVEL - 0.02)
@@ -724,7 +745,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the farms' yards, farms.py)
               "haystack", "livestock", "croprow",
               # (the coast's lighthouses, fishing villages and wrecks, coast_sites.py)
-              "lighthouse", "fishhut", "pier", "wreck"]
+              "lighthouse", "fishhut", "pier", "wreck",
+              # (the alien ship crashed in its crater, its debris, alien_crash.py)
+              "alienship", "aliendebris"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1470,6 +1493,12 @@ def place_props(data, fin):
     names = data["names"]
     biome = fin["biome"]
     buildings, taken, parks = place_buildings(data, fin)
+    # (the alien ship in its crater first: the others keep out of it)
+    buildings += place_crash(fin, taken, PROP_TYPES, CELL,
+                             np.array(cell(ALIEN_CRATER["center"])) * CELL,
+                             ALIEN_CRATER["radius"] * W * CELL,
+                             np.array(cell(ALIEN_PAD)) * CELL, HUB_PROP_SCALE,
+                             SEED + 2009)
     # (before the plants: they keep out of the ruins)
     buildings += place_ruins(fin, names, taken)
     # (the oases, statues and camps: their own random numbers, kept off the ruins)
@@ -1676,7 +1705,7 @@ def export(data, out_dir):
     props = place_props(data, fin) + circuit_props + fall_props
     # The bridges over the rivers and the lakes (after the props: they stay in place)
     props += lay_bridges(fin, CELL, names, PROP_TYPES, (A_WATER, A_BRIDGE), ROAD_HALF,
-                         len(data["roads"]) - 1)
+                         TRAIL_ROAD)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
@@ -1716,7 +1745,9 @@ def export(data, out_dir):
         cx, cy = cell((x, y))
         sites.append({"id": sid, "name": label, "kind": kind,
                       "x": int(round(cx * CELL)), "y": int(round(cy * CELL)),
-                      "h": round(float(fin["h"][int(round(cy)), int(round(cx))]), 1)})
+                      "h": round(float(fin["h"][int(round(cy)), int(round(cx))]), 1),
+                      # (entered by driving onto its teleport pad, hub-markers.ts)
+                      **({"entry": "pad"} if sid in PAD_SITES else {})})
     # The spawn: the village, facing the road leaving it eastward
     village = next(s for s in sites if s["id"] == "village")
     east = max((resample_px(r) for r in data["roads"] if
