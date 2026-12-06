@@ -102,7 +102,8 @@ export class IslandRegion {
 
 export class Island implements TerrainProvider {
   readonly ledges = false;
-  readonly grip = 1;
+  /** The weather's grip where the kart is (set by the hub each frame) */
+  grip = 1;
   /** Map size (px) */
   readonly width: number;
   readonly height: number;
@@ -307,6 +308,10 @@ export class Island implements TerrainProvider {
   attrAt(x: number, y: number): number {
     const cell = this.info.cell;
     return this.pointAttr(Math.round(x / cell), Math.round(y / cell));
+  }
+
+  biomeIndexAt(x: number, y: number): number {
+    return this.attrAt(x, y) & ATTR_BIOME;
   }
 
   biomeAt(x: number, y: number): IslandBiome {

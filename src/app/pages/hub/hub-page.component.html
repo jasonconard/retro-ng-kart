@@ -11,6 +11,11 @@
       title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
       >{{ hub.hud().clock }}</span
     >
+    @if (hub.hud().weather) {
+      <span class="clock" title="N / Maj+N : météo suivante / précédente (test)"
+        >{{ hub.hud().weather }} · {{ hub.hud().temperature }}°</span
+      >
+    }
     @if (showFps()) {
       <span class="fps">{{ hub.hud().fps }} FPS</span>
     }

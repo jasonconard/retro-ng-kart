@@ -1,0 +1,240 @@
+import { daylightAt } from "../time-of-day";
+import {
+  BIOME_WEATHERS,
+  HUB_WEATHERS,
+  RARITY_WEIGHT,
+} from "./hub-weather-catalog";
+import {
+  BASE_WEATHER,
+  HubWeather,
+  HubWeatherParams,
+  addParams,
+  cloneParams,
+  lerpParams,
+  zeroParams,
+} from "./hub-weather-types";
+
+/**
+ * The island's weathers: each biome has its own, drawn for a slot of a few hours from
+ * its list (common ones more often than rare ones, only the ones fitting the slot's
+ * hour), fading into the next one at the end of the slot. The same hours give the same
+ * weathers (drawn from the clock's hours gone by, not at random): nothing to save.
+ *
+ * Around the kart, the weathers of the nearby biomes are blended (the fog, the sky, the
+ * particles change smoothly from a biome to the next). On the ground, each biome keeps
+ * its own wetness and cover (snow, sand...), building up slowly while it lasts.
+ */
+
+/** A biome's weather lasts this many hours of the island (3 min) */
+export const WEATHER_SLOT = 3;
+/** The last hours of a slot fade into the next weather */
+const FADE = 0.5;
+/** Around the kart: the biomes sampled (rings of points, px) and their weights */
+const RINGS: readonly { radius: number; weight: number }[] = [
+  { radius: 700, weight: 1 },
+  { radius: 1600, weight: 0.5 },
+];
+const RING_POINTS = 8;
+const CENTER_WEIGHT = 4;
+/** Easing times (s): the local weather, the ground's wetness and cover (up, down) */
+const LOCAL_EASE = 1.5;
+const WET_UP = 25;
+const WET_DOWN = 60;
+const COVER_UP = 60;
+const COVER_DOWN = 120;
+
+export interface BiomeWeatherNow {
+  /** The weather of the slot, the next one, and how far the fade to it is (0..1) */
+  weather: HubWeather;
+  next: HubWeather;
+  fade: number;
+}
+
+/** A small integer hash (deterministic draws) */
+function hash(a: number, b: number, c: number): number {
+  let h = Math.imul(a ^ 0x9e_37_79_b9, 0x85_eb_ca_6b);
+  h = Math.imul(h ^ (b + 0x7f_4a_7c_15), 0xc2_b2_ae_35);
+  h = Math.imul(h ^ (c + 0x16_56_67_b1), 0x27_d4_eb_2f);
+  h ^= h >>> 15;
+  return (h >>> 0) / 4_294_967_296;
+}
+
+/** Can this weather be drawn at this hour? */
+export function fitsHour(weather: HubWeather, hour: number): boolean {
+  const day = daylightAt(hour);
+  switch (weather.when) {
+    case "day": {
+      return day >= 0.5;
+    }
+    case "night": {
+      return day < 0.5;
+    }
+    case "morning": {
+      const h = ((hour % 24) + 24) % 24;
+      return h >= 4.5 && h < 10.5;
+    }
+    default: {
+      return true;
+    }
+  }
+}
+
+export class HubWeatherSchedule {
+  /** A weather forced everywhere (tests, story), or null */
+  forced: string | null = null;
+
+  constructor(
+    /** The biomes' ids, by index (island.json) */
+    private readonly biomes: readonly string[],
+    private readonly seed = 1
+  ) {}
+
+  /** The weather drawn for a biome in a slot */
+  pick(biome: number, slot: number): HubWeather {
+    if (this.forced && HUB_WEATHERS[this.forced]) {
+      return HUB_WEATHERS[this.forced];
+    }
+    const hour = slot * WEATHER_SLOT + WEATHER_SLOT / 2;
+    const list = (BIOME_WEATHERS[this.biomes[biome]] ?? []).filter(
+      ([id]) => HUB_WEATHERS[id] && fitsHour(HUB_WEATHERS[id], hour)
+    );
+    const total = list.reduce(
+      (sum, [, rarity]) => sum + RARITY_WEIGHT[rarity],
+      0
+    );
+    let draw = hash(biome, slot, this.seed) * total;
+    for (const [id, rarity] of list) {
+      draw -= RARITY_WEIGHT[rarity];
+      if (draw < 0) {
+        return HUB_WEATHERS[id];
+      }
+    }
+    return HUB_WEATHERS["neutral"];
+  }
+
+  /** A biome's weather at some hours gone by */
+  at(biome: number, hours: number): BiomeWeatherNow {
+    const slot = Math.floor(hours / WEATHER_SLOT);
+    const into = hours - slot * WEATHER_SLOT;
+    const fade = Math.min(
+      1,
+      Math.max(0, (into - (WEATHER_SLOT - FADE)) / FADE)
+    );
+    return {
+      weather: this.pick(biome, slot),
+      next: this.pick(biome, slot + 1),
+      fade: fade * fade * (3 - 2 * fade),
+    };
+  }
+}
+
+/** Where the biome of a point comes from (the island) */
+export interface BiomeSource {
+  biomeIndexAt(x: number, y: number): number;
+}
+
+/**
+ * The weather, each frame: every biome's params, the blend around the kart (eased),
+ * every biome's ground (wetness, cover, eased slowly).
+ */
+export class HubWeatherState {
+  readonly schedule: HubWeatherSchedule;
+  /** Every biome's params now (index = biome) */
+  readonly biomeParams: HubWeatherParams[];
+  /** Every biome's weather now */
+  readonly biomeNow: BiomeWeatherNow[];
+  /** Every biome's ground: wetness and cover (0..1), eased */
+  readonly wet: Float32Array;
+  readonly cover: Float32Array;
+  /** The weather around the kart (eased) */
+  readonly local = cloneParams(BASE_WEATHER);
+  /** The main weather around the kart (the one of the kart's biome) */
+  here: BiomeWeatherNow | null = null;
+  private readonly target = cloneParams(BASE_WEATHER);
+  private readonly sum = cloneParams(BASE_WEATHER);
+  private started = false;
+
+  constructor(biomes: readonly string[], seed = 1) {
+    this.schedule = new HubWeatherSchedule(biomes, seed);
+    this.biomeParams = biomes.map(() => cloneParams(BASE_WEATHER));
+    this.biomeNow = biomes.map((_, index) => this.schedule.at(index, 0));
+    this.wet = new Float32Array(biomes.length);
+    this.cover = new Float32Array(biomes.length);
+  }
+
+  /** The time goes on (dt in s), the kart is at (x, y) */
+  update(dt: number, hours: number, x: number, y: number, source: BiomeSource) {
+    for (let b = 0; b < this.biomeParams.length; b++) {
+      const now = this.schedule.at(b, hours);
+      this.biomeNow[b] = now;
+      lerpParams(
+        this.biomeParams[b],
+        now.weather.params,
+        now.next.params,
+        now.fade
+      );
+    }
+
+    // Around the kart: the nearby biomes' weathers, weighted
+    zeroParams(this.sum);
+    let total = 0;
+    const add = (px: number, py: number, weight: number) => {
+      const params = this.biomeParams[source.biomeIndexAt(px, py)];
+      if (params) {
+        addParams(this.sum, params, weight);
+        total += weight;
+      }
+    };
+    add(x, y, CENTER_WEIGHT);
+    for (const ring of RINGS) {
+      for (let k = 0; k < RING_POINTS; k++) {
+        const a = (k / RING_POINTS) * Math.PI * 2;
+        add(
+          x + Math.cos(a) * ring.radius,
+          y + Math.sin(a) * ring.radius,
+          ring.weight
+        );
+      }
+    }
+    if (total > 0) {
+      zeroParams(this.target);
+      addParams(this.target, this.sum, 1 / total);
+      const t = this.started ? 1 - Math.exp(-dt / LOCAL_EASE) : 1;
+      lerpParams(this.local, this.local, this.target, t);
+    }
+    this.here = this.biomeNow[source.biomeIndexAt(x, y)] ?? null;
+
+    // The ground of every biome
+    for (let b = 0; b < this.biomeParams.length; b++) {
+      const params = this.biomeParams[b];
+      this.wet[b] = this.ease(this.wet[b], params.wet, dt, WET_UP, WET_DOWN);
+      this.cover[b] = this.ease(
+        this.cover[b],
+        params.cover,
+        dt,
+        COVER_UP,
+        COVER_DOWN
+      );
+    }
+    this.started = true;
+  }
+
+  /** At once (a teleport, the first frame): no easing */
+  snap() {
+    this.started = false;
+  }
+
+  private ease(
+    value: number,
+    target: number,
+    dt: number,
+    up: number,
+    down: number
+  ) {
+    if (!this.started) {
+      return target;
+    }
+    const time = target > value ? up : down;
+    return value + (target - value) * (1 - Math.exp(-dt / time));
+  }
+}

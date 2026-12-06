@@ -7,7 +7,7 @@ import {
   MeshBasicMaterial,
   Vector2,
 } from "three";
-import { GLOW, litByHub } from "./hub-light";
+import { GLOW, NO_BIOME, litByHub } from "./hub-light";
 import { ATTR_BIOME, ATTR_LAVA, ATTR_WATER, IslandInfo } from "./island";
 
 /**
@@ -49,6 +49,7 @@ export class FarTerrain {
 
     const positions: number[] = [];
     const colors: number[] = [];
+    const vertexBiomes: number[] = [];
     const point = (a: number, b: number) => b * cols + a;
     const tri = (p: number[]) => {
       const as = p.map((k) => attrs[k]);
@@ -63,15 +64,19 @@ export class FarTerrain {
       let rgb: number[];
       let glow = 0;
       const wet = as.filter((t) => t & ATTR_WATER).length;
+      const b1 = as[1] & ATTR_BIOME;
+      let biome = b1 === (as[2] & ATTR_BIOME) ? b1 : as[0] & ATTR_BIOME;
       if (as.filter((t) => t & ATTR_LAVA).length >= 2) {
         rgb = lava;
         glow = GLOW;
+        biome = NO_BIOME;
       } else if (wet >= 2) {
         rgb = water;
+        biome = NO_BIOME;
       } else {
-        const b1 = as[1] & ATTR_BIOME;
-        rgb = biomes[b1 === (as[2] & ATTR_BIOME) ? b1 : as[0] & ATTR_BIOME];
+        rgb = biomes[biome];
       }
+      vertexBiomes.push(biome, biome, biome);
       for (const vertex of v) {
         positions.push(...vertex);
         // (the colors as they are: the hub's light shades them)
@@ -87,6 +92,10 @@ export class FarTerrain {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    geometry.setAttribute(
+      "hubBiome",
+      new Float32BufferAttribute(vertexBiomes, 1)
+    );
     geometry.computeBoundingSphere();
 
     const material = litByHub(new MeshBasicMaterial({ vertexColors: true }), {

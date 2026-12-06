@@ -8,7 +8,7 @@ import {
   MeshBasicMaterial,
   Object3D,
 } from "three";
-import { GLOW, litByHub } from "./hub-light";
+import { GLOW, NO_BIOME, litByHub } from "./hub-light";
 import {
   ATTR_BIOME,
   ATTR_BRIDGE,
@@ -70,6 +70,8 @@ export class Chunks {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   );
   private readonly colors: Rgb[];
+  /** Each vertex's biome (the weather's ground), filled with the positions */
+  private vertexBiomes: number[] = [];
   private readonly road: Rgb;
   private readonly bridge: Rgb;
   private readonly lava: Rgb;
@@ -251,6 +253,7 @@ export class Chunks {
     }
     const positions: number[] = [];
     const colors: number[] = [];
+    this.vertexBiomes = [];
     const len = step * cell;
     this.paintRoads = step > RIBBON_MAX_STEP;
     const tri = (
@@ -306,6 +309,10 @@ export class Chunks {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    geometry.setAttribute(
+      "hubBiome",
+      new Float32BufferAttribute(this.vertexBiomes, 1)
+    );
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, this.material);
     // (a local origin: float32 vertices stay precise far from the map's corner)
@@ -374,6 +381,7 @@ export class Chunks {
     const island = this.island;
     const positions: number[] = [];
     const colors: number[] = [];
+    this.vertexBiomes = [];
     const margin = ROAD_HALF + ROAD_SAMPLE;
     const inside = (x: number, y: number) =>
       x >= x0 && x <= x0 + size && y >= y0 && y <= y0 + size;
@@ -428,7 +436,8 @@ export class Chunks {
           const z = Math.max(center, height(px, py, center)) + ROAD_LIFT;
           row.push(px - x0, -(py - y0), z);
         }
-        const bridge = (island.attrAt(cx, cy) & ATTR_BRIDGE) !== 0;
+        const attr = island.attrAt(cx, cy);
+        const bridge = (attr & ATTR_BRIDGE) !== 0;
         if (previous) {
           const core = bridge || previousBridge ? this.bridge : this.road;
           for (let strip = 0; strip < 3; strip++) {
@@ -436,6 +445,9 @@ export class Chunks {
             const a = strip * 3;
             const b = a + 3;
             this.quad(positions, colors, previous, row, a, b, rgb);
+            for (let v = 0; v < 6; v++) {
+              this.vertexBiomes.push(attr & ATTR_BIOME);
+            }
           }
         }
         previous = row;
@@ -448,6 +460,10 @@ export class Chunks {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    geometry.setAttribute(
+      "hubBiome",
+      new Float32BufferAttribute(this.vertexBiomes, 1)
+    );
     geometry.computeBoundingSphere();
     return new Mesh(geometry, this.ribbonMaterial);
   }
@@ -490,23 +506,26 @@ export class Chunks {
       (attrs[2] & flag ? 1 : 0);
     let rgb: Rgb;
     let glow = 0;
+    // The biome most of its points are in (the first one otherwise)
+    const b0 = attrs[0] & ATTR_BIOME;
+    const b1 = attrs[1] & ATTR_BIOME;
+    let biome = b1 === (attrs[2] & ATTR_BIOME) ? b1 : b0;
     if (count(ATTR_BRIDGE) >= 2) {
       rgb = this.bridge;
     } else if (count(ATTR_LAVA) >= 2) {
       rgb = this.lava;
       glow = GLOW;
+      biome = NO_BIOME;
     } else if (count(ATTR_WATER) >= 2) {
-      const frozen = (attrs[0] & ATTR_BIOME) === this.snowBiome;
+      const frozen = b0 === this.snowBiome;
       rgb = frozen ? this.ice : this.water;
+      biome = frozen ? biome : NO_BIOME;
     } else if (this.paintRoads && count(ATTR_ROAD) >= 2) {
       rgb = this.road;
     } else {
-      // The biome most of its points are in (the first one otherwise)
-      const b0 = attrs[0] & ATTR_BIOME;
-      const b1 = attrs[1] & ATTR_BIOME;
-      const b2 = attrs[2] & ATTR_BIOME;
-      rgb = this.colors[b1 === b2 ? b1 : b0];
+      rgb = this.colors[biome];
     }
+    this.vertexBiomes.push(biome, biome, biome);
     // (a little random per facet, always the same: the faces show; the hub's light
     // shades them by the hour)
     const jitter = (Chunks.hash(i, j, p0[1] - p2[1]) - 0.5) * 0.06;
@@ -553,6 +572,10 @@ export class Chunks {
       const x1 = a1 * len;
       const y1 = -b1 * len;
       const rgb = this.colors[as[p0] & ATTR_BIOME];
+      const biome = as[p0] & ATTR_WATER ? NO_BIOME : as[p0] & ATTR_BIOME;
+      for (let v = 0; v < 6; v++) {
+        this.vertexBiomes.push(biome);
+      }
       const r = rgb[0] * 0.75;
       const g = rgb[1] * 0.75;
       const b = rgb[2] * 0.75;

@@ -46,8 +46,17 @@ import { HubProps } from "./hub-props";
 import { FarTerrain } from "./hub-far";
 import { HubSky } from "./hub-sky";
 import { HubClockService } from "./hub-clock.service";
-import { setHubLight } from "./hub-light";
-import { createSkyState, formatHour, skyAt } from "./time-of-day";
+import { setHubGround, setHubLight } from "./hub-light";
+import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
+import { HubWeatherState } from "./weather/hub-weather";
+import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
+import { HubParticles } from "./weather/hub-particles";
+import {
+  FOG_CLEAR,
+  WeatherEvents,
+  applyWeather,
+  fogRange,
+} from "./weather/hub-weather-fx";
 import { HubReturn } from "./hub-state.service";
 
 /**
@@ -74,8 +83,10 @@ const REGIONS_AROUND = 5200;
 const FAR_NEAR = 200;
 const FAR_VIEW = 42_000;
 /** The fog: the island fades into the horizon far away */
-const FOG_NEAR = 1500;
-const FOG_FAR = 30_000;
+/** The weather's particles drawn, by the quality chosen (share of each pool) */
+const PARTICLE_QUALITY = { low: 0.35, normal: 0.7, high: 1 } as const;
+/** The kart's shaking camera in an earthquake (px) */
+const QUAKE_SHAKE = 7;
 
 /** The kart's sprite is never darker than this (night) */
 const MIN_KART_LIGHT = 0.32;
@@ -103,6 +114,9 @@ export interface HubHud {
   fps: number;
   /** The island's hour ("07:30") */
   clock: string;
+  /** The weather here ("Pluie"), its temperature (°C) */
+  weather: string;
+  temperature: number;
   x: number;
   y: number;
 }
@@ -122,6 +136,8 @@ export class HubService {
     biome: "",
     fps: 0,
     clock: "",
+    weather: "",
+    temperature: 0,
     x: 0,
     y: 0,
   });
@@ -135,6 +151,9 @@ export class HubService {
   private sky: HubSky | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
+  private weather: HubWeatherState | null = null;
+  private readonly events = new WeatherEvents();
+  private particles: HubParticles | null = null;
   private farScene: Scene | null = null;
   private farCamera: PerspectiveCamera | null = null;
   private farTerrain: FarTerrain | null = null;
@@ -169,6 +188,7 @@ export class HubService {
         return;
       }
       this.island = island;
+      this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
       this.farTerrain = await FarTerrain.load(ISLAND, island.info);
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
@@ -249,6 +269,9 @@ export class HubService {
     this.racerService.terrain = null;
     this.chunks?.dispose();
     this.props?.dispose();
+    this.particles?.dispose();
+    this.particles = null;
+    this.weather = null;
     this.chunks = null;
     this.props = null;
     this.sky?.dispose();
@@ -349,7 +372,7 @@ export class HubService {
 
     // Two passes: the far scene (sky, sea, the coarse island) then, its depth
     // cleared, the near one (the chunks, the props, the kart). The same fog on both.
-    const fog = () => new Fog(new Color(), FOG_NEAR, FOG_FAR);
+    const fog = () => new Fog(new Color(), FOG_CLEAR[0], FOG_CLEAR[1]);
     const scene = new Scene();
     scene.fog = fog();
     this.scene = scene;
@@ -378,6 +401,10 @@ export class HubService {
     this.camera = camera;
 
     this.chunks = new Chunks(island, scene, rings);
+    this.particles = new HubParticles(
+      PARTICLE_QUALITY[this.settings.value.quality] ?? PARTICLE_QUALITY.normal
+    );
+    scene.add(this.particles.group);
     this.props = new HubProps(island, scene);
 
     // The sea: a plane under the island following the camera
@@ -609,7 +636,7 @@ export class HubService {
 
     this.renderPlayer(x, y, alpha, delta, now);
     const camera = this.camera;
-    this.updateSky(delta, camera.position);
+    this.updateSky(delta, camera.position, x, y);
     this.sea.position.x = camera.position.x;
     this.sea.position.y = camera.position.y;
     const farCamera = this.farCamera;
@@ -635,6 +662,14 @@ export class HubService {
         biome: island.biomeAt(x, y).name,
         fps: Math.round(this.fps),
         clock: formatHour(this.clock.hour()),
+        weather: this.weatherName(),
+        temperature: Math.round(
+          MathUtils.lerp(
+            this.weather.local.temperature,
+            this.weather.local.nightTemperature,
+            this.skyState.night
+          )
+        ),
         x: Math.round(x),
         y: Math.round(y),
       });
@@ -705,14 +740,58 @@ export class HubService {
     }
   }
 
-  /** The hour goes on: the light, the sky, the fog, the sea, the kart's colors */
-  private updateSky(delta: number, camera: Vector3) {
+  /**
+   * The hour goes on and the weather with it: the light, the sky, the fog, the sea, the
+   * particles, the ground of each biome, the kart's colors and grip
+   */
+  private updateSky(delta: number, camera: Vector3, x: number, y: number) {
+    const dt = Math.min(0.1, delta / 1000);
     this.clock.advance(delta);
-    const sky = skyAt(this.clock.hour(), this.skyState);
+    const hour = this.clock.hour();
+    const sky = skyAt(hour, this.skyState);
+    const day = daylightAt(hour);
+    const weather = this.weather;
+    weather.update(dt, this.clock.total(), x, y, this.island);
+    const local = weather.local;
+    this.events.update(dt, local.lightning, local.quake);
+    applyWeather(sky, local, day, this.events.flash);
     setHubLight(sky);
-    this.sky.update(sky, camera);
-    (this.scene.fog as Fog).color.copy(sky.skyHorizon);
-    (this.farScene.fog as Fog).color.copy(sky.skyHorizon);
+    for (let b = 0; b < weather.biomeParams.length; b++) {
+      setHubGround(
+        b,
+        weather.wet[b],
+        weather.cover[b],
+        weather.biomeParams[b].coverColor
+      );
+    }
+    this.island.grip = local.grip;
+    if (this.events.shake > 0) {
+      const shake = this.events.shake * QUAKE_SHAKE;
+      camera.x += (Math.random() - 0.5) * shake;
+      camera.y += (Math.random() - 0.5) * shake;
+      camera.z += (Math.random() - 0.5) * shake;
+    }
+    this.sky.update(sky, camera, dt, {
+      aurora: local.aurora * sky.night,
+      auroraRed: local.auroraRed,
+      bloodMoon: local.bloodMoon,
+    });
+    const windAngle = 0.6 + Math.sin(this.clock.total() * 0.37) * 1.4;
+    this.particles.update(
+      dt,
+      local,
+      camera,
+      this.cameraGround,
+      windAngle,
+      sky.night,
+      day
+    );
+    const [near, far] = fogRange(local.fog);
+    for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
+      fog.color.copy(sky.skyHorizon);
+      fog.near = near;
+      fog.far = far;
+    }
     (this.farScene.background as Color).copy(sky.skyHorizon);
     (this.sea.material as MeshBasicMaterial).color.copy(sky.sea);
     // The kart (a sprite): as bright as a facet facing the sky
@@ -728,6 +807,32 @@ export class HubService {
         Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
       );
     }
+  }
+
+  /** The weather's name where the kart is (the next one once the fade is half done) */
+  private weatherName(): string {
+    const here = this.weather?.here;
+    if (!here) {
+      return "";
+    }
+    return (here.fade > 0.5 ? here.next : here.weather).name;
+  }
+
+  /** Forces the next / previous weather everywhere (tests), back to the island's after the last */
+  cycleWeather(step: number) {
+    const schedule = this.weather?.schedule;
+    if (!schedule) {
+      return;
+    }
+    const ids = Object.keys(HUB_WEATHERS);
+    const index = schedule.forced ? ids.indexOf(schedule.forced) : -1;
+    const next = index + step;
+    schedule.forced = next < 0 || next >= ids.length ? null : ids[next];
+    if (index === -1 && step < 0) {
+      schedule.forced = ids.at(-1);
+    }
+    this.weather.snap();
+    this.hudAt = 0;
   }
 
   private kartSound() {

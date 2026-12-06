@@ -1,6 +1,7 @@
 import {
   BufferGeometry,
   DoubleSide,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -136,6 +137,11 @@ export class HubProps {
       if (!geometry) {
         return null;
       }
+      // (each instance's biome: the weather's ground, snow on the trees)
+      geometry.setAttribute(
+        "hubBiome",
+        new InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE), 1)
+      );
       const mesh = new InstancedMesh(geometry, this.material, MAX_PER_TYPE);
       mesh.count = 0;
       mesh.frustumCulled = false;
@@ -211,6 +217,9 @@ export class HubProps {
           this.scale.setScalar(prop.scale);
           this.matrix.compose(this.position, this.quaternion, this.scale);
           mesh.setMatrixAt(index, this.matrix);
+          (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[
+            index
+          ] = island.biomeIndexAt(prop.x, prop.y);
         }
       }
     }
@@ -218,6 +227,7 @@ export class HubProps {
       if (mesh) {
         mesh.count = counts[type];
         mesh.instanceMatrix.needsUpdate = true;
+        mesh.geometry.getAttribute("hubBiome").needsUpdate = true;
       }
     });
   }

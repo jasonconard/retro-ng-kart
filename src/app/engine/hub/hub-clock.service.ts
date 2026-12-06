@@ -15,17 +15,23 @@ const SAVE_EVERY = 5000;
  */
 @Injectable({ providedIn: "root" })
 export class HubClockService {
+  /** The hours gone by since the first visit (the days count: the weathers follow it) */
+  private running = HubClockService.load();
   /** The hour shown and lit (the forced one if any) */
-  readonly hour = signal(HubClockService.load());
+  readonly hour = signal(HubClockService.wrap(this.running));
   /** The forced hour, or null */
   readonly forced = signal<number | null>(null);
-  private running = this.hour();
   private savedAt = 0;
+
+  /** The hours gone by since the first visit (never forced) */
+  total(): number {
+    return this.running;
+  }
 
   /** The time goes on (real ms) */
   advance(delta: number) {
-    this.running = (this.running + (delta / DAY_LENGTH) * 24) % 24;
-    this.hour.set(this.forced() ?? this.running);
+    this.running += (delta / DAY_LENGTH) * 24;
+    this.hour.set(this.forced() ?? HubClockService.wrap(this.running));
     const now = performance.now();
     if (now - this.savedAt > SAVE_EVERY) {
       this.save();
@@ -34,15 +40,15 @@ export class HubClockService {
 
   /** Moves the clock by some hours (the hub's keys: a test of the light) */
   shift(hours: number) {
-    this.running = (((this.running + hours) % 24) + 24) % 24;
-    this.hour.set(this.forced() ?? this.running);
+    this.running = Math.max(0, this.running + hours);
+    this.hour.set(this.forced() ?? HubClockService.wrap(this.running));
     this.save();
   }
 
   /** Forces an hour (null: back to the clock's own) */
   force(hour: number | null) {
     this.forced.set(hour);
-    this.hour.set(hour ?? this.running);
+    this.hour.set(hour ?? HubClockService.wrap(this.running));
   }
 
   save() {
@@ -54,10 +60,14 @@ export class HubClockService {
     }
   }
 
+  private static wrap(hours: number): number {
+    return ((hours % 24) + 24) % 24;
+  }
+
   private static load(): number {
     try {
       const value = Number.parseFloat(localStorage.getItem(STORAGE_KEY) ?? "");
-      return Number.isFinite(value) ? ((value % 24) + 24) % 24 : FIRST_HOUR;
+      return Number.isFinite(value) && value >= 0 ? value : FIRST_HOUR;
     } catch {
       return FIRST_HOUR;
     }

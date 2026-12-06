@@ -29,7 +29,8 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
  * race, the minimap), the touch controls on the touch screens. Near a race's entrance,
  * Enter launches it (back on the island after); Escape goes back to the menu. [ / ] (or
- * Page down / up) move the island's clock by an hour.
+ * Page down / up) move the island's clock by an hour, N
+ * forces the next weather.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,12 +73,17 @@ export class HubPageComponent implements OnDestroy {
   });
   private launching = false;
 
-  /** [ / ] or Page down / up: an hour less / more (to see the light) */
+  /**
+   * [ / ] or Page down / up: an hour less / more (to see the light); N / Shift+N: the
+   * next / previous weather forced everywhere (back to the island's after the last)
+   */
   clockKey(event: KeyboardEvent) {
     if (event.key === "[" || event.key === "PageDown") {
       this.hub.clock.shift(-1);
     } else if (event.key === "]" || event.key === "PageUp") {
       this.hub.clock.shift(1);
+    } else if (event.code === "KeyN") {
+      this.hub.cycleWeather(event.shiftKey ? -1 : 1);
     }
   }
 

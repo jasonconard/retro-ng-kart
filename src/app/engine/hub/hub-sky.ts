@@ -1,7 +1,9 @@
 import {
+  AdditiveBlending,
   BackSide,
   BufferGeometry,
   CircleGeometry,
+  DoubleSide,
   Color,
   Float32BufferAttribute,
   Mesh,
@@ -25,6 +27,23 @@ const SUN_SIZE = 0.035;
 const HALO_SIZE = 0.11;
 const MOON_SIZE = 0.028;
 const MOON = new Color(0.86, 0.89, 0.96);
+const BLOOD_MOON = new Color(0.9, 0.18, 0.12);
+/** The aurora: curtains in the north, their columns, their colors (bottom, top) */
+const AURORA_CURTAINS = 3;
+const AURORA_COLUMNS = 48;
+const AURORA_LOW = new Color(0.25, 1, 0.55);
+const AURORA_HIGH = new Color(0.55, 0.25, 0.9);
+const AURORA_RED_LOW = new Color(1, 0.25, 0.2);
+const AURORA_RED_HIGH = new Color(0.9, 0.2, 0.55);
+
+/** The weather's touches on the sky */
+export interface SkyWeather {
+  /** 0..1 aurora (already scaled by the night), 0..1 red */
+  aurora: number;
+  auroraRed: number;
+  /** 0..1 the moon turned red */
+  bloodMoon: number;
+}
 
 export class HubSky {
   readonly group = new Object3D();
@@ -37,6 +56,10 @@ export class HubSky {
   private readonly stars: Points;
   private readonly color = new Color();
   private readonly glow = new Color();
+  private readonly aurora: Mesh;
+  private readonly auroraPositions: Float32BufferAttribute;
+  private readonly auroraColors: Float32BufferAttribute;
+  private time = 0;
 
   constructor(private readonly radius: number) {
     const geometry = new SphereGeometry(radius, 32, 16);
@@ -137,11 +160,103 @@ export class HubSky {
       })
     );
     this.stars.renderOrder = -3;
-    this.group.add(this.dome, this.stars, this.halo, this.sun, this.moon);
+    // The aurora: vertical strips (bottom and top vertex per column), additive
+    const columns = AURORA_CURTAINS * AURORA_COLUMNS;
+    const auroraGeometry = new BufferGeometry();
+    this.auroraPositions = new Float32BufferAttribute(
+      new Float32Array(columns * 2 * 3),
+      3
+    );
+    this.auroraColors = new Float32BufferAttribute(
+      new Float32Array(columns * 2 * 3),
+      3
+    );
+    auroraGeometry.setAttribute("position", this.auroraPositions);
+    auroraGeometry.setAttribute("color", this.auroraColors);
+    const indices: number[] = [];
+    for (let c = 0; c < AURORA_CURTAINS; c++) {
+      for (let k = 0; k < AURORA_COLUMNS - 1; k++) {
+        const a = (c * AURORA_COLUMNS + k) * 2;
+        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+    auroraGeometry.setIndex(indices);
+    this.aurora = new Mesh(
+      auroraGeometry,
+      new MeshBasicMaterial({
+        vertexColors: true,
+        side: DoubleSide,
+        fog: false,
+        depthWrite: false,
+        transparent: true,
+        blending: AdditiveBlending,
+      })
+    );
+    this.aurora.renderOrder = -3;
+    this.aurora.frustumCulled = false;
+    this.aurora.visible = false;
+    this.group.add(
+      this.dome,
+      this.stars,
+      this.aurora,
+      this.halo,
+      this.sun,
+      this.moon
+    );
+  }
+
+  /** The aurora's curtains, waving (level 0..1) */
+  private updateAurora(level: number, red: number) {
+    this.aurora.visible = level > 0.01;
+    if (!this.aurora.visible) {
+      return;
+    }
+    const t = this.time;
+    const radius = this.radius * 0.9;
+    const positions = this.auroraPositions.array as Float32Array;
+    const colors = this.auroraColors.array as Float32Array;
+    const low = this.color.copy(AURORA_LOW).lerp(AURORA_RED_LOW, red);
+    const high = this.glow.copy(AURORA_HIGH).lerp(AURORA_RED_HIGH, red);
+    for (let c = 0; c < AURORA_CURTAINS; c++) {
+      for (let k = 0; k < AURORA_COLUMNS; k++) {
+        const u = k / (AURORA_COLUMNS - 1);
+        // (across the northern sky, waving)
+        const azimuth =
+          (u - 0.5) * 2.2 +
+          (c - 1) * 0.35 +
+          Math.sin(u * 7 + t * 0.35 + c * 2) * 0.12;
+        const bottom = 0.12 + c * 0.05 + Math.sin(u * 11 + t * 0.6 + c) * 0.03;
+        const top = bottom + 0.22 + Math.sin(u * 5 - t * 0.4 + c * 3) * 0.08;
+        const ripple =
+          (0.55 + 0.45 * Math.sin(u * 17 - t * 1.3 + c * 5)) *
+          Math.sin(Math.PI * u) *
+          level;
+        const index = (c * AURORA_COLUMNS + k) * 6;
+        const x = Math.sin(azimuth);
+        const y = Math.cos(azimuth);
+        const place = (offset: number, elevation: number) => {
+          const flat = Math.cos(elevation);
+          positions[index + offset] = x * flat * radius;
+          positions[index + offset + 1] = y * flat * radius;
+          positions[index + offset + 2] = Math.sin(elevation) * radius;
+        };
+        place(0, bottom);
+        place(3, top);
+        colors[index] = low.r * ripple;
+        colors[index + 1] = low.g * ripple;
+        colors[index + 2] = low.b * ripple;
+        colors[index + 3] = high.r * ripple * 0.15;
+        colors[index + 4] = high.g * ripple * 0.15;
+        colors[index + 5] = high.b * ripple * 0.15;
+      }
+    }
+    this.auroraPositions.needsUpdate = true;
+    this.auroraColors.needsUpdate = true;
   }
 
   /** The sky of the hour around the camera */
-  update(sky: SkyState, camera: Vector3) {
+  update(sky: SkyState, camera: Vector3, dt = 0, weather?: SkyWeather) {
+    this.time += dt;
     this.group.position.copy(camera);
     this.group.updateMatrixWorld();
     // The dome: horizon to top, warmer toward the sun when it is low
@@ -165,6 +280,10 @@ export class HubSky {
     (this.sun.material as MeshBasicMaterial).color.copy(sky.sunDisc);
     (this.halo.material as MeshBasicMaterial).color.copy(sky.sunDisc);
     this.place(this.moon, sky.moonDir, camera, sky.moonVisible);
+    (this.moon.material as MeshBasicMaterial).color
+      .copy(MOON)
+      .lerp(BLOOD_MOON, weather?.bloodMoon ?? 0);
+    this.updateAurora(weather?.aurora ?? 0, weather?.auroraRed ?? 0);
     const stars = this.stars.material as PointsMaterial;
     stars.opacity = sky.stars;
     this.stars.visible = sky.stars > 0.01;
@@ -187,7 +306,13 @@ export class HubSky {
   }
 
   dispose() {
-    for (const child of [this.dome, this.sun, this.halo, this.moon]) {
+    for (const child of [
+      this.dome,
+      this.sun,
+      this.halo,
+      this.moon,
+      this.aurora,
+    ]) {
       child.geometry.dispose();
       (child.material as MeshBasicMaterial).dispose();
     }
