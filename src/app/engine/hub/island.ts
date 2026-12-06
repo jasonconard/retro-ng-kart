@@ -144,6 +144,8 @@ export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
   glowgiant: 4.5,
   glowtall: 2.4,
   glowshroom: 1.4,
+  // (the felled trees: their stump and trunk)
+  log: [12.5, 3],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

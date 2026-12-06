@@ -88,6 +88,24 @@ the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`, sRGB: `glow.png` 
 facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
 day up to x1.15 at night.
 
+## Small things on the ground (`ground_details.py`)
+
+`place_props` calls `place_details` last (its own random numbers, SEED + 2000: the
+other props keep their places): jittered grids per biome (DETAILS: type, spacing,
+keep probability, scales, tints), off the roads (ROAD_CLEAR), water, lava, bridges,
+circuits, sites and `taken` cells, never on a tree's or rock's cell. Four types:
+`pebbles` (stones and gravel: beaches, mountains, volcano, desert, wasteland, and
+RIVER_DETAILS within RIVER_REACH cells of the rivers and lakes), `deadwood` (fallen
+branches, dead leaves, two small brown mushrooms: forests, taiga, swamp, jungle),
+`log` (a felled tree: its stump and trunk, solid [12.5, 3], LOG_CLEAR cells from any
+trunk or other log), `bones` (desert, wasteland, volcano); plus the existing `fern`
+(forests, jungle, swamp). The forests' edges get more (up to x(1 + EDGE_BOOST) within
+~EDGE_REACH cells of another biome), the ferns more by the water. Each prop's 6th
+number picks its tint (DETAIL_TINTS in `hub-props.ts`, multiplying the model's
+colors: grey / sand / basalt / wet / pale stones, brown / autumn / wet / dry wood...);
+the engine draws these four within DETAIL_RANGE (0.45) of the profile's prop range.
+About 6 000 in all.
+
 ## Checking the export (`check_island.py`)
 
     .venv/bin/python tools/hub/check_island.py [island dir] [--json]

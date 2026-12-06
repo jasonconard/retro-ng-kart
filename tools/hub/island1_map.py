@@ -28,6 +28,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
+from ground_details import place_details
 
 SEED = 1987
 CELL = 16
@@ -700,7 +701,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "ruincolumn", "ruinbroken", "ruinfallen", "ruinwall", "ruinpillar",
               "ruinlintel", "obelisk", "ruinsteps", "ruinblock",
               # (the glowing mushroom forest)
-              "glowgiant", "glowtall", "glowshroom", "glowcluster"]
+              "glowgiant", "glowtall", "glowshroom", "glowcluster",
+              # (the small things on the ground, ground_details.py)
+              "pebbles", "deadwood", "log", "bones"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1537,6 +1540,9 @@ def place_props(data, fin):
             for k in np.nonzero(ok)[0]:
                 props.append([PROP_TYPES.index(kind), int(x[k]), int(y[k]),
                               int(scale[k]), int(rot[k])])
+    # The small things on the ground (their own random numbers, last)
+    props += place_details(fin, names, taken, buildings + props, PROP_TYPES, CELL,
+                           sites, SITE_CLEAR, SEED + 2000)
     return buildings + props
 
 

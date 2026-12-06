@@ -161,6 +161,58 @@ const RUIN = "#cfb283";
 const RUIN_LIGHT = "#e3cc9f";
 const RUIN_DARK = "#ae8f62";
 
+/** The small things on the ground: stones, dead wood, bones */
+const PEBBLE = "#9a958c";
+const PEBBLE_LIGHT = "#b4afa5";
+const PEBBLE_DARK = "#7c776f";
+const DEADWOOD = "#7a5c40";
+const DEADWOOD_DARK = "#5c432e";
+const LEAVES = ["#a8743a", "#8f5a2c", "#b98a44", "#7d4f2a"];
+const WOOD_CUT = "#d2ae7a";
+const MOSS = "#5f8a3a";
+const MUSHROOM_STEM = "#e6dcc6";
+const MUSHROOM_CAP = "#9a6a3e";
+const BONE = "#ece6d6";
+const BONE_DARK = "#d4ccb8";
+/**
+ * The small things' colors per instance (a prop's 6th number: its index), multiplying
+ * their model's (linear, 1: as built)
+ */
+const DETAIL_TINTS: Record<
+  string,
+  readonly (readonly [number, number, number])[]
+> = {
+  // (grey, sand, dark basalt, wet river stones, pale)
+  pebbles: [
+    [1, 1, 1],
+    [1.22, 1.1, 0.86],
+    [0.55, 0.5, 0.5],
+    [0.82, 0.88, 0.92],
+    [1.3, 1.28, 1.22],
+  ],
+  // (brown, autumn orange, dark and wet, dry and pale)
+  deadwood: [
+    [1, 1, 1],
+    [1.25, 0.9, 0.6],
+    [0.7, 0.68, 0.62],
+    [1.2, 1.15, 1],
+  ],
+  // (as cut, darker and older, paler)
+  log: [
+    [1, 1, 1],
+    [0.75, 0.72, 0.68],
+    [1.15, 1.1, 1.05],
+  ],
+  // (bleached, sand-stained, ash-grey)
+  bones: [
+    [1, 1, 1],
+    [1, 0.92, 0.78],
+    [0.72, 0.7, 0.68],
+  ],
+};
+/** The small things are drawn within this share of the props' range only */
+const DETAIL_RANGE = 0.45;
+
 /** The models: built at the origin, ground at z 0, scale 1 */
 const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   pine: (b, o) => pine(b, o, false),
@@ -840,7 +892,120 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.box([0, -2.4, 10.5], 3, 0.8, 0.8, 0, "#f2d27a");
     b.pyramid([0, 0, 15], 6, 3, 0, "#3f7a32");
   },
+  // ---- The small things on the ground (tinted per instance: DETAIL_TINTS) ----
+  /** Pebbles and gravel: a few flat stones, smaller bits around them */
+  pebbles: (b) => {
+    for (const [x, y, r, h, color] of [
+      [0, 0, 2.2, 1.1, PEBBLE],
+      [3.4, 1.6, 1.5, 0.8, PEBBLE_LIGHT],
+      [-2.8, 2.2, 1.7, 0.9, PEBBLE_DARK],
+      [1.2, -3, 1.3, 0.7, PEBBLE_LIGHT],
+      [-3.6, -1.8, 1.1, 0.6, PEBBLE],
+      [5.6, -1.4, 0.9, 0.5, PEBBLE_DARK],
+      [-1, 4.6, 0.8, 0.45, PEBBLE],
+    ] as [number, number, number, number, string][]) {
+      b.blob([x, y, 0], r, h, color, 0.22);
+    }
+    // (the gravel: tiny stones, a few faces each)
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      const d = 2.5 + (i % 4) * 1.4;
+      b.pyramid(
+        [Math.cos(a) * d, Math.sin(a) * d, 0],
+        0.7,
+        0.35,
+        a,
+        i % 2 ? PEBBLE_LIGHT : PEBBLE_DARK
+      );
+    }
+  },
+  /** Dead wood: fallen branches and twigs, dead leaves, two small brown mushrooms */
+  deadwood: (b) => {
+    b.prism([-6, -0.5, 0.5], [5, 1, 0.6], 0.55, 0.35, 4, DEADWOOD);
+    b.prism([-1, 0.2, 0.55], [1.5, 3.4, 0.5], 0.3, 0.2, 4, DEADWOOD);
+    b.prism([2.5, 0.7, 0.55], [4.2, -1.6, 0.4], 0.25, 0.15, 3, DEADWOOD);
+    b.prism([-4, 3, 0.4], [1, 5, 0.45], 0.35, 0.2, 4, DEADWOOD_DARK);
+    b.prism([-2, -3.5, 0.35], [2.5, -2.2, 0.35], 0.25, 0.15, 3, DEADWOOD_DARK);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.1 + 0.3;
+      const d = 1.5 + (i % 4) * 1.5;
+      const x = Math.cos(a) * d;
+      const y = Math.sin(a) * d;
+      const z = 0.15 + (i % 3) * 0.08;
+      b.tri(
+        [x - 0.9, y - 0.4, z],
+        [x + 0.9, y - 0.3, z],
+        [x, y + 1, z + 0.1],
+        LEAVES[i % LEAVES.length],
+        true
+      );
+    }
+    smallMushroom(b, -3.5, 1.4, 1.6);
+    smallMushroom(b, -2.6, 2.1, 1.1);
+  },
+  /** A felled tree: its stump, the trunk lying beside it (along x), mushrooms on it */
+  log: (b) => {
+    // The stump: its roots, the cut lighter
+    b.prism([-10, 0.5, -1], [-10, 0.5, 4.5], 3.2, 2.8, 7, BARK, WOOD_CUT);
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.6 + 0.5;
+      b.prism(
+        [-10 + Math.cos(a) * 1.8, 0.5 + Math.sin(a) * 1.8, 1.8],
+        [-10 + Math.cos(a) * 5, 0.5 + Math.sin(a) * 5, -0.6],
+        1,
+        0.4,
+        4,
+        BARK_DARK
+      );
+    }
+    // The trunk, its ends cut, a branch's stub, moss
+    b.prism([-5.5, 0, 2.1], [11.5, 0.4, 1.9], 2.3, 2, 7, BARK);
+    b.prism([-5.5, 0, 2.1], [-5.7, 0, 2.1], 2.3, 2.3, 7, WOOD_CUT);
+    b.prism([11.5, 0.4, 1.9], [11.7, 0.4, 1.9], 2, 2, 7, WOOD_CUT);
+    b.prism([4.5, 0.8, 3], [6.5, 4.5, 4.5], 0.7, 0.4, 4, BARK_DARK);
+    b.blob([-0.5, 0, 3.8], 2.6, 0.9, MOSS);
+    smallMushroom(b, 7.5, -2.2, 1.4);
+    smallMushroom(b, 8.7, -1.9, 1);
+    smallMushroom(b, -8, -2.6, 1.2);
+  },
+  /** Bleached bones in the sand: a skull, a spine and its ribs, a few stones */
+  bones: (b) => {
+    b.blob([4.5, 0.5, 0.9], 1.7, 1.4, BONE, 0.15);
+    b.box([6, 0.5, 0], 1.6, 1.8, 0.8, 0, BONE_DARK);
+    b.prism([-5, 0, 0.5], [3, 0.3, 0.6], 0.45, 0.4, 5, BONE);
+    for (let k = 0; k < 4; k++) {
+      const x = -3.5 + k * 1.7;
+      for (const side of [1, -1]) {
+        b.prism(
+          [x, 0.2 * side, 0.6],
+          [x - 0.6, 2.2 * side, 1.4],
+          0.25,
+          0.2,
+          3,
+          BONE
+        );
+        b.prism(
+          [x - 0.6, 2.2 * side, 1.4],
+          [x - 1.2, 3.4 * side, 0.2],
+          0.2,
+          0.15,
+          3,
+          BONE
+        );
+      }
+    }
+    b.prism([-2, -5, 0.3], [2.6, -4.6, 0.3], 0.35, 0.35, 4, BONE_DARK);
+    b.blob([-6.5, 3, 0], 1.4, 0.8, PEBBLE);
+    b.blob([1.5, 5.2, 0], 1, 0.6, PEBBLE_LIGHT);
+    b.blob([-4.2, -3.4, 0], 0.8, 0.5, PEBBLE_DARK);
+  },
 };
+
+/** A small brown mushroom on the ground (x, y), `h` high */
+function smallMushroom(b: LowPolyBuilder, x: number, y: number, h: number) {
+  b.prism([x, y, 0], [x, y, h], 0.22 * h, 0.18 * h, 4, MUSHROOM_STEM);
+  b.blob([x, y, h], 0.65 * h, 0.35 * h, MUSHROOM_CAP, 0.1);
+}
 
 /**
  * A glowing mushroom: a leaning stem (roots spreading at its foot on the big ones), a
@@ -1436,6 +1601,10 @@ export function propModel(type: string): BufferGeometry | null {
 
 export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
+  /** Per type: the squared distance its props are drawn within */
+  private readonly ranges2: number[];
+  /** Per type: its instances' colors (the small things on the ground) */
+  private readonly tints: ((typeof DETAIL_TINTS)[string] | undefined)[];
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   );
@@ -1483,11 +1652,22 @@ export class HubProps {
         this.swayMaterials.push(material);
       }
       const mesh = new InstancedMesh(geometry, material, MAX_PER_TYPE);
+      if (DETAIL_TINTS[type]) {
+        mesh.instanceColor = new InstancedBufferAttribute(
+          new Float32Array(MAX_PER_TYPE * 3).fill(1),
+          3
+        );
+      }
       mesh.count = 0;
       mesh.frustumCulled = false;
       parent.add(mesh);
       return mesh;
     });
+    this.ranges2 = island.info.propTypes.map((type) => {
+      const r = DETAIL_TINTS[type] ? range * DETAIL_RANGE : range;
+      return r * r;
+    });
+    this.tints = island.info.propTypes.map((type) => DETAIL_TINTS[type]);
   }
 
   /** Places the props around the kart again when it has moved far enough */
@@ -1504,7 +1684,6 @@ export class HubProps {
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
     const range = this.range;
-    const range2 = range * range;
     for (
       let ry = Math.floor((y - range) / size);
       ry <= Math.floor((y + range) / size);
@@ -1524,7 +1703,7 @@ export class HubProps {
           const mesh = this.meshes[prop.type];
           const dx = prop.x - x;
           const dy = prop.y - y;
-          if (!mesh || dx * dx + dy * dy > range2) {
+          if (!mesh || dx * dx + dy * dy > this.ranges2[prop.type]) {
             continue;
           }
           const index = counts[prop.type];
@@ -1552,6 +1731,13 @@ export class HubProps {
               index * 3
             );
           }
+          const tints = this.tints[prop.type];
+          if (tints && mesh.instanceColor) {
+            (mesh.instanceColor.array as Float32Array).set(
+              tints[(prop.hue ?? 0) % tints.length],
+              index * 3
+            );
+          }
         }
       }
     }
@@ -1563,6 +1749,9 @@ export class HubProps {
         const tint = mesh.geometry.getAttribute("hubTint");
         if (tint) {
           tint.needsUpdate = true;
+        }
+        if (mesh.instanceColor) {
+          mesh.instanceColor.needsUpdate = true;
         }
       }
     });
