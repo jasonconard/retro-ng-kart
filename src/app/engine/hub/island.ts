@@ -250,6 +250,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (Cratère's cover: its crates and barrels)
   crate: [5.7, 5.7],
   barrel: 4.2,
+  // (Patinoire Glacier's igloo and snowmen)
+  igloo: 15,
+  snowman: 4.6,
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

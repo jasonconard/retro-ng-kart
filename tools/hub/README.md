@@ -367,7 +367,7 @@ Its ground's texture: `decal_image` writes `circuit-<id>.png` (the circuit's map
 turned, its faces' baked light divided out, the props' blob shadows kept, water and
 lava transparent) and `island.json` `decals` ([{image, x, y, size, fade}] px): the
 engine paints it over the ground, the road ribbons and the far island in its square
-(`hub-decals.ts`, at most 4 with the farms' fields: only those present are compiled
+(`hub-decals.ts`, at most 6 with the farms' fields: only those present are compiled
 into the ground's shader, each a square test and a texture read inside it), fading over
 `fade` px at its sides.
 
@@ -385,6 +385,27 @@ into the ground's shader, each a square test and a texture read inside it), fadi
   (two hub types added at the end of PROP_TYPES), banners as torches; its cliffs and
   items are left out. The module needs `build()` and, when its map's light isn't
   faceted, `baked_light(t)` (tools/crater_arena_map.py); maps without water/lava work.
+- Patinoire Glacier (`ice-arena`, an arena): x0 18576, y0 6064, 2 turns, biome snow;
+  start (19026, 6325) px, north-east of the rink's middle (18960, 6448), at the foot of
+  the snowy mountains south of their frozen lake (the river east of it is kept out of
+  the apron). Its spur road `[ICE_GATE, ICE_JUNCTION]` (last in ROADS) starts in the
+  snow 310 px north of the middle (past the gap in the boards: no ribbon on the ice;
+  more than 12 cells from the start, so the road's profile isn't raised to the site's
+  pre-stamp plateau, the "cone" of finalize) and climbs through a gate in the glacier's
+  walls to the mountain road's end (0.665, 0.277: the old site, now `ICE_JUNCTION`, so
+  that road's waypoints don't change). `rim` 380 px, `apron` 360 px. Its props: pines
+  as `snowpine`, snowy boulders and ice blocks as `boulder` (pale: hue 1 for all of
+  them, `tint_all`), crystals as `spire`, the chalet as `cottage`, banners as torches,
+  the boards as `fence` sections (`FENCE_TYPES`), and two new hub types, `igloo` and
+  `snowman`, built in hub-props.ts from the arena's own builders (world/props/ice.ts,
+  their rotation turned by `FACING_TYPES`); its walls, string lights and goals are left
+  out. Jungle Volcanique and Cratère come out identical (heights, flags, biomes, props
+  and decals compared).
+
+Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
+circuits, 2 fields' groups). The ground's shaders read 2 other textures
+(`uHubGroundNoise`, `uGlowMap`), so at most 8 texture units (16 on every WebGL 2
+device).
 
 ## Runtime data (`--export`)
 

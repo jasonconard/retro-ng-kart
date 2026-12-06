@@ -11,7 +11,8 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import { LowPolyBuilder, Vec } from "../world/lowpoly";
+import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
+import { ICE_PROPS } from "../world/props/ice";
 import { Island, NO_BIOME } from "./island";
 import { litByHub } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
@@ -1364,7 +1365,25 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   },
   /** A red oil barrel (the circuits' own) */
   barrel: (b) => b.add({ type: "barrel", x: 0, y: 0 }),
+  // ---- Patinoire Glacier's (circuits.py: the arena's own models, at their size) ----
+  /** An igloo of snow blocks, its tunnel and door at its front */
+  igloo: (b, o) => arenaModel(b, o, ICE_PROPS["ice-igloo"], "ice-igloo"),
+  /** A snowman: a carrot nose at its front, a hat, a red scarf */
+  snowman: (b, o) => arenaModel(b, o, ICE_PROPS["ice-snowman"], "ice-snowman"),
 };
+
+/**
+ * An arena's own model (world/props/), its front (the way it faces: the builder's
+ * rotation) at the hub models' +y
+ */
+function arenaModel(
+  b: LowPolyBuilder,
+  o: Vec,
+  build: PropBuilder,
+  type: string
+) {
+  build(b, o, 1, -Math.PI / 2, { type, x: 0, y: 0 });
+}
 
 /**
  * A pointed arch's opening, flat on a wall: `at` maps the wall's (along, z) to the
