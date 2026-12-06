@@ -109,6 +109,9 @@ export class RacerService {
   private geometries = new Map<number, Map<Vector2, PlaneGeometry>>();
   /** Karts' hitboxes by sprite sheet */
   private hitboxes = new Map<string, Hitbox>();
+  /** Moving obstacles (a crusher down): the kart can't go there, set by the game */
+  public obstacle: ((racer: Racer, x: number, y: number) => boolean) | null =
+    null;
 
   public getGround(x: number, y: number): number {
     return this.circuitService.getGroundValue(x, y);
@@ -120,6 +123,9 @@ export class RacerService {
    */
   public blocked(racer: Racer, x: number, y: number): boolean {
     if (this.getGround(x, y) <= WALL && !this.circuitService.isWater(x, y)) {
+      return true;
+    }
+    if (this.obstacle?.(racer, x, y)) {
       return true;
     }
     return this.isLedge(racer, x, y);

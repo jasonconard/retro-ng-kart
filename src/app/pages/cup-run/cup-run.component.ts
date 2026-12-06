@@ -80,6 +80,8 @@ export class CupRunComponent implements OnDestroy {
     ...RACE_RULES,
     mode: GameMode.cup,
     difficulty: this.state.difficulty().value,
+    // (the circuit's own number of laps: fewer on the long ones)
+    laps: this.race()?.laps ?? RACE_RULES.laps,
     opponents: OPPONENTS,
     opponentIds: this.opponentIds,
   }));

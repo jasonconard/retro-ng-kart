@@ -100,7 +100,8 @@ export class LowPolyBuilder {
   private random: () => number;
 
   constructor(
-    private readonly heightAt: (x: number, y: number) => number,
+    /** Height of the ground (the physics' relief) at a map position */
+    readonly heightAt: (x: number, y: number) => number,
     seed = 1
   ) {
     this.random = LowPolyBuilder.seeded(seed);

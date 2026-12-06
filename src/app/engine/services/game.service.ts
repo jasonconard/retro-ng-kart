@@ -31,6 +31,7 @@ import {
 import { forkJoin, Observable } from "rxjs";
 import { map, switchMap } from "rxjs/operators";
 import { CircuitService } from "./circuit.service";
+import { Circuit } from "../models/circuit";
 import { RacerService } from "./racer.service";
 import { ItemService } from "./item.service";
 import { ControlsService } from "./controls.service";
@@ -72,7 +73,7 @@ import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
 import { AudioService } from "./audio.service";
 import { SoundKey } from "../models/sound";
 import { FALL_SINK_TIME } from "../models/racer";
-import { Rain } from "../world/rain";
+import { Rain, RAIN_STYLE } from "../world/rain";
 import { Splashes } from "../world/splash";
 import { Glows } from "../world/glows";
 import {
@@ -87,6 +88,10 @@ import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
 import { PowerHost, Powers } from "../world/powers";
 import { buildLowPoly } from "../world/lowpoly";
 import { Volcano } from "../world/volcano";
+import { Generator } from "../world/generator";
+import { ShipLights } from "../world/ship-lights";
+import { Traps } from "../traps/traps";
+import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { POWERS, POWER_IDS, PowerId } from "../models/power";
 import { Point } from "../models/point";
@@ -376,6 +381,9 @@ export class GameService {
   private splashes: Splashes | null = null;
   private glows: Glows | null = null;
   private volcano: Volcano | null = null;
+  private generator: Generator | null = null;
+  private shipLights: ShipLights | null = null;
+  private traps: Traps | null = null;
   private magnets: Magnets | null = null;
   /** The karts in play (a battle takes the ones knocked out off it) */
   private active: Racer[] = [];
@@ -509,7 +517,9 @@ export class GameService {
               weather.density * (rainLevel === "light" ? LIGHT_RAIN : 1),
               (x, y) =>
                 // (world y = -map y)
-                this.circuitService.heightAt(x, -y)
+                this.circuitService.heightAt(x, -y),
+              RAIN_STYLE,
+              (x, y) => GameService.sheltered(race.circuit, x, -y)
             )
           : null;
       this.splashes = race.circuit.water ? new Splashes(this.scene) : null;
@@ -618,6 +628,32 @@ export class GameService {
               heightAt,
               hit: (racer, now) => this.hitKart(racer, now),
             })
+          : null;
+        this.traps = circuit.traps?.length
+          ? new Traps(scene, circuit.traps, {
+              heightAt,
+              isWall: (x, y) =>
+                this.racerService.getGround(x, y) <= WALL &&
+                !this.circuitService.isWater(x, y),
+              hit: (racer, now) => this.hitKart(racer, now),
+              hopHeight: (racer, now) =>
+                this.racerService.getJumpHeight(racer, now),
+              active: (racer) => !this.carries.has(racer),
+              sound: (kind, volume) =>
+                this.audioService.synth((ctx, out) =>
+                  playTrapSound(ctx, out, kind, volume)
+                ),
+            })
+          : null;
+        const traps = this.traps;
+        this.racerService.obstacle = traps
+          ? (racer, x, y) => traps.blocks(racer, x, y)
+          : null;
+        this.generator = circuit.generator
+          ? new Generator(scene, circuit.generator)
+          : null;
+        this.shipLights = circuit.models
+          ? ShipLights.build(scene, circuit.models, heightAt)
           : null;
       }),
       switchMap(() => this.loadDecorAndKarts())
@@ -890,7 +926,7 @@ export class GameService {
       if (racer.ai) {
         const actions = spinning
           ? GameService.SPIN_ACTIONS
-          : this.poisonAi(racer, this.aiActions(racer, now), now);
+          : this.poisonAi(racer, this.trapAi(racer, now), now);
         this.applyActions(racer, actions);
         this.powers?.updateAi(racer, now);
       } else {
@@ -912,6 +948,7 @@ export class GameService {
     this.collideKarts();
     this.powers?.update(now);
     this.volcano?.tick(now, race.racers, race.player);
+    this.traps?.tick(now, now - this.startTime, race.racers, race.player);
     this.updateSlipstream();
     this.updateItems();
     this.updateChallenge(now);
@@ -1892,6 +1929,12 @@ export class GameService {
     this.powerHeld = pressed;
   }
 
+  /** An AI's driving, careful before the traps (waits for a laser to stop...) */
+  private trapAi(racer: Racer, now: number): Actions {
+    const actions = this.aiActions(racer, now);
+    return this.traps ? this.traps.aiActions(racer, actions) : actions;
+  }
+
   /** A poisoned AI can't see well: it zigzags */
   private poisonAi(racer: Racer, actions: Actions, now: number): Actions {
     if (racer.poisonUntil <= now) {
@@ -1932,18 +1975,18 @@ export class GameService {
     }
   }
 
-  /** Hit by the circuit (a lava bomb): spins out, unless protected */
-  private hitKart(racer: Racer, now: number) {
+  /** Hit by the circuit (a lava bomb, a trap): spins out, unless protected; true: hit */
+  private hitKart(racer: Racer, now: number): boolean {
     if (this.powers) {
-      this.powers.hit(racer, now, VOLCANO_SPIN);
-      return;
+      return this.powers.hit(racer, now, VOLCANO_SPIN);
     }
     if (racer.fallStart >= 0 || racer.safeUntil > now) {
-      return;
+      return false;
     }
     racer.spinUntil = now + VOLCANO_SPIN;
     racer.safeUntil = racer.spinUntil + VOLCANO_SAFE;
     racer.accelerationLevel *= VOLCANO_HIT_SPEED;
+    return true;
   }
 
   /** What the objects need from the game */
@@ -2362,6 +2405,9 @@ export class GameService {
     this.challengeObjects?.update(now, this.race.player.design?.obj.position);
     this.powers?.render(now);
     this.volcano?.render(now);
+    this.generator?.render(now);
+    this.shipLights?.render(now);
+    this.traps?.render(now, now - this.startTime, this.race.racers);
     this.glows?.update(this.camera.quaternion, now);
     this.updateBlackout(now);
     this.renderWeather(delta, cameraRotation);
@@ -2451,6 +2497,15 @@ export class GameService {
   }
 
   /** Safe after a hit: the kart blinks (hidden one frame out of two, every 80 ms) */
+  /** Under one of the circuit's roofs (map pixels): no rain */
+  private static sheltered(circuit: Circuit, x: number, y: number): boolean {
+    return (
+      circuit.shelters?.some(
+        ([sx, sy, w, h]) => x >= sx && x <= sx + w && y >= sy && y <= sy + h
+      ) ?? false
+    );
+  }
+
   private static blinkOff(racer: Racer, now: number): boolean {
     return racer.safeUntil > now && Math.floor(now / 80) % 2 === 0;
   }
@@ -2525,9 +2580,10 @@ export class GameService {
       this.circuitService.heightAt(camera.position.x, -camera.position.y) +
         CAMERA_GROUND_CLEARANCE
     );
-    // A volcano's rumble, a lava bomb landing close: the view shakes
+    // A volcano's rumble, a lava bomb landing or a crusher slamming close: the view shakes
     const shake = this.settings.value.cameraShake
-      ? (this.volcano?.shake(now, x, y) ?? 0)
+      ? (this.volcano?.shake(now, x, y) ?? 0) +
+        (this.traps?.shake(now, x, y) ?? 0)
       : 0;
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake;
@@ -2634,6 +2690,13 @@ export class GameService {
 
     this.volcano?.dispose();
     this.volcano = null;
+    this.generator?.dispose();
+    this.generator = null;
+    this.shipLights?.dispose();
+    this.shipLights = null;
+    this.traps?.dispose();
+    this.traps = null;
+    this.racerService.obstacle = null;
     this.hearts?.dispose();
     this.hearts = null;
     this.arenaMode?.dispose();

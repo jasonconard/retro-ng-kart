@@ -1,0 +1,1085 @@
+import {
+  AdditiveBlending,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  CircleGeometry,
+  Color,
+  DynamicDrawUsage,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  NearestFilter,
+  Object3D,
+  PlaneGeometry,
+  RingGeometry,
+  Scene,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Actions } from "../ai/ai-driver";
+import { MoveAction, Racer } from "../models/racer";
+import { Puffs } from "../arena/fx";
+import { LowPolyBuilder } from "../world/lowpoly";
+import {
+  ArcTrap,
+  ARC_WARN,
+  BLOCK_HEIGHT,
+  CircuitTrap,
+  clearsBeam,
+  crusherState,
+  CrusherStage,
+  CrusherTrap,
+  CRUSHER_TOP,
+  dangerDuring,
+  exitPoints,
+  firingState,
+  inRect,
+  KART_TOP,
+  laserBeams,
+  laserState,
+  LaserTrap,
+  LASER_REACH,
+  Point2,
+  rayCircle,
+  rayRect,
+  raySegment,
+  SQUASH_HEIGHT,
+  touchesBeam,
+} from "./trap";
+import { TrapSound } from "./trap-sounds";
+
+/** What the traps need from the game */
+export interface TrapHost {
+  heightAt(x: number, y: number): number;
+  isWall(x: number, y: number): boolean;
+  /** Spins the kart out, unless protected (safe after a hit, shield): true if hit */
+  hit(racer: Racer, now: number): boolean;
+  /** The jump (hop) height of the kart now, 0: on the ground */
+  hopHeight(racer: Racer, now: number): number;
+  /** The kart can be hit (in play, not carried by a magnet...) */
+  active(racer: Racer): boolean;
+  sound(kind: TrapSound, volume: number): void;
+}
+
+/** A kart's half size against the crushers (map pixels) */
+const KART_MARGIN = 4;
+/** Sounds are heard this close to the player (map pixels) */
+const HEAR_RANGE = 300;
+/** A slam shakes the view this close (map pixels), this long (ms) */
+const SHAKE_RANGE = 220;
+const SHAKE_TIME = 380;
+const SHAKE_POWER = 1.6;
+/** A squashed kart stays flat this long (ms), then pops back */
+const SQUASH_TIME = 650;
+const SQUASH_POP = 250;
+const SQUASH_SCALE = 0.3;
+/** The AIs look this far ahead for traps (map pixels) */
+const AI_LOOK = 120;
+/** The AIs reckon on at least this speed (map pixels per tick) */
+const AI_MIN_SPEED = 1.4;
+/** Margins of the AIs' timing (ms) before / after crossing */
+const AI_EARLY = 120;
+const AI_LATE = 160;
+/** Closer than this (plus per speed unit), an AI brakes hard (map pixels) */
+const AI_BRAKE = 20;
+const AI_BRAKE_PER_SPEED = 8;
+/** An AI waits this long at most, then goes on regardless this long (ms) */
+const AI_MAX_WAIT = 2500;
+const AI_BRAVE = 1500;
+const TICK_MS = 1000 / 60;
+/** A beam's flash when it starts firing (ms) */
+const LASER_FLASH = 90;
+const ARC_BOLTS = 7;
+const ARC_BOLT_POINTS = 6;
+const ARC_REFRESH = 55;
+/** Above the plate this high, a kart is not shocked */
+const ARC_CLEAR = 2.5;
+
+interface Runner {
+  tick(now: number, t: number, racers: Racer[], player: Racer): void;
+  render(now: number, t: number): void;
+  /** The kart can't go from where it is to (x, y) */
+  blocks?(racer: Racer, x: number, y: number, t: number): boolean;
+  /**
+   * Along the ray from o (unit d), a kart going at v (map pixels per ms): the distance
+   * of a danger on its way at the time it gets there, null: none
+   */
+  threat(o: Point2, d: Point2, v: number, t: number): number | null;
+  dispose(): void;
+}
+
+/** Shared by the traps: puffs, shakes, sounds, squashed karts */
+interface TrapFx {
+  host: TrapHost;
+  scene: Scene;
+  puffs: Puffs;
+  impact(now: number, x: number, y: number, power: number): void;
+  squash(racer: Racer, now: number): void;
+  /** A sound heard from (x, y), fainter far from the player */
+  soundAt(kind: TrapSound, x: number, y: number, player: Racer): void;
+}
+
+/**
+ * The traps of a circuit (lasers across the corridors, crushers dropping from the
+ * ceiling, electric plates): their timing from the race clock, hits on the karts,
+ * walls while a crusher is down, the AIs' caution, low-poly visuals.
+ */
+export class Traps implements TrapFx {
+  readonly puffs: Puffs;
+  private readonly runners: Runner[] = [];
+  private readonly impacts: {
+    at: number;
+    x: number;
+    y: number;
+    power: number;
+  }[] = [];
+  private readonly squashed = new Map<Racer, number>();
+  /** Each AI waiting before a trap: since when (race time); it goes on regardless until */
+  private readonly waiting = new Map<Racer, number>();
+  private readonly braveUntil = new Map<Racer, number>();
+  /** Race time of the last tick */
+  private time = 0;
+
+  constructor(
+    readonly scene: Scene,
+    traps: CircuitTrap[],
+    readonly host: TrapHost
+  ) {
+    this.puffs = new Puffs(scene);
+    for (const trap of traps) {
+      switch (trap.type) {
+        case "laser": {
+          this.runners.push(new Laser(trap, this));
+          break;
+        }
+        case "crusher": {
+          this.runners.push(new Crusher(trap, this));
+          break;
+        }
+        case "arc": {
+          this.runners.push(new Arc(trap, this));
+          break;
+        }
+      }
+    }
+  }
+
+  /** Physics step (`now`: the game's clock, `t`: the race time) */
+  tick(now: number, t: number, racers: Racer[], player: Racer) {
+    this.time = t;
+    const active = racers.filter(
+      (racer) =>
+        racer.outAt < 0 && racer.fallStart < 0 && this.host.active(racer)
+    );
+    for (const runner of this.runners) {
+      runner.tick(now, t, active, player);
+    }
+  }
+
+  /** Every frame, after the karts are placed (a squashed kart is drawn flat) */
+  render(now: number, t: number, racers: Racer[]) {
+    for (const runner of this.runners) {
+      runner.render(now, t);
+    }
+    this.puffs.render(now);
+    for (const racer of racers) {
+      const obj = racer.design?.obj;
+      const at = this.squashed.get(racer);
+      if (!obj || at === undefined) {
+        continue;
+      }
+      const age = now - at;
+      let scale = SQUASH_SCALE;
+      if (age > SQUASH_TIME + SQUASH_POP) {
+        this.squashed.delete(racer);
+        scale = 1;
+      } else if (age > SQUASH_TIME) {
+        // (pops back, a bit over)
+        const p = (age - SQUASH_TIME) / SQUASH_POP;
+        scale =
+          SQUASH_SCALE + (1 - SQUASH_SCALE) * p + Math.sin(p * Math.PI) * 0.25;
+      }
+      obj.scale.z = scale;
+      obj.position.z -= racer.zBeforeJump * (1 - scale);
+    }
+  }
+
+  /** The kart can't go there: a crusher down (karts bump off it as off a wall) */
+  blocks(racer: Racer, x: number, y: number): boolean {
+    for (const runner of this.runners) {
+      if (runner.blocks?.(racer, x, y, this.time)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * An AI's driving with the traps: it lifts off (or brakes) before a trap that will
+   * be firing (or down) when it gets there, and waits
+   */
+  aiActions(racer: Racer, actions: Actions): Actions {
+    const t = this.time;
+    if (
+      !racer.ai ||
+      racer.ai.recoverTicks > 0 ||
+      (this.braveUntil.get(racer) ?? -Infinity) > t
+    ) {
+      return actions;
+    }
+    const angle = racer.angle;
+    const d: Point2 = [Math.sin(angle), Math.cos(angle)];
+    const o: Point2 = [racer.x, racer.y];
+    const v = Math.max(racer.speed, AI_MIN_SPEED) / TICK_MS;
+    let nearest = Infinity;
+    for (const runner of this.runners) {
+      const distance = runner.threat(o, d, v, t);
+      if (distance !== null && distance < nearest) {
+        nearest = distance;
+      }
+    }
+    if (nearest === Infinity) {
+      this.waiting.delete(racer);
+      return actions;
+    }
+    // Waited too long (traps out of step): goes for it
+    const since = this.waiting.get(racer) ?? t;
+    this.waiting.set(racer, since);
+    if (t - since > AI_MAX_WAIT) {
+      this.waiting.delete(racer);
+      this.braveUntil.set(racer, t + AI_BRAVE);
+      return actions;
+    }
+    // (waiting: not stuck against a wall)
+    racer.ai.stuckTicks = 0;
+    const hard =
+      nearest < AI_BRAKE + racer.speed * AI_BRAKE_PER_SPEED &&
+      racer.speed > 0.4;
+    return {
+      ...actions,
+      [MoveAction.go_forward]: false,
+      [MoveAction.go_backward]: hard,
+      [MoveAction.no_move]: !hard,
+    };
+  }
+
+  /** Camera shake (world units): a crusher slamming close */
+  shake(now: number, x: number, y: number): number {
+    let amount = 0;
+    for (let i = this.impacts.length - 1; i >= 0; i--) {
+      const impact = this.impacts[i];
+      const since = now - impact.at;
+      if (since > SHAKE_TIME) {
+        this.impacts.splice(i, 1);
+        continue;
+      }
+      const near = Math.max(
+        0,
+        1 - Math.hypot(impact.x - x, impact.y - y) / SHAKE_RANGE
+      );
+      amount += impact.power * near * (1 - since / SHAKE_TIME);
+    }
+    return amount;
+  }
+
+  dispose() {
+    for (const runner of this.runners) {
+      runner.dispose();
+    }
+    for (const racer of this.squashed.keys()) {
+      racer.design?.obj?.scale.set(1, 1, 1);
+    }
+    this.squashed.clear();
+    this.puffs.dispose();
+  }
+
+  // ---- TrapFx ----
+
+  impact(now: number, x: number, y: number, power: number) {
+    this.impacts.push({ at: now, x, y, power });
+  }
+
+  squash(racer: Racer, now: number) {
+    this.squashed.set(racer, now);
+  }
+
+  soundAt(kind: TrapSound, x: number, y: number, player: Racer) {
+    const distance = Math.hypot(player.x - x, player.y - y);
+    if (distance < HEAR_RANGE) {
+      this.host.sound(kind, 1 - distance / HEAR_RANGE);
+    }
+  }
+}
+
+// ---- Helpers ----
+
+/** Height of the kart above the floor (in the air, hopping) */
+function liftOf(racer: Racer, host: TrapHost, now: number): number {
+  const ground = host.heightAt(racer.x, racer.y);
+  const h = Number.isNaN(racer.h) ? ground : racer.h;
+  return Math.max(0, h - ground) + host.hopHeight(racer, now);
+}
+
+/** A box geometry of one color (vertex colors), moved by (x, y, z) */
+function colorBox(
+  sx: number,
+  sy: number,
+  sz: number,
+  color: Color,
+  x = 0,
+  y = 0,
+  z = 0
+): BufferGeometry {
+  return colored(new BoxGeometry(sx, sy, sz).translate(x, y, z), color);
+}
+
+function colored(geometry: BufferGeometry, color: Color): BufferGeometry {
+  const count = geometry.getAttribute("position").count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    colors.set([color.r, color.g, color.b], i * 3);
+  }
+  geometry.setAttribute("color", new BufferAttribute(colors, 3));
+  return geometry;
+}
+
+function merge(geometries: BufferGeometry[]): BufferGeometry {
+  const merged = mergeGeometries(geometries) ?? new BufferGeometry();
+  for (const geometry of geometries) {
+    geometry.dispose();
+  }
+  return merged;
+}
+
+function glowMaterial(opacity = 1): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+}
+
+function disposeTree(scene: Scene, root: Object3D) {
+  scene.remove(root);
+  root.traverse((object) => {
+    if (object instanceof Mesh || object instanceof LineSegments) {
+      object.geometry.dispose();
+      const material = object.material as MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+    }
+  });
+}
+
+// ---- Laser ----
+
+interface Beam {
+  a: Point2;
+  b: Point2;
+  z: number;
+  mesh: Mesh;
+  material: MeshBasicMaterial;
+  firing: boolean;
+  firedAt: number;
+}
+
+/**
+ * Beams across a corridor between two posts: their lenses blink before firing (a faint
+ * aiming line shows where), then a bright flickering bar hits the karts crossing it
+ */
+class Laser implements Runner {
+  private readonly root = new Group();
+  private readonly beams: Beam[] = [];
+  private readonly lensMaterial: MeshBasicMaterial;
+  private readonly color: Color;
+  private beeps = -1;
+
+  constructor(
+    private readonly trap: LaserTrap,
+    private readonly fx: TrapFx
+  ) {
+    const host = fx.host;
+    this.color = new Color(trap.color ?? "#39ff7a");
+    const specs = laserBeams(trap);
+    const topZ = Math.max(...specs.map((spec) => spec.z));
+    const white = new Color(1, 1, 1);
+
+    // The posts out of the walls: a lens per beam and a glowing rail on their inner
+    // face (they blink before firing)
+    const posts = new LowPolyBuilder(() => 0, 11);
+    const lenses: BufferGeometry[] = [];
+    const angle = Math.atan2(-(trap.b[1] - trap.a[1]), trap.b[0] - trap.a[0]);
+    const postHeight = Math.max(topZ + 4, 14);
+    const rail = new Color(0.55, 0.55, 0.55);
+    const done = new Set<string>();
+    for (const spec of specs) {
+      for (const [end, other] of [
+        [spec.a, spec.b],
+        [spec.b, spec.a],
+      ]) {
+        const length = Math.hypot(other[0] - end[0], other[1] - end[1]) || 1;
+        const ux = (other[0] - end[0]) / length;
+        const uy = (other[1] - end[1]) / length;
+        const floor = host.heightAt(end[0], end[1]);
+        const at = (d: number): [number, number] => [
+          end[0] + ux * d,
+          -(end[1] + uy * d),
+        ];
+        lenses.push(colorBox(2.4, 2.4, 2.4, white, ...at(4.6), floor + spec.z));
+        const key = `${end[0]},${end[1]}`;
+        if (done.has(key)) {
+          continue;
+        }
+        done.add(key);
+        posts.box([...at(1.5), floor], 6, 7, postHeight, angle, "#5a6470");
+        posts.box(
+          [...at(1.5), floor + postHeight],
+          7,
+          8,
+          1.5,
+          angle,
+          "#3a424b"
+        );
+        lenses.push(
+          colorBox(
+            1,
+            1,
+            postHeight - 1,
+            rail,
+            ...at(4.4),
+            floor + postHeight / 2
+          )
+        );
+      }
+    }
+    const postMesh = posts.mesh();
+    if (postMesh) {
+      this.root.add(postMesh);
+    }
+    this.lensMaterial = new MeshBasicMaterial({ vertexColors: true });
+    this.root.add(new Mesh(merge(lenses), this.lensMaterial));
+
+    // A beam: a white core in a colored glow, a glow on the floor under the lowest
+    const core = this.color.clone().lerp(white, 0.7);
+    const glow = this.color.clone().multiplyScalar(0.55);
+    const floorGlow = this.color.clone().multiplyScalar(0.3);
+    specs.forEach((spec, i) => {
+      const [ax, ay] = spec.a;
+      const [bx, by] = spec.b;
+      const length = Math.hypot(bx - ax, by - ay);
+      const parts = [
+        colorBox(length, 0.7, 0.7, core, length / 2),
+        colorBox(length, 2.2, 2.2, glow, length / 2),
+      ];
+      if (i === 0 || (trap.spacing ?? 0) > 0) {
+        parts.push(
+          colored(
+            new PlaneGeometry(length, 6)
+              .toNonIndexed()
+              .translate(length / 2, 0, 0.3 - spec.z),
+            floorGlow
+          )
+        );
+      }
+      // (all of one kind: indexed or not)
+      const geometry = merge(
+        parts.map((part) => (part.index ? part.toNonIndexed() : part))
+      );
+      const material = glowMaterial(0);
+      const mesh = new Mesh(geometry, material);
+      const floor = host.heightAt(ax, ay);
+      mesh.position.set(ax, -ay, floor + spec.z);
+      mesh.rotation.z = Math.atan2(-(by - ay), bx - ax);
+      mesh.visible = false;
+      this.root.add(mesh);
+      this.beams.push({
+        a: spec.a,
+        b: spec.b,
+        z: spec.z,
+        mesh,
+        material,
+        firing: false,
+        firedAt: -Infinity,
+      });
+    });
+    fx.scene.add(this.root);
+  }
+
+  tick(now: number, t: number, racers: Racer[], player: Racer) {
+    const host = this.fx.host;
+    let warning = 0;
+    this.beams.forEach((beam, i) => {
+      const state = laserState(this.trap, t, i);
+      warning = Math.max(warning, state.warning);
+      if (!state.firing) {
+        return;
+      }
+      for (const racer of racers) {
+        if (
+          touchesBeam(
+            [racer.prevX, racer.prevY],
+            [racer.x, racer.y],
+            beam.a,
+            beam.b
+          ) &&
+          !clearsBeam(beam.z, liftOf(racer, host, now), racer.jumpStart >= 0) &&
+          host.hit(racer, now)
+        ) {
+          this.sparks(now, racer, beam.z);
+          this.fx.soundAt("zap", racer.x, racer.y, player);
+        }
+      }
+    });
+    // Beeps while warning
+    const beep = warning > 0 ? Math.floor(warning * 3) : -1;
+    if (beep !== this.beeps && beep >= 0) {
+      const [mx, my] = this.middle();
+      this.fx.soundAt("charge", mx, my, player);
+    }
+    this.beeps = beep;
+  }
+
+  render(now: number, t: number) {
+    let lens = 0.3;
+    this.beams.forEach((beam, i) => {
+      const state = laserState(this.trap, t, i);
+      if (state.firing && !beam.firing) {
+        beam.firedAt = now;
+      }
+      beam.firing = state.firing;
+      const mesh = beam.mesh;
+      if (state.firing) {
+        const flash = now - beam.firedAt < LASER_FLASH ? 1.7 : 1;
+        const flicker = 0.85 + Math.random() * 0.3;
+        mesh.visible = true;
+        mesh.scale.set(1, flicker * flash, flicker * flash);
+        beam.material.opacity = 0.75 + Math.random() * 0.25;
+        lens = 1;
+      } else if (state.warning > 0) {
+        // (a faint aiming line, blinking faster as it comes)
+        const blink = Math.sin(now / (25 + 60 * (1 - state.warning))) > 0;
+        mesh.visible = true;
+        mesh.scale.set(1, 0.22, 0.22);
+        beam.material.opacity = (blink ? 0.35 : 0.12) * (0.4 + state.warning);
+        lens = Math.max(lens, blink ? 1 : 0.3);
+      } else {
+        mesh.visible = false;
+      }
+    });
+    this.lensMaterial.color.copy(this.color).multiplyScalar(lens);
+  }
+
+  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+    let nearest: number | null = null;
+    this.beams.forEach((beam, i) => {
+      if (beam.z > KART_TOP) {
+        return;
+      }
+      const distance = raySegment(o, d, beam.a, beam.b);
+      // (too far, or on it already: go on)
+      if (
+        distance === null ||
+        distance > AI_LOOK ||
+        distance < LASER_REACH + 2
+      ) {
+        return;
+      }
+      const enter = t + (distance - LASER_REACH) / v - AI_EARLY;
+      const exit = t + (distance + LASER_REACH) / v + AI_LATE;
+      if (
+        dangerDuring(
+          (at) => laserState(this.trap, at, i).firing,
+          enter,
+          exit
+        ) &&
+        (nearest === null || distance < nearest)
+      ) {
+        nearest = distance;
+      }
+    });
+    return nearest;
+  }
+
+  dispose() {
+    disposeTree(this.fx.scene, this.root);
+  }
+
+  private middle(): Point2 {
+    const { a, b } = this.trap;
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  }
+
+  /** Sparks where the beam hit the kart */
+  private sparks(now: number, racer: Racer, z: number) {
+    const ground = this.fx.host.heightAt(racer.x, racer.y);
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.02 + Math.random() * 0.03;
+      this.fx.puffs.puff(
+        now,
+        "fire",
+        [racer.x, -racer.y, ground + z],
+        [Math.cos(a) * s, Math.sin(a) * s, 0.02 + Math.random() * 0.03],
+        0.35 + Math.random() * 0.35,
+        -0.0002,
+        500
+      );
+    }
+  }
+}
+
+// ---- Crusher ----
+
+/**
+ * A press dropping from the ceiling: its marking on the floor (hazard stripes) and
+ * its lights flash red before it slams; down, the karts bump off it; then it rises
+ */
+class Crusher implements Runner {
+  private readonly root = new Group();
+  private readonly head = new Group();
+  private readonly lightMaterial: MeshBasicMaterial;
+  private readonly marking: Mesh;
+  private readonly markingMaterial: MeshBasicMaterial;
+  private readonly shadow: Mesh;
+  private readonly shadowMaterial: MeshBasicMaterial;
+  private readonly floor: number;
+  private stage: CrusherStage | null = null;
+
+  constructor(
+    private readonly trap: CrusherTrap,
+    private readonly fx: TrapFx
+  ) {
+    const { x, y, width, depth } = trap;
+    this.floor = fx.host.heightAt(x, y);
+    const metal = trap.color ?? "#4a525c";
+
+    // The head: a heavy plate, hazard stripes round its bottom and under it, its shaft
+    const builder = new LowPolyBuilder(() => 0, 23);
+    const thickness = 7;
+    builder.box([0, 0, 1.6], width, depth, thickness, 0, metal);
+    const shaft = Math.min(width, depth) * 0.32;
+    builder.box([0, 0, thickness + 1.6], shaft + 4, shaft + 4, 2, 0, "#30363d");
+    builder.box([0, 0, thickness + 3.6], shaft, shaft, 46, 0, "#2a2f35");
+    const stripe = 4;
+    const band = (
+      from: [number, number],
+      to: [number, number],
+      sx: number,
+      sy: number
+    ) => {
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const count = Math.max(1, Math.round(length / stripe));
+      for (let i = 0; i < count; i++) {
+        const p = (i + 0.5) / count;
+        builder.box(
+          [from[0] + (to[0] - from[0]) * p, from[1] + (to[1] - from[1]) * p, 0],
+          sx || length / count,
+          sy || length / count,
+          1.6,
+          0,
+          i % 2 === 0 ? "#e8c020" : "#1a1a1a"
+        );
+      }
+    };
+    const w = width / 2;
+    const h = depth / 2;
+    band([-w, -h], [w, -h], 0, 1.2);
+    band([-w, h], [w, h], 0, 1.2);
+    band([-w, -h], [-w, h], 1.2, 0);
+    band([w, -h], [w, h], 1.2, 0);
+    // (underneath: stripes across, seen coming from afar)
+    const strips = Math.max(2, Math.round(width / 6));
+    for (let i = 0; i < strips; i++) {
+      const x0 = -w + (width * i) / strips;
+      const x1 = -w + (width * (i + 1)) / strips;
+      const color = i % 2 === 0 ? "#7a6614" : "#1b1d20";
+      builder.tri([x0, -h, 0], [x0, h, 0], [x1, h, 0], color, true, true);
+      builder.tri([x0, -h, 0], [x1, h, 0], [x1, -h, 0], color, true, true);
+    }
+    const headMesh = builder.mesh();
+    if (headMesh) {
+      this.head.add(headMesh);
+    }
+    // Its warning lights, at the corners underneath
+    const red = new Color(1, 1, 1);
+    const lights = [-1, 1].flatMap((sx) =>
+      [-1, 1].map((sy) =>
+        colorBox(3, 3, 1.4, red, sx * (w - 3), sy * (h - 3), -0.4)
+      )
+    );
+    this.lightMaterial = new MeshBasicMaterial({ vertexColors: true });
+    this.head.add(new Mesh(merge(lights), this.lightMaterial));
+    this.head.position.set(x, -y, this.floor + (trap.top ?? CRUSHER_TOP));
+    this.root.add(this.head);
+
+    // On the floor: its marking, the shadow growing as it comes down
+    this.markingMaterial = new MeshBasicMaterial({
+      map: Crusher.markingTexture(),
+      transparent: true,
+      depthWrite: false,
+    });
+    this.marking = new Mesh(
+      new PlaneGeometry(width + 6, depth + 6),
+      this.markingMaterial
+    );
+    this.marking.position.set(x, -y, this.floor + 0.25);
+    this.shadowMaterial = new MeshBasicMaterial({
+      color: 0x00_00_00,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    });
+    this.shadow = new Mesh(
+      new PlaneGeometry(width, depth),
+      this.shadowMaterial
+    );
+    this.shadow.position.set(x, -y, this.floor + 0.35);
+    this.root.add(this.marking, this.shadow);
+    fx.scene.add(this.root);
+  }
+
+  tick(now: number, t: number, racers: Racer[], player: Racer) {
+    const state = crusherState(this.trap, t);
+    if (
+      state.stage === "down" &&
+      this.stage !== null &&
+      this.stage !== "down"
+    ) {
+      this.slam(now, player);
+    }
+    this.stage = state.stage;
+    if (state.height >= SQUASH_HEIGHT) {
+      return;
+    }
+    const host = this.fx.host;
+    for (const racer of racers) {
+      if (
+        !inRect([racer.x, racer.y], this.trap, KART_MARGIN - 1) ||
+        liftOf(racer, host, now) > state.height
+      ) {
+        continue;
+      }
+      if (host.hit(racer, now)) {
+        this.fx.squash(racer, now);
+      }
+      // (pushed out, not stuck in it)
+      const out = exitPoints(
+        [racer.x, racer.y],
+        this.trap,
+        KART_MARGIN + 1
+      ).find(([ex, ey]) => !host.isWall(ex, ey));
+      if (out) {
+        racer.x = out[0];
+        racer.y = out[1];
+      }
+    }
+  }
+
+  render(now: number, t: number) {
+    const state = crusherState(this.trap, t);
+    const top = this.trap.top ?? CRUSHER_TOP;
+    this.head.position.z = this.floor + state.height;
+    const alarm = state.stage === "warning" || state.stage === "falling";
+    const blink = Math.floor(now / 90) % 2 === 0;
+    let light = state.stage === "down" ? 0.6 : 0.15;
+    if (alarm) {
+      light = blink ? 1 : 0.25;
+    }
+    this.lightMaterial.color.setRGB(light, light * 0.15, light * 0.08);
+    // The marking: red flashing while warning
+    if (alarm) {
+      this.markingMaterial.color.setRGB(
+        1,
+        blink ? 0.25 : 0.6,
+        blink ? 0.2 : 0.5
+      );
+      this.markingMaterial.opacity = blink ? 1 : 0.75;
+    } else {
+      this.markingMaterial.color.setRGB(0.75, 0.75, 0.75);
+      this.markingMaterial.opacity = 0.7;
+    }
+    // The shadow: bigger and darker as it comes down
+    const low = 1 - state.height / top;
+    const grow = alarm ? 0.55 + 0.45 * state.progress : 0.55 + 0.45 * low;
+    this.shadow.scale.set(grow, grow, 1);
+    this.shadowMaterial.opacity =
+      0.2 + 0.5 * Math.max(low, alarm ? state.progress : 0);
+  }
+
+  blocks(racer: Racer, x: number, y: number, t: number): boolean {
+    return (
+      crusherState(this.trap, t).height < BLOCK_HEIGHT &&
+      inRect([x, y], this.trap, KART_MARGIN) &&
+      !inRect([racer.x, racer.y], this.trap, KART_MARGIN)
+    );
+  }
+
+  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+    const span = rayRect(o, d, this.trap, KART_MARGIN + 2);
+    if (!span || span[0] <= 0 || span[0] > AI_LOOK) {
+      return null;
+    }
+    const enter = t + span[0] / v - AI_EARLY;
+    const exit = t + span[1] / v + AI_LATE;
+    return dangerDuring(
+      (at) => crusherState(this.trap, at).height < BLOCK_HEIGHT,
+      enter,
+      exit
+    )
+      ? span[0]
+      : null;
+  }
+
+  dispose() {
+    disposeTree(this.fx.scene, this.root);
+  }
+
+  private slam(now: number, player: Racer) {
+    const { x, y, width, depth } = this.trap;
+    this.fx.impact(now, x, y, SHAKE_POWER);
+    this.fx.soundAt("slam", x, y, player);
+    const w = width / 2 + 2;
+    const h = depth / 2 + 2;
+    for (let i = 0; i < 10; i++) {
+      const side = i % 4;
+      const p = Math.random() * 2 - 1;
+      const sign = side % 2 === 0 ? -1 : 1;
+      const px = side < 2 ? p * w : sign * w;
+      const py = side < 2 ? sign * h : p * h;
+      const length = Math.hypot(px, py) || 1;
+      this.fx.puffs.puff(
+        now,
+        "smoke",
+        [x + px, -(y + py), this.floor + 2],
+        [(px / length) * 0.03, -(py / length) * 0.03, 0.006],
+        3 + Math.random() * 2,
+        0.006,
+        900
+      );
+    }
+  }
+
+  /** Hazard stripes round the footprint (a frame), a faint grid inside */
+  private static markingTexture(): CanvasTexture {
+    const size = 64;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "rgba(10, 10, 12, 0.35)";
+      ctx.fillRect(0, 0, size, size);
+      ctx.strokeStyle = "rgba(255, 200, 40, 0.25)";
+      for (let i = 12; i < size - 8; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(i + 0.5, 8);
+        ctx.lineTo(i + 0.5, size - 8);
+        ctx.moveTo(8, i + 0.5);
+        ctx.lineTo(size - 8, i + 0.5);
+        ctx.stroke();
+      }
+      for (let i = -size; i < size * 2; i += 8) {
+        ctx.fillStyle = "#f0c418";
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + 4, 0);
+        ctx.lineTo(i + 4 - size, size);
+        ctx.lineTo(i - size, size);
+        ctx.fill();
+      }
+      // (only the frame keeps the stripes)
+      ctx.clearRect(6, 6, size - 12, size - 12);
+      ctx.fillStyle = "rgba(10, 10, 12, 0.35)";
+      ctx.fillRect(6, 6, size - 12, size - 12);
+      ctx.strokeStyle = "rgba(255, 200, 40, 0.25)";
+      for (let i = 14; i < size - 6; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(i + 0.5, 6);
+        ctx.lineTo(i + 0.5, size - 6);
+        ctx.moveTo(6, i + 0.5);
+        ctx.lineTo(size - 6, i + 0.5);
+        ctx.stroke();
+      }
+    }
+    const texture = new CanvasTexture(canvas);
+    texture.magFilter = NearestFilter;
+    texture.minFilter = NearestFilter;
+    return texture;
+  }
+}
+
+// ---- Electric plate ----
+
+/** A floor plate crackling before it sparks: the karts on it while it does are shocked */
+class Arc implements Runner {
+  private readonly root = new Group();
+  private readonly ringMaterial: MeshBasicMaterial;
+  private readonly glowMaterial: MeshBasicMaterial;
+  private readonly bolts: LineSegments;
+  private readonly boltMaterial: LineBasicMaterial;
+  private readonly positions: Float32Array;
+  private readonly color: Color;
+  private readonly floor: number;
+  private refreshedAt = 0;
+
+  constructor(
+    private readonly trap: ArcTrap,
+    private readonly fx: TrapFx
+  ) {
+    const { x, y, radius } = trap;
+    this.floor = fx.host.heightAt(x, y);
+    this.color = new Color(trap.color ?? "#6ad8ff");
+    const plate = new Mesh(
+      new CircleGeometry(radius, 8),
+      new MeshBasicMaterial({ color: 0x1c_22_28 })
+    );
+    plate.position.set(x, -y, this.floor + 0.2);
+    this.ringMaterial = new MeshBasicMaterial({ color: this.color });
+    const ring = new Mesh(
+      new RingGeometry(radius * 0.82, radius, 8),
+      this.ringMaterial
+    );
+    ring.position.set(x, -y, this.floor + 0.3);
+    this.glowMaterial = new MeshBasicMaterial({
+      color: this.color,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    const glow = new Mesh(new CircleGeometry(radius, 8), this.glowMaterial);
+    glow.position.set(x, -y, this.floor + 0.4);
+    this.positions = new Float32Array(
+      ARC_BOLTS * (ARC_BOLT_POINTS - 1) * 2 * 3
+    );
+    const geometry = new BufferGeometry();
+    const attribute = new BufferAttribute(this.positions, 3);
+    attribute.setUsage(DynamicDrawUsage);
+    geometry.setAttribute("position", attribute);
+    this.boltMaterial = new LineBasicMaterial({
+      color: this.color.clone().lerp(new Color(1, 1, 1), 0.6),
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    this.bolts = new LineSegments(geometry, this.boltMaterial);
+    this.bolts.frustumCulled = false;
+    this.bolts.visible = false;
+    this.root.add(plate, ring, glow, this.bolts);
+    fx.scene.add(this.root);
+  }
+
+  tick(now: number, t: number, racers: Racer[], player: Racer) {
+    if (!this.state(t).firing) {
+      return;
+    }
+    const host = this.fx.host;
+    for (const racer of racers) {
+      if (
+        Math.hypot(racer.x - this.trap.x, racer.y - this.trap.y) <
+          this.trap.radius - 1 &&
+        liftOf(racer, host, now) < ARC_CLEAR &&
+        host.hit(racer, now)
+      ) {
+        this.fx.soundAt("zap", racer.x, racer.y, player);
+      }
+    }
+  }
+
+  render(now: number, t: number) {
+    const state = this.state(t);
+    if (state.firing) {
+      this.glowMaterial.opacity = 0.35 + Math.random() * 0.25;
+      this.ringMaterial.color.copy(this.color);
+      this.refreshBolts(now, 1, 6);
+    } else if (state.warning > 0) {
+      // (crackles now and then, more as it comes)
+      const blink = Math.sin(now / (30 + 70 * (1 - state.warning))) > 0;
+      this.glowMaterial.opacity = blink ? 0.12 + 0.15 * state.warning : 0.04;
+      this.ringMaterial.color.copy(this.color).multiplyScalar(blink ? 1 : 0.35);
+      this.refreshBolts(now, state.warning * 0.5, 2.5);
+    } else {
+      this.glowMaterial.opacity = 0;
+      this.ringMaterial.color.copy(this.color).multiplyScalar(0.3);
+      this.bolts.visible = false;
+    }
+  }
+
+  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+    const span = rayCircle(
+      o,
+      d,
+      [this.trap.x, this.trap.y],
+      this.trap.radius + 3
+    );
+    if (!span || span[0] <= 0 || span[0] > AI_LOOK) {
+      return null;
+    }
+    const enter = t + span[0] / v - AI_EARLY;
+    const exit = t + span[1] / v + AI_LATE;
+    return dangerDuring((at) => this.state(at).firing, enter, exit)
+      ? span[0]
+      : null;
+  }
+
+  dispose() {
+    disposeTree(this.fx.scene, this.root);
+  }
+
+  private state(t: number) {
+    const { period, on, phase } = this.trap;
+    return firingState(t, period, on, phase ?? 0, ARC_WARN);
+  }
+
+  /** New zigzag bolts now and then (a share of them shown), up to `height` */
+  private refreshBolts(now: number, share: number, height: number) {
+    if (now - this.refreshedAt < ARC_REFRESH) {
+      return;
+    }
+    this.refreshedAt = now;
+    const { x, y, radius } = this.trap;
+    const positions = this.positions;
+    let shown = 0;
+    let k = 0;
+    for (let b = 0; b < ARC_BOLTS; b++) {
+      const show = Math.random() < share;
+      const a0 = Math.random() * Math.PI * 2;
+      const a1 = a0 + (Math.random() - 0.5) * 2.5;
+      const r0 = Math.random() * radius * 0.4;
+      const r1 = radius * (0.6 + Math.random() * 0.4);
+      let px = x + Math.cos(a0) * r0;
+      let py = -y + Math.sin(a0) * r0;
+      let pz = this.floor + 0.5;
+      for (let s = 1; s < ARC_BOLT_POINTS; s++) {
+        const p = s / (ARC_BOLT_POINTS - 1);
+        const nx =
+          x +
+          Math.cos(a0 + (a1 - a0) * p) * (r0 + (r1 - r0) * p) +
+          (Math.random() - 0.5) * 3;
+        const ny =
+          -y +
+          Math.sin(a0 + (a1 - a0) * p) * (r0 + (r1 - r0) * p) +
+          (Math.random() - 0.5) * 3;
+        const nz =
+          this.floor + 0.5 + Math.sin(p * Math.PI) * height * Math.random();
+        const z0 = show ? pz : -1000;
+        const z1 = show ? nz : -1000;
+        positions.set([px, py, z0, nx, ny, z1], k);
+        k += 6;
+        px = nx;
+        py = ny;
+        pz = nz;
+      }
+      if (show) {
+        shown++;
+      }
+    }
+    this.bolts.geometry.getAttribute("position").needsUpdate = true;
+    this.bolts.visible = shown > 0;
+  }
+}

@@ -1,5 +1,10 @@
 import { Injectable, inject } from "@angular/core";
-import { Circuit, CircuitWeather } from "../models/circuit";
+import {
+  BuildingFacade,
+  Circuit,
+  CircuitWeather,
+  FacadeFit,
+} from "../models/circuit";
 import { Rect } from "../models/challenge";
 import {
   BoxGeometry,
@@ -40,6 +45,7 @@ import {
 import { computeWaterMap } from "../world/water";
 import { Glows } from "../world/glows";
 import { Terrain, TERRAIN_CELL } from "../world/terrain";
+import { facadeRepeats, roofRepeats } from "../world/facade";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 const degToRad = MathUtils.degToRad;
 
@@ -48,6 +54,8 @@ const FACADE_PPU = 2;
 /** Light of the buildings' walls (their windows give their own light) */
 const FACADE_LIGHT = 0.85;
 const ROOF_COLOR = 0x0b_0a_12;
+/** Light of the roofs' textures: in the shade of the night sky */
+const ROOF_LIGHT = 0.7;
 /** Barriers' faces (+x, -x, +y, -y, top, bottom): the relief reads better */
 const BARRIER_FACE_SHADES = [0.8, 0.8, 0.7, 0.7, 1, 0.5];
 /** The road blocks closing the paths in a challenge */
@@ -193,9 +201,10 @@ export class CircuitService {
     const facades = this.currentCircuit.facades ?? {};
     const urls = new Set<string>();
     for (const facade of Object.values(facades)) {
-      urls.add(facade.wall);
-      if (facade.ground) {
-        urls.add(facade.ground);
+      for (const url of [facade.wall, facade.ground, facade.end, facade.roof]) {
+        if (url) {
+          urls.add(url);
+        }
       }
     }
     if (urls.size === 0) {
@@ -229,8 +238,9 @@ export class CircuitService {
   }
 
   /**
-   * A wall of a building (on the ground, facing out): the texture repeated at its pixel
-   * size, from z0 to z0 + height. alongY: the wall runs along the y axis.
+   * A wall of a building (on the ground, facing out): the texture repeated as the fit
+   * says (see facadeRepeats), from z0 to z0 + height. alongY: the wall runs along the
+   * y axis; mirror: flip the texture (the plane's back faces out).
    */
   private static buildWall(
     material: MeshBasicMaterial,
@@ -238,15 +248,24 @@ export class CircuitService {
     width: number,
     height: number,
     z0: number,
-    alongY: boolean
+    alongY: boolean,
+    fit?: FacadeFit,
+    mirror = false
   ): Mesh {
     const geometry = new PlaneGeometry(width, height);
     const image = texture.image as { width: number; height: number };
-    const repeatX = (width * FACADE_PPU) / image.width;
-    const repeatY = (height * FACADE_PPU) / image.height;
+    const [repeatX, repeatY] = facadeRepeats(
+      width,
+      height,
+      image.width,
+      image.height,
+      FACADE_PPU,
+      fit
+    );
     const uv = geometry.getAttribute("uv");
     for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, uv.getX(i) * repeatX, uv.getY(i) * repeatY);
+      const u = mirror ? 1 - uv.getX(i) : uv.getX(i);
+      uv.setXY(i, u * repeatX, uv.getY(i) * repeatY);
     }
     geometry.rotateX(Math.PI / 2);
     if (alongY) {
@@ -256,22 +275,59 @@ export class CircuitService {
     return new Mesh(geometry, material);
   }
 
-  /** A building with textured walls: shops along the bottom, floors above, a roof */
+  /**
+   * The top of a building: the roof texture (its width along the building's longer
+   * side, fitted by roofFit or fit, see roofRepeats), or the flat dark color
+   */
+  private static buildRoof(
+    building: Building,
+    facade: BuildingFacade,
+    material: MeshBasicMaterial,
+    texture?: Texture
+  ): Mesh {
+    const geometry = new PlaneGeometry(building.sizeX, building.sizeY);
+    if (texture) {
+      const image = texture.image as { width: number; height: number };
+      const alongY = building.sizeY > building.sizeX;
+      const [repeatX, repeatY] = roofRepeats(
+        alongY ? building.sizeY : building.sizeX,
+        alongY ? building.sizeX : building.sizeY,
+        image.width,
+        image.height,
+        FACADE_PPU,
+        facade.roofFit ?? facade.fit
+      );
+      const uv = geometry.getAttribute("uv");
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        // (along y: the texture turned a quarter)
+        uv.setXY(i, (alongY ? v : u) * repeatX, (alongY ? 1 - u : v) * repeatY);
+      }
+    }
+    return new Mesh(geometry, material);
+  }
+
+  /**
+   * A building with textured walls: shops along the bottom, floors above, a roof.
+   * With a fit, the short sides show the end texture (if any) and no wall is mirrored.
+   */
   private buildFacadeBuilding(
     building: Building,
     textures: Map<string, Texture>,
     materials: Map<string, MeshBasicMaterial>
   ): Object3D {
     const facade = this.currentCircuit.facades[building.facade];
-    const material = (url: string) => {
-      let mat = materials.get(url);
+    const material = (url: string, light = FACADE_LIGHT) => {
+      const key = `${url}|${light}`;
+      let mat = materials.get(key);
       if (!mat) {
         mat = new MeshBasicMaterial({
           map: textures.get(url),
-          color: new Color(FACADE_LIGHT, FACADE_LIGHT, FACADE_LIGHT),
+          color: new Color(light, light, light),
           side: DoubleSide,
         });
-        materials.set(url, mat);
+        materials.set(key, mat);
       }
       return mat;
     };
@@ -279,49 +335,95 @@ export class CircuitService {
     // (the visible part of the former boxes: centered on the ground)
     const height = building.height / 2;
     const group = new Object3D();
+    const fit = facade.fit;
     const groundTex = facade.ground ? textures.get(facade.ground) : null;
     const groundHeight = groundTex
-      ? (groundTex.image as { height: number }).height / FACADE_PPU
+      ? Math.min(
+          height,
+          (groundTex.image as { height: number }).height / FACADE_PPU
+        )
       : 0;
-    const walls: { width: number; x: number; y: number; alongY: boolean }[] = [
-      { width: building.sizeX, x: 0, y: building.sizeY / 2, alongY: false },
-      { width: building.sizeX, x: 0, y: -building.sizeY / 2, alongY: false },
-      { width: building.sizeY, x: building.sizeX / 2, y: 0, alongY: true },
-      { width: building.sizeY, x: -building.sizeX / 2, y: 0, alongY: true },
+    // The short sides (none on a square); mirror: the plane's back faces out
+    const endX = building.sizeY > building.sizeX;
+    const endY = building.sizeX > building.sizeY;
+    const { sizeX, sizeY } = building;
+    const walls = [
+      {
+        width: sizeX,
+        x: 0,
+        y: sizeY / 2,
+        alongY: false,
+        end: endX,
+        mirror: true,
+      },
+      {
+        width: sizeX,
+        x: 0,
+        y: -sizeY / 2,
+        alongY: false,
+        end: endX,
+        mirror: false,
+      },
+      {
+        width: sizeY,
+        x: sizeX / 2,
+        y: 0,
+        alongY: true,
+        end: endY,
+        mirror: false,
+      },
+      {
+        width: sizeY,
+        x: -sizeX / 2,
+        y: 0,
+        alongY: true,
+        end: endY,
+        mirror: true,
+      },
     ];
     for (const wall of walls) {
       const parts: Mesh[] = [];
-      if (groundTex) {
-        parts.push(
-          CircuitService.buildWall(
-            material(facade.ground),
-            groundTex,
-            wall.width,
-            groundHeight,
-            0,
-            wall.alongY
-          )
-        );
-      }
-      parts.push(
+      const mirror = fit !== undefined && wall.mirror;
+      const face = (url: string, faceHeight: number, z0: number) =>
         CircuitService.buildWall(
-          material(facade.wall),
-          textures.get(facade.wall),
+          material(url),
+          textures.get(url),
           wall.width,
-          height - groundHeight,
-          groundHeight,
-          wall.alongY
-        )
-      );
+          faceHeight,
+          z0,
+          wall.alongY,
+          fit,
+          mirror
+        );
+      if (facade.end && wall.end) {
+        parts.push(face(facade.end, height, 0));
+      } else {
+        if (groundTex) {
+          parts.push(face(facade.ground, groundHeight, 0));
+        }
+        if (height > groundHeight) {
+          parts.push(face(facade.wall, height - groundHeight, groundHeight));
+        }
+      }
       for (const part of parts) {
         part.position.set(wall.x, wall.y, 0);
         group.add(part);
       }
     }
 
-    const roof = new Mesh(
-      new PlaneGeometry(building.sizeX, building.sizeY),
-      new MeshBasicMaterial({ color: ROOF_COLOR, side: DoubleSide })
+    let roofMaterial = materials.get("roof");
+    if (!roofMaterial) {
+      roofMaterial = new MeshBasicMaterial({
+        color: ROOF_COLOR,
+        side: DoubleSide,
+      });
+      materials.set("roof", roofMaterial);
+    }
+    const roof = CircuitService.buildRoof(
+      building,
+      facade,
+      facade.roof ? material(facade.roof, ROOF_LIGHT) : roofMaterial,
+      facade.roof ? textures.get(facade.roof) : undefined
     );
     roof.position.z = height;
     group.add(roof);

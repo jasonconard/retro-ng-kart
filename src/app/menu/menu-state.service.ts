@@ -158,6 +158,9 @@ export class MenuStateService {
   readonly raceRules = computed<Rules>(() => ({
     ...RACE_RULES,
     difficulty: this.difficulty().value,
+    // (the circuit's own number of laps: fewer on the long ones)
+    laps:
+      CIRCUITS.find((c) => c.id === this.circuitId())?.laps ?? RACE_RULES.laps,
   }));
   /** A battle in the arena, with its settings */
   readonly arenaRules = computed<Rules>(() => {

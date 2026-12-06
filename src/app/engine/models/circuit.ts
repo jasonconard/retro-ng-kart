@@ -9,6 +9,8 @@ import { Lightmap } from "../world/lightmap";
 import { Terrain } from "../world/terrain";
 import { LowPolyModel } from "../world/lowpoly";
 import { CircuitVolcano } from "../world/volcano";
+import { CircuitGenerator } from "../world/generator";
+import { CircuitTrap } from "../traps/trap";
 
 /** Weather of a circuit */
 export interface CircuitWeather {
@@ -66,12 +68,26 @@ export interface CircuitLighting {
   flicker?: boolean;
 }
 
+/**
+ * How a facade's textures fit the faces: "stretch" once per face (containers),
+ * "tile" a whole number of times (warehouses, offices); see facadeRepeats
+ */
+export type FacadeFit = "stretch" | "tile";
+
 /** Textures of the buildings' walls (2 texture pixels per map pixel) */
 export interface BuildingFacade {
   /** Repeated on the whole wall */
   wall: string;
-  /** Repeated along the bottom of the wall (shops) */
+  /** Repeated along the bottom of the wall (shops), at its own pixel height */
   ground?: string;
+  /** The whole short sides instead of wall and ground (container doors, gables) */
+  end?: string;
+  /** The top, its width along the building's longer side. None: a flat dark roof */
+  roof?: string;
+  /** None: the exact pixel size, the pattern cut anywhere (the former behavior) */
+  fit?: FacadeFit;
+  /** How the roof fits the top; none: tiled if fit is "tile", else stretched once */
+  roofFit?: FacadeFit;
 }
 
 /**
@@ -156,6 +172,8 @@ export interface Circuit {
   /** The map lit by the lightmap, computed once */
   litMap?: HTMLCanvasElement;
   facades?: Record<string, BuildingFacade>;
+  /** Under a roof (tunnels): no rain there. [x, y, width, height] in map pixels */
+  shelters?: [number, number, number, number][];
   conveyors?: CircuitConveyor[];
   poisonZones?: CircuitPoisonZone[];
   barriers?: CircuitBarriers;
@@ -184,6 +202,10 @@ export interface Circuit {
   models?: LowPolyModel[];
   /** A volcano: lava lake, smoke, eruptions throwing lava bombs on the track */
   volcano?: CircuitVolcano;
+  /** An energy reactor in a shaft (alien ship): its core, rings and arcs, animated */
+  generator?: CircuitGenerator;
+  /** Traps on the track: lasers across it, crushers from the ceiling, electric plates */
+  traps?: CircuitTrap[];
   /**
    * Its cliffs are ledges: a kart drives off them (it jumps), never up them (they stop
    * it as walls). Their grounds are just above a wall: the AIs' paths avoid them.

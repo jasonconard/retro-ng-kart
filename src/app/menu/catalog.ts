@@ -3,9 +3,9 @@ import { ChallengeRules, Criterion } from "../engine/models/challenge";
 import { CircuitWeather } from "../engine/models/circuit";
 import { DriverStats } from "../engine/models/driverStats";
 import {
-  DOCKS,
+  PARKING,
+  YARD,
   PARK,
-  PIER,
   PONDS,
   RING,
   STREETS,
@@ -159,32 +159,32 @@ export const CIRCUITS: CircuitInfo[] = [
   {
     id: "harbour",
     name: "Neon Harbour",
-    meta: "Docks · Bruine · 3 tours",
+    meta: "Pont · Conteneurs · 3 tours",
     image: IMG + "track-harbour.jpg",
     available: true,
     cup: "Coupe Néon · Circuit 2",
     tags: [
       { icon: "moon", label: "Nuit" },
       { icon: "rain", label: "Bruine" },
-      { icon: "waves", label: "Pontons" },
+      { icon: "waves", label: "Pont" },
     ],
     laps: 3,
-    length: "2,8 km",
+    length: "3,1 km",
   },
   {
     id: "alien-ship",
     name: "Vaisseau alien",
-    meta: "Couloirs · Gouffre · 3 tours",
+    meta: "Générateur · 3 étages · 2 tours",
     image: IMG + "track-alien-ship.jpg",
     available: true,
     cup: "Coupe Galaxie · Circuit 3",
     tags: [
-      { icon: "zap", label: "Lumières" },
+      { icon: "zap", label: "Pièges" },
       { icon: "ghost", label: "Glauque" },
       { icon: "circle-off", label: "Gouffre" },
     ],
-    laps: 3,
-    length: "2,6 km",
+    laps: 2,
+    length: "4,6 km",
   },
   circuit(
     "frost-peak",
@@ -753,7 +753,7 @@ function cityChallenges(lap: number, fast: number): ChallengeInfo[] {
  * the warehouses.
  */
 function harbourChallenges(lap: number, fast: number): ChallengeInfo[] {
-  const coins = DOCKS.coins?.length ?? 0;
+  const coins = YARD.coins?.length ?? 0;
   return withIds("harbour", [
     laps("Premier amarrage", "Finis 1 tour du circuit", 1, [
       { kind: "finish" },
@@ -761,14 +761,14 @@ function harbourChallenges(lap: number, fast: number): ChallengeInfo[] {
       { kind: "walls", max: 0 },
     ]),
     zone(
-      "Slalom du ponton",
-      "Zigzague entre les portes du ponton sans tomber à l'eau",
-      PIER,
+      "Slalom du parking",
+      "Zigzague entre les voitures garées sans en toucher une",
+      PARKING,
       40 * S,
       [
         { kind: "finish" },
-        { kind: "falls", max: 0 },
-        { kind: "time", max: HARBOUR_ZONES.pier },
+        { kind: "walls", max: 0 },
+        { kind: "time", max: HARBOUR_ZONES.parking },
       ]
     ),
     laps("Glisse sur les quais", "Enchaîne les mini-turbos en 2 tours", 2, [
@@ -777,20 +777,20 @@ function harbourChallenges(lap: number, fast: number): ChallengeInfo[] {
       { kind: "miniTurbos", min: 14 },
     ]),
     zone(
-      "Dédale des entrepôts",
-      "Trouve ton chemin entre les entrepôts : 8 portes dans l'ordre",
-      DOCKS,
+      "Dédale des conteneurs",
+      "Trouve ton chemin entre les conteneurs : 8 portes dans l'ordre",
+      YARD,
       60 * S,
       [
         { kind: "finish" },
-        { kind: "time", max: HARBOUR_ZONES.docks },
+        { kind: "time", max: HARBOUR_ZONES.yard },
         { kind: "walls", max: 0 },
       ]
     ),
     zone(
       "Chasse au trésor",
-      `Ramasse les ${coins} pièces entre les entrepôts en 1:30`,
-      { ...DOCKS, gates: undefined },
+      `Ramasse les ${coins} pièces entre les conteneurs en 1:30`,
+      { ...YARD, gates: undefined },
       90 * S,
       [
         { kind: "coins", min: Math.round(coins * 0.5) },
@@ -860,14 +860,14 @@ function placeholderChallenges(world: string): ChallengeInfo[] {
 
 /** Lap times of the circuits (ms): an average lap, a very good one */
 const CITY_LAP = { lap: 55 * S, fast: 47 * S };
-const HARBOUR_LAP = { lap: 46 * S, fast: 39 * S };
+const HARBOUR_LAP = { lap: 56 * S, fast: 48 * S };
 /**
  * Times to beat in the zones (ms), from the shortest way through the gates at full
  * speed (slower on the grass and the quays) plus room for the corners: to be checked
  * by playing
  */
 const CITY_ZONES = { park: [37 * S, 28 * S], ponds: 14 * S };
-const HARBOUR_ZONES = { pier: 18 * S, docks: 42 * S };
+const HARBOUR_ZONES = { parking: 22 * S, yard: 40 * S };
 
 export const WORLDS: WorldInfo[] = [
   {

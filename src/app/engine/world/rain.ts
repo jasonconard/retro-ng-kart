@@ -53,6 +53,7 @@ const CAMERA_CLEARANCE = 9;
 const SPLASH_LIFE = 0.25;
 const X_AXIS = new Vector3(1, 0, 0);
 const ONE = new Vector3(1, 1, 1);
+const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 export class Rain {
   private readonly drops: InstancedMesh;
@@ -86,12 +87,14 @@ export class Rain {
   /**
    * @param groundAt height of the ground at a world position (x, y): where the drops
    * land
+   * @param sheltered under a roof at a world position (x, y): no drop there
    */
   constructor(
     scene: Scene,
     private readonly density: number,
     private readonly groundAt: (x: number, y: number) => number = () => 0,
-    private readonly style: RainStyle = RAIN_STYLE
+    private readonly style: RainStyle = RAIN_STYLE,
+    private readonly sheltered: (x: number, y: number) => boolean = () => false
   ) {
     const n = style.maxDrops;
     this.dropFloor = new Float32Array(n);
@@ -180,6 +183,11 @@ export class Rain {
     for (let i = 0; i < count; i++) {
       if (!this.dropAlive[i]) {
         this.respawnDrop(i, target, true);
+        if (!this.dropAlive[i]) {
+          // (only sheltered places found: none this frame)
+          this.drops.setMatrixAt(i, HIDDEN);
+          continue;
+        }
       }
       this.dropZ[i] -= this.style.speed * dt;
       if (
@@ -188,9 +196,17 @@ export class Rain {
       ) {
         // The camera moved away: recycle the drop in the new area
         this.respawnDrop(i, target, true);
+        if (!this.dropAlive[i]) {
+          this.drops.setMatrixAt(i, HIDDEN);
+          continue;
+        }
       } else if (this.dropZ[i] <= this.dropFloor[i]) {
         this.addSplash(this.dropX[i], this.dropY[i], this.dropFloor[i]);
         this.respawnDrop(i, target, false);
+        if (!this.dropAlive[i]) {
+          this.drops.setMatrixAt(i, HIDDEN);
+          continue;
+        }
       }
       this.position.set(this.dropX[i], this.dropY[i], this.dropZ[i]);
       this.matrix.compose(this.position, this.facing, ONE);
@@ -208,12 +224,21 @@ export class Rain {
     const area = this.style.area;
     let x = 0;
     let y = 0;
+    let found = false;
     for (let tries = 0; tries < 4; tries++) {
       x = target.x + (Math.random() * 2 - 1) * area;
       y = target.y + (Math.random() * 2 - 1) * area;
-      if (Math.hypot(x - this.cameraX, y - this.cameraY) > CAMERA_CLEARANCE) {
+      if (
+        Math.hypot(x - this.cameraX, y - this.cameraY) > CAMERA_CLEARANCE &&
+        !this.sheltered(x, y)
+      ) {
+        found = true;
         break;
       }
+    }
+    if (!found && this.sheltered(x, y)) {
+      this.dropAlive[i] = 0;
+      return;
     }
     this.dropX[i] = x;
     this.dropY[i] = y;

@@ -156,6 +156,23 @@ export class AudioService {
     }
   }
 
+  /**
+   * A synthesized effect (no file): `play` builds it on the context, into `out` (the
+   * effects' volume, then the master one)
+   */
+  synth(play: (ctx: BaseAudioContext, out: AudioNode) => void) {
+    const listener = this.audioListener;
+    if (!listener || this.effects <= 0) {
+      return;
+    }
+    const ctx = listener.context;
+    const out = ctx.createGain();
+    out.gain.value = this.effects;
+    out.connect(listener.getInput());
+    play(ctx, out);
+    setTimeout(() => out.disconnect(), 2000);
+  }
+
   /** Is this sound music (else an effect) */
   private static isMusic(soundKey: SoundKey): boolean {
     return [
