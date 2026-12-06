@@ -196,7 +196,7 @@ export interface IslandProp {
   y: number;
   scale: number;
   rotation: number;
-  /** The glowing mushrooms' color (an index) */
+  /** The glowing mushrooms' color, a variant (an index; bits: the chalets') */
   hue?: number;
 }
 
@@ -289,6 +289,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (Cratère's cover: its crates and barrels)
   crate: [5.7, 5.7],
   barrel: 4.2,
+  // (the mountain's chalets and refuges, its cable car's stations and pylons)
+  chalet: [11, 9],
+  cablestation: [14, 16],
+  cablepylon: 4,
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

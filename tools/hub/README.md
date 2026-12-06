@@ -218,6 +218,37 @@ solids in `island.ts` but the piers). The piers and the wrecks stand on the wate
 (`check_island.py` WET_OK). The lighthouse's beam turns about its upright axis in the
 vertex shader (`SPINNING`, `upright`), reaching out with the night only.
 
+## The inhabited mountain (`mountain_sites.py`)
+
+`place_props` calls `place_mountain_sites` right after the coast's sites, before the
+banks are shaped again (its own random numbers, SEED + 2013; the cells it takes are
+marked in `taken`), in the mountain biomes (rock, snow, taiga), APART px between its
+places, away from the race sites (SITE_CLEAR), the circuits and the roads:
+
+- the CABLE CAR first: a valley station (`cablestation`, CABLE_LOW heights, CABLE_ROAD
+  px from a road) and a summit station at the end of a straight line whose slope and
+  length are fixed (CABLE_SLOPE, CABLE_SPAN: the same numbers as `CABLE` in
+  `hub-props.ts`, where the valley station's model holds the cables). The search keeps
+  the lines whose far end's ground is within SUMMIT_FIT px of the height the cables
+  reach, the cabins CLEARANCE px above the ground all along, pylons possible every
+  MAX_SPAN px, a summit or lookout preferred. The summit station's ground is set to
+  that height, each `cablepylon`'s scale makes its arm reach the cables (PYLON_SCALE).
+  The summit station is variant 1: no cables nor cabins of its own;
+- HAMLETS: 3 to 6 `chalet`s around a `well` on the flats of middle height
+  (HAMLET_HEIGHT, a ground range under 60 px), near a road, facing the well or the
+  road, woodpiles (`log`), pines and rocks around;
+- REFUGES on the passes (saddles of the smoothed relief: a negative Hessian
+  determinant, a gentle slope, REFUGE_HEIGHT): a stone chalet facing downhill among
+  boulders.
+
+The ground is flattened under the buildings (a two-step ring blending in). A chalet's
+variant (the prop's 6th number, bits): 1 its roof snowed under (in the snow or above
+SNOW_ROOF px), 2 its walls of stone. Variants and cabins are `PARTS` in `hub-props.ts`:
+each part's vertices carry `hubPart` (bit, wanted value, motion), the instance its
+variant (`hubHue`); the vertex shader folds the parts not shown and moves the two
+cabins along the cables, one up, one down, a round trip in `CABLE.trip` units of the
+wind's phase. Solids in `island.ts`.
+
 ## The alien ship's crash crater and its teleport pad (`alien_crash.py`)
 
 The race `alien-ship` is an interior: it is not laid into the island (as the Jungle

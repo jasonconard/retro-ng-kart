@@ -276,6 +276,31 @@ const CANYON_STRATA = ["#b8603a", "#c46c3e", "#d68c54", "#a8532f", "#c97a4a"];
 const CANYON_DARK = "#8c4128";
 const CAPROCK = "#8a6a55";
 const CAPROCK_LIGHT = "#a68670";
+// The inhabited mountain (mountain_sites.py)
+const CHALET_WOOD = "#9a6234";
+const CHALET_WOOD_DARK = "#6e4224";
+const CHALET_STONE = "#a8a296";
+const CHALET_STONE_LIGHT = "#c2bdb2";
+const CHALET_ROOF = "#4f3a2e";
+const CHALET_SHUTTER = "#3f6e4a";
+const GERANIUM = "#e0382f";
+const CABLE_DARK = "#2a2d33";
+/**
+ * The cable car's line (mountain_sites.py: the same numbers, model units at the
+ * stations' scale 1): its two cables `rail` apart from its axis leave the valley
+ * station `front` ahead of its centre, `anchor` high, and climb `slope` per unit
+ * along, over `span` (to the summit station's frame); a pylon carries them `pylon`
+ * high; a cabin's round trip lasts `trip` units of the wind's phase
+ */
+const CABLE = {
+  front: 16,
+  anchor: 24,
+  rail: 5,
+  span: 800,
+  slope: 0.25,
+  pylon: 40,
+  trip: 56,
+};
 /**
  * The small things' colors per instance (a prop's 6th number: its index), multiplying
  * their model's (linear, 1: as built)
@@ -1369,6 +1394,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   },
   /** A red oil barrel (the circuits' own) */
   barrel: (b) => b.add({ type: "barrel", x: 0, y: 0 }),
+  // ---- The inhabited mountain (mountain_sites.py) ----
+  /** 11 × 9, ~31 high: a chalet (its walls and roof: PARTS, its variants) */
+  chalet: (b) => chalet(b),
+  /** 14 × 16, ~31 high: a cable car's station (its cables and cabins: PARTS) */
+  cablestation: (b) => cableStation(b),
+  /** Radius 4, 40 high: a cable car's pylon, its arm carrying the cables on top */
+  cablepylon: (b) => cablePylon(b),
 };
 
 /**
@@ -2039,6 +2071,322 @@ function hoodoo(b: LowPolyBuilder) {
     CAPROCK_LIGHT
   );
   b.blob([1.8, 0.4, 32.8], 3.4, 1.4, CAPROCK_LIGHT, 0.2);
+}
+
+/**
+ * A chalet facing +y (walls 21 × 17): a stone footing, a very steep roof (its ridge
+ * front to back, 29 high) over light wooden gables, a balcony across the front gable
+ * (its glass door lit at night), lit windows with shutters and geraniums, a stone
+ * chimney, a woodpile against its side. Its walls (wood or stone) and its roof (bare
+ * or snowed under) are PARTS: the prop's variant picks them
+ */
+function chalet(b: LowPolyBuilder) {
+  const [hx, hy] = [10.5, 8.5];
+  b.box([0, 0, -3], 22, 18, 5, 0, STONE_GREY);
+  ends(
+    b,
+    [
+      [-hx, 13],
+      [0, 27.5],
+      [hx, 13],
+    ],
+    hy,
+    WOOD_LIGHT,
+    true
+  );
+  // The balcony: its floor, braces, posts, a board rail, the glass door
+  b.box([0, hy + 1.7, 12.2], 18, 3.4, 0.8, 0, WOOD_DARK);
+  for (const x of [-7, 7]) {
+    b.prism([x, hy + 0.2, 7], [x, hy + 3, 12.2], 0.4, 0.4, 4, WOOD_DARK);
+  }
+  for (let x = -8.6; x <= 8.7; x += 2.15) {
+    b.box([x, hy + 3.1, 13], 0.5, 0.5, 3, 0, WOOD_DARK);
+  }
+  b.box([0, hy + 3.2, 13.6], 17.6, 0.35, 1.6, 0, WOOD_LIGHT);
+  b.box([0, hy + 3.2, 15.8], 18, 0.7, 0.6, 0, WOOD_DARK);
+  for (const side of [-1, 1]) {
+    b.box([side * 9, hy + 1.7, 13], 0.35, 3.4, 2.4, 0, WOOD_LIGHT);
+  }
+  panel(b, hx, hy, "front", 0, 3.4, 13, 18.5, LIT_WARM, true);
+  panel(b, hx, hy, "front", 0, 4.4, 18.5, 19.2, WOOD_DARK);
+  // The ground floor: the door, windows with shutters and flower boxes
+  panel(b, hx, hy, "front", 5, 3.6, -1, 6.8, WOOD_DARK, false, 0.3);
+  const windows: [Side, number][] = [
+    ["front", -4.5],
+    ["back", -3.5],
+    ["back", 3.5],
+    ["left", -3],
+    ["left", 3],
+    ["right", -3],
+    ["right", 3],
+  ];
+  for (const [side, u] of windows) {
+    panel(b, hx, hy, side, u, 3, 3.6, 7.4, LIT_WARM, true, 0.3);
+    for (const v of [-2.3, 2.3]) {
+      panel(b, hx, hy, side, u + v, 1.5, 3.4, 7.6, CHALET_SHUTTER, false, 0.4);
+    }
+  }
+  b.box([-4.5, hy + 0.9, 2.3], 3.6, 1.3, 1.1, 0, WOOD_DARK);
+  for (const x of [-5.6, -4.5, -3.4]) {
+    b.tri(
+      [x - 0.7, hy + 0.9, 3.3],
+      [x + 0.7, hy + 0.9, 3.3],
+      [x, hy + 1.3, 4.4],
+      GERANIUM,
+      true
+    );
+  }
+  // The chimney through the back slope, the woodpile on the right
+  b.box([-5, -3.5, 17], 2.8, 2.8, 14, 0, STONE_GREY);
+  b.box([-5, -3.5, 31], 3.6, 3.6, 0.8, 0, SLATE_DARK);
+  b.box([hx + 1.2, -3, -1], 2, 9, 5.5, 0, WOOD_CUT);
+  b.box([hx + 1.3, -3, 4.5], 2.4, 9.6, 0.5, 0, WOOD_DARK);
+}
+
+/**
+ * A chalet's variant parts: its walls of logs (bit 2 off) or of stone (on), its roof
+ * of dark shingles (bit 1 off) or snowed under (on), white along its eaves
+ */
+function chaletParts(b: LowPolyBuilder, part: PropPart) {
+  const [hx, hy] = [10.5, 8.5];
+  part(2, 0, 0, () => {
+    b.box([0, 0, 2], hx * 2, hy * 2, 11, 0, CHALET_WOOD);
+    for (const z of [4.8, 7.8, 10.8]) {
+      band(b, hx, hy, z, z + 0.45, CHALET_WOOD_DARK, 0.15);
+    }
+    for (const [x, y] of [
+      [-hx, -hy],
+      [hx, -hy],
+      [hx, hy],
+      [-hx, hy],
+    ]) {
+      b.box([x, y, 2], 1.4, 1.4, 11, 0, CHALET_WOOD_DARK);
+    }
+  });
+  part(2, 1, 0, () => {
+    b.box([0, 0, 2], hx * 2, hy * 2, 11, 0, CHALET_STONE);
+    for (const [x, y] of [
+      [-hx, -hy],
+      [hx, -hy],
+      [hx, hy],
+      [-hx, hy],
+    ]) {
+      for (let z = 2; z < 12; z += 3.4) {
+        b.box([x, y, z], 2, 2, 1.7, 0, CHALET_STONE_LIGHT);
+      }
+    }
+  });
+  const slope: [number, number][] = [
+    [-13.5, 11.5],
+    [0, 29],
+    [13.5, 11.5],
+  ];
+  for (const snowed of [0, 1]) {
+    part(1, snowed, 0, () => {
+      roof(b, slope, 11.5, snowed ? SNOW : CHALET_ROOF, true);
+      b.prism(
+        [0, -11.7, 29],
+        [0, 11.7, 29],
+        0.7,
+        0.7,
+        4,
+        snowed ? SNOW : WOOD_DARK
+      );
+      for (const side of [-1, 1]) {
+        b.prism(
+          [side * 13.4, -11.6, 11.6],
+          [side * 13.4, 11.6, 11.6],
+          0.6,
+          0.6,
+          4,
+          snowed ? SNOW : WOOD_DARK
+        );
+      }
+    });
+  }
+}
+
+/**
+ * A cable car's station facing +y, along its line: a concrete hall (its windows lit at
+ * night, a red sign), the platform ahead under a steel frame and a pitched canopy, the
+ * cables' ends held in the frame. The valley station's cables and cabins: PARTS
+ */
+function cableStation(b: LowPolyBuilder) {
+  const { front, anchor, rail } = CABLE;
+  // The hall (y -16 to 2), its flat roof, its windows, the sign
+  b.box([0, -7, -3], 26, 18, 17, 0, CONCRETE);
+  b.box([0, -7, 14], 28, 20, 1.2, 0, SLATE);
+  for (const x of [-13.25, 13.25]) {
+    const s = Math.sign(x);
+    for (const y of [-12.5, -7, -1.5]) {
+      quad(
+        b,
+        [x + s * 0.05, y - 2 * s, 5],
+        [x + s * 0.05, y + 2 * s, 5],
+        [x + s * 0.05, y + 2 * s, 10],
+        [x + s * 0.05, y - 2 * s, 10],
+        LIT_WARM,
+        true
+      );
+    }
+  }
+  for (const x of [-7, 0, 7]) {
+    quad(
+      b,
+      [x + 2.5, -16.25, 5],
+      [x - 2.5, -16.25, 5],
+      [x - 2.5, -16.25, 10],
+      [x + 2.5, -16.25, 10],
+      LIT_WARM,
+      true
+    );
+  }
+  quad(
+    b,
+    [-2, -16.25, -1],
+    [-6, -16.25, -1],
+    [-6, -16.25, 6.5],
+    [-2, -16.25, 6.5],
+    GLASS_DARK
+  );
+  b.box([0, -17, 11], 14, 1, 3, 0, LIGHTHOUSE_RED);
+  // The platform, the frame (4 pillars, beams), the canopy
+  b.box([0, 9, -3], 24, 14, 4, 0, CONCRETE);
+  for (const x of [-10.5, 10.5]) {
+    for (const y of [3, 15]) {
+      b.box([x, y, -3], 1.6, 1.6, 30, 0, STEEL);
+    }
+    b.box([x, 9, 25.5], 1.6, 13.6, 1.5, 0, STEEL_DARK);
+  }
+  b.box([0, 15, anchor - 1.6], 22.6, 1.6, 1.6, 0, STEEL_DARK);
+  b.box([0, 3, 25.5], 22.6, 1.6, 1.5, 0, STEEL_DARK);
+  quad(
+    b,
+    [-12.5, 2, 27],
+    [-12.5, 16.5, 27],
+    [0, 16.5, 31],
+    [0, 2, 31],
+    SLATE,
+    false,
+    true
+  );
+  quad(
+    b,
+    [12.5, 16.5, 27],
+    [12.5, 2, 27],
+    [0, 2, 31],
+    [0, 16.5, 31],
+    SLATE,
+    false,
+    true
+  );
+  // The cables' ends: held on the front beam, running back to their weights
+  for (const x of [-rail, rail]) {
+    b.prism([x, 3, anchor], [x, front, anchor], 0.35, 0.35, 4, CABLE_DARK);
+    b.box([x, 3, anchor - 5], 2.4, 2.4, 5, 0, STEEL_DARK);
+  }
+}
+
+/**
+ * The valley station's moving parts (bit 1 off: the summit station has none): its
+ * cables climbing along +y to the summit station, its two cabins (red, glazed, hung
+ * from their carriages) moved along them in the vertex shader, one up, one down
+ */
+function cableStationParts(b: LowPolyBuilder, part: PropPart) {
+  const { front, anchor, rail, span, slope } = CABLE;
+  part(1, 0, 0, () => {
+    for (const x of [-rail, rail]) {
+      b.prism(
+        [x, front, anchor],
+        [x, front + span, anchor + span * slope],
+        0.35,
+        0.35,
+        4,
+        CABLE_DARK
+      );
+    }
+  });
+  [rail, -rail].forEach((x, k) => {
+    part(1, 0, k + 1, () => {
+      b.box([x, front, anchor - 0.6], 1.4, 3.6, 1.4, 0, CABLE_DARK);
+      b.prism(
+        [x, front, anchor - 0.6],
+        [x, front, 17],
+        0.3,
+        0.3,
+        4,
+        CABLE_DARK
+      );
+      b.box([x, front, 16], 3, 3, 1, 0, STEEL_DARK);
+      b.box([x, front, 9], 5.6, 7, 7, 0, LIGHTHOUSE_RED);
+      b.box([x, front, 9], 5.8, 7.2, 0.8, 0, STEEL_DARK);
+      for (const side of [-1, 1]) {
+        const y = front + side * 3.55;
+        quad(
+          b,
+          [x - 2.4 * side, y, 11.6],
+          [x + 2.4 * side, y, 11.6],
+          [x + 2.4 * side, y, 15],
+          [x - 2.4 * side, y, 15],
+          GLASS
+        );
+        const sx = x + side * 2.85;
+        quad(
+          b,
+          [sx, front + 3 * side, 11.6],
+          [sx, front - 3 * side, 11.6],
+          [sx, front - 3 * side, 15],
+          [sx, front + 3 * side, 15],
+          GLASS
+        );
+      }
+    });
+  });
+}
+
+/**
+ * A cable car's pylon (CABLE.pylon high at scale 1, scaled to reach the cables): four
+ * tapering steel legs on concrete feet, braced, a head and an arm across the line
+ * whose top carries the cables (wide: they rest on it at any scale)
+ */
+function cablePylon(b: LowPolyBuilder) {
+  const top = CABLE.pylon;
+  const corners: [number, number][] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  const at = (z: number, [sx, sy]: [number, number]): Vec => {
+    const r = 4 - (2.4 * (z + 2)) / (top - 2);
+    return [sx * r, sy * r, z];
+  };
+  for (const c of corners) {
+    b.box([c[0] * 4, c[1] * 4, -3], 2.4, 2.4, 3.6, 0, CONCRETE);
+    b.prism(at(-2, c), at(top - 4, c), 0.55, 0.45, 4, STEEL);
+  }
+  // (the bracing: a zigzag on each face)
+  const levels = [0, 9, 18, 27, top - 4];
+  corners.forEach((c, i) => {
+    const d = corners[(i + 1) % 4];
+    for (let k = 0; k + 1 < levels.length; k++) {
+      const [from, to] = k % 2 ? [c, d] : [d, c];
+      b.prism(
+        at(levels[k], from),
+        at(levels[k + 1], to),
+        0.22,
+        0.22,
+        3,
+        STEEL_DARK
+      );
+    }
+  });
+  b.box([0, 0, top - 4], 3.6, 3.6, 2, 0, STEEL_DARK);
+  b.box([0, 0, top - 2], 19, 2.4, 1.6, 0, STEEL);
+  b.box([0, 0, top - 0.4], 18, 1.4, 0.4, 0, CABLE_DARK);
+  for (const x of [-8, 8]) {
+    b.prism([x, 0, top - 2], [x * 0.25, 0, top - 6], 0.3, 0.3, 3, STEEL_DARK);
+  }
 }
 
 /**
@@ -2882,6 +3230,74 @@ const SPINNING: Record<
   },
 };
 
+/**
+ * A prop's part drawn by `draw`: shown when its variant's (a prop's 6th number) bit
+ * `mask` is `want` (0 or 1; `mask` 0: always), moved along the cable car's line
+ * (`move` 1: up from the valley station, 2: down from the summit; 0: not moved)
+ */
+type PropPart = (
+  mask: number,
+  want: number,
+  move: number,
+  draw: () => void
+) => void;
+
+/**
+ * The props drawn in variants (their parts marked `hubPart`, the instance's variant
+ * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
+ * valley station's only), added after the prop's own model
+ */
+const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
+  chalet: chaletParts,
+  cablestation: cableStationParts,
+};
+
+/**
+ * The variant parts in the vertex shader: a part not shown folded into the model's
+ * foot; the cabins moved along the cables (a round trip in CABLE.trip units of the
+ * wind's phase, easing in and out of the stations), the world position (lighting,
+ * facets) and the screen position following
+ */
+const PART_VERTEX = /* glsl */ `
+  #ifdef USE_INSTANCING
+    mat4 hubModel = modelMatrix * instanceMatrix;
+  #else
+    mat4 hubModel = modelMatrix;
+  #endif
+  float hubBit = hubPart.x > 0.5 ? mod(floor(hubHue / hubPart.x + 0.01), 2.0) : hubPart.y;
+  float hubShown = 1.0 - step(0.5, abs(hubBit - hubPart.y));
+  float hubTrip = abs(fract(uWindPhase / ${CABLE.trip.toFixed(1)}) * 2.0 - 1.0);
+  float hubAlong = smoothstep(0.05, 0.95, hubTrip) * ${CABLE.span.toFixed(1)};
+  float hubD = hubPart.z > 1.5 ? ${CABLE.span.toFixed(1)} - hubAlong : hubAlong;
+  vec3 hubP = transformed
+    + step(0.5, hubPart.z) * vec3(0.0, hubD, hubD * ${CABLE.slope.toFixed(3)});
+  vHubWorld = (hubModel * vec4(hubP * hubShown, 1.0)).xyz;
+  vHubFacet = vHubWorld;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
+  // HUB_VERTEX`;
+
+/** A material drawing a prop's variant parts (PARTS), moving the cable car's cabins */
+function partMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-part",
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_WIND);
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "void main() {",
+            `${WIND_GLSL}
+            attribute vec3 hubPart;
+            attribute float hubHue;
+            void main() {`
+          )
+          .replace("// HUB_VERTEX", PART_VERTEX);
+      },
+    }
+  );
+}
+
 /** The spinning parts' speed (rad per unit of the wind's phase: ~0.85 a second calm) */
 const SPIN_SPEED = 1.05;
 
@@ -2998,6 +3414,20 @@ export function propModel(type: string): BufferGeometry | null {
       members.push(member, wing);
     }
   });
+  // (the variant parts: each vertex's mask, wanted bit and motion)
+  const parts = PARTS[type];
+  const marks: number[] = [];
+  if (parts) {
+    marks.length = builder.vertexCount * 3;
+    marks.fill(0);
+    parts(builder, (mask, want, move, draw) => {
+      const from = builder.vertexCount;
+      draw();
+      for (let i = from; i < builder.vertexCount; i++) {
+        marks.push(mask, want, move);
+      }
+    });
+  }
   const spin = SPINNING[type];
   const fixed = builder.vertexCount;
   spin?.build(builder);
@@ -3006,6 +3436,12 @@ export function propModel(type: string): BufferGeometry | null {
     return null;
   }
   (mesh.material as MeshBasicMaterial).dispose();
+  if (parts) {
+    mesh.geometry.setAttribute(
+      "hubPart",
+      new BufferAttribute(new Float32Array(marks), 3)
+    );
+  }
   if (spin) {
     const marks = new Float32Array(builder.vertexCount);
     marks.fill(1, fixed);
@@ -3382,6 +3818,7 @@ export class HubProps {
   private readonly spinMaterials: MeshBasicMaterial[] = [];
   private readonly faunaMaterials: MeshBasicMaterial[] = [];
   private tintMaterial: MeshBasicMaterial | null = null;
+  private partMaterial: MeshBasicMaterial | null = null;
   private waterfallMaterial: MeshBasicMaterial | null = null;
   private placedAt: [number, number] | null = null;
   private readonly matrix = new Matrix4();
@@ -3415,6 +3852,13 @@ export class HubProps {
         );
         this.tintMaterial ??= tintMaterial();
         material = this.tintMaterial;
+      } else if (PARTS[type]) {
+        geometry.setAttribute(
+          "hubHue",
+          new InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE), 1)
+        );
+        this.partMaterial ??= partMaterial();
+        material = this.partMaterial;
       } else if (SPINNING[type]) {
         material = spinMaterial(SPINNING[type].height, SPINNING[type].upright);
         this.spinMaterials.push(material);
@@ -3519,6 +3963,10 @@ export class HubProps {
               index * 3
             );
           }
+          const variant = mesh.geometry.getAttribute("hubHue");
+          if (variant) {
+            (variant.array as Float32Array)[index] = prop.hue ?? 0;
+          }
           const tints = this.tints[prop.type];
           if (tints && mesh.instanceColor) {
             (mesh.instanceColor.array as Float32Array).set(
@@ -3537,6 +3985,10 @@ export class HubProps {
         const tint = mesh.geometry.getAttribute("hubTint");
         if (tint) {
           tint.needsUpdate = true;
+        }
+        const variant = mesh.geometry.getAttribute("hubHue");
+        if (variant) {
+          variant.needsUpdate = true;
         }
         if (mesh.instanceColor) {
           mesh.instanceColor.needsUpdate = true;
@@ -3558,6 +4010,7 @@ export class HubProps {
     }
     this.material.dispose();
     this.tintMaterial?.dispose();
+    this.partMaterial?.dispose();
     this.waterfallMaterial?.dispose();
     for (const material of [
       ...this.swayMaterials,
