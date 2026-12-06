@@ -2,7 +2,7 @@
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
 decks or water far too high, props standing in the water or on a road, props of an
-unknown type, missing files. Prints a report; exits 1 when something is beyond the
+unknown type, biomes out of the island's list, missing files. Prints a report; exits 1 when something is beyond the
 tolerances (the night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -29,14 +29,22 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
               "bridgestone", "bridgewood", "bridgedeck"}
 #: Props standing on the water by design (the rivers' falls and rapids)
 WET_OK = {"waterfall", "foam"}
+#: The region files' layouts read (island.json's "format", see island1_map.py)
+FORMATS = (1, 2)
+#: A point's biome byte: no biome (format 2)
+NO_BIOME = 255
 
 
 def load(base):
+    """The island: its info, heights (px), flags (water / road / bridge / lava bits),
+    biomes (indices, NO_BIOME: none) and props"""
     info = json.load(open(os.path.join(base, "island.json")))
     side = info["region"] + 1
     rows, cols, size = info["rows"], info["cols"], info["region"]
+    v2 = info.get("format", 1) >= 2
     heights = np.zeros((rows, cols))
     attrs = np.zeros((rows, cols), np.uint8)
+    biomes = np.zeros((rows, cols), np.uint8)
     props = []
     for ry in range(info["regionRows"]):
         for rx in range(info["regionCols"]):
@@ -46,18 +54,26 @@ def load(base):
             j0, i0 = ry * size, rx * size
             hh, ww = min(size, rows - j0), min(size, cols - i0)
             heights[j0:j0 + hh, i0:i0 + ww] = h[:hh, :ww] * info["heightUnit"]
+            if v2:
+                b = np.frombuffer(raw[side * side * 3:side * side * 4],
+                                  np.uint8).reshape(side, side)
+            else:
+                # (format 1: the biome in the attribute byte's low 4 bits, 15: none)
+                b = np.where((a & 0x0f) == 0x0f, NO_BIOME, a & 0x0f)
+                a = a & 0xf0
             attrs[j0:j0 + hh, i0:i0 + ww] = a[:hh, :ww]
+            biomes[j0:j0 + hh, i0:i0 + ww] = b[:hh, :ww]
             path = os.path.join(base, "r%d-%d.props.json" % (rx, ry))
             if os.path.exists(path):
                 props += json.load(open(path))
-    return info, heights, attrs, props
+    return info, heights, attrs, biomes, props
 
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     base = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..",
                                              "src", "assets", "hub", "island1")
-    info, h, a, props = load(base)
+    info, h, a, biomes, props = load(base)
     cell = info["cell"]
     bridge = (a & 0x40) > 0
     # (a bridge's deck over the water has both bits: the deck, not the water)
@@ -66,6 +82,17 @@ def main():
     lava = (a & 0x80) > 0
     problems = []
     report = {}
+
+    # The format, the biomes (an index in the island's list, or none)
+    if info.get("format", 1) not in FORMATS:
+        problems.append("unknown format %s (read: %s)" % (info.get("format"), FORMATS))
+    bad = (biomes >= len(info["biomes"])) & (biomes != NO_BIOME)
+    report["biomes"] = "%d (%d points without)" % (len(info["biomes"]),
+                                                    int((biomes == NO_BIOME).sum()))
+    if bad.any():
+        problems.append("%d points of an unknown biome, first: %s" % (
+            int(bad.sum()), ", ".join("(%d, %d) %d" % (i * cell, j * cell, biomes[j, i])
+                                      for j, i in np.argwhere(bad)[:6])))
 
     # Spikes (not at the lava's edge: the crater's walls are steep by design)
     med = ndimage.median_filter(h, 3)

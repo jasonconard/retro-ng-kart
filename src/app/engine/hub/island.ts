@@ -38,6 +38,8 @@ export interface IslandDecal {
 }
 
 export interface IslandInfo {
+  /** The points' layout in the region files (see ISLAND_FORMAT; absent: 1) */
+  format?: number;
   id: string;
   name: string;
   cell: number;
@@ -74,17 +76,72 @@ export interface IslandInfo {
   shoreScale?: number;
 }
 
-/** A point's flags (its attribute byte; the low 4 bits: its biome) */
-export const ATTR_BIOME = 0x0f;
-export const ATTR_WATER = 0x10;
-export const ATTR_ROAD = 0x20;
-export const ATTR_BRIDGE = 0x40;
+/**
+ * The region files' layout (island.json's `format`), (region + 1)² points each, in rows:
+ * - 2 (now): Int16 heights (heightUnit), Uint8 flags (16 water, 32 road, 64 bridge,
+ *   128 lava; bits 0..3 free for future flags), Uint8 biome (an index in `biomes`,
+ *   NO_BIOME: none), Int8 shore;
+ * - 1 (before): Int16 heights, Uint8 flags with the biome in its low 4 bits, Int8 shore.
+ * far.bin follows it (format 2: a biome byte per point after the flags).
+ */
+export const ISLAND_FORMAT = 2;
+/** A point's biome byte: no biome */
+export const NO_BIOME = 255;
+
+/**
+ * A point's word in memory (attrAt): its biome in the low byte, its flags byte (the
+ * file's) in the high byte, so `attr & ATTR_BIOME` is its biome
+ */
+export const ATTR_BIOME = 0xff;
+export const ATTR_WATER = 0x10_00;
+export const ATTR_ROAD = 0x20_00;
+export const ATTR_BRIDGE = 0x40_00;
 /**
  * A bridge's deck over the water (both bits): the kart rolls on its height, the chunks
  * draw the water under it (its level read from the water beside)
  */
 export const ATTR_DECK = ATTR_WATER | ATTR_BRIDGE;
-export const ATTR_LAVA = 0x80;
+export const ATTR_LAVA = 0x80_00;
+
+/**
+ * The points' words from the files' bytes: `flags` (format 2) and `biomes`, or the old
+ * attribute bytes alone (format 1: `biomes` null, the biome in the low 4 bits, 15: none)
+ */
+export function pointWords(
+  flags: Uint8Array,
+  biomes: Uint8Array | null
+): Uint16Array {
+  const out = new Uint16Array(flags.length);
+  for (const [k, f] of flags.entries()) {
+    let biome: number;
+    if (biomes) {
+      biome = biomes[k];
+    } else {
+      biome = f & 0x0f;
+      biome = biome === 0x0f ? NO_BIOME : biome;
+    }
+    out[k] = ((f & 0xf0) << 8) | biome;
+  }
+  return out;
+}
+
+/** A region file's points (`side`: its points per row, `format`: island.json's) */
+export function decodeRegion(
+  bin: ArrayBuffer,
+  side: number,
+  format = 1
+): { heights: Int16Array; attrs: Uint16Array; shore: Int8Array | null } {
+  const count = side * side;
+  // (copied: the Int16 view must start on an even byte)
+  const heights = new Int16Array(bin.slice(0, count * 2));
+  const flags = new Uint8Array(bin, count * 2, count);
+  const v2 = format >= 2;
+  const biomes = v2 ? new Uint8Array(bin, count * 3, count) : null;
+  const at = v2 ? count * 4 : count * 3;
+  const shore =
+    bin.byteLength >= at + count ? new Int8Array(bin, at, count) : null;
+  return { heights, attrs: pointWords(flags, biomes), shore };
+}
 
 /** A prop: type (index in propTypes), map x, y, scale (1 = normal), rotation (rad) */
 export interface IslandProp {
@@ -190,7 +247,8 @@ export class IslandRegion {
 
   constructor(
     readonly heights: Int16Array,
-    readonly attrs: Uint8Array,
+    /** The points' words (biome and flags, see ATTR_BIOME) */
+    readonly attrs: Uint16Array,
     /** The smooth shore (0 on the waterline, > 0 in the water), if exported */
     readonly shore: Int8Array | null = null
   ) {}
@@ -292,12 +350,11 @@ export class Island implements TerrainProvider {
         .then((r) => (r.ok ? r.json() : []))
         .catch(() => []),
     ]);
-    const count = this.side * this.side;
-    // (copied: the Int16 view must start on an even byte)
-    const heights = new Int16Array(bin.slice(0, count * 2));
-    const attrs = new Uint8Array(bin, count * 2, count);
-    const shore =
-      bin.byteLength >= count * 4 ? new Int8Array(bin, count * 3, count) : null;
+    const { heights, attrs, shore } = decodeRegion(
+      bin,
+      this.side,
+      this.info.format
+    );
     const region = new IslandRegion(heights, attrs, shore);
     region.props = (props as number[][]).map(
       ([type, x, y, scale, rot, hue]) => ({
@@ -421,7 +478,7 @@ export class Island implements TerrainProvider {
     return region ? region.heights[index] * this.info.heightUnit : 0;
   }
 
-  /** A point's attribute byte (sea where its region isn't loaded) */
+  /** A point's word (biome and flags; sea where its region isn't loaded) */
   pointAttr(i: number, j: number): number {
     const [region, index] = this.locate(i, j);
     return region ? region.attrs[index] : ATTR_WATER;
@@ -499,7 +556,7 @@ export class Island implements TerrainProvider {
     return this.facet;
   }
 
-  /** The nearest point's attribute byte */
+  /** The nearest point's word (biome and flags, see ATTR_BIOME) */
   attrAt(x: number, y: number): number {
     const cell = this.info.cell;
     return this.pointAttr(Math.round(x / cell), Math.round(y / cell));

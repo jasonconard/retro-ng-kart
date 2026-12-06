@@ -13,6 +13,7 @@ import {
   Vector3,
 } from "three";
 import {
+  ATTR_BIOME,
   ATTR_BRIDGE,
   ATTR_LAVA,
   ATTR_ROAD,
@@ -20,7 +21,13 @@ import {
   Island,
   IslandBiome,
 } from "./island";
-import { HUB_BIOMES, HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT } from "./hub-light";
+import {
+  HUB_GLOW,
+  HUB_GLOW_GLSL,
+  HUB_LIGHT,
+  hubBiomeSlots,
+  setHubBiomeCount,
+} from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 
 /**
@@ -313,7 +320,8 @@ function clumpGeometry(): InstancedBufferGeometry {
 
 // ---- The shader ----
 
-const VERTEX_HEAD = /* glsl */ `
+/** The vertex shader's head (`slots`: the biome slots, hubBiomeSlots) */
+const vertexHead = (slots: number) => /* glsl */ `
 ${WIND_GLSL}
 attribute vec2 aBlade;
 attribute vec4 iPos;
@@ -321,11 +329,11 @@ attribute vec4 iShape;
 attribute vec2 iNormal;
 uniform vec3 uGrassCenter;
 uniform vec2 uGrassKart;
-uniform vec3 uGrassFoot[${HUB_BIOMES}];
-uniform vec3 uGrassTip[${HUB_BIOMES}];
-uniform vec3 uGrassGround[${HUB_BIOMES}];
-uniform vec4 uHubCover[${HUB_BIOMES}];
-uniform float uHubWet[${HUB_BIOMES}];
+uniform vec3 uGrassFoot[${slots}];
+uniform vec3 uGrassTip[${slots}];
+uniform vec3 uGrassGround[${slots}];
+uniform vec4 uHubCover[${slots}];
+uniform float uHubWet[${slots}];
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uMoonDir;
@@ -441,12 +449,15 @@ export class HubGrass {
   ) {
     this.options = { budget: 1.5, ...options };
     const info = island.info;
-    this.biomes = Array.from({ length: HUB_BIOMES }, (_, b) => {
+    // (the shaders' biome slots: the island's biomes, then none)
+    setHubBiomeCount(info.biomes.length);
+    const slots = hubBiomeSlots();
+    this.biomes = Array.from({ length: slots }, (_, b) => {
       const biome: IslandBiome | undefined = info.biomes[b];
       return (biome && GRASS_BIOMES[biome.id]) || null;
     });
     const color = new Color();
-    for (let b = 0; b < HUB_BIOMES; b++) {
+    for (let b = 0; b < slots; b++) {
       const grass = this.biomes[b];
       color.set(grass?.foot ?? "#4f8f33");
       this.uniforms.uGrassFoot.value.push(
@@ -476,7 +487,7 @@ export class HubGrass {
         this.uniforms
       );
       shader.vertexShader = shader.vertexShader
-        .replace("void main() {", VERTEX_HEAD)
+        .replace("void main() {", vertexHead(slots))
         .replace("#include <begin_vertex>", VERTEX_BODY);
       shader.fragmentShader = shader.fragmentShader
         .replace(
@@ -490,7 +501,7 @@ export class HubGrass {
           diffuseColor.rgb *= vGrassColor;`
         );
     };
-    this.material.customProgramCacheKey = () => "hub-grass";
+    this.material.customProgramCacheKey = () => `hub-grass${slots}`;
     this.mesh = new Mesh(this.geometry, this.material);
     // (placed in world coordinates by the shader, everywhere around: never culled)
     this.mesh.frustumCulled = false;
@@ -730,7 +741,7 @@ export class HubGrass {
         if (attr & blocked) {
           continue;
         }
-        const grass = this.biomes[attr & 0x0f];
+        const grass = this.biomes[attr & ATTR_BIOME];
         if (!grass) {
           continue;
         }
@@ -776,7 +787,7 @@ export class HubGrass {
           height,
           rank,
           tint,
-          attr & 0x0f,
+          attr & ATTR_BIOME,
           -dx * inv,
           dy * inv
         );

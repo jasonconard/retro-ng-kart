@@ -1,4 +1,15 @@
-import { ATTR_BRIDGE, ATTR_ROAD, ATTR_WATER, Island, isDeck } from "./island";
+import {
+  ATTR_BIOME,
+  ATTR_BRIDGE,
+  ATTR_LAVA,
+  ATTR_ROAD,
+  ATTR_WATER,
+  ISLAND_FORMAT,
+  Island,
+  NO_BIOME,
+  decodeRegion,
+  isDeck,
+} from "./island";
 
 describe("island bridges", () => {
   it("rolls on a bridge's deck over the water, falls in the water beside it", () => {
@@ -30,5 +41,55 @@ describe("island solids", () => {
     const straight = [0, 0, 20, 5, 1, 0];
     expect(Island.insideSolid(straight, 15, 0)).toBe(true);
     expect(Island.insideSolid(straight, 0, 15)).toBe(false);
+  });
+});
+
+describe("island region files", () => {
+  /** A region file of 2 x 2 points: heights, flags, biomes (format 2), shore */
+  function region(format: number, flags: number[], biomes: number[]) {
+    const count = 4;
+    const v2 = format >= 2;
+    const bin = new ArrayBuffer(count * (v2 ? 5 : 4));
+    new Int16Array(bin, 0, count).set([10, -20, 300, 4000]);
+    new Uint8Array(bin, count * 2, count).set(flags);
+    if (v2) {
+      new Uint8Array(bin, count * 3, count).set(biomes);
+    }
+    new Int8Array(bin, count * (v2 ? 4 : 3), count).set([0, 5, -5, 127]);
+    return bin;
+  }
+
+  it("reads a biome of its own byte (format 2), beyond 15", () => {
+    const { heights, attrs, shore } = decodeRegion(
+      region(2, [0, 0x10, 0x20 | 0x40, 0x80], [20, 0, 254, NO_BIOME]),
+      2,
+      ISLAND_FORMAT
+    );
+    expect([...heights]).toEqual([10, -20, 300, 4000]);
+    expect([...attrs].map((a) => a & ATTR_BIOME)).toEqual([
+      20,
+      0,
+      254,
+      NO_BIOME,
+    ]);
+    expect(attrs[0] & (ATTR_WATER | ATTR_ROAD | ATTR_BRIDGE | ATTR_LAVA)).toBe(
+      0
+    );
+    expect(attrs[1] & ATTR_WATER).toBe(ATTR_WATER);
+    expect(attrs[2] & ATTR_ROAD && attrs[2] & ATTR_BRIDGE).toBeTruthy();
+    expect(attrs[3] & ATTR_LAVA).toBe(ATTR_LAVA);
+    expect([...shore!]).toEqual([0, 5, -5, 127]);
+  });
+
+  it("still reads the old files (format 1: the biome in the flags' low 4 bits)", () => {
+    const { attrs, shore } = decodeRegion(
+      region(1, [0x13, 0x0e, 0x2f, 0x80], []),
+      2
+    );
+    expect([...attrs].map((a) => a & ATTR_BIOME)).toEqual([3, 14, NO_BIOME, 0]);
+    expect(Island.wet(attrs[0])).toBe(true);
+    expect(attrs[2] & ATTR_ROAD).toBe(ATTR_ROAD);
+    expect(attrs[3] & ATTR_LAVA).toBe(ATTR_LAVA);
+    expect([...shore!]).toEqual([0, 5, -5, 127]);
   });
 });

@@ -168,7 +168,6 @@ def place_desert_sites(fin, names, taken, prop_types, cell, sites, footprint, sc
         attrs[pond] |= a_water
         green = ~pond & ~hard[sl] & (rr < radius + GREEN * (0.8 + 0.4 * wavy(angle * 2)))
         biome[sl][green] = meadow
-        attrs[green] = (attrs[green] & 0xF0) | meadow
         # Palms: a ring on the shore, a few further out
         shore = radius * cell
         n = int(2 * math.pi * shore / 62)

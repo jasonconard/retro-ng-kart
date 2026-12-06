@@ -10,7 +10,7 @@ import {
   Object3D,
 } from "three";
 import { setHubGroundBiomes, withHubGround } from "./hub-ground";
-import { GLOW, NO_BIOME, litByHub } from "./hub-light";
+import { GLOW, litByHub } from "./hub-light";
 import {
   CutAt,
   ShoreVertex,
@@ -25,6 +25,7 @@ import {
   ATTR_ROAD,
   ATTR_WATER,
   Island,
+  NO_BIOME,
   Rgb,
   isDeck,
 } from "./island";
@@ -283,12 +284,12 @@ export class Chunks {
     // The chunk's points (heights in map px, attributes), (span + 1)²
     const side = span + 1;
     const hs = new Float32Array(side * side);
-    const as = new Uint8Array(side * side);
+    const as = new Uint16Array(side * side);
     const len = step * cell;
     // (with a margin: a water point's distance to the shore looks beyond the chunk)
     const reach = Math.max(2, Math.ceil(SHORE_REACH / step));
     const ext = side + 2 * reach;
-    const es = new Uint8Array(ext * ext);
+    const es = new Uint16Array(ext * ext);
     // (the smooth shore: where the shore's facets are cut)
     const ss = new Float32Array(side * side);
     this.shoreGrid = ss;
@@ -649,8 +650,8 @@ export class Chunks {
    * tells). `es`: the attributes with a margin of `reach` points
    */
   private shoreDistances(
-    as: Uint8Array,
-    es: Uint8Array,
+    as: Uint16Array,
+    es: Uint16Array,
     side: number,
     reach: number,
     len: number
@@ -886,7 +887,7 @@ export class Chunks {
     positions: number[],
     colors: number[],
     hs: Float32Array,
-    as: Uint8Array,
+    as: Uint16Array,
     side: number,
     span: number,
     len: number,
