@@ -17,8 +17,8 @@ from scipy import ndimage
 
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
 SPIKE = 60.0
-#: Known spikes (sea stacks on the north coast's cliffs, since the first export)
-SPIKES_ALLOWED = 5
+#: Known spikes (none: the sea cliffs' lone columns and notches are smoothed at the source)
+SPIKES_ALLOWED = 0
 #: A bridge's deck at most this high above the lowest water beside it (px)
 DECK_MAX = 60.0
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
