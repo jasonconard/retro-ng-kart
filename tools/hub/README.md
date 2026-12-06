@@ -144,6 +144,49 @@ flattened under them (a ring around blending in), as under the village's houses.
 Types: caravanserai, colossus, colossushead, tent (`hub-props.ts`, solids in
 `island.ts`: their FOOTPRINTS here are the same half extents).
 
+## The salt flat and the red canyon (`desert_biomes.py`)
+
+Two biomes cut out of the desert (BIOMES `saltflat`, `redcanyon`: no seed, the other
+biomes keep every cell). `place_props` calls `carve_desert_biomes` right after
+`place_desert_sites` (fin's biome and heights changed there: the desert's PROP_RULES
+plants then keep out, their draws unchanged), then `place_desert_biome_props`; both
+use SEED + 2008. Each zone (SALTFLAT, REDCANYON: an ellipse in cells, its edge wobbling
+by EDGE of its radius) only takes desert cells. The relief eases in over EDGE_FADE
+cells from its edge, and fades out near the water (PROTECT: an oasis' pond and basin
+keep their ground), the lava, the bridges, the circuits, the roads (ROAD_FADE) and the
+race sites (SITE_FADE):
+
+- the salt flat: the ground brought to its own blur over SALT_BLUR cells (very flat;
+  the ruins, the camp and the caravanserai in it end up on level ground); a few white
+  rocks and boulders (their 6th number: PROP_TINTS 1), pale pebbles, rare bones;
+- the red canyon: a floor (the ground's blur, CANYON_FLOOR_BLUR) plus TERRACES on a
+  smooth noise biased up toward the zone's heart, minus winding GORGEs (where another
+  noise is near 0). Each step is a smoothstep of the distance to its level's contour
+  (the noise over its slope: cliffs about 2 x CLIFF cells wide, whatever the noise's
+  slope; at most ~45 px per cell). The places already there (taken cells within
+  SITE_GAP of each other, SITE_CELLS or more: a ruined site, a caravanserai, a statue,
+  a camp) keep their ground; a lone ruined piece gets a level shelf. Props: ARCHES
+  `stonearch` on flat ground (both legs free and level, ARCH_APART apart), `hoodoo`
+  clusters (HOODOO_GRID, 2 to 5 within HOODOO_CLUSTER px, tint 0-2), red rocks and
+  boulders (tint 2), bushes, dead trees, red pebbles (DETAIL_TINTS pebbles 5).
+
+`ground_details.py` draws these two biomes' DETAILS last (LATE_DETAILS, after the
+rivers' banks: the other small things keep their places). In the engine: LOOKS
+`saltflat` (`cracks`: a hex tiling warped by the noise, raised grey cracks, a shade per
+polygon, faded when a pixel is wider than ~3-8 px; `puddles`: sky-blue mirror patches
+where a large noise is high, a damp rim) and `redcanyon` (`bands`: color bands by
+height, warped by the noise; red rock on the cliffs), both in `uGroundQ` (cracks,
+bands, puddles: the 8th per-biome array of the ground's fragment shader, the cracks
+and puddles not in the far island's); GRASS_BIOMES `redcanyon` (sparse dry tufts);
+BIOME_WEATHERS (salt flat: sunny, mirage, starry night common; heatwave, neutral;
+cloudy rare. Canyon: sunny; sandstorm, neutral, heatwave, starry night, cloudy; storm
+rare); BIOME_DRIFT (canyon 0.55, salt 0.1). Solids: `stonearch` [6, 5, 25] (its two
+legs, a kart passes under the span), `hoodoo` 6.5. `PROP_TINTS` (`hub-props.ts`):
+per-instance colors for `rock`, `boulder`, `hoodoo`, drawn at the full prop range
+(unlike DETAIL_TINTS). Today: salt flat 44 179 cells, canyon 40 342 cells (heights
+62..249 px), 7 arches, 91 hoodoos; the 105 places of the desert inside them unchanged
+and valid.
+
 ## The coast's lighthouses, fishing villages and wrecks (`coast_sites.py`)
 
 `place_props` calls `place_coast_sites` after the other sites (the glowing forest),
@@ -361,7 +404,7 @@ optional looks by its id: `LOOKS` (`hub-ground.ts`), `GRASS_BIOMES` (`hub-grass.
 `BIOME_WEATHERS` (`weather/hub-weather-catalog.ts`), `BIOME_DRIFT` / `BIOME_SPORES`
 (`weather/hub-weather.ts`). The shaders' biome slots follow `biomes` by themselves
 (`setHubBiomeCount`, `hub-light.ts`: the island's biomes + 1 without weather); every
-slot costs a uniform vector per array (7 arrays in the ground's fragment shader), so
+slot costs a uniform vector per array (8 arrays in the ground's fragment shader), so
 keep the island under ~30 biomes for the phones.
 
 Roads are ~3 points wide (1.75 cells from the centerline), flat across, smoothed along,

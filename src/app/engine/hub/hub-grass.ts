@@ -194,6 +194,14 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     tip: "#4f9a86",
     patchy: 0.7,
   },
+  // (the red canyon's: dry tufts, sparse)
+  redcanyon: {
+    density: 0.16,
+    height: 8,
+    foot: "#7a6a3a",
+    tip: "#d8c486",
+    patchy: 0.92,
+  },
   beach: {
     density: 0.06,
     height: 9,

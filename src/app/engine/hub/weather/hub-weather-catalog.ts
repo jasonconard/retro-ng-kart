@@ -1053,6 +1053,25 @@ export const BIOME_WEATHERS: Record<
     ["cloudy", "R"],
     ["earthquake", "R"],
   ],
+  // (the salt flat: clear, mirages and heat haze, starry nights)
+  saltflat: [
+    ["sunny", "C"],
+    ["mirage", "C"],
+    ["starry-night", "C"],
+    ["heatwave", "U"],
+    ["neutral", "U"],
+    ["cloudy", "R"],
+  ],
+  // (the red canyon: clear skies, the wind's sand, rare storms)
+  redcanyon: [
+    ["sunny", "C"],
+    ["sandstorm", "U"],
+    ["neutral", "U"],
+    ["heatwave", "U"],
+    ["starry-night", "U"],
+    ["cloudy", "U"],
+    ["storm", "R"],
+  ],
   swamp: [
     ["fog", "C"],
     ["drizzle", "C"],

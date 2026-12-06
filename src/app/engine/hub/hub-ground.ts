@@ -22,7 +22,9 @@ import {
  * in the fragment shader by a small tiling noise texture sampled at three scales
  * (large patches ~1300 px, mid ~300 px, fine ~20-40 px, each rotated and offset: no
  * tiling seen), per biome: dry and lush patches, a grain, specks (dirt, litter, petals,
- * cinders), ripples and dunes on the sands, and rock on the steep facets (strata).
+ * cinders), ripples and dunes on the sands, and rock on the steep facets (strata);
+ * the salt flat's crust cracked in polygons and its mirror puddles, the red canyon's
+ * color bands by height.
  * The texture is mipmapped: the fine scales fade by themselves far away (no shimmer).
  *
  * A patch for `litByHub` (its `// HUB_ALBEDO` hook, kept for the others): modulates the
@@ -51,6 +53,13 @@ interface GroundLook {
   /** The rock on the steep facets, its strata's strength */
   rock: [number, number, number];
   strata: number;
+  /**
+   * The salt flat's crust cracked in polygons, color bands by height (the red
+   * canyon's layers), shallow mirror puddles (0..1)
+   */
+  cracks: number;
+  bands: number;
+  puddles: number;
 }
 
 /**
@@ -71,6 +80,9 @@ const NEUTRAL: GroundLook = {
   speck: [0.5, 0.5, 0.5],
   rock: [0.52, 0.5, 0.47],
   strata: 0.05,
+  cracks: 0,
+  bands: 0,
+  puddles: 0,
 };
 
 /** The looks by biome id (the island's biomes; others: neutral) */
@@ -199,6 +211,32 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     speck: [0.55, 0.32, 0.75],
     rock: [0.3, 0.32, 0.38],
   },
+  // The salt flat: white, its crust cracked in polygons, a few mirror puddles
+  saltflat: {
+    dry: [1.02, 1.02, 1.03],
+    lush: [0.92, 0.93, 0.96],
+    patches: 0.5,
+    grain: 0.035,
+    specks: 0.01,
+    speck: [0.78, 0.78, 0.8],
+    rock: [0.86, 0.85, 0.84],
+    strata: 0.03,
+    cracks: 1,
+    puddles: 1,
+  },
+  // The red canyon: red-orange sandstone in layers by height, a little sand
+  redcanyon: {
+    dry: [1.08, 0.96, 0.86],
+    lush: [0.86, 0.74, 0.68],
+    patches: 0.8,
+    grain: 0.08,
+    ripples: 0.25,
+    specks: 0.03,
+    speck: [0.45, 0.26, 0.18],
+    rock: [0.72, 0.38, 0.25],
+    strata: 0.16,
+    bands: 1,
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],
@@ -222,6 +260,8 @@ const GROUND = {
   uGroundSpeck: { value: slots(() => new Color(0.5, 0.5, 0.5)) },
   /** Rock (rgb), strata (a) */
   uGroundRock: { value: slots(() => new Vector4(0.5, 0.5, 0.5, 0)) },
+  /** Cracks, bands, puddles */
+  uGroundQ: { value: slots(() => new Vector4(0, 0, 0, 0)) },
 };
 
 /**
@@ -236,6 +276,7 @@ export function setHubGroundBiomes(ids: string[]) {
     GROUND.uGroundP.value = slots(() => new Vector4(0, 0, 0, 0));
     GROUND.uGroundSpeck.value = slots(() => new Color(0.5, 0.5, 0.5));
     GROUND.uGroundRock.value = slots(() => new Vector4(0.5, 0.5, 0.5, 0));
+    GROUND.uGroundQ.value = slots(() => new Vector4(0, 0, 0, 0));
   }
   ids.forEach((id, slot) => {
     const look: GroundLook = { ...NEUTRAL, ...LOOKS[id] };
@@ -249,6 +290,7 @@ export function setHubGroundBiomes(ids: string[]) {
     );
     GROUND.uGroundSpeck.value[slot].setRGB(...look.speck);
     GROUND.uGroundRock.value[slot].set(...look.rock, look.strata);
+    GROUND.uGroundQ.value[slot].set(look.cracks, look.bands, look.puddles, 0);
   });
 }
 
@@ -298,6 +340,7 @@ function groundPatch(
       uniform vec4 uGroundP[${n}];
       uniform vec3 uGroundSpeck[${n}];
       uniform vec4 uGroundRock[${n}];
+      uniform vec4 uGroundQ[${n}];
       ${plain ? "flat varying float vHubPlain;\nvarying float vHubBank;" : ""}
       void main() {`
     )
@@ -386,6 +429,40 @@ function albedo(mode: HubGroundMode): string {
     vec3 gRock = gRk.rgb * (1.0 + gStrata * gRk.a + gStrataFine * gRk.a * 0.5)
       * (0.84 + gM.b * 0.2 + gF.g * 0.16);
     gCol = mix(gCol, gRock, gRockAmt);
+    vec4 gQ = uGroundQ[gB];
+    // The red canyon's layers: bands of color by height (wavy, broken by the noise)
+    float gZb = vHubWorld.z * (1.0 / 22.0) + gL.g * 1.6 + gM.r * 0.5;
+    vec3 gBand = vec3(1.0) + vec3(0.12, 0.0, -0.08) * sin(gZb * 6.2832)
+      + vec3(0.07, 0.09, 0.1) * sin(gZb * 15.9 + 1.3);
+    gCol *= mix(vec3(1.0), gBand, gQ.y);
+    ${
+      far
+        ? ""
+        : `// The salt flat's crust: polygons (a hex tiling warped by the noise) parted
+    // by raised grey cracks, each a shade of its own; shallow mirror puddles (the
+    // sky's pale blue, no crack in them). Up close only (faded when a pixel is wide)
+    if (gQ.x + gQ.z > 0.0) {
+      vec2 gH = gP * (1.0 / 28.0) + (vec2(gM.g, gF.a) - 0.5) * 0.8 + (gG.ra - 0.5) * 0.12;
+      const vec2 gHs = vec2(1.0, 1.7320508);
+      vec4 gHc = floor(vec4(gH, gH - vec2(0.5, 1.0)) / gHs.xyxy) + 0.5;
+      vec4 gHd = vec4(gH - gHc.xy * gHs, gH - (gHc.zw + 0.5) * gHs);
+      bool gNear = dot(gHd.xy, gHd.xy) < dot(gHd.zw, gHd.zw);
+      vec2 gHq = abs(gNear ? gHd.xy : gHd.zw);
+      float gEdge = 0.5 - max(dot(gHq, gHs * 0.5), gHq.x);
+      float gAa = max(gFoot * (1.0 / 28.0), 0.004);
+      float gNearK = gQ.x * (1.0 - smoothstep(3.0, 8.0, gFoot));
+      float gCrack = (1.0 - smoothstep(0.012, 0.012 + gAa * 1.5, gEdge)) * gNearK;
+      float gRim = (1.0 - smoothstep(0.04, 0.09 + gAa, gEdge)) * gNearK - gCrack;
+      vec2 gId = gNear ? gHc.xy : gHc.zw + 0.5;
+      float gTone = fract(sin(dot(gId, vec2(12.99, 78.23))) * 43758.55) - 0.5;
+      float gPud = smoothstep(0.78, 0.8, gL.b * 0.72 + gM.a * 0.28) * gQ.z;
+      gCol *= 1.0 + (gTone * 0.06 * gNearK + gRim * 0.05) * (1.0 - gPud);
+      gCol = mix(gCol, gCol * vec3(0.84, 0.86, 0.9), gCrack * (1.0 - gPud));
+      float gWet = smoothstep(0.74, 0.78, gL.b * 0.72 + gM.a * 0.28) * gQ.z - gPud;
+      gCol *= 1.0 - 0.12 * gWet;
+      gCol = mix(gCol, vec3(0.45, 0.62, 0.86) * (1.0 + (gF.r - 0.5) * 0.25), gPud * 0.9);
+    }`
+    }
     ${
       mode === "terrain"
         ? `// Painted roads, bridges, ice: only a slight wear
