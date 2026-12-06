@@ -488,6 +488,11 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   int px, scale in hundredths, rot degrees; a lamppost's rot is perpendicular to its
   road). Never on water, lava, bridges, within 40 px of a road's centerline (lampposts
   aside) nor 320 px of a site.
+- `landmarks.json`: the props standing out on the horizon (`LANDMARK_TYPES`: the
+  desert's giants, the lighthouses, the alien ship, the cable car, the windmills, the
+  towers, the bridges...), all of the island's, `[type, x, y, scale, rot, hue, z,
+  biome]` (as the props, plus the ground's height in px and the biome index); the
+  engine draws them beyond the props' range (`hub-landmarks.ts`), none when missing.
 - `minimap.png`: 1 px per 32 map px (896 x 640), biomes, hillshade, water, roads.
 - `far.bin` (`far_terrain.py`): `Int32` cols, rows, step; `Int16` heights; `Uint8`
   flags; `Uint8` biomes (format 2), a point every 8 cells.
