@@ -98,12 +98,20 @@ its side, + toward the windmill; v behind it, away from the road):
   FIELD_ROAD px from a road (the texels follow the road's edge finely), FIELD_WATER px
   from the water (the banks' shaping skips taken cells), off the circuits and the race
   sites, not sown by another farm. Its crop (CROPS: wheat, rapeseed, lavender, ploughed
-  earth, greens) is drawn in rows along its long side (row and furrow colours, widths).
+  earth, greens) is drawn in rows along its long side (row and furrow colours, widths:
+  soft toon tones, each furrow ~12 % darker than its row). The paddock is painted too
+  (PADDOCK: grazed grass), and the greens' plots get low `croprow`s (green kinds) along
+  every CROPROW_EVERY-th row (CROPROW_MAX on the island; drawn within the small
+  things' range only).
 
 The fields are ground decals (as the circuits' ground): the farms are grouped (each
 group within DECAL_MAX px), one RGBA image per group (`fields-<k>.png`, at most
 DECAL_TEXELS texels a side: about 3 px a texel; transparent outside the plots), written
-by `export` after the circuits' in `island.json` `decals` (MAX_DECALS: 4 in all). The
+by `export` after the circuits' in `island.json` `decals` (MAX_DECALS: 4 in all),
+marked `bare`: `hub-decals.ts` reads them as painted (no sRGB decoding: the hub draws
+without colour management) and keeps their alpha on the CPU (512 texels a side at
+most), and `hub-grass.ts` grows no wild grass where it covers half the ground, short
+grass within 12 px of it (the verges). The
 terrain under them stays meadow. Every sown cell (and the yards) is marked in `taken`
 before the plants, flowers and small things are placed: none in the fields. Types:
 haystack, livestock (solid), croprow (`hub-props.ts`, tinted per instance like the

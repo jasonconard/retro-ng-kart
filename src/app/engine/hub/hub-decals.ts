@@ -2,6 +2,7 @@ import {
   DataTexture,
   LinearMipmapLinearFilter,
   NearestFilter,
+  NoColorSpace,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -16,7 +17,9 @@ import { IslandDecal } from "./island";
  * ribbons and the far island, in its square, fading into the island's ground at its
  * sides. Its water and lava are transparent (the island draws them). The farms' fields
  * too (tools/hub/farms.py: their crops' rows, transparent outside the plots). The hub's
- * light, weather (wet, snow, sand) and grass go on top.
+ * light, weather (wet, snow, sand) and grass go on top, but no wild grass grows on a
+ * `bare` decal (the fields: hubDecalBare reads its alpha, kept on the CPU at MASK_TEXELS
+ * a side at most, for hub-grass.ts).
  */
 
 /**
@@ -40,6 +43,72 @@ export const HUB_DECALS = {
 
 let count = 0;
 
+/** A bare decal's alpha on the CPU: at most this many texels a side */
+const MASK_TEXELS = 512;
+
+interface DecalMask {
+  x: number;
+  y: number;
+  size: number;
+  res: number;
+  alpha: Uint8Array;
+}
+
+const masks: DecalMask[] = [];
+/** Bumped when a mask arrives (the grass is built again) */
+let masksVersion = 0;
+
+/** A bare decal's alpha, read from its loaded image (none without a canvas) */
+function readMask(
+  decal: IslandDecal,
+  image: CanvasImageSource & { width: number }
+) {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const res = Math.max(1, Math.min(MASK_TEXELS, image.width));
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = res;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) {
+    return;
+  }
+  context.drawImage(image, 0, 0, res, res);
+  const data = context.getImageData(0, 0, res, res).data;
+  const alpha = new Uint8Array(res * res);
+  for (let k = 0; k < alpha.length; k++) {
+    alpha[k] = data[k * 4 + 3];
+  }
+  masks.push({ x: decal.x, y: decal.y, size: decal.size, res, alpha });
+  masksVersion++;
+}
+
+/**
+ * 0..1: how much a bare decal (a field) covers a map point (0 outside them, or while
+ * their images load)
+ */
+export function hubDecalBare(x: number, y: number): number {
+  for (const mask of masks) {
+    const u = (x - mask.x) / mask.size;
+    const v = (y - mask.y) / mask.size;
+    if (u >= 0 && v >= 0 && u < 1 && v < 1) {
+      const value =
+        mask.alpha[
+          Math.floor(v * mask.res) * mask.res + Math.floor(u * mask.res)
+        ];
+      if (value) {
+        return value / 255;
+      }
+    }
+  }
+  return 0;
+}
+
+/** Changes when a bare decal's mask arrives */
+export function hubDecalsVersion(): number {
+  return masksVersion;
+}
+
 /**
  * The island's decals: set before the ground's materials are made (the count is in
  * their shader); their images load in the background (nothing drawn until then)
@@ -55,13 +124,18 @@ export function setHubDecals(base: string, decals: IslandDecal[] = []) {
       decal.fade
     );
     loader.load(`${base}${decal.image}`, (texture) => {
-      texture.colorSpace = SRGBColorSpace;
+      // (the fields' colours as painted: the hub draws without colour management,
+      // so an sRGB image read as linear would come out darker and more saturated)
+      texture.colorSpace = decal.bare ? NoColorSpace : SRGBColorSpace;
       // (pixel art: sharp up close, smooth far away)
       texture.magFilter = NearestFilter;
       texture.minFilter = LinearMipmapLinearFilter;
       texture.anisotropy = 4;
       texture.flipY = false;
       texture.needsUpdate = true;
+      if (decal.bare) {
+        readMask(decal, texture.image as HTMLImageElement);
+      }
       HUB_DECALS.uDecalMaps.value[k] = texture;
     });
   });
@@ -75,6 +149,8 @@ export function disposeHubDecals() {
     }
   });
   count = 0;
+  masks.length = 0;
+  masksVersion++;
 }
 
 /** The decals' cache key part (their count is compiled in) */

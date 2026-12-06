@@ -29,6 +29,7 @@ import {
   setHubBiomeCount,
 } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
 
 /**
  * The island's grass: lots of little clumps of blades on the grassy grounds around the
@@ -99,6 +100,13 @@ const EDGE_CLEAR = 10;
 const MAX_SLOPE = 1.1;
 /** The clumps' foot sinks this much into the ground (map px) */
 const SINK = 0.4;
+/**
+ * The farms' fields (bare decals, hub-decals.ts): no grass where they cover half the
+ * ground; within this many px of one (the verges between their plots), mown short to
+ * this share of its height
+ */
+const VERGE_REACH = 12;
+const VERGE_TRIM = 0.35;
 /** Floats per clump: x, y (world), z, angle, height, rank, tint, biome, nx, ny */
 export const GRASS_STRIDE = 10;
 /** Blades per clump, triangles per blade */
@@ -436,6 +444,8 @@ export class HubGrass {
   private listedX = Number.NaN;
   private listedY = Number.NaN;
   private dirty = true;
+  /** The fields' masks the tiles were built with (hubDecalsVersion) */
+  private decals = hubDecalsVersion();
   private missing = 0;
   private retryIn = 0;
   private data: Float32Array;
@@ -542,6 +552,10 @@ export class HubGrass {
     const cy = y + dirY * ahead;
     this.uniforms.uGrassCenter.value.set(cx, -cy, radius);
 
+    if (this.decals !== hubDecalsVersion()) {
+      this.decals = hubDecalsVersion();
+      this.invalidate();
+    }
     let changed = false;
     if (
       this.dirty ||
@@ -754,6 +768,17 @@ export class HubGrass {
         if (keep >= chance) {
           continue;
         }
+        // (none on the fields, short in the verges between their plots)
+        const bare = hubDecalBare(x, y);
+        if (bare >= 0.5) {
+          continue;
+        }
+        const mown =
+          bare > 0 ||
+          hubDecalBare(x - VERGE_REACH, y) > 0 ||
+          hubDecalBare(x + VERGE_REACH, y) > 0 ||
+          hubDecalBare(x, y - VERGE_REACH) > 0 ||
+          hubDecalBare(x, y + VERGE_REACH) > 0;
         if (
           (island.attrAt(x - EDGE_CLEAR, y) & blocked) !== 0 ||
           (island.attrAt(x + EDGE_CLEAR, y) & blocked) !== 0 ||
@@ -778,7 +803,11 @@ export class HubGrass {
         const inv = 1 / Math.hypot(dx, dy, 1);
         // (taller in the thick of the meadows)
         const height =
-          grass.height * HEIGHT_SCALE * (0.7 + 0.6 * size) * (0.8 + 0.3 * open);
+          grass.height *
+          HEIGHT_SCALE *
+          (0.7 + 0.6 * size) *
+          (0.8 + 0.3 * open) *
+          (mown ? VERGE_TRIM : 1);
         out.push(
           x,
           -y,
