@@ -983,6 +983,25 @@ def shape_banks(hpx, water, sea, fixed, no_cut, skip=None):
     low = np.where(s_max > -1e8, s_max, s_near) + lip
     cap = s_near + lip + BANK_LIP_MAX + BANK_SLOPE * np.maximum(dist - 1.5, 0)
     cut = zone & ~no_cut & (np.where(by_sea, dist <= 1.5, True)) & (hpx > cap)
+    # The sea's cliffs: the cut ring follows the coast's cell-sized jags, which left a
+    # lone point of cliff standing on the beach (a column) or a lone notch cut into the
+    # cliff (a pit). Smoothed: a cliff point with 5 of its 8 neighbours cut (or sea)
+    # is cut too; a cut point with 5 of its 8 neighbours uncut cliff and the sea only
+    # at a corner (no side) stays with the cliff
+    cliff = zone & ~no_cut & by_sea & (hpx > cap)
+    k8 = np.ones((3, 3))
+    k8[1, 1] = 0
+    k4 = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]])
+    sea_side = ndimage.convolve(sea.astype(np.int32), k4, mode="constant") > 0
+    for _ in range(4):
+        low_n = ndimage.convolve((cut | sea).astype(np.int32), k8, mode="constant")
+        high = cliff & ~cut
+        high_n = ndimage.convolve(high.astype(np.int32), k8, mode="constant")
+        grow = high & (low_n >= 5)
+        pits = cut & cliff & ~sea_side & (high_n >= 5)
+        if not (grow.any() or pits.any()):
+            break
+        cut = (cut | grow) & ~pits
     out = np.where(cut, cap, hpx)
     lift = zone & (out < low)
     out = np.where(lift, low, out)

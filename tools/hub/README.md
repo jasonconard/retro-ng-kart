@@ -92,7 +92,7 @@ day up to x1.15 at night.
 
     .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 
-Reports height spikes (beyond the known 5 north-coast sea stacks), bridge decks more than
+Reports height spikes (none allowed), bridge decks more than
 60 px above their water, walls of water, props in the water or on a road, props of an
 unknown type and missing files; exits 1 when something is beyond its tolerances (the
 night skill runs it after each round).
@@ -146,7 +146,9 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   Water points carry the water SURFACE (sea 0, lakes flat, rivers going down
   smoothly, always below their banks: the land within 4 cells of the water is shaped
   last, at least 2.5 px above its surface (1.5 px by the sea), at most 4 px more on the
-  first ring and rising by 10 px per cell beyond, no pit of sea inland, no speck of water); lava points the lava's surface; bridge points
+  first ring and rising by 10 px per cell beyond, no pit of sea inland, no speck of water;
+  on the sea's cliffs the cut first ring is smoothed: no lone column of cliff left on
+  the beach, no lone notch cut into the cliff); lava points the lava's surface; bridge points
   the deck (>= 8 px above the water, linking both banks). Frozen water (the glacier's
   lake and stream) has the `snow` biome: water + snow = ice.
 - `r{rx}-{ry}.props.json`: `[type, x, y, scale, rot]` (type = index in `propTypes`, x / y
