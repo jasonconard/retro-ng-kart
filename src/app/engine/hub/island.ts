@@ -170,6 +170,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   colossus: [16, 20],
   colossushead: [28, 18],
   tent: [11, 7],
+  // (the farms' haystacks and animals; their fences above)
+  haystack: [7, 9.5],
+  livestock: [2.6, 5.5],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

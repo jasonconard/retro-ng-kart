@@ -76,6 +76,39 @@ standing, broken or fallen at random; then lone pieces (a grid of RUIN_LONE). Ty
 ruincolumn, ruinbroken, ruinfallen, ruinwall, ruinpillar, ruinlintel, obelisk,
 ruinsteps, ruinblock (`hub-props.ts`, solids in `island.ts`).
 
+## The farms (`farms.py`)
+
+`place_buildings` places FARMS barns around the village (in the meadow, facing a road
+160 to 520 px away) and a windmill behind each, then calls `place_farms` (its own random
+numbers, SEED + 2006: the other props keep their places). In each barn's frame (u along
+its side, + toward the windmill; v behind it, away from the road):
+
+- a farmhouse (`house` or `cottage`, through the village's `try_place`: solid, ground
+  flattened) beside the barn facing the same road (HOUSE_SPOTS, first free), and its
+  vegetable garden behind it: dark soil rows painted on the ground, 9 `croprow` props
+  (a ridge of soil, five heads of leaves; variants: cabbage, lettuce, kale, beetroot);
+- 2 to 4 `haystack`s (a dome of hay, a round bale) between the barn and the windmill;
+- a paddock (PADDOCK_SIZE, the first free of PADDOCK_SPOTS) fenced with the circuits'
+  `fence` (sections of about FENCE_PX px, a two-section gate on the side nearest the
+  barn), 3 to 6 `livestock` inside (one model, its variant the 6th number: 0 sheep,
+  1 brown cow, 2 black cow, 3 pig; one or two kinds per farm, HERDS);
+- its fields: rectangular plots in a patchwork aligned on the barn (columns PLOT_U wide,
+  rows PLOT_V deep, VERGE px of grass between them), within FIELD_REACH px, none over
+  the yard (YARD). A plot is sown if PLOT_FREE of its cells are free: meadow, not taken,
+  FIELD_ROAD px from a road (the texels follow the road's edge finely), FIELD_WATER px
+  from the water (the banks' shaping skips taken cells), off the circuits and the race
+  sites, not sown by another farm. Its crop (CROPS: wheat, rapeseed, lavender, ploughed
+  earth, greens) is drawn in rows along its long side (row and furrow colours, widths).
+
+The fields are ground decals (as the circuits' ground): the farms are grouped (each
+group within DECAL_MAX px), one RGBA image per group (`fields-<k>.png`, at most
+DECAL_TEXELS texels a side: about 3 px a texel; transparent outside the plots), written
+by `export` after the circuits' in `island.json` `decals` (MAX_DECALS: 4 in all). The
+terrain under them stays meadow. Every sown cell (and the yards) is marked in `taken`
+before the plants, flowers and small things are placed: none in the fields. Types:
+haystack, livestock (solid), croprow (`hub-props.ts`, tinted per instance like the
+small things; solids in `island.ts`).
+
 ## The desert's oases, statues and camps (`desert_sites.py`)
 
 `place_props` calls `place_desert_sites` right after the ruins (its own random numbers,
@@ -192,7 +225,9 @@ Its ground's texture: `decal_image` writes `circuit-<id>.png` (the circuit's map
 turned, its faces' baked light divided out, the props' blob shadows kept, water and
 lava transparent) and `island.json` `decals` ([{image, x, y, size, fade}] px): the
 engine paints it over the ground, the road ribbons and the far island in its square
-(`hub-decals.ts`, at most 2), fading over `fade` px at its sides.
+(`hub-decals.ts`, at most 4 with the farms' fields: only those present are compiled
+into the ground's shader, each a square test and a texture read inside it), fading over
+`fade` px at its sides.
 
 - Jungle Volcanique: x0 23760, y0 8704, 1 turn, road half 52 px.
 

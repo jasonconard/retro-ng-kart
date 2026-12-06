@@ -204,6 +204,17 @@ const TENT = "#4e372b";
 const TENT_DARK = "#33241c";
 const TENT_STRIPE = "#c0563a";
 const TENT_LIGHT = "#e6d2a8";
+/** The farms: hay, the animals (pale: tinted per instance), the garden's rows */
+const HAY = "#e2be5c";
+const HAY_LIGHT = "#f0d27a";
+const HAY_DARK = "#b8923e";
+const HIDE = "#f0ece4";
+const HIDE_DARK = "#d6d0c4";
+const HOOF = "#5a4a40";
+const MUZZLE = "#e8b8a8";
+const SOIL = "#7a5636";
+const LEAF = "#5fa040";
+const LEAF_DARK = "#3f7f30";
 /**
  * The small things' colors per instance (a prop's 6th number: its index), multiplying
  * their model's (linear, 1: as built)
@@ -238,6 +249,20 @@ const DETAIL_TINTS: Record<
     [1, 1, 1],
     [1, 0.92, 0.78],
     [0.72, 0.7, 0.68],
+  ],
+  // (a sheep, a brown cow, a black cow, a pig: farms.py's variants)
+  livestock: [
+    [1, 1, 0.96],
+    [0.66, 0.44, 0.3],
+    [0.3, 0.28, 0.28],
+    [1.12, 0.78, 0.76],
+  ],
+  // (cabbages, lettuces, kale, beetroots)
+  croprow: [
+    [1, 1, 1],
+    [1.35, 1.3, 0.85],
+    [0.6, 0.8, 0.75],
+    [1.25, 0.62, 0.7],
   ],
 };
 /** The small things are drawn within this share of the props' range only */
@@ -1165,6 +1190,56 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   colossus: (b) => colossus(b),
   colossushead: (b) => buriedGiant(b),
   tent: (b) => tent(b),
+  // ---- The farms' yards (farms.py) ----
+  /** A haystack (a dome of hay) and a round bale lying beside it, along x */
+  haystack: (b) => {
+    const at = (
+      z0: number,
+      z1: number,
+      r0: number,
+      r1: number,
+      color: string
+    ) => b.prism([0, -2.5, z0], [0, -2.5, z1], r0, r1, 9, color);
+    at(-0.5, 5, 6.6, 7, HAY);
+    at(5, 9, 7, 5.6, HAY_LIGHT);
+    at(9, 11.5, 5.6, 2.6, HAY);
+    at(11.5, 12.6, 2.6, 0.4, HAY_DARK);
+    // (the rope around it)
+    at(6.2, 6.8, 6.95, 6.85, HAY_DARK);
+    b.prism([-3.2, 6.5, 2.5], [3.2, 6.5, 2.5], 2.8, 2.8, 9, HAY, HAY_LIGHT);
+    b.prism([-3.2, 6.5, 2.5], [-3.3, 6.5, 2.5], 2.8, 2.8, 9, HAY_LIGHT);
+  },
+  /**
+   * A farm animal facing +y (pale: tinted per instance as a sheep, a cow or a pig):
+   * its body, its head and muzzle, ears, four legs, a tail
+   */
+  livestock: (b) => {
+    b.box([0, -0.5, 3.4], 5.2, 9.4, 4.6, 0, HIDE);
+    b.box([0, -0.5, 7.8], 4.4, 8.2, 0.6, 0, HIDE_DARK);
+    b.box([0, 5.4, 5], 3.2, 3.4, 3.4, 0, HIDE);
+    b.box([0, 7.3, 5.2], 2.6, 1.2, 1.9, 0, MUZZLE);
+    for (const x of [-1.9, 1.9]) {
+      b.box([x * 1.05, 5, 8.2], 1.4, 0.6, 0.9, x > 0 ? -0.4 : 0.4, HIDE_DARK);
+      for (const y of [-3.8, 2.8]) {
+        b.box([x, y, 0], 1.2, 1.2, 3.6, 0, HOOF);
+      }
+    }
+    b.prism([0, -5.2, 7.2], [0, -6, 4.2], 0.45, 0.3, 4, HIDE_DARK);
+  },
+  /** A garden's row along x (16 long): its ridge of soil, five heads of leaves */
+  croprow: (b) => {
+    b.box([0, 0, -0.4], 16, 3, 1, 0, SOIL);
+    for (let k = 0; k < 5; k++) {
+      const x = -6.4 + k * 3.2;
+      b.blob(
+        [x, (k % 2) * 0.4 - 0.2, 1.4],
+        1.5,
+        1.2,
+        k % 2 ? LEAF : LEAF_DARK,
+        0.25
+      );
+    }
+  },
 };
 
 /**

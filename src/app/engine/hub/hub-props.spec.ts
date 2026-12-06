@@ -81,3 +81,32 @@ describe("hub props: the desert's oases, statues and camps", () => {
     expect(bright).toBeGreaterThan(0);
   });
 });
+
+describe("hub props: the farms", () => {
+  // (their solids' half extents, island.ts SOLID_PROPS)
+  const solids: Record<string, [number, number]> = {
+    haystack: [7, 9.5],
+    livestock: [2.6, 6],
+  };
+
+  it("builds the haystack and the animal within their solids' footprint", () => {
+    for (const [type, [hx, hy]] of Object.entries(solids)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      const box = geometry?.boundingBox;
+      expect(box?.max.x, type).toBeLessThanOrEqual(hx + 0.5);
+      expect(box?.min.x, type).toBeGreaterThanOrEqual(-hx - 0.5);
+      expect(box?.max.y, type).toBeLessThanOrEqual(hy + 2.5);
+      expect(box?.min.y, type).toBeGreaterThanOrEqual(-hy - 0.5);
+    }
+  });
+
+  it("keeps the garden's rows low and 16 long", () => {
+    const geometry = propModel("croprow");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.z).toBeLessThan(4);
+    expect((box?.max.x ?? 0) - (box?.min.x ?? 0)).toBeLessThanOrEqual(16.5);
+  });
+});
