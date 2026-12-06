@@ -9,7 +9,7 @@ import {
   MeshBasicMaterial,
   Object3D,
 } from "three";
-import { setHubGroundBiomes, withHubGround } from "./hub-ground";
+import { hubMix, setHubGroundBiomes, withHubGround } from "./hub-ground";
 import { GLOW, litByHub } from "./hub-light";
 import {
   CutAt,
@@ -63,6 +63,12 @@ const SHORE_REACH = 4;
 const BANK_CLIFF = 20;
 /** The water under a bridge's deck: its level searched this far around (cells) */
 const DECK_REACH = 6;
+/**
+ * The joins between two biomes blend over a band this wide on each side (cells): a
+ * vertex's share of each biome counted in a disc of this radius (hub-ground.ts hubMix;
+ * at least a point away at the coarse levels of detail)
+ */
+const MIX_REACH = 3;
 
 type Xyz = [number, number, number];
 
@@ -100,6 +106,13 @@ export class Chunks {
   private vertexPlain: number[] = [];
   /** Each vertex: a low bank by a river or lake (1: no rock) or not (0) */
   private vertexBank: number[] = [];
+  /** Each vertex: its facet's second biome and its share around (hub-ground.ts hubMix) */
+  private vertexMix: number[] = [];
+  /**
+   * The chunk being built: per point, how many of the points around it (MIX_REACH) are
+   * of each natural biome (biomes.length per point)
+   */
+  private mixCounts = new Uint8Array(0);
   private readonly road: Rgb;
   private readonly bridge: Rgb;
   private readonly lava: Rgb;
@@ -152,7 +165,7 @@ export class Chunks {
     this.roadSamples = info.roads.map((road, k) =>
       Chunks.sampleRoad(road, info.roadHalves?.[k] ?? ROAD_HALF)
     );
-    setHubGroundBiomes(info.biomes.map((biome) => biome.id));
+    setHubGroundBiomes(info.biomes);
   }
 
   private linear(rgb: Rgb): Rgb {
@@ -306,11 +319,13 @@ export class Chunks {
       }
     }
     const shore = this.shoreDistances(as, es, side, reach, len);
+    this.countBiomes(es, side, reach, step);
     const positions: number[] = [];
     const colors: number[] = [];
     this.vertexBiomes = [];
     this.vertexPlain = [];
     this.vertexBank = [];
+    this.vertexMix = [];
     this.waterPositions = [];
     this.waterShore = [];
     this.paintRoads = step > RIBBON_MAX_STEP;
@@ -372,6 +387,10 @@ export class Chunks {
     geometry.setAttribute(
       "hubBank",
       new Float32BufferAttribute(this.vertexBank, 1)
+    );
+    geometry.setAttribute(
+      "hubMix",
+      new Float32BufferAttribute(this.vertexMix, 1)
     );
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, this.material);
@@ -683,6 +702,92 @@ export class Chunks {
     return out;
   }
 
+  /**
+   * The natural biome of a point's word (not water, lava, a bridge, the sea's floor:
+   * their edges stay sharp), or -1
+   */
+  private naturalBiome(t: number): number {
+    const biome = t & ATTR_BIOME;
+    return (t & (ATTR_WATER | ATTR_LAVA | ATTR_BRIDGE)) === 0 &&
+      biome !== 0 &&
+      biome < this.colors.length
+      ? biome
+      : -1;
+  }
+
+  /**
+   * Counts the natural biomes around each of the chunk's points (a disc of MIX_REACH
+   * cells, a point at least) into mixCounts. `es`: the words with a margin of `reach`
+   */
+  private countBiomes(
+    es: Uint16Array,
+    side: number,
+    reach: number,
+    step: number
+  ) {
+    const nb = this.colors.length;
+    const r = Math.min(reach, Math.max(1, Math.round(MIX_REACH / step)));
+    const ext = side + 2 * reach;
+    const offsets: number[] = [];
+    for (let dj = -r; dj <= r; dj++) {
+      for (let di = -r; di <= r; di++) {
+        if (di * di + dj * dj <= (r + 0.5) * (r + 0.5)) {
+          offsets.push(dj * ext + di);
+        }
+      }
+    }
+    const counts = new Uint8Array(side * side * nb);
+    for (let b = 0; b < side; b++) {
+      for (let a = 0; a < side; a++) {
+        const center = (b + reach) * ext + a + reach;
+        const at = (b * side + a) * nb;
+        for (const offset of offsets) {
+          const biome = this.naturalBiome(es[center + offset]);
+          if (biome >= 0) {
+            counts[at + biome]++;
+          }
+        }
+      }
+    }
+    this.mixCounts = counts;
+  }
+
+  /**
+   * A natural facet's join (its points k): the biome other than its own most found
+   * around its points, and at each point that biome's share of the two (hubMix); null
+   * when none is near
+   */
+  private facetMix(biome: number, k: number[]): number[] | null {
+    const nb = this.colors.length;
+    if (biome >= nb) {
+      return null;
+    }
+    const counts = this.mixCounts;
+    const k0 = k[0] * nb;
+    const k1 = k[1] * nb;
+    const k2 = k[2] * nb;
+    let other = -1;
+    let most = 0;
+    for (let b = 1; b < nb; b++) {
+      if (b === biome) {
+        continue;
+      }
+      const sum = counts[k0 + b] + counts[k1 + b] + counts[k2 + b];
+      if (sum > most) {
+        most = sum;
+        other = b;
+      }
+    }
+    if (other < 0) {
+      return null;
+    }
+    return [k0, k1, k2].map((at) => {
+      const own = counts[at + biome];
+      const near = counts[at + other];
+      return hubMix(other, own + near > 0 ? near / (own + near) : 0);
+    });
+  }
+
   /** A facet all water or all land: its color by what its points are */
   private pushTri(
     positions: number[],
@@ -740,7 +845,8 @@ export class Chunks {
       0,
       glow,
       i,
-      j
+      j,
+      plain === 0 ? this.facetMix(biome, k) : null
     );
   }
 
@@ -803,6 +909,7 @@ export class Chunks {
       plain === 0 && waterBiome !== 0 && !frozen && top - surface < BANK_CLIFF
         ? 1
         : 0;
+    const mix = plain === 0 ? this.facetMix(biome, k) : null;
     const xyz = (v: ShoreVertex): Xyz => [v.x, v.y, v.z];
     clipShore(
       p,
@@ -844,7 +951,8 @@ export class Chunks {
           bank,
           glow,
           i,
-          j
+          j,
+          mix && [mix[a.from], mix[b.from], mix[c.from]]
         ),
       this.cutter(k)
     );
@@ -863,11 +971,19 @@ export class Chunks {
     bank: number,
     glow: number,
     i: number,
-    j: number
+    j: number,
+    /** Its vertices' hubMix (none: no join) */
+    mix: number[] | null = null
   ) {
     this.vertexBiomes.push(biome, biome, biome);
     this.vertexPlain.push(plain, plain, plain);
     this.vertexBank.push(bank, bank, bank);
+    if (mix) {
+      this.vertexMix.push(mix[0], mix[1], mix[2]);
+    } else {
+      const none = hubMix(biome, 0);
+      this.vertexMix.push(none, none, none);
+    }
     // (a little random per facet, always the same: the faces show; the hub's light
     // shades them by the hour)
     const jitter = (Chunks.hash(i, j, p0[1] - p2[1]) - 0.5) * 0.06;
@@ -981,6 +1097,7 @@ export class Chunks {
       this.vertexBiomes.push(biome);
       this.vertexPlain.push(water ? 1 : 0);
       this.vertexBank.push(0);
+      this.vertexMix.push(hubMix(biome, 0));
       colors.push(rgb[0] * 0.75, rgb[1] * 0.75, rgb[2] * 0.75);
     }
   }

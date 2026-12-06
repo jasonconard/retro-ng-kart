@@ -107,6 +107,29 @@ const SINK = 0.4;
  */
 const VERGE_REACH = 12;
 const VERGE_TRIM = 0.35;
+/**
+ * The joins between two biomes: the grass's density, height and kind (its colors)
+ * blend over a band about this wide on each side (map px: ~2.5 cells, as the ground's,
+ * chunks.ts MIX_REACH), its edge wobbling by this much (map px)
+ */
+const JOIN_REACH = 40;
+const JOIN_WOBBLE = 22;
+/** Where the biomes around a clump are read (share of JOIN_REACH, weight): 4 first */
+const JOIN_SAMPLES: [number, number, number][] = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [0.707, 0.707, 1],
+  [-0.707, 0.707, 1],
+  [0.707, -0.707, 1],
+  [-0.707, -0.707, 1],
+  [0.5, 0, 1],
+  [-0.5, 0, 1],
+  [0, 0.5, 1],
+  [0, -0.5, 1],
+  [0, 0, 2],
+];
 /** Floats per clump: x, y (world), z, angle, height, rank, tint, biome, nx, ny */
 export const GRASS_STRIDE = 10;
 /** Blades per clump, triangles per blade */
@@ -442,6 +465,8 @@ export class HubGrass {
   private readonly biomes: (GrassBiome | null)[];
   /** The road segments by bucket: ax, ay, bx, by... */
   private readonly roads = new Map<number, number[]>();
+  /** The biomes' weights around a clump (joinAt), per biome slot */
+  private readonly joinWeights: Float32Array;
 
   private options: Required<HubGrassOptions>;
   /** Built tiles (rank-sorted clumps), most recently used last */
@@ -490,6 +515,7 @@ export class HubGrass {
         new Vector3(ground[0] / 255, ground[1] / 255, ground[2] / 255)
       );
     }
+    this.joinWeights = new Float32Array(slots);
     this.bucketRoads();
 
     this.geometry = clumpGeometry();
@@ -763,17 +789,52 @@ export class HubGrass {
         if (attr & blocked) {
           continue;
         }
-        const grass = this.biomes[attr & ATTR_BIOME];
-        if (!grass) {
-          continue;
-        }
+        let biome = attr & ATTR_BIOME;
+        let grass = this.biomes[biome];
         // The meadows and the clearings
         const n =
           noise(x / 640, y / 640, 7) * 0.65 +
           noise(x / 160, y / 160, 13) * 0.35;
         const open = smoothstep(0.2, 0.62, n);
-        const chance = grass.density * (1 - grass.patchy + grass.patchy * open);
-        if (keep >= chance) {
+        const thick = (g: GrassBiome) =>
+          g.density * (1 - g.patchy + g.patchy * open);
+        let chance = grass ? thick(grass) : 0;
+        let tall = grass?.height ?? 0;
+        // (on a join between two biomes: density and height weighed by the biomes
+        // around, the clump's kind drawn by them; a hash, the draws unchanged)
+        const weights = this.joinAt(x, y, biome);
+        if (weights) {
+          chance = 0;
+          tall = 0;
+          for (const [b, weight] of weights.entries()) {
+            const g = this.biomes[b];
+            if (weight > 0 && g) {
+              const c = weight * thick(g);
+              chance += c;
+              tall += c * g.height;
+            }
+          }
+          if (chance <= 0) {
+            continue;
+          }
+          tall /= chance;
+          let pick =
+            (hash2(Math.round(x * 8), Math.round(y * 8), 0x5b_d1_e9_95) /
+              4_294_967_296) *
+            chance;
+          for (const [b, weight] of weights.entries()) {
+            const g = this.biomes[b];
+            if (weight > 0 && g) {
+              pick -= weight * thick(g);
+              biome = b;
+              grass = g;
+              if (pick < 0) {
+                break;
+              }
+            }
+          }
+        }
+        if (!grass || keep >= chance) {
           continue;
         }
         // (none on the fields, short in the verges between their plots)
@@ -811,7 +872,7 @@ export class HubGrass {
         const inv = 1 / Math.hypot(dx, dy, 1);
         // (taller in the thick of the meadows)
         const height =
-          grass.height *
+          tall *
           HEIGHT_SCALE *
           (0.7 + 0.6 * size) *
           (0.8 + 0.3 * open) *
@@ -824,7 +885,7 @@ export class HubGrass {
           height,
           rank,
           tint,
-          attr & ATTR_BIOME,
+          biome,
           -dx * inv,
           dy * inv
         );
@@ -842,6 +903,33 @@ export class HubGrass {
       }
     });
     return clumps;
+  }
+
+  /**
+   * The biomes' weights around a point (its biome `own`), its edge wobbling with a
+   * noise; null when all around are of its biome (or water, a road...: not counted)
+   */
+  private joinAt(x: number, y: number, own: number): Float32Array | null {
+    const island = this.island;
+    const blocked = ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE;
+    const qx = x + (noise(x / 96, y / 96, 29) - 0.5) * 2 * JOIN_WOBBLE;
+    const qy = y + (noise(x / 96, y / 96, 31) - 0.5) * 2 * JOIN_WOBBLE;
+    const weights = this.joinWeights;
+    weights.fill(0);
+    let mixed = false;
+    for (const [s, [sx, sy, w]] of JOIN_SAMPLES.entries()) {
+      const t = island.attrAt(qx + sx * JOIN_REACH, qy + sy * JOIN_REACH);
+      const b = t & ATTR_BIOME;
+      if ((t & blocked) === 0 && b < weights.length) {
+        weights[b] += w;
+        mixed ||= b !== own;
+      }
+      // (the 4 first all of its biome: none near, the common case)
+      if (s === 3 && !mixed) {
+        return null;
+      }
+    }
+    return mixed ? weights : null;
   }
 
   /**

@@ -152,7 +152,7 @@ export class FarTerrain {
     );
     geometry.computeBoundingSphere();
 
-    setHubGroundBiomes(info.biomes.map((biome) => biome.id));
+    setHubGroundBiomes(info.biomes);
     const material = litByHub(
       new MeshBasicMaterial({ vertexColors: true }),
       withHubGround("far", {
