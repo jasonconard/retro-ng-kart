@@ -13,7 +13,8 @@ import {
 } from "three";
 import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
 import { ICE_PROPS } from "../world/props/ice";
-import { Island, NO_BIOME } from "./island";
+import { Island, IslandProp, NO_BIOME } from "./island";
+import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { litByHub } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 
@@ -306,10 +307,9 @@ const CABLE = {
  * The small things' colors per instance (a prop's 6th number: its index), multiplying
  * their model's (linear, 1: as built)
  */
-const DETAIL_TINTS: Record<
-  string,
-  readonly (readonly [number, number, number])[]
-> = {
+/** A prop type's instance colors (linear multipliers, by its 6th number) */
+export type PropTints = readonly (readonly [number, number, number])[];
+const DETAIL_TINTS: Record<string, PropTints> = {
   // (grey, sand, dark basalt, wet river stones, pale, red)
   pebbles: [
     [1, 1, 1],
@@ -3822,29 +3822,183 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
   );
 }
 
-export class HubProps {
-  private readonly meshes: (InstancedMesh | null)[];
-  /** Per type: the squared distance its props are drawn within */
-  private readonly ranges2: number[];
-  /** Per type: its instances' colors (the small things on the ground) */
-  private readonly tints: ((typeof DETAIL_TINTS)[string] | undefined)[];
-  /** Per type: a creature's (no weather on it: no biome, NO_BIOME) */
-  private readonly fauna: boolean[];
-  private readonly material = litByHub(
+/**
+ * The materials of a layer's props, built when a type first needs them (several types
+ * share one), disposed together
+ */
+export class PropMaterials {
+  readonly base = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   );
-  private readonly swayMaterials: MeshBasicMaterial[] = [];
-  private readonly spinMaterials: MeshBasicMaterial[] = [];
-  private readonly faunaMaterials: MeshBasicMaterial[] = [];
-  private tintMaterial: MeshBasicMaterial | null = null;
-  private partMaterial: MeshBasicMaterial | null = null;
-  private waterfallMaterial: MeshBasicMaterial | null = null;
-  private placedAt: [number, number] | null = null;
+  private readonly own: MeshBasicMaterial[] = [];
+  private tint: MeshBasicMaterial | null = null;
+  private part: MeshBasicMaterial | null = null;
+  private waterfall: MeshBasicMaterial | null = null;
+
+  /**
+   * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
+   * instance attributes added to its model; null for an unknown type
+   */
+  mesh(type: string, capacity: number): InstancedMesh | null {
+    const geometry = propModel(type);
+    if (!geometry) {
+      return null;
+    }
+    // (each instance's biome: the weather's ground, snow on the trees)
+    geometry.setAttribute(
+      "hubBiome",
+      new InstancedBufferAttribute(new Float32Array(capacity), 1)
+    );
+    const sway = SWAY[type];
+    let material = this.base;
+    if (TINTED.has(type)) {
+      geometry.setAttribute(
+        "hubTint",
+        new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+      );
+      this.tint ??= tintMaterial();
+      material = this.tint;
+    } else if (PARTS[type]) {
+      geometry.setAttribute(
+        "hubHue",
+        new InstancedBufferAttribute(new Float32Array(capacity), 1)
+      );
+      this.part ??= partMaterial();
+      material = this.part;
+    } else if (SPINNING[type]) {
+      material = spinMaterial(SPINNING[type].height, SPINNING[type].upright);
+      this.own.push(material);
+    } else if (type === "waterfall") {
+      this.waterfall ??= waterfallMaterial();
+      material = this.waterfall;
+    } else if (FAUNA[type]) {
+      material = faunaMaterial(type, FAUNA[type].motion);
+      this.own.push(material);
+    } else if (sway) {
+      geometry.computeBoundingBox();
+      material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
+      this.own.push(material);
+    }
+    const mesh = new InstancedMesh(geometry, material, capacity);
+    if (DETAIL_TINTS[type] || PROP_TINTS[type] || FAUNA[type]) {
+      mesh.instanceColor = new InstancedBufferAttribute(
+        new Float32Array(capacity * 3).fill(1),
+        3
+      );
+    }
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  dispose() {
+    for (const material of [
+      this.base,
+      this.tint,
+      this.part,
+      this.waterfall,
+      ...this.own,
+    ]) {
+      material?.dispose();
+    }
+  }
+}
+
+/** A prop type's instances' colors (its 6th number: an index), if they have some */
+export function propTints(type: string): PropTints | undefined {
+  return DETAIL_TINTS[type] ?? PROP_TINTS[type] ?? FAUNA[type]?.tints;
+}
+
+/** A landmark's region is loaded (its props drawn from it within the range) */
+export function landmarkLoaded(island: Island, landmark: Landmark): boolean {
+  const size = island.info.region * island.info.cell;
+  return !!island.region(
+    Math.min(island.info.regionCols - 1, Math.floor(landmark.x / size)),
+    Math.min(island.info.regionRows - 1, Math.floor(landmark.y / size))
+  );
+}
+
+/** A landmark's ground: as the props' where its region is loaded, else exported */
+export function landmarkGround(
+  island: Island,
+  landmark: Landmark,
+  loaded: boolean
+): number {
+  return loaded ? island.heightAt(landmark.x, landmark.y) : landmark.z;
+}
+
+/** Writes the props' instances into their meshes (the scratch values kept) */
+export class PropPlacer {
   private readonly matrix = new Matrix4();
   private readonly position = new Vector3();
   private readonly quaternion = new Quaternion();
   private readonly scale = new Vector3();
   private readonly up = new Vector3(0, 0, 1);
+
+  /** Instance `index` of `mesh`: the prop standing on the ground at height `z` */
+  set(
+    mesh: InstancedMesh,
+    index: number,
+    prop: IslandProp,
+    z: number,
+    biome: number,
+    tints: PropTints | undefined
+  ) {
+    this.position.set(prop.x, -prop.y, z - 0.5);
+    this.quaternion.setFromAxisAngle(this.up, prop.rotation);
+    this.scale.setScalar(prop.scale);
+    this.matrix.compose(this.position, this.quaternion, this.scale);
+    mesh.setMatrixAt(index, this.matrix);
+    (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[index] =
+      biome;
+    const tint = mesh.geometry.getAttribute("hubTint");
+    if (tint) {
+      const color = GLOW_TINTS[(prop.hue ?? 0) % GLOW_TINTS.length];
+      (tint.array as Float32Array).set([color.r, color.g, color.b], index * 3);
+    }
+    const variant = mesh.geometry.getAttribute("hubHue");
+    if (variant) {
+      (variant.array as Float32Array)[index] = prop.hue ?? 0;
+    }
+    if (tints && mesh.instanceColor) {
+      (mesh.instanceColor.array as Float32Array).set(
+        tints[(prop.hue ?? 0) % tints.length],
+        index * 3
+      );
+    }
+  }
+
+  /** The mesh draws its first `count` instances, sent again to the GPU */
+  static commit(mesh: InstancedMesh, count: number) {
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+    for (const name of ["hubBiome", "hubTint", "hubHue"]) {
+      const attribute = mesh.geometry.getAttribute(name);
+      if (attribute) {
+        attribute.needsUpdate = true;
+      }
+    }
+    if (mesh.instanceColor) {
+      mesh.instanceColor.needsUpdate = true;
+    }
+  }
+}
+
+export class HubProps {
+  private readonly meshes: (InstancedMesh | null)[];
+  /** Per type: the squared distance its props are drawn within */
+  private readonly ranges2: number[];
+  /** Per type: its instances' colors (the small things on the ground) */
+  private readonly tints: (PropTints | undefined)[];
+  /** Per type: a creature's (no weather on it: no biome, NO_BIOME) */
+  private readonly fauna: boolean[];
+  private readonly materials = new PropMaterials();
+  private readonly placer = new PropPlacer();
+  private placedAt: [number, number] | null = null;
+  /** The landmarks drawn here beyond the range up to `landmarkReach`, `far` beyond */
+  private landmarks: readonly Landmark[] = [];
+  private landmarkReach = 0;
+  private far: HubLandmarks | null = null;
 
   constructor(
     private readonly island: Island,
@@ -3853,55 +4007,10 @@ export class HubProps {
     private readonly range = DEFAULT_RANGE
   ) {
     this.meshes = island.info.propTypes.map((type) => {
-      const geometry = propModel(type);
-      if (!geometry) {
-        return null;
+      const mesh = this.materials.mesh(type, MAX_PER_TYPE);
+      if (mesh) {
+        parent.add(mesh);
       }
-      // (each instance's biome: the weather's ground, snow on the trees)
-      geometry.setAttribute(
-        "hubBiome",
-        new InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE), 1)
-      );
-      const sway = SWAY[type];
-      let material = this.material;
-      if (TINTED.has(type)) {
-        geometry.setAttribute(
-          "hubTint",
-          new InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE * 3), 3)
-        );
-        this.tintMaterial ??= tintMaterial();
-        material = this.tintMaterial;
-      } else if (PARTS[type]) {
-        geometry.setAttribute(
-          "hubHue",
-          new InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE), 1)
-        );
-        this.partMaterial ??= partMaterial();
-        material = this.partMaterial;
-      } else if (SPINNING[type]) {
-        material = spinMaterial(SPINNING[type].height, SPINNING[type].upright);
-        this.spinMaterials.push(material);
-      } else if (type === "waterfall") {
-        this.waterfallMaterial ??= waterfallMaterial();
-        material = this.waterfallMaterial;
-      } else if (FAUNA[type]) {
-        material = faunaMaterial(type, FAUNA[type].motion);
-        this.faunaMaterials.push(material);
-      } else if (sway) {
-        geometry.computeBoundingBox();
-        material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
-        this.swayMaterials.push(material);
-      }
-      const mesh = new InstancedMesh(geometry, material, MAX_PER_TYPE);
-      if (DETAIL_TINTS[type] || PROP_TINTS[type] || FAUNA[type]) {
-        mesh.instanceColor = new InstancedBufferAttribute(
-          new Float32Array(MAX_PER_TYPE * 3).fill(1),
-          3
-        );
-      }
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      parent.add(mesh);
       return mesh;
     });
     this.ranges2 = island.info.propTypes.map((type) => {
@@ -3913,10 +4022,23 @@ export class HubProps {
       }
       return r * r;
     });
-    this.tints = island.info.propTypes.map(
-      (type) => DETAIL_TINTS[type] ?? PROP_TINTS[type] ?? FAUNA[type]?.tints
-    );
+    this.tints = island.info.propTypes.map((type) => propTints(type));
     this.fauna = island.info.propTypes.map((type) => !!FAUNA[type]);
+  }
+
+  /**
+   * The landmarks seen from afar (hub-landmarks.ts): drawn here too beyond the props'
+   * range up to `reach` (within the near camera's), the far layer drawing them beyond
+   */
+  setLandmarks(
+    landmarks: readonly Landmark[],
+    reach: number,
+    far: HubLandmarks | null
+  ) {
+    this.landmarks = landmarks;
+    this.landmarkReach = reach;
+    this.far = far;
+    this.placedAt = null;
   }
 
   /** Places the props around the kart again when it has moved far enough */
@@ -3960,60 +4082,50 @@ export class HubProps {
             continue;
           }
           counts[prop.type]++;
-          this.position.set(
-            prop.x,
-            -prop.y,
-            island.heightAt(prop.x, prop.y) - 0.5
+          this.placer.set(
+            mesh,
+            index,
+            prop,
+            island.heightAt(prop.x, prop.y),
+            this.fauna[prop.type]
+              ? NO_BIOME
+              : island.biomeIndexAt(prop.x, prop.y),
+            this.tints[prop.type]
           );
-          this.quaternion.setFromAxisAngle(this.up, prop.rotation);
-          this.scale.setScalar(prop.scale);
-          this.matrix.compose(this.position, this.quaternion, this.scale);
-          mesh.setMatrixAt(index, this.matrix);
-          (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[
-            index
-          ] = this.fauna[prop.type]
-            ? NO_BIOME
-            : island.biomeIndexAt(prop.x, prop.y);
-          const tint = mesh.geometry.getAttribute("hubTint");
-          if (tint) {
-            const color = GLOW_TINTS[(prop.hue ?? 0) % GLOW_TINTS.length];
-            (tint.array as Float32Array).set(
-              [color.r, color.g, color.b],
-              index * 3
-            );
-          }
-          const variant = mesh.geometry.getAttribute("hubHue");
-          if (variant) {
-            (variant.array as Float32Array)[index] = prop.hue ?? 0;
-          }
-          const tints = this.tints[prop.type];
-          if (tints && mesh.instanceColor) {
-            (mesh.instanceColor.array as Float32Array).set(
-              tints[(prop.hue ?? 0) % tints.length],
-              index * 3
-            );
-          }
         }
       }
     }
+    // The landmarks beyond the range (or in a region not loaded yet) up to the reach
+    const reach2 = this.landmarkReach * this.landmarkReach;
+    for (const landmark of this.landmarks) {
+      const mesh = this.meshes[landmark.type];
+      const dx = landmark.x - x;
+      const dy = landmark.y - y;
+      const d2 = dx * dx + dy * dy;
+      const loaded = landmarkLoaded(island, landmark);
+      if (
+        !mesh ||
+        d2 > reach2 ||
+        (loaded && d2 <= this.ranges2[landmark.type]) ||
+        counts[landmark.type] >= MAX_PER_TYPE
+      ) {
+        continue;
+      }
+      this.placer.set(
+        mesh,
+        counts[landmark.type]++,
+        landmark,
+        landmarkGround(island, landmark, loaded),
+        landmark.biome,
+        this.tints[landmark.type]
+      );
+    }
     this.meshes.forEach((mesh, type) => {
       if (mesh) {
-        mesh.count = counts[type];
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.geometry.getAttribute("hubBiome").needsUpdate = true;
-        const tint = mesh.geometry.getAttribute("hubTint");
-        if (tint) {
-          tint.needsUpdate = true;
-        }
-        const variant = mesh.geometry.getAttribute("hubHue");
-        if (variant) {
-          variant.needsUpdate = true;
-        }
-        if (mesh.instanceColor) {
-          mesh.instanceColor.needsUpdate = true;
-        }
+        PropPlacer.commit(mesh, counts[type]);
       }
     });
+    this.far?.place(x, y);
   }
 
   /** Placed again at the next update (new regions loaded) */
@@ -4027,16 +4139,6 @@ export class HubProps {
       mesh?.removeFromParent();
       mesh?.dispose();
     }
-    this.material.dispose();
-    this.tintMaterial?.dispose();
-    this.partMaterial?.dispose();
-    this.waterfallMaterial?.dispose();
-    for (const material of [
-      ...this.swayMaterials,
-      ...this.spinMaterials,
-      ...this.faunaMaterials,
-    ]) {
-      material.dispose();
-    }
+    this.materials.dispose();
   }
 }

@@ -45,6 +45,7 @@ import { Island, IslandSite, nearestFree } from "./island";
 import { Chunks } from "./chunks";
 import { HubProps } from "./hub-props";
 import { FarTerrain } from "./hub-far";
+import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubSky } from "./hub-sky";
 import { HubClockService } from "./hub-clock.service";
 import {
@@ -95,6 +96,11 @@ const FAR_NEAR = 200;
 /** The sea's surface under the island (px: the sea points are at 0) */
 const SEA_LEVEL = -1;
 const FAR_VIEW = 42_000;
+/**
+ * The landmarks are drawn in the near pass up to this share of its camera's reach
+ * (their tops whole), the far pass drawing them on from the props' range
+ */
+const LANDMARK_NEAR_REACH = 0.85;
 /** The fog: the island fades into the horizon far away */
 /** The weather's particles with the light weather setting (share of the profile's) */
 const LIGHT_WEATHER = 0.35;
@@ -196,6 +202,9 @@ export class HubService {
   private farScene: Scene | null = null;
   private farCamera: PerspectiveCamera | null = null;
   private farTerrain: FarTerrain | null = null;
+  /** The island's landmarks, drawn far beyond the props (hub-landmarks.ts) */
+  private landmarks: Landmark[] = [];
+  private farLandmarks: HubLandmarks | null = null;
   /** The coarse island is not drawn within this distance (the chunks are) */
   private hole = 0;
   private water: HubWater | null = null;
@@ -241,7 +250,10 @@ export class HubService {
       // (before the ground's materials: their shader paints the circuits' ground)
       setHubDecals(ISLAND, island.info.decals);
       setHubGlow(ISLAND, island.info.glow);
-      this.farTerrain = await FarTerrain.load(ISLAND, island.info);
+      [this.farTerrain, this.landmarks] = await Promise.all([
+        FarTerrain.load(ISLAND, island.info),
+        loadLandmarks(ISLAND),
+      ]);
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
         : island.info.spawn;
@@ -404,6 +416,8 @@ export class HubService {
     this.racerService.terrain = null;
     this.chunks?.dispose();
     this.props?.dispose();
+    this.farLandmarks?.dispose();
+    this.farLandmarks = null;
     this.grass?.dispose();
     this.grass = null;
     this.particles?.dispose();
@@ -565,6 +579,22 @@ export class HubService {
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
     this.props = new HubProps(island, scene, profile.propRange);
+    // The landmarks beyond the props: in the near pass up to its camera's reach (a
+    // little short: whole), in the far one from the props' range to the profile's
+    if (profile.landmarkRange > profile.propRange) {
+      this.farLandmarks = new HubLandmarks(
+        island,
+        this.landmarks,
+        farScene,
+        profile.propRange,
+        profile.landmarkRange
+      );
+    }
+    this.props.setLandmarks(
+      this.landmarks,
+      Math.min(profile.landmarkRange, far * LANDMARK_NEAR_REACH),
+      this.farLandmarks
+    );
     this.grass = new HubGrass(island, scene, {
       radius: profile.grassRadius,
       density: profile.grassDensity,

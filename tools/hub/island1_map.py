@@ -781,6 +781,12 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "chalet", "cablestation", "cablepylon",
               # (Patinoire Glacier's igloo and snowmen, circuits.py)
               "igloo", "snowman"]
+# The props standing out on the horizon, exported once for the whole island
+# (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
+LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
+                  "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
+                  "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
+                  "rockarch"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1777,6 +1783,18 @@ def export(data, out_dir):
         for rx in range(rcols):
             with open(os.path.join(out_dir, "r%d-%d.props.json" % (rx, ry)), "w") as f:
                 json.dump(per_region.get((rx, ry), []), f, separators=(",", ":"))
+    # The landmarks seen from afar (hub-landmarks.ts: drawn beyond the props' range):
+    # [type, x, y, scale, rot, hue, ground height (px), biome]
+    landmark_types = {PROP_TYPES.index(t) for t in LANDMARK_TYPES}
+    landmarks = []
+    for p in props:
+        if p[0] in landmark_types:
+            j = min(H - 1, int(round(p[2] / CELL)))
+            i = min(W - 1, int(round(p[1] / CELL)))
+            landmarks.append([*p[:5], p[5] if len(p) > 5 else 0,
+                              round(float(hq[j, i]) * HEIGHT_UNIT, 1), int(biomes[j, i])])
+    with open(os.path.join(out_dir, "landmarks.json"), "w") as f:
+        json.dump(landmarks, f, separators=(",", ":"))
 
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
