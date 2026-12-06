@@ -244,17 +244,17 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     cracks: 1,
     puddles: 1,
   },
-  // The red canyon: red-orange sandstone in layers by height, a little sand
+  // The red canyon: red-brown sandstone in thin layers by height, a little sand
   redcanyon: {
-    dry: [1.08, 0.96, 0.86],
-    lush: [0.86, 0.74, 0.68],
-    patches: 0.8,
-    grain: 0.08,
+    dry: [0.84, 0.83, 0.86],
+    lush: [0.74, 0.72, 0.74],
+    patches: 0.7,
+    grain: 0.07,
     ripples: 0.25,
     specks: 0.03,
-    speck: [0.45, 0.26, 0.18],
-    rock: [0.72, 0.38, 0.25],
-    strata: 0.16,
+    speck: [0.42, 0.29, 0.23],
+    rock: [0.56, 0.4, 0.34],
+    strata: 0.08,
     bands: 1,
   },
   wasteland: {
@@ -461,10 +461,14 @@ function albedo(mode: HubGroundMode): string {
       * (0.84 + gM.b * 0.2 + gF.g * 0.16);
     gCol = mix(gCol, gRock, gRockAmt);
     vec4 gQ = uGroundQ[gB];
-    // The red canyon's layers: bands of color by height (wavy, broken by the noise)
-    float gZb = vHubWorld.z * (1.0 / 22.0) + gL.g * 1.6 + gM.r * 0.5;
-    vec3 gBand = vec3(1.0) + vec3(0.12, 0.0, -0.08) * sin(gZb * 6.2832)
-      + vec3(0.07, 0.09, 0.1) * sin(gZb * 15.9 + 1.3);
+    // The red canyon's layers: thin bands by height (wavy, broken by the noise), crisp
+    // as the toon shading, pale ones and red-brown ones, a slower beat over them;
+    // evened out where a pixel spans a band (no shimmer far away)
+    float gZb = vHubWorld.z * (1.0 / 10.0) + gL.g * 1.2 + gM.r * 0.4;
+    float gLayer = smoothstep(-0.3, 0.3, sin(gZb * 6.2832)) - 0.5;
+    gLayer *= 1.0 - smoothstep(0.25, 0.6, fwidth(gZb));
+    vec3 gBand = vec3(1.0) + gLayer * vec3(0.14, 0.17, 0.19)
+      + vec3(0.05, 0.04, 0.03) * sin(gZb * 1.9 + 1.3);
     gCol *= mix(vec3(1.0), gBand, gQ.y);
     ${
       far

@@ -9,6 +9,7 @@ import {
   NO_BIOME,
   decodeRegion,
   isDeck,
+  nearestFree,
 } from "./island";
 
 describe("island bridges", () => {
@@ -91,5 +92,38 @@ describe("island region files", () => {
     expect(attrs[2] & ATTR_ROAD).toBe(ATTR_ROAD);
     expect(attrs[3] & ATTR_LAVA).toBe(ATTR_LAVA);
     expect([...shore!]).toEqual([0, 5, -5, 127]);
+  });
+});
+
+describe("island teleport", () => {
+  // (a house: a 60 x 50 px footprint centred on (100, 100))
+  const house = (x: number, y: number) =>
+    !(Math.abs(x - 100) < 30 && Math.abs(y - 100) < 25);
+
+  it("keeps a free point as it is", () => {
+    expect(nearestFree(300, 300, house, 240, 24)).toEqual({ x: 300, y: 300 });
+  });
+
+  it("takes a point inside a building, or against its walls, out of it", () => {
+    for (const [x, y] of [
+      [100, 100],
+      [132, 100],
+      [100, 78],
+    ]) {
+      const spot = nearestFree(x, y, house, 240, 24);
+      expect(spot).not.toBeNull();
+      if (spot) {
+        // (out of the walls by the clearance all round, near where it was asked)
+        expect(house(spot.x, spot.y)).toBe(true);
+        expect(
+          Math.abs(spot.x - 100) >= 30 + 24 || Math.abs(spot.y - 100) >= 25 + 24
+        ).toBe(true);
+        expect(Math.hypot(spot.x - x, spot.y - y)).toBeLessThan(80);
+      }
+    }
+  });
+
+  it("gives up when nothing is free within the search", () => {
+    expect(nearestFree(0, 0, () => false, 240, 24)).toBeNull();
   });
 });

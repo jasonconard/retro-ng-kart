@@ -340,7 +340,8 @@ const DETAIL_TINTS: Record<
  * Colors per instance of a few full-size props (their 6th number: its index), as
  * DETAIL_TINTS but drawn as far as the other props (desert_biomes.py): the rocks
  * as they are, white with salt (the salt flat), red sandstone (the red canyon); the
- * fairy chimneys' shades
+ * fairy chimneys' shades; the tall jagged rocks as built (the volcano's dark peaks) or
+ * red-brown sandstone (Cratère's, circuits.py)
  */
 const PROP_TINTS: typeof DETAIL_TINTS = {
   rock: [
@@ -357,6 +358,10 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     [1, 1, 1],
     [1.12, 1.04, 0.92],
     [0.86, 0.8, 0.82],
+  ],
+  spire: [
+    [1, 1, 1],
+    [2.6, 1.45, 0.85],
   ],
 };
 /** The small things are drawn within this share of the props' range only */
@@ -3095,19 +3100,20 @@ function bird(b: LowPolyBuilder, part: FaunaPart, k: number) {
 
 /** A butterfly facing +x: its thin body, its fore- and hind wings */
 function butterfly(b: LowPolyBuilder, part: FaunaPart, k: number) {
-  const s = 1.4;
+  // (small: a wingspan of about 3 model units)
+  const s = 0.84;
   part(k, 0, () => {
     b.tri(
       [0.8 * s, 0, 0],
-      [-0.9 * s, 0.12, 0],
-      [-0.9 * s, -0.12, 0],
+      [-0.9 * s, 0.09 * s, 0],
+      [-0.9 * s, -0.09 * s, 0],
       BUTTERFLY_EDGE,
       true
     );
     b.tri(
       [0.8 * s, 0, 0],
-      [-0.9 * s, 0, 0.2],
-      [-0.9 * s, 0, -0.1],
+      [-0.9 * s, 0, 0.14 * s],
+      [-0.9 * s, 0, -0.07 * s],
       BUTTERFLY_EDGE,
       true
     );
@@ -3115,7 +3121,7 @@ function butterfly(b: LowPolyBuilder, part: FaunaPart, k: number) {
   part(k, 1, () => {
     for (const y of [1, -1]) {
       b.tri(
-        [0.5 * s, 0.1 * y, 0],
+        [0.5 * s, 0.07 * s * y, 0],
         [0.9 * s, 1.6 * s * y, 0],
         [-0.2 * s, 1.5 * s * y, 0],
         BUTTERFLY_WING,
@@ -3129,7 +3135,7 @@ function butterfly(b: LowPolyBuilder, part: FaunaPart, k: number) {
         true
       );
       b.tri(
-        [0, 0.1 * y, 0],
+        [0, 0.07 * s * y, 0],
         [-0.3 * s, 1.25 * s * y, 0],
         [-1 * s, 0.75 * s * y, 0],
         BUTTERFLY_WING,

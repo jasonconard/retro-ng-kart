@@ -150,6 +150,45 @@ export function decodeRegion(
   return { heights, attrs: pointWords(flags, biomes), shore };
 }
 
+/**
+ * The free place nearest (x, y) (map px), searched on rings `step` px apart out to
+ * `search` px: free there and on a ring of `clearance` px around (the kart and its
+ * camera just behind it out of the walls next to it). Null when none.
+ */
+export function nearestFree(
+  x: number,
+  y: number,
+  free: (x: number, y: number) => boolean,
+  search: number,
+  clearance: number,
+  step = 16
+): { x: number; y: number } | null {
+  const clear = (px: number, py: number) => {
+    if (!free(px, py)) {
+      return false;
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      if (!free(px + Math.cos(a) * clearance, py + Math.sin(a) * clearance)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  for (let radius = 0; radius <= search; radius += step) {
+    const steps = Math.max(1, Math.round((radius * Math.PI * 2) / 24));
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const px = x + Math.cos(a) * radius;
+      const py = y + Math.sin(a) * radius;
+      if (clear(px, py)) {
+        return { x: px, y: py };
+      }
+    }
+  }
+  return null;
+}
+
 /** A prop: type (index in propTypes), map x, y, scale (1 = normal), rotation (rad) */
 export interface IslandProp {
   type: number;
