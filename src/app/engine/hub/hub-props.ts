@@ -187,6 +187,23 @@ const MUSHROOM_STEM = "#e6dcc6";
 const MUSHROOM_CAP = "#9a6a3e";
 const BONE = "#ece6d6";
 const BONE_DARK = "#d4ccb8";
+
+/** The desert's oases, statues and camps: mud brick, carved stone, goat-hair tents */
+const ADOBE = "#c8955f";
+const ADOBE_LIGHT = "#dcae78";
+const ADOBE_DARK = "#a87444";
+const ARCH_DARK = "#3a2a20";
+const COURTYARD = "#d9bb8c";
+const POOL = "#3f8fb0";
+const COLOSSUS = "#b9a07a";
+const COLOSSUS_LIGHT = "#d2bb93";
+const COLOSSUS_DARK = "#8f7a5a";
+const SAND = "#deb068";
+const EMBER = "#ffb347";
+const TENT = "#4e372b";
+const TENT_DARK = "#33241c";
+const TENT_STRIPE = "#c0563a";
+const TENT_LIGHT = "#e6d2a8";
 /**
  * The small things' colors per instance (a prop's 6th number: its index), multiplying
  * their model's (linear, 1: as built)
@@ -1143,7 +1160,385 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
       b.prism([x, 0, -60], [x, 0, -7.5], 2.6, 2.4, 8, BRIDGE_PIER);
     }
   },
+  // ---- The desert's oases, statues and camps (desert_sites.py) ----
+  caravanserai: (b) => caravanserai(b),
+  colossus: (b) => colossus(b),
+  colossushead: (b) => buriedGiant(b),
+  tent: (b) => tent(b),
 };
+
+/**
+ * A pointed arch's opening, flat on a wall: `at` maps the wall's (along, z) to the
+ * model, the arch centred at u, w wide, from z0 to its tip at z1
+ */
+function archway(
+  b: LowPolyBuilder,
+  at: (u: number, z: number) => Vec,
+  u: number,
+  w: number,
+  z0: number,
+  z1: number,
+  color = ARCH_DARK
+) {
+  const spring = z1 - w * 0.55;
+  const p = [
+    at(u - w / 2, z0),
+    at(u + w / 2, z0),
+    at(u + w / 2, spring),
+    at(u, z1),
+    at(u - w / 2, spring),
+  ];
+  for (let i = 1; i + 1 < p.length; i++) {
+    b.tri(p[0], p[i], p[i + 1], color);
+  }
+}
+
+/**
+ * Half 35 x 35, ~24 high: a caravanserai, its four mud-brick wings around a courtyard
+ * (arcades on their inner faces, a basin in the middle), round towers at the corners,
+ * a great gate on its front (+y)
+ */
+function caravanserai(b: LowPolyBuilder) {
+  const half = 30;
+  const depth = 10;
+  const high = 13;
+  const inner = half - depth;
+  // The wings (the front one parted by the gate)
+  b.box([0, -half + depth / 2, -2], half * 2, depth, high + 2, 0, ADOBE);
+  for (const side of [-1, 1]) {
+    b.box(
+      [side * (half - depth / 2), 0, -2],
+      depth,
+      inner * 2,
+      high + 2,
+      0,
+      ADOBE
+    );
+    b.box(
+      [side * (half + 6) * 0.5, half - depth / 2, -2],
+      half - 6,
+      depth,
+      high + 2,
+      0,
+      ADOBE
+    );
+  }
+  // Their roofs' parapets, merlons on the outer edge
+  for (const [x, y, sx, sy] of [
+    [0, half - 0.7, half * 2, 1.4],
+    [0, -half + 0.7, half * 2, 1.4],
+    [half - 0.7, 0, 1.4, half * 2],
+    [-half + 0.7, 0, 1.4, half * 2],
+  ]) {
+    b.box([x, y, high], sx, sy, 1.2, 0, ADOBE_LIGHT);
+  }
+  for (let k = -3; k <= 3; k++) {
+    const u = k * 7.5;
+    for (const [x, y] of [
+      [u, -half + 0.7],
+      [half - 0.7, u],
+      [-half + 0.7, u],
+    ]) {
+      b.box([x, y, high + 1.2], 2.4, 2.4, 1.8, 0, ADOBE_LIGHT);
+    }
+  }
+  // The courtyard: its floor, the basin
+  quad(
+    b,
+    [-inner, -inner, 0.3],
+    [inner, -inner, 0.3],
+    [inner, inner, 0.3],
+    [-inner, inner, 0.3],
+    COURTYARD
+  );
+  b.box([0, 0, -0.5], 9, 9, 1.6, Math.PI / 4, ADOBE_DARK);
+  b.box([0, 0, -0.5], 7, 7, 1.8, Math.PI / 4, POOL);
+  // The arcades around it (the front's middle: the gate's passage)
+  for (let k = -2; k <= 2; k++) {
+    const u = k * 7.6;
+    archway(b, (a, z) => [a, -inner + 0.25, z], u, 5, 0, 10);
+    archway(b, (a, z) => [inner - 0.25, a, z], u, 5, 0, 10);
+    archway(b, (a, z) => [-inner + 0.25, a, z], u, 5, 0, 10);
+    if (k !== 0) {
+      archway(b, (a, z) => [a, inner - 0.25, z], u, 5, 0, 10);
+    }
+  }
+  // Small windows on the outside
+  for (const u of [-18, -9, 9, 18]) {
+    archway(b, (a, z) => [a, -half - 0.25, z], u, 1.8, 7, 10.5);
+    archway(b, (a, z) => [half + 0.25, a, z], u, 1.8, 7, 10.5);
+    archway(b, (a, z) => [-half - 0.25, a, z], u, 1.8, 7, 10.5);
+  }
+  // The corner towers
+  for (const [x, y] of [
+    [half, half],
+    [-half, half],
+    [half, -half],
+    [-half, -half],
+  ]) {
+    b.prism([x, y, -2], [x, y, high + 5], 5.5, 4.8, 8, ADOBE_DARK, ADOBE_LIGHT);
+    b.prism([x, y, high + 5], [x, y, high + 6.5], 5.4, 5.4, 8, ADOBE_LIGHT);
+  }
+  // The great gate: a tall block, its arch through to the courtyard, a band on top
+  b.box([0, half - 1, -2], 20, 6, high + 11, 0, ADOBE_LIGHT);
+  b.box([0, half - 1, high + 9], 21, 6.6, 1.4, 0, ADOBE_DARK);
+  archway(b, (a, z) => [a, half + 2.25, z], 0, 10, 0, 17, ADOBE_DARK);
+  archway(b, (a, z) => [a, half + 2.35, z], 0, 7.5, 0, 14.5);
+  archway(b, (a, z) => [a, inner - 0.3, z], 0, 7.5, 0, 12);
+  for (const x of [-7.5, 7.5]) {
+    b.prism(
+      [x, half + 2.2, high + 10],
+      [x, half + 2.2, high + 12.5],
+      0.9,
+      0.5,
+      5,
+      ADOBE_DARK
+    );
+  }
+}
+
+/**
+ * Half 16 x 20, ~67 high: a seated guardian carved in sandstone, a horned beast's head
+ * (a long snout, four swept horns, a crest, wide ears, embers for eyes) on a man's
+ * body, a staff with a glowing stone, on its plinth half buried in the sand. Facing +y.
+ */
+function colossus(b: LowPolyBuilder) {
+  // The plinth, sand drifted against it
+  b.box([0, 0, -4], 30, 40, 10, 0, COLOSSUS_DARK);
+  b.box([0, -0.5, 6], 28, 38, 1.2, 0, COLOSSUS);
+  b.blob([-12, 18, 0], 9, 4, SAND, 0.2);
+  b.blob([14, -12, 0], 8, 5, SAND, 0.2);
+  b.blob([-13, -14, 0], 6, 3, SAND, 0.2);
+  // The throne, the legs
+  b.box([0, -11, 7], 24, 14, 13, 0, COLOSSUS_DARK);
+  b.box([0, -17, 7], 26, 3, 26, 0, COLOSSUS_DARK);
+  for (const x of [-5.5, 5.5]) {
+    b.box([x, 1, 18], 9, 20, 7, 0, COLOSSUS);
+    b.box([x, 9.5, 7], 8, 7, 12, 0, COLOSSUS);
+    b.box([x, 13, 7], 8.5, 6, 2.6, 0, COLOSSUS_LIGHT);
+  }
+  // The body, the shoulders, the arms
+  b.prism([0, -9, 24], [0, -8.5, 43], 9.5, 7.5, 6, COLOSSUS, COLOSSUS_LIGHT);
+  b.box([0, -8.5, 40], 25, 10, 5, 0, COLOSSUS_LIGHT);
+  b.box([0, -3.2, 31], 14, 1.2, 9, 0, COLOSSUS_DARK);
+  b.prism([-11.5, -8, 42], [-11.5, -4, 29], 3, 2.6, 6, COLOSSUS);
+  b.prism([-11.5, -4, 29], [-7, 8.5, 26.5], 2.6, 2.2, 6, COLOSSUS);
+  b.blob([-6.5, 10, 26.5], 2.8, 2, COLOSSUS_LIGHT, 0.15);
+  b.prism([11.5, -8, 42], [11.5, -4, 30], 3, 2.6, 6, COLOSSUS);
+  b.prism([11.5, -4, 30], [12.5, 4.5, 34], 2.6, 2.2, 6, COLOSSUS);
+  b.blob([12.5, 5, 34], 2.6, 2.6, COLOSSUS_LIGHT, 0.15);
+  // The staff, its stone glowing
+  b.prism([12.5, 6, 7.5], [12.5, 4.6, 62], 1, 0.8, 6, COLOSSUS_DARK);
+  b.prism([12.5, 4.6, 61], [12.5, 4.6, 63], 2.4, 1.6, 6, COLOSSUS_LIGHT);
+  b.blob([12.5, 4.6, 65], 2.2, 2.8, EMBER, 0.1, true);
+  // The neck, the head: its skull, the snout, the jaw
+  b.prism([0, -8.5, 44], [0, -7.5, 50], 4, 3.4, 6, COLOSSUS);
+  b.box([0, -7, 48.5], 11, 12, 9, 0, COLOSSUS);
+  b.prism([0, -1.5, 53.5], [0, 8, 52], 4, 2.6, 6, COLOSSUS_LIGHT);
+  b.box([0, 3, 48.6], 6, 9, 2, 0, COLOSSUS_DARK);
+  b.blob([0, 8.4, 52], 1.4, 1.2, COLOSSUS_DARK, 0.1);
+  // The eyes (embers in the dark)
+  for (const x of [-3.9, 3.9]) {
+    quad(
+      b,
+      [x - 1.1, -0.9, 54.4],
+      [x + 1.1, -0.9, 54.4],
+      [x + 0.9, -0.9, 55.8],
+      [x - 0.9, -0.9, 55.8],
+      EMBER,
+      true
+    );
+  }
+  // The horns (the left back one broken), the ears, the crest
+  for (const side of [-1, 1]) {
+    const tip = side < 0 ? 0.55 : 1;
+    b.prism(
+      [side * 4.2, -9, 57],
+      [side * 9, -14, 62.5],
+      1.7,
+      1,
+      5,
+      COLOSSUS_LIGHT
+    );
+    b.prism(
+      [side * 9, -14, 62.5],
+      [side * (9 + 2.5 * tip), -14 - 5 * tip, 62.5 - 3 * tip],
+      1,
+      0.3,
+      5,
+      COLOSSUS_LIGHT
+    );
+    b.prism(
+      [side * 3, -4, 57],
+      [side * 5.5, -1.5, 63.5],
+      1.2,
+      0.2,
+      5,
+      COLOSSUS_LIGHT
+    );
+    b.tri(
+      [side * 5.5, -6, 54],
+      [side * 5.5, -10, 55],
+      [side * 13, -9, 59.5],
+      COLOSSUS,
+      true
+    );
+  }
+  b.pyramid([0, -8, 57.5], 5, 5, Math.PI / 4, COLOSSUS_DARK);
+}
+
+/**
+ * Half 28 x 18, ~40 high: a buried giant, its head (a tiered crown, cracked) sunk in
+ * the sand to the lips, eyes closed, a hand reaching out of the sand beside it.
+ * Facing +y.
+ */
+function buriedGiant(b: LowPolyBuilder) {
+  const hx = -11;
+  const tilt = 0.12;
+  // (the head's own axes, turned a little)
+  const at = (x: number, y: number, z: number): Vec => [
+    hx + x * Math.cos(tilt) - y * Math.sin(tilt),
+    x * Math.sin(tilt) + y * Math.cos(tilt),
+    z,
+  ];
+  // The head, its ears, its cheeks, the brow, the nose, the lips, the closed eyes
+  b.box([hx, 0, -8], 26, 24, 32, tilt, COLOSSUS);
+  for (const side of [-1, 1]) {
+    b.box(at(side * 13.8, -0.5, 6), 2.6, 7, 11, tilt, COLOSSUS_DARK);
+    b.blob(at(side * 7.5, 11.5, 6.5), 3.5, 3, COLOSSUS, 0.12);
+  }
+  b.box(at(0, 12.3, 14), 23, 3.2, 3, tilt, COLOSSUS_LIGHT);
+  b.prism(at(0, 12.6, 14), at(0, 16.4, 6.5), 2.4, 3.3, 4, COLOSSUS_LIGHT);
+  b.box(at(0, 12.5, 2.2), 9, 2.2, 2.2, tilt, COLOSSUS_DARK);
+  for (const x of [-6.3, 6.3]) {
+    quad(
+      b,
+      at(x - 3, 12.3, 10.6),
+      at(x + 3, 12.3, 10.6),
+      at(x + 2.6, 12.3, 11.6),
+      at(x - 2.6, 12.3, 11.6),
+      COLOSSUS_DARK
+    );
+  }
+  // The crown in tiers, a crack, a piece fallen
+  b.box([hx, -0.5, 24], 28, 26, 5, tilt, COLOSSUS_LIGHT);
+  b.box([hx, -0.5, 29], 22, 20, 5, tilt, COLOSSUS);
+  b.box([hx - 2, -0.5, 34], 14, 14, 6, tilt, COLOSSUS_LIGHT);
+  quad(
+    b,
+    at(3, 13.1, 24),
+    at(4.5, 13.1, 24),
+    at(2.5, 13.1, 29),
+    at(1.6, 13.1, 29),
+    COLOSSUS_DARK
+  );
+  b.box([hx + 10, -17, -1], 8, 7, 6, 0.6, COLOSSUS_LIGHT);
+  // The sand up to its lips
+  b.blob([hx, 2, -1], 21, 4.5, SAND, 0.2);
+  b.blob([hx + 9, 13, -1], 10, 3.5, SAND, 0.2);
+  b.blob([hx - 12, 10, -1], 8, 3, SAND, 0.2);
+  // The hand: the wrist, the palm, four fingers curled, the thumb
+  const px = 20;
+  b.prism([px, 2, -4], [px, 3, 1], 5, 4.6, 6, COLOSSUS);
+  b.box([px, 3, 0], 11, 4.5, 13, 0.25, COLOSSUS);
+  for (const [k, length] of [
+    [0, 8],
+    [1, 10],
+    [2, 9.5],
+    [3, 7],
+  ]) {
+    const x = px - 3.9 + k * 2.6;
+    const lean = (k - 1.5) * 0.6;
+    b.prism(
+      [x, 3.3, 12.5],
+      [x + lean, 4, 12.5 + length],
+      1.25,
+      1.1,
+      5,
+      COLOSSUS
+    );
+    b.prism(
+      [x + lean, 4, 12.5 + length],
+      [x + lean * 1.3, 6.8, 13.5 + length],
+      1.1,
+      0.8,
+      5,
+      COLOSSUS_LIGHT
+    );
+  }
+  b.prism([px + 5, 4, 4], [px + 8.5, 6, 10], 1.6, 1.2, 5, COLOSSUS);
+  b.blob([px, 3, -1], 9, 3, SAND, 0.2);
+}
+
+/**
+ * Half 11 x 7, ~12 high: a nomad tent of dark goat hair, striped bands, open on its
+ * front (+y): an awning on two poles, a rug before it
+ */
+function tent(b: LowPolyBuilder) {
+  const length = 11;
+  const profile: [number, number][] = [
+    [-7.5, 4],
+    [0, 10],
+    [7.5, 4],
+  ];
+  const lifted = (by: number) =>
+    profile.map(([a, z]) => [a, z + by] as [number, number]);
+  roof(b, profile, length, TENT);
+  roof(b, lifted(0.15), 1.6, TENT_STRIPE);
+  for (const x of [-7, 7]) {
+    b.prism([x, 0, 0], [x, 0, 12], 0.4, 0.3, 4, WOOD_DARK);
+  }
+  ends(
+    b,
+    [
+      [-7.5, 0],
+      [-7.5, 4],
+      [0, 10],
+      [7.5, 4],
+      [7.5, 0],
+    ],
+    length,
+    TENT_DARK
+  );
+  quad(
+    b,
+    [-length, -7.5, 0],
+    [length, -7.5, 0],
+    [length, -7.5, 4],
+    [-length, -7.5, 4],
+    TENT_DARK
+  );
+  // The awning, its poles, the rug
+  quad(
+    b,
+    [-length, 7.5, 4],
+    [length, 7.5, 4],
+    [length, 11, 3.2],
+    [-length, 11, 3.2],
+    TENT,
+    false,
+    true
+  );
+  for (const x of [-10.4, 10.4]) {
+    b.prism([x, 11, 0], [x, 11, 3.4], 0.35, 0.3, 4, WOOD_DARK);
+  }
+  quad(
+    b,
+    [-5, 7.5, 0.2],
+    [5, 7.5, 0.2],
+    [5, 12, 0.2],
+    [-5, 12, 0.2],
+    TENT_STRIPE
+  );
+  quad(
+    b,
+    [-3.5, 8.5, 0.3],
+    [3.5, 8.5, 0.3],
+    [3.5, 11, 0.3],
+    [-3.5, 11, 0.3],
+    TENT_LIGHT
+  );
+}
 
 /** A small brown mushroom on the ground (x, y), `h` high */
 function smallMushroom(b: LowPolyBuilder, x: number, y: number, h: number) {

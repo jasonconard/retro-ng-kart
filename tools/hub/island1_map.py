@@ -29,6 +29,7 @@ from scipy import ndimage
 
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
+from desert_sites import place_desert_sites
 from ground_details import place_details
 from waterfalls import place_falls
 
@@ -709,7 +710,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the rivers' falls and rapids, waterfalls.py)
               "waterfall", "foam",
               # (the bridges, bridges.py)
-              *BRIDGE_TYPES]
+              *BRIDGE_TYPES,
+              # (the desert's oases, statues and camps, desert_sites.py)
+              "caravanserai", "colossus", "colossushead", "tent"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1446,6 +1449,10 @@ def place_props(data, fin):
     buildings, taken, parks = place_buildings(data, fin)
     # (before the plants: they keep out of the ruins)
     buildings += place_ruins(fin, names, taken)
+    # (the oases, statues and camps: their own random numbers, kept off the ruins)
+    sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
+    buildings += place_desert_sites(fin, names, taken, PROP_TYPES, CELL, sites,
+                                    footprint_cells, HUB_PROP_SCALE, A_WATER, SEED + 2003)
     glow_props, fin["glow_map"], fin["glow_box"] = place_glow_forest(fin, names, taken)
     buildings += glow_props
     # (the flattening never undoes the banks: shaped again around the buildings)
@@ -1457,7 +1464,6 @@ def place_props(data, fin):
     # (the circuits keep their own props)
     blocked |= ndimage.binary_dilation(fin["circuit"], iterations=2)
     sea_dist = ndimage.distance_transform_edt(~fin["sea"])
-    sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
     soup = np.array(cell(next((x, y) for s, _, x, y in SITES if s == "soup-forest"))) * CELL
     # Meadow clumps: a local smooth noise
     g = local.uniform(-1, 1, (H // 24 + 3, W // 24 + 3))

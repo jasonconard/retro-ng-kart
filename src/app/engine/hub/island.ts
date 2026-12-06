@@ -165,6 +165,11 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   bridgestone: [1.6, 16, 19.5],
   bridgewood: [1, 8, 19],
   bridgedeck: [1, 20, 20],
+  // (the desert's oases, statues and camps)
+  caravanserai: [35, 35],
+  colossus: [16, 20],
+  colossushead: [28, 18],
+  tent: [11, 7],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
