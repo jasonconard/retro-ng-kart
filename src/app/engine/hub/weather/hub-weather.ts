@@ -46,7 +46,12 @@ const COVER_DOWN = 120;
  * The sand always blowing low over some grounds, whatever the weather (the particles
  * scale it with the wind): biome id -> drift
  */
-const BIOME_DRIFT: Record<string, number> = { desert: 0.8, beach: 0.15 };
+const BIOME_DRIFT: Record<string, number> = {
+  desert: 0.8,
+  beach: 0.15,
+  redcanyon: 0.55,
+  saltflat: 0.1,
+};
 /** The spores always in the air of a biome (the glowing mushroom forest) */
 const BIOME_SPORES: Record<string, number> = { mushroom: 0.75 };
 

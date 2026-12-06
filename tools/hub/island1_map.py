@@ -30,6 +30,7 @@ from scipy import ndimage
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
 from coast_sites import place_coast_sites
+from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from desert_sites import place_desert_sites
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from ground_details import place_details
@@ -119,6 +120,9 @@ BIOMES = {
     "swamp": (92, 112, 70),
     "wasteland": (170, 160, 130),
     "mushroom": (54, 62, 86),
+    # (cut out of the desert after its sites: desert_biomes.py, no seed)
+    "saltflat": (236, 234, 226),
+    "redcanyon": (178, 98, 68),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -681,12 +685,13 @@ BRIDGE_CLEARANCE = 10.0  # px above the water under the deck (spec: >= 8)
 GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
-          "mushroom": 0.88}
+          "mushroom": 0.88, "saltflat": 0.95, "redcanyon": 0.86}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
                 "volcano": "Volcan", "desert": "Désert", "swamp": "Marais",
-                "wasteland": "Friche", "mushroom": "Forêt de champignons"}
+                "wasteland": "Friche", "mushroom": "Forêt de champignons",
+                "saltflat": "Désert de sel", "redcanyon": "Canyon rouge"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -724,7 +729,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the farms' yards, farms.py)
               "haystack", "livestock", "croprow",
               # (the coast's lighthouses, fishing villages and wrecks, coast_sites.py)
-              "lighthouse", "fishhut", "pier", "wreck"]
+              "lighthouse", "fishhut", "pier", "wreck",
+              # (the salt flat and the red canyon, desert_biomes.py)
+              "stonearch", "hoodoo"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1476,6 +1483,11 @@ def place_props(data, fin):
     sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
     buildings += place_desert_sites(fin, names, taken, PROP_TYPES, CELL, sites,
                                     footprint_cells, HUB_PROP_SCALE, A_WATER, SEED + 2003)
+    # (the salt flat and the red canyon cut out of the desert around them: the sites
+    # keep their ground, the desert's plants keep out; their own random numbers)
+    desert_zones = carve_desert_biomes(fin, names, taken, sites, CELL, SEED + 2008)
+    buildings += place_desert_biome_props(fin, desert_zones, taken, PROP_TYPES, CELL, sites,
+                                          SITE_CLEAR, HUB_PROP_SCALE, SEED + 2008)
     glow_props, fin["glow_map"], fin["glow_box"] = place_glow_forest(fin, names, taken)
     buildings += glow_props
     # (the lighthouses, fishing villages and wrecks: their own random numbers)

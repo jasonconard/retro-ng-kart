@@ -168,3 +168,33 @@ describe("hub props: the coast's lighthouses, fishing huts, piers and wrecks", (
     expect((box?.max.y ?? 0) - (box?.min.y ?? 0)).toBeLessThanOrEqual(20.5);
   });
 });
+
+describe("hub props: the red canyon", () => {
+  it("stands the arch on its two legs (SOLID_PROPS [6, 5, 25]), clear under its span", () => {
+    const position = propModel("stonearch")?.getAttribute("position");
+    expect(position).toBeTruthy();
+    let top = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const x = position?.getX(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      top = Math.max(top, z);
+      // (near the ground: only the legs and the rubble at their feet)
+      if (z < 18) {
+        expect(Math.abs(Math.abs(x) - 25)).toBeLessThanOrEqual(10);
+      }
+      // (a kart passes under: nothing low between the legs)
+      if (Math.abs(x) < 12) {
+        expect(z).toBeGreaterThan(36);
+      }
+    }
+    expect(top).toBeGreaterThan(50);
+  });
+
+  it("builds the fairy chimney within its foot, its caprock on top", () => {
+    const geometry = propModel("hoodoo");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.z).toBeGreaterThan(30);
+    expect(Math.max(box?.max.x ?? 0, -(box?.min.x ?? 0))).toBeLessThan(10);
+  });
+});

@@ -258,6 +258,11 @@ const WRECK = "#5e4632";
 const WRECK_DARK = "#3e2e21";
 const WRECK_LIGHT = "#7d6248";
 const RAG = "#d6ccb2";
+/** The red canyon's sandstone: its layers from the foot up, the hard caprock */
+const CANYON_STRATA = ["#b8603a", "#c46c3e", "#d68c54", "#a8532f", "#c97a4a"];
+const CANYON_DARK = "#8c4128";
+const CAPROCK = "#8a6a55";
+const CAPROCK_LIGHT = "#a68670";
 /**
  * The small things' colors per instance (a prop's 6th number: its index), multiplying
  * their model's (linear, 1: as built)
@@ -266,13 +271,15 @@ const DETAIL_TINTS: Record<
   string,
   readonly (readonly [number, number, number])[]
 > = {
-  // (grey, sand, dark basalt, wet river stones, pale)
+  // (grey, sand, dark basalt, wet river stones, pale, red)
   pebbles: [
     [1, 1, 1],
     [1.22, 1.1, 0.86],
     [0.55, 0.5, 0.5],
     [0.82, 0.88, 0.92],
     [1.3, 1.28, 1.22],
+    // (the red canyon's)
+    [1.45, 0.78, 0.58],
   ],
   // (brown, autumn orange, dark and wet, dry and pale)
   deadwood: [
@@ -306,6 +313,29 @@ const DETAIL_TINTS: Record<
     [1.35, 1.3, 0.85],
     [0.6, 0.8, 0.75],
     [1.25, 0.62, 0.7],
+  ],
+};
+/**
+ * Colors per instance of a few full-size props (their 6th number: its index), as
+ * DETAIL_TINTS but drawn as far as the other props (desert_biomes.py): the rocks
+ * as they are, white with salt (the salt flat), red sandstone (the red canyon); the
+ * fairy chimneys' shades
+ */
+const PROP_TINTS: typeof DETAIL_TINTS = {
+  rock: [
+    [1, 1, 1],
+    [3.6, 3.95, 4.5],
+    [2.1, 0.65, 0.42],
+  ],
+  boulder: [
+    [1, 1, 1],
+    [4.8, 5.4, 6.3],
+    [2.9, 0.95, 0.6],
+  ],
+  hoodoo: [
+    [1, 1, 1],
+    [1.12, 1.04, 0.92],
+    [0.86, 0.8, 0.82],
   ],
 };
 /** The small things are drawn within this share of the props' range only */
@@ -1288,6 +1318,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   fishhut: (b) => fishhut(b),
   pier: (b) => pier(b),
   wreck: (b) => wreck(b),
+  // ---- The red canyon (desert_biomes.py) ----
+  stonearch: (b) => stoneArch(b),
+  hoodoo: (b) => hoodoo(b),
 };
 
 /**
@@ -1865,6 +1898,99 @@ function pier(b: LowPolyBuilder) {
     }
     b.box([x, 0, 0.4], 1, 10, 1, 0, WOOD_DARK);
   }
+}
+
+/**
+ * 61 × 11, ~56 high, a natural arch of red sandstone: two legs (x ±25, in layers,
+ * eroded) and its span (a half ring, thicker at the top), a caprock on it, rubble at
+ * its feet; a kart passes under (~40 clear)
+ */
+function stoneArch(b: LowPolyBuilder) {
+  const layer = (z: number) =>
+    CANYON_STRATA[Math.floor(Math.max(0, z) / 7) % CANYON_STRATA.length];
+  for (const side of [-1, 1]) {
+    const x = side * 25;
+    b.box([x, 0, -1], 11, 9, 9, 0, layer(0));
+    b.box([x + side * 0.6, 0.4, 8], 10, 8.4, 8, 0.05, layer(8));
+    b.box([x - side * 0.3, -0.3, 16], 10.6, 8.8, 7, -0.04, layer(16));
+    b.blob([x + side * 6, 4, 0.5], 3.2, 2, CANYON_DARK);
+    b.blob([x - side * 3, -6, 0.3], 2.4, 1.5, layer(8));
+  }
+  // The span: a half ring from one leg to the other (θ from +x over the top to -x)
+  const segments = 9;
+  const cz = 22;
+  const half = 4.5;
+  const ring = (t: number, outer: boolean, y: number): Vec => {
+    const a = (t / segments) * Math.PI;
+    const r = outer ? 30.5 + 3 * Math.sin(a) : 19.5 + 0.8 * Math.sin(a);
+    return [Math.cos(a) * r, y, cz + Math.sin(a) * r];
+  };
+  for (let k = 0; k < segments; k++) {
+    const color = k % 2 ? CANYON_STRATA[2] : CANYON_STRATA[4];
+    for (const y of [-half, half]) {
+      quad(
+        b,
+        ring(k, false, y),
+        ring(k, true, y),
+        ring(k + 1, true, y),
+        ring(k + 1, false, y),
+        color
+      );
+    }
+    quad(
+      b,
+      ring(k, true, -half),
+      ring(k + 1, true, -half),
+      ring(k + 1, true, half),
+      ring(k, true, half),
+      CANYON_STRATA[3]
+    );
+    quad(
+      b,
+      ring(k, false, -half),
+      ring(k + 1, false, -half),
+      ring(k + 1, false, half),
+      ring(k, false, half),
+      CANYON_DARK
+    );
+  }
+  b.blob([2, 0, cz + 32.5], 9, 3.5, CAPROCK, 0.2);
+}
+
+/**
+ * A fairy chimney (~33 high, 9 wide at its foot): a talus, a column of soft red
+ * layers (bulging, then a neck) under a hard flat caprock overhanging it
+ */
+function hoodoo(b: LowPolyBuilder) {
+  const layers: [number, number, number, number, number][] = [
+    // (z0, z1, radius at z0, at z1, the lean)
+    [-2, 6, 9, 6.5, 0],
+    [6, 13, 6.5, 5.2, 0.4],
+    [13, 19, 5.2, 5.8, 0.8],
+    [19, 25, 5.8, 3.8, 1.1],
+    [25, 28, 3.8, 3.2, 1.3],
+  ];
+  layers.forEach(([z0, z1, r0, r1, lean], k) => {
+    const next = layers[k + 1]?.[4] ?? lean;
+    b.prism(
+      [lean, 0, z0],
+      [next, 0, z1],
+      r0,
+      r1,
+      7,
+      CANYON_STRATA[k % CANYON_STRATA.length]
+    );
+  });
+  b.prism(
+    [1.3, 0, 27.6],
+    [1.5, 0.2, 32.4],
+    7.2,
+    6.4,
+    7,
+    CAPROCK,
+    CAPROCK_LIGHT
+  );
+  b.blob([1.8, 0.4, 32.8], 3.4, 1.4, CAPROCK_LIGHT, 0.2);
 }
 
 /**
@@ -2680,7 +2806,7 @@ export class HubProps {
         this.swayMaterials.push(material);
       }
       const mesh = new InstancedMesh(geometry, material, MAX_PER_TYPE);
-      if (DETAIL_TINTS[type]) {
+      if (DETAIL_TINTS[type] || PROP_TINTS[type]) {
         mesh.instanceColor = new InstancedBufferAttribute(
           new Float32Array(MAX_PER_TYPE * 3).fill(1),
           3
@@ -2695,7 +2821,9 @@ export class HubProps {
       const r = DETAIL_TINTS[type] ? range * DETAIL_RANGE : range;
       return r * r;
     });
-    this.tints = island.info.propTypes.map((type) => DETAIL_TINTS[type]);
+    this.tints = island.info.propTypes.map(
+      (type) => DETAIL_TINTS[type] ?? PROP_TINTS[type]
+    );
   }
 
   /** Places the props around the kart again when it has moved far enough */

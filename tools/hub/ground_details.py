@@ -41,7 +41,14 @@ DETAILS = {
                 ("bones", 900, 0.12, (80, 110), (2,))],
     "desert": [("pebbles", 200, 0.3, (60, 120), (1,)),
                ("bones", 400, 0.3, (80, 115), (0, 1))],
+    "saltflat": [("pebbles", 380, 0.15, (60, 110), (4,)),
+                 ("bones", 1200, 0.15, (80, 110), (0,))],
+    "redcanyon": [("pebbles", 190, 0.35, (70, 140), (5,)),
+                  ("bones", 700, 0.15, (80, 110), (1,))],
 }
+#: The biomes added later (desert_biomes.py): drawn after the rivers' banks, so the
+#: other small things keep their places
+LATE_DETAILS = ("saltflat", "redcanyon")
 #: By the rivers and lakes (the sea's shore is the beach's), every land biome but
 #: these: (type, grid spacing px, keep probability, scales, hues)
 RIVER_DETAILS = [("pebbles", 56, 0.55, (60, 130), (3, 0))]
@@ -121,21 +128,26 @@ def place_details(fin, names, taken, props, prop_types, cell, sites, site_clear,
             out.append(prop)
 
     one = np.ones((H, W))
-    for name, rules in DETAILS.items():
-        if name not in names:
-            continue
-        where = biome == names.index(name)
-        for kind, spacing, keep, scales, hues in rules:
-            boost = one + EDGE_BOOST * edge
-            if kind == "fern":
-                boost = boost + FERN_WATER_BOOST * np.exp(-water_dist / FERN_WATER_REACH)
-            scatter(kind, spacing, keep, scales, hues, where, boost)
+
+    def by_biome(late):
+        for name, rules in DETAILS.items():
+            if name not in names or (name in LATE_DETAILS) != late:
+                continue
+            where = biome == names.index(name)
+            for kind, spacing, keep, scales, hues in rules:
+                boost = one + EDGE_BOOST * edge
+                if kind == "fern":
+                    boost = boost + FERN_WATER_BOOST * np.exp(-water_dist / FERN_WATER_REACH)
+                scatter(kind, spacing, keep, scales, hues, where, boost)
+
+    by_biome(False)
     banks = (water_dist <= RIVER_REACH) & ~fresh
     for name in RIVER_SKIP:
         if name in names:
             banks &= biome != names.index(name)
     for kind, spacing, keep, scales, hues in RIVER_DETAILS:
         scatter(kind, spacing, keep, scales, hues, banks, one)
+    by_biome(True)
 
     counts = {}
     for p in out:
