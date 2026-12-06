@@ -44,3 +44,40 @@ describe("hub props: the windmill's sails", () => {
     expect(propModel("oak")?.getAttribute("hubSpin")).toBeUndefined();
   });
 });
+
+describe("hub props: the desert's oases, statues and camps", () => {
+  // (their solids' half extents, island.ts SOLID_PROPS)
+  const solids: Record<string, [number, number]> = {
+    caravanserai: [35, 35],
+    colossus: [16, 20],
+    colossushead: [28, 18],
+    tent: [11, 7],
+  };
+
+  it("builds each model standing within its solid's footprint", () => {
+    for (const [type, [hx, hy]] of Object.entries(solids)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      const box = geometry?.boundingBox;
+      // (the sand drifted around a statue may spill a little beyond, a tent's
+      // awning and rug stand out in front)
+      const margin = type.startsWith("colossus") ? 6 : 1;
+      const front = type === "tent" ? 6 : 0;
+      expect(box?.max.x, type).toBeLessThanOrEqual(hx + margin);
+      expect(box?.min.x, type).toBeGreaterThanOrEqual(-hx - margin);
+      expect(box?.max.y, type).toBeLessThanOrEqual(hy + margin + front);
+      expect(box?.min.y, type).toBeGreaterThanOrEqual(-hy - margin);
+      expect(box?.max.z, type).toBeGreaterThan(10);
+    }
+  });
+
+  it("lights the guardian's eyes and stone (bright: red + 2)", () => {
+    const color = propModel("colossus")?.getAttribute("color");
+    let bright = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(bright).toBeGreaterThan(0);
+  });
+});

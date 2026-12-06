@@ -76,6 +76,33 @@ standing, broken or fallen at random; then lone pieces (a grid of RUIN_LONE). Ty
 ruincolumn, ruinbroken, ruinfallen, ruinwall, ruinpillar, ruinlintel, obelisk,
 ruinsteps, ruinblock (`hub-props.ts`, solids in `island.ts`).
 
+## The desert's oases, statues and camps (`desert_sites.py`)
+
+`place_props` calls `place_desert_sites` right after the ruins (its own random numbers,
+SEED + 2003: the other props keep their places; the cells it takes are marked in
+`taken`, so the plants and the small things keep out). Every place stands in the
+desert, APART px from the others, away from the roads (ROAD_CLEAR), the race sites,
+the ruined sites (many taken cells together; the lone pieces only keep out of the
+footprints), the circuits and the desert's edge:
+
+- OASES in the hollows (the height minus its blur over 40 cells, lowest first), nothing
+  taken in their basin: a pond of real water (wavy shore, POND_RADIUS cells: its cells
+  get the water flag, their height the surface, a little under the ring around), the
+  ground lowered into a basin up to BASIN times the radius (`place_props`' bank shaping
+  runs afterwards), GREEN cells of meadow around it (the engine's grass grows there),
+  palms on the shore and a few further, bushes, grass tufts, and a caravanserai beyond
+  the basin, its gate facing the pond;
+- STATUES on the high ground (the opposite score), seen from a road (ROAD_MAX), turned
+  toward it: in turn a seated guardian (`colossus`) and a buried giant
+  (`colossushead`: a head and a hand);
+- CAMPS on the flattest sand near a road: a torch for the fire, a ring of small rocks,
+  3 to 5 tents facing it, a few bushes.
+
+The buildings, statues and tents need a ground range under MAX_SLOPE px; the ground is
+flattened under them (a ring around blending in), as under the village's houses.
+Types: caravanserai, colossus, colossushead, tent (`hub-props.ts`, solids in
+`island.ts`: their FOOTPRINTS here are the same half extents).
+
 ## The glowing mushroom forest (`place_glow_forest`)
 
 The biome `mushroom` (a seed east of the Forêt Potage, a trail through it). Its props

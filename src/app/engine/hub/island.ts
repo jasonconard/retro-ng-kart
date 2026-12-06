@@ -146,6 +146,11 @@ export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
   glowshroom: 1.4,
   // (the felled trees: their stump and trunk)
   log: [12.5, 3],
+  // (the desert's oases, statues and camps)
+  caravanserai: [35, 35],
+  colossus: [16, 20],
+  colossushead: [28, 18],
+  tent: [11, 7],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
