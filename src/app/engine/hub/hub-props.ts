@@ -1345,6 +1345,25 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   // ---- The red canyon (desert_biomes.py) ----
   stonearch: (b) => stoneArch(b),
   hoodoo: (b) => hoodoo(b),
+  // ---- Cratère's cover (circuits.py: the arena's own, at its size) ----
+  /** A wooden crate, 11 a side: dark boards round its faces, a paler lid */
+  crate: (b) => {
+    b.box([0, 0, 0], 11, 11, 11, 0, WOOD);
+    for (const z of [0, 9.6]) {
+      b.box([0, 0, z], 11.4, 11.4, 1.4, 0, WOOD_DARK);
+    }
+    for (const [x, y] of [
+      [-4.9, -4.9],
+      [4.9, -4.9],
+      [4.9, 4.9],
+      [-4.9, 4.9],
+    ]) {
+      b.box([x, y, 0], 1.7, 1.7, 11.1, 0, WOOD_DARK);
+    }
+    b.box([0, 0, 11], 9.6, 9.6, 0.25, 0, WOOD_LIGHT);
+  },
+  /** A red oil barrel (the circuits' own) */
+  barrel: (b) => b.add({ type: "barrel", x: 0, y: 0 }),
 };
 
 /**

@@ -344,6 +344,19 @@ into the ground's shader, each a square test and a texture read inside it), fadi
 `fade` px at its sides.
 
 - Jungle Volcanique: x0 23760, y0 8704, 1 turn, road half 52 px.
+- Cratère (`crater-arena`, an arena: `arena: True`): x0 14960, y0 14272, 3 turns,
+  biome desert; start (15575, 14751) px on the east of its floor. No track of its own
+  (no ribbon, the island's road flags and distance kept in its square): the island's
+  spur road `["crater-arena", CRATER_JUNCTION]` (last in ROADS, so the other roads'
+  meander seeds don't move) runs east from the start to the desert crossroads (0.56,
+  0.72), and the relief is cut down along it (`GATE_HALF` 40 px flat, then
+  `GATE_SLOPE`): a gate through the rim. Beyond its rim's crest (`rim` 360 px from its
+  centre) the crest height eases into the island's ground over `apron` 480 px all round
+  (a round mound instead of the square blend ring); its decal fades out at the crest.
+  Its props: cactus, boulder/rock (red: hue 2 via `tints`), spire, crate and barrel
+  (two hub types added at the end of PROP_TYPES), banners as torches; its cliffs and
+  items are left out. The module needs `build()` and, when its map's light isn't
+  faceted, `baked_light(t)` (tools/crater_arena_map.py); maps without water/lava work.
 
 ## Runtime data (`--export`)
 
