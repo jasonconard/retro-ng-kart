@@ -166,8 +166,8 @@ SITES = [
     ("ninja-maze", "Dédale Ninja", 0.21, 0.18),
     ("valhalla", "Valhalla", 0.41, 0.17),
     ("frost-peak", "Frost Peak", 0.57, 0.23),
-    ("ice-arena", "Patinoire Glacier", 0.665, 0.277),
-    # (on its circuit's start: the circuit is laid into the island, circuits.py)
+    # (on their circuit's start: the circuit is laid into the island, circuits.py)
+    ("ice-arena", "Patinoire Glacier", None, None),
     ("volcano-jungle", "Jungle Volcanique", None, None),
     ("lava-works", "Lava Works", 0.875, 0.36),
     ("crater-arena", "Cratère", None, None),
@@ -190,6 +190,13 @@ _circuit_sites()
 
 # The desert's crossroads east of Cratère (the arena laid into the island west of it)
 CRATER_JUNCTION = (0.56, 0.72)
+# The mountain road's end north of Patinoire Glacier (its site before the arena was laid
+# into the island south of it), and its spur road's end in the arena's snow, north of
+# the gap in its boards (map px: the rink's middle 18960, 6448, its boards 178 px north
+# of it). (More than 12 cells from the arena's start, its site: the road's profile is
+# not raised to the ground there before the arena is laid, a plateau that goes away)
+ICE_JUNCTION = (0.665, 0.277)
+ICE_GATE = (18960 / (W * CELL), 6136 / (H * CELL))
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
@@ -202,7 +209,7 @@ ROADS = [
     # North: the forest, the mountain
     ["village", (0.40, 0.48), "soup-forest", (0.40, 0.28), "valhalla"],
     ["soup-forest", (0.45, 0.33), (0.52, 0.30), "frost-peak", (0.62, 0.25),
-     "ice-arena"],
+     ICE_JUNCTION],
     # East: the jungle and the volcano
     ["village", (0.46, 0.55), (0.56, 0.52), (0.66, 0.47), "volcano-jungle",
      (0.84, 0.40), "lava-works"],
@@ -224,6 +231,9 @@ ROADS += [
     # (into Cratère's bowl through the gate in its rim: its start, circuits.py; last,
     # the other roads keep their meanders' seeds)
     ["crater-arena", CRATER_JUNCTION],
+    # (into Patinoire Glacier from its boards' north gap, through a gate in its glacier's
+    # walls: the rink itself left clear; last, as Cratère's)
+    [ICE_GATE, ICE_JUNCTION],
 ]
 
 # ---------------------------------------------------------------------------
@@ -768,7 +778,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Cratère's cover, circuits.py)
               "crate", "barrel",
               # (the mountain's chalets and refuges, its cable car, mountain_sites.py)
-              "chalet", "cablestation", "cablepylon"]
+              "chalet", "cablestation", "cablepylon",
+              # (Patinoire Glacier's igloo and snowmen, circuits.py)
+              "igloo", "snowman"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -785,7 +797,7 @@ CITY_ROAD_CLEAR = 72  # px from a road's centreline to a building (the lampposts
 VILLAGE_RINGS = (460, 660)  # px: the houses around the village square
 HAMLET = (700, 2400, 175)  # px along the roads leaving the village: from, to, step
 FARMS = 9
-MAX_DECALS = 4  # the ground's decals (hub-decals.ts): the circuits', then the fields'
+MAX_DECALS = 6  # the ground's decals (hub-decals.ts): the circuits', then the fields'
 # The dunes: the wind's direction (degrees, map: 0 east, 90 south) they face, their
 # spacing (cells), their highest (height units: 900 px each), the crest's place along
 # a dune (0..1: the windward slope's share, the rest is the slip face)

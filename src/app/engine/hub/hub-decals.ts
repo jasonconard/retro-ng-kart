@@ -23,9 +23,12 @@ import { IslandDecal } from "./island";
 
 /**
  * At most this many decals (a sampler each; only those the island has are compiled in,
- * each a square test, its texture read inside it only)
+ * each a square test, its texture read inside it only). The ground's fragment shader
+ * reads 2 other textures (uHubGroundNoise, uGlowMap; its materials have no map): at
+ * most 8 texture units with 6 decals, within the 16 every WebGL 2 device has (and
+ * the 8 of the oldest phones). The island has 5: its 3 circuits, its 2 fields' groups.
  */
-const MAX_DECALS = 4;
+const MAX_DECALS = 6;
 
 const EMPTY = new DataTexture(new Uint8Array(4), 1, 1);
 EMPTY.needsUpdate = true;

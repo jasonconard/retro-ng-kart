@@ -218,6 +218,11 @@ def shade_of(heights):
     return 0.55 + 0.6 * np.clip(light, 0, 1)
 
 
+def baked_light(t):
+    """The light painted into the map (the hub's decal takes it out: tools/hub/circuits.py)"""
+    return shade_of(t["heights"])
+
+
 def steepness(heights):
     gy, gx = np.gradient(heights)
     return np.hypot(gx, gy)

@@ -293,6 +293,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   chalet: [11, 9],
   cablestation: [14, 16],
   cablepylon: 4,
+  // (Patinoire Glacier's igloo and snowmen)
+  igloo: 15,
+  snowman: 4.6,
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

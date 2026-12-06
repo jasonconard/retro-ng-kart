@@ -42,7 +42,19 @@ MODEL_TYPES = {"palm": "palm", "tree": "oak", "bush": "bush", "rock": "rock",
                "temple": "temple", "hut": "hut", "torch": "torch",
                # (Cratère's: its cover, its banners as torches)
                "cactus": "cactus", "crate": "crate", "barrel": "barrel",
-               "banner": "torch"}
+               "banner": "torch",
+               # (Patinoire Glacier's: frozen pines, snowy boulders, its ice-block
+               # pillars as pale boulders, its crystals as spires, its chalet; its
+               # boards as fence sections, its walls, string lights and goals left out)
+               "ice-pine": "snowpine", "ice-boulder": "boulder", "ice-block": "boulder",
+               "ice-crystal": "spire", "ice-cabin": "cottage", "ice-igloo": "igloo",
+               "ice-snowman": "snowman"}
+#: The hub's types built from an arena's own models (world/props/, their front at the
+#: hub's +y): the map's rotation (the way they face: 0 east, 90 south) turned into the
+#: hub's (0: their front to the north)
+FACING_TYPES = {"igloo", "snowman"}
+#: Fences: the circuit's types laid as sections of the hub's "fence" along their points
+FENCE_TYPES = {"fence", "ice-boards"}
 #: sprite -> (hub type, hub scale %)
 SPRITE_TYPES = {"fern": ("fern", 70), "hibiscus": ("flowers", 90),
                 "bamboo": ("bamboo", 70), "tiki": ("tiki", 67), "lantern": ("torch", 67)}
@@ -78,6 +90,24 @@ CIRCUITS = [
         # Its red rocks and spires: the hub's red sandstone tints (PROP_TINTS,
         # hub-props.ts)
         "tints": {"rock": 2, "boulder": 2, "spire": 1},
+    },
+    {
+        # Patinoire Glacier: its rink at the foot of the snowy mountains south of
+        # their frozen lake, half turned (its start north-east of its middle); a spur
+        # road from the north gap in its boards up through a gate in the glacier's
+        # walls to the mountain road's end (island1_map.py)
+        "id": "ice-arena",
+        "x0": 18576, "y0": 6064, "turns": 2,
+        "road_half": 26,
+        "arena": True,
+        "biome": "snow",
+        # Its glacier's crest (the walls' top, from its centre), eased into the
+        # mountain's ground over `apron` px (short of the river to the east)
+        "rim": 380, "apron": 360,
+        # Its snowy boulders and ice blocks: the hub's pale tint (PROP_TINTS), all of
+        # them (`tint_all`: not only the coloured ones)
+        "tints": {"boulder": 1},
+        "tint_all": True,
     },
 ]
 
@@ -392,7 +422,7 @@ def _props(spec, meta, size, prop_types):
     for m in meta.get("models", []):
         kind = m["type"]
         s = m.get("scale", 1.0)
-        if kind == "fence":
+        if kind in FENCE_TYPES:
             pts = m.get("points", [])
             for (ax, ay), (bx, by) in zip(pts, pts[1:]):
                 length = math.hypot(bx - ax, by - ay)
@@ -409,9 +439,10 @@ def _props(spec, meta, size, prop_types):
             continue
         hub = MODEL_TYPES.get(kind)
         if hub:
-            put(hub, m["x"], m["y"], unit * s, m.get("rotation", 0))
+            rot = m.get("rotation", 0)
+            put(hub, m["x"], m["y"], unit * s, 270 - rot if hub in FACING_TYPES else rot)
             # (a coloured one: the hub's tint for it, PROP_TINTS in hub-props.ts)
-            if "color" in m and hub in spec.get("tints", {}):
+            if ("color" in m or spec.get("tint_all")) and hub in spec.get("tints", {}):
                 props[-1].append(spec["tints"][hub])
     rng = np.random.default_rng(len(cid) * 977)
     for name, sprite in meta.get("sprites", {}).items():
