@@ -38,6 +38,7 @@ from farms import DECAL_FADE as FIELD_FADE, place_farms
 from ground_details import place_details
 from waterfalls import place_falls
 from fauna import place_fauna
+from mountain_sites import place_mountain_sites
 
 SEED = 1987
 CELL = 16
@@ -765,7 +766,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the wildlife, moved in the shader: fauna.py)
               "birds", "butterflies", "fish", "crabs",
               # (Cratère's cover, circuits.py)
-              "crate", "barrel"]
+              "crate", "barrel",
+              # (the mountain's chalets and refuges, its cable car, mountain_sites.py)
+              "chalet", "cablestation", "cablepylon"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1535,6 +1538,9 @@ def place_props(data, fin):
                     if s == "harbour"), None)
     buildings += place_coast_sites(fin, names, taken, PROP_TYPES, CELL, sites, harbour,
                                    footprint_cells, HUB_PROP_SCALE, SEED + 2007)
+    # (the mountain's hamlets, refuges and cable car: their own random numbers)
+    buildings += place_mountain_sites(fin, names, taken, PROP_TYPES, CELL, sites,
+                                      footprint_cells, HUB_PROP_SCALE, SEED + 2013)
     # (the flattening never undoes the banks: shaped again around the buildings)
     fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
                                  fin["bridge"] | fin["lava"], fin["road"], taken)
