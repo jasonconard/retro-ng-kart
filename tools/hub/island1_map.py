@@ -27,6 +27,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
+from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
 
 SEED = 1987
@@ -700,7 +701,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "ruincolumn", "ruinbroken", "ruinfallen", "ruinwall", "ruinpillar",
               "ruinlintel", "obelisk", "ruinsteps", "ruinblock",
               # (the glowing mushroom forest)
-              "glowgiant", "glowtall", "glowshroom", "glowcluster"]
+              "glowgiant", "glowtall", "glowshroom", "glowcluster",
+              # (the bridges, bridges.py)
+              *BRIDGE_TYPES]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -863,12 +866,15 @@ def finalize(data):
     grade = ROAD_GRADE * CELL / HEIGHT_MAX  # height fraction per cell
     site_cells = np.array([cell((x, y)) for _, _, x, y in SITES])
     max_cut = 0.0
-    for pts in data["roads"]:
+    crossings = []  # (first, last sample over the water, the road's index)
+    offset = 0
+    for road_k, pts in enumerate(data["roads"]):
         path, _, _ = densify(pts, step=0.5)
         step = np.concatenate([[0], np.hypot(*np.diff(path, axis=0).T)])
         prof = sample(h, path[:, 0], path[:, 1])
         wet = sample(wet_near.astype(float), path[:, 0], path[:, 1], order=0) > 0.5
         req = sample(s_near, path[:, 0], path[:, 1], order=0) + clear
+        over = sample(water.astype(float), path[:, 0], path[:, 1], order=0) > 0.5
         # land: smoothed (wet samples take the nearest land value first)
         if wet.any() and (~wet).any():
             k = np.arange(len(prof))
@@ -897,6 +903,14 @@ def finalize(data):
         for span in range(1, nspans + 1):
             ids = np.nonzero(lab1 == span)[0]
             a, b = max(0, ids[0] - ramp), min(len(prof) - 1, ids[-1] + ramp)
+            # (the road's centerline over the water: a real bridge, its deck level
+            # from bank to bank, bridges.py)
+            if over[ids[0]:ids[-1] + 1].any():
+                w = ids[0] + np.nonzero(over[ids[0]:ids[-1] + 1])[0]
+                crossings.append((offset + w[0], offset + w[-1], road_k))
+                prof[a:b + 1] = np.maximum(prof[a:b + 1],
+                                           level_deck(prof, req, wet, a, b, ids))
+                continue
             t = np.linspace(0, 1, b - a + 1)
             lin = prof[a] + (prof[b] - prof[a]) * t
             bump = np.sin(np.pi * t) ** 0.7
@@ -916,6 +930,7 @@ def finalize(data):
         prof = np.where(wet, np.maximum(prof, req), prof)
         all_pts.append(path)
         all_prof.append(prof)
+        offset += len(path)
     path = np.concatenate(all_pts)
     prof = np.concatenate(all_prof)
     mask = np.ones((H, W), dtype=bool)
@@ -959,6 +974,8 @@ def finalize(data):
     return {"h": out_h, "attrs": attrs, "biome": biome, "water": water, "road": road,
             "bridge": bridge, "lava": lava, "frozen": frozen, "sea": sea,
             "road_dist": rdist, "road_x": path[nearest, 0], "road_y": path[nearest, 1],
+            "road_i": nearest, "road_p": P * HEIGHT_MAX, "road_path": path,
+            "crossings": crossings, "lakes": lakes,
             "raised": raised, "lowered": lowered,
             "max_cut": max_cut * HEIGHT_MAX}
 
@@ -1546,8 +1563,9 @@ def shore_field(fin):
     """The smooth shore (Int8 per point): the water mask blurred, 0 on the waterline,
     > 0 in the water, < 0 on land (always the sign of the point's own water flag): the
     engine cuts the shore's facets where it crosses 0, a smooth line instead of the
-    cells' stairs (all water counts, frozen included: ice is cut the same way)"""
-    water = fin["water"]
+    cells' stairs (all water counts, frozen included: ice is cut the same way; the
+    water under the bridges' decks too)"""
+    water = fin["water"] | fin.get("deck", False)
     f = ndimage.gaussian_filter(water.astype(np.float64), SHORE_BLUR) - 0.5
     v = np.round(f * 254)
     v = np.where(water, np.maximum(v, 4), np.minimum(v, -4))
@@ -1557,8 +1575,9 @@ def shore_field(fin):
 def shore_map(fin):
     """The water's signed distance to the shore (cells: + in the water, - on land),
     128 + SHORE_SCALE * d, every SHORE_STRIDE points: the engine's foam and shallows
-    (frozen water and bridges count as land)"""
-    water = fin["water"] & ~fin["frozen"] & ~fin["bridge"]
+    (frozen water and the old bridges count as land, the water under a bridge's deck
+    as water)"""
+    water = (fin["water"] & ~fin["bridge"] | fin.get("deck", False)) & ~fin["frozen"]
     inside = ndimage.distance_transform_edt(water)
     outside = ndimage.distance_transform_edt(~water)
     d = np.where(water, inside - 0.5, 0.5 - outside)
@@ -1575,6 +1594,9 @@ def export(data, out_dir):
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA))
     # (the props first: the ground is flattened under the buildings)
     props = place_props(data, fin) + circuit_props
+    # The bridges over the rivers and the lakes (after the props: they stay in place)
+    props += lay_bridges(fin, CELL, names, PROP_TYPES, (A_WATER, A_BRIDGE), ROAD_HALF,
+                         len(data["roads"]) - 1)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     shore = shore_field(fin)

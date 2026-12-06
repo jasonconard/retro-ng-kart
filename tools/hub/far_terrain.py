@@ -48,8 +48,14 @@ def main():
             block = heights[max(0, j - half):j + half + 1, max(0, i - half):i + half + 1]
             attr = attrs[j, i]
             water = attr & 0x10
-            # (water stays flat at its surface; land keeps its highest point around)
-            out_h[b, a] = heights[j, i] if water else max(int(block.max()), 0)
+            # (water stays flat at its surface; land keeps its highest point around;
+            # under a bridge's deck, the water beside it)
+            if water and attr & 0x40:
+                around = attrs[max(0, j - half):j + half + 1, max(0, i - half):i + half + 1]
+                pure = (around & 0x50) == 0x10
+                out_h[b, a] = block[pure].min() if pure.any() else heights[j, i]
+            else:
+                out_h[b, a] = heights[j, i] if water else max(int(block.max()), 0)
             out_a[b, a] = attr
     header = np.array([len(fi), len(fj), STEP], dtype="<i4")
     with open(os.path.join(base, "far.bin"), "wb") as f:

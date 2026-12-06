@@ -108,6 +108,12 @@ const BARN_RED = "#b03a2e";
 const TRIM = "#f4f1ea";
 const STONE_GREY = "#9a958a";
 const SAIL = "#efe6d0";
+/** The bridges' stone, concrete and curbs */
+const BRIDGE_STONE = "#a49c8e";
+const BRIDGE_STONE_LIGHT = "#c4bba9";
+const BRIDGE_STONE_DARK = "#7b7468";
+const BRIDGE_CURB = "#bdb6aa";
+const BRIDGE_PIER = "#a9a297";
 /** The glowing mushrooms: their stems (dark, lit), their glowing parts (tinted) */
 const GLOW_STEM = "#3e5257";
 const GLOW_STEM_DARK = "#2c3b40";
@@ -841,6 +847,97 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.box([0, 0, 9], 5.2, 5.2, 3, 0, "#5a3820");
     b.box([0, -2.4, 10.5], 3, 0.8, 0.8, 0, "#f2d27a");
     b.pyramid([0, 0, 15], 6, 3, 0, "#3f7a32");
+  },
+  // ---- The bridges (bridges.py): one span each along y (the road), stretched to fit
+  // by its scale, the deck's top at z 0 (the road's height), piers and posts going
+  // down into the water; the parapets stop the kart (SOLID_PROPS) ----
+  /** A stone arch (32 long): its deck, parapets, half a pier at each end */
+  bridgestone: (b) => {
+    const half = 16;
+    const open = 13.5;
+    b.box([0, 0, -3], 40, half * 2, 3, 0, BRIDGE_STONE);
+    for (const x of [-19.5, 19.5]) {
+      b.box([x, 0, 0], 3, half * 2, 4.5, 0, BRIDGE_STONE);
+      b.box([x, 0, 4.5], 3.8, half * 2, 0.9, 0, BRIDGE_STONE_LIGHT);
+    }
+    for (const y of [-(half + open) / 2, (half + open) / 2]) {
+      b.box([0, y, -40], 38, half - open, 37, 0, BRIDGE_STONE_DARK);
+    }
+    // The arch: the spandrel walls over its opening, its voussoirs, its soffit
+    const rise = 8;
+    const crown = -4.5;
+    const arch = (y: number) =>
+      crown - rise + rise * Math.sqrt(Math.max(0, 1 - (y / open) ** 2));
+    const steps = 6;
+    for (let k = 0; k < steps; k++) {
+      const y0 = -open + (2 * open * k) / steps;
+      const y1 = -open + (2 * open * (k + 1)) / steps;
+      const z0 = arch(y0);
+      const z1 = arch(y1);
+      for (const x of [-18, 18]) {
+        quad(
+          b,
+          [x, y0, z0],
+          [x, y1, z1],
+          [x, y1, -3],
+          [x, y0, -3],
+          BRIDGE_STONE
+        );
+        const o = x + Math.sign(x) * 0.2;
+        quad(
+          b,
+          [o, y0, z0 - 0.1],
+          [o, y1, z1 - 0.1],
+          [o, y1, z1 + 1.4],
+          [o, y0, z0 + 1.4],
+          BRIDGE_STONE_LIGHT
+        );
+      }
+      quad(
+        b,
+        [-18, y0, z0],
+        [18, y0, z0],
+        [18, y1, z1],
+        [-18, y1, z1],
+        BRIDGE_STONE_DARK
+      );
+    }
+  },
+  /** Planks on a bent of posts (16 long), a handrail on each side */
+  bridgewood: (b) => {
+    const half = 8;
+    for (let k = 0; k < 4; k++) {
+      const y = -half + 2 + k * 4;
+      b.box([0, y, -1.2], 39, 3.7, 1.2, 0, k % 2 ? WOOD : WOOD_LIGHT);
+    }
+    for (const x of [-13, 0, 13]) {
+      b.box([x, 0, -3.6], 2.4, half * 2, 2.4, 0, WOOD_DARK);
+    }
+    b.box([0, 0, -6.6], 41, 2.4, 3, 0, WOOD_DARK);
+    b.prism([-18, 0, -7], [18, 0, -22], 0.6, 0.6, 4, WOOD_DARK);
+    b.prism([18, 0, -7], [-18, 0, -22], 0.6, 0.6, 4, WOOD_DARK);
+    for (const x of [-19, 19]) {
+      b.prism([x, 0, -40], [x, 0, 5.6], 1.3, 1.1, 6, WOOD_DARK);
+      b.box([x, 0, 4.4], 1.4, half * 2, 1.2, 0, WOOD);
+      b.box([x, 0, 2], 1, half * 2, 0.8, 0, WOOD_LIGHT);
+    }
+  },
+  /** A concrete deck on a pier (40 long), steel railings */
+  bridgedeck: (b) => {
+    const half = 20;
+    b.box([0, 0, -4.5], 42, half * 2, 4.5, 0, CONCRETE);
+    for (const x of [-20, 20]) {
+      b.box([x, 0, 0], 2.4, half * 2, 1, 0, BRIDGE_CURB);
+      b.box([x, 0, 4.4], 0.9, half * 2, 0.9, 0, STEEL);
+      b.box([x, 0, 2.4], 0.6, half * 2, 0.6, 0, STEEL_DARK);
+      for (let y = -16; y <= 16; y += 8) {
+        b.prism([x, y, 1], [x, y, 4.6], 0.45, 0.45, 4, STEEL_DARK);
+      }
+    }
+    b.box([0, 0, -8], 36, 5, 3.5, 0, BRIDGE_PIER);
+    for (const x of [-12, 12]) {
+      b.prism([x, 0, -60], [x, 0, -7.5], 2.6, 2.4, 8, BRIDGE_PIER);
+    }
   },
 };
 

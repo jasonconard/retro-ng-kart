@@ -1,4 +1,16 @@
-import { Island } from "./island";
+import { ATTR_BRIDGE, ATTR_ROAD, ATTR_WATER, Island, isDeck } from "./island";
+
+describe("island bridges", () => {
+  it("rolls on a bridge's deck over the water, falls in the water beside it", () => {
+    const deck = ATTR_WATER | ATTR_BRIDGE | ATTR_ROAD | 3;
+    expect(isDeck(deck)).toBe(true);
+    expect(Island.wet(deck)).toBe(false);
+    expect(Island.wet(ATTR_WATER | 3)).toBe(true);
+    // (an old bridge, a road: dry, not a deck over water)
+    expect(isDeck(ATTR_BRIDGE | ATTR_ROAD)).toBe(false);
+    expect(Island.wet(ATTR_BRIDGE | ATTR_ROAD)).toBe(false);
+  });
+});
 
 describe("island solids", () => {
   it("stops the kart on a trunk (a circle)", () => {

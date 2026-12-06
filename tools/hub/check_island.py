@@ -25,7 +25,8 @@ DECK_MAX = 60.0
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
-ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers"}
+ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
+              "bridgestone", "bridgewood", "bridgedeck"}
 
 
 def load(base):
@@ -56,9 +57,10 @@ def main():
                                              "src", "assets", "hub", "island1")
     info, h, a, props = load(base)
     cell = info["cell"]
-    water = (a & 0x10) > 0
-    road = (a & 0x20) > 0
     bridge = (a & 0x40) > 0
+    # (a bridge's deck over the water has both bits: the deck, not the water)
+    water = ((a & 0x10) > 0) & ~bridge
+    road = (a & 0x20) > 0
     lava = (a & 0x80) > 0
     problems = []
     report = {}
