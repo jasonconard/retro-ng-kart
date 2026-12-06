@@ -27,6 +27,7 @@ export interface KeyHint {
           class="round-btn"
           type="button"
           title="Retour (Échap)"
+          data-sfx="back"
           (click)="back.emit()">
           <app-icon name="arrow-left" />
         </button>
@@ -69,6 +70,7 @@ export interface KeyHint {
               class="btn-primary"
               type="button"
               [disabled]="primaryDisabled()"
+              data-sfx="confirm"
               (click)="primary.emit()">
               {{ primaryLabel() }}
               <app-icon [name]="primaryIcon()" />
