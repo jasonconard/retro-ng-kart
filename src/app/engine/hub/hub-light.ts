@@ -28,7 +28,8 @@ import { SkyState } from "./time-of-day";
  * - vertex `// HUB_VERTEX`: after the world position (vHubWorld; `transformed` already
  *   projected: move gl_Position too if a vertex is displaced);
  * - fragment `// HUB_ALBEDO`: the albedo (diffuseColor.rgb, the glow decoded, before the
- *   weather's ground and the light), vHubWorld, vHubFacet, vHubBiome readable.
+ *   weather's ground and the light), vHubWorld, vHubFacet, vHubBiome readable;
+ *   `hubBiomeAt` (the biome whose weather the fragment gets) writable.
  */
 
 /** Added to the red of a glowing vertex (decoded by the shader) */
@@ -227,9 +228,11 @@ export function litByHub<T extends MeshBasicMaterial>(
         diffuseColor.r -= hubGlow * ${GLOW.toFixed(1)};
         // (the ground's texture as a brightness factor: kept under a cover)
         float hubDetail = 1.0;
+        // (the fragment's biome for the weather: the ground's joins change it)
+        float hubBiomeAt = vHubBiome;
         // HUB_ALBEDO
         vec3 hubNormal = normalize(cross(dFdx(vHubWorld), dFdy(vHubWorld)));
-        int hubB = ${hubBiomeSlotGlsl("vHubBiome")};
+        int hubB = ${hubBiomeSlotGlsl("hubBiomeAt")};
         float hubDry = 1.0 - hubGlow;
         diffuseColor.rgb *= 1.0 - 0.32 * uHubWet[hubB] * hubDry;
         vec4 hubCover = uHubCover[hubB];

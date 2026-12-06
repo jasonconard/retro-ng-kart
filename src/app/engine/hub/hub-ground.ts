@@ -10,6 +10,7 @@ import {
   WebGLProgramParametersWithUniforms,
 } from "three";
 import { decalPatch, hubDecalsKey } from "./hub-decals";
+import { IslandBiome } from "./island";
 import {
   hubBiomeSlotGlsl,
   hubBiomeSlots,
@@ -32,10 +33,29 @@ import {
  * fragments are left as they are. Modes:
  * - "terrain": the near chunks; the facets with `hubPlain` = 1 (painted roads, bridges,
  *   ice) only get a slight wear, those with `hubBank` = 1 (low banks by a river or a
- *   lake) no rock;
+ *   lake) no rock; the joins between two biomes blended (`hubMix`, below);
  * - "road": the road ribbons: their painted color with a slight wear;
  * - "far": the far island, cheaper (two fetches, no specks nor ripples).
  */
+
+/**
+ * The joins between two natural biomes ("terrain" mode): each vertex carries `hubMix`,
+ * the facet's second biome (its integer part, the same at its 3 vertices) and how much
+ * of it is around the vertex (its fraction: HUB_MIX_BASE + share * HUB_MIX_SPAN,
+ * interpolated over the facet), from the biomes of the points around it (chunks.ts).
+ * In a band of a few cells along the join, each fragment takes one biome or the other
+ * by a threshold broken by the ground's noise (a jagged toon edge, no blur): its base
+ * color, its look, its weather. One look evaluated per fragment; no texture fetch
+ * more (the noise already read), ~12 ALU ops, a float attribute (4 bytes a vertex)
+ * and a varying; the biomes' colors as a uniform array (a vector per biome).
+ */
+export const HUB_MIX_BASE = 0.02;
+export const HUB_MIX_SPAN = 0.96;
+
+/** A vertex's `hubMix`: its facet's second biome, that biome's share around it (0..1) */
+export function hubMix(biome2: number, share: number): number {
+  return biome2 + HUB_MIX_BASE + Math.min(1, Math.max(0, share)) * HUB_MIX_SPAN;
+}
 
 export type HubGroundMode = "terrain" | "road" | "far";
 
@@ -262,14 +282,16 @@ const GROUND = {
   uGroundRock: { value: slots(() => new Vector4(0.5, 0.5, 0.5, 0)) },
   /** Cracks, bands, puddles */
   uGroundQ: { value: slots(() => new Vector4(0, 0, 0, 0)) },
+  /** The biomes' own colors (linear): a join's other side */
+  uGroundBase: { value: slots(() => new Color(1, 1, 1)) },
 };
 
 /**
  * The looks of the island's biomes, by their slot (the island's biome order); sizes the
  * shaders' biome slots to them (before the materials compile)
  */
-export function setHubGroundBiomes(ids: string[]) {
-  setHubBiomeCount(ids.length);
+export function setHubGroundBiomes(biomes: IslandBiome[]) {
+  setHubBiomeCount(biomes.length);
   if (GROUND.uGroundDry.value.length !== hubBiomeSlots()) {
     GROUND.uGroundDry.value = slots(() => new Color(1, 1, 1));
     GROUND.uGroundLush.value = slots(() => new Color(1, 1, 1));
@@ -277,9 +299,16 @@ export function setHubGroundBiomes(ids: string[]) {
     GROUND.uGroundSpeck.value = slots(() => new Color(0.5, 0.5, 0.5));
     GROUND.uGroundRock.value = slots(() => new Vector4(0.5, 0.5, 0.5, 0));
     GROUND.uGroundQ.value = slots(() => new Vector4(0, 0, 0, 0));
+    GROUND.uGroundBase.value = slots(() => new Color(1, 1, 1));
   }
-  ids.forEach((id, slot) => {
+  biomes.forEach(({ id, color }, slot) => {
     const look: GroundLook = { ...NEUTRAL, ...LOOKS[id] };
+    // (as the chunks' vertex colors: written as they are)
+    GROUND.uGroundBase.value[slot].setRGB(
+      color[0] / 255,
+      color[1] / 255,
+      color[2] / 255
+    );
     GROUND.uGroundDry.value[slot].setRGB(...look.dry);
     GROUND.uGroundLush.value[slot].setRGB(...look.lush);
     GROUND.uGroundP.value[slot].set(
@@ -323,11 +352,11 @@ function groundPatch(
     shader.vertexShader = shader.vertexShader
       .replace(
         "void main() {",
-        "attribute float hubPlain;\nattribute float hubBank;\nflat varying float vHubPlain;\nvarying float vHubBank;\nvoid main() {"
+        "attribute float hubPlain;\nattribute float hubBank;\nattribute float hubMix;\nflat varying float vHubPlain;\nvarying float vHubBank;\nvarying float vHubMix;\nvoid main() {"
       )
       .replace(
         "// HUB_VERTEX",
-        "vHubPlain = hubPlain;\nvHubBank = hubBank;\n// HUB_VERTEX"
+        "vHubPlain = hubPlain;\nvHubBank = hubBank;\nvHubMix = hubMix;\n// HUB_VERTEX"
       );
   }
   const n = hubBiomeSlots();
@@ -341,13 +370,14 @@ function groundPatch(
       uniform vec3 uGroundSpeck[${n}];
       uniform vec4 uGroundRock[${n}];
       uniform vec4 uGroundQ[${n}];
-      ${plain ? "flat varying float vHubPlain;\nvarying float vHubBank;" : ""}
+      uniform vec3 uGroundBase[${n}];
+      ${plain ? "flat varying float vHubPlain;\nvarying float vHubBank;\nvarying float vHubMix;" : ""}
       void main() {`
     )
     .replace("// HUB_ALBEDO", `${albedo(mode)}\n// HUB_ALBEDO`);
 }
 
-/** The fragment code (diffuseColor.rgb, hubGlow, vHubWorld, vHubBiome) */
+/** The fragment code (diffuseColor.rgb, hubGlow, hubBiomeAt, vHubWorld, vHubBiome) */
 function albedo(mode: HubGroundMode): string {
   // (the scales: tiles of 10500, 2300 and 1370 px, rotated; the channels' periods
   // 8, 32, 64, 8 lattice cells over the tile)
@@ -370,10 +400,11 @@ function albedo(mode: HubGroundMode): string {
         ? "vec4 gF = vec4(0.5);"
         : "vec4 gF = texture(uHubGroundNoise, mat2(-0.5, 0.866, -0.866, -0.5) * gP * (1.0 / 1370.0) + vec2(0.13, 0.52));"
     }
-    int gB = ${hubBiomeSlotGlsl("vHubBiome")};
-    float gOn = (1.0 - hubGlow) * ${hubHasBiomeGlsl("vHubBiome")};
-    vec4 gPar = uGroundP[gB];
     vec3 gBase = diffuseColor.rgb;
+    float gOn = (1.0 - hubGlow) * ${hubHasBiomeGlsl("vHubBiome")};
+    ${mode === "terrain" ? joinGlsl() : ""}
+    int gB = ${hubBiomeSlotGlsl("hubBiomeAt")};
+    vec4 gPar = uGroundP[gB];
     // Dry / light and lush / dark patches (large, broken by the mid scale)
     float gDry = smoothstep(0.42, 0.72, gL.r * 0.65 + gM.r * 0.35);
     float gLush = smoothstep(0.45, 0.75, gL.a * 0.6 + gL.g * 0.4);
@@ -474,6 +505,28 @@ function albedo(mode: HubGroundMode): string {
     float gLum = dot(gBase, vec3(0.3, 0.5, 0.2));
     hubDetail = mix(1.0, clamp(dot(gCol, vec3(0.3, 0.5, 0.2)) / max(gLum, 0.001), 0.6, 1.3), gOn);
   }`;
+}
+
+/**
+ * A join between two biomes: past a threshold (the second biome's share around, broken
+ * by the noise at three sizes: a jagged edge), the fragment is of the second biome
+ * (its base color, then its look and its weather: hubBiomeAt). Only in the band
+ */
+function joinGlsl(): string {
+  return `float gMixB = floor(vHubMix);
+    float gMixT = (vHubMix - gMixB - ${HUB_MIX_BASE.toFixed(2)}) * ${(1 / HUB_MIX_SPAN).toFixed(4)};
+    // (A over B: B shows where its share plus the noise passes half; B over A, the
+    // same noise subtracted: the two facets of a join agree on the line)
+    if (gMixT > 0.08 && gOn > 0.5) {
+      float gEdge = gMixT + sign(gMixB - vHubBiome)
+        * ((gM.g - 0.5) * 0.36 + (gM.b - 0.5) * 0.26 + (gF.b - 0.5) * 0.2);
+      if (gEdge > 0.5) {
+        int gA = ${hubBiomeSlotGlsl("vHubBiome")};
+        int gA2 = ${hubBiomeSlotGlsl("gMixB")};
+        gBase *= uGroundBase[gA2] / max(uGroundBase[gA], vec3(0.01));
+        hubBiomeAt = gMixB;
+      }
+    }`;
 }
 
 /**
