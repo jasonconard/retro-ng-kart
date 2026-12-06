@@ -30,6 +30,7 @@ from scipy import ndimage
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
 from desert_sites import place_desert_sites
+from farms import DECAL_FADE as FIELD_FADE, place_farms
 from ground_details import place_details
 from waterfalls import place_falls
 
@@ -718,7 +719,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the bridges, bridges.py)
               *BRIDGE_TYPES,
               # (the desert's oases, statues and camps, desert_sites.py)
-              "caravanserai", "colossus", "colossushead", "tent"]
+              "caravanserai", "colossus", "colossushead", "tent",
+              # (the farms' yards, farms.py)
+              "haystack", "livestock", "croprow"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -735,6 +738,7 @@ CITY_ROAD_CLEAR = 72  # px from a road's centreline to a building (the lampposts
 VILLAGE_RINGS = (460, 660)  # px: the houses around the village square
 HAMLET = (700, 2400, 175)  # px along the roads leaving the village: from, to, step
 FARMS = 9
+MAX_DECALS = 4  # the ground's decals (hub-decals.ts): the circuits', then the fields'
 # The dunes: the wind's direction (degrees, map: 0 east, 90 south) they face, their
 # spacing (cells), their highest (height units: 900 px each), the crest's place along
 # a dune (0..1: the windward slope's share, the rest is the slip face)
@@ -1190,6 +1194,7 @@ def place_buildings(data, fin):
                               rng.uniform(125, 140), village_biomes, 60)
     # Farms around: a barn facing a road nearby, a windmill beside it
     placed = 0
+    barns = []
     for _ in range(400):
         if placed >= FARMS:
             break
@@ -1208,10 +1213,19 @@ def place_buildings(data, fin):
         back = math.radians(rot)
         # (behind the barn: away from the road)
         bx, by = math.sin(back) * 150, math.cos(back) * 150
+        wind = None
         for side in (1, -1):
             sx, sy = -by * 0.9 * side, bx * 0.9 * side
             if try_place("windmill", x + bx + sx, y + by + sy, rot, 140, [meadow], 100, 30):
+                wind = (x + bx + sx, y + by + sy)
                 break
+        barns.append((x, y, rot, wind))
+    # Each made a whole farm: its house, yard, paddock, garden and fields (farms.py: its
+    # own random numbers; the fields' decals exported with the circuits')
+    farm_props, fin["farm_decals"], fin["farm_taken"] = place_farms(
+        barns, fin, names, taken, blocked, try_place, site_pts, SITE_CLEAR, PROP_TYPES,
+        CELL, MAX_DECALS - len(CIRCUITS), SEED + 2006)
+    out += farm_props
 
     # Flatten the ground under each building (the ring around blending in)
     for jj, ii, rj, ri, target in flatten:
@@ -1464,6 +1478,8 @@ def place_props(data, fin):
     # (the flattening never undoes the banks: shaped again around the buildings)
     fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
                                  fin["bridge"] | fin["lava"], fin["road"], taken)
+    # (the farms' yards and fields: taken from here on, no plant in them)
+    taken |= fin.pop("farm_taken")
     local = np.random.default_rng(SEED + 500)
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
     blocked |= fin["road_dist"] * CELL < ROAD_CLEAR
@@ -1625,6 +1641,17 @@ def shore_map(fin):
     return Image.fromarray(value[::SHORE_STRIDE, ::SHORE_STRIDE])
 
 
+def farm_decals(fin, out_dir):
+    """The farms' fields painted on the ground (farms.py): their images written, their
+    decal entries"""
+    out = []
+    for k, (img, x, y, size) in enumerate(fin.get("farm_decals", [])):
+        name = "fields-%d.png" % k
+        img.save(os.path.join(out_dir, name), optimize=True)
+        out.append({"image": name, "x": x, "y": y, "size": size, "fade": FIELD_FADE})
+    return out
+
+
 def export(data, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     names = data["names"]
@@ -1704,7 +1731,7 @@ def export(data, out_dir):
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": [resample_px(r) for r in data["roads"]] + circuit_roads,
         # The circuits' own ground (their maps, turned)
-        "decals": [decal_image(c, out_dir) for c in CIRCUITS],
+        "decals": [decal_image(c, out_dir) for c in CIRCUITS] + farm_decals(fin, out_dir),
         # The glowing mushrooms' light (a pixel per cell over its box)
         **({"glow": {"image": "glow.png", "x": fin["glow_box"][0] * CELL,
                      "y": fin["glow_box"][1] * CELL, "width": fin["glow_box"][2] * CELL,
