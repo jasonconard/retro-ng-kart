@@ -1863,7 +1863,8 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Half 12 × 8, ~27 high, its race out to y 16.5: a water mill (see watermill();
    * its wheel: SPINNING) */
   watermill: (b) => watermill(b),
-  /** Its curtain wall, keep or fallen blocks: PARTS, its variants (castleParts) */
+  /** Its curtain wall, keep or fallen blocks, or a stone watchtower on a crest
+   * (landmarks_hills.py): PARTS, its variants (castleParts) */
   castle: () => undefined,
   // ---- Forêt Potage's soup kitchen (soup_forest.py) ----
   /** The great soup pot, a giant carrot, a giant broccoli tree or a heap of chopped
@@ -4128,7 +4129,8 @@ function dojoHallParts(b: LowPolyBuilder, part: PropPart) {
 /**
  * Dojo Sakura's small pieces (its own builders), a bit of the variant each: a section
  * of its courtyard's wall (1: 24 long along x, stretched to fit by its scale), a stone
- * lantern (2), a bamboo fence's section (4: 16 long along x)
+ * lantern (2), a bamboo fence's section (4: 16 long along x); the sakura temple's flight
+ * of stone steps up its mound (8: templeSteps())
  */
 function dojoWallParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () =>
@@ -4160,6 +4162,61 @@ function dojoWallParts(b: LowPolyBuilder, part: PropPart) {
       ],
     })
   );
+  part(8, 1, 0, () => templeSteps(b));
+}
+
+/**
+ * The sakura temple's steps (landmarks_hills.py): half width, half length (model y),
+ * their rise from foot to top, their number (as island.ts FLOOR_PROPS dojowall 8; the
+ * mound's ramp under them, its slope rise / (2 × half length))
+ */
+const TEMPLE_STEPS = { half: 5, length: 12, rise: 6, steps: 8 };
+const STEP_STONE = "#a29d92";
+const STEP_STONE_LIGHT = "#b9b4a8";
+
+/**
+ * The sakura temple's flight of stone steps up its mound, climbing toward -y (its foot
+ * at +y, toward the road): laid on a ramp of its own slope whose middle is the prop's
+ * height (the engine stands it at the ground's height at its centre), each tread's back
+ * edge on the ramp (its nose a little above it: the kart rolls up), its blocks carried
+ * down under the ramp; a low stone kerb along each side, a little moss
+ */
+function templeSteps(b: LowPolyBuilder) {
+  const { half, length, rise, steps } = TEMPLE_STEPS;
+  const run = (length * 2) / steps;
+  const ramp = (y: number) => (-y * rise) / (length * 2);
+  for (let k = 0; k < steps; k++) {
+    const y1 = length - k * run;
+    const z = ramp(y1 - run);
+    b.box(
+      [0, y1 - run / 2, z - 2.4],
+      half * 2,
+      run + 0.05,
+      2.4,
+      0,
+      k % 2 ? STEP_STONE : STEP_STONE_LIGHT
+    );
+  }
+  for (const x of [-1, 1]) {
+    for (let k = 0; k < 4; k++) {
+      const y = length - (k + 0.5) * (length / 2);
+      b.box(
+        [x * (half + 0.6), y, ramp(y) - 1.6],
+        1.2,
+        length / 2 + 0.1,
+        2.8,
+        0,
+        WALL_STONE_DARK
+      );
+    }
+    b.blob(
+      [x * (half + 0.4), length - 1.5, ramp(length - 1.5) + 0.8],
+      0.6,
+      0.5,
+      MOSS,
+      0.3
+    );
+  }
 }
 
 function busStopParts(b: LowPolyBuilder, part: PropPart) {
@@ -6788,7 +6845,8 @@ function courtyardPaving(b: LowPolyBuilder, r: number) {
  *   CASTLE_WALLS), ivy on it, its courtyard paved with worn flagstones;
  * - 2: its truncated keep, half 11 (13 with its buttresses and ivy), ~44 high, its
  *   broken top, buttresses, slits and door (+y), ivy up its west side;
- * - 4: a few fallen blocks, tumbled, within radius 5
+ * - 4: a few fallen blocks, tumbled, within radius 5;
+ * - 8: a stone watchtower alone on a crest (landmarks_hills.py, see stoneLookout())
  */
 function castleParts(b: LowPolyBuilder, part: PropPart) {
   const { half, tower, breach, wall } = CASTLE;
@@ -6890,6 +6948,99 @@ function castleParts(b: LowPolyBuilder, part: PropPart) {
     b.blob([-2, 1, 3], 1.6, 0.8, IVY, 0.25);
     b.blob([3.2, 1.6, 0], 1.2, 0.8, CASTLE_STONE_DARK, 0.3);
   });
+  part(8, 1, 0, () => stoneLookout(b));
+}
+
+/** The stone watchtower's shaft: its radius at its foot and under its parapet, the
+ * parapet's top (as island.ts SOLID_VARIANTS castle 8: radius 8.6 with its footing) */
+const LOOKOUT = { foot: 7.2, top: 6.4, deck: 36, rim: 7.8 };
+
+/**
+ * A stone watchtower on a crest (landmarks_hills.py, the castle's variant 8), ~50 high:
+ * its round shaft tapering a little on a battered footing carried down under the
+ * ground (footings.py PLINTHS), two string courses, arrow slits, its door facing the
+ * road (+y) under a lit slit (lamp(): lit at night), a corbelled parapet with its
+ * merlons, and on its top the signal fire in an iron basket on a stone post (its
+ * flames and embers bright: glowing at night)
+ */
+function stoneLookout(b: LowPolyBuilder) {
+  const { foot, top, deck, rim } = LOOKOUT;
+  drum(b, 0, 0, FOOTING_Z, 3, foot + 1.4, foot + 0.6, 10, CASTLE_STONE_DARK);
+  drum(b, 0, 0, 3, deck - 2, foot, top, 10, CASTLE_STONE, CASTLE_STONE_DARK);
+  for (const z of [14, 26]) {
+    const r = foot + ((top - foot) * (z - 3)) / (deck - 5);
+    drum(b, 0, 0, z, z + 0.9, r + 0.35, r + 0.3, 10, CASTLE_STONE_LIGHT);
+  }
+  // (the corbels under the parapet, the parapet's ring, its floor)
+  for (let k = 0; k < 10; k++) {
+    const a = ((k + 0.5) / 10) * Math.PI * 2 + Math.PI / 2;
+    b.box(
+      [Math.cos(a) * (top + 0.4), Math.sin(a) * (top + 0.4), deck - 3.4],
+      1.4,
+      1.4,
+      1.4,
+      a,
+      CASTLE_STONE_DARK
+    );
+  }
+  drum(b, 0, 0, deck - 2, deck, top + 0.4, rim, 10, CASTLE_STONE_LIGHT);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.2;
+    b.box(
+      [Math.cos(a) * (rim - 0.9), Math.sin(a) * (rim - 0.9), deck - 0.1],
+      2.6,
+      1.6,
+      k % 3 === 1 ? 2.4 : 3.2,
+      a + Math.PI / 2,
+      k % 2 ? CASTLE_STONE : CASTLE_STONE_LIGHT
+    );
+  }
+  // (the slits looking out, the door and its lintel, the slit lit above it)
+  for (const [a, z] of [
+    [0.4, 10],
+    [2.2, 19],
+    [3.6, 12],
+    [4.9, 22],
+    [5.9, 30],
+  ]) {
+    const r = foot + ((top - foot) * (z - 3)) / (deck - 5) + 0.15;
+    b.box(
+      [Math.cos(a) * r, Math.sin(a) * r, z],
+      0.8,
+      0.5,
+      2.8,
+      a + Math.PI / 2,
+      WINDOW_DARK
+    );
+  }
+  b.box([0, foot - 0.25, 0], 3.4, 1.2, 6.4, 0, WOOD_DARK);
+  b.box([0, foot, 6.3], 4.6, 1.4, 1, 0, CASTLE_STONE_DARK);
+  lamp(b, 0, () => b.box([0, foot - 0.6, 15.5], 1.1, 1.2, 3, 0, WINDOW_DARK));
+  // (a little ivy up its back)
+  ivy(b, -foot * 0.6, -foot * 0.85, 14);
+  // (the signal fire: its stone post, iron basket, logs, embers and flames)
+  drum(b, 0, 0, deck, deck + 2.6, 1.6, 1.3, 6, CASTLE_STONE_DARK);
+  drum(b, 0, 0, deck + 2.6, deck + 4.6, 2, 3.2, 8, NORD_IRON, POT_EMBER);
+  for (const a of [0.3, 1.9, 3.5]) {
+    b.prism(
+      [Math.cos(a) * 2.4, Math.sin(a) * 2.4, deck + 4.2],
+      [-Math.cos(a) * 1.4, -Math.sin(a) * 1.4, deck + 5.6],
+      0.5,
+      0.45,
+      4,
+      WOOD_DARK
+    );
+  }
+  b.blob([0, 0, deck + 4.6], 2.4, 0.9, POT_EMBER, 0.2, true);
+  for (const [x, y, r, h] of [
+    [0, 0, 1.9, 7.5],
+    [1.2, 0.8, 1.2, 5],
+    [-1.1, 0.9, 1.2, 5.5],
+    [0.3, -1.3, 1.1, 4.5],
+  ]) {
+    flame(b, x, y, deck + 4.8, r, h, FLAME);
+  }
+  glowBox(b, [0, 0, deck + 4.8], 2.2, 2.2, 3, FLAME);
 }
 
 const POT_IRON = "#34323a";

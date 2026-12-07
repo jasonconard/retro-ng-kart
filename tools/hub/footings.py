@@ -86,6 +86,8 @@ FOOTING_VARIANTS = {
     "orbitpad": {1: (30, 30), 2: (26, 14), 4: (16, 9), 8: (11, 8)},
     # (Visite Urbaine's clock tower, fountain, bandstand)
     "tourplace": {1: (8, 8), 2: (10, 10), 4: (9.5, 9.5)},
+    # (the stone watchtowers on the crests: their footing)
+    "castle": {8: (8.6, 8.6)},
 }
 #: Model units: the types whose base the engine carries down under the ground
 #: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)
@@ -97,7 +99,7 @@ PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
            ("tinastand", 1), ("tinastand", 2), ("tinastand", 4),
            ("rooftower", 1), ("rooftower", 2),
            ("orbitpad", 1), ("orbitpad", 2), ("orbitpad", 8),
-           ("tourplace", 1)}
+           ("tourplace", 1), ("castle", 8)}
 #: Not standing on the ground (a gate's lintel on its two pillars)
 AIRBORNE = {"ruinlintel"}
 #: The points sampled across a footprint, along each side

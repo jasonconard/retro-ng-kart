@@ -39,6 +39,7 @@ from desert_sites import place_desert_sites
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
 from landmarks_country import place_country_landmarks
+from landmarks_hills import place_hill_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour, mast_light
@@ -2160,6 +2161,14 @@ def export(data, out_dir):
         fin, names, props, PROP_TYPES, CELL, [resample_px(r) for r in data["roads"]],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
+    # The hills' landmarks: stone watchtowers on the crests, a sakura temple on its
+    # mound and its trail (last of the trails; after every site is dressed and the
+    # signposts: every other site, road, trail and prop stays where it was)
+    props, trails = place_hill_landmarks(
+        fin, names, props, PROP_TYPES, CELL,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
+        [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
+        trails, HUB_PROP_SCALE, SEED + 2052)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)
