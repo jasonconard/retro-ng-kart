@@ -869,3 +869,93 @@ describe("hub props: Valhalla's hall of the fallen", () => {
     expect(SOLID_PROPS["nordprop"]).toEqual([1.8, 1.8, 11]);
   });
 });
+
+describe("hub props: Frost Peak's high-altitude station", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("builds the observatory within its solid, its dome high, its windows lit", () => {
+    expect(SOLID_VARIANTS["frostpeak"][1]).toEqual([17, 17]);
+    expect(SOLID_PROPS["frostpeak"]).toEqual([17, 17]);
+    const station = variant("frostpeak", 1);
+    expect(station.count).toBeGreaterThan(0);
+    expect(station.x).toBeLessThanOrEqual(17);
+    expect(station.y).toBeLessThanOrEqual(17);
+    expect(station.z).toBeGreaterThan(32);
+    expect(station.low).toBeLessThanOrEqual(-35);
+    expect(station.bright).toBeGreaterThan(30);
+  });
+
+  it("builds the weather mast within its solid, tall, its red light on", () => {
+    expect(SOLID_VARIANTS["frostpeak"][2]).toBe(3.8);
+    const mast = variant("frostpeak", 2);
+    expect(mast.x).toBeLessThanOrEqual(3.8);
+    expect(mast.y).toBeLessThanOrEqual(3.8);
+    expect(mast.z).toBeGreaterThan(50);
+    expect(mast.low).toBeLessThanOrEqual(-35);
+    expect(mast.bright).toBeGreaterThan(0);
+  });
+
+  it("draws its five small pieces as parts within their solids, the lanterns lit", () => {
+    const geometry = propModel("frostprop");
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16]);
+    const drift = variant("frostprop", 1);
+    expect(drift.x).toBeLessThanOrEqual(12);
+    expect(drift.y).toBeLessThanOrEqual(8);
+    expect(drift.z).toBeLessThan(4.5);
+    expect(SOLID_VARIANTS["frostprop"][1]).toBe(0);
+    const pole = variant("frostprop", 2);
+    expect(pole.z).toBeGreaterThan(8);
+    expect(pole.x).toBeLessThanOrEqual(0.5);
+    const lantern = variant("frostprop", 4);
+    expect(lantern.y).toBeLessThanOrEqual(4);
+    expect(lantern.bright).toBeGreaterThan(10);
+    const pennants = variant("frostprop", 8);
+    expect(pennants.x).toBeLessThanOrEqual(12.6);
+    expect(pennants.z).toBeGreaterThan(13);
+    const shelter = variant("frostprop", 16);
+    expect(shelter.x).toBeLessThanOrEqual(2.6);
+    expect(shelter.y).toBeLessThanOrEqual(2.1);
+  });
+
+  it("strings the pennants high: nothing between the poles low enough to hit the kart", () => {
+    const geometry = propModel("frostprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 8) {
+        continue;
+      }
+      if (Math.abs(position?.getX(i) ?? 0) < 11) {
+        expect(position?.getZ(i) ?? 0).toBeGreaterThanOrEqual(8.5);
+      }
+    }
+    // (its two poles stop the kart, 12 out on either side)
+    expect(SOLID_VARIANTS["frostprop"][8]).toEqual([0.6, 0.6, 12]);
+    expect(SOLID_PROPS["frostprop"]).toEqual([0.6, 0.6, 12]);
+  });
+});

@@ -72,13 +72,15 @@ FOOTING_VARIANTS = {
     "soupprop": {1: (24, 24)},
     # (Valhalla's great hall, its longship on its rollers)
     "longhall": {1: (17, 37), 2: (10, 34)},
+    # (Frost Peak's observatory, its weather mast)
+    "frostpeak": {1: (17, 17), 2: (3.8, 3.8)},
 }
 #: Model units: the types whose base the engine carries down under the ground
 #: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)
 PLINTH = 35
 PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
            "crucible", "lighthouse", "fishhut", "chalet", "hoodoo", ("dojohall", 16),
-           ("longhall", 1)}
+           ("longhall", 1), ("frostpeak", 1), ("frostpeak", 2)}
 #: Not standing on the ground (a gate's lintel on its two pillars)
 AIRBORNE = {"ruinlintel"}
 #: The points sampled across a footprint, along each side

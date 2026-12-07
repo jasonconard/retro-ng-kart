@@ -37,6 +37,7 @@ from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from footings import lay_footings
+from frost_pass import dress_frost_peak
 from landmarks_country import place_country_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
@@ -861,7 +862,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Valhalla's great hall and its beached longship; its runestones,
               # braziers, shield racks, palisade and its gate, spectral trees: variants,
               # valhalla_hall.py)
-              "longhall", "nordprop"]
+              "longhall", "nordprop",
+              # (Frost Peak's observatory and weather mast; its snowdrifts, snow poles,
+              # lanterns, pennant lines and instrument shelters: variants, frost_pass.py)
+              "frostpeak", "frostprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -869,7 +873,7 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
                   "forge", "impossible", "castle", "soupprop",
-                  "longhall"]
+                  "longhall", "frostpeak"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2013,6 +2017,13 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "valhalla"),
         trails, footprint_cells, HUB_PROP_SCALE, SEED + 2034)
+    # Frost Peak's high-altitude station on the pass at its site (after the other
+    # dressed sites: every other site, road, trail and prop stays where it was; the
+    # plants under its pieces removed, the bowl's pines snowed under)
+    props = dress_frost_peak(
+        fin, names, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "frost-peak"),
+        trails, footprint_cells, HUB_PROP_SCALE, SEED + 2038)
     # The big solid props' footings: the ground levelled under those on a slope (last:
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,

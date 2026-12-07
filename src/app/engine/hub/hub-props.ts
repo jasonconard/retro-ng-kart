@@ -1708,6 +1708,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A runestone, a brazier, a shield rack, a palisade's section, its gate or a
    * spectral tree: PARTS, its variants (nordPropParts) */
   nordprop: () => undefined,
+  // ---- Frost Peak's high-altitude station (frost_pass.py) ----
+  /** Its observatory or its weather mast: PARTS, its variants (frostPeakParts) */
+  frostpeak: () => undefined,
+  /** A snowdrift, a snow pole, a lantern on its post, a line of pennants or an
+   * instrument shelter: PARTS, its variants (frostPropParts) */
+  frostprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -7550,6 +7556,269 @@ function ghostTree(b: LowPolyBuilder) {
   }
 }
 
+const FROST_WALL = "#c9ced6";
+const FROST_WALL_DARK = "#a9b0ba";
+const FROST_STONE = "#7d838c";
+const FROST_DOME = "#dfe6ee";
+const FROST_SLIT = "#2b3440";
+const FROST_METAL = "#4a5563";
+const FROST_ICE = "#bfe3f5";
+const FROST_SNOW_SHADE = "#d3dfea";
+const FROST_WOOD = "#5a4636";
+const FROST_POLE_RED = "#d23a32";
+const FROST_LOUVRE = "#c3cad1";
+const FROST_PENNANTS = ["#2f6fb8", "#e8eef4", "#d8402f", "#e8b730", "#3f9a5a"];
+
+/**
+ * Frost Peak's observatory and weather mast (frost_pass.py), one per variant (the
+ * prop's 6th number, a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: the observatory, within half 17 × 17 (see observatory);
+ * - 2: the weather mast, within a radius 3.8 (see weatherMast)
+ */
+function frostPeakParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => observatory(b));
+  part(2, 1, 0, () => weatherMast(b));
+}
+
+/**
+ * The observatory: a stone station house in front (+y), its flat roof snowed under,
+ * icicles along its eaves, its windows and door lit at night, a radio mast and its red
+ * light on its roof; a round tower behind it under a silver dome, its slit open on a
+ * telescope; its plinth carried down under the ground (FOOTING_Z)
+ */
+function observatory(b: LowPolyBuilder) {
+  b.box([0, 0, FOOTING_Z], 33, 33, 2 - FOOTING_Z, 0, FROST_STONE);
+  // The house: its walls, its snowed roof, the steps to its door
+  b.box([0, 6, 2], 30, 10, 11, 0, FROST_WALL);
+  b.box([0, 6, 2], 30.4, 10.4, 1.4, 0, FROST_WALL_DARK);
+  b.box([0, 6, 13], 31, 11, 1.3, 0, SNOW);
+  b.box([0, 12.6, 0], 6, 3, 2, 0, FROST_STONE);
+  b.box([0, 12.3, 8.6], 5.4, 2.6, 0.5, 0, SNOW);
+  const front = 11.05;
+  for (const x of [-11, -6, 6, 11]) {
+    quad(
+      b,
+      [x - 1.2, front, 6],
+      [x + 1.2, front, 6],
+      [x + 1.2, front, 9.4],
+      [x - 1.2, front, 9.4],
+      LAMP_WARM,
+      true
+    );
+  }
+  quad(
+    b,
+    [-1.7, front, 2],
+    [1.7, front, 2],
+    [1.7, front, 8],
+    [-1.7, front, 8],
+    LIT_WARM,
+    true
+  );
+  for (const s of [-1, 1]) {
+    const x = s * 15.05;
+    quad(
+      b,
+      [x, 4.8, 6],
+      [x, 7.2, 6],
+      [x, 7.2, 9.4],
+      [x, 4.8, 9.4],
+      LAMP_WARM,
+      true
+    );
+  }
+  // (icicles along the front eaves)
+  for (let x = -14; x <= 14; x += 2.33) {
+    const length = 1.2 + (Math.abs(x * 7.3) % 1.1);
+    b.prism([x, 11.4, 13], [x, 11.4, 13 - length], 0.35, 0.03, 3, FROST_ICE);
+  }
+  // (the radio mast on the roof, its red light)
+  b.prism([11, 8, 14.2], [11, 8, 26], 0.28, 0.12, 4, STEEL_DARK);
+  b.prism([9.6, 8, 22], [12.4, 8, 22], 0.1, 0.1, 3, STEEL_DARK);
+  b.prism([10, 8, 24.5], [12, 8, 24.5], 0.1, 0.1, 3, STEEL_DARK);
+  b.blob([11, 8, 26.3], 0.45, 0.45, LAMP_RED, 0.1, true);
+  // The tower behind: its walls, a lit window toward the front, its snowed rim
+  drum(b, 0, -6, 2, 24, 10, 9.6, 12, FROST_WALL, FROST_WALL);
+  drum(b, 0, -6, 2, 3.4, 10.3, 10.3, 12, FROST_WALL_DARK);
+  for (const a of [Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6]) {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const r = 9.75;
+    const at = (dx: number, z: number): Vec => [
+      c * r - s * dx,
+      -6 + s * r + c * dx,
+      z,
+    ];
+    quad(
+      b,
+      at(-0.9, 16.5),
+      at(0.9, 16.5),
+      at(0.9, 20),
+      at(-0.9, 20),
+      LAMP_WARM,
+      true
+    );
+  }
+  drum(b, 0, -6, 23.6, 24.8, 10.3, 10.3, 12, SNOW);
+  // The dome, its slit from its top down toward the front, the telescope out of it
+  dome(b, 0, -6, 24.6, 9.6, 4, FROST_DOME);
+  const n = 6;
+  for (let k = 0; k < n; k++) {
+    const a0 = (k / n) * (Math.PI / 2) * 0.92;
+    const a1 = ((k + 1) / n) * (Math.PI / 2) * 0.92;
+    const at = (a: number, x: number): Vec => [
+      x,
+      -6 + Math.sin(a) * 9.8,
+      24.6 + Math.cos(a) * 9.8,
+    ];
+    quad(b, at(a0, -1.5), at(a0, 1.5), at(a1, 1.5), at(a1, -1.5), FROST_SLIT);
+  }
+  b.prism([0, -6, 27], [0, 1.4, 32.4], 1.35, 1.1, 6, FROST_METAL);
+  b.prism([0, 1.2, 32.25], [0, 1.6, 32.55], 1.2, 1.2, 6, FROST_SLIT);
+}
+
+/**
+ * The weather mast: a lattice tower of three legs on a concrete foot (carried down
+ * under the ground), a solar panel, a white radar ball on its platform, an anemometer
+ * and a wind vane on top, its red light at night
+ */
+function weatherMast(b: LowPolyBuilder) {
+  b.box([0, 0, FOOTING_Z], 7, 7, 1.5 - FOOTING_Z, 0, CONCRETE);
+  const top = 40;
+  const leg = (k: number, z: number): Vec => {
+    const a = (k / 3) * Math.PI * 2 + Math.PI / 2;
+    const r = 3.1 - (2.1 * (z - 1.5)) / (top - 1.5);
+    return [Math.cos(a) * r, Math.sin(a) * r, z];
+  };
+  for (let k = 0; k < 3; k++) {
+    b.prism(leg(k, 1.5), leg(k, top), 0.3, 0.22, 4, STEEL);
+  }
+  // (its braces: a ring and a diagonal every few units)
+  for (let z = 1.5; z + 0.1 < top; z += 4.85) {
+    const z1 = Math.min(top, z + 4.85);
+    for (let k = 0; k < 3; k++) {
+      b.prism(leg(k, z1), leg((k + 1) % 3, z1), 0.1, 0.1, 3, STEEL_DARK);
+      b.prism(leg(k, z), leg((k + 1) % 3, z1), 0.09, 0.09, 3, STEEL_DARK);
+    }
+  }
+  // (the solar panel on its side)
+  quad(
+    b,
+    [0.9, -1.4, 17],
+    [3.4, -1.4, 18.6],
+    [3.4, 1.4, 18.6],
+    [0.9, 1.4, 17],
+    GLASS_DARK,
+    false,
+    true
+  );
+  // (the platform, the radar ball on it)
+  drum(b, 0, 0, top - 0.6, top, 2.6, 2.6, 6, STEEL_DARK);
+  b.blob([0, 0, top + 3.2], 3, 3, TRIM, 0.04);
+  // (the anemometer: its rod, three arms and their cups; the wind vane above)
+  b.prism([0, 0, top + 6], [0, 0, top + 12.5], 0.18, 0.14, 4, STEEL_DARK);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    const tip: Vec = [Math.cos(a) * 2.2, Math.sin(a) * 2.2, top + 9.5];
+    b.prism([0, 0, top + 9.5], tip, 0.08, 0.08, 3, STEEL_DARK);
+    b.blob(tip, 0.55, 0.45, TRIM, 0.1);
+  }
+  b.prism(
+    [-2.3, 0, top + 11.5],
+    [2.3, 0, top + 11.5],
+    0.15,
+    0.06,
+    4,
+    FROST_METAL
+  );
+  b.tri(
+    [-2.3, 0, top + 11.5],
+    [-3.4, 0, top + 12.6],
+    [-3.4, 0, top + 10.6],
+    FROST_POLE_RED,
+    true
+  );
+  b.blob([0, 0, top + 12.9], 0.45, 0.45, LAMP_RED, 0.1, true);
+}
+
+/**
+ * Frost Peak's small pieces (frost_pass.py), one per variant (the prop's 6th number, a
+ * bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: a snowdrift carved by the wind along x, low (the kart drives over it);
+ * - 2: a snow pole banded red and white, its reflector on top (bends: stops nothing);
+ * - 4: a lantern hanging from its post's arm (toward +y), lit at night;
+ * - 8: a line of pennants along x between two poles 24 apart, high over the kart;
+ * - 16: an instrument shelter: a white louvred box on its four legs
+ */
+function frostPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    b.blob([-4, 0.3, 0], 5.6, 2.4, SNOW, 0.15);
+    b.blob([1.8, -0.2, 0], 6.6, 3.3, SNOW, 0.15);
+    b.blob([7.2, 0.4, 0], 3.6, 1.7, FROST_SNOW_SHADE, 0.15);
+    b.blob([-8.4, -0.4, 0], 2.4, 1.1, FROST_SNOW_SHADE, 0.15);
+  });
+  part(2, 1, 0, () => {
+    for (let k = 0; k < 7; k++) {
+      const color = k % 2 ? SNOW : FROST_POLE_RED;
+      b.prism([0, 0, k * 1.5 - 0.5], [0, 0, k * 1.5 + 1], 0.3, 0.3, 5, color);
+    }
+    b.box([0, 0.2, 8.6], 0.8, 0.3, 0.8, 0, LAMP_WARM);
+  });
+  part(4, 1, 0, () => {
+    b.prism([0, 0, -0.5], [0, 0, 10], 0.45, 0.36, 5, FROST_WOOD);
+    b.prism([0, -0.3, 9.4], [0, 2.8, 9.4], 0.2, 0.2, 4, FROST_WOOD);
+    b.blob([0, 0, 10.1], 0.7, 0.35, SNOW, 0.1);
+    b.prism([0, 2.6, 9.2], [0, 2.6, 8.6], 0.06, 0.06, 3, FROST_METAL);
+    drum(b, 0, 2.6, 5.8, 6.2, 0.95, 0.95, 4, FROST_METAL);
+    drum(b, 0, 2.6, 6.2, 8.1, 0.8, 0.8, 4, LAMP_WARM, LAMP_WARM, true);
+    b.pyramid([0, 2.6, 8.1], 2.2, 0.9, 0, FROST_METAL);
+  });
+  part(8, 1, 0, () => {
+    for (const x of [-12, 12]) {
+      b.prism([x, 0, -0.5], [x, 0, 14], 0.4, 0.28, 5, FROST_WOOD);
+      b.blob([x, 0, 14.1], 0.55, 0.3, SNOW, 0.1);
+    }
+    const n = 12;
+    const rope = (t: number): Vec => [
+      -12 + 24 * t,
+      0,
+      13.4 - 2.4 * (1 - (2 * t - 1) ** 2),
+    ];
+    for (let k = 0; k < n; k++) {
+      b.prism(rope(k / n), rope((k + 1) / n), 0.07, 0.07, 3, FROST_WOOD);
+    }
+    for (let k = 1; k < n; k++) {
+      const [x, y, z] = rope(k / n);
+      const color = FROST_PENNANTS[k % FROST_PENNANTS.length];
+      b.tri([x - 0.7, y, z], [x + 0.7, y, z], [x, y, z - 1.9], color, true);
+    }
+  });
+  part(16, 1, 0, () => {
+    for (const [x, y] of [
+      [-1.8, -1.3],
+      [1.8, -1.3],
+      [1.8, 1.3],
+      [-1.8, 1.3],
+    ]) {
+      b.prism([x, y, -0.5], [x, y, 5.2], 0.2, 0.2, 4, TRIM);
+    }
+    b.box([0, 0, 5], 4.4, 3.4, 3.2, 0, TRIM);
+    for (let z = 5.5; z < 8; z += 0.6) {
+      quad(
+        b,
+        [-2, 1.72, z],
+        [2, 1.72, z],
+        [2, 1.72, z + 0.22],
+        [-2, 1.72, z + 0.22],
+        FROST_LOUVRE
+      );
+    }
+    b.box([0, 0, 8.2], 5, 4, 0.4, 0, TRIM);
+    b.box([0, 0, 8.6], 5, 4, 0.5, 0, SNOW);
+  });
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -7577,6 +7846,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   soupprop: soupPropParts,
   longhall: longhallParts,
   nordprop: nordPropParts,
+  frostpeak: frostPeakParts,
+  frostprop: frostPropParts,
 };
 
 /**
