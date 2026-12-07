@@ -154,8 +154,12 @@ flowers and small things. The terrain is unchanged. Types: hedge, gardenprop
 ## Windows lit at night (no tool: the models)
 
 The village's and hamlets' houses (`house`, `house2`, `cottage`), the barns (panes in
-their side frames), the shops (upstairs at the back), the blocks (`block`, `block2`)
-and the water mill have windows lit at night: `lamp()` / `lampPanel()` in
+their side frames), the shops (upstairs at the back), the blocks (`block`, `block2`),
+the stone towers (`tower2`: a pane per floor between the bands), the warehouses (their
+two back windows), the windmills and the water mill, the chalets and mountain refuges
+(`chalet`: their ground floor; the balcony's glass door still glows), the lighthouses
+(the keeper's two windows), the fishing huts (`fishhut`) and the caravanserais (the
+twelve arched windows outside, `lamp()` round `archway()`) have windows lit at night: `lamp()` / `lampPanel()` in
 `hub-props.ts` mark a pane's vertices (red + `LAMP` (4) + 2 × its id, its day color
 kept under the mark; `propModel` adds it). The hub's vertex shader (`hub-light.ts`
 LAMP_VERTEX, every `litByHub` material) decodes it per vertex: by day the pane keeps
@@ -385,11 +389,12 @@ in patches: a smooth noise plus a little random). Their light: each one's color 
 its power splashed (a gaussian, its spread in cells) on a map, a pixel per cell over
 the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`. One glow map for the
 island (`glow_atlas`): the lights of a few zones (this forest's, the crystal waste's,
-the glowing swamp's, Forêt Potage's fire: added at export once its pot is placed)
+the glowing swamp's, Forêt Potage's fire and Toit Néon's neon: added at export once
+their props are placed)
 stacked top to bottom in `glow.png` (sRGB, a black row between them), `island.json`
 `glow` = {image, boxes: [{x, y, width, height (map px), uv: [u, v, width, height]
-(shares of the image)}]}, at most HUB_GLOW_BOXES (4) boxes: a fifth zone means
-raising it (a vec4 per box per array in the shaders). The engine adds it to every
+(shares of the image)}]}, at most HUB_GLOW_BOXES (5) boxes (check_island.py checks
+it, GLOW_BOXES): a sixth zone means raising it (a vec4 per box per array in the shaders). The engine adds it to every
 facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
 day up to x1.15 at night.
 
@@ -735,6 +740,10 @@ random numbers, SEED + 2033): every other site, road, trail and prop stays where
   half 40, crumbled, four chipped round towers, a breach 16 wide in its front down to
   low rubble (`CASTLE_WALLS`, a list of boxes: the kart drives into the courtyard); 2
   its truncated keep (~44 high, [13, 13]); 4 fallen blocks (radius 5); ivy on them.
+  Its courtyard (variant 1, half 38: its FLOOR_PROPS, no grass) is paved in the model
+  (`courtyardPaving`): worn earth (CASTLE_GROUND) a little above the ground, an 8 × 8
+  grid of flagstones in the castle's three stone shades, of uneven sizes, about one in
+  four missing (a fixed hash: no random numbers).
   On the best clear hilltop (the highest point within HILL cells, RISE px above the
   lowest within LOW, below TOO_HIGH, in the countryside, far from the ways, water,
   sites and made things, a road within CASTLE_ROAD_FAR), at CASTLE_SCALE, its breach
@@ -1025,6 +1034,12 @@ Today: the tower (4 274, 10 272), the blocks (4 124, 10 422), (4 124, 10 272); 3
 `rooftower`, 24 `roofprop` (5 signs, 5 cars, 6 barriers, 4 AC units, 4 lamps); 7
 plants removed. Every change lies within 700 px of the site (props only, the ground
 untouched).
+
+At night the tower's neon washes the ground round its foot (`tower_light`, a fifth box
+on the island's glow map, 25 × 25 cells round the tower, added at export after
+dress_rooftop): gaussian splashes in the tower's frame (NEON_SPLASHES), pink in front
+(the lobby's canopy, the front corners' strips), cyan behind (the back corners'
+strips), as `hearth_light`. Cost: one more box tested per fragment in the glow lookup.
 
 ## The indoor races' buildings (`race_buildings.py`)
 

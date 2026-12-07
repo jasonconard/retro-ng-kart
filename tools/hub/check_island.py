@@ -45,6 +45,8 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
           "minecart", "ninjaprop", "mist", "portcrane", "portprop"}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
+#: The glow map's boxes the hub's shaders read (hub-light.ts HUB_GLOW_BOXES)
+GLOW_BOXES = 5
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
 
@@ -183,6 +185,10 @@ def main():
             problems.append("missing decal %s" % decal["image"])
     if info.get("glow") and not os.path.exists(os.path.join(base, info["glow"]["image"])):
         problems.append("missing glow map")
+    # (the hub's shaders read HUB_GLOW_BOXES boxes, hub-light.ts: the others unlit)
+    if info.get("glow") and len(info["glow"]["boxes"]) > GLOW_BOXES:
+        problems.append("%d glow boxes (hub-light.ts HUB_GLOW_BOXES: %d)" % (
+            len(info["glow"]["boxes"]), GLOW_BOXES))
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")
 

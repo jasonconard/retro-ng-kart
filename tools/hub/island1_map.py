@@ -42,7 +42,7 @@ from landmarks_country import place_country_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour
-from neon_rooftop import dress_rooftop
+from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina
@@ -1736,7 +1736,7 @@ def place_props(data, fin, fall_props=()):
     buildings += swamp_props
     # (one glow map for the island: the mushrooms' light, the crystals' below it, the
     # swamp's below them)
-    # (Forêt Potage's fire added below them once its pot is placed: export)
+    # (Forêt Potage's fire and Toit Néon's neon added below them once placed: export)
     fin["glow_layers"] = [(glow_light, glow_box), (crystal_light, crystal_box),
                           (swamp_light, swamp_box)]
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
@@ -2030,9 +2030,8 @@ def export(data, out_dir):
         trails, HUB_PROP_SCALE, SEED + 2035)
     # (its great pot's fire lighting the hearth at night: a box of its own on the glow
     # map, below the others)
-    fire_light, fire_box = hearth_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
-    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"] +
-                                                    [(fire_light, fire_box)])
+    fin["glow_layers"].append(hearth_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                           GLOW_MAX))
     # Valhalla's hall of the fallen at its site (after the other dressed sites, the
     # woods and the countryside's landmarks: every other site, road, trail and prop
     # stays where it was; the plants under its pieces removed)
@@ -2069,6 +2068,11 @@ def export(data, out_dir):
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "rooftop-arena"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
         HUB_PROP_SCALE, SEED + 2043)
+    # (its tower's neon washing the ground round its foot at night, pink in front, cyan
+    # behind: a box of its own on the glow map, below the others; the map made now)
+    fin["glow_layers"].append(tower_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
+                                          GLOW_EXPOSURE, GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

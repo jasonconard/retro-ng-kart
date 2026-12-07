@@ -653,6 +653,27 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
         panel(b, 15, 15, side, u, 5, 58, 66, WINDOW_DARK);
       }
     }
+    // (their panes lit at night, floor by floor, between the bands)
+    SIDES.forEach((side, s) => {
+      [-11, 0, 11].forEach((u, k) => {
+        for (let f = 0; f < 6; f++) {
+          const z = f ? 4.6 + 8 * f : 5;
+          lampPanel(
+            b,
+            s * 5 + k * 3 + f,
+            20,
+            20,
+            side,
+            u,
+            3.6,
+            z,
+            z + 4.4,
+            WINDOW_DARK,
+            0.35
+          );
+        }
+      });
+    });
     for (let z = 11; z < 53; z += 8) {
       band(b, 20, 20, z, z + 1.6, SANDSTONE_LIGHT, 0.5);
     }
@@ -821,8 +842,8 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     panel(b, 32, 22, "front", 18, 5, -1, 9, "#3c4a58");
     b.box([-4, 22.6, 14], 3, 1.2, 1.2, 0, LAMP_WARM);
     panel(b, 32, 22, "front", -4, 2.6, 14.1, 15, LAMP_WARM, true, 1.25);
-    panel(b, 32, 22, "back", -16, 10, 9, 13, WINDOW_DARK);
-    panel(b, 32, 22, "back", 16, 10, 9, 13, WINDOW_DARK);
+    lampPanel(b, 0, 32, 22, "back", -16, 10, 9, 13, WINDOW_DARK);
+    lampPanel(b, 1, 32, 22, "back", 16, 10, 9, 13, WINDOW_DARK);
   },
   /** 15 × 12, ~24 high: a village house */
   house: (b) =>
@@ -1039,21 +1060,25 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     ]) {
       const r0 = (8.4 - (2 * (z0 - 7)) / 24) * front + 0.2;
       const r1 = (8.4 - (2 * (z1 - 7)) / 24) * front + 0.2;
-      quad(
-        b,
-        [-1.2, r0, z0],
-        [1.2, r0, z0],
-        [1.2, r1, z1],
-        [-1.2, r1, z1],
-        WINDOW_DARK
+      lamp(b, z0, () =>
+        quad(
+          b,
+          [-1.2, r0, z0],
+          [1.2, r0, z0],
+          [1.2, r1, z1],
+          [-1.2, r1, z1],
+          WINDOW_DARK
+        )
       );
-      quad(
-        b,
-        [r0, -1.2, z0],
-        [r0, 1.2, z0],
-        [r1, 1.2, z1],
-        [r1, -1.2, z1],
-        WINDOW_DARK
+      lamp(b, z0 + 1, () =>
+        quad(
+          b,
+          [r0, -1.2, z0],
+          [r0, 1.2, z0],
+          [r1, 1.2, z1],
+          [r1, -1.2, z1],
+          WINDOW_DARK
+        )
       );
     }
     // (the hub and the sails: SPINNING)
@@ -2587,12 +2612,18 @@ function caravanserai(b: LowPolyBuilder) {
       archway(b, (a, z) => [a, inner - 0.25, z], u, 5, 0, 10);
     }
   }
-  // Small windows on the outside
-  for (const u of [-18, -9, 9, 18]) {
-    archway(b, (a, z) => [a, -half - 0.25, z], u, 1.8, 7, 10.5);
-    archway(b, (a, z) => [half + 0.25, a, z], u, 1.8, 7, 10.5);
-    archway(b, (a, z) => [-half - 0.25, a, z], u, 1.8, 7, 10.5);
-  }
+  // Small windows on the outside (lit at night)
+  [-18, -9, 9, 18].forEach((u, k) => {
+    lamp(b, k, () =>
+      archway(b, (a, z) => [a, -half - 0.25, z], u, 1.8, 7, 10.5)
+    );
+    lamp(b, k + 4, () =>
+      archway(b, (a, z) => [half + 0.25, a, z], u, 1.8, 7, 10.5)
+    );
+    lamp(b, k + 8, () =>
+      archway(b, (a, z) => [-half - 0.25, a, z], u, 1.8, 7, 10.5)
+    );
+  });
   // The corner towers
   for (const [x, y] of [
     [half, half],
@@ -2906,14 +2937,21 @@ function lighthouse(b: LowPolyBuilder) {
     [1, 19, 22.5, WINDOW_DARK],
     [1, 33, 36.5, WINDOW_DARK],
   ] as [number, number, number, string][]) {
-    quad(
-      b,
-      [-w, face(za), za],
-      [w, face(za), za],
-      [w, face(zb), zb],
-      [-w, face(zb), zb],
-      color
-    );
+    const pane = () =>
+      quad(
+        b,
+        [-w, face(za), za],
+        [w, face(za), za],
+        [w, face(zb), zb],
+        [-w, face(zb), zb],
+        color
+      );
+    // (the keeper's windows lit at night)
+    if (color === WINDOW_DARK) {
+      lamp(b, za, pane);
+    } else {
+      pane();
+    }
   }
   // The gallery, its railing
   column(b, 46, 47.4, 7.4, 7.4, 8, LIGHTHOUSE_DARK);
@@ -3017,13 +3055,15 @@ function fishhut(b: LowPolyBuilder) {
     [-1.6, front, 12],
     DRIFTWOOD_DARK
   );
-  quad(
-    b,
-    [3, front, 9],
-    [5.6, front, 9],
-    [5.6, front, 11.6],
-    [3, front, 11.6],
-    WINDOW_DARK
+  lamp(b, 0, () =>
+    quad(
+      b,
+      [3, front, 9],
+      [5.6, front, 9],
+      [5.6, front, 11.6],
+      [3, front, 11.6],
+      WINDOW_DARK
+    )
   );
   for (const z of [8.4, 10.6, 12.8]) {
     quad(
@@ -3353,9 +3393,9 @@ function petrifiedLog(b: LowPolyBuilder, a: Vec, c: Vec, radius: number) {
 /**
  * A chalet facing +y (walls 21 × 17): a stone footing, a very steep roof (its ridge
  * front to back, 29 high) over light wooden gables, a balcony across the front gable
- * (its glass door lit at night), lit windows with shutters and geraniums, a stone
- * chimney, a woodpile against its side. Its walls (wood or stone) and its roof (bare
- * or snowed under) are PARTS: the prop's variant picks them
+ * (its glass door lit at night), windows with shutters and geraniums (lit at dusk, a
+ * few left dark), a stone chimney, a woodpile against its side. Its walls (wood or
+ * stone) and its roof (bare or snowed under) are PARTS: the prop's variant picks them
  */
 function chalet(b: LowPolyBuilder) {
   const [hx, hy] = [10.5, 8.5];
@@ -3397,12 +3437,12 @@ function chalet(b: LowPolyBuilder) {
     ["right", -3],
     ["right", 3],
   ];
-  for (const [side, u] of windows) {
-    panel(b, hx, hy, side, u, 3, 3.6, 7.4, LIT_WARM, true, 0.3);
+  windows.forEach(([side, u], k) => {
+    lampPanel(b, k, hx, hy, side, u, 3, 3.6, 7.4, WINDOW_BLUE, 0.3);
     for (const v of [-2.3, 2.3]) {
       panel(b, hx, hy, side, u + v, 1.5, 3.4, 7.6, CHALET_SHUTTER, false, 0.4);
     }
-  }
+  });
   b.box([-4.5, hy + 0.9, 2.3], 3.6, 1.3, 1.1, 0, WOOD_DARK);
   for (const x of [-5.6, -4.5, -3.4]) {
     b.tri(
@@ -6485,6 +6525,8 @@ function millWheel(b: LowPolyBuilder) {
 const CASTLE_STONE = "#a8a294";
 const CASTLE_STONE_LIGHT = "#bdb7a8";
 const CASTLE_STONE_DARK = "#837d72";
+/** The courtyard's worn ground between its flagstones */
+const CASTLE_GROUND = "#8c7f69";
 const IVY = "#3f6e2e";
 const IVY_LIGHT = "#5a8a3a";
 
@@ -6590,13 +6632,52 @@ function ivy(
 }
 
 /**
+ * The castle's courtyard paved (within `r` of its centre: island.ts FLOOR_PROPS, no
+ * grass on it): worn ground, its flagstones in an 8 × 8 grid, of uneven shades and
+ * sizes, about one in four gone
+ */
+function courtyardPaving(b: LowPolyBuilder, r: number) {
+  quad(
+    b,
+    [-r, -r, 0.6],
+    [r, -r, 0.6],
+    [r, r, 0.6],
+    [-r, r, 0.6],
+    CASTLE_GROUND
+  );
+  const n = 8;
+  const step = (r * 2) / n;
+  const shades = [CASTLE_STONE, CASTLE_STONE_LIGHT, CASTLE_STONE_DARK];
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const hash =
+        Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43_758.5453) % 1;
+      if (hash < 0.25) {
+        continue;
+      }
+      const [cx, cy] = [-r + (i + 0.5) * step, -r + (j + 0.5) * step];
+      const h = step / 2 - 0.35 - (hash % 0.1) * 6;
+      const z = 0.75 + (hash % 0.05);
+      quad(
+        b,
+        [cx - h, cy - h, z],
+        [cx + h, cy - h, z],
+        [cx + h, cy + h, z],
+        [cx - h, cy + h, z],
+        shades[Math.floor(hash * 7) % 3]
+      );
+    }
+  }
+}
+
+/**
  * The ruined castle on its hill (landmarks_country.py), one piece per variant (the
  * prop's 6th number, a bit each):
  *
  * - 1: its curtain wall, half 40 (CASTLE), crumbled to uneven heights, four chipped
  *   round towers at its corners (one fallen low), a breach 16 wide in its front (+y)
  *   down to a low heap of rubble the kart drives over into the courtyard (island.ts
- *   CASTLE_WALLS), ivy on it;
+ *   CASTLE_WALLS), ivy on it, its courtyard paved with worn flagstones;
  * - 2: its truncated keep, half 11 (13 with its buttresses and ivy), ~44 high, its
  *   broken top, buttresses, slits and door (+y), ivy up its west side;
  * - 4: a few fallen blocks, tumbled, within radius 5
@@ -6614,6 +6695,7 @@ function castleParts(b: LowPolyBuilder, part: PropPart) {
     ruinedTower(b, half, -half, 21, [2, 3.5, 1, 2.5]);
     ruinedTower(b, -half, half, 23, [4, 2, 1, 3]);
     ruinedTower(b, half, half, 12, [1.5, 3, 0.8]);
+    courtyardPaving(b, half - wall);
     // (the breach's rubble, low: the kart drives over it)
     for (const [x, y, r] of [
       [-6, half + 2.5, 2.6],
