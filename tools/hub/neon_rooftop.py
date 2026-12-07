@@ -331,3 +331,26 @@ def tower_light(props, prop_types, cell, scale_k, exposure, strongest):
         total += splash[..., None] * (np.array(color, float) / 255) ** 2.2
     light = strongest * (1 - np.exp(-total * exposure))
     return light, (ci - NEON_BOX, cj - NEON_BOX, n, n)
+
+
+def splash_light(spots, cell, exposure, strongest, pad):
+    """The light a few lamps cast round them (linear RGB, a pixel per cell, as
+    island1_map.py's glow maps) and its box (cells: x, y, width, height), the box round
+    them all `pad` cells wider; (None, None) without a spot. `spots`: (x, y px, sRGB
+    color, strength before the exposure, spread in cells) each; `exposure`,
+    `strongest`: the glow maps' (light = strongest * (1 - exp(-sum * exposure)))"""
+    if not spots:
+        return None, None
+    xs = [s[0] / cell for s in spots]
+    ys = [s[1] / cell for s in spots]
+    i0, j0 = int(math.floor(min(xs))) - pad, int(math.floor(min(ys))) - pad
+    w = int(math.ceil(max(xs))) + pad - i0 + 1
+    h = int(math.ceil(max(ys))) + pad - j0 + 1
+    jj, ii = np.mgrid[0:h, 0:w]
+    total = np.zeros((h, w, 3))
+    for (x, y, color, power, spread), sx, sy in zip(spots, xs, ys):
+        d2 = (ii + i0 - sx) ** 2 + (jj + j0 - sy) ** 2
+        splash = np.exp(-d2 / (2 * spread ** 2)) * power
+        total += splash[..., None] * (np.array(color, float) / 255) ** 2.2
+    light = strongest * (1 - np.exp(-total * exposure))
+    return light, (i0, j0, w, h)

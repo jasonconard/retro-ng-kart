@@ -46,9 +46,9 @@ from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
 from orbital_base import dress_orbital
 from soup_forest import dress_soup_forest, hearth_light
-from tina_ring import dress_tina
-from urban_tour import dress_urban_tour
-from valhalla_hall import dress_valhalla
+from tina_ring import dress_tina, flood_light
+from urban_tour import dress_urban_tour, square_light
+from valhalla_hall import brazier_light, dress_valhalla
 from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
@@ -1748,7 +1748,8 @@ def place_props(data, fin, fall_props=()):
     buildings += swamp_props
     # (one glow map for the island: the mushrooms' light, the crystals' below it, the
     # swamp's below them)
-    # (Forêt Potage's fire and Toit Néon's neon added below them once placed: export)
+    # (Forêt Potage's fire, Circuit Tina's floodlights, Toit Néon's neon, Valhalla's
+    # braziers and Visite Urbaine's squares added below them once placed: export)
     fin["glow_layers"] = [(glow_light, glow_box), (crystal_light, crystal_box),
                           (swamp_light, swamp_box)]
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
@@ -2072,6 +2073,10 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "tina"),
         trails, HUB_PROP_SCALE, SEED + 2040)
+    # (its floodlights lighting the ring's track at night: a box of its own on the glow
+    # map, below the others)
+    fin["glow_layers"].append(flood_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                          GLOW_MAX))
     # Toit Néon's tower and its neon block at its site, on the city's edge (after the
     # other dressed sites: every other site, road, trail and prop stays where it was;
     # the plants under its pieces removed)
@@ -2084,7 +2089,10 @@ def export(data, out_dir):
     # behind: a box of its own on the glow map, below the others; the map made now)
     fin["glow_layers"].append(tower_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
                                           GLOW_EXPOSURE, GLOW_MAX))
-    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # (Valhalla's braziers lighting the ground round them at night: a box of its own,
+    # below the others)
+    fin["glow_layers"].append(brazier_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                            GLOW_MAX))
     # Station orbitale's space centre round its launch base, at the desert road's end
     # (after the other dressed sites: every other site, road, trail and prop stays
     # where it was; the plants under its pieces removed)
@@ -2103,6 +2111,12 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "urban-tour"),
         CITY_LOT, trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2047)
+    # (its strings of lights, bandstand, fountain and clock tower washing the squares'
+    # paving warm at night: a box of its own on the glow map, below the others; the map
+    # made now)
+    fin["glow_layers"].append(square_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
+                                           GLOW_EXPOSURE, GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

@@ -41,7 +41,7 @@ import math
 
 import numpy as np
 
-from neon_rooftop import STREET_ALPHA, facing
+from neon_rooftop import STREET_ALPHA, facing, splash_light
 
 #: The dressing's reach round the site (px): nothing changed beyond it
 REACH = 500
@@ -73,8 +73,9 @@ CAFE_TABLES = [(-30, -30), (30, -30), (-30, 30), (30, 30), (-34, 0), (34, 0)]
 LIGHTS = {"cafe": [((0, -43), "x"), ((0, 43), "x")],
           "band": [((-43, 0), "y"), ((43, 0), "y")]}
 BOARDS = {"clock": [(28, 28)], "bus": [(-26, 26), (26, -26)]}
-#: The information boards by the site (px off it), outside its clearing
-SITE_BOARDS = [(-40, 80), (40, 80)]
+#: The information boards by the site (px off it), outside its clearing: per board, its
+#: spots tried in turn (the first free one taken)
+SITE_BOARDS = [[(-40, 80)], [(40, 80), (30, 75), (20, 85), (10, 95), (36, 64), (-66, 62)]]
 #: Scales %: benches, café tables, strings of lights, boards
 BENCH_SCALE = 110
 TABLE_SCALE = (100, 115)
@@ -254,13 +255,21 @@ def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
             piece("tourprop", BOARD, p, facing(*(site - p)), BOARD_HALF, BOARD_SCALE,
                   pieces)
 
-    # The information boards by the site, on free ground off the streets
-    for dx, dy in SITE_BOARDS:
-        p = site + (dx, dy)
-        rot = facing(-dx, -dy)
-        hx, hy = (q * scale_k * BOARD_SCALE / 100 for q in BOARD_HALF)
-        if ground_free(p, rot, hx + 2, hy + 2, SITE_KEEP[1]):
-            add("tourprop", BOARD, p, rot, BOARD_SCALE)
+    # The information boards by the site, on free ground off the streets and the other
+    # boards (a board's first free spot)
+    boards = []
+    for spots in SITE_BOARDS:
+        for dx, dy in spots:
+            p = site + (dx, dy)
+            rot = facing(-dx, -dy)
+            hx, hy = (q * scale_k * BOARD_SCALE / 100 for q in BOARD_HALF)
+            if all(math.hypot(*(p - b)) > 30 for b in boards) and \
+                    ground_free(p, rot, hx + 2, hy + 2, SITE_KEEP[1]):
+                add("tourprop", BOARD, p, rot, BOARD_SCALE)
+                boards.append(p)
+                break
+        else:
+            print("urban tour: no room for a board by the site")
 
     # (the plants and small things under the squares removed)
     kept = [q for q in props if not (q[0] in cleared and mine[at(q[1], q[2])])]
@@ -270,3 +279,40 @@ def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
         ", ".join("%.1f..%.1f" % (r.min(), r.max()) for r in relief),
         len(props) - len(kept), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     return kept + out
+
+
+#: The squares' lights washing their paving warm at night (the island's glow map, a box
+#: of their own): per string of lights, splashes along it (model units off its middle,
+#: along its x: its posts at +-10); the bandstand's lantern and bulbs, the fountain's
+#: pool lights, the clock tower's fanlight; (sRGB color, strength before the exposure,
+#: spread in cells) each; the box `SQUARE_PAD` cells round them
+BULB_WARM = (255, 196, 110)
+STRING_SPLASHES = [(-8, 0.8, 1.5), (0, 0.9, 1.6), (8, 0.8, 1.5)]
+CENTRE_LIGHTS = {BANDSTAND: ((255, 190, 100), 1.3, 2.6),
+                 FOUNTAIN: ((150, 220, 255), 0.7, 2.0),
+                 CLOCK: ((255, 210, 140), 0.6, 1.8)}
+SQUARE_PAD = 4
+
+
+def square_light(props, prop_types, cell, scale_k, exposure, strongest):
+    """The light the squares' strings of lights, bandstand, fountain and clock tower
+    cast on their paving (linear RGB, a pixel per cell, as island1_map.py's glow maps)
+    and its box (cells: x, y, width, height); (None, None) without a string of lights.
+    `scale_k`: the props drawn this much bigger; `exposure`, `strongest`: the glow
+    maps' (light = strongest * (1 - exp(-sum * exposure)))"""
+    strings = prop_types.index("tourprop")
+    places = prop_types.index("tourplace")
+    spots = []
+    for p in props:
+        if p[0] == strings and len(p) > 5 and p[5] == LIGHTS_BIT:
+            r = math.radians(p[4])
+            k = scale_k * p[3] / 100
+            for mx, power, spread in STRING_SPLASHES:
+                # (the model's +x on the map: (cos, -sin))
+                spots.append((p[1] + math.cos(r) * mx * k, p[2] - math.sin(r) * mx * k,
+                              BULB_WARM, power, spread))
+        elif p[0] == places and len(p) > 5 and p[5] in CENTRE_LIGHTS:
+            spots.append((p[1], p[2], *CENTRE_LIGHTS[p[5]]))
+    if not any(c == BULB_WARM for _, _, c, _, _ in spots):
+        return None, None
+    return splash_light(spots, cell, exposure, strongest, SQUARE_PAD)

@@ -41,6 +41,8 @@ import math
 import numpy as np
 from scipy import ndimage
 
+from neon_rooftop import splash_light
+
 #: px: the relief left alone within ROAD_GAP[0] of a road's centre, eased in by [1]; the
 #: same round the trails
 ROAD_GAP = (70, 150)
@@ -333,3 +335,25 @@ def dress_valhalla(fin, props, prop_types, cell, site, trails, footprint, scale_
         delta.min(), delta.max(), len(props) - len(kept),
         ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     return kept + out
+
+
+#: The braziers' fire lighting the ground round them at night (the island's glow map, a
+#: box of its own round them all): its color (sRGB), its strength (a splash's peak,
+#: before the exposure), its spread (cells, a gaussian, at BRAZIER_SCALE), the box's
+#: margin round the braziers (cells)
+BRAZIER_TINT = (255, 140, 56)
+BRAZIER_POWER = 1.8
+BRAZIER_SPREAD = 2.8
+BRAZIER_PAD = 6
+
+
+def brazier_light(props, prop_types, cell, exposure, strongest):
+    """The light Valhalla's braziers cast round them (linear RGB, a pixel per cell, as
+    island1_map.py's glow maps) and its box (cells: x, y, width, height); (None, None)
+    without a brazier. `exposure`, `strongest`: the glow maps' (light = strongest * (1 -
+    exp(-sum * exposure)))"""
+    kind = prop_types.index("nordprop")
+    return splash_light(
+        [(p[1], p[2], BRAZIER_TINT, BRAZIER_POWER, BRAZIER_SPREAD * p[3] / BRAZIER_SCALE)
+         for p in props if p[0] == kind and len(p) > 5 and p[5] == BRAZIER],
+        cell, exposure, strongest, BRAZIER_PAD)

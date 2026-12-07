@@ -43,6 +43,8 @@ import math
 
 import numpy as np
 
+from neon_rooftop import splash_light
+
 #: The venue's reach round the site (px): nothing changed beyond it
 REACH = 1350
 #: px: the relief left alone within ROAD_GAP[0] of a road's centre, eased in by [1];
@@ -370,3 +372,32 @@ def dress_tina(fin, props, prop_types, cell, site, trails, scale_k, seed):
                                          ", ".join("%s %d" % kv
                                                    for kv in sorted(counts.items()))))
     return props + out
+
+
+#: The floodlights lighting the ring's track at night (the island's glow map, a box of
+#: its own round them all): per mast, a pool of cold white light thrown toward the ring
+#: (its front) this far (px, at LIGHTS' scale), its color (sRGB), strength (before the
+#: exposure), spread (cells); the box's margin round the pools (cells)
+FLOOD_THROW = 80
+FLOOD_TINT = (225, 236, 255)
+FLOOD_POWER = 1.0
+FLOOD_SPREAD = 3.6
+FLOOD_PAD = 7
+
+
+def flood_light(props, prop_types, cell, exposure, strongest):
+    """The light the ring's floodlights throw on its track (linear RGB, a pixel per
+    cell, as island1_map.py's glow maps) and its box (cells: x, y, width, height); (None,
+    None) without a mast. `exposure`, `strongest`: the glow maps' (light = strongest *
+    (1 - exp(-sum * exposure)))"""
+    t, bit = VARIANT["light"]
+    kind = prop_types.index(t)
+    spots = []
+    for p in props:
+        if p[0] == kind and len(p) > 5 and p[5] == bit:
+            r = math.radians(p[4])
+            throw = FLOOD_THROW * p[3] / LIGHTS[2]
+            # (the model's front, +y, on the map: (-sin, -cos))
+            spots.append((p[1] - math.sin(r) * throw, p[2] - math.cos(r) * throw,
+                          FLOOD_TINT, FLOOD_POWER, FLOOD_SPREAD))
+    return splash_light(spots, cell, exposure, strongest, FLOOD_PAD)
