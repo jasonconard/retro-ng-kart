@@ -61,6 +61,11 @@ CROPS = [
     ("ploughed", 1.5, (152, 118, 86), (134, 102, 74), 6, 10),
     ("greens", 2.0, (140, 184, 98), (124, 160, 88), 7, 12),
 ]
+#: The rows painted on the decal: their contrast (a share of the crop's row-to-furrow
+#: difference, round the field's mean: seen up close, the rows a gentle ribbing, not
+#: stripes), each texel's grain (+/- share of its colour)
+ROW_CONTRAST = 0.45
+ROW_GRAIN = 0.02
 GARDEN = ((146, 112, 80), (128, 98, 70), 6, 12)
 #: The paddock's grazed grass (broad faint bands)
 PADDOCK = ((152, 176, 100), (142, 166, 94), 13, 26)
@@ -83,6 +88,11 @@ HERDS = [[0], [1], [1, 2], [3], [0, 3]]
 ANIMAL_SCALE = {0: 85, 1: 105, 2: 105, 3: 80}
 #: A fence section's length (px, as drawn: the circuits' fence at 75 %)
 FENCE_PX = 18
+
+
+def _rows_upto(x, row_px, period):
+    """px of rows along the way across from 0 to x (rows [k period, k period + row_px))"""
+    return np.floor(x / period) * row_px + np.minimum(np.mod(x, period), row_px)
 
 
 def facing(dx, dy):
@@ -349,10 +359,19 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
                 continue
             lu, lv = f.local(X[inside], Y[inside])
             across = lv if along_u else lu
-            on_row = (np.mod(across, period) < row_px)[:, None]
-            tone = 1 + 0.035 * noise[inside][:, None] + rng.uniform(-0.04, 0.04)
-            colour = np.where(on_row, np.array(row, np.float32),
-                              np.array(furrow, np.float32)) * tone
+            # (each texel the share of it a row covers, across its footprint: the rows
+            # anti-aliased, no damier where a texel holds a third of a period; their
+            # contrast ROW_CONTRAST of the crop's, round the field's mean)
+            r = math.radians(f.rot)
+            reach = texel * (abs(math.sin(r)) + abs(math.cos(r)))
+            cover = (_rows_upto(across + reach / 2, row_px, period) -
+                     _rows_upto(across - reach / 2, row_px, period)) / reach
+            duty = row_px / period
+            row_c, furrow_c = np.array(row, np.float32), np.array(furrow, np.float32)
+            mean = furrow_c + (row_c - furrow_c) * duty
+            tone = 1 + ROW_GRAIN * noise[inside][:, None] + rng.uniform(-0.04, 0.04)
+            colour = (mean + (row_c - furrow_c) * ROW_CONTRAST *
+                      (cover - duty)[:, None]) * tone
             rgb[inside] = colour
             alpha |= inside
         img = np.dstack([np.clip(np.round(rgb), 0, 255),
