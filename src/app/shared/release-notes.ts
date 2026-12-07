@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.5",
+    date: "2026-12-07",
+    notes: [
+      "Le jeu se joue à la manette, sur mobile comme sur ordinateur : il suffit d'appuyer sur un bouton pour qu'elle soit reconnue.",
+      "À la manette : la gâchette droite ou A accélère, la gauche ou B freine, X lance l'objet, et Start met en pause.",
+      "Les menus se parcourent à la manette, et les aides à l'écran montrent ses boutons.",
+      "Les courses ont maintenant une pause, avec Start ou la touche P.",
+      "Paramètres : un schéma des commandes de la manette, et des réglages pour les vibrations et pour inverser A et B.",
+    ],
+  },
+  {
     version: "0.1.4",
     date: "2026-12-07",
     notes: [
