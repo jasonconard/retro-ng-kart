@@ -36,9 +36,18 @@ const MAX_PER_TYPE = 12_000;
 /**
  * The props moved by the wind: how far their top bends at full strength (world px), how
  * much their leaves flutter (world px). The bend grows from the foot (still) to the top
- * (the model's height), the leaves (high vertices) shiver on top of it.
+ * (the model's height), the leaves (high vertices) shiver on top of it. Drawn in parts
+ * (PARTS): `height` the bend's full height when not the model's (its tallest part's),
+ * `still` the variant bits that stay still (their parts never moved).
  */
-const SWAY: Record<string, { bend: number; leaves: number }> = {
+interface Sway {
+  bend: number;
+  leaves: number;
+  height?: number;
+  still?: number;
+}
+
+const SWAY: Record<string, Sway> = {
   pine: { bend: 4, leaves: 0.6 },
   snowpine: { bend: 3, leaves: 0.4 },
   oak: { bend: 5, leaves: 1.2 },
@@ -59,6 +68,9 @@ const SWAY: Record<string, { bend: number; leaves: number }> = {
   // (the woods' variety: its trees sway, its trunks on the ground and stumps barely;
   // drawn in parts, see partSwayMaterial)
   woodland: { bend: 5, leaves: 1.2 },
+  // (Forêt Potage: the giant carrots' leaves (2) and the broccoli trees' crowns (4)
+  // swaying, ~30 high; the soup pot (1) and the vegetable heaps (8) still)
+  soupprop: { bend: 3, leaves: 0.8, height: 30, still: 1 | 8 },
 };
 
 /**
@@ -8629,14 +8641,12 @@ function partMaterial(): MeshBasicMaterial {
  * A material drawing a prop's variant parts (PARTS) swaying in the wind as SWAY's
  * (the woods' trees): the parts not shown stay folded into the foot, unmoved
  */
-function partSwayMaterial(
-  height: number,
-  sway: { bend: number; leaves: number }
-): MeshBasicMaterial {
+function partSwayMaterial(height: number, sway: Sway): MeshBasicMaterial {
   const uniforms = {
-    uSwayHeight: { value: Math.max(1, height) },
+    uSwayHeight: { value: Math.max(1, sway.height ?? height) },
     uSwayBend: { value: sway.bend },
     uSwayLeaves: { value: sway.leaves },
+    uSwayStill: { value: sway.still ?? 0 },
   };
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
@@ -8653,6 +8663,7 @@ function partSwayMaterial(
             uniform float uSwayHeight;
             uniform float uSwayBend;
             uniform float uSwayLeaves;
+            uniform float uSwayStill;
             void main() {`
           )
           .replace("// HUB_VERTEX", PART_VERTEX)
@@ -8660,7 +8671,9 @@ function partSwayMaterial(
             "// HUB_VERTEX",
             SWAY_VERTEX.replace(
               "vHubWorld.xy += hubSway;",
-              "vHubWorld.xy += hubSway * hubShown;"
+              `float hubStill = hubPart.x > 0.5
+                ? mod(floor(uSwayStill / hubPart.x + 0.01), 2.0) : 0.0;
+              vHubWorld.xy += hubSway * hubShown * (1.0 - hubStill);`
             )
           );
       },
@@ -8677,10 +8690,7 @@ const SPIN_SPEED = 1.05;
 const CURRENT_TURN = 8;
 
 /** A prop's material swaying in the wind (its model's height, its bends) */
-function swayMaterial(
-  height: number,
-  sway: { bend: number; leaves: number }
-): MeshBasicMaterial {
+function swayMaterial(height: number, sway: Sway): MeshBasicMaterial {
   const uniforms = {
     uSwayHeight: { value: Math.max(1, height) },
     uSwayBend: { value: sway.bend },
