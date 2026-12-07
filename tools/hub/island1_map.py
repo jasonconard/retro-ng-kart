@@ -37,6 +37,7 @@ from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from footings import lay_footings
+from landmarks_country import place_country_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from ninja_village import dress_ninja_village
@@ -847,14 +848,18 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # fallen trunks and stumps: variants, woodland.py)
               "woodland",
               # (the mist at the falls' foot, translucent: waterfalls.py)
-              "mist"]
+              "mist",
+              # (the countryside's water mills, their wheel turning; the ruined castle
+              # on its hill: its walls, keep and fallen blocks, variants:
+              # landmarks_country.py)
+              "watermill", "castle"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
-                  "forge", "impossible"]
+                  "forge", "impossible", "castle"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1975,6 +1980,14 @@ def export(data, out_dir):
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
         [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
         trails, HUB_PROP_SCALE, SEED + 2030)
+    # The countryside's landmarks: water mills by the rivers, a ruined castle on a hill
+    # and its trail (last of the trails; after the sites are dressed: every other site,
+    # road, trail and prop stays where it was)
+    props, trails = place_country_landmarks(
+        fin, names, props, PROP_TYPES, CELL,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
+        [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
+        trails, HUB_PROP_SCALE, SEED + 2033)
     # The big solid props' footings: the ground levelled under those on a slope (last:
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,

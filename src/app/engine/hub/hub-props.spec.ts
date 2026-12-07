@@ -630,3 +630,65 @@ describe("hub props: the mist at the falls' foot", () => {
     materials.dispose();
   });
 });
+
+describe("hub props: the countryside's water mills and ruined castle", () => {
+  it("turns the mill's wheel (and only it) in front of the house, over its race", () => {
+    const geometry = propModel("watermill");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    expect(spin).toBeTruthy();
+    let wheel = 0;
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      // (within the solids: the house, the race and its wheel, WATERMILL_WALLS)
+      expect(Math.abs(x)).toBeLessThanOrEqual(17.6);
+      expect(y).toBeGreaterThanOrEqual(-10.3);
+      expect(y).toBeLessThanOrEqual(16.6);
+      if (spin?.getX(i) === 1) {
+        wheel++;
+        // (in front of the house's wall, round its axle at 8, dipping into the race)
+        expect(y).toBeGreaterThanOrEqual(8);
+        expect(y).toBeLessThanOrEqual(14);
+        expect(Math.hypot(x, z - 8)).toBeLessThanOrEqual(9.7);
+      }
+    }
+    expect(wheel).toBeGreaterThan(0);
+    expect(wheel).toBeLessThan(spin?.count ?? 0);
+    geometry?.computeBoundingBox();
+    expect(geometry?.boundingBox?.max.z).toBeGreaterThan(25);
+  });
+
+  it("draws the castle's walls, keep and fallen blocks as parts, one bit each", () => {
+    const geometry = propModel("castle");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    const top: Record<number, number> = {};
+    const reach: Record<number, number> = { 1: 48, 2: 13.6, 4: 5.2 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      expect(part?.getY(i)).toBe(1);
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      top[bit] = Math.max(top[bit] ?? 0, z);
+      // (each within its own solid, SOLID_VARIANTS: the walls' towers, the keep's
+      // buttresses, the blocks' radius)
+      expect(Math.max(Math.abs(x), Math.abs(y)), `${bit}`).toBeLessThanOrEqual(
+        reach[bit] ?? 0
+      );
+      // (the breach: nothing in it but its low rubble)
+      if (bit === 1 && Math.abs(x) < 7.5 && Math.abs(y - 40) < 2) {
+        expect(z).toBeLessThan(2);
+      }
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4]);
+    expect(top[1]).toBeGreaterThan(24);
+    expect(top[2]).toBeGreaterThan(40);
+    expect(top[4]).toBeLessThan(5);
+  });
+});
