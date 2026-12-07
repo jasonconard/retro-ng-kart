@@ -1,0 +1,63 @@
+import { TestBed } from "@angular/core/testing";
+import { Router, provideRouter } from "@angular/router";
+import { Component } from "@angular/core";
+import { SwUpdate, VersionEvent } from "@angular/service-worker";
+import { Subject } from "rxjs";
+import { UpdatePromptComponent } from "./update-prompt.component";
+import packageJson from "../../../../package.json";
+import ngswConfig from "../../../../ngsw-config.json";
+
+@Component({ template: "" })
+class EmptyComponent {}
+
+describe("UpdatePromptComponent", () => {
+  it("keeps the service worker's version in step with package.json", () => {
+    expect(ngswConfig.appData.version).toBe(packageJson.version);
+  });
+
+  it("offers the downloaded version on a menu, and waits during a race", async () => {
+    const versionUpdates = new Subject<VersionEvent>();
+    await TestBed.configureTestingModule({
+      imports: [UpdatePromptComponent],
+      providers: [
+        provideRouter([
+          { path: "", component: EmptyComponent },
+          { path: "course", component: EmptyComponent },
+        ]),
+        {
+          provide: SwUpdate,
+          useValue: {
+            isEnabled: true,
+            versionUpdates,
+            unrecoverable: new Subject(),
+            checkForUpdate: () => Promise.resolve(false),
+          },
+        },
+      ],
+    }).compileComponents();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl("/course");
+    const fixture = TestBed.createComponent(UpdatePromptComponent);
+    await fixture.whenStable();
+    const dialog = () =>
+      fixture.nativeElement.querySelector(".update-dialog") as HTMLElement;
+
+    versionUpdates.next({
+      type: "VERSION_READY",
+      currentVersion: { hash: "a" },
+      latestVersion: { hash: "b", appData: { version: "9.9.9" } },
+    });
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+
+    await router.navigateByUrl("/");
+    await fixture.whenStable();
+    expect(dialog().textContent).toContain("9.9.9");
+
+    (
+      fixture.nativeElement.querySelector(".later") as HTMLButtonElement
+    ).click();
+    await fixture.whenStable();
+    expect(dialog()).toBeNull();
+  });
+});

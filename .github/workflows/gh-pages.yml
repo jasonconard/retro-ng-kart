@@ -1,10 +1,12 @@
-# Builds the game on each push to main and publishes it on the gh-pages branch
-# (GitHub Pages: https://jasonconard.github.io/retro-ng-kart/)
+# Builds the game for each release (a tag vX.Y.Z pushed, see the `release` Claude
+# skill) and publishes it on the gh-pages branch
+# (GitHub Pages: https://jasonconard.github.io/retro-ng-kart/). The installed games
+# then offer the new version (update-prompt).
 name: GitHub Pages
 
 on:
   push:
-    branches: [main]
+    tags: ["v*.*.*"]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +26,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      # The tag names the version of package.json (and of the service worker)
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(node -p "require('./package.json').version")
+          app=$(node -p "require('./ngsw-config.json').appData.version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ] || [ "$app" != "$version" ]; then
+            echo "Tag $GITHUB_REF_NAME, package.json $version, ngsw-config.json $app"
+            exit 1
+          fi
 
       - run: npm ci
 

@@ -4,6 +4,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { AppComponent } from "./app.component";
 import { AudioService } from "./engine/services/audio.service";
+import { SwUpdate } from "@angular/service-worker";
 
 describe("AppComponent", () => {
   let component: AppComponent;
@@ -16,6 +17,8 @@ describe("AppComponent", () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        // (no service worker in the tests)
+        { provide: SwUpdate, useValue: { isEnabled: false } },
         // (no Web Audio in the tests)
         {
           provide: AudioService,

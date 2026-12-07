@@ -688,6 +688,20 @@ $danger: #ff6b6b;
     font-size: 12px;
     line-height: 1.5;
   }
+
+  .version {
+    color: $text;
+    font-weight: 700;
+  }
+
+  // What's new in this version
+  .news {
+    margin: 0;
+    padding-left: 18px;
+    color: $muted;
+    font-size: 12px;
+    line-height: 1.5;
+  }
 }
 
 // The defaults' button (a square on phones)
