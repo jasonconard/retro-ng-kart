@@ -599,6 +599,7 @@ export class GameService {
               hopHeight: (racer, now) =>
                 this.racerService.getJumpHeight(racer, now),
               active: (racer) => !this.carries.has(racer),
+              fall: (racer, now) => this.startFall(racer, now),
               sound: (kind, volume) =>
                 this.audioService.synth((ctx, out) =>
                   playTrapSound(ctx, out, kind, volume)
@@ -1543,24 +1544,35 @@ export class GameService {
       return;
     }
     if (this.circuitService.isWater(racer.x, racer.y)) {
-      racer.fallStart = now;
-      racer.falls++;
-      racer.trick = false;
-      racer.respawned = false;
-      racer.accelerationLevel = 0;
-      racer.speed = 0;
-      this.racerService.cancelDrift(racer);
+      this.startFall(racer, now);
       this.splashes?.splash(
         racer.x,
         -racer.y,
         this.circuitService.heightAt(racer.x, racer.y)
       );
-      if (!racer.ai) {
-        this.audioService.stopSound(SoundKey.drift);
-      }
     } else if (this.racerService.getGround(racer.x, racer.y) > WALL) {
       racer.lastDryX = racer.x;
       racer.lastDryY = racer.y;
+    }
+  }
+
+  /**
+   * The kart falls (in the water, through a trapdoor): it sinks, then is put back on
+   * the road from `lastDryX`, `lastDryY`
+   */
+  private startFall(racer: Racer, now: number) {
+    if (racer.fallStart >= 0) {
+      return;
+    }
+    racer.fallStart = now;
+    racer.falls++;
+    racer.trick = false;
+    racer.respawned = false;
+    racer.accelerationLevel = 0;
+    racer.speed = 0;
+    this.racerService.cancelDrift(racer);
+    if (!racer.ai) {
+      this.audioService.stopSound(SoundKey.drift);
     }
   }
 

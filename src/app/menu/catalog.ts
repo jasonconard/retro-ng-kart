@@ -256,11 +256,11 @@ export const CIRCUITS: CircuitInfo[] = [
   circuit(
     "ninja-maze",
     "Dédale Ninja",
-    "Château · Couloirs · 3 tours",
+    "Château · Étages · Pièges · 3 tours",
     "Coupe Sauvage · Circuit 2",
     [
-      { icon: "swords", label: "Dédale" },
-      { icon: "moon", label: "Nuit" },
+      { icon: "swords", label: "Pièges" },
+      { icon: "mountain", label: "Étages" },
     ]
   ),
   circuit(

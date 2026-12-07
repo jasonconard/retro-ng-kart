@@ -1,5 +1,7 @@
+import { CastleSound, isCastleSound, playCastleSound } from "./castle-sounds";
+
 /** The traps' sounds, synthesized (no file): a zap, a slam, a charging blip */
-export type TrapSound = "zap" | "slam" | "charge";
+export type TrapSound = "zap" | "slam" | "charge" | CastleSound;
 
 /** Plays a trap's sound on `out` (volume 0..1) */
 export function playTrapSound(
@@ -8,6 +10,10 @@ export function playTrapSound(
   kind: TrapSound,
   volume: number
 ) {
+  if (isCastleSound(kind)) {
+    playCastleSound(ctx, out, kind, volume);
+    return;
+  }
   const now = ctx.currentTime;
   const gain = ctx.createGain();
   gain.connect(out);

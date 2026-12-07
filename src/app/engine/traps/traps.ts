@@ -50,6 +50,7 @@ import {
   touchesBeam,
 } from "./trap";
 import { TrapSound } from "./trap-sounds";
+import { castleRunner } from "./castle-traps";
 
 /** What the traps need from the game */
 export interface TrapHost {
@@ -62,6 +63,8 @@ export interface TrapHost {
   /** The kart can be hit (in play, not carried by a magnet...) */
   active(racer: Racer): boolean;
   sound(kind: TrapSound, volume: number): void;
+  /** The kart falls through the floor (a trapdoor): put back as from the water */
+  fall?(racer: Racer, now: number): void;
 }
 
 /** A kart's half size against the crushers (map pixels) */
@@ -77,12 +80,12 @@ const SQUASH_TIME = 650;
 const SQUASH_POP = 250;
 const SQUASH_SCALE = 0.3;
 /** The AIs look this far ahead for traps (map pixels) */
-const AI_LOOK = 120;
+export const AI_LOOK = 120;
 /** The AIs reckon on at least this speed (map pixels per tick) */
 const AI_MIN_SPEED = 1.4;
 /** Margins of the AIs' timing (ms) before / after crossing */
-const AI_EARLY = 120;
-const AI_LATE = 160;
+export const AI_EARLY = 120;
+export const AI_LATE = 160;
 /** Closer than this (plus per speed unit), an AI brakes hard (map pixels) */
 const AI_BRAKE = 20;
 const AI_BRAKE_PER_SPEED = 8;
@@ -98,7 +101,7 @@ const ARC_REFRESH = 55;
 /** Above the plate this high, a kart is not shocked */
 const ARC_CLEAR = 2.5;
 
-interface Runner {
+export interface Runner {
   tick(now: number, t: number, racers: Racer[], player: Racer): void;
   render(now: number, t: number): void;
   /** The kart can't go from where it is to (x, y) */
@@ -112,7 +115,7 @@ interface Runner {
 }
 
 /** Shared by the traps: puffs, shakes, sounds, squashed karts */
-interface TrapFx {
+export interface TrapFx {
   host: TrapHost;
   scene: Scene;
   puffs: Puffs;
@@ -162,6 +165,10 @@ export class Traps implements TrapFx {
         case "arc": {
           this.runners.push(new Arc(trap, this));
           break;
+        }
+        default: {
+          // (Dédale Ninja's: castle-traps.ts)
+          this.runners.push(castleRunner(trap, this));
         }
       }
     }
@@ -317,14 +324,14 @@ export class Traps implements TrapFx {
 // ---- Helpers ----
 
 /** Height of the kart above the floor (in the air, hopping) */
-function liftOf(racer: Racer, host: TrapHost, now: number): number {
+export function liftOf(racer: Racer, host: TrapHost, now: number): number {
   const ground = host.heightAt(racer.x, racer.y);
   const h = Number.isNaN(racer.h) ? ground : racer.h;
   return Math.max(0, h - ground) + host.hopHeight(racer, now);
 }
 
 /** A box geometry of one color (vertex colors), moved by (x, y, z) */
-function colorBox(
+export function colorBox(
   sx: number,
   sy: number,
   sz: number,
@@ -336,7 +343,10 @@ function colorBox(
   return colored(new BoxGeometry(sx, sy, sz).translate(x, y, z), color);
 }
 
-function colored(geometry: BufferGeometry, color: Color): BufferGeometry {
+export function colored(
+  geometry: BufferGeometry,
+  color: Color
+): BufferGeometry {
   const count = geometry.getAttribute("position").count;
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -346,7 +356,7 @@ function colored(geometry: BufferGeometry, color: Color): BufferGeometry {
   return geometry;
 }
 
-function merge(geometries: BufferGeometry[]): BufferGeometry {
+export function merge(geometries: BufferGeometry[]): BufferGeometry {
   const merged = mergeGeometries(geometries) ?? new BufferGeometry();
   for (const geometry of geometries) {
     geometry.dispose();
@@ -354,7 +364,7 @@ function merge(geometries: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
-function glowMaterial(opacity = 1): MeshBasicMaterial {
+export function glowMaterial(opacity = 1): MeshBasicMaterial {
   return new MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -364,7 +374,7 @@ function glowMaterial(opacity = 1): MeshBasicMaterial {
   });
 }
 
-function disposeTree(scene: Scene, root: Object3D) {
+export function disposeTree(scene: Scene, root: Object3D) {
   scene.remove(root);
   root.traverse((object) => {
     if (object instanceof Mesh || object instanceof LineSegments) {
