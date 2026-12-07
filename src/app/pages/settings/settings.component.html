@@ -191,7 +191,59 @@
               et « Lap of Leisure » générées avec Suno. Pilotes, objets et
               décors en pixel art : PixelLab.
             </p>
-            <p class="version">Version {{ version }}</p>
+            <div class="version-line">
+              <p class="version">Version {{ version }}</p>
+              @if (update.enabled) {
+                @switch (update.state()) {
+                  @case ("downloading") {
+                    <span class="update-status">Téléchargement…</span>
+                  }
+                  @case ("ready") {
+                    <button
+                      class="pill update-restart"
+                      type="button"
+                      data-sfx="confirm"
+                      (click)="update.restart()"
+                    >
+                      <app-icon name="rotate-ccw" />Redémarrer pour passer à
+                      {{
+                        update.next()
+                          ? "la v" + update.next()
+                          : "la nouvelle version"
+                      }}
+                    </button>
+                  }
+                  @case ("failed") {
+                    <span class="update-status bad">
+                      Échec du téléchargement
+                    </span>
+                  }
+                  @default {
+                    <span class="update-status ok">
+                      @if (checkedNothing()) {
+                        À jour : pas de nouvelle version
+                      } @else {
+                        À jour
+                      }
+                    </span>
+                  }
+                }
+                @if (update.state() === "idle" || update.state() === "failed") {
+                  <button
+                    class="pill update-check"
+                    type="button"
+                    [disabled]="update.checking()"
+                    (click)="checkUpdate()"
+                  >
+                    <app-icon name="download" />{{
+                      update.checking()
+                        ? "Recherche…"
+                        : "Rechercher une mise à jour"
+                    }}
+                  </button>
+                }
+              }
+            </div>
             @if (news; as release) {
               <ul class="news">
                 @for (line of release.notes; track line) {

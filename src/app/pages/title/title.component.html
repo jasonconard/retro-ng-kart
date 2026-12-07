@@ -67,6 +67,36 @@
       <app-icon name="download" /><span>Installer le jeu</span>
     </button>
   }
+  <!-- A new version: downloading (no percentage known: a bar going on and on),
+       then ready, once its offer put off ("Plus tard") -->
+  @switch (update.state()) {
+    @case ("downloading") {
+      <div class="title-update" role="status">
+        <span class="update-label long">
+          Nouvelle version en cours de téléchargement…
+        </span>
+        <span class="update-label short">Mise à jour en cours…</span>
+        <span class="update-bar" aria-hidden="true"><i></i></span>
+      </div>
+    }
+    @case ("ready") {
+      @if (update.putOff()) {
+        <button
+          class="title-update ready"
+          type="button"
+          data-sfx="confirm"
+          (click)="update.restart()"
+        >
+          <app-icon name="rotate-ccw" />
+          <span class="update-label long">
+            Nouvelle version prête — redémarrer
+          </span>
+          <span class="update-label short">Redémarrer : nouvelle version</span>
+        </button>
+      }
+    }
+  }
+
   @if (iosHelp()) {
     <div class="install-backdrop" (click)="iosHelp.set(false)">
       <div

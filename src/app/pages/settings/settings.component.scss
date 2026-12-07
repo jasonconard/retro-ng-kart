@@ -694,6 +694,42 @@ $danger: #ff6b6b;
     font-weight: 700;
   }
 
+  // The version, and where its update stands
+  .version-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+
+  .update-status {
+    color: $muted;
+    font-size: 12px;
+
+    &.ok {
+      color: $ok;
+    }
+
+    &.bad {
+      color: $bad;
+    }
+  }
+
+  .pill {
+    height: 32px;
+    font-size: 12px;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  .update-restart {
+    border-color: $accent;
+    background: $accent;
+  }
+
   // What's new in this version
   .news {
     margin: 0;

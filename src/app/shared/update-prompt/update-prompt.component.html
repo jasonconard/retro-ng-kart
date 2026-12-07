@@ -8,16 +8,17 @@
     >
       <h3 id="update-title">Mise à jour prête</h3>
       <p>
-        @if (ready()) {
-          La version <b>{{ ready() }}</b> du jeu est téléchargée (tu as la
-          {{ current }}).
+        @if (update.next()) {
+          La version <b>{{ update.next() }}</b> du jeu est téléchargée (tu as la
+          {{ update.current }}).
         } @else {
-          Une nouvelle version du jeu est téléchargée (tu as la {{ current }}).
+          Une nouvelle version du jeu est téléchargée (tu as la
+          {{ update.current }}).
         }
       </p>
       <p class="hint">
         Le jeu redémarre pour l'utiliser. Plus tard : elle sera là au prochain
-        lancement.
+        lancement, ou depuis les paramètres.
       </p>
       <div class="actions">
         <button class="later" type="button" data-sfx="back" (click)="later()">
