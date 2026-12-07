@@ -1,7 +1,22 @@
-import { MeshBasicMaterial } from "three";
+import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
-import { PropMaterials, propModel, SIGNPOST_SITE } from "./hub-props";
-import { FLOOR_PROPS, SOLID_PROPS, SOLID_VARIANTS } from "./island";
+import {
+  PropMaterials,
+  propModel,
+  PropPlacer,
+  SIGNPOST_SITE,
+} from "./hub-props";
+import {
+  FLOOR_PROPS,
+  LIFT_ZERO,
+  propSlope,
+  propVariant,
+  SLOPE_CODES,
+  SLOPE_ZERO,
+  SLOPED_PROPS,
+  SOLID_PROPS,
+  SOLID_VARIANTS,
+} from "./island";
 
 describe("hub props: the windmill's sails", () => {
   const geometry = propModel("windmill");
@@ -1748,5 +1763,57 @@ describe("hub props: the half tunnels cut in the cliffs", () => {
         expect(y * dir).toBeLessThanOrEqual(1.5);
       }
     }
+  });
+
+  it("turns real arches between its pillars, up to their crown at mid-bay", () => {
+    // (the soffit's joints: rising from the springing to the crown, ever flatter)
+    const soffit = vertices(2)
+      .filter(([x, y, z]) => x > 20 && x < 24.5 && y > 2 && z > 13 && z < 21)
+      .map(([, y, z]) => [Math.round(y * 10) / 10, Math.round(z * 10) / 10]);
+    const joints = [...new Map(soffit.map(([y, z]) => [y, z])).entries()].sort(
+      ([a], [b]) => a - b
+    );
+    expect(joints.length).toBeGreaterThanOrEqual(4);
+    const crown = Math.max(...joints.map(([, z]) => z));
+    const springing = Math.min(...joints.map(([, z]) => z));
+    expect(crown - springing).toBeGreaterThan(6);
+    // (and the heads their half arch into the first bay)
+    for (const [bit, dir] of [
+      [4, 1],
+      [16, -1],
+    ]) {
+      expect(
+        vertices(bit).some(
+          ([x, y, z]) => x > 20 && x < 24.5 && y * dir < -6 && z > 16 && z < 22
+        )
+      ).toBe(true);
+    }
+  });
+
+  it("leans with its road and sits on its smoothed profile (its hue)", () => {
+    // (a pillar on a 25 % grade along its +y, lifted 1.2 px: hue 2 + 32 × code)
+    const code = SLOPE_ZERO + 25 + SLOPE_CODES * (LIFT_ZERO + 12);
+    const hue = 2 + SLOPED_PROPS["cliffgallery"] * code;
+    expect(propSlope(hue, SLOPED_PROPS["cliffgallery"])).toEqual([0.25, 1.2]);
+    expect(propVariant(hue, SLOPED_PROPS["cliffgallery"])).toBe(2);
+    expect(propSlope(2, SLOPED_PROPS["cliffgallery"])).toEqual([0, 0]);
+    // (the signposts' hue, their site over their bits, untouched)
+    expect(propVariant(5 * SIGNPOST_SITE + 1, 0)).toBe(5 * SIGNPOST_SITE + 1);
+    const materials = new PropMaterials();
+    const mesh = materials.mesh("cliffgallery", 2);
+    expect(mesh).toBeTruthy();
+    if (!mesh) {
+      return;
+    }
+    const prop = { type: 0, x: 100, y: 200, scale: 1.5, rotation: 0, hue };
+    new PropPlacer().set(mesh, 0, prop, 50, 0, undefined);
+    const matrix = new Matrix4();
+    mesh.getMatrixAt(0, matrix);
+    const at = (y: number) => new Vector3(0, y, 0).applyMatrix4(matrix);
+    // (its centre on the ground, lifted; 10 units along +y: 15 px on, 3.75 px up)
+    expect(at(0).z).toBeCloseTo(50 - 0.5 + 1.2, 5);
+    expect(at(10).z - at(0).z).toBeCloseTo(0.25 * 15, 5);
+    expect(at(10).y - at(0).y).toBeCloseTo(15, 5);
+    materials.dispose();
   });
 });

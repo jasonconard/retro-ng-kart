@@ -26,6 +26,8 @@ import {
   IslandProp,
   IslandSite,
   NO_BIOME,
+  propSlope,
+  SLOPED_PROPS,
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
@@ -13448,6 +13450,8 @@ export class PropMaterials {
           }
       }
     const mesh = new InstancedMesh(geometry, material, capacity);
+    // (leaning with its road: its hue's slope span, PropPlacer)
+    mesh.userData["hubSlope"] = SLOPED_PROPS[type] ?? 0;
     if (DETAIL_TINTS[type] || PROP_TINTS[type] || FAUNA[type]) {
       mesh.instanceColor = new InstancedBufferAttribute(
         new Float32Array(capacity * 3).fill(1),
@@ -13572,8 +13576,14 @@ export class PropPlacer {
   private readonly quaternion = new Quaternion();
   private readonly scale = new Vector3();
   private readonly up = new Vector3(0, 0, 1);
+  private readonly shear = new Matrix4();
 
-  /** Instance `index` of `mesh`: the prop standing on the ground at height `z` */
+  /**
+   * Instance `index` of `mesh`: the prop standing on the ground at height `z`; a
+   * sloped one (SLOPED_PROPS) lifted onto its road's smoothed profile and sheared
+   * along its model's y by its grade (its height raised by y × grade), its segments
+   * following the road with no step between them
+   */
   set(
     mesh: InstancedMesh,
     index: number,
@@ -13582,10 +13592,20 @@ export class PropPlacer {
     biome: number,
     tints: PropTints | undefined
   ) {
-    this.position.set(prop.x, -prop.y, z - 0.5);
+    const [grade, lift] = propSlope(
+      prop.hue ?? 0,
+      Number(mesh.userData["hubSlope"] ?? 0)
+    );
+    this.position.set(prop.x, -prop.y, z - 0.5 + lift);
     this.quaternion.setFromAxisAngle(this.up, prop.rotation);
     this.scale.setScalar(prop.scale);
     this.matrix.compose(this.position, this.quaternion, this.scale);
+    if (grade !== 0) {
+      // (column-major: z += grade × y)
+      this.shear.identity();
+      this.shear.elements[6] = grade;
+      this.matrix.multiply(this.shear);
+    }
     mesh.setMatrixAt(index, this.matrix);
     (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[index] =
       biome;
@@ -14130,10 +14150,14 @@ const CLIFF_OUTSIDE: readonly [number, number][] = [
  *   slope;
  * - 8 (with 1): a lantern on its back wall, glowing (brighter at night);
  * - 2: a pillar of the arcade on the downhill edge, its plinth carried far down the
- *   cliff, a low wall along the bay, a half arch to each side up under the lip;
+ *   cliff, a low wall along the bay, a half arch to each side (a quarter ellipse of
+ *   voussoirs, CLIFF_ARCH) up to its crown at mid-bay, under the lip;
  * - 4, 16: a head, its opening toward +y (4) or -y (16): the rock's face round the
- *   opening, a masonry arch ring, a big pier, a glowing lantern.
- * The kart drives under it; its back wall and arcade stop it (SOLID_VARIANTS)
+ *   opening, a masonry arch ring, a big pier and its half arch into the first bay, a
+ *   glowing lantern.
+ * The kart drives under it; its back wall and arcade stop it (SOLID_VARIANTS). Every
+ * piece leans with the road and sits on its smoothed profile (island.ts
+ * SLOPED_PROPS, the grade and lift in its hue over its variant's bits)
  */
 function cliffGalleryParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => cliffVault(b));
@@ -14192,54 +14216,107 @@ function cliffLantern(b: LowPolyBuilder, y: number) {
   glowBox(b, [x, y, 10.6], 1.5, 1.5, 2, CLIFF_GLASS);
 }
 
-/** A pillar of the arcade and its two half arches (see cliffGalleryParts) */
-function cliffPillar(b: LowPolyBuilder) {
-  const { front, lip, half } = CLIFF;
+/**
+ * The arcade's arches (model units): springing at `spring` from the capitals (their
+ * face `capital` from a pillar's axis), rising `rise` to their crown at mid-bay (an
+ * elliptic arc in `steps` voussoirs a half), their ring `ring` thick, a little proud
+ * of the spandrel (`proud`) that fills up to the vault's lip
+ */
+const CLIFF_ARCH = {
+  spring: 13.2,
+  rise: 7.4,
+  ring: 1.5,
+  proud: 0.25,
+  capital: 2.3,
+  steps: 4,
+} as const;
+
+/**
+ * A half arch of the arcade, from its springing at y0 (a capital's or a pier's face)
+ * to its crown at y1 (mid-bay): its soffit, its ring of voussoirs (light and dark by
+ * turns) on both faces, the spandrel over it up to the lip
+ */
+function cliffHalfArch(b: LowPolyBuilder, y0: number, y1: number) {
+  const { front, lip } = CLIFF;
+  const { spring, rise, ring, proud, steps } = CLIFF_ARCH;
   const [inner, outer] = [front - 1.6, front + 1.6];
-  // (the low wall along the bay, its coping)
-  b.box([front, 0, -14], 2.4, half * 2, 18.6, 0, BRIDGE_STONE_DARK);
-  b.box([front, 0, 4.6], 3, half * 2, 0.8, 0, BRIDGE_STONE_LIGHT);
-  // (the pillar on its plinth, its capital)
-  b.box([front, 0, -30], 4.8, 4.8, 31, 0, BRIDGE_STONE_DARK);
-  b.box([front, 0, 1], 3.6, 3.6, 15.4, 0, BRIDGE_STONE);
-  b.box([front, 0, 16.4], 4.6, 4.6, 1.4, 0, BRIDGE_STONE_LIGHT);
-  // (the half arches, from the capital up to the middle of the bay under the lip)
-  const steps = 4;
-  for (const side of [-1, 1]) {
-    const point = (k: number): [number, number] => {
-      const t = k / steps;
-      return [
-        side * (2.3 + (half - 2.3) * t),
-        17.8 + 4 * Math.sin((t * Math.PI) / 2),
-      ];
-    };
-    for (let k = 0; k < steps; k++) {
-      const [y0, z0] = point(k);
-      const [y1, z1] = point(k + 1);
-      const color = k % 2 ? BRIDGE_STONE : BRIDGE_STONE_LIGHT;
+  const span = y1 - y0;
+  const out = Math.sign(span) * ring;
+  // (its intrados and extrados at the k-th joint: the ellipse round (y1, spring))
+  const joint = (k: number, grow: number): [number, number] => {
+    const t = (k / steps) * (Math.PI / 2);
+    return [
+      y1 - (span + grow * out) * Math.cos(t),
+      spring + (rise + grow * ring) * Math.sin(t),
+    ];
+  };
+  for (let k = 0; k < steps; k++) {
+    const [ya, za] = joint(k, 0);
+    const [yb, zb] = joint(k + 1, 0);
+    const [ea, fa] = joint(k, 1);
+    const [eb, fb] = joint(k + 1, 1);
+    // (the soffit, under the arch)
+    quad(
+      b,
+      [inner, ya, za],
+      [outer, ya, za],
+      [outer, yb, zb],
+      [inner, yb, zb],
+      BRIDGE_STONE_DARK,
+      false,
+      true
+    );
+    const voussoir = k % 2 ? BRIDGE_STONE : BRIDGE_STONE_LIGHT;
+    for (const [x, ox] of [
+      [inner, inner - proud],
+      [outer, outer + proud],
+    ]) {
       quad(
         b,
-        [inner, y0, z0],
-        [outer, y0, z0],
-        [outer, y1, z1],
-        [inner, y1, z1],
-        color,
+        [ox, ya, za],
+        [ox, yb, zb],
+        [ox, eb, fb],
+        [ox, ea, fa],
+        voussoir,
         false,
         true
       );
-      for (const x of [inner, outer]) {
-        quad(
-          b,
-          [x, y0, z0],
-          [x, y1, z1],
-          [x, y1, lip],
-          [x, y0, lip],
-          BRIDGE_STONE,
-          false,
-          true
-        );
-      }
+      // (the spandrel from the ring's back up to the lip)
+      quad(
+        b,
+        [x, ea, fa],
+        [x, eb, fb],
+        [x, eb, lip],
+        [x, ea, lip],
+        BRIDGE_STONE,
+        false,
+        true
+      );
     }
+  }
+}
+
+/** A pillar of the arcade and its two half arches (see cliffGalleryParts) */
+function cliffPillar(b: LowPolyBuilder) {
+  const { front, half } = CLIFF;
+  const { spring, capital } = CLIFF_ARCH;
+  // (the low wall along the bay, its coping)
+  b.box([front, 0, -14], 2.4, half * 2, 18.6, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 4.6], 3, half * 2, 0.8, 0, BRIDGE_STONE_LIGHT);
+  // (the pillar on its plinth, its capital under the arches' springing)
+  b.box([front, 0, -30], 4.8, 4.8, 31, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 1], 3.6, 3.6, spring - 2.4, 0, BRIDGE_STONE);
+  b.box(
+    [front, 0, spring - 1.4],
+    capital * 2,
+    capital * 2,
+    1.4,
+    0,
+    BRIDGE_STONE_LIGHT
+  );
+  // (the half arches, from the capital up to the crown at the middle of the bay)
+  for (const side of [-1, 1]) {
+    cliffHalfArch(b, side * capital, side * half);
   }
 }
 
@@ -14276,6 +14353,8 @@ function cliffHead(b: LowPolyBuilder, dir: number) {
   b.box([front, -1.5 * dir, 1], 5, 5, lip - 1, 0, BRIDGE_STONE);
   b.box([front, -1.5 * dir, lip - 1.8], 6, 6, 1.8, 0, BRIDGE_STONE_LIGHT);
   b.box([6, 1.2 * dir, lip + 1.5], 7, 1.2, 4, 0, BRIDGE_STONE_LIGHT);
+  // (the half arch from the pier's face to the crown of the first bay, inside)
+  cliffHalfArch(b, -4 * dir, -CLIFF.half * dir);
   // (the rough rock round its top)
   b.blob([-14, 2 * dir, 42], 10, 5, CLIFF_ROCK, 0.3);
   b.blob([-38, 0, 30], 8, 9, CLIFF_ROCK_DARK, 0.3);
