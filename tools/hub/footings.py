@@ -15,6 +15,11 @@ was, at the same height), eased into the slope round it over a few cells:
 
 island1_map.py's export calls lay_footings last, after every site is dressed (no
 random numbers: the rest of the island unchanged).
+
+What is left (a footprint by a road, a trail, the water or the lava, whose ground may
+not move): the models' own base carried down under the ground (hub-props.ts
+FOOTING_Z: a plinth, a foot, stilts; PLINTHS below). `floating` lists the big props
+whose feet still show (the export prints them, check_island.py counts them).
 """
 
 import math
@@ -64,6 +69,59 @@ FOOTING_VARIANTS = {
     "impossible": {1: (15, 15), 2: (17.25, 3.25), 4: (7, 7)},
     "monolith": {1: (6.5, 3)},
 }
+#: Model units: the types whose base the engine carries down under the ground
+#: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)
+PLINTH = 35
+PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
+           "crucible", "lighthouse", "fishhut", "chalet", "hoodoo", ("dojohall", 16)}
+#: Not standing on the ground (a gate's lintel on its two pillars)
+AIRBORNE = {"ruinlintel"}
+#: The points sampled across a footprint, along each side
+SAMPLES = 17
+
+
+def facet_heights(h, x, y, cell):
+    """The ground's height (px) at points (x, y px arrays), on the facets the engine
+    draws (island.ts facetAt: each cell cut along its diagonal)"""
+    rows, cols = h.shape
+    gx, gy = np.asarray(x, float) / cell, np.asarray(y, float) / cell
+    i = np.clip(np.floor(gx).astype(int), 0, cols - 2)
+    j = np.clip(np.floor(gy).astype(int), 0, rows - 2)
+    fx, fy = gx - i, gy - j
+    z00, z10, z11, z01 = h[j, i], h[j, i + 1], h[j + 1, i + 1], h[j + 1, i]
+    return np.where(fx >= fy, z00 + fx * (z10 - z00) + fy * (z11 - z10),
+                    z00 + fy * (z01 - z00) + fx * (z11 - z01))
+
+
+def floating(h, props, prop_types, cell, footprints, scale_k):
+    """The big solid props whose feet still show: (dip px beyond their base, type, hue,
+    x, y), the deepest first. A prop stands at the ground's height at its centre; its
+    dip: how far the ground under its footprint falls below that, less what its base
+    reaches down (PLINTHS)"""
+    shapes = {**footprints, **FOOTINGS}
+    u = np.linspace(-1, 1, SAMPLES)
+    U, V = [a.ravel() for a in np.meshgrid(u, u)]
+    out = []
+    for p in props:
+        kind = prop_types[p[0]]
+        hue = p[5] if len(p) > 5 else 0
+        half = FOOTING_VARIANTS[kind].get(hue) if kind in FOOTING_VARIANTS else \
+            shapes.get(kind)
+        if half is None or kind in AIRBORNE:
+            continue
+        k = scale_k * p[3] / 100
+        r = math.radians(p[4])
+        lx, ly = U * half[0] * k, V * half[1] * k
+        # (model x, y turned, y up: map y down)
+        xs = p[1] + math.cos(r) * lx - math.sin(r) * ly
+        ys = p[2] - (math.sin(r) * lx + math.cos(r) * ly)
+        level = float(facet_heights(h, [p[1]], [p[2]], cell)[0])
+        base = PLINTH * k if kind in PLINTHS or (kind, hue) in PLINTHS else 0.0
+        dip = level - float(facet_heights(h, xs, ys, cell).min()) - base
+        if dip > TOLERANCE:
+            out.append((dip, kind, hue, p[1], p[2]))
+    out.sort(key=lambda t: -t[0])
+    return out
 
 
 def lay_footings(fin, props, prop_types, cell, trails, footprint, footprints,
@@ -133,4 +191,8 @@ def lay_footings(fin, props, prop_types, cell, trails, footprint, footprints,
     print("footings: %d of %d big props levelled (worst dip %.0f px, %d on a cliff "
           "left), %s" % (sum(counts.values()), len(todo), worst, cliffs,
                          ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    left = floating(h, props, prop_types, cell, footprints, scale_k)
+    print("footings: %d big props still floating%s" % (len(left), "".join(
+        "\n  %s/%d (%d, %d) %.0f px" % (kind, hue, x, y, dip)
+        for dip, kind, hue, x, y in left)))
     return counts

@@ -172,6 +172,14 @@ const THATCH_DARK = "#7a5a30";
 const BARN_RED = "#b03a2e";
 const TRIM = "#f4f1ea";
 const STONE_GREY = "#9a958a";
+/**
+ * Model units: the big solids still standing on a slope by a road, the water or the
+ * lava (where the ground may not be levelled, tools/hub/footings.py) have their base
+ * (a plinth, a foot, stilts) carried down this far, hidden under flat ground, so their
+ * downhill side never floats (no extra triangle: their base's walls only longer;
+ * footings.py PLINTHS lists them)
+ */
+const FOOTING_Z = -35;
 const SAIL = "#efe6d0";
 /** The bridges' stone, concrete and curbs */
 const BRIDGE_STONE = "#a49c8e";
@@ -1071,10 +1079,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.prism([-9.5, 0, 2.3], [-1, 0, 2.3], 2.7, 2.7, 8, RUIN, RUIN_LIGHT);
     b.prism([0.4, 0.6, 2.2], [6.5, 1.3, 2.3], 2.6, 2.6, 8, RUIN, RUIN_LIGHT);
     b.box([9.5, 1.8, -1], 7, 7, 4, 0.35, RUIN_LIGHT);
+    b.box([-0.5, 0.6, FOOTING_Z], 19, 4, -0.2 - FOOTING_Z, 0, RUIN_DARK);
+    b.box([9.5, 1.8, FOOTING_Z], 7, 7, -1 - FOOTING_Z, 0, RUIN_LIGHT);
   },
   /** A wall's stretch: its base course, the courses above it worn down (32 long) */
   ruinwall: (b) => {
-    b.box([0, 0, -3], 32, 5, 9, 0, RUIN_DARK);
+    b.box([0, 0, FOOTING_Z], 32, 5, 6 - FOOTING_Z, 0, RUIN_DARK);
     for (const [x, w, h, color] of [
       [-11, 10, 7, RUIN],
       [-1.5, 9, 4, RUIN_LIGHT],
@@ -1699,7 +1709,7 @@ function watchtower(b: LowPolyBuilder) {
     [1, 1],
     [-1, 1],
   ]) {
-    b.box([x * 6, y * 6, 0], 2.6, 2.6, 1.2, 0, FOOT_STONE);
+    b.box([x * 6, y * 6, FOOTING_Z], 2.6, 2.6, 1.2 - FOOTING_Z, 0, FOOT_STONE);
     b.prism(
       [x * 6, y * 6, 0],
       [x * 4.8, y * 4.8, deck],
@@ -1896,7 +1906,7 @@ const SLAG_DARK = "#2e2a2e";
  */
 function forge(b: LowPolyBuilder) {
   const [hx, hy, wall] = [30, 18, 20];
-  b.box([0, 0, 0], 68, 46, 1.5, 0, FORGE_STONE);
+  b.box([0, 0, FOOTING_Z], 68, 46, 1.5 - FOOTING_Z, 0, FORGE_STONE);
   b.box([0, 0, 0], hx * 2, hy * 2, wall, 0, FORGE_BRICK);
   band(b, hx, hy, 0, 3, FORGE_BRICK_DARK);
   band(b, hx, hy, wall - 1.6, wall, FORGE_BRICK_DARK);
@@ -2000,7 +2010,7 @@ function forge(b: LowPolyBuilder) {
  * trunnions
  */
 function crucible(b: LowPolyBuilder) {
-  drum(b, 0, 0, 0, 3, 9.6, 9.4, 10, FORGE_BRICK_DARK);
+  drum(b, 0, 0, FOOTING_Z, 3, 9.6, 9.4, 10, FORGE_BRICK_DARK);
   drum(b, 0, 0, 3, 13, 7.6, 9.2, 12, FORGE_IRON);
   drum(b, 0, 0, 6.5, 7.6, 8.6, 8.8, 12, FORGE_ROOF);
   drum(b, 0, 0, 13, 14.2, 9.7, 9.7, 12, FORGE_ROOF);
@@ -2750,7 +2760,7 @@ function tent(b: LowPolyBuilder) {
  * beam: SPINNING), a red cap
  */
 function lighthouse(b: LowPolyBuilder) {
-  column(b, -3, 3, 9.5, 9, 8, STONE_GREY);
+  column(b, FOOTING_Z, 3, 9.5, 9, 8, STONE_GREY);
   const [z0, z1, r0, r1] = [3, 46, 7.6, 5.4];
   const radius = (z: number) => r0 + ((r1 - r0) * (z - z0)) / (z1 - z0);
   const bands = 6;
@@ -2840,7 +2850,7 @@ function rowboat(b: LowPolyBuilder, x: number, y: number, color: string) {
 function fishhut(b: LowPolyBuilder) {
   for (const x of [-8, 0, 8]) {
     for (const y of [-7, 1, 8.5]) {
-      b.prism([x, y, -4], [x, y, 5], 0.6, 0.6, 4, WOOD_DARK);
+      b.prism([x, y, FOOTING_Z], [x, y, 5], 0.6, 0.6, 4, WOOD_DARK);
     }
   }
   b.box([0, 0.5, 5], 18, 18, 1.2, 0, WOOD);
@@ -3018,6 +3028,8 @@ function hoodoo(b: LowPolyBuilder) {
     [19, 25, 5.8, 3.8, 1.1],
     [25, 28, 3.8, 3.2, 1.3],
   ];
+  // (its foot carried down under the ground, FOOTING_Z)
+  b.prism([0, 0, FOOTING_Z], [0, 0, -2], 9, 9, 7, CANYON_STRATA[0]);
   layers.forEach(([z0, z1, r0, r1, lean], k) => {
     const next = layers[k + 1]?.[4] ?? lean;
     b.prism(
@@ -3217,7 +3229,7 @@ function petrifiedLog(b: LowPolyBuilder, a: Vec, c: Vec, radius: number) {
  */
 function chalet(b: LowPolyBuilder) {
   const [hx, hy] = [10.5, 8.5];
-  b.box([0, 0, -3], 22, 18, 5, 0, STONE_GREY);
+  b.box([0, 0, FOOTING_Z], 22, 18, 2 - FOOTING_Z, 0, STONE_GREY);
   ends(
     b,
     [
@@ -3839,13 +3851,15 @@ function dojoHallParts(b: LowPolyBuilder, part: PropPart) {
       DOJO_PROPS["dojo-hall"](b, [0, 0, 0], 1, front, model)
     );
   }
-  part(16, 1, 0, () =>
+  part(16, 1, 0, () => {
+    // (its stone base carried down under the ground, FOOTING_Z)
+    b.box([0, 0, FOOTING_Z], 40, 40, -1 - FOOTING_Z, 0, WALL_STONE_DARK);
     DOJO_PROPS["dojo-pagoda"](b, [0, 0, 0], 1, front, {
       type: "dojo-pagoda",
       x: 0,
       y: 0,
-    })
-  );
+    });
+  });
   part(32, 1, 0, () =>
     DOJO_PROPS["dojo-torii"](b, [0, 0, 0], 1, 0, {
       type: "dojo-torii",
@@ -4867,7 +4881,7 @@ function house(
   }
 ) {
   const [hx, hy, eave, top] = [15, 12, 13, 24];
-  b.box([0, 0, -3], hx * 2, hy * 2, eave + 3, 0, colors.walls);
+  b.box([0, 0, FOOTING_Z], hx * 2, hy * 2, eave - FOOTING_Z, 0, colors.walls);
   // The roof, a little over the walls; its gables, its ridge; a chimney
   const ey = 13.6;
   const ez = eave - 0.8;
