@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.6",
+    date: "2026-12-07",
+    notes: [
+      "L'île : un carnet garde la trace des lieux marquants et des animaux que l'on croise, avec leur fiche et leur place sur la carte.",
+      "L'île : la carte se zoome et se déplace, montre les circuits, les lieux et les villes, et l'on peut masquer chaque type.",
+      "L'île : sur la carte, on choisit un endroit puis on s'y téléporte avec un bouton, et les coordonnées s'affichent.",
+      "Le jeu se met en pause tout seul, musique et sons compris, quand on change d'application ou d'onglet.",
+      "En course, la pause coupe aussi la musique.",
+    ],
+  },
+  {
     version: "0.1.5",
     date: "2026-12-07",
     notes: [
