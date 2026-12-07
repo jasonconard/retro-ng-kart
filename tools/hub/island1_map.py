@@ -1968,25 +1968,26 @@ def shore_map(fin):
 
 def farm_decals(fin, out_dir):
     """The farms' fields painted on the ground (farms.py): their images written, their
-    decal entries"""
+    decal entries (`bare`: no wild grass; `soft`: flat paint, the facets' light
+    softened under it, hub-decals.ts)"""
     out = []
     for k, (img, x, y, size) in enumerate(fin.get("farm_decals", [])):
         name = "fields-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": FIELD_FADE,
-                    "bare": True})
+                    "bare": True, "soft": True})
     # (the village's paths and vegetable patches, gardens.py)
     for k, (img, x, y, size) in enumerate(fin.get("garden_decals", [])):
         name = "paths-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": GARDEN_FADE,
-                    "bare": True})
+                    "bare": True, "soft": True})
     # (the city's streets, city_streets.py)
     for k, (img, x, y, size) in enumerate(fin.get("street_decals", [])):
         name = "streets-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": STREET_FADE,
-                    "bare": True})
+                    "bare": True, "soft": True})
     return out
 
 
