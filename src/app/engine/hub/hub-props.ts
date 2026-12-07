@@ -171,6 +171,12 @@ const BRIDGE_STONE_LIGHT = "#c4bba9";
 const BRIDGE_STONE_DARK = "#7b7468";
 const BRIDGE_CURB = "#bdb6aa";
 const BRIDGE_PIER = "#a9a297";
+/** The mountain roads' retaining walls, avalanche galleries and their backfill */
+const WALL_STONE = "#8f897e";
+const WALL_STONE_DARK = "#6f6a61";
+const GALLERY_CONCRETE = "#bdb8ae";
+const GALLERY_SHADE = "#8f8b83";
+const SCREE = "#7d776d";
 /** The glowing mushrooms: their stems (dark, lit), their glowing parts (tinted) */
 const GLOW_STEM = "#3e5257";
 const GLOW_STEM_DARK = "#2c3b40";
@@ -1412,6 +1418,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   hedge: (b) => hedge(b),
   /** A swing, a bench, a clothesline or a fruit tree: PARTS, its variants */
   gardenprop: () => undefined,
+  // ---- The mountain roads (mountain_roads.py): along y (the road), stretched to fit
+  // by their scale ----
+  /** A wall's section (20 long): its footing (the parapet or the retaining wall on
+   * it: PARTS, its variants) */
+  parapet: (b) => b.box([0, 0, -7], 3, 20, 7, 0, WALL_STONE_DARK),
+  /** An avalanche gallery's segment (24 long, 44 across): see gallery() */
+  gallery: (b) => gallery(b),
 };
 
 /**
@@ -2165,6 +2178,91 @@ function chalet(b: LowPolyBuilder) {
   b.box([-5, -3.5, 31], 3.6, 3.6, 0.8, 0, SLATE_DARK);
   b.box([hx + 1.2, -3, -1], 2, 9, 5.5, 0, WOOD_CUT);
   b.box([hx + 1.3, -3, 4.5], 2.4, 9.6, 0.5, 0, WOOD_DARK);
+}
+
+/**
+ * A mountain road's wall (along y, 20 long): a low stone parapet, its coping and a
+ * white bollard capped in red at its end (bit 1 off: the downhill edge), or a tall
+ * retaining wall of grey stone, its courses, weep holes and coping, no bollard (on:
+ * the uphill edge, the road cut into the slope)
+ */
+function parapetParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 0, 0, () => {
+    b.box([0, 0, 0], 2.2, 20, 3.4, 0, BRIDGE_STONE);
+    for (const [y, l] of [
+      [-5.5, 5],
+      [3, 6],
+    ]) {
+      b.box([0, y, 0.6], 2.35, l, 1.4, 0, BRIDGE_STONE_DARK);
+    }
+    b.box([0, 0, 3.4], 2.9, 20, 0.8, 0, BRIDGE_STONE_LIGHT);
+    b.box([0, -8.4, 0], 3, 3, 5.4, 0, TRIM);
+    b.box([0, -8.4, 5.4], 3.2, 3.2, 1.2, 0, LIGHTHOUSE_RED);
+  });
+  part(1, 1, 0, () => {
+    b.box([0, 0, 0], 3, 20, 7, 0, WALL_STONE);
+    b.box([0, 0, 3.4], 3.1, 20, 0.35, 0, WALL_STONE_DARK);
+    for (const y of [-5, 5]) {
+      b.box([0, y, 1.2], 3.2, 0.9, 0.9, 0, SLATE_DARK);
+    }
+    b.box([0, 0, 7], 2.5, 20, 1.8, 0, WALL_STONE);
+    b.box([0, 0, 8.8], 3, 20, 0.8, 0, BRIDGE_STONE_LIGHT);
+  });
+}
+
+/**
+ * An avalanche gallery's segment along y (24 long; the segments laid end to end): a
+ * concrete roof over the road on its back wall (-x: against the slope) and on two
+ * pillars standing on a low wall (+x: the downhill side), cross beams under it, snow
+ * sliding off its top, scree heaped behind its back wall. The kart drives under it
+ * (the roof 19.5 up); its walls stop it (SOLID_PROPS)
+ */
+function gallery(b: LowPolyBuilder) {
+  const half = 12;
+  const [back, front] = [-22.2, 22.2];
+  // The back wall, its inner face banded
+  b.box([back, 0, -6], 3, half * 2, 25.5, 0, GALLERY_CONCRETE);
+  b.box([back + 1.55, 0, 6], 0.1, half * 2, 0.6, 0, GALLERY_SHADE);
+  // The downhill side: its low wall, two pillars, the beam on them
+  b.box([front, 0, -8], 2.4, half * 2, 11, 0, GALLERY_CONCRETE);
+  for (const y of [-6, 6]) {
+    b.box([front + 0.2, y, 0], 3, 3, 18, 0, GALLERY_CONCRETE);
+    b.box([0, y, 17.6], front - back, 1.6, 1.9, 0, GALLERY_SHADE);
+  }
+  b.box([front + 0.2, 0, 17.5], 3.4, half * 2, 2, 0, GALLERY_SHADE);
+  // The roof slab, the snow on it (sloping down to the valley), the scree behind
+  b.box([0.5, 0, 19.5], 50, half * 2, 3, 0, GALLERY_CONCRETE);
+  const top = 22.5;
+  quad(
+    b,
+    [-24.5, -half, top + 3.6],
+    [-24.5, half, top + 3.6],
+    [25.5, half, top + 0.2],
+    [25.5, -half, top + 0.2],
+    SNOW,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-24.5, half, top + 3.6],
+    [-24.5, -half, top + 3.6],
+    [-34, -half, 6],
+    [-34, half, 6],
+    SCREE,
+    false,
+    true
+  );
+  for (const y of [-half, half]) {
+    b.tri(
+      [-24.5, y, top + 3.6],
+      [25.5, y, top + 0.2],
+      [-24.5, y, top],
+      SNOW,
+      true
+    );
+    b.tri([-24.5, y, top + 3.6], [-24.5, y, 6], [-34, y, 6], SCREE, true);
+  }
 }
 
 /**
@@ -3370,6 +3468,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   chalet: chaletParts,
   cablestation: cableStationParts,
   gardenprop: gardenPropParts,
+  parapet: parapetParts,
 };
 
 /**

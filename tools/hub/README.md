@@ -416,6 +416,30 @@ elsewhere. Their parapets stop the kart (`SOLID_PROPS`: two thin footprints at Â
 model units). Laid after every other prop (their placements unchanged). 9 bridges on
 island 1 (3 stone, 5 wood, 1 deck: the forest's lake).
 
+## Mountain roads (`mountain_roads.py`)
+
+`export` calls `lay_mountain_roads` right after the bridges (the other props unchanged,
+its own random numbers: SEED + 2015). It walks each road in 30 px sections and compares
+the road's height with the ground 2 to 3 cells beyond each edge (already eased toward
+the road by its shoulder: the thresholds are a fraction of the real slope): more than
+14 px below, a `parapet` (hue 0: a low stone wall, its white bollard capped in red) on
+that edge, 2.05 cells from the centreline; more than 18 px above, a retaining wall
+(the same type, hue 1 through `PARTS`: taller, no bollard). Runs shorter than 3
+sections are dropped, one-section gaps filled; the outer edge of a hairpin (the
+heading turning by more than 115 degrees over 260 px) gets a parapet whatever the
+slope. Walls keep off the water, lava, bridges, circuits, race sites (320 px), the
+junctions (another road nearest the edge) and the solid props already placed. Each
+section is stretched along the road (its scale: the edge's own length in bends).
+
+Avalanche galleries (`gallery`, 36 px segments, centred on the road): at most 3, on
+the most exposed 180 px stretches in the snow or rock above 380 px (the ground rising
+on one side, falling away on the other), 290 px apart at least; the pillars (model +x)
+on the downhill side, the back wall against the slope, the roof 29 px up (the kart
+drives under it). Both walls are solid (`SOLID_PROPS`: two thin footprints at Â±22.2
+model units); no wall section under a gallery. Island 1: 65 wall sections, 3
+galleries (15 segments) on the road up to Frost Peak, around (17786, 5193),
+(18700, 5463) and (18960, 5614).
+
 ## Circuits laid into the island (`circuits.py`)
 
 `island1_map.py --export` stamps every circuit of `CIRCUITS` into the grid after

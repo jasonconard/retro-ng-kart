@@ -299,6 +299,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the gardens' hedges; their props' posts and trunks)
   hedge: [8, 1.8],
   gardenprop: 1.5,
+  // (the mountain roads' walls; the avalanche galleries' back wall and downhill side,
+  // the road between them)
+  parapet: [1.5, 10],
+  gallery: [1.6, 12, 22.2],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
