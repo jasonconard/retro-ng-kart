@@ -648,7 +648,8 @@ def paint(t, models, lamps, signs):
     image = image * tilt[..., None]
 
     # ---- The night: ambient, the lamps' pools, the neon's glow ----
-    light = np.zeros((SIZE, SIZE, 3)) + np.array((0.34, 0.36, 0.5))
+    ambient = np.array((0.34, 0.36, 0.5))
+    light = np.zeros((SIZE, SIZE, 3)) + ambient
     for x, y, rot, color in lamps:
         # (the head hangs 5 px in front of the post)
         a = math.radians(rot)
@@ -690,8 +691,31 @@ def paint(t, models, lamps, signs):
         for x, y, r in circles:
             sd.ellipse((x - r + 1, y - r + 1, x + r + 2, y + r + 2), fill=140)
     shadow = ndimage.uniform_filter(np.array(sh, float) / 255, 3)
-    image = image * light * shadow[..., None]
+    # (the light painted in, and the lamps' and the neon's alone, for the hub:
+    # baked_light, night_light)
+    t["light"] = light * shadow[..., None]
+    t["lamps"] = light - ambient
+    image = image * t["light"]
     return np.clip(np.round(image), 0, 255).astype(np.uint8)
+
+
+def baked_light(t):
+    """The night's light painted into the map (RGB: the ambient, the lamps' pools, the
+    neon's glow, the props' shadows; the hub's decal takes it out and lights it by the
+    hour: tools/hub/circuits.py), the decor drawn again from its seed as main() does"""
+    rng.seed(42)
+    props, lamps = decor()
+    _, signs = edge_decor(t["heights"])
+    paint(t, props, lamps, signs)
+    return t["light"]
+
+
+def night_light(t):
+    """The lamps' pools and the neon's glow alone (RGB, the ambient taken off: the
+    hub's glow map at night, tools/hub/circuits.py), after baked_light"""
+    if "lamps" not in t:
+        baked_light(t)
+    return t["lamps"]
 
 
 # ---- Background: the night sky, the city's skyline ----

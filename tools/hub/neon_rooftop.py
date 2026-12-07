@@ -1,6 +1,6 @@
 """
-Toit Néon (« Toit-terrasse · Néons », an arena not laid into the island: a car park on
-a city rooftop at night, src/app/engine/world/props/rooftop.ts: concrete parapets lined
+Toit Néon (« Toit-terrasse · Néons », an arena laid into the island east of here,
+raised on its building: circuits.py `roof`; a car park on a city rooftop at night, src/app/engine/world/props/rooftop.ts: concrete parapets lined
 with pink and cyan neon tubes, parked cars, AC units and vents, lamp posts, a stairwell
 and its EXIT sign, a water tower, antennas, neon signs, the city's skyscrapers round
 it) dressed at its site so it reads as its arena on arriving: on the north-east edge

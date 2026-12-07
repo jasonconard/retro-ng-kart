@@ -31,8 +31,8 @@ from arches import clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
-from circuits import (CIRCUITS, decal_image, square_cells, start_px, stamp_circuits,
-                      track_px)
+from circuits import (CIRCUITS, decal_image, night_glow, square_cells, start_px,
+                      stamp_circuits, track_px)
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
 from coast_sites import place_coast_sites
@@ -195,7 +195,8 @@ SITES = [
     ("city", "Retro City", 0.13, 0.58),
     ("harbour", "Neon Harbour", 0.115, 0.53),
     ("urban-tour", "Visite Urbaine", 0.16, 0.66),
-    ("rooftop-arena", "Toit Néon", 0.15, 0.51),
+    # (on its arena's start: the arena is laid into the island, circuits.py)
+    ("rooftop-arena", "Toit Néon", None, None),
     # (on its circuit's start: the circuit is laid into the island, circuits.py)
     ("tina", "Circuit Tina", None, None),
     ("gala", "Soirée de Gala", 0.31, 0.75),
@@ -313,6 +314,12 @@ ILLUSIONS_GARDEN = (0.62, 0.85)
 ILLUSIONS_MIRRORS = (18186 / (W * CELL), 17508 / (H * CELL))
 ILLUSIONS_STAIR = (18800 / (W * CELL), 17700 / (H * CELL))
 ILLUSIONS_TRACK = (19260 / (W * CELL), 18050 / (H * CELL))
+# The road leaving Retro City for the sakura hills on the city's north-east edge (Toit
+# Néon's site before its arena was laid into the island east of it, raised on its
+# building: its neon block still dressed there round the arch it had on the road,
+# neon_rooftop.py); its spur road from the road there (SITES_ON_ROAD: its arch's point)
+# east up a ramp onto the deck to its start (the spur laid after SITES_ON_ROAD)
+ROOFTOP_CORNER = (0.15, 0.51)
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
@@ -321,12 +328,13 @@ ILLUSIONS_TRACK = (19260 / (W * CELL), 18050 / (H * CELL))
 FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
                 "tina": TINA_JUNCTION, "frost-peak": FROST_PASS,
                 "ninja-maze": NINJA_JUNCTION, "lava-works": LAVA_VALLEY,
-                "valhalla": VALHALLA_CORNER, "illusions": ILLUSIONS_GARDEN}
+                "valhalla": VALHALLA_CORNER, "illusions": ILLUSIONS_GARDEN,
+                "rooftop-arena": ROOFTOP_CORNER}
 # The sites moved onto their circuit whose former place is still the site for the
 # plateaus, the mountain's hamlets and refuges, the coast's and desert's sites, the
 # parapets and the half tunnels (in its turn among the sites: they all stay as they
 # were round it); no plateau at their start (a tilted circuit's own slope there)
-KEPT_PLACES = ("frost-peak", "lava-works", "valhalla", "illusions")
+KEPT_PLACES = ("frost-peak", "lava-works", "valhalla", "illusions", "rooftop-arena")
 #: Cells either side of a road kept where a circuit's ring is eased (`keep_roads`)
 KEPT_BANKS = 3
 
@@ -345,7 +353,7 @@ UNFLATTENED = {"ninja-maze"}
 ROADS = [
     # The west loop: the city, the harbour, the plains
     ["village", (0.30, 0.57), TINA_JUNCTION, (0.20, 0.60), "city", "harbour"],
-    ["city", "rooftop-arena", (0.17, 0.45), (0.17, 0.36), DOJO_JUNCTION],
+    ["city", ROOFTOP_CORNER, (0.17, 0.45), (0.17, 0.36), DOJO_JUNCTION],
     ["city", "urban-tour", (0.19, 0.72), "robot-factory"],
     [TINA_JUNCTION, (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
     [DOJO_JUNCTION, NINJA_JUNCTION, (0.30, 0.14), VALHALLA_CORNER],
@@ -399,8 +407,10 @@ ROADS += [
 # over the whole desert and coast, from the free cells: a square or a road there before
 # them would move them all), and the roads at the end of ROADS laid with them (their
 # spur roads: no smoothed band in the relief, no profile in finalize; lay_late_roads)
-LATE_CIRCUITS = ("illusions",)
-LATE_ROADS = 1
+# (Toit Néon's too: the city's buildings are placed over the whole city; its spur road
+# appended after SITES_ON_ROAD, below)
+LATE_CIRCUITS = ("illusions", "rooftop-arena")
+LATE_ROADS = 2
 
 # ---------------------------------------------------------------------------
 # Noise (computed once, from SEED)
@@ -554,8 +564,12 @@ def _sites_on_road():
     roads = road_polylines()
     out = {}
     for sid in ON_THEIR_ROAD:
-        site = np.array(cell(next((x, y) for s, _, x, y in SITES if s == sid))) * CELL
-        k = next(k for k, road in enumerate(ROADS) if sid in road)
+        # (a site moved onto its circuit: at its former place, its arch's point kept for
+        # its dressing, site_arch, and its spur road)
+        former = FORMER_SITES.get(sid)
+        site = np.array(cell(former or next((x, y) for s, _, x, y in SITES
+                                            if s == sid))) * CELL
+        k = next(k for k, road in enumerate(ROADS) if (former or sid) in road)
         pts = np.array([cell(p) for p in roads[k]]) * CELL
         a, b = pts[:-1], pts[1:]
         ab = b - a
@@ -568,6 +582,10 @@ def _sites_on_road():
 
 
 SITES_ON_ROAD = _sites_on_road()
+# (to Toit Néon's deck, from where its arch stood on the road up the ramp to its start;
+# last, as Cratère's: laid late, LATE_ROADS)
+ROADS.append([SITES_ON_ROAD["rooftop-arena"],
+              next((x, y) for s, _, x, y in SITES if s == "rooftop-arena")])
 
 
 def dune_profile(phase):
@@ -2318,8 +2336,10 @@ def export(data, out_dir, holes=()):
     # The late roads and circuits (LATE_CIRCUITS: after the props, whose places are
     # drawn in turn over the whole desert; the props on their ground removed)
     late_road = lay_late_roads(fin, data["roads"][len(data["roads"]) - LATE_ROADS:])
+    # (Toit Néon's spur road's last stretch a ramp up onto its deck)
     late_props, late_roads, late_halves, late_mask = stamp_circuits(
-        fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS)
+        fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS,
+        {"rooftop-arena": resample_px(data["roads"][-1], 16)})
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
@@ -2453,6 +2473,11 @@ def export(data, out_dir, holes=()):
     # behind: a box of its own on the glow map, below the others; the map made now)
     fin["glow_layers"].append(tower_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
                                           GLOW_EXPOSURE, GLOW_MAX))
+    # (its arena's lamps and neon lighting its deck at night: a box of its own, below
+    # the others)
+    fin["glow_layers"].append(night_glow(
+        next(c for c in CIRCUITS if c["id"] == "rooftop-arena"), CELL, GLOW_EXPOSURE,
+        GLOW_MAX))
     # (Valhalla's braziers lighting the ground round them at night: a box of its own,
     # below the others)
     fin["glow_layers"].append(brazier_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
@@ -2565,7 +2590,9 @@ def export(data, out_dir, holes=()):
     for sid, label, x, y in SITES:
         kind = "arena" if sid.endswith("-arena") else \
             "village" if sid == "village" else "race"
-        cx, cy = cell(SITES_ON_ROAD.get(sid, (x, y)))
+        # (a site moved onto its circuit: its start, its arch's point on the road kept
+        # for its dressing only)
+        cx, cy = cell((x, y) if sid in FORMER_SITES else SITES_ON_ROAD.get(sid, (x, y)))
         sites.append({"id": sid, "name": label, "kind": kind,
                       "x": int(round(cx * CELL)), "y": int(round(cy * CELL)),
                       "h": round(float(fin["h"][int(round(cy)), int(round(cx))]), 1),
