@@ -13,6 +13,8 @@ import {
   HubFeatures,
   HubFeaturesHost,
   nextLive,
+  unpackWalls,
+  wallAt,
 } from "./hub-features";
 
 /** A slope going down along +x: 0.2 per map pixel */
@@ -178,6 +180,46 @@ describe("hub features: the circuits' traps and belts on the island", () => {
     features.tick(17, player);
     expect(player.y).toBe(y);
     features.dispose();
+  });
+
+  it("walls a circuit's steep banks as in its race, only while it is live", () => {
+    // (2 px cells from (1000, 1000): row 0 cells 3..4 walled, row 1 open, row 2 from
+    // cell 0 to the row's end)
+    const walls = {
+      x: 1000,
+      y: 1000,
+      cell: 2,
+      cols: 6,
+      rows: [[3, 2], [], [0, 6]],
+    };
+    const mask = unpackWalls(walls);
+    expect([...mask.cells]).toEqual([
+      0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1,
+    ]);
+    expect(wallAt(mask, 1006.5, 1001)).toBe(true);
+    expect(wallAt(mask, 1005.9, 1001)).toBe(false);
+    expect(wallAt(mask, 1006.5, 1003)).toBe(false);
+    expect(wallAt(mask, 1011.9, 1005)).toBe(true);
+    // (out of the mask: open)
+    expect(wallAt(mask, 999, 1005)).toBe(false);
+    expect(wallAt(mask, 1012, 1005)).toBe(false);
+    expect(wallAt(mask, 1006, 1006)).toBe(false);
+    const features = new HubFeatures(
+      new Scene(),
+      [{ ...circuit(), traps: [], conveyors: [], walls }],
+      host(),
+      600
+    );
+    const player = kart(3000, 3000);
+    // (far: not live, nothing walled)
+    features.tick(0, player);
+    expect(features.blocks(player, 1007, 1001)).toBe(false);
+    player.x = player.y = 1100;
+    features.tick(17, player);
+    expect(features.blocks(player, 1007, 1001)).toBe(true);
+    expect(features.blocks(player, 1007, 1003)).toBe(false);
+    features.dispose();
+    expect(features.blocks(player, 1007, 1001)).toBe(false);
   });
 });
 

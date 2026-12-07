@@ -194,9 +194,17 @@ def features(circuits=CIRCUITS):
     return [f for f in (circuit_features(spec) for spec in circuits) if f]
 
 
-def write_features(out_dir, circuits=CIRCUITS):
-    """features.json in the island's folder"""
+def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()):
+    """features.json in the island's folder; with the island's heights as laid (its
+    points, `cell` px apart) and its own roads ([(points px, half px)]), Frost Peak's
+    banks too steep to drive (`walls`: its race's walls, frost_run.py run_walls)"""
     groups = features(circuits)
+    if heights is not None:
+        from frost_run import encode_walls, run_walls
+        for spec in circuits:
+            group = next((g for g in groups if g["id"] == spec["id"]), None)
+            if spec.get("run") and group is not None:
+                group["walls"] = encode_walls(spec, run_walls(spec, heights, cell, roads))
     with open(os.path.join(out_dir, "features.json"), "w", encoding="utf-8") as f:
         json.dump({"format": FORMAT, "circuits": groups}, f, ensure_ascii=False,
                   separators=(",", ":"))
@@ -253,7 +261,50 @@ def check(base, water, cell, heights=None, props=None, prop_types=None):
             count += 1
             problems += _check_zone(group, zone, water, cell, heights, props,
                                     prop_types)
+        if "walls" in group:
+            problems += _check_walls(group, items)
     return "%d (%d circuits)" % (count, len(data.get("circuits", []))), problems
+
+
+def walls_mask(walls):
+    """features.json's walls unpacked (bool rows x cols; hub-features.ts unpackWalls)"""
+    import numpy as np
+    out = np.zeros((len(walls["rows"]), walls["cols"]), bool)
+    for j, runs in enumerate(walls["rows"]):
+        at = 0
+        for k, run in enumerate(runs):
+            if k % 2:
+                out[j, at:at + run] = True
+            at += run
+    return out
+
+
+def _check_walls(group, items):
+    """A circuit's walled banks' problems: their mask in its square, its start, traps
+    and belts clear of them"""
+    walls = group["walls"]
+    x0, y0, x1, y1 = group["box"]
+    mask = walls_mask(walls)
+    size = walls["cell"] * max(mask.shape)
+    problems = []
+    if walls["x"] < x0 or walls["y"] < y0 or walls["x"] + size > x1 or \
+            walls["y"] + size > y1:
+        problems.append("%s walls: out of its square" % group["id"])
+    if any(sum(r) > walls["cols"] for r in walls["rows"]):
+        problems.append("%s walls: a row longer than its columns" % group["id"])
+    spec = next((c for c in CIRCUITS if c["id"] == group["id"]), None)
+    pts = [p for item in items for p in _points(item)]
+    if spec:
+        pts.append(start_px(spec))
+    for x, y in pts:
+        i = int((x - walls["x"]) // walls["cell"])
+        j = int((y - walls["y"]) // walls["cell"])
+        if 0 <= j < mask.shape[0] and 0 <= i < mask.shape[1] and mask[j, i]:
+            problems.append("%s walls: on its start or a feature at (%.0f, %.0f)" % (
+                group["id"], x, y))
+    print("features: %s walls %d cells of %d px" % (group["id"], mask.sum(),
+                                                     walls["cell"]))
+    return problems
 
 
 def _check_zone(group, zone, water, cell, heights, props, prop_types):

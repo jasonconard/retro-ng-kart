@@ -2943,8 +2943,11 @@ def export(data, out_dir, holes=()):
     }
     with open(os.path.join(out_dir, "island.json"), "w", encoding="utf-8") as f:
         json.dump(island, f, ensure_ascii=False, separators=(",", ":"))
-    # (the laid circuits' traps and belts, on the island: features.json)
-    write_features(out_dir)
+    # (the laid circuits' traps and belts, on the island: features.json; Frost Peak's
+    # banks too steep to drive walled as in its race, clear of the island's own roads)
+    write_features(out_dir, heights=fin["h"], cell=CELL, roads=list(zip(
+        [resample_px(r) for r in data["roads"]] + trails + approaches,
+        [26] * len(data["roads"]) + [TRAIL_HALF] * len(trails) + [26] * len(approaches))))
 
     counts = np.bincount([p[0] for p in props], minlength=len(PROP_TYPES))
     print("props: %d (%s)" % (len(props), ", ".join(

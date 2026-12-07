@@ -1114,6 +1114,24 @@ Today (base px, props, the export's summary):
   8 pylons, 23 spans, 22 banners, 4 chevron boards, 1 finish). (hub-props.ts
   `PropMaterials.resize` keeps a grown mesh's userData: a sloped prop's mesh grown
   past its first size had lost its `hubSlope`, its spans and vaults then drawn flat.)
+  Its banks too steep to drive stop the kart as in the race (the island's ground has
+  no walls of its own): `run_walls` (`frost_run.py`, called by the export through
+  `write_features` with the island's final heights and its own roads) walls every pixel
+  of its square off its road where the island's ground as laid (on the facets the
+  engine draws) is steeper than WALL_SLOPE (1.0, the race's `grounds_image` test), plus
+  the race's ridge along the middle of the snow between two close legs of the track
+  (LEGS_GAP, LEGS_RIDGE: no cutting across the lacets); not the cliff's face over the
+  gorge (the karts may fall in), the kicker's and moguls' sides, the hairpin's apex
+  (as the race), nor the water; none within WALL_BORDER (24) px of the square's sides
+  nor within WALL_ROAD (24) px of an island road's edge (its spur in, the arch's way
+  out). The mask, WALL_CELL (2) px cells, a cell walled if any of its pixels is but
+  none with a pixel of the road, goes to features.json as the group's `walls` (`x`,
+  `y`, `cell`, `cols`, `rows`: each row its runs from its west side, alternately open
+  and walled; ~24 KB). hub-features.ts unpacks it when the group is built
+  (`unpackWalls`, a byte a cell) and `blocks` reads it (`wallAt`: one lookup), freed
+  with the group. Today 53 069 cells (10.7 % of the square); no island road point
+  walled; between the first two lacets (16 708, 5 780 heading south) the kart stops
+  at the bank (y ≈ 5 834).
 - Dédale Ninja (`ninja-maze`, `module` ninja_castle_map, `castle`): its Japanese
   castle in tiers (tools/ninja_castle_map.py, map 1 536 px, its precise heightmap) at
   x0 5 584, y0 4 224 (square x 5 584–7 120, y 4 224–5 760), turned half round (its
@@ -1274,8 +1292,9 @@ by the export (one line in `island1_map.py`), or alone:
     .venv/bin/python tools/hub/circuit_features.py --test   # the transformation's checks
 
 `check_island.py` reports them (`features`) and fails on one out of its circuit's square
-or in the water. Today: Frost Peak 2 snowball launchers and its gallery's belt
-(x 15 978-16 018, y 5 756-6 461, pushing north), Dédale Ninja 12 traps (3 blades,
+or in the water. A group's `walls` (Frost Peak's banks) must lie in its square, its
+start, traps and belts off them. Today: Frost Peak 2 snowball launchers and its gallery's belt
+(x 15 978-16 018, y 5 756-6 461, pushing north, its arrows running north: checked in game), Dédale Ninja 12 traps (3 blades,
 2 trapdoors, 3 shuriken launchers, 4 lanterns); no other laid circuit has any (the
 alien ship's lasers and the robot factory's belts are indoors, not laid).
 
