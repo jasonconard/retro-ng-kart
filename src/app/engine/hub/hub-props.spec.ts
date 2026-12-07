@@ -1986,3 +1986,56 @@ describe("hub props: the breakwater at the foot of the quays", () => {
     expect(reach).toBeLessThan(7);
   });
 });
+
+describe("hub props: Frost Peak's run", () => {
+  /** A variant's vertices: their reach, top, the lowest within |x| < inner (units) */
+  function variant(type: string, bit: number, inner = 0) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const box = { x: 0, y: 0, z: 0, inside: Infinity, count: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const z = position?.getZ(i) ?? 0;
+      box.x = Math.max(box.x, x);
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, z);
+      if (x < inner) {
+        box.inside = Math.min(box.inside, z);
+      }
+      box.count++;
+    }
+    return box;
+  }
+
+  it("draws its tunnels' vault over the road, the kart and its camera under it", () => {
+    expect(SLOPED_PROPS["frostvault"]).toBe(32);
+    // (between its walls, 40 px either side of the road's centreline: nothing under
+    // 20 px, the camera 8 px over the ground)
+    const vault = variant("frostvault", 1, 40 / HUB_PROP_SCALE);
+    expect(vault.count).toBeGreaterThan(0);
+    expect(vault.inside * HUB_PROP_SCALE).toBeGreaterThan(20);
+    // (its walls' solids beyond the road, 45 px either side: the road between them
+    // free; its rock and snow heaped wider over them)
+    const [[cx, , hx]] = SOLID_VARIANTS["frostvault"][1] as readonly SolidBox[];
+    expect((Math.abs(cx) - hx) * HUB_PROP_SCALE).toBeGreaterThan(40);
+    expect(vault.x).toBeGreaterThan(Math.abs(cx) + hx);
+    // (its portal open over the road too)
+    const portal = variant("frostvault", 4, 40 / HUB_PROP_SCALE);
+    expect(portal.inside * HUB_PROP_SCALE).toBeGreaterThan(20);
+  });
+
+  it("draws its finish banner across the road, its posts its only solids", () => {
+    const finish = variant("frostrun", 16, 30 / HUB_PROP_SCALE);
+    // (its board over the road: the kart and the camera, 8 px up, under it)
+    expect(finish.inside * HUB_PROP_SCALE).toBeGreaterThan(16);
+    const [[px, , phx]] = SOLID_VARIANTS["frostrun"][16] as readonly SolidBox[];
+    expect(finish.x).toBeLessThanOrEqual(Math.abs(px) + phx + 0.5);
+    for (const bit of [1, 2, 4, 8]) {
+      expect(variant("frostrun", bit).count, `${bit}`).toBeGreaterThan(0);
+    }
+  });
+});

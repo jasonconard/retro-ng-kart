@@ -353,7 +353,8 @@ def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, s
     rows, cols = h.shape
     path = fin["road_path"]
     hard = ndimage.binary_dilation(fin["water"] | fin["lava"] | fin["bridge"] |
-                                   fin.get("deck", False) | fin["circuit"], iterations=2)
+                                   fin.get("deck", False) | fin["circuit"] |
+                                   fin.get("ring", False), iterations=2)
     sites = np.array(site_px, float).reshape(-1, 2)
     t_gallery = prop_types.index("cliffgallery")
     cleared = {prop_types.index(t) for t in CLEARED if t in prop_types}
@@ -383,7 +384,7 @@ def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, s
                                for p in FAR_PROBE], axis=0) - z
             ei = np.clip(np.round(ex).astype(int), 0, cols - 1)
             ej = np.clip(np.round(ey).astype(int), 0, rows - 1)
-            # (off the water, the circuits, the junctions and the sites)
+            # (off the water, the circuits and their rings, the junctions and the sites)
             other = (np.abs(fin["road_i"][ej, ei] - own) > JUNCTION) & \
                 (fin["road_dist"][ej, ei] < road_half + 0.75)
             free &= ~hard[ej, ei] & ~other

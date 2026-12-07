@@ -1959,6 +1959,14 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A heap of granite blocks (half ~6), standing on the water's surface, going down
    * under it: see breakwaterBlocks() */
   breakwater: (b) => breakwaterBlocks(b),
+  // ---- Frost Peak's run laid with its relief (tools/hub/frost_run.py) ----
+  /** A section of a tunnel's vault (its lamp), a portal, a safety net's section or a
+   * span of the chairlift, leaning with the road or the cables (island.ts
+   * SLOPED_PROPS): PARTS, its variants (frostVaultParts) */
+  frostvault: () => undefined,
+  /** A banner on its pole (by its colour) or the finish banner across the road:
+   * PARTS, its variants (frostRunParts) */
+  frostrun: () => undefined,
 };
 
 /** The breakwater's granite: light, mid and dark (wet at the foot) */
@@ -1975,6 +1983,309 @@ function breakwaterBlocks(b: LowPolyBuilder) {
   b.blob([0.4, 0.2, 0], 4, 2.6, GRANITE[0], 0.22);
   b.blob([-3, 1.8, -0.5], 3.2, 2.2, GRANITE[1], 0.22);
   b.blob([2.6, -2.2, -0.6], 3, 2, GRANITE[2], 0.22);
+}
+
+/** Frost Peak's run (frost_run.py): its map's px in model units (drawn 1.5 bigger) */
+const RUN_PX = 1 / 1.5;
+/**
+ * Its tunnels' vault (model units, the road along y): half its width between its
+ * walls (44 px), its ceiling over the road (26 px, its map's), the chamfers of its
+ * corners, a section's length (36 px: laid every 24, overlapping)
+ */
+export const FROST_VAULT = {
+  half: 44 * RUN_PX,
+  top: 26 * RUN_PX,
+  chamfer: 6 * RUN_PX,
+  length: 36 * RUN_PX,
+} as const;
+/** A safety net's section along y (24 px), its height (7 px) */
+export const FROST_NET = { length: 24 * RUN_PX, top: 7 * RUN_PX } as const;
+/**
+ * A span of the chairlift along y (48 px), its cables' height (30 px: the stations'
+ * anchors, cablestation at 83 %) and half their spread (CABLE.rail at 83 %)
+ */
+export const FROST_LIFT = {
+  length: 48 * RUN_PX,
+  cable: 30 * RUN_PX,
+  rail: 5 * 0.83,
+} as const;
+/** The finish banner's span between its posts (104 px), its board's top (26 px) */
+export const FROST_FINISH = { span: 104 * RUN_PX, top: 26 * RUN_PX } as const;
+/** The banners' colours (frostrun's variants 1, 2, 4, 8: frost_run.py BANNERS) */
+const RUN_BANNERS = ["#d8342f", "#2f6fd6", "#f2c230", "#2fa84f"];
+const RUN_ROCK = "#6b7080";
+const RUN_ROCK_DARK = "#555a68";
+const RUN_VAULT = "#2c2e36";
+const RUN_VAULT_WALL = "#34363f";
+const RUN_TIMBER = "#5e3a1c";
+const RUN_TIMBER_LIGHT = "#7a4e26";
+const RUN_LAMP = "#ffe2a0";
+const RUN_NET = "#ff7a1a";
+const RUN_NET_DARK = "#e2600e";
+const RUN_POST = "#3a3c44";
+const RUN_STEEL = "#2a2c34";
+const RUN_BOARD_DARK = "#1c1e26";
+const RUN_BOARD_LIGHT = "#f4f4f6";
+const RUN_RED = "#d8342f";
+const RUN_POLE = "#e8e2d4";
+const RUN_KNOB = "#f6c84a";
+
+/**
+ * Frost Peak's run (frost_run.py), one piece each, the road (or the cables) along y,
+ * leaning with it (island.ts SLOPED_PROPS): a section of a tunnel's vault (1: dark
+ * rock inside, a timber frame across its middle, rock and snow on its top, its walls
+ * stopping the kart), its lamp on a wall (2, glowing), a portal (4: rock and timber
+ * round the mouth, its front +y out of the tunnel, rocks heaped over it), a safety
+ * net's section (8: orange netting on its posts), a span of the chairlift (16: two
+ * cables, a chair going up on one, one coming down on the other)
+ */
+function frostVaultParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => frostVault(b));
+  part(2, 1, 0, () => {
+    const x = FROST_VAULT.half - 0.9;
+    b.box([x + 0.4, 0, FROST_VAULT.top - 7.4], 0.6, 0.6, 0.6, 0, RUN_POST);
+    glowBox(b, [x, 0, FROST_VAULT.top - 8.6], 1.1, 1.6, 1.2, RUN_LAMP);
+  });
+  part(4, 1, 0, () => frostPortal(b));
+  part(8, 1, 0, () => frostNet(b));
+  part(16, 1, 0, () => frostLiftSpan(b));
+}
+
+/** A section of the vault (see frostVaultParts) */
+function frostVault(b: LowPolyBuilder) {
+  const { half, top, chamfer, length } = FROST_VAULT;
+  const y = length / 2;
+  const inner = half - chamfer;
+  quad(
+    b,
+    [-inner, -y, top],
+    [inner, -y, top],
+    [inner, y, top],
+    [-inner, y, top],
+    RUN_VAULT,
+    false,
+    true
+  );
+  for (const s of [-1, 1]) {
+    // (the chamfer, the wall down into the ground, the rock on top outside)
+    quad(
+      b,
+      [s * half, -y, top - chamfer],
+      [s * half, y, top - chamfer],
+      [s * inner, y, top],
+      [s * inner, -y, top],
+      RUN_VAULT_WALL,
+      false,
+      true
+    );
+    quad(
+      b,
+      [s * half, -y, -2],
+      [s * half, y, -2],
+      [s * half, y, top - chamfer],
+      [s * half, -y, top - chamfer],
+      RUN_VAULT_WALL,
+      false,
+      true
+    );
+    quad(
+      b,
+      [s * inner, -y, top + 0.1],
+      [s * inner, y, top + 0.1],
+      [s * (half + 12), y, top + 4],
+      [s * (half + 12), -y, top + 4],
+      RUN_ROCK
+    );
+    quad(
+      b,
+      [s * (half + 12), -y, top + 4],
+      [s * (half + 12), y, top + 4],
+      [s * (half + 13), y, -2],
+      [s * (half + 13), -y, -2],
+      RUN_ROCK_DARK
+    );
+    // (a timber post against the wall)
+    b.prism(
+      [s * (half - 0.8), 0, -1],
+      [s * (half - 0.8), 0, top - chamfer + 0.4],
+      0.75,
+      0.75,
+      4,
+      RUN_TIMBER,
+      RUN_TIMBER_LIGHT
+    );
+  }
+  quad(
+    b,
+    [-inner, -y, top + 0.1],
+    [-inner, y, top + 0.1],
+    [inner, y, top + 0.1],
+    [inner, -y, top + 0.1],
+    RUN_ROCK_DARK
+  );
+  b.prism(
+    [-inner, 0, top - 0.7],
+    [inner, 0, top - 0.7],
+    0.7,
+    0.7,
+    4,
+    RUN_TIMBER_LIGHT
+  );
+  // (rocks and snow lying on its top, seen from the slopes above)
+  b.blob([-6, 0, top + 2.5], 11, 3.5, RUN_ROCK, 0.3);
+  b.blob([8, 2, top + 2.5], 9, 3, RUN_ROCK_DARK, 0.3);
+  b.blob([0, 0, top + 4.6], 14, 1.8, SNOW, 0.15);
+}
+
+/** A portal, its front +y out of the tunnel (see frostVaultParts) */
+function frostPortal(b: LowPolyBuilder) {
+  const { half, top } = FROST_VAULT;
+  const face = half + 11;
+  quad(
+    b,
+    [-face, 0, top - 1.3],
+    [face, 0, top - 1.3],
+    [face, 0, top + 7],
+    [-face, 0, top + 8],
+    RUN_ROCK
+  );
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [s * half, 0, -3],
+      [s * face, 0, -3],
+      [s * face, 0, top + 7],
+      [s * half, 0, top],
+      RUN_ROCK_DARK,
+      false,
+      true
+    );
+    b.prism(
+      [s * (half - 0.7), 0.7, -1],
+      [s * (half - 0.7), 0.7, top + 0.7],
+      1.2,
+      1.2,
+      4,
+      RUN_TIMBER,
+      RUN_TIMBER_LIGHT
+    );
+    b.blob([s * (half + 9), -2.5, top * 0.5], 9, top * 0.6, RUN_ROCK_DARK);
+  }
+  b.prism(
+    [-half - 1.3, 0.7, top],
+    [half + 1.3, 0.7, top],
+    1.2,
+    1.2,
+    4,
+    RUN_TIMBER_LIGHT
+  );
+  // (rocks heaped over it, snow on them)
+  for (const x of [-0.8, 0, 0.8]) {
+    b.blob([x * half, -5, top + 6], 12, 7, x ? RUN_ROCK_DARK : RUN_ROCK);
+  }
+  b.blob([0, -6, top + 12], half + 4, 3.4, SNOW, 0.2);
+}
+
+/** A safety net's section along y (see frostVaultParts) */
+function frostNet(b: LowPolyBuilder) {
+  const { length, top } = FROST_NET;
+  const y = length / 2;
+  for (const s of [-1, 1]) {
+    b.prism([0, s * y, -1], [0, s * y, top + 0.6], 0.35, 0.3, 4, RUN_POST);
+  }
+  quad(
+    b,
+    [0, -y, 0.6],
+    [0, y, 0.6],
+    [0, y, top],
+    [0, -y, top],
+    RUN_NET,
+    false,
+    true
+  );
+  b.prism([0, -y, top], [0, y, top], 0.12, 0.12, 3, RUN_NET_DARK);
+}
+
+/** A span of the chairlift along y (see frostVaultParts) */
+function frostLiftSpan(b: LowPolyBuilder) {
+  const { length, cable, rail } = FROST_LIFT;
+  const y = length / 2;
+  for (const [x, at, color] of [
+    [rail, -y / 2, "#2f6fd6"],
+    [-rail, y / 2, RUN_RED],
+  ] as const) {
+    b.prism([x, -y, cable], [x, y, cable], 0.17, 0.17, 3, RUN_STEEL);
+    // (a chair hanging under its cable: its hanger, its seat and back)
+    b.prism([x, at, cable], [x, at, cable - 3.6], 0.13, 0.13, 3, RUN_STEEL);
+    b.box([x, at, cable - 4.6], 2.6, 1.8, 0.7, 0, color);
+    b.box([x, at - 0.8, cable - 4.6], 2.6, 0.4, 2, 0, color);
+  }
+}
+
+/**
+ * Frost Peak's run's pieces standing on the ground, one each: a banner on its pole,
+ * its pennant flying +x (1, 2, 4, 8: red, blue, yellow, green), the finish banner
+ * across the road (16, the road along y: a post either side, a chequered board with
+ * red trims over the road)
+ */
+function frostRunParts(b: LowPolyBuilder, part: PropPart) {
+  RUN_BANNERS.forEach((color, k) =>
+    part(2 ** k, 1, 0, () => frostBanner(b, color))
+  );
+  part(16, 1, 0, () => frostFinish(b));
+}
+
+/** A banner on its pole (the map's at scale 1, its pennant +x) */
+function frostBanner(b: LowPolyBuilder, color: string) {
+  const top = 22 * RUN_PX;
+  b.prism([0, 0, -0.5], [0, 0, top], 0.33, 0.27, 5, RUN_POLE);
+  b.tri([0, 0, top - 0.3], [0, 0, top - 4.7], [6.7, 1, top - 2.3], color, true);
+  b.blob([0, 0, top + 0.4], 0.6, 0.6, RUN_KNOB, 0.1);
+}
+
+/** The finish banner across the road (see frostRunParts) */
+function frostFinish(b: LowPolyBuilder) {
+  const { span, top } = FROST_FINISH;
+  const x = span / 2;
+  for (const s of [-1, 1]) {
+    b.prism([s * x, 0, -1], [s * x, 0, top + 1.4], 1.07, 0.93, 6, TRIM);
+    b.blob([s * x, 0, top + 1.9], 1.2, 1.2, RUN_RED, 0.1);
+  }
+  const band = 4;
+  const cells = 26;
+  for (let k = 0; k < cells; k++) {
+    const x0 = -x + (k / cells) * span;
+    const x1 = -x + ((k + 1) / cells) * span;
+    for (const row of [0, 1]) {
+      const z0 = top - (band * (row + 1)) / 2 - 0.7;
+      const z1 = top - (band * row) / 2 - 0.7;
+      quad(
+        b,
+        [x0, 0, z0],
+        [x1, 0, z0],
+        [x1, 0, z1],
+        [x0, 0, z1],
+        (k + row) % 2 ? RUN_BOARD_DARK : RUN_BOARD_LIGHT,
+        false,
+        true
+      );
+    }
+    for (const [z0, z1] of [
+      [top - 0.7, top + 0.4],
+      [top - band - 1.8, top - band - 0.7],
+    ]) {
+      quad(
+        b,
+        [x0, 0, z0],
+        [x1, 0, z0],
+        [x1, 0, z1],
+        [x0, 0, z1],
+        RUN_RED,
+        false,
+        true
+      );
+    }
+  }
 }
 
 const FENCE_POST = "#5d646c";
@@ -11690,6 +12001,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   culvert: culvertParts,
   roofshell: roofShellParts,
   roofgear: roofGearParts,
+  frostvault: frostVaultParts,
+  frostrun: frostRunParts,
 };
 
 /**

@@ -1,7 +1,8 @@
 """The drivers' circuits (and the Neon Cup's last two), built by build_circuits.py.
 
-A spec with `built_by` is now built by its own script (build_circuits.py skips it): its
-centerline stays here for the hub's tools (tools/hub/circuits.py lays it on the island).
+A spec with `built_by` is now built by its own script (build_circuits.py skips it). Frost
+Peak's keeps only its name and theme: its track is its script's (tools/frost_peak_map.py),
+read from there by the hub's tools (tools/hub/circuits.py lays it on the island).
 
 Centerlines in 32px tiles (a 40×40 grid), driven in their order (the start on the first
 segment). Regions: rectangles in map pixels.
@@ -38,17 +39,6 @@ SPECS = [
     {
         "id": "frost-peak", "name": "Frost Peak", "theme": "frost", "kind": "open",
         "built_by": "tools/frost_peak_map.py",
-        "half": 44, "sky": "#9fc6ea",
-        "centerline": [(6, 34), (6, 8), (12, 4), (20, 8), (26, 4), (34, 7), (35, 17),
-                       (27, 20), (34, 27), (30, 35), (18, 33), (12, 28)],
-        "track_crop": (0.3, 0, 0.7, 1), "off_texture": "off",
-        "edge": [(70, 90, 120)],
-        "decor": [
-            {"name": "tree", "image": "tree", "width": 16, "height": 22, "count": 70},
-            {"name": "rock", "image": "rock", "width": 12, "height": 10, "count": 25},
-        ],
-        "boxes": [{"count": 6, "sizes": [64, 96], "heights": [40, 56], "facade": "wall"}],
-        "weather": {"type": "rain", "density": 0, "grip": 0.45},
     },
     {
         "id": "lava-works", "name": "Lava Works", "theme": "lava", "kind": "open",
