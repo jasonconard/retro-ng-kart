@@ -54,8 +54,9 @@ EDGE_FADE = 24
 ROAD_FADE = (8, 28)
 SITE_FADE = (28, 52)
 #: The props: (type, grid spacing px, keep probability, (min, max scale), tint index)
-#: (tints: hub-props.ts PROP_TINTS: rock / boulder 1 white, 2 red)
-SALT_PROPS = [("rock", 440, 0.14, (60, 140), 1), ("boulder", 800, 0.1, (70, 120), 1)]
+#: (tints: hub-props.ts PROP_TINTS: rock / boulder 1 white, 2 red; boulder 5 salt-crusted
+#: off-white, warmer than the snowy boulders' bluish white)
+SALT_PROPS = [("rock", 440, 0.14, (60, 140), 1), ("boulder", 800, 0.1, (70, 120), 5)]
 CANYON_PROPS = [("rock", 240, 0.35, (60, 140), 2), ("boulder", 420, 0.3, (70, 140), 2),
                 ("bush", 300, 0.25, (60, 100), None),
                 ("deadtree", 520, 0.25, (80, 120), None)]

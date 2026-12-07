@@ -262,7 +262,9 @@ cloudy rare. Canyon: sunny; sandstorm, neutral, heatwave, starry night, cloudy; 
 rare); BIOME_DRIFT (canyon 0.55, salt 0.1). Solids: `stonearch` [6, 5, 25] (its two
 legs, a kart passes under the span), `hoodoo` 6.5. `PROP_TINTS` (`hub-props.ts`):
 per-instance colors for `rock`, `boulder`, `hoodoo`, drawn at the full prop range
-(unlike DETAIL_TINTS). Today: salt flat 44 179 cells, canyon 40 342 cells (heights
+(unlike DETAIL_TINTS); the salt flat's boulders hue 5 (a salt-crusted off-white, warm
+grey in the shade: the snowy boulders' bluish white, hue 1, read slate blue on the
+white salt). Today: salt flat 44 179 cells, canyon 40 342 cells (heights
 62..249 px), 7 arches, 91 hoodoos; the 105 places of the desert inside them unchanged
 and valid.
 
@@ -437,7 +439,9 @@ bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds
   decoding). In `check_island.py` WET_OK;
 - boardwalks the kart drives across, over the narrow ponds (BOARDWALK_SPAN of water,
   all of it pond, from a free bank to a free bank, BOARDWALK_APART apart, at most
-  BOARDWALKS): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
+  BOARDWALKS; no river nor lake straight on from the far end for WALK_RUNOUT px,
+  `dry_ahead`: the kart driving off it lands on the bank, not in the water beyond a
+  thin strip of mud): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
   each, stretched 85-115 % to fit, their handrails solid as on the roads), 6 px onto
   each bank; the pond's points in their strip (WALK_HALF px each side, beyond the
   handrails) become a bridge's deck (`bridges.lay_walkway`: water + bridge bits, the
@@ -454,7 +458,10 @@ the engine: BIOME_WEATHERS `swamp` (morning mist, fireflies and fog common; « F
 marais » `marsh-lights`, a night of green-blue haze and fireflies, uncommon). Today:
 395 swamp trees, 1 051 glowing reeds, 183 + 125 small glowing mushrooms, 113 wisps,
 16 boardwalks (89 spans, 521 deck points), 5 cabins; glow box 424 x 348. Drive one:
-(13183, 16100) heading south across the pond to (13183, 16370).
+(13183, 16100) heading south across the pond to (13183, 16370). The 16th, which ended
+on a one-cell strip between its pond and the river (11 797, 15 683, heading
+south-west), now crosses a pond lobe at (13 076, 14 952) heading east-south-east (the
+first 15 and the rest of the island unchanged).
 
 ## Lava Works' valley of forges (`forge_valley.py`)
 
@@ -610,7 +617,10 @@ base of the types in PLINTHS (house, house2, ruinwall, ruinfallen, watchtower, f
 crucible, lighthouse, fishhut, chalet, hoodoo, and the dojo halls' pagoda, variant 16)
 under the ground: the plinth, the brick foot, the lighthouse's base, the fishing huts'
 stilts, the watchtowers' foot stones longer (no extra triangle; a hidden box for the
-fallen column and the pagoda, a prism under the hoodoo). `floating` measures each big
+fallen column and the pagoda, a prism under the hoodoo). Checked in game: the houses
+stand on levelled ground (at most 3 px across their 121 footprints: no wall shows
+below the door), the ruined walls' extended base is their darker base course
+(RUIN_DARK), so the plinths keep their colors and depth. `floating` measures each big
 prop as the engine draws it (its height at its centre on the ground's facets, 17 x 17
 points across its footprint, less what its base reaches down; the gate's lintel,
 AIRBORNE, skipped): the export prints the props still floating more than TOLERANCE px,
@@ -662,7 +672,9 @@ random numbers, SEED + 2033): every other site, road, trail and prop stays where
   floor, a half-timbered upper floor (plaster, dark posts and braces), a tiled roof,
   and in front (+y, facing the river) a short stone-lined millrace along x with its
   water and a sluice gate; its paddle wheel turns (SPINNING, about the model's y at
-  z 8, as the windmills' sails). Laid on dry land MILL_RIVER cells from a river (not a
+  z 8, as the windmills' sails, but `current`: one slow, steady turn in CURRENT_TURN =
+  8 s on HUB_TIME whatever the wind, the same program as the sails, only a uniform
+  `uSpinCurrent` differing). Laid on dry land MILL_RIVER cells from a river (not a
   lake), WAY px from a road's or trail's edge with the river between neither (the
   river's nearest water within RIVER_WAY of a way: it runs beside one), far from the
   bridges, sites and made things, on ground varying less than MILL_FLAT; levelled to
@@ -807,8 +819,10 @@ RAPID_STEP cells (rapids). Its own random: SEED + 2005. Today: 6 falls of 35-39 
 the Grand fleuve north of the forest's lake, 3 on the jungle river below the glacier),
 19 veils, 74 foams. Over each fall's pool (drop MIST_DROP px or more), `mist`: one
 patch per veil (MIST_PER_SHEET), MIST_AHEAD px downstream of the foot, facing
-downstream; three low wide sheets and two sprays rising by the veil, ~30 model units
-across, drawn translucent (opacity 0.3, no depth written, `mistMaterial` in
+downstream; three low thin sheets and two small sprays rising by the veil
+(MIST_SHEETS, MIST_SPRAYS), ~26 model units across and 9 high, drawn translucent
+(opacity 0.22: thicker, the overlapping sheets read as a white cloud hiding the
+fall's foot; no depth written, `mistMaterial` in
 `hub-props.ts`) and swaying on HUB_TIME (a slow wave up and down, the sheets
 breathing in and out, each patch's phase from where it stands). The type is new, last
 in PROP_TYPES (a translucent pass needs its own mesh: the foam stays opaque and
@@ -952,7 +966,8 @@ into the ground's shader, each a square test and a texture read inside it), fadi
   walls to the mountain road's end (0.665, 0.277: the old site, now `ICE_JUNCTION`, so
   that road's waypoints don't change). `rim` 380 px, `apron` 360 px. Its props: pines
   as `snowpine`, snowy boulders and ice blocks as `boulder` (a soft bluish white:
-  hue 1 for all of them, `tint_all`; the salt flat's hue too), crystals as `spire` (ice blue: hue 2, PROP_TINTS), the chalet as
+  hue 1 for all of them, `tint_all`; the salt flat's boulders have their own, hue 5,
+  a warmer salt-crusted off-white), crystals as `spire` (ice blue: hue 2, PROP_TINTS), the chalet as
   `cottage`, banners as torches,
   the boards as `fence` sections (`FENCE_TYPES`), and two new hub types, `igloo` and
   `snowman`, built in hub-props.ts from the arena's own builders (world/props/ice.ts,
