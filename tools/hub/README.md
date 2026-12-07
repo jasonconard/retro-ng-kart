@@ -1059,7 +1059,24 @@ Today (base px, props, the export's summary):
   781 px, its sides sloping 1.2 px per px back to the ground, eased into road 6 over
   96 px). `keep_roads`, `spill` 16, `swept`. Its models: firs `snowpine` (marked 1,
   `marks`: those standing on its piste, dodged as in its race), boulders, spires, snow
-  poles `frostprop` 2, chalets `chalet` 1 (`models`), snowmen. `run`
+  poles `frostprop` 2, chalets `chalet` 1 (`models`), snowmen. Its heights are the
+  race's heightmap as it is (checked: the island's points equal the race's to 0.1 px),
+  but the race walls its turns' snow banks in its grounds and the hub has no such walls:
+  `flatten_turns` (`frost_run.py`, before the fit) lays the snow beside the turns at
+  the tunnels' foot (the race's `turn_zone`: the cliff hairpin's inner side, the
+  valley's bottom bending into the gallery) flat at the road's height within
+  TURN_FLAT (40) px of its curb, without the race's low-poly jitter, then rising
+  TURN_BANK (1.3) px per px up to the mountain's ground, never under the road; the
+  cliff's drop and the water as they are. The same over the whole valley's floor
+  (`FOOT_KINDS`: `bottom`, both sides) and over the tunnels' cuttings' last stretch at
+  their lower portals (the race's rock walls fading out along the road: snow mounds on
+  the island right beside the way out of the rock tunnel and into the gallery, up to
+  30 px over the road at x 15 904-15 936, y 6 512-6 544 and x 16 064-16 096,
+  y 6 480-6 512), but only in front of a portal, more than PORTAL_FRONT (8) px out of
+  its face (`_in_front`, from the map's `frost-tunnel` points: the rock behind it and
+  beside the vault kept); the cuttings at their upper portals (col, kicker) as the race
+  has them (413 points, 150 of them within 40 px: no point of the valley within 60 px
+  of the curb over that profile, the rest of the square within 0.1 px). `run`
   (`frost_run.py`, after its props, on its relief as laid): its two tunnels (the
   gallery along its west side x ≈ 15 997, y 5 644–6 487, and the rock tunnel in the
   south, (16 255, 6 401)–(16 486, 6 502)) as `frostvault` 1 vault sections every 24 px (36 px long, ceiling 26 px, a
@@ -1094,7 +1111,17 @@ Today (base px, props, the export's summary):
   step): the court at 130 px, its floors terraces on the island's points (a point on
   floor f when its Chebyshev distance to the keep is within HALVES[f] + 8: each step
   between two rows of points) at 162 / 198 / 234 / 270 px; its structures (galleries,
-  stairs, the chute, the road's edges) keep the race's heights; its moat the island's
+  stairs, the chute, the road's edges) keep the race's heights; every point of a facet
+  over its road (within 15 px, a Chebyshev square, of a road pixel: under the
+  galleries' walls too) on the road's own surface (`road_h`, not the heightmap's
+  ground: before, the facets along a covered floor's edges tilted up into the race's
+  walls, up to 12 px, and the stairs' turns dipped up to 9 px; now the road within
+  0.5 px of the race but on 0.9 % of its pixels (2.4 % of the covered floors), up to 4.2 px at the stairs' turns
+  (a twisted ramp the 16 px facets can't follow) and the kicker; rms 0.15 px, 0.36
+  before), the chute's deck at
+  the road's height out to CHUTE_DECK (16) px past its curb (its rails on a flat
+  facet; before, the points just past its curb were the terraces' and its edges
+  dipped up to 8 px); its moat the island's
   water (1 366 points, 116 px, WATER_SURFACE relative), the band between the base and
   MOAT_IN at the court's level on the court's side; dry points next to the water at
   least BANK (3) px over it; its border's water kept up to `edge_fill` 2 cells from the
@@ -1106,20 +1133,30 @@ Today (base px, props, the export's summary):
   beside its start. Start (6 442, 4 457, h 130) in its court heading west; keep
   (≈ 6 351, 5 111) on the summit (270 px). `lay_castle` (after its props, on its
   relief as laid): `castlewall` 1 faces (32 px sections on each floor's lattice square,
-  their eave tips 32 / 64 at the corners), 2 the stone base round the lowest floor,
-  4 parapets (24 px, where the race's run), 8 covered gallery sections every 16 px
-  (ceiling 26 px, a paper lantern 16 on every other one), each leaning with the road
-  (SLOPED_PROPS 128: hue = bits + 128 × code); `castlekeep` 1 the keep (a landmark:
-  LANDMARK_TYPES, a poorer model beyond LANDMARK_FAR_FROM), 2 its gates, 4 / 8 / 16
+  their eave tips 32 / 64 at the corners; their white wall 28 px high, NINJA_FACE.wall,
+  taller than the race's 20 so that each floor's façade shows over the terrace below
+  from the court and from afar: the floors are 36 px apart and set back 112 to 120 px,
+  a 20 px wall hid behind the lower roof's edge), 2 the stone base round the lowest
+  floor, 4 parapets (24 px, where the race's run), 8 covered gallery sections every
+  16 px (ceiling 26 px, a paper lantern 16 on every other one), 128 the chute's rails
+  (the race's `castle-rail`: a section from each post to the next, red lacquered
+  posts and rails, a timber skirt 44 px down over the floors under the chute; solid),
+  the galleries and rails leaning with the road (SLOPED_PROPS 256: hue = bits + 256 ×
+  code; the rails' lift unclamped upward, `free`); `castlekeep` 1 the keep (three
+  white storeys under grey-blue roofs on a stone platform, ~100 px over the summit,
+  NINJA_STOREYS: taller than the race's pavilion, seen from afar; a landmark:
+  LANDMARK_TYPES, the same masses beyond LANDMARK_FAR_FROM), 2 its gates, 4 / 8 / 16
   nobori (red, white, dark), 32 the galleries' portals; its finish banner `frostrun`
   16. No animated trap. Its cherry trees, pines, stone lanterns (`dojowall` 2) and
   rocks as the island's (`models`, turned at random: `spin`, local_uniform); the props
   on the spur dropped (`off_spur`). Solids: the faces, the base's edge, the parapets,
   the galleries' walls (±33.8 units: the road between them free), the keep's platform,
-  the gate and portal posts; the camera (8 px up) passes under the 26 px ceiling.
-  799 props (160 faces, 120 base, 253 parapets, 53 gallery sections, 2 portals, 2
-  gates, 5 nobori, 1 keep, 1 finish). The village's `_road_axis` skips the spur
-  (SPUR_NEAR).
+  the gate and portal posts, the rails; the camera (8 px up) passes under the 26 px
+  ceiling. Its decal is `bare` (no wild grass on its roofs, gravel and paving). Its
+  tiles and stones a little lighter (NINJA_TILE, NINJA_STONE): its north faces, toward
+  the court, are in the shade. 869 props (160 faces, 120 base, 253 parapets, 53 gallery
+  sections, 70 rail sections, 2 portals, 2 gates, 5 nobori, 1 keep, 1 finish). The
+  village's `_road_axis` skips the spur (SPUR_NEAR).
 - Lava Works (`lava-works`, `built` with its void's heightmap): x0 25 904, y0 8 320, no
   turn, biome `forgevalley` spilt 16 cells, road half 52, base 47 px. In the lowland at
   the volcano's eastern foot, below its valley of forges (LAVA_VALLEY (0.875, 0.36),
@@ -1192,6 +1229,46 @@ Today (base px, props, the export's summary):
   HARBOUR_SLOPE, HARBOUR_SHORE, HARBOUR_EDGE, HARBOUR_STUB]` (3 341 px, 65 down to 5 px)
   from the road north of the river's bridge down its west bank to the roundabout,
   laid after the square (LATE_ROADS_AFTER). 83 props.
+
+### The circuits' features (`circuit_features.py`)
+
+The laid circuits' traps and conveyor belts, read from their race maps
+(`src/assets/json/maps/<id>.json`: `traps`, `conveyors`) and put on the island with
+the pose's own transformation (`circuits.py` `to_island`: `turns` quarter turns
+clockwise, the corner at x0, y0, one map px an island px; heights are not stored: the
+engine reads the island's relief as laid). Points (`x`, `y`, `a`, `b`, `to`, `exit`)
+are turned; ways (`dx`, `dy`) turned as vectors; a blade's `angle` + 90 per quarter
+turn; rectangles along the map's axes (a belt's x, y, width, height; a crusher's or a
+trapdoor's width / depth) are the box round their turned corner pixels, swapped on odd
+turns; timings and heights over the floor kept. Written to `features.json` (its own
+file, `{"format": 1, "circuits": [{id, name, box, traps, conveyors}]}`) by the export
+(one line in `island1_map.py`), or alone:
+
+    .venv/bin/python tools/hub/circuit_features.py          # features.json only
+    .venv/bin/python tools/hub/circuit_features.py --test   # the transformation's checks
+
+`check_island.py` reports them (`features`) and fails on one out of its circuit's square
+or in the water. Today: Frost Peak 2 snowball launchers and its gallery's belt
+(x 15 978-16 018, y 5 756-6 461, pushing north), Dédale Ninja 12 traps (3 blades,
+2 trapdoors, 3 shuriken launchers, 4 lanterns); no other laid circuit has any (the
+alien ship's lasers and the robot factory's belts are indoors, not laid).
+
+In the engine (`hub-features.ts`), the races' code runs them (`Traps`, `Belts`,
+`beltPush`) through the hub's `TrapHost` (the island's heights and walls, `spinKart`
+the races' spin-out, a trapdoor's fall putting the kart back past it). The island's
+ground has no hole (`TrapHost.solidFloor`): a trapdoor there draws its own pit
+(`solidFloorPit`, castle-traps.ts): while open, its opening (2 px over the floor,
+over the ground's decals) marks the stencil (the hub's renderer has one) where it is
+seen, then its inside (4 walls and a bottom facing in, 18 px deep, brown at the rim
+down to black) is drawn there over the ground, its depths written; its doors swing
+down into it and hang along its walls; the kart falling in sinks into it; shut, dark
+sills round the hatch frame it. The races' trapdoors as they were. A circuit's group
+is built only within the profile's `featureRange` of its square (600 px phone, 750
+tablet, 900 desktop and ultra) once its regions are loaded, freed 250 px further
+(`FEATURE_HYSTERESIS`); each has its own clock from 0, ticking with the hub's physics
+only (still while paused). A belt's strip is drawn 0.9 px higher than in the races
+(`BELT_LIFT`: the island's road decal over it otherwise). Measured on desktop: under
+0.06 ms a frame near the castle (12 traps), 0.02 near Frost Peak, nothing elsewhere.
 
 ### Circuits on the island: status
 
@@ -1880,6 +1957,8 @@ floor and portals, the decals' atlas, props of an unknown type and missing files
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
 something is beyond its tolerances (the night skill runs it after each round).
+It also checks `features.json` (`circuit_features.py`: each trap or belt in its
+circuit's square, none in the water).
 
 Today: 19 biomes, 42 642 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),

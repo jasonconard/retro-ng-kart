@@ -76,6 +76,11 @@ export interface TrapHost {
   sound(kind: TrapSound, volume: number): void;
   /** The kart falls through the floor (a trapdoor): put back as from the water */
   fall?(racer: Racer, now: number): void;
+  /**
+   * Its floor can't open (the hub's island: no hole in its ground): a trapdoor draws
+   * its own pit under its opening (castle-traps.ts), its doors swinging down into it
+   */
+  solidFloor?: boolean;
 }
 
 /** A kart's half size against the crushers (map pixels) */

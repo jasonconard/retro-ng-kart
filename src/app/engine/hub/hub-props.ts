@@ -2359,8 +2359,12 @@ function frostFinish(b: LowPolyBuilder) {
 export const NINJA_FACE = {
   /** A section's length along x */
   length: 32,
-  /** Its white wall's top over the lower floor (its foot a little under it) */
-  wall: 20,
+  /**
+   * Its white wall's top over the lower floor (its foot a little under it): taller
+   * than the race's (20), so that it shows over the terrace below from the court and
+   * from afar (the floors 36 apart, set back 112 to 120 px)
+   */
+  wall: 28,
   /** The step to the upper floor, the upper floor's row of points (px in, -y) */
   rise: 36,
   back: 16,
@@ -2369,6 +2373,25 @@ export const NINJA_FACE = {
 export const NINJA_BASE = { length: 32, reach: 15, drop: 58 } as const;
 /** A parapet's section along x */
 export const NINJA_PARAPET = { length: 24 } as const;
+/** A section of the chute's rails along y (from a post to the next), its top */
+export const NINJA_RAIL = { length: 16, top: 6 } as const;
+/**
+ * The keep's storeys from its stone platform up (half size, wall height, its roof's
+ * eave out past its walls, the roof's rise): three white storeys under grey-blue
+ * roofs, ~85 px over the summit, the castle's landmark seen from afar
+ */
+export const NINJA_STOREYS: readonly (readonly [
+  number,
+  number,
+  number,
+  number,
+])[] = [
+  [40, 24, 10, 12],
+  [30, 20, 9, 11],
+  [21, 16, 8, 15],
+];
+/** The keep's stone platform: its half size, height */
+const NINJA_PLINTH = [46, 7] as const;
 /**
  * A covered gallery's section along y (the road): half its width between its walls,
  * its ceiling over the road (26 px, the race's CEILING), its length (laid every 16 px)
@@ -2380,16 +2403,20 @@ const NINJA_PLASTER = "#e8e2d4";
 const NINJA_PLASTER_SHADE = "#d6cebe";
 const NINJA_TIMBER = "#3a2a22";
 const NINJA_TIMBER_LIGHT = "#56402e";
-const NINJA_TILE = "#56627e";
-const NINJA_TILE_DARK = "#424c66";
+const NINJA_TILE = "#6c7b9c";
+const NINJA_TILE_DARK = "#59678a";
 const NINJA_TILE_UNDER = "#2e2a2c";
-const NINJA_STONE = "#8c8880";
-const NINJA_STONE_LIGHT = "#9c978e";
-const NINJA_STONE_DARK = "#6e6a64";
+const NINJA_STONE = "#a29d94";
+const NINJA_STONE_LIGHT = "#b4afa5";
+const NINJA_STONE_DARK = "#86817a";
 const NINJA_INSIDE = "#4a3e36";
 const NINJA_INSIDE_DARK = "#3a3029";
 const NINJA_CEILING = "#2e2520";
 const NINJA_PAPER = "#ffb070";
+const NINJA_LACQUER = "#b23a2e";
+const NINJA_LACQUER_DARK = "#7e2a24";
+const NINJA_GOLD = "#d8b04a";
+const NINJA_WINDOW = "#2c2622";
 const NINJA_BANNERS = ["#c8322c", "#f0e8d8", "#2a2a3a"];
 
 /**
@@ -2400,8 +2427,10 @@ const NINJA_BANNERS = ["#c8322c", "#f0e8d8", "#2a2a3a"];
  * corners), the stone base (2: its coping from its row of points out over the step,
  * its battered face down into the moat or the court), a parapet (4: the race's), a
  * covered gallery's section (8: dark inside, its ceiling over the road, its tiled
- * roof; its walls stop the kart), its paper lantern (16, glowing), leaning with the
- * road (island.ts SLOPED_PROPS)
+ * roof; its walls stop the kart), its paper lantern (16, glowing), a section of the
+ * chute's rails (128: the race's red lacquered posts and rails, its timber skirt
+ * down over the floors below; the road along y); the galleries and rails leaning
+ * with the road (island.ts SLOPED_PROPS)
  */
 function ninjaWallParts(b: LowPolyBuilder, part: PropPart) {
   const half = NINJA_FACE.length / 2;
@@ -2409,6 +2438,7 @@ function ninjaWallParts(b: LowPolyBuilder, part: PropPart) {
   part(32, 1, 0, () => ninjaEaveTip(b, -half, -1));
   part(64, 1, 0, () => ninjaEaveTip(b, half, 1));
   part(2, 1, 0, () => ninjaBase(b));
+  part(128, 1, 0, () => ninjaRail(b));
   part(4, 1, 0, () =>
     CASTLE_PROPS["castle-parapet"](b, [0, 0, 0], 1, 0, {
       type: "castle-parapet",
@@ -2548,6 +2578,40 @@ function ninjaBase(b: LowPolyBuilder) {
   }
 }
 
+/**
+ * A section of the chute's rails along y (see ninjaWallParts): a post at each end, two
+ * rails between, the timber skirt from the road down past the floors under the chute
+ * (two-sided: seen from the chute and from the terraces)
+ */
+function ninjaRail(b: LowPolyBuilder) {
+  const { length, top } = NINJA_RAIL;
+  const y = length / 2;
+  for (const v of [-y, y]) {
+    b.prism(
+      [0, v, -1],
+      [0, v, top],
+      0.7,
+      0.6,
+      4,
+      NINJA_LACQUER_DARK,
+      NINJA_GOLD
+    );
+  }
+  for (const z of [2.6, top - 0.4]) {
+    b.prism([0, -y, z], [0, y, z], 0.5, 0.5, 4, NINJA_LACQUER);
+  }
+  quad(
+    b,
+    [0, -y, -44],
+    [0, y, -44],
+    [0, y, 0.2],
+    [0, -y, 0.2],
+    NINJA_TIMBER_LIGHT,
+    false,
+    true
+  );
+}
+
 /** A covered gallery's section along y (see ninjaWallParts) */
 function ninjaGallery(b: LowPolyBuilder) {
   const { half, top, length } = NINJA_GALLERY;
@@ -2640,20 +2704,15 @@ function ninjaGallery(b: LowPolyBuilder) {
 }
 
 /**
- * The castle's tall pieces, one each: its keep's pavilion on the summit (1: the race's,
- * two storeys under their hipped roofs, a landmark), a gate over the road (2: the
+ * The castle's tall pieces, one each: its keep on the summit (1: three storeys on a
+ * stone platform, taller than the race's pavilion, ninjaKeep; a landmark, the same
+ * masses afar), a gate over the road (2: the
  * race's, its posts NINJA_GATE_SPAN apart along x), a nobori banner (4, 8, 16: red,
  * white, dark), a covered gallery's portal (32: a timber frame and its gable, the
  * road along y, its front +y out of the gallery)
  */
 function ninjaKeepParts(b: LowPolyBuilder, part: PropPart) {
-  part(1, 1, 0, () =>
-    CASTLE_PROPS["castle-keep"](b, [0, 0, 0], 1, 0, {
-      type: "castle-keep",
-      x: 0,
-      y: 0,
-    })
-  );
+  part(1, 1, 0, () => ninjaKeep(b, false));
   part(2, 1, 0, () =>
     CASTLE_PROPS["castle-gate"](b, [-NINJA_GATE_SPAN / 2, 0, 0], 1, 0, {
       type: "castle-gate",
@@ -2724,13 +2783,105 @@ function ninjaPortal(b: LowPolyBuilder) {
  * white storeys and their hipped roofs as pyramids (~60 triangles, the race's ~500)
  */
 function farNinjaKeepParts(b: LowPolyBuilder, part: PropPart) {
-  part(1, 1, 0, () => {
-    b.box([0, 0, -4], 92, 92, 7, 0, NINJA_STONE_DARK);
-    b.box([0, 0, 3], 68, 68, 18, 0, NINJA_PLASTER);
-    b.pyramid([0, 0, 20], 100, 14, 0, NINJA_TILE);
-    b.box([0, 0, 27.7], 44, 44, 14, 0, NINJA_PLASTER);
-    b.pyramid([0, 0, 40.7], 76, 12, 0, NINJA_TILE_DARK);
-  });
+  part(1, 1, 0, () => ninjaKeep(b, true));
+}
+
+/**
+ * The keep (castlekeep 1): its stone platform (NINJA_PLINTH) and its storeys
+ * (NINJA_STOREYS), each a white wall under a grey-blue roof whose eave stands out past
+ * it, the next storey rising out of that roof, the top one under a hipped roof and
+ * its gold ornaments; near (`far` false), its timbers, windows and the eaves' corners
+ * turned up. The same masses afar (hub-landmarks.ts), a few boxes and roofs
+ */
+function ninjaKeep(b: LowPolyBuilder, far: boolean) {
+  const [plinth, high] = NINJA_PLINTH;
+  b.box([0, 0, -8], 2 * plinth + 4, 2 * plinth + 4, 5, 0, NINJA_STONE_DARK);
+  b.box([0, 0, -6], 2 * plinth, 2 * plinth, 6 + high, 0, NINJA_STONE);
+  let z = high;
+  for (const [k, [half, wall, eave, rise]] of NINJA_STOREYS.entries()) {
+    const top = k === NINJA_STOREYS.length - 1;
+    b.box([0, 0, z - 1], 2 * half, 2 * half, wall + 1, 0, NINJA_PLASTER);
+    const roof = half + eave;
+    const next = NINJA_STOREYS[k + 1]?.[0] ?? 0;
+    // (a full pyramid, rising `rise` from its eave to the next storey's walls)
+    const full = top ? rise : rise / (1 - next / roof);
+    const eaveZ = z + wall - 1;
+    b.pyramid(
+      [0, 0, eaveZ],
+      2 * roof,
+      full,
+      0,
+      k % 2 ? NINJA_TILE_DARK : NINJA_TILE
+    );
+    if (!far) {
+      ninjaStoreyDetails(b, half, z, wall, k);
+      // (the roof's underside, its eave's corners turned up)
+      quad(
+        b,
+        [-roof, -roof, eaveZ - 0.1],
+        [roof, -roof, eaveZ - 0.1],
+        [roof, roof, eaveZ - 0.1],
+        [-roof, roof, eaveZ - 0.1],
+        NINJA_TILE_UNDER,
+        false,
+        true
+      );
+      for (const [sx, sy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        const c: Vec = [sx * roof, sy * roof, eaveZ];
+        const tip: Vec = [sx * (roof + 3), sy * (roof + 3), eaveZ + 4];
+        b.tri([c[0] - sx * 6, c[1], c[2] + 1.5], c, tip, NINJA_TILE_DARK, true);
+        b.tri([c[0], c[1] - sy * 6, c[2] + 1.5], c, tip, NINJA_TILE_DARK, true);
+      }
+    }
+    if (top) {
+      for (const side of [-1, 1]) {
+        const tip: Vec = [side * 5, 0, eaveZ + full - 1.5];
+        b.prism(tip, [tip[0], 0, tip[2] + 5], 1.4, 0.6, 4, NINJA_GOLD);
+      }
+    }
+    z = eaveZ + rise - 2;
+  }
+}
+
+/** A keep's storey's timbers (its bands, posts) and windows, round its walls */
+function ninjaStoreyDetails(
+  b: LowPolyBuilder,
+  half: number,
+  z: number,
+  wall: number,
+  k: number
+) {
+  const out = half + 0.3;
+  b.box([0, 0, z - 0.5], 2 * out, 2 * out, 3, 0, NINJA_TIMBER);
+  b.box([0, 0, z + wall - 3.2], 2 * out, 2 * out, 2.2, 0, NINJA_TIMBER);
+  const posts = 5;
+  for (let side = 0; side < 4; side++) {
+    const r = (side * Math.PI) / 2;
+    const c = Math.cos(r);
+    const s = Math.sin(r);
+    const at = (u: number, v: number): Vec => [u * c - v * s, u * s + v * c, 0];
+    for (let n = 0; n < posts; n++) {
+      const u = -half + (2 * half * (n + 0.5)) / posts;
+      const p = at(u, out);
+      b.box([p[0], p[1], z + 2], 1.6, 1.6, wall - 5, r, NINJA_TIMBER);
+      if (n < posts - 1) {
+        const w = at(u + half / posts, out + 0.1);
+        b.box(
+          [w[0], w[1], z + wall * (k === 0 ? 0.4 : 0.35)],
+          (2 * half) / posts - 5,
+          0.6,
+          wall * 0.3,
+          r,
+          NINJA_WINDOW
+        );
+      }
+    }
+  }
 }
 
 const FENCE_POST = "#5d646c";

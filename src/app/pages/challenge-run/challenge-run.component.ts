@@ -21,6 +21,7 @@ import {
   isMet,
 } from "../../engine/models/challenge";
 import { GameService } from "../../engine/services/game.service";
+import { ControlsService } from "../../engine/services/controls.service";
 import { RaceService } from "../../engine/services/race.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { ChallengeInfo, WORLDS, WorldInfo } from "../../menu/catalog";
@@ -44,11 +45,14 @@ const GARAGE_REWARDS: [string, number, string][] = [
   styleUrls: ["./challenge-run.component.scss"],
   imports: [RaceComponent, IconComponent, LapTimePipe],
   host: {
+    "[class.touch]": "isTouch",
     "(document:keydown)": "onKeydown($event)",
   },
 })
 export class ChallengeRunComponent implements OnDestroy {
   private router = inject(Router);
+  /** A touch screen: the quit button goes up, away from the stick */
+  readonly isTouch = inject(ControlsService).isTouchDevice;
   private raceService = inject(RaceService);
   private circuitService = inject(CircuitService);
   private state = inject(MenuStateService);

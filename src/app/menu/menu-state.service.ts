@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from "@angular/core";
+import { Injectable, computed, effect, inject, signal } from "@angular/core";
 import { DriverService } from "../engine/services/driver.service";
 import { Driver } from "../engine/models/driver";
 import { DriverStats } from "../engine/models/driverStats";
@@ -90,7 +90,26 @@ export function isLocked(
   return !!item.unlock && mode !== GameMode.sandbox && !unlocked;
 }
 
-/** Choices made in the menus, kept while the app runs. */
+/** The cylinder class chosen last (the island's pause menu, the races' menus) */
+export const DIFFICULTY_STORAGE_KEY = "retro-ng-kart.difficulty.v1";
+
+/** The cylinder class kept in the browser (cc100 when none or unknown) */
+function loadDifficultyId(): string {
+  try {
+    const saved = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+    if (saved && DIFFICULTIES.some((info) => info.id === saved)) {
+      return saved;
+    }
+  } catch {
+    // (private browsing: the default)
+  }
+  return "cc100";
+}
+
+/**
+ * Choices made in the menus, kept while the app runs; the cylinder class is also kept
+ * in the browser (as the settings), for the island and the races started from it.
+ */
 @Injectable({ providedIn: "root" })
 export class MenuStateService {
   private driverService = inject(DriverService);
@@ -113,7 +132,7 @@ export class MenuStateService {
   readonly doneBefore = computed(() =>
     this.mode() === GameMode.arena ? [this.arenaGameInfo().name] : []
   );
-  readonly difficultyId = signal("cc100");
+  readonly difficultyId = signal(loadDifficultyId());
   readonly worldId = signal(WORLDS[0].id);
   readonly challengeIndex = signal(0);
   readonly cupId = signal(CUPS[0].id);
@@ -185,6 +204,17 @@ export class MenuStateService {
       },
     };
   });
+
+  constructor() {
+    effect(() => {
+      const id = this.difficultyId();
+      try {
+        localStorage.setItem(DIFFICULTY_STORAGE_KEY, id);
+      } catch {
+        // (private browsing: kept for the session)
+      }
+    });
+  }
 
   /** Locked for the current mode (see isLocked) */
   isLocked(item: { unlock?: string; unlockKey?: string }): boolean {

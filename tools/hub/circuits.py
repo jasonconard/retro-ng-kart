@@ -56,7 +56,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from footings import facet_heights
-from frost_run import RUN_TYPES, lay_run
+from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
 from ninja_castle import CASTLE_TYPES, castle, lay_castle, off_spur, relief, spin
 
@@ -386,6 +386,9 @@ CIRCUITS = [
         "link": ([(6318, 4396), (6372, 4436)], 26),
         # (its moat 3 cells from the square's sides: its water kept up to 2)
         "edge_fill": 2,
+        # (no wild grass of the sakura hills on its roofs, gravel and paving: its
+        # lawns painted on its map)
+        "bare": True,
         "castle": True,
     },
     {
@@ -676,13 +679,24 @@ def square_cells(spec, cell):
     return slice(j0, j0 + n), slice(i0, i0 + n)
 
 
+def map_size(spec):
+    """The side of the circuit's map (px): its square on the island"""
+    return Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
+
+
+def to_island(spec, x, y, size):
+    """A point of the circuit's map (px) on the island (px): the pose's own
+    transformation (turned `turns` quarter turns, its corner at x0, y0; one map px an
+    island px; its heights the island's relief as laid there)"""
+    x, y = turn(x, y, size, spec["turns"])
+    return spec["x0"] + x, spec["y0"] + y
+
+
 def start_px(spec):
     """The circuit's start (island px): its site's place"""
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
-    size = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
-    x, y = turn(meta["startPosition"]["x"], meta["startPosition"]["y"], size,
-                spec["turns"])
-    return spec["x0"] + x, spec["y0"] + y
+    return to_island(spec, meta["startPosition"]["x"], meta["startPosition"]["y"],
+                     map_size(spec))
 
 
 #: The circuit's ground fades into the island's over this much of its square's sides
@@ -979,6 +993,10 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         # spur road: ninja_castle.py)
         h_rel, water, road = relief(spec, size, cx, cy, ii, jj, h_rel, water, road,
                                     ramp, cell)
+    if spec.get("run"):
+        # (Frost Peak's snow beside its turns at the tunnels' foot levelled, its bank
+        # beyond: frost_run.py)
+        h_rel = flatten_turns(cx, cy, h_rel, water)
 
     # The island's ground around the square: its median there is the circuit's 0
     ring = np.zeros((H, W), bool)

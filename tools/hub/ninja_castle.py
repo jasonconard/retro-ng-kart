@@ -14,7 +14,8 @@ offsets) is at most the floor's edge + EDGE_SNAP, so the step from a floor to th
 one below always falls between two rows (or columns) of points, the lower one within
 (edge + 8, edge + 24] px of the keep: the race's face's foot, its wall standing there.
 Round the stone base, its foot is the moat's water on three sides (from the first
-row of points off the base), the court's gravel on the court's side. Every dry point
+row of points off the base), the court's gravel on the court's side. The chute's deck
+is the road's height out to CHUTE_DECK px past its curb (its rails on it). Every dry point
 next to the water at least BANK over it. The spur road crosses the moat on a causeway
 (its ground the court's, no water within CAUSEWAY px of its centreline) and its road
 bit is set in the square.
@@ -36,7 +37,10 @@ Its pieces (`lay_castle`, after the square is stamped and eased):
   lantern under every other one, 16), sections along the race's gallery's axis every
   GALLERY_STEP px, leaning with the road (island.ts SLOPED_PROPS); their ceiling 26 px
   over the road, the camera (8 px up) under it; a portal at each end (`castlekeep` 32);
-- the keep's pavilion on the summit (`castlekeep` 1, a landmark seen from afar), the
+- the chute's rails (`castlewall` 128: the race's `castle-rail`, a section from each
+  post to the next, leaning with them, lifted to the road's height: its posts' tops),
+  their timber skirt down over the floors under the chute;
+- the keep on the summit (`castlekeep` 1, three storeys, a landmark seen from afar), the
   gates over the road (`castlekeep` 2), the nobori banners (`castlekeep` 4, 8, 16 by
   colour), the finish banner across the road (Frost Peak's, `frostrun` 16, as in the
   race: frost_run.py FINISH).
@@ -63,13 +67,15 @@ from local_random import local_uniform
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
-#: The map's models laid here (circuits.py skips them); its chute's rails left out
+#: The map's models laid here (circuits.py skips them)
 CASTLE_TYPES = {"castle-face", "castle-parapet", "castle-gallery", "castle-gate",
                 "castle-keep", "castle-rail", "castle-nobori", "frost-arch"}
 #: `castlewall`'s variants (bits; its slope code above SLOPE_SPAN: island.ts
 #: SLOPED_PROPS)
 FACE, BASE, PARAPET, GALLERY, LANTERN, TIP_LEFT, TIP_RIGHT = 1, 2, 4, 8, 16, 32, 64
-SLOPE_SPAN = 128
+#: (the chute's rails' sections, hub-props.ts)
+RAIL = 128
+SLOPE_SPAN = 256
 #: `castlekeep`'s: the keep, a gate, the banners by their colour, a gallery's portal
 KEEP, GATE, PORTAL = 1, 2, 32
 NOBORI = {"#c8322c": 4, "#f0e8d8": 8, "#2a2a3a": 16}
@@ -105,6 +111,10 @@ GALLERY_STEP = 16
 GALLERY_HALF = 33
 #: px: a gate's span between its posts at 100 % (hub-props.ts CASTLE_GATE_SPAN)
 GATE_SPAN = 80
+#: px: a rail's section at 100 % (hub-props.ts NINJA_RAIL.length)
+RAIL_LENGTH = 16
+#: px: the chute's deck (the road's height) out to this past its curb (relief)
+CHUTE_DECK = 16
 
 _CASTLE = {}
 
@@ -152,6 +162,19 @@ def relief(spec, size, cx, cy, ii, jj, h_rel, water, road, spur, cell):
     dx, dy = X - keep_c[0], Y - keep_c[1]
     cheb = np.maximum(np.abs(dx), np.abs(dy))
     kept = _structures(t)[cy, cx]
+    # (the chute's deck: the road's height out to its rails and a row of points past
+    # them, its timber skirt down to the terraces below, or its cut in the roofs up
+    # from there; no slope from its curb into a terrace under its rails)
+    deck = np.isin(t["kind"], ("chute", "kick"))[cy, cx] & (
+        t["d"][cy, cx] < t["edge"][cy, cx] + CHUTE_DECK)
+    kept |= deck
+    h_rel = np.where(deck, t["road_h"][cy, cx], h_rel)
+    # (its road, galleries and stairs: every point of a facet over its road on the
+    # road's own surface, past its curb under the walls: the floor flat across, sloping
+    # only along the way; no facet tilted up into a wall or down to a terrace)
+    floor = ndimage.maximum_filter(t["d"] < t["edge"], size=2 * cell - 1)[cy, cx]
+    kept |= floor
+    h_rel = np.where(floor, t["road_h"][cy, cx], h_rel)
     # (the race's ground off its road and walls: the court, the land past the moat)
     terrace = t["castle"][cy, cx].astype(np.float64)
     for level, edge in zip(mod.LEVELS, mod.HALVES):
@@ -203,10 +226,13 @@ def _along(dx, dy):
     return math.degrees(math.atan2(-dy, dx)) % 360
 
 
-def _code(grade, lift=0.0):
-    """A sloped prop's code (its hue over its variant's bits, island.ts propSlope)"""
+def _code(grade, lift=0.0, free=False):
+    """A sloped prop's code (its hue over its variant's bits, island.ts propSlope);
+    `free`: its lift unbounded upward (the chute's rails, up to their posts' tops)"""
     g = min(max(int(round(100 * grade)) + SLOPE_ZERO, 0), SLOPE_CODES - 1)
-    l_ = min(max(int(round(10 * lift)) + LIFT_ZERO, 0), 2 * LIFT_ZERO - 1)
+    l_ = max(int(round(10 * lift)) + LIFT_ZERO, 0)
+    if not free:
+        l_ = min(l_, 2 * LIFT_ZERO - 1)
     return g + SLOPE_CODES * l_
 
 
@@ -342,8 +368,37 @@ def lay_castle(spec, meta, fin, cell, prop_types, size, spur, seed):
             span = float(np.hypot(*(b - a)))
             add(prop_types.index("frostrun"), *c, 100 * span / FINISH_SPAN,
                 _along(*(b - a)), FINISH, "finish")
+    _rails(meta, t, turned, ground, add, wall)
     print("castle: %s" % ", ".join("%s %d" % kv for kv in sorted(counts.items())))
     return out
+
+
+def _rails(meta, t, turned, ground, add, wall):
+    """The chute's rails (the race's `castle-rail`: its posts' points and the road's
+    height there, `tops`): a section from each post to the next, leaning with them
+    (its grade), lifted to their height over the ground at its middle; the island's
+    height of the race's 0 read on the chute's deck"""
+    xy, hs, kinds = t["track"]["xy"], t["track"]["hs"], t["track"]["kinds"]
+    on = [i for i in range(len(xy)) if kinds[i] == "chute"]
+    offset = float(np.median([ground(*turned(*xy[i])) - hs[i] for i in on]))
+    lifts = []
+    for m in meta.get("models", []):
+        if m["type"] != "castle-rail":
+            continue
+        pts = np.array(turned(*np.array(m["points"], float).T)).T
+        tops = np.array(m["tops"], float) + offset
+        for a, b, za, zb in zip(pts[:-1], pts[1:], tops[:-1], tops[1:]):
+            length = float(np.hypot(*(b - a)))
+            if length < 1:
+                continue
+            c = (a + b) / 2
+            lift = (za + zb) / 2 - ground(*c)
+            lifts.append(lift)
+            add(wall, *c, PX * length / RAIL_LENGTH, _facing(*(b - a)),
+                RAIL + SLOPE_SPAN * _code((zb - za) / length, lift, free=True), "rail")
+    if lifts:
+        print("castle: the chute's rails lifted %.1f..%.1f px over the ground" % (
+            min(lifts), max(lifts)))
 
 
 def _gallery(m, turned, ground, add, wall, keep):

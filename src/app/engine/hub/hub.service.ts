@@ -74,6 +74,15 @@ import {
   fogRange,
 } from "./weather/hub-weather-fx";
 import { HubReturn } from "./hub-state.service";
+import {
+  HubCircuitFeatures,
+  HubFeatures,
+  HubFeaturesHost,
+  loadFeatures,
+} from "./hub-features";
+import { spinKart } from "../traps/trap";
+import { playTrapSound } from "../traps/trap-sounds";
+import { Actions } from "../ai/ai-driver";
 
 /**
  * The hub: a vast low-poly island the player drives across freely (no laps, no
@@ -92,6 +101,15 @@ const ISLAND = "assets/hub/island1/";
 const CAMERA_FOV = 100;
 /** The regions kept loaded around the kart (map px) */
 const REGIONS_AROUND = 5200;
+/**
+ * The regions are asked for this often (ms), around the kart and where it will be in
+ * PREFETCH_LEAD ms at its speed (200cc and a boost: ~600 px ahead), so that they are
+ * there before its chunks are built (no hole, even with a slow network); the far ones
+ * dropped every DROP_EVERY ms
+ */
+const PREFETCH_EVERY = 250;
+const PREFETCH_LEAD = 2500;
+const DROP_EVERY = 2000;
 
 /** The far pass: the coarse island, the sea and the sky (map px) */
 const FAR_NEAR = 200;
@@ -132,6 +150,15 @@ const RESPAWN_DELAY = 1600;
 const SAFE_TICKS = 20;
 /** A site's name shows within this distance (map px) */
 const SITE_RANGE = 420;
+/** Ground under this value is a wall (the races' WALL) */
+const WALL = 0.05;
+/** Hit (a trap): spinning, no control (the races' SPIN_ACTIONS) */
+const SPIN_ACTIONS: Actions = {
+  [MoveAction.no_move]: true,
+  [MoveAction.no_turn]: true,
+};
+/** The belts' arrows at night: never darker than this share */
+const MIN_BELT_LIGHT = 0.35;
 
 export interface HubHud {
   site: IslandSite | null;
@@ -212,8 +239,15 @@ export class HubService {
   /** The coarse island is not drawn within this distance (the chunks are) */
   private hole = 0;
   private water: HubWater | null = null;
+  /** The laid circuits' traps and belts, built near them (hub-features.ts) */
+  private features: HubFeatures | null = null;
+  private featureList: HubCircuitFeatures[] = [];
+  /** When the pause began (a spin-out waits with it) */
+  private pausedAt = -1;
   private container: HTMLElement | null = null;
   private player: Racer | null = null;
+  /** The kart's cylinder class (the pause menu's): its top speed and acceleration */
+  private difficulty: Difficulty = Difficulty.cc100;
 
   private animation = 0;
   private lastFrame = 0;
@@ -226,6 +260,8 @@ export class HubService {
   private safe: HubReturn = { x: 0, y: 0, rotation: 0 };
   private fps = 0;
   private hudAt = 0;
+  private prefetchAt = 0;
+  private dropAt = 0;
   private running = false;
   private paused = false;
   /** Paused with the engine's sound stopped (the pause menu) */
@@ -260,9 +296,10 @@ export class HubService {
       setHubGlow(ISLAND, island.info.glow);
       // (the sites' names on the signposts' arrows)
       setSignpostSites(island.info.sites);
-      [this.farTerrain, this.landmarks] = await Promise.all([
+      [this.farTerrain, this.landmarks, this.featureList] = await Promise.all([
         FarTerrain.load(ISLAND, island.info),
         loadLandmarks(ISLAND),
+        loadFeatures(`${ISLAND}features.json`),
       ]);
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
@@ -291,6 +328,16 @@ export class HubService {
       this.onPad = this.padAt(spawn.x, spawn.y);
       this.padEntered.set(null);
       this.buildScene(container);
+      // (the circuits' traps and belts: the races' code, on the island)
+      const features = new HubFeatures(
+        this.scene,
+        this.featureList,
+        this.featuresHost(),
+        this.profile.featureRange
+      );
+      this.features = features;
+      this.racerService.obstacle = (racer, x, y) =>
+        features.blocks(racer, x, y);
       await new Promise<void>((resolve, reject) =>
         this.racerService.loadDesignElement(this.player).subscribe({
           next: (design) => {
@@ -328,6 +375,23 @@ export class HubService {
     }
   }
 
+  /**
+   * The cylinder class of the kart, as in the races: the engine's level is divided by
+   * it (racer.service moveComputing), so the top speed and the acceleration change
+   * together, at once (kept for the next start)
+   */
+  setDifficulty(difficulty: Difficulty) {
+    this.difficulty = difficulty;
+    if (this.player) {
+      this.player.difficulty = difficulty;
+    }
+  }
+
+  /** The player's kart (the speedometer reads it), null before the island is there */
+  kart(): Racer | null {
+    return this.running ? this.player : null;
+  }
+
   /** The island's description (null before it is loaded) */
   islandInfo() {
     return this.island?.info ?? null;
@@ -343,6 +407,20 @@ export class HubService {
    * physics, the island's clock and its weather stand still; `silent`: the engine too.
    */
   setPaused(paused: boolean, silent = false) {
+    const player = this.player;
+    if (paused && !this.paused) {
+      this.pausedAt = performance.now();
+    } else if (!paused && this.paused && player && this.pausedAt >= 0) {
+      // (a spin-out, its blinking after, wait with the pause)
+      const waited = performance.now() - this.pausedAt;
+      if (player.spinUntil > this.pausedAt) {
+        player.spinUntil += waited;
+      }
+      if (player.safeUntil > this.pausedAt) {
+        player.safeUntil += waited;
+      }
+      this.pausedAt = -1;
+    }
     this.paused = paused;
     if (paused && silent) {
       this.silent = true;
@@ -485,7 +563,10 @@ export class HubService {
     this.audio.stopSound(SoundKey.drift);
     this.controls.setRacing(false);
     this.racerService.terrain = null;
+    this.racerService.obstacle = null;
     this.terrain = null;
+    this.features?.dispose();
+    this.features = null;
     this.chunks?.dispose();
     this.props?.dispose();
     this.farLandmarks?.dispose();
@@ -574,7 +655,7 @@ export class HubService {
       totalTime: 0,
       receivedItems: [],
       totalItems: [],
-      difficulty: Difficulty.cc100,
+      difficulty: this.difficulty,
     });
   }
 
@@ -699,6 +780,8 @@ export class HubService {
       alpha: false,
       antialias: false,
       powerPreference: "high-performance",
+      // (a stencil: the trapdoors' pits drawn through their openings, castle-traps.ts)
+      stencil: true,
     });
     renderer.outputColorSpace = LinearSRGBColorSpace;
     renderer.autoClear = false;
@@ -774,7 +857,9 @@ export class HubService {
       return;
     }
 
-    const actions = this.controls.getAction();
+    // (hit by a trap: spinning, no control)
+    const actions =
+      player.spinUntil > now ? SPIN_ACTIONS : this.controls.getAction();
     this.applyActions(player, actions);
     // (into a tunnel by a portal, out of it by either)
     const terrain = this.terrain;
@@ -796,6 +881,11 @@ export class HubService {
         this.onPad = pad;
         this.padEntered.set(pad);
       }
+    }
+    // The circuits' traps and belts near the kart (a trapdoor: it falls)
+    this.features?.tick(now, player);
+    if (player.fallStart >= 0) {
+      return;
     }
     if (
       this.ticks % SAFE_TICKS === 0 &&
@@ -911,11 +1001,14 @@ export class HubService {
       }
       const fire: DriftFire = this.racerService.getDriftingFire(player, now);
       pic = DRIFT_PICS[player.driftDirection][fire][frame];
+    } else if (player.spinUntil > now) {
+      // Hit: spins round and round (as in the races)
+      pic = viewPic((now / 2.2) % 360, player.driver.turntable);
     } else if (player.trick && player.airborne) {
       const spin = (now - player.trickStart) / TRICK_SPIN_MS;
       pic = viewPic(Math.min(1, spin) * 360, player.driver.turntable);
     }
-    if (this.controls.lookingBack) {
+    if (this.controls.lookingBack && player.spinUntil <= now) {
       pic = viewPic(180 - this.lean * LEAN_ANGLE, player.driver.turntable);
     }
     this.racerService.updateRacerPic(player, pic);
@@ -934,10 +1027,7 @@ export class HubService {
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
-    if (this.ticks % 120 === 0) {
-      island.ensureAround(x, y, REGIONS_AROUND / 2);
-      island.dropFar(x, y, REGIONS_AROUND);
-    }
+    this.prefetch(x, y, now);
 
     this.renderPlayer(x, y, alpha, delta, now);
     const camera = this.camera;
@@ -971,6 +1061,12 @@ export class HubService {
       this.farLandmarks.cull(farCamera);
     }
     this.farTerrain?.update(camera.position.x, camera.position.y, this.hole);
+    const light = this.kartLight;
+    this.features?.render(
+      now,
+      player,
+      Math.max(MIN_BELT_LIGHT, Math.min(1, Math.max(light.r, light.g, light.b)))
+    );
     const renderer = this.renderer;
     renderer.clear();
     renderer.render(this.farScene, farCamera);
@@ -1001,6 +1097,34 @@ export class HubService {
         x: Math.round(x),
         y: Math.round(y),
       });
+    }
+  }
+
+  /**
+   * The island's regions loaded ahead of the kart: around it (as far as its chunks are
+   * drawn), and around where it will be soon at its speed (faster karts look further)
+   */
+  private prefetch(x: number, y: number, now: number) {
+    if (now - this.prefetchAt < PREFETCH_EVERY) {
+      return;
+    }
+    this.prefetchAt = now;
+    const island = this.island;
+    const player = this.player;
+    const reach = Math.max(REGIONS_AROUND / 2, this.chunks.reach());
+    island.ensureAround(x, y, reach);
+    const lead = (Math.abs(player.speed) * PREFETCH_LEAD) / PHYSICS_STEP;
+    if (lead > 1) {
+      const sign = player.speed < 0 ? -1 : 1;
+      island.ensureAround(
+        x + Math.sin(player.angle) * lead * sign,
+        y + Math.cos(player.angle) * lead * sign,
+        reach
+      );
+    }
+    if (now - this.dropAt >= DROP_EVERY) {
+      this.dropAt = now;
+      island.dropFar(x, y, REGIONS_AROUND);
     }
   }
 
@@ -1035,7 +1159,12 @@ export class HubService {
       player.zBeforeJump +
       this.racerService.getJumpHeight(player, now) +
       fall.z;
-    obj.visible = fall.visible;
+    // (safe after a hit: blinking, as in the races)
+    obj.visible =
+      fall.visible &&
+      (this.paused ||
+        player.safeUntil <= now ||
+        Math.floor(now / 80) % 2 !== 0);
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
@@ -1166,6 +1295,74 @@ export class HubService {
     }
     this.weather.snap();
     this.hudAt = 0;
+  }
+
+  /** What the circuits' traps and belts need from the hub */
+  private featuresHost(): HubFeaturesHost {
+    const island = this.island;
+    return {
+      heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
+      isWall: (x, y) =>
+        !!this.terrain &&
+        this.terrain.ground(x, y) <= WALL &&
+        !this.terrain.isWater(x, y),
+      hit: (racer, now) => spinKart(racer, now),
+      hopHeight: (racer, now) => this.racerService.getJumpHeight(racer, now),
+      active: () => true,
+      fall: (racer, now) => this.fallThrough(racer, now),
+      solidFloor: true,
+      sound: (kind, volume) => {
+        if (!this.silent) {
+          this.audio.synth((ctx, out) => playTrapSound(ctx, out, kind, volume));
+        }
+      },
+      ready: ([x0, y0, x1, y1]) => {
+        const cell = island.info.cell;
+        return [
+          [x0, y0],
+          [x1, y0],
+          [x0, y1],
+          [x1, y1],
+          [(x0 + x1) / 2, (y0 + y1) / 2],
+        ].every(([x, y]) =>
+          island.pointLoaded(
+            Math.min(island.info.cols - 1, Math.round(x / cell)),
+            Math.min(island.info.rows - 1, Math.round(y / cell))
+          )
+        );
+      },
+      push: (racer, dx, dy) => {
+        const x = racer.x + dx;
+        const y = racer.y + dy;
+        if (
+          this.racerService.getGround(x, y) > WALL &&
+          !this.racerService.isLedge(racer, x, y)
+        ) {
+          racer.x = x;
+          racer.y = y;
+        }
+      },
+    };
+  }
+
+  /** Through a trapdoor: the kart falls, put back past it (its `lastDryX`, `lastDryY`) */
+  private fallThrough(racer: Racer, now: number) {
+    if (racer.fallStart >= 0) {
+      return;
+    }
+    this.safe = {
+      x: racer.lastDryX,
+      y: racer.lastDryY,
+      rotation: racer.rotation,
+      tunnel: this.terrain?.tunnel,
+    };
+    racer.fallStart = now;
+    racer.respawned = false;
+    racer.falls++;
+    racer.trick = false;
+    racer.accelerationLevel = 0;
+    racer.speed = 0;
+    this.racerService.cancelDrift(racer);
   }
 
   private kartSound() {

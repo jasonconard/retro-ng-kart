@@ -10,6 +10,7 @@ import {
   Scene,
 } from "three";
 import { CircuitConveyor } from "../models/circuit";
+import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "../services/driver.service";
 
 /** Map px between two chevrons along a belt */
 const PERIOD = 36;
@@ -26,6 +27,48 @@ const TEX_H = 18;
 const ARROW = "#e8bc30";
 const SLAT = "rgba(0, 0, 0, 0.35)";
 
+/** What a belt's push needs of a kart */
+export interface BeltKart {
+  x: number;
+  y: number;
+  difficulty: number;
+  driver: { stats: { speed: number } };
+}
+
+/** The kart (on the ground) is on the belt's rectangle (map px) */
+export function onBelt(belt: CircuitConveyor, x: number, y: number): boolean {
+  return (
+    x >= belt.x &&
+    x < belt.x + belt.width &&
+    y >= belt.y &&
+    y < belt.y + belt.height
+  );
+}
+
+/**
+ * The belt's push on a kart this tick (map px), null off it: its way (dx, dy), or with
+ * a `boost` that share of the kart's own top speed its way. Against it, the kart is
+ * held back (a brake); with it, carried faster. The races' and the hub's.
+ */
+export function beltPush(
+  belt: CircuitConveyor,
+  racer: BeltKart
+): [number, number] | null {
+  if (!onBelt(belt, racer.x, racer.y)) {
+    return null;
+  }
+  if (!belt.boost) {
+    return [belt.dx, belt.dy];
+  }
+  const way = Math.hypot(belt.dx, belt.dy) || 1;
+  const push =
+    (belt.boost *
+      (MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed)) /
+    racer.difficulty /
+    way;
+  return [belt.dx * push, belt.dy * push];
+}
+
 /**
  * The belts drawing their arrows (`arrows`): a strip over the belt following the
  * relief, chevrons pointing the way it pushes and running that way (the texture's
@@ -41,7 +84,7 @@ export class Belts {
     belts: CircuitConveyor[],
     heightAt: (x: number, y: number) => number,
     /** The arrows' brightness (0..1: under a roof, dimmer) */
-    light = 1
+    private readonly light = 1
   ) {
     this.texture = Belts.arrowTexture();
     this.material = new MeshBasicMaterial({
@@ -62,6 +105,11 @@ export class Belts {
 
   static wanted(belts: CircuitConveyor[] | undefined): CircuitConveyor[] {
     return (belts ?? []).filter((belt) => belt.arrows);
+  }
+
+  /** The arrows dimmed by the hour (the hub's night: a share of their brightness) */
+  setLight(share: number) {
+    this.material.color.setScalar(this.light * share);
   }
 
   /** Every frame: the arrows run the belts' way */

@@ -88,10 +88,11 @@ import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
 import { PowerHost, Powers } from "../world/powers";
 import { buildLowPoly } from "../world/lowpoly";
 import { Volcano } from "../world/volcano";
-import { Belts } from "../world/belts";
+import { beltPush, Belts } from "../world/belts";
 import { Generator } from "../world/generator";
 import { ShipLights } from "../world/ship-lights";
 import { Traps } from "../traps/traps";
+import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { POWERS, POWER_IDS, PowerId } from "../models/power";
@@ -203,9 +204,7 @@ const CARRY_CAMERA_BACK = 10;
 const CARRY_CAMERA_UP = 5;
 const CARRY_CAMERA_SMOOTHING = 220;
 /** A lava bomb landing next to a kart: it spins out (ms), then is safe a while */
-const VOLCANO_SPIN = 1100;
-const VOLCANO_SAFE = 1500;
-const VOLCANO_HIT_SPEED = 0.25;
+const VOLCANO_SPIN = HIT_SPIN;
 /**
  * A battle: the AIs choose what to go after every so many ticks; reached closer than
  * this (map pixels), a box is done; the end is shown this long before the results (ms)
@@ -1944,25 +1943,9 @@ export class GameService {
     }
     const circuit = this.race.circuit;
     for (const belt of circuit.conveyors ?? []) {
-      if (
-        racer.x >= belt.x &&
-        racer.x < belt.x + belt.width &&
-        racer.y >= belt.y &&
-        racer.y < belt.y + belt.height
-      ) {
-        if (belt.boost) {
-          // (its way, by a share of the kart's own top speed)
-          const way = Math.hypot(belt.dx, belt.dy) || 1;
-          const push =
-            (belt.boost *
-              (MAX_SPEED_BASE +
-                MAX_SPEED_PER_STAT * racer.driver.stats.speed)) /
-            racer.difficulty /
-            way;
-          this.pushKart(racer, belt.dx * push, belt.dy * push);
-        } else {
-          this.pushKart(racer, belt.dx, belt.dy);
-        }
+      const push = beltPush(belt, racer);
+      if (push) {
+        this.pushKart(racer, push[0], push[1]);
       }
     }
     for (const zone of circuit.poisonZones ?? []) {
@@ -1980,13 +1963,7 @@ export class GameService {
     if (this.powers) {
       return this.powers.hit(racer, now, VOLCANO_SPIN);
     }
-    if (racer.fallStart >= 0 || racer.safeUntil > now) {
-      return false;
-    }
-    racer.spinUntil = now + VOLCANO_SPIN;
-    racer.safeUntil = racer.spinUntil + VOLCANO_SAFE;
-    racer.accelerationLevel *= VOLCANO_HIT_SPEED;
-    return true;
+    return spinKart(racer, now, VOLCANO_SPIN);
   }
 
   /** What the objects need from the game */

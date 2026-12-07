@@ -78,6 +78,7 @@ const SETTING_KEYS: SettingRow["key"][] = [
   "fullscreen",
   "hubProfile",
   "showMinimap",
+  "showSpeedometer",
   "showFps",
 ];
 const ALL_ROWS = [...ROWS.sound, ...ROWS.display];
@@ -111,8 +112,8 @@ function fullscreenAvailable(): boolean {
 
 /**
  * The island's pause menu, over the frozen game: resume, the driver and the garage's
- * parts, the cylinder class of the races started from the island, a few settings (the
- * Paramètres page's ones), back to the title (confirmed). The keys come from the hub's
+ * parts, the cylinder class (the island's kart and the races started there), a few
+ * settings (the Paramètres page's ones), back to the title (confirmed). The keys come from the hub's
  * page (onKey): arrows move, Enter chooses, Escape goes back (or resumes).
  */
 @Component({
