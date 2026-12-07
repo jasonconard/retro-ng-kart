@@ -5,6 +5,7 @@ import {
   ATTR_ROAD,
   ATTR_WATER,
   CARAVANSERAI_WALLS,
+  CASTLE_WALLS,
   ISLAND_FORMAT,
   Island,
   NO_BIOME,
@@ -44,6 +45,27 @@ describe("island solids", () => {
     const straight = [0, 0, 20, 5, 1, 0];
     expect(Island.insideSolid(straight, 15, 0)).toBe(true);
     expect(Island.insideSolid(straight, 0, 15)).toBe(false);
+  });
+
+  it("lets the kart into the ruined castle's courtyard through its breach only", () => {
+    // (drawn at scale 1, its front (+y) facing the map's north at rotation 0)
+    const walls = solidEntries(CASTLE_WALLS, {
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+    }).flat();
+    // (the courtyard, the breach in the front wall, outside it)
+    expect(Island.insideSolid(walls, 0, 0)).toBe(false);
+    expect(Island.insideSolid(walls, 5, -40)).toBe(false);
+    expect(Island.insideSolid(walls, 0, -50)).toBe(false);
+    // (the walls all round, the towers at the corners)
+    expect(Island.insideSolid(walls, 20, -40)).toBe(true);
+    expect(Island.insideSolid(walls, -20, -40)).toBe(true);
+    expect(Island.insideSolid(walls, 0, 40)).toBe(true);
+    expect(Island.insideSolid(walls, 40, 0)).toBe(true);
+    expect(Island.insideSolid(walls, -40, 10)).toBe(true);
+    expect(Island.insideSolid(walls, 45, 45)).toBe(true);
   });
 
   it("lets the kart into a caravanserai's courtyard through its gate only", () => {

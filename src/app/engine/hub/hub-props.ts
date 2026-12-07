@@ -1682,6 +1682,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A clump of birches, an autumn tree, a dead tree, a mossy fallen trunk or a
    * stump: PARTS, its variants (woodlandParts) */
   woodland: () => undefined,
+  // ---- The countryside's landmarks (landmarks_country.py) ----
+  /** Half 12 × 8, ~27 high, its race out to y 16.5: a water mill (see watermill();
+   * its wheel: SPINNING) */
+  watermill: (b) => watermill(b),
+  /** Its curtain wall, keep or fallen blocks: PARTS, its variants (castleParts) */
+  castle: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -5831,9 +5837,13 @@ function galaPalace(b: LowPolyBuilder) {
   }
 }
 
+/** The water mill's wheel: its axle's height, its radius, its two rims (model y) */
+const MILL_WHEEL = { z: 8, radius: 9.6, y0: 9.4, y1: 12.6 };
+
 /**
- * The props with a part turning (the windmills' sails, the lighthouses' beams): that
- * part's model, added after the prop's own (its vertices marked `hubSpin` = 1), turned
+ * The props with a part turning (the windmills' sails, the water mills' wheels, the
+ * lighthouses' beams): that part's model, added after the prop's own (its vertices
+ * marked `hubSpin` = 1), turned
  * in the vertex shader around a horizontal axis along the model's y, through x = 0,
  * z = `height` (or, `upright`, around the model's z axis, reaching out at night only):
  * about one turn in 7 s in a calm, faster in the wind, each instance at its own angle.
@@ -5842,6 +5852,11 @@ const SPINNING: Record<
   string,
   { height: number; upright?: boolean; build: (b: LowPolyBuilder) => void }
 > = {
+  watermill: {
+    height: MILL_WHEEL.z,
+    /** The paddle wheel in front of the house, over its race */
+    build: (b) => millWheel(b),
+  },
   windmill: {
     height: 30,
     /** The hub, the four sails (an X), facing +y */
@@ -6109,12 +6124,405 @@ function woodlandParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+// ---- The countryside's landmarks (landmarks_country.py) ----
+
+const MILL_STONE = "#a39a8a";
+const MILL_STONE_DARK = "#857d70";
+const PLASTER = "#efe3c6";
+const TIMBER = "#4a3222";
+const MILL_ROOF = "#8e4a34";
+const MILL_ROOF_DARK = "#6e3626";
+const RACE_WATER = "#4f8fc0";
+const RACE_WATER_LIGHT = "#7fb6dc";
+const RACE_FLOOR = "#4a4640";
+
+/**
+ * Half 12 × 8, ~27 high, its race out to y 16.5 (front +y): a water mill, its ground
+ * floor of stone and its upper floor half-timbered (plaster between dark beams, braces
+ * on the long walls), a tiled roof with its ridge along x, a door and small windows; in
+ * front, a short millrace along x between the house's wall and a low stone wall, its
+ * water, a sluice gate upstream (the wheel: SPINNING)
+ */
+function watermill(b: LowPolyBuilder) {
+  const [hx, hy] = [12, 8];
+  b.box([0, 0, -3], hx * 2, hy * 2, 12, 0, MILL_STONE);
+  band(b, hx, hy, 8, 9.2, MILL_STONE_DARK);
+  // (the upper floor overhanging a little: plaster, its frame of beams)
+  const [ux, uy] = [hx + 0.6, hy + 0.6];
+  b.box([0, 0, 9], ux * 2, uy * 2, 8.5, 0, PLASTER);
+  band(b, ux, uy, 9, 9.8, TIMBER);
+  band(b, ux, uy, 16.7, 17.5, TIMBER);
+  for (const side of ["front", "back"] as const) {
+    for (const u of [-12.2, -6, 0, 6, 12.2]) {
+      panel(b, ux, uy, side, u, 0.8, 9.8, 16.7, TIMBER);
+    }
+  }
+  for (const side of ["left", "right"] as const) {
+    for (const u of [-8.2, 0, 8.2]) {
+      panel(b, ux, uy, side, u, 0.8, 9.8, 16.7, TIMBER);
+    }
+  }
+  // (the braces between the posts, on the long walls)
+  for (const y of [uy + 0.3, -uy - 0.3]) {
+    for (const [x0, x1] of [
+      [-12, -6.2],
+      [6.2, 12],
+    ]) {
+      diagonal(b, [x0, y, 9.8], [x1, y, 16.7], 0.7, TIMBER);
+    }
+  }
+  // (the windows: upstairs between the braces, a small one below; the door at -x)
+  for (const side of ["front", "back"] as const) {
+    panel(b, ux, uy, side, -3, 2.6, 12, 14.6, WINDOW_DARK, false, 0.35);
+    panel(b, ux, uy, side, 3, 2.6, 12, 14.6, WINDOW_DARK, false, 0.35);
+  }
+  panel(b, hx, hy, "back", 6, 2.4, 3, 5.6, WINDOW_DARK);
+  panel(b, hx, hy, "left", -2, 4, -1, 6.5, WOOD_DARK);
+  panel(b, hx, hy, "left", -2, 4.8, 6.5, 7.1, MILL_STONE_DARK, false, 0.4);
+  // (the roof: its ridge along x, the gables plastered, a chimney)
+  roof(
+    b,
+    [
+      [-uy - 1.6, 16.6],
+      [0, 26.5],
+      [uy + 1.6, 16.6],
+    ],
+    ux + 1.4,
+    MILL_ROOF
+  );
+  ends(
+    b,
+    [
+      [-uy, 17.4],
+      [0, 26],
+      [uy, 17.4],
+    ],
+    ux,
+    PLASTER
+  );
+  b.prism(
+    [-ux - 1.4, 0, 26.5],
+    [ux + 1.4, 0, 26.5],
+    0.6,
+    0.6,
+    4,
+    MILL_ROOF_DARK
+  );
+  b.box([6, -3, 21], 2.6, 2.6, 8, 0, MILL_STONE_DARK);
+  // The race in front: its floor, its water, the low wall beyond, the sluice upstream
+  const [r0, r1, rx] = [hy, 15, 17.5];
+  quad(
+    b,
+    [-rx, r0, 0.15],
+    [rx, r0, 0.15],
+    [rx, r1, 0.15],
+    [-rx, r1, 0.15],
+    RACE_FLOOR
+  );
+  quad(
+    b,
+    [-rx, r0, 1.1],
+    [rx, r0, 1.1],
+    [rx, r1, 1.1],
+    [-rx, r1, 1.1],
+    RACE_WATER
+  );
+  for (const x of [-14, -4, 8, 15]) {
+    quad(
+      b,
+      [x - 1.6, r0 + 2.4, 1.15],
+      [x + 1.6, r0 + 2.4, 1.15],
+      [x + 1.6, r0 + 3, 1.15],
+      [x - 1.6, r0 + 3, 1.15],
+      RACE_WATER_LIGHT
+    );
+  }
+  b.box([0, r1 + 0.75, -1], rx * 2, 1.5, 3.6, 0, MILL_STONE);
+  for (const x of [-rx + 0.75, rx - 0.75]) {
+    b.box([x, (r0 + r1) / 2, -1], 1.5, r1 - r0, 2.4, 0, MILL_STONE_DARK);
+  }
+  for (const y of [r0 + 0.4, r1 - 0.4]) {
+    b.prism([-15, y, 0], [-15, y, 6.5], 0.45, 0.45, 4, WOOD_DARK);
+  }
+  b.box([-15, (r0 + r1) / 2, 2.6], 0.6, r1 - r0, 2.6, 0, WOOD);
+  b.prism([-15, r0 + 0.4, 6.2], [-15, r1 - 0.4, 6.2], 0.35, 0.35, 4, WOOD_DARK);
+  // (the axle's bearing on the wall)
+  b.box([0, hy, MILL_WHEEL.z - 1.6], 2.6, 1, 3.2, 0, WOOD_DARK);
+}
+
+/**
+ * The water mill's paddle wheel (SPINNING, about the model's y axis at MILL_WHEEL.z):
+ * its axle from the wall, two rims of 12 segments, spokes, 12 paddles between them
+ */
+function millWheel(b: LowPolyBuilder) {
+  const { z, radius, y0, y1 } = MILL_WHEEL;
+  b.prism([0, 8.4, z], [0, y1 + 0.9, z], 0.8, 0.8, 6, WOOD_DARK);
+  const n = 12;
+  const at = (a: number, r: number, y: number): Vec => [
+    Math.cos(a) * r,
+    y,
+    z + Math.sin(a) * r,
+  ];
+  for (const y of [y0, y1]) {
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2;
+      const a1 = ((k + 1) / n) * Math.PI * 2;
+      b.prism(
+        at(a0, radius - 1, y),
+        at(a1, radius - 1, y),
+        0.4,
+        0.4,
+        4,
+        WOOD_DARK
+      );
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + 0.26;
+      b.prism([0, y, z], at(a, radius - 1, y), 0.32, 0.32, 4, WOOD);
+    }
+  }
+  for (let k = 0; k < n; k++) {
+    const a = ((k + 0.5) / n) * Math.PI * 2;
+    quad(
+      b,
+      at(a, radius - 3, y0 - 0.2),
+      at(a, radius, y0 - 0.2),
+      at(a, radius, y1 + 0.2),
+      at(a, radius - 3, y1 + 0.2),
+      WOOD_LIGHT,
+      false,
+      true
+    );
+  }
+}
+
+const CASTLE_STONE = "#a8a294";
+const CASTLE_STONE_LIGHT = "#bdb7a8";
+const CASTLE_STONE_DARK = "#837d72";
+const IVY = "#3f6e2e";
+const IVY_LIGHT = "#5a8a3a";
+
+/**
+ * The castle's curtain wall: its half side, its walls' half thickness, its towers'
+ * radius, the breach's half width (as island.ts CASTLE_WALLS)
+ */
+const CASTLE = { half: 40, wall: 2, tower: 7.5, breach: 8 };
+
+/**
+ * A stretch of the ruined curtain wall from (x0, y0) to (x1, y1) (along x or y), in
+ * sections of its own heights, a few stubs of merlons on the highest
+ */
+function ruinedWall(
+  b: LowPolyBuilder,
+  from: [number, number],
+  to: [number, number],
+  heights: number[]
+) {
+  const [x0, y0] = from;
+  const [x1, y1] = to;
+  const n = heights.length;
+  const alongX = y0 === y1;
+  const length = Math.hypot(x1 - x0, y1 - y0) / n;
+  const thick = CASTLE.wall * 2;
+  for (const [k, h] of heights.entries()) {
+    const t = (k + 0.5) / n;
+    const [cx, cy] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
+    const [sx, sy] = alongX ? [length + 0.1, thick] : [thick, length + 0.1];
+    const color = k % 3 === 1 ? CASTLE_STONE_LIGHT : CASTLE_STONE;
+    b.box([cx, cy, -1], sx, sy, h + 1, 0, color);
+    if (h >= 14) {
+      const [mx, my] = alongX ? [length * 0.22, 0] : [0, length * 0.22];
+      const [wx, wy] = alongX ? [2.2, 3.6] : [3.6, 2.2];
+      b.box([cx - mx, cy - my, h], wx, wy, 2.4, 0, CASTLE_STONE);
+      b.box([cx + mx, cy + my, h], wx, wy, 1.4, 0, CASTLE_STONE_DARK);
+    }
+  }
+}
+
+/** A chipped round tower at (x, y): `h` high, the stubs of its rim at their heights */
+function ruinedTower(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  h: number,
+  rim: number[]
+) {
+  const r = CASTLE.tower;
+  drum(b, x, y, -1, h, r, r - 0.6, 9, CASTLE_STONE, CASTLE_STONE_DARK);
+  drum(b, x, y, -1, 2.5, r + 0.4, r + 0.2, 9, CASTLE_STONE_DARK);
+  for (const [k, top] of rim.entries()) {
+    const a = (k / rim.length) * Math.PI * 2 + 0.4;
+    b.box(
+      [x + Math.cos(a) * (r - 1.8), y + Math.sin(a) * (r - 1.8), h - 0.2],
+      2.6,
+      2.6,
+      top,
+      a,
+      k % 2 ? CASTLE_STONE_LIGHT : CASTLE_STONE
+    );
+  }
+  // (its arrow slits looking out)
+  for (const a of [0.8, 2.4, 4]) {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const out = r - 0.2;
+    for (const z of [h * 0.35, h * 0.7]) {
+      quad(
+        b,
+        [x + c * out - s * 0.4, y + s * out + c * 0.4, z],
+        [x + c * out + s * 0.4, y + s * out - c * 0.4, z],
+        [x + c * out + s * 0.4, y + s * out - c * 0.4, z + 2.6],
+        [x + c * out - s * 0.4, y + s * out + c * 0.4, z + 2.6],
+        WINDOW_DARK,
+        false,
+        true
+      );
+    }
+  }
+}
+
+/**
+ * Ivy over a wall: a few flat clumps climbing from (x, y), `up` high, straying along
+ * the wall (along x, or y)
+ */
+function ivy(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  up: number,
+  alongY = false
+) {
+  for (let z = 0.5, k = 0; z < up; z += 2.6, k++) {
+    const stray = Math.sin(k * 1.7) * 1.2;
+    b.blob(
+      [alongY ? x : x + stray, alongY ? y + stray : y, z + 1.2],
+      1.9 - (z / up) * 0.6,
+      1.6,
+      k % 2 ? IVY_LIGHT : IVY,
+      0.3
+    );
+  }
+}
+
+/**
+ * The ruined castle on its hill (landmarks_country.py), one piece per variant (the
+ * prop's 6th number, a bit each):
+ *
+ * - 1: its curtain wall, half 40 (CASTLE), crumbled to uneven heights, four chipped
+ *   round towers at its corners (one fallen low), a breach 16 wide in its front (+y)
+ *   down to a low heap of rubble the kart drives over into the courtyard (island.ts
+ *   CASTLE_WALLS), ivy on it;
+ * - 2: its truncated keep, half 11 (13 with its buttresses and ivy), ~44 high, its
+ *   broken top, buttresses, slits and door (+y), ivy up its west side;
+ * - 4: a few fallen blocks, tumbled, within radius 5
+ */
+function castleParts(b: LowPolyBuilder, part: PropPart) {
+  const { half, tower, breach, wall } = CASTLE;
+  part(1, 1, 0, () => {
+    const c = half - tower + 1;
+    ruinedWall(b, [-c, -half], [c, -half], [15, 17, 12, 16, 10, 14, 17, 13]);
+    ruinedWall(b, [-half, -c], [-half, c], [14, 16, 11, 7, 12, 16, 15, 13]);
+    ruinedWall(b, [half, -c], [half, c], [16, 13, 15, 17, 11, 9, 14, 12]);
+    ruinedWall(b, [-c, half], [-breach, half], [15, 12, 9, 5]);
+    ruinedWall(b, [c, half], [breach, half], [16, 13, 8, 4]);
+    ruinedTower(b, -half, -half, 26, [3, 1.5, 4, 2.5, 1]);
+    ruinedTower(b, half, -half, 21, [2, 3.5, 1, 2.5]);
+    ruinedTower(b, -half, half, 23, [4, 2, 1, 3]);
+    ruinedTower(b, half, half, 12, [1.5, 3, 0.8]);
+    // (the breach's rubble, low: the kart drives over it)
+    for (const [x, y, r] of [
+      [-6, half + 2.5, 2.6],
+      [5.5, half - 1.5, 2.2],
+      [-1, half + 4.5, 1.8],
+      [3, half + 3, 1.6],
+      [-4, half - 3, 1.4],
+    ]) {
+      b.blob([x, y, 0], r, 1.2, CASTLE_STONE_DARK, 0.3);
+    }
+    // (the ivy over the walls, outside and in)
+    for (const [x, y, up] of [
+      [-22, -half - wall, 12],
+      [10, -half - wall, 14],
+      [-half - wall, 14, 11],
+      [half + wall, -18, 12],
+      [-22, half + wall, 10],
+      [half - wall, 20, 9],
+      [-12, -half + wall, 13],
+    ]) {
+      ivy(
+        b,
+        x,
+        y,
+        up,
+        Math.abs(x) === half - wall || Math.abs(x) === half + wall
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    const k = 11;
+    b.box([0, 0, -1], k * 2, k * 2, 35, 0, CASTLE_STONE);
+    band(b, k, k, -1, 3, CASTLE_STONE_DARK, 0.6);
+    band(b, k, k, 22, 23, CASTLE_STONE_DARK, 0.3);
+    // (the buttresses at its corners)
+    for (const [x, y] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      b.box(
+        [x * (k - 0.6), y * (k - 0.6), -1],
+        3,
+        3,
+        x + y === 0 ? 14 : 20,
+        Math.PI / 4,
+        CASTLE_STONE_DARK
+      );
+    }
+    // (its broken top: the stubs of its walls, one corner fallen)
+    for (const [x, y, sx, sy, top] of [
+      [-7, -k + 1.2, 8, 2.4, 9],
+      [2, -k + 1.2, 10, 2.4, 6],
+      [k - 1.2, -6, 2.4, 10, 7],
+      [k - 1.2, 5, 2.4, 8, 3],
+      [-k + 1.2, -2, 2.4, 14, 8],
+      [-4, k - 1.2, 10, 2.4, 4],
+    ]) {
+      b.box([x, y, 34], sx, sy, top, 0, CASTLE_STONE_LIGHT);
+    }
+    // (the slits, the door facing the courtyard (+y))
+    for (const side of SIDES) {
+      for (const [u, z] of [
+        [-4, 12],
+        [4, 26],
+        [0, 33],
+      ]) {
+        panel(b, k, k, side, u, 1, z, z + 3.4, WINDOW_DARK);
+      }
+    }
+    panel(b, k, k, "front", 0, 4.4, -1, 7, WOOD_DARK, false, 0.35);
+    panel(b, k, k, "front", 0, 5.6, 7, 8, CASTLE_STONE_DARK, false, 0.4);
+    // (the ivy up its west side)
+    for (const y of [-6, -1, 5]) {
+      ivy(b, -k - 0.4, y, 20 + y, true);
+    }
+  });
+  part(4, 1, 0, () => {
+    b.box([-2, 1, -0.5], 4, 3.4, 3.2, 0.4, CASTLE_STONE);
+    b.box([2.2, -1.4, -0.5], 3.4, 3, 2.6, -0.3, CASTLE_STONE_LIGHT);
+    b.box([0.6, 2.8, -0.5], 2.6, 2.2, 2, 1.1, CASTLE_STONE_DARK);
+    b.box([-1.2, -2.6, -0.5], 2.2, 2, 1.6, 0.7, CASTLE_STONE);
+    b.blob([-2, 1, 3], 1.6, 0.8, IVY, 0.25);
+    b.blob([3.2, 1.6, 0], 1.2, 0.8, CASTLE_STONE_DARK, 0.3);
+  });
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
  * valley station's only), the gardens' swing, bench, clothesline and fruit tree (one
  * shown each), the city's bench, bin, hydrant or planter and its bus shelter or kiosk
- * (one shown each), added after the prop's own model
+ * (one shown each), the ruined castle's walls, keep and fallen blocks, added after the
+ * prop's own model
  */
 const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   chalet: chaletParts,
@@ -6131,6 +6539,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   monolith: monolithParts,
   ninjaprop: ninjaPropParts,
   woodland: woodlandParts,
+  castle: castleParts,
 };
 
 /**

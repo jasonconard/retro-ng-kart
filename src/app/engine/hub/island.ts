@@ -248,6 +248,28 @@ export const CARAVANSERAI_WALLS: readonly SolidBox[] = [
   [0, 0, 4.6, 4.6],
 ];
 
+/** The water mill's house and its race with the wheel in front (model units,
+ * hub-props.ts: half 12 x 8, the race along x out to y 16.5) */
+export const WATERMILL_WALLS: readonly SolidBox[] = [
+  [0, 0, 12.5, 8.5],
+  [0, 12.25, 17.5, 4.25],
+];
+
+/** The ruined castle's curtain wall (model units, hub-props.ts CASTLE: half 40, walls
+ * 4 thick, round towers 7.5 at its corners, its breach on the front +y between x -8
+ * and 8) */
+export const CASTLE_WALLS: readonly SolidBox[] = [
+  [0, -40, 40, 2],
+  [-40, 0, 2, 40],
+  [40, 0, 2, 40],
+  [-24, 40, 16, 2],
+  [24, 40, 16, 2],
+  [-40, -40, 6.5, 6.5],
+  [40, -40, 6.5, 6.5],
+  [-40, 40, 6.5, 6.5],
+  [40, 40, 6.5, 6.5],
+];
+
 /**
  * The props stopping the kart (model units, as drawn at scale 1): a number is a
  * trunk's radius, a pair a building's footprint (half its width along the model's x,
@@ -382,6 +404,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the woods' variety: its trunks, stumps and fallen trunks, their variants' own,
   // SOLID_VARIANTS, the biggest here)
   woodland: [14, 3],
+  // (the countryside's water mills: their house, their race and wheel in front)
+  watermill: WATERMILL_WALLS,
+  // (the ruined castle: its pieces' own, SOLID_VARIANTS, its curtain wall here)
+  castle: CASTLE_WALLS,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -410,6 +436,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [15.5, 33] },
   // (the woods' birch clump, autumn tree, dead tree, fallen trunk along x, stump)
   woodland: { 1: 3, 2: 3, 4: 2.6, 8: [14, 3], 16: 3.2 },
+  // (the ruined castle's curtain wall (its breach open into the courtyard), its keep
+  // with its buttresses, its fallen blocks)
+  castle: { 1: CASTLE_WALLS, 2: [13, 13], 4: 5 },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

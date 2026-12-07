@@ -631,6 +631,41 @@ clumps, 55 dead, 72 fallen, 86 stumps; meadow 38, 48, 13, 4, 20; taiga 167 birch
 clumps, 75 dead, 47 fallen, 63 stumps; rock 15 dead, 2 fallen, 8 stumps (977 in all);
 140 saplings, 124 giants.
 
+## The countryside's landmarks (`landmarks_country.py`)
+
+Two points of interest in the meadows and forests. The export calls
+`place_country_landmarks` after the woods' variety and before the footings (its own
+random numbers, SEED + 2033): every other site, road, trail and prop stays where it was
+(only the plants under the new props are removed).
+
+- Water mills (`watermill`, MILLS = 3 at most, MILL_APART px apart): a stone ground
+  floor, a half-timbered upper floor (plaster, dark posts and braces), a tiled roof,
+  and in front (+y, facing the river) a short stone-lined millrace along x with its
+  water and a sluice gate; its paddle wheel turns (SPINNING, about the model's y at
+  z 8, as the windmills' sails). Laid on dry land MILL_RIVER cells from a river (not a
+  lake), WAY px from a road's or trail's edge with the river between neither (the
+  river's nearest water within RIVER_WAY of a way: it runs beside one), far from the
+  bridges, sites and made things, on ground varying less than MILL_FLAT; levelled to
+  its centre over MILL_LEVEL cells, eased over MILL_EASE (never the water's first cell,
+  roads, trails, circuits). Solid: `WATERMILL_WALLS` (its house, its race and wheel).
+- A ruined castle (`castle`, variants: PARTS bits, SOLID_VARIANTS): 1 its curtain wall,
+  half 40, crumbled, four chipped round towers, a breach 16 wide in its front down to
+  low rubble (`CASTLE_WALLS`, a list of boxes: the kart drives into the courtyard); 2
+  its truncated keep (~44 high, [13, 13]); 4 fallen blocks (radius 5); ivy on them.
+  On the best clear hilltop (the highest point within HILL cells, RISE px above the
+  lowest within LOW, below TOO_HIGH, in the countryside, far from the ways, water,
+  sites and made things, a road within CASTLE_ROAD_FAR), at CASTLE_SCALE, its breach
+  facing the nearest road. The hilltop is levelled to its mean into a plateau (its
+  reach plus PLATEAU cells), eased over PLATEAU_EASE cells (smoothstep: no spike), the
+  plants on it removed. A landmark (LANDMARK_TYPES: seen from afar).
+- The castle's trail: trails.py's search (never steeper than MAX_GRADE, around the
+  water, circuits, sites and solid props) from just outside the breach to the nearest
+  road, smoothed, on through the breach into the courtyard; a narrow band of ground
+  eased under it, the plants along it removed; appended last to the trails.
+
+Today: mills at (12 128, 7 392), (11 136, 9 888) and (10 032, 11 824) along the Grand
+fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 442 px.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale
