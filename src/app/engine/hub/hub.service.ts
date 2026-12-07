@@ -83,6 +83,8 @@ import {
 import { spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { Actions } from "../ai/ai-driver";
+import { CarnetService } from "./carnet/carnet.service";
+import { faunaAround } from "./carnet/carnet-detect";
 
 /**
  * The hub: a vast low-poly island the player drives across freely (no laps, no
@@ -189,6 +191,7 @@ export class HubService {
   private audio = inject(AudioService);
   private settings = inject(SettingsService);
   readonly clock = inject(HubClockService);
+  private carnet = inject(CarnetService);
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -602,6 +605,7 @@ export class HubService {
 
   stop() {
     this.running = false;
+    this.carnet.clearToasts();
     if (this.animation) {
       cancelAnimationFrame(this.animation);
       this.animation = 0;
@@ -1162,6 +1166,15 @@ export class HubService {
         x: Math.round(x),
         y: Math.round(y),
       });
+      // The notebook: the places and the animals near the kart (not while it waits)
+      if (!this.paused) {
+        this.carnet.observe(
+          x,
+          y,
+          { clock: formatHour(this.clock.hour()), weather: this.weatherName() },
+          faunaAround(island, x, y, this.skyState.night)
+        );
+      }
     }
   }
 

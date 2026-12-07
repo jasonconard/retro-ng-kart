@@ -1,0 +1,473 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from "@angular/core";
+import {
+  CARNET_FAUNA_GROUPS,
+  CARNET_REGIONS,
+  CarnetFaunaGroup,
+  CarnetRegionId,
+} from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  CarnetService,
+  CarnetTab,
+} from "../../../engine/hub/carnet/carnet.service";
+import { HubService } from "../../../engine/hub/hub.service";
+import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
+import { ControlsService } from "../../../engine/services/controls.service";
+import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
+import { IconComponent } from "../../../menu/ui/icon.component";
+import {
+  KeyCapComponent,
+  PadButtonComponent,
+} from "../../../shared/pad-key/pad-key.component";
+import { CarnetPictoComponent } from "./carnet-picto.component";
+import { CarnetPageComponent, CarnetMapTarget } from "./carnet-page.component";
+import {
+  CarnetEntry,
+  FAUNA_GROUP_NAMES,
+  PLACE_BIOMES,
+  biomeName,
+  placeEntries,
+  speciesEntries,
+} from "./carnet-entries";
+
+export type CarnetShow = "all" | "found" | "todo";
+export type FaunaSort = "catalog" | "count" | "name";
+
+/** The arrows' directions on screen */
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+const SORT_NAMES: Record<FaunaSort, string> = {
+  catalog: "carnet",
+  count: "nombre vu",
+  name: "nom",
+};
+
+/** A filter of the left column (a region, a group of the wildlife) */
+interface SideFilter {
+  id: string | null;
+  name: string;
+  short: string;
+  found: number;
+  total: number;
+}
+
+/**
+ * The island's notebook (design/retro-ng-kart.pen, « Carnet de l'île »): two tabs, the
+ * places found (Découvertes) and the animals seen (Faune), a grid of cards (the ones
+ * not found yet a silhouette, their region as a hint), a page per card. Opened from
+ * the island's pause; its keys come from the hub's page (onKey): the arrows move,
+ * Enter opens, Escape goes back, Tab (LB / RB) changes tab, F (X) filters.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-hub-carnet",
+  templateUrl: "./hub-carnet.component.html",
+  styleUrls: ["./hub-carnet.component.scss"],
+  imports: [
+    IconComponent,
+    KeyCapComponent,
+    PadButtonComponent,
+    CarnetPictoComponent,
+    CarnetPageComponent,
+  ],
+  host: { "[style.--minimap]": "minimap" },
+})
+export class HubCarnetComponent implements OnDestroy {
+  readonly carnet = inject(CarnetService);
+  private sfx = inject(MenuSfxService);
+  private pad = inject(GamepadService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
+  readonly padActive = this.pad.active;
+  /** The island's map (the cards' corner, the pages' map) */
+  readonly minimap = `url("${inject(HubService).islandAsset("minimap.png")}")`;
+  readonly touch = inject(ControlsService).isTouchDevice;
+
+  /** Back to the pause menu */
+  readonly closed = output<void>();
+  /** A place shown on the island's map */
+  readonly showOnMap = output<CarnetMapTarget>();
+
+  readonly tab = this.carnet.tab;
+  private readonly page = viewChild(CarnetPageComponent);
+  readonly openId = this.carnet.openId;
+
+  /** Découvertes: the state shown, the region, the biome */
+  readonly show = signal<CarnetShow>("all");
+  readonly region = signal<CarnetRegionId | null>(null);
+  readonly biome = signal<string | null>(null);
+  /** Faune: the state shown, the group, the order */
+  readonly faunaShow = signal<CarnetShow>("all");
+  readonly group = signal<CarnetFaunaGroup | null>(null);
+  readonly sort = signal<FaunaSort>("catalog");
+
+  private readonly save = computed(() => ({
+    places: this.carnet.places(),
+    species: this.carnet.species(),
+  }));
+  private readonly places = computed(() => placeEntries(this.save()));
+  private readonly species = computed(() => speciesEntries(this.save()));
+
+  readonly states = computed(() =>
+    this.tab() === "places"
+      ? [
+          { id: "all" as const, name: "Tous" },
+          { id: "found" as const, name: "Découverts" },
+          { id: "todo" as const, name: "À trouver" },
+        ]
+      : [
+          { id: "all" as const, name: "Tous" },
+          { id: "found" as const, name: "Vus" },
+          { id: "todo" as const, name: "Pas encore vus" },
+        ]
+  );
+  readonly shown = computed(() =>
+    this.tab() === "places" ? this.show() : this.faunaShow()
+  );
+
+  /** The X filter's label */
+  readonly filterLabel = computed(() =>
+    this.tab() === "places"
+      ? `Biome : ${biomeName(this.biome())}`
+      : `Trier : ${SORT_NAMES[this.sort()]}`
+  );
+  readonly filterShort = computed(() =>
+    this.tab() === "places" ? "Biome" : "Trier"
+  );
+
+  /** The left column (regions, or the wildlife's groups) and their counts */
+  readonly sides = computed<SideFilter[]>(() => {
+    if (this.tab() === "places") {
+      const counts = this.carnet.regionCounts();
+      return [
+        {
+          id: null,
+          name: "Tout",
+          short: "Tout",
+          found: this.carnet.placesFound(),
+          total: this.carnet.placesTotal,
+        },
+        ...CARNET_REGIONS.map((region) => ({
+          id: region.id,
+          name: region.name,
+          short: region.short,
+          ...counts[region.id],
+        })),
+      ];
+    }
+    const species = this.species().filter((s) => !s.curiosity);
+    return [
+      {
+        id: null,
+        name: "Tous",
+        short: "Tous",
+        found: this.carnet.speciesFound(),
+        total: this.carnet.speciesTotal,
+      },
+      ...CARNET_FAUNA_GROUPS.map((group) => {
+        const own = species.filter((s) => s.group === group.id);
+        return {
+          id: group.id,
+          name: group.name,
+          short: group.name.replace("La campagne", "Campagne"),
+          found: own.filter((s) => s.found).length,
+          total: own.length,
+        };
+      }),
+    ];
+  });
+  readonly side = computed(() =>
+    this.tab() === "places" ? this.region() : this.group()
+  );
+
+  /** The cards shown, filtered and in order */
+  readonly entries = computed<CarnetEntry[]>(() => {
+    if (this.tab() === "places") {
+      const show = this.show();
+      const region = this.region();
+      const biome = this.biome();
+      return this.places().filter(
+        (entry) =>
+          (!region || entry.region === region) &&
+          (!biome || entry.biome === biome) &&
+          (show === "all" || entry.found === (show === "found"))
+      );
+    }
+    const show = this.faunaShow();
+    const group = this.group();
+    const list = this.species().filter(
+      (entry) =>
+        (!group || entry.group === group) &&
+        (show === "all" || entry.found === (show === "found"))
+    );
+    const sort = this.sort();
+    if (sort === "count") {
+      list.sort((a, b) => b.count - a.count);
+    } else if (sort === "name") {
+      list.sort(
+        (a, b) =>
+          Number(b.found) - Number(a.found) || a.name.localeCompare(b.name)
+      );
+    }
+    return list;
+  });
+
+  /** The page open, and its neighbours (the cards found, in the grid's order) */
+  readonly open = computed(() => {
+    const id = this.openId();
+    return id
+      ? ([...this.places(), ...this.species()].find((e) => e.id === id) ?? null)
+      : null;
+  });
+  readonly siblings = computed(() =>
+    this.entries().filter((entry) => entry.found)
+  );
+
+  readonly progress = computed(() =>
+    this.tab() === "places"
+      ? {
+          found: this.carnet.placesFound(),
+          total: this.carnet.placesTotal,
+          unit: "lieux",
+        }
+      : {
+          found: this.carnet.speciesFound(),
+          total: this.carnet.speciesTotal,
+          unit: "animaux",
+        }
+  );
+
+  readonly groupNames = FAUNA_GROUP_NAMES;
+  /** The card focused when a page closes */
+  private focusId: string | null = null;
+
+  constructor() {
+    this.sfx.setOverlay(true);
+    // (the pad's X: the filter; the other buttons come as keys)
+    const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
+      if (button === PAD.X && !driving) {
+        this.cycleFilter();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => presses.unsubscribe());
+    // Each screen (a tab, a page): the focus on its first card, or the page's button
+    effect(() => {
+      this.tab();
+      const open = this.openId();
+      untracked(() =>
+        afterNextRender(() => this.focusFirst(open), {
+          injector: this.injector,
+        })
+      );
+    });
+  }
+
+  ngOnDestroy() {
+    this.sfx.setOverlay(false);
+  }
+
+  // ---- Actions ----
+
+  selectTab(tab: CarnetTab) {
+    if (this.tab() !== tab) {
+      this.tab.set(tab);
+    }
+    this.openId.set(null);
+  }
+
+  cycleTab() {
+    this.selectTab(this.tab() === "places" ? "fauna" : "places");
+  }
+
+  setShow(show: CarnetShow) {
+    if (this.tab() === "places") {
+      this.show.set(show);
+    } else {
+      this.faunaShow.set(show);
+    }
+  }
+
+  setSide(id: string | null) {
+    if (this.tab() === "places") {
+      this.region.set(id as CarnetRegionId | null);
+    } else {
+      this.group.set(id as CarnetFaunaGroup | null);
+    }
+  }
+
+  /** X (F): the next biome (Découvertes), the next order (Faune) */
+  cycleFilter() {
+    if (this.openId()) {
+      return;
+    }
+    if (this.tab() === "places") {
+      const list = [null, ...PLACE_BIOMES];
+      const index = list.indexOf(this.biome());
+      this.biome.set(list[(index + 1) % list.length]);
+    } else {
+      const order: FaunaSort[] = ["catalog", "count", "name"];
+      this.sort.set(order[(order.indexOf(this.sort()) + 1) % order.length]);
+    }
+    this.sfx.play("move");
+  }
+
+  /** A card chosen: its page (the ones not found: nothing to read yet) */
+  openEntry(entry: CarnetEntry) {
+    if (!entry.found) {
+      return;
+    }
+    this.focusId = entry.id;
+    this.openId.set(entry.id);
+    this.carnet.markSeen(entry.id);
+  }
+
+  /** Another page (the previous, the next, a neighbour) */
+  goTo(id: string) {
+    this.focusId = id;
+    this.openId.set(id);
+    this.carnet.markSeen(id);
+  }
+
+  closePage() {
+    this.openId.set(null);
+  }
+
+  back() {
+    if (this.openId()) {
+      this.closePage();
+    } else {
+      this.closed.emit();
+    }
+  }
+
+  /** A key (from the hub's page while the notebook is open) */
+  onKey(event: KeyboardEvent) {
+    switch (event.key) {
+      case "Escape":
+        event.preventDefault();
+        this.back();
+        return;
+      case "Tab":
+        event.preventDefault();
+        this.cycleTab();
+        return;
+      case "Enter": {
+        // (a page, nothing focused: « Voir sur la carte »)
+        const focused = document.activeElement;
+        if (
+          this.openId() &&
+          !(
+            focused instanceof HTMLButtonElement &&
+            this.host.nativeElement.contains(focused)
+          )
+        ) {
+          event.preventDefault();
+          this.page()?.map();
+        }
+        return;
+      }
+      case "f":
+      case "F":
+        if (!event.repeat) {
+          this.cycleFilter();
+        }
+        return;
+      case "ArrowLeft":
+      case "ArrowRight":
+        if (this.openId()) {
+          event.preventDefault();
+          this.step(event.key === "ArrowRight" ? 1 : -1);
+          return;
+        }
+        event.preventDefault();
+        this.moveFocus(event.key);
+        return;
+      case "ArrowUp":
+      case "ArrowDown":
+        event.preventDefault();
+        this.moveFocus(event.key);
+        return;
+    }
+  }
+
+  /** The previous / next page found */
+  step(delta: number) {
+    const list = this.siblings();
+    if (list.length === 0) {
+      return;
+    }
+    const index = list.findIndex((entry) => entry.id === this.openId());
+    const next = list[(index + delta + list.length) % list.length];
+    this.goTo(next.id);
+  }
+
+  // ---- Focus ----
+
+  private focusFirst(open: string | null) {
+    const root = this.host.nativeElement;
+    const target = open
+      ? root.querySelector<HTMLElement>("[data-first]")
+      : ((this.focusId
+          ? root.querySelector<HTMLElement>(`[data-card="${this.focusId}"]`)
+          : null) ?? root.querySelector<HTMLElement>(".grid [data-nav]"));
+    this.focusId = null;
+    target?.focus({ preventScroll: false });
+  }
+
+  /** The arrows: the focus to the nearest target that way (any layout) */
+  private moveFocus(key: string) {
+    const targets = [
+      ...this.host.nativeElement.querySelectorAll<HTMLElement>("[data-nav]"),
+    ].filter((el) => el.offsetParent !== null);
+    const current = document.activeElement as HTMLElement | null;
+    if (!current || !targets.includes(current)) {
+      targets.find((el) => el.closest(".grid"))?.focus();
+      return;
+    }
+    const from = current.getBoundingClientRect();
+    const fx = from.left + from.width / 2;
+    const fy = from.top + from.height / 2;
+    const [ax, ay] = ARROWS[key] ?? [0, 1];
+    let best: HTMLElement | null = null;
+    let bestScore = Infinity;
+    for (const el of targets) {
+      if (el === current) {
+        continue;
+      }
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - fx;
+      const dy = r.top + r.height / 2 - fy;
+      const along = dx * ax + dy * ay;
+      if (along <= 4) {
+        continue;
+      }
+      const across = Math.abs(dx * ay) + Math.abs(dy * ax);
+      const score = along + across * 2.5;
+      if (score < bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+    best?.focus();
+    best?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }
+}

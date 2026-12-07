@@ -1,0 +1,184 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from "@angular/core";
+import {
+  CARNET_BIOMES,
+  CARNET_PLACES,
+} from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  CarnetService,
+  placeThumb,
+} from "../../../engine/hub/carnet/carnet.service";
+import { GamepadService } from "../../../engine/services/gamepad.service";
+import { ControlsService } from "../../../engine/services/controls.service";
+import { IconComponent } from "../../../menu/ui/icon.component";
+import {
+  KeyCapComponent,
+  PadButtonComponent,
+} from "../../../shared/pad-key/pad-key.component";
+import { CarnetPictoComponent } from "./carnet-picto.component";
+import {
+  CarnetEntry,
+  ISLAND_HEIGHT,
+  ISLAND_WIDTH,
+  longDate,
+} from "./carnet-entries";
+
+/** A place to show on the island's map */
+export interface CarnetMapTarget {
+  x: number;
+  y: number;
+  name: string;
+}
+
+/**
+ * A page of the notebook (« Fiche détaillée »): a place's picture, its text, when it
+ * was found, its region's progress and its neighbours, the island's map with it (and
+ * « Voir sur la carte »); an animal's picto, how many were seen, its colors.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-carnet-page",
+  templateUrl: "./carnet-page.component.html",
+  styleUrls: ["./carnet-page.component.scss"],
+  imports: [
+    IconComponent,
+    KeyCapComponent,
+    PadButtonComponent,
+    CarnetPictoComponent,
+  ],
+})
+export class CarnetPageComponent {
+  private carnet = inject(CarnetService);
+  readonly padActive = inject(GamepadService).active;
+  readonly touch = inject(ControlsService).isTouchDevice;
+
+  readonly entry = input.required<CarnetEntry>();
+  /** The pages found in the grid's order (previous / next) */
+  readonly siblings = input<CarnetEntry[]>([]);
+  readonly back = output<void>();
+  readonly step = output<number>();
+  readonly goTo = output<string>();
+  readonly showOnMap = output<CarnetMapTarget>();
+
+  readonly index = computed(
+    () => this.siblings().findIndex((e) => e.id === this.entry().id) + 1
+  );
+  /** « Découverte 07 » */
+  readonly number = computed(() => {
+    const entry = this.entry();
+    const list =
+      entry.kind === "place"
+        ? CARNET_PLACES.map((p) => p.id)
+        : this.siblings().map((e) => e.id);
+    return String(list.indexOf(entry.id) + 1).padStart(2, "0");
+  });
+
+  readonly record = computed(() => {
+    const entry = this.entry();
+    return entry.kind === "place"
+      ? this.carnet.places()[entry.id]
+      : this.carnet.species()[entry.id];
+  });
+  readonly when = computed(() => {
+    const record = this.record();
+    return record ? longDate(record.at) : "";
+  });
+  readonly biome = computed(
+    () => CARNET_BIOMES[this.entry().biome ?? ""] ?? ""
+  );
+
+  /** The place's region: found, in all, its places (the neighbours' strip) */
+  readonly region = computed(() => {
+    const entry = this.entry();
+    if (entry.kind !== "place" || !entry.region) {
+      return null;
+    }
+    const counts = this.carnet.regionCounts()[entry.region];
+    const places = this.carnet.places();
+    return {
+      ...counts,
+      done: counts.found === counts.total,
+      neighbours: CARNET_PLACES.filter((p) => p.region === entry.region).map(
+        (p) => ({
+          id: p.id,
+          name: p.name,
+          found: !!places[p.id],
+          thumb: placeThumb(p.id),
+          current: p.id === entry.id,
+        })
+      ),
+    };
+  });
+
+  /** The stamps (the lighthouses): each point, found or not */
+  readonly stamps = computed(() => {
+    const place = this.entry().place;
+    const record = this.carnet.places()[this.entry().id];
+    return place?.stamps
+      ? place.points.map((point, k) => ({
+          name: point.name ?? "",
+          found: !!record?.points.includes(k),
+        }))
+      : [];
+  });
+
+  /** The other places found, on the small map */
+  readonly dots = computed(() => {
+    const places = this.carnet.places();
+    return CARNET_PLACES.filter(
+      (p) => places[p.id] && p.id !== this.entry().id
+    ).map((p) => ({
+      id: p.id,
+      x: (p.points[0].x / ISLAND_WIDTH) * 100,
+      y: (p.points[0].y / ISLAND_HEIGHT) * 100,
+    }));
+  });
+
+  readonly colorsSeen = computed(
+    () => this.entry().variants.filter((v) => v.seen).length
+  );
+
+  map() {
+    const place = this.entry().place;
+    if (place) {
+      const point = place.points[0];
+      this.showOnMap.emit({ x: point.x, y: point.y, name: place.name });
+    }
+  }
+
+  neighbour(id: string, found: boolean) {
+    if (found && id !== this.entry().id) {
+      this.goTo.emit(id);
+    }
+  }
+
+  // ---- Swipes: the previous / next page ----
+
+  private swipeX: number | null = null;
+  private swipeY = 0;
+
+  touchStart(event: TouchEvent) {
+    this.swipeX = event.touches[0]?.clientX ?? null;
+    this.swipeY = event.touches[0]?.clientY ?? 0;
+  }
+
+  touchEnd(event: TouchEvent) {
+    const start = this.swipeX;
+    this.swipeX = null;
+    const touch = event.changedTouches[0];
+    if (start === null || !touch) {
+      return;
+    }
+    const dx = touch.clientX - start;
+    const dy = touch.clientY - this.swipeY;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      this.step.emit(dx < 0 ? 1 : -1);
+    }
+  }
+}
