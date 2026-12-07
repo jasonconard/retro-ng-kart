@@ -1,4 +1,5 @@
 import { MeshBasicMaterial } from "three";
+import { LAMP, LAMP_IDS } from "./hub-light";
 import { PropMaterials, propModel } from "./hub-props";
 import { SOLID_PROPS, SOLID_VARIANTS } from "./island";
 
@@ -1184,5 +1185,49 @@ describe("hub props: Circuit Tina's practice ring", () => {
     expect(light.z).toBeGreaterThan(28);
     expect(light.bright).toBeGreaterThan(10);
     expect(variant("tinaprop", 16).bright).toBeGreaterThan(0);
+  });
+});
+
+describe("hub props: the villages' windows lit at night", () => {
+  const lamps = (type: string) => {
+    const color = propModel(type)?.getAttribute("color");
+    const ids = new Set<number>();
+    let count = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      const red = color?.getX(i) ?? 0;
+      if (red > LAMP - 0.5) {
+        count++;
+        const id = Math.floor((red - LAMP) / 2);
+        ids.add(id);
+        // (its day color kept under the mark: a pane, not a glow)
+        expect(red - LAMP - 2 * id).toBeLessThanOrEqual(1);
+        expect(id).toBeLessThan(LAMP_IDS);
+      }
+    }
+    return { count, ids: ids.size };
+  };
+
+  it("gives the houses, the farms and the mill bright vertices (windows lit at night)", () => {
+    for (const type of [
+      "house",
+      "house2",
+      "cottage",
+      "barn",
+      "shop",
+      "block",
+      "block2",
+      "watermill",
+    ]) {
+      const { count, ids } = lamps(type);
+      // (whole panes: 2 triangles each; several windows told apart)
+      expect(count, type).toBeGreaterThanOrEqual(6);
+      expect(count % 6, type).toBe(0);
+      expect(ids, type).toBeGreaterThan(1);
+    }
+  });
+
+  it("leaves the other props without windows lit at night", () => {
+    expect(lamps("oak").count).toBe(0);
+    expect(lamps("colossus").count).toBe(0);
   });
 });

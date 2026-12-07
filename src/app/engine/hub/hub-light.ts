@@ -18,7 +18,11 @@ import { SkyState } from "./time-of-day";
  * facet is lit by the sun and the moon of the hour (its normal from the screen-space
  * derivatives of its position: the low-poly look, no normals stored), plus the ambient
  * light. The colors stored are the facets' own (albedo). A vertex whose red is above
- * 1.5 glows (red - 2: lamps, lava): never darkened, brighter at night.
+ * 1.5 glows (red - 2: lamps, lava): never darkened, brighter at night. A vertex whose
+ * red is above LAMP - 0.5 is a window lit at night (`LAMP + 2 × id + red`, its day
+ * color kept): its day color by day; at dusk each window (its id, its prop's foot)
+ * lights up at its own moment in a warm glow, or stays dark (decoded per vertex in the
+ * vertex shader: no cost per pixel).
  *
  * The weather's ground, per biome (the `hubBiome` vertex / instance attribute: the
  * island's biome index; NO_BIOME: none): wet facets are darker; a cover (snow, sand,
@@ -35,6 +39,41 @@ import { SkyState } from "./time-of-day";
 
 /** Added to the red of a glowing vertex (decoded by the shader) */
 export const GLOW = 2;
+/**
+ * Added to the red of a window lit at night, with 2 × its id (0..LAMP_IDS - 1: the
+ * windows of a prop lighting up apart; decoded by the vertex shader)
+ */
+export const LAMP = 4;
+/** The window ids told apart */
+export const LAMP_IDS = 16;
+
+/**
+ * GLSL (vertex, after `color_vertex`): a window lit at night decoded. About a third of
+ * them stay dark all night; the others light up one by one as the night falls (uNight
+ * 0.05 to 0.75: ~18:45 to 19:30, out again at dawn), each its own warm shade, glowing
+ */
+const LAMP_VERTEX = /* glsl */ `
+  #ifdef USE_COLOR
+  if (color.r > ${(LAMP - 0.5).toFixed(1)}) {
+    float hubLampId = floor((color.r - ${LAMP.toFixed(1)}) * 0.5);
+    vec3 hubDay = vec3(color.r - ${LAMP.toFixed(1)} - 2.0 * hubLampId, color.g, color.b);
+    #ifdef USE_INSTANCING
+      vec4 hubLampFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    #else
+      vec4 hubLampFoot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    #endif
+    vec3 hubLampP = fract(vec3(floor(hubLampFoot.xy * 0.25), hubLampId * 7.31) * 0.1031);
+    hubLampP += dot(hubLampP, hubLampP.yzx + 33.33);
+    float hubLampSeed = fract((hubLampP.x + hubLampP.y) * hubLampP.z);
+    float hubLampOn = step(hubLampSeed, 0.66) * step(0.05 + hubLampSeed * 1.05, uNight);
+    vec3 hubWarm = mix(
+      vec3(1.0, 0.6, 0.24),
+      vec3(1.0, 0.8, 0.46),
+      fract(hubLampSeed * 9.7)
+    );
+    vColor.rgb = hubLampOn > 0.5 ? hubWarm + vec3(${GLOW.toFixed(1)}, 0.0, 0.0) : hubDay;
+  }
+  #endif`;
 /**
  * The ground's biome slots in the shaders: the island's biomes, then one without
  * weather (water, lava: NO_BIOME and beyond fall in it). Sized to the island
@@ -204,8 +243,13 @@ export function litByHub<T extends MeshBasicMaterial>(
     Object.assign(shader.uniforms, HUB_LIGHT, HUB_GLOW);
     shader.vertexShader = shader.vertexShader
       .replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>${LAMP_VERTEX}`
+      )
+      .replace(
         "void main() {",
         `attribute float hubBiome;
+        uniform float uNight;
         varying vec3 vHubWorld;
         flat varying vec3 vHubFacet;
         flat varying float vHubBiome;

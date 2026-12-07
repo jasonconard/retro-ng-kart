@@ -17,7 +17,7 @@ import { DOJO_PROPS } from "../world/props/dojo";
 import { ICE_PROPS } from "../world/props/ice";
 import { Island, IslandProp, NO_BIOME } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
-import { litByHub } from "./hub-light";
+import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 
 /**
@@ -692,12 +692,39 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     floors.forEach((z, floor) => {
       for (const u of [-20, -10, 0, 10, 20]) {
         if (floor > 0 || u !== 0) {
-          panel(b, 26, 18, "front", u, 5, z, z + 6.5, WINDOW_DARK);
+          lampPanel(
+            b,
+            floor * 5 + (u + 20) / 10,
+            26,
+            18,
+            "front",
+            u,
+            5,
+            z,
+            z + 6.5,
+            WINDOW_DARK
+          );
         }
       }
       panel(b, 26, 18, "back", 0, 44, z + 1, z + 6, WINDOW_DARK);
       panel(b, 26, 18, "left", 0, 26, z + 1, z + 6, WINDOW_DARK);
       panel(b, 26, 18, "right", 0, 26, z + 1, z + 6, WINDOW_DARK);
+      // (a few panes of the back's strip lit at night, as dark by day)
+      for (const u of [-14, 9]) {
+        lampPanel(
+          b,
+          floor * 2 + (u < 0 ? 8 : 9),
+          26,
+          18,
+          "back",
+          u,
+          7,
+          z + 1.3,
+          z + 5.7,
+          WINDOW_DARK,
+          0.35
+        );
+      }
       if (floor > 0) {
         for (const u of [-10, 10]) {
           b.box([u, 19.2, z - 0.8], 8, 2.4, 3, 0, CONCRETE);
@@ -717,9 +744,25 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.box([0, 0, -3], 48, 32, 6, 0, "#86b8a2");
     b.box([0, 0, 3], 48, 32, 35, 0, MINT);
     b.box([0, 0, 38], 49, 33, 2, 0, "#e8efe9");
-    for (const z of [5, 13, 21, 29]) {
+    [5, 13, 21, 29].forEach((z, floor) => {
       band(b, 24, 16, z, z + 5, WINDOW_DARK);
-    }
+      // (panes of the bands lit at night, as dark by day: between the front's piers)
+      for (const u of [-18, -6, 6, 18]) {
+        lampPanel(
+          b,
+          floor * 4 + (u + 18) / 12,
+          24,
+          16,
+          "front",
+          u,
+          7,
+          z + 0.4,
+          z + 4.6,
+          WINDOW_DARK,
+          0.35
+        );
+      }
+    });
     // Light piers across the window rows, the door, its canopy
     for (const u of [-12, 0, 12]) {
       panel(b, 24, 16, "front", u, 2, 4, 36, "#e8efe9", false, 0.45);
@@ -738,6 +781,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     panel(b, 20, 14, "front", -5, 24, 1, 9.5, SHOP_GLASS, true);
     panel(b, 20, 14, "front", 12, 6, -1, 9.5, "#7a4a2a");
     panel(b, 20, 14, "back", 0, 20, 4, 8, WINDOW_DARK);
+    // (its panes lit at night, as dark by day: the flat upstairs)
+    lampPanel(b, 0, 20, 14, "back", -5, 8, 4.4, 7.6, WINDOW_DARK, 0.35);
+    lampPanel(b, 1, 20, 14, "back", 5, 8, 4.4, 7.6, WINDOW_DARK, 0.35);
     awning(b, -20, 20, 14, 11.5, 2, 8.5, 6, AWNING_RED, "#f6f1e6");
     b.box([-8, -6, 17.6], 7, 6, 3, 0, ROOF_BOX);
   },
@@ -824,9 +870,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.prism([-rx, 0, top], [rx, 0, top], 0.9, 0.9, 4, THATCH_DARK);
     // The door, the windows, a flower box
     panel(b, 12, 10, "front", 1, 4, -1, 7.5, "#6e4a2c");
-    panel(b, 12, 10, "front", -7, 3.6, 3.5, 7, WINDOW_BLUE);
-    panel(b, 12, 10, "front", 7.5, 3.6, 3.5, 7, WINDOW_BLUE);
-    panel(b, 12, 10, "back", 0, 4, 3.5, 7, WINDOW_BLUE);
+    lampPanel(b, 0, 12, 10, "front", -7, 3.6, 3.5, 7, WINDOW_BLUE);
+    lampPanel(b, 1, 12, 10, "front", 7.5, 3.6, 3.5, 7, WINDOW_BLUE);
+    lampPanel(b, 2, 12, 10, "back", 0, 4, 3.5, 7, WINDOW_BLUE);
     b.box([-7, 10.7, 2.2], 5, 1.4, 1.3, 0, "#7a4a2a");
     for (const [x, color] of [
       [-8.6, "#e8437a"],
@@ -888,6 +934,22 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     for (const u of [-8, 8]) {
       panel(b, 18, 13, "left", u, 4, 5, 9, TRIM);
       panel(b, 18, 13, "right", u, 4, 5, 9, TRIM);
+      // (their panes, framed: lit at night)
+      for (const side of ["left", "right"] as const) {
+        lampPanel(
+          b,
+          (side === "left" ? 0 : 2) + (u < 0 ? 0 : 1),
+          18,
+          13,
+          side,
+          u,
+          2.8,
+          5.6,
+          8.4,
+          WINDOW_DARK,
+          0.4
+        );
+      }
     }
   },
   /** 8 × 5, ~12 high: a market stall */
@@ -4764,6 +4826,36 @@ function panel(
   }
 }
 
+/** The windows lit at night of the model being built: [first vertex, end, id] */
+let lampMarks: [number, number, number][] = [];
+
+/**
+ * A window lit at night (hub-light.ts LAMP): drawn by `draw` in its day color; at dusk
+ * it lights up (or not) at its own moment, its id telling it from its prop's others
+ */
+function lamp(b: LowPolyBuilder, id: number, draw: () => void) {
+  const from = b.vertexCount;
+  draw();
+  lampMarks.push([from, b.vertexCount, id % LAMP_IDS]);
+}
+
+/** panel() as a window lit at night (lamp(), its id) */
+function lampPanel(
+  b: LowPolyBuilder,
+  id: number,
+  hx: number,
+  hy: number,
+  side: Side,
+  u: number,
+  w: number,
+  z0: number,
+  z1: number,
+  color: string,
+  out = 0.25
+) {
+  lamp(b, id, () => panel(b, hx, hy, side, u, w, z0, z1, color, false, out));
+}
+
 /** A band around the four walls of a box (half-extents hx, hy), from z0 to z1 */
 function band(
   b: LowPolyBuilder,
@@ -4973,7 +5065,7 @@ function house(
   panel(b, hx, hy, "front", 0, 4.4, -1, 8.5, colors.door);
   b.box([0, 12.9, -3], 6, 1.8, 3.6, 0, "#a5a093");
   for (const u of [-8.5, 8.5]) {
-    panel(b, hx, hy, "front", u, 4, 4.5, 9.5, WINDOW_BLUE);
+    lampPanel(b, u < 0 ? 0 : 1, hx, hy, "front", u, 4, 4.5, 9.5, WINDOW_BLUE);
     panel(
       b,
       hx,
@@ -5000,10 +5092,10 @@ function house(
       false,
       0.3
     );
-    panel(b, hx, hy, "back", u, 4, 4.5, 9.5, WINDOW_BLUE);
+    lampPanel(b, u < 0 ? 2 : 3, hx, hy, "back", u, 4, 4.5, 9.5, WINDOW_BLUE);
   }
-  panel(b, hx, hy, "left", 0, 4, 4.5, 9.5, WINDOW_BLUE);
-  panel(b, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
+  lampPanel(b, 4, hx, hy, "left", 0, 4, 4.5, 9.5, WINDOW_BLUE);
+  lampPanel(b, 5, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
 }
 
 // ---- The indoor races' buildings at their sites (race_buildings.py) ----
@@ -6237,10 +6329,34 @@ function watermill(b: LowPolyBuilder) {
   }
   // (the windows: upstairs between the braces, a small one below; the door at -x)
   for (const side of ["front", "back"] as const) {
-    panel(b, ux, uy, side, -3, 2.6, 12, 14.6, WINDOW_DARK, false, 0.35);
-    panel(b, ux, uy, side, 3, 2.6, 12, 14.6, WINDOW_DARK, false, 0.35);
+    lampPanel(
+      b,
+      side === "front" ? 0 : 2,
+      ux,
+      uy,
+      side,
+      -3,
+      2.6,
+      12,
+      14.6,
+      WINDOW_DARK,
+      0.35
+    );
+    lampPanel(
+      b,
+      side === "front" ? 1 : 3,
+      ux,
+      uy,
+      side,
+      3,
+      2.6,
+      12,
+      14.6,
+      WINDOW_DARK,
+      0.35
+    );
   }
-  panel(b, hx, hy, "back", 6, 2.4, 3, 5.6, WINDOW_DARK);
+  lampPanel(b, 4, hx, hy, "back", 6, 2.4, 3, 5.6, WINDOW_DARK);
   panel(b, hx, hy, "left", -2, 4, -1, 6.5, WOOD_DARK);
   panel(b, hx, hy, "left", -2, 4.8, 6.5, 7.1, MILL_STONE_DARK, false, 0.4);
   // (the roof: its ridge along x, the gables plastered, a chimney)
@@ -9224,7 +9340,6 @@ function spinMaterial(
             uniform float uSpinCurrent;
             uniform float uSpinHeight;
             uniform float uSpinSpeed;
-            uniform float uNight;
             void main() {`
           )
           .replace(
@@ -9273,7 +9388,10 @@ export function propModel(type: string): BufferGeometry | null {
   const builder = new LowPolyBuilder(() => 0, type.length * 31);
   // (lit by the hour in the hub's shader)
   builder.albedo = true;
+  lampMarks = [];
   build?.(builder, [0, 0, 0]);
+  const lamps = lampMarks;
+  lampMarks = [];
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
   fauna?.build(builder, (member, wing, draw) => {
@@ -9305,6 +9423,13 @@ export function propModel(type: string): BufferGeometry | null {
     return null;
   }
   (mesh.material as MeshBasicMaterial).dispose();
+  // (the windows lit at night: their red + LAMP + 2 × id, decoded by the shader)
+  const colors = mesh.geometry.getAttribute("color").array as Float32Array;
+  for (const [from, to, id] of lamps) {
+    for (let i = from; i < to; i++) {
+      colors[i * 3] += LAMP + 2 * id;
+    }
+  }
   if (parts) {
     mesh.geometry.setAttribute(
       "hubPart",
@@ -9588,7 +9713,6 @@ function wisp(b: LowPolyBuilder, part: FaunaPart, k: number) {
  */
 const FAUNA_GLSL = /* glsl */ `
 attribute vec2 hubFauna;
-uniform float uNight;
 vec3 hubFlap(vec3 p, float wing, float angle) {
   return vec3(p.x, mix(p.y, p.y * cos(angle), wing), p.z + wing * abs(p.y) * sin(angle));
 }
