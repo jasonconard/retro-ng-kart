@@ -65,6 +65,7 @@ import {
 } from "./hub-profile";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
 import { HubParticles } from "./weather/hub-particles";
+import { TunnelTerrain } from "./hub-tunnels";
 import {
   FOG_CLEAR,
   WeatherEvents,
@@ -181,6 +182,8 @@ export class HubService {
   });
 
   private island: Island | null = null;
+  /** The ground as the kart feels it: the island, a tunnel's floor once in it */
+  private terrain: TunnelTerrain | null = null;
   private renderer: WebGLRenderer | null = null;
   private scene: Scene | null = null;
   private camera: PerspectiveCamera | null = null;
@@ -263,7 +266,8 @@ export class HubService {
       if (!this.running) {
         return;
       }
-      this.racerService.terrain = island;
+      this.terrain = new TunnelTerrain(island);
+      this.racerService.terrain = this.terrain;
       this.player = this.createPlayer(
         driver,
         spawn.x,
@@ -358,6 +362,10 @@ export class HubService {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
+    // (out of any tunnel: on the ground there, entered again by a portal)
+    if (this.terrain) {
+      this.terrain.inside = -1;
+    }
     this.racerService.resetHeight(player);
     this.cameraGround = player.h;
     this.safe = { x: spot.x, y: spot.y, rotation: player.rotation };
@@ -420,6 +428,7 @@ export class HubService {
     this.audio.stopSound(SoundKey.drift);
     this.controls.setRacing(false);
     this.racerService.terrain = null;
+    this.terrain = null;
     this.chunks?.dispose();
     this.props?.dispose();
     this.farLandmarks?.dispose();
@@ -708,11 +717,13 @@ export class HubService {
 
     const actions = this.controls.getAction();
     this.applyActions(player, actions);
+    // (into a tunnel by a portal, out of it by either)
+    const terrain = this.terrain;
+    terrain.follow(player.x, player.y, player.h, player.airborne);
     this.updateHeight(player, now);
     this.defineDriverPic(actions, now);
 
-    const island = this.island;
-    if (!player.airborne && island.isWater(player.x, player.y)) {
+    if (!player.airborne && terrain.isWater(player.x, player.y)) {
       player.fallStart = now;
       player.respawned = false;
       player.falls++;
@@ -730,7 +741,7 @@ export class HubService {
     if (
       this.ticks % SAFE_TICKS === 0 &&
       !player.airborne &&
-      island.ground(player.x, player.y) > 0.5
+      terrain.ground(player.x, player.y) > 0.5
     ) {
       // (a little behind: not on the very edge of the water)
       this.safe = {
@@ -951,8 +962,9 @@ export class HubService {
     obj.position.x = x - PLAYER_SPRITE_BACK * cos;
     obj.position.y = -y - PLAYER_SPRITE_BACK * sin;
     const fall = this.racerService.getFallView(player, now, RESPAWN_DELAY);
+    const terrain = this.terrain;
     const ground = Number.isNaN(player.h)
-      ? this.island.heightAt(x, y)
+      ? terrain.heightAt(x, y)
       : player.prevH + (player.h - player.prevH) * alpha;
     obj.position.z =
       ground +
@@ -967,7 +979,7 @@ export class HubService {
     this.cameraGround +=
       (ground - this.cameraGround) *
       (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
-    const ahead = this.island.heightAt(
+    const ahead = terrain.heightAt(
       x + CAMERA_SLOPE_PROBE * cos * view,
       y - CAMERA_SLOPE_PROBE * sin * view
     );
@@ -980,7 +992,7 @@ export class HubService {
     camera.position.y = obj.position.y + CAMERA_BACK * sin * view;
     camera.position.z = Math.max(
       this.cameraGround + player.z,
-      this.island.heightAt(camera.position.x, -camera.position.y) +
+      terrain.heightAt(camera.position.x, -camera.position.y) +
         CAMERA_GROUND_CLEARANCE
     );
     camera.lookAt(
@@ -1041,6 +1053,8 @@ export class HubService {
       sky.night,
       day
     );
+    // (no rain nor snow in a tunnel)
+    this.particles.group.visible = this.terrain.inside < 0;
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     const [near, far] = fogRange(local.fog);
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {

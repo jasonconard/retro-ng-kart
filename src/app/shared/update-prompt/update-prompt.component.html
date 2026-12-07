@@ -1,0 +1,37 @@
+@if (shown()) {
+  <div class="update-backdrop" (click)="later()">
+    <div
+      class="update-dialog"
+      role="dialog"
+      aria-labelledby="update-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h3 id="update-title">Mise à jour prête</h3>
+      <p>
+        @if (ready()) {
+          La version <b>{{ ready() }}</b> du jeu est téléchargée (tu as la
+          {{ current }}).
+        } @else {
+          Une nouvelle version du jeu est téléchargée (tu as la {{ current }}).
+        }
+      </p>
+      <p class="hint">
+        Le jeu redémarre pour l'utiliser. Plus tard : elle sera là au prochain
+        lancement.
+      </p>
+      <div class="actions">
+        <button class="later" type="button" data-sfx="back" (click)="later()">
+          Plus tard
+        </button>
+        <button
+          class="restart"
+          type="button"
+          data-sfx="confirm"
+          (click)="restart()"
+        >
+          Redémarrer
+        </button>
+      </div>
+    </div>
+  </div>
+}

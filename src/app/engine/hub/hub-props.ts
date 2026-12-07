@@ -30,6 +30,7 @@ import {
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { SITE_COLORS } from "./hub-markers";
+import { propGround } from "./hub-tunnels";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 
 /**
@@ -1863,7 +1864,8 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Half 12 × 8, ~27 high, its race out to y 16.5: a water mill (see watermill();
    * its wheel: SPINNING) */
   watermill: (b) => watermill(b),
-  /** Its curtain wall, keep or fallen blocks: PARTS, its variants (castleParts) */
+  /** Its curtain wall, keep or fallen blocks, or a stone watchtower on a crest
+   * (landmarks_hills.py): PARTS, its variants (castleParts) */
   castle: () => undefined,
   // ---- Forêt Potage's soup kitchen (soup_forest.py) ----
   /** The great soup pot, a giant carrot, a giant broccoli tree or a heap of chopped
@@ -1919,6 +1921,18 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its post or one of its arrows, the site's name on it: PARTS, its variants
    * (signpostParts, signpostMaterial) */
   signpost: () => undefined,
+  // ---- The tunnel under Frost Peak's pass (tunnels.py): stood on its floor, not the
+  // ground (hub-tunnels.ts propGround) ----
+  /** A portal (100 wide, 43 high), its front (+y) out of the mountain: see
+   * tunnelPortal() */
+  tunnel: (b) => tunnelPortal(b),
+  /** A section of the tube along y (32 long, 60 across, 31 high; stretched to fit
+   * by its scale): see tunnelSection(), its lamps PARTS */
+  tunnelsection: (b) => tunnelSection(b),
+  // ---- The half tunnels cut in the cliffs over the mountain roads (mountain_roads.py)
+  /** A segment of its vault, a pillar and its arches or a head: PARTS, its variants
+   * (cliffGalleryParts) */
+  cliffgallery: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -4128,7 +4142,8 @@ function dojoHallParts(b: LowPolyBuilder, part: PropPart) {
 /**
  * Dojo Sakura's small pieces (its own builders), a bit of the variant each: a section
  * of its courtyard's wall (1: 24 long along x, stretched to fit by its scale), a stone
- * lantern (2), a bamboo fence's section (4: 16 long along x)
+ * lantern (2), a bamboo fence's section (4: 16 long along x); the sakura temple's flight
+ * of stone steps up its mound (8: templeSteps())
  */
 function dojoWallParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () =>
@@ -4160,6 +4175,61 @@ function dojoWallParts(b: LowPolyBuilder, part: PropPart) {
       ],
     })
   );
+  part(8, 1, 0, () => templeSteps(b));
+}
+
+/**
+ * The sakura temple's steps (landmarks_hills.py): half width, half length (model y),
+ * their rise from foot to top, their number (as island.ts FLOOR_PROPS dojowall 8; the
+ * mound's ramp under them, its slope rise / (2 × half length))
+ */
+const TEMPLE_STEPS = { half: 5, length: 12, rise: 6, steps: 8 };
+const STEP_STONE = "#a29d92";
+const STEP_STONE_LIGHT = "#b9b4a8";
+
+/**
+ * The sakura temple's flight of stone steps up its mound, climbing toward -y (its foot
+ * at +y, toward the road): laid on a ramp of its own slope whose middle is the prop's
+ * height (the engine stands it at the ground's height at its centre), each tread's back
+ * edge on the ramp (its nose a little above it: the kart rolls up), its blocks carried
+ * down under the ramp; a low stone kerb along each side, a little moss
+ */
+function templeSteps(b: LowPolyBuilder) {
+  const { half, length, rise, steps } = TEMPLE_STEPS;
+  const run = (length * 2) / steps;
+  const ramp = (y: number) => (-y * rise) / (length * 2);
+  for (let k = 0; k < steps; k++) {
+    const y1 = length - k * run;
+    const z = ramp(y1 - run);
+    b.box(
+      [0, y1 - run / 2, z - 2.4],
+      half * 2,
+      run + 0.05,
+      2.4,
+      0,
+      k % 2 ? STEP_STONE : STEP_STONE_LIGHT
+    );
+  }
+  for (const x of [-1, 1]) {
+    for (let k = 0; k < 4; k++) {
+      const y = length - (k + 0.5) * (length / 2);
+      b.box(
+        [x * (half + 0.6), y, ramp(y) - 1.6],
+        1.2,
+        length / 2 + 0.1,
+        2.8,
+        0,
+        WALL_STONE_DARK
+      );
+    }
+    b.blob(
+      [x * (half + 0.4), length - 1.5, ramp(length - 1.5) + 0.8],
+      0.6,
+      0.5,
+      MOSS,
+      0.3
+    );
+  }
 }
 
 function busStopParts(b: LowPolyBuilder, part: PropPart) {
@@ -6788,7 +6858,8 @@ function courtyardPaving(b: LowPolyBuilder, r: number) {
  *   CASTLE_WALLS), ivy on it, its courtyard paved with worn flagstones;
  * - 2: its truncated keep, half 11 (13 with its buttresses and ivy), ~44 high, its
  *   broken top, buttresses, slits and door (+y), ivy up its west side;
- * - 4: a few fallen blocks, tumbled, within radius 5
+ * - 4: a few fallen blocks, tumbled, within radius 5;
+ * - 8: a stone watchtower alone on a crest (landmarks_hills.py, see stoneLookout())
  */
 function castleParts(b: LowPolyBuilder, part: PropPart) {
   const { half, tower, breach, wall } = CASTLE;
@@ -6890,6 +6961,99 @@ function castleParts(b: LowPolyBuilder, part: PropPart) {
     b.blob([-2, 1, 3], 1.6, 0.8, IVY, 0.25);
     b.blob([3.2, 1.6, 0], 1.2, 0.8, CASTLE_STONE_DARK, 0.3);
   });
+  part(8, 1, 0, () => stoneLookout(b));
+}
+
+/** The stone watchtower's shaft: its radius at its foot and under its parapet, the
+ * parapet's top (as island.ts SOLID_VARIANTS castle 8: radius 8.6 with its footing) */
+const LOOKOUT = { foot: 7.2, top: 6.4, deck: 36, rim: 7.8 };
+
+/**
+ * A stone watchtower on a crest (landmarks_hills.py, the castle's variant 8), ~50 high:
+ * its round shaft tapering a little on a battered footing carried down under the
+ * ground (footings.py PLINTHS), two string courses, arrow slits, its door facing the
+ * road (+y) under a lit slit (lamp(): lit at night), a corbelled parapet with its
+ * merlons, and on its top the signal fire in an iron basket on a stone post (its
+ * flames and embers bright: glowing at night)
+ */
+function stoneLookout(b: LowPolyBuilder) {
+  const { foot, top, deck, rim } = LOOKOUT;
+  drum(b, 0, 0, FOOTING_Z, 3, foot + 1.4, foot + 0.6, 10, CASTLE_STONE_DARK);
+  drum(b, 0, 0, 3, deck - 2, foot, top, 10, CASTLE_STONE, CASTLE_STONE_DARK);
+  for (const z of [14, 26]) {
+    const r = foot + ((top - foot) * (z - 3)) / (deck - 5);
+    drum(b, 0, 0, z, z + 0.9, r + 0.35, r + 0.3, 10, CASTLE_STONE_LIGHT);
+  }
+  // (the corbels under the parapet, the parapet's ring, its floor)
+  for (let k = 0; k < 10; k++) {
+    const a = ((k + 0.5) / 10) * Math.PI * 2 + Math.PI / 2;
+    b.box(
+      [Math.cos(a) * (top + 0.4), Math.sin(a) * (top + 0.4), deck - 3.4],
+      1.4,
+      1.4,
+      1.4,
+      a,
+      CASTLE_STONE_DARK
+    );
+  }
+  drum(b, 0, 0, deck - 2, deck, top + 0.4, rim, 10, CASTLE_STONE_LIGHT);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.2;
+    b.box(
+      [Math.cos(a) * (rim - 0.9), Math.sin(a) * (rim - 0.9), deck - 0.1],
+      2.6,
+      1.6,
+      k % 3 === 1 ? 2.4 : 3.2,
+      a + Math.PI / 2,
+      k % 2 ? CASTLE_STONE : CASTLE_STONE_LIGHT
+    );
+  }
+  // (the slits looking out, the door and its lintel, the slit lit above it)
+  for (const [a, z] of [
+    [0.4, 10],
+    [2.2, 19],
+    [3.6, 12],
+    [4.9, 22],
+    [5.9, 30],
+  ]) {
+    const r = foot + ((top - foot) * (z - 3)) / (deck - 5) + 0.15;
+    b.box(
+      [Math.cos(a) * r, Math.sin(a) * r, z],
+      0.8,
+      0.5,
+      2.8,
+      a + Math.PI / 2,
+      WINDOW_DARK
+    );
+  }
+  b.box([0, foot - 0.25, 0], 3.4, 1.2, 6.4, 0, WOOD_DARK);
+  b.box([0, foot, 6.3], 4.6, 1.4, 1, 0, CASTLE_STONE_DARK);
+  lamp(b, 0, () => b.box([0, foot - 0.6, 15.5], 1.1, 1.2, 3, 0, WINDOW_DARK));
+  // (a little ivy up its back)
+  ivy(b, -foot * 0.6, -foot * 0.85, 14);
+  // (the signal fire: its stone post, iron basket, logs, embers and flames)
+  drum(b, 0, 0, deck, deck + 2.6, 1.6, 1.3, 6, CASTLE_STONE_DARK);
+  drum(b, 0, 0, deck + 2.6, deck + 4.6, 2, 3.2, 8, NORD_IRON, POT_EMBER);
+  for (const a of [0.3, 1.9, 3.5]) {
+    b.prism(
+      [Math.cos(a) * 2.4, Math.sin(a) * 2.4, deck + 4.2],
+      [-Math.cos(a) * 1.4, -Math.sin(a) * 1.4, deck + 5.6],
+      0.5,
+      0.45,
+      4,
+      WOOD_DARK
+    );
+  }
+  b.blob([0, 0, deck + 4.6], 2.4, 0.9, POT_EMBER, 0.2, true);
+  for (const [x, y, r, h] of [
+    [0, 0, 1.9, 7.5],
+    [1.2, 0.8, 1.2, 5],
+    [-1.1, 0.9, 1.2, 5.5],
+    [0.3, -1.3, 1.1, 4.5],
+  ]) {
+    flame(b, x, y, deck + 4.8, r, h, FLAME);
+  }
+  glowBox(b, [0, 0, deck + 4.8], 2.2, 2.2, 3, FLAME);
 }
 
 const POT_IRON = "#34323a";
@@ -11039,6 +11203,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   tourplace: tourPlaceParts,
   tourprop: tourPropParts,
   signpost: signpostParts,
+  tunnelsection: tunnelSectionParts,
+  cliffgallery: cliffGalleryParts,
 };
 
 /**
@@ -12582,7 +12748,10 @@ export class HubProps {
   private readonly ranges2: number[];
   /** Per type: its instances' colors (the small things on the ground) */
   private readonly tints: (PropTints | undefined)[];
-  /** Per type: a creature's (no weather on it: no biome, NO_BIOME) */
+  /**
+   * Per type: a creature's, or a tunnel's tube (no weather on it: no biome, NO_BIOME;
+   * no snow on the tube's floor)
+   */
   private readonly fauna: boolean[];
   private readonly materials = new PropMaterials();
   private readonly placer = new PropPlacer();
@@ -12621,7 +12790,9 @@ export class HubProps {
       return r * r;
     });
     this.tints = island.info.propTypes.map((type) => propTints(type));
-    this.fauna = island.info.propTypes.map((type) => !!FAUNA[type]);
+    this.fauna = island.info.propTypes.map(
+      (type) => !!FAUNA[type] || type === "tunnelsection"
+    );
   }
 
   /**
@@ -12697,7 +12868,7 @@ export class HubProps {
             mesh,
             index,
             prop,
-            island.heightAt(prop.x, prop.y),
+            propGround(island, prop),
             this.fauna[prop.type]
               ? NO_BIOME
               : island.biomeIndexAt(prop.x, prop.y),
@@ -12786,4 +12957,424 @@ export class HubProps {
     }
     this.materials.dispose();
   }
+}
+
+// ---- The tunnel under Frost Peak's pass (tunnels.py) ----
+
+const TUNNEL_STONE = "#9d968a";
+const TUNNEL_STONE_DARK = "#7a746b";
+const TUNNEL_STONE_LIGHT = "#bdb5a5";
+const TUNNEL_WALL = "#8f8b84";
+const TUNNEL_VAULT = "#77736d";
+const TUNNEL_RIB = "#5f5b56";
+const TUNNEL_ASPHALT = "#4c4c52";
+const TUNNEL_KERB = "#a9a59c";
+const TUNNEL_LINE = "#e6dfc4";
+const TUNNEL_LAMP = "#ffe6a0";
+/**
+ * The tube's shape (model units): its lane's floor at 0, its inner walls at ±inner,
+ * their outer face at ±outer, the vault springing at `spring`, its crown inside at
+ * `crown`, its shell `thick` above it, its facets across
+ */
+const TUNNEL = {
+  inner: 27,
+  outer: 30,
+  spring: 17,
+  crown: 28,
+  thick: 3,
+  facets: 6,
+} as const;
+
+/** The vault's arch at y: from one side's springing over to the other, `grow` out */
+function tunnelArch(y: number, grow = 0): Vec[] {
+  const { inner, spring, crown, facets } = TUNNEL;
+  return Array.from({ length: facets + 1 }, (_, i): Vec => {
+    const a = (i / facets) * Math.PI;
+    return [
+      Math.cos(a) * (inner + grow),
+      y,
+      spring + Math.sin(a) * (crown - spring + grow),
+    ];
+  });
+}
+
+/**
+ * A section of the tunnel's tube along y (32 long; the sections laid end to end,
+ * stretched to fit): its floor (asphalt, its centre line dashed, a kerb along each
+ * wall), its walls of stone, a vault of six facets and its outer shell, a rib round
+ * it at one end. The kart drives on its floor between the walls (hub-tunnels.ts)
+ */
+function tunnelSection(b: LowPolyBuilder) {
+  const { inner, outer, spring, thick, facets } = TUNNEL;
+  const half = 16;
+  b.box([0, 0, -4], outer * 2, half * 2, 4, 0, TUNNEL_ASPHALT);
+  for (const y of [-8, 8]) {
+    b.box([0, y, 0], 0.8, 8, 0.05, 0, TUNNEL_LINE);
+  }
+  for (const x of [-1, 1]) {
+    b.box([x * (inner - 3), 0, 0], 6, half * 2, 1, 0, TUNNEL_KERB);
+    b.box([x * (inner + 1.5), 0, 0], 3, half * 2, spring, 0, TUNNEL_WALL);
+    b.box([x * (inner - 0.05), 0, 2.5], 0.1, half * 2, 0.5, 0, TUNNEL_RIB);
+  }
+  // The vault (inside, its outer shell), a rib at its -y end
+  const front = tunnelArch(half);
+  const back = tunnelArch(-half);
+  const shellFront = tunnelArch(half, thick);
+  const shellBack = tunnelArch(-half, thick);
+  for (let i = 0; i < facets; i++) {
+    quad(
+      b,
+      back[i],
+      back[i + 1],
+      front[i + 1],
+      front[i],
+      TUNNEL_VAULT,
+      false,
+      true
+    );
+    quad(
+      b,
+      shellBack[i],
+      shellBack[i + 1],
+      shellFront[i + 1],
+      shellFront[i],
+      TUNNEL_STONE_DARK
+    );
+  }
+  const rib = tunnelArch(-half + 1, -0.4);
+  for (let i = 0; i < facets; i++) {
+    b.prism(rib[i], rib[i + 1], 0.9, 0.9, 4, TUNNEL_RIB);
+  }
+}
+
+/**
+ * A tunnel's section's lamps (bit 1: every other section): one under the crown, one
+ * on each wall, glowing
+ */
+function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { inner, crown } = TUNNEL;
+    b.box([0, 0, crown - 1.4], 1, 1, 1.4, 0, TUNNEL_RIB);
+    glowBox(b, [0, 0, crown - 2.6], 2.4, 7, 1.2, TUNNEL_LAMP);
+    for (const x of [-1, 1]) {
+      glowBox(b, [x * (inner - 0.35), 0, 12], 0.7, 3.4, 1.6, TUNNEL_LAMP);
+    }
+  });
+}
+
+/**
+ * A tunnel's portal, its front (+y) out of the mountain, the tube going in along -y:
+ * a stone headwall round the arched mouth (its voussoirs, a keystone, a cornice, two
+ * lanterns), a masonry block behind it round the tube's first stretch under a hood
+ * (the ground's facets there left out, tunnels.py), two wing walls stepping down along
+ * the approach and an apron of asphalt in front. The wings stop the kart
+ * (SOLID_PROPS); the mouth lets it in
+ */
+function tunnelPortal(b: LowPolyBuilder) {
+  const { inner, outer, spring, crown, facets } = TUNNEL;
+  const wide = 50;
+  const top = 40;
+  const back = -21.5;
+  // The headwall and the block behind it: its sides beside the tube, the spandrels
+  // over the arch in front and at the back, the hood over it
+  for (const x of [-1, 1]) {
+    b.box(
+      [(x * (outer + wide)) / 2, (back + 0.5) / 2, 0],
+      wide - outer,
+      0.5 - back,
+      top,
+      0,
+      TUNNEL_STONE
+    );
+    b.box(
+      [(x * (inner + outer)) / 2, 0.25, 0],
+      outer - inner,
+      0.5,
+      spring,
+      0,
+      TUNNEL_STONE
+    );
+  }
+  for (const y of [0.5, back]) {
+    const color = y > 0 ? TUNNEL_STONE : TUNNEL_STONE_DARK;
+    const arch = tunnelArch(y);
+    for (let i = 0; i < facets; i++) {
+      quad(
+        b,
+        arch[i],
+        arch[i + 1],
+        [arch[i + 1][0], y, top],
+        [arch[i][0], y, top],
+        color,
+        false,
+        true
+      );
+    }
+    for (const x of [-1, 1]) {
+      quad(
+        b,
+        [x * inner, y, spring],
+        [x * outer, y, spring],
+        [x * outer, y, top],
+        [x * inner, y, top],
+        color,
+        false,
+        true
+      );
+    }
+  }
+  b.box([0, back / 2, top], wide * 2, 1 - back, 3, 0, TUNNEL_STONE_DARK);
+  b.box([0, 1, top], wide * 2 + 2, 3, 3.6, 0, TUNNEL_STONE_LIGHT);
+  // The voussoirs round the mouth, the keystone
+  const ring = tunnelArch(0.9, 1.6);
+  for (let i = 0; i < facets; i++) {
+    b.prism(
+      ring[i],
+      ring[i + 1],
+      1.7,
+      1.7,
+      4,
+      i % 2 ? TUNNEL_STONE_LIGHT : TUNNEL_STONE
+    );
+  }
+  b.box([0, 1, crown + 0.6], 4, 2.4, 5, 0, TUNNEL_STONE_LIGHT);
+  // A plaque over the keystone, two lanterns either side of the mouth
+  b.box([0, 0.7, crown + 6.4], 16, 0.6, 3.2, 0, TUNNEL_RIB);
+  for (const x of [-1, 1]) {
+    b.box([x * (outer + 3), 1.1, spring + 4], 0.8, 1.2, 3, 0, TUNNEL_RIB);
+    glowBox(b, [x * (outer + 3), 2, spring + 1.6], 1.8, 1.8, 2.6, TUNNEL_LAMP);
+  }
+  // The wing walls along the approach, stepping down, their coping
+  for (const x of [-1, 1]) {
+    for (const [y, z] of [
+      [4.5, 30],
+      [13.5, 18],
+    ]) {
+      b.box(
+        [(x * (inner + wide)) / 2, y, -6],
+        wide - inner,
+        9,
+        z + 6,
+        0,
+        TUNNEL_STONE
+      );
+      b.box(
+        [(x * (inner + wide)) / 2, y, z],
+        wide - inner + 1,
+        9.4,
+        1.4,
+        0,
+        TUNNEL_STONE_LIGHT
+      );
+    }
+  }
+  // The apron (over the strip of ground left out in front of the mouth), its kerbs
+  b.box([0, 9, -4], inner * 2, 18, 4, 0, TUNNEL_ASPHALT);
+  for (const x of [-1, 1]) {
+    b.box([x * (inner - 3), 9, 0], 6, 18, 1, 0, TUNNEL_KERB);
+  }
+}
+
+// ---- The half tunnels cut in the cliffs over the mountain roads (mountain_roads.py) ----
+
+const CLIFF_ROCK = "#857d72";
+const CLIFF_ROCK_DARK = "#6b645b";
+const CLIFF_ROCK_LIGHT = "#9a9287";
+const CLIFF_CUT = "#a29a8d";
+const CLIFF_CUT_DARK = "#8b8377";
+const CLIFF_IRON = "#3a3836";
+const CLIFF_GLASS = "#ffd98a";
+/**
+ * The half tunnel across the road (model units, the road along y, its centre at 0):
+ * the rock's cut face (the back wall, uphill) at `back`, the arcade's pillars
+ * (downhill) at `front`, the vault's lip over them at `lip`; a segment of the vault
+ * and a bay of the arcade `half` × 2 long (as island.ts CLIFF_GALLERY_WALLS)
+ */
+const CLIFF = { back: -21.5, front: 22.2, lip: 23.6, half: 12 } as const;
+/** The vault's cut face, from the back wall's foot up over the road to its lip (x, z) */
+const CLIFF_INSIDE: readonly [number, number][] = [
+  [-21.5, -8],
+  [-21.5, 4],
+  [-20.6, 10],
+  [-18.4, 15],
+  [-14, 19.2],
+  [-7, 22],
+  [2, 23.4],
+  [14, CLIFF.lip],
+  [25, CLIFF.lip],
+];
+/** The rock over it, from its lip back up the slope and down into it (x, z) */
+const CLIFF_OUTSIDE: readonly [number, number][] = [
+  [25, CLIFF.lip],
+  [25.6, 27],
+  [21, 30],
+  [12, 33.5],
+  [0, 38],
+  [-12, 42.5],
+  [-24, 45],
+  [-33, 41],
+  [-41, 30],
+  [-47, 14],
+  [-50, -8],
+];
+
+/**
+ * The half tunnel's pieces (mountain_roads.py lay_half_tunnels), a bit of the variant
+ * each, the road along y, the void on +x:
+ * - 1: a segment of its vault (24 long; the segments overlapping, one every 8): the
+ *   rock's cut face rising from the road's uphill edge and curving over it into the
+ *   overhang, its lip over the arcade, the rough rock above going back up into the
+ *   slope;
+ * - 8 (with 1): a lantern on its back wall, glowing (brighter at night);
+ * - 2: a pillar of the arcade on the downhill edge, its plinth carried far down the
+ *   cliff, a low wall along the bay, a half arch to each side up under the lip;
+ * - 4, 16: a head, its opening toward +y (4) or -y (16): the rock's face round the
+ *   opening, a masonry arch ring, a big pier, a glowing lantern.
+ * The kart drives under it; its back wall and arcade stop it (SOLID_VARIANTS)
+ */
+function cliffGalleryParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => cliffVault(b));
+  part(8, 1, 0, () => cliffLantern(b, 0));
+  part(2, 1, 0, () => cliffPillar(b));
+  part(4, 1, 0, () => cliffHead(b, 1));
+  part(16, 1, 0, () => cliffHead(b, -1));
+}
+
+/** The vault's profile drawn along y from -half to half, its faces' colors by turns */
+function cliffProfile(
+  b: LowPolyBuilder,
+  profile: readonly [number, number][],
+  half: number,
+  colors: readonly string[]
+) {
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [x0, z0] = profile[i];
+    const [x1, z1] = profile[i + 1];
+    quad(
+      b,
+      [x0, -half, z0],
+      [x1, -half, z1],
+      [x1, half, z1],
+      [x0, half, z0],
+      colors[i % colors.length],
+      false,
+      true
+    );
+  }
+}
+
+/** A segment of the half tunnel's vault (see cliffGalleryParts) */
+function cliffVault(b: LowPolyBuilder) {
+  const { back, half } = CLIFF;
+  cliffProfile(b, CLIFF_INSIDE, half, [CLIFF_CUT, CLIFF_CUT_DARK]);
+  cliffProfile(b, CLIFF_OUTSIDE, half, [
+    CLIFF_ROCK,
+    CLIFF_ROCK_LIGHT,
+    CLIFF_ROCK_DARK,
+  ]);
+  // (the gutter at the back wall's foot, a damp band along it)
+  b.box([back + 1.3, 0, 0], 2.6, half * 2, 0.5, 0, CLIFF_ROCK_DARK);
+  b.box([back + 0.05, 0, 5.5], 0.1, half * 2, 0.8, 0, CLIFF_ROCK_DARK);
+  // (the rough rock on top)
+  b.blob([-6, -3, 38.5], 8, 3.5, CLIFF_ROCK, 0.3);
+  b.blob([-30, 4, 40], 8, 5, CLIFF_ROCK_DARK, 0.3);
+}
+
+/** A lantern on the back wall, at y, its glass glowing (brighter at night) */
+function cliffLantern(b: LowPolyBuilder, y: number) {
+  const x = CLIFF.back + 2.3;
+  b.box([CLIFF.back + 1, y, 13.4], 2.4, 0.6, 0.6, 0, CLIFF_IRON);
+  b.box([x, y, 10.1], 2, 2, 0.5, 0, CLIFF_IRON);
+  b.box([x, y, 12.6], 2, 2, 0.8, 0, CLIFF_IRON);
+  glowBox(b, [x, y, 10.6], 1.5, 1.5, 2, CLIFF_GLASS);
+}
+
+/** A pillar of the arcade and its two half arches (see cliffGalleryParts) */
+function cliffPillar(b: LowPolyBuilder) {
+  const { front, lip, half } = CLIFF;
+  const [inner, outer] = [front - 1.6, front + 1.6];
+  // (the low wall along the bay, its coping)
+  b.box([front, 0, -14], 2.4, half * 2, 18.6, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 4.6], 3, half * 2, 0.8, 0, BRIDGE_STONE_LIGHT);
+  // (the pillar on its plinth, its capital)
+  b.box([front, 0, -30], 4.8, 4.8, 31, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 1], 3.6, 3.6, 15.4, 0, BRIDGE_STONE);
+  b.box([front, 0, 16.4], 4.6, 4.6, 1.4, 0, BRIDGE_STONE_LIGHT);
+  // (the half arches, from the capital up to the middle of the bay under the lip)
+  const steps = 4;
+  for (const side of [-1, 1]) {
+    const point = (k: number): [number, number] => {
+      const t = k / steps;
+      return [
+        side * (2.3 + (half - 2.3) * t),
+        17.8 + 4 * Math.sin((t * Math.PI) / 2),
+      ];
+    };
+    for (let k = 0; k < steps; k++) {
+      const [y0, z0] = point(k);
+      const [y1, z1] = point(k + 1);
+      const color = k % 2 ? BRIDGE_STONE : BRIDGE_STONE_LIGHT;
+      quad(
+        b,
+        [inner, y0, z0],
+        [outer, y0, z0],
+        [outer, y1, z1],
+        [inner, y1, z1],
+        color,
+        false,
+        true
+      );
+      for (const x of [inner, outer]) {
+        quad(
+          b,
+          [x, y0, z0],
+          [x, y1, z1],
+          [x, y1, lip],
+          [x, y0, lip],
+          BRIDGE_STONE,
+          false,
+          true
+        );
+      }
+    }
+  }
+}
+
+/**
+ * A head of the half tunnel, its opening toward `dir` × y (the vault on the other
+ * side): the rock's face round the opening, a masonry arch ring along its cut, a big
+ * pier at the arcade's end, a glowing lantern (see cliffGalleryParts)
+ */
+function cliffHead(b: LowPolyBuilder, dir: number) {
+  const { front, lip } = CLIFF;
+  // (the rock's face: the profile's outline filled from a point inside the rock)
+  const outline = [...CLIFF_INSIDE, ...CLIFF_OUTSIDE.slice(1)];
+  const y = 0.4 * dir;
+  for (let i = 0; i < outline.length; i++) {
+    const [x0, z0] = outline[i];
+    const [x1, z1] = outline[(i + 1) % outline.length];
+    b.tri([-30, y, 28], [x0, y, z0], [x1, y, z1], CLIFF_ROCK_DARK, true);
+  }
+  // (the arch ring along the cut, its stones by turns)
+  for (let i = 1; i + 1 < CLIFF_INSIDE.length; i++) {
+    const [x0, z0] = CLIFF_INSIDE[i];
+    const [x1, z1] = CLIFF_INSIDE[i + 1];
+    b.prism(
+      [x0, 1 * dir, z0],
+      [x1, 1 * dir, z1],
+      1.7,
+      1.7,
+      4,
+      i % 2 ? BRIDGE_STONE_LIGHT : BRIDGE_STONE
+    );
+  }
+  // (the pier at the arcade's end, its cap under the lip; a stone over the opening)
+  b.box([front, -1.5 * dir, -30], 6, 6, 31, 0, BRIDGE_STONE_DARK);
+  b.box([front, -1.5 * dir, 1], 5, 5, lip - 1, 0, BRIDGE_STONE);
+  b.box([front, -1.5 * dir, lip - 1.8], 6, 6, 1.8, 0, BRIDGE_STONE_LIGHT);
+  b.box([6, 1.2 * dir, lip + 1.5], 7, 1.2, 4, 0, BRIDGE_STONE_LIGHT);
+  // (the rough rock round its top)
+  b.blob([-14, 2 * dir, 42], 10, 5, CLIFF_ROCK, 0.3);
+  b.blob([-38, 0, 30], 8, 9, CLIFF_ROCK_DARK, 0.3);
+  cliffLantern(b, -5 * dir);
 }

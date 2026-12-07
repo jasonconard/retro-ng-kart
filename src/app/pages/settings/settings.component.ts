@@ -30,6 +30,8 @@ import {
   WORLDS,
 } from "../../menu/catalog";
 import { STARS_PER_WORLD } from "../worlds/worlds.component";
+import { RELEASE_NOTES } from "../../shared/release-notes";
+import { version } from "../../../../package.json";
 
 export type SectionId = "sound" | "display" | "controls" | "data";
 
@@ -278,6 +280,9 @@ export class SettingsComponent implements OnDestroy {
   private cups = inject(CupProgressService);
   private menuMusic = inject(MenuMusicService);
 
+  /** The version running, and what changed in it */
+  readonly version = version;
+  readonly news = RELEASE_NOTES.find((note) => note.version === version);
   readonly sections = SECTIONS;
   readonly keyMap = KEY_MAP;
   readonly notches = Array.from({ length: 10 }, (_, i) => i);

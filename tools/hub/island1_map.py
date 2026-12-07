@@ -39,6 +39,7 @@ from desert_sites import place_desert_sites
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
 from landmarks_country import place_country_landmarks
+from landmarks_hills import place_hill_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour, mast_light
@@ -57,12 +58,14 @@ from ground_details import place_details
 from waterfalls import place_falls
 from fauna import place_fauna
 from swamp_glow import place_swamp_glow
-from mountain_roads import lay_mountain_roads
+from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from signposts import place_signposts
 from soft_steps import soften_steps
+from streams import lay_streams
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
+from tunnels import lay_tunnel
 
 SEED = 1987
 CELL = 16
@@ -894,7 +897,13 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "tourplace", "tourprop",
               # (the crossroads' signposts: their post, their arrows (variants, the
               # site's name: hub-props.ts), signposts.py)
-              "signpost"]
+              "signpost",
+              # (the tunnel under Frost Peak's pass: its portals, its tube's sections
+              # (stood on its floor, not the ground: island.ts), tunnels.py)
+              "tunnel", "tunnelsection",
+              # (the half tunnels cut in the cliffs over the mountain roads: their
+              # vault's segments, lamps, pillars and heads, variants: mountain_roads.py)
+              "cliffgallery"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1916,7 +1925,8 @@ def place_props(data, fin, fall_props=()):
     return buildings + props
 
 
-def minimap(data, fin, circuit_roads=(), trails=(), scale=32):
+def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
+            scale=32):
     names = data["names"]
     palette = np.array([export_color(BIOMES[n]) for n in names], dtype=np.float64)
     color = palette[fin["biome"]]
@@ -1937,6 +1947,17 @@ def minimap(data, fin, circuit_roads=(), trails=(), scale=32):
     for pts in trails:
         draw.line([(x / scale, y / scale) for x, y in pts],
                   fill=tuple(int(c * 0.8) for c in TRAIL_COLOR), width=1)
+    for pts in approaches:
+        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=2)
+    # (the tunnels: dashed, under the ground)
+    for tunnel in tunnels:
+        (ax, ay, _), (bx, by, _) = tunnel["a"], tunnel["b"]
+        n = max(2, int(math.hypot(bx - ax, by - ay) / scale / 3))
+        for k in range(0, n, 2):
+            t0, t1 = k / n, min(1, (k + 1) / n)
+            draw.line([((ax + (bx - ax) * t0) / scale, (ay + (by - ay) * t0) / scale),
+                       ((ax + (bx - ax) * t1) / scale, (ay + (by - ay) * t1) / scale)],
+                      fill=(70, 62, 58), width=2)
     return img
 
 
@@ -1968,25 +1989,26 @@ def shore_map(fin):
 
 def farm_decals(fin, out_dir):
     """The farms' fields painted on the ground (farms.py): their images written, their
-    decal entries"""
+    decal entries (`bare`: no wild grass; `soft`: flat paint, the facets' light
+    softened under it, hub-decals.ts)"""
     out = []
     for k, (img, x, y, size) in enumerate(fin.get("farm_decals", [])):
         name = "fields-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": FIELD_FADE,
-                    "bare": True})
+                    "bare": True, "soft": True})
     # (the village's paths and vegetable patches, gardens.py)
     for k, (img, x, y, size) in enumerate(fin.get("garden_decals", [])):
         name = "paths-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": GARDEN_FADE,
-                    "bare": True})
+                    "bare": True, "soft": True})
     # (the city's streets, city_streets.py)
     for k, (img, x, y, size) in enumerate(fin.get("street_decals", [])):
         name = "streets-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": STREET_FADE,
-                    "bare": True})
+                    "bare": True, "soft": True})
     return out
 
 
@@ -2159,6 +2181,28 @@ def export(data, out_dir):
         fin, names, props, PROP_TYPES, CELL, [resample_px(r) for r in data["roads"]],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
+    # The hills' landmarks: stone watchtowers on the crests, a sakura temple on its
+    # mound and its trail (last of the trails; after every site is dressed and the
+    # signposts: every other site, road, trail and prop stays where it was)
+    props, trails = place_hill_landmarks(
+        fin, names, props, PROP_TYPES, CELL,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
+        [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
+        trails, HUB_PROP_SCALE, SEED + 2052)
+    # The tunnel under Frost Peak's pass: its approaches cut, its portals, its tube on
+    # its own floor under the ground (after the signposts: every other site, road,
+    # trail and prop stays where it was; before the steps are rounded off: its cut and
+    # strips kept as they are, fin["keep"])
+    props, approaches, tunnels = lay_tunnel(
+        fin, CELL, PROP_TYPES, props, [resample_px(r) for r in data["roads"]], A_ROAD,
+        SEED + 2051)
+    # The half tunnels along the cliffs' roads: the rock cut over the road, open on the
+    # void by an arcade (after the tunnel: every other site, road, trail and prop stays
+    # where it was; the plants and walls under them removed)
+    props, _ = lay_half_tunnels(
+        fin, CELL, PROP_TYPES, props,
+        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
+        trails, ROAD_HALF, SEED + 2053)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)
@@ -2169,6 +2213,15 @@ def export(data, out_dir):
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,
                  {**FOOTPRINTS, **RUIN_FOOTPRINTS}, HUB_PROP_SCALE)
+    # The streams: brooks from their sources down to the rivers and lakes (last: every
+    # road, bridge, trail, site, circuit and prop off their beds stays where it was;
+    # the ground changed round their new water only)
+    props, _ = lay_streams(
+        fin, names, props, PROP_TYPES, CELL,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
+        [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
+        trails + approaches, footprint_cells, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
+        HUB_PROP_SCALE, shape_banks, A_WATER, SEED + 2054)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
@@ -2213,7 +2266,7 @@ def export(data, out_dir):
 
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
-    minimap(data, fin, circuit_roads, trails).save(os.path.join(out_dir, "minimap.png"))
+    minimap(data, fin, circuit_roads, trails, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
     shore_map(fin).save(os.path.join(out_dir, "shore.png"))
 
     sites = []
@@ -2246,7 +2299,8 @@ def export(data, out_dir):
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         "sites": sites,
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
-        "roads": [resample_px(r) for r in data["roads"]] + circuit_roads + trails,
+        "roads": [resample_px(r) for r in data["roads"]] + circuit_roads + trails +
+        approaches,
         # The circuits' own ground (their maps, turned)
         # (the island's roads crossing a track's square drawn through its ground)
         "decals": [decal_image(c, out_dir, [(resample_px(r), 26) for r in data["roads"]])
@@ -2257,11 +2311,14 @@ def export(data, out_dir):
            if fin["glow_map"] is not None else {}),
         # (each road's half width, map px: the circuits' are wider)
         "roadHalves": [26] * len(data["roads"]) + circuit_halves +
-        [TRAIL_HALF] * len(trails),
+        [TRAIL_HALF] * len(trails) + [26] * len(approaches),
         # (each road's style: the dirt trails drawn in their own colour, trails.py)
         "roadStyles": ["road"] * (len(data["roads"]) + len(circuit_roads)) +
-        ["trail"] * len(trails),
+        ["trail"] * len(trails) + ["road"] * len(approaches),
         "trailColor": list(TRAIL_COLOR),
+        # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
+        # height, map px), the kart's lane's half width and the tube's (tunnels.py)
+        "tunnels": tunnels,
         "rivers": [resample_px(r) for r in data["river_paths"]],
         "propTypes": PROP_TYPES,
         "minimap": "minimap.png", "minimapScale": 32,

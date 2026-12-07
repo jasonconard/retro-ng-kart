@@ -118,6 +118,13 @@ before the plants, flowers and small things are placed: none in the fields. Type
 haystack, livestock (solid), croprow (`hub-props.ts`, tinted per instance like the
 small things; solids in `island.ts`).
 
+The fields', the paths' and the streets' decals are also marked `soft` (flat paint):
+under them the ground's shader bends each facet's normal up (`hubSoft`, the decal's
+coverage, × SOFT_UP 0.8 in `hub-light.ts`), so the facets' checkerboard of light no
+longer drowns the crops' thin rows; the slope's light is kept a little. No texture
+read more (the decal is already read), a mix per fragment; the circuits' grounds and
+the rest of the island keep their facets.
+
 ## The village's gardens and footpaths (`gardens.py`)
 
 Once the farms are placed, `place_buildings` calls `place_gardens` (its own random
@@ -773,6 +780,46 @@ Today: mills at (12 128, 7 392), (11 136, 9 888) and (10 032, 11 824) along the 
 fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 387 px (stopping at the breach).
 Two torches (`torch`, lit at night) flank the breach outside the curtain wall
 (BREACH_TORCHES: model x ±12, y 45; no random numbers), the trail running between them.
+The castle's trail search is `trail_to` (shared with the sakura temple's, below).
+
+## The hills' landmarks (`landmarks_hills.py`)
+
+The last points of interest of the countryside. The export calls
+`place_hill_landmarks` after the signposts, before the steps are rounded and the
+footings laid (its own random numbers, SEED + 2052): every other site, road, trail and
+prop stays where it was (only the plants under the new props and along the new trail
+are removed; the heights change only round them).
+
+- Stone watchtowers (`castle` variant 8, hub-props.ts `stoneLookout`: no new type, a
+  landmark as the castle), TOWERS = 3 at most, TOWER_APART px from each other and from
+  the castle: a round tapering shaft (~50 high with its fire) on a battered footing
+  carried down under the ground (footings.py PLINTHS, FOOTING_VARIANTS castle 8), two
+  string courses, slits, its door facing the nearest road under a slit lit at night
+  (`lamp()`), corbels, a parapet with merlons and, on top, a signal fire in an iron
+  basket (flames, embers: `bright`, glowing at night). Solid: radius 8.6. On crests of
+  the meadow, forest, taiga and rock (low mountain) biomes: the highest point within
+  CREST cells, RISE px above the lowest within LOW, below TOO_HIGH, far from the ways,
+  water, sites and made things, a road within TOWER_ROAD_FAR; the highest rise first.
+  Levelled to its centre under its reach, eased over TOWER_EASE cells; the plants
+  within TOWER_CLEAR px removed.
+- A sakura temple in the sakura biome, TEMPLE_SITE px at least from Dojo Sakura and
+  Dédale Ninja: on the flattest local high point (TEMPLE_FLAT) with a road between
+  TEMPLE_ROAD px, its front toward that road. A mound: its top (TOP px round the
+  centre) levelled BUTTE px above the ground at its steps' foot, its sides eased over
+  RUN px; on it a small shrine (`dojohall` 2 at 45 %), a torii (`dojohall` 32) at the
+  top of the steps, two stone lanterns (`dojowall` 2, lit at night) before the shrine
+  and two at the steps' foot; a flight of stone steps (`dojowall` 8, hub-props.ts
+  `templeSteps`, 24 × 12.4 model units rising 6 toward -y, at STEPS_SCALE so it runs RUN
+  px) up the mound's front, the ground under it a ramp of the same slope (`_ramp`: the
+  engine stands the steps at the ground's height at their centre); the kart climbs
+  them (SOLID_VARIANTS dojowall 8: 0; FLOOR_PROPS: no grass on them). SAKURAS cherry
+  trees round the mound, off the steps and the shrine.
+- The temple's trail (`landmarks_country.trail_to`): from beyond the steps' foot to the
+  nearest road, walking round the mound; appended last to the trails.
+
+Today: watchtowers at (18 192, 7 296) rot 326 (rock, rise 124 px), (7 200, 14 144) rot
+280 (meadow, 50 px) and (8 464, 8 464) rot 284 (forest, 41 px); the temple at (6 304,
+8 304) rot 96 (its steps facing west), 10 cherry trees, its trail 1 235 px.
 
 ## Forêt Potage's soup kitchen (`soup_forest.py`)
 
@@ -1246,6 +1293,90 @@ mushroom trail's start (12 151, 7 095); the east road's fork (16 106, 10 692): C
 Village du hub, Forêt Potage, Jungle Volcanique; Cratère's crossroads (16 106, 14 694);
 the alien crater's (19 085, 15 976). Only props and island.json's prop types change.
 
+## The tunnel under Frost Peak's pass (`tunnels.py`)
+
+The road to Patinoire Glacier climbs over Frost Peak's pass (~580 px). `lay_tunnel`
+bores a straight, level tunnel (816 px, its floor at 420 px) through the shoulder south
+of the pass, from the valley west of it to the rink's road east: a spur leaves the pass
+road near (17 700, 5 150) and runs down the valley's east side into the tunnel's axis.
+Portals: west (18 091, 5 714), east (18 905, 5 775).
+
+The relief is a height field (no overhang), so the tunnel is a floor of its own under
+the ground, as a bridge's deck is a height of its own over the water:
+
+- island.json's `tunnels`: each tunnel's axis from portal to portal (`a`, `b`: x, y and
+  the floor's height, map px), `half` (the kart's lane, 30 px: walls beyond) and
+  `width` (the tube's band, 48 px). The engine (`hub-tunnels.ts`, `TunnelTerrain`
+  wrapping the island as the karts' terrain) puts the kart in the tunnel when it drives
+  into a portal from its approach (on its lane, at the floor's height, not airborne):
+  until it leaves by either portal, the ground over the band is the floor, the walls
+  stop it, nothing else there counts (the mountain's trees, its water), the camera is
+  clamped to the floor and no weather particles fall. A kart on the mountain above sees
+  the island unchanged.
+- the approaches: an open cut from the roads to each portal (the core, 40 px each side,
+  brought to the approach's profile: the ground smoothed within a 12 % grade of both
+  ends, level with the floor on the axis; the sides within 1.3 px per px of it), road
+  points, exported as roads after the trails; the cut stops at the portal's face, the
+  ground over each portal capped at the headwall's top (64 px over the floor) and
+  rising behind it.
+- the flags (bits 0..3 of a point's flags, free until now): 1 the tube's points, 2 the
+  portals' strips (24 px out, 26 px in, 56 px across): the chunks drop the facets whose
+  three points have bit 2 (the slope from the cut's floor to the mountain would fill the
+  mouth), the portal's model hides the gap; no grass there.
+- the props: `tunnel` (a portal, front out of the mountain: headwall, voussoirs and
+  keystone, cornice, plaque, two lanterns, a masonry block under a hood, stepped wing
+  walls that stop the kart, an asphalt apron) and `tunnelsection` (a 32-unit tube
+  section stretched to fit: asphalt and its dashed line, kerbs, stone walls, a six-facet
+  vault and its shell, a rib; lamps glowing under the crown and on the walls, variant 1:
+  every other section, the first chosen by SEED + 2051). Both stand on the floor, not
+  the ground (`propGround`); the sections get no weather (no snow on the floor).
+
+The export calls `lay_tunnel` after the signposts, before `soften_steps` (the cut, the
+tube's band and the strips are kept: `fin["keep"]`) and `lay_footings`; 13 plants and
+stones and two parapets (at the east junction) removed. `check_island.py` checks the
+ground over every tube point (but the strips) at least 50 px above the floor, each
+mouth's approach within 3 px of the floor 28 to 72 px out, and the two portals.
+
+## Streams and springs (`streams.py`)
+
+`lay_streams` adds 6 to 12 narrow brooks (here 9, 1 658 water points), each from a
+spring up on the meadows, the forest, the taiga, the sakura hills or the low mountain
+down to a river or a lake already there. It runs last in the export (after
+`lay_footings`, SEED + 2054), so the rivers' early generation and everything that
+depends on them (the roads and their meanders, bridges, trails, sites, props) stays
+exactly as it was: island.json is unchanged, only the new water points, the ground
+within 4 cells of them and the props on their beds change.
+
+- The way down: a directed shortest path over the cells (8 neighbours) searched up from
+  the fresh water (rivers and lakes, away from the bridges, the falls, the mills and the
+  piers): a step never climbs more than 4 px (the ground smoothed), costs 6 per px it
+  climbs, never steeper than 14 px per cell, and a smooth noise adds up to 0.8 per cell
+  (its meanders). Its line is smoothed and waved across (0.7 cell every 16 cells) as
+  long as it stays clear. Length 36-150 cells, at least 30 px of drop, sources 1 800 px
+  apart, lines 14 cells apart.
+- Never on or near: a road (11 cells from its centreline: its shoulders), a bridge (14
+  cells), a trail or the tunnel's approaches (6 cells), a circuit (8), a site (700 px),
+  the tunnel's cut, the lava, the sea, the frozen water, a made thing (trails.py's
+  OBSTACLES reach + 40 px, the buildings' footprints). A stream that would cross one is
+  not laid (no culvert).
+- The water: the rivers' flags (water bit, the land's biome: chunks.ts and hub-water.ts
+  draw it as the rivers, its shallows by the shore map), half width 0.75 cell at the
+  spring to 1.15 at the mouth, a pool of 1.4 cells at the spring. Its surface: the
+  smoothed ground along its line, never rising downstream, 4 px below it, never below
+  the water it joins; a stream cutting more than 18 px into the ground is not laid. Its
+  banks shaped by `shape_banks` round the new water only (roads, bridges, circuits,
+  trails and made things fixed).
+- The props: the plants and small things on the bed (their trunk within 1.2 cells of
+  the water) removed; at each spring a `boulder` on its upper side (the water comes out
+  from under it) and 3-5 `rock`s round the pool (its outflow left open); `reeds` and
+  `pebbles` (banks.py's scales and hues) along the banks.
+
+Springs (map px): (13 616, 3 856) and (18 784, 7 056) on the low mountain; (6 800,
+3 488), (5 376, 4 720), (8 384, 5 504) in the sakura hills; (11 888, 5 840) in the taiga
+to the forest's lake; (19 120, 8 832) in the forest; (12 720, 13 056) and (14 048,
+15 072) on the meadows to the swamp's ponds. `check_island.py` passes unchanged (no
+spike, no water wall).
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale
@@ -1281,6 +1412,51 @@ PROP_TYPES, in LANDMARK_TYPES, solids in `island.ts`, trails' OBSTACLES):
 
 Today: robot-factory (6063, 16729), toxic-lab (11725, 17953), orbital-station
 (25348, 16620), gala (8962, 15245).
+
+## Circuits on the island: status
+
+Audit of 2026-12-07 (backlog: every outdoor circuit made part of its site, every
+indoor one a building). Outdoor / indoor read from each circuit (`tools/circuit_specs.py`
+`kind`, its map's theme and background); relief: the circuit has a heightmap. Laid: its
+map stamped into the island (`circuits.py`); dressed: its site dressed in its spirit by a
+module of its own (the circuit itself not laid); building: `race_buildings.py`. Each
+site seen in the game from its road (the arch, the dressing).
+
+| Circuit | Kind | Relief | On the island | Verdict |
+|---|---|---|---|---|
+| city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads | OK as the city; missing: nothing of the circuit's own (its park and pond, its walled avenues), not laid |
+| harbour (Neon Harbour) | outdoor | yes | dressed (`neon_harbour.py`: quay, gantry cranes, containers) | OK; not laid (its bridge, its relief) |
+| urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | missing: the arch stands 74 px off the road on the Place de l'Horloge's paving, a city tree through its west pillar (the site is off the road the city's grid moved) |
+| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | missing: the arch stands 99 px off the road on the grass beside it (as Visite Urbaine); the arena not laid (its rooftop level and ramps: a building with its car park on top) |
+| tina (Circuit Tina) | outdoor | no | dressed (`tina_ring.py`: practice ring, stands) | OK (the arch along the village road at the crossroads, seen edge-on from the gala's road); not laid |
+| gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) | OK; missing: the manor's gardens of its first half (hedges, fountains) |
+| robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
+| soup-forest (Forêt Potage) | outdoor | no | dressed (`soup_forest.py`: the soup pot, giant vegetables) | OK (arch at the crossroads, edge-on from Frost Peak's road); not laid |
+| dojo-arena (Dojo Sakura) | outdoor arena | yes | laid (`circuits.py`), spur road to its gate | OK (arch now along its spur road, fixed) |
+| ninja-maze (Dédale Ninja) | outdoor (castle corridors in the open) | no | dressed (`ninja_village.py`: a maze to drive, pagodas) | OK; not laid |
+| valhalla (Valhalla) | outdoor (spectral forest, void) | yes | dressed (`valhalla_hall.py`: the hall, rune stones) | OK; not laid (its void, its relief) |
+| frost-peak (Frost Peak) | outdoor | no | dressed (`frost_pass.py`: station, observatory) | OK; not laid |
+| ice-arena (Patinoire Glacier) | outdoor arena | yes | laid, spur road from the north | OK (its arch was edge-on to its spur road: fixed) |
+| volcano-jungle (Jungle Volcanique) | outdoor | yes | laid (the volcano, its lava, its road) | OK |
+| lava-works (Lava Works) | outdoor (a valley of forges) | yes | dressed (`forge_valley.py`: a valley dug, forges) | OK; not laid |
+| crater-arena (Cratère) | outdoor arena | yes | laid, gate through its rim | OK |
+| alien-ship (Vaisseau alien) | indoor (the ship) | yes | teleport pad on the crash crater's rim (`alien_crash.py`: the ship) | OK |
+| illusions (Route des illusions) | outdoor (a mountain road under the moon) | yes | dressed (`illusion_garden.py`: arches to nowhere, mirrors, endless stairs) | OK; not laid |
+| toxic-lab (Labo Toxique) | indoor | no | building (`toxiclab`) | OK |
+| orbital-station (Station orbitale) | in orbit (roads in space) | yes | building (`launchbase`) and a space centre (`orbital_base.py`) | OK (cannot be laid: in space) |
+
+Fixed: `hub-markers.ts` `roadAt` turned the arch of an arena laid with no road within
+120 px of its site (its start on its floor) east-west whatever the way in; it now takes
+the direction of the nearest road (its spur road's end at the gate): Patinoire Glacier's
+arch faces its spur road from the north (it was edge-on), Dojo Sakura's its west gate.
+
+Still to do, by size: (1) Visite Urbaine's and Toit Néon's sites put back on their road
+(the arch over the road, the tree out of it; a site moved moves its plateau and the
+dressing round it: regenerate); (2) the outdoor circuits not laid yet, flat ones first
+(the decals' budget, 6 at most, is used: the farms' fields, the village's paths, 4
+circuits): Forêt Potage, Frost Peak, Circuit Tina, Dédale Ninja, then the ones with
+relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
+(3) the gala's gardens.
 
 ## Small things on the ground (`ground_details.py`)
 
@@ -1467,6 +1643,35 @@ drives under it). Both walls are solid (`SOLID_PROPS`: two thin footprints at ±
 model units); no wall section under a gallery. Island 1: 65 wall sections, 3
 galleries (39 segments) on the road up to Frost Peak, around (17786, 5193),
 (18700, 5463) and (18960, 5614).
+
+Half tunnels (`lay_half_tunnels`, called after the Frost Peak tunnel with its own
+random numbers, SEED + 2053; every other prop, road, trail and the ground unchanged):
+where a road runs along a cliff, the rock cut in an overhang over the road on the
+uphill side, open on the void by a stone arcade. Each road is sampled every 15 px and
+the ground 3 to 5 cells beyond each edge (as far as the rock reaches) compared with
+the road's: a stretch of 6, 5 or 4 bays of 36 px (the longest that fits) needs the
+uphill side above the road by 20 px on average, the downhill side below it by 18 px,
+at least half as much at 75 % of its samples, a grade of 31 % at most, both edges off
+the water, circuits, junctions and sites; then the best (the longest and steepest),
+450 px apart, 60 px off the avalanche galleries' segments, 300 px off the tunnel's
+portals and sections, no trail joining there, only plants and walls under its band
+(78 px uphill, 40 px downhill: removed). One type, `cliffgallery`, its pieces as
+variants (`PARTS`): its vault's segments (hue 1, 36 px, one every 12 px like the
+galleries; hue 9 with a lantern glowing on the back wall, one in four), the cut face
+rising from the uphill edge and curving into the overhang (its lip 35 px up), the
+rough rock above going back into the slope; a pillar every 36 px (hue 2) on the
+downhill edge, its plinth carried far down the cliff, a low wall along the bay and a
+half arch each way up under the lip; a head at each end (hue 4 opening toward the
+model's +y, 16 toward -y: the rock face round the opening, a masonry arch ring, a big
+pier, a glowing lantern). The model's +x is the downhill side (rotation turned over
+when the slope is on the road's right). Solids (`SOLID_VARIANTS`): the back wall at
+-21.5 model units, the arcade at +22.2 (as a parapet), the heads' pier; the road
+between stays clear (nothing under 12 units up over it: the kart and its camera pass).
+Island 1: 2 half tunnels on the road up to Frost Peak, entered at (16761, 4649)
+heading east (rotation 86, 216 px) and (17903, 5233) heading east-south-east
+(rotation 74, 180 px, just past the gallery at (17786, 5193)); 42 pieces, 5 wall
+sections removed. The other cliff stretches are under the avalanche galleries
+already.
 
 ## Trails (`trails.py`)
 

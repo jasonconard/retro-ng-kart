@@ -34,7 +34,8 @@ import { SkyState } from "./time-of-day";
  *   projected: move gl_Position too if a vertex is displaced);
  * - fragment `// HUB_ALBEDO`: the albedo (diffuseColor.rgb, the glow decoded, before the
  *   weather's ground and the light), vHubWorld, vHubFacet, vHubBiome readable;
- *   `hubBiomeAt` (the biome whose weather the fragment gets) writable.
+ *   `hubBiomeAt` (the biome whose weather the fragment gets) and `hubSoft` (0..1: the
+ *   facet's normal bent up by SOFT_UP × it, its light softened) writable.
  */
 
 /** Added to the red of a glowing vertex (decoded by the shader) */
@@ -44,6 +45,12 @@ export const GLOW = 2;
  * windows of a prop lighting up apart; decoded by the vertex shader)
  */
 export const LAMP = 4;
+/**
+ * How far a painted decal (hubSoft 1) bends the facets' normal up: their light almost
+ * even under it (the checkerboard of the facets no longer louder than the crops'
+ * rows), the slope's light kept a little
+ */
+const SOFT_UP = 0.8;
 /** The window ids told apart */
 export const LAMP_IDS = 16;
 
@@ -316,8 +323,13 @@ export function litByHub<T extends MeshBasicMaterial>(
         float hubDetail = 1.0;
         // (the fragment's biome for the weather: the ground's joins change it)
         float hubBiomeAt = vHubBiome;
+        // (0..1: how much a painted decal, a field, a path, a street, softens the
+        // facets' light: their normal bent up, the checkerboard of the facets gone
+        // under the crops' rows)
+        float hubSoft = 0.0;
         // HUB_ALBEDO
         vec3 hubNormal = normalize(cross(dFdx(vHubWorld), dFdy(vHubWorld)));
+        hubNormal = normalize(mix(hubNormal, vec3(0.0, 0.0, 1.0), hubSoft * ${SOFT_UP.toFixed(2)}));
         int hubB = ${hubBiomeSlotGlsl("hubBiomeAt")};
         float hubDry = 1.0 - hubGlow;
         diffuseColor.rgb *= 1.0 - 0.32 * uHubWet[hubB] * hubDry;

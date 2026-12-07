@@ -191,6 +191,14 @@
               et « Lap of Leisure » générées avec Suno. Pilotes, objets et
               décors en pixel art : PixelLab.
             </p>
+            <p class="version">Version {{ version }}</p>
+            @if (news; as release) {
+              <ul class="news">
+                @for (line of release.notes; track line) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            }
           </footer>
         } @else {
           <div class="rows-area">

@@ -23,6 +23,7 @@ import {
   ATTR_BIOME,
   ATTR_BRIDGE,
   ATTR_LAVA,
+  ATTR_PORTAL,
   ATTR_ROAD,
   ATTR_WATER,
   Island,
@@ -367,6 +368,10 @@ export class Chunks {
     ) => {
       const k = [b0 * side + a0, b1 * side + a1, b2 * side + a2];
       const attrs = [as[k[0]], as[k[1]], as[k[2]]];
+      // A tunnel portal's strip: left out (its model hides the gap)
+      if (attrs.every((t) => (t & ATTR_PORTAL) !== 0)) {
+        return;
+      }
       const wet = attrs.map((t) => (t & ATTR_WATER) !== 0);
       const wetCount = (wet[0] ? 1 : 0) + (wet[1] ? 1 : 0) + (wet[2] ? 1 : 0);
       // The open sea: drawn by the waves' grid and the plane under the island

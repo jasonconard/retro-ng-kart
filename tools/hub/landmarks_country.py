@@ -309,11 +309,29 @@ def _castle_trail(fin, cell, prop_types, props, sites, castle, k, locked):
     """The trail (cells polyline, from the road's centreline to the breach) climbing
     from the nearest road to the castle's breach, None when none is found; fin["h"]
     eased under it as trails.py's"""
+    x, y, rot = castle[0], castle[1], castle[2]
+
+    def reach(p, t):
+        # (the castle's pieces: its keep and blocks; its curtain wall, the ring)
+        if t == "castle":
+            return 14 * 1.5 * p[3] / 100 if len(p) > 5 and p[5] != WALLS else 0
+        return None
+
+    return trail_to(fin, cell, prop_types, props, sites,
+                    to_map(x, y, rot, k, 0, BREACH_OUT),
+                    [to_map(x, y, rot, k, 0, my) for my in BREACH_IN],
+                    (x, y, CASTLE_REACH * k), reach, "the castle's")
+
+
+def trail_to(fin, cell, prop_types, props, sites, start, inner, ring, reach, name):
+    """The trail (cells polyline, from the road's centreline to its end) from the
+    nearest road (within WINDOW cells) to `start` (px), then on to the `inner` points
+    (px), None when none is found or too steep; fin["h"] eased under it as trails.py's.
+    `ring`: (x, y, r) px, a disc walked round (its edge and a cell more); `reach(p,
+    type)`: a prop's obstacle radius (px), None for its default (trails.py's)"""
     h = fin["h"]
     rows, cols = h.shape
-    x, y, rot = castle[0], castle[1], castle[2]
-    sx, sy = to_map(x, y, rot, k, 0, BREACH_OUT)
-    si, sj = sx / cell, sy / cell
+    si, sj = start[0] / cell, start[1] / cell
     j0, j1 = max(0, int(sj) - WINDOW), min(rows, int(sj) + WINDOW + 1)
     i0, i1 = max(0, int(si) - WINDOW), min(cols, int(si) + WINDOW + 1)
     road = (fin["road"] & ~fin["bridge"] & ~fin["circuit"])[j0:j1, i0:i1]
@@ -331,15 +349,14 @@ def _castle_trail(fin, cell, prop_types, props, sites, castle, k, locked):
         if t in ("birds", "butterflies", "fish", "crabs", "lilypads", "mist", "pier",
                  "waterfall", "foam"):
             continue
-        r = OBSTACLES.get(t, OBSTACLE_DEFAULT) * 1.5 * p[3] / 100
-        if t == "castle":
-            r = 14 * 1.5 * p[3] / 100 if len(p) > 5 and p[5] != WALLS else 0
+        r = reach(p, t)
+        if r is None:
+            r = OBSTACLES.get(t, OBSTACLE_DEFAULT) * 1.5 * p[3] / 100
         _disc(hard, p[2] / cell, p[1] / cell, (r + OBSTACLE_MARGIN) / cell)
-    # (the curtain wall itself: its ring walked round, the breach's outside free)
-    ring_r = CASTLE_REACH * k / cell
+    # (the ring walked round, the start's outside free)
     jj, ii = np.mgrid[j0:j1, i0:i1]
-    d = np.hypot(ii - x / cell, jj - y / cell)
-    hard[j0:j1, i0:i1] |= d <= ring_r + 1.0
+    d = np.hypot(ii - ring[0] / cell, jj - ring[1] / cell)
+    hard[j0:j1, i0:i1] |= d <= ring[2] / cell + 1.0
     free = (~hard[j0:j1, i0:i1]) | road
     start = (int(round(sj)) - j0, int(round(si)) - i0)
     free[max(0, start[0] - 1):start[0] + 2, max(0, start[1] - 1):start[1] + 2] = True
@@ -358,16 +375,17 @@ def _castle_trail(fin, cell, prop_types, props, sites, castle, k, locked):
     while node >= 0:
         cells.append((node % free.shape[1] + i0, node // free.shape[1] + j0))
         node = pred[node]
-    path = np.array(cells, float)  # from the road to the breach
+    path = np.array(cells, float)  # from the road to the start
     rj, ri = int(path[0, 1]), int(path[0, 0])
     path = np.vstack([[fin["road_x"][rj, ri], fin["road_y"][rj, ri]], path])
     path = _resample(_smooth(_resample(path, 0.5), free_full(free, j0, i0, rows, cols)),
                      0.5)
-    # (on into the breach, stopping short of the courtyard's paving)
-    inner = [np.array(to_map(x, y, rot, k, 0, my)) / cell for my in BREACH_IN]
-    path = _resample(np.vstack([path, inner]), 0.5)
+    # (on to its end: into the castle's breach, stopping short of the courtyard's
+    # paving)
+    path = _resample(np.vstack([path, np.array(inner, float).reshape(-1, 2) / cell]),
+                     0.5)
     if np.abs(np.diff(_sample(h, path[:, 0], path[:, 1]))).max() > MAX_GRADE * cell:
-        print("country landmarks: the castle's trail too steep, dropped")
+        print("landmarks: %s trail too steep, dropped" % name)
         return None
     # The ground: a narrow band eased toward the trail's smoothed profile
     prof = ndimage.gaussian_filter1d(_sample(h, path[:, 0], path[:, 1]), 6, mode="nearest")
