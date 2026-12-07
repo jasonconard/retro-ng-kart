@@ -1895,7 +1895,22 @@ describe("hub props: the half tunnels cut in the cliffs", () => {
     expect(at(0).z).toBeCloseTo(50 - 0.5 + 1.2, 5);
     expect(at(10).z - at(0).z).toBeCloseTo(0.25 * 15, 5);
     expect(at(10).y - at(0).y).toBeCloseTo(15, 5);
+    // (grown for more props: still sloped, lifted)
+    const grown = materials.resize(mesh, 8);
+    new PropPlacer().set(grown, 0, prop, 50, 0, undefined);
+    grown.getMatrixAt(0, matrix);
+    expect(at(0).z).toBeCloseTo(50 - 0.5 + 1.2, 5);
+    expect(at(10).z - at(0).z).toBeCloseTo(0.25 * 15, 5);
     materials.dispose();
+  });
+
+  it("lifts the chairlift's spans up to their cables, far over the ground", () => {
+    // (Frost Peak's: its lift over LIFT_ZERO's range, frost_run.py)
+    const code = SLOPE_ZERO + 5 + SLOPE_CODES * (LIFT_ZERO + 460);
+    expect(propSlope(16 + 32 * code, SLOPED_PROPS["frostvault"])).toEqual([
+      0.05, 46,
+    ]);
+    expect(propVariant(16 + 32 * code, SLOPED_PROPS["frostvault"])).toBe(16);
   });
 });
 

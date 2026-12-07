@@ -1065,13 +1065,24 @@ Today (base px, props, the export's summary):
   lamp 2 on every other one) between portals 4 at both ends, each leaning with the road
   (SLOPED_PROPS 32: hue = bits + 32 × code); its safety nets `frostvault` 8 every 24
   px; its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two
-  `cablestation` 1 at 83 %, 18 spans `frostvault` 16 (two cables and chairs) whose
-  heights are carried from each station to the middle (12..48 px over the ground),
-  `cablepylon` at the flattest joints (3 today: none where its feet would show);
-  `frostrun` 1/2/4/8 its banners, 16 its finish banner across the road (its posts the
-  only solids). Vault walls stop the kart (SOLID_VARIANTS: walls at ±30.1 units,
-  portal rock, net posts); the camera (8 px up) passes under the 26 px ceiling. 662
-  props (48 vault sections, 4 portals, 23 nets, 18 spans, 22 banners, 1 finish).
+  `cablestation` 1 at 83 %, its pylons placed where the relief needs them
+  (`lift_supports`, as frost.ts `liftSupports` in the race: each span as long as it
+  can, 60..170 px, its cables, straight with a light sag, never less than 28 px over
+  the highest ground across the line; a pylon 34 px high, raised up to 70 on a bulge;
+  none where its footing would show), `cablepylon` scaled for its arm to carry them
+  (its feet carried down under the ground: footings.py PLINTHS), its spans
+  `frostvault` 16 (two cables and chairs) every 48 px at most, overlapping, each
+  leaning with its cables from one support to the next (their lift unclamped: `_code`
+  `free`), so the cables run unbroken from station to station through every pylon's
+  arm (8 pylons, 23 spans today, cables 29..71 px over the ground);
+  `frostrun` 1/2/4/8 its banners, 16 its finish banner across the road, 32 its turns'
+  chevron boards (the race's `frost-chevron`: posts, a board, red chevrons; their
+  posts and the finish banner's the only solids). Vault walls stop the kart
+  (SOLID_VARIANTS: walls at ±30.1 units, portal rock, net posts); the camera (8 px up)
+  passes under the 26 px ceiling. 696 props (48 vault sections, 4 portals, 23 nets,
+  8 pylons, 23 spans, 22 banners, 4 chevron boards, 1 finish). (hub-props.ts
+  `PropMaterials.resize` keeps a grown mesh's userData: a sloped prop's mesh grown
+  past its first size had lost its `hubSlope`, its spans and vaults then drawn flat.)
 - Dédale Ninja (`ninja-maze`, `built`, `maze`): x0 5 584, y0 4 224, 1 turn, sakura,
   road half 52. South of its hidden village (former site NINJA_JUNCTION (0.21, 0.18)),
   between the road from the city, Dojo Sakura and the river, on the hills' slope: flat

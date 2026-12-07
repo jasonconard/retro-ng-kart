@@ -88,6 +88,7 @@ import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
 import { PowerHost, Powers } from "../world/powers";
 import { buildLowPoly } from "../world/lowpoly";
 import { Volcano } from "../world/volcano";
+import { Belts } from "../world/belts";
 import { Generator } from "../world/generator";
 import { ShipLights } from "../world/ship-lights";
 import { Traps } from "../traps/traps";
@@ -172,6 +173,8 @@ const BLACKOUT_TIME = 700;
 const TRICK_SPIN_MS = 450;
 const LEAN_IN = 0.09;
 const LEAN_OUT = 0.14;
+/** A belt's arrows' brightness under a roof (dark tunnels: not glowing) */
+const BELT_ARROW_LIGHT = 0.75;
 /** Fished out of the water some time after sinking (ms) */
 const FALL_RESPAWN_PAUSE = 150;
 /** Racing line points ahead, to turn the fished out kart the right way */
@@ -341,6 +344,7 @@ export class GameService {
   private splashes: Splashes | null = null;
   private glows: Glows | null = null;
   private volcano: Volcano | null = null;
+  private belts: Belts | null = null;
   private generator: Generator | null = null;
   private shipLights: ShipLights | null = null;
   private traps: Traps | null = null;
@@ -583,6 +587,18 @@ export class GameService {
         if (props) {
           scene.add(props);
         }
+        const belts = Belts.wanted(circuit.conveyors);
+        this.belts =
+          belts.length > 0
+            ? new Belts(
+                scene,
+                belts,
+                heightAt,
+                circuit.lighting?.shelterAmbient === undefined
+                  ? 1
+                  : BELT_ARROW_LIGHT
+              )
+            : null;
         this.volcano = circuit.volcano
           ? new Volcano(scene, circuit.volcano, {
               heightAt,
@@ -1934,7 +1950,19 @@ export class GameService {
         racer.y >= belt.y &&
         racer.y < belt.y + belt.height
       ) {
-        this.pushKart(racer, belt.dx, belt.dy);
+        if (belt.boost) {
+          // (its way, by a share of the kart's own top speed)
+          const way = Math.hypot(belt.dx, belt.dy) || 1;
+          const push =
+            (belt.boost *
+              (MAX_SPEED_BASE +
+                MAX_SPEED_PER_STAT * racer.driver.stats.speed)) /
+            racer.difficulty /
+            way;
+          this.pushKart(racer, belt.dx * push, belt.dy * push);
+        } else {
+          this.pushKart(racer, belt.dx, belt.dy);
+        }
       }
     }
     for (const zone of circuit.poisonZones ?? []) {
@@ -2377,6 +2405,7 @@ export class GameService {
     this.challengeObjects?.update(now, this.race.player.design?.obj.position);
     this.powers?.render(now);
     this.volcano?.render(now);
+    this.belts?.render(now);
     this.generator?.render(now);
     this.shipLights?.render(now);
     this.traps?.render(now, now - this.startTime, this.race.racers);
@@ -2662,6 +2691,8 @@ export class GameService {
 
     this.volcano?.dispose();
     this.volcano = null;
+    this.belts?.dispose();
+    this.belts = null;
     this.generator?.dispose();
     this.generator = null;
     this.shipLights?.dispose();

@@ -2011,6 +2011,12 @@ export const FROST_LIFT = {
 } as const;
 /** The finish banner's span between its posts (104 px), its board's top (26 px) */
 export const FROST_FINISH = { span: 104 * RUN_PX, top: 26 * RUN_PX } as const;
+/** A turn's chevron board between its posts (16 px), its board's bottom and top */
+export const FROST_CHEVRON = {
+  span: 16 * RUN_PX,
+  bottom: 4 * RUN_PX,
+  top: 10 * RUN_PX,
+} as const;
 /** The banners' colours (frostrun's variants 1, 2, 4, 8: frost_run.py BANNERS) */
 const RUN_BANNERS = ["#d8342f", "#2f6fd6", "#f2c230", "#2fa84f"];
 const RUN_ROCK = "#6b7080";
@@ -2233,6 +2239,52 @@ function frostRunParts(b: LowPolyBuilder, part: PropPart) {
     part(2 ** k, 1, 0, () => frostBanner(b, color))
   );
   part(16, 1, 0, () => frostFinish(b));
+  part(32, 1, 0, () => frostChevron(b));
+}
+
+/**
+ * A turn's chevron board (32, the map's frost-chevron, along x): a post either side,
+ * white, red chevrons pointing +x on both faces
+ */
+function frostChevron(b: LowPolyBuilder) {
+  const { span, bottom, top } = FROST_CHEVRON;
+  const x = span / 2;
+  for (const s of [-1, 1]) {
+    b.prism([s * x, 0, -0.5], [s * x, 0, top + 0.3], 0.4, 0.4, 4, RUN_POST);
+  }
+  quad(
+    b,
+    [-x, 0, bottom],
+    [x, 0, bottom],
+    [x, 0, top],
+    [-x, 0, top],
+    RUN_BOARD_LIGHT,
+    false,
+    true
+  );
+  const cells = 3;
+  const cell = span / cells;
+  const mid = (bottom + top) / 2;
+  const half = (top - bottom) / 2 - 0.4;
+  const bar = cell * 0.32;
+  for (const y of [-0.1, 0.1]) {
+    for (let k = 0; k < cells; k++) {
+      const tip = -x + (k + 0.78) * cell;
+      const back = -x + (k + 0.22) * cell;
+      for (const sign of [-1, 1]) {
+        quad(
+          b,
+          [back, y, mid + sign * half],
+          [back + bar, y, mid + sign * half],
+          [tip, y, mid],
+          [tip - bar, y, mid],
+          RUN_RED,
+          false,
+          true
+        );
+      }
+    }
+  }
 }
 
 /** A banner on its pole (the map's at scale 1, its pennant +x) */
@@ -4340,7 +4392,15 @@ function cablePylon(b: LowPolyBuilder) {
     return [sx * r, sy * r, z];
   };
   for (const c of corners) {
-    b.box([c[0] * 4, c[1] * 4, -3], 2.4, 2.4, 3.6, 0, CONCRETE);
+    // (its feet carried down under the ground: on a slope, footings.py PLINTHS)
+    b.box(
+      [c[0] * 4, c[1] * 4, FOOTING_Z],
+      2.4,
+      2.4,
+      0.6 - FOOTING_Z,
+      0,
+      CONCRETE
+    );
     b.prism(at(-2, c), at(top - 4, c), 0.55, 0.45, 4, STEEL);
   }
   // (the bracing: a zigzag on each face)
@@ -15476,6 +15536,9 @@ export class PropMaterials {
     mesh.count = 0;
     mesh.visible = false;
     mesh.frustumCulled = old.frustumCulled;
+    // (its slope span kept: grown, the sloped props would lose their grade and lift,
+    // the chairlift's spans and the tunnels' vaults lying flat on the ground)
+    mesh.userData = { ...old.userData };
     old.parent?.add(mesh);
     old.removeFromParent();
     old.dispose();

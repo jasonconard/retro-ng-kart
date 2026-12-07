@@ -307,6 +307,11 @@ export const FROST_FINISH_POSTS: readonly SolidBox[] = [
   [-34.7, 0, 1.1, 1.1],
   [34.7, 0, 1.1, 1.1],
 ];
+/** A turn's chevron board's posts (hub-props.ts FROST_CHEVRON: x ±5.3) */
+export const FROST_CHEVRON_POSTS: readonly SolidBox[] = [
+  [-5.33, 0, 0.4, 0.4],
+  [5.33, 0, 0.4, 0.4],
+];
 
 /** A prop's solid: see SOLID_PROPS */
 export type SolidShape =
@@ -710,7 +715,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (Frost Peak's run: a vault's section (with its lamp or not) its walls, a portal
   // the rock either side of its mouth, a net's section its netting (thin along y),
   // the chairlift's spans nothing (over the slope); its banners' poles, its finish
-  // banner's posts)
+  // banner's posts, its chevron boards' posts)
   frostvault: {
     1: FROST_VAULT_WALLS,
     3: FROST_VAULT_WALLS,
@@ -718,7 +723,14 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     8: [[0, 0, 0.5, 8]],
     16: 0,
   },
-  frostrun: { 1: 0.4, 2: 0.4, 4: 0.4, 8: 0.4, 16: FROST_FINISH_POSTS },
+  frostrun: {
+    1: 0.4,
+    2: 0.4,
+    4: 0.4,
+    8: 0.4,
+    16: FROST_FINISH_POSTS,
+    32: FROST_CHEVRON_POSTS,
+  },
   roofgear: {
     1: [10, 12.7],
     2: [
