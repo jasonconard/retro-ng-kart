@@ -104,9 +104,10 @@ CIRCUITS = [
         # Its glacier's crest (the walls' top, from its centre), eased into the
         # mountain's ground over `apron` px (short of the river to the east)
         "rim": 380, "apron": 360,
-        # Its snowy boulders and ice blocks: the hub's pale tint (PROP_TINTS), all of
-        # them (`tint_all`: not only the coloured ones)
-        "tints": {"boulder": 1},
+        # Its snowy boulders and ice blocks: the hub's pale tint (PROP_TINTS), its ice
+        # crystals (spires) ice blue, all of them (`tint_all`: not only the coloured
+        # ones)
+        "tints": {"boulder": 1, "spire": 2},
         "tint_all": True,
     },
 ]

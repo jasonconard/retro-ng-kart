@@ -5,6 +5,7 @@ import {
   DoubleSide,
   InstancedBufferAttribute,
   InstancedMesh,
+  LinearSRGBColorSpace,
   Matrix4,
   MeshBasicMaterial,
   Object3D,
@@ -16,7 +17,7 @@ import { ICE_PROPS } from "../world/props/ice";
 import { Island, IslandProp, NO_BIOME } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { litByHub } from "./hub-light";
-import { HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -397,7 +398,8 @@ const DETAIL_TINTS: Record<string, PropTints> = {
  * DETAIL_TINTS but drawn as far as the other props (desert_biomes.py): the rocks
  * as they are, white with salt (the salt flat), red sandstone (the red canyon); the
  * fairy chimneys' shades; the tall jagged rocks as built (the volcano's dark peaks) or
- * red-brown sandstone (Cratère's, circuits.py); the crystal waste's dark violet grey
+ * red-brown sandstone (Cratère's, circuits.py) or ice blue (Patinoire Glacier's
+ * crystals); the crystal waste's dark violet grey
  * rocks and its petrified wood, rust, ochre or amethyst (crystal_waste.py: its 6th
  * number + 3 for a standing stump, its PARTS bit)
  */
@@ -427,6 +429,7 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
   spire: [
     [1, 1, 1],
     [2.6, 1.45, 0.85],
+    [3.1, 4.3, 4.5],
   ],
 };
 /** The small things are drawn within this share of the props' range only */
@@ -2901,17 +2904,18 @@ function streetPropParts(b: LowPolyBuilder, part: PropPart) {
 }
 
 /**
- * Radius 0.5, ~16 high: a traffic light at a crossing's corner, a head facing +y
- * (its red lit), another facing +x (its green lit: the crossing's other street), a
- * box at the post's foot
+ * Radius 0.5, ~16 high: a traffic light at a crossing's corner, a head facing +y,
+ * another facing +x (the crossing's other street), a box at the post's foot. Both
+ * heads' red and green lamps built lit: the shader puts out the ones not showing
+ * (signalMaterial: the two heads in opposition, turning every SIGNAL_HALF s)
  */
 function trafficLight(b: LowPolyBuilder) {
   b.prism([0, 0, 0], [0, 0, 15.4], 0.45, 0.4, 6, STREET_IRON);
   b.box([0, 0, 0], 1.6, 1.2, 2.6, 0, STREET_IRON_LIGHT);
   const heads: [number, number, string[]][] = [
     // (the way it faces, x then y; its lamps from the top)
-    [0, 1, [SIGNAL_RED, SIGNAL_OFF, SIGNAL_OFF]],
-    [1, 0, [SIGNAL_OFF, SIGNAL_OFF, SIGNAL_GREEN]],
+    [0, 1, [SIGNAL_RED, SIGNAL_OFF, SIGNAL_GREEN]],
+    [1, 0, [SIGNAL_RED, SIGNAL_OFF, SIGNAL_GREEN]],
   ];
   for (const [fx, fy, lamps] of heads) {
     const c: Vec = [fx * 0.9, fy * 0.9, 10.6];
@@ -4950,6 +4954,44 @@ function waterfallMaterial(): MeshBasicMaterial {
   );
 }
 
+/** A traffic light's heads show red, then green, this long each (s) */
+const SIGNAL_HALF = 6;
+
+/**
+ * The traffic lights' material: their lit lamps (trafficLight: red on top, z 14.6,
+ * green at the bottom, z 11.6; the +y head's at y 1.5, the +x head's at x 1.5) put
+ * out (SIGNAL_OFF, no glow) but the one showing: the +y head red while the +x head is
+ * green, then the other way round, on the hub's clock (HUB_TIME)
+ */
+function signalMaterial(): MeshBasicMaterial {
+  const off = new Color().setStyle(SIGNAL_OFF, LinearSRGBColorSpace);
+  const glsl = (v: number) => v.toFixed(4);
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-signal",
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_TIME);
+        shader.vertexShader = shader.vertexShader
+          .replace("void main() {", "uniform float uHubTime;\nvoid main() {")
+          .replace(
+            "#include <color_vertex>",
+            /* glsl */ `#include <color_vertex>
+            if (vColor.r > 1.5) {
+              float hubRed = step(13.1, position.z);
+              float hubHeadY = step(position.x, position.y);
+              float hubPhase = step(0.5, fract(uHubTime * ${glsl(0.5 / SIGNAL_HALF)}));
+              float hubRedOn = abs(hubHeadY - hubPhase);
+              float hubOn = mix(1.0 - hubRedOn, hubRedOn, hubRed);
+              vColor.rgb = mix(vec3(${glsl(off.r)}, ${glsl(off.g)}, ${glsl(off.b)}),
+                vColor.rgb, hubOn);
+            }`
+          );
+      },
+    }
+  );
+}
+
 // ---- The wildlife (fauna.py): moved in the vertex shader, nothing on the CPU ----
 
 /** The birds: pale (a gull), their wing tips dark; tinted per instance */
@@ -5284,6 +5326,7 @@ export class PropMaterials {
   private tint: MeshBasicMaterial | null = null;
   private part: MeshBasicMaterial | null = null;
   private waterfall: MeshBasicMaterial | null = null;
+  private signal: MeshBasicMaterial | null = null;
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
@@ -5321,6 +5364,9 @@ export class PropMaterials {
     } else if (type === "waterfall") {
       this.waterfall ??= waterfallMaterial();
       material = this.waterfall;
+    } else if (type === "trafficlight") {
+      this.signal ??= signalMaterial();
+      material = this.signal;
     } else if (FAUNA[type]) {
       material = faunaMaterial(type, FAUNA[type].motion);
       this.own.push(material);
@@ -5347,6 +5393,7 @@ export class PropMaterials {
       this.tint,
       this.part,
       this.waterfall,
+      this.signal,
       ...this.own,
     ]) {
       material?.dispose();

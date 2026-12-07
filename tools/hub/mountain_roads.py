@@ -12,7 +12,10 @@ The mountain roads: where a road runs along a steep slope, its edges built up.
 - 2 or 3 avalanche galleries (`gallery`, a segment repeated along the road, centred
   on it) on the most exposed stretches high in the mountain (snow): a concrete roof
   on pillars on the downhill side, against the slope on the uphill side (its back
-  wall). The kart drives under it; its two walls stop it (SOLID_PROPS, island.ts).
+  wall). The kart drives under it; its two walls stop it (SOLID_PROPS, island.ts). A
+  prop cannot lean with the road's slope: its segments overlap (one every
+  GALLERY_STEP px), so the roof's steps between them stay within its slab's thickness
+  on the steep stretches.
 
 island1_map.py's export calls lay_mountain_roads after the bridges (the other props
 stay where they were): walls kept off the water, the bridges, the circuits, the race
@@ -26,8 +29,10 @@ from scipy import ndimage
 
 #: A parapet's section along the road (map px: the model's 20 units drawn x1.5)
 SECTION = 30
-#: A gallery's segment along the road (map px: 24 units drawn x1.5)
+#: A gallery's segment along the road (map px: 24 units drawn x1.5); one laid every
+#: GALLERY_STEP px (overlapping: the roof's steps on a slope a third as high)
 GALLERY_SECTION = 36
+GALLERY_STEP = 12
 #: The walls' line: this many cells from the road's centreline (its edge: 1.75)
 EDGE = 2.05
 #: The ground compared with the road's: 2 to 3 cells beyond the edge
@@ -202,13 +207,11 @@ def lay_mountain_roads(fin, cell, names, prop_types, props, site_px, road_half, 
     for ri, k, s, _, _, _ in galleries:
         r = roads[ri]
         taken[ri][k:k + span] = True
-        # The gallery's segments along the stretch, centred on the road; its pillars
-        # (the model's +x) on the downhill side
+        # The gallery's segments along the stretch, centred on the road, overlapping
+        # (GALLERY_STEP); its pillars (the model's +x) on the downhill side
         d0, d1 = r["d"][k] - SECTION / 2, r["d"][k + span - 1] + SECTION / 2
-        m = max(1, int(round((d1 - d0) / GALLERY_SECTION)))
-        seg = (d1 - d0) / m
-        for q in range(m):
-            dd = d0 + (q + 0.5) * seg
+        m = max(1, int(round((d1 - d0 - GALLERY_SECTION) / GALLERY_STEP)) + 1)
+        for dd in np.linspace(d0 + GALLERY_SECTION / 2, d1 - GALLERY_SECTION / 2, m):
             gx = np.interp(dd, r["arc"], r["pts"][:, 0])
             gy = np.interp(dd, r["arc"], r["pts"][:, 1])
             ddx = np.interp(dd + 8, r["arc"], r["pts"][:, 0]) - \
@@ -217,8 +220,7 @@ def lay_mountain_roads(fin, cell, names, prop_types, props, site_px, road_half, 
                 np.interp(dd - 8, r["arc"], r["pts"][:, 1])
             rot = math.degrees(math.atan2(-ddx, -ddy)) + (180 if s > 0 else 0)
             out.append([t_gallery, int(round(gx * cell)), int(round(gy * cell)),
-                        int(round(100 * np.clip(seg / GALLERY_SECTION, *STRETCH))),
-                        int(round(rot)) % 360])
+                        100, int(round(rot)) % 360])
             counts["gallery"] += 1
 
     # The walls: a section on each edge marked (not under a gallery)
