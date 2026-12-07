@@ -1397,3 +1397,86 @@ describe("hub props: Station orbitale's space centre", () => {
     expect(spinning).toBeLessThan(spin?.count ?? 0);
   });
 });
+
+describe("hub props: Visite Urbaine's sightseeing quarter", () => {
+  /** A variant's vertices: reach, top, lowest, glowing, lit at night (lamp()) */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, r: 0, z: 0, low: 0, bright: 0, lamps: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      expect(part.getZ(i)).toBe(0);
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      box.x = Math.max(box.x, Math.abs(x));
+      box.y = Math.max(box.y, Math.abs(y));
+      box.r = Math.max(box.r, Math.hypot(x, y));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      const red = color?.getX(i) ?? 0;
+      box.lamps += red > LAMP - 0.5 ? 1 : 0;
+      box.bright += red > 1.5 && red < LAMP - 0.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** Every variant listed within its footprint (half x, half y) */
+  function withinSolids(type: string, reach: Record<number, number[]>) {
+    for (const [bit, [hx, hy]] of Object.entries(reach)) {
+      const piece = variant(type, Number(bit));
+      expect(piece.x, `${type} ${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${type} ${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+  }
+
+  it("draws its big pieces as parts within their solids", () => {
+    expect(SOLID_PROPS["tourplace"]).toEqual([16, 4.6]);
+    const solids = SOLID_VARIANTS["tourplace"];
+    expect(solids[1]).toEqual([8, 8]);
+    expect(solids[8]).toEqual([16, 4.6]);
+    expect(solids[16]).toBe(0);
+    withinSolids("tourplace", { 1: [8, 8], 8: [16, 4.6], 16: [29.5, 29.5] });
+    // (the fountain's basin and the bandstand: round)
+    expect(variant("tourplace", 2).r).toBeLessThanOrEqual(10.05);
+    expect(variant("tourplace", 4).r).toBeLessThanOrEqual(9.55);
+    // (the clock tower stands over the city, its plinth carried down under the
+    // ground: footings.py PLINTHS)
+    const tower = variant("tourplace", 1);
+    expect(tower.z).toBeGreaterThan(100);
+    expect(tower.low).toBeLessThanOrEqual(-35);
+    // (the paving flat on the ground, its edges carried into it)
+    const paving = variant("tourplace", 16);
+    expect(paving.z).toBeLessThan(0.6);
+    expect(paving.low).toBeLessThan(-3);
+  });
+
+  it("lights its windows, clocks, bus and boards at night, its bulbs glowing", () => {
+    expect(variant("tourplace", 1).lamps).toBeGreaterThan(40);
+    expect(variant("tourplace", 4).lamps).toBeGreaterThan(0);
+    expect(variant("tourplace", 4).bright).toBeGreaterThan(100);
+    expect(variant("tourplace", 8).lamps).toBeGreaterThan(40);
+    expect(variant("tourplace", 8).bright).toBeGreaterThan(0);
+    expect(variant("tourplace", 2).bright).toBeGreaterThan(0);
+    expect(variant("tourprop", 1).lamps).toBeGreaterThan(0);
+    expect(variant("tourprop", 8).bright).toBeGreaterThan(50);
+    const paving = variant("tourplace", 16);
+    expect(paving.lamps + paving.bright).toBe(0);
+  });
+
+  it("draws its small pieces as parts within their solids", () => {
+    expect(SOLID_PROPS["tourprop"]).toEqual([3.4, 0.8]);
+    expect(SOLID_VARIANTS["tourprop"][8]).toEqual([0.6, 0.6, 10]);
+    withinSolids("tourprop", { 1: [3.4, 0.8], 8: [10.6, 0.6] });
+    // (the café tables' parasols: the urban_tour.py spacing)
+    for (const bit of [2, 4]) {
+      expect(variant("tourprop", bit).r, `${bit}`).toBeLessThanOrEqual(3.6);
+      expect(variant("tourprop", bit).z, `${bit}`).toBeGreaterThan(7);
+    }
+  });
+});

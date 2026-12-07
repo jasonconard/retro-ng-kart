@@ -451,6 +451,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // variants' own, SOLID_VARIANTS, the biggest here; its dish antennas' base)
   orbitpad: [30, 30],
   orbitdish: 6,
+  // (Visite Urbaine's clock tower, fountain, bandstand, tour bus, its small pieces:
+  // their variants' own, SOLID_VARIANTS, the biggest here)
+  tourplace: [16, 4.6],
+  tourprop: [3.4, 0.8],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -545,6 +549,12 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   },
   // (Station orbitale's launch pad, control centre, tanks, bunker; its beacons' masts)
   orbitpad: { 1: [30, 30], 2: [26, 14], 4: [16, 9], 8: [11, 8], 16: 0.6 },
+  // (Visite Urbaine's clock tower, fountain (its basin), bandstand, tour bus; its
+  // squares' paving flat, the kart drives on it; its information boards, café tables
+  // (their table: the chairs and the parasol let the kart brush by), strings of
+  // lights' two posts)
+  tourplace: { 1: [8, 8], 2: 10, 4: 9.5, 8: [16, 4.6], 16: 0 },
+  tourprop: { 1: [3.4, 0.8], 2: 1.5, 4: 1.5, 8: [0.6, 0.6, 10] },
 };
 /**
  * The props drawn flat on the ground, the kart driving on them (a track's section, a
@@ -568,6 +578,8 @@ export const FLOOR_PROPS: Record<string, Record<number, SolidShape>> = {
   castle: { 1: [38, 38] },
   // (Lava Works' forges' stone slab round their walls)
   forge: { 0: [34, 23] },
+  // (Visite Urbaine's squares' paving)
+  tourplace: { 16: [29.5, 29.5] },
 };
 /** The floors reach this much further than drawn (map px): the blades lean out */
 export const FLOOR_MARGIN = 4;
