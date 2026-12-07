@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.7",
+    date: "2026-12-07",
+    notes: [
+      "Sur iPhone et iPad, l'interface ne passe plus sous la barre d'état, l'encoche ou la barre d'accueil.",
+      "L'écran titre montre quand une nouvelle version est en cours de téléchargement.",
+      "Si tu as choisi « Plus tard », un bouton sur l'écran titre permet de redémarrer avec la nouvelle version.",
+      "Paramètres : la version du jeu s'affiche avec son état, et on peut chercher une mise à jour ou redémarrer.",
+    ],
+  },
+  {
     version: "0.1.6",
     date: "2026-12-07",
     notes: [
