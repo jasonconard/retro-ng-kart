@@ -441,6 +441,45 @@ marais » `marsh-lights`, a night of green-blue haze and fireflies, uncommon). T
 395 swamp trees, 1 051 glowing reeds, 183 + 125 small glowing mushrooms, 113 wisps,
 16 boardwalks (76 segments), 5 cabins; glow box 424 x 348.
 
+## Lava Works' valley of forges (`forge_valley.py`)
+
+Lava Works is raced outdoors and not laid into the island (no relief generator of its
+own, the decals all used): its site (x 25 088, y 7 373 px, the volcano's south-east
+foot) is dressed instead. `export` calls `dress_forge_valley` last, after the trails
+(every other site, road, trail and prop is unchanged; the valley's plants, CLEARED,
+removed), with SEED + 2024. The valley's frame: its axis the way the road comes in
+(AXIS_LOOK px back), its centre SHIFT px past the site, an ellipse HALF_LENGTH x
+HALF_WIDTH px. In it:
+
+- relief: the floor lowered FLOOR_DROP px, the flanks raised up to WALL_RISE px (times a
+  noise, WALL_NOISE) from WALL_UP to their crest, eased out by WALL_OUT, faded out at
+  the mouth (MOUTH) and near the circuits (CIRCUIT_FADE); the walls opened round the
+  roads (ROAD_GAP: the road keeps only the floor's smooth drop, at most ~8 px below its
+  former profile, no fill) and notched round the trails (TRAIL_GAP); water and bridges
+  untouched;
+- ground: BIOMES `forgevalley` (« Vallée des forges », no seed) inside the ellipse
+  (GROUND, its edge noisy). Engine: LOOKS `forgevalley` (black cinders, cracks with
+  `deep`, rusty specks), no grass, BIOME_WEATHERS (volcanic and smog common; ash,
+  heatwave, neutral; blood moon rare), BIOME_EMBERS 0.3 (the weather's embers always
+  rising there: no new particle system);
+- lava (the lava bit, A_LAVA): a pool at the head (HEAD_POOL), two winding canals
+  (CANALS in the valley's frame, MEANDER) down either side of the road into a basin and
+  a small pool (END_POOLS), never within LAVA_CLEAR px of a road, a trail or the site;
+  their surface LAVA_DROP px under the ground, never rising downstream, the banks at
+  least LAVA_BANK px above it;
+- props: `forge` (FORGES, 6: dark brick hall, iron roof, glowing ridge vent and
+  windows, glowing furnace mouth under its hood at the front, two tall smoking
+  chimneys; solid [34, 23]; a landmark), the ground flattened under each, front toward
+  the axis (the head's foundry down the valley); `crucible` (a vat of molten metal by
+  the forges, solid 10); `minecart` (rails 24 long along y on iron girders, from three
+  forges toward the road; hue 0 with its wagon of glowing ore (PARTS bit 1 off, solid
+  [4.2, 5.2]), 1 the rails alone (SOLID_VARIANTS: none), always alone over the lava:
+  the canals' footbridges; WET_OK in `check_island.py`); slag heaps (SLAG: rocks and
+  boulders, PROP_TINTS index 4, black); lampposts along the road (LAMPS).
+
+Today: 717 lava points, 6 forges, 6 crucibles, 20 rail segments, 27 slag rocks, 6
+lampposts.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale

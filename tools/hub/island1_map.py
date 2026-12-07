@@ -36,6 +36,7 @@ from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
+from forge_valley import dress_forge_valley
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
 from banks import place_banks
@@ -143,6 +144,9 @@ BIOMES = {
     "redcanyon": (166, 102, 82),
     # (cut out of the desert's east after the other sites: crystal_waste.py, no seed)
     "crystalwaste": (84, 76, 96),
+    # (Lava Works' valley of forges, dug at its site after everything else:
+    # forge_valley.py, no seed)
+    "forgevalley": (70, 56, 58),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -751,14 +755,15 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
           "mushroom": 0.88, "saltflat": 0.95, "redcanyon": 0.86,
-          "crystalwaste": 0.9}
+          "crystalwaste": 0.9, "forgevalley": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
                 "volcano": "Volcan", "desert": "Désert", "swamp": "Marais",
                 "wasteland": "Friche", "mushroom": "Forêt de champignons",
                 "saltflat": "Désert de sel", "redcanyon": "Canyon rouge",
-                "crystalwaste": "Désert de cristaux"}
+                "crystalwaste": "Désert de cristaux",
+                "forgevalley": "Vallée des forges"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -825,13 +830,16 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the banks' reeds and water lilies, banks.py)
               "reeds", "lilypads",
               # (the glowing swamp's trees, glowing reeds and wisps, swamp_glow.py)
-              "swamptree", "glowreed", "wisps"]
+              "swamptree", "glowreed", "wisps",
+              # (Lava Works' forges, crucibles and rails with their wagons, forge_valley.py)
+              "forge", "crucible", "minecart"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
-                  "rockarch", "factory", "toxiclab", "launchbase", "galapalace"]
+                  "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
+                  "forge"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1923,6 +1931,13 @@ def export(data, out_dir):
         [(cell(p)[0] * CELL, cell(p)[1] * CELL) for p in FORMER_SITES.values()],
         SEED + 2018)
     props += lookout_props
+    # Lava Works' valley of forges at its site (last: every other site, road, trail and
+    # prop stays where it was; the valley's plants removed)
+    props = dress_forge_valley(
+        fin, names, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "lava-works"),
+        [resample_px(r) for r in data["roads"]], trails, footprint_cells,
+        HUB_PROP_SCALE, A_LAVA, SEED + 2024)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")

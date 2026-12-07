@@ -32,8 +32,9 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
               "parapet", "gallery"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
-#: swamp's wisps)
-WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps"}
+#: swamp's wisps; Lava Works' rails crossing its lava canals on their girders)
+WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
+          "minecart"}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: A point's biome byte: no biome (format 2)

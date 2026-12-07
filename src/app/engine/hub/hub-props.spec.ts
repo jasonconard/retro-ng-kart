@@ -320,3 +320,52 @@ describe("hub props: the glowing swamp", () => {
     expect(dull).toBeGreaterThan(0);
   });
 });
+
+describe("hub props: Lava Works' valley of forges", () => {
+  // (their solids, island.ts SOLID_PROPS: the forge's half extents, the crucible's
+  // radius)
+  it("builds the forge within its solid, its chimneys tall, glowing", () => {
+    const geometry = propModel("forge");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.x).toBeLessThanOrEqual(34 + 1);
+    expect(box?.min.x).toBeGreaterThanOrEqual(-34 - 1);
+    expect(box?.max.y).toBeLessThanOrEqual(23 + 1);
+    expect(box?.min.y).toBeGreaterThanOrEqual(-23 - 1);
+    expect(box?.max.z).toBeGreaterThan(60);
+    const color = geometry?.getAttribute("color");
+    let bright = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(bright).toBeGreaterThan(20);
+  });
+
+  it("keeps the crucible within its radius, its molten metal glowing", () => {
+    const geometry = propModel("crucible");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    let bright = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      expect(
+        Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+      ).toBeLessThanOrEqual(10.5);
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(bright).toBeGreaterThan(10);
+  });
+
+  it("draws the wagon as a part shown on the rails without bit 1", () => {
+    const geometry = propModel("minecart");
+    const part = geometry?.getAttribute("hubPart");
+    expect(part).toBeTruthy();
+    let wagon = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === 1) {
+        expect(part.getY(i)).toBe(0);
+        wagon++;
+      }
+    }
+    expect(wagon).toBeGreaterThan(0);
+  });
+});

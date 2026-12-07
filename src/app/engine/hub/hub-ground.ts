@@ -275,6 +275,20 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     cracks: 1,
     deep: 0.7,
   },
+  // Lava Works' valley of forges: black cinders and slag, its crust cracked (black
+  // cracks), rusty specks
+  forgevalley: {
+    dry: [1.12, 0.94, 0.92],
+    lush: [0.7, 0.64, 0.66],
+    patches: 0.9,
+    grain: 0.12,
+    specks: 0.06,
+    speck: [0.56, 0.24, 0.14],
+    rock: [0.26, 0.22, 0.23],
+    strata: 0.06,
+    cracks: 0.7,
+    deep: 0.6,
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],
