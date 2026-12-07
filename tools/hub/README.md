@@ -870,6 +870,54 @@ sections, 23 stacks, 5 bollards, 7 floodlights, 1 rack of nets, 6 buoys, 4 tugs)
 `pier`, 3 `crate`, 7 `barrel`; 4 plants removed. Every change lies within 600 px of
 the site (the ground untouched).
 
+## Circuit Tina's practice ring (`tina_ring.py`)
+
+Circuit Tina is an outdoor race not laid into the island (a classic racetrack: red and
+white kerbs, flags, tyre walls, grandstands); its site (7 455, 12 698) is the crossroads
+in the meadow where the roads from the village, Retro City and the Soirée de Gala meet.
+`dress_tina` dresses it as the circuit's practice ring, south-west of the crossroads (an
+original design). The export calls it after the other dressed sites, before the
+footings (its own random numbers, SEED + 2040): every other site, road, trail and prop
+stays where it was, only the plants under its pieces are removed.
+
+- The relief: the ring's ground (within PLOT px of its straights' spine, the stands
+  included) eased toward its median (soft cap MAX_RELIEF, eased over EASE), the track's
+  band levelled exactly (TRACK_LEVEL, TRACK_EASE); faded out near the roads (ROAD_GAP),
+  the trails (TRAIL_GAP) and the water. Today: level 105 px, -15..+16 px.
+- `tinastand` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the covered
+  grandstand, half 38 x 13 (six rows of seats in blocks of colour, a crowd, a red roof
+  cantilevered from its back posts, a chequered fascia, floodlights under it lit at
+  night); 2 the timing tower, half 4.7 (a white column to 46, a black position board to
+  62 lit at night on its four faces, a chequered crown, a red light at 70); 4 the pit
+  building, half 30 x 9 (six garages lit at night toward +y, the race control's glass
+  room upstairs, lit, team flags); 8 the start gantry (two legs at x ±19.5, solid
+  TINA_GANTRY_LEGS, the kart drives between them along y; the beam at 15-18.5, five
+  pairs of red start lights on both faces, chequered banners). 1, 2 and 4 are in
+  footings.py's FOOTING_VARIANTS and PLINTHS.
+- `tinaprop` (variants, one shown each): 1 a track section, 24 along x by 34 (flat:
+  solid 0, the kart drives on it; asphalt, red and white kerbs on both edges, white
+  lines, a skirt to -6), 2 a wall of three tyre stacks, 4 a chequered flag on its pole,
+  8 a floodlight mast (lamps toward +y, lit), 16 a billboard facing +y (its strip light
+  lit), 32 the podium.
+- The layout: the ring (RING off the site; two straights STRAIGHT px each side of its
+  centre, bends of radius BEND) laid in track sections every TRACK_STEP px, their x
+  along it; the gantry over the south straight with a flag at each foot; the
+  grandstand outside that straight facing it; the pits in the infield facing it, the
+  podium beside; the timing tower in the infield by the east bend; tyre walls round the
+  bends' outside; billboards along the north straight; floodlight masts round the
+  ring, turned toward it; by the site flags, tyre walls and billboards beside each road
+  leaving it (SITE_BOARDS). The track, the gantry and the grandstand are laid whatever
+  is there (the ring's ground holds nothing else); the rest finds room round the
+  props kept (the farms, the houses) or is left out.
+- Known limit: the meadow's grass blades still grow through the track (the ground's
+  decals are all used; a paved biome would bring the city's weather).
+
+Today: the ring's centre (6 854, 13 257), the timing tower (7 020, 13 288), the
+grandstand (6 855, 13 514), the pits (6 825, 13 381), the gantry (6 925, 13 448); 4
+`tinastand`, 134 `tinaprop` (70 track sections, 39 tyre walls, 10 billboards, 10
+floodlights, 4 flags, 1 podium); 13 plants removed. Every change lies within 1 400 px
+of the site.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale
