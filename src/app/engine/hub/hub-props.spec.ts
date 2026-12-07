@@ -1312,3 +1312,88 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
     expect(variant("roofprop", 1).z).toBeGreaterThan(10);
   });
 });
+
+describe("hub props: Station orbitale's space centre", () => {
+  /** A variant's vertices (`move`: its parts moved so, or any): reach, top, glowing */
+  function variant(type: string, bit: number, move?: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (
+        part?.getX(i) !== bit ||
+        (move !== undefined && part.getZ(i) !== move)
+      ) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("draws its five pieces as parts within their solids", () => {
+    const part = propModel("orbitpad")?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16]);
+    expect(SOLID_PROPS["orbitpad"]).toEqual([30, 30]);
+    const solids = SOLID_VARIANTS["orbitpad"];
+    for (const bit of [1, 2, 4, 8]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("orbitpad", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+    // (the pad, the control centre, the bunker: their plinth carried down under the
+    // ground, footings.py PLINTHS)
+    for (const bit of [1, 2, 8]) {
+      expect(variant("orbitpad", bit).low, `${bit}`).toBeLessThanOrEqual(-35);
+    }
+    // (the rocket and its tower stand over the desert: a landmark)
+    expect(variant("orbitpad", 1).z).toBeGreaterThan(140);
+    expect(variant("orbitpad", 2).bright).toBeGreaterThan(100);
+    expect(variant("orbitpad", 16).z).toBeGreaterThan(14);
+  });
+
+  it("blinks the red lights of the pad, the control centre and the beacons", () => {
+    for (const bit of [1, 2, 16]) {
+      const light = variant("orbitpad", bit, 3);
+      expect(light.count, `${bit}`).toBeGreaterThan(0);
+      expect(light.bright, `${bit}`).toBe(light.count);
+    }
+    expect(variant("orbitpad", 4, 3).count).toBe(0);
+    expect(variant("orbitpad", 8, 3).count).toBe(0);
+  });
+
+  it("turns the dish antennas' heads above their pedestal", () => {
+    const geometry = propModel("orbitdish");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    let spinning = 0;
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      if (spin?.getX(i) === 1) {
+        spinning++;
+        // (clear of the pedestal's top at any angle)
+        expect(z).toBeGreaterThanOrEqual(15);
+      } else {
+        // (the pedestal within its solid)
+        expect(Math.hypot(x, y)).toBeLessThanOrEqual(6.05);
+      }
+    }
+    expect(spinning).toBeGreaterThan(0);
+    expect(spinning).toBeLessThan(spin?.count ?? 0);
+  });
+});

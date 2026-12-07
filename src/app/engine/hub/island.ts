@@ -447,6 +447,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // SOLID_VARIANTS, the biggest here)
   rooftower: [25, 22],
   roofprop: [6.5, 2.6],
+  // (Station orbitale's launch pad, control centre, tanks, bunker and beacons: their
+  // variants' own, SOLID_VARIANTS, the biggest here; its dish antennas' base)
+  orbitpad: [30, 30],
+  orbitdish: 6,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -539,6 +543,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: [4, 3],
     32: 0.6,
   },
+  // (Station orbitale's launch pad, control centre, tanks, bunker; its beacons' masts)
+  orbitpad: { 1: [30, 30], 2: [26, 14], 4: [16, 9], 8: [11, 8], 16: 0.6 },
 };
 /**
  * The props drawn flat on the ground, the kart driving on them (a track's section, a

@@ -1043,6 +1043,53 @@ dress_rooftop): gaussian splashes in the tower's frame (NEON_SPLASHES), pink in 
 (the lobby's canopy, the front corners' strips), cyan behind (the back corners'
 strips), as `hearth_light`. Cost: one more box tested per fragment in the glow lookup.
 
+## Station orbitale's space centre (`orbital_base.py`)
+
+Station orbitale is a race held in orbit (its circuit runs through a space station's
+corridors, not on the island); its site (25 231, 16 589) is at the end of the desert
+road east of the alien crater, where `race_buildings.py` set its launch base (a domed
+control building, a dish, a small rocket by its gantry: left as it is). `dress_orbital`
+dresses the desert round it as a whole space centre (an original design). The export
+calls it after `dress_rooftop`, before `soften_steps` and the footings (its own random
+numbers, SEED + 2044): every other site, road, trail and prop stays where it was, only
+the plants under its pieces are removed.
+
+- No relief changed: the big pieces are taken only where the desert's ground spans at
+  most SLOPE_MAX px under them (no ridge, no gully), the footings level the rest (they
+  are in footings.py's FOOTINGS, FOOTING_VARIANTS and PLINTHS). Nothing on a road
+  (ROAD_KEEP), a trail (TRAIL_KEEP), the site's arch (SITE_KEEP) nor the props already
+  there (KEEP_AROUND, the launch base's footprint from race_buildings.py): each piece
+  is searched round its aim in rings (SEARCH) or left out.
+- `orbitpad` (variants: PARTS bits, SOLID_VARIANTS; variant 1 alone a landmark,
+  island1_map.py's LANDMARK_VARIANTS): 1 the heavy launch pad, half 30 (a concrete pad
+  on its plinth, hazard stripes, a flame trench toward -y, the launch mount; a
+  three-stage rocket to 129 and its two boosters; a red lattice service tower beside
+  it, its two swing arms and the crew's cabin, a hammerhead crane and a lightning mast
+  to ~145; floodlights at the corners); 2 the control centre, half 26 x 14 (a long
+  white building, its slanted glass front toward +y lit by rows of blue, green and amber
+  screens, an upper floor and its lit band, a radome, a mast); 4 the propellant tanks,
+  half 16 x 9 (two spheres on their legs, orange bands, pipes, a ladder); 8 the bunker,
+  half 11 x 8 (a blockhouse on its plinth under sand berms, its viewing slit lit toward
+  +y, a periscope); 16 a beacon (a red and white mast, its red light).
+- The red lights on the tower, the control centre's mast and the beacons blink at
+  night: their part's `move` is BLINK (hub-props.ts PART_VERTEX: off most of each
+  BLINK_PERIOD, each prop at its own moment, steady by day).
+- `orbitdish` (SPINNING, `upright`, `day`, `turn` ORBIT_DISH_TURN s): a dish antenna on
+  its pedestal (solid: its base, radius 6), its head (turntable, yoke, dish tilted up,
+  feed and its red light) turning slowly round on the hub's clock, day and night.
+- The layout (px off the site): the pad east of the launch base (PAD), its front toward
+  the site; the control centre north-east of the site (CONTROL), toward it; the tanks
+  by the pad (TANKS), the bunker between the site and the pad (BUNKER), toward the pad;
+  the dishes south-west and north-west of the site (DISHES); the beacons out from the
+  pad's corners (PAD_BEACONS), beside the road arriving (ROAD_BEACONS) and by the site
+  (SITE_BEACONS).
+
+Today: the pad (25 661, 16 678), the control centre (25 391, 16 358), the tanks
+(25 591, 16 888), (25 751, 16 438), the bunker (25 481, 16 838); 16 `orbitpad` (1
+pad, 1 control centre, 2 tanks, 1 bunker, 11 beacons), 4 `orbitdish`; no plant
+removed. Every change lies within 700 px of the site (its props; the ground only
+levelled under its big pieces by the footings).
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale
