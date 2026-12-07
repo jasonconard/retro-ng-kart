@@ -56,6 +56,7 @@ from swamp_glow import place_swamp_glow
 from mountain_roads import lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
+from soft_steps import soften_steps
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
 
 SEED = 1987
@@ -2036,6 +2037,12 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "harbour"),
         trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2037)
+    # The relief's steps rounded off (after every site is dressed, before the footings:
+    # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
+    # stay as they were)
+    soften_steps(fin, props, PROP_TYPES, CELL, trails, footprint_cells,
+                 {**FOOTPRINTS, **RUIN_FOOTPRINTS}, HUB_PROP_SCALE,
+                 [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES])
     # The big solid props' footings: the ground levelled under those on a slope (last:
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,
