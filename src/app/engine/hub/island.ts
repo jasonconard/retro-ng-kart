@@ -33,9 +33,14 @@ export interface IslandSite {
   entry?: "pad";
 }
 
-/** A circuit's own ground painted on the island (hub-decals.ts) */
+/**
+ * A circuit's own ground painted on the island (hub-decals.ts), or a group of fields,
+ * the village's paths, the city's streets: its image a rectangle of a decal page
+ */
 export interface IslandDecal {
-  image: string;
+  /** Its page (IslandInfo.decalPages), its rectangle there: x, y, width, height (texels) */
+  page: number;
+  rect: [number, number, number, number];
   /** Its top-left corner, its size, its fade at its sides (map px) */
   x: number;
   y: number;
@@ -45,6 +50,14 @@ export interface IslandDecal {
   bare?: boolean;
   /** Flat paint (the fields, the paths, the streets): the facets' light softened under it */
   soft?: boolean;
+}
+
+/** An atlas page of the decals' images (hub-decals.ts) */
+export interface IslandDecalPage {
+  image: string;
+  /** Its size (texels) */
+  width: number;
+  height: number;
 }
 
 export interface IslandInfo {
@@ -78,8 +91,10 @@ export interface IslandInfo {
   /** The glow map: the glowing mushrooms', crystals', sites' light (hub-light.ts):
    * one image, its tiles' index */
   glow?: IslandGlow;
-  /** The circuits' own ground (their maps) */
+  /** The circuits' own ground (their maps), the fields, the paths, the streets */
   decals?: IslandDecal[];
+  /** The decals' images, packed into a few atlas pages (tools/hub/decal_atlas.py) */
+  decalPages?: IslandDecalPage[];
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
   rivers: [number, number][][];

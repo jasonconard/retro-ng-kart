@@ -17,6 +17,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
@@ -236,9 +237,33 @@ def main():
     for key in ("minimap", "shore"):
         if info.get(key) and not os.path.exists(os.path.join(base, info[key])):
             problems.append("missing %s" % info[key])
-    for decal in info.get("decals", []):
-        if not os.path.exists(os.path.join(base, decal["image"])):
-            problems.append("missing decal %s" % decal["image"])
+    # (the decals in their atlas pages, decal_atlas.py: within hub-decals.ts' limits,
+    # each rectangle on its page)
+    decals, pages = info.get("decals", []), info.get("decalPages", [])
+    if len(decals) > MAX_DECALS:
+        problems.append("%d decals (%d at most)" % (len(decals), MAX_DECALS))
+    if len(pages) > MAX_DECAL_PAGES:
+        problems.append("%d decal pages (%d at most)" % (len(pages), MAX_DECAL_PAGES))
+    for page in pages:
+        path = os.path.join(base, page["image"])
+        if not os.path.exists(path):
+            problems.append("missing decal page %s" % page["image"])
+            continue
+        with open(path, "rb") as f:
+            head = f.read(24)
+        pw = int.from_bytes(head[16:20], "big")
+        ph = int.from_bytes(head[20:24], "big")
+        if (pw, ph) != (page["width"], page["height"]) or max(pw, ph) > ATLAS_MAX:
+            problems.append("decal page %s: %d x %d" % (page["image"], pw, ph))
+    for k, decal in enumerate(decals):
+        if "image" in decal or not 0 <= decal.get("page", -1) < len(pages):
+            problems.append("decal %d: not in a decal page" % k)
+            continue
+        rx, ry, rw, rh = decal["rect"]
+        page = pages[decal["page"]]
+        if rx < 0 or ry < 0 or rx + rw > page["width"] or ry + rh > page["height"] or \
+                rx % ATLAS_ALIGN or ry % ATLAS_ALIGN:
+            problems.append("decal %d: its rectangle off its page" % k)
     if info.get("glow") and not os.path.exists(os.path.join(base, info["glow"]["image"])):
         problems.append("missing glow map")
     # (the hub's shaders read a point's tile in the index, then its light, hub-light.ts:

@@ -32,6 +32,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
+from decal_atlas import write_atlas
 from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
@@ -934,9 +935,12 @@ VILLAGE_RINGS = (460, 660)  # px: the houses around the village square
 VILLAGE_SQUARE = 390  # px: the square's edge (its stalls and well within)
 HAMLET = (700, 2400, 175)  # px along the roads leaving the village: from, to, step
 FARMS = 9
-# The ground's decals (hub-decals.ts): the circuits', the fields', the village's paths,
-# the city's streets (7 used, one left)
-MAX_DECALS = 8
+# The ground's decals (hub-decals.ts, packed into atlas pages by decal_atlas.py: 32 at
+# most, MAX_DECALS there): the circuits', the fields' (a group of farms each, the
+# biggest groups first), the village's paths, the city's streets
+FIELD_DECALS = 2
+GARDEN_DECALS = 1
+STREET_DECALS = 1
 # The dunes: the wind's direction (degrees, map: 0 east, 90 south) they face, their
 # spacing (cells), their highest (height units: 900 px each), the crest's place along
 # a dune (0..1: the windward slope's share, the rest is the slip face)
@@ -1425,14 +1429,14 @@ def place_buildings(data, fin):
     # own random numbers; the fields' decals exported with the circuits')
     farm_props, fin["farm_decals"], fin["farm_taken"] = place_farms(
         barns, fin, names, taken, blocked, try_place, site_pts, SITE_CLEAR, PROP_TYPES,
-        CELL, MAX_DECALS - len(CIRCUITS) - 2, SEED + 2006)
+        CELL, FIELD_DECALS, SEED + 2006)
     # The village's and the hamlet's houses given a garden and a path to the road
     # (gardens.py: its own random numbers; the cells taken marked with the farms')
     homes = [p for p in out[village_from:village_to] if PROP_TYPES[p[0]] in HOUSES]
     garden_props, fin["garden_decals"], garden_taken = place_gardens(
         homes, (vx, vy, VILLAGE_SQUARE), fin, names, taken, blocked, fin["farm_taken"], PROP_TYPES, CELL,
         FOOTPRINTS, HUB_PROP_SCALE, footprint_cells,
-        MAX_DECALS - len(CIRCUITS) - len(fin["farm_decals"]) - 1, SEED + 2017)
+        GARDEN_DECALS + FIELD_DECALS - len(fin["farm_decals"]), SEED + 2017)
     fin["farm_taken"] |= garden_taken
     out += farm_props + garden_props
 
@@ -1906,7 +1910,7 @@ def place_props(data, fin, fall_props=()):
         fin, names, city_buildings, parks, buildings + props,
         [np.array([cell(p) for p in pts], float) * CELL for pts in data["roads"]],
         PROP_TYPES, CELL, CITY_LOT, FOOTPRINTS, HUB_PROP_SCALE, sites, SITE_CLEAR,
-        MAX_DECALS - len(CIRCUITS) - len(fin.get("farm_decals", [])) -
+        STREET_DECALS + FIELD_DECALS + GARDEN_DECALS - len(fin.get("farm_decals", [])) -
         len(fin.get("garden_decals", [])), SEED + 2020)
     props += street_props
     taken |= street_cells
@@ -1994,28 +1998,17 @@ def shore_map(fin):
     return Image.fromarray(value[::SHORE_STRIDE, ::SHORE_STRIDE])
 
 
-def farm_decals(fin, out_dir):
-    """The farms' fields painted on the ground (farms.py): their images written, their
-    decal entries (`bare`: no wild grass; `soft`: flat paint, the facets' light
-    softened under it, hub-decals.ts)"""
+def farm_decals(fin):
+    """The farms' fields painted on the ground (farms.py), the village's paths
+    (gardens.py) and the city's streets (city_streets.py): [(their image, their decal
+    entry)] (`bare`: no wild grass; `soft`: flat paint, the facets' light softened
+    under it, hub-decals.ts; the images packed by decal_atlas.py)"""
     out = []
-    for k, (img, x, y, size) in enumerate(fin.get("farm_decals", [])):
-        name = "fields-%d.png" % k
-        img.save(os.path.join(out_dir, name), optimize=True)
-        out.append({"image": name, "x": x, "y": y, "size": size, "fade": FIELD_FADE,
-                    "bare": True, "soft": True})
-    # (the village's paths and vegetable patches, gardens.py)
-    for k, (img, x, y, size) in enumerate(fin.get("garden_decals", [])):
-        name = "paths-%d.png" % k
-        img.save(os.path.join(out_dir, name), optimize=True)
-        out.append({"image": name, "x": x, "y": y, "size": size, "fade": GARDEN_FADE,
-                    "bare": True, "soft": True})
-    # (the city's streets, city_streets.py)
-    for k, (img, x, y, size) in enumerate(fin.get("street_decals", [])):
-        name = "streets-%d.png" % k
-        img.save(os.path.join(out_dir, name), optimize=True)
-        out.append({"image": name, "x": x, "y": y, "size": size, "fade": STREET_FADE,
-                    "bare": True, "soft": True})
+    for key, fade in (("farm_decals", FIELD_FADE), ("garden_decals", GARDEN_FADE),
+                      ("street_decals", STREET_FADE)):
+        for img, x, y, size in fin.get(key, []):
+            out.append((img, {"x": x, "y": y, "size": size, "fade": fade,
+                              "bare": True, "soft": True}))
     return out
 
 
@@ -2300,6 +2293,12 @@ def export(data, out_dir):
                key=lambda r: r[min(8, len(r) - 1)][0])
     far = next(p for p in east if math.hypot(p[0] - village["x"], p[1] - village["y"]) > 300)
     direction = math.degrees(math.atan2(far[0] - village["x"], far[1] - village["y"])) % 360
+    # The ground's decals: the circuits' own ground (their maps, turned; the island's
+    # roads crossing a track's square drawn through it), the fields', the paths', the
+    # streets', packed into atlas pages (decal_atlas.py)
+    decal_pages, decal_entries = write_atlas(
+        [decal_image(c, [(resample_px(r), 26) for r in data["roads"]])
+         for c in CIRCUITS] + farm_decals(fin), out_dir)
     island = {
         "format": ISLAND_FORMAT,
         "id": "island1", "name": "Île n°1",
@@ -2317,8 +2316,8 @@ def export(data, out_dir):
         approaches,
         # The circuits' own ground (their maps, turned)
         # (the island's roads crossing a track's square drawn through its ground)
-        "decals": [decal_image(c, out_dir, [(resample_px(r), 26) for r in data["roads"]])
-                   for c in CIRCUITS] + farm_decals(fin, out_dir),
+        "decals": decal_entries,
+        "decalPages": decal_pages,
         # The glowing mushrooms' and crystals' light (a pixel per cell over each box,
         # stacked in one image: glow_atlas)
         **({"glow": {"image": "glow.png", **fin["glow_boxes"]}}
