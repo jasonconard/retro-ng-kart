@@ -52,7 +52,8 @@ from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
                           gala_light)
 from illusion_garden import dress_illusion_garden
 from harbour_fence import fence_harbour
-from neon_harbour import REACH as HARBOUR_REACH, dress_harbour, mast_light
+from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_harbour, \
+    mast_light
 from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
 from quays import lay_quays, quay_shore
@@ -339,6 +340,10 @@ ROOFTOP_CORNER = (0.15, 0.51)
 # (map px), to the stub off its roundabout's east side (map px: on the stub, inside its
 # square)
 HARBOUR_PORT = (0.115, 0.53)
+# The city's quays (quays.py) leave the port alone from PORT_FREE px north of its first
+# quay's section (neon_harbour.QUAY) south: its shore north of it, up to the river's
+# mouth, a quay
+PORT_FREE = 16
 HARBOUR_ROAD = (4870 / (W * CELL), 7080 / (H * CELL))
 HARBOUR_BANK = (4400 / (W * CELL), 7560 / (H * CELL))
 HARBOUR_SLOPE = (3800 / (W * CELL), 8300 / (H * CELL))
@@ -2767,10 +2772,14 @@ def export(data, out_dir, holes=()):
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
-    # trail, site and other prop stays where it was; Neon Harbour's port left alone)
+    # trail, site and other prop stays where it was; Neon Harbour's port left alone
+    # from its first quay's section south: the bay's shore between it and the river's
+    # mouth a quay too)
+    port_px = np.array(cell(HARBOUR_PORT)) * CELL
     props = lay_quays(fin, names, props, PROP_TYPES, CELL, footprint_cells, FOOTPRINTS,
                       HUB_PROP_SCALE,
-                      [(*(np.array(cell(HARBOUR_PORT)) * CELL), HARBOUR_REACH)],
+                      [(*port_px, HARBOUR_REACH,
+                        port_px[1] + HARBOUR_QUAY[0] - PORT_FREE)],
                       SEED + 2065)
     # Their waterfront: a paved promenade on the quays (the street decal's grass strip
     # painted), its lamps and benches, a breakwater at the foot of the walls facing
