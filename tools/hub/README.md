@@ -1108,6 +1108,49 @@ service trail 698 px, from the desert road west of the site, round the north of 
 launch base, into the pad's front. Every change lies within 700 px of the site (its props; the ground only
 levelled under its big pieces by the footings).
 
+## Visite Urbaine's sightseeing quarter (`urban_tour.py`)
+
+Visite Urbaine is a walled street circuit through a city at dusk (not laid into the
+island); its site (4 588, 13 517) is on Retro City's south-east edge, where the road to
+the robot factory leaves the city's grid. `dress_urban_tour` turns the city's empty lots
+(its parks) round the site's own lot into a sightseeing quarter (an original design).
+The export calls it after `dress_orbital`, before `soften_steps` and the footings (its
+own random numbers, SEED + 2047): every other site, road, trail and prop stays where it
+was, only the plants under its squares are removed.
+
+- The squares (SQUARES: lots off the site's lot, `lot` = CITY_LOT): each lot paved
+  (`tourplace` 16, half 29.5: a floor, island.ts FLOOR_PROPS, no grass, its edges carried
+  into the ground) only if nothing is under it: no texel of the city's street decal
+  (sampled every PAVING_STEP px), no road (ROAD_KEEP), trail (TRAIL_KEEP), water nor
+  standing prop (KEEP_AROUND), and off the site's arch (SITE_KEEP). The site's own lot
+  is left as it is. The pieces on a square stand at fixed offsets (BENCHES, CAFE_TABLES,
+  LIGHTS, BOARDS), each left out if a standing prop or another piece is in the way.
+- `tourplace` (variants: PARTS bits, SOLID_VARIANTS; variant 1 alone a landmark,
+  LANDMARK_VARIANTS): 1 the clock tower, half 8, ~104 high (a pale stone shaft on its
+  plinth, FOOTING_Z, brick quoins, its door and lit fanlight on +y, windows lit at
+  night, four clock faces lit at night, the belfry and bell, a slate spire, a gilded
+  finial and a red pennant), its front toward the site; 2 the fountain, radius 10
+  (octagonal basin, its water and lights, four jets, a wide bowl and its curtain of
+  water, a small bowl and its jet); 4 the bandstand, radius 9.5 (stone base and steps on
+  +y, eight cast-iron columns and their railing, green roof, a lantern and bulbs lit at
+  night); 8 the open-top double-decker tour bus, half 16 x 4.6 along x, its nose toward
+  the road (lower windows and destination sign lit at night, head and tail lights,
+  rows of blue seats on its upper deck); 16 a square's paving.
+- `tourprop`: 1 an information board, half 3.4 x 0.8 (its map lit at night on both
+  faces, a blue « i » sign on top), its front toward the site; 2, 4 a café table and
+  its three chairs under a parasol (red and white, green and cream; radius 3.6, solid:
+  the table); 8 a string of lights along x between two posts at ±10 (solid: the posts),
+  its bulbs lit at night. The benches are the city's (`streetprop` 1), facing the
+  square's middle.
+- Windows lit at night (`lamp()`, `lampPanel()`) now work in the variants' parts too:
+  `propModel` reads the lamp marks once the parts are built.
+
+Today: the squares (4 425, 13 425) clock tower, (4 425, 13 575) fountain, (4 425,
+13 725) bandstand, (4 575, 13 725) tour bus; 8 `tourplace`, 14 `tourprop` (4 boards, 6
+café tables, 4 strings of lights), 7 benches; 9 plants removed. Every change lies
+within 400 px of the site (props only, the ground untouched): only one region's props,
+island.json's prop types and landmarks.json change.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale

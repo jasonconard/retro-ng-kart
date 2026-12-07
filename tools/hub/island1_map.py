@@ -47,6 +47,7 @@ from ninja_village import dress_ninja_village
 from orbital_base import dress_orbital
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina
+from urban_tour import dress_urban_tour
 from valhalla_hall import dress_valhalla
 from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
@@ -885,7 +886,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "rooftower", "roofprop",
               # (Station orbitale's launch pad and its rocket, control centre, tanks,
               # bunker and beacons: variants; its dish antennas turning: orbital_base.py)
-              "orbitpad", "orbitdish"]
+              "orbitpad", "orbitdish",
+              # (Visite Urbaine's clock tower, fountain, bandstand, tour bus and squares'
+              # paving; its café tables, strings of lights and information boards:
+              # variants, urban_tour.py)
+              "tourplace", "tourprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -894,10 +899,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
                   "forge", "impossible", "castle", "soupprop",
                   "longhall", "frostpeak", "portcrane", "tinastand",
-                  "rooftower", "orbitpad"]
+                  "rooftower", "orbitpad", "tourplace"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
-LANDMARK_VARIANTS = {"orbitpad": 1}
+LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2091,6 +2096,13 @@ def export(data, out_dir):
         HUB_PROP_SCALE, SEED + 2044)
     if service is not None:
         trails = trails + [service]
+    # Visite Urbaine's sightseeing quarter in the city's lots round its site, on the
+    # city's south-east edge (after the other dressed sites: every other site, road,
+    # trail and prop stays where it was; the plants under its squares removed)
+    props = dress_urban_tour(
+        fin, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "urban-tour"),
+        CITY_LOT, trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2047)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

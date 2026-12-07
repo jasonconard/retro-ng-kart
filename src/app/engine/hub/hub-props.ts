@@ -1896,6 +1896,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Half 6 (its base), ~33 high: a dish antenna on its pedestal, its head turning
    * slowly round (SPINNING) */
   orbitdish: (b) => orbitDishPedestal(b),
+  // ---- Visite Urbaine's sightseeing quarter (urban_tour.py) ----
+  /** Its clock tower, fountain, bandstand, tour bus or a square's paving: PARTS, its
+   * variants (tourPlaceParts) */
+  tourplace: () => undefined,
+  /** An information board, a café table under its parasol or a string of lights:
+   * PARTS, its variants (tourPropParts) */
+  tourprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -10357,6 +10364,472 @@ function orbitDishHead(b: LowPolyBuilder) {
   );
 }
 
+const TOUR_STONE = "#e8dfca";
+const TOUR_STONE_DARK = "#b8ab92";
+const TOUR_BRICK = "#b4644a";
+const TOUR_SLATE = "#4c5a6c";
+const TOUR_GOLD = "#e2b440";
+const TOUR_IRON = "#2e4a3c";
+const TOUR_ROOF = "#3f7a5c";
+const TOUR_WATER = "#5ab4dc";
+const TOUR_SPRAY = "#d4f0fc";
+const TOUR_CURTAIN = "#a4d8ee";
+const TOUR_POOL_LIGHT = "#9ae8ff";
+const TOUR_CLOCK = "#f6f0dc";
+const TOUR_HANDS = "#1e1e24";
+const TOUR_PAVING = "#cdbb9c";
+const TOUR_PAVING_LIGHT = "#ddcdb2";
+const TOUR_PAVING_DARK = "#9f8d74";
+const TOUR_BUS_RED = "#c8262e";
+const TOUR_BUS_YELLOW = "#f2c230";
+const TOUR_SEAT = "#2f5fa8";
+const TOUR_SIGN = "#ffb84a";
+const TOUR_MAP = "#efe6c8";
+const TOUR_INFO = "#2f6fc8";
+const TOUR_RATTAN = "#a87a44";
+/** The strings of lights' bulbs (lit at night), in turn */
+const TOUR_BULBS = ["#ffd86a", "#ff8a5a", "#9ae0ff", "#ffe9a6", "#ff7ab8"];
+/** The parasols' cloth: café 2 (red and white), café 4 (green and cream) */
+const TOUR_PARASOLS = [
+  ["#d23a34", "#f4efe4"],
+  ["#2f8a5a", "#efe4c4"],
+];
+
+/**
+ * A clock's face at c turned along (nx, ny) (a unit vector in the ground's plane): its
+ * gilded ring, its face lit at night (lamp(), its id), its two hands (ten past ten)
+ */
+function tourClock(
+  b: LowPolyBuilder,
+  c: Vec,
+  nx: number,
+  ny: number,
+  id: number
+) {
+  disc(b, c, nx, ny, 4.8, 12, TOUR_GOLD);
+  lamp(b, id, () =>
+    disc(
+      b,
+      [c[0] + nx * 0.05, c[1] + ny * 0.05, c[2]],
+      nx,
+      ny,
+      4.2,
+      12,
+      TOUR_CLOCK
+    )
+  );
+  // (u: the viewer's right across the face, v up; just in front of the face)
+  const at = (u: number, v: number): Vec => [
+    c[0] - ny * u + nx * 0.1,
+    c[1] + nx * u + ny * 0.1,
+    c[2] + v,
+  ];
+  for (const [du, dv, w] of [
+    [-2.3, 1.3, 0.35],
+    [2.9, 2.2, 0.25],
+  ]) {
+    const len = Math.hypot(du, dv);
+    const [pu, pv] = [(-dv / len) * w, (du / len) * w];
+    quad(
+      b,
+      at(-pu, -pv),
+      at(pu, pv),
+      at(du + pu, dv + pv),
+      at(du - pu, dv - pv),
+      TOUR_HANDS,
+      false,
+      true
+    );
+  }
+}
+
+/**
+ * The clock tower (half 8, ~104 high, a landmark): its stone plinth (FOOTING_Z), a
+ * pale stone shaft (half 6.5) and its brick quoins, its door on its front (+y) under
+ * a lit fanlight, narrow windows up its four sides lit at night, a cornice, the clock's
+ * stage and its four faces lit at night, the open belfry and its bell, a slate spire,
+ * its gilded finial and a red pennant
+ */
+function tourClockTower(b: LowPolyBuilder) {
+  portBox(b, [-8, 8, -8, 8, FOOTING_Z, 2.4], TOUR_STONE_DARK);
+  portBox(b, [-6.5, 6.5, -6.5, 6.5, 2.4, 60], TOUR_STONE);
+  // The quoins up the corners, a brick block every 8 high
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (let z = 4; z < 58; z += 8) {
+        const [x0, x1] = sx > 0 ? [5.2, 6.8] : [-6.8, -5.2];
+        const [y0, y1] = sy > 0 ? [5.2, 6.8] : [-6.8, -5.2];
+        portBox(b, [x0, x1, y0, y1, z, z + 3], TOUR_BRICK);
+      }
+    }
+  }
+  // The door, its fanlight lit at night
+  roofPlate(b, [-2, 2, 2.4, 9.5], 6.52, 1, WOOD_DARK);
+  lamp(b, 0, () => roofPlate(b, [-1.7, 1.7, 9.8, 11.4], 6.52, 1, LIT_WARM));
+  // The windows up the four sides, lit at night
+  SIDES.forEach((side, k) => {
+    [20, 33, 46].forEach((z, level) => {
+      lampPanel(
+        b,
+        1 + k * 3 + level,
+        6.5,
+        6.5,
+        side,
+        0,
+        2.2,
+        z,
+        z + 5,
+        WINDOW_DARK
+      );
+    });
+  });
+  // The cornice, the clock's stage and its four faces
+  portBox(b, [-7.2, 7.2, -7.2, 7.2, 58.8, 60.4], TOUR_STONE_DARK);
+  portBox(b, [-7, 7, -7, 7, 60.4, 72], TOUR_STONE);
+  for (const [nx, ny] of [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ] as const) {
+    tourClock(b, [nx * 7.05, ny * 7.05, 66.2], nx, ny, 13 + nx + ny * 2);
+  }
+  portBox(b, [-7.6, 7.6, -7.6, 7.6, 72, 73.4], TOUR_STONE_DARK);
+  // The belfry: its four corner piers, its bell
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const [x0, x1] = sx > 0 ? [4.6, 6.6] : [-6.6, -4.6];
+      const [y0, y1] = sy > 0 ? [4.6, 6.6] : [-6.6, -4.6];
+      portBox(b, [x0, x1, y0, y1, 73.4, 82], TOUR_STONE);
+    }
+  }
+  b.prism([0, 0, 79.4], [0, 0, 82], 0.3, 0.3, 4, TOUR_HANDS);
+  drum(b, 0, 0, 75.4, 79.6, 2.8, 1.3, 8, TOUR_GOLD);
+  // The spire, its finial and pennant
+  portBox(b, [-7.6, 7.6, -7.6, 7.6, 82, 83.4], TOUR_STONE_DARK);
+  b.pyramid([0, 0, 83.4], 15, 16.5, 0, TOUR_SLATE);
+  b.prism([0, 0, 98], [0, 0, 104.4], 0.3, 0.15, 4, TOUR_GOLD);
+  b.blob([0, 0, 101], 0.9, 0.9, TOUR_GOLD, 0.05);
+  b.tri([0.2, 0, 104.2], [0.2, 0, 102.4], [3.6, 0, 103.3], AWNING_RED, true);
+}
+
+/**
+ * The fountain (radius 10): its octagonal stone basin, its water and the lights under
+ * it (lit at night), four jets arching in from its rim, its pedestal, a wide bowl
+ * spilling its curtain of water, a small bowl on top and its jet
+ */
+function tourFountain(b: LowPolyBuilder) {
+  drum(b, 0, 0, -1, 1.8, 10, 10, 8, TOUR_STONE_DARK, TOUR_STONE);
+  drum(b, 0, 0, 1.8, 1.9, 8.9, 8.9, 8, TOUR_WATER);
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    b.blob([c * 6.6, s * 6.6, 1.9], 0.5, 0.2, TOUR_POOL_LIGHT, 0.05, true);
+    const a2 = a + Math.PI / 4;
+    const [c2, s2] = [Math.cos(a2), Math.sin(a2)];
+    b.prism(
+      [c2 * 9.3, s2 * 9.3, 1.9],
+      [c2 * 7.4, s2 * 7.4, 4.6],
+      0.3,
+      0.25,
+      4,
+      TOUR_SPRAY
+    );
+    b.prism(
+      [c2 * 7.4, s2 * 7.4, 4.6],
+      [c2 * 5.6, s2 * 5.6, 1.9],
+      0.25,
+      0.2,
+      4,
+      TOUR_SPRAY
+    );
+  }
+  b.prism([0, 0, 1.9], [0, 0, 6], 1.4, 0.9, 8, TOUR_STONE);
+  drum(b, 0, 0, 1.9, 6.6, 5.1, 4.4, 10, TOUR_CURTAIN);
+  drum(b, 0, 0, 6, 7.2, 1.2, 4.6, 10, TOUR_STONE, TOUR_WATER);
+  b.prism([0, 0, 7.2], [0, 0, 10.4], 0.7, 0.5, 6, TOUR_STONE);
+  drum(b, 0, 0, 10.4, 11.2, 0.6, 2.2, 8, TOUR_STONE, TOUR_WATER);
+  b.prism([0, 0, 11.2], [0, 0, 14.2], 0.45, 0.1, 5, TOUR_SPRAY);
+  b.blob([0, 0, 14], 1.1, 0.8, TOUR_SPRAY, 0.2);
+}
+
+/**
+ * The bandstand (radius 9.5): its octagonal stone base and the steps up to it on its
+ * front (+y), eight cast-iron columns and the railing between them (open at the
+ * steps), its frieze and its green roof, a gilded finial, a lantern hung under the
+ * roof (lit at night) and bulbs round its eaves (lit at night)
+ */
+function tourBandstand(b: LowPolyBuilder) {
+  drum(b, 0, 0, -1.5, 2, 9.2, 9, 8, TOUR_STONE_DARK, TOUR_PAVING_LIGHT);
+  portBox(
+    b,
+    [-2, 2, 8.2, 9.2, -1.5, 1],
+    TOUR_STONE_DARK,
+    false,
+    TOUR_STONE
+  );
+  const corner = (k: number, r: number): [number, number] => {
+    const a = Math.PI / 2 + ((k + 0.5) / 8) * Math.PI * 2;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
+  for (let k = 0; k < 8; k++) {
+    const [x, y] = corner(k, 8.2);
+    b.prism([x, y, 2], [x, y, 11], 0.35, 0.3, 6, TOUR_IRON);
+    // (the railing to the next column; none across the steps)
+    if (k === 7) {
+      continue;
+    }
+    const [x2, y2] = corner(k + 1, 8.2);
+    for (const z of [3.2, 4.4]) {
+      b.prism([x, y, z], [x2, y2, z], 0.12, 0.12, 4, TOUR_IRON);
+    }
+  }
+  drum(b, 0, 0, 11, 11.9, 8.9, 8.9, 8, TOUR_STONE, TOUR_IRON);
+  drum(b, 0, 0, 11.9, 17.2, 9.4, 0.35, 8, TOUR_ROOF);
+  b.prism([0, 0, 17], [0, 0, 19.6], 0.25, 0.12, 4, TOUR_GOLD);
+  b.blob([0, 0, 18.4], 0.6, 0.6, TOUR_GOLD, 0.05);
+  b.prism([0, 0, 10.2], [0, 0, 11.9], 0.08, 0.08, 3, TOUR_HANDS);
+  lamp(b, 0, () => drum(b, 0, 0, 8.8, 10.2, 0.7, 0.55, 6, LAMP_WARM));
+  for (let k = 0; k < 16; k++) {
+    const a = Math.PI / 2 + (k / 16) * Math.PI * 2;
+    const [x, y] = [Math.cos(a) * 9, Math.sin(a) * 9];
+    portBox(
+      b,
+      [x - 0.28, x + 0.28, y - 0.28, y + 0.28, 11.1, 11.6],
+      TOUR_BULBS[k % TOUR_BULBS.length],
+      true
+    );
+  }
+}
+
+/**
+ * The open-top double-decker tour bus (half 16 × 4.6) along x, its nose toward +x: its
+ * red body and yellow band, its lower deck's windows lit at night, its windscreen, its
+ * destination sign lit at night, its head and tail lights (lit at night), its wheels;
+ * the open upper deck: its low walls, its rows of blue seats
+ */
+function tourBus(b: LowPolyBuilder) {
+  for (const x of [-10, 10]) {
+    for (const s of [-1, 1]) {
+      b.prism([x, s * 3.7, 1.5], [x, s * 4.5, 1.5], 1.5, 1.5, 8, TOUR_HANDS);
+    }
+  }
+  portBox(b, [-15.6, 15.6, -4.2, 4.2, 1, 8], TOUR_BUS_RED);
+  // The band, the lower deck's windows (on both sides) lit at night
+  for (const [y, face] of [
+    [4.21, 1],
+    [-4.21, -1],
+  ] as const) {
+    roofPlate(b, [-15.6, 15.6, 3.2, 3.8], y, face, TOUR_BUS_YELLOW);
+    for (let k = 0; k < 6; k++) {
+      const x = -13.5 + k * 4.4;
+      lamp(b, k + (face > 0 ? 0 : 6), () =>
+        roofPlate(b, [x, x + 3.6, 4.2, 7.2], y, face, ROOF_CAR_GLASS)
+      );
+    }
+  }
+  // The windscreen, the destination sign, the lights
+  quad(
+    b,
+    [15.62, -3.6, 3.8],
+    [15.62, 3.6, 3.8],
+    [15.62, 3.6, 7.2],
+    [15.62, -3.6, 7.2],
+    ROOF_CAR_GLASS
+  );
+  lamp(b, 12, () =>
+    quad(
+      b,
+      [15.63, -2.8, 7.4],
+      [15.63, 2.8, 7.4],
+      [15.63, 2.8, 7.9],
+      [15.63, -2.8, 7.9],
+      TOUR_SIGN
+    )
+  );
+  for (const s of [-1, 1]) {
+    portBox(
+      b,
+      [15.6, 15.75, s * 3.2 - 0.6, s * 3.2 + 0.6, 1.8, 2.6],
+      ROOF_LAMP,
+      true
+    );
+    portBox(
+      b,
+      [-15.75, -15.6, s * 3.2 - 0.6, s * 3.2 + 0.6, 1.8, 2.6],
+      LAMP_RED,
+      true
+    );
+  }
+  // The upper deck: its floor, its low walls, its seats
+  portBox(b, [-15.6, 15.6, -4.2, 4.2, 8, 8.3], TOUR_STONE_DARK);
+  for (const s of [-1, 1]) {
+    const [y0, y1] = s > 0 ? [3.8, 4.2] : [-4.2, -3.8];
+    portBox(b, [-15.6, 15.6, y0, y1, 8.3, 10.6], TOUR_BUS_RED);
+    portBox(b, [-15.6, 15.6, y0, y1, 10.6, 10.9], TOUR_BUS_YELLOW);
+  }
+  portBox(b, [14.8, 15.6, -3.8, 3.8, 8.3, 10.6], TOUR_BUS_RED);
+  portBox(b, [-15.6, -14.8, -3.8, 3.8, 8.3, 10.6], TOUR_BUS_RED);
+  for (let k = 0; k < 6; k++) {
+    const x = -12.5 + k * 4.6;
+    portBox(b, [x - 0.8, x + 0.8, -3.5, 3.5, 8.3, 9.4], TOUR_SEAT);
+    portBox(b, [x - 1, x - 0.6, -3.5, 3.5, 9.4, 10.8], TOUR_SEAT);
+  }
+}
+
+/**
+ * A square's paving (half 29.5, the kart drives on it: island.ts FLOOR_PROPS): its
+ * slab carried down into the ground on its edges, its border of darker slabs, a
+ * chequer of lighter slabs across it
+ */
+function tourPaving(b: LowPolyBuilder) {
+  const h = 29.5;
+  portBox(b, [-h, h, -h, h, -4, 0.5], TOUR_PAVING_DARK, false, TOUR_PAVING);
+  const z = 0.55;
+  for (const [x0, x1, y0, y1] of [
+    [-h, h, -h, -h + 2.5],
+    [-h, h, h - 2.5, h],
+    [-h, -h + 2.5, -h + 2.5, h - 2.5],
+    [h - 2.5, h, -h + 2.5, h - 2.5],
+  ]) {
+    quad(
+      b,
+      [x0, y0, z],
+      [x1, y0, z],
+      [x1, y1, z],
+      [x0, y1, z],
+      TOUR_PAVING_DARK
+    );
+  }
+  const n = 6;
+  const step = (2 * (h - 2.5)) / n;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if ((i + j) % 2) {
+        continue;
+      }
+      const x0 = -h + 2.5 + i * step + 0.3;
+      const y0 = -h + 2.5 + j * step + 0.3;
+      const [x1, y1] = [x0 + step - 0.6, y0 + step - 0.6];
+      quad(
+        b,
+        [x0, y0, z],
+        [x1, y0, z],
+        [x1, y1, z],
+        [x0, y1, z],
+        TOUR_PAVING_LIGHT
+      );
+    }
+  }
+}
+
+/**
+ * Visite Urbaine's big pieces (urban_tour.py), one per variant (the prop's 6th number,
+ * a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: the clock tower (half 8, a landmark: see tourClockTower);
+ * - 2: the fountain (radius 10, see tourFountain);
+ * - 4: the bandstand (radius 9.5, see tourBandstand);
+ * - 8: the open-top tour bus (half 16 × 4.6, see tourBus);
+ * - 16: a square's paving (half 29.5, flat: the kart drives on it, see tourPaving)
+ */
+function tourPlaceParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => tourClockTower(b));
+  part(2, 1, 0, () => tourFountain(b));
+  part(4, 1, 0, () => tourBandstand(b));
+  part(8, 1, 0, () => tourBus(b));
+  part(16, 1, 0, () => tourPaving(b));
+}
+
+/**
+ * A café table and its three chairs under a parasol (radius 3.6), its cloth in two
+ * colours (TOUR_PARASOLS)
+ */
+function tourCafe(b: LowPolyBuilder, [cloth, trim]: readonly string[]) {
+  b.prism([0, 0, 0], [0, 0, 2.6], 0.15, 0.15, 4, TOUR_HANDS);
+  drum(b, 0, 0, 2.6, 2.8, 1.3, 1.3, 8, TOUR_STONE);
+  for (let k = 0; k < 3; k++) {
+    const a = (k * Math.PI * 2) / 3 + 0.4;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    b.box([c * 2.3, s * 2.3, 0], 1.1, 1.1, 1.5, a, TOUR_RATTAN);
+    b.box([c * 2.85, s * 2.85, 1.5], 0.25, 1.1, 1.4, a, TOUR_RATTAN);
+  }
+  b.prism([0, 0, 2.8], [0, 0, 7.4], 0.1, 0.1, 4, TOUR_HANDS);
+  const tip: Vec = [0, 0, 7.6];
+  for (let k = 0; k < 8; k++) {
+    const a0 = (k / 8) * Math.PI * 2;
+    const a1 = ((k + 1) / 8) * Math.PI * 2;
+    b.tri(
+      tip,
+      [Math.cos(a0) * 3.5, Math.sin(a0) * 3.5, 5.9],
+      [Math.cos(a1) * 3.5, Math.sin(a1) * 3.5, 5.9],
+      k % 2 ? trim : cloth,
+      true
+    );
+  }
+}
+
+/**
+ * Visite Urbaine's small pieces (urban_tour.py), one per variant (the prop's 6th
+ * number, a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: an information board on its two posts facing ±y, its town map on both faces
+ *   lit at night, its blue « i » sign on top;
+ * - 2, 4: a café table and its chairs under a parasol (red and white, green and
+ *   cream);
+ * - 8: a string of lights along x between its two posts (at x ±10), its bulbs lit at
+ *   night
+ */
+function tourPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    for (const x of [-2.7, 2.7]) {
+      b.prism([x, 0, -0.5], [x, 0, 7.6], 0.25, 0.25, 4, TOUR_IRON);
+    }
+    portBox(b, [-3.2, 3.2, -0.4, 0.4, 3, 7.4], TOUR_IRON);
+    portBox(b, [-3.4, 3.4, -0.7, 0.7, 7.4, 7.8], TOUR_IRON);
+    for (const face of [1, -1]) {
+      const y = face * 0.42;
+      lamp(b, face > 0 ? 0 : 1, () =>
+        roofPlate(b, [-2.8, 2.8, 3.4, 7], y, face, TOUR_MAP)
+      );
+      const yy = y + face * 0.02;
+      roofPlate(b, [-2.2, -0.6, 4.2, 5.6], yy, face, KIOSK_GREEN);
+      roofPlate(b, [-2.6, 2.6, 5.8, 6.1], yy, face, TOUR_WATER);
+      roofPlate(b, [0.6, 1.2, 4, 4.6], yy, face, AWNING_RED);
+    }
+    portBox(b, [-1, 1, -0.3, 0.3, 7.8, 9.8], TOUR_INFO);
+    for (const face of [1, -1]) {
+      const y = face * 0.32;
+      roofPlate(b, [-0.25, 0.25, 8.2, 9], y, face, TRIM);
+      roofPlate(b, [-0.25, 0.25, 9.2, 9.5], y, face, TRIM);
+    }
+  });
+  part(2, 1, 0, () => tourCafe(b, TOUR_PARASOLS[0]));
+  part(4, 1, 0, () => tourCafe(b, TOUR_PARASOLS[1]));
+  part(8, 1, 0, () => {
+    for (const x of [-10, 10]) {
+      b.prism([x, 0, -0.5], [x, 0, 9.2], 0.25, 0.2, 5, TOUR_IRON);
+      b.blob([x, 0, 9.3], 0.4, 0.4, TOUR_IRON, 0.05);
+    }
+    // (the wire sagging between the posts, a bulb hung under each of its joints)
+    const sag = (x: number) => 8.8 - 2 * (1 - (x / 10) ** 2);
+    const n = 10;
+    for (let k = 0; k < n; k++) {
+      const x0 = -10 + (k * 20) / n;
+      const x1 = -10 + ((k + 1) * 20) / n;
+      b.prism([x0, 0, sag(x0)], [x1, 0, sag(x1)], 0.06, 0.06, 3, TOUR_HANDS);
+      if (k > 0) {
+        portBox(
+          b,
+          [x0 - 0.25, x0 + 0.25, -0.25, 0.25, sag(x0) - 0.7, sag(x0) - 0.1],
+          TOUR_BULBS[k % TOUR_BULBS.length],
+          true
+        );
+      }
+    }
+  });
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -10393,6 +10866,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   rooftower: roofTowerParts,
   roofprop: roofPropParts,
   orbitpad: orbitPadParts,
+  tourplace: tourPlaceParts,
+  tourprop: tourPropParts,
 };
 
 /**
@@ -10616,8 +11091,6 @@ export function propModel(type: string): BufferGeometry | null {
   builder.albedo = true;
   lampMarks = [];
   build?.(builder, [0, 0, 0]);
-  const lamps = lampMarks;
-  lampMarks = [];
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
   fauna?.build(builder, (member, wing, draw) => {
@@ -10644,6 +11117,9 @@ export function propModel(type: string): BufferGeometry | null {
   const spin = SPINNING[type];
   const fixed = builder.vertexCount;
   spin?.build(builder);
+  // (the windows lit at night of its model and of its parts)
+  const lamps = lampMarks;
+  lampMarks = [];
   const mesh = builder.mesh();
   if (!mesh) {
     return null;
