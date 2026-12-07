@@ -1036,69 +1036,52 @@ sections, 23 stacks, 7 bollards, 7 floodlights, 3 racks of nets, 6 buoys, 4 tugs
 `pier`, 3 `crate`, 7 `barrel`; 4 plants removed. Every change lies within 600 px of
 the site (the ground untouched).
 
-## Circuit Tina's practice ring (`tina_ring.py`)
+## Circuit Tina's venue (`tina_ring.py`)
 
-Circuit Tina is an outdoor race not laid into the island (a classic racetrack: red and
-white kerbs, flags, tyre walls, grandstands); its site (7 455, 12 698) is the crossroads
-in the meadow where the roads from the village, Retro City and the Soirée de Gala meet.
-`dress_tina` dresses it as the circuit's practice ring, south-west of the crossroads (an
-original design). The export calls it after the other dressed sites, before the
-footings (its own random numbers, SEED + 2040): every other site, road, trail and prop
-stays where it was, only the plants under its pieces are removed.
+(Since Circuit Tina's track was laid into the island, see "Circuits laid into the
+island", its practice ring is gone: no track sections, no start gantry, no relief of its
+own; the meadow south-west of the crossroads is back as it was generated. The module
+keeps its name.) `dress_tina(fin, props, prop_types, cell, site, track, track_half,
+start, trails, scale_k, seed)` dresses the track's start straight (its south side,
+heading west; `d` the driving direction at the start, `n` the outward normal, away
+from the track's middle; offsets in px from the start line) and keeps a few signs at
+the former site, the crossroads (7 455, 12 698):
 
-- The relief: the ring's ground (within PLOT px of its straights' spine, the stands
-  included) eased toward its median (soft cap MAX_RELIEF, eased over EASE), the track's
-  band levelled exactly (TRACK_LEVEL, TRACK_EASE); faded out near the roads (ROAD_GAP),
-  the trails (TRAIL_GAP) and the water. Today: level 105 px, -15..+16 px.
-- `tinastand` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the covered
-  grandstand, half 38 x 13 (six rows of seats in blocks of colour, a crowd, a red roof
-  cantilevered from its back posts, a chequered fascia, floodlights under it lit at
-  night); 2 the timing tower, half 4.7 (a white column to 46, a black position board to
-  62 lit at night on its four faces, a chequered crown, a red light at 70); 4 the pit
-  building, half 30 x 9 (six garages lit at night toward +y, the race control's glass
-  room upstairs, lit, team flags); 8 the start gantry (two legs at x ±19.5, solid
-  TINA_GANTRY_LEGS, the kart drives between them along y; the beam at 15-18.5, five
-  pairs of red start lights on both faces, chequered banners). 1, 2 and 4 are in
-  footings.py's FOOTING_VARIANTS and PLINTHS.
-- `tinaprop` (variants, one shown each): 1 a track section, 24 along x by 34 (flat:
-  solid 0, the kart drives on it; asphalt, red and white kerbs on both edges, white
-  lines, a skirt to -6), 2 a wall of three tyre stacks, 4 a chequered flag on its pole,
-  8 a floodlight mast (lamps toward +y, lit), 16 a billboard facing +y (its strip light
-  lit), 32 the podium.
-- The layout: the ring (RING off the site; two straights STRAIGHT px each side of its
-  centre, bends of radius BEND) laid in track sections every TRACK_STEP px, their x
-  along it; the gantry over the south straight with a flag at each foot; the
-  grandstand outside that straight facing it; the pits in the infield facing it, the
-  podium beside; the timing tower in the infield by the east bend; tyre walls round the
-  bends' outside; billboards along the north straight; floodlight masts round the
-  ring, turned toward it; by the site flags, tyre walls and billboards beside each road
-  leaving it (SITE_BOARDS). The track, the gantry and the grandstand are laid whatever
-  is there (the ring's ground holds nothing else); the rest finds room round the
-  props kept (the farms, the houses) or is left out.
-- No grass on the track: its sections are floors (`island.ts` FLOOR_PROPS, below), the
-  engine's grass skips them (no decal needed).
+- the grandstand (`tinastand` 1, STAND: scale 140) outside the straight, 330 px past
+  the line, facing it; the pits (`tinastand` 4, PITS) in the infield 170 px past it,
+  facing the straight; the podium (`tinaprop` 32) beside them; the timing tower
+  (`tinastand` 2, TOWER) in the infield 40 px before the line; two chequered flags
+  (FLAGS) either side of the track 90 px before the line (the arch stands on it);
+  billboards (BOARDS) outside the straight; floodlight masts (LIGHTS: 10 round the
+  track, each on the side of the track with the more room, turned toward it);
+- the venue's pieces stay inside the circuit's square (its flat ground), TRACK_KEEP px
+  off the track's edge; the long ones (grandstand, pits) checked as their box
+  (RADIUS x DEPTH), not a disc. They are laid over the circuit's own flags and tyre
+  stacks (SMALL_BITS), which are removed under them (5 today), and round its walled
+  stands laid as grandstands (KEPT_BIG);
+- at the crossroads (REACH 700 px): flags, tyre walls and billboards beside the roads
+  leaving it, as before; the plants under them removed.
+
+Today: the grandstand (6 533, 12 100), the pits (6 693, 11 905), the tower (6 903,
+11 899), the podium (6 533, 11 879), 4 billboards, 1 flag, 10 floodlights along the
+track; 6 billboards, 2 flags, 1 tyre wall at the crossroads. `tinaprop` 1 (the track
+sections) and `tinastand` 8 (the gantry) are no longer laid (their models kept).
+
+At night the floodlights light the track (`flood_light`, a box of its own on the
+island's glow map, 87 x 68 cells, at (5 840, 11 104) px; added at export after
+dress_tina, before Toit Néon's): a cold white pool per mast thrown FLOOD_THROW px toward
+the track (its front), FLOOD_SPREAD cells wide, through `splash_light`.
 
 Floors (`island.ts` FLOOR_PROPS, `floorEntries`): the props drawn flat where the kart
 drives, by type and variant (0: every variant), in SOLID_PROPS' shapes (model units):
-`tinaprop` 1 (the track's sections, 12 x 17), `portprop` 512 (the quay's apron, model y
--8 to 4), `caravanserai` (its courtyard, half 20, and its gate's passage), `castle` 1
-(the courtyard inside its curtain wall, half 38), `forge` (its stone slab, half 34 x
-23). Scaled and turned with the prop, grown by FLOOR_MARGIN (4 map px: the blades lean
-out), put in the region's buckets once when it loads, like the solids; `hub-grass.ts`
-grows no clump where `Island.floorAt` is true (checked when a grass tile is built, not
-per frame; the other clumps are drawn as before). A new flat prop: add its floor there.
-
-Today: the ring's centre (6 854, 13 257), the timing tower (7 020, 13 288), the
-grandstand (6 855, 13 514), the pits (6 825, 13 381), the gantry (6 925, 13 448); 4
-`tinastand`, 134 `tinaprop` (70 track sections, 39 tyre walls, 10 billboards, 10
-floodlights, 4 flags, 1 podium); 13 plants removed. Every change lies within 1 400 px
-of the site.
-
-At night the floodlights light the ring (`flood_light`, a box of its own on the
-island's glow map, 70 × 42 cells; added at export after dress_tina, before Toit
-Néon's): a cold white pool per mast thrown FLOOD_THROW px toward the ring (its front),
-FLOOD_SPREAD cells wide, through `splash_light`. The ground (grass, verges) is lit; the
-track's sections are props and keep their own shading.
+`tinaprop` 1 (the former ring's track sections, 12 x 17), `portprop` 512 (the quay's
+apron, model y -8 to 4), `caravanserai` (its courtyard, half 20, and its gate's
+passage), `castle` 1 (the courtyard inside its curtain wall, half 38), `forge` (its
+stone slab, half 34 x 23). Scaled and turned with the prop, grown by FLOOR_MARGIN (4
+map px: the blades lean out), put in the region's buckets once when it loads, like the
+solids; `hub-grass.ts` grows no clump where `Island.floorAt` is true (checked when a
+grass tile is built, not per frame; the other clumps are drawn as before). A new flat
+prop: add its floor there.
 
 ## Toit Néon's tower and its neon block (`neon_rooftop.py`)
 
@@ -1652,7 +1635,7 @@ site seen in the game from its road (the arch, the dressing).
 | harbour (Neon Harbour) | outdoor | yes | dressed (`neon_harbour.py`: quay, gantry cranes, containers) | OK; not laid (its bridge, its relief) |
 | urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
 | rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | OK (fixed: its arch was 99 px off the road on the grass; now on the road at (4 392, 10 481), rot 338°); missing: the arena not laid (its rooftop level and ramps: a building with its car park on top) |
-| tina (Circuit Tina) | outdoor | no | dressed (`tina_ring.py`: practice ring, stands) | OK (the arch along the village road at the crossroads, seen edge-on from the gala's road); not laid |
+| tina (Circuit Tina) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its former site (the crossroads, its flags and billboards kept), spur road from the village road; its grandstand, tower and pits along the start straight (`tina_ring.py`, the practice ring removed) | OK (arch on its start line) |
 | gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) and its French garden (`gala_gardens.py`: parterres, pools, fountain, statues, yews, lanterns) | OK |
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
 | soup-forest (Forêt Potage) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its soup kitchen (`soup_forest.py`, still at the crossroads), spur road from Valhalla's road | OK (arch on its start line, the pot at the square's south-east corner) |
@@ -1685,7 +1668,7 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do, by size: (1) the outdoor circuits not laid yet, flat ones first
-(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Frost Peak, Circuit Tina, Dédale Ninja (Forêt Potage done), then the ones with
+(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Frost Peak, Dédale Ninja (Forêt Potage, Circuit Tina done), then the ones with
 relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
 (2) the gala's gardens.
 
@@ -2153,6 +2136,32 @@ the bridges nor the trails).
   and angle jitter (drawn post after post; a post more at the spur's junction and one
   at the old crossroads, two gone: their Forêt Potage arrow now told by the
   crossroads' post), the soup kitchen's broccoli and toadstools near the square.
+
+- Circuit Tina (`tina`, a racetrack, `built` as Forêt Potage): x0 5888, y0 10976, 2
+  turns, biome meadow, road half 60 (its half 56 and its edge's 4). In the meadow
+  north-west of its former site, the crossroads of the roads from the village, Retro
+  City and the gala (`TINA_JUNCTION` (0.26, 0.62), in `FORMER_SITES`: its plateau, its
+  flags and billboards kept; the roads through it now name it). Placed there, rather
+  than over the practice ring: south of the ring a brook (y ~13 750) and the meadow's
+  stone watchtower (7 200, 14 144), west of it the city; north of the village road the
+  meadow is open, 130 px clear of the road, 165 px of the farms' fields east. Start
+  (6 863, 11 999) px on its south straight heading west, seen from the village road;
+  spur road `[TINA_ROAD, TINA_BEND, TINA_TRACK]` (last in ROADS) from the village road
+  (7 062, 12 755) north to the track's south-east corner, ~170 px before the start.
+  Flat: the square set on the meadow's median round it, 64 px (-46..+5 px: a knoll at
+  its south-east cut down, eased over BLEND). Its sprites as props: flags `tinaprop` 4
+  (89 %), tyre stacks `tinaprop` 2 (67 %); its map's buildings (five walled stands,
+  boxes 96 and 160 px) as grandstands (`buildings` in its CIRCUITS entry, new: hub type
+  `tinastand` 1, scaled so the model's 76 units match the box's long side, 84 and 140 %,
+  turned toward the nearest point of the track; `track_px` gives a circuit's
+  centreline in the island). 64 props, 5 of its flags and tyres removed under the
+  venue (`tina_ring.py`). The decals' atlas: 14 decals, page 2 now 2816 x 1280.
+  Compared with before (two exports, every prop, height, water, road and biome cell,
+  island.json's roads, rivers and tunnels): nothing changed outside the square and its
+  blend (24 cells round it), the spur's band (10 cells) and 1 400 px round the former
+  site (the ring's ground and pieces gone), but 3 signposts in the city whose arrow to
+  Circuit Tina points to its new start (a new distance, one arrow's scale). Streams,
+  rivers, bridges, trails, tunnels, the other sites and the woods identical.
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,

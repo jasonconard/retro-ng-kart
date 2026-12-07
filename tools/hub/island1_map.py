@@ -31,7 +31,7 @@ from arches import clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
-from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
+from circuits import CIRCUITS, decal_image, start_px, stamp_circuits, track_px
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
 from coast_sites import place_coast_sites
@@ -195,7 +195,8 @@ SITES = [
     ("harbour", "Neon Harbour", 0.115, 0.53),
     ("urban-tour", "Visite Urbaine", 0.16, 0.66),
     ("rooftop-arena", "Toit Néon", 0.15, 0.51),
-    ("tina", "Circuit Tina", 0.26, 0.62),
+    # (on its circuit's start: the circuit is laid into the island, circuits.py)
+    ("tina", "Circuit Tina", None, None),
     ("gala", "Soirée de Gala", 0.31, 0.75),
     ("robot-factory", "Usine de robots", 0.21, 0.81),
     # (on their circuit's start: the circuit is laid into the island, circuits.py)
@@ -250,20 +251,31 @@ SOUP_JUNCTION = (0.36, 0.39)
 SOUP_ROAD = (10497 / (W * CELL), 7267 / (H * CELL))
 SOUP_BEND = (10100 / (W * CELL), 6930 / (H * CELL))
 SOUP_TRACK = (9860 / (W * CELL), 6866 / (H * CELL))
+# The crossroads of the roads from the village, Retro City and the Soirée de Gala
+# (Circuit Tina's site before its track was laid into the island north-west of it: its
+# flags, tyre walls and billboards still there, tina_ring.py); its spur road from the
+# road to the village (a point on it, map px) north, through a bend, to the track's
+# south-east corner, ~170 px before its start (map px: on the track, short of its
+# centreline)
+TINA_JUNCTION = (0.26, 0.62)
+TINA_ROAD = (7062 / (W * CELL), 12755 / (H * CELL))
+TINA_BEND = (7090 / (W * CELL), 12150 / (H * CELL))
+TINA_TRACK = (7012 / (W * CELL), 11930 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
 # random numbers are drawn only away from the sites, a site moved would move every
 # piece after it, all over the desert), the trails too
-FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION}
+FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
+                "tina": TINA_JUNCTION}
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
     # The west loop: the city, the harbour, the plains
-    ["village", (0.30, 0.57), "tina", (0.20, 0.60), "city", "harbour"],
+    ["village", (0.30, 0.57), TINA_JUNCTION, (0.20, 0.60), "city", "harbour"],
     ["city", "rooftop-arena", (0.17, 0.45), (0.17, 0.36), DOJO_JUNCTION],
     ["city", "urban-tour", (0.19, 0.72), "robot-factory"],
-    ["tina", (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
+    [TINA_JUNCTION, (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
     [DOJO_JUNCTION, "ninja-maze", (0.30, 0.14), "valhalla"],
     # North: the forest, the mountain
     ["village", (0.40, 0.48), SOUP_JUNCTION, (0.40, 0.28), "valhalla"],
@@ -297,6 +309,8 @@ ROADS += [
     [DOJO_ROAD, DOJO_GATE],
     # (to Forêt Potage's track, just before its start; last, as Cratère's)
     [SOUP_ROAD, SOUP_BEND, SOUP_TRACK],
+    # (to Circuit Tina's track, just before its start; last, as Cratère's)
+    [TINA_ROAD, TINA_BEND, TINA_TRACK],
 ]
 
 # ---------------------------------------------------------------------------
@@ -2212,15 +2226,18 @@ def export(data, out_dir, holes=()):
     # its own on the glow map, below the others)
     fin["glow_layers"].append(mast_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                          GLOW_MAX))
-    # Circuit Tina's practice ring at its site (after the other dressed sites: every
-    # other site, road, trail and prop stays where it was; the plants under its pieces
-    # removed)
+    # Circuit Tina's venue along its track's start straight, and its flags and
+    # billboards at its former site, the crossroads (after the other dressed sites:
+    # every other site, road, trail and prop stays where it was; the plants under the
+    # crossroads' pieces removed)
+    tina = next(c for c in CIRCUITS if c["id"] == "tina")
     props = dress_tina(
         fin, props, PROP_TYPES, CELL,
         site_dressed(fin, "tina"),
+        track_px(tina), tina["road_half"], start_px(tina),
         trails, HUB_PROP_SCALE, SEED + 2040)
-    # (its floodlights lighting the ring's track at night: a box of its own on the glow
-    # map, below the others)
+    # (its floodlights lighting the track at night: a box of its own on the glow map,
+    # below the others)
     fin["glow_layers"].append(flood_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                           GLOW_MAX))
     # Toit Néon's tower and its neon block at its site, on the city's edge (after the
