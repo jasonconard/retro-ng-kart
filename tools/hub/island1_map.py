@@ -194,7 +194,8 @@ SEEDS = [
 SITES = [
     ("village", "Village du hub", 0.38, 0.56),
     ("city", "Retro City", 0.13, 0.58),
-    ("harbour", "Neon Harbour", 0.115, 0.53),
+    # (on its circuit's start: the circuit is laid into the island, circuits.py)
+    ("harbour", "Neon Harbour", None, None),
     ("urban-tour", "Visite Urbaine", 0.16, 0.66),
     # (on its arena's start: the arena is laid into the island, circuits.py)
     ("rooftop-arena", "Toit Néon", None, None),
@@ -321,6 +322,19 @@ ILLUSIONS_TRACK = (19260 / (W * CELL), 18050 / (H * CELL))
 # neon_rooftop.py); its spur road from the road there (SITES_ON_ROAD: its arch's point)
 # east up a ramp onto the deck to its start (the spur laid after SITES_ON_ROAD)
 ROOFTOP_CORNER = (0.15, 0.51)
+# Neon Harbour's container port at the end of the road from the south, on the bay
+# (its site before its track was laid into the island north-west of it, across the
+# river's mouth: the port still dressed there, neon_harbour.py); its spur road from the
+# road north of the river's bridge (a point of it, map px) down the river's west bank
+# (map px), to the stub off its roundabout's east side (map px: on the stub, inside its
+# square)
+HARBOUR_PORT = (0.115, 0.53)
+HARBOUR_ROAD = (4870 / (W * CELL), 7080 / (H * CELL))
+HARBOUR_BANK = (4400 / (W * CELL), 7560 / (H * CELL))
+HARBOUR_SLOPE = (3800 / (W * CELL), 8300 / (H * CELL))
+HARBOUR_SHORE = (3250 / (W * CELL), 9050 / (H * CELL))
+HARBOUR_EDGE = (2960 / (W * CELL), 9522 / (H * CELL))
+HARBOUR_STUB = (2800 / (W * CELL), 9522 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
@@ -330,12 +344,13 @@ FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
                 "tina": TINA_JUNCTION, "frost-peak": FROST_PASS,
                 "ninja-maze": NINJA_JUNCTION, "lava-works": LAVA_VALLEY,
                 "valhalla": VALHALLA_CORNER, "illusions": ILLUSIONS_GARDEN,
-                "rooftop-arena": ROOFTOP_CORNER}
+                "rooftop-arena": ROOFTOP_CORNER, "harbour": HARBOUR_PORT}
 # The sites moved onto their circuit whose former place is still the site for the
 # plateaus, the mountain's hamlets and refuges, the coast's and desert's sites, the
 # parapets and the half tunnels (in its turn among the sites: they all stay as they
 # were round it); no plateau at their start (a tilted circuit's own slope there)
-KEPT_PLACES = ("frost-peak", "lava-works", "valhalla", "illusions", "rooftop-arena")
+KEPT_PLACES = ("frost-peak", "lava-works", "valhalla", "illusions", "rooftop-arena",
+               "harbour")
 #: Cells either side of a road kept where a circuit's ring is eased (`keep_roads`)
 KEPT_BANKS = 3
 
@@ -353,7 +368,7 @@ UNFLATTENED = {"ninja-maze"}
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
     # The west loop: the city, the harbour, the plains
-    ["village", (0.30, 0.57), TINA_JUNCTION, (0.20, 0.60), "city", "harbour"],
+    ["village", (0.30, 0.57), TINA_JUNCTION, (0.20, 0.60), "city", HARBOUR_PORT],
     ["city", ROOFTOP_CORNER, (0.17, 0.45), (0.17, 0.36), DOJO_JUNCTION],
     ["city", "urban-tour", (0.19, 0.72), "robot-factory"],
     [TINA_JUNCTION, (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
@@ -410,8 +425,11 @@ ROADS += [
 # spur roads: no smoothed band in the relief, no profile in finalize; lay_late_roads)
 # (Toit Néon's too: the city's buildings are placed over the whole city; its spur road
 # appended after SITES_ON_ROAD, below)
-LATE_CIRCUITS = ("illusions", "rooftop-arena")
-LATE_ROADS = 2
+LATE_CIRCUITS = ("illusions", "rooftop-arena", "harbour")
+LATE_ROADS = 3
+# (the last of them laid after the late circuits, on the ground they eased round their
+# squares: Neon Harbour's spur road down to its quays, cut into the slope)
+LATE_ROADS_AFTER = 1
 
 # ---------------------------------------------------------------------------
 # Noise (computed once, from SEED)
@@ -587,6 +605,10 @@ SITES_ON_ROAD = _sites_on_road()
 # last, as Cratère's: laid late, LATE_ROADS)
 ROADS.append([SITES_ON_ROAD["rooftop-arena"],
               next((x, y) for s, _, x, y in SITES if s == "rooftop-arena")])
+# (to Neon Harbour's roundabout, down the river's west bank; the very last: laid after
+# the late circuits, LATE_ROADS_AFTER)
+ROADS.append([HARBOUR_ROAD, HARBOUR_BANK, HARBOUR_SLOPE, HARBOUR_SHORE, HARBOUR_EDGE,
+              HARBOUR_STUB])
 
 
 def dune_profile(phase):
@@ -1906,6 +1928,39 @@ def glow_atlas(layers):
                                   "across": across, "gutter": g, "index": index}}
 
 
+def lay_lampposts(fin, names, roads, sites):
+    """Lampposts along the city roads (`roads`: polylines, fractions of the box), both
+    sides, every LAMP_STEP px (no random numbers); none on the water, a road or by a
+    site (`sites`: px)"""
+    city = names.index("city")
+    lamp = PROP_TYPES.index("lamppost")
+    out = []
+    for pts in roads:
+        px = np.array([cell(p) for p in pts]) * CELL
+        seg = np.hypot(*np.diff(px, axis=0).T)
+        s = np.concatenate([[0], np.cumsum(seg)])
+        for d in np.arange(LAMP_STEP / 2, s[-1], LAMP_STEP):
+            cx, cy = np.interp(d, s, px[:, 0]), np.interp(d, s, px[:, 1])
+            dx = np.interp(d + 8, s, px[:, 0]) - np.interp(d - 8, s, px[:, 0])
+            dy = np.interp(d + 8, s, px[:, 1]) - np.interp(d - 8, s, px[:, 1])
+            norm = math.hypot(dx, dy) or 1
+            nx, ny = -dy / norm, dx / norm
+            heading = math.degrees(math.atan2(dx, dy)) % 360
+            for side in (1, -1):
+                x = int(cx + nx * LAMP_OFFSET * side)
+                y = int(cy + ny * LAMP_OFFSET * side)
+                i = min(W - 1, max(0, round(x / CELL)))
+                j = min(H - 1, max(0, round(y / CELL)))
+                if fin["biome"][j, i] != city or fin["water"][j, i] or \
+                        fin["road"][j, i]:
+                    continue
+                if np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < SITE_CLEAR:
+                    continue
+                out.append([lamp, int(x), int(y), 100,
+                            int(heading + (90 if side > 0 else 270)) % 360])
+    return out
+
+
 def place_props(data, fin, fall_props=()):
     """[type, x, y, scale, rot] per prop, deterministic (`fall_props`: the rivers' falls
     and rapids, place_falls: the banks keep off their white water)"""
@@ -1935,7 +1990,8 @@ def place_props(data, fin, fall_props=()):
     glow_props, glow_light, glow_box = place_glow_forest(fin, names, taken)
     buildings += glow_props
     # (the lighthouses, fishing villages and wrecks: their own random numbers)
-    harbour = next((np.array(cell((x, y))) * CELL for s, _, x, y in SITES
+    # (the harbour's former site, its port: its circuit laid late, KEPT_PLACES)
+    harbour = next((np.array(cell((x, y))) * CELL for s, _, x, y in kept_places()
                     if s == "harbour"), None)
     buildings += place_coast_sites(fin, names, taken, PROP_TYPES, CELL, sites, harbour,
                                    footprint_cells, HUB_PROP_SCALE, SEED + 2007)
@@ -2036,31 +2092,11 @@ def place_props(data, fin, fall_props=()):
             props.append([PROP_TYPES.index(kind), int(x[k]), int(y[k]),
                           int(s0 + (s1 - s0) * u[k]), int(rot[k])])
 
-    # Lampposts along the city roads, both sides
+    # Lampposts along the city roads, both sides (the late roads' laid with them:
+    # lay_lampposts)
     city = names.index("city")
-    lamp = PROP_TYPES.index("lamppost")
-    for pts in data["roads"]:
-        px = np.array([cell(p) for p in pts]) * CELL
-        seg = np.hypot(*np.diff(px, axis=0).T)
-        s = np.concatenate([[0], np.cumsum(seg)])
-        for d in np.arange(LAMP_STEP / 2, s[-1], LAMP_STEP):
-            cx, cy = np.interp(d, s, px[:, 0]), np.interp(d, s, px[:, 1])
-            dx = np.interp(d + 8, s, px[:, 0]) - np.interp(d - 8, s, px[:, 0])
-            dy = np.interp(d + 8, s, px[:, 1]) - np.interp(d - 8, s, px[:, 1])
-            norm = math.hypot(dx, dy) or 1
-            nx, ny = -dy / norm, dx / norm
-            heading = math.degrees(math.atan2(dx, dy)) % 360
-            for side in (1, -1):
-                x = int(cx + nx * LAMP_OFFSET * side)
-                y = int(cy + ny * LAMP_OFFSET * side)
-                i = min(W - 1, max(0, round(x / CELL)))
-                j = min(H - 1, max(0, round(y / CELL)))
-                if biome[j, i] != city or fin["water"][j, i] or fin["road"][j, i]:
-                    continue
-                if np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < SITE_CLEAR:
-                    continue
-                props.append([lamp, int(x), int(y), 100,
-                              int(heading + (90 if side > 0 else 270)) % 360])
+    props += lay_lampposts(fin, names, data["roads"][:len(data["roads"]) - LATE_ROADS],
+                           sites)
 
     # The city's parks: a few trees and bushes in the lots left empty (each park its
     # own numbers, by its place: a lot more or less changes no other)
@@ -2105,7 +2141,9 @@ def place_props(data, fin, fall_props=()):
                       biome[min(H - 1, round(p[2] / CELL)), min(W - 1, round(p[1] / CELL))] == city]
     street_props, fin["street_decals"], street_cells = lay_city_streets(
         fin, names, city_buildings, parks, buildings + props,
-        [np.array([cell(p) for p in pts], float) * CELL for pts in data["roads"]],
+        # (the late roads not yet laid: lay_late_roads, clear_late_ground)
+        [np.array([cell(p) for p in pts], float) * CELL
+         for pts in data["roads"][:len(data["roads"]) - LATE_ROADS]],
         PROP_TYPES, CELL, CITY_LOT, FOOTPRINTS, HUB_PROP_SCALE, sites, SITE_CLEAR,
         STREET_DECALS + FIELD_DECALS + GARDEN_DECALS - len(fin.get("farm_decals", [])) -
         len(fin.get("garden_decals", [])), SEED + 2020)
@@ -2256,6 +2294,42 @@ def lay_late_roads(fin, roads):
     return gone
 
 
+#: px: the ground under a building moved more than this by the late circuits and roads
+#: (their squares eased into the island's, their roads' profiles): the building gone
+LATE_MOVED = 2.0
+
+
+def clear_late_ground(fin, props, gone, ground_before):
+    """After the late circuits and roads: the buildings (FOOTPRINTS) whose footprint (and
+    a cell round it) reaches their ground (`gone`) or ground they moved (their lot's
+    flattening undone: they would float or sink) removed, and the city's streets painted
+    off their squares and roads (their decal's alpha). Returns the props kept"""
+    moved = gone | (np.abs(fin["h"] - ground_before) > LATE_MOVED)
+    kept, removed = [], 0
+    for p in props:
+        kind = PROP_TYPES[p[0]]
+        if kind in FOOTPRINTS:
+            hx, hy = (v * HUB_PROP_SCALE * p[3] / 100 for v in FOOTPRINTS[kind])
+            jj, ii = footprint_cells(p[1], p[2], p[4], hx, hy, CELL)
+            if moved[jj, ii].any():
+                removed += 1
+                continue
+        kept.append(p)
+    decals = []
+    for img, x, y, size in fin.get("street_decals", []):
+        rgba = np.array(img.convert("RGBA"))
+        rows, cols = rgba.shape[:2]
+        u = np.clip(((x + (np.arange(cols) + 0.5) * size / cols) / CELL).astype(int), 0,
+                    W - 1)
+        v = np.clip(((y + (np.arange(rows) + 0.5) * size / rows) / CELL).astype(int), 0,
+                    H - 1)
+        rgba[..., 3] = np.where(gone[np.ix_(v, u)], 0, rgba[..., 3])
+        decals.append((Image.fromarray(rgba), x, y, size))
+    fin["street_decals"] = decals
+    print("late ground: %d buildings removed" % removed)
+    return kept
+
+
 def site_arch(sid):
     """A site's arch (px): on its road (SITES_ON_ROAD), or the site itself"""
     x, y = SITES_ON_ROAD.get(sid) or next((x, y) for s, _, x, y in SITES if s == sid)
@@ -2336,14 +2410,25 @@ def export(data, out_dir, holes=()):
     props = place_props(data, fin, fall_props) + circuit_props + fall_props
     # The late roads and circuits (LATE_CIRCUITS: after the props, whose places are
     # drawn in turn over the whole desert; the props on their ground removed)
-    late_road = lay_late_roads(fin, data["roads"][len(data["roads"]) - LATE_ROADS:])
-    # (Toit Néon's spur road's last stretch a ramp up onto its deck)
+    n_roads = len(data["roads"])
+    ground_before = fin["h"].copy()
+    late_road = lay_late_roads(
+        fin, data["roads"][n_roads - LATE_ROADS:n_roads - LATE_ROADS_AFTER])
+    # (Toit Néon's spur road's last stretch a ramp up onto its deck: the late road
+    # before Neon Harbour's)
     late_props, late_roads, late_halves, late_mask = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS,
-        {"rooftop-arena": resample_px(data["roads"][-1], 16)})
+        {"rooftop-arena": resample_px(data["roads"][n_roads - LATE_ROADS_AFTER - 1], 16)})
+    # (the last late roads on the ground the late circuits eased round their squares)
+    late_road |= lay_late_roads(fin, data["roads"][n_roads - LATE_ROADS_AFTER:])
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
+    props = clear_late_ground(fin, props, gone, ground_before)
+    # (their lampposts in the city, on the ground as they left it)
+    props += lay_lampposts(
+        fin, names, data["roads"][n_roads - LATE_ROADS:],
+        np.array([cell((x, y)) for _, _, x, y in kept_places()]) * CELL)
     fin["circuit"] |= late_mask
     props += late_props
     circuit_roads += late_roads

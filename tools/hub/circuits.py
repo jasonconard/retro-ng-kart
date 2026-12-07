@@ -23,6 +23,18 @@ its floating boxes as a hub type at their size; `fake_walls`: its fake walls
 (tools/circuit_specs.py, driven through in the race) as arches across its road, their
 legs on pads of ground at the road's level.
 
+A circuit drawn by its own script with no light baked into its map (`unlit`: Neon
+Harbour's tiles, tools/harbour_map.py, its centerline that script's `centerline`): its
+ground as it is. A circuit at the sea (`sea`): set at `base` px (its water, WATER_SURFACE
+under it, at the sea's level), its water kept up to its square's sides (none filled in:
+its open water joins the island's sea) and flagged the sea's; `deck`: its bridge over its
+own water, the water going on under it (the island's bridges' decks: both bits, the kart
+rolls on the deck, the engine draws the water under it), its spans as the island's
+`bridgedeck`, level, its ramps up to it on its relief's band; `headings`: its models
+turned the way their `rotation` says (map degrees: 0 east, 90 north) as hub types and
+variants; `boxes`: its buildings (boxes, by their facade's name) as hub types at their
+size, cut into pieces along their long side.
+
 An arena (`arena`: no track, its floor all drivable) keeps the island's roads through
 its square: its own relief cut down along them (a gate through its rim), their ribbons
 laid on it.
@@ -418,6 +430,55 @@ CIRCUITS = [
         # the island's glow map at night (night_glow)
         "night": 0.9,
     },
+    {
+        # Neon Harbour: its night port on the west coast just north of the bay, across
+        # the river's mouth from its container port (its former site, the end of the
+        # road from the south, where neon_harbour.py dresses it: the quay, the cranes,
+        # the ship and the yard unchanged), a quarter turned (its sea, the map's south,
+        # on the island's sea to the west; its canal, the map's east, along its south
+        # side; its start on its east side heading north, along its warehouses); a spur
+        # road from the road north of the river's bridge down the river's west bank to
+        # the stub off its roundabout's east side (island1_map.py, laid on its eased
+        # ground). Hand drawn (tools/harbour_map.py: its tiles, no light baked in), its
+        # relief kept, relative: its quays `base` px over the sea, its water (its sea,
+        # its canal, its basin and the channel under its bridge) at the sea's level,
+        # its bridge's deck 12 px up (its heightmap's), level, on ramps
+        "id": "harbour",
+        "x0": 1344, "y0": 8192, "turns": 1,
+        # (the circuit's HALF)
+        "road_half": 52,
+        "unlit": True,
+        "biome": "city",
+        "bare": True,
+        "sea": True,
+        "base": 5,
+        # Its bridge over the channel (map px, before it is turned): the water under it
+        # (x0, y0, x1, y1: the channel's banks, the bridge's painted sides), the road's
+        # axis across it (y), its spans (x from, to, how many: `bridgedeck`, its 60 px
+        # at 100 % stretched to fit, its rails at the road's half), its ramps up to the
+        # deck (px along the road) on the band of its relief (px either side of the axis)
+        "deck": {"water": (1042, 1190, 1200, 1312), "axis": 1250,
+                 "spans": (1016, 1226, 2), "ramp": 70, "band": 70},
+        # (its cranes, its ship, its bollards: Neon Harbour's own in the port, scale %,
+        # variant; their front, the hub model's +y, the way their rotation says)
+        "headings": {"gantry-crane": ("portcrane", 125, 1),
+                     "cargo-ship": ("portcrane", 115, 2),
+                     "bollard": ("portprop", 115, 8)},
+        # Its boxes by their facade: hub type, its variants (drawn in turn by their own
+        # random numbers), the model's extents (model units: x along the box's long
+        # side), the way it faces (`track`: its front toward the track; `along`: along
+        # the box; `away`: its back to the track), cut into pieces along the box's long
+        # side about as long as the model's ratio; a fixed scale % instead of extents
+        # (the lighthouse: the coast's own)
+        "boxes": {"container": ("portprop", (1, 4), (12.4, 10.4), "along"),
+                  "warehouse": ("portcrane", (4,), (42, 28), "track"),
+                  "office": ("portcrane", (4,), (42, 28), "track"),
+                  "lighthouse": ("lighthouse", None, 115, "away")},
+        # (its pink street lamps as the city's lampposts, at their sprites' height (28
+        # px); its floodlights as the port's masts, facing the track)
+        "sprites": {"lamp": ("lamppost", 67), "light": ("portprop", 120, 16)},
+        "facing": {"light"},
+    },
 ]
 
 #: The arch to nowhere's legs (`impossible` 2: model units off its middle, along its x)
@@ -439,15 +500,23 @@ def _centerline(spec):
     if spec.get("built"):
         from circuit_specs import SPECS, T
         loop = next(s for s in SPECS if s["id"] == spec["id"])["centerline"]
-        pts = np.array(loop + loop[:1], float) * T
-        out = []
-        for a, b in zip(pts[:-1], pts[1:]):
-            n = max(1, int(math.ceil(np.hypot(*(b - a)) / 3)))
-            out += [a + (b - a) * k / n for k in range(n)]
-        return np.array(out)
+        return _densify_loop(np.array(loop, float) * T)
     mod = _circuit_module(spec["id"])
+    if hasattr(mod, "centerline"):
+        # (its script's polyline, its straights' ends only: ~3 px apart)
+        return _densify_loop(np.array(mod.centerline(), float))
     xy, _ = mod.catmull(mod.control_points())
     return xy
+
+
+def _densify_loop(pts):
+    """A closed polyline's points ~3 px apart"""
+    pts = np.concatenate([pts, pts[:1]])
+    out = []
+    for a, b in zip(pts[:-1], pts[1:]):
+        n = max(1, int(math.ceil(np.hypot(*(b - a)) / 3)))
+        out += [a + (b - a) * k / n for k in range(n)]
+    return np.array(out)
 
 
 def track_px(spec):
@@ -611,7 +680,7 @@ def decal_image(spec, roads=()):
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
     image = np.array(Image.open(os.path.join(ASSETS, "img", "maps", cid + ".png"))
                      .convert("RGB")).astype(np.float64)
-    if spec.get("built"):
+    if spec.get("built") or spec.get("unlit"):
         # (no light baked into a built circuit's map: its textures as they are)
         shade = np.ones(image.shape[:2])
     else:
@@ -629,6 +698,10 @@ def decal_image(spec, roads=()):
     # (the light's average brightness kept: the hub's light is about as strong; a
     # night's map drawn as bright as its `night`)
     albedo *= spec.get("night") or float(np.mean(shade))
+    if "deck" in spec:
+        # (the water under its bridge: the island draws it, the bridge's spans over it)
+        x0, y0, x1, y1 = spec["deck"]["water"]
+        reserved[y0:y1, x0:x1] = True
     alpha = np.where(reserved, 0, 255).astype(np.float64)
     if spec.get("arena"):
         # (an arena's ground drawn up to its rim's crest, or to its yard's square:
@@ -763,6 +836,9 @@ def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None):
     attrs |= np.where(fin["road"], a_road, 0).astype(np.uint8)
     attrs |= np.where(fin["bridge"], a_bridge, 0).astype(np.uint8)
     attrs |= np.where(fin["lava"], a_lava, 0).astype(np.uint8)
+    if "deck" in fin:
+        # (the bridges' decks: the water's bit too, the water drawn under them)
+        attrs |= np.where(fin["deck"] & fin["bridge"], a_water, 0).astype(np.uint8)
     # (some circuits only, stamped late: the attributes changed in their squares
     # only, the bits set since elsewhere kept)
     fin["attrs"] = attrs if ids is None else np.where(mask, attrs, fin["attrs"])
@@ -840,11 +916,16 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None):
             pad |= np.hypot(cx - lx, cy - ly) < pad_r
         water &= ~pad
         h_rel = np.where(pad, np.maximum(h_rel, 0), h_rel)
+    deck = np.zeros(h_rel.shape, bool)
+    if "deck" in spec:
+        water, deck, h_rel = _deck(spec, cx, cy, water, rel, h_rel)
     # The square's border: water and lava filled in near its sides (no channel stopping
-    # at the side), the ground there at least the border's
+    # at the side; a circuit at the sea's: its water joins the island's), the ground
+    # there at least the border's
     edge = np.minimum.reduce([ii, jj, n - 1 - ii, n - 1 - jj])
     fill = edge < EDGE_FILL
-    water &= ~fill
+    if not spec.get("sea"):
+        water &= ~fill
     lava &= ~fill
     t = np.clip(1 - edge / EDGE_FILL, 0, 1)
     h_rel = np.where(fill, np.maximum(h_rel, h_rel * (1 - t)), h_rel)
@@ -866,7 +947,8 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None):
     ring[max(0, j0 - 2):j0 + n + 2, max(0, i0 - 2):i0 + n + 2] = True
     ring[j0:j0 + n, i0:i0 + n] = False
     land = ring & ~fin["water"] & ~fin["lava"]
-    base = float(np.median(fin["h"][land]))
+    # (a circuit at the sea: at its own height over the sea's)
+    base = float(spec["base"]) if "base" in spec else float(np.median(fin["h"][land]))
 
     h = base + h_rel
     if spec.get("tilt"):
@@ -915,9 +997,15 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None):
     fin["lava"][sl] = lava
     if not arena:
         fin["road"][sl] = road
-    fin["bridge"][sl] = False
+    fin["bridge"][sl] = deck
     fin["frozen"][sl] = False
-    fin["sea"][sl] = False
+    # (a circuit at the sea: its water the sea's)
+    fin["sea"][sl] = water if spec.get("sea") else False
+    if deck.any():
+        # (its bridge's deck: the island's bridges', the water drawn under it)
+        if "deck" not in fin:
+            fin["deck"] = np.zeros(fin["h"].shape, bool)
+        fin["deck"][sl] |= deck
 
     if arena:
         _rim(spec, fin, cell, size, base, h_rel, before)
@@ -999,6 +1087,41 @@ def _spill(spec, fin, i0, j0, n, biome, mask):
     spilt = (d > 0) & (d < reach * (0.35 + 0.65 * noise)) & ~fin["water"][win] & \
         ~fin["lava"][win] & ~fin["sea"][win] & ~mask[win]
     fin["biome"][win] = np.where(spilt, biome, fin["biome"][win])
+
+
+def _smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def deck_spans(spec):
+    """A circuit's bridge's spans (map px, before it is turned): their middles, their
+    length (px)"""
+    s0, s1, count = spec["deck"]["spans"]
+    length = (s1 - s0) / count
+    return [(s0 + length * (k + 0.5), spec["deck"]["axis"]) for k in range(count)], length
+
+
+def _deck(spec, cx, cy, water, rel, h_rel):
+    """A circuit's bridge over its own water (`deck`; cx, cy: the map's px under the
+    square's points): the water going on under it (its painted deck), its points there
+    the deck's (both bits: the island's bridges'), the deck level at its relief's
+    highest there from its spans' one end to the other, its ramps down to the circuit's 0
+    over `ramp` px beyond them, across its relief's band. Returns the water, the deck's
+    points and the relative heights"""
+    d = spec["deck"]
+    x0, y0, x1, y1 = d["water"]
+    rise = float(rel[y0:y1, x0:x1].max())
+    s0, s1, _ = d["spans"]
+    _, length = deck_spans(spec)
+    under = (cx >= x0) & (cx < x1) & (cy >= y0) & (cy < y1)
+    across = np.abs(cy - d["axis"])
+    # (the spans' half width, their rails, and a cell: bridges.py's DECK_WIDEN)
+    deck = under & (across <= length / 2 + 16)
+    water = (water | under) & ~deck
+    up = _smoothstep(s0 - d["ramp"], s0, cx) * (1 - _smoothstep(s1, s1 + d["ramp"], cx))
+    h_rel = np.where(across <= d["band"], rise * up, h_rel)
+    return water, deck, h_rel
 
 
 def _lake(spec, water, h_rel):
@@ -1173,6 +1296,62 @@ def _report(cid, base, i0, j0, n, props, water, lava, road):
                                        lava.sum(), road.sum()))
 
 
+def _heading(rot):
+    """The hub's rotation turning a model's front (+y) the way a map's rotation says (0
+    east, 90 north: the map's y down), before the circuit is turned (as facing)"""
+    a = math.radians(rot)
+    return math.degrees(math.atan2(-math.cos(a), math.sin(a))) % 360
+
+
+def _port_props(spec, meta, put, unit, props):
+    """A port's models turned their way (`headings`), its boxes as hub types at their
+    size (`boxes`), its bridge's spans (`deck`): appended to props through put"""
+    for m in meta.get("models", []):
+        if m["type"] in spec.get("headings", {}):
+            hub, pct, variant = spec["headings"][m["type"]]
+            put(hub, m["x"], m["y"], pct, _heading(m.get("rotation", 0)))
+            props[-1].append(variant)
+    if "boxes" in spec:
+        track = _centerline(spec)
+        pieces = np.random.default_rng(len(spec["id"]) * 989)
+        for b in meta.get("buildings", []):
+            kind = next((k for k in spec["boxes"] if b.get("facade", "").startswith(k)),
+                        None)
+            if kind is None:
+                continue
+            hub, variants, extent, face = spec["boxes"][kind]
+            along_x = b["sizeX"] >= b["sizeY"]
+            long_side, short = max(b["sizeX"], b["sizeY"]), min(b["sizeX"], b["sizeY"])
+            if isinstance(extent, tuple):
+                ex, ey = (v * HUB_PROP_SCALE for v in extent)
+                count = max(1, int(round(long_side / short / (ex / ey))))
+                pct = 100 * min(long_side / count / ex, short / ey)
+            else:
+                count, pct = 1, extent
+            for k in range(count):
+                t = (k + 0.5) / count - 0.5
+                x = b["x"] + (t * long_side if along_x else 0)
+                y = b["y"] + (0 if along_x else t * long_side)
+                near = track[np.argmin(np.hypot(track[:, 0] - x, track[:, 1] - y))]
+                if face == "along":
+                    rot = 0 if along_x else 90
+                else:
+                    sign = 1 if face == "track" else -1
+                    rot = math.degrees(math.atan2(-sign * (near[0] - x),
+                                                  -sign * (near[1] - y)))
+                    # (square with its box: its front on a long side, the nearer way)
+                    base = 0 if along_x else 90
+                    rot = base if math.cos(math.radians(rot - base)) >= 0 else base + 180
+                put(hub, x, y, pct, rot)
+                if variants:
+                    props[-1].append(int(variants[pieces.integers(len(variants))]))
+    if "deck" in spec:
+        # (its spans along the road: the model's y, bridges.py's way; 60 px at 100 %)
+        spans, length = deck_spans(spec)
+        for x, y in spans:
+            put("bridgedeck", x, y, 100 * length / 60, _heading(0))
+
+
 def _props(spec, meta, size, prop_types):
     """The circuit's props, turned and moved (their own size: the hub draws them
     bigger): [type, x, y, scale, rot]"""
@@ -1271,6 +1450,8 @@ def _props(spec, meta, size, prop_types):
             hub, variant, scale, _ = spec["fake_walls"]
             put(hub, x, y, scale, rot)
             props[-1].append(variant)
+    if "headings" in spec or "boxes" in spec or "deck" in spec:
+        _port_props(spec, meta, put, unit, props)
     rng = np.random.default_rng(len(cid) * 977)
     sprites = {**SPRITE_TYPES, **spec.get("sprites", {})}
     # (its track's points: for its lampposts and the sprites turned toward it)
