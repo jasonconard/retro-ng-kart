@@ -1,12 +1,16 @@
 import {
+  AlwaysDepth,
+  AlwaysStencilFunc,
   BufferAttribute,
   BufferGeometry,
   Color,
   DoubleSide,
+  EqualStencilFunc,
   Group,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
+  ReplaceStencilOp,
 } from "three";
 import { Racer } from "../models/racer";
 import { LowPolyBuilder } from "../world/lowpoly";
@@ -255,6 +259,10 @@ class Trapdoor implements Runner {
   private readonly root = new Group();
   private readonly doors: Group[] = [];
   private readonly pit: Mesh;
+  /** On a solid floor (TrapHost.solidFloor): its opening, marking the stencil */
+  private readonly lid: Mesh | null = null;
+  /** Its doors swing down (into its own pit) rather than up */
+  private readonly down: boolean;
   private readonly seamMaterial: MeshBasicMaterial;
   private wasOpen = false;
   private wasWarning = false;
@@ -266,12 +274,23 @@ class Trapdoor implements Runner {
     const { x, y, width, depth } = trap;
     const floor = fx.host.heightAt(x, y);
     this.root.position.set(x, -y, floor);
-    // The pit under it: black
-    this.pit = new Mesh(
-      new PlaneGeometry(width, depth),
-      new MeshBasicMaterial({ color: 0x07_05_05 })
-    );
-    this.pit.position.z = 0.12;
+    this.down = fx.host.solidFloor === true;
+    if (this.down) {
+      // The hub's island: no hole in its ground. Its opening marks the stencil where
+      // it is seen; its pit (walls and bottom, facing in) is drawn there over the ground
+      const { lid, pit } = solidFloorPit(width, depth, nextPitRef());
+      this.lid = lid;
+      this.pit = pit;
+      this.lid.visible = false;
+      this.root.add(this.lid);
+    } else {
+      // The pit under it: black
+      this.pit = new Mesh(
+        new PlaneGeometry(width, depth),
+        new MeshBasicMaterial({ color: 0x07_05_05 })
+      );
+      this.pit.position.z = 0.12;
+    }
     this.pit.visible = false;
     this.root.add(this.pit);
     // Two doors hinged on the long sides (along x), planks and iron bands
@@ -281,7 +300,11 @@ class Trapdoor implements Runner {
     for (const side of [-1, 1]) {
       const hinge = new Group();
       // (world y up: the map's top side is +depth/2)
-      hinge.position.set(0, side * (depth / 2), 0.35);
+      hinge.position.set(
+        0,
+        side * (depth / 2),
+        this.down ? PIT_LID - 0.5 : 0.35
+      );
       const leaf = depth / 2;
       const parts = [
         colorBox(width, leaf, 0.8, wood, 0, -side * (leaf / 2), 0),
@@ -305,14 +328,65 @@ class Trapdoor implements Runner {
           colorBox(1.2, leaf, 1, iron, band * width, -side * (leaf / 2), 0.1)
         );
       }
-      hinge.add(
+      const door = new Mesh(
+        merge(parts.map((part) => (part.index ? part.toNonIndexed() : part))),
+        new MeshBasicMaterial({ vertexColors: true })
+      );
+      // (in its pit: drawn after it, in front of its walls)
+      door.renderOrder = this.down ? PIT_ORDER + 1 : 0;
+      hinge.add(door);
+      this.doors.push(hinge);
+      this.root.add(hinge);
+    }
+    if (this.down) {
+      // Its frame: dark sills round the hatch, readable shut
+      const sill = new Color(STONE_DARK).multiplyScalar(0.55);
+      const w = PIT_SILL;
+      this.root.add(
         new Mesh(
-          merge(parts.map((part) => (part.index ? part.toNonIndexed() : part))),
+          merge(
+            [
+              colorBox(
+                width + 2 * w,
+                w,
+                PIT_CURB,
+                sill,
+                0,
+                (depth + w) / 2,
+                PIT_CURB / 2
+              ),
+              colorBox(
+                width + 2 * w,
+                w,
+                PIT_CURB,
+                sill,
+                0,
+                -(depth + w) / 2,
+                PIT_CURB / 2
+              ),
+              colorBox(
+                w,
+                depth,
+                PIT_CURB,
+                sill,
+                (width + w) / 2,
+                0,
+                PIT_CURB / 2
+              ),
+              colorBox(
+                w,
+                depth,
+                PIT_CURB,
+                sill,
+                -(width + w) / 2,
+                0,
+                PIT_CURB / 2
+              ),
+            ].map((part) => (part.index ? part.toNonIndexed() : part))
+          ),
           new MeshBasicMaterial({ vertexColors: true })
         )
       );
-      this.doors.push(hinge);
-      this.root.add(hinge);
     }
     // The seam: a red glow before it opens
     this.seamMaterial = glowMaterial(0);
@@ -370,9 +444,14 @@ class Trapdoor implements Runner {
     } else {
       this.seamMaterial.opacity = 0;
     }
-    this.doors[0].rotation.x = angle;
-    this.doors[1].rotation.x = -angle;
+    // (on a solid floor: down into its pit, hanging along its walls at most)
+    const turn = this.down ? -Math.min(angle, PIT_HANG) : angle;
+    this.doors[0].rotation.x = turn;
+    this.doors[1].rotation.x = -turn;
     this.pit.visible = state.open > 0;
+    if (this.lid) {
+      this.lid.visible = state.open > 0;
+    }
   }
 
   threat(o: Point2, d: Point2, v: number, t: number): number | null {
@@ -390,6 +469,145 @@ class Trapdoor implements Runner {
   dispose() {
     disposeTree(this.fx.scene, this.root);
   }
+}
+
+/** The pits' passes: their openings, then their insides (after the opaque world) */
+const PIT_ORDER = 30;
+/** A pit's depth under the floor (map px): deeper than a door's leaf */
+const PIT_DEPTH = 18;
+/** A door hangs down this far at most (rad): along its pit's wall */
+const PIT_HANG = 1.5;
+/** The sills round a hatch on a solid floor (map px) */
+const PIT_SILL = 1.6;
+/**
+ * Its opening this high over the floor (map px): over the ground as drawn (its decals
+ * a little nearer, chunks.ts), its walls up to it, its doors hinged just under it
+ */
+const PIT_LID = 2;
+/** The sills' height (map px): over its opening, hiding its edge */
+const PIT_CURB = 2.2;
+const PIT_TOP = new Color("#5a4232");
+const PIT_BOTTOM = new Color("#050404");
+let pitRefs = 0;
+
+/** A stencil value per pit (1..255): a pit never drawn in another one's opening */
+function nextPitRef(): number {
+  pitRefs = (pitRefs % 255) + 1;
+  return pitRefs;
+}
+
+/**
+ * A trapdoor's pit on a floor that can't open (the hub's island): its opening (`lid`,
+ * just over the floor, invisible) marks the stencil where it is seen (nothing nearer
+ * in front of it); then its inside (`pit`: four walls and a bottom facing in, dark
+ * down to black, their tops a little lighter: its edges seen in perspective) is drawn
+ * there whatever the ground's depth, writing its own (its doors, drawn after it, in
+ * front of its walls; the kart sinking in hidden by it)
+ */
+export function solidFloorPit(
+  width: number,
+  depth: number,
+  ref: number
+): { lid: Mesh; pit: Mesh } {
+  const lid = new Mesh(
+    new PlaneGeometry(width, depth).translate(0, 0, PIT_LID),
+    new MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilRef: ref,
+      stencilFunc: AlwaysStencilFunc,
+      stencilZPass: ReplaceStencilOp,
+    })
+  );
+  lid.renderOrder = PIT_ORDER - 1;
+  const w = width / 2;
+  const d = depth / 2;
+  const z = -PIT_DEPTH;
+  const top = PIT_LID;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  // (a quad, its front facing into the pit: the bottom's corners counter-clockwise
+  // seen from above, a wall's clockwise seen from the middle; `top`: its corners at
+  // the floor)
+  const quad = (q: number[][], top: boolean[]) => {
+    const wall = top.some(Boolean);
+    for (const k of wall ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
+      positions.push(...q[k]);
+      const c = top[k] ? PIT_TOP : PIT_BOTTOM;
+      colors.push(c.r, c.g, c.b);
+    }
+  };
+  const rim = [true, false, false, true];
+  // (its bottom, then its walls at x = -w, x = w, y = -d, y = d)
+  quad(
+    [
+      [-w, -d, z],
+      [w, -d, z],
+      [w, d, z],
+      [-w, d, z],
+    ],
+    [false, false, false, false]
+  );
+  quad(
+    [
+      [-w, d, top],
+      [-w, d, z],
+      [-w, -d, z],
+      [-w, -d, top],
+    ],
+    rim
+  );
+  quad(
+    [
+      [w, -d, top],
+      [w, -d, z],
+      [w, d, z],
+      [w, d, top],
+    ],
+    rim
+  );
+  quad(
+    [
+      [-w, -d, top],
+      [-w, -d, z],
+      [w, -d, z],
+      [w, -d, top],
+    ],
+    rim
+  );
+  quad(
+    [
+      [w, d, top],
+      [w, d, z],
+      [-w, d, z],
+      [-w, d, top],
+    ],
+    rim
+  );
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(positions), 3)
+  );
+  geometry.setAttribute(
+    "color",
+    new BufferAttribute(new Float32Array(colors), 3)
+  );
+  const pit = new Mesh(
+    geometry,
+    new MeshBasicMaterial({
+      vertexColors: true,
+      // (whatever is there: its own depths written, its doors drawn against them)
+      depthFunc: AlwaysDepth,
+      stencilWrite: true,
+      stencilWriteMask: 0,
+      stencilRef: ref,
+      stencilFunc: EqualStencilFunc,
+    })
+  );
+  pit.renderOrder = PIT_ORDER;
+  return { lid, pit };
 }
 
 // ---- Shuriken launcher ----

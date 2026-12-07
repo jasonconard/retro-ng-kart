@@ -32,6 +32,7 @@ Sizes: the map's models' px (frost.ts), the hub's model units being 1.5 px at sc
 (HUB_PROP_SCALE): hub-props.ts builds these in px / 1.5. No random numbers.
 """
 
+import json
 import math
 import os
 import sys
@@ -39,6 +40,13 @@ import sys
 import numpy as np
 
 from footings import facet_heights
+
+#: The track's kinds at the tunnels' foot (the cliff out of the rock tunnel, the
+#: valley's floor into the gallery): their cuttings' last stretch levelled
+#: (flatten_turns) in front of the portals, more than PORTAL_FRONT px out of their face
+#: (behind it, beside the vault: the rock kept)
+FOOT_KINDS = ("cliff", "bottom")
+PORTAL_FRONT = 8
 
 #: The map's models laid here (circuits.py skips them)
 RUN_TYPES = {"frost-tunnel", "frost-arch", "frost-net", "frost-lift", "banner",
@@ -114,18 +122,27 @@ _RACE = {}
 
 def flatten_turns(cx, cy, h_rel, water):
     """The snow beside the turns at the tunnels' foot (the race's turn_zone: the cliff
-    hairpin's inner side, the valley's bottom bending into the gallery) as the race
-    has it but without its walls (the hub has none in its ground): flat at the road's
-    height within TURN_FLAT px of its curb (no jitter of the low-poly ground: no bump
-    driven over nor hiding the turn, no hollow), then rising TURN_BANK per px (a steep
-    bank) up to the mountain's ground, never under the road; the tunnels' cuttings,
-    the cliff's drop and the water as they are. `cx`, `cy`: the race's pixel under
-    each point; returns the relative heights"""
+    hairpin's inner side, the valley's bottom bending into the gallery; and the whole
+    valley's floor) as the race has it but without its walls (the hub has none in its
+    ground): flat at the road's height within TURN_FLAT px of its curb (no jitter of
+    the low-poly ground: no bump driven over nor hiding the turn, no hollow), then
+    rising TURN_BANK per px (a steep bank) up to the mountain's ground, never under the
+    road; the tunnels' cuttings as they are but in front of their lower portals
+    (FOOT_KINDS, PORTAL_FRONT), the cliff's drop and the water as they are. `cx`, `cy`:
+    the race's pixel under each point; returns the relative heights"""
     mod, t = _race()
     d, edge, road_h = t["d"][cy, cx], t["edge"][cy, cx], t["road_h"][cy, cx]
     turn = mod.turn_zone(t["track"], t["kind"], t["position"], t["side"])[cy, cx]
+    # (the whole valley's floor too, both sides: no mound of snow beside it)
+    foot = np.isin(t["kind"], FOOT_KINDS)[cy, cx]
+    turn |= foot & (t["kind"][cy, cx] == "bottom")
     weight = np.clip(mod.smooth(t["track"]["tunnel"], 21) * 2, 0, 1)[t["idx"]][cy, cx]
     cut = (weight > 0) & (d < edge + 140)
+    # (the tunnels' cuttings out past their lower portals: the race's rock walls fading
+    # out along the road, mounds of snow on the island beside the way out of the rock
+    # tunnel and into the gallery; levelled too in front of the portals, the rock
+    # behind their faces kept)
+    cut &= ~(foot & _in_front(cx, cy))
     zone = turn & (d > edge) & ~cut & ~t["drop"][cy, cx] & ~t["water"][cy, cx] & ~water
     bank = road_h + np.clip(d - edge - mod.TURN_FLAT, 0, None) * mod.TURN_BANK
     level = np.maximum(np.minimum(t["ground"][cy, cx], bank), road_h)
@@ -134,6 +151,22 @@ def flatten_turns(cx, cy, h_rel, water):
               zone.sum(), (zone & (d < edge + mod.TURN_FLAT)).sum(), mod.TURN_FLAT,
               float(np.abs(level - h_rel)[zone].max()) if zone.any() else 0))
     return np.where(zone, level, h_rel)
+
+
+def _in_front(cx, cy):
+    """The race's pixels (cx, cy) in front of one of its tunnels' portals: more than
+    PORTAL_FRONT px out of its face, along the tunnel's axis there"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src",
+                        "assets", "json", "maps", "frost-peak.json")
+    out = np.zeros(np.shape(cx), bool)
+    for m in json.load(open(path))["models"]:
+        if m["type"] != "frost-tunnel":
+            continue
+        pts = np.asarray(m["points"], np.float64)
+        for end, inner in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+            u = (end - inner) / np.hypot(*(end - inner))
+            out |= (cx - end[0]) * u[0] + (cy - end[1]) * u[1] > PORTAL_FRONT
+    return out
 
 
 def _facing(dx, dy):

@@ -169,6 +169,12 @@ def relief(spec, size, cx, cy, ii, jj, h_rel, water, road, spur, cell):
         t["d"][cy, cx] < t["edge"][cy, cx] + CHUTE_DECK)
     kept |= deck
     h_rel = np.where(deck, t["road_h"][cy, cx], h_rel)
+    # (its road, galleries and stairs: every point of a facet over its road on the
+    # road's own surface, past its curb under the walls: the floor flat across, sloping
+    # only along the way; no facet tilted up into a wall or down to a terrace)
+    floor = ndimage.maximum_filter(t["d"] < t["edge"], size=2 * cell - 1)[cy, cx]
+    kept |= floor
+    h_rel = np.where(floor, t["road_h"][cy, cx], h_rel)
     # (the race's ground off its road and walls: the court, the land past the moat)
     terrace = t["castle"][cy, cx].astype(np.float64)
     for level, edge in zip(mod.LEVELS, mod.HALVES):

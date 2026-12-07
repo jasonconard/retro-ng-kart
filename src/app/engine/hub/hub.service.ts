@@ -780,6 +780,8 @@ export class HubService {
       alpha: false,
       antialias: false,
       powerPreference: "high-performance",
+      // (a stencil: the trapdoors' pits drawn through their openings, castle-traps.ts)
+      stencil: true,
     });
     renderer.outputColorSpace = LinearSRGBColorSpace;
     renderer.autoClear = false;
@@ -1308,6 +1310,7 @@ export class HubService {
       hopHeight: (racer, now) => this.racerService.getJumpHeight(racer, now),
       active: () => true,
       fall: (racer, now) => this.fallThrough(racer, now),
+      solidFloor: true,
       sound: (kind, volume) => {
         if (!this.silent) {
           this.audio.synth((ctx, out) => playTrapSound(ctx, out, kind, volume));
