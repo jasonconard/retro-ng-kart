@@ -1067,9 +1067,16 @@ Today (base px, props, the export's summary):
   valley's bottom bending into the gallery) flat at the road's height within
   TURN_FLAT (40) px of its curb, without the race's low-poly jitter, then rising
   TURN_BANK (1.3) px per px up to the mountain's ground, never under the road; the
-  tunnels' cuttings, the cliff's drop and the water as they are (364 points, 129 of
-  them within 40 px: no bump left beside the road there, the rest of the square
-  within 0.1 px). `run`
+  cliff's drop and the water as they are. The same over the whole valley's floor
+  (`FOOT_KINDS`: `bottom`, both sides) and over the tunnels' cuttings' last stretch at
+  their lower portals (the race's rock walls fading out along the road: snow mounds on
+  the island right beside the way out of the rock tunnel and into the gallery, up to
+  30 px over the road at x 15 904-15 936, y 6 512-6 544 and x 16 064-16 096,
+  y 6 480-6 512), but only in front of a portal, more than PORTAL_FRONT (8) px out of
+  its face (`_in_front`, from the map's `frost-tunnel` points: the rock behind it and
+  beside the vault kept); the cuttings at their upper portals (col, kicker) as the race
+  has them (413 points, 150 of them within 40 px: no point of the valley within 60 px
+  of the curb over that profile, the rest of the square within 0.1 px). `run`
   (`frost_run.py`, after its props, on its relief as laid): its two tunnels (the
   gallery along its west side x ≈ 15 997, y 5 644–6 487, and the rock tunnel in the
   south, (16 255, 6 401)–(16 486, 6 502)) as `frostvault` 1 vault sections every 24 px (36 px long, ceiling 26 px, a
@@ -1104,7 +1111,14 @@ Today (base px, props, the export's summary):
   step): the court at 130 px, its floors terraces on the island's points (a point on
   floor f when its Chebyshev distance to the keep is within HALVES[f] + 8: each step
   between two rows of points) at 162 / 198 / 234 / 270 px; its structures (galleries,
-  stairs, the chute, the road's edges) keep the race's heights, the chute's deck at
+  stairs, the chute, the road's edges) keep the race's heights; every point of a facet
+  over its road (within 15 px, a Chebyshev square, of a road pixel: under the
+  galleries' walls too) on the road's own surface (`road_h`, not the heightmap's
+  ground: before, the facets along a covered floor's edges tilted up into the race's
+  walls, up to 12 px, and the stairs' turns dipped up to 9 px; now the road within
+  0.5 px of the race but on 0.9 % of its pixels (2.4 % of the covered floors), up to 4.2 px at the stairs' turns
+  (a twisted ramp the 16 px facets can't follow) and the kicker; rms 0.15 px, 0.36
+  before), the chute's deck at
   the road's height out to CHUTE_DECK (16) px past its curb (its rails on a flat
   facet; before, the points just past its curb were the terraces' and its edges
   dipped up to 8 px); its moat the island's
@@ -1241,7 +1255,14 @@ alien ship's lasers and the robot factory's belts are indoors, not laid).
 
 In the engine (`hub-features.ts`), the races' code runs them (`Traps`, `Belts`,
 `beltPush`) through the hub's `TrapHost` (the island's heights and walls, `spinKart`
-the races' spin-out, a trapdoor's fall putting the kart back past it). A circuit's group
+the races' spin-out, a trapdoor's fall putting the kart back past it). The island's
+ground has no hole (`TrapHost.solidFloor`): a trapdoor there draws its own pit
+(`solidFloorPit`, castle-traps.ts): while open, its opening (2 px over the floor,
+over the ground's decals) marks the stencil (the hub's renderer has one) where it is
+seen, then its inside (4 walls and a bottom facing in, 18 px deep, brown at the rim
+down to black) is drawn there over the ground, its depths written; its doors swing
+down into it and hang along its walls; the kart falling in sinks into it; shut, dark
+sills round the hatch frame it. The races' trapdoors as they were. A circuit's group
 is built only within the profile's `featureRange` of its square (600 px phone, 750
 tablet, 900 desktop and ultra) once its regions are loaded, freed 250 px further
 (`FEATURE_HYSTERESIS`); each has its own clock from 0, ticking with the hub's physics
