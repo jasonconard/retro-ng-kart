@@ -663,8 +663,13 @@ site is dressed and before the footings (no random numbers):
 The dressed sites are not listed by hand: the export takes each dressed site's position
 through `site_dressed(fin, id)` (island1_map.py), which records it in
 `fin["dressed_sites"]` (`soft_steps.dressed_site`; a site dressed twice fails), so a
-new dressing module is kept by default. Those with no relief of their own say so
-(`kept=False`: Toit Néon, Station orbitale, Visite Urbaine, rounded like the rest);
+new dressing module is kept by default. Toit Néon and Visite Urbaine have no relief
+of their own but are kept (the city's flat lots: nothing to round off there, 37
+points of the city's east edge, 5 px at most, stay as laid); Station orbitale is
+`kept=False`, rounded like the rest (within SITE_KEEP of it lie the desert's dunes:
+kept, their crests and feet came back angular, up to 18 px, a faceted dune right in
+front of the launch pad; its pieces stand on their footings either way); the gala,
+recorded kept, is dressed after the rounding, so its ground is the rounded one;
 the alien ship's crater is recorded where it is laid (`place_crash`). The rounding
 fails if it moved a point within SITE_KEEP of a kept site, and prints the sites kept
 and rounded. The woods' variety (woodland.py) keeps DRESSED_KEEP round the sites
@@ -1286,8 +1291,8 @@ is on the meadow road south-east of Circuit Tina, its building the palace (`gala
 `race_buildings.py`: (8 962, 15 245), rot 147, its front toward the road).
 `dress_gala_gardens` lays a French formal garden round it (an original design),
 everything placed in the palace's frame (u along its front, v toward the road). The
-export calls it with the dressed sites' (`site_dressed(fin, "gala", kept=False)`: no
-relief of its own) but last, after the streams and before `clear_arches`: the streams'
+export calls it with the dressed sites' (`site_dressed(fin, "gala")`: no relief of
+its own, the steps already rounded off there) but last, after the streams and before `clear_arches`: the streams'
 search for their sources runs over the whole island round every made prop and its
 shuffled candidates, so laid any earlier, its props moved every stream (and the props
 and ground round them) far away. Its own random numbers (SEED + 2056); every other
