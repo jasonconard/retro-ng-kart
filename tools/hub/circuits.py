@@ -6,13 +6,15 @@ island's ground blended into it around its square, and its road as a wide ribbon
 
 A circuit built by tools/build_circuits.py (`built`: its spec in tools/circuit_specs.py)
 has no module of its own: its centerline is the spec's straight segments, its map has
-no relief (no heightmap: flat) and no light baked in. A flat circuit on a slope
+no light baked in and no relief (flat) but its void's (Valhalla's heightmap: the void
+under its track, its water here). A flat circuit on a slope
 (`tilt`) is laid on the plane fitted to the island's ground round its square (a gentle
 incline instead of a cut and a fill); `keep_roads`: the island's roads near its square
 keep their ground where it is eased into the island's (fin["roads_kept"]); `spill`: its
 biome spilt round its square, a noisy edge; `swept`: no weather's cover (snow) on its
 ground (its decal's `swept`); `sprites`:
-its own sprites' hub types (as SPRITE_TYPES, for this circuit only).
+its own sprites' hub types (as SPRITE_TYPES, for this circuit only); `lake`: its
+water (a void's) rounded and made uneven into a lake, its ground left round it.
 
 An arena (`arena`: no track, its floor all drivable) keeps the island's roads through
 its square: its own relief cut down along them (a gate through its rim), their ribbons
@@ -271,6 +273,33 @@ CIRCUITS = [
         # (in its walled courts: a pagoda in the widest, cherry trees in the others at
         # least `court` px across)
         "courts": {"court": 128, "pagoda": 256},
+    },
+    {
+        # Valhalla: its track of rune slabs in the taiga's valley south-west of the hall
+        # of the fallen (its former site, the corner of the roads from Dédale Ninja and
+        # from the Forêt Potage, where valhalla_hall.py dresses it: the hall up the
+        # slope north of the corner, the longship between the corner and the square),
+        # a quarter turned (its spectral forest east, toward the road; its void west,
+        # down the valley; its start at its north-east corner, heading south); a spur
+        # road from the road down to the Forêt Potage west to the track's corner, just
+        # before its start (island1_map.py). Its relief laid with it (its heightmap:
+        # the void 4 px under the slabs, the karts fall into it), set on the valley's
+        # median: its void the island's water (its colours blue: a lake, a kart falling
+        # in fished out as in the race), its slabs a causeway across it
+        "id": "valhalla",
+        "x0": 9984, "y0": 4160, "turns": 1,
+        # (the circuit's half and its edge's 4 px)
+        "road_half": 50,
+        "built": True,
+        "biome": "taiga",
+        # (its spectral trees as the hall's (nordprop 32), its runestone lamps as its
+        # runestones (nordprop 1): at its sprites' size, 24 and 14 px)
+        "sprites": {"tree": ("nordprop", 65, 32), "lamp": ("nordprop", 78, 1)},
+        # (its void's water a lake: its region's straight sides rounded over 4 cells,
+        # made uneven by a noise of 0.7, the void's ground left round it)
+        "lake": (4, 0.7),
+        # (its slabs seen when it snows on the taiga: no cover of snow on its ground)
+        "swept": True,
     },
 ]
 
@@ -621,6 +650,8 @@ def _stamp(spec, fin, cell, names, prop_types, mask):
         lab, k = ndimage.label(m)
         sizes = np.bincount(lab.ravel())
         m &= (sizes >= 4)[lab] & (lab > 0)
+    if "lake" in spec:
+        water, h_rel = _lake(spec, water, h_rel)
 
     # The island's ground around the square: its median there is the circuit's 0
     ring = np.zeros((H, W), bool)
@@ -752,6 +783,27 @@ def _spill(spec, fin, i0, j0, n, biome, mask):
     spilt = (d > 0) & (d < reach * (0.35 + 0.65 * noise)) & ~fin["water"][win] & \
         ~fin["lava"][win] & ~fin["sea"][win] & ~mask[win]
     fin["biome"][win] = np.where(spilt, biome, fin["biome"][win])
+
+
+def _lake(spec, water, h_rel):
+    """A void's water as a lake (`lake`: its outline's rounding and its noise, cells):
+    the void's straight sides (its region's rectangle, the square's filled border)
+    rounded and made uneven, never grown (its own random numbers, a smooth noise); the
+    void's ground left out of it eased up to the circuit's 0 away from the water
+    (no step along the region's side). Returns the water and the relative heights"""
+    sigma, wobble = spec["lake"]
+    rng = np.random.default_rng(len(spec["id"]) * 977 + 2)
+    n = water.shape[0]
+    g = rng.uniform(-1, 1, (n // SPILL_FEATURE + 3, n // SPILL_FEATURE + 3))
+    noise = ndimage.zoom(g, SPILL_FEATURE, order=3)[:n, :n]
+    soft = ndimage.gaussian_filter(water.astype(np.float64), sigma)
+    lake = water & (soft + wobble * noise > 0.5)
+    lab, _ = ndimage.label(lake)
+    sizes = np.bincount(lab.ravel())
+    lake &= (sizes >= 4)[lab] & (lab > 0)
+    d = ndimage.distance_transform_edt(~lake)
+    h_rel = np.where(lake, h_rel, h_rel * np.clip(1 - (d - 1) / 3, 0, 1))
+    return lake, h_rel
 
 
 def _rim(spec, fin, cell, size, base, h_rel, before):

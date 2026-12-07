@@ -892,7 +892,8 @@ see it: x 10 080, y 8 150 px, looking north-west (rotation 235): the pot ahead, 
 garden to the south-west.
 ## Valhalla's hall of the fallen (`valhalla_hall.py`)
 
-Valhalla is an outdoor race not laid into the island; its site (11 756, 3 482, on the
+Valhalla's track is now laid into the island south-west of here (`circuits.py`, see
+"Circuits laid into the island"); its former site (11 756, 3 482, on the
 taiga's edge) is the corner where the road from Dédale Ninja ends and the road down to
 the Forêt Potage starts. `dress_valhalla` dresses it in the spirit of its map (grey
 slabs carved with glowing blue runes, spectral trees glowing pale blue, runestones for
@@ -1642,7 +1643,7 @@ site seen in the game from its road (the arch, the dressing).
 | soup-forest (Forêt Potage) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its soup kitchen (`soup_forest.py`, still at the crossroads), spur road from Valhalla's road | OK (arch on its start line, the pot at the square's south-east corner) |
 | dojo-arena (Dojo Sakura) | outdoor arena | yes | laid (`circuits.py`), spur road to its gate | OK (arch now along its spur road, fixed) |
 | ninja-maze (Dédale Ninja) | outdoor (castle corridors in the open) | no | laid (`circuits.py`, `built`: flat, a terrace; its walls as `dojowall` 1 sections) south of its hidden village (`ninja_village.py`, still at the crossroads, its small maze gone), spur road from the crossroads to a gate in its north wall | OK (arch on its start line, its north-east corner) |
-| valhalla (Valhalla) | outdoor (spectral forest, void) | yes | dressed (`valhalla_hall.py`: the hall, rune stones) | OK; not laid (its void, its relief) |
+| valhalla (Valhalla) | outdoor (spectral forest, void) | yes | laid (`circuits.py`, `built` with its heightmap: its void a lake, `lake`) south-west of its hall (`valhalla_hall.py`, still at the roads' corner), spur road from the road down to the Forêt Potage | OK (arch on its start line, its north-east corner) |
 | frost-peak (Frost Peak) | outdoor | no | laid (`circuits.py`, `built`, `tilt`: on the slope's plane) on the slope south of the pass, its station still dressed on the pass (`frost_pass.py`), spur road from the road up to the pass | OK (arch on its start line, rot 270°; the observatory seen up on the left) |
 | ice-arena (Patinoire Glacier) | outdoor arena | yes | laid, spur road from the north | OK (its arch was edge-on to its spur road: fixed) |
 | volcano-jungle (Jungle Volcanique) | outdoor | yes | laid (the volcano, its lava, its road) | OK |
@@ -1669,9 +1670,9 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do: the outdoor circuits with relief not laid yet (the decals' atlas has
-room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Valhalla, Lava Works, Route
-des illusions, Toit Néon, Retro City (the flat ones, Forêt Potage, Circuit Tina, Frost
-Peak and Dédale Ninja, and the gala's gardens are done).
+room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Lava Works, Route des
+illusions, Toit Néon, Retro City (the flat ones, Forêt Potage, Circuit Tina, Frost Peak
+and Dédale Ninja, Valhalla with its void, and the gala's gardens are done).
 
 ## Small things on the ground (`ground_details.py`)
 
@@ -2236,6 +2237,38 @@ the bridges nor the trails).
   other sites unchanged (the trails' indices shifted by the spur road). In the game:
   the spur road down from the village, the gate, the whole loop driven; the walls stop
   the kart.
+- Valhalla (`valhalla`, a track with relief, `built`): x0 9984, y0 4160, 1 turn, biome
+  taiga, road half 50 (its half 46 and its edge 4). In the taiga's valley south-west of
+  its hall (`VALHALLA_CORNER` (0.41, 0.17), the roads' corner, in `FORMER_SITES` and
+  `KEPT_PLACES`: the hall, the longship, the plateau, the mountain's hamlets and the
+  roads stay as they were round it; the two roads ending there now name the corner,
+  the same point). Its relief laid with it: its heightmap (heightScale 4) puts its void
+  (the map's lower half, the sky under the slabs) 4 px under its slabs; the void's
+  colours are blue, so the island's water (a kart falling in is fished out, as the
+  race respawns it), the slabs a causeway across it, set on the ring's median, 85 px,
+  eased over 20 cells (no `tilt`: the water stays flat). `lake` (4, 0.7): the void's water rounded and made uneven by a noise (its own
+  random numbers), never grown, its left-out ground eased up to the slabs' level within
+  3 cells of it (no step along the region's straight side); 932 water points west of
+  the track (its forest half east, toward the road). `swept`: the slabs seen when it
+  snows. Its sprites: its 40 trees as the hall's spectral trees (`nordprop` 32, 65 %),
+  its 18 runestone lamps as its runestones (`nordprop` 1, 78 %). Start (11 078, 4 400)
+  px at its north-east corner, heading south; spur road `[VALHALLA_ROAD, VALHALLA_BEND,
+  VALHALLA_TRACK]` (last in ROADS) from the road down to the Forêt Potage (11 694,
+  4 320) west to the track's corner, ~50 px before the start: 650 px long, under the
+  signposts' PAST (700), so the far posts keep their arrow to Valhalla (with the spur
+  840 px long they dropped it, one post going). Placed first 320 px further north: the
+  ring's ease then ran into the longship's yard terrace and its footing, a 25 px wall
+  (up to 95 %); here the new slopes stay under 38 % (a few cells along the spur).
+  `landmarks_hills.py` now draws at the candidates' places (`local_rng` /
+  `local_uniform`: the crests' jitter, the towers' scale, the temple's score and its
+  cherry trees): the square's ease removed a crest candidate near it and shifted every
+  later draw (the three watchtowers' scales, the temple's trees). That alone changes
+  the towers' scales and the temple's 10 trees (same places). Compared with the island
+  with that change only (`check_locality.compare`, squares (624, 260, 81), (690, 266,
+  20), (712, 266, 20), margin 29 cells: the ease's 20 cells diagonally): no water nor
+  ground point and no tree differs outside; only three signposts' arrows to Valhalla
+  (their distance, one post's order). In the game: the arch on the start line, the
+  spur road, the slabs, the spectral trees and the lake.
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,

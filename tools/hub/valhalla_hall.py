@@ -1,6 +1,6 @@
 """
-Valhalla (« Forêt spectrale · Vide », an outdoor race not laid into the island: no
-relief of its own to stamp) dressed at its site so it reads as its map on arriving (src/assets/json/maps/
+Valhalla (« Forêt spectrale · Vide », its track now laid into the island south-west of
+here, circuits.py) dressed at its former site so it reads as its map on arriving (src/assets/json/maps/
 valhalla.json: grey slabs carved with glowing blue runes, spectral trees glowing pale
 blue, runestones for lamps): a hall of the fallen on the taiga's edge, where the road
 from Dédale Ninja meets the road down to the Forêt Potage, the mountain rising behind.

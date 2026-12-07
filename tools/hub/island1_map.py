@@ -204,7 +204,7 @@ SITES = [
     ("soup-forest", "Forêt Potage", None, None),
     ("dojo-arena", "Dojo Sakura", None, None),
     ("ninja-maze", "Dédale Ninja", None, None),
-    ("valhalla", "Valhalla", 0.41, 0.17),
+    ("valhalla", "Valhalla", None, None),
     # (on their circuit's start: the circuit is laid into the island, circuits.py)
     ("frost-peak", "Frost Peak", None, None),
     ("ice-arena", "Patinoire Glacier", None, None),
@@ -283,6 +283,15 @@ NINJA_JUNCTION = (0.21, 0.18)
 NINJA_ROAD = (5985 / (W * CELL), 3637 / (H * CELL))
 NINJA_STREET = (6287 / (W * CELL), 4030 / (H * CELL))
 NINJA_GATE = (6287 / (W * CELL), 4352 / (H * CELL))
+# The corner of the roads from Dédale Ninja and from the Forêt Potage (Valhalla's site
+# before its track was laid into the island south-west of it: its hall of the fallen
+# still dressed there, valhalla_hall.py); its spur road from the road down to the Forêt
+# Potage (a point on it, map px) west, past the longship's yard, to the track's
+# north-east corner, just before its start (map px: on the track, short of its corner)
+VALHALLA_CORNER = (0.41, 0.17)
+VALHALLA_ROAD = (11694 / (W * CELL), 4320 / (H * CELL))
+VALHALLA_BEND = (11380 / (W * CELL), 4330 / (H * CELL))
+VALHALLA_TRACK = (11085 / (W * CELL), 4350 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
@@ -290,12 +299,12 @@ NINJA_GATE = (6287 / (W * CELL), 4352 / (H * CELL))
 # piece after it, all over the desert), the trails too
 FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
                 "tina": TINA_JUNCTION, "frost-peak": FROST_PASS,
-                "ninja-maze": NINJA_JUNCTION}
+                "ninja-maze": NINJA_JUNCTION, "valhalla": VALHALLA_CORNER}
 # The sites moved onto their circuit whose former place is still the site for the
 # plateaus, the mountain's hamlets and refuges, the coast's and desert's sites, the
 # parapets and the half tunnels (in its turn among the sites: they all stay as they
 # were round it); no plateau at their start (a tilted circuit's own slope there)
-KEPT_PLACES = ("frost-peak",)
+KEPT_PLACES = ("frost-peak", "valhalla")
 #: Cells either side of a road kept where a circuit's ring is eased (`keep_roads`)
 KEPT_BANKS = 3
 
@@ -317,9 +326,9 @@ ROADS = [
     ["city", "rooftop-arena", (0.17, 0.45), (0.17, 0.36), DOJO_JUNCTION],
     ["city", "urban-tour", (0.19, 0.72), "robot-factory"],
     [TINA_JUNCTION, (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
-    [DOJO_JUNCTION, NINJA_JUNCTION, (0.30, 0.14), "valhalla"],
+    [DOJO_JUNCTION, NINJA_JUNCTION, (0.30, 0.14), VALHALLA_CORNER],
     # North: the forest, the mountain
-    ["village", (0.40, 0.48), SOUP_JUNCTION, (0.40, 0.28), "valhalla"],
+    ["village", (0.40, 0.48), SOUP_JUNCTION, (0.40, 0.28), VALHALLA_CORNER],
     [SOUP_JUNCTION, (0.45, 0.33), (0.52, 0.30), FROST_PASS, (0.62, 0.25),
      ICE_JUNCTION],
     # East: the jungle and the volcano
@@ -356,6 +365,8 @@ ROADS += [
     [FROST_ROAD, FROST_BEND, FROST_TRACK],
     # (to Dédale Ninja's gate, through its village; last, as Cratère's)
     [NINJA_ROAD, NINJA_STREET, NINJA_GATE],
+    # (to Valhalla's track, just before its start; last, as Cratère's)
+    [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK],
 ]
 
 # ---------------------------------------------------------------------------
