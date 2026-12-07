@@ -66,6 +66,15 @@
     />
   }
 
+  @if (showSpeedometer()) {
+    <app-speedometer
+      class="speedometer"
+      [class.beside-buttons]="isTouchScreen && !buttonsLeft()"
+      [style.--touch-scale]="buttonScale()"
+      [kart]="kart"
+    />
+  }
+
   @if (mapOpen()) {
     <app-hub-map (closed)="toggleMap(false)" (click)="toggleMap(false)" />
   }

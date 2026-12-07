@@ -148,6 +148,25 @@
   bottom: 16px;
 }
 
+// The speedometer: bottom right; on a touch screen, left of the buttons (their size)
+.speedometer {
+  --speedometer-size: 144px;
+
+  position: absolute;
+  z-index: 20;
+  right: 16px;
+  bottom: 16px;
+
+  &.beside-buttons {
+    right: calc(28px + 160px * var(--touch-scale, 1));
+  }
+
+  // (a phone in landscape: smaller)
+  @media (max-height: 500px) {
+    --speedometer-size: 96px;
+  }
+}
+
 // The nearby site's name: one slim line just under the HUD's row, high in the sky, so
 // the site's landmarks (Valhalla's hall, the harbour's cranes) stay in view under it
 .site {

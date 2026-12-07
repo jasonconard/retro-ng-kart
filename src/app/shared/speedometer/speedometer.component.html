@@ -1,0 +1,31 @@
+<div class="dial" #dial>
+  <img
+    class="face"
+    src="assets/img/hud/speedometer-dial.png"
+    alt=""
+    width="96"
+    height="96"
+  />
+  <svg viewBox="0 0 144 144" aria-hidden="true">
+    <path class="ticks" [attr.d]="scale().ticks" />
+    <path class="red-zone" [attr.d]="scale().redZone" />
+    <path class="red-ticks" [attr.d]="scale().redTicks" />
+    <path
+      #arc
+      class="speed-arc"
+      pathLength="100"
+      stroke-dasharray="0 100"
+      [attr.d]="sweep"
+    />
+    <g #needle class="needle">
+      <path d="M72 22 L76 72 L72 82 L68 72 Z" />
+    </g>
+    <circle class="hub" cx="72" cy="72" r="6" />
+    <text #value class="value" x="72" y="103">0</text>
+    <text #unit class="unit" x="72" y="113">KM/H</text>
+    @if (scale().cc) {
+      <rect class="cc-chip" x="46" y="116" width="52" height="17" rx="8.5" />
+      <text class="cc" x="72" y="128.5">{{ scale().cc }}</text>
+    }
+  </svg>
+</div>

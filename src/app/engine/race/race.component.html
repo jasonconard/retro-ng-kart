@@ -6,6 +6,7 @@
   class="game-content"
   [class.hidden]="isLoading()"
   [class.touch]="isTouchScreen"
+  [class.speedometer]="showSpeedometer()"
 >
   @if (race(); as race) {
     @if (race.rules.battle; as battle) {
@@ -173,6 +174,14 @@
         </div>
       }
     </div>
+    @if (showSpeedometer()) {
+      <app-speedometer
+        class="hud-speedometer"
+        [class.beside-buttons]="isTouchScreen && !buttonsLeft()"
+        [style.--touch-scale]="buttonScale()"
+        [kart]="kart"
+      />
+    }
   }
 
   <div class="game-screen" #screen [style.background]="circuitBackground()">

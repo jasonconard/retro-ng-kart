@@ -1,0 +1,125 @@
+// The speedometer: its size from --speedometer-size (the page's corner sets it)
+:host {
+  display: block;
+  width: var(--speedometer-size, 144px);
+  height: var(--speedometer-size, 144px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.dial {
+  --glow: #ff4fa0;
+  --needle: #ffd1e8;
+  --digits: #f5f2fa;
+  --unit: #8c89a3;
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 0 rgba(10, 6, 20, 0.55));
+
+  // A boost: everything gold
+  &.boost {
+    --glow: #ffc83d;
+    --needle: #ffe7a3;
+    --digits: #ffc83d;
+    --unit: #ffc83d;
+  }
+}
+
+// The PixelLab dial (96 px), scaled without blurring its pixels
+.face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font-family: "Visitor", monospace;
+}
+
+.ticks,
+.red-ticks,
+.red-zone,
+.speed-arc {
+  fill: none;
+}
+
+.ticks {
+  stroke: rgba(245, 242, 250, 0.8);
+  stroke-width: 2;
+}
+
+.red-ticks {
+  stroke: #ff3b4e;
+  stroke-width: 2.4;
+}
+
+.red-zone {
+  stroke: #ff3b4e;
+  stroke-width: 3;
+}
+
+.speed-arc {
+  stroke: var(--glow);
+  stroke-width: 4;
+  filter: drop-shadow(0 0 3px var(--glow));
+  transition: stroke 0.2s;
+}
+
+.needle {
+  transform-box: view-box;
+  transform-origin: 72px 72px;
+  transform: rotate(-120deg);
+
+  path {
+    fill: var(--needle);
+    stroke: var(--glow);
+    stroke-width: 1.2;
+    filter: drop-shadow(0 0 2px var(--glow));
+  }
+}
+
+.hub {
+  fill: #ffc83d;
+  stroke: #0a0a12;
+  stroke-width: 2;
+}
+
+.value,
+.unit,
+.cc {
+  text-anchor: middle;
+}
+
+.value {
+  fill: var(--digits);
+  font-size: 24px;
+  paint-order: stroke;
+  stroke: #0a0a12;
+  stroke-width: 3px;
+}
+
+.unit {
+  fill: var(--unit);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.cc-chip {
+  fill: rgba(255, 79, 160, 0.16);
+  stroke: #ff4fa0;
+  stroke-width: 1;
+}
+
+.cc {
+  fill: #ff4fa0;
+  font-size: 13px;
+}

@@ -29,6 +29,7 @@ import { HubPauseMenuComponent } from "./hub-pause-menu/hub-pause-menu.component
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { Driver } from "../../engine/models/driver";
 import { HubProfileChoice } from "../../engine/hub/hub-profile";
+import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -54,6 +55,7 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     HubMinimapComponent,
     HubMapComponent,
     HubPauseMenuComponent,
+    SpeedometerComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -78,6 +80,9 @@ export class HubPageComponent implements OnDestroy {
   readonly keys = ControlsKey;
   readonly showFps = computed(() => this.settings().showFps);
   readonly showMinimap = computed(() => this.settings().showMinimap);
+  readonly showSpeedometer = computed(() => this.settings().showSpeedometer);
+  /** The kart the speedometer follows */
+  readonly kart = () => this.hub.kart();
   readonly buttonsLeft = computed(() => this.settings().stickSide === "right");
   readonly buttonScale = computed(
     () => BUTTON_SCALE[this.settings().buttonSize] ?? 1
@@ -147,6 +152,8 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    // The cylinder class (the pause menu's): the island's kart at its speed at once
+    effect(() => this.hub.setDifficulty(this.state.difficulty().value));
     // Onto a teleport pad: a flash, then its race
     effect(() => {
       const pad = this.hub.padEntered();
