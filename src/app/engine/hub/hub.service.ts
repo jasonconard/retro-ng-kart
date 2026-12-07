@@ -130,6 +130,10 @@ const LIGHT_WEATHER = 0.35;
 const TELEPORT_SEARCH = 240;
 /** ...and this far from any of them all round (the kart, its camera behind it: px) */
 const TELEPORT_CLEARANCE = 24;
+/** The map's nearest ground to a point in the water: searched this far (px)... */
+const LAND_SEARCH = 4000;
+/** ...on rings this far apart (px) */
+const LAND_STEP = 32;
 /** The kart's shaking camera in an earthquake (px) */
 const QUAKE_SHAKE = 7;
 
@@ -515,6 +519,46 @@ export class HubService {
     this.weather?.snap();
     this.hudAt = 0;
     return spot;
+  }
+
+  /**
+   * Where a teleport to (x, y) (map px) would put the kart, without moving it (the
+   * map's check before its button): null in the water, the lava or off the island
+   */
+  async landAt(x: number, y: number): Promise<{ x: number; y: number } | null> {
+    const island = this.island;
+    if (!island || !island.inside(x, y)) {
+      return null;
+    }
+    await island.ensureAround(x, y, 600);
+    return this.island === island ? HubService.freeSpot(island, x, y) : null;
+  }
+
+  /**
+   * The drivable ground nearest (x, y) (map px), searched out to `search` px (the
+   * map's proposal for a point in the water or off the island); null when none
+   */
+  async nearestLand(
+    x: number,
+    y: number,
+    search = LAND_SEARCH
+  ): Promise<{ x: number; y: number } | null> {
+    const island = this.island;
+    if (!island) {
+      return null;
+    }
+    const info = island.info;
+    const cx = Math.min(Math.max(x, 0), (info.cols - 1) * info.cell);
+    const cy = Math.min(Math.max(y, 0), (info.rows - 1) * info.cell);
+    await island.ensureAround(cx, cy, search);
+    if (this.island !== island) {
+      return null;
+    }
+    const land = (px: number, py: number) =>
+      island.inside(px, py) && !island.isWater(px, py);
+    // (coarse rings first, then a free place there)
+    const near = nearestFree(cx, cy, land, search, 0, LAND_STEP);
+    return near ? HubService.freeSpot(island, near.x, near.y) : null;
   }
 
   /** The teleport pad at (x, y) (map px), if any */

@@ -81,6 +81,8 @@ from tunnels import lay_tunnel
 SEED = 1987
 CELL = 16
 W, H = 1792, 1280  # cells
+#: The big map's image (map.png): map px per pixel (the minimap's: 32)
+MAP_IMAGE_SCALE = 16
 HEIGHT_MAX = 900  # map px for height 1.0
 SEA_LEVEL = 0.0
 
@@ -2225,17 +2227,20 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
     color = np.where(fin["lava"][..., None], np.array(LAVA_COLOR), color)
     img = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8))
     f = scale // CELL
-    img = img.resize((W // f, H // f), Image.BOX)
+    if f > 1:
+        img = img.resize((W // f, H // f), Image.BOX)
     draw = ImageDraw.Draw(img)
+    # (the lines as wide on the map whatever its scale: twice the pixels at 16)
+    k = max(1, 32 // scale)
     for pts in data["roads"]:
-        draw.line([(x * W / f, y * H / f) for x, y in pts], fill=(70, 62, 58), width=2)
+        draw.line([(x * W / f, y * H / f) for x, y in pts], fill=(70, 62, 58), width=2 * k)
     for pts in circuit_roads:
-        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=3)
+        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=3 * k)
     for pts in trails:
         draw.line([(x / scale, y / scale) for x, y in pts],
-                  fill=tuple(int(c * 0.8) for c in TRAIL_COLOR), width=1)
+                  fill=tuple(int(c * 0.8) for c in TRAIL_COLOR), width=k)
     for pts in approaches:
-        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=2)
+        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=2 * k)
     # (the tunnels: dashed, under the ground)
     for tunnel in tunnels:
         (ax, ay, _), (bx, by, _) = tunnel["a"], tunnel["b"]
@@ -2244,7 +2249,7 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
             t0, t1 = k / n, min(1, (k + 1) / n)
             draw.line([((ax + (bx - ax) * t0) / scale, (ay + (by - ay) * t0) / scale),
                        ((ax + (bx - ax) * t1) / scale, (ay + (by - ay) * t1) / scale)],
-                      fill=(70, 62, 58), width=2)
+                      fill=(70, 62, 58), width=2 * k)
     return img
 
 
@@ -2839,6 +2844,10 @@ def export(data, out_dir, holes=()):
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
     minimap(data, fin, circuit_roads, trails, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
+    # The big map's (M) sharper image: a pixel per cell, 256 colours (~1 MB)
+    minimap(data, fin, circuit_roads, trails, approaches, tunnels, scale=MAP_IMAGE_SCALE).quantize(
+        colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
+    ).save(os.path.join(out_dir, "map.png"), optimize=True)
     shore_map(fin).save(os.path.join(out_dir, "shore.png"))
 
     # The spawn: the village, facing the road leaving it eastward
@@ -2888,6 +2897,7 @@ def export(data, out_dir, holes=()):
         "rivers": [resample_px(r) for r in data["river_paths"]],
         "propTypes": PROP_TYPES,
         "minimap": "minimap.png", "minimapScale": 32,
+        "mapImage": "map.png", "mapImageScale": MAP_IMAGE_SCALE,
         "shore": "shore.png", "shoreStride": SHORE_STRIDE,
         "shoreScale": SHORE_SCALE,
     }

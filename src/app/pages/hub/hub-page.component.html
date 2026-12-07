@@ -103,9 +103,8 @@
 
   @if (mapOpen()) {
     <app-hub-map
-      [focus]="mapFocus()"
-      (closed)="mapClosed(true)"
-      (click)="mapClosed(false)"
+      [backTo]="pauseOpen() ? 'au carnet' : null"
+      (closed)="mapClosed($event)"
     />
   }
 

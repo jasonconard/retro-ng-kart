@@ -1794,7 +1794,7 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   tunnel's approaches; int px), `roadHalves` (26 for a road, wider for a circuit, 13 for
   a trail), `roadStyles`, `trailColor`; `decals` and `decalPages`; `glow` (`image`
   glow.png, `boxes`, `tiles`); `tunnels`; `rivers`; `propTypes`; `minimap`,
-  `minimapScale` (32); `shore` (shore.png), `shoreStride`, `shoreScale`.
+  `minimapScale` (32); `mapImage` (map.png), `mapImageScale` (16); `shore` (shore.png), `shoreStride`, `shoreScale`.
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
   the island's edge), little-endian, row-major (j outer): `Int16` heights (units of
@@ -1821,6 +1821,8 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   draws them beyond the props' range (`hub-landmarks.ts`). Today 321.
 - `glow.png`: the night glow map (16 lights today), `shore.png`, `decals-<k>.png`.
 - `minimap.png`: 1 px per 32 map px (896 x 640): biomes, hillshade, water, roads.
+- `map.png`: the big map's (M) sharper image, 1 px per 16 map px (1792 x 1280, 256
+  colours): the same drawing, its lines as wide on the map (`mapImage`, `mapImageScale`).
 - `far.bin`: written by `far_terrain.py` (not by the export): `Int32` cols, rows, step;
   `Int16` heights; `Uint8` flags; `Uint8` biomes, a point every 8 cells.
 

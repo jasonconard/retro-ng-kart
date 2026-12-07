@@ -283,7 +283,7 @@ def main():
         problems.append("%d tunnel points off every tunnel" % (~on_tube).sum())
 
     # Files the island names
-    for key in ("minimap", "shore"):
+    for key in ("minimap", "mapImage", "shore"):
         if info.get(key) and not os.path.exists(os.path.join(base, info[key])):
             problems.append("missing %s" % info[key])
     # (the decals in their atlas pages, decal_atlas.py: within hub-decals.ts' limits,
