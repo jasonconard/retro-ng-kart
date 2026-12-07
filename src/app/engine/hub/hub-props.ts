@@ -1708,6 +1708,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A runestone, a brazier, a shield rack, a palisade's section, its gate or a
    * spectral tree: PARTS, its variants (nordPropParts) */
   nordprop: () => undefined,
+  // ---- Neon Harbour's container port (neon_harbour.py) ----
+  /** Its gantry crane, container ship or warehouse: PARTS, its variants
+   * (portCraneParts) */
+  portcrane: () => undefined,
+  /** A stack of containers, a bollard, a floodlight, a rack of nets, a buoy, a tug or
+   * a quay's section: PARTS, its variants (portPropParts) */
+  portprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -7550,6 +7557,726 @@ function ghostTree(b: LowPolyBuilder) {
   }
 }
 
+const PORT_STEEL = "#4a505c";
+const PORT_STEEL_DARK = "#2a2e36";
+const PORT_CONCRETE = "#8e9098";
+const PORT_CONCRETE_TOP = "#a4a6ad";
+const PORT_HAZARD = "#e0b22c";
+const PORT_RUBBER = "#1d1d22";
+const PORT_CRANE = "#c4392c";
+const PORT_CRANE_WHITE = "#d8dce2";
+const PORT_LAMP = "#ffd9a0";
+const PORT_RED_LIGHT = "#ff2a3a";
+const PORT_GREEN_LIGHT = "#38ff7a";
+const PORT_WINDOW = "#ffd27a";
+const PORT_WINDOW_COOL = "#9cefff";
+const PORT_NEON_PINK = "#ff3fa8";
+const PORT_NEON_CYAN = "#28e0ff";
+const PORT_HULL = "#24365a";
+const PORT_HULL_RED = "#9a2e2a";
+const PORT_DECK = "#5e6a6e";
+const PORT_NET = "#3a6a5a";
+const PORT_FLOAT = "#ff7a1e";
+/** The containers' paints (main, its doors' end a shade darker) */
+const PORT_PAINTS: [string, string][] = [
+  ["#b0362c", "#82261f"],
+  ["#2d558f", "#203e6a"],
+  ["#cc7222", "#9a5418"],
+  ["#327f4e", "#245c38"],
+  ["#21767f", "#18565c"],
+  ["#c09a2e", "#8e7120"],
+  ["#70747e", "#52555c"],
+  ["#74303e", "#55222d"],
+];
+/** The gantry crane's legs: at x ±PORT_LEG.x, y ±PORT_LEG.y, PORT_LEG.half a side */
+const PORT_LEG = { x: 11, y: 8, half: 1.3, top: 27 };
+
+/**
+ * A box from (x0, y0, z0) to (x1, y1, z1), its 5 faces (no bottom), lit by the sun or
+ * `bright` (glowing at night)
+ */
+function portBox(
+  b: LowPolyBuilder,
+  [x0, x1, y0, y1, z0, z1]: readonly number[],
+  color: string,
+  bright = false,
+  top = color
+) {
+  quad(b, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], top, bright);
+  quad(
+    b,
+    [x0, y0, z0],
+    [x1, y0, z0],
+    [x1, y0, z1],
+    [x0, y0, z1],
+    color,
+    bright
+  );
+  quad(
+    b,
+    [x1, y1, z0],
+    [x0, y1, z0],
+    [x0, y1, z1],
+    [x1, y1, z1],
+    color,
+    bright
+  );
+  quad(
+    b,
+    [x1, y0, z0],
+    [x1, y1, z0],
+    [x1, y1, z1],
+    [x1, y0, z1],
+    color,
+    bright
+  );
+  quad(
+    b,
+    [x0, y1, z0],
+    [x0, y0, z0],
+    [x0, y0, z1],
+    [x0, y1, z1],
+    color,
+    bright
+  );
+}
+
+/**
+ * A shipping container (12 × 5 × 5.2, along x) standing at (x, y, z): its paint, its
+ * doors' end (+x, or -x `flip`) darker, a lighter roof
+ */
+function shippingContainer(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z: number,
+  paint: number,
+  flip = false
+) {
+  const [main, doors] = PORT_PAINTS[paint % PORT_PAINTS.length];
+  b.box([x, y, z], 12, 5, 5.2, 0, main);
+  const end = x + (flip ? -6.03 : 6.03);
+  quad(
+    b,
+    [end, y - 2.3, z + 0.3],
+    [end, y + 2.3, z + 0.3],
+    [end, y + 2.3, z + 4.9],
+    [end, y - 2.3, z + 4.9],
+    doors,
+    false,
+    true
+  );
+}
+
+/**
+ * A hull along y (its bow at +y): its half outline at the deck (x ≥ 0, from the stern
+ * to the bow's tip on x 0), drawn down through `levels` (z, the outline's share, the
+ * band's colour above it), its deck closed at the top level
+ */
+function portHull(
+  b: LowPolyBuilder,
+  half: readonly [number, number][],
+  levels: readonly [number, number, string][],
+  deck: string
+) {
+  const outline: [number, number][] = [
+    ...half,
+    ...half
+      .slice(0, -1)
+      .reverse()
+      .map(([x, y]): [number, number] => [-x, y]),
+  ];
+  const ring = ([z, k]: readonly [number, number, string]): Vec[] =>
+    outline.map(([x, y]) => [x * k, y * (0.9 + 0.1 * k), z]);
+  for (let l = 1; l < levels.length; l++) {
+    const lo = ring(levels[l - 1]);
+    const hi = ring(levels[l]);
+    for (let i = 0; i < outline.length; i++) {
+      const j = (i + 1) % outline.length;
+      quad(b, lo[i], lo[j], hi[j], hi[i], levels[l][2], false, true);
+    }
+  }
+  const top = ring(levels.at(-1));
+  for (let i = 1; i + 1 < top.length; i++) {
+    b.tri(top[0], top[i], top[i + 1], deck, true);
+  }
+}
+
+/** A small light (a bright box `r` a side) at c */
+function portLight(b: LowPolyBuilder, c: Vec, r: number, color: string) {
+  portBox(
+    b,
+    [c[0] - r, c[0] + r, c[1] - r, c[1] + r, c[2] - r, c[2] + r],
+    color,
+    true
+  );
+}
+
+/**
+ * Neon Harbour's big pieces (neon_harbour.py), one per variant (the prop's 6th number,
+ * a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: a ship-to-shore gantry crane, its boom out over the water toward +y (see
+ *   gantryCrane);
+ * - 2: a container ship moored, its bow at +y, on the water (see containerShip);
+ * - 4: a dockside warehouse, its doors and neon sign on its front +y (see
+ *   portWarehouse)
+ */
+function portCraneParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => gantryCrane(b));
+  part(2, 1, 0, () => containerShip(b));
+  part(4, 1, 0, () => portWarehouse(b));
+}
+
+/**
+ * The gantry crane (see portCraneParts, its variant 1): a portal of four red legs (x
+ * ±11, y ±8, carried down under the ground: FOOTING_Z) on their bogies, the kart
+ * driving between them; a white boom at 29-31 from 20 back over the quay to 58 out
+ * over the water, its truss, the machinery house at its back, an A-frame up to 46 and
+ * its stays; the driver's cab under the boom, the trolley and its spreader holding a
+ * container out over the water; floodlights under the boom, red lights on top (lit at
+ * night)
+ */
+function gantryCrane(b: LowPolyBuilder) {
+  const { x: lx, y: ly, half, top } = PORT_LEG;
+  for (const x of [-lx, lx]) {
+    // (the rail along the quay under each pair of legs)
+    portBox(b, [x - 0.5, x + 0.5, -ly - 3, ly + 3, -0.2, 0.4], PORT_STEEL_DARK);
+    for (const y of [-ly, ly]) {
+      portBox(
+        b,
+        [x - half, x + half, y - half, y + half, FOOTING_Z, top],
+        PORT_CRANE
+      );
+      portBox(b, [x - 1.8, x + 1.8, y - 2.6, y + 2.6, 0, 1.6], PORT_STEEL_DARK);
+      portBox(
+        b,
+        [x - 1.45, x + 1.45, y - 1.45, y + 1.45, 3, 4.4],
+        PORT_HAZARD,
+        false,
+        PORT_HAZARD
+      );
+    }
+    // (the portal's beams along y, a sill along each side)
+    portBox(
+      b,
+      [x - 1.1, x + 1.1, -ly - 1.1, ly + 1.1, top - 3, top],
+      PORT_CRANE
+    );
+    portBox(b, [x - 0.7, x + 0.7, -ly, ly, 12, 13.4], PORT_CRANE);
+  }
+  for (const y of [-ly, ly]) {
+    portBox(
+      b,
+      [-lx - 1.1, lx + 1.1, y - 1.1, y + 1.1, top - 3, top],
+      PORT_CRANE
+    );
+  }
+  // The boom: two girders, cross members, its truss over the water
+  for (const x of [-2.2, 2.2]) {
+    portBox(b, [x - 0.7, x + 0.7, -20, 58, 29, 31], PORT_CRANE_WHITE);
+    for (let y = 10; y < 58; y += 12) {
+      b.prism([x, y, 31], [x, y + 6, 34], 0.25, 0.25, 3, PORT_CRANE_WHITE);
+      b.prism([x, y + 6, 34], [x, y + 12, 31], 0.25, 0.25, 3, PORT_CRANE_WHITE);
+    }
+    b.prism([x, 10, 34], [x, 58, 31.5], 0.3, 0.3, 3, PORT_CRANE_WHITE);
+  }
+  for (const y of [-18, 0, 20, 40, 56]) {
+    portBox(b, [-2.2, 2.2, y - 0.4, y + 0.4, 29.4, 30.6], PORT_STEEL);
+  }
+  // (the machinery house at its back, its counterweight)
+  portBox(
+    b,
+    [-3.6, 3.6, -19.5, -10, 31, 35.5],
+    PORT_CRANE_WHITE,
+    false,
+    PORT_STEEL
+  );
+  portBox(b, [-3.65, 3.65, -19.55, -9.95, 32.6, 33.4], PORT_CRANE);
+  // The A-frame from the portal's corners, its stays to the boom's ends
+  const apex = (x: number): Vec => [x, -2, 46];
+  for (const s of [-1, 1]) {
+    for (const y of [-ly, ly]) {
+      b.prism([s * lx, y, top], apex(s * 2.6), 0.8, 0.6, 4, PORT_CRANE);
+    }
+    for (const y of [58, 30, -20]) {
+      b.prism(apex(s * 2.6), [s * 2.2, y, 31], 0.2, 0.2, 3, PORT_STEEL);
+    }
+    portLight(b, [s * 2.6, -2, 46.8], 0.55, PORT_RED_LIGHT);
+    portLight(b, [s * 2.2, 57.6, 31.8], 0.45, PORT_RED_LIGHT);
+  }
+  portBox(b, [-3, 3, -2.6, -1.4, 45, 46.2], PORT_CRANE);
+  // The cab under the boom, its windows lit
+  portBox(b, [-1.8, 1.8, 13, 16.4, 25.6, 29], PORT_CRANE_WHITE);
+  quad(
+    b,
+    [-1.6, 16.45, 26.2],
+    [1.6, 16.45, 26.2],
+    [1.6, 16.45, 28.4],
+    [-1.6, 16.45, 28.4],
+    PORT_WINDOW_COOL,
+    true,
+    true
+  );
+  // The trolley, its ropes, the spreader and its container over the water
+  portBox(b, [-2.6, 2.6, 36, 40, 31, 32.4], PORT_STEEL_DARK);
+  for (const x of [-1.4, 1.4]) {
+    b.prism([x, 38, 29], [x * 2.6, 38, 15.2], 0.12, 0.12, 3, PORT_STEEL_DARK);
+  }
+  portBox(b, [-6.2, 6.2, 37, 39, 14.4, 15.2], PORT_HAZARD);
+  shippingContainer(b, 0, 38, 9.2, 0);
+  // (floodlights under the boom)
+  for (const y of [22, 46]) {
+    portBox(b, [-1.4, 1.4, y - 1, y + 1, 28.4, 29], PORT_LAMP, true);
+  }
+}
+
+/**
+ * The container ship (see portCraneParts, its variant 2), 19 wide, 100 long along y
+ * (its bow at +y): its hull dark blue, red below the waterline (z 0, the water's
+ * surface: drawn down to -4), its deck at 7; bays of containers in many colours, its
+ * accommodation block at the stern (decks of lit windows, the bridge and its wings),
+ * the funnel, a mast at the bow, its lights lit at night
+ */
+function containerShip(b: LowPolyBuilder) {
+  portHull(
+    b,
+    [
+      [8.6, -48],
+      [9.4, -40],
+      [9.4, 30],
+      [8, 39],
+      [4.6, 46],
+      [0, 50],
+    ],
+    [
+      [-4, 0.78, PORT_HULL_RED],
+      [0.8, 0.94, PORT_HULL_RED],
+      [7.6, 1, PORT_HULL],
+    ],
+    PORT_DECK
+  );
+  // (the bulwark's white line)
+  for (const x of [-9.42, 9.42]) {
+    quad(
+      b,
+      [x, -40, 6.4],
+      [x, 30, 6.4],
+      [x, 30, 7.2],
+      [x, -40, 7.2],
+      PORT_CRANE_WHITE,
+      false,
+      true
+    );
+  }
+  // The bays: stacks of containers along the ship, three across, their tiers varied
+  const tiers = [3, 2, 3, 3, 1, 2, 3, 2, 2, 3, 1, 2, 3, 2, 3];
+  let k = 0;
+  for (let bay = 0; bay < 5; bay++) {
+    const y = -24 + bay * 12.6;
+    for (const x of [-5.6, 0, 5.6]) {
+      for (let t = 0; t < tiers[k]; t++) {
+        const [main, doors] = PORT_PAINTS[(k * 3 + t * 5) % PORT_PAINTS.length];
+        b.box([x, y, 7.6 + t * 5.2], 5.2, 12, 5.2, 0, t % 2 ? doors : main);
+      }
+      k++;
+    }
+  }
+  // The accommodation block at the stern, its decks of lit windows, the bridge
+  portBox(b, [-7, 7, -44, -33, 7.6, 22], PORT_CRANE_WHITE, false, PORT_STEEL);
+  portBox(
+    b,
+    [-9.8, 9.8, -38, -33.6, 22, 25],
+    PORT_CRANE_WHITE,
+    false,
+    PORT_STEEL
+  );
+  for (const z of [10, 13.5, 17, 20.4]) {
+    quad(
+      b,
+      [-6, -32.95, z],
+      [6, -32.95, z],
+      [6, -32.95, z + 1.2],
+      [-6, -32.95, z + 1.2],
+      z > 15 ? PORT_WINDOW : PORT_WINDOW_COOL,
+      true,
+      true
+    );
+  }
+  quad(
+    b,
+    [-9.4, -33.55, 23],
+    [9.4, -33.55, 23],
+    [9.4, -33.55, 24.4],
+    [-9.4, -33.55, 24.4],
+    PORT_WINDOW_COOL,
+    true,
+    true
+  );
+  // (the funnel, its band, a mast on the bridge)
+  portBox(
+    b,
+    [-2.2, 2.2, -45, -40.4, 22, 29],
+    PORT_HULL_RED,
+    false,
+    PORT_RUBBER
+  );
+  portBox(b, [-2.25, 2.25, -45.05, -40.35, 25, 26.4], PORT_CRANE_WHITE);
+  b.prism([0, -36, 25], [0, -36, 31], 0.25, 0.2, 4, PORT_STEEL);
+  portLight(b, [0, -36, 31.4], 0.5, PORT_LAMP);
+  // The bow's mast and its light, the stern's light, the sidelights (red to port:
+  // -x, green to starboard: +x)
+  b.prism([0, 44, 7.6], [0, 44, 17], 0.3, 0.25, 4, PORT_STEEL);
+  portLight(b, [0, 44, 17.4], 0.55, PORT_LAMP);
+  portLight(b, [0, -47.6, 8.6], 0.5, PORT_LAMP);
+  portLight(b, [-9.9, -35, 23.4], 0.5, PORT_RED_LIGHT);
+  portLight(b, [9.9, -35, 23.4], 0.5, PORT_GREEN_LIGHT);
+}
+
+/**
+ * The dockside warehouse (see portCraneParts, its variant 4), 40 × 26: walls of
+ * blue-grey cladding on a concrete base (carried down under the ground: FOOTING_Z), a
+ * low gabled roof along x, two roller doors on its front (+y) in hazard frames, the
+ * neon sign over them (pink and cyan, lit at night), a band of lit windows high on
+ * its sides and back, lamps over the doors
+ */
+function portWarehouse(b: LowPolyBuilder) {
+  const wall = "#5e7686";
+  const wallDark = "#4c6070";
+  const roof = "#474c56";
+  portBox(b, [-20.4, 20.4, -13.4, 13.4, FOOTING_Z, 1], PORT_CONCRETE);
+  portBox(b, [-20, 20, -13, 13, 1, 13], wall, false, roof);
+  // (the cladding's ribs on the long walls)
+  for (let x = -18; x <= 18; x += 4) {
+    for (const y of [-13.05, 13.05]) {
+      quad(
+        b,
+        [x - 0.3, y, 1],
+        [x + 0.3, y, 1],
+        [x + 0.3, y, 13],
+        [x - 0.3, y, 13],
+        wallDark,
+        false,
+        true
+      );
+    }
+  }
+  // The gabled roof along x, its gable ends
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [-20.6, s * 13.8, 12.6],
+      [20.6, s * 13.8, 12.6],
+      [20.6, 0, 18],
+      [-20.6, 0, 18],
+      roof,
+      false,
+      true
+    );
+    b.tri([s * 20, -13, 13], [s * 20, 13, 13], [s * 20, 0, 18], wall, true);
+  }
+  // The roller doors in their hazard frames, the neon sign over them, lamps
+  for (const x of [-9, 9]) {
+    quad(
+      b,
+      [x - 5.6, 13.06, 1],
+      [x + 5.6, 13.06, 1],
+      [x + 5.6, 13.06, 10.2],
+      [x - 5.6, 13.06, 10.2],
+      PORT_HAZARD,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x - 4.8, 13.1, 1],
+      [x + 4.8, 13.1, 1],
+      [x + 4.8, 13.1, 9.4],
+      [x - 4.8, 13.1, 9.4],
+      "#8c9198",
+      false,
+      true
+    );
+    for (let z = 2.6; z < 9.4; z += 1.6) {
+      quad(
+        b,
+        [x - 4.8, 13.14, z],
+        [x + 4.8, 13.14, z],
+        [x + 4.8, 13.14, z + 0.3],
+        [x - 4.8, 13.14, z + 0.3],
+        "#6c7178",
+        false,
+        true
+      );
+    }
+    portLight(b, [x, 13.5, 11], 0.45, PORT_LAMP);
+  }
+  quad(
+    b,
+    [-3.4, 13.12, 3.5],
+    [3.4, 13.12, 3.5],
+    [3.4, 13.12, 12.2],
+    [-3.4, 13.12, 12.2],
+    PORT_RUBBER,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-3, 13.16, 10.6],
+    [3, 13.16, 10.6],
+    [3, 13.16, 11.8],
+    [-3, 13.16, 11.8],
+    PORT_NEON_PINK,
+    true,
+    true
+  );
+  quad(
+    b,
+    [-3, 13.16, 4.2],
+    [3, 13.16, 4.2],
+    [3, 13.16, 4.6],
+    [-3, 13.16, 4.6],
+    PORT_NEON_CYAN,
+    true,
+    true
+  );
+  for (let k = 0; k < 4; k++) {
+    const z = 5.6 + k * 1.2;
+    quad(
+      b,
+      [-2.4 + (k % 2) * 0.6, 13.16, z],
+      [2.4 - (k % 2) * 0.6, 13.16, z],
+      [2.4 - (k % 2) * 0.6, 13.16, z + 0.45],
+      [-2.4 + (k % 2) * 0.6, 13.16, z + 0.45],
+      k % 2 ? PORT_NEON_CYAN : PORT_NEON_PINK,
+      true,
+      true
+    );
+  }
+  // (the high windows, lit: along its sides and back)
+  for (const x of [-20.05, 20.05]) {
+    quad(
+      b,
+      [x, -10, 9.6],
+      [x, 10, 9.6],
+      [x, 10, 11.2],
+      [x, -10, 11.2],
+      PORT_WINDOW,
+      true,
+      true
+    );
+  }
+  quad(
+    b,
+    [-17, -13.1, 9.6],
+    [17, -13.1, 9.6],
+    [17, -13.1, 11.2],
+    [-17, -13.1, 11.2],
+    PORT_WINDOW,
+    true,
+    true
+  );
+}
+
+/**
+ * Neon Harbour's small pieces (neon_harbour.py), one per variant (the prop's 6th
+ * number, a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1, 2, 4: stacks of shipping containers (along x): two by two and one on top;
+ *   three across and two on them; a column of three and one beside it;
+ * - 8: a mooring bollard; 16: a quay's floodlight mast, its lamps lit at night;
+ * - 32: a rack of fishing nets drying, orange floats, a heap of nets at its foot;
+ * - 64, 128: a channel buoy, red or green, its light lit at night (on the water);
+ * - 256: a tug moored, its bow at +y (on the water), its wheelhouse lit;
+ * - 512: a quay's section along x, 24 long: a concrete apron to y 4, its face down
+ *   into the water, a yellow edge line, rubber fenders (the kart drives on it)
+ */
+function portPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    shippingContainer(b, 0, -2.6, 0, 0);
+    shippingContainer(b, 0, 2.6, 0, 1, true);
+    shippingContainer(b, 0, -2.6, 5.2, 4);
+    shippingContainer(b, 0, 2.6, 5.2, 2);
+    shippingContainer(b, 0, -2.6, 10.4, 5, true);
+  });
+  part(2, 1, 0, () => {
+    shippingContainer(b, 0, -5.2, 0, 3);
+    shippingContainer(b, 0, 0, 0, 6, true);
+    shippingContainer(b, 0, 5.2, 0, 7);
+    shippingContainer(b, 0, -5.2, 5.2, 1);
+    shippingContainer(b, 0, 0, 5.2, 2, true);
+  });
+  part(4, 1, 0, () => {
+    shippingContainer(b, 0, -2.6, 0, 5);
+    shippingContainer(b, 0, -2.6, 5.2, 0, true);
+    shippingContainer(b, 0, -2.6, 10.4, 4);
+    shippingContainer(b, 0, 2.6, 0, 7, true);
+  });
+  part(8, 1, 0, () => {
+    drum(b, 0, 0, -0.5, 1.6, 1.05, 0.85, 7, PORT_STEEL_DARK);
+    drum(b, 0, 0, 1.6, 2.2, 1.35, 1.35, 7, PORT_STEEL_DARK, PORT_HAZARD);
+  });
+  part(16, 1, 0, () => {
+    portBox(b, [-1.1, 1.1, -1.1, 1.1, -0.5, 1.2], PORT_CONCRETE);
+    b.prism([0, 0, 1.2], [0, 0, 20], 0.42, 0.3, 6, PORT_STEEL);
+    portBox(b, [-3.4, 3.4, -0.3, 0.3, 19.6, 20.2], PORT_STEEL);
+    for (const x of [-2.6, 2.6]) {
+      portBox(b, [x - 1, x + 1, -0.2, 0.9, 18.8, 19.7], PORT_STEEL_DARK);
+      quad(
+        b,
+        [x - 0.85, 0.92, 18.9],
+        [x + 0.85, 0.92, 18.9],
+        [x + 0.85, 0.92, 19.6],
+        [x - 0.85, 0.92, 19.6],
+        PORT_LAMP,
+        true,
+        true
+      );
+      quad(
+        b,
+        [x - 0.85, -0.15, 18.75],
+        [x + 0.85, -0.15, 18.75],
+        [x + 0.85, 0.85, 18.75],
+        [x - 0.85, 0.85, 18.75],
+        PORT_LAMP,
+        true,
+        true
+      );
+    }
+  });
+  part(32, 1, 0, () => {
+    for (const x of [-5, 5]) {
+      b.prism([x, 0, -0.5], [x, 0, 6.4], 0.3, 0.26, 4, "#5a4a3a");
+    }
+    b.prism([-5.4, 0, 6.2], [5.4, 0, 6.2], 0.2, 0.2, 4, "#6a5a48");
+    for (const s of [-1, 1]) {
+      quad(
+        b,
+        [-4.6, 0, 6.1],
+        [4.6, 0, 6.1],
+        [4.2, s * 1.3, 1.4],
+        [-4.4, s * 1.2, 1.8],
+        PORT_NET,
+        false,
+        true
+      );
+    }
+    for (let k = 0; k < 6; k++) {
+      portBox(
+        b,
+        [-4 + k * 1.6 - 0.3, -4 + k * 1.6 + 0.3, -0.35, 0.35, 5.3, 5.9],
+        PORT_FLOAT
+      );
+    }
+    b.blob([2.6, 2.2, 0.4], 1.6, 0.9, PORT_NET, 0.3);
+    b.blob([3.4, 2.6, 0.9], 0.4, 0.4, PORT_FLOAT, 0.1);
+  });
+  for (const [bit, color] of [
+    [64, "#c8322c"],
+    [128, "#2a8a4a"],
+  ] as const) {
+    part(bit, 1, 0, () => {
+      drum(b, 0, 0, -1.2, 1.2, 1.7, 1.6, 7, color, "#e8e8e8");
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2;
+        b.prism(
+          [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 1.2],
+          [0, 0, 4.6],
+          0.14,
+          0.14,
+          3,
+          color
+        );
+      }
+      drum(b, 0, 0, 3.4, 4.4, 0.8, 0.8, 5, color);
+      portLight(
+        b,
+        [0, 0, 4.9],
+        0.42,
+        bit === 64 ? PORT_RED_LIGHT : PORT_GREEN_LIGHT
+      );
+    });
+  }
+  part(256, 1, 0, () => {
+    portHull(
+      b,
+      [
+        [2.6, -9],
+        [3.1, -7],
+        [3.1, 3.5],
+        [2.2, 7],
+        [0, 9.4],
+      ],
+      [
+        [-1.6, 0.8, PORT_HULL_RED],
+        [0.4, 0.95, PORT_HULL_RED],
+        [2.6, 1, PORT_RUBBER],
+      ],
+      "#7a6a58"
+    );
+    portBox(
+      b,
+      [-2.2, 2.2, -4.6, 0.6, 2.6, 5.6],
+      PORT_CRANE_WHITE,
+      false,
+      PORT_CRANE
+    );
+    portBox(
+      b,
+      [-1.7, 1.7, -3.8, 0, 5.6, 7.6],
+      PORT_CRANE_WHITE,
+      false,
+      PORT_CRANE
+    );
+    quad(
+      b,
+      [-1.5, 0.05, 6.1],
+      [1.5, 0.05, 6.1],
+      [1.5, 0.05, 7.2],
+      [-1.5, 0.05, 7.2],
+      PORT_WINDOW,
+      true,
+      true
+    );
+    portBox(
+      b,
+      [-0.6, 0.6, -6.6, -5.4, 2.6, 7.2],
+      PORT_RUBBER,
+      false,
+      PORT_RUBBER
+    );
+    b.prism([0, -1.9, 7.6], [0, -1.9, 10.6], 0.15, 0.12, 3, PORT_STEEL);
+    portLight(b, [0, -1.9, 10.9], 0.35, PORT_LAMP);
+    // (old tyres as fenders along its sides)
+    for (const y of [-5, -1, 3]) {
+      for (const x of [-3.15, 3.15]) {
+        portBox(b, [x - 0.25, x + 0.25, y - 0.7, y + 0.7, 0.6, 2], PORT_RUBBER);
+      }
+    }
+  });
+  part(512, 1, 0, () => {
+    portBox(
+      b,
+      [-12, 12, -8, 4, -12, 0.5],
+      PORT_CONCRETE,
+      false,
+      PORT_CONCRETE_TOP
+    );
+    quad(
+      b,
+      [-12, 3.1, 0.52],
+      [12, 3.1, 0.52],
+      [12, 3.8, 0.52],
+      [-12, 3.8, 0.52],
+      PORT_HAZARD
+    );
+    for (const x of [-6, 6]) {
+      portBox(b, [x - 1.2, x + 1.2, 4, 4.7, -3, 0.2], PORT_RUBBER);
+    }
+  });
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -7577,6 +8304,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   soupprop: soupPropParts,
   longhall: longhallParts,
   nordprop: nordPropParts,
+  portcrane: portCraneParts,
+  portprop: portPropParts,
 };
 
 /**

@@ -40,6 +40,7 @@ from footings import lay_footings
 from landmarks_country import place_country_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
+from neon_harbour import dress_harbour
 from ninja_village import dress_ninja_village
 from soup_forest import dress_soup_forest
 from valhalla_hall import dress_valhalla
@@ -861,7 +862,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Valhalla's great hall and its beached longship; its runestones,
               # braziers, shield racks, palisade and its gate, spectral trees: variants,
               # valhalla_hall.py)
-              "longhall", "nordprop"]
+              "longhall", "nordprop",
+              # (Neon Harbour's gantry cranes, container ship and warehouses; its
+              # container stacks, bollards, floodlights, nets, buoys, tugs and quay's
+              # sections: variants, neon_harbour.py)
+              "portcrane", "portprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -869,7 +874,7 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
                   "forge", "impossible", "castle", "soupprop",
-                  "longhall"]
+                  "longhall", "portcrane"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2013,6 +2018,13 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "valhalla"),
         trails, footprint_cells, HUB_PROP_SCALE, SEED + 2034)
+    # Neon Harbour's container port at its site (after the other dressed sites: every
+    # other site, road, trail and prop stays where it was; the plants under its pieces
+    # removed)
+    props = dress_harbour(
+        fin, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "harbour"),
+        trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2037)
     # The big solid props' footings: the ground levelled under those on a slope (last:
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,
