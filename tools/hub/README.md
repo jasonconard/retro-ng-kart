@@ -961,6 +961,46 @@ grandstand (6 855, 13 514), the pits (6 825, 13 381), the gantry (6 925, 13 448)
 floodlights, 4 flags, 1 podium); 13 plants removed. Every change lies within 1 400 px
 of the site.
 
+## Toit Néon's tower and its neon block (`neon_rooftop.py`)
+
+Toit Néon is an arena not laid into the island (a car park on a city rooftop at night:
+concrete parapets lined with neon tubes, parked cars, AC units, a stairwell, a water
+tower, antennas, neon signs); its site (4 301, 10 445) is on the north-east edge of
+Retro City, where the road to the sakura hills leaves the city's grid. `dress_rooftop`
+dresses it as a little neon block round the arena's tower (an original design). The
+export calls it after `dress_tina`, before `soften_steps` and the footings (its own
+random numbers, SEED + 2043): every other site, road, trail and prop stays where it
+was, only the plants under its pieces are removed.
+
+- No relief changed (the city's ground is flat there; the big pieces are in
+  footings.py's FOOTING_VARIANTS and PLINTHS). Nothing on a road (ROAD_KEEP), a trail,
+  the city's streets (the street decal's painted texels, `street_mask`), the site's arch
+  (SITE_KEEP) nor the props already there (KEEP_AROUND): each piece is searched round
+  its aim in rings (SEARCH) or left out.
+- `rooftower` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the arena's tower,
+  half 25 x 22 (a dark concrete shaft, half 20, to 96; window bands, a few lit; pink and
+  cyan neon strips up its corners; the lobby lit under a canopy toward +y; a fire escape
+  zigzagging up its +x side; on its roof a parapet and its neon tubes, parked cars in
+  painted bays, lamp posts, a water tower with a neon ring, the stairwell and its green
+  EXIT light, AC units, an antenna and its red light to ~122, the « TOIT NEON » sign
+  along its front, lit on both faces); 2 a lower block, half 24.5 x 16 (plum brick to
+  52, windows a few lit, a lit shop front, a fire escape on +x, a vertical HOTEL blade
+  sign out from -x, a wooden water tower, AC units and an antenna on its roof).
+- `roofprop` (variants, one shown each): 1 a neon sign on two legs (pink frame,
+  « NEON » on both faces), 2 and 4 a parked car along x (pink, teal; lights lit), 8 a
+  concrete barrier along x (hazard stripes, a pink neon tube), 16 two AC units and a
+  vent, 32 a neon lamp post (a cyan tube, a lamp).
+- The layout (px off the site): the tower in the empty lot north of the site (TOWER),
+  its front toward it; two blocks in the lots west of it (BLOCKS); AC units against
+  their back walls; a row of cars along the road north-east of the site (CARS), a line
+  of barriers between them and the road, lamp posts along it; lamps and signs round the
+  site (SITE_LAMPS, SITE_SIGNS); signs beside the road on each way out (ROAD_SIGNS).
+
+Today: the tower (4 274, 10 272), the blocks (4 124, 10 422), (4 124, 10 272); 3
+`rooftower`, 24 `roofprop` (5 signs, 5 cars, 6 barriers, 4 AC units, 4 lamps); 7
+plants removed. Every change lies within 700 px of the site (props only, the ground
+untouched).
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale

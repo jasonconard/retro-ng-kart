@@ -1740,6 +1740,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A section of its track, a wall of tyres, a chequered flag, a floodlight mast, a
    * billboard or the podium: PARTS, its variants (tinaPropParts) */
   tinaprop: () => undefined,
+  // ---- Toit Néon's tower and its neon block (neon_rooftop.py) ----
+  /** The arena's tower or a lower block: PARTS, its variants (roofTowerParts) */
+  rooftower: () => undefined,
+  /** A neon sign, a parked car, a barrier, AC units or a neon lamp post: PARTS, its
+   * variants (roofPropParts) */
+  roofprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -9032,6 +9038,582 @@ function tinaPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+const ROOF_CONCRETE = "#3a3c48";
+const ROOF_CONCRETE_DARK = "#2c2e38";
+const ROOF_SLAB = "#555766";
+const ROOF_HAZARD = "#c9a227";
+const ROOF_HAZARD_DARK = "#24242a";
+const ROOF_METAL = "#5a5e6a";
+const ROOF_METAL_DARK = "#26282f";
+const ROOF_GLASS = "#1a2636";
+const ROOF_BRICK = "#584250";
+const ROOF_BRICK_DARK = "#463440";
+const ROOF_TANK = "#6a4a32";
+const ROOF_LAMP = "#fff1c0";
+const NEON_PINK = "#ff3fa8";
+const NEON_CYAN = "#28e0ff";
+const NEON_GREEN = "#4dff7a";
+/** The parked cars' paints (roofCar) and their windows' tint */
+const ROOF_CAR_PAINTS = ["#d0306e", "#1f9aa8", "#e0b22c", "#7a5ad8", "#d8dce2"];
+const ROOF_CAR_GLASS = "#18232e";
+/** A chunky 3 × 5 font for the neon letters (roofText): each row's lit columns */
+const ROOF_FONT: Record<string, string[]> = {
+  E: ["111", "100", "110", "100", "111"],
+  H: ["101", "101", "111", "101", "101"],
+  I: ["111", "010", "010", "010", "111"],
+  L: ["100", "100", "100", "100", "111"],
+  N: ["101", "111", "111", "111", "101"],
+  O: ["111", "101", "101", "101", "111"],
+  T: ["111", "010", "010", "010", "010"],
+};
+
+/**
+ * An upright rectangle in the plane y = `y`, from x0 to x1 and z0 to z1, facing +y
+ * (`face` 1) or -y (-1)
+ */
+function roofPlate(
+  b: LowPolyBuilder,
+  [x0, x1, z0, z1]: readonly number[],
+  y: number,
+  face: number,
+  color: string,
+  bright = false
+) {
+  if (face > 0) {
+    quad(b, [x1, y, z0], [x0, y, z0], [x0, y, z1], [x1, y, z1], color, bright);
+  } else {
+    quad(b, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], color, bright);
+  }
+}
+
+/**
+ * Neon letters (ROOF_FONT, a pixel `px` a side, a pixel's gap between letters) in the
+ * plane y = `y` facing +y (`face` 1) or -y (-1), centred on x = 0, from z0 up, read
+ * left to right from the side they face; lit at night
+ */
+function roofText(
+  b: LowPolyBuilder,
+  text: string,
+  y: number,
+  face: number,
+  z0: number,
+  px: number,
+  color: string
+) {
+  const width = (text.length * 4 - 1) * px;
+  [...text].forEach((ch, k) => {
+    ROOF_FONT[ch]?.forEach((row, r) => {
+      [...row].forEach((on, c) => {
+        if (on === "1") {
+          // (from the reader's left: +x seen from +y, -x seen from -y)
+          const u = -width / 2 + (k * 4 + c) * px;
+          const x0 = face > 0 ? -u - px : u;
+          const z = z0 + (4 - r) * px;
+          roofPlate(b, [x0, x0 + px, z, z + px], y, face, color, true);
+        }
+      });
+    });
+  });
+}
+
+/**
+ * Neon letters stacked from the top down (ROOF_FONT, a pixel `px`, a pixel's gap
+ * between letters) in the plane y = `y` facing `face`, centred on x = `x`, their top
+ * at z1; lit at night
+ */
+function roofTextDown(
+  b: LowPolyBuilder,
+  text: string,
+  x: number,
+  y: number,
+  face: number,
+  z1: number,
+  px: number,
+  color: string
+) {
+  [...text].forEach((ch, k) => {
+    ROOF_FONT[ch]?.forEach((row, r) => {
+      [...row].forEach((on, c) => {
+        if (on === "1") {
+          const u = (c - 1.5) * px;
+          const x0 = x + (face > 0 ? -u - px : u);
+          const z = z1 - (k * 6 + r + 1) * px;
+          roofPlate(b, [x0, x0 + px, z, z + px], y, face, color, true);
+        }
+      });
+    });
+  });
+}
+
+/**
+ * A parked car along x (half 5.5 × 2.6), its nose toward +x, standing at z: its body,
+ * its cabin's windows, its wheels, its headlights and tail lights lit at night
+ */
+function roofCar(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z: number,
+  paint: string
+) {
+  portBox(b, [x - 5.5, x + 5.5, y - 2.5, y + 2.5, z + 0.7, z + 2.5], paint);
+  portBox(
+    b,
+    [x - 3, x + 2, y - 2.2, y + 2.2, z + 2.5, z + 4.1],
+    ROOF_CAR_GLASS
+  );
+  portBox(b, [x - 2.8, x + 1.8, y - 2, y + 2, z + 4.1, z + 4.3], paint);
+  for (const s of [-1, 1]) {
+    for (const wx of [-3.4, 3.4]) {
+      portBox(
+        b,
+        [
+          x + wx - 1,
+          x + wx + 1,
+          y + s * 2.2 - 0.4,
+          y + s * 2.2 + 0.4,
+          z,
+          z + 1.6,
+        ],
+        ROOF_METAL_DARK
+      );
+    }
+    const ly = y + s * 1.8;
+    portBox(
+      b,
+      [x + 5.5, x + 5.6, ly - 0.5, ly + 0.5, z + 1.4, z + 2],
+      ROOF_LAMP,
+      true
+    );
+    portBox(
+      b,
+      [x - 5.6, x - 5.5, ly - 0.5, ly + 0.5, z + 1.4, z + 2],
+      LAMP_RED,
+      true
+    );
+  }
+}
+
+/**
+ * A fire escape against the wall x = `x` (its landings out to x + 4.5, from y -12 to
+ * 12): a landing at each of `levels` (z), a flight of steps up from each to the next,
+ * zigzagging, a rail along each landing
+ */
+function roofFireEscape(b: LowPolyBuilder, x: number, levels: number[]) {
+  levels.forEach((z, k) => {
+    portBox(b, [x, x + 4.5, -12, 12, z - 0.4, z], ROOF_METAL_DARK);
+    b.prism(
+      [x + 4.3, -12, z + 2.4],
+      [x + 4.3, 12, z + 2.4],
+      0.15,
+      0.15,
+      3,
+      ROOF_METAL
+    );
+    for (const y of [-12, 0, 12]) {
+      b.prism(
+        [x + 4.3, y, z],
+        [x + 4.3, y, z + 2.4],
+        0.12,
+        0.12,
+        3,
+        ROOF_METAL
+      );
+    }
+    const next = levels[k + 1];
+    if (next !== undefined) {
+      const [y0, y1] = k % 2 ? [10, -10] : [-10, 10];
+      quad(
+        b,
+        [x + 0.6, y0, z],
+        [x + 3.8, y0, z],
+        [x + 3.8, y1, next - 0.4],
+        [x + 0.6, y1, next - 0.4],
+        ROOF_METAL,
+        false,
+        true
+      );
+    }
+  });
+}
+
+/**
+ * A parapet round a roof (half hx × hy) on the roof at z, its top at z + 2.6: its
+ * walls, a hazard band on top, a neon tube along it (pink along x, cyan along y, lit
+ * at night)
+ */
+function roofParapet(b: LowPolyBuilder, hx: number, hy: number, z: number) {
+  const t = 1.2;
+  for (const s of [-1, 1]) {
+    const y0 = s > 0 ? hy - t : -hy;
+    portBox(
+      b,
+      [-hx, hx, y0, y0 + t, z, z + 2.2],
+      ROOF_CONCRETE,
+      false,
+      ROOF_HAZARD
+    );
+    portBox(
+      b,
+      [-hx, hx, y0 + 0.35, y0 + 0.85, z + 2.2, z + 2.6],
+      NEON_PINK,
+      true
+    );
+    const x0 = s > 0 ? hx - t : -hx;
+    portBox(
+      b,
+      [x0, x0 + t, -hy + t, hy - t, z, z + 2.2],
+      ROOF_CONCRETE,
+      false,
+      ROOF_HAZARD_DARK
+    );
+    portBox(
+      b,
+      [x0 + 0.35, x0 + 0.85, -hy + t, hy - t, z + 2.2, z + 2.6],
+      NEON_CYAN,
+      true
+    );
+  }
+}
+
+/**
+ * A water tower on four legs at (x, y) on the roof at z: its tank (radius r), its
+ * conical lid, a neon ring round it (lit at night) or two hoops
+ */
+function roofWaterTower(
+  b: LowPolyBuilder,
+  [x, y, z]: Vec,
+  r: number,
+  tank: string,
+  ring?: string
+) {
+  for (const [dx, dy] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    b.prism(
+      [x + dx * r * 0.75, y + dy * r * 0.75, z],
+      [x + dx * r * 0.6, y + dy * r * 0.6, z + 7],
+      0.25,
+      0.22,
+      4,
+      ROOF_METAL_DARK
+    );
+  }
+  const z1 = z + 7 + r * 1.6;
+  drum(b, x, y, z + 7, z1, r, r, 8, tank);
+  drum(b, x, y, z1, z1 + 2 + r * 0.3, r * 1.08, 0.4, 8, ROOF_METAL_DARK);
+  if (ring) {
+    const zr = z + 7 + r * 0.7;
+    drum(b, x, y, zr, zr + 0.8, r + 0.12, r + 0.12, 8, ring, ring, true);
+  } else {
+    for (const k of [0.35, 1.1]) {
+      const zr = z + 7 + r * k;
+      drum(b, x, y, zr, zr + 0.4, r + 0.1, r + 0.1, 8, ROOF_METAL);
+    }
+  }
+}
+
+/** An AC unit at (x, y) on z (half 1.6 × 1.4): its box, its fan's grill on top */
+function roofAc(b: LowPolyBuilder, x: number, y: number, z: number) {
+  portBox(
+    b,
+    [x - 1.6, x + 1.6, y - 1.4, y + 1.4, z, z + 2.6],
+    "#8a8e98",
+    false,
+    "#9ea2ac"
+  );
+  drum(b, x, y, z + 2.6, z + 2.75, 1.05, 1.05, 8, ROOF_METAL_DARK);
+}
+
+/**
+ * Toit Néon's big pieces (neon_rooftop.py), one per variant (the prop's 6th number, a
+ * bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: the arena's tower (half 25 × 22), its rooftop car park on top (see
+ *   roofArenaTower);
+ * - 2: a lower block (half 24.5 × 16), its fire escape, its HOTEL sign (see roofBlock)
+ */
+function roofTowerParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => roofArenaTower(b));
+  part(2, 1, 0, () => roofBlock(b));
+}
+
+/**
+ * The arena's tower: a dark concrete shaft (half 20) on its plinth (FOOTING_Z), its
+ * floors' window bands (a few lit), neon strips up its four corners and the lobby's
+ * lit glass under a canopy on its front (+y), a fire escape zigzagging up its east
+ * side (+x, out to 24.5); on its roof (96) the arena: a parapet and its neon tube,
+ * parked cars in painted bays, lamp posts, a water tower with its neon ring, the
+ * stairwell and its green EXIT light, AC units, an antenna and its red light, and the
+ * big « TOIT NEON » sign along its front, lit at night
+ */
+function roofArenaTower(b: LowPolyBuilder) {
+  const top = 96;
+  portBox(b, [-20, 20, -20, 20, FOOTING_Z, top], ROOF_CONCRETE);
+  // The floors' window bands, a few windows lit (warm, pink or cyan)
+  const lit = [LIT_WARM, NEON_PINK, NEON_CYAN, LIT_WARM];
+  for (let f = 0; f < 10; f++) {
+    const z = 12 + f * 8.2;
+    for (let side = 0; side < 4; side++) {
+      const c = Math.cos((side * Math.PI) / 2);
+      const s = Math.sin((side * Math.PI) / 2);
+      // (u along the face, the face 0.02 out of the wall)
+      const at = (u: number, h: number): Vec => [
+        c * 20.02 - s * u,
+        s * 20.02 + c * u,
+        h,
+      ];
+      quad(
+        b,
+        at(-17, z),
+        at(17, z),
+        at(17, z + 3.6),
+        at(-17, z + 3.6),
+        ROOF_GLASS
+      );
+      for (let w = 0; w < 6; w++) {
+        if ((f * 7 + side * 5 + w * 3) % 5 !== 0) {
+          continue;
+        }
+        const u = -15 + w * 6;
+        quad(
+          b,
+          at(u - 2.4, z + 0.3),
+          at(u + 2.4, z + 0.3),
+          at(u + 2.4, z + 3.3),
+          at(u - 2.4, z + 3.3),
+          lit[(f + side + w) % lit.length],
+          true
+        );
+      }
+    }
+  }
+  // The neon strips up the corners (pink at the front, cyan at the back)
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const x = sx * 20.2;
+      const y = sy * 20.2;
+      portBox(
+        b,
+        [x - 0.6, x + 0.6, y - 0.6, y + 0.6, 4, top],
+        sy > 0 ? NEON_PINK : NEON_CYAN,
+        true
+      );
+    }
+  }
+  // The lobby: its lit glass, the canopy and its neon edge
+  roofPlate(b, [-8, 8, 0, 7], 20.03, 1, LIT_WARM, true);
+  portBox(b, [-10, 10, 20, 22, 7.4, 8.6], ROOF_METAL_DARK);
+  roofPlate(b, [-10, 10, 7.4, 8.6], 22.02, 1, NEON_PINK, true);
+  // The fire escape up its east side
+  roofFireEscape(
+    b,
+    20,
+    Array.from({ length: 8 }, (_, k) => 12 + k * 10.6)
+  );
+  // The roof: its slab, its parapet, the car park's bays and cars
+  portBox(
+    b,
+    [-21, 21, -21, 21, top, top + 1.2],
+    ROOF_CONCRETE_DARK,
+    false,
+    ROOF_SLAB
+  );
+  const deck = top + 1.2;
+  roofParapet(b, 21, 21, deck);
+  for (let k = 0; k < 5; k++) {
+    const y = -14.5 + k * 7;
+    quad(
+      b,
+      [-18.5, y - 0.2, deck + 0.04],
+      [-5.5, y - 0.2, deck + 0.04],
+      [-5.5, y + 0.2, deck + 0.04],
+      [-18.5, y + 0.2, deck + 0.04],
+      ROOF_HAZARD
+    );
+  }
+  [-11, -4, 3, 10].forEach((y, k) => {
+    if (k !== 2) {
+      roofCar(
+        b,
+        -12,
+        y,
+        deck,
+        ROOF_CAR_PAINTS[(k * 2) % ROOF_CAR_PAINTS.length]
+      );
+    }
+  });
+  // The lamp posts, the water tower, the stairwell, the AC units, the antenna
+  for (const y of [-16, 12]) {
+    b.prism([-2, y, deck], [-2, y, deck + 9], 0.3, 0.22, 5, ROOF_METAL);
+    b.blob([-2, y, deck + 9.4], 0.8, 0.5, ROOF_LAMP, 0.05, true);
+  }
+  roofWaterTower(b, [12, -11, deck], 4, ROOF_METAL, NEON_CYAN);
+  portBox(b, [8, 17, 3, 11, deck, deck + 7], ROOF_CONCRETE, false, ROOF_SLAB);
+  roofPlate(b, [9.5, 12.5, deck, deck + 5], 11.02, 1, LIT_WARM, true);
+  roofPlate(b, [9.8, 12.2, deck + 5.5, deck + 6.5], 11.03, 1, NEON_GREEN, true);
+  roofAc(b, 3, -17, deck);
+  roofAc(b, 3, 6, deck);
+  b.prism([-16, -17, deck], [-16, -17, deck + 24], 0.8, 0.2, 4, ROOF_METAL);
+  for (const z of [6, 12, 18]) {
+    b.prism(
+      [-18, -17, deck + z],
+      [-14, -17, deck + z],
+      0.15,
+      0.15,
+      3,
+      ROOF_METAL
+    );
+  }
+  b.blob([-16, -17, deck + 24.4], 0.6, 0.6, LAMP_RED, 0.1, true);
+  // The big sign along the front, on its legs: its panel, its pink frame, its letters
+  // on both faces
+  const sz0 = deck + 5;
+  const sz1 = sz0 + 7.5;
+  for (const x of [-12, 0, 12]) {
+    b.prism([x, 17.6, deck], [x, 17.6, sz0], 0.35, 0.3, 4, ROOF_METAL_DARK);
+  }
+  portBox(b, [-16.5, 16.5, 17, 18.2, sz0, sz1], ROOF_HAZARD_DARK);
+  for (const [y, face] of [
+    [18.22, 1],
+    [16.98, -1],
+  ] as const) {
+    roofPlate(b, [-16.5, 16.5, sz0, sz0 + 0.5], y, face, NEON_PINK, true);
+    roofPlate(b, [-16.5, 16.5, sz1 - 0.5, sz1], y, face, NEON_PINK, true);
+    roofPlate(b, [-16.5, -16, sz0, sz1], y, face, NEON_PINK, true);
+    roofPlate(b, [16, 16.5, sz0, sz1], y, face, NEON_PINK, true);
+    roofText(b, "TOIT NEON", y + face * 0.02, face, sz0 + 1.6, 0.85, NEON_CYAN);
+  }
+}
+
+/**
+ * A lower block: a plum brick shaft (half 20 × 16) on its plinth (FOOTING_Z), five
+ * floors of windows (a few lit) and a lit shop front, a fire escape up its east side
+ * (+x, out to 24.5), a vertical HOTEL sign out from its west side near its front (-x,
+ * out to -23.6, its letters lit at night); on its roof (52) a parapet, a wooden water
+ * tower, AC units and an antenna
+ */
+function roofBlock(b: LowPolyBuilder) {
+  const top = 52;
+  portBox(b, [-20, 20, -16, 16, FOOTING_Z, top], ROOF_BRICK);
+  const lit = [LIT_WARM, NEON_PINK, LIT_WARM, NEON_CYAN];
+  for (let f = 0; f < 5; f++) {
+    const z = 7 + f * 9;
+    portBox(b, [-20.1, 20.1, -16.1, 16.1, z + 6.2, z + 7], ROOF_BRICK_DARK);
+    for (const face of [1, -1]) {
+      for (let w = 0; w < 5; w++) {
+        const x = -16 + w * 8;
+        const on = (f * 3 + w * 2 + (face > 0 ? 0 : 1)) % 4 === 0;
+        roofPlate(
+          b,
+          [x - 2, x + 2, z, z + 4.6],
+          face * 16.02,
+          face,
+          on ? lit[(f + w) % lit.length] : ROOF_GLASS,
+          on
+        );
+      }
+    }
+  }
+  // The shop front at the foot of its front: a lit window under a pink strip
+  roofPlate(b, [-14, 4, 0.5, 4.5], 16.03, 1, LIT_WARM, true);
+  roofPlate(b, [-15, 5, 4.8, 5.5], 16.04, 1, NEON_PINK, true);
+  roofFireEscape(b, 20, [9, 18, 27, 36, 45]);
+  // The HOTEL sign: a dark blade out from the west wall, its edge cyan
+  portBox(b, [-23.6, -20, 9.4, 10.6, 16, 49], ROOF_HAZARD_DARK);
+  for (const [y, face] of [
+    [10.62, 1],
+    [9.38, -1],
+  ] as const) {
+    roofPlate(b, [-23.6, -23.2, 16, 49], y, face, NEON_CYAN, true);
+    roofTextDown(b, "HOTEL", -21.6, y + face * 0.02, face, 47.5, 1, NEON_PINK);
+  }
+  // The roof: its parapet, a wooden water tower, AC units, an antenna
+  portBox(
+    b,
+    [-20.4, 20.4, -16, 16, top, top + 1],
+    ROOF_CONCRETE_DARK,
+    false,
+    ROOF_SLAB
+  );
+  const deck = top + 1;
+  roofParapet(b, 20.4, 16, deck);
+  roofWaterTower(b, [9, -5, deck], 4.2, ROOF_TANK);
+  roofAc(b, -10, -9, deck);
+  roofAc(b, -5, -9, deck);
+  roofAc(b, -10, 8, deck);
+  b.prism([-15, 4, deck], [-15, 4, deck + 16], 0.6, 0.15, 4, ROOF_METAL);
+  b.blob([-15, 4, deck + 16.3], 0.5, 0.5, LAMP_RED, 0.1, true);
+}
+
+/**
+ * Toit Néon's small pieces (neon_rooftop.py), one per variant (the prop's 6th number,
+ * a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: a neon sign on its two legs facing ±y, its pink frame and « NEON » lit at night;
+ * - 2, 4: a parked car along x (pink, teal), its lights lit at night;
+ * - 8: a concrete barrier along x, its hazard stripes, a pink neon tube on top;
+ * - 16: two AC units and a vent;
+ * - 32: a neon lamp post, its cyan tube and its lamp lit at night
+ */
+function roofPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    for (const x of [-5, 5]) {
+      b.prism([x, 0, -0.5], [x, 0, 4.2], 0.3, 0.3, 4, ROOF_METAL_DARK);
+    }
+    portBox(b, [-6.5, 6.5, -0.6, 0.6, 4, 10.5], ROOF_HAZARD_DARK);
+    for (const face of [1, -1]) {
+      const y = face * 0.62;
+      roofPlate(b, [-6.5, 6.5, 4, 4.5], y, face, NEON_PINK, true);
+      roofPlate(b, [-6.5, 6.5, 10, 10.5], y, face, NEON_PINK, true);
+      roofPlate(b, [-6.5, -6, 4, 10.5], y, face, NEON_PINK, true);
+      roofPlate(b, [6, 6.5, 4, 10.5], y, face, NEON_PINK, true);
+      roofText(b, "NEON", y + face * 0.02, face, 5.4, 0.75, NEON_CYAN);
+    }
+  });
+  part(2, 1, 0, () => roofCar(b, 0, 0, -0.3, ROOF_CAR_PAINTS[0]));
+  part(4, 1, 0, () => roofCar(b, 0, 0, -0.3, ROOF_CAR_PAINTS[1]));
+  part(8, 1, 0, () => {
+    portBox(
+      b,
+      [-6, 6, -1, 1, -0.5, 1],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_CONCRETE
+    );
+    portBox(b, [-6, 6, -0.6, 0.6, 1, 2.6], ROOF_CONCRETE);
+    for (const face of [1, -1]) {
+      for (let k = 0; k < 6; k++) {
+        const x = -5.6 + k * 2;
+        roofPlate(
+          b,
+          [x, x + 1, 1.2, 2.3],
+          face * 0.62,
+          face,
+          k % 2 ? ROOF_HAZARD_DARK : ROOF_HAZARD
+        );
+      }
+    }
+    portBox(b, [-6, 6, -0.25, 0.25, 2.6, 3.1], NEON_PINK, true);
+  });
+  part(16, 1, 0, () => {
+    roofAc(b, -2.2, -1.4, -0.3);
+    roofAc(b, 2.2, -1.4, -0.3);
+    b.prism([0, 1.8, -0.3], [0, 1.8, 4.5], 0.7, 0.7, 6, ROOF_METAL);
+    drum(b, 0, 1.8, 4.5, 5.2, 1.1, 1.1, 6, ROOF_METAL_DARK);
+  });
+  part(32, 1, 0, () => {
+    portBox(b, [-0.6, 0.6, -0.6, 0.6, -0.5, 0.8], ROOF_CONCRETE);
+    b.prism([0, 0, 0.8], [0, 0, 15], 0.3, 0.2, 5, ROOF_METAL_DARK);
+    portBox(b, [-0.2, 0.2, -0.2, 0.2, 4, 13], NEON_CYAN, true);
+    b.prism([0, 0, 15], [2.4, 0, 15.4], 0.18, 0.18, 4, ROOF_METAL_DARK);
+    b.blob([2.4, 0, 15], 0.7, 0.45, ROOF_LAMP, 0.05, true);
+  });
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -9065,6 +9647,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   portprop: portPropParts,
   tinastand: tinaStandParts,
   tinaprop: tinaPropParts,
+  rooftower: roofTowerParts,
+  roofprop: roofPropParts,
 };
 
 /**
