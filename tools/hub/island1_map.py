@@ -1105,7 +1105,12 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "galaprop",
               # (the culverts' stone heads where a stream passes under a road or a
               # trail: streams.py)
-              "culvert"]
+              "culvert",
+              # (Toit Néon's car park building: its façades' sections and corners'
+              # pillars round its raised deck, circuits.py ROOF_SHELL; its stairwell,
+              # water tower and radio masts on the deck: variants, circuits.py
+              # VARIANT_TYPES)
+              "roofshell", "roofgear"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2415,10 +2420,12 @@ def export(data, out_dir, holes=()):
     late_road = lay_late_roads(
         fin, data["roads"][n_roads - LATE_ROADS:n_roads - LATE_ROADS_AFTER])
     # (Toit Néon's spur road's last stretch a ramp up onto its deck: the late road
-    # before Neon Harbour's)
+    # before Neon Harbour's; its building's façades drawn by position, their own random
+    # numbers)
     late_props, late_roads, late_halves, late_mask = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS,
-        {"rooftop-arena": resample_px(data["roads"][n_roads - LATE_ROADS_AFTER - 1], 16)})
+        {"rooftop-arena": resample_px(data["roads"][n_roads - LATE_ROADS_AFTER - 1], 16)},
+        SEED + 2062)
     # (the last late roads on the ground the late circuits eased round their squares)
     late_road |= lay_late_roads(fin, data["roads"][n_roads - LATE_ROADS_AFTER:])
     gone = late_mask | late_road

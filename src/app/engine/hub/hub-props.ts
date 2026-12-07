@@ -1943,6 +1943,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A head beside the road (along x, 27 long, its front +y facing the stream): see
    * culvertHead(), its moss PARTS (culvertParts) */
   culvert: (b) => culvertHead(b),
+  // ---- Toit Néon's car park building round its raised deck (circuits.py) ----
+  /** A section of its façades or a corner's pillar: PARTS, its variants
+   * (roofShellParts) */
+  roofshell: () => undefined,
+  /** Its stairwell, water tower or a radio mast on its deck: PARTS, its variants
+   * (roofGearParts) */
+  roofgear: () => undefined,
 };
 
 const CULVERT_DARK = "#2b2a27";
@@ -10166,6 +10173,224 @@ function roofPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+/**
+ * Toit Néon's car park building's façades (circuits.py ROOF_SHELL): a section's half
+ * length along x (16 px at scale 100), its depth out from the deck's edge (+y, past
+ * the walls' one cell of slope: 19.5 px), its face carried down this far under the
+ * deck (the ground 26 to 77 px below it), its floors' height
+ */
+const ROOF_SHELL = { half: 32 / 3, depth: 13, low: -56, floor: 8 };
+/** Its floors' bands (lighter than the wall) */
+const ROOF_SPANDREL = "#4a4c5a";
+
+/**
+ * An upright rectangle in the plane x = `x`, from y0 to y1 and z0 to z1, facing +x
+ * (`face` 1) or -x (-1)
+ */
+function roofSidePlate(
+  b: LowPolyBuilder,
+  [y0, y1, z0, z1]: readonly number[],
+  x: number,
+  face: number,
+  color: string,
+  bright = false
+) {
+  if (face > 0) {
+    quad(b, [x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1], color, bright);
+  } else {
+    quad(b, [x, y1, z0], [x, y0, z0], [x, y0, z1], [x, y1, z1], color, bright);
+  }
+}
+
+/**
+ * A façade's floors on its face (`plate`: a rectangle [u0, u1, z0, z1] along it, its
+ * colour, lit or not) from the deck's edge down: a band at the deck, the floors'
+ * concrete bands and their open levels in the dark, a few lights in them
+ * (`lit(floor, k)`: the light of the k-th of two bays, or none)
+ */
+function roofFloors(
+  plate: (rect: readonly number[], color: string, bright?: boolean) => void,
+  u0: number,
+  u1: number,
+  lit: (floor: number, k: number) => string | undefined
+) {
+  const { floor, low } = ROOF_SHELL;
+  plate([u0, u1, -1.3, -0.7], NEON_PINK, true);
+  const bay = (u1 - u0) / 2;
+  for (let f = 0; -2.5 - (f + 1) * floor > low; f++) {
+    const top = -2.5 - f * floor;
+    plate([u0, u1, top - 3, top], ROOF_SPANDREL);
+    plate([u0 + 0.6, u1 - 0.6, top - floor, top - 3], ROOF_GLASS);
+    for (let k = 0; k < 2; k++) {
+      const color = lit(f, k);
+      if (color) {
+        const u = u0 + bay * (k + 0.5);
+        plate(
+          [u - bay * 0.32, u + bay * 0.32, top - 6.8, top - 4.2],
+          color,
+          true
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Toit Néon's car park building round its raised deck (circuits.py ROOF_SHELL), one
+ * per variant (the prop's 6th number, a bit each), its top at the deck's edge (the
+ * prop's ground), its front (+y) outward, its face carried down under the ground,
+ * each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1, 2: a section of façade (half 10.7 along x, 13 deep): its wall over the walls'
+ *   slope, a kerb along its edge, a neon band under it, the floors' concrete bands
+ *   and their open levels, a few lit (two patterns);
+ * - 4: a corner's pillar (13 × 13 from the corner, +x and +y outward), a cyan neon
+ *   strip down its edge
+ */
+function roofShellParts(b: LowPolyBuilder, part: PropPart) {
+  const { half: h, depth: d, low } = ROOF_SHELL;
+  const lights = [LIT_WARM, NEON_CYAN, LIT_WARM, NEON_PINK];
+  for (const [bit, seed] of [
+    [1, 0],
+    [2, 1],
+  ] as const) {
+    part(bit, 1, 0, () => {
+      portBox(b, [-h, h, 0, d, low, 0.15], ROOF_CONCRETE, false, ROOF_SLAB);
+      portBox(
+        b,
+        [-h, h, d - 1.2, d, 0.15, 1.4],
+        ROOF_CONCRETE_DARK,
+        false,
+        ROOF_HAZARD
+      );
+      roofFloors(
+        (rect, color, bright) => roofPlate(b, rect, d + 0.02, 1, color, bright),
+        -h,
+        h,
+        (f, k) =>
+          (f * 3 + k * 2 + seed * 5) % 4 === 0
+            ? lights[(f + k + seed) % lights.length]
+            : undefined
+      );
+    });
+  }
+  part(4, 1, 0, () => {
+    portBox(b, [0, d, 0, d, low, 0.15], ROOF_CONCRETE, false, ROOF_SLAB);
+    portBox(
+      b,
+      [0, d, d - 1.2, d, 0.15, 1.4],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_HAZARD
+    );
+    portBox(
+      b,
+      [d - 1.2, d, 0, d - 1.2, 0.15, 1.4],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_HAZARD
+    );
+    const none = () => undefined;
+    roofFloors(
+      (rect, color, bright) => roofPlate(b, rect, d + 0.02, 1, color, bright),
+      0,
+      d - 0.6,
+      none
+    );
+    roofFloors(
+      (rect, color, bright) =>
+        roofSidePlate(b, rect, d + 0.02, 1, color, bright),
+      0,
+      d - 0.6,
+      none
+    );
+    portBox(
+      b,
+      [d - 0.6, d + 0.4, d - 0.6, d + 0.4, low, -0.4],
+      NEON_CYAN,
+      true
+    );
+  });
+}
+
+/**
+ * Toit Néon's pieces on its raised deck (circuits.py VARIANT_TYPES, at the circuit's
+ * places), one per variant (the prop's 6th number, a bit each), each within its solid
+ * (island.ts SOLID_VARIANTS):
+ *
+ * - 1: the stairwell (half 9.3 × 12, 15 high), its door at the front (+y) under its
+ *   cyan light, its windows lit along its sides, a green EXIT sign on its roof;
+ * - 2: a water tower on four legs (the kart drives between them), a cyan neon ring
+ *   round its tank;
+ * - 4: a radio mast (~34 high): three legs braced, red lights up it, a dish
+ */
+function roofGearParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    portBox(b, [-9.3, 9.3, -12, 12, -0.5, 14], ROOF_CONCRETE, false, ROOF_SLAB);
+    portBox(
+      b,
+      [-10, 10, -12.7, 12.7, 14, 15],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_SLAB
+    );
+    roofPlate(b, [-2.7, 2.7, 0, 8.7], 12.02, 1, ROOF_METAL_DARK);
+    roofPlate(b, [-1.8, 1.8, 9.4, 10.1], 12.02, 1, NEON_CYAN, true);
+    for (const face of [-1, 1]) {
+      for (const y of [-6.7, 0, 6.7]) {
+        roofSidePlate(
+          b,
+          [y - 1.7, y + 1.7, 7.5, 9.1],
+          face * 9.32,
+          face,
+          LIT_WARM,
+          true
+        );
+      }
+    }
+    portBox(b, [-4, 4, 10.6, 11.6, 15, 18.4], ROOF_HAZARD_DARK);
+    roofText(b, "EXIT", 11.62, 1, 15.6, 0.45, NEON_GREEN);
+  });
+  part(2, 1, 0, () => roofWaterTower(b, [0, 0, -0.3], 6, ROOF_TANK, NEON_CYAN));
+  part(4, 1, 0, () => {
+    portBox(b, [-2.6, 2.6, -2.6, 2.6, -0.5, 0.6], ROOF_CONCRETE);
+    const height = 28;
+    const legs = [0, 1, 2].map((k) => (k * Math.PI * 2) / 3 + 0.3);
+    const foot = (a: number, z: number): Vec => {
+      const spread = 2.1 * (1 - z / height) + 0.3;
+      return [Math.cos(a) * spread, Math.sin(a) * spread, z];
+    };
+    for (const a of legs) {
+      b.prism(foot(a, 0.6), foot(a, height), 0.3, 0.2, 4, ROOF_METAL_DARK);
+    }
+    for (let z = 4; z < height - 2; z += 5) {
+      for (let k = 0; k < 3; k++) {
+        b.prism(
+          foot(legs[k], z),
+          foot(legs[(k + 1) % 3], z + 2.4),
+          0.14,
+          0.14,
+          3,
+          ROOF_METAL
+        );
+      }
+    }
+    b.prism([0, 0, height], [0, 0, height + 5.3], 0.17, 0.1, 4, ROOF_METAL);
+    for (const z of [height / 3, (height * 2) / 3, height + 5.6]) {
+      b.blob([0, 0, z], 0.75, 0.75, LAMP_RED, 0, true);
+    }
+    const dish = foot(legs[0], height * 0.55);
+    b.prism(
+      dish,
+      [dish[0] + 1.3, dish[1] + 0.7, dish[2] + 0.4],
+      2,
+      0.4,
+      8,
+      "#8a8e98"
+    );
+  });
+}
+
 const ORBIT_CONCRETE = "#cfc8bc";
 const ORBIT_CONCRETE_DARK = "#8e8980";
 const ORBIT_ORANGE = "#e2762c";
@@ -11341,6 +11566,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   cliffgallery: cliffGalleryParts,
   galaprop: galaPropParts,
   culvert: culvertParts,
+  roofshell: roofShellParts,
+  roofgear: roofGearParts,
 };
 
 /**

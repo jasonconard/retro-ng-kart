@@ -55,6 +55,8 @@ from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+from local_random import local_uniform
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 ASSETS = os.path.join(ROOT, "src", "assets")
 
@@ -90,7 +92,7 @@ MODEL_TYPES = {"palm": "palm", "tree": "oak", "bush": "bush", "rock": "rock",
 #: The hub's types built from an arena's own models (world/props/, their front at the
 #: hub's +y): the map's rotation (the way they face: 0 east, 90 south) turned into the
 #: hub's (0: their front to the north); a circuit's type too (VARIANT_TYPES)
-FACING_TYPES = {"igloo", "snowman", "dojo-hall"}
+FACING_TYPES = {"igloo", "snowman", "dojo-hall", "rooftop-stairwell"}
 #: The circuit's types whose model runs along the map's rotation (the hub model's x)
 ALONG_TYPES = {"dojo-torii"}
 #: The hub's types drawn in variants (PARTS in hub-props.ts: a bit of the instance's
@@ -106,18 +108,34 @@ VARIANT_TYPES = {
     "dojo-toro": ("dojowall", 2),
     # (Toit Néon's parked cars (pink for the warm paints, teal for the others), its
     # concrete barriers, AC units and neon lamp posts: neon_rooftop.py's `roofprop`
-    # variants, at the map's size (VARIANT_SCALES); its stairwell, water tower,
-    # antennas, vents and cones left out, its walls the relief's)
+    # variants, at the map's size (VARIANT_SCALES); its vents and cones left out, its
+    # walls the relief's)
     "rooftop-car": ("roofprop", lambda m: 2 if _warm(m.get("color", "#7a1f3a")) else 4),
     "rooftop-barrier": ("roofprop", 8),
     "rooftop-ac": ("roofprop", 16),
     "rooftop-lamp": ("roofprop", 32),
+    # (its stairwell (its door the map's front: FACING_TYPES), water tower and radio
+    # masts on its deck: `roofgear`'s variants; those off its deck left out, _roof)
+    "rooftop-stairwell": ("roofgear", 1),
+    "rooftop-water-tower": ("roofgear", 2),
+    "rooftop-antenna": ("roofgear", 4),
 }
 #: The hub's scale (%) of a VARIANT_TYPES model at the map's size (the hub's model
 #: smaller than the circuit's), else 100 / HUB_PROP_SCALE: the car 22 px long, the
-#: barrier 20, the AC unit 17, the lamp post 22 px high
+#: barrier 20, the AC unit 17, the lamp post 22 px high; the stairwell 40 px long, the
+#: water tower 35 px high, the radio mast 55 px
 VARIANT_SCALES = {"rooftop-car": 131, "rooftop-barrier": 111, "rooftop-ac": 110,
-                  "rooftop-lamp": 95}
+                  "rooftop-lamp": 95, "rooftop-stairwell": 110,
+                  "rooftop-water-tower": 115, "rooftop-antenna": 110}
+#: A raised arena's building (`roof`): its façades, `roofshell`'s variants
+#: (hub-props.ts roofShellParts, front +y outward, its top at the deck's edge, its face
+#: carried down under the ground): its sections (two patterns of lit windows, drawn
+#: by position: local_random) along each side, a pillar on each corner; a section's
+#: length (px, scale 100) and the façade's reach out from the deck's last ring of
+#: points (px: past the ring of ground points beyond it, the walls' one cell of slope
+#: hidden behind); no section across its ramp (its road's half width either side)
+ROOF_SHELL = {"type": "roofshell", "sections": (1, 2), "corner": 4, "length": 32,
+              "reach": 19.5}
 
 
 def _warm(color):
@@ -417,11 +435,13 @@ CIRCUITS = [
         # Its deck (its relief kept: the upper deck, the helipad, the kickers) raised
         # `height` px over the island's ground round the square, out to `edge` px from
         # its middle (a square: the deck and its parapet), its walls falling to the
-        # ground over `fall` px (the kart drives off and falls); its spur road's last
-        # `ramp` px (along the road, its half width and its sides' px) a ramp up onto
-        # the deck; nothing changed in the square beyond the walls (the island's ground,
-        # biome and props: the city's lots near its south-west corner)
-        "roof": {"height": 40, "edge": 328, "fall": 24, "ramp": (340, 34, 16),
+        # ground over `fall` px (one cell: from the deck's last ring of points straight
+        # to the ground's, a sheer drop) behind its building's façades (ROOF_SHELL: the
+        # kart stopped at the deck's edge); its spur road's last `ramp` px (along the
+        # road, its half width and its sides' px) a ramp up onto the deck, through a
+        # gap in the façades; nothing changed in the square beyond the façades (the
+        # island's ground, biome and props: the city's lots near its south-west corner)
+        "roof": {"height": 40, "edge": 328, "fall": 8, "ramp": (340, 34, 16),
                  "walls": "city"},
         # Its ground drawn up to its parapet
         "yard": 324,
@@ -812,12 +832,14 @@ def _erase_red(rgba, boxes):
     return out
 
 
-def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None):
+def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None,
+                   seed=0):
     """Stamps every circuit (`ids`: those only) into fin (heights px, biome, water,
     road, lava, the road's distance, the attributes). Returns (props [type, x, y,
     scale, rot], roads [[x, y]...] px, the roads' half widths, the squares' mask); an
     arena has no road of its own. `ramps`: {circuit id: its spur road's points px,
-    from the island's road to its start} for the raised ones (`roof`)"""
+    from the island's road to its start} for the raised ones (`roof`); `seed`: their
+    façades' random numbers (local_random)"""
     H, W = fin["h"].shape
     props, roads, halves = [], [], []
     mask = np.zeros((H, W), bool)
@@ -825,7 +847,7 @@ def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None):
         if ids is not None and spec["id"] not in ids:
             continue
         p, r = _stamp(spec, fin, cell, names, prop_types, mask,
-                      (ramps or {}).get(spec["id"]))
+                      (ramps or {}).get(spec["id"]), seed)
         props += p
         if r is not None:
             roads.append(r)
@@ -845,7 +867,7 @@ def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None):
     return props, roads, halves, mask
 
 
-def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None):
+def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
     cid = spec["id"]
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
     img = lambda name: np.array(Image.open(os.path.join(ASSETS, "img", "maps", name))
@@ -984,6 +1006,7 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None):
         props = _roof(spec, fin, cell, size, i0, j0, n, base, h_rel,
                       (biome, names.index(spec["roof"]["walls"])), mask, ramp,
                       _props(spec, meta, size, prop_types))
+        props += _shell(spec, fin, cell, size, prop_types, ramp, seed)
         _report(cid, base, i0, j0, n, props, water, lava, road)
         return props, None
 
@@ -1200,7 +1223,9 @@ def _roof(spec, fin, cell, size, i0, j0, n, base, h_rel, biome, mask, ramp, prop
                                                      fin["biome"][sl]))
     for key in ("water", "lava", "bridge", "frozen", "sea"):
         fin[key][sl] &= ~foot
-    mask[sl] |= foot
+    # (the square's: its building's footprint out to its façades, ROOF_SHELL; the
+    # island's props there removed)
+    mask[sl] |= foot | (d <= _shell_inner(edge, cell) + ROOF_SHELL["reach"] + cell / 4)
     if ramp is not None:
         _ramp(spec, fin, cell, (cxp, cyp), ramp, names_biome=walls_biome)
     print("circuit %s: deck %.0f..%.0f px over the ground's %.0f..%.0f (walls %.0f px "
@@ -1266,6 +1291,63 @@ def _ramp(spec, fin, cell, centre, road, names_biome):
                                           fin["biome"][j0:j1, i0:i1])
     print("circuit %s: its ramp %.0f px from %.0f to %.0f px (%.0f %%)" % (
         spec["id"], length, foot, top, 100 * (top - foot) / length))
+
+
+def _shell_inner(edge, cell):
+    """A raised arena's deck's last ring of points (px from its middle, which is on a
+    point: its square's side an even number of cells)"""
+    return int(edge // cell) * cell
+
+
+def _shell(spec, fin, cell, size, prop_types, road, seed):
+    """A raised arena's building's façades (ROOF_SHELL): its sections along each side
+    of its deck and a pillar on each corner, on the deck's last ring of points (the
+    prop at the deck's height there, its face out over the walls' one cell of slope,
+    down under the ground), turned outward (0: north); none across its ramp (`road`:
+    its spur road's points px). Returns the props [type, x, y, scale, rot, variant]"""
+    shell = ROOF_SHELL
+    kind = prop_types.index(shell["type"])
+    cxp, cyp = spec["x0"] + size / 2, spec["y0"] + size / 2
+    assert cxp % cell == 0 and cyp % cell == 0, "a raised arena's middle off a point"
+    inner = _shell_inner(spec["roof"]["edge"], cell)
+    length = shell["length"]
+    count = int(round(2 * inner / length))
+    # (its ramp's road where it crosses the façades' band: its span along each side)
+    gaps = {}
+    if road is not None:
+        half = spec["roof"]["ramp"][1]
+        for x, y in np.asarray(road, float):
+            dx, dy = x - cxp, y - cyp
+            if not inner - cell <= max(abs(dx), abs(dy)) <= inner + shell["reach"] + cell:
+                continue
+            side = ("E" if dx > 0 else "W") if abs(dx) >= abs(dy) else \
+                ("S" if dy > 0 else "N")
+            along = dy if side in "EW" else dx
+            lo, hi = gaps.get(side, (np.inf, -np.inf))
+            gaps[side] = (min(lo, along - half), max(hi, along + half))
+    props, cut = [], 0
+    # (each side: its outward normal, its rotation)
+    for side, (nx, ny), rot in (("N", (0, -1), 0), ("W", (-1, 0), 90),
+                                ("S", (0, 1), 180), ("E", (1, 0), 270)):
+        lo, hi = gaps.get(side, (np.inf, -np.inf))
+        for k in range(count):
+            u = -inner + length * (k + 0.5)
+            if u + length / 2 > lo and u - length / 2 < hi:
+                cut += 1
+                continue
+            x = cxp + nx * inner + (u if ny else 0)
+            y = cyp + ny * inner + (u if nx else 0)
+            pick = local_uniform(seed, x, y)[0]
+            bit = shell["sections"][int(pick * len(shell["sections"]))]
+            props.append([kind, int(x), int(y), 100, rot, bit])
+        # (its corner at its right end seen from outside: the pillar turned as the
+        # side, its +y and +x outward: north-east, north-west, south-west, south-east)
+        cx_ = cxp + (nx * inner if nx else inner * (1 if ny < 0 else -1))
+        cy_ = cyp + (ny * inner if ny else inner * (-1 if nx < 0 else 1))
+        props.append([kind, int(cx_), int(cy_), 100, rot, shell["corner"]])
+    print("circuit %s: its façades: %d sections, %d corners (%d cut by its ramp), "
+          "at %d px from its middle" % (spec["id"], len(props) - 4, 4, cut, inner))
+    return props
 
 
 def _track(spec, fin, cell, size, i0, j0, n, ii, jj, base, props, water, lava, road):

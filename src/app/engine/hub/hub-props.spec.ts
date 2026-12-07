@@ -9,6 +9,7 @@ import {
 } from "./hub-props";
 import {
   FLOOR_PROPS,
+  HUB_PROP_SCALE,
   LIFT_ZERO,
   propSlope,
   propVariant,
@@ -18,6 +19,7 @@ import {
   SOLID_PROPS,
   SOLID_VARIANTS,
 } from "./island";
+import type { SolidBox } from "./island";
 
 describe("hub props: the windmill's sails", () => {
   const geometry = propModel("windmill");
@@ -1393,6 +1395,41 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
     }
     expect(variant("roofprop", 32).z).toBeGreaterThan(14);
     expect(variant("roofprop", 1).z).toBeGreaterThan(10);
+  });
+
+  it("draws its building's façades from the deck's edge down, within their solids", () => {
+    expect(bits("roofshell")).toEqual([1, 2, 4]);
+    const solids = SOLID_VARIANTS["roofshell"];
+    for (const bit of [1, 2, 4]) {
+      const [[cx, cy, hx, hy]] = solids[bit] as readonly SolidBox[];
+      const piece = variant("roofshell", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(Math.abs(cx) + hx + 0.5);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(cy + hy + 0.5);
+      // (its top at the deck's edge, a kerb on it; its face down under the ground,
+      // the deck 26 to 77 px over it)
+      expect(piece.z, `${bit}`).toBeLessThan(2);
+      expect(piece.low * HUB_PROP_SCALE, `${bit}`).toBeLessThan(-80);
+      // (the neon along it, the floors' lights)
+      expect(piece.bright, `${bit}`).toBeGreaterThan(0);
+    }
+    // (the sections side by side: 32 px long at scale 100)
+    const [[, , half]] = solids[1] as readonly SolidBox[];
+    expect(2 * half * HUB_PROP_SCALE).toBeCloseTo(32);
+  });
+
+  it("draws its stairwell, water tower and radio masts within their solids", () => {
+    expect(bits("roofgear")).toEqual([1, 2, 4]);
+    const solids = SOLID_VARIANTS["roofgear"];
+    const [hx, hy] = solids[1] as readonly number[];
+    expect(variant("roofgear", 1).x).toBeLessThanOrEqual(hx + 0.05);
+    expect(variant("roofgear", 1).y).toBeLessThanOrEqual(hy + 0.05);
+    // (the kart drives between the water tower's four legs, under its tank)
+    expect((solids[2] as readonly SolidBox[]).length).toBe(4);
+    expect(variant("roofgear", 2).z).toBeGreaterThan(15);
+    expect(variant("roofgear", 4).z).toBeGreaterThan(30);
+    for (const bit of [1, 2, 4]) {
+      expect(variant("roofgear", bit).bright, `${bit}`).toBeGreaterThan(0);
+    }
   });
 });
 
