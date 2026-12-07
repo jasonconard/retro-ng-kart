@@ -1,5 +1,6 @@
 import { firstValueFrom } from "rxjs";
-import { disposeHubDecals, setHubDecals } from "./hub-decals";
+import { disposeHubDecals, HUB_DECALS, setHubDecals } from "./hub-decals";
+import { decalSurface } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { HubGrass } from "./hub-grass";
@@ -82,6 +83,7 @@ import {
 } from "./hub-features";
 import { spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
+import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService } from "./carnet/carnet.service";
 import { faunaAround } from "./carnet/carnet-detect";
@@ -229,6 +231,8 @@ export class HubService {
   private sky: HubSky | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
+  /** Where the chase camera looks (the kart, ahead of it) */
+  private readonly lookTarget = new Vector3();
   private profile: HubProfile = HUB_PROFILES.desktop;
   private resolution = new AdaptiveResolution(1, 1);
   private weather: HubWeatherState | null = null;
@@ -1134,7 +1138,11 @@ export class HubService {
     this.features?.render(
       now,
       player,
-      Math.max(MIN_BELT_LIGHT, Math.min(1, Math.max(light.r, light.g, light.b)))
+      Math.max(
+        MIN_BELT_LIGHT,
+        Math.min(1, Math.max(light.r, light.g, light.b))
+      ),
+      light
     );
     const renderer = this.renderer;
     renderer.clear();
@@ -1266,11 +1274,33 @@ export class HubService {
       terrain.heightAt(camera.position.x, -camera.position.y) +
         CAMERA_GROUND_CLEARANCE
     );
-    camera.lookAt(
+    const target = this.lookTarget.set(
       obj.position.x + CAMERA_FOCUS * cos * view,
       obj.position.y + CAMERA_FOCUS * sin * view,
       this.cameraGround + player.z - CAMERA_HEIGHT + this.cameraPitch
     );
+    // Circuit Tina's anti-gravity sections (near them): the kart on the wall, the
+    // camera rolling with it, as in the race
+    const walls = this.features?.antiGravity() ?? null;
+    if (walls) {
+      const entered = walls.place(
+        obj,
+        camera,
+        target,
+        x,
+        y,
+        ground,
+        angle,
+        delta
+      );
+      if (entered && !this.silent) {
+        this.audio.synth((ctx, out) => playAntiGravitySound(ctx, out));
+      }
+    } else {
+      obj.quaternion.identity();
+      camera.up.set(0, 0, 1);
+    }
+    camera.lookAt(target);
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
       obj.position.x += 0.1;
     }
@@ -1409,6 +1439,19 @@ export class HubService {
           )
         );
       },
+      surface: (box) =>
+        decalSurface(
+          box,
+          island.info.decals ?? [],
+          island.info.decalPages ?? [],
+          (page) => {
+            const texture = HUB_DECALS.uDecalPages.value[page];
+            // (its page not loaded yet: the 1-texel blank)
+            return (texture?.image as { width?: number } | null)?.width > 1
+              ? texture
+              : null;
+          }
+        ),
       push: (racer, dx, dy) => {
         const x = racer.x + dx;
         const y = racer.y + dy;

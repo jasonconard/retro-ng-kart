@@ -48,6 +48,11 @@ export interface SurfacePose {
   /** The road's way there (map px, unit) */
   tx: number;
   ty: number;
+  /**
+   * How far past the wall's top (its curbs' outer edge) the point is, toward the
+   * rising side (map px; negative on the road): the island stops the kart there
+   */
+  over: number;
 }
 
 /** Map px past the road's (and its curbs') half where a point is still on the zone */
@@ -269,6 +274,7 @@ export class AntiGravity {
     out.strength = strength;
     out.tx = tx;
     out.ty = ty;
+    out.over = u - zone.half - (zone.curb ?? 0);
     return true;
   }
 
@@ -285,6 +291,7 @@ export class AntiGravity {
       strength: 0,
       tx: 1,
       ty: 0,
+      over: -Infinity,
     };
   }
 

@@ -1,16 +1,20 @@
-import { Scene } from "three";
+import { Color, Scene } from "three";
 import { CircuitConveyor } from "../models/circuit";
 import { Racer } from "../models/racer";
 import { CircuitTrap } from "../traps/trap";
 import { TrapHost, Traps } from "../traps/traps";
+import { AntiGravityZone } from "../world/antigravity";
 import { beltPush, Belts } from "../world/belts";
+import { HubAntiGravity, HubSurface } from "./hub-antigravity";
 
 /**
  * The laid circuits' features on the island (features.json, tools/hub/circuit_features.py):
  * their traps (Frost Peak's snowballs, Dédale Ninja's blades, trapdoors, shurikens and
- * lanterns...) and conveyor belts, at their places on the island. The races' own code
- * runs them (traps/traps.ts, world/belts.ts) through a host the hub gives (TrapHost:
- * the island's relief, its walls, the kart's spin-out, a trapdoor's fall).
+ * lanterns...), conveyor belts and anti-gravity sections (Circuit Tina's curled walls),
+ * at their places on the island. The races' own code runs them (traps/traps.ts,
+ * world/belts.ts, world/antigravity*.ts) through a host the hub gives (TrapHost: the
+ * island's relief, its walls, the kart's spin-out, a trapdoor's fall; the walls'
+ * texture: the circuit's decal).
  *
  * Mobiles first: a circuit's group is built only while the kart is within the profile's
  * `featureRange` of its square, let go (its meshes freed) once it is FEATURE_HYSTERESIS
@@ -36,6 +40,8 @@ export interface HubCircuitFeatures {
   box: [number, number, number, number];
   traps: CircuitTrap[];
   conveyors: CircuitConveyor[];
+  /** Its anti-gravity sections (their points the island's), if it has any */
+  antiGravity?: AntiGravityZone[];
 }
 
 export interface HubFeaturesFile {
@@ -49,6 +55,8 @@ export interface HubFeaturesHost extends TrapHost {
   ready(box: HubCircuitFeatures["box"]): boolean;
   /** A belt pushes the kart (map px), if it can go there */
   push(racer: Racer, dx: number, dy: number): void;
+  /** The texture of a circuit's square (its decal), for its anti-gravity walls */
+  surface?(box: HubCircuitFeatures["box"]): HubSurface | null;
 }
 
 /** Distance from (x, y) to the box (0 inside) */
@@ -91,6 +99,7 @@ interface Group {
   features: HubCircuitFeatures;
   traps: Traps | null;
   belts: Belts | null;
+  walls: HubAntiGravity | null;
   live: boolean;
   /** Physics ticks since it was built (its clock) */
   ticks: number;
@@ -110,6 +119,7 @@ export class HubFeatures {
       features: f,
       traps: null,
       belts: null,
+      walls: null,
       live: false,
       ticks: 0,
     }));
@@ -153,8 +163,24 @@ export class HubFeatures {
     }
   }
 
-  /** Every frame: the live groups drawn (`light`: the belts' arrows by the hour) */
-  render(now: number, player: Racer, light = 1) {
+  /**
+   * The live anti-gravity sections (one circuit has them: the first live one's), null
+   * far from them
+   */
+  antiGravity(): HubAntiGravity | null {
+    for (const group of this.groups) {
+      if (group.walls) {
+        return group.walls;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Every frame: the live groups drawn (`light`: the belts' arrows by the hour; `tint`:
+   * the anti-gravity walls' light)
+   */
+  render(now: number, player: Racer, light = 1, tint: Color | null = null) {
     for (const group of this.groups) {
       if (!group.live) {
         continue;
@@ -162,12 +188,20 @@ export class HubFeatures {
       group.traps?.render(now, group.ticks * PHYSICS_STEP, [player]);
       group.belts?.setLight(light);
       group.belts?.render(now);
+      group.walls?.render(now, tint);
     }
   }
 
-  /** A live trap in the way (a crusher down): the kart can't go there */
+  /**
+   * A live trap in the way (a crusher down), an anti-gravity wall's top: the kart
+   * can't go there
+   */
   blocks(racer: Racer, x: number, y: number): boolean {
-    return this.groups.some((g) => g.traps?.blocks(racer, x, y) ?? false);
+    return this.groups.some(
+      (g) =>
+        (g.traps?.blocks(racer, x, y) ?? false) ||
+        (g.walls?.blocks(racer, x, y) ?? false)
+    );
   }
 
   dispose() {
@@ -189,6 +223,16 @@ export class HubFeatures {
             (x, y) => this.host.heightAt(x, y) + BELT_LIFT
           )
         : null;
+    const zones = group.features.antiGravity ?? [];
+    group.walls =
+      zones.length > 0
+        ? new HubAntiGravity(
+            this.scene,
+            zones,
+            (x, y) => this.host.heightAt(x, y),
+            this.host.surface?.(group.features.box) ?? null
+          )
+        : null;
     group.ticks = 0;
     group.live = true;
   }
@@ -196,8 +240,10 @@ export class HubFeatures {
   private release(group: Group) {
     group.traps?.dispose();
     group.belts?.dispose();
+    group.walls?.dispose();
     group.traps = null;
     group.belts = null;
+    group.walls = null;
     group.live = false;
   }
 }

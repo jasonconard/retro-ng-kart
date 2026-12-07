@@ -1,7 +1,8 @@
 """
 The circuits' features on the island: the traps (src/app/engine/traps: lasers, crushers,
 electric plates, Frost Peak's snowballs, Dédale Ninja's blades, trapdoors, shurikens and
-lanterns) and the conveyor belts of every circuit laid into it (circuits.py), read from
+lanterns), the conveyor belts and the anti-gravity sections (Circuit Tina's curled walls,
+src/app/engine/world/antigravity.ts) of every circuit laid into it (circuits.py), read from
 its race map (src/assets/json/maps/<id>.json) and put on the island with the pose's own
 transformation (circuits.py to_island: turned `turns` quarter turns, its corner at x0,
 y0; one map px an island px; their heights the island's relief as laid, read by the
@@ -17,7 +18,15 @@ near its square (hub-features.ts).
 - rectangles along the map's axes (a belt's x, y, width, height; a crusher's or a
   trapdoor's width and depth about its middle): their corner pixels turned, the box
   round them (width and depth swapped on an odd number of quarter turns);
+- an anti-gravity section's centreline (`antiGravity`, its `points`): each point
+  to_island; its half, curbs, rising side, angle, flat share and ramp as they are (a
+  quarter turn keeps the driving direction's right on its right);
 - the rest (timings, heights over the floor, colours) as they are.
+
+An anti-gravity section is drawn by the hub as in the race (its wall a mesh of its own,
+the kart laid on it, the camera rolling): the island's ground under it must be flat at
+the circuit's height (no relief through the wall) and no prop may stand on its road or
+its wall (check: `check`).
 
 usage: .venv/bin/python tools/hub/circuit_features.py [island dir]   (features.json
 alone, without the whole export; island1_map.py --export writes it too)
@@ -91,15 +100,24 @@ def place_belt(spec, size, belt):
     return out
 
 
+def place_zone(spec, size, zone):
+    """An anti-gravity section on the island: its centreline's points placed"""
+    out = dict(zone)
+    out["points"] = [place_point(spec, size, p) for p in zone["points"]]
+    return out
+
+
 def circuit_features(spec):
-    """A laid circuit's traps and belts on the island, or None when it has none"""
+    """A laid circuit's traps, belts and anti-gravity sections on the island, or None
+    when it has none"""
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
     traps = meta.get("traps") or []
     belts = meta.get("conveyors") or []
-    if not traps and not belts:
+    zones = meta.get("antiGravity") or []
+    if not traps and not belts and not zones:
         return None
     size = map_size(spec)
-    return {
+    out = {
         "id": spec["id"],
         "name": meta.get("name", spec["id"]),
         # (its square: the hub builds its group near it)
@@ -107,6 +125,69 @@ def circuit_features(spec):
         "traps": [place_trap(spec, size, t) for t in traps],
         "conveyors": [place_belt(spec, size, b) for b in belts],
     }
+    if zones:
+        out["antiGravity"] = [place_zone(spec, size, z) for z in zones]
+    return out
+
+
+#: A section's wall: its lip past the curbs (px, antigravity-view.ts's LIP), the room
+#: kept round it (px): the ground flat and no prop there
+ZONE_LIP = 3
+ZONE_ROOM = 4
+#: The ground under a section: as flat as this (px, its highest less its lowest)
+ZONE_FLAT = 1.0
+
+
+def zone_reach(zone):
+    """How far from a section's centreline its road, curbs and wall reach (px)"""
+    return zone["half"] + zone.get("curb", 0) + ZONE_LIP + ZONE_ROOM
+
+
+def zone_distance(zone, x, y):
+    """Distance from (x, y) (arrays) to a section's centreline (px): the nearest of
+    its segments"""
+    import numpy as np
+    pts = np.asarray(zone["points"], float)
+    x = np.asarray(x, float)[..., None]
+    y = np.asarray(y, float)[..., None]
+    ax, ay = pts[:-1, 0], pts[:-1, 1]
+    dx, dy = pts[1:, 0] - ax, pts[1:, 1] - ay
+    len2 = np.maximum(dx * dx + dy * dy, 1e-9)
+    t = np.clip(((x - ax) * dx + (y - ay) * dy) / len2, 0, 1)
+    return np.hypot(ax + dx * t - x, ay + dy * t - y).min(axis=-1)
+
+
+def zone_cells(zone, cell, shape):
+    """The island's points (j, i arrays) under a section's road and wall"""
+    import numpy as np
+    pts = np.asarray(zone["points"], float)
+    reach = zone_reach(zone) + cell
+    i0 = max(0, int((pts[:, 0].min() - reach) // cell))
+    i1 = min(shape[1] - 1, int((pts[:, 0].max() + reach) // cell) + 1)
+    j0 = max(0, int((pts[:, 1].min() - reach) // cell))
+    j1 = min(shape[0] - 1, int((pts[:, 1].max() + reach) // cell) + 1)
+    jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+    near = zone_distance(zone, ii * cell, jj * cell) <= reach
+    return jj[near], ii[near]
+
+
+def flatten_zones(h, cell, circuits=CIRCUITS):
+    """The export's: the ground under each laid circuit's anti-gravity sections set to
+    its median there (a flat circuit's is already: nothing changes; the wall's mesh
+    stands on it, no relief through it). Returns the points changed"""
+    import numpy as np
+    changed = 0
+    for spec in circuits:
+        group = circuit_features(spec)
+        for zone in (group or {}).get("antiGravity", []):
+            jj, ii = zone_cells(zone, cell, h.shape)
+            if not len(jj):
+                continue
+            level = float(np.median(h[jj, ii]))
+            off = np.abs(h[jj, ii] - level) > 1e-6
+            changed += int(off.sum())
+            h[jj, ii] = level
+    return changed
 
 
 def features(circuits=CIRCUITS):
@@ -132,9 +213,10 @@ def _points(trap):
     return pts
 
 
-def check(base, water, cell):
+def check(base, water, cell, heights=None, props=None, prop_types=None):
     """check_island.py's: features.json there, each feature in its circuit's square and
-    on dry ground. Returns (report, problems)"""
+    on dry ground; each anti-gravity section in its square, on dry and flat ground
+    (`heights`), no prop on its road or wall (`props`). Returns (report, problems)"""
     path = os.path.join(base, "features.json")
     if not os.path.exists(path):
         return "none", ["missing features.json (island1_map.py --export)"]
@@ -145,6 +227,11 @@ def check(base, water, cell):
                                                                  FORMAT))
     rows, cols = water.shape
     count = 0
+    if heights is None and any(g.get("antiGravity") for g in data.get("circuits", [])):
+        # (the island's heights and props read here: check_island.py passes its water)
+        from check_island import load
+        info, heights, _, _, props = load(base)
+        prop_types = info.get("propTypes")
     for group in data.get("circuits", []):
         x0, y0, x1, y1 = group["box"]
         items = group["traps"] + [
@@ -162,7 +249,46 @@ def check(base, water, cell):
                 j = min(rows - 1, max(0, round(y / cell)))
                 if water[j, i]:
                     problems.append("feature %s: in the water" % where)
+        for zone in group.get("antiGravity", []):
+            count += 1
+            problems += _check_zone(group, zone, water, cell, heights, props,
+                                    prop_types)
     return "%d (%d circuits)" % (count, len(data.get("circuits", []))), problems
+
+
+def _check_zone(group, zone, water, cell, heights, props, prop_types):
+    """An anti-gravity section's problems (see check)"""
+    import numpy as np
+    problems = []
+    x0, y0, x1, y1 = group["box"]
+    pts = np.asarray(zone["points"], float)
+    mid = pts[len(pts) // 2]
+    where = "%s anti-gravity section at (%.0f, %.0f)" % (group["id"], mid[0], mid[1])
+    if len(pts) < 2:
+        return ["%s: fewer than 2 points" % where]
+    if not ((x0 <= pts[:, 0]) & (pts[:, 0] <= x1) & (y0 <= pts[:, 1]) &
+            (pts[:, 1] <= y1)).all():
+        problems.append("%s: out of its square" % where)
+    jj, ii = zone_cells(zone, cell, water.shape)
+    if water[jj, ii].any():
+        problems.append("%s: %d points in the water" % (where, int(water[jj, ii].sum())))
+    if heights is not None and len(jj):
+        h = heights[jj, ii]
+        if h.max() - h.min() > ZONE_FLAT:
+            problems.append("%s: its ground not flat (%.0f..%.0f px)" % (
+                where, h.min(), h.max()))
+    if props:
+        # (a prop's x, y its 2nd and 3rd numbers)
+        xy = np.array([[p[1], p[2]] for p in props], float)
+        box = ((xy[:, 0] > pts[:, 0].min() - 100) & (xy[:, 0] < pts[:, 0].max() + 100) &
+               (xy[:, 1] > pts[:, 1].min() - 100) & (xy[:, 1] < pts[:, 1].max() + 100))
+        for k in np.flatnonzero(box):
+            if zone_distance(zone, xy[k, 0], xy[k, 1]) <= zone_reach(zone):
+                kind = props[k][0]
+                name = prop_types[kind] if prop_types and isinstance(kind, int) else kind
+                problems.append("%s: a prop (%s) at (%.0f, %.0f) on its road or wall" % (
+                    where, name, xy[k, 0], xy[k, 1]))
+    return problems
 
 
 def selftest():
@@ -189,6 +315,24 @@ def selftest():
         assert 1000 <= x and x + w_ <= 1000 + size and 2000 <= y and y + h_ <= 2000 + size
         corner = to_island(spec, 10, 20, size)
         assert x <= corner[0] < x + w_ and y <= corner[1] < y + h_
+    # (an anti-gravity section: its points placed, the ground under it flattened, a
+    # prop on its road found, one beyond its wall not)
+    import numpy as np
+    spec = {"id": "test", "x0": 1000, "y0": 2000, "turns": 2}
+    zone = place_zone(spec, size, {"points": [[10, 50], [90, 50]], "half": 20,
+                                   "curb": 2, "side": 1, "angle": 80, "flat": 0.3,
+                                   "ramp": 10})
+    assert zone["points"] == [[1089.0, 2049.0], [1009.0, 2049.0]], zone["points"]
+    assert abs(zone_distance(zone, 1050, 2059) - 10) < 1e-9
+    h = np.zeros((200, 100))
+    h[128, 66] = 5.0
+    jj, ii = zone_cells(zone, 16, h.shape)
+    assert (128, 66) in set(zip(jj.tolist(), ii.tolist()))
+    water = np.zeros_like(h, bool)
+    group = {"id": "test", "box": [1000, 2000, 1100, 2100]}
+    near, far = [0, 1050, 2070], [0, 1050, 2090]
+    found = _check_zone(group, zone, water, 16, None, [near, far], None)
+    assert len(found) == 1 and "1050, 2070" in found[0], found
     # (each laid circuit's start: the pose's own, start_px)
     for spec in CIRCUITS:
         meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
