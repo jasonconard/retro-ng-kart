@@ -90,12 +90,13 @@ export function setHubBiomeCount(count: number) {
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
 /** The glow map's boxes at most (island.json `glow.boxes`) */
-export const HUB_GLOW_BOXES = 2;
+export const HUB_GLOW_BOXES = 3;
 /** A box nowhere (no light) */
 const NO_GLOW_BOX = new Vector4(-1e7, -1e7, 1, 1);
 
 /**
- * The light the glowing mushrooms and the crystals cast around them
+ * The light the glowing mushrooms, the crystals and the swamp's glowing reeds cast
+ * around them
  * (tools/hub/island1_map.py glow_atlas: their colors splashed on a map, a pixel per
  * cell, the zones stacked in one image): added to every facet's light, soft by day,
  * strong at night (the forest seen by its own light)
@@ -103,14 +104,22 @@ const NO_GLOW_BOX = new Vector4(-1e7, -1e7, 1, 1);
 export const HUB_GLOW = {
   uGlowMap: { value: NO_GLOW as Texture },
   /** Per box: its top-left corner, its size (map px; none: far away) */
-  uGlowRect: { value: [NO_GLOW_BOX.clone(), NO_GLOW_BOX.clone()] },
+  uGlowRect: {
+    value: Array.from({ length: HUB_GLOW_BOXES }, () => NO_GLOW_BOX.clone()),
+  },
   /** Per box: its place in the image (u, v, width, height) */
-  uGlowUv: { value: [new Vector4(0, 0, 1, 1), new Vector4(0, 0, 1, 1)] },
+  uGlowUv: {
+    value: Array.from(
+      { length: HUB_GLOW_BOXES },
+      () => new Vector4(0, 0, 1, 1)
+    ),
+  },
 };
 
 /**
  * The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)`. The image
- * holds the boxes' lights stacked (the glowing mushrooms', the crystal waste's)
+ * holds the boxes' lights stacked (the glowing mushrooms', the crystal waste's, the
+ * swamp's)
  */
 export const HUB_GLOW_GLSL = /* glsl */ `
 uniform sampler2D uGlowMap;

@@ -206,6 +206,7 @@ describe("hub props: the wildlife", () => {
     butterflies: [4, true],
     fish: [2, false],
     crabs: [1, true],
+    wisps: [5, false],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -279,5 +280,43 @@ describe("hub props: the indoor races' buildings", () => {
       }
       expect(bright, type).toBeGreaterThan(20);
     }
+  });
+});
+
+describe("hub props: the glowing swamp", () => {
+  it("stands the swamp tree on its roots, its crown high and wide", () => {
+    const geometry = propModel("swamptree");
+    const position = geometry?.getAttribute("position");
+    expect(position).toBeTruthy();
+    let top = 0;
+    let low = Infinity;
+    let wide = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      const r = Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0);
+      top = Math.max(top, z);
+      low = Math.min(low, z);
+      wide = Math.max(wide, r);
+    }
+    expect(top).toBeGreaterThan(25);
+    expect(low).toBeLessThan(0);
+    expect(wide).toBeLessThan(18);
+  });
+
+  it("lights the reeds' heads (bright: red + 2), their stems not", () => {
+    const geometry = propModel("glowreed");
+    const color = geometry?.getAttribute("color");
+    expect(color).toBeTruthy();
+    let bright = 0;
+    let dull = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      if ((color?.getX(i) ?? 0) > 1.5) {
+        bright++;
+      } else {
+        dull++;
+      }
+    }
+    expect(bright).toBeGreaterThan(0);
+    expect(dull).toBeGreaterThan(0);
   });
 });

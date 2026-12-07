@@ -72,7 +72,8 @@ export interface IslandInfo {
   roadStyles?: ("road" | "trail")[];
   /** The dirt trails' colour (beaten earth) */
   trailColor?: Rgb;
-  /** The glowing mushrooms' and crystals' light (hub-light.ts): one image, its boxes */
+  /** The glowing mushrooms', crystals' and swamp's light (hub-light.ts): one image,
+   * its boxes */
   glow?: IslandGlow;
   /** The circuits' own ground (their maps) */
   decals?: IslandDecal[];
@@ -343,6 +344,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // the biggest here)
   dojohall: [107, 38],
   dojowall: [12, 2.2],
+  // (the swamp's trees: their trunk, the arched roots around it let the kart brush by)
+  swamptree: 3,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart

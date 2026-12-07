@@ -41,6 +41,7 @@ from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
 from ground_details import place_details
 from waterfalls import place_falls
 from fauna import place_fauna
+from swamp_glow import place_swamp_glow
 from mountain_roads import lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
@@ -819,7 +820,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "factory", "toxiclab", "launchbase", "galapalace",
               # (Dojo Sakura's halls, pagoda and torii; its walls, stone lanterns and
               # bamboo fences: variants, circuits.py)
-              "dojohall", "dojowall"]
+              "dojohall", "dojowall",
+              # (the glowing swamp's trees, glowing reeds and wisps, swamp_glow.py)
+              "swamptree", "glowreed", "wisps"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1645,9 +1648,6 @@ def place_props(data, fin):
         fin, crystal_zone, crystal_depth, taken, PROP_TYPES, CELL, sites, SITE_CLEAR,
         GLOW_TINTS, SEED + 2019)
     buildings += crystal_props
-    # (one glow map for the island: the mushrooms' light, the crystals' below it)
-    fin["glow_map"], fin["glow_boxes"] = glow_atlas([(glow_light, glow_box),
-                                                     (crystal_light, crystal_box)])
     # (the indoor races' buildings at their sites, their doors facing the road: no
     # random numbers; after the other sites: they stay where they were, the plants
     # keep out)
@@ -1663,6 +1663,18 @@ def place_props(data, fin):
                                  fin["bridge"] | fin["lava"], fin["road"], taken)
     # (the farms' yards and fields: taken from here on, no plant in them)
     taken |= fin.pop("farm_taken")
+    # (the glowing swamp: its trees, glowing reeds, wisps, boardwalks and cabins by its
+    # ponds, after the banks are shaped; its own random numbers; the swamp's plants
+    # below fill the cells left)
+    swamp_props, swamp_light, swamp_box = place_swamp_glow(
+        fin, names, data["ponds"] & ~fin["lakes"], taken, PROP_TYPES, CELL, sites,
+        SITE_CLEAR, footprint_cells, HUB_PROP_SCALE, GLOW_TINTS, SEED + 2025)
+    buildings += swamp_props
+    # (one glow map for the island: the mushrooms' light, the crystals' below it, the
+    # swamp's below them)
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas([(glow_light, glow_box),
+                                                     (crystal_light, crystal_box),
+                                                     (swamp_light, swamp_box)])
     local = np.random.default_rng(SEED + 500)
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
     blocked |= fin["road_dist"] * CELL < ROAD_CLEAR
