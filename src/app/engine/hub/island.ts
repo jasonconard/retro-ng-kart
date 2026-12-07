@@ -333,6 +333,12 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   streetprop: 2.5,
   trafficlight: 0.6,
   busstop: [8, 3],
+  // (the indoor races' buildings at their sites: the factory, the lab and its tanks,
+  // the launch base's control building and its rocket's pad, the palace)
+  factory: [48, 30],
+  toxiclab: [46, 26],
+  launchbase: [18, 20, 26],
+  galapalace: [50, 26],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

@@ -225,3 +225,59 @@ describe("hub props: the wildlife", () => {
     }
   });
 });
+
+describe("hub props: the indoor races' buildings", () => {
+  // (their solids' half extents, island.ts SOLID_PROPS: the launch base's two pads
+  // together)
+  const solids: Record<string, [number, number]> = {
+    factory: [48, 30],
+    toxiclab: [46, 26],
+    launchbase: [44, 20],
+    galapalace: [50, 26],
+  };
+
+  it("builds each standing within its solid, big", () => {
+    for (const [type, [hx, hy]] of Object.entries(solids)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      const box = geometry?.boundingBox;
+      // (the palace's searchlights reach out at night: its fixed part below)
+      if (type !== "galapalace") {
+        expect(box?.max.x, type).toBeLessThanOrEqual(hx + 1);
+        expect(box?.min.x, type).toBeGreaterThanOrEqual(-hx - 1);
+        expect(box?.max.y, type).toBeLessThanOrEqual(hy + 1);
+        expect(box?.min.y, type).toBeGreaterThanOrEqual(-hy - 1);
+      }
+      expect(box?.max.z, type).toBeGreaterThan(30);
+    }
+  });
+
+  it("keeps the palace within its solid (its carpet out in front), its beams up", () => {
+    const geometry = propModel("galapalace");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    expect(spin).toBeTruthy();
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      if (spin?.getX(i) === 1) {
+        // (the beams rise from the drum on the dome)
+        expect(position?.getZ(i) ?? 0).toBeGreaterThanOrEqual(48);
+        continue;
+      }
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(51);
+      expect(position?.getY(i) ?? 0).toBeLessThanOrEqual(45);
+      expect(position?.getY(i) ?? 0).toBeGreaterThanOrEqual(-27);
+    }
+  });
+
+  it("lights their windows at night (bright: red + 2)", () => {
+    for (const type of Object.keys(solids)) {
+      const color = propModel(type)?.getAttribute("color");
+      let bright = 0;
+      for (let i = 0; i < (color?.count ?? 0); i++) {
+        bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+      }
+      expect(bright, type).toBeGreaterThan(20);
+    }
+  });
+});
