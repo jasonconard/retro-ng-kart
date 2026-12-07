@@ -56,7 +56,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from footings import facet_heights
-from frost_run import RUN_TYPES, lay_run
+from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
 from ninja_castle import CASTLE_TYPES, castle, lay_castle, off_spur, relief, spin
 
@@ -386,6 +386,9 @@ CIRCUITS = [
         "link": ([(6318, 4396), (6372, 4436)], 26),
         # (its moat 3 cells from the square's sides: its water kept up to 2)
         "edge_fill": 2,
+        # (no wild grass of the sakura hills on its roofs, gravel and paving: its
+        # lawns painted on its map)
+        "bare": True,
         "castle": True,
     },
     {
@@ -979,6 +982,10 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         # spur road: ninja_castle.py)
         h_rel, water, road = relief(spec, size, cx, cy, ii, jj, h_rel, water, road,
                                     ramp, cell)
+    if spec.get("run"):
+        # (Frost Peak's snow beside its turns at the tunnels' foot levelled, its bank
+        # beyond: frost_run.py)
+        h_rel = flatten_turns(cx, cy, h_rel, water)
 
     # The island's ground around the square: its median there is the circuit's 0
     ring = np.zeros((H, W), bool)
