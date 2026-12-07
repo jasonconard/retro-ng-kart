@@ -439,6 +439,8 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     [3.6, 3.95, 4.5],
     [2.1, 0.65, 0.42],
     [0.72, 0.66, 0.88],
+    // (the black slag heaps of Lava Works' valley of forges)
+    [0.3, 0.28, 0.3],
   ],
   boulder: [
     [1, 1, 1],
@@ -447,6 +449,7 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     [2.05, 2.3, 2.75],
     [2.9, 0.95, 0.6],
     [0.7, 0.64, 0.86],
+    [0.3, 0.28, 0.3],
   ],
   petrified: [
     [1.45, 0.82, 0.6],
