@@ -1209,12 +1209,26 @@ Engine side (`hub-props.ts`), each prop type is one `InstancedMesh`: it starts a
 FIRST_CAPACITY (64) instances and grows by powers of 2 up to MAX_PER_TYPE when more are
 near (`propCapacity`); a mesh with no instance is hidden (no program bound); it is
 frustum-culled by the sphere round its instances (each instance's sphere widened ×2, ×3
-for SPINNING types; FAUNA never culled), and only the drawn instances are sent again
+for SPINNING types; a FAUNA type's sphere is centred on each foot with its `reach`,
+how far its motion carries a vertex, `faunaRadius`), and only the drawn instances are sent again
 (`sendFirst`, update ranges). `compileAll` compiles every type's shader at load. The
 low props (model at most LOW_PROP_HEIGHT = 10 tall, not FLOOR_PROPS nor SEEN_AFAR:
 bridges, piers, floating rocks, foam, mist) are drawn within the profile's `lowRange`
 share of the prop range (phone 0.6, tablet 0.8, desktop and ultra 1: `propTypeRange`).
-A new prop type needs nothing more; a low one that must be seen afar goes in SEEN_AFAR.
+A new prop type needs nothing more; a low one that must be seen afar goes in SEEN_AFAR,
+a new creature needs its `reach` in FAUNA.
+
+The props filling the village (hedges, crop rows, garden props) have a poorer model
+(`FAR_MODELS`: 100, 110 and 491 triangles down to 20, 20 and ~120, same size, colors
+and variants, same material) drawn beyond FAR_MODEL_FROM (420 px) of the kart on every
+profile: a second mesh per such type (slot `types + type`, `propSlot`), filled by the
+same placing loop. Another type gets one by adding its entry to FAR_MODELS (a model, and
+its parts if it has PARTS).
+
+The far landmarks (`hub-landmarks.ts`) are culled one by one each frame (`cull`, the far
+camera's frustum against each landmark's sphere: `landmarkSphere`, its model's radius
+round its foot at its scale); their instances are written again only when one comes
+into view or leaves it, a type with none in view is not drawn.
 
 ## Wildlife (`fauna.py`)
 

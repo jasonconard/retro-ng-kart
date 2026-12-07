@@ -1,21 +1,36 @@
-import { Group, InstancedBufferAttribute, InstancedMesh, Vector3 } from "three";
+import {
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Vector3,
+} from "three";
 import { HUB_PROFILES } from "./hub-profile";
 import {
+  FAR_MODEL_FROM,
   FIRST_CAPACITY,
   HubProps,
   MAX_PER_TYPE,
   PropMaterials,
   PropPlacer,
+  faunaRadius,
+  faunaReach,
+  hasFarModel,
   propCapacity,
+  propModel,
+  propSlot,
   propTypeRange,
   sendFirst,
 } from "./hub-props";
 import type { Island, IslandProp } from "./island";
 
 /** An island of one region (0, 0) holding `props` (pine: type 0, fence: 1, birds: 2) */
-function fakeIsland(props: IslandProp[]): Island {
+function fakeIsland(
+  props: IslandProp[],
+  propTypes = ["pine", "fence", "birds"]
+): Island {
   return {
-    info: { region: 128, cell: 16, propTypes: ["pine", "fence", "birds"] },
+    info: { region: 128, cell: 16, propTypes },
     region: (rx: number, ry: number) =>
       rx === 0 && ry === 0 ? { props } : null,
     ensureRegion: () => undefined,
@@ -95,12 +110,10 @@ describe("hub props: what is sent to the GPU", () => {
     expect(attribute.version).toBe(2);
   });
 
-  it("culls a type's mesh by the sphere round its instances, never a creature's", () => {
+  it("culls a type's mesh by the sphere round its instances", () => {
     const materials = new PropMaterials();
     const pine = materials.mesh("pine", 8)!;
-    const birds = materials.mesh("birds", 8)!;
     expect(pine.frustumCulled).toBe(true);
-    expect(birds.frustumCulled).toBe(false);
     PropPlacer.commit(pine, 0);
     expect(pine.visible).toBe(false);
     const placer = new PropPlacer();
@@ -114,6 +127,107 @@ describe("hub props: what is sent to the GPU", () => {
     const box = pine.geometry.boundingBox!;
     expect(sphere.radius).toBeGreaterThan(box.max.distanceTo(box.min) / 2);
     materials.dispose();
+  });
+});
+
+describe("hub props: the creatures' culling", () => {
+  it("culls a creature's mesh by a sphere round its foot as wide as it roams", () => {
+    const materials = new PropMaterials();
+    for (const type of ["birds", "butterflies", "fish", "crabs", "wisps"]) {
+      const mesh = materials.mesh(type, 8)!;
+      expect(mesh.frustumCulled, type).toBe(true);
+      const sphere = mesh.geometry.boundingSphere!;
+      expect(sphere.center.length(), type).toBe(0);
+      expect(faunaReach(type), type).toBeGreaterThan(0);
+      expect(sphere.radius, type).toBeGreaterThan(faunaReach(type));
+    }
+    // (the birds circle up to ~92 away, ~100 high: all of it inside)
+    const birds = materials.mesh("birds", 8)!;
+    expect(birds.geometry.boundingSphere!.radius).toBeGreaterThan(
+      Math.hypot(92, 101)
+    );
+    expect(faunaReach("pine")).toBe(0);
+    expect(faunaRadius(10, 30)).toBeGreaterThan(40);
+    materials.dispose();
+  });
+
+  it("puts a flock's whole flight inside its mesh's sphere", () => {
+    const parent = new Group();
+    const props = new HubProps(fakeIsland(pines(3, 2)), parent, 2600);
+    props.update(300, 300, true);
+    const birds = meshes(parent).find((mesh) => mesh.count > 0)!;
+    expect(birds.frustumCulled).toBe(true);
+    // (round the flock's feet, as high as the birds fly)
+    expect(
+      birds.boundingSphere!.containsPoint(new Vector3(100, -100, 90))
+    ).toBe(true);
+    props.dispose();
+  });
+});
+
+describe("hub props: the poorer models afar", () => {
+  it("has one for the village's hedges, crop rows and garden props, poorer", () => {
+    for (const type of ["hedge", "croprow", "gardenprop"]) {
+      expect(hasFarModel(type), type).toBe(true);
+      const near = propModel(type)!;
+      const far = propModel(type, true)!;
+      expect(far.getAttribute("position").count, type).toBeLessThan(
+        near.getAttribute("position").count / 3
+      );
+      // (as big: the same props seen afar)
+      near.computeBoundingBox();
+      far.computeBoundingBox();
+      expect(far.boundingBox!.max.z, type).toBeGreaterThan(
+        near.boundingBox!.max.z * 0.7
+      );
+    }
+    // (the garden props' variants kept)
+    expect(propModel("gardenprop", true)!.getAttribute("hubPart")).toBeTruthy();
+    expect(hasFarModel("pine")).toBe(false);
+    expect(propModel("pine", true)).toBeNull();
+  });
+
+  it("draws a prop in its poorer model beyond FAR_MODEL_FROM only", () => {
+    const near2 = (FAR_MODEL_FROM - 1) ** 2;
+    const far2 = (FAR_MODEL_FROM + 1) ** 2;
+    expect(propSlot(2, 10, near2, true)).toBe(2);
+    expect(propSlot(2, 10, far2, true)).toBe(12);
+    expect(propSlot(2, 10, far2, false)).toBe(2);
+  });
+
+  it("places the near hedges in their own model, the far ones in the poorer", () => {
+    const parent = new Group();
+    const farX = 100 + FAR_MODEL_FROM + 200;
+    const hedges = [100, farX].map((x) => ({
+      type: 0,
+      x,
+      y: 100,
+      rotation: 0,
+      scale: 1,
+    })) as IslandProp[];
+    const props = new HubProps(
+      fakeIsland(hedges, ["hedge", "pine"]),
+      parent,
+      2600
+    );
+    props.update(100, 100, true);
+    const [rich, poor] = meshes(parent)
+      .filter((mesh) => mesh.visible)
+      .sort(
+        (a, b) =>
+          b.geometry.getAttribute("position").count -
+          a.geometry.getAttribute("position").count
+      );
+    expect(rich.count).toBe(1);
+    expect(poor.count).toBe(1);
+    const matrix = new Matrix4();
+    poor.getMatrixAt(0, matrix);
+    expect(new Vector3().setFromMatrixPosition(matrix).x).toBe(farX);
+    rich.getMatrixAt(0, matrix);
+    expect(new Vector3().setFromMatrixPosition(matrix).x).toBe(100);
+    // (a mesh per type, one more per type with a poorer model)
+    expect(meshes(parent).length).toBe(3);
+    props.dispose();
   });
 });
 

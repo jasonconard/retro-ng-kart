@@ -11071,12 +11071,86 @@ function tintMaterial(): MeshBasicMaterial {
 }
 
 /**
- * A prop type's model (unlit colors, lit in the hub's shader), its spinning part's
- * vertices (SPINNING) marked `hubSpin` = 1, the others 0; null for an unknown type
+ * The props seen afar in a poorer model (FAR_MODELS): drawn so beyond this distance of
+ * the kart (px), their full model within it (the near view unchanged)
  */
-export function propModel(type: string): BufferGeometry | null {
-  const build = MODELS[type];
-  const fauna = FAUNA[type];
+export const FAR_MODEL_FROM = 420;
+
+/**
+ * The poorer models of the props filling the village and its farms (their own beyond
+ * FAR_MODEL_FROM, same size and colors, the leafy bumps and the small pieces left out):
+ * the gardens' hedges (100 triangles: 20), their rows of vegetables (110: 20), their
+ * swing, bench, clothesline and fruit tree (one shown each, 491 triangles in all: 98).
+ * Same materials as the full models (same variants, colors, lights).
+ */
+const FAR_MODELS: Record<
+  string,
+  {
+    model: (b: LowPolyBuilder) => void;
+    parts?: (b: LowPolyBuilder, part: PropPart) => void;
+  }
+> = {
+  hedge: {
+    model: (b) => {
+      b.box([0, 0, -0.5], 16.4, 3.6, 6.5, 0, HEDGE);
+      b.box([0, 0, 6], 15.6, 3, 0.5, 0, HEDGE_TOP);
+    },
+  },
+  croprow: {
+    model: (b) => {
+      b.box([0, 0, -0.4], 16, 3, 1, 0, SOIL);
+      b.box([0, 0, 0.4], 14.4, 2.4, 2.2, 0, LEAF);
+    },
+  },
+  gardenprop: {
+    model: () => undefined,
+    parts: (b, part) => {
+      part(1, 1, 0, () => {
+        // (the swing: its beam on two legs, its seat)
+        for (const x of [-7, 7]) {
+          b.box([x, 0, 0], 0.8, 4, 12, 0, WOOD);
+        }
+        b.box([0, 0, 11.6], 15.2, 1, 1, 0, WOOD_DARK);
+        b.box([0, 0, 3.2], 4.6, 1.8, 0.5, 0, BARN_RED);
+      });
+      part(2, 1, 0, () => {
+        // (the bench: its seat, its back)
+        b.box([0, 0.4, 0], 10, 2.6, 3.1, 0, WOOD);
+        b.box([0, -1.3, 3.1], 10, 0.4, 3.3, 0, WOOD_LIGHT);
+      });
+      part(4, 1, 0, () => {
+        // (the clothesline: two posts, the washing as one sheet)
+        for (const x of [-10, 10]) {
+          b.box([x, 0, 0], 0.8, 0.8, 10, 0, WOOD);
+        }
+        b.box([0, 0, 6], 14, 0.2, 3.6, 0, LINEN[0]);
+      });
+      part(8, 1, 0, () => {
+        // (the fruit tree: its trunk, its crown)
+        b.prism([0, 0, 0], [0, 0, 8], 1.3, 1, 4, BARK);
+        b.blob([0, 0, 12.5], 7.5, 6, LEAF, 0.2);
+      });
+    },
+  },
+};
+
+/** The prop types drawn in a poorer model afar (FAR_MODELS) */
+export function hasFarModel(type: string): boolean {
+  return !!FAR_MODELS[type];
+}
+
+/**
+ * A prop type's model (unlit colors, lit in the hub's shader), its spinning part's
+ * vertices (SPINNING) marked `hubSpin` = 1, the others 0; null for an unknown type.
+ * `far`: its poorer model seen afar (FAR_MODELS; null if it has none)
+ */
+export function propModel(type: string, far = false): BufferGeometry | null {
+  const poor = far ? FAR_MODELS[type] : undefined;
+  if (far && !poor) {
+    return null;
+  }
+  const build = poor ? poor.model : MODELS[type];
+  const fauna = poor ? undefined : FAUNA[type];
   if (!build && !fauna) {
     return null;
   }
@@ -11095,7 +11169,7 @@ export function propModel(type: string): BufferGeometry | null {
     }
   });
   // (the variant parts: each vertex's mask, wanted bit and motion)
-  const parts = PARTS[type];
+  const parts = poor ? poor.parts : PARTS[type];
   const marks: number[] = [];
   if (parts) {
     marks.length = builder.vertexCount * 3;
@@ -11108,7 +11182,7 @@ export function propModel(type: string): BufferGeometry | null {
       }
     });
   }
-  const spin = SPINNING[type];
+  const spin = poor ? undefined : SPINNING[type];
   const fixed = builder.vertexCount;
   spin?.build(builder);
   // (the windows lit at night of its model and of its parts)
@@ -11431,6 +11505,11 @@ const FAUNA: Record<
     build: (b: LowPolyBuilder, part: FaunaPart) => void;
     motion: string;
     tints: readonly (readonly [number, number, number])[];
+    /**
+     * How far its motion takes a vertex from the prop's foot at most (model units,
+     * round up): its mesh culled by the sphere of this radius round each foot
+     */
+    reach: number;
   }
 > = {
   /**
@@ -11439,6 +11518,7 @@ const FAUNA: Record<
    * to roost at night
    */
   birds: {
+    reach: 150,
     build: (b, part) => {
       for (let k = 0; k < 5; k++) {
         bird(b, part, k);
@@ -11468,6 +11548,7 @@ const FAUNA: Record<
    * (wandering loops, a hop up at each beat), facing where they go; hidden at night
    */
   butterflies: {
+    reach: 20,
     build: (b, part) => {
       for (let k = 0; k < 4; k++) {
         butterfly(b, part, k);
@@ -11501,6 +11582,7 @@ const FAUNA: Record<
    * away: nothing drawn)
    */
   fish: {
+    reach: 30,
     build: (b, part) => {
       fish(b, part, 0);
       fish(b, part, 1);
@@ -11529,6 +11611,7 @@ const FAUNA: Record<
   },
   /** A crab taking a slow step sideways and back, its legs scuttling as it goes */
   crabs: {
+    reach: 10,
     build: (b, part) => crab(b, part),
     motion: /* glsl */ `
       float hubStep = sin(hubT * 0.35 + hubSeed * 6.2831);
@@ -11548,6 +11631,7 @@ const FAUNA: Record<
    * pulsing, their sparks trailing behind; only at night (folded away by day)
    */
   wisps: {
+    reach: 40,
     build: (b, part) => {
       for (let k = 0; k < 5; k++) {
         wisp(b, part, k);
@@ -11579,6 +11663,7 @@ const FAUNA: Record<
    * kart: nothing stops it)
    */
   floatrock: {
+    reach: 60,
     build: (b, part) => {
       part(0, 0, () => floatRock(b, 1));
       part(1, 0, () => floatRock(b, 0.42));
@@ -11651,6 +11736,33 @@ function floatRock(b: LowPolyBuilder, k: number) {
   }
 }
 
+/**
+ * A creature's sphere (round its foot) for the culling: its model's farthest vertex
+ * (`model`) carried as far as its motion goes (`reach`), with a margin
+ */
+export function faunaRadius(model: number, reach: number): number {
+  return (model + reach) * 1.25;
+}
+
+/** A creature type's reach (FAUNA; 0 for any other) */
+export function faunaReach(type: string): number {
+  return FAUNA[type]?.reach ?? 0;
+}
+
+/**
+ * The mesh slot a prop of `type` is drawn in (HubProps), `d2` its squared distance to
+ * the kart: its poorer model's (`types + type`) beyond FAR_MODEL_FROM if it has one
+ * (`hasFar`), its own (`type`) otherwise
+ */
+export function propSlot(
+  type: number,
+  types: number,
+  d2: number,
+  hasFar: boolean
+): number {
+  return hasFar && d2 > FAR_MODEL_FROM * FAR_MODEL_FROM ? types + type : type;
+}
+
 /** The wildlife is drawn within this share of the props' range only */
 const FAUNA_RANGE = 0.55;
 
@@ -11709,10 +11821,11 @@ export class PropMaterials {
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
-   * instance attributes added to its model; null for an unknown type
+   * instance attributes added to its model; null for an unknown type. `far`: on its
+   * poorer model seen afar (FAR_MODELS; null if it has none), same material
    */
-  mesh(type: string, capacity: number): InstancedMesh | null {
-    const geometry = propModel(type);
+  mesh(type: string, capacity: number, far = false): InstancedMesh | null {
+    const geometry = propModel(type, far);
     if (!geometry) {
       return null;
     }
@@ -11788,16 +11901,18 @@ export class PropMaterials {
     mesh.visible = false;
     // Culled as a whole (the sphere round its instances, PropPlacer.commit), each
     // instance's sphere widened for the vertices the shader moves (the wind, a sail
-    // turning round a hub off the model's centre); the creatures roam: never culled
-    if (FAUNA[type]) {
-      mesh.frustumCulled = false;
-    } else {
-      geometry.computeBoundingSphere();
-      if (geometry.boundingSphere) {
-        geometry.boundingSphere.radius *= SPINNING[type]
-          ? SPIN_BOUNDS
-          : MOVED_BOUNDS;
-      }
+    // turning round a hub off the model's centre); the creatures', round their foot
+    // as far as they roam (FAUNA's reach)
+    geometry.computeBoundingSphere();
+    const sphere = geometry.boundingSphere;
+    if (sphere && FAUNA[type]) {
+      sphere.radius = faunaRadius(
+        sphere.center.length() + sphere.radius,
+        FAUNA[type].reach
+      );
+      sphere.center.set(0, 0, 0);
+    } else if (sphere) {
+      sphere.radius *= SPINNING[type] ? SPIN_BOUNDS : MOVED_BOUNDS;
     }
     return mesh;
   }
@@ -11960,6 +12075,11 @@ export class PropPlacer {
 }
 
 export class HubProps {
+  /**
+   * Per type: its mesh (null: no model), then per type again its poorer model's seen
+   * afar (FAR_MODELS; null for most): slot `type` within FAR_MODEL_FROM, `types +
+   * type` beyond (propSlot)
+   */
   private readonly meshes: (InstancedMesh | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
@@ -11983,13 +12103,19 @@ export class HubProps {
     /** The low props drawn within this share of it (the profile's `lowRange`) */
     low = 1
   ) {
-    this.meshes = island.info.propTypes.map((type) => {
-      const mesh = this.materials.mesh(type, FIRST_CAPACITY);
-      if (mesh) {
-        parent.add(mesh);
-      }
-      return mesh;
-    });
+    const types = island.info.propTypes;
+    this.meshes = [false, true].flatMap((far) =>
+      types.map((type) => {
+        const mesh =
+          far && !hasFarModel(type)
+            ? null
+            : this.materials.mesh(type, FIRST_CAPACITY, far);
+        if (mesh) {
+          parent.add(mesh);
+        }
+        return mesh;
+      })
+    );
     this.ranges2 = island.info.propTypes.map((type, k) => {
       const geometry = this.meshes[k]?.geometry;
       geometry?.computeBoundingBox();
@@ -12029,6 +12155,7 @@ export class HubProps {
     const island = this.island;
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
+    const types = island.info.propTypes.length;
     const range = this.range;
     for (
       let ry = Math.floor((y - range) / size);
@@ -12046,17 +12173,25 @@ export class HubProps {
           continue;
         }
         for (const prop of region.props) {
-          const mesh = this.meshes[prop.type];
           const dx = prop.x - x;
           const dy = prop.y - y;
-          if (!mesh || dx * dx + dy * dy > this.ranges2[prop.type]) {
+          const d2 = dx * dx + dy * dy;
+          if (!this.meshes[prop.type] || d2 > this.ranges2[prop.type]) {
             continue;
           }
-          const index = counts[prop.type];
+          // (afar: in its poorer model, if it has one)
+          const slot = propSlot(
+            prop.type,
+            types,
+            d2,
+            !!this.meshes[types + prop.type]
+          );
+          const mesh = this.meshes[slot]!;
+          const index = counts[slot];
           if (index >= MAX_PER_TYPE) {
             continue;
           }
-          counts[prop.type]++;
+          counts[slot]++;
           // (beyond its mesh's capacity: counted, the mesh grown below)
           if (index >= mesh.instanceMatrix.count) {
             continue;

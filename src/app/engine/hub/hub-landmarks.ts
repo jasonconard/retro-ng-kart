@@ -1,4 +1,11 @@
-import { InstancedMesh, Object3D } from "three";
+import {
+  Camera,
+  Frustum,
+  InstancedMesh,
+  Matrix4,
+  Object3D,
+  Sphere,
+} from "three";
 import { HUB_PROP_SCALE, Island, IslandProp } from "./island";
 import {
   PropMaterials,
@@ -19,8 +26,17 @@ import {
  * (the coarse island's) from the props' range on: in between both, at the same place,
  * the near one drawn over the far one where it is not cut by the near camera. Their
  * own models, their own materials: their lights glow at night as near. Placed again
- * with the props (when the kart has moved far enough): one draw per type.
+ * with the props (when the kart has moved far enough): one draw per type. Culled one
+ * by one (`cull`, each frame): only those in the camera's view drawn, their instances
+ * written again only when that changes (a type with none in view not drawn at all).
  */
+
+/** A landmark placed (within the layer's distances): its ground, its sphere */
+interface Placed {
+  landmark: Landmark;
+  z: number;
+  sphere: Sphere;
+}
 
 /** A landmark: a prop, its ground's height (map px), its biome (as the points') */
 export interface Landmark extends IslandProp {
@@ -51,6 +67,21 @@ export async function loadLandmarks(base: string): Promise<Landmark[]> {
   }
 }
 
+/**
+ * A landmark's sphere in the world (x, -y, z: as its instance), `radius` its model's
+ * round its foot (model units): all of it inside whatever its turn
+ */
+export function landmarkSphere(
+  landmark: Landmark,
+  z: number,
+  radius: number
+): Sphere {
+  const sphere = new Sphere();
+  sphere.center.set(landmark.x, -landmark.y, z);
+  sphere.radius = radius * landmark.scale;
+  return sphere;
+}
+
 export class HubLandmarks {
   /** Per prop type: its mesh (null: none of its landmarks, or no model) */
   private readonly meshes: (InstancedMesh | null)[];
@@ -59,6 +90,13 @@ export class HubLandmarks {
   private readonly placer = new PropPlacer();
   private readonly from2: number;
   private readonly to2: number;
+  /** Per type: its model's radius round its foot (model units, widened as the props') */
+  private readonly radii: number[];
+  /** The landmarks placed, and which of them are in view (drawn) */
+  private placed: Placed[] = [];
+  private inView: boolean[] = [];
+  private readonly frustum = new Frustum();
+  private readonly view = new Matrix4();
 
   constructor(
     private readonly island: Island,
@@ -83,29 +121,81 @@ export class HubLandmarks {
       return mesh;
     });
     this.tints = island.info.propTypes.map((type) => propTints(type));
+    this.radii = this.meshes.map((mesh) => {
+      const sphere = mesh?.geometry.boundingSphere;
+      return sphere ? sphere.center.length() + sphere.radius : 0;
+    });
   }
 
-  /** Places the landmarks far from the kart (x, y) */
+  /**
+   * Places the landmarks far from the kart (x, y): all of them within the layer's
+   * distances drawn until the next `cull`
+   */
   place(x: number, y: number) {
     const island = this.island;
-    const counts = this.meshes.map(() => 0);
+    this.placed = [];
     for (const landmark of this.landmarks) {
-      const mesh = this.meshes[landmark.type];
       const dx = landmark.x - x;
       const dy = landmark.y - y;
       const d2 = dx * dx + dy * dy;
-      if (!mesh || d2 <= this.from2 || d2 > this.to2) {
+      if (!this.meshes[landmark.type] || d2 <= this.from2 || d2 > this.to2) {
         continue;
+      }
+      const z = landmarkGround(
+        island,
+        landmark,
+        landmarkLoaded(island, landmark)
+      );
+      this.placed.push({
+        landmark,
+        z,
+        sphere: landmarkSphere(landmark, z, this.radii[landmark.type]),
+      });
+    }
+    this.inView = this.placed.map(() => true);
+    this.write();
+  }
+
+  /**
+   * Only the landmarks in `camera`'s view drawn (its world matrix up to date): their
+   * instances written again only when one comes into view or leaves it
+   */
+  cull(camera: Camera) {
+    this.view.multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse
+    );
+    this.frustum.setFromProjectionMatrix(this.view);
+    let changed = false;
+    this.placed.forEach((placed, k) => {
+      const seen = this.frustum.intersectsSphere(placed.sphere);
+      if (seen !== this.inView[k]) {
+        this.inView[k] = seen;
+        changed = true;
+      }
+    });
+    if (changed) {
+      this.write();
+    }
+  }
+
+  /** The landmarks placed and in view written into their meshes */
+  private write() {
+    const counts = this.meshes.map(() => 0);
+    this.placed.forEach(({ landmark, z }, k) => {
+      const mesh = this.meshes[landmark.type];
+      if (!mesh || !this.inView[k]) {
+        return;
       }
       this.placer.set(
         mesh,
         counts[landmark.type]++,
         landmark,
-        landmarkGround(island, landmark, landmarkLoaded(island, landmark)),
+        z,
         landmark.biome,
         this.tints[landmark.type]
       );
-    }
+    });
     this.meshes.forEach((mesh, type) => {
       if (mesh) {
         PropPlacer.commit(mesh, counts[type]);

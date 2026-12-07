@@ -889,6 +889,11 @@ export class HubService {
       farCamera.aspect = camera.aspect;
       farCamera.updateProjectionMatrix();
     }
+    // (the far landmarks out of its view not drawn)
+    if (this.farLandmarks) {
+      farCamera.updateMatrixWorld();
+      this.farLandmarks.cull(farCamera);
+    }
     this.farTerrain?.update(camera.position.x, camera.position.y, this.hole);
     const renderer = this.renderer;
     renderer.clear();
