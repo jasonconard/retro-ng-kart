@@ -72,8 +72,8 @@ export interface IslandInfo {
   roadStyles?: ("road" | "trail")[];
   /** The dirt trails' colour (beaten earth) */
   trailColor?: Rgb;
-  /** The glowing mushrooms' light (hub-light.ts): its image, its box (map px) */
-  glow?: { image: string; x: number; y: number; width: number; height: number };
+  /** The glowing mushrooms' and crystals' light (hub-light.ts): one image, its boxes */
+  glow?: IslandGlow;
   /** The circuits' own ground (their maps) */
   decals?: IslandDecal[];
   rivers: [number, number][][];
@@ -200,8 +200,25 @@ export interface IslandProp {
   y: number;
   scale: number;
   rotation: number;
-  /** The glowing mushrooms' color, a variant (an index; bits: the chalets') */
+  /** The glowing mushrooms' and crystals' color, a variant (an index; bits: the
+   * chalets', the petrified trunks') */
   hue?: number;
+}
+
+/**
+ * The island's glow map: one image holding the lights of a few zones (at most
+ * HUB_GLOW_BOXES), each over its box (map px), at its place in the image (u, v, width,
+ * height: shares of the image)
+ */
+export interface IslandGlow {
+  image: string;
+  boxes: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    uv: [number, number, number, number];
+  }[];
 }
 
 /** A point under a bridge's deck (both bits: not water the kart falls in) */
@@ -307,6 +324,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // the road between them)
   parapet: [1.5, 10],
   gallery: [1.6, 12, 22.2],
+  // (the crystal waste's clusters on their rock; the petrified trunks along x, a
+  // standing stump and its fallen pieces within the same footprint)
+  crystal: 7,
+  petrified: [13, 4],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

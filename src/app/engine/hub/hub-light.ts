@@ -10,6 +10,7 @@ import {
   Vector3,
   WebGLProgramParametersWithUniforms,
 } from "three";
+import type { IslandGlow } from "./island";
 import { SkyState } from "./time-of-day";
 
 /**
@@ -88,38 +89,59 @@ export function setHubBiomeCount(count: number) {
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
+/** The glow map's boxes at most (island.json `glow.boxes`) */
+export const HUB_GLOW_BOXES = 2;
+/** A box nowhere (no light) */
+const NO_GLOW_BOX = new Vector4(-1e7, -1e7, 1, 1);
 
 /**
- * The light the glowing mushrooms cast around them (tools/hub/island1_map.py: their
- * colors splashed on a map, a pixel per cell): added to every facet's light, soft by
- * day, strong at night (the forest seen by its own light)
+ * The light the glowing mushrooms and the crystals cast around them
+ * (tools/hub/island1_map.py glow_atlas: their colors splashed on a map, a pixel per
+ * cell, the zones stacked in one image): added to every facet's light, soft by day,
+ * strong at night (the forest seen by its own light)
  */
 export const HUB_GLOW = {
   uGlowMap: { value: NO_GLOW as Texture },
-  /** Its top-left corner, its size (map px) */
-  uGlowRect: { value: new Vector4(0, 0, 1, 1) },
+  /** Per box: its top-left corner, its size (map px; none: far away) */
+  uGlowRect: { value: [NO_GLOW_BOX.clone(), NO_GLOW_BOX.clone()] },
+  /** Per box: its place in the image (u, v, width, height) */
+  uGlowUv: { value: [new Vector4(0, 0, 1, 1), new Vector4(0, 0, 1, 1)] },
 };
 
-/** The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)` */
+/**
+ * The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)`. The image
+ * holds the boxes' lights stacked (the glowing mushrooms', the crystal waste's)
+ */
 export const HUB_GLOW_GLSL = /* glsl */ `
 uniform sampler2D uGlowMap;
-uniform vec4 uGlowRect;
+uniform vec4 uGlowRect[${HUB_GLOW_BOXES}];
+uniform vec4 uGlowUv[${HUB_GLOW_BOXES}];
 vec3 hubGlowAt(vec3 world, float night) {
-  vec2 uv = (vec2(world.x, -world.y) - uGlowRect.xy) / uGlowRect.zw;
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
-  return texture2D(uGlowMap, uv).rgb * (0.2 + 0.95 * night);
+  vec2 p = vec2(world.x, -world.y);
+  for (int i = 0; i < ${HUB_GLOW_BOXES}; i++) {
+    vec2 uv = (p - uGlowRect[i].xy) / uGlowRect[i].zw;
+    if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
+      return texture2D(uGlowMap, uGlowUv[i].xy + uv * uGlowUv[i].zw).rgb
+        * (0.2 + 0.95 * night);
+    }
+  }
+  return vec3(0.0);
 }`;
 
-/** The island's glow map (its image, its corner and size in map px) */
-export function setHubGlow(
-  base: string,
-  glow?: { image: string; x: number; y: number; width: number; height: number }
-) {
+/** The island's glow map (its image, its boxes in map px and in the image) */
+export function setHubGlow(base: string, glow?: IslandGlow) {
   disposeHubGlow();
+  HUB_GLOW.uGlowRect.value.forEach((rect, i) => {
+    const box = glow?.boxes?.[i];
+    rect.copy(NO_GLOW_BOX);
+    if (box) {
+      rect.set(box.x, box.y, box.width, box.height);
+      HUB_GLOW.uGlowUv.value[i].fromArray(box.uv);
+    }
+  });
   if (!glow) {
     return;
   }
-  HUB_GLOW.uGlowRect.value.set(glow.x, glow.y, glow.width, glow.height);
   new TextureLoader().load(`${base}${glow.image}`, (texture) => {
     texture.colorSpace = SRGBColorSpace;
     texture.magFilter = LinearFilter;

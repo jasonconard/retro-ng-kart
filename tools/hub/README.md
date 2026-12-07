@@ -323,10 +323,49 @@ on jittered grids (GLOW_RULES: glowgiant, glowtall, glowshroom, glowcluster), ea
 a 6th number: its color (an index into GLOW_TINTS, the same order as `hub-props.ts`;
 in patches: a smooth noise plus a little random). Their light: each one's color times
 its power splashed (a gaussian, its spread in cells) on a map, a pixel per cell over
-the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`, sRGB: `glow.png` and
-`island.json` `glow` ({image, x, y, width, height} px). The engine adds it to every
+the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`. One glow map for the
+island (`glow_atlas`): the lights of a few zones (this forest's, the crystal waste's)
+stacked top to bottom in `glow.png` (sRGB, a black row between them), `island.json`
+`glow` = {image, boxes: [{x, y, width, height (map px), uv: [u, v, width, height]
+(shares of the image)}]}, at most HUB_GLOW_BOXES (2) boxes: a third zone means
+raising it (a vec4 per box per array in the shaders). The engine adds it to every
 facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
 day up to x1.15 at night.
+
+## The crystal waste (`crystal_waste.py`)
+
+A third biome cut out of the desert (BIOMES `crystalwaste`, « Désert de cristaux »: no
+seed), east of the red canyon, between it and the eastern coast (CRYSTALWASTE: an
+ellipse in cells, its edge wobbling, only over the desert left: `zone_mask` of
+`desert_biomes.py`). `place_props` calls `carve_crystal_waste` after the mountain's
+sites (every site already placed keeps its place; the desert's plants then keep out,
+their draws unchanged), then `place_crystal_waste_props`; both use SEED + 2019. Its
+relief: a dark plateau, the ground brought to its blur (PLATEAU_BLUR) plus
+PLATEAU_LIFT px and a little roughness, eased in over the zone's edge and faded out
+near the water, lava, bridges, circuits, roads, race sites and every taken cell (the
+ruins, the colossus head and the lighthouse inside keep their ground). Props (6th
+number each):
+
+- `crystal` (CRYSTALS: giants rare, ~10, then medium and small clusters, deeper than
+  a share of the zone), hue an index of GLOW_TINTS (CRYSTAL_HUES: 3 amethyst, 2 cyan,
+  4 pink, in patches): white and grey facets glowing (TINTED in `hub-props.ts`: the
+  instance's tint over them), solid radius 7. Their light splashed on their own glow
+  map (GLOW_MARGIN cells round the zone), the second box of `glow.png`;
+- `petrified` (PETRIFIED, in the ring of the zone's edge: depth < PETRIFIED_RING),
+  its trunk along the model's x (both ends free): hue 0 rust, 1 ochre, 2 amethyst
+  (PROP_TINTS), + 3 for a broken stump standing with its fallen pieces (STANDING of
+  them), else a fallen trunk in three pieces (PARTS, mask 3); solid [13, 4];
+- dark rocks and boulders (PROP_TINTS index 3), basalt and pale pebbles
+  (`ground_details.py` LATE_DETAILS).
+
+In the engine: LOOKS `crystalwaste` (the salt's polygon cracks with `deep`: darker,
+black cracks, the 4th number of `uGroundQ`; pale shards as specks); no grass;
+BIOME_WEATHERS (starry night and stardust common; sunny, neutral; crystal mist and
+aurora rare); BIOME_STARDUST 0.35 (glittering dust always in its air), BIOME_DRIFT 0.2.
+Not in LANDMARK_TYPES (the landmarks don't take TINTED's tints). Today: 19 532 cells
+(x 24 750-27 780, y 13 400-16 080 px), 234 crystals (9 giants), 152 petrified trunks
+(59 standing), 28 dark rocks; glow map 400 x 538 (the forest's 400 x 345 over the
+crystals' 214 x 192).
 
 ## Small things on the ground (`ground_details.py`)
 
@@ -590,8 +629,8 @@ Adding a biome (index 15 and beyond): `BIOMES` (its colour; its place in the dic
 its index: append it, the others keep theirs), `BIOME_LABELS`, `GROUND` and its seeds /
 rules in `island1_map.py` (its props: `ground_details.py` `DETAILS`...); in the engine,
 optional looks by its id: `LOOKS` (`hub-ground.ts`), `GRASS_BIOMES` (`hub-grass.ts`),
-`BIOME_WEATHERS` (`weather/hub-weather-catalog.ts`), `BIOME_DRIFT` / `BIOME_SPORES`
-(`weather/hub-weather.ts`). The shaders' biome slots follow `biomes` by themselves
+`BIOME_WEATHERS` (`weather/hub-weather-catalog.ts`), `BIOME_DRIFT` / `BIOME_SPORES` /
+`BIOME_STARDUST` (`weather/hub-weather.ts`). The shaders' biome slots follow `biomes` by themselves
 (`setHubBiomeCount`, `hub-light.ts`: the island's biomes + 1 without weather); every
 slot costs a uniform vector per array (8 arrays in the ground's fragment shader), so
 keep the island under ~30 biomes for the phones.
