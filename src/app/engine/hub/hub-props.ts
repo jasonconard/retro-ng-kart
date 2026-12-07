@@ -11058,9 +11058,10 @@ const PART_VERTEX = /* glsl */ `
   // (the beacons' lights: off most of each flash's period at night, each prop at its
   // own moment)
   float hubBlink = step(${(BLINK - 0.5).toFixed(1)}, hubPart.z);
-  vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  // (its own name: the wind's sway, chained after it, has its hubFoot)
+  vec3 hubPartFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   float hubFlash = fract(uHubTime / ${BLINK_PERIOD.toFixed(1)}
-    + hubWindHash(floor(hubFoot.xy)));
+    + hubWindHash(floor(hubPartFoot.xy)));
   hubShown *= 1.0 - hubBlink * step(0.3, uNight) * step(${BLINK_ON.toFixed(2)}, hubFlash);
   float hubTrip = abs(fract(uWindPhase / ${CABLE.trip.toFixed(1)}) * 2.0 - 1.0);
   float hubAlong = smoothstep(0.05, 0.95, hubTrip) * ${CABLE.span.toFixed(1)};
