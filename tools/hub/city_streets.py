@@ -4,11 +4,20 @@ grid of lots (CITY_LOT px apart, their centres at half a lot), leaving alleys be
 them on the lines between the lots; lay_city_streets makes them streets:
 
 - a carriageway (dark asphalt, a dashed centre line) along every line between two lots
-  one of which at least is built (or a park), a sidewalk on each side (light grey
+  one of which at least is built (or a park), all of the stretch from crossing to
+  crossing on the city's ground: its sidewalks clear of the water (never a street into
+  a canal, the river or the sea: it stops at the crossing before, a dead end its
+  sidewalk closes) and of the late circuits' squares (`keep_off`), its carriageway in
+  the city; carried on to an island's road it stops one stretch short of (the lots
+  along the road left empty: a link, across the road when the street goes on beyond,
+  else cut at its middle); the pieces joined to no road linked to the nearest one
+  (LINK_REACH stretches at most) or removed; the late roads (`late_dist`) joined as
+  the others; a sidewalk on each side (light grey
   slabs, a lighter curb against the carriageway, a darker gutter), the crossings'
   corners paved; zebra crossings (white stripes) on the arms of most crossings of 3 or
   4 streets; a sidewalk along the island's roads through the city too (the lampposts
-  stand on it), the roads themselves untouched (transparent over them);
+  stand on it), the roads themselves untouched (transparent over them, the paint
+  tucked ROAD_UNDER px under their ribbon's edge: no ground seen at a junction);
 - a paved footpath from the door of some buildings (their front: the model's +y) to
   the sidewalk in front;
 - the street furniture on the sidewalks, never on the carriageway: benches facing the
@@ -47,6 +56,11 @@ FURNITURE = 22
 #: paint inside it)
 ROAD_EDGE = 30
 ROAD_SIDEWALK = 52
+#: px: the road's ribbon as the hub draws it (its half width, chunks.ts' ROAD_HALF),
+#: the paint tucked under it from this far (its streets and sidewalks reaching it
+#: whatever its centreline's rounding: no ground seen between)
+ROAD_RIBBON = 26
+ROAD_UNDER = 18
 #: The zebra crossings: their length along the street (px, past the crossing's
 #: corner), their stripes' period and white share (px), the share of crossings of 3 or
 #: 4 streets given one
@@ -98,74 +112,62 @@ DECAL_FADE = 12
 DECAL_MARGIN = 48
 #: The props kept this far (px, plus both radii) from the props already there
 CLEAR = 4
+#: px between the points a stretch's band is checked at (its cells on dry ground)
+BAND_STEP = 8
+#: The links to the island's roads: the stretches a street is carried on at most (a
+#: piece of the streets joined to no road; the others one), the length of its line
+#: beside a road before reaching it at most (px: across the road, not along it)
+LINK_REACH = 3
+LINK_ALONG = 120
 
 
 def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cell, lot,
-                     footprints, prop_scale, sites, site_clear, n_decals, seed):
+                     footprints, prop_scale, sites, site_clear, n_decals, seed,
+                     late_dist=None, keep_off=None):
     """The city's streets (`buildings`: [type, x, y, scale, rot] the city's, on its grid
     of `lot` px; `parks`: the lots left empty, (x, y); `props`: those placed so far,
     kept clear; `roads`: the island's roads, [(x, y)] px each; `n_decals`: the decals
-    left). Returns the props [type, x, y, scale,
+    left; `late_dist`: the distance (cells) to the roads laid later, joined as the
+    others; `keep_off`: the cells kept off, the circuits' squares laid later).
+    Returns the props [type, x, y, scale,
     rot(, variant)], the decal [(RGBA image, x px, y px, side px)] (none or one) and
     the cells painted (to mark in `taken`)"""
     H, W = fin["h"].shape
     rng = np.random.default_rng(seed)
     city = fin["biome"] == names.index("city")
     wet = ndimage.binary_dilation(fin["water"]) | fin["lava"] | fin["bridge"]
-    road_f = fin["road_dist"].astype(np.float32)
-    ground = city & ~wet
+    road_d = fin["road_dist"] if late_dist is None else \
+        np.minimum(fin["road_dist"], late_dist)
+    road_f = road_d.astype(np.float32)
+    dry = ~wet if keep_off is None else ~wet & ~keep_off
+    ground = city & dry
 
     def cells(x, y):
         i = np.clip(np.round(np.asarray(x) / cell).astype(int), 0, W - 1)
         j = np.clip(np.round(np.asarray(y) / cell).astype(int), 0, H - 1)
         return j, i
 
-    # --- The streets: a stretch of line between two lots, one of them built
-    built = {(int(x // lot), int(y // lot)) for _, x, y, _, _ in buildings}
-    built |= {(int(x // lot), int(y // lot)) for x, y in parks}
-    if not built:
-        return [], [], np.zeros((H, W), bool)
-    ks = [k for k, _ in built]
-    ms = [m for _, m in built]
-    k0, m0 = min(ks) - 1, min(ms) - 1
-    nk, nm = max(ks) - k0 + 3, max(ms) - m0 + 3
-    # (hseg[m, k]: the line y = m lot from x = k lot to (k + 1) lot; vseg[k, m]: the
-    # line x = k lot from y = m lot to (m + 1) lot; indices from k0, m0)
-    hseg = np.zeros((nm, nk), bool)
-    vseg = np.zeros((nk, nm), bool)
-    for k in range(nk):
-        for m in range(nm):
-            a, b = k + k0, m + m0
-            if (a, b - 1) in built or (a, b) in built:
-                j, i = cells((a + 0.5) * lot, b * lot)
-                hseg[m, k] = ground[j, i]
-            if (a - 1, b) in built or (a, b) in built:
-                j, i = cells(a * lot, (b + 0.5) * lot)
-                vseg[k, m] = ground[j, i]
+    def road_at(x, y):
+        """The roads' distance (px) at points (bilinear)"""
+        return ndimage.map_coordinates(road_f, [np.asarray(y, float) / cell,
+                                                np.asarray(x, float) / cell],
+                                       order=1, mode="nearest") * cell
 
-    def arms(k, m):
-        """A crossing's streets: east, west, south, north (indices from k0, m0)"""
-        e = 0 <= m < nm and 0 <= k < nk and hseg[m, k]
-        w = 0 <= m < nm and 0 < k <= nk and hseg[m, k - 1]
-        s = 0 <= k < nk and 0 <= m < nm and vseg[k, m]
-        n = 0 <= k < nk and 0 < m <= nm and vseg[k, m - 1]
-        return bool(e), bool(w), bool(s), bool(n)
+    def band(xa, ya, xb, yb, half, mask):
+        """Whether a band along a line (half px either side, half px past its ends,
+        sampled every BAND_STEP px) lies on a mask's cells"""
+        length = math.hypot(xb - xa, yb - ya)
+        ux, uy = (xb - xa) / length, (yb - ya) / length
+        t = np.linspace(-half, length + half, int((length + 2 * half) / BAND_STEP) + 2)
+        s = np.linspace(-half, half, int(2 * half / BAND_STEP) + 2)
+        T, S = np.meshgrid(t, s)
+        return bool(mask[cells(xa + T * ux - S * uy, ya + T * uy + S * ux)].all())
 
-    def on_street(x, y):
-        """Whether a point is on a street's stretch (its carriageway or sidewalks)"""
-        kv, mv = round(x / lot) - k0, int(y // lot) - m0
-        if abs(x - (kv + k0) * lot) < SIDEWALK and 0 <= kv < nk and 0 <= mv < nm and \
-                vseg[kv, mv]:
-            return True
-        mh, kh = round(y / lot) - m0, int(x // lot) - k0
-        return abs(y - (mh + m0) * lot) < SIDEWALK and 0 <= mh < nm and 0 <= kh < nk and \
-            bool(hseg[mh, kh])
-
-    zebras = set()
-    for k in range(nk + 1):
-        for m in range(nm + 1):
-            if sum(arms(k, m)) >= 3 and rng.uniform() < ZEBRA_SHARE:
-                zebras.add((k, m))
+    def stretch_ok(xa, ya, xb, yb, inland=True):
+        """A street's stretch: its sidewalks clear of the water (never a street running
+        into it) and of the squares kept off, its carriageway in the city (`inland`)"""
+        return band(xa, ya, xb, yb, SIDEWALK, dry) and \
+            (not inland or band(xa, ya, xb, yb, CARRIAGE, city))
 
     # --- Buildings and props kept clear (their footprints, their positions)
     foot = []
@@ -191,11 +193,224 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
                 return True
         return False
 
+    # --- The streets: a stretch of line between two lots, one of them built, all of it
+    # on the city's dry ground
+    built = {(int(x // lot), int(y // lot)) for _, x, y, _, _ in buildings}
+    built |= {(int(x // lot), int(y // lot)) for x, y in parks}
+    if not built:
+        return [], [], np.zeros((H, W), bool)
+    ks = [k for k, _ in built]
+    ms = [m for _, m in built]
+    k0, m0 = min(ks) - 1 - LINK_REACH, min(ms) - 1 - LINK_REACH
+    nk, nm = max(ks) - k0 + 3 + LINK_REACH, max(ms) - m0 + 3 + LINK_REACH
+    # (hseg[m, k]: the line y = m lot from x = k lot to (k + 1) lot; vseg[k, m]: the
+    # line x = k lot from y = m lot to (m + 1) lot; indices from k0, m0; hlim, vlim:
+    # the part kept, px along its line, a link cut at the road it reaches)
+    hseg = np.zeros((nm, nk), bool)
+    vseg = np.zeros((nk, nm), bool)
+    hlim = np.zeros((nm, nk, 2))
+    hlim[..., 0], hlim[..., 1] = -np.inf, np.inf
+    vlim = np.zeros((nk, nm, 2))
+    vlim[..., 0], vlim[..., 1] = -np.inf, np.inf
+    for k in range(nk):
+        for m in range(nm):
+            a, b = k + k0, m + m0
+            if (a, b - 1) in built or (a, b) in built:
+                hseg[m, k] = stretch_ok(a * lot, b * lot, (a + 1) * lot, b * lot)
+            if (a - 1, b) in built or (a, b) in built:
+                vseg[k, m] = stretch_ok(a * lot, b * lot, a * lot, (b + 1) * lot)
+
+    def arms(k, m):
+        """A crossing's streets: east, west, south, north (indices from k0, m0; a link
+        cut short not reaching it)"""
+        x, y = (k + k0) * lot, (m + m0) * lot
+        e = 0 <= m < nm and 0 <= k < nk and hseg[m, k] and hlim[m, k, 0] <= x
+        w = 0 <= m < nm and 0 < k <= nk and hseg[m, k - 1] and hlim[m, k - 1, 1] >= x
+        s = 0 <= k < nk and 0 <= m < nm and vseg[k, m] and vlim[k, m, 0] <= y
+        n = 0 <= k < nk and 0 < m <= nm and vseg[k, m - 1] and vlim[k, m - 1, 1] >= y
+        return bool(e), bool(w), bool(s), bool(n)
+
+    # --- The links: a street stopping short of an island's road (the lots along the
+    # road left empty) carried on along its line to the road, LINK_REACH stretches at
+    # most; across it when the street goes on beyond, else cut at its middle
+    def segment(horizontal, k, m):
+        """A stretch's ends (px) and its flag's index"""
+        a, b = (k + k0) * lot, (m + m0) * lot
+        return ((a, b, a + lot, b) if horizontal else (a, b, a, b + lot))
+
+    def has(horizontal, k, m):
+        if not (0 <= k < nk and 0 <= m < nm):
+            return False
+        return bool(hseg[m, k] if horizontal else vseg[k, m])
+
+    def touches_road(horizontal, k, m):
+        """Whether a stretch's kept part meets a road"""
+        xa, ya, xb, yb = segment(horizontal, k, m)
+        lo, hi = (hlim[m, k] if horizontal else vlim[k, m])
+        t = np.arange(0, lot + 1, 4.0)
+        along = (xa + t) if horizontal else (ya + t)
+        t = t[(along >= lo) & (along <= hi)]
+        x = xa + t if horizontal else np.full(t.shape, xa)
+        y = np.full(t.shape, ya) if horizontal else ya + t
+        return bool(len(t)) and bool((road_at(x, y) < ROAD_EDGE).any())
+
+    def link(k, m, dk, dm, reach):
+        """From crossing (k, m) along (dk, dm): the stretches to the road it reaches
+        [(horizontal, k, m, limit)] (limit: None, or (lo, hi) px along the line), or
+        None"""
+        horizontal = dm == 0
+        out = []
+        ck, cm = k, m
+        for _ in range(reach):
+            # (the stretch from (ck, cm) toward (dk, dm))
+            sk, sm = (ck if dk >= 0 else ck - 1), (cm if dm >= 0 else cm - 1)
+            if not (0 <= sk < nk and 0 <= sm < nm) or has(horizontal, sk, sm):
+                return None
+            xa, ya = (ck + k0) * lot, (cm + m0) * lot
+            xb, yb = xa + dk * lot, ya + dm * lot
+            t = np.arange(0, lot + 1, 4.0)
+            x, y = xa + dk * t, ya + dm * t
+            rd = road_at(x, y)
+            if in_building_line(x, y):
+                return None
+            hit = np.nonzero(rd < ROAD_EDGE - 4)[0]
+            if not len(hit):
+                if not stretch_ok(xa, ya, xb, yb, inland=False):
+                    return None
+                out.append((horizontal, sk, sm, None))
+                ck, cm = ck + dk, cm + dm
+                continue
+            # (crossing the road, not along it: not beside it a long way before)
+            first = hit[0]
+            if (rd[:first] < ROAD_EDGE + CARRIAGE).sum() * 4.0 > LINK_ALONG:
+                return None
+            window = np.arange(first, min(len(t), first + int(2 * ROAD_EDGE / 4) + 1))
+            cut = t[window[np.argmin(rd[window])]]
+            if first == 0:
+                # (the crossing on the road already)
+                return None
+            beyond = any(arms(ck + dk, cm + dm)) and \
+                stretch_ok(xa, ya, xb, yb, inland=False)
+            if beyond:
+                out.append((horizontal, sk, sm, None))
+                return out
+            ex, ey = xa + dk * cut, ya + dm * cut
+            if not band(xa, ya, ex, ey, SIDEWALK, dry):
+                return None
+            pos = (ex if horizontal else ey)
+            start = (xa if horizontal else ya)
+            out.append((horizontal, sk, sm, (min(start, pos), max(start, pos))))
+            return out
+        return None
+
+    def in_building_line(x, y):
+        return any(in_building(px, py, CARRIAGE) for px, py in zip(x[::4], y[::4]))
+
+    def add(links):
+        for horizontal, sk, sm, limit in links:
+            if horizontal:
+                hseg[sm, sk] = True
+                if limit is not None:
+                    hlim[sm, sk] = limit
+            else:
+                vseg[sk, sm] = True
+                if limit is not None:
+                    vlim[sk, sm] = limit
+
+    def crossings():
+        return [(k, m) for k in range(nk + 1) for m in range(nm + 1) if any(arms(k, m))]
+
+    def directions(k, m):
+        e, w, s, n = arms(k, m)
+        return [d for d, there in (((1, 0), e), ((-1, 0), w), ((0, 1), s), ((0, -1), n))
+                if not there]
+
+    links = 0
+    for k, m in crossings():
+        # (a crossing on the road: nothing to carry on)
+        if road_at([(k + k0) * lot], [(m + m0) * lot])[0] < ROAD_EDGE - 4:
+            continue
+        for dk, dm in directions(k, m):
+            found = link(k, m, dk, dm, 1)
+            if found:
+                add(found)
+                links += 1
+
+    def pieces():
+        """The streets' pieces: [(their crossings, whether one of their stretches meets
+        a road)]"""
+        label = {}
+        out = []
+        for start in crossings():
+            if start in label:
+                continue
+            todo, mine, joined = [start], [], False
+            label[start] = len(out)
+            while todo:
+                k, m = todo.pop()
+                mine.append((k, m))
+                e, w, s, n = arms(k, m)
+                for there, (horizontal, sk, sm), nxt in (
+                        (e, (True, k, m), (k + 1, m)),
+                        (w, (True, k - 1, m), (k - 1, m)),
+                        (s, (False, k, m), (k, m + 1)),
+                        (n, (False, k, m - 1), (k, m - 1))):
+                    if not there:
+                        continue
+                    joined = joined or touches_road(horizontal, sk, sm)
+                    if nxt not in label and any(arms(*nxt)):
+                        label[nxt] = len(out)
+                        todo.append(nxt)
+            out.append((mine, joined))
+        return out
+
+    # --- The pieces joined to no road: a link from them LINK_REACH stretches away at
+    # most (the shortest), else removed
+    removed = 0
+    for mine, joined in pieces():
+        if joined:
+            continue
+        best = None
+        for k, m in mine:
+            for dk, dm in directions(k, m):
+                found = link(k, m, dk, dm, LINK_REACH)
+                if found and (best is None or len(found) < len(best)):
+                    best = found
+        if best:
+            add(best)
+            links += 1
+            continue
+        for k, m in mine:
+            for horizontal, sk, sm in ((True, k, m), (True, k - 1, m), (False, k, m),
+                                       (False, k, m - 1)):
+                if has(horizontal, sk, sm):
+                    if horizontal:
+                        hseg[sm, sk] = False
+                    else:
+                        vseg[sk, sm] = False
+                    removed += 1
+
+    def on_street(x, y):
+        """Whether a point is on a street's stretch (its carriageway or sidewalks)"""
+        kv, mv = round(x / lot) - k0, int(y // lot) - m0
+        if abs(x - (kv + k0) * lot) < SIDEWALK and 0 <= kv < nk and 0 <= mv < nm and \
+                vseg[kv, mv] and vlim[kv, mv, 0] <= y <= vlim[kv, mv, 1]:
+            return True
+        mh, kh = round(y / lot) - m0, int(x // lot) - k0
+        return abs(y - (mh + m0) * lot) < SIDEWALK and 0 <= mh < nm and 0 <= kh < nk and \
+            bool(hseg[mh, kh]) and hlim[mh, kh, 0] <= x <= hlim[mh, kh, 1]
+
+    zebras = set()
+    for k in range(nk + 1):
+        for m in range(nm + 1):
+            if sum(arms(k, m)) >= 3 and rng.uniform() < ZEBRA_SHARE:
+                zebras.add((k, m))
+
     mine_pts = []  # (x, y, r) of the street props placed
 
     def free(x, y, r):
         j, i = cells(x, y)
-        if not ground[j, i] or fin["road_dist"][j, i] * cell < ROAD_EDGE + r:
+        if not ground[j, i] or road_d[j, i] * cell < ROAD_EDGE + r:
             return False
         if np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < site_clear:
             return False
@@ -239,6 +454,9 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
                         toward = (-side, 0)
                         along = 0
                     rot = math.degrees(math.atan2(-toward[0], -toward[1])) % 360
+                    # (a link cut at its road: nothing past its end)
+                    if not on_street(x, y):
+                        continue
                     if roll < SHELTER_SHARE:
                         if free(x, y, SHELTER_R):
                             put("busstop", x, y, 100, rot, BUS_STOP)
@@ -302,7 +520,7 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
                                        for qx, qy in stops):
                 continue
             # (on the road's own sidewalk: nearer the road than the streets' props)
-            if fin["road_dist"][j, i] * cell < ROAD_EDGE + 4 or \
+            if road_d[j, i] * cell < ROAD_EDGE + 4 or \
                     np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < site_clear or \
                     in_building(x, y, SHELTER_R + 2) or \
                     (near is not None and near.query_ball_point((x, y), SHELTER_R + 4)) or \
@@ -343,7 +561,7 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
             px, py = dx0 + fx * t, dy0 + fy * t
             on_line = on_street(px, py)
             j, i = cells(px, py)
-            rd = fin["road_dist"][j, i] * cell
+            rd = road_d[j, i] * cell
             if on_line or rd < ROAD_SIDEWALK:
                 end = t
                 break
@@ -366,8 +584,8 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
         res = int(math.ceil(side_px / texel))
         side_px = res * texel
         x0, y0 = lo + ((hi - lo) - side_px) / 2
-        img = paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, arms, zebras, paths,
-                    road_f, ground, cell, rng)
+        img = paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
+                    paths, road_f, ground, dry, cell, rng)
         alpha = img[..., 3] > 0
         # (the cells painted: a cell's texels any)
         jj, ii = np.nonzero(alpha)
@@ -378,15 +596,17 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
                        int(round(side_px))))
         print("city streets' decal: (%d, %d), %d px a side, %d texels (%.1f px a texel)" % (
             x0, y0, side_px, res, texel))
-    print("city streets: %d stretches, %d zebra crossings, %d footpaths (%s)" % (
-        int(hseg.sum() + vseg.sum()), len(zebras), len(paths),
+    print("city streets: %d stretches (%d links to the roads, %d unjoined removed), %d "
+          "zebra crossings, %d footpaths (%s)" % (
+        int(hseg.sum() + vseg.sum()), links, removed, len(zebras), len(paths),
         ", ".join("%s %d" % kv for kv in counts.items())))
     return out, decals, mine
 
 
-def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, arms, zebras, paths, road_f,
-          ground, cell, rng):
-    """The streets' image (RGBA, res a side, from map px x0, y0, texel px a texel)"""
+def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras, paths,
+          road_f, ground, dry, cell, rng):
+    """The streets' image (RGBA, res a side, from map px x0, y0, texel px a texel; the
+    streets on the dry ground, the sidewalks along the roads on the city's)"""
     H, W = ground.shape
     nm, nk = hseg.shape
     X, Y = np.meshgrid(x0 + (np.arange(res) + 0.5) * texel,
@@ -407,8 +627,17 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, arms, zebras, paths, road
         out[ok] = table[a[ok], b[ok]]
         return out
 
-    on_v = lookup(vseg, kv - k0, mv - m0) & (np.abs(dx) < SIDEWALK)
-    on_h = lookup(hseg, mh - m0, kh - k0) & (np.abs(dy) < SIDEWALK)
+    def within(lim, a, b, v):
+        """Whether a point is on the part of its stretch kept (`v` px along its line)"""
+        ok = (a >= 0) & (b >= 0) & (a < lim.shape[0]) & (b < lim.shape[1])
+        out = np.ones(a.shape, bool)
+        out[ok] = (v[ok] >= lim[a[ok], b[ok], 0]) & (v[ok] <= lim[a[ok], b[ok], 1])
+        return out
+
+    on_v = lookup(vseg, kv - k0, mv - m0) & (np.abs(dx) < SIDEWALK) & \
+        within(vlim, kv - k0, mv - m0, Y)
+    on_h = lookup(hseg, mh - m0, kh - k0) & (np.abs(dy) < SIDEWALK) & \
+        within(hlim, mh - m0, kh - k0, X)
     # The crossings: each one's arms
     ck, cm = kv - k0, mh - m0
     arm = np.zeros((nk + 2, nm + 2, 4), bool)
@@ -423,14 +652,17 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, arms, zebras, paths, road
     ax_, ay_ = np.abs(dx) < CARRIAGE, np.abs(dy) < CARRIAGE
     node_asphalt = (ax_ & ay_) | \
         (ax_ & np.where(dy < 0, north, south)) | (ay_ & np.where(dx < 0, west, east))
-    street = node | (~((np.abs(dx) < SIDEWALK) & (np.abs(dy) < SIDEWALK)) & (on_v | on_h))
+    # (a link cut at its road short of the crossing beyond: painted up to its cut)
+    street = node | on_v | on_h
     asphalt = np.where(node, node_asphalt, (on_v & ax_) | (on_h & ay_)) & street
     # The island's roads: their sidewalk, nothing on them
     rd = ndimage.map_coordinates(road_f, [Y / cell, X / cell], order=1) * cell
     on_ground = ndimage.map_coordinates(ground.astype(np.float32), [Y / cell, X / cell],
                                         order=0) > 0.5
-    road_walk = (rd >= ROAD_EDGE) & (rd < ROAD_SIDEWALK) & ~asphalt
-    painted = (street | road_walk) & on_ground & (rd >= ROAD_EDGE)
+    on_dry = ndimage.map_coordinates(dry.astype(np.float32), [Y / cell, X / cell],
+                                     order=0) > 0.5
+    road_walk = (rd >= ROAD_UNDER) & (rd < ROAD_SIDEWALK) & ~asphalt
+    painted = ((street & on_dry) | (road_walk & on_ground)) & (rd >= ROAD_UNDER)
     walk = painted & ~asphalt
     asphalt &= painted
 
@@ -440,7 +672,7 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, arms, zebras, paths, road
     rgb[walk] = PAVEMENT
     joint = (np.mod(X, SLAB) < texel) | (np.mod(Y, SLAB) < texel)
     rgb[walk & joint] = JOINT
-    near_asphalt = ndimage.binary_dilation(asphalt) | (rd < ROAD_EDGE + texel)
+    near_asphalt = ndimage.binary_dilation(asphalt) | (rd < ROAD_RIBBON + texel)
     rgb[walk & near_asphalt] = CURB
     rgb[asphalt & ndimage.binary_dilation(walk)] = GUTTER
     # The centre lines' dashes, away from the crossings
