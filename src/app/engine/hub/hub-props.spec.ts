@@ -630,3 +630,25 @@ describe("hub props: the mist at the falls' foot", () => {
     materials.dispose();
   });
 });
+
+describe("hub props: the big solids' footings", () => {
+  it("carries their base down under the ground (footings.py PLINTHS)", () => {
+    for (const type of [
+      "house",
+      "house2",
+      "ruinwall",
+      "ruinfallen",
+      "watchtower",
+      "forge",
+      "crucible",
+      "lighthouse",
+      "fishhut",
+      "chalet",
+      "hoodoo",
+    ]) {
+      const geometry = propModel(type);
+      geometry?.computeBoundingBox();
+      expect(geometry?.boundingBox?.min.z, type).toBeLessThanOrEqual(-35);
+    }
+  });
+});

@@ -583,9 +583,23 @@ a footprint straying more than MAX_STEP px from its level (a cliff) is left as i
 Today: 66 of 1 212 big props levelled (worst dip 28 px; 20 hoodoos, 23 ruin pieces, 4
 watchtowers, 3 crucibles, 3 garden pieces, 2 stone arches, 2 cable pylons, 2 wells,
 a tower, houses, a warehouse, 2 dojo halls, a fishing hut...), none left on a cliff.
-About 15 still dip more than 3 px, all against a kept point: a crucible by the lava
-(24 955, 7 047), fishing huts and a lighthouse by the water, a dojo hall by its
-circuit.
+
+What is left, against a kept point (the ground there may not move), the models carry
+down themselves: hub-props.ts's FOOTING_Z (-35 model units, ~50 px drawn) extends the
+base of the types in PLINTHS (house, house2, ruinwall, ruinfallen, watchtower, forge,
+crucible, lighthouse, fishhut, chalet, hoodoo, and the dojo halls' pagoda, variant 16)
+under the ground: the plinth, the brick foot, the lighthouse's base, the fishing huts'
+stilts, the watchtowers' foot stones longer (no extra triangle; a hidden box for the
+fallen column and the pagoda, a prism under the hoodoo). `floating` measures each big
+prop as the engine draws it (its height at its centre on the ground's facets, 17 x 17
+points across its footprint, less what its base reaches down; the gate's lintel,
+AIRBORNE, skipped): the export prints the props still floating more than TOLERANCE px,
+`check_island.py` counts them (`props_floating`, PROPS_FLOATING_ALLOWED 0). Before the
+plinths 8 (a crucible by the lava at (24 955, 7 047) 21 px, the pagoda at
+(5 306, 3 279) 13, the lighthouse at (4 200, 2 440) 7, a forge at (25 887, 7 274) 6, a
+ruined wall at (26 357, 16 483) 5, a fishing hut at (10 750, 1 797) 5, a fallen
+column, a hoodoo); now none.
+
 ## The woods' variety (`woodland.py`)
 
 The generic woods (meadow, forest, taiga, the low mountain's pines: BIOMES) repeated a

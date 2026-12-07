@@ -1,8 +1,8 @@
 """
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
-decks or water far too high, props standing in the water or on a road, props of an
-unknown type, biomes out of the island's list, missing files. Prints a report; exits 1 when something is beyond the
+decks or water far too high, props standing in the water or on a road, big props whose feet
+float (footings.py), props of an unknown type, biomes out of the island's list, missing files. Prints a report; exits 1 when something is beyond the
 tolerances (the night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -15,6 +15,9 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+from footings import floating
+from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
+
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
 SPIKE = 60.0
 #: Known spikes (none: the sea cliffs' lone columns and notches are smoothed at the source)
@@ -24,6 +27,9 @@ DECK_MAX = 60.0
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
+#: Big solid props whose feet still float (the ground under their footprint falling
+#: more than footings.py's TOLERANCE below their centre, beyond their base) allowed
+PROPS_FLOATING_ALLOWED = 0
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
 #: (and the birds flying above; the mountain roads' walls on its edge, their galleries
 #: over it)
@@ -156,6 +162,16 @@ def main():
         problems.append("%d props in the water or the lava" % wet)
     if road_props > PROPS_ROAD_ALLOWED:
         problems.append("%d props on a road or a bridge" % road_props)
+    # (the big solids' feet: footings.py)
+    known = [p for p in props if 0 <= p[0] < len(types)]
+    afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
+                      HUB_PROP_SCALE)
+    report["props_floating"] = len(afloat)
+    if len(afloat) > PROPS_FLOATING_ALLOWED:
+        problems.append("%d big props floating (allowed %d), first: %s" % (
+            len(afloat), PROPS_FLOATING_ALLOWED, ", ".join(
+                "%s (%d, %d) %.0f px" % (kind, x, y, dip)
+                for dip, kind, _, x, y in afloat[:6])))
 
     # Files the island names
     for key in ("minimap", "shore"):
