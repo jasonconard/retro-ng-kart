@@ -890,7 +890,8 @@ and furniture (KEEP_AROUND): a piece finds room round them (JITTER) or is left o
   8 bollards, 16 floodlight masts, 32 racks of drying nets with floats, 64 / 128 red /
   green channel buoys (their light lit), 256 tugs (half 3.4 x 9.4, on the water), 512
   the quay's sections (24 along x, flat: solid 0, the kart drives on them; their face
-  down into the water, a yellow edge line, fenders).
+  down into the water, a yellow edge line, fenders; their apron is a floor, island.ts
+  FLOOR_PROPS: no grass on it).
 - The layout: the quay's sections end to end along the waterline (their centre a
   little inland, further where the shore steps out), bollards on their edge (a
   little further in where the waterline's cell is the water's, BOLLARD_IN; as close to
@@ -952,8 +953,18 @@ stays where it was, only the plants under its pieces are removed.
   leaving it (SITE_BOARDS). The track, the gantry and the grandstand are laid whatever
   is there (the ring's ground holds nothing else); the rest finds room round the
   props kept (the farms, the houses) or is left out.
-- Known limit: the meadow's grass blades still grow through the track (the ground's
-  decals are all used; a paved biome would bring the city's weather).
+- No grass on the track: its sections are floors (`island.ts` FLOOR_PROPS, below), the
+  engine's grass skips them (no decal needed).
+
+Floors (`island.ts` FLOOR_PROPS, `floorEntries`): the props drawn flat where the kart
+drives, by type and variant (0: every variant), in SOLID_PROPS' shapes (model units):
+`tinaprop` 1 (the track's sections, 12 x 17), `portprop` 512 (the quay's apron, model y
+-8 to 4), `caravanserai` (its courtyard, half 20, and its gate's passage), `castle` 1
+(the courtyard inside its curtain wall, half 38), `forge` (its stone slab, half 34 x
+23). Scaled and turned with the prop, grown by FLOOR_MARGIN (4 map px: the blades lean
+out), put in the region's buckets once when it loads, like the solids; `hub-grass.ts`
+grows no clump where `Island.floorAt` is true (checked when a grass tile is built, not
+per frame; the other clumps are drawn as before). A new flat prop: add its floor there.
 
 Today: the ring's centre (6 854, 13 257), the timing tower (7 020, 13 288), the
 grandstand (6 855, 13 514), the pits (6 825, 13 381), the gantry (6 925, 13 448); 4

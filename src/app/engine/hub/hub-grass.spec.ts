@@ -6,7 +6,15 @@ import {
   GrassIsland,
   HubGrass,
 } from "./hub-grass";
-import { ATTR_ROAD, ATTR_WATER, IslandInfo } from "./island";
+import {
+  ATTR_ROAD,
+  ATTR_WATER,
+  FLOOR_PROPS,
+  HUB_PROP_SCALE,
+  Island,
+  IslandInfo,
+  floorEntries,
+} from "./island";
 
 /** A flat island of one biome (index 3: meadow), a road along y = 1000 */
 function fakeIsland(biome = 3, water = false): GrassIsland {
@@ -41,6 +49,7 @@ function fakeIsland(biome = 3, water = false): GrassIsland {
       (Math.abs(y - 3000) < 8 ? ATTR_ROAD : 0) |
       biome,
     solidAt: () => false,
+    floorAt: () => false,
     pointLoaded: () => true,
     ensureRegion: () => Promise.resolve(null),
   };
@@ -93,6 +102,44 @@ describe("hub grass", () => {
         }
       }
     }
+  });
+
+  it("grows none on a flat prop's floor, the same clumps everywhere else", () => {
+    const options = { radius: 400, density: 10 };
+    // (a track's section turned a quarter, astride two tiles)
+    const mask = floorEntries(FLOOR_PROPS["tinaprop"][1], {
+      x: 20 * GRASS_TILE + 10,
+      y: 20 * GRASS_TILE + 60,
+      scale: HUB_PROP_SCALE,
+      rotation: Math.PI / 2,
+    }).flat();
+    const free = new HubGrass(fakeIsland(), new Group(), options);
+    const floored = new HubGrass(
+      {
+        ...fakeIsland(),
+        floorAt: (x: number, y: number) => Island.insideSolid(mask, x, y),
+      },
+      new Group(),
+      options
+    );
+    let covered = 0;
+    for (const tx of [19, 20]) {
+      const all = free.buildTile(tx, 20)!;
+      const kept = floored.buildTile(tx, 20)!;
+      const outside: number[] = [];
+      for (let i = 0; i < all.length; i += GRASS_STRIDE) {
+        if (Island.insideSolid(mask, all[i], -all[i + 1])) {
+          covered++;
+        } else {
+          outside.push(...all.subarray(i, i + GRASS_STRIDE));
+        }
+      }
+      // (every clump off the floor kept as it was, none on it)
+      expect([...kept]).toEqual(outside);
+    }
+    expect(covered).toBeGreaterThan(20);
+    free.dispose();
+    floored.dispose();
   });
 
   it("waits for the regions", () => {

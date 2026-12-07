@@ -6,10 +6,15 @@ import {
   ATTR_WATER,
   CARAVANSERAI_WALLS,
   CASTLE_WALLS,
+  FLOOR_MARGIN,
+  FLOOR_PROPS,
+  HUB_PROP_SCALE,
   ISLAND_FORMAT,
   Island,
   NO_BIOME,
   decodeRegion,
+  floorEntries,
+  floorShape,
   isDeck,
   nearestFree,
   solidEntries,
@@ -110,6 +115,92 @@ describe("island solids", () => {
       [30, 20],
       [-10, 20],
     ]);
+  });
+});
+
+describe("island floors (no grass on them)", () => {
+  it("finds a flat prop's floor by its variant (0: every variant)", () => {
+    expect(floorShape(FLOOR_PROPS["tinaprop"], 1)).toEqual([12, 17]);
+    expect(floorShape(FLOOR_PROPS["tinaprop"], 2)).toBe(0);
+    expect(floorShape(FLOOR_PROPS["portprop"], 512)).toEqual([[0, -2, 12, 6]]);
+    expect(floorShape(FLOOR_PROPS["portprop"], 8)).toBe(0);
+    expect(floorShape(FLOOR_PROPS["castle"], 1)).toEqual([38, 38]);
+    expect(floorShape(FLOOR_PROPS["castle"], 2)).toBe(0);
+    expect(floorShape(FLOOR_PROPS["caravanserai"])).toBe(
+      FLOOR_PROPS["caravanserai"][0]
+    );
+    expect(floorShape(FLOOR_PROPS["caravanserai"], 3)).toBe(
+      FLOOR_PROPS["caravanserai"][0]
+    );
+    expect(floorShape(undefined, 1)).toBe(0);
+    expect(floorEntries(0, { x: 0, y: 0, scale: 1, rotation: 0 })).toEqual([]);
+  });
+
+  it("covers a track's section, scaled and turned with it, a margin round it", () => {
+    // (turned a quarter: its length (model x, 24) along the map's y, its width (34)
+    // along x)
+    const k = HUB_PROP_SCALE;
+    const mask = floorEntries(FLOOR_PROPS["tinaprop"][1], {
+      x: 1000,
+      y: 2000,
+      scale: k,
+      rotation: Math.PI / 2,
+    }).flat();
+    const halfLong = 12 * k + FLOOR_MARGIN;
+    const halfWide = 17 * k + FLOOR_MARGIN;
+    expect(Island.insideSolid(mask, 1000, 2000)).toBe(true);
+    expect(Island.insideSolid(mask, 1000, 2000 + halfLong - 1)).toBe(true);
+    expect(Island.insideSolid(mask, 1000, 2000 - halfLong - 1)).toBe(false);
+    expect(Island.insideSolid(mask, 1000 + halfWide - 1, 2000)).toBe(true);
+    expect(Island.insideSolid(mask, 1000 - halfWide - 1, 2000)).toBe(false);
+    // (not turned: the other way round)
+    const straight = floorEntries(FLOOR_PROPS["tinaprop"][1], {
+      x: 0,
+      y: 0,
+      scale: k,
+      rotation: 0,
+    }).flat();
+    expect(Island.insideSolid(straight, halfLong - 1, 0)).toBe(true);
+    expect(Island.insideSolid(straight, 0, halfLong + 1)).toBe(true);
+    expect(Island.insideSolid(straight, halfLong + 1, 0)).toBe(false);
+  });
+
+  it("covers a quay's apron only (model y -8 to 4: map y -4 to 8, unturned)", () => {
+    const mask = floorEntries(
+      FLOOR_PROPS["portprop"][512],
+      { x: 0, y: 0, scale: 1, rotation: 0 },
+      0
+    ).flat();
+    expect(Island.insideSolid(mask, 0, 7)).toBe(true);
+    expect(Island.insideSolid(mask, 11, -3)).toBe(true);
+    expect(Island.insideSolid(mask, 0, 9)).toBe(false);
+    expect(Island.insideSolid(mask, 0, -5)).toBe(false);
+    expect(Island.insideSolid(mask, 13, 0)).toBe(false);
+  });
+
+  it("covers the caravanserai's courtyard and passage, not around it", () => {
+    const mask = floorEntries(
+      FLOOR_PROPS["caravanserai"][0],
+      { x: 0, y: 0, scale: 1, rotation: 0 },
+      0
+    ).flat();
+    expect(Island.insideSolid(mask, 10, 10)).toBe(true);
+    // (the passage out through the gate, toward the model's +y: the map's -y)
+    expect(Island.insideSolid(mask, 0, -30)).toBe(true);
+    expect(Island.insideSolid(mask, 10, -30)).toBe(false);
+    expect(Island.insideSolid(mask, 0, 40)).toBe(false);
+    expect(Island.insideSolid(mask, 40, 0)).toBe(false);
+  });
+
+  it("grows the drawn floor by the margin, as the solids otherwise", () => {
+    const prop = { x: 5, y: 6, scale: 2, rotation: 0.3 };
+    const shape = FLOOR_PROPS["tinaprop"][1];
+    expect(floorEntries(shape, prop, 0)).toEqual(solidEntries(shape, prop));
+    const [grown] = floorEntries(shape, prop, 3);
+    const [drawn] = solidEntries(shape, prop);
+    expect(grown[2]).toBeCloseTo(drawn[2] + 3);
+    expect(grown[3]).toBeCloseTo(drawn[3] + 3);
+    expect(floorEntries(4, prop, 3)).toEqual([[5, 6, 11, 0, 0, 0]]);
   });
 });
 
