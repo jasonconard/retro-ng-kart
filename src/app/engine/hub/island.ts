@@ -672,14 +672,16 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: 8.5,
     32: [1.3, 1.3],
   },
-  // (Toit Néon's façades: a section's wall out from the deck's edge (+y), a corner's
-  // pillar (+x, +y): the kart stopped at the deck's edge, and at their foot; its
-  // stairwell, its water tower's four legs (the kart drives under its tank), its
-  // radio masts' base)
+  // (Toit Néon's façades: a section's wall out from the deck's edge (+y), half a
+  // section, a corner's pillar (+x, +y): the kart stopped at the deck's edge, and at
+  // their foot; its ramp's walls from their parapet out (+x); its stairwell, its water
+  // tower's four legs (the kart drives under its tank), its radio masts' base)
   roofshell: {
     1: [[0, 6.5, 32 / 3, 6.5]],
     2: [[0, 6.5, 32 / 3, 6.5]],
     4: [[6.5, 6.5, 6.5, 6.5]],
+    8: [[0, 6.5, 16 / 3, 6.5]],
+    16: [[15.5, 0, 13.5, 32 / 3]],
   },
   roofgear: {
     1: [10, 12.7],
@@ -698,9 +700,15 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
  * road's grade along the model's +y in hundredths (offset by SLOPE_ZERO) plus
  * SLOPE_CODES times its lift over the ground at its centre in tenths of px (offset by
  * LIFT_ZERO): the model sheared (its height raised by its y times the grade) and
- * lifted (PropPlacer), on the road's smoothed profile
+ * lifted (PropPlacer), on the road's smoothed profile (Toit Néon's ramp's walls:
+ * on its ramp)
  */
-export const SLOPED_PROPS: Record<string, number> = { cliffgallery: 32 };
+export const SLOPED_PROPS: Record<string, number> = {
+  cliffgallery: 32,
+  // (Toit Néon's ramp's walls, `roofshell` 16, circuits.py ROOF_RAMP_WALL; its
+  // façades level, their hue under the span)
+  roofshell: 32,
+};
 /** A sloped prop's grade code for a level road, its codes, its lift code for none */
 export const SLOPE_ZERO = 64;
 export const SLOPE_CODES = 128;
