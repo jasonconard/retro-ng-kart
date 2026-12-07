@@ -81,7 +81,7 @@ CLEAR = 6
 SOFT = {"pine": 3, "snowpine": 3, "oak": 3, "birch": 2.5, "palm": 2.5, "jungletree": 4,
         "sakura": 3, "cactus": 3, "deadtree": 2.5, "bush": 0, "rock": 5, "reed": 0,
         "grass": 0, "flowers": 0, "fern": 0, "bamboo": 2, "pebbles": 0, "deadwood": 0,
-        "log": 12.5, "bones": 0, "mushroom": 6}
+        "log": 12.5, "bones": 0, "mushroom": 6, "reeds": 0}
 #: The props never removed and walked round (model units, their reach at scale 100:
 #: the engine's SOLID_PROPS) beyond OBSTACLE_MARGIN px; the others' default
 OBSTACLES = {"tower": 31, "tower2": 28, "block": 32, "block2": 29, "shop": 25,
@@ -98,7 +98,8 @@ OBSTACLES = {"tower": 31, "tower2": 28, "block": 32, "block2": 29, "shop": 25,
 OBSTACLE_DEFAULT = 5
 OBSTACLE_MARGIN = 10
 #: The props standing in the air or on the water (no obstacle)
-AIRBORNE = ("birds", "butterflies", "fish", "crabs", "waterfall", "foam", "pier")
+AIRBORNE = ("birds", "butterflies", "fish", "crabs", "waterfall", "foam", "pier",
+            "lilypads")
 #: The lookout: its parapets (sections, cells from the end, degrees apart), the bench
 LOOKOUT_RING = 2.0
 LOOKOUT_SPREAD = 34
