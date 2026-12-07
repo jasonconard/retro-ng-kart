@@ -1,4 +1,12 @@
-import { Mesh, Object3D, Scene, Sprite, Vector3 } from "three";
+import {
+  Mesh,
+  Object3D,
+  PerspectiveCamera,
+  Scene,
+  Sprite,
+  SpriteMaterial,
+  Vector3,
+} from "three";
 import {
   AntiGravity,
   AntiGravityFold,
@@ -10,6 +18,8 @@ import {
   SHEET_CLEARANCE,
   SurfacePlacer,
   aboveObject,
+  screenLean,
+  standOn,
   surfacePoint,
 } from "./antigravity-place";
 import { PowerHost, Powers } from "./powers";
@@ -130,6 +140,71 @@ describe("objects on the anti-gravity sections", () => {
   });
 });
 
+describe("sprites standing on the anti-gravity sections", () => {
+  /** A camera at `from` looking at `at`, its up `up` */
+  function camera(
+    from: Vector3,
+    up: Vector3,
+    at = new Vector3()
+  ): PerspectiveCamera {
+    const cam = new PerspectiveCamera();
+    cam.position.copy(from);
+    cam.up.copy(up);
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+    return cam;
+  }
+
+  it("turns a sprite's up on screen to the wall's normal", () => {
+    // (a wall facing +x: seen from the flat, side on, its normal goes right)
+    const normal = new Vector3(1, 0, 0);
+    const flat = camera(new Vector3(0, -50, 0), new Vector3(0, 0, 1));
+    expect(screenLean(normal, flat)).toBeCloseTo(-Math.PI / 2);
+    // (from a kart on the wall: the camera rolled with it, its up the normal)
+    const rolled = camera(new Vector3(10, -50, 0), normal);
+    expect(Math.abs(screenLean(normal, rolled))).toBeLessThan(0.05);
+    // (the wall seen face on: the world's up, no flip)
+    const facing = camera(new Vector3(50, 0, 0), new Vector3(0, 0, 1));
+    expect(Math.abs(screenLean(normal, facing))).toBeLessThan(1e-6);
+  });
+
+  it("stands a sprite on the wall when drawn, upright again off it, its own spin kept", () => {
+    const sprite = new Sprite(new SpriteMaterial());
+    const placer = new SurfacePlacer(roofTrack);
+    expect(placer.place(sprite, ...ON_FACADE, 0, 3)).toBe(true);
+    // (the façade's normal: the world's -y; seen side on from the flat, along +x)
+    const at = sprite.position.clone();
+    const flat = camera(
+      at.clone().add(new Vector3(-60, 0, 0)),
+      new Vector3(0, 0, 1),
+      at
+    );
+    sprite.material.rotation = 0.3;
+    const render = () =>
+      sprite.onBeforeRender(
+        null as never,
+        null as never,
+        flat,
+        null as never,
+        sprite.material,
+        null
+      );
+    render();
+    const lean = screenLean(new Vector3(0, -1, 0), flat);
+    expect(Math.abs(lean)).toBeGreaterThan(1.4);
+    expect(sprite.material.rotation).toBeCloseTo(0.3 + lean);
+    render();
+    expect(sprite.material.rotation).toBeCloseTo(0.3 + lean);
+    // (off the sections: its own turn only)
+    expect(placer.place(sprite, 640, 686, 0, 3)).toBe(false);
+    expect(sprite.material.rotation).toBeCloseTo(0.3);
+    render();
+    expect(sprite.material.rotation).toBeCloseTo(0.3);
+    standOn(sprite, null);
+    expect(sprite.material.rotation).toBeCloseTo(0.3);
+  });
+});
+
 describe("item boxes and objects on the anti-gravity sections", () => {
   const host: PowerHost = {
     heightAt: () => 0,
@@ -168,6 +243,8 @@ describe("item boxes and objects on the anti-gravity sections", () => {
     new SurfacePlacer(roofTrack).place(expected, x, y, 0, 4);
     expect(wall.position.distanceTo(expected.position)).toBeLessThan(1e-6);
     expect(roof.position.toArray()).toEqual([640, -686, 4]);
+    // (the wall's box: a material of its own, to stand on the wall)
+    expect((wall as Sprite).material).not.toBe((roof as Sprite).material);
   });
 
   it("lays an oil slick flat on the wall (turned to its normal)", () => {
@@ -189,6 +266,23 @@ describe("item boxes and objects on the anti-gravity sections", () => {
     // (down the façade: its normal the world's -y)
     expect(up.y).toBeLessThan(-0.99);
     expect(slick.position.z).toBeLessThan(-50);
+    // (its sheen: a rim and a glint, light added on the dark wall)
+    expect(slick.children.length).toBe(2);
+  });
+
+  it("gives no sheen to a slick on the roof", () => {
+    const scene = new Scene();
+    const racer = kart(640, 686);
+    racer.power = "oil";
+    racer.powerUses = 1;
+    racer.powerRollUntil = 0;
+    racer.spinUntil = 0;
+    const powers = new Powers(scene, [racer], host, null, {
+      surface: new SurfacePlacer(roofTrack),
+    });
+    powers.use(racer, 1000);
+    const slick = scene.children.find((c) => c instanceof Mesh) as Mesh;
+    expect(slick.children.length).toBe(0);
   });
 });
 

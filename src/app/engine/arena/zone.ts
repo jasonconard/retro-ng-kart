@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
+  Vector3,
 } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
@@ -26,6 +27,11 @@ const APART = 160;
 const NEXT_DELAY = 900;
 /** A column of light, seen from afar (over the mesa) */
 const COLUMN_HEIGHT = 150;
+/**
+ * On an anti-gravity section (the Toit Néon's façade): the column stands out of the
+ * wall along its normal, this much shorter (not a beam across the street)
+ */
+const WALL_COLUMN = 0.35;
 
 /**
  * Zone: a zone appears at a random place of the arena; the first kart in it scores a
@@ -39,6 +45,7 @@ export class ZoneMode implements ArenaMode {
   private readonly column: Mesh;
   private readonly ring: Mesh;
   private readonly puffs: Puffs;
+  private readonly blastAt = new Vector3();
 
   constructor(private readonly host: ArenaHost) {
     const material = () =>
@@ -54,7 +61,8 @@ export class ZoneMode implements ArenaMode {
       new CylinderGeometry(RADIUS, RADIUS, COLUMN_HEIGHT, 24, 1, true),
       material()
     );
-    this.column.rotation.x = Math.PI / 2;
+    // (its axis up the world's z: turned to a wall's normal as the ring)
+    this.column.geometry.rotateX(Math.PI / 2);
     this.ring = new Mesh(
       new RingGeometry(RADIUS - 2.5, RADIUS, 32),
       material()
@@ -104,13 +112,14 @@ export class ZoneMode implements ArenaMode {
     this.points.set(scorer, (this.points.get(scorer) ?? 0) + 1);
     this.takenAt = now;
     this.takenBy = scorer;
-    this.puffs.blast(
-      now,
-      zone.x,
-      zone.y,
-      this.host.heightAt(zone.x, zone.y),
-      "fire"
-    );
+    const ground = this.host.heightAt(zone.x, zone.y);
+    // (on an anti-gravity section: on its surface; world y is the map's -y)
+    if (this.host.surface?.at(zone.x, zone.y, ground, 0, this.blastAt)) {
+      const p = this.blastAt;
+      this.puffs.blast(now, p.x, -p.y, p.z, "fire");
+    } else {
+      this.puffs.blast(now, zone.x, zone.y, ground, "fire");
+    }
     this.host.sound(scorer === this.host.player ? "good" : "bad");
   }
 
@@ -122,9 +131,26 @@ export class ZoneMode implements ArenaMode {
     this.ring.visible = shown;
     if (zone) {
       const ground = this.host.heightAt(zone.x, zone.y);
-      this.column.position.set(zone.x, -zone.y, ground + COLUMN_HEIGHT / 2);
-      this.ring.position.set(zone.x, -zone.y, ground + 0.4);
-      this.ring.rotation.z = now / 500;
+      const spin = now / 500;
+      // (on an anti-gravity section: on its surface, turned to it)
+      const surface = this.host.surface;
+      const onWall = !!surface?.place(
+        this.column,
+        zone.x,
+        zone.y,
+        ground,
+        (COLUMN_HEIGHT * WALL_COLUMN) / 2,
+        true
+      );
+      this.column.scale.z = onWall ? WALL_COLUMN : 1;
+      if (!onWall) {
+        this.column.quaternion.identity();
+        this.column.position.set(zone.x, -zone.y, ground + COLUMN_HEIGHT / 2);
+      }
+      if (!surface?.place(this.ring, zone.x, zone.y, ground, 0.4, true, spin)) {
+        this.ring.position.set(zone.x, -zone.y, ground + 0.4);
+        this.ring.rotation.z = spin;
+      }
       (this.column.material as MeshBasicMaterial).opacity =
         0.22 + 0.1 * Math.sin(now / 180);
     }

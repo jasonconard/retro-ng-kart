@@ -74,7 +74,12 @@ import {
 } from "../ai/battle-ai";
 import { HeartBadges } from "../world/hearts";
 import { Minimap } from "../world/minimap";
-import { ArenaBoardRow, ArenaHost, ArenaMode } from "../arena/arena-mode";
+import {
+  ArenaBoardRow,
+  ArenaHost,
+  ArenaMode,
+  foldSpots,
+} from "../arena/arena-mode";
 import { createArenaMode, isElimination } from "../arena/arena-games";
 import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
@@ -1471,6 +1476,10 @@ export class GameService {
       { x: arena.x - arena.radius * 0.8, y: arena.y },
       { x: arena.x + arena.radius * 0.8, y: arena.y },
     ];
+    const open = (x: number, y: number) =>
+      this.racerService.getGround(x, y) > WALL;
+    // (the Toit Néon's façade: a zone, meteors can be there too)
+    const wallSpots = foldSpots(this.surface?.track.folds ?? [], open);
     return {
       scene: this.scene,
       racers: race.racers,
@@ -1478,9 +1487,14 @@ export class GameService {
       active: () => this.active,
       heightAt: (x, y) => this.circuitService.heightAt(x, y),
       surface: this.surface,
-      open: (x, y) => this.racerService.getGround(x, y) > WALL,
+      open,
       arena,
-      spots: [...(circuit.itemSpots ?? []), ...(circuit.spawns ?? [])],
+      spots: [
+        ...(circuit.itemSpots ?? []),
+        ...(circuit.spawns ?? []),
+        ...wallSpots,
+      ],
+      wallSpots,
       bases: [bases[0], bases[1]],
       knockOut: (racer, now) => this.knockOut(racer, now),
       spin: (racer, now) => this.powers?.hit(racer, now, ARENA_SPIN) ?? false,

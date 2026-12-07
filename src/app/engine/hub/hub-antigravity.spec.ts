@@ -175,6 +175,59 @@ describe("hub anti-gravity: Circuit Tina's walls on the island", () => {
     walls.dispose();
   });
 
+  it("slides a kart stopped at the wall's top back down, its nose along the wall", () => {
+    const walls = new HubAntiGravity(new Scene(), [zone()], () => GROUND, null);
+    const free = () => true;
+    // (nose up the wall (-y: heading 180), stopped by its top)
+    const racer = kart(1200, 1146);
+    racer.rotation = racer.heading = 170;
+    racer.againstWall = true;
+    expect(walls.settle(racer, free)).toBe(true);
+    expect(racer.y).toBeGreaterThan(1146);
+    expect(racer.x).toBeCloseTo(1200);
+    // (turned toward the road's way nearest to it: +x, heading 90)
+    expect(racer.rotation).toBeCloseTo(166);
+    expect(racer.heading).toBeCloseTo(166);
+    // (again and again: off the top, along the wall)
+    for (let i = 0; i < 40; i++) {
+      walls.settle(racer, free);
+    }
+    expect(racer.y).toBeGreaterThan(1200 - 50 - 6 + 18 - 1);
+    expect(racer.rotation).toBeLessThan(166);
+    // (not on the road below the top, nor off the wall, nor against something)
+    for (const [x, y] of [
+      [1200, 1200],
+      [1200, 1300],
+    ]) {
+      const low = kart(x, y);
+      expect(walls.settle(low, free)).toBe(false);
+      expect(low.y).toBe(y);
+    }
+    const blocked = kart(1200, 1146);
+    expect(walls.settle(blocked, () => false)).toBe(false);
+    expect(blocked.y).toBe(1146);
+    // (driving along the top: slid down, its nose kept)
+    const along = kart(1200, 1146);
+    along.rotation = along.heading = 90;
+    walls.settle(along, free);
+    expect(along.y).toBeGreaterThan(1146);
+    expect(along.rotation).toBe(90);
+    // (stopped on the wall's steep part, under the top: slid on down to the road)
+    const resting = kart(1200, 1165);
+    expect(walls.settle(resting, free)).toBe(true);
+    expect(resting.y).toBeCloseTo(1165.8);
+    for (let i = 0; i < 200; i++) {
+      walls.settle(resting, free);
+    }
+    expect(resting.y).toBeGreaterThan(1175);
+    expect(resting.y).toBeLessThan(1190);
+    // (driving there: left alone)
+    const driving = kart(1200, 1165);
+    driving.speed = 2;
+    expect(walls.settle(driving, free)).toBe(false);
+    walls.dispose();
+  });
+
   it("is built with its circuit's group near it, freed away", () => {
     const scene = new Scene();
     const features = new HubFeatures(scene, [circuit()], host(), 600);
