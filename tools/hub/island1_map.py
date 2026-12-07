@@ -62,7 +62,7 @@ from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from signposts import place_signposts
-from soft_steps import soften_steps
+from soft_steps import dressed_site, soften_steps
 from streams import lay_streams
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
 from tunnels import lay_tunnel
@@ -1728,7 +1728,7 @@ def place_props(data, fin, fall_props=()):
     buildings += place_crash(fin, taken, PROP_TYPES, CELL,
                              np.array(cell(ALIEN_CRATER["center"])) * CELL,
                              ALIEN_CRATER["radius"] * W * CELL,
-                             np.array(cell(ALIEN_PAD)) * CELL, HUB_PROP_SCALE,
+                             site_dressed(fin, "alien-ship"), HUB_PROP_SCALE,
                              SEED + 2009)
     # (before the plants: they keep out of the ruins)
     buildings += place_ruins(fin, names, taken)
@@ -1961,6 +1961,13 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
     return img
 
 
+def site_dressed(fin, sid, kept=True):
+    """A site's position (px), the site recorded as dressed (soft_steps.dressed_site:
+    with `kept`, its ground left as its module laid it when the steps are rounded off)"""
+    x, y = next((x, y) for s, _, x, y in SITES if s == sid)
+    return dressed_site(fin, sid, np.array(cell((x, y))) * CELL, kept)
+
+
 def shore_field(fin):
     """The smooth shore (Int8 per point): the water mask blurred, 0 on the waterline,
     > 0 in the water, < 0 on land (always the sign of the point's own water flag): the
@@ -2050,21 +2057,21 @@ def export(data, out_dir):
     # prop stays where it was; the valley's plants removed)
     props = dress_forge_valley(
         fin, names, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "lava-works"),
+        site_dressed(fin, "lava-works"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
         HUB_PROP_SCALE, A_LAVA, SEED + 2024)
     # Route des illusions' garden at its site (last: every other site, road, trail and
     # prop stays where it was; the garden's plants removed)
     props = dress_illusion_garden(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "illusions"),
+        site_dressed(fin, "illusions"),
         footprint_cells, HUB_PROP_SCALE, SEED + 2027)
     # Dédale Ninja's hidden village at its site (after the forge valley, last: every
     # other site, road, trail and prop stays where it was; the plants under its pieces
     # removed)
     props = dress_ninja_village(
         fin, names, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "ninja-maze"),
+        site_dressed(fin, "ninja-maze"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
         HUB_PROP_SCALE, (A_WATER, A_BRIDGE), SEED + 2026)
     # The woods' variety: a few of the generic woods' trees replaced by birch clumps,
@@ -2088,7 +2095,7 @@ def export(data, out_dir):
     # where it was; the plants under its pieces removed)
     props = dress_soup_forest(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "soup-forest"),
+        site_dressed(fin, "soup-forest"),
         trails, HUB_PROP_SCALE, SEED + 2035)
     # (its great pot's fire lighting the hearth at night: a box of its own on the glow
     # map, below the others)
@@ -2099,14 +2106,14 @@ def export(data, out_dir):
     # stays where it was; the plants under its pieces removed)
     props = dress_valhalla(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "valhalla"),
+        site_dressed(fin, "valhalla"),
         trails, footprint_cells, HUB_PROP_SCALE, SEED + 2034)
     # Frost Peak's high-altitude station on the pass at its site (after the other
     # dressed sites: every other site, road, trail and prop stays where it was; the
     # plants under its pieces removed, the bowl's pines snowed under)
     props = dress_frost_peak(
         fin, names, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "frost-peak"),
+        site_dressed(fin, "frost-peak"),
         trails, footprint_cells, HUB_PROP_SCALE, SEED + 2038)
     # (its lanterns and lit windows warming the snow at night: a light of its own on
     # the glow map, below the others)
@@ -2117,7 +2124,7 @@ def export(data, out_dir):
     # removed)
     props = dress_harbour(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "harbour"),
+        site_dressed(fin, "harbour"),
         trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2037)
     # (its floodlight masts lighting the quay and the yard's lanes at night: a light of
     # its own on the glow map, below the others)
@@ -2128,7 +2135,7 @@ def export(data, out_dir):
     # removed)
     props = dress_tina(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "tina"),
+        site_dressed(fin, "tina"),
         trails, HUB_PROP_SCALE, SEED + 2040)
     # (its floodlights lighting the ring's track at night: a box of its own on the glow
     # map, below the others)
@@ -2139,7 +2146,9 @@ def export(data, out_dir):
     # the plants under its pieces removed)
     props = dress_rooftop(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "rooftop-arena"),
+        # (no relief of its own, its pieces on their footings: its ground rounded off
+        # like the rest, soft_steps.py)
+        site_dressed(fin, "rooftop-arena", kept=False),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
         HUB_PROP_SCALE, SEED + 2043)
     # (its tower's neon washing the ground round its foot at night, pink in front, cyan
@@ -2156,7 +2165,9 @@ def export(data, out_dir):
     # (and its service trail to the pad, through its fence's opening: last of the trails)
     props, service = dress_orbital(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "orbital-station"),
+        # (no relief of its own, its pieces on their footings: its ground rounded off
+        # like the rest, soft_steps.py)
+        site_dressed(fin, "orbital-station", kept=False),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
         HUB_PROP_SCALE, SEED + 2044)
     if service is not None:
@@ -2166,7 +2177,9 @@ def export(data, out_dir):
     # trail and prop stays where it was; the plants under its squares removed)
     props = dress_urban_tour(
         fin, props, PROP_TYPES, CELL,
-        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "urban-tour"),
+        # (no relief of its own, its pieces on their footings: its ground rounded off
+        # like the rest, soft_steps.py)
+        site_dressed(fin, "urban-tour", kept=False),
         CITY_LOT, trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2047)
     # (its strings of lights, bandstand, fountain and clock tower washing the squares'
     # paving warm at night: a box of its own on the glow map, below the others; the map
@@ -2207,8 +2220,7 @@ def export(data, out_dir):
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)
     soften_steps(fin, props, PROP_TYPES, CELL, trails, footprint_cells,
-                 {**FOOTPRINTS, **RUIN_FOOTPRINTS}, HUB_PROP_SCALE,
-                 [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES])
+                 {**FOOTPRINTS, **RUIN_FOOTPRINTS}, HUB_PROP_SCALE)
     # The big solid props' footings: the ground levelled under those on a slope (last:
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,

@@ -64,8 +64,8 @@ SAPLINGS = (0.045, (55, 78))
 GIANTS = (0.04, (135, 165))
 GIANT_ROAD = 150
 GIANT_BUILDING = 130
-#: px: the dressed sites left alone this far round, the others this far
-DRESSED = {"lava-works", "illusions", "ninja-maze"}
+#: px: the sites already dressed left alone this far round (those recorded in
+#: fin["dressed_sites"], soft_steps.dressed_site), the others this far
 DRESSED_KEEP = 1500
 SITE_KEEP = 450
 #: px: no variant this close to a building or another made thing (not a plant)
@@ -112,7 +112,8 @@ def dress_woodland(fin, names, props, prop_types, cell, sites, trails, scale_k, 
             n = max(1, int(np.hypot(*(b - a)) // 12))
             pts.extend(a + (b - a) * k / n for k in range(n))
     trail_tree = cKDTree(np.array(pts)) if pts else None
-    keep = [(np.asarray(p, float), DRESSED_KEEP if s in DRESSED else SITE_KEEP)
+    dressed = fin.get("dressed_sites", {})
+    keep = [(np.asarray(p, float), DRESSED_KEEP if s in dressed else SITE_KEEP)
             for s, p in sites]
 
     # The groves' themes, drawn once per square (row-major: deterministic)
