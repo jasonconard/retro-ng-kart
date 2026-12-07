@@ -16,7 +16,7 @@ import {
 
 /**
  * Rain falling around the point the camera looks at: drops (vertical streaks facing the
- * camera) and splash rings where they land. Adapted from pk-project's RainHelper, for
+ * camera) and splash rings where they land; or snow (SNOW_STYLE: flakes drifting). Adapted from pk-project's RainHelper, for
  * this engine: z is up, the ground is z = 0 and a map pixel is a world unit.
  */
 export interface RainStyle {
@@ -33,6 +33,10 @@ export interface RainStyle {
   /** Half size of the square area where it rains, around the camera target */
   area: number;
   splashColor: number;
+  /** Sideways sway (world units / s): snowflakes drift */
+  drift?: number;
+  /** Even all over (flakes), not a streak fading at its top (drops) */
+  even?: boolean;
 }
 
 export const RAIN_STYLE: RainStyle = {
@@ -45,6 +49,21 @@ export const RAIN_STYLE: RainStyle = {
   top: 40,
   area: 70,
   splashColor: 0x6a_80_a8,
+};
+
+/** Snow: small flakes falling slowly, drifting, no splash (black: invisible) */
+export const SNOW_STYLE: RainStyle = {
+  maxDrops: 900,
+  speed: 14,
+  length: 0.3,
+  width: 0.3,
+  color: 0xff_ff_ff,
+  opacity: 0.9,
+  top: 34,
+  area: 70,
+  splashColor: 0x00_00_00,
+  drift: 3,
+  even: true,
 };
 
 const MAX_SPLASHES = 300;
@@ -119,7 +138,8 @@ export class Rain {
     const pos = geo.getAttribute("position");
     const colors = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
-      colors.set([1, 1, 1, pos.getY(i) > style.length / 2 ? 0 : 1], i * 4);
+      const fade = !style.even && pos.getY(i) > style.length / 2;
+      colors.set([1, 1, 1, fade ? 0 : 1], i * 4);
     }
     geo.setAttribute("color", new BufferAttribute(colors, 4));
     const mat = new MeshBasicMaterial({
@@ -190,6 +210,11 @@ export class Rain {
         }
       }
       this.dropZ[i] -= this.style.speed * dt;
+      if (this.style.drift) {
+        // (each flake its own sway)
+        this.dropX[i] +=
+          Math.sin(this.dropZ[i] * 0.35 + i) * this.style.drift * dt;
+      }
       if (
         Math.abs(this.dropX[i] - target.x) > area ||
         Math.abs(this.dropY[i] - target.y) > area
@@ -201,7 +226,9 @@ export class Rain {
           continue;
         }
       } else if (this.dropZ[i] <= this.dropFloor[i]) {
-        this.addSplash(this.dropX[i], this.dropY[i], this.dropFloor[i]);
+        if (this.style.splashColor) {
+          this.addSplash(this.dropX[i], this.dropY[i], this.dropFloor[i]);
+        }
         this.respawnDrop(i, target, false);
         if (!this.dropAlive[i]) {
           this.drops.setMatrixAt(i, HIDDEN);

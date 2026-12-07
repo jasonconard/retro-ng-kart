@@ -160,6 +160,31 @@ export class CircuitService {
     }
   }
 
+  /** Grip of the ground at a map position (0..1: 1 dry, less on ice), the circuit's own */
+  public gripAt(x: number, y: number): number {
+    const circuit = this.currentCircuit;
+    const grip = circuit?.gripGrounds;
+    if (!grip) {
+      return 1;
+    }
+    const px = Math.round(x);
+    const py = Math.round(y);
+    if (px < 0 || py < 0 || px >= circuit.width || py >= circuit.height) {
+      return 1;
+    }
+    return grip[py * circuit.width + px] / 255;
+  }
+
+  /** The grounds' green channel (the grip), row by row */
+  private static readGrip(image: HTMLImageElement): Uint8Array {
+    const pixels = CircuitService.readPixels(image);
+    const grip = new Uint8Array(image.width * image.height);
+    for (let i = 0; i < grip.length; i++) {
+      grip[i] = pixels[i * 4 + 1];
+    }
+    return grip;
+  }
+
   /** In a closure of the challenge (a wall) */
   private isClosed(x: number, y: number): boolean {
     return this.closures.some(
@@ -947,7 +972,14 @@ export class CircuitService {
         height,
         circuit.lighting.ambient,
         circuit.lighting.ambientColor,
-        this.getGroundLights()
+        this.getGroundLights(),
+        undefined,
+        circuit.lighting.shelterAmbient === undefined
+          ? undefined
+          : {
+              rects: circuit.shelters ?? [],
+              ambient: circuit.lighting.shelterAmbient,
+            }
       );
       applyLightmap(imageData.data, width, height, circuit.lightmap);
       ctx.putImageData(imageData, 0, 0);
@@ -1090,6 +1122,9 @@ export class CircuitService {
             }
           }
           this.currentCircuit.mapGrounds = mapGrounds;
+        }
+        if (this.currentCircuit.gripMap && !this.currentCircuit.gripGrounds) {
+          this.currentCircuit.gripGrounds = CircuitService.readGrip(mgi);
         }
 
         this.currentCircuit.width = mgi.width;

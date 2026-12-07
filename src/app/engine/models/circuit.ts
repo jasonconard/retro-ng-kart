@@ -14,7 +14,8 @@ import { CircuitTrap } from "../traps/trap";
 
 /** Weather of a circuit */
 export interface CircuitWeather {
-  type: "rain";
+  /** Rain (drops, splashes) or snow (slow flakes drifting, no splash) */
+  type: "rain" | "snow";
   /** 0..1, share of the drops falling */
   density: number;
   /**
@@ -64,6 +65,8 @@ export interface CircuitLighting {
   minKartLight: number;
   /** Light of the background (sky and far city), 0..1 */
   skyLight: number;
+  /** The ambient under the shelters (tunnels: dark but for their lamps), × ambient */
+  shelterAmbient?: number;
   /** Now and then the power fails: the screen goes dark a few blinks */
   flicker?: boolean;
 }
@@ -155,6 +158,13 @@ export interface Circuit {
   startPosition: Point;
   direction: number;
   mapGrounds: number[][];
+  /**
+   * The grounds' green channel is the grip there (255: dry; less: slippery, e.g. ice
+   * patches), times the weather's
+   */
+  gripMap?: boolean;
+  /** Computed once from the grounds (gripMap): the grip, 0..255, row by row */
+  gripGrounds?: Uint8Array;
   /** Computed once from the grounds and the checkpoints */
   racingLine?: RacingLine;
   three: MeshWrapper;

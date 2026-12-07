@@ -73,7 +73,7 @@ import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
 import { AudioService } from "./audio.service";
 import { SoundKey } from "../models/sound";
 import { FALL_SINK_TIME } from "../models/racer";
-import { Rain, RAIN_STYLE } from "../world/rain";
+import { Rain, RAIN_STYLE, SNOW_STYLE } from "../world/rain";
 import { Splashes } from "../world/splash";
 import { Glows } from "../world/glows";
 import {
@@ -471,14 +471,14 @@ export class GameService {
       // (the settings: light rain, or none)
       const rainLevel = this.settings.value.weather;
       this.rain =
-        weather?.type === "rain" && rainLevel !== "off"
+        weather && rainLevel !== "off"
           ? new Rain(
               this.scene,
               weather.density * (rainLevel === "light" ? LIGHT_RAIN : 1),
               (x, y) =>
                 // (world y = -map y)
                 this.circuitService.heightAt(x, -y),
-              RAIN_STYLE,
+              weather.type === "snow" ? SNOW_STYLE : RAIN_STYLE,
               (x, y) => GameService.sheltered(race.circuit, x, -y)
             )
           : null;
