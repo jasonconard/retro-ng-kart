@@ -1,0 +1,101 @@
+import { Camera, Object3D, Quaternion, Vector3 } from "three";
+import { AntiGravity, SurfacePose } from "./antigravity";
+
+/** The camera rolls with the surface smoothly (ms to catch up ~63 %) */
+const CAMERA_ROLL_SMOOTHING = 140;
+
+const Z = new Vector3(0, 0, 1);
+
+/**
+ * Lays the karts and the camera on an anti-gravity section: their flat places (as on
+ * any circuit) turned round the road's way through the kart's flat place on the
+ * ground (the pivot) to the surface's normal, and moved to the surface's point. The
+ * kart at once, the camera smoothly (no jolt in and out of the section).
+ */
+export class AntiGravityRig {
+  /** The last pose read (placeKart's) */
+  readonly pose: SurfacePose = AntiGravity.blank();
+  private readonly turn = new Quaternion();
+  private readonly cameraTurn = new Quaternion();
+  private readonly normal = new Vector3();
+  private readonly shift = new Vector3();
+  private readonly cameraNormal = new Vector3(0, 0, 1);
+  private readonly cameraShift = new Vector3();
+  private readonly pivot = new Vector3();
+  private readonly offset = new Vector3();
+
+  constructor(readonly track: AntiGravity) {}
+
+  /**
+   * The kart's object (its flat place already set: over (x, y) on the ground's height
+   * `ground`) laid on the surface, turned to its normal. Its pose (this.pose), null off
+   * the sections (the object left flat).
+   */
+  placeKart(
+    obj: Object3D,
+    x: number,
+    y: number,
+    ground: number
+  ): SurfacePose | null {
+    if (!this.track.pose(x, y, this.pose)) {
+      obj.quaternion.identity();
+      return null;
+    }
+    const pose = this.pose;
+    this.normal.set(pose.nx, pose.ny, pose.nz);
+    this.turn.setFromUnitVectors(Z, this.normal);
+    this.shift.set(pose.shiftX, -pose.shiftY, pose.lift);
+    this.pivot.set(x, -y, ground);
+    this.move(obj.position, this.turn, this.shift);
+    obj.quaternion.copy(this.turn);
+    return pose;
+  }
+
+  /**
+   * The camera (its flat place set, looking at `target`) rolled with the surface
+   * under the player's kart (its pose, null off the sections), smoothly; its up the
+   * smoothed normal. The pivot: the kart's flat place on the ground.
+   */
+  placeCamera(
+    camera: Camera,
+    target: Vector3,
+    x: number,
+    y: number,
+    ground: number,
+    pose: SurfacePose | null,
+    delta: number
+  ) {
+    const step = 1 - Math.exp(-delta / CAMERA_ROLL_SMOOTHING);
+    if (pose) {
+      this.normal.set(pose.nx, pose.ny, pose.nz);
+      this.shift.set(pose.shiftX, -pose.shiftY, pose.lift);
+    } else {
+      this.normal.copy(Z);
+      this.shift.set(0, 0, 0);
+    }
+    this.cameraNormal.lerp(this.normal, step).normalize();
+    this.cameraShift.lerp(this.shift, step);
+    if (this.cameraNormal.z > 0.999_99 && this.cameraShift.lengthSq() < 1e-4) {
+      this.cameraNormal.copy(Z);
+      this.cameraShift.set(0, 0, 0);
+      camera.up.copy(Z);
+      return;
+    }
+    this.cameraTurn.setFromUnitVectors(Z, this.cameraNormal);
+    this.pivot.set(x, -y, ground);
+    this.move(camera.position, this.cameraTurn, this.cameraShift);
+    this.move(target, this.cameraTurn, this.cameraShift);
+    camera.up.copy(this.cameraNormal);
+  }
+
+  /** The camera's roll now (radians from upright: 0 off the sections) */
+  get cameraRoll(): number {
+    return Math.acos(Math.min(1, this.cameraNormal.z));
+  }
+
+  /** A point turned round the pivot and moved by the shift */
+  private move(point: Vector3, turn: Quaternion, shift: Vector3) {
+    this.offset.subVectors(point, this.pivot).applyQuaternion(turn);
+    point.copy(this.pivot).add(shift).add(this.offset);
+  }
+}

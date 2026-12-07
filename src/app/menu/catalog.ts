@@ -218,7 +218,7 @@ export const CIRCUITS: CircuitInfo[] = [
   circuit(
     "tina",
     "Circuit Tina",
-    "Grand circuit · Tribunes · 3 tours",
+    "Grand circuit · Anti-gravité · 3 tours",
     "Coupe Prestige · Circuit 1",
     [{ icon: "flag", label: "Classique" }]
   ),
