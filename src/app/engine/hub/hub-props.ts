@@ -54,6 +54,8 @@ const SWAY: Record<string, { bend: number; leaves: number }> = {
   fern: { bend: 2, leaves: 0.6 },
   bamboo: { bend: 6, leaves: 1 },
   reeds: { bend: 4.5, leaves: 0.5 },
+  // (the swamp's trees: their crowns heavy, their hanging moss shivering)
+  swamptree: { bend: 2, leaves: 0.9 },
 };
 
 /**
@@ -205,6 +207,8 @@ const TINTED = new Set([
   "glowcluster",
   // (the crystal waste's clusters: amethyst, cyan, pink)
   "crystal",
+  // (the swamp's glowing reeds: green, cyan)
+  "glowreed",
 ]);
 
 /** The falls' water and foam */
@@ -456,6 +460,13 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     [1, 1, 1],
     [2.6, 1.45, 0.85],
     [3.1, 4.3, 4.5],
+  ],
+  // (the swamp's trees, swamp_glow.py: olive, grey-blue and moss-laden, a bald
+  // cypress turning russet)
+  swamptree: [
+    [1, 1, 1],
+    [0.86, 0.96, 1.02],
+    [1.3, 0.9, 0.62],
   ],
 };
 /** The small things are drawn within this share of the props' range only */
@@ -1590,6 +1601,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     // (a closed bud on another leaf)
     b.prism([5, 1.6, 0.4], [5.2, 1.7, 1.8], 0.5, 0.15, 4, LILY_PETAL_PINK);
   },
+  // ---- The glowing swamp (swamp_glow.py) ----
+  /** Trunk radius ~2.6 (roots out to ~8), ~30 high: a mangrove / bald cypress (see
+   * swampTree()) */
+  swamptree: (b) => swampTree(b),
+  /** Radius ~3, ~11 high: a clump of reeds, their heads glowing (tinted per instance),
+   * two tiny glowing caps at their foot */
+  glowreed: (b) => glowReed(b),
 };
 
 /**
@@ -3573,6 +3591,165 @@ function lilyPad(
 }
 
 /** A small brown mushroom on the ground (x, y), `h` high */
+/** The swamp's trees: their bark, crown, hanging moss (swamp_glow.py) */
+const SWAMP_BARK = "#5a4c3a";
+const SWAMP_BARK_DARK = "#43382b";
+const SWAMP_LEAVES = ["#4f6b34", "#5d7a3c", "#425b2c"];
+const SWAMP_MOSS = "#9aa98a";
+const SWAMP_MOSS_DARK = "#7c8b6e";
+/** The glowing reeds' stems (their heads white: tinted per instance) */
+const GLOWREED_STEM = "#3f5a32";
+const GLOWREED_HEAD = "#ffffff";
+
+/**
+ * A mangrove / bald cypress: a flared trunk standing on arched aerial roots, a few
+ * knees poking out of the mud around it, crooked branches holding flat, layered
+ * crowns, Spanish moss hanging in strands from them (shivering in the wind: SWAY)
+ */
+function swampTree(b: LowPolyBuilder) {
+  // The arched roots: from the trunk, out and down into the mud
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + 0.3;
+    const reach = 6.5 + (k % 3) * 0.8;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const top: Vec = [c * 1.4, sn * 1.4, 6 + (k % 2) * 1.5];
+    const knee: Vec = [c * reach * 0.6, sn * reach * 0.6, 4.2];
+    const foot: Vec = [c * reach, sn * reach, -1.5];
+    b.prism(top, knee, 0.75, 0.55, 4, SWAMP_BARK_DARK);
+    b.prism(knee, foot, 0.55, 0.4, 4, k % 2 ? SWAMP_BARK : SWAMP_BARK_DARK);
+  }
+  // The cypress knees
+  for (const [x, y, h] of [
+    [8.5, 3, 2.4],
+    [-7, 6, 1.8],
+    [2, -9, 2.1],
+    [-6, -7.5, 1.5],
+  ]) {
+    b.prism([x, y, -0.5], [x, y, h], 0.8, 0.25, 5, SWAMP_BARK);
+  }
+  // The trunk: flared at its foot, leaning a little
+  b.prism([0, 0, 2], [0.3, 0.2, 9], 2.6, 1.7, 7, SWAMP_BARK);
+  b.prism([0.3, 0.2, 9], [1, 0.6, 23], 1.7, 1.05, 6, SWAMP_BARK);
+  // Crooked branches out to the crowns
+  const crowns: [Vec, number, number][] = [
+    [[1, 0.6, 26], 10, 3.4],
+    [[7, 3, 22], 7, 2.6],
+    [[-6, -2.5, 21], 7.5, 2.6],
+    [[-1.5, 6, 18.5], 5.5, 2.2],
+  ];
+  for (const [c] of crowns.slice(1)) {
+    b.prism(
+      [0.6, 0.4, c[2] - 6],
+      [c[0], c[1], c[2] - 0.5],
+      0.75,
+      0.4,
+      4,
+      SWAMP_BARK_DARK
+    );
+  }
+  crowns.forEach(([c, r, h], k) => {
+    b.blob(c, r, h, SWAMP_LEAVES[k % 3], 0.22);
+    b.blob(
+      [c[0] + r * 0.3, c[1] - r * 0.2, c[2] + h * 0.5],
+      r * 0.6,
+      h * 0.7,
+      SWAMP_LEAVES[(k + 1) % 3],
+      0.2
+    );
+  });
+  // The Spanish moss: strands hanging from under the crowns
+  crowns.forEach(([c, r, h], k) => {
+    const strands = Math.round(r * 0.9);
+    for (let i = 0; i < strands; i++) {
+      const a = (i / strands) * Math.PI * 2 + k * 0.9;
+      const d = r * (0.55 + (0.3 * ((i * 7 + k) % 3)) / 2);
+      const x = c[0] + Math.cos(a) * d;
+      const y = c[1] + Math.sin(a) * d;
+      const z = c[2] - h * 0.45;
+      const len = 4 + ((i * 5 + k * 3) % 4) * 1.4;
+      const w = 0.7;
+      const ox = -Math.sin(a) * w;
+      const oy = Math.cos(a) * w;
+      const color = (i + k) % 2 ? SWAMP_MOSS : SWAMP_MOSS_DARK;
+      // (a ragged strand: wide at its top, tapering to a point, two-sided)
+      b.tri(
+        [x - ox, y - oy, z],
+        [x + ox, y + oy, z],
+        [x, y, z - len],
+        color,
+        true
+      );
+      b.tri(
+        [x + oy * 0.6, y - ox * 0.6, z - len * 0.2],
+        [x - oy * 0.6, y + ox * 0.6, z - len * 0.2],
+        [x + ox * 0.3, y + oy * 0.3, z - len * 0.75],
+        color === SWAMP_MOSS ? SWAMP_MOSS_DARK : SWAMP_MOSS,
+        true
+      );
+    }
+  });
+}
+
+/**
+ * A clump of reeds whose heads glow (a cattail's spike, white: tinted per instance,
+ * `hubTint`), a tiny glowing cap or two at their foot
+ */
+function glowReed(b: LowPolyBuilder) {
+  for (const [x, y, h, lean] of [
+    [0, 0, 11, 0.8],
+    [1.6, 1.1, 8.5, 1.2],
+    [-1.4, 1.5, 9.5, -1],
+    [0.9, -1.6, 7, 0.9],
+    [-1.8, -0.9, 6.5, -1.1],
+    [2.4, -0.4, 5.5, 1.4],
+  ]) {
+    const tip: Vec = [x + lean, y + lean * 0.4, h];
+    b.prism([x, y, -0.5], tip, 0.35, 0.18, 3, GLOWREED_STEM);
+    // (its glowing head a little under the tip)
+    b.blob(
+      [x + lean * 0.86, y + lean * 0.34, h * 0.86],
+      0.45,
+      0.95,
+      GLOWREED_HEAD,
+      0.1,
+      true
+    );
+  }
+  // (a few leaves arching out of the clump)
+  for (const [a, len] of [
+    [0.4, 6],
+    [2.3, 5],
+    [4.2, 5.5],
+  ]) {
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    b.tri(
+      [c * 0.4 - sn * 0.4, sn * 0.4 + c * 0.4, 0],
+      [c * 0.4 + sn * 0.4, sn * 0.4 - c * 0.4, 0],
+      [c * len, sn * len, len * 0.55],
+      GLOWREED_STEM,
+      true
+    );
+  }
+  for (const [x, y, r] of [
+    [2.6, 2, 1],
+    [-2.4, -2.2, 0.8],
+  ]) {
+    glowMushroom(b, {
+      x,
+      y,
+      height: r * 1.8,
+      radius: r * 0.25,
+      cap: r,
+      capHeight: r * 0.6,
+      lean: 0.2,
+      roots: 0,
+      segments: 6,
+    });
+  }
+}
+
 function smallMushroom(b: LowPolyBuilder, x: number, y: number, h: number) {
   b.prism([x, y, 0], [x, y, h], 0.22 * h, 0.18 * h, 4, MUSHROOM_STEM);
   b.blob([x, y, h], 0.65 * h, 0.35 * h, MUSHROOM_CAP, 0.1);
@@ -5217,6 +5394,12 @@ const FISH_BELLY = "#d9e5ec";
 /** The crabs: a pale shell (tinted per instance as red, orange, sandy) */
 const CRAB = "#eaa47e";
 const CRAB_DARK = "#b7714f";
+/**
+ * The will-o'-the-wisps: a pale green glow (bright), its red kept low: their tints
+ * leave the red at 1 (the glow decoded unchanged), turning only its green and blue
+ */
+const WISP = "#5effc8";
+const WISP_CORE = "#e8fff4";
 
 /**
  * A part of a creature's model: its vertices marked with their member (one model holds
@@ -5338,6 +5521,16 @@ function crab(b: LowPolyBuilder, part: FaunaPart) {
         );
       }
     }
+  });
+}
+
+/** A wisp: a glowing ball, a brighter core poking out of it, two sparks trailing */
+function wisp(b: LowPolyBuilder, part: FaunaPart, k: number) {
+  part(k, 0, () => {
+    b.blob([0, 0, 0], 1.8, 1.8, WISP, 0.15, true);
+    b.blob([0.5, 0.4, 0.6], 1.1, 1.1, WISP_CORE, 0.1, true);
+    b.blob([-3, 0.5, -0.8], 0.6, 0.6, WISP, 0.1, true);
+    b.blob([-4.8, -0.3, -1.4], 0.4, 0.4, WISP, 0.1, true);
   });
 }
 
@@ -5479,6 +5672,36 @@ const FAUNA: Record<
       [1, 0.42, 0.3],
       [1.05, 0.72, 0.42],
       [1, 0.98, 0.86],
+    ],
+  },
+  /**
+   * Will-o'-the-wisps over the swamp's ponds (swamp_glow.py): 3 to 5 glowing balls
+   * drifting slowly in wide wandering loops a few px over the water, bobbing and
+   * pulsing, their sparks trailing behind; only at night (folded away by day)
+   */
+  wisps: {
+    build: (b, part) => {
+      for (let k = 0; k < 5; k++) {
+        wisp(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubCount = 3.0 + floor(fract(hubSeed * 3.71) * 2.99);
+      float hubShown = step(hubK, hubCount - 0.5) * smoothstep(0.45, 0.75, uNight);
+      float hubU = hubT * 0.21 + hubK * 1.9 + hubSeed * 6.2831;
+      float hubV = hubT * 0.16 + hubK * 2.7 + hubSeed * 4.1;
+      vec3 hubC = vec3(sin(hubU) * 20.0 + sin(hubV * 2.3) * 5.0,
+        cos(hubV) * 20.0 + cos(hubU * 1.7) * 5.0,
+        4.0 + 1.6 * sin(hubT * 0.9 + hubK * 1.3) + hubK * 0.5);
+      vec2 hubGo = vec2(cos(hubU) * 4.2 + cos(hubV * 2.3) * 1.84,
+        -sin(hubV) * 3.2 - sin(hubU * 1.7) * 1.8);
+      float hubPulse = 0.8 + 0.3 * sin(hubT * 3.1 + hubK * 2.2 + hubSeed * 9.0);
+      hubP = (hubC + hubTurn(transformed * hubPulse, atan(hubGo.y, hubGo.x))) * hubShown;`,
+    // (green, blue, a yellow-green: the red at 1, see WISP)
+    tints: [
+      [1, 1, 1],
+      [1, 0.72, 1.25],
+      [1, 1.02, 0.5],
     ],
   },
 };

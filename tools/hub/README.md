@@ -362,10 +362,11 @@ a 6th number: its color (an index into GLOW_TINTS, the same order as `hub-props.
 in patches: a smooth noise plus a little random). Their light: each one's color times
 its power splashed (a gaussian, its spread in cells) on a map, a pixel per cell over
 the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`. One glow map for the
-island (`glow_atlas`): the lights of a few zones (this forest's, the crystal waste's)
+island (`glow_atlas`): the lights of a few zones (this forest's, the crystal waste's,
+the glowing swamp's)
 stacked top to bottom in `glow.png` (sRGB, a black row between them), `island.json`
 `glow` = {image, boxes: [{x, y, width, height (map px), uv: [u, v, width, height]
-(shares of the image)}]}, at most HUB_GLOW_BOXES (2) boxes: a third zone means
+(shares of the image)}]}, at most HUB_GLOW_BOXES (3) boxes: a fourth zone means
 raising it (a vec4 per box per array in the shaders). The engine adds it to every
 facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
 day up to x1.15 at night.
@@ -404,6 +405,41 @@ Not in LANDMARK_TYPES (the landmarks don't take TINTED's tints). Today: 19 532 c
 (x 24 750-27 780, y 13 400-16 080 px), 234 crystals (9 giants), 152 petrified trunks
 (59 standing), 28 dark rocks; glow map 400 x 538 (the forest's 400 x 345 over the
 crystals' 214 x 192).
+
+## The glowing swamp (`swamp_glow.py`)
+
+The biome `swamp` (two seeds in the south, its ponds: island1_map.py `ponds`) made
+mysterious, no new biome. `place_props` calls `place_swamp_glow` after the banks are
+shaped around the buildings (the banks' heights unchanged; its own random numbers:
+SEED + 2025), before the generic plants: the swamp's PROP_RULES (reeds, dead trees,
+bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds count
+(`data["ponds"]` minus the lakes: no river, no lake, no sea). Props:
+
+- `swamptree` (TREES: a jittered grid, kept 80 % by a pond fading to 12 % TREE_NEAR
+  cells away): a mangrove / bald cypress on arched aerial roots, knees in the mud,
+  flat layered crowns, Spanish moss hanging in strands (SWAY: its moss shivers); hue
+  (PROP_TINTS, in patches) 0 olive, 1 grey-blue, 2 russet; solid radius 3 (the trunk);
+- `glowreed` (REEDS, on the banks: land 1 to BANK cells from a pond): a clump of
+  cattails whose heads glow (TINTED: GLOW_TINTS 1 green or 2 cyan, in patches), two
+  tiny glowing caps at their foot; no obstacle;
+- the forest's `glowshroom` / `glowcluster` (SHROOMS) on the banks and at a tree's
+  foot (TREE_SHROOMS), green or cyan;
+- `wisps` (WISPS, over the ponds at least WISP_REACH cells from the land): 3 to 5
+  glowing balls (a FAUNA type, `hub-props.ts`: moved in the vertex shader) drifting
+  in wide loops 4 to 8 model units over the water, bobbing and pulsing, shown only at
+  night; hue 0 green, 1 blue, 2 yellow-green (their red tint kept at 1: the glow's
+  decoding). In `check_island.py` WET_OK;
+- boardwalks (`pier` segments, scaled to fit) across the narrow ponds (BOARDWALK_SPAN
+  of water, all of it pond, from a free bank to a free bank, BOARDWALK_APART apart,
+  at most BOARDWALKS), a swamp cabin (`fishhut`, its ladder toward the water) on the
+  far bank of a few (CABINS, CABIN_APART apart, on fairly flat swamp ground).
+
+Their light (the reeds' and mushrooms' splashed and blurred, the wisps' softer and
+wider over the water) is the third box of `glow.png`, cropped to where it shines. In
+the engine: BIOME_WEATHERS `swamp` (morning mist, fireflies and fog common; « Feux du
+marais » `marsh-lights`, a night of green-blue haze and fireflies, uncommon). Today:
+395 swamp trees, 1 051 glowing reeds, 183 + 125 small glowing mushrooms, 113 wisps,
+16 boardwalks (76 segments), 5 cabins; glow box 424 x 348.
 
 ## The indoor races' buildings (`race_buildings.py`)
 
