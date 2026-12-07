@@ -177,7 +177,9 @@ def arch_faults(sites, roads, halves):
         if site.get("entry") == "pad" or site["kind"] == "village":
             continue
         found = road_at(site, roads, halves, index=True)
-        if found is None:
+        # (a tower's site, entered by its doors: its arch on its deck, its spur road
+        # ending at its main door at its foot, circuits.py _door)
+        if found is None or site.get("doors"):
             continue
         off = _polyline_dist(site["x"], site["y"], roads[found[2]])
         if off > ARCH_ON_ROAD:

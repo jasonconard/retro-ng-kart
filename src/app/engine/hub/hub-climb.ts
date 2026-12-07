@@ -1,0 +1,207 @@
+import {
+  AntiGravitySection,
+  AntiGravityFold,
+  foldSection,
+  isFold,
+} from "../world/antigravity";
+
+/**
+ * The island's climbing lanes (Toit Néon's tower: up its west face from the ground to
+ * its deck, tools/hub/facade_climb.py): anti-gravity folds with a `shift`. The
+ * physics stays flat, as everywhere: a lane is a straight strip of the map (its
+ * corridor, kept for it in the meadow by the tower: nothing else there), its height
+ * its flat start's (`base`), drawn elsewhere: its flat start on the ground at the
+ * tower's foot, then a quarter pipe up, the wall straight up its `rise`, a bend over
+ * the parapet and its flat end on the deck. Its two ends are seams: the kart driving
+ * past one is moved on the map to where it is drawn (onto the ground at the foot, onto
+ * the deck), drawn where it was; driving into the lane's flat start at the foot (or
+ * its flat end on the deck), into the corridor. Its corridor's sides are walls; no
+ * kart gets into it but by its seams.
+ */
+
+/**
+ * Map px kept round a lane (its corridor's room, nothing else there): past its ends
+ * (the camera behind the kart), beside it
+ */
+export const CLIMB_ROOM = 40;
+export const CLIMB_SIDE = 16;
+
+/** A climbing lane's frame on the map */
+interface Lane {
+  fold: AntiGravityFold;
+  /** Its edge's start (the corridor's, on the map), its way along the edge */
+  ox: number;
+  oy: number;
+  ex: number;
+  ey: number;
+  /** Its way past the edge (up the lane) */
+  nx: number;
+  ny: number;
+  length: number;
+  before: number;
+  /** Past the edge: where its flat end starts (its top's bend over) */
+  top: number;
+  /** Where its flat start is drawn from its place (map px), its flat end */
+  bottomX: number;
+  bottomY: number;
+  topX: number;
+  topY: number;
+}
+
+/** A move on the map across a seam (map px): drawn where it was */
+export interface ClimbJump {
+  dx: number;
+  dy: number;
+}
+
+/** A fold with a shift: an island's climbing lane (not a race's fold) */
+export function isClimb(
+  section: AntiGravitySection
+): section is AntiGravityFold {
+  return isFold(section) && section.shift !== undefined;
+}
+
+export class HubClimbs {
+  private readonly lanes: Lane[];
+
+  constructor(sections: readonly AntiGravitySection[]) {
+    this.lanes = sections.filter(isClimb).map((fold) => HubClimbs.frame(fold));
+  }
+
+  /** Any lane */
+  get any(): boolean {
+    return this.lanes.length > 0;
+  }
+
+  private static frame(fold: AntiGravityFold): Lane {
+    const dx = fold.to[0] - fold.from[0];
+    const dy = fold.to[1] - fold.from[1];
+    const length = Math.hypot(dx, dy) || 1;
+    const ex = dx / length;
+    const ey = dy / length;
+    const nx = -ey;
+    const ny = ex;
+    const theta = (Math.min(90, Math.abs(fold.angle)) * Math.PI) / 180;
+    const arc = fold.radius * theta;
+    const rise = fold.rise ?? 0;
+    const straight = Math.max(
+      0,
+      (rise - 2 * fold.radius * (1 - Math.cos(theta))) /
+        Math.max(Math.sin(theta), 1e-6)
+    );
+    // (on its flat end, drawn the same distance further on: its profile's)
+    const end = foldSection(
+      fold.depth,
+      fold.radius,
+      theta,
+      fold.angle >= 0,
+      undefined,
+      fold.rise
+    );
+    const [sx, sy] = fold.shift ?? [0, 0];
+    return {
+      fold,
+      ox: fold.from[0],
+      oy: fold.from[1],
+      ex,
+      ey,
+      nx,
+      ny,
+      length,
+      before: fold.before ?? 0,
+      top: 2 * arc + straight,
+      bottomX: sx,
+      bottomY: sy,
+      topX: sx + nx * (end.along - fold.depth),
+      topY: sy + ny * (end.along - fold.depth),
+    };
+  }
+
+  /** A point in a lane's frame: along its edge (t), past it (d) */
+  private static at(lane: Lane, x: number, y: number): [number, number] {
+    const px = x - lane.ox;
+    const py = y - lane.oy;
+    return [px * lane.ex + py * lane.ey, px * lane.nx + py * lane.ny];
+  }
+
+  /** The lane whose corridor (and its room) holds (x, y), if any */
+  private zone(x: number, y: number): Lane | null {
+    for (const lane of this.lanes) {
+      const [t, d] = HubClimbs.at(lane, x, y);
+      if (
+        t >= -CLIMB_SIDE &&
+        t <= lane.length + CLIMB_SIDE &&
+        d >= -lane.before - CLIMB_ROOM &&
+        d <= lane.fold.depth + CLIMB_ROOM
+      ) {
+        return lane;
+      }
+    }
+    return null;
+  }
+
+  /** The ground's height in a lane's corridor (its flat start's), NaN elsewhere */
+  heightAt(x: number, y: number): number {
+    return this.zone(x, y)?.fold.base ?? Number.NaN;
+  }
+
+  /**
+   * The kart (at `from`) can't go to (x, y): in a corridor, out through its sides;
+   * from outside, into one
+   */
+  blocks(fromX: number, fromY: number, x: number, y: number): boolean {
+    const lane = this.zone(fromX, fromY);
+    if (!lane) {
+      return this.zone(x, y) !== null;
+    }
+    const out = (t: number) => Math.max(-t, t - lane.length, 0);
+    const [t0] = HubClimbs.at(lane, fromX, fromY);
+    const [t1] = HubClimbs.at(lane, x, y);
+    return out(t1) > 0 && out(t1) >= out(t0);
+  }
+
+  /**
+   * The kart at (x, y) has just crossed a seam: its move on the map (null: none). Out
+   * of a lane past either end, onto the island where it is drawn; on the island in a
+   * lane's flat start (at the tower's foot, up to the wall) or its flat end (on the
+   * deck, from the parapet), into the lane.
+   */
+  seam(x: number, y: number): ClimbJump | null {
+    for (const lane of this.lanes) {
+      const [t, d] = HubClimbs.at(lane, x, y);
+      if (t < -CLIMB_SIDE || t > lane.length + CLIMB_SIDE) {
+        continue;
+      }
+      if (d < -lane.before && d >= -lane.before - CLIMB_ROOM) {
+        return { dx: lane.bottomX, dy: lane.bottomY };
+      }
+      if (d > lane.fold.depth && d <= lane.fold.depth + CLIMB_ROOM) {
+        return { dx: lane.topX, dy: lane.topY };
+      }
+    }
+    if (this.zone(x, y)) {
+      return null;
+    }
+    for (const lane of this.lanes) {
+      const [tb, db] = HubClimbs.at(lane, x - lane.bottomX, y - lane.bottomY);
+      if (
+        tb >= 0 &&
+        tb <= lane.length &&
+        db >= -lane.before &&
+        db <= lane.fold.radius
+      ) {
+        return { dx: -lane.bottomX, dy: -lane.bottomY };
+      }
+      const [tt, dt] = HubClimbs.at(lane, x - lane.topX, y - lane.topY);
+      if (
+        tt >= 0 &&
+        tt <= lane.length &&
+        dt >= lane.top &&
+        dt <= lane.fold.depth
+      ) {
+        return { dx: -lane.topX, dy: -lane.topY };
+      }
+    }
+    return null;
+  }
+}

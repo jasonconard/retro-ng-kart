@@ -115,8 +115,17 @@ export function propGround(island: Island, prop: IslandProp): number {
 export class TunnelTerrain implements TerrainProvider {
   /** The tunnel the kart is in (its index), -1: none */
   inside = -1;
+  /**
+   * A ground of its own over the island's (Toit Néon's climbing lanes' corridors:
+   * their unfolded road at their height, hub-climb.ts): its height, NaN elsewhere
+   */
+  overlay: ((x: number, y: number) => number) | null = null;
 
   constructor(private readonly island: Island) {}
+
+  private overlaid(x: number, y: number): boolean {
+    return this.overlay !== null && !Number.isNaN(this.overlay(x, y));
+  }
 
   get ledges(): boolean {
     return this.island.ledges;
@@ -203,6 +212,9 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   ground(x: number, y: number): number {
+    if (this.overlaid(x, y)) {
+      return this.island.info.roadGround;
+    }
     const at = this.within(x, y);
     if (!at) {
       return this.island.ground(x, y);
@@ -215,10 +227,16 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   isWater(x: number, y: number): boolean {
-    return this.within(x, y) ? false : this.island.isWater(x, y);
+    return this.within(x, y) || this.overlaid(x, y)
+      ? false
+      : this.island.isWater(x, y);
   }
 
   heightAt(x: number, y: number): number {
+    const over = this.overlay?.(x, y) ?? Number.NaN;
+    if (!Number.isNaN(over)) {
+      return over;
+    }
     const at = this.within(x, y);
     return at
       ? tunnelFloor(at[0], at[1].t, at[1].length)

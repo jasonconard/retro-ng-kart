@@ -526,11 +526,16 @@ CIRCUITS = [
         # along the road, its half width, between concrete walls, ROOF_RAMP_WALL);
         # nothing changed in the square beyond the façades (the island's ground, biome
         # and props: the city's lots near its south-west corner). « La Façade » (the
-        # race's anti-gravity road down the tower's south face: the island's west face
-        # here, by the door) is not laid on the island: its place, the façades' run
-        # either side of the door, kept for it
+        # race's anti-gravity road down the tower's south face) is on the island as two
+        # climbing lanes up the door's face (`climb`, facade_climb.py: the island's
+        # west face; `lanes`: their middles px along the face from the tower's middle,
+        # either side of the door, through gaps in the façades; `corridors`: where each
+        # lane's unfolded road lies on the map, its start's middle px off the tower's
+        # middle, in the meadow north of the tower)
         "roof": {"height": 520, "edge": 328, "fall": 8, "door": True,
-                 "walls": "crystalwaste"},
+                 "walls": "crystalwaste",
+                 "climb": {"face": "W", "lanes": [-64, 64],
+                           "corridors": [[-256, -528], [-256, -400]]}},
         # Its ground drawn up to its parapet
         "yard": 324,
         # Its map's light is the night's (the lamps' pools, the neon): taken off by
@@ -1625,6 +1630,11 @@ def _door(spec, fin, cell, size, prop_types, meta, road, mask):
     J, I = np.mgrid[0:H, 0:W]
     near = np.hypot(I * cell - out[0], J * cell - out[1]) < ROOF_SPIRE["out"] + cell
     mask |= near
+    # (its spur road ends at the door: no road under the façades nor the deck, the
+    # island1_map.py export ends its ribbon there too: fin["door_faces"])
+    outside = np.maximum(np.abs(I * cell - cxp), np.abs(J * cell - cyp)) >= face
+    fin["road"] &= outside
+    fin.setdefault("door_faces", {})[spec["id"]] = (float(fx), float(fy), side)
     print("circuit %s: its tower's main door on its %s face at (%d, %d), up to (%d, %d); "
           "the stairwell's door at (%d, %d), down to (%d, %d)" % (
               spec["id"], side, fx, fy, arrival[0], arrival[1], exit_[0], exit_[1],

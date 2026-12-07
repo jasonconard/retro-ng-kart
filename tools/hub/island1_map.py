@@ -31,8 +31,8 @@ from arches import ARCH_HALF, PILLAR_CLEAR, ROAD_HALF as ARCH_ROAD_HALF, clear_a
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
-from circuits import (CIRCUITS, decal_image, night_glow, square_cells, start_px,
-                      stamp_circuits, track_px)
+from circuits import (CIRCUITS, decal_image, map_size, night_glow, square_cells,
+                      start_px, stamp_circuits, track_px)
 from circuit_features import flatten_zones, write_features
 from city_park import dress_city_park
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
@@ -41,6 +41,7 @@ from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
+from facade_climb import lay_climbs
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
 from local_random import local_rng
@@ -435,6 +436,9 @@ ROADS += [
 # (Toit Néon's too: the city's buildings are placed over the whole city; its spur road
 # appended after SITES_ON_ROAD, below)
 LATE_CIRCUITS = ("illusions", "rooftop-arena", "harbour")
+#: Toit Néon's spur road ends this far (px) short of its tower's main door (its
+#: ribbon's corners off the tower's sheer foot)
+DOOR_GAP = 10
 LATE_ROADS = 3
 # (the last of them laid after the late circuits, on the ground they eased round their
 # squares: Neon Harbour's spur road down to its quays, cut into the slope)
@@ -2528,6 +2532,22 @@ def export(data, out_dir, holes=()):
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS,
         {"rooftop-arena": resample_px(data["roads"][n_roads - LATE_ROADS_AFTER - 1], 16)},
         SEED + 2062)
+    # (its spur road's ribbon ending at the door, not on into the tower: its end
+    # DOOR_GAP px short of the door, circuits.py _door; its ribbon's corners off the
+    # tower's sheer foot, chunks.ts: the ground under them raised up the wall was the
+    # grey spike before the door)
+    door_x, door_y, _ = fin["door_faces"]["rooftop-arena"]
+    spur = n_roads - LATE_ROADS_AFTER - 1
+    tower = next(c for c in CIRCUITS if c["id"] == "rooftop-arena")
+    tower_x, tower_y = (v + map_size(tower) / 2 for v in (tower["x0"], tower["y0"]))
+    face = max(abs(door_x - tower_x), abs(door_y - tower_y))
+    kept = [p for p in data["roads"][spur]
+            if max(abs(cell(p)[0] * CELL - tower_x), abs(cell(p)[1] * CELL - tower_y)) >
+            face + DOOR_GAP + CELL]
+    last = np.array(cell(kept[-1])) * CELL
+    way = np.array((door_x, door_y)) - last
+    end = np.array((door_x, door_y)) - way / np.hypot(*way) * DOOR_GAP
+    data["roads"][spur] = kept + [(end[0] / CELL / W, end[1] / CELL / H)]
     # (the last late roads on the ground the late circuits eased round their squares)
     late_road |= lay_late_roads(fin, data["roads"][n_roads - LATE_ROADS_AFTER:])
     gone = late_mask | late_road
@@ -2811,6 +2831,11 @@ def export(data, out_dir, holes=()):
         (harbour_cols.start * CELL, harbour_rows.start * CELL,
          (harbour_cols.stop - 1) * CELL, (harbour_rows.stop - 1) * CELL),
         trails, HUB_PROP_SCALE, SEED + 2063)
+    # Toit Néon's climbing lanes up its tower's west face (last: their flat starts'
+    # ground levelled at the tower's foot, the façades' sections across them taken out,
+    # every prop in their corridors or on their ends removed; their folds written to
+    # features.json from these heights, facade_climb.py)
+    props = lay_climbs(fin, props, PROP_TYPES, CELL, CIRCUITS)
     # The ground under the circuits' anti-gravity sections flat (their walls are meshes
     # of their own over it, hub-features.ts: no relief through them; Circuit Tina's
     # square is flat already, nothing changes)
