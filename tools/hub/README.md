@@ -1373,6 +1373,51 @@ PROP_TYPES, in LANDMARK_TYPES, solids in `island.ts`, trails' OBSTACLES):
 Today: robot-factory (6063, 16729), toxic-lab (11725, 17953), orbital-station
 (25348, 16620), gala (8962, 15245).
 
+## Circuits on the island: status
+
+Audit of 2026-12-07 (backlog: every outdoor circuit made part of its site, every
+indoor one a building). Outdoor / indoor read from each circuit (`tools/circuit_specs.py`
+`kind`, its map's theme and background); relief: the circuit has a heightmap. Laid: its
+map stamped into the island (`circuits.py`); dressed: its site dressed in its spirit by a
+module of its own (the circuit itself not laid); building: `race_buildings.py`. Each
+site seen in the game from its road (the arch, the dressing).
+
+| Circuit | Kind | Relief | On the island | Verdict |
+|---|---|---|---|---|
+| city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads | OK as the city; missing: nothing of the circuit's own (its park and pond, its walled avenues), not laid |
+| harbour (Neon Harbour) | outdoor | yes | dressed (`neon_harbour.py`: quay, gantry cranes, containers) | OK; not laid (its bridge, its relief) |
+| urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | missing: the arch stands 74 px off the road on the Place de l'Horloge's paving, a city tree through its west pillar (the site is off the road the city's grid moved) |
+| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | missing: the arch stands 99 px off the road on the grass beside it (as Visite Urbaine); the arena not laid (its rooftop level and ramps: a building with its car park on top) |
+| tina (Circuit Tina) | outdoor | no | dressed (`tina_ring.py`: practice ring, stands) | OK (the arch along the village road at the crossroads, seen edge-on from the gala's road); not laid |
+| gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) | OK; missing: the manor's gardens of its first half (hedges, fountains) |
+| robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
+| soup-forest (Forêt Potage) | outdoor | no | dressed (`soup_forest.py`: the soup pot, giant vegetables) | OK (arch at the crossroads, edge-on from Frost Peak's road); not laid |
+| dojo-arena (Dojo Sakura) | outdoor arena | yes | laid (`circuits.py`), spur road to its gate | OK (arch now along its spur road, fixed) |
+| ninja-maze (Dédale Ninja) | outdoor (castle corridors in the open) | no | dressed (`ninja_village.py`: a maze to drive, pagodas) | OK; not laid |
+| valhalla (Valhalla) | outdoor (spectral forest, void) | yes | dressed (`valhalla_hall.py`: the hall, rune stones) | OK; not laid (its void, its relief) |
+| frost-peak (Frost Peak) | outdoor | no | dressed (`frost_pass.py`: station, observatory) | OK; not laid |
+| ice-arena (Patinoire Glacier) | outdoor arena | yes | laid, spur road from the north | OK (its arch was edge-on to its spur road: fixed) |
+| volcano-jungle (Jungle Volcanique) | outdoor | yes | laid (the volcano, its lava, its road) | OK |
+| lava-works (Lava Works) | outdoor (a valley of forges) | yes | dressed (`forge_valley.py`: a valley dug, forges) | OK; not laid |
+| crater-arena (Cratère) | outdoor arena | yes | laid, gate through its rim | OK |
+| alien-ship (Vaisseau alien) | indoor (the ship) | yes | teleport pad on the crash crater's rim (`alien_crash.py`: the ship) | OK |
+| illusions (Route des illusions) | outdoor (a mountain road under the moon) | yes | dressed (`illusion_garden.py`: arches to nowhere, mirrors, endless stairs) | OK; not laid |
+| toxic-lab (Labo Toxique) | indoor | no | building (`toxiclab`) | OK |
+| orbital-station (Station orbitale) | in orbit (roads in space) | yes | building (`launchbase`) and a space centre (`orbital_base.py`) | OK (cannot be laid: in space) |
+
+Fixed: `hub-markers.ts` `roadAt` turned the arch of an arena laid with no road within
+120 px of its site (its start on its floor) east-west whatever the way in; it now takes
+the direction of the nearest road (its spur road's end at the gate): Patinoire Glacier's
+arch faces its spur road from the north (it was edge-on), Dojo Sakura's its west gate.
+
+Still to do, by size: (1) Visite Urbaine's and Toit Néon's sites put back on their road
+(the arch over the road, the tree out of it; a site moved moves its plateau and the
+dressing round it: regenerate); (2) the outdoor circuits not laid yet, flat ones first
+(the decals' budget, 6 at most, is used: the farms' fields, the village's paths, 4
+circuits): Forêt Potage, Frost Peak, Circuit Tina, Dédale Ninja, then the ones with
+relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
+(3) the gala's gardens.
+
 ## Small things on the ground (`ground_details.py`)
 
 `place_props` calls `place_details` last (its own random numbers, SEED + 2000: the

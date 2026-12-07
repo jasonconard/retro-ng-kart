@@ -138,7 +138,9 @@ export class HubMarkers {
 
   /**
    * The road's direction at a site (map px): the road going through it rather than one
-   * ending there (a crossroads), else the nearest
+   * ending there (a crossroads), else the nearest; with no road within 120 px (an
+   * arena laid into the island, its site on its floor: Patinoire Glacier, Dojo Sakura),
+   * the way in of the nearest road (its spur road's end at the arena's gate)
    */
   private roadAt(site: IslandSite): {
     direction: [number, number];
@@ -148,6 +150,8 @@ export class HubMarkers {
     let direction: [number, number] = [1, 0];
     let half = ROAD_HALF;
     const info = this.island.info;
+    let closest = Number.POSITIVE_INFINITY;
+    let fallback: [number, number] = [1, 0];
     for (const [r, road] of info.roads.entries()) {
       let nearest = 0;
       let distance = Number.POSITIVE_INFINITY;
@@ -158,6 +162,13 @@ export class HubMarkers {
           nearest = k;
         }
       });
+      if (distance < closest && road.length > 1) {
+        closest = distance;
+        const [ax, ay] = road[Math.max(0, nearest - 1)];
+        const [bx, by] = road[Math.min(road.length - 1, nearest + 1)];
+        const norm = Math.hypot(bx - ax, by - ay) || 1;
+        fallback = [(bx - ax) / norm, (by - ay) / norm];
+      }
       if (distance > 120) {
         continue;
       }
@@ -175,7 +186,10 @@ export class HubMarkers {
         half = info.roadHalves?.[r] ?? ROAD_HALF;
       }
     }
-    return { direction, half };
+    return {
+      direction: best < Number.POSITIVE_INFINITY ? direction : fallback,
+      half,
+    };
   }
 
   /** An arch over the road at a site, its name on the sign */
