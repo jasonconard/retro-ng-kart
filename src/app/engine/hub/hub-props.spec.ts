@@ -717,3 +717,60 @@ describe("hub props: the countryside's water mills and ruined castle", () => {
     expect(top[4]).toBeLessThan(5);
   });
 });
+
+describe("hub props: Forêt Potage's soup kitchen", () => {
+  it("draws the pot, the carrot, the broccoli and the heap as parts, one bit each", () => {
+    const geometry = propModel("soupprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    const top: Record<number, number> = {};
+    let fire = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      expect(part?.getY(i)).toBe(1);
+      const r = Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0);
+      const z = position?.getZ(i) ?? 0;
+      top[bit] = Math.max(top[bit] ?? 0, z);
+      // (each within its own solid, SOLID_VARIANTS: the hearth's stones, the carrot's
+      // root, the broccoli's stalk, the heap low on the ground)
+      switch (bit) {
+        case 1: {
+          expect(r).toBeLessThanOrEqual(23.5);
+          // (the fire under the pot, glowing at night)
+          if (z < 12) {
+            fire += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+          }
+          break;
+        }
+        case 2: {
+          if (z > 3 && z < 6) {
+            expect(r).toBeLessThanOrEqual(5.2);
+          }
+          break;
+        }
+        case 4: {
+          if (z < 12) {
+            expect(r).toBeLessThanOrEqual(4.2);
+          }
+          break;
+        }
+        case 8: {
+          expect(r).toBeLessThanOrEqual(7);
+          break;
+        }
+        // No default
+      }
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8]);
+    expect(fire).toBeGreaterThan(10);
+    expect(top[1]).toBeGreaterThan(50);
+    expect(top[2]).toBeGreaterThan(24);
+    expect(top[4]).toBeGreaterThan(35);
+    expect(top[8]).toBeLessThan(5);
+    expect(SOLID_VARIANTS["soupprop"][1]).toBe(SOLID_PROPS["soupprop"]);
+  });
+});

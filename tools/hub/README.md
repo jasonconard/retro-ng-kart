@@ -686,6 +686,42 @@ random numbers, SEED + 2033): every other site, road, trail and prop stays where
 Today: mills at (12 128, 7 392), (11 136, 9 888) and (10 032, 11 824) along the Grand
 fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 442 px.
 
+## Forêt Potage's soup kitchen (`soup_forest.py`)
+
+Forêt Potage is raced outdoors and not laid into the island (the decals all used): its
+site (x 10 322, y 7 987 px, in the forest at the crossroads of the road from the village
+to Valhalla and the road to Frost Peak) is dressed instead, after the woods' map: the
+circuit's giant carrots, red toadstools and broccoli trees in a sunny forest, and the
+soup they end up in. `export` calls `dress_soup_forest` after the other sites are
+dressed, the woods' variety and the countryside's landmarks, before the footings
+(every other site, road, trail and prop is unchanged; the plants and small things
+under its pieces, CLEARED, removed; the woods' variety and made things kept, the
+pieces find room round them), with SEED + 2035. Everything within REACH (1 100 px) of
+the site; at (x east, y south) px off it:
+
+- relief: a low round mound west of the site (HEARTH, flat top HEARTH_TOP, raised
+  HEARTH_RISE px, eased out to HEARTH_FOOT) and the garden's plot flattened to its
+  median (GARDEN), softly capped at MAX_RELIEF px, faded to nothing within ROAD_GAP of
+  a road (no fill under the road), TRAIL_GAP of a trail, never on the water;
+  today -4..+13 px;
+- the great soup pot (`soupprop` 1, POT_SCALE, a landmark) on the mound, its ladle
+  toward the site: a cast-iron cauldron on three legs over a log fire (flames and
+  embers glowing at night) in a ring of hearth stones, an orange soup with carrot
+  rounds and peas, a giant wooden ladle, steam; heaps of chopped vegetables
+  (`soupprop` 8, HEAPS) round it; a ring of giant red toadstools (the forest's
+  `mushroom`, TOADSTOOLS) round the clearing;
+- the vegetable garden: giant carrots (`soupprop` 2: an orange shoulder out of a mound
+  of soil, tall feathery leaves) in CARROT_ROWS rows on the plot; two by the site's arch
+  (SITE_CARROTS), WILD_CARROTS more in the forest;
+- giant broccoli trees (`soupprop` 4: a pale stalk branching into a dome of florets) in
+  GROVES round the crossroads, toadstools under them.
+
+`soupprop` is drawn in variants (PARTS bits 1, 2, 4, 8; SOLID_VARIANTS 23, 5, 4, 5;
+FOOTING_VARIANTS the pot's 24 x 24) and is a landmark (LANDMARK_TYPES). Today: the pot,
+4 heaps, 34 carrots (8 wild), 22 broccoli trees, 24 toadstools; 42 plants removed. To
+see it: x 10 080, y 8 150 px, looking north-west (rotation 235): the pot ahead, the
+garden to the south-west.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale

@@ -408,6 +408,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   watermill: WATERMILL_WALLS,
   // (the ruined castle: its pieces' own, SOLID_VARIANTS, its curtain wall here)
   castle: CASTLE_WALLS,
+  // (Forêt Potage's soup kitchen: its pieces' own, SOLID_VARIANTS, the great pot on
+  // its hearth here)
+  soupprop: 23,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -440,6 +443,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (the ruined castle's curtain wall (its breach open into the courtyard), its keep
   // with its buttresses, its fallen blocks)
   castle: { 1: CASTLE_WALLS, 2: [13, 13], 4: 5 },
+  // (Forêt Potage's great soup pot on its hearth, giant carrot (its mound), broccoli
+  // tree (its stalk), heap of chopped vegetables)
+  soupprop: { 1: 23, 2: 5, 4: 4, 8: 5 },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
