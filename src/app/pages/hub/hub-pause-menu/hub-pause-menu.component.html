@@ -1,0 +1,415 @@
+<div
+  class="pause"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="pause-title"
+  [class]="'view-' + view()"
+>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  @switch (view()) {
+    @case ("main") {
+      <div class="main">
+        <div class="menu-col">
+          <div class="eyebrow-row">
+            <span class="pause-pill"><app-icon name="pause" />Pause</span>
+            @if (place()) {
+              <span class="where">{{ place() }}</span>
+            }
+          </div>
+          <h2 id="pause-title" class="title">Le jeu attend</h2>
+
+          <nav class="items" aria-label="Menu pause">
+            <button
+              class="item resume selected"
+              type="button"
+              data-nav
+              data-item="resume"
+              data-sfx="confirm"
+              (click)="resume()"
+            >
+              <span class="line">
+                <app-icon class="item-icon" name="play" />
+                <span class="item-label">Reprendre</span>
+                <span class="spacer"></span>
+                <span class="item-index">01</span>
+              </span>
+              <span class="under">
+                <i aria-hidden="true"></i>Le kart repart là où il s'est arrêté.
+              </span>
+            </button>
+            @for (item of items; track item.id; let i = $index) {
+              <button
+                class="item"
+                type="button"
+                data-nav
+                [class.danger]="item.id === 'quit'"
+                [attr.data-item]="item.id"
+                [attr.data-sfx]="item.id === 'quit' ? 'back' : 'confirm'"
+                [attr.aria-haspopup]="'dialog'"
+                (click)="open(item.id)"
+              >
+                <span class="line">
+                  <app-icon class="item-icon" [name]="item.icon" />
+                  <span class="item-label">{{ item.label }}</span>
+                  <span class="spacer"></span>
+                  @if (values()[item.id]; as value) {
+                    <span class="item-value">{{ value }}</span>
+                  }
+                  <span class="item-index">0{{ i + 2 }}</span>
+                  <app-icon class="chevron" name="chevron-right" />
+                </span>
+              </button>
+            }
+          </nav>
+        </div>
+
+        <div class="hero" aria-hidden="true">
+          <div class="glow"></div>
+          @for (driver of [state.driver()]; track driver.id) {
+            <app-driver-cell
+              class="hero-kart"
+              [driver]="driver"
+              [selected]="true"
+              [style.filter]="state.livery().filter"
+            />
+          }
+          <span class="badge">
+            <i [style.background]="state.driver().mainColor"></i>
+            {{ state.driver().name }} · {{ state.difficulty().label }} ·
+            {{ state.gadget().name }}
+          </span>
+        </div>
+
+        <div class="keys" aria-hidden="true">
+          <span class="key-hint"><kbd>↑ ↓</kbd>Choisir</span>
+          <span class="key-hint"><kbd>↵</kbd>Valider</span>
+          <span class="key-hint"><kbd>Échap</kbd>Reprendre</span>
+        </div>
+      </div>
+    }
+
+    @case ("quit") {
+      <div class="confirm" role="alertdialog" aria-labelledby="pause-title">
+        <span class="confirm-icon"><app-icon name="house" /></span>
+        <h2 id="pause-title">Retour au titre ?</h2>
+        <p>Tu quittes l'île : le kart repartira du village.</p>
+        <div class="confirm-actions">
+          <button
+            class="btn ghost selected"
+            type="button"
+            data-nav
+            data-sfx="back"
+            (click)="back()"
+          >
+            Rester sur l'île
+          </button>
+          <button
+            class="btn danger"
+            type="button"
+            data-nav
+            data-sfx="confirm"
+            (click)="confirmQuit()"
+          >
+            <app-icon name="log-out" />Quitter
+          </button>
+        </div>
+        <div class="keys" aria-hidden="true">
+          <span class="key-hint"><kbd>↵</kbd>Valider</span>
+          <span class="key-hint"><kbd>Échap</kbd>Rester</span>
+        </div>
+      </div>
+    }
+
+    @default {
+      <section class="sheet">
+        <header class="sheet-head">
+          <button
+            class="round-btn back"
+            type="button"
+            aria-label="Retour au menu pause"
+            data-sfx="back"
+            (click)="back()"
+          >
+            <app-icon name="arrow-left" />
+          </button>
+          <div class="titles">
+            <span class="eyebrow">Pause · 0{{ viewIndex() }}</span>
+            <h2 id="pause-title">{{ viewTitle() }}</h2>
+          </div>
+          <span class="spacer"></span>
+          <button
+            class="cta"
+            type="button"
+            data-sfx="confirm"
+            (click)="resume()"
+          >
+            <app-icon name="play" /><span>Reprendre</span>
+          </button>
+        </header>
+
+        @switch (view()) {
+          @case ("driver") {
+            <div class="driver-body">
+              <div class="stage">
+                @for (driver of [state.driver()]; track driver.id) {
+                  <app-driver-cell
+                    class="stage-kart"
+                    [driver]="driver"
+                    [selected]="true"
+                    [style.filter]="state.livery().filter"
+                  />
+                }
+                <b class="stage-name">{{ state.driver().name }}</b>
+                <app-stat-bars
+                  [stats]="state.driver().stats"
+                  [deltas]="state.deltas()"
+                  [showDeltas]="true"
+                />
+              </div>
+
+              <div class="parts">
+                <div class="tabs" role="tablist" aria-label="Pilote et pièces">
+                  @for (item of tabs; track item.id) {
+                    <button
+                      type="button"
+                      role="tab"
+                      [attr.data-tab]="item.id"
+                      [class.on]="item.id === tab()"
+                      [attr.aria-selected]="item.id === tab()"
+                      (click)="selectTab(item.id)"
+                    >
+                      {{ item.label }}
+                    </button>
+                  }
+                </div>
+
+                <div
+                  class="options"
+                  role="group"
+                  [class.drivers]="tab() === 'driver'"
+                  [attr.aria-label]="tab() === 'driver' ? 'Pilotes' : 'Pièces'"
+                >
+                  @for (option of options(); track option.id) {
+                    <button
+                      class="option"
+                      type="button"
+                      data-nav
+                      [class.selected]="option.selected"
+                      [class.locked]="option.locked"
+                      [disabled]="option.locked"
+                      [attr.aria-pressed]="option.selected"
+                      [attr.title]="option.locked ? option.sub : null"
+                      (click)="choose(option)"
+                    >
+                      @if (option.driver; as driver) {
+                        <app-driver-cell
+                          class="option-kart"
+                          [driver]="driver"
+                          [selected]="option.selected"
+                        />
+                        <span class="option-name">
+                          <i [style.background]="driver.mainColor"></i
+                          >{{ option.name }}
+                        </span>
+                      } @else {
+                        @if (option.colors; as colors) {
+                          <span class="option-swatch" aria-hidden="true">
+                            <i [style.background]="colors[0]"></i>
+                            <i [style.background]="colors[1]"></i>
+                          </span>
+                        } @else {
+                          <span class="option-icon"
+                            ><app-icon [name]="option.icon"
+                          /></span>
+                        }
+                        <span class="option-text">
+                          <b>{{ option.name }}</b>
+                          <span>{{ option.sub }}</span>
+                        </span>
+                        @if (option.selected) {
+                          <app-icon class="option-check" name="circle-check" />
+                        }
+                      }
+                    </button>
+                  }
+                </div>
+                <p class="hint">
+                  <app-icon name="info" />Appliqué au kart dès la reprise, sans
+                  recharger l'île.
+                </p>
+              </div>
+            </div>
+          }
+
+          @case ("cc") {
+            <div class="cc-list" role="radiogroup" aria-label="Cylindrée">
+              @for (item of difficulties; track item.id) {
+                <button
+                  class="cc"
+                  type="button"
+                  role="radio"
+                  data-nav
+                  [class.selected]="item.id === state.difficultyId()"
+                  [attr.aria-checked]="item.id === state.difficultyId()"
+                  (click)="chooseDifficulty(item.id)"
+                >
+                  <span class="cc-value">{{ item.label }}</span>
+                  <span class="cc-text">
+                    <b>{{ item.name }}</b>
+                    <span>{{ ccText[item.id] }}</span>
+                  </span>
+                  <span class="spacer"></span>
+                  <span class="cc-gauge" aria-hidden="true">
+                    @for (n of [1, 2, 3, 4]; track n) {
+                      <i [class.on]="n <= item.level"></i>
+                    }
+                  </span>
+                  @if (item.id === state.difficultyId()) {
+                    <app-icon class="cc-check" name="circle-check" />
+                  }
+                </button>
+              }
+            </div>
+            <p class="hint">
+              <app-icon name="info" />Utilisée par les courses lancées depuis
+              l'île (le kart de l'île garde sa vitesse).
+            </p>
+          }
+
+          @case ("settings") {
+            <div class="settings">
+              @for (
+                group of [
+                  { name: "Son", rows: settingRows.slice(0, 3) },
+                  { name: "Image", rows: settingRows.slice(3) },
+                ];
+                track group.name
+              ) {
+                <div class="settings-col">
+                  <span class="group">{{ group.name }}</span>
+                  @for (row of group.rows; track row.key) {
+                    <div
+                      class="row"
+                      [class]="'row-' + row.kind"
+                      [attr.data-row]="row.key"
+                    >
+                      <span class="row-label">
+                        <b>{{ row.name }}</b>
+                        @switch (row.key) {
+                          @case ("fullscreen") {
+                            <span>{{
+                              canFullscreen
+                                ? "Le jeu occupe tout l'écran"
+                                : "Indisponible sur cet appareil"
+                            }}</span>
+                          }
+                          @case ("hubProfile") {
+                            <span>L'île se reconstruit à la reprise</span>
+                          }
+                          @default {
+                            @if (row.sub) {
+                              <span>{{ row.sub }}</span>
+                            }
+                          }
+                        }
+                      </span>
+
+                      @switch (row.kind) {
+                        @case ("toggle") {
+                          <button
+                            class="switch"
+                            type="button"
+                            role="switch"
+                            data-nav
+                            [disabled]="
+                              row.key === 'fullscreen' && !canFullscreen
+                            "
+                            [attr.aria-checked]="isOn(row)"
+                            [attr.aria-label]="row.name"
+                            [class.on]="isOn(row)"
+                            (click)="adjust(row, 0)"
+                          >
+                            <i></i>
+                          </button>
+                        }
+                        @case ("choice") {
+                          <span
+                            class="segmented"
+                            role="radiogroup"
+                            tabindex="0"
+                            data-nav
+                            [attr.aria-label]="row.name"
+                          >
+                            @for (option of row.options; track option.value) {
+                              <button
+                                type="button"
+                                role="radio"
+                                tabindex="-1"
+                                [attr.aria-checked]="
+                                  valueOf(row) === option.value
+                                "
+                                [class.on]="valueOf(row) === option.value"
+                                (click)="chooseValue(row, option.value)"
+                              >
+                                {{ option.label }}
+                              </button>
+                            }
+                          </span>
+                        }
+                        @default {
+                          <span class="level">
+                            <button
+                              class="round-btn small"
+                              type="button"
+                              tabindex="-1"
+                              [attr.aria-label]="row.name + ' moins'"
+                              (click)="adjust(row, -1)"
+                            >
+                              <app-icon name="minus" />
+                            </button>
+                            <span
+                              class="notches"
+                              role="slider"
+                              tabindex="0"
+                              data-nav
+                              aria-valuemin="0"
+                              aria-valuemax="10"
+                              [attr.aria-label]="row.name"
+                              [attr.aria-valuenow]="valueOf(row)"
+                              [attr.aria-valuetext]="+valueOf(row) * 10 + ' %'"
+                            >
+                              @for (n of notches; track n) {
+                                <i
+                                  [class.on]="n < +valueOf(row)"
+                                  (click)="setLevel(row, n + 1)"
+                                ></i>
+                              }
+                            </span>
+                            <button
+                              class="round-btn small"
+                              type="button"
+                              tabindex="-1"
+                              [attr.aria-label]="row.name + ' plus'"
+                              (click)="adjust(row, 1)"
+                            >
+                              <app-icon name="plus" />
+                            </button>
+                          </span>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+            <p class="hint">
+              <app-icon name="info" />Les mêmes réglages que la page Paramètres
+              de l'écran titre.
+            </p>
+          }
+        }
+      </section>
+    }
+  }
+</div>

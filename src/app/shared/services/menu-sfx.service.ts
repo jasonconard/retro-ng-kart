@@ -36,6 +36,8 @@ const MOVE_KEYS = new Set([
 export class MenuSfxService {
   private audio = inject(AudioService);
   private inMenu = false;
+  /** A menu drawn over a game (the island's pause): heard there too */
+  private overlay = false;
 
   constructor() {
     const router = inject(Router);
@@ -92,12 +94,17 @@ export class MenuSfxService {
     return element.matches("a[href]") ? "confirm" : "move";
   }
 
+  /** A menu opened (true) or closed over a game screen */
+  setOverlay(open: boolean) {
+    this.overlay = open;
+  }
+
   play(sfx: MenuSfx) {
     this.audio.synth((ctx, out) => SOUNDS[sfx](ctx, out));
   }
 
   private onKeydown(event: KeyboardEvent) {
-    if (!this.inMenu) {
+    if (!this.inMenu && !this.overlay) {
       return;
     }
     const sfx = MenuSfxService.keySound(event);
@@ -108,7 +115,7 @@ export class MenuSfxService {
 
   private onClick(event: MouseEvent) {
     // (a click made by the keyboard, Enter on a link: its key already sounded)
-    if (!this.inMenu || event.detail === 0) {
+    if ((!this.inMenu && !this.overlay) || event.detail === 0) {
       return;
     }
     const sfx = MenuSfxService.clickSound(event.target as Element | null);

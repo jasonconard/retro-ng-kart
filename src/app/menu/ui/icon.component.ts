@@ -76,6 +76,9 @@ import {
   LucideMinus,
   LucidePlus,
   LucideTriangleAlert,
+  LucideHouse,
+  LucideLogOut,
+  LucideUserRound,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -150,6 +153,9 @@ const ICONS: Record<string, LucideIcon> = {
   info: LucideInfo,
   users: LucideUsers,
   hand: LucideHand,
+  house: LucideHouse,
+  "log-out": LucideLogOut,
+  "user-round": LucideUserRound,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */
