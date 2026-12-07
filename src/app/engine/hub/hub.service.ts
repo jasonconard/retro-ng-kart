@@ -85,6 +85,7 @@ import { playTrapSound } from "../traps/trap-sounds";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService } from "./carnet/carnet.service";
 import { faunaAround } from "./carnet/carnet-detect";
+import { HubDoors } from "./hub-doors";
 
 /**
  * The hub: a vast low-poly island the player drives across freely (no laps, no
@@ -283,6 +284,8 @@ export class HubService {
    * starts there, back from that race, or is taken there)
    */
   private onPad: IslandSite | null = null;
+  /** The sites' doors (Toit Néon's tower: up onto its deck and back down) */
+  private doors: HubDoors | null = null;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
@@ -336,6 +339,8 @@ export class HubService {
       };
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
       this.onPad = this.padAt(spawn.x, spawn.y);
+      this.doors = new HubDoors(island.info.sites);
+      this.doors.placed(spawn.x, spawn.y);
       this.padEntered.set(null);
       this.buildScene(container);
       // (the circuits' traps and belts: the races' code, on the island)
@@ -510,6 +515,7 @@ export class HubService {
     this.cameraGround = player.h;
     this.safe = { x: spot.x, y: spot.y, rotation: player.rotation };
     this.onPad = this.padAt(spot.x, spot.y);
+    this.doors?.placed(spot.x, spot.y);
     this.padEntered.set(null);
     // The ground and the props around it at once, the weather of the place
     for (let k = 0; k < 40 && !this.chunks.ready(spot.x, spot.y); k++) {
@@ -949,6 +955,16 @@ export class HubService {
       if (pad !== this.onPad) {
         this.onPad = pad;
         this.padEntered.set(pad);
+      }
+      // Through a door (Toit Néon's tower): where it leads, at once
+      const door = this.doors?.entered(player.x, player.y);
+      if (door) {
+        void this.teleport(door.toX, door.toY).then((spot) => {
+          if (spot && this.player === player) {
+            player.rotation = player.prevRotation = door.rotation;
+          }
+        });
+        return;
       }
     }
     // The circuits' traps and belts near the kart (a trapdoor: it falls)

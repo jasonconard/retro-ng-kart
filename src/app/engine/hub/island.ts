@@ -31,6 +31,23 @@ export interface IslandSite {
    * the race starts when the kart drives onto it, hub-markers.ts); else under an arch
    */
   entry?: "pad";
+  /**
+   * Doors taking the kart elsewhere at once (Toit Néon's tower: its main door up onto
+   * its deck, its stairwell's door back down: hub-doors.ts)
+   */
+  doors?: IslandDoor[];
+}
+
+/**
+ * A door of a site (map px): the kart driving within reach of (x, y) is taken to
+ * (toX, toY), heading `rotation` (the karts' degrees)
+ */
+export interface IslandDoor {
+  x: number;
+  y: number;
+  toX: number;
+  toY: number;
+  rotation: number;
 }
 
 /**

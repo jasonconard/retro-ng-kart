@@ -149,6 +149,15 @@ VARIANT_SCALES = {"rooftop-car": 131, "rooftop-barrier": 111, "rooftop-ac": 110,
 #: section (`half`, 16 px) where a run's length is odd
 ROOF_SHELL = {"type": "roofshell", "sections": (1, 2), "corner": 4, "half": 8,
               "length": 32, "reach": 19.5}
+#: A raised arena's tower (`roof` with a `door`): `roofspire`'s variants (hub-props.ts
+#: roofSpireParts): its body under the façades (at its middle: its faces at the
+#: façades' less a little, from under their face down past the ground; a landmark),
+#: its main door (on the façade, its front +y outward, at the ground's level); the door
+#: taking the kart up within `trigger` px in front of it, put back `out` px in front of
+#: it coming down; on the deck (the arena's map px), where it arrives (by the
+#: stairwell, facing the deck's middle) and the stairwell's door taking it down
+ROOF_SPIRE = {"type": "roofspire", "body": 1, "door": 2, "trigger": 22, "out": 72,
+              "arrival": (816, 856), "exit": (876, 920)}
 #: A raised arena's ramp's walls (`roofshell` 16, hub-props.ts roofShellParts): along
 #: each side of its ramp, sections `length` px long leaning with it (island.ts
 #: SLOPED_PROPS: the grade and a lift in their hue over `span`), their origin on the
@@ -484,34 +493,44 @@ CIRCUITS = [
         "fake_walls": ("impossible", 2, 330, 26),
     },
     {
-        # Toit Néon: its rooftop car park on top of a car park building on the hillside
+        # Toit Néon: its rooftop car park on top of an immense tower on the hillside
         # east of the road leaving Retro City for the sakura hills, across that road from
         # its neon block (its former site, where neon_rooftop.py dresses its tower, its
         # lower blocks, cars and signs round the arch it had on the road), a quarter
         # turned (its start on its west side, its upper deck east, against the hill); a
-        # spur road from that road (where its arch stood) east up a ramp onto the deck to
-        # its start (island1_map.py). Laid late (LATE_CIRCUITS: the city's buildings are
-        # placed over the whole city, a square there before them would move them all)
+        # spur road from that road (where its arch stood) east to the tower's main door
+        # at its foot, which takes the kart up onto the deck (`door`; the stairwell's
+        # door on the deck takes it back down: island.json's site `doors`, hub-doors.ts)
+        # (island1_map.py). Laid late (LATE_CIRCUITS: the city's buildings are placed
+        # over the whole city, a square there before them would move them all). Its map
+        # wider than its square (the void round the tower and « La Façade »'s road down
+        # its south face, rooftop_arena_map.py): its middle `square` px only laid
+        # (its corner x0, y0: the map's)
         "id": "rooftop-arena",
-        "x0": 4672, "y0": 10016, "turns": 1,
+        "x0": 4416, "y0": 9760, "turns": 1, "square": 768,
         "road_half": 26,
         "arena": True,
         # (its deck the mountain's rock under its ground, not the city's: the sites in
-        # the city are signed apart, signposts.py; its building's walls and its ramp's
-        # sides the city's grey, `walls`)
+        # the city are signed apart, signposts.py; its tower's walls the crystal waste's
+        # dark violet grey, `walls`: as its body's glass, the island's near relief
+        # drawing them over its body afar, hub-landmarks.ts)
         "biome": "rock",
         # Its deck (its relief kept: the upper deck, the helipad, the kickers) raised
         # `height` px over the island's ground round the square, out to `edge` px from
         # its middle (a square: the deck and its parapet), its walls falling to the
         # ground over `fall` px (one cell: from the deck's last ring of points straight
         # to the ground's, a sheer drop) behind its building's façades (ROOF_SHELL: the
-        # kart stopped at the deck's edge); its spur road's last `ramp` px (along the
-        # road, its half width) a ramp up onto the deck between its concrete walls
-        # (ROOF_RAMP_WALL: sheer sides), through a gap in the façades; nothing changed
-        # in the square beyond the façades (the island's ground, biome and props: the
-        # city's lots near its south-west corner)
-        "roof": {"height": 40, "edge": 328, "fall": 8, "ramp": (340, 34),
-                 "walls": "city"},
+        # kart stopped at the deck's edge), the tower's body under them (ROOF_SPIRE, a
+        # landmark); its spur road ending at its main door (`door`: ROOF_SPIRE, where
+        # the road meets the façades; or a ramp up onto the deck, `ramp`: its last px
+        # along the road, its half width, between concrete walls, ROOF_RAMP_WALL);
+        # nothing changed in the square beyond the façades (the island's ground, biome
+        # and props: the city's lots near its south-west corner). « La Façade » (the
+        # race's anti-gravity road down the tower's south face: the island's west face
+        # here, by the door) is not laid on the island: its place, the façades' run
+        # either side of the door, kept for it
+        "roof": {"height": 520, "edge": 328, "fall": 8, "door": True,
+                 "walls": "crystalwaste"},
         # Its ground drawn up to its parapet
         "yard": 324,
         # Its map's light is the night's (the lamps' pools, the neon): taken off by
@@ -684,9 +703,15 @@ def unturn(x, y, size, turns):
 def square_cells(spec, cell):
     """The circuit's square: its slices (rows, columns) of the island's cells"""
     size = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
-    n = size // cell + 1
-    i0, j0 = spec["x0"] // cell, spec["y0"] // cell
+    crop = _crop(spec, size)
+    n = (size - 2 * crop) // cell + 1
+    i0, j0 = (spec["x0"] + crop) // cell, (spec["y0"] + crop) // cell
     return slice(j0, j0 + n), slice(i0, i0 + n)
+
+
+def _crop(spec, size):
+    """A map wider than its square on the island (`square`): px left out on each side"""
+    return (size - spec.get("square", size)) // 2
 
 
 def map_size(spec):
@@ -942,14 +967,16 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         (grounds == 255).all(-1)
 
     turns = spec["turns"]
-    n = size // cell + 1
-    i0, j0 = spec["x0"] // cell, spec["y0"] // cell
+    # (a map wider than its square: its middle only)
+    crop = _crop(spec, size)
+    n = (size - 2 * crop) // cell + 1
+    i0, j0 = (spec["x0"] + crop) // cell, (spec["y0"] + crop) // cell
     H, W = fin["h"].shape
     jj, ii = np.mgrid[0:n, 0:n]
     # Each island point of the square: the circuit's pixel under it, the 16 px block
     # around it (a cell's share of road, water, lava)
-    u = ii * cell
-    v = jj * cell
+    u = ii * cell + crop
+    v = jj * cell + crop
     cx, cy = unturn(u, v, size, turns)
     cx = np.clip(cx, 0, size - 1)
     cy = np.clip(cy, 0, size - 1)
@@ -1065,11 +1092,15 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         biome[r < spec["volcano_radius"]] = names.index("volcano")
 
     if "roof" in spec:
-        # (a deck raised on its building: only its footprint laid, its ramp)
+        # (a deck raised on its building: only its footprint laid, its ramp or its door)
+        door = spec["roof"].get("door")
         props = _roof(spec, fin, cell, size, i0, j0, n, base, h_rel,
-                      (biome, names.index(spec["roof"]["walls"])), mask, ramp,
-                      _props(spec, meta, size, prop_types), prop_types)
-        props += _shell(spec, fin, cell, size, prop_types, ramp, seed)
+                      (biome, names.index(spec["roof"]["walls"])), mask,
+                      None if door else ramp, _props(spec, meta, size, prop_types),
+                      prop_types)
+        props += _shell(spec, fin, cell, size, prop_types, None if door else ramp, seed)
+        if door:
+            props += _door(spec, fin, cell, size, prop_types, meta, ramp, mask)
         _report(cid, base, i0, j0, n, props, water, lava, road)
         return props, None
 
@@ -1540,6 +1571,64 @@ def _ramp(spec, fin, cell, centre, road, names_biome, mask, kind):
     fin["roof_walls"] = cells | fin.get("roof_walls", np.zeros_like(cells))
     print("circuit %s: its ramp's walls: %d sections, %.0f..%.0f px from its middle, "
           "%d %% grade" % (spec["id"], len(props), inner, outer, round(100 * grade)))
+    return props
+
+
+def _door(spec, fin, cell, size, prop_types, meta, road, mask):
+    """A raised arena's tower (`roof` with a `door`): its body under the façades
+    (ROOF_SPIRE's body, at its middle: a landmark seen from afar), its main door on the
+    façade where its spur road (`road`: its points px, from the island's road to the
+    start) meets it, facing out. Its doors kept in fin["doors"][its id] (island.json's
+    site `doors`): the main door's (in front of it) taking the kart up onto the deck
+    (ROOF_SPIRE's `arrival`, map px), the stairwell's on the deck (ROOF_SPIRE's
+    `exit`) taking it back down in front of the main door. Returns the props"""
+    kind = prop_types.index(ROOF_SPIRE["type"])
+    cxp, cyp = spec["x0"] + size / 2, spec["y0"] + size / 2
+    face = _shell_inner(spec["roof"]["edge"], cell) + ROOF_SHELL["reach"]
+    props = [[kind, int(cxp), int(cyp), 100, 0, ROOF_SPIRE["body"]]]
+    pts = np.asarray(road, np.float64)
+    dense = [pts[0]]
+    for a, b in zip(pts[:-1], pts[1:]):
+        k = max(1, int(math.ceil(np.hypot(*(b - a)))))
+        dense += [a + (b - a) * (q + 1) / k for q in range(k)]
+    pts = np.array(dense)
+    cheb = np.max(np.abs(pts - (cxp, cyp)), axis=1)
+    p = pts[int(np.argmax(cheb <= face))]
+    dx, dy = p[0] - cxp, p[1] - cyp
+    side = ("E" if dx > 0 else "W") if abs(dx) >= abs(dy) else ("S" if dy > 0 else "N")
+    (nx, ny), rot = {"N": ((0, -1), 0), "W": ((-1, 0), 90), "S": ((0, 1), 180),
+                     "E": ((1, 0), 270)}[side]
+    fx = cxp + nx * face if nx else p[0]
+    fy = cyp + ny * face if ny else p[1]
+    props.append([kind, int(round(fx)), int(round(fy)), 100, rot, ROOF_SPIRE["door"]])
+
+    def heading(ax, ay):
+        """The engine's rotation (degrees) heading the kart along (ax, ay) (map)"""
+        return round(math.degrees(math.atan2(ax, ay))) % 360
+
+    def on_map(x, y):
+        return [int(round(v)) for v in to_island(spec, x, y, size)]
+
+    trigger = ROOF_SPIRE["trigger"]
+    front = [int(round(fx + nx * trigger)), int(round(fy + ny * trigger))]
+    out = [int(round(fx + nx * ROOF_SPIRE["out"])), int(round(fy + ny * ROOF_SPIRE["out"]))]
+    middle = on_map(meta["arena"]["x"], meta["arena"]["y"])
+    arrival = on_map(*ROOF_SPIRE["arrival"])
+    exit_ = on_map(*ROOF_SPIRE["exit"])
+    fin.setdefault("doors", {})[spec["id"]] = [
+        {"x": front[0], "y": front[1], "toX": arrival[0], "toY": arrival[1],
+         "rotation": heading(middle[0] - arrival[0], middle[1] - arrival[1])},
+        {"x": exit_[0], "y": exit_[1], "toX": out[0], "toY": out[1],
+         "rotation": heading(nx, ny)}]
+    # (nothing of the island's in front of the door)
+    H, W = fin["h"].shape
+    J, I = np.mgrid[0:H, 0:W]
+    near = np.hypot(I * cell - out[0], J * cell - out[1]) < ROOF_SPIRE["out"] + cell
+    mask |= near
+    print("circuit %s: its tower's main door on its %s face at (%d, %d), up to (%d, %d); "
+          "the stairwell's door at (%d, %d), down to (%d, %d)" % (
+              spec["id"], side, fx, fy, arrival[0], arrival[1], exit_[0], exit_[1],
+              out[0], out[1]))
     return props
 
 

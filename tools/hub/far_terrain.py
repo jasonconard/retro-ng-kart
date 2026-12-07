@@ -17,7 +17,29 @@ import sys
 
 import numpy as np
 
+from circuits import CIRCUITS, map_size
+
 STEP = 8
+
+
+def flatten_towers(heights, cell):
+    """A raised arena's tower (circuits.py `roof` with a `door`) left out of the far
+    relief: its footprint at the ground round it (its body is a landmark, drawn afar
+    in its own model: hub-props.ts roofSpireParts; the far relief keeps the highest
+    point round each of its points, its deck would stand out as a wide sloping block)"""
+    rows, cols = heights.shape
+    for spec in CIRCUITS:
+        roof = spec.get("roof")
+        if not roof or not roof.get("door"):
+            continue
+        size = map_size(spec)
+        cx, cy = (spec["x0"] + size / 2) / cell, (spec["y0"] + size / 2) / cell
+        reach = (roof["edge"] + roof["fall"]) / cell + 1
+        J, I = np.mgrid[0:rows, 0:cols]
+        d = np.maximum(np.abs(I - cx), np.abs(J - cy))
+        inside = d <= reach
+        ring = (d > reach) & (d <= reach + 2)
+        heights[inside] = int(np.median(heights[ring]))
 
 
 def main():
@@ -46,6 +68,7 @@ def main():
                                    dtype=np.uint8).reshape(side, side)
                 biomes[j0:j0 + hh, i0:i0 + w] = bs[:hh, :w]
 
+    flatten_towers(heights, info["cell"])
     fi = list(range(0, cols, STEP)) + ([cols - 1] if (cols - 1) % STEP else [])
     fj = list(range(0, rows, STEP)) + ([rows - 1] if (rows - 1) % STEP else [])
     out_h = np.zeros((len(fj), len(fi)), dtype=np.int16)
