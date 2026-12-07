@@ -393,10 +393,17 @@ the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`. One glow map for 
 island (`glow_atlas`): the lights of a few zones (this forest's, the crystal waste's,
 the glowing swamp's, Forêt Potage's fire and Toit Néon's neon: added at export once
 their props are placed)
-stacked top to bottom in `glow.png` (sRGB, a black row between them), `island.json`
-`glow` = {image, boxes: [{x, y, width, height (map px), uv: [u, v, width, height]
-(shares of the image)}]}, at most HUB_GLOW_BOXES (5) boxes (check_island.py checks
-it, GLOW_BOXES): a sixth zone means raising it (a vec4 per box per array in the shaders). The engine adds it to every
+laid on the whole map (where boxes overlap, the first light's where it shines), cut in
+tiles of GLOW_TILE (32) cells, the lit tiles side by side in `glow.png` (sRGB, slot 0
+black, each tile with a GLOW_GUTTER (1) px border of its neighbours' light so the
+filtering blends across tiles), `island.json` `glow` = {image, boxes: [{x, y, width,
+height (map px)}] (per light, for the record), tiles: {size (map px), columns, rows,
+across (the image's columns of slots), gutter, index (per tile, row by row: its slot,
+0 dark)}}. The shader (`hub-light.ts` hubGlowAt) reads the point's tile in a small
+index texture (a texel per tile: its slot's column and row), then its light: two reads
+per fragment whatever the number of lights (no per-box test, no limit but 256 slots
+across and down; check_island.py checks the lights (GLOW_LIGHTS), the index's size and
+the image's). The engine adds it to every
 facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
 day up to x1.15 at night.
 
@@ -1064,12 +1071,18 @@ strips), as `hearth_light`. Cost: one more box tested per fragment in the glow l
 
 `splash_light(spots, cell, exposure, strongest, pad)` is the shared helper for the
 other sites' lights (Valhalla's braziers, Circuit Tina's floodlights, Visite Urbaine's
-squares): gaussian splashes at px spots, the box round them all `pad` cells wider. The
-glow map now holds 8 boxes (hub-light.ts HUB_GLOW_BOXES, check_island.py GLOW_BOXES):
-the mushrooms, the crystals, the swamp, Forêt Potage's fire, Circuit Tina's
-floodlights, Toit Néon's neon, Valhalla's braziers, Visite Urbaine's squares. Each box is
-one more test per fragment: keep to 8 (group lights in one box rather than add one).
-glow.png: 424 × 943 (225 929 bytes) with 5 boxes, 424 × 1 085 (235 657 bytes) with 8.
+squares, Neon Harbour's masts, Frost Peak's station): gaussian splashes at px spots,
+the box round them all `pad` cells wider. The glow map holds 10 lights (check_island.py
+GLOW_LIGHTS): the mushrooms, the crystals, the swamp, Forêt Potage's fire, Frost Peak's
+lanterns and lit windows (`frost_pass.py` station_light: the lanterns, the observatory,
+the lodges within LODGE_REACH), Neon Harbour's floodlight masts (`neon_harbour.py`
+mast_light: sodium pools at the masts' feet), Circuit Tina's floodlights, Toit Néon's
+neon, Valhalla's braziers (BRAZIER_TINT 255, 140, 4 at power 1.2: no blue, the peak
+kept off yellow; the old 255, 140, 56 read pink on the night's blue snow), Visite
+Urbaine's squares. Since the tiled glow map, a light costs no test per fragment, only
+its lit tiles in the image.
+glow.png: 424 × 943 (225 929 bytes) with 5 boxes, 424 × 1 085 (235 657 bytes) with 8;
+tiled: 578 × 578 (281 of 2 240 tiles lit, 261 562 bytes) with 10 lights.
 
 ## Station orbitale's space centre (`orbital_base.py`)
 

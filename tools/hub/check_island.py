@@ -45,8 +45,11 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
           "minecart", "ninjaprop", "mist", "portcrane", "portprop"}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
-#: The glow map's boxes the hub's shaders read (hub-light.ts HUB_GLOW_BOXES)
-GLOW_BOXES = 8
+#: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
+#: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
+#: Néon, Valhalla, Visite Urbaine); its index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 10
+GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
 
@@ -185,10 +188,36 @@ def main():
             problems.append("missing decal %s" % decal["image"])
     if info.get("glow") and not os.path.exists(os.path.join(base, info["glow"]["image"])):
         problems.append("missing glow map")
-    # (the hub's shaders read HUB_GLOW_BOXES boxes, hub-light.ts: the others unlit)
-    if info.get("glow") and len(info["glow"]["boxes"]) > GLOW_BOXES:
-        problems.append("%d glow boxes (hub-light.ts HUB_GLOW_BOXES: %d)" % (
-            len(info["glow"]["boxes"]), GLOW_BOXES))
+    # (the hub's shaders read a point's tile in the index, then its light, hub-light.ts:
+    # every tile on the grid, every slot in the image, a column and row a byte each)
+    glow = info.get("glow")
+    if glow:
+        if len(glow["boxes"]) != GLOW_LIGHTS:
+            problems.append("%d glow lights (expected %d)" % (len(glow["boxes"]),
+                                                               GLOW_LIGHTS))
+        tiles = glow.get("tiles")
+        if not tiles:
+            problems.append("glow map without its tiles' index")
+        else:
+            if len(tiles["index"]) != tiles["columns"] * tiles["rows"]:
+                problems.append("glow index: %d tiles for a %d x %d grid" % (
+                    len(tiles["index"]), tiles["columns"], tiles["rows"]))
+            slots = max(tiles["index"]) + 1
+            side = tiles["size"] // info["cell"] + 2 * tiles["gutter"]
+            path = os.path.join(base, glow["image"])
+            if os.path.exists(path):
+                # (a PNG's width and height: its IHDR's first bytes)
+                with open(path, "rb") as f:
+                    head = f.read(24)
+                gw = int.from_bytes(head[16:20], "big")
+                gh = int.from_bytes(head[20:24], "big")
+                if gw != tiles["across"] * side or \
+                        gh < -(-slots // tiles["across"]) * side:
+                    problems.append("glow map %d x %d: not %d slots of %d px" % (
+                        gw, gh, slots, side))
+            if tiles["across"] > GLOW_SLOTS or slots // tiles["across"] >= GLOW_SLOTS:
+                problems.append("glow map: %d slots, %d across (a byte each)" % (
+                    slots, tiles["across"]))
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")
 

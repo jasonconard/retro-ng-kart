@@ -72,8 +72,8 @@ export interface IslandInfo {
   roadStyles?: ("road" | "trail")[];
   /** The dirt trails' colour (beaten earth) */
   trailColor?: Rgb;
-  /** The glowing mushrooms', crystals' and swamp's light (hub-light.ts): one image,
-   * its boxes */
+  /** The glow map: the glowing mushrooms', crystals', sites' light (hub-light.ts):
+   * one image, its tiles' index */
   glow?: IslandGlow;
   /** The circuits' own ground (their maps) */
   decals?: IslandDecal[];
@@ -207,19 +207,26 @@ export interface IslandProp {
 }
 
 /**
- * The island's glow map: one image holding the lights of a few zones (at most
- * HUB_GLOW_BOXES), each over its box (map px), at its place in the image (u, v, width,
- * height: shares of the image)
+ * The island's glow map: one image holding the lit tiles of the map's lights side by
+ * side (slot 0 black; each a `gutter` px border of its neighbours'), the lights' boxes
+ * (map px) and the tiles' index (hub-light.ts: a point's tile, then its light)
  */
 export interface IslandGlow {
   image: string;
-  boxes: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    uv: [number, number, number, number];
-  }[];
+  boxes: { x: number; y: number; width: number; height: number }[];
+  tiles?: {
+    /** A tile's side (map px) */
+    size: number;
+    /** The grid's columns and rows over the map */
+    columns: number;
+    rows: number;
+    /** The image's columns of slots */
+    across: number;
+    /** A tile's border in the image (px) */
+    gutter: number;
+    /** Per tile, row by row: its slot in the image (0: no light) */
+    index: number[];
+  };
 }
 
 /** A point under a bridge's deck (both bits: not water the kart falls in) */

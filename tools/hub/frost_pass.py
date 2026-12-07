@@ -44,6 +44,8 @@ import math
 import numpy as np
 from scipy import ndimage
 
+from neon_rooftop import splash_light
+
 #: px: the relief left alone within ROAD_GAP[0] of a road's centre, eased in by [1]; the
 #: same round the trails
 ROAD_GAP = (70, 150)
@@ -354,3 +356,36 @@ def dress_frost_peak(fin, names, props, prop_types, cell, site, trails, footprin
                           len(props) - len(kept), snowed_pines,
                           ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     return kept + out
+
+
+#: The station's lanterns and lit windows warming the snow round them at night (the
+#: island's glow map, a box of its own round them all): per lantern, per lit house (the
+#: observatory, the lodges within LODGE_REACH px of it), its color (sRGB), strength
+#: (before the exposure), spread (cells, at its scale); the box's margin (cells)
+LANTERN_TINT = (255, 176, 84)
+LANTERN_POWER = 0.9
+LANTERN_SPREAD = 2.2
+WINDOW_TINT = (255, 196, 120)
+WINDOW_POWER = 0.7
+WINDOW_SPREAD = 4.0
+LODGE_REACH = 420
+STATION_PAD = 6
+
+
+def station_light(props, prop_types, cell, exposure, strongest):
+    """The light the station's lanterns and windows cast on the snow (linear RGB, a
+    pixel per cell, as island1_map.py's glow maps) and its box (cells: x, y, width,
+    height); (None, None) without a station. `exposure`, `strongest`: the glow maps'
+    (light = strongest * (1 - exp(-sum * exposure)))"""
+    prop, peak = prop_types.index("frostprop"), prop_types.index("frostpeak")
+    chalet = prop_types.index("chalet")
+    spots = [(p[1], p[2], LANTERN_TINT, LANTERN_POWER,
+              LANTERN_SPREAD * p[3] / LANTERN_SCALE)
+             for p in props if p[0] == prop and len(p) > 5 and p[5] == LANTERN]
+    station = [p for p in props if p[0] == peak and len(p) > 5 and p[5] == STATION]
+    spots += [(p[1], p[2], WINDOW_TINT, WINDOW_POWER, WINDOW_SPREAD * p[3] / 100)
+              for p in station]
+    spots += [(p[1], p[2], WINDOW_TINT, WINDOW_POWER * 0.7, WINDOW_SPREAD * p[3] / 140)
+              for p in props if p[0] == chalet and any(
+                  math.hypot(p[1] - s[1], p[2] - s[2]) < LODGE_REACH for s in station)]
+    return splash_light(spots, cell, exposure, strongest, STATION_PAD)

@@ -45,6 +45,8 @@ import math
 
 import numpy as np
 
+from neon_rooftop import splash_light
+
 #: The harbour's reach round the site (px): nothing changed beyond it
 REACH = 900
 #: px south of the site: the shore traced from, to; the samples' step; the smoothing's
@@ -445,3 +447,25 @@ def dress_harbour(fin, props, prop_types, cell, site, trails, footprint, footpri
         None if ship is None else (int(ship[0]), int(ship[1])), len(props) - len(kept),
         ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     return kept + out
+
+
+#: The floodlight masts lighting the quay and the yard's lanes at night (the island's
+#: glow map, a box of its own round them all): per mast, a pool of sodium light at its
+#: foot: its color (sRGB), strength (before the exposure), spread (cells, at
+#: LIGHT_SCALE); the box's margin round the pools (cells)
+MAST_TINT = (255, 196, 110)
+MAST_POWER = 1.0
+MAST_SPREAD = 3.2
+MAST_PAD = 7
+
+
+def mast_light(props, prop_types, cell, exposure, strongest):
+    """The light the harbour's floodlight masts cast round them (linear RGB, a pixel
+    per cell, as island1_map.py's glow maps) and its box (cells: x, y, width, height);
+    (None, None) without a mast. `exposure`, `strongest`: the glow maps' (light =
+    strongest * (1 - exp(-sum * exposure)))"""
+    kind = prop_types.index("portprop")
+    return splash_light(
+        [(p[1], p[2], MAST_TINT, MAST_POWER, MAST_SPREAD * p[3] / LIGHT_SCALE)
+         for p in props if p[0] == kind and len(p) > 5 and p[5] == LIGHT],
+        cell, exposure, strongest, MAST_PAD)
