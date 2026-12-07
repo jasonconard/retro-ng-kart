@@ -2093,7 +2093,9 @@ def export(data, out_dir):
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": [resample_px(r) for r in data["roads"]] + circuit_roads + trails,
         # The circuits' own ground (their maps, turned)
-        "decals": [decal_image(c, out_dir) for c in CIRCUITS] + farm_decals(fin, out_dir),
+        # (the island's roads crossing a track's square drawn through its ground)
+        "decals": [decal_image(c, out_dir, [(resample_px(r), 26) for r in data["roads"]])
+                   for c in CIRCUITS] + farm_decals(fin, out_dir),
         # The glowing mushrooms' and crystals' light (a pixel per cell over each box,
         # stacked in one image: glow_atlas)
         **({"glow": {"image": "glow.png", "boxes": fin["glow_boxes"]}}

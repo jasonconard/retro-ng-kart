@@ -1019,6 +1019,31 @@ engine paints it over the ground, the road ribbons and the far island in its squ
 into the ground's shader, each a square test and a texture read inside it), fading over
 `fade` px at its sides.
 
+A track's decal (not an arena's) is left out over the island's roads crossing its
+square (`decal_image(spec, out_dir, roads)`, `roads`: the island's road polylines px
+with their half, 26; transparent within the half, fading over `DECAL_ROAD_FADE` 4 px,
+never on the circuit's own road, its grounds' white): the island's ribbon is seen up to
+the track's curbs, joining it there (Jungle Volcanique: road 7 from x 23 760 to the
+track, near (24 000, 8 830)). The circuit's props within `ISLAND_ROAD_CLEAR` 36 px of
+those roads (the island's road distance, before the track's), off its road, are
+dropped (`_on_island_road`: 10 in the jungle).
+
+### Road junctions (engine)
+
+Nothing in the data: `hub-junctions.ts` (`RoadJunctions`, built by chunks.ts from the
+roads' 12 px samples, the trails left out) finds where the roads meet: each run of
+samples of two roads whose centrelines come within the narrower half (`MEET`), at
+least 20° apart (`MIN_ANGLE`: side by side, a merge, gets none), its closest point; and
+each road's end within the two halves of another road (a road stopping short of the
+other's centreline). Each gets a disc of radius `1.5 x half / sin(angle)` (at most 2.2
+halves; an end: at least half the gap plus a half), the overlapping ones merged (15 on
+island 1). chunks.ts draws a disc of the road's colour (2 rings of 20 segments, no
+rim) in the ribbons' mesh of the chunk holding its centre, `JUNCTION_LIFT` 0.5 px above
+the ribbons, at its centre's height or the ground's if higher; none touching water,
+lava or a bridge. A ribbon's rim vertex lying on another road (within its half less 2
+px: `covered`) takes the core's colour, so the roads joined read as one surface (not on
+the bridges nor the trails).
+
 - Jungle Volcanique: x0 23760, y0 8704, 1 turn, road half 52 px.
 - Cratère (`crater-arena`, an arena: `arena: True`): x0 14960, y0 14272, 3 turns,
   biome desert; start (15575, 14751) px on the east of its floor. No track of its own

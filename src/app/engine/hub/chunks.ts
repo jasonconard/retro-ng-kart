@@ -11,6 +11,7 @@ import {
 } from "three";
 import { hubMix, setHubGroundBiomes, withHubGround } from "./hub-ground";
 import { GLOW, litByHub } from "./hub-light";
+import { RoadJunctions } from "./hub-junctions";
 import {
   CutAt,
   ShoreVertex,
@@ -59,6 +60,12 @@ const ROAD_LIFT = 1.2;
 const TRAIL_EDGE = 3;
 const TRAIL_LIFT = 0.9;
 const TRAIL_COLOR: Rgb = [150, 112, 74];
+/**
+ * A junction's disc (hub-junctions.ts): this much above the ribbons (px), its rings'
+ * segments
+ */
+const JUNCTION_LIFT = 0.5;
+const JUNCTION_SEGMENTS = 20;
 /** The roads' points every this many map px */
 const ROAD_SAMPLE = 12;
 /** A river's or lake's points: their distance to the shore is searched this far (cells) */
@@ -130,6 +137,8 @@ export class Chunks {
   private readonly ice: Rgb;
   private readonly snowBiome: number;
   private readonly roadSamples: RoadSamples[];
+  /** Where the roads meet: their rims left out on each other, a disc at each */
+  private readonly junctions: RoadJunctions;
   private readonly ribbonMaterial = litByHub(
     new MeshBasicMaterial({
       vertexColors: true,
@@ -180,6 +189,7 @@ export class Chunks {
         info.roadStyles?.[k] === "trail"
       )
     );
+    this.junctions = new RoadJunctions(this.roadSamples);
     setHubGroundBiomes(info.biomes);
   }
 
@@ -518,7 +528,7 @@ export class Chunks {
       this.trail[1] * 0.75,
       this.trail[2] * 0.75,
     ];
-    for (const road of this.roadSamples) {
+    this.roadSamples.forEach((road, r) => {
       const rim = road.trail ? TRAIL_EDGE : ROAD_EDGE;
       const lift = road.trail ? TRAIL_LIFT : ROAD_LIFT;
       const offsets = [
@@ -533,11 +543,13 @@ export class Chunks {
         road.maxY < y0 - margin ||
         road.minY > y0 + size + margin
       ) {
-        continue;
+        return;
       }
       const n = road.x.length;
       let previous: number[] | null = null;
       let previousBridge = false;
+      // (each point across: on another road, its rim left out)
+      let previousOn: boolean[] = [];
       for (let k = 0; k < n; k++) {
         const cx = road.x[k];
         const cy = road.y[k];
@@ -554,14 +566,17 @@ export class Chunks {
         const nx = -road.dy[k];
         const ny = road.dx[k];
         const row: number[] = [];
+        const attr = island.attrAt(cx, cy);
+        const bridge = (attr & ATTR_BRIDGE) !== 0;
+        const on: boolean[] = [];
         for (const offset of offsets) {
           const px = cx + nx * offset;
           const py = cy + ny * offset;
           const z = Math.max(center, height(px, py, center)) + lift;
           row.push(px - x0, -(py - y0), z);
+          // (the bridges and the trails keep their rims)
+          on.push(!bridge && !road.trail && this.junctions.covered(px, py, r));
         }
-        const attr = island.attrAt(cx, cy);
-        const bridge = (attr & ATTR_BRIDGE) !== 0;
         if (previous) {
           let core = bridge || previousBridge ? this.bridge : this.road;
           let side = edge;
@@ -570,10 +585,22 @@ export class Chunks {
             side = trailEdge;
           }
           for (let strip = 0; strip < 3; strip++) {
-            const rgb = strip === 1 ? core : side;
             const a = strip * 3;
             const b = a + 3;
-            this.quad(positions, colors, previous, row, a, b, rgb);
+            const tint = (onRoad: boolean | undefined) =>
+              strip === 1 || onRoad ? core : side;
+            this.quad(
+              positions,
+              colors,
+              previous,
+              row,
+              a,
+              b,
+              tint(previousOn[strip]),
+              tint(previousOn[strip + 1]),
+              tint(on[strip]),
+              tint(on[strip + 1])
+            );
             for (let v = 0; v < 6; v++) {
               this.vertexBiomes.push(attr & ATTR_BIOME);
             }
@@ -581,8 +608,10 @@ export class Chunks {
         }
         previous = row;
         previousBridge = bridge;
+        previousOn = on;
       }
-    }
+    });
+    this.junctionDiscs(x0, y0, size, height, positions, colors);
     if (positions.length === 0) {
       return null;
     }
@@ -597,7 +626,10 @@ export class Chunks {
     return new Mesh(geometry, this.ribbonMaterial);
   }
 
-  /** A strip of a ribbon between two rows of points (indices into the rows) */
+  /**
+   * A strip of a ribbon between two rows of points (indices into the rows), the
+   * colour of each corner
+   */
   private quad(
     positions: number[],
     colors: number[],
@@ -605,7 +637,10 @@ export class Chunks {
     to: number[],
     a: number,
     b: number,
-    rgb: Rgb
+    c00: Rgb,
+    c01: Rgb,
+    c10: Rgb,
+    c11: Rgb
   ) {
     const p00 = [from[a], from[a + 1], from[a + 2]];
     const p01 = [from[b], from[b + 1], from[b + 2]];
@@ -613,8 +648,72 @@ export class Chunks {
     const p11 = [to[b], to[b + 1], to[b + 2]];
     // (the colors as they are: the hub's light shades them)
     positions.push(...p00, ...p10, ...p11, ...p00, ...p11, ...p01);
-    for (let v = 0; v < 6; v++) {
+    for (const rgb of [c00, c10, c11, c00, c11, c01]) {
       colors.push(rgb[0], rgb[1], rgb[2]);
+    }
+  }
+
+  /**
+   * The junctions centred in a chunk (its corner and size in map px): a disc of the
+   * road's colour each, no rim, just above the ribbons, its rings at its centre's
+   * height or the ground's if higher (one height for the roads meeting there); none
+   * touching the water, the lava or a bridge (the bridges stay as they are)
+   */
+  private junctionDiscs(
+    x0: number,
+    y0: number,
+    size: number,
+    height: (x: number, y: number, fallback: number) => number,
+    positions: number[],
+    colors: number[]
+  ) {
+    const island = this.island;
+    const rgb = this.road;
+    for (const junction of this.junctions.within(x0, y0, size)) {
+      const ring = (radius: number, s: number): [number, number] => {
+        const angle = (2 * Math.PI * s) / JUNCTION_SEGMENTS;
+        return [
+          junction.x + Math.cos(angle) * radius,
+          junction.y + Math.sin(angle) * radius,
+        ];
+      };
+      const points: [number, number][] = [[junction.x, junction.y]];
+      for (const radius of [junction.r * 0.55, junction.r]) {
+        for (let s = 0; s < JUNCTION_SEGMENTS; s++) {
+          points.push(ring(radius, s));
+        }
+      }
+      if (
+        points.some(
+          ([px, py]) =>
+            (island.attrAt(px, py) & (ATTR_WATER | ATTR_LAVA | ATTR_BRIDGE)) !==
+            0
+        )
+      ) {
+        continue;
+      }
+      const base = height(junction.x, junction.y, 0);
+      const xyz = points.map(([px, py]) => [
+        px - x0,
+        -(py - y0),
+        Math.max(base, height(px, py, base)) + ROAD_LIFT + JUNCTION_LIFT,
+      ]);
+      const biome = island.attrAt(junction.x, junction.y) & ATTR_BIOME;
+      const triangle = (a: number, b: number, c: number) => {
+        positions.push(...xyz[a], ...xyz[b], ...xyz[c]);
+        for (let v = 0; v < 3; v++) {
+          colors.push(rgb[0], rgb[1], rgb[2]);
+          this.vertexBiomes.push(biome);
+        }
+      };
+      for (let s = 0; s < JUNCTION_SEGMENTS; s++) {
+        const t = (s + 1) % JUNCTION_SEGMENTS;
+        const inner = 1;
+        const outer = 1 + JUNCTION_SEGMENTS;
+        triangle(0, inner + s, inner + t);
+        triangle(inner + s, outer + s, outer + t);
+        triangle(inner + s, outer + t, inner + t);
+      }
     }
   }
 
