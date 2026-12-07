@@ -5,8 +5,8 @@
 .race-actions {
   position: absolute;
   z-index: 15;
-  bottom: 10px;
-  left: 10px;
+  bottom: max(10px, var(--safe-bottom));
+  left: max(10px, var(--safe-left));
   display: flex;
   gap: 10px;
 
@@ -17,8 +17,8 @@
 
 // A touch screen: up in the top right corner, away from the stick (the safe areas)
 :host(.touch) .race-actions {
-  top: max(8px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
+  top: max(8px, var(--safe-top));
+  right: max(12px, var(--safe-right));
   bottom: auto;
   left: auto;
 

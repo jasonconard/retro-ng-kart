@@ -18,9 +18,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(16px, env(safe-area-inset-top))
-    max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
-    max(16px, env(safe-area-inset-left));
+  padding: calc(var(--safe-top) + 16px)
+    max(16px, var(--safe-right)) max(16px, var(--safe-bottom))
+    max(16px, var(--safe-left));
   animation: pause-in 0.18s ease-out;
 }
 
@@ -946,8 +946,8 @@ button {
 
 @media #{$landscape} {
   .pause {
-    padding: 10px max(12px, env(safe-area-inset-right)) 10px
-      max(12px, env(safe-area-inset-left));
+    padding: calc(var(--safe-top) + 10px) max(12px, var(--safe-right))
+      max(10px, var(--safe-bottom)) max(12px, var(--safe-left));
   }
 
   .main {

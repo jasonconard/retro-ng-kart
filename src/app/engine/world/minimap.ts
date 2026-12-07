@@ -71,8 +71,9 @@ export class Minimap {
         : {
             width: `${this.size}px`,
             height: `${this.size}px`,
-            left: "16px",
-            bottom: "64px",
+            // (the notch, the home bar: the safe areas)
+            left: "max(16px, var(--safe-left))",
+            bottom: "max(64px, calc(var(--safe-bottom) + 48px))",
           }),
     });
     this.canvas.className = touch ? "hud-minimap touch" : "hud-minimap";

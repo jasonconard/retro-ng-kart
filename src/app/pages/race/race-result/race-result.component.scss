@@ -5,6 +5,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  // (the status bar, the notch, the home bar)
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: rgba(0, 0, 0, 0.5);
 }
 

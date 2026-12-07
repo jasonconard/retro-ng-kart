@@ -48,7 +48,7 @@ import { CarnetPictoComponent } from "./carnet-picto.component";
     :host {
       position: absolute;
       z-index: 26;
-      top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+      top: calc(var(--safe-top) + 68px);
       left: 50%;
       width: min(380px, calc(100% - 2 * 120px));
       transform: translateX(-50%);
@@ -138,7 +138,7 @@ import { CarnetPictoComponent } from "./carnet-picto.component";
     }
     @media (max-height: 520px) {
       :host {
-        top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+        top: calc(var(--safe-top) + 52px);
       }
       b {
         font-size: 14px;

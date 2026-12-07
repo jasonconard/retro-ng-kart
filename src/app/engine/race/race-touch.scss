@@ -5,10 +5,10 @@
 // standings beside it, the lap times on the other side, the speedometer in the middle
 // at the bottom. A phone (short): smaller. The notch, the home bar: the safe areas.
 // (a computer: race.component.scss only)
-$top: max(8px, env(safe-area-inset-top));
-$left: max(12px, env(safe-area-inset-left));
-$right: max(12px, env(safe-area-inset-right));
-$bottom: max(8px, env(safe-area-inset-bottom));
+$top: max(8px, var(--safe-top));
+$left: max(12px, var(--safe-left));
+$right: max(12px, var(--safe-right));
+$bottom: max(8px, var(--safe-bottom));
 // Under the top row
 $under: calc(#{$top} + var(--row) + 8px);
 // Room for the page's quit button (top right, 44 px high)
@@ -140,12 +140,12 @@ $quit: 128px;
   }
 
   .game-screen .touch-buttons {
-    right: max(16px, env(safe-area-inset-right));
-    bottom: max(16px, env(safe-area-inset-bottom));
+    right: max(16px, var(--safe-right));
+    bottom: max(16px, var(--safe-bottom));
 
     &.left {
       right: auto;
-      left: max(16px, env(safe-area-inset-left));
+      left: max(16px, var(--safe-left));
     }
   }
 }
