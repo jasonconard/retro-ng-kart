@@ -530,6 +530,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   culvert: [14, 1.8],
   // (Neon Harbour's security fence round its circuit: its sections, thin along x)
   harbourfence: [8, 1],
+  // (Toit Néon's façades round its raised deck, its pieces on the deck: their
+  // variants' own, SOLID_VARIANTS, a section of façade here)
+  roofshell: [[0, 6.5, 32 / 3, 6.5]],
+  roofgear: [10, 12.7],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -667,6 +671,25 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     8: 0.7,
     16: 8.5,
     32: [1.3, 1.3],
+  },
+  // (Toit Néon's façades: a section's wall out from the deck's edge (+y), a corner's
+  // pillar (+x, +y): the kart stopped at the deck's edge, and at their foot; its
+  // stairwell, its water tower's four legs (the kart drives under its tank), its
+  // radio masts' base)
+  roofshell: {
+    1: [[0, 6.5, 32 / 3, 6.5]],
+    2: [[0, 6.5, 32 / 3, 6.5]],
+    4: [[6.5, 6.5, 6.5, 6.5]],
+  },
+  roofgear: {
+    1: [10, 12.7],
+    2: [
+      [-4.5, -4.5, 0.5, 0.5],
+      [4.5, -4.5, 0.5, 0.5],
+      [4.5, 4.5, 0.5, 0.5],
+      [-4.5, 4.5, 0.5, 0.5],
+    ],
+    4: 2.6,
   },
 };
 /**

@@ -1643,7 +1643,7 @@ site seen in the game from its road (the arch, the dressing).
 | city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads; its park, pond and course brought into the city's lots and streets round the arch (`city_park.py`) | OK (not laid at its size: its streets and buildings are the city's; its park and pond, its pink-and-white curbs, turn arrows, pink barriers and start line in the city) |
 | harbour (Neon Harbour) | outdoor | yes | laid (`circuits.py`, `unlit`, `sea`: its water at the sea's level joining the island's, its bridge a deck over the channel, `deck`) on the west coast north of the bay, across the river's mouth from its port (`neon_harbour.py`, still at the road's end, unchanged); spur road from the road north of the river's bridge; laid late, its road after it | OK (arch on its start line) |
 | urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
-| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | laid (`circuits.py`, `roof`: its deck and relief raised 40 px on its building, its walls a drop) on the hillside east of its neon block (`neon_rooftop.py`, still round its former arch on the road), a ramp up the spur road from there; laid late (`LATE_CIRCUITS`, `LATE_ROADS`) | OK (arch on its start, on the deck) |
+| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | laid (`circuits.py`, `roof`: its deck and relief raised 40 px on its building, its walls a sheer drop behind its façades, `roofshell`; its stairwell, water tower and radio masts, `roofgear`) on the hillside east of its neon block (`neon_rooftop.py`, still round its former arch on the road), a ramp up the spur road from there; laid late (`LATE_CIRCUITS`, `LATE_ROADS`) | OK (arch on its start, on the deck) |
 | tina (Circuit Tina) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its former site (the crossroads, its flags and billboards kept), spur road from the village road; its grandstand, tower and pits along the start straight (`tina_ring.py`, the practice ring removed) | OK (arch on its start line) |
 | gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) and its French garden (`gala_gardens.py`: parterres, pools, fountain, statues, yews, lanterns) | OK |
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
@@ -2458,11 +2458,21 @@ the bridges nor the trails).
   `roof`: the deck (its map's 640 px square and its parapet, `edge` 328 px from its
   middle) at the ring's median (base 55 px) + `height` 40 + its relief (the upper
   deck +18, the helipad +10, the kickers, ramps between: the deck 95..113 px), its
-  walls falling to the ground over `fall` 24 px (26 px high at least, ~60 on the city
-  side: the kart drives off and falls); nothing changed in the square beyond the
-  walls (ground, biome, flags, props: the city's lots near its south-west corner);
-  the deck's biome `rock` (the city's sites are signed apart, signposts.py), its walls
-  and the ramp's sides `city` grey; no gate cut. The spur road (appended to ROADS
+  walls falling to the ground over `fall` 8 px (a sheer drop: from the deck's last
+  ring of points, 320 px from its middle, straight to the ground's at 336; 26 px high
+  at least, ~60 on the city side) behind its building's façades (`ROOF_SHELL`,
+  `_shell`: `roofshell` sections 32 px long on that ring, at the deck's height,
+  turned outward, 19.5 px deep over the slope, their face carried 84 px down under the
+  ground; a pillar on each corner; their two patterns of lit windows drawn by
+  position, `local_random`, SEED + 2062, passed by `stamp_circuits(seed=)`; none
+  across the ramp: its road's half width either side of it); the kart is stopped at
+  the deck's edge and at their foot (SOLID_VARIANTS); nothing changed in the square
+  beyond the façades (ground, biome, flags, props: the city's lots near its
+  south-west corner; the island's props under the façades removed, the square's mask
+  out to them); the deck's biome `rock` (the city's sites are signed apart,
+  signposts.py), its walls and the ramp's sides `city` grey; no gate cut. The arch's
+  passage leaves the façades (`arches.py` FLOOR_OK `roofshell` 1, 2, 4: the deck's
+  edge, 41 px west of the arch). The spur road (appended to ROADS
   after SITES_ON_ROAD, a late road: 393 px) from the former arch east to the start
   (4 777, 10 400); its last `ramp` 340 px raised along it (`_ramp`: a straight slope
   from the ground at its foot, 33 px, to the deck, 95 px: 18 %, 34 px half wide, its
@@ -2470,17 +2480,37 @@ the bridges nor the trails).
   pools, neon): `rooftop_arena_map.baked_light` paints it again from its seed, the
   decal divides it out by colour and draws the albedo at `night` 0.9; `night_light`
   (the lamps and neon alone) is the deck's glow at night (`night_glow`, a 16th light,
-  `check_island.py`). Props (59, on the deck only): its cars as `roofprop` 2/4 (warm
-  paints pink), barriers 8, AC units 16, lamp posts 32 at the map's size
-  (VARIANT_SCALES), crates and barrels; its stairwell, water tower, antennas, vents,
-  cones, walls and outer towers left out. Laid late (the city's buildings are placed
+  `check_island.py`). Props (63 on the deck, its circuit's own): its cars as
+  `roofprop` 2/4 (warm paints pink), barriers 8, AC units 16, lamp posts 32 at the
+  map's size (VARIANT_SCALES), crates and barrels; its stairwell (`roofgear` 1, its
+  door the map's front: FACING_TYPES), water tower (2) and the two radio masts on its
+  deck (4); the masts off its deck, its vents, cones, walls and outer towers left
+  out. With them its building: 77 façade sections and 4 corner pillars (3 sections cut
+  by the ramp). Laid late (the city's buildings are placed
   over the whole city). Compared with an export before (props per type and place,
   heights, attributes, biomes): outside the deck, its walls, the ramp and the block's
   dressing nothing changed but one signpost's arrow (4 565, 6 287: its distance) and a
   tree at the walls' foot turned plain oak (woodland's draw); a signpost at the
   spur's junction. In the game: up the ramp from the road, through the arch on the
   deck (Entrée: the battle starts), the walls' drop; at night the deck lit purple, its
-  lamp posts', cars' and barriers' neon.
+  lamp posts', cars' and barriers' neon. The façades (compared with an export before):
+  heights changed within 336 px of the middle only (the walls' second ring of points
+  back to the ground), biomes within 352, the flags nowhere; 81 `roofshell` and 4
+  `roofgear` added, 3 flowers and a bush back on the ground the old walls covered, one
+  woodland variant at the façades' foot (5 423, 10 242) drawn a plain birch; nothing
+  else. A cut through the deck shows the façades' faces upright over the whole drop.
+- `roofshell` (PARTS bits, SOLID_VARIANTS; hub-props.ts `roofShellParts`, its top at
+  the prop's ground, the deck's edge, its front +y outward): 1 and 2 a section (half
+  10.7 × 13 from the edge: its wall from the edge down to -56, a kerb with hazard
+  paint, a pink neon band under the edge, six floors of concrete bands over dark open
+  levels, a few bays lit warm, cyan or pink: two patterns), 4 a corner pillar (13 × 13,
+  the floors on both faces, a cyan neon strip down its edge). Two types, not one: the
+  81 façades draw only their own light parts, not the deck's pieces.
+  `roofgear` (`roofGearParts`): 1 the stairwell (half 9.3 × 12, 15 high: its door
+  under a cyan light at +y, its sides' windows lit, a green EXIT sign on its roof), 2
+  a water tower on four legs (`roofWaterTower`, a cyan neon ring; its solid its legs
+  only: the kart drives under its tank), 4 a radio mast (~34 high: three braced legs,
+  red lights, a dish; a base 2.6 round).
 - Neon Harbour (`harbour`, hand drawn by tools/harbour_map.py: `unlit`, its
   centerline that script's `centerline`, densified): x0 1344, y0 8192, 1 turn, biome
   city, `bare`, road half 52. On the west coast just north of the bay, across the
