@@ -2,7 +2,7 @@ import { disposeHubDecals, setHubDecals } from "./hub-decals";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { HubGrass } from "./hub-grass";
-import { HubWind } from "./hub-wind";
+import { advanceHubTime, HubWind } from "./hub-wind";
 import { Injectable, inject, signal } from "@angular/core";
 import {
   Color,
@@ -1013,6 +1013,7 @@ export class HubService {
       bloodMoon: local.bloodMoon,
     });
     this.wind.update(dt, local.wind, this.clock.total());
+    advanceHubTime(dt);
     this.particles.update(
       dt,
       local,

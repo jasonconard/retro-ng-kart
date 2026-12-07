@@ -32,6 +32,12 @@ const COLORS: Record<IslandSite["kind"], string> = {
 /** The column of light: its radius, its height (px) */
 const BEAM_RADIUS = 16;
 const BEAM_HEIGHT = 1600;
+/**
+ * A column is not drawn with the camera this close to its foot (map px): seen from
+ * inside, its additive pink or blue would tint the whole view (the start line of a
+ * race entered by its road: the circuit's track looked salmon pink)
+ */
+const BEAM_CLEAR = BEAM_RADIUS * 3;
 /** The arch: its pillars this far from the road's middle, its height (px) */
 const ARCH_HALF = 44;
 /** The island's roads' half width (chunks.ts) */
@@ -442,10 +448,12 @@ export class HubMarkers {
         (0.3 + 0.35 * night) * (0.8 + 0.2 * Math.sin(this.time * 3));
     }
     for (const marker of this.markers) {
-      const near =
-        Math.hypot(marker.site.x - cameraX, marker.site.y + cameraY) <
-        nearRange;
-      marker.near.visible = near;
+      const distance = Math.hypot(
+        marker.site.x - cameraX,
+        marker.site.y + cameraY
+      );
+      const near = distance < nearRange;
+      marker.near.visible = near && distance > BEAM_CLEAR;
       marker.far.visible = !near;
     }
   }

@@ -14,7 +14,9 @@ them on the lines between the lots; lay_city_streets makes them streets:
 - the street furniture on the sidewalks, never on the carriageway: benches facing the
   street, bins, fire hydrants, trees in planters (`streetprop`: one model, its variant
   the prop's 6th number, a bit each: STREET_PROPS; the tree an existing birch), traffic
-  lights on two corners of the zebra crossings of 4 streets (`trafficlight`), bus
+  lights on two corners of the zebra crossings of 4 streets on the main avenues (one
+  north-south street in TRAFFIC_AVENUE: `trafficlight`, their heads turning red and
+  green in the shader), bus
   shelters on the streets and along the island's roads, newsstand kiosks in the parks
   (`busstop`: its variants BUS_STOP, KIOSK). All thin solids (island.ts's SOLID_PROPS).
 
@@ -86,6 +88,9 @@ SHELTER_SHARE = 0.02  # the streets' stretches given a shelter
 ROAD_STOP_STEP = 560  # px along the island's roads in the city between two shelters
 KIOSK_SHARE = 0.35  # the parks given a kiosk
 TRAFFIC_R = 3
+#: The main avenues: one north-south street in this many (its crossings of 4 streets
+#: with a zebra crossing given traffic lights, ~1 crossing in 3)
+TRAFFIC_AVENUE = 3
 #: The decal: its texel (px), its image's side at most (texels), its fade, the margin
 STREET_TEXEL = 4
 DECAL_TEXELS = 2048
@@ -255,12 +260,16 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
                         tree, (s0, s1) = PLANTER_TREE
                         put(tree, x, y, int(rng.uniform(s0, s1)), int(rng.integers(360)))
 
-    # --- The traffic lights: two corners of each zebra crossing of 4 streets
+    # --- The traffic lights: two corners of each zebra crossing of 4 streets on a main
+    # avenue (the coin tossed for every crossing all the same: the random numbers after
+    # it unchanged)
     for k, m in sorted(zebras):
         if sum(arms(k, m)) < 4:
             continue
         cx, cy = (k + k0) * lot, (m + m0) * lot
         flip = rng.uniform() < 0.5
+        if (k + k0) % TRAFFIC_AVENUE:
+            continue
         for sx, sy in (((1, -1), (-1, 1)) if flip else ((1, 1), (-1, -1))):
             x, y = cx + sx * FURNITURE, cy + sy * FURNITURE
             if not free(x, y, TRAFFIC_R):

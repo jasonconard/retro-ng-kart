@@ -171,7 +171,10 @@ wherever one of the two lots beside is built or a park:
   there: `streetprop` (the 6th number a bit per model: bench 1 facing the street,
   bin 2, fire hydrant 4, planter 8 with a small birch in it) on FURNISHED of the
   sidewalks' stretches; `trafficlight` on two opposite corners of the zebra crossings
-  of 4 streets (its red head facing +y, its green one +x, lit at night); `busstop`
+  of 4 streets on the main avenues (one north-south street in TRAFFIC_AVENUE: ~1
+  crossing in 3, 177 lights on island 1), its heads facing +y and +x in opposition,
+  red then green every 6 s (`signalMaterial` in `hub-props.ts`, on the hub's own clock
+  `HUB_TIME` in `hub-wind.ts`, advanced by the hub's service; lit at night); `busstop`
   (1: a bus shelter, its lit poster; 2: a newsstand kiosk) on SHELTER_SHARE of the
   stretches, every ~ROAD_STOP_STEP px along the island's roads, and in KIOSK_SHARE of
   the parks.
@@ -505,13 +508,15 @@ slope. Walls keep off the water, lava, bridges, circuits, race sites (320 px), t
 junctions (another road nearest the edge) and the solid props already placed. Each
 section is stretched along the road (its scale: the edge's own length in bends).
 
-Avalanche galleries (`gallery`, 36 px segments, centred on the road): at most 3, on
+Avalanche galleries (`gallery`, 36 px segments, centred on the road, one every
+GALLERY_STEP = 12 px: overlapping, since a prop cannot lean with the road, so the
+roof's steps on a slope stay a third as high): at most 3, on
 the most exposed 180 px stretches in the snow or rock above 380 px (the ground rising
 on one side, falling away on the other), 290 px apart at least; the pillars (model +x)
 on the downhill side, the back wall against the slope, the roof 29 px up (the kart
 drives under it). Both walls are solid (`SOLID_PROPS`: two thin footprints at ±22.2
 model units); no wall section under a gallery. Island 1: 65 wall sections, 3
-galleries (15 segments) on the road up to Frost Peak, around (17786, 5193),
+galleries (39 segments) on the road up to Frost Peak, around (17786, 5193),
 (18700, 5463) and (18960, 5614).
 
 ## Trails (`trails.py`)
@@ -591,7 +596,8 @@ into the ground's shader, each a square test and a texture read inside it), fadi
   walls to the mountain road's end (0.665, 0.277: the old site, now `ICE_JUNCTION`, so
   that road's waypoints don't change). `rim` 380 px, `apron` 360 px. Its props: pines
   as `snowpine`, snowy boulders and ice blocks as `boulder` (pale: hue 1 for all of
-  them, `tint_all`), crystals as `spire`, the chalet as `cottage`, banners as torches,
+  them, `tint_all`), crystals as `spire` (ice blue: hue 2, PROP_TINTS), the chalet as
+  `cottage`, banners as torches,
   the boards as `fence` sections (`FENCE_TYPES`), and two new hub types, `igloo` and
   `snowman`, built in hub-props.ts from the arena's own builders (world/props/ice.ts,
   their rotation turned by `FACING_TYPES`); its walls, string lights and goals are left
