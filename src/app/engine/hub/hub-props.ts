@@ -1797,7 +1797,8 @@ function watchtower(b: LowPolyBuilder) {
  * straw, arms and a forward peg, a straw head), a shuriken target (2: a straw disc
  * painted in rings on its A frame, facing +y, shuriken stuck in it), the koi pond's red
  * arched footbridge (4: Dojo Sakura's own bridge, 64 long along y, its rails over the
- * water)
+ * water; the kart rolls on it: its deck's crown at z 0, the island's height there, its
+ * ends 8 lower, ninja_village.py laying the floor along the arch)
  */
 function ninjaPropParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
@@ -1854,6 +1855,7 @@ function ninjaPropParts(b: LowPolyBuilder, part: PropPart) {
   });
   part(4, 1, 0, () => {
     const n = 16;
+    const from = b.vertexCount;
     const points: [number, number][] = [];
     const tops: number[] = [];
     for (let k = 0; k <= n; k++) {
@@ -1870,6 +1872,8 @@ function ninjaPropParts(b: LowPolyBuilder, part: PropPart) {
       water: -4,
       rails: 24,
     } as Parameters<PropBuilder>[4]);
+    // (its crown at z 0: the deck drawn 0.25 over its tops)
+    b.lift(from, -9.75);
   });
 }
 

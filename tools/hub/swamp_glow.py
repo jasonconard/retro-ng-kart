@@ -12,8 +12,13 @@ mysterious, beautiful at night, without a new biome:
 - will-o'-the-wisps (`wisps`: 3 to 5 glowing balls drifting over the water, moved in
   their vertex shader as the wildlife, hub-props.ts FAUNA; only at night), a soft glow
   under them on the glow map;
-- boardwalks of planks on piles (the coast's `pier` segments) across the narrow
-  ponds, from bank to bank; a swamp cabin on stilts (`fishhut`) at the end of a few.
+- boardwalks across the narrow ponds, from bank to bank, the kart rolls on: the
+  forest trails' wooden bridges (`bridgewood` spans: planks on posts, a handrail on
+  each side, stretched to fit), their floor at the banks' height (eased from one bank
+  to the other); the pond's points under them are a bridge's deck (bridges.py
+  lay_walkway: both the water and the bridge bits, the floor's height), the plants
+  kept off them and off their ends; a swamp cabin on stilts (`fishhut`) beside the far
+  end of a few (its door toward the water, the way off the boardwalk left open).
 
 The ponds are the swamp's (island1_map.py `ponds`): no river, no lake, no sea; the
 banks' heights are not changed. island1_map.py's place_props calls place_swamp_glow
@@ -26,6 +31,7 @@ import math
 import numpy as np
 from scipy import ndimage
 
+from bridges import BRIDGE_TYPES, lay_walkway, walkway_strip
 from desert_biomes import smooth_noise, smoothstep
 
 #: The trees: (grid spacing px, keep near a pond, keep far from one, (min, max scale));
@@ -55,8 +61,15 @@ WISP_LIGHT = (0.35, 3.0)
 BOARDWALKS = 16
 BOARDWALK_APART = 520
 BOARDWALK_SPAN = (40, 210)
-#: A pier segment's length (model units, as coast_sites.PIER_SEGMENT)
-PIER_SEGMENT = 20
+#: The boardwalk's spans: their type (bridges.py), stretched at most this much; its
+#: deck this far (px, at scale 100) on each side of its middle (beyond the handrails:
+#: the kart never reaches the water), the plants kept this far off its ends (px)
+WALK_TYPE = "bridgewood"
+WALK_STRETCH = (0.85, 1.15)
+WALK_HALF = 34
+WALK_CLEAR = 24
+#: The floor at least this high above the pond (px)
+WALK_CLEARANCE = 2
 #: The cabins at a boardwalk's end: at most this many, this far apart (px), the
 #: ground's range under them (px)
 CABINS = 5
@@ -76,12 +89,13 @@ def facing(dx, dy):
 
 
 def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_clear,
-                     footprint, scale_k, glow_tints, seed):
+                     footprint, scale_k, glow_tints, a_bits, seed):
     """[type, x, y, scale, rot(, hue)] for the swamp's trees, glowing reeds and
     mushrooms, wisps, boardwalks and cabins (their cells marked in `taken`), the light
     they cast (linear RGB, a pixel per cell) and its box (cells: x, y, width, height).
     `ponds`: the swamp's pond cells; `footprint(x, y, rot, hx, hy, margin)`: the cells
-    under a footprint"""
+    under a footprint; `a_bits`: the water and bridge bits (the boardwalks' decks: fin's
+    heights, masks and attributes changed)"""
     rng = np.random.default_rng(seed)
     biome = fin["biome"]
     h = fin["h"]
@@ -128,14 +142,22 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         return swamp[j, i] and not blocked[j, i] and not taken[j, i] and \
             far_from_sites(x, y)
 
+    # (the boardwalks' strips and their ends: no plant there, set once they're laid)
+    walk_clear = np.zeros((H, W), bool)
+
     def put(kind, x, y, scale, rot, hue=None, mark=0):
+        """The prop placed (False: on a boardwalk's way, refused; the random numbers
+        drawn all the same: the rest of the swamp unchanged)"""
+        j, i = cell_of(x, y)
+        if walk_clear[j, i] and kind not in (WALK_TYPE, "fishhut"):
+            return False
         p = [prop_types.index(kind), int(x), int(y), int(scale), int(rot) % 360]
         if hue is not None:
             p.append(int(hue))
         out.append(p)
-        j, i = cell_of(x, y)
         taken[max(0, j - mark):j + mark + 1, max(0, i - mark):i + mark + 1] = True
         counts[kind] = counts.get(kind, 0) + 1
+        return True
 
     def shine(x, y, hue_rgb, power, layer=0):
         j, i = cell_of(x, y)
@@ -156,9 +178,10 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
                        rng.uniform(), rng.uniform(), int(rng.integers(360)),
                        rng.uniform(0, 1))
 
-    # --- The boardwalks across the narrow ponds, a cabin at the end of a few
+    # --- The boardwalks across the narrow ponds, a cabin beside the end of a few
     walks = []
     cabins = []
+    lays = []
     banks = np.argwhere(swamp & (d_pond >= 1) & (d_pond <= 2) & ~blocked & ~taken)
     gy, gx = np.gradient(ndimage.gaussian_filter(np.where(np.isfinite(d_pond),
                                                           d_pond, 0), 1.5))
@@ -182,32 +205,55 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
             ex, ey = x + dx * (b + cell), y + dy * (b + cell)
             if not free(ex, ey):
                 continue
-            # (the planks from bank to bank, a little onto the land at each end)
+            # (the floor: from one bank's height to the other's, above the pond)
+            floor = (h[cell_of(x + dx * (a - cell), y + dy * (a - cell))],
+                     h[cell_of(ex, ey)])
+            # (the spans from bank to bank, a little onto the land at each end)
+            wet_a, wet_b = a, b
             a, b = a - 6, b + 6
-            step = PIER_SEGMENT * scale_k
+            step = BRIDGE_TYPES[WALK_TYPE]
             n = max(1, int(round((b - a) / step)))
-            scale = min(125, max(80, (b - a) / n / step * 100))
+            scale = 100 * min(WALK_STRETCH[1], max(WALK_STRETCH[0], (b - a) / n / step))
+            half = WALK_HALF * scale / 100
             rot = facing(dx, dy)
-            # (a cabin on the far bank, its front and ladder toward the water)
+            # (a cabin on the far bank beside the boardwalk's end, its front and ladder
+            # toward the water: the way off the boardwalk open)
             if len(cabins) < CABINS and all(
                     math.hypot(ex - cx, ey - cy) >= CABIN_APART for cx, cy in cabins):
                 hx, hy = (v * scale_k for v in CABIN_FOOT)
-                cx, cy = ex + dx * (hy + 4), ey + dy * (hy + 4)
-                jj, ii = footprint(cx, cy, facing(-dx, -dy), hx, hy, cell * 0.5)
-                if len(jj) and not hard[jj, ii].any() and not taken[jj, ii].any() and \
-                        swamp[jj, ii].all() and far_from_sites(cx, cy) and \
-                        np.ptp(h[jj, ii]) <= CABIN_SLOPE:
-                    taken[jj, ii] = True
-                    put("fishhut", cx, cy, 100, facing(-dx, -dy))
-                    cabins.append((cx, cy))
+                for side in (1, -1):
+                    off = side * (hx + half + 6)
+                    cx, cy = ex + dx * (hy + 4) - dy * off, ey + dy * (hy + 4) + dx * off
+                    jj, ii = footprint(cx, cy, facing(-dx, -dy), hx, hy, cell * 0.5)
+                    if len(jj) and not hard[jj, ii].any() and \
+                            not taken[jj, ii].any() and swamp[jj, ii].all() and \
+                            far_from_sites(cx, cy) and np.ptp(h[jj, ii]) <= CABIN_SLOPE:
+                        taken[jj, ii] = True
+                        put("fishhut", cx, cy, 100, facing(-dx, -dy))
+                        cabins.append((cx, cy))
+                        break
             for s in range(n):
                 t = a + (s + 0.5) * (b - a) / n
-                put("pier", x + dx * t, y + dy * t, scale, rot)
+                put(WALK_TYPE, x + dx * t, y + dy * t, scale, rot)
             for t in np.arange(a, b, cell / 2):
                 jj, ii = cell_of(x + dx * t, y + dy * t)
                 taken[jj, ii] = True
+            lays.append(((x + dx * a, y + dy * a), (dx, dy), b - a, half,
+                         (wet_a - a, wet_b - a), floor))
             walks.append((x + dx * (a + b) / 2, y + dy * (a + b) / 2))
             break
+    # (their decks laid once all are chosen: the crossings read the ponds as they were)
+    decks = 0
+    for (sx, sy), (dx, dy), length, half, (wa, wb), (fa, fb) in lays:
+        strip, along = walkway_strip((H, W), cell, (sx - dx * 2, sy - dy * 2), (dx, dy),
+                                     length + 4, half)
+        level = np.median(h[strip & ponds]) if (strip & ponds).any() else min(fa, fb)
+        t = np.clip((np.nan_to_num(along) - 2 - wa) / max(wb - wa, 1), 0, 1)
+        heights = np.maximum(fa + (fb - fa) * t, level + WALK_CLEARANCE)
+        decks += lay_walkway(fin, a_bits, strip & ponds, heights).sum()
+        ends, _ = walkway_strip((H, W), cell, (sx - dx * WALK_CLEAR, sy - dy * WALK_CLEAR),
+                                (dx, dy), length + 2 * WALK_CLEAR, half)
+        walk_clear |= ends
 
     # --- The swamp trees: thick by the ponds, a few beyond
     spacing, keep_near, keep_far, (s0, s1) = TREES
@@ -221,6 +267,7 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         hue = TREE_HUES[int(patches[j, i] * len(TREE_HUES) + jitter * 0.8) %
                         len(TREE_HUES)]
         put("swamptree", x, y, s0 + (s1 - s0) * u, rot, hue, mark=1)
+        # (kept even when refused: the mushrooms at the trees' feet drawn as before)
         trees.append((x, y, jitter))
     # --- Glowing reeds on the banks
     spacing, keep, (s0, s1), power, _ = REEDS
@@ -230,8 +277,8 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
             continue
         hue = glow_hue(j, i, jitter)
         scale = s0 + (s1 - s0) * u
-        put("glowreed", x, y, scale, rot, hue)
-        shine(x, y, tints[hue], power * scale / 100)
+        if put("glowreed", x, y, scale, rot, hue):
+            shine(x, y, tints[hue], power * scale / 100)
     # --- Small glowing mushrooms: on the banks, at the trees' feet
     for kind, spacing, keep, (s0, s1), power in SHROOMS:
         for x, y, roll, u, rot, jitter in grid(spacing):
@@ -240,8 +287,8 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
                 continue
             hue = glow_hue(j, i, jitter)
             scale = s0 + (s1 - s0) * u
-            put(kind, x, y, scale, rot, hue)
-            shine(x, y, tints[hue], power * scale / 100)
+            if put(kind, x, y, scale, rot, hue):
+                shine(x, y, tints[hue], power * scale / 100)
     kind, _, _, (s0, s1), power = SHROOMS[1]
     for x, y, jitter in trees:
         if rng.uniform() >= TREE_SHROOMS:
@@ -254,8 +301,8 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         if not free(cx, cy):
             continue
         hue = glow_hue(j, i, jitter)
-        put(kind, cx, cy, scale, rot, hue)
-        shine(cx, cy, tints[hue], power * scale / 100)
+        if put(kind, cx, cy, scale, rot, hue):
+            shine(cx, cy, tints[hue], power * scale / 100)
     # --- The wisps over the water (nothing taken: they float)
     spacing, keep = WISPS
     for x, y, roll, u, rot, jitter in grid(spacing, 0.5):
@@ -263,8 +310,10 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         if roll >= keep or not ponds[j, i] or d_land[j, i] < WISP_REACH or \
                 not far_from_sites(x, y):
             continue
-        put("wisps", x, y, 85 + 30 * u, rot, int(jitter * WISP_HUES) % WISP_HUES)
-        shine(x, y, wisp_tint, WISP_LIGHT[0], 1)
+        if put("wisps", x, y, 85 + 30 * u, rot, int(jitter * WISP_HUES) % WISP_HUES):
+            shine(x, y, wisp_tint, WISP_LIGHT[0], 1)
+    # (the swamp's own plants, placed after, kept off the boardwalks and their ends)
+    taken |= walk_clear
 
     total = np.zeros(shape + (3,))
     # (one blur for the plants: their spreads are close; a splash's peak is its power)
@@ -281,10 +330,10 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         a1, b1 = min(shape[0], a1 + 2), min(shape[1], b1 + 2)
         glow = glow[a0:a1, b0:b1]
         j0, i0 = j0 + a0, i0 + b0
-    print("swamp glow: %s; boardwalks %s, cabins %s; glow %d x %d" % (
+    print("swamp glow: %s; boardwalks %s (%d deck points), cabins %s; glow %d x %d" % (
         ", ".join("%s %d" % kv for kv in sorted(counts.items())),
-        [(int(x), int(y)) for x, y in walks], [(int(x), int(y)) for x, y in cabins],
-        glow.shape[1], glow.shape[0]))
+        [(int(x), int(y)) for x, y in walks], decks,
+        [(int(x), int(y)) for x, y in cabins], glow.shape[1], glow.shape[0]))
     return out, glow, (int(i0), int(j0), int(glow.shape[1]), int(glow.shape[0]))
 
 
