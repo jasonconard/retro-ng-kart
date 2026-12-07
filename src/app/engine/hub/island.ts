@@ -346,6 +346,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   dojowall: [12, 2.2],
   // (the swamp's trees: their trunk, the arched roots around it let the kart brush by)
   swamptree: 3,
+  // (Dédale Ninja's watchtowers on their stilts and ladder; its small pieces: their
+  // variants' own, SOLID_VARIANTS, the biggest here)
+  watchtower: [7, 8],
+  ninjaprop: [15.5, 33],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -364,6 +368,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   },
   // (its wall's sections, stone lanterns, bamboo fences' sections)
   dojowall: { 1: [12, 2.2], 2: 3.4, 4: [8, 1] },
+  // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge)
+  ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [15.5, 33] },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
