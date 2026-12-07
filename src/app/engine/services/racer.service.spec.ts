@@ -49,6 +49,21 @@ describe("RacerService", () => {
       expect(low).toBeLessThan(high);
       expect(high).toBeLessThan(1);
     });
+
+    it("is lower on the circuit's slippery grounds (gripMap: ice)", () => {
+      circuitService.currentCircuit = {
+        width: 2,
+        height: 1,
+        gripMap: true,
+        gripGrounds: new Uint8Array([255, 64]),
+      } as Circuit;
+      const kart = racer(1);
+      kart.x = 0;
+      kart.y = 0;
+      expect(service.getGrip(kart)).toBe(1);
+      kart.x = 1;
+      expect(service.getGrip(kart)).toBeLessThan(0.3);
+    });
   });
 
   describe("ledges", () => {

@@ -1,5 +1,8 @@
 """The drivers' circuits (and the Neon Cup's last two), built by build_circuits.py.
 
+A spec with `built_by` is now built by its own script (build_circuits.py skips it): its
+centerline stays here for the hub's tools (tools/hub/circuits.py lays it on the island).
+
 Centerlines in 32px tiles (a 40×40 grid), driven in their order (the start on the first
 segment). Regions: rectangles in map pixels.
 """
@@ -34,6 +37,7 @@ def lamp(image, width=6, height=26, spacing=150, source=None):
 SPECS = [
     {
         "id": "frost-peak", "name": "Frost Peak", "theme": "frost", "kind": "open",
+        "built_by": "tools/frost_peak_map.py",
         "half": 44, "sky": "#9fc6ea",
         "centerline": [(6, 34), (6, 8), (12, 4), (20, 8), (26, 4), (34, 7), (35, 17),
                        (27, 20), (34, 27), (30, 35), (18, 33), (12, 28)],
@@ -132,6 +136,7 @@ SPECS = [
     },
     {
         "id": "volcano-jungle", "name": "Jungle Volcanique", "theme": "jungle", "kind": "open",
+        "built_by": "tools/volcano_jungle_map.py",
         "half": 46, "sky": "#8fc0a0",
         "centerline": [(5, 6), (18, 5), (22, 12), (30, 6), (36, 12), (32, 20), (36, 28),
                        (28, 34), (20, 30), (12, 35), (5, 28)],

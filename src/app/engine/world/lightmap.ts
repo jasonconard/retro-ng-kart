@@ -24,6 +24,13 @@ export interface Lightmap {
 
 export const LIGHTMAP_CELL = 4;
 
+/** Darker places (under roofs: tunnels): rectangles (map pixels), their ambient factor */
+export interface LightShade {
+  rects: [number, number, number, number][];
+  /** × the ambient light */
+  ambient: number;
+}
+
 export function hexToRgb(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.replace("#", ""), 16);
   return [
@@ -34,8 +41,9 @@ export function hexToRgb(hex: string): [number, number, number] {
 }
 
 /**
- * The ambient light everywhere, plus each light fading out (squared) up to its radius.
- * Capped at 1: under a lamp the map shows its own colors.
+ * The ambient light everywhere (darker in the `shade` rectangles), plus each light
+ * fading out (squared) up to its radius. Capped at 1: under a lamp the map shows its
+ * own colors.
  */
 export function computeLightmap(
   mapWidth: number,
@@ -43,7 +51,8 @@ export function computeLightmap(
   ambient: number,
   ambientColor: string,
   lights: GroundLight[],
-  cell = LIGHTMAP_CELL
+  cell = LIGHTMAP_CELL,
+  shade?: LightShade
 ): Lightmap {
   const width = Math.ceil(mapWidth / cell);
   const height = Math.ceil(mapHeight / cell);
@@ -53,6 +62,22 @@ export function computeLightmap(
     data[i * 3] = ar * ambient;
     data[i * 3 + 1] = ag * ambient;
     data[i * 3 + 2] = ab * ambient;
+  }
+  // Under the roofs: darker (the cells whose middle is under one)
+  const dark = ambient * (shade?.ambient ?? 1);
+  for (const [rx, ry, rw, rh] of shade?.rects ?? []) {
+    const x0 = Math.max(0, Math.ceil(rx / cell - 0.5));
+    const x1 = Math.min(width - 1, Math.floor((rx + rw) / cell - 0.5));
+    const y0 = Math.max(0, Math.ceil(ry / cell - 0.5));
+    const y1 = Math.min(height - 1, Math.floor((ry + rh) / cell - 0.5));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = (y * width + x) * 3;
+        data[i] = ar * dark;
+        data[i + 1] = ag * dark;
+        data[i + 2] = ab * dark;
+      }
+    }
   }
 
   for (const light of lights) {

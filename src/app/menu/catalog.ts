@@ -198,11 +198,11 @@ export const CIRCUITS: CircuitInfo[] = [
   circuit(
     "frost-peak",
     "Frost Peak",
-    "Neige · Verglas · 3 tours",
+    "Descente · Tunnels · 3 tours",
     "Coupe Néon · Circuit 3",
     [
       { icon: "snow", label: "Verglas" },
-      { icon: "mountain", label: "Montagne" },
+      { icon: "mountain", label: "Descente" },
     ]
   ),
   circuit(

@@ -487,6 +487,11 @@ def build(spec):
 
 def main(ids):
     for spec in SPECS:
+        if spec.get("built_by"):
+            # (built by its own script)
+            if spec["id"] in ids:
+                print(f"{spec['id']}: built by {spec['built_by']}")
+            continue
         if not ids or spec["id"] in ids:
             build(spec)
 
