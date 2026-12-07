@@ -1911,10 +1911,16 @@ Where the city (its biome and its streets and sidewalks, `fin["street_cells"]`) 
 the water, the bank no longer slopes gently into it as in the countryside: a quay.
 `lay_quays` (called by `export` after the signposts, before the steps are rounded off
 and the footings laid; its own random: SEED + 2065) raises every land point within
-QUAY_REACH (6) cells of the water to its nearest water's surface (the highest one next
-to the first ring) + QUAY_LIP (8 px), flat over QUAY_FLAT cells, then falling QUAY_FALL
-px per cell back to the ground (the city stands only 2 to 5 px above the water: a
-promenade barely raised); never lowered. Faded out over ROAD_BLEND cells toward the
+QUAY_REACH (7) cells of the water to the quay's top, then flat over QUAY_FLAT (4) cells,
+then falling QUAY_FALL px per cell back to the ground; never lowered. The quay's top:
+QUAY_OVER (2 px) over the nearest street beyond the promenade (`fin["street_cells"]`,
+its height smoothed along the quay over CREST_SMOOTH cells), but at least QUAY_LIP_MIN
+(5 px) and at most QUAY_LIP (8 px) over its nearest water's surface (the highest one
+next to the first ring): no levee where the street is 3 px or more over the water. The
+buildings standing on the promenade (their footprint within QUAY_FLAT cells of the
+water) are lifted whole with it, their footprint and its margin flat at the quay's top
+there, the ground round them falling QUAY_FALL px per cell (the promenade flat up to
+their walls, no pit). Faded out over ROAD_BLEND cells toward the
 roads and bridges (their profiles and decks kept: the bridges still rest on the quays,
 no step) and URBAN_BLEND cells toward the countryside (its banks kept). Left alone: the
 water, roads, bridges, lava, the circuits laid into the island and CIRCUIT_KEEP cells
@@ -1933,16 +1939,62 @@ inland of the wall, off the roads by ROAD_CLEAR px, off every prop but small thi
 which are removed under them): mooring bollards along the sea (`portprop` 8, Neon
 Harbour's, every BOLLARD_STEP px or so) and a low stone railing along the river
 (`parapet` 0, the mountain roads' low wall, solid, sections end to end, gaps drawn by
-place: GAP_SHARE). No new prop type. `check_island.py` is unchanged: the quays are
-lower than the spike threshold and the water is below them (no water wall).
+place: GAP_SHARE). `check_island.py` is unchanged: the quays are lower than the spike
+threshold and the water is below them (no water wall).
 
-Today: 997 wall points (the bay's shore south of the river's mouth, from x 2 350,
+Today: 993 wall points (the bay's shore south of the river's mouth, from x 2 350,
 y 11 800 px round to x 1 300, y 13 500 and x 2 480, y 15 850; its shore north of the
 mouth, x 1 400 to 2 350, y ~10 000, Neon Harbour's square beyond; both banks of the
-river from its mouth, x 2 600, y 10 150, up to x 4 450, y 8 150 px), 2 989 points raised (9.3 px at
-most), 67 bollards, 135 railing sections, 2 bushes removed; outside the city nothing
-changes. The fishing villages on the coast keep their beaches (their huts and piers on
-the sand).
+river from its mouth, x 2 600, y 10 150, up to x 4 450, y 8 150 px), 4 235 points raised
+(6.9 px at most), 22 buildings lifted with the promenade, 67 bollards, 135 railing
+sections; outside the city nothing changes. The fishing villages on the coast keep
+their beaches (their huts and piers on the sand). The sea front's quay is now 5.6 to
+7 px over the sea (8 before), its promenade flat at that height up to the buildings
+and the streets (~2 px over them; before: a single raised cell, then the lots 4 px
+lower). Along the river the quay's top is 4.1 px over the street beside it at the
+median (7.1 at a fixed 8 px), but 2 px or less at only 53 of its 475 wall points: the
+river's surface steps down beside the city's flat lots, which stand 0 to 3 px over it
+(east bank ~x 3 500, y 9 560: water 17.9, street 17.4, quay 22.9; 25.9 before), so
+the quay stays QUAY_LIP_MIN over the water there, a low levee (the export prints the
+count: lowering the water would move the river, its falls and bridges).
+
+## The city's waterfront (`promenade.py`)
+
+`lay_promenade` (called by `export` right after `lay_quays`; its own random:
+SEED + 2067) dresses the quays:
+
+- the promenade: the strip of grass between the buildings and the quay's wall paved,
+  painted on the city's street decal (`fin["street_decals"]`, its transparent texels
+  only: the streets, sidewalks and footpaths kept; `bare`, no wild grass), large stone
+  slabs in a running bond (SLAB 24 x 16 px), a lighter coping along the wall's edge
+  (COPING px). It covers `fin["promenade"]` (QUAY_FLAT cells from the water by a wall,
+  the buildings' lots included) and carries on round the buildings to the streets'
+  sidewalks (`fin["promenade_reach"]`, QUAY_PAVE (10) cells at most), only the paving
+  joined to the wall's edge without crossing a street (the lots behind a street stay
+  grass). No street laid: `check_streets.py` still finds no carriageway in the water.
+  The small things on the paving (grass, flowers, bushes...: LOOSE) are removed;
+- its furniture, on the promenade, off the roads (ROAD_CLEAR px), the buildings
+  (BUILT_CLEAR px round their footprint) and every prop but small things: the city's
+  street lamps (`lamppost`) every LAMP_STEP (170) px or so, LAMP_IN px inland of the
+  wall, and benches facing the water (`streetprop` 1, the streets' bench) every
+  BENCH_STEP (85) px or so, BENCH_IN px inland, some left out (BENCH_SKIP); the bollards
+  and railings are the quays' own;
+- the breakwater: at the foot of the walls facing the open sea (a sea wall point whose
+  OPEN_RAYS rays within ±OPEN_SPREAD degrees of its normal run FETCH (2 400) px over
+  the water, OPEN_MIN of them at least: not the sheltered bay, the river's mouth nor
+  Neon Harbour's canal), BLOCKS_PER heaps of granite blocks a wall point
+  (`breakwater`, a new type at the end of PROP_TYPES: three rough blocks going 2.5
+  under the water's surface, up to ~3.2 over it, about the quay's top once drawn 1.5
+  times bigger; solid, radius 5, island.ts SOLID_PROPS; WET_OK in `check_island.py`),
+  each BLOCK_OUT px out of the wall's point: the first offset whose facet (island.ts
+  heightAt's triangle) lies all in the water, so it stands on the water's surface,
+  never on the quay's top.
+
+Today: 71 510 texels paved (4 px a texel), 63 lamps, 101 benches, 21 bushes removed;
+the breakwater on 321 of the 518 sea wall points, 240 heaps, along the west coast from
+x 2 200, y 12 100 to x 2 450, y 15 850 px and below Neon Harbour's square (x 1 350 to
+1 600, y ~9 800). Neon Harbour's container port (REACH round its site) is left as it
+was, the river's mouth's south bank facing the bay with it (its beach).
 
 ## Waterfalls and rapids (`waterfalls.py`)
 

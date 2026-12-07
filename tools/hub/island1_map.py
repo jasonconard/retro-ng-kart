@@ -54,6 +54,7 @@ from neon_harbour import REACH as HARBOUR_REACH, dress_harbour, mast_light
 from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
 from quays import lay_quays, quay_shore
+from promenade import lay_promenade
 from orbital_base import dress_orbital
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
@@ -1115,7 +1116,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # pillars round its raised deck, circuits.py ROOF_SHELL; its stairwell,
               # water tower and radio masts on the deck: variants, circuits.py
               # VARIANT_TYPES)
-              "roofshell", "roofgear"]
+              "roofshell", "roofgear",
+              # (the granite blocks of the breakwater at the foot of the city's quays
+              # facing the open sea: promenade.py)
+              "breakwater"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2679,6 +2683,12 @@ def export(data, out_dir, holes=()):
                       HUB_PROP_SCALE,
                       [(*(np.array(cell(HARBOUR_PORT)) * CELL), HARBOUR_REACH)],
                       SEED + 2065)
+    # Their waterfront: a paved promenade on the quays (the street decal's grass strip
+    # painted), its lamps and benches, a breakwater at the foot of the walls facing
+    # the open sea (right after the quays: every other prop stays where it was; the
+    # small things on the paving removed)
+    props = lay_promenade(fin, props, PROP_TYPES, CELL, FOOTPRINTS, HUB_PROP_SCALE,
+                          SEED + 2067)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

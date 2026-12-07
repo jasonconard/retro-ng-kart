@@ -50,10 +50,11 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
 #: Ninja's footbridge over its koi pond; the mist at the falls' foot; Neon Harbour's
 #: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end; Lava
-#: Works' forges, its track's brick blocks standing in its lava lake)
+#: Works' forges, its track's brick blocks standing in its lava lake; the city's
+#: breakwater at the foot of its quays, promenade.py)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
-          "floatrock"}
+          "floatrock", "breakwater"}
 #: Variants (the props' 6th number, a bit each) that may stand on a road, their type
 #: kept off the roads otherwise: Route des illusions' own props laid with its track
 #: (circuits.py, illusion_garden.py), as in its race: its standing mirrors on its
