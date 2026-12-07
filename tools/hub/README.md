@@ -277,7 +277,18 @@ of the water) are lifted whole with it. Faded out over ROAD_BLEND cells toward r
 and bridges (their profiles kept) and URBAN_BLEND cells toward the countryside. Left
 alone: water, roads, bridges, lava, the circuits and CIRCUIT_KEEP cells round them,
 `fin["keep"]`, big solid props' footprints and Neon Harbour's port (neon_harbour.py's
-REACH).
+REACH, from PORT_FREE px north of its first quay's section south only: island1_map.py;
+the quays faded out over URBAN_BLEND cells toward it).
+
+The rivers and canals through the city are lowered first (`_lower_rivers`, their water's
+heights only, never raised): each cross-section (its water points as many steps from
+the sea along the water) RIVER_LIP - QUAY_OVER (3.5) px under the lowest street beside
+it, but never more than RIVER_WALL (9) px under the highest one, never under the sea,
+faded in over RIVER_BLEND (6) cells from the countryside; then no point above its
+neighbours upstream nor across (flat from bank to bank), nor more than RIVER_STEP (1.5)
+px over its neighbours downstream unless it stepped down more already (no new fall).
+The quay then sits QUAY_OVER over its street with the water QUAY_LIP_MIN under it at
+least: no levee.
 
 The wall: the quay's first ring (at least WALL_MIN px over the water) is recorded in
 `fin["quay"]`. `shore_field` (through `quay_shore`) sets those points to SHORE_LAND
@@ -288,12 +299,14 @@ gives the city's shore facets no `hubBank`, so the cut is drawn concrete grey
 mooring bollards along the sea (`portprop` 8, every BOLLARD_STEP px) and a low stone
 railing along the river (`parapet` 0, gaps by GAP_SHARE).
 
-Today: 993 wall points (the bay's shore south of the river's mouth, its shore north of
-it up to Neon Harbour's square, both banks of the river from its mouth up to x 4 450,
-y 8 150), 4 235 points raised (6.9 px at most), 22 buildings lifted, 67 bollards, 135
-railing sections. Along the river the top is 4.1 px over the street at the median:
-where the city's lots stand barely over the river, the quay stays QUAY_LIP_MIN over the
-water (a low levee; the export prints it).
+Today: the rivers lowered at 1 623 points (3.7 px at the median, 7.7 at most); 1 031 wall
+points (the bay's shore from the river's mouth south to Neon Harbour's first quay
+section, x 2 640, y 10 200 to x 3 000, y 10 420, its shore north of the mouth up to
+Neon Harbour's square, both banks of the river from its mouth up to x 4 450, y 8 150),
+3 876 points raised (6.4 px at most), 25 buildings lifted, 70 bollards, 138 railing
+sections. Along the river the top is 2.0 px over the street at the median (3.2 px for
+90 %, 6 px at most where the two banks' streets differ by more than RIVER_WALL), the
+water 6.7 px under it at the median (5 at least).
 
 ### The city's waterfront (`promenade.py`)
 
@@ -314,8 +327,8 @@ water (a low levee; the export prints it).
   blocks a wall point (`breakwater`: solid, radius 5, island.ts SOLID_PROPS; WET_OK),
   BLOCK_OUT px out, on the first offset whose facet lies all in the water.
 
-Today: 71 510 texels paved (4 px a texel), 63 lamps, 101 benches, 21 small things
-removed; the breakwater on 321 of 518 sea wall points, 240 heaps, along the west coast
+Today: 77 538 texels paved (4 px a texel), 66 lamps, 108 benches, 24 small things
+removed; the breakwater on 321 of 543 sea wall points, 240 heaps, along the west coast
 (x 2 200, y 12 100 to x 2 450, y 15 850) and below Neon Harbour's square.
 
 ## Roads and paths
