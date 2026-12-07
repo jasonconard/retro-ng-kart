@@ -985,7 +985,9 @@ Today: the observatory at (16 303, 4 220), the mast at (16 533, 4 230), the chal
 within 900 px of the site.
 ## Neon Harbour's container port (`neon_harbour.py`)
 
-Neon Harbour is an outdoor race not laid into the island; its site (3 297, 10 854) is
+(Since Neon Harbour's track was laid into the island north-west of it, see "Circuits
+laid into the island", this is its former site, HARBOUR_PORT: the port unchanged.)
+Neon Harbour is an outdoor race; its former site (3 297, 10 854) is
 the end of the road from the south, ~130 px from the shore of the bay west of Retro
 City (the land flat there, ~4 px). `dress_harbour` dresses it as a container port in
 the spirit of its map (painted containers, gantry cranes, a cargo ship, bollards and
@@ -1635,7 +1637,7 @@ site seen in the game from its road (the arch, the dressing).
 | Circuit | Kind | Relief | On the island | Verdict |
 |---|---|---|---|---|
 | city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads | OK as the city; missing: nothing of the circuit's own (its park and pond, its walled avenues), not laid |
-| harbour (Neon Harbour) | outdoor | yes | dressed (`neon_harbour.py`: quay, gantry cranes, containers) | OK; not laid (its bridge, its relief) |
+| harbour (Neon Harbour) | outdoor | yes | laid (`circuits.py`, `unlit`, `sea`: its water at the sea's level joining the island's, its bridge a deck over the channel, `deck`) on the west coast north of the bay, across the river's mouth from its port (`neon_harbour.py`, still at the road's end, unchanged); spur road from the road north of the river's bridge; laid late, its road after it | OK (arch on its start line) |
 | urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
 | rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | OK (fixed: its arch was 99 px off the road on the grass; now on the road at (4 392, 10 481), rot 338°); missing: the arena not laid (its rooftop level and ramps: a building with its car park on top) |
 | tina (Circuit Tina) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its former site (the crossroads, its flags and billboards kept), spur road from the village road; its grandstand, tower and pits along the start straight (`tina_ring.py`, the practice ring removed) | OK (arch on its start line) |
@@ -1671,7 +1673,7 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do: the outdoor circuits with relief not laid yet (the decals' atlas has
-room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Toit Néon, Retro City (the
+room: 32 decals, 4 pages of 4096 texels): Toit Néon, Retro City (Neon Harbour, the
 flat ones, Forêt Potage, Circuit Tina, Frost Peak and Dédale Ninja, Valhalla with its
 void, Lava Works with its lava, Route des illusions with its relief, and the gala's
 gardens are done).
@@ -2337,6 +2339,50 @@ the bridges nor the trails).
   (16 507, 17 141) (its distance); the garden identical. In the game: the spur from
   the garden, the start under the arch, the pools, the arches driven under; the track
   flat at 64 px, the spur at 25 % at most.
+- Neon Harbour (`harbour`, hand drawn by tools/harbour_map.py: `unlit`, its
+  centerline that script's `centerline`, densified): x0 1344, y0 8192, 1 turn, biome
+  city, `bare`, road half 52. On the west coast just north of the bay, across the
+  river's mouth from its container port (`HARBOUR_PORT` (0.115, 0.53), in
+  `FORMER_SITES` and `KEPT_PLACES`: the road from the south still ends there, the port
+  dressed as it was, coast_sites.py's HARBOUR_CLEAR still round it). `sea`: set at
+  `base` 5 px (not the ring's median: the slope behind rises to ~40 px, cut down and
+  eased over BLEND), its water (its heightmap has none: the map's water colours) at
+  the sea's level (WATER_SURFACE), none filled in at the sides and flagged the sea's:
+  its sea strip (the map's south) on the island's sea to the west, its canal (the
+  map's east) along the square's south side, its basin and channel (1 894 points).
+  `deck`: the channel goes on under its bridge (the painted deck's rect, the decal
+  transparent there): the deck's points get both bits (fin["deck"], the island's
+  bridges' way: the kart rolls on it, the water drawn under it), level at its
+  heightmap's 12 px (17 px) from span end to span end, ramps of 70 px on the relief's
+  band (+-70 px) instead of the race's hump; two `bridgedeck` spans (175 %: 105 px,
+  their rails at the road's half). `headings`: its 4 gantry cranes (`portcrane` 1,
+  125 %, booms over the sea and the canal), its ship (`portcrane` 2) and 16 bollards
+  (`portprop` 8) turned the way their rotation says; `boxes` by facade: its 10
+  containers as stacks (`portprop` 1 / 4, two a box, 333 %), its 6 warehouses and the
+  office as `portcrane` 4 (pieces along the box, their doors toward the track), the
+  lighthouse (`lighthouse`); its pink lamps as `lamppost`, its floodlights as the
+  port's masts (`portprop` 16, facing the track, lit on the glow map with the port's).
+  Left out: the container tunnels, the parked cars, the gates and booths, the anchor.
+  Start (2 649, 9 142) on its east side heading north along its warehouses. Spur road
+  `[HARBOUR_ROAD, HARBOUR_BANK, HARBOUR_SLOPE, HARBOUR_SHORE, HARBOUR_EDGE,
+  HARBOUR_STUB]` (last in ROADS, 3 291 px, 65 down to 5 px) from the road north of the
+  river's bridge down its west bank to the stub off the roundabout's east side. Laid
+  late (the city's lots and streets draw in turn over the whole city), and its road
+  after it (`LATE_ROADS_AFTER`: on the ground eased round the square, no step at its
+  side); the city's lampposts and streets laid without the late roads, then
+  `lay_lampposts` along them and `clear_late_ground`: the buildings whose lot's ground
+  the late square and roads moved (LATE_MOVED) or which reach the road removed (43),
+  the streets' decal transparent on the square and the road. Compared with an export
+  before (heights, water, sea, biome, road, lava, bridge, attrs, props per type and
+  place) outside the square and its ring (23 cells) and 12 cells round the spur:
+  nothing changed but one signpost (4 565, 6 287: its arrows to the harbour, now at
+  the spur's junction); road_dist (the distance to the nearest road) differs far off,
+  as with any new road; the river's banks within 1 px. check_island: props_wet 11 and
+  props_on_road 25 as before. In the game: the spur down to the roundabout, the arch
+  on the start line between the warehouses, the bridge's ramps and deck (17 px) over
+  the channel, the cranes over the ship; at night the warehouses' windows, the lamps
+  and the arch lit. The deck's ribbon takes the island's bridge colour (brown), as
+  the island's own `bridgedeck` crossings.
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
