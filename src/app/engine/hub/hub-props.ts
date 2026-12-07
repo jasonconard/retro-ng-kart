@@ -1628,7 +1628,212 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its polished monolith, standing mirror or moon lantern: PARTS, its variants (see
    * monolithParts) */
   monolith: () => undefined,
+  // ---- Dédale Ninja's hidden village (ninja_village.py) ----
+  /** Half 7 × 8, ~45 high: a wooden watchtower on stilts (see watchtower()) */
+  watchtower: (b) => watchtower(b),
+  /** A training dummy, a shuriken target or the pond's red footbridge: PARTS, its
+   * variants (ninjaPropParts) */
+  ninjaprop: () => undefined,
 };
+
+const NINJA_ROOF = "#3a3640";
+const NINJA_ROOF_DARK = "#2a272e";
+const NINJA_LANTERN = "#ff9a4a";
+const STRAW = "#d6b866";
+const STRAW_DARK = "#a88a44";
+const ROPE_DARK = "#7a5a32";
+const TARGET_WHITE = "#f2ead6";
+const TARGET_RED = "#c8302a";
+const SHURIKEN = "#3a3d44";
+const FOOT_STONE = "#8d887e";
+
+/**
+ * Half 7 × 8, ~45 high: a ninja village's watchtower, its platform on four leaning
+ * stilts braced crosswise, a plank parapet round it (open at the ladder), four posts
+ * holding its hipped roof of dark shingles and its finial, a paper lantern hung under
+ * the roof (glowing at night), its ladder up the front (+y)
+ */
+function watchtower(b: LowPolyBuilder) {
+  const deck = 26;
+  for (const [x, y] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    b.box([x * 6, y * 6, 0], 2.6, 2.6, 1.2, 0, FOOT_STONE);
+    b.prism(
+      [x * 6, y * 6, 0],
+      [x * 4.8, y * 4.8, deck],
+      0.85,
+      0.7,
+      5,
+      WOOD_DARK
+    );
+  }
+  // (the braces: a cross on each side)
+  for (const [ax, ay, bx, by] of [
+    [-1, -1, 1, -1],
+    [1, -1, 1, 1],
+    [1, 1, -1, 1],
+    [-1, 1, -1, -1],
+  ]) {
+    for (const [z0, z1] of [
+      [3, 14],
+      [14, 24],
+    ]) {
+      const k0 = 6 - (1.2 * z0) / deck;
+      const k1 = 6 - (1.2 * z1) / deck;
+      b.prism(
+        [ax * k0, ay * k0, z0],
+        [bx * k1, by * k1, z1],
+        0.32,
+        0.32,
+        4,
+        WOOD
+      );
+      b.prism(
+        [bx * k0, by * k0, z0],
+        [ax * k1, ay * k1, z1],
+        0.32,
+        0.32,
+        4,
+        WOOD
+      );
+    }
+  }
+  // The platform, its parapet (the front's middle open), the roof's posts
+  b.box([0, 0, deck], 13.6, 13.6, 1.3, 0, WOOD);
+  b.box([0, 0, deck - 1.2], 12, 12, 1.2, 0, WOOD_DARK);
+  for (const [x, y, w, d] of [
+    [0, -6.5, 13.6, 0.6],
+    [6.5, 0, 0.6, 13.6],
+    [-6.5, 0, 0.6, 13.6],
+    [-4.6, 6.5, 4.4, 0.6],
+    [4.6, 6.5, 4.4, 0.6],
+  ]) {
+    b.box([x, y, deck + 1.3], w, d, 2.6, 0, WOOD_LIGHT);
+    b.box([x, y, deck + 3.9], w + 0.4, d + 0.4, 0.5, 0, WOOD_DARK);
+  }
+  const eave = deck + 10;
+  for (const [x, y] of [
+    [-6.2, -6.2],
+    [6.2, -6.2],
+    [6.2, 6.2],
+    [-6.2, 6.2],
+  ]) {
+    b.box([x, y, deck + 1.3], 0.9, 0.9, eave - deck - 1.3, 0, WOOD_DARK);
+  }
+  // The hipped roof, its eaves flared out, a finial on top
+  const apex = eave + 6.5;
+  const corners: Vec[] = [
+    [-8.6, -8.6, eave - 0.6],
+    [8.6, -8.6, eave - 0.6],
+    [8.6, 8.6, eave - 0.6],
+    [-8.6, 8.6, eave - 0.6],
+  ];
+  for (let k = 0; k < 4; k++) {
+    const p0 = corners[k];
+    const p1 = corners[(k + 1) % 4];
+    b.tri(p0, p1, [0, 0, apex], k % 2 ? NINJA_ROOF : NINJA_ROOF_DARK);
+    b.tri(p1, p0, [p0[0] * 0.8, p0[1] * 0.8, eave], NINJA_ROOF_DARK);
+  }
+  b.prism([0, 0, apex - 0.5], [0, 0, apex + 2.2], 0.5, 0.2, 5, WOOD_DARK);
+  // The paper lantern under the roof
+  b.prism([0, 0, eave - 0.5], [0, 0, eave - 1.6], 0.12, 0.12, 3, WOOD_DARK);
+  b.prism([0, 0, eave - 4.2], [0, 0, eave - 1.6], 1, 1, 6, NINJA_LANTERN);
+  glowBox(b, [0, 0, eave - 4], 1.5, 1.5, 2.2, NINJA_LANTERN);
+  // The ladder up the front, leaning on the platform's open middle
+  for (const x of [-1.5, 1.5]) {
+    b.prism([x, 7.6, 0], [x, 6.6, deck + 1.3], 0.3, 0.3, 4, WOOD);
+  }
+  for (let z = 2; z < deck; z += 2.6) {
+    const y = 7.6 - (1.0 * z) / (deck + 1.3);
+    b.box([0, y, z], 3, 0.4, 0.35, 0, WOOD_LIGHT);
+  }
+}
+
+/**
+ * Dédale Ninja's small pieces, one per variant (the prop's 6th number, a bit each:
+ * ninja_village.py): a training dummy (1: a post in a stone foot, its body bound in
+ * straw, arms and a forward peg, a straw head), a shuriken target (2: a straw disc
+ * painted in rings on its A frame, facing +y, shuriken stuck in it), the koi pond's red
+ * arched footbridge (4: Dojo Sakura's own bridge, 64 long along y, its rails over the
+ * water)
+ */
+function ninjaPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    drum(b, 0, 0, 0, 1, 2, 1.8, 6, FOOT_STONE);
+    b.prism([0, 0, 0], [0, 0, 10.6], 0.7, 0.6, 6, WOOD_DARK);
+    drum(b, 0, 0, 3, 9, 1.7, 1.5, 7, STRAW);
+    for (const z of [4.2, 6, 7.8]) {
+      drum(b, 0, 0, z, z + 0.45, 1.8, 1.8, 7, ROPE_DARK);
+    }
+    b.prism([-3.4, 0, 8.2], [3.4, 0, 8.2], 0.45, 0.45, 5, WOOD);
+    b.prism([0, 0, 5.4], [0, 3, 5.4], 0.42, 0.42, 5, WOOD);
+    b.blob([0, 0, 11.2], 1.5, 1.6, STRAW_DARK, 0.15);
+  });
+  part(2, 1, 0, () => {
+    // (the A frame: two legs and a strut behind)
+    for (const x of [-1, 1]) {
+      b.prism([x * 3.4, 0.4, 0], [x * 2.6, -0.4, 10], 0.38, 0.32, 4, WOOD_DARK);
+    }
+    b.prism([0, -0.6, 9.6], [0, -2.6, 0], 0.35, 0.35, 4, WOOD_DARK);
+    // (the straw disc facing +y, its painted rings, the bullseye)
+    b.prism([0, -0.7, 7.2], [0, 0.5, 7.2], 3.8, 3.8, 12, STRAW, STRAW);
+    const rings: [number, string][] = [
+      [3, TARGET_WHITE],
+      [2.1, TARGET_RED],
+      [1.2, TARGET_WHITE],
+      [0.5, TARGET_RED],
+    ];
+    rings.forEach(([r, color], k) => {
+      const y = 0.5 + k * 0.08;
+      b.prism([0, y, 7.2], [0, y + 0.08, 7.2], r, r, 12, color, color);
+    });
+    // (shuriken stuck in it: four-pointed steel stars)
+    for (const [x, z, a] of [
+      [1.6, 8.4, 0.3],
+      [-1.1, 6.2, 1.1],
+      [0.4, 7.4, 0.7],
+    ]) {
+      for (let k = 0; k < 4; k++) {
+        const t = a + (k * Math.PI) / 2;
+        const tip: Vec = [x + Math.cos(t) * 0.95, 0.95, z + Math.sin(t) * 0.95];
+        const l: Vec = [
+          x + Math.cos(t + 0.8) * 0.3,
+          0.95,
+          z + Math.sin(t + 0.8) * 0.3,
+        ];
+        const r: Vec = [
+          x + Math.cos(t - 0.8) * 0.3,
+          0.95,
+          z + Math.sin(t - 0.8) * 0.3,
+        ];
+        b.tri(r, tip, l, SHURIKEN, true);
+      }
+    }
+  });
+  part(4, 1, 0, () => {
+    const n = 16;
+    const points: [number, number][] = [];
+    const tops: number[] = [];
+    for (let k = 0; k <= n; k++) {
+      points.push([0, 32 - (64 * k) / n]);
+      tops.push(1.5 + 8 * Math.sin((Math.PI * k) / n));
+    }
+    DOJO_PROPS["dojo-bridge"](b, [0, 0, 0], 1, 0, {
+      type: "dojo-bridge",
+      x: 0,
+      y: 0,
+      points,
+      tops,
+      half: 15,
+      water: -4,
+      rails: 24,
+    } as Parameters<PropBuilder>[4]);
+  });
+}
 
 const FORGE_STONE = "#4a4448";
 const FORGE_BRICK = "#5e3236";
@@ -5676,6 +5881,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   minecart: minecartParts,
   impossible: impossibleParts,
   monolith: monolithParts,
+  ninjaprop: ninjaPropParts,
 };
 
 /**

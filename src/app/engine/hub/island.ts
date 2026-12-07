@@ -350,6 +350,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // variants' own, SOLID_VARIANTS; the floating rocks stop nothing)
   impossible: [15, 15],
   monolith: [6.5, 3],
+  // (Dédale Ninja's watchtowers on their stilts and ladder; its small pieces: their
+  // variants' own, SOLID_VARIANTS, the biggest here)
+  watchtower: [7, 8],
+  ninjaprop: [15.5, 33],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -372,6 +376,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // its monolith, standing mirror, moon lantern)
   impossible: { 1: [15, 15], 2: [3.25, 3.25, 14], 4: 7 },
   monolith: { 1: [6.5, 3], 2: 2.2, 4: 1 },
+  // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge)
+  ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [15.5, 33] },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

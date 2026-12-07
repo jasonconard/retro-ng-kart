@@ -514,6 +514,44 @@ CENTRE), with SEED + 2027. In it:
 
 Today: belvedere (18 496, 17 078) top 138 px; 4 arches, 2 stairs, 3 cubes, 11
 mirrors, 8 monoliths, 10 lanterns, 16 floating rocks.
+## Dédale Ninja's hidden village (`ninja_village.py`)
+
+Dédale Ninja is raced outdoors and not laid into the island (the decals all used): its
+site (x 6 021, y 3 686 px, on the sakura hills) is dressed instead. `export` calls
+`dress_ninja_village` last, after the forge valley (every other site, road, trail and
+prop is unchanged; the plants and small things under its pieces, CLEARED, removed),
+with SEED + 2026. Its frame: u along the road at the site, v across it toward the lower
+side (the pieces at (along, across) px from the site). In it:
+
+- relief: terraces flattened to their median (the maze's, YARD, GARDEN) and a low butte
+  (COMPOUND, raised 8 px), eased out over their last numbers, every change softly
+  capped at MAX_RELIEF px, faded to nothing within ROAD_GAP of a road (the road's
+  profile untouched: no fill), TRAIL_GAP of a trail, near the circuits and the water;
+  today -19..+26 px;
+- the maze (uphill of the road): MAZE_SIZE cells of MAZE px, MAZE_NEAR px from the road,
+  a depth-first maze (MAZE_LOOPS of its inner walls taken out), its entrance in the
+  column nearest MAZE_GATE (by the site) under a torii (`dojohall` 32), its exit toward
+  the compound, stone lanterns (`dojowall` 2) at both; walls in SECTION px sections:
+  the outer `dojowall` 1 (scale 100), the inner `hedge` (scale 150) or `dojowall` 4
+  (bamboo, scale 150), HEDGE_SHARE hedges; a cherry tree and a lantern in its middle;
+- the compound on its butte (HALLS): `dojohall` 2 facing the maze, two pagodas (16),
+  the bell pavilion (8), a torii (32) and lanterns before the hall;
+- the training yard (across the road): `ninjaprop` 1 (training dummies, DUMMIES rows),
+  2 (shuriken targets at its end, facing them), a bamboo palisade on three sides (open
+  toward the road), lanterns at its gate;
+- the koi pond (POND: the island's water too far, dug here): its water one level under
+  the garden's lowest ground, the banks above it, the water bit set; `ninjaprop` 4 (Dojo
+  Sakura's red arched bridge, 64 long along y) across it (WET_OK in `check_island.py`),
+  reeds and water lilies (`reeds`, `lilypads`, their tints), lanterns at its ends;
+- `watchtower` (TOWERS, 5: four leaning stilts braced crosswise, a plank parapet, a
+  hipped roof of dark shingles, a paper lantern glowing at night, a ladder at its front
+  turned toward the village; solid [7, 8]); cherry trees round the compound and the
+  pond (SAKURA).
+
+`ninjaprop` is drawn in variants (PARTS bits 1, 2, 4; SOLID_VARIANTS 2.2, [4.2, 1.4],
+[15.5, 33]). Today: 44 plaster walls, 24 hedges, 38 bamboo sections, 11 stone lanterns,
+1 hall, 2 pagodas, a bell pavilion, 2 torii, 9 dummies, 3 targets, the footbridge, 5
+watchtowers, 17 cherry trees, 21 reeds, 10 lilies; the pond 88 points.
 
 ## The indoor races' buildings (`race_buildings.py`)
 

@@ -38,6 +38,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
+from ninja_village import dress_ninja_village
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
 from banks import place_banks
@@ -836,7 +837,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "forge", "crucible", "minecart",
               # (Route des illusions' impossible shapes, polished stones and lanterns,
               # floating rocks, illusion_garden.py)
-              "impossible", "monolith", "floatrock"]
+              "impossible", "monolith", "floatrock",
+              # (Dédale Ninja's watchtowers; its training dummies, shuriken targets and
+              # footbridge: variants, ninja_village.py)
+              "watchtower", "ninjaprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1948,6 +1952,14 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "illusions"),
         footprint_cells, HUB_PROP_SCALE, SEED + 2027)
+    # Dédale Ninja's hidden village at its site (after the forge valley, last: every
+    # other site, road, trail and prop stays where it was; the plants under its pieces
+    # removed)
+    props = dress_ninja_village(
+        fin, names, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "ninja-maze"),
+        [resample_px(r) for r in data["roads"]], trails, footprint_cells,
+        HUB_PROP_SCALE, A_WATER, SEED + 2026)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")

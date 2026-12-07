@@ -452,3 +452,62 @@ describe("hub props: Route des illusions' garden", () => {
     expect(box?.max.z).toBeLessThan(6);
   });
 });
+
+describe("hub props: Dédale Ninja's hidden village", () => {
+  // (their solids, island.ts SOLID_PROPS and SOLID_VARIANTS)
+  it("keeps the watchtower's stilts and ladder within its solid, its lantern lit", () => {
+    const geometry = propModel("watchtower");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    let top = 0;
+    let bright = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      top = Math.max(top, z);
+      // (below the platform: the stilts, their feet, the ladder)
+      if (z < 25) {
+        expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(7.4);
+        expect(Math.abs(position?.getY(i) ?? 0)).toBeLessThanOrEqual(8.4);
+      }
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(top).toBeGreaterThan(40);
+    expect(bright).toBeGreaterThan(10);
+  });
+
+  it("draws the dummy, the target and the footbridge as parts, one bit each", () => {
+    const geometry = propModel("ninjaprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      expect(part?.getY(i)).toBe(1);
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const y = Math.abs(position?.getY(i) ?? 0);
+      // (each within its own solid: the bridge's deck and rails, the target's frame)
+      switch (bit) {
+        case 4: {
+          expect(x).toBeLessThanOrEqual(15.6);
+          expect(y).toBeLessThanOrEqual(33);
+
+          break;
+        }
+        case 2: {
+          expect(x).toBeLessThanOrEqual(4.2);
+
+          break;
+        }
+        case 1: {
+          expect(Math.hypot(x, y)).toBeLessThanOrEqual(3.6);
+
+          break;
+        }
+        // No default
+      }
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4]);
+  });
+});
