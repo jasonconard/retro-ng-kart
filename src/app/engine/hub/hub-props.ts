@@ -12,6 +12,7 @@ import {
   Vector3,
 } from "three";
 import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
+import { DOJO_PROPS } from "../world/props/dojo";
 import { ICE_PROPS } from "../world/props/ice";
 import { Island, IslandProp, NO_BIOME } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
@@ -1479,6 +1480,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   trafficlight: (b) => trafficLight(b),
   /** 16 × 6, ~12 high: a bus shelter or a newsstand kiosk: PARTS, its variants */
   busstop: () => undefined,
+  // ---- Dojo Sakura's (circuits.py: the arena's own models, at their size) ----
+  /** Its dojo hall, side halls, gate, bell pavilion, pagoda and torii: PARTS, its
+   * variants (dojoHallParts) */
+  dojohall: () => undefined,
+  /** Its courtyard wall's section, stone lantern or bamboo fence's section: PARTS,
+   * its variants (dojoWallParts) */
+  dojowall: () => undefined,
 };
 
 /**
@@ -2931,6 +2939,89 @@ function trafficLight(b: LowPolyBuilder) {
  * stop's sign on a post; the kiosk's green booth, its counter and awning, its
  * magazines in front, its lit sign
  */
+/** Dojo Sakura's halls (variant bits 1 to 8: the dojo hall, a side hall, the gate, the
+ * bell pavilion; [variant, width, depth]) */
+const DOJO_HALLS: [number, number, number][] = [
+  [1, 210, 72],
+  [2, 150, 56],
+  [4, 96, 44],
+  [8, 44, 44],
+];
+
+/**
+ * Dojo Sakura's buildings (the arena's own builders, world/props/dojo.ts, at their
+ * size), a bit of the variant each: its halls (DOJO_HALLS: width along x, their front
+ * at +y; the gate open in its middle), the pagoda (16), a torii (32: its feet 52 apart
+ * along x, the way through along y)
+ */
+function dojoHallParts(b: LowPolyBuilder, part: PropPart) {
+  const front = -Math.PI / 2;
+  for (const [bit, width, depth] of DOJO_HALLS) {
+    const model = {
+      type: "dojo-hall",
+      x: 0,
+      y: 0,
+      size: [width, depth],
+      gate: bit === 4,
+      bell: bit === 8,
+    };
+    part(bit, 1, 0, () =>
+      DOJO_PROPS["dojo-hall"](b, [0, 0, 0], 1, front, model)
+    );
+  }
+  part(16, 1, 0, () =>
+    DOJO_PROPS["dojo-pagoda"](b, [0, 0, 0], 1, front, {
+      type: "dojo-pagoda",
+      x: 0,
+      y: 0,
+    })
+  );
+  part(32, 1, 0, () =>
+    DOJO_PROPS["dojo-torii"](b, [0, 0, 0], 1, 0, {
+      type: "dojo-torii",
+      x: 0,
+      y: 0,
+    })
+  );
+}
+
+/**
+ * Dojo Sakura's small pieces (its own builders), a bit of the variant each: a section
+ * of its courtyard's wall (1: 24 long along x, stretched to fit by its scale), a stone
+ * lantern (2), a bamboo fence's section (4: 16 long along x)
+ */
+function dojoWallParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () =>
+    DOJO_PROPS["dojo-wall"](b, [0, 0, 0], 1, 0, {
+      type: "dojo-wall",
+      x: 0,
+      y: 0,
+      points: [
+        [-12, 0],
+        [12, 0],
+      ],
+    })
+  );
+  part(2, 1, 0, () =>
+    DOJO_PROPS["dojo-toro"](b, [0, 0, 0], 1, 0, {
+      type: "dojo-toro",
+      x: 0,
+      y: 0,
+    })
+  );
+  part(4, 1, 0, () =>
+    DOJO_PROPS["dojo-bamboo"](b, [0, 0, 0], 1, 0, {
+      type: "dojo-bamboo",
+      x: 0,
+      y: 0,
+      points: [
+        [-8, 0],
+        [8, 0],
+      ],
+    })
+  );
+}
+
 function busStopParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
     for (const [x, y] of [
@@ -3873,6 +3964,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   petrified: petrifiedParts,
   streetprop: streetPropParts,
   busstop: busStopParts,
+  dojohall: dojoHallParts,
+  dojowall: dojoWallParts,
 };
 
 /**

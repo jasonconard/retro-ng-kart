@@ -333,6 +333,28 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   streetprop: 2.5,
   trafficlight: 0.6,
   busstop: [8, 3],
+  // (Dojo Sakura's buildings and small pieces: their variants' own, SOLID_VARIANTS;
+  // the biggest here)
+  dojohall: [107, 38],
+  dojowall: [12, 2.2],
+};
+/**
+ * The props drawn in variants (a bit of their hue each) whose variants stop the kart
+ * differently: by type, the variant's own solid (as SOLID_PROPS), by its hue
+ */
+export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
+  // (Dojo Sakura's dojo hall, side hall, gate (its middle open), bell pavilion,
+  // pagoda, torii (its two feet))
+  dojohall: {
+    1: [107, 38],
+    2: [77, 30],
+    4: [16, 24, 32],
+    8: [24, 24],
+    16: [20, 20],
+    32: [2.7, 2.7, 26],
+  },
+  // (its wall's sections, stone lanterns, bamboo fences' sections)
+  dojowall: { 1: [12, 2.2], 2: 3.4, 4: [8, 1] },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
@@ -377,6 +399,8 @@ export class Island implements TerrainProvider {
   private readonly facet = { z: 0, wet: false };
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
   private readonly solidShape: SolidShape[];
+  /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
+  private readonly solidVariants: (Record<number, SolidShape> | undefined)[];
   /** The biggest solid's reach (px): the regions this close to a point are checked */
   private readonly solidReach: number;
 
@@ -388,6 +412,7 @@ export class Island implements TerrainProvider {
     this.width = (info.cols - 1) * info.cell;
     this.height = (info.rows - 1) * info.cell;
     this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
+    this.solidVariants = info.propTypes.map((type) => SOLID_VARIANTS[type]);
     this.solidReach =
       Math.max(
         ...this.solidShape.map((shape) =>
@@ -480,7 +505,9 @@ export class Island implements TerrainProvider {
 
   /** A prop's solid in every bucket it covers */
   private addSolid(region: IslandRegion, prop: IslandProp) {
-    const shape = this.solidShape[prop.type];
+    const shape =
+      this.solidVariants[prop.type]?.[prop.hue ?? 0] ??
+      this.solidShape[prop.type];
     // (the model's units drawn at prop.scale)
     const k = prop.scale;
     if (typeof shape === "number") {

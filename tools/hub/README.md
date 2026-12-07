@@ -597,9 +597,35 @@ into the ground's shader, each a square test and a texture read inside it), fadi
   their rotation turned by `FACING_TYPES`); its walls, string lights and goals are left
   out. Jungle Volcanique and Cratère come out identical (heights, flags, biomes, props
   and decals compared).
+- Dojo Sakura (`dojo-arena`, an arena: a walled temple courtyard open to the sky, so
+  laid in the open, not as a building): x0 5008, y0 5696, 1 turn, biome sakura; in the
+  sakura hills between the road from the city and the river (middle 5392, 6080; ~750
+  px from both), its gate west facing the road, the dojo hall east; start (5589, 6162)
+  px. Its spur road `[DOJO_ROAD, DOJO_GATE]` (last in ROADS) runs from a point on the
+  road from the city (4622, 6257) to the gate's front (5002, 6080): the courtyard is
+  entered through the gate's open middle. The two roads that went through its former
+  site go through `DOJO_JUNCTION` (the same point); `FORMER_SITES` keeps that place's
+  plateau and road cone, the trails' and the ruins' clearance (the ruins' lone pieces
+  draw their random numbers only away from the sites: a moved site would move every
+  piece after it, then the desert's sites, biomes, coast and trails), so no road, trail
+  or other region moves. `rim` 380, `apron` 300 (a flat courtyard: no crest), `yard`
+  292 (its decal cut at the walls' square, not the rim's circle; the green outside the
+  walls is the island's), `bare` (no wild grass on its gravel), `water_all` (its pond's
+  koi, lily pads and petals are water colours too, not lava). The module's
+  `baked_light(t)` divides out the slopes, the long evening shadows (recomputed from
+  `decor`, its random numbers reset) and the low sun's glow. Its props: sakura as
+  `sakura`, rocks; and two new hub types drawn in variants (PARTS, a bit of the hue
+  each, `VARIANT_TYPES` / `WALL_TYPES`): `dojohall` (1 dojo hall, 2 side hall, 4 gate,
+  8 bell pavilion, 16 pagoda, 32 torii, from world/props/dojo.ts) and `dojowall` (1 wall
+  section 24 long, 2 stone lantern, 4 bamboo fence section 16 long), their solids per
+  variant (`SOLID_VARIANTS`, island.ts: the gate open in its middle, the torii's two
+  feet); its strings of lanterns, the stage's and decks' skirts and the bridge are left
+  out (the relief and the decal carry them). Jungle Volcanique, Cratère and Patinoire
+  Glacier come out identical (their regions, decals and roads byte for byte).
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
-circuits, 2 fields' groups). The ground's shaders read 2 other textures
+circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
+the gardens' paths, the city's streets.) The ground's shaders read 2 other textures
 (`uHubGroundNoise`, `uGlowMap`), so at most 8 texture units (16 on every WebGL 2
 device).
 

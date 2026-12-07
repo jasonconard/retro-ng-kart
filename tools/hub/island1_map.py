@@ -169,7 +169,8 @@ SITES = [
     ("gala", "Soirée de Gala", 0.31, 0.75),
     ("robot-factory", "Usine de robots", 0.21, 0.81),
     ("soup-forest", "Forêt Potage", 0.36, 0.39),
-    ("dojo-arena", "Dojo Sakura", 0.15, 0.27),
+    # (on its circuit's start: the circuit is laid into the island, circuits.py)
+    ("dojo-arena", "Dojo Sakura", None, None),
     ("ninja-maze", "Dédale Ninja", 0.21, 0.18),
     ("valhalla", "Valhalla", 0.41, 0.17),
     ("frost-peak", "Frost Peak", 0.57, 0.23),
@@ -204,15 +205,27 @@ CRATER_JUNCTION = (0.56, 0.72)
 # not raised to the ground there before the arena is laid, a plateau that goes away)
 ICE_JUNCTION = (0.665, 0.277)
 ICE_GATE = (18960 / (W * CELL), 6136 / (H * CELL))
+# The road's bend south of the sakura hills (Dojo Sakura's site before the arena was laid
+# into the island south-east of it); its spur road from the road from the city (a point
+# on it, map px) to the courtyard's gate (in its west wall: map px, before it)
+DOJO_JUNCTION = (0.15, 0.27)
+DOJO_ROAD = (4622 / (W * CELL), 6257 / (H * CELL))
+DOJO_GATE = (5002 / (W * CELL), 6080 / (H * CELL))
+# The sites moved onto their circuit since the ruins and the trails were laid, at their
+# former places: their plateaus kept (the roads' profiles and the trails there stay as
+# they were), the ruins keep away from them (far from the desert: the lone pieces'
+# random numbers are drawn only away from the sites, a site moved would move every
+# piece after it, all over the desert), the trails too
+FORMER_SITES = {"dojo-arena": DOJO_JUNCTION}
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
     # The west loop: the city, the harbour, the plains
     ["village", (0.30, 0.57), "tina", (0.20, 0.60), "city", "harbour"],
-    ["city", "rooftop-arena", (0.17, 0.45), (0.17, 0.36), "dojo-arena"],
+    ["city", "rooftop-arena", (0.17, 0.45), (0.17, 0.36), DOJO_JUNCTION],
     ["city", "urban-tour", (0.19, 0.72), "robot-factory"],
     ["tina", (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
-    ["dojo-arena", "ninja-maze", (0.30, 0.14), "valhalla"],
+    [DOJO_JUNCTION, "ninja-maze", (0.30, 0.14), "valhalla"],
     # North: the forest, the mountain
     ["village", (0.40, 0.48), "soup-forest", (0.40, 0.28), "valhalla"],
     ["soup-forest", (0.45, 0.33), (0.52, 0.30), "frost-peak", (0.62, 0.25),
@@ -241,6 +254,8 @@ ROADS += [
     # (into Patinoire Glacier from its boards' north gap, through a gate in its glacier's
     # walls: the rink itself left clear; last, as Cratère's)
     [ICE_GATE, ICE_JUNCTION],
+    # (to Dojo Sakura's gate, the courtyard itself left clear; last, as Cratère's)
+    [DOJO_ROAD, DOJO_GATE],
 ]
 
 # ---------------------------------------------------------------------------
@@ -594,8 +609,9 @@ def generate():
     soft = ndimage.gaussian_filter(band.astype(float), 3)
     bridges = road_mask & (river_mask | lake_mask)
     height = np.where(bridges, height, height + (smooth - height) * soft)
-    # Flat site plateaus
-    for sid, _, x, y in SITES:
+    # Flat site plateaus (the sites moved onto their circuit keep theirs at their former
+    # places: the roads and trails there stay as they were)
+    for sid, _, x, y in SITES + [(s, "", x, y) for s, (x, y) in FORMER_SITES.items()]:
         sx, sy = cell((x, y))
         r = np.hypot(XX - sx, YY - sy)
         # (a teleport pad's smaller: on the crater's rim)
@@ -797,7 +813,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the crystal waste's crystals and petrified trunks, crystal_waste.py)
               "crystal", "petrified",
               # (the city's street furniture, city_streets.py)
-              "streetprop", "trafficlight", "busstop"]
+              "streetprop", "trafficlight", "busstop",
+              # (Dojo Sakura's halls, pagoda and torii; its walls, stone lanterns and
+              # bamboo fences: variants, circuits.py)
+              "dojohall", "dojowall"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -970,7 +989,8 @@ def finalize(data):
     clear = BRIDGE_CLEARANCE / HEIGHT_MAX
     all_pts, all_prof = [], []
     grade = ROAD_GRADE * CELL / HEIGHT_MAX  # height fraction per cell
-    site_cells = np.array([cell((x, y)) for _, _, x, y in SITES])
+    site_cells = np.array([cell((x, y)) for _, _, x, y in SITES] +
+                          [cell(p) for p in FORMER_SITES.values()])
     max_cut = 0.0
     crossings = []  # (first, last sample over the water, the road's index)
     offset = 0
@@ -1350,7 +1370,8 @@ def place_ruins(fin, names, taken):
     biome = fin["biome"]
     h = fin["h"]
     desert = biome == names.index("desert")
-    sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
+    sites = np.array([cell(FORMER_SITES.get(sid, (x, y))) for sid, _, x, y in SITES]) \
+        * CELL
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"] | fin["road"] |
                                       fin["bridge"], iterations=2)
     out = []
@@ -1859,9 +1880,12 @@ def export(data, out_dir):
     # The dirt trails to the lookouts, lone ruins, falls, lighthouses... (last: the
     # roads, bridges and every other prop stay where they were; the plants along them
     # removed, a narrow band of ground eased under them)
+    # (the sites moved onto their circuit kept clear at their former places too: the
+    # trails stay where they were)
     props, lookout_props, trails = lay_trails(
         fin, CELL, names, PROP_TYPES, props, falls,
-        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
+        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES] +
+        [(cell(p)[0] * CELL, cell(p)[1] * CELL) for p in FORMER_SITES.values()],
         SEED + 2018)
     props += lookout_props
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
