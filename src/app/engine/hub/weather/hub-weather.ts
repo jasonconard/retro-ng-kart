@@ -57,6 +57,8 @@ const BIOME_DRIFT: Record<string, number> = {
 const BIOME_SPORES: Record<string, number> = { mushroom: 0.75 };
 /** The glittering dust always in the air of a biome (the crystal waste) */
 const BIOME_STARDUST: Record<string, number> = { crystalwaste: 0.35 };
+/** The embers always rising in a biome (Lava Works' valley of forges) */
+const BIOME_EMBERS: Record<string, number> = { forgevalley: 0.3 };
 
 export interface BiomeWeatherNow {
   /** The weather of the slot, the next one, and how far the fade to it is (0..1) */
@@ -171,11 +173,13 @@ export class HubWeatherState {
   private readonly drift: number[];
   private readonly spores: number[];
   private readonly stardust: number[];
+  private readonly embers: number[];
 
   constructor(biomes: readonly string[], seed = 1) {
     this.drift = biomes.map((id) => BIOME_DRIFT[id] ?? 0);
     this.spores = biomes.map((id) => BIOME_SPORES[id] ?? 0);
     this.stardust = biomes.map((id) => BIOME_STARDUST[id] ?? 0);
+    this.embers = biomes.map((id) => BIOME_EMBERS[id] ?? 0);
     this.schedule = new HubWeatherSchedule(biomes, seed);
     this.biomeParams = biomes.map(() => cloneParams(BASE_WEATHER));
     this.biomeNow = biomes.map((_, index) => this.schedule.at(index, 0));
@@ -199,6 +203,7 @@ export class HubWeatherState {
       params.drift = Math.max(params.drift, this.drift[b], params.sand * 0.8);
       params.spores = Math.max(params.spores, this.spores[b]);
       params.stardust = Math.max(params.stardust, this.stardust[b]);
+      params.embers = Math.max(params.embers, this.embers[b]);
     }
 
     // Around the kart: the nearby biomes' weathers, weighted

@@ -1081,6 +1081,15 @@ export const BIOME_WEATHERS: Record<
     ["crystal-mist", "R"],
     ["aurora", "R"],
   ],
+  // (Lava Works' valley of forges: the volcano's ash and smog, heat haze)
+  forgevalley: [
+    ["volcanic", "C"],
+    ["smog", "C"],
+    ["ash", "U"],
+    ["heatwave", "U"],
+    ["neutral", "U"],
+    ["blood-moon", "R"],
+  ],
   swamp: [
     ["fog", "C"],
     ["drizzle", "C"],

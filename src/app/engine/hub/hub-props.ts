@@ -1499,7 +1499,188 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its courtyard wall's section, stone lantern or bamboo fence's section: PARTS,
    * its variants (dojoWallParts) */
   dojowall: () => undefined,
+  // ---- Lava Works' valley of forges (forge_valley.py) ----
+  /** Half 34 × 23, ~66 high (its smoke ~100): a forge (see forge()) */
+  forge: (b) => forge(b),
+  /** Radius 10, ~15 high: a crucible of molten metal (see crucible()) */
+  crucible: (b) => crucible(b),
+  /** 24 long along y: a rail's segment on its iron girders (its wagon: PARTS, its
+   * variants: see minecartParts) */
+  minecart: (b) => minecartRails(b),
 };
+
+const FORGE_STONE = "#4a4448";
+const FORGE_BRICK = "#5e3236";
+const FORGE_BRICK_DARK = "#40222a";
+const FORGE_ROOF = "#3a3740";
+const FORGE_IRON = "#4c4a54";
+const FURNACE = "#ff7a1e";
+const FURNACE_HOT = "#ffc84a";
+const FORGE_WINDOW = "#ffa040";
+const SMOKE = "#5a5560";
+const SMOKE_LIGHT = "#7a737e";
+const SLEEPER = "#4a3a30";
+const WAGON_RUST = "#7a4a34";
+const WAGON_DARK = "#4e3024";
+const SLAG_DARK = "#2e2a2e";
+
+/**
+ * Half 34 x 23, ~66 high: a forge of dark bricks (Lava Works' walls), banded, its
+ * pitched iron roof and the glowing slits of its ridge vent, lit windows round it, the
+ * glowing mouth of its furnace under an iron hood at its front (+y), two tall brick
+ * chimneys at the back, glowing at their rim, their smoke drifting away in puffs
+ */
+function forge(b: LowPolyBuilder) {
+  const [hx, hy, wall] = [30, 18, 20];
+  b.box([0, 0, 0], 68, 46, 1.5, 0, FORGE_STONE);
+  b.box([0, 0, 0], hx * 2, hy * 2, wall, 0, FORGE_BRICK);
+  band(b, hx, hy, 0, 3, FORGE_BRICK_DARK);
+  band(b, hx, hy, wall - 1.6, wall, FORGE_BRICK_DARK);
+  // Pilasters and lit windows between them (not over the furnace)
+  for (const side of SIDES) {
+    const half = side === "front" || side === "back" ? hx : hy;
+    const step = (2 * half - 4) / 4;
+    for (let k = 0; k <= 4; k++) {
+      panel(
+        b,
+        hx,
+        hy,
+        side,
+        -half + 2 + step * k,
+        2.4,
+        3,
+        wall - 1.6,
+        FORGE_BRICK_DARK
+      );
+    }
+    for (let k = 0; k < 4; k++) {
+      const u = -half + 2 + step * (k + 0.5);
+      if (side === "front" && Math.abs(u) < 14) {
+        continue;
+      }
+      panel(b, hx, hy, side, u, 3.2, 9, 14, FORGE_WINDOW, true, 0.3);
+    }
+  }
+  // The roof, its ridge along x; the gables; the vent along the ridge, glowing slits
+  const ridge = wall + 10;
+  quad(
+    b,
+    [-hx - 1, -hy - 1, wall],
+    [hx + 1, -hy - 1, wall],
+    [hx + 1, 0, ridge],
+    [-hx - 1, 0, ridge],
+    FORGE_ROOF
+  );
+  quad(
+    b,
+    [hx + 1, hy + 1, wall],
+    [-hx - 1, hy + 1, wall],
+    [-hx - 1, 0, ridge],
+    [hx + 1, 0, ridge],
+    FORGE_ROOF
+  );
+  b.tri([hx, hy, wall], [hx, -hy, wall], [hx, 0, ridge], FORGE_BRICK);
+  b.tri([-hx, -hy, wall], [-hx, hy, wall], [-hx, 0, ridge], FORGE_BRICK);
+  b.box([0, 0, ridge - 1], 36, 6, 4, 0, FORGE_IRON);
+  for (const y of [-3.1, 3.1]) {
+    for (let x = -15; x <= 15; x += 6) {
+      quad(
+        b,
+        [x - 1.6, y, ridge + 0.4],
+        [x + 1.6, y, ridge + 0.4],
+        [x + 1.6, y, ridge + 2.4],
+        [x - 1.6, y, ridge + 2.4],
+        FURNACE,
+        true,
+        true
+      );
+    }
+  }
+  b.box([0, 0, ridge + 3], 38, 7.5, 0.8, 0, FORGE_ROOF);
+  // The furnace at the front: its brick surround, the glowing mouth, the hood
+  b.box([0, hy, 0], 22, 8, 17, 0, FORGE_BRICK_DARK);
+  panel(b, 11, hy + 4, "front", 0, 13, 0, 10, FURNACE, true, 0.2);
+  panel(b, 11, hy + 4, "front", 0, 8, 0, 6.5, FURNACE_HOT, true, 0.35);
+  b.box([0, hy + 1, 17], 26, 9, 2.5, 0, FORGE_IRON);
+  b.box([0, hy + 1, 19.5], 20, 6, 1.5, 0, FORGE_ROOF);
+  // Two tall chimneys at the back, banded, glowing at their rim, smoking
+  for (const [x, y, top] of [
+    [-17, -9, 66],
+    [15, -10, 56],
+  ]) {
+    b.prism([x, y, 0], [x, y, top], 4.6, 3.4, 8, FORGE_BRICK, FORGE_BRICK_DARK);
+    for (const z of [top - 14, top - 4]) {
+      b.prism([x, y, z], [x, y, z + 1.6], 3.9, 3.9, 8, FORGE_IRON);
+    }
+    drum(b, x, y, top, top + 0.6, 3.6, 3.6, 8, FURNACE, FURNACE, true);
+    for (const [dx, dy, dz, r] of [
+      [1, 0, 4.5, 3.2],
+      [3, -0.8, 10.5, 4.4],
+      [6, -1.6, 17.5, 5.6],
+      [10, -2.4, 25.5, 6.8],
+    ]) {
+      b.blob(
+        [x + dx, y + dy, top + dz],
+        r,
+        r * 0.8,
+        dz > 15 ? SMOKE_LIGHT : SMOKE,
+        0.22
+      );
+    }
+  }
+}
+
+/**
+ * Radius 10, ~15 high: a crucible of molten metal, an iron vat on its brick foot,
+ * banded, its glowing surface inside its rim, a pouring lip at its front (+y), two
+ * trunnions
+ */
+function crucible(b: LowPolyBuilder) {
+  drum(b, 0, 0, 0, 3, 9.6, 9.4, 10, FORGE_BRICK_DARK);
+  drum(b, 0, 0, 3, 13, 7.6, 9.2, 12, FORGE_IRON);
+  drum(b, 0, 0, 6.5, 7.6, 8.6, 8.8, 12, FORGE_ROOF);
+  drum(b, 0, 0, 13, 14.2, 9.7, 9.7, 12, FORGE_ROOF);
+  drum(b, 0, 0, 14.2, 14.5, 8.4, 8.4, 12, FURNACE, FURNACE_HOT, true);
+  b.prism([0, 8.4, 13.2], [0, 9.9, 14.2], 1.6, 1.1, 5, FORGE_IRON);
+  glowBox(b, [0, 9.2, 14.2], 1.4, 1, 0.4, FURNACE_HOT);
+  for (const x of [-9.9, 9.9]) {
+    b.prism([x * 0.9, 0, 9.5], [x, 0, 9.5], 1.2, 1.2, 6, FORGE_ROOF);
+  }
+}
+
+/**
+ * A rail's segment, 24 long along y: two iron girders (it crosses the lava canals on
+ * them, the valley's footbridges), its sleepers, its two rails
+ */
+function minecartRails(b: LowPolyBuilder) {
+  for (const x of [-3.4, 3.4]) {
+    b.box([x, 0, 0], 1.3, 24, 2.4, 0, FORGE_IRON);
+  }
+  for (let y = -10.5; y <= 10.5; y += 3.5) {
+    b.box([0, y, 2.4], 9, 1.6, 0.8, 0, SLEEPER);
+  }
+  for (const x of [-2.6, 2.6]) {
+    b.box([x, 0, 3.2], 0.7, 24, 0.9, 0, STEEL_DARK);
+  }
+}
+
+/**
+ * A rail's wagon (variant bit 1 off; on: the rails alone): its rusty tub, banded, on
+ * four wheels on the rails, heaped with glowing ore and dark slag
+ */
+function minecartParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 0, 0, () => {
+    for (const y of [-2.8, 2.8]) {
+      b.prism([-3.4, y, 5.4], [3.4, y, 5.4], 1.4, 1.4, 6, FORGE_ROOF);
+    }
+    b.box([0, 0, 5.4], 7.4, 9.4, 1, 0, WAGON_DARK);
+    b.box([0, 0, 6.4], 7.8, 9.8, 4.6, 0, WAGON_RUST);
+    b.box([0, 0, 8.4], 8, 10, 0.9, 0, WAGON_DARK);
+    b.blob([0.8, 0.6, 11.2], 3.1, 1.6, FURNACE, 0.3, true);
+    b.blob([-1.6, -2, 11], 2.3, 1.3, SLAG_DARK, 0.3);
+    b.blob([1.4, -2.6, 11.1], 1.6, 1.1, FURNACE_HOT, 0.3, true);
+  });
+}
 
 /**
  * An arena's own model (world/props/), its front (the way it faces: the builder's
@@ -4817,6 +4998,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   busstop: busStopParts,
   dojohall: dojoHallParts,
   dojowall: dojoWallParts,
+  minecart: minecartParts,
 };
 
 /**
