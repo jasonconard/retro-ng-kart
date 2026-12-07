@@ -26,13 +26,17 @@ jungle, the sakura hills...).
 
 island1_map.py's export calls dress_woodland last, after the ninja village: every
 other site, road, trail and prop stays where it was; its own random numbers
-(SEED + 2030).
+(SEED + 2030), drawn by position (local_random.py: a hash of the tree's place, the
+grove's square): a tree removed or added somewhere (a site placed in a wood) changes
+nothing elsewhere.
 """
 
 import math
 
 import numpy as np
 from scipy.spatial import cKDTree
+
+from local_random import local_uniform, scaled_int
 
 #: The biomes dressed: biome -> (the trees replaced, their shares: (birch clump in a
 #: birch grove, autumn tree in an autumn grove, dead tree, fallen trunk, stump)
@@ -85,7 +89,6 @@ def dress_woodland(fin, names, props, prop_types, cell, sites, trails, scale_k, 
     """The woods' variety (see above). `sites`: [(name, (x, y))] px; `trails`: px
     polylines; `scale_k`: the props drawn this much bigger. Returns the props (a few
     trees replaced by `woodland`'s variants, a few resized) and the counts per biome"""
-    rng = np.random.default_rng(seed)
     h = fin["h"]
     rows, cols = h.shape
     biome = fin["biome"]
@@ -116,9 +119,14 @@ def dress_woodland(fin, names, props, prop_types, cell, sites, trails, scale_k, 
     keep = [(np.asarray(p, float), DRESSED_KEEP if s in dressed else SITE_KEEP)
             for s, p in sites]
 
-    # The groves' themes, drawn once per square (row-major: deterministic)
+    # The groves' themes, drawn once per square (a fixed grid over the island: each
+    # square's number its own, whatever is placed elsewhere)
     gcols, grows = cols * cell // GROVE + 1, rows * cell // GROVE + 1
-    themes = rng.random((grows, gcols))
+    themes = np.random.default_rng(seed).random((grows, gcols))
+    # (each tree's numbers drawn by its place: the variant's two rolls, its scale, its
+    # turn, the stump's scale, the size's roll and scale)
+    draws = local_uniform(seed + 1, xy[:, 0], xy[:, 1], n=7) if len(xy) else \
+        np.zeros((0, 7))
 
     def theme(x, y, odds):
         r = themes[min(grows - 1, int(y // GROVE)), min(gcols - 1, int(x // GROVE))]
@@ -171,14 +179,15 @@ def dress_woodland(fin, names, props, prop_types, cell, sites, trails, scale_k, 
             continue
         shares, odds = BIOMES[b][1], BIOMES[b][2]
         th = theme(x, y, odds)
-        r = rng.random()
+        u = draws[k]
+        r = u[0]
         variant = 0
         if th == BIRCH and r < shares[0]:
             variant = BIRCH
         elif th == AUTUMN and t != "pine" and r < shares[1]:
             variant = AUTUMN
         else:
-            r = rng.random()
+            r = u[1]
             if r < shares[2]:
                 variant = DEAD
             elif r < shares[2] + shares[3]:
@@ -188,23 +197,23 @@ def dress_woodland(fin, names, props, prop_types, cell, sites, trails, scale_k, 
         if variant and near_made(x, y, BUILDING_KEEP):
             variant = 0
         if variant:
-            scale = int(rng.integers(*SCALES[variant]))
-            rot = int(rng.integers(0, 360))
+            scale = int(scaled_int(u[2], *SCALES[variant]))
+            rot = int(scaled_int(u[3], 0, 360))
             if variant == FALLEN and not fallen_fits(k, x, y, scale, rot):
                 variant = STUMP
-                scale = int(rng.integers(*SCALES[STUMP]))
+                scale = int(scaled_int(u[4], *SCALES[STUMP]))
             out.append([woodland, x, y, scale, rot, variant])
             counts[b][NAMES[variant]] = counts[b].get(NAMES[variant], 0) + 1
             continue
         # (the trees kept: a few saplings, a few old giants)
-        r = rng.random()
+        r = u[5]
         q = list(p)
         if r < SAPLINGS[0]:
-            q[3] = int(rng.integers(*SAPLINGS[1]))
+            q[3] = int(scaled_int(u[6], *SAPLINGS[1]))
             counts[b]["sapling"] = counts[b].get("sapling", 0) + 1
         elif r < SAPLINGS[0] + GIANTS[0] and road_px[j, i] > GIANT_ROAD and \
                 not near_made(x, y, GIANT_BUILDING):
-            q[3] = int(rng.integers(*GIANTS[1]))
+            q[3] = int(scaled_int(u[6], *GIANTS[1]))
             counts[b]["giant"] = counts[b].get("giant", 0) + 1
         out.append(q)
     print("woodland: " + "; ".join(

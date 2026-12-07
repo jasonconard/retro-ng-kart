@@ -34,8 +34,13 @@ the slope to a river or a lake that is already there.
 
 island1_map.py's export calls lay_streams last (after the footings: every road,
 bridge, trail, site, circuit and prop stays where it was; only the ground within
-STREAM_BANK cells of the new water changes): its own random numbers (SEED + 2054;
-the culverts' streams [SEED + 2054, 1]).
+STREAM_BANK cells of the new water changes): its own random numbers (SEED + 2054),
+drawn by position (local_random.py): the sources tried in the order of a score per
+cell (its height times a hash of its place, not a shuffle of the island's
+candidates), each stream's meanders, stones, reeds, pebbles and culvert heads from a
+generator keyed by its source's cell. A site placed somewhere removes or moves only
+the streams that touch it (and lets a source near them take their place), the
+others stay exactly as they were (check_locality.py).
 """
 
 import math
@@ -46,6 +51,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
+from local_random import local_rng, local_uniform
 from banks import PEBBLE_HUES, PEBBLE_SCALES, REED_HUES, REED_SCALES
 from landmarks_country import PLANTS
 from trails import AIRBORNE, OBSTACLE_DEFAULT, OBSTACLES, facing
@@ -317,14 +323,13 @@ def lay_streams(fin, names, props, prop_types, cell, sites, trails, approaches,
     streams, taken = [], np.zeros((rows, cols), bool)
     starts = np.flatnonzero(target)
     tried = _pick(_graph(hs, ok, target, extra, rows, cols), starts, ok | fresh, h, hs, fin,
-                  fresh, src_biome & clear_pool, None, streams, taken, rng, cell,
+                  fresh, src_biome & clear_pool, None, streams, taken, seed, cell,
                   STREAMS[1])
     first = len(streams)
-    rng_c = np.random.default_rng([seed, 1])
     tried += _pick(_graph(hs, ok_cross, target, extra + CULVERT_COST * cross, rows, cols,
                           gap),
                    starts, ok_cross | fresh, h, hs, fin, fresh, src_biome & clear_pool, gap,
-                   streams, taken, rng_c, cell, STREAMS[1])
+                   streams, taken, seed, cell, STREAMS[1])
     lines = [s["line"] for s in streams]
 
     if not streams:
@@ -394,6 +399,8 @@ def lay_streams(fin, names, props, prop_types, cell, sites, trails, approaches,
     t_culvert = prop_types.index("culvert")
     added = []
     for s in streams:
+        # (its own numbers, by its source's cell)
+        rng = local_rng(seed, 2, *s["src"])
         line = s["line"]
         si, sj = line[0]
         dx, dy = line[min(4, len(line) - 1)] - line[0]
@@ -440,6 +447,7 @@ def lay_streams(fin, names, props, prop_types, cell, sites, trails, approaches,
     # (a culvert's two heads: a stone headwall on each side of the road or the trail,
     # along it, facing the water, its hue the stone's tint)
     for s in streams:
+        rng_c = local_rng(seed, 3, *s["src"])
         for x, y, (fx, fy) in s["culverts"]:
             added.append([t_culvert, int(round(x * cell)), int(round(y * cell)),
                           int(rng_c.integers(*HEAD_SCALE)),
@@ -451,6 +459,8 @@ def lay_streams(fin, names, props, prop_types, cell, sites, trails, approaches,
         out.append({"source": (int(round(si * cell)), int(round(sj * cell))),
                     "mouth": (mi * cell, mj * cell), "length": int(s["length"] * cell),
                     "drop": int(s["prof"][0] - s["prof"][-1]),
+                    "line": [(round(float(x) * cell, 1), round(float(y) * cell, 1))
+                             for x, y in s["line"]],
                     "culverts": [(int(round(x * cell)), int(round(y * cell)))
                                  for x, y, _ in s["culverts"]]})
     print("streams: %d (%d water points, %d culverts: %d heads), %d plants cleared, "
@@ -467,21 +477,22 @@ def lay_streams(fin, names, props, prop_types, cell, sites, trails, approaches,
     return kept + added, out
 
 
-def _pick(graph, starts, free, h, hs, fin, fresh, src_ok, gap, streams, taken, rng, cell,
+def _pick(graph, starts, free, h, hs, fin, fresh, src_ok, gap, streams, taken, seed, cell,
           most):
     """The streams found on a graph (_graph's, searched up from `starts`) added to `streams` (up to `most` in
     all): its sources high on their biomes, reached, a long enough way down, apart
     from the others'; with `gap` (the culverts' spans) only those passing one (at most
-    CULVERTS, each at most CULVERT_SPAN cells long). Returns how many were tried"""
+    CULVERTS, each at most CULVERT_SPAN cells long). The candidates tried in the order
+    of their height times a number drawn by their place (0.6 to 1), each stream's line
+    waved by numbers of its own (its source's cell). Returns how many were tried"""
     rows, cols = h.shape
     cost, pred, _ = dijkstra(graph, directed=True, indices=starts, min_only=True,
                              return_predecessors=True)
     cost = cost.reshape(rows, cols)
     cand = np.argwhere(src_ok & np.isfinite(cost) &
                        (cost > LENGTH[0] * 1.2) & (cost < LENGTH[1] * 1.2))
-    rng.shuffle(cand)
-    order = np.argsort(-hs[cand[:, 0], cand[:, 1]] * rng.uniform(0.6, 1.0, len(cand)),
-                       kind="stable")
+    score = 0.6 + 0.4 * local_uniform(seed, cand[:, 0], cand[:, 1])[:, 0]
+    order = np.argsort(-hs[cand[:, 0], cand[:, 1]] * score, kind="stable")
     cand = cand[order]
     tried = 0
     for j, i in cand:
@@ -506,7 +517,7 @@ def _pick(graph, starts, free, h, hs, fin, fresh, src_ok, gap, streams, taken, r
         pj, pi = path[:, 1].astype(int), path[:, 0].astype(int)
         if taken[pj, pi].any():
             continue
-        line = _shape(path, free, rng)
+        line = _shape(path, free, local_rng(seed, 1, i, j))
         culverts, spans = [], np.zeros(len(line), bool)
         if gap is not None:
             spans = gap[np.clip(np.round(line[:, 1]).astype(int), 0, rows - 1),
