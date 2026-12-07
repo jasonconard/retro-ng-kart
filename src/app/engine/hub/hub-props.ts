@@ -56,6 +56,9 @@ const SWAY: Record<string, { bend: number; leaves: number }> = {
   reeds: { bend: 4.5, leaves: 0.5 },
   // (the swamp's trees: their crowns heavy, their hanging moss shivering)
   swamptree: { bend: 2, leaves: 0.9 },
+  // (the woods' variety: its trees sway, its trunks on the ground and stumps barely;
+  // drawn in parts, see partSwayMaterial)
+  woodland: { bend: 5, leaves: 1.2 },
 };
 
 /**
@@ -1634,6 +1637,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A training dummy, a shuriken target or the pond's red footbridge: PARTS, its
    * variants (ninjaPropParts) */
   ninjaprop: () => undefined,
+  // ---- The woods' variety (woodland.py) ----
+  /** A clump of birches, an autumn tree, a dead tree, a mossy fallen trunk or a
+   * stump: PARTS, its variants (woodlandParts) */
+  woodland: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -5861,6 +5868,182 @@ type PropPart = (
   draw: () => void
 ) => void;
 
+const BIRCH_BARK = "#ece8dc";
+const BIRCH_MARK = "#34302c";
+const BIRCH_LEAF = "#a9d46a";
+const BIRCH_LEAF_DARK = "#8cc052";
+const AUTUMN = ["#c4602a", "#e08a34", "#d9a93c", "#a8462a"];
+const DEAD_GREY = "#8f8a84";
+const DEAD_GREY_DARK = "#6d6964";
+const STUMP_CUT = "#b89c74";
+const MOSS_LIGHT = "#7aa646";
+
+/**
+ * The woods' variety (woodland.py), one shown each: a clump of three slender birches
+ * (1), an autumn broadleaf (2), a dead tree, grey and bare (4), a mossy trunk fallen
+ * along x, its root plate up (8), a mossy stump (16); each within its solid
+ * (island.ts SOLID_VARIANTS)
+ */
+function woodlandParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const stems: [number, number, number, number, number][] = [
+      [0, 0, 27, 1.15, 0.6],
+      [2.2, 1.3, 22, 0.9, -0.4],
+      [-1.6, 1.9, 18, 0.8, 0.9],
+    ];
+    for (const [x, y, h, r, lean] of stems) {
+      const tx = x + Math.cos(lean) * 1.6;
+      const ty = y + Math.sin(lean) * 1.6;
+      b.prism([x, y, 0], [tx, ty, h], r, r * 0.6, 5, BIRCH_BARK);
+      // (the black marks on the white bark)
+      for (const t of [0.18, 0.37, 0.55]) {
+        const z = h * t;
+        const mx = x + (tx - x) * t;
+        const my = y + (ty - y) * t;
+        b.prism(
+          [mx, my, z],
+          [mx, my, z + 0.7],
+          r * 1.05,
+          r * 1.02,
+          5,
+          BIRCH_MARK
+        );
+      }
+      b.blob([tx, ty, h - 3], 4.2 + h * 0.08, 5.6 + h * 0.12, BIRCH_LEAF);
+      b.blob([tx + 1.6, ty - 1, h - 7], 3.2, 3.6, BIRCH_LEAF_DARK);
+    }
+  });
+  part(2, 1, 0, () => {
+    b.prism([0, 0, 0], [0, 0, 15], 2.3, 1.5, 6, BARK_DARK);
+    b.prism([0, 0, 10], [5, 2, 17], 1, 0.6, 5, BARK_DARK);
+    b.prism([0, 0, 12], [-4, -2.5, 18], 0.9, 0.5, 5, BARK_DARK);
+    b.blob([0, 0, 22], 11, 7.5, AUTUMN[0]);
+    b.blob([6, 2.5, 19], 7.5, 5.5, AUTUMN[1]);
+    b.blob([-5, -3, 18], 7, 5, AUTUMN[2]);
+    b.blob([1.5, -4, 26], 5.5, 4, AUTUMN[3]);
+    // (a few leaves fallen round its foot)
+    for (let k = 0; k < 7; k++) {
+      const a = k * 2.3 + 0.4;
+      const d = 4 + (k % 3) * 2.2;
+      const x = Math.cos(a) * d;
+      const y = Math.sin(a) * d;
+      b.tri(
+        [x - 0.9, y - 0.4, 0.15],
+        [x + 0.9, y - 0.3, 0.15],
+        [x, y + 1, 0.2],
+        AUTUMN[k % AUTUMN.length],
+        true
+      );
+    }
+  });
+  part(4, 1, 0, () => {
+    // (the trunk, snapped high, its bare limbs and twigs)
+    b.prism([0, 0, 0], [0.6, 0.3, 21], 2.4, 1.1, 6, DEAD_GREY);
+    b.prism([0.6, 0.3, 21], [0.9, 0.2, 23.5], 1.1, 0.4, 5, DEAD_GREY_DARK);
+    const limbs: [Vec, Vec, number][] = [
+      [[0.2, 0.1, 9], [7, 2, 16], 0.9],
+      [[0.4, 0.2, 13], [-6, -2.5, 20], 0.8],
+      [[0.5, 0.2, 17], [3, -5, 23], 0.6],
+      [[0.3, 0.1, 6], [-5, 3, 9], 0.6],
+    ];
+    for (const [a, c, r] of limbs) {
+      b.prism(a, c, r, r * 0.35, 4, DEAD_GREY);
+      // (a twig forking off near its end)
+      const m: Vec = [
+        a[0] + (c[0] - a[0]) * 0.7,
+        a[1] + (c[1] - a[1]) * 0.7,
+        a[2] + (c[2] - a[2]) * 0.7,
+      ];
+      b.prism(
+        m,
+        [m[0] + (c[1] - a[1]) * 0.3, m[1] - (c[0] - a[0]) * 0.3, m[2] + 3],
+        r * 0.4,
+        0.1,
+        3,
+        DEAD_GREY_DARK
+      );
+    }
+    // (its roots gripping the ground)
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.57 + 0.4;
+      b.prism(
+        [Math.cos(a) * 1.4, Math.sin(a) * 1.4, 1.6],
+        [Math.cos(a) * 4, Math.sin(a) * 4, -0.5],
+        0.9,
+        0.35,
+        4,
+        DEAD_GREY_DARK
+      );
+    }
+  });
+  part(8, 1, 0, () => {
+    // (the trunk lying along x, its end broken, the root plate standing up)
+    b.prism([-11, 0, 2.6], [12.5, 0.4, 2.2], 2.7, 2.1, 7, BARK);
+    b.prism([12.5, 0.4, 2.2], [13.6, 0.4, 2.3], 2.1, 1.2, 7, WOOD_CUT);
+    b.prism(
+      [-12.4, 0, 3.4],
+      [-11.2, 0, 3.4],
+      4.6,
+      4.6,
+      8,
+      BARK_DARK,
+      BARK_DARK
+    );
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.26 + 0.3;
+      b.prism(
+        [-12.6, Math.cos(a) * 3, 3.4 + Math.sin(a) * 3],
+        [-13.6, Math.cos(a) * 4.8, 3.4 + Math.sin(a) * 4.8],
+        0.6,
+        0.2,
+        3,
+        BARK_DARK
+      );
+    }
+    // (the moss over its top, a broken branch, mushrooms along its side)
+    for (const [x, r] of [
+      [-6, 2.6],
+      [0, 2.2],
+      [6, 2.4],
+    ] as [number, number][]) {
+      b.blob([x, 0.2, 4.4], r, 1, x === 0 ? MOSS_LIGHT : MOSS, 0.15);
+    }
+    b.prism([3, 0.5, 3.6], [5.5, 2.8, 6], 0.7, 0.3, 4, BARK_DARK);
+    for (const [x, h] of [
+      [-3, 1.4],
+      [-2, 1],
+      [8, 1.2],
+    ]) {
+      b.prism(
+        [x, -2.3, 1.4],
+        [x, -2.5, 1.4 + h],
+        0.25 * h,
+        0.2 * h,
+        4,
+        MUSHROOM_STEM
+      );
+      b.blob([x, -2.5, 1.4 + h], 0.65 * h, 0.35 * h, MUSHROOM_CAP, 0.1);
+    }
+  });
+  part(16, 1, 0, () => {
+    b.prism([0, 0, -0.8], [0, 0, 3.6], 2.9, 2.5, 7, BARK, STUMP_CUT);
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.26 + 0.2;
+      b.prism(
+        [Math.cos(a) * 1.6, Math.sin(a) * 1.6, 1.8],
+        [Math.cos(a) * 4.4, Math.sin(a) * 4.4, -0.5],
+        0.9,
+        0.35,
+        4,
+        BARK_DARK
+      );
+    }
+    b.blob([1, 0.6, 3.8], 1.5, 0.6, MOSS, 0.15);
+    b.blob([-1.6, 2, 1.6], 1.4, 1.2, MOSS_LIGHT, 0.15);
+    smallMushroom(b, 3.1, -1.2, 1.3);
+  });
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -5882,6 +6065,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   impossible: impossibleParts,
   monolith: monolithParts,
   ninjaprop: ninjaPropParts,
+  woodland: woodlandParts,
 };
 
 /**
@@ -5925,6 +6109,49 @@ function partMaterial(): MeshBasicMaterial {
             void main() {`
           )
           .replace("// HUB_VERTEX", PART_VERTEX);
+      },
+    }
+  );
+}
+
+/**
+ * A material drawing a prop's variant parts (PARTS) swaying in the wind as SWAY's
+ * (the woods' trees): the parts not shown stay folded into the foot, unmoved
+ */
+function partSwayMaterial(
+  height: number,
+  sway: { bend: number; leaves: number }
+): MeshBasicMaterial {
+  const uniforms = {
+    uSwayHeight: { value: Math.max(1, height) },
+    uSwayBend: { value: sway.bend },
+    uSwayLeaves: { value: sway.leaves },
+  };
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-part-sway",
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_WIND, uniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "void main() {",
+            `${WIND_GLSL}
+            attribute vec3 hubPart;
+            attribute float hubHue;
+            uniform float uSwayHeight;
+            uniform float uSwayBend;
+            uniform float uSwayLeaves;
+            void main() {`
+          )
+          .replace("// HUB_VERTEX", PART_VERTEX)
+          .replace(
+            "// HUB_VERTEX",
+            SWAY_VERTEX.replace(
+              "vHubWorld.xy += hubSway;",
+              "vHubWorld.xy += hubSway * hubShown;"
+            )
+          );
       },
     }
   );
@@ -6638,8 +6865,14 @@ export class PropMaterials {
         "hubHue",
         new InstancedBufferAttribute(new Float32Array(capacity), 1)
       );
-      this.part ??= partMaterial();
-      material = this.part;
+      if (sway) {
+        geometry.computeBoundingBox();
+        material = partSwayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
+        this.own.push(material);
+      } else {
+        this.part ??= partMaterial();
+        material = this.part;
+      }
     } else if (SPINNING[type]) {
       material = spinMaterial(SPINNING[type].height, SPINNING[type].upright);
       this.own.push(material);

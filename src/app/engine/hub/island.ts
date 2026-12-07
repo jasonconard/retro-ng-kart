@@ -359,6 +359,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // variants' own, SOLID_VARIANTS, the biggest here)
   watchtower: [7, 8],
   ninjaprop: [15.5, 33],
+  // (the woods' variety: its trunks, stumps and fallen trunks, their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  woodland: [14, 3],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -385,6 +388,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   minecart: { 1: 0 },
   // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge)
   ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [15.5, 33] },
+  // (the woods' birch clump, autumn tree, dead tree, fallen trunk along x, stump)
+  woodland: { 1: 3, 2: 3, 4: 2.6, 8: [14, 3], 16: 3.2 },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
