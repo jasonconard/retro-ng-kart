@@ -81,7 +81,8 @@ const ROAD_SAMPLE = 12;
 const SHORE_REACH = 4;
 /**
  * A bank lower than this above its river or lake (px) stays natural ground (no rock on
- * its steep cut facets: `hubBank`)
+ * its steep cut facets: `hubBank`); never in the city: its quays' walls (quays.py) cut
+ * steep down to the water, its rock grey concrete
  */
 const BANK_CLIFF = 20;
 /** The water under a bridge's deck: its level searched this far around (cells) */
@@ -1112,7 +1113,11 @@ export class Chunks {
       plain = 0;
     }
     const bank =
-      plain === 0 && waterBiome !== 0 && !frozen && top - surface < BANK_CLIFF
+      plain === 0 &&
+      waterBiome !== 0 &&
+      !frozen &&
+      biome !== this.cityBiome &&
+      top - surface < BANK_CLIFF
         ? 1
         : 0;
     const mix = plain === 0 ? this.facetMix(biome, k) : null;
