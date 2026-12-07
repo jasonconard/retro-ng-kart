@@ -76,6 +76,312 @@ standing, broken or fallen at random; then lone pieces (a grid of RUIN_LONE). Ty
 ruincolumn, ruinbroken, ruinfallen, ruinwall, ruinpillar, ruinlintel, obelisk,
 ruinsteps, ruinblock (`hub-props.ts`, solids in `island.ts`).
 
+## The farms (`farms.py`)
+
+`place_buildings` places FARMS barns around the village (in the meadow, facing a road
+160 to 520 px away) and a windmill behind each, then calls `place_farms` (its own random
+numbers, SEED + 2006: the other props keep their places). In each barn's frame (u along
+its side, + toward the windmill; v behind it, away from the road):
+
+- a farmhouse (`house` or `cottage`, through the village's `try_place`: solid, ground
+  flattened) beside the barn facing the same road (HOUSE_SPOTS, first free), and its
+  vegetable garden behind it: dark soil rows painted on the ground, 9 `croprow` props
+  (a ridge of soil, five heads of leaves; variants: cabbage, lettuce, kale, beetroot);
+- 2 to 4 `haystack`s (a dome of hay, a round bale) between the barn and the windmill;
+- a paddock (PADDOCK_SIZE, the first free of PADDOCK_SPOTS) fenced with the circuits'
+  `fence` (sections of about FENCE_PX px, a two-section gate on the side nearest the
+  barn), 3 to 6 `livestock` inside (one model, its variant the 6th number: 0 sheep,
+  1 brown cow, 2 black cow, 3 pig; one or two kinds per farm, HERDS);
+- its fields: rectangular plots in a patchwork aligned on the barn (columns PLOT_U wide,
+  rows PLOT_V deep, VERGE px of grass between them), within FIELD_REACH px, none over
+  the yard (YARD). A plot is sown if PLOT_FREE of its cells are free: meadow, not taken,
+  FIELD_ROAD px from a road (the texels follow the road's edge finely), FIELD_WATER px
+  from the water (the banks' shaping skips taken cells), off the circuits and the race
+  sites, not sown by another farm. Its crop (CROPS: wheat, rapeseed, lavender, ploughed
+  earth, greens) is drawn in rows along its long side (row and furrow colours, widths:
+  soft toon tones, each furrow ~12 % darker than its row). The paddock is painted too
+  (PADDOCK: grazed grass), and the greens' plots get low `croprow`s (green kinds) along
+  every CROPROW_EVERY-th row (CROPROW_MAX on the island; drawn within the small
+  things' range only).
+
+The fields are ground decals (as the circuits' ground): the farms are grouped (each
+group within DECAL_MAX px), one RGBA image per group (`fields-<k>.png`, at most
+DECAL_TEXELS texels a side: about 3 px a texel; transparent outside the plots), written
+by `export` after the circuits' in `island.json` `decals` (MAX_DECALS: 4 in all),
+marked `bare`: `hub-decals.ts` reads them as painted (no sRGB decoding: the hub draws
+without colour management; the circuits' decals too, else their ground came out
+darker and more saturated than their map) and keeps their alpha on the CPU (512 texels a side at
+most), and `hub-grass.ts` grows no wild grass where it covers half the ground, short
+grass within 12 px of it (the verges). The
+terrain under them stays meadow. Every sown cell (and the yards) is marked in `taken`
+before the plants, flowers and small things are placed: none in the fields. Types:
+haystack, livestock (solid), croprow (`hub-props.ts`, tinted per instance like the
+small things; solids in `island.ts`).
+
+## The village's gardens and footpaths (`gardens.py`)
+
+Once the farms are placed, `place_buildings` calls `place_gardens` (its own random
+numbers, SEED + 2017: the other props keep their places) with the village's and the
+hamlet's houses (`house`, `house2`, `cottage`; not the city's nor the farmhouses, which
+have theirs). In each house's frame (u along its front, v behind it; its front at the
+model's +y, the door at v = -half depth):
+
+- a garden behind it (the house's width plus a little, BACK_DEPTH deep), else beside it
+  (SIDE_WIDTH wide, either side): free cells only (meadow, forest or beach, not taken by
+  another building, not a farm's yard or field, GARDEN_ROAD px from a road, its ground
+  rising GARDEN_SLOPE px at most across it). Closed by a `hedge` (HEDGE_SHARE; a trimmed
+  section 16 long, stretched along the sides like the fence) or the circuits' `fence`
+  (sections of about SECTION_PX px), the house's wall closing the side along it, a
+  one-section gate at the front of a garden beside the house. Inside: a vegetable patch
+  on one half (dark soil rows painted, `croprow`s on them, PATCH_ROW px apart), a fruit
+  tree on the other, and in GARDEN_PROP_SHARE of them a swing, a bench or a clothesline
+  (`gardenprop`: one model whose parts are shown by the 6th number's bits, as the
+  chalets' PARTS: 1 swing, 2 bench, 4 clothesline, 8 fruit tree);
+- a footpath from the door: PATH_OUT px straight out, then to the nearest road point
+  (stopping at its edge, ROAD_EDGE px from its centreline) or to the village square's
+  edge (VILLAGE_SQUARE px from its centre), whichever is nearer, PATH_MAX px at most,
+  never back across the house nor over another building, garden, yard or the water.
+  Flagstones (grey stones, grass between) or gravel (beige), PATH_WIDTH px wide.
+
+The paths and the patches are one ground decal (`paths-0.png`, after the fields' in
+`island.json` `decals`: the 6th of MAX_DECALS; 2048 texels over ~4400 px, ~2 px a
+texel; transparent elsewhere), marked `bare` (no wild grass on them: `hub-decals.ts`
+keeps a bare decal's alpha at a texel every 4 px, 1024 a side at most). The gardens'
+and the paths' cells are marked in `taken` with the farms' yards, before the plants,
+flowers and small things. The terrain is unchanged. Types: hedge, gardenprop
+(`hub-props.ts`; solids in `island.ts`: the hedge's section, the props' posts).
+
+## Windows lit at night (no tool: the models)
+
+The village's and hamlets' houses (`house`, `house2`, `cottage`), the barns (panes in
+their side frames), the shops (upstairs at the back), the blocks (`block`, `block2`),
+the stone towers (`tower2`: a pane per floor between the bands), the warehouses (their
+two back windows), the windmills and the water mill, the chalets and mountain refuges
+(`chalet`: their ground floor; the balcony's glass door still glows), the lighthouses
+(the keeper's two windows), the fishing huts (`fishhut`) and the caravanserais (the
+twelve arched windows outside, `lamp()` round `archway()`) have windows lit at night: `lamp()` / `lampPanel()` in
+`hub-props.ts` mark a pane's vertices (red + `LAMP` (4) + 2 × its id, its day color
+kept under the mark; `propModel` adds it). The hub's vertex shader (`hub-light.ts`
+LAMP_VERTEX, every `litByHub` material) decodes it per vertex: by day the pane keeps
+its color; with the night (uNight 0.05 to 0.75, ~18:45 to 19:30) each pane, hashed
+from its id and its prop's foot, lights up at its own moment in a warm yellow-orange
+glow (decoded as the other glows: red + 2), or stays dark (about a third). No new
+type, material, draw call or per-pixel cost; the panes are a few quads over the
+existing windows. Nothing to export: the island data is unchanged.
+
+## The city's streets (`city_streets.py`)
+
+`place_props` calls `lay_city_streets` once the city's buildings, parks, lampposts and
+flowers are placed (its own random numbers, SEED + 2020: the other props keep their
+places). The alleys between the city's lots (lines every CITY_LOT px) become streets
+wherever one of the two lots beside is built or a park:
+
+- a carriageway (asphalt, a dashed centre line, a darker gutter) CARRIAGE px either
+  side of the line, a sidewalk out to SIDEWALK px (grey slabs, a lighter curb), the
+  crossings' corners paved; zebra crossings (white stripes, ZEBRA_LEN px past the
+  corner) on the arms of ZEBRA_SHARE of the crossings of 3 or 4 streets; a sidewalk
+  along the island's roads through the city (ROAD_EDGE to ROAD_SIDEWALK px from their
+  centreline: the lampposts stand on it), nothing painted on the roads themselves;
+- a paved footpath from the door (the model's +y) of PATH_SHARE of the buildings
+  straight out to the street or road in front, PATH_MAX px at most;
+- the furniture on the sidewalks, FURNITURE px from the line, never on the
+  carriageway, kept off the buildings' footprints, the sites and the props already
+  there: `streetprop` (the 6th number a bit per model: bench 1 facing the street,
+  bin 2, fire hydrant 4, planter 8 with a small birch in it) on FURNISHED of the
+  sidewalks' stretches; `trafficlight` on two opposite corners of the zebra crossings
+  of 4 streets on the main avenues (one north-south street in TRAFFIC_AVENUE: ~1
+  crossing in 3, 177 lights on island 1), its heads facing +y and +x in opposition,
+  red then green every 6 s (`signalMaterial` in `hub-props.ts`, on the hub's own clock
+  `HUB_TIME` in `hub-wind.ts`, advanced by the hub's service; lit at night); `busstop`
+  (1: a bus shelter, its lit poster; 2: a newsstand kiosk) on SHELTER_SHARE of the
+  stretches, every ~ROAD_STOP_STEP px along the island's roads, and in KIOSK_SHARE of
+  the parks.
+
+Everything painted is one ground decal (`streets-0.png`, after the village's paths in
+`island.json` `decals`: the 7th; 2048 texels over ~8500 px, ~4 px a texel; transparent
+elsewhere), `bare`. To make room, MAX_DECALS went from 6 to 8 (`hub-decals.ts` and
+here): the ground's fragment shader reads 2 other textures (uHubGroundNoise, uGlowMap),
+so 10 texture units at most, within the 16 every WebGL 2 device has (merging the two
+fields' images instead would have moved the farms' plots); one decal is left. The
+painted cells are marked in `taken` before the small things. The terrain is unchanged.
+Types: streetprop, trafficlight, busstop (`hub-props.ts`, PARTS for the variants;
+thin solids in `island.ts`).
+
+## The desert's oases, statues and camps (`desert_sites.py`)
+
+`place_props` calls `place_desert_sites` right after the ruins (its own random numbers,
+SEED + 2003: the other props keep their places; the cells it takes are marked in
+`taken`, so the plants and the small things keep out). Every place stands in the
+desert, APART px from the others, away from the roads (ROAD_CLEAR), the race sites,
+the ruined sites (many taken cells together; the lone pieces only keep out of the
+footprints), the circuits and the desert's edge:
+
+- OASES in the hollows (the height minus its blur over 40 cells, lowest first), nothing
+  taken in their basin: a pond of real water (wavy shore, POND_RADIUS cells: its cells
+  get the water flag, their height the surface, a little under the ring around), the
+  ground lowered into a basin up to BASIN times the radius (`place_props`' bank shaping
+  runs afterwards), GREEN cells of meadow around it (the engine's grass grows there),
+  palms on the shore and a few further, bushes, grass tufts, and a caravanserai beyond
+  the basin, its gate facing the pond;
+- STATUES on the high ground (the opposite score), seen from a road (ROAD_MAX), turned
+  toward it: in turn a seated guardian (`colossus`) and a buried giant
+  (`colossushead`: a head and a hand);
+- CAMPS on the flattest sand near a road: a torch for the fire, a ring of small rocks,
+  3 to 5 tents facing it, a few bushes.
+
+The buildings, statues and tents need a ground range under MAX_SLOPE px; the ground is
+flattened under them (a ring around blending in), as under the village's houses.
+Types: caravanserai, colossus, colossushead, tent (`hub-props.ts`, solids in
+`island.ts`: their FOOTPRINTS here are the same half extents). The caravanserai is
+not a solid block: its walls are (`CARAVANSERAI_WALLS` in `island.ts`, a list of
+boxes, SolidBox: the back, the two sides and the two front wings with their corner
+towers, the courtyard's basin), its great gate is open (two piers and a lintel over a
+passage 12 model units wide, 14 high), so the kart drives in through the gate and
+rolls round the courtyard. Today: caravanserais at (16318, 12790), gate facing east
+toward its pond, (21869, 15873) and (23066, 15074). Two torches (`torch`, lit at
+night) flank each gate just outside its front wall (GATE_TORCH: model x ±10, 3 out;
+no random numbers, the rest unchanged), so the gate reads at night.
+
+## The salt flat and the red canyon (`desert_biomes.py`)
+
+Two biomes cut out of the desert (BIOMES `saltflat`, `redcanyon`: no seed, the other
+biomes keep every cell). `place_props` calls `carve_desert_biomes` right after
+`place_desert_sites` (fin's biome and heights changed there: the desert's PROP_RULES
+plants then keep out, their draws unchanged), then `place_desert_biome_props`; both
+use SEED + 2008. Each zone (SALTFLAT, REDCANYON: an ellipse in cells, its edge wobbling
+by EDGE of its radius) only takes desert cells. The relief eases in over EDGE_FADE
+cells from its edge, and fades out near the water (PROTECT: an oasis' pond and basin
+keep their ground), the lava, the bridges, the circuits, the roads (ROAD_FADE) and the
+race sites (SITE_FADE):
+
+- the salt flat: the ground brought to its own blur over SALT_BLUR cells (very flat;
+  the ruins, the camp and the caravanserai in it end up on level ground); a few white
+  rocks and boulders (their 6th number: PROP_TINTS 1), pale pebbles, rare bones;
+- the red canyon: a floor (the ground's blur, CANYON_FLOOR_BLUR) plus TERRACES on a
+  smooth noise biased up toward the zone's heart, minus winding GORGEs (where another
+  noise is near 0). Each step is a smoothstep of the distance to its level's contour
+  (the noise over its slope: cliffs about 2 x CLIFF cells wide, whatever the noise's
+  slope; at most ~45 px per cell). The places already there (taken cells within
+  SITE_GAP of each other, SITE_CELLS or more: a ruined site, a caravanserai, a statue,
+  a camp) keep their ground; a lone ruined piece gets a level shelf. Props: ARCHES
+  `stonearch` on flat ground (both legs free and level, ARCH_APART apart), `hoodoo`
+  clusters (HOODOO_GRID, 2 to 5 within HOODOO_CLUSTER px, tint 0-2), red rocks and
+  boulders (tint 2), bushes, dead trees, red pebbles (DETAIL_TINTS pebbles 5).
+
+`ground_details.py` draws these two biomes' DETAILS last (LATE_DETAILS, after the
+rivers' banks: the other small things keep their places). In the engine: LOOKS
+`saltflat` (`cracks`: a hex tiling warped by the noise, raised grey cracks, a shade per
+polygon, faded when a pixel is wider than ~3-8 px; `puddles`: sky-blue mirror patches
+where a large noise is high, a damp rim) and `redcanyon` (`bands`: thin crisp bands
+by height, 10 px, pale and red-brown, warped by the noise, evened out far away;
+red-brown sandstone rock on the cliffs), both in `uGroundQ` (cracks,
+bands, puddles: the 8th per-biome array of the ground's fragment shader, the cracks
+and puddles not in the far island's); GRASS_BIOMES `redcanyon` (sparse dry tufts);
+BIOME_WEATHERS (salt flat: sunny, mirage, starry night common; heatwave, neutral;
+cloudy rare. Canyon: sunny; sandstorm, neutral, heatwave, starry night, cloudy; storm
+rare); BIOME_DRIFT (canyon 0.55, salt 0.1). Solids: `stonearch` [6, 5, 25] (its two
+legs, a kart passes under the span), `hoodoo` 6.5. `PROP_TINTS` (`hub-props.ts`):
+per-instance colors for `rock`, `boulder`, `hoodoo`, drawn at the full prop range
+(unlike DETAIL_TINTS); the salt flat's boulders hue 5 (a salt-crusted off-white, warm
+grey in the shade: the snowy boulders' bluish white, hue 1, read slate blue on the
+white salt). Today: salt flat 44 179 cells, canyon 40 342 cells (heights
+62..249 px), 7 arches, 91 hoodoos; the 105 places of the desert inside them unchanged
+and valid.
+
+## The coast's lighthouses, fishing villages and wrecks (`coast_sites.py`)
+
+`place_props` calls `place_coast_sites` after the other sites (the glowing forest),
+before the banks are shaped again and the plants grown (its own random numbers,
+SEED + 2007: the other props keep their places; the cells it takes are marked in
+`taken`). Every site stands APART px from the others, away from the roads (ROAD_CLEAR),
+the race sites (SITE_CLEAR), the `harbour` site (HARBOUR_CLEAR), the circuits and the
+bridges. The coast is read from the sea mask: its distance on land (`d_sea`, cells), in
+the sea (`d_land`), the seaward direction (down the smoothed signed distance), and the
+openness (the sea's share around a point, a gaussian of OPEN_SIGMA cells: a cape has
+much sea around it, a bay little):
+
+- LIGHTHOUSES (LIGHT_APART from each other) on the most open coast (the top CAPE_SHARE
+  of the coast points, 2 to 5 cells from the sea), higher ground a little preferred:
+  the tower facing the sea, the keeper's `cottage` inland, a few rocks along the shore;
+- fishing VILLAGES on the sheltered beaches (the beach biome, the openness under the
+  BAY_SHARE quantile, the sea straight ahead for 16 cells): a `pier` in the middle and
+  another one some way along (PIER_SEGMENT model units per segment, end to end from
+  the first sea cell, as far as the sea goes), `fishhut`s (stilts, a deck, nets, a
+  rowboat on the sand beside it) snapped to the waterline every ~76 px on each side,
+  facing the sea;
+- WRECKS in the shallows (1.5 to 3.5 cells from the land) off a beach, along the shore.
+
+The lighthouses, cottages and huts need a ground range under MAX_SLOPE px; the ground
+is flattened under them. Types: lighthouse, fishhut, pier, wreck (`hub-props.ts`,
+solids in `island.ts` but the piers). The piers and the wrecks stand on the water
+(`check_island.py` WET_OK). The lighthouse's beam turns about its upright axis in the
+vertex shader (`SPINNING`, `upright`), reaching out with the night only.
+
+## The inhabited mountain (`mountain_sites.py`)
+
+`place_props` calls `place_mountain_sites` right after the coast's sites, before the
+banks are shaped again (its own random numbers, SEED + 2013; the cells it takes are
+marked in `taken`), in the mountain biomes (rock, snow, taiga), APART px between its
+places, away from the race sites (SITE_CLEAR), the circuits and the roads:
+
+- the CABLE CAR first: a valley station (`cablestation`, CABLE_LOW heights, CABLE_ROAD
+  px from a road) and a summit station at the end of a straight line whose slope and
+  length are fixed (CABLE_SLOPE, CABLE_SPAN: the same numbers as `CABLE` in
+  `hub-props.ts`, where the valley station's model holds the cables). The search keeps
+  the lines whose far end's ground is within SUMMIT_FIT px of the height the cables
+  reach, the cabins CLEARANCE px above the ground all along, pylons possible every
+  MAX_SPAN px, a summit or lookout preferred. The summit station's ground is set to
+  that height, each `cablepylon`'s scale makes its arm reach the cables (PYLON_SCALE).
+  The summit station is variant 1: no cables nor cabins of its own;
+- HAMLETS: 3 to 6 `chalet`s around a `well` on the flats of middle height
+  (HAMLET_HEIGHT, a ground range under 60 px), near a road, facing the well or the
+  road, woodpiles (`log`), pines and rocks around;
+- REFUGES on the passes (saddles of the smoothed relief: a negative Hessian
+  determinant, a gentle slope, REFUGE_HEIGHT): a stone chalet facing downhill among
+  boulders.
+
+The ground is flattened under the buildings (a two-step ring blending in). A chalet's
+variant (the prop's 6th number, bits): 1 its roof snowed under (in the snow or above
+SNOW_ROOF px), 2 its walls of stone. Variants and cabins are `PARTS` in `hub-props.ts`:
+each part's vertices carry `hubPart` (bit, wanted value, motion), the instance its
+variant (`hubHue`); the vertex shader folds the parts not shown and moves the two
+cabins along the cables, one up, one down, a round trip in `CABLE.trip` units of the
+wind's phase. Solids in `island.ts`.
+
+## The alien ship's crash crater and its teleport pad (`alien_crash.py`)
+
+The race `alien-ship` is an interior: it is not laid into the island (as the Jungle
+Volcanique is), it is entered by a teleport pad.
+
+- Relief (`generate`): the crater (ALIEN_CRATER: a bowl 0.08 deep, a 0.04 rim), the
+  dunes and mesas faded out of it (`crater_calm`: back beyond 1.05-1.7 crater radii),
+  then the furrow the ship ploughed coming in from FURROW_ANGLE (`carve_furrow`: from
+  FURROW_FROM radii down to FURROW_TO under the ship, deepening and widening as it
+  goes, lumpy banks of sand on each side, the rim broken where it crosses it).
+- Layout (`crash_layout`, at import): the pad on the rim (PAD_ANGLE, PAD_RR: the
+  site's position, a small PAD_FLAT plateau instead of the sites' usual one), and the
+  junction south of the crater (JUNCTION_RR) where the desert road now skirts the rim
+  (the old road through the crater split there: `ROADS` 8 ends at the junction, the
+  road on to the space centre and the pad's spur road are appended after the mushroom
+  trail, `TRAIL_ROAD` keeps the trail's index for its wooden bridges).
+- Props (`place_crash`, first in `place_props`, SEED + 2009): the `alienship` on the
+  bowl's floor, its nose toward where it slid (away from the furrow); `aliendebris`
+  (tinted per instance: DETAIL_TINTS, red kept at 1 so its glowing parts decode)
+  along the furrow, around the ship and before the crater; rocks and pebbles on the
+  furrow's banks, boulders before the nose. The crater (CRATER_TAKEN radii), the
+  furrow and the pad are marked in `taken`: the ruins, the desert's sites, the plants
+  and the small things keep out.
+- Export: the site gets `"entry": "pad"` (PAD_SITES). The engine (`hub-markers.ts`)
+  draws a pad there instead of an arch (a disc with glowing circles whose waves run
+  out in the shader, three emitters, a column of light with rising bands); the kart
+  driving onto it (within PAD_TRIGGER px, on the ground) sets `HubService.padEntered`
+  and the hub's page flashes, then starts the race as Enter does. Not when the kart
+  starts on it (back from the race) or is teleported there: it must drive off first.
+- The ship's model (`hub-props.ts`): a 16-sided lens tilted nose down, half sunk in
+  the sand, a bank of sand before it; a glass cupola ringed with portholes, running
+  lights on the rim (a few dead), the engine ring under the raised back, three swept
+  vanes (one snapped), a plate torn open (its ribs). Solid: a circle (radius 74).
+
 ## The glowing mushroom forest (`place_glow_forest`)
 
 The biome `mushroom` (a seed east of the Forêt Potage, a trail through it). Its props
@@ -83,19 +389,1116 @@ on jittered grids (GLOW_RULES: glowgiant, glowtall, glowshroom, glowcluster), ea
 a 6th number: its color (an index into GLOW_TINTS, the same order as `hub-props.ts`;
 in patches: a smooth noise plus a little random). Their light: each one's color times
 its power splashed (a gaussian, its spread in cells) on a map, a pixel per cell over
-the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`, sRGB: `glow.png` and
-`island.json` `glow` ({image, x, y, width, height} px). The engine adds it to every
+the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`. One glow map for the
+island (`glow_atlas`): the lights of a few zones (this forest's, the crystal waste's,
+the glowing swamp's, Forêt Potage's fire and Toit Néon's neon: added at export once
+their props are placed)
+laid on the whole map (where boxes overlap, the first light's where it shines), cut in
+tiles of GLOW_TILE (32) cells, the lit tiles side by side in `glow.png` (sRGB, slot 0
+black, each tile with a GLOW_GUTTER (1) px border of its neighbours' light so the
+filtering blends across tiles), `island.json` `glow` = {image, boxes: [{x, y, width,
+height (map px)}] (per light, for the record), tiles: {size (map px), columns, rows,
+across (the image's columns of slots), gutter, index (per tile, row by row: its slot,
+0 dark)}}. The shader (`hub-light.ts` hubGlowAt) reads the point's tile in a small
+index texture (a texel per tile: its slot's column and row), then its light: two reads
+per fragment whatever the number of lights (no per-box test, no limit but 256 slots
+across and down; check_island.py checks the lights (GLOW_LIGHTS), the index's size and
+the image's). The engine adds it to every
 facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
 day up to x1.15 at night.
+
+## The crystal waste (`crystal_waste.py`)
+
+A third biome cut out of the desert (BIOMES `crystalwaste`, « Désert de cristaux »: no
+seed), east of the red canyon, between it and the eastern coast (CRYSTALWASTE: an
+ellipse in cells, its edge wobbling, only over the desert left: `zone_mask` of
+`desert_biomes.py`). `place_props` calls `carve_crystal_waste` after the mountain's
+sites (every site already placed keeps its place; the desert's plants then keep out,
+their draws unchanged), then `place_crystal_waste_props`; both use SEED + 2019. Its
+relief: a dark plateau, the ground brought to its blur (PLATEAU_BLUR) plus
+PLATEAU_LIFT px and a little roughness, eased in over the zone's edge and faded out
+near the water, lava, bridges, circuits, roads, race sites and every taken cell (the
+ruins, the colossus head and the lighthouse inside keep their ground). Props (6th
+number each):
+
+- `crystal` (CRYSTALS: giants rare, ~10, then medium and small clusters, deeper than
+  a share of the zone), hue an index of GLOW_TINTS (CRYSTAL_HUES: 3 amethyst, 2 cyan,
+  4 pink, in patches): white and grey facets glowing (TINTED in `hub-props.ts`: the
+  instance's tint over them), solid radius 7. Their light splashed on their own glow
+  map (GLOW_MARGIN cells round the zone), the second box of `glow.png`;
+- `petrified` (PETRIFIED, in the ring of the zone's edge: depth < PETRIFIED_RING),
+  its trunk along the model's x (both ends free): hue 0 rust, 1 ochre, 2 amethyst
+  (PROP_TINTS), + 3 for a broken stump standing with its fallen pieces (STANDING of
+  them), else a fallen trunk in three pieces (PARTS, mask 3); solid [13, 4];
+- dark rocks and boulders (PROP_TINTS index 3), basalt and pale pebbles
+  (`ground_details.py` LATE_DETAILS).
+
+In the engine: LOOKS `crystalwaste` (the salt's polygon cracks with `deep`: darker,
+black cracks, the 4th number of `uGroundQ`; pale shards as specks); no grass;
+BIOME_WEATHERS (starry night and stardust common; sunny, neutral; crystal mist and
+aurora rare); BIOME_STARDUST 0.35 (glittering dust always in its air), BIOME_DRIFT 0.2.
+Not in LANDMARK_TYPES (the landmarks don't take TINTED's tints). Today: 19 532 cells
+(x 24 750-27 780, y 13 400-16 080 px), 234 crystals (9 giants), 152 petrified trunks
+(59 standing), 28 dark rocks; glow map 400 x 538 (the forest's 400 x 345 over the
+crystals' 214 x 192).
+
+## The glowing swamp (`swamp_glow.py`)
+
+The biome `swamp` (two seeds in the south, its ponds: island1_map.py `ponds`) made
+mysterious, no new biome. `place_props` calls `place_swamp_glow` after the banks are
+shaped around the buildings (the banks' heights unchanged; its own random numbers:
+SEED + 2025), before the generic plants: the swamp's PROP_RULES (reeds, dead trees,
+bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds count
+(`data["ponds"]` minus the lakes: no river, no lake, no sea). Props:
+
+- `swamptree` (TREES: a jittered grid, kept 80 % by a pond fading to 12 % TREE_NEAR
+  cells away): a mangrove / bald cypress on arched aerial roots, knees in the mud,
+  flat layered crowns, Spanish moss hanging in strands (SWAY: its moss shivers); hue
+  (PROP_TINTS, in patches) 0 olive, 1 grey-blue, 2 russet; solid radius 3 (the trunk);
+- `glowreed` (REEDS, on the banks: land 1 to BANK cells from a pond): a clump of
+  thin cattails whose slim heads glow (TINTED: GLOW_TINTS 1 green or 2 cyan, in
+  patches), two tiny glowing caps at their foot; no obstacle;
+- the forest's `glowshroom` / `glowcluster` (SHROOMS) on the banks and at a tree's
+  foot (TREE_SHROOMS), green or cyan;
+- `wisps` (WISPS, over the ponds at least WISP_REACH cells from the land): 3 to 5
+  glowing balls (a FAUNA type, `hub-props.ts`: moved in the vertex shader) drifting
+  in wide loops 4 to 8 model units over the water, bobbing and pulsing, shown only at
+  night; hue 0 green, 1 blue, 2 yellow-green (their red tint kept at 1: the glow's
+  decoding). In `check_island.py` WET_OK;
+- boardwalks the kart drives across, over the narrow ponds (BOARDWALK_SPAN of water,
+  all of it pond, from a free bank to a free bank, BOARDWALK_APART apart, at most
+  BOARDWALKS; no river nor lake straight on from the far end for WALK_RUNOUT px,
+  `dry_ahead`: the kart driving off it lands on the bank, not in the water beyond a
+  thin strip of mud; a pond straight on within WALK_GAP px of the far end: the
+  boardwalk carried over it and the mud before it, `carry_over`, if at most
+  WALK_CARRIED px long then, else kept as it was: WALK_GAP 40, WALK_CARRIED 360 gave
+  the two that ended 32 px short of a pond, from (9 856, 18 800) and (10 496, 18 208)
+  heading west, a dry way off, the 14 others unchanged): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
+  each, stretched 85-115 % to fit, their handrails solid as on the roads), 6 px onto
+  each bank; the pond's points in their strip (WALK_HALF px each side, beyond the
+  handrails) become a bridge's deck (`bridges.lay_walkway`: water + bridge bits, the
+  deck's height eased from one bank's height to the other's, at least WALK_CLEARANCE
+  over the pond; the decks laid once all the boardwalks are chosen; the mud between two
+  ponds a carried boardwalk crosses brought to the same floor, its spans level from
+  one bank to the other, no step); no plant on them
+  nor WALK_CLEAR px beyond their ends (refused as placed: the random numbers drawn as
+  before, the rest of the swamp unchanged); a swamp cabin (`fishhut`, its ladder
+  toward the water) beside the far end of a few (CABINS, CABIN_APART apart, on fairly
+  flat swamp ground, to one side of the boardwalk: the way off it open).
+
+Their light (the reeds' and mushrooms' splashed and blurred, the wisps' softer and
+wider over the water) is the third box of `glow.png`, cropped to where it shines. In
+the engine: BIOME_WEATHERS `swamp` (morning mist, fireflies and fog common; « Feux du
+marais » `marsh-lights`, a night of green-blue haze and fireflies, uncommon). Today:
+395 swamp trees, 1 051 glowing reeds, 183 + 125 small glowing mushrooms, 113 wisps,
+16 boardwalks (103 spans, 574 deck points), 5 cabins; glow box 424 x 348. Drive one:
+(13183, 16100) heading south across the pond to (13183, 16370). The 16th, which ended
+on a one-cell strip between its pond and the river (11 797, 15 683, heading
+south-west), now crosses a pond lobe at (13 076, 14 952) heading east-south-east (the
+first 15 and the rest of the island unchanged).
+
+## Lava Works' valley of forges (`forge_valley.py`)
+
+Lava Works is raced outdoors and not laid into the island (no relief generator of its
+own, the decals all used): its site (x 25 088, y 7 373 px, the volcano's south-east
+foot) is dressed instead. `export` calls `dress_forge_valley` last, after the trails
+(every other site, road, trail and prop is unchanged; the valley's plants, CLEARED,
+removed), with SEED + 2024. The valley's frame: its axis the way the road comes in
+(AXIS_LOOK px back), its centre SHIFT px past the site, an ellipse HALF_LENGTH x
+HALF_WIDTH px. In it:
+
+- relief: the floor lowered FLOOR_DROP px, the flanks raised up to WALL_RISE px (times a
+  noise, WALL_NOISE) from WALL_UP to their crest, eased out by WALL_OUT, faded out at
+  the mouth (MOUTH) and near the circuits (CIRCUIT_FADE); the walls opened round the
+  roads (ROAD_GAP: the road keeps only the floor's smooth drop, at most ~8 px below its
+  former profile, no fill) and notched round the trails (TRAIL_GAP); water and bridges
+  untouched;
+- ground: BIOMES `forgevalley` (« Vallée des forges », no seed) inside the ellipse
+  (GROUND, its edge noisy). Engine: LOOKS `forgevalley` (black cinders, cracks with
+  `deep`, rusty specks), no grass, BIOME_WEATHERS (volcanic and smog common; ash,
+  heatwave, neutral; blood moon rare), BIOME_EMBERS 0.3 (the weather's embers always
+  rising there: no new particle system);
+- lava (the lava bit, A_LAVA): a pool at the head (HEAD_POOL), two winding canals
+  (CANALS in the valley's frame, MEANDER) down either side of the road into a basin and
+  a small pool (END_POOLS), never within LAVA_CLEAR px of a road, a trail or the site;
+  their surface LAVA_DROP px under the ground, never rising downstream, the banks at
+  least LAVA_BANK px above it;
+- props: `forge` (FORGES, 6: dark brick hall, iron roof, glowing ridge vent and
+  windows, glowing furnace mouth under its hood at the front, two tall smoking
+  chimneys; solid [32, 22]: its walls and furnace, the stone slab round its foot driven
+  onto; a landmark), the ground flattened under each, front toward
+  the axis (the head's foundry down the valley); `crucible` (a vat of molten metal by
+  the forges, solid 10); `minecart` (rails 24 long along y on iron girders, from three
+  forges toward the road; hue 0 with its wagon of glowing ore (PARTS bit 1 off, solid
+  [4.2, 5]), 1 the rails alone (SOLID_VARIANTS 1: 0, none), always alone over the lava:
+  the canals' footbridges; WET_OK in `check_island.py`); slag heaps (SLAG: rocks and
+  boulders, PROP_TINTS index 4, black); lampposts along the road (LAMPS).
+
+Today: 717 lava points, 6 forges, 6 crucibles, 20 rail segments, 27 slag rocks, 6
+lampposts.
+
+## Route des illusions' garden (`illusion_garden.py`)
+
+Route des illusions (« une route de montagne sous la lune ») is raced outdoors and not
+laid into the island (the decals all used): its site (x 17 777, y 17 408 px, on the
+salt flat at the end of its two roads) is dressed instead, after its map (gilded
+mirrors round the track, a huge moon over purple mountains). `export` calls
+`dress_illusion_garden` last, after Lava Works' valley (every other site, road, trail
+and prop is unchanged; the garden's plants, CLEARED, removed within REACH px of its
+CENTRE), with SEED + 2027. In it:
+
+- relief: a belvedere (BELVEDERE off the site), its top flat TOP px round (RISE px over
+  its median ground there), eased into the ground out to FOOT px (its edge wobbling by
+  EDGE_NOISE), only ever raising, faded out round the roads (ROAD_GAP: the roads in
+  keep their profile); the ground flattened under the stairs and the arches (each arch
+  on its own level up the belvedere's slope: none leaning on its foot);
+- props (each on a free disc, RADIUS model units, away from the roads (ROAD_KEEP), the
+  site (SITE_KEEP), water and the props kept): `impossible`, PARTS variants by bit:
+  1 an endless stair (four flights round a square on corner pillars, the last over
+  the first landing, a glowing moon in the middle; solid [15, 15]) on the belvedere's
+  top (STAIR_TOP) and on the flat (STAIRS); 2 an arch to nowhere (its doorway hung
+  with another sky, glowing, from 9 up: driven under; floating steps climbing on from
+  its top; solid: its two legs [3.25, 3.25, 14]) in an alley from ALLEY_FROM up to the
+  belvedere's rim (ARCHES, turned to be driven through); 4 a cube's frame balanced on
+  one corner (a moon inside; solid 7) at CUBES; a landmark. `monolith`, PARTS variants:
+  1 a polished monolith, its broad faces a glowing sky gradient (solid [6.5, 3]) at
+  MONOLITHS; 2 a gilded standing oval mirror (solid 2.2) in a ring round the site
+  facing it (MIRROR_RING); 4 a moon lantern (solid 1) along the alley and round the
+  belvedere's rim (its disc at least the point under it: thinner than a cell). Solids
+  per variant: `island.ts` SOLID_VARIANTS. `floatrock`
+  (FAUNA in `hub-props.ts`: a big rock ~30 high and two small ones circling it, each
+  turning and bobbing in the vertex shader, tints by its 6th number; no solid): a few
+  round the belvedere's stair (STAIR_ROCKS), the rest over the garden (FLOAT_ROCKS,
+  FLOAT_APART apart).
+
+Today: belvedere (18 496, 17 078) top 138 px; 4 arches, 2 stairs, 3 cubes, 11
+mirrors, 8 monoliths, 13 lanterns (6 along the alley, 7 round the rim), 16 floating
+rocks.
+
+## Dédale Ninja's hidden village (`ninja_village.py`)
+
+Dédale Ninja is raced outdoors and not laid into the island (the decals all used): its
+site (x 6 021, y 3 686 px, on the sakura hills) is dressed instead. `export` calls
+`dress_ninja_village` last, after the forge valley (every other site, road, trail and
+prop is unchanged; the plants and small things under its pieces, CLEARED, removed),
+with SEED + 2026. Its frame: u along the road at the site, v across it toward the lower
+side (the pieces at (along, across) px from the site). In it:
+
+- relief: terraces flattened to their median (the maze's, YARD, GARDEN) and a low butte
+  (COMPOUND, raised 8 px), eased out over their last numbers, every change softly
+  capped at MAX_RELIEF px, faded to nothing within ROAD_GAP of a road (the road's
+  profile untouched: no fill), TRAIL_GAP of a trail, near the circuits and the water;
+  today -19..+26 px;
+- the maze (uphill of the road): MAZE_SIZE cells of MAZE px, MAZE_NEAR px from the road,
+  a depth-first maze (MAZE_LOOPS of its inner walls taken out), its entrance in the
+  column nearest MAZE_GATE (by the site) under a torii (`dojohall` 32), its exit toward
+  the compound, stone lanterns (`dojowall` 2) at both; walls in SECTION px sections:
+  the outer `dojowall` 1 (scale 100), the inner `hedge` (scale 150) or `dojowall` 4
+  (bamboo, scale 150), HEDGE_SHARE hedges; a cherry tree and a lantern in its middle;
+- the compound on its butte (HALLS): `dojohall` 2 facing the maze, two pagodas (16),
+  the bell pavilion (8), a torii (32) and lanterns before the hall;
+- the training yard (across the road): `ninjaprop` 1 (training dummies, DUMMIES rows),
+  2 (shuriken targets at its end, facing them), a bamboo palisade on three sides (open
+  toward the road), lanterns at its gate;
+- the koi pond (POND: the island's water too far, dug here): its water one level under
+  the garden's lowest ground, the banks above it, the water bit set; `ninjaprop` 4 (Dojo
+  Sakura's red arched bridge, 64 long along y, its deck's crown at z 0) across it along
+  v, the kart drives over it: centred on the pond's crossing at its middle, scaled
+  (BRIDGE_SCALE, 115-145 %) for its ends to reach the banks (any water left beyond its
+  ends filled up to their height: its abutments); the pond's points under it are a
+  bridge's deck (`bridges.lay_walkway`) at its floor's height along the arch (BRIDGE_FLOOR:
+  1.75 model units at the ends, 9.75 at the crown, times its scale), its rails solid
+  (WET_OK in `check_island.py`); reeds and water lilies (`reeds`, `lilypads`, their
+  tints: drawn round the pond's middle as before, then those on the bridge's way and
+  30 px beyond its ends dropped, the village's random numbers unchanged), lanterns
+  beside its ends;
+- `watchtower` (TOWERS, 5: four leaning stilts braced crosswise, a plank parapet, a
+  hipped roof of dark shingles, a paper lantern glowing at night, a ladder at its front
+  turned toward the village; solid [7, 8]); cherry trees round the compound and the
+  pond (SAKURA).
+
+`ninjaprop` is drawn in variants (PARTS bits 1, 2, 4; SOLID_VARIANTS 2.2, [4.2, 1.4],
+[0.6, 24, 14]: the footbridge's rails only, the kart on its deck between them; the
+footbridge's geometry lowered by its crown, `LowPolyBuilder.lift`). Today: 44 plaster walls, 24 hedges, 38 bamboo sections, 11 stone lanterns,
+1 hall, 2 pagodas, a bell pavilion, 2 torii, 9 dummies, 3 targets, the footbridge, 5
+watchtowers, 17 cherry trees, 15 reeds, 10 lilies; the pond 88 points; the footbridge at
+(6415, 3777), scale 145, 35 deck points, floor 234 to 251 px (drive it from (6352,
+3687) heading 35 degrees, toward the south-east).
+
+## Soft steps (`soft_steps.py`)
+
+Where the ground went abruptly from one level to another (the sites' plateaus' rims,
+the banks of the flattened bands, the mesas' and dunes' crests, the mountains'
+terraces), its facets made angular steps. `export` calls `soften_steps` after every
+site is dressed and before the footings (no random numbers):
+
+- a step: along a row or a column, a rise of STEP_MIN (10) px or more over one or two
+  cells, the ground flat on both sides (FLAT_SHARE of the rise per cell at most); an
+  edge: a point where the ground goes from flat (FLAT, 3 px per cell) to steep
+  (STEP_MIN) from one cell to the next (a step's top and foot);
+- the steps' and edges' points and REACH (2) cells round them eased toward their 3x3
+  mean, PASSES times (SHARE by distance), each point kept between its neighbours'
+  lowest and highest (no spike); the slope never grows beyond the steepest within the
+  reach (nor beyond CLIFF): the points where it would are left out and the rounding
+  done again (CHECKS), the last ones put back;
+- never touched: the roads and ROAD_KEEP cells round their centrelines (their
+  shoulders), the trails (TRAIL_KEEP px), the water, lava, bridges and sea and
+  BANK_KEEP cells round them, the circuits and CIRCUIT_KEEP cells round their squares,
+  the dressed sites (DRESSED_SITES, SITE_KEEP px: their terraces and plateaus are
+  wanted), the big solid props' footprints and PROP_KEEP px round them, PROP_RING
+  cells round every other prop but those following the ground (LOOSE: plants, stones,
+  wildlife), and the cliffs (steeper than CLIFF, 48 px per cell) and a cell round them.
+
+`python tools/hub/soft_steps.py [island dir]` counts the steps and edges of an exported
+island (off the water, roads, bridges, lava and 2 cells round them) and lists the
+biggest. Today: 15 104 step points and 15 812 edges before, 5 512 and 5 503 after
+(what is left: the dressed sites, the circuits, the roads' and the water's edges, the
+cliffs); off the kept ground 9 862 step points and 11 224 edges before, 383 and 970
+after; 102 887 points moved (up to 45 px, half of them under 3.4 px); the steepest
+slope unchanged (228 px per cell, a cliff), 47 px per cell at most on the moved
+points; no spike, no big prop floating. To see: (15 455, 11 980) heading north
+(rotation 180: a 45 px step at the desert's rim, now a ramp over 6 cells), (18 169,
+8 160) heading north (the slope under the cable car), (19 619, 13 446) (the dunes).
+
+## Big props' footings (`footings.py`)
+
+The engine stands a prop at the ground's height at its centre: a building, a ruin or a
+large piece laid on a slope showed its downhill feet floating. `export` calls
+`lay_footings` last, once every prop is laid (no random numbers): for each big solid
+prop (FOOTPRINTS and RUIN_FOOTPRINTS from `island1_map.py`, FOOTINGS and, by hue,
+FOOTING_VARIANTS here: the engine's solids, a pair of feet taken as their whole span),
+biggest first, the points under its footprint and one cell round it are levelled to
+the height at its centre (the prop stays where it was, at the same height), eased into
+the slope over EASE (three rings of 16 px), when the ground there dips more than
+TOLERANCE px below that height. Never touched: the roads, the trails (TRAIL_KEEP px
+round their centrelines), the bridges, water and lava and BANK_KEEP cells round them,
+the sea, the circuits laid into the island, the points a bigger prop levelled before;
+a footprint straying more than MAX_STEP px from its level (a cliff) is left as it was
+(no spike: `check_island.py` still finds none).
+
+Today: 66 of 1 212 big props levelled (worst dip 28 px; 20 hoodoos, 23 ruin pieces, 4
+watchtowers, 3 crucibles, 3 garden pieces, 2 stone arches, 2 cable pylons, 2 wells,
+a tower, houses, a warehouse, 2 dojo halls, a fishing hut...), none left on a cliff.
+
+What is left, against a kept point (the ground there may not move), the models carry
+down themselves: hub-props.ts's FOOTING_Z (-35 model units, ~50 px drawn) extends the
+base of the types in PLINTHS (house, house2, ruinwall, ruinfallen, watchtower, forge,
+crucible, lighthouse, fishhut, chalet, hoodoo, and the dojo halls' pagoda, variant 16)
+under the ground: the plinth, the brick foot, the lighthouse's base, the fishing huts'
+stilts, the watchtowers' foot stones longer (no extra triangle; a hidden box for the
+fallen column and the pagoda, a prism under the hoodoo). Checked in game: the houses
+stand on levelled ground (at most 3 px across their 121 footprints: no wall shows
+below the door), the ruined walls' extended base is their darker base course
+(RUIN_DARK), so the plinths keep their colors and depth. `floating` measures each big
+prop as the engine draws it (its height at its centre on the ground's facets, 17 x 17
+points across its footprint, less what its base reaches down; the gate's lintel,
+AIRBORNE, skipped): the export prints the props still floating more than TOLERANCE px,
+`check_island.py` counts them (`props_floating`, PROPS_FLOATING_ALLOWED 0). Before the
+plinths 8 (a crucible by the lava at (24 955, 7 047) 21 px, the pagoda at
+(5 306, 3 279) 13, the lighthouse at (4 200, 2 440) 7, a forge at (25 887, 7 274) 6, a
+ruined wall at (26 357, 16 483) 5, a fishing hut at (10 750, 1 797) 5, a fallen
+column, a hoodoo); now none.
+
+## The woods' variety (`woodland.py`)
+
+The generic woods (meadow, forest, taiga, the low mountain's pines: BIOMES) repeated a
+few models. The export calls `dress_woodland` last, after the ninja village (its own
+random numbers, SEED + 2030): a small share of their trees (oak, birch, pine, as each
+biome lists; none with a 6th number) is replaced in place by `woodland`, a prop drawn
+in variants (PARTS bits; SOLID_VARIANTS in `island.ts`):
+
+- 1 a clump of three slender silver birches (white bark, black marks, pale crowns),
+  solid 3; 2 an autumn broadleaf (russet, orange, gold crown, fallen leaves), 3; 4 a
+  dead tree, grey and bare, snapped high, 2.6; 8 a mossy trunk fallen along x, its root
+  plate up, mushrooms along it, [14, 3]; 16 a mossy stump, 3.2.
+- The birches and the autumn trees come in groves: the island cut in GROVE (1100 px)
+  squares, each drawn a theme (birch, autumn or none, the biome's odds); a tree in a
+  themed grove becomes its variant at the biome's share, elsewhere a few become dead
+  trees, fallen trunks or stumps.
+- A fallen trunk only where it lies flat (FALLEN_SLOPE between its ends), its length
+  clear of water, roads (ROAD_CLEAR), trails (TRAIL_CLEAR) and any other prop's foot
+  (FALLEN_CLEAR); else a stump.
+- No variant within BUILDING_KEEP of a made thing (not a plant), DRESSED_KEEP of the
+  dressed sites (forge valley, illusion garden, ninja village), SITE_KEEP of the
+  others; the other biomes (swamp, jungle, sakura...) untouched.
+- Sizes: of the trees kept, SAPLINGS become small (55..78 %), GIANTS big (135..165 %,
+  far from the roads and buildings only).
+
+The variants sway in the wind (SWAY, `partSwayMaterial`: the parts not shown stay
+folded, unmoved). Nothing is added or moved. Today: forest 151 autumn, 113 birch
+clumps, 55 dead, 72 fallen, 86 stumps; meadow 38, 48, 13, 4, 20; taiga 167 birch
+clumps, 75 dead, 47 fallen, 63 stumps; rock 15 dead, 2 fallen, 8 stumps (977 in all);
+140 saplings, 124 giants.
+
+## The countryside's landmarks (`landmarks_country.py`)
+
+Two points of interest in the meadows and forests. The export calls
+`place_country_landmarks` after the woods' variety and before the footings (its own
+random numbers, SEED + 2033): every other site, road, trail and prop stays where it was
+(only the plants under the new props are removed).
+
+- Water mills (`watermill`, MILLS = 3 at most, MILL_APART px apart): a stone ground
+  floor, a half-timbered upper floor (plaster, dark posts and braces), a tiled roof,
+  and in front (+y, facing the river) a short stone-lined millrace along x with its
+  water and a sluice gate; its paddle wheel turns (SPINNING, about the model's y at
+  z 8, as the windmills' sails, but `current`: one slow, steady turn in CURRENT_TURN =
+  8 s on HUB_TIME whatever the wind, the same program as the sails, only a uniform
+  `uSpinCurrent` differing). Laid on dry land MILL_RIVER cells from a river (not a
+  lake), WAY px from a road's or trail's edge with the river between neither (the
+  river's nearest water within RIVER_WAY of a way: it runs beside one), far from the
+  bridges, sites and made things, on ground varying less than MILL_FLAT; levelled to
+  its centre over MILL_LEVEL cells, eased over MILL_EASE (never the water's first cell,
+  roads, trails, circuits). Solid: `WATERMILL_WALLS` (its house, its race and wheel).
+- A ruined castle (`castle`, variants: PARTS bits, SOLID_VARIANTS): 1 its curtain wall,
+  half 40, crumbled, four chipped round towers, a breach 16 wide in its front down to
+  low rubble (`CASTLE_WALLS`, a list of boxes: the kart drives into the courtyard); 2
+  its truncated keep (~44 high, [13, 13]); 4 fallen blocks (radius 5); ivy on them.
+  Its courtyard (variant 1, half 38: its FLOOR_PROPS, no grass) is paved in the model
+  (`courtyardPaving`): worn earth (CASTLE_GROUND) a little above the ground, an 8 × 8
+  grid of flagstones in the castle's three stone shades, of uneven sizes, about one in
+  four missing (a fixed hash: no random numbers).
+  On the best clear hilltop (the highest point within HILL cells, RISE px above the
+  lowest within LOW, below TOO_HIGH, in the countryside, far from the ways, water,
+  sites and made things, a road within CASTLE_ROAD_FAR), at CASTLE_SCALE, its breach
+  facing the nearest road. The hilltop is levelled to its mean into a plateau (its
+  reach plus PLATEAU cells), eased over PLATEAU_EASE cells (smoothstep: no spike), the
+  plants on it removed. A landmark (LANDMARK_TYPES: seen from afar).
+- The castle's trail: trails.py's search (never steeper than MAX_GRADE, around the
+  water, circuits, sites and solid props) from just outside the breach to the nearest
+  road, smoothed, on into the breach where it stops (BREACH_IN: its round end short of
+  the paving, never showing between the flagstones); a narrow band of ground
+  eased under it, the plants along it removed; appended last to the trails.
+
+Today: mills at (12 128, 7 392), (11 136, 9 888) and (10 032, 11 824) along the Grand
+fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 387 px (stopping at the breach).
+Two torches (`torch`, lit at night) flank the breach outside the curtain wall
+(BREACH_TORCHES: model x ±12, y 45; no random numbers), the trail running between them.
+
+## Forêt Potage's soup kitchen (`soup_forest.py`)
+
+Forêt Potage is raced outdoors and not laid into the island (the decals all used): its
+site (x 10 322, y 7 987 px, in the forest at the crossroads of the road from the village
+to Valhalla and the road to Frost Peak) is dressed instead, after the woods' map: the
+circuit's giant carrots, red toadstools and broccoli trees in a sunny forest, and the
+soup they end up in. `export` calls `dress_soup_forest` after the other sites are
+dressed, the woods' variety and the countryside's landmarks, before the footings
+(every other site, road, trail and prop is unchanged; the plants and small things
+under its pieces, CLEARED, removed; the woods' variety and made things kept, the
+pieces find room round them), with SEED + 2035. Everything within REACH (1 100 px) of
+the site; at (x east, y south) px off it:
+
+- relief: a low round mound west of the site (HEARTH, flat top HEARTH_TOP, raised
+  HEARTH_RISE px, eased out to HEARTH_FOOT) and the garden's plot flattened to its
+  median (GARDEN), softly capped at MAX_RELIEF px, faded to nothing within ROAD_GAP of
+  a road (no fill under the road), TRAIL_GAP of a trail, never on the water;
+  today -4..+13 px;
+- the great soup pot (`soupprop` 1, POT_SCALE, a landmark) on the mound, its ladle
+  toward the site: a cast-iron cauldron on three legs over a log fire (flames and
+  embers glowing at night) in a ring of hearth stones, an orange soup with carrot
+  rounds and peas, a giant wooden ladle, steam; heaps of chopped vegetables
+  (`soupprop` 8, HEAPS) round it; a ring of giant red toadstools (the forest's
+  `mushroom`, TOADSTOOLS) round the clearing; the fire lights the hearth, the pot and
+  the ground round it at night (`hearth_light`: an orange splash, FIRE_POWER,
+  FIRE_SPREAD cells, the glow map's fourth box, 29 x 29 cells round the pot);
+- the vegetable garden: giant carrots (`soupprop` 2: an orange shoulder out of a mound
+  of soil, tall feathery leaves) in CARROT_ROWS rows on the plot; two by the site's arch
+  (SITE_CARROTS), WILD_CARROTS more in the forest;
+- giant broccoli trees (`soupprop` 4: a pale stalk branching into a dome of florets) in
+  GROVES round the crossroads, toadstools under them.
+
+`soupprop` is drawn in variants (PARTS bits 1, 2, 4, 8; SOLID_VARIANTS 23, 5, 4, 5;
+FOOTING_VARIANTS the pot's 24 x 24) and is a landmark (LANDMARK_TYPES); the carrots'
+leaves and the broccoli trees' crowns sway in the wind (hub-props.ts SWAY `soupprop`:
+its `height` 30, `still` the pot's and the heaps' bits). Today: the pot,
+4 heaps, 34 carrots (8 wild), 22 broccoli trees, 24 toadstools; 42 plants removed. To
+see it: x 10 080, y 8 150 px, looking north-west (rotation 235): the pot ahead, the
+garden to the south-west.
+## Valhalla's hall of the fallen (`valhalla_hall.py`)
+
+Valhalla is an outdoor race not laid into the island; its site (11 756, 3 482, on the
+taiga's edge) is the corner where the road from Dédale Ninja ends and the road down to
+the Forêt Potage starts. `dress_valhalla` dresses it in the spirit of its map (grey
+slabs carved with glowing blue runes, spectral trees glowing pale blue, runestones for
+lamps; an original Norse legend, nothing taken from another game). The export calls it
+after the other dressed sites, the woods' variety and the countryside's landmarks,
+before the footings (its own random numbers, SEED + 2034): every other site, road,
+trail and prop stays where it was, only the plants under its pieces are removed. Its
+pieces are placed in the map's own axes, px from the site (COMPOUND, RING, YARD...):
+
+- The relief: terraces for the compound, the thing's ring and the ship's yard (the
+  ground eased toward their median) and a low butte under the hall (+14 px), each
+  eased into the slope, at most MAX_RELIEF per pad (tanh), never within ROAD_GAP of a
+  road nor TRAIL_GAP of a trail, the water or a circuit (no road point moves).
+- `longhall` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the great hall,
+  half 17 x 37 (bowed walls of tarred planks on a stone plinth carried down to
+  FOOTING_Z, raking posts, round shields under the eaves, a saddle-backed shingle roof
+  with its smoke vent, crossed bargeboards ending in gilded dragon heads, its front
+  doors open on the fire and slits under the eaves glowing at night), on its butte up
+  the slope north of the site, its front toward it; 2 the longship drawn up on three
+  rollers, half 10 x 34 (clinker hull, dragon prow with glowing eyes, curled stern,
+  striped sail, shields along the gunwales, props), beached in the angle between the
+  roads (no water near), its prow down the slope.
+- `nordprop` (variants, one shown each): 1 runestones (their serpent band and runes
+  glowing blue: RUNE_GLOW, the circuit's lamp colour), 2 iron braziers (coals and
+  flames glowing), 4 shield racks, 8 palisade sections (sharpened stakes, 24 units
+  along x, SECTION px), 16 the palisade's gate (two carved posts 22 apart, the kart
+  drives between them under the lintel: solid `[1.8, 1.8, 11]`), 32 spectral trees
+  (pale, their twigs' tips glowing). The palisade rings the compound, its gate facing
+  the site; braziers at the gate, the hall's doors and the corners; shield racks along
+  the hall; an avenue of runestones from the site to the gate; the thing's ring of 9
+  runestones round a brazier east of the road south; braziers, a rack and a runestone
+  by the ship; spectral trees round the compound, the ring and the ship.
+- The footings: `longhall` in FOOTING_VARIANTS, the hall in PLINTHS.
+
+Today: the hall at (11 826, 3 032), the gate at (11 826, 3 217), the ring at
+(12 056, 3 592), the longship at (11 416, 3 752); relief -30..+45 px; 36 plants removed;
+2 `longhall`, 77 `nordprop` (16 runestones, 9 braziers, 5 racks, 32 palisade sections,
+1 gate, 14 spectral trees). Every change lies within 800 px of the site.
+
+At night the braziers light the snow round them (`brazier_light`, a box of its own on
+the island's glow map round all nine, BRAZIER_PAD cells wider, 59 × 68 cells; added at
+export after Toit Néon's): an orange gaussian splash per brazier (BRAZIER_TINT,
+BRAZIER_POWER, BRAZIER_SPREAD scaled with the brazier), through `splash_light`
+(neon_rooftop.py: spots in px, their box round them all).
+
+## Frost Peak's station on the pass (`frost_pass.py`)
+
+Frost Peak is an outdoor race not laid into the island; its site (16 343, 4 710) is on
+the pass where the road from the Forêt Potage crosses a shallow bowl on its way to
+Patinoire Glacier, the bare rock rising north of it under the snowfields.
+`dress_frost_peak` dresses it in the spirit of its map (snow, black ice, snowed firs
+and rocks under a pale blue sky; an original high-altitude station). The export calls
+it after Valhalla, before the footings (its own random numbers, SEED + 2038): every
+other site, road, trail and prop stays where it was, only the plants under its pieces
+are removed. Its pieces are placed in the map's own axes, px from the site:
+
+- The snow: the bowl north of the site and the station turned to the `snow` biome
+  (SNOWFIELD: a disc with a noisy edge; the roads, bridges, water and circuits keep
+  theirs), so the snow's ground, weather and grip come with it; the pines standing in
+  it would be turned to `snowpine` (none today).
+- The relief: a terrace for the station (eased toward its median), a low butte under
+  the observatory (+12 px) and a pad under the mast, each eased into the slope, at most
+  MAX_RELIEF per pad (tanh), never within ROAD_GAP of a road nor TRAIL_GAP of a trail,
+  the water or a circuit (no road point moves).
+- `frostpeak` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the observatory,
+  half 17 x 17 (a pale stone station house on a plinth carried down to FOOTING_Z, its
+  flat roof snowed under, icicles along the eaves, its windows and door lit at night, a
+  radio mast with its red light; a round tower behind under a silver dome, its slit
+  open on a telescope), on its butte, its front toward the site; 2 the weather mast,
+  radius 3.8 (a three-legged lattice tower on a concrete foot, a solar panel, a white
+  radar ball on its platform, an anemometer and a wind vane, a red light on top).
+- `frostprop` (variants, one shown each): 1 snowdrifts (low wind-carved mounds along
+  x, all lying with the same wind: no solid), 2 snow poles banded red and white (no
+  solid), 4 lanterns hanging from their post's arm (lit at night), 8 pennant lines (24
+  units between two poles, their rope 11 to 13.4 up: the kart drives under them;
+  solid `[0.6, 0.6, 12]`), 16 instrument shelters (white louvred boxes on legs). The
+  way up from the site to the station: poles on both sides, two lanterns, two pennant
+  lines strung across it (scale 250); lanterns at the observatory's door, two shelters
+  by the mast, three more pennant lines, drifts round the station and the bowl.
+- The lodges: two snowed chalets and a stone refuge (`chalet` 1 and 3, the mountain's
+  own type) round the terrace, facing it; clumps of `snowpine` round the bowl.
+- The footings: `frostpeak` in FOOTING_VARIANTS, both variants in PLINTHS.
+
+Today: the observatory at (16 303, 4 220), the mast at (16 533, 4 230), the chalets at
+(16 073, 4 330), (16 103, 4 150), (16 573, 4 380); snow over 2 737 cells; relief
+-48..+33 px; 6 plants removed; 2 `frostpeak`, 40 `frostprop` (23 drifts, 6 poles,
+4 lanterns, 5 pennant lines, 2 shelters), 3 chalets, 18 snowed firs. Every change lies
+within 900 px of the site.
+## Neon Harbour's container port (`neon_harbour.py`)
+
+Neon Harbour is an outdoor race not laid into the island; its site (3 297, 10 854) is
+the end of the road from the south, ~130 px from the shore of the bay west of Retro
+City (the land flat there, ~4 px). `dress_harbour` dresses it as a container port in
+the spirit of its map (painted containers, gantry cranes, a cargo ship, bollards and
+quay lights, dark steel and neon; an original design). The export calls it after the
+other dressed sites, before the footings (its own random numbers, SEED + 2037): every
+other site, road, trail and prop stays where it was, only the plants under its pieces
+are removed; no relief is changed. Its pieces are laid in the shore's own frame: the
+waterline traced from QUAY[0] to QUAY[1] px south of the site (halfway between the last
+land point and the first sea point, smoothed over QUAY_SMOOTH samples), along it, out
+to sea and inland. Nothing goes on a road, a trail, the city's streets (the lines
+between its built lots, CITY_LOT, and their sidewalks: STREET_HALF) or its buildings
+and furniture (KEEP_AROUND): a piece finds room round them (JITTER) or is left out.
+
+- `portcrane` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the ship-to-shore
+  gantry crane (four red legs at x ±11, y ±8 on their bogies, carried down to
+  FOOTING_Z, the kart drives between them: solid PORT_CRANE_LEGS; a white boom at
+  29-31 from 20 back to 58 out over +y, its truss, machinery house, A-frame to 46 and
+  stays, the cab, the trolley and its spreader holding a container, floodlights and
+  red lights lit at night); 2 the container ship, half 10.5 x 50, on the water (hull
+  dark blue over red down to -4, bays of containers in many colours, the accommodation
+  block with its lit windows and bridge, funnel, mast and sidelights); 4 the warehouse,
+  half 21 x 14 (cladding on a concrete base carried down, a low gabled roof, two
+  roller doors in hazard frames, a pink and cyan neon sign, high windows lit at night).
+- `portprop` (variants, one shown each): 1, 2, 4 stacks of shipping containers (two by
+  two and one on top; three across and two on them; a column of three and one beside),
+  8 bollards, 16 floodlight masts, 32 racks of drying nets with floats, 64 / 128 red /
+  green channel buoys (their light lit), 256 tugs (half 3.4 x 9.4, on the water), 512
+  the quay's sections (24 along x, flat: solid 0, the kart drives on them; their face
+  down into the water, a yellow edge line, fenders; their apron is a floor, island.ts
+  FLOOR_PROPS: no grass on it).
+- The layout: the quay's sections end to end along the waterline (their centre a
+  little inland, further where the shore steps out), bollards on their edge (a
+  little further in where the waterline's cell is the water's, BOLLARD_IN; as close to
+  the site as the quay), floodlights behind; two cranes north of the site (CRANES), their legs on the land, their booms
+  over the ship moored alongside (SHIP: the first gap where its whole footprint is
+  sea, from 26 px out to 48, then closer in); the container yard behind them (YARD: rows of stacks along the quay, lanes
+  between, floodlights in the lanes); a warehouse at the yard's inland end and two east
+  of the road south of the site, doors toward it, crates and barrels (Cratère's) by
+  their doors; south of the site the fishing villages' `pier` out into the bay, tugs
+  by it and along the quay, racks of nets at its root (moved south along the shore,
+  NETS_SHIFT, where the site keeps them off); the channel's buoys in pairs
+  off the ship, red to the north, green to the south.
+- The footings: `portcrane` 1 and 4 in FOOTING_VARIANTS and PLINTHS; check_island.py's
+  WET_OK has both types (the ship, the tugs, the buoys on the sea).
+
+Today: the cranes at (3 076, 10 582) and (3 105, 10 683), the ship at (3 014, 10 656),
+the warehouses at (3 369, 10 622), (3 469, 10 884), (3 457, 10 992), the pier from
+(3 182, 10 960); 6 `portcrane` (2 cranes, 1 ship, 3 warehouses), 64 `portprop` (18 quay
+sections, 23 stacks, 7 bollards, 7 floodlights, 3 racks of nets, 6 buoys, 4 tugs), 4
+`pier`, 3 `crate`, 7 `barrel`; 4 plants removed. Every change lies within 600 px of
+the site (the ground untouched).
+
+## Circuit Tina's practice ring (`tina_ring.py`)
+
+Circuit Tina is an outdoor race not laid into the island (a classic racetrack: red and
+white kerbs, flags, tyre walls, grandstands); its site (7 455, 12 698) is the crossroads
+in the meadow where the roads from the village, Retro City and the Soirée de Gala meet.
+`dress_tina` dresses it as the circuit's practice ring, south-west of the crossroads (an
+original design). The export calls it after the other dressed sites, before the
+footings (its own random numbers, SEED + 2040): every other site, road, trail and prop
+stays where it was, only the plants under its pieces are removed.
+
+- The relief: the ring's ground (within PLOT px of its straights' spine, the stands
+  included) eased toward its median (soft cap MAX_RELIEF, eased over EASE), the track's
+  band levelled exactly (TRACK_LEVEL, TRACK_EASE); faded out near the roads (ROAD_GAP),
+  the trails (TRAIL_GAP) and the water. Today: level 105 px, -15..+16 px.
+- `tinastand` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the covered
+  grandstand, half 38 x 13 (six rows of seats in blocks of colour, a crowd, a red roof
+  cantilevered from its back posts, a chequered fascia, floodlights under it lit at
+  night); 2 the timing tower, half 4.7 (a white column to 46, a black position board to
+  62 lit at night on its four faces, a chequered crown, a red light at 70); 4 the pit
+  building, half 30 x 9 (six garages lit at night toward +y, the race control's glass
+  room upstairs, lit, team flags); 8 the start gantry (two legs at x ±19.5, solid
+  TINA_GANTRY_LEGS, the kart drives between them along y; the beam at 15-18.5, five
+  pairs of red start lights on both faces, chequered banners). 1, 2 and 4 are in
+  footings.py's FOOTING_VARIANTS and PLINTHS.
+- `tinaprop` (variants, one shown each): 1 a track section, 24 along x by 34 (flat:
+  solid 0, the kart drives on it; asphalt, red and white kerbs on both edges, white
+  lines, a skirt to -6), 2 a wall of three tyre stacks, 4 a chequered flag on its pole,
+  8 a floodlight mast (lamps toward +y, lit), 16 a billboard facing +y (its strip light
+  lit), 32 the podium.
+- The layout: the ring (RING off the site; two straights STRAIGHT px each side of its
+  centre, bends of radius BEND) laid in track sections every TRACK_STEP px, their x
+  along it; the gantry over the south straight with a flag at each foot; the
+  grandstand outside that straight facing it; the pits in the infield facing it, the
+  podium beside; the timing tower in the infield by the east bend; tyre walls round the
+  bends' outside; billboards along the north straight; floodlight masts round the
+  ring, turned toward it; by the site flags, tyre walls and billboards beside each road
+  leaving it (SITE_BOARDS). The track, the gantry and the grandstand are laid whatever
+  is there (the ring's ground holds nothing else); the rest finds room round the
+  props kept (the farms, the houses) or is left out.
+- No grass on the track: its sections are floors (`island.ts` FLOOR_PROPS, below), the
+  engine's grass skips them (no decal needed).
+
+Floors (`island.ts` FLOOR_PROPS, `floorEntries`): the props drawn flat where the kart
+drives, by type and variant (0: every variant), in SOLID_PROPS' shapes (model units):
+`tinaprop` 1 (the track's sections, 12 x 17), `portprop` 512 (the quay's apron, model y
+-8 to 4), `caravanserai` (its courtyard, half 20, and its gate's passage), `castle` 1
+(the courtyard inside its curtain wall, half 38), `forge` (its stone slab, half 34 x
+23). Scaled and turned with the prop, grown by FLOOR_MARGIN (4 map px: the blades lean
+out), put in the region's buckets once when it loads, like the solids; `hub-grass.ts`
+grows no clump where `Island.floorAt` is true (checked when a grass tile is built, not
+per frame; the other clumps are drawn as before). A new flat prop: add its floor there.
+
+Today: the ring's centre (6 854, 13 257), the timing tower (7 020, 13 288), the
+grandstand (6 855, 13 514), the pits (6 825, 13 381), the gantry (6 925, 13 448); 4
+`tinastand`, 134 `tinaprop` (70 track sections, 39 tyre walls, 10 billboards, 10
+floodlights, 4 flags, 1 podium); 13 plants removed. Every change lies within 1 400 px
+of the site.
+
+At night the floodlights light the ring (`flood_light`, a box of its own on the
+island's glow map, 70 × 42 cells; added at export after dress_tina, before Toit
+Néon's): a cold white pool per mast thrown FLOOD_THROW px toward the ring (its front),
+FLOOD_SPREAD cells wide, through `splash_light`. The ground (grass, verges) is lit; the
+track's sections are props and keep their own shading.
+
+## Toit Néon's tower and its neon block (`neon_rooftop.py`)
+
+Toit Néon is an arena not laid into the island (a car park on a city rooftop at night:
+concrete parapets lined with neon tubes, parked cars, AC units, a stairwell, a water
+tower, antennas, neon signs); its site (4 301, 10 445) is on the north-east edge of
+Retro City, where the road to the sakura hills leaves the city's grid. `dress_rooftop`
+dresses it as a little neon block round the arena's tower (an original design). The
+export calls it after `dress_tina`, before `soften_steps` and the footings (its own
+random numbers, SEED + 2043): every other site, road, trail and prop stays where it
+was, only the plants under its pieces are removed.
+
+- No relief changed (the city's ground is flat there; the big pieces are in
+  footings.py's FOOTING_VARIANTS and PLINTHS). Nothing on a road (ROAD_KEEP), a trail,
+  the city's streets (the street decal's painted texels, `street_mask`), the site's arch
+  (SITE_KEEP) nor the props already there (KEEP_AROUND): each piece is searched round
+  its aim in rings (SEARCH) or left out.
+- `rooftower` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the arena's tower,
+  half 25 x 22 (a dark concrete shaft, half 20, to 96; window bands, a few lit; pink and
+  cyan neon strips up its corners; the lobby lit under a canopy toward +y; a fire escape
+  zigzagging up its +x side; on its roof a parapet and its neon tubes, parked cars in
+  painted bays, lamp posts, a water tower with a neon ring, the stairwell and its green
+  EXIT light, AC units, an antenna and its red light to ~122, the « TOIT NEON » sign
+  along its front, lit on both faces); 2 a lower block, half 24.5 x 16 (plum brick to
+  52, windows a few lit, a lit shop front, a fire escape on +x, a vertical HOTEL blade
+  sign out from -x, a wooden water tower, AC units and an antenna on its roof).
+- `roofprop` (variants, one shown each): 1 a neon sign on two legs (pink frame,
+  « NEON » on both faces), 2 and 4 a parked car along x (pink, teal; lights lit), 8 a
+  concrete barrier along x (hazard stripes, a pink neon tube), 16 two AC units and a
+  vent, 32 a neon lamp post (a cyan tube, a lamp).
+- The layout (px off the site): the tower in the empty lot north of the site (TOWER),
+  its front toward it; two blocks in the lots west of it (BLOCKS); AC units against
+  their back walls; a row of cars along the road north-east of the site (CARS), a line
+  of barriers between them and the road, lamp posts along it; lamps and signs round the
+  site (SITE_LAMPS, SITE_SIGNS); signs beside the road on each way out (ROAD_SIGNS).
+
+Today: the tower (4 274, 10 272), the blocks (4 124, 10 422), (4 124, 10 272); 3
+`rooftower`, 24 `roofprop` (5 signs, 5 cars, 6 barriers, 4 AC units, 4 lamps); 7
+plants removed. Every change lies within 700 px of the site (props only, the ground
+untouched).
+
+At night the tower's neon washes the ground round its foot (`tower_light`, a fifth box
+on the island's glow map, 25 × 25 cells round the tower, added at export after
+dress_rooftop): gaussian splashes in the tower's frame (NEON_SPLASHES), pink in front
+(the lobby's canopy, the front corners' strips), cyan behind (the back corners'
+strips), as `hearth_light`. Cost: one more box tested per fragment in the glow lookup.
+
+`splash_light(spots, cell, exposure, strongest, pad)` is the shared helper for the
+other sites' lights (Valhalla's braziers, Circuit Tina's floodlights, Visite Urbaine's
+squares, Neon Harbour's masts, Frost Peak's station): gaussian splashes at px spots,
+the box round them all `pad` cells wider. The glow map holds 10 lights (check_island.py
+GLOW_LIGHTS): the mushrooms, the crystals, the swamp, Forêt Potage's fire, Frost Peak's
+lanterns and lit windows (`frost_pass.py` station_light: the lanterns, the observatory,
+the lodges within LODGE_REACH), Neon Harbour's floodlight masts (`neon_harbour.py`
+mast_light: sodium pools at the masts' feet), Circuit Tina's floodlights, Toit Néon's
+neon, Valhalla's braziers (BRAZIER_TINT 255, 140, 4 at power 1.2: no blue, the peak
+kept off yellow; the old 255, 140, 56 read pink on the night's blue snow), Visite
+Urbaine's squares. Since the tiled glow map, a light costs no test per fragment, only
+its lit tiles in the image.
+glow.png: 424 × 943 (225 929 bytes) with 5 boxes, 424 × 1 085 (235 657 bytes) with 8;
+tiled: 578 × 578 (281 of 2 240 tiles lit, 261 562 bytes) with 10 lights.
+
+## Station orbitale's space centre (`orbital_base.py`)
+
+Station orbitale is a race held in orbit (its circuit runs through a space station's
+corridors, not on the island); its site (25 231, 16 589) is at the end of the desert
+road east of the alien crater, where `race_buildings.py` set its launch base (a domed
+control building, a dish, a small rocket by its gantry: left as it is). `dress_orbital`
+dresses the desert round it as a whole space centre (an original design). The export
+calls it after `dress_rooftop`, before `soften_steps` and the footings (its own random
+numbers, SEED + 2044): every other site, road, trail and prop stays where it was, only
+the plants under its pieces are removed.
+
+- No relief changed: the big pieces are taken only where the desert's ground spans at
+  most SLOPE_MAX px under them (no ridge, no gully), the footings level the rest (they
+  are in footings.py's FOOTINGS, FOOTING_VARIANTS and PLINTHS). Nothing on a road
+  (ROAD_KEEP), a trail (TRAIL_KEEP), the site's arch (SITE_KEEP) nor the props already
+  there (KEEP_AROUND, the launch base's footprint from race_buildings.py): each piece
+  is searched round its aim in rings (SEARCH) or left out.
+- `orbitpad` (variants: PARTS bits, SOLID_VARIANTS; variant 1 alone a landmark,
+  island1_map.py's LANDMARK_VARIANTS): 1 the heavy launch pad, half 30 (a concrete pad
+  on its plinth, hazard stripes, a flame trench toward -y, the launch mount; a
+  three-stage rocket to 129 and its two boosters; a red lattice service tower beside
+  it, its two swing arms and the crew's cabin, a hammerhead crane and a lightning mast
+  to ~145; floodlights at the corners); 2 the control centre, half 26 x 14 (a long
+  white building, its slanted glass front toward +y lit by rows of blue, green and amber
+  screens, an upper floor and its lit band, a radome, a mast); 4 the propellant tanks,
+  half 16 x 9 (two spheres on their legs, orange bands, pipes, a ladder); 8 the bunker,
+  half 11 x 8 (a blockhouse on its plinth under sand berms, its viewing slit lit toward
+  +y, a periscope); 16 a beacon (a red and white mast, its red light); 32 a section of
+  the pad's low wire fence along x, 16 long, ~5 high (steel posts, a top and a bottom
+  rail, crossed strands, a red and white band; solid 8.4 x 0.4).
+- The pad's fence: a square FENCE px out from the pad's centre (round its corner
+  beacons), turned with it, FENCE_SECTIONS sections a side (stretched to fit), its
+  opening (FENCE_GATE sections left out) in the side the service trail comes in; a
+  section left out where it would stand on a road, a trail or another piece. None if
+  there is no service trail.
+- The service trail: trails.py's search (`_graph`: never steeper than MAX_GRADE) from
+  SERVICE_RUN px outside the opening of each side to the nearest road at least
+  SERVICE_SITE px from the site (its arch), round the props, anything hard and the
+  fence; the cheapest side's, smoothed, then straight in through the opening to the
+  pad's front edge (SERVICE_END); the plants and small things along it removed;
+  appended last to the trails (island1_map.py).
+- The red lights on the tower, the control centre's mast and the beacons blink at
+  night: their part's `move` is BLINK (hub-props.ts PART_VERTEX: off most of each
+  BLINK_PERIOD, each prop at its own moment, steady by day).
+- `orbitdish` (SPINNING, `upright`, `day`, `turn` ORBIT_DISH_TURN s): a dish antenna on
+  its pedestal (solid: its base, radius 6), its head (turntable, yoke, dish tilted up,
+  feed and its red light) turning slowly round on the hub's clock, day and night.
+- The layout (px off the site): the pad east of the launch base (PAD), its front toward
+  the site; the control centre north-east of the site (CONTROL), toward it; the tanks
+  by the pad (TANKS), the bunker between the site and the pad (BUNKER), toward the pad;
+  the dishes south-west and north-west of the site (DISHES); the beacons out from the
+  pad's corners (PAD_BEACONS), beside the road arriving (ROAD_BEACONS) and by the site
+  (SITE_BEACONS).
+
+Today: the pad (25 661, 16 678), the control centre (25 391, 16 358), the tanks
+(25 591, 16 888), (25 751, 16 438), the bunker (25 481, 16 838); 16 `orbitpad` (1
+pad, 1 control centre, 2 tanks, 1 bunker, 11 beacons) and 26 fence sections (the
+opening on the pad's front, toward the site), 4 `orbitdish`; no plant removed; the
+service trail 698 px, from the desert road west of the site, round the north of the
+launch base, into the pad's front. Every change lies within 700 px of the site (its props; the ground only
+levelled under its big pieces by the footings).
+
+## Visite Urbaine's sightseeing quarter (`urban_tour.py`)
+
+Visite Urbaine is a walled street circuit through a city at dusk (not laid into the
+island); its site (4 588, 13 517) is on Retro City's south-east edge, where the road to
+the robot factory leaves the city's grid. `dress_urban_tour` turns the city's empty lots
+(its parks) round the site's own lot into a sightseeing quarter (an original design).
+The export calls it after `dress_orbital`, before `soften_steps` and the footings (its
+own random numbers, SEED + 2047): every other site, road, trail and prop stays where it
+was, only the plants under its squares are removed.
+
+- The squares (SQUARES: lots off the site's lot, `lot` = CITY_LOT): each lot paved
+  (`tourplace` 16, half 29.5: a floor, island.ts FLOOR_PROPS, no grass, its edges carried
+  into the ground) only if nothing is under it: no texel of the city's street decal
+  (sampled every PAVING_STEP px), no road (ROAD_KEEP), trail (TRAIL_KEEP), water nor
+  standing prop (KEEP_AROUND), and off the site's arch (SITE_KEEP). The site's own lot
+  is left as it is. The pieces on a square stand at fixed offsets (BENCHES, CAFE_TABLES,
+  LIGHTS, BOARDS), each left out if a standing prop or another piece is in the way.
+- `tourplace` (variants: PARTS bits, SOLID_VARIANTS; variant 1 alone a landmark,
+  LANDMARK_VARIANTS): 1 the clock tower, half 8, ~104 high (a pale stone shaft on its
+  plinth, FOOTING_Z, brick quoins, its door and lit fanlight on +y, windows lit at
+  night, four clock faces lit at night, the belfry and bell, a slate spire, a gilded
+  finial and a red pennant), its front toward the site; 2 the fountain, radius 10
+  (octagonal basin, its water and lights, four jets, a wide bowl and its curtain of
+  water, a small bowl and its jet); 4 the bandstand, radius 9.5 (stone base and steps on
+  +y, eight cast-iron columns and their railing, green roof, a lantern and bulbs lit at
+  night); 8 the open-top double-decker tour bus, half 16 x 4.6 along x, its nose toward
+  the road (lower windows and destination sign lit at night, head and tail lights,
+  rows of blue seats on its upper deck); 16 a square's paving.
+- `tourprop`: 1 an information board, half 3.4 x 0.8 (its map lit at night on both
+  faces, a blue « i » sign on top), its front toward the site; 2, 4 a café table and
+  its three chairs under a parasol (red and white, green and cream; radius 3.6, solid:
+  the table); 8 a string of lights along x between two posts at ±10 (solid: the posts),
+  its bulbs lit at night. The benches are the city's (`streetprop` 1), facing the
+  square's middle.
+- Windows lit at night (`lamp()`, `lampPanel()`) now work in the variants' parts too:
+  `propModel` reads the lamp marks once the parts are built.
+
+Today: the squares (4 425, 13 425) clock tower, (4 425, 13 575) fountain, (4 425,
+13 725) bandstand, (4 575, 13 725) tour bus; 8 `tourplace`, 14 `tourprop` (4 boards, 6
+café tables, 4 strings of lights), 7 benches; 9 plants removed. The site's boards
+(SITE_BOARDS: per board, spots tried in turn, 30 px apart at least): (4 548, 13 597)
+and (4 608, 13 602), either side of the way in below the arch (the first spot east,
+(40, 80), is on the street). Every change lies
+within 400 px of the site (props only, the ground untouched): only one region's props,
+island.json's prop types and landmarks.json change.
+
+At night the squares' lights wash their paving (`square_light`, a box of its own on the
+island's glow map, 16 × 29 cells, the last one; added at export after
+dress_urban_tour, the glow map made then): three warm splashes along each string of
+lights (STRING_SPLASHES, BULB_WARM), the bandstand's warm lantern, the fountain's cool
+pool lights and the clock tower's fanlight (CENTRE_LIGHTS), through `splash_light`.
+
+## The crossroads' signposts (`signposts.py`)
+
+`place_signposts` stands a wooden signpost at the island's crossroads, its arrows
+pointing along the roads to the sites they lead to, each with its site's name. The
+export calls it after `dress_urban_tour`, before `soften_steps` and the footings (its
+own random numbers, SEED + 2049: the posts' scale and slight turn): every other site,
+road, trail and prop stays where it was.
+
+- The roads as a graph (the island's roads only, not the circuits' nor the trails):
+  the meetings found as `hub-junctions.ts` does (two centrelines within MEET px at more
+  than MIN_ANGLE, a road's end within END_MEET of another), merged within MERGE; the
+  sites within MERGE of a meeting are that node, the others nodes of their own when a
+  road passes within SITE_ON (the roads meander ~115 px off their points); a road's end
+  on no node leads to the site within END_SITE (the spur roads to Patinoire Glacier's
+  and Dojo Sakura's gates). Edges: the stretches of road between two nodes.
+- Each node with 3 branches or more (a site's too: the village, Circuit Tina, Forêt
+  Potage), no other site within SITE_KEEP, out of the city biome (its own street
+  furniture), no bridge near: each branch's destination is the nearest site reached
+  along it (Dijkstra, never back through the crossroads), each site shown once (the
+  shorter way keeps it, the other branch takes its next one), two arrows the same way
+  kept once; 2 to 4 arrows (the nearest first, on top), else no signpost.
+- The post in the widest corner between two branches, on its bisector, POST_FROM px
+  out (further if needed): ROAD_KEEP px from every road's centreline, TRAIL_KEEP from
+  the trails, no water, lava, bridge, circuit, sea or road within HARD_KEEP cells,
+  SITE_POST_KEEP from a site's arch, clear of the props standing there (PROP_KEEP);
+  the plants within CLEAR removed.
+- `signpost` (one type, PARTS): 1 the post, half 0.8, ~28 high (solid: SOLID_VARIANTS
+  1.2; its cap, brackets, stones at its foot); 2, 4, 8, 16 an arrow from the top down,
+  each its own instance at the post's place turned toward its branch (the arrow along
+  +y, 18.6 long, its lowest ~11 px above the ground once drawn), the site's index in
+  island.json's sites times SITE_SHIFT (32, hub-props.ts SIGNPOST_SITE) added to its
+  variant. Arrows stop nothing.
+- The names: one model per name would mean a type per site (and a draw call each);
+  every name modelled in each arrow (pixel letters, as « TOIT NEON ») ~10k triangles per
+  arrow, folded or not. Instead the engine draws the names once into a canvas atlas
+  (`setSignpostSites`, from island.json's sites: a row each, its name in dark ink, the
+  tip in its column of light's colour, `hub-markers.ts` SITE_COLORS), and the arrows'
+  faces carry their place in the row (`hubLabel`, -1 elsewhere; mirrored on the back:
+  readable from both sides); `signpostMaterial` picks the row from the variant. One
+  type, one draw call, 16 triangles per arrow.
+
+Today: 8 signposts (6 with 3 arrows, 2 with 4), 26 arrows, no plant removed: the
+village (10 908, 11 550): Circuit Tina, Forêt Potage, Cratère; by Circuit Tina (7 424,
+12 622); the Dojo Sakura spur (4 565, 6 287); Forêt Potage (10 229, 8 001); the
+mushroom trail's start (12 151, 7 095); the east road's fork (16 106, 10 692): Cratère,
+Village du hub, Forêt Potage, Jungle Volcanique; Cratère's crossroads (16 106, 14 694);
+the alien crater's (19 085, 15 976). Only props and island.json's prop types change.
+
+## The indoor races' buildings (`race_buildings.py`)
+
+The races held indoors get a building at their site (BUILDINGS: site -> type, scale
+%), the race's arch (`hub-markers.ts`) left over the road in front of its door.
+Chosen from each circuit's map and background: `robot-factory` (halls of girders),
+`toxic-lab` (green corridors), `orbital-station` (in orbit: its launch base here),
+`gala` (the palace's party) are indoors; `illusions` (a mountain road under the moon),
+`lava-works` (a valley of forges in the open), `ninja-maze` (pagodas among cherry
+trees) and the arenas are out of doors (no building). `place_props` calls
+`place_race_buildings` after the crystal waste, before the banks are shaped again (no
+random numbers; every other site keeps its place, the plants keep out of the cells it
+takes). Each building faces away from the roads leaving its site (behind a dead end,
+beside a road going through), its front (+y) FRONT px from the site (TURNS tried in
+turn if the footprint plus MARGIN meets water, a road, lava, a circuit or a taken
+cell); the ground flattened under it (median), two rings blending in. Types (end of
+PROP_TYPES, in LANDMARK_TYPES, solids in `island.ts`, trails' OBSTACLES):
+
+- `factory` [48, 30]: ribbed steel hall, sawtooth roof (its glazed faces lit toward
+  the front), rolling door in hazard stripes, lit sign, two brick chimneys (red lights),
+  a giant orange industrial robot on a plinth on the roof (a round swivel base,
+  shoulder, a boxy upper arm with its counterweight, elbow, forearm, wrist, a
+  two-jawed gripper);
+- `toxiclab` [46, 26]: concrete block, green-lit slits, blast door under a green light,
+  danger signs, roof vents and stack, two glowing green tanks with pipes, barrels;
+- `launchbase` [18, 20, 26] (two pads at ±26 along x): domed control building, a lit
+  band, dish antenna; a rocket on its pad by its red gantry (red light on top);
+- `galapalace` [50, 26]: cream palace, three floors of lit windows, gilded dome, slate
+  pavilions, a portico of columns (bases, capitals) under a clean pediment
+  (architrave, frieze with a gilded band, a cornice and its dentils, raking
+  cornices, a rose window lit at night, gilded acroteria), a red carpet out to the
+  road (beyond the
+  solid), two searchlight beams sweeping the sky at night (SPINNING, upright).
+
+Today: robot-factory (6063, 16729), toxic-lab (11725, 17953), orbital-station
+(25348, 16620), gala (8962, 15245).
+
+## Small things on the ground (`ground_details.py`)
+
+`place_props` calls `place_details` last (its own random numbers, SEED + 2000: the
+other props keep their places): jittered grids per biome (DETAILS: type, spacing,
+keep probability, scales, tints), off the roads (ROAD_CLEAR), water, lava, bridges,
+circuits, sites and `taken` cells, never on a tree's or rock's cell. Four types:
+`pebbles` (stones and gravel: beaches, mountains, volcano, desert, wasteland, and
+RIVER_DETAILS within RIVER_REACH cells of the rivers and lakes), `deadwood` (fallen
+branches, dead leaves, two small brown mushrooms: forests, taiga, swamp, jungle),
+`log` (a felled tree: its stump and trunk, solid [12.5, 3], LOG_CLEAR cells from any
+trunk or other log), `bones` (desert, wasteland, volcano); plus the existing `fern`
+(forests, jungle, swamp). The forests' edges get more (up to x(1 + EDGE_BOOST) within
+~EDGE_REACH cells of another biome), the ferns more by the water. Each prop's 6th
+number picks its tint (DETAIL_TINTS in `hub-props.ts`, multiplying the model's
+colors: grey / sand / basalt / wet / pale stones, brown / autumn / wet / dry wood...);
+the engine draws these four within DETAIL_RANGE (0.45) of the profile's prop range.
+About 6 000 in all.
+
+Engine side (`hub-props.ts`), each prop type is one `InstancedMesh`: it starts at
+FIRST_CAPACITY (64) instances and grows by powers of 2 up to MAX_PER_TYPE when more are
+near (`propCapacity`); a mesh with no instance is hidden (no program bound); it is
+frustum-culled by the sphere round its instances (each instance's sphere widened ×2, ×3
+for SPINNING types; a FAUNA type's sphere is centred on each foot with its `reach`,
+how far its motion carries a vertex, `faunaRadius`), and only the drawn instances are sent again
+(`sendFirst`, update ranges). `compileAll` compiles every type's shader at load. The
+low props (model at most LOW_PROP_HEIGHT = 10 tall, not FLOOR_PROPS nor SEEN_AFAR:
+bridges, piers, floating rocks, foam, mist) are drawn within the profile's `lowRange`
+share of the prop range (phone 0.6, tablet 0.8, desktop and ultra 1: `propTypeRange`).
+A new prop type needs nothing more; a low one that must be seen afar goes in SEEN_AFAR,
+a new creature needs its `reach` in FAUNA.
+
+The props filling the village (hedges, crop rows, garden props) have a poorer model
+(`FAR_MODELS`: 100, 110 and 491 triangles down to 20, 20 and ~120, same size, colors
+and variants, same material) drawn beyond FAR_MODEL_FROM (420 px) of the kart on every
+profile: a second mesh per such type (slot `types + type`, `propSlot`), filled by the
+same placing loop. Another type gets one by adding its entry to FAR_MODELS (a model, and
+its parts if it has PARTS). The woods' and Valhalla's pieces have one too (`woodland`
+936 triangles down to ~150, `nordprop` 1109 to ~200: same bits and colors, diamond
+crowns of 8 triangles, `farGlow` tips still lit at night); on a phone at Valhalla this
+takes the frame from 170k-229k triangles down to 104k-160k. The far landmarks could use
+the same mechanism (`hub-landmarks.ts` would ask `mesh(type, n, true)`): the heaviest are
+`tower2` (75 x 324 triangles), `tinastand` (4 x 6006), `castle` (7 x 2608) and `tower`
+(52 x 195), ~150k in all if every one were in view.
+
+The far landmarks (`hub-landmarks.ts`) are culled one by one each frame (`cull`, the far
+camera's frustum against each landmark's sphere: `landmarkSphere`, its model's radius
+round its foot at its scale); their instances are written again only when one comes
+into view or leaves it, a type with none in view is not drawn.
+
+## Wildlife (`fauna.py`)
+
+`place_props` calls `place_fauna` after the small things on the ground (its own random
+numbers, SEED + 2011: nothing else moves). Purely decorative: not solids, no AI, no
+physics. Four types, each model holding a group, moved entirely in its vertex shader
+(`hub-props.ts` FAUNA, `faunaMaterial`: each vertex carries `hubFauna` = its member in
+the group and a wing mark; the time is the wind's phase, a per-instance seed comes
+from the instance's position; no per-instance CPU update):
+- `birds`: a flock of 3 to 5 (the count drawn from the seed) circling the prop, its
+  centre, 60 to 90 model units high, radius 40 to 76, clockwise or not, one behind the
+  other, beating their wings with glides; over the forests, taiga, jungle, swamp and
+  cherry orchards (BIRD_BIOMES), the lakes (at least LAKE_REACH cells from the shore)
+  and the coast (gulls, within COAST_REACH cells of the sea's shore). Hue: gull, dark,
+  brown.
+- `butterflies`: a swarm of four fluttering in wandering loops a few units above the
+  meadows, cherry orchards and forests, more by the flowers (FLOWER_BOOST); five hues.
+- `fish`: two fish leaping in turn out of the lakes and calm rivers (unfrozen, at least
+  FISH_REACH cells from the land, the surface flatter than CALM_SLOPE): an arc every
+  ~9 s, nose up then down, a new heading each time; folded away (nothing drawn) the
+  rest of the time. Silver or golden.
+- `crabs`: on the beaches near the sea, a slow step sideways and back, the legs
+  scuttling while they move. Red, orange, sandy.
+Birds and butterflies fold away at night. All are drawn without weather (NO_BIOME:
+no snow on a flying bird) within FAUNA_RANGE (0.55) of the profile's prop range.
+`check_island.py` lets the birds and fish stand over the water (WET_OK) and the birds
+over the roads (ON_ROAD_OK). Today about 410: 109 flocks, 211 swarms, 60 fish pairs,
+31 crabs.
+
+## Banks (`banks.py`)
+
+`place_banks` (called by `place_props` after `place_details`, before the wildlife; its
+own random: SEED + 2023, so nothing else moves) dresses the fresh water's calm banks:
+`reeds` (a clump of thin blades and three bulrushes, swaying as the grass: SWAY) on the
+land within REED_REACH cells of calm water, on a REED_SPACING px grid, kept in clumps
+(a smooth noise); `lilypads` (five notched round leaves lying on the water, a white and
+pink flower, a bud) on calm water at least LILY_NEAR cells off the shore: the lakes up to
+LILY_FAR cells, the rivers' edges up to RIVER_LILY_FAR; and a few wet `pebbles` right at
+the waterline (ground_details.py already lays a band along all fresh water). Calm: the
+surface dropping less than CALM_DROP px across a 5x5 window. Never within
+WHITE_WATER_CLEAR cells of a fall or a rapid (`place_props` gets the falls' props for
+this), near roads, bridges, circuits or sites, in the SKIP biomes (sea, beach, city,
+swamp and SWAMP_MARGIN cells around it, mushroom, snow, volcano, saltflat, crystal
+waste) or within LAVA_WORKS_CLEAR px of Lava Works. Both types are small things
+(DETAIL_TINTS: tinted per instance, drawn within DETAIL_RANGE); the trails go through the
+reeds (SOFT) and over the lilies (AIRBORNE), the mountain roads' walls ignore both,
+`check_island.py` lets the lilies stand on the water (WET_OK). Today: 1116 reeds, 303
+lilies, 7 pebbles (mostly the meadow lake west of the village, the jungle, forest and
+sakura rivers). No brooks or springs: new water cells would move the roads, bridges,
+trails and every prop near them.
+
+## Waterfalls and rapids (`waterfalls.py`)
+
+The rivers' surface comes down smoothly (blurred along them), so `place_falls` (called
+by `export` after the circuits, before `place_props`) makes the steps: along each
+river's centreline, where the surface drops more than STEEP (1.6) px per cell (over
+±WINDOW cells; not frozen, not within ROAD_CLEAR px of a road nor near a bridge or a
+circuit) by at least MIN_DROP px, the stretch becomes a staircase of flat pools, about
+FALL_DROP (42) px apart, each one at the level of its downstream end (the water only
+goes down, the banks are shaped again by `place_props`: no wall of water). At each step:
+a few `waterfall` veils side by side across the river (24 x 20 model units, a sheet
+curving down from the lip to its foot, scaled to the drop, facing downstream, its
+streaks running down in the shader with the wind's phase) and `foam` at its foot.
+Stretches between RAPIDS (0.3) and STEEP px per cell get small foam patches every
+RAPID_STEP cells (rapids). Its own random: SEED + 2005. Today: 6 falls of 35-39 px (3 on
+the Grand fleuve north of the forest's lake, 3 on the jungle river below the glacier),
+19 veils, 74 foams. Over each fall's pool (drop MIST_DROP px or more), `mist`: one
+patch per veil (MIST_PER_SHEET), MIST_AHEAD px downstream of the foot, facing
+downstream; three low thin sheets and two small sprays rising by the veil
+(MIST_SHEETS, MIST_SPRAYS), ~26 model units across and 9 high, drawn translucent
+(opacity 0.22: thicker, the overlapping sheets read as a white cloud hiding the
+fall's foot; no depth written, `mistMaterial` in
+`hub-props.ts`) and swaying on HUB_TIME (a slow wave up and down, the sheets
+breathing in and out, each patch's phase from where it stands). The type is new, last
+in PROP_TYPES (a translucent pass needs its own mesh: the foam stays opaque and
+unchanged); the patches come with their own random, SEED + 2029, after all the other
+props of `place_falls` (the falls and the foam keep their places). Today: 19 patches.
+They are not solids; `check_island.py` skips them (WET_OK), so does `trails.py`
+(AIRBORNE).
 
 ## Checking the export (`check_island.py`)
 
     .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 
-Reports height spikes (beyond the known 5 north-coast sea stacks), bridge decks more than
-60 px above their water, walls of water, props in the water or on a road, props of an
+Reports height spikes (none allowed), bridge decks more than
+60 px above their water, walls of water, props in the water (but WET_OK's: the falls'
+veils and foam) or on a road, props of an
 unknown type and missing files; exits 1 when something is beyond its tolerances (the
 night skill runs it after each round).
+
+## Bridges (`bridges.py`)
+
+Where a road's centerline crosses a river or a lake: a level deck from bank to bank
+(the banks' line lifted to 10 px above the water all across it, eased back over 12
+cells of ramp on each bank: no hump), its points (the road's over the water and a ring
+of 1 cell beside it) keep the deck's height with the water + bridge bits, and the
+bridge is drawn by props along the road, one per span (a model of unit length,
+stretched by its scale to fit, 85-115 %), 24 px onto each bank: `bridgedeck` (a
+concrete deck on piers, steel railings, 60 px spans) over the lakes and the crossings
+longer than 400 px, `bridgewood` (planks on posts, 24 px) on the mushroom trail and in
+the forest, jungle, swamp, mushroom and taiga, `bridgestone` (a stone arch, 48 px)
+elsewhere. Their parapets stop the kart (`SOLID_PROPS`: two thin footprints at ±19.5
+model units). Laid after every other prop (their placements unchanged). 9 bridges on
+island 1 (3 stone, 5 wood, 1 deck: the forest's lake).
+
+Walkways (`lay_walkway`, `walkway_strip`): the same deck off the roads, for the
+footbridges the kart drives across: the water points of a strip get the walkway's floor
+height and both bits, and join `fin["deck"]` (the shore drawn as under the bridges;
+`lay_bridges` keeps the decks laid before it). Used by the swamp's boardwalks
+(`swamp_glow.py`) and Dédale Ninja's footbridge (`ninja_village.py`); their model's floor
+stands at z 0, the height the engine reads at its centre.
+
+## Mountain roads (`mountain_roads.py`)
+
+`export` calls `lay_mountain_roads` right after the bridges (the other props unchanged,
+its own random numbers: SEED + 2015). It walks each road in 30 px sections and compares
+the road's height with the ground 2 to 3 cells beyond each edge (already eased toward
+the road by its shoulder: the thresholds are a fraction of the real slope): more than
+14 px below, a `parapet` (hue 0: a low stone wall, its white bollard capped in red) on
+that edge, 2.05 cells from the centreline; more than 18 px above, a retaining wall
+(the same type, hue 1 through `PARTS`: taller, no bollard). Runs shorter than 3
+sections are dropped, one-section gaps filled; the outer edge of a hairpin (the
+heading turning by more than 115 degrees over 260 px) gets a parapet whatever the
+slope. Walls keep off the water, lava, bridges, circuits, race sites (320 px), the
+junctions (another road nearest the edge) and the solid props already placed. Each
+section is stretched along the road (its scale: the edge's own length in bends).
+
+Avalanche galleries (`gallery`, 36 px segments, centred on the road, one every
+GALLERY_STEP = 12 px: overlapping, since a prop cannot lean with the road, so the
+roof's steps on a slope stay a third as high): at most 3, on
+the most exposed 180 px stretches in the snow or rock above 380 px (the ground rising
+on one side, falling away on the other), 290 px apart at least; the pillars (model +x)
+on the downhill side, the back wall against the slope, the roof 29 px up (the kart
+drives under it). Both walls are solid (`SOLID_PROPS`: two thin footprints at ±22.2
+model units); no wall section under a gallery. Island 1: 65 wall sections, 3
+galleries (39 segments) on the road up to Frost Peak, around (17786, 5193),
+(18700, 5463) and (18960, 5614).
+
+## Trails (`trails.py`)
+
+`export` calls `lay_trails` last, after the mountain roads (its own random numbers:
+SEED + 2018; every road, bridge and other prop unchanged, apart from the plants
+removed along the trails). The places: lookouts on crests (local tops of the smoothed
+height between 140 and 760 px, 110 px above the ground 30 cells around) and on sea
+cliffs (3 to 9 cells from the sea, above 45 px), the desert's ruin clusters (8 pieces
+at least), one fall per run of falls (`waterfalls.py`), the lighthouses, the alien
+ship, the giant statues and the stone refuges; none with a road's centreline within
+420 px (already served), the race sites kept 360 px clear, ends 900 px apart, starts
+300 px apart, quotas per kind, 12 trails at most. Each trail is a Dijkstra shortest
+path (scipy csgraph, a 240-cell window, 8 neighbours) from a ring of free cells round
+the place to the nearest road cell: no move steeper than 40 %, the cost the length
+times 1 + 3 x the slope, plus the cross slope beyond 25 %, the trees' cells and the
+water's edge; never over the water, lava, bridges, circuits or the solid props (their
+footprint plus 10 px). The path is smoothed (only while it stays on free cells), its
+start pulled onto the road's centreline. The ground is not cut nor filled: the points
+within 0.7 cells of the line (fading out by 1.4) eased toward the trail's smoothed
+profile, by 6 px at most. The plants and small things within 13 + 6 px (plus their
+trunk) are removed. A lookout's end: three `parapet` sections (hue 0) in an arc 2
+cells out toward the view (the direction the ground falls away most, the sea for a
+cliff) and a `gardenprop` bench (variant 2) facing it.
+
+`island.json`: the trails appended to `roads` (after the circuits' roads), their half
+width 13 in `roadHalves`, `roadStyles` ("road" / "trail") and `trailColor`; chunks.ts
+draws a trail's ribbon in its earth colour, its edges darker and narrower, a little
+lower than a road's (it stops under the road's edge: see Road junctions); not painted far
+away (natural ground, no road bit). The minimap gets a thin line. Island 1: crests
+(13520, 2688), (23808, 6064); cliffs (3488, 4192), (3968, 17312); falls (14646, 5056),
+(19859, 6370); ruins (26404, 16375), (23141, 16823); the alien ship (19210, 14540);
+statues (16488, 17944), (16904, 15656); the lighthouse (4200, 2440).
 
 ## Circuits laid into the island (`circuits.py`)
 
@@ -114,9 +1517,106 @@ Its ground's texture: `decal_image` writes `circuit-<id>.png` (the circuit's map
 turned, its faces' baked light divided out, the props' blob shadows kept, water and
 lava transparent) and `island.json` `decals` ([{image, x, y, size, fade}] px): the
 engine paints it over the ground, the road ribbons and the far island in its square
-(`hub-decals.ts`, at most 2), fading over `fade` px at its sides.
+(`hub-decals.ts`, at most 6 with the farms' fields and the village's paths: only those present are compiled
+into the ground's shader, each a square test and a texture read inside it), fading over
+`fade` px at its sides.
+
+A track's decal (not an arena's) is left out over the island's roads crossing its
+square (`decal_image(spec, out_dir, roads)`, `roads`: the island's road polylines px
+with their half, 26; transparent within the half, fading over `DECAL_ROAD_FADE` 4 px,
+never on the circuit's own road, its grounds' white): the island's ribbon is seen up to
+the track's curbs, joining it there (Jungle Volcanique: road 7 from x 23 760 to the
+track, near (24 000, 8 830)). The circuit's props within `ISLAND_ROAD_CLEAR` 36 px of
+those roads (the island's road distance, before the track's), off its road, are
+dropped (`_on_island_road`: 10 in the jungle).
+
+### Road junctions (engine)
+
+Nothing in the data: `hub-junctions.ts` (`RoadJunctions`, built by chunks.ts from the
+roads' 12 px samples, the trails left out) finds where the roads meet: each run of
+samples of two roads whose centrelines come within the narrower half (`MEET`), at
+least 20° apart (`MIN_ANGLE`: side by side, a merge, gets none), its closest point; and
+each road's end within the two halves of another road (a road stopping short of the
+other's centreline). Each gets a disc of radius `1.5 x half / sin(angle)` (at most 2.2
+halves; an end: at least half the gap plus a half; two roads ending there, one going
+on from the other: `1.5 x half`, the wide disc bulged past the bend's outer edge),
+the overlapping ones merged (15 on island 1). chunks.ts draws a disc of the road's colour (2 rings of 20 segments, no
+rim) in the ribbons' mesh of the chunk holding its centre, `JUNCTION_LIFT` 0.5 px above
+the ribbons, at its centre's height or the ground's if higher; none touching water,
+lava or a bridge, none in the city biome (city_streets.py's decal paints the sidewalks
+and carriageways up to the roads: the disc took that paint, cut in steps; the roads
+just cross there). A trail's samples inside a road (`covered`) are left out but the
+last before it leaves the road, laid on the ground (no lift) under the road's ribbon:
+its square end no longer shows on the road. A ribbon's rim vertex lying on another road (within its half less 2
+px: `covered`) takes the core's colour, so the roads joined read as one surface (not on
+the bridges nor the trails).
 
 - Jungle Volcanique: x0 23760, y0 8704, 1 turn, road half 52 px.
+- Cratère (`crater-arena`, an arena: `arena: True`): x0 14960, y0 14272, 3 turns,
+  biome desert; start (15575, 14751) px on the east of its floor. No track of its own
+  (no ribbon, the island's road flags and distance kept in its square): the island's
+  spur road `["crater-arena", CRATER_JUNCTION]` (last in ROADS, so the other roads'
+  meander seeds don't move) runs east from the start to the desert crossroads (0.56,
+  0.72), and the relief is cut down along it (`GATE_HALF` 40 px flat, then
+  `GATE_SLOPE`): a gate through the rim. Beyond its rim's crest (`rim` 360 px from its
+  centre) the crest height eases into the island's ground over `apron` 480 px all round
+  (a round mound instead of the square blend ring); its decal fades out at the crest.
+  Its props: cactus, boulder/rock (red: hue 2 via `tints`), spire (red-brown: hue 1), crate and barrel
+  (two hub types added at the end of PROP_TYPES), banners as torches; its cliffs and
+  items are left out. The module needs `build()` and, when its map's light isn't
+  faceted, `baked_light(t)` (tools/crater_arena_map.py); maps without water/lava work.
+- Patinoire Glacier (`ice-arena`, an arena): x0 18576, y0 6064, 2 turns, biome snow;
+  start (19026, 6325) px, north-east of the rink's middle (18960, 6448), at the foot of
+  the snowy mountains south of their frozen lake (the river east of it is kept out of
+  the apron). Its spur road `[ICE_GATE, ICE_JUNCTION]` (last in ROADS) starts in the
+  snow 310 px north of the middle (past the gap in the boards: no ribbon on the ice;
+  more than 12 cells from the start, so the road's profile isn't raised to the site's
+  pre-stamp plateau, the "cone" of finalize) and climbs through a gate in the glacier's
+  walls to the mountain road's end (0.665, 0.277: the old site, now `ICE_JUNCTION`, so
+  that road's waypoints don't change). `rim` 380 px, `apron` 360 px. Its props: pines
+  as `snowpine`, snowy boulders and ice blocks as `boulder` (a soft bluish white:
+  hue 1 for all of them, `tint_all`; the salt flat's boulders have their own, hue 5,
+  a warmer salt-crusted off-white), crystals as `spire` (ice blue: hue 2, PROP_TINTS), the chalet as
+  `cottage`, banners as torches,
+  the boards as `fence` sections (`FENCE_TYPES`), and two new hub types, `igloo` and
+  `snowman`, built in hub-props.ts from the arena's own builders (world/props/ice.ts,
+  their rotation turned by `FACING_TYPES`); its walls, string lights and goals are left
+  out. Its rink's red centre line is taken off its decal along the spur road's way
+  in (`erase_red`: boxes in the turned decal, each row's red run filled from the
+  ice on either side; the goal creases' orange kept). Jungle Volcanique and Cratère
+  come out identical (heights, flags, biomes, props
+  and decals compared).
+- Dojo Sakura (`dojo-arena`, an arena: a walled temple courtyard open to the sky, so
+  laid in the open, not as a building): x0 5008, y0 5696, 1 turn, biome sakura; in the
+  sakura hills between the road from the city and the river (middle 5392, 6080; ~750
+  px from both), its gate west facing the road, the dojo hall east; start (5589, 6162)
+  px. Its spur road `[DOJO_ROAD, DOJO_GATE]` (last in ROADS) runs from a point on the
+  road from the city (4622, 6257) to the gate's front (5002, 6080): the courtyard is
+  entered through the gate's open middle. The two roads that went through its former
+  site go through `DOJO_JUNCTION` (the same point); `FORMER_SITES` keeps that place's
+  plateau and road cone, the trails' and the ruins' clearance (the ruins' lone pieces
+  draw their random numbers only away from the sites: a moved site would move every
+  piece after it, then the desert's sites, biomes, coast and trails), so no road, trail
+  or other region moves. `rim` 380, `apron` 300 (a flat courtyard: no crest), `yard`
+  292 (its decal cut at the walls' square, not the rim's circle; the green outside the
+  walls is the island's), `bare` (no wild grass on its gravel), `water_all` (its pond's
+  koi, lily pads and petals are water colours too, not lava). The module's
+  `baked_light(t)` divides out the slopes, the long evening shadows (recomputed from
+  `decor`, its random numbers reset) and the low sun's glow. Its props: sakura as
+  `sakura`, rocks; and two new hub types drawn in variants (PARTS, a bit of the hue
+  each, `VARIANT_TYPES` / `WALL_TYPES`): `dojohall` (1 dojo hall, 2 side hall, 4 gate,
+  8 bell pavilion, 16 pagoda, 32 torii, from world/props/dojo.ts) and `dojowall` (1 wall
+  section 24 long, 2 stone lantern, 4 bamboo fence section 16 long), their solids per
+  variant (`SOLID_VARIANTS`, island.ts: the gate open in its middle, the torii's two
+  feet); its strings of lanterns, the stage's and decks' skirts and the bridge are left
+  out (the relief and the decal carry them). Jungle Volcanique, Cratère and Patinoire
+  Glacier come out identical (their regions, decals and roads byte for byte).
+
+Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
+circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
+the gardens' paths, the city's streets.) The ground's shaders read 2 other textures
+(`uHubGroundNoise`, `uGlowMap`), so at most 8 texture units (16 on every WebGL 2
+device).
 
 ## Runtime data (`--export`)
 
@@ -125,9 +1625,9 @@ engine paints it over the ground, the road ribbons and the far island in its squ
 Deterministic (SEED): rerun it to regenerate everything (preview included). Point
 (i, j) of the grid is at map px (x = i * 16, y = j * 16), x east, y south.
 
-- `island.json`: `cell` 16, `cols` 1792, `rows` 1280, `region` 128 cells,
-  `regionCols` 14 x `regionRows` 10, `heightUnit` 0.1 px; `biomes` (index = the biome
-  id of the attributes: id, name, colour, `ground` speed factor, 1 = road), `roadColor`,
+- `island.json`: `format` 2 (the region files' layout below; absent = 1), `cell` 16, `cols` 1792, `rows` 1280, `region` 128 cells,
+  `regionCols` 14 x `regionRows` 10, `heightUnit` 0.1 px; `biomes` (index = the
+  points' biome byte: id, name, colour, `ground` speed factor, 1 = road), `roadColor`,
   `roadGround`, `bridgeColor`, `lavaColor`, `waterColor`, `iceColor`; `sites` (id, name,
   `kind` race / arena / village, x, y px, `h` height px); `spawn` (x, y, `direction`:
   0 = +y south, 90 = +x east, 180 = north, 270 = west: x += sin, y += cos); `roads`,
@@ -138,22 +1638,52 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
   the island's last point), little-endian, row-major (j outer, i inner):
-  `Int16[129*129]` heights (units of 0.1 px), then `Uint8[129*129]` attributes, then
-  `Int8[129*129]` the smooth shore (the water mask blurred: 0 on the waterline, > 0 in
-  the water, < 0 on land; the engine cuts the shore facets there). The attributes:
-  bits 0-3 biome, 16 water (sea, river, lake, pond: falls in), 32 road, 64 bridge
-  (drivable deck, never water), 128 lava (falls in).
+  `Int16[129*129]` heights (units of 0.1 px), then `Uint8[129*129]` flags, then
+  `Uint8[129*129]` biomes, then `Int8[129*129]` the smooth shore (the water mask
+  blurred: 0 on the waterline, > 0 in the water, < 0 on land; the engine cuts the shore
+  facets there): 5 bytes a point, 83 205 bytes a region. The biome byte: an index in
+  `biomes` (up to 254 biomes; 255 = none). The flags: 16 water (sea, river, lake, pond:
+  falls in), 32 road, 64 bridge (drivable deck), 128 lava (falls in); bits 0-3 are FREE
+  (always 0, kept for future flags). Format 1 (before, 4 bytes a point): no biome byte,
+  the biome in the flags' low 4 bits (at most 15 biomes, 15 = none); the engine
+  (`decodeRegion`, `island.ts`), `far_terrain.py` and `check_island.py` still read it,
+  but the island is meant to be regenerated. In memory the engine keeps a 16-bit word
+  per point: the biome in the low byte (`ATTR_BIOME` 0xff), the flags byte in the high
+  byte (`ATTR_WATER` 0x1000...). Water + bridge (16 + 64) = a real bridge's deck
+  over the water (`bridges.py`): the kart rolls on its height, never falls in; the
+  chunks draw the water there (its level read from the water within 6 cells), the
+  bridge itself is a prop. A bridge alone (64) is the old kind (a road's edge on the
+  water), drawn as the deck's ground.
   Water points carry the water SURFACE (sea 0, lakes flat, rivers going down
   smoothly, always below their banks: the land within 4 cells of the water is shaped
   last, at least 2.5 px above its surface (1.5 px by the sea), at most 4 px more on the
-  first ring and rising by 10 px per cell beyond, no pit of sea inland, no speck of water); lava points the lava's surface; bridge points
+  first ring and rising by 10 px per cell beyond, no pit of sea inland, no speck of water;
+  on the sea's cliffs the cut first ring is smoothed: no lone column of cliff left on
+  the beach, no lone notch cut into the cliff); lava points the lava's surface; bridge points
   the deck (>= 8 px above the water, linking both banks). Frozen water (the glacier's
   lake and stream) has the `snow` biome: water + snow = ice.
 - `r{rx}-{ry}.props.json`: `[type, x, y, scale, rot]` (type = index in `propTypes`, x / y
   int px, scale in hundredths, rot degrees; a lamppost's rot is perpendicular to its
   road). Never on water, lava, bridges, within 40 px of a road's centerline (lampposts
   aside) nor 320 px of a site.
+- `landmarks.json`: the props standing out on the horizon (`LANDMARK_TYPES`: the
+  desert's giants, the lighthouses, the alien ship, the cable car, the windmills, the
+  towers, the bridges...), all of the island's, `[type, x, y, scale, rot, hue, z,
+  biome]` (as the props, plus the ground's height in px and the biome index); the
+  engine draws them beyond the props' range (`hub-landmarks.ts`), none when missing.
 - `minimap.png`: 1 px per 32 map px (896 x 640), biomes, hillshade, water, roads.
+- `far.bin` (`far_terrain.py`): `Int32` cols, rows, step; `Int16` heights; `Uint8`
+  flags; `Uint8` biomes (format 2), a point every 8 cells.
+
+Adding a biome (index 15 and beyond): `BIOMES` (its colour; its place in the dict is
+its index: append it, the others keep theirs), `BIOME_LABELS`, `GROUND` and its seeds /
+rules in `island1_map.py` (its props: `ground_details.py` `DETAILS`...); in the engine,
+optional looks by its id: `LOOKS` (`hub-ground.ts`), `GRASS_BIOMES` (`hub-grass.ts`),
+`BIOME_WEATHERS` (`weather/hub-weather-catalog.ts`), `BIOME_DRIFT` / `BIOME_SPORES` /
+`BIOME_STARDUST` (`weather/hub-weather.ts`). The shaders' biome slots follow `biomes` by themselves
+(`setHubBiomeCount`, `hub-light.ts`: the island's biomes + 1 without weather); every
+slot costs a uniform vector per array (8 arrays in the ground's fragment shader), so
+keep the island under ~30 biomes for the phones.
 
 Roads are ~3 points wide (1.75 cells from the centerline), flat across, smoothed along,
 never steeper than 30 % (cut through the passes, raised to meet the sites' plateaus).
@@ -165,7 +1695,8 @@ never steeper than 30 % (cut through the passes, raised to meet the sites' plate
   `SOLID_PROPS` (island.ts): the kart is stopped on the whole footprint.
 - The city: lots every `CITY_LOT` px in the city biome, facing the nearest road (snapped
   to 90°), `CITY_ROAD_CLEAR` px from the roads; the village: rings around the square,
-  the hamlet along the roads leaving it, `FARMS` barns with a windmill.
+  the hamlet along the roads leaving it, `FARMS` barns with a windmill (its sails turn
+  in the hub's vertex shader: `SPINNING` in `hub-props.ts`, no extra prop type).
 - The ground under a building is flattened to its median height (a 3 cell ring blends
   in), before the region files are written.
 

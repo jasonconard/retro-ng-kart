@@ -1,0 +1,1587 @@
+import { MeshBasicMaterial } from "three";
+import { LAMP, LAMP_IDS } from "./hub-light";
+import { PropMaterials, propModel, SIGNPOST_SITE } from "./hub-props";
+import { SOLID_PROPS, SOLID_VARIANTS } from "./island";
+
+describe("hub props: the windmill's sails", () => {
+  const geometry = propModel("windmill");
+  const position = geometry?.getAttribute("position");
+  const spin = geometry?.getAttribute("hubSpin");
+
+  it("marks the hub and the sails (and only them) as spinning", () => {
+    expect(position).toBeTruthy();
+    expect(spin).toBeTruthy();
+    let spinning = 0;
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      const marked = spin?.getX(i) === 1;
+      spinning += marked ? 1 : 0;
+      // (the spinning part in front of the tower, the tower behind)
+      if (marked) {
+        expect(position?.getY(i)).toBeGreaterThanOrEqual(6);
+      } else {
+        expect(position?.getY(i)).toBeLessThan(9);
+      }
+    }
+    expect(spinning).toBeGreaterThan(0);
+    expect(spinning).toBeLessThan(spin?.count ?? 0);
+  });
+
+  it("turns the sails clear of the tower and the ground at any angle", () => {
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      if (spin?.getX(i) !== 1) {
+        continue;
+      }
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const arm = Math.hypot(x, (position?.getZ(i) ?? 0) - 30);
+      // (the lowest the vertex goes: well above the ground, a kart passes under)
+      expect(30 - arm).toBeGreaterThan(12);
+      // (off the axis: in front of the tower, at most 8.4 wide above its foot)
+      if (arm > 1.5) {
+        expect(y).toBeGreaterThan(8.4);
+      }
+    }
+  });
+
+  it("has no spinning part on the other props", () => {
+    expect(propModel("oak")?.getAttribute("hubSpin")).toBeUndefined();
+  });
+});
+
+describe("hub props: the desert's oases, statues and camps", () => {
+  // (their solids' half extents, island.ts SOLID_PROPS)
+  const solids: Record<string, [number, number]> = {
+    caravanserai: [35, 35],
+    colossus: [16, 20],
+    colossushead: [28, 18],
+    tent: [11, 7],
+  };
+
+  it("builds each model standing within its solid's footprint", () => {
+    for (const [type, [hx, hy]] of Object.entries(solids)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      const box = geometry?.boundingBox;
+      // (the sand drifted around a statue may spill a little beyond, a tent's
+      // awning and rug stand out in front)
+      const margin = type.startsWith("colossus") ? 6 : 1;
+      const front = type === "tent" ? 6 : 0;
+      expect(box?.max.x, type).toBeLessThanOrEqual(hx + margin);
+      expect(box?.min.x, type).toBeGreaterThanOrEqual(-hx - margin);
+      expect(box?.max.y, type).toBeLessThanOrEqual(hy + margin + front);
+      expect(box?.min.y, type).toBeGreaterThanOrEqual(-hy - margin);
+      expect(box?.max.z, type).toBeGreaterThan(10);
+    }
+  });
+
+  it("lights the guardian's eyes and stone (bright: red + 2)", () => {
+    const color = propModel("colossus")?.getAttribute("color");
+    let bright = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(bright).toBeGreaterThan(0);
+  });
+
+  it("opens the caravanserai's gate: nothing in its passage but the floor", () => {
+    const geometry = propModel("caravanserai");
+    const position = geometry?.getAttribute("position");
+    expect(geometry?.index).toBeNull();
+    let floor = 0;
+    for (let i = 0; i + 2 < (position?.count ?? 0); i += 3) {
+      const [xs, ys, zs] = [0, 1, 2].map((axis) =>
+        [i, i + 1, i + 2].map((v) => position?.getComponent(v, axis) ?? 0)
+      );
+      const cx = (xs[0] + xs[1] + xs[2]) / 3;
+      const cy = (ys[0] + ys[1] + ys[2]) / 3;
+      const top = Math.max(...zs);
+      // (the passage between the wings, from the courtyard (y 20) out through the
+      // gate (y 32), 12 wide, open under its lintel)
+      if (Math.abs(cx) < 5.5 && cy > 20.5 && cy < 31.5) {
+        if (top <= 0.5) {
+          floor++;
+        } else {
+          expect(Math.min(...zs), `${cx}, ${cy}`).toBeGreaterThanOrEqual(10);
+        }
+      }
+    }
+    expect(floor).toBeGreaterThan(0);
+  });
+});
+
+describe("hub props: the farms", () => {
+  // (their solids' half extents, island.ts SOLID_PROPS)
+  const solids: Record<string, [number, number]> = {
+    haystack: [7, 9.5],
+    livestock: [2.6, 6],
+  };
+
+  it("builds the haystack and the animal within their solids' footprint", () => {
+    for (const [type, [hx, hy]] of Object.entries(solids)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      const box = geometry?.boundingBox;
+      expect(box?.max.x, type).toBeLessThanOrEqual(hx + 0.5);
+      expect(box?.min.x, type).toBeGreaterThanOrEqual(-hx - 0.5);
+      expect(box?.max.y, type).toBeLessThanOrEqual(hy + 2.5);
+      expect(box?.min.y, type).toBeGreaterThanOrEqual(-hy - 0.5);
+    }
+  });
+
+  it("keeps the garden's rows low and 16 long", () => {
+    const geometry = propModel("croprow");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.z).toBeLessThan(4);
+    expect((box?.max.x ?? 0) - (box?.min.x ?? 0)).toBeLessThanOrEqual(16.5);
+  });
+});
+
+describe("hub props: the coast's lighthouses, fishing huts, piers and wrecks", () => {
+  it("builds each model", () => {
+    for (const type of ["lighthouse", "fishhut", "pier", "wreck"]) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      expect(geometry?.boundingBox?.max.z, type).toBeGreaterThan(4);
+    }
+  });
+
+  it("keeps the hut and the lighthouse within their solids", () => {
+    // (island.ts SOLID_PROPS: the lighthouse a radius 9.5; the hut 10 × 9, its nets'
+    // rack and its boat beside it, its ladder in front)
+    const tower = propModel("lighthouse");
+    const position = tower?.getAttribute("position");
+    const spin = tower?.getAttribute("hubSpin");
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      if (spin?.getX(i) !== 1) {
+        expect(
+          Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+        ).toBeLessThanOrEqual(9.6);
+      }
+    }
+    const hut = propModel("fishhut");
+    hut?.computeBoundingBox();
+    expect(hut?.boundingBox?.min.y).toBeGreaterThanOrEqual(-9);
+    expect(hut?.boundingBox?.max.y).toBeLessThanOrEqual(13);
+  });
+
+  it("marks the lighthouse's beam (and only it) as turning, from the lantern", () => {
+    const geometry = propModel("lighthouse");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    const color = geometry?.getAttribute("color");
+    let beam = 0;
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      if (spin?.getX(i) === 1) {
+        beam++;
+        // (bright: red + 2; high up, from the lantern's height)
+        expect(color?.getX(i)).toBeGreaterThan(1.5);
+        expect(position?.getZ(i)).toBeGreaterThan(44);
+      }
+    }
+    expect(beam).toBeGreaterThan(0);
+    expect(beam).toBeLessThan(spin?.count ?? 0);
+  });
+
+  it("leaves the pier's deck low over the water, its piles down into it", () => {
+    const geometry = propModel("pier");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.min.z).toBeLessThan(-10);
+    expect(box?.max.z).toBeLessThan(6);
+    // (20 long: the segments end to end)
+    expect((box?.max.y ?? 0) - (box?.min.y ?? 0)).toBeLessThanOrEqual(20.5);
+  });
+});
+
+describe("hub props: the red canyon", () => {
+  it("stands the arch on its two legs (SOLID_PROPS [6, 5, 25]), clear under its span", () => {
+    const position = propModel("stonearch")?.getAttribute("position");
+    expect(position).toBeTruthy();
+    let top = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const x = position?.getX(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      top = Math.max(top, z);
+      // (near the ground: only the legs and the rubble at their feet)
+      if (z < 18) {
+        expect(Math.abs(Math.abs(x) - 25)).toBeLessThanOrEqual(10);
+      }
+      // (a kart passes under: nothing low between the legs)
+      if (Math.abs(x) < 12) {
+        expect(z).toBeGreaterThan(36);
+      }
+    }
+    expect(top).toBeGreaterThan(50);
+  });
+
+  it("builds the fairy chimney within its foot, its caprock on top", () => {
+    const geometry = propModel("hoodoo");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.z).toBeGreaterThan(30);
+    expect(Math.max(box?.max.x ?? 0, -(box?.min.x ?? 0))).toBeLessThan(10);
+  });
+});
+
+describe("hub props: the wildlife", () => {
+  // (members per model, whether some of their vertices beat: wings, legs)
+  const creatures: Record<string, [number, boolean]> = {
+    birds: [5, true],
+    butterflies: [4, true],
+    fish: [2, false],
+    crabs: [1, true],
+    wisps: [5, false],
+    floatrock: [3, false],
+  };
+
+  it("marks every creature's vertex with its member and wing", () => {
+    for (const [type, [count, beats]] of Object.entries(creatures)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      const marks = geometry?.getAttribute("hubFauna");
+      expect(marks?.count, type).toBe(geometry?.getAttribute("position").count);
+      let most = 0;
+      let wings = 0;
+      for (let i = 0; i < (marks?.count ?? 0); i++) {
+        most = Math.max(most, marks?.getX(i) ?? 0);
+        wings += marks?.getY(i) ?? 0;
+      }
+      expect(most + 1, type).toBe(count);
+      expect(wings > 0, type).toBe(beats);
+    }
+  });
+});
+
+describe("hub props: the indoor races' buildings", () => {
+  // (their solids' half extents, island.ts SOLID_PROPS: the launch base's two pads
+  // together)
+  const solids: Record<string, [number, number]> = {
+    factory: [48, 30],
+    toxiclab: [46, 26],
+    launchbase: [44, 20],
+    galapalace: [50, 26],
+  };
+
+  it("builds each standing within its solid, big", () => {
+    for (const [type, [hx, hy]] of Object.entries(solids)) {
+      const geometry = propModel(type);
+      expect(geometry, type).toBeTruthy();
+      geometry?.computeBoundingBox();
+      const box = geometry?.boundingBox;
+      // (the palace's searchlights reach out at night: its fixed part below)
+      if (type !== "galapalace") {
+        expect(box?.max.x, type).toBeLessThanOrEqual(hx + 1);
+        expect(box?.min.x, type).toBeGreaterThanOrEqual(-hx - 1);
+        expect(box?.max.y, type).toBeLessThanOrEqual(hy + 1);
+        expect(box?.min.y, type).toBeGreaterThanOrEqual(-hy - 1);
+      }
+      expect(box?.max.z, type).toBeGreaterThan(30);
+    }
+  });
+
+  it("keeps the palace within its solid (its carpet out in front), its beams up", () => {
+    const geometry = propModel("galapalace");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    expect(spin).toBeTruthy();
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      if (spin?.getX(i) === 1) {
+        // (the beams rise from the drum on the dome)
+        expect(position?.getZ(i) ?? 0).toBeGreaterThanOrEqual(48);
+        continue;
+      }
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(51);
+      expect(position?.getY(i) ?? 0).toBeLessThanOrEqual(45);
+      expect(position?.getY(i) ?? 0).toBeGreaterThanOrEqual(-27);
+    }
+  });
+
+  it("lights their windows at night (bright: red + 2)", () => {
+    for (const type of Object.keys(solids)) {
+      const color = propModel(type)?.getAttribute("color");
+      let bright = 0;
+      for (let i = 0; i < (color?.count ?? 0); i++) {
+        bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+      }
+      expect(bright, type).toBeGreaterThan(20);
+    }
+  });
+});
+
+describe("hub props: the glowing swamp", () => {
+  it("stands the swamp tree on its roots, its crown high and wide", () => {
+    const geometry = propModel("swamptree");
+    const position = geometry?.getAttribute("position");
+    expect(position).toBeTruthy();
+    let top = 0;
+    let low = Infinity;
+    let wide = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      const r = Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0);
+      top = Math.max(top, z);
+      low = Math.min(low, z);
+      wide = Math.max(wide, r);
+    }
+    expect(top).toBeGreaterThan(25);
+    expect(low).toBeLessThan(0);
+    expect(wide).toBeLessThan(18);
+  });
+
+  it("lights the reeds' heads (bright: red + 2), their stems not", () => {
+    const geometry = propModel("glowreed");
+    const color = geometry?.getAttribute("color");
+    expect(color).toBeTruthy();
+    let bright = 0;
+    let dull = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      if ((color?.getX(i) ?? 0) > 1.5) {
+        bright++;
+      } else {
+        dull++;
+      }
+    }
+    expect(bright).toBeGreaterThan(0);
+    expect(dull).toBeGreaterThan(0);
+  });
+});
+
+describe("hub props: Lava Works' valley of forges", () => {
+  // (their solids, island.ts SOLID_PROPS: the forge's half extents, the crucible's
+  // radius)
+  it("builds the forge within its solid, its chimneys tall, glowing", () => {
+    const geometry = propModel("forge");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.x).toBeLessThanOrEqual(34 + 1);
+    expect(box?.min.x).toBeGreaterThanOrEqual(-34 - 1);
+    expect(box?.max.y).toBeLessThanOrEqual(23 + 1);
+    expect(box?.min.y).toBeGreaterThanOrEqual(-23 - 1);
+    expect(box?.max.z).toBeGreaterThan(60);
+    const color = geometry?.getAttribute("color");
+    let bright = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(bright).toBeGreaterThan(20);
+  });
+
+  it("keeps the crucible within its radius, its molten metal glowing", () => {
+    const geometry = propModel("crucible");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    let bright = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      expect(
+        Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+      ).toBeLessThanOrEqual(10.5);
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(bright).toBeGreaterThan(10);
+  });
+
+  it("draws the wagon as a part shown on the rails without bit 1", () => {
+    const geometry = propModel("minecart");
+    const part = geometry?.getAttribute("hubPart");
+    expect(part).toBeTruthy();
+    let wagon = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === 1) {
+        expect(part.getY(i)).toBe(0);
+        wagon++;
+      }
+    }
+    expect(wagon).toBeGreaterThan(0);
+  });
+
+  it("stops the kart at the forge's walls and furnace, standing within them", () => {
+    expect(SOLID_PROPS["forge"]).toEqual([32, 22]);
+    const position = propModel("forge")?.getAttribute("position");
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      // (the stone slab round its foot, 1.5 high, and the furnace's hood overhead
+      // stand out a little)
+      if (z <= 1.5) {
+        continue;
+      }
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(32);
+      expect(Math.abs(position?.getY(i) ?? 0)).toBeLessThanOrEqual(
+        z > 16 ? 23.5 : 22 + 0.5
+      );
+    }
+  });
+
+  it("stops the kart at the crucible's vat", () => {
+    expect(SOLID_PROPS["crucible"]).toBe(10);
+    const position = propModel("crucible")?.getAttribute("position");
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      expect(
+        Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+      ).toBeLessThanOrEqual(10 + 0.5);
+    }
+  });
+
+  it("stops the kart at the wagon's tub, never at the rails alone", () => {
+    expect(SOLID_PROPS["minecart"]).toEqual([4.2, 5]);
+    expect(SOLID_VARIANTS["minecart"]?.[1]).toBe(0);
+    const geometry = propModel("minecart");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 1) {
+        continue;
+      }
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(4.2);
+      expect(Math.abs(position?.getY(i) ?? 0)).toBeLessThanOrEqual(5 + 0.1);
+    }
+  });
+});
+
+describe("hub props: Route des illusions' garden", () => {
+  /** A variant part's vertices (`hubPart` mask `bit`, wanted 1): their extents, glow */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      const [x, y, z] = [
+        position?.getX(i) ?? 0,
+        position?.getY(i) ?? 0,
+        position?.getZ(i) ?? 0,
+      ];
+      box.x = Math.max(box.x, Math.abs(x));
+      box.y = Math.max(box.y, Math.abs(y));
+      box.z = Math.max(box.z, z);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+      // (what stands low within its solid, island.ts SOLID_VARIANTS)
+      if (z < 6 && Math.hypot(x, y) > 17) {
+        box.low++;
+      }
+    }
+    return box;
+  }
+
+  it("builds the endless stair within its solid, tall, its moon glowing", () => {
+    const stair = variant("impossible", 1);
+    expect(stair.count).toBeGreaterThan(0);
+    expect(stair.x).toBeLessThanOrEqual(15.5);
+    expect(stair.y).toBeLessThanOrEqual(15.5);
+    expect(stair.z).toBeGreaterThan(38);
+    expect(stair.bright).toBeGreaterThan(0);
+  });
+
+  it("hangs the arch's other sky high enough to drive under", () => {
+    const geometry = propModel("impossible");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const [x, z] = [position?.getX(i) ?? 0, position?.getZ(i) ?? 0];
+      // (between its legs, above its threshold slab: only its glowing doorway)
+      if (part?.getX(i) === 2 && Math.abs(x) < 10.5 && z > 0.7 && z < 18) {
+        expect(z).toBeGreaterThanOrEqual(9);
+        expect(color?.getX(i)).toBeGreaterThan(1.5);
+      }
+    }
+    expect(variant("impossible", 2).x).toBeLessThanOrEqual(18);
+  });
+
+  it("balances the cube on one corner, nothing low beyond its solid", () => {
+    const cube = variant("impossible", 4);
+    expect(cube.count).toBeGreaterThan(0);
+    expect(cube.z).toBeGreaterThan(28);
+    expect(cube.low).toBe(0);
+  });
+
+  it("makes the monolith's faces and the mirror's glass glow (the sky)", () => {
+    const slab = variant("monolith", 1);
+    expect(slab.x).toBeLessThanOrEqual(6.5);
+    expect(slab.y).toBeLessThanOrEqual(3);
+    expect(slab.z).toBeGreaterThan(30);
+    expect(slab.bright).toBeGreaterThan(20);
+    expect(variant("monolith", 2).bright).toBeGreaterThan(20);
+    expect(variant("monolith", 4).bright).toBeGreaterThan(0);
+  });
+
+  it("floats the rocks' models round their centre (lifted in the shader)", () => {
+    const geometry = propModel("floatrock");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.min.z).toBeLessThan(0);
+    expect(box?.max.z).toBeLessThan(6);
+  });
+});
+
+describe("hub props: Dédale Ninja's hidden village", () => {
+  // (their solids, island.ts SOLID_PROPS and SOLID_VARIANTS)
+  it("keeps the watchtower's stilts and ladder within its solid, its lantern lit", () => {
+    const geometry = propModel("watchtower");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    let top = 0;
+    let bright = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      top = Math.max(top, z);
+      // (below the platform: the stilts, their feet, the ladder)
+      if (z < 25) {
+        expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(7.4);
+        expect(Math.abs(position?.getY(i) ?? 0)).toBeLessThanOrEqual(8.4);
+      }
+      bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    expect(top).toBeGreaterThan(40);
+    expect(bright).toBeGreaterThan(10);
+  });
+
+  it("draws the dummy, the target and the footbridge as parts, one bit each", () => {
+    const geometry = propModel("ninjaprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      expect(part?.getY(i)).toBe(1);
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const y = Math.abs(position?.getY(i) ?? 0);
+      // (each within its own solid: the bridge's deck and rails, the target's frame)
+      switch (bit) {
+        case 4: {
+          expect(x).toBeLessThanOrEqual(15.6);
+          expect(y).toBeLessThanOrEqual(33);
+          // (its deck's crown at z 0, the kart's floor: only the rails and posts
+          // over it)
+          expect(position?.getZ(i) ?? 0).toBeLessThanOrEqual(7.5);
+
+          break;
+        }
+        case 2: {
+          expect(x).toBeLessThanOrEqual(4.2);
+
+          break;
+        }
+        case 1: {
+          expect(Math.hypot(x, y)).toBeLessThanOrEqual(3.6);
+
+          break;
+        }
+        // No default
+      }
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4]);
+  });
+});
+
+describe("hub props: the woods' variety", () => {
+  it("draws its five variants as parts, the fallen trunk and stump low", () => {
+    const geometry = propModel("woodland");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    let top = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const z = position?.getZ(i) ?? 0;
+      if (bit === 8) {
+        expect(x).toBeLessThanOrEqual(14.5);
+        expect(z).toBeLessThan(10);
+      }
+      if (bit === 16) {
+        expect(z).toBeLessThan(6);
+      }
+      top = Math.max(top, z);
+    }
+    expect(top).toBeGreaterThan(25);
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16]);
+  });
+});
+
+describe("hub props: the mist at the falls' foot", () => {
+  it("builds low sheets and sprays around the foot, translucent, drawn apart", () => {
+    const geometry = propModel("mist");
+    expect(geometry).toBeTruthy();
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.x).toBeLessThan(18);
+    expect(box?.min.x).toBeGreaterThan(-18);
+    expect(box?.max.z).toBeLessThan(16);
+    expect(box?.min.z).toBeGreaterThan(-1);
+    const materials = new PropMaterials();
+    const mist = materials.mesh("mist", 4)?.material as MeshBasicMaterial;
+    expect(mist.transparent).toBe(true);
+    expect(mist.depthWrite).toBe(false);
+    expect(mist.opacity).toBeLessThan(0.5);
+    // (the foam stays as it was: opaque, the props' shared material)
+    const foam = materials.mesh("foam", 4)?.material as MeshBasicMaterial;
+    expect(foam.transparent).toBe(false);
+    expect(foam).toBe(materials.base);
+    materials.dispose();
+  });
+});
+
+describe("hub props: the big solids' footings", () => {
+  it("carries their base down under the ground (footings.py PLINTHS)", () => {
+    for (const type of [
+      "house",
+      "house2",
+      "ruinwall",
+      "ruinfallen",
+      "watchtower",
+      "forge",
+      "crucible",
+      "lighthouse",
+      "fishhut",
+      "chalet",
+      "hoodoo",
+    ]) {
+      const geometry = propModel(type);
+      geometry?.computeBoundingBox();
+      expect(geometry?.boundingBox?.min.z, type).toBeLessThanOrEqual(-35);
+    }
+  });
+});
+
+describe("hub props: the countryside's water mills and ruined castle", () => {
+  it("turns the mill's wheel (and only it) in front of the house, over its race", () => {
+    const geometry = propModel("watermill");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    expect(spin).toBeTruthy();
+    let wheel = 0;
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      // (within the solids: the house, the race and its wheel, WATERMILL_WALLS)
+      expect(Math.abs(x)).toBeLessThanOrEqual(17.6);
+      expect(y).toBeGreaterThanOrEqual(-10.3);
+      expect(y).toBeLessThanOrEqual(16.6);
+      if (spin?.getX(i) === 1) {
+        wheel++;
+        // (in front of the house's wall, round its axle at 8, dipping into the race)
+        expect(y).toBeGreaterThanOrEqual(8);
+        expect(y).toBeLessThanOrEqual(14);
+        expect(Math.hypot(x, z - 8)).toBeLessThanOrEqual(9.7);
+      }
+    }
+    expect(wheel).toBeGreaterThan(0);
+    expect(wheel).toBeLessThan(spin?.count ?? 0);
+    geometry?.computeBoundingBox();
+    expect(geometry?.boundingBox?.max.z).toBeGreaterThan(25);
+  });
+
+  it("draws the castle's walls, keep and fallen blocks as parts, one bit each", () => {
+    const geometry = propModel("castle");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    const top: Record<number, number> = {};
+    const reach: Record<number, number> = { 1: 48, 2: 13.6, 4: 5.2 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      expect(part?.getY(i)).toBe(1);
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      top[bit] = Math.max(top[bit] ?? 0, z);
+      // (each within its own solid, SOLID_VARIANTS: the walls' towers, the keep's
+      // buttresses, the blocks' radius)
+      expect(Math.max(Math.abs(x), Math.abs(y)), `${bit}`).toBeLessThanOrEqual(
+        reach[bit] ?? 0
+      );
+      // (the breach: nothing in it but its low rubble)
+      if (bit === 1 && Math.abs(x) < 7.5 && Math.abs(y - 40) < 2) {
+        expect(z).toBeLessThan(2);
+      }
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4]);
+    expect(top[1]).toBeGreaterThan(24);
+    expect(top[2]).toBeGreaterThan(40);
+    expect(top[4]).toBeLessThan(5);
+  });
+});
+
+describe("hub props: Forêt Potage's soup kitchen", () => {
+  it("draws the pot, the carrot, the broccoli and the heap as parts, one bit each", () => {
+    const geometry = propModel("soupprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    const top: Record<number, number> = {};
+    let fire = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      expect(part?.getY(i)).toBe(1);
+      const r = Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0);
+      const z = position?.getZ(i) ?? 0;
+      top[bit] = Math.max(top[bit] ?? 0, z);
+      // (each within its own solid, SOLID_VARIANTS: the hearth's stones, the carrot's
+      // root, the broccoli's stalk, the heap low on the ground)
+      switch (bit) {
+        case 1: {
+          expect(r).toBeLessThanOrEqual(23.5);
+          // (the fire under the pot, glowing at night)
+          if (z < 12) {
+            fire += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+          }
+          break;
+        }
+        case 2: {
+          if (z > 3 && z < 6) {
+            expect(r).toBeLessThanOrEqual(5.2);
+          }
+          break;
+        }
+        case 4: {
+          if (z < 12) {
+            expect(r).toBeLessThanOrEqual(4.2);
+          }
+          break;
+        }
+        case 8: {
+          expect(r).toBeLessThanOrEqual(7);
+          break;
+        }
+        // No default
+      }
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8]);
+    expect(fire).toBeGreaterThan(10);
+    expect(top[1]).toBeGreaterThan(50);
+    expect(top[2]).toBeGreaterThan(24);
+    expect(top[4]).toBeGreaterThan(35);
+    expect(top[8]).toBeLessThan(5);
+    expect(SOLID_VARIANTS["soupprop"][1]).toBe(SOLID_PROPS["soupprop"]);
+  });
+});
+
+describe("hub props: Valhalla's hall of the fallen", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("builds the great hall within its solid, tall, its plinth under the ground", () => {
+    expect(SOLID_VARIANTS["longhall"][1]).toEqual([17, 37]);
+    const hall = variant("longhall", 1);
+    expect(hall.count).toBeGreaterThan(0);
+    expect(hall.x).toBeLessThanOrEqual(17);
+    expect(hall.y).toBeLessThanOrEqual(37);
+    expect(hall.z).toBeGreaterThan(36);
+    expect(hall.low).toBeLessThanOrEqual(-35);
+    // (its open doors and the slits under its eaves: the fire inside)
+    expect(hall.bright).toBeGreaterThan(20);
+  });
+
+  it("builds the longship on its rollers within its solid, its sail high", () => {
+    expect(SOLID_VARIANTS["longhall"][2]).toEqual([10, 34]);
+    const ship = variant("longhall", 2);
+    expect(ship.x).toBeLessThanOrEqual(10);
+    expect(ship.y).toBeLessThanOrEqual(34);
+    expect(ship.z).toBeGreaterThan(28);
+    expect(ship.low).toBeGreaterThan(-1);
+  });
+
+  it("draws its six small pieces as parts within their solids, fires and runes lit", () => {
+    const geometry = propModel("nordprop");
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
+    const rune = variant("nordprop", 1);
+    expect(rune.x).toBeLessThanOrEqual(3);
+    expect(rune.y).toBeLessThanOrEqual(2);
+    expect(rune.z).toBeGreaterThan(11);
+    expect(rune.bright).toBeGreaterThan(30);
+    const brazier = variant("nordprop", 2);
+    expect(brazier.x).toBeLessThanOrEqual(2.4);
+    expect(brazier.y).toBeLessThanOrEqual(2.4);
+    expect(brazier.bright).toBeGreaterThan(20);
+    const rack = variant("nordprop", 4);
+    expect(rack.x).toBeLessThanOrEqual(7);
+    expect(rack.y).toBeLessThanOrEqual(2);
+    const stakes = variant("nordprop", 8);
+    expect(stakes.x).toBeLessThanOrEqual(12);
+    expect(stakes.y).toBeLessThanOrEqual(1.8);
+    expect(stakes.z).toBeGreaterThan(11);
+    const gate = variant("nordprop", 16);
+    expect(gate.z).toBeGreaterThan(22);
+    expect(gate.bright).toBeGreaterThan(0);
+    const ghost = variant("nordprop", 32);
+    expect(ghost.z).toBeGreaterThan(22);
+    expect(ghost.bright).toBeGreaterThan(0);
+  });
+
+  it("leaves the gate's way open: nothing between its posts under the lintel", () => {
+    const geometry = propModel("nordprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 16) {
+        continue;
+      }
+      // (the lintel at 18, its shield hanging a little lower)
+      if (Math.abs(position?.getX(i) ?? 0) < 9) {
+        expect(position?.getZ(i) ?? 0).toBeGreaterThanOrEqual(16);
+      }
+    }
+    // (its two posts stop the kart, 11 out on either side)
+    expect(SOLID_VARIANTS["nordprop"][16]).toEqual([1.8, 1.8, 11]);
+    expect(SOLID_PROPS["nordprop"]).toEqual([1.8, 1.8, 11]);
+  });
+});
+
+describe("hub props: Frost Peak's high-altitude station", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("builds the observatory within its solid, its dome high, its windows lit", () => {
+    expect(SOLID_VARIANTS["frostpeak"][1]).toEqual([17, 17]);
+    expect(SOLID_PROPS["frostpeak"]).toEqual([17, 17]);
+    const station = variant("frostpeak", 1);
+    expect(station.count).toBeGreaterThan(0);
+    expect(station.x).toBeLessThanOrEqual(17);
+    expect(station.y).toBeLessThanOrEqual(17);
+    expect(station.z).toBeGreaterThan(32);
+    expect(station.low).toBeLessThanOrEqual(-35);
+    expect(station.bright).toBeGreaterThan(30);
+  });
+
+  it("builds the weather mast within its solid, tall, its red light on", () => {
+    expect(SOLID_VARIANTS["frostpeak"][2]).toBe(3.8);
+    const mast = variant("frostpeak", 2);
+    expect(mast.x).toBeLessThanOrEqual(3.8);
+    expect(mast.y).toBeLessThanOrEqual(3.8);
+    expect(mast.z).toBeGreaterThan(50);
+    expect(mast.low).toBeLessThanOrEqual(-35);
+    expect(mast.bright).toBeGreaterThan(0);
+  });
+
+  it("draws its five small pieces as parts within their solids, the lanterns lit", () => {
+    const geometry = propModel("frostprop");
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16]);
+    const drift = variant("frostprop", 1);
+    expect(drift.x).toBeLessThanOrEqual(12);
+    expect(drift.y).toBeLessThanOrEqual(8);
+    expect(drift.z).toBeLessThan(4.5);
+    expect(SOLID_VARIANTS["frostprop"][1]).toBe(0);
+    const pole = variant("frostprop", 2);
+    expect(pole.z).toBeGreaterThan(8);
+    expect(pole.x).toBeLessThanOrEqual(0.5);
+    const lantern = variant("frostprop", 4);
+    expect(lantern.y).toBeLessThanOrEqual(4);
+    expect(lantern.bright).toBeGreaterThan(10);
+    const pennants = variant("frostprop", 8);
+    expect(pennants.x).toBeLessThanOrEqual(12.6);
+    expect(pennants.z).toBeGreaterThan(13);
+    const shelter = variant("frostprop", 16);
+    expect(shelter.x).toBeLessThanOrEqual(2.6);
+    expect(shelter.y).toBeLessThanOrEqual(2.1);
+  });
+
+  it("strings the pennants high: nothing between the poles low enough to hit the kart", () => {
+    const geometry = propModel("frostprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 8) {
+        continue;
+      }
+      if (Math.abs(position?.getX(i) ?? 0) < 11) {
+        expect(position?.getZ(i) ?? 0).toBeGreaterThanOrEqual(8.5);
+      }
+    }
+    // (its two poles stop the kart, 12 out on either side)
+    expect(SOLID_VARIANTS["frostprop"][8]).toEqual([0.6, 0.6, 12]);
+    expect(SOLID_PROPS["frostprop"]).toEqual([0.6, 0.6, 12]);
+  });
+});
+
+describe("hub props: Neon Harbour's container port", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y0: 0, y1: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      const y = position?.getY(i) ?? 0;
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** The bits drawn as parts of a type */
+  function bits(type: string) {
+    const part = propModel(type)?.getAttribute("hubPart");
+    const out = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      out.add(part?.getX(i) ?? 0);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  it("draws the crane, the ship and the warehouse as parts, one bit each", () => {
+    expect(bits("portcrane")).toEqual([1, 2, 4]);
+    expect(SOLID_PROPS["portcrane"]).toEqual([10.5, 50]);
+  });
+
+  it("stands the crane on four legs the kart drives between, its boom out over +y", () => {
+    const legs = SOLID_VARIANTS[
+      "portcrane"
+    ][1] as readonly (readonly number[])[];
+    expect(legs.length).toBe(4);
+    for (const [x, y, hx, hy] of legs) {
+      expect(Math.abs(x)).toBe(11);
+      expect(Math.abs(y)).toBe(8);
+      // (room between the legs along x and along y)
+      expect(Math.abs(x) - hx).toBeGreaterThan(8);
+      expect(Math.abs(y) - hy).toBeGreaterThan(4);
+    }
+    const crane = variant("portcrane", 1);
+    expect(crane.x).toBeLessThanOrEqual(13);
+    expect(crane.y1).toBeGreaterThan(55);
+    expect(crane.y0).toBeGreaterThanOrEqual(-21);
+    expect(crane.z).toBeGreaterThan(45);
+    // (its legs carried down under the ground: footings.py PLINTHS)
+    expect(crane.low).toBeLessThanOrEqual(-35);
+    expect(crane.bright).toBeGreaterThan(10);
+    // (nothing between its legs low enough to stop a kart, but the sills on its sides)
+    const geometry = propModel("portcrane");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 1) {
+        continue;
+      }
+      const [x, y, z] = [
+        position?.getX(i) ?? 0,
+        position?.getY(i) ?? 0,
+        position?.getZ(i) ?? 0,
+      ];
+      if (Math.abs(x) < 9 && Math.abs(y) < 5.4 && z > 0.5) {
+        expect(z).toBeGreaterThan(14);
+      }
+    }
+  });
+
+  it("floats the ship within its solid, its hull down into the water", () => {
+    const ship = variant("portcrane", 2);
+    expect(ship.x).toBeLessThanOrEqual(10.5);
+    expect(ship.y0).toBeGreaterThanOrEqual(-50);
+    expect(ship.y1).toBeLessThanOrEqual(50);
+    expect(ship.low).toBeLessThan(-3);
+    expect(ship.z).toBeGreaterThan(25);
+    expect(ship.bright).toBeGreaterThan(20);
+  });
+
+  it("builds the warehouse within its solid, its base under the ground, its sign lit", () => {
+    const warehouse = variant("portcrane", 4);
+    expect(warehouse.x).toBeLessThanOrEqual(21);
+    expect(-warehouse.y0).toBeLessThanOrEqual(14);
+    expect(warehouse.y1).toBeLessThanOrEqual(14);
+    expect(warehouse.low).toBeLessThanOrEqual(-35);
+    expect(warehouse.bright).toBeGreaterThan(30);
+  });
+
+  it("draws its ten small pieces as parts within their solids, lights lit", () => {
+    expect(bits("portprop")).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256, 512]);
+    const solids = SOLID_VARIANTS["portprop"];
+    for (const bit of [1, 2, 4, 256]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("portprop", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(Math.max(-piece.y0, piece.y1), `${bit}`).toBeLessThanOrEqual(
+        hy + 0.05
+      );
+    }
+    expect(variant("portprop", 1).z).toBeGreaterThan(15);
+    expect(variant("portprop", 8).x).toBeLessThanOrEqual(1.4);
+    const light = variant("portprop", 16);
+    expect(light.z).toBeGreaterThan(19);
+    expect(light.bright).toBeGreaterThan(10);
+    for (const buoy of [64, 128]) {
+      expect(variant("portprop", buoy).x).toBeLessThanOrEqual(1.8);
+      expect(variant("portprop", buoy).bright).toBeGreaterThan(0);
+    }
+    expect(variant("portprop", 256).bright).toBeGreaterThan(0);
+  });
+
+  it("lays the quay's sections flat (the kart drives on them), their face down", () => {
+    expect(SOLID_VARIANTS["portprop"][512]).toBe(0);
+    const quay = variant("portprop", 512);
+    expect(quay.x).toBeLessThanOrEqual(12);
+    expect(quay.z).toBeLessThan(1);
+    expect(quay.low).toBeLessThanOrEqual(-10);
+  });
+});
+
+describe("hub props: Circuit Tina's practice ring", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** The bits drawn as parts of a type */
+  function bits(type: string) {
+    const part = propModel(type)?.getAttribute("hubPart");
+    const out = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      out.add(part?.getX(i) ?? 0);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  it("draws the grandstand, tower, pits and gantry as parts within their solids", () => {
+    expect(bits("tinastand")).toEqual([1, 2, 4, 8]);
+    expect(SOLID_PROPS["tinastand"]).toEqual([38, 13]);
+    const solids = SOLID_VARIANTS["tinastand"];
+    for (const bit of [1, 2, 4]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("tinastand", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.6);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.6);
+      // (their plinth carried down under the ground: footings.py PLINTHS)
+      expect(piece.low, `${bit}`).toBeLessThanOrEqual(-35);
+      expect(piece.bright, `${bit}`).toBeGreaterThan(10);
+    }
+    // (the tower stands high over the venue: a landmark)
+    expect(variant("tinastand", 2).z).toBeGreaterThan(65);
+    expect(variant("tinastand", 1).z).toBeGreaterThan(20);
+  });
+
+  it("spans the gantry over the track: nothing low between its two legs", () => {
+    const legs = SOLID_VARIANTS[
+      "tinastand"
+    ][8] as readonly (readonly number[])[];
+    expect(legs.length).toBe(2);
+    const geometry = propModel("tinastand");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 8) {
+        continue;
+      }
+      if (Math.abs(position?.getX(i) ?? 0) < 17.5) {
+        expect(position?.getZ(i) ?? 0).toBeGreaterThan(12);
+      }
+    }
+    // (wider than the track's sections, kerbs included)
+    for (const [x, , hx] of legs) {
+      expect(Math.abs(x) - hx).toBeGreaterThan(17);
+    }
+    expect(variant("tinastand", 8).bright).toBeGreaterThan(20);
+  });
+
+  it("draws its six small pieces as parts, the track flat, the lights lit", () => {
+    expect(bits("tinaprop")).toEqual([1, 2, 4, 8, 16, 32]);
+    expect(SOLID_VARIANTS["tinaprop"][1]).toBe(0);
+    const track = variant("tinaprop", 1);
+    expect(track.x).toBeLessThanOrEqual(12);
+    expect(track.y).toBeLessThanOrEqual(17);
+    expect(track.z).toBeLessThan(1);
+    expect(track.low).toBeLessThanOrEqual(-5);
+    const solids = SOLID_VARIANTS["tinaprop"];
+    for (const bit of [2, 16, 32]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("tinaprop", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+    expect(variant("tinaprop", 4).z).toBeGreaterThan(14);
+    const light = variant("tinaprop", 8);
+    expect(light.z).toBeGreaterThan(28);
+    expect(light.bright).toBeGreaterThan(10);
+    expect(variant("tinaprop", 16).bright).toBeGreaterThan(0);
+  });
+});
+
+describe("hub props: the inhabited buildings' windows lit at night", () => {
+  const lamps = (type: string) => {
+    const color = propModel(type)?.getAttribute("color");
+    const ids = new Set<number>();
+    let count = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      const red = color?.getX(i) ?? 0;
+      if (red > LAMP - 0.5) {
+        count++;
+        const id = Math.floor((red - LAMP) / 2);
+        ids.add(id);
+        // (its day color kept under the mark: a pane, not a glow)
+        expect(red - LAMP - 2 * id).toBeLessThanOrEqual(1);
+        expect(id).toBeLessThan(LAMP_IDS);
+      }
+    }
+    return { count, ids: ids.size };
+  };
+
+  it("gives the houses, farms, mills, towers and chalets windows lit at night", () => {
+    for (const type of [
+      "house",
+      "house2",
+      "cottage",
+      "barn",
+      "shop",
+      "block",
+      "block2",
+      "watermill",
+      "windmill",
+      "tower2",
+      "warehouse",
+      "chalet",
+      "lighthouse",
+    ]) {
+      const { count, ids } = lamps(type);
+      // (whole panes: 2 triangles each; several windows told apart)
+      expect(count, type).toBeGreaterThanOrEqual(6);
+      expect(count % 6, type).toBe(0);
+      expect(ids, type).toBeGreaterThan(1);
+    }
+  });
+
+  it("lights the fishing hut's window and the caravanserai's arched ones", () => {
+    expect(lamps("fishhut").count).toBe(6);
+    // (an arched window: 3 triangles; twelve of them, told apart)
+    const { count, ids } = lamps("caravanserai");
+    expect(count).toBe(12 * 9);
+    expect(ids).toBe(12);
+  });
+
+  it("leaves the other props without windows lit at night", () => {
+    expect(lamps("oak").count).toBe(0);
+    expect(lamps("colossus").count).toBe(0);
+  });
+});
+
+describe("hub props: Toit Néon's tower and its neon block", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** The bits drawn as parts of a type */
+  function bits(type: string) {
+    const part = propModel(type)?.getAttribute("hubPart");
+    const out = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      out.add(part?.getX(i) ?? 0);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  it("draws the tower and the block as parts within their solids, lit at night", () => {
+    expect(bits("rooftower")).toEqual([1, 2]);
+    expect(SOLID_PROPS["rooftower"]).toEqual([25, 22]);
+    const solids = SOLID_VARIANTS["rooftower"];
+    for (const bit of [1, 2]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("rooftower", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.15);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.15);
+      // (their plinth carried down under the ground: footings.py PLINTHS)
+      expect(piece.low, `${bit}`).toBeLessThanOrEqual(-35);
+      expect(piece.bright, `${bit}`).toBeGreaterThan(100);
+    }
+    // (the tower and its rooftop arena stand over the city's towers: a landmark)
+    expect(variant("rooftower", 1).z).toBeGreaterThan(115);
+    expect(variant("rooftower", 2).z).toBeGreaterThan(55);
+  });
+
+  it("draws its six small pieces as parts within their solids, the neon lit", () => {
+    expect(bits("roofprop")).toEqual([1, 2, 4, 8, 16, 32]);
+    const solids = SOLID_VARIANTS["roofprop"];
+    for (const bit of [1, 2, 4, 8, 16]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("roofprop", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+    for (const bit of [1, 2, 4, 8, 32]) {
+      expect(variant("roofprop", bit).bright, `${bit}`).toBeGreaterThan(0);
+    }
+    expect(variant("roofprop", 32).z).toBeGreaterThan(14);
+    expect(variant("roofprop", 1).z).toBeGreaterThan(10);
+  });
+});
+
+describe("hub props: Station orbitale's space centre", () => {
+  /** A variant's vertices (`move`: its parts moved so, or any): reach, top, glowing */
+  function variant(type: string, bit: number, move?: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (
+        part?.getX(i) !== bit ||
+        (move !== undefined && part.getZ(i) !== move)
+      ) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("draws its six pieces as parts within their solids", () => {
+    const part = propModel("orbitpad")?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
+    expect(SOLID_PROPS["orbitpad"]).toEqual([30, 30]);
+    const solids = SOLID_VARIANTS["orbitpad"];
+    for (const bit of [1, 2, 4, 8, 32]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("orbitpad", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+    // (the pad, the control centre, the bunker: their plinth carried down under the
+    // ground, footings.py PLINTHS)
+    for (const bit of [1, 2, 8]) {
+      expect(variant("orbitpad", bit).low, `${bit}`).toBeLessThanOrEqual(-35);
+    }
+    // (the rocket and its tower stand over the desert: a landmark)
+    expect(variant("orbitpad", 1).z).toBeGreaterThan(140);
+    expect(variant("orbitpad", 2).bright).toBeGreaterThan(100);
+    expect(variant("orbitpad", 16).z).toBeGreaterThan(14);
+    // (the fence: low, the kart's driver seeing over it)
+    expect(variant("orbitpad", 32).z).toBeLessThan(6);
+  });
+
+  it("blinks the red lights of the pad, the control centre and the beacons", () => {
+    for (const bit of [1, 2, 16]) {
+      const light = variant("orbitpad", bit, 3);
+      expect(light.count, `${bit}`).toBeGreaterThan(0);
+      expect(light.bright, `${bit}`).toBe(light.count);
+    }
+    expect(variant("orbitpad", 4, 3).count).toBe(0);
+    expect(variant("orbitpad", 8, 3).count).toBe(0);
+  });
+
+  it("turns the dish antennas' heads above their pedestal", () => {
+    const geometry = propModel("orbitdish");
+    const position = geometry?.getAttribute("position");
+    const spin = geometry?.getAttribute("hubSpin");
+    let spinning = 0;
+    for (let i = 0; i < (spin?.count ?? 0); i++) {
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      if (spin?.getX(i) === 1) {
+        spinning++;
+        // (clear of the pedestal's top at any angle)
+        expect(z).toBeGreaterThanOrEqual(15);
+      } else {
+        // (the pedestal within its solid)
+        expect(Math.hypot(x, y)).toBeLessThanOrEqual(6.05);
+      }
+    }
+    expect(spinning).toBeGreaterThan(0);
+    expect(spinning).toBeLessThan(spin?.count ?? 0);
+  });
+});
+
+describe("hub props: Visite Urbaine's sightseeing quarter", () => {
+  /** A variant's vertices: reach, top, lowest, glowing, lit at night (lamp()) */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, r: 0, z: 0, low: 0, bright: 0, lamps: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      expect(part.getZ(i)).toBe(0);
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      box.x = Math.max(box.x, Math.abs(x));
+      box.y = Math.max(box.y, Math.abs(y));
+      box.r = Math.max(box.r, Math.hypot(x, y));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      const red = color?.getX(i) ?? 0;
+      box.lamps += red > LAMP - 0.5 ? 1 : 0;
+      box.bright += red > 1.5 && red < LAMP - 0.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** Every variant listed within its footprint (half x, half y) */
+  function withinSolids(type: string, reach: Record<number, number[]>) {
+    for (const [bit, [hx, hy]] of Object.entries(reach)) {
+      const piece = variant(type, Number(bit));
+      expect(piece.x, `${type} ${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${type} ${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+  }
+
+  it("draws its big pieces as parts within their solids", () => {
+    expect(SOLID_PROPS["tourplace"]).toEqual([16, 4.6]);
+    const solids = SOLID_VARIANTS["tourplace"];
+    expect(solids[1]).toEqual([8, 8]);
+    expect(solids[8]).toEqual([16, 4.6]);
+    expect(solids[16]).toBe(0);
+    withinSolids("tourplace", { 1: [8, 8], 8: [16, 4.6], 16: [29.5, 29.5] });
+    // (the fountain's basin and the bandstand: round)
+    expect(variant("tourplace", 2).r).toBeLessThanOrEqual(10.05);
+    expect(variant("tourplace", 4).r).toBeLessThanOrEqual(9.55);
+    // (the clock tower stands over the city, its plinth carried down under the
+    // ground: footings.py PLINTHS)
+    const tower = variant("tourplace", 1);
+    expect(tower.z).toBeGreaterThan(100);
+    expect(tower.low).toBeLessThanOrEqual(-35);
+    // (the paving flat on the ground, its edges carried into it)
+    const paving = variant("tourplace", 16);
+    expect(paving.z).toBeLessThan(0.6);
+    expect(paving.low).toBeLessThan(-3);
+  });
+
+  it("lights its windows, clocks, bus and boards at night, its bulbs glowing", () => {
+    expect(variant("tourplace", 1).lamps).toBeGreaterThan(40);
+    expect(variant("tourplace", 4).lamps).toBeGreaterThan(0);
+    expect(variant("tourplace", 4).bright).toBeGreaterThan(100);
+    expect(variant("tourplace", 8).lamps).toBeGreaterThan(40);
+    expect(variant("tourplace", 8).bright).toBeGreaterThan(0);
+    expect(variant("tourplace", 2).bright).toBeGreaterThan(0);
+    expect(variant("tourprop", 1).lamps).toBeGreaterThan(0);
+    expect(variant("tourprop", 8).bright).toBeGreaterThan(50);
+    const paving = variant("tourplace", 16);
+    expect(paving.lamps + paving.bright).toBe(0);
+  });
+
+  it("draws its small pieces as parts within their solids", () => {
+    expect(SOLID_PROPS["tourprop"]).toEqual([3.4, 0.8]);
+    expect(SOLID_VARIANTS["tourprop"][8]).toEqual([0.6, 0.6, 10]);
+    withinSolids("tourprop", { 1: [3.4, 0.8], 8: [10.6, 0.6] });
+    // (the café tables' parasols: the urban_tour.py spacing)
+    for (const bit of [2, 4]) {
+      expect(variant("tourprop", bit).r, `${bit}`).toBeLessThanOrEqual(3.6);
+      expect(variant("tourprop", bit).z, `${bit}`).toBeGreaterThan(7);
+    }
+  });
+});
+
+describe("hub props: the crossroads' signposts", () => {
+  const geometry = propModel("signpost");
+  const part = geometry?.getAttribute("hubPart");
+  const position = geometry?.getAttribute("position");
+  const label = geometry?.getAttribute("hubLabel");
+
+  it("draws its post within its solid, its arrows stopping nothing", () => {
+    expect(SOLID_PROPS["signpost"]).toBeUndefined();
+    expect(SOLID_VARIANTS["signpost"]).toEqual({ 1: 1.2 });
+    let top = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      if (part?.getX(i) !== 1 || z < 1.2) {
+        continue;
+      }
+      // (its shaft and cap; the stones at its foot let the kart brush by)
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      expect(Math.hypot(x, y)).toBeLessThanOrEqual(1.25);
+      top = Math.max(top, z);
+    }
+    expect(top).toBeGreaterThan(26);
+  });
+
+  it("points its 4 arrows along +y, one above the other, over a kart", () => {
+    const arrows = new Map<
+      number,
+      { low: number; high: number; tip: number }
+    >();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      expect([1, 2, 4, 8, 16]).toContain(bit);
+      if (bit === 1) {
+        continue;
+      }
+      const arrow = arrows.get(bit) ?? { low: 99, high: 0, tip: 0 };
+      arrow.low = Math.min(arrow.low, position?.getZ(i) ?? 0);
+      arrow.high = Math.max(arrow.high, position?.getZ(i) ?? 0);
+      arrow.tip = Math.max(arrow.tip, position?.getY(i) ?? 0);
+      // (from the post's side, never behind it)
+      expect(position?.getY(i)).toBeGreaterThan(0.8);
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThan(0.35);
+      arrows.set(bit, arrow);
+    }
+    expect([...arrows.keys()].sort((a, b) => a - b)).toEqual([2, 4, 8, 16]);
+    let below = Infinity;
+    for (const bit of [2, 4, 8, 16]) {
+      const arrow = arrows.get(bit);
+      expect(arrow?.tip, `${bit}`).toBeGreaterThan(17);
+      // (each under the one before, apart)
+      expect(arrow?.high, `${bit}`).toBeLessThan(below);
+      below = arrow?.low ?? 0;
+    }
+    // (the lowest well above the ground: drawn 1.5 times bigger)
+    expect(below).toBeGreaterThan(7);
+  });
+
+  it("marks its arrows' faces for the site's name, readable from both sides", () => {
+    expect(label).toBeTruthy();
+    expect(SIGNPOST_SITE).toBe(32);
+    let named = 0;
+    for (let i = 0; i < (label?.count ?? 0); i++) {
+      const u = label?.getX(i) ?? -1;
+      const v = label?.getY(i) ?? -1;
+      if (u < 0) {
+        expect(v).toBe(-1);
+        continue;
+      }
+      named++;
+      // (on an arrow's faces only, within the atlas' row)
+      expect(part?.getX(i)).toBeGreaterThan(1);
+      expect(Math.abs(Math.abs(position?.getX(i) ?? 0) - 0.3)).toBeLessThan(
+        1e-4
+      );
+      expect(u).toBeLessThanOrEqual(1 + 1e-6);
+      expect(v).toBeGreaterThanOrEqual(-1e-6);
+      expect(v).toBeLessThanOrEqual(1 + 1e-6);
+      // (the tip at the row's end; the text from the post on the front (+x), from
+      // the tip on the back: left to right seen from either side)
+      const y = position?.getY(i) ?? 0;
+      if (y > 18.5) {
+        expect(u).toBeCloseTo(1, 5);
+      } else if (y < 1) {
+        const text = (15.4 - 0.9) / (18.6 - 0.9);
+        expect(u).toBeCloseTo((position?.getX(i) ?? 0) > 0 ? 0 : text, 5);
+      }
+    }
+    // (4 arrows, 2 faces each: a quad and a tip)
+    expect(named).toBe(4 * 2 * 9);
+  });
+
+  it("draws them in their own material (the names' atlas)", () => {
+    const materials = new PropMaterials();
+    const signpost = materials.mesh("signpost", 4);
+    const tour = materials.mesh("tourprop", 4);
+    expect(signpost?.material).toBeTruthy();
+    expect(signpost?.material).not.toBe(tour?.material);
+    expect(signpost?.material).not.toBe(materials.base);
+    expect(signpost?.geometry.getAttribute("hubHue")).toBeTruthy();
+    materials.dispose();
+  });
+});

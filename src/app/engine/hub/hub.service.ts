@@ -2,7 +2,7 @@ import { disposeHubDecals, setHubDecals } from "./hub-decals";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { HubGrass } from "./hub-grass";
-import { HubWind } from "./hub-wind";
+import { advanceHubTime, HubWind } from "./hub-wind";
 import { Injectable, inject, signal } from "@angular/core";
 import {
   Color,
@@ -41,10 +41,11 @@ import {
   RETRO_LINES,
   SettingsService,
 } from "../../shared/services/settings.service";
-import { Island, IslandSite } from "./island";
+import { Island, IslandSite, nearestFree } from "./island";
 import { Chunks } from "./chunks";
-import { HubProps } from "./hub-props";
+import { disposeSignpostSites, HubProps, setSignpostSites } from "./hub-props";
 import { FarTerrain } from "./hub-far";
+import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubSky } from "./hub-sky";
 import { HubClockService } from "./hub-clock.service";
 import {
@@ -55,7 +56,7 @@ import {
 } from "./hub-light";
 import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
 import { HubWeatherState } from "./weather/hub-weather";
-import { HubMarkers } from "./hub-markers";
+import { HubMarkers, PAD_TRIGGER } from "./hub-markers";
 import {
   AdaptiveResolution,
   HUB_PROFILES,
@@ -95,11 +96,18 @@ const FAR_NEAR = 200;
 /** The sea's surface under the island (px: the sea points are at 0) */
 const SEA_LEVEL = -1;
 const FAR_VIEW = 42_000;
+/**
+ * The landmarks are drawn in the near pass up to this share of its camera's reach
+ * (their tops whole), the far pass drawing them on from the props' range
+ */
+const LANDMARK_NEAR_REACH = 0.85;
 /** The fog: the island fades into the horizon far away */
 /** The weather's particles with the light weather setting (share of the profile's) */
 const LIGHT_WEATHER = 0.35;
 /** A teleport next to a tree or a building looks this far for a free place (px) */
 const TELEPORT_SEARCH = 240;
+/** ...and this far from any of them all round (the kart, its camera behind it: px) */
+const TELEPORT_CLEARANCE = 24;
 /** The kart's shaking camera in an earthquake (px) */
 const QUAKE_SHAKE = 7;
 
@@ -153,6 +161,11 @@ export class HubService {
   readonly error = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
+  /**
+   * The teleport pad the kart has just driven onto (its race to start: the hub's page
+   * launches it), null off the pads
+   */
+  readonly padEntered = signal<IslandSite | null>(null);
   readonly hud = signal<HubHud>({
     site: null,
     biome: "",
@@ -189,6 +202,9 @@ export class HubService {
   private farScene: Scene | null = null;
   private farCamera: PerspectiveCamera | null = null;
   private farTerrain: FarTerrain | null = null;
+  /** The island's landmarks, drawn far beyond the props (hub-landmarks.ts) */
+  private landmarks: Landmark[] = [];
+  private farLandmarks: HubLandmarks | null = null;
   /** The coarse island is not drawn within this distance (the chunks are) */
   private hole = 0;
   private water: HubWater | null = null;
@@ -207,6 +223,13 @@ export class HubService {
   private hudAt = 0;
   private running = false;
   private paused = false;
+  /** The sites entered by a teleport pad */
+  private pads: IslandSite[] = [];
+  /**
+   * The pad the kart is on: a race starts only when it drives onto one (not when it
+   * starts there, back from that race, or is taken there)
+   */
+  private onPad: IslandSite | null = null;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
@@ -227,7 +250,12 @@ export class HubService {
       // (before the ground's materials: their shader paints the circuits' ground)
       setHubDecals(ISLAND, island.info.decals);
       setHubGlow(ISLAND, island.info.glow);
-      this.farTerrain = await FarTerrain.load(ISLAND, island.info);
+      // (the sites' names on the signposts' arrows)
+      setSignpostSites(island.info.sites);
+      [this.farTerrain, this.landmarks] = await Promise.all([
+        FarTerrain.load(ISLAND, island.info),
+        loadLandmarks(ISLAND),
+      ]);
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
         : island.info.spawn;
@@ -243,6 +271,9 @@ export class HubService {
         spawn.direction
       );
       this.safe = { x: spawn.x, y: spawn.y, rotation: spawn.direction };
+      this.pads = island.info.sites.filter((site) => site.entry === "pad");
+      this.onPad = this.padAt(spawn.x, spawn.y);
+      this.padEntered.set(null);
       this.buildScene(container);
       await new Promise<void>((resolve, reject) =>
         this.racerService.loadDesignElement(this.player).subscribe({
@@ -261,6 +292,10 @@ export class HubService {
         this.chunks.update(spawn.x, spawn.y);
       }
       this.props.update(spawn.x, spawn.y, true);
+      // Every prop type's shader compiled now, not when it first comes near
+      this.props.compileAll(() =>
+        this.renderer.compile(this.scene, this.camera)
+      );
       this.racerService.resetHeight(this.player);
       this.cameraGround = this.player.h;
       this.controls.setMode(ControlsType.keyboard);
@@ -326,6 +361,8 @@ export class HubService {
     this.racerService.resetHeight(player);
     this.cameraGround = player.h;
     this.safe = { x: spot.x, y: spot.y, rotation: player.rotation };
+    this.onPad = this.padAt(spot.x, spot.y);
+    this.padEntered.set(null);
     // The ground and the props around it at once, the weather of the place
     for (let k = 0; k < 40 && !this.chunks.ready(spot.x, spot.y); k++) {
       this.chunks.update(spot.x, spot.y);
@@ -336,31 +373,33 @@ export class HubService {
     return spot;
   }
 
+  /** The teleport pad at (x, y) (map px), if any */
+  private padAt(x: number, y: number): IslandSite | null {
+    return (
+      this.pads.find((pad) => Math.hypot(pad.x - x, pad.y - y) < PAD_TRIGGER) ??
+      null
+    );
+  }
+
   /** A drivable place at (x, y) or near it (a tree, a building in the way) */
   private static freeSpot(
     island: Island,
     x: number,
     y: number
   ): { x: number; y: number } | null {
-    const ok = (px: number, py: number) =>
-      island.inside(px, py) &&
-      !island.isWater(px, py) &&
-      !island.solidAt(px, py);
     if (island.isWater(x, y)) {
       return null;
     }
-    for (let radius = 0; radius <= TELEPORT_SEARCH; radius += 16) {
-      const steps = Math.max(1, Math.round((radius * Math.PI * 2) / 24));
-      for (let k = 0; k < steps; k++) {
-        const a = (k / steps) * Math.PI * 2;
-        const px = x + Math.cos(a) * radius;
-        const py = y + Math.sin(a) * radius;
-        if (ok(px, py)) {
-          return { x: px, y: py };
-        }
-      }
-    }
-    return null;
+    return nearestFree(
+      x,
+      y,
+      (px, py) =>
+        island.inside(px, py) &&
+        !island.isWater(px, py) &&
+        !island.solidAt(px, py),
+      TELEPORT_SEARCH,
+      TELEPORT_CLEARANCE
+    );
   }
 
   /** Where the kart is (to come back there after a race) */
@@ -383,6 +422,8 @@ export class HubService {
     this.racerService.terrain = null;
     this.chunks?.dispose();
     this.props?.dispose();
+    this.farLandmarks?.dispose();
+    this.farLandmarks = null;
     this.grass?.dispose();
     this.grass = null;
     this.particles?.dispose();
@@ -415,6 +456,7 @@ export class HubService {
     this.island = null;
     disposeHubDecals();
     disposeHubGlow();
+    disposeSignpostSites();
   }
 
   resize() {
@@ -543,7 +585,28 @@ export class HubService {
     }
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
-    this.props = new HubProps(island, scene, profile.propRange);
+    this.props = new HubProps(
+      island,
+      scene,
+      profile.propRange,
+      profile.lowRange
+    );
+    // The landmarks beyond the props: in the near pass up to its camera's reach (a
+    // little short: whole), in the far one from the props' range to the profile's
+    if (profile.landmarkRange > profile.propRange) {
+      this.farLandmarks = new HubLandmarks(
+        island,
+        this.landmarks,
+        farScene,
+        profile.propRange,
+        profile.landmarkRange
+      );
+    }
+    this.props.setLandmarks(
+      this.landmarks,
+      Math.min(profile.landmarkRange, far * LANDMARK_NEAR_REACH),
+      this.farLandmarks
+    );
     this.grass = new HubGrass(island, scene, {
       radius: profile.grassRadius,
       density: profile.grassDensity,
@@ -655,6 +718,14 @@ export class HubService {
       player.falls++;
       this.racerService.cancelDrift(player);
       return;
+    }
+    // Onto a teleport pad (on the ground): its race
+    if (!player.airborne) {
+      const pad = this.padAt(player.x, player.y);
+      if (pad !== this.onPad) {
+        this.onPad = pad;
+        this.padEntered.set(pad);
+      }
     }
     if (
       this.ticks % SAFE_TICKS === 0 &&
@@ -821,6 +892,11 @@ export class HubService {
       farCamera.aspect = camera.aspect;
       farCamera.updateProjectionMatrix();
     }
+    // (the far landmarks out of its view not drawn)
+    if (this.farLandmarks) {
+      farCamera.updateMatrixWorld();
+      this.farLandmarks.cull(farCamera);
+    }
     this.farTerrain?.update(camera.position.x, camera.position.y, this.hole);
     const renderer = this.renderer;
     renderer.clear();
@@ -954,6 +1030,7 @@ export class HubService {
       bloodMoon: local.bloodMoon,
     });
     this.wind.update(dt, local.wind, this.clock.total());
+    advanceHubTime(dt);
     this.particles.update(
       dt,
       local,

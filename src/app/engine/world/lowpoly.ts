@@ -226,6 +226,18 @@ export class LowPolyBuilder {
     }
   }
 
+  /** The vertices added so far (3 per triangle) */
+  get vertexCount(): number {
+    return this.positions.length / 3;
+  }
+
+  /** Moves the vertices added since `from` (a vertexCount) up by `dz` */
+  lift(from: number, dz: number) {
+    for (let i = from * 3 + 2; i < this.positions.length; i += 3) {
+      this.positions[i] += dz;
+    }
+  }
+
   mesh(): Mesh | null {
     if (this.positions.length === 0) {
       return null;

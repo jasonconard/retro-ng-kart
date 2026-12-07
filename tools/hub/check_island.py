@@ -1,8 +1,8 @@
 """
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
-decks or water far too high, props standing in the water or on a road, props of an
-unknown type, missing files. Prints a report; exits 1 when something is beyond the
+decks or water far too high, props standing in the water or on a road, big props whose feet
+float (footings.py), props of an unknown type, biomes out of the island's list, missing files. Prints a report; exits 1 when something is beyond the
 tolerances (the night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -15,25 +15,55 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+from footings import floating
+from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
+
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
 SPIKE = 60.0
-#: Known spikes (sea stacks on the north coast's cliffs, since the first export)
-SPIKES_ALLOWED = 5
+#: Known spikes (none: the sea cliffs' lone columns and notches are smoothed at the source)
+SPIKES_ALLOWED = 0
 #: A bridge's deck at most this high above the lowest water beside it (px)
 DECK_MAX = 60.0
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
+#: Big solid props whose feet still float (the ground under their footprint falling
+#: more than footings.py's TOLERANCE below their centre, beyond their base) allowed
+PROPS_FLOATING_ALLOWED = 0
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
-ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers"}
+#: (and the birds flying above; the mountain roads' walls on its edge, their galleries
+#: over it)
+ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
+              "bridgestone", "bridgewood", "bridgedeck", "birds",
+              "parapet", "gallery"}
+#: Props standing on the water by design (the rivers' falls and rapids, the piers,
+#: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
+#: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
+#: Ninja's footbridge over its koi pond; the mist at the falls' foot; Neon Harbour's
+#: ship, tugs and buoys)
+WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
+          "minecart", "ninjaprop", "mist", "portcrane", "portprop"}
+#: The region files' layouts read (island.json's "format", see island1_map.py)
+FORMATS = (1, 2)
+#: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
+#: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
+#: Néon, Valhalla, Visite Urbaine); its index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 10
+GLOW_SLOTS = 256
+#: A point's biome byte: no biome (format 2)
+NO_BIOME = 255
 
 
 def load(base):
+    """The island: its info, heights (px), flags (water / road / bridge / lava bits),
+    biomes (indices, NO_BIOME: none) and props"""
     info = json.load(open(os.path.join(base, "island.json")))
     side = info["region"] + 1
     rows, cols, size = info["rows"], info["cols"], info["region"]
+    v2 = info.get("format", 1) >= 2
     heights = np.zeros((rows, cols))
     attrs = np.zeros((rows, cols), np.uint8)
+    biomes = np.zeros((rows, cols), np.uint8)
     props = []
     for ry in range(info["regionRows"]):
         for rx in range(info["regionCols"]):
@@ -43,25 +73,45 @@ def load(base):
             j0, i0 = ry * size, rx * size
             hh, ww = min(size, rows - j0), min(size, cols - i0)
             heights[j0:j0 + hh, i0:i0 + ww] = h[:hh, :ww] * info["heightUnit"]
+            if v2:
+                b = np.frombuffer(raw[side * side * 3:side * side * 4],
+                                  np.uint8).reshape(side, side)
+            else:
+                # (format 1: the biome in the attribute byte's low 4 bits, 15: none)
+                b = np.where((a & 0x0f) == 0x0f, NO_BIOME, a & 0x0f)
+                a = a & 0xf0
             attrs[j0:j0 + hh, i0:i0 + ww] = a[:hh, :ww]
+            biomes[j0:j0 + hh, i0:i0 + ww] = b[:hh, :ww]
             path = os.path.join(base, "r%d-%d.props.json" % (rx, ry))
             if os.path.exists(path):
                 props += json.load(open(path))
-    return info, heights, attrs, props
+    return info, heights, attrs, biomes, props
 
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     base = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..",
                                              "src", "assets", "hub", "island1")
-    info, h, a, props = load(base)
+    info, h, a, biomes, props = load(base)
     cell = info["cell"]
-    water = (a & 0x10) > 0
-    road = (a & 0x20) > 0
     bridge = (a & 0x40) > 0
+    # (a bridge's deck over the water has both bits: the deck, not the water)
+    water = ((a & 0x10) > 0) & ~bridge
+    road = (a & 0x20) > 0
     lava = (a & 0x80) > 0
     problems = []
     report = {}
+
+    # The format, the biomes (an index in the island's list, or none)
+    if info.get("format", 1) not in FORMATS:
+        problems.append("unknown format %s (read: %s)" % (info.get("format"), FORMATS))
+    bad = (biomes >= len(info["biomes"])) & (biomes != NO_BIOME)
+    report["biomes"] = "%d (%d points without)" % (len(info["biomes"]),
+                                                    int((biomes == NO_BIOME).sum()))
+    if bad.any():
+        problems.append("%d points of an unknown biome, first: %s" % (
+            int(bad.sum()), ", ".join("(%d, %d) %d" % (i * cell, j * cell, biomes[j, i])
+                                      for j, i in np.argwhere(bad)[:6])))
 
     # Spikes (not at the lava's edge: the crater's walls are steep by design)
     med = ndimage.median_filter(h, 3)
@@ -106,6 +156,8 @@ def main():
             continue
         i = min(info["cols"] - 1, max(0, round(p[1] / cell)))
         j = min(info["rows"] - 1, max(0, round(p[2] / cell)))
+        if types[p[0]] in WET_OK:
+            continue
         if water[j, i] or lava[j, i]:
             wet += 1
         elif (road[j, i] or bridge[j, i]) and types[p[0]] not in ON_ROAD_OK:
@@ -116,6 +168,16 @@ def main():
         problems.append("%d props in the water or the lava" % wet)
     if road_props > PROPS_ROAD_ALLOWED:
         problems.append("%d props on a road or a bridge" % road_props)
+    # (the big solids' feet: footings.py)
+    known = [p for p in props if 0 <= p[0] < len(types)]
+    afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
+                      HUB_PROP_SCALE)
+    report["props_floating"] = len(afloat)
+    if len(afloat) > PROPS_FLOATING_ALLOWED:
+        problems.append("%d big props floating (allowed %d), first: %s" % (
+            len(afloat), PROPS_FLOATING_ALLOWED, ", ".join(
+                "%s (%d, %d) %.0f px" % (kind, x, y, dip)
+                for dip, kind, _, x, y in afloat[:6])))
 
     # Files the island names
     for key in ("minimap", "shore"):
@@ -126,6 +188,36 @@ def main():
             problems.append("missing decal %s" % decal["image"])
     if info.get("glow") and not os.path.exists(os.path.join(base, info["glow"]["image"])):
         problems.append("missing glow map")
+    # (the hub's shaders read a point's tile in the index, then its light, hub-light.ts:
+    # every tile on the grid, every slot in the image, a column and row a byte each)
+    glow = info.get("glow")
+    if glow:
+        if len(glow["boxes"]) != GLOW_LIGHTS:
+            problems.append("%d glow lights (expected %d)" % (len(glow["boxes"]),
+                                                               GLOW_LIGHTS))
+        tiles = glow.get("tiles")
+        if not tiles:
+            problems.append("glow map without its tiles' index")
+        else:
+            if len(tiles["index"]) != tiles["columns"] * tiles["rows"]:
+                problems.append("glow index: %d tiles for a %d x %d grid" % (
+                    len(tiles["index"]), tiles["columns"], tiles["rows"]))
+            slots = max(tiles["index"]) + 1
+            side = tiles["size"] // info["cell"] + 2 * tiles["gutter"]
+            path = os.path.join(base, glow["image"])
+            if os.path.exists(path):
+                # (a PNG's width and height: its IHDR's first bytes)
+                with open(path, "rb") as f:
+                    head = f.read(24)
+                gw = int.from_bytes(head[16:20], "big")
+                gh = int.from_bytes(head[20:24], "big")
+                if gw != tiles["across"] * side or \
+                        gh < -(-slots // tiles["across"]) * side:
+                    problems.append("glow map %d x %d: not %d slots of %d px" % (
+                        gw, gh, slots, side))
+            if tiles["across"] > GLOW_SLOTS or slots // tiles["across"] >= GLOW_SLOTS:
+                problems.append("glow map: %d slots, %d across (a byte each)" % (
+                    slots, tiles["across"]))
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")
 

@@ -8,10 +8,17 @@ import {
   Vector2,
 } from "three";
 import { setHubGroundBiomes, withHubGround } from "./hub-ground";
-import { GLOW, NO_BIOME, litByHub } from "./hub-light";
+import { GLOW, litByHub } from "./hub-light";
 import { ShoreVertex, clipShore } from "./hub-shore";
 import { FAR_RIVER } from "./hub-water";
-import { ATTR_BIOME, ATTR_LAVA, ATTR_WATER, IslandInfo } from "./island";
+import {
+  ATTR_BIOME,
+  ATTR_LAVA,
+  ATTR_WATER,
+  IslandInfo,
+  NO_BIOME,
+  pointWords,
+} from "./island";
 
 /**
  * The whole island, coarse (tools/hub/far_terrain.py: a point every few cells, the
@@ -31,7 +38,13 @@ export class FarTerrain {
     const [cols, rows, step] = new Int32Array(data, 0, 3);
     const count = cols * rows;
     const heights = new Int16Array(data.slice(12, 12 + count * 2));
-    const attrs = new Uint8Array(data, 12 + count * 2, count);
+    // (the flags, then the biomes from format 2: the points' words, as the regions')
+    const attrs = pointWords(
+      new Uint8Array(data, 12 + count * 2, count),
+      (info.format ?? 1) >= 2
+        ? new Uint8Array(data, 12 + count * 3, count)
+        : null
+    );
     const cell = info.cell;
     const lastI = info.cols - 1;
     const lastJ = info.rows - 1;
@@ -139,7 +152,7 @@ export class FarTerrain {
     );
     geometry.computeBoundingSphere();
 
-    setHubGroundBiomes(info.biomes.map((biome) => biome.id));
+    setHubGroundBiomes(info.biomes);
     const material = litByHub(
       new MeshBasicMaterial({ vertexColors: true }),
       withHubGround("far", {

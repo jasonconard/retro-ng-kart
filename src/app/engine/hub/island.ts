@@ -25,6 +25,11 @@ export interface IslandSite {
   x: number;
   y: number;
   h: number;
+  /**
+   * How the race is entered: "pad", a teleport pad (an interior, as the alien ship:
+   * the race starts when the kart drives onto it, hub-markers.ts); else under an arch
+   */
+  entry?: "pad";
 }
 
 /** A circuit's own ground painted on the island (hub-decals.ts) */
@@ -35,9 +40,13 @@ export interface IslandDecal {
   y: number;
   size: number;
   fade: number;
+  /** No wild grass under it (the farms' fields: hub-grass.ts reads its alpha) */
+  bare?: boolean;
 }
 
 export interface IslandInfo {
+  /** The points' layout in the region files (see ISLAND_FORMAT; absent: 1) */
+  format?: number;
   id: string;
   name: string;
   cell: number;
@@ -59,8 +68,13 @@ export interface IslandInfo {
   roads: [number, number][][];
   /** Each road's half width (map px), else ROAD_HALF (the circuits' roads are wider) */
   roadHalves?: number[];
-  /** The glowing mushrooms' light (hub-light.ts): its image, its box (map px) */
-  glow?: { image: string; x: number; y: number; width: number; height: number };
+  /** Each road's style: "trail" for the dirt trails (trailColor), else a road */
+  roadStyles?: ("road" | "trail")[];
+  /** The dirt trails' colour (beaten earth) */
+  trailColor?: Rgb;
+  /** The glow map: the glowing mushrooms', crystals', sites' light (hub-light.ts):
+   * one image, its tiles' index */
+  glow?: IslandGlow;
   /** The circuits' own ground (their maps) */
   decals?: IslandDecal[];
   rivers: [number, number][][];
@@ -74,12 +88,111 @@ export interface IslandInfo {
   shoreScale?: number;
 }
 
-/** A point's flags (its attribute byte; the low 4 bits: its biome) */
-export const ATTR_BIOME = 0x0f;
-export const ATTR_WATER = 0x10;
-export const ATTR_ROAD = 0x20;
-export const ATTR_BRIDGE = 0x40;
-export const ATTR_LAVA = 0x80;
+/**
+ * The region files' layout (island.json's `format`), (region + 1)² points each, in rows:
+ * - 2 (now): Int16 heights (heightUnit), Uint8 flags (16 water, 32 road, 64 bridge,
+ *   128 lava; bits 0..3 free for future flags), Uint8 biome (an index in `biomes`,
+ *   NO_BIOME: none), Int8 shore;
+ * - 1 (before): Int16 heights, Uint8 flags with the biome in its low 4 bits, Int8 shore.
+ * far.bin follows it (format 2: a biome byte per point after the flags).
+ */
+export const ISLAND_FORMAT = 2;
+/** A point's biome byte: no biome */
+export const NO_BIOME = 255;
+
+/**
+ * A point's word in memory (attrAt): its biome in the low byte, its flags byte (the
+ * file's) in the high byte, so `attr & ATTR_BIOME` is its biome
+ */
+export const ATTR_BIOME = 0xff;
+export const ATTR_WATER = 0x10_00;
+export const ATTR_ROAD = 0x20_00;
+export const ATTR_BRIDGE = 0x40_00;
+/**
+ * A bridge's deck over the water (both bits): the kart rolls on its height, the chunks
+ * draw the water under it (its level read from the water beside)
+ */
+export const ATTR_DECK = ATTR_WATER | ATTR_BRIDGE;
+export const ATTR_LAVA = 0x80_00;
+
+/**
+ * The points' words from the files' bytes: `flags` (format 2) and `biomes`, or the old
+ * attribute bytes alone (format 1: `biomes` null, the biome in the low 4 bits, 15: none)
+ */
+export function pointWords(
+  flags: Uint8Array,
+  biomes: Uint8Array | null
+): Uint16Array {
+  const out = new Uint16Array(flags.length);
+  for (const [k, f] of flags.entries()) {
+    let biome: number;
+    if (biomes) {
+      biome = biomes[k];
+    } else {
+      biome = f & 0x0f;
+      biome = biome === 0x0f ? NO_BIOME : biome;
+    }
+    out[k] = ((f & 0xf0) << 8) | biome;
+  }
+  return out;
+}
+
+/** A region file's points (`side`: its points per row, `format`: island.json's) */
+export function decodeRegion(
+  bin: ArrayBuffer,
+  side: number,
+  format = 1
+): { heights: Int16Array; attrs: Uint16Array; shore: Int8Array | null } {
+  const count = side * side;
+  // (copied: the Int16 view must start on an even byte)
+  const heights = new Int16Array(bin.slice(0, count * 2));
+  const flags = new Uint8Array(bin, count * 2, count);
+  const v2 = format >= 2;
+  const biomes = v2 ? new Uint8Array(bin, count * 3, count) : null;
+  const at = v2 ? count * 4 : count * 3;
+  const shore =
+    bin.byteLength >= at + count ? new Int8Array(bin, at, count) : null;
+  return { heights, attrs: pointWords(flags, biomes), shore };
+}
+
+/**
+ * The free place nearest (x, y) (map px), searched on rings `step` px apart out to
+ * `search` px: free there and on a ring of `clearance` px around (the kart and its
+ * camera just behind it out of the walls next to it). Null when none.
+ */
+export function nearestFree(
+  x: number,
+  y: number,
+  free: (x: number, y: number) => boolean,
+  search: number,
+  clearance: number,
+  step = 16
+): { x: number; y: number } | null {
+  const clear = (px: number, py: number) => {
+    if (!free(px, py)) {
+      return false;
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      if (!free(px + Math.cos(a) * clearance, py + Math.sin(a) * clearance)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  for (let radius = 0; radius <= search; radius += step) {
+    const steps = Math.max(1, Math.round((radius * Math.PI * 2) / 24));
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const px = x + Math.cos(a) * radius;
+      const py = y + Math.sin(a) * radius;
+      if (clear(px, py)) {
+        return { x: px, y: py };
+      }
+    }
+  }
+  return null;
+}
 
 /** A prop: type (index in propTypes), map x, y, scale (1 = normal), rotation (rad) */
 export interface IslandProp {
@@ -88,16 +201,106 @@ export interface IslandProp {
   y: number;
   scale: number;
   rotation: number;
-  /** The glowing mushrooms' color (an index) */
+  /** The glowing mushrooms' and crystals' color, a variant (an index; bits: the
+   * chalets', the petrified trunks') */
   hue?: number;
 }
 
 /**
+ * The island's glow map: one image holding the lit tiles of the map's lights side by
+ * side (slot 0 black; each a `gutter` px border of its neighbours'), the lights' boxes
+ * (map px) and the tiles' index (hub-light.ts: a point's tile, then its light)
+ */
+export interface IslandGlow {
+  image: string;
+  boxes: { x: number; y: number; width: number; height: number }[];
+  tiles?: {
+    /** A tile's side (map px) */
+    size: number;
+    /** The grid's columns and rows over the map */
+    columns: number;
+    rows: number;
+    /** The image's columns of slots */
+    across: number;
+    /** A tile's border in the image (px) */
+    gutter: number;
+    /** Per tile, row by row: its slot in the image (0: no light) */
+    index: number[];
+  };
+}
+
+/** A point under a bridge's deck (both bits: not water the kart falls in) */
+export function isDeck(attr: number): boolean {
+  return (attr & ATTR_DECK) === ATTR_DECK;
+}
+
+/** A wall of a walled prop: its centre (model x, y), half width, half depth */
+export type SolidBox = readonly [number, number, number, number];
+
+/** A prop's solid: see SOLID_PROPS */
+export type SolidShape =
+  | number
+  | readonly [number, number]
+  | readonly [number, number, number]
+  | readonly SolidBox[];
+
+/** The caravanserai's walls (model units, hub-props.ts: half 30, wings 10 deep, towers
+ * 5.5 wide at its corners, its gate on the front +y between x -6 and 6) */
+export const CARAVANSERAI_WALLS: readonly SolidBox[] = [
+  [0, -27.5, 35.5, 7.5],
+  [-27.5, 0, 7.5, 35.5],
+  [27.5, 0, 7.5, 35.5],
+  [-20.75, 27.5, 14.75, 7.5],
+  [20.75, 27.5, 14.75, 7.5],
+  [0, 0, 4.6, 4.6],
+];
+
+/** The water mill's house and its race with the wheel in front (model units,
+ * hub-props.ts: half 12 x 8, the race along x out to y 16.5) */
+export const WATERMILL_WALLS: readonly SolidBox[] = [
+  [0, 0, 12.5, 8.5],
+  [0, 12.25, 17.5, 4.25],
+];
+
+/** The ruined castle's curtain wall (model units, hub-props.ts CASTLE: half 40, walls
+ * 4 thick, round towers 7.5 at its corners, its breach on the front +y between x -8
+ * and 8) */
+export const CASTLE_WALLS: readonly SolidBox[] = [
+  [0, -40, 40, 2],
+  [-40, 0, 2, 40],
+  [40, 0, 2, 40],
+  [-24, 40, 16, 2],
+  [24, 40, 16, 2],
+  [-40, -40, 6.5, 6.5],
+  [40, -40, 6.5, 6.5],
+  [-40, 40, 6.5, 6.5],
+  [40, 40, 6.5, 6.5],
+];
+
+/** Neon Harbour's gantry crane's four legs on their bogies (model units, hub-props.ts
+ * PORT_LEG: at x ±11, y ±8, the kart drives between them) */
+export const PORT_CRANE_LEGS: readonly SolidBox[] = [
+  [-11, -8, 1.8, 2.6],
+  [11, -8, 1.8, 2.6],
+  [-11, 8, 1.8, 2.6],
+  [11, 8, 1.8, 2.6],
+];
+
+/** Circuit Tina's start gantry's two legs (model units, hub-props.ts tinaGantry: at x
+ * ±19.5, the kart drives between them along y) */
+export const TINA_GANTRY_LEGS: readonly SolidBox[] = [
+  [-19.5, 0, 1.4, 1.4],
+  [19.5, 0, 1.4, 1.4],
+];
+
+/**
  * The props stopping the kart (model units, as drawn at scale 1): a number is a
  * trunk's radius, a pair a building's footprint (half its width along the model's x,
- * half its depth along y, turned with the prop)
+ * half its depth along y, turned with the prop), a triple two such footprints centred
+ * at plus and minus its third number along the model's x (a bridge's parapets), a list
+ * of boxes (SolidBox) walls around a yard the kart drives into (a caravanserai)
  */
-export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
+export const SOLID_PROPS: Record<string, SolidShape> = {
   pine: 3,
   snowpine: 3,
   oak: 3,
@@ -144,7 +347,290 @@ export const SOLID_PROPS: Record<string, number | readonly [number, number]> = {
   glowgiant: 4.5,
   glowtall: 2.4,
   glowshroom: 1.4,
+  // (the felled trees: their stump and trunk)
+  log: [12.5, 3],
+  // (the bridges' parapets, along each side of their deck)
+  bridgestone: [1.6, 16, 19.5],
+  bridgewood: [1, 8, 19],
+  bridgedeck: [1, 20, 20],
+  // (the desert's oases, statues and camps)
+  // (the caravanserai's walls: its back, sides and front wings with their corner
+  // towers, the basin; the gate's passage, 12 wide, and the courtyard left free)
+  caravanserai: CARAVANSERAI_WALLS,
+  colossus: [16, 20],
+  colossushead: [28, 18],
+  tent: [11, 7],
+  // (the farms' haystacks and animals; their fences above)
+  haystack: [7, 9.5],
+  livestock: [2.6, 5.5],
+  // (the coast's lighthouses, fishing huts and wrecks; the piers stand on the water)
+  lighthouse: 9.5,
+  fishhut: [10, 9],
+  wreck: [22, 7],
+  // (the alien ship in its crater, its debris)
+  alienship: 74,
+  aliendebris: 3.5,
+  // (the red canyon's natural arches: their two legs; its fairy chimneys)
+  stonearch: [6, 5, 25],
+  hoodoo: 6.5,
+  // (Cratère's cover: its crates and barrels)
+  crate: [5.7, 5.7],
+  barrel: 4.2,
+  // (the mountain's chalets and refuges, its cable car's stations and pylons)
+  chalet: [11, 9],
+  cablestation: [14, 16],
+  cablepylon: 4,
+  // (Patinoire Glacier's igloo and snowmen)
+  igloo: 15,
+  snowman: 4.6,
+  // (the gardens' hedges; their props' posts and trunks)
+  hedge: [8, 1.8],
+  gardenprop: 1.5,
+  // (the mountain roads' walls; the avalanche galleries' back wall and downhill side,
+  // the road between them)
+  parapet: [1.5, 10],
+  gallery: [1.6, 12, 22.2],
+  // (the crystal waste's clusters on their rock; the petrified trunks along x, a
+  // standing stump and its fallen pieces within the same footprint)
+  crystal: 7,
+  petrified: [13, 4],
+  // (the city's street furniture: its benches, bins, hydrants and planters; the
+  // traffic lights' posts; the bus shelters and kiosks)
+  streetprop: 2.5,
+  trafficlight: 0.6,
+  busstop: [8, 3],
+  // (the indoor races' buildings at their sites: the factory, the lab and its tanks,
+  // the launch base's control building and its rocket's pad, the palace)
+  factory: [48, 30],
+  toxiclab: [46, 26],
+  launchbase: [18, 20, 26],
+  galapalace: [50, 26],
+  // (Dojo Sakura's buildings and small pieces: their variants' own, SOLID_VARIANTS;
+  // the biggest here)
+  dojohall: [107, 38],
+  dojowall: [12, 2.2],
+  // (the swamp's trees: their trunk, the arched roots around it let the kart brush by)
+  swamptree: 3,
+  // (Lava Works' forges (their walls and furnace, not the stone slab round them),
+  // crucibles and wagons (their tub; the rails alone stop nothing, SOLID_VARIANTS))
+  forge: [32, 22],
+  crucible: 10,
+  minecart: [4.2, 5],
+  // (Route des illusions' garden: its impossible shapes and polished stones, their
+  // variants' own, SOLID_VARIANTS; the floating rocks stop nothing)
+  impossible: [15, 15],
+  monolith: [6.5, 3],
+  // (Dédale Ninja's watchtowers on their stilts and ladder; its small pieces: their
+  // variants' own, SOLID_VARIANTS, the biggest here)
+  watchtower: [7, 8],
+  ninjaprop: [15.5, 33],
+  // (the woods' variety: its trunks, stumps and fallen trunks, their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  woodland: [14, 3],
+  // (the countryside's water mills: their house, their race and wheel in front)
+  watermill: WATERMILL_WALLS,
+  // (the ruined castle: its pieces' own, SOLID_VARIANTS, its curtain wall here)
+  castle: CASTLE_WALLS,
+  // (Forêt Potage's soup kitchen: its pieces' own, SOLID_VARIANTS, the great pot on
+  // its hearth here)
+  soupprop: 23,
+  // (Valhalla's great hall and its longship, its small pieces: their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  longhall: [17, 37],
+  nordprop: [1.8, 1.8, 11],
+  // (Frost Peak's observatory and weather mast, its small pieces: their variants'
+  // own, SOLID_VARIANTS, the biggest here)
+  frostpeak: [17, 17],
+  frostprop: [0.6, 0.6, 12],
+  // (Neon Harbour's crane, ship and warehouse, its small pieces: their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  portcrane: [10.5, 50],
+  portprop: [3.4, 9.4],
+  // (Circuit Tina's grandstand, timing tower, pit building and start gantry, its small
+  // pieces: their variants' own, SOLID_VARIANTS, the biggest here)
+  tinastand: [38, 13],
+  tinaprop: [7.2, 0.8],
+  // (Toit Néon's tower and its lower blocks, its small pieces: their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  rooftower: [25, 22],
+  roofprop: [6.5, 2.6],
+  // (Station orbitale's launch pad, control centre, tanks, bunker and beacons: their
+  // variants' own, SOLID_VARIANTS, the biggest here; its dish antennas' base)
+  orbitpad: [30, 30],
+  orbitdish: 6,
+  // (Visite Urbaine's clock tower, fountain, bandstand, tour bus, its small pieces:
+  // their variants' own, SOLID_VARIANTS, the biggest here)
+  tourplace: [16, 4.6],
+  tourprop: [3.4, 0.8],
+  // (the crossroads' signposts: their post's own, SOLID_VARIANTS; none here, their
+  // arrows (any other variant) stop nothing)
 };
+/**
+ * The props drawn in variants (a bit of their hue each) whose variants stop the kart
+ * differently: by type, the variant's own solid (as SOLID_PROPS), by its hue
+ */
+export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
+  // (Dojo Sakura's dojo hall, side hall, gate (its middle open), bell pavilion,
+  // pagoda, torii (its two feet))
+  dojohall: {
+    1: [107, 38],
+    2: [77, 30],
+    4: [16, 24, 32],
+    8: [24, 24],
+    16: [20, 20],
+    32: [2.7, 2.7, 26],
+  },
+  // (its wall's sections, stone lanterns, bamboo fences' sections)
+  dojowall: { 1: [12, 2.2], 2: 3.4, 4: [8, 1] },
+  // (the garden's endless stair, arch to nowhere (its two legs), cube on its corner;
+  // its monolith, standing mirror, moon lantern)
+  impossible: { 1: [15, 15], 2: [3.25, 3.25, 14], 4: 7 },
+  monolith: { 1: [6.5, 3], 2: 2.2, 4: 1 },
+  // (Lava Works' rails alone, without their wagon)
+  minecart: { 1: 0 },
+  // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge: its
+  // rails, the kart rolls on its deck between them)
+  ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [0.6, 24, 14] },
+  // (the woods' birch clump, autumn tree, dead tree, fallen trunk along x, stump)
+  woodland: { 1: 3, 2: 3, 4: 2.6, 8: [14, 3], 16: 3.2 },
+  // (the ruined castle's curtain wall (its breach open into the courtyard), its keep
+  // with its buttresses, its fallen blocks)
+  castle: { 1: CASTLE_WALLS, 2: [13, 13], 4: 5 },
+  // (Forêt Potage's great soup pot on its hearth, giant carrot (its mound), broccoli
+  // tree (its stalk), heap of chopped vegetables)
+  soupprop: { 1: 23, 2: 5, 4: 4, 8: 5 },
+  // (Valhalla's great hall, its longship on its rollers and props; its runestones,
+  // braziers, shield racks, palisade's sections, the gate's two posts (the kart drives
+  // between them), spectral trees' trunks)
+  longhall: { 1: [17, 37], 2: [10, 34] },
+  nordprop: {
+    1: 3,
+    2: 2.4,
+    4: [7, 1.6],
+    8: [12, 1.8],
+    16: [1.8, 1.8, 11],
+    32: 2,
+  },
+  // (Frost Peak's observatory, its weather mast; its snowdrifts and snow poles (the
+  // kart drives over and through them), lanterns' posts, pennant lines' two poles,
+  // instrument shelters)
+  frostpeak: { 1: [17, 17], 2: 3.8 },
+  frostprop: { 1: 0, 2: 0, 4: 0.6, 8: [0.6, 0.6, 12], 16: [2.6, 2.1] },
+  // (Neon Harbour's gantry crane (its four legs on their bogies, the kart drives
+  // between them), its container ship, its warehouse; its stacks of containers,
+  // bollards, floodlights, nets' racks, buoys, tugs; its quay's sections flat, the kart
+  // drives on them)
+  portcrane: { 1: PORT_CRANE_LEGS, 2: [10.5, 50], 4: [21, 14] },
+  portprop: {
+    1: [6.2, 5.2],
+    2: [6.2, 7.8],
+    4: [6.2, 5.2],
+    8: 1.4,
+    16: 1.2,
+    32: [5.5, 1],
+    64: 1.8,
+    128: 1.8,
+    256: [3.4, 9.4],
+    512: 0,
+  },
+  // (Circuit Tina's grandstand, timing tower, pit building, start gantry (its two
+  // legs, the kart drives between them); its track's sections flat (the kart drives on
+  // them), walls of tyres, flags' poles, floodlight masts, billboards, podium)
+  tinastand: { 1: [38, 13], 2: [4.7, 4.7], 4: [30, 9], 8: TINA_GANTRY_LEGS },
+  tinaprop: {
+    1: 0,
+    2: [6.3, 2.1],
+    4: 0.4,
+    8: 1.2,
+    16: [7.2, 0.8],
+    32: [6.9, 2.6],
+  },
+  // (Toit Néon's tower (its fire escape within), its lower blocks (their fire escape
+  // and sign within); its neon signs, parked cars, barriers, AC units, lamp posts)
+  rooftower: { 1: [25, 22], 2: [24.5, 16] },
+  roofprop: {
+    1: [6.5, 0.8],
+    2: [5.6, 2.6],
+    4: [5.6, 2.6],
+    8: [6, 1],
+    16: [4, 3],
+    32: 0.6,
+  },
+  // (Station orbitale's launch pad, control centre, tanks, bunker; its beacons' masts;
+  // its pad's fence sections)
+  orbitpad: {
+    1: [30, 30],
+    2: [26, 14],
+    4: [16, 9],
+    8: [11, 8],
+    16: 0.6,
+    32: [8.4, 0.4],
+  },
+  // (Visite Urbaine's clock tower, fountain (its basin), bandstand, tour bus; its
+  // squares' paving flat, the kart drives on it; its information boards, café tables
+  // (their table: the chairs and the parasol let the kart brush by), strings of
+  // lights' two posts)
+  tourplace: { 1: [8, 8], 2: 10, 4: 9.5, 8: [16, 4.6], 16: 0 },
+  tourprop: { 1: [3.4, 0.8], 2: 1.5, 4: 1.5, 8: [0.6, 0.6, 10] },
+  // (the crossroads' signposts' post; their arrows (every other variant: the site's
+  // index added to it) stop nothing)
+  signpost: { 1: 1.2 },
+};
+/**
+ * The props drawn flat on the ground, the kart driving on them (a track's section, a
+ * quay's, a courtyard's paving, a slab): their floor (as SOLID_PROPS, model units), by
+ * type and variant (its hue; 0: every variant). No grass grows on it (hub-grass.ts):
+ * its blades would come up through the deck.
+ */
+export const FLOOR_PROPS: Record<string, Record<number, SolidShape>> = {
+  // (Circuit Tina's track's sections, 24 x 34 along x, their kerbs included)
+  tinaprop: { 1: [12, 17] },
+  // (Neon Harbour's quay's sections, 24 long along x, their apron from y -8 to 4)
+  portprop: { 512: [[0, -2, 12, 6]] },
+  // (the caravanserai's courtyard and its gate's passage out to the front)
+  caravanserai: {
+    0: [
+      [0, 0, 20, 20],
+      [0, 26, 6, 6],
+    ],
+  },
+  // (the ruined castle's courtyard, inside its curtain wall)
+  castle: { 1: [38, 38] },
+  // (Lava Works' forges' stone slab round their walls)
+  forge: { 0: [34, 23] },
+  // (Visite Urbaine's squares' paving)
+  tourplace: { 16: [29.5, 29.5] },
+};
+/** The floors reach this much further than drawn (map px): the blades lean out */
+export const FLOOR_MARGIN = 4;
+
+/** A prop's floor (FLOOR_PROPS) for its type and variant: 0 (none) if it has none */
+export function floorShape(
+  floors: Record<number, SolidShape> | undefined,
+  hue = 0
+): SolidShape {
+  return floors?.[hue] ?? floors?.[0] ?? 0;
+}
+
+/**
+ * A prop's floor as the buckets' entries (as solidEntries, map px), grown by `margin`
+ * map px on every side: the mask no grass grows in
+ */
+export function floorEntries(
+  shape: SolidShape,
+  prop: Pick<IslandProp, "x" | "y" | "scale" | "rotation">,
+  margin = FLOOR_MARGIN
+): number[][] {
+  return solidEntries(shape, prop).map((entry) => {
+    const grown = [...entry];
+    grown[2] += margin;
+    if (grown[3] !== 0) {
+      grown[3] += margin;
+    }
+    return grown;
+  });
+}
+
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
 /** The solid props of a region, in buckets of this size (map px) */
@@ -154,17 +640,72 @@ const BUCKET = 64;
  * depth and the rotation's cos and sin (a footprint) */
 const SOLID_STRIDE = 6;
 
+/** The farthest a shape reaches from its prop's centre (model units) */
+function solidRadius(shape: SolidShape): number {
+  if (typeof shape === "number") {
+    return shape;
+  }
+  if (isBoxes(shape)) {
+    return Math.max(
+      0,
+      ...shape.map(([x, y, hx, hy]) =>
+        Math.hypot(Math.abs(x) + hx, Math.abs(y) + hy)
+      )
+    );
+  }
+  return Math.hypot(shape[0] + (shape[2] ?? 0), shape[1]);
+}
+
+function isBoxes(shape: SolidShape): shape is readonly SolidBox[] {
+  return typeof shape !== "number" && Array.isArray(shape[0]);
+}
+
+/**
+ * A prop's solid as the buckets' entries (SOLID_STRIDE numbers each, map px): a
+ * circle, or footprints turned with the prop, the model's units drawn at its scale
+ */
+export function solidEntries(
+  shape: SolidShape,
+  prop: Pick<IslandProp, "x" | "y" | "scale" | "rotation">
+): number[][] {
+  const k = prop.scale;
+  if (typeof shape === "number") {
+    return shape > 0 ? [[prop.x, prop.y, shape * k, 0, 0, 0]] : [];
+  }
+  const cos = Math.cos(prop.rotation);
+  const sin = Math.sin(prop.rotation);
+  // (a point of the model: its x along map (cos, -sin), its y along map (-sin, -cos),
+  // the map's y down)
+  const box = (bx: number, by: number, hx: number, hy: number) => [
+    prop.x + (bx * cos - by * sin) * k,
+    prop.y - (bx * sin + by * cos) * k,
+    hx * k,
+    hy * k,
+    cos,
+    sin,
+  ];
+  if (isBoxes(shape)) {
+    return shape.map(([bx, by, hx, hy]) => box(bx, by, hx, hy));
+  }
+  const [hx, hy, gap = 0] = shape as readonly number[];
+  // (a pair of footprints: at plus and minus the gap along the model's x)
+  return (gap > 0 ? [1, -1] : [0]).map((side) => box(side * gap, 0, hx, hy));
+}
+
 export class IslandRegion {
   /**
    * Solid props by bucket (every bucket each one covers, the island's bucket keys:
    * the buckets past the region's sides too), SOLID_STRIDE numbers each
    */
   readonly solids = new Map<number, number[]>();
+  /** The flat props' floors (FLOOR_PROPS) by bucket, as the solids */
+  readonly floors = new Map<number, number[]>();
   props: IslandProp[] = [];
 
   constructor(
     readonly heights: Int16Array,
-    readonly attrs: Uint8Array,
+    /** The points' words (biome and flags, see ATTR_BIOME) */
+    readonly attrs: Uint16Array,
     /** The smooth shore (0 on the waterline, > 0 in the water), if exported */
     readonly shore: Int8Array | null = null
   ) {}
@@ -186,9 +727,14 @@ export class Island implements TerrainProvider {
   private readonly facetS = [0, 0, 0];
   private readonly facet = { z: 0, wet: false };
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
-  private readonly solidShape: (number | readonly [number, number])[];
+  private readonly solidShape: SolidShape[];
+  /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
+  private readonly solidVariants: (Record<number, SolidShape> | undefined)[];
   /** The biggest solid's reach (px): the regions this close to a point are checked */
   private readonly solidReach: number;
+  /** The types' floors (FLOOR_PROPS), the biggest one's reach (px) */
+  private readonly floorTypes: (Record<number, SolidShape> | undefined)[];
+  private readonly floorReach: number;
 
   private constructor(
     readonly info: IslandInfo,
@@ -198,13 +744,21 @@ export class Island implements TerrainProvider {
     this.width = (info.cols - 1) * info.cell;
     this.height = (info.rows - 1) * info.cell;
     this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
+    this.solidVariants = info.propTypes.map((type) => SOLID_VARIANTS[type]);
     this.solidReach =
-      Math.max(
-        ...this.solidShape.map((shape) =>
-          typeof shape === "number" ? shape : Math.hypot(shape[0], shape[1])
+      Math.max(...this.solidShape.map((shape) => solidRadius(shape))) *
+      HUB_PROP_SCALE *
+      2;
+    this.floorTypes = info.propTypes.map((type) => FLOOR_PROPS[type]);
+    this.floorReach =
+      (Math.max(
+        0,
+        ...this.floorTypes.flatMap((floors) =>
+          Object.values(floors ?? {}).map((shape) => solidRadius(shape))
         )
       ) *
-      HUB_PROP_SCALE *
+        HUB_PROP_SCALE +
+        FLOOR_MARGIN) *
       2;
   }
 
@@ -264,12 +818,11 @@ export class Island implements TerrainProvider {
         .then((r) => (r.ok ? r.json() : []))
         .catch(() => []),
     ]);
-    const count = this.side * this.side;
-    // (copied: the Int16 view must start on an even byte)
-    const heights = new Int16Array(bin.slice(0, count * 2));
-    const attrs = new Uint8Array(bin, count * 2, count);
-    const shore =
-      bin.byteLength >= count * 4 ? new Int8Array(bin, count * 3, count) : null;
+    const { heights, attrs, shore } = decodeRegion(
+      bin,
+      this.side,
+      this.info.format
+    );
     const region = new IslandRegion(heights, attrs, shore);
     region.props = (props as number[][]).map(
       ([type, x, y, scale, rot, hue]) => ({
@@ -283,51 +836,56 @@ export class Island implements TerrainProvider {
     );
     for (const prop of region.props) {
       this.addSolid(region, prop);
+      this.addFloor(region, prop);
     }
     return region;
   }
 
   /** A prop's solid in every bucket it covers */
   private addSolid(region: IslandRegion, prop: IslandProp) {
-    const shape = this.solidShape[prop.type];
-    // (the model's units drawn at prop.scale)
-    const k = prop.scale;
-    let entry: number[];
-    let reach: number;
-    if (typeof shape === "number") {
-      if (shape <= 0) {
-        return;
-      }
-      reach = shape * k;
-      entry = [prop.x, prop.y, reach, 0, 0, 0];
-    } else {
-      const hx = shape[0] * k;
-      const hy = shape[1] * k;
-      reach = Math.hypot(hx, hy);
-      entry = [
-        prop.x,
-        prop.y,
-        hx,
-        hy,
-        Math.cos(prop.rotation),
-        Math.sin(prop.rotation),
-      ];
+    const shape =
+      this.solidVariants[prop.type]?.[prop.hue ?? 0] ??
+      this.solidShape[prop.type];
+    for (const entry of solidEntries(shape, prop)) {
+      const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
+      this.addEntry(region.solids, entry, reach);
     }
+  }
+
+  /** A flat prop's floor (FLOOR_PROPS) in every bucket it covers, once at loading */
+  private addFloor(region: IslandRegion, prop: IslandProp) {
+    const floors = this.floorTypes[prop.type];
+    if (!floors) {
+      return;
+    }
+    for (const entry of floorEntries(floorShape(floors, prop.hue), prop)) {
+      const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
+      this.addEntry(region.floors, entry, reach);
+    }
+  }
+
+  /** A solid's numbers (SOLID_STRIDE) in every bucket within `reach` of its centre */
+  private addEntry(
+    buckets: Map<number, number[]>,
+    entry: number[],
+    reach: number
+  ) {
+    const [x, y] = entry;
     for (
-      let by = Math.floor((prop.y - reach) / BUCKET);
-      by <= Math.floor((prop.y + reach) / BUCKET);
+      let by = Math.floor((y - reach) / BUCKET);
+      by <= Math.floor((y + reach) / BUCKET);
       by++
     ) {
       for (
-        let bx = Math.floor((prop.x - reach) / BUCKET);
-        bx <= Math.floor((prop.x + reach) / BUCKET);
+        let bx = Math.floor((x - reach) / BUCKET);
+        bx <= Math.floor((x + reach) / BUCKET);
         bx++
       ) {
         const key = by * 4096 + bx;
-        let list = region.solids.get(key);
+        let list = buckets.get(key);
         if (!list) {
           list = [];
-          region.solids.set(key, list);
+          buckets.set(key, list);
         }
         list.push(...entry);
       }
@@ -391,7 +949,7 @@ export class Island implements TerrainProvider {
     return region ? region.heights[index] * this.info.heightUnit : 0;
   }
 
-  /** A point's attribute byte (sea where its region isn't loaded) */
+  /** A point's word (biome and flags; sea where its region isn't loaded) */
   pointAttr(i: number, j: number): number {
     const [region, index] = this.locate(i, j);
     return region ? region.attrs[index] : ATTR_WATER;
@@ -458,9 +1016,9 @@ export class Island implements TerrainProvider {
     z[0] = this.pointHeight(i, j);
     z[1] = this.pointHeight(ia, ja);
     z[2] = this.pointHeight(ib, jb);
-    w[0] = (this.pointAttr(i, j) & ATTR_WATER) !== 0;
-    w[1] = (this.pointAttr(ia, ja) & ATTR_WATER) !== 0;
-    w[2] = (this.pointAttr(ib, jb) & ATTR_WATER) !== 0;
+    w[0] = Island.wet(this.pointAttr(i, j));
+    w[1] = Island.wet(this.pointAttr(ia, ja));
+    w[2] = Island.wet(this.pointAttr(ib, jb));
     const s = this.facetS;
     s[0] = this.pointShore(i, j);
     s[1] = this.pointShore(ia, ja);
@@ -469,7 +1027,7 @@ export class Island implements TerrainProvider {
     return this.facet;
   }
 
-  /** The nearest point's attribute byte */
+  /** The nearest point's word (biome and flags, see ATTR_BIOME) */
   attrAt(x: number, y: number): number {
     const cell = this.info.cell;
     return this.pointAttr(Math.round(x / cell), Math.round(y / cell));
@@ -493,7 +1051,8 @@ export class Island implements TerrainProvider {
       return 0;
     }
     if (attr & ATTR_BRIDGE) {
-      return this.info.roadGround;
+      // (a bridge's parapets stop the kart)
+      return isDeck(attr) && this.solidAt(x, y) ? 0 : this.info.roadGround;
     }
     if (this.solidAt(x, y)) {
       return 0;
@@ -518,8 +1077,24 @@ export class Island implements TerrainProvider {
 
   /** A tree trunk, a rock... there */
   solidAt(x: number, y: number): boolean {
+    return this.inBuckets("solids", this.solidReach, x, y);
+  }
+
+  /** A flat prop's floor there (a track's section, a quay, a courtyard: FLOOR_PROPS) */
+  floorAt(x: number, y: number): boolean {
+    return (
+      this.floorReach > 0 && this.inBuckets("floors", this.floorReach, x, y)
+    );
+  }
+
+  /** Is (x, y) inside one of the regions' solids or floors, `reach` the biggest's */
+  private inBuckets(
+    kind: "solids" | "floors",
+    reach: number,
+    x: number,
+    y: number
+  ): boolean {
     const size = this.info.region * this.info.cell;
-    const reach = this.solidReach;
     const key = this.bucket(x, y);
     // (the regions within the biggest solid's reach: a building may stand across a side)
     const rx0 = Math.max(0, Math.floor((x - reach) / size));
@@ -534,13 +1109,18 @@ export class Island implements TerrainProvider {
     );
     for (let ry = ry0; ry <= ry1; ry++) {
       for (let rx = rx0; rx <= rx1; rx++) {
-        const list = this.regions.get(this.key(rx, ry))?.solids.get(key);
+        const list = this.regions.get(this.key(rx, ry))?.[kind].get(key);
         if (list && Island.insideSolid(list, x, y)) {
           return true;
         }
       }
     }
     return false;
+  }
+
+  /** Water the kart falls in (not the water under a bridge's deck) */
+  static wet(attr: number): boolean {
+    return (attr & ATTR_WATER) !== 0 && !isDeck(attr);
   }
 
   /** Is (x, y) (map px) inside one of the solids of a bucket */

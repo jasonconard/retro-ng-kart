@@ -127,29 +127,35 @@
   bottom: 16px;
 }
 
+// The nearby site's name: one slim line just under the HUD's row, high in the sky, so
+// the site's landmarks (Valhalla's hall, the harbour's cranes) stay in view under it
 .site {
   position: absolute;
   z-index: 20;
-  top: 18%;
+  top: 64px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  padding: 10px 26px;
-  border: 2px solid rgba(255, 79, 160, 0.8);
-  border-radius: 14px;
-  background: rgba(10, 6, 20, 0.55);
+  gap: 4px 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 5px 10px 5px 18px;
+  border: 2px solid rgba(255, 79, 160, 0.7);
+  border-radius: 999px;
+  background: rgba(10, 6, 20, 0.42);
   color: white;
+  text-shadow: 0 2px 0 rgba(10, 6, 20, 0.6);
   pointer-events: none;
 
   b {
-    font-size: 26px;
+    font-size: 18px;
   }
 
   .go {
-    margin-top: 8px;
-    padding: 6px 16px;
+    padding: 5px 14px;
     border: 0;
     border-radius: 999px;
     background: #ff4fa0;
@@ -165,6 +171,37 @@
 @keyframes pulse {
   50% {
     transform: scale(1.06);
+  }
+}
+
+// A teleport pad's flash: a glow rising from the middle, then all white
+.teleport {
+  position: absolute;
+  z-index: 25;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 65%,
+    #ffffff 0%,
+    #9affe4 35%,
+    rgba(92, 255, 210, 0) 70%
+  );
+  animation: teleport-flash 650ms ease-in forwards;
+}
+
+@keyframes teleport-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 0.9;
+    transform: scale(1.4);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(3);
+    background-color: #ffffff;
   }
 }
 

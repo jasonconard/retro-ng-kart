@@ -21,6 +21,21 @@ export const HUB_WIND = {
 };
 
 /**
+ * The hub's own clock (s, wrapped every TIME_WRAP s), for the animations that do not
+ * follow the wind (the traffic lights' cycle): advanced by the hub's service each frame
+ */
+export const HUB_TIME = {
+  uHubTime: { value: 0 },
+};
+/** HUB_TIME wraps after this long (s: a multiple of the animations' periods) */
+const TIME_WRAP = 3600;
+
+/** Advances HUB_TIME (s) */
+export function advanceHubTime(dt: number) {
+  HUB_TIME.uHubTime.value = (HUB_TIME.uHubTime.value + dt) % TIME_WRAP;
+}
+
+/**
  * GLSL helpers (declare the uniforms too): paste before main() in a vertex shader.
  *
  * - hubWindOffset(world, flex, amount): the displacement (world xy) of a vertex at

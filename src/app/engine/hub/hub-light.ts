@@ -10,6 +10,7 @@ import {
   Vector3,
   WebGLProgramParametersWithUniforms,
 } from "three";
+import type { IslandGlow } from "./island";
 import { SkyState } from "./time-of-day";
 
 /**
@@ -17,24 +18,84 @@ import { SkyState } from "./time-of-day";
  * facet is lit by the sun and the moon of the hour (its normal from the screen-space
  * derivatives of its position: the low-poly look, no normals stored), plus the ambient
  * light. The colors stored are the facets' own (albedo). A vertex whose red is above
- * 1.5 glows (red - 2: lamps, lava): never darkened, brighter at night.
+ * 1.5 glows (red - 2: lamps, lava): never darkened, brighter at night. A vertex whose
+ * red is above LAMP - 0.5 is a window lit at night (`LAMP + 2 × id + red`, its day
+ * color kept): its day color by day; at dusk each window (its id, its prop's foot)
+ * lights up at its own moment in a warm glow, or stays dark (decoded per vertex in the
+ * vertex shader: no cost per pixel).
  *
- * The weather's ground, per biome (the `hubBiome` vertex / instance attribute; none:
- * biome 0): wet facets are darker; a cover (snow, sand, ash, frost) lies on the facets
- * looking up, in patches growing with it (a threshold per facet).
+ * The weather's ground, per biome (the `hubBiome` vertex / instance attribute: the
+ * island's biome index; NO_BIOME: none): wet facets are darker; a cover (snow, sand,
+ * ash, frost) lies on the facets looking up, in patches growing with it (a threshold
+ * per facet).
  *
  * Hooks for the `extra.patch` of a material (replace the comment with code):
  * - vertex `// HUB_VERTEX`: after the world position (vHubWorld; `transformed` already
  *   projected: move gl_Position too if a vertex is displaced);
  * - fragment `// HUB_ALBEDO`: the albedo (diffuseColor.rgb, the glow decoded, before the
- *   weather's ground and the light), vHubWorld, vHubFacet, vHubBiome readable.
+ *   weather's ground and the light), vHubWorld, vHubFacet, vHubBiome readable;
+ *   `hubBiomeAt` (the biome whose weather the fragment gets) writable.
  */
 
 /** Added to the red of a glowing vertex (decoded by the shader) */
 export const GLOW = 2;
-/** The ground's biome slots in the shader; the last one: no weather (water, lava) */
-export const HUB_BIOMES = 16;
-export const NO_BIOME = HUB_BIOMES - 1;
+/**
+ * Added to the red of a window lit at night, with 2 × its id (0..LAMP_IDS - 1: the
+ * windows of a prop lighting up apart; decoded by the vertex shader)
+ */
+export const LAMP = 4;
+/** The window ids told apart */
+export const LAMP_IDS = 16;
+
+/**
+ * GLSL (vertex, after `color_vertex`): a window lit at night decoded. About a third of
+ * them stay dark all night; the others light up one by one as the night falls (uNight
+ * 0.05 to 0.75: ~18:45 to 19:30, out again at dawn), each its own warm shade, glowing
+ */
+const LAMP_VERTEX = /* glsl */ `
+  #ifdef USE_COLOR
+  if (color.r > ${(LAMP - 0.5).toFixed(1)}) {
+    float hubLampId = floor((color.r - ${LAMP.toFixed(1)}) * 0.5);
+    vec3 hubDay = vec3(color.r - ${LAMP.toFixed(1)} - 2.0 * hubLampId, color.g, color.b);
+    #ifdef USE_INSTANCING
+      vec4 hubLampFoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    #else
+      vec4 hubLampFoot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    #endif
+    vec3 hubLampP = fract(vec3(floor(hubLampFoot.xy * 0.25), hubLampId * 7.31) * 0.1031);
+    hubLampP += dot(hubLampP, hubLampP.yzx + 33.33);
+    float hubLampSeed = fract((hubLampP.x + hubLampP.y) * hubLampP.z);
+    float hubLampOn = step(hubLampSeed, 0.66) * step(0.05 + hubLampSeed * 1.05, uNight);
+    vec3 hubWarm = mix(
+      vec3(1.0, 0.6, 0.24),
+      vec3(1.0, 0.8, 0.46),
+      fract(hubLampSeed * 9.7)
+    );
+    vColor.rgb = hubLampOn > 0.5 ? hubWarm + vec3(${GLOW.toFixed(1)}, 0.0, 0.0) : hubDay;
+  }
+  #endif`;
+/**
+ * The ground's biome slots in the shaders: the island's biomes, then one without
+ * weather (water, lava: NO_BIOME and beyond fall in it). Sized to the island
+ * (setHubBiomeCount, before the materials compile): every slot costs a uniform vector
+ * per array, and the phones have few (keep the island under ~30 biomes)
+ */
+let biomeSlots = 16;
+
+/** The biome slots in the shaders now (the island's biomes + 1) */
+export function hubBiomeSlots(): number {
+  return biomeSlots;
+}
+
+/** The shader's slot of a biome index (a GLSL float expression; NO_BIOME: the last) */
+export function hubBiomeSlotGlsl(biome: string): string {
+  return `int(min(${biome}, ${(biomeSlots - 1).toFixed(1)}) + 0.5)`;
+}
+
+/** GLSL: 1.0 for a biome with weather (not NO_BIOME, not the last slot), else 0.0 */
+export function hubHasBiomeGlsl(biome: string): string {
+  return `step(${biome}, ${(biomeSlots - 1.5).toFixed(1)})`;
+}
 
 export const HUB_LIGHT = {
   uSunDir: { value: new Vector3(0, -0.5, 0.8).normalize() },
@@ -46,58 +107,113 @@ export const HUB_LIGHT = {
   uNight: { value: 0 },
   /** Per biome: the cover's color (rgb) and amount (a), the wetness */
   uHubCover: {
-    value: Array.from({ length: HUB_BIOMES }, () => new Vector4(1, 1, 1, 0)),
+    value: Array.from({ length: biomeSlots }, () => new Vector4(1, 1, 1, 0)),
   },
-  uHubWet: { value: new Float32Array(HUB_BIOMES) },
+  uHubWet: { value: new Float32Array(biomeSlots) },
 };
+
+/** Sizes the biome slots to the island's biomes (the same count: kept) */
+export function setHubBiomeCount(count: number) {
+  const slots = count + 1;
+  if (slots === biomeSlots) {
+    return;
+  }
+  biomeSlots = slots;
+  HUB_LIGHT.uHubCover.value = Array.from(
+    { length: slots },
+    () => new Vector4(1, 1, 1, 0)
+  );
+  HUB_LIGHT.uHubWet.value = new Float32Array(slots);
+}
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
 
 /**
- * The light the glowing mushrooms cast around them (tools/hub/island1_map.py: their
- * colors splashed on a map, a pixel per cell): added to every facet's light, soft by
- * day, strong at night (the forest seen by its own light)
+ * The light the glowing mushrooms, the crystals, the swamp's glowing reeds, Forêt
+ * Potage's fire, Circuit Tina's floodlights, Toit Néon's neon, Valhalla's braziers,
+ * Visite Urbaine's strings of lights, Neon Harbour's masts and Frost Peak's lanterns
+ * cast around them (tools/hub/island1_map.py glow_atlas: their colors splashed on the
+ * map, a pixel per cell, cut in tiles, the lit ones side by side in one image):
+ * added to every facet's light, soft by day, strong at night (the forest seen by its
+ * own light). A point reads its tile's slot in the index (a texel per tile: the
+ * slot's column and row in the image; slot 0 black), then its light there: two reads
+ * per fragment, whatever the number of lights
  */
 export const HUB_GLOW = {
   uGlowMap: { value: NO_GLOW as Texture },
-  /** Its top-left corner, its size (map px) */
-  uGlowRect: { value: new Vector4(0, 0, 1, 1) },
+  uGlowIndex: { value: NO_GLOW as Texture },
+  /** The tiles: their size (map px), the grid's columns and rows (none: one black tile) */
+  uGlowGrid: { value: new Vector3(1e9, 1, 1) },
+  /** The image: a tile's side in it (px, its border included), its border (px), its
+   * width and height (px) */
+  uGlowAtlas: { value: new Vector4(1, 0, 1, 1) },
 };
 
-/** The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)` */
+/**
+ * The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)`: the point's
+ * tile looked up in the index, its light read in the image (no light off the grid)
+ */
 export const HUB_GLOW_GLSL = /* glsl */ `
 uniform sampler2D uGlowMap;
-uniform vec4 uGlowRect;
+uniform sampler2D uGlowIndex;
+uniform vec3 uGlowGrid;
+uniform vec4 uGlowAtlas;
 vec3 hubGlowAt(vec3 world, float night) {
-  vec2 uv = (vec2(world.x, -world.y) - uGlowRect.xy) / uGlowRect.zw;
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
-  return texture2D(uGlowMap, uv).rgb * (0.2 + 0.95 * night);
+  vec2 g = vec2(world.x, -world.y) / uGlowGrid.x;
+  vec2 tile = floor(g);
+  vec2 slot = floor(texture2D(uGlowIndex, (tile + 0.5) / uGlowGrid.yz).rg * 255.0
+    + 0.5);
+  float inside = step(0.0, min(tile.x, tile.y))
+    * step(tile.x, uGlowGrid.y - 1.0) * step(tile.y, uGlowGrid.z - 1.0);
+  vec2 px = slot * uGlowAtlas.x + uGlowAtlas.y + (g - tile) * (uGlowAtlas.x
+    - 2.0 * uGlowAtlas.y);
+  return texture2D(uGlowMap, px / uGlowAtlas.zw).rgb * (inside * (0.2 + 0.95 * night));
 }`;
 
-/** The island's glow map (its image, its corner and size in map px) */
-export function setHubGlow(
-  base: string,
-  glow?: { image: string; x: number; y: number; width: number; height: number }
-) {
+/** The island's glow map (its image, its tiles' index) */
+export function setHubGlow(base: string, glow?: IslandGlow) {
   disposeHubGlow();
-  if (!glow) {
+  const tiles = glow?.tiles;
+  if (!glow || !tiles) {
+    HUB_GLOW.uGlowGrid.value.set(1e9, 1, 1);
     return;
   }
-  HUB_GLOW.uGlowRect.value.set(glow.x, glow.y, glow.width, glow.height);
+  // (a texel per tile: its slot's column and row in the image)
+  const index = new Uint8Array(tiles.columns * tiles.rows * 4);
+  tiles.index.forEach((slot, k) => {
+    index[k * 4] = slot % tiles.across;
+    index[k * 4 + 1] = Math.floor(slot / tiles.across);
+  });
+  const lookup = new DataTexture(index, tiles.columns, tiles.rows);
+  lookup.needsUpdate = true;
+  HUB_GLOW.uGlowIndex.value = lookup;
+  HUB_GLOW.uGlowGrid.value.set(tiles.size, tiles.columns, tiles.rows);
   new TextureLoader().load(`${base}${glow.image}`, (texture) => {
+    const side = texture.image.width / tiles.across;
     texture.colorSpace = SRGBColorSpace;
     texture.magFilter = LinearFilter;
+    // (no mipmaps: they would blend the tiles side by side in the image)
+    texture.minFilter = LinearFilter;
+    texture.generateMipmaps = false;
     texture.flipY = false;
     texture.needsUpdate = true;
+    HUB_GLOW.uGlowAtlas.value.set(
+      side,
+      tiles.gutter,
+      texture.image.width,
+      texture.image.height
+    );
     HUB_GLOW.uGlowMap.value = texture;
   });
 }
 
 export function disposeHubGlow() {
-  if (HUB_GLOW.uGlowMap.value !== NO_GLOW) {
-    HUB_GLOW.uGlowMap.value.dispose();
-    HUB_GLOW.uGlowMap.value = NO_GLOW;
+  for (const key of ["uGlowMap", "uGlowIndex"] as const) {
+    if (HUB_GLOW[key].value !== NO_GLOW) {
+      HUB_GLOW[key].value.dispose();
+      HUB_GLOW[key].value = NO_GLOW;
+    }
   }
 }
 
@@ -108,7 +224,7 @@ export function setHubGround(
   cover: number,
   color: Color
 ) {
-  if (biome < NO_BIOME) {
+  if (biome < biomeSlots - 1) {
     HUB_LIGHT.uHubWet.value[biome] = wet;
     HUB_LIGHT.uHubCover.value[biome].set(color.r, color.g, color.b, cover);
   }
@@ -137,8 +253,13 @@ export function litByHub<T extends MeshBasicMaterial>(
     Object.assign(shader.uniforms, HUB_LIGHT, HUB_GLOW);
     shader.vertexShader = shader.vertexShader
       .replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>${LAMP_VERTEX}`
+      )
+      .replace(
         "void main() {",
         `attribute float hubBiome;
+        uniform float uNight;
         varying vec3 vHubWorld;
         flat varying vec3 vHubFacet;
         flat varying float vHubBiome;
@@ -162,8 +283,8 @@ export function litByHub<T extends MeshBasicMaterial>(
         `varying vec3 vHubWorld;
         flat varying vec3 vHubFacet;
         flat varying float vHubBiome;
-        uniform vec4 uHubCover[${HUB_BIOMES}];
-        uniform float uHubWet[${HUB_BIOMES}];
+        uniform vec4 uHubCover[${biomeSlots}];
+        uniform float uHubWet[${biomeSlots}];
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
         uniform vec3 uMoonDir;
@@ -193,9 +314,11 @@ export function litByHub<T extends MeshBasicMaterial>(
         diffuseColor.r -= hubGlow * ${GLOW.toFixed(1)};
         // (the ground's texture as a brightness factor: kept under a cover)
         float hubDetail = 1.0;
+        // (the fragment's biome for the weather: the ground's joins change it)
+        float hubBiomeAt = vHubBiome;
         // HUB_ALBEDO
         vec3 hubNormal = normalize(cross(dFdx(vHubWorld), dFdy(vHubWorld)));
-        int hubB = int(vHubBiome + 0.5);
+        int hubB = ${hubBiomeSlotGlsl("hubBiomeAt")};
         float hubDry = 1.0 - hubGlow;
         diffuseColor.rgb *= 1.0 - 0.32 * uHubWet[hubB] * hubDry;
         vec4 hubCover = uHubCover[hubB];
@@ -217,6 +340,7 @@ export function litByHub<T extends MeshBasicMaterial>(
       );
     extra?.patch(shader);
   };
-  material.customProgramCacheKey = () => `hub-light${extra?.key ?? ""}`;
+  material.customProgramCacheKey = () =>
+    `hub-light${biomeSlots}${extra?.key ?? ""}`;
   return material;
 }

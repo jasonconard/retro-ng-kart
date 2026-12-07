@@ -772,6 +772,25 @@ export const HUB_WEATHERS: Record<string, HubWeather> = {
       nightTemperature: 5,
     }),
   },
+  "marsh-lights": {
+    id: "marsh-lights",
+    name: "Feux du marais",
+    when: "night",
+    // The swamp's night: a low green-blue haze over the water, fireflies everywhere,
+    // the wet ground shining (the wisps and the glowing reeds do the rest)
+    params: weather({
+      sun: 0.9,
+      ambient: 1.02,
+      tint: new Color(0.9, 1, 0.97),
+      fog: 0.35,
+      fogColor: new Color(0.55, 0.72, 0.68),
+      fireflies: 1,
+      wet: 0.5,
+      wind: 0.05,
+      temperature: 18,
+      nightTemperature: 15,
+    }),
+  },
   poison: {
     id: "poison",
     name: "Climat empoisonné",
@@ -1053,13 +1072,52 @@ export const BIOME_WEATHERS: Record<
     ["cloudy", "R"],
     ["earthquake", "R"],
   ],
+  // (the salt flat: clear, mirages and heat haze, starry nights)
+  saltflat: [
+    ["sunny", "C"],
+    ["mirage", "C"],
+    ["starry-night", "C"],
+    ["heatwave", "U"],
+    ["neutral", "U"],
+    ["cloudy", "R"],
+  ],
+  // (the red canyon: clear skies, the wind's sand, rare storms)
+  redcanyon: [
+    ["sunny", "C"],
+    ["sandstorm", "U"],
+    ["neutral", "U"],
+    ["heatwave", "U"],
+    ["starry-night", "U"],
+    ["cloudy", "U"],
+    ["storm", "R"],
+  ],
+  // (the crystal waste: starry nights, glittering dust, rare auroras)
+  crystalwaste: [
+    ["starry-night", "C"],
+    ["stardust", "C"],
+    ["sunny", "U"],
+    ["neutral", "U"],
+    ["crystal-mist", "R"],
+    ["aurora", "R"],
+  ],
+  // (Lava Works' valley of forges: the volcano's ash and smog, heat haze)
+  forgevalley: [
+    ["volcanic", "C"],
+    ["smog", "C"],
+    ["ash", "U"],
+    ["heatwave", "U"],
+    ["neutral", "U"],
+    ["blood-moon", "R"],
+  ],
+  // (the glowing swamp: its mornings misty, its nights full of fireflies)
   swamp: [
+    ["morning-mist", "C"],
+    ["fireflies", "C"],
     ["fog", "C"],
-    ["drizzle", "C"],
+    ["marsh-lights", "U"],
+    ["drizzle", "U"],
     ["rainy", "U"],
     ["spores", "U"],
-    ["morning-mist", "U"],
-    ["fireflies", "U"],
     ["monsoon", "R"],
     ["stalking-fog", "R"],
     ["poison", "R"],

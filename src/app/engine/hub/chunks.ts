@@ -9,8 +9,9 @@ import {
   MeshBasicMaterial,
   Object3D,
 } from "three";
-import { setHubGroundBiomes, withHubGround } from "./hub-ground";
-import { GLOW, NO_BIOME, litByHub } from "./hub-light";
+import { hubMix, setHubGroundBiomes, withHubGround } from "./hub-ground";
+import { GLOW, litByHub } from "./hub-light";
+import { RoadJunctions } from "./hub-junctions";
 import {
   CutAt,
   ShoreVertex,
@@ -25,7 +26,9 @@ import {
   ATTR_ROAD,
   ATTR_WATER,
   Island,
+  NO_BIOME,
   Rgb,
+  isDeck,
 } from "./island";
 
 /**
@@ -50,6 +53,19 @@ const RIBBON_MAX_STEP = 2;
 const ROAD_HALF = 26;
 const ROAD_EDGE = 4;
 const ROAD_LIFT = 1.2;
+/**
+ * A dirt trail's ribbon: its edges' width, a little lower than the roads' (a road
+ * drawn over a trail starting under it), its colour when the island has none
+ */
+const TRAIL_EDGE = 3;
+const TRAIL_LIFT = 0.9;
+const TRAIL_COLOR: Rgb = [150, 112, 74];
+/**
+ * A junction's disc (hub-junctions.ts): this much above the ribbons (px), its rings'
+ * segments
+ */
+const JUNCTION_LIFT = 0.5;
+const JUNCTION_SEGMENTS = 20;
 /** The roads' points every this many map px */
 const ROAD_SAMPLE = 12;
 /** A river's or lake's points: their distance to the shore is searched this far (cells) */
@@ -59,6 +75,14 @@ const SHORE_REACH = 4;
  * its steep cut facets: `hubBank`)
  */
 const BANK_CLIFF = 20;
+/** The water under a bridge's deck: its level searched this far around (cells) */
+const DECK_REACH = 6;
+/**
+ * The joins between two biomes blend over a band this wide on each side (cells): a
+ * vertex's share of each biome counted in a disc of this radius (hub-ground.ts hubMix;
+ * at least a point away at the coarse levels of detail)
+ */
+const MIX_REACH = 3;
 
 type Xyz = [number, number, number];
 
@@ -73,6 +97,8 @@ interface Chunk {
 interface RoadSamples {
   /** Half the ribbon's width (map px) */
   half: number;
+  /** A dirt trail (its own colour, no bridge) */
+  trail: boolean;
   x: Float64Array;
   y: Float64Array;
   dx: Float64Array;
@@ -96,13 +122,25 @@ export class Chunks {
   private vertexPlain: number[] = [];
   /** Each vertex: a low bank by a river or lake (1: no rock) or not (0) */
   private vertexBank: number[] = [];
+  /** Each vertex: its facet's second biome and its share around (hub-ground.ts hubMix) */
+  private vertexMix: number[] = [];
+  /**
+   * The chunk being built: per point, how many of the points around it (MIX_REACH) are
+   * of each natural biome (biomes.length per point)
+   */
+  private mixCounts = new Uint8Array(0);
   private readonly road: Rgb;
+  private readonly trail: Rgb;
   private readonly bridge: Rgb;
   private readonly lava: Rgb;
   private readonly water: Rgb;
   private readonly ice: Rgb;
   private readonly snowBiome: number;
+  /** The city's biome: its streets' decal draws its crossings (no disc there) */
+  private readonly cityBiome: number;
   private readonly roadSamples: RoadSamples[];
+  /** Where the roads meet: their rims left out on each other, a disc at each */
+  private readonly junctions: RoadJunctions;
   private readonly ribbonMaterial = litByHub(
     new MeshBasicMaterial({
       vertexColors: true,
@@ -140,15 +178,22 @@ export class Chunks {
     // (the island's colors as the textures: written as they are)
     this.colors = info.biomes.map((biome) => this.linear(biome.color));
     this.road = this.linear(info.roadColor);
+    this.trail = this.linear(info.trailColor ?? TRAIL_COLOR);
     this.bridge = this.linear(info.bridgeColor);
     this.lava = this.linear(info.lavaColor);
     this.water = this.linear(info.waterColor);
     this.ice = this.linear(info.iceColor);
     this.snowBiome = info.biomes.findIndex((biome) => biome.id === "snow");
+    this.cityBiome = info.biomes.findIndex((biome) => biome.id === "city");
     this.roadSamples = info.roads.map((road, k) =>
-      Chunks.sampleRoad(road, info.roadHalves?.[k] ?? ROAD_HALF)
+      Chunks.sampleRoad(
+        road,
+        info.roadHalves?.[k] ?? ROAD_HALF,
+        info.roadStyles?.[k] === "trail"
+      )
     );
-    setHubGroundBiomes(info.biomes.map((biome) => biome.id));
+    this.junctions = new RoadJunctions(this.roadSamples);
+    setHubGroundBiomes(info.biomes);
   }
 
   private linear(rgb: Rgb): Rgb {
@@ -280,12 +325,12 @@ export class Chunks {
     // The chunk's points (heights in map px, attributes), (span + 1)²
     const side = span + 1;
     const hs = new Float32Array(side * side);
-    const as = new Uint8Array(side * side);
+    const as = new Uint16Array(side * side);
     const len = step * cell;
     // (with a margin: a water point's distance to the shore looks beyond the chunk)
     const reach = Math.max(2, Math.ceil(SHORE_REACH / step));
     const ext = side + 2 * reach;
-    const es = new Uint8Array(ext * ext);
+    const es = new Uint16Array(ext * ext);
     // (the smooth shore: where the shore's facets are cut)
     const ss = new Float32Array(side * side);
     this.shoreGrid = ss;
@@ -302,11 +347,13 @@ export class Chunks {
       }
     }
     const shore = this.shoreDistances(as, es, side, reach, len);
+    this.countBiomes(es, side, reach, step);
     const positions: number[] = [];
     const colors: number[] = [];
     this.vertexBiomes = [];
     this.vertexPlain = [];
     this.vertexBank = [];
+    this.vertexMix = [];
     this.waterPositions = [];
     this.waterShore = [];
     this.paintRoads = step > RIBBON_MAX_STEP;
@@ -369,6 +416,10 @@ export class Chunks {
       "hubBank",
       new Float32BufferAttribute(this.vertexBank, 1)
     );
+    geometry.setAttribute(
+      "hubMix",
+      new Float32BufferAttribute(this.vertexMix, 1)
+    );
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, this.material);
     // (a local origin: float32 vertices stay precise far from the map's corner)
@@ -403,7 +454,8 @@ export class Chunks {
 
   private static sampleRoad(
     road: [number, number][],
-    half: number
+    half: number,
+    trail = false
   ): RoadSamples {
     const xs: number[] = [];
     const ys: number[] = [];
@@ -426,6 +478,7 @@ export class Chunks {
     const n = xs.length;
     const samples: RoadSamples = {
       half,
+      trail,
       x: Float64Array.from(xs),
       y: Float64Array.from(ys),
       dx: new Float64Array(n),
@@ -473,11 +526,18 @@ export class Chunks {
       this.road[1] * 0.55,
       this.road[2] * 0.55,
     ];
-    for (const road of this.roadSamples) {
+    const trailEdge: Rgb = [
+      this.trail[0] * 0.75,
+      this.trail[1] * 0.75,
+      this.trail[2] * 0.75,
+    ];
+    this.roadSamples.forEach((road, r) => {
+      const rim = road.trail ? TRAIL_EDGE : ROAD_EDGE;
+      const lift = road.trail ? TRAIL_LIFT : ROAD_LIFT;
       const offsets = [
         -road.half,
-        -road.half + ROAD_EDGE,
-        road.half - ROAD_EDGE,
+        -road.half + rim,
+        road.half - rim,
         road.half,
       ];
       if (
@@ -486,11 +546,18 @@ export class Chunks {
         road.maxY < y0 - margin ||
         road.minY > y0 + size + margin
       ) {
-        continue;
+        return;
       }
       const n = road.x.length;
       let previous: number[] | null = null;
       let previousBridge = false;
+      // (each point across: on another road, its rim left out)
+      let previousOn: boolean[] = [];
+      // (a trail's points on a road: only the last before it leaves the road kept, the
+      // trail tucked under the road's edge; drawn to the road's centreline, its square
+      // end, laid on the slope across the trail, came out over the road's surface)
+      const under = (k: number) =>
+        road.trail && this.junctions.covered(road.x[k], road.y[k], r);
       for (let k = 0; k < n; k++) {
         const cx = road.x[k];
         const cy = road.y[k];
@@ -498,7 +565,11 @@ export class Chunks {
           inside(cx, cy) ||
           (k > 0 && inside(road.x[k - 1], road.y[k - 1])) ||
           (k < n - 1 && inside(road.x[k + 1], road.y[k + 1]));
-        if (!near) {
+        const tucked = near && under(k);
+        if (
+          !near ||
+          (tucked && (k === 0 || under(k - 1)) && (k === n - 1 || under(k + 1)))
+        ) {
           previous = null;
           continue;
         }
@@ -507,21 +578,43 @@ export class Chunks {
         const nx = -road.dy[k];
         const ny = road.dx[k];
         const row: number[] = [];
+        const attr = island.attrAt(cx, cy);
+        const bridge = (attr & ATTR_BRIDGE) !== 0;
+        const on: boolean[] = [];
         for (const offset of offsets) {
           const px = cx + nx * offset;
           const py = cy + ny * offset;
-          const z = Math.max(center, height(px, py, center)) + ROAD_LIFT;
+          // (a trail's end under a road: on the ground, below the road's ribbon)
+          const z =
+            Math.max(center, height(px, py, center)) + (tucked ? 0 : lift);
           row.push(px - x0, -(py - y0), z);
+          // (the bridges and the trails keep their rims)
+          on.push(!bridge && !road.trail && this.junctions.covered(px, py, r));
         }
-        const attr = island.attrAt(cx, cy);
-        const bridge = (attr & ATTR_BRIDGE) !== 0;
         if (previous) {
-          const core = bridge || previousBridge ? this.bridge : this.road;
+          let core = bridge || previousBridge ? this.bridge : this.road;
+          let side = edge;
+          if (road.trail) {
+            core = this.trail;
+            side = trailEdge;
+          }
           for (let strip = 0; strip < 3; strip++) {
-            const rgb = strip === 1 ? core : edge;
             const a = strip * 3;
             const b = a + 3;
-            this.quad(positions, colors, previous, row, a, b, rgb);
+            const tint = (onRoad: boolean | undefined) =>
+              strip === 1 || onRoad ? core : side;
+            this.quad(
+              positions,
+              colors,
+              previous,
+              row,
+              a,
+              b,
+              tint(previousOn[strip]),
+              tint(previousOn[strip + 1]),
+              tint(on[strip]),
+              tint(on[strip + 1])
+            );
             for (let v = 0; v < 6; v++) {
               this.vertexBiomes.push(attr & ATTR_BIOME);
             }
@@ -529,8 +622,10 @@ export class Chunks {
         }
         previous = row;
         previousBridge = bridge;
+        previousOn = on;
       }
-    }
+    });
+    this.junctionDiscs(x0, y0, size, height, positions, colors);
     if (positions.length === 0) {
       return null;
     }
@@ -545,7 +640,10 @@ export class Chunks {
     return new Mesh(geometry, this.ribbonMaterial);
   }
 
-  /** A strip of a ribbon between two rows of points (indices into the rows) */
+  /**
+   * A strip of a ribbon between two rows of points (indices into the rows), the
+   * colour of each corner
+   */
   private quad(
     positions: number[],
     colors: number[],
@@ -553,7 +651,10 @@ export class Chunks {
     to: number[],
     a: number,
     b: number,
-    rgb: Rgb
+    c00: Rgb,
+    c01: Rgb,
+    c10: Rgb,
+    c11: Rgb
   ) {
     const p00 = [from[a], from[a + 1], from[a + 2]];
     const p01 = [from[b], from[b + 1], from[b + 2]];
@@ -561,20 +662,93 @@ export class Chunks {
     const p11 = [to[b], to[b + 1], to[b + 2]];
     // (the colors as they are: the hub's light shades them)
     positions.push(...p00, ...p10, ...p11, ...p00, ...p11, ...p01);
-    for (let v = 0; v < 6; v++) {
+    for (const rgb of [c00, c10, c11, c00, c11, c01]) {
       colors.push(rgb[0], rgb[1], rgb[2]);
+    }
+  }
+
+  /**
+   * The junctions centred in a chunk (its corner and size in map px): a disc of the
+   * road's colour each, no rim, just above the ribbons, its rings at its centre's
+   * height or the ground's if higher (one height for the roads meeting there); none
+   * touching the water, the lava or a bridge (the bridges stay as they are), none in
+   * the city (its streets' decal, tools/hub/city_streets.py, paints the sidewalks and
+   * the carriageways up to the roads: a disc wider than the roads took that paint, cut
+   * in steps, on its rim; the roads simply cross there, as its streets do)
+   */
+  private junctionDiscs(
+    x0: number,
+    y0: number,
+    size: number,
+    height: (x: number, y: number, fallback: number) => number,
+    positions: number[],
+    colors: number[]
+  ) {
+    const island = this.island;
+    const rgb = this.road;
+    for (const junction of this.junctions.within(x0, y0, size)) {
+      const ring = (radius: number, s: number): [number, number] => {
+        const angle = (2 * Math.PI * s) / JUNCTION_SEGMENTS;
+        return [
+          junction.x + Math.cos(angle) * radius,
+          junction.y + Math.sin(angle) * radius,
+        ];
+      };
+      const points: [number, number][] = [[junction.x, junction.y]];
+      for (const radius of [junction.r * 0.55, junction.r]) {
+        for (let s = 0; s < JUNCTION_SEGMENTS; s++) {
+          points.push(ring(radius, s));
+        }
+      }
+      if (
+        points.some(
+          ([px, py]) =>
+            (island.attrAt(px, py) & (ATTR_WATER | ATTR_LAVA | ATTR_BRIDGE)) !==
+            0
+        )
+      ) {
+        continue;
+      }
+      const base = height(junction.x, junction.y, 0);
+      const xyz = points.map(([px, py]) => [
+        px - x0,
+        -(py - y0),
+        Math.max(base, height(px, py, base)) + ROAD_LIFT + JUNCTION_LIFT,
+      ]);
+      const biome = island.attrAt(junction.x, junction.y) & ATTR_BIOME;
+      if (biome === this.cityBiome) {
+        continue;
+      }
+      const triangle = (a: number, b: number, c: number) => {
+        positions.push(...xyz[a], ...xyz[b], ...xyz[c]);
+        for (let v = 0; v < 3; v++) {
+          colors.push(rgb[0], rgb[1], rgb[2]);
+          this.vertexBiomes.push(biome);
+        }
+      };
+      for (let s = 0; s < JUNCTION_SEGMENTS; s++) {
+        const t = (s + 1) % JUNCTION_SEGMENTS;
+        const inner = 1;
+        const outer = 1 + JUNCTION_SEGMENTS;
+        triangle(0, inner + s, inner + t);
+        triangle(inner + s, outer + s, outer + t);
+        triangle(inner + s, outer + t, inner + t);
+      }
     }
   }
 
   /**
    * A chunk's point at its level of detail: the point itself, or (coarser than 1, a
    * land point) the river or lake around it if any, at its lowest surface: the narrow
-   * rivers stay drawn far away
+   * rivers stay drawn far away; under a bridge's deck, the water (the bridge is a prop)
    */
   private sample(i: number, j: number, step: number): [number, number] {
     const island = this.island;
     const h = island.pointHeight(i, j);
     const t = island.pointAttr(i, j);
+    if (isDeck(t)) {
+      return this.underDeck(i, j, h, t);
+    }
     if (step === 1 || t & (ATTR_WATER | ATTR_BRIDGE)) {
       return [h, t];
     }
@@ -585,7 +759,7 @@ export class Chunks {
       for (let di = -r; di <= r; di++) {
         const u = island.pointAttr(i + di, j + dj);
         // (inland water only: the coast is wide, and an unloaded point reads as sea)
-        if (u & ATTR_WATER && (u & ATTR_BIOME) !== 0) {
+        if (u & ATTR_WATER && (u & ATTR_BIOME) !== 0 && !isDeck(u)) {
           const s = island.pointHeight(i + di, j + dj);
           if (s < surface) {
             surface = s;
@@ -595,6 +769,41 @@ export class Chunks {
       }
     }
     return [surface, attr];
+  }
+
+  /**
+   * A point under a bridge's deck, drawn as the water beside it: at the surface of the
+   * nearest water points (the lowest of the nearest ring); as a bridge's ground when
+   * none is near
+   */
+  private underDeck(
+    i: number,
+    j: number,
+    h: number,
+    t: number
+  ): [number, number] {
+    const island = this.island;
+    for (let r = 1; r <= DECK_REACH; r++) {
+      let level = Infinity;
+      for (let dj = -r; dj <= r; dj++) {
+        // (the ring's points only: all of the top and bottom rows, the sides' ends)
+        const by = dj === -r || dj === r ? 1 : 2 * r;
+        for (let di = -r; di <= r; di += by) {
+          const u = island.pointAttr(i + di, j + dj);
+          if (
+            u & ATTR_WATER &&
+            !isDeck(u) &&
+            island.pointLoaded(i + di, j + dj)
+          ) {
+            level = Math.min(level, island.pointHeight(i + di, j + dj));
+          }
+        }
+      }
+      if (level < Infinity) {
+        return [level, t & ~ATTR_BRIDGE];
+      }
+    }
+    return [h, t & ~ATTR_WATER];
   }
 
   /** Liquid water (the sea, a river, a lake; not ice) */
@@ -608,8 +817,8 @@ export class Chunks {
    * tells). `es`: the attributes with a margin of `reach` points
    */
   private shoreDistances(
-    as: Uint8Array,
-    es: Uint8Array,
+    as: Uint16Array,
+    es: Uint16Array,
     side: number,
     reach: number,
     len: number
@@ -639,6 +848,92 @@ export class Chunks {
       }
     }
     return out;
+  }
+
+  /**
+   * The natural biome of a point's word (not water, lava, a bridge, the sea's floor:
+   * their edges stay sharp), or -1
+   */
+  private naturalBiome(t: number): number {
+    const biome = t & ATTR_BIOME;
+    return (t & (ATTR_WATER | ATTR_LAVA | ATTR_BRIDGE)) === 0 &&
+      biome !== 0 &&
+      biome < this.colors.length
+      ? biome
+      : -1;
+  }
+
+  /**
+   * Counts the natural biomes around each of the chunk's points (a disc of MIX_REACH
+   * cells, a point at least) into mixCounts. `es`: the words with a margin of `reach`
+   */
+  private countBiomes(
+    es: Uint16Array,
+    side: number,
+    reach: number,
+    step: number
+  ) {
+    const nb = this.colors.length;
+    const r = Math.min(reach, Math.max(1, Math.round(MIX_REACH / step)));
+    const ext = side + 2 * reach;
+    const offsets: number[] = [];
+    for (let dj = -r; dj <= r; dj++) {
+      for (let di = -r; di <= r; di++) {
+        if (di * di + dj * dj <= (r + 0.5) * (r + 0.5)) {
+          offsets.push(dj * ext + di);
+        }
+      }
+    }
+    const counts = new Uint8Array(side * side * nb);
+    for (let b = 0; b < side; b++) {
+      for (let a = 0; a < side; a++) {
+        const center = (b + reach) * ext + a + reach;
+        const at = (b * side + a) * nb;
+        for (const offset of offsets) {
+          const biome = this.naturalBiome(es[center + offset]);
+          if (biome >= 0) {
+            counts[at + biome]++;
+          }
+        }
+      }
+    }
+    this.mixCounts = counts;
+  }
+
+  /**
+   * A natural facet's join (its points k): the biome other than its own most found
+   * around its points, and at each point that biome's share of the two (hubMix); null
+   * when none is near
+   */
+  private facetMix(biome: number, k: number[]): number[] | null {
+    const nb = this.colors.length;
+    if (biome >= nb) {
+      return null;
+    }
+    const counts = this.mixCounts;
+    const k0 = k[0] * nb;
+    const k1 = k[1] * nb;
+    const k2 = k[2] * nb;
+    let other = -1;
+    let most = 0;
+    for (let b = 1; b < nb; b++) {
+      if (b === biome) {
+        continue;
+      }
+      const sum = counts[k0 + b] + counts[k1 + b] + counts[k2 + b];
+      if (sum > most) {
+        most = sum;
+        other = b;
+      }
+    }
+    if (other < 0) {
+      return null;
+    }
+    return [k0, k1, k2].map((at) => {
+      const own = counts[at + biome];
+      const near = counts[at + other];
+      return hubMix(other, own + near > 0 ? near / (own + near) : 0);
+    });
   }
 
   /** A facet all water or all land: its color by what its points are */
@@ -698,7 +993,8 @@ export class Chunks {
       0,
       glow,
       i,
-      j
+      j,
+      plain === 0 ? this.facetMix(biome, k) : null
     );
   }
 
@@ -761,6 +1057,7 @@ export class Chunks {
       plain === 0 && waterBiome !== 0 && !frozen && top - surface < BANK_CLIFF
         ? 1
         : 0;
+    const mix = plain === 0 ? this.facetMix(biome, k) : null;
     const xyz = (v: ShoreVertex): Xyz => [v.x, v.y, v.z];
     clipShore(
       p,
@@ -802,7 +1099,8 @@ export class Chunks {
           bank,
           glow,
           i,
-          j
+          j,
+          mix && [mix[a.from], mix[b.from], mix[c.from]]
         ),
       this.cutter(k)
     );
@@ -821,11 +1119,19 @@ export class Chunks {
     bank: number,
     glow: number,
     i: number,
-    j: number
+    j: number,
+    /** Its vertices' hubMix (none: no join) */
+    mix: number[] | null = null
   ) {
     this.vertexBiomes.push(biome, biome, biome);
     this.vertexPlain.push(plain, plain, plain);
     this.vertexBank.push(bank, bank, bank);
+    if (mix) {
+      this.vertexMix.push(mix[0], mix[1], mix[2]);
+    } else {
+      const none = hubMix(biome, 0);
+      this.vertexMix.push(none, none, none);
+    }
     // (a little random per facet, always the same: the faces show; the hub's light
     // shades them by the hour)
     const jitter = (Chunks.hash(i, j, p0[1] - p2[1]) - 0.5) * 0.06;
@@ -845,7 +1151,7 @@ export class Chunks {
     positions: number[],
     colors: number[],
     hs: Float32Array,
-    as: Uint8Array,
+    as: Uint16Array,
     side: number,
     span: number,
     len: number,
@@ -939,6 +1245,7 @@ export class Chunks {
       this.vertexBiomes.push(biome);
       this.vertexPlain.push(water ? 1 : 0);
       this.vertexBank.push(0);
+      this.vertexMix.push(hubMix(biome, 0));
       colors.push(rgb[0] * 0.75, rgb[1] * 0.75, rgb[2] * 0.75);
     }
   }

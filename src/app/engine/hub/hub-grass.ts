@@ -13,6 +13,7 @@ import {
   Vector3,
 } from "three";
 import {
+  ATTR_BIOME,
   ATTR_BRIDGE,
   ATTR_LAVA,
   ATTR_ROAD,
@@ -20,8 +21,15 @@ import {
   Island,
   IslandBiome,
 } from "./island";
-import { HUB_BIOMES, HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT } from "./hub-light";
+import {
+  HUB_GLOW,
+  HUB_GLOW_GLSL,
+  HUB_LIGHT,
+  hubBiomeSlots,
+  setHubBiomeCount,
+} from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
 
 /**
  * The island's grass: lots of little clumps of blades on the grassy grounds around the
@@ -46,6 +54,7 @@ export type GrassIsland = Pick<
   | "heightAt"
   | "attrAt"
   | "solidAt"
+  | "floorAt"
   | "pointLoaded"
   | "ensureRegion"
 >;
@@ -92,6 +101,36 @@ const EDGE_CLEAR = 10;
 const MAX_SLOPE = 1.1;
 /** The clumps' foot sinks this much into the ground (map px) */
 const SINK = 0.4;
+/**
+ * The farms' fields (bare decals, hub-decals.ts): no grass where they cover half the
+ * ground; within this many px of one (the verges between their plots), mown short to
+ * this share of its height
+ */
+const VERGE_REACH = 12;
+const VERGE_TRIM = 0.35;
+/**
+ * The joins between two biomes: the grass's density, height and kind (its colors)
+ * blend over a band about this wide on each side (map px: ~2.5 cells, as the ground's,
+ * chunks.ts MIX_REACH), its edge wobbling by this much (map px)
+ */
+const JOIN_REACH = 40;
+const JOIN_WOBBLE = 22;
+/** Where the biomes around a clump are read (share of JOIN_REACH, weight): 4 first */
+const JOIN_SAMPLES: [number, number, number][] = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [0.707, 0.707, 1],
+  [-0.707, 0.707, 1],
+  [0.707, -0.707, 1],
+  [-0.707, -0.707, 1],
+  [0.5, 0, 1],
+  [-0.5, 0, 1],
+  [0, 0.5, 1],
+  [0, -0.5, 1],
+  [0, 0, 2],
+];
 /** Floats per clump: x, y (world), z, angle, height, rank, tint, biome, nx, ny */
 export const GRASS_STRIDE = 10;
 /** Blades per clump, triangles per blade */
@@ -178,6 +217,14 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     foot: "#1d3a3e",
     tip: "#4f9a86",
     patchy: 0.7,
+  },
+  // (the red canyon's: dry tufts, sparse)
+  redcanyon: {
+    density: 0.16,
+    height: 8,
+    foot: "#7a6a3a",
+    tip: "#d8c486",
+    patchy: 0.92,
   },
   beach: {
     density: 0.06,
@@ -313,7 +360,8 @@ function clumpGeometry(): InstancedBufferGeometry {
 
 // ---- The shader ----
 
-const VERTEX_HEAD = /* glsl */ `
+/** The vertex shader's head (`slots`: the biome slots, hubBiomeSlots) */
+const vertexHead = (slots: number) => /* glsl */ `
 ${WIND_GLSL}
 attribute vec2 aBlade;
 attribute vec4 iPos;
@@ -321,11 +369,11 @@ attribute vec4 iShape;
 attribute vec2 iNormal;
 uniform vec3 uGrassCenter;
 uniform vec2 uGrassKart;
-uniform vec3 uGrassFoot[${HUB_BIOMES}];
-uniform vec3 uGrassTip[${HUB_BIOMES}];
-uniform vec3 uGrassGround[${HUB_BIOMES}];
-uniform vec4 uHubCover[${HUB_BIOMES}];
-uniform float uHubWet[${HUB_BIOMES}];
+uniform vec3 uGrassFoot[${slots}];
+uniform vec3 uGrassTip[${slots}];
+uniform vec3 uGrassGround[${slots}];
+uniform vec4 uHubCover[${slots}];
+uniform float uHubWet[${slots}];
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uMoonDir;
@@ -418,6 +466,8 @@ export class HubGrass {
   private readonly biomes: (GrassBiome | null)[];
   /** The road segments by bucket: ax, ay, bx, by... */
   private readonly roads = new Map<number, number[]>();
+  /** The biomes' weights around a clump (joinAt), per biome slot */
+  private readonly joinWeights: Float32Array;
 
   private options: Required<HubGrassOptions>;
   /** Built tiles (rank-sorted clumps), most recently used last */
@@ -428,6 +478,8 @@ export class HubGrass {
   private listedX = Number.NaN;
   private listedY = Number.NaN;
   private dirty = true;
+  /** The fields' masks the tiles were built with (hubDecalsVersion) */
+  private decals = hubDecalsVersion();
   private missing = 0;
   private retryIn = 0;
   private data: Float32Array;
@@ -441,12 +493,15 @@ export class HubGrass {
   ) {
     this.options = { budget: 1.5, ...options };
     const info = island.info;
-    this.biomes = Array.from({ length: HUB_BIOMES }, (_, b) => {
+    // (the shaders' biome slots: the island's biomes, then none)
+    setHubBiomeCount(info.biomes.length);
+    const slots = hubBiomeSlots();
+    this.biomes = Array.from({ length: slots }, (_, b) => {
       const biome: IslandBiome | undefined = info.biomes[b];
       return (biome && GRASS_BIOMES[biome.id]) || null;
     });
     const color = new Color();
-    for (let b = 0; b < HUB_BIOMES; b++) {
+    for (let b = 0; b < slots; b++) {
       const grass = this.biomes[b];
       color.set(grass?.foot ?? "#4f8f33");
       this.uniforms.uGrassFoot.value.push(
@@ -461,6 +516,7 @@ export class HubGrass {
         new Vector3(ground[0] / 255, ground[1] / 255, ground[2] / 255)
       );
     }
+    this.joinWeights = new Float32Array(slots);
     this.bucketRoads();
 
     this.geometry = clumpGeometry();
@@ -476,7 +532,7 @@ export class HubGrass {
         this.uniforms
       );
       shader.vertexShader = shader.vertexShader
-        .replace("void main() {", VERTEX_HEAD)
+        .replace("void main() {", vertexHead(slots))
         .replace("#include <begin_vertex>", VERTEX_BODY);
       shader.fragmentShader = shader.fragmentShader
         .replace(
@@ -490,7 +546,7 @@ export class HubGrass {
           diffuseColor.rgb *= vGrassColor;`
         );
     };
-    this.material.customProgramCacheKey = () => "hub-grass";
+    this.material.customProgramCacheKey = () => `hub-grass${slots}`;
     this.mesh = new Mesh(this.geometry, this.material);
     // (placed in world coordinates by the shader, everywhere around: never culled)
     this.mesh.frustumCulled = false;
@@ -531,6 +587,10 @@ export class HubGrass {
     const cy = y + dirY * ahead;
     this.uniforms.uGrassCenter.value.set(cx, -cy, radius);
 
+    if (this.decals !== hubDecalsVersion()) {
+      this.decals = hubDecalsVersion();
+      this.invalidate();
+    }
     let changed = false;
     if (
       this.dirty ||
@@ -730,19 +790,65 @@ export class HubGrass {
         if (attr & blocked) {
           continue;
         }
-        const grass = this.biomes[attr & 0x0f];
-        if (!grass) {
-          continue;
-        }
+        let biome = attr & ATTR_BIOME;
+        let grass = this.biomes[biome];
         // The meadows and the clearings
         const n =
           noise(x / 640, y / 640, 7) * 0.65 +
           noise(x / 160, y / 160, 13) * 0.35;
         const open = smoothstep(0.2, 0.62, n);
-        const chance = grass.density * (1 - grass.patchy + grass.patchy * open);
-        if (keep >= chance) {
+        const thick = (g: GrassBiome) =>
+          g.density * (1 - g.patchy + g.patchy * open);
+        let chance = grass ? thick(grass) : 0;
+        let tall = grass?.height ?? 0;
+        // (on a join between two biomes: density and height weighed by the biomes
+        // around, the clump's kind drawn by them; a hash, the draws unchanged)
+        const weights = this.joinAt(x, y, biome);
+        if (weights) {
+          chance = 0;
+          tall = 0;
+          for (const [b, weight] of weights.entries()) {
+            const g = this.biomes[b];
+            if (weight > 0 && g) {
+              const c = weight * thick(g);
+              chance += c;
+              tall += c * g.height;
+            }
+          }
+          if (chance <= 0) {
+            continue;
+          }
+          tall /= chance;
+          let pick =
+            (hash2(Math.round(x * 8), Math.round(y * 8), 0x5b_d1_e9_95) /
+              4_294_967_296) *
+            chance;
+          for (const [b, weight] of weights.entries()) {
+            const g = this.biomes[b];
+            if (weight > 0 && g) {
+              pick -= weight * thick(g);
+              biome = b;
+              grass = g;
+              if (pick < 0) {
+                break;
+              }
+            }
+          }
+        }
+        if (!grass || keep >= chance) {
           continue;
         }
+        // (none on the fields, short in the verges between their plots)
+        const bare = hubDecalBare(x, y);
+        if (bare >= 0.5) {
+          continue;
+        }
+        const mown =
+          bare > 0 ||
+          hubDecalBare(x - VERGE_REACH, y) > 0 ||
+          hubDecalBare(x + VERGE_REACH, y) > 0 ||
+          hubDecalBare(x, y - VERGE_REACH) > 0 ||
+          hubDecalBare(x, y + VERGE_REACH) > 0;
         if (
           (island.attrAt(x - EDGE_CLEAR, y) & blocked) !== 0 ||
           (island.attrAt(x + EDGE_CLEAR, y) & blocked) !== 0 ||
@@ -760,14 +866,19 @@ export class HubGrass {
         if (dx * dx + dy * dy > MAX_SLOPE * MAX_SLOPE) {
           continue;
         }
-        if (island.solidAt(x, y)) {
+        // (none in a solid, nor on a flat prop the kart drives on: island.ts FLOOR_PROPS)
+        if (island.solidAt(x, y) || island.floorAt(x, y)) {
           continue;
         }
         // (the ground's normal, world: y = -map y)
         const inv = 1 / Math.hypot(dx, dy, 1);
         // (taller in the thick of the meadows)
         const height =
-          grass.height * HEIGHT_SCALE * (0.7 + 0.6 * size) * (0.8 + 0.3 * open);
+          tall *
+          HEIGHT_SCALE *
+          (0.7 + 0.6 * size) *
+          (0.8 + 0.3 * open) *
+          (mown ? VERGE_TRIM : 1);
         out.push(
           x,
           -y,
@@ -776,7 +887,7 @@ export class HubGrass {
           height,
           rank,
           tint,
-          attr & 0x0f,
+          biome,
           -dx * inv,
           dy * inv
         );
@@ -794,6 +905,33 @@ export class HubGrass {
       }
     });
     return clumps;
+  }
+
+  /**
+   * The biomes' weights around a point (its biome `own`), its edge wobbling with a
+   * noise; null when all around are of its biome (or water, a road...: not counted)
+   */
+  private joinAt(x: number, y: number, own: number): Float32Array | null {
+    const island = this.island;
+    const blocked = ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE;
+    const qx = x + (noise(x / 96, y / 96, 29) - 0.5) * 2 * JOIN_WOBBLE;
+    const qy = y + (noise(x / 96, y / 96, 31) - 0.5) * 2 * JOIN_WOBBLE;
+    const weights = this.joinWeights;
+    weights.fill(0);
+    let mixed = false;
+    for (const [s, [sx, sy, w]] of JOIN_SAMPLES.entries()) {
+      const t = island.attrAt(qx + sx * JOIN_REACH, qy + sy * JOIN_REACH);
+      const b = t & ATTR_BIOME;
+      if ((t & blocked) === 0 && b < weights.length) {
+        weights[b] += w;
+        mixed ||= b !== own;
+      }
+      // (the 4 first all of its biome: none near, the common case)
+      if (s === 3 && !mixed) {
+        return null;
+      }
+    }
+    return mixed ? weights : null;
   }
 
   /**

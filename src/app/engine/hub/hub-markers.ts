@@ -13,17 +13,18 @@ import {
   PlaneGeometry,
   Scene,
 } from "three";
-import { LowPolyBuilder } from "../world/lowpoly";
+import { LowPolyBuilder, Vec } from "../world/lowpoly";
 import { litByHub } from "./hub-light";
 import { Island, IslandSite } from "./island";
 
 /**
  * The race entrances seen from afar: an arch over the road at each race and arena (the
- * name on its sign), and a column of light above every site (pink: a race, blue: an
- * arena, gold: the village), seen beyond the hills and brighter at night.
+ * name on its sign), a teleport pad at the races entered by one (`entry: "pad"`: an
+ * interior, as the alien ship), and a column of light above every site (pink: a race,
+ * blue: an arena, gold: the village), seen beyond the hills and brighter at night.
  */
 
-const COLORS: Record<IslandSite["kind"], string> = {
+export const SITE_COLORS: Record<IslandSite["kind"], string> = {
   race: "#ff4f9a",
   arena: "#45c8ff",
   village: "#ffc94a",
@@ -31,11 +32,25 @@ const COLORS: Record<IslandSite["kind"], string> = {
 /** The column of light: its radius, its height (px) */
 const BEAM_RADIUS = 16;
 const BEAM_HEIGHT = 1600;
+/**
+ * A column is not drawn with the camera this close to its foot (map px): seen from
+ * inside, its additive pink or blue would tint the whole view (the start line of a
+ * race entered by its road: the circuit's track looked salmon pink)
+ */
+const BEAM_CLEAR = BEAM_RADIUS * 3;
 /** The arch: its pillars this far from the road's middle, its height (px) */
 const ARCH_HALF = 44;
 /** The island's roads' half width (chunks.ts) */
 const ROAD_HALF = 26;
 const ARCH_HEIGHT = 58;
+/**
+ * A teleport pad: its disc's radius; the kart on it within this distance of its centre
+ * (map px: the race starts, hub.service.ts); its column of light's height, its color
+ */
+const PAD_RADIUS = 62;
+export const PAD_TRIGGER = 46;
+const PAD_COLUMN = 150;
+const PAD_COLOR = "#5cffd2";
 
 interface Marker {
   site: IslandSite;
@@ -46,9 +61,13 @@ interface Marker {
 export class HubMarkers {
   private readonly markers: Marker[] = [];
   private readonly beamMaterials = new Map<string, MeshBasicMaterial>();
+  /** The arches and the pads */
   private readonly arches = new Group();
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
+  /** The pads' time (s): their waves, their columns' bands */
+  private readonly padTime = { value: 0 };
+  private readonly padColumns: MeshBasicMaterial[] = [];
 
   constructor(
     private readonly island: Island,
@@ -87,7 +106,9 @@ export class HubMarkers {
       nearScene.add(near);
       farScene.add(far);
       this.markers.push({ site, near, far });
-      if (site.kind !== "village") {
+      if (site.entry === "pad") {
+        this.pad(site);
+      } else if (site.kind !== "village") {
         this.arch(site);
       }
     }
@@ -98,7 +119,7 @@ export class HubMarkers {
     let material = this.beamMaterials.get(kind);
     if (!material) {
       const color = new Color();
-      color.setStyle(COLORS[kind], LinearSRGBColorSpace);
+      color.setStyle(SITE_COLORS[kind], LinearSRGBColorSpace);
       material = new MeshBasicMaterial({
         color,
         vertexColors: true,
@@ -164,7 +185,7 @@ export class HubMarkers {
     const archHalf = Math.max(ARCH_HALF, road.half + 18);
     const builder = new LowPolyBuilder(() => 0, site.x + site.y);
     builder.albedo = true;
-    const color = COLORS[site.kind];
+    const color = SITE_COLORS[site.kind];
     const stone = "#3b3550";
     for (const side of [-1, 1]) {
       const x = side * archHalf;
@@ -203,6 +224,161 @@ export class HubMarkers {
     const [dx, dy] = road.direction;
     // (the arch's y along the road, its x across: map y down)
     group.rotation.z = Math.atan2(-dx, -dy);
+    // (its exported height: its region may not be loaded yet)
+    group.position.set(site.x, -site.y, site.h);
+    this.arches.add(group);
+  }
+
+  /**
+   * A teleport pad at a site: a metal disc ringed with glowing circles (waves running
+   * out from its centre, in the shader), three emitters leaning over it, a column of
+   * light pulsing up from it (bands rising)
+   */
+  private pad(site: IslandSite) {
+    const builder = new LowPolyBuilder(() => 0, site.x + site.y);
+    builder.albedo = true;
+    const sides = 24;
+    const point = (r: number, z: number, i: number): Vec => {
+      const a = (i / sides) * Math.PI * 2;
+      return [Math.cos(a) * r, Math.sin(a) * r, z];
+    };
+    /** A flat ring from r0 to r1 at z (r0 0: a disc) */
+    const annulus = (
+      r0: number,
+      r1: number,
+      z: number,
+      color: string,
+      bright = false
+    ) => {
+      for (let i = 0; i < sides; i++) {
+        const [a, b] = [point(r0, z, i), point(r0, z, i + 1)];
+        const [c, d] = [point(r1, z, i + 1), point(r1, z, i)];
+        builder.tri(a, c, d, color, true, bright);
+        if (r0 > 0) {
+          builder.tri(a, b, c, color, true, bright);
+        }
+      }
+    };
+    const metal = "#7f8a9c";
+    const dark = "#262c3a";
+    annulus(0, PAD_RADIUS * 0.9, 0.9, dark);
+    annulus(PAD_RADIUS * 0.9, PAD_RADIUS, 2.2, metal);
+    for (let i = 0; i < sides; i++) {
+      const [a, b] = [point(PAD_RADIUS, -2, i), point(PAD_RADIUS, -2, i + 1)];
+      const [c, d] = [point(PAD_RADIUS, 2.2, i + 1), point(PAD_RADIUS, 2.2, i)];
+      builder.tri(a, b, c, "#596273", true);
+      builder.tri(a, c, d, "#596273", true);
+    }
+    // The glowing circles, the centre
+    annulus(0, 8, 1.2, PAD_COLOR, true);
+    for (const r of [20, 35, 50]) {
+      annulus(r, r + 3, 1.2, PAD_COLOR, true);
+    }
+    // The emitters, leaning in over the disc, their tips glowing
+    for (let k = 0; k < 3; k++) {
+      const i = sides * (0.25 + k / 3);
+      builder.prism(
+        point(PAD_RADIUS + 6, -2, i),
+        point(PAD_RADIUS - 8, 30, i),
+        3,
+        1.6,
+        5,
+        "#4b5364"
+      );
+      builder.blob(point(PAD_RADIUS - 9, 32, i), 3, 3, PAD_COLOR, 0.1, true);
+    }
+    const mesh = builder.mesh();
+    if (!mesh) {
+      return;
+    }
+    (mesh.material as MeshBasicMaterial).dispose();
+    const padTime = this.padTime;
+    const material = litByHub(
+      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+      {
+        key: "-pad",
+        patch: (shader) => {
+          shader.uniforms["uPadTime"] = padTime;
+          shader.vertexShader = shader.vertexShader
+            .replace("void main() {", "varying vec2 vPadLocal;\nvoid main() {")
+            .replace(
+              "// HUB_VERTEX",
+              "vPadLocal = position.xy;\n// HUB_VERTEX"
+            );
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              "void main() {",
+              "uniform float uPadTime;\nvarying vec2 vPadLocal;\nvoid main() {"
+            )
+            .replace(
+              "// HUB_ALBEDO",
+              `float padWave = 0.5 + 0.5 * sin(length(vPadLocal) * 0.2 - uPadTime * 4.0);
+              diffuseColor.rgb *= mix(1.0, 0.5 + 0.8 * padWave, hubGlow);
+              // HUB_ALBEDO`
+            );
+        },
+      }
+    );
+    mesh.material = material;
+    this.disposables.push(mesh.geometry, material);
+
+    // The column of light: fading up, its bands rising
+    const column = new CylinderGeometry(
+      PAD_RADIUS * 0.8,
+      PAD_RADIUS * 0.8,
+      PAD_COLUMN,
+      sides,
+      1,
+      true
+    );
+    column.rotateX(Math.PI / 2);
+    column.translate(0, 0, PAD_COLUMN / 2);
+    const positions = column.getAttribute("position");
+    const shades: number[] = [];
+    for (let k = 0; k < positions.count; k++) {
+      const t = 1 - positions.getZ(k) / PAD_COLUMN;
+      shades.push(t, t, t);
+    }
+    column.setAttribute("color", new Float32BufferAttribute(shades, 3));
+    const color = new Color();
+    color.setStyle(PAD_COLOR, LinearSRGBColorSpace);
+    const light = new MeshBasicMaterial({
+      color,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.4,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      fog: false,
+    });
+    light.onBeforeCompile = (shader) => {
+      shader.uniforms["uPadTime"] = padTime;
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", "varying float vPadZ;\nvoid main() {")
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvPadZ = position.z;"
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "void main() {",
+          "uniform float uPadTime;\nvarying float vPadZ;\nvoid main() {"
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          diffuseColor.rgb *= 0.4 + 0.6 * (0.5 + 0.5 * sin(vPadZ * 0.12 - uPadTime * 5.0));`
+        );
+    };
+    light.customProgramCacheKey = () => "hub-pad-column";
+    this.padColumns.push(light);
+    this.disposables.push(column, light);
+    const beam = new Mesh(column, light);
+    beam.renderOrder = 5;
+
+    const group = new Object3D();
+    group.add(mesh, beam);
     // (its exported height: its region may not be loaded yet)
     group.position.set(site.x, -site.y, site.h);
     this.arches.add(group);
@@ -266,11 +442,18 @@ export class HubMarkers {
     for (const material of this.beamMaterials.values()) {
       material.opacity = (0.28 + 0.45 * night) * pulse;
     }
+    this.padTime.value = this.time;
+    for (const material of this.padColumns) {
+      material.opacity =
+        (0.3 + 0.35 * night) * (0.8 + 0.2 * Math.sin(this.time * 3));
+    }
     for (const marker of this.markers) {
-      const near =
-        Math.hypot(marker.site.x - cameraX, marker.site.y + cameraY) <
-        nearRange;
-      marker.near.visible = near;
+      const distance = Math.hypot(
+        marker.site.x - cameraX,
+        marker.site.y + cameraY
+      );
+      const near = distance < nearRange;
+      marker.near.visible = near && distance > BEAM_CLEAR;
       marker.far.visible = !near;
     }
   }

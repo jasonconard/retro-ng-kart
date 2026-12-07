@@ -192,6 +192,43 @@ def shade_of(heights):
     return 0.52 + 0.6 * np.clip(light, 0, 1)
 
 
+def evening_shadow(heights, kinds, models):
+    """The long evening shadows (the relief and the props, cast north-east)"""
+    tops, bottoms = prop_heights(models)
+    occ = np.maximum(heights, tops)
+    bottoms = np.where(tops > heights, bottoms, -np.inf)
+    shadow = np.zeros((SIZE, SIZE), bool)
+    for step in range(1, 160):
+        ox = int(round(-SHADOW_DIR[0] * step))
+        oy = int(round(-SHADOW_DIR[1] * step))
+        src = np.full((SIZE, SIZE), -np.inf)
+        low = np.full((SIZE, SIZE), np.inf)
+        ys0, ys1 = max(0, -oy), min(SIZE, SIZE - oy)
+        xs0, xs1 = max(0, -ox), min(SIZE, SIZE - ox)
+        src[ys0:ys1, xs0:xs1] = occ[ys0 + oy:ys1 + oy, xs0 + ox:xs1 + ox]
+        low[ys0:ys1, xs0:xs1] = bottoms[ys0 + oy:ys1 + oy, xs0 + ox:xs1 + ox]
+        ray = step * SHADOW_SLOPE
+        # (the ray towards the sun passes through something: under its top, over its
+        # bottom, the canopies and beams up in the air)
+        shadow |= (src - heights >= ray) & (low - heights <= ray)
+    shadow &= ~(kinds == "water")
+    # (pixel-art edges: on a 2 px grid)
+    return np.kron(shadow[::2, ::2], np.ones((2, 2), bool))[:SIZE, :SIZE]
+
+
+def baked_light(t):
+    """The light painted into the map (the hub's decal takes it out, as the hub lights
+    it by the hour: tools/hub/circuits.py): the slopes, the long evening shadows (their
+    cool tint about), the low sun's glow"""
+    global rng
+    # (the props as main() lays them: the same random numbers)
+    rng = random.Random(1234)
+    props, _ = decor(t)
+    shadow = evening_shadow(t["heights"], t["kinds"], props + deck_models(t))
+    glow = np.clip(1 - np.hypot(xs - 0, ys - SIZE) / 1000, 0, 1)
+    return shade_of(t["heights"]) * np.where(shadow, 0.65, 1.0) * (0.94 + 0.12 * glow)
+
+
 # ---- Painting ----
 
 
@@ -340,26 +377,7 @@ def paint(t, models, sakura):
     image = np.where(petals[..., None], pick(chunky(43, 1), PETALS), image)
 
     # Long evening shadows (the relief and the props, cast north-east), cool tinted
-    tops, bottoms = prop_heights(models)
-    occ = np.maximum(heights, tops)
-    bottoms = np.where(tops > heights, bottoms, -np.inf)
-    shadow = np.zeros((SIZE, SIZE), bool)
-    for step in range(1, 160):
-        ox = int(round(-SHADOW_DIR[0] * step))
-        oy = int(round(-SHADOW_DIR[1] * step))
-        src = np.full((SIZE, SIZE), -np.inf)
-        low = np.full((SIZE, SIZE), np.inf)
-        ys0, ys1 = max(0, -oy), min(SIZE, SIZE - oy)
-        xs0, xs1 = max(0, -ox), min(SIZE, SIZE - ox)
-        src[ys0:ys1, xs0:xs1] = occ[ys0 + oy:ys1 + oy, xs0 + ox:xs1 + ox]
-        low[ys0:ys1, xs0:xs1] = bottoms[ys0 + oy:ys1 + oy, xs0 + ox:xs1 + ox]
-        ray = step * SHADOW_SLOPE
-        # (the ray towards the sun passes through something: under its top, over its
-        # bottom, the canopies and beams up in the air)
-        shadow |= (src - heights >= ray) & (low - heights <= ray)
-    shadow &= ~(kinds == "water")
-    # (pixel-art edges: on a 2 px grid)
-    shadow = np.kron(shadow[::2, ::2], np.ones((2, 2), bool))[:SIZE, :SIZE]
+    shadow = evening_shadow(heights, kinds, models)
     shade = shade_of(heights)[..., None]
     image = image * shade
     image = np.where(shadow[..., None], image * np.array([0.6, 0.6, 0.76]), image)
