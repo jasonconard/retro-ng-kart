@@ -1193,6 +1193,39 @@ Today (base px, props, the export's summary):
   from the road north of the river's bridge down its west bank to the roundabout,
   laid after the square (LATE_ROADS_AFTER). 83 props.
 
+### The circuits' features (`circuit_features.py`)
+
+The laid circuits' traps and conveyor belts, read from their race maps
+(`src/assets/json/maps/<id>.json`: `traps`, `conveyors`) and put on the island with
+the pose's own transformation (`circuits.py` `to_island`: `turns` quarter turns
+clockwise, the corner at x0, y0, one map px an island px; heights are not stored: the
+engine reads the island's relief as laid). Points (`x`, `y`, `a`, `b`, `to`, `exit`)
+are turned; ways (`dx`, `dy`) turned as vectors; a blade's `angle` + 90 per quarter
+turn; rectangles along the map's axes (a belt's x, y, width, height; a crusher's or a
+trapdoor's width / depth) are the box round their turned corner pixels, swapped on odd
+turns; timings and heights over the floor kept. Written to `features.json` (its own
+file, `{"format": 1, "circuits": [{id, name, box, traps, conveyors}]}`) by the export
+(one line in `island1_map.py`), or alone:
+
+    .venv/bin/python tools/hub/circuit_features.py          # features.json only
+    .venv/bin/python tools/hub/circuit_features.py --test   # the transformation's checks
+
+`check_island.py` reports them (`features`) and fails on one out of its circuit's square
+or in the water. Today: Frost Peak 2 snowball launchers and its gallery's belt
+(x 15 978-16 018, y 5 756-6 461, pushing north), Dédale Ninja 12 traps (3 blades,
+2 trapdoors, 3 shuriken launchers, 4 lanterns); no other laid circuit has any (the
+alien ship's lasers and the robot factory's belts are indoors, not laid).
+
+In the engine (`hub-features.ts`), the races' code runs them (`Traps`, `Belts`,
+`beltPush`) through the hub's `TrapHost` (the island's heights and walls, `spinKart`
+the races' spin-out, a trapdoor's fall putting the kart back past it). A circuit's group
+is built only within the profile's `featureRange` of its square (600 px phone, 750
+tablet, 900 desktop and ultra) once its regions are loaded, freed 250 px further
+(`FEATURE_HYSTERESIS`); each has its own clock from 0, ticking with the hub's physics
+only (still while paused). A belt's strip is drawn 0.9 px higher than in the races
+(`BELT_LIFT`: the island's road decal over it otherwise). Measured on desktop: under
+0.06 ms a frame near the castle (12 traps), 0.02 near Frost Peak, nothing elsewhere.
+
 ### Circuits on the island: status
 
 Every outdoor circuit is part of its site, every indoor one a building (audit of
@@ -1880,6 +1913,8 @@ floor and portals, the decals' atlas, props of an unknown type and missing files
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
 something is beyond its tolerances (the night skill runs it after each round).
+It also checks `features.json` (`circuit_features.py`: each trap or belt in its
+circuit's square, none in the water).
 
 Today: 19 biomes, 42 642 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),

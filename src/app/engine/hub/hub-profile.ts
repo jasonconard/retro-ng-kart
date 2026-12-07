@@ -37,6 +37,11 @@ export interface HubProfile {
   minPixelRatio: number;
   /** Frames drawn per second at most (0: as the screen refreshes) */
   maxFps: number;
+  /**
+   * A laid circuit's traps and belts (hub-features.ts) built and running within this
+   * distance of its square (px), let go a little further
+   */
+  featureRange: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -57,6 +62,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     pixelRatio: 1.25,
     minPixelRatio: 0.6,
     maxFps: 60,
+    featureRange: 600,
   },
   tablet: {
     id: "tablet",
@@ -75,6 +81,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     pixelRatio: 1.5,
     minPixelRatio: 0.75,
     maxFps: 60,
+    featureRange: 750,
   },
   desktop: {
     id: "desktop",
@@ -93,6 +100,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     pixelRatio: 1.5,
     minPixelRatio: 0.85,
     maxFps: 0,
+    featureRange: 900,
   },
   ultra: {
     id: "ultra",
@@ -111,6 +119,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     pixelRatio: 2,
     minPixelRatio: 1,
     maxFps: 0,
+    featureRange: 900,
   },
 };
 

@@ -33,6 +33,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, night_glow, square_cells, start_px,
                       stamp_circuits, track_px)
+from circuit_features import write_features
 from city_park import dress_city_park
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
@@ -2892,6 +2893,8 @@ def export(data, out_dir, holes=()):
     }
     with open(os.path.join(out_dir, "island.json"), "w", encoding="utf-8") as f:
         json.dump(island, f, ensure_ascii=False, separators=(",", ":"))
+    # (the laid circuits' traps and belts, on the island: features.json)
+    write_features(out_dir)
 
     counts = np.bincount([p[0] for p in props], minlength=len(PROP_TYPES))
     print("props: %d (%s)" % (len(props), ", ".join(

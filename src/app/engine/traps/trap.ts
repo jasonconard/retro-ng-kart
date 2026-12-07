@@ -89,6 +89,41 @@ export const BLOCK_HEIGHT = 9;
 
 export type Point2 = readonly [number, number];
 
+// ---- A kart hit ----
+
+/** A kart hit by the circuit (a trap, a lava bomb) spins out this long (ms) */
+export const HIT_SPIN = 1100;
+/** ...then is safe this long (ms: it blinks) */
+export const HIT_SAFE = 1500;
+/** ...its speed kept (share) */
+export const HIT_SPEED = 0.25;
+
+/** What a hit changes on a kart */
+export interface HitKart {
+  fallStart: number;
+  spinUntil: number;
+  safeUntil: number;
+  accelerationLevel: number;
+}
+
+/**
+ * The kart spins out (no control for `spin` ms, slowed), unless it is falling or still
+ * safe after a hit: true if hit. The races' (no objects) and the hub's.
+ */
+export function spinKart(
+  racer: HitKart,
+  now: number,
+  spin = HIT_SPIN
+): boolean {
+  if (racer.fallStart >= 0 || racer.safeUntil > now) {
+    return false;
+  }
+  racer.spinUntil = now + spin;
+  racer.safeUntil = racer.spinUntil + HIT_SAFE;
+  racer.accelerationLevel *= HIT_SPEED;
+  return true;
+}
+
 /** Time in the trap's loop, in [0, period) */
 export function cycleTime(t: number, period: number, phase = 0): number {
   const p = Math.max(1, period);
