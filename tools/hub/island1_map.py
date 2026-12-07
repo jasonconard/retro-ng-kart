@@ -1700,7 +1700,8 @@ def place_props(data, fin, fall_props=()):
     # below fill the cells left)
     swamp_props, swamp_light, swamp_box = place_swamp_glow(
         fin, names, data["ponds"] & ~fin["lakes"], taken, PROP_TYPES, CELL, sites,
-        SITE_CLEAR, footprint_cells, HUB_PROP_SCALE, GLOW_TINTS, SEED + 2025)
+        SITE_CLEAR, footprint_cells, HUB_PROP_SCALE, GLOW_TINTS, (A_WATER, A_BRIDGE),
+        SEED + 2025)
     buildings += swamp_props
     # (one glow map for the island: the mushrooms' light, the crystals' below it, the
     # swamp's below them)
@@ -1971,7 +1972,7 @@ def export(data, out_dir):
         fin, names, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "ninja-maze"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
-        HUB_PROP_SCALE, A_WATER, SEED + 2026)
+        HUB_PROP_SCALE, (A_WATER, A_BRIDGE), SEED + 2026)
     # The woods' variety: a few of the generic woods' trees replaced by birch clumps,
     # autumn trees, dead trees, fallen trunks and stumps, a few resized (last: every
     # site, road, trail and other prop stays where it was)

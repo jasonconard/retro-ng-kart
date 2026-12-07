@@ -36,6 +36,43 @@ LONG = 400
 WOOD_BIOMES = ("forest", "jungle", "swamp", "mushroom", "taiga")
 
 
+def walkway_strip(shape, cell, start, direction, length, half):
+    """The cells (a mask) of a strip from `start` (map px) along the unit `direction`
+    over `length` px, `half` px on each side, and each cell's distance along it (px,
+    from `start`; NaN outside)"""
+    (x0, y0), (dx, dy) = start, direction
+    H, W = shape
+    reach = length + half + cell
+    i0, i1 = max(0, int((x0 - reach) // cell)), min(W, int((x0 + reach) // cell) + 2)
+    j0, j1 = max(0, int((y0 - reach) // cell)), min(H, int((y0 + reach) // cell) + 2)
+    J, I = np.mgrid[j0:j1, i0:i1]
+    ox, oy = I * cell - x0, J * cell - y0
+    t = ox * dx + oy * dy
+    s = -ox * dy + oy * dx
+    inside = (t >= 0) & (t <= length) & (np.abs(s) <= half)
+    mask = np.zeros(shape, bool)
+    along = np.full(shape, np.nan)
+    mask[j0:j1, i0:i1] = inside
+    along[j0:j1, i0:i1] = np.where(inside, t, np.nan)
+    return mask, along
+
+
+def lay_walkway(fin, a_bits, under, heights):
+    """A walkway over the water as the bridges' decks: the water points of `under` (a
+    mask) keep the walkway's floor `heights` (px, an array over the map, read there)
+    and get both the water and the bridge bits (the kart rolls on them, never falls
+    in; the engine draws the water under them, its level read from the water beside).
+    fin["deck"] gets them too (the shore drawn as under the bridges). Returns them."""
+    a_water, a_bridge = a_bits
+    deck = under & fin["water"] & ~fin["lava"]
+    fin["h"][deck] = heights[deck]
+    fin["water"] &= ~deck
+    fin["bridge"] |= deck
+    fin["attrs"][deck] |= a_water | a_bridge
+    fin["deck"] = fin["deck"] | deck if "deck" in fin else deck
+    return deck
+
+
 def smoothstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
@@ -88,7 +125,8 @@ def lay_bridges(fin, cell, names, prop_types, a_bits, road_half, trail):
     fin["water"] &= ~new
     fin["bridge"] |= deck
     fin["attrs"][deck] |= a_water | a_bridge
-    fin["deck"] = deck
+    # (the walkways laid before, the swamp's boardwalks, kept)
+    fin["deck"] = fin["deck"] | deck if "deck" in fin else deck
 
     props, counts = [], {k: 0 for k in BRIDGE_TYPES}
     for cross in fin["crossings"]:

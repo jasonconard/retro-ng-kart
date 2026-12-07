@@ -432,8 +432,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   monolith: { 1: [6.5, 3], 2: 2.2, 4: 1 },
   // (Lava Works' rails alone, without their wagon)
   minecart: { 1: 0 },
-  // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge)
-  ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [15.5, 33] },
+  // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge: its
+  // rails, the kart rolls on its deck between them)
+  ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [0.6, 24, 14] },
   // (the woods' birch clump, autumn tree, dead tree, fallen trunk along x, stump)
   woodland: { 1: 3, 2: 3, 4: 2.6, 8: [14, 3], 16: 3.2 },
   // (the ruined castle's curtain wall (its breach open into the courtyard), its keep

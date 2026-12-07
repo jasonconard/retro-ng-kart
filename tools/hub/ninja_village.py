@@ -23,7 +23,11 @@ the slope); the village's pieces at (along, across) px from the site:
 - the training yard (across the road): rows of training dummies and shuriken targets
   (`ninjaprop` 1 and 2), a bamboo palisade round it, open toward the road;
 - a koi pond in its garden (the island's water far: dug here), a red arched footbridge
-  over it (`ninjaprop` 4: Dojo Sakura's own bridge), reeds and water lilies, lanterns;
+  over it the kart rolls on (`ninjaprop` 4: Dojo Sakura's own bridge, its deck's crown
+  at z 0, sized to reach both banks, the water beyond its ends filled up to them: its
+  abutments); the pond's points under it are a bridge's deck at its floor's height
+  along the arch (bridges.py lay_walkway: both the water and the bridge bits), its
+  rails stop the kart (island.ts SOLID_VARIANTS); reeds and water lilies, lanterns;
 - wooden watchtowers on stilts with their ladder (`watchtower`) round the village;
   cherry trees (`sakura`) round the compound and the pond.
 
@@ -36,6 +40,8 @@ import math
 
 import numpy as np
 from scipy import ndimage
+
+from bridges import lay_walkway
 
 #: px: the relief left alone within ROAD_GAP[0] of a road's centre, eased in by [1]; the
 #: same round the trails
@@ -72,8 +78,13 @@ MAZE_FADE = 130
 #: The pond: (along, across) of its centre, its half axes (px, along u, along v), its
 #: edge's noise (share), how far under the lowest ground of its garden, the banks above
 POND = ((270, 300), (115, 62), 0.12, 6, 3)
-#: The footbridge's scale (%), its model 64 units long along y
-BRIDGE_SCALE = 115
+#: The footbridge's scale (%, at least, at most: its ends on both banks), its model 64
+#: units long along y, its deck 15 units on each side, its floor 1.75 units high at the
+#: ends, 8 more at its crown (hub-props.ts, the crown at z 0)
+BRIDGE_SCALE = (115, 145)
+BRIDGE_LENGTH = 64
+BRIDGE_HALF = 15
+BRIDGE_FLOOR = (1.75, 8)
 #: The compound's buildings: (variant, along, across from the compound's centre, scale)
 HALLS = [(2, 0, 0, 67), (16, -190, 0, 140), (16, 190, -10, 115), (8, -120, -45, 67)]
 #: The halls' half extents (model units, island.ts SOLID_VARIANTS)
@@ -172,13 +183,14 @@ def _maze(rng, n_a, n_b, entrance, exit_):
 
 
 def dress_ninja_village(fin, names, props, prop_types, cell, site, roads, trails,
-                        footprint, scale_k, a_water, seed):
+                        footprint, scale_k, a_bits, seed):
     """Dédale Ninja's hidden village at its site (map px): the relief, the maze, the
     compound, the yard, the pond and the rest (see above). `roads`, `trails`: px
     polylines; `footprint(x, y, rot, hx, hy, margin)`: the cells under a footprint;
-    `scale_k`: the props drawn this much bigger. Returns the props (the plants under the
+    `scale_k`: the props drawn this much bigger; `a_bits`: the water and bridge bits. Returns the props (the plants under the
     village's pieces removed, its own added)"""
     rng = np.random.default_rng(seed)
+    a_water = a_bits[0]
     h = fin["h"]
     rows, cols = h.shape
     site = np.asarray(site, float)
@@ -432,15 +444,31 @@ def dress_ninja_village(fin, names, props, prop_types, cell, site, roads, trails
     # The pond: its footbridge across, reeds on its banks, lilies on it, lanterns at the
     # bridge's ends
     if pond_level is not None:
-        bx, by = px(pa, pb)
-        put("ninjaprop", bx, by, BRIDGE_SCALE, facing(*v), 4)
-        take_box(bx, by, facing(*v), 16 * scale_k * BRIDGE_SCALE / 100,
-                 34 * scale_k * BRIDGE_SCALE / 100)
-        half_len = 32 * scale_k * BRIDGE_SCALE / 100
+        # (across the pond along v at its middle: the footbridge centred on the
+        # crossing, long enough for its ends to rest on the banks)
+        across = pond & (np.abs(A - pa) <= cell * 0.75)
+        b_lo, b_hi = (B[across].min(), B[across].max()) if across.any() else (pb, pb)
+        mid = (b_lo + b_hi) / 2
+        reach = (b_hi - b_lo) / 2 + cell / 2 + 4
+        b_len = BRIDGE_LENGTH / 2 * scale_k
+        scale = int(np.clip(math.ceil(100 * reach / b_len), *BRIDGE_SCALE))
+        k_ = scale_k * scale / 100
+        half_len = BRIDGE_LENGTH / 2 * k_
+        half_w = BRIDGE_HALF * k_
+        bx, by = px(pa, mid)
+        rot = facing(*v)
+        put("ninjaprop", bx, by, scale, rot, 4)
         for side in (-1, 1):
-            x, y = px(pa + 30, pb + side * (half_len + 10))
+            x, y = px(pa + half_w + 12, mid + side * (half_len + 10))
             if ok_point(x, y):
                 put("dojowall", x, y, 100, facing(*(-v * side)), 2)
+        # (the reeds and the lilies drawn round the pond's middle, the bridge at its
+        # least size, as before it reached the banks: the random numbers after them, the watchtowers' and
+        # the cherry trees', unchanged; those on its way dropped below)
+        k0 = scale_k * BRIDGE_SCALE[0] / 100
+        cx, cy = px(pa, pb)
+        take_box(cx, cy, rot, (BRIDGE_HALF + 1) * k0, (BRIDGE_LENGTH / 2 + 2) * k0)
+        first = len(out)
         water = fin["water"]
         for k in range(70):
             ang_k = rng.uniform(0, 2 * math.pi)
@@ -450,7 +478,7 @@ def dress_ninja_village(fin, names, props, prop_types, cell, site, roads, trails
                                          pb + math.sin(ang_k) * rb * r))
             i = min(cols - 1, max(0, round(x / cell)))
             j = min(rows - 1, max(0, round(y / cell)))
-            if taken[j, i] or math.hypot(x - bx, y - by) < half_len + 6:
+            if taken[j, i] or math.hypot(x - cx, y - cy) < BRIDGE_LENGTH / 2 * k0 + 6:
                 continue
             if water[j, i]:
                 if rng.uniform() < 0.5:
@@ -461,6 +489,39 @@ def dress_ninja_village(fin, names, props, prop_types, cell, site, roads, trails
                 put("reeds", x, y, int(rng.uniform(55, 100)), rng.integers(360),
                     int(rng.choice([0, 0, 1, 2])))
                 taken[j, i] = True
+        # (the bridge's way: its deck and the banks before its ends, kept clear)
+        jj, ii = footprint(bx, by, rot, half_w + 4, half_len + 30)
+        way = np.zeros_like(taken)
+        way[jj, ii] = True
+        taken |= way
+        kept = [p for p in out[first:] if not way[min(rows - 1, max(0, round(p[2] / cell))),
+                                                  min(cols - 1, max(0, round(p[1] / cell)))]]
+        for p in out[first:]:
+            if p not in kept:
+                key = prop_types[p[0]]
+                counts[key] -= 1
+        out[first:] = kept
+        # (its floor along the arch; the water beyond its ends filled up to them)
+        on_v = B - mid
+        strip = (np.abs(A - pa) <= half_w + cell / 4) & fin["water"][win] & pond
+        floor = pond_level + (BRIDGE_FLOOR[0] + BRIDGE_FLOOR[1] * np.cos(
+            np.pi * np.clip(on_v / half_len, -1, 1) / 2)) * k_
+        ends = strip & (np.abs(on_v) > half_len - cell / 2)
+        if ends.any():
+            hw = h[win]
+            hw[ends] = pond_level + BRIDGE_FLOOR[0] * k_
+            fin["water"][win] &= ~ends
+            fin["attrs"][win] &= np.where(ends, ~a_water & 0xff, 0xff).astype(np.uint8)
+            h[win] = hw
+        under = np.zeros_like(fin["water"])
+        heights = np.zeros_like(h)
+        under[win] = strip & ~ends
+        heights[win] = floor
+        deck = lay_walkway(fin, a_bits, under, heights)
+        print("ninja footbridge: (%d, %d) scale %d, %d deck points, %d filled at its "
+              "ends, floor %.0f..%.0f px" % (bx, by, scale, deck.sum(), ends.sum(),
+                                             pond_level + BRIDGE_FLOOR[0] * k_,
+                                             pond_level + sum(BRIDGE_FLOOR) * k_))
 
     # The watchtowers, their ladder toward the village's middle
     for ta, tb in TOWERS:

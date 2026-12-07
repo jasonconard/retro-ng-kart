@@ -435,17 +435,26 @@ bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds
   in wide loops 4 to 8 model units over the water, bobbing and pulsing, shown only at
   night; hue 0 green, 1 blue, 2 yellow-green (their red tint kept at 1: the glow's
   decoding). In `check_island.py` WET_OK;
-- boardwalks (`pier` segments, scaled to fit) across the narrow ponds (BOARDWALK_SPAN
-  of water, all of it pond, from a free bank to a free bank, BOARDWALK_APART apart,
-  at most BOARDWALKS), a swamp cabin (`fishhut`, its ladder toward the water) on the
-  far bank of a few (CABINS, CABIN_APART apart, on fairly flat swamp ground).
+- boardwalks the kart drives across, over the narrow ponds (BOARDWALK_SPAN of water,
+  all of it pond, from a free bank to a free bank, BOARDWALK_APART apart, at most
+  BOARDWALKS): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
+  each, stretched 85-115 % to fit, their handrails solid as on the roads), 6 px onto
+  each bank; the pond's points in their strip (WALK_HALF px each side, beyond the
+  handrails) become a bridge's deck (`bridges.lay_walkway`: water + bridge bits, the
+  deck's height eased from one bank's height to the other's, at least WALK_CLEARANCE
+  over the pond; the decks laid once all the boardwalks are chosen); no plant on them
+  nor WALK_CLEAR px beyond their ends (refused as placed: the random numbers drawn as
+  before, the rest of the swamp unchanged); a swamp cabin (`fishhut`, its ladder
+  toward the water) beside the far end of a few (CABINS, CABIN_APART apart, on fairly
+  flat swamp ground, to one side of the boardwalk: the way off it open).
 
 Their light (the reeds' and mushrooms' splashed and blurred, the wisps' softer and
 wider over the water) is the third box of `glow.png`, cropped to where it shines. In
 the engine: BIOME_WEATHERS `swamp` (morning mist, fireflies and fog common; « Feux du
 marais » `marsh-lights`, a night of green-blue haze and fireflies, uncommon). Today:
 395 swamp trees, 1 051 glowing reeds, 183 + 125 small glowing mushrooms, 113 wisps,
-16 boardwalks (76 segments), 5 cabins; glow box 424 x 348.
+16 boardwalks (89 spans, 521 deck points), 5 cabins; glow box 424 x 348. Drive one:
+(13183, 16100) heading south across the pond to (13183, 16370).
 
 ## Lava Works' valley of forges (`forge_valley.py`)
 
@@ -552,17 +561,28 @@ side (the pieces at (along, across) px from the site). In it:
   toward the road), lanterns at its gate;
 - the koi pond (POND: the island's water too far, dug here): its water one level under
   the garden's lowest ground, the banks above it, the water bit set; `ninjaprop` 4 (Dojo
-  Sakura's red arched bridge, 64 long along y) across it (WET_OK in `check_island.py`),
-  reeds and water lilies (`reeds`, `lilypads`, their tints), lanterns at its ends;
+  Sakura's red arched bridge, 64 long along y, its deck's crown at z 0) across it along
+  v, the kart drives over it: centred on the pond's crossing at its middle, scaled
+  (BRIDGE_SCALE, 115-145 %) for its ends to reach the banks (any water left beyond its
+  ends filled up to their height: its abutments); the pond's points under it are a
+  bridge's deck (`bridges.lay_walkway`) at its floor's height along the arch (BRIDGE_FLOOR:
+  1.75 model units at the ends, 9.75 at the crown, times its scale), its rails solid
+  (WET_OK in `check_island.py`); reeds and water lilies (`reeds`, `lilypads`, their
+  tints: drawn round the pond's middle as before, then those on the bridge's way and
+  30 px beyond its ends dropped, the village's random numbers unchanged), lanterns
+  beside its ends;
 - `watchtower` (TOWERS, 5: four leaning stilts braced crosswise, a plank parapet, a
   hipped roof of dark shingles, a paper lantern glowing at night, a ladder at its front
   turned toward the village; solid [7, 8]); cherry trees round the compound and the
   pond (SAKURA).
 
 `ninjaprop` is drawn in variants (PARTS bits 1, 2, 4; SOLID_VARIANTS 2.2, [4.2, 1.4],
-[15.5, 33]). Today: 44 plaster walls, 24 hedges, 38 bamboo sections, 11 stone lanterns,
+[0.6, 24, 14]: the footbridge's rails only, the kart on its deck between them; the
+footbridge's geometry lowered by its crown, `LowPolyBuilder.lift`). Today: 44 plaster walls, 24 hedges, 38 bamboo sections, 11 stone lanterns,
 1 hall, 2 pagodas, a bell pavilion, 2 torii, 9 dummies, 3 targets, the footbridge, 5
-watchtowers, 17 cherry trees, 21 reeds, 10 lilies; the pond 88 points.
+watchtowers, 17 cherry trees, 15 reeds, 10 lilies; the pond 88 points; the footbridge at
+(6415, 3777), scale 145, 35 deck points, floor 234 to 251 px (drive it from (6352,
+3687) heading 35 degrees, toward the south-east).
 
 ## Big props' footings (`footings.py`)
 
@@ -821,6 +841,13 @@ the forest, jungle, swamp, mushroom and taiga, `bridgestone` (a stone arch, 48 p
 elsewhere. Their parapets stop the kart (`SOLID_PROPS`: two thin footprints at ±19.5
 model units). Laid after every other prop (their placements unchanged). 9 bridges on
 island 1 (3 stone, 5 wood, 1 deck: the forest's lake).
+
+Walkways (`lay_walkway`, `walkway_strip`): the same deck off the roads, for the
+footbridges the kart drives across: the water points of a strip get the walkway's floor
+height and both bits, and join `fin["deck"]` (the shore drawn as under the bridges;
+`lay_bridges` keeps the decks laid before it). Used by the swamp's boardwalks
+(`swamp_glow.py`) and Dédale Ninja's footbridge (`ninja_village.py`); their model's floor
+stands at z 0, the height the engine reads at its centre.
 
 ## Mountain roads (`mountain_roads.py`)
 

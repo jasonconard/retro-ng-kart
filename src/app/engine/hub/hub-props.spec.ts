@@ -561,6 +561,9 @@ describe("hub props: Dédale Ninja's hidden village", () => {
         case 4: {
           expect(x).toBeLessThanOrEqual(15.6);
           expect(y).toBeLessThanOrEqual(33);
+          // (its deck's crown at z 0, the kart's floor: only the rails and posts
+          // over it)
+          expect(position?.getZ(i) ?? 0).toBeLessThanOrEqual(7.5);
 
           break;
         }
