@@ -68,6 +68,9 @@ WALK_TYPE = "bridgewood"
 WALK_STRETCH = (0.85, 1.15)
 WALK_HALF = 34
 WALK_CLEAR = 24
+#: No river nor lake straight on from a boardwalk's far end for this far (px): the
+#: kart driving off it lands on the bank, not in the water beyond a thin strip of mud
+WALK_RUNOUT = 48
 #: The floor at least this high above the pond (px)
 WALK_CLEARANCE = 2
 #: The cabins at a boardwalk's end: at most this many, this far apart (px), the
@@ -142,6 +145,15 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         return swamp[j, i] and not blocked[j, i] and not taken[j, i] and \
             far_from_sites(x, y)
 
+    def dry_ahead(x, y, dx, dy):
+        """No river nor lake straight on from a boardwalk's far end (x, y) for
+        WALK_RUNOUT px: the kart driving off it lands on dry ground"""
+        for t in np.arange(0, WALK_RUNOUT + 1, 4):
+            j, i = cell_of(x + dx * t, y + dy * t)
+            if fin["water"][j, i] and not ponds[j, i]:
+                return False
+        return True
+
     # (the boardwalks' strips and their ends: no plant there, set once they're laid)
     walk_clear = np.zeros((H, W), bool)
 
@@ -203,7 +215,7 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
             if not BOARDWALK_SPAN[0] <= b - a <= BOARDWALK_SPAN[1]:
                 continue
             ex, ey = x + dx * (b + cell), y + dy * (b + cell)
-            if not free(ex, ey):
+            if not free(ex, ey) or not dry_ahead(ex, ey, dx, dy):
                 continue
             # (the floor: from one bank's height to the other's, above the pond)
             floor = (h[cell_of(x + dx * (a - cell), y + dy * (a - cell))],

@@ -98,7 +98,7 @@ const SPIN_VERTEX = /* glsl */ `
     mat4 hubModel = modelMatrix;
   #endif
   vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float hubAngle = hubSpin * (uWindPhase * uSpinSpeed
+  float hubAngle = hubSpin * (mix(uWindPhase, uHubTime, uSpinCurrent) * uSpinSpeed
     + hubWindHash(floor(hubFoot.xy)) * 6.2831);
   vec2 hubArm = vec2(transformed.x, transformed.z - uSpinHeight);
   float hubCos = cos(hubAngle);
@@ -125,7 +125,7 @@ const SPIN_UPRIGHT_VERTEX = /* glsl */ `
     mat4 hubModel = modelMatrix;
   #endif
   vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float hubAngle = hubSpin * (uWindPhase * uSpinSpeed
+  float hubAngle = hubSpin * (mix(uWindPhase, uHubTime, uSpinCurrent) * uSpinSpeed
     + hubWindHash(floor(hubFoot.xy)) * 6.2831);
   vec2 hubArm = transformed.xy * mix(1.0, uNight, hubSpin);
   float hubCos = cos(hubAngle);
@@ -231,8 +231,12 @@ const FOAM_SHADE = "#dcecf6";
 /** The mist at a fall's foot (drawn translucent: MIST_OPACITY) */
 const MIST = "#eef6fb";
 const MIST_SPRAY = "#f8fcff";
-const MIST_OPACITY = 0.3;
-/** The mist's sheets: x, y, radius, height, z (model units) */
+const MIST_OPACITY = 0.22;
+/**
+ * The mist's sheets: x, y, radius, height, z (model units): low and thin over the
+ * pool (thicker or higher, the overlapping sheets and sprays read as a white cloud
+ * hiding the foot of the fall)
+ */
 const MIST_SHEETS: readonly (readonly [
   number,
   number,
@@ -240,10 +244,12 @@ const MIST_SHEETS: readonly (readonly [
   number,
   number,
 ])[] = [
-  [0, 2, 12, 2.6, 2.4],
-  [-8, 7, 8, 2.2, 1.8],
-  [8, 6, 9, 2.4, 2.1],
+  [0, 2, 10.5, 2, 2],
+  [-7, 7, 7, 1.7, 1.5],
+  [7, 6, 7.5, 1.8, 1.7],
 ];
+/** The two sprays rising by the veil: x (±), y, radius, height, z (model units) */
+const MIST_SPRAYS = [5, -4, 3.4, 3.6, 5] as const;
 
 /** The desert's ruins: weathered sandstone */
 const RUIN = "#cfb283";
@@ -473,12 +479,15 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
   ],
   boulder: [
     [1, 1, 1],
-    // (a soft bluish white: the salt flat's, Patinoire Glacier's snowy boulders and
+    // (a soft bluish white: the snow's and Patinoire Glacier's snowy boulders and
     // ice blocks; stronger, they turned a saturated cyan)
     [2.05, 2.3, 2.75],
     [2.9, 0.95, 0.6],
     [0.7, 0.64, 0.86],
     [0.3, 0.28, 0.3],
+    // (the salt flat's, desert_biomes.py: a salt-crusted off-white, warm grey in the
+    // shade; the snowy boulders' bluish white turned slate blue on the white salt)
+    [2.35, 2.27, 2.14],
   ],
   petrified: [
     [1.45, 0.82, 0.6],
@@ -1323,14 +1332,15 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /**
    * A fall's mist at its foot: low wide sheets over the pool and two sprays rising by
    * the veil (-y, upstream), translucent; they sway and breathe in the shader
-   * (`mistMaterial`). About 30 across, 12 high
+   * (`mistMaterial`). About 26 across, 9 high
    */
   mist: (b) => {
     for (const [x, y, r, h, z] of MIST_SHEETS) {
       b.blob([x, y, z], r, h, MIST, 0.3);
     }
-    for (const x of [-5, 5]) {
-      b.blob([x, -4, 7], 4.5, 5, MIST_SPRAY, 0.35);
+    const [sx, sy, sr, sh, sz] = MIST_SPRAYS;
+    for (const x of [-sx, sx]) {
+      b.blob([x, sy, sz], sr, sh, MIST_SPRAY, 0.35);
     }
   },
   foam: (b) => {
@@ -5854,14 +5864,22 @@ const MILL_WHEEL = { z: 8, radius: 9.6, y0: 9.4, y1: 12.6 };
  * marked `hubSpin` = 1), turned
  * in the vertex shader around a horizontal axis along the model's y, through x = 0,
  * z = `height` (or, `upright`, around the model's z axis, reaching out at night only):
- * about one turn in 7 s in a calm, faster in the wind, each instance at its own angle.
+ * about one turn in 7 s in a calm, faster in the wind, each instance at its own angle;
+ * `current`: turned by the stream, not the wind (one slow, steady turn in CURRENT_TURN
+ * s on the hub's clock, whatever the weather).
  */
 const SPINNING: Record<
   string,
-  { height: number; upright?: boolean; build: (b: LowPolyBuilder) => void }
+  {
+    height: number;
+    upright?: boolean;
+    current?: boolean;
+    build: (b: LowPolyBuilder) => void;
+  }
 > = {
   watermill: {
     height: MILL_WHEEL.z,
+    current: true,
     /** The paddle wheel in front of the house, over its race */
     build: (b) => millWheel(b),
   },
@@ -6914,6 +6932,11 @@ function partSwayMaterial(
 
 /** The spinning parts' speed (rad per unit of the wind's phase: ~0.85 a second calm) */
 const SPIN_SPEED = 1.05;
+/**
+ * The parts turned by the stream (SPINNING `current`): one turn in this long (s, on the
+ * hub's clock: its wrap a whole number of turns, never a jump)
+ */
+const CURRENT_TURN = 8;
 
 /** A prop's material swaying in the wind (its model's height, its bends) */
 function swayMaterial(
@@ -6949,24 +6972,32 @@ function swayMaterial(
 /**
  * A material turning a prop's spinning part (`hubSpin` = 1) around its axis (along the
  * model's y, at `height`), by the wind's phase (turning faster in the wind, never
- * jumping), each instance at its own angle (from its foot's position)
+ * jumping) or, `current`, by the hub's clock (a slow, steady turn: the same program,
+ * only its uniforms differ), each instance at its own angle (from its foot's position)
  */
-function spinMaterial(height: number, upright = false): MeshBasicMaterial {
+function spinMaterial(
+  height: number,
+  upright = false,
+  current = false
+): MeshBasicMaterial {
   const uniforms = {
     uSpinHeight: { value: height },
-    uSpinSpeed: { value: SPIN_SPEED },
+    uSpinSpeed: { value: current ? (Math.PI * 2) / CURRENT_TURN : SPIN_SPEED },
+    uSpinCurrent: { value: current ? 1 : 0 },
   };
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: upright ? "-spin-upright" : "-spin",
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, uniforms);
+        Object.assign(shader.uniforms, HUB_WIND, HUB_TIME, uniforms);
         shader.vertexShader = shader.vertexShader
           .replace(
             "void main() {",
             `${WIND_GLSL}
             attribute float hubSpin;
+            uniform float uHubTime;
+            uniform float uSpinCurrent;
             uniform float uSpinHeight;
             uniform float uSpinSpeed;
             uniform float uNight;
@@ -7669,7 +7700,8 @@ export class PropMaterials {
         material = this.part;
       }
     } else if (SPINNING[type]) {
-      material = spinMaterial(SPINNING[type].height, SPINNING[type].upright);
+      const { height, upright, current } = SPINNING[type];
+      material = spinMaterial(height, upright, current);
       this.own.push(material);
     } else
       switch (type) {
