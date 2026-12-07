@@ -2039,3 +2039,90 @@ describe("hub props: Frost Peak's run", () => {
     }
   });
 });
+
+describe("hub props: Dédale Ninja's castle", () => {
+  /** A variant's vertices (units, a px each: laid at 100 / 1.5 %): their reach along
+   * x and y, top, the lowest within |x| < inner */
+  function variant(type: string, bit: number, inner = 0) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const box = { x: 0, y: 0, z: 0, inside: Infinity, count: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const z = position?.getZ(i) ?? 0;
+      box.x = Math.max(box.x, x);
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, z);
+      if (x < inner) {
+        box.inside = Math.min(box.inside, z);
+      }
+      box.count++;
+    }
+    return box;
+  }
+
+  it("draws each piece as a part, one bit each", () => {
+    for (const bit of [1, 2, 4, 8, 16, 32, 64]) {
+      expect(
+        variant("castlewall", bit).count,
+        `castlewall ${bit}`
+      ).toBeGreaterThan(0);
+    }
+    for (const bit of [1, 2, 4, 8, 16, 32]) {
+      expect(
+        variant("castlekeep", bit).count,
+        `castlekeep ${bit}`
+      ).toBeGreaterThan(0);
+    }
+    expect(SLOPED_PROPS["castlewall"]).toBe(128);
+  });
+
+  it("draws its covered galleries' ceiling over the road, its walls beyond it", () => {
+    // (the road 30 px either side of the centreline at least: nothing under 20 px,
+    // the camera 8 px over the ground)
+    const gallery = variant("castlewall", 8, 30);
+    expect(gallery.inside).toBeGreaterThan(20);
+    // (its lantern hung from the ceiling, high over the kart)
+    const lantern = variant("castlewall", 16, Infinity);
+    expect(lantern.inside).toBeGreaterThan(14);
+    for (const key of [8, 24]) {
+      const walls = SOLID_VARIANTS["castlewall"][key] as readonly SolidBox[];
+      for (const [cx, , hx] of walls) {
+        expect(Math.abs(cx) - hx).toBeGreaterThan(30);
+      }
+    }
+    // (its portal and gates open over the road too, their posts their solids)
+    const portal = variant("castlekeep", 32, 30);
+    expect(portal.inside).toBeGreaterThan(20);
+    for (const key of [2, 32]) {
+      const posts = SOLID_VARIANTS["castlekeep"][key] as readonly SolidBox[];
+      expect(posts.length).toBe(2);
+      for (const [cx, , hx] of posts) {
+        expect(Math.abs(cx) - hx).toBeGreaterThan(30);
+      }
+    }
+  });
+
+  it("stops the kart at the faces, the base's edge and the parapets", () => {
+    for (const key of [1, 33, 65, 97, 2, 4]) {
+      expect(SOLID_VARIANTS["castlewall"][key], `${key}`).toBeDefined();
+    }
+  });
+
+  it("draws the keep tall within its platform, and poorer afar", () => {
+    const keep = variant("castlekeep", 1);
+    expect(keep.z).toBeGreaterThan(40);
+    expect(keep.x).toBeLessThan(60);
+    expect(keep.y).toBeLessThan(60);
+    const far = propModel("castlekeep", true);
+    const near = propModel("castlekeep");
+    expect(far).not.toBeNull();
+    expect(far?.getAttribute("position").count ?? 0).toBeLessThan(
+      (near?.getAttribute("position").count ?? 0) / 4
+    );
+  });
+});

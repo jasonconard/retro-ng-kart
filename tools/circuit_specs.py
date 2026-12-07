@@ -3,8 +3,8 @@
 A spec with `built_by` is now built by its own script (build_circuits.py skips it). Frost
 Peak's keeps only its name and theme: its track is its script's (tools/frost_peak_map.py),
 read from there by the hub's tools (tools/hub/circuits.py lays it on the island).
-Dédale Ninja's (tools/ninja_castle_map.py) keeps its old maze for the hub's tools until
-the island gets its castle.
+Dédale Ninja's too (tools/ninja_castle_map.py, a castle in relief: the hub's tools lay
+it, tools/hub/ninja_castle.py).
 
 Centerlines in 32px tiles (a 40×40 grid), driven in their order (the start on the first
 segment). Regions: rectangles in map pixels.
@@ -116,18 +116,8 @@ SPECS = [
         ],
     },
     {
-        # (built by its own script now, a castle in relief; the rest of its spec is
-        # the old maze the hub's tools still lay on the island, until it is re-laid)
         "id": "ninja-maze", "name": "Dédale Ninja", "theme": "ninja", "kind": "walls",
         "built_by": "tools/ninja_castle_map.py",
-        "half": 40, "gap": 12, "sky": "#0c1430",
-        "centerline": [(4, 4), (14, 4), (14, 10), (10, 10), (10, 16), (20, 16), (20, 4),
-                       (36, 4), (36, 14), (28, 14), (28, 22), (36, 22), (36, 36), (24, 36),
-                       (24, 28), (14, 28), (14, 36), (4, 36)],
-        "regions": [{"rect": (0, 20 * T, 40 * T, 40 * T), "facade": "wall2"}],
-        "heights": [64, 80],
-        "lamp": lamp("lantern", width=8, height=14, spacing=130),
-        "lighting": night(0.5, "#7080b0", "#ffcc80", sky=0.6, head=12),
     },
     {
         "id": "volcano-jungle", "name": "Jungle Volcanique", "theme": "jungle", "kind": "open",
