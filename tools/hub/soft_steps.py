@@ -16,8 +16,8 @@ the rest of the island unchanged).
   (no spike). The slope never grows beyond the steepest within the rounding's reach
   (nor beyond CLIFF): the points where it would are left out and the rounding done
   again (CHECKS), the last ones put back.
-- Never: the roads and their shoulders, the trails, the bridges, the water, the lava
-  and their banks, the sea, the circuits laid into the island and their blend, the
+- Never: the roads and their shoulders, the trails, the tunnel's cut and portals
+  (fin["keep"]), the bridges, the water, the lava and their banks, the sea, the circuits laid into the island and their blend, the
   dressed sites (their plateaus, walls and terraces wanted), the big solid props'
   footprints (FOOTINGS: none floats nor sinks), the ground round the other props but
   those following the ground (LOOSE: plants, stones, wildlife), and the cliffs (a slope
@@ -165,6 +165,9 @@ def locked_mask(fin, props, prop_types, cell, trails, footprint, footprints, sca
     locked |= fin["road"] | (fin["road_dist"] < ROAD_KEEP)
     locked |= ndimage.binary_dilation(fin["circuit"], iterations=CIRCUIT_KEEP)
     locked |= _trail_band(h.shape, trails, cell)
+    # (the ground kept as it was laid: the tunnel's cut and portals, tunnels.py)
+    if "keep" in fin:
+        locked |= fin["keep"]
     jj, ii = np.mgrid[0:rows, 0:cols]
     for sid, (x, y) in sites:
         if sid in DRESSED_SITES:

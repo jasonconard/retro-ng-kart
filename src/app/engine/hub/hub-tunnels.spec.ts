@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import {
+  IslandTunnel,
+  TUNNEL_EXIT,
+  TunnelTerrain,
+  propGround,
+  tunnelFloorAt,
+} from "./hub-tunnels";
+import { propModel } from "./hub-props";
+import type { Island, IslandProp } from "./island";
+
+/** A tunnel along x from 1000 to 1800 at y 500, its floor at 100; a mountain of 400 */
+const TUNNEL: IslandTunnel = {
+  a: [1000, 500, 100],
+  b: [1800, 500, 100],
+  half: 30,
+  width: 48,
+};
+
+function fakeIsland(): Island {
+  const mountain = (x: number) => (x > 1000 && x < 1800 ? 400 : 100);
+  return {
+    ledges: false,
+    grip: 0.8,
+    info: {
+      tunnels: [TUNNEL],
+      propTypes: ["pine", "tunnel", "tunnelsection"],
+      roadGround: 1,
+    },
+    heightAt: (x: number) => mountain(x),
+    ground: () => 0.7,
+    isWater: (x: number) => x > 1300 && x < 1400,
+  } as unknown as Island;
+}
+
+describe("hub tunnels: the kart under the mountain", () => {
+  it("keeps the island for a kart outside, on the mountain above too", () => {
+    const terrain = new TunnelTerrain(fakeIsland());
+    terrain.follow(1400, 500, 400, false);
+    expect(terrain.inside).toBe(-1);
+    expect(terrain.heightAt(1400, 500)).toBe(400);
+    expect(terrain.ground(1400, 500)).toBe(0.7);
+    expect(terrain.grip).toBe(0.8);
+  });
+
+  it("enters by a portal on its lane at the floor's height, not jumping over it", () => {
+    const terrain = new TunnelTerrain(fakeIsland());
+    terrain.follow(950, 500, 160, false);
+    expect(terrain.inside).toBe(-1);
+    terrain.follow(950, 500, 100, true);
+    expect(terrain.inside).toBe(-1);
+    terrain.follow(950, 560, 100, false);
+    expect(terrain.inside).toBe(-1);
+    terrain.follow(950, 510, 100, false);
+    expect(terrain.inside).toBe(0);
+  });
+
+  it("drives on the floor between the walls, nothing of the mountain counting", () => {
+    const terrain = new TunnelTerrain(fakeIsland());
+    terrain.follow(1850, 500, 100, false);
+    expect(terrain.inside).toBe(0);
+    expect(terrain.heightAt(1350, 500)).toBe(100);
+    expect(terrain.isWater(1350, 500)).toBe(false);
+    expect(terrain.ground(1350, 520)).toBe(1);
+    expect(terrain.ground(1350, 540)).toBe(0);
+    // (the camera beside the kart, still under the vault)
+    expect(terrain.heightAt(1350, 545)).toBe(100);
+  });
+
+  it("leaves by either portal", () => {
+    const terrain = new TunnelTerrain(fakeIsland());
+    terrain.follow(950, 500, 100, false);
+    terrain.follow(1400, 500, 100, false);
+    expect(terrain.inside).toBe(0);
+    terrain.follow(1800 + TUNNEL_EXIT + 1, 500, 100, false);
+    expect(terrain.inside).toBe(-1);
+    expect(terrain.heightAt(1400, 500)).toBe(400);
+  });
+
+  it("stands the tunnel's props on its floor, the others on the ground", () => {
+    const island = fakeIsland();
+    const prop = (type: number, x: number): IslandProp => ({
+      type,
+      x,
+      y: 500,
+      scale: 1,
+      rotation: 0,
+    });
+    expect(propGround(island, prop(2, 1400))).toBe(100);
+    expect(propGround(island, prop(1, 1000))).toBe(100);
+    expect(propGround(island, prop(0, 1400))).toBe(400);
+    expect(tunnelFloorAt([TUNNEL], 1400, 700)).toBeNaN();
+  });
+});
+
+describe("hub tunnels: the models", () => {
+  it("builds the portal and the tube's section", () => {
+    for (const type of ["tunnel", "tunnelsection"]) {
+      const geometry = propModel(type);
+      expect(geometry?.getAttribute("position").count, type).toBeGreaterThan(0);
+    }
+  });
+
+  it("leaves the tube's lane clear: nothing over its floor below the vault", () => {
+    const position = propModel("tunnelsection")?.getAttribute("position");
+    expect(position).toBeTruthy();
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const x = position?.getX(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      // (the lane: within 20 of the axis, the kart's camera ~8 high)
+      if (Math.abs(x) < 20) {
+        expect(z <= 0.1 || z >= 25, `${x}, ${z}`).toBe(true);
+      }
+    }
+  });
+});

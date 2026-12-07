@@ -16,6 +16,7 @@ import {
   ATTR_BIOME,
   ATTR_BRIDGE,
   ATTR_LAVA,
+  ATTR_PORTAL,
   ATTR_ROAD,
   ATTR_WATER,
   Island,
@@ -774,7 +775,8 @@ export class HubGrass {
         Math.floor((x0 + GRASS_TILE / 2) / ROAD_BUCKET)
     );
     const out: number[] = [];
-    const blocked = ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE;
+    const blocked =
+      ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE | ATTR_PORTAL;
     for (let gy = 0; gy < side; gy++) {
       for (let gx = 0; gx < side; gx++) {
         // (always as many draws: the same clumps whatever is rejected)
@@ -913,7 +915,8 @@ export class HubGrass {
    */
   private joinAt(x: number, y: number, own: number): Float32Array | null {
     const island = this.island;
-    const blocked = ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE;
+    const blocked =
+      ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE | ATTR_PORTAL;
     const qx = x + (noise(x / 96, y / 96, 29) - 0.5) * 2 * JOIN_WOBBLE;
     const qy = y + (noise(x / 96, y / 96, 31) - 0.5) * 2 * JOIN_WOBBLE;
     const weights = this.joinWeights;

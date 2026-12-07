@@ -2,8 +2,10 @@
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
 decks or water far too high, props standing in the water or on a road, big props whose feet
-float (footings.py), props of an unknown type, biomes out of the island's list, missing files. Prints a report; exits 1 when something is beyond the
-tolerances (the night's polishing runs it after each round).
+float (footings.py), props of an unknown type, biomes out of the island's list, missing
+files, a tunnel's tube under too little ground or its mouths off its floor
+(tunnels.py). Prints a report; exits 1 when something is beyond the tolerances (the
+night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 """
@@ -32,10 +34,10 @@ PROPS_ROAD_ALLOWED = 40
 PROPS_FLOATING_ALLOWED = 0
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
 #: (and the birds flying above; the mountain roads' walls on its edge, their galleries
-#: over it)
+#: over it; a tunnel's portals on its approach)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
               "bridgestone", "bridgewood", "bridgedeck", "birds",
-              "parapet", "gallery"}
+              "parapet", "gallery", "tunnel", "tunnelsection"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
@@ -52,6 +54,14 @@ GLOW_LIGHTS = 10
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
+#: A tunnel (tunnels.py): the ground over its tube (its TUNNEL points, bit 1, but its
+#: portals' strips, bit 2) at least this above its floor (px: its vault's top ~47);
+#: its approach this close to its floor's height (px) out of each portal (px along
+#: its axis, across it)
+TUNNEL_COVER = 50.0
+MOUTH_LEVEL = 3.0
+MOUTH_ALONG = (28, 72)
+MOUTH_ACROSS = 16
 
 
 def load(base):
@@ -178,6 +188,49 @@ def main():
             len(afloat), PROPS_FLOATING_ALLOWED, ", ".join(
                 "%s (%d, %d) %.0f px" % (kind, x, y, dip)
                 for dip, kind, _, x, y in afloat[:6])))
+
+    # The tunnels: the ground over each tube above its floor, its mouths level with it
+    tunnels = info.get("tunnels", [])
+    tube = ((a & 0x01) > 0) & ~((a & 0x02) > 0)
+    jj, ii = np.nonzero(tube)
+    report["tunnels"] = len(tunnels)
+    on_tube = np.zeros(len(jj), bool)
+    for tunnel in tunnels:
+        (ax, ay, az), (bx, by, bz) = tunnel["a"], tunnel["b"]
+        length = float(np.hypot(bx - ax, by - ay))
+        ux, uy = (bx - ax) / length, (by - ay) / length
+        ox, oy = ii * cell - ax, jj * cell - ay
+        t, s = ox * ux + oy * uy, oy * ux - ox * uy
+        mine = (t >= 0) & (t <= length) & (np.abs(s) <= tunnel["width"])
+        on_tube |= mine
+        floor = az + (bz - az) * np.clip(t / length, 0, 1)
+        low = mine & (h[jj, ii] - floor < TUNNEL_COVER)
+        report["tunnel_low"] = report.get("tunnel_low", 0) + int(low.sum())
+        if low.any():
+            problems.append("%d points over the tunnel (%d, %d)-(%d, %d) less than %.0f px "
+                            "above its floor, first: %s" % (
+                                low.sum(), ax, ay, bx, by, TUNNEL_COVER, ", ".join(
+                                    "(%d, %d) %.0f px" % (i * cell, j * cell, h[j, i] - f)
+                                    for j, i, f in list(zip(jj[low], ii[low],
+                                                            floor[low]))[:6])))
+        # (its mouths: the approach's ground out of each portal at the floor's height)
+        for (px, py, pz), sign in (((ax, ay, az), -1), ((bx, by, bz), 1)):
+            along = np.arange(MOUTH_ALONG[0], MOUTH_ALONG[1] + 1, 4.0) * sign
+            across = np.linspace(-MOUTH_ACROSS, MOUTH_ACROSS, 5)
+            tt, ss = np.meshgrid(along, across)
+            x = px + tt * ux - ss * uy
+            y = py + tt * uy + ss * ux
+            ground = ndimage.map_coordinates(h, [y.ravel() / cell, x.ravel() / cell], order=1)
+            off = np.abs(ground - pz).max()
+            if off > MOUTH_LEVEL:
+                problems.append("the tunnel's mouth at (%d, %d): its approach %.1f px off "
+                                "its floor (%.0f px)" % (px, py, off, pz))
+        if sum(1 for p in props if 0 <= p[0] < len(types) and types[p[0]] == "tunnel" and
+               min(np.hypot(p[1] - ax, p[2] - ay), np.hypot(p[1] - bx, p[2] - by)) < 2) != 2:
+            problems.append("the tunnel (%d, %d)-(%d, %d) without its two portals" % (
+                ax, ay, bx, by))
+    if (~on_tube).any():
+        problems.append("%d tunnel points off every tunnel" % (~on_tube).sum())
 
     # Files the island names
     for key in ("minimap", "shore"):
