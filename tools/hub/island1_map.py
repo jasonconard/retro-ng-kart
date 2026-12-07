@@ -63,6 +63,7 @@ from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from signposts import place_signposts
 from soft_steps import soften_steps
+from streams import lay_streams
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
 from tunnels import lay_tunnel
 
@@ -2202,6 +2203,15 @@ def export(data, out_dir):
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,
                  {**FOOTPRINTS, **RUIN_FOOTPRINTS}, HUB_PROP_SCALE)
+    # The streams: brooks from their sources down to the rivers and lakes (last: every
+    # road, bridge, trail, site, circuit and prop off their beds stays where it was;
+    # the ground changed round their new water only)
+    props, _ = lay_streams(
+        fin, names, props, PROP_TYPES, CELL,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
+        [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
+        trails + approaches, footprint_cells, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
+        HUB_PROP_SCALE, shape_banks, A_WATER, SEED + 2054)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
