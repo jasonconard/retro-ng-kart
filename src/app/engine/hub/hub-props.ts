@@ -1425,6 +1425,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   parapet: (b) => b.box([0, 0, -7], 3, 20, 7, 0, WALL_STONE_DARK),
   /** An avalanche gallery's segment (24 long, 44 across): see gallery() */
   gallery: (b) => gallery(b),
+  // ---- The city's street furniture (city_streets.py), on the sidewalks ----
+  /** A bench, a bin, a fire hydrant or a planter: PARTS, its variants */
+  streetprop: () => undefined,
+  /** Radius 0.5, ~16 high: a traffic light, its heads facing +y and +x */
+  trafficlight: (b) => trafficLight(b),
+  /** 16 × 6, ~12 high: a bus shelter or a newsstand kiosk: PARTS, its variants */
+  busstop: () => undefined,
 };
 
 /**
@@ -2605,8 +2612,187 @@ function gardenPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+const STREET_IRON = "#3a3d4a";
+const STREET_IRON_LIGHT = "#5a5e6c";
+const BIN_GREEN = "#3f6e4a";
+const BIN_GREEN_LIGHT = "#5a8a62";
+const HYDRANT_RED = "#c8322b";
+const HYDRANT_CAP = "#e8e0d0";
+const PLANTER = "#c9c2b6";
+const PLANTER_DARK = "#a39c90";
+const SIGNAL_HEAD = "#2a2d33";
+const SIGNAL_RED = "#ff4a3a";
+const SIGNAL_GREEN = "#5cff8a";
+const SIGNAL_OFF = "#4a4f58";
+const SHELTER_GLASS = "#9cc8dc";
+const SHELTER_ROOF = "#d8dce2";
+const BUS_SIGN = "#2f6fc8";
+const AD_LIGHT = "#fff1c8";
+const KIOSK_GREEN = "#2f7a54";
+const KIOSK_GREEN_DARK = "#235c3f";
+const KIOSK_SIGN = "#ffd84a";
+const MAGAZINES = ["#e8503a", "#3f8fd8", "#f0d040", "#e070b0", "#f4f1ea"];
+
 /**
- * 24 × 9, a wreck run aground: a hull heeled over toward -y, sunk to its bilge in the
+ * The city's street furniture, one per variant (the prop's 6th number, a bit each:
+ * city_streets.py's STREET_PROPS), its front (+y) toward the street: a bench (1), a
+ * bin (2), a fire hydrant (4), a concrete planter (8: the tree in it is a birch of its
+ * own)
+ */
+function streetPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    // (cast iron sides, wooden slats on the seat and the back)
+    for (const x of [-4.4, 4.4]) {
+      b.box([x, 0.3, 0], 0.6, 2.8, 2.6, 0, STREET_IRON);
+      b.box([x, -1.3, 2.6], 0.5, 0.5, 3.4, 0, STREET_IRON);
+    }
+    for (const y of [-0.5, 0.5, 1.5]) {
+      b.box([0, y, 2.6], 10, 0.8, 0.4, 0, WOOD_LIGHT);
+    }
+    for (const z of [3.6, 4.8]) {
+      b.box([0, -1.4, z], 10, 0.3, 0.8, 0, WOOD);
+    }
+  });
+  part(2, 1, 0, () => {
+    // (a round bin on a post, its rim, a lighter band)
+    b.prism([0, 0, 0], [0, 0, 1.2], 0.35, 0.35, 4, STREET_IRON);
+    b.prism([0, 0, 1.2], [0, 0, 4.6], 1.3, 1.45, 8, BIN_GREEN, STREET_IRON);
+    b.prism([0, 0, 3.4], [0, 0, 3.9], 1.5, 1.5, 8, BIN_GREEN_LIGHT);
+    b.prism([0, 0, 4.6], [0, 0, 4.9], 1.6, 1.6, 8, STREET_IRON_LIGHT);
+  });
+  part(4, 1, 0, () => {
+    // (its body, a domed cap, two nozzles on its sides, one in front)
+    b.prism([0, 0, 0], [0, 0, 0.5], 1.2, 1.2, 6, HYDRANT_RED);
+    b.prism([0, 0, 0.5], [0, 0, 3.2], 0.85, 0.75, 6, HYDRANT_RED);
+    b.blob([0, 0, 3.3], 0.8, 0.7, HYDRANT_CAP, 0.05);
+    for (const x of [-1, 1]) {
+      b.prism([0, 0, 2.2], [x * 1.4, 0, 2.2], 0.35, 0.35, 5, HYDRANT_RED);
+    }
+    b.prism([0, 0, 1.8], [0, 1.4, 1.8], 0.45, 0.45, 5, HYDRANT_CAP);
+  });
+  part(8, 1, 0, () => {
+    // (a square concrete planter, its rim lighter, the soil in it)
+    b.box([0, 0, -0.5], 6, 6, 3.3, 0, PLANTER_DARK);
+    b.box([0, 0, 2.8], 6.4, 6.4, 0.5, 0, PLANTER);
+    b.box([0, 0, 2.9], 5, 5, 0.45, 0, SOIL);
+  });
+}
+
+/**
+ * Radius 0.5, ~16 high: a traffic light at a crossing's corner, a head facing +y
+ * (its red lit), another facing +x (its green lit: the crossing's other street), a
+ * box at the post's foot
+ */
+function trafficLight(b: LowPolyBuilder) {
+  b.prism([0, 0, 0], [0, 0, 15.4], 0.45, 0.4, 6, STREET_IRON);
+  b.box([0, 0, 0], 1.6, 1.2, 2.6, 0, STREET_IRON_LIGHT);
+  const heads: [number, number, string[]][] = [
+    // (the way it faces, x then y; its lamps from the top)
+    [0, 1, [SIGNAL_RED, SIGNAL_OFF, SIGNAL_OFF]],
+    [1, 0, [SIGNAL_OFF, SIGNAL_OFF, SIGNAL_GREEN]],
+  ];
+  for (const [fx, fy, lamps] of heads) {
+    const c: Vec = [fx * 0.9, fy * 0.9, 10.6];
+    b.box(c, fy ? 1.6 : 1.1, fy ? 1.1 : 1.6, 4.8, 0, SIGNAL_HEAD);
+    lamps.forEach((color, k) => {
+      const z = 14.6 - k * 1.5;
+      const lit = color !== SIGNAL_OFF;
+      b.blob([fx * 1.5, fy * 1.5, z], 0.55, 0.55, color, 0.05, lit);
+      // (a visor over each lamp)
+      b.box(
+        [fx * 1.7, fy * 1.7, z + 0.55],
+        fy ? 1.3 : 0.6,
+        fy ? 0.6 : 1.3,
+        0.2,
+        0,
+        SIGNAL_HEAD
+      );
+    });
+  }
+}
+
+/**
+ * A bus shelter (1) or a newsstand kiosk (2), 16 × 6, its front (+y) toward the
+ * street: the shelter's glass back and sides, its roof, bench and lit poster, the bus
+ * stop's sign on a post; the kiosk's green booth, its counter and awning, its
+ * magazines in front, its lit sign
+ */
+function busStopParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    for (const [x, y] of [
+      [-7.6, -2.6],
+      [7.6, -2.6],
+      [-7.6, 2.4],
+      [7.6, 2.4],
+    ]) {
+      b.box([x, y, 0], 0.5, 0.5, 11, 0, STEEL_DARK);
+    }
+    // (the glass: back, the side away from the bus's arrival)
+    b.box([0, -2.6, 1], 15, 0.25, 9, 0, SHELTER_GLASS);
+    b.box([-7.6, 0, 1], 0.25, 4.8, 9, 0, SHELTER_GLASS);
+    b.box([0, -0.2, 11], 17, 6.6, 0.6, 0, SHELTER_ROOF);
+    b.box([0, -0.2, 10.8], 16.6, 6.2, 0.3, 0, STEEL_DARK);
+    // (the bench along the back)
+    b.box([0, -1.6, 0], 9, 0.4, 2.8, 0, STEEL_DARK);
+    b.box([0, -1.4, 2.8], 9, 1.6, 0.4, 0, WOOD_LIGHT);
+    // (a lit poster on the open side, both faces)
+    for (const x of [7.4, 7.8]) {
+      b.tri([x, -2.2, 2], [x, 2, 2], [x, 2, 9], AD_LIGHT, true, true);
+      b.tri([x, -2.2, 2], [x, 2, 9], [x, -2.2, 9], AD_LIGHT, true, true);
+    }
+    b.box([7.6, 0, 1.6], 0.6, 4.8, 0.4, 0, STEEL_DARK);
+    b.box([7.6, 0, 9], 0.6, 4.8, 0.4, 0, STEEL_DARK);
+    // (the stop's sign: a post at the kerb, a blue disc)
+    b.prism([9.6, 3, 0], [9.6, 3, 13], 0.3, 0.3, 5, STEEL);
+    b.box([9.6, 3, 11.2], 0.3, 2.6, 2.6, 0, BUS_SIGN);
+    b.box([9.6, 3, 11.9], 0.4, 1.4, 1.2, 0, TRIM);
+  });
+  part(2, 1, 0, () => {
+    // (the booth, its counter open toward +y, a dark inside, the awning)
+    b.box([0, -0.6, -0.5], 13, 4.6, 8.5, 0, KIOSK_GREEN);
+    b.box([0, 1.75, 3.2], 10, 0.2, 3.2, 0, ARCH_DARK);
+    b.box([0, 2, 2.9], 11, 1.2, 0.4, 0, WOOD_LIGHT);
+    b.box([0, -0.6, 8], 14.4, 6, 0.5, 0, KIOSK_GREEN_DARK);
+    for (let k = 0; k < 6; k++) {
+      const x = -6.25 + k * 2.5;
+      b.box([x, 2.9, 7.2], 2.5, 0.25, 1, 0, k % 2 ? TRIM : KIOSK_GREEN);
+    }
+    // (its lit sign on the roof)
+    b.tri(
+      [-4.5, 0.2, 8.5],
+      [4.5, 0.2, 8.5],
+      [4.5, 0.2, 10.6],
+      KIOSK_SIGN,
+      true,
+      true
+    );
+    b.tri(
+      [-4.5, 0.2, 8.5],
+      [4.5, 0.2, 10.6],
+      [-4.5, 0.2, 10.6],
+      KIOSK_SIGN,
+      true,
+      true
+    );
+    // (the magazines on racks at its sides)
+    for (const x of [-5.4, 5.4]) {
+      b.box([x, 2.9, 0], 2.4, 1.4, 2.4, 0, WOOD_DARK);
+      MAGAZINES.forEach((color, k) => {
+        b.box(
+          [x - 0.9 + (k % 3) * 0.9, 3.5, 2.4 + Math.floor(k / 3) * 0.1],
+          0.8,
+          0.3,
+          1.2,
+          0,
+          color
+        );
+      });
+    }
+  });
+}
+
+/**
+ * 24 × 9, a wreck run aground:a hull heeled over toward -y, sunk to its bilge in the
  * shallows, its planks broken open (the ribs showing), its deck broken, a broken mast,
  * another fallen across into the water, a rag of sail
  */
@@ -3462,13 +3648,16 @@ type PropPart = (
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
  * valley station's only), the gardens' swing, bench, clothesline and fruit tree (one
- * shown each), added after the prop's own model
+ * shown each), the city's bench, bin, hydrant or planter and its bus shelter or kiosk
+ * (one shown each), added after the prop's own model
  */
 const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   chalet: chaletParts,
   cablestation: cableStationParts,
   gardenprop: gardenPropParts,
   parapet: parapetParts,
+  streetprop: streetPropParts,
+  busstop: busStopParts,
 };
 
 /**

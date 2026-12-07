@@ -151,6 +151,41 @@ and the paths' cells are marked in `taken` with the farms' yards, before the pla
 flowers and small things. The terrain is unchanged. Types: hedge, gardenprop
 (`hub-props.ts`; solids in `island.ts`: the hedge's section, the props' posts).
 
+## The city's streets (`city_streets.py`)
+
+`place_props` calls `lay_city_streets` once the city's buildings, parks, lampposts and
+flowers are placed (its own random numbers, SEED + 2020: the other props keep their
+places). The alleys between the city's lots (lines every CITY_LOT px) become streets
+wherever one of the two lots beside is built or a park:
+
+- a carriageway (asphalt, a dashed centre line, a darker gutter) CARRIAGE px either
+  side of the line, a sidewalk out to SIDEWALK px (grey slabs, a lighter curb), the
+  crossings' corners paved; zebra crossings (white stripes, ZEBRA_LEN px past the
+  corner) on the arms of ZEBRA_SHARE of the crossings of 3 or 4 streets; a sidewalk
+  along the island's roads through the city (ROAD_EDGE to ROAD_SIDEWALK px from their
+  centreline: the lampposts stand on it), nothing painted on the roads themselves;
+- a paved footpath from the door (the model's +y) of PATH_SHARE of the buildings
+  straight out to the street or road in front, PATH_MAX px at most;
+- the furniture on the sidewalks, FURNITURE px from the line, never on the
+  carriageway, kept off the buildings' footprints, the sites and the props already
+  there: `streetprop` (the 6th number a bit per model: bench 1 facing the street,
+  bin 2, fire hydrant 4, planter 8 with a small birch in it) on FURNISHED of the
+  sidewalks' stretches; `trafficlight` on two opposite corners of the zebra crossings
+  of 4 streets (its red head facing +y, its green one +x, lit at night); `busstop`
+  (1: a bus shelter, its lit poster; 2: a newsstand kiosk) on SHELTER_SHARE of the
+  stretches, every ~ROAD_STOP_STEP px along the island's roads, and in KIOSK_SHARE of
+  the parks.
+
+Everything painted is one ground decal (`streets-0.png`, after the village's paths in
+`island.json` `decals`: the 7th; 2048 texels over ~8500 px, ~4 px a texel; transparent
+elsewhere), `bare`. To make room, MAX_DECALS went from 6 to 8 (`hub-decals.ts` and
+here): the ground's fragment shader reads 2 other textures (uHubGroundNoise, uGlowMap),
+so 10 texture units at most, within the 16 every WebGL 2 device has (merging the two
+fields' images instead would have moved the farms' plots); one decal is left. The
+painted cells are marked in `taken` before the small things. The terrain is unchanged.
+Types: streetprop, trafficlight, busstop (`hub-props.ts`, PARTS for the variants;
+thin solids in `island.ts`).
+
 ## The desert's oases, statues and camps (`desert_sites.py`)
 
 `place_props` calls `place_desert_sites` right after the ruins (its own random numbers,

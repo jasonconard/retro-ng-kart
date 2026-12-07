@@ -303,6 +303,11 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // the road between them)
   parapet: [1.5, 10],
   gallery: [1.6, 12, 22.2],
+  // (the city's street furniture: its benches, bins, hydrants and planters; the
+  // traffic lights' posts; the bus shelters and kiosks)
+  streetprop: 2.5,
+  trafficlight: 0.6,
+  busstop: [8, 3],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
