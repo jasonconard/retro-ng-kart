@@ -99,6 +99,14 @@ LIFT_RAIL = 5 * 0.83
 PYLON_FOOT = 4
 #: px: how far the ground under it may fall below its centre at most (footings.py)
 PYLON_DIP = 2.5
+#: Its banks too steep to drive (run_walls, features.json `walls`): a slope over
+#: WALL_SLOPE (the race's, frost_peak_map.py grounds_image); their mask's cell (px);
+#: none within WALL_BORDER px of the square's sides (its ground eased into the
+#: island's there) nor within WALL_ROAD px of an island road's edge (its spur in)
+WALL_SLOPE = 1.0
+WALL_CELL = 2
+WALL_BORDER = 24
+WALL_ROAD = 24
 
 
 def _race():
@@ -407,3 +415,92 @@ def _lift(m, origin, ground, add, prop_types, vault, k):
     clear = [_cable(supports, t) - under(t) for t in np.arange(0, length, LIFT_STEP)]
     print("frost peak's chairlift: %.0f px, %d pylons, %d spans, its cables %.0f..%.0f px "
           "over the ground" % (length, len(supports) - 2, spans, min(clear), max(clear)))
+
+
+def run_walls(spec, h, cell, roads):
+    """Frost Peak's banks too steep to drive, walled as its race walls them (its
+    grounds_image; the hub's ground has no walls of its own): a pixel of its square off
+    its road where the island's ground as laid (`h`, its points, on the facets the
+    engine draws) is steeper than WALL_SLOPE, or on the ridge the race draws along the
+    snow between two legs of the track (its lacets: none cut across); not the cliff's
+    face over the gorge (the karts may fall in), the kicker's and moguls' sides, the
+    hairpin's apex (as the race), nor the water; none near the square's sides nor the
+    island's own roads (`roads`: [(points px, half px)]: its spur in). Returns the mask
+    (bool, a WALL_CELL px cell each, from the square's corner)"""
+    assert spec["turns"] == 0, "Frost Peak's run is laid unturned"
+    mod, t = _race()
+    size = mod.SIZE
+    ox, oy = spec["x0"], spec["y0"]
+    d, edge = t["d"], t["edge"]
+    road = d < edge
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
+    ground = facet_heights(h, ox + xs + 0.5, oy + ys + 0.5, cell)
+    gy, gx = np.gradient(ground)
+    steep = np.hypot(gx, gy) > WALL_SLOPE
+    gorge = t["gorge_d"] < 110
+    ramp = np.isin(t["kind"], ("kick", "bumps")) & (d < edge + 8)
+    turn = mod.turn_zone(t["track"], t["kind"], t["position"], t["side"])
+    apex = turn & (d < edge + 8)
+    wall = steep & ~gorge & ~ramp & ~apex
+    # (the strips of snow between two legs of the track: the race's ridge along their
+    # middle)
+    tr = t["track"]
+    xy, arc, total = tr["xy"], tr["arc"], tr["total"]
+    legs = 0
+    for i, j in mod.cKDTree(xy).query_pairs(2 * (mod.HALF + mod.CURB) + mod.LEGS_GAP):
+        apart = abs(arc[i] - arc[j])
+        if min(apart, total - apart) < mod.LEGS_ARC:
+            continue
+        span = math.dist(xy[i], xy[j])
+        gap = span - tr["half"][i] - tr["half"][j] - 2 * mod.CURB
+        if gap > mod.LEGS_GAP:
+            continue
+        legs += 1
+        u = (xy[j] - xy[i]) / span
+        mid = xy[i] + u * (tr["half"][i] + mod.CURB + gap / 2)
+        for k in np.arange(-mod.LEGS_RIDGE, mod.LEGS_RIDGE + 1):
+            x, y = mid + u * k
+            x0, y0 = int(x) - 1, int(y) - 1
+            sl = (slice(max(0, y0), y0 + 3), slice(max(0, x0), x0 + 3))
+            wall[sl] |= d[sl] > edge[sl] + 8
+    wall &= ~road & ~t["water"]
+    # (none near the square's sides, nor near the island's roads)
+    side = np.minimum.reduce([xs, ys, size - 1 - xs, size - 1 - ys])
+    wall &= side >= WALL_BORDER
+    points = np.c_[xs.ravel(), ys.ravel()]
+    for pts, half in roads:
+        pts = _densify(np.asarray(pts, np.float64) - (ox, oy))
+        reach = half + WALL_ROAD
+        if not ((pts > -reach) & (pts < size + reach)).all(axis=1).any():
+            continue
+        dist, _ = mod.cKDTree(pts).query(points, distance_upper_bound=reach)
+        wall &= ~(dist.reshape(size, size) < reach)
+    # (a cell a wall if any of its pixels is, none with a pixel of the road)
+    n = size // WALL_CELL
+    shape = (n, WALL_CELL, n, WALL_CELL)
+    cells = wall[:n * WALL_CELL, :n * WALL_CELL].reshape(shape).any(axis=(1, 3))
+    cells &= ~road[:n * WALL_CELL, :n * WALL_CELL].reshape(shape).any(axis=(1, 3))
+    print("frost peak's walls: %d cells of %d px (%.1f %% of its square; %d pairs of "
+          "legs walled apart)" % (cells.sum(), WALL_CELL, 100 * cells.mean(), legs))
+    return cells
+
+
+def _densify(pts, step=2.0):
+    """A polyline's points every `step` px at most"""
+    out = [pts[:1]]
+    for a, b in zip(pts[:-1], pts[1:]):
+        k = max(1, int(math.ceil(math.dist(a, b) / step)))
+        out.append(a + (b - a) * (np.arange(1, k + 1)[:, None] / k))
+    return np.concatenate(out)
+
+
+def encode_walls(spec, cells):
+    """The mask for features.json: its corner (island px), its cell (px), its columns,
+    each row its runs of cells from its west side, alternately open and walled (the
+    rest of a row open)"""
+    rows = []
+    for row in cells:
+        change = np.flatnonzero(np.diff(np.r_[0, row.astype(np.int8), 0]))
+        rows.append(np.diff(np.r_[0, change]).astype(int).tolist())
+    return {"x": spec["x0"], "y": spec["y0"], "cell": WALL_CELL,
+            "cols": int(cells.shape[1]), "rows": rows}

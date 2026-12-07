@@ -32,6 +32,61 @@ const PHYSICS_STEP = 1000 / 60;
  */
 const BELT_LIFT = 0.9;
 
+/**
+ * A laid circuit's banks too steep to drive, walled as in its race (Frost Peak's:
+ * tools/hub/frost_run.py run_walls; the island's ground has no walls of its own): a
+ * mask over its square from its corner (x, y), `cell` px a cell, `cols` cells a row;
+ * each row its runs of cells from its west side, alternately open and walled (the rest
+ * of the row open)
+ */
+export interface HubWalls {
+  x: number;
+  y: number;
+  cell: number;
+  cols: number;
+  rows: number[][];
+}
+
+/** A walls mask unpacked (a byte a cell, 1 walled) */
+export interface HubWallMask {
+  x: number;
+  y: number;
+  cell: number;
+  cols: number;
+  rows: number;
+  cells: Uint8Array;
+}
+
+/** The walls' runs unpacked into their cells */
+export function unpackWalls(walls: HubWalls): HubWallMask {
+  const { cols } = walls;
+  const cells = new Uint8Array(cols * walls.rows.length);
+  walls.rows.forEach((runs, j) => {
+    let at = j * cols;
+    const end = at + cols;
+    runs.forEach((run, k) => {
+      if (k % 2) {
+        cells.fill(1, at, Math.min(end, at + run));
+      }
+      at += run;
+    });
+  });
+  return { ...walls, rows: walls.rows.length, cells };
+}
+
+/** Is (x, y) (island px) on one of the mask's walls */
+export function wallAt(mask: HubWallMask, x: number, y: number): boolean {
+  const i = Math.floor((x - mask.x) / mask.cell);
+  const j = Math.floor((y - mask.y) / mask.cell);
+  return (
+    i >= 0 &&
+    j >= 0 &&
+    i < mask.cols &&
+    j < mask.rows &&
+    mask.cells[j * mask.cols + i] === 1
+  );
+}
+
 /** A laid circuit's traps and belts (island px) */
 export interface HubCircuitFeatures {
   id: string;
@@ -42,6 +97,8 @@ export interface HubCircuitFeatures {
   conveyors: CircuitConveyor[];
   /** Its anti-gravity sections (their points the island's), if it has any */
   antiGravity?: AntiGravityZone[];
+  /** Its banks too steep to drive (walls as in its race), if it has any */
+  walls?: HubWalls;
 }
 
 export interface HubFeaturesFile {
@@ -100,6 +157,8 @@ interface Group {
   traps: Traps | null;
   belts: Belts | null;
   walls: HubAntiGravity | null;
+  /** Its banks walled (unpacked while it is live) */
+  banks: HubWallMask | null;
   live: boolean;
   /** Physics ticks since it was built (its clock) */
   ticks: number;
@@ -120,6 +179,7 @@ export class HubFeatures {
       traps: null,
       belts: null,
       walls: null,
+      banks: null,
       live: false,
       ticks: 0,
     }));
@@ -193,12 +253,13 @@ export class HubFeatures {
   }
 
   /**
-   * A live trap in the way (a crusher down), an anti-gravity wall's top: the kart
-   * can't go there
+   * A live trap in the way (a crusher down), an anti-gravity wall's top, a bank too
+   * steep: the kart can't go there
    */
   blocks(racer: Racer, x: number, y: number): boolean {
     return this.groups.some(
       (g) =>
+        (g.banks !== null && wallAt(g.banks, x, y)) ||
         (g.traps?.blocks(racer, x, y) ?? false) ||
         (g.walls?.blocks(racer, x, y) ?? false)
     );
@@ -233,6 +294,9 @@ export class HubFeatures {
             this.host.surface?.(group.features.box) ?? null
           )
         : null;
+    group.banks = group.features.walls
+      ? unpackWalls(group.features.walls)
+      : null;
     group.ticks = 0;
     group.live = true;
   }
@@ -244,6 +308,7 @@ export class HubFeatures {
     group.traps = null;
     group.belts = null;
     group.walls = null;
+    group.banks = null;
     group.live = false;
   }
 }
