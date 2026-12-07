@@ -236,7 +236,46 @@ CIRCUITS = [
         # (its snowed firs and rocks: the hub's at its sprites' size, 22 and 12 px)
         "sprites": {"tree": ("snowpine", 52), "rock": ("rock", 67)},
     },
+    {
+        # Dédale Ninja: its maze of walled corridors on a terrace cut into the sakura
+        # hills, south of its hidden village (its former site, on the road from Dojo
+        # Sakura's bend to Valhalla, where ninja_village.py dresses it: the training
+        # yard and the koi pond's garden just north of the square), between the road
+        # from the city (west), Dojo Sakura (south) and the river (east); a quarter
+        # turned (its start in its north-east corner, heading south); a spur road from
+        # the village's crossroads down between the yard and the garden to a gate in
+        # its north wall, ~500 px before its start (island1_map.py). Flat (no
+        # heightmap): set on the slope's median, the island's ground eased into it
+        # over `blend` cells only (short of the road from the city)
+        "id": "ninja-maze",
+        "x0": 5584, "y0": 4224, "turns": 1,
+        # (the circuit's half and its gap to the walls)
+        "road_half": 52,
+        "built": True,
+        "biome": "sakura",
+        "blend": 9,
+        # (its spur road's way down from the village to its gate eased over longer:
+        # map px, as island1_map.py's NINJA_ROAD, NINJA_STREET, NINJA_GATE; its half
+        # width px (the road's meanders), cells)
+        "ramp": ([(5985, 3637), (6287, 4030), (6287, 4352)], 90, 38),
+        # Its walls (the map's boxes: the closed tiles of its grounds) as sections of
+        # Dojo Sakura's plaster wall along every side of them that faces a corridor or
+        # the outside (`wall`: hub type, variant, a section's length at most px, its
+        # inset into the box px: on the island's points off the corridors' road), the
+        # island's ground drawn inside them (its decal on the corridors only); `gate`:
+        # the tiles opened through its outer wall for the spur road (the map's tiles,
+        # before it is turned: col, row, cols, rows)
+        "maze": {"wall": ("dojowall", 1, 64, 9), "gate": (0, 16, 2, 4)},
+        # (its paper lanterns along the walls: the hub's torch, as the others' lanterns)
+        "sprites": {"lamp": ("torch", 67)},
+        # (in its walled courts: a pagoda in the widest, cherry trees in the others at
+        # least `court` px across)
+        "courts": {"court": 128, "pagoda": 256},
+    },
 ]
+
+#: The map's tiles (tools/build_circuits.py TILE: its walls' grid)
+MAZE_TILE = 32
 
 
 def _centerline(spec):
@@ -275,6 +314,62 @@ def _circuit_module(cid):
         sys.path.insert(0, tools)
     import importlib
     return importlib.import_module(cid.replace("-", "_") + "_map")
+
+
+def maze_open(spec):
+    """A walled circuit's open tiles (its corridors and its gate; the map's tiles,
+    before it is turned): a bool grid [row, col]"""
+    grounds = np.array(Image.open(os.path.join(ASSETS, "img", "maps",
+                                               spec["id"] + "-grounds.png")).convert("L"))
+    t = MAZE_TILE
+    grid = grounds[t // 2::t, t // 2::t] > 128
+    c, r, w, h = spec["maze"]["gate"]
+    grid[r:r + h, c:c + w] = True
+    return grid
+
+
+def maze_walls(spec):
+    """A walled circuit's wall sections (the map's px, before it is turned): (x, y,
+    length px, rot) along every side of its closed tiles facing an open one or the
+    outside, inset into the closed side, each run split into sections of at most the
+    wall's length"""
+    hub, variant, section, inset = spec["maze"]["wall"]
+    closed = ~maze_open(spec)
+    rows, cols = closed.shape
+    pad = np.zeros((rows + 2, cols + 2), bool)
+    pad[1:-1, 1:-1] = closed
+    t = MAZE_TILE
+    out = []
+
+    def runs(flags):
+        """(start, end) of the runs of the same non-zero value"""
+        k = 0
+        while k < len(flags):
+            if flags[k] == 0:
+                k += 1
+                continue
+            e = k
+            while e + 1 < len(flags) and flags[e + 1] == flags[k]:
+                e += 1
+            yield k, e + 1, flags[k]
+            k = e + 1
+
+    # (between rows j - 1 and j: +1 the closed tile below, -1 above)
+    for j in range(rows + 1):
+        flags = pad[j + 1, 1:-1].astype(int) - pad[j, 1:-1].astype(int)
+        for a, b, side in runs(flags):
+            n = max(1, int(math.ceil((b - a) * t / section)))
+            for k in range(n):
+                x = (a + (b - a) * (k + 0.5) / n) * t
+                out.append((x, j * t + side * inset, (b - a) * t / n, 0.0))
+    for i in range(cols + 1):
+        flags = pad[1:-1, i + 1].astype(int) - pad[1:-1, i].astype(int)
+        for a, b, side in runs(flags):
+            n = max(1, int(math.ceil((b - a) * t / section)))
+            for k in range(n):
+                y = (a + (b - a) * (k + 0.5) / n) * t
+                out.append((i * t + side * inset, y, (b - a) * t / n, 90.0))
+    return out
 
 
 def turn(x, y, size, turns):
@@ -355,6 +450,14 @@ def decal_image(spec, roads=()):
         else:
             r = np.hypot(xx - size / 2, yy - size / 2)
             alpha *= np.clip((spec["rim"] + 16 - r) / 32, 0, 1)
+    if "maze" in spec:
+        # (a walled circuit's floor on its corridors and its gate only, up under its
+        # walls: the island's ground inside them)
+        inset = spec["maze"]["wall"][3]
+        floor = np.kron(maze_open(spec), np.ones((MAZE_TILE, MAZE_TILE), bool))
+        floor = ndimage.binary_dilation(floor[:image.shape[0], :image.shape[1]],
+                                        iterations=inset + 2)
+        alpha *= floor
     rgba = np.dstack([np.clip(np.round(albedo), 0, 255),
                       np.round(alpha)]).astype(np.uint8)
     rgba = np.rot90(rgba, k=-spec["turns"])
@@ -572,7 +675,8 @@ def _stamp(spec, fin, cell, names, prop_types, mask):
     if arena:
         _rim(spec, fin, cell, size, base, h_rel, before)
     else:
-        _ease(fin, i0, j0, n, fin.get("roads_kept") if spec.get("keep_roads") else None)
+        _ease(fin, i0, j0, n, fin.get("roads_kept") if spec.get("keep_roads") else None,
+              spec.get("blend", BLEND), spec.get("ramp"), cell)
     if spec.get("spill"):
         _spill(spec, fin, i0, j0, n, names.index(spec["biome"]), mask)
 
@@ -600,16 +704,30 @@ def _on_island_road(prop, fin, cell, i0, j0, n, road):
     return fin["road_dist"][gj, gi] * cell < ISLAND_ROAD_CLEAR and not road[j, i]
 
 
-def _ease(fin, i0, j0, n, keep=None):
-    """The ring around: the island's ground eased into the square's border (`keep`: a
-    weight per cell, 1 where the island's ground is kept as it was: its roads)"""
+def _ease(fin, i0, j0, n, keep=None, blend=BLEND, ramp=None, cell=16):
+    """The ring around: the island's ground eased into the square's border over
+    `blend` cells (`keep`: a weight per cell, 1 where the island's ground is kept as it
+    was: its roads); along a `ramp` (its line px, its half width px, its blend cells:
+    a spur road coming down to a terrace) over longer, the way fading back to `blend`
+    over as much again beyond its half width"""
     H, W = fin["h"].shape
     J, I = np.mgrid[0:H, 0:W]
     ni = np.clip(I, i0, i0 + n - 1)
     nj = np.clip(J, j0, j0 + n - 1)
     d = np.hypot(I - ni, J - nj)
-    zone = (d > 0) & (d < BLEND) & ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
-    w = np.clip(d / BLEND, 0, 1)
+    if ramp:
+        line, half, long_blend = ramp
+        pts = np.asarray(line, np.float64)
+        X, Y = I * cell, J * cell
+        near = np.full(d.shape, np.inf)
+        for a, b in zip(pts[:-1], pts[1:]):
+            ab = b - a
+            t = np.clip(((X - a[0]) * ab[0] + (Y - a[1]) * ab[1]) / (ab @ ab), 0, 1)
+            near = np.minimum(near, np.hypot(X - a[0] - t * ab[0], Y - a[1] - t * ab[1]))
+        k = np.clip((near - half) / half, 0, 1)
+        blend = long_blend + (blend - long_blend) * k * k * (3 - 2 * k)
+    zone = (d > 0) & (d < blend) & ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
+    w = np.clip(d / blend, 0, 1)
     w = w * w * (3 - 2 * w)
     if keep is not None:
         w = np.maximum(w, keep)
@@ -762,6 +880,13 @@ def _props(spec, meta, size, prop_types):
             props[-1][4] = int(round(math.degrees(math.atan2(-(near[0] - x),
                                                              -(near[1] - y))))) % 360
             props[-1].append(variant)
+    if "maze" in spec:
+        # (its walls: one hub section per piece of a box's side; the model 24 units
+        # long, drawn HUB_PROP_SCALE bigger)
+        hub, variant, _, _ = spec["maze"]["wall"]
+        for x, y, length, rot in maze_walls(spec):
+            put(hub, x, y, unit * length / 24, rot)
+            props[-1].append(variant)
     rng = np.random.default_rng(len(cid) * 977)
     sprites = {**SPRITE_TYPES, **spec.get("sprites", {})}
     for name, sprite in meta.get("sprites", {}).items():
@@ -771,4 +896,30 @@ def _props(spec, meta, size, prop_types):
         for p in sprite["positions"]:
             put(hub, p["x"], p["y"], pct * rng.uniform(0.85, 1.15), rng.integers(360))
             props[-1] += variant
+    if "maze" in spec:
+        # (none in its gate: the spur road's way)
+        c, r, w, h = spec["maze"]["gate"]
+        t = MAZE_TILE
+        first = len(props) - sum(len(s["positions"]) for n_, s in
+                                 meta.get("sprites", {}).items() if n_ in sprite_types)
+        gate = [(c - 1) * t, (r - 1) * t, (c + w + 1) * t, (r + h + 1) * t]
+        kept = []
+        for p in props[first:]:
+            x, y = unturn(p[1] - spec["x0"], p[2] - spec["y0"], size, turns)
+            if not (gate[0] <= x <= gate[2] and gate[1] <= y <= gate[3]):
+                kept.append(p)
+        props[first:] = kept
+    if "courts" in spec:
+        # (its walled courts, the map's boxes: a pagoda in the widest, a cherry tree in
+        # the others wide enough; their own random numbers)
+        court = spec["courts"]
+        trees = np.random.default_rng(len(cid) * 983)
+        for box in meta.get("buildings", []):
+            side = min(box["sizeX"], box["sizeY"])
+            if side >= court["pagoda"]:
+                put("dojohall", box["x"], box["y"], 100, 90 * trees.integers(4))
+                props[-1].append(16)
+            elif side >= court["court"]:
+                put("sakura", box["x"], box["y"], trees.uniform(95, 135),
+                    trees.integers(360))
     return props

@@ -53,13 +53,15 @@ island1_map.py's export calls place_signposts after every site is dressed, the l
 trail laid (the sakura temple's) and the tunnel bored (after lay_half_tunnels),
 before the steps are softened and the footings laid: every other site, road, trail
 and prop stays where it was; its own random numbers (SEED + 2049: the posts' slight
-lean of scale and turn).
+lean of scale and turn, drawn at each post's place: local_random.py).
 """
 
 import heapq
 import math
 
 import numpy as np
+
+from local_random import local_rng
 
 #: The roads sampled every so many px
 STEP = 8.0
@@ -388,7 +390,6 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
     fin["street_cells"]: the city's streets and sidewalks (city_streets.py), kept
     clear. Returns the props (the plants under the posts removed, the signposts
     added)"""
-    rng = np.random.default_rng(seed)
     rows, cols = fin["h"].shape
     city = names.index("city")
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"] | \
@@ -459,8 +460,11 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
 
     def stand(spot, arrows, urban, what):
         """A post at `spot`, its arrows [(site, px, direction)] from the top down"""
-        scale = int(rng.integers(SCALE[0], SCALE[1] + 1))
         x, y = int(round(spot[0])), int(round(spot[1]))
+        # (its size and turn drawn at its place: a post set up or moved elsewhere
+        # changes no other, local_random.py)
+        rng = local_rng(seed, x, y)
+        scale = int(rng.integers(SCALE[0], SCALE[1] + 1))
         # (the post turned a little, its arrows toward their branch)
         out.append([prop_types.index("signpost"), x, y, scale,
                     int(rng.integers(-TURN, TURN + 1)) % 360, CITY_POST if urban else POST])
