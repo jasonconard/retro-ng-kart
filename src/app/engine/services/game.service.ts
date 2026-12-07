@@ -103,6 +103,7 @@ import { ShipLights } from "../world/ship-lights";
 import { Traps } from "../traps/traps";
 import { AntiGravity } from "../world/antigravity";
 import { AntiGravityRig } from "../world/antigravity-rig";
+import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityView } from "../world/antigravity-view";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { HIT_SPIN, spinKart } from "../traps/trap";
@@ -131,6 +132,8 @@ const PHYSICS_STEP = 1000 / 60;
 const MAX_FRAME_DELTA = 250;
 const FPS_SAMPLES = 100;
 const ITEM_ROTATION_PER_STEP = 0.05;
+/** The circuit's items float this high (world units: their cubes' place) */
+const ITEM_HEIGHT = 3;
 
 interface PlacedSprite {
   sprite: CircuitSprite;
@@ -382,6 +385,8 @@ export class GameService {
   /** Anti-gravity sections: the karts and the camera laid on them, their drawing */
   private antiGravity: AntiGravityRig | null = null;
   private antiGravityView: AntiGravityView | null = null;
+  /** What is not a kart (boxes, objects, rings) laid on the anti-gravity sections */
+  private surface: SurfacePlacer | null = null;
   /** The player on a section (its hum played going in) */
   private onAntiGravity = false;
   /** Where the camera looks (the player's kart ahead) */
@@ -562,6 +567,7 @@ export class GameService {
                 respawn: race.rules.battle?.crazy
                   ? CRAZY_BOX_RESPAWN
                   : undefined,
+                surface: this.surface,
               }
             );
           }
@@ -634,6 +640,7 @@ export class GameService {
         if (circuit.antiGravity?.length) {
           const track = new AntiGravity(circuit.antiGravity);
           this.antiGravity = new AntiGravityRig(track);
+          this.surface = new SurfacePlacer(track);
           this.antiGravityView = new AntiGravityView(
             scene,
             track,
@@ -1393,13 +1400,16 @@ export class GameService {
     const circuit = race.circuit;
     const touch = this.controlsService.isTouchDevice;
     let background: ReturnType<typeof Minimap.raceBackground> | null = null;
+    // (an arena's façade unfolded beside it: a rounded square, not a disc)
+    const folds = this.surface?.track.folds ?? [];
     if (race.rules.battle) {
       const map = circuit.three?.tex?.image as CanvasImageSource | undefined;
       if (map) {
         background = Minimap.arenaBackground(
           map,
           GameService.arenaOf(circuit),
-          touch
+          touch,
+          folds
         );
       }
     } else {
@@ -1422,7 +1432,7 @@ export class GameService {
       background.image,
       background.bounds,
       touch,
-      !!race.rules.battle
+      !!race.rules.battle && folds.length === 0
     );
     this.heads.clear();
     for (const racer of race.racers) {
@@ -1467,6 +1477,7 @@ export class GameService {
       player: race.player,
       active: () => this.active,
       heightAt: (x, y) => this.circuitService.heightAt(x, y),
+      surface: this.surface,
       open: (x, y) => this.racerService.getGround(x, y) > WALL,
       arena,
       spots: [...(circuit.itemSpots ?? []), ...(circuit.spawns ?? [])],
@@ -2893,6 +2904,15 @@ export class GameService {
       obj.position.y =
         item.prevPos.y + (item.tempPos.y - item.prevPos.y) * alpha;
       obj.visible = true;
+      // (on an anti-gravity section: on its surface; world y is the map's -y)
+      if (this.surface) {
+        const x = obj.position.x;
+        const y = -obj.position.y;
+        const ground = this.circuitService.heightAt(x, y);
+        if (!this.surface.place(obj, x, y, ground, ITEM_HEIGHT)) {
+          obj.position.z = ITEM_HEIGHT;
+        }
+      }
     }
   }
 
@@ -2923,6 +2943,7 @@ export class GameService {
     this.antiGravityView?.dispose();
     this.antiGravityView = null;
     this.antiGravity = null;
+    this.surface = null;
     this.onAntiGravity = false;
     this.generator?.dispose();
     this.generator = null;

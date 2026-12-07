@@ -39,7 +39,7 @@ export class VirusMode implements ArenaMode {
   private dripAt = 0;
 
   constructor(private readonly host: ArenaHost) {
-    this.rings = new KartRings(host.scene, host.heightAt);
+    this.rings = new KartRings(host.scene, host.heightAt, host.surface);
     this.puffs = new Puffs(host.scene);
   }
 

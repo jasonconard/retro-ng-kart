@@ -9,6 +9,7 @@ import {
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
 import { LowPolyBuilder } from "../world/lowpoly";
+import { aboveObject } from "../world/antigravity-place";
 import {
   ArenaBoardRow,
   ArenaHost,
@@ -68,7 +69,7 @@ export class FlagMode implements ArenaMode {
     for (const [i, racer] of host.racers.entries()) {
       this.teams.set(racer, i % 2);
     }
-    this.rings = new KartRings(host.scene, host.heightAt);
+    this.rings = new KartRings(host.scene, host.heightAt, host.surface);
     for (const racer of host.racers) {
       this.rings.set(racer, TEAM_COLORS[this.teams.get(racer) ?? 0]);
     }
@@ -232,19 +233,18 @@ export class FlagMode implements ArenaMode {
     for (const flag of this.flags) {
       const obj = flag.carrier?.design?.obj;
       if (obj) {
-        flag.mesh.position.set(
-          obj.position.x,
-          obj.position.y,
-          obj.position.z + 1
-        );
+        aboveObject(obj, 1, flag.mesh.position);
+        flag.mesh.quaternion.copy(obj.quaternion);
       } else {
-        flag.mesh.position.set(
-          flag.x,
-          -flag.y,
-          this.host.heightAt(flag.x, flag.y)
-        );
+        const ground = this.host.heightAt(flag.x, flag.y);
+        if (
+          !this.host.surface?.place(flag.mesh, flag.x, flag.y, ground, 0, true)
+        ) {
+          flag.mesh.position.set(flag.x, -flag.y, ground);
+          flag.mesh.quaternion.identity();
+        }
       }
-      flag.mesh.rotation.z = now / 900;
+      flag.mesh.rotateZ(now / 900);
     }
     this.rings.render(now);
     this.puffs.render(now);
