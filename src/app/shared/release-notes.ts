@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.2",
+    date: "2026-12-07",
+    notes: [
+      "L'île : tous les circuits sont maintenant posés dans le paysage, de Frost Peak à Neon Harbour, et on peut rouler jusqu'à eux.",
+      "L'île : Toit Néon est un immeuble aux façades lumineuses, avec sa course sur le toit, où l'on monte par une rampe.",
+      "L'île : la ville a des quais en pierre, une promenade au bord de la mer et une digue face au large.",
+      "L'île : les rues de la ville rejoignent toutes les routes, et aucune ne mène plus dans l'eau.",
+      "L'île : des panneaux indiquent la direction à chaque carrefour, et on les lit aussi la nuit.",
+      "Le jeu est plus fluide quand on regarde au loin.",
+    ],
+  },
+  {
     version: "0.1.1",
     date: "2026-12-07",
     notes: [
