@@ -1151,6 +1151,54 @@ café tables, 4 strings of lights), 7 benches; 9 plants removed. Every change li
 within 400 px of the site (props only, the ground untouched): only one region's props,
 island.json's prop types and landmarks.json change.
 
+## The crossroads' signposts (`signposts.py`)
+
+`place_signposts` stands a wooden signpost at the island's crossroads, its arrows
+pointing along the roads to the sites they lead to, each with its site's name. The
+export calls it after `dress_urban_tour`, before `soften_steps` and the footings (its
+own random numbers, SEED + 2049: the posts' scale and slight turn): every other site,
+road, trail and prop stays where it was.
+
+- The roads as a graph (the island's roads only, not the circuits' nor the trails):
+  the meetings found as `hub-junctions.ts` does (two centrelines within MEET px at more
+  than MIN_ANGLE, a road's end within END_MEET of another), merged within MERGE; the
+  sites within MERGE of a meeting are that node, the others nodes of their own when a
+  road passes within SITE_ON (the roads meander ~115 px off their points); a road's end
+  on no node leads to the site within END_SITE (the spur roads to Patinoire Glacier's
+  and Dojo Sakura's gates). Edges: the stretches of road between two nodes.
+- Each node with 3 branches or more (a site's too: the village, Circuit Tina, Forêt
+  Potage), no other site within SITE_KEEP, out of the city biome (its own street
+  furniture), no bridge near: each branch's destination is the nearest site reached
+  along it (Dijkstra, never back through the crossroads), each site shown once (the
+  shorter way keeps it, the other branch takes its next one), two arrows the same way
+  kept once; 2 to 4 arrows (the nearest first, on top), else no signpost.
+- The post in the widest corner between two branches, on its bisector, POST_FROM px
+  out (further if needed): ROAD_KEEP px from every road's centreline, TRAIL_KEEP from
+  the trails, no water, lava, bridge, circuit, sea or road within HARD_KEEP cells,
+  SITE_POST_KEEP from a site's arch, clear of the props standing there (PROP_KEEP);
+  the plants within CLEAR removed.
+- `signpost` (one type, PARTS): 1 the post, half 0.8, ~28 high (solid: SOLID_VARIANTS
+  1.2; its cap, brackets, stones at its foot); 2, 4, 8, 16 an arrow from the top down,
+  each its own instance at the post's place turned toward its branch (the arrow along
+  +y, 18.6 long, its lowest ~11 px above the ground once drawn), the site's index in
+  island.json's sites times SITE_SHIFT (32, hub-props.ts SIGNPOST_SITE) added to its
+  variant. Arrows stop nothing.
+- The names: one model per name would mean a type per site (and a draw call each);
+  every name modelled in each arrow (pixel letters, as « TOIT NEON ») ~10k triangles per
+  arrow, folded or not. Instead the engine draws the names once into a canvas atlas
+  (`setSignpostSites`, from island.json's sites: a row each, its name in dark ink, the
+  tip in its column of light's colour, `hub-markers.ts` SITE_COLORS), and the arrows'
+  faces carry their place in the row (`hubLabel`, -1 elsewhere; mirrored on the back:
+  readable from both sides); `signpostMaterial` picks the row from the variant. One
+  type, one draw call, 16 triangles per arrow.
+
+Today: 8 signposts (6 with 3 arrows, 2 with 4), 26 arrows, no plant removed: the
+village (10 908, 11 550): Circuit Tina, Forêt Potage, Cratère; by Circuit Tina (7 424,
+12 622); the Dojo Sakura spur (4 565, 6 287); Forêt Potage (10 229, 8 001); the
+mushroom trail's start (12 151, 7 095); the east road's fork (16 106, 10 692): Cratère,
+Village du hub, Forêt Potage, Jungle Volcanique; Cratère's crossroads (16 106, 14 694);
+the alien crater's (19 085, 15 976). Only props and island.json's prop types change.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale

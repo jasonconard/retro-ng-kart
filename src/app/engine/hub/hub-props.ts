@@ -1,7 +1,9 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Color,
+  DataTexture,
   DoubleSide,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -10,14 +12,24 @@ import {
   MeshBasicMaterial,
   Object3D,
   Quaternion,
+  SRGBColorSpace,
+  Texture,
   Vector3,
+  WebGLProgramParametersWithUniforms,
 } from "three";
 import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
 import { DOJO_PROPS } from "../world/props/dojo";
 import { ICE_PROPS } from "../world/props/ice";
-import { FLOOR_PROPS, Island, IslandProp, NO_BIOME } from "./island";
+import {
+  FLOOR_PROPS,
+  Island,
+  IslandProp,
+  IslandSite,
+  NO_BIOME,
+} from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
+import { SITE_COLORS } from "./hub-markers";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 
 /**
@@ -1903,6 +1915,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** An information board, a café table under its parasol or a string of lights:
    * PARTS, its variants (tourPropParts) */
   tourprop: () => undefined,
+  // ---- The crossroads' signposts (signposts.py) ----
+  /** Its post or one of its arrows, the site's name on it: PARTS, its variants
+   * (signpostParts, signpostMaterial) */
+  signpost: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -10824,6 +10840,166 @@ function tourPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+// ---- The crossroads' signposts (signposts.py) ----
+
+const SIGN_POST = "#7a5230";
+const SIGN_POST_DARK = "#4e331c";
+const SIGN_BOARD = "#e2c594";
+const SIGN_EDGE = "#9a6a3a";
+const SIGN_STONE = "#8d877c";
+/**
+ * The arrows: from the post's side (y) to the board's end and to the tip, half their
+ * height, half their thickness; the top arrow's middle, the step down to the next
+ */
+const SIGN_FROM = 0.9;
+const SIGN_END = 15.4;
+const SIGN_TIP = 18.6;
+const SIGN_HALF = 1.9;
+const SIGN_THICK = 0.3;
+const SIGN_TOP = 23.2;
+const SIGN_STEP = 4.6;
+/** An arrow's variant over this: its site's index in the island's sites */
+export const SIGNPOST_SITE = 32;
+/**
+ * The names' atlas (signpostAtlas): a row per site, this many texels high; its width
+ * (an arrow's face's proportions); the board's share of it (the tip after it)
+ */
+const SIGN_ROW = 64;
+const SIGN_WIDTH = Math.round(
+  (SIGN_ROW * (SIGN_TIP - SIGN_FROM)) / (SIGN_HALF * 2)
+);
+const SIGN_TEXT = (SIGN_END - SIGN_FROM) / (SIGN_TIP - SIGN_FROM);
+const SIGN_INK = "#3a2414";
+
+/**
+ * The faces of the model being built carrying a site's name (signpostMaterial): first
+ * vertex, end, y0, y1, u at y0, u at y1, z at the top, height
+ */
+let labelMarks: number[][] = [];
+
+/**
+ * A face of an arrow showing its site's name: drawn by `draw`, its texture's u running
+ * from u0 at y0 to u1 at y1 (along the atlas' row, signpostAtlas), v from its top at
+ * zTop down `height`
+ */
+function signLabel(
+  b: LowPolyBuilder,
+  [y0, y1, u0, u1, zTop, height]: readonly number[],
+  draw: () => void
+) {
+  const from = b.vertexCount;
+  draw();
+  labelMarks.push([from, b.vertexCount, y0, y1, u0, u1, zTop, height]);
+}
+
+/**
+ * An arrow pointing along +y from the post's side, its middle at z: a board, its tip;
+ * on both faces its site's name (signLabel: read left to right from either side, the
+ * board's text mirrored on the back, the tip painted in the site's colour)
+ */
+function signArrow(b: LowPolyBuilder, z: number) {
+  const [z0, z1] = [z - SIGN_HALF, z + SIGN_HALF];
+  const t = SIGN_THICK;
+  const tip = [SIGN_END, SIGN_TIP, SIGN_TEXT, 1, z1, z1 - z0];
+  signLabel(b, [SIGN_FROM, SIGN_END, 0, SIGN_TEXT, z1, z1 - z0], () =>
+    quad(
+      b,
+      [t, SIGN_FROM, z0],
+      [t, SIGN_END, z0],
+      [t, SIGN_END, z1],
+      [t, SIGN_FROM, z1],
+      SIGN_BOARD
+    )
+  );
+  signLabel(b, tip, () =>
+    b.tri([t, SIGN_END, z0], [t, SIGN_TIP, z], [t, SIGN_END, z1], SIGN_BOARD)
+  );
+  // (the back: its text mirrored, read from -x; its tip as the front's)
+  signLabel(b, [SIGN_FROM, SIGN_END, SIGN_TEXT, 0, z1, z1 - z0], () =>
+    quad(
+      b,
+      [-t, SIGN_END, z0],
+      [-t, SIGN_FROM, z0],
+      [-t, SIGN_FROM, z1],
+      [-t, SIGN_END, z1],
+      SIGN_BOARD
+    )
+  );
+  signLabel(b, tip, () =>
+    b.tri([-t, SIGN_END, z0], [-t, SIGN_END, z1], [-t, SIGN_TIP, z], SIGN_BOARD)
+  );
+  // (its edges: the top, the bottom, its end by the post, the tip's two slants)
+  const edges: Vec[][] = [
+    [
+      [-t, SIGN_FROM, z1],
+      [t, SIGN_FROM, z1],
+      [t, SIGN_END, z1],
+      [-t, SIGN_END, z1],
+    ],
+    [
+      [t, SIGN_FROM, z0],
+      [-t, SIGN_FROM, z0],
+      [-t, SIGN_END, z0],
+      [t, SIGN_END, z0],
+    ],
+    [
+      [-t, SIGN_FROM, z0],
+      [t, SIGN_FROM, z0],
+      [t, SIGN_FROM, z1],
+      [-t, SIGN_FROM, z1],
+    ],
+    [
+      [t, SIGN_END, z1],
+      [t, SIGN_TIP, z],
+      [-t, SIGN_TIP, z],
+      [-t, SIGN_END, z1],
+    ],
+    [
+      [-t, SIGN_END, z0],
+      [-t, SIGN_TIP, z],
+      [t, SIGN_TIP, z],
+      [t, SIGN_END, z0],
+    ],
+  ];
+  for (const [p0, p1, p2, p3] of edges) {
+    quad(b, p0, p1, p2, p3, SIGN_EDGE);
+  }
+}
+
+/**
+ * A crossroads' signpost (signposts.py), one piece per instance (its variant, the
+ * prop's 6th number):
+ *
+ * - 1: the wooden post (half 0.8: its solid, island.ts SOLID_VARIANTS), its pointed
+ *   cap, its arrows' brackets, a few stones round its foot;
+ * - 2, 4, 8, 16: an arrow, from the top down (each an instance at the post's place,
+ *   turned toward its road), pointing along +y; its site's index times SIGNPOST_SITE
+ *   added to the variant, the site's name written on it (signpostMaterial)
+ */
+function signpostParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    b.box([0, 0, -3], 1.6, 1.6, 29.4, 0, SIGN_POST);
+    b.prism([0, 0, 26.4], [0, 0, 27.9], 1.15, 0.1, 4, SIGN_POST_DARK);
+    for (let k = 0; k < 4; k++) {
+      const z = SIGN_TOP - k * SIGN_STEP;
+      b.box([0, 0, z - 0.6], 1.75, 1.75, 1.2, 0, SIGN_POST_DARK);
+    }
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1 + 0.3;
+      b.blob(
+        [Math.cos(a) * 1.5, Math.sin(a) * 1.5, 0],
+        0.75,
+        0.55,
+        SIGN_STONE,
+        0.2
+      );
+    }
+  });
+  for (let k = 0; k < 4; k++) {
+    part(2 ** (k + 1), 1, 0, () => signArrow(b, SIGN_TOP - k * SIGN_STEP));
+  }
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -10862,6 +11038,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   orbitpad: orbitPadParts,
   tourplace: tourPlaceParts,
   tourprop: tourPropParts,
+  signpost: signpostParts,
 };
 
 /**
@@ -10899,23 +11076,160 @@ const PART_VERTEX = /* glsl */ `
 function partMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    { key: "-part", patch: patchParts }
+  );
+}
+
+/** The variant parts' vertex shader (PART_VERTEX) in a material's */
+function patchParts(shader: WebGLProgramParametersWithUniforms) {
+  Object.assign(shader.uniforms, HUB_WIND, HUB_TIME);
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "void main() {",
+      `${WIND_GLSL}
+      attribute vec3 hubPart;
+      attribute float hubHue;
+      uniform float uHubTime;
+      void main() {`
+    )
+    .replace("// HUB_VERTEX", PART_VERTEX);
+}
+
+/** The sites' names written on the signposts' arrows: the atlas, its rows */
+const NO_SIGNS = new DataTexture(new Uint8Array(4), 1, 1);
+NO_SIGNS.needsUpdate = true;
+const SIGNPOST_NAMES = {
+  uSignNames: { value: NO_SIGNS as Texture },
+  uSignRows: { value: 1 },
+};
+
+/**
+ * The signposts' material: their variant parts (as partMaterial), the site's name
+ * (the arrow's variant over SIGNPOST_SITE: its row in the atlas, setSignpostSites)
+ * written on the faces marked `hubLabel` (signLabel), over the board's wood
+ */
+function signpostMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
-      key: "-part",
+      key: "-signpost",
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, HUB_TIME);
+        patchParts(shader);
+        Object.assign(shader.uniforms, SIGNPOST_NAMES);
         shader.vertexShader = shader.vertexShader
           .replace(
             "void main() {",
-            `${WIND_GLSL}
-            attribute vec3 hubPart;
-            attribute float hubHue;
-            uniform float uHubTime;
+            `attribute vec2 hubLabel;
+            varying vec2 vHubLabel;
+            flat varying float vHubSite;
             void main() {`
           )
-          .replace("// HUB_VERTEX", PART_VERTEX);
+          .replace(
+            "// HUB_VERTEX",
+            `vHubLabel = hubLabel;
+            vHubSite = floor(hubHue / ${SIGNPOST_SITE.toFixed(1)} + 0.01);
+            // HUB_VERTEX`
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "void main() {",
+            `uniform sampler2D uSignNames;
+            uniform float uSignRows;
+            varying vec2 vHubLabel;
+            flat varying float vHubSite;
+            void main() {`
+          )
+          .replace(
+            "// HUB_ALBEDO",
+            `if (vHubLabel.x >= 0.0) {
+              vec4 hubInk = texture2D(uSignNames, vec2(vHubLabel.x,
+                (vHubSite + clamp(vHubLabel.y, 0.0, 1.0)) / uSignRows));
+              diffuseColor.rgb = mix(diffuseColor.rgb, hubInk.rgb, hubInk.a);
+            }
+            // HUB_ALBEDO`
+          );
       },
     }
   );
+}
+
+/**
+ * The sites' names for the signposts' arrows (an island's sites, in its order): one
+ * atlas, a row each, its name in dark ink on the board's left, the tip painted in its
+ * column of light's colour (hub-markers.ts SITE_COLORS); none without a 2D canvas
+ */
+export function setSignpostSites(
+  sites: readonly Pick<IslandSite, "name" | "kind">[]
+) {
+  disposeSignpostSites();
+  const canvas =
+    typeof document === "undefined" ? null : document.createElement("canvas");
+  const context = canvas?.getContext("2d");
+  if (!canvas || !context || sites.length === 0) {
+    return;
+  }
+  canvas.width = SIGN_WIDTH;
+  canvas.height = SIGN_ROW * sites.length;
+  const text = SIGN_WIDTH * SIGN_TEXT;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  sites.forEach((site, k) => {
+    const top = k * SIGN_ROW;
+    // (the tip: the site's colour, a dark rim on its side)
+    context.fillStyle = SITE_COLORS[site.kind];
+    context.fillRect(text, top, SIGN_WIDTH - text, SIGN_ROW);
+    context.fillStyle = SIGN_INK;
+    context.fillRect(text, top, 3, SIGN_ROW);
+    const fits = (line: string, size: number) => {
+      context.font = `bold ${size}px sans-serif`;
+      return context.measureText(line).width <= text - 14;
+    };
+    // (on one line if it fits large enough, else on two)
+    let size = 40;
+    while (size > 26 && !fits(site.name, size)) {
+      size -= 2;
+    }
+    let lines = [site.name];
+    if (!fits(site.name, size)) {
+      const words = site.name.split(" ");
+      let best = 1;
+      for (let n = 1; n < words.length; n++) {
+        const left = words.slice(0, n).join(" ").length;
+        const bestLeft = words.slice(0, best).join(" ").length;
+        if (
+          Math.abs(left * 2 - site.name.length) <
+          Math.abs(bestLeft * 2 - site.name.length)
+        ) {
+          best = n;
+        }
+      }
+      lines = [words.slice(0, best).join(" "), words.slice(best).join(" ")];
+      size = 28;
+      while (size > 12 && !lines.every((line) => fits(line, size))) {
+        size -= 2;
+      }
+    }
+    context.font = `bold ${size}px sans-serif`;
+    context.fillStyle = SIGN_INK;
+    lines.forEach((line, n) => {
+      const y = top + SIGN_ROW / 2 + (n - (lines.length - 1) / 2) * size * 1.05;
+      context.fillText(line, text / 2, y + 1);
+    });
+  });
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  SIGNPOST_NAMES.uSignNames.value = texture;
+  SIGNPOST_NAMES.uSignRows.value = sites.length;
+}
+
+export function disposeSignpostSites() {
+  if (SIGNPOST_NAMES.uSignNames.value !== NO_SIGNS) {
+    SIGNPOST_NAMES.uSignNames.value.dispose();
+    SIGNPOST_NAMES.uSignNames.value = NO_SIGNS;
+    SIGNPOST_NAMES.uSignRows.value = 1;
+  }
 }
 
 /**
@@ -11084,6 +11398,7 @@ export function propModel(type: string): BufferGeometry | null {
   // (lit by the hour in the hub's shader)
   builder.albedo = true;
   lampMarks = [];
+  labelMarks = [];
   build?.(builder, [0, 0, 0]);
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
@@ -11131,6 +11446,24 @@ export function propModel(type: string): BufferGeometry | null {
       "hubPart",
       new BufferAttribute(new Float32Array(marks), 3)
     );
+  }
+  // (the faces carrying a site's name: their place in the names' atlas' row, -1
+  // elsewhere)
+  const labels = labelMarks;
+  labelMarks = [];
+  if (labels.length > 0) {
+    const position = mesh.geometry.getAttribute("position");
+    const uv = new Float32Array(position.count * 2).fill(-1);
+    for (const [from, to, y0, y1, u0, u1, zTop, height] of labels) {
+      for (let i = from; i < to; i++) {
+        // (the positions in single precision: kept within the row)
+        const t = (position.getY(i) - y0) / (y1 - y0);
+        const clamp = (value: number) => Math.min(1, Math.max(0, value));
+        uv[i * 2] = clamp(u0 + (u1 - u0) * t);
+        uv[i * 2 + 1] = clamp((zTop - position.getZ(i)) / height);
+      }
+    }
+    mesh.geometry.setAttribute("hubLabel", new BufferAttribute(uv, 2));
   }
   if (spin) {
     const marks = new Float32Array(builder.vertexCount);
@@ -11706,6 +12039,7 @@ export class PropMaterials {
   private waterfall: MeshBasicMaterial | null = null;
   private mist: MeshBasicMaterial | null = null;
   private signal: MeshBasicMaterial | null = null;
+  private signpost: MeshBasicMaterial | null = null;
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
@@ -11735,7 +12069,10 @@ export class PropMaterials {
         "hubHue",
         new InstancedBufferAttribute(new Float32Array(capacity), 1)
       );
-      if (sway) {
+      if (type === "signpost") {
+        this.signpost ??= signpostMaterial();
+        material = this.signpost;
+      } else if (sway) {
         geometry.computeBoundingBox();
         material = partSwayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
         this.own.push(material);
@@ -11847,6 +12184,7 @@ export class PropMaterials {
       this.waterfall,
       this.mist,
       this.signal,
+      this.signpost,
       ...this.own,
     ]) {
       material?.dispose();
