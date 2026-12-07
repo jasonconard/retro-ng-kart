@@ -1087,9 +1087,10 @@ prop: add its floor there.
 
 ## Toit Néon's tower and its neon block (`neon_rooftop.py`)
 
-Toit Néon is an arena not laid into the island (a car park on a city rooftop at night:
-concrete parapets lined with neon tubes, parked cars, AC units, a stairwell, a water
-tower, antennas, neon signs); its site (4 301, 10 445) is on the north-east edge of
+Toit Néon is an arena (a car park on a city rooftop at night: concrete parapets lined
+with neon tubes, parked cars, AC units, a stairwell, a water tower, antennas, neon
+signs), now laid into the island east of its block, raised on its building (see
+"Circuits on the island", `roof`); its former site (4 301, 10 445) is on the north-east edge of
 Retro City, where the road to the sakura hills leaves the city's grid; its arch stands
 on that road 99 px east of it, at (4 392, 10 481) (the road's meanders had drawn it
 away from the site: `island1_map.py` SITES_ON_ROAD; the dressing's layout is still
@@ -1637,7 +1638,7 @@ site seen in the game from its road (the arch, the dressing).
 | city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads | OK as the city; missing: nothing of the circuit's own (its park and pond, its walled avenues), not laid |
 | harbour (Neon Harbour) | outdoor | yes | dressed (`neon_harbour.py`: quay, gantry cranes, containers) | OK; not laid (its bridge, its relief) |
 | urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
-| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | OK (fixed: its arch was 99 px off the road on the grass; now on the road at (4 392, 10 481), rot 338°); missing: the arena not laid (its rooftop level and ramps: a building with its car park on top) |
+| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | laid (`circuits.py`, `roof`: its deck and relief raised 40 px on its building, its walls a drop) on the hillside east of its neon block (`neon_rooftop.py`, still round its former arch on the road), a ramp up the spur road from there; laid late (`LATE_CIRCUITS`, `LATE_ROADS`) | OK (arch on its start, on the deck) |
 | tina (Circuit Tina) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its former site (the crossroads, its flags and billboards kept), spur road from the village road; its grandstand, tower and pits along the start straight (`tina_ring.py`, the practice ring removed) | OK (arch on its start line) |
 | gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) and its French garden (`gala_gardens.py`: parterres, pools, fountain, statues, yews, lanterns) | OK |
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
@@ -1671,10 +1672,10 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do: the outdoor circuits with relief not laid yet (the decals' atlas has
-room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Toit Néon, Retro City (the
-flat ones, Forêt Potage, Circuit Tina, Frost Peak and Dédale Ninja, Valhalla with its
-void, Lava Works with its lava, Route des illusions with its relief, and the gala's
-gardens are done).
+room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Retro City (the flat ones,
+Forêt Potage, Circuit Tina, Frost Peak and Dédale Ninja, Valhalla with its void, Lava
+Works with its lava, Route des illusions with its relief, Toit Néon on its roof, and
+the gala's gardens are done).
 
 ## Small things on the ground (`ground_details.py`)
 
@@ -2337,6 +2338,39 @@ the bridges nor the trails).
   (16 507, 17 141) (its distance); the garden identical. In the game: the spur from
   the garden, the start under the arch, the pools, the arches driven under; the track
   flat at 64 px, the spur at 25 % at most.
+- Toit Néon (`rooftop-arena`, an arena with relief, `roof`): x0 4672, y0 10016, 1 turn
+  (its start on its west side, its upper deck P5 east against the hill), on the
+  meadow's hillside east of the road leaving Retro City for the sakura hills (36 px
+  by the road, ~70 east), across that road from its neon block (`ROOFTOP_CORNER`
+  (0.15, 0.51) in `FORMER_SITES` and `KEPT_PLACES`: the road through it, the plateau,
+  the city's lots and the block's dressing as they were; the arch's former point on
+  the road, SITES_ON_ROAD, kept for the dressing and as the spur road's start).
+  `roof`: the deck (its map's 640 px square and its parapet, `edge` 328 px from its
+  middle) at the ring's median (base 55 px) + `height` 40 + its relief (the upper
+  deck +18, the helipad +10, the kickers, ramps between: the deck 95..113 px), its
+  walls falling to the ground over `fall` 24 px (26 px high at least, ~60 on the city
+  side: the kart drives off and falls); nothing changed in the square beyond the
+  walls (ground, biome, flags, props: the city's lots near its south-west corner);
+  the deck's biome `rock` (the city's sites are signed apart, signposts.py), its walls
+  and the ramp's sides `city` grey; no gate cut. The spur road (appended to ROADS
+  after SITES_ON_ROAD, a late road: 393 px) from the former arch east to the start
+  (4 777, 10 400); its last `ramp` 340 px raised along it (`_ramp`: a straight slope
+  from the ground at its foot, 33 px, to the deck, 95 px: 18 %, 34 px half wide, its
+  sides falling over 16 px). Its map's light is the night's (RGB: ambient, lamps'
+  pools, neon): `rooftop_arena_map.baked_light` paints it again from its seed, the
+  decal divides it out by colour and draws the albedo at `night` 0.9; `night_light`
+  (the lamps and neon alone) is the deck's glow at night (`night_glow`, a 16th light,
+  `check_island.py`). Props (59, on the deck only): its cars as `roofprop` 2/4 (warm
+  paints pink), barriers 8, AC units 16, lamp posts 32 at the map's size
+  (VARIANT_SCALES), crates and barrels; its stairwell, water tower, antennas, vents,
+  cones, walls and outer towers left out. Laid late (the city's buildings are placed
+  over the whole city). Compared with an export before (props per type and place,
+  heights, attributes, biomes): outside the deck, its walls, the ramp and the block's
+  dressing nothing changed but one signpost's arrow (4 565, 6 287: its distance) and a
+  tree at the walls' foot turned plain oak (woodland's draw); a signpost at the
+  spur's junction. In the game: up the ramp from the road, through the arch on the
+  deck (Entrée: the battle starts), the walls' drop; at night the deck lit purple, its
+  lamp posts', cars' and barriers' neon.
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
