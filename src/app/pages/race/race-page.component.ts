@@ -9,6 +9,7 @@ import { RaceComponent } from "../../engine/race/race.component";
 import { GameMode } from "../../engine/models/rules";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { GameService } from "../../engine/services/game.service";
+import { ControlsService } from "../../engine/services/controls.service";
 import { RaceService } from "../../engine/services/race.service";
 import { RaceResultComponent } from "./race-result/race-result.component";
 import { HubStateService } from "../../engine/hub/hub-state.service";
@@ -21,11 +22,14 @@ import { HubStateService } from "../../engine/hub/hub-state.service";
   styleUrls: ["./race-page.component.scss"],
   imports: [RaceComponent, RaceResultComponent],
   host: {
+    "[class.touch]": "isTouch",
     "(document:keydown.escape)": "backToMenu()",
   },
 })
 export class RacePageComponent implements OnDestroy {
   private router = inject(Router);
+  /** A touch screen: the quit button goes up, away from the stick */
+  readonly isTouch = inject(ControlsService).isTouchDevice;
   private raceService = inject(RaceService);
   private hubState = inject(HubStateService);
 

@@ -14,3 +14,17 @@
     font-size: 18px;
   }
 }
+
+// A touch screen: up in the top right corner, away from the stick (the safe areas)
+:host(.touch) .race-actions {
+  top: max(8px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+
+  .retro-btn {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+}

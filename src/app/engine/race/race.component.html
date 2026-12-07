@@ -6,7 +6,9 @@
   class="game-content"
   [class.hidden]="isLoading()"
   [class.touch]="isTouchScreen"
+  [class.buttons-left]="buttonsLeft()"
   [class.speedometer]="showSpeedometer()"
+  [style.--touch-scale]="buttonScale()"
 >
   @if (race(); as race) {
     @if (race.rules.battle; as battle) {
@@ -175,12 +177,7 @@
       }
     </div>
     @if (showSpeedometer()) {
-      <app-speedometer
-        class="hud-speedometer"
-        [class.beside-buttons]="isTouchScreen && !buttonsLeft()"
-        [style.--touch-scale]="buttonScale()"
-        [kart]="kart"
-      />
+      <app-speedometer class="hud-speedometer" [kart]="kart" />
     }
   }
 
@@ -189,11 +186,7 @@
       <kart-stick></kart-stick>
 
       <!-- The kart goes on its own: the stick steers, the buttons do the rest -->
-      <div
-        class="touch-buttons"
-        [class.left]="buttonsLeft()"
-        [style.--touch-scale]="buttonScale()"
-      >
+      <div class="touch-buttons" [class.left]="buttonsLeft()">
         <button
           class="touch-btn look"
           type="button"

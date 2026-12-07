@@ -13,6 +13,7 @@ import { Router } from "@angular/router";
 import { RaceComponent } from "../../engine/race/race.component";
 import { GameMode, RACE_RULES, Rules } from "../../engine/models/rules";
 import { GameService } from "../../engine/services/game.service";
+import { ControlsService } from "../../engine/services/controls.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { DriverService } from "../../engine/services/driver.service";
 import {
@@ -40,11 +41,14 @@ const OPPONENTS = 7;
   styleUrls: ["./cup-run.component.scss"],
   imports: [RaceComponent, IconComponent, DriverCellComponent],
   host: {
+    "[class.touch]": "isTouch",
     "(document:keydown)": "onKeydown($event)",
   },
 })
 export class CupRunComponent implements OnDestroy {
   private router = inject(Router);
+  /** A touch screen: the quit button goes up, away from the stick */
+  readonly isTouch = inject(ControlsService).isTouchDevice;
   private circuitService = inject(CircuitService);
   private driverService = inject(DriverService);
   private state = inject(MenuStateService);

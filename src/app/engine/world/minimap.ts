@@ -63,15 +63,19 @@ export class Minimap {
     Object.assign(this.canvas.style, {
       position: "absolute",
       zIndex: "14",
-      width: `${this.size}px`,
-      height: `${this.size}px`,
       pointerEvents: "none",
-      // (a computer: bottom left, over the menu button; a phone: top right, under
-      // the lap times)
+      // (a computer: bottom left, over the menu button; a touch screen: placed and
+      // sized by the race's HUD, top corner on the stick's side, away from the thumbs)
       ...(touch
-        ? { top: "150px", right: "14px" }
-        : { left: "16px", bottom: "64px" }),
+        ? {}
+        : {
+            width: `${this.size}px`,
+            height: `${this.size}px`,
+            left: "16px",
+            bottom: "64px",
+          }),
     });
+    this.canvas.className = touch ? "hud-minimap touch" : "hud-minimap";
     this.canvas.setAttribute("aria-hidden", "true");
     container.append(this.canvas);
     this.ctx = this.canvas.getContext("2d");

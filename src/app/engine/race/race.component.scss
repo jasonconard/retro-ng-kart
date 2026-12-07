@@ -25,13 +25,7 @@
   }
 
   .game-content {
-    // (touch screens: the buttons are at the bottom right, the position goes up)
-    &.touch .hud-position {
-      top: 52px;
-      bottom: auto;
-      font-size: 44px;
-    }
-
+    // (a touch screen: race-touch.scss)
     position: relative;
     left: 0;
     top: 0;
@@ -100,8 +94,7 @@
       }
     }
 
-    // The speedometer: bottom right (the position moves left of it); on a touch
-    // screen, left of the buttons (their size)
+    // The speedometer: bottom right (the position moves left of it)
     &.speedometer:not(.touch) .hud-position {
       right: 176px;
     }
@@ -113,10 +106,6 @@
       z-index: 3;
       right: 16px;
       bottom: 16px;
-
-      &.beside-buttons {
-        right: calc(28px + 160px * var(--touch-scale, 1));
-      }
 
       // (a phone in landscape: smaller)
       @media (max-height: 500px) {
