@@ -8,8 +8,11 @@ roads, bridges and circuits), the stretch becomes a staircase of flat pools, eac
 at the level of its downstream end (the water only ever goes down: the banks stay above
 it, never a wall of water), and a fall at each step: a veil of water (`waterfall`,
 scaled to the drop, a few side by side across the river, facing downstream) and foam at
-its foot (`foam`). Stretches of medium slope get rapids: small foam patches scattered
-on the water. Both types stand on the water (check_island.py's WET_OK) and stop nothing.
+its foot (`foam`), and a light mist over the pool (`mist`: translucent sheets and
+sprays swaying in the engine's shader, MIST_PER_SHEET per veil, drawn with their own
+generator so the falls and the foam keep their places). Stretches of medium slope get
+rapids: small foam patches scattered on the water. These types stand on the water
+(check_island.py's WET_OK) and stop nothing.
 """
 
 import math
@@ -40,6 +43,12 @@ VEIL_HEIGHT = 20.0
 HUB_PROP_SCALE = 1.5
 #: The veil's foot this far (px) downstream of the step's last upper point
 FOOT = 20.0
+#: The mist (hub-props.ts "mist", ~30 model units across): one patch per veil (at
+#: least MIST_MIN a fall), a little downstream of the foot; none under this drop (px)
+MIST_PER_SHEET = 1
+MIST_MIN = 1
+MIST_AHEAD = (6.0, 16.0)
+MIST_DROP = 16.0
 
 
 def facing(dx, dy):
@@ -83,11 +92,16 @@ def _width(water, x, y, nx, ny, reach=24):
     return sides
 
 
-def place_falls(fin, paths, cell, prop_types, seed):
+def place_falls(fin, paths, cell, prop_types, seed, mist_seed=None):
     """The falls (fin["h"] terraced on the rivers' steep stretches) and their props
     ([type, x, y, scale %, rot]); paths: the rivers' centrelines (cells, a point per
-    cell, from the source). Returns the props and the falls [(x, y, drop px)]"""
+    cell, from the source). The mist at their foot (with mist_seed, its own generator:
+    the other props unchanged) comes after all the others. Returns the props and the
+    falls [(x, y, drop px)]"""
     rng = np.random.default_rng(seed)
+    mist_rng = np.random.default_rng(mist_seed) if mist_seed is not None else None
+    mist_type = prop_types.index("mist") if "mist" in prop_types else None
+    mists = []
     h = fin["h"]
     rows, cols = h.shape
     water = fin["water"]
@@ -163,6 +177,19 @@ def place_falls(fin, paths, cell, prop_types, seed):
                     props.append([foam, int(x), int(y),
                                   int(rng.uniform(70, 120) * min(1.6, scale)),
                                   int(rng.integers(360))])
+                # the mist over the pool: patches across, facing downstream
+                if mist_rng is not None and mist_type is not None and d >= MIST_DROP:
+                    count_mist = max(MIST_MIN, sheets * MIST_PER_SHEET)
+                    for t in range(count_mist):
+                        off = mid + (t - (count_mist - 1) / 2) * one + \
+                            mist_rng.uniform(-0.15, 0.15) * one
+                        ahead = FOOT + mist_rng.uniform(*MIST_AHEAD) * min(2.0, scale)
+                        x = path[p, 0] * cell + tx * ahead + nx * off
+                        y = path[p, 1] * cell + ty * ahead + ny * off
+                        mists.append([mist_type, int(x), int(y),
+                                      int(mist_rng.uniform(80, 105) *
+                                          min(1.8, max(0.8, scale))),
+                                      int(rot + mist_rng.uniform(-20, 20)) % 360])
                 falls.append((int(cx + nx * mid), int(cy + ny * mid), round(float(d))))
             ok[max(0, a - WINDOW):b + WINDOW + 1] = False  # (no rapids on the pools)
 
@@ -186,4 +213,6 @@ def place_falls(fin, paths, cell, prop_types, seed):
                     continue
                 props.append([foam, int(x), int(y), int(rng.uniform(35, 70)),
                               int(rng.integers(360))])
-    return props, falls
+    if mists:
+        print("falls' mist: %d patches" % len(mists))
+    return props + mists, falls

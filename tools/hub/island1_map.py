@@ -845,7 +845,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "watchtower", "ninjaprop",
               # (the woods' variety: birch clumps, autumn trees, dead trees, mossy
               # fallen trunks and stumps: variants, woodland.py)
-              "woodland"]
+              "woodland",
+              # (the mist at the falls' foot, translucent: waterfalls.py)
+              "mist"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1921,7 +1923,7 @@ def export(data, out_dir):
     # are shaped again around the buildings
     fall_props, falls = place_falls(
         fin, [densify(c, step=1.0)[0] for c in data["river_paths"]], CELL, PROP_TYPES,
-        SEED + 2005)
+        SEED + 2005, mist_seed=SEED + 2029)
     # (the props first: the ground is flattened under the buildings)
     props = place_props(data, fin, fall_props) + circuit_props + fall_props
     # The bridges over the rivers and the lakes (after the props: they stay in place)

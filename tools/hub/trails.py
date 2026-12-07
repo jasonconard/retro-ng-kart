@@ -99,7 +99,7 @@ OBSTACLE_DEFAULT = 5
 OBSTACLE_MARGIN = 10
 #: The props standing in the air or on the water (no obstacle)
 AIRBORNE = ("birds", "butterflies", "fish", "crabs", "waterfall", "foam", "pier",
-            "lilypads")
+            "lilypads", "mist")
 #: The lookout: its parapets (sections, cells from the end, degrees apart), the bench
 LOOKOUT_RING = 2.0
 LOOKOUT_SPREAD = 34

@@ -4,12 +4,14 @@ import {
   ATTR_LAVA,
   ATTR_ROAD,
   ATTR_WATER,
+  CARAVANSERAI_WALLS,
   ISLAND_FORMAT,
   Island,
   NO_BIOME,
   decodeRegion,
   isDeck,
   nearestFree,
+  solidEntries,
 } from "./island";
 
 describe("island bridges", () => {
@@ -42,6 +44,50 @@ describe("island solids", () => {
     const straight = [0, 0, 20, 5, 1, 0];
     expect(Island.insideSolid(straight, 15, 0)).toBe(true);
     expect(Island.insideSolid(straight, 0, 15)).toBe(false);
+  });
+
+  it("lets the kart into a caravanserai's courtyard through its gate only", () => {
+    // (drawn at scale 1, its front (+y) facing the map's north at rotation 0)
+    const straight = solidEntries(CARAVANSERAI_WALLS, {
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+    }).flat();
+    // (the courtyard, beside the basin; the gate's passage, the model's +y: map -y)
+    expect(Island.insideSolid(straight, 12, 12)).toBe(false);
+    expect(Island.insideSolid(straight, 0, -26)).toBe(false);
+    expect(Island.insideSolid(straight, 0, -40)).toBe(false);
+    // (the walls all round, the basin)
+    expect(Island.insideSolid(straight, 0, 26)).toBe(true);
+    expect(Island.insideSolid(straight, 26, 0)).toBe(true);
+    expect(Island.insideSolid(straight, -26, 0)).toBe(true);
+    expect(Island.insideSolid(straight, 15, -26)).toBe(true);
+    expect(Island.insideSolid(straight, 0, 0)).toBe(true);
+    expect(Island.insideSolid(straight, 34, 34)).toBe(true);
+    // Turned a quarter: its gate on the map's west (-x), drawn bigger
+    const turned = solidEntries(CARAVANSERAI_WALLS, {
+      x: 100,
+      y: 100,
+      scale: 2,
+      rotation: Math.PI / 2,
+    }).flat();
+    expect(Island.insideSolid(turned, 100 - 52, 100)).toBe(false);
+    expect(Island.insideSolid(turned, 100 + 52, 100)).toBe(true);
+    expect(Island.insideSolid(turned, 100, 100 - 52)).toBe(true);
+    expect(Island.insideSolid(turned, 100 - 52, 100 + 30)).toBe(true);
+  });
+
+  it("keeps the other shapes as they were (a circle, one footprint, a pair)", () => {
+    const prop = { x: 10, y: 20, scale: 2, rotation: 0 };
+    expect(solidEntries(3, prop)).toEqual([[10, 20, 6, 0, 0, 0]]);
+    expect(solidEntries(0, prop)).toEqual([]);
+    expect(solidEntries([4, 5], prop)).toEqual([[10, 20, 8, 10, 1, 0]]);
+    const pair = solidEntries([1, 2, 10], prop);
+    expect(pair.map(([x, y]) => [x, y])).toEqual([
+      [30, 20],
+      [-10, 20],
+    ]);
   });
 });
 
