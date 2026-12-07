@@ -58,7 +58,7 @@ from ground_details import place_details
 from waterfalls import place_falls
 from fauna import place_fauna
 from swamp_glow import place_swamp_glow
-from mountain_roads import lay_mountain_roads
+from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from signposts import place_signposts
@@ -900,7 +900,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "signpost",
               # (the tunnel under Frost Peak's pass: its portals, its tube's sections
               # (stood on its floor, not the ground: island.ts), tunnels.py)
-              "tunnel", "tunnelsection"]
+              "tunnel", "tunnelsection",
+              # (the half tunnels cut in the cliffs over the mountain roads: their
+              # vault's segments, lamps, pillars and heads, variants: mountain_roads.py)
+              "cliffgallery"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2193,6 +2196,13 @@ def export(data, out_dir):
     props, approaches, tunnels = lay_tunnel(
         fin, CELL, PROP_TYPES, props, [resample_px(r) for r in data["roads"]], A_ROAD,
         SEED + 2051)
+    # The half tunnels along the cliffs' roads: the rock cut over the road, open on the
+    # void by an arcade (after the tunnel: every other site, road, trail and prop stays
+    # where it was; the plants and walls under them removed)
+    props, _ = lay_half_tunnels(
+        fin, CELL, PROP_TYPES, props,
+        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
+        trails, ROAD_HALF, SEED + 2053)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

@@ -1644,6 +1644,35 @@ model units); no wall section under a gallery. Island 1: 65 wall sections, 3
 galleries (39 segments) on the road up to Frost Peak, around (17786, 5193),
 (18700, 5463) and (18960, 5614).
 
+Half tunnels (`lay_half_tunnels`, called after the Frost Peak tunnel with its own
+random numbers, SEED + 2053; every other prop, road, trail and the ground unchanged):
+where a road runs along a cliff, the rock cut in an overhang over the road on the
+uphill side, open on the void by a stone arcade. Each road is sampled every 15 px and
+the ground 3 to 5 cells beyond each edge (as far as the rock reaches) compared with
+the road's: a stretch of 6, 5 or 4 bays of 36 px (the longest that fits) needs the
+uphill side above the road by 20 px on average, the downhill side below it by 18 px,
+at least half as much at 75 % of its samples, a grade of 31 % at most, both edges off
+the water, circuits, junctions and sites; then the best (the longest and steepest),
+450 px apart, 60 px off the avalanche galleries' segments, 300 px off the tunnel's
+portals and sections, no trail joining there, only plants and walls under its band
+(78 px uphill, 40 px downhill: removed). One type, `cliffgallery`, its pieces as
+variants (`PARTS`): its vault's segments (hue 1, 36 px, one every 12 px like the
+galleries; hue 9 with a lantern glowing on the back wall, one in four), the cut face
+rising from the uphill edge and curving into the overhang (its lip 35 px up), the
+rough rock above going back into the slope; a pillar every 36 px (hue 2) on the
+downhill edge, its plinth carried far down the cliff, a low wall along the bay and a
+half arch each way up under the lip; a head at each end (hue 4 opening toward the
+model's +y, 16 toward -y: the rock face round the opening, a masonry arch ring, a big
+pier, a glowing lantern). The model's +x is the downhill side (rotation turned over
+when the slope is on the road's right). Solids (`SOLID_VARIANTS`): the back wall at
+-21.5 model units, the arcade at +22.2 (as a parapet), the heads' pier; the road
+between stays clear (nothing under 12 units up over it: the kart and its camera pass).
+Island 1: 2 half tunnels on the road up to Frost Peak, entered at (16761, 4649)
+heading east (rotation 86, 216 px) and (17903, 5233) heading east-south-east
+(rotation 74, 180 px, just past the gallery at (17786, 5193)); 42 pieces, 5 wall
+sections removed. The other cliff stretches are under the avalanche galleries
+already.
+
 ## Trails (`trails.py`)
 
 `export` calls `lay_trails` last, after the mountain roads (its own random numbers:

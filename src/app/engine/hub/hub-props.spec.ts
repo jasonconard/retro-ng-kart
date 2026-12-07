@@ -1652,3 +1652,87 @@ describe("hub props: the crossroads' signposts", () => {
     materials.dispose();
   });
 });
+
+describe("hub props: the half tunnels cut in the cliffs", () => {
+  const geometry = propModel("cliffgallery");
+  const part = geometry?.getAttribute("hubPart");
+  const position = geometry?.getAttribute("position");
+  const color = geometry?.getAttribute("color");
+  /** Each vertex of the variant `bit`: x, y, z, its red */
+  function vertices(bit: number) {
+    const out: [number, number, number, number][] = [];
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === bit) {
+        out.push([
+          position?.getX(i) ?? 0,
+          position?.getY(i) ?? 0,
+          position?.getZ(i) ?? 0,
+          color?.getX(i) ?? 0,
+        ]);
+      }
+    }
+    return out;
+  }
+
+  it("draws its vault, lantern, pillar and two heads as parts", () => {
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16]);
+  });
+
+  it("leaves the road clear under it: the kart and its camera pass", () => {
+    // (the road's half width, 26 px drawn x1.5; the kart and the camera, 8 px up,
+    // well under 12 units)
+    for (const bit of [1, 2, 4, 8, 16]) {
+      for (const [x, , z] of vertices(bit)) {
+        if (Math.abs(x) < 17.4 && z > 0.6) {
+          expect(z).toBeGreaterThan(12);
+        }
+      }
+    }
+  });
+
+  it("stands its rock uphill and its arcade downhill, within their walls", () => {
+    expect(SOLID_PROPS["cliffgallery"]).toEqual([
+      [-23.5, 0, 2, 12],
+      [22.2, 0, 1.8, 12],
+    ]);
+    expect(SOLID_VARIANTS["cliffgallery"][1]).toEqual([[-23.5, 0, 2, 12]]);
+    expect(SOLID_VARIANTS["cliffgallery"][9]).toEqual([[-23.5, 0, 2, 12]]);
+    expect(SOLID_VARIANTS["cliffgallery"][2]).toEqual([[22.2, 0, 1.8, 12]]);
+    for (const [x, y, z] of vertices(1)) {
+      expect(Math.abs(y)).toBeLessThanOrEqual(12.1);
+      // (low down, only its back wall (the gutter at its foot lower))
+      if (z < 6 && z > 0.6) {
+        expect(x).toBeLessThanOrEqual(-21.3);
+      }
+    }
+    for (const [x, y, z] of vertices(2)) {
+      expect(Math.abs(y)).toBeLessThanOrEqual(12.1);
+      expect(x).toBeGreaterThan(19.5);
+      if (z < 6) {
+        expect(Math.abs(x - 22.2)).toBeLessThanOrEqual(2.5);
+      }
+    }
+  });
+
+  it("lights its lanterns at night, its heads facing either way", () => {
+    expect(vertices(8).some(([, , , red]) => red > 1.5)).toBe(true);
+    expect(vertices(1).some(([, , , red]) => red > 1.5)).toBe(false);
+    for (const [bit, dir] of [
+      [4, 1],
+      [16, -1],
+    ]) {
+      const head = vertices(bit);
+      expect(head.some(([, , , red]) => red > 1.5)).toBe(true);
+      // (its pier inside the vault, its face at the opening)
+      const pier = head.filter(([x, , z]) => x > 19 && z < 6);
+      expect(pier.length).toBeGreaterThan(0);
+      for (const [, y] of pier) {
+        expect(y * dir).toBeLessThanOrEqual(1.5);
+      }
+    }
+  });
+});
