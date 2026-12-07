@@ -40,7 +40,7 @@ from desert_sites import place_desert_sites
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
 from landmarks_country import place_country_landmarks
-from landmarks_hills import place_hill_landmarks
+from landmarks_hills import hill_lights, place_hill_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour, mast_light
@@ -2191,7 +2191,6 @@ def export(data, out_dir):
     # made now)
     fin["glow_layers"].append(square_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
                                            GLOW_EXPOSURE, GLOW_MAX))
-    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The hills' landmarks: stone watchtowers on the crests, a sakura temple on its
     # mound and its trail (last of the trails; after every site is dressed: every
     # other site, road, trail and prop stays where it was)
@@ -2200,6 +2199,11 @@ def export(data, out_dir):
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
         [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
         trails, HUB_PROP_SCALE, SEED + 2052)
+    # (the watchtowers' signal fires and the temple's stone lanterns warming the ground
+    # round them at night: a box of their own each on the glow map, below the others;
+    # the map made now)
+    fin["glow_layers"] += hill_lights(props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The tunnel under Frost Peak's pass: its approaches cut, its portals, its tube on
     # its own floor under the ground (after the hill landmarks: every other site, road,
     # trail and prop stays where it was; before the steps are rounded off: its cut and

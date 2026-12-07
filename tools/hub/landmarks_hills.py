@@ -35,6 +35,7 @@ from scipy.spatial import cKDTree
 
 from landmarks_country import (PLANTS, _clear_trail, _level, facing, to_map,
                                trail_to)
+from neon_rooftop import splash_light
 from trails import _resample
 
 # ---- The stone watchtowers ----
@@ -322,3 +323,41 @@ def _ramp(h, locked, x, y, rot, cell, top):
     w[locked[j0:j1, i0:i1]] = 0
     sub = h[j0:j1, i0:i1]
     sub += w * (top - BUTTE * along - sub)
+
+
+# ---- Their lights at night ----
+#: The watchtowers' signal fire and the temple's stone lanterns lighting the ground round
+#: them at night (the island's glow map, a box of their own each): color (sRGB, warm:
+#: fire orange for the fire, a softer amber for the lanterns' candles), strength (a
+#: splash's peak, before the exposure), spread (cells, a gaussian; the fire's at
+#: TOWER_SCALE[0], high on its tower: a wide faint pool), the box's margin (cells)
+FIRE_TINT = (255, 140, 24)
+FIRE_POWER = 0.7
+FIRE_SPREAD = 3.2
+LANTERN_TINT = (255, 176, 84)
+LANTERN_POWER = 0.45
+LANTERN_SPREAD = 1.4
+LIGHT_PAD = 9
+#: px round the temple's steps (`dojowall` 8, the temple's alone) where a stone
+#: lantern (`dojowall` 2) is the temple's (Dojo Sakura's own lanterns farther)
+TEMPLE_LANTERNS = TOP + RUN
+
+
+def hill_lights(props, prop_types, cell, exposure, strongest):
+    """The light the stone watchtowers' signal fires and the sakura temple's lanterns
+    cast round them (linear RGB, a pixel per cell, as island1_map.py's glow maps): a
+    (light, box) per tower, then the temple's (cells: x, y, width, height). `exposure`,
+    `strongest`: the glow maps' (light = strongest * (1 - exp(-sum * exposure)))"""
+    t_castle, t_wall = prop_types.index("castle"), prop_types.index("dojowall")
+    layers = [splash_light([(p[1], p[2], FIRE_TINT, FIRE_POWER,
+                             FIRE_SPREAD * p[3] / TOWER_SCALE[0])],
+                           cell, exposure, strongest, LIGHT_PAD)
+              for p in props if p[0] == t_castle and len(p) > 5 and p[5] == LOOKOUT]
+    steps = [(p[1], p[2]) for p in props
+             if p[0] == t_wall and len(p) > 5 and p[5] == 8]
+    lanterns = [(p[1], p[2], LANTERN_TINT, LANTERN_POWER, LANTERN_SPREAD * p[3] / 100)
+                for p in props if p[0] == t_wall and len(p) > 5 and p[5] == 2 and
+                any(math.hypot(p[1] - x, p[2] - y) < TEMPLE_LANTERNS for x, y in steps)]
+    if lanterns:
+        layers.append(splash_light(lanterns, cell, exposure, strongest, LIGHT_PAD))
+    return layers

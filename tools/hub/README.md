@@ -99,7 +99,12 @@ its side, + toward the windmill; v behind it, away from the road):
   from the water (the banks' shaping skips taken cells), off the circuits and the race
   sites, not sown by another farm. Its crop (CROPS: wheat, rapeseed, lavender, ploughed
   earth, greens) is drawn in rows along its long side (row and furrow colours, widths:
-  soft toon tones, each furrow ~12 % darker than its row). The paddock is painted too
+  soft toon tones, each furrow ~12 % darker than its row). The rows are painted soft:
+  each texel takes the share of it a row covers across its footprint (`_rows_upto`, a
+  box filter: anti-aliased rows, no checkerboard where a texel is a third of a period,
+  the decal read with a nearest filter up close), their contrast ROW_CONTRAST (0.45) of
+  the crop's row-to-furrow difference round the field's mean, each texel's grain
+  ROW_GRAIN (+/- 2 %). The paddock is painted too
   (PADDOCK: grazed grass), and the greens' plots get low `croprow`s (green kinds) along
   every CROPROW_EVERY-th row (CROPROW_MAX on the island; drawn within the small
   things' range only).
@@ -830,6 +835,15 @@ Today: watchtowers at (18 192, 7 296) rot 326 (rock, rise 124 px), (7 200, 14 14
 280 (meadow, 50 px) and (8 464, 8 464) rot 284 (forest, 41 px); the temple at (6 304,
 8 304) rot 96 (its steps facing west), 10 cherry trees, its trail 1 235 px.
 
+At night (`hill_lights`, called by the export right after `place_hill_landmarks`, the
+glow map made then): each watchtower's signal fire lights the ground round its foot
+(FIRE_TINT 255, 140, 24, FIRE_POWER 0.7, FIRE_SPREAD 3.2 cells at TOWER_SCALE[0]: high
+on its tower, a wide faint pool), and the temple's four stone lanterns (the `dojowall`
+2 within TEMPLE_LANTERNS px of its steps, not Dojo Sakura's) a small amber one each
+(LANTERN_TINT 255, 176, 84, LANTERN_POWER 0.45, LANTERN_SPREAD 1.4 cells), through
+`splash_light`: a box of their own each (LIGHT_PAD cells round them), four lights on
+the glow map (14 in all).
+
 ## Forêt Potage's soup kitchen (`soup_forest.py`)
 
 Forêt Potage is raced outdoors and not laid into the island (the decals all used): its
@@ -1128,17 +1142,18 @@ strips), as `hearth_light`. Cost: one more box tested per fragment in the glow l
 `splash_light(spots, cell, exposure, strongest, pad)` is the shared helper for the
 other sites' lights (Valhalla's braziers, Circuit Tina's floodlights, Visite Urbaine's
 squares, Neon Harbour's masts, Frost Peak's station): gaussian splashes at px spots,
-the box round them all `pad` cells wider. The glow map holds 10 lights (check_island.py
+the box round them all `pad` cells wider. The glow map holds 14 lights (check_island.py
 GLOW_LIGHTS): the mushrooms, the crystals, the swamp, Forêt Potage's fire, Frost Peak's
 lanterns and lit windows (`frost_pass.py` station_light: the lanterns, the observatory,
 the lodges within LODGE_REACH), Neon Harbour's floodlight masts (`neon_harbour.py`
 mast_light: sodium pools at the masts' feet), Circuit Tina's floodlights, Toit Néon's
 neon, Valhalla's braziers (BRAZIER_TINT 255, 140, 4 at power 1.2: no blue, the peak
 kept off yellow; the old 255, 140, 56 read pink on the night's blue snow), Visite
-Urbaine's squares. Since the tiled glow map, a light costs no test per fragment, only
+Urbaine's squares, the three stone watchtowers' signal fires and the sakura temple's
+lanterns (`landmarks_hills.py` hill_lights). Since the tiled glow map, a light costs no test per fragment, only
 its lit tiles in the image.
 glow.png: 424 × 943 (225 929 bytes) with 5 boxes, 424 × 1 085 (235 657 bytes) with 8;
-tiled: 578 × 578 (281 of 2 240 tiles lit, 261 562 bytes) with 10 lights.
+tiled: 578 × 578 (281 of 2 240 tiles lit, 261 562 bytes) with 10 lights; 612 × 578 (290 tiles lit, 264 907 bytes) with 14.
 
 ## Station orbitale's space centre (`orbital_base.py`)
 
