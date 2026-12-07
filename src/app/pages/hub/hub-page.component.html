@@ -1,60 +1,78 @@
-<div class="hub">
+<div
+  class="hub"
+  [class.touch]="isTouchScreen"
+  [class.buttons-left]="buttonsLeft()"
+  [style.--touch-scale]="buttonScale()"
+>
   <div class="hub-screen" #screen></div>
 
   <div class="hud">
-    <div class="place">
-      <span class="eyebrow">Île n°1</span>
-      <b>{{ hub.hud().biome }}</b>
-    </div>
-    <span
-      class="clock"
-      title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
-      >{{ hub.hud().clock }}</span
-    >
-    @if (hub.hud().weather) {
+    <!-- (a touch screen: one compact bar; a computer: a chip each) -->
+    <div class="info">
+      <div class="place">
+        <span class="eyebrow">Île n°1</span>
+        <b>{{ hub.hud().biome }}</b>
+      </div>
       <span
-        class="clock weather"
-        title="N / Maj+N : météo suivante / précédente (test)"
-        ><span class="weather-icon" aria-hidden="true">{{
-          hub.hud().weatherIcon
-        }}</span
-        >{{ hub.hud().weather }} · {{ hub.hud().temperature }}°</span
+        class="clock"
+        title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
+        >{{ hub.hud().clock }}</span
       >
-      <span
-        class="clock wind"
-        [title]="
-          'Vent : ' + hub.hud().wind.word + ', ' + hub.hud().wind.kmh + ' km/h'
-        "
-      >
-        <svg
-          class="wind-arrow"
-          viewBox="-10 -10 20 20"
-          aria-hidden="true"
-          [style.transform]="'rotate(' + hub.windArrow() + 'deg)'"
+      @if (hub.hud().weather) {
+        <span
+          class="clock weather"
+          title="N / Maj+N : météo suivante / précédente (test)"
+          ><span class="weather-icon" aria-hidden="true">{{
+            hub.hud().weatherIcon
+          }}</span
+          ><span class="weather-word">{{ hub.hud().weather }} · </span
+          >{{ hub.hud().temperature }}°</span
         >
-          <path d="M0 -8 L5.5 1 L1.8 0 L1.8 8 L-1.8 8 L-1.8 0 L-5.5 1 Z" />
-        </svg>
-        <span class="wind-bars" aria-hidden="true">
-          @for (bar of windBars; track bar) {
-            <i [class.on]="bar <= hub.hud().wind.bars"></i>
-          }
+        <span
+          class="clock wind"
+          [title]="
+            'Vent : ' +
+            hub.hud().wind.word +
+            ', ' +
+            hub.hud().wind.kmh +
+            ' km/h'
+          "
+        >
+          <svg
+            class="wind-arrow"
+            viewBox="-10 -10 20 20"
+            aria-hidden="true"
+            [style.transform]="'rotate(' + hub.windArrow() + 'deg)'"
+          >
+            <path d="M0 -8 L5.5 1 L1.8 0 L1.8 8 L-1.8 8 L-1.8 0 L-5.5 1 Z" />
+          </svg>
+          <span class="wind-bars" aria-hidden="true">
+            @for (bar of windBars; track bar) {
+              <i [class.on]="bar <= hub.hud().wind.bars"></i>
+            }
+          </span>
+          {{ hub.hud().wind.kmh }} km/h
         </span>
-        {{ hub.hud().wind.kmh }} km/h
-      </span>
-    }
-    @if (showFps()) {
-      <span class="fps">{{ hub.hud().fps }} FPS · {{ hub.hud().profile }}</span>
-    }
+      }
+      @if (showFps()) {
+        <span class="fps"
+          >{{ hub.hud().fps }} FPS · {{ hub.hud().profile }}</span
+        >
+      }
+    </div>
     <button
       class="back"
       type="button"
       data-sfx="none"
       aria-haspopup="dialog"
+      [attr.aria-label]="isTouchScreen ? 'Pause' : null"
       [attr.aria-expanded]="pauseOpen()"
       (click)="openPause()"
     >
       <span class="pause-bars" aria-hidden="true"><i></i><i></i></span>
-      Pause{{ isTouchScreen ? "" : " (Échap)" }}
+      <span class="pause-label"
+        >Pause{{ isTouchScreen ? "" : " (Échap)" }}</span
+      >
     </button>
   </div>
 
@@ -64,15 +82,16 @@
       title="Carte de l'île (M)"
       (click)="toggleMap(true)"
     />
+    @if (isTouchScreen) {
+      <!-- (a tap opens the big map) -->
+      <svg class="map-chip" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+      </svg>
+    }
   }
 
   @if (showSpeedometer()) {
-    <app-speedometer
-      class="speedometer"
-      [class.beside-buttons]="isTouchScreen && !buttonsLeft()"
-      [style.--touch-scale]="buttonScale()"
-      [kart]="kart"
-    />
+    <app-speedometer class="speedometer" [kart]="kart" />
   }
 
   @if (mapOpen()) {
@@ -95,12 +114,27 @@
         }
       </span>
       <b>{{ site.name }}</b>
-      @if (entrance()) {
+      @if (entrance() && !isTouchScreen) {
         <button class="go" type="button" data-sfx="confirm" (click)="enter()">
-          {{ isTouchScreen ? "Toucher" : "Entrée" }} : jouer
+          Entrée : jouer
         </button>
       }
     </div>
+    <!-- A touch screen has no Enter key: a real button, over the right thumb's -->
+    @if (entrance() && isTouchScreen) {
+      <button
+        class="play"
+        type="button"
+        data-sfx="confirm"
+        [attr.aria-label]="'Jouer : ' + site.name"
+        (click)="enter()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4l13 8-13 8z" />
+        </svg>
+        Jouer
+      </button>
+    }
   }
 
   @if (teleporting()) {
@@ -116,11 +150,7 @@
 
   @if (isTouchScreen) {
     <kart-stick></kart-stick>
-    <div
-      class="touch-buttons"
-      [class.left]="buttonsLeft()"
-      [style.--touch-scale]="buttonScale()"
-    >
+    <div class="touch-buttons" [class.left]="buttonsLeft()">
       <button
         class="touch-btn brake"
         type="button"

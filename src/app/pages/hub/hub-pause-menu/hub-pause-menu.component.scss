@@ -509,6 +509,12 @@ button {
   }
 }
 
+// (one rule for both, before them: their « selected » border wins over it)
+.option:hover,
+.cc:hover {
+  border-color: rgba(255, 79, 160, 0.5);
+}
+
 .option {
   position: relative;
   display: flex;
@@ -520,10 +526,6 @@ button {
   border-radius: 16px;
   background: rgba(10, 10, 18, 0.6);
   text-align: left;
-
-  &:hover {
-    border-color: rgba(255, 79, 160, 0.5);
-  }
 
   &.selected {
     border: 2px solid $accent;
@@ -637,10 +639,6 @@ button {
   border-radius: 18px;
   background: rgba(10, 10, 18, 0.6);
   text-align: left;
-
-  &:hover {
-    border-color: rgba(255, 79, 160, 0.5);
-  }
 
   .cc-value {
     min-width: 120px;
@@ -1161,11 +1159,7 @@ button {
     }
   }
 
-  .round-btn.small {
-    width: 36px;
-    height: 36px;
-  }
-
+  // (the small round buttons keep their 44 px: a finger's target)
   .notches {
     gap: 2px;
 

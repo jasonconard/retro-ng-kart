@@ -30,6 +30,11 @@
   text-shadow: 0 2px 0 rgba(10, 6, 20, 0.6);
 }
 
+// (a computer: its chips are the HUD's row's own)
+.info {
+  display: contents;
+}
+
 .place {
   display: flex;
   flex-direction: column;
@@ -148,7 +153,7 @@
   bottom: 16px;
 }
 
-// The speedometer: bottom right; on a touch screen, left of the buttons (their size)
+// The speedometer: bottom right (a touch screen: see below)
 .speedometer {
   --speedometer-size: 144px;
 
@@ -156,10 +161,6 @@
   z-index: 20;
   right: 16px;
   bottom: 16px;
-
-  &.beside-buttons {
-    right: calc(28px + 160px * var(--touch-scale, 1));
-  }
 
   // (a phone in landscape: smaller)
   @media (max-height: 500px) {
@@ -300,5 +301,222 @@
     width: 84px;
     height: 84px;
     font-size: 16px;
+  }
+}
+
+// ---- A touch screen: the thumbs' zones kept free (the design « HUD tactile ») ----
+// Bottom left the stick (anywhere on its half), bottom right the buttons: the rest goes
+// up. One compact bar, the map under it on the stick's side (a tap: the big map), the
+// site's name in the middle, « Jouer » over the buttons, the speedometer in the middle
+// at the bottom. A phone (short): smaller. The notch, the home bar: the safe areas.
+$top: max(8px, env(safe-area-inset-top));
+$left: max(12px, env(safe-area-inset-left));
+$right: max(12px, env(safe-area-inset-right));
+$bottom: max(8px, env(safe-area-inset-bottom));
+$under-bar: calc(#{$top} + var(--bar) + 8px);
+
+.hub.touch {
+  --bar: 48px;
+  --map: 140px;
+  --speedometer-size: 112px;
+
+  @media (max-height: 520px) {
+    --bar: 40px;
+    --map: 100px;
+    --speedometer-size: 80px;
+  }
+
+  @media (max-height: 380px) {
+    --map: 88px;
+  }
+
+  .hud {
+    top: $top;
+    left: $left;
+    right: $right;
+    align-items: center;
+  }
+
+  .info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: var(--bar);
+    padding: 0 12px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: rgba(10, 6, 20, 0.5);
+    white-space: nowrap;
+
+    > * + * {
+      padding-left: 10px;
+      border-left: 1px solid rgba(255, 255, 255, 0.25);
+    }
+  }
+
+  .place,
+  .clock,
+  .fps {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .place {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+
+    b {
+      font-size: 15px;
+    }
+  }
+
+  .clock {
+    font-size: 14px;
+  }
+
+  .fps {
+    color: #4be38b;
+    font-size: 12px;
+  }
+
+  .back {
+    flex: none;
+    justify-content: center;
+    min-width: 44px;
+    height: var(--bar);
+    min-height: 44px;
+  }
+
+  .minimap {
+    top: $under-bar;
+    bottom: auto;
+    left: $left;
+    width: var(--map);
+    height: var(--map);
+    cursor: pointer;
+  }
+
+  .map-chip {
+    position: absolute;
+    z-index: 21;
+    top: calc(#{$under-bar} + var(--map) - 22px);
+    left: calc(#{$left} + var(--map) - 22px);
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    border-radius: 50%;
+    background: rgba(10, 6, 20, 0.8);
+    fill: none;
+    stroke: white;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+
+  &.buttons-left {
+    .minimap {
+      left: auto;
+      right: $right;
+    }
+
+    .map-chip {
+      left: auto;
+      right: calc(#{$right} - 4px);
+    }
+
+    .play {
+      right: auto;
+      left: max(16px, env(safe-area-inset-left));
+    }
+  }
+
+  .site {
+    top: $under-bar;
+    max-width: calc(100% - 2 * var(--map) - 64px);
+  }
+
+  .play {
+    position: absolute;
+    z-index: 20;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(
+      max(16px, env(safe-area-inset-bottom)) + 84px * var(--touch-scale, 1) +
+        16px
+    );
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 180px;
+    height: 56px;
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    border-radius: 999px;
+    background: #ff4fa0;
+    box-shadow: 0 4px 14px rgba(255, 79, 160, 0.6);
+    color: white;
+    font: inherit;
+    font-size: 16px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 0 rgba(10, 6, 20, 0.4);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    animation: pulse 1.2s ease-in-out infinite;
+
+    svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+  }
+
+  // (just right of the kart, toward the buttons: the kart stays in view)
+  .speedometer {
+    right: auto;
+    bottom: $bottom;
+    left: calc(50% + var(--speedometer-size) * 0.6);
+  }
+
+  &.buttons-left .speedometer {
+    right: calc(50% + var(--speedometer-size) * 0.6);
+    left: auto;
+  }
+
+  .touch-buttons {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+
+    &.left {
+      right: auto;
+      left: max(16px, env(safe-area-inset-left));
+    }
+  }
+
+  // A phone: the shortest words
+  @media (max-height: 520px) {
+    .eyebrow,
+    .weather-word,
+    .wind-bars,
+    .pause-label {
+      display: none;
+    }
+
+    .site .eyebrow {
+      display: inline;
+    }
+
+    .back {
+      width: 44px;
+      padding: 0;
+    }
+
+    .play {
+      width: 160px;
+      height: 52px;
+    }
   }
 }

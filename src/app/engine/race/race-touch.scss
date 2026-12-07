@@ -1,0 +1,151 @@
+// ---- A touch screen: the thumbs' zones kept free (the design « HUD tactile ») ----
+// Bottom left the stick (anywhere on its half), bottom right the buttons: the rest goes
+// up. One row (the lap and the time; the page's chip in the middle; the position, then
+// the page's quit button in the corner), the map under it on the stick's side with the
+// standings beside it, the lap times on the other side, the speedometer in the middle
+// at the bottom. A phone (short): smaller. The notch, the home bar: the safe areas.
+// (a computer: race.component.scss only)
+$top: max(8px, env(safe-area-inset-top));
+$left: max(12px, env(safe-area-inset-left));
+$right: max(12px, env(safe-area-inset-right));
+$bottom: max(8px, env(safe-area-inset-bottom));
+// Under the top row
+$under: calc(#{$top} + var(--row) + 8px);
+// Room for the page's quit button (top right, 44 px high)
+$quit: 128px;
+
+:host .game-content.touch {
+  --row: 48px;
+  --map: 124px;
+  --speedometer-size: 112px;
+  --hud-text: 28px;
+  --list-text: 15px;
+
+  @media (max-height: 520px) {
+    --row: 44px;
+    --map: 96px;
+    --speedometer-size: 80px;
+    --hud-text: 18px;
+    --list-text: 11px;
+  }
+
+  .hud-top,
+  .hud-battle {
+    top: $top;
+    left: $left;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 16px;
+    width: auto;
+    height: var(--row);
+    padding: 0;
+    font-size: var(--hud-text);
+  }
+
+  // (the arena: the time left before the quit button)
+  .hud-battle {
+    right: calc(#{$right} + #{$quit});
+    justify-content: space-between;
+  }
+
+  .hud-time-left,
+  .hud-arena-status {
+    font-size: var(--hud-text);
+  }
+
+  .hud-position {
+    top: $top;
+    right: calc(#{$right} + #{$quit});
+    bottom: auto;
+    display: flex;
+    align-items: center;
+    height: var(--row);
+    font-size: calc(var(--hud-text) * 1.5);
+
+    sup {
+      font-size: calc(var(--hud-text) * 0.7);
+    }
+
+    .hud-position-count {
+      margin-left: 4px;
+      font-size: calc(var(--hud-text) * 0.65);
+    }
+  }
+
+  // The map: under the row, on the stick's side; the standings beside it
+  ::ng-deep .hud-minimap.touch {
+    top: $under;
+    left: $left;
+    width: var(--map);
+    height: var(--map);
+  }
+
+  .hud-standings {
+    top: $under;
+    left: calc(#{$left} + var(--map) + 10px);
+    font-size: var(--list-text);
+    line-height: 1.35;
+  }
+
+  .hud-lap-times {
+    top: $under;
+    right: $right;
+    font-size: var(--list-text);
+    line-height: 1.35;
+  }
+
+  &.buttons-left {
+    ::ng-deep .hud-minimap.touch {
+      right: $right;
+      left: auto;
+    }
+
+    .hud-standings {
+      right: calc(#{$right} + var(--map) + 10px);
+      left: auto;
+      text-align: right;
+    }
+
+    .hud-lap-times {
+      right: auto;
+      left: $left;
+      text-align: left;
+    }
+  }
+
+  .hud-power {
+    top: $under;
+  }
+
+  // (no F key)
+  .hud-power-name kbd {
+    display: none;
+  }
+
+  // The speedometer: at the bottom between the thumbs, just right of the kart (toward
+  // the buttons: the kart stays in view); the frames per second under the kart
+  .hud-speedometer {
+    right: auto;
+    bottom: $bottom;
+    left: calc(50% + var(--speedometer-size) * 0.6);
+  }
+
+  &.buttons-left .hud-speedometer {
+    right: calc(50% + var(--speedometer-size) * 0.6);
+    left: auto;
+  }
+
+  .hud-fps {
+    bottom: $bottom;
+  }
+
+  .game-screen .touch-buttons {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+
+    &.left {
+      right: auto;
+      left: max(16px, env(safe-area-inset-left));
+    }
+  }
+}

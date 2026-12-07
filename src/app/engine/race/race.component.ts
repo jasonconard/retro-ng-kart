@@ -38,7 +38,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "kart-race",
   templateUrl: "./race.component.html",
-  styleUrls: ["./race.component.scss"],
+  styleUrls: ["./race.component.scss", "./race-touch.scss"],
   imports: [
     StickComponent,
     NgClass,
