@@ -1084,7 +1084,11 @@ track's sections are props and keep their own shading.
 Toit Néon is an arena not laid into the island (a car park on a city rooftop at night:
 concrete parapets lined with neon tubes, parked cars, AC units, a stairwell, a water
 tower, antennas, neon signs); its site (4 301, 10 445) is on the north-east edge of
-Retro City, where the road to the sakura hills leaves the city's grid. `dress_rooftop`
+Retro City, where the road to the sakura hills leaves the city's grid; its arch stands
+on that road 99 px east of it, at (4 392, 10 481) (the road's meanders had drawn it
+away from the site: `island1_map.py` SITES_ON_ROAD; the dressing's layout is still
+anchored on the site, its clearing (SITE_KEEP), lamps, signs round the arch and road
+signs taken round the arch, `dress_rooftop(..., arch=)`). `dress_rooftop`
 dresses it as a little neon block round the arena's tower (an original design). The
 export calls it after `dress_tina`, before `soften_steps` and the footings (its own
 random numbers, SEED + 2043): every other site, road, trail and prop stays where it
@@ -1115,8 +1119,8 @@ was, only the plants under its pieces are removed.
   site (SITE_LAMPS, SITE_SIGNS); signs beside the road on each way out (ROAD_SIGNS).
 
 Today: the tower (4 274, 10 272), the blocks (4 124, 10 422), (4 124, 10 272); 3
-`rooftower`, 24 `roofprop` (5 signs, 5 cars, 6 barriers, 4 AC units, 4 lamps); 7
-plants removed. Every change lies within 700 px of the site (props only, the ground
+`rooftower`, 23 `roofprop` (5 signs, 5 cars, 6 barriers, 4 AC units, 3 lamps: one of
+the lamps round the arch finds no room); 7 plants removed. Every change lies within 700 px of the site (props only, the ground
 untouched).
 
 At night the tower's neon washes the ground round its foot (`tower_light`, a fifth box
@@ -1206,7 +1210,12 @@ levelled under its big pieces by the footings).
 
 Visite Urbaine is a walled street circuit through a city at dusk (not laid into the
 island); its site (4 588, 13 517) is on Retro City's south-east edge, where the road to
-the robot factory leaves the city's grid. `dress_urban_tour` turns the city's empty lots
+the robot factory leaves the city's grid; its arch stands on that road 74 px north-east
+of it, at (4 652, 13 482) (the road's meanders had drawn it away from the site, the
+arch on the city's lot by the Place de l'Horloge, a tree through its west pillar:
+`island1_map.py` SITES_ON_ROAD; the squares are still the lots round the site's,
+the arch kept clear as the site (SITE_KEEP), the pieces' fronts and the boards toward
+it, `dress_urban_tour(..., arch=)`). `dress_urban_tour` turns the city's empty lots
 (its parks) round the site's own lot into a sightseeing quarter (an original design).
 The export calls it after `dress_orbital`, before `soften_steps` and the footings (its
 own random numbers, SEED + 2047): every other site, road, trail and prop stays where it
@@ -1242,9 +1251,9 @@ was, only the plants under its squares are removed.
 Today: the squares (4 425, 13 425) clock tower, (4 425, 13 575) fountain, (4 425,
 13 725) bandstand, (4 575, 13 725) tour bus; 8 `tourplace`, 14 `tourprop` (4 boards, 6
 café tables, 4 strings of lights), 7 benches; 9 plants removed. The site's boards
-(SITE_BOARDS: per board, spots tried in turn, 30 px apart at least): (4 548, 13 597)
-and (4 608, 13 602), either side of the way in below the arch (the first spot east,
-(40, 80), is on the street). Every change lies
+(SITE_BOARDS: per board, spots tried in turn, 30 px apart at least): (4 606, 13 586)
+and (4 747, 13 432), in the lots either side of the road past and before the arch
+(the road crosses the city's blocks there: the spots beside it are on the streets). Every change lies
 within 400 px of the site (props only, the ground untouched): only one region's props,
 island.json's prop types and landmarks.json change.
 
@@ -1463,6 +1472,23 @@ PROP_TYPES, in LANDMARK_TYPES, solids in `island.ts`, trails' OBSTACLES):
 Today: robot-factory (6063, 16729), toxic-lab (11725, 17953), orbital-station
 (25348, 16620), gala (8962, 15245).
 
+## The sites' arches kept clear (`arches.py`)
+
+The engine draws an arch over the road at each race and arena site (`hub-markers.ts`
+`arch`, across the road `roadAt` picks). `export` calls `clear_arches` last (after the
+streams, before the props are written; no random numbers): every prop in an arch's
+passage is removed, a box round it PASSAGE_SIDE (22) px beyond its pillars across the
+road and PASSAGE_ALONG (48) px before and after it along the road, but the ground's own
+(FLOOR_OK: Visite Urbaine's paving, the bridges' decks) and the birds. `road_at`
+mirrors `roadAt` (a road going through the site wins over one ending there, a
+circuit's over the island's, within 120 px); sites with no road within reach (the
+arenas laid into the island: their arch turned toward a spur road far off), on a
+circuit's road (its start line: the circuit's own props) or entered by a pad are left
+alone. `check_island.py` lists what is left (`props_in_arches`, none allowed).
+
+Today: 3 flowers removed (1 at Toit Néon's arch, 2 at Dédale Ninja's); none at the
+other arches.
+
 ## Circuits on the island: status
 
 Audit of 2026-12-07 (backlog: every outdoor circuit made part of its site, every
@@ -1476,8 +1502,8 @@ site seen in the game from its road (the arch, the dressing).
 |---|---|---|---|---|
 | city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads | OK as the city; missing: nothing of the circuit's own (its park and pond, its walled avenues), not laid |
 | harbour (Neon Harbour) | outdoor | yes | dressed (`neon_harbour.py`: quay, gantry cranes, containers) | OK; not laid (its bridge, its relief) |
-| urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | missing: the arch stands 74 px off the road on the Place de l'Horloge's paving, a city tree through its west pillar (the site is off the road the city's grid moved) |
-| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | missing: the arch stands 99 px off the road on the grass beside it (as Visite Urbaine); the arena not laid (its rooftop level and ramps: a building with its car park on top) |
+| urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
+| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | OK (fixed: its arch was 99 px off the road on the grass; now on the road at (4 392, 10 481), rot 338°); missing: the arena not laid (its rooftop level and ramps: a building with its car park on top) |
 | tina (Circuit Tina) | outdoor | no | dressed (`tina_ring.py`: practice ring, stands) | OK (the arch along the village road at the crossroads, seen edge-on from the gala's road); not laid |
 | gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) | OK; missing: the manor's gardens of its first half (hedges, fountains) |
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
@@ -1500,12 +1526,20 @@ Fixed: `hub-markers.ts` `roadAt` turned the arch of an arena laid with no road w
 the direction of the nearest road (its spur road's end at the gate): Patinoire Glacier's
 arch faces its spur road from the north (it was edge-on), Dojo Sakura's its west gate.
 
-Still to do, by size: (1) Visite Urbaine's and Toit Néon's sites put back on their road
-(the arch over the road, the tree out of it; a site moved moves its plateau and the
-dressing round it: regenerate); (2) the outdoor circuits not laid yet, flat ones first
+Fixed: Visite Urbaine's and Toit Néon's arches stood beside their road: the road
+through a site is a meandered curve (`meander`, up to ~100 px sideways), drawn through
+the site's point only before it meanders. `island1_map.py` ON_THEIR_ROAD /
+SITES_ON_ROAD put their arch (island.json's site) at the nearest point of the road's
+centreline; everything else (the road itself, the plateau, the roads' profiles, the
+city's lots, every module's clearances, the dressings' layouts) stays laid round the
+site's point in SITES, so only their dressings' pieces near the arch move: no height
+changes, no road, bridge, trail or other site moved. And `arches.py` keeps every arch
+clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
+
+Still to do, by size: (1) the outdoor circuits not laid yet, flat ones first
 (the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Forêt Potage, Frost Peak, Circuit Tina, Dédale Ninja, then the ones with
 relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
-(3) the gala's gardens.
+(2) the gala's gardens.
 
 ## Small things on the ground (`ground_details.py`)
 

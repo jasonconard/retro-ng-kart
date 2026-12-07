@@ -2,9 +2,9 @@
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
 decks or water far too high, props standing in the water or on a road, big props whose feet
-float (footings.py), props of an unknown type, biomes out of the island's list, missing
-files, a tunnel's tube under too little ground or its mouths off its floor
-(tunnels.py). Prints a report; exits 1 when something is beyond the tolerances (the
+float (footings.py), props in a site's arch or its passage (arches.py), props of an
+unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
+little ground or its mouths off its floor (tunnels.py). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -17,6 +17,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+from arches import in_arches
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
@@ -179,6 +180,13 @@ def main():
         problems.append("%d props in the water or the lava" % wet)
     if road_props > PROPS_ROAD_ALLOWED:
         problems.append("%d props on a road or a bridge" % road_props)
+    # (nothing in the sites' arches nor their passage: arches.py)
+    arched = in_arches(props, info["sites"], info["roads"], info.get("roadHalves", []),
+                       types)
+    report["props_in_arches"] = len(arched)
+    if arched:
+        problems.append("%d props in a site's arch, first: %s" % (len(arched), ", ".join(
+            "%s %s (%d, %d)" % (sid, types[p[0]], p[1], p[2]) for sid, p in arched[:6])))
     # (the big solids' feet: footings.py)
     known = [p for p in props if 0 <= p[0] < len(types)]
     afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
