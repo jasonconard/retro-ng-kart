@@ -2081,7 +2081,7 @@ describe("hub props: Dédale Ninja's castle", () => {
   }
 
   it("draws each piece as a part, one bit each", () => {
-    for (const bit of [1, 2, 4, 8, 16, 32, 64]) {
+    for (const bit of [1, 2, 4, 8, 16, 32, 64, 128]) {
       expect(
         variant("castlewall", bit).count,
         `castlewall ${bit}`
@@ -2093,7 +2093,7 @@ describe("hub props: Dédale Ninja's castle", () => {
         `castlekeep ${bit}`
       ).toBeGreaterThan(0);
     }
-    expect(SLOPED_PROPS["castlewall"]).toBe(128);
+    expect(SLOPED_PROPS["castlewall"]).toBe(256);
   });
 
   it("draws its covered galleries' ceiling over the road, its walls beyond it", () => {
@@ -2123,7 +2123,7 @@ describe("hub props: Dédale Ninja's castle", () => {
   });
 
   it("stops the kart at the faces, the base's edge and the parapets", () => {
-    for (const key of [1, 33, 65, 97, 2, 4]) {
+    for (const key of [1, 33, 65, 97, 2, 4, 128]) {
       expect(SOLID_VARIANTS["castlewall"][key], `${key}`).toBeDefined();
     }
   });

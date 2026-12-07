@@ -323,6 +323,8 @@ export const FROST_CHEVRON_POSTS: readonly SolidBox[] = [
 export const NINJA_FACE_WALL: readonly SolidBox[] = [[0, 0.4, 16, 1.2]];
 export const NINJA_BASE_EDGE: readonly SolidBox[] = [[0, 8, 16, 7.5]];
 export const NINJA_PARAPET_WALL: readonly SolidBox[] = [[0, 0, 12, 1.6]];
+/** A rail of the chute along y (hub-props.ts NINJA_RAIL), its posts' line */
+export const NINJA_RAIL_WALL: readonly SolidBox[] = [[0, 0, 0.6, 8]];
 export const NINJA_GALLERY_WALLS: readonly SolidBox[] = [
   [-33.8, 0, 0.8, 12],
   [33.8, 0, 0.8, 12],
@@ -760,7 +762,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     32: FROST_CHEVRON_POSTS,
   },
   // (Dédale Ninja's castle: a face's wall (its eave's end turned up or not), the
-  // stone base's edge, a parapet, a gallery's walls (its lantern or not); the keep's
+  // stone base's edge, a parapet, a gallery's walls (its lantern or not), a rail of
+  // its chute; the keep's
   // platform, a gate's posts, a banner's pole, a portal's posts)
   castlewall: {
     1: NINJA_FACE_WALL,
@@ -771,6 +774,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     4: NINJA_PARAPET_WALL,
     8: NINJA_GALLERY_WALLS,
     24: NINJA_GALLERY_WALLS,
+    128: NINJA_RAIL_WALL,
   },
   castlekeep: {
     1: NINJA_KEEP,
@@ -808,9 +812,9 @@ export const SLOPED_PROPS: Record<string, number> = {
   // (Frost Peak's run: its tunnels' vault and portals, its nets on the road's slope,
   // its chairlift's spans on its cables', frost_run.py)
   frostvault: 32,
-  // (Dédale Ninja's covered galleries over its stairs, ninja_castle.py; its walls,
-  // base and parapets level, their hue under the span)
-  castlewall: 128,
+  // (Dédale Ninja's covered galleries over its stairs and its chute's rails,
+  // ninja_castle.py; its walls, base and parapets level, their hue under the span)
+  castlewall: 256,
 };
 /** A sloped prop's grade code for a level road, its codes, its lift code for none */
 export const SLOPE_ZERO = 64;

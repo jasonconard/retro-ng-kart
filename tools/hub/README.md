@@ -1059,7 +1059,17 @@ Today (base px, props, the export's summary):
   781 px, its sides sloping 1.2 px per px back to the ground, eased into road 6 over
   96 px). `keep_roads`, `spill` 16, `swept`. Its models: firs `snowpine` (marked 1,
   `marks`: those standing on its piste, dodged as in its race), boulders, spires, snow
-  poles `frostprop` 2, chalets `chalet` 1 (`models`), snowmen. `run`
+  poles `frostprop` 2, chalets `chalet` 1 (`models`), snowmen. Its heights are the
+  race's heightmap as it is (checked: the island's points equal the race's to 0.1 px),
+  but the race walls its turns' snow banks in its grounds and the hub has no such walls:
+  `flatten_turns` (`frost_run.py`, before the fit) lays the snow beside the turns at
+  the tunnels' foot (the race's `turn_zone`: the cliff hairpin's inner side, the
+  valley's bottom bending into the gallery) flat at the road's height within
+  TURN_FLAT (40) px of its curb, without the race's low-poly jitter, then rising
+  TURN_BANK (1.3) px per px up to the mountain's ground, never under the road; the
+  tunnels' cuttings, the cliff's drop and the water as they are (364 points, 129 of
+  them within 40 px: no bump left beside the road there, the rest of the square
+  within 0.1 px). `run`
   (`frost_run.py`, after its props, on its relief as laid): its two tunnels (the
   gallery along its west side x ≈ 15 997, y 5 644–6 487, and the rock tunnel in the
   south, (16 255, 6 401)–(16 486, 6 502)) as `frostvault` 1 vault sections every 24 px (36 px long, ceiling 26 px, a
@@ -1094,7 +1104,10 @@ Today (base px, props, the export's summary):
   step): the court at 130 px, its floors terraces on the island's points (a point on
   floor f when its Chebyshev distance to the keep is within HALVES[f] + 8: each step
   between two rows of points) at 162 / 198 / 234 / 270 px; its structures (galleries,
-  stairs, the chute, the road's edges) keep the race's heights; its moat the island's
+  stairs, the chute, the road's edges) keep the race's heights, the chute's deck at
+  the road's height out to CHUTE_DECK (16) px past its curb (its rails on a flat
+  facet; before, the points just past its curb were the terraces' and its edges
+  dipped up to 8 px); its moat the island's
   water (1 366 points, 116 px, WATER_SURFACE relative), the band between the base and
   MOAT_IN at the court's level on the court's side; dry points next to the water at
   least BANK (3) px over it; its border's water kept up to `edge_fill` 2 cells from the
@@ -1106,20 +1119,30 @@ Today (base px, props, the export's summary):
   beside its start. Start (6 442, 4 457, h 130) in its court heading west; keep
   (≈ 6 351, 5 111) on the summit (270 px). `lay_castle` (after its props, on its
   relief as laid): `castlewall` 1 faces (32 px sections on each floor's lattice square,
-  their eave tips 32 / 64 at the corners), 2 the stone base round the lowest floor,
-  4 parapets (24 px, where the race's run), 8 covered gallery sections every 16 px
-  (ceiling 26 px, a paper lantern 16 on every other one), each leaning with the road
-  (SLOPED_PROPS 128: hue = bits + 128 × code); `castlekeep` 1 the keep (a landmark:
-  LANDMARK_TYPES, a poorer model beyond LANDMARK_FAR_FROM), 2 its gates, 4 / 8 / 16
+  their eave tips 32 / 64 at the corners; their white wall 28 px high, NINJA_FACE.wall,
+  taller than the race's 20 so that each floor's façade shows over the terrace below
+  from the court and from afar: the floors are 36 px apart and set back 112 to 120 px,
+  a 20 px wall hid behind the lower roof's edge), 2 the stone base round the lowest
+  floor, 4 parapets (24 px, where the race's run), 8 covered gallery sections every
+  16 px (ceiling 26 px, a paper lantern 16 on every other one), 128 the chute's rails
+  (the race's `castle-rail`: a section from each post to the next, red lacquered
+  posts and rails, a timber skirt 44 px down over the floors under the chute; solid),
+  the galleries and rails leaning with the road (SLOPED_PROPS 256: hue = bits + 256 ×
+  code; the rails' lift unclamped upward, `free`); `castlekeep` 1 the keep (three
+  white storeys under grey-blue roofs on a stone platform, ~100 px over the summit,
+  NINJA_STOREYS: taller than the race's pavilion, seen from afar; a landmark:
+  LANDMARK_TYPES, the same masses beyond LANDMARK_FAR_FROM), 2 its gates, 4 / 8 / 16
   nobori (red, white, dark), 32 the galleries' portals; its finish banner `frostrun`
   16. No animated trap. Its cherry trees, pines, stone lanterns (`dojowall` 2) and
   rocks as the island's (`models`, turned at random: `spin`, local_uniform); the props
   on the spur dropped (`off_spur`). Solids: the faces, the base's edge, the parapets,
   the galleries' walls (±33.8 units: the road between them free), the keep's platform,
-  the gate and portal posts; the camera (8 px up) passes under the 26 px ceiling.
-  799 props (160 faces, 120 base, 253 parapets, 53 gallery sections, 2 portals, 2
-  gates, 5 nobori, 1 keep, 1 finish). The village's `_road_axis` skips the spur
-  (SPUR_NEAR).
+  the gate and portal posts, the rails; the camera (8 px up) passes under the 26 px
+  ceiling. Its decal is `bare` (no wild grass on its roofs, gravel and paving). Its
+  tiles and stones a little lighter (NINJA_TILE, NINJA_STONE): its north faces, toward
+  the court, are in the shade. 869 props (160 faces, 120 base, 253 parapets, 53 gallery
+  sections, 70 rail sections, 2 portals, 2 gates, 5 nobori, 1 keep, 1 finish). The
+  village's `_road_axis` skips the spur (SPUR_NEAR).
 - Lava Works (`lava-works`, `built` with its void's heightmap): x0 25 904, y0 8 320, no
   turn, biome `forgevalley` spilt 16 cells, road half 52, base 47 px. In the lowland at
   the volcano's eastern foot, below its valley of forges (LAVA_VALLEY (0.875, 0.36),
