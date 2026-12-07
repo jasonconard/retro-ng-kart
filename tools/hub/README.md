@@ -1337,6 +1337,46 @@ stones and two parapets (at the east junction) removed. `check_island.py` checks
 ground over every tube point (but the strips) at least 50 px above the floor, each
 mouth's approach within 3 px of the floor 28 to 72 px out, and the two portals.
 
+## Streams and springs (`streams.py`)
+
+`lay_streams` adds 6 to 12 narrow brooks (here 9, 1 658 water points), each from a
+spring up on the meadows, the forest, the taiga, the sakura hills or the low mountain
+down to a river or a lake already there. It runs last in the export (after
+`lay_footings`, SEED + 2054), so the rivers' early generation and everything that
+depends on them (the roads and their meanders, bridges, trails, sites, props) stays
+exactly as it was: island.json is unchanged, only the new water points, the ground
+within 4 cells of them and the props on their beds change.
+
+- The way down: a directed shortest path over the cells (8 neighbours) searched up from
+  the fresh water (rivers and lakes, away from the bridges, the falls, the mills and the
+  piers): a step never climbs more than 4 px (the ground smoothed), costs 6 per px it
+  climbs, never steeper than 14 px per cell, and a smooth noise adds up to 0.8 per cell
+  (its meanders). Its line is smoothed and waved across (0.7 cell every 16 cells) as
+  long as it stays clear. Length 36-150 cells, at least 30 px of drop, sources 1 800 px
+  apart, lines 14 cells apart.
+- Never on or near: a road (11 cells from its centreline: its shoulders), a bridge (14
+  cells), a trail or the tunnel's approaches (6 cells), a circuit (8), a site (700 px),
+  the tunnel's cut, the lava, the sea, the frozen water, a made thing (trails.py's
+  OBSTACLES reach + 40 px, the buildings' footprints). A stream that would cross one is
+  not laid (no culvert).
+- The water: the rivers' flags (water bit, the land's biome: chunks.ts and hub-water.ts
+  draw it as the rivers, its shallows by the shore map), half width 0.75 cell at the
+  spring to 1.15 at the mouth, a pool of 1.4 cells at the spring. Its surface: the
+  smoothed ground along its line, never rising downstream, 4 px below it, never below
+  the water it joins; a stream cutting more than 18 px into the ground is not laid. Its
+  banks shaped by `shape_banks` round the new water only (roads, bridges, circuits,
+  trails and made things fixed).
+- The props: the plants and small things on the bed (their trunk within 1.2 cells of
+  the water) removed; at each spring a `boulder` on its upper side (the water comes out
+  from under it) and 3-5 `rock`s round the pool (its outflow left open); `reeds` and
+  `pebbles` (banks.py's scales and hues) along the banks.
+
+Springs (map px): (13 616, 3 856) and (18 784, 7 056) on the low mountain; (6 800,
+3 488), (5 376, 4 720), (8 384, 5 504) in the sakura hills; (11 888, 5 840) in the taiga
+to the forest's lake; (19 120, 8 832) in the forest; (12 720, 13 056) and (14 048,
+15 072) on the meadows to the swamp's ponds. `check_island.py` passes unchanged (no
+spike, no water wall).
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale
