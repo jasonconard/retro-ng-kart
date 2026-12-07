@@ -139,7 +139,7 @@ const SPIN_UPRIGHT_VERTEX = /* glsl */ `
   vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   float hubAngle = hubSpin * (mix(uWindPhase, uHubTime, uSpinCurrent) * uSpinSpeed
     + hubWindHash(floor(hubFoot.xy)) * 6.2831);
-  vec2 hubArm = transformed.xy * mix(1.0, uNight, hubSpin);
+  vec2 hubArm = transformed.xy * mix(1.0, max(uNight, uSpinDay), hubSpin);
   float hubCos = cos(hubAngle);
   float hubSin = sin(hubAngle);
   vec3 hubSpun = vec3(
@@ -1808,6 +1808,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A neon sign, a parked car, a barrier, AC units or a neon lamp post: PARTS, its
    * variants (roofPropParts) */
   roofprop: () => undefined,
+  // ---- Station orbitale's space centre (orbital_base.py) ----
+  /** Its launch pad and rocket, control centre, tanks, bunker or a beacon: PARTS, its
+   * variants (orbitPadParts) */
+  orbitpad: () => undefined,
+  /** Half 6 (its base), ~33 high: a dish antenna on its pedestal, its head turning
+   * slowly round (SPINNING) */
+  orbitdish: (b) => orbitDishPedestal(b),
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -5993,6 +6000,15 @@ function galaPalace(b: LowPolyBuilder) {
 
 /** The water mill's wheel: its axle's height, its radius, its two rims (model y) */
 const MILL_WHEEL = { z: 8, radius: 9.6, y0: 9.4, y1: 12.6 };
+/** Station orbitale's dish antennas: one slow turn of their head in this long (s) */
+const ORBIT_DISH_TURN = 90;
+/**
+ * The parts blinking at night (PropPart `move`): their flashes' period (s, a divisor of
+ * the hub's clock's wrap), the share of it they are on
+ */
+const BLINK = 3;
+const BLINK_PERIOD = 1.5;
+const BLINK_ON = 0.3;
 
 /**
  * The props with a part turning (the windmills' sails, the water mills' wheels, the
@@ -6002,7 +6018,9 @@ const MILL_WHEEL = { z: 8, radius: 9.6, y0: 9.4, y1: 12.6 };
  * z = `height` (or, `upright`, around the model's z axis, reaching out at night only):
  * about one turn in 7 s in a calm, faster in the wind, each instance at its own angle;
  * `current`: turned by the stream, not the wind (one slow, steady turn in CURRENT_TURN
- * s on the hub's clock, whatever the weather).
+ * s on the hub's clock, whatever the weather); `turn`: one steady turn in this long (s
+ * on the hub's clock, a divisor of its wrap); `day`: an upright part shown by day too
+ * (not folded into its axis).
  */
 const SPINNING: Record<
   string,
@@ -6010,6 +6028,8 @@ const SPINNING: Record<
     height: number;
     upright?: boolean;
     current?: boolean;
+    turn?: number;
+    day?: boolean;
     build: (b: LowPolyBuilder) => void;
   }
 > = {
@@ -6096,12 +6116,21 @@ const SPINNING: Record<
       }
     },
   },
+  orbitdish: {
+    height: 0,
+    upright: true,
+    turn: ORBIT_DISH_TURN,
+    day: true,
+    /** The dish's head: its turntable, yoke and dish looking up, its feed */
+    build: (b) => orbitDishHead(b),
+  },
 };
 
 /**
  * A prop's part drawn by `draw`: shown when its variant's (a prop's 6th number) bit
  * `mask` is `want` (0 or 1; `mask` 0: always), moved along the cable car's line
- * (`move` 1: up from the valley station, 2: down from the summit; 0: not moved)
+ * (`move` 1: up from the valley station, 2: down from the summit; 0: not moved) or
+ * blinking at night (`move` BLINK: a beacon's light, steady by day)
  */
 type PropPart = (
   mask: number,
@@ -9730,6 +9759,438 @@ function roofPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+const ORBIT_CONCRETE = "#cfc8bc";
+const ORBIT_CONCRETE_DARK = "#8e8980";
+const ORBIT_ORANGE = "#e2762c";
+const ORBIT_BERM = "#c9a468";
+/** The control centre's screens behind its glass: blue, green, amber */
+const ORBIT_SCREENS = ["#8fe0ff", "#7cf09a", "#ffbe55"];
+/** The launch pad's rocket (its axis) and service tower (its axis, its top) */
+const ORBIT_ROCKET = { x: 7, y: 0 };
+const ORBIT_TOWER = { x: -15, y: 0, half: 3.5, top: 124 };
+
+/** A ball at (x, y, z), radius r, in bands of drums */
+function orbitBall(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  color: string
+) {
+  const bands = 6;
+  for (let k = 0; k < bands; k++) {
+    const a0 = -Math.PI / 2 + (k / bands) * Math.PI;
+    const a1 = -Math.PI / 2 + ((k + 1) / bands) * Math.PI;
+    drum(
+      b,
+      x,
+      y,
+      z + Math.sin(a0) * r,
+      z + Math.sin(a1) * r,
+      Math.max(0.01, Math.cos(a0) * r),
+      Math.max(0.01, Math.cos(a1) * r),
+      10,
+      color
+    );
+  }
+}
+
+/**
+ * Station orbitale's space centre (orbital_base.py), one shown each: the heavy launch
+ * pad and its rocket by its service tower (1), the control centre (2), the propellant
+ * tanks (4), the bunker (8), a beacon (16); their red lights blinking at night (BLINK);
+ * each within its solid (island.ts SOLID_VARIANTS)
+ */
+function orbitPadParts(b: LowPolyBuilder, part: PropPart) {
+  const { x: tx, y: ty, top } = ORBIT_TOWER;
+  part(1, 1, 0, () => orbitLaunchPad(b));
+  part(1, 1, BLINK, () => {
+    b.blob([tx, ty, top + 21], 1.2, 1.2, LAMP_RED, 0.05, true);
+    b.blob([tx + 12.6, ty, top + 3.4], 0.9, 0.9, LAMP_RED, 0.05, true);
+    b.blob([tx - 8.6, ty, top + 3.4], 0.9, 0.9, LAMP_RED, 0.05, true);
+  });
+  part(2, 1, 0, () => orbitControl(b));
+  part(2, 1, BLINK, () => {
+    b.blob([-18, -6, 40.8], 0.8, 0.8, LAMP_RED, 0.05, true);
+  });
+  part(4, 1, 0, () => orbitTanks(b));
+  part(8, 1, 0, () => orbitBunker(b));
+  part(16, 1, 0, () => {
+    portBox(b, [-0.9, 0.9, -0.9, 0.9, -0.5, 0.8], ORBIT_CONCRETE);
+    b.prism([0, 0, 0.8], [0, 0, 14], 0.28, 0.2, 6, STEEL_DARK);
+    // (red and white bands up the mast)
+    for (let k = 0; k < 5; k++) {
+      const z = 2 + k * 2.3;
+      drum(
+        b,
+        0,
+        0,
+        z,
+        z + 1.1,
+        0.34,
+        0.34,
+        6,
+        k % 2 ? ROCKET_WHITE : GANTRY_RED
+      );
+    }
+    drum(b, 0, 0, 14, 14.4, 0.55, 0.55, 6, STEEL_DARK);
+  });
+  part(16, 1, BLINK, () => {
+    b.blob([0, 0, 15.1], 0.8, 0.8, LAMP_RED, 0.05, true);
+  });
+}
+
+/**
+ * The heavy launch pad (half 30, ~145 high): a concrete pad raised on its plinth
+ * (FOOTING_Z), hazard stripes along its edges, its flame trench out the back (-y), the
+ * launch mount; on it a three-stage rocket (white, black and orange bands, its fairing
+ * and red tip) and its two boosters; beside it the red lattice service tower, its two
+ * swing arms reaching the rocket (the crew's cabin at the upper one), a hammerhead
+ * crane and a lightning mast on top; floodlights at the pad's corners
+ */
+function orbitLaunchPad(b: LowPolyBuilder) {
+  const { x: rx, y: ry } = ORBIT_ROCKET;
+  const { x: tx, y: ty, half: th, top } = ORBIT_TOWER;
+  portBox(
+    b,
+    [-30, 30, -30, 30, FOOTING_Z, 3],
+    ORBIT_CONCRETE_DARK,
+    false,
+    ORBIT_CONCRETE
+  );
+  // (the flame trench, the hazard stripes along the front and the sides)
+  portBox(b, [rx - 4, rx + 4, -29.6, -7, 3, 3.08], ROCKET_BLACK);
+  for (let k = 0; k < 14; k++) {
+    const u = -28 + k * 4;
+    const color = k % 2 ? ROCKET_BLACK : HAZARD_YELLOW;
+    portBox(b, [u, u + 4, 28.4, 29.6, 3, 3.1], color);
+    portBox(b, [28.4, 29.6, u, u + 4, 3, 3.1], color);
+    portBox(b, [-29.6, -28.4, u, u + 4, 3, 3.1], color);
+  }
+  // The launch mount
+  portBox(b, [rx - 8, rx + 8, ry - 6, ry + 6, 3, 9], STEEL_DARK);
+  // The rocket: its core in bands, its upper stage, its fairing and tip
+  drum(b, rx, ry, 9, 78, 5.2, 5.2, 10, ROCKET_WHITE);
+  for (const [z0, z1, color] of [
+    [18, 21, ROCKET_BLACK],
+    [50, 53, ORBIT_ORANGE],
+    [75, 78, ROCKET_BLACK],
+  ] as [number, number, string][]) {
+    drum(b, rx, ry, z0, z1, 5.35, 5.35, 10, color);
+  }
+  drum(b, rx, ry, 78, 82, 5.2, 4.4, 10, ROCKET_BLACK);
+  drum(b, rx, ry, 82, 104, 4.4, 4.4, 10, ROCKET_WHITE);
+  drum(b, rx, ry, 96, 98, 4.55, 4.55, 10, GANTRY_RED);
+  drum(b, rx, ry, 104, 114, 4.8, 4.8, 10, ROCKET_WHITE);
+  drum(b, rx, ry, 114, 126, 4.8, 0.6, 10, ROCKET_WHITE);
+  drum(b, rx, ry, 126, 129, 0.6, 0.1, 6, GANTRY_RED);
+  // (its two boosters, their struts and fins)
+  for (const side of [-1, 1]) {
+    const bx = rx + side * 8.6;
+    drum(b, bx, ry, 7, 62, 2.8, 2.8, 8, ROCKET_WHITE);
+    drum(b, bx, ry, 7, 12, 2.95, 2.95, 8, ROCKET_BLACK);
+    drum(b, bx, ry, 62, 70, 2.8, 0.3, 8, ROCKET_WHITE);
+    for (const z of [22, 56]) {
+      b.prism(
+        [rx + side * 5, ry, z],
+        [bx - side * 2.6, ry, z],
+        0.5,
+        0.5,
+        4,
+        STEEL_DARK
+      );
+    }
+    b.tri(
+      [bx + side * 2.6, ry, 9],
+      [bx + side * 2.6, ry, 19],
+      [bx + side * 5.8, ry, 9],
+      GANTRY_RED,
+      true
+    );
+  }
+  // The service tower: four posts, braced, on the pad
+  const corners = [
+    [-th, -th],
+    [th, -th],
+    [th, th],
+    [-th, th],
+  ];
+  for (const [sx, sy] of corners) {
+    b.prism(
+      [tx + sx, ty + sy, 3],
+      [tx + sx, ty + sy, top],
+      0.55,
+      0.55,
+      4,
+      GANTRY_RED
+    );
+  }
+  for (let z = 13; z <= top; z += 10) {
+    for (let k = 0; k < 4; k++) {
+      const [ax, ay] = corners[k];
+      const [cx, cy] = corners[(k + 1) % 4];
+      b.prism(
+        [tx + ax, ty + ay, z],
+        [tx + cx, ty + cy, z],
+        0.32,
+        0.32,
+        3,
+        GANTRY_RED
+      );
+      b.prism(
+        [tx + ax, ty + ay, z - 10],
+        [tx + cx, ty + cy, z],
+        0.26,
+        0.26,
+        3,
+        GANTRY_RED
+      );
+    }
+  }
+  // (its swing arms to the rocket, the crew's cabin at the upper one)
+  for (const z of [70, 100]) {
+    const [x0, x1] = [tx + th, rx - 4.6];
+    b.box([(x0 + x1) / 2, ty, z], x1 - x0, 2.6, 1.4, 0, STEEL_DARK);
+    b.box(
+      [(x0 + x1) / 2, ty - 1.2, z + 1.4],
+      x1 - x0,
+      0.25,
+      1.4,
+      0,
+      HAZARD_YELLOW
+    );
+  }
+  b.box([rx - 7, ty, 101.4], 3.4, 3.6, 3.6, 0, BASE_WHITE);
+  // (the hammerhead crane and the lightning mast on top)
+  portBox(
+    b,
+    [
+      tx - th - 0.6,
+      tx + th + 0.6,
+      ty - th - 0.6,
+      ty + th + 0.6,
+      top,
+      top + 1.2,
+    ],
+    GANTRY_RED
+  );
+  portBox(b, [tx - 9, tx + 13, ty - 1, ty + 1, top + 1.2, top + 3], GANTRY_RED);
+  portBox(
+    b,
+    [tx - 9, tx - 5, ty - 1.6, ty + 1.6, top - 1.6, top + 1.2],
+    ROCKET_BLACK
+  );
+  b.prism(
+    [tx + 12.6, ty, top + 1.2],
+    [tx + 12.6, ty, top - 14],
+    0.12,
+    0.12,
+    3,
+    STEEL_DARK
+  );
+  b.prism([tx, ty, top + 3], [tx, ty, top + 20], 0.5, 0.15, 4, STEEL_DARK);
+  // The floodlights at the pad's corners
+  for (const [sx, sy] of [
+    [-27, -27],
+    [27, -27],
+    [27, 27],
+    [-27, 27],
+  ]) {
+    b.prism([sx, sy, 3], [sx, sy, 16], 0.4, 0.3, 4, STEEL_DARK);
+    b.blob([sx, sy, 16.6], 1, 0.7, LAMP_WARM, 0.05, true);
+  }
+}
+
+/**
+ * The control centre (half 26 x 14, ~41 high): a long white building on its plinth
+ * (FOOTING_Z), its slanted glass front (+y) lit by rows of screens (blue, green,
+ * amber), an orange band over it, its door under a canopy; an upper floor and its lit
+ * window band, a radome, a mast (its light blinking: BLINK)
+ */
+function orbitControl(b: LowPolyBuilder) {
+  portBox(
+    b,
+    [-26, 26, -14, 14, FOOTING_Z, 0.6],
+    ORBIT_CONCRETE_DARK,
+    false,
+    ORBIT_CONCRETE
+  );
+  portBox(b, [-24, 24, -12, 10, 0.6, 13], BASE_WHITE, false, BASE_GREY);
+  portBox(b, [-24, 24, 10, 13.6, 0.6, 2.5], BASE_GREY);
+  // The slanted glass front, from the sill (y 13.4, z 2.5) up to the roof (y 10, z 12.6)
+  const at = (u: number, t: number, out = 0): Vec => [
+    u,
+    13.4 - 3.4 * t + 0.948 * out,
+    2.5 + 10.1 * t + 0.319 * out,
+  ];
+  quad(b, at(-24, 0), at(24, 0), at(24, 1), at(-24, 1), GLASS_DARK);
+  for (const [t0, t1] of [
+    [0.12, 0.42],
+    [0.56, 0.86],
+  ]) {
+    for (let k = 0; k < 10; k++) {
+      const u = -21.5 + k * 4.8;
+      if (k === 4 || k === 5) {
+        continue;
+      }
+      quad(
+        b,
+        at(u - 1.7, t0, 0.05),
+        at(u + 1.7, t0, 0.05),
+        at(u + 1.7, t1, 0.05),
+        at(u - 1.7, t1, 0.05),
+        ORBIT_SCREENS[(k + (t0 > 0.5 ? 1 : 0)) % ORBIT_SCREENS.length],
+        true
+      );
+    }
+  }
+  glowBox(b, [0, 10.4, 12.6], 48, 0.4, 0.9, ORBIT_ORANGE);
+  // (its door between the screens, under a canopy)
+  portBox(b, [-3.4, 3.4, 13.4, 13.9, 0.6, 6], GLASS);
+  portBox(b, [-5, 5, 9, 14, 6.4, 7.2], BASE_GREY);
+  // The upper floor, its lit window band
+  portBox(b, [-14, 10, -10, 4, 13, 21], BASE_WHITE, false, BASE_GREY);
+  glowBox(b, [-2, 4.05, 16], 22, 0.3, 2.4, BASE_LIGHT);
+  // The radome on its drum
+  drum(b, 16, -4, 13, 16, 4.6, 4.6, 10, BASE_GREY);
+  orbitBall(b, 16, -4, 20.6, 5.4, BASE_WHITE);
+  // The mast and its cross arms
+  b.prism([-18, -6, 13], [-18, -6, 40], 0.5, 0.25, 4, STEEL_DARK);
+  for (const z of [30, 36]) {
+    b.prism([-21, -6, z], [-15, -6, z], 0.18, 0.18, 3, STEEL_DARK);
+  }
+}
+
+/**
+ * The propellant tanks (half 16 x 9, ~19 high): two white spheres on their legs, an
+ * orange band round each, the pipes between them, a ladder, on a concrete slab
+ */
+function orbitTanks(b: LowPolyBuilder) {
+  portBox(b, [-16, 16, -9, 9, -1, 0.4], ORBIT_CONCRETE);
+  for (const x of [-8, 8]) {
+    for (const [sx, sy] of [
+      [-4.6, -4.6],
+      [4.6, -4.6],
+      [4.6, 4.6],
+      [-4.6, 4.6],
+    ]) {
+      b.prism(
+        [x + sx, sy, 0.4],
+        [x + sx * 0.7, sy * 0.7, 10],
+        0.45,
+        0.4,
+        4,
+        STEEL_DARK
+      );
+    }
+    orbitBall(b, x, 0, 12, 6.8, ROCKET_WHITE);
+    drum(b, x, 0, 11.4, 12.6, 6.85, 6.85, 10, ORBIT_ORANGE);
+    b.prism([x, 0, 5.3], [x, 0, 1.4], 0.6, 0.6, 5, STEEL);
+  }
+  b.prism([-8, 0, 1.4], [8, 0, 1.4], 0.6, 0.6, 5, STEEL);
+  b.prism([0, 0, 1.4], [0, 8.6, 1.4], 0.6, 0.6, 5, STEEL);
+  // (a ladder up the east sphere)
+  for (const sy of [-0.7, 0.7]) {
+    b.prism([14.6, sy, 0.4], [14.6, sy, 12], 0.12, 0.12, 3, STEEL_DARK);
+  }
+  for (let z = 1.6; z < 12; z += 1.6) {
+    b.prism([14.6, -0.7, z], [14.6, 0.7, z], 0.1, 0.1, 3, STEEL_DARK);
+  }
+}
+
+/**
+ * The bunker (half 11 x 8, ~14 high): a concrete blockhouse on its plinth
+ * (FOOTING_Z), its thick roof, its viewing slit (+y) lit, sand berms heaped against its
+ * back and sides, a periscope and its small light
+ */
+function orbitBunker(b: LowPolyBuilder) {
+  portBox(
+    b,
+    [-11, 11, -8, 8, FOOTING_Z, 0.4],
+    ORBIT_CONCRETE_DARK,
+    false,
+    ORBIT_BERM
+  );
+  portBox(b, [-8, 8, -5, 5, 0.4, 6.5], ORBIT_CONCRETE);
+  portBox(b, [-8.8, 8.8, -5.8, 5.8, 6.5, 8.2], ORBIT_CONCRETE_DARK);
+  glowBox(b, [0, 5.05, 3.6], 12, 0.25, 1.3, LIT_WARM);
+  // (the berms: against the back and the sides, down to the plinth's edge)
+  quad(
+    b,
+    [-8, -5.8, 6.5],
+    [8, -5.8, 6.5],
+    [11, -8, 0.4],
+    [-11, -8, 0.4],
+    ORBIT_BERM
+  );
+  for (const side of [-1, 1]) {
+    quad(
+      b,
+      [side * 8.8, -5.8, 6.5],
+      [side * 8.8, 4, 6.5],
+      [side * 11, 6, 0.4],
+      [side * 11, -8, 0.4],
+      ORBIT_BERM,
+      false,
+      true
+    );
+  }
+  b.prism([4.5, -2, 8.2], [4.5, -2, 14], 0.3, 0.25, 4, STEEL_DARK);
+  b.box([4.5, -1.2, 13.2], 0.8, 1.6, 0.8, 0, STEEL_DARK);
+  b.blob([4.5, -2, 14.4], 0.45, 0.45, LAMP_RED, 0.05, true);
+}
+
+/** The dish antenna's pedestal (half 6): its concrete base, its white column, its door */
+function orbitDishPedestal(b: LowPolyBuilder) {
+  drum(b, 0, 0, -1, 1.6, 6, 5.4, 10, ORBIT_CONCRETE);
+  drum(b, 0, 0, 1.6, 14, 3.2, 2.4, 10, BASE_WHITE);
+  drum(b, 0, 0, 14, 15.2, 3.4, 3.4, 10, BASE_GREY);
+  b.box([0, 2.7, 1.6], 1.6, 0.6, 3, 0, BASE_GREY);
+}
+
+/**
+ * The dish antenna's head, turning about the model's z axis (SPINNING): its turntable,
+ * its yoke, a dish 10 across its rim tilted up toward +y, three struts holding its
+ * feed at its focus, a red light on it
+ */
+function orbitDishHead(b: LowPolyBuilder) {
+  drum(b, 0, 0, 15.2, 16.4, 3, 3, 10, STEEL_DARK);
+  for (const side of [-1, 1]) {
+    b.prism([side * 2.6, 0, 16.4], [side * 2.6, 0, 22], 0.6, 0.5, 4, BASE_GREY);
+  }
+  b.prism([-2.9, 0, 21.6], [2.9, 0, 21.6], 1.1, 1.1, 6, STEEL_DARK);
+  const c: Vec = [0, 1.2, 22.5];
+  const n = [0, 0.64, 0.77];
+  const v = [0, 0.77, -0.64];
+  const rim = (k: number, r: number, lift: number): Vec => {
+    const a = (k / 14) * Math.PI * 2;
+    return [
+      c[0] + Math.cos(a) * r + n[0] * lift,
+      c[1] + Math.sin(a) * v[1] * r + n[1] * lift,
+      c[2] + Math.sin(a) * v[2] * r + n[2] * lift,
+    ];
+  };
+  const back: Vec = [c[0] - n[0] * 1.4, c[1] - n[1] * 1.4, c[2] - n[2] * 1.4];
+  for (let k = 0; k < 14; k++) {
+    b.tri(c, rim(k, 10, 3), rim(k + 1, 10, 3), BASE_WHITE, true);
+    b.tri(back, rim(k + 1, 9.6, 2.6), rim(k, 9.6, 2.6), BASE_GREY);
+  }
+  const focus: Vec = [c[0] + n[0] * 9, c[1] + n[1] * 9, c[2] + n[2] * 9];
+  for (const k of [0, 14 / 3, 28 / 3]) {
+    b.prism(rim(k, 9.8, 3), focus, 0.18, 0.18, 3, STEEL_DARK);
+  }
+  b.blob(focus, 0.9, 0.9, BASE_GREY, 0.05);
+  b.blob(
+    [focus[0] + n[0] * 1.1, focus[1] + n[1] * 1.1, focus[2] + n[2] * 1.1],
+    0.45,
+    0.45,
+    LAMP_RED,
+    0.05,
+    true
+  );
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -9765,6 +10226,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   tinaprop: tinaPropParts,
   rooftower: roofTowerParts,
   roofprop: roofPropParts,
+  orbitpad: orbitPadParts,
 };
 
 /**
@@ -9781,11 +10243,18 @@ const PART_VERTEX = /* glsl */ `
   #endif
   float hubBit = hubPart.x > 0.5 ? mod(floor(hubHue / hubPart.x + 0.01), 2.0) : hubPart.y;
   float hubShown = 1.0 - step(0.5, abs(hubBit - hubPart.y));
+  // (the beacons' lights: off most of each flash's period at night, each prop at its
+  // own moment)
+  float hubBlink = step(${(BLINK - 0.5).toFixed(1)}, hubPart.z);
+  vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float hubFlash = fract(uHubTime / ${BLINK_PERIOD.toFixed(1)}
+    + hubWindHash(floor(hubFoot.xy)));
+  hubShown *= 1.0 - hubBlink * step(0.3, uNight) * step(${BLINK_ON.toFixed(2)}, hubFlash);
   float hubTrip = abs(fract(uWindPhase / ${CABLE.trip.toFixed(1)}) * 2.0 - 1.0);
   float hubAlong = smoothstep(0.05, 0.95, hubTrip) * ${CABLE.span.toFixed(1)};
   float hubD = hubPart.z > 1.5 ? ${CABLE.span.toFixed(1)} - hubAlong : hubAlong;
-  vec3 hubP = transformed
-    + step(0.5, hubPart.z) * vec3(0.0, hubD, hubD * ${CABLE.slope.toFixed(3)});
+  vec3 hubP = transformed + step(0.5, hubPart.z) * (1.0 - hubBlink)
+    * vec3(0.0, hubD, hubD * ${CABLE.slope.toFixed(3)});
   vHubWorld = (hubModel * vec4(hubP * hubShown, 1.0)).xyz;
   vHubFacet = vHubWorld;
   gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
@@ -9798,13 +10267,14 @@ function partMaterial(): MeshBasicMaterial {
     {
       key: "-part",
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND);
+        Object.assign(shader.uniforms, HUB_WIND, HUB_TIME);
         shader.vertexShader = shader.vertexShader
           .replace(
             "void main() {",
             `${WIND_GLSL}
             attribute vec3 hubPart;
             attribute float hubHue;
+            uniform float uHubTime;
             void main() {`
           )
           .replace("// HUB_VERTEX", PART_VERTEX);
@@ -9829,13 +10299,14 @@ function partSwayMaterial(height: number, sway: Sway): MeshBasicMaterial {
     {
       key: "-part-sway",
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, uniforms);
+        Object.assign(shader.uniforms, HUB_WIND, HUB_TIME, uniforms);
         shader.vertexShader = shader.vertexShader
           .replace(
             "void main() {",
             `${WIND_GLSL}
             attribute vec3 hubPart;
             attribute float hubHue;
+            uniform float uHubTime;
             uniform float uSwayHeight;
             uniform float uSwayBend;
             uniform float uSwayLeaves;
@@ -9902,12 +10373,16 @@ function swayMaterial(height: number, sway: Sway): MeshBasicMaterial {
 function spinMaterial(
   height: number,
   upright = false,
-  current = false
+  current = false,
+  turn = 0,
+  day = false
 ): MeshBasicMaterial {
+  const clock = turn || (current ? CURRENT_TURN : 0);
   const uniforms = {
     uSpinHeight: { value: height },
-    uSpinSpeed: { value: current ? (Math.PI * 2) / CURRENT_TURN : SPIN_SPEED },
-    uSpinCurrent: { value: current ? 1 : 0 },
+    uSpinSpeed: { value: clock ? (Math.PI * 2) / clock : SPIN_SPEED },
+    uSpinCurrent: { value: clock ? 1 : 0 },
+    uSpinDay: { value: day ? 1 : 0 },
   };
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
@@ -9924,6 +10399,7 @@ function spinMaterial(
             uniform float uSpinCurrent;
             uniform float uSpinHeight;
             uniform float uSpinSpeed;
+            uniform float uSpinDay;
             void main() {`
           )
           .replace(
@@ -10632,8 +11108,8 @@ export class PropMaterials {
         material = this.part;
       }
     } else if (SPINNING[type]) {
-      const { height, upright, current } = SPINNING[type];
-      material = spinMaterial(height, upright, current);
+      const { height, upright, current, turn, day } = SPINNING[type];
+      material = spinMaterial(height, upright, current, turn, day);
       this.own.push(material);
     } else
       switch (type) {

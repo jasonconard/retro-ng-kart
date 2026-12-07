@@ -57,6 +57,8 @@ FOOTINGS = {
     "galapalace": (50, 26),
     # (Lava Works' forges and crucibles; Dédale Ninja's watchtowers)
     "forge": (34, 23), "crucible": (10, 10), "watchtower": (7, 8),
+    # (Station orbitale's dish antennas: their base)
+    "orbitdish": (6, 6),
 }
 #: The props drawn in variants: by type, the variant's footprint, by its hue (as the
 #: engine's SOLID_VARIANTS)
@@ -80,6 +82,8 @@ FOOTING_VARIANTS = {
     "tinastand": {1: (38, 13), 2: (4.7, 4.7), 4: (30, 9)},
     # (Toit Néon's tower, its lower blocks)
     "rooftower": {1: (25, 22), 2: (24.5, 16)},
+    # (Station orbitale's launch pad, control centre, tanks, bunker)
+    "orbitpad": {1: (30, 30), 2: (26, 14), 4: (16, 9), 8: (11, 8)},
 }
 #: Model units: the types whose base the engine carries down under the ground
 #: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)
@@ -89,7 +93,8 @@ PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
            ("longhall", 1), ("frostpeak", 1), ("frostpeak", 2),
            ("portcrane", 1), ("portcrane", 4),
            ("tinastand", 1), ("tinastand", 2), ("tinastand", 4),
-           ("rooftower", 1), ("rooftower", 2)}
+           ("rooftower", 1), ("rooftower", 2),
+           ("orbitpad", 1), ("orbitpad", 2), ("orbitpad", 8)}
 #: Not standing on the ground (a gate's lintel on its two pillars)
 AIRBORNE = {"ruinlintel"}
 #: The points sampled across a footprint, along each side

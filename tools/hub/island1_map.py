@@ -44,6 +44,7 @@ from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour
 from neon_rooftop import dress_rooftop
 from ninja_village import dress_ninja_village
+from orbital_base import dress_orbital
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina
 from valhalla_hall import dress_valhalla
@@ -881,7 +882,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Toit Néon's tower, its rooftop arena on top, and its lower blocks; its
               # neon signs, parked cars, barriers, AC units and neon lamp posts:
               # variants, neon_rooftop.py)
-              "rooftower", "roofprop"]
+              "rooftower", "roofprop",
+              # (Station orbitale's launch pad and its rocket, control centre, tanks,
+              # bunker and beacons: variants; its dish antennas turning: orbital_base.py)
+              "orbitpad", "orbitdish"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -890,7 +894,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
                   "forge", "impossible", "castle", "soupprop",
                   "longhall", "frostpeak", "portcrane", "tinastand",
-                  "rooftower"]
+                  "rooftower", "orbitpad"]
+# (of those drawn in variants, the ones of which only some variants stand out: those
+# variants' bits (of their hue), the others left to the props' range)
+LANDMARK_VARIANTS = {"orbitpad": 1}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2069,6 +2076,14 @@ def export(data, out_dir):
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "rooftop-arena"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
         HUB_PROP_SCALE, SEED + 2043)
+    # Station orbitale's space centre round its launch base, at the desert road's end
+    # (after the other dressed sites: every other site, road, trail and prop stays
+    # where it was; the plants under its pieces removed)
+    props = dress_orbital(
+        fin, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "orbital-station"),
+        [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
+        HUB_PROP_SCALE, SEED + 2044)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)
@@ -2108,8 +2123,11 @@ def export(data, out_dir):
     # The landmarks seen from afar (hub-landmarks.ts: drawn beyond the props' range):
     # [type, x, y, scale, rot, hue, ground height (px), biome]
     landmark_types = {PROP_TYPES.index(t) for t in LANDMARK_TYPES}
+    landmark_bits = {PROP_TYPES.index(t): bits for t, bits in LANDMARK_VARIANTS.items()}
     landmarks = []
     for p in props:
+        if p[0] in landmark_bits and not (len(p) > 5 and p[5] & landmark_bits[p[0]]):
+            continue
         if p[0] in landmark_types:
             j = min(H - 1, int(round(p[2] / CELL)))
             i = min(W - 1, int(round(p[1] / CELL)))
