@@ -40,6 +40,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
+from local_random import local_rng
 from landmarks_country import place_country_landmarks
 from landmarks_hills import hill_lights, place_hill_landmarks
 from forge_valley import dress_forge_valley
@@ -1784,6 +1785,9 @@ def place_props(data, fin, fall_props=()):
     names = data["names"]
     biome = fin["biome"]
     buildings, taken, parks = place_buildings(data, fin)
+    # (check_locality.py's hole: nothing placed in it from here on)
+    if "hole" in fin:
+        taken |= fin["hole"]
     # (the alien ship in its crater first: the others keep out of it)
     buildings += place_crash(fin, taken, PROP_TYPES, CELL,
                              np.array(cell(ALIEN_CRATER["center"])) * CELL,
@@ -1925,9 +1929,10 @@ def place_props(data, fin, fall_props=()):
                 props.append([lamp, int(x), int(y), 100,
                               int(heading + (90 if side > 0 else 270)) % 360])
 
-    # The city's parks: a few trees and bushes in the lots left empty
-    rng = np.random.default_rng(SEED + 950)
+    # The city's parks: a few trees and bushes in the lots left empty (each park its
+    # own numbers, by its place: a lot more or less changes no other)
     for x, y in parks:
+        rng = local_rng(SEED + 950, x, y)
         for _ in range(rng.integers(2, 5)):
             px_, py_ = x + rng.uniform(-50, 50), y + rng.uniform(-50, 50)
             i = min(W - 1, max(0, round(px_ / CELL)))
@@ -1938,7 +1943,9 @@ def place_props(data, fin, fall_props=()):
             props.append([PROP_TYPES.index(kind), int(px_), int(py_),
                           int(rng.uniform(80, 115)), int(rng.integers(360))])
 
-    # Grass tufts and flowers
+    # Grass tufts and flowers (their own numbers, a fixed grid over the island: by
+    # place)
+    rng = np.random.default_rng(SEED + 951)
     for name, covers in GROUND_COVER.items():
         b = names.index(name)
         for kind, spacing, keep in covers:
@@ -2087,10 +2094,17 @@ def farm_decals(fin):
     return out
 
 
-def export(data, out_dir):
+def export(data, out_dir, holes=()):
+    """The runtime data. `holes`: [(i, j, size)] cells, empty squares (check_locality.py:
+    nothing placed in them, no stream through them, their ground kept)"""
     os.makedirs(out_dir, exist_ok=True)
     names = data["names"]
     fin = finalize(data)
+    if holes:
+        fin["hole"] = np.zeros((H, W), bool)
+        for i0, j0, n in holes:
+            fin["hole"][j0:j0 + n, i0:i0 + n] = True
+        fin["keep"] = fin["hole"].copy()
     # The circuits laid into the island (their relief, road, lava, water, props)
     circuit_props, circuit_roads, circuit_halves, fin["circuit"] = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA))
@@ -2306,15 +2320,15 @@ def export(data, out_dir):
     # The streams: brooks from their sources down to the rivers and lakes (last: every
     # road, bridge, trail, site, circuit and prop off their beds stays where it was;
     # the ground changed round their new water only)
-    props, _ = lay_streams(
+    props, fin["streams"] = lay_streams(
         fin, names, props, PROP_TYPES, CELL,
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
         [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
         trails, approaches, footprint_cells, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
         HUB_PROP_SCALE, A_WATER, SEED + 2054)
     # Soirée de Gala's French garden round its palace (with the dressed sites, but
-    # laid last, after the streams: their search for sources runs over the whole
-    # island round every prop, so a prop more anywhere moves them all; every other
+    # laid last, after the streams: their search for sources walks round every
+    # prop, so the garden laid before would reroute the streams near it; every other
     # site, road, trail and prop stays where it was, the ground untouched; the plants
     # under the garden removed; its ground painted by decals of its own)
     props = dress_gala_gardens(

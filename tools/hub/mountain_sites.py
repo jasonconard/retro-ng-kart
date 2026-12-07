@@ -18,7 +18,10 @@ The variants (a prop's 6th number, bits): a chalet's snowed roof (1), its stone
 walls (2); the summit station (1: no cables nor cabins of its own).
 
 island1_map.py's place_props calls place_mountain_sites with the other *_sites: its
-own random numbers (the other props stay where they were), the cells it takes marked
+own random numbers, drawn by position (local_random.py: the candidates' order and
+noise a hash of their cell, each hamlet's, refuge's and station's pieces a generator
+keyed by its place: a cell taken somewhere else changes none of them; the other
+props stay where they were), the cells it takes marked
 in `taken` (the plants and the small things keep out), the ground flattened under its
 buildings (fin["h"] changed).
 """
@@ -27,6 +30,8 @@ import math
 
 import numpy as np
 from scipy import ndimage
+
+from local_random import local_rng, local_uniform
 
 #: The mountain biomes
 MOUNTAIN = ("rock", "snow", "taiga")
@@ -82,7 +87,6 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
     """[type, x, y, scale, rot(, variant)] for the hamlets, the refuges and the cable
     car (`sites`: the race sites, px; `footprint(x, y, rot, hx, hy, margin)`: the cells
     under a footprint; `scale_k`: the props drawn this much bigger)"""
-    rng = np.random.default_rng(seed)
     biome = fin["biome"]
     h = fin["h"]
     H, W = biome.shape
@@ -119,7 +123,7 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
         """Up to `count` cells: the best scores (a little shuffled), APART from each
         other and from the places before"""
         js, is_ = np.nonzero(ok)
-        s = score[js, is_] + rng.uniform(0, spread, len(js))
+        s = score[js, is_] + spread * local_uniform(seed + 2, js, is_)[:, 0]
         found = []
         for k in np.argsort(-s):
             x, y = is_[k] * cell + 8.0, js[k] * cell + 8.0
@@ -175,7 +179,7 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
         i, j = min(W - 1, int(x / cell)), min(H - 1, int(y / cell))
         return facing(fin["road_x"][j, i] * cell - x, fin["road_y"][j, i] * cell - y)
 
-    def trees(x, y, n, r0, r1, rocks=0):
+    def trees(rng, x, y, n, r0, r1, rocks=0):
         """Pines (snowed under in the snow) and rocks scattered around (x, y)"""
         for _ in range(n):
             a, d = rng.uniform(0, 2 * math.pi), rng.uniform(r0, r1)
@@ -194,6 +198,7 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
 
     def hamlet(x, y):
         """3 to 6 chalets in a loose ring around a well, facing it or the road"""
+        rng = local_rng(seed, 1, x, y)
         n = int(rng.integers(CHALETS[0], CHALETS[1] + 1))
         put("well", x, y, rng.uniform(0, 360), 100)
         start = rng.uniform(0, 2 * math.pi)
@@ -215,18 +220,20 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
             a, d = rng.uniform(0, 2 * math.pi), rng.uniform(40, 150)
             put("log", x + math.cos(a) * d, y + math.sin(a) * d, rng.uniform(0, 360),
                 rng.uniform(70, 100))
-        trees(x, y, int(rng.integers(8, 14)), 170, 320, rocks=int(rng.integers(2, 5)))
+        trees(rng, x, y, int(rng.integers(8, 14)), 170, 320,
+              rocks=int(rng.integers(2, 5)))
         return done
 
     def refuge(x, y):
         """A stone chalet alone, facing down the pass, boulders around"""
+        rng = local_rng(seed, 2, x, y)
         j, i = int(y / cell), int(x / cell)
         down = facing(-gx[j, i], -gy[j, i])
         for attempt in range(8):
             rot = down + attempt * 45
             if put("chalet", x, y, rot, rng.uniform(115, 130),
                    chalet_variant(x, y, stone=True)) is not None:
-                trees(x, y, int(rng.integers(0, 3)), 120, 260,
+                trees(rng, x, y, int(rng.integers(0, 3)), 120, 260,
                       rocks=int(rng.integers(4, 8)))
                 return True
         return False
@@ -243,12 +250,14 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
     ok_low = base & (h > CABLE_LOW[0]) & (h < CABLE_LOW[1]) & (rough < 60) & \
         (d_road > CABLE_ROAD[0]) & (d_road < CABLE_ROAD[1])
     js, is_ = np.nonzero(ok_low)
-    order = rng.permutation(len(js))[:6000]
+    # (tried in an order drawn by their cells: one gone elsewhere moves no other)
+    order = np.argsort(local_uniform(seed, js, is_)[:, 0], kind="stable")[:6000]
     best = None
     for k in order:
         bx, by = is_[k] * cell + 8.0, js[k] * cell + 8.0
+        noise = local_uniform(seed + 1, js[k], is_[k], n=32)
         hb = float(np.median(h[max(0, js[k] - 1):js[k] + 2, max(0, is_[k] - 1):is_[k] + 2]))
-        for a in np.linspace(0, 2 * math.pi, 32, endpoint=False):
+        for ka, a in enumerate(np.linspace(0, 2 * math.pi, 32, endpoint=False)):
             ux, uy = math.cos(a), math.sin(a)
             tx = bx + ux * (span_px + 2 * front_px)
             ty = by + uy * (span_px + 2 * front_px)
@@ -279,7 +288,7 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
             if span_px - last > MAX_SPAN:
                 continue
             score = relief[tj, ti] / 40 + h[tj, ti] / 300 - d_road[js[k], is_[k]] / 500 \
-                - len(supports) * 0.2 + rng.uniform(0, 0.5)
+                - len(supports) * 0.2 + 0.5 * noise[ka]
             if best is None or score > best[0]:
                 best = (score, bx, by, a, hb)
     if best is not None:
@@ -320,8 +329,10 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
                 taken[pj[k], pi[k]] = True
                 pylons.append((int(px[k]), int(py[k]), int(round(scale))))
             # (a few pines at the stations)
-            trees(bx, by, int(rng.integers(4, 8)), 90, 220, rocks=2)
-            trees(tx, ty, int(rng.integers(0, 3)), 90, 200, rocks=int(rng.integers(3, 6)))
+            rng = local_rng(seed, 3, bx, by)
+            trees(rng, bx, by, int(rng.integers(4, 8)), 90, 220, rocks=2)
+            trees(rng, tx, ty, int(rng.integers(0, 3)), 90, 200,
+                  rocks=int(rng.integers(3, 6)))
             report["cable"] = ((int(bx), int(by)), (int(tx), int(ty)), pylons,
                                "clearance %d px" % gap[3:-3].min())
 

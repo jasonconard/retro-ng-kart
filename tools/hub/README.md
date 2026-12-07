@@ -751,10 +751,11 @@ in variants (PARTS bits; SOLID_VARIANTS in `island.ts`):
   far from the roads and buildings only).
 
 The variants sway in the wind (SWAY, `partSwayMaterial`: the parts not shown stay
-folded, unmoved). Nothing is added or moved. Today: forest 151 autumn, 113 birch
-clumps, 55 dead, 72 fallen, 86 stumps; meadow 38, 48, 13, 4, 20; taiga 167 birch
-clumps, 75 dead, 47 fallen, 63 stumps; rock 15 dead, 2 fallen, 8 stumps (977 in all);
-140 saplings, 124 giants.
+folded, unmoved). Nothing is added or moved. Each tree's numbers are drawn by its
+place (local_random.py: removing or adding trees somewhere changes no other). Today:
+forest 162 autumn, 64 birch clumps, 71 dead, 52 fallen, 75 stumps; meadow 48, 35, 14,
+3, 27; taiga 168 birch clumps, 68 dead, 43 fallen, 80 stumps; rock 10 dead, 2 fallen,
+8 stumps (920 in all); 174 saplings, 142 giants.
 
 ## The countryside's landmarks (`landmarks_country.py`)
 
@@ -1514,7 +1515,7 @@ it on the island's ground.
 
 ## Streams and springs (`streams.py`)
 
-`lay_streams` adds 6 to 14 narrow brooks (here 11, 2 017 water points), each from a
+`lay_streams` adds 6 to 14 narrow brooks (here 11, 2 031 water points), each from a
 spring up on the meadows, the forest, the taiga, the sakura hills or the low mountain
 down to a river or a lake already there. It runs last in the export (after
 `lay_footings`, SEED + 2054), so the rivers' early generation and everything that
@@ -1535,7 +1536,7 @@ beds and at their culverts change.
   thing (trails.py's OBSTACLES reach + 40 px, the buildings' footprints).
 - Culverts: a road (11 cells from its centreline: its shoulders) or a trail (6 cells)
   is crossed by a culvert only. The first search crosses none (the 9 streams as they
-  were); a second one (its own random numbers, [SEED + 2054, 1]) from the sources left
+  were); a second one from the sources left
   may pass under roads and trails: a move into or out of a span is not limited by its
   climb (the road's embankment), a cell of a road's or trail's clearance costs 1 more
   (crossing square), at most 2 culverts a stream, each span at most 9 cells along its
@@ -1832,6 +1833,47 @@ unchanged); the patches come with their own random, SEED + 2029, after all the o
 props of `place_falls` (the falls and the foam keep their places). Today: 19 patches.
 They are not solids; `check_island.py` skips them (WET_OK), so does `trails.py`
 (AIRBORNE).
+
+## Local random numbers (`local_random.py`, `check_locality.py`)
+
+Placing a site in a wood used to move things all over the island: the woods drew
+their numbers tree after tree, the streams shuffled every candidate cell of the
+island, the mountain's hamlets shuffled theirs. Now the placers that scatter over
+the whole island draw by position: `local_uniform(seed, *keys, n)` hashes (splitmix64,
+vectorised) the seed and a place (a tree's x, y; a cell's j, i) into n uniforms;
+`local_rng(seed, *keys)` gives a generator of its own to a place (a stream's source
+cell, a hamlet, a park).
+
+- `woodland.py`: each tree's seven numbers (variant rolls, scale, turn, the stump's
+  scale, the size's roll and scale) from its x, y (SEED + 2031); the groves' themes
+  stay a fixed grid drawn once (SEED + 2030, as before: the groves did not move).
+- `streams.py`: the sources tried in the order of height x (0.6 + 0.4 x a hash of the
+  cell), not a shuffle; each stream's meanders, stones, reeds, pebbles and culvert
+  heads from generators keyed by its source cell. The meander noise is a fixed grid.
+- `mountain_sites.py`: the hamlets' and refuges' candidates ranked by score plus a
+  hashed noise per cell, the cable car's candidates tried in a hashed order, each
+  hamlet, refuge and station's pieces from a generator keyed by its place.
+- `island1_map.py` `place_props`: each city park its own generator; the grass and
+  flowers their own (SEED + 951), no longer after the parks' draws. The trees, bushes,
+  rocks, small things, banks and wildlife were already drawn on fixed grids (one
+  number per grid point whatever is placed): local.
+
+The switch redistributed the woods' variants and the streams once (props per type
+within 3 %; 11 streams, 2 culverts as before; export time unchanged, about 38 s).
+
+    .venv/bin/python tools/hub/check_locality.py [--hole I,J,SIZE ...] [--margin CELLS] [--keep DIR]
+
+exports the island twice into a temporary directory (never src/assets), once as it
+is and once with empty squares (`export(..., holes)`: nothing placed in them, no
+stream through them, their ground kept; by default HOLES, one in the forest west of
+Valhalla, one across a stream in the north-west), and compares outside the squares
+plus MARGIN (12 cells): the woods' trees and variants must be identical; the streams
+that changed must form a chain from a square (touching it, or pushed by a changed one:
+lines within PUSH cells, sources within APART), the water and the ground outside the
+changed streams' banks identical. It also lists the other props that differ (today:
+none). Exits 1 otherwise. Still global: which of the island's best places the mountain
+sites take, the streams' greedy choice among themselves (a stream rerouted round a
+site can crowd its neighbour), `place_buildings` (village and city), the dressed sites.
 
 ## Checking the export (`check_island.py`)
 
