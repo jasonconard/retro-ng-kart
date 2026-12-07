@@ -342,6 +342,18 @@ export class GamepadService {
     }
   }
 
+  /**
+   * The pad's sticks and triggers right now (null without a pad): for a screen that
+   * reads them continuously (the island's map: the stick pans, the triggers zoom)
+   */
+  snapshot(): PadSnapshot | null {
+    if (!this.isConnected) {
+      return null;
+    }
+    const pad = this.currentPad();
+    return pad ? readPad(pad, this.settings.value.gamepadSwapAB) : null;
+  }
+
   /** A short rumble (a hit, an object, a boost), if the pad has motors and it is on */
   rumble(kind: RumbleKind) {
     if (
