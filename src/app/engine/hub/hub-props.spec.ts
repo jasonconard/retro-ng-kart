@@ -1188,7 +1188,7 @@ describe("hub props: Circuit Tina's practice ring", () => {
   });
 });
 
-describe("hub props: the villages' windows lit at night", () => {
+describe("hub props: the inhabited buildings' windows lit at night", () => {
   const lamps = (type: string) => {
     const color = propModel(type)?.getAttribute("color");
     const ids = new Set<number>();
@@ -1207,7 +1207,7 @@ describe("hub props: the villages' windows lit at night", () => {
     return { count, ids: ids.size };
   };
 
-  it("gives the houses, the farms and the mill bright vertices (windows lit at night)", () => {
+  it("gives the houses, farms, mills, towers and chalets windows lit at night", () => {
     for (const type of [
       "house",
       "house2",
@@ -1217,6 +1217,11 @@ describe("hub props: the villages' windows lit at night", () => {
       "block",
       "block2",
       "watermill",
+      "windmill",
+      "tower2",
+      "warehouse",
+      "chalet",
+      "lighthouse",
     ]) {
       const { count, ids } = lamps(type);
       // (whole panes: 2 triangles each; several windows told apart)
@@ -1224,6 +1229,14 @@ describe("hub props: the villages' windows lit at night", () => {
       expect(count % 6, type).toBe(0);
       expect(ids, type).toBeGreaterThan(1);
     }
+  });
+
+  it("lights the fishing hut's window and the caravanserai's arched ones", () => {
+    expect(lamps("fishhut").count).toBe(6);
+    // (an arched window: 3 triangles; twelve of them, told apart)
+    const { count, ids } = lamps("caravanserai");
+    expect(count).toBe(12 * 9);
+    expect(ids).toBe(12);
   });
 
   it("leaves the other props without windows lit at night", () => {

@@ -290,3 +290,44 @@ def dress_rooftop(fin, props, prop_types, cell, site, roads, trails, footprint,
         ", ".join("(%d, %d)" % (p[0], p[1]) for p, *_ in placed),
         len(props) - len(kept), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     return kept + out
+
+
+#: The tower's neon washing the ground round its foot at night (the island's glow map,
+#: a box of its own): the splashes (model units in the tower's frame, its front +y:
+#: x, y, sRGB color, strength before the exposure, spread in cells): pink at its front
+#: (the lobby's canopy and its front corners' strips), cyan at its back corners; the
+#: box's half size (cells)
+NEON_PINK = (255, 63, 168)
+NEON_CYAN = (40, 224, 255)
+NEON_SPLASHES = [(0, 30, NEON_PINK, 1.3, 2.6), (-27, 24, NEON_PINK, 0.9, 2.2),
+                 (27, 24, NEON_PINK, 0.9, 2.2), (-27, -24, NEON_CYAN, 0.9, 2.2),
+                 (27, -24, NEON_CYAN, 0.9, 2.2)]
+NEON_BOX = 12
+
+
+def tower_light(props, prop_types, cell, scale_k, exposure, strongest):
+    """The light the tower's neon casts round its foot (linear RGB, a pixel per cell,
+    as island1_map.py's glow maps) and its box (cells: x, y, width, height); (None,
+    None) without the tower. `scale_k`: the props drawn this much bigger; `exposure`,
+    `strongest`: the glow maps' (light = strongest * (1 - exp(-sum * exposure)))"""
+    kind = prop_types.index("rooftower")
+    tower = next((p for p in props if p[0] == kind and len(p) > 5 and p[5] == TOWER_BIT),
+                 None)
+    if tower is None:
+        return None, None
+    ci, cj = int(round(tower[1] / cell)), int(round(tower[2] / cell))
+    k = scale_k * tower[3] / 100
+    r = math.radians(tower[4])
+    c, s = math.cos(r), math.sin(r)
+    n = 2 * NEON_BOX + 1
+    jj, ii = np.mgrid[0:n, 0:n] - NEON_BOX
+    total = np.zeros((n, n, 3))
+    for mx, my, color, power, spread in NEON_SPLASHES:
+        # (the splash's centre on the map, in cells from the tower's)
+        dx = (mx * c - my * s) * k + tower[1] - ci * cell
+        dy = -(mx * s + my * c) * k + tower[2] - cj * cell
+        d2 = (ii - dx / cell) ** 2 + (jj - dy / cell) ** 2
+        splash = np.exp(-d2 / (2 * spread ** 2)) * power
+        total += splash[..., None] * (np.array(color, float) / 255) ** 2.2
+    light = strongest * (1 - np.exp(-total * exposure))
+    return light, (ci - NEON_BOX, cj - NEON_BOX, n, n)
