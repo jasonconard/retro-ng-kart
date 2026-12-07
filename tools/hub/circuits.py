@@ -85,6 +85,9 @@ FENCE_SECTION = 16
 #: An arena's gates: its relief cut down to its floor's level within this of the
 #: island's roads (px, from their centre), rising this much a px beyond
 GATE_HALF = 40
+#: A track's props kept this far from the island's roads crossing its square (px from
+#: their centre: their half and a margin)
+ISLAND_ROAD_CLEAR = 36
 GATE_SLOPE = 0.7
 #: The props drawn HUB_PROP_SCALE bigger in the hub: the circuit's at their own size
 HUB_PROP_SCALE = 1.5
@@ -194,12 +197,18 @@ def start_px(spec):
 
 #: The circuit's ground fades into the island's over this much of its square's sides
 DECAL_FADE = 64
+#: The island's roads through a circuit's square: its ground left out over them (px
+#: from their centre), fading over this many px beyond (the road's ribbon seen up to
+#: the track's curbs, joining it there: no grass drawn over its end)
+DECAL_ROAD_FADE = 4
 
 
-def decal_image(spec, out_dir):
+def decal_image(spec, out_dir, roads=()):
     """The circuit's own ground for the hub (its map, turned): the baked light of its
     faces taken out (the hub lights them by the hour; the props' blob shadows kept),
-    its water and lava transparent (the island draws them). Returns its decal entry."""
+    its water and lava transparent (the island draws them), and a track's off its
+    road over the island's roads crossing its square (`roads`: [(points px, half)],
+    their ribbons drawn up to its curbs). Returns its decal entry."""
     cid = spec["id"]
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
     image = np.array(Image.open(os.path.join(ASSETS, "img", "maps", cid + ".png"))
@@ -231,6 +240,13 @@ def decal_image(spec, out_dir):
     rgba = np.dstack([np.clip(np.round(albedo), 0, 255),
                       np.round(alpha)]).astype(np.uint8)
     rgba = np.rot90(rgba, k=-spec["turns"])
+    if roads and not spec.get("arena"):
+        grounds = np.array(Image.open(os.path.join(ASSETS, "img", "maps",
+                                                   cid + "-grounds.png")).convert("RGB"))
+        track = np.rot90((grounds == 255).all(-1), k=-spec["turns"])
+        rgba = np.ascontiguousarray(rgba)
+        rgba[..., 3] = np.round(rgba[..., 3] * _off_roads(spec, rgba.shape[0], roads,
+                                                          track)).astype(np.uint8)
     if spec.get("erase_red"):
         rgba = _erase_red(np.ascontiguousarray(rgba), spec["erase_red"])
     name = "circuit-%s.png" % cid
@@ -242,6 +258,29 @@ def decal_image(spec, out_dir):
         # (no wild grass on its ground: hub-grass.ts)
         entry["bare"] = True
     return entry
+
+
+def _off_roads(spec, size, roads, track):
+    """A track's decal (turned: map px from its corner) kept off the island's roads
+    crossing its square, not on its own road: its alpha's factor (0 on them)"""
+    x0, y0 = spec["x0"], spec["y0"]
+    keep = np.ones((size, size))
+    for pts, half in roads:
+        pts = np.asarray(pts, np.float64) - [x0, y0]
+        if (pts.max(0) < -half).any() or (pts.min(0) > size + half).any():
+            continue
+        line = np.ones((size, size), bool)
+        for a, b in zip(pts[:-1], pts[1:]):
+            n = max(2, int(np.hypot(*(b - a))) + 1)
+            xs = np.round(np.linspace(a[0], b[0], n)).astype(int)
+            ys = np.round(np.linspace(a[1], b[1], n)).astype(int)
+            ok = (xs >= 0) & (ys >= 0) & (xs < size) & (ys < size)
+            line[ys[ok], xs[ok]] = False
+        if line.all():
+            continue
+        dist = ndimage.distance_transform_edt(line)
+        keep = np.minimum(keep, np.clip((dist - half) / DECAL_ROAD_FADE, 0, 1))
+    return np.where(track, 1.0, keep)
 
 
 def _erase_red(rgba, boxes):
@@ -405,12 +444,27 @@ def _stamp(spec, fin, cell, names, prop_types, mask):
         _ease(fin, i0, j0, n)
 
     props = _props(spec, meta, size, prop_types)
+    if not arena:
+        # (none on the island's roads crossing a track's square, off its road: drawn
+        # through its ground, decal_image; fin's road distance still the island's)
+        props = [p for p in props if not _on_island_road(p, fin, cell, i0, j0, n,
+                                                         road)]
     if arena:
         # (no track: the island's roads cross it)
         _report(cid, base, i0, j0, n, props, water, lava, road)
         return props, None
     return _track(spec, fin, cell, size, i0, j0, n, ii, jj, base, props, water, lava,
                   road)
+
+
+def _on_island_road(prop, fin, cell, i0, j0, n, road):
+    """A circuit's prop on one of the island's roads crossing its square, off the
+    track's own road"""
+    i = min(max(int(round(prop[1] / cell)) - i0, 0), n - 1)
+    j = min(max(int(round(prop[2] / cell)) - j0, 0), n - 1)
+    gi = min(i0 + i, fin["road_dist"].shape[1] - 1)
+    gj = min(j0 + j, fin["road_dist"].shape[0] - 1)
+    return fin["road_dist"][gj, gi] * cell < ISLAND_ROAD_CLEAR and not road[j, i]
 
 
 def _ease(fin, i0, j0, n):
