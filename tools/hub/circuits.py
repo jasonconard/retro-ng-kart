@@ -88,7 +88,10 @@ SPRITE_TYPES = {"fern": ("fern", 70), "hibiscus": ("flowers", 90),
                 # `soupprop` variants, its red toadstools the forest's `mushroom`; at
                 # its sprites' height, 24 and 28 px)
                 "carrot": ("soupprop", 60, 2), "broccoli": ("soupprop", 50, 4),
-                "mushroom": ("mushroom", 72)}
+                "mushroom": ("mushroom", 72),
+                # (Circuit Tina's chequered flags and tyre stacks: tina_ring.py's
+                # `tinaprop` variants, at its sprites' size, 20 and 12 px)
+                "flag": ("tinaprop", 89, 4), "tires": ("tinaprop", 67, 2)}
 #: A fence section's length (model units: the hub's "fence" model)
 FENCE_SECTION = 16
 #: An arena's gates: its relief cut down to its floor's level within this of the
@@ -183,6 +186,24 @@ CIRCUITS = [
         "built": True,
         "biome": "forest",
     },
+    {
+        # Circuit Tina: its racetrack in the meadow north of the crossroads where the
+        # roads from the village, Retro City and the Soirée de Gala meet (its former
+        # site, its flags, tyre walls and billboards still there), half turned (its
+        # start straight along its south side, heading west, seen from the road); a
+        # spur road from the road to the village north to the track just before its
+        # start (island1_map.py); its grandstand, timing tower and pits along that
+        # straight (tina_ring.py). Flat (no heightmap): set on the meadow
+        "id": "tina",
+        "x0": 5888, "y0": 10976, "turns": 2,
+        # (the circuit's half and its edge's 4 px)
+        "road_half": 60,
+        "built": True,
+        "biome": "meadow",
+        # Its walled stands (the map's buildings: boxes) as the hub's grandstands: hub
+        # type, variant, model length (matched to the box's long side), facing the track
+        "buildings": ("tinastand", 1, 76),
+    },
 ]
 
 
@@ -204,6 +225,15 @@ def _centerline(spec):
     mod = _circuit_module(spec["id"])
     xy, _ = mod.catmull(mod.control_points())
     return xy
+
+
+def track_px(spec):
+    """The circuit's centerline in the island (px, a closed loop, in its driving
+    order)"""
+    size = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
+    xy = _centerline(spec)
+    tx, ty = turn(xy[:, 0], xy[:, 1], size, spec["turns"])
+    return np.stack([tx + spec["x0"], ty + spec["y0"]], axis=1)
 
 
 def _circuit_module(cid):
@@ -562,9 +592,7 @@ def _track(spec, fin, cell, size, i0, j0, n, ii, jj, base, props, water, lava, r
     cid, turns = spec["id"], spec["turns"]
     sl = (slice(j0, j0 + n), slice(i0, i0 + n))
     # --- The track: its centerline, turned and moved (a closed loop)
-    xy = _centerline(spec)
-    tx, ty = turn(xy[:, 0], xy[:, 1], size, turns)
-    track = np.stack([tx + spec["x0"], ty + spec["y0"]], axis=1)
+    track = track_px(spec)
     # (the road's distance in the square: to the track, if nearer than the island's)
     tree = cKDTree(track)
     px = np.stack([(i0 + ii.ravel()) * cell, (j0 + jj.ravel()) * cell], axis=1)
@@ -646,6 +674,18 @@ def _props(spec, meta, size, prop_types):
             # (a coloured one: the hub's tint for it, PROP_TINTS in hub-props.ts)
             if ("color" in m or spec.get("tint_all")) and hub in spec.get("tints", {}):
                 props[-1].append(spec["tints"][hub])
+    if "buildings" in spec:
+        # (its buildings, boxes, as the hub's type at their size: the model's length
+        # along the box's long side, its front toward the nearest point of the track)
+        hub, variant, length = spec["buildings"]
+        track = track_px(spec)
+        for b in meta.get("buildings", []):
+            put(hub, b["x"], b["y"], unit * max(b["sizeX"], b["sizeY"]) / length, 0)
+            x, y = props[-1][1:3]
+            near = track[np.argmin(np.hypot(track[:, 0] - x, track[:, 1] - y))]
+            props[-1][4] = int(round(math.degrees(math.atan2(-(near[0] - x),
+                                                             -(near[1] - y))))) % 360
+            props[-1].append(variant)
     rng = np.random.default_rng(len(cid) * 977)
     for name, sprite in meta.get("sprites", {}).items():
         if name not in SPRITE_TYPES:
