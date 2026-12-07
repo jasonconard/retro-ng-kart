@@ -59,7 +59,7 @@ function quad(
   b: LowPolyBuilder,
   p: [Vec, Vec, Vec, Vec],
   color: string,
-  bright = false,
+  bright = false
 ) {
   b.tri(p[0], p[1], p[2], color, true, bright);
   b.tri(p[0], p[2], p[3], color, true, bright);
@@ -89,7 +89,7 @@ function tube(b: LowPolyBuilder, a: Vec, e: Vec, width: number, color: string) {
         [a[0] - o[0], a[1] - o[1], a[2] - o[2]],
       ],
       color,
-      true,
+      true
     );
   }
 }
@@ -101,7 +101,7 @@ function brightBox(
   r: number,
   center: [number, number, number],
   size: [number, number, number],
-  color: string,
+  color: string
 ) {
   const [cx, cy, cz] = center;
   const [hx, hy, hz] = [size[0] / 2, size[1] / 2, size[2] / 2];
@@ -164,14 +164,14 @@ const wall: PropBuilder = (b, _o, _s, _r, model) => {
         [bx, -by, b0],
         [bx, -by, b1],
         level % 2 ? CONCRETE : CONCRETE_DARK,
-        true,
+        true
       );
       b.tri(
         [ax, -ay, a0],
         [bx, -by, b1],
         [ax, -ay, a1],
         level % 2 ? CONCRETE : CONCRETE_DARK,
-        true,
+        true
       );
     }
     const ia = inner?.[i];
@@ -195,7 +195,7 @@ const wall: PropBuilder = (b, _o, _s, _r, model) => {
           [ax + ox, -(ay + oy), ta - 1.2],
         ],
         neon,
-        true,
+        true
       );
     }
     if (Math.max(ta, tb) <= 0.5) {
@@ -219,7 +219,7 @@ const wall: PropBuilder = (b, _o, _s, _r, model) => {
           [lerp(ia[0], ib[0], t1), -lerp(ia[1], ib[1], t1), z1],
           [lerp(ia[0], ib[0], t0), -lerp(ia[1], ib[1], t0), z0],
         ],
-        k % 2 ? HAZARD : HAZARD_DARK,
+        k % 2 ? HAZARD : HAZARD_DARK
       );
     }
   }
@@ -259,7 +259,7 @@ const parapet: PropBuilder = (b, _o, s, _r, model) => {
           p(e, side, zb + height),
           p(a, side, za + height),
         ],
-        side > 0 ? CONCRETE : CONCRETE_DARK,
+        side > 0 ? CONCRETE : CONCRETE_DARK
       );
     }
     quad(
@@ -270,7 +270,7 @@ const parapet: PropBuilder = (b, _o, s, _r, model) => {
         p(e, 1, zb + height),
         p(a, 1, za + height),
       ],
-      CONCRETE_TOP,
+      CONCRETE_TOP
     );
     for (const [q, z] of [
       [a, za],
@@ -284,7 +284,7 @@ const parapet: PropBuilder = (b, _o, s, _r, model) => {
           p(q, 1, z + height),
           p(q, -1, z + height),
         ],
-        CONCRETE,
+        CONCRETE
       );
     }
     tube(
@@ -292,7 +292,7 @@ const parapet: PropBuilder = (b, _o, s, _r, model) => {
       [a[0], a[1], za + height + 0.6],
       [e[0], e[1], zb + height + 0.6],
       0.4,
-      neon,
+      neon
     );
     // Its posts every 24 px, a little higher
     const posts = Math.floor(length / 24);
@@ -308,7 +308,7 @@ const parapet: PropBuilder = (b, _o, s, _r, model) => {
         2.4,
         1.6,
         Math.atan2(uy, ux),
-        METAL_DARK,
+        METAL_DARK
       );
     }
   }
@@ -326,7 +326,7 @@ const acUnit: PropBuilder = (b, o, s, r) => {
     4.4 * s,
     8,
     METAL_DARK,
-    "#18191e",
+    "#18191e"
   );
   for (let k = 0; k < 3; k++) {
     const a = r + (k * Math.PI * 2) / 3;
@@ -343,7 +343,7 @@ const acUnit: PropBuilder = (b, o, s, r) => {
         fan[2] + 0.6 * s,
       ],
       "#7c808c",
-      true,
+      true
     );
   }
   // Grille lines on its front, a light
@@ -356,7 +356,7 @@ const acUnit: PropBuilder = (b, o, s, r) => {
     r,
     [-5 * s, 6.1 * s, 5.5 * s],
     [1 * s, 0.4 * s, 1 * s],
-    "#4dff7a",
+    "#4dff7a"
   );
 };
 
@@ -371,14 +371,14 @@ const vent: PropBuilder = (b, o, s) => {
     3.4 * s,
     8,
     METAL_DARK,
-    "#4a4d58",
+    "#4a4d58"
   );
   b.pyramid(
     [top[0], top[1], top[2] + 1.4 * s],
     4.6 * s,
     1.6 * s,
     0.4,
-    "#4a4d58",
+    "#4a4d58"
   );
 };
 
@@ -401,7 +401,7 @@ const car: PropBuilder = (b, o, s, r, model) => {
       2.1 * s,
       2.1 * s,
       6,
-      "#101114",
+      "#101114"
     );
   }
   for (const dy of [-3.6, 3.6]) {
@@ -411,7 +411,7 @@ const car: PropBuilder = (b, o, s, r, model) => {
       r,
       [11.05 * s, dy * s, 3.6 * s],
       [0.3 * s, 2.6 * s, 1.1 * s],
-      "#fff1c0",
+      "#fff1c0"
     );
     brightBox(
       b,
@@ -419,7 +419,7 @@ const car: PropBuilder = (b, o, s, r, model) => {
       r,
       [-11.05 * s, dy * s, 3.8 * s],
       [0.3 * s, 2.6 * s, 0.9 * s],
-      RED_BULB,
+      RED_BULB
     );
   }
 };
@@ -435,7 +435,7 @@ const barrier: PropBuilder = (b, o, s, r) => {
       2.7 * s,
       0.4 * s,
       r,
-      k % 2 ? "#e8e4dc" : "#c4302a",
+      k % 2 ? "#e8e4dc" : "#c4302a"
     );
   }
   for (const dx of [-9, 9]) {
@@ -453,7 +453,7 @@ const lamp: PropBuilder = (b, o, s, r, model) => {
     0.9 * s,
     0.6 * s,
     6,
-    METAL_DARK,
+    METAL_DARK
   );
   b.box(at(o, r, 0, 0, 0), 2.6 * s, 2.6 * s, 1.5 * s, r, METAL_DARK);
   const end = at(o, r, 5.5 * s, 0, height);
@@ -463,7 +463,7 @@ const lamp: PropBuilder = (b, o, s, r, model) => {
     0.4 * s,
     0.4 * s,
     4,
-    METAL_DARK,
+    METAL_DARK
   );
   b.box(
     at(o, r, 5 * s, 0, height - 0.6 * s),
@@ -471,7 +471,7 @@ const lamp: PropBuilder = (b, o, s, r, model) => {
     2.8 * s,
     1.2 * s,
     r,
-    "#1c1d22",
+    "#1c1d22"
   );
   brightBox(
     b,
@@ -479,7 +479,7 @@ const lamp: PropBuilder = (b, o, s, r, model) => {
     r,
     [5 * s, 0, height - 0.8 * s],
     [4 * s, 2.2 * s, 0.4 * s],
-    color,
+    color
   );
   b.blob(
     at(o, r, 5 * s, 0, height - 1.4 * s),
@@ -487,7 +487,7 @@ const lamp: PropBuilder = (b, o, s, r, model) => {
     0.6 * s,
     color,
     0,
-    true,
+    true
   );
 };
 
@@ -502,7 +502,7 @@ const stairwell: PropBuilder = (b, o, s, r, model) => {
     r,
     [18.05 * s, 0, 6.5 * s],
     [0.2 * s, 8 * s, 13 * s],
-    "#0f1015",
+    "#0f1015"
   );
   brightBox(
     b,
@@ -510,7 +510,7 @@ const stairwell: PropBuilder = (b, o, s, r, model) => {
     r,
     [18.4 * s, 0, 14.2 * s],
     [0.8 * s, 5 * s, 1 * s],
-    "#9cefff",
+    "#9cefff"
   );
   for (const side of [-1, 1]) {
     for (const dx of [-10, 0, 10]) {
@@ -520,7 +520,7 @@ const stairwell: PropBuilder = (b, o, s, r, model) => {
         r,
         [dx * s, side * 14.05 * s, 13 * s],
         [5 * s, 0.2 * s, 2.4 * s],
-        "#ffd27a",
+        "#ffd27a"
       );
     }
   }
@@ -550,7 +550,7 @@ const antenna: PropBuilder = (b, o, s) => {
         0.2 * s,
         0.2 * s,
         3,
-        "#4a4d58",
+        "#4a4d58"
       );
     }
   }
@@ -560,7 +560,7 @@ const antenna: PropBuilder = (b, o, s) => {
     0.25 * s,
     0.15 * s,
     4,
-    "#4a4d58",
+    "#4a4d58"
   );
   for (const z of [height / 3, (height * 2) / 3]) {
     b.blob([o[0], o[1], o[2] + z], 1.1 * s, 1.1 * s, RED_BULB, 0, true);
@@ -571,7 +571,7 @@ const antenna: PropBuilder = (b, o, s) => {
     1.5 * s,
     RED_BULB,
     0,
-    true,
+    true
   );
   // A dish
   const dish = foot(legs[0], height * 0.55);
@@ -581,7 +581,7 @@ const antenna: PropBuilder = (b, o, s) => {
     3 * s,
     0.6 * s,
     8,
-    "#8a8e98",
+    "#8a8e98"
   );
 };
 
@@ -602,7 +602,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
       0.9 * s,
       0.8 * s,
       4,
-      "#2e2a2a",
+      "#2e2a2a"
     );
   }
   for (let k = 0; k < 4; k++) {
@@ -614,7 +614,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
       0.25 * s,
       0.25 * s,
       3,
-      "#3a3434",
+      "#3a3434"
     );
     b.prism(
       at(o, r, bx * 0.9, by * 0.9, legs * 0.5),
@@ -622,7 +622,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
       0.25 * s,
       0.25 * s,
       3,
-      "#3a3434",
+      "#3a3434"
     );
   }
   const base: Vec = [o[0], o[1], o[2] + legs];
@@ -633,7 +633,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
     10 * s,
     10 * s,
     10,
-    "#5a4434",
+    "#5a4434"
   );
   for (const z of [4, 10]) {
     b.prism(
@@ -642,7 +642,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
       10.3 * s,
       10.3 * s,
       10,
-      "#2e2422",
+      "#2e2422"
     );
   }
   b.prism(
@@ -651,7 +651,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
     10.8 * s,
     0.6 * s,
     10,
-    "#2e2a2a",
+    "#2e2a2a"
   );
   // The neon ring
   const ring = base[2] + 7 * s;
@@ -676,7 +676,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
         ],
       ],
       "#28e0ff",
-      true,
+      true
     );
   }
   b.blob(
@@ -685,7 +685,7 @@ const waterTower: PropBuilder = (b, o, s, r) => {
     1.2 * s,
     RED_BULB,
     0,
-    true,
+    true
   );
 };
 
@@ -698,7 +698,7 @@ function sign(
   o: Vec,
   s: number,
   r: number,
-  model: SignModel,
+  model: SignModel
 ) {
   const text = (model.text ?? "NEON").toUpperCase();
   const color = model.color ?? "#ff3fa8";
@@ -714,7 +714,7 @@ function sign(
       0.8 * s,
       0.8 * s,
       4,
-      METAL_DARK,
+      METAL_DARK
     );
   }
   b.box(at(o, r, -0.2 * s, 0, lift), 1.6 * s, width, height, r, "#15131c");
@@ -757,7 +757,7 @@ function sign(
           b,
           [face(ya, z0), face(yb, z0), face(yb, z1), face(ya, z1)],
           color,
-          true,
+          true
         );
         col = end + 1;
       }
@@ -834,7 +834,7 @@ const tower: PropBuilder = (b, o, _s, _r, model) => {
         p(-span / 2, top - 2.6),
       ],
       neon,
-      true,
+      true
     );
   }
   if (top > 60 && random() < 0.7) {
@@ -892,7 +892,7 @@ const facade: PropBuilder = (b, _o, _s, _r, model) => {
       p(span, FACADE_OUT, top),
       p(t0, FACADE_OUT, top),
     ],
-    "#141226",
+    "#141226"
   );
   quad(
     b,
@@ -902,7 +902,7 @@ const facade: PropBuilder = (b, _o, _s, _r, model) => {
       p(span, FACADE_OUT, top + 0.2),
       p(t0, FACADE_OUT, top + 0.2),
     ],
-    CONCRETE_TOP,
+    CONCRETE_TOP
   );
   const face = FACADE_OUT + 0.15;
   quad(
@@ -914,7 +914,7 @@ const facade: PropBuilder = (b, _o, _s, _r, model) => {
       p(t0, face, top - 1.6),
     ],
     neon,
-    true,
+    true
   );
   tube(b, p(t0, face, top - 1), p(t0, face, bottom + 40), 0.6, neon);
   // The floors: their bands, their windows' runs (lit ones bright)
@@ -929,7 +929,7 @@ const facade: PropBuilder = (b, _o, _s, _r, model) => {
         p(span, face - 0.05, z),
         p(t0, face - 0.05, z),
       ],
-      "#211d38",
+      "#211d38"
     );
     let col = 0;
     while (col < columns) {
@@ -953,7 +953,7 @@ const facade: PropBuilder = (b, _o, _s, _r, model) => {
           p(a, face, z - 2.5),
         ],
         color,
-        true,
+        true
       );
       col = end + 1;
     }
@@ -968,7 +968,7 @@ const bulb: PropBuilder = (b, o, s, _r, model) => {
     1.3 * s,
     1.1 * s,
     6,
-    METAL_DARK,
+    METAL_DARK
   );
   b.blob(
     [o[0], o[1], o[2] + 1.3 * s],
@@ -976,7 +976,7 @@ const bulb: PropBuilder = (b, o, s, _r, model) => {
     0.8 * s,
     model.color ?? "#ffd23a",
     0,
-    true,
+    true
   );
 };
 
@@ -989,7 +989,7 @@ const cone: PropBuilder = (b, o, s) => {
     1.7 * s,
     0.25 * s,
     6,
-    "#ff6a1a",
+    "#ff6a1a"
   );
   b.prism(
     [o[0], o[1], o[2] + 2.4 * s],
@@ -997,7 +997,7 @@ const cone: PropBuilder = (b, o, s) => {
     1.25 * s,
     1.05 * s,
     6,
-    "#e8e4dc",
+    "#e8e4dc"
   );
 };
 

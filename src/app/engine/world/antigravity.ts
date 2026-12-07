@@ -66,7 +66,7 @@ export type AntiGravitySection = AntiGravityZone | AntiGravityFold;
 
 /** The section is a fold (else a banked road) */
 export function isFold(
-  section: AntiGravitySection,
+  section: AntiGravitySection
 ): section is AntiGravityFold {
   return (section as AntiGravityFold).kind === "fold";
 }
@@ -110,7 +110,7 @@ export function crossSection(
   half: number,
   flat: number,
   theta: number,
-  out: CrossPoint = { across: 0, z: 0, phi: 0 },
+  out: CrossPoint = { across: 0, z: 0, phi: 0 }
 ): CrossPoint {
   const u0 = -half + flat * 2 * half;
   if (u <= u0 || theta < 1e-4) {
@@ -149,7 +149,7 @@ export function foldSection(
   radius: number,
   theta: number,
   down = true,
-  out: FoldPoint = { along: 0, z: 0, phi: 0 },
+  out: FoldPoint = { along: 0, z: 0, phi: 0 }
 ): FoldPoint {
   if (d <= 0 || theta < 1e-4) {
     out.along = d;
@@ -325,7 +325,7 @@ export class AntiGravity {
     track: ZoneTrack,
     x: number,
     y: number,
-    out: SurfacePose,
+    out: SurfacePose
   ): boolean {
     const { xs, ys } = track;
     // The nearest segment (its points dense: a few px apart)
@@ -338,7 +338,7 @@ export class AntiGravity {
       const len2 = dx * dx + dy * dy || 1;
       const t = Math.min(
         1,
-        Math.max(0, ((x - xs[i]) * dx + (y - ys[i]) * dy) / len2),
+        Math.max(0, ((x - xs[i]) * dx + (y - ys[i]) * dy) / len2)
       );
       const px = xs[i] + dx * t - x;
       const py = ys[i] + dy * t - y;
@@ -404,7 +404,7 @@ export class AntiGravity {
     track: FoldTrack,
     x: number,
     y: number,
-    out: SurfacePose,
+    out: SurfacePose
   ): boolean {
     const { ex, ey, theta, down } = track;
     // (its outward way: the edge's right, map y down)

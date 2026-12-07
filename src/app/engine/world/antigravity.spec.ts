@@ -64,7 +64,7 @@ describe("crossSection", () => {
       const point = crossSection(u, 50, 0.5, 1.2);
       length += Math.hypot(
         point.across - previous.across,
-        point.z - previous.z,
+        point.z - previous.z
       );
       previous = point;
     }
@@ -197,7 +197,7 @@ describe("foldSection", () => {
     // (up a wall: the same, mirrored)
     expect(foldSection(arc + 100, 16, Math.PI / 2, false).z).toBeCloseTo(
       116,
-      6,
+      6
     );
   });
 
@@ -341,7 +341,7 @@ describe("Circuits' anti-gravity sections", () => {
     const zones = tina.antiGravity as AntiGravityZone[];
     const track = new AntiGravity(zones);
     expect(
-      poseAt(track, tina.startPosition.x, tina.startPosition.y),
+      poseAt(track, tina.startPosition.x, tina.startPosition.y)
     ).toBeNull();
     const paroi = zones[0];
     const middle = paroi.points[Math.floor(paroi.points.length / 2)];
@@ -362,7 +362,7 @@ describe("Circuits' anti-gravity sections", () => {
     expect(isFold(fold)).toBe(true);
     const track = new AntiGravity(sections);
     expect(
-      poseAt(track, rooftop.startPosition.x, rooftop.startPosition.y),
+      poseAt(track, rooftop.startPosition.x, rooftop.startPosition.y)
     ).toBeNull();
     for (const spawn of rooftop.spawns) {
       expect(poseAt(track, spawn.x, spawn.y)).toBeNull();

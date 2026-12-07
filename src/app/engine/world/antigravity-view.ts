@@ -83,7 +83,7 @@ export class AntiGravityView {
     readonly track: AntiGravity,
     mapTexture: Texture,
     mapWidth: number,
-    mapHeight: number,
+    mapHeight: number
   ) {
     this.surfaceMaterial = new MeshBasicMaterial({
       map: mapTexture,
@@ -173,7 +173,7 @@ export class AntiGravityView {
     ny: number,
     nz: number,
     heading: number,
-    strength: number,
+    strength: number
   ) {
     let mesh = this.glows[index];
     if (strength < GLOW_FROM) {
@@ -245,7 +245,7 @@ export class AntiGravityView {
       length: number;
     },
     mapWidth: number,
-    mapHeight: number,
+    mapHeight: number
   ): { surface: BufferGeometry; back: BufferGeometry; neon: BufferGeometry } {
     const { zone, xs, ys, wx, wy, arc, length } = sample;
     const half = zone.half;
@@ -305,7 +305,7 @@ export class AntiGravityView {
           neon.push(
             xs[i] + rx * (cross.across + lean * NEON_LIFT),
             -(ys[i] + ry * (cross.across + lean * NEON_LIFT)),
-            cross.z + Math.cos(cross.phi) * NEON_LIFT + LIFT,
+            cross.z + Math.cos(cross.phi) * NEON_LIFT + LIFT
           );
         }
       }
@@ -339,7 +339,7 @@ export class AntiGravityView {
   static foldSheet(
     sample: FoldTrack,
     mapWidth: number,
-    mapHeight: number,
+    mapHeight: number
   ): { surface: BufferGeometry; back: BufferGeometry; neon: BufferGeometry } {
     const { fold, ox, oy, ex, ey, length, theta, down } = sample;
     const nx = -ey;
@@ -354,7 +354,7 @@ export class AntiGravityView {
     for (let d = arc + FOLD_ROW; d < fold.depth; d += FOLD_ROW) {
       rows.push(d);
     }
-    if (rows[rows.length - 1] < fold.depth) {
+    if (rows.at(-1) < fold.depth) {
       rows.push(fold.depth);
     }
     const columns = Math.max(1, Math.ceil(length / FOLD_COLUMN));
@@ -378,7 +378,7 @@ export class AntiGravityView {
         } else {
           uvs.push(
             (ox + ex * t + nx * d) / mapWidth,
-            1 - (oy + ey * t + ny * d) / mapHeight,
+            1 - (oy + ey * t + ny * d) / mapHeight
           );
         }
       }
@@ -401,11 +401,11 @@ export class AntiGravityView {
         quad(at(t, rows[k], 0), at(t, rows[k + 1], 0));
       }
     }
-    const last = rows[rows.length - 1];
+    const last = rows.at(-1);
     for (let c = 0; c < columns; c++) {
       quad(
         at((length * c) / columns, last, 0),
-        at((length * (c + 1)) / columns, last, 0),
+        at((length * (c + 1)) / columns, last, 0)
       );
     }
     const backGeometry = new BufferGeometry();
@@ -430,7 +430,7 @@ export class AntiGravityView {
       rows.length * 2,
       2,
       [],
-      rows.length,
+      rows.length
     );
     return { surface, back: backGeometry, neon: neonGeometry };
   }
@@ -445,7 +445,7 @@ export class AntiGravityView {
     rows: number,
     columns: number,
     skip: number[] = [],
-    split = -1,
+    split = -1
   ): BufferGeometry {
     const index: number[] = [];
     for (let i = 0; i < rows - 1; i++) {
@@ -484,7 +484,7 @@ export class AntiGravityView {
         0,
         size / 2,
         size / 2,
-        size / 2,
+        size / 2
       );
       gradient.addColorStop(0, "rgba(255,255,255,1)");
       gradient.addColorStop(0.5, "rgba(255,255,255,0.45)");
