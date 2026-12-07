@@ -13,6 +13,8 @@ import { CircuitService } from "../../engine/services/circuit.service";
 import { Difficulty } from "../../engine/models/rules";
 import { IslandSite } from "../../engine/hub/island";
 import { of } from "rxjs";
+import { ControlsService } from "../../engine/services/controls.service";
+import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 
 /** Two drivers for the menus */
 function testDrivers(): Driver[] {
@@ -206,5 +208,126 @@ describe("HubPageComponent: the pause menu", () => {
     TestBed.inject(SettingsService).update({ showSpeedometer: false });
     await fixture.whenStable();
     expect(element.querySelector("app-speedometer")).toBeNull();
+  });
+});
+
+/** A fake standard pad (the Gamepad API's shape), given by navigator.getGamepads */
+class FakePad {
+  id = "GameSir Galaxy X (STANDARD GAMEPAD)";
+  index = 0;
+  connected = true;
+  mapping = "standard";
+  axes = [0, 0, 0, 0];
+  buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+  vibrationActuator = null;
+
+  press(button: number, pressed = true) {
+    this.buttons[button] = { pressed, value: pressed ? 1 : 0 };
+    return this;
+  }
+}
+
+describe("HubPageComponent: a game pad", () => {
+  let fixture: ComponentFixture<HubPageComponent>;
+  let hub: FakeHub;
+  let element: HTMLElement;
+  let pad: FakePad;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    pad = new FakePad();
+    Object.defineProperty(navigator, "getGamepads", {
+      configurable: true,
+      value: () => [pad],
+    });
+    hub = new FakeHub();
+    await TestBed.configureTestingModule({
+      imports: [HubPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: HubService, useValue: hub },
+        { provide: AudioService, useValue: SILENT },
+      ],
+    }).compileComponents();
+    TestBed.inject(DriverService).drivers.set(testDrivers());
+    TestBed.inject(SettingsService).update({ showMinimap: false });
+    // (a touch screen: its stick and buttons on screen; the island driven)
+    const controls = TestBed.inject(ControlsService);
+    controls.isTouchDevice = true;
+    controls.setRacing(true);
+    fixture = TestBed.createComponent(HubPageComponent);
+    element = fixture.nativeElement;
+    await fixture.whenStable();
+    window.dispatchEvent(
+      Object.assign(new Event("gamepadconnected"), { gamepad: pad })
+    );
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    document.documentElement.classList.remove("input-pad");
+    delete (navigator as unknown as Record<string, unknown>)["getGamepads"];
+  });
+
+  const gamepad = () => TestBed.inject(GamepadService);
+  const tap = async (button: number) => {
+    pad.press(button);
+    gamepad().poll();
+    pad.press(button, false);
+    gamepad().poll();
+    await fixture.whenStable();
+  };
+
+  it("hides the touch controls once the pad is used, back at a touch", async () => {
+    expect(element.querySelector(".touch-buttons")).not.toBeNull();
+    await tap(PAD.X);
+    expect(element.querySelector(".touch-buttons")).toBeNull();
+    expect(element.querySelector("kart-stick")).toBeNull();
+    gamepad().otherInput(performance.now() + 5000);
+    await fixture.whenStable();
+    expect(element.querySelector(".touch-buttons")).not.toBeNull();
+  });
+
+  it("opens the pause with Start, goes back with B, resumes with Start", async () => {
+    const page = fixture.componentInstance;
+    await tap(PAD.START);
+    expect(page.pauseOpen()).toBe(true);
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    // (the pause menu's keys come from the pad: B goes back to its main screen)
+    element.querySelector<HTMLElement>("[data-item=settings]")?.click();
+    await fixture.whenStable();
+    expect(element.querySelector(".settings")).not.toBeNull();
+    await tap(PAD.B);
+    expect(element.querySelector(".settings")).toBeNull();
+    expect(page.pauseOpen()).toBe(true);
+    await tap(PAD.START);
+    expect(page.pauseOpen()).toBe(false);
+    expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("opens the map with Select, closes it with B", async () => {
+    await tap(PAD.SELECT);
+    expect(fixture.componentInstance.mapOpen()).toBe(true);
+    await tap(PAD.B);
+    expect(fixture.componentInstance.mapOpen()).toBe(false);
+  });
+
+  it("launches the race at its entrance with A, shown instead of Jouer", async () => {
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigate")
+      .mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
+      of(null as never)
+    );
+    hub.hud.update((hud) => ({
+      ...hud,
+      site: { id: "city", kind: "race", name: "Retro City" } as never,
+    }));
+    await fixture.whenStable();
+    expect(element.querySelector(".play")).not.toBeNull();
+    await tap(PAD.A);
+    expect(element.querySelector(".play")).toBeNull();
+    expect(element.querySelector(".go app-pad-button")).not.toBeNull();
+    expect(navigate).toHaveBeenCalledWith(["/course"]);
   });
 });

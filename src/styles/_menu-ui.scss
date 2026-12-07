@@ -14,11 +14,7 @@ app-menu-screen {
   gap: 20px;
   height: 100%;
   padding: 20px 64px 24px;
-  background: radial-gradient(
-    ellipse at 30% 40%,
-    #1a1124 0%,
-    $bg 70%
-  );
+  background: radial-gradient(ellipse at 30% 40%, #1a1124 0%, $bg 70%);
   color: $text;
   font-family: $font-body;
 }
@@ -1170,4 +1166,100 @@ $enter: rise-in 460ms $spring var(--delay, 0ms) both;
   ::view-transition-new(root) {
     animation: none;
   }
+}
+
+// ---- A game pad's buttons (the hints while a pad is played with) ----
+
+.pad-glyph {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+.pad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border: 2px solid rgba(0, 0, 0, 0.45);
+  border-radius: 50%;
+  background: #3a3d48;
+  color: #fff;
+  font-family: $font-body;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+
+  &.pad-A {
+    background: #3fa34d;
+  }
+  &.pad-B {
+    background: #d6403a;
+  }
+  &.pad-X {
+    background: #2f7ad6;
+  }
+  &.pad-Y {
+    background: #e0b21f;
+    color: #1d1d1d;
+  }
+  &.pad-shoulder,
+  &.pad-LB,
+  &.pad-RB,
+  &.pad-LT,
+  &.pad-RT {
+    min-width: 32px;
+    border-radius: 8px 8px 5px 5px;
+    font-size: 11px;
+  }
+  &.pad-L,
+  &.pad-R {
+    border-style: double;
+    border-width: 4px;
+    background: #2a2c34;
+  }
+  &.pad-menu {
+    min-width: 26px;
+    border-radius: 9px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+      fill: none;
+      stroke: #fff;
+      stroke-width: 1.6;
+    }
+  }
+}
+
+.pad-cross {
+  width: 26px;
+  height: 26px;
+  fill: #3a3d48;
+  stroke: rgba(0, 0, 0, 0.45);
+  stroke-width: 1.5;
+}
+
+// The focus always seen while a pad is played with (the menus' outlines are for the
+// keyboard: :focus-visible does not follow a pad's moves everywhere)
+html.input-pad :focus:not(canvas, body, [tabindex="-1"]) {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+// A pad on a phone or a tablet: its buttons' hints shown (no keyboard's)
+@media #{$portrait}, #{$landscape} {
+  html.input-pad .keys {
+    display: flex;
+    gap: 14px;
+  }
+}
+
+// (the island's pause menu too, on a touch screen)
+html.input-pad app-hub-pause-menu .keys {
+  display: flex !important;
 }

@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from "@angular/core";
+import { PadHelpComponent } from "../../shared/pad-key/pad-help.component";
 import { Router } from "@angular/router";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { IconComponent } from "../../menu/ui/icon.component";
@@ -57,7 +58,7 @@ type ResetTarget = "challenges" | "cups" | "all";
   selector: "app-settings",
   templateUrl: "./settings.component.html",
   styleUrls: ["./settings.component.scss"],
-  imports: [MenuScreenComponent, IconComponent],
+  imports: [MenuScreenComponent, IconComponent, PadHelpComponent],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },

@@ -264,6 +264,9 @@ export class HubService {
   private dropAt = 0;
   private running = false;
   private paused = false;
+  /** The kart's last spin-out and fall felt by the pad */
+  private feltSpin = -1;
+  private feltFall = -1;
   /** Paused with the engine's sound stopped (the pause menu) */
   private silent = false;
   /** The sites entered by a teleport pad */
@@ -809,6 +812,12 @@ export class HubService {
     const delta = Math.min(now - this.lastFrame, MAX_FRAME_DELTA);
     const raw = now - this.lastFrame;
     this.lastFrame = now;
+    // (a game pad: read once a frame; the kart's hits felt in it)
+    const pad = this.controls.gamepad;
+    if (pad.isConnected) {
+      pad.poll(now);
+      this.feel(this.player, now);
+    }
     if (!this.settings.value.retroPixels) {
       const ratio = this.resolution.frame(raw);
       if (ratio !== null) {
@@ -827,6 +836,18 @@ export class HubService {
     this.render(this.accumulator / PHYSICS_STEP, delta, now);
     this.animation = requestAnimationFrame(this.frame);
   };
+
+  /** The kart hit or fallen in the water: the pad rumbles (once each) */
+  private feel(player: Racer, now: number) {
+    if (player.spinUntil > now && player.spinUntil !== this.feltSpin) {
+      this.feltSpin = player.spinUntil;
+      this.controls.gamepad.rumble("hit");
+    }
+    if (player.fallStart >= 0 && player.fallStart !== this.feltFall) {
+      this.feltFall = player.fallStart;
+      this.controls.gamepad.rumble("hit");
+    }
+  }
 
   private tick(now: number) {
     const player = this.player;

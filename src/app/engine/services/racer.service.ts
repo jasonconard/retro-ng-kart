@@ -437,6 +437,9 @@ export class RacerService {
           break;
       }
 
+      if (!racer.ai) {
+        this.controlsService.gamepad.rumble("item");
+      }
       if (racer.ai) {
         // (no sound nor HUD message for the AI karts)
       } else if (item.type === ItemType.super_bonus) {
@@ -660,6 +663,9 @@ export class RacerService {
     }
 
     racer.bonus = amount;
+    if (amount > 1 && !racer.ai) {
+      this.controlsService.gamepad.rumble("turbo");
+    }
     racer.bonusTimeout = setTimeout(() => {
       racer.bonus = 1;
     }, duration);

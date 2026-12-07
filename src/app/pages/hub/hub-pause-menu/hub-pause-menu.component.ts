@@ -33,6 +33,8 @@ import {
 import { FullscreenService } from "../../../shared/services/fullscreen.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { ROWS, SettingRow } from "../../settings/settings-rows";
+import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
+import { PadHelpComponent } from "../../../shared/pad-key/pad-help.component";
 
 export type PauseView = "main" | "driver" | "cc" | "settings" | "quit";
 export type PauseTab = "driver" | "livery" | "gadget" | "tyres";
@@ -80,8 +82,10 @@ const SETTING_KEYS: SettingRow["key"][] = [
   "showMinimap",
   "showSpeedometer",
   "showFps",
+  "gamepadRumble",
+  "gamepadSwapAB",
 ];
-const ALL_ROWS = [...ROWS.sound, ...ROWS.display];
+const ALL_ROWS = [...ROWS.sound, ...ROWS.display, ...ROWS.controls];
 export const PAUSE_SETTINGS: SettingRow[] = SETTING_KEYS.map((key) =>
   ALL_ROWS.find((row) => row.key === key)!
 );
@@ -121,7 +125,13 @@ function fullscreenAvailable(): boolean {
   selector: "app-hub-pause-menu",
   templateUrl: "./hub-pause-menu.component.html",
   styleUrls: ["./hub-pause-menu.component.scss"],
-  imports: [IconComponent, StatBarsComponent, DriverCellComponent],
+  imports: [
+    IconComponent,
+    StatBarsComponent,
+    DriverCellComponent,
+    KeyCapComponent,
+    PadHelpComponent,
+  ],
 })
 export class HubPauseMenuComponent implements OnDestroy {
   readonly state = inject(MenuStateService);

@@ -2,10 +2,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
 } from "@angular/core";
 import { IconComponent } from "./icon.component";
+import {
+  KeyCapComponent,
+  padGlyph,
+} from "../../shared/pad-key/pad-key.component";
+import { GamepadService } from "../../engine/services/gamepad.service";
 
 export interface KeyHint {
   key: string;
@@ -19,14 +25,14 @@ export interface KeyHint {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-menu-screen",
-  imports: [IconComponent],
+  imports: [IconComponent, KeyCapComponent],
   template: `
     <div class="screen">
       <header class="screen-top">
         <button
           class="round-btn"
           type="button"
-          title="Retour (Échap)"
+          [title]="pad.active() ? 'Retour (B)' : 'Retour (Échap)'"
           data-sfx="back"
           (click)="back.emit()">
           <app-icon name="arrow-left" />
@@ -57,9 +63,9 @@ export interface KeyHint {
 
       <footer class="screen-foot">
         <div class="keys">
-          @for (hint of keys(); track hint.key) {
+          @for (hint of shownKeys(); track hint.key) {
             <span class="key-hint">
-              <kbd>{{ hint.key }}</kbd> {{ hint.label }}
+              <app-key-cap [key]="hint.key" /> {{ hint.label }}
             </span>
           }
         </div>
@@ -94,6 +100,14 @@ export class MenuScreenComponent {
   readonly primaryLabel = input("");
   readonly primaryIcon = input("arrow-right");
   readonly primaryDisabled = input(false);
+
+  readonly pad = inject(GamepadService);
+  /** The hints: a pad played with, only the keys it has a button for */
+  readonly shownKeys = computed(() =>
+    this.pad.active()
+      ? this.keys().filter((hint) => padGlyph(hint.key))
+      : this.keys()
+  );
 
   readonly back = output<void>();
   readonly primary = output<void>();

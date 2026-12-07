@@ -5,6 +5,7 @@ import { Stick } from "../models/stick";
 import { ControlsKey, ControlsType } from "../enums/controls";
 import { RotateDirection } from "../models/racer";
 import { SettingsService } from "../../shared/services/settings.service";
+import { GamepadService } from "./gamepad.service";
 /**
  * Stick: steers past this many pixels sideways (at the default sensitivity, 6: the
  * more sensitive, the smaller)
@@ -17,6 +18,8 @@ const DEFAULT_SENSITIVITY = 6;
 })
 export class ControlsService {
   private settings = inject(SettingsService);
+  /** A game pad: its keys added to the keyboard's and the touch screen's */
+  readonly gamepad = inject(GamepadService);
 
   /** Touch joystick shown on the screen */
   public readonly stickState = signal<Stick | null>(null);
@@ -120,14 +123,22 @@ export class ControlsService {
   /** A race is on: its keys are kept from the page (see the keydown listener) */
   public setRacing(racing: boolean) {
     this.racing = racing;
+    this.gamepad.setRacing(racing);
     if (!racing) {
       this.down = {};
     }
   }
 
-  /** Looking behind (R, or the touch button) */
+  /** Looking behind (R, the touch button, or the pad's Y) */
   public get lookingBack(): boolean {
-    return !!this.down[ControlsKey.look_back];
+    return this.isDown(ControlsKey.look_back);
+  }
+
+  /** A key held: on the keyboard, a touch button, or the pad */
+  public isDown(key: ControlsKey): boolean {
+    return (
+      !!this.down[key] || (this.gamepad.isConnected && !!this.gamepad.held[key])
+    );
   }
 
   /** A touch button pressed or released (and the touch screen is used) */
@@ -254,16 +265,17 @@ export class ControlsService {
       case ControlsType.keyboard: {
         // On a touch screen the kart goes on its own (the brake button stops it), or
         // while the stick is held (the settings)
-        const forward = this.touchDriving
-          ? !this.down[ControlsKey.arrow_down] &&
+        // (a pad played with: its own pedals, the touch screen's driving set aside)
+        const touchDriving = this.touchDriving && !this.gamepad.isActive;
+        const forward = touchDriving
+          ? !this.isDown(ControlsKey.arrow_down) &&
             (this.settings.value.autoAccelerate || !!this.directionTouches)
-          : this.down[
+          : this.isDown(
               this.inverted ? ControlsKey.arrow_down : ControlsKey.arrow_up
-            ];
-        const backward =
-          this.down[
-            this.inverted ? ControlsKey.arrow_up : ControlsKey.arrow_down
-          ];
+            );
+        const backward = this.isDown(
+          this.inverted ? ControlsKey.arrow_up : ControlsKey.arrow_down
+        );
         if (forward && backward) {
           // Both pedals: a tight turn, not a stop
           actions[MoveAction.brake_turn] = true;
@@ -276,26 +288,26 @@ export class ControlsService {
         }
 
         if (
-          this.down[
+          this.isDown(
             this.inverted ? ControlsKey.arrow_right : ControlsKey.arrow_left
-          ]
+          )
         ) {
           actions[MoveAction.turn_left] = true;
         } else if (
-          this.down[
+          this.isDown(
             this.inverted ? ControlsKey.arrow_left : ControlsKey.arrow_right
-          ]
+          )
         ) {
           actions[MoveAction.turn_right] = true;
         } else {
           actions[MoveAction.no_turn] = true;
         }
 
-        if (this.down[ControlsKey.jump]) {
+        if (this.isDown(ControlsKey.jump)) {
           actions[MoveAction.jump] = true;
         }
 
-        if (this.down[ControlsKey.obj]) {
+        if (this.isDown(ControlsKey.obj)) {
           actions[MoveAction.object] = true;
         }
 
