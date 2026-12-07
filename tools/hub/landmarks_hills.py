@@ -22,7 +22,7 @@ the sites (after the water mills and the ruined castle, landmarks_country.py).
   search, landmarks_country.trail_to) leads from the nearest road to the steps' foot,
   added last to the trails.
 
-island1_map.py's export calls place_hill_landmarks after the signposts, before the
+island1_map.py's export calls place_hill_landmarks after the dressed sites, before the
 steps are rounded and the footings laid: every other site, road, trail and prop stays
 where it was; its own random numbers (SEED + 2052).
 """

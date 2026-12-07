@@ -785,7 +785,7 @@ The castle's trail search is `trail_to` (shared with the sakura temple's, below)
 ## The hills' landmarks (`landmarks_hills.py`)
 
 The last points of interest of the countryside. The export calls
-`place_hill_landmarks` after the signposts, before the steps are rounded and the
+`place_hill_landmarks` after the dressed sites, before the steps are rounded and the
 footings laid (its own random numbers, SEED + 2052): every other site, road, trail and
 prop stays where it was (only the plants under the new props and along the new trail
 are removed; the heights change only round them).
@@ -1247,36 +1247,47 @@ pool lights and the clock tower's fanlight (CENTRE_LIGHTS), through `splash_ligh
 
 ## The crossroads' signposts (`signposts.py`)
 
-`place_signposts` stands a wooden signpost at the island's crossroads, its arrows
-pointing along the roads to the sites they lead to, each with its site's name. The
-export calls it after `dress_urban_tour`, before `soften_steps` and the footings (its
-own random numbers, SEED + 2049: the posts' scale and slight turn): every other site,
+`place_signposts` stands a wooden signpost at the island's crossroads and where a trail
+leaves a road, its arrows pointing along the roads to the sites they lead to, each with
+its site's name. The export calls it after `lay_half_tunnels` (every site dressed, the
+last trail laid, the tunnel bored), before `soften_steps` and the footings (its own
+random numbers, SEED + 2049: the posts' scale and slight turn): every other site,
 road, trail and prop stays where it was.
 
-- The roads as a graph (the island's roads only, not the circuits' nor the trails):
-  the meetings found as `hub-junctions.ts` does (two centrelines within MEET px at more
-  than MIN_ANGLE, a road's end within END_MEET of another), merged within MERGE; the
-  sites within MERGE of a meeting are that node, the others nodes of their own when a
-  road passes within SITE_ON (the roads meander ~115 px off their points); a road's end
-  on no node leads to the site within END_SITE (the spur roads to Patinoire Glacier's
-  and Dojo Sakura's gates). Edges: the stretches of road between two nodes.
-- Each node with 3 branches or more (a site's too: the village, Circuit Tina, Forêt
-  Potage), no other site within SITE_KEEP, out of the city biome (its own street
-  furniture), no bridge near: each branch's destination is the nearest site reached
-  along it (Dijkstra, never back through the crossroads), each site shown once (the
-  shorter way keeps it, the other branch takes its next one), two arrows the same way
-  kept once; 2 to 4 arrows (the nearest first, on top), else no signpost.
-- The post in the widest corner between two branches, on its bisector, POST_FROM px
-  out (further if needed): ROAD_KEEP px from every road's centreline, TRAIL_KEEP from
-  the trails, no water, lava, bridge, circuit, sea or road within HARD_KEEP cells,
-  SITE_POST_KEEP from a site's arch, clear of the props standing there (PROP_KEEP);
-  the plants within CLEAR removed.
-- `signpost` (one type, PARTS): 1 the post, half 0.8, ~28 high (solid: SOLID_VARIANTS
-  1.2; its cap, brackets, stones at its foot); 2, 4, 8, 16 an arrow from the top down,
-  each its own instance at the post's place turned toward its branch (the arrow along
-  +y, 18.6 long, its lowest ~11 px above the ground once drawn), the site's index in
-  island.json's sites times SITE_SHIFT (32, hub-props.ts SIGNPOST_SITE) added to its
-  variant. Arrows stop nothing.
+- The roads as a graph (the island's roads and the tunnel's: its two approaches and
+  its tube, one road; not the circuits'): the meetings found as `hub-junctions.ts` does
+  (two centrelines within MEET px at more than MIN_ANGLE, a road's end within END_MEET
+  of another), merged within MERGE; the sites within MERGE of a meeting are that node,
+  the others nodes of their own when a road passes within SITE_ON (the roads meander
+  ~115 px off their points); a road's end on no node leads to the site within END_SITE
+  (the spur roads to Patinoire Glacier's and Dojo Sakura's gates). The trails' starts
+  (an end within TRAIL_MEET of a road): a branch more for the node within MERGE, else
+  a node of their own on the road. Edges: the stretches of road between two nodes. The
+  trails all end at their landmark: no arrow up a trail.
+- Each node with 3 branches or more (roads and trails; a site's too: the village,
+  Circuit Tina, Forêt Potage), no other site within SITE_KEEP, out of the city biome
+  (its own street furniture), no bridge near, APART px from another post (the roads'
+  crossroads first): each branch's destination is the nearest site reached along it
+  (Dijkstra, never back through the crossroads) within REACH (3 000 px), or further
+  only if no choice is left on the way (no fork, a node of 3 roads or more, before its
+  last PAST px: the site's own crossroads); else that branch gets no arrow, the next
+  signpost on the way tells (the mushroom trail's post no longer shows Cratère 10 km
+  away through the east road's fork). Each site shown once (the shorter way keeps it,
+  the other branch takes its next one), two arrows the same way kept once; 2 to 4
+  arrows (the nearest first, on top; 1 where only a trail leaves the road), else no
+  signpost.
+- The post in the widest corner between two branches (trails included), on its
+  bisector, POST_FROM px out (further if needed): ROAD_KEEP px from every road's
+  centreline, TRAIL_KEEP from the trails, no water, lava, bridge, circuit, sea or road
+  within HARD_KEEP cells, SITE_POST_KEEP from a site's arch, clear of the props standing
+  there (PROP_KEEP); the plants within CLEAR removed.
+- `signpost` (one type, PARTS): 1 the post, half 0.8, ~30 high (solid: SOLID_VARIANTS
+  1.2; its arrows' brackets, stones at its foot) and its small lantern on top (a base,
+  a glowing glass, `glowBox` LAMP_WARM, a pointed roof; ~30 triangles); 2, 4, 8, 16 an
+  arrow from the top down, each its own instance at the post's place turned toward its
+  branch (the arrow along +y, 18.6 long, its lowest ~11 px above the ground once
+  drawn), the site's index in island.json's sites times SITE_SHIFT (32, hub-props.ts
+  SIGNPOST_SITE) added to its variant. Arrows stop nothing.
 - The names: one model per name would mean a type per site (and a draw call each);
   every name modelled in each arrow (pixel letters, as « TOIT NEON ») ~10k triangles per
   arrow, folded or not. Instead the engine draws the names once into a canvas atlas
@@ -1285,13 +1296,24 @@ road, trail and prop stays where it was.
   faces carry their place in the row (`hubLabel`, -1 elsewhere; mirrored on the back:
   readable from both sides); `signpostMaterial` picks the row from the variant. One
   type, one draw call, 16 triangles per arrow.
+- At night: the lantern glows, and `signpostMaterial` lights the arrows' faces
+  (SIGN_NIGHT × uNight of the glow's even light over the scene's: the names readable in
+  the dark). No light on the ground (no glow map layer, no light source): nothing more
+  for the phones but the lantern's triangles and a line of shader.
 
-Today: 8 signposts (6 with 3 arrows, 2 with 4), 26 arrows, no plant removed: the
-village (10 908, 11 550): Circuit Tina, Forêt Potage, Cratère; by Circuit Tina (7 424,
-12 622); the Dojo Sakura spur (4 565, 6 287); Forêt Potage (10 229, 8 001); the
-mushroom trail's start (12 151, 7 095); the east road's fork (16 106, 10 692): Cratère,
-Village du hub, Forêt Potage, Jungle Volcanique; Cratère's crossroads (16 106, 14 694);
-the alien crater's (19 085, 15 976). Only props and island.json's prop types change.
+Today: 21 signposts (9 at the roads' crossroads, 12 where a trail leaves a road; 1 ×
+1, 15 × 2, 5 × 3 arrows), 0 plant removed. The crossroads: by Circuit Tina (7 424,
+12 622); the village (10 908, 11 550): Circuit Tina, Forêt Potage; the Dojo Sakura
+spur (4 565, 6 287); the mushroom trail's start (12 151, 7 095): Forêt Potage, Frost
+Peak; the tunnel's west junction (17 732, 5 095): Frost Peak, Patinoire Glacier;
+Forêt Potage (10 229, 8 001); the east road's fork (16 106, 10 692): Cratère, Village
+du hub, Jungle Volcanique; Cratère's (16 106, 14 694); the alien crater's (19 085,
+15 976). The trails: (19 096, 5 616) by the tunnel's east end, (11 689, 3 831),
+(24 840, 7 655), (4 599, 5 256), (5 939, 16 110), (15 336, 5 784), (24 850, 16 548),
+(23 722, 15 936), (16 507, 17 141), (17 225, 15 248), (5 205, 4 433), (11 311, 5 921).
+Not signed: the city's crossroads, the sakura temple's trail (in the city biome), the
+orbital station's service trail (by the site), the alien trail (by the alien crater's
+post). Only props change.
 
 ## The tunnel under Frost Peak's pass (`tunnels.py`)
 
@@ -1331,7 +1353,7 @@ the ground, as a bridge's deck is a height of its own over the water:
   every other section, the first chosen by SEED + 2051). Both stand on the floor, not
   the ground (`propGround`); the sections get no weather (no snow on the floor).
 
-The export calls `lay_tunnel` after the signposts, before `soften_steps` (the cut, the
+The export calls `lay_tunnel` after the hill landmarks, before `soften_steps` (the cut, the
 tube's band and the strips are kept: `fin["keep"]`) and `lay_footings`; 13 plants and
 stones and two parapets (at the east junction) removed. `check_island.py` checks the
 ground over every tube point (but the strips) at least 50 px above the floor, each

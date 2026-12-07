@@ -11034,6 +11034,8 @@ const SIGN_WIDTH = Math.round(
 );
 const SIGN_TEXT = (SIGN_END - SIGN_FROM) / (SIGN_TIP - SIGN_FROM);
 const SIGN_INK = "#3a2414";
+/** How much the arrows' faces glow at full night (the post's lantern on them) */
+const SIGN_NIGHT = 0.6;
 
 /**
  * The faces of the model being built carrying a site's name (signpostMaterial): first
@@ -11134,8 +11136,8 @@ function signArrow(b: LowPolyBuilder, z: number) {
  * A crossroads' signpost (signposts.py), one piece per instance (its variant, the
  * prop's 6th number):
  *
- * - 1: the wooden post (half 0.8: its solid, island.ts SOLID_VARIANTS), its pointed
- *   cap, its arrows' brackets, a few stones round its foot;
+ * - 1: the wooden post (half 0.8: its solid, island.ts SOLID_VARIANTS), a small
+ *   lantern on top (glowing), its arrows' brackets, a few stones round its foot;
  * - 2, 4, 8, 16: an arrow, from the top down (each an instance at the post's place,
  *   turned toward its road), pointing along +y; its site's index times SIGNPOST_SITE
  *   added to the variant, the site's name written on it (signpostMaterial)
@@ -11143,7 +11145,11 @@ function signArrow(b: LowPolyBuilder, z: number) {
 function signpostParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
     b.box([0, 0, -3], 1.6, 1.6, 29.4, 0, SIGN_POST);
-    b.prism([0, 0, 26.4], [0, 0, 27.9], 1.15, 0.1, 4, SIGN_POST_DARK);
+    // (its lantern on top, glowing: its arrows' names readable at night,
+    // signpostMaterial; its base, its glass, its pointed roof)
+    b.box([0, 0, 26.4], 1.7, 1.7, 0.4, 0, SIGN_POST_DARK);
+    glowBox(b, [0, 0, 26.8], 1.3, 1.3, 1.7, LAMP_WARM);
+    b.prism([0, 0, 28.5], [0, 0, 30], 1.2, 0.1, 4, SIGN_POST_DARK);
     for (let k = 0; k < 4; k++) {
       const z = SIGN_TOP - k * SIGN_STEP;
       b.box([0, 0, z - 0.6], 1.75, 1.75, 1.2, 0, SIGN_POST_DARK);
@@ -11312,6 +11318,8 @@ function signpostMaterial(): MeshBasicMaterial {
               vec4 hubInk = texture2D(uSignNames, vec2(vHubLabel.x,
                 (vHubSite + clamp(vHubLabel.y, 0.0, 1.0)) / uSignRows));
               diffuseColor.rgb = mix(diffuseColor.rgb, hubInk.rgb, hubInk.a);
+              // (lit by the lantern at night: readable in the dark)
+              hubGlow = max(hubGlow, ${SIGN_NIGHT.toFixed(2)} * uNight);
             }
             // HUB_ALBEDO`
           );
