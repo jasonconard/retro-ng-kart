@@ -1048,11 +1048,11 @@ Today (base px, props, the export's summary):
   turned toward the track, `track_px`), its start straight's stands and its pits left
   out (`skip_facades`: tina_ring.py lays the venue's grandstand and pits there); 62
   props. Its three anti-gravity sections (curled walls in the race, the engine's
-  `antiGravity`) lie flat on the island: their blue road, neon edges and chevrons
-  painted on its decal, around (6 027, 11 805) La Paroi, (6 747, 11 455) Le Toboggan,
-  (6 047, 11 175) L'Épingle Magnétique. Not curled in the hub (left for later: the
-  hub's ground is one heightfield, a wall needs its own mesh and the hub kart's
-  pose).
+  `antiGravity`) are curled on the island too, as in the race (see "The circuits'
+  features": `features.json`, hub-antigravity.ts): around (6 027, 11 805) La Paroi
+  (88°, rising left), (6 747, 11 455) Le Toboggan (55°, rising right), (6 047,
+  11 175) L'Épingle Magnétique (75°, rising left). Their flat paint stays on the
+  decal under the walls (hidden by them).
 - Frost Peak (`frost-peak`, `fit`, `run`): its mountain run (tools/frost_peak_map.py,
   map 1 408 px, its precise heightmap -35..~350 px) at x0 15 808, y0 5 344 (square
   x 15 808–17 232, y 5 344–6 768), not turned, snow. On the slope south of the pass:
@@ -1267,8 +1267,8 @@ are turned; ways (`dx`, `dy`) turned as vectors; a blade's `angle` + 90 per quar
 turn; rectangles along the map's axes (a belt's x, y, width, height; a crusher's or a
 trapdoor's width / depth) are the box round their turned corner pixels, swapped on odd
 turns; timings and heights over the floor kept. Written to `features.json` (its own
-file, `{"format": 1, "circuits": [{id, name, box, traps, conveyors}]}`) by the export
-(one line in `island1_map.py`), or alone:
+file, `{"format": 1, "circuits": [{id, name, box, traps, conveyors, antiGravity?}]}`)
+by the export (one line in `island1_map.py`), or alone:
 
     .venv/bin/python tools/hub/circuit_features.py          # features.json only
     .venv/bin/python tools/hub/circuit_features.py --test   # the transformation's checks
@@ -1278,6 +1278,16 @@ or in the water. Today: Frost Peak 2 snowball launchers and its gallery's belt
 (x 15 978-16 018, y 5 756-6 461, pushing north), Dédale Ninja 12 traps (3 blades,
 2 trapdoors, 3 shuriken launchers, 4 lanterns); no other laid circuit has any (the
 alien ship's lasers and the robot factory's belts are indoors, not laid).
+
+Anti-gravity sections (`antiGravity`, the race's curled walls: Circuit Tina's three)
+go with them: each centreline point `to_island`, the rest (half, curbs, rising side,
+angle, flat share, ramp) as is (a quarter turn keeps the driving direction's right on
+its right). The wall is a mesh over the island's ground, which must stay flat under it:
+the export levels the ground under each section's road and wall (`flatten_zones`, its
+median; Circuit Tina's square is flat at 64 px already, nothing changes) and
+`check_island.py` fails on a section out of its square, in the water, on uneven ground
+(more than `ZONE_FLAT` 1 px) or with a prop on its road or wall (half + curbs + lip +
+4 px from its centreline).
 
 In the engine (`hub-features.ts`), the races' code runs them (`Traps`, `Belts`,
 `beltPush`) through the hub's `TrapHost` (the island's heights and walls, `spinKart`
@@ -1296,6 +1306,19 @@ only (still while paused). A belt's strip is drawn 0.9 px higher than in the rac
 (`BELT_LIFT`: the island's road decal over it otherwise). Measured on desktop: under
 0.06 ms a frame near the castle (12 traps), 0.02 near Frost Peak, nothing elsewhere.
 
+A group's anti-gravity sections (`hub-antigravity.ts`, built and freed with it) run the
+race's own code: `AntiGravityView` draws the curled road (its texture the circuit's
+decal on the atlas page, `decalSurface`; each row on the island's ground height, its
+`base` option; lit by the hour: `setLight`, the kart's light), the wall's back, the
+pulsing neon and the glow under the kart; `AntiGravityRig` lays the kart on the
+surface and rolls the hub's chase camera with it (same smoothing as in the race,
+back upright off the sections); `playAntiGravitySound` hums as the kart goes on one.
+The physics stays flat, as in the race. One thing the race doesn't need: the island's
+meadow has no track walls, so a wall's top stops the kart (`HubAntiGravity.blocks`,
+through `HubFeatures.blocks`: past the curbs on the rising side where the bank is over
+30 %; a kart already there drives away). A few hundred quads per section, basic
+materials, no shader.
+
 ### Circuits on the island: status
 
 Every outdoor circuit is part of its site, every indoor one a building (audit of
@@ -1309,7 +1332,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | harbour (Neon Harbour) | outdoor | laid late (`sea`, `deck`) on the west coast; its port dressed at the road's end (`neon_harbour.py`), its fence (`harbour_fence.py`) |
 | urban-tour (Visite Urbaine) | outdoor | dressed (`urban_tour.py`); not laid |
 | rooftop-arena (Toit Néon) | arena | laid late (`roof`) east of its neon block (`neon_rooftop.py`) |
-| tina (Circuit Tina) | outdoor | laid (`built`, drawn by tools/tina_map.py; its anti-gravity sections flat), its venue (`tina_ring.py`) |
+| tina (Circuit Tina) | outdoor | laid (`built`, drawn by tools/tina_map.py; its anti-gravity sections curled as in the race, `features.json`), its venue (`tina_ring.py`) |
 | gala (Soirée de Gala) | indoor | building (`galapalace`) and its garden (`gala_gardens.py`) |
 | robot-factory (Usine de robots) | indoor | building (`factory`) |
 | soup-forest (Forêt Potage) | outdoor | laid (`built`), its kitchen (`soup_forest.py`) |
@@ -2006,7 +2029,8 @@ the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
 something is beyond its tolerances (the night skill runs it after each round).
 It also checks `features.json` (`circuit_features.py`: each trap or belt in its
-circuit's square, none in the water).
+circuit's square, none in the water; each anti-gravity section in its square, on dry
+flat ground, no prop on its road or wall).
 
 Today: 19 biomes, 42 642 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),

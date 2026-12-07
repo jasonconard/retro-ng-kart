@@ -33,7 +33,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, night_glow, square_cells, start_px,
                       stamp_circuits, track_px)
-from circuit_features import write_features
+from circuit_features import flatten_zones, write_features
 from city_park import dress_city_park
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
@@ -2804,6 +2804,12 @@ def export(data, out_dir, holes=()):
         (harbour_cols.start * CELL, harbour_rows.start * CELL,
          (harbour_cols.stop - 1) * CELL, (harbour_rows.stop - 1) * CELL),
         trails, HUB_PROP_SCALE, SEED + 2063)
+    # The ground under the circuits' anti-gravity sections flat (their walls are meshes
+    # of their own over it, hub-features.ts: no relief through them; Circuit Tina's
+    # square is flat already, nothing changes)
+    flattened = flatten_zones(fin["h"], CELL)
+    if flattened:
+        print("anti-gravity sections: %d ground points flattened" % flattened)
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     print("arches on their road: %s" % ", ".join(

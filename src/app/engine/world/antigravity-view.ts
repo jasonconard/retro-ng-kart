@@ -2,13 +2,14 @@ import {
   AdditiveBlending,
   BufferGeometry,
   CanvasTexture,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   PlaneGeometry,
   Quaternion,
-  Scene,
   Texture,
   Vector3,
 } from "three";
@@ -42,6 +43,20 @@ const GLOW_COLOR = "#4fb8ff";
 /** Its strength at least for a glow (the bank's share) */
 const GLOW_FROM = 0.15;
 
+/** Where a map point (map px) reads the surface's texture: u, v */
+export type SurfaceUv = (x: number, y: number) => [number, number];
+
+/**
+ * The surface's options (the island's: tools/hub/circuit_features.py lays a circuit's
+ * sections on it; the races give none)
+ */
+export interface SurfaceOptions {
+  /** Where a map point reads the texture (default: the map's own place on it) */
+  uv?: SurfaceUv;
+  /** The ground's height under a point of the centreline (world units; default 0) */
+  base?: (x: number, y: number) => number;
+}
+
 /**
  * The anti-gravity sections drawn: the road curled up (the circuit's map on it, as
  * the flat ground shows it), the wall's back (a lip and its outer face down to the
@@ -62,11 +77,12 @@ export class AntiGravityView {
   private readonly z = new Vector3(0, 0, 1);
 
   constructor(
-    private readonly scene: Scene,
+    private readonly scene: Object3D,
     readonly track: AntiGravity,
-    mapTexture: Texture,
+    mapTexture: Texture | null,
     mapWidth: number,
-    mapHeight: number
+    mapHeight: number,
+    options: SurfaceOptions = {}
   ) {
     this.surfaceMaterial = new MeshBasicMaterial({
       map: mapTexture,
@@ -87,7 +103,12 @@ export class AntiGravityView {
       side: DoubleSide,
     });
     for (const sample of track.samples()) {
-      const geometries = AntiGravityView.surface(sample, mapWidth, mapHeight);
+      const geometries = AntiGravityView.surface(
+        sample,
+        mapWidth,
+        mapHeight,
+        options
+      );
       this.add(geometries.surface, this.surfaceMaterial);
       this.add(geometries.back, this.backMaterial);
       this.add(geometries.neon, this.neonMaterial);
@@ -149,6 +170,23 @@ export class AntiGravityView {
     (mesh.material as MeshBasicMaterial).opacity = Math.min(1, strength * 1.2);
   }
 
+  /**
+   * The surface's texture (the island's decals' page: it may arrive after the meshes
+   * are built)
+   */
+  setMap(texture: Texture | null) {
+    if (this.surfaceMaterial.map !== texture) {
+      this.surfaceMaterial.map = texture;
+      this.surfaceMaterial.needsUpdate = true;
+    }
+  }
+
+  /** The surface and its back tinted by a light (the island's hour: unlit otherwise) */
+  setLight(light: Color) {
+    this.surfaceMaterial.color.copy(light);
+    this.backMaterial.color.copy(light);
+  }
+
   /** Every frame: the neon pulses */
   render(now: number) {
     const wave = 0.5 + 0.5 * Math.sin((now / NEON_PERIOD) * Math.PI * 2);
@@ -191,9 +229,13 @@ export class AntiGravityView {
       length: number;
     },
     mapWidth: number,
-    mapHeight: number
+    mapHeight: number,
+    options: SurfaceOptions = {}
   ): { surface: BufferGeometry; back: BufferGeometry; neon: BufferGeometry } {
     const { zone, xs, ys, wx, wy, arc, length } = sample;
+    const uvAt: SurfaceUv =
+      options.uv ?? ((x, y) => [x / mapWidth, 1 - y / mapHeight]);
+    const baseAt = options.base ?? (() => 0);
     const half = zone.half;
     const curb = zone.curb ?? 0;
     const side = zone.side;
@@ -217,6 +259,8 @@ export class AntiGravityView {
     const neon: number[] = [];
     const neonAt = [-half, half];
     for (let i = 0; i < n; i++) {
+      // (each row rigid on the ground's height under its centreline point)
+      const base = baseAt(xs[i], ys[i]);
       const rx = -wy[i] * side;
       const ry = wx[i] * side;
       const theta =
@@ -228,10 +272,10 @@ export class AntiGravityView {
         crossSection(u, half, zone.flat, theta, cross);
         const x = xs[i] + rx * cross.across;
         const y = ys[i] + ry * cross.across;
-        positions.push(x, -y, cross.z + LIFT * Math.cos(cross.phi));
+        positions.push(x, -y, base + cross.z + LIFT * Math.cos(cross.phi));
         const mx = xs[i] + rx * u;
         const my = ys[i] + ry * u;
-        uvs.push(mx / mapWidth, 1 - my / mapHeight);
+        uvs.push(...uvAt(mx, my));
       }
       // The wall's top (its curbs' outer edge), its lean
       const top = columns.at(-1);
@@ -242,6 +286,7 @@ export class AntiGravityView {
         cross.z,
         rx,
         ry,
+        base,
       ]);
       // The neon lines' two edges at each of their places across
       for (const at of neonAt) {
@@ -251,7 +296,7 @@ export class AntiGravityView {
           neon.push(
             xs[i] + rx * (cross.across + lean * NEON_LIFT),
             -(ys[i] + ry * (cross.across + lean * NEON_LIFT)),
-            cross.z + Math.cos(cross.phi) * NEON_LIFT + LIFT
+            base + cross.z + Math.cos(cross.phi) * NEON_LIFT + LIFT
           );
         }
       }
@@ -263,10 +308,20 @@ export class AntiGravityView {
     // The back: the lip out from the top, its outer face down to the ground
     const back: number[] = [];
     const colors: number[] = [];
-    for (const [x, y, z, rx, ry] of tops) {
+    for (const [x, y, z, rx, ry, base] of tops) {
       const ox = x + rx * LIP;
       const oy = y + ry * LIP;
-      back.push(x, -y, z + LIFT, ox, -oy, z + LIFT, ox, -oy, 0);
+      back.push(
+        x,
+        -y,
+        base + z + LIFT,
+        ox,
+        -oy,
+        base + z + LIFT,
+        ox,
+        -oy,
+        base
+      );
       colors.push(...BACK_COLOR, ...BACK_COLOR);
       colors.push(...BACK_COLOR.map((c) => c * BACK_SIDE_SHADE));
     }
