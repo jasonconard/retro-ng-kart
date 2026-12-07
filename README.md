@@ -101,6 +101,29 @@ Node.js 22.22+, 24.15+ ou 26+ (voir `.nvmrc`).
 - `npm test` : tests unitaires (Vitest).
 - `npm run lint` / `npm run lint:fix` : ESLint + Prettier (mêmes règles que pk-project : guillemets doubles, 80 colonnes, un attribut HTML par ligne, règles unicorn). Lancer `lint:fix` avant de commiter.
 
+## Commandes du jeu
+
+Clavier (ordinateur), boutons à l'écran (téléphone, tablette) ou manette (Bluetooth ou USB, mapping « standard » de la Gamepad API : Xbox, MFi, GameSir…). Les trois s'ajoutent : on peut passer de l'un à l'autre à tout moment.
+
+| Action | Clavier | Manette |
+| --- | --- | --- |
+| Accélérer | ↑ ou Z | RT ou A |
+| Freiner, reculer | ↓ ou S | LT ou B |
+| Tourner | ← → ou Q D | stick gauche ou croix |
+| Sauter, déraper | Espace | RB ou LB |
+| Utiliser l'objet | F | X |
+| Regarder derrière | R | Y |
+| Pause (course, île) | P (course), Échap (île) | Start / Menu |
+| Carte de l'île | M | Select / Vue |
+| Menus : choisir, valider, retour | flèches, Entrée, Échap | croix ou stick, A, B |
+| Menus : rubrique suivante / précédente | Tab / Maj+Tab | RB / LB |
+| Cylindrée (choix du circuit, coupes) | C | Y |
+
+Sur l'île, A près de l'entrée d'un circuit lance la course (comme Entrée). Dès qu'on joue à la manette, les boutons tactiles disparaissent (ils reviennent au premier toucher de l'écran) et les aides affichent les boutons de la manette. Les vibrations (chocs, objets, turbos) se coupent dans Paramètres → Commandes ou dans les paramètres du menu pause ; elles marchent là où le navigateur les permet (Chrome, Android), sinon rien ne se passe. Si A et B sont inversés sur ta manette, active « Inverser A et B » au même endroit.
+
+- **iPhone / iPad** : connecter la manette dans Réglages > Bluetooth ; Safari ou la PWA installée la voit après un premier appui sur un de ses boutons (pas de vibrations sur iOS).
+- **Android** : la manette (Bluetooth ou branchée en USB-C) est reconnue dans Chrome ou la PWA dès qu'on appuie sur un de ses boutons.
+
 ## Organisation du code
 
 - `src/app/engine/` : le moteur de course.

@@ -1,6 +1,7 @@
 <div
   class="hub"
   [class.touch]="isTouchScreen"
+  [class.pad]="padActive()"
   [class.buttons-left]="buttonsLeft()"
   [style.--touch-scale]="buttonScale()"
 >
@@ -71,8 +72,11 @@
     >
       <span class="pause-bars" aria-hidden="true"><i></i><i></i></span>
       <span class="pause-label"
-        >Pause{{ isTouchScreen ? "" : " (Échap)" }}</span
+        >Pause{{ isTouchScreen || padActive() ? "" : " (Échap)" }}</span
       >
+      @if (padActive()) {
+        <app-pad-button glyph="Start" />
+      }
     </button>
   </div>
 
@@ -114,14 +118,18 @@
         }
       </span>
       <b>{{ site.name }}</b>
-      @if (entrance() && !isTouchScreen) {
+      @if (entrance() && !showTouch()) {
         <button class="go" type="button" data-sfx="confirm" (click)="enter()">
-          Entrée : jouer
+          @if (padActive()) {
+            <app-pad-button glyph="A" /> jouer
+          } @else {
+            Entrée : jouer
+          }
         </button>
       }
     </div>
     <!-- A touch screen has no Enter key: a real button, over the right thumb's -->
-    @if (entrance() && isTouchScreen) {
+    @if (entrance() && showTouch()) {
       <button
         class="play"
         type="button"
@@ -148,7 +156,7 @@
     <div class="loading">{{ error }}</div>
   }
 
-  @if (isTouchScreen) {
+  @if (showTouch()) {
     <kart-stick></kart-stick>
     <div class="touch-buttons" [class.left]="buttonsLeft()">
       <button

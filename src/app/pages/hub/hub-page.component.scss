@@ -196,6 +196,9 @@
   }
 
   .go {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 5px 14px;
     border: 0;
     border-radius: 999px;

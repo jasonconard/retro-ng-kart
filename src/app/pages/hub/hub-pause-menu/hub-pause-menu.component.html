@@ -82,9 +82,9 @@
         </div>
 
         <div class="keys" aria-hidden="true">
-          <span class="key-hint"><kbd>↑ ↓</kbd>Choisir</span>
-          <span class="key-hint"><kbd>↵</kbd>Valider</span>
-          <span class="key-hint"><kbd>Échap</kbd>Reprendre</span>
+          <span class="key-hint"><app-key-cap key="↑ ↓" />Choisir</span>
+          <span class="key-hint"><app-key-cap key="↵" />Valider</span>
+          <span class="key-hint"><app-key-cap key="Échap" />Reprendre</span>
         </div>
       </div>
     }
@@ -115,8 +115,8 @@
           </button>
         </div>
         <div class="keys" aria-hidden="true">
-          <span class="key-hint"><kbd>↵</kbd>Valider</span>
-          <span class="key-hint"><kbd>Échap</kbd>Rester</span>
+          <span class="key-hint"><app-key-cap key="↵" />Valider</span>
+          <span class="key-hint"><app-key-cap key="Échap" />Rester</span>
         </div>
       </div>
     }
@@ -282,7 +282,8 @@
               @for (
                 group of [
                   { name: "Son", rows: settingRows.slice(0, 3) },
-                  { name: "Image", rows: settingRows.slice(3) },
+                  { name: "Image", rows: settingRows.slice(3, 8) },
+                  { name: "Manette", rows: settingRows.slice(8) },
                 ];
                 track group.name
               ) {
@@ -402,6 +403,10 @@
                   }
                 </div>
               }
+              <div class="settings-col">
+                <span class="group">Commandes manette</span>
+                <app-pad-help [compact]="true" />
+              </div>
             </div>
             <p class="hint">
               <app-icon name="info" />Les mêmes réglages que la page Paramètres
