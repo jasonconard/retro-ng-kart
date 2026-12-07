@@ -733,6 +733,47 @@ FOOTING_VARIANTS the pot's 24 x 24) and is a landmark (LANDMARK_TYPES). Today: t
 4 heaps, 34 carrots (8 wild), 22 broccoli trees, 24 toadstools; 42 plants removed. To
 see it: x 10 080, y 8 150 px, looking north-west (rotation 235): the pot ahead, the
 garden to the south-west.
+## Valhalla's hall of the fallen (`valhalla_hall.py`)
+
+Valhalla is an outdoor race not laid into the island; its site (11 756, 3 482, on the
+taiga's edge) is the corner where the road from Dédale Ninja ends and the road down to
+the Forêt Potage starts. `dress_valhalla` dresses it in the spirit of its map (grey
+slabs carved with glowing blue runes, spectral trees glowing pale blue, runestones for
+lamps; an original Norse legend, nothing taken from another game). The export calls it
+after the other dressed sites, the woods' variety and the countryside's landmarks,
+before the footings (its own random numbers, SEED + 2034): every other site, road,
+trail and prop stays where it was, only the plants under its pieces are removed. Its
+pieces are placed in the map's own axes, px from the site (COMPOUND, RING, YARD...):
+
+- The relief: terraces for the compound, the thing's ring and the ship's yard (the
+  ground eased toward their median) and a low butte under the hall (+14 px), each
+  eased into the slope, at most MAX_RELIEF per pad (tanh), never within ROAD_GAP of a
+  road nor TRAIL_GAP of a trail, the water or a circuit (no road point moves).
+- `longhall` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the great hall,
+  half 17 x 37 (bowed walls of tarred planks on a stone plinth carried down to
+  FOOTING_Z, raking posts, round shields under the eaves, a saddle-backed shingle roof
+  with its smoke vent, crossed bargeboards ending in gilded dragon heads, its front
+  doors open on the fire and slits under the eaves glowing at night), on its butte up
+  the slope north of the site, its front toward it; 2 the longship drawn up on three
+  rollers, half 10 x 34 (clinker hull, dragon prow with glowing eyes, curled stern,
+  striped sail, shields along the gunwales, props), beached in the angle between the
+  roads (no water near), its prow down the slope.
+- `nordprop` (variants, one shown each): 1 runestones (their serpent band and runes
+  glowing blue: RUNE_GLOW, the circuit's lamp colour), 2 iron braziers (coals and
+  flames glowing), 4 shield racks, 8 palisade sections (sharpened stakes, 24 units
+  along x, SECTION px), 16 the palisade's gate (two carved posts 22 apart, the kart
+  drives between them under the lintel: solid `[1.8, 1.8, 11]`), 32 spectral trees
+  (pale, their twigs' tips glowing). The palisade rings the compound, its gate facing
+  the site; braziers at the gate, the hall's doors and the corners; shield racks along
+  the hall; an avenue of runestones from the site to the gate; the thing's ring of 9
+  runestones round a brazier east of the road south; braziers, a rack and a runestone
+  by the ship; spectral trees round the compound, the ring and the ship.
+- The footings: `longhall` in FOOTING_VARIANTS, the hall in PLINTHS.
+
+Today: the hall at (11 826, 3 032), the gate at (11 826, 3 217), the ring at
+(12 056, 3 592), the longship at (11 416, 3 752); relief -30..+45 px; 36 plants removed;
+2 `longhall`, 77 `nordprop` (16 runestones, 9 braziers, 5 racks, 32 palisade sections,
+1 gate, 14 spectral trees). Every change lies within 800 px of the site.
 
 ## The indoor races' buildings (`race_buildings.py`)
 

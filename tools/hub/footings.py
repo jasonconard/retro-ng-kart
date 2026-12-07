@@ -70,12 +70,15 @@ FOOTING_VARIANTS = {
     "monolith": {1: (6.5, 3)},
     # (Forêt Potage's great soup pot on its hearth)
     "soupprop": {1: (24, 24)},
+    # (Valhalla's great hall, its longship on its rollers)
+    "longhall": {1: (17, 37), 2: (10, 34)},
 }
 #: Model units: the types whose base the engine carries down under the ground
 #: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)
 PLINTH = 35
 PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
-           "crucible", "lighthouse", "fishhut", "chalet", "hoodoo", ("dojohall", 16)}
+           "crucible", "lighthouse", "fishhut", "chalet", "hoodoo", ("dojohall", 16),
+           ("longhall", 1)}
 #: Not standing on the ground (a gate's lintel on its two pillars)
 AIRBORNE = {"ruinlintel"}
 #: The points sampled across a footprint, along each side

@@ -42,6 +42,7 @@ from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from ninja_village import dress_ninja_village
 from soup_forest import dress_soup_forest
+from valhalla_hall import dress_valhalla
 from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
@@ -856,14 +857,19 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "watermill", "castle",
               # (Forêt Potage's great soup pot, giant carrots, broccoli trees and heaps
               # of chopped vegetables: variants, soup_forest.py)
-              "soupprop"]
+              "soupprop",
+              # (Valhalla's great hall and its beached longship; its runestones,
+              # braziers, shield racks, palisade and its gate, spectral trees: variants,
+              # valhalla_hall.py)
+              "longhall", "nordprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
-                  "forge", "impossible", "castle", "soupprop"]
+                  "forge", "impossible", "castle", "soupprop",
+                  "longhall"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2000,6 +2006,13 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "soup-forest"),
         trails, HUB_PROP_SCALE, SEED + 2035)
+    # Valhalla's hall of the fallen at its site (after the other dressed sites, the
+    # woods and the countryside's landmarks: every other site, road, trail and prop
+    # stays where it was; the plants under its pieces removed)
+    props = dress_valhalla(
+        fin, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "valhalla"),
+        trails, footprint_cells, HUB_PROP_SCALE, SEED + 2034)
     # The big solid props' footings: the ground levelled under those on a slope (last:
     # every prop, road and trail stays where it was)
     lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,

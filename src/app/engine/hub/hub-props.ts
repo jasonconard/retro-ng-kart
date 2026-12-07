@@ -1702,6 +1702,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** The great soup pot, a giant carrot, a giant broccoli tree or a heap of chopped
    * vegetables: PARTS, its variants (soupPropParts) */
   soupprop: () => undefined,
+  // ---- Valhalla's hall of the fallen (valhalla_hall.py) ----
+  /** Its great hall or its beached longship: PARTS, its variants (longhallParts) */
+  longhall: () => undefined,
+  /** A runestone, a brazier, a shield rack, a palisade's section, its gate or a
+   * spectral tree: PARTS, its variants (nordPropParts) */
+  nordprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -6814,6 +6820,736 @@ function vegetableHeap(b: LowPolyBuilder) {
   }
 }
 
+const NORD_WOOD = "#5c4030";
+const NORD_WOOD_DARK = "#3f2b20";
+const NORD_WOOD_LIGHT = "#8a643f";
+const NORD_ROOF = "#4d4242";
+const NORD_ROOF_DARK = "#3a3132";
+const NORD_STONE = "#7f8791";
+const NORD_STONE_DARK = "#626973";
+const NORD_GOLD = "#d9a441";
+const NORD_IRON = "#3c3f46";
+const RUNE_GLOW = "#8ad0ff";
+const HALL_FIRE = "#ffb04a";
+const BRAZIER_FLAME = "#ff8a2a";
+const BRAZIER_CORE = "#ffd860";
+const SAIL_RED = "#b03a30";
+const GHOST_BARK = "#9fb2c2";
+const GHOST_BARK_DARK = "#7f93a4";
+const GHOST_GLOW = "#bfe6ff";
+const NORD_SHIELDS = ["#b8352c", "#2f5c9c", "#e6dcc4", "#d6a637", "#3f7a4a"];
+
+/**
+ * A flat disc at c, its face turned along (nx, ny) (a unit vector in the ground's
+ * plane): `sides` triangles round its centre
+ */
+function disc(
+  b: LowPolyBuilder,
+  c: Vec,
+  nx: number,
+  ny: number,
+  r: number,
+  sides: number,
+  color: string
+) {
+  const ring: Vec[] = Array.from({ length: sides + 1 }, (_, i) => {
+    const a = (i / sides) * Math.PI * 2;
+    return [
+      c[0] - ny * Math.cos(a) * r,
+      c[1] + nx * Math.cos(a) * r,
+      c[2] + Math.sin(a) * r,
+    ];
+  });
+  for (let i = 0; i < sides; i++) {
+    b.tri(c, ring[i], ring[i + 1], color, true);
+  }
+}
+
+/**
+ * A round shield at c facing along (nx, ny): its painted face, its wooden back and
+ * rim, its iron boss
+ */
+function roundShield(
+  b: LowPolyBuilder,
+  c: Vec,
+  nx: number,
+  ny: number,
+  r: number,
+  color: string
+) {
+  const t = 0.3;
+  const front: Vec = [c[0] + nx * t, c[1] + ny * t, c[2]];
+  const back: Vec = [c[0] - nx * t, c[1] - ny * t, c[2]];
+  b.prism(back, front, r, r, 10, NORD_WOOD_DARK, color);
+  disc(b, back, -nx, -ny, r, 10, NORD_WOOD);
+  b.blob(
+    [front[0] + nx * 0.25, front[1] + ny * 0.25, c[2]],
+    r * 0.26,
+    r * 0.26,
+    NORD_IRON,
+    0.1
+  );
+}
+
+/** A flame: a bright four-sided spike from its base (x, y, z), r wide, h high */
+function flame(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  color: string
+) {
+  const base: Vec[] = [0, 1, 2, 3].map((k) => {
+    const a = (k / 4) * Math.PI * 2 + 0.4;
+    return [x + Math.cos(a) * r, y + Math.sin(a) * r, z];
+  });
+  const tip: Vec = [x + r * 0.15, y - r * 0.1, z + h];
+  for (let k = 0; k < 4; k++) {
+    b.tri(base[k], base[(k + 1) % 4], tip, color, true, true);
+  }
+}
+
+/**
+ * A slab standing in the plane y = 0, from its outline in (x, z) (convex, in turn),
+ * between y0 and y1: its two faces and its edges
+ */
+function slab(
+  b: LowPolyBuilder,
+  outline: [number, number][],
+  y0: number,
+  y1: number,
+  color: string,
+  edge: string
+) {
+  for (let i = 1; i + 1 < outline.length; i++) {
+    for (const y of [y0, y1]) {
+      b.tri(
+        [outline[0][0], y, outline[0][1]],
+        [outline[i][0], y, outline[i][1]],
+        [outline[i + 1][0], y, outline[i + 1][1]],
+        color,
+        true
+      );
+    }
+  }
+  for (const [i, [x0, z0]] of outline.entries()) {
+    const [x1, z1] = outline[(i + 1) % outline.length];
+    quad(b, [x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], edge);
+  }
+}
+
+/** A glowing stroke on a face y = constant, from (x0, z0) to (x1, z1), w wide */
+function runeStroke(
+  b: LowPolyBuilder,
+  y: number,
+  from: [number, number],
+  to: [number, number],
+  w = 0.36
+) {
+  const [x0, z0] = from;
+  const [x1, z1] = to;
+  const length = Math.hypot(x1 - x0, z1 - z0) || 1;
+  const nx = (-(z1 - z0) / length) * (w / 2);
+  const nz = ((x1 - x0) / length) * (w / 2);
+  quad(
+    b,
+    [x0 + nx, y, z0 + nz],
+    [x1 + nx, y, z1 + nz],
+    [x1 - nx, y, z1 - nz],
+    [x0 - nx, y, z0 - nz],
+    RUNE_GLOW,
+    true,
+    true
+  );
+}
+
+/**
+ * The hall's numbers (model units): its walls' half width at their middle and at the
+ * gables (bowed), its half length, the walls' foot and top, the eaves' overhang and
+ * height, the ridge's height at its middle and at its ends (a saddle)
+ */
+const LONGHALL = {
+  mid: 14,
+  end: 12,
+  half: 34,
+  foot: 1.2,
+  top: 12.6,
+  overhang: 2.6,
+  eave: 12,
+  ridge: 31,
+  ridgeEnd: 34.5,
+};
+
+/** The hall's walls' half width at y (bowed: widest at its middle) */
+function hallHalf(y: number): number {
+  const t = y / LONGHALL.half;
+  return LONGHALL.mid - (LONGHALL.mid - LONGHALL.end) * t * t;
+}
+
+/** The hall's ridge's height at y (lowest at its middle, its ends raised) */
+function hallRidge(y: number): number {
+  const t = y / LONGHALL.half;
+  return LONGHALL.ridge + (LONGHALL.ridgeEnd - LONGHALL.ridge) * t * t;
+}
+
+/** The hall's roof's height over (x, y) */
+function hallRoof(x: number, y: number): number {
+  const reach = hallHalf(y) + LONGHALL.overhang;
+  return (
+    LONGHALL.eave + (hallRidge(y) - LONGHALL.eave) * (1 - Math.abs(x) / reach)
+  );
+}
+
+/**
+ * Valhalla's great hall (valhalla_hall.py), its front (+y) toward the site: bowed
+ * walls of dark tarred planks on a stone plinth (carried down under the ground),
+ * raking posts along them, round shields hung under the eaves, a long roof of dark
+ * shingles whose ridge sags between its raised ends, crossed carved bargeboards at
+ * both gables ending in gilded dragon heads; its front doors open on the fire inside
+ * (glowing at night), a few glowing slits under the eaves. Within half 17 x 37
+ * (island.ts SOLID_VARIANTS)
+ */
+function greatHall(b: LowPolyBuilder) {
+  const { half, foot, top, overhang, eave, ridgeEnd } = LONGHALL;
+  b.box([0, 0, FOOTING_Z], 30, 71, foot - FOOTING_Z, 0, NORD_STONE);
+  b.box([0, 0, foot - 0.4], 29.2, 70, 0.4, 0, NORD_STONE_DARK);
+  // The bowed walls: planks in strips, a dark sill
+  const n = 12;
+  for (let k = 0; k < n; k++) {
+    const y0 = -half + (2 * half * k) / n;
+    const y1 = -half + (2 * half * (k + 1)) / n;
+    const color = k % 2 ? NORD_WOOD : NORD_WOOD_DARK;
+    for (const s of [-1, 1]) {
+      const x0 = s * hallHalf(y0);
+      const x1 = s * hallHalf(y1);
+      quad(
+        b,
+        [x0, y0, foot],
+        [x1, y1, foot],
+        [x1, y1, top],
+        [x0, y0, top],
+        color
+      );
+      quad(
+        b,
+        [x0 * 1.01, y0, foot],
+        [x1 * 1.01, y1, foot],
+        [x1 * 1.01, y1, foot + 1.4],
+        [x0 * 1.01, y0, foot + 1.4],
+        NORD_STONE_DARK
+      );
+    }
+  }
+  // (the gables: their walls up to the roof, boards on them)
+  for (const s of [-1, 1]) {
+    const y = s * half;
+    const w = hallHalf(y);
+    const outline: Vec[] = [
+      [-w, y, foot],
+      [w, y, foot],
+      [w, y, hallRoof(w, y)],
+      [0, y, hallRidge(y) - 0.3],
+      [-w, y, hallRoof(w, y)],
+    ];
+    for (let i = 1; i + 1 < outline.length; i++) {
+      b.tri(outline[0], outline[i], outline[i + 1], NORD_WOOD, true);
+    }
+    for (const x of [-8, -4.5, 4.5, 8]) {
+      const zt = hallRoof(x, y) - 0.4;
+      const yy = y + s * 0.2;
+      quad(
+        b,
+        [x - 0.4, yy, foot],
+        [x + 0.4, yy, foot],
+        [x + 0.4, yy, zt],
+        [x - 0.4, yy, zt],
+        NORD_WOOD_DARK
+      );
+    }
+  }
+  // The roof: its two sides in three courses each, past the gables
+  const m = 14;
+  for (let k = 0; k < m; k++) {
+    const y0 = -half - 1.5 + ((2 * half + 3) * k) / m;
+    const y1 = -half - 1.5 + ((2 * half + 3) * (k + 1)) / m;
+    for (const s of [-1, 1]) {
+      const p = (y: number, t: number): Vec => {
+        const reach = hallHalf(y) + overhang;
+        return [s * reach * (1 - t), y, eave + (hallRidge(y) - eave) * t];
+      };
+      for (let c = 0; c < 3; c++) {
+        quad(
+          b,
+          p(y0, c / 3),
+          p(y1, c / 3),
+          p(y1, (c + 1) / 3),
+          p(y0, (c + 1) / 3),
+          (c + k) % 2 ? NORD_ROOF : NORD_ROOF_DARK,
+          false,
+          true
+        );
+      }
+    }
+    // (the ridge's cap)
+    b.prism(
+      [0, y0, hallRidge(y0) + 0.2],
+      [0, y1, hallRidge(y1) + 0.2],
+      0.7,
+      0.7,
+      4,
+      NORD_WOOD_DARK
+    );
+  }
+  // (the smoke vent on the ridge's middle)
+  b.box([0, 0, hallRidge(0) - 0.5], 3, 5, 2.4, 0, NORD_WOOD_DARK);
+  b.box([0, 0, hallRidge(0) + 1.9], 4, 6, 0.6, 0, NORD_ROOF_DARK);
+  // The raking posts along the walls, up to the eaves
+  for (const y of [-26, -13, 0, 13, 26]) {
+    for (const s of [-1, 1]) {
+      const w = hallHalf(y);
+      b.prism(
+        [s * (w + 2.5), y, -0.5],
+        [s * (w + 0.4), y, eave - 0.6],
+        0.5,
+        0.45,
+        5,
+        NORD_WOOD_LIGHT
+      );
+    }
+  }
+  // The shields under the eaves, both walls
+  let paint = 0;
+  for (let y = -29; y <= 29; y += 6.5) {
+    for (const s of [-1, 1]) {
+      roundShield(
+        b,
+        [s * (hallHalf(y) + 0.35), y, 8],
+        s,
+        0,
+        2.2,
+        NORD_SHIELDS[paint++ % NORD_SHIELDS.length]
+      );
+    }
+  }
+  // The glowing slits under the eaves (the fire inside)
+  for (const y of [-20, -6.5, 6.5, 20]) {
+    for (const s of [-1, 1]) {
+      const x = s * (hallHalf(y) + 0.3);
+      quad(
+        b,
+        [x, y - 1.2, 9.8],
+        [x, y + 1.2, 9.8],
+        [x, y + 1.2, 11],
+        [x, y - 1.2, 11],
+        HALL_FIRE,
+        true
+      );
+    }
+  }
+  // The doors: the front's wide open on the fire, its carved posts and lintel, gilded
+  // knots over it; the back's closed
+  const front = half + 0.25;
+  quad(
+    b,
+    [-3.2, front, foot],
+    [3.2, front, foot],
+    [3.2, front, foot + 9],
+    [-3.2, front, foot + 9],
+    HALL_FIRE,
+    true
+  );
+  for (const x of [-3.9, 3.9]) {
+    b.box([x, front + 0.2, foot - 0.2], 1.4, 1.2, 10.4, 0, NORD_WOOD_LIGHT);
+    b.blob([x, front + 0.7, foot + 10.4], 0.9, 0.9, NORD_GOLD, 0.15);
+  }
+  b.box([0, front + 0.2, foot + 9], 9.2, 1.2, 1.4, 0, NORD_WOOD_LIGHT);
+  for (const x of [-2.2, 0, 2.2]) {
+    b.blob([x, front + 0.8, foot + 11.6], 0.8, 0.8, NORD_GOLD, 0.2);
+  }
+  panel(
+    b,
+    0,
+    half,
+    "back",
+    0,
+    4.4,
+    foot,
+    foot + 7.5,
+    NORD_WOOD_DARK,
+    false,
+    0.3
+  );
+  // The crossed bargeboards at both gables, their dragon heads
+  for (const s of [-1, 1]) {
+    const y = s * (half + 1.7);
+    const reach = hallHalf(s * half) + overhang;
+    const apex = ridgeEnd + 0.4;
+    const slope = (apex - eave) / reach;
+    for (const side of [-1, 1]) {
+      const start: Vec = [side * reach, y, eave - 0.3];
+      const tip: Vec = [-side * 4.2, y, apex + 4.2 * slope];
+      b.prism(start, tip, 0.55, 0.45, 4, NORD_WOOD_LIGHT);
+      const curl: Vec = [-side * 5.6, y, apex + 4.2 * slope + 2.4];
+      b.prism(tip, curl, 0.5, 0.35, 4, NORD_WOOD_LIGHT);
+      b.blob(curl, 0.9, 0.7, NORD_GOLD, 0.2);
+    }
+  }
+}
+
+/**
+ * Valhalla's longship drawn up on its rollers (valhalla_hall.py), along y, its dragon
+ * prow toward +y: a clinker hull in strakes, its sheer rising to the stem and the
+ * curled stern, a deck, the mast and its striped sail, a row of shields along each
+ * gunwale, props holding it upright. Within half 10 x 34 (island.ts SOLID_VARIANTS)
+ */
+function longship(b: LowPolyBuilder) {
+  const half = 30;
+  const beam = (y: number) =>
+    Math.max(0.4, 7 * Math.pow(Math.max(0, 1 - (y / half) ** 2), 0.7));
+  const sheer = (y: number) => 7.5 + 4 * (y / half) ** 4;
+  const keel = (y: number) => 1.4 + 1.4 * (y / half) ** 2;
+  const deckAt = (y: number) => keel(y) + (sheer(y) - keel(y)) * 0.55;
+  // (keel, bilge, wale, gunwale: across, up the side)
+  const across = [0, 0.78, 0.95, 1];
+  const up = [0, 0.3, 0.65, 1];
+  const strakes = [NORD_WOOD_DARK, NORD_WOOD, NORD_WOOD_DARK];
+  const n = 16;
+  for (let k = 0; k < n; k++) {
+    const y0 = -half + (2 * half * k) / n;
+    const y1 = -half + (2 * half * (k + 1)) / n;
+    for (const s of [-1, 1]) {
+      const at = (y: number, t: number): Vec => [
+        s * beam(y) * across[t],
+        y,
+        keel(y) + (sheer(y) - keel(y)) * up[t],
+      ];
+      for (let t = 0; t < 3; t++) {
+        quad(b, at(y0, t), at(y1, t), at(y1, t + 1), at(y0, t + 1), strakes[t]);
+      }
+      // (the gunwale's rail)
+      b.prism(
+        [s * beam(y0), y0, sheer(y0)],
+        [s * beam(y1), y1, sheer(y1)],
+        0.3,
+        0.3,
+        4,
+        NORD_WOOD_LIGHT
+      );
+    }
+    // (the deck)
+    const w0 = beam(y0) * 0.9;
+    const w1 = beam(y1) * 0.9;
+    quad(
+      b,
+      [-w0, y0, deckAt(y0)],
+      [w0, y0, deckAt(y0)],
+      [w1, y1, deckAt(y1)],
+      [-w1, y1, deckAt(y1)],
+      NORD_WOOD_LIGHT
+    );
+  }
+  // The stem and its dragon head (+y), its eyes glowing; the curled stern (-y)
+  const end = sheer(half);
+  const prow: Vec[] = [
+    [0, half, end],
+    [0, half + 1.6, end + 4],
+    [0, half + 1.4, end + 7.5],
+  ];
+  b.prism(prow[0], prow[1], 0.9, 0.8, 5, NORD_WOOD_DARK);
+  b.prism(prow[1], prow[2], 0.8, 0.8, 5, NORD_WOOD_DARK);
+  b.prism(prow[2], [0, half + 3.6, end + 8.6], 1.1, 0.45, 5, NORD_WOOD_DARK);
+  b.blob([0, half + 1.3, end + 8.4], 1, 1, NORD_GOLD, 0.2);
+  for (const x of [-0.55, 0.55]) {
+    b.blob([x, half + 2.4, end + 8.9], 0.3, 0.3, RUNE_GLOW, 0, true);
+  }
+  const stern: Vec[] = [
+    [0, -half, end],
+    [0, -half - 1.6, end + 3.6],
+    [0, -half - 0.8, end + 6.2],
+    [0, -half + 0.8, end + 6],
+  ];
+  for (let k = 0; k + 1 < stern.length; k++) {
+    b.prism(
+      stern[k],
+      stern[k + 1],
+      0.8 - k * 0.15,
+      0.65 - k * 0.15,
+      5,
+      NORD_WOOD_DARK
+    );
+  }
+  // The mast, its yard and the striped sail, filled a little toward the prow
+  b.prism([0, 2, deckAt(2)], [0, 2, 30], 0.6, 0.4, 6, NORD_WOOD_DARK);
+  b.prism([-9, 2, 27], [9, 2, 27], 0.35, 0.35, 5, NORD_WOOD_DARK);
+  const fill = (x: number) => 2.2 * (1 - (x / 9) ** 2);
+  const stripes = 6;
+  for (let k = 0; k < stripes; k++) {
+    const x0 = -8.5 + (17 * k) / stripes;
+    const x1 = -8.5 + (17 * (k + 1)) / stripes;
+    const color = k % 2 ? TRIM : SAIL_RED;
+    quad(
+      b,
+      [x0, 2.3, 26.8],
+      [x1, 2.3, 26.8],
+      [x1, 2.3 + fill(x1), 20],
+      [x0, 2.3 + fill(x0), 20],
+      color,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, 2.3 + fill(x0), 20],
+      [x1, 2.3 + fill(x1), 20],
+      [x1, 2.3 + fill(x1) * 0.4, 13],
+      [x0, 2.3 + fill(x0) * 0.4, 13],
+      color,
+      false,
+      true
+    );
+  }
+  // The shields along both gunwales
+  let paint = 0;
+  for (let y = -20; y <= 20; y += 5) {
+    for (const s of [-1, 1]) {
+      roundShield(
+        b,
+        [s * (beam(y) + 0.3), y, sheer(y) - 1.4],
+        s,
+        0,
+        1.6,
+        NORD_SHIELDS[paint++ % NORD_SHIELDS.length]
+      );
+    }
+  }
+  // The rollers under its keel, the props holding it upright
+  for (const y of [-17, 0, 17]) {
+    b.prism([-8, y, 0.7], [8, y, 0.7], 0.7, 0.7, 6, WOOD_DARK);
+  }
+  for (const y of [-10, 10]) {
+    for (const s of [-1, 1]) {
+      b.prism(
+        [s * 9.6, y, -0.5],
+        [s * beam(y) * 0.85, y, 4.6],
+        0.35,
+        0.35,
+        4,
+        NORD_WOOD_LIGHT
+      );
+    }
+  }
+}
+
+/**
+ * Valhalla's hall and its longship (valhalla_hall.py), one per variant (the prop's
+ * 6th number, a bit each): the great hall (1, see greatHall), the longship drawn up on
+ * its rollers (2, see longship)
+ */
+function longhallParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => greatHall(b));
+  part(2, 1, 0, () => longship(b));
+}
+
+/**
+ * Valhalla's small pieces (valhalla_hall.py), one per variant (the prop's 6th number,
+ * a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: a runestone, grey, its front (+y) carved with a serpent's band and runes glowing
+ *   blue (the circuit's own), a few on its back;
+ * - 2: an iron brazier on its three legs, its coals and flames glowing;
+ * - 4: a shield rack: two posts and a rail, three round shields hung on it, a spear;
+ * - 8: a palisade's section along x, 24 long: sharpened stakes, two rails behind;
+ * - 16: the palisade's gate: two carved posts 22 apart ending in dragon heads, the
+ *   lintel and its shield, runes glowing on the posts (the kart drives between them);
+ * - 32: a spectral tree, pale, bare, its twigs' tips glowing
+ */
+function nordPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => runestone(b));
+  part(2, 1, 0, () => {
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + 0.3;
+      b.prism(
+        [Math.cos(a) * 2.1, Math.sin(a) * 2.1, -0.5],
+        [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 5.2],
+        0.25,
+        0.22,
+        4,
+        NORD_IRON
+      );
+    }
+    drum(b, 0, 0, 4.8, 6.6, 1, 2.3, 8, NORD_IRON);
+    drum(b, 0, 0, 6.3, 6.6, 2.1, 2.1, 8, EMBER, EMBER, true);
+    flame(b, 0, 0, 6.5, 1.4, 4.6, BRAZIER_FLAME);
+    flame(b, 0.2, 0.1, 6.5, 0.8, 3.2, BRAZIER_CORE);
+    flame(b, -1, 0.6, 6.5, 0.6, 2.4, BRAZIER_FLAME);
+    flame(b, 0.9, -0.7, 6.5, 0.55, 2, BRAZIER_CORE);
+  });
+  part(4, 1, 0, () => {
+    for (const x of [-6, 6]) {
+      b.prism([x, 0, -1], [x, 0, 8], 0.45, 0.4, 5, NORD_WOOD_DARK);
+    }
+    b.prism([-6.4, 0.4, 7], [6.4, 0.4, 7], 0.35, 0.35, 4, NORD_WOOD);
+    for (const [k, x] of [-4, 0, 4].entries()) {
+      roundShield(
+        b,
+        [x, 0.9, 4.6],
+        0,
+        1,
+        2.2,
+        NORD_SHIELDS[(k * 2 + 1) % NORD_SHIELDS.length]
+      );
+    }
+    b.prism([5.2, -0.9, 0], [6.5, 0.5, 11], 0.18, 0.18, 4, WOOD_DARK);
+    b.prism([6.5, 0.5, 11], [6.62, 0.63, 12.6], 0.35, 0.02, 4, NORD_IRON);
+  });
+  part(8, 1, 0, () => {
+    for (let k = 0; k < 7; k++) {
+      const x = -10.3 + k * 3.43;
+      const h = 10 + (k % 3) * 0.9 - (k === 4 ? 0.7 : 0);
+      const color = k % 2 ? NORD_WOOD : NORD_WOOD_DARK;
+      b.prism([x, 0, -6], [x, 0, h], 1.7, 1.6, 6, color);
+      b.prism([x, 0, h], [x, 0, h + 2.2], 1.6, 0.05, 6, NORD_WOOD_LIGHT);
+    }
+    for (const z of [3, 7.5]) {
+      b.prism([-11.5, -1.4, z], [11.5, -1.4, z], 0.4, 0.4, 4, NORD_WOOD_DARK);
+    }
+  });
+  part(16, 1, 0, () => palisadeGate(b));
+  part(32, 1, 0, () => ghostTree(b));
+}
+
+/** A runestone (see nordPropParts, its variant 1) */
+function runestone(b: LowPolyBuilder) {
+  const outline: [number, number][] = [
+    [-2.5, -2],
+    [2.5, -2],
+    [2.8, 6.5],
+    [2.1, 10.2],
+    [0.6, 11.8],
+    [-1.5, 11.2],
+    [-2.6, 7.8],
+  ];
+  slab(b, outline, -0.9, 0.9, NORD_STONE, NORD_STONE_DARK);
+  // (the serpent's band round the front, inside its edge; the runes in it)
+  const band: [number, number][] = [
+    [-1.7, 0.4],
+    [-1.9, 7.4],
+    [-1.1, 10],
+    [0.5, 10.9],
+    [1.6, 9.6],
+    [2, 6.2],
+    [1.7, 0.4],
+  ];
+  for (let k = 0; k + 1 < band.length; k++) {
+    runeStroke(b, 0.93, band[k], band[k + 1]);
+  }
+  const front: [number, number][][] = [
+    [
+      [-0.8, 2],
+      [-0.8, 5],
+    ],
+    [
+      [-0.8, 4],
+      [0, 3.2],
+    ],
+    [
+      [0.6, 1.8],
+      [0.6, 4.8],
+    ],
+    [
+      [0.6, 4.8],
+      [1.2, 4],
+    ],
+    [
+      [-0.6, 6],
+      [0.8, 7.6],
+    ],
+    [
+      [0.8, 6],
+      [-0.6, 7.6],
+    ],
+  ];
+  for (const [from, to] of front) {
+    runeStroke(b, 0.93, from, to, 0.3);
+  }
+  const back: [number, number][][] = [
+    [
+      [-0.6, 3],
+      [-0.6, 7],
+    ],
+    [
+      [0.7, 3],
+      [0.7, 7],
+    ],
+    [
+      [-0.6, 5],
+      [0.7, 6],
+    ],
+  ];
+  for (const [from, to] of back) {
+    runeStroke(b, -0.93, from, to, 0.3);
+  }
+  b.blob([1.2, 0.5, 0.2], 1.1, 0.7, MOSS, 0.3);
+}
+
+/** The palisade's gate (see nordPropParts, its variant 16) */
+function palisadeGate(b: LowPolyBuilder) {
+  for (const s of [-1, 1]) {
+    const x = s * 11;
+    b.prism([x, 0, -4], [x, 0, 21], 1.8, 1.6, 8, NORD_WOOD_DARK);
+    // (the post's head curling out, a gilded dragon's head)
+    b.prism([x, 0, 21], [x + s * 1.6, 0, 24], 1.2, 0.8, 6, NORD_WOOD_DARK);
+    b.prism(
+      [x + s * 1.6, 0, 24],
+      [x + s * 2.4, 0.6, 24.6],
+      0.8,
+      0.4,
+      5,
+      NORD_WOOD_DARK
+    );
+    b.blob([x + s * 1.9, 0.2, 24.5], 0.9, 0.8, NORD_GOLD, 0.2);
+    // (its runes down the front)
+    for (let z = 5; z < 16; z += 3.2) {
+      runeStroke(b, 1.72, [x - 0.4, z], [x + 0.4, z + 1.2], 0.28);
+      runeStroke(b, 1.72, [x - 0.4, z + 1.2], [x + 0.4, z], 0.28);
+    }
+  }
+  b.box([0, 0, 18], 25, 2.2, 2, 0, NORD_WOOD);
+  b.box([0, 0, 20], 26, 2.6, 0.6, 0, NORD_WOOD_DARK);
+  roundShield(b, [0, 1.4, 19], 0, 1, 2.6, NORD_SHIELDS[0]);
+}
+
+/** A spectral tree (see nordPropParts, its variant 32) */
+function ghostTree(b: LowPolyBuilder) {
+  b.prism([0, 0, -1], [0.3, 0.2, 13], 1.7, 0.95, 6, GHOST_BARK);
+  b.prism([0.3, 0.2, 13], [-0.6, 0.8, 22], 0.95, 0.35, 5, GHOST_BARK);
+  const twigs: [Vec, Vec, number][] = [
+    [[0.2, 0.1, 9], [5.5, -1.5, 16], 0.5],
+    [[5.5, -1.5, 16], [8.2, -0.5, 20.5], 0.28],
+    [[0.3, 0.2, 12], [-5.8, 2, 17.5], 0.5],
+    [[-5.8, 2, 17.5], [-7.6, 0.6, 22.6], 0.26],
+    [[-0.3, 0.5, 17], [3.4, 3.6, 24.5], 0.35],
+    [[-0.5, 0.7, 19], [-3.6, -3, 25], 0.3],
+    [[0.25, 0.15, 6], [-3.4, -3.2, 10.5], 0.38],
+  ];
+  for (const [from, to, r] of twigs) {
+    b.prism(from, to, r, r * 0.4, 4, GHOST_BARK_DARK);
+  }
+  const tips: Vec[] = [
+    [8.2, -0.5, 20.5],
+    [-7.6, 0.6, 22.6],
+    [3.4, 3.6, 24.5],
+    [-3.6, -3, 25],
+    [-0.6, 0.8, 22],
+    [-3.4, -3.2, 10.5],
+  ];
+  for (const tip of tips) {
+    b.blob(tip, 0.6, 0.6, GHOST_GLOW, 0.2, true);
+  }
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -6839,6 +7575,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   woodland: woodlandParts,
   castle: castleParts,
   soupprop: soupPropParts,
+  longhall: longhallParts,
+  nordprop: nordPropParts,
 };
 
 /**
