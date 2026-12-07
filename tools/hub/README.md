@@ -651,10 +651,20 @@ site is dressed and before the footings (no random numbers):
 - never touched: the roads and ROAD_KEEP cells round their centrelines (their
   shoulders), the trails (TRAIL_KEEP px), the water, lava, bridges and sea and
   BANK_KEEP cells round them, the circuits and CIRCUIT_KEEP cells round their squares,
-  the dressed sites (DRESSED_SITES, SITE_KEEP px: their terraces and plateaus are
-  wanted), the big solid props' footprints and PROP_KEEP px round them, PROP_RING
-  cells round every other prop but those following the ground (LOOSE: plants, stones,
-  wildlife), and the cliffs (steeper than CLIFF, 48 px per cell) and a cell round them.
+  the dressed sites kept (SITE_KEEP px: their terraces and plateaus are wanted), the
+  big solid props' footprints and PROP_KEEP px round them, PROP_RING cells round every
+  other prop but those following the ground (LOOSE: plants, stones, wildlife), and the
+  cliffs (steeper than CLIFF, 48 px per cell) and a cell round them.
+
+The dressed sites are not listed by hand: the export takes each dressed site's position
+through `site_dressed(fin, id)` (island1_map.py), which records it in
+`fin["dressed_sites"]` (`soft_steps.dressed_site`; a site dressed twice fails), so a
+new dressing module is kept by default. Those with no relief of their own say so
+(`kept=False`: Toit Néon, Station orbitale, Visite Urbaine, rounded like the rest);
+the alien ship's crater is recorded where it is laid (`place_crash`). The rounding
+fails if it moved a point within SITE_KEEP of a kept site, and prints the sites kept
+and rounded. The woods' variety (woodland.py) keeps DRESSED_KEEP round the sites
+already recorded the same way.
 
 `python tools/hub/soft_steps.py [island dir]` counts the steps and edges of an exported
 island (off the water, roads, bridges, lava and 2 cells round them) and lists the
@@ -726,8 +736,8 @@ in variants (PARTS bits; SOLID_VARIANTS in `island.ts`):
   clear of water, roads (ROAD_CLEAR), trails (TRAIL_CLEAR) and any other prop's foot
   (FALLEN_CLEAR); else a stump.
 - No variant within BUILDING_KEEP of a made thing (not a plant), DRESSED_KEEP of the
-  dressed sites (forge valley, illusion garden, ninja village), SITE_KEEP of the
-  others; the other biomes (swamp, jungle, sakura...) untouched.
+  sites already dressed (recorded in fin["dressed_sites"]: the alien crater, forge
+  valley, illusion garden, ninja village), SITE_KEEP of the others; the other biomes (swamp, jungle, sakura...) untouched.
 - Sizes: of the trees kept, SAPLINGS become small (55..78 %), GIANTS big (135..165 %,
   far from the roads and buildings only).
 
