@@ -952,6 +952,8 @@ export class HubService {
     const terrain = this.terrain;
     terrain.overlay = walls?.overlay ?? null;
     this.applyActions(player, actions);
+    // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
+    walls?.settle(player, (x, y) => !this.racerService.blocked(player, x, y));
     // (into a tunnel by a portal, out of it by either)
     terrain.follow(player.x, player.y, player.h, player.airborne);
     this.updateHeight(player, now);

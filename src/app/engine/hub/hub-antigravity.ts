@@ -3,6 +3,7 @@ import { AntiGravity, AntiGravitySection } from "../world/antigravity";
 import { AntiGravityRig } from "../world/antigravity-rig";
 import { AntiGravityView, SurfaceUv } from "../world/antigravity-view";
 import { Racer } from "../models/racer";
+import { normalizeAngle } from "../ai/ai-driver";
 import { ClimbJump, HubClimbs } from "./hub-climb";
 import { IslandDecal, IslandDecalPage } from "./island";
 
@@ -25,6 +26,27 @@ const ON_FROM = 0.5;
  * walls there; the island's open meadow none): no driving through the wall
  */
 const WALL_FROM = 0.3;
+/**
+ * Near its wall's top (map px under it), the kart slides back down toward the road,
+ * up to this far each tick (map px) right at the top: it doesn't stay perched on the
+ * edge, the camera rolled to the sky
+ */
+const TOP_BAND = 18;
+const TOP_SLIDE = 1.4;
+/**
+ * Stopped by the top: its nose turned along the wall (degrees a tick at most, toward
+ * the road's way nearest to it), it drives on along the edge
+ */
+const TOP_TURN = 4;
+/** Its nose up the wall: the cosine to the wall's up-slope over this */
+const CLIMBING = 0.2;
+/**
+ * A kart (nearly) stopped on the wall steeper than this (radians) slides on down to
+ * the road this far each tick (map px): it doesn't rest on the wall's side
+ */
+const STEEP = 1;
+const IDLE_SPEED = 0.3;
+const IDLE_SLIDE = 0.8;
 
 /** The surface's texture: where it is on the island's decals */
 export interface HubSurface {
@@ -200,6 +222,66 @@ export class HubAntiGravity {
   /** The kart moved across a seam (map px, its ground's height): the camera kept */
   rebase(dx: number, dy: number, dz: number) {
     this.rig.rebase(dx, dy, dz);
+  }
+
+  /**
+   * After the kart's move (a physics tick): near a wall's top, slid back down toward
+   * the road (`free`: the kart can go there), and stopped by the top, its nose turned
+   * along the wall; (nearly) stopped on its steep part, slid on down to the road (not
+   * the climbing lanes' façade: no top there). True when it moved.
+   */
+  settle(racer: Racer, free: (x: number, y: number) => boolean): boolean {
+    const pose = this.probe;
+    if (
+      racer.airborne ||
+      !this.rig.track.pose(racer.x, racer.y, pose) ||
+      pose.strength <= WALL_FROM ||
+      !Number.isFinite(pose.over)
+    ) {
+      return false;
+    }
+    const idle = Math.abs(racer.speed) < IDLE_SPEED && pose.angle > STEEP;
+    if (pose.over <= -TOP_BAND && !idle) {
+      return false;
+    }
+    // (down the wall: the normal's lean, on the map; world y is the map's -y)
+    const lean = Math.hypot(pose.nx, pose.ny);
+    if (lean < 1e-3) {
+      return false;
+    }
+    const downX = pose.nx / lean;
+    const downY = -pose.ny / lean;
+    // (its nose up the wall, close to the top or stopped by it)
+    const heading = (racer.heading * Math.PI) / 180;
+    const climbing =
+      -(Math.sin(heading) * downX + Math.cos(heading) * downY) > CLIMBING;
+    if (
+      racer.speed >= 0 &&
+      climbing &&
+      (racer.againstWall || pose.over > -TOP_BAND / 2)
+    ) {
+      // (the road's way nearest to its nose)
+      let along = (Math.atan2(pose.tx, pose.ty) * 180) / Math.PI;
+      if (Math.abs(normalizeAngle(along - racer.rotation)) > 90) {
+        along += 180;
+      }
+      const gap = normalizeAngle(along - racer.rotation);
+      const turn = Math.max(-TOP_TURN, Math.min(TOP_TURN, gap));
+      racer.rotation = (racer.rotation + turn + 360) % 360;
+      racer.heading = (racer.heading + turn + 360) % 360;
+    }
+    const slide = Math.max(
+      idle ? IDLE_SLIDE : 0,
+      TOP_SLIDE * Math.max(0, Math.min(1, (pose.over + TOP_BAND) / TOP_BAND))
+    );
+    const x = racer.x + downX * slide;
+    const y = racer.y + downY * slide;
+    if (!free(x, y)) {
+      return false;
+    }
+    racer.x = x;
+    racer.y = y;
+    return true;
   }
 
   private overTop(x: number, y: number): boolean {

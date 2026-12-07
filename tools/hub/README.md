@@ -1410,7 +1410,13 @@ back upright off the sections); `playAntiGravitySound` hums as the kart goes on 
 The physics stays flat, as in the race. One thing the race doesn't need: the island's
 meadow has no track walls, so a wall's top stops the kart (`HubAntiGravity.blocks`,
 through `HubFeatures.blocks`: past the curbs on the rising side where the bank is over
-30 %; a kart already there drives away). A few hundred quads per section, basic
+30 %; a kart already there drives away). So that it doesn't stay perched on the edge
+with the camera rolled to the sky, `HubAntiGravity.settle` (after each physics tick,
+in `hub.service.ts`) slides it back down toward the road within 18 px of the top (up to
+1.4 px a tick at the top), turns its nose along the wall when it climbs into the top
+(4° a tick, toward the road's nearest way: it drives on along the edge), and slides a
+kart stopped on the steep part (over ~57°) on down to the road (0.8 px a tick); never
+into something that blocks, never on the climbing lanes' folds. A few hundred quads per section, basic
 materials, no shader.
 
 ### Circuits on the island: status
