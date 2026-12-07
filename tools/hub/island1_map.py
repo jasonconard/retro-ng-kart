@@ -2199,9 +2199,9 @@ def export(data, out_dir):
     # the plants under its pieces removed)
     props = dress_rooftop(
         fin, props, PROP_TYPES, CELL,
-        # (no relief of its own, its pieces on their footings: its ground rounded off
-        # like the rest, soft_steps.py)
-        site_dressed(fin, "rooftop-arena", kept=False),
+        # (no relief of its own, its pieces on their footings: its ground kept, the
+        # city's flat lots, nothing to round off there anyway, soft_steps.py)
+        site_dressed(fin, "rooftop-arena"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
         HUB_PROP_SCALE, SEED + 2043, arch=site_arch("rooftop-arena"))
     # (its tower's neon washing the ground round its foot at night, pink in front, cyan
@@ -2219,7 +2219,10 @@ def export(data, out_dir):
     props, service = dress_orbital(
         fin, props, PROP_TYPES, CELL,
         # (no relief of its own, its pieces on their footings: its ground rounded off
-        # like the rest, soft_steps.py)
+        # like the rest, soft_steps.py; NOT kept: within SITE_KEEP round it lie the
+        # desert's dunes, whose crests and feet came back angular, up to 18 px, a
+        # faceted dune right in front of the pad, the slopes steeper, p95 9 -> 16 px
+        # per cell; the pad and the centre stand on their footings either way)
         site_dressed(fin, "orbital-station", kept=False),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
         HUB_PROP_SCALE, SEED + 2044)
@@ -2230,9 +2233,10 @@ def export(data, out_dir):
     # trail and prop stays where it was; the plants under its squares removed)
     props = dress_urban_tour(
         fin, props, PROP_TYPES, CELL,
-        # (no relief of its own, its pieces on their footings: its ground rounded off
-        # like the rest, soft_steps.py)
-        site_dressed(fin, "urban-tour", kept=False),
+        # (no relief of its own, its pieces on their footings: its ground kept, the
+        # city's flat lots and squares; only a few points on the city's east edge, a
+        # kilometre off, stay as laid, 5 px at most, soft_steps.py)
+        site_dressed(fin, "urban-tour"),
         CITY_LOT, trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2047,
         arch=site_arch("urban-tour"))
     # (its strings of lights, bandstand, fountain and clock tower washing the squares'
@@ -2300,8 +2304,9 @@ def export(data, out_dir):
     # under the garden removed; its ground painted by decals of its own)
     props = dress_gala_gardens(
         fin, props, PROP_TYPES, CELL,
-        # (no relief of its own: its ground rounded off like the rest, soft_steps.py)
-        site_dressed(fin, "gala", kept=False),
+        # (no relief of its own; recorded kept, but dressed after the steps are
+        # rounded off: its ground is the rounded one either way, soft_steps.py)
+        site_dressed(fin, "gala"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
         HUB_PROP_SCALE, SEED + 2056)
     # (its lanterns warming the gravel round them at night: a box of its own on the
