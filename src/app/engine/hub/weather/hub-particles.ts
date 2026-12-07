@@ -615,7 +615,7 @@ export class HubParticles {
       opacity: style.opacity,
       depthWrite: false,
       vertexColors: multi,
-      blending: style.glow ? AdditiveBlending : undefined,
+      ...(style.glow ? { blending: AdditiveBlending } : {}),
       fog: !style.glow,
     };
     const object =
