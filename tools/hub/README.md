@@ -371,10 +371,10 @@ in patches: a smooth noise plus a little random). Their light: each one's color 
 its power splashed (a gaussian, its spread in cells) on a map, a pixel per cell over
 the biome's box, `GLOW_MAX * (1 - exp(-sum * GLOW_EXPOSURE))`. One glow map for the
 island (`glow_atlas`): the lights of a few zones (this forest's, the crystal waste's,
-the glowing swamp's)
+the glowing swamp's, Forêt Potage's fire: added at export once its pot is placed)
 stacked top to bottom in `glow.png` (sRGB, a black row between them), `island.json`
 `glow` = {image, boxes: [{x, y, width, height (map px), uv: [u, v, width, height]
-(shares of the image)}]}, at most HUB_GLOW_BOXES (3) boxes: a fourth zone means
+(shares of the image)}]}, at most HUB_GLOW_BOXES (4) boxes: a fifth zone means
 raising it (a vec4 per box per array in the shaders). The engine adds it to every
 facet's light (`hub-light.ts` HUB_GLOW: ground, roads, props, grass, water), x0.2 by
 day up to x1.15 at night.
@@ -441,7 +441,9 @@ bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds
   all of it pond, from a free bank to a free bank, BOARDWALK_APART apart, at most
   BOARDWALKS; no river nor lake straight on from the far end for WALK_RUNOUT px,
   `dry_ahead`: the kart driving off it lands on the bank, not in the water beyond a
-  thin strip of mud): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
+  thin strip of mud; a pond straight on within WALK_GAP px of the far end: the
+  boardwalk carried over it and the mud before it, `carry_over`, if still within
+  BOARDWALK_SPAN, else kept as it was): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
   each, stretched 85-115 % to fit, their handrails solid as on the roads), 6 px onto
   each bank; the pond's points in their strip (WALK_HALF px each side, beyond the
   handrails) become a bridge's deck (`bridges.lay_walkway`: water + bridge bits, the
@@ -756,7 +758,9 @@ the site; at (x east, y south) px off it:
   embers glowing at night) in a ring of hearth stones, an orange soup with carrot
   rounds and peas, a giant wooden ladle, steam; heaps of chopped vegetables
   (`soupprop` 8, HEAPS) round it; a ring of giant red toadstools (the forest's
-  `mushroom`, TOADSTOOLS) round the clearing;
+  `mushroom`, TOADSTOOLS) round the clearing; the fire lights the hearth, the pot and
+  the ground round it at night (`hearth_light`: an orange splash, FIRE_POWER,
+  FIRE_SPREAD cells, the glow map's fourth box, 29 x 29 cells round the pot);
 - the vegetable garden: giant carrots (`soupprop` 2: an orange shoulder out of a mound
   of soil, tall feathery leaves) in CARROT_ROWS rows on the plot; two by the site's arch
   (SITE_CARROTS), WILD_CARROTS more in the forest;
@@ -764,7 +768,9 @@ the site; at (x east, y south) px off it:
   GROVES round the crossroads, toadstools under them.
 
 `soupprop` is drawn in variants (PARTS bits 1, 2, 4, 8; SOLID_VARIANTS 23, 5, 4, 5;
-FOOTING_VARIANTS the pot's 24 x 24) and is a landmark (LANDMARK_TYPES). Today: the pot,
+FOOTING_VARIANTS the pot's 24 x 24) and is a landmark (LANDMARK_TYPES); the carrots'
+leaves and the broccoli trees' crowns sway in the wind (hub-props.ts SWAY `soupprop`:
+its `height` 30, `still` the pot's and the heaps' bits). Today: the pot,
 4 heaps, 34 carrots (8 wild), 22 broccoli trees, 24 toadstools; 42 plants removed. To
 see it: x 10 080, y 8 150 px, looking north-west (rotation 235): the pot ahead, the
 garden to the south-west.
@@ -886,22 +892,24 @@ and furniture (KEEP_AROUND): a piece finds room round them (JITTER) or is left o
   the quay's sections (24 along x, flat: solid 0, the kart drives on them; their face
   down into the water, a yellow edge line, fenders).
 - The layout: the quay's sections end to end along the waterline (their centre a
-  little inland, further where the shore steps out), bollards on their edge, floodlights
-  behind; two cranes north of the site (CRANES), their legs on the land, their booms
+  little inland, further where the shore steps out), bollards on their edge (a
+  little further in where the waterline's cell is the water's, BOLLARD_IN; as close to
+  the site as the quay), floodlights behind; two cranes north of the site (CRANES), their legs on the land, their booms
   over the ship moored alongside (SHIP: the first gap where its whole footprint is
-  sea); the container yard behind them (YARD: rows of stacks along the quay, lanes
+  sea, from 26 px out to 48, then closer in); the container yard behind them (YARD: rows of stacks along the quay, lanes
   between, floodlights in the lanes); a warehouse at the yard's inland end and two east
   of the road south of the site, doors toward it, crates and barrels (Cratère's) by
   their doors; south of the site the fishing villages' `pier` out into the bay, tugs
-  by it and along the quay, a rack of nets at its root; the channel's buoys in pairs
+  by it and along the quay, racks of nets at its root (moved south along the shore,
+  NETS_SHIFT, where the site keeps them off); the channel's buoys in pairs
   off the ship, red to the north, green to the south.
 - The footings: `portcrane` 1 and 4 in FOOTING_VARIANTS and PLINTHS; check_island.py's
   WET_OK has both types (the ship, the tugs, the buoys on the sea).
 
-Today: the cranes at (3 076, 10 582) and (3 105, 10 683), the ship at (3 026, 10 653),
+Today: the cranes at (3 076, 10 582) and (3 105, 10 683), the ship at (3 014, 10 656),
 the warehouses at (3 369, 10 622), (3 469, 10 884), (3 457, 10 992), the pier from
 (3 182, 10 960); 6 `portcrane` (2 cranes, 1 ship, 3 warehouses), 64 `portprop` (18 quay
-sections, 23 stacks, 5 bollards, 7 floodlights, 1 rack of nets, 6 buoys, 4 tugs), 4
+sections, 23 stacks, 7 bollards, 7 floodlights, 3 racks of nets, 6 buoys, 4 tugs), 4
 `pier`, 3 `crate`, 7 `barrel`; 4 plants removed. Every change lies within 600 px of
 the site (the ground untouched).
 

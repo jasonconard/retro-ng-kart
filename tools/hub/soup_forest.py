@@ -290,3 +290,33 @@ def dress_soup_forest(fin, props, prop_types, cell, site, trails, scale_k, seed)
                                      delta.max(), removed,
                                      ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     return props + out
+
+
+#: The great pot's fire lighting the ground, the hearth and the pot's belly round it at
+#: night (the island's glow map, a box of its own): its color (sRGB), its strength (a
+#: splash's peak, before the exposure), its spread (cells, a gaussian), the box's half
+#: size (cells)
+FIRE_TINT = (255, 138, 52)
+FIRE_POWER = 1.6
+FIRE_SPREAD = 3.2
+FIRE_BOX = 14
+
+
+def hearth_light(props, prop_types, cell, exposure, strongest):
+    """The light the great pot's fire casts round it (linear RGB, a pixel per cell,
+    as island1_map.py's glow maps) and its box (cells: x, y, width, height); (None,
+    None) without a pot. `exposure`, `strongest`: the glow maps' (light = strongest *
+    (1 - exp(-sum * exposure)))"""
+    kind = prop_types.index("soupprop")
+    pot = next((p for p in props if p[0] == kind and len(p) > 5 and p[5] == POT), None)
+    if pot is None:
+        return None, None
+    ci, cj = int(round(pot[1] / cell)), int(round(pot[2] / cell))
+    n = 2 * FIRE_BOX + 1
+    jj, ii = np.mgrid[0:n, 0:n] - FIRE_BOX
+    # (the pot's model scaled, its hearth's ring ~ the light's spread)
+    spread = FIRE_SPREAD * pot[3] / POT_SCALE
+    splash = np.exp(-(ii ** 2 + jj ** 2) / (2 * spread ** 2)) * FIRE_POWER
+    tint = (np.array(FIRE_TINT, float) / 255) ** 2.2
+    light = strongest * (1 - np.exp(-splash[..., None] * tint * exposure))
+    return light, (ci - FIRE_BOX, cj - FIRE_BOX, n, n)

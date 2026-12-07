@@ -90,12 +90,13 @@ export function setHubBiomeCount(count: number) {
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
 /** The glow map's boxes at most (island.json `glow.boxes`) */
-export const HUB_GLOW_BOXES = 3;
+export const HUB_GLOW_BOXES = 4;
 /** A box nowhere (no light) */
 const NO_GLOW_BOX = new Vector4(-1e7, -1e7, 1, 1);
 
 /**
- * The light the glowing mushrooms, the crystals and the swamp's glowing reeds cast
+ * The light the glowing mushrooms, the crystals, the swamp's glowing reeds and Forêt
+ * Potage's fire cast
  * around them
  * (tools/hub/island1_map.py glow_atlas: their colors splashed on a map, a pixel per
  * cell, the zones stacked in one image): added to every facet's light, soft by day,
@@ -119,7 +120,7 @@ export const HUB_GLOW = {
 /**
  * The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)`. The image
  * holds the boxes' lights stacked (the glowing mushrooms', the crystal waste's, the
- * swamp's)
+ * swamp's, Forêt Potage's fire)
  */
 export const HUB_GLOW_GLSL = /* glsl */ `
 uniform sampler2D uGlowMap;

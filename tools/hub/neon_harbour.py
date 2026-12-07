@@ -79,8 +79,9 @@ KEEP_AROUND = (10, 18)
 CRANES = ([-272, -158], 125, 28)
 LEGS = (11, 8, 1.8, 2.6)
 #: The ship: its place (px south of the site), its scale %, half extents (model units,
-#: island.ts SOLID_VARIANTS), the gap between it and the waterline tried (px)
-SHIP = (-212, 115, (10.5, 50), (14, 48))
+#: island.ts SOLID_VARIANTS), the gaps between it and the waterline tried (px: from,
+#: to), the gap tried first (out from the quay, still under the cranes' booms)
+SHIP = (-212, 115, (10.5, 50), (14, 48), 26)
 #: The warehouses: their centre off the site (px), the way their doors face, scale %;
 #: half extents (model units)
 WAREHOUSES = [((72, -232), (-1, 0.15), 130), ((160, 30), (-1, 0), 140),
@@ -97,17 +98,20 @@ LIGHT_EVERY = 3
 LIGHT_IN = 44
 LANE_LIGHTS = [152, 262]
 LIGHT_SCALE = 120
-#: The bollards: every so many quay sections, inland of the waterline (px), scale
+#: The bollards: every so many quay sections, inland of the waterline (px: tried in
+#: turn, where the shore steps out), scale; as close to the site as the quay
 BOLLARD_EVERY = 2
-BOLLARD_IN = 3
+BOLLARD_IN = (3, 7, 11, 15)
 BOLLARD_SCALE = 115
 #: The pier south of the site (px south of the site, its segments), the tugs alongside
 #: the quay (px south of the site), their scale, their gap from the waterline tried
 PIER = (92, 4)
 TUGS = ([10, 168], 115, (6, 30))
 TUG_HALF = (3.4, 9.4)
-#: The nets' racks: by the pier's root (along the shore px from it, inland px)
+#: The nets' racks: by the pier's root (along the shore px from it, inland px), moved
+#: south along the shore (px, in turn) where the spot is taken or by the site
 NETS = [(-34, 30), (34, 34), (70, 28)]
+NETS_SHIFT = (0, 24, 48, 72, 96)
 #: The channel's buoys: off the ship (px out), half the channel's width (px)
 BUOYS = ([170, 300, 430], 70)
 #: The props removed under the pieces (plants and small things; the fish and crabs
@@ -212,10 +216,10 @@ def dress_harbour(fin, props, prop_types, cell, site, trails, footprint, footpri
         key = t if hue is None else "%s %d" % (t, hue)
         counts[key] = counts.get(key, 0) + 1
 
-    def far_from_site(x, y, r=0.0):
-        return math.hypot(x - site[0], y - site[1]) >= SITE_KEEP + r
+    def far_from_site(x, y, r=0.0, site_keep=SITE_KEEP):
+        return math.hypot(x - site[0], y - site[1]) >= site_keep + r
 
-    def free_box(x, y, rot, hx, hy, keep, wet=False, margin=4):
+    def free_box(x, y, rot, hx, hy, keep, wet=False, margin=4, site_keep=SITE_KEEP):
         jj, ii = footprint(x, y, rot, hx, hy, margin)
         if len(jj) == 0:
             # (smaller than a cell: the cell under its centre)
@@ -226,7 +230,7 @@ def dress_harbour(fin, props, prop_types, cell, site, trails, footprint, footpri
         if wet:
             return bool(sea[jj, ii].all() and not fin["bridge"][jj, ii].any())
         return not hard[jj, ii].any() and (road_px[jj, ii] >= keep).all() and \
-            far_from_site(x, y, max(hx, hy))
+            far_from_site(x, y, max(hx, hy), site_keep)
 
     def take_box(x, y, rot, hx, hy, margin=0):
         jj, ii = footprint(x, y, rot, hx, hy, margin)
@@ -247,14 +251,16 @@ def dress_harbour(fin, props, prop_types, cell, site, trails, footprint, footpri
                 return x, y
         return None
 
-    def small(hue, x, y, rot, scale, r=8, keep=SMALL_ROAD_KEEP, wet=False, t="portprop"):
+    def small(hue, x, y, rot, scale, r=8, keep=SMALL_ROAD_KEEP, wet=False, t="portprop",
+              site_keep=SITE_KEEP):
         """A small piece at (x, y) if its spot is free (r px round it)"""
         j, i = at(x, y)
         if wet:
             if not sea[j, i] or not free_box(x, y, 0, r, r, keep, True, 0):
                 return False
-        elif hard[j, i] or road_px[j, i] < keep or not far_from_site(x, y) or \
-                not free_box(x, y, 0, r, r, keep, False, 0):
+        elif hard[j, i] or road_px[j, i] < keep or \
+                not far_from_site(x, y, 0, site_keep) or \
+                not free_box(x, y, 0, r, r, keep, False, 0, site_keep):
             return False
         take_box(x, y, 0, r, r)
         put(t, x, y, scale, rot, hue)
@@ -315,12 +321,13 @@ def dress_harbour(fin, props, prop_types, cell, site, trails, footprint, footpri
             print("harbour: no room for a crane at %d" % dy)
 
     # The ship alongside under their booms, its bow north
-    ship_dy, ship_scale, ship_half, (gap0, gap1) = SHIP
+    ship_dy, ship_scale, ship_half, (gap0, gap1), gap_first = SHIP
     p, t, n = on_shore(arc_at(ship_dy))
     hx_ship = ship_half[0] * scale_k * ship_scale / 100
+    # (from the gap wanted out to the widest, then closer in)
+    gaps = list(range(gap_first, gap1 + 1, 4)) + list(range(gap_first - 4, gap0 - 1, -4))
     ship = place("portcrane", p, facing(*-t), ship_half, ship_scale, SHIP_HULL, wet=True,
-                 jitter=[tuple(n * (gap + hx_ship)) for gap in range(gap0, gap1 + 1, 4)],
-                 margin=2)
+                 jitter=[tuple(n * (gap + hx_ship)) for gap in gaps], margin=2)
     if ship is None:
         print("harbour: no room for the ship")
 
@@ -342,8 +349,11 @@ def dress_harbour(fin, props, prop_types, cell, site, trails, footprint, footpri
         mine[jj, ii] = True
         sections += 1
         if m % BOLLARD_EVERY == 0:
-            small(BOLLARD, *(p - n * BOLLARD_IN), rng.integers(360), BOLLARD_SCALE, 5,
-                  keep=QUAY_ROAD_KEEP)
+            # (a little further in where the waterline's cell is still the water's)
+            rot = rng.integers(360)
+            any(small(BOLLARD, *(p - n * back), rot, BOLLARD_SCALE, 5,
+                      keep=QUAY_ROAD_KEEP, site_keep=QUAY_SITE_KEEP)
+                for back in BOLLARD_IN)
         if m % LIGHT_EVERY == 1:
             small(LIGHT, *(p - n * LIGHT_IN), facing(*n), LIGHT_SCALE, 6)
 
@@ -417,8 +427,9 @@ def dress_harbour(fin, props, prop_types, cell, site, trails, footprint, footpri
               margin=1)
     p, t, n = on_shore(arc_at(pier_dy))
     for along, inland in NETS:
-        small(NETRACK, *(root + t * along - n * inland), facing(*n),
-              rng.uniform(95, 115), 9)
+        scale = rng.uniform(95, 115)
+        any(small(NETRACK, *(root + t * (along + shift) - n * inland), facing(*n), scale,
+                  9) for shift in NETS_SHIFT)
 
     # The channel's buoys off the ship, red to the north, green to the south
     p, t, n = on_shore(arc_at(ship_dy))

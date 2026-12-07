@@ -43,7 +43,7 @@ from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour
 from ninja_village import dress_ninja_village
-from soup_forest import dress_soup_forest
+from soup_forest import dress_soup_forest, hearth_light
 from valhalla_hall import dress_valhalla
 from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
@@ -1725,9 +1725,10 @@ def place_props(data, fin, fall_props=()):
     buildings += swamp_props
     # (one glow map for the island: the mushrooms' light, the crystals' below it, the
     # swamp's below them)
-    fin["glow_map"], fin["glow_boxes"] = glow_atlas([(glow_light, glow_box),
-                                                     (crystal_light, crystal_box),
-                                                     (swamp_light, swamp_box)])
+    # (Forêt Potage's fire added below them once its pot is placed: export)
+    fin["glow_layers"] = [(glow_light, glow_box), (crystal_light, crystal_box),
+                          (swamp_light, swamp_box)]
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     local = np.random.default_rng(SEED + 500)
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
     blocked |= fin["road_dist"] * CELL < ROAD_CLEAR
@@ -2016,6 +2017,11 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "soup-forest"),
         trails, HUB_PROP_SCALE, SEED + 2035)
+    # (its great pot's fire lighting the hearth at night: a box of its own on the glow
+    # map, below the others)
+    fire_light, fire_box = hearth_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"] +
+                                                    [(fire_light, fire_box)])
     # Valhalla's hall of the fallen at its site (after the other dressed sites, the
     # woods and the countryside's landmarks: every other site, road, trail and prop
     # stays where it was; the plants under its pieces removed)
