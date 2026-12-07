@@ -1,0 +1,282 @@
+<div
+  class="carnet"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="carnet-title"
+  [class.pad]="padActive()"
+  [class.fauna]="tab() === 'fauna'"
+>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  @if (open(); as entry) {
+    <app-carnet-page
+      [entry]="entry"
+      [siblings]="siblings()"
+      (back)="closePage()"
+      (step)="step($event)"
+      (goTo)="goTo($event)"
+      (showOnMap)="showOnMap.emit($event)"
+    />
+  } @else {
+    <section class="sheet">
+      <div class="title-row">
+        <button
+          class="round-btn"
+          type="button"
+          aria-label="Retour au menu pause"
+          data-sfx="back"
+          (click)="back()"
+        >
+          <app-icon name="arrow-left" />
+        </button>
+        <div class="titles">
+          <span class="eyebrow"
+            >Pause · Carnet{{ tab() === "fauna" ? " · Faune" : "" }}</span
+          >
+          <h2 id="carnet-title">Carnet<span class="long"> de l'île</span></h2>
+        </div>
+      </div>
+
+      <div class="tabs-row">
+        @if (padActive()) {
+          <app-pad-button class="shoulder" glyph="LB" />
+        }
+        <div class="tabs" role="tablist" aria-label="Carnet">
+          <button
+            type="button"
+            role="tab"
+            data-nav
+            [class.on]="tab() === 'places'"
+            [attr.aria-selected]="tab() === 'places'"
+            (click)="selectTab('places')"
+          >
+            <app-icon name="map" />Découvertes<small
+              >{{ carnet.placesFound() }}/{{ carnet.placesTotal }}</small
+            >
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-nav
+            [class.on]="tab() === 'fauna'"
+            [attr.aria-selected]="tab() === 'fauna'"
+            (click)="selectTab('fauna')"
+          >
+            <app-icon name="paw-print" />Faune<small
+              >{{ carnet.speciesFound() }}/{{ carnet.speciesTotal }}</small
+            >
+          </button>
+        </div>
+        @if (padActive()) {
+          <app-pad-button class="shoulder" glyph="RB" />
+        }
+      </div>
+
+      <div class="progress" aria-live="polite">
+        <span class="progress-top"
+          ><b>{{ progress().found }}</b> / {{ progress().total }}
+          {{ progress().unit }}</span
+        >
+        <span class="bar"
+          ><i [style.width.%]="(progress().found / progress().total) * 100"></i
+        ></span>
+      </div>
+
+      <div class="filters">
+        @for (state of states(); track state.id) {
+          <button
+            class="chip"
+            type="button"
+            data-nav
+            [class.on]="shown() === state.id"
+            [attr.aria-pressed]="shown() === state.id"
+            (click)="setShow(state.id)"
+          >
+            {{ state.name }}
+          </button>
+        }
+        <button
+          class="chip filter"
+          type="button"
+          data-nav
+          [attr.aria-label]="filterLabel() + ' (changer)'"
+          (click)="cycleFilter()"
+        >
+          <app-key-cap key="F" />{{ filterLabel() }}
+        </button>
+      </div>
+
+      <nav
+        class="sides"
+        [attr.aria-label]="tab() === 'places' ? 'Régions' : 'Biomes'"
+      >
+        <button
+          class="chip filter phone"
+          type="button"
+          data-nav
+          [attr.aria-label]="filterLabel() + ' (changer)'"
+          (click)="cycleFilter()"
+        >
+          <app-key-cap key="F" />{{ filterShort() }}
+        </button>
+        <span class="sides-title">{{
+          tab() === "places" ? "Régions" : "Biomes"
+        }}</span>
+        @for (item of sides(); track item.id) {
+          <button
+            class="side"
+            type="button"
+            data-nav
+            [class.on]="side() === item.id"
+            [class.empty]="item.found === 0"
+            [class.done]="item.id && item.found === item.total"
+            [attr.aria-pressed]="side() === item.id"
+            (click)="setSide(item.id)"
+          >
+            <i aria-hidden="true"></i>
+            <span class="side-name">{{ item.name }}</span>
+            <span class="side-short">{{ item.short }}</span>
+            <span class="side-count"
+              >{{ item.found }}/{{ item.total }}
+              @if (item.id && item.found === item.total) {
+                <app-icon
+                  name="circle-check"
+                  title="Région complète"
+                  aria-label="Région complète"
+                />
+              }
+            </span>
+          </button>
+        }
+        @if (tab() === "fauna") {
+          <p class="side-note">
+            Approche-toi d'un animal pour l'inscrire. Le feu follet est une
+            curiosité : il ne compte pas dans le total.
+          </p>
+        }
+      </nav>
+
+      <div class="grid" role="list">
+        @for (entry of entries(); track entry.id) {
+          <button
+            class="card"
+            type="button"
+            role="listitem"
+            data-nav
+            [attr.data-card]="entry.id"
+            [class.unknown]="!entry.found"
+            [class.fresh]="entry.fresh"
+            [attr.aria-disabled]="!entry.found"
+            [attr.aria-label]="
+              entry.found
+                ? entry.name + ', ' + entry.where
+                : (entry.kind === 'place'
+                    ? 'Lieu inconnu, '
+                    : 'Inconnu, indice : ') + entry.where
+            "
+            [attr.data-sfx]="entry.found ? 'confirm' : 'none'"
+            (click)="openEntry(entry)"
+          >
+            @if (entry.kind === "place") {
+              <span class="thumb">
+                @if (entry.found) {
+                  <img [src]="entry.thumb" alt="" loading="lazy" />
+                  <span
+                    class="mini"
+                    aria-hidden="true"
+                    [style.--x.%]="entry.mapX"
+                    [style.--y.%]="entry.mapY"
+                  ></span>
+                } @else {
+                  <span class="sil" aria-hidden="true"
+                    ><app-icon name="mountain" />???</span
+                  >
+                }
+              </span>
+            } @else {
+              <span class="thumb picto" [style.--tint]="entry.tint">
+                <app-carnet-picto [picto]="entry.picto!" />
+                @if (entry.found) {
+                  <span class="times">×{{ entry.count }}</span>
+                } @else {
+                  <span class="ask" aria-hidden="true">?</span>
+                }
+              </span>
+            }
+            @if (entry.fresh) {
+              <span class="new">Nouveau</span>
+            }
+            @if (entry.found) {
+              <span class="open-hint" aria-hidden="true"
+                ><app-key-cap key="↵" />Ouvrir</span
+              >
+            }
+            <span class="card-body">
+              <b class="card-name">{{
+                entry.found
+                  ? entry.name
+                  : entry.kind === "place"
+                    ? "Lieu inconnu"
+                    : "???"
+              }}</b>
+              <span class="meta">
+                @if (entry.kind === "place") {
+                  <app-icon [name]="entry.found ? 'map-pin' : 'lock'" />
+                  <span class="meta-where">{{ entry.where }}</span>
+                  @if (entry.found) {
+                    <span
+                      class="date"
+                      [class.today]="entry.date === 'Aujourd\'hui'"
+                      >{{ entry.date }}</span
+                    >
+                  }
+                } @else {
+                  <span class="meta-where">{{
+                    entry.found ? entry.where : "Indice : " + entry.where
+                  }}</span>
+                  @if (entry.found && entry.variants.length) {
+                    <span class="dots" aria-hidden="true">
+                      @for (v of entry.variants; track v.variant.name) {
+                        <i
+                          [class.seen]="v.seen"
+                          [style.background]="v.seen ? v.variant.color : null"
+                        ></i>
+                      }
+                    </span>
+                  }
+                }
+              </span>
+              @if (entry.curiosity) {
+                <span class="tag">Curiosité</span>
+              }
+            </span>
+          </button>
+        } @empty {
+          <p class="empty">Rien ici pour l'instant : continue d'explorer.</p>
+        }
+      </div>
+
+      <footer class="keys" aria-hidden="true">
+        @if (!touch || padActive()) {
+          <span class="key-hint wide"><app-key-cap key="↑ ↓" />Choisir</span>
+          <span class="key-hint"><app-key-cap key="↵" />Ouvrir</span>
+          <span class="key-hint"><app-key-cap key="Tab" />Onglet</span>
+          <span class="key-hint wide"
+            ><app-key-cap key="F" />{{ filterShort() }}</span
+          >
+          <span class="key-hint"><app-key-cap key="Échap" />Retour</span>
+        }
+        <span class="spacer"></span>
+        <span class="touch-hint">{{
+          tab() === "places"
+            ? "Touchez une fiche pour l'ouvrir"
+            : "Approche-toi d'un animal pour l'inscrire"
+        }}</span>
+        <span class="count"
+          >{{ progress().found }} / {{ progress().total }}
+          {{ progress().unit }}</span
+        >
+      </footer>
+    </section>
+  }
+</div>

@@ -65,12 +65,13 @@ describe("HubPauseMenuComponent", () => {
     await fixture.whenStable();
   };
 
-  it("shows its five lines, Reprendre first, the kart's place", () => {
+  it("shows its six lines, Reprendre first, the kart's place", () => {
     const labels = [...element.querySelectorAll(".item .item-label")].map(
       (label) => label.textContent.trim()
     );
     expect(labels).toEqual([
       "Reprendre",
+      "Carnet de l'île",
       "Pilote et accessoires",
       "Cylindrée",
       "Paramètres",
@@ -87,6 +88,16 @@ describe("HubPauseMenuComponent", () => {
     expect(resumed).toHaveBeenCalledTimes(1);
     menu.onKey(key("Escape"));
     expect(resumed).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the island's notebook from its second line", async () => {
+    const opened = vi.fn();
+    menu.carnet.subscribe(opened);
+    expect(element.querySelector("[data-item=carnet]").textContent).toContain(
+      "0/40"
+    );
+    await click("[data-item=carnet]");
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it("goes back to the main screen with Escape from a sub-screen", async () => {

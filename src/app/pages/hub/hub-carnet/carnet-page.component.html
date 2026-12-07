@@ -1,0 +1,226 @@
+@let e = entry();
+<section
+  class="page"
+  [class.species]="e.kind === 'species'"
+  (touchstart)="touchStart($event)"
+  (touchend)="touchEnd($event)"
+>
+  <header class="head">
+    <button
+      class="round-btn"
+      type="button"
+      aria-label="Retour au carnet"
+      data-sfx="back"
+      (click)="back.emit()"
+    >
+      <app-icon name="arrow-left" />
+    </button>
+    <div class="titles">
+      <span class="eyebrow"
+        >Carnet · {{ e.kind === "place" ? "Découverte" : "Faune" }}
+        {{ number() }}</span
+      >
+      <h2 id="carnet-title">{{ e.name }}</h2>
+    </div>
+    <span class="spacer"></span>
+    <button
+      class="nav-btn"
+      type="button"
+      aria-label="Fiche précédente"
+      data-nav
+      (click)="step.emit(-1)"
+    >
+      <app-icon name="chevron-left" /><span class="label">Précédente</span>
+    </button>
+    <button
+      class="nav-btn"
+      type="button"
+      aria-label="Fiche suivante"
+      data-nav
+      (click)="step.emit(1)"
+    >
+      <span class="label">Suivante</span><app-icon name="chevron-right" />
+    </button>
+    <span class="index">{{ index() }} / {{ siblings().length }}</span>
+  </header>
+
+  <div class="body">
+    <div class="left">
+      @if (e.kind === "place") {
+        <div class="picture">
+          <img [src]="e.thumb" [alt]="e.name" />
+          <span class="stamp"><app-icon name="stamp" />Découvert</span>
+        </div>
+        @if (region(); as r) {
+          <div class="region-bar" [class.done]="r.done">
+            <app-icon name="flower-2" />
+            <b>{{ e.where }}</b>
+            <span class="spacer"></span>
+            @if (r.done) {
+              <span class="complete"
+                ><app-icon name="circle-check" />Région complète</span
+              >
+            } @else {
+              <span
+                >{{ r.found }} / {{ r.total }} lieux<span class="long">
+                  · encore {{ r.total - r.found }} à trouver dans la
+                  région</span
+                ></span
+              >
+            }
+          </div>
+          <span class="strip-title">Dans la même région</span>
+          <div class="strip">
+            @for (n of r.neighbours; track n.id) {
+              <button
+                class="neighbour"
+                type="button"
+                [class.current]="n.current"
+                [class.unknown]="!n.found"
+                [disabled]="!n.found"
+                [attr.aria-label]="n.found ? n.name : 'Lieu inconnu'"
+                (click)="neighbour(n.id, n.found)"
+              >
+                @if (n.found) {
+                  <img [src]="n.thumb" alt="" loading="lazy" />
+                }
+                <span>{{ n.found ? n.name : "???" }}</span>
+              </button>
+            }
+          </div>
+        }
+      } @else {
+        <div class="picture picto" [style.--tint]="e.tint">
+          <app-carnet-picto [picto]="e.picto!" />
+          <span class="stamp"
+            ><app-icon name="paw-print" />{{
+              e.curiosity ? "Curiosité" : "Vu"
+            }}</span
+          >
+          <span class="times">×{{ e.count }}</span>
+        </div>
+        @if (e.variants.length) {
+          <div
+            class="region-bar"
+            [class.done]="colorsSeen() === e.variants.length"
+          >
+            <app-icon name="sparkles" />
+            <b>Couleurs vues</b>
+            <span class="spacer"></span>
+            <span>{{ colorsSeen() }} / {{ e.variants.length }}</span>
+          </div>
+          <div class="swatches">
+            @for (v of e.variants; track v.variant.name) {
+              <span class="swatch" [class.seen]="v.seen">
+                <i [style.background]="v.seen ? v.variant.color : null"></i>
+                {{ v.seen ? v.variant.name : "???" }}
+              </span>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <div class="right">
+      <div class="chips">
+        <span class="chip"
+          ><app-icon [name]="e.kind === 'place' ? 'map-pin' : 'paw-print'" />{{
+            e.where
+          }}</span
+        >
+        @if (biome()) {
+          <span class="chip muted"
+            ><app-icon name="mountain" />Biome : {{ biome() }}</span
+          >
+        }
+      </div>
+      <p class="text">
+        {{ e.kind === "place" ? e.place?.description : e.species?.description }}
+      </p>
+      @if (record(); as rec) {
+        <p class="line">
+          <app-icon class="gold" name="calendar" />{{
+            e.kind === "place" ? "Découvert" : "Première rencontre"
+          }}
+          {{ when() }}
+        </p>
+        <p class="line">
+          <app-icon class="gold" name="sun" />Météo : {{ rec.weather || "—" }},
+          {{ rec.clock }} sur l'île
+        </p>
+      }
+      @if (e.kind === "species") {
+        <p class="line">
+          <app-icon class="gold" name="paw-print" />{{ e.count }}
+          {{ e.count > 1 ? "différents croisés" : "croisé" }} sur l'île
+        </p>
+      }
+
+      @if (stamps().length) {
+        <div class="stamps">
+          @for (s of stamps(); track s.name) {
+            <span class="stamp-item" [class.seen]="s.found">
+              <app-icon [name]="s.found ? 'stamp' : 'lock'" />{{
+                s.found ? s.name : "???"
+              }}
+            </span>
+          }
+        </div>
+      }
+
+      @if (e.kind === "place") {
+        <div class="map-row">
+          <div class="map" aria-hidden="true">
+            @for (d of dots(); track d.id) {
+              <i class="dot" [style.left.%]="d.x" [style.top.%]="d.y"></i>
+            }
+            <i class="marker" [style.left.%]="e.mapX" [style.top.%]="e.mapY">
+              <span>{{ e.name }}</span>
+            </i>
+          </div>
+          <div class="cta-col">
+            <span class="cta-hint">La carte s'ouvre centrée sur le lieu.</span>
+            <button
+              class="cta"
+              type="button"
+              data-nav
+              data-first
+              data-sfx="confirm"
+              (click)="map()"
+            >
+              @if (padActive()) {
+                <app-pad-button glyph="A" />
+              }
+              <app-icon name="map" />Voir sur la carte
+            </button>
+          </div>
+        </div>
+      } @else {
+        <button
+          class="cta ghost"
+          type="button"
+          data-nav
+          data-first
+          data-sfx="back"
+          (click)="back.emit()"
+        >
+          <app-icon name="arrow-left" />Retour au carnet
+        </button>
+      }
+    </div>
+  </div>
+
+  <footer class="keys" aria-hidden="true">
+    @if (!touch || padActive()) {
+      @if (e.kind === "place") {
+        <span class="key-hint"><app-key-cap key="↵" />Voir sur la carte</span>
+      }
+      <span class="key-hint"
+        ><app-key-cap key="← →" />Fiche précédente / suivante</span
+      >
+      <span class="key-hint"><app-key-cap key="Échap" />Retour au carnet</span>
+    }
+    <span class="spacer"></span>
+    <span class="touch-hint">Glissez pour changer de fiche</span>
+  </footer>
+</section>

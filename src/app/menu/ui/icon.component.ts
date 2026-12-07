@@ -79,6 +79,13 @@ import {
   LucideHouse,
   LucideLogOut,
   LucideUserRound,
+  LucideBookOpen,
+  LucideMapPin,
+  LucidePawPrint,
+  LucideStamp,
+  LucideSun,
+  LucideCircleQuestionMark,
+  LucideFlower2,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -156,6 +163,13 @@ const ICONS: Record<string, LucideIcon> = {
   house: LucideHouse,
   "log-out": LucideLogOut,
   "user-round": LucideUserRound,
+  "book-open": LucideBookOpen,
+  "map-pin": LucideMapPin,
+  "paw-print": LucidePawPrint,
+  stamp: LucideStamp,
+  sun: LucideSun,
+  "circle-help": LucideCircleQuestionMark,
+  "flower-2": LucideFlower2,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

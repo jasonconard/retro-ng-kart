@@ -5,6 +5,7 @@ import {
   OnDestroy,
   afterNextRender,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -28,9 +29,10 @@ const REFUSED_TIME = 1600;
       (click)="$event.stopPropagation()">
       <header>
         <span class="eyebrow">Carte</span>
-        <b>{{ hub.islandInfo()?.name }}</b>
+        <b>{{ focus()?.name ?? hub.islandInfo()?.name }}</b>
         <span class="hint"
-          >Clique sur un endroit pour y aller · M ou Échap pour fermer</span
+          >Clique sur un endroit pour y aller · M ou Échap pour
+          {{ focus() ? "revenir au carnet" : "fermer" }}</span
         >
       </header>
       <canvas
@@ -104,6 +106,8 @@ const REFUSED_TIME = 1600;
 })
 export class HubMapComponent implements OnDestroy {
   readonly hub = inject(HubService);
+  /** A place to show (the notebook's « Voir sur la carte »): marked, named */
+  readonly focus = input<{ x: number; y: number; name: string } | null>(null);
   /** The map is to close (the kart taken somewhere, or nothing) */
   readonly closed = output<void>();
   readonly message = signal<string | null>(null);
@@ -212,6 +216,31 @@ export class HubMapComponent implements OnDestroy {
       ctx.strokeText(site.name, sx, sy - 8 * unit);
       ctx.fillStyle = "#ffffff";
       ctx.fillText(site.name, sx, sy - 8 * unit);
+    }
+    // The notebook's place: a pulsing ring, its name
+    const focus = this.focus();
+    if (focus) {
+      const fx = focus.x * scale;
+      const fy = focus.y * scale;
+      const pulse = 1 + 0.25 * Math.sin(performance.now() / 180);
+      ctx.beginPath();
+      ctx.arc(fx, fy, 16 * unit * pulse, 0, Math.PI * 2);
+      ctx.lineWidth = 4 * unit;
+      ctx.strokeStyle = "#ffc83d";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(fx, fy, 7 * unit, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff4fa0";
+      ctx.fill();
+      ctx.lineWidth = 2.5 * unit;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+      ctx.font = `bold ${Math.round(15 * unit)}px sans-serif`;
+      ctx.lineWidth = 4 * unit;
+      ctx.strokeStyle = "rgba(20, 12, 30, 0.9)";
+      ctx.strokeText(focus.name, fx, fy - 22 * unit);
+      ctx.fillStyle = "#ffc83d";
+      ctx.fillText(focus.name, fx, fy - 22 * unit);
     }
     // Where the pointer is
     const cursor = this.cursor();
