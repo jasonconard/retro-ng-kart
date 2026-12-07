@@ -420,8 +420,8 @@ bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds
   flat layered crowns, Spanish moss hanging in strands (SWAY: its moss shivers); hue
   (PROP_TINTS, in patches) 0 olive, 1 grey-blue, 2 russet; solid radius 3 (the trunk);
 - `glowreed` (REEDS, on the banks: land 1 to BANK cells from a pond): a clump of
-  cattails whose heads glow (TINTED: GLOW_TINTS 1 green or 2 cyan, in patches), two
-  tiny glowing caps at their foot; no obstacle;
+  thin cattails whose slim heads glow (TINTED: GLOW_TINTS 1 green or 2 cyan, in
+  patches), two tiny glowing caps at their foot; no obstacle;
 - the forest's `glowshroom` / `glowcluster` (SHROOMS) on the banks and at a tree's
   foot (TREE_SHROOMS), green or cyan;
 - `wisps` (WISPS, over the ponds at least WISP_REACH cells from the land): 3 to 5
@@ -499,13 +499,18 @@ PROP_TYPES, in LANDMARK_TYPES, solids in `island.ts`, trails' OBSTACLES):
 
 - `factory` [48, 30]: ribbed steel hall, sawtooth roof (its glazed faces lit toward
   the front), rolling door in hazard stripes, lit sign, two brick chimneys (red lights),
-  a giant orange robot arm on a plinth on the roof;
+  a giant orange industrial robot on a plinth on the roof (a round swivel base,
+  shoulder, a boxy upper arm with its counterweight, elbow, forearm, wrist, a
+  two-jawed gripper);
 - `toxiclab` [46, 26]: concrete block, green-lit slits, blast door under a green light,
   danger signs, roof vents and stack, two glowing green tanks with pipes, barrels;
 - `launchbase` [18, 20, 26] (two pads at ±26 along x): domed control building, a lit
   band, dish antenna; a rocket on its pad by its red gantry (red light on top);
 - `galapalace` [50, 26]: cream palace, three floors of lit windows, gilded dome, slate
-  pavilions, a portico under a pediment, a red carpet out to the road (beyond the
+  pavilions, a portico of columns (bases, capitals) under a clean pediment
+  (architrave, frieze with a gilded band, a cornice and its dentils, raking
+  cornices, a rose window lit at night, gilded acroteria), a red carpet out to the
+  road (beyond the
   solid), two searchlight beams sweeping the sky at night (SPINNING, upright).
 
 Today: robot-factory (6063, 16729), toxic-lab (11725, 17953), orbital-station
@@ -723,13 +728,16 @@ into the ground's shader, each a square test and a texture read inside it), fadi
   pre-stamp plateau, the "cone" of finalize) and climbs through a gate in the glacier's
   walls to the mountain road's end (0.665, 0.277: the old site, now `ICE_JUNCTION`, so
   that road's waypoints don't change). `rim` 380 px, `apron` 360 px. Its props: pines
-  as `snowpine`, snowy boulders and ice blocks as `boulder` (pale: hue 1 for all of
-  them, `tint_all`), crystals as `spire` (ice blue: hue 2, PROP_TINTS), the chalet as
+  as `snowpine`, snowy boulders and ice blocks as `boulder` (a soft bluish white:
+  hue 1 for all of them, `tint_all`; the salt flat's hue too), crystals as `spire` (ice blue: hue 2, PROP_TINTS), the chalet as
   `cottage`, banners as torches,
   the boards as `fence` sections (`FENCE_TYPES`), and two new hub types, `igloo` and
   `snowman`, built in hub-props.ts from the arena's own builders (world/props/ice.ts,
   their rotation turned by `FACING_TYPES`); its walls, string lights and goals are left
-  out. Jungle Volcanique and Cratère come out identical (heights, flags, biomes, props
+  out. Its rink's red centre line is taken off its decal along the spur road's way
+  in (`erase_red`: boxes in the turned decal, each row's red run filled from the
+  ice on either side; the goal creases' orange kept). Jungle Volcanique and Cratère
+  come out identical (heights, flags, biomes, props
   and decals compared).
 - Dojo Sakura (`dojo-arena`, an arena: a walled temple courtyard open to the sky, so
   laid in the open, not as a building): x0 5008, y0 5696, 1 turn, biome sakura; in the

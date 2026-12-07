@@ -126,11 +126,16 @@ CIRCUITS = [
         # Its glacier's crest (the walls' top, from its centre), eased into the
         # mountain's ground over `apron` px (short of the river to the east)
         "rim": 380, "apron": 360,
-        # Its snowy boulders and ice blocks: the hub's pale tint (PROP_TINTS), its ice
-        # crystals (spires) ice blue, all of them (`tint_all`: not only the coloured
-        # ones)
+        # Its snowy boulders and ice blocks: the hub's pale bluish white (PROP_TINTS),
+        # its ice crystals (spires) ice blue, all of them (`tint_all`: not only the
+        # coloured ones)
         "tints": {"boulder": 1, "spire": 2},
         "tint_all": True,
+        # Its rink's red centre line taken off its ground, from board to board along
+        # the spur road's way in (a bright red band up the middle of the road and the
+        # centre's ramps otherwise; its goal creases' orange kept); decal px, once
+        # turned (x0, y0, x1, y1)
+        "erase_red": [(372, 200, 396, 568)],
     },
     {
         # Dojo Sakura: its walled temple courtyard in the sakura hills, between the
@@ -226,6 +231,8 @@ def decal_image(spec, out_dir):
     rgba = np.dstack([np.clip(np.round(albedo), 0, 255),
                       np.round(alpha)]).astype(np.uint8)
     rgba = np.rot90(rgba, k=-spec["turns"])
+    if spec.get("erase_red"):
+        rgba = _erase_red(np.ascontiguousarray(rgba), spec["erase_red"])
     name = "circuit-%s.png" % cid
     Image.fromarray(np.ascontiguousarray(rgba)).save(os.path.join(out_dir, name),
                                                      optimize=True)
@@ -235,6 +242,25 @@ def decal_image(spec, out_dir):
         # (no wild grass on its ground: hub-grass.ts)
         entry["bare"] = True
     return entry
+
+
+def _erase_red(rgba, boxes):
+    """The decal's red paint in each box (x0, y0, x1, y1, px) painted over: each row's
+    red run filled in from the ground on either side of it"""
+    out = rgba.copy()
+    for x0, y0, x1, y1 in boxes:
+        part = out[y0:y1, x0:x1, :3].astype(np.int32)
+        # (red or pinkish, not orange: its blue about its green)
+        red = (part[..., 0] > part[..., 1] + 15) & (part[..., 2] > part[..., 1] - 25)
+        for j in range(part.shape[0]):
+            keep = np.nonzero(~red[j])[0]
+            if not red[j].any() or len(keep) == 0:
+                continue
+            cols = np.arange(part.shape[1])
+            for c in range(3):
+                part[j, :, c] = np.interp(cols, keep, part[j, keep, c])
+        out[y0:y1, x0:x1, :3] = part.astype(np.uint8)
+    return out
 
 
 def stamp_circuits(fin, cell, names, prop_types, a_bits):
