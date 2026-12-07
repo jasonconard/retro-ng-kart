@@ -43,6 +43,8 @@ const MIN_ANGLE = 20;
 const DISC = 1.5;
 /** ...at most this many */
 const DISC_MAX = 2.2;
+/** A road's samples this close to its first or last (samples) are at its end */
+const ENDS = 2;
 /** A vertex this far inside another road's half (px) is on it (its rim left out) */
 const COVER_MARGIN = 2;
 
@@ -176,10 +178,15 @@ export class RoadJunctions {
             continue;
           }
           const half = Math.max(a.half, b.half);
+          // (two roads ending there, one going on from the other: no crossing to
+          // cover, the plain disc; wider, it bulged past the bend's outer edge)
+          const on = RoadJunctions.outward(a, k) * RoadJunctions.outward(b, j);
+          const going =
+            on !== 0 && on * (a.dx[k] * b.dx[j] + a.dy[k] * b.dy[j]) < 0;
           found.push({
             x: (a.x[k] + b.x[j]) / 2,
             y: (a.y[k] + b.y[j]) / 2,
-            r: half * Math.min(DISC_MAX, DISC / sin),
+            r: half * (going ? DISC : Math.min(DISC_MAX, DISC / sin)),
           });
         }
       }
@@ -206,6 +213,17 @@ export class RoadJunctions {
       }
     });
     return found;
+  }
+
+  /**
+   * A road's sample at one of its ends: 1 at its start, -1 at its end (its direction
+   * times this points away from the end, along the road), 0 elsewhere
+   */
+  private static outward(road: JunctionRoad, k: number): number {
+    if (k <= ENDS) {
+      return 1;
+    }
+    return k >= road.x.length - 1 - ENDS ? -1 : 0;
   }
 
   /** The junctions overlapping (a site where 3 roads meet) as one, wider */

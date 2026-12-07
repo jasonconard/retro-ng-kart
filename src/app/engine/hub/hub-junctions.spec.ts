@@ -82,4 +82,21 @@ describe("RoadJunctions", () => {
     expect(junctions.within(512, 512, 1024).length).toBe(1);
     expect(junctions.within(0, 0, 512).length).toBe(0);
   });
+
+  it("keeps the plain disc where a road goes on from another, ending there", () => {
+    // (a bend of 30 degrees: the two roads' ends at (1000, 1000))
+    const bend = new RoadJunctions([
+      road(0, 1000, 1000, 1000),
+      road(1000, 1000, 1866, 1500),
+    ]).junctions;
+    expect(bend.length).toBe(1);
+    expect(bend[0].r).toBeLessThanOrEqual(26 * 1.5 + 1);
+    // (two roads from the same point at 30 degrees, a fork: the wider disc)
+    const fork = new RoadJunctions([
+      road(1000, 1000, 0, 1000),
+      road(1000, 1000, 134, 1500),
+    ]).junctions;
+    expect(fork.length).toBe(1);
+    expect(fork[0].r).toBeGreaterThan(26 * 2);
+  });
 });
