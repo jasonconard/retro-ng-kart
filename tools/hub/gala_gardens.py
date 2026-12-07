@@ -24,7 +24,8 @@ The ground is painted by decals of its own (hub-decals.ts, as the village's path
 `bare`, `soft`; one painting cut into GRID x GRID overlapping tiles, small enough for
 the strip left on the atlas' first page): the gravel, the drive's slabs, the
 compartments' broderie; no relief changed (the meadow round the palace is gentle).
-Nothing on a road, the site's arch and its passage, a trail nor a prop already there
+Nothing on a road, the site's arch (on the road before the palace, island1_map.py
+ON_THEIR_ROAD: `arch`) and its passage, a trail nor a prop already there
 (but the plants and small things under the garden, removed); a piece whose spot is not
 free left out.
 
@@ -174,7 +175,7 @@ def _broderie(a, b):
 
 
 def dress_gala_gardens(fin, props, prop_types, cell, site, roads, trails, footprint,
-                       scale_k, seed):
+                       scale_k, seed, arch=None):
     """Soirée de Gala's French garden round its palace (map px; see above): `roads`,
     `trails`: px polylines; `footprint(x, y, rot, hx, hy, margin)`: the cells under a
     footprint; `scale_k`: the props drawn this much bigger. Returns the props (the
@@ -184,6 +185,8 @@ def dress_gala_gardens(fin, props, prop_types, cell, site, roads, trails, footpr
     rows, cols = fin["h"].shape
     site = np.asarray(site, float)
     fin["gala_decals"] = []
+    # (the site's arch, on the road before the palace: default the site)
+    gate = site if arch is None else np.asarray(arch, float)
     kind = prop_types.index("galapalace")
     palace = min((p for p in props if p[0] == kind),
                  key=lambda p: math.hypot(p[1] - site[0], p[2] - site[1]), default=None)
@@ -243,8 +246,8 @@ def dress_gala_gardens(fin, props, prop_types, cell, site, roads, trails, footpr
                                                    y - a[:, 1] - t * d[:, 1]))))
         return best
 
-    found = road_at({"x": site[0], "y": site[1]}, roads, [ROAD_HALF] * len(roads))
-    arch = None if found is None else (
+    found = road_at({"x": gate[0], "y": gate[1]}, roads, [ROAD_HALF] * len(roads))
+    passage = None if found is None else (
         found[0], max(ARCH_HALF, found[1] + PILLAR_OFF) + PASSAGE_SIDE)
 
     def free(c, r):
@@ -257,12 +260,13 @@ def dress_gala_gardens(fin, props, prop_types, cell, site, roads, trails, footpr
         ii = slice(max(0, i - 1), i + 2)
         if hard[jj, ii].any() or road_px[j, i] < ROAD_KEEP + r:
             return False
-        if math.hypot(x - site[0], y - site[1]) < SITE_KEEP + r:
+        if math.hypot(x - site[0], y - site[1]) < SITE_KEEP + r or \
+                math.hypot(x - gate[0], y - gate[1]) < SITE_KEEP + r:
             return False
         # (nor in the arch's passage: arches.py, as clear_arches)
-        if arch is not None:
-            (dx, dy), across = arch
-            ox, oy = x - site[0], y - site[1]
+        if passage is not None:
+            (dx, dy), across = passage
+            ox, oy = x - gate[0], y - gate[1]
             if abs(ox * dx + oy * dy) < PASSAGE_ALONG + r and \
                     abs(ox * dy - oy * dx) < across + r:
                 return False

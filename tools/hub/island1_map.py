@@ -27,7 +27,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
-from arches import clear_arches
+from arches import ARCH_HALF, PILLAR_CLEAR, ROAD_HALF as ARCH_ROAD_HALF, clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
@@ -577,17 +577,21 @@ def road_polylines():
 
 
 # The sites the road through them was pushed away from by its meanders (up to ~100 px:
-# their arch stood beside it, on the grass or a square): put back on it, at the nearest
-# point of its centreline, for their arch (island.json's sites; their dressing keeps it
-# clear, site_arch); the rest is laid round their place in SITES, where the road is
-# still drawn through (their plateau, the roads' profiles, the city's lots, their
-# dressing's layout and every other module's clearances: the rest of the island stays
-# as it was)
-ON_THEIR_ROAD = ("urban-tour", "rooftop-arena")
+# their arch stood beside it, on the grass, a square or a lot, a pillar on the road):
+# put back on it, at the nearest point of its centreline, for their arch (island.json's
+# sites; their dressing keeps it clear, site_arch), slid along it, a few px at a time
+# up to ARCH_SLIDE px, until its pillars are clear of the other roads (Retro City's:
+# the roads north and south ending at its place, by the road; arches.py PILLAR_CLEAR);
+# the rest is laid round their place in SITES, where the road is still drawn through
+# (their plateau, the roads' profiles, the city's lots, their dressing's layout and
+# every other module's clearances: the rest of the island stays as it was)
+ON_THEIR_ROAD = ("urban-tour", "rooftop-arena", "gala", "city", "toxic-lab")
+ARCH_SLIDE = 160
 
 
 def _sites_on_road():
-    """{site id: its point on its road (fractions of the box)} for ON_THEIR_ROAD"""
+    """{site id: its point on its road (fractions of the box)} for ON_THEIR_ROAD; the
+    px each was slid along its road in ARCH_SLIDES"""
     roads = road_polylines()
     out = {}
     for sid in ON_THEIR_ROAD:
@@ -603,11 +607,38 @@ def _sites_on_road():
         t = np.clip(np.sum((site - a) * ab, axis=1) / np.maximum(
             np.sum(ab * ab, axis=1), 1e-9), 0, 1)
         near = a + ab * t[:, None]
-        x, y = near[np.argmin(np.hypot(*(near - site).T))]
+        n = int(np.argmin(np.hypot(*(near - site).T)))
+        # (along the road: its length at each point, the nearest point's)
+        lengths = np.concatenate([[0], np.cumsum(np.hypot(*ab.T))])
+        at = lengths[n] + t[n] * np.hypot(*ab[n])
+        others = [np.array([cell(p) for p in road]) * CELL
+                  for j, road in enumerate(roads) if j != k]
+        for slide in sorted(range(-ARCH_SLIDE, ARCH_SLIDE + 1, 4), key=abs):
+            m = int(np.clip(np.searchsorted(lengths, at + slide) - 1, 0, len(ab) - 1))
+            u = np.clip((at + slide - lengths[m]) / max(np.hypot(*ab[m]), 1e-9), 0, 1)
+            point = a[m] + ab[m] * u
+            across = np.array([-ab[m][1], ab[m][0]]) / max(np.hypot(*ab[m]), 1e-9)
+            if all(_polyline_dist(point + side * ARCH_HALF * across, o) >=
+                   ARCH_ROAD_HALF + PILLAR_CLEAR for side in (-1, 1) for o in others):
+                break
+        else:
+            point, slide = near[n], 0
+        ARCH_SLIDES[sid] = slide
+        x, y = point
         out[sid] = (x / (W * CELL), y / (H * CELL))
     return out
 
 
+def _polyline_dist(p, pts):
+    """px from p to a polyline (px)"""
+    a, b = pts[:-1], pts[1:]
+    ab = b - a
+    t = np.clip(np.sum((p - a) * ab, axis=1) / np.maximum(np.sum(ab * ab, axis=1), 1e-9),
+                0, 1)
+    return float(np.min(np.hypot(*(a + ab * t[:, None] - p).T)))
+
+
+ARCH_SLIDES = {}
 SITES_ON_ROAD = _sites_on_road()
 # (to Toit Néon's deck, from where its arch stood on the road up the ramp to its start;
 # last, as Cratère's: laid late, LATE_ROADS)
@@ -2749,7 +2780,7 @@ def export(data, out_dir, holes=()):
         # rounded off: its ground is the rounded one either way, soft_steps.py)
         site_dressed(fin, "gala"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
-        HUB_PROP_SCALE, SEED + 2056)
+        HUB_PROP_SCALE, SEED + 2056, arch=site_arch("gala"))
     # (its lanterns warming the gravel round them at night: a box of its own on the
     # glow map, below the others; the map made now)
     fin["glow_layers"].append(gala_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
@@ -2762,7 +2793,7 @@ def export(data, out_dir, holes=()):
     props = dress_city_park(
         fin, props, PROP_TYPES, CELL, site_dressed(fin, "city"), CITY_LOT,
         CITY_BUILDINGS, [resample_px(r) for r in data["roads"]], trails, HUB_PROP_SCALE,
-        A_WATER, SEED + 2061)
+        A_WATER, SEED + 2061, arch=site_arch("city"))
     # Neon Harbour's security fence round its circuit's square, open where its spur
     # road comes in (last: every other site, road, trail and prop stays where it was;
     # the fence inside the square, on its dry ground)
@@ -2775,6 +2806,9 @@ def export(data, out_dir, holes=()):
         trails, HUB_PROP_SCALE, SEED + 2063)
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
+    print("arches on their road: %s" % ", ".join(
+        "%s (%d, %d) slid %d px" % ((sid,) + tuple(site_arch(sid)) + (ARCH_SLIDES[sid],))
+        for sid in ON_THEIR_ROAD))
     sites = []
     for sid, label, x, y in SITES:
         kind = "arena" if sid.endswith("-arena") else \

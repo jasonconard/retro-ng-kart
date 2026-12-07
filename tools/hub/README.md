@@ -641,7 +641,8 @@ sites (after `dress_gala_gardens`; SEED + 2061):
 
 - The course: a loop along the streets round the 3 x 3 lots west and south of the
   site's lot (LOOP_LOTS: corners (3 750, 11 850), (3 300, 11 850), (3 300, 12 300),
-  (3 750, 12 300); 1 769 px), through the arch. Painted into the city's street decal
+  (3 750, 12 300); 1 719 px), through the arch (on the road to the harbour, by the
+  site: `arch`, ON_THEIR_ROAD; the course diagonal through it). Painted into the city's street decal
   (its texels in the loop's box only): pink and white curbs along the carriageways, a
   white turn arrow before each corner, a chequered start line under the arch. Each
   corner's outside walled by pink barriers (`roofprop` 8, 15 in all), on the sidewalks
@@ -1361,12 +1362,31 @@ PASSAGE_ALONG (48) px along it, but the ground's own pieces (FLOOR_OK: Visite Ur
 paving, the bridges' decks, Toit Néon's façades) and the birds. `road_at` mirrors
 `roadAt` (a road through the site wins over one ending there, a circuit's over the
 island's, within 120 px). Sites with no road within reach, on a circuit's road (its
-start line) or entered by a pad are left alone. `roadAt` turns the arch of an arena
-with no road near toward the nearest road (its spur road's end). Visite Urbaine's and
-Toit Néon's arches are put on their road's centreline (`ON_THEIR_ROAD` /
-`SITES_ON_ROAD` in island1_map.py: the road meanders ~100 px off the site's point);
-everything else stays laid round the site's point in SITES. `check_island.py` lists
-what is left (`props_in_arches`, none allowed; today 0).
+start line) or entered by a pad have their passage left alone; every arch's pillars,
+the circuits' starts' too, are cleared all the same (a prop's trunk within PILLAR_KEEP,
+12 px, of a pillar's axis: today a `nordprop` at Valhalla's start, a fern at Jungle
+Volcanique's). `roadAt` turns the arch of an arena with no road near toward the nearest
+road (its spur road's end).
+
+The arches put back on their road (`ON_THEIR_ROAD` / `SITES_ON_ROAD` in
+island1_map.py): where the road through a site meanders off the site's point, or the
+site is where two roads meet, the arch goes to the nearest point of the road's
+centreline, slid along it (4 px steps, up to ARCH_SLIDE 160 px) until both pillars are
+PILLAR_CLEAR (16) px beyond the half width of every other road; island.json's site is
+that point, the dressing gets it as `arch` (Visite Urbaine's boards, Toit Néon's spur
+road, the gala's forecourt, Retro City's course and start line). Today: Visite Urbaine
+(4 652, 13 482), Toit Néon's former arch (4 392, 10 481; its arch in the game stands at
+its start on the deck, 4 777, 10 400, across the end of its spur road), Soirée de Gala
+(8 864, 15 398; was 45 px off the road, a pillar on it), Retro City (3 662, 11 908;
+was 57 px off the road at the end of the roads north and south, a pillar on the north
+one: slid 48 px toward the harbour, off them) and Labo Toxique (11 734, 17 794; the site where
+the gala's road meets the road to the illusions, a pillar on the latter: slid 32 px
+back up the gala's road). Everything else stays laid round the site's point in SITES.
+`check_island.py` lists
+what is left (`props_in_arches`, none allowed; today 0) and the arches against the
+roads (`arch_faults`, none allowed; today 0): an arch more than ARCH_ON_ROAD (8) px off
+its road's centreline, or, over an island road, a pillar within another road's half
+width plus PILLAR_CLEAR of its centreline.
 
 ### Lava Works' valley of forges (`forge_valley.py`)
 
@@ -1979,7 +1999,8 @@ scaled by the performance profile. Each biome's list and odds: `BIOME_WEATHERS` 
 
 Reports height spikes (none allowed), bridge decks more than 60 px over their water,
 walls of water, props in the water (but WET_OK's) or on a road (but ON_ROAD_OK's and
-ON_ROAD_VARIANTS'), props in an arch (`props_in_arches`), floating props, the tunnel's
+ON_ROAD_VARIANTS'), props in an arch or through a pillar (`props_in_arches`), arches
+off their road or a pillar on another road (`arch_faults`), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
@@ -1989,7 +2010,7 @@ circuit's square, none in the water).
 
 Today: 19 biomes, 42 642 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
-0 in arches, 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
+0 in arches, 0 arch faults, 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; heights 0..1 484 px.
 
 ### The other checks

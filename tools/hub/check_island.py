@@ -2,7 +2,8 @@
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
 decks or water far too high, props standing in the water or on a road, big props whose feet
-float (footings.py), props in a site's arch or its passage (arches.py), props of an
+float (footings.py), props in a site's arch, its passage or through a pillar, an arch
+off its road's centreline or a pillar on another road (arches.py), props of an
 unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
 little ground or its mouths off its floor (tunnels.py), the city's streets running
 into the water, joined to no road or stopping short of one (check_streets.py). Prints a report; exits 1 when something is beyond the tolerances (the
@@ -18,7 +19,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
-from arches import in_arches
+from arches import arch_faults, in_arches
 from circuit_features import check as check_features
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
@@ -214,6 +215,12 @@ def main():
     if arched:
         problems.append("%d props in a site's arch, first: %s" % (len(arched), ", ".join(
             "%s %s (%d, %d)" % (sid, types[p[0]], p[1], p[2]) for sid, p in arched[:6])))
+    # (each arch on its road's centreline, its pillars off the other roads: arches.py)
+    faults = arch_faults(info["sites"], info["roads"], info.get("roadHalves", []))
+    report["arch_faults"] = len(faults)
+    if faults:
+        problems.append("%d arches off their road, first: %s" % (len(faults), ", ".join(
+            "%s %s" % fault for fault in faults[:6])))
     # (the city's streets: none into the water, none joined to no road, the island's
     # roads through the city joined by them, few stopping short of a road:
     # check_streets.py; imported here, it imports this module)
