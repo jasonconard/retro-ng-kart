@@ -519,6 +519,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (a half tunnel cut in a cliff: its back wall's rock and its arcade's low wall on
   // either side of the road, the biggest of its pieces' own, SOLID_VARIANTS)
   cliffgallery: CLIFF_GALLERY_WALLS,
+  // (a culvert's head beside a road or a trail: its headwall)
+  culvert: [14, 1.8],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
