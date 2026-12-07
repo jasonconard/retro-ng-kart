@@ -187,6 +187,35 @@ describe("hub props: the poorer models afar", () => {
     expect(propModel("pine", true)).toBeNull();
   });
 
+  it("has one for the woods' and Valhalla's pieces, far poorer, same variants", () => {
+    for (const type of ["woodland", "nordprop"]) {
+      expect(hasFarModel(type), type).toBe(true);
+      const near = propModel(type)!;
+      const far = propModel(type, true)!;
+      const count = (g: typeof near) => g.getAttribute("position").count;
+      expect(count(far), type).toBeLessThan(count(near) / 4);
+      // (the same variant bits, each drawn)
+      const bits = (g: typeof near) => {
+        const part = g.getAttribute("hubPart");
+        const set = new Set<number>();
+        for (let i = 0; i < part.count; i++) {
+          set.add(part.getX(i));
+        }
+        return [...set].sort((a, b) => a - b);
+      };
+      expect(bits(far), type).toEqual(bits(near));
+      // (as big: the same props seen afar)
+      near.computeBoundingBox();
+      far.computeBoundingBox();
+      expect(far.boundingBox!.max.z, type).toBeGreaterThan(
+        near.boundingBox!.max.z * 0.8
+      );
+      expect(far.boundingBox!.max.x, type).toBeGreaterThan(
+        near.boundingBox!.max.x * 0.7
+      );
+    }
+  });
+
   it("draws a prop in its poorer model beyond FAR_MODEL_FROM only", () => {
     const near2 = (FAR_MODEL_FROM - 1) ** 2;
     const far2 = (FAR_MODEL_FROM + 1) ** 2;
