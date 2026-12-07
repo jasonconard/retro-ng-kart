@@ -408,6 +408,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   watermill: WATERMILL_WALLS,
   // (the ruined castle: its pieces' own, SOLID_VARIANTS, its curtain wall here)
   castle: CASTLE_WALLS,
+  // (Valhalla's great hall and its longship, its small pieces: their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  longhall: [17, 37],
+  nordprop: [1.8, 1.8, 11],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -440,6 +444,18 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (the ruined castle's curtain wall (its breach open into the courtyard), its keep
   // with its buttresses, its fallen blocks)
   castle: { 1: CASTLE_WALLS, 2: [13, 13], 4: 5 },
+  // (Valhalla's great hall, its longship on its rollers and props; its runestones,
+  // braziers, shield racks, palisade's sections, the gate's two posts (the kart drives
+  // between them), spectral trees' trunks)
+  longhall: { 1: [17, 37], 2: [10, 34] },
+  nordprop: {
+    1: 3,
+    2: 2.4,
+    4: [7, 1.6],
+    8: [12, 1.8],
+    16: [1.8, 1.8, 11],
+    32: 2,
+  },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

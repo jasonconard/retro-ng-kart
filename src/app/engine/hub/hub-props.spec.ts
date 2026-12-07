@@ -717,3 +717,98 @@ describe("hub props: the countryside's water mills and ruined castle", () => {
     expect(top[4]).toBeLessThan(5);
   });
 });
+
+describe("hub props: Valhalla's hall of the fallen", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("builds the great hall within its solid, tall, its plinth under the ground", () => {
+    expect(SOLID_VARIANTS["longhall"][1]).toEqual([17, 37]);
+    const hall = variant("longhall", 1);
+    expect(hall.count).toBeGreaterThan(0);
+    expect(hall.x).toBeLessThanOrEqual(17);
+    expect(hall.y).toBeLessThanOrEqual(37);
+    expect(hall.z).toBeGreaterThan(36);
+    expect(hall.low).toBeLessThanOrEqual(-35);
+    // (its open doors and the slits under its eaves: the fire inside)
+    expect(hall.bright).toBeGreaterThan(20);
+  });
+
+  it("builds the longship on its rollers within its solid, its sail high", () => {
+    expect(SOLID_VARIANTS["longhall"][2]).toEqual([10, 34]);
+    const ship = variant("longhall", 2);
+    expect(ship.x).toBeLessThanOrEqual(10);
+    expect(ship.y).toBeLessThanOrEqual(34);
+    expect(ship.z).toBeGreaterThan(28);
+    expect(ship.low).toBeGreaterThan(-1);
+  });
+
+  it("draws its six small pieces as parts within their solids, fires and runes lit", () => {
+    const geometry = propModel("nordprop");
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
+    const rune = variant("nordprop", 1);
+    expect(rune.x).toBeLessThanOrEqual(3);
+    expect(rune.y).toBeLessThanOrEqual(2);
+    expect(rune.z).toBeGreaterThan(11);
+    expect(rune.bright).toBeGreaterThan(30);
+    const brazier = variant("nordprop", 2);
+    expect(brazier.x).toBeLessThanOrEqual(2.4);
+    expect(brazier.y).toBeLessThanOrEqual(2.4);
+    expect(brazier.bright).toBeGreaterThan(20);
+    const rack = variant("nordprop", 4);
+    expect(rack.x).toBeLessThanOrEqual(7);
+    expect(rack.y).toBeLessThanOrEqual(2);
+    const stakes = variant("nordprop", 8);
+    expect(stakes.x).toBeLessThanOrEqual(12);
+    expect(stakes.y).toBeLessThanOrEqual(1.8);
+    expect(stakes.z).toBeGreaterThan(11);
+    const gate = variant("nordprop", 16);
+    expect(gate.z).toBeGreaterThan(22);
+    expect(gate.bright).toBeGreaterThan(0);
+    const ghost = variant("nordprop", 32);
+    expect(ghost.z).toBeGreaterThan(22);
+    expect(ghost.bright).toBeGreaterThan(0);
+  });
+
+  it("leaves the gate's way open: nothing between its posts under the lintel", () => {
+    const geometry = propModel("nordprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 16) {
+        continue;
+      }
+      // (the lintel at 18, its shield hanging a little lower)
+      if (Math.abs(position?.getX(i) ?? 0) < 9) {
+        expect(position?.getZ(i) ?? 0).toBeGreaterThanOrEqual(16);
+      }
+    }
+    // (its two posts stop the kart, 11 out on either side)
+    expect(SOLID_VARIANTS["nordprop"][16]).toEqual([1.8, 1.8, 11]);
+    expect(SOLID_PROPS["nordprop"]).toEqual([1.8, 1.8, 11]);
+  });
+});
