@@ -521,6 +521,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   cliffgallery: CLIFF_GALLERY_WALLS,
   // (the gala's French garden: its pieces' own, SOLID_VARIANTS, the biggest here)
   galaprop: 8.5,
+  // (a culvert's head beside a road or a trail: its headwall)
+  culvert: [14, 1.8],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart

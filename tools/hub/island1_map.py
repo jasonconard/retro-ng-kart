@@ -942,7 +942,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the gala's French garden round its palace: statues, clipped yews,
               # orange trees in their planters, lantern posts, round pools and urns:
               # variants, gala_gardens.py)
-              "galaprop"]
+              "galaprop",
+              # (the culverts' stone heads where a stream passes under a road or a
+              # trail: streams.py)
+              "culvert"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2288,8 +2291,8 @@ def export(data, out_dir):
         fin, names, props, PROP_TYPES, CELL,
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
         [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
-        trails + approaches, footprint_cells, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
-        HUB_PROP_SCALE, shape_banks, A_WATER, SEED + 2054)
+        trails, approaches, footprint_cells, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
+        HUB_PROP_SCALE, A_WATER, SEED + 2054)
     # Soirée de Gala's French garden round its palace (with the dressed sites, but
     # laid last, after the streams: their search for sources runs over the whole
     # island round every prop, so a prop more anywhere moves them all; every other

@@ -44,9 +44,9 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
 #: Ninja's footbridge over its koi pond; the mist at the falls' foot; Neon Harbour's
-#: ship, tugs and buoys)
+#: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
-          "minecart", "ninjaprop", "mist", "portcrane", "portprop"}
+          "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert"}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,

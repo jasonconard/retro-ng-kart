@@ -1939,7 +1939,83 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A statue, a clipped yew cone, an orange tree in its planter, a lantern post, a
    * round pool or an urn: PARTS, its variants (galaPropParts) */
   galaprop: () => undefined,
+  // ---- The culverts where a stream passes under a road or a trail (streams.py) ----
+  /** A head beside the road (along x, 27 long, its front +y facing the stream): see
+   * culvertHead(), its moss PARTS (culvertParts) */
+  culvert: (b) => culvertHead(b),
 };
+
+const CULVERT_DARK = "#2b2a27";
+
+/**
+ * A culvert's head (along x, its front +y toward the stream, the ground at z 0): a
+ * stone headwall going down under the bank to the water, its courses and coping, its
+ * round dark mouth ringed by voussoirs and a keystone, two wing walls splayed toward
+ * the stream
+ */
+function culvertHead(b: LowPolyBuilder) {
+  const half = 13.5;
+  const foot = -14;
+  const face = 1.65;
+  b.box([0, 0, foot], half * 2, 3.2, 4.5 - foot, 0, BRIDGE_STONE);
+  for (const z of [-4, 1.6]) {
+    b.box([0, 0, z], half * 2 + 0.1, 3.3, 0.35, 0, BRIDGE_STONE_DARK);
+  }
+  b.box([0, 0.1, 4.5], half * 2 + 1.2, 4, 1.1, 0, BRIDGE_STONE_LIGHT);
+  // The mouth: a half disc over its square foot, its voussoirs round it
+  const r = 4.5;
+  const zc = -3.2;
+  const ring = 1.7;
+  const steps = 8;
+  const at = (a: number, radius: number, y: number): Vec => [
+    Math.cos(a) * radius,
+    y,
+    zc + Math.sin(a) * radius,
+  ];
+  for (let k = 0; k < steps; k++) {
+    const a0 = (Math.PI * k) / steps;
+    const a1 = (Math.PI * (k + 1)) / steps;
+    b.tri([0, face, zc], at(a0, r, face), at(a1, r, face), CULVERT_DARK, true);
+    quad(
+      b,
+      at(a0, r, face + 0.1),
+      at(a0, r + ring, face + 0.1),
+      at(a1, r + ring, face + 0.1),
+      at(a1, r, face + 0.1),
+      k % 2 ? BRIDGE_STONE_DARK : WALL_STONE,
+      false,
+      true
+    );
+  }
+  quad(
+    b,
+    [-r, face, foot],
+    [r, face, foot],
+    [r, face, zc],
+    [-r, face, zc],
+    CULVERT_DARK,
+    false,
+    true
+  );
+  b.box([0, face - 0.3, zc + r - 0.4], 1.9, 1, ring + 1, 0, BRIDGE_STONE_LIGHT);
+  // The wing walls, splayed toward the stream, their coping
+  for (const side of [-1, 1]) {
+    const turn = -side * 0.5;
+    const o: Vec = [side * (half - 0.6), 3.6, foot];
+    b.box(o, 2.4, 6.5, 2.5 - foot, turn, BRIDGE_STONE);
+    b.box([o[0], o[1], 2.5], 2.9, 6.9, 0.8, turn, BRIDGE_STONE_LIGHT);
+  }
+}
+
+/** A culvert's head: moss on its coping and down its face (hue bit 1), or clean */
+function culvertParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    b.box([-6.5, 0.2, 5.6], 8, 3.6, 0.4, 0, MOSS);
+    b.box([7.5, 0.5, 5.6], 4.5, 3, 0.35, 0, MOSS_LIGHT);
+    b.box([-9, 1.75, -0.5], 3.4, 0.3, 6, 0, MOSS);
+    b.box([9.5, 1.75, 0.5], 2.2, 0.3, 4.5, 0, MOSS_LIGHT);
+  });
+}
 
 const NINJA_ROOF = "#3a3640";
 const NINJA_ROOF_DARK = "#2a272e";
@@ -11218,6 +11294,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   tunnelsection: tunnelSectionParts,
   cliffgallery: cliffGalleryParts,
   galaprop: galaPropParts,
+  culvert: culvertParts,
 };
 
 /**
