@@ -11585,7 +11585,10 @@ export const LANDMARK_FAR_FROM = 1200;
  * The heaviest landmarks too, beyond their own distance (`from`: LANDMARK_FAR_FROM):
  * the castle and its watchtowers (3242 triangles down to ~580), Circuit Tina's
  * grandstand, timing tower, pits and gantry (6006 to ~640), Toit Néon's towers (2585
- * to ~460), the city's skyscrapers (tower: 195 to ~120, tower2: 324 to ~150).
+ * to ~460), the city's skyscrapers (tower: 195 to ~120, tower2: 324 to ~150), the
+ * chalets (545 to ~160), Neon Harbour's crane, ship and warehouse (1287 to ~560),
+ * Valhalla's hall and longship (3817 to ~500), the garden's impossible shapes (719 to
+ * ~430), the space centre (3196 to ~950).
  * Same materials as the full models (same variants, colors, lights).
  */
 const FAR_MODELS: Record<
@@ -11612,6 +11615,27 @@ const FAR_MODELS: Record<
   rooftower: {
     model: () => undefined,
     parts: farRoofTowerParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  chalet: { model: farChalet, parts: farChaletParts, from: LANDMARK_FAR_FROM },
+  portcrane: {
+    model: () => undefined,
+    parts: farPortCraneParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  longhall: {
+    model: () => undefined,
+    parts: farLonghallParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  impossible: {
+    model: () => undefined,
+    parts: farImpossibleParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  orbitpad: {
+    model: () => undefined,
+    parts: farOrbitPadParts,
     from: LANDMARK_FAR_FROM,
   },
   hedge: {
@@ -12659,6 +12683,1115 @@ function farRoofParapet(b: LowPolyBuilder, hx: number, hy: number, z: number) {
       true
     );
   }
+}
+
+/** A thin flat strip from a to c, `w` high (a lattice's member seen afar) */
+function farStrip(b: LowPolyBuilder, a: Vec, c: Vec, w: number, color: string) {
+  const h = w / 2;
+  quad(
+    b,
+    [a[0], a[1], a[2] - h],
+    [c[0], c[1], c[2] - h],
+    [c[0], c[1], c[2] + h],
+    [a[0], a[1], a[2] + h],
+    color,
+    false,
+    true
+  );
+}
+
+/** A small round piece seen afar (a blob's place): an eight-faced gem, r big */
+function farGem(
+  b: LowPolyBuilder,
+  c: Vec,
+  r: number,
+  color: string,
+  bright = false
+) {
+  const ring: Vec[] = [0, 1, 2, 3].map((k) => [
+    c[0] + Math.cos((k * Math.PI) / 2) * r,
+    c[1] + Math.sin((k * Math.PI) / 2) * r,
+    c[2],
+  ]);
+  for (const tip of [r, -r]) {
+    for (let k = 0; k < 4; k++) {
+      b.tri(
+        ring[k],
+        ring[(k + 1) % 4],
+        [c[0], c[1], c[2] + tip],
+        color,
+        true,
+        bright
+      );
+    }
+  }
+}
+
+/** A round shield seen afar: a flat diamond at c on a wall facing x */
+function farShield(b: LowPolyBuilder, c: Vec, r: number, color: string) {
+  const [x, y, z] = c;
+  quad(
+    b,
+    [x, y - r, z],
+    [x, y, z - r],
+    [x, y + r, z],
+    [x, y, z + r],
+    color,
+    false,
+    true
+  );
+}
+
+/**
+ * A chalet seen afar (chalet's poorer model, with farChaletParts: 545 triangles down
+ * to ~165): its footing, gables, balcony (its glass door lit), door, windows (lit at
+ * night, the same ids) on their shutters, chimney and woodpile
+ */
+function farChalet(b: LowPolyBuilder) {
+  const [hx, hy] = [10.5, 8.5];
+  b.box([0, 0, FOOTING_Z], 22, 18, 2 - FOOTING_Z, 0, STONE_GREY);
+  ends(
+    b,
+    [
+      [-hx, 13],
+      [0, 27.5],
+      [hx, 13],
+    ],
+    hy,
+    WOOD_LIGHT,
+    true
+  );
+  b.box([0, hy + 1.7, 12.2], 18, 3.4, 0.8, 0, WOOD_DARK);
+  b.box([0, hy + 3.2, 13], 18, 0.7, 3.4, 0, WOOD_LIGHT);
+  panel(b, hx, hy, "front", 0, 3.4, 13, 18.5, LIT_WARM, true);
+  panel(b, hx, hy, "front", 5, 3.6, -1, 6.8, WOOD_DARK, false, 0.3);
+  const windows: [Side, number][] = [
+    ["front", -4.5],
+    ["back", -3.5],
+    ["back", 3.5],
+    ["left", -3],
+    ["left", 3],
+    ["right", -3],
+    ["right", 3],
+  ];
+  windows.forEach(([side, u], k) => {
+    panel(b, hx, hy, side, u, 6.1, 3.4, 7.6, CHALET_SHUTTER, false, 0.3);
+    lampPanel(b, k, hx, hy, side, u, 3, 3.6, 7.4, WINDOW_BLUE, 0.4);
+  });
+  b.box([-5, -3.5, 17], 2.8, 2.8, 14.8, 0, STONE_GREY);
+  b.box([hx + 1.2, -3, -1], 2, 9, 6, 0, WOOD_CUT);
+}
+
+/** The chalet's variant parts seen afar: its walls (wood or stone), its roof (bare or snowed) */
+function farChaletParts(b: LowPolyBuilder, part: PropPart) {
+  const [hx, hy] = [10.5, 8.5];
+  part(2, 0, 0, () => {
+    b.box([0, 0, 2], hx * 2, hy * 2, 11, 0, CHALET_WOOD);
+    band(b, hx, hy, 7.8, 8.25, CHALET_WOOD_DARK, 0.15);
+  });
+  part(2, 1, 0, () => {
+    b.box([0, 0, 2], hx * 2, hy * 2, 11, 0, CHALET_STONE);
+  });
+  const slope: [number, number][] = [
+    [-13.5, 11.5],
+    [0, 29],
+    [13.5, 11.5],
+  ];
+  for (const snowed of [0, 1]) {
+    part(1, snowed, 0, () => {
+      roof(b, slope, 11.5, snowed ? SNOW : CHALET_ROOF, true);
+      const trim = snowed ? SNOW : WOOD_DARK;
+      b.prism([0, -11.7, 29], [0, 11.7, 29], 0.7, 0.7, 3, trim);
+      for (const side of [-1, 1]) {
+        b.prism(
+          [side * 13.4, -11.6, 11.6],
+          [side * 13.4, 11.6, 11.6],
+          0.6,
+          0.6,
+          3,
+          trim
+        );
+      }
+    });
+  }
+}
+
+/**
+ * The garden's impossible shapes seen afar (impossibleParts' poorer model, same bits:
+ * 719 triangles down to ~400): the endless stair's pillars, landings and flights (two
+ * blocks each), the arch to nowhere on fewer voussoirs (its keystone and its other sky
+ * glowing), its floating steps, the balanced cube's frame, their moons
+ */
+function farImpossibleParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const c = 12;
+    const corners: [number, number][] = [
+      [-c, -c],
+      [c, -c],
+      [c, c],
+      [-c, c],
+    ];
+    const landings = [8, 16, 24, 32, 40];
+    b.box([0, 0, 0], 31, 31, 1.2, 0, DREAM_STONE_DARK);
+    corners.forEach(([x, y], k) => {
+      const top = k === 0 ? landings[4] : landings[k];
+      b.box([x, y, 1.2], 4, 4, top - 1.2, 0, DREAM_STONE);
+      b.box([x, y, landings[k] - 1.6], 7, 7, 1.6, 0, DREAM_TRIM);
+      if (k === 0) {
+        b.box([x, y, top - 1.6], 7, 7, 1.6, 0, DREAM_TRIM);
+      }
+    });
+    for (let k = 0; k < 4; k++) {
+      const [ax, ay] = corners[k];
+      const [bx, by] = corners[(k + 1) % 4];
+      const [za, zb] = [landings[k], landings[k + 1]];
+      const [dx, dy] = [Math.sign(bx - ax), Math.sign(by - ay)];
+      const length = 2 * c - 7;
+      for (let i = 0; i < 2; i++) {
+        const t = 3.5 + ((i + 0.5) / 2) * length;
+        const top = za + ((zb - za) * (2 * i + 2)) / 5;
+        b.box(
+          [ax + dx * t, ay + dy * t, top - 2.4],
+          dx ? length / 2 : 6,
+          dy ? length / 2 : 6,
+          2.4,
+          0,
+          i % 2 ? DREAM_STONE : DREAM_TRIM
+        );
+      }
+    }
+    farGem(b, [0, 0, 22], 3.2, MOON_GLOW, true);
+  });
+  part(2, 1, 0, () => {
+    const [x, half, top] = [14, 2.5, 18];
+    b.box([0, 0, 0], 36, 7, 0.6, 0, DREAM_STONE_DARK);
+    for (const s of [-1, 1]) {
+      b.box([s * x, 0, 0], half * 2, half * 2, top, 0, DREAM_STONE);
+      b.box([s * x, 0, top], 6.5, 6.5, 1.5, 0, DREAM_TRIM);
+    }
+    const [inner, outer, z0, n] = [x - half, x + half, top + 1.5, 5];
+    const at = (r: number, a: number, y: number): Vec => [
+      Math.cos(a) * r,
+      y,
+      z0 + Math.sin(a) * r,
+    ];
+    for (let i = 0; i < n; i++) {
+      const [a0, a1] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI];
+      const glow = i === 2;
+      const color = glow ? MOON_GLOW : [DREAM_STONE, DREAM_TRIM][i % 2];
+      for (const y of [half, -half]) {
+        quad(
+          b,
+          at(inner, a0, y),
+          at(outer, a0, y),
+          at(outer, a1, y),
+          at(inner, a1, y),
+          color,
+          glow,
+          true
+        );
+      }
+      quad(
+        b,
+        at(outer, a0, half),
+        at(outer, a0, -half),
+        at(outer, a1, -half),
+        at(outer, a1, half),
+        color,
+        glow,
+        true
+      );
+      quad(
+        b,
+        at(inner, a0, -half),
+        at(inner, a0, half),
+        at(inner, a1, half),
+        at(inner, a1, -half),
+        DREAM_STONE_DARK,
+        false,
+        true
+      );
+    }
+    const bands = [9, 13, z0];
+    for (let k = 0; k < 2; k++) {
+      quad(
+        b,
+        [-inner, 0, bands[k]],
+        [inner, 0, bands[k]],
+        [inner, 0, bands[k + 1]],
+        [-inner, 0, bands[k + 1]],
+        SKY_PORTAL[3 - k],
+        true,
+        true
+      );
+    }
+    for (let i = 0; i < n; i++) {
+      const [a0, a1] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI];
+      b.tri(
+        [0, 0, z0],
+        at(inner, a0, 0),
+        at(inner, a1, 0),
+        SKY_PORTAL[i === 2 ? 0 : 1],
+        true,
+        true
+      );
+    }
+    for (let k = 0; k < 4; k++) {
+      b.box(
+        [0, -5 - k * 5, z0 + outer + 2 + k * 4],
+        9 - k,
+        3.4,
+        1.4,
+        0,
+        k % 2 ? DREAM_STONE : DREAM_TRIM
+      );
+    }
+  });
+  part(4, 1, 0, () => {
+    const s = 9;
+    const e1 = [1 / Math.SQRT2, -1 / Math.SQRT2, 0];
+    const e2 = [1 / Math.sqrt(6), 1 / Math.sqrt(6), -2 / Math.sqrt(6)];
+    const e3 = [1 / Math.sqrt(3), 1 / Math.sqrt(3), 1 / Math.sqrt(3)];
+    const lift = s * Math.sqrt(3);
+    const corner = (i: number, j: number, k: number): Vec => {
+      const v = [i * s, j * s, k * s];
+      const dot = (e: number[]) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2];
+      return [dot(e1), dot(e2), dot(e3) + lift];
+    };
+    drum(b, 0, 0, 0, 1, 4, 3.4, 5, DREAM_STONE_DARK);
+    const bar = (a: Vec, c: Vec, color: string) =>
+      b.prism(a, c, 1.7, 1.7, 3, color);
+    for (const i of [-1, 1]) {
+      for (const j of [-1, 1]) {
+        bar(corner(-1, i, j), corner(1, i, j), DREAM_STONE);
+        bar(corner(i, -1, j), corner(i, 1, j), DREAM_TRIM);
+        bar(corner(i, j, -1), corner(i, j, 1), DREAM_STONE);
+      }
+    }
+    farGem(b, [0, 0, lift], 3.6, MOON_GLOW, true);
+  });
+}
+
+/**
+ * Valhalla's hall and longship seen afar (longhallParts' poorer model, same bits:
+ * 3817 triangles down to ~480): the hall's bowed walls in fewer strips, its roof
+ * sagging between its raised ends, its gables, posts, shields, glowing slits and open
+ * doors, its crossed bargeboards and their gilded heads; the longship's hull in its
+ * three strakes, its deck, stem and dragon head (its eyes glowing), its stern, mast,
+ * striped sail, shields and rollers
+ */
+function farLonghallParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { half, foot, top, overhang, eave, ridgeEnd } = LONGHALL;
+    b.box([0, 0, FOOTING_Z], 30, 71, foot - FOOTING_Z, 0, NORD_STONE);
+    const n = 6;
+    for (let k = 0; k < n; k++) {
+      const y0 = -half + (2 * half * k) / n;
+      const y1 = -half + (2 * half * (k + 1)) / n;
+      const color = k % 2 ? NORD_WOOD : NORD_WOOD_DARK;
+      for (const s of [-1, 1]) {
+        const x0 = s * hallHalf(y0);
+        const x1 = s * hallHalf(y1);
+        quad(
+          b,
+          [x0, y0, foot],
+          [x1, y1, foot],
+          [x1, y1, top],
+          [x0, y0, top],
+          color
+        );
+      }
+    }
+    for (const s of [-1, 1]) {
+      const y = s * half;
+      const w = hallHalf(y);
+      const outline: Vec[] = [
+        [-w, y, foot],
+        [w, y, foot],
+        [w, y, hallRoof(w, y)],
+        [0, y, hallRidge(y) - 0.3],
+        [-w, y, hallRoof(w, y)],
+      ];
+      for (let i = 1; i + 1 < outline.length; i++) {
+        b.tri(outline[0], outline[i], outline[i + 1], NORD_WOOD, true);
+      }
+    }
+    const m = 6;
+    for (let k = 0; k < m; k++) {
+      const y0 = -half - 1.5 + ((2 * half + 3) * k) / m;
+      const y1 = -half - 1.5 + ((2 * half + 3) * (k + 1)) / m;
+      for (const s of [-1, 1]) {
+        const p = (y: number, t: number): Vec => {
+          const reach = hallHalf(y) + overhang;
+          return [s * reach * (1 - t), y, eave + (hallRidge(y) - eave) * t];
+        };
+        quad(
+          b,
+          p(y0, 0),
+          p(y1, 0),
+          p(y1, 1),
+          p(y0, 1),
+          k % 2 ? NORD_ROOF : NORD_ROOF_DARK,
+          false,
+          true
+        );
+      }
+    }
+    b.box([0, 0, hallRidge(0) - 0.5], 4, 6, 3, 0, NORD_WOOD_DARK);
+    for (const y of [-26, 0, 26]) {
+      for (const s of [-1, 1]) {
+        const w = hallHalf(y);
+        b.prism(
+          [s * (w + 2.5), y, -0.5],
+          [s * (w + 0.4), y, eave - 0.6],
+          0.5,
+          0.45,
+          3,
+          NORD_WOOD_LIGHT
+        );
+      }
+    }
+    let paint = 0;
+    for (let y = -29; y <= 29; y += 6.5) {
+      for (const s of [-1, 1]) {
+        farShield(
+          b,
+          [s * (hallHalf(y) + 0.5), y, 8],
+          2.2,
+          NORD_SHIELDS[paint++ % NORD_SHIELDS.length]
+        );
+      }
+    }
+    for (const y of [-20, -6.5, 6.5, 20]) {
+      for (const s of [-1, 1]) {
+        const x = s * (hallHalf(y) + 0.3);
+        quad(
+          b,
+          [x, y - 1.2, 9.8],
+          [x, y + 1.2, 9.8],
+          [x, y + 1.2, 11],
+          [x, y - 1.2, 11],
+          HALL_FIRE,
+          true
+        );
+      }
+    }
+    const front = half + 0.25;
+    quad(
+      b,
+      [-3.2, front, foot],
+      [3.2, front, foot],
+      [3.2, front, foot + 9],
+      [-3.2, front, foot + 9],
+      HALL_FIRE,
+      true
+    );
+    for (const x of [-3.9, 3.9]) {
+      b.box([x, front + 0.2, foot - 0.2], 1.4, 1.2, 10.4, 0, NORD_WOOD_LIGHT);
+    }
+    b.box([0, front + 0.2, foot + 9], 9.2, 1.2, 1.4, 0, NORD_WOOD_LIGHT);
+    panel(
+      b,
+      0,
+      half,
+      "back",
+      0,
+      4.4,
+      foot,
+      foot + 7.5,
+      NORD_WOOD_DARK,
+      false,
+      0.3
+    );
+    for (const s of [-1, 1]) {
+      const y = s * (half + 1.7);
+      const reach = hallHalf(s * half) + overhang;
+      const apex = ridgeEnd + 0.4;
+      const slope = (apex - eave) / reach;
+      for (const side of [-1, 1]) {
+        const start: Vec = [side * reach, y, eave - 0.3];
+        const tip: Vec = [-side * 4.2, y, apex + 4.2 * slope];
+        b.prism(start, tip, 0.6, 0.5, 3, NORD_WOOD_LIGHT);
+        const curl: Vec = [-side * 5.6, y, apex + 4.2 * slope + 2.4];
+        b.prism(tip, curl, 0.55, 0.4, 3, NORD_WOOD_LIGHT);
+        farGem(b, curl, 0.9, NORD_GOLD);
+      }
+    }
+  });
+  part(2, 1, 0, () => {
+    const half = 30;
+    const beam = (y: number) =>
+      Math.max(0.4, 7 * Math.pow(Math.max(0, 1 - (y / half) ** 2), 0.7));
+    const sheer = (y: number) => 7.5 + 4 * (y / half) ** 4;
+    const keel = (y: number) => 1.4 + 1.4 * (y / half) ** 2;
+    const deckAt = (y: number) => keel(y) + (sheer(y) - keel(y)) * 0.55;
+    const across = [0, 0.78, 0.95, 1];
+    const up = [0, 0.3, 0.65, 1];
+    const strakes = [NORD_WOOD_DARK, NORD_WOOD, NORD_WOOD_DARK];
+    const n = 6;
+    for (let k = 0; k < n; k++) {
+      const y0 = -half + (2 * half * k) / n;
+      const y1 = -half + (2 * half * (k + 1)) / n;
+      for (const s of [-1, 1]) {
+        const at = (y: number, t: number): Vec => [
+          s * beam(y) * across[t],
+          y,
+          keel(y) + (sheer(y) - keel(y)) * up[t],
+        ];
+        for (let t = 0; t < 3; t++) {
+          quad(
+            b,
+            at(y0, t),
+            at(y1, t),
+            at(y1, t + 1),
+            at(y0, t + 1),
+            strakes[t]
+          );
+        }
+      }
+      const w0 = beam(y0) * 0.9;
+      const w1 = beam(y1) * 0.9;
+      quad(
+        b,
+        [-w0, y0, deckAt(y0)],
+        [w0, y0, deckAt(y0)],
+        [w1, y1, deckAt(y1)],
+        [-w1, y1, deckAt(y1)],
+        NORD_WOOD_LIGHT
+      );
+    }
+    const end = sheer(half);
+    b.prism(
+      [0, half, end],
+      [0, half + 1.6, end + 4],
+      0.9,
+      0.8,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism(
+      [0, half + 1.6, end + 4],
+      [0, half + 1.4, end + 7.5],
+      0.8,
+      0.8,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism(
+      [0, half + 1.4, end + 7.5],
+      [0, half + 3.6, end + 8.6],
+      1.1,
+      0.45,
+      3,
+      NORD_WOOD_DARK
+    );
+    farGem(b, [0, half + 1.3, end + 8.4], 1, NORD_GOLD);
+    farGlow(b, [0, half + 2.4, end + 8.9], 0.6, RUNE_GLOW);
+    b.prism(
+      [0, -half, end],
+      [0, -half - 1.6, end + 3.6],
+      0.8,
+      0.65,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism(
+      [0, -half - 1.6, end + 3.6],
+      [0, -half + 0.8, end + 6],
+      0.65,
+      0.4,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism([0, 2, deckAt(2)], [0, 2, 30], 0.6, 0.4, 3, NORD_WOOD_DARK);
+    b.prism([-9, 2, 27], [9, 2, 27], 0.35, 0.35, 3, NORD_WOOD_DARK);
+    const stripes = 6;
+    for (let k = 0; k < stripes; k++) {
+      const x0 = -8.5 + (17 * k) / stripes;
+      const x1 = -8.5 + (17 * (k + 1)) / stripes;
+      const fill = (x: number) => 2.2 * (1 - (x / 9) ** 2);
+      quad(
+        b,
+        [x0, 2.3, 26.8],
+        [x1, 2.3, 26.8],
+        [x1, 2.3 + fill(x1) * 0.7, 13],
+        [x0, 2.3 + fill(x0) * 0.7, 13],
+        k % 2 ? TRIM : SAIL_RED,
+        false,
+        true
+      );
+    }
+    let paint = 0;
+    for (let y = -20; y <= 20; y += 5) {
+      for (const s of [-1, 1]) {
+        farShield(
+          b,
+          [s * (beam(y) + 0.4), y, sheer(y) - 1.4],
+          1.6,
+          NORD_SHIELDS[paint++ % NORD_SHIELDS.length]
+        );
+      }
+    }
+    for (const y of [-17, 0, 17]) {
+      b.prism([-8, y, 0.7], [8, y, 0.7], 0.7, 0.7, 3, WOOD_DARK);
+    }
+  });
+}
+
+/**
+ * Neon Harbour's big pieces seen afar (portCraneParts' poorer model, same bits: 1287
+ * triangles down to ~560): the gantry crane's legs, portal and sills, boom and its truss's
+ * chords, machinery house, A-frame and stays, cab (lit), trolley, spreader and
+ * container, its lights; the container ship's hull, its bays (a stack of each
+ * column's colours), its accommodation block (lit), funnel and lights; the warehouse,
+ * its roof, doors, neon sign and lit windows
+ */
+function farPortCraneParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { x: lx, y: ly, half, top } = PORT_LEG;
+    for (const x of [-lx, lx]) {
+      for (const y of [-ly, ly]) {
+        portBox(
+          b,
+          [x - half, x + half, y - half, y + half, FOOTING_Z, top],
+          PORT_CRANE
+        );
+      }
+      portBox(
+        b,
+        [x - 1.1, x + 1.1, -ly - 1.1, ly + 1.1, top - 3, top],
+        PORT_CRANE
+      );
+      portBox(b, [x - 0.7, x + 0.7, -ly, ly, 12, 13.4], PORT_CRANE);
+    }
+    for (const y of [-ly, ly]) {
+      portBox(
+        b,
+        [-lx - 1.1, lx + 1.1, y - 1.1, y + 1.1, top - 3, top],
+        PORT_CRANE
+      );
+    }
+    portBox(b, [-2.9, 2.9, -20, 58, 29, 31], PORT_CRANE_WHITE);
+    for (const x of [-2.2, 2.2]) {
+      b.prism([x, 10, 34], [x, 58, 31.5], 0.3, 0.3, 3, PORT_CRANE_WHITE);
+      farStrip(b, [x, 10, 32.5], [x, 58, 31.2], 2, PORT_CRANE_WHITE);
+    }
+    portBox(
+      b,
+      [-3.6, 3.6, -19.5, -10, 31, 35.5],
+      PORT_CRANE_WHITE,
+      false,
+      PORT_STEEL
+    );
+    const apex = (x: number): Vec => [x, -2, 46];
+    for (const s of [-1, 1]) {
+      for (const y of [-ly, ly]) {
+        b.prism([s * lx, y, top], apex(s * 2.6), 0.8, 0.6, 3, PORT_CRANE);
+      }
+      for (const y of [58, -20]) {
+        b.prism(apex(s * 2.6), [s * 2.2, y, 31], 0.2, 0.2, 3, PORT_STEEL);
+      }
+      farGlow(b, [s * 2.6, -2, 46.8], 0.55, PORT_RED_LIGHT);
+      farGlow(b, [s * 2.2, 57.6, 31.8], 0.45, PORT_RED_LIGHT);
+    }
+    portBox(b, [-3, 3, -2.6, -1.4, 45, 46.2], PORT_CRANE);
+    portBox(b, [-1.8, 1.8, 13, 16.4, 25.6, 29], PORT_CRANE_WHITE);
+    quad(
+      b,
+      [-1.6, 16.45, 26.2],
+      [1.6, 16.45, 26.2],
+      [1.6, 16.45, 28.4],
+      [-1.6, 16.45, 28.4],
+      PORT_WINDOW_COOL,
+      true,
+      true
+    );
+    portBox(b, [-2.6, 2.6, 36, 40, 31, 32.4], PORT_STEEL_DARK);
+    portBox(b, [-6.2, 6.2, 37, 39, 14.4, 15.2], PORT_HAZARD);
+    b.box([0, 38, 9.2], 12, 5, 5.2, 0, PORT_PAINTS[0][0]);
+    for (const y of [22, 46]) {
+      quad(
+        b,
+        [-1.4, y - 1, 28.6],
+        [1.4, y - 1, 28.6],
+        [1.4, y + 1, 28.6],
+        [-1.4, y + 1, 28.6],
+        PORT_LAMP,
+        true,
+        true
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    portHull(
+      b,
+      [
+        [8.6, -48],
+        [9.4, -40],
+        [9.4, 30],
+        [4.6, 46],
+        [0, 50],
+      ],
+      [
+        [-4, 0.78, PORT_HULL_RED],
+        [0.8, 0.94, PORT_HULL_RED],
+        [7.6, 1, PORT_HULL],
+      ],
+      PORT_DECK
+    );
+    for (const x of [-9.42, 9.42]) {
+      quad(
+        b,
+        [x, -40, 6.4],
+        [x, 30, 6.4],
+        [x, 30, 7.2],
+        [x, -40, 7.2],
+        PORT_CRANE_WHITE,
+        false,
+        true
+      );
+    }
+    // (each column one stack, in its top container's colours, its sides its doors')
+    const tiers = [3, 2, 3, 3, 1, 2, 3, 2, 2, 3, 1, 2, 3, 2, 3];
+    let k = 0;
+    for (let bay = 0; bay < 5; bay++) {
+      const y = -24 + bay * 12.6;
+      for (const x of [-5.6, 0, 5.6]) {
+        const t = tiers[k] - 1;
+        const [main, doors] = PORT_PAINTS[(k * 3 + t * 5) % PORT_PAINTS.length];
+        b.box([x, y, 7.6], 5.2, 12, tiers[k] * 5.2, 0, t % 2 ? doors : main);
+        k++;
+      }
+    }
+    portBox(b, [-7, 7, -44, -33, 7.6, 22], PORT_CRANE_WHITE, false, PORT_STEEL);
+    portBox(
+      b,
+      [-9.8, 9.8, -38, -33.6, 22, 25],
+      PORT_CRANE_WHITE,
+      false,
+      PORT_STEEL
+    );
+    for (const z of [10, 13.5, 17, 20.4]) {
+      quad(
+        b,
+        [-6, -32.95, z],
+        [6, -32.95, z],
+        [6, -32.95, z + 1.2],
+        [-6, -32.95, z + 1.2],
+        z > 15 ? PORT_WINDOW : PORT_WINDOW_COOL,
+        true,
+        true
+      );
+    }
+    quad(
+      b,
+      [-9.4, -33.55, 23],
+      [9.4, -33.55, 23],
+      [9.4, -33.55, 24.4],
+      [-9.4, -33.55, 24.4],
+      PORT_WINDOW_COOL,
+      true,
+      true
+    );
+    portBox(
+      b,
+      [-2.2, 2.2, -45, -40.4, 22, 29],
+      PORT_HULL_RED,
+      false,
+      PORT_RUBBER
+    );
+    farGlow(b, [0, -36, 31.4], 0.5, PORT_LAMP);
+    farGlow(b, [0, 44, 17.4], 0.55, PORT_LAMP);
+    farGlow(b, [0, -47.6, 8.6], 0.5, PORT_LAMP);
+    farGlow(b, [-9.9, -35, 23.4], 0.5, PORT_RED_LIGHT);
+    farGlow(b, [9.9, -35, 23.4], 0.5, PORT_GREEN_LIGHT);
+  });
+  part(4, 1, 0, () => {
+    const wall = "#5e7686";
+    const roofColor = "#474c56";
+    portBox(b, [-20.4, 20.4, -13.4, 13.4, FOOTING_Z, 1], PORT_CONCRETE);
+    portBox(b, [-20, 20, -13, 13, 1, 13], wall, false, roofColor);
+    for (const s of [-1, 1]) {
+      quad(
+        b,
+        [-20.6, s * 13.8, 12.6],
+        [20.6, s * 13.8, 12.6],
+        [20.6, 0, 18],
+        [-20.6, 0, 18],
+        roofColor,
+        false,
+        true
+      );
+      b.tri([s * 20, -13, 13], [s * 20, 13, 13], [s * 20, 0, 18], wall, true);
+    }
+    for (const x of [-9, 9]) {
+      quad(
+        b,
+        [x - 5.6, 13.06, 1],
+        [x + 5.6, 13.06, 1],
+        [x + 5.6, 13.06, 10.2],
+        [x - 5.6, 13.06, 10.2],
+        PORT_HAZARD,
+        false,
+        true
+      );
+      quad(
+        b,
+        [x - 4.8, 13.1, 1],
+        [x + 4.8, 13.1, 1],
+        [x + 4.8, 13.1, 9.4],
+        [x - 4.8, 13.1, 9.4],
+        "#8c9198",
+        false,
+        true
+      );
+      farGlow(b, [x, 13.5, 11], 0.45, PORT_LAMP);
+    }
+    quad(
+      b,
+      [-3.4, 13.12, 3.5],
+      [3.4, 13.12, 3.5],
+      [3.4, 13.12, 12.2],
+      [-3.4, 13.12, 12.2],
+      PORT_RUBBER,
+      false,
+      true
+    );
+    for (const [z0, z1, color] of [
+      [10.6, 11.8, PORT_NEON_PINK],
+      [6.8, 7.25, PORT_NEON_CYAN],
+      [4.2, 4.6, PORT_NEON_CYAN],
+    ] as [number, number, string][]) {
+      quad(
+        b,
+        [-3, 13.16, z0],
+        [3, 13.16, z0],
+        [3, 13.16, z1],
+        [-3, 13.16, z1],
+        color,
+        true,
+        true
+      );
+    }
+    for (const x of [-20.05, 20.05]) {
+      quad(
+        b,
+        [x, -10, 9.6],
+        [x, 10, 9.6],
+        [x, 10, 11.2],
+        [x, -10, 11.2],
+        PORT_WINDOW,
+        true,
+        true
+      );
+    }
+    quad(
+      b,
+      [-17, -13.1, 9.6],
+      [17, -13.1, 9.6],
+      [17, -13.1, 11.2],
+      [-17, -13.1, 11.2],
+      PORT_WINDOW,
+      true,
+      true
+    );
+  });
+}
+
+/**
+ * Station orbitale's space centre seen afar (orbitPadParts' poorer model, same bits
+ * and blinking lights: 3196 triangles down to ~900): the launch pad, its hazard
+ * stripes, the rocket on fewer faces in its bands, its boosters, the service tower's
+ * posts and lattice as flat members, its arms, cabin, crane and mast, the floodlights;
+ * the control centre (its screens, glass and lit bands, radome, mast), the tanks, the
+ * bunker (its slit lit), the beacon and the fence
+ */
+function farOrbitPadParts(b: LowPolyBuilder, part: PropPart) {
+  const { x: tx, y: ty, half: th, top } = ORBIT_TOWER;
+  part(1, 1, 0, () => {
+    const { x: rx, y: ry } = ORBIT_ROCKET;
+    portBox(
+      b,
+      [-30, 30, -30, 30, FOOTING_Z, 3],
+      ORBIT_CONCRETE_DARK,
+      false,
+      ORBIT_CONCRETE
+    );
+    const flat = (x0: number, x1: number, y0: number, y1: number, c: string) =>
+      quad(b, [x0, y0, 3.1], [x1, y0, 3.1], [x1, y1, 3.1], [x0, y1, 3.1], c);
+    flat(rx - 4, rx + 4, -29.6, -7, ROCKET_BLACK);
+    // (the hazard stripes: a black band, its yellow stripes on it)
+    flat(-28, 28, 28.4, 29.6, ROCKET_BLACK);
+    flat(28.4, 29.6, -28, 28, ROCKET_BLACK);
+    flat(-29.6, -28.4, -28, 28, ROCKET_BLACK);
+    for (let k = 0; k < 14; k += 2) {
+      const u = -28 + k * 4;
+      const lift = (x0: number, x1: number, y0: number, y1: number) =>
+        quad(
+          b,
+          [x0, y0, 3.15],
+          [x1, y0, 3.15],
+          [x1, y1, 3.15],
+          [x0, y1, 3.15],
+          HAZARD_YELLOW
+        );
+      lift(u, u + 4, 28.4, 29.6);
+      lift(28.4, 29.6, u, u + 4);
+      lift(-29.6, -28.4, u, u + 4);
+    }
+    portBox(b, [rx - 8, rx + 8, ry - 6, ry + 6, 3, 9], STEEL_DARK);
+    const sides = 6;
+    for (const [z0, z1, r0, r1, color] of [
+      [9, 18, 5.2, 5.2, ROCKET_WHITE],
+      [18, 21, 5.35, 5.35, ROCKET_BLACK],
+      [21, 50, 5.2, 5.2, ROCKET_WHITE],
+      [50, 53, 5.35, 5.35, ORBIT_ORANGE],
+      [53, 75, 5.2, 5.2, ROCKET_WHITE],
+      [75, 82, 5.35, 4.4, ROCKET_BLACK],
+      [82, 96, 4.4, 4.4, ROCKET_WHITE],
+      [96, 98, 4.55, 4.55, GANTRY_RED],
+      [98, 104, 4.4, 4.4, ROCKET_WHITE],
+      [104, 114, 4.8, 4.8, ROCKET_WHITE],
+      [114, 126, 4.8, 0.6, ROCKET_WHITE],
+    ] as [number, number, number, number, string][]) {
+      drum(b, rx, ry, z0, z1, r0, r1, sides, color);
+    }
+    drum(b, rx, ry, 126, 129, 0.6, 0.1, 3, GANTRY_RED);
+    for (const side of [-1, 1]) {
+      const bx = rx + side * 8.6;
+      drum(b, bx, ry, 7, 12, 2.95, 2.95, 5, ROCKET_BLACK);
+      drum(b, bx, ry, 12, 62, 2.8, 2.8, 5, ROCKET_WHITE);
+      drum(b, bx, ry, 62, 70, 2.8, 0.3, 5, ROCKET_WHITE);
+      b.tri(
+        [bx + side * 2.6, ry, 9],
+        [bx + side * 2.6, ry, 19],
+        [bx + side * 5.8, ry, 9],
+        GANTRY_RED,
+        true
+      );
+    }
+    const corners = [
+      [-th, -th],
+      [th, -th],
+      [th, th],
+      [-th, th],
+    ];
+    for (const [sx, sy] of corners) {
+      b.prism(
+        [tx + sx, ty + sy, 3],
+        [tx + sx, ty + sy, top],
+        0.6,
+        0.6,
+        3,
+        GANTRY_RED
+      );
+    }
+    // (the lattice: a ring and a diagonal on each face every 20)
+    for (let z = 23; z <= top; z += 20) {
+      for (let k = 0; k < 4; k++) {
+        const [ax, ay] = corners[k];
+        const [cx, cy] = corners[(k + 1) % 4];
+        farStrip(
+          b,
+          [tx + ax, ty + ay, z],
+          [tx + cx, ty + cy, z],
+          0.7,
+          GANTRY_RED
+        );
+        farStrip(
+          b,
+          [tx + ax, ty + ay, z - 20],
+          [tx + cx, ty + cy, z],
+          0.6,
+          GANTRY_RED
+        );
+      }
+    }
+    for (const z of [70, 100]) {
+      const [x0, x1] = [tx + th, rx - 4.6];
+      b.box([(x0 + x1) / 2, ty, z], x1 - x0, 2.6, 1.4, 0, STEEL_DARK);
+    }
+    b.box([rx - 7, ty, 101.4], 3.4, 3.6, 3.6, 0, BASE_WHITE);
+    portBox(
+      b,
+      [
+        tx - th - 0.6,
+        tx + th + 0.6,
+        ty - th - 0.6,
+        ty + th + 0.6,
+        top,
+        top + 1.2,
+      ],
+      GANTRY_RED
+    );
+    portBox(
+      b,
+      [tx - 9, tx + 13, ty - 1, ty + 1, top + 1.2, top + 3],
+      GANTRY_RED
+    );
+    portBox(
+      b,
+      [tx - 9, tx - 5, ty - 1.6, ty + 1.6, top - 1.6, top + 1.2],
+      ROCKET_BLACK
+    );
+    b.prism([tx, ty, top + 3], [tx, ty, top + 20], 0.5, 0.15, 3, STEEL_DARK);
+    for (const [sx, sy] of [
+      [-27, -27],
+      [27, -27],
+      [27, 27],
+      [-27, 27],
+    ]) {
+      b.prism([sx, sy, 3], [sx, sy, 16], 0.4, 0.3, 3, STEEL_DARK);
+      farGlow(b, [sx, sy, 16.6], 1, LAMP_WARM);
+    }
+  });
+  part(1, 1, BLINK, () => {
+    farGlow(b, [tx, ty, top + 21], 1.2, LAMP_RED);
+    farGlow(b, [tx + 12.6, ty, top + 3.4], 0.9, LAMP_RED);
+    farGlow(b, [tx - 8.6, ty, top + 3.4], 0.9, LAMP_RED);
+  });
+  part(2, 1, 0, () => {
+    portBox(
+      b,
+      [-26, 26, -14, 14, FOOTING_Z, 0.6],
+      ORBIT_CONCRETE_DARK,
+      false,
+      ORBIT_CONCRETE
+    );
+    portBox(b, [-24, 24, -12, 10, 0.6, 13], BASE_WHITE, false, BASE_GREY);
+    portBox(b, [-24, 24, 10, 13.6, 0.6, 2.5], BASE_GREY);
+    const at = (u: number, t: number, out = 0): Vec => [
+      u,
+      13.4 - 3.4 * t + 0.948 * out,
+      2.5 + 10.1 * t + 0.319 * out,
+    ];
+    quad(b, at(-24, 0), at(24, 0), at(24, 1), at(-24, 1), GLASS_DARK);
+    // (the screens: two rows, each four bands of two, the door's gap between)
+    for (const [t0, t1] of [
+      [0.12, 0.42],
+      [0.56, 0.86],
+    ]) {
+      for (let k = 0; k < 10; k += 2) {
+        if (k === 4) {
+          continue;
+        }
+        const u = -21.5 + k * 4.8;
+        quad(
+          b,
+          at(u - 1.7, t0, 0.05),
+          at(u + 4.8 + 1.7, t0, 0.05),
+          at(u + 4.8 + 1.7, t1, 0.05),
+          at(u - 1.7, t1, 0.05),
+          ORBIT_SCREENS[(k + (t0 > 0.5 ? 1 : 0)) % ORBIT_SCREENS.length],
+          true
+        );
+      }
+    }
+    glowBox(b, [0, 10.4, 12.6], 48, 0.4, 0.9, ORBIT_ORANGE);
+    portBox(b, [-5, 5, 9, 14, 6.4, 7.2], BASE_GREY);
+    portBox(b, [-14, 10, -10, 4, 13, 21], BASE_WHITE, false, BASE_GREY);
+    glowBox(b, [-2, 4.05, 16], 22, 0.3, 2.4, BASE_LIGHT);
+    drum(b, 16, -4, 13, 16, 4.6, 4.6, 6, BASE_GREY);
+    b.blob([16, -4, 20.6], 5.4, 5.4, BASE_WHITE, 0);
+    b.prism([-18, -6, 13], [-18, -6, 40], 0.5, 0.25, 3, STEEL_DARK);
+  });
+  part(2, 1, BLINK, () => {
+    farGlow(b, [-18, -6, 40.8], 0.8, LAMP_RED);
+  });
+  part(4, 1, 0, () => {
+    portBox(b, [-16, 16, -9, 9, -1, 0.4], ORBIT_CONCRETE);
+    for (const x of [-8, 8]) {
+      for (const [sx, sy] of [
+        [-4.6, -4.6],
+        [4.6, 4.6],
+      ]) {
+        b.prism(
+          [x + sx, sy, 0.4],
+          [x + sx * 0.7, sy * 0.7, 10],
+          0.45,
+          0.4,
+          3,
+          STEEL_DARK
+        );
+      }
+      b.blob([x, 0, 12], 6.8, 6.8, ROCKET_WHITE, 0);
+      drum(b, x, 0, 11.4, 12.6, 6.85, 6.85, 6, ORBIT_ORANGE);
+    }
+    b.prism([-8, 0, 1.4], [8, 0, 1.4], 0.6, 0.6, 3, STEEL);
+    b.prism([0, 0, 1.4], [0, 8.6, 1.4], 0.6, 0.6, 3, STEEL);
+  });
+  part(8, 1, 0, () => {
+    portBox(
+      b,
+      [-11, 11, -8, 8, FOOTING_Z, 0.4],
+      ORBIT_CONCRETE_DARK,
+      false,
+      ORBIT_BERM
+    );
+    portBox(b, [-8, 8, -5, 5, 0.4, 6.5], ORBIT_CONCRETE);
+    portBox(b, [-8.8, 8.8, -5.8, 5.8, 6.5, 8.2], ORBIT_CONCRETE_DARK);
+    quad(
+      b,
+      [-6, 5.2, 3.6],
+      [6, 5.2, 3.6],
+      [6, 5.2, 4.9],
+      [-6, 5.2, 4.9],
+      LIT_WARM,
+      true
+    );
+    quad(
+      b,
+      [-8, -5.8, 6.5],
+      [8, -5.8, 6.5],
+      [11, -8, 0.4],
+      [-11, -8, 0.4],
+      ORBIT_BERM
+    );
+    for (const side of [-1, 1]) {
+      quad(
+        b,
+        [side * 8.8, -5.8, 6.5],
+        [side * 8.8, 4, 6.5],
+        [side * 11, 6, 0.4],
+        [side * 11, -8, 0.4],
+        ORBIT_BERM,
+        false,
+        true
+      );
+    }
+    b.prism([4.5, -2, 8.2], [4.5, -2, 14], 0.3, 0.25, 3, STEEL_DARK);
+    farGlow(b, [4.5, -2, 14.4], 0.45, LAMP_RED);
+  });
+  part(16, 1, 0, () => {
+    portBox(b, [-0.9, 0.9, -0.9, 0.9, -0.5, 0.8], ORBIT_CONCRETE);
+    b.prism([0, 0, 0.8], [0, 0, 14.4], 0.34, 0.25, 4, STEEL_DARK);
+    for (let k = 0; k < 5; k += 2) {
+      const z = 2 + k * 2.3;
+      drum(b, 0, 0, z, z + 1.1, 0.36, 0.36, 4, GANTRY_RED);
+    }
+  });
+  part(16, 1, BLINK, () => {
+    farGlow(b, [0, 0, 15.1], 0.8, LAMP_RED);
+  });
+  part(32, 1, 0, () => {
+    for (const x of [-8, 8]) {
+      b.prism([x, 0, -0.5], [x, 0, 5.4], 0.32, 0.22, 3, STEEL_DARK);
+    }
+    farStrip(b, [-8, 0, 5.1], [8, 0, 5.1], 0.4, STEEL);
+    farStrip(b, [-8, 0, 0.5], [8, 0, 0.5], 0.3, STEEL);
+    farStrip(b, [-8, 0, 0.5], [8, 0, 5.1], 0.2, STEEL_DARK);
+    farStrip(b, [8, 0, 0.5], [-8, 0, 5.1], 0.2, STEEL_DARK);
+    for (let k = 0; k < 4; k++) {
+      const x = -8 + k * 4;
+      farStrip(
+        b,
+        [x, 0.1, 4.6],
+        [x + 2, 0.1, 4.6],
+        0.4,
+        k % 2 ? ROCKET_WHITE : GANTRY_RED
+      );
+    }
+  });
 }
 
 /** The prop types drawn in a poorer model afar (FAR_MODELS) */

@@ -1608,8 +1608,14 @@ hasFarModel(type))`) are always in their poorer model. Counted over `landmarks.j
 glowing), `tinastand` 6006 to 637 (seats and crowd as one strip per block, coarser
 chequers, the board's rows, floodlights and start lights still lit), `rooftower` 2585 to
 460, `tower2` 324 to 146 (two lamp windows per column, each at its own moment), `tower`
-195 to 119: 163k down to 91k for all the landmarks. Next heaviest without one: `chalet`
-(15 x 545), `portcrane` (6 x 1287), `longhall` (2 x 3817), `impossible` (9 x 719).
+195 to 119, `chalet` 545 to 162 (one band on the log walls, the windows still lit at
+their own moments), `portcrane` 1287 to 557 (the boom's truss as its chords and a flat
+web, each bay of containers one stack per column, `farGlow` lights), `longhall` 3817 to
+502 (six wall strips and roof bays, the shields as flat diamonds, the slits and the open
+door still glowing), `impossible` 719 to 432 (two blocks per flight, five voussoirs, the
+moons as eight-faced gems), `orbitpad` 3196 to 952 (the tower's lattice as flat strips
+every 20, the rocket on six faces, the hazard stripes as flat quads, the blinking lights
+kept): 163k down to ~69k for all the landmarks.
 
 The far landmarks (`hub-landmarks.ts`) are culled one by one each frame (`cull`, the far
 camera's frustum against each landmark's sphere: `landmarkSphere`, its model's radius

@@ -245,6 +245,11 @@ describe("hub props: the poorer models afar", () => {
       ["rooftower", 480],
       ["tower", 130],
       ["tower2", 170],
+      ["chalet", 180],
+      ["portcrane", 580],
+      ["longhall", 520],
+      ["impossible", 450],
+      ["orbitpad", 980],
     ] as const) {
       expect(hasFarModel(type), type).toBe(true);
       expect(farModelFrom(type), type).toBe(LANDMARK_FAR_FROM);
