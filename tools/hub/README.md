@@ -1770,16 +1770,34 @@ galleries; hue 9 with a lantern glowing on the back wall, one in four), the cut 
 rising from the uphill edge and curving into the overhang (its lip 35 px up), the
 rough rock above going back into the slope; a pillar every 36 px (hue 2) on the
 downhill edge, its plinth carried far down the cliff, a low wall along the bay and a
-half arch each way up under the lip; a head at each end (hue 4 opening toward the
-model's +y, 16 toward -y: the rock face round the opening, a masonry arch ring, a big
-pier, a glowing lantern). The model's +x is the downhill side (rotation turned over
+half arch each way (a quarter ellipse of 4 voussoirs springing from the capital 13
+units up to its crown at mid-bay, light and dark by turns, a little proud of the
+spandrel filling up to the lip: `CLIFF_ARCH`); a head at each end (hue 4 opening
+toward the model's +y, 16 toward -y: the rock face round the opening, a masonry arch
+ring, a big pier and its half arch into the first bay, a glowing lantern). Every
+piece leans with the road (`SLOPED_PROPS` in island.ts): its hue carries, above the
+variant's 5 bits, a code times 32: the road's grade along the model's +y in
+hundredths (+64) plus 128 times its lift over the ground at its centre in tenths of
+px (+32), both read off the road's height profile along the half tunnel smoothed
+over 18 px (the road's bumps under a cell left out); the engine shears the instance
+(its height raised by y × grade) and lifts it (`PropPlacer`), so the vault's
+overlapping segments and the arcade follow the 20-30 % grades with no step (a few
+tenths of a px between segments, instead of 3-5 px); its solids read the variant's
+bits only.
+The model's +x is the downhill side (rotation turned over
 when the slope is on the road's right). Solids (`SOLID_VARIANTS`): the back wall at
 -21.5 model units, the arcade at +22.2 (as a parapet), the heads' pier; the road
 between stays clear (nothing under 12 units up over it: the kart and its camera pass).
-Island 1: 2 half tunnels on the road up to Frost Peak, entered at (16761, 4649)
-heading east (rotation 86, 216 px) and (17903, 5233) heading east-south-east
-(rotation 74, 180 px, just past the gallery at (17786, 5193)); 42 pieces, 5 wall
-sections removed. The other cliff stretches are under the avalanche galleries
+When fewer than 3 are found, the stretches kept off by an avalanche gallery only are
+tried again shortened (whole bays off their ends, 4 bays at least, still along the
+cliff with the same tests), their centreline 40 px off the gallery's segments'
+centres (`FIT_CLEAR`: the segment's half length, the head's reach and a gap), the
+longest then the steepest first; the first two stay as they were. Island 1: 3 half
+tunnels on the road up to Frost Peak, entered at (16761, 4649) heading east (rotation
+86, 216 px), (17903, 5233) heading east-south-east (rotation 74, 180 px, just past the
+gallery at (17786, 5193)) and (18447, 5341) (rotation 73, 144 px, shortened: it ends
+~25 px before the gallery at (18700, 5463), the road going on under it); 57 pieces,
+13 wall sections removed. The other cliff stretches are under the avalanche galleries
 already.
 
 ## Trails (`trails.py`)

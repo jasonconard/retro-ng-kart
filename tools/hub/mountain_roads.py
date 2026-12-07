@@ -300,6 +300,23 @@ CLEARED = SOFT + ("pine", "snowpine", "oak", "birch", "deadtree", "rock", "bould
 #: Its pieces (`cliffgallery`'s variants, hub-props.ts): a segment of its vault, a
 #: lamp under it, a pillar and its arches, a head opening toward the model's +y or -y
 VAULT, PILLAR, HEAD, LAMP, HEAD_BACK = 1, 2, 4, 8, 16
+#: Each piece leaning with the road and set on its smoothed profile (island.ts
+#: SLOPED_PROPS): its hue the variant's bits under SLOPE_SPAN, above them a code
+#: times SLOPE_SPAN: the road's grade along the model's +y in hundredths (SLOPE_ZERO
+#: for a level road) plus SLOPE_CODES times its lift over the ground at its centre in
+#: tenths of px (LIFT_ZERO: none). The profile: the road's heights along it (every
+#: 3 px) smoothed over PROFILE_SIGMA px, its bumps under a cell kept off the vault
+#: (its segments meeting with no step)
+SLOPE_SPAN = 32
+SLOPE_ZERO = 64
+SLOPE_CODES = 128
+LIFT_ZERO = 32
+PROFILE_SIGMA = 18
+#: When fewer than HALF_TUNNELS found: a stretch kept off only by an avalanche
+#: gallery tried again shortened (whole bays off its ends, at least min(ARCHES)), its
+#: centreline FIT_CLEAR px from the gallery's segments' centres (their half length,
+#: 18, the head's reach beyond its end and a gap)
+FIT_CLEAR = 40
 
 
 def _along(path, cell, r0, r1, d):
@@ -312,6 +329,15 @@ def _along(path, cell, r0, r1, d):
     dy = np.interp(d + 8, arc, pts[:, 1]) - np.interp(d - 8, arc, pts[:, 1])
     n = np.maximum(np.hypot(dx, dy), 1e-6)
     return x, y, dx / n, dy / n
+
+
+def _cliff(up, down):
+    """A stretch along a cliff: the ground beyond the edges `up` above the road on
+    the uphill side, `down` (negative) under it on the downhill side (px, sampled
+    along it)"""
+    return up.mean() > HALF_RISE and down.mean() < -HALF_DROP and \
+        (up > HALF_RISE / 2).mean() >= HALF_SHARE and \
+        (down < -HALF_DROP / 2).mean() >= HALF_SHARE
 
 
 def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, seed):
@@ -339,6 +365,7 @@ def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, s
 
     # The stretches along a cliff, the longest and steepest first
     cands = []
+    stretches = {}
     for r0, r1 in _roads(path):
         pts = path[r0:r1]
         arc = np.cumsum(np.concatenate([[0], np.hypot(*np.diff(pts, axis=0).T)])) * cell
@@ -364,6 +391,7 @@ def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, s
                 free &= np.min(np.hypot(ex[:, None] * cell - sites[:, 0],
                                         ey[:, None] * cell - sites[:, 1]),
                                axis=1) > SITE_CLEAR
+        stretches[r0] = (d, z, diff, free)
         for bays in ARCHES:
             length = ARCH * bays
             span = int(math.ceil(length / HALF_STEP))
@@ -373,9 +401,7 @@ def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, s
                     continue
                 for s in (1, -1):
                     up, down = diff[s][win], diff[-s][win]
-                    if up.mean() > HALF_RISE and down.mean() < -HALF_DROP and \
-                            (up > HALF_RISE / 2).mean() >= HALF_SHARE and \
-                            (down < -HALF_DROP / 2).mean() >= HALF_SHARE:
+                    if _cliff(up, down):
                         score = (up.mean() - down.mean()) * bays
                         cands.append((score, r0, r1, d[k], s, length))
     cands.sort(key=lambda c: -c[0])
@@ -403,24 +429,65 @@ def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, s
 
     # The best ones, apart, off the galleries and the tunnel, only plants and walls
     # under them, no trail joining the road there
-    chosen = []
-    for score, r0, r1, d0, s, length in cands:
+    def fits(r0, r1, d0, length, s, clear):
+        """Its centre (px) if the half tunnel from d0 along the road (its slope on side
+        s) stands apart from those chosen, `clear` px off the galleries and the tunnel
+        (by type), only plants and walls under it, no trail joining the road there;
+        else None"""
         x, y = _along(path, cell, r0, r1, np.arange(d0, d0 + length + 1, 6.0))[:2]
         cx, cy = float(x.mean()) * cell, float(y.mean()) * cell
         if any(math.hypot(cx - c[5], cy - c[6]) < HALF_GAP for c in chosen):
-            continue
+            return None
         if len(keep_off) and (np.hypot(x[:, None] * cell - keep_off[:, 0],
                                        y[:, None] * cell - keep_off[:, 1]) <
-                              keep_off[:, 2]).any():
-            continue
+                              clear).any():
+            return None
         if any(props[i][0] not in cleared
                for i in np.nonzero(under(r0, r1, d0, length, s, pxy))[0]):
-            continue
+            return None
         if under(r0, r1, d0, length, s, trail_pts).any():
+            return None
+        return cx, cy
+
+    chosen = []
+    for score, r0, r1, d0, s, length in cands:
+        centre = fits(r0, r1, d0, length, s, keep_off[:, 2])
+        if centre is None:
             continue
-        chosen.append((r0, r1, d0, length, s, cx, cy))
+        chosen.append((r0, r1, d0, length, s, *centre))
         if len(chosen) == HALF_TUNNELS:
             break
+    # (too few: a stretch kept off by a gallery only, shortened to stand clear of it,
+    # still along the cliff all along; the longest, then the best, first)
+    if len(chosen) < HALF_TUNNELS and len(keep_off):
+        near = keep_off[:, 2].copy()
+        near[keep_off[:, 2] == HALF_CLEAR["gallery"]] = FIT_CLEAR
+        # (kept off by the galleries only: clear of the rest)
+        far = np.where(keep_off[:, 2] == HALF_CLEAR["gallery"], 0, keep_off[:, 2])
+        for score, r0, r1, d0, s, length in cands:
+            if len(chosen) == HALF_TUNNELS:
+                break
+            if fits(r0, r1, d0, length, s, far) is None:
+                continue
+            d, z, diff, _ = stretches[r0]
+            bays = int(round(length / ARCH))
+            for nb in range(bays - 1, min(ARCHES) - 1, -1):
+                best = None
+                for j in range(bays - nb + 1):
+                    a, b = d0 + j * ARCH, d0 + (j + nb) * ARCH
+                    dd = np.arange(a, b + 1, HALF_STEP)
+                    za = np.interp([a, b], d, z)
+                    up = np.interp(dd, d, diff[s])
+                    down = np.interp(dd, d, diff[-s])
+                    if abs(za[1] - za[0]) > HALF_GRADE * (b - a) or not _cliff(up, down):
+                        continue
+                    centre = fits(r0, r1, a, b - a, s, near)
+                    if centre is not None and (best is None or
+                                               up.mean() - down.mean() > best[0]):
+                        best = (up.mean() - down.mean(), a, b - a, centre)
+                if best:
+                    chosen.append((r0, r1, best[1], best[2], s, *best[3]))
+                    break
 
     removed = np.zeros(len(props), bool)
     out = []
@@ -428,13 +495,28 @@ def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, s
     for r0, r1, d0, length, s, _, _ in chosen:
         removed |= under(r0, r1, d0, length, s, pxy)
 
+        # (the road's profile along it, smoothed: its height and grade along the way)
+        pd = np.arange(d0 - 4 * PROFILE_SIGMA, d0 + length + 4 * PROFILE_SIGMA + 1, 3.0)
+        px_, py_ = _along(path, cell, r0, r1, pd)[:2]
+        pz = ndimage.gaussian_filter1d(_sample(h, px_, py_), PROFILE_SIGMA / 3.0,
+                                       mode="nearest")
+        pg = np.gradient(pz, pd)
+
         def piece(dd, hue):
             x, y, tx, ty = _along(path, cell, r0, r1, np.array([dd]))
             # (the model's +x on the downhill side: the right of the road's way (map y
             # down), turned over when the slope is there; its +y back along the way)
-            rot = math.degrees(math.atan2(-tx[0], -ty[0])) + (180 if s > 0 else 0)
-            out.append([t_gallery, int(round(x[0] * cell)), int(round(y[0] * cell)), 100,
-                        int(round(rot)) % 360, hue])
+            rot = int(round(math.degrees(math.atan2(-tx[0], -ty[0])) +
+                            (180 if s > 0 else 0))) % 360
+            mx, my = int(round(x[0] * cell)), int(round(y[0] * cell))
+            # (the model's +y: map (-sin, -cos) of its rotation, along the way or back)
+            way = -math.sin(math.radians(rot)) * tx[0] - math.cos(math.radians(rot)) * ty[0]
+            grade = int(round(100 * float(np.interp(dd, pd, pg)) * np.sign(way)))
+            lift = int(round(10 * (float(np.interp(dd, pd, pz)) -
+                                   float(_sample(h, mx / cell, my / cell)[0]))))
+            code = min(max(grade + SLOPE_ZERO, 0), SLOPE_CODES - 1) + SLOPE_CODES * \
+                min(max(lift + LIFT_ZERO, 0), 2 * LIFT_ZERO - 1)
+            out.append([t_gallery, mx, my, 100, rot, hue + SLOPE_SPAN * code])
             return x[0] * cell, y[0] * cell, math.degrees(math.atan2(ty[0], tx[0]))
 
         # The vault's segments, overlapping, a lamp under some

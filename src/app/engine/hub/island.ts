@@ -649,6 +649,40 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   },
 };
 /**
+ * The props laid along a sloping road, leaning with it (mountain_roads.py): by type,
+ * the span of their variants' bits in their hue. Above it, a code times the span: the
+ * road's grade along the model's +y in hundredths (offset by SLOPE_ZERO) plus
+ * SLOPE_CODES times its lift over the ground at its centre in tenths of px (offset by
+ * LIFT_ZERO): the model sheared (its height raised by its y times the grade) and
+ * lifted (PropPlacer), on the road's smoothed profile
+ */
+export const SLOPED_PROPS: Record<string, number> = { cliffgallery: 32 };
+/** A sloped prop's grade code for a level road, its codes, its lift code for none */
+export const SLOPE_ZERO = 64;
+export const SLOPE_CODES = 128;
+export const LIFT_ZERO = 32;
+
+/** A prop's variant (its hue's bits under the type's slope span `span`, 0: all) */
+export function propVariant(hue: number, span: number): number {
+  return span > 0 ? hue % span : hue;
+}
+
+/**
+ * A sloped prop's grade along its model's +y and its lift (px) over the ground (its
+ * hue over the span `span`); none (0, 0) if not sloped
+ */
+export function propSlope(hue: number, span: number): [number, number] {
+  if (span <= 0 || hue < span) {
+    return [0, 0];
+  }
+  const code = Math.floor(hue / span);
+  return [
+    ((code % SLOPE_CODES) - SLOPE_ZERO) / 100,
+    (Math.floor(code / SLOPE_CODES) - LIFT_ZERO) / 10,
+  ];
+}
+
+/**
  * The props drawn flat on the ground, the kart driving on them (a track's section, a
  * quay's, a courtyard's paving, a slab): their floor (as SOLID_PROPS, model units), by
  * type and variant (its hue; 0: every variant). No grass grows on it (hub-grass.ts):
@@ -804,6 +838,8 @@ export class Island implements TerrainProvider {
   private readonly solidShape: SolidShape[];
   /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
   private readonly solidVariants: (Record<number, SolidShape> | undefined)[];
+  /** The types' slope spans (SLOPED_PROPS; 0: not sloped) */
+  private readonly slopeSpans: number[];
   /** The biggest solid's reach (px): the regions this close to a point are checked */
   private readonly solidReach: number;
   /** The types' floors (FLOOR_PROPS), the biggest one's reach (px) */
@@ -819,6 +855,7 @@ export class Island implements TerrainProvider {
     this.height = (info.rows - 1) * info.cell;
     this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
     this.solidVariants = info.propTypes.map((type) => SOLID_VARIANTS[type]);
+    this.slopeSpans = info.propTypes.map((type) => SLOPED_PROPS[type] ?? 0);
     this.solidReach =
       Math.max(...this.solidShape.map((shape) => solidRadius(shape))) *
       HUB_PROP_SCALE *
@@ -918,8 +955,9 @@ export class Island implements TerrainProvider {
   /** A prop's solid in every bucket it covers */
   private addSolid(region: IslandRegion, prop: IslandProp) {
     const shape =
-      this.solidVariants[prop.type]?.[prop.hue ?? 0] ??
-      this.solidShape[prop.type];
+      this.solidVariants[prop.type]?.[
+        propVariant(prop.hue ?? 0, this.slopeSpans[prop.type])
+      ] ?? this.solidShape[prop.type];
     for (const entry of solidEntries(shape, prop)) {
       const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
       this.addEntry(region.solids, entry, reach);
