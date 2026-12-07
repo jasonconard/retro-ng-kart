@@ -25,9 +25,11 @@ DECK_MAX = 60.0
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
-#: (and the birds flying above)
+#: (and the birds flying above; the mountain roads' walls on its edge, their galleries
+#: over it)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
-              "bridgestone", "bridgewood", "bridgedeck", "birds"}
+              "bridgestone", "bridgewood", "bridgedeck", "birds",
+              "parapet", "gallery"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish"}

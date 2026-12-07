@@ -38,6 +38,7 @@ from farms import DECAL_FADE as FIELD_FADE, place_farms
 from ground_details import place_details
 from waterfalls import place_falls
 from fauna import place_fauna
+from mountain_roads import lay_mountain_roads
 from mountain_sites import place_mountain_sites
 
 SEED = 1987
@@ -780,7 +781,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the mountain's chalets and refuges, its cable car, mountain_sites.py)
               "chalet", "cablestation", "cablepylon",
               # (Patinoire Glacier's igloo and snowmen, circuits.py)
-              "igloo", "snowman"]
+              "igloo", "snowman",
+              # (the mountain roads' walls and avalanche galleries, mountain_roads.py)
+              "parapet", "gallery"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1751,6 +1754,12 @@ def export(data, out_dir):
     # The bridges over the rivers and the lakes (after the props: they stay in place)
     props += lay_bridges(fin, CELL, names, PROP_TYPES, (A_WATER, A_BRIDGE), ROAD_HALF,
                          TRAIL_ROAD)
+    # The mountain roads' parapets, retaining walls and avalanche galleries (after the
+    # bridges: the other props stay in place)
+    props += lay_mountain_roads(
+        fin, CELL, names, PROP_TYPES, props,
+        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
+        ROAD_HALF, SEED + 2015)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
