@@ -218,6 +218,47 @@ painted cells are marked in `taken` before the small things. The terrain is unch
 Types: streetprop, trafficlight, busstop (`hub-props.ts`, PARTS for the variants;
 thin solids in `island.ts`).
 
+The network is kept coherent with the water and the island's roads:
+
+- a stretch (crossing to crossing) is laid only when all of it, its sidewalks and
+  SIDEWALK px past its ends included, is on dry ground (`wet`: the water a cell
+  round, the lava, the bridges; and the late circuits' squares, `keep_off`), its
+  carriageway in the city: a street never runs into the sea, a canal or the river,
+  it stops at the crossing before, a dead end its sidewalk closes (the crossing's
+  square: asphalt in the middle, paved round);
+- a crossing whose street stops one stretch short of an island's road (the lots
+  along the road left empty: their centre on it) is carried on to it along its line
+  (a link: never beside the road more than LINK_ALONG px first, never through a
+  building), across it when the street goes on beyond, else cut at the road's middle
+  (`hlim`/`vlim`: the part kept, the crossing beyond not given that arm);
+- a piece of the streets joined to no road gets the shortest link (LINK_REACH
+  stretches at most), else is removed;
+- the late roads (LATE_ROADS: Neon Harbour's spur down the river's west bank, Toit
+  Néon's, laid after the props) are joined as the others (`late_dist`, their distance
+  as `lay_late_roads` lays them, `path_distance`); `clear_late_ground` clears the
+  decal on the late circuits' squares only (it cleared 48 px round the late roads: the
+  streets cut short 20 px off them, their sidewalks gone);
+- the paint stops ROAD_UNDER px from a road's centreline (18), under its ribbon
+  (ROAD_RIBBON 26 px, `chunks.ts`): the streets and the roads' sidewalks meet the
+  ribbon whatever its centreline's rounding.
+
+`check_streets.py` measures it on the exported island (its decal read back from the
+atlas: the dark texels, the dashes and zebras closed; the roads as the hub draws them,
+ribbons along `roads` at their `roadHalves`): `wet` (a carriageway within WET_NEAR px
+of the water, the ponds left out), `orphans` (pieces of carriageway joined to no road),
+`near_misses` (a carriageway's end along the grid with a road ahead within NEAR_MISS
+px, ground between), `roads_unjoined` (the island's roads through the city no street
+joins), `steps` (the ground stepping more than STEP px across a junction), `networks`
+(in the decal's box); `--png FILE` draws the top view with the places ringed.
+`check_island.py` runs it (problems: any wet, orphan or road unjoined, more than
+STREETS_SHORT_ALLOWED near misses). Before / after on island 1: wet 60 / 0 (the west
+coast ~1 650, 13 000, the bay ~2 400, 12 080, the river's banks ~3 990, 8 550),
+orphans 3 / 0 (the south-east quarter ~5 700, 14 200 linked to the robot factory's
+road in two stretches; the quarter between the river and the sea joined to Neon
+Harbour's spur), near misses 32 / 3 (left: Retro City's crossroads ~3 600-3 750,
+11 850-12 000, crossings on the road itself, their paved corners read as a gap), roads
+unjoined 0 / 0, steps 0 / 0; 1 812 stretches / 1 380 (10 links, 5 removed).
+
 ## The desert's oases, statues and camps (`desert_sites.py`)
 
 `place_props` calls `place_desert_sites` right after the ruins (its own random numbers,
@@ -1904,8 +1945,19 @@ site can crowd its neighbour), `place_buildings` (village and city), the dressed
 Reports height spikes (none allowed), bridge decks more than
 60 px above their water, walls of water, props in the water (but WET_OK's: the falls'
 veils and foam) or on a road, props of an
-unknown type and missing files; exits 1 when something is beyond its tolerances (the
+unknown type and missing files, the city's streets (`check_streets.py`, see "The
+city's streets"); exits 1 when something is beyond its tolerances (the
 night skill runs it after each round).
+
+`props_on_road` went from 7 to 25 with Route des illusions' track (its mirrors, the
+garden's `monolith` 2, stand on its track's border ~42 px from its centreline, its
+ribbon 52; its two fake walls, `impossible` 2, are arches across its road, driven
+under): by design, as in its race; ON_ROAD_VARIANTS lets these variants (the 6th
+number's bit) stand on a road, their types still counted elsewhere: back to 7.
+`props_wet` 11: 4 of them its floating rocks over its mirror pools (`floatrock`, in
+WET_OK now): back to 7. The 7 + 7 left are old edge cases (rocks and ferns at a road's
+edge ~24 000-25 400, 8 750-9 300; two fences and a palm, an oak, a bush ~24 500-24 700,
+10 000-10 330; a cactus and two rocks ~15 650, 14 740), within the tolerances.
 
 ## Bridges (`bridges.py`)
 

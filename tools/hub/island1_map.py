@@ -2146,7 +2146,13 @@ def place_props(data, fin, fall_props=()):
          for pts in data["roads"][:len(data["roads"]) - LATE_ROADS]],
         PROP_TYPES, CELL, CITY_LOT, FOOTPRINTS, HUB_PROP_SCALE, sites, SITE_CLEAR,
         STREET_DECALS + FIELD_DECALS + GARDEN_DECALS - len(fin.get("farm_decals", [])) -
-        len(fin.get("garden_decals", [])), SEED + 2020)
+        len(fin.get("garden_decals", [])), SEED + 2020,
+        # (the late roads joined as the others, the late circuits' squares kept off:
+        # their streets never cut short by them, clear_late_ground)
+        late_dist=np.min([path_distance(densify(pts, step=0.5)[0])[0]
+                          for pts in data["roads"][len(data["roads"]) - LATE_ROADS:]],
+                         axis=0),
+        keep_off=late_squares())
     props += street_props
     taken |= street_cells
     # (the city's signposts keep off its streets and sidewalks: signposts.py)
@@ -2232,6 +2238,28 @@ def roads_kept(data):
 LATE_ROAD_CLEAR = 3
 
 
+def path_distance(path):
+    """A path's distance (cells) at every cell and its nearest point's index there"""
+    mask = np.ones((H, W), dtype=bool)
+    idx_img = np.full((H, W), -1, dtype=np.int64)
+    xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
+    yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
+    mask[yi, xi] = False
+    idx_img[yi, xi] = np.arange(len(path))
+    _, (iy, ix) = ndimage.distance_transform_edt(mask, return_indices=True)
+    nearest = idx_img[iy, ix]
+    return np.hypot(XX - path[nearest, 0], YY - path[nearest, 1]), nearest
+
+
+def late_squares():
+    """The late circuits' squares (LATE_CIRCUITS: the city's streets kept off)"""
+    out = np.zeros((H, W), bool)
+    for spec in CIRCUITS:
+        if spec["id"] in LATE_CIRCUITS:
+            out[square_cells(spec, CELL)] = True
+    return out
+
+
 def lay_late_roads(fin, roads):
     """The late roads (LATE_ROADS) laid into fin as finalize lays the others, on the
     ground as the props left it: a smooth profile (never steeper than ROAD_GRADE), the
@@ -2263,15 +2291,7 @@ def lay_late_roads(fin, roads):
                 j = i - 1 if order.step > 0 else i + 1
                 cone[i] = max(cone[i], cone[j] - grade * step[max(i, j)])
         prof = ndimage.gaussian_filter1d(np.maximum(env, cone), 2, mode="nearest")
-        mask = np.ones((H, W), dtype=bool)
-        idx_img = np.full((H, W), -1, dtype=np.int64)
-        xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
-        yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
-        mask[yi, xi] = False
-        idx_img[yi, xi] = np.arange(len(path))
-        _, (iy, ix) = ndimage.distance_transform_edt(mask, return_indices=True)
-        nearest = idx_img[iy, ix]
-        rdist = np.hypot(XX - path[nearest, 0], YY - path[nearest, 1])
+        rdist, nearest = path_distance(path)
         P = prof[nearest]
         road = rdist <= ROAD_HALF
         dry = ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
@@ -2299,11 +2319,13 @@ def lay_late_roads(fin, roads):
 LATE_MOVED = 2.0
 
 
-def clear_late_ground(fin, props, gone, ground_before):
+def clear_late_ground(fin, props, gone, ground_before, unpainted):
     """After the late circuits and roads: the buildings (FOOTPRINTS) whose footprint (and
     a cell round it) reaches their ground (`gone`) or ground they moved (their lot's
     flattening undone: they would float or sink) removed, and the city's streets painted
-    off their squares and roads (their decal's alpha). Returns the props kept"""
+    off their squares and roads (`unpainted`: their decal's alpha; the streets already
+    kept off the squares and joined to the late roads, lay_city_streets, their
+    sidewalks kept). Returns the props kept"""
     moved = gone | (np.abs(fin["h"] - ground_before) > LATE_MOVED)
     kept, removed = [], 0
     for p in props:
@@ -2323,7 +2345,7 @@ def clear_late_ground(fin, props, gone, ground_before):
                     W - 1)
         v = np.clip(((y + (np.arange(rows) + 0.5) * size / rows) / CELL).astype(int), 0,
                     H - 1)
-        rgba[..., 3] = np.where(gone[np.ix_(v, u)], 0, rgba[..., 3])
+        rgba[..., 3] = np.where(unpainted[np.ix_(v, u)], 0, rgba[..., 3])
         decals.append((Image.fromarray(rgba), x, y, size))
     fin["street_decals"] = decals
     print("late ground: %d buildings removed" % removed)
@@ -2424,7 +2446,7 @@ def export(data, out_dir, holes=()):
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
-    props = clear_late_ground(fin, props, gone, ground_before)
+    props = clear_late_ground(fin, props, gone, ground_before, late_mask)
     # (their lampposts in the city, on the ground as they left it)
     props += lay_lampposts(
         fin, names, data["roads"][n_roads - LATE_ROADS:],
