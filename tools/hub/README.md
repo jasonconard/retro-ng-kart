@@ -591,6 +591,41 @@ watchtowers, 17 cherry trees, 15 reeds, 10 lilies; the pond 88 points; the footb
 (6415, 3777), scale 145, 35 deck points, floor 234 to 251 px (drive it from (6352,
 3687) heading 35 degrees, toward the south-east).
 
+## Soft steps (`soft_steps.py`)
+
+Where the ground went abruptly from one level to another (the sites' plateaus' rims,
+the banks of the flattened bands, the mesas' and dunes' crests, the mountains'
+terraces), its facets made angular steps. `export` calls `soften_steps` after every
+site is dressed and before the footings (no random numbers):
+
+- a step: along a row or a column, a rise of STEP_MIN (10) px or more over one or two
+  cells, the ground flat on both sides (FLAT_SHARE of the rise per cell at most); an
+  edge: a point where the ground goes from flat (FLAT, 3 px per cell) to steep
+  (STEP_MIN) from one cell to the next (a step's top and foot);
+- the steps' and edges' points and REACH (2) cells round them eased toward their 3x3
+  mean, PASSES times (SHARE by distance), each point kept between its neighbours'
+  lowest and highest (no spike); the slope never grows beyond the steepest within the
+  reach (nor beyond CLIFF): the points where it would are left out and the rounding
+  done again (CHECKS), the last ones put back;
+- never touched: the roads and ROAD_KEEP cells round their centrelines (their
+  shoulders), the trails (TRAIL_KEEP px), the water, lava, bridges and sea and
+  BANK_KEEP cells round them, the circuits and CIRCUIT_KEEP cells round their squares,
+  the dressed sites (DRESSED_SITES, SITE_KEEP px: their terraces and plateaus are
+  wanted), the big solid props' footprints and PROP_KEEP px round them, PROP_RING
+  cells round every other prop but those following the ground (LOOSE: plants, stones,
+  wildlife), and the cliffs (steeper than CLIFF, 48 px per cell) and a cell round them.
+
+`python tools/hub/soft_steps.py [island dir]` counts the steps and edges of an exported
+island (off the water, roads, bridges, lava and 2 cells round them) and lists the
+biggest. Today: 15 104 step points and 15 812 edges before, 5 512 and 5 503 after
+(what is left: the dressed sites, the circuits, the roads' and the water's edges, the
+cliffs); off the kept ground 9 862 step points and 11 224 edges before, 383 and 970
+after; 102 887 points moved (up to 45 px, half of them under 3.4 px); the steepest
+slope unchanged (228 px per cell, a cliff), 47 px per cell at most on the moved
+points; no spike, no big prop floating. To see: (15 455, 11 980) heading north
+(rotation 180: a 45 px step at the desert's rim, now a ramp over 6 cells), (18 169,
+8 160) heading north (the slope under the cable car), (19 619, 13 446) (the dunes).
+
 ## Big props' footings (`footings.py`)
 
 The engine stands a prop at the ground's height at its centre: a building, a ruin or a
