@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.3",
+    date: "2026-12-07",
+    notes: [
+      "Frost Peak devient une vraie descente de montagne : lacets relevés, forêt de sapins, tremplin, tunnels et remontée sur un tapis roulant.",
+      "Frost Peak : des boules de neige dévalent la pente, grossissent et étourdissent les karts qu'elles touchent.",
+      "Dédale Ninja devient un château japonais à étages, avec ses remparts, ses couloirs sombres et ses pièges : lames, trappes, shurikens et jets de flamme.",
+      "L'île : les deux circuits y sont posés avec leur relief, et on peut rouler jusqu'à eux.",
+      "L'île : Échap ouvre un menu pause pour changer de pilote et d'accessoires, choisir la cylindrée, régler le son, le plein écran et la qualité, ou revenir au titre.",
+    ],
+  },
+  {
     version: "0.1.2",
     date: "2026-12-07",
     notes: [
