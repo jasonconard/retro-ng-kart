@@ -120,7 +120,9 @@
           @if (powerUses() > 1) {
             <span class="hud-power-uses">×{{ powerUses() }}</span>
           }
-          <span class="hud-power-name">{{ item.name }} <kbd>F</kbd></span>
+          <span class="hud-power-name"
+            >{{ item.name }} <app-key-cap key="F"
+          /></span>
         }
       </div>
     }
@@ -182,7 +184,7 @@
   }
 
   <div class="game-screen" #screen [style.background]="circuitBackground()">
-    @if (isTouchScreen) {
+    @if (showTouch()) {
       <kart-stick></kart-stick>
 
       <!-- The kart goes on its own: the stick steers, the buttons do the rest -->
@@ -236,3 +238,24 @@
     }
   </div>
 </div>
+
+<!-- The race paused (Start on a pad, P on a keyboard) -->
+@if (paused()) {
+  <div class="race-pause" role="dialog" aria-label="Pause" #pause>
+    <div class="race-pause-box">
+      <h2>Pause</h2>
+      <button class="retro-btn primary" type="button" (click)="resume()">
+        Reprendre
+      </button>
+      <button class="retro-btn" type="button" (click)="quit()">Quitter</button>
+      <p class="race-pause-keys">
+        @if (padActive()) {
+          <span><app-pad-button glyph="Start" /> reprendre</span>
+          <span><app-pad-button glyph="A" /> valider</span>
+        } @else {
+          <span><kbd>P</kbd> / <kbd>Échap</kbd> reprendre</span>
+        }
+      </p>
+    </div>
+  </div>
+}

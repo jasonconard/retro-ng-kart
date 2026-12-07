@@ -63,7 +63,7 @@
                 }
                 @case ("controls") {
                   Le clavier sur ordinateur, les boutons à l'écran sur
-                  téléphone.
+                  téléphone, ou une manette Bluetooth.
                 }
                 @default {
                   Appliqué tout de suite, gardé dans ce navigateur.
@@ -364,6 +364,13 @@
                     </span>
                   </div>
                 }
+              </div>
+              <!-- A game pad: connected or not, its buttons -->
+              <div class="key-map pad-help">
+                <span class="eyebrow"
+                  ><app-icon name="gamepad-2" />Manette</span
+                >
+                <app-pad-help />
               </div>
             }
           </div>

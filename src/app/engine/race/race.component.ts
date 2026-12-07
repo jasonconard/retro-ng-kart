@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnDestroy,
   OnInit,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -21,6 +23,11 @@ import { Rules } from "../models/rules";
 import { POWERS, POWER_IDS } from "../models/power";
 import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
+import { GamepadService, PAD } from "../services/gamepad.service";
+import {
+  KeyCapComponent,
+  PadButtonComponent,
+} from "../../shared/pad-key/pad-key.component";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
@@ -46,6 +53,8 @@ import {
     LapTimePipe,
     ReplayAnimationDirective,
     SpeedometerComponent,
+    KeyCapComponent,
+    PadButtonComponent,
   ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
@@ -114,6 +123,15 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly circuitBackground = signal("");
 
   public readonly isTouchScreen = this.controlsService.isTouchDevice;
+  private readonly pad = inject(GamepadService);
+  /** The touch controls: on a touch screen, unless a pad is played with */
+  public readonly showTouch = computed(
+    () => this.isTouchScreen && !this.pad.active()
+  );
+  /** The race paused (Start, P): a small menu over it */
+  public readonly paused = this.gameService.paused;
+  private readonly pauseRef = viewChild<ElementRef<HTMLElement>>("pause");
+  public readonly padActive = this.pad.active;
   /** The settings: the frames per second shown, the touch buttons' side and size */
   private readonly settings = inject(SettingsService).settings;
   public readonly showFps = computed(() => this.settings().showFps);
@@ -130,6 +148,89 @@ export class RaceComponent implements OnInit, OnDestroy {
     () => BUTTON_SCALE[this.settings().buttonSize]
   );
   readonly keys = ControlsKey;
+
+  constructor() {
+    // A menu over the race (the pause, the results): the pad navigates it
+    effect(() => {
+      this.pad.setOverlay("race-pause", this.paused());
+      this.pad.setOverlay("race-result", !!this.gameService.result());
+    });
+    // The pause's first button focused (the pad's and the keyboard's moves)
+    effect(() => {
+      if (this.paused()) {
+        setTimeout(() =>
+          this.pauseRef()?.nativeElement.querySelector("button")?.focus()
+        );
+      }
+    });
+    const presses = this.pad.pressed$.subscribe(({ button }) => {
+      if (button === PAD.START) {
+        this.togglePause();
+      }
+    });
+    // (the capture: the pause gets its keys before the page, Escape resumes)
+    const onKey = (event: KeyboardEvent) => this.pauseKey(event);
+    document.addEventListener("keydown", onKey, true);
+    inject(DestroyRef).onDestroy(() => {
+      presses.unsubscribe();
+      document.removeEventListener("keydown", onKey, true);
+      this.pad.setOverlay("race-pause", false);
+      this.pad.setOverlay("race-result", false);
+    });
+  }
+
+  togglePause() {
+    this.gameService.setPaused(!this.paused());
+  }
+
+  resume() {
+    this.gameService.setPaused(false);
+  }
+
+  /** Quit the race from its pause (the page goes back where it came from) */
+  quit() {
+    this.gameService.setPaused(false);
+    this.exitRace.emit();
+  }
+
+  /**
+   * P pauses the race (or resumes it); paused, the keys are the pause's: Escape (or P)
+   * resumes, the arrows move between its buttons, Enter presses one; the page gets
+   * none of them (its Escape would quit)
+   */
+  private pauseKey(event: KeyboardEvent) {
+    const target = event.target as HTMLElement | null;
+    if (target?.matches?.("input, textarea, select")) {
+      return;
+    }
+    if (!this.paused()) {
+      if (event.code === "KeyP" && !event.repeat && this.race()) {
+        event.preventDefault();
+        this.togglePause();
+      }
+      return;
+    }
+    if (event.key === "Enter") {
+      // (the focused button clicked, by the browser or the pad)
+      event.stopImmediatePropagation();
+      return;
+    }
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    if (event.key === "Escape" || event.code === "KeyP") {
+      this.resume();
+    } else if (event.key.startsWith("Arrow")) {
+      const buttons = [
+        ...(this.pauseRef()?.nativeElement.querySelectorAll("button") ?? []),
+      ];
+      const index = buttons.indexOf(
+        document.activeElement as HTMLButtonElement
+      );
+      const step =
+        event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+      buttons[(index + step + buttons.length) % buttons.length]?.focus();
+    }
+  }
 
   ngOnDestroy(): void {
     this.controlsService.setRacing(false);

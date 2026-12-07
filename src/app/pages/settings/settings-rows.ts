@@ -1,4 +1,5 @@
 import { Settings } from "../../shared/services/settings.service";
+import type { PadGlyph } from "../../shared/pad-key/pad-key.component";
 
 /*
  * The settings' lines (sections, rows, keys): shared by the Paramètres page and the
@@ -46,7 +47,7 @@ export const SECTIONS: Section[] = [
     id: "controls",
     name: "Commandes",
     icon: "gamepad-2",
-    sub: "Clavier, tactile",
+    sub: "Clavier, tactile, manette",
   },
   {
     id: "data",
@@ -212,6 +213,21 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       name: "Sensibilité",
       sub: "Du stick",
     },
+    {
+      key: "gamepadRumble",
+      kind: "toggle",
+      icon: "vibrate",
+      name: "Vibrations de la manette",
+      sub: "Chocs, objets, turbos (si le navigateur le permet)",
+      group: "Manette",
+    },
+    {
+      key: "gamepadSwapAB",
+      kind: "toggle",
+      icon: "shuffle",
+      name: "Inverser A et B",
+      sub: "Si valider et retour sont à l'envers sur ta manette",
+    },
   ],
   data: [],
 };
@@ -225,5 +241,19 @@ export const KEY_MAP: { action: string; keys: string[] }[] = [
   { action: "Utiliser l'objet", keys: ["F"] },
   { action: "Poser derrière", keys: ["↓", "+", "F"] },
   { action: "Regarder derrière", keys: ["R"] },
+  { action: "Pause (course)", keys: ["P"] },
   { action: "Pause, retour", keys: ["Échap"] },
+];
+
+/** A game pad's buttons (standard mapping: Xbox, MFi, Gamesir…) */
+export const PAD_MAP: { action: string; buttons: PadGlyph[] }[] = [
+  { action: "Accélérer", buttons: ["RT", "A"] },
+  { action: "Freiner, reculer", buttons: ["LT", "B"] },
+  { action: "Tourner", buttons: ["L", "cross"] },
+  { action: "Sauter, déraper", buttons: ["RB", "LB"] },
+  { action: "Utiliser l'objet", buttons: ["X"] },
+  { action: "Regarder derrière", buttons: ["Y"] },
+  { action: "Pause", buttons: ["Start"] },
+  { action: "Carte de l'île", buttons: ["Select"] },
+  { action: "Menus : choisir, valider, retour", buttons: ["cross", "A", "B"] },
 ];

@@ -1015,8 +1015,6 @@ $danger: #ff6b6b;
     align-content: start;
   }
 
-
-
   .panel-data .progress-cards,
   .panel-data .notice {
     grid-column: 1 / -1;
@@ -1145,5 +1143,19 @@ $danger: #ff6b6b;
 @media #{$portrait}, #{$landscape} {
   .about p {
     font-size: 10px;
+  }
+}
+
+.panel-controls .pad-help {
+  order: -1;
+  gap: 4px;
+}
+
+// Phones: the pad's help kept (a pad attached to a phone), after the settings
+@media #{$portrait}, #{$landscape} {
+  .panel-controls .key-map.pad-help {
+    display: flex;
+    order: 1;
+    grid-column: 1 / -1;
   }
 }

@@ -297,6 +297,13 @@ export class GameService {
   /** An arena's game: its line for the player, its board */
   public readonly arenaStatus = signal<string | null>(null);
   public readonly arenaBoard = signal<ArenaBoardRow[]>([]);
+  /** The race paused (Start, P): the karts, the clock and the engine stopped */
+  public readonly paused = signal(false);
+  private pausedAt = -1;
+  /** The player's last spin-out, fall and object draw seen (the pad's rumble) */
+  private feltSpin = -1;
+  private feltFall = -1;
+  private feltRoll = -1;
 
   private container: HTMLElement | null = null;
   private camera: PerspectiveCamera | null = null;
@@ -444,6 +451,9 @@ export class GameService {
       this.active = [...race.racers];
       this.goals.clear();
       this.battleOverAt = 0;
+      this.paused.set(false);
+      this.pausedAt = -1;
+      this.feltSpin = this.feltFall = this.feltRoll = -1;
       const battle = race.rules.battle;
       for (const racer of race.racers) {
         racer.hearts = battle?.hearts ?? 0;
@@ -754,6 +764,13 @@ export class GameService {
     const delta = Math.min(now - this.lastFrameTime, MAX_FRAME_DELTA);
     this.lastFrameTime = now;
     this.computeFPS(delta);
+    // (a game pad: read once a frame, before the physics)
+    this.controlsService.gamepad.poll(now);
+    if (this.paused()) {
+      // (Start pressed during this frame: no frame more until the race resumes)
+      this.animation = 0;
+      return;
+    }
 
     this.accumulator += delta;
     while (this.accumulator >= PHYSICS_STEP) {
@@ -771,6 +788,97 @@ export class GameService {
       this.animation = requestAnimationFrame(this.frame);
     }
   };
+
+  /**
+   * Pauses the race, or resumes it: while paused no frame is drawn (the last one stays
+   * on screen) and the engine is silent; on resuming, the clocks (the race's, the
+   * karts' boosts, spins, jumps) move on by the time paused.
+   */
+  setPaused(paused: boolean) {
+    const race = this.race;
+    if (!race || paused === this.paused()) {
+      return;
+    }
+    // (the race over: nothing to pause)
+    if (paused && (!this.animation || this.result())) {
+      return;
+    }
+    const now = performance.now();
+    if (paused) {
+      this.pausedAt = now;
+      this.paused.set(true);
+      this.audioService.stopSound(SoundKey.engine);
+      this.audioService.stopSound(SoundKey.drift);
+      return;
+    }
+    const waited = Math.max(0, now - this.pausedAt);
+    const after = this.pausedAt;
+    this.startTime += waited;
+    this.lapStartTime += waited;
+    if (this.battleOverAt > 0) {
+      this.battleOverAt += waited;
+    }
+    for (const racer of race.racers) {
+      GameService.shiftClocks(racer, after, waited);
+    }
+    this.pausedAt = -1;
+    this.paused.set(false);
+    this.lastFrameTime = now;
+    cancelAnimationFrame(this.animation);
+    this.animation = requestAnimationFrame(this.frame);
+  }
+
+  /** A kart's clocks (performance.now) still running at the pause, moved on */
+  static shiftClocks(racer: Racer, pausedAt: number, waited: number) {
+    // (started before the pause: -1 when not running)
+    for (const key of [
+      "jumpStart",
+      "fallStart",
+      "trickStart",
+      "driftingTime",
+    ] as const) {
+      if (racer[key] > 0) {
+        racer[key] += waited;
+      }
+    }
+    // (ending after the pause began)
+    for (const key of [
+      "turboUntil",
+      "powerRollUntil",
+      "powerUseAt",
+      "spinUntil",
+      "safeUntil",
+      "shieldUntil",
+      "poisonUntil",
+    ] as const) {
+      if (racer[key] > pausedAt) {
+        racer[key] += waited;
+      }
+    }
+  }
+
+  /** The player's hits, falls and objects drawn: a rumble of the pad (if any) */
+  private feel(player: Racer, now: number) {
+    const pad = this.controlsService.gamepad;
+    if (!pad.isConnected) {
+      return;
+    }
+    if (player.spinUntil > now && player.spinUntil !== this.feltSpin) {
+      this.feltSpin = player.spinUntil;
+      pad.rumble("hit");
+    }
+    if (player.fallStart >= 0 && player.fallStart !== this.feltFall) {
+      this.feltFall = player.fallStart;
+      pad.rumble("hit");
+    }
+    if (
+      player.powerRollUntil > now &&
+      player.powerRollUntil !== this.feltRoll
+    ) {
+      this.feltRoll = player.powerRollUntil;
+      pad.rumble("item");
+    }
+  }
 
   private isGameFinished() {
     return (
@@ -842,6 +950,7 @@ export class GameService {
   /** The signals only notify the template when their value changes. */
   private updateHud(now: number) {
     const player = this.race.player;
+    this.feel(player, now);
     this.playerPower.set(player.power);
     this.playerPowerUses.set(player.powerUses);
     this.playerPowerRolling.set(player.powerRollUntil > now);
@@ -2663,6 +2772,7 @@ export class GameService {
   public clearRace() {
     cancelAnimationFrame(this.animation);
     this.animation = 0;
+    this.paused.set(false);
 
     window.removeEventListener("resize", this.onWindowResize);
 

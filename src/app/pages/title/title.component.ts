@@ -14,13 +14,20 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { DriverCellComponent } from "../driver-choice/driver-cell/driver-cell.component";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { PwaInstallService } from "../../shared/services/pwa-install.service";
+import { KeyCapComponent } from "../../shared/pad-key/pad-key.component";
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-title",
   templateUrl: "./title.component.html",
   styleUrls: ["./title.component.scss"],
-  imports: [RouterLink, DriverCellComponent, RainComponent, IconComponent],
+  imports: [
+    RouterLink,
+    DriverCellComponent,
+    RainComponent,
+    IconComponent,
+    KeyCapComponent,
+  ],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },

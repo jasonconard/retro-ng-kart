@@ -35,6 +35,10 @@ export interface Settings {
   buttonSize: ButtonSize;
   /** 1 to 10 */
   stickSensitivity: number;
+  /** A game pad's rumble (hits, objects, boosts), where the browser has it */
+  gamepadRumble: boolean;
+  /** A pad's A and B swapped (pads labelled the Nintendo way) */
+  gamepadSwapAB: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoAccelerate: true,
   buttonSize: "medium",
   stickSensitivity: 6,
+  gamepadRumble: true,
+  gamepadSwapAB: false,
 };
 
 /** A volume (0..10) as a gain: 8 plays the sounds as they were made */

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnDestroy,
   afterNextRender,
@@ -31,6 +32,9 @@ import { Driver } from "../../engine/models/driver";
 import { HubProfileChoice } from "../../engine/hub/hub-profile";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 
+import { GamepadService, PAD } from "../../engine/services/gamepad.service";
+import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
+
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
 
@@ -56,6 +60,7 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     HubMapComponent,
     HubPauseMenuComponent,
     SpeedometerComponent,
+    PadButtonComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -77,6 +82,11 @@ export class HubPageComponent implements OnDestroy {
     viewChild.required<ElementRef<HTMLElement>>("screen");
 
   readonly isTouchScreen = this.controls.isTouchDevice;
+  private readonly pad = inject(GamepadService);
+  /** A pad played with: its buttons' hints, the touch controls hidden */
+  readonly padActive = this.pad.active;
+  /** The touch controls: on a touch screen, unless a pad is played with */
+  readonly showTouch = computed(() => this.isTouchScreen && !this.pad.active());
   readonly keys = ControlsKey;
   readonly showFps = computed(() => this.settings().showFps);
   readonly showMinimap = computed(() => this.settings().showMinimap);
@@ -152,6 +162,19 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    // A menu over the island (the pause, the map, a teleport's flash): the pad
+    // navigates it instead of driving
+    effect(() => {
+      const open = this.pauseOpen() || this.mapOpen() || this.teleporting();
+      this.pad.setOverlay("hub", open);
+    });
+    const presses = this.pad.pressed$.subscribe(({ button, driving }) =>
+      this.padPress(button, driving)
+    );
+    inject(DestroyRef).onDestroy(() => {
+      presses.unsubscribe();
+      this.pad.setOverlay("hub", false);
+    });
     // The cylinder class (the pause menu's): the island's kart at its speed at once
     effect(() => this.hub.setDifficulty(this.state.difficulty().value));
     // Onto a teleport pad: a flash, then its race
@@ -204,6 +227,24 @@ export class HubPageComponent implements OnDestroy {
       site.kind === "race" &&
       CIRCUITS.some((circuit) => circuit.id === site.id && circuit.available)
     );
+  }
+
+  /**
+   * A pad's button: Start pauses (or resumes), Select opens (or closes) the map, A at
+   * a race's entrance launches it (as Enter); the menus get their keys from the pad
+   */
+  private padPress(button: number, driving: boolean) {
+    if (button === PAD.START) {
+      if (this.pauseOpen()) {
+        this.resume();
+      } else {
+        this.openPause();
+      }
+    } else if (button === PAD.SELECT && !this.pauseOpen()) {
+      this.toggleMap();
+    } else if (button === PAD.A && driving && this.entrance()) {
+      this.enter();
+    }
   }
 
   /** At a race's entrance (or on its pad): off to it (the kart comes back here after) */
