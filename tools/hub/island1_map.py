@@ -2187,23 +2187,16 @@ def export(data, out_dir):
     fin["glow_layers"].append(square_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
                                            GLOW_EXPOSURE, GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
-    # The crossroads' signposts, their arrows toward the sites the roads lead to (after
-    # every site is dressed: every other site, road, trail and prop stays where it was;
-    # the plants under their posts removed)
-    props = place_signposts(
-        fin, names, props, PROP_TYPES, CELL, [resample_px(r) for r in data["roads"]],
-        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
-        FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
     # The hills' landmarks: stone watchtowers on the crests, a sakura temple on its
-    # mound and its trail (last of the trails; after every site is dressed and the
-    # signposts: every other site, road, trail and prop stays where it was)
+    # mound and its trail (last of the trails; after every site is dressed: every
+    # other site, road, trail and prop stays where it was)
     props, trails = place_hill_landmarks(
         fin, names, props, PROP_TYPES, CELL,
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
         [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
         trails, HUB_PROP_SCALE, SEED + 2052)
     # The tunnel under Frost Peak's pass: its approaches cut, its portals, its tube on
-    # its own floor under the ground (after the signposts: every other site, road,
+    # its own floor under the ground (after the hill landmarks: every other site, road,
     # trail and prop stays where it was; before the steps are rounded off: its cut and
     # strips kept as they are, fin["keep"])
     props, approaches, tunnels = lay_tunnel(
@@ -2216,6 +2209,15 @@ def export(data, out_dir):
         fin, CELL, PROP_TYPES, props,
         [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
         trails, ROAD_HALF, SEED + 2053)
+    # The crossroads' signposts, their arrows toward the sites the roads lead to (after
+    # every site is dressed, the last trail laid and the tunnel bored, its approaches
+    # and tube one road more: every other site, road, trail and prop stays where it
+    # was; the plants under their posts removed)
+    props = place_signposts(
+        fin, names, props, PROP_TYPES, CELL,
+        [resample_px(r) for r in data["roads"]] + [sum(approaches, [])],
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
+        FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

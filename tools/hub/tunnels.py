@@ -32,7 +32,7 @@ their own over the water:
 - the plants and small things on the cut and in the portals' strips removed; the cut,
   the tube's band and the strips kept as they are by the softened steps (fin["keep"]).
 
-island1_map.py's export calls lay_tunnel after the signposts, before the steps are
+island1_map.py's export calls lay_tunnel after the hill landmarks, before the steps are
 softened and the footings laid (every other site, road, trail and prop stays where it
 was); its own random numbers (SEED + 2051: which sections carry the lamps first).
 """

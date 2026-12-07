@@ -1574,6 +1574,20 @@ describe("hub props: the crossroads' signposts", () => {
     expect(top).toBeGreaterThan(26);
   });
 
+  it("puts a glowing lantern on its post's top, none on its arrows", () => {
+    const color = geometry?.getAttribute("color");
+    let lantern = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if ((color?.getX(i) ?? 0) <= 1.5) {
+        continue;
+      }
+      expect(part?.getX(i)).toBe(1);
+      expect(position?.getZ(i)).toBeGreaterThan(26);
+      lantern++;
+    }
+    expect(lantern).toBeGreaterThan(0);
+  });
+
   it("points its 4 arrows along +y, one above the other, over a kart", () => {
     const arrows = new Map<
       number,
