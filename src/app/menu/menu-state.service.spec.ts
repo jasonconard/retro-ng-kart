@@ -1,7 +1,10 @@
 import { DriverStats } from "../engine/models/driverStats";
-import { GameMode } from "../engine/models/rules";
+import { TestBed } from "@angular/core/testing";
+import { Difficulty, GameMode } from "../engine/models/rules";
 import { KART_GADGETS, TYRES } from "./catalog";
 import {
+  DIFFICULTY_STORAGE_KEY,
+  MenuStateService,
   STAT_LIMIT,
   applyDeltas,
   isLocked,
@@ -51,5 +54,27 @@ describe("garage parts", () => {
     expect(isLocked(part(KART_GADGETS, "wing"), GameMode.race)).toBe(false);
     // Won in the challenges
     expect(isLocked(umbrella, GameMode.race, true)).toBe(false);
+  });
+});
+
+describe("MenuStateService: the cylinder class kept", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("keeps the class chosen in the browser, read back at the next start", () => {
+    const state = TestBed.inject(MenuStateService);
+    expect(state.difficultyId()).toBe("cc100");
+    state.difficultyId.set("cc200");
+    TestBed.tick();
+    expect(localStorage.getItem(DIFFICULTY_STORAGE_KEY)).toBe("cc200");
+
+    TestBed.resetTestingModule();
+    const again = TestBed.inject(MenuStateService);
+    expect(again.difficultyId()).toBe("cc200");
+    expect(again.raceRules().difficulty).toBe(Difficulty.cc200);
+  });
+
+  it("ignores an unknown saved class", () => {
+    localStorage.setItem(DIFFICULTY_STORAGE_KEY, "cc999");
+    expect(TestBed.inject(MenuStateService).difficultyId()).toBe("cc100");
   });
 });

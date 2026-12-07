@@ -45861,6 +45861,1878 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "e3azd",
+          "x": 0,
+          "y": 10560,
+          "name": "Section · Compteur de vitesse",
+          "layout": "vertical",
+          "gap": 6,
+          "children": [
+            {
+              "type": "text",
+              "id": "f4LCU4",
+              "name": "Section Title",
+              "fill": "$text",
+              "content": "Compteur de vitesse — île et course (bas à droite)",
+              "fontFamily": "$font-display",
+              "fontSize": 22,
+              "fontWeight": "800"
+            },
+            {
+              "type": "text",
+              "id": "W2Z0qq",
+              "name": "Section Sub",
+              "fill": "$muted",
+              "content": "km/h = vitesse (px/tick) × 72 (1 px = 1/3 m, 60 ticks/s). Cadran propre à la cylindrée : max = vitesse de pointe × 1,2 ; zone rouge dès 90 % de la pointe. Turbo : arc et aiguille dorés, « TURBO ».",
+              "fontFamily": "$font-body",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "RoWcm",
+          "x": 0,
+          "y": 10680,
+          "name": "V01 · Compteur — états (150cc)",
+          "width": 1000,
+          "height": 330,
+          "fill": "$bg",
+          "gap": 40,
+          "padding": 40,
+          "children": [
+            {
+              "type": "frame",
+              "id": "FIPR4",
+              "name": "State Arrêt",
+              "width": 200,
+              "layout": "vertical",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "x8FIJ0",
+                  "name": "Gauge Holder",
+                  "width": 192,
+                  "height": 192,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "SkI8E",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Speedometer",
+                      "width": 192,
+                      "height": 192,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "FOcP4",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Dial",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "images/speedometer-dial.png",
+                            "mode": "stretch"
+                          },
+                          "width": 192,
+                          "height": 192
+                        },
+                        {
+                          "type": "path",
+                          "id": "y4DsN",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Ticks",
+                          "geometry": "M33.89 94l-7.79 4.5m-0.46-14.08l-4.83 1.3m7.19-13.72l-9 0m6.64-12.42l-4.83-1.3m13.08-8.28l-7.79-4.5m11.96-7.44l-3.54-3.54m15.48-0.63l-4.5-7.79m14.08-0.46l-1.3-4.83m13.72 7.19l0-9m12.42 6.64l1.3-4.83m8.28 13.08l4.5-7.79m7.44 11.96l3.54-3.54",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#F5F2FACC",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "path",
+                          "id": "BvRxQ",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Zone",
+                          "geometry": "M119.56 43.39a55.5 55.5 0 0 1 0.5 56.36",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 4
+                        },
+                        {
+                          "type": "path",
+                          "id": "k9ySe",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Ticks",
+                          "geometry": "M110.11 50l7.79-4.5m0.46 14.08l4.83-1.3m-7.19 13.72l9 0m-6.64 12.42l4.83 1.3m-13.08 8.28l7.79 4.5",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 3.1999999999999997
+                        },
+                        {
+                          "type": "path",
+                          "id": "JmVOM",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Needle",
+                          "geometry": "M28.7 97l45.3-21.54 6.66-8.46-10.66 1.54z",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "fill": "#FFD1E8",
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 1.5999999999999999,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#FF4FA099",
+                            "blur": 8
+                          }
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "prTOL",
+                          "x": 88,
+                          "y": 88,
+                          "name": "Hub",
+                          "fill": "#FFC83D",
+                          "width": 16,
+                          "height": 16,
+                          "stroke": "#0A0A12",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "text",
+                          "id": "N1IxoP",
+                          "x": 0,
+                          "y": 117.33333333333333,
+                          "name": "Speed Value",
+                          "fill": "#F5F2FA",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "0",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 20,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "v6R7rc",
+                          "x": 0,
+                          "y": 141.33333333333331,
+                          "name": "Unit Label",
+                          "fill": "#8C89A3",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "KM/H",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7.333333333333333,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "AhgiB",
+                          "x": 70.66666666666666,
+                          "y": 154.66666666666666,
+                          "name": "CC Chip",
+                          "width": 50.666666666666664,
+                          "height": 17.333333333333332,
+                          "fill": "#FF4FA026",
+                          "cornerRadius": 8.666666666666666,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 1.3333333333333333,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "a3QQd",
+                              "name": "CC Label",
+                              "fill": "#FF4FA0",
+                              "content": "150cc",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "QcxRx",
+                  "name": "State Label",
+                  "fill": "$text",
+                  "content": "Arrêt",
+                  "fontFamily": "$font-body",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "MUp9L",
+                  "name": "State Value",
+                  "fill": "$muted",
+                  "content": "0 km/h",
+                  "fontFamily": "$font-body",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "FHrqo",
+              "name": "State Mi-vitesse",
+              "width": 200,
+              "layout": "vertical",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "squK5",
+                  "name": "Gauge Holder",
+                  "width": 192,
+                  "height": 192,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "xgqaW",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Speedometer",
+                      "width": 192,
+                      "height": 192,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "T0w90",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Dial",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "images/speedometer-dial.png",
+                            "mode": "stretch"
+                          },
+                          "width": 192,
+                          "height": 192
+                        },
+                        {
+                          "type": "path",
+                          "id": "kzWIi",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Ticks",
+                          "geometry": "M33.89 94l-7.79 4.5m-0.46-14.08l-4.83 1.3m7.19-13.72l-9 0m6.64-12.42l-4.83-1.3m13.08-8.28l-7.79-4.5m11.96-7.44l-3.54-3.54m15.48-0.63l-4.5-7.79m14.08-0.46l-1.3-4.83m13.72 7.19l0-9m12.42 6.64l1.3-4.83m8.28 13.08l4.5-7.79m7.44 11.96l3.54-3.54",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#F5F2FACC",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "path",
+                          "id": "hyDN6",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Zone",
+                          "geometry": "M119.56 43.39a55.5 55.5 0 0 1 0.5 56.36",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 4
+                        },
+                        {
+                          "type": "path",
+                          "id": "Y0rF5",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Ticks",
+                          "geometry": "M110.11 50l7.79-4.5m0.46 14.08l4.83-1.3m-7.19 13.72l9 0m-6.64 12.42l4.83 1.3m-13.08 8.28l7.79 4.5",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 3.1999999999999997
+                        },
+                        {
+                          "type": "path",
+                          "id": "nOXzu",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Speed Arc",
+                          "geometry": "M20.9 101.5a59 59 0 0 1 30.37-84.74",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 5.333333333333333,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#FF4FA0AA",
+                            "blur": 10.666666666666666
+                          }
+                        },
+                        {
+                          "type": "path",
+                          "id": "ZBKbj",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Needle",
+                          "geometry": "M54.43 25.19l13.83 48.22 7.25 7.95 0.23-10.77z",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "fill": "#FFD1E8",
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 1.5999999999999999,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#FF4FA099",
+                            "blur": 8
+                          }
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "ElERy",
+                          "x": 88,
+                          "y": 88,
+                          "name": "Hub",
+                          "fill": "#FFC83D",
+                          "width": 16,
+                          "height": 16,
+                          "stroke": "#0A0A12",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "text",
+                          "id": "AdP2R",
+                          "x": 0,
+                          "y": 117.33333333333333,
+                          "name": "Speed Value",
+                          "fill": "#F5F2FA",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "58",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 20,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "mwZKf",
+                          "x": 0,
+                          "y": 141.33333333333331,
+                          "name": "Unit Label",
+                          "fill": "#8C89A3",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "KM/H",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7.333333333333333,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "TNMeB",
+                          "x": 70.66666666666666,
+                          "y": 154.66666666666666,
+                          "name": "CC Chip",
+                          "width": 50.666666666666664,
+                          "height": 17.333333333333332,
+                          "fill": "#FF4FA026",
+                          "cornerRadius": 8.666666666666666,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 1.3333333333333333,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "oN3lF",
+                              "name": "CC Label",
+                              "fill": "#FF4FA0",
+                              "content": "150cc",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "jFiWK",
+                  "name": "State Label",
+                  "fill": "$text",
+                  "content": "Mi-vitesse",
+                  "fontFamily": "$font-body",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "d1s5k3",
+                  "name": "State Value",
+                  "fill": "$muted",
+                  "content": "58 km/h",
+                  "fontFamily": "$font-body",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "p4dU6",
+              "name": "State Max (pointe)",
+              "width": 200,
+              "layout": "vertical",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "iBr13",
+                  "name": "Gauge Holder",
+                  "width": 192,
+                  "height": 192,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "HxOdk",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Speedometer",
+                      "width": 192,
+                      "height": 192,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "E0t2At",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Dial",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "images/speedometer-dial.png",
+                            "mode": "stretch"
+                          },
+                          "width": 192,
+                          "height": 192
+                        },
+                        {
+                          "type": "path",
+                          "id": "c0s0xP",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Ticks",
+                          "geometry": "M33.89 94l-7.79 4.5m-0.46-14.08l-4.83 1.3m7.19-13.72l-9 0m6.64-12.42l-4.83-1.3m13.08-8.28l-7.79-4.5m11.96-7.44l-3.54-3.54m15.48-0.63l-4.5-7.79m14.08-0.46l-1.3-4.83m13.72 7.19l0-9m12.42 6.64l1.3-4.83m8.28 13.08l4.5-7.79m7.44 11.96l3.54-3.54",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#F5F2FACC",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "path",
+                          "id": "G7I7wO",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Zone",
+                          "geometry": "M119.56 43.39a55.5 55.5 0 0 1 0.5 56.36",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 4
+                        },
+                        {
+                          "type": "path",
+                          "id": "D8vrYH",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Ticks",
+                          "geometry": "M110.11 50l7.79-4.5m0.46 14.08l4.83-1.3m-7.19 13.72l9 0m-6.64 12.42l4.83 1.3m-13.08 8.28l7.79 4.5",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 3.1999999999999997
+                        },
+                        {
+                          "type": "path",
+                          "id": "P6KmL",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Speed Arc",
+                          "geometry": "M20.9 101.5a59 59 0 1 1 108.99-40.9",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 5.333333333333333,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#FF4FA0AA",
+                            "blur": 10.666666666666666
+                          }
+                        },
+                        {
+                          "type": "path",
+                          "id": "DOz0G",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Needle",
+                          "geometry": "M121.06 62.34l-49.83 5.74-9.04 5.85 10.58 1.99z",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "fill": "#FFD1E8",
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 1.5999999999999999,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#FF4FA099",
+                            "blur": 8
+                          }
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "F2rS7F",
+                          "x": 88,
+                          "y": 88,
+                          "name": "Hub",
+                          "fill": "#FFC83D",
+                          "width": 16,
+                          "height": 16,
+                          "stroke": "#0A0A12",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "text",
+                          "id": "jRk1c",
+                          "x": 0,
+                          "y": 117.33333333333333,
+                          "name": "Speed Value",
+                          "fill": "#F5F2FA",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "116",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 20,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "tkA0g",
+                          "x": 0,
+                          "y": 141.33333333333331,
+                          "name": "Unit Label",
+                          "fill": "#8C89A3",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "KM/H",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7.333333333333333,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "K3q9B",
+                          "x": 70.66666666666666,
+                          "y": 154.66666666666666,
+                          "name": "CC Chip",
+                          "width": 50.666666666666664,
+                          "height": 17.333333333333332,
+                          "fill": "#FF4FA026",
+                          "cornerRadius": 8.666666666666666,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 1.3333333333333333,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "GbilD",
+                              "name": "CC Label",
+                              "fill": "#FF4FA0",
+                              "content": "150cc",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "V33qOf",
+                  "name": "State Label",
+                  "fill": "$text",
+                  "content": "Max (pointe)",
+                  "fontFamily": "$font-body",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "BiekT",
+                  "name": "State Value",
+                  "fill": "$muted",
+                  "content": "116 km/h",
+                  "fontFamily": "$font-body",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "enI6C",
+              "name": "State Turbo",
+              "width": 200,
+              "layout": "vertical",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "W11axN",
+                  "name": "Gauge Holder",
+                  "width": 192,
+                  "height": 192,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "RE2Ir",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Speedometer",
+                      "width": 192,
+                      "height": 192,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "qBs00",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Dial",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "images/speedometer-dial.png",
+                            "mode": "stretch"
+                          },
+                          "width": 192,
+                          "height": 192
+                        },
+                        {
+                          "type": "path",
+                          "id": "uuE1p",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Ticks",
+                          "geometry": "M33.89 94l-7.79 4.5m-0.46-14.08l-4.83 1.3m7.19-13.72l-9 0m6.64-12.42l-4.83-1.3m13.08-8.28l-7.79-4.5m11.96-7.44l-3.54-3.54m15.48-0.63l-4.5-7.79m14.08-0.46l-1.3-4.83m13.72 7.19l0-9m12.42 6.64l1.3-4.83m8.28 13.08l4.5-7.79m7.44 11.96l3.54-3.54",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#F5F2FACC",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "path",
+                          "id": "b23iV",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Zone",
+                          "geometry": "M119.56 43.39a55.5 55.5 0 0 1 0.5 56.36",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 4
+                        },
+                        {
+                          "type": "path",
+                          "id": "x4uOeJ",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Red Ticks",
+                          "geometry": "M110.11 50l7.79-4.5m0.46 14.08l4.83-1.3m-7.19 13.72l9 0m-6.64 12.42l4.83 1.3m-13.08 8.28l7.79 4.5",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FF3B4E",
+                          "strokeWidth": 3.1999999999999997
+                        },
+                        {
+                          "type": "path",
+                          "id": "zCkBi",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Speed Arc",
+                          "geometry": "M20.9 101.5a59 59 0 1 1 102.2 0",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FFC83D",
+                          "strokeWidth": 5.333333333333333,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#FFC83DAA",
+                            "blur": 10.666666666666666
+                          }
+                        },
+                        {
+                          "type": "path",
+                          "id": "G4IZC1",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Needle",
+                          "geometry": "M115.3 97l-41.3-28.46-10.66-1.54 6.66 8.46z",
+                          "viewBox": [
+                            0,
+                            0,
+                            144,
+                            144
+                          ],
+                          "fill": "#FFE7A3",
+                          "width": 192,
+                          "height": 192,
+                          "stroke": "#FFC83D",
+                          "strokeWidth": 1.5999999999999999,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#FFC83D99",
+                            "blur": 8
+                          }
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "Hg9ko",
+                          "x": 88,
+                          "y": 88,
+                          "name": "Hub",
+                          "fill": "#FFC83D",
+                          "width": 16,
+                          "height": 16,
+                          "stroke": "#0A0A12",
+                          "strokeWidth": 2.6666666666666665
+                        },
+                        {
+                          "type": "text",
+                          "id": "Qi5MV",
+                          "x": 0,
+                          "y": 117.33333333333333,
+                          "name": "Speed Value",
+                          "fill": "#FFC83D",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "168",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 20,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "uqBlU",
+                          "x": 0,
+                          "y": 141.33333333333331,
+                          "name": "Unit Label",
+                          "fill": "#FFC83D",
+                          "textGrowth": "fixed-width",
+                          "width": 192,
+                          "content": "TURBO",
+                          "textAlign": "center",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7.333333333333333,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "OqFCP",
+                          "x": 70.66666666666666,
+                          "y": 154.66666666666666,
+                          "name": "CC Chip",
+                          "width": 50.666666666666664,
+                          "height": 17.333333333333332,
+                          "fill": "#FF4FA026",
+                          "cornerRadius": 8.666666666666666,
+                          "stroke": "#FF4FA0",
+                          "strokeWidth": 1.3333333333333333,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "oE9WG",
+                              "name": "CC Label",
+                              "fill": "#FF4FA0",
+                              "content": "150cc",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "rMNbn",
+                  "name": "State Label",
+                  "fill": "$text",
+                  "content": "Turbo",
+                  "fontFamily": "$font-body",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "l3sQ3e",
+                  "name": "State Value",
+                  "fill": "$muted",
+                  "content": "168 km/h — aiguille bloquée au max, doré",
+                  "fontFamily": "$font-body",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "q0n50",
+          "x": 0,
+          "y": 11060,
+          "name": "V02 · Compteur — iPad paysage (200cc, à fond)",
+          "clip": true,
+          "width": 1180,
+          "height": 820,
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "screenshot-localhost.png",
+            "mode": "cover"
+          },
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "BbRDB",
+              "x": 1080,
+              "y": 720,
+              "name": "Touch SAUT",
+              "width": 84,
+              "height": 84,
+              "fill": "#0A061473",
+              "cornerRadius": 42,
+              "stroke": "#FFFFFF59",
+              "strokeWidth": 2,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Dr5Vw",
+                  "name": "SAUT Label",
+                  "fill": "#FFFFFF",
+                  "content": "SAUT",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "pcHJh",
+              "x": 1004,
+              "y": 740,
+              "name": "Touch FREIN",
+              "width": 64,
+              "height": 64,
+              "fill": "#0A061473",
+              "cornerRadius": 32,
+              "stroke": "#FFFFFF59",
+              "strokeWidth": 2,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "nj6Hf",
+                  "name": "FREIN Label",
+                  "fill": "#FFFFFF",
+                  "content": "FREIN",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 9,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Fpf7j",
+              "x": 848,
+              "y": 660,
+              "name": "Speedometer",
+              "width": 144,
+              "height": 144,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "WVAoO",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Dial",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/speedometer-dial.png",
+                    "mode": "stretch"
+                  },
+                  "width": 144,
+                  "height": 144
+                },
+                {
+                  "type": "path",
+                  "id": "n9A8Zs",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Ticks",
+                  "geometry": "M33.89 94l-7.79 4.5m-0.46-14.08l-4.83 1.3m7.19-13.72l-9 0m6.64-12.42l-4.83-1.3m13.08-8.28l-7.79-4.5m11.96-7.44l-3.54-3.54m15.48-0.63l-4.5-7.79m14.08-0.46l-1.3-4.83m13.72 7.19l0-9m12.42 6.64l1.3-4.83m8.28 13.08l4.5-7.79m7.44 11.96l3.54-3.54",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 144,
+                  "height": 144,
+                  "stroke": "#F5F2FACC",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "path",
+                  "id": "z7PlBS",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Red Zone",
+                  "geometry": "M118.81 42.18a55.5 55.5 0 0 1 1.25 57.57",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 144,
+                  "height": 144,
+                  "stroke": "#FF3B4E",
+                  "strokeWidth": 3
+                },
+                {
+                  "type": "path",
+                  "id": "uYzg1",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Red Ticks",
+                  "geometry": "M110.11 50l7.79-4.5m0.46 14.08l4.83-1.3m-7.19 13.72l9 0m-6.64 12.42l4.83 1.3m-13.08 8.28l7.79 4.5",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 144,
+                  "height": 144,
+                  "stroke": "#FF3B4E",
+                  "strokeWidth": 2.4
+                },
+                {
+                  "type": "path",
+                  "id": "vGA5g",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Speed Arc",
+                  "geometry": "M20.9 101.5a59 59 0 1 1 108.64-42.55",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 144,
+                  "height": 144,
+                  "stroke": "#FF4FA0",
+                  "strokeWidth": 4,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#FF4FA0AA",
+                    "blur": 8
+                  }
+                },
+                {
+                  "type": "path",
+                  "id": "cYJTE",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Needle",
+                  "geometry": "M120.76 60.94l-49.65 7.16-8.86 6.11 10.64 1.69z",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "fill": "#FFD1E8",
+                  "width": 144,
+                  "height": 144,
+                  "stroke": "#FF4FA0",
+                  "strokeWidth": 1.2,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#FF4FA099",
+                    "blur": 6
+                  }
+                },
+                {
+                  "type": "ellipse",
+                  "id": "flSMB",
+                  "x": 66,
+                  "y": 66,
+                  "name": "Hub",
+                  "fill": "#FFC83D",
+                  "width": 12,
+                  "height": 12,
+                  "stroke": "#0A0A12",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "text",
+                  "id": "D9yh9",
+                  "x": 0,
+                  "y": 88,
+                  "name": "Speed Value",
+                  "fill": "#F5F2FA",
+                  "textGrowth": "fixed-width",
+                  "width": 144,
+                  "content": "189",
+                  "textAlign": "center",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "lagZJ",
+                  "x": 0,
+                  "y": 106,
+                  "name": "Unit Label",
+                  "fill": "#8C89A3",
+                  "textGrowth": "fixed-width",
+                  "width": 144,
+                  "content": "KM/H",
+                  "textAlign": "center",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 5.5,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "zmfpR",
+                  "x": 53,
+                  "y": 116,
+                  "name": "CC Chip",
+                  "width": 38,
+                  "height": 13,
+                  "fill": "#FF4FA026",
+                  "cornerRadius": 6.5,
+                  "stroke": "#FF4FA0",
+                  "strokeWidth": 1,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tINxm",
+                      "name": "CC Label",
+                      "fill": "#FF4FA0",
+                      "content": "200cc",
+                      "fontFamily": "$font-pixel",
+                      "fontSize": 6,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Wtzlw",
+              "x": 844,
+              "y": 634,
+              "name": "Spec Note",
+              "fill": "#0A0A12CC",
+              "cornerRadius": 4,
+              "padding": [
+                3,
+                6
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "uKEri",
+                  "name": "Spec Text",
+                  "fill": "#8C89A3",
+                  "content": "144px · droite 188 · bas 16",
+                  "fontFamily": "$font-body",
+                  "fontSize": 10,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "J5C8lz",
+          "x": 1260,
+          "y": 11060,
+          "name": "V03 · Compteur — téléphone paysage (50cc, mi-vitesse)",
+          "clip": true,
+          "width": 844,
+          "height": 390,
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "screenshot-localhost.png",
+            "mode": "cover"
+          },
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "CqpGm",
+              "x": 744,
+              "y": 290,
+              "name": "Touch SAUT",
+              "width": 84,
+              "height": 84,
+              "fill": "#0A061473",
+              "cornerRadius": 42,
+              "stroke": "#FFFFFF59",
+              "strokeWidth": 2,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "IiTYC",
+                  "name": "SAUT Label",
+                  "fill": "#FFFFFF",
+                  "content": "SAUT",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ZWnlj",
+              "x": 668,
+              "y": 310,
+              "name": "Touch FREIN",
+              "width": 64,
+              "height": 64,
+              "fill": "#0A061473",
+              "cornerRadius": 32,
+              "stroke": "#FFFFFF59",
+              "strokeWidth": 2,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "p3AL9q",
+                  "name": "FREIN Label",
+                  "fill": "#FFFFFF",
+                  "content": "FREIN",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 9,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "LlC2p",
+              "x": 560,
+              "y": 278,
+              "name": "Speedometer",
+              "width": 96,
+              "height": 96,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "B20Hj0",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Dial",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/speedometer-dial.png",
+                    "mode": "stretch"
+                  },
+                  "width": 96,
+                  "height": 96
+                },
+                {
+                  "type": "path",
+                  "id": "zDeD6",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Ticks",
+                  "geometry": "M33.89 94l-7.79 4.5m-0.46-14.08l-4.83 1.3m7.19-13.72l-9 0m6.64-12.42l-4.83-1.3m13.08-8.28l-7.79-4.5m11.96-7.44l-3.54-3.54m15.48-0.63l-4.5-7.79m14.08-0.46l-1.3-4.83m13.72 7.19l0-9m12.42 6.64l1.3-4.83m8.28 13.08l4.5-7.79",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#F5F2FACC",
+                  "strokeWidth": 1.3333333333333333
+                },
+                {
+                  "type": "path",
+                  "id": "ZIjIW",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Red Zone",
+                  "geometry": "M111.21 32.72a55.5 55.5 0 0 1 8.85 67.03",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FF3B4E",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "path",
+                  "id": "wL4tc",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Red Ticks",
+                  "geometry": "M105.94 38.06l3.54-3.54m0.63 15.48l7.79-4.5m0.46 14.08l4.83-1.3m-7.19 13.72l9 0m-6.64 12.42l4.83 1.3m-13.08 8.28l7.79 4.5",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FF3B4E",
+                  "strokeWidth": 1.5999999999999999
+                },
+                {
+                  "type": "path",
+                  "id": "ASoPq",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Speed Arc",
+                  "geometry": "M20.9 101.5a59 59 0 0 1 23.07-81.42",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FF4FA0",
+                  "strokeWidth": 2.6666666666666665,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#FF4FA0AA",
+                    "blur": 5.333333333333333
+                  }
+                },
+                {
+                  "type": "path",
+                  "id": "FRAsn",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Needle",
+                  "geometry": "M48.25 28l20.23 45.9 8.27 6.9-1.23-10.7z",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "fill": "#FFD1E8",
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FF4FA0",
+                  "strokeWidth": 0.7999999999999999,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#FF4FA099",
+                    "blur": 4
+                  }
+                },
+                {
+                  "type": "ellipse",
+                  "id": "tgzmW",
+                  "x": 44,
+                  "y": 44,
+                  "name": "Hub",
+                  "fill": "#FFC83D",
+                  "width": 8,
+                  "height": 8,
+                  "stroke": "#0A0A12",
+                  "strokeWidth": 1.3333333333333333
+                },
+                {
+                  "type": "text",
+                  "id": "kAgIc",
+                  "x": 0,
+                  "y": 58.666666666666664,
+                  "name": "Speed Value",
+                  "fill": "#F5F2FA",
+                  "textGrowth": "fixed-width",
+                  "width": 96,
+                  "content": "42",
+                  "textAlign": "center",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 10,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "I54nv",
+                  "x": 0,
+                  "y": 70.66666666666666,
+                  "name": "Unit Label",
+                  "fill": "#8C89A3",
+                  "textGrowth": "fixed-width",
+                  "width": 96,
+                  "content": "KM/H",
+                  "textAlign": "center",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 3.6666666666666665,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "j9vEN",
+                  "x": 35.33333333333333,
+                  "y": 77.33333333333333,
+                  "name": "CC Chip",
+                  "width": 25.333333333333332,
+                  "height": 8.666666666666666,
+                  "fill": "#FF4FA026",
+                  "cornerRadius": 4.333333333333333,
+                  "stroke": "#FF4FA0",
+                  "strokeWidth": 0.6666666666666666,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "IYhUF",
+                      "name": "CC Label",
+                      "fill": "#FF4FA0",
+                      "content": "50cc",
+                      "fontFamily": "$font-pixel",
+                      "fontSize": 4,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "j4DpW",
+              "x": 556,
+              "y": 252,
+              "name": "Spec Note",
+              "fill": "#0A0A12CC",
+              "cornerRadius": 4,
+              "padding": [
+                3,
+                6
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "hju2p",
+                  "name": "Spec Text",
+                  "fill": "#8C89A3",
+                  "content": "96px · droite 188 · bas 16",
+                  "fontFamily": "$font-body",
+                  "fontSize": 10,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n3CW2",
+          "x": 1260,
+          "y": 11510,
+          "name": "V04 · Compteur — téléphone paysage (150cc, turbo)",
+          "clip": true,
+          "width": 844,
+          "height": 390,
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "screenshot-localhost.png",
+            "mode": "cover"
+          },
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "ycFBh",
+              "x": 744,
+              "y": 290,
+              "name": "Touch SAUT",
+              "width": 84,
+              "height": 84,
+              "fill": "#0A061473",
+              "cornerRadius": 42,
+              "stroke": "#FFFFFF59",
+              "strokeWidth": 2,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "DEB5z",
+                  "name": "SAUT Label",
+                  "fill": "#FFFFFF",
+                  "content": "SAUT",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "a0IHl",
+              "x": 668,
+              "y": 310,
+              "name": "Touch FREIN",
+              "width": 64,
+              "height": 64,
+              "fill": "#0A061473",
+              "cornerRadius": 32,
+              "stroke": "#FFFFFF59",
+              "strokeWidth": 2,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "kNVLt",
+                  "name": "FREIN Label",
+                  "fill": "#FFFFFF",
+                  "content": "FREIN",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 9,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Or8p0",
+              "x": 560,
+              "y": 278,
+              "name": "Speedometer",
+              "width": 96,
+              "height": 96,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "t2cBpl",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Dial",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/speedometer-dial.png",
+                    "mode": "stretch"
+                  },
+                  "width": 96,
+                  "height": 96
+                },
+                {
+                  "type": "path",
+                  "id": "n2kfX8",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Ticks",
+                  "geometry": "M33.89 94l-7.79 4.5m-0.46-14.08l-4.83 1.3m7.19-13.72l-9 0m6.64-12.42l-4.83-1.3m13.08-8.28l-7.79-4.5m11.96-7.44l-3.54-3.54m15.48-0.63l-4.5-7.79m14.08-0.46l-1.3-4.83m13.72 7.19l0-9m12.42 6.64l1.3-4.83m8.28 13.08l4.5-7.79m7.44 11.96l3.54-3.54",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#F5F2FACC",
+                  "strokeWidth": 1.3333333333333333
+                },
+                {
+                  "type": "path",
+                  "id": "H1XJR",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Red Zone",
+                  "geometry": "M119.56 43.39a55.5 55.5 0 0 1 0.5 56.36",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FF3B4E",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "path",
+                  "id": "GsgMD",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Red Ticks",
+                  "geometry": "M110.11 50l7.79-4.5m0.46 14.08l4.83-1.3m-7.19 13.72l9 0m-6.64 12.42l4.83 1.3m-13.08 8.28l7.79 4.5",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FF3B4E",
+                  "strokeWidth": 1.5999999999999999
+                },
+                {
+                  "type": "path",
+                  "id": "AvgX3",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Speed Arc",
+                  "geometry": "M20.9 101.5a59 59 0 1 1 102.2 0",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FFC83D",
+                  "strokeWidth": 2.6666666666666665,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#FFC83DAA",
+                    "blur": 5.333333333333333
+                  }
+                },
+                {
+                  "type": "path",
+                  "id": "Tf1OY",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Needle",
+                  "geometry": "M115.3 97l-41.3-28.46-10.66-1.54 6.66 8.46z",
+                  "viewBox": [
+                    0,
+                    0,
+                    144,
+                    144
+                  ],
+                  "fill": "#FFE7A3",
+                  "width": 96,
+                  "height": 96,
+                  "stroke": "#FFC83D",
+                  "strokeWidth": 0.7999999999999999,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#FFC83D99",
+                    "blur": 4
+                  }
+                },
+                {
+                  "type": "ellipse",
+                  "id": "f8dFO0",
+                  "x": 44,
+                  "y": 44,
+                  "name": "Hub",
+                  "fill": "#FFC83D",
+                  "width": 8,
+                  "height": 8,
+                  "stroke": "#0A0A12",
+                  "strokeWidth": 1.3333333333333333
+                },
+                {
+                  "type": "text",
+                  "id": "zRucr",
+                  "x": 0,
+                  "y": 58.666666666666664,
+                  "name": "Speed Value",
+                  "fill": "#FFC83D",
+                  "textGrowth": "fixed-width",
+                  "width": 96,
+                  "content": "168",
+                  "textAlign": "center",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 10,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "roZvs",
+                  "x": 0,
+                  "y": 70.66666666666666,
+                  "name": "Unit Label",
+                  "fill": "#FFC83D",
+                  "textGrowth": "fixed-width",
+                  "width": 96,
+                  "content": "TURBO",
+                  "textAlign": "center",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 3.6666666666666665,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "ggyTe",
+                  "x": 35.33333333333333,
+                  "y": 77.33333333333333,
+                  "name": "CC Chip",
+                  "width": 25.333333333333332,
+                  "height": 8.666666666666666,
+                  "fill": "#FF4FA026",
+                  "cornerRadius": 4.333333333333333,
+                  "stroke": "#FF4FA0",
+                  "strokeWidth": 0.6666666666666666,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "exEND",
+                      "name": "CC Label",
+                      "fill": "#FF4FA0",
+                      "content": "150cc",
+                      "fontFamily": "$font-pixel",
+                      "fontSize": 4,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "k8DqoM",
+              "x": 556,
+              "y": 252,
+              "name": "Spec Note",
+              "fill": "#0A0A12CC",
+              "cornerRadius": 4,
+              "padding": [
+                3,
+                6
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "lDE8k",
+                  "name": "Spec Text",
+                  "fill": "#8C89A3",
+                  "content": "96px · droite 188 · bas 16",
+                  "fontFamily": "$font-body",
+                  "fontSize": 10,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
         }
       ]
     }

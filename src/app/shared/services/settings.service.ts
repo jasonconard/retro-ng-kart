@@ -21,6 +21,8 @@ export interface Settings {
   showFps: boolean;
   /** The mini-map in a corner (the track, the arena, the karts) */
   showMinimap: boolean;
+  /** The speedometer in the bottom right corner (the island, the races) */
+  showSpeedometer: boolean;
   cameraShake: boolean;
   /** The view widens during a boost */
   speedEffect: boolean;
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   retroPixels: false,
   showFps: false,
   showMinimap: true,
+  showSpeedometer: true,
   cameraShake: true,
   speedEffect: true,
   weather: "normal",

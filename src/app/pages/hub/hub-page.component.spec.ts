@@ -9,6 +9,10 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { SettingsService } from "../../shared/services/settings.service";
 import { DriverStats } from "../../engine/models/driverStats";
 import { AudioService } from "../../engine/services/audio.service";
+import { CircuitService } from "../../engine/services/circuit.service";
+import { Difficulty } from "../../engine/models/rules";
+import { IslandSite } from "../../engine/hub/island";
+import { of } from "rxjs";
 
 /** Two drivers for the menus */
 function testDrivers(): Driver[] {
@@ -69,6 +73,8 @@ class FakeHub {
   position = vi.fn(() => ({ x: 10, y: 20, rotation: 90 }));
   islandInfo = () => null;
   islandAsset = (name: string) => name;
+  setDifficulty = vi.fn();
+  kart = () => null;
 }
 
 function escape() {
@@ -164,5 +170,41 @@ describe("HubPageComponent: the pause menu", () => {
     await fixture.whenStable();
     expect(navigate).toHaveBeenCalledWith(["/"]);
     expect(menu()).toBeNull();
+  });
+
+  it("drives the island's kart at the cylinder class chosen, at once", async () => {
+    const state = TestBed.inject(MenuStateService);
+    await fixture.whenStable();
+    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc100);
+    state.difficultyId.set("cc200");
+    await fixture.whenStable();
+    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc200);
+    state.difficultyId.set("cc50");
+    await fixture.whenStable();
+    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc50);
+  });
+
+  it("starts a race from the island at the cylinder class chosen", async () => {
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigate")
+      .mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
+      of(null as never)
+    );
+    const state = TestBed.inject(MenuStateService);
+    state.difficultyId.set("cc150");
+    const site = { id: "city", kind: "race", name: "Retro City" };
+    fixture.componentInstance.enter(site as IslandSite);
+    expect(navigate).toHaveBeenCalledWith(["/course"]);
+    // (the race page's rules: MenuStateService.raceRules)
+    expect(state.circuitId()).toBe("city");
+    expect(state.raceRules().difficulty).toBe(Difficulty.cc150);
+  });
+
+  it("shows the speedometer, hidden by its setting", async () => {
+    expect(element.querySelector("app-speedometer")).not.toBeNull();
+    TestBed.inject(SettingsService).update({ showSpeedometer: false });
+    await fixture.whenStable();
+    expect(element.querySelector("app-speedometer")).toBeNull();
   });
 });

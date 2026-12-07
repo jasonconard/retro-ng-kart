@@ -275,8 +275,14 @@ export class Chunks {
         this.chunks.delete(key);
       }
     }
-    // Build the missing or wrong-detail ones, the nearest first, within the budget
-    wanted.sort((a, b) => a.ring - b.ring);
+    // Build the missing ones first (a hole shows, a coarser chunk hardly), then the
+    // wrong-detail ones, the nearest first, within the budget (a fast kart, 200cc or
+    // boosted, crosses a chunk every few seconds: its new row comes in at once)
+    const built = (cx: number, cy: number) =>
+      this.chunks.has(cy * 4096 + cx) ? 1 : 0;
+    wanted.sort(
+      (a, b) => built(a.cx, a.cy) - built(b.cx, b.cy) || a.ring - b.ring
+    );
     const start = performance.now();
     for (const { cx, cy, ring } of wanted) {
       const key = cy * 4096 + cx;
@@ -313,6 +319,11 @@ export class Chunks {
     }
     this.island.ensureRegion(rx, ry);
     return false;
+  }
+
+  /** How far from the kart chunks are drawn or kept (map px): their regions needed */
+  reach(): number {
+    return (this.radius + 1) * CHUNK * this.island.info.cell;
   }
 
   setRadius(radius: number) {

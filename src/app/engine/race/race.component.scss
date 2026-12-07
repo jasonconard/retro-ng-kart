@@ -100,6 +100,30 @@
       }
     }
 
+    // The speedometer: bottom right (the position moves left of it); on a touch
+    // screen, left of the buttons (their size)
+    &.speedometer:not(.touch) .hud-position {
+      right: 176px;
+    }
+
+    .hud-speedometer {
+      --speedometer-size: 144px;
+
+      position: absolute;
+      z-index: 3;
+      right: 16px;
+      bottom: 16px;
+
+      &.beside-buttons {
+        right: calc(28px + 160px * var(--touch-scale, 1));
+      }
+
+      // (a phone in landscape: smaller)
+      @media (max-height: 500px) {
+        --speedometer-size: 96px;
+      }
+    }
+
     // The frames per second (the settings)
     .hud-fps {
       position: absolute;

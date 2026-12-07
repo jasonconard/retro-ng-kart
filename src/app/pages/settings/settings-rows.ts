@@ -141,6 +141,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       group: "Confort",
     },
     {
+      key: "showSpeedometer",
+      kind: "toggle",
+      icon: "gauge",
+      name: "Compteur de vitesse",
+      sub: "En bas à droite, sur l'île et en course",
+    },
+    {
       key: "cameraShake",
       kind: "toggle",
       icon: "vibrate",

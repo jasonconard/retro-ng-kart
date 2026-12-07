@@ -21,6 +21,7 @@ import { Rules } from "../models/rules";
 import { POWERS, POWER_IDS } from "../models/power";
 import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
+import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
 import { ReplayAnimationDirective } from "../../shared/directives/replay-animation.directive";
@@ -44,6 +45,7 @@ import {
     TimePipe,
     LapTimePipe,
     ReplayAnimationDirective,
+    SpeedometerComponent,
   ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
@@ -115,6 +117,11 @@ export class RaceComponent implements OnInit, OnDestroy {
   /** The settings: the frames per second shown, the touch buttons' side and size */
   private readonly settings = inject(SettingsService).settings;
   public readonly showFps = computed(() => this.settings().showFps);
+  public readonly showSpeedometer = computed(
+    () => this.settings().showSpeedometer
+  );
+  /** The kart the speedometer follows: the player's */
+  readonly kart = () => this.race()?.player ?? null;
   public readonly fps = this.gameService.fps;
   public readonly buttonsLeft = computed(
     () => this.settings().stickSide === "right"

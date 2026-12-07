@@ -101,6 +101,15 @@ const ISLAND = "assets/hub/island1/";
 const CAMERA_FOV = 100;
 /** The regions kept loaded around the kart (map px) */
 const REGIONS_AROUND = 5200;
+/**
+ * The regions are asked for this often (ms), around the kart and where it will be in
+ * PREFETCH_LEAD ms at its speed (200cc and a boost: ~600 px ahead), so that they are
+ * there before its chunks are built (no hole, even with a slow network); the far ones
+ * dropped every DROP_EVERY ms
+ */
+const PREFETCH_EVERY = 250;
+const PREFETCH_LEAD = 2500;
+const DROP_EVERY = 2000;
 
 /** The far pass: the coarse island, the sea and the sky (map px) */
 const FAR_NEAR = 200;
@@ -237,6 +246,8 @@ export class HubService {
   private pausedAt = -1;
   private container: HTMLElement | null = null;
   private player: Racer | null = null;
+  /** The kart's cylinder class (the pause menu's): its top speed and acceleration */
+  private difficulty: Difficulty = Difficulty.cc100;
 
   private animation = 0;
   private lastFrame = 0;
@@ -249,6 +260,8 @@ export class HubService {
   private safe: HubReturn = { x: 0, y: 0, rotation: 0 };
   private fps = 0;
   private hudAt = 0;
+  private prefetchAt = 0;
+  private dropAt = 0;
   private running = false;
   private paused = false;
   /** Paused with the engine's sound stopped (the pause menu) */
@@ -360,6 +373,23 @@ export class HubService {
       this.error.set("L'île n'a pas pu être chargée.");
       this.loading.set(false);
     }
+  }
+
+  /**
+   * The cylinder class of the kart, as in the races: the engine's level is divided by
+   * it (racer.service moveComputing), so the top speed and the acceleration change
+   * together, at once (kept for the next start)
+   */
+  setDifficulty(difficulty: Difficulty) {
+    this.difficulty = difficulty;
+    if (this.player) {
+      this.player.difficulty = difficulty;
+    }
+  }
+
+  /** The player's kart (the speedometer reads it), null before the island is there */
+  kart(): Racer | null {
+    return this.running ? this.player : null;
   }
 
   /** The island's description (null before it is loaded) */
@@ -625,7 +655,7 @@ export class HubService {
       totalTime: 0,
       receivedItems: [],
       totalItems: [],
-      difficulty: Difficulty.cc100,
+      difficulty: this.difficulty,
     });
   }
 
@@ -995,10 +1025,7 @@ export class HubService {
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
-    if (this.ticks % 120 === 0) {
-      island.ensureAround(x, y, REGIONS_AROUND / 2);
-      island.dropFar(x, y, REGIONS_AROUND);
-    }
+    this.prefetch(x, y, now);
 
     this.renderPlayer(x, y, alpha, delta, now);
     const camera = this.camera;
@@ -1068,6 +1095,34 @@ export class HubService {
         x: Math.round(x),
         y: Math.round(y),
       });
+    }
+  }
+
+  /**
+   * The island's regions loaded ahead of the kart: around it (as far as its chunks are
+   * drawn), and around where it will be soon at its speed (faster karts look further)
+   */
+  private prefetch(x: number, y: number, now: number) {
+    if (now - this.prefetchAt < PREFETCH_EVERY) {
+      return;
+    }
+    this.prefetchAt = now;
+    const island = this.island;
+    const player = this.player;
+    const reach = Math.max(REGIONS_AROUND / 2, this.chunks.reach());
+    island.ensureAround(x, y, reach);
+    const lead = (Math.abs(player.speed) * PREFETCH_LEAD) / PHYSICS_STEP;
+    if (lead > 1) {
+      const sign = player.speed < 0 ? -1 : 1;
+      island.ensureAround(
+        x + Math.sin(player.angle) * lead * sign,
+        y + Math.cos(player.angle) * lead * sign,
+        reach
+      );
+    }
+    if (now - this.dropAt >= DROP_EVERY) {
+      this.dropAt = now;
+      island.dropFar(x, y, REGIONS_AROUND);
     }
   }
 
