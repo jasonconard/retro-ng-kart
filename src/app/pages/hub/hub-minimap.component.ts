@@ -64,7 +64,7 @@ export class HubMinimapComponent implements OnDestroy {
   private readonly draw = () => {
     this.frame = requestAnimationFrame(this.draw);
     const info = this.hub.islandInfo();
-    const at = this.hub.position();
+    const at = this.hub.position(true);
     const canvas = this.canvas().nativeElement;
     const ctx = canvas.getContext("2d");
     if (!info || !at || !ctx) {

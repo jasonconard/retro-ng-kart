@@ -600,17 +600,25 @@ export class HubService {
     );
   }
 
-  /** Where the kart is (to come back there after a race: in a tunnel, on its floor) */
-  position(): HubReturn | null {
+  /**
+   * Where the kart is (to come back there after a race: in a tunnel, on its floor).
+   * `drawn`: where it is drawn, for the maps (climbing Toit Néon's tower: on its
+   * façade, not in its lane's corridor in the meadow, hub-climb.ts)
+   */
+  position(drawn = false): HubReturn | null {
     const player = this.player;
-    return player
-      ? {
-          x: player.x,
-          y: player.y,
-          rotation: player.rotation,
-          tunnel: this.terrain?.tunnel,
-        }
+    if (!player) {
+      return null;
+    }
+    const at = drawn
+      ? this.features?.antiGravity()?.drawnAt(player.x, player.y)
       : null;
+    return {
+      x: at?.[0] ?? player.x,
+      y: at?.[1] ?? player.y,
+      rotation: player.rotation,
+      tunnel: this.terrain?.tunnel,
+    };
   }
 
   stop() {
@@ -948,7 +956,13 @@ export class HubService {
     terrain.follow(player.x, player.y, player.h, player.airborne);
     this.updateHeight(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
-    const jump = walls?.seam(player.x, player.y);
+    // (into a lane only going its way: not driving past its foot)
+    const jump = walls?.seam(
+      player.x,
+      player.y,
+      Math.sin(player.angle) * player.speed,
+      Math.cos(player.angle) * player.speed
+    );
     if (walls && jump) {
       const h = player.h;
       player.x += jump.dx;

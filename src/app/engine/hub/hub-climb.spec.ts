@@ -4,7 +4,7 @@ import {
   AntiGravityFold,
   foldSection,
 } from "../world/antigravity";
-import { CLIMB_ROOM, HubClimbs, isClimb } from "./hub-climb";
+import { CLIMB_AXIS, CLIMB_ROOM, HubClimbs, isClimb } from "./hub-climb";
 
 /**
  * A lane as Toit Néon's (facade_climb.py): its corridor along +x from x 1000 (its
@@ -95,24 +95,43 @@ describe("HubClimbs", () => {
 
   it("takes the kart across its seams both ways, drawn where it was", () => {
     // (at the tower's foot, driving in: into its corridor's start)
-    const into = climbs.seam(1000 - 728 + 5, 500 + 400)!;
+    const into = climbs.seam(1000 - 728 + 5, 500 + 400, 2, 0)!;
     expect(into).toEqual({ dx: 728, dy: -400 });
-    expect(climbs.seam(1000 - 728 - 5, 500 + 400)).toBeNull();
+    expect(climbs.seam(1000 - 728 - 5, 500 + 400, 2, 0)).toBeNull();
     // (out of its start: back at the foot)
-    expect(climbs.seam(995, 500)).toEqual({ dx: -728, dy: 400 });
+    expect(climbs.seam(995, 500, -2, 0)).toEqual({ dx: -728, dy: 400 });
     // (out of its end: onto the deck, where its flat end is drawn)
     const fold = lane();
     const end = 1040 + fold.depth + 2;
-    const out = climbs.seam(end, 500)!;
+    const out = climbs.seam(end, 500, 2, 0)!;
     const track = new AntiGravity([fold]);
     const pose = AntiGravity.blank();
     track.pose(end - 3, 500, pose);
     expect(end + out.dx).toBeCloseTo(end + pose.shiftX, 6);
     expect(500 + out.dy).toBeCloseTo(500 + pose.shiftY, 6);
     // (on the deck, driving onto its flat end: into the corridor's end)
-    const back = climbs.seam(end + out.dx - 10, 500 + out.dy)!;
+    const back = climbs.seam(end + out.dx - 10, 500 + out.dy, -2, 0)!;
     expect(back.dx).toBeCloseTo(-out.dx, 6);
     // (in the corridor, on the way: none)
-    expect(climbs.seam(1200, 500)).toBeNull();
+    expect(climbs.seam(1200, 500, 2, 0)).toBeNull();
+  });
+
+  it("takes the kart in only on purpose: its way, near its middle", () => {
+    const x = 1000 - 728 + 5;
+    const y = 500 + 400;
+    // (driving past its foot, across it: stays on the island)
+    expect(climbs.seam(x, y, 0, 2)).toBeNull();
+    expect(climbs.seam(x, y, 0, -2)).toBeNull();
+    // (going away from the wall, standing still)
+    expect(climbs.seam(x, y, -2, 0)).toBeNull();
+    expect(climbs.seam(x, y, 0, 0)).toBeNull();
+    // (at an angle, within CLIMB_AIM: in)
+    expect(climbs.seam(x, y, 2, 1)).toEqual({ dx: 728, dy: -400 });
+    // (off its axis: by its side)
+    expect(climbs.seam(x, y + CLIMB_AXIS + 4, 2, 0)).toBeNull();
+    expect(climbs.seam(x, y - CLIMB_AXIS + 4, 2, 0)).toEqual({
+      dx: 728,
+      dy: -400,
+    });
   });
 });

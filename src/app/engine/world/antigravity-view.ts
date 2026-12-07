@@ -230,10 +230,16 @@ export class AntiGravityView {
     }
   }
 
-  /** The surface and its back tinted by a light (the island's hour: unlit otherwise) */
+  /**
+   * The surface, the folds' own images and the back tinted by a light (the island's
+   * hour: unlit otherwise; the neon lines stay bright)
+   */
   setLight(light: Color) {
     this.surfaceMaterial.color.copy(light);
     this.backMaterial.color.copy(light);
+    for (const material of this.foldMaterials) {
+      material.color.copy(light);
+    }
   }
 
   /** Every frame: the neon pulses */

@@ -677,6 +677,7 @@ class ShurikenLauncher implements Runner {
       launcher.add(boxMesh);
     }
     this.eyeMaterial = new MeshBasicMaterial({ vertexColors: true });
+    this.eyeMaterial.userData["glow"] = true;
     const eyes = merge(
       [-1.6, 1.6].map((side) =>
         colorBox(0.5, 1.2, 1, new Color(1, 1, 1), 3.5, side, z + 3)
@@ -841,6 +842,8 @@ class FlameLantern implements Runner {
       lantern.add(stoneMesh);
     }
     this.fireMaterial = new MeshBasicMaterial({ color: 0xff_80_30 });
+    // (its fire's own light: not dimmed at night, Traps.setLight)
+    this.fireMaterial.userData["glow"] = true;
     const box = new Mesh(
       colorBox(3, 3, 3, new Color(1, 1, 1), 0, 0, 5.1),
       this.fireMaterial

@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { Driver } from "../models/driver";
 import { Difficulty } from "../models/rules";
 import { Racer } from "../models/racer";
-import { AntiGravityZone } from "../world/antigravity";
+import { AntiGravityFold, AntiGravityZone } from "../world/antigravity";
 import { decalSurface, HubAntiGravity } from "./hub-antigravity";
 import {
   HubCircuitFeatures,
@@ -190,5 +190,32 @@ describe("hub anti-gravity: Circuit Tina's walls on the island", () => {
     expect(features.antiGravity()).toBeNull();
     expect(scene.children.length).toBe(0);
     features.dispose();
+  });
+
+  it("shows a kart climbing Toit Néon's façade there on the maps, not in its corridor", () => {
+    // (a lane as Toit Néon's: its corridor along +x from x 1000, drawn 728 px west and
+    // 400 px south, hub-climb.spec.ts)
+    const fold: AntiGravityFold = {
+      kind: "fold",
+      from: [1040, 532],
+      to: [1040, 468],
+      radius: 16,
+      depth: Math.PI * 16 + 538 - 32 + 40,
+      angle: -90,
+      rise: 538,
+      before: 40,
+      shift: [-728, 400],
+      base: 37,
+    };
+    const walls = new HubAntiGravity(new Scene(), [fold], () => GROUND, null);
+    // (on its flat start: at the tower's foot)
+    expect(walls.drawnAt(1010, 500)).toEqual([1010 - 728, 900]);
+    // (up the wall: on the façade, 16 px out from its edge)
+    const [x, y] = walls.drawnAt(1340, 500)!;
+    expect(x).toBeCloseTo(1040 - 728 + 16, 6);
+    expect(y).toBeCloseTo(900, 6);
+    // (elsewhere: where it is)
+    expect(walls.drawnAt(1200, 700)).toBeNull();
+    walls.dispose();
   });
 });

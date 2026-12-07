@@ -1301,6 +1301,20 @@ Today (base px, props, the export's summary):
     checks each corridor in the square and dry, the flat starts and the deck under the
     flat ends at their levels, no prop in their way. Tests: `facade_climb.py --test`,
     `engine/hub/hub-climb.spec.ts`.
+    Finishing touches: the corridors are closed off in the meadow by a hedge
+    (`hedge_runs`, `hedge`: the hub's `hedge` sections, ~24 px each, a rectangle
+    HEDGE_OUT 10 px out from both corridors' rooms, its south side run into the
+    tower's north wall since it comes within HEDGE_GAP 64 px of it, the plants under it
+    removed; `check` fails on an opening in it): the kart is stopped by the hedge before
+    the corridors' unseen walls and never drives into one by chance. A kart only goes
+    into a lane on purpose: going its way (up at the foot, down on the deck) within
+    CLIMB_AIM 40° and within CLIMB_AXIS 20 px of its middle (`HubClimbs.seam` takes the
+    kart's speed vector); driving past a lane's flat start (the road at the tower's
+    foot) it stays on the island. While climbing, the minimap and the island's map show
+    the kart where it is drawn (on the façade, `HubService.position(true)`,
+    `HubAntiGravity.drawnAt`), not in its corridor. The lanes' image is lit by the hour
+    as the rest (`AntiGravityView.setLight` tints the folds' own images; the neon lines
+    stay bright).
   The map's light is the night's: `rooftop_arena_map.baked_light` paints it again, the
   decal divides it out and draws the albedo at `night` 0.9; `night_light` is the deck's
   glow at night (`night_glow`). Props on the deck: cars `roofprop` 2/4, barriers 8, AC
@@ -1367,7 +1381,11 @@ the island lays Toit Néon's own climbing lanes instead (folds with a `shift`,
 
 In the engine (`hub-features.ts`), the races' code runs them (`Traps`, `Belts`,
 `beltPush`) through the hub's `TrapHost` (the island's heights and walls, `spinKart`
-the races' spin-out, a trapdoor's fall putting the kart back past it). The island's
+the races' spin-out, a trapdoor's fall putting the kart back past it). The traps are
+lit by the hour as the island (`Traps.setLight`, every frame with the kart's light:
+their meshes are in a group of their own, each material tinted from its own colour;
+the glowing ones are left bright, additive or marked `userData.glow`: a lantern's
+firebox, a launcher's eyes, the race traps' lights; the races never call it). The island's
 ground has no hole (`TrapHost.solidFloor`): a trapdoor there draws its own pit
 (`solidFloorPit`, castle-traps.ts): while open, its opening (2 px over the floor,
 over the ground's decals) marks the stencil (the hub's renderer has one) where it is

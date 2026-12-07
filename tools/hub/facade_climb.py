@@ -22,6 +22,10 @@ side), the façades' sections across the lanes taken out (their gaps: the lanes'
 `roofshell` 1, 2, 8 there), the props in the corridors (and their room, hub-climb.ts
 CLIMB_ROOM, CLIMB_SIDE), on the lanes' flat starts and on their flat ends on the deck
 removed.
+Their corridors closed off in the meadow by a hedge (`hedge`: HEDGE_OUT px out from
+their rooms, against the tower's wall on its side, the plants under it removed): the
+kart stopped by it before their sides (walls unseen otherwise), never driving into one
+by chance.
 Their folds written to features.json with the circuit's (circuit_features.py: `folds`,
 from the heights as laid: the flat start's level `base`, the deck's over it `rise`).
 
@@ -58,6 +62,18 @@ EASE = 32
 HEIGHT_UNIT = 0.1
 #: The façades' pieces taken out of the gaps: `roofshell` sections and half sections
 GAP_VARIANTS = 1 | 2 | 8
+#: The hedge round the corridors in the meadow (`hedge_runs`): px out from their
+#: rooms, closed against the tower's wall within HEDGE_GAP px of it; a section's length
+#: (px: the hub's "hedge", 16 model units at 100 %, the props drawn PROP_SCALE bigger,
+#: island1_map.py HUB_PROP_SCALE); the plants within HEDGE_CLEAR px of it removed
+HEDGE_OUT = 10
+HEDGE_GAP = 64
+HEDGE_PX = 24
+PROP_SCALE = 1.5
+HEDGE_CLEAR = 6
+HEDGE_CLEARED = {"oak", "birch", "bush", "grass", "flowers", "rock", "boulder",
+                 "pebbles", "deadwood", "log", "mushroom", "butterflies", "fern",
+                 "pine", "reed", "reeds"}
 #: Its image (served path, file), its size (px), its colours
 TEXTURE = "assets/img/maps/rooftop-arena-climb.png"
 TEXTURE_FILE = os.path.join(ASSETS, "img", "maps", "rooftop-arena-climb.png")
@@ -213,6 +229,95 @@ def in_gap(frame, x, y):
     return (np.abs(t) < HALF) & (d > RADIUS) & (d < 2 * RADIUS + 24)
 
 
+def hedge_runs(spec, laid):
+    """The hedge's straight runs round a circuit's corridors (map px: pairs of
+    points): a rectangle HEDGE_OUT px out from their rooms, its side facing the tower
+    moved into the tower's wall when within HEDGE_GAP px of it (no alley left), off
+    the tower's square (its walls close it there)"""
+    corners = []
+    for fold in laid:
+        o, e, u, (t0, t1), (d0, d1) = corridor_box(fold)
+        corners += [o + e * t + u * d for t in (t0, t1) for d in (d0, d1)]
+    c = np.array(corners)
+    x0, y0 = c.min(0) - HEDGE_OUT
+    x1, y1 = c.max(0) + HEDGE_OUT
+    size = map_size(spec)
+    mx, my = spec["x0"] + size / 2, spec["y0"] + size / 2
+    half = spec["roof"]["edge"] + spec["roof"]["fall"]
+    tx0, ty0, tx1, ty1 = mx - half, my - half, mx + half, my + half
+    across_x = x0 < tx1 and x1 > tx0
+    across_y = y0 < ty1 and y1 > ty0
+    if across_x and 0 <= ty0 - y1 <= HEDGE_GAP:
+        y1 = ty0 + 4
+    if across_x and 0 <= y0 - ty1 <= HEDGE_GAP:
+        y0 = ty1 - 4
+    if across_y and 0 <= tx0 - x1 <= HEDGE_GAP:
+        x1 = tx0 + 4
+    if across_y and 0 <= x0 - tx1 <= HEDGE_GAP:
+        x0 = tx1 - 4
+    legs = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)),
+            ((x0, y1), (x0, y0))]
+    runs = []
+    for (ax, ay), (bx, by) in legs:
+        n = max(1, int(math.hypot(bx - ax, by - ay) // 2))
+        ts = np.linspace(0, 1, n + 1)
+        xs, ys = ax + (bx - ax) * ts, ay + (by - ay) * ts
+        off = (xs <= tx0) | (xs >= tx1) | (ys <= ty0) | (ys >= ty1)
+        k = 0
+        while k <= n:
+            if not off[k]:
+                k += 1
+                continue
+            m = k
+            while m <= n and off[m]:
+                m += 1
+            if ts[m - 1] - ts[k] > 0:
+                runs.append(((xs[k], ys[k]), (xs[m - 1], ys[m - 1])))
+            k = m
+    return runs
+
+
+def hedge(spec, laid, fin, props, prop_types, cell):
+    """The hedge round a circuit's corridors laid (`hedge` sections, about HEDGE_PX
+    long each, stretched to fit their run), the plants under it removed. Returns the
+    props, the sections laid, the runs' samples on a road"""
+    t_hedge = prop_types.index("hedge")
+    out, segments = [], []
+    for (ax, ay), (bx, by) in hedge_runs(spec, laid):
+        length = math.hypot(bx - ax, by - ay)
+        n = max(1, int(round(length / HEDGE_PX)))
+        for k in range(n):
+            sa = (ax + (bx - ax) * k / n, ay + (by - ay) * k / n)
+            sb = (ax + (bx - ax) * (k + 1) / n, ay + (by - ay) * (k + 1) / n)
+            dx, dy = sb[0] - sa[0], sb[1] - sa[1]
+            rot = math.degrees(math.atan2(-dy, dx)) % 360
+            scale = 100 / PROP_SCALE * (length / n) / 16
+            segments.append((sa, sb))
+            out.append([t_hedge, int(round((sa[0] + sb[0]) / 2)),
+                        int(round((sa[1] + sb[1]) / 2)), int(round(scale)),
+                        int(round(rot)) % 360])
+    xy = np.array([[p[1], p[2]] for p in props], float).reshape(-1, 2)
+    near = np.zeros(len(props), bool)
+    on_road = 0
+    rows, cols = fin["road"].shape
+    for (ax, ay), (bx, by) in segments:
+        near |= _segment_dist(xy[:, 0], xy[:, 1], ax, ay, bx, by) <= HEDGE_CLEAR
+        for t in np.linspace(0, 1, 9):
+            j = min(rows - 1, max(0, int(round((ay + (by - ay) * t) / cell))))
+            i = min(cols - 1, max(0, int(round((ax + (bx - ax) * t) / cell))))
+            on_road += bool(fin["road"][j, i])
+    gone = {k for k in np.flatnonzero(near) if prop_types[props[k][0]] in HEDGE_CLEARED}
+    props = [p for k, p in enumerate(props) if k not in gone]
+    return props + out, len(out), on_road
+
+
+def _segment_dist(px, py, ax, ay, bx, by):
+    """The distance (px) from points (px, py) to the segment a-b"""
+    dx, dy = bx - ax, by - ay
+    t = np.clip(((px - ax) * dx + (py - ay) * dy) / max(1e-9, dx * dx + dy * dy), 0, 1)
+    return np.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
 def lay_climbs(fin, props, prop_types, cell, circuits, margin=8):
     """The export's (last): each climbing lane's flat start's ground levelled (eased
     into the island's round it), the façades' sections across it taken out, the props
@@ -252,12 +357,18 @@ def lay_climbs(fin, props, prop_types, cell, circuits, margin=8):
                 continue
             kept.append(p)
         props = kept
-        print("climbs %s: %s; %d façade pieces out of the gaps, %d props removed" % (
-            spec["id"], ", ".join(
-                "up %.0f px from %.0f px at (%.0f, %.0f), its corridor from (%.0f, %.0f)"
-                % (f["rise"], f["base"], fr["drawn"][0], fr["drawn"][1], f["from"][0],
-                   f["from"][1]) for f, fr in zip(laid, frames(spec))),
-            gaps, before - len(props) - gaps))
+        removed = before - len(props) - gaps
+        # (the hedge round the corridors in the meadow: their sides seen)
+        props, sections, on_road = hedge(spec, laid, fin, props, prop_types, cell)
+        print("climbs %s: %s; %d façade pieces out of the gaps, %d props removed; "
+              "a hedge of %d sections round the corridors%s" % (
+                  spec["id"], ", ".join(
+                      "up %.0f px from %.0f px at (%.0f, %.0f), its corridor from "
+                      "(%.0f, %.0f)" % (f["rise"], f["base"], fr["drawn"][0],
+                                        fr["drawn"][1], f["from"][0], f["from"][1])
+                      for f, fr in zip(laid, frames(spec))),
+                  gaps, removed, sections,
+                  ", %d of its points on a road" % on_road if on_road else ""))
     return props
 
 
@@ -298,6 +409,21 @@ def check(group, folds_, water, heights, props, prop_types, cell):
                 if name != "roofspire":
                     problems.append("%s: a prop (%s) at (%.0f, %.0f) in its way" % (
                         where, name, xy[k, 0], xy[k, 1]))
+    # The hedge round the corridors: no opening along its runs
+    if props and prop_types and "hedge" in prop_types:
+        t_hedge = prop_types.index("hedge")
+        hedges = np.array([[p[1], p[2]] for p in props if p[0] == t_hedge],
+                          float).reshape(-1, 2)
+        holes = 0
+        for (ax, ay), (bx, by) in hedge_runs(spec, folds_):
+            for t in np.linspace(0, 1, max(2, int(math.hypot(bx - ax, by - ay) // 4))):
+                x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+                if not len(hedges) or np.hypot(hedges[:, 0] - x,
+                                               hedges[:, 1] - y).min() > HEDGE_PX:
+                    holes += 1
+        if holes:
+            problems.append("%s: its corridors' hedge open (%d points)" % (
+                group["id"], holes))
     return problems
 
 
@@ -342,6 +468,14 @@ def selftest():
     laid = folds(spec, h, 16)
     assert len(laid) == 2 and all(f["rise"] == 538.0 and f["base"] == 37.0 for f in laid)
     assert abs(laid[0]["depth"] - (math.pi * 16 + 506 + 40)) < 0.1
+    # (the hedge round the corridors: off the tower, closed against its wall)
+    runs = hedge_runs(spec, laid)
+    half = spec["roof"]["edge"] + spec["roof"]["fall"]
+    assert runs
+    for a, b in runs:
+        for x, y in (a, b):
+            assert max(abs(x - cx), abs(y - cy)) >= half - 1e-6
+            assert not any(in_corridor(f, x, y, HEDGE_OUT - 1) for f in laid)
     print("facade_climb: OK")
 
 
