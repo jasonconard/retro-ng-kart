@@ -270,6 +270,15 @@ export const CASTLE_WALLS: readonly SolidBox[] = [
   [40, 40, 6.5, 6.5],
 ];
 
+/** Neon Harbour's gantry crane's four legs on their bogies (model units, hub-props.ts
+ * PORT_LEG: at x ±11, y ±8, the kart drives between them) */
+export const PORT_CRANE_LEGS: readonly SolidBox[] = [
+  [-11, -8, 1.8, 2.6],
+  [11, -8, 1.8, 2.6],
+  [-11, 8, 1.8, 2.6],
+  [11, 8, 1.8, 2.6],
+];
+
 /**
  * The props stopping the kart (model units, as drawn at scale 1): a number is a
  * trunk's radius, a pair a building's footprint (half its width along the model's x,
@@ -419,6 +428,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // own, SOLID_VARIANTS, the biggest here)
   frostpeak: [17, 17],
   frostprop: [0.6, 0.6, 12],
+  // (Neon Harbour's crane, ship and warehouse, its small pieces: their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  portcrane: [10.5, 50],
+  portprop: [3.4, 9.4],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -471,6 +484,23 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // instrument shelters)
   frostpeak: { 1: [17, 17], 2: 3.8 },
   frostprop: { 1: 0, 2: 0, 4: 0.6, 8: [0.6, 0.6, 12], 16: [2.6, 2.1] },
+  // (Neon Harbour's gantry crane (its four legs on their bogies, the kart drives
+  // between them), its container ship, its warehouse; its stacks of containers,
+  // bollards, floodlights, nets' racks, buoys, tugs; its quay's sections flat, the kart
+  // drives on them)
+  portcrane: { 1: PORT_CRANE_LEGS, 2: [10.5, 50], 4: [21, 14] },
+  portprop: {
+    1: [6.2, 5.2],
+    2: [6.2, 7.8],
+    4: [6.2, 5.2],
+    8: 1.4,
+    16: 1.2,
+    32: [5.5, 1],
+    64: 1.8,
+    128: 1.8,
+    256: [3.4, 9.4],
+    512: 0,
+  },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

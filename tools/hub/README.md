@@ -818,6 +818,57 @@ Today: the observatory at (16 303, 4 220), the mast at (16 533, 4 230), the chal
 -48..+33 px; 6 plants removed; 2 `frostpeak`, 40 `frostprop` (23 drifts, 6 poles,
 4 lanterns, 5 pennant lines, 2 shelters), 3 chalets, 18 snowed firs. Every change lies
 within 900 px of the site.
+## Neon Harbour's container port (`neon_harbour.py`)
+
+Neon Harbour is an outdoor race not laid into the island; its site (3 297, 10 854) is
+the end of the road from the south, ~130 px from the shore of the bay west of Retro
+City (the land flat there, ~4 px). `dress_harbour` dresses it as a container port in
+the spirit of its map (painted containers, gantry cranes, a cargo ship, bollards and
+quay lights, dark steel and neon; an original design). The export calls it after the
+other dressed sites, before the footings (its own random numbers, SEED + 2037): every
+other site, road, trail and prop stays where it was, only the plants under its pieces
+are removed; no relief is changed. Its pieces are laid in the shore's own frame: the
+waterline traced from QUAY[0] to QUAY[1] px south of the site (halfway between the last
+land point and the first sea point, smoothed over QUAY_SMOOTH samples), along it, out
+to sea and inland. Nothing goes on a road, a trail, the city's streets (the lines
+between its built lots, CITY_LOT, and their sidewalks: STREET_HALF) or its buildings
+and furniture (KEEP_AROUND): a piece finds room round them (JITTER) or is left out.
+
+- `portcrane` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the ship-to-shore
+  gantry crane (four red legs at x ±11, y ±8 on their bogies, carried down to
+  FOOTING_Z, the kart drives between them: solid PORT_CRANE_LEGS; a white boom at
+  29-31 from 20 back to 58 out over +y, its truss, machinery house, A-frame to 46 and
+  stays, the cab, the trolley and its spreader holding a container, floodlights and
+  red lights lit at night); 2 the container ship, half 10.5 x 50, on the water (hull
+  dark blue over red down to -4, bays of containers in many colours, the accommodation
+  block with its lit windows and bridge, funnel, mast and sidelights); 4 the warehouse,
+  half 21 x 14 (cladding on a concrete base carried down, a low gabled roof, two
+  roller doors in hazard frames, a pink and cyan neon sign, high windows lit at night).
+- `portprop` (variants, one shown each): 1, 2, 4 stacks of shipping containers (two by
+  two and one on top; three across and two on them; a column of three and one beside),
+  8 bollards, 16 floodlight masts, 32 racks of drying nets with floats, 64 / 128 red /
+  green channel buoys (their light lit), 256 tugs (half 3.4 x 9.4, on the water), 512
+  the quay's sections (24 along x, flat: solid 0, the kart drives on them; their face
+  down into the water, a yellow edge line, fenders).
+- The layout: the quay's sections end to end along the waterline (their centre a
+  little inland, further where the shore steps out), bollards on their edge, floodlights
+  behind; two cranes north of the site (CRANES), their legs on the land, their booms
+  over the ship moored alongside (SHIP: the first gap where its whole footprint is
+  sea); the container yard behind them (YARD: rows of stacks along the quay, lanes
+  between, floodlights in the lanes); a warehouse at the yard's inland end and two east
+  of the road south of the site, doors toward it, crates and barrels (Cratère's) by
+  their doors; south of the site the fishing villages' `pier` out into the bay, tugs
+  by it and along the quay, a rack of nets at its root; the channel's buoys in pairs
+  off the ship, red to the north, green to the south.
+- The footings: `portcrane` 1 and 4 in FOOTING_VARIANTS and PLINTHS; check_island.py's
+  WET_OK has both types (the ship, the tugs, the buoys on the sea).
+
+Today: the cranes at (3 076, 10 582) and (3 105, 10 683), the ship at (3 026, 10 653),
+the warehouses at (3 369, 10 622), (3 469, 10 884), (3 457, 10 992), the pier from
+(3 182, 10 960); 6 `portcrane` (2 cranes, 1 ship, 3 warehouses), 64 `portprop` (18 quay
+sections, 23 stacks, 5 bollards, 7 floodlights, 1 rack of nets, 6 buoys, 4 tugs), 4
+`pier`, 3 `crate`, 7 `barrel`; 4 plants removed. Every change lies within 600 px of
+the site (the ground untouched).
 
 ## The indoor races' buildings (`race_buildings.py`)
 

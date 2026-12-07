@@ -959,3 +959,133 @@ describe("hub props: Frost Peak's high-altitude station", () => {
     expect(SOLID_PROPS["frostprop"]).toEqual([0.6, 0.6, 12]);
   });
 });
+
+describe("hub props: Neon Harbour's container port", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y0: 0, y1: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      const y = position?.getY(i) ?? 0;
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** The bits drawn as parts of a type */
+  function bits(type: string) {
+    const part = propModel(type)?.getAttribute("hubPart");
+    const out = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      out.add(part?.getX(i) ?? 0);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  it("draws the crane, the ship and the warehouse as parts, one bit each", () => {
+    expect(bits("portcrane")).toEqual([1, 2, 4]);
+    expect(SOLID_PROPS["portcrane"]).toEqual([10.5, 50]);
+  });
+
+  it("stands the crane on four legs the kart drives between, its boom out over +y", () => {
+    const legs = SOLID_VARIANTS[
+      "portcrane"
+    ][1] as readonly (readonly number[])[];
+    expect(legs.length).toBe(4);
+    for (const [x, y, hx, hy] of legs) {
+      expect(Math.abs(x)).toBe(11);
+      expect(Math.abs(y)).toBe(8);
+      // (room between the legs along x and along y)
+      expect(Math.abs(x) - hx).toBeGreaterThan(8);
+      expect(Math.abs(y) - hy).toBeGreaterThan(4);
+    }
+    const crane = variant("portcrane", 1);
+    expect(crane.x).toBeLessThanOrEqual(13);
+    expect(crane.y1).toBeGreaterThan(55);
+    expect(crane.y0).toBeGreaterThanOrEqual(-21);
+    expect(crane.z).toBeGreaterThan(45);
+    // (its legs carried down under the ground: footings.py PLINTHS)
+    expect(crane.low).toBeLessThanOrEqual(-35);
+    expect(crane.bright).toBeGreaterThan(10);
+    // (nothing between its legs low enough to stop a kart, but the sills on its sides)
+    const geometry = propModel("portcrane");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 1) {
+        continue;
+      }
+      const [x, y, z] = [
+        position?.getX(i) ?? 0,
+        position?.getY(i) ?? 0,
+        position?.getZ(i) ?? 0,
+      ];
+      if (Math.abs(x) < 9 && Math.abs(y) < 5.4 && z > 0.5) {
+        expect(z).toBeGreaterThan(14);
+      }
+    }
+  });
+
+  it("floats the ship within its solid, its hull down into the water", () => {
+    const ship = variant("portcrane", 2);
+    expect(ship.x).toBeLessThanOrEqual(10.5);
+    expect(ship.y0).toBeGreaterThanOrEqual(-50);
+    expect(ship.y1).toBeLessThanOrEqual(50);
+    expect(ship.low).toBeLessThan(-3);
+    expect(ship.z).toBeGreaterThan(25);
+    expect(ship.bright).toBeGreaterThan(20);
+  });
+
+  it("builds the warehouse within its solid, its base under the ground, its sign lit", () => {
+    const warehouse = variant("portcrane", 4);
+    expect(warehouse.x).toBeLessThanOrEqual(21);
+    expect(-warehouse.y0).toBeLessThanOrEqual(14);
+    expect(warehouse.y1).toBeLessThanOrEqual(14);
+    expect(warehouse.low).toBeLessThanOrEqual(-35);
+    expect(warehouse.bright).toBeGreaterThan(30);
+  });
+
+  it("draws its ten small pieces as parts within their solids, lights lit", () => {
+    expect(bits("portprop")).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256, 512]);
+    const solids = SOLID_VARIANTS["portprop"];
+    for (const bit of [1, 2, 4, 256]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("portprop", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(Math.max(-piece.y0, piece.y1), `${bit}`).toBeLessThanOrEqual(
+        hy + 0.05
+      );
+    }
+    expect(variant("portprop", 1).z).toBeGreaterThan(15);
+    expect(variant("portprop", 8).x).toBeLessThanOrEqual(1.4);
+    const light = variant("portprop", 16);
+    expect(light.z).toBeGreaterThan(19);
+    expect(light.bright).toBeGreaterThan(10);
+    for (const buoy of [64, 128]) {
+      expect(variant("portprop", buoy).x).toBeLessThanOrEqual(1.8);
+      expect(variant("portprop", buoy).bright).toBeGreaterThan(0);
+    }
+    expect(variant("portprop", 256).bright).toBeGreaterThan(0);
+  });
+
+  it("lays the quay's sections flat (the kart drives on them), their face down", () => {
+    expect(SOLID_VARIANTS["portprop"][512]).toBe(0);
+    const quay = variant("portprop", 512);
+    expect(quay.x).toBeLessThanOrEqual(12);
+    expect(quay.z).toBeLessThan(1);
+    expect(quay.low).toBeLessThanOrEqual(-10);
+  });
+});
