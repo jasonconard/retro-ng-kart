@@ -113,7 +113,9 @@ def circuit_features(spec):
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
     traps = meta.get("traps") or []
     belts = meta.get("conveyors") or []
-    zones = meta.get("antiGravity") or []
+    # (banked sections only: a "fold" over a map edge, Toit Néon's facade, has no
+    # centreline and is not laid on the island yet)
+    zones = [z for z in meta.get("antiGravity") or [] if "points" in z]
     if not traps and not belts and not zones:
         return None
     size = map_size(spec)
