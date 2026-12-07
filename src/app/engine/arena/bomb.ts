@@ -2,6 +2,7 @@ import { BufferGeometry, Mesh, MeshBasicMaterial } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
 import { LowPolyBuilder } from "../world/lowpoly";
+import { aboveObject } from "../world/antigravity-place";
 import {
   ArenaBoardRow,
   ArenaHost,
@@ -75,7 +76,7 @@ export class BombMode implements ArenaMode {
     this.bomb.add(this.spark);
     this.bomb.visible = false;
     host.scene.add(this.bomb);
-    this.rings = new KartRings(host.scene, host.heightAt);
+    this.rings = new KartRings(host.scene, host.heightAt, host.surface);
     this.puffs = new Puffs(host.scene);
   }
 
@@ -174,11 +175,7 @@ export class BombMode implements ArenaMode {
       const beat =
         1 + 0.12 * t * Math.max(0, Math.sin(now / (40 + 160 * (1 - t))));
       this.bomb.scale.setScalar(beat);
-      this.bomb.position.set(
-        obj.position.x,
-        obj.position.y,
-        obj.position.z + ABOVE + Math.sin(now / 180) * 0.4
-      );
+      aboveObject(obj, ABOVE + Math.sin(now / 180) * 0.4, this.bomb.position);
       this.bomb.rotation.z = now / 700;
       this.spark.visible = Math.floor(now / (30 + 90 * (1 - t))) % 2 === 0;
     }

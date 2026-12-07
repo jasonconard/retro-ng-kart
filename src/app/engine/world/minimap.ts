@@ -1,4 +1,5 @@
 import { Point } from "../models/point";
+import { AntiGravityFold } from "./antigravity";
 
 /** A kart on the mini-map: where, its driver's head, its ring's color */
 export interface MinimapKart {
@@ -34,6 +35,8 @@ const HEAD = 22;
 const HEAD_TOUCH = 16;
 const PADDING = 16;
 const ACCENT = "#ff4fa0";
+/** An arena's map, darker under the heads */
+const DARKEN = "rgba(10, 10, 18, 0.25)";
 
 /**
  * The mini-map, a corner of the screen: the track's outline (a race) or the whole
@@ -299,49 +302,119 @@ export class Minimap {
     return { image, bounds };
   }
 
-  /** An arena: its map seen from above, cut round, darker */
+  /**
+   * An arena: its map seen from above, cut round, darker. Its folds (a façade down a
+   * tower's side, `kind: "fold"`) unfolded beside it, their own image on them (the
+   * map's part there is the city far below), outlined in their neon.
+   */
   static arenaBackground(
     map: CanvasImageSource,
     arena: { x: number; y: number; radius: number },
-    touch: boolean
+    touch: boolean,
+    folds: readonly AntiGravityFold[] = []
   ): { image: HTMLCanvasElement; bounds: MinimapBounds } {
     const size = touch ? SIZE_TOUCH : SIZE;
     const margin = arena.radius * 1.08;
-    const bounds = {
-      x: arena.x - margin,
-      y: arena.y - margin,
-      width: margin * 2,
-      height: margin * 2,
-    };
+    const bounds = arenaBounds(arena, folds);
     const ratio = Math.min(window.devicePixelRatio, 2);
     const image = document.createElement("canvas");
     image.width = size * ratio;
     image.height = size * ratio;
     const ctx = image.getContext("2d");
     if (ctx) {
-      ctx.scale(ratio, ratio);
+      // (drawn in map px: the frame of Minimap.at)
       const inner = size - 2 * PADDING;
+      const scale = inner / Math.max(bounds.width, bounds.height);
+      const ox = PADDING + (inner - bounds.width * scale) / 2;
+      const oy = PADDING + (inner - bounds.height * scale) / 2;
+      const inMap = () =>
+        ctx.setTransform(
+          ratio * scale,
+          0,
+          0,
+          ratio * scale,
+          ratio * (ox - bounds.x * scale),
+          ratio * (oy - bounds.y * scale)
+        );
+      inMap();
       ctx.save();
       ctx.beginPath();
-      ctx.arc(size / 2, size / 2, inner / 2 + 4, 0, Math.PI * 2);
+      ctx.arc(arena.x, arena.y, margin + 4 / scale, 0, Math.PI * 2);
       ctx.clip();
-      ctx.drawImage(
-        map,
-        bounds.x,
-        bounds.y,
-        bounds.width,
-        bounds.height,
-        PADDING,
-        PADDING,
-        inner,
-        inner
-      );
-      ctx.fillStyle = "rgba(10, 10, 18, 0.25)";
-      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(map, 0, 0);
+      ctx.fillStyle = DARKEN;
+      ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
       ctx.restore();
+      for (const fold of folds) {
+        if (!fold.texture) {
+          continue;
+        }
+        const look = new Image();
+        look.addEventListener("load", () => {
+          inMap();
+          Minimap.paintFold(ctx, fold, look, scale);
+        });
+        look.src = fold.texture;
+      }
     }
     return { image, bounds };
   }
 
+  /** A fold unfolded (in map px): its image along its edge, darker, its neon round */
+  private static paintFold(
+    ctx: CanvasRenderingContext2D,
+    fold: AntiGravityFold,
+    look: CanvasImageSource,
+    scale: number
+  ) {
+    const dx = fold.to[0] - fold.from[0];
+    const dy = fold.to[1] - fold.from[1];
+    const length = Math.hypot(dx, dy);
+    if (!length) {
+      return;
+    }
+    ctx.save();
+    // (its frame: x along the edge from `from`, y outward: the edge's right)
+    ctx.translate(fold.from[0], fold.from[1]);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.drawImage(look, 0, 0, length, fold.depth);
+    ctx.fillStyle = DARKEN;
+    ctx.fillRect(0, 0, length, fold.depth);
+    ctx.strokeStyle = fold.neon ?? ACCENT;
+    ctx.lineWidth = 1.5 / scale;
+    ctx.strokeRect(0, 0, length, fold.depth);
+    ctx.restore();
+  }
+
   static readonly ACCENT = ACCENT;
+}
+
+/**
+ * An arena mini-map's frame (map px): the arena's round (a margin on), its folds
+ * unfolded beside it
+ */
+export function arenaBounds(
+  arena: { x: number; y: number; radius: number },
+  folds: readonly AntiGravityFold[] = []
+): MinimapBounds {
+  const margin = arena.radius * 1.08;
+  let x0 = arena.x - margin;
+  let y0 = arena.y - margin;
+  let x1 = arena.x + margin;
+  let y1 = arena.y + margin;
+  for (const fold of folds) {
+    const dx = fold.to[0] - fold.from[0];
+    const dy = fold.to[1] - fold.from[1];
+    const length = Math.hypot(dx, dy) || 1;
+    // (outward: the edge's right, map y down)
+    const nx = (-dy / length) * fold.depth;
+    const ny = (dx / length) * fold.depth;
+    for (const [px, py] of [fold.from, fold.to]) {
+      x0 = Math.min(x0, px, px + nx);
+      y0 = Math.min(y0, py, py + ny);
+      x1 = Math.max(x1, px, px + nx);
+      y1 = Math.max(y1, py, py + ny);
+    }
+  }
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }

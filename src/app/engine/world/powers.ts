@@ -17,6 +17,7 @@ import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
 import { POWERS, PowerId, drawPower } from "../models/power";
 import { Point } from "../models/point";
+import { SurfacePlacer } from "./antigravity-place";
 
 const IMG = "assets/img/powers/";
 
@@ -99,6 +100,8 @@ export interface PowersOptions {
   spots?: Point[];
   /** Time before a box taken comes back (ms) */
   respawn?: number;
+  /** The circuit's anti-gravity sections: what lies on them drawn on their surface */
+  surface?: SurfacePlacer | null;
 }
 
 interface Box {
@@ -217,6 +220,7 @@ export class Powers {
   private readonly shields = new Map<Racer, Mesh>();
 
   private readonly boxRespawn: number;
+  private readonly surface: SurfacePlacer | null;
 
   /**
    * `racers`: the karts in play (an arena takes the ones knocked out off this list)
@@ -229,6 +233,7 @@ export class Powers {
     options: PowersOptions = {}
   ) {
     this.boxRespawn = options.respawn ?? BOX_RESPAWN;
+    this.surface = options.surface ?? null;
     if (options.spots) {
       const material = this.spriteMaterial(IMG + "item-box.png");
       for (const spot of options.spots) {
@@ -247,7 +252,7 @@ export class Powers {
   private addBox(material: SpriteMaterial, x: number, y: number) {
     const sprite = new Sprite(material);
     sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
-    sprite.position.set(x, -y, this.host.heightAt(x, y) + BOX_SIZE / 2 + 1);
+    this.put(sprite, x, y, BOX_SIZE / 2 + 1);
     this.scene.add(sprite);
     this.boxes.push({ x, y, takenAt: -Infinity, sprite });
   }
@@ -575,11 +580,7 @@ export class Powers {
       new RingGeometry(0.8, 1, 40),
       this.meshMaterial(color, 0.8)
     );
-    ring.position.set(
-      racer.x,
-      -racer.y,
-      this.host.heightAt(racer.x, racer.y) + 1
-    );
+    this.put(ring, racer.x, racer.y, 1, true);
     this.scene.add(ring);
     this.things.push({
       kind: "flash",
@@ -696,7 +697,7 @@ export class Powers {
     const material = this.planeMaterial(IMG + "oil-slick.png");
     const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
     mesh.rotation.z = Math.random() * Math.PI * 2;
-    mesh.position.set(x, -y, this.host.heightAt(x, y) + 0.08);
+    this.put(mesh, x, y, 0.08, true, mesh.rotation.z);
     this.scene.add(mesh);
     this.things.push({ kind: "oil", x, y, owner: racer, at: now, mesh });
   }
@@ -933,7 +934,20 @@ export class Powers {
       box.sprite.scale.x = BOX_SIZE * (0.75 + 0.25 * Math.abs(spin));
     }
     for (const [racer, bubble] of this.shields) {
-      bubble.position.set(racer.x, -racer.y, racer.h + 3.5);
+      if (this.surface) {
+        const ground = this.host.heightAt(racer.x, racer.y);
+        this.put(
+          bubble,
+          racer.x,
+          racer.y,
+          racer.h - ground + 3.5,
+          false,
+          0,
+          ground
+        );
+      } else {
+        bubble.position.set(racer.x, -racer.y, racer.h + 3.5);
+      }
       (bubble.material as MeshBasicMaterial).opacity =
         0.25 + 0.12 * Math.sin(now / 90);
     }
@@ -985,7 +999,26 @@ export class Powers {
   }
 
   private place(sprite: Sprite, x: number, y: number, z: number) {
-    sprite.position.set(x, -y, this.host.heightAt(x, y) + z);
+    this.put(sprite, x, y, z);
+  }
+
+  /**
+   * An object `z` above the ground over the map position (x, y): on an anti-gravity
+   * section, on its surface (`orient`: a mesh lying on the road turned to its normal,
+   * `spin` its own turn round it)
+   */
+  private put(
+    object: Sprite | Mesh,
+    x: number,
+    y: number,
+    z: number,
+    orient = false,
+    spin = 0,
+    ground = this.host.heightAt(x, y)
+  ) {
+    if (!this.surface?.place(object, x, y, ground, z, orient, spin)) {
+      object.position.set(x, -y, ground + z);
+    }
   }
 
   private removeThing(thing: Thing) {

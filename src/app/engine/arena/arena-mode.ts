@@ -10,6 +10,7 @@ import {
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
 import { MinimapMarker } from "../world/minimap";
+import { SurfacePlacer } from "../world/antigravity-place";
 
 /** What the game gives an arena game */
 export interface ArenaHost {
@@ -20,6 +21,8 @@ export interface ArenaHost {
   /** The karts still in play */
   active(): Racer[];
   heightAt(x: number, y: number): number;
+  /** The anti-gravity sections (what lies on them drawn on their surface), if any */
+  surface?: SurfacePlacer | null;
   /** Can a kart drive there (no wall) */
   open(x: number, y: number): boolean;
   /** The arena's floor: its middle, the radius where the karts drive */
@@ -161,7 +164,8 @@ export class KartRings {
 
   constructor(
     private readonly scene: Scene,
-    private readonly heightAt: (x: number, y: number) => number
+    private readonly heightAt: (x: number, y: number) => number,
+    private readonly surface: SurfacePlacer | null = null
   ) {}
 
   set(racer: Racer, color: string | null) {
@@ -199,12 +203,15 @@ export class KartRings {
       if (!ring.visible || !obj) {
         continue;
       }
-      ring.position.set(
-        obj.position.x,
-        obj.position.y,
-        this.heightAt(racer.x, racer.y) + 0.3
-      );
-      ring.rotation.z = now / 600;
+      const ground = this.heightAt(racer.x, racer.y);
+      const spin = now / 600;
+      // (on an anti-gravity section: on its surface, turned to it)
+      if (
+        !this.surface?.place(ring, racer.x, racer.y, ground, 0.3, true, spin)
+      ) {
+        ring.position.set(obj.position.x, obj.position.y, ground + 0.3);
+        ring.rotation.z = spin;
+      }
     }
   }
 

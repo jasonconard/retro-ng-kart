@@ -9,6 +9,7 @@ import {
   Vector3,
 } from "three";
 import { Racer } from "../models/racer";
+import { aboveObject } from "./antigravity-place";
 
 const HEART = "assets/img/ui/heart.png";
 /** A heart's size, the gap between two, their height above the kart (world units) */
@@ -88,11 +89,10 @@ export class HeartBadges {
           continue;
         }
         const offset = -width / 2 + SIZE / 2 + i * (SIZE + GAP);
-        sprite.position.set(
-          obj.position.x + this.right.x * offset,
-          obj.position.y + this.right.y * offset,
-          obj.position.z + ABOVE
-        );
+        // (over its head: along the wall's normal on an anti-gravity section)
+        aboveObject(obj, ABOVE, sprite.position);
+        sprite.position.x += this.right.x * offset;
+        sprite.position.y += this.right.y * offset;
       }
     }
     for (let i = this.pops.length - 1; i >= 0; i--) {
