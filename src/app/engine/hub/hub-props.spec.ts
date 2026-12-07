@@ -1089,3 +1089,100 @@ describe("hub props: Neon Harbour's container port", () => {
     expect(quay.low).toBeLessThanOrEqual(-10);
   });
 });
+
+describe("hub props: Circuit Tina's practice ring", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** The bits drawn as parts of a type */
+  function bits(type: string) {
+    const part = propModel(type)?.getAttribute("hubPart");
+    const out = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      out.add(part?.getX(i) ?? 0);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  it("draws the grandstand, tower, pits and gantry as parts within their solids", () => {
+    expect(bits("tinastand")).toEqual([1, 2, 4, 8]);
+    expect(SOLID_PROPS["tinastand"]).toEqual([38, 13]);
+    const solids = SOLID_VARIANTS["tinastand"];
+    for (const bit of [1, 2, 4]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("tinastand", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.6);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.6);
+      // (their plinth carried down under the ground: footings.py PLINTHS)
+      expect(piece.low, `${bit}`).toBeLessThanOrEqual(-35);
+      expect(piece.bright, `${bit}`).toBeGreaterThan(10);
+    }
+    // (the tower stands high over the venue: a landmark)
+    expect(variant("tinastand", 2).z).toBeGreaterThan(65);
+    expect(variant("tinastand", 1).z).toBeGreaterThan(20);
+  });
+
+  it("spans the gantry over the track: nothing low between its two legs", () => {
+    const legs = SOLID_VARIANTS[
+      "tinastand"
+    ][8] as readonly (readonly number[])[];
+    expect(legs.length).toBe(2);
+    const geometry = propModel("tinastand");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 8) {
+        continue;
+      }
+      if (Math.abs(position?.getX(i) ?? 0) < 17.5) {
+        expect(position?.getZ(i) ?? 0).toBeGreaterThan(12);
+      }
+    }
+    // (wider than the track's sections, kerbs included)
+    for (const [x, , hx] of legs) {
+      expect(Math.abs(x) - hx).toBeGreaterThan(17);
+    }
+    expect(variant("tinastand", 8).bright).toBeGreaterThan(20);
+  });
+
+  it("draws its six small pieces as parts, the track flat, the lights lit", () => {
+    expect(bits("tinaprop")).toEqual([1, 2, 4, 8, 16, 32]);
+    expect(SOLID_VARIANTS["tinaprop"][1]).toBe(0);
+    const track = variant("tinaprop", 1);
+    expect(track.x).toBeLessThanOrEqual(12);
+    expect(track.y).toBeLessThanOrEqual(17);
+    expect(track.z).toBeLessThan(1);
+    expect(track.low).toBeLessThanOrEqual(-5);
+    const solids = SOLID_VARIANTS["tinaprop"];
+    for (const bit of [2, 16, 32]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("tinaprop", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+    expect(variant("tinaprop", 4).z).toBeGreaterThan(14);
+    const light = variant("tinaprop", 8);
+    expect(light.z).toBeGreaterThan(28);
+    expect(light.bright).toBeGreaterThan(10);
+    expect(variant("tinaprop", 16).bright).toBeGreaterThan(0);
+  });
+});

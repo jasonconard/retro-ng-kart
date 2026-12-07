@@ -1733,6 +1733,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A stack of containers, a bollard, a floodlight, a rack of nets, a buoy, a tug or
    * a quay's section: PARTS, its variants (portPropParts) */
   portprop: () => undefined,
+  // ---- Circuit Tina's practice ring (tina_ring.py) ----
+  /** Its grandstand, timing tower, pit building or start gantry: PARTS, its variants
+   * (tinaStandParts) */
+  tinastand: () => undefined,
+  /** A section of its track, a wall of tyres, a chequered flag, a floodlight mast, a
+   * billboard or the podium: PARTS, its variants (tinaPropParts) */
+  tinaprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -8558,6 +8565,473 @@ function portPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+const TINA_RED = "#d81e28";
+const TINA_RED_DARK = "#a8161e";
+const TINA_WHITE = "#f2f2f2";
+const TINA_BLACK = "#1d1d22";
+const TINA_GREY = "#c9ccd2";
+const TINA_ASPHALT = "#3c3f46";
+const TINA_ASPHALT_EDGE = "#2c2e34";
+const TINA_STEEL = "#5a606c";
+const TINA_SEAT = ["#2f5fb4", "#e8e8ee", "#d81e28"];
+const TINA_CROWD = [
+  "#f2c94c",
+  "#e0503a",
+  "#3a8ad8",
+  "#f4f1ea",
+  "#58b05a",
+  "#b04ad8",
+  "#ff8a3a",
+];
+const TINA_SKIN = "#e8b894";
+const TINA_LAMP = "#fff1c4";
+const TINA_GLASS = "#9ce6ff";
+const TINA_BOARD = "#ffd84a";
+const TINA_GOLD = "#e8b730";
+const TINA_SILVER = "#c3c8d0";
+const TINA_BRONZE = "#b8743c";
+const TINA_SIGN_BLUE = "#2f5fb4";
+
+/**
+ * A chequered flag or banner in the plane y = `y` from (x0, z0) up and along +x,
+ * `cols` × `rows` squares of `s` (two-sided), waving a little along x (`wave`)
+ */
+function chequer(
+  b: LowPolyBuilder,
+  [x0, y, z0]: Vec,
+  cols: number,
+  rows: number,
+  s: number,
+  wave = 0
+) {
+  const at = (c: number, r: number): Vec => [
+    x0 + c * s,
+    y + Math.sin(c * 1.3) * wave * c,
+    z0 + r * s,
+  ];
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      quad(
+        b,
+        at(c, r),
+        at(c + 1, r),
+        at(c + 1, r + 1),
+        at(c, r + 1),
+        (c + r) % 2 ? TINA_WHITE : TINA_BLACK,
+        false,
+        true
+      );
+    }
+  }
+}
+
+/**
+ * Circuit Tina's big pieces (tina_ring.py), one per variant (the prop's 6th number, a
+ * bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: the covered grandstand, its seats toward +y (see tinaGrandstand);
+ * - 2: the timing tower, its position board lit at night (see tinaTimingTower);
+ * - 4: the pit building, its garages open toward +y (see tinaPits);
+ * - 8: the start gantry over the track (along y), its two legs at x ±19.5, its start
+ *   lights (see tinaGantry)
+ */
+function tinaStandParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => tinaGrandstand(b));
+  part(2, 1, 0, () => tinaTimingTower(b));
+  part(4, 1, 0, () => tinaPits(b));
+  part(8, 1, 0, () => tinaGantry(b));
+}
+
+/**
+ * The grandstand (half 38 × 13): six rows of painted seats stepping up toward the back
+ * (-y), a crowd of bright shirts on them, a white wall with a red band at the front,
+ * the back wall and its posts, a red roof cantilevered from them over the rows, a
+ * chequered fascia, floodlights under it (lit at night); its plinth carried down under
+ * the ground (FOOTING_Z)
+ */
+function tinaGrandstand(b: LowPolyBuilder) {
+  portBox(b, [-38, 38, -13, 13, FOOTING_Z, 1.5], TINA_GREY);
+  // (the front wall, its red band)
+  portBox(b, [-38, 38, 11.4, 13, 1.5, 4], TINA_WHITE);
+  quad(
+    b,
+    [-38, 13.02, 2.4],
+    [38, 13.02, 2.4],
+    [38, 13.02, 3.4],
+    [-38, 13.02, 3.4],
+    TINA_RED
+  );
+  // The rows, their seats in blocks of colour, the crowd on them
+  const rows = 6;
+  for (let r = 0; r < rows; r++) {
+    const y1 = 11.4 - r * 3.4;
+    const z1 = 2.5 + r * 2.2;
+    portBox(b, [-37, 37, y1 - 3.4, y1, 1.5, z1], "#b9bcc4", false, "#d4d6dc");
+    for (let k = 0; k < 6; k++) {
+      const x0 = -36 + k * 12.2;
+      portBox(
+        b,
+        [x0, x0 + 11, y1 - 3.2, y1 - 2.6, z1, z1 + 1.2],
+        TINA_SEAT[(k + r) % TINA_SEAT.length]
+      );
+      // (the spectators: a shirt and a head, on most seats)
+      for (let s = 0; s < 5; s++) {
+        if ((k * 7 + r * 3 + s * 5) % 4 === 0) {
+          continue;
+        }
+        const x = x0 + 1.2 + s * 2.1;
+        const shirt = TINA_CROWD[(k * 5 + r * 3 + s) % TINA_CROWD.length];
+        portBox(b, [x - 0.6, x + 0.6, y1 - 2.4, y1 - 1.4, z1, z1 + 1.7], shirt);
+        b.blob([x, y1 - 1.9, z1 + 2.2], 0.5, 0.5, TINA_SKIN, 0.05);
+      }
+    }
+  }
+  // The back wall, its posts and the roof over the rows
+  const back = 11.4 - rows * 3.4;
+  portBox(b, [-38, 38, -13, back, 1.5, 24], TINA_GREY);
+  for (const x of [-36, -18, 0, 18, 36]) {
+    portBox(b, [x - 0.9, x + 0.9, back, back + 1.6, 1.5, 25], TINA_STEEL);
+  }
+  const roof = (x: number, y: number): Vec => [x, y, 25.6 - (y + 13) * 0.08];
+  const eave = roof(0, 13)[2];
+  quad(
+    b,
+    roof(-38.5, -13),
+    roof(38.5, -13),
+    roof(38.5, 13),
+    roof(-38.5, 13),
+    TINA_RED,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-38.5, -13, 22],
+    [38.5, -13, 22],
+    roof(38.5, -13),
+    roof(-38.5, -13),
+    TINA_RED_DARK,
+    false,
+    true
+  );
+  // (the chequered fascia along the roof's front, its floodlights under it)
+  chequer(b, [-38.5, 13.05, eave - 2.2], 44, 2, 77 / 44);
+  for (let x = -33; x <= 33; x += 11) {
+    portBox(
+      b,
+      [x - 1.6, x + 1.6, 10.6, 12.2, eave - 2.9, eave - 2.3],
+      TINA_LAMP,
+      true
+    );
+  }
+}
+
+/**
+ * The timing tower (half 4.5): a white column on its plinth (FOOTING_Z), its red
+ * bands, a black position board near its top (rows of positions and names lit at
+ * night) on its four faces, a chequered crown, a mast and its red light on top
+ */
+function tinaTimingTower(b: LowPolyBuilder) {
+  portBox(b, [-4.5, 4.5, -4.5, 4.5, FOOTING_Z, 2], TINA_GREY);
+  portBox(b, [-2.6, 2.6, -2.6, 2.6, 2, 46], TINA_WHITE);
+  for (const z of [8, 18, 28]) {
+    portBox(b, [-2.7, 2.7, -2.7, 2.7, z, z + 2.4], TINA_RED);
+  }
+  // The board, wider than the column, its rows lit on each face
+  portBox(b, [-4.2, 4.2, -4.2, 4.2, 46, 62], TINA_BLACK);
+  for (let f = 0; f < 4; f++) {
+    const [c, s] = [Math.cos((f * Math.PI) / 2), Math.sin((f * Math.PI) / 2)];
+    // (u along the face, from its left seen from outside)
+    const at = (u: number, z: number): Vec => [
+      c * 4.23 - s * u,
+      s * 4.23 + c * u,
+      z,
+    ];
+    for (let r = 0; r < 6; r++) {
+      const z = 47.4 + r * 2.3;
+      const width = 2.4 + ((r * 5 + f * 3) % 4) * 0.7;
+      quad(
+        b,
+        at(3.5, z),
+        at(2.3, z),
+        at(2.3, z + 1.3),
+        at(3.5, z + 1.3),
+        TINA_BOARD,
+        true
+      );
+      quad(
+        b,
+        at(1.6, z),
+        at(1.6 - width, z),
+        at(1.6 - width, z + 1.3),
+        at(1.6, z + 1.3),
+        TINA_WHITE,
+        true
+      );
+    }
+  }
+  // (the crown: two chequered rings, the board's red lid, the mast and its light)
+  for (let k = 0; k < 8; k++) {
+    const a0 = (k / 8) * Math.PI * 2;
+    const a1 = ((k + 1) / 8) * Math.PI * 2;
+    const r = 4.6;
+    for (let l = 0; l < 2; l++) {
+      quad(
+        b,
+        [Math.cos(a0) * r, Math.sin(a0) * r, 62 + l * 1.4],
+        [Math.cos(a1) * r, Math.sin(a1) * r, 62 + l * 1.4],
+        [Math.cos(a1) * r, Math.sin(a1) * r, 63.4 + l * 1.4],
+        [Math.cos(a0) * r, Math.sin(a0) * r, 63.4 + l * 1.4],
+        (k + l) % 2 ? TINA_WHITE : TINA_BLACK,
+        false,
+        true
+      );
+    }
+  }
+  quad(
+    b,
+    [-4.4, -4.4, 62.2],
+    [4.4, -4.4, 62.2],
+    [4.4, 4.4, 62.2],
+    [-4.4, 4.4, 62.2],
+    TINA_RED
+  );
+  b.prism([0, 0, 62.2], [0, 0, 70], 0.25, 0.12, 4, TINA_STEEL);
+  b.blob([0, 0, 70.3], 0.5, 0.5, LAMP_RED, 0.1, true);
+}
+
+/**
+ * The pit building (half 30 × 9): six garages open toward +y (their insides lit at
+ * night), a red band, the race control's glass room upstairs (lit), the terrace's
+ * rail, team flags on its roof; its plinth carried down (FOOTING_Z)
+ */
+function tinaPits(b: LowPolyBuilder) {
+  portBox(b, [-30, 30, -9, 9, FOOTING_Z, 1], TINA_GREY);
+  portBox(b, [-30, 30, -9, 7, 1, 10], TINA_WHITE);
+  for (let k = 0; k < 6; k++) {
+    const x = -25 + k * 10;
+    // (the garage's opening, lit inside, its door rolled up, its team's colour)
+    quad(
+      b,
+      [x - 3.8, 7.02, 1],
+      [x + 3.8, 7.02, 1],
+      [x + 3.8, 7.02, 7],
+      [x - 3.8, 7.02, 7],
+      LIT_WARM,
+      true
+    );
+    portBox(b, [x - 4, x + 4, 7, 7.6, 7, 8], TINA_STEEL);
+    portBox(b, [x - 0.6, x + 0.6, 7, 7.4, 8.1, 9.6], TINA_CROWD[k]);
+  }
+  quad(
+    b,
+    [-30, 7.02, 8.2],
+    [30, 7.02, 8.2],
+    [30, 7.02, 10],
+    [-30, 7.02, 10],
+    TINA_RED
+  );
+  // The race control upstairs, set back: its glass all round, lit, its roof
+  portBox(b, [-18, 18, -8, 2, 10, 11], TINA_STEEL);
+  portBox(b, [-18, 18, -8, 2, 11, 16], TINA_GLASS, true);
+  for (let x = -18; x <= 18; x += 4) {
+    portBox(b, [x - 0.3, x + 0.3, 1.9, 2.3, 11, 16], TINA_WHITE);
+  }
+  portBox(b, [-19, 19, -9, 3.4, 16, 17.2], TINA_WHITE, false, TINA_GREY);
+  // (the terrace's rail along the front)
+  for (let x = -29; x <= 29.1; x += 2.9) {
+    b.prism([x, 8.4, 10], [x, 8.4, 11.6], 0.12, 0.12, 3, TINA_STEEL);
+  }
+  b.prism([-29.5, 8.4, 11.6], [29.5, 8.4, 11.6], 0.15, 0.15, 3, TINA_WHITE);
+  // (the team flags on the roof)
+  for (const [x, color] of [
+    [-14, TINA_SEAT[0]],
+    [-5, TINA_RED],
+    [5, TINA_CROWD[0]],
+    [14, TINA_CROWD[4]],
+  ] as const) {
+    b.prism([x, -3, 17.2], [x, -3, 24], 0.12, 0.1, 3, TINA_STEEL);
+    quad(
+      b,
+      [x, -3, 21.4],
+      [x + 3.2, -3, 21.6],
+      [x + 3.2, -3, 23.6],
+      [x, -3, 23.8],
+      color,
+      false,
+      true
+    );
+  }
+}
+
+/**
+ * The start gantry: two red and white legs at x ±19.5 (the kart drives between them,
+ * along y), a beam across at 15-18.5 with five pairs of start lights on both faces
+ * (red, lit at night), chequered banners under it
+ */
+function tinaGantry(b: LowPolyBuilder) {
+  for (const s of [-1, 1]) {
+    const x = s * 19.5;
+    portBox(b, [x - 1.4, x + 1.4, -1.4, 1.4, -1, 1], TINA_STEEL);
+    for (let k = 0; k < 6; k++) {
+      portBox(
+        b,
+        [x - 1, x + 1, -1, 1, 1 + k * 2.4, 3.4 + k * 2.4],
+        k % 2 ? TINA_WHITE : TINA_RED
+      );
+    }
+  }
+  portBox(b, [-20.5, 20.5, -1.4, 1.4, 15, 18.5], TINA_BLACK, false, TINA_RED);
+  for (const face of [-1, 1]) {
+    const y = face * 1.45;
+    for (let k = 0; k < 5; k++) {
+      const x = -6 + k * 3;
+      for (const z of [15.9, 17.6]) {
+        portBox(
+          b,
+          [x - 0.55, x + 0.55, y - 0.1, y + 0.1, z - 0.55, z + 0.55],
+          LAMP_RED,
+          true
+        );
+      }
+    }
+    chequer(b, [-18, y, 12.8], 10, 2, 1.1);
+    chequer(b, [7, y, 12.8], 10, 2, 1.1);
+  }
+}
+
+/**
+ * Circuit Tina's small pieces (tina_ring.py), one per variant (the prop's 6th number,
+ * a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: a section of the practice ring's track along x (24 × 34), flat (the kart drives
+ *   on it), red and white kerbs along its two edges, its skirt down into the ground;
+ * - 2: a wall of three stacks of tyres along x, red or white on top;
+ * - 4: a chequered flag on its pole (its pole stops the kart);
+ * - 8: a floodlight mast, its lamps toward +y (lit at night);
+ * - 16: a billboard facing +y on its two legs, its strip light lit at night;
+ * - 32: the podium, its three steps (gold in the middle)
+ */
+function tinaPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    portBox(
+      b,
+      [-12, 12, -17, 17, -6, 0.6],
+      TINA_ASPHALT_EDGE,
+      false,
+      TINA_ASPHALT
+    );
+    for (const s of [-1, 1]) {
+      const [y0, y1] = s > 0 ? [14.2, 17] : [-17, -14.2];
+      for (let k = 0; k < 8; k++) {
+        const x = -12 + k * 3;
+        portBox(b, [x, x + 3, y0, y1, -1, 0.8], k % 2 ? TINA_WHITE : TINA_RED);
+      }
+      const y = s * 13.4;
+      quad(
+        b,
+        [-12, y - 0.4, 0.63],
+        [12, y - 0.4, 0.63],
+        [12, y + 0.4, 0.63],
+        [-12, y + 0.4, 0.63],
+        TINA_WHITE
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    for (let k = 0; k < 3; k++) {
+      const x = -4.2 + k * 4.2;
+      const band = k % 2 ? TINA_WHITE : TINA_RED;
+      for (let l = 0; l < 4; l++) {
+        const top = l < 3 ? TINA_BLACK : band;
+        drum(
+          b,
+          x,
+          0,
+          -0.3 + l * 1.15,
+          0.8 + l * 1.15,
+          2.05,
+          2.05,
+          8,
+          "#2a2a30",
+          top
+        );
+      }
+    }
+  });
+  part(4, 1, 0, () => {
+    b.prism([0, 0, -0.5], [0, 0, 15], 0.3, 0.2, 5, TINA_STEEL);
+    b.blob([0, 0, 15.2], 0.35, 0.35, TINA_GOLD, 0.1);
+    chequer(b, [0.25, 0, 10.4], 6, 4, 1.15, 0.12);
+  });
+  part(8, 1, 0, () => {
+    portBox(b, [-1.2, 1.2, -1.2, 1.2, -0.5, 1], TINA_GREY);
+    b.prism([0, 0, 1], [0, 0, 26], 0.5, 0.3, 6, TINA_STEEL);
+    portBox(b, [-4, 4, -0.3, 0.3, 25.2, 31.2], TINA_STEEL);
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 3; c++) {
+        const x = -2.6 + c * 2.6;
+        const z = 26.7 + r * 2.8;
+        quad(
+          b,
+          [x - 1.1, 0.32, z - 1.1],
+          [x + 1.1, 0.32, z - 1.1],
+          [x + 1.1, 0.32, z + 1.1],
+          [x - 1.1, 0.32, z + 1.1],
+          TINA_LAMP,
+          true
+        );
+      }
+    }
+  });
+  part(16, 1, 0, () => {
+    for (const x of [-5, 5]) {
+      b.prism([x, 0, -0.5], [x, 0, 4], 0.3, 0.3, 4, TINA_STEEL);
+    }
+    portBox(b, [-7, 7, -0.6, 0.4, 4, 9.5], TINA_RED);
+    quad(
+      b,
+      [-7, 0.42, 5],
+      [7, 0.42, 5],
+      [7, 0.42, 6.2],
+      [-7, 0.42, 6.2],
+      TINA_WHITE
+    );
+    quad(
+      b,
+      [-6, 0.42, 6.8],
+      [1, 0.42, 6.8],
+      [1, 0.42, 8.8],
+      [-6, 0.42, 8.8],
+      TINA_SIGN_BLUE
+    );
+    portBox(b, [-7.2, 7.2, -0.7, 0.7, 9.5, 9.9], TINA_LAMP, true);
+  });
+  part(32, 1, 0, () => {
+    for (const [x, h, top] of [
+      [-4.6, 2.2, TINA_SILVER],
+      [0, 3.4, TINA_GOLD],
+      [4.6, 1.4, TINA_BRONZE],
+    ] as const) {
+      portBox(
+        b,
+        [x - 2.3, x + 2.3, -2.6, 2.6, -0.5, h],
+        TINA_WHITE,
+        false,
+        top
+      );
+    }
+    quad(
+      b,
+      [-6.9, 2.62, 0.2],
+      [6.9, 2.62, 0.2],
+      [6.9, 2.62, 0.9],
+      [-6.9, 2.62, 0.9],
+      TINA_RED
+    );
+  });
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -8589,6 +9063,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   frostprop: frostPropParts,
   portcrane: portCraneParts,
   portprop: portPropParts,
+  tinastand: tinaStandParts,
+  tinaprop: tinaPropParts,
 };
 
 /**

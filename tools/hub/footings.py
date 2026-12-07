@@ -76,6 +76,8 @@ FOOTING_VARIANTS = {
     "frostpeak": {1: (17, 17), 2: (3.8, 3.8)},
     # (Neon Harbour's gantry crane (the span of its legs), its warehouse)
     "portcrane": {1: (12.8, 10.6), 4: (20.4, 13.4)},
+    # (Circuit Tina's grandstand, timing tower, pit building)
+    "tinastand": {1: (38, 13), 2: (4.7, 4.7), 4: (30, 9)},
 }
 #: Model units: the types whose base the engine carries down under the ground
 #: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)
@@ -83,7 +85,8 @@ PLINTH = 35
 PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
            "crucible", "lighthouse", "fishhut", "chalet", "hoodoo", ("dojohall", 16),
            ("longhall", 1), ("frostpeak", 1), ("frostpeak", 2),
-           ("portcrane", 1), ("portcrane", 4)}
+           ("portcrane", 1), ("portcrane", 4),
+           ("tinastand", 1), ("tinastand", 2), ("tinastand", 4)}
 #: Not standing on the ground (a gate's lintel on its two pillars)
 AIRBORNE = {"ruinlintel"}
 #: The points sampled across a footprint, along each side

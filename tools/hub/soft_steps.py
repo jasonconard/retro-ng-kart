@@ -77,7 +77,7 @@ LOOSE = {"pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura", "ca
          "woodland"}
 #: The sites dressed with their own relief (plateaus, terraces, walls: wanted)
 DRESSED_SITES = ("harbour", "soup-forest", "ninja-maze", "valhalla", "frost-peak",
-                 "lava-works", "illusions", "alien-ship")
+                 "lava-works", "illusions", "alien-ship", "tina")
 
 
 def _diffs(h):

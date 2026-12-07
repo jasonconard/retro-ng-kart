@@ -279,6 +279,13 @@ export const PORT_CRANE_LEGS: readonly SolidBox[] = [
   [11, 8, 1.8, 2.6],
 ];
 
+/** Circuit Tina's start gantry's two legs (model units, hub-props.ts tinaGantry: at x
+ * ±19.5, the kart drives between them along y) */
+export const TINA_GANTRY_LEGS: readonly SolidBox[] = [
+  [-19.5, 0, 1.4, 1.4],
+  [19.5, 0, 1.4, 1.4],
+];
+
 /**
  * The props stopping the kart (model units, as drawn at scale 1): a number is a
  * trunk's radius, a pair a building's footprint (half its width along the model's x,
@@ -432,6 +439,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // SOLID_VARIANTS, the biggest here)
   portcrane: [10.5, 50],
   portprop: [3.4, 9.4],
+  // (Circuit Tina's grandstand, timing tower, pit building and start gantry, its small
+  // pieces: their variants' own, SOLID_VARIANTS, the biggest here)
+  tinastand: [38, 13],
+  tinaprop: [7.2, 0.8],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -500,6 +511,18 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     128: 1.8,
     256: [3.4, 9.4],
     512: 0,
+  },
+  // (Circuit Tina's grandstand, timing tower, pit building, start gantry (its two
+  // legs, the kart drives between them); its track's sections flat (the kart drives on
+  // them), walls of tyres, flags' poles, floodlight masts, billboards, podium)
+  tinastand: { 1: [38, 13], 2: [4.7, 4.7], 4: [30, 9], 8: TINA_GANTRY_LEGS },
+  tinaprop: {
+    1: 0,
+    2: [6.3, 2.1],
+    4: 0.4,
+    8: 1.2,
+    16: [7.2, 0.8],
+    32: [6.9, 2.6],
   },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
