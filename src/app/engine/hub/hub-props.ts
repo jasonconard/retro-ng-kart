@@ -1935,6 +1935,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A segment of its vault, a pillar and its arches or a head: PARTS, its variants
    * (cliffGalleryParts) */
   cliffgallery: () => undefined,
+  // ---- The gala's French garden round its palace (gala_gardens.py) ----
+  /** A statue, a clipped yew cone, an orange tree in its planter, a lantern post, a
+   * round pool or an urn: PARTS, its variants (galaPropParts) */
+  galaprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -11213,6 +11217,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   signpost: signpostParts,
   tunnelsection: tunnelSectionParts,
   cliffgallery: cliffGalleryParts,
+  galaprop: galaPropParts,
 };
 
 /**
@@ -15492,4 +15497,145 @@ function cliffHead(b: LowPolyBuilder, dir: number) {
   b.blob([-14, 2 * dir, 42], 10, 5, CLIFF_ROCK, 0.3);
   b.blob([-38, 0, 30], 8, 9, CLIFF_ROCK_DARK, 0.3);
   cliffLantern(b, -5 * dir);
+}
+
+const GALA_MARBLE = "#f4f1ea";
+const GALA_MARBLE_SHADE = "#d9d2c4";
+const GALA_STONE = "#e6dcc6";
+const GALA_STONE_DARK = "#bdb29c";
+const GALA_YEW = "#3a6a33";
+const GALA_YEW_LIGHT = "#4c8240";
+const GALA_IRON = "#2c2e36";
+const GALA_PLANTER = "#2f5e44";
+const GALA_ORANGE = "#f39a2a";
+const GALA_FLOWERS = ["#d8344a", "#f0a0b8", "#fff2f0"];
+
+/**
+ * The gala's French garden round its palace (gala_gardens.py), one piece per variant
+ * (the prop's 6th number, a bit each), each within its solid (island.ts
+ * SOLID_VARIANTS):
+ *
+ * - 1: a marble statue on its pedestal (half 2), its front +y: a draped figure, an arm
+ *   raised holding a gilded laurel wreath;
+ * - 2: a clipped yew cone (radius 2.6 at its foot, ~15 high), a ball on its tip;
+ * - 4: an orange tree in its Versailles planter (half 2), its crown clipped round;
+ * - 8: a cast-iron lantern post (radius 0.7 at its foot, ~14 high), its lantern
+ *   glowing (as the circuit's gold lanterns);
+ * - 16: a round pool (radius 8.5), its stone rim, a jet in its middle;
+ * - 32: a stone urn on its pedestal (half 1.5), flowers in it
+ */
+function galaPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    // (the pedestal: its base, die and cornice)
+    b.box([0, 0, -0.5], 4, 4, 1.3, 0, GALA_STONE_DARK);
+    b.box([0, 0, 0.8], 3.2, 3.2, 3.6, 0, GALA_STONE);
+    b.box([0, 0, 4.4], 3.8, 3.8, 0.6, 0, GALA_STONE_DARK);
+    // (the figure: its drapery falling to the plinth, its body, its head)
+    b.box([0, 0, 5], 2.4, 2.4, 0.5, 0, GALA_MARBLE_SHADE);
+    b.prism([0, 0, 5.5], [0, 0.2, 9.4], 1.15, 0.8, 7, GALA_MARBLE);
+    b.prism([0, 0.2, 9.4], [0, 0.2, 11.4], 0.85, 0.7, 7, GALA_MARBLE);
+    b.blob([0, 0.3, 12.2], 0.6, 0.7, GALA_MARBLE, 0.08);
+    // (its arms: one down along its side, one raised, the wreath in its hand)
+    b.prism(
+      [-0.8, 0.2, 11.1],
+      [-1, 0.5, 8.6],
+      0.26,
+      0.22,
+      4,
+      GALA_MARBLE_SHADE
+    );
+    b.prism(
+      [0.8, 0.2, 11.1],
+      [1.3, 0.7, 13.6],
+      0.26,
+      0.22,
+      4,
+      GALA_MARBLE_SHADE
+    );
+    b.prism([1.3, 0.7, 14], [1.3, 0.7, 14.4], 0.6, 0.6, 6, PALACE_GOLD);
+  });
+  part(2, 1, 0, () => {
+    b.prism([0, 0, -0.5], [0, 0, 1.2], 0.6, 0.5, 5, BARK);
+    b.prism([0, 0, 1], [0, 0, 13], 2.6, 0.3, 8, GALA_YEW, GALA_YEW);
+    b.prism([0, 0, 4], [0, 0, 12], 2.0, 0.4, 8, GALA_YEW_LIGHT);
+    b.blob([0, 0, 13.8], 0.9, 0.9, GALA_YEW, 0.1);
+  });
+  part(4, 1, 0, () => {
+    // (the planter: its white posts and frame, its green panels, its ball finials)
+    b.box([0, 0, -0.5], 3.4, 3.4, 4, 0, GALA_PLANTER);
+    for (const [x, y] of [
+      [-1.75, -1.75],
+      [1.75, -1.75],
+      [1.75, 1.75],
+      [-1.75, 1.75],
+    ]) {
+      b.box([x, y, -0.5], 0.5, 0.5, 4.2, 0, GALA_MARBLE);
+      b.blob([x, y, 4], 0.35, 0.35, GALA_MARBLE, 0.05);
+    }
+    b.box([0, 0, 3.3], 3.9, 3.9, 0.3, 0, GALA_MARBLE);
+    // (its trunk and its clipped round crown, a few oranges on it)
+    b.prism([0, 0, 3.5], [0, 0, 8], 0.35, 0.3, 5, BARK);
+    b.blob([0, 0, 9.6], 2.9, 2.6, LEAF, 0.08);
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      b.blob(
+        [Math.cos(a) * 2.6, Math.sin(a) * 2.6, 8.8 + (k % 3) * 0.9],
+        0.4,
+        0.4,
+        GALA_ORANGE,
+        0.05
+      );
+    }
+  });
+  part(8, 1, 0, () => {
+    // (its stone foot, its fluted iron post, a collar)
+    drum(b, 0, 0, -0.5, 1, 0.7, 0.6, 6, GALA_STONE_DARK, GALA_STONE);
+    b.prism([0, 0, 1], [0, 0, 10.4], 0.28, 0.22, 6, GALA_IRON);
+    drum(b, 0, 0, 3.2, 3.6, 0.38, 0.38, 6, PALACE_GOLD);
+    // (the lantern: its floor, its glowing glass, its roof and gilded finial)
+    drum(b, 0, 0, 10.4, 10.8, 0.75, 0.75, 6, GALA_IRON);
+    drum(b, 0, 0, 10.8, 12.6, 0.6, 0.75, 6, LAMP_WARM, LAMP_WARM, true);
+    drum(b, 0, 0, 12.6, 13.4, 0.85, 0.15, 6, GALA_IRON);
+    b.blob([0, 0, 13.6], 0.25, 0.3, PALACE_GOLD, 0.05);
+  });
+  part(16, 1, 0, () => {
+    // (the rim, the water, the jet and its spray falling back)
+    drum(b, 0, 0, -1, 1.3, 8.5, 8.5, 12, GALA_STONE_DARK, GALA_STONE);
+    drum(b, 0, 0, 1.3, 1.35, 7.6, 7.6, 12, TOUR_WATER);
+    drum(b, 0, 0, 1.35, 2.2, 1.4, 1.1, 8, GALA_STONE);
+    b.prism([0, 0, 2.2], [0, 0, 9], 0.35, 0.12, 5, TOUR_SPRAY);
+    b.blob([0, 0, 9], 0.8, 0.6, TOUR_SPRAY, 0.2);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      b.prism([0, 0, 8.6], [c * 2.2, s * 2.2, 5.4], 0.12, 0.12, 3, TOUR_SPRAY);
+      b.prism(
+        [c * 2.2, s * 2.2, 5.4],
+        [c * 3, s * 3, 1.4],
+        0.12,
+        0.1,
+        3,
+        TOUR_SPRAY
+      );
+    }
+  });
+  part(32, 1, 0, () => {
+    b.box([0, 0, -0.5], 2.6, 2.6, 0.8, 0, GALA_STONE_DARK);
+    b.box([0, 0, 0.3], 2, 2, 3.4, 0, GALA_STONE);
+    b.box([0, 0, 3.7], 2.4, 2.4, 0.4, 0, GALA_STONE_DARK);
+    drum(b, 0, 0, 4.1, 4.6, 0.5, 0.4, 8, GALA_MARBLE_SHADE);
+    drum(b, 0, 0, 4.6, 5.8, 0.6, 1.3, 8, GALA_MARBLE);
+    drum(b, 0, 0, 5.8, 6.3, 1.3, 1.45, 8, GALA_MARBLE_SHADE);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      b.blob(
+        [Math.cos(a) * 0.7, Math.sin(a) * 0.7, 6.7],
+        0.6,
+        0.5,
+        GALA_FLOWERS[k % GALA_FLOWERS.length],
+        0.2
+      );
+    }
+    b.blob([0, 0, 7], 0.8, 0.6, LEAF, 0.2);
+  });
 }
