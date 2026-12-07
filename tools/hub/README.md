@@ -238,7 +238,9 @@ boxes, SolidBox: the back, the two sides and the two front wings with their corn
 towers, the courtyard's basin), its great gate is open (two piers and a lintel over a
 passage 12 model units wide, 14 high), so the kart drives in through the gate and
 rolls round the courtyard. Today: caravanserais at (16318, 12790), gate facing east
-toward its pond, (21869, 15873) and (23066, 15074).
+toward its pond, (21869, 15873) and (23066, 15074). Two torches (`torch`, lit at
+night) flank each gate just outside its front wall (GATE_TORCH: model x ±10, 3 out;
+no random numbers, the rest unchanged), so the gate reads at night.
 
 ## The salt flat and the red canyon (`desert_biomes.py`)
 
@@ -762,6 +764,8 @@ random numbers, SEED + 2033): every other site, road, trail and prop stays where
 
 Today: mills at (12 128, 7 392), (11 136, 9 888) and (10 032, 11 824) along the Grand
 fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 387 px (stopping at the breach).
+Two torches (`torch`, lit at night) flank the breach outside the curtain wall
+(BREACH_TORCHES: model x ±12, y 45; no random numbers), the trail running between them.
 
 ## Forêt Potage's soup kitchen (`soup_forest.py`)
 
@@ -843,6 +847,12 @@ Today: the hall at (11 826, 3 032), the gate at (11 826, 3 217), the ring at
 (12 056, 3 592), the longship at (11 416, 3 752); relief -30..+45 px; 36 plants removed;
 2 `longhall`, 77 `nordprop` (16 runestones, 9 braziers, 5 racks, 32 palisade sections,
 1 gate, 14 spectral trees). Every change lies within 800 px of the site.
+
+At night the braziers light the snow round them (`brazier_light`, a box of its own on
+the island's glow map round all nine, BRAZIER_PAD cells wider, 59 × 68 cells; added at
+export after Toit Néon's): an orange gaussian splash per brazier (BRAZIER_TINT,
+BRAZIER_POWER, BRAZIER_SPREAD scaled with the brazier), through `splash_light`
+(neon_rooftop.py: spots in px, their box round them all).
 
 ## Frost Peak's station on the pass (`frost_pass.py`)
 
@@ -1000,6 +1010,12 @@ grandstand (6 855, 13 514), the pits (6 825, 13 381), the gantry (6 925, 13 448)
 floodlights, 4 flags, 1 podium); 13 plants removed. Every change lies within 1 400 px
 of the site.
 
+At night the floodlights light the ring (`flood_light`, a box of its own on the
+island's glow map, 70 × 42 cells; added at export after dress_tina, before Toit
+Néon's): a cold white pool per mast thrown FLOOD_THROW px toward the ring (its front),
+FLOOD_SPREAD cells wide, through `splash_light`. The ground (grass, verges) is lit; the
+track's sections are props and keep their own shading.
+
 ## Toit Néon's tower and its neon block (`neon_rooftop.py`)
 
 Toit Néon is an arena not laid into the island (a car park on a city rooftop at night:
@@ -1045,6 +1061,15 @@ on the island's glow map, 25 × 25 cells round the tower, added at export after
 dress_rooftop): gaussian splashes in the tower's frame (NEON_SPLASHES), pink in front
 (the lobby's canopy, the front corners' strips), cyan behind (the back corners'
 strips), as `hearth_light`. Cost: one more box tested per fragment in the glow lookup.
+
+`splash_light(spots, cell, exposure, strongest, pad)` is the shared helper for the
+other sites' lights (Valhalla's braziers, Circuit Tina's floodlights, Visite Urbaine's
+squares): gaussian splashes at px spots, the box round them all `pad` cells wider. The
+glow map now holds 8 boxes (hub-light.ts HUB_GLOW_BOXES, check_island.py GLOW_BOXES):
+the mushrooms, the crystals, the swamp, Forêt Potage's fire, Circuit Tina's
+floodlights, Toit Néon's neon, Valhalla's braziers, Visite Urbaine's squares. Each box is
+one more test per fragment: keep to 8 (group lights in one box rather than add one).
+glow.png: 424 × 943 (225 929 bytes) with 5 boxes, 424 × 1 085 (235 657 bytes) with 8.
 
 ## Station orbitale's space centre (`orbital_base.py`)
 
@@ -1147,9 +1172,18 @@ was, only the plants under its squares are removed.
 
 Today: the squares (4 425, 13 425) clock tower, (4 425, 13 575) fountain, (4 425,
 13 725) bandstand, (4 575, 13 725) tour bus; 8 `tourplace`, 14 `tourprop` (4 boards, 6
-café tables, 4 strings of lights), 7 benches; 9 plants removed. Every change lies
+café tables, 4 strings of lights), 7 benches; 9 plants removed. The site's boards
+(SITE_BOARDS: per board, spots tried in turn, 30 px apart at least): (4 548, 13 597)
+and (4 608, 13 602), either side of the way in below the arch (the first spot east,
+(40, 80), is on the street). Every change lies
 within 400 px of the site (props only, the ground untouched): only one region's props,
 island.json's prop types and landmarks.json change.
+
+At night the squares' lights wash their paving (`square_light`, a box of its own on the
+island's glow map, 16 × 29 cells, the last one; added at export after
+dress_urban_tour, the glow map made then): three warm splashes along each string of
+lights (STRING_SPLASHES, BULB_WARM), the bandstand's warm lantern, the fountain's cool
+pool lights and the clock tower's fanlight (CENTRE_LIGHTS), through `splash_light`.
 
 ## The indoor races' buildings (`race_buildings.py`)
 

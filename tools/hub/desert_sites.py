@@ -46,6 +46,10 @@ FOOTPRINTS = {"caravanserai": (35, 35), "colossus": (16, 20),
               "colossushead": (28, 18), "tent": (11, 7)}
 #: The ground's height range (px) allowed under a building or a statue
 MAX_SLOPE = 60
+#: The torches flanking a caravanserai's gate (its passage between x -6 and 6 on its
+#: front, island.ts CARAVANSERAI_WALLS): out from its front wall, aside from the gate's
+#: middle (model units), their scale %
+GATE_TORCH = (3, 10, 130)
 
 
 def smoothstep(e0, e1, x):
@@ -203,8 +207,27 @@ def place_desert_sites(fin, names, taken, prop_types, cell, sites, footprint, sc
             for k in range(12):
                 a = start + 2 * math.pi * k / 12
                 cx, cy = x + math.cos(a) * d, y + math.sin(a) * d
-                if put("caravanserai", cx, cy, facing(x - cx, y - cy), scale, True):
+                rot = facing(x - cx, y - cy)
+                if put("caravanserai", cx, cy, rot, scale, True):
+                    gate_torches(cx, cy, rot, scale)
                     return
+
+    def gate_torches(cx, cy, rot, scale):
+        """Two torches (lit at night) flanking the caravanserai's gate, on the ground
+        just outside its wall (no random numbers: the rest stays as it was)"""
+        r = math.radians(rot)
+        # (the model's front, +y, on the map: (-sin, -cos); its +x: (cos, -sin))
+        fwd = np.array([-math.sin(r), -math.cos(r)])
+        right = np.array([math.cos(r), -math.sin(r)])
+        k = scale_k * scale / 100
+        for s in (-1, 1):
+            tx, ty = np.array([cx, cy]) + fwd * (FOOTPRINTS["caravanserai"][1] +
+                                                 GATE_TORCH[0]) * k + \
+                right * s * GATE_TORCH[1] * k
+            i, j = int(round(tx / cell)), int(round(ty / cell))
+            if 0 <= i < W and 0 <= j < H and not hard[j, i]:
+                out.append([prop_types.index("torch"), int(tx), int(ty), GATE_TORCH[2],
+                            int(rot) % 360])
 
     def camp(x, y):
         """Tents around a fire, its ring of stones, a few bushes"""

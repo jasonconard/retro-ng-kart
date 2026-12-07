@@ -97,6 +97,10 @@ PIECES = [(WALLS, 0, 0, 0, 1.0), (KEEP, -17, -17, 0, 1.0),
           (BLOCKS, 17, -22, 35, 0.9), (BLOCKS, 24, 14, 160, 0.8),
           (BLOCKS, -22, 52, 80, 0.85), (BLOCKS, 28, 54, 250, 0.75),
           (BLOCKS, -52, -10, 120, 0.8)]
+#: The torches (lit at night) flanking the breach outside the curtain wall (model units
+#: in the castle's frame: x aside, y out; the breach between x -8 and 8 at y 40), their
+#: scale (%)
+BREACH_TORCHES = ([-12, 12], 45, 130)
 #: The trail: from the breach's outside (model y) to the breach itself (model y): it
 #: stops there, its round end (TRAIL_HALF) short of the courtyard's paving (half 38),
 #: never showing between the flagstones
@@ -261,6 +265,12 @@ def place_country_landmarks(fin, names, props, prop_types, cell, sites, trails,
             jit = int(rng.integers(-12, 13)) if variant == BLOCKS else 0
             new.append([t_castle, int(round(px)), int(round(py)), scale,
                         (rot + turn + jit) % 360, variant])
+        # (the torches at the breach: no random numbers, the rest stays as it was)
+        t_torch = prop_types.index("torch")
+        for mx in BREACH_TORCHES[0]:
+            px, py = to_map(x, y, rot, k, mx, BREACH_TORCHES[1])
+            new.append([t_torch, int(round(px)), int(round(py)), BREACH_TORCHES[2],
+                        rot % 360])
         clear.append((x, y, (CASTLE_REACH + 12) * k))
         for _, mx, my, _, share in PIECES[2:]:
             px, py = to_map(x, y, rot, k, mx, my)

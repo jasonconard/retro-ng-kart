@@ -128,14 +128,16 @@ export function setHubBiomeCount(count: number) {
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
-/** The glow map's boxes at most (island.json `glow.boxes`) */
-export const HUB_GLOW_BOXES = 5;
+/** The glow map's boxes at most (island.json `glow.boxes`; each one a test per
+ * fragment: 8 at most) */
+export const HUB_GLOW_BOXES = 8;
 /** A box nowhere (no light) */
 const NO_GLOW_BOX = new Vector4(-1e7, -1e7, 1, 1);
 
 /**
  * The light the glowing mushrooms, the crystals, the swamp's glowing reeds, Forêt
- * Potage's fire and Toit Néon's neon cast around them
+ * Potage's fire, Circuit Tina's floodlights, Toit Néon's neon, Valhalla's braziers and
+ * Visite Urbaine's strings of lights cast around them
  * (tools/hub/island1_map.py glow_atlas: their colors splashed on a map, a pixel per
  * cell, the zones stacked in one image): added to every facet's light, soft by day,
  * strong at night (the forest seen by its own light)
@@ -158,7 +160,8 @@ export const HUB_GLOW = {
 /**
  * The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)`. The image
  * holds the boxes' lights stacked (the glowing mushrooms', the crystal waste's, the
- * swamp's, Forêt Potage's fire, Toit Néon's tower's neon)
+ * swamp's, Forêt Potage's fire, Circuit Tina's floodlights, Toit Néon's tower's neon,
+ * Valhalla's braziers, Visite Urbaine's squares)
  */
 export const HUB_GLOW_GLSL = /* glsl */ `
 uniform sampler2D uGlowMap;

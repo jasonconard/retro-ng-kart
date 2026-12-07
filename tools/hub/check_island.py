@@ -46,7 +46,7 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: The glow map's boxes the hub's shaders read (hub-light.ts HUB_GLOW_BOXES)
-GLOW_BOXES = 5
+GLOW_BOXES = 8
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
 
