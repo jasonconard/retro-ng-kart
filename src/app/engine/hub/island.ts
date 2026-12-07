@@ -106,6 +106,10 @@ export interface IslandInfo {
   propTypes: string[];
   minimap: string;
   minimapScale: number;
+  /** The big map's sharper image (the island's map, M), its map px per pixel: absent,
+   * the minimap's */
+  mapImage?: string;
+  mapImageScale?: number;
   /** The water's distance to the shore (hub-water.ts): its image, a pixel every this
    * many points, values per cell (128 = the shore, more in the water) */
   shore?: string;

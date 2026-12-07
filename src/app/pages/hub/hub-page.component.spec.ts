@@ -3,6 +3,7 @@ import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
 import { HubPageComponent } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
+import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
 import { MenuStateService } from "../../menu/menu-state.service";
@@ -44,7 +45,18 @@ const SILENT = {
   playSound: () => undefined,
   stopSound: () => undefined,
   synth: () => undefined,
+  suspend: () => Promise.resolve(),
+  resume: () => Promise.resolve(true),
 };
+
+/** The app sent behind (as a phone or another tab does), or shown again */
+function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, "visibilityState", {
+    value: state,
+    configurable: true,
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
 
 /** The hub without three.js: what the page reads and calls */
 class FakeHub {
@@ -123,6 +135,74 @@ describe("HubPageComponent: the pause menu", () => {
     escape();
     await fixture.whenStable();
     expect(menu()).toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("opens when the app goes to the background, stays open when back", async () => {
+    setVisibility("hidden");
+    await fixture.whenStable();
+    expect(menu()).not.toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    setVisibility("visible");
+    await fixture.whenStable();
+    expect(menu()).not.toBeNull();
+    expect(fixture.componentInstance.pauseOpen()).toBe(true);
+  });
+
+  it("leaves the notebook open over the pause when hidden", async () => {
+    const page = fixture.componentInstance;
+    page.openPause();
+    page.openCarnet();
+    await fixture.whenStable();
+    hub.setPaused.mockClear();
+    setVisibility("hidden");
+    setVisibility("visible");
+    await fixture.whenStable();
+    expect(page.carnetOpen()).toBe(true);
+    expect(page.pauseOpen()).toBe(true);
+    expect(hub.setPaused).not.toHaveBeenCalled();
+  });
+
+  it("keeps the map open when hidden, the engine silenced", async () => {
+    const page = fixture.componentInstance;
+    page.toggleMap(true);
+    setVisibility("hidden");
+    setVisibility("visible");
+    expect(page.mapOpen()).toBe(true);
+    expect(page.pauseOpen()).toBe(false);
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+  });
+
+  it("shows a notebook's place on the map, zoomed in; Escape back to the notebook", async () => {
+    const page = fixture.componentInstance;
+    escape();
+    page.openCarnet();
+    await fixture.whenStable();
+    page.showOnMap({ x: 5000, y: 4000, name: "Phare" });
+    await fixture.whenStable();
+    expect(TestBed.inject(HubMapService).focus()).toEqual({
+      x: 5000,
+      y: 4000,
+      zoom: FOCUS_ZOOM,
+      label: "Phare",
+    });
+    expect(element.querySelector("app-hub-map")).not.toBeNull();
+    expect(element.querySelector("app-hub-carnet")).toBeNull();
+    escape();
+    await fixture.whenStable();
+    expect(page.mapOpen()).toBe(false);
+    expect(page.carnetOpen()).toBe(true);
+    expect(page.pauseOpen()).toBe(true);
+  });
+
+  it("pauses the game under the map opened from anywhere (openMapAt)", async () => {
+    TestBed.inject(HubMapService).openMapAt(100, 200);
+    await fixture.whenStable();
+    expect(element.querySelector("app-hub-map")).not.toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    escape();
+    await fixture.whenStable();
+    expect(element.querySelector("app-hub-map")).toBeNull();
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
   });
 

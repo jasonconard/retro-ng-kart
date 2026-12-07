@@ -1,0 +1,668 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from "@angular/core";
+import { HubService } from "../../../engine/hub/hub.service";
+import { loadLandmarks } from "../../../engine/hub/hub-landmarks";
+import { GamepadService } from "../../../engine/services/gamepad.service";
+import { ControlsService } from "../../../engine/services/controls.service";
+import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
+import { HubMapService } from "./hub-map.service";
+import {
+  MapView,
+  centreOn,
+  panBy,
+  toMap,
+  toScreen,
+  viewScale,
+  zoomAt,
+} from "./map-view";
+import {
+  LandmarkRow,
+  MapPoi,
+  POI_KINDS,
+  PoiKind,
+  formatCoord,
+  islandPois,
+  loadHiddenKinds,
+  saveHiddenKinds,
+} from "./map-poi";
+
+/** The kinds' icons (24×24, stroked) */
+const ICONS: Record<PoiKind, string> = {
+  circuit: "M6 21V4M6 4h11l-2.5 4L17 12H6",
+  arena: "M4 4l11 11M20 4L9 15M6 16l-2 4M18 16l2 4M5 13l6 6M19 13l-6 6",
+  place: "M3 21h18M5 21v-9M10 21v-9M14 21v-9M19 21v-9M2 10l10-6 10 6z",
+  town: "M3 11l9-7 9 7M5 10v11h14V10M10 21v-6h4v6",
+  port: "M12 8v13M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5 13a7 7 0 0 0 14 0M8 11h8",
+  bridge: "M2 17h20M4 17v-4a8 8 0 0 1 16 0v4M8 17v-6M16 17v-6M12 17V9",
+};
+
+/** From this zoom on every point's name shows (else on hover, or aimed at) */
+const NAMES_ZOOM = 3;
+/** A tap this close to a point (CSS px) aims at it */
+const POI_REACH = 22;
+/** A press moved this far (CSS px) is a drag, not a tap */
+const DRAG_START = 6;
+/** The buttons' zoom step, the keys' pan step (share of the frame) */
+const ZOOM_STEP = 1.6;
+const PAN_STEP = 0.15;
+/** The pad: its stick's pan (frames per second at full tilt), its triggers' zoom (×/s) */
+const PAD_PAN = 0.9;
+const PAD_ZOOM = 1.8;
+/** The arrows' pan (the map moves the other way: the view goes the arrow's way) */
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [1, 0],
+  ArrowRight: [-1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+};
+
+/** The point aimed at, before the teleport */
+export interface MapTarget {
+  x: number;
+  y: number;
+  poi?: MapPoi;
+}
+
+/** Where the aimed point stands: checked, drivable, in the water (or off the island) */
+export type TargetState = "checking" | "land" | "water";
+
+/**
+ * The whole island's map (M, a tap on the minimap, Select; HubMapService.openMapAt):
+ * zoomed (wheel, pinch, + / −, the pad's triggers or shoulders) about the pointer,
+ * dragged (mouse, finger, the pad's stick), its points of interest (map-poi.ts) by
+ * kind, each kind hidden or shown by the legend (remembered), the kart. A tap aims at
+ * a point (its coordinates, its name if a point of interest): the kart goes there only
+ * with the panel's button (A, Enter); in the water, the nearest ground is offered. The
+ * kart's coordinates always shown, the pointer's (or the aimed point's) live.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-hub-map",
+  templateUrl: "./hub-map.component.html",
+  styleUrl: "./hub-map.component.scss",
+  imports: [PadButtonComponent],
+  host: {
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-label": "Carte de l'île",
+    "[class.pad]": "padActive()",
+    "[class.touch]": "touch",
+  },
+})
+export class HubMapComponent {
+  readonly hub = inject(HubService);
+  private readonly maps = inject(HubMapService);
+  private readonly pad = inject(GamepadService);
+  readonly touch = inject(ControlsService).isTouchDevice;
+  readonly padActive = this.pad.active;
+  /** Where Escape takes back to ("au carnet"), else it closes */
+  readonly backTo = input<string | null>(null);
+  /** The map is to close: `true` the kart taken somewhere */
+  readonly closed = output<boolean>();
+
+  private readonly frame = viewChild.required<ElementRef<HTMLElement>>("frame");
+  private readonly canvas =
+    viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
+
+  readonly kinds = POI_KINDS;
+  readonly icons = ICONS;
+  readonly coord = formatCoord;
+
+  /** The island (map px) */
+  readonly size = computed(() => {
+    const info = this.hub.islandInfo();
+    return info
+      ? {
+          width: (info.cols - 1) * info.cell,
+          height: (info.rows - 1) * info.cell,
+        }
+      : { width: 1, height: 1 };
+  });
+  readonly view = signal<MapView>({
+    cx: 0,
+    cy: 0,
+    zoom: 1,
+    width: 0,
+    height: 0,
+  });
+  private readonly landmarks = signal<LandmarkRow[]>([]);
+  readonly pois = computed(() => {
+    const info = this.hub.islandInfo();
+    return info ? islandPois(info, this.landmarks()) : [];
+  });
+  readonly hidden = signal(loadHiddenKinds());
+  readonly counts = computed(() => {
+    const counts: Partial<Record<PoiKind, number>> = {};
+    for (const poi of this.pois()) {
+      counts[poi.kind] = (counts[poi.kind] ?? 0) + 1;
+    }
+    return counts;
+  });
+  readonly legendOpen = signal(true);
+  /** The point under the mouse (map px), null without one */
+  readonly cursor = signal<[number, number] | null>(null);
+  readonly target = signal<MapTarget | null>(null);
+  readonly targetState = signal<TargetState>("checking");
+  /** The ground nearest an aimed point in the water */
+  readonly nearest = signal<{ x: number; y: number } | null>(null);
+  readonly busy = signal(false);
+  readonly kartAt = signal(this.hub.position());
+  readonly focus = this.maps.focus;
+
+  /** The points shown, where on screen, named or not */
+  readonly shown = computed(() => {
+    const view = this.view();
+    const size = this.size();
+    const hidden = this.hidden();
+    const cursor = this.cursor();
+    const aimed = this.target()?.poi?.id;
+    const named = view.zoom >= NAMES_ZOOM;
+    const hover = cursor
+      ? this.poiNear(...toScreen(view, size, ...cursor))
+      : null;
+    const out: { poi: MapPoi; sx: number; sy: number; named: boolean }[] = [];
+    for (const poi of this.pois()) {
+      if (hidden.has(poi.kind)) {
+        continue;
+      }
+      const [sx, sy] = toScreen(view, size, poi.x, poi.y);
+      if (
+        sx < -40 ||
+        sy < -40 ||
+        sx > view.width + 40 ||
+        sy > view.height + 40
+      ) {
+        continue;
+      }
+      out.push({
+        poi,
+        sx,
+        sy,
+        named: named || poi.id === aimed || poi.id === hover?.id,
+      });
+    }
+    return out;
+  });
+  /** A map point on screen (CSS px) */
+  readonly at = (x: number, y: number) =>
+    toScreen(this.view(), this.size(), x, y);
+  readonly kartScreen = computed(() => {
+    const kart = this.kartAt();
+    if (!kart) {
+      return null;
+    }
+    const [sx, sy] = this.at(kart.x, kart.y);
+    // (rotation 0: south, 90: east; the arrow drawn pointing north)
+    return { sx, sy, angle: 180 - kart.rotation };
+  });
+  /** The live coordinates: the mouse's, else the aimed point's, else the centre's */
+  readonly readout = computed(() => {
+    const cursor = this.cursor();
+    if (cursor) {
+      return { label: "Curseur", x: cursor[0], y: cursor[1] };
+    }
+    const target = this.target();
+    if (target) {
+      return { label: "Cible", x: target.x, y: target.y };
+    }
+    const view = this.view();
+    return { label: "Centre", x: view.cx, y: view.cy };
+  });
+  readonly zoomLabel = computed(() => {
+    const zoom = this.view().zoom;
+    return `×${zoom < 10 ? Math.round(zoom * 10) / 10 : Math.round(zoom)}`;
+  });
+
+  private image: HTMLImageElement | null = null;
+  private readonly imageReady = signal(false);
+  private drawFrame = 0;
+  private loopFrame = 0;
+  private lastTick = 0;
+  /** The pad's stick out (its arrows then ignored: the loop pans already) */
+  private stickOut = false;
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private dragged = false;
+  private pressAt: { x: number; y: number } | null = null;
+  private aimToken = 0;
+  private sized = false;
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    if (typeof matchMedia === "function") {
+      this.legendOpen.set(!matchMedia("(max-height: 500px)").matches);
+    }
+    const info = this.hub.islandInfo();
+    if (info) {
+      void loadLandmarks(this.hub.islandAsset("")).then((rows) =>
+        this.landmarks.set(rows.map((l) => [l.type, l.x, l.y]))
+      );
+    }
+    // The map redrawn when its view or its image change
+    effect(() => {
+      this.view();
+      this.imageReady();
+      untracked(() => this.requestDraw());
+    });
+    // Asked to show a point while open (openMapAt again)
+    effect(() => {
+      const focus = this.focus();
+      if (focus && untracked(() => this.sized)) {
+        untracked(() =>
+          this.view.update((v) =>
+            centreOn(v, this.size(), focus.x, focus.y, focus.zoom)
+          )
+        );
+      }
+    });
+    afterNextRender(() => {
+      const frame = this.frame().nativeElement;
+      frame.focus({ preventScroll: true });
+      const measure = () =>
+        this.setFrameSize(frame.clientWidth, frame.clientHeight);
+      measure();
+      if (typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(measure);
+        observer.observe(frame);
+        destroy.onDestroy(() => observer.disconnect());
+      }
+      this.lastTick = performance.now();
+      this.loopFrame = requestAnimationFrame(this.loop);
+    });
+    destroy.onDestroy(() => {
+      cancelAnimationFrame(this.loopFrame);
+      cancelAnimationFrame(this.drawFrame);
+    });
+  }
+
+  /** The frame's size (CSS px): the first one places the view (the island, or the focus) */
+  setFrameSize(width: number, height: number) {
+    const w = width > 0 ? width : 800;
+    const h = height > 0 ? height : 560;
+    const size = this.size();
+    if (this.sized) {
+      this.view.update((v) =>
+        centreOn({ ...v, width: w, height: h }, size, v.cx, v.cy)
+      );
+    } else {
+      this.sized = true;
+      const focus = this.focus();
+      const start = {
+        cx: size.width / 2,
+        cy: size.height / 2,
+        zoom: 1,
+        width: w,
+        height: h,
+      };
+      this.view.set(
+        focus ? centreOn(start, size, focus.x, focus.y, focus.zoom) : start
+      );
+    }
+    const canvas = this.canvas().nativeElement;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+    this.requestDraw();
+  }
+
+  // ---- The view ----
+
+  zoomBy(factor: number, sx?: number, sy?: number) {
+    this.view.update((v) => zoomAt(v, this.size(), v.zoom * factor, sx, sy));
+  }
+
+  pan(dx: number, dy: number) {
+    this.view.update((v) => panBy(v, this.size(), dx, dy));
+  }
+
+  /** Back on the kart (at least a little zoomed in) */
+  recentre() {
+    const kart = this.hub.position();
+    if (kart) {
+      this.view.update((v) =>
+        centreOn(v, this.size(), kart.x, kart.y, Math.max(v.zoom, 3))
+      );
+    }
+  }
+
+  toggleKind(kind: PoiKind) {
+    const hidden = new Set(this.hidden());
+    if (!hidden.delete(kind)) {
+      hidden.add(kind);
+    }
+    this.hidden.set(hidden);
+    saveHiddenKinds(hidden);
+  }
+
+  // ---- Aiming, the teleport ----
+
+  /** A point aimed at (map px): its ground checked, the panel shown */
+  async aim(x: number, y: number, poi?: MapPoi) {
+    const token = ++this.aimToken;
+    this.target.set({ x: Math.round(x), y: Math.round(y), poi });
+    this.targetState.set("checking");
+    this.nearest.set(null);
+    const spot = await this.hub.landAt(x, y);
+    if (token !== this.aimToken) {
+      return;
+    }
+    if (spot) {
+      this.targetState.set("land");
+    } else {
+      await this.offerNearest(x, y, token);
+    }
+  }
+
+  private async offerNearest(x: number, y: number, token: number) {
+    this.targetState.set("water");
+    const near = await this.hub.nearestLand(x, y);
+    if (token === this.aimToken) {
+      this.nearest.set(
+        near ? { x: Math.round(near.x), y: Math.round(near.y) } : null
+      );
+    }
+  }
+
+  cancelAim() {
+    this.aimToken++;
+    this.target.set(null);
+    this.nearest.set(null);
+  }
+
+  /** The panel's button: the kart taken to the aimed point (or the nearest ground) */
+  async go() {
+    const target = this.target();
+    if (!target || this.busy() || this.targetState() === "checking") {
+      return;
+    }
+    const to = this.targetState() === "water" ? this.nearest() : target;
+    if (!to) {
+      return;
+    }
+    this.busy.set(true);
+    const spot = await this.hub.teleport(to.x, to.y);
+    this.busy.set(false);
+    if (spot) {
+      this.closed.emit(true);
+    } else if (to === target) {
+      await this.offerNearest(target.x, target.y, this.aimToken);
+    }
+  }
+
+  close() {
+    this.closed.emit(false);
+  }
+
+  // ---- Pointer, wheel ----
+
+  private local(event: { clientX: number; clientY: number }): [number, number] {
+    const rect = this.frame().nativeElement.getBoundingClientRect();
+    return [event.clientX - rect.left, event.clientY - rect.top];
+  }
+
+  /** The shown point nearest a point of the frame (CSS px), within reach */
+  private poiNear(sx: number, sy: number): MapPoi | null {
+    let best: MapPoi | null = null;
+    let reach = POI_REACH;
+    const view = this.view();
+    const size = this.size();
+    const hidden = this.hidden();
+    for (const poi of this.pois()) {
+      if (hidden.has(poi.kind)) {
+        continue;
+      }
+      const [px, py] = toScreen(view, size, poi.x, poi.y);
+      const d = Math.hypot(px - sx, py - sy);
+      if (d < reach) {
+        reach = d;
+        best = poi;
+      }
+    }
+    return best;
+  }
+
+  /** (the overlays — buttons, legend, panel — are not the map) */
+  private static onControl(event: Event): boolean {
+    return !!(event.target as Element | null)?.closest?.(".ctl");
+  }
+
+  down(event: PointerEvent) {
+    if (HubMapComponent.onControl(event)) {
+      return;
+    }
+    const [x, y] = this.local(event);
+    this.pointers.set(event.pointerId, { x, y });
+    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+    if (this.pointers.size === 1) {
+      this.dragged = false;
+      this.pressAt = { x, y };
+    } else {
+      this.dragged = true;
+    }
+  }
+
+  move(event: PointerEvent) {
+    const [x, y] = this.local(event);
+    if (event.pointerType === "mouse") {
+      this.cursor.set(
+        HubMapComponent.onControl(event)
+          ? null
+          : toMap(this.view(), this.size(), x, y)
+      );
+    }
+    const previous = this.pointers.get(event.pointerId);
+    if (!previous) {
+      return;
+    }
+    if (this.pointers.size === 1) {
+      if (
+        !this.dragged &&
+        this.pressAt &&
+        Math.hypot(x - this.pressAt.x, y - this.pressAt.y) > DRAG_START
+      ) {
+        this.dragged = true;
+      }
+      if (this.dragged) {
+        this.pan(x - previous.x, y - previous.y);
+      }
+      this.pointers.set(event.pointerId, { x, y });
+      return;
+    }
+    // Two fingers: the pinch zooms about their middle, which pans as it moves
+    const other = [...this.pointers.entries()].find(
+      ([id]) => id !== event.pointerId
+    )?.[1];
+    this.pointers.set(event.pointerId, { x, y });
+    if (!other) {
+      return;
+    }
+    const before = Math.hypot(previous.x - other.x, previous.y - other.y);
+    const after = Math.hypot(x - other.x, y - other.y);
+    const mx = (x + other.x) / 2;
+    const my = (y + other.y) / 2;
+    if (before > 0) {
+      this.zoomBy(after / before, mx, my);
+    }
+    this.pan(mx - (previous.x + other.x) / 2, my - (previous.y + other.y) / 2);
+  }
+
+  up(event: PointerEvent) {
+    const had = this.pointers.delete(event.pointerId);
+    if (!had || this.pointers.size > 0) {
+      return;
+    }
+    if (event.type === "pointerup" && !this.dragged) {
+      const [x, y] = this.local(event);
+      const poi = this.poiNear(x, y);
+      if (poi) {
+        void this.aim(poi.x, poi.y, poi);
+      } else {
+        const [mx, my] = toMap(this.view(), this.size(), x, y);
+        void this.aim(mx, my);
+      }
+    }
+    this.pressAt = null;
+  }
+
+  leave(event: PointerEvent) {
+    if (event.pointerType === "mouse") {
+      this.cursor.set(null);
+    }
+  }
+
+  wheel(event: WheelEvent) {
+    event.preventDefault();
+    const [x, y] = this.local(event);
+    const unit = event.deltaMode === 1 ? 0.05 : 0.0015;
+    this.zoomBy(Math.exp(-event.deltaY * unit), x, y);
+  }
+
+  // ---- Keys (the page's, the pad's as keys) ----
+
+  onKey(event: KeyboardEvent) {
+    const key = event.key;
+    const onButton = !!(event.target as Element | null)?.closest?.(
+      "button, input, label"
+    );
+    let handled = true;
+    if (key === "Escape") {
+      if (this.target()) {
+        this.cancelAim();
+      } else {
+        this.close();
+      }
+    } else if (event.code === "KeyM" && !event.repeat) {
+      this.close();
+    } else if (key === "Enter") {
+      if (onButton) {
+        return;
+      }
+      if (this.target()) {
+        void this.go();
+      } else {
+        const view = this.view();
+        const poi = this.poiNear(view.width / 2, view.height / 2);
+        void this.aim(poi?.x ?? view.cx, poi?.y ?? view.cy, poi ?? undefined);
+      }
+    } else if (key.startsWith("Arrow")) {
+      if (!event.isTrusted && this.stickOut) {
+        event.preventDefault();
+        return;
+      }
+      const view = this.view();
+      const step = Math.min(view.width, view.height) * PAN_STEP;
+      const [dx, dy] = ARROWS[key] ?? [0, 0];
+      this.pan(dx * step, dy * step);
+    } else if (key === "+" || key === "=" || event.code === "NumpadAdd") {
+      this.zoomBy(ZOOM_STEP);
+    } else if (key === "-" || key === "_" || event.code === "NumpadSubtract") {
+      this.zoomBy(1 / ZOOM_STEP);
+    } else if (key === "Tab" && !event.isTrusted) {
+      // (the pad's shoulders: LB out, RB in)
+      this.zoomBy(event.shiftKey ? 1 / ZOOM_STEP : ZOOM_STEP);
+    } else if (event.code === "KeyC" || key === "0") {
+      this.recentre();
+    } else {
+      handled = false;
+    }
+    if (handled) {
+      event.preventDefault();
+    }
+  }
+
+  // ---- The loop: the pad's stick and triggers, the kart ----
+
+  private readonly loop = (now: number) => {
+    this.loopFrame = requestAnimationFrame(this.loop);
+    const dt = Math.min(0.1, Math.max(0, (now - this.lastTick) / 1000));
+    this.lastTick = now;
+    const kart = this.hub.position();
+    const was = this.kartAt();
+    if (
+      kart &&
+      (!was ||
+        was.x !== kart.x ||
+        was.y !== kart.y ||
+        was.rotation !== kart.rotation)
+    ) {
+      this.kartAt.set(kart);
+    }
+    const s = this.pad.snapshot();
+    if (!s) {
+      this.stickOut = false;
+      return;
+    }
+    const x = Math.abs(s.lx) > Math.abs(s.rx) ? s.lx : s.rx;
+    const y = Math.abs(s.ly) > Math.abs(s.ry) ? s.ly : s.ry;
+    this.stickOut = Math.max(Math.abs(s.lx), Math.abs(s.ly)) >= 0.45;
+    if (x || y) {
+      const view = this.view();
+      const speed = Math.min(view.width, view.height) * PAD_PAN * dt;
+      this.pan(-x * speed, -y * speed);
+    }
+    const zoom = s.rt - s.lt;
+    if (Math.abs(zoom) > 0.05) {
+      this.zoomBy(Math.exp(zoom * Math.log(PAD_ZOOM) * dt * 2));
+    }
+  };
+
+  // ---- Drawing the island's image ----
+
+  private requestDraw() {
+    if (!this.drawFrame) {
+      this.drawFrame = requestAnimationFrame(() => {
+        this.drawFrame = 0;
+        this.draw();
+      });
+    }
+  }
+
+  private draw() {
+    const info = this.hub.islandInfo();
+    const canvas = this.canvas().nativeElement;
+    const ctx = canvas.getContext?.("2d");
+    if (!info || !ctx) {
+      return;
+    }
+    if (!this.image) {
+      this.image = new Image();
+      this.image.onload = () => this.imageReady.set(true);
+      this.image.src = this.hub.islandAsset(info.mapImage ?? info.minimap);
+    }
+    const view = this.view();
+    const ratio = canvas.width / Math.max(1, view.width);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#3070b0";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const image = this.image;
+    if (!image.complete || !image.naturalWidth) {
+      return;
+    }
+    const perPixel = info.mapImage
+      ? (info.mapImageScale ?? info.minimapScale)
+      : info.minimapScale;
+    const scale = viewScale(view, this.size()) * ratio;
+    // (sharp pixels once a pixel of the image is bigger than ~1.5 of the screen's)
+    ctx.imageSmoothingEnabled = scale * perPixel < 1.5;
+    const [x0, y0] = toScreen(view, this.size(), 0, 0);
+    ctx.drawImage(
+      image,
+      x0 * ratio,
+      y0 * ratio,
+      image.naturalWidth * perPixel * scale,
+      image.naturalHeight * perPixel * scale
+    );
+  }
+}

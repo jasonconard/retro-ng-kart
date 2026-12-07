@@ -3,6 +3,7 @@ import { RouterOutlet } from "@angular/router";
 import { SettingsService } from "./shared/services/settings.service";
 import { MenuMusicService } from "./shared/services/menu-music.service";
 import { MenuSfxService } from "./shared/services/menu-sfx.service";
+import { AppVisibilityService } from "./shared/services/app-visibility.service";
 import { UpdatePromptComponent } from "./shared/update-prompt/update-prompt.component";
 
 @Component({
@@ -20,5 +21,7 @@ export class AppComponent {
     inject(MenuMusicService);
     // The menus' sound effects (cursor, confirm, back)
     inject(MenuSfxService);
+    // The app in the background: the games paused, every sound stopped
+    inject(AppVisibilityService);
   }
 }

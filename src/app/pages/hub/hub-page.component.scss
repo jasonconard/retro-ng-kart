@@ -134,6 +134,26 @@
   }
 }
 
+.back {
+  position: relative;
+}
+
+// (new pages in the notebook)
+.fresh-dot {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #0a0a12;
+  border-radius: 50%;
+  background: #ffc83d;
+}
+
+.site.hidden {
+  display: none;
+}
+
 .pause-bars {
   display: inline-flex;
   gap: 3px;

@@ -23,4 +23,6 @@ export interface Sound {
   started?: boolean;
   /** Loop sound asked to play before its file was loaded: plays once loaded */
   wanted?: boolean;
+  /** Paused (a game's pause): kept where it was, not played until resumed */
+  held?: boolean;
 }

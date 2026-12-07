@@ -1,0 +1,747 @@
+/**
+ * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
+ * to find on island n°1. The places (40, docs/carnet/contenu.md with its grouping: the
+ * lighthouses one entry, the heads with the colossi...) and the wildlife (10 species
+ * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
+ */
+
+export type CarnetRegionId =
+  | "ville"
+  | "campagne"
+  | "sakura"
+  | "nord"
+  | "montagne"
+  | "volcan"
+  | "desert"
+  | "sud"
+  | "cote";
+
+export interface CarnetRegion {
+  id: CarnetRegionId;
+  name: string;
+  /** Short, for the chips of the phones */
+  short: string;
+}
+
+export const CARNET_REGIONS: readonly CarnetRegion[] = [
+  { id: "ville", name: "Retro City et le port", short: "Retro City" },
+  { id: "campagne", name: "La campagne", short: "Campagne" },
+  { id: "sakura", name: "Collines sakura", short: "Sakura" },
+  { id: "nord", name: "Forêts du nord", short: "Nord" },
+  { id: "montagne", name: "Les montagnes", short: "Montagnes" },
+  { id: "volcan", name: "Jungle et volcan", short: "Volcan" },
+  { id: "desert", name: "Le grand désert", short: "Désert" },
+  { id: "sud", name: "Marais et friches du sud", short: "Sud" },
+  { id: "cote", name: "Le littoral", short: "Littoral" },
+];
+
+/** The island's biomes' names (island.json), for the places' chips and the filter */
+export const CARNET_BIOMES: Record<string, string> = {
+  city: "Ville",
+  meadow: "Prairie",
+  forest: "Forêt",
+  sakura: "Collines sakura",
+  taiga: "Taïga",
+  rock: "Roche",
+  snow: "Neige",
+  jungle: "Jungle",
+  volcano: "Volcan",
+  desert: "Désert",
+  swamp: "Marais",
+  wasteland: "Friche",
+  mushroom: "Forêt de champignons",
+  redcanyon: "Canyon rouge",
+  crystalwaste: "Désert de cristaux",
+  saltflat: "Désert de sel",
+  forgevalley: "Vallée des forges",
+  beach: "Plage",
+};
+
+/** A place's point: where it is found (map px), its name when it has several */
+export interface CarnetPoint {
+  x: number;
+  y: number;
+  /** A stamp's name (the lighthouses: one each) */
+  name?: string;
+}
+
+export interface CarnetPlace {
+  id: string;
+  name: string;
+  region: CarnetRegionId;
+  /** Its biome (CARNET_BIOMES) */
+  biome: string;
+  description: string;
+  /** Its points: found near any of them (the first one is shown on the map) */
+  points: readonly CarnetPoint[];
+  /** Found within this distance of a point (map px, by the place's size) */
+  radius: number;
+  /** Its points are stamps to collect (all shown on its page) */
+  stamps?: boolean;
+}
+
+/** Small, medium, large places' radius (map px) */
+const S = 160;
+const M = 220;
+const L = 300;
+
+const p = (x: number, y: number, name?: string): CarnetPoint =>
+  name ? { x, y, name } : { x, y };
+
+export const CARNET_PLACES: readonly CarnetPlace[] = [
+  // ---- Retro City et le port ----
+  {
+    id: "retro-city",
+    name: "Retro City",
+    region: "ville",
+    biome: "city",
+    description:
+      "Des tours, des néons, des feux rouges que tout le monde grille. Et au sud, un parc avec un étang : le seul coin calme de la ville.",
+    points: [p(3727, 11_878), p(3600, 12_600)],
+    radius: L,
+  },
+  {
+    id: "toit-neon",
+    name: "Toit Néon",
+    region: "ville",
+    biome: "city",
+    description: "Une arène tout en haut d'une tour. Le vertige est offert.",
+    points: [p(4777, 10_400), p(4125, 10_350)],
+    radius: M,
+  },
+  {
+    id: "visite-urbaine",
+    name: "Visite Urbaine",
+    region: "ville",
+    biome: "city",
+    description:
+      "Le quartier des touristes : une place pavée, des vitrines, et des karts partout.",
+    points: [p(4652, 13_482), p(4425, 13_425)],
+    radius: M,
+  },
+  {
+    id: "neon-harbour",
+    name: "Neon Harbour",
+    region: "ville",
+    biome: "city",
+    description:
+      "Un port à conteneurs, vingt et une grues et des piles de caisses multicolores. Bonne chance pour se garer.",
+    points: [p(2649, 9142), p(1900, 8700)],
+    radius: L,
+  },
+  // ---- La campagne ----
+  {
+    id: "village",
+    name: "Village du hub",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Le point de départ de toutes les virées. Le puits au centre a entendu plus de dérapages que de vœux.",
+    points: [p(10_895, 11_469)],
+    radius: L,
+  },
+  {
+    id: "moulins",
+    name: "Les moulins à vent",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Neuf moulins qui tournent même quand il n'y a pas de vent. Personne n'a jamais su pourquoi.",
+    points: [p(8748, 12_186), p(7870, 11_467), p(13_694, 10_731)],
+    radius: M,
+  },
+  {
+    id: "fermes",
+    name: "Les fermes",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Granges rouges, potagers, enclos. Ralentis : les vaches ont la priorité.",
+    points: [p(8454, 11_516), p(12_782, 10_639)],
+    radius: M,
+  },
+  {
+    id: "moulin-eau",
+    name: "Moulins à eau du Grand fleuve",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Trois roues qui tournent au fil du Grand fleuve. Un tour toutes les huit secondes, pas une de plus.",
+    points: [p(10_032, 11_824), p(11_136, 9888), p(12_128, 7392)],
+    radius: S,
+  },
+  {
+    id: "tina",
+    name: "Circuit Tina",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Des tribunes en plein champ et un public qui crie ton nom. Enfin, presque.",
+    points: [p(6863, 11_999)],
+    radius: M,
+  },
+  {
+    id: "tours-guet",
+    name: "Les tours de guet",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Deux vieilles tours de pierre, l'une dans les prés, l'autre au milieu des bois. La nuit, leur feu de signal s'allume pour personne.",
+    points: [p(7200, 14_144), p(8464, 8464)],
+    radius: S,
+  },
+  // ---- Collines sakura ----
+  {
+    id: "dojo",
+    name: "Dojo Sakura",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Une arène de bois sous les cerisiers. On s'incline avant de foncer.",
+    points: [p(5589, 6162), p(5498, 6450)],
+    radius: M,
+  },
+  {
+    id: "temple-sakura",
+    name: "Temple sakura",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Un petit sanctuaire en haut de ses marches, quatre lanternes et des pétales partout. Les marches se montent en kart, si tu as le courage.",
+    points: [p(6304, 8304)],
+    radius: S,
+  },
+  {
+    id: "dedale-ninja",
+    name: "Château du Dédale Ninja",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Un château plein de pièges : flammes, shurikens, trappes. Le donjon regarde tout ça d'un air amusé.",
+    points: [p(6442, 4457), p(6351, 5111)],
+    radius: L,
+  },
+  {
+    id: "village-ninja",
+    name: "Village ninja caché",
+    region: "sakura",
+    biome: "sakura",
+    description: "Tellement caché qu'il a cinq tours de guet.",
+    points: [p(5447, 3191)],
+    radius: M,
+  },
+  // ---- Forêts du nord ----
+  {
+    id: "foret-potage",
+    name: "Forêt Potage",
+    region: "nord",
+    biome: "forest",
+    description:
+      "Une forêt qui sent la soupe. Il y a une cuisine en plein bois et personne pour la garder.",
+    points: [p(9799, 7102), p(9751, 7711)],
+    radius: M,
+  },
+  {
+    id: "champignons",
+    name: "Forêt des champignons",
+    region: "nord",
+    biome: "mushroom",
+    description:
+      "Des champignons géants qui brillent de toutes les couleurs. Encore plus beau la nuit.",
+    points: [p(14_681, 7342)],
+    radius: L,
+  },
+  {
+    id: "chateau-ruine",
+    name: "Château en ruine",
+    region: "nord",
+    biome: "forest",
+    description:
+      "Quatre tours, une brèche et une cour pavée. Le roi est parti sans laisser d'adresse.",
+    points: [p(11_840, 5984)],
+    radius: M,
+  },
+  {
+    id: "valhalla",
+    name: "Valhalla",
+    region: "nord",
+    biome: "taiga",
+    description:
+      "La grande halle des pilotes tombés au combat. Ils ont gardé leurs casques.",
+    points: [p(11_078, 4400), p(11_826, 3032), p(11_416, 3752)],
+    radius: L,
+  },
+  // ---- Les montagnes ----
+  {
+    id: "frost-peak",
+    name: "Frost Peak",
+    region: "montagne",
+    biome: "snow",
+    description:
+      "La station du col : chalets, guirlandes et bonshommes de neige. Les boules de neige, elles, roulent vers toi.",
+    points: [p(16_332, 5535), p(16_418, 4225)],
+    radius: L,
+  },
+  {
+    id: "patinoire",
+    name: "Patinoire Glacier",
+    region: "montagne",
+    biome: "snow",
+    description:
+      "Une arène sur un lac gelé, au pied des cascades. On y arrive par le tunnel du col : klaxonne, l'écho est génial.",
+    points: [
+      p(19_026, 6325),
+      p(19_789, 6107),
+      p(18_091, 5714),
+      p(18_905, 5775),
+    ],
+    radius: M,
+  },
+  {
+    id: "telepherique",
+    name: "Téléphérique",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Deux cabines qui montent et descendent toute la journée. Le kart, lui, prend la route.",
+    points: [p(18_392, 9208), p(18_149, 7984)],
+    radius: M,
+  },
+  {
+    id: "hameaux",
+    name: "Hameaux de montagne",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Quelques chalets autour d'un puits, du bois empilé, et une vue imprenable.",
+    points: [p(19_848, 4888), p(17_688, 5416), p(8696, 3576)],
+    radius: M,
+  },
+  // ---- Jungle et volcan ----
+  {
+    id: "jungle-volcanique",
+    name: "Temple de la jungle",
+    region: "volcan",
+    biome: "jungle",
+    description:
+      "Un temple au fond de la jungle, des tikis qui te regardent passer et le volcan qui gronde derrière.",
+    points: [p(24_169, 9124), p(24_250, 8782)],
+    radius: L,
+  },
+  {
+    id: "lava-works",
+    name: "Lava Works et la vallée des forges",
+    region: "volcan",
+    biome: "forgevalley",
+    description:
+      "Des forges, des creusets et des wagonnets. Il fait chaud, très chaud. Sur le chemin, une arche de pierre noire : passe dessous, c'est la tradition.",
+    points: [p(26_112, 8480), p(25_081, 8764), p(25_600, 7600)],
+    radius: L,
+  },
+  // ---- Le grand désert ----
+  {
+    id: "colosses",
+    name: "Les colosses du désert",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Des géants de pierre assis face à la route, et des têtes ensablées dont le reste est en dessous. Mieux vaut ne pas creuser.",
+    points: [
+      p(14_680, 15_720),
+      p(16_488, 17_944),
+      p(24_152, 17_272),
+      p(16_904, 15_656),
+      p(26_056, 15_384),
+    ],
+    radius: M,
+  },
+  {
+    id: "oasis",
+    name: "Oasis et caravansérails",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Un bassin, des palmiers, et une cour où l'on entre en kart. Le seul endroit frais à des kilomètres.",
+    points: [
+      p(16_696, 12_616),
+      p(16_318, 12_790),
+      p(21_528, 16_168),
+      p(23_512, 15_112),
+    ],
+    radius: M,
+  },
+  {
+    id: "ruines",
+    name: "Ruines du désert",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Des colonnes debout, d'autres couchées, et des obélisques qui pointent vers le ciel.",
+    points: [p(14_952, 13_688), p(21_128, 12_392), p(18_440, 19_080)],
+    radius: M,
+  },
+  {
+    id: "vaisseau-alien",
+    name: "Vaisseau alien écrasé",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Une soucoupe plantée dans son cratère, un aileron cassé. Le pad de téléportation, lui, marche encore.",
+    points: [p(19_210, 14_540), p(19_178, 15_476)],
+    radius: L,
+  },
+  {
+    id: "crater",
+    name: "Cratère",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Une arène creusée dans le sol. Ce qui l'a creusée n'est jamais reparti.",
+    points: [p(15_575, 14_751)],
+    radius: M,
+  },
+  {
+    id: "canyon-rouge",
+    name: "Canyon rouge",
+    region: "desert",
+    biome: "redcanyon",
+    description:
+      "Des terrasses rouges, des cheminées de fée et huit arches de pierre.",
+    points: [p(21_000, 13_300), p(22_800, 13_600), p(24_200, 14_200)],
+    radius: L,
+  },
+  {
+    id: "illusions",
+    name: "Route des illusions",
+    region: "desert",
+    biome: "saltflat",
+    description:
+      "Des escaliers qui ne mènent nulle part et des rochers qui flottent. Ne cherche pas, profite.",
+    points: [p(19_296, 17_999)],
+    radius: M,
+  },
+  {
+    id: "cristaux",
+    name: "Désert de cristaux",
+    region: "desert",
+    biome: "crystalwaste",
+    description:
+      "Un plateau sombre hérissé de cristaux qui brillent. Les troncs pétrifiés font de bons repères.",
+    points: [p(26_000, 14_700), p(25_200, 13_800), p(26_900, 15_600)],
+    radius: L,
+  },
+  {
+    id: "station-orbitale",
+    name: "Station orbitale",
+    region: "desert",
+    biome: "desert",
+    description: "Un centre spatial, ses paraboles et sa fusée prête à partir.",
+    points: [p(25_231, 16_589), p(25_661, 16_679)],
+    radius: M,
+  },
+  // ---- Marais et friches du sud ----
+  {
+    id: "usine-robots",
+    name: "Usine de robots",
+    region: "sud",
+    biome: "wasteland",
+    description:
+      "Une usine qui ne dort jamais. Les robots y fabriquent… d'autres robots.",
+    points: [p(6021, 16_589), p(6063, 16_729)],
+    radius: M,
+  },
+  {
+    id: "gala",
+    name: "Palais de la Soirée de Gala",
+    region: "sud",
+    biome: "meadow",
+    description:
+      "Un palais et son jardin à la française. Tenue de soirée exigée, casque toléré.",
+    points: [p(8888, 15_360), p(8962, 15_245)],
+    radius: M,
+  },
+  {
+    id: "labo-toxique",
+    name: "Labo Toxique",
+    region: "sud",
+    biome: "swamp",
+    description: "Ça brille, ça bouillonne, ça sent bizarre. Ne touche à rien.",
+    points: [p(11_756, 17_818), p(11_725, 17_953)],
+    radius: M,
+  },
+  {
+    id: "marais",
+    name: "Le marais lumineux",
+    region: "sud",
+    biome: "swamp",
+    description:
+      "Des palétuviers, des pontons en bois et des roseaux qui s'allument tout seuls. La nuit, des petites lueurs dansent au-dessus de l'eau.",
+    points: [p(10_856, 17_229), p(9133, 15_691)],
+    radius: L,
+  },
+  // ---- Le littoral ----
+  {
+    id: "phares",
+    name: "Les phares",
+    region: "cote",
+    biome: "beach",
+    description:
+      "Cinq phares rayés rouge et blanc veillent sur l'île, leur faisceau tourne toute la nuit. Un tampon par phare : trouve-les tous.",
+    points: [
+      p(27_976, 14_504, "Cap Est"),
+      p(24_344, 2200, "Cap Nord"),
+      p(4200, 2440, "Pointe Ouest"),
+      p(13_608, 19_592, "Côte sud"),
+      p(2529, 9682, "La jetée"),
+    ],
+    radius: S,
+    stamps: true,
+  },
+  {
+    id: "villages-pecheurs",
+    name: "Villages de pêcheurs",
+    region: "cote",
+    biome: "beach",
+    description:
+      "Des cabanes au ras de l'eau et deux pontons. Ça sent le poisson, c'est normal.",
+    points: [
+      p(1883, 7009),
+      p(10_654, 1780),
+      p(27_107, 7009),
+      p(20_535, 19_032),
+    ],
+    radius: M,
+  },
+  {
+    id: "epaves",
+    name: "Les épaves",
+    region: "cote",
+    biome: "beach",
+    description:
+      "Trois bateaux échoués dans les hauts-fonds. Personne ne sait d'où ils viennent.",
+    points: [p(26_232, 17_752), p(4840, 18_408), p(2504, 16_072)],
+    radius: S,
+  },
+];
+
+// ---- The wildlife ----
+
+/** The wildlife's filter groups (the Faune tab's left column) */
+export type CarnetFaunaGroup = "campagne" | "cote" | "bois" | "prairie";
+
+export const CARNET_FAUNA_GROUPS: readonly {
+  id: CarnetFaunaGroup;
+  name: string;
+}[] = [
+  { id: "campagne", name: "La campagne" },
+  { id: "cote", name: "Côte et lacs" },
+  { id: "bois", name: "Forêts et marais" },
+  { id: "prairie", name: "Prairie et sakura" },
+];
+
+/** A species' picto (carnet-picto.component.ts) */
+export type CarnetPicto =
+  | "cow"
+  | "sheep"
+  | "pig"
+  | "gull"
+  | "crow"
+  | "sparrow"
+  | "butterfly"
+  | "fish"
+  | "crab"
+  | "wisp";
+
+export interface CarnetVariant {
+  name: string;
+  /** Its swatch */
+  color: string;
+}
+
+export interface CarnetSpecies {
+  id: string;
+  name: string;
+  group: CarnetFaunaGroup;
+  description: string;
+  /** Where it lives (its hint while not seen) */
+  where: string;
+  picto: CarnetPicto;
+  /** Its card's glow (behind the picto) */
+  tint: string;
+  /** A collection: its colors to see (empty: one look) */
+  variants: readonly CarnetVariant[];
+  /** Out of the total (a curiosity: the wisps) */
+  curiosity?: boolean;
+  /** Only seen at night (or by day): the wildlife's own hours */
+  hours?: "day" | "night";
+}
+
+export const CARNET_SPECIES: readonly CarnetSpecies[] = [
+  {
+    id: "vache-brune",
+    name: "Vache brune",
+    group: "campagne",
+    description: "Elle te regarde passer à 80 km/h sans broncher. Respect.",
+    where: "La campagne",
+    picto: "cow",
+    tint: "#3e7a3a",
+    variants: [],
+  },
+  {
+    id: "vache-noire",
+    name: "Vache noire",
+    group: "campagne",
+    description:
+      "La cousine chic de la vache brune. Elle ne parle pas aux karts.",
+    where: "La campagne",
+    picto: "cow",
+    tint: "#3e7a3a",
+    variants: [],
+  },
+  {
+    id: "mouton",
+    name: "Mouton",
+    group: "campagne",
+    description:
+      "Compter les moutons fait dormir. Les dépasser, beaucoup moins.",
+    where: "La campagne",
+    picto: "sheep",
+    tint: "#3e7a3a",
+    variants: [],
+  },
+  {
+    id: "cochon",
+    name: "Cochon",
+    group: "campagne",
+    description: "Champion toutes catégories de la glissade dans la boue.",
+    where: "La campagne",
+    picto: "pig",
+    tint: "#3e7a3a",
+    variants: [],
+  },
+  {
+    id: "mouette",
+    name: "Mouette",
+    group: "cote",
+    description:
+      "Elle tourne au-dessus de toi en criant. Elle veut ton casse-croûte.",
+    where: "Côte, lacs",
+    picto: "gull",
+    tint: "#2b5ea8",
+    variants: [],
+    hours: "day",
+  },
+  {
+    id: "poisson",
+    name: "Poisson sauteur",
+    group: "cote",
+    description:
+      "Il saute hors de l'eau juste quand tu regardes ailleurs. Il y en a des argentés et des dorés.",
+    where: "Lacs et rivières",
+    picto: "fish",
+    tint: "#2b5ea8",
+    variants: [
+      { name: "Argenté", color: "#d6dde6" },
+      { name: "Doré", color: "#f2b84b" },
+    ],
+  },
+  {
+    id: "crabe",
+    name: "Crabe",
+    group: "cote",
+    description: "Il marche de côté, lentement. Il a tout son temps, lui.",
+    where: "Plages",
+    picto: "crab",
+    tint: "#a8823a",
+    variants: [
+      { name: "Rouge", color: "#e8644a" },
+      { name: "Orange", color: "#f0a05a" },
+      { name: "Sable", color: "#efe3c4" },
+    ],
+  },
+  {
+    id: "corbeau",
+    name: "Corbeau",
+    group: "bois",
+    description:
+      "Toujours en bande, toujours au-dessus des arbres, toujours un peu louche.",
+    where: "Forêts, taïga",
+    picto: "crow",
+    tint: "#2f4a3a",
+    variants: [],
+    hours: "day",
+  },
+  {
+    id: "passereau",
+    name: "Passereau brun",
+    group: "bois",
+    description:
+      "Il vole en rond au-dessus des bois. Il ne sait pas pourquoi non plus.",
+    where: "Bois, jungle, marais",
+    picto: "sparrow",
+    tint: "#4a3a2a",
+    variants: [],
+    hours: "day",
+  },
+  {
+    id: "papillon",
+    name: "Papillons",
+    group: "prairie",
+    description:
+      "Cinq couleurs à trouver. Ils ne se posent jamais sur un kart en marche.",
+    where: "Prairie, sakura",
+    picto: "butterfly",
+    tint: "#7a3a8a",
+    variants: [
+      { name: "Jaune", color: "#ffd84a" },
+      { name: "Orange", color: "#ff9a3a" },
+      { name: "Bleu", color: "#5a9cff" },
+      { name: "Blanc", color: "#f4f1ea" },
+      { name: "Rose", color: "#ff7ad0" },
+    ],
+    hours: "day",
+  },
+  {
+    id: "feu-follet",
+    name: "Feu follet",
+    group: "bois",
+    description:
+      "Pas vraiment un animal. Ou alors très timide. On dit qu'il suit les karts, mais seulement la nuit.",
+    where: "Le marais, la nuit",
+    picto: "wisp",
+    tint: "#1f6a5a",
+    variants: [
+      { name: "Vert", color: "#5effc8" },
+      { name: "Bleu", color: "#5eb8ff" },
+      { name: "Jaune", color: "#d8ff64" },
+    ],
+    curiosity: true,
+    hours: "night",
+  },
+];
+
+/** The species counted in the total (not the curiosities) */
+export const CARNET_COUNTED_SPECIES = CARNET_SPECIES.filter(
+  (species) => !species.curiosity
+);
+
+/**
+ * The wildlife's props (hub-props.ts FAUNA, `livestock`): a prop's species by its type
+ * and its variant (its hue modulo its tints), its variant within the species
+ */
+export const CARNET_FAUNA_PROPS: Record<
+  string,
+  { species: readonly string[]; variants: number }
+> = {
+  // (farms.py: a sheep, a brown cow, a black cow, a pig)
+  livestock: {
+    species: ["mouton", "vache-brune", "vache-noire", "cochon"],
+    variants: 4,
+  },
+  // (a gull, a dark one, a brown one)
+  birds: { species: ["mouette", "corbeau", "passereau"], variants: 3 },
+  butterflies: { species: ["papillon"], variants: 5 },
+  fish: { species: ["poisson"], variants: 2 },
+  crabs: { species: ["crabe"], variants: 3 },
+  wisps: { species: ["feu-follet"], variants: 3 },
+};

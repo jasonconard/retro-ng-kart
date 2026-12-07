@@ -71,6 +71,9 @@
       (click)="openPause()"
     >
       <span class="pause-bars" aria-hidden="true"><i></i><i></i></span>
+      @if (carnet.freshCount() > 0) {
+        <i class="fresh-dot" title="Du nouveau dans le carnet"></i>
+      }
       <span class="pause-label"
         >Pause{{ isTouchScreen || padActive() ? "" : " (Échap)" }}</span
       >
@@ -99,11 +102,16 @@
   }
 
   @if (mapOpen()) {
-    <app-hub-map (closed)="toggleMap(false)" (click)="toggleMap(false)" />
+    <app-hub-map
+      [backTo]="pauseOpen() ? 'au carnet' : null"
+      (closed)="mapClosed($event)"
+    />
   }
 
+  <app-carnet-toast />
+
   @if (hub.hud().site; as site) {
-    <div class="site">
+    <div class="site" [class.hidden]="!!carnet.toast()">
       <span class="eyebrow">
         @switch (site.kind) {
           @case ("arena") {
@@ -182,11 +190,16 @@
     </div>
   }
 
-  @if (pauseOpen()) {
+  @if (pauseOpen() && !carnetOpen() && !mapOpen()) {
     <app-hub-pause-menu
       [place]="place()"
+      [from]="pauseFrom()"
+      (carnet)="openCarnet()"
       (resumed)="resume()"
       (quit)="quitToTitle()"
     />
+  }
+  @if (carnetOpen()) {
+    <app-hub-carnet (closed)="closeCarnet()" (showOnMap)="showOnMap($event)" />
   }
 </div>
