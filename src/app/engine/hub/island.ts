@@ -534,6 +534,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // variants' own, SOLID_VARIANTS, a section of façade here)
   roofshell: [[0, 6.5, 32 / 3, 6.5]],
   roofgear: [10, 12.7],
+  // (the breakwater's granite blocks at the foot of the city's quays)
+  breakwater: 5,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart

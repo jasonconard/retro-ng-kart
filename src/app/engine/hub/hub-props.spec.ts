@@ -1958,3 +1958,31 @@ describe("hub props: the gala's French garden", () => {
     }
   });
 });
+
+describe("hub props: the breakwater at the foot of the quays", () => {
+  it("heaps its blocks from under the water's surface to about the quay's top", () => {
+    const geometry = propModel("breakwater");
+    const position = geometry?.getAttribute("position");
+    expect(position?.count ?? 0).toBeGreaterThan(0);
+    let low = Infinity;
+    let high = -Infinity;
+    let reach = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      low = Math.min(low, z);
+      high = Math.max(high, z);
+      reach = Math.max(
+        reach,
+        Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+      );
+    }
+    // (going under the surface: never seen ending on it; its top about a 5 px wall's,
+    // the props drawn HUB_PROP_SCALE times bigger)
+    expect(low).toBeLessThan(-1.5);
+    expect(high * HUB_PROP_SCALE).toBeLessThanOrEqual(5.5);
+    expect(high).toBeGreaterThan(2);
+    // (within its solid, a little beyond: the blocks' rough edges)
+    expect(SOLID_PROPS["breakwater"]).toBe(5);
+    expect(reach).toBeLessThan(7);
+  });
+});

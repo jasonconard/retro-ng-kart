@@ -1955,7 +1955,27 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its stairwell, water tower or a radio mast on its deck: PARTS, its variants
    * (roofGearParts) */
   roofgear: () => undefined,
+  // ---- The breakwater at the foot of the city's quays on the open sea (promenade.py)
+  /** A heap of granite blocks (half ~6), standing on the water's surface, going down
+   * under it: see breakwaterBlocks() */
+  breakwater: (b) => breakwaterBlocks(b),
 };
+
+/** The breakwater's granite: light, mid and dark (wet at the foot) */
+const GRANITE = ["#8f8d88", "#7a7873", "#62615d"];
+
+/**
+ * A heap of the breakwater's granite blocks (the water's surface at z 0): three
+ * rough blocks leaning on each other, going ~2.5 under the surface (seen through the
+ * shallows, never ending on it) and up to ~3.2 over it (about the quay's top: its
+ * wall 5 px or more over the water, the props drawn 1.5 times bigger), within a
+ * radius of ~6.5
+ */
+function breakwaterBlocks(b: LowPolyBuilder) {
+  b.blob([0.4, 0.2, 0], 4, 2.6, GRANITE[0], 0.22);
+  b.blob([-3, 1.8, -0.5], 3.2, 2.2, GRANITE[1], 0.22);
+  b.blob([2.6, -2.2, -0.6], 3, 2, GRANITE[2], 0.22);
+}
 
 const FENCE_POST = "#5d646c";
 const FENCE_WIRE = "#9aa4ad";

@@ -2,14 +2,22 @@
 The city's quays: where the city (its biome, its streets and sidewalks) meets the
 water (the sea, the rivers, the canals), the bank no longer slopes gently into it as in
 the countryside (shape_banks: the land's first ring a few px above the water, the cut
-halfway to the water point: a soft beach): a quay, its edge QUAY_LIP px over the
-water's surface, a near vertical wall down to the water, grey concrete.
+halfway to the water point: a soft beach): a quay, its edge QUAY_LIP_MIN to QUAY_LIP px
+over the water's surface, a near vertical wall down to the water, grey concrete.
 
 - The relief: every land point within QUAY_REACH cells of the water in the city raised
-  (never lowered) to its nearest water's surface (the highest one next to the first
-  ring) + QUAY_LIP,
-  flat over QUAY_FLAT cells, falling QUAY_FALL px per cell beyond back to the ground
-  (the city's ground is only 2 to 5 px above the water: a promenade barely raised).
+  (never lowered) to the quay's top: QUAY_OVER px over the nearest street beyond the
+  promenade (smoothed along the quay over CREST_SMOOTH cells), but at least
+  QUAY_LIP_MIN and at most QUAY_LIP px over its nearest water's surface (the highest
+  one next to the first ring); flat over QUAY_FLAT cells (the promenade, promenade.py),
+  falling QUAY_FALL px per cell beyond back to the ground (the city's ground is only
+  0 to 5 px above the water: no levee between the street and the water where the
+  street is QUAY_LIP_MIN - QUAY_OVER px over it or more; where it is lower, along most
+  of the river whose surface steps down beside flat lots, the quay stays QUAY_LIP_MIN
+  over the water, a low levee: the export prints how many such points).
+  fin["promenade"]: the ground paved by promenade.py (QUAY_FLAT cells from the water
+  by a wall, the buildings' lots included), fin["promenade_reach"]: as far as its
+  paving may go (QUAY_PAVE cells).
   Faded out over ROAD_BLEND cells toward the roads and bridges (their profiles and
   decks kept: no step at a bridge's abutment, the bridge still resting on the quay)
   and URBAN_BLEND cells toward the countryside (its banks kept). Left alone: the
@@ -35,6 +43,7 @@ water's surface, a near vertical wall down to the water, grey concrete.
 
 check_island.py: no water wall (the water is lower than the quays), no spike (a wall
 of QUAY_LIP px at most). island1_map.py's export calls lay_quays after the signposts,
+then lay_promenade (promenade.py: the promenade, its lamps and benches, the breakwater),
 before the steps are rounded off (the water's banks are never rounded) and the footings
 laid: every road, bridge, trail, site and other prop stays where it was; its own random
 numbers (SEED + 2065).
@@ -47,19 +56,30 @@ from scipy import ndimage
 
 from local_random import local_uniform
 
-#: The quay's edge over the water's surface (px), its reach inland (cells), flat over
-#: (cells), then falling (px per cell) back to the ground
+#: The quay's edge over the water's surface (px): at most QUAY_LIP, at least
+#: QUAY_LIP_MIN, and at most QUAY_OVER over the street beside it (its nearest street
+#: beyond the promenade, its height smoothed along the quay over CREST_SMOOTH cells)
+#: where the water allows: no levee between the street and the water
 QUAY_LIP = 8.0
-QUAY_REACH = 6
-QUAY_FLAT = 2.5
+QUAY_LIP_MIN = 5.0
+QUAY_OVER = 2.0
+CREST_SMOOTH = 2.0
+#: Its reach inland (cells), flat over (cells: the promenade, promenade.py), then
+#: falling (px per cell) back to the ground
+QUAY_REACH = 7
+QUAY_FLAT = 4.0
 QUAY_FALL = 2.5
+#: The promenade's paving reaching this far (cells) from the water at most, on the
+#: water's side of the streets (promenade.py)
+QUAY_PAVE = 10.0
 #: Faded out over this many cells toward the roads / bridges, toward the countryside
 ROAD_BLEND = 3.0
 URBAN_BLEND = 3.0
 #: cells round the circuits laid into the island left alone
 CIRCUIT_KEEP = 4
-#: A first ring point at least this over the water (px) is a wall (fin["quay"])
-WALL_MIN = 5.0
+#: A first ring point at least this over the water (px) is a wall (fin["quay"]; a
+#: hair under QUAY_LIP_MIN: its rounding)
+WALL_MIN = 4.9
 #: The shore field (island1_map.py shore_field, Int8) on a wall's point and its water
 #: neighbours (the cut ~0.9 of the way to the land point: hub-shore.ts's margin)
 SHORE_LAND = -4
@@ -110,12 +130,16 @@ def lay_quays(fin, names, props, prop_types, cell, footprint, footprints, scale_
     J, I = np.mgrid[0:rows, 0:cols]
     for x, y, r in keep_off:
         fixed |= np.hypot(I * cell - x, J * cell - y) < r
+    # (the ground kept but the buildings' footprints: the promenade's)
+    kept = fixed.copy()
+    feet = []
     for p in props:
         half = footprints.get(prop_types[p[0]])
         if half is not None:
             k = scale_k * p[3] / 100
             jj, ii = footprint(p[1], p[2], p[4], half[0] * k, half[1] * k, cell)
             fixed[jj, ii] = True
+            feet.append((jj, ii))
 
     # The quay's heights: the nearest water's surface + QUAY_LIP, flat, falling
     dist, (iy, ix) = ndimage.distance_transform_edt(~water, return_indices=True)
@@ -126,17 +150,85 @@ def lay_quays(fin, names, props, prop_types, cell, footprint, footprints, scale_
     # (the nearest water's surface, the highest next to the first ring: a river's
     # surface steps down along it)
     top = np.maximum(h[iy, ix], ndimage.grey_dilation(np.where(water, h, -1e9), size=3))
-    target = top + QUAY_LIP - QUAY_FALL * np.maximum(dist - QUAY_FLAT, 0)
+    # (the quay's top: QUAY_OVER over its nearest street beyond the promenade, smoothed
+    # along it, between QUAY_LIP_MIN and QUAY_LIP over the water)
+    streets = fin.get("street_cells")
+    if streets is None or not np.any(streets):
+        streets = urban
+    ref_cells = streets & ~water & ~hard & (dist > QUAY_FLAT + 0.5)
+    if ref_cells.any():
+        _, (ry, rx) = ndimage.distance_transform_edt(~ref_cells, return_indices=True)
+        ref = h[ry, rx]
+    else:
+        ref = top + QUAY_LIP - QUAY_OVER
+    near = (dist <= QUAY_REACH) & ~water
+    k = ndimage.gaussian_filter(near.astype(float), CREST_SMOOTH)
+    smooth = ndimage.gaussian_filter(np.where(near, ref, 0.0), CREST_SMOOTH) / \
+        np.maximum(k, 1e-6)
+    crest = np.clip(np.where(near, smooth, ref) + QUAY_OVER, top + QUAY_LIP_MIN,
+                    top + QUAY_LIP)
+    target = crest - QUAY_FALL * np.maximum(dist - QUAY_FLAT, 0)
     weight = _smoothstep(0.5, ROAD_BLEND, ndimage.distance_transform_edt(~hard))
     # (the water counts as the city: the fade only toward the countryside's land)
     weight *= _smoothstep(0.0, URBAN_BLEND,
                           ndimage.distance_transform_edt(urban | fin["water"]))
+    # (the buildings on the promenade: their footprint and its margin lifted whole to
+    # the quay's top there, flat, the ground round them falling QUAY_FALL px per cell
+    # from it: the promenade flat up to their walls, no pit round them)
+    raised = h + weight * np.maximum(target - h, 0)
+    plateau = np.full(h.shape, -1e9)
+    lifted = 0
+    reach = ndimage.binary_dilation(urban) & (dist <= QUAY_FLAT)
+    for jj, ii in feet:
+        if not len(jj) or kept[jj, ii].any():
+            continue
+        on = reach[jj, ii]
+        if not on.any():
+            continue
+        level = float(raised[jj, ii][on].max())
+        if level <= float(h[jj, ii].max()) + 0.05:
+            continue
+        plateau[jj, ii] = np.maximum(plateau[jj, ii], level)
+        lifted += 1
+    if lifted:
+        fall = plateau.copy()
+        for _ in range(int(math.ceil(QUAY_LIP / QUAY_FALL))):
+            fall = np.maximum(fall, ndimage.grey_dilation(fall, size=3) - QUAY_FALL)
+        target = np.maximum(target, fall)
+        top_lift = np.where(plateau > -1e8, np.maximum(plateau - h, 0), 0)
+    else:
+        top_lift = np.zeros_like(h)
     raise_by = np.where(band & (top > -1e8), weight * np.maximum(target - h, 0), 0)
+    raise_by = np.maximum(raise_by, top_lift)
     h += raise_by
     # The walls: the first ring well over its water
     low = ndimage.grey_erosion(np.where(water, h, 1e9), size=3)
     quay = band & (dist <= 1.5) & (h - low >= WALL_MIN)
     fin["quay"] = quay
+    # The promenade along the walls (promenade.py): the city's dry ground within
+    # QUAY_FLAT cells of the water by a wall, off the roads, the circuits, the port and
+    # the kept ground (the buildings' lots included: paved round them), the quay's top
+    # there (its heights flat but under the buildings and on the higher ground)
+    by_wall = ndimage.binary_dilation(quay, iterations=int(QUAY_PAVE) + 1)
+    paved = urban & ~water & ~hard & ~fin["lava"] & by_wall & ~kept & (weight > 0.5)
+    promenade = paved & (dist <= QUAY_FLAT)
+    fin["promenade"] = promenade
+    fin["promenade_reach"] = paved & (dist <= QUAY_PAVE)
+    fin["quay_top"] = np.where(promenade | quay, crest, np.nan)
+    # (the quays along the rivers and canals: their top over the street beside them, the
+    # water under it, px)
+    river = quay & ~ndimage.binary_dilation(fin["sea"] & water, iterations=2)
+    if river.any():
+        over = (h - ref)[river]
+        lip = (h - low)[river]
+        was = (top + QUAY_LIP - ref)[river]
+        print("quays: along the rivers %d wall points, their top over the street "
+              "beside: median %.1f px (%.1f at QUAY_LIP), over %.0f px at %d (the "
+              "street lower than the water + %.0f px; max %.1f px), the water under "
+              "it %.1f px at least" % (
+                  int(river.sum()), float(np.median(over)), float(np.median(was)),
+                  QUAY_OVER, int((over > QUAY_OVER + 0.05).sum()),
+                  QUAY_LIP_MIN - QUAY_OVER, float(over.max()), float(lip.min())))
 
     # The furniture along the walls: their side's normal (toward the water)
     soft = ndimage.gaussian_filter(water.astype(float), 1.5)
@@ -193,10 +285,10 @@ def lay_quays(fin, names, props, prop_types, cell, footprint, footprints, scale_
             rot = int(round(math.degrees(math.atan2(ny, -nx)))) % 360
             out.append([t_railing, int(round(x)), int(round(y)), 105, rot, RAILING])
         counts[kind] += 1
-    print("quays: %d wall points (raised %d points, up to %.1f px), %d bollards, "
-          "%d railing sections" % (int(quay.sum()), int((raise_by > 0.05).sum()),
-                                   float(raise_by.max()), counts["bollards"],
-                                   counts["railings"]))
+    print("quays: %d wall points (raised %d points, up to %.1f px; %d buildings on "
+          "the promenade lifted with it), %d bollards, %d railing sections" % (
+              int(quay.sum()), int((raise_by > 0.05).sum()), float(raise_by.max()),
+              lifted, counts["bollards"], counts["railings"]))
     return [p for n, p in enumerate(props) if n not in gone] + out
 
 
