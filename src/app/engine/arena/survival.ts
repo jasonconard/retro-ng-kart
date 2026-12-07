@@ -7,6 +7,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
+  Vector3,
 } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
@@ -37,6 +38,9 @@ const EVERY_END = 180;
 /** Aimed: near the middle, at a kart, anywhere in the safe zone */
 const AIM_MIDDLE = 0.5;
 const AIM_KART = 0.25;
+/** Aimed at a place on the anti-gravity folds (the Toit Néon's façade), round it */
+const AIM_WALL = 0.1;
+const WALL_SPREAD = 10;
 /** The safe zone shrinks down to this radius at this share of the time */
 const MIN_RADIUS = 70;
 const SHRINK_SHARE = 0.8;
@@ -74,6 +78,7 @@ export class SurvivalMode implements ArenaMode {
   private readonly outsideSince = new Map<Racer, number>();
   private readonly wander = new Map<Racer, { point: Point; until: number }>();
   private radius: number;
+  private readonly blastAt = new Vector3();
 
   constructor(
     private readonly host: ArenaHost,
@@ -178,6 +183,14 @@ export class SurvivalMode implements ArenaMode {
         y: racer.y + Math.cos(racer.angle) * racer.speed * 25,
       };
     }
+    const walls = this.host.wallSpots ?? [];
+    if (roll < AIM_MIDDLE + AIM_KART + AIM_WALL && walls.length > 0) {
+      const spot = walls[Math.floor(Math.random() * walls.length)];
+      return {
+        x: spot.x + (Math.random() * 2 - 1) * WALL_SPREAD,
+        y: spot.y + (Math.random() * 2 - 1) * WALL_SPREAD,
+      };
+    }
     return randomPoint({ ...arena, radius: this.radius }, 0.95);
   }
 
@@ -208,7 +221,12 @@ export class SurvivalMode implements ArenaMode {
         })
       )
     );
-    marker.position.set(target.x, -target.y, ground + 1.2);
+    // (on an anti-gravity section: on its surface, turned to it)
+    if (
+      !this.host.surface?.place(marker, target.x, target.y, ground, 1.2, true)
+    ) {
+      marker.position.set(target.x, -target.y, ground + 1.2);
+    }
     this.host.scene.add(mesh, marker);
     this.meteors.push({
       x: target.x,
@@ -223,7 +241,13 @@ export class SurvivalMode implements ArenaMode {
 
   private land(meteor: Meteor, now: number) {
     const ground = this.host.heightAt(meteor.x, meteor.y);
-    this.puffs.blast(now, meteor.x, meteor.y, ground, "fire", 1.2);
+    // (on an anti-gravity section: on its surface; world y is the map's -y)
+    if (this.host.surface?.at(meteor.x, meteor.y, ground, 0, this.blastAt)) {
+      const p = this.blastAt;
+      this.puffs.blast(now, p.x, -p.y, p.z, "fire", 1.2);
+    } else {
+      this.puffs.blast(now, meteor.x, meteor.y, ground, "fire", 1.2);
+    }
     for (const racer of this.host.active()) {
       const close = Math.hypot(racer.x - meteor.x, racer.y - meteor.y) < BLAST;
       const low = racer.h - this.host.heightAt(racer.x, racer.y) < REACH_HEIGHT;
@@ -250,11 +274,23 @@ export class SurvivalMode implements ArenaMode {
       const ground = this.host.heightAt(meteor.x, meteor.y);
       meteor.mesh.visible = true;
       // Down a slanted line, spinning; its shadow grows and blinks faster
-      meteor.mesh.position.set(
-        meteor.x + FROM_SIDE * (1 - t),
-        -(meteor.y - FROM_SIDE * 0.6 * (1 - t)),
-        ground + 2 + FROM_HIGH * (1 - t) * (1 - t)
-      );
+      const high = 2 + FROM_HIGH * (1 - t) * (1 - t);
+      const surface = this.host.surface;
+      if (surface?.at(meteor.x, meteor.y, ground, high, meteor.mesh.position)) {
+        // (on an anti-gravity section: down onto its surface, along its normal,
+        // slanted along the wall)
+        const { nx, ny, nz } = surface.pose;
+        const side = FROM_SIDE * (1 - t);
+        meteor.mesh.position.x += side * (1 - nx * nx);
+        meteor.mesh.position.y -= side * nx * ny;
+        meteor.mesh.position.z -= side * nx * nz;
+      } else {
+        meteor.mesh.position.set(
+          meteor.x + FROM_SIDE * (1 - t),
+          -(meteor.y - FROM_SIDE * 0.6 * (1 - t)),
+          ground + high
+        );
+      }
       meteor.mesh.rotation.set(now / 140, now / 210, 0);
       const size = 0.25 + 0.75 * t;
       meteor.marker.scale.set(size, size, 1);

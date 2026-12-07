@@ -1,6 +1,14 @@
-import { Scene } from "three";
+import { Mesh, Scene, Vector3 } from "three";
 import { Racer } from "../models/racer";
-import { ArenaHost, fleePoint } from "./arena-mode";
+import {
+  AntiGravity,
+  AntiGravityFold,
+  AntiGravitySection,
+} from "../world/antigravity";
+import { SurfacePlacer } from "../world/antigravity-place";
+import rooftop from "../../../assets/json/maps/rooftop-arena.json";
+import { ArenaHost, fleePoint, foldSpots } from "./arena-mode";
+import { SurvivalMode } from "./survival";
 import { BombMode, FUSE } from "./bomb";
 import { VirusMode } from "./virus";
 import { ZONE_POINTS, ZoneMode } from "./zone";
@@ -125,5 +133,77 @@ describe("FlagMode", () => {
     flag.tick(0);
     flag.contact(player, red, 10);
     expect(flag.status()).toBe("Bleus 0 – 0 Rouges");
+  });
+});
+
+describe("the arena's games on the Toit Néon's façade", () => {
+  const facade = rooftop.antiGravity[0] as AntiGravityFold;
+  const surface = new SurfacePlacer(
+    new AntiGravity(rooftop.antiGravity as AntiGravitySection[])
+  );
+
+  /** The façade's road: a U down it (two lanes, joined at the bottom) */
+  function openU(x: number, y: number): boolean {
+    if (y < facade.from[1]) {
+      return true;
+    }
+    const lane = (cx: number) => Math.abs(x - cx) < 22;
+    return (
+      (lane(585) || lane(695) || (y > 1130 && x > 563 && x < 717)) && y < 1185
+    );
+  }
+
+  it("finds places down the façade's lanes, apart", () => {
+    const spots = foldSpots([facade], openU);
+    expect(spots.length).toBe(3);
+    for (const spot of spots) {
+      expect(spot.y).toBeGreaterThan(facade.from[1]);
+      expect(openU(spot.x, spot.y)).toBe(true);
+    }
+    expect(spots.some((s) => Math.abs(s.x - 585) < 2)).toBe(true);
+    expect(spots.some((s) => Math.abs(s.x - 695) < 2)).toBe(true);
+    expect(spots.some((s) => Math.abs(s.x - 640) < 2)).toBe(true);
+    expect(foldSpots([], openU)).toEqual([]);
+  });
+
+  it("stands a zone on the façade, turned to its wall", () => {
+    const racers = [kart(0, 0, false)];
+    const spot = { x: 640, y: facade.from[1] + 150 };
+    const h = { ...host(racers), surface, spots: [spot], wallSpots: [spot] };
+    const zone = new ZoneMode(h);
+    zone.tick(0);
+    zone.render(0);
+    const meshes = h.scene.children.filter((c): c is Mesh => c instanceof Mesh);
+    const at = new Vector3();
+    surface.at(spot.x, spot.y, 0, 0, at);
+    for (const mesh of meshes) {
+      // (its up: the façade's normal, the world's -y; on the wall, out of it)
+      const up = new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion);
+      expect(up.y).toBeLessThan(-0.99);
+      expect(Math.abs(mesh.position.x - at.x)).toBeLessThan(1e-6);
+      expect(Math.abs(mesh.position.z - at.z)).toBeLessThan(1e-6);
+      expect(mesh.position.y).toBeLessThan(at.y);
+    }
+  });
+
+  it("drops some meteors on the façade, their marks on its wall", () => {
+    const racers = [kart(0, 0, false)];
+    const spot = { x: 640, y: facade.from[1] + 150 };
+    const h = { ...host(racers), surface, wallSpots: [spot] };
+    const survival = new SurvivalMode(h, 60_000);
+    // (past the kart's share: the façade's)
+    vi.spyOn(Math, "random").mockReturnValue(0.78);
+    survival.tick(0);
+    survival.tick(1600);
+    vi.restoreAllMocks();
+    const marks = h.scene.children.filter(
+      (c): c is Mesh =>
+        c instanceof Mesh &&
+        (c.geometry as { type?: string }).type === "RingGeometry"
+    );
+    expect(marks.length).toBe(1);
+    const up = new Vector3(0, 0, 1).applyQuaternion(marks[0].quaternion);
+    expect(up.y).toBeLessThan(-0.99);
+    expect(marks[0].position.z).toBeLessThan(-50);
   });
 });

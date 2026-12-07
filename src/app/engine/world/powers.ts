@@ -57,6 +57,14 @@ const OIL_SIZE = 18;
 const OIL_LIFE = 20_000;
 const OIL_RADIUS = 8;
 const OIL_BEHIND = 14;
+/**
+ * On an anti-gravity section (the Toit Néon's dark façade): the slick's sheen, an
+ * oily rim round it and a glint (radii: shares of its size), pulsing
+ */
+const OIL_RIM: [number, number] = [0.34, 0.43];
+const OIL_GLINT: [number, number] = [0.13, 0.2];
+const OIL_SHEEN_COLOR = 0x8a_6c_ff;
+const OIL_GLINT_COLOR = 0x9c_f4_ff;
 const POTION_LIFE = 30_000;
 const POTION_RADIUS = 5;
 const CLOUD_LIFE = 4000;
@@ -218,6 +226,8 @@ export class Powers {
   private readonly textures = new Map<string, Texture>();
   private readonly materials: (SpriteMaterial | MeshBasicMaterial)[] = [];
   private readonly shields = new Map<Racer, Mesh>();
+  /** The slicks' sheen on the sections (made with the first one there) */
+  private sheen: { rim: Mesh; glint: Mesh } | null = null;
 
   private readonly boxRespawn: number;
   private readonly surface: SurfacePlacer | null;
@@ -249,7 +259,13 @@ export class Powers {
     return this.boxes.filter((box) => now - box.takenAt >= this.boxRespawn);
   }
 
-  private addBox(material: SpriteMaterial, x: number, y: number) {
+  private addBox(shared: SpriteMaterial, x: number, y: number) {
+    // (on an anti-gravity section: a material of its own, turned to stand on it)
+    let material = shared;
+    if (this.surface?.poseAt(x, y)) {
+      material = shared.clone();
+      this.materials.push(material);
+    }
     const sprite = new Sprite(material);
     sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
     this.put(sprite, x, y, BOX_SIZE / 2 + 1);
@@ -698,8 +714,41 @@ export class Powers {
     const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
     mesh.rotation.z = Math.random() * Math.PI * 2;
     this.put(mesh, x, y, 0.08, true, mesh.rotation.z);
+    if (this.surface?.poseAt(x, y)) {
+      this.addSheen(mesh);
+    }
     this.scene.add(mesh);
     this.things.push({ kind: "oil", x, y, owner: racer, at: now, mesh });
+  }
+
+  /**
+   * A slick on a section: its rim and glint (light added: seen on a dark wall), in
+   * its own plane, a hair over it
+   */
+  private addSheen(slick: Mesh) {
+    if (!this.sheen) {
+      const rim = new Mesh(
+        new RingGeometry(OIL_SIZE * OIL_RIM[0], OIL_SIZE * OIL_RIM[1], 28),
+        this.meshMaterial(OIL_SHEEN_COLOR, 0.6)
+      );
+      const glint = new Mesh(
+        new RingGeometry(
+          OIL_SIZE * OIL_GLINT[0],
+          OIL_SIZE * OIL_GLINT[1],
+          10,
+          1,
+          0.5,
+          1.3
+        ),
+        this.meshMaterial(OIL_GLINT_COLOR, 0.55)
+      );
+      this.sheen = { rim, glint };
+    }
+    for (const mesh of [this.sheen.rim, this.sheen.glint]) {
+      const copy = new Mesh(mesh.geometry, mesh.material);
+      copy.position.z = 0.05;
+      slick.add(copy);
+    }
   }
 
   private updateThings(now: number) {
@@ -928,6 +977,13 @@ export class Powers {
   /** Every screen frame: the boxes spin, the shields follow their karts */
   render(now: number) {
     const spin = Math.cos(now / 260);
+    if (this.sheen) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 320);
+      (this.sheen.rim.material as MeshBasicMaterial).opacity =
+        0.45 + 0.3 * pulse;
+      (this.sheen.glint.material as MeshBasicMaterial).opacity =
+        0.3 + 0.4 * (1 - pulse);
+    }
     for (const box of this.boxes) {
       const taken = now - box.takenAt < this.boxRespawn;
       box.sprite.visible = !taken;
@@ -1104,6 +1160,11 @@ export class Powers {
     }
     for (const racer of this.shields.keys()) {
       this.removeShield(racer);
+    }
+    if (this.sheen) {
+      this.sheen.rim.geometry.dispose();
+      this.sheen.glint.geometry.dispose();
+      this.sheen = null;
     }
     for (const material of this.materials) {
       material.dispose();

@@ -11,6 +11,7 @@ import { Point } from "../models/point";
 import { Racer } from "../models/racer";
 import { MinimapMarker } from "../world/minimap";
 import { SurfacePlacer } from "../world/antigravity-place";
+import { AntiGravityFold } from "../world/antigravity";
 
 /** What the game gives an arena game */
 export interface ArenaHost {
@@ -29,6 +30,8 @@ export interface ArenaHost {
   arena: { x: number; y: number; radius: number };
   /** Places of the arena (item boxes, starts): goals, a zone's places */
   spots: Point[];
+  /** Those on the anti-gravity folds (the Toit Néon's façade: foldSpots), if any */
+  wallSpots?: Point[];
   /** Two bases far apart (capture the flag) */
   bases: [Point, Point];
   /** Out of the game: it explodes, leaves the arena */
@@ -133,6 +136,62 @@ export function randomPoint(
   const a = Math.random() * Math.PI * 2;
   const r = Math.sqrt(Math.random()) * arena.radius * share;
   return { x: arena.x + Math.cos(a) * r, y: arena.y + Math.sin(a) * r };
+}
+
+/** Depths down a fold (shares of it) where its places are looked for */
+const FOLD_DEPTHS = [0.45, 0.85];
+/** A place on a fold: in a run of road this wide at least (map px), this far apart */
+const FOLD_ROOM = 24;
+const FOLD_APART = 60;
+
+/**
+ * Places on the anti-gravity folds (the Toit Néon's façade): across each fold at a
+ * few depths, the middles of its runs of open road wide enough; a zone, a meteor's
+ * target can be there too
+ */
+export function foldSpots(
+  folds: readonly AntiGravityFold[],
+  open: (x: number, y: number) => boolean
+): Point[] {
+  const spots: Point[] = [];
+  for (const fold of folds) {
+    const [fx, fy] = fold.from;
+    const length = Math.hypot(fold.to[0] - fx, fold.to[1] - fy) || 1;
+    const ex = (fold.to[0] - fx) / length;
+    const ey = (fold.to[1] - fy) / length;
+    // (its outward way: the edge's right, map y down)
+    const ox = -ey;
+    const oy = ex;
+    for (const share of FOLD_DEPTHS) {
+      const d = fold.depth * share;
+      let start = -1;
+      for (let t = 0; t <= length + 1; t += 2) {
+        const inside =
+          t <= length && open(fx + ex * t + ox * d, fy + ey * t + oy * d);
+        if (inside && start < 0) {
+          start = t;
+        } else if (!inside && start >= 0) {
+          if (t - start >= FOLD_ROOM) {
+            const middle = (start + t - 2) / 2;
+            const spot = {
+              x: Math.round(fx + ex * middle + ox * d),
+              y: Math.round(fy + ey * middle + oy * d),
+            };
+            if (
+              spots.every(
+                (other) =>
+                  Math.hypot(other.x - spot.x, other.y - spot.y) >= FOLD_APART
+              )
+            ) {
+              spots.push(spot);
+            }
+          }
+          start = -1;
+        }
+      }
+    }
+  }
+  return spots;
 }
 
 /** The nearest kart of a list (null: none) */
