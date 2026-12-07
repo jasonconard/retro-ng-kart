@@ -1,0 +1,331 @@
+"""
+Frost Peak's run laid into the island with its relief (circuits.py: its spec's `run`):
+the pieces of its map's models that the hub draws its own way, on the relief as laid
+(after its square is stamped and eased), as props of the island.
+
+- its two tunnels (`frost-tunnel`: the rock tunnel down to the cliff, the gallery back
+  up the west side): their vault over the road in sections (`frostvault` 1, its lamp
+  on every other one: 2) along their axis, every SECTION_STEP px, leaning with the
+  road (island.ts SLOPED_PROPS: the grade between the section's ends, the vault
+  sheared along it), on the trench's floor its relief cuts; a portal (`frostvault` 4:
+  rock and timber round the mouth, its front out of the tunnel) at each end. The
+  vault's walls stop the kart (SOLID_VARIANTS); the camera, 8 px over the road, stays
+  under its ceiling (26 px, its map's);
+- its orange safety nets (`frost-net`) along the hairpin over the cliff and the tunnel's
+  way down: sections (`frostvault` 8) every NET_STEP px along their points, leaning
+  with the ground, stopping the kart;
+- its banners along the col (`banner`: a pole and its pennant, `frostrun` 1, 2, 4, 8 by
+  colour), its finish banner across the road (`frost-arch`, `frostrun` 16: two posts, a
+  chequered board), the site's own arch on the start just behind it (hub-markers.ts);
+  its turns' chevron boards (`frost-chevron`, `frostrun` 32: two posts, a board, red
+  chevrons pointing the way);
+- its chairlift (`frost-lift`): the cable car's stations (`cablestation` 1: no cables nor
+  cabins of their own) at its ends, LIFT_CLEAR px over the ground at their anchors; a
+  pylon (`cablepylon`, scaled to reach the cables) wherever the relief needs one
+  (lift_supports: as few as can be, the cables never closer to the ground than
+  LIFT_MIN_CLEAR); the cables continuous from one station to the other through each
+  pylon's arm, straight and sagging a little between two supports, drawn in spans
+  (`frostvault` 16, LIFT_LENGTH px, overlapping, each leaning with the cables and
+  lifted up to them over the ground: its lift unbounded upward, island.ts propSlope).
+
+Sizes: the map's models' px (frost.ts), the hub's model units being 1.5 px at scale 100
+(HUB_PROP_SCALE): hub-props.ts builds these in px / 1.5. No random numbers.
+"""
+
+import math
+
+import numpy as np
+
+from footings import facet_heights
+
+#: The map's models laid here (circuits.py skips them)
+RUN_TYPES = {"frost-tunnel", "frost-arch", "frost-net", "frost-lift", "banner",
+             "frost-chevron"}
+#: `frostvault`'s variants (bits; its slope code above SLOPE_SPAN: island.ts
+#: SLOPED_PROPS)
+SECTION, LAMP, PORTAL, NET, SPAN = 1, 2, 4, 8, 16
+SLOPE_SPAN = 32
+#: `frostrun`'s: the banners by their colour, the finish banner, a turn's chevron board
+BANNERS = {"#d8342f": 1, "#2f6fd6": 2, "#f2c230": 4, "#2fa84f": 8}
+FINISH = 16
+CHEVRON = 32
+#: A sloped prop's hue codes (island.ts): grade (hundredths) + SLOPE_ZERO, plus
+#: SLOPE_CODES x (lift in tenths of px + LIFT_ZERO)
+SLOPE_ZERO, SLOPE_CODES, LIFT_ZERO = 64, 128, 32
+#: px: a vault's section (hub-props.ts FROST_VAULT.length at scale 100) laid every
+#: SECTION_STEP px (overlapping: no gap on the bends, the steps on the slope small)
+SECTION_LENGTH = 36
+SECTION_STEP = 24
+#: px: a net's section (hub-props.ts FROST_NET.length at scale 100)
+NET_STEP = 24
+#: The finish banner's and a chevron board's span between their posts (px at scale
+#: 100, hub-props.ts)
+FINISH_SPAN = 104
+CHEVRON_SPAN = 16
+#: The chairlift: its stations' scale (%: their cables' anchor CABLE.anchor at
+#: LIFT_CLEAR), their cables' anchor ahead of their middle (hub-props.ts CABLE.front,
+#: model units at scale 1), the pylons' height at scale 1 (CABLE.pylon); its spans'
+#: length (px at scale 100, about: hub-props.ts FROST_LIFT), their cables over the
+#: ground at their ends and middle (px: the model's at scale 100), a pylon every so
+#: many spans
+STATION_SCALE = 83
+STATION_FRONT = 16
+PYLON = 40
+LIFT_LENGTH = 48
+LIFT_CLEAR = 30
+#: The cables between their supports: their sag (per px of span, a light catenary),
+#: their clearance over the ground at least (under the chairs too), a pylon's
+#: clearance usually and at most (raised where the ground bulges), the spans between
+#: two pylons (px: at least, at most), the sampling step along the line (px), the
+#: cables' half spread (model units at scale 1: hub-props.ts FROST_LIFT.rail)
+LIFT_SAG = 0.025
+LIFT_MIN_CLEAR = 28
+LIFT_PYLON = 34
+LIFT_PYLON_MAX = 70
+LIFT_SPANS = (60, 170)
+LIFT_STEP = 4
+LIFT_RAIL = 5 * 0.83
+#: A pylon's footing's half width (model units, footings.py's cablepylon)
+PYLON_FOOT = 4
+#: px: how far the ground under it may fall below its centre at most (footings.py)
+PYLON_DIP = 2.5
+
+
+def _facing(dx, dy):
+    """The rotation turning a model's front (+y) toward (dx, dy), map px"""
+    return math.degrees(math.atan2(-dx, -dy)) % 360
+
+
+def _code(grade, lift=0.0, free=False):
+    """A sloped prop's code (its hue over its variant's bits, island.ts propSlope);
+    `free`: its lift unbounded upward (the chairlift's spans, up to their cables)"""
+    g = min(max(int(round(100 * grade)) + SLOPE_ZERO, 0), SLOPE_CODES - 1)
+    l_ = max(int(round(10 * lift)) + LIFT_ZERO, 0)
+    if not free:
+        l_ = min(l_, 2 * LIFT_ZERO - 1)
+    return g + SLOPE_CODES * l_
+
+
+def _resample(points, step):
+    """A polyline's points (px) every `step` px along it, its length"""
+    pts = np.asarray(points, np.float64)
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    u = np.linspace(0, s[-1], max(2, int(round(s[-1] / step)) + 1))
+    return np.c_[np.interp(u, s, pts[:, 0]), np.interp(u, s, pts[:, 1])], s[-1]
+
+
+def lay_run(spec, meta, fin, cell, prop_types, track, k):
+    """Frost Peak's run's props on the island ([type, x, y, scale, rot, hue], island
+    px), from its map's models (`meta`: its JSON); `track`: its centerline (island
+    px), `k`: the hub's props' scale (HUB_PROP_SCALE)"""
+    assert spec["turns"] == 0, "Frost Peak's run is laid unturned"
+    ox, oy = spec["x0"], spec["y0"]
+    vault, run = prop_types.index("frostvault"), prop_types.index("frostrun")
+    out = []
+    counts = {}
+
+    def ground(x, y):
+        return float(facet_heights(fin["h"], x, y, cell))
+
+    def add(kind, x, y, scale, rot, hue, name):
+        out.append([kind, int(round(x)), int(round(y)), int(round(scale)),
+                    int(round(rot)) % 360, int(hue)])
+        counts[name] = counts.get(name, 0) + 1
+
+    for m in meta.get("models", []):
+        kind = m["type"]
+        if kind == "frost-tunnel":
+            pts, length = _resample(np.array(m["points"]) + [ox, oy], 4)
+            scale = 100 * m.get("scale", 1.0)
+            n = max(1, int(round(length / SECTION_STEP)))
+            s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+
+            def at(q):
+                return np.array([np.interp(q, s, pts[:, 0]), np.interp(q, s, pts[:, 1])])
+
+            half = SECTION_LENGTH * scale / 200
+            for j in range(n + 1):
+                q = min(max(length * j / n, half), length - half)
+                a, b = at(q - half), at(q + half)
+                u = (b - a) / max(1e-9, np.hypot(*(b - a)))
+                c = at(q)
+                grade = (ground(*b) - ground(*a)) / (2 * half)
+                bits = SECTION | (LAMP if j % 2 else 0)
+                add(vault, c[0], c[1], scale, _facing(*u), bits + SLOPE_SPAN * _code(grade),
+                    "vault")
+            # (its portals: their front out of the tunnel)
+            for end, inward in ((0, 1), (-1, -1)):
+                p = pts[end]
+                q = 0 if end == 0 else length
+                u = at(q + inward * 8) - at(q)
+                u /= np.hypot(*u)
+                out_u = -u
+                grade = (ground(*(p + out_u * 8)) - ground(*(p - out_u * 8))) / 16
+                add(vault, p[0], p[1], scale, _facing(*out_u),
+                    PORTAL + SLOPE_SPAN * _code(grade), "portal")
+        elif kind == "frost-net":
+            pts, length = _resample(np.array(m["points"]) + [ox, oy], NET_STEP)
+            for a, b in zip(pts[:-1], pts[1:]):
+                seg = np.hypot(*(b - a))
+                c = (a + b) / 2
+                grade = (ground(*b) - ground(*a)) / max(seg, 1e-9)
+                add(vault, c[0], c[1], 100 * seg / NET_STEP, _facing(*(b - a)),
+                    NET + SLOPE_SPAN * _code(grade), "net")
+        elif kind == "banner":
+            # (all flying east, the wind's way over the pass)
+            add(run, m["x"] + ox, m["y"] + oy, 100 * m.get("scale", 1.0), 0,
+                BANNERS.get(m.get("color", "#d8342f"), 1), "banner")
+        elif kind == "frost-arch":
+            a = np.array([m["x"] + ox, m["y"] + oy])
+            b = np.array(m["points"][0]) + [ox, oy]
+            c = (a + b) / 2
+            span = float(np.hypot(*(b - a)))
+            add(run, c[0], c[1], 100 * span / FINISH_SPAN,
+                math.degrees(math.atan2(-(b - a)[1], (b - a)[0])), FINISH, "finish")
+        elif kind == "frost-chevron":
+            # (its chevrons pointing from its first post to its second: the turn's way)
+            a = np.array([m["x"] + ox, m["y"] + oy])
+            b = np.array(m["points"][0]) + [ox, oy]
+            c = (a + b) / 2
+            add(run, c[0], c[1], 100 * float(np.hypot(*(b - a))) / CHEVRON_SPAN,
+                math.degrees(math.atan2(-(b - a)[1], (b - a)[0])), CHEVRON, "chevron")
+        elif kind == "frost-lift":
+            _lift(m, (ox, oy), ground, add, prop_types, vault, k)
+    print("frost peak's run: %s" % ", ".join("%s %d" % kv for kv in sorted(counts.items())))
+    return out
+
+
+def _cable_at(a, b, t):
+    """The cables' height at `t` on the span from support `a` to `b` ((t, z) each):
+    straight, sagging LIFT_SAG of its length at most (a light catenary)"""
+    span = b[0] - a[0]
+    u = (t - a[0]) / span if span > 0 else 0.0
+    return a[1] + (b[1] - a[1]) * u - LIFT_SAG * span * 4 * u * (1 - u)
+
+
+def _cable(supports, t):
+    """The cables' height at `t` along the line through all its supports"""
+    for a, b in zip(supports, supports[1:]):
+        if t <= b[0]:
+            return _cable_at(a, b, t)
+    return _cable_at(supports[-2], supports[-1], t)
+
+
+def lift_supports(length, ground, anchor, dip=lambda t, h: 0.0):
+    """The chairlift's supports (t along its line, the cables' height): its stations'
+    anchors (`anchor` over the ground) and pylons in between, as few as the relief
+    allows: each span reaching as far as it can (LIFT_SPANS) with its cables never
+    closer to `ground(t)` (its highest across them) than LIFT_MIN_CLEAR, a pylon
+    raised (up to LIFT_PYLON_MAX) where the ground bulges, none where its footing
+    would show (`dip(t, h)`, a pylon h high at t, over PYLON_DIP). As frost.ts liftSupports in the race."""
+    lo, hi = LIFT_SPANS
+
+    def clears(a, b):
+        t = a[0] + LIFT_STEP
+        while t < b[0]:
+            if _cable_at(a, b, t) < ground(t) + LIFT_MIN_CLEAR:
+                return False
+            t += LIFT_STEP
+        return True
+
+    end = (length, ground(length) + anchor)
+    supports = [(0.0, ground(0) + anchor)]
+    for _ in range(100):
+        start = supports[-1]
+        if start[0] >= length - lo or (length - start[0] <= hi and clears(start, end)):
+            break
+        best = lowest = None
+        t = min(start[0] + hi, length - lo)
+        while t >= start[0] + lo:
+            base = ground(t)
+            for h in range(LIFT_PYLON, LIFT_PYLON_MAX + 1, 2):
+                # (taller, its footing wider: none where it would show)
+                if dip(t, h) > PYLON_DIP:
+                    break
+                if clears(start, (t, base + h)):
+                    if h == LIFT_PYLON and best is None:
+                        best = (t, base + h)
+                    if lowest is None or h < lowest[1] - ground(lowest[0]):
+                        lowest = (t, base + h)
+                    break
+            if best is not None:
+                break
+            t -= LIFT_STEP
+        nxt = best or lowest
+        if nxt is None:
+            # (nothing clears: a tall pylon a short span on, the next span tries again)
+            t = min(start[0] + lo, length - lo)
+            if t <= start[0]:
+                break
+            nxt = (t, ground(t) + LIFT_PYLON_MAX)
+        supports.append(nxt)
+    # (the last pylon raised if the span on to the top station would graze the ground)
+    if len(supports) > 1:
+        t, z = supports[-1]
+        base = ground(t)
+        while z - base < LIFT_PYLON_MAX and not (clears(supports[-2], (t, z))
+                                                  and clears((t, z), end)):
+            z += 2
+        supports[-1] = (t, z)
+    supports.append(end)
+    return supports
+
+
+def _lift(m, origin, ground, add, prop_types, vault, k):
+    """The chairlift from its bottom (the model's x, y) to its top (its points[0]):
+    its stations, its pylons where the relief needs them, its spans (see the module's
+    docstring)"""
+    ox, oy = origin
+    bottom = np.array([m["x"] + ox, m["y"] + oy])
+    top = np.array(m["points"][0]) + [ox, oy]
+    u = (top - bottom) / np.hypot(*(top - bottom))
+    left = np.array([u[1], -u[0]])
+    station = prop_types.index("cablestation")
+    pylon = prop_types.index("cablepylon")
+    front = STATION_FRONT * k * STATION_SCALE / 100
+    add(station, *bottom, STATION_SCALE, _facing(*u), 1, "lift station")
+    add(station, *top, STATION_SCALE, _facing(*-u), 1, "lift station")
+    a, b = bottom + u * front, top - u * front
+    length = float(np.hypot(*(b - a)))
+    rail = LIFT_RAIL * k
+
+    def at(t):
+        return a + u * t
+
+    def under(t):
+        """The ground's highest under the cables and their chairs at t"""
+        return max(ground(*(at(t) + left * s)) for s in (-rail - 3, 0, rail + 3))
+
+    def dip(t, h):
+        """How far the ground under a pylon h px high at t (its square footing,
+        PYLON_FOOT model units either side at its scale) falls below its centre (px)"""
+        p = at(t)
+        h += under(t) - ground(*p)
+        r = PYLON_FOOT * h / PYLON
+        # (its square footing, along the line: as footings.py checks it)
+        return ground(*p) - min(ground(*(p + u * a * r + left * b * r))
+                                for a in np.linspace(-1, 1, 7) for b in np.linspace(-1, 1, 7))
+
+    supports = lift_supports(length, under, LIFT_CLEAR, dip)
+    # The spans (LIFT_LENGTH px each, at scale 100: their cables' spread as the
+    # pylons' arms carry them) from one support to the next, the first from its start,
+    # the last to its end, overlapping between (the cables straight on): each leaning
+    # with the cables (its grade) and lifted to them over the ground at its middle
+    spans = 0
+    for (t0, _), (t1, _) in zip(supports, supports[1:]):
+        n = max(1, math.ceil((t1 - t0) / LIFT_LENGTH))
+        for j in range(n):
+            mid = t0 + LIFT_LENGTH / 2 + ((t1 - t0 - LIFT_LENGTH) * j / (n - 1) if n > 1 else 0)
+            c = np.round(at(mid))
+            grade = (_cable(supports, mid + LIFT_LENGTH / 2)
+                     - _cable(supports, mid - LIFT_LENGTH / 2)) / LIFT_LENGTH
+            lift = _cable(supports, mid) - ground(*c) - LIFT_CLEAR
+            add(vault, *c, 100, _facing(*u), SPAN + SLOPE_SPAN * _code(grade, lift, free=True),
+                "lift span")
+            spans += 1
+    for t, z in supports[1:-1]:
+        p = np.round(at(t))
+        add(pylon, *p, 100 * (z - ground(*p)) / (PYLON * k), _facing(*u), 0, "lift pylon")
+    clear = [_cable(supports, t) - under(t) for t in np.arange(0, length, LIFT_STEP)]
+    print("frost peak's chairlift: %.0f px, %d pylons, %d spans, its cables %.0f..%.0f px "
+          "over the ground" % (length, len(supports) - 2, spans, min(clear), max(clear)))

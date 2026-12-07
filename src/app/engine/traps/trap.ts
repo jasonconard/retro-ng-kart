@@ -1,11 +1,12 @@
 /**
- * The traps of a circuit (lasers, crushers, electric plates): their settings and the
+ * The traps of a circuit (lasers, crushers, electric plates, snowballs): their settings and the
  * pure logic (timing from the race clock, collisions), tested on their own.
  *
  * Map pixels for the positions, world units (a kart is about 8 high) for the heights,
  * ms for the times. Every trap runs in a loop of `period` ms, shifted by `phase`: the
  * same race time gives the same state (fair, predictable).
  */
+import type { CastleTrap } from "./castle-trap";
 
 /** Beams shooting across a corridor, between two emitters in the walls */
 export interface LaserTrap {
@@ -61,7 +62,8 @@ export interface ArcTrap {
   color?: string;
 }
 
-export type CircuitTrap = LaserTrap | CrusherTrap | ArcTrap;
+export type CircuitTrap =
+  LaserTrap | CrusherTrap | ArcTrap | SnowballTrap | CastleTrap;
 
 /** The emitters / the plate warn this long before firing (ms) */
 export const LASER_WARN = 600;
@@ -370,4 +372,190 @@ export function dangerDuring(
     }
   }
   return danger(to);
+}
+
+// ---- Snowballs ----
+
+/**
+ * Snowballs rolling down a slope: one leaves (x, y) every `period` ms (give or take
+ * `jitter`, the same each race), its way (dx, dy) at first (default: down the slope),
+ * then down the relief, faster on the steep, growing as it rolls (from `radius` to
+ * `maxRadius`, world units); it bursts against a wall or a solid prop, where the slope
+ * flattens out (it slows down), past `reach` map pixels or on a kart (spun out)
+ */
+export interface SnowballTrap {
+  type: "snowball";
+  x: number;
+  y: number;
+  dx?: number;
+  dy?: number;
+  period: number;
+  jitter?: number;
+  phase?: number;
+  radius?: number;
+  maxRadius?: number;
+  reach?: number;
+}
+
+export interface Snowball {
+  x: number;
+  y: number;
+  /** Map pixels per tick */
+  vx: number;
+  vy: number;
+  /** Map pixels rolled, its radius (world units), how far it has turned (radians) */
+  rolled: number;
+  radius: number;
+  spin: number;
+}
+
+/** How a snowball ends: against a wall, where the slope flattens out, too far */
+export type SnowballEnd = "wall" | "flat" | "reach";
+
+export const SNOWBALL_RADIUS = 2.5;
+export const SNOWBALL_MAX_RADIUS = 9;
+/** Radius gained per map pixel rolled */
+export const SNOWBALL_GROWTH = 0.014;
+export const SNOWBALL_REACH = 700;
+/** Speed at the start, at most (map pixels per tick) */
+export const SNOWBALL_START_SPEED = 0.9;
+export const SNOWBALL_MAX_SPEED = 3.2;
+/** Speed gained per tick per unit of slope (map pixels per tick), kept per tick */
+export const SNOWBALL_GRAVITY = 0.14;
+export const SNOWBALL_FRICTION = 0.994;
+/** Slower than this once it has rolled SNOWBALL_SETTLE: it has stopped going down */
+export const SNOWBALL_STOP = 0.45;
+export const SNOWBALL_SETTLE = 50;
+/** Rolling at once from one trap at most */
+export const SNOWBALL_MAX_ACTIVE = 3;
+/** A kart's half size against a snowball (map pixels) */
+export const SNOWBALL_KART = 3;
+
+/** A deterministic hash of a launch's number: 0..1 */
+function launchHash(k: number): number {
+  let h = Math.imul(k ^ 0x9e_37_79_b9, 0x85_eb_ca_6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2_b2_ae_35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4_294_967_296;
+}
+
+/** Race time of the k-th snowball's launch (k from 0) */
+export function snowballLaunch(trap: SnowballTrap, k: number): number {
+  const jitter = trap.jitter ?? 0;
+  return (trap.phase ?? 0) + k * trap.period + jitter * (launchHash(k) * 2 - 1);
+}
+
+/** The snowballs launched after race time t0, up to t1 (their numbers) */
+export function snowballsLaunched(
+  trap: SnowballTrap,
+  t0: number,
+  t1: number
+): number[] {
+  const jitter = trap.jitter ?? 0;
+  const phase = trap.phase ?? 0;
+  const period = Math.max(1, trap.period);
+  const first = Math.max(0, Math.floor((t0 - phase - jitter) / period));
+  const last = Math.ceil((t1 - phase + jitter) / period);
+  const out: number[] = [];
+  for (let k = first; k <= last; k++) {
+    const at = snowballLaunch(trap, k);
+    if (at > t0 && at <= t1) {
+      out.push(k);
+    }
+  }
+  return out;
+}
+
+/** The ground's slope at (x, y): its height's rise per map pixel along x and y */
+export function slopeAt(
+  heightAt: (x: number, y: number) => number,
+  x: number,
+  y: number
+): Point2 {
+  const d = 3;
+  return [
+    (heightAt(x + d, y) - heightAt(x - d, y)) / (2 * d),
+    (heightAt(x, y + d) - heightAt(x, y - d)) / (2 * d),
+  ];
+}
+
+/** A snowball leaving its trap: its way given, or down the slope */
+export function launchSnowball(
+  trap: SnowballTrap,
+  heightAt: (x: number, y: number) => number
+): Snowball {
+  let [dx, dy] = [trap.dx ?? 0, trap.dy ?? 0];
+  if (!dx && !dy) {
+    const [gx, gy] = slopeAt(heightAt, trap.x, trap.y);
+    [dx, dy] = [-gx, -gy];
+  }
+  const length = Math.hypot(dx, dy) || 1;
+  return {
+    x: trap.x,
+    y: trap.y,
+    vx: (dx / length) * SNOWBALL_START_SPEED,
+    vy: (dy / length) * SNOWBALL_START_SPEED,
+    rolled: 0,
+    radius: trap.radius ?? SNOWBALL_RADIUS,
+    spin: 0,
+  };
+}
+
+/**
+ * One tick of a snowball: pulled down the slope, rolling on, growing; how it ends if
+ * it does (it is not moved into a wall)
+ */
+export function rollSnowball(
+  ball: Snowball,
+  trap: SnowballTrap,
+  heightAt: (x: number, y: number) => number,
+  isWall: (x: number, y: number) => boolean
+): SnowballEnd | null {
+  const [gx, gy] = slopeAt(heightAt, ball.x, ball.y);
+  ball.vx = (ball.vx - gx * SNOWBALL_GRAVITY) * SNOWBALL_FRICTION;
+  ball.vy = (ball.vy - gy * SNOWBALL_GRAVITY) * SNOWBALL_FRICTION;
+  let speed = Math.hypot(ball.vx, ball.vy);
+  if (speed > SNOWBALL_MAX_SPEED) {
+    ball.vx *= SNOWBALL_MAX_SPEED / speed;
+    ball.vy *= SNOWBALL_MAX_SPEED / speed;
+    speed = SNOWBALL_MAX_SPEED;
+  }
+  if (speed > 0) {
+    // (its front, half its radius ahead: the wall reached)
+    const ahead = speed + ball.radius * 0.5;
+    const fx = ball.x + (ball.vx / speed) * ahead;
+    const fy = ball.y + (ball.vy / speed) * ahead;
+    if (isWall(fx, fy)) {
+      return "wall";
+    }
+  }
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+  ball.rolled += speed;
+  ball.radius = Math.min(
+    trap.maxRadius ?? SNOWBALL_MAX_RADIUS,
+    (trap.radius ?? SNOWBALL_RADIUS) + SNOWBALL_GROWTH * ball.rolled
+  );
+  ball.spin += speed / ball.radius;
+  if (ball.rolled > (trap.reach ?? SNOWBALL_REACH)) {
+    return "reach";
+  }
+  if (ball.rolled > SNOWBALL_SETTLE && speed < SNOWBALL_STOP) {
+    return "flat";
+  }
+  return null;
+}
+
+/** The snowball runs into a kart at (x, y), `lift` over the ground (jumping over it) */
+export function snowballHits(
+  ball: Snowball,
+  x: number,
+  y: number,
+  lift: number
+): boolean {
+  return (
+    Math.hypot(ball.x - x, ball.y - y) <= ball.radius + SNOWBALL_KART &&
+    lift < ball.radius * 1.6
+  );
 }

@@ -8,15 +8,19 @@ import {
   Color,
   DynamicDrawUsage,
   Group,
+  InstancedMesh,
   LineBasicMaterial,
   LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
   Object3D,
   PlaneGeometry,
+  Quaternion,
   RingGeometry,
   Scene,
+  Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Actions } from "../ai/ai-driver";
@@ -38,6 +42,7 @@ import {
   firingState,
   inRect,
   KART_TOP,
+  launchSnowball,
   laserBeams,
   laserState,
   LaserTrap,
@@ -46,10 +51,17 @@ import {
   rayCircle,
   rayRect,
   raySegment,
+  rollSnowball,
+  Snowball,
+  snowballHits,
+  snowballsLaunched,
+  SnowballTrap,
+  SNOWBALL_MAX_ACTIVE,
   SQUASH_HEIGHT,
   touchesBeam,
 } from "./trap";
 import { TrapSound } from "./trap-sounds";
+import { castleRunner } from "./castle-traps";
 
 /** What the traps need from the game */
 export interface TrapHost {
@@ -62,6 +74,8 @@ export interface TrapHost {
   /** The kart can be hit (in play, not carried by a magnet...) */
   active(racer: Racer): boolean;
   sound(kind: TrapSound, volume: number): void;
+  /** The kart falls through the floor (a trapdoor): put back as from the water */
+  fall?(racer: Racer, now: number): void;
 }
 
 /** A kart's half size against the crushers (map pixels) */
@@ -77,12 +91,12 @@ const SQUASH_TIME = 650;
 const SQUASH_POP = 250;
 const SQUASH_SCALE = 0.3;
 /** The AIs look this far ahead for traps (map pixels) */
-const AI_LOOK = 120;
+export const AI_LOOK = 120;
 /** The AIs reckon on at least this speed (map pixels per tick) */
 const AI_MIN_SPEED = 1.4;
 /** Margins of the AIs' timing (ms) before / after crossing */
-const AI_EARLY = 120;
-const AI_LATE = 160;
+export const AI_EARLY = 120;
+export const AI_LATE = 160;
 /** Closer than this (plus per speed unit), an AI brakes hard (map pixels) */
 const AI_BRAKE = 20;
 const AI_BRAKE_PER_SPEED = 8;
@@ -98,7 +112,7 @@ const ARC_REFRESH = 55;
 /** Above the plate this high, a kart is not shocked */
 const ARC_CLEAR = 2.5;
 
-interface Runner {
+export interface Runner {
   tick(now: number, t: number, racers: Racer[], player: Racer): void;
   render(now: number, t: number): void;
   /** The kart can't go from where it is to (x, y) */
@@ -112,7 +126,7 @@ interface Runner {
 }
 
 /** Shared by the traps: puffs, shakes, sounds, squashed karts */
-interface TrapFx {
+export interface TrapFx {
   host: TrapHost;
   scene: Scene;
   puffs: Puffs;
@@ -124,7 +138,7 @@ interface TrapFx {
 
 /**
  * The traps of a circuit (lasers across the corridors, crushers dropping from the
- * ceiling, electric plates): their timing from the race clock, hits on the karts,
+ * ceiling, electric plates, snowballs rolling down a slope): their timing from the race clock, hits on the karts,
  * walls while a crusher is down, the AIs' caution, low-poly visuals.
  */
 export class Traps implements TrapFx {
@@ -162,6 +176,14 @@ export class Traps implements TrapFx {
         case "arc": {
           this.runners.push(new Arc(trap, this));
           break;
+        }
+        case "snowball": {
+          this.runners.push(new Snowballs(trap, this));
+          break;
+        }
+        default: {
+          // (Dédale Ninja's: castle-traps.ts)
+          this.runners.push(castleRunner(trap, this));
         }
       }
     }
@@ -317,14 +339,14 @@ export class Traps implements TrapFx {
 // ---- Helpers ----
 
 /** Height of the kart above the floor (in the air, hopping) */
-function liftOf(racer: Racer, host: TrapHost, now: number): number {
+export function liftOf(racer: Racer, host: TrapHost, now: number): number {
   const ground = host.heightAt(racer.x, racer.y);
   const h = Number.isNaN(racer.h) ? ground : racer.h;
   return Math.max(0, h - ground) + host.hopHeight(racer, now);
 }
 
 /** A box geometry of one color (vertex colors), moved by (x, y, z) */
-function colorBox(
+export function colorBox(
   sx: number,
   sy: number,
   sz: number,
@@ -336,7 +358,10 @@ function colorBox(
   return colored(new BoxGeometry(sx, sy, sz).translate(x, y, z), color);
 }
 
-function colored(geometry: BufferGeometry, color: Color): BufferGeometry {
+export function colored(
+  geometry: BufferGeometry,
+  color: Color
+): BufferGeometry {
   const count = geometry.getAttribute("position").count;
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -346,7 +371,7 @@ function colored(geometry: BufferGeometry, color: Color): BufferGeometry {
   return geometry;
 }
 
-function merge(geometries: BufferGeometry[]): BufferGeometry {
+export function merge(geometries: BufferGeometry[]): BufferGeometry {
   const merged = mergeGeometries(geometries) ?? new BufferGeometry();
   for (const geometry of geometries) {
     geometry.dispose();
@@ -354,7 +379,7 @@ function merge(geometries: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
-function glowMaterial(opacity = 1): MeshBasicMaterial {
+export function glowMaterial(opacity = 1): MeshBasicMaterial {
   return new MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -364,7 +389,7 @@ function glowMaterial(opacity = 1): MeshBasicMaterial {
   });
 }
 
-function disposeTree(scene: Scene, root: Object3D) {
+export function disposeTree(scene: Scene, root: Object3D) {
   scene.remove(root);
   root.traverse((object) => {
     if (object instanceof Mesh || object instanceof LineSegments) {
@@ -1081,5 +1106,130 @@ class Arc implements Runner {
     }
     this.bolts.geometry.getAttribute("position").needsUpdate = true;
     this.bolts.visible = shown > 0;
+  }
+}
+
+// ---- Snowballs ----
+
+/** Burst: puffs of snow thrown out (few: mobiles), how long they fly (ms) */
+const SNOW_PUFFS = 6;
+const SNOW_PUFF_LIFE = 700;
+
+/**
+ * Snowballs rolling down a slope (trap.ts rollSnowball): one low-poly ball drawn as
+ * many times as there are rolling (an instanced mesh), turning as it rolls, bursting
+ * in a puff of snow; a kart in their way is spun out (the game's hit, as an object's)
+ */
+class Snowballs implements Runner {
+  private readonly balls: Snowball[] = [];
+  private readonly mesh: InstancedMesh;
+  private readonly matrix = new Matrix4();
+  private readonly position = new Vector3();
+  private readonly rotation = new Quaternion();
+  private readonly scale = new Vector3();
+  private readonly axis = new Vector3();
+  private lastT = 0;
+
+  constructor(
+    private readonly trap: SnowballTrap,
+    private readonly fx: TrapFx
+  ) {
+    // A snowball of radius 1: flat-shaded snow, a few lumps showing it turn
+    const b = new LowPolyBuilder(() => 0, 21);
+    b.blob([0, 0, 0], 1, 1, "#f2f7fc", 0.16);
+    b.blob([0.62, 0.2, 0.55], 0.42, 0.42, "#d4e2f0", 0.2);
+    b.blob([-0.5, -0.45, -0.5], 0.38, 0.38, "#dce8f4", 0.2);
+    const geometry = b.mesh()?.geometry ?? new BufferGeometry();
+    this.mesh = new InstancedMesh(
+      geometry,
+      new MeshBasicMaterial({ vertexColors: true }),
+      SNOWBALL_MAX_ACTIVE
+    );
+    this.mesh.count = 0;
+    // (they roll far from their start: never culled as a whole)
+    this.mesh.frustumCulled = false;
+    fx.scene.add(this.mesh);
+  }
+
+  tick(now: number, t: number, racers: Racer[], player: Racer) {
+    const host = this.fx.host;
+    const launched = snowballsLaunched(this.trap, this.lastT, t).length;
+    for (let k = 0; k < launched; k++) {
+      if (this.balls.length < SNOWBALL_MAX_ACTIVE) {
+        this.balls.push(launchSnowball(this.trap, host.heightAt));
+      }
+    }
+    this.lastT = t;
+    for (let i = this.balls.length - 1; i >= 0; i--) {
+      const ball = this.balls[i];
+      let end: string | null = rollSnowball(
+        ball,
+        this.trap,
+        host.heightAt,
+        host.isWall
+      );
+      for (const racer of racers) {
+        if (
+          snowballHits(ball, racer.x, racer.y, liftOf(racer, host, now)) &&
+          host.hit(racer, now)
+        ) {
+          end = "kart";
+        }
+      }
+      if (end) {
+        this.burst(now, ball, player);
+        this.balls.splice(i, 1);
+      }
+    }
+  }
+
+  render() {
+    const host = this.fx.host;
+    this.balls.forEach((ball, i) => {
+      const ground = host.heightAt(ball.x, ball.y);
+      this.position.set(ball.x, -ball.y, ground + ball.radius * 0.85);
+      // (rolling round the horizontal axis across its way)
+      this.axis.set(ball.vy, ball.vx, 0);
+      if (this.axis.lengthSq() > 0) {
+        this.axis.normalize();
+        this.rotation.setFromAxisAngle(this.axis, ball.spin);
+      }
+      this.scale.setScalar(ball.radius);
+      this.matrix.compose(this.position, this.rotation, this.scale);
+      this.mesh.setMatrixAt(i, this.matrix);
+    });
+    this.mesh.count = this.balls.length;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  threat(): number | null {
+    // (the AIs drive on: hit now and then, never held up)
+    return null;
+  }
+
+  dispose() {
+    this.fx.scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    (this.mesh.material as MeshBasicMaterial).dispose();
+    this.mesh.dispose();
+  }
+
+  /** A puff of snow where it ends */
+  private burst(now: number, ball: Snowball, player: Racer) {
+    const z = this.fx.host.heightAt(ball.x, ball.y) + ball.radius * 0.6;
+    this.fx.soundAt("slam", ball.x, ball.y, player);
+    for (let i = 0; i < SNOW_PUFFS; i++) {
+      const a = (i / SNOW_PUFFS) * Math.PI * 2;
+      const v = 0.02 + 0.004 * ball.radius;
+      this.fx.puffs.puff(
+        now,
+        "snow",
+        [ball.x, -ball.y, z],
+        [Math.cos(a) * v, Math.sin(a) * v, 0.025],
+        ball.radius * 0.45,
+        -0.0004,
+        SNOW_PUFF_LIFE
+      );
+    }
   }
 }

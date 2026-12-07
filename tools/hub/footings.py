@@ -98,6 +98,7 @@ PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
            ("portcrane", 1), ("portcrane", 4),
            ("tinastand", 1), ("tinastand", 2), ("tinastand", 4),
            ("rooftower", 1), ("rooftower", 2),
+           "cablepylon",
            ("orbitpad", 1), ("orbitpad", 2), ("orbitpad", 8),
            ("tourplace", 1), ("castle", 8)}
 #: Not standing on the ground (a gate's lintel on its two pillars)

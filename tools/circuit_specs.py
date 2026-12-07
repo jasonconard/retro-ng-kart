@@ -1,5 +1,11 @@
 """The drivers' circuits (and the Neon Cup's last two), built by build_circuits.py.
 
+A spec with `built_by` is now built by its own script (build_circuits.py skips it). Frost
+Peak's keeps only its name and theme: its track is its script's (tools/frost_peak_map.py),
+read from there by the hub's tools (tools/hub/circuits.py lays it on the island).
+Dédale Ninja's too (tools/ninja_castle_map.py, a castle in relief: the hub's tools lay
+it, tools/hub/ninja_castle.py).
+
 Centerlines in 32px tiles (a 40×40 grid), driven in their order (the start on the first
 segment). Regions: rectangles in map pixels.
 """
@@ -34,17 +40,7 @@ def lamp(image, width=6, height=26, spacing=150, source=None):
 SPECS = [
     {
         "id": "frost-peak", "name": "Frost Peak", "theme": "frost", "kind": "open",
-        "half": 44, "sky": "#9fc6ea",
-        "centerline": [(6, 34), (6, 8), (12, 4), (20, 8), (26, 4), (34, 7), (35, 17),
-                       (27, 20), (34, 27), (30, 35), (18, 33), (12, 28)],
-        "track_crop": (0.3, 0, 0.7, 1), "off_texture": "off",
-        "edge": [(70, 90, 120)],
-        "decor": [
-            {"name": "tree", "image": "tree", "width": 16, "height": 22, "count": 70},
-            {"name": "rock", "image": "rock", "width": 12, "height": 10, "count": 25},
-        ],
-        "boxes": [{"count": 6, "sizes": [64, 96], "heights": [40, 56], "facade": "wall"}],
-        "weather": {"type": "rain", "density": 0, "grip": 0.45},
+        "built_by": "tools/frost_peak_map.py",
     },
     {
         "id": "lava-works", "name": "Lava Works", "theme": "lava", "kind": "open",
@@ -121,17 +117,11 @@ SPECS = [
     },
     {
         "id": "ninja-maze", "name": "Dédale Ninja", "theme": "ninja", "kind": "walls",
-        "half": 40, "gap": 12, "sky": "#0c1430",
-        "centerline": [(4, 4), (14, 4), (14, 10), (10, 10), (10, 16), (20, 16), (20, 4),
-                       (36, 4), (36, 14), (28, 14), (28, 22), (36, 22), (36, 36), (24, 36),
-                       (24, 28), (14, 28), (14, 36), (4, 36)],
-        "regions": [{"rect": (0, 20 * T, 40 * T, 40 * T), "facade": "wall2"}],
-        "heights": [64, 80],
-        "lamp": lamp("lantern", width=8, height=14, spacing=130),
-        "lighting": night(0.5, "#7080b0", "#ffcc80", sky=0.6, head=12),
+        "built_by": "tools/ninja_castle_map.py",
     },
     {
         "id": "volcano-jungle", "name": "Jungle Volcanique", "theme": "jungle", "kind": "open",
+        "built_by": "tools/volcano_jungle_map.py",
         "half": 46, "sky": "#8fc0a0",
         "centerline": [(5, 6), (18, 5), (22, 12), (30, 6), (36, 12), (32, 20), (36, 28),
                        (28, 34), (20, 30), (12, 35), (5, 28)],

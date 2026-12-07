@@ -303,12 +303,13 @@ export class RacerService {
 
   /**
    * 0..1, share of the gap between the kart's rotation and its moving direction caught
-   * up each tick: 1 on a dry ground
+   * up each tick: 1 on a dry ground (the weather's grip, times the ground's: ice)
    */
   public getGrip(racer: Racer): number {
     const weatherGrip = this.terrain
       ? (this.terrain.grip ?? 1)
-      : (this.circuitService.weather?.grip ?? 1);
+      : (this.circuitService.weather?.grip ?? 1) *
+        this.circuitService.gripAt(racer.x, racer.y);
     if (weatherGrip >= 1) {
       return 1;
     }

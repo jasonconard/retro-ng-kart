@@ -25,6 +25,10 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { HubMapComponent } from "./hub-map.component";
+import { HubPauseMenuComponent } from "./hub-pause-menu/hub-pause-menu.component";
+import { MenuSfxService } from "../../shared/services/menu-sfx.service";
+import { Driver } from "../../engine/models/driver";
+import { HubProfileChoice } from "../../engine/hub/hub-profile";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -36,20 +40,23 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
  * race, the minimap), the touch controls on the touch screens. Near a race's entrance,
  * Enter launches it (back on the island after); driving onto a teleport pad (the alien
- * ship's) launches its race after a flash; Escape goes back to the menu. [ / ] (or
- * Page down / up) move the island's clock by an hour, N
- * forces the next weather.
+ * ship's) launches its race after a flash; Escape (or the Pause button) opens the pause
+ * menu over the frozen game. [ / ] (or Page down / up) move the island's clock by an
+ * hour, N forces the next weather.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-page",
   templateUrl: "./hub-page.component.html",
   styleUrls: ["./hub-page.component.scss"],
-  imports: [StickComponent, HubMinimapComponent, HubMapComponent],
+  imports: [
+    StickComponent,
+    HubMinimapComponent,
+    HubMapComponent,
+    HubPauseMenuComponent,
+  ],
   host: {
-    "(document:keydown.escape)": "back()",
-    "(document:keydown.enter)": "enter()",
-    "(document:keydown)": "clockKey($event)",
+    "(document:keydown)": "onKey($event)",
     "(window:resize)": "hub.resize()",
   },
 })
@@ -62,6 +69,7 @@ export class HubPageComponent implements OnDestroy {
   private state = inject(MenuStateService);
   private hubState = inject(HubStateService);
   private readonly settings = inject(SettingsService).settings;
+  private sfx = inject(MenuSfxService);
 
   private readonly screen =
     viewChild.required<ElementRef<HTMLElement>>("screen");
@@ -87,6 +95,17 @@ export class HubPageComponent implements OnDestroy {
   readonly mapOpen = signal(false);
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
+  /** The pause menu open: the game frozen under it */
+  readonly pauseOpen = signal(false);
+  private readonly pauseMenu = viewChild(HubPauseMenuComponent);
+  /** What the pause may change, as it was when it opened */
+  private beforePause: { driver: Driver; profile: HubProfileChoice } | null =
+    null;
+  /** Where the kart waits, in the pause menu */
+  readonly place = computed(() => {
+    const hud = this.hub.hud();
+    return ["Île n°1", hud.biome, hud.clock].filter(Boolean).join(" · ");
+  });
 
   toggleMap(open = !this.mapOpen()) {
     if (this.hub.loading() || this.hub.error()) {
@@ -94,6 +113,21 @@ export class HubPageComponent implements OnDestroy {
     }
     this.mapOpen.set(open);
     this.hub.setPaused(open);
+  }
+
+  /** The keys: to the pause menu while it is open, else the island's ones */
+  onKey(event: KeyboardEvent) {
+    if (this.pauseOpen()) {
+      this.pauseMenu()?.onKey(event);
+      return;
+    }
+    if (event.key === "Escape") {
+      this.back();
+    } else if (event.key === "Enter") {
+      this.enter();
+    } else {
+      this.clockKey(event);
+    }
   }
 
   /**
@@ -192,11 +226,67 @@ export class HubPageComponent implements OnDestroy {
     });
   }
 
+  /** Escape: the map closed, else the pause menu */
   back() {
     if (this.mapOpen()) {
       this.toggleMap(false);
       return;
     }
+    this.openPause();
+  }
+
+  /** The pause menu over the game: the kart, the clock, the physics and the engine stop */
+  openPause() {
+    if (this.pauseOpen() || this.launching || this.teleporting()) {
+      return;
+    }
+    // (the island not there: nothing to pause, back to the title as before)
+    if (this.hub.loading() || this.hub.error()) {
+      this.router.navigate(["/"]);
+      return;
+    }
+    if (this.mapOpen()) {
+      this.mapOpen.set(false);
+    }
+    this.beforePause = {
+      driver: this.state.preparedDriver(),
+      profile: this.settings().hubProfile,
+    };
+    this.hub.setPaused(true, true);
+    this.pauseOpen.set(true);
+    this.sfx.play("confirm");
+  }
+
+  /**
+   * Back to the game: a new driver or new parts put on the kart (its sprite reloaded),
+   * a new island profile rebuilds the island where the kart is
+   */
+  resume() {
+    if (!this.pauseOpen()) {
+      return;
+    }
+    this.pauseOpen.set(false);
+    const before = this.beforePause;
+    this.beforePause = null;
+    const prepared = this.state.preparedDriver();
+    const driverChanged = !!before && before.driver !== prepared;
+    if (driverChanged) {
+      this.state.commitDriver();
+    }
+    if (before && before.profile !== this.settings().hubProfile) {
+      const at = this.hub.position();
+      this.hub.start(this.screen().nativeElement, prepared, at);
+      return;
+    }
+    if (driverChanged) {
+      void this.hub.setDriver(prepared);
+    }
+    this.hub.setPaused(false);
+  }
+
+  /** Back to the title screen (confirmed in the pause menu) */
+  quitToTitle() {
+    this.pauseOpen.set(false);
     this.router.navigate(["/"]);
   }
 

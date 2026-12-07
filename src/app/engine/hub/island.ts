@@ -290,6 +290,53 @@ export const CLIFF_GALLERY_WALLS: readonly SolidBox[] = [
   [22.2, 0, 1.8, 12],
 ];
 
+/**
+ * Frost Peak's tunnels' vault's walls (model units, hub-props.ts FROST_VAULT: the road
+ * along y, its walls at x ±29.3, a section 24 long), its portals' rock either side of
+ * the mouth, its finish banner's posts (FROST_FINISH: x ±34.7)
+ */
+export const FROST_VAULT_WALLS: readonly SolidBox[] = [
+  [-30.1, 0, 0.8, 12],
+  [30.1, 0, 0.8, 12],
+];
+export const FROST_PORTAL_ROCK: readonly SolidBox[] = [
+  [-35, 0, 5.6, 2],
+  [35, 0, 5.6, 2],
+];
+export const FROST_FINISH_POSTS: readonly SolidBox[] = [
+  [-34.7, 0, 1.1, 1.1],
+  [34.7, 0, 1.1, 1.1],
+];
+/** A turn's chevron board's posts (hub-props.ts FROST_CHEVRON: x ±5.3) */
+export const FROST_CHEVRON_POSTS: readonly SolidBox[] = [
+  [-5.33, 0, 0.4, 0.4],
+  [5.33, 0, 0.4, 0.4],
+];
+
+/**
+ * Dédale Ninja's castle's pieces (model units, a px each: hub-props.ts NINJA_FACE,
+ * NINJA_BASE, NINJA_PARAPET, NINJA_GALLERY, laid at 100 / 1.5 %): a face's wall along
+ * x (its section 32 long), the stone base's edge (its coping out to +y), a parapet, a
+ * covered gallery's walls either side of the road (along y, its section 24 long); the
+ * keep's platform, a gate's posts, a portal's posts
+ */
+export const NINJA_FACE_WALL: readonly SolidBox[] = [[0, 0.4, 16, 1.2]];
+export const NINJA_BASE_EDGE: readonly SolidBox[] = [[0, 8, 16, 7.5]];
+export const NINJA_PARAPET_WALL: readonly SolidBox[] = [[0, 0, 12, 1.6]];
+export const NINJA_GALLERY_WALLS: readonly SolidBox[] = [
+  [-33.8, 0, 0.8, 12],
+  [33.8, 0, 0.8, 12],
+];
+export const NINJA_KEEP: readonly [number, number] = [46, 46];
+export const NINJA_GATE_POSTS: readonly SolidBox[] = [
+  [-40, 0, 1.6, 1.6],
+  [40, 0, 1.6, 1.6],
+];
+export const NINJA_PORTAL_POSTS: readonly SolidBox[] = [
+  [-32.5, 0.5, 1.6, 1.6],
+  [32.5, 0.5, 1.6, 1.6],
+];
+
 /** A prop's solid: see SOLID_PROPS */
 export type SolidShape =
   | number
@@ -536,6 +583,14 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   roofgear: [10, 12.7],
   // (the breakwater's granite blocks at the foot of the city's quays)
   breakwater: 5,
+  // (Frost Peak's run: its tunnels' vault, portals, nets, banners and finish banner,
+  // their variants' own, SOLID_VARIANTS, the biggest here)
+  frostvault: FROST_VAULT_WALLS,
+  frostrun: FROST_FINISH_POSTS,
+  // (Dédale Ninja's castle: its walls, base, parapets, galleries; its keep, gates,
+  // banners and portals; their variants' own, SOLID_VARIANTS, the biggest here)
+  castlewall: NINJA_GALLERY_WALLS,
+  castlekeep: NINJA_KEEP,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -685,6 +740,46 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     8: [[0, 6.5, 16 / 3, 6.5]],
     16: [[15.5, 0, 13.5, 32 / 3]],
   },
+  // (Frost Peak's run: a vault's section (with its lamp or not) its walls, a portal
+  // the rock either side of its mouth, a net's section its netting (thin along y),
+  // the chairlift's spans nothing (over the slope); its banners' poles, its finish
+  // banner's posts, its chevron boards' posts)
+  frostvault: {
+    1: FROST_VAULT_WALLS,
+    3: FROST_VAULT_WALLS,
+    4: FROST_PORTAL_ROCK,
+    8: [[0, 0, 0.5, 8]],
+    16: 0,
+  },
+  frostrun: {
+    1: 0.4,
+    2: 0.4,
+    4: 0.4,
+    8: 0.4,
+    16: FROST_FINISH_POSTS,
+    32: FROST_CHEVRON_POSTS,
+  },
+  // (Dédale Ninja's castle: a face's wall (its eave's end turned up or not), the
+  // stone base's edge, a parapet, a gallery's walls (its lantern or not); the keep's
+  // platform, a gate's posts, a banner's pole, a portal's posts)
+  castlewall: {
+    1: NINJA_FACE_WALL,
+    33: NINJA_FACE_WALL,
+    65: NINJA_FACE_WALL,
+    97: NINJA_FACE_WALL,
+    2: NINJA_BASE_EDGE,
+    4: NINJA_PARAPET_WALL,
+    8: NINJA_GALLERY_WALLS,
+    24: NINJA_GALLERY_WALLS,
+  },
+  castlekeep: {
+    1: NINJA_KEEP,
+    2: NINJA_GATE_POSTS,
+    4: 0.4,
+    8: 0.4,
+    16: 0.4,
+    32: NINJA_PORTAL_POSTS,
+  },
   roofgear: {
     1: [10, 12.7],
     2: [
@@ -710,6 +805,12 @@ export const SLOPED_PROPS: Record<string, number> = {
   // (Toit Néon's ramp's walls, `roofshell` 16, circuits.py ROOF_RAMP_WALL; its
   // façades level, their hue under the span)
   roofshell: 32,
+  // (Frost Peak's run: its tunnels' vault and portals, its nets on the road's slope,
+  // its chairlift's spans on its cables', frost_run.py)
+  frostvault: 32,
+  // (Dédale Ninja's covered galleries over its stairs, ninja_castle.py; its walls,
+  // base and parapets level, their hue under the span)
+  castlewall: 128,
 };
 /** A sloped prop's grade code for a level road, its codes, its lift code for none */
 export const SLOPE_ZERO = 64;

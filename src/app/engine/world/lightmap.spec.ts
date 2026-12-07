@@ -10,6 +10,22 @@ describe("lightmap", () => {
     expect(hexToRgb("#ff8000")).toEqual([1, 128 / 255, 0]);
   });
 
+  it("is darker under the shelters (shade), the lights still adding up", () => {
+    const lightmap = computeLightmap(
+      100,
+      100,
+      1,
+      "#ffffff",
+      [{ x: 80, y: 20, radius: 12, intensity: 1, color: "#ffffff" }],
+      4,
+      { rects: [[60, 0, 40, 40]], ambient: 0.25 }
+    );
+    const out: [number, number, number] = [0, 0, 0];
+    expect(sampleLight(lightmap, 10, 10, out)).toEqual([1, 1, 1]);
+    expect(sampleLight(lightmap, 64, 36, out)[0]).toBeCloseTo(0.25);
+    expect(sampleLight(lightmap, 80, 20, out)[0]).toBeGreaterThan(0.8);
+  });
+
   it("is the ambient light far from the lights, brighter close to them", () => {
     const lightmap = computeLightmap(100, 100, 0.5, "#ffffff", [
       { x: 50, y: 50, radius: 20, intensity: 1, color: "#ff0000" },

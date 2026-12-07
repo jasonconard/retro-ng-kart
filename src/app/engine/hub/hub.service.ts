@@ -1,3 +1,4 @@
+import { firstValueFrom } from "rxjs";
 import { disposeHubDecals, setHubDecals } from "./hub-decals";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
@@ -227,6 +228,8 @@ export class HubService {
   private hudAt = 0;
   private running = false;
   private paused = false;
+  /** Paused with the engine's sound stopped (the pause menu) */
+  private silent = false;
   /** The sites entered by a teleport pad */
   private pads: IslandSite[] = [];
   /**
@@ -240,6 +243,7 @@ export class HubService {
     this.stop();
     this.running = true;
     this.paused = false;
+    this.silent = false;
     this.container = container;
     this.loading.set(true);
     this.error.set(null);
@@ -334,12 +338,52 @@ export class HubService {
     return `${ISLAND}${name}`;
   }
 
-  /** The kart waits (the map open), or drives again */
-  setPaused(paused: boolean) {
+  /**
+   * The kart waits (the map, the pause menu open), or drives again. While paused the
+   * physics, the island's clock and its weather stand still; `silent`: the engine too.
+   */
+  setPaused(paused: boolean, silent = false) {
     this.paused = paused;
+    if (paused && silent) {
+      this.silent = true;
+      this.audio.stopSound(SoundKey.engine);
+      this.audio.stopSound(SoundKey.drift);
+    }
     if (!paused) {
       // (no catching up the time spent on the map)
       this.lastFrame = performance.now();
+      if (this.silent) {
+        this.silent = false;
+        if (this.running && this.player) {
+          this.audio.playSound(SoundKey.engine);
+        }
+      }
+    }
+  }
+
+  /**
+   * Another driver (or other garage parts) on the kart: its sprite reloaded in place,
+   * the island kept as it is
+   */
+  async setDriver(driver: Driver): Promise<void> {
+    const player = this.player;
+    if (!player || !this.scene) {
+      return;
+    }
+    const old = player.design;
+    player.driver = driver;
+    player.name = driver.name;
+    const design = await firstValueFrom(
+      this.racerService.loadDesignElement(player)
+    );
+    if (this.player !== player || !this.scene) {
+      design.material.dispose();
+      return;
+    }
+    this.scene.add(design.obj);
+    if (old && old !== design) {
+      old.obj.removeFromParent();
+      old.material.dispose();
     }
   }
 
@@ -897,7 +941,9 @@ export class HubService {
 
     this.renderPlayer(x, y, alpha, delta, now);
     const camera = this.camera;
-    this.updateSky(delta, camera.position, x, y);
+    // (paused: the clock, the weather and the sea stand still)
+    const live = this.paused ? 0 : delta;
+    this.updateSky(live, camera.position, x, y);
     const arrow = windOnScreen(
       this.wind.angle,
       this.player.rotation,
@@ -907,7 +953,7 @@ export class HubService {
       this.windArrow.set(arrow);
     }
     this.water.update(
-      Math.min(0.1, delta / 1000),
+      Math.min(0.1, live / 1000),
       camera.position.x,
       camera.position.y
     );
@@ -930,7 +976,9 @@ export class HubService {
     renderer.render(this.farScene, farCamera);
     renderer.clearDepth();
     renderer.render(this.scene, camera);
-    this.kartSound();
+    if (!this.silent) {
+      this.kartSound();
+    }
 
     if (now - this.hudAt > 250) {
       this.hudAt = now;

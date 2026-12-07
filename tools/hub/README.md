@@ -14,7 +14,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 19 biomes, 42 104 props, 72 % land.
+east. Today's export: 19 biomes, 42 642 props, 72 % land.
 
 ## Generation
 
@@ -345,8 +345,8 @@ road runs along a cliff, the rock cut in an overhang over the road on the uphill
 open on the void by a stone arcade. Each road is sampled every 15 px against the ground
 3 to 5 cells beyond each edge: a stretch of 6, 5 or 4 bays of 36 px needs the uphill
 side 20 px over the road on average, the downhill side 18 px below, at least half that
-at 75 % of its samples, a grade of 31 % at most, off water, circuits, junctions and
-sites; the best kept 450 px apart, 60 px off the galleries, 300 px off the tunnel, only
+at 75 % of its samples, a grade of 31 % at most, off water, circuits (and their
+rings), junctions and sites; the best kept 450 px apart, 60 px off the galleries, 300 px off the tunnel, only
 plants and walls under its band (removed). When fewer than 3 are found, stretches kept
 off only by a gallery are tried again shortened (FIT_CLEAR). One type, `cliffgallery`,
 its pieces as variants (`PARTS`): vault segments (hue 1, one every 12 px; hue 9 with a
@@ -971,12 +971,15 @@ tools/build_circuits.py from tools/circuit_specs.py: its centreline the spec's s
 `_centerline`; no heightmap means flat at the ring's median; no light baked in),
 `tilt` (laid on the least-squares plane of the ground round it), `lake` / `pools` /
 `sea` (its void or water handled as water), `deck` (a bridge deck over its water),
-`roof` (a deck raised on a building), `maze` (walls from its closed tiles), `sprites`
+`roof` (a deck raised on a building), `sprites`
 (its sprite types as hub props, at a share of their size), `buildings` (its map's
 boxes as a hub type), `headings`, `boxes`, `spill` (its biome spilt round the square,
 a noisy edge), `swept` (no weather cover on its decal: `hubSwept` in hub-light.ts),
 `bare` (no wild grass on its decal), `unlit` (a hand-drawn map, no light to divide
-out). A module may give `build()` and `baked_light(t)` (the light divided out of its
+out), `fit` / `floor` / `smooth` / `torrent` / `despike` / `cut` / `road_red` /
+`models` / `marks` / `run` (Frost Peak's: see below), `module` / `castle` /
+`link` / `edge_fill` (Dédale Ninja's: see below). Each square and its ring are
+also kept in `fin["ring"]`: no half tunnel is cut there. A module may give `build()` and `baked_light(t)` (the light divided out of its
 map).
 
 Its ground: `decal_image` returns its image (the map turned, its baked light divided
@@ -1037,28 +1040,86 @@ Today (base px, props, the export's summary):
   spur `[TINA_ROAD, TINA_BEND, TINA_TRACK]` from the village road (7 062, 12 755).
   Sprites: flags `tinaprop` 4, tyre stacks `tinaprop` 2; its map's five stands as
   `tinastand` 1 (`buildings`, turned toward the track, `track_px`); 64 props.
-- Frost Peak (`frost-peak`, `built`, `tilt`): x0 15 936, y0 5 152, 1 turn, snow, road
-  half 48. On the slope south of the pass, under its station: laid on the ground's
-  plane (9.3 %: +1.24 px a cell east, -0.82 south; base 129 at its middle). Start
-  (16 175, 5 344) at its north-west corner heading east (arch rotation 270°). Spur
-  `[FROST_ROAD, FROST_BEND, FROST_TRACK]` from the road up to the pass (15 865, 5 019).
-  FROST_PASS stays in FORMER_SITES and KEPT_PLACES (its station, tunnel and half
-  tunnels as they were); `place_mountain_sites(late=)` keeps the hamlets LATE_REACH (26
-  cells) off it; `keep_roads` (`roads_kept`, KEPT_BANKS 3 cells) keeps the roads not
-  ending in its square; `spill`, `swept`; sprites `snowpine` 52 %, `rock` 67 %; 95
-  props.
-- Dédale Ninja (`ninja-maze`, `built`, `maze`): x0 5 584, y0 4 224, 1 turn, sakura,
-  road half 52. South of its hidden village (former site NINJA_JUNCTION (0.21, 0.18)),
-  between the road from the city, Dojo Sakura and the river, on the hills' slope: flat
-  at 118 px, eased over `blend` 9 cells only, over a `ramp` along its spur (25 % at
-  most); no plateau at its start (UNFLATTENED). Start (6 735, 4 400) in its north-east
-  corner heading south; spur `[NINJA_ROAD, NINJA_STREET, NINJA_GATE]` from the road
-  through the village (5 985, 3 637) down to a gate in its north wall (`maze.gate`).
-  Walls (`maze_walls`): each closed tile's side facing an open tile becomes `dojowall`
-  1 sections (64 px at most, scale 178: 40 px high), 270 in all; the decal on the
-  corridors only, the island's grass in the walled courts, a pagoda (`dojohall` 16) in
-  the two big courts and cherry trees in the others (`courts`); its lanterns as `torch`
-  (50). 330 props. The village's `_road_axis` skips the spur (SPUR_NEAR).
+- Frost Peak (`frost-peak`, `fit`, `run`): its mountain run (tools/frost_peak_map.py,
+  map 1 408 px, its precise heightmap -35..~350 px) at x0 15 808, y0 5 344 (square
+  x 15 808–17 232, y 5 344–6 768), not turned, snow. On the slope south of the pass:
+  its east side where the former square's was (the hamlet east of it, LATE_REACH, and
+  its ground unchanged), 192 px further south (road 6, kept, runs round its
+  north-west corner: no cliff against it). Its relief on the mountain's: `fit` 0.5
+  (least squares of its border against the ground round it: a level and a north-south
+  tilt, half the tilt kept: 7.2 %), raised so its lowest point (the torrent's floor)
+  stands `floor` 12 px over the sea (+59 px), `smooth` 5 (the border's ridges blurred
+  into the ring), `despike` 50 (the lone points at its cliff's edge). Its torrent
+  (`torrent`: its water at its own sloping heights, not levelled) ends cleanly short of
+  its east side (EDGE_FILL; no stream near to join). Its road the grounds' red 255
+  (`road_red`). Start (16 332, 5 535, h 174) on its col heading east. Spur
+  `[FROST_ROAD, FROST_BEND, FROST_TRACK]` straight south from road 6 below the pass
+  (16 214, 4 742) to the col, ~120 px before the start, cut into the ridge (`cut`:
+  within 40 px of its centreline the ground set to a straight grade, 184 → 172 px over
+  781 px, its sides sloping 1.2 px per px back to the ground, eased into road 6 over
+  96 px). `keep_roads`, `spill` 16, `swept`. Its models: firs `snowpine` (marked 1,
+  `marks`: those standing on its piste, dodged as in its race), boulders, spires, snow
+  poles `frostprop` 2, chalets `chalet` 1 (`models`), snowmen. `run`
+  (`frost_run.py`, after its props, on its relief as laid): its two tunnels (the
+  gallery along its west side x ≈ 15 997, y 5 644–6 487, and the rock tunnel in the
+  south, (16 255, 6 401)–(16 486, 6 502)) as `frostvault` 1 vault sections every 24 px (36 px long, ceiling 26 px, a
+  lamp 2 on every other one) between portals 4 at both ends, each leaning with the road
+  (SLOPED_PROPS 32: hue = bits + 32 × code); its safety nets `frostvault` 8 every 24
+  px; its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two
+  `cablestation` 1 at 83 %, its pylons placed where the relief needs them
+  (`lift_supports`, as frost.ts `liftSupports` in the race: each span as long as it
+  can, 60..170 px, its cables, straight with a light sag, never less than 28 px over
+  the highest ground across the line; a pylon 34 px high, raised up to 70 on a bulge;
+  none where its footing would show), `cablepylon` scaled for its arm to carry them
+  (its feet carried down under the ground: footings.py PLINTHS), its spans
+  `frostvault` 16 (two cables and chairs) every 48 px at most, overlapping, each
+  leaning with its cables from one support to the next (their lift unclamped: `_code`
+  `free`), so the cables run unbroken from station to station through every pylon's
+  arm (8 pylons, 23 spans today, cables 29..71 px over the ground);
+  `frostrun` 1/2/4/8 its banners, 16 its finish banner across the road, 32 its turns'
+  chevron boards (the race's `frost-chevron`: posts, a board, red chevrons; their
+  posts and the finish banner's the only solids). Vault walls stop the kart
+  (SOLID_VARIANTS: walls at ±30.1 units, portal rock, net posts); the camera (8 px up)
+  passes under the 26 px ceiling. 696 props (48 vault sections, 4 portals, 23 nets,
+  8 pylons, 23 spans, 22 banners, 4 chevron boards, 1 finish). (hub-props.ts
+  `PropMaterials.resize` keeps a grown mesh's userData: a sloped prop's mesh grown
+  past its first size had lost its `hubSlope`, its spans and vaults then drawn flat.)
+- Dédale Ninja (`ninja-maze`, `module` ninja_castle_map, `castle`): its Japanese
+  castle in tiers (tools/ninja_castle_map.py, map 1 536 px, its precise heightmap) at
+  x0 5 584, y0 4 224 (square x 5 584–7 120, y 4 224–5 760), turned half round (its
+  court and start in the north, toward the village), sakura, road half 35, `road_red`.
+  In the old maze's square south of its hidden village, between the road from the city,
+  Dojo Sakura and the river; eased over `blend` 9 cells, over a `ramp` along its spur;
+  no plateau at its start (UNFLATTENED). `relief` (`ninja_castle.py`, after the lake
+  step): the court at 130 px, its floors terraces on the island's points (a point on
+  floor f when its Chebyshev distance to the keep is within HALVES[f] + 8: each step
+  between two rows of points) at 162 / 198 / 234 / 270 px; its structures (galleries,
+  stairs, the chute, the road's edges) keep the race's heights; its moat the island's
+  water (1 366 points, 116 px, WATER_SURFACE relative), the band between the base and
+  MOAT_IN at the court's level on the court's side; dry points next to the water at
+  least BANK (3) px over it; its border's water kept up to `edge_fill` 2 cells from the
+  square's sides (no water wall); the second `shape_banks` skips it
+  (`fin["banks_kept"]`). Its spur `[NINJA_ROAD, NINJA_STREET, NINJA_GATE]` unchanged
+  (the village and its relief unchanged) from the road through the village (5 985,
+  3 637) straight south over the moat on a causeway (CAUSEWAY 40 px, ground at the
+  court's level, no water) into the court, then `link` (half 26) on to the track
+  beside its start. Start (6 442, 4 457, h 130) in its court heading west; keep
+  (≈ 6 351, 5 111) on the summit (270 px). `lay_castle` (after its props, on its
+  relief as laid): `castlewall` 1 faces (32 px sections on each floor's lattice square,
+  their eave tips 32 / 64 at the corners), 2 the stone base round the lowest floor,
+  4 parapets (24 px, where the race's run), 8 covered gallery sections every 16 px
+  (ceiling 26 px, a paper lantern 16 on every other one), each leaning with the road
+  (SLOPED_PROPS 128: hue = bits + 128 × code); `castlekeep` 1 the keep (a landmark:
+  LANDMARK_TYPES, a poorer model beyond LANDMARK_FAR_FROM), 2 its gates, 4 / 8 / 16
+  nobori (red, white, dark), 32 the galleries' portals; its finish banner `frostrun`
+  16. No animated trap. Its cherry trees, pines, stone lanterns (`dojowall` 2) and
+  rocks as the island's (`models`, turned at random: `spin`, local_uniform); the props
+  on the spur dropped (`off_spur`). Solids: the faces, the base's edge, the parapets,
+  the galleries' walls (±33.8 units: the road between them free), the keep's platform,
+  the gate and portal posts; the camera (8 px up) passes under the 26 px ceiling.
+  799 props (160 faces, 120 base, 253 parapets, 53 gallery sections, 2 portals, 2
+  gates, 5 nobori, 1 keep, 1 finish). The village's `_road_axis` skips the spur
+  (SPUR_NEAR).
 - Lava Works (`lava-works`, `built` with its void's heightmap): x0 25 904, y0 8 320, no
   turn, biome `forgevalley` spilt 16 cells, road half 52, base 47 px. In the lowland at
   the volcano's eastern foot, below its valley of forges (LAVA_VALLEY (0.875, 0.36),
@@ -1150,9 +1211,9 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | robot-factory (Usine de robots) | indoor | building (`factory`) |
 | soup-forest (Forêt Potage) | outdoor | laid (`built`), its kitchen (`soup_forest.py`) |
 | dojo-arena (Dojo Sakura) | arena | laid |
-| ninja-maze (Dédale Ninja) | outdoor | laid (`built`, `maze`), its village (`ninja_village.py`) |
+| ninja-maze (Dédale Ninja) | outdoor | laid (`castle`: its castle in relief, its moat, walls, galleries, keep), its village (`ninja_village.py`) |
 | valhalla (Valhalla) | outdoor | laid (`built`, `lake`), its hall (`valhalla_hall.py`) |
-| frost-peak (Frost Peak) | outdoor | laid (`built`, `tilt`), its station on the pass (`frost_pass.py`) |
+| frost-peak (Frost Peak) | outdoor | laid (`fit`, `run`: its relief, tunnels, chairlift), its station on the pass (`frost_pass.py`) |
 | ice-arena (Patinoire Glacier) | arena | laid |
 | volcano-jungle (Jungle Volcanique) | outdoor | laid (the volcano, its lava, its road) |
 | lava-works (Lava Works) | outdoor | laid (`built`), its valley of forges (`forge_valley.py`) |
@@ -1258,7 +1319,7 @@ Today: belvedere (18 496, 17 078) top 138 px; 1 stair, 4 arches, 3 cubes, 10 mir
 
 ### Dédale Ninja's hidden village (`ninja_village.py`)
 
-Dédale Ninja's maze is laid into the island just south of here (see "Circuits laid into
+Dédale Ninja's castle is laid into the island just south of here (see "Circuits laid into
 the island"); its former site (6 021, 3 686, on the sakura hills), the crossroads its
 spur road leaves from, is dressed. `export` calls `dress_ninja_village` after the
 illusion garden (SEED + 2026; plants and small things under its pieces removed). Its
@@ -1820,7 +1881,7 @@ the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
 something is beyond its tolerances (the night skill runs it after each round).
 
-Today: 19 biomes, 42 104 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
+Today: 19 biomes, 42 642 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; heights 0..1 484 px.
