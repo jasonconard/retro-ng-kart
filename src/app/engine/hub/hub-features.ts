@@ -241,7 +241,7 @@ export class HubFeatures {
 
   /**
    * Every frame: the live groups drawn (`light`: the belts' arrows by the hour; `tint`:
-   * the anti-gravity walls' light)
+   * the traps' and the anti-gravity walls' light, their glows left bright)
    */
   render(now: number, player: Racer, light = 1, tint: Color | null = null) {
     for (const group of this.groups) {
@@ -249,6 +249,9 @@ export class HubFeatures {
         continue;
       }
       group.traps?.render(now, group.ticks * PHYSICS_STEP, [player]);
+      if (tint) {
+        group.traps?.setLight(tint);
+      }
       group.belts?.setLight(light);
       group.belts?.render(now);
       group.walls?.render(now, tint);

@@ -173,9 +173,28 @@ export class HubAntiGravity {
   private readonly climbHeight = (x: number, y: number) =>
     this.climbs.heightAt(x, y);
 
-  /** The kart at (x, y) has just crossed a climbing lane's seam: its move, if so */
-  seam(x: number, y: number): ClimbJump | null {
-    return this.climbs.any ? this.climbs.seam(x, y) : null;
+  /**
+   * The kart at (x, y) going (vx, vy) has just crossed a climbing lane's seam: its
+   * move, if so
+   */
+  seam(x: number, y: number, vx: number, vy: number): ClimbJump | null {
+    return this.climbs.any ? this.climbs.seam(x, y, vx, vy) : null;
+  }
+
+  /**
+   * Where a map point in a climbing lane's corridor is drawn on the island (on the
+   * ground at the tower's foot, up its façade, on its deck): the maps show the kart
+   * there. Null elsewhere (drawn where it is).
+   */
+  drawnAt(x: number, y: number): [number, number] | null {
+    if (
+      !this.climbs.any ||
+      Number.isNaN(this.climbs.heightAt(x, y)) ||
+      !this.rig.track.pose(x, y, this.probe)
+    ) {
+      return null;
+    }
+    return [x + this.probe.shiftX, y + this.probe.shiftY];
   }
 
   /** The kart moved across a seam (map px, its ground's height): the camera kept */

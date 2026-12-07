@@ -4,7 +4,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   NormalBlending,
-  Scene,
+  Object3D,
 } from "three";
 import { LowPolyBuilder } from "../world/lowpoly";
 
@@ -36,7 +36,7 @@ export class Puffs {
   private readonly snow: BufferGeometry;
   private readonly puffs: Puff[] = [];
 
-  constructor(private readonly scene: Scene) {
+  constructor(private readonly scene: Object3D) {
     const ball = (color: string, bright: boolean, seed: number) => {
       const b = new LowPolyBuilder(() => 0, seed);
       b.blob([0, 0, 0], 1, 1, color, 0.25, bright);

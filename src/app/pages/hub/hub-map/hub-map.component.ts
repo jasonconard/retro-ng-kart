@@ -159,7 +159,7 @@ export class HubMapComponent {
   /** The ground nearest an aimed point in the water */
   readonly nearest = signal<{ x: number; y: number } | null>(null);
   readonly busy = signal(false);
-  readonly kartAt = signal(this.hub.position());
+  readonly kartAt = signal(this.hub.position(true));
   readonly focus = this.maps.focus;
 
   /** The points shown, where on screen, named or not */
@@ -329,7 +329,7 @@ export class HubMapComponent {
 
   /** Back on the kart (at least a little zoomed in) */
   recentre() {
-    const kart = this.hub.position();
+    const kart = this.hub.position(true);
     if (kart) {
       this.view.update((v) =>
         centreOn(v, this.size(), kart.x, kart.y, Math.max(v.zoom, 3))
@@ -588,7 +588,7 @@ export class HubMapComponent {
     this.loopFrame = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, Math.max(0, (now - this.lastTick) / 1000));
     this.lastTick = now;
-    const kart = this.hub.position();
+    const kart = this.hub.position(true);
     const was = this.kartAt();
     if (
       kart &&

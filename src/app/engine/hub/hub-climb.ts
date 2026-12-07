@@ -25,6 +25,13 @@ import {
  */
 export const CLIMB_ROOM = 40;
 export const CLIMB_SIDE = 16;
+/**
+ * Into a lane only on purpose: the kart going its way (up it at the tower's foot,
+ * down it on the deck) within this angle (degrees), this close to its middle (map px):
+ * driving past its flat start (the road along the tower's foot), it stays on the island
+ */
+export const CLIMB_AIM = 40;
+export const CLIMB_AXIS = 20;
 
 /** A climbing lane's frame on the map */
 interface Lane {
@@ -161,12 +168,13 @@ export class HubClimbs {
   }
 
   /**
-   * The kart at (x, y) has just crossed a seam: its move on the map (null: none). Out
-   * of a lane past either end, onto the island where it is drawn; on the island in a
-   * lane's flat start (at the tower's foot, up to the wall) or its flat end (on the
-   * deck, from the parapet), into the lane.
+   * The kart at (x, y) going (vx, vy) (map px a tick) has just crossed a seam: its
+   * move on the map (null: none). Out of a lane past either end, onto the island where
+   * it is drawn; on the island in a lane's flat start (at the tower's foot, up to the
+   * wall) or its flat end (on the deck, from the parapet), into the lane: only going
+   * its way, near its middle (CLIMB_AIM, CLIMB_AXIS).
    */
-  seam(x: number, y: number): ClimbJump | null {
+  seam(x: number, y: number, vx: number, vy: number): ClimbJump | null {
     for (const lane of this.lanes) {
       const [t, d] = HubClimbs.at(lane, x, y);
       if (t < -CLIMB_SIDE || t > lane.length + CLIMB_SIDE) {
@@ -182,11 +190,18 @@ export class HubClimbs {
     if (this.zone(x, y)) {
       return null;
     }
+    const speed = Math.hypot(vx, vy);
+    if (speed < 1e-6) {
+      return null;
+    }
+    const aim = Math.cos((CLIMB_AIM * Math.PI) / 180);
     for (const lane of this.lanes) {
+      // (its way up: cosine of the kart's way with it)
+      const up = (vx * lane.nx + vy * lane.ny) / speed;
       const [tb, db] = HubClimbs.at(lane, x - lane.bottomX, y - lane.bottomY);
       if (
-        tb >= 0 &&
-        tb <= lane.length &&
+        up >= aim &&
+        Math.abs(tb - lane.length / 2) <= CLIMB_AXIS &&
         db >= -lane.before &&
         db <= lane.fold.radius
       ) {
@@ -194,8 +209,8 @@ export class HubClimbs {
       }
       const [tt, dt] = HubClimbs.at(lane, x - lane.topX, y - lane.topY);
       if (
-        tt >= 0 &&
-        tt <= lane.length &&
+        -up >= aim &&
+        Math.abs(tt - lane.length / 2) <= CLIMB_AXIS &&
         dt >= lane.top &&
         dt <= lane.fold.depth
       ) {

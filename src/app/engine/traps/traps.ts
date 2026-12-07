@@ -133,7 +133,8 @@ export interface Runner {
 /** Shared by the traps: puffs, shakes, sounds, squashed karts */
 export interface TrapFx {
   host: TrapHost;
-  scene: Scene;
+  /** Where the traps' meshes go (their own group in the scene) */
+  scene: Object3D;
   puffs: Puffs;
   impact(now: number, x: number, y: number, power: number): void;
   squash(racer: Racer, now: number): void;
@@ -161,13 +162,16 @@ export class Traps implements TrapFx {
   private readonly braveUntil = new Map<Racer, number>();
   /** Race time of the last tick */
   private time = 0;
+  /** The traps' meshes (and puffs): their own group, lit together (setLight) */
+  readonly scene = new Group();
 
   constructor(
-    readonly scene: Scene,
+    private readonly parent: Scene,
     traps: CircuitTrap[],
     readonly host: TrapHost
   ) {
-    this.puffs = new Puffs(scene);
+    parent.add(this.scene);
+    this.puffs = new Puffs(this.scene);
     for (const trap of traps) {
       switch (trap.type) {
         case "laser": {
@@ -312,6 +316,29 @@ export class Traps implements TrapFx {
     return amount;
   }
 
+  /**
+   * The traps tinted by a light (the island's hour: unlit, as bright as by day,
+   * otherwise): every material but the glowing ones (additive, or marked `glow`: a
+   * lantern's fire, a launcher's eyes), from its own color
+   */
+  setLight(light: Color) {
+    this.scene.traverse((object) => {
+      if (
+        !(object instanceof Mesh || object instanceof LineSegments) ||
+        Array.isArray(object.material)
+      ) {
+        return;
+      }
+      const material = object.material as MeshBasicMaterial;
+      if (material.blending === AdditiveBlending || material.userData["glow"]) {
+        return;
+      }
+      const base = (material.userData["base"] ??=
+        material.color.clone()) as Color;
+      material.color.copy(base).multiply(light);
+    });
+  }
+
   dispose() {
     for (const runner of this.runners) {
       runner.dispose();
@@ -321,6 +348,7 @@ export class Traps implements TrapFx {
     }
     this.squashed.clear();
     this.puffs.dispose();
+    this.parent.remove(this.scene);
   }
 
   // ---- TrapFx ----
@@ -394,7 +422,7 @@ export function glowMaterial(opacity = 1): MeshBasicMaterial {
   });
 }
 
-export function disposeTree(scene: Scene, root: Object3D) {
+export function disposeTree(scene: Object3D, root: Object3D) {
   scene.remove(root);
   root.traverse((object) => {
     if (object instanceof Mesh || object instanceof LineSegments) {
@@ -492,6 +520,7 @@ class Laser implements Runner {
       this.root.add(postMesh);
     }
     this.lensMaterial = new MeshBasicMaterial({ vertexColors: true });
+    this.lensMaterial.userData["glow"] = true;
     this.root.add(new Mesh(merge(lenses), this.lensMaterial));
 
     // A beam: a white core in a colored glow, a glow on the floor under the lowest
@@ -743,6 +772,7 @@ class Crusher implements Runner {
       )
     );
     this.lightMaterial = new MeshBasicMaterial({ vertexColors: true });
+    this.lightMaterial.userData["glow"] = true;
     this.head.add(new Mesh(merge(lights), this.lightMaterial));
     this.head.position.set(x, -y, this.floor + (trap.top ?? CRUSHER_TOP));
     this.root.add(this.head);
@@ -753,6 +783,7 @@ class Crusher implements Runner {
       transparent: true,
       depthWrite: false,
     });
+    this.markingMaterial.userData["glow"] = true;
     this.marking = new Mesh(
       new PlaneGeometry(width + 6, depth + 6),
       this.markingMaterial
@@ -970,6 +1001,7 @@ class Arc implements Runner {
     );
     plate.position.set(x, -y, this.floor + 0.2);
     this.ringMaterial = new MeshBasicMaterial({ color: this.color });
+    this.ringMaterial.userData["glow"] = true;
     const ring = new Mesh(
       new RingGeometry(radius * 0.82, radius, 8),
       this.ringMaterial
