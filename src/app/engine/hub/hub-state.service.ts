@@ -5,6 +5,11 @@ export interface HubReturn {
   x: number;
   y: number;
   rotation: number;
+  /**
+   * The tunnel it was in (island.json's `tunnels`, its index), if any: put back on
+   * its floor, not on the mountain over it
+   */
+  tunnel?: number;
 }
 
 /**

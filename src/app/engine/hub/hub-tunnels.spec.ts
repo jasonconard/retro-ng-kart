@@ -77,6 +77,25 @@ describe("hub tunnels: the kart under the mountain", () => {
     expect(terrain.heightAt(1400, 500)).toBe(400);
   });
 
+  it("puts the kart back in the tunnel it was in (a race's return, a fall)", () => {
+    const terrain = new TunnelTerrain(fakeIsland());
+    terrain.follow(950, 500, 100, false);
+    terrain.follow(1400, 500, 100, false);
+    expect(terrain.tunnel).toBe(0);
+    const back = new TunnelTerrain(fakeIsland());
+    back.place(1400, 500, terrain.tunnel);
+    expect(back.inside).toBe(0);
+    expect(back.heightAt(1400, 500)).toBe(100);
+    // (on the mountain: not in it; out of its band: the island)
+    back.place(1400, 500);
+    expect(back.tunnel).toBeUndefined();
+    expect(back.heightAt(1400, 500)).toBe(400);
+    back.place(1400, 700, 0);
+    expect(back.inside).toBe(-1);
+    back.place(1400, 500, 3);
+    expect(back.inside).toBe(-1);
+  });
+
   it("stands the tunnel's props on its floor, the others on the ground", () => {
     const island = fakeIsland();
     const prop = (type: number, x: number): IslandProp => ({

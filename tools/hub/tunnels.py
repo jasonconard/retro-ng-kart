@@ -17,7 +17,9 @@ their own over the water:
   or down to the ground beside), road points (the road bit), exported as roads after
   the trails (their ribbons, hub-junctions.ts finds where they meet the roads); the
   west one leaves the pass road in the valley and turns into the axis, the east one
-  is the axis' end on the rink's road;
+  is the axis' end on the rink's road; where each meets its road (on a slope), the
+  road smoothed round the meeting and the cut relaxed into it (JOIN: no crease), the
+  level stretch out of the portal (MOUTH_LEVEL) kept;
 - the portals: where the ground over the tube's whole width rises COVER px above the
   floor; the cut stops at the portal's face (the ground beyond untouched), the facets
   between the floor of the cut and the slope above it (they would fill the portal's
@@ -64,6 +66,16 @@ GRADE = 0.12
 STRAIGHT = 120
 #: The road bit over this half width (px) of an approach (the roads' 26)
 ROAD_HALF = 28
+#: The junctions: the road met smoothed within this (px) of their meeting (each of its
+#: points the mean of its points this close, px); the cut relaxed into it within this
+#: (px), so many passes
+JOIN_ROAD = 48
+JOIN_AROUND = 24
+JOIN = 96
+RELAX_PASSES = 300
+#: px out of a portal (along the axis) the approach stays level with the floor (the
+#: floor is read there: hub-tunnels.ts TUNNEL_APRON; check_island.py MOUTH_ALONG)
+MOUTH_LEVEL = 48
 #: The portal's strip (px along the axis: before, after the portal's face; half
 #: width): its facets dropped (the model hides it)
 STRIP = (24, 26, 56)
@@ -203,6 +215,7 @@ def lay_tunnel(fin, cell, prop_types, props, roads, a_road, seed):
     new = hw.copy()
     cut = np.zeros(len(pts), bool)
     core = np.zeros(len(pts), bool)
+    reached = np.zeros(len(pts), bool)
     # (not beyond the junctions: the points nearest the road's end of an approach)
     for route, prof, keep, end in ((west, z_w, ta_pt <= ta + 2, 0),
                                    (east, z_e, ta_pt >= tb - 2, len(east) - 1)):
@@ -215,6 +228,38 @@ def lay_tunnel(fin, cell, prop_types, props, roads, a_road, seed):
         new = np.where(near, moved, new)
         cut |= near & (np.abs(moved - hw) > 0.05)
         core |= near & (d <= ROAD_HALF)
+        reached |= near
+    # The junctions: a road on a slope met by a level cut made a crease there (a kart
+    # on it half sunk under the ground beside it, the ribbons over it). The road met
+    # smoothed round the meeting (each of its points there the mean of its points
+    # around: a bump of its shoulder left a steep slope beside the approach's end)
+    others = (fin["road"] & ~fin["bridge"] & ~fin["water"])[win].ravel()
+    if others.any():
+        road_tree = cKDTree(pts[others])
+        road_h = hw[others]
+        for junction in (jw, je):
+            meet = np.hypot(*(pts - junction).T)
+            ease = others & (meet <= JOIN_ROAD)
+            around = road_tree.query_ball_point(pts[ease], JOIN_AROUND)
+            new[ease] = [road_h[k].mean() for k in around]
+            cut |= ease
+    # (the cut near each junction relaxed between the road and the rest of the cut, both
+    # kept: each point the mean of its four neighbours until it settles, a smooth
+    # twist from the approach's profile to the road's slope; never the level stretch
+    # out of a portal: the kart enters there)
+    out = np.maximum(ta - ta_pt, ta_pt - tb)
+    relax = np.zeros(len(pts), bool)
+    for junction in (jw, je):
+        relax |= reached & ~fixed & (out > MOUTH_LEVEL) & \
+            (np.hypot(*(pts - junction).T) <= JOIN)
+    grid = new.reshape(px.shape)
+    zone = relax.reshape(px.shape)
+    for _ in range(RELAX_PASSES):
+        pad = np.pad(grid, 1, mode="edge")
+        mean = (pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]) / 4
+        grid = np.where(zone, mean, grid)
+    new = grid.ravel()
+    cut |= relax
     # The portals' faces: the ground over each portal brought down to its headwall's
     # top (HEAD px over the floor), rising behind its strip and beyond its sides
     # SIDE px per px into the mountain (its hood flush with the ground behind it)
