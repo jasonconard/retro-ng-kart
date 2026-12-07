@@ -94,7 +94,7 @@ OBSTACLES = {"tower": 31, "tower2": 28, "block": 32, "block2": 29, "shop": 25,
              "hedge": 8, "fence": 8, "croprow": 12, "parapet": 10, "gallery": 25,
              "bridgestone": 20, "bridgewood": 20, "bridgedeck": 28, "boulder": 9,
              "glowgiant": 4.5, "factory": 57, "toxiclab": 53, "launchbase": 50,
-             "galapalace": 56}
+             "galapalace": 56, "dojohall": 113, "dojowall": 12}
 OBSTACLE_DEFAULT = 5
 OBSTACLE_MARGIN = 10
 #: The props standing in the air or on the water (no obstacle)

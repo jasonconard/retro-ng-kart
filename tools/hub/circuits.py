@@ -48,11 +48,33 @@ MODEL_TYPES = {"palm": "palm", "tree": "oak", "bush": "bush", "rock": "rock",
                # boards as fence sections, its walls, string lights and goals left out)
                "ice-pine": "snowpine", "ice-boulder": "boulder", "ice-block": "boulder",
                "ice-crystal": "spire", "ice-cabin": "cottage", "ice-igloo": "igloo",
-               "ice-snowman": "snowman"}
+               "ice-snowman": "snowman",
+               # (Dojo Sakura's: its cherry trees; its halls, gate, bell pavilion,
+               # pagoda, torii and stone lanterns: VARIANT_TYPES; its walls and bamboo
+               # fences as sections: WALL_TYPES; its strings of lanterns, the skirts
+               # of its stage and decks, its bridge left out: the relief carries them)
+               "dojo-sakura": "sakura"}
 #: The hub's types built from an arena's own models (world/props/, their front at the
 #: hub's +y): the map's rotation (the way they face: 0 east, 90 south) turned into the
-#: hub's (0: their front to the north)
-FACING_TYPES = {"igloo", "snowman"}
+#: hub's (0: their front to the north); a circuit's type too (VARIANT_TYPES)
+FACING_TYPES = {"igloo", "snowman", "dojo-hall"}
+#: The circuit's types whose model runs along the map's rotation (the hub model's x)
+ALONG_TYPES = {"dojo-torii"}
+#: The hub's types drawn in variants (PARTS in hub-props.ts: a bit of the instance's
+#: hue per variant): the circuit's type -> (hub type, its variant, or a function of
+#: the map's model giving it)
+VARIANT_TYPES = {
+    # (Dojo Sakura's dojo hall, side halls, gate, bell pavilion, pagoda and torii)
+    "dojo-hall": ("dojohall", lambda m: 8 if m.get("bell") else 4 if m.get("gate")
+                  else 1 if m["size"][0] >= 200 else 2),
+    "dojo-pagoda": ("dojohall", 16),
+    "dojo-torii": ("dojohall", 32),
+    # (its stone lanterns; its walls' and bamboo fences' sections: WALL_TYPES)
+    "dojo-toro": ("dojowall", 2),
+}
+#: Walls: the circuit's types laid as sections of a hub type along their points ->
+#: (hub type, its variant, a section's length: model units)
+WALL_TYPES = {"dojo-wall": ("dojowall", 1, 24), "dojo-bamboo": ("dojowall", 4, 16)}
 #: Fences: the circuit's types laid as sections of the hub's "fence" along their points
 FENCE_TYPES = {"fence", "ice-boards"}
 #: sprite -> (hub type, hub scale %)
@@ -109,6 +131,26 @@ CIRCUITS = [
         # ones)
         "tints": {"boulder": 1, "spire": 2},
         "tint_all": True,
+    },
+    {
+        # Dojo Sakura: its walled temple courtyard in the sakura hills, between the
+        # road from the city and the river, a quarter turned (its gate west, facing
+        # the road; its dojo hall east); a spur road from the road to the gate
+        # (island1_map.py)
+        "id": "dojo-arena",
+        "x0": 5008, "y0": 5696, "turns": 1,
+        "road_half": 26,
+        "arena": True,
+        "biome": "sakura",
+        # Its flat courtyard: no crest, the island's ground eased to it over `apron`
+        "rim": 380, "apron": 300,
+        # Its ground drawn up to its walls (`yard`: half its courtyard's square, from
+        # its centre, map px), the island's beyond
+        "yard": 292,
+        # (no wild grass of the sakura hills on its raked gravel and paving)
+        "bare": True,
+        # (its pond's koi, lily pads and petals are water too: no lava)
+        "water_all": True,
     },
 ]
 
@@ -171,19 +213,28 @@ def decal_image(spec, out_dir):
     albedo *= float(np.mean(shade))
     alpha = np.where(reserved, 0, 255).astype(np.float64)
     if spec.get("arena"):
-        # (an arena's ground drawn up to its rim's crest: the island's beyond)
+        # (an arena's ground drawn up to its rim's crest, or to its yard's square:
+        # the island's beyond)
         size = image.shape[0]
         yy, xx = np.mgrid[0:size, 0:size]
-        r = np.hypot(xx - size / 2, yy - size / 2)
-        alpha *= np.clip((spec["rim"] + 16 - r) / 32, 0, 1)
+        if "yard" in spec:
+            r = np.maximum(np.abs(xx - size / 2), np.abs(yy - size / 2))
+            alpha *= np.clip((spec["yard"] + 8 - r) / 16, 0, 1)
+        else:
+            r = np.hypot(xx - size / 2, yy - size / 2)
+            alpha *= np.clip((spec["rim"] + 16 - r) / 32, 0, 1)
     rgba = np.dstack([np.clip(np.round(albedo), 0, 255),
                       np.round(alpha)]).astype(np.uint8)
     rgba = np.rot90(rgba, k=-spec["turns"])
     name = "circuit-%s.png" % cid
     Image.fromarray(np.ascontiguousarray(rgba)).save(os.path.join(out_dir, name),
                                                      optimize=True)
-    return {"image": name, "x": spec["x0"], "y": spec["y0"], "size": rgba.shape[0],
-            "fade": DECAL_FADE}
+    entry = {"image": name, "x": spec["x0"], "y": spec["y0"], "size": rgba.shape[0],
+             "fade": DECAL_FADE}
+    if spec.get("bare"):
+        # (no wild grass on its ground: hub-grass.ts)
+        entry["bare"] = True
+    return entry
 
 
 def stamp_circuits(fin, cell, names, prop_types, a_bits):
@@ -233,7 +284,8 @@ def _stamp(spec, fin, cell, names, prop_types, mask):
 
     water_hex = meta.get("water", {}).get("colors", [])
     # (the circuit's "water" colors: blue ones are water, the warm ones lava)
-    blue = [h for h in water_hex if int(h[5:7], 16) > int(h[1:3], 16)]
+    blue = [h for h in water_hex if int(h[5:7], 16) > int(h[1:3], 16)
+            or spec.get("water_all")]
     warm = [h for h in water_hex if h not in blue]
     c_water = palette(blue)
     c_lava = palette(warm)
@@ -432,6 +484,27 @@ def _props(spec, meta, size, prop_types):
                 rot = math.degrees(math.atan2(-(by - ay), bx - ax))
                 put("fence", (ax + bx) / 2, (ay + by) / 2,
                     unit * s * length / FENCE_SECTION, rot)
+            continue
+        if kind in WALL_TYPES:
+            hub, variant, section = WALL_TYPES[kind]
+            pts = m.get("points", [])
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                length = math.hypot(bx - ax, by - ay)
+                n = max(1, int(round(length / section)))
+                rot = math.degrees(math.atan2(-(by - ay), bx - ax))
+                for k in range(n):
+                    t = (k + 0.5) / n
+                    put(hub, ax + (bx - ax) * t, ay + (by - ay) * t,
+                        unit * s * length / n / section, rot)
+                    props[-1].append(variant)
+            continue
+        if kind in VARIANT_TYPES:
+            hub, variant = VARIANT_TYPES[kind]
+            rot = m.get("rotation", 0)
+            rot = 270 - rot if kind in FACING_TYPES else -rot if kind in ALONG_TYPES \
+                else rot
+            put(hub, m["x"], m["y"], unit * s, rot)
+            props[-1].append(variant(m) if callable(variant) else variant)
             continue
         if kind == "arch":
             fx, fy = m["points"][0]
