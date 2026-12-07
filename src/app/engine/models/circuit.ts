@@ -123,7 +123,12 @@ export interface CircuitReliefs {
   rects: [number, number, number, number][];
 }
 
-/** A conveyor belt: a rectangle (map pixels) pushing the karts (pixels per tick) */
+/**
+ * A conveyor belt: a rectangle (map pixels) pushing the karts (pixels per tick); with
+ * `boost`, (dx, dy) is only its way and it pushes by that share of each kart's top
+ * speed (whatever the engine class: a kart going its way much faster, one going
+ * against it held back)
+ */
 export interface CircuitConveyor {
   x: number;
   y: number;
@@ -131,6 +136,9 @@ export interface CircuitConveyor {
   height: number;
   dx: number;
   dy: number;
+  boost?: number;
+  /** Arrows drawn over it, running its way (world/belts.ts); else painted in the map */
+  arrows?: boolean;
 }
 
 /** A toxic puddle: the karts driving in are poisoned (blurred view, the AIs zigzag) */

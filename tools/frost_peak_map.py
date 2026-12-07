@@ -13,7 +13,8 @@ Everything is drawn here (numpy, no service): the map (snow, groomed piste, rock
 the gallery's belt; each low-poly face lit by the sun), the grounds (red: speed, 0 a
 wall; green: the grip, `gripMap`: ice patches slippery, the snow off the piste a little),
 a precise heightmap (red: grey level, green: 1/256), the sky, the tunnels' lamp sprite
-and the JSON (props, shelters: the tunnels, their darkness and lamps, snowfall).
+and the JSON (props, shelters: the tunnels, their darkness and lamps, snowfall, the
+gallery's belt).
 
 usage: <python with numpy, scipy, pillow> tools/frost_peak_map.py [--preview out.png]
 """
@@ -58,11 +59,32 @@ SUN = np.array([-0.45, -0.55, 0.7])
 SUN = SUN / np.linalg.norm(SUN)
 #: The torrent at the foot of the cliff (the engine's water: the karts fall in)
 WATER = [(40, 104, 140), (58, 128, 162), (84, 156, 186)]
+#: The turns at the tunnels' foot (the cliff's hairpin out of the rock tunnel, the bend
+#: into the gallery at the valley's bottom): the snow beside them kept no higher than the
+#: road within TURN_FLAT px of its edge (no bump hiding the turn nor driven over), then
+#: rising TURN_BANK per px (a bank too steep to drive: a wall); the bend's arc before the
+#: gallery (px)
+TURN_FLAT = 40
+TURN_BANK = 1.3
+TURN_ARC = 420
+#: Degrees the road turns over 6 samples at least for a chevron board
+TURN_ANGLE = 8
+#: Two stretches of the track this far apart along it (px) but at most LEGS_GAP px of
+#: snow between their curbs: a wall along that strip's middle (grounds_image)
+LEGS_ARC = 300
+LEGS_GAP = 160
+#: That wall's half width across the strip (px)
+LEGS_RIDGE = 4
+#: The cliff hairpin's apex checkpoint: its reach past the centreline (px), back over
+#: the tongue between its legs
+APEX_REACH = 80
 #: Grounds: speed (red) and grip (green) of the snow off the piste, of the ice
 SNOW_SPEED, SNOW_GRIP = 190, 215
 ICE_GRIP = 72
-#: The gallery's moving walkway (pixels per tick, up the map)
-BELT_PUSH = -0.7
+#: The gallery's moving walkway: it pushes the karts up the map by this share of their
+#: top speed (a kart going its way much faster, one going down held back), its arrows
+#: drawn running over it (world/belts.ts)
+BELT_BOOST = 0.55
 
 rng = random.Random(77)
 nrng = np.random.default_rng(77)
@@ -275,6 +297,10 @@ def build():
     edge = half + CURB
     blend = smoothstep((d - edge) / SHOULDER)
     ground = road_h * (1 - blend) + terrain * blend
+    # The turns at the tunnels' foot: clear and walled (TURN_FLAT)
+    turn = turn_zone(tr, kind, position, side)
+    bank = road_h + np.clip(d - edge - TURN_FLAT, 0, None) * TURN_BANK
+    ground = np.where(turn & (d > edge), np.minimum(ground, bank), ground)
     # The cliff: a sheer drop right past the road's outer side
     cliff = (kind == "cliff")
     # (the hairpin turns right: its outer side is on the left, side > 0)
@@ -313,6 +339,26 @@ def build():
         "terrain": terrain, "ground": ground, "road_h": road_h, "in_tunnel": in_tunnel,
         "drop": drop, "edge": edge, "position": position,
     }
+
+
+def turn_zone(tr, kind, position, side):
+    """The pixels beside the turns at the tunnels' foot: the cliff's hairpin (its inner
+    side: its outer one drops into the gorge) and the valley's bottom bending into the
+    gallery (TURN_ARC px before it, both sides)"""
+    gallery = tr["arc"][int(np.argmax(tr["kinds"] == "gallery"))]
+    bend = (kind == "bottom") & (position > gallery - TURN_ARC)
+    return bend | ((kind == "cliff") & (side < 0))
+
+
+def turn_samples(tr):
+    """The track's samples along those turns: the hairpin's way in (out of the rock
+    tunnel, before its open apex), the bend into the gallery"""
+    kinds, arc = tr["kinds"], tr["arc"]
+    cliff = [i for i in range(len(kinds)) if kinds[i] == "cliff"]
+    gallery = arc[int(np.argmax(kinds == "gallery"))]
+    bend = [i for i in range(len(kinds))
+            if kinds[i] == "bottom" and arc[i] > gallery - TURN_ARC]
+    return cliff[: int(len(cliff) * 0.36)], bend
 
 
 def facet_interpolate(gh):
@@ -436,7 +482,8 @@ def paint(t, models, ice):
     image[border] = np.array((170, 188, 212)) * (0.95 + 0.1 * n1[border, None])
     pos = t["position"]
     stripe = (pos // 10).astype(int) % 2 == 0
-    curbed = border & np.isin(kind, ("hairpin", "kick"))
+    curbed = border & (np.isin(kind, ("hairpin", "kick"))
+                       | turn_zone(t["track"], kind, pos, side))
     image[curbed & stripe] = (206, 54, 48)
     image[curbed & ~stripe] = (240, 238, 232)
 
@@ -450,9 +497,7 @@ def paint(t, models, ice):
     rubber = np.full((SIZE, SIZE, 3), (44, 46, 52), float)
     slats = (ys.astype(int) % 6 == 0)
     rubber[slats] = (58, 60, 68)
-    chevron = (np.abs(((ys - np.abs(xs - (bx + bw / 2)) * 0.8) % 36) - 6) < 2.5) & (
-        np.abs(xs - (bx + bw / 2)) < bw / 2 - 5)
-    rubber[chevron] = (232, 188, 48)
+    # (its chevrons drawn over it by the engine, running: world/belts.ts)
     image = np.where(belt[..., None], rubber, image)
     rails = belt & ((xs - bx < 2) | (bx + bw - 1 - xs < 2))
     image[rails] = (190, 190, 196)
@@ -689,6 +734,37 @@ def decor(t):
         net.append([round(p[0], 1), round(p[1], 1)])
     if len(net) > 1:
         nets.append(net)
+    # The turns at the tunnels' foot marked: chevron boards on their outer side
+    # (behind the nets on the cliff), pointing the way; piste poles on their inner edge
+    for ids, behind in zip(turn_samples(tr), (CURB + 9, CURB + 7)):
+        for k, i in enumerate(ids[4::12]):
+            j = min(i + 6, len(xy) - 1)
+            t1 = xy[i] - xy[i - 6]
+            t2 = xy[j] - xy[i]
+            cross = t1[0] * t2[1] - t1[1] * t2[0]
+            # (only where it turns: TURN_ANGLE over 6 samples at least)
+            if abs(cross) < math.sin(math.radians(TURN_ANGLE)) * np.hypot(*t1) * np.hypot(*t2):
+                continue
+            outer = 1 if cross > 0 else -1
+            w = at(half, *xy[i]) + behind
+            a = offset(xy, i, outer * w)
+            b = offset(xy, j, outer * w)
+            if dry(*a) and dry(*b) and off_road(*a, 3) and off_road(*b, 3):
+                models.append({"type": "frost-chevron", "x": round(a[0], 1), "y": round(a[1], 1),
+                               "points": [[round(b[0], 1), round(b[1], 1)]]})
+        for i in ids[::8]:
+            j = min(i + 6, len(xy) - 1)
+            t1 = xy[i] - xy[i - 6]
+            t2 = xy[j] - xy[i]
+            inner = -1 if t1[0] * t2[1] - t1[1] * t2[0] > 0 else 1
+            p = offset(xy, i, inner * (at(half, *xy[i]) + CURB + 3))
+            # (none on the tongue between a hairpin's legs, another stretch of the
+            # track close by: the karts cutting it wedged among them)
+            far = np.abs((np.arange(len(xy)) - i + len(xy) // 2) % len(xy) - len(xy) // 2) > 40
+            near = np.hypot(*(xy[far] - p).T).min() < at(half, *p) + CURB + 40
+            if dry(*p) and not near:
+                models.append({"type": "frost-pole", "x": round(p[0]), "y": round(p[1]),
+                               "color": "#d8342f"})
     for pts in nets:
         models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts})
     for i in range(0, len(xy), 18):
@@ -735,10 +811,43 @@ def grounds_image(t, models, sprites, ice):
     gy, gx = np.gradient(t["heights"])
     steep = np.hypot(gx, gy) > 1.0
     gorge = t["gorge_d"] < 110
-    red[steep & ~road & ~gorge] = 0
+    # (not the kicker's and the moguls' sides right by the road: a sliver of wall
+    # there wedged the karts landing on the edge; they drop off it instead)
+    ramp = np.isin(t["kind"], ("kick", "bumps")) & (d < edge + 8)
+    # (nor the cliff hairpin's apex, where its two banked legs meet: the karts cutting
+    # it wedged on its tip)
+    turn = turn_zone(t["track"], t["kind"], t["position"], t["side"])
+    apex = turn & (d < edge + 8)
+    red[steep & ~road & ~gorge & ~ramp & ~apex] = 0
     # The tunnels' walls
     red[t["in_tunnel"] & ~road] = 0
     red[t["water"]] = 0
+    # The snow banks along the turns at the tunnels' foot: walls (none driven over)
+    above = t["heights"] - t["road_h"]
+    # (none right by the curb: the karts cutting a hairpin's apex wedged on its tip)
+    near = (d < edge + TURN_FLAT + 40) & (d > edge + 8)
+    red[turn & near & ~road & (above > 3)] = 0
+    # The strips of snow between two stretches of the track (the lacets' legs, the
+    # cliff's hairpin): a low ridge along their middle, a wall, none cut across (a kart
+    # crossing one skipped a turn and its checkpoints: an AI knocked off its line there
+    # lost a lap); both sides still driven onto
+    tr = t["track"]
+    xy, arc, total = tr["xy"], tr["arc"], tr["total"]
+    for i, j in cKDTree(xy).query_pairs(2 * (HALF + CURB) + LEGS_GAP):
+        apart = abs(arc[i] - arc[j])
+        if min(apart, total - apart) < LEGS_ARC:
+            continue
+        span = math.dist(xy[i], xy[j])
+        gap = span - tr["half"][i] - tr["half"][j] - 2 * CURB
+        if gap > LEGS_GAP:
+            continue
+        u = (xy[j] - xy[i]) / span
+        mid = xy[i] + u * (tr["half"][i] + CURB + gap / 2)
+        for k in np.arange(-LEGS_RIDGE, LEGS_RIDGE + 1):
+            x, y = mid + u * k
+            x0, y0 = int(x) - 1, int(y) - 1
+            cell = (slice(max(0, y0), y0 + 3), slice(max(0, x0), x0 + 3))
+            red[cell] = np.where(d[cell] > edge[cell] + 8, 0, red[cell])
     # Props: their feet are walls
     feet = {"ice-pine": 4, "ice-cabin": 16, "ice-boulder": 8, "spire": 10, "rock": 4,
             "ice-snowman": 3, "banner": 1.5, "frost-pole": 1.5}
@@ -752,9 +861,9 @@ def grounds_image(t, models, sprites, ice):
                     y = int(y0 + (y1 - y0) * k / n)
                     red[max(0, y - 1):y + 2, max(0, x - 1):x + 2] = 0
             continue
-        if m["type"] == "frost-arch":
+        if m["type"] in ("frost-arch", "frost-chevron"):
             for x, y in [(m["x"], m["y"])] + [tuple(p) for p in m["points"]]:
-                stamp(red, x, y, 3)
+                stamp(red, x, y, 3 if m["type"] == "frost-arch" else 1.5)
             continue
         if m["type"] == "frost-lift":
             continue
@@ -842,7 +951,13 @@ def checkpoints(t):
     xy, arc, total = tr["xy"], tr["arc"], tr["total"]
     s0 = arc[tr["start_index"]]
     bx, by, bw, bh = BELT
-    out = []
+    # (one on the cliff hairpin's apex, along its axis, reaching back over the tongue
+    # between its legs: a kart cutting its tip crosses it too; none near it)
+    kinds = tr["kinds"]
+    cliff = [i for i in range(len(xy)) if kinds[i] == "cliff"]
+    course = np.unwrap(np.arctan2(*(np.roll(xy, -1, axis=0) - xy)[:, ::-1].T))
+    apex = cliff[int(np.argmin(np.abs(course[cliff] - (course[cliff[0]] + course[cliff[-1]]) / 2)))]
+    out = [((arc[apex] - s0) % total, across(xy, apex, HALF + APEX_REACH))]
     step = 230
     k = 1
     while k * step < total - 120:
@@ -852,8 +967,14 @@ def checkpoints(t):
         # (none on the walkway: it moves the karts across them)
         if bx - 20 <= x < bx + bw + 20 and by - 20 <= y < by + bh + 20:
             continue
+        if abs(arc[i] - arc[apex]) < 120:
+            continue
         w = t["half"][int(y), int(x)]
-        out.append(across(xy, i, w + 34))
+        # (longer out of the walkway's top: the karts it sped up running wide on the
+        # col's turn went round the line's end)
+        top = math.hypot(x - (bx + bw / 2), y - by) < 250
+        out.append(((arc[i] - s0) % total, across(xy, i, w + (90 if top else 34))))
+    out = [c for _, c in sorted(out, key=lambda c: c[0])]
     out.append(across(xy, tr["finish_index"], HALF + 22))
     return out
 
@@ -985,7 +1106,8 @@ def main():
                         "headX": 0, "headZ": 7, "glow": 5, "glowColor": "#806030"}],
         },
         "shelters": shelters(t),
-        "conveyors": [{"x": bx, "y": by, "width": bw, "height": bh, "dx": 0, "dy": BELT_PUSH}],
+        "conveyors": [{"x": bx, "y": by, "width": bw, "height": bh, "dx": 0, "dy": -1,
+                       "boost": BELT_BOOST, "arrows": True}],
         "heightmap": f"assets/img/maps/{CID}-heights.png",
         "heightScale": HEIGHT_SCALE,
         "heightPrecise": True,
