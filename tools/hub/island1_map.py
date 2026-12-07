@@ -27,6 +27,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
+from arches import clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
@@ -419,6 +420,37 @@ def road_polylines():
         pts = [site_pos[p] if isinstance(p, str) else p for p in road]
         roads.append(meander(pts, 0.004, 0.025, SEED + 100 + len(roads)))
     return roads
+
+
+# The sites the road through them was pushed away from by its meanders (up to ~100 px:
+# their arch stood beside it, on the grass or a square): put back on it, at the nearest
+# point of its centreline, for their arch (island.json's sites; their dressing keeps it
+# clear, site_arch); the rest is laid round their place in SITES, where the road is
+# still drawn through (their plateau, the roads' profiles, the city's lots, their
+# dressing's layout and every other module's clearances: the rest of the island stays
+# as it was)
+ON_THEIR_ROAD = ("urban-tour", "rooftop-arena")
+
+
+def _sites_on_road():
+    """{site id: its point on its road (fractions of the box)} for ON_THEIR_ROAD"""
+    roads = road_polylines()
+    out = {}
+    for sid in ON_THEIR_ROAD:
+        site = np.array(cell(next((x, y) for s, _, x, y in SITES if s == sid))) * CELL
+        k = next(k for k, road in enumerate(ROADS) if sid in road)
+        pts = np.array([cell(p) for p in roads[k]]) * CELL
+        a, b = pts[:-1], pts[1:]
+        ab = b - a
+        t = np.clip(np.sum((site - a) * ab, axis=1) / np.maximum(
+            np.sum(ab * ab, axis=1), 1e-9), 0, 1)
+        near = a + ab * t[:, None]
+        x, y = near[np.argmin(np.hypot(*(near - site).T))]
+        out[sid] = (x / (W * CELL), y / (H * CELL))
+    return out
+
+
+SITES_ON_ROAD = _sites_on_road()
 
 
 def dune_profile(phase):
@@ -1977,6 +2009,12 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
     return img
 
 
+def site_arch(sid):
+    """A site's arch (px): on its road (SITES_ON_ROAD), or the site itself"""
+    x, y = SITES_ON_ROAD.get(sid) or next((x, y) for s, _, x, y in SITES if s == sid)
+    return np.array(cell((x, y))) * CELL
+
+
 def site_dressed(fin, sid, kept=True):
     """A site's position (px), the site recorded as dressed (soft_steps.dressed_site:
     with `kept`, its ground left as its module laid it when the steps are rounded off)"""
@@ -2155,7 +2193,7 @@ def export(data, out_dir):
         # like the rest, soft_steps.py)
         site_dressed(fin, "rooftop-arena", kept=False),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
-        HUB_PROP_SCALE, SEED + 2043)
+        HUB_PROP_SCALE, SEED + 2043, arch=site_arch("rooftop-arena"))
     # (its tower's neon washing the ground round its foot at night, pink in front, cyan
     # behind: a box of its own on the glow map, below the others; the map made now)
     fin["glow_layers"].append(tower_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
@@ -2185,7 +2223,8 @@ def export(data, out_dir):
         # (no relief of its own, its pieces on their footings: its ground rounded off
         # like the rest, soft_steps.py)
         site_dressed(fin, "urban-tour", kept=False),
-        CITY_LOT, trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2047)
+        CITY_LOT, trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2047,
+        arch=site_arch("urban-tour"))
     # (its strings of lights, bandstand, fountain and clock tower washing the squares'
     # paving warm at night: a box of its own on the glow map, below the others; the map
     # made now)
@@ -2245,6 +2284,25 @@ def export(data, out_dir):
         [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
         trails + approaches, footprint_cells, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
         HUB_PROP_SCALE, shape_banks, A_WATER, SEED + 2054)
+    # The sites (their arches: hub-markers.ts) and every road the engine knows
+    sites = []
+    for sid, label, x, y in SITES:
+        kind = "arena" if sid.endswith("-arena") else \
+            "village" if sid == "village" else "race"
+        cx, cy = cell(SITES_ON_ROAD.get(sid, (x, y)))
+        sites.append({"id": sid, "name": label, "kind": kind,
+                      "x": int(round(cx * CELL)), "y": int(round(cy * CELL)),
+                      "h": round(float(fin["h"][int(round(cy)), int(round(cx))]), 1),
+                      # (entered by driving onto its teleport pad, hub-markers.ts)
+                      **({"entry": "pad"} if sid in PAD_SITES else {})})
+    all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
+        approaches
+    # (each road's half width, map px: the circuits' are wider)
+    road_halves = [26] * len(data["roads"]) + circuit_halves + \
+        [TRAIL_HALF] * len(trails) + [26] * len(approaches)
+    # Nothing in the sites' arches nor in their passage (last: every other prop stays
+    # where it was)
+    props = clear_arches(props, sites, all_roads, road_halves, PROP_TYPES)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
@@ -2296,16 +2354,6 @@ def export(data, out_dir):
     minimap(data, fin, circuit_roads, trails, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
     shore_map(fin).save(os.path.join(out_dir, "shore.png"))
 
-    sites = []
-    for sid, label, x, y in SITES:
-        kind = "arena" if sid.endswith("-arena") else \
-            "village" if sid == "village" else "race"
-        cx, cy = cell((x, y))
-        sites.append({"id": sid, "name": label, "kind": kind,
-                      "x": int(round(cx * CELL)), "y": int(round(cy * CELL)),
-                      "h": round(float(fin["h"][int(round(cy)), int(round(cx))]), 1),
-                      # (entered by driving onto its teleport pad, hub-markers.ts)
-                      **({"entry": "pad"} if sid in PAD_SITES else {})})
     # The spawn: the village, facing the road leaving it eastward
     village = next(s for s in sites if s["id"] == "village")
     east = max((resample_px(r) for r in data["roads"] if
@@ -2332,8 +2380,7 @@ def export(data, out_dir):
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         "sites": sites,
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
-        "roads": [resample_px(r) for r in data["roads"]] + circuit_roads + trails +
-        approaches,
+        "roads": all_roads,
         # The circuits' own ground (their maps, turned)
         # (the island's roads crossing a track's square drawn through its ground)
         "decals": decal_entries,
@@ -2343,8 +2390,7 @@ def export(data, out_dir):
         **({"glow": {"image": "glow.png", **fin["glow_boxes"]}}
            if fin["glow_map"] is not None else {}),
         # (each road's half width, map px: the circuits' are wider)
-        "roadHalves": [26] * len(data["roads"]) + circuit_halves +
-        [TRAIL_HALF] * len(trails) + [26] * len(approaches),
+        "roadHalves": road_halves,
         # (each road's style: the dirt trails drawn in their own colour, trails.py)
         "roadStyles": ["road"] * (len(data["roads"]) + len(circuit_roads)) +
         ["trail"] * len(trails) + ["road"] * len(approaches),
