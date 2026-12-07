@@ -525,6 +525,59 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     32: [6.9, 2.6],
   },
 };
+/**
+ * The props drawn flat on the ground, the kart driving on them (a track's section, a
+ * quay's, a courtyard's paving, a slab): their floor (as SOLID_PROPS, model units), by
+ * type and variant (its hue; 0: every variant). No grass grows on it (hub-grass.ts):
+ * its blades would come up through the deck.
+ */
+export const FLOOR_PROPS: Record<string, Record<number, SolidShape>> = {
+  // (Circuit Tina's track's sections, 24 x 34 along x, their kerbs included)
+  tinaprop: { 1: [12, 17] },
+  // (Neon Harbour's quay's sections, 24 long along x, their apron from y -8 to 4)
+  portprop: { 512: [[0, -2, 12, 6]] },
+  // (the caravanserai's courtyard and its gate's passage out to the front)
+  caravanserai: {
+    0: [
+      [0, 0, 20, 20],
+      [0, 26, 6, 6],
+    ],
+  },
+  // (the ruined castle's courtyard, inside its curtain wall)
+  castle: { 1: [38, 38] },
+  // (Lava Works' forges' stone slab round their walls)
+  forge: { 0: [34, 23] },
+};
+/** The floors reach this much further than drawn (map px): the blades lean out */
+export const FLOOR_MARGIN = 4;
+
+/** A prop's floor (FLOOR_PROPS) for its type and variant: 0 (none) if it has none */
+export function floorShape(
+  floors: Record<number, SolidShape> | undefined,
+  hue = 0
+): SolidShape {
+  return floors?.[hue] ?? floors?.[0] ?? 0;
+}
+
+/**
+ * A prop's floor as the buckets' entries (as solidEntries, map px), grown by `margin`
+ * map px on every side: the mask no grass grows in
+ */
+export function floorEntries(
+  shape: SolidShape,
+  prop: Pick<IslandProp, "x" | "y" | "scale" | "rotation">,
+  margin = FLOOR_MARGIN
+): number[][] {
+  return solidEntries(shape, prop).map((entry) => {
+    const grown = [...entry];
+    grown[2] += margin;
+    if (grown[3] !== 0) {
+      grown[3] += margin;
+    }
+    return grown;
+  });
+}
+
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;
 /** The solid props of a region, in buckets of this size (map px) */
@@ -592,6 +645,8 @@ export class IslandRegion {
    * the buckets past the region's sides too), SOLID_STRIDE numbers each
    */
   readonly solids = new Map<number, number[]>();
+  /** The flat props' floors (FLOOR_PROPS) by bucket, as the solids */
+  readonly floors = new Map<number, number[]>();
   props: IslandProp[] = [];
 
   constructor(
@@ -624,6 +679,9 @@ export class Island implements TerrainProvider {
   private readonly solidVariants: (Record<number, SolidShape> | undefined)[];
   /** The biggest solid's reach (px): the regions this close to a point are checked */
   private readonly solidReach: number;
+  /** The types' floors (FLOOR_PROPS), the biggest one's reach (px) */
+  private readonly floorTypes: (Record<number, SolidShape> | undefined)[];
+  private readonly floorReach: number;
 
   private constructor(
     readonly info: IslandInfo,
@@ -637,6 +695,17 @@ export class Island implements TerrainProvider {
     this.solidReach =
       Math.max(...this.solidShape.map((shape) => solidRadius(shape))) *
       HUB_PROP_SCALE *
+      2;
+    this.floorTypes = info.propTypes.map((type) => FLOOR_PROPS[type]);
+    this.floorReach =
+      (Math.max(
+        0,
+        ...this.floorTypes.flatMap((floors) =>
+          Object.values(floors ?? {}).map((shape) => solidRadius(shape))
+        )
+      ) *
+        HUB_PROP_SCALE +
+        FLOOR_MARGIN) *
       2;
   }
 
@@ -714,6 +783,7 @@ export class Island implements TerrainProvider {
     );
     for (const prop of region.props) {
       this.addSolid(region, prop);
+      this.addFloor(region, prop);
     }
     return region;
   }
@@ -725,12 +795,28 @@ export class Island implements TerrainProvider {
       this.solidShape[prop.type];
     for (const entry of solidEntries(shape, prop)) {
       const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
-      this.addEntry(region, entry, reach);
+      this.addEntry(region.solids, entry, reach);
+    }
+  }
+
+  /** A flat prop's floor (FLOOR_PROPS) in every bucket it covers, once at loading */
+  private addFloor(region: IslandRegion, prop: IslandProp) {
+    const floors = this.floorTypes[prop.type];
+    if (!floors) {
+      return;
+    }
+    for (const entry of floorEntries(floorShape(floors, prop.hue), prop)) {
+      const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
+      this.addEntry(region.floors, entry, reach);
     }
   }
 
   /** A solid's numbers (SOLID_STRIDE) in every bucket within `reach` of its centre */
-  private addEntry(region: IslandRegion, entry: number[], reach: number) {
+  private addEntry(
+    buckets: Map<number, number[]>,
+    entry: number[],
+    reach: number
+  ) {
     const [x, y] = entry;
     for (
       let by = Math.floor((y - reach) / BUCKET);
@@ -743,10 +829,10 @@ export class Island implements TerrainProvider {
         bx++
       ) {
         const key = by * 4096 + bx;
-        let list = region.solids.get(key);
+        let list = buckets.get(key);
         if (!list) {
           list = [];
-          region.solids.set(key, list);
+          buckets.set(key, list);
         }
         list.push(...entry);
       }
@@ -938,8 +1024,24 @@ export class Island implements TerrainProvider {
 
   /** A tree trunk, a rock... there */
   solidAt(x: number, y: number): boolean {
+    return this.inBuckets("solids", this.solidReach, x, y);
+  }
+
+  /** A flat prop's floor there (a track's section, a quay, a courtyard: FLOOR_PROPS) */
+  floorAt(x: number, y: number): boolean {
+    return (
+      this.floorReach > 0 && this.inBuckets("floors", this.floorReach, x, y)
+    );
+  }
+
+  /** Is (x, y) inside one of the regions' solids or floors, `reach` the biggest's */
+  private inBuckets(
+    kind: "solids" | "floors",
+    reach: number,
+    x: number,
+    y: number
+  ): boolean {
     const size = this.info.region * this.info.cell;
-    const reach = this.solidReach;
     const key = this.bucket(x, y);
     // (the regions within the biggest solid's reach: a building may stand across a side)
     const rx0 = Math.max(0, Math.floor((x - reach) / size));
@@ -954,7 +1056,7 @@ export class Island implements TerrainProvider {
     );
     for (let ry = ry0; ry <= ry1; ry++) {
       for (let rx = rx0; rx <= rx1; rx++) {
-        const list = this.regions.get(this.key(rx, ry))?.solids.get(key);
+        const list = this.regions.get(this.key(rx, ry))?.[kind].get(key);
         if (list && Island.insideSolid(list, x, y)) {
           return true;
         }

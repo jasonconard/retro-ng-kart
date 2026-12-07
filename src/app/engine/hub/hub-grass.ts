@@ -54,6 +54,7 @@ export type GrassIsland = Pick<
   | "heightAt"
   | "attrAt"
   | "solidAt"
+  | "floorAt"
   | "pointLoaded"
   | "ensureRegion"
 >;
@@ -865,7 +866,8 @@ export class HubGrass {
         if (dx * dx + dy * dy > MAX_SLOPE * MAX_SLOPE) {
           continue;
         }
-        if (island.solidAt(x, y)) {
+        // (none in a solid, nor on a flat prop the kart drives on: island.ts FLOOR_PROPS)
+        if (island.solidAt(x, y) || island.floorAt(x, y)) {
           continue;
         }
         // (the ground's normal, world: y = -map y)
