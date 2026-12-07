@@ -118,6 +118,27 @@
   font: inherit;
   pointer-events: auto;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+
+  &:focus-visible {
+    outline: 3px solid #ffc83d;
+    outline-offset: 2px;
+  }
+}
+
+.pause-bars {
+  display: inline-flex;
+  gap: 3px;
+
+  i {
+    width: 4px;
+    height: 12px;
+    border-radius: 1px;
+    background: currentColor;
+  }
 }
 
 .minimap {

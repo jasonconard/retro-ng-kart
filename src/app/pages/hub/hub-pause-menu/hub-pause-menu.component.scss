@@ -1,0 +1,1238 @@
+@use "../../../../styles/menu" as *;
+
+// The island's pause menu (design/retro-ng-kart.pen, "Menu pause de l'île"): over the
+// frozen game, darkened and blurred. Big targets first (phones, iPads).
+
+:host {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  color: $text;
+  font-family: $font-body;
+  text-shadow: none;
+}
+
+.pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  animation: pause-in 0.18s ease-out;
+}
+
+@keyframes pause-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 10, 18, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.view-main .backdrop {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(10, 10, 18, 0.95) 0%,
+      rgba(10, 10, 18, 0.78) 45%,
+      rgba(10, 10, 18, 0.35) 85%
+    ),
+    rgba(10, 10, 18, 0.3);
+}
+
+.view-quit .backdrop {
+  background: rgba(10, 10, 18, 0.85);
+}
+
+.spacer {
+  flex: 1;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+// The focus: always visible (the global style removes the outlines)
+[data-nav]:focus-visible,
+.tabs button:focus-visible,
+.round-btn:focus-visible,
+.cta:focus-visible,
+.btn:focus-visible {
+  outline: 3px solid $gold;
+  outline-offset: 3px;
+}
+
+.round-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1.5px solid $line;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 22px;
+
+  &.small {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  &:hover {
+    border-color: $accent;
+  }
+}
+
+.key-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: $muted;
+  font-size: 14px;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: $muted;
+  font-size: 13px;
+}
+
+// ---- The main screen ----
+
+.main {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  width: 100%;
+  max-width: 1180px;
+  height: 100%;
+  max-height: 820px;
+  padding: 40px 48px 32px;
+  column-gap: 32px;
+}
+
+.menu-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  min-height: 0;
+}
+
+.eyebrow-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pause-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: $accent;
+  color: $bg;
+  font-family: $font-pixel;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.where {
+  color: $muted;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.title {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 40px;
+  font-weight: 800;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 60px;
+  padding: 12px 14px;
+  border: 0;
+  border-top: 1px solid $line;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  transition:
+    background 0.15s,
+    border-radius 0.15s;
+
+  &:last-child {
+    border-bottom: 1px solid $line;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .item-icon {
+    color: $muted;
+    font-size: 22px;
+  }
+
+  .item-label {
+    color: #c9c6da;
+    font-family: $font-display;
+    font-size: 24px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .item-value {
+    min-width: 0;
+    overflow: hidden;
+    color: $muted;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .item-index {
+    color: #5e5b74;
+    font-family: $font-pixel;
+    font-size: 10px;
+  }
+
+  .chevron {
+    color: #5e5b74;
+    font-size: 18px;
+  }
+
+  .under {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-left: 38px;
+    color: $muted;
+    font-size: 15px;
+
+    i {
+      width: 36px;
+      height: 3px;
+      background: $accent;
+    }
+  }
+
+  &.danger {
+    .item-icon {
+      color: $bad;
+    }
+
+    .item-label {
+      color: #ff9b9b;
+    }
+  }
+
+  // The line under the cursor (keyboard focus, mouse)
+  &:focus,
+  &:hover {
+    border-radius: 14px;
+    background: rgba(255, 79, 160, 0.12);
+
+    .item-icon,
+    .item-index,
+    .chevron {
+      color: $accent;
+    }
+
+    .item-label {
+      color: $text;
+    }
+  }
+
+  &.danger:focus,
+  &.danger:hover {
+    background: rgba(255, 107, 107, 0.12);
+
+    .item-icon,
+    .item-index,
+    .chevron {
+      color: $bad;
+    }
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+
+  .glow {
+    position: absolute;
+    width: 440px;
+    height: 400px;
+    max-width: 100%;
+    background: radial-gradient(
+      closest-side,
+      rgba(255, 79, 160, 0.3),
+      transparent
+    );
+  }
+
+  .hero-kart {
+    width: 340px;
+    height: 340px;
+    --sprite-scale: 2.9;
+  }
+
+  .badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border: 1px solid $line;
+    border-radius: 999px;
+    background: rgba(20, 20, 31, 0.8);
+    font-size: 13px;
+    font-weight: 600;
+
+    i {
+      width: 8px;
+      height: 8px;
+      border-radius: 4px;
+    }
+  }
+}
+
+.main > .keys {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+}
+
+// ---- The sub-screens: a sheet over the game ----
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1084px;
+  height: 100%;
+  max-height: 740px;
+  padding: 28px 32px;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 28px;
+  background: rgba(20, 20, 31, 0.95);
+  animation: sheet-in 0.2s ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+
+  .titles {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .eyebrow {
+    color: $accent;
+    font-family: $font-pixel;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  h2 {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 30px;
+    font-weight: 800;
+  }
+}
+
+.cta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: $accent;
+  color: $bg;
+  font-family: $font-display;
+  font-size: 16px;
+  font-weight: 800;
+
+  app-icon {
+    font-size: 20px;
+  }
+}
+
+// ---- Driver and parts ----
+
+.driver-body {
+  display: flex;
+  flex: 1;
+  gap: 28px;
+  min-height: 0;
+}
+
+.stage {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 320px;
+  padding: 20px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(10, 10, 18, 0.6);
+
+  .stage-kart {
+    align-self: center;
+    width: 230px;
+    height: 230px;
+    --sprite-scale: 2;
+  }
+
+  .stage-name {
+    font-family: $font-display;
+    font-size: 26px;
+    font-weight: 800;
+    text-align: center;
+  }
+}
+
+.parts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: $surface-2;
+
+  button {
+    min-height: 44px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: $muted;
+    font-size: 15px;
+    font-weight: 700;
+
+    &.on {
+      background: $text;
+      color: $bg;
+    }
+  }
+}
+
+.options {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: min-content;
+  gap: 12px;
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+
+  &.drivers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: rgba(10, 10, 18, 0.6);
+  text-align: left;
+
+  &:hover {
+    border-color: rgba(255, 79, 160, 0.5);
+  }
+
+  &.selected {
+    border: 2px solid $accent;
+    background: rgba(255, 79, 160, 0.12);
+  }
+
+  &.locked {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .option-kart {
+    width: 100%;
+    height: 92px;
+    --sprite-scale: 0.95;
+  }
+
+  .option-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+
+    i {
+      width: 8px;
+      height: 8px;
+      border-radius: 4px;
+    }
+  }
+
+  .option-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: $surface-2;
+    color: $muted;
+    font-size: 20px;
+  }
+
+  &.selected .option-icon {
+    color: $accent;
+  }
+
+  .option-swatch {
+    display: flex;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border: 2px solid $line;
+    border-radius: 50%;
+    transform: rotate(45deg);
+
+    i {
+      flex: 1;
+    }
+  }
+
+  .option-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+
+    b {
+      font-size: 16px;
+    }
+
+    span {
+      color: $muted;
+      font-size: 13px;
+    }
+  }
+
+  .option-check {
+    color: $accent;
+    font-size: 22px;
+  }
+}
+
+.options.drivers .option {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+// ---- Cylinder class ----
+
+.cc-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.cc {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 20px;
+  min-height: 64px;
+  padding: 0 24px;
+  border: 1px solid $line;
+  border-radius: 18px;
+  background: rgba(10, 10, 18, 0.6);
+  text-align: left;
+
+  &:hover {
+    border-color: rgba(255, 79, 160, 0.5);
+  }
+
+  .cc-value {
+    min-width: 120px;
+    font-family: $font-display;
+    font-size: 30px;
+    font-weight: 800;
+  }
+
+  .cc-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    b {
+      font-size: 17px;
+    }
+
+    span {
+      color: $muted;
+      font-size: 14px;
+    }
+  }
+
+  .cc-gauge {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+
+    i {
+      width: 8px;
+      border-radius: 2px;
+      background: $line;
+
+      @for $k from 1 through 4 {
+        &:nth-child(#{$k}) {
+          height: 8px + $k * 6px;
+        }
+      }
+
+      &.on {
+        background: $text;
+      }
+    }
+  }
+
+  .cc-check {
+    color: $accent;
+    font-size: 26px;
+  }
+
+  &.selected {
+    border: 2px solid $accent;
+    background: rgba(255, 79, 160, 0.12);
+
+    .cc-value {
+      color: $accent;
+    }
+
+    .cc-gauge i.on {
+      background: $accent;
+    }
+  }
+}
+
+// ---- Settings ----
+
+.settings {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.group {
+  color: $muted;
+  font-family: $font-pixel;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-height: 72px;
+  padding: 10px 16px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: rgba(10, 10, 18, 0.6);
+
+  &:focus-within {
+    border-color: rgba(255, 79, 160, 0.5);
+    background: rgba(255, 79, 160, 0.08);
+  }
+}
+
+.row-label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 120px;
+
+  b {
+    font-size: 16px;
+  }
+
+  span {
+    color: $muted;
+    font-size: 12px;
+  }
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: $line;
+  transition: background 0.15s;
+
+  i {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: $text;
+    transition: transform 0.15s;
+  }
+
+  &.on {
+    background: $accent;
+
+    i {
+      transform: translateX(24px);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: $surface-2;
+
+  button {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: $muted;
+    font-size: 14px;
+    font-weight: 600;
+
+    &.on {
+      background: $text;
+      color: $bg;
+    }
+  }
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notches {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 32px;
+  padding: 0 2px;
+  border-radius: 6px;
+
+  i {
+    width: 8px;
+    border-radius: 2px;
+    background: $line;
+    cursor: pointer;
+
+    @for $k from 1 through 10 {
+      &:nth-child(#{$k}) {
+        height: 10px + $k * 2px;
+      }
+    }
+
+    &.on {
+      background: $accent;
+    }
+  }
+}
+
+// ---- Back to the title? ----
+
+.confirm {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(500px, 100%);
+  padding: 32px;
+  border: 1px solid rgba(255, 107, 107, 0.35);
+  border-radius: 28px;
+  background: $surface;
+  text-align: center;
+  animation: sheet-in 0.2s ease-out;
+
+  .confirm-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: rgba(255, 107, 107, 0.14);
+    color: $bad;
+    font-size: 28px;
+  }
+
+  h2 {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 28px;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 0;
+    color: $muted;
+    font-size: 15px;
+  }
+
+  .keys {
+    justify-content: center;
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding-top: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+
+  &.ghost {
+    border: 2px solid $accent;
+    background: rgba(255, 79, 160, 0.1);
+  }
+
+  &.danger {
+    border: 0;
+    background: $bad;
+    color: $bg;
+  }
+}
+
+// ---- Touch screens: no keyboard hints ----
+
+@media (hover: none) and (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+}
+
+// ---- Phones in landscape (short screens) ----
+
+@media #{$landscape} {
+  .pause {
+    padding: 10px max(12px, env(safe-area-inset-right)) 10px
+      max(12px, env(safe-area-inset-left));
+  }
+
+  .main {
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    padding: 4px 24px;
+  }
+
+  .menu-col {
+    gap: 6px;
+  }
+
+  .title {
+    display: none;
+  }
+
+  .where {
+    font-size: 12px;
+  }
+
+  .item {
+    min-height: 52px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+
+    &:last-child {
+      border: 0;
+    }
+
+    .item-label {
+      font-size: 17px;
+    }
+
+    .item-index,
+    .under {
+      display: none !important;
+    }
+
+    &:focus .item-label,
+    &:hover .item-label {
+      font-size: 20px;
+    }
+  }
+
+  .hero {
+    .hero-kart {
+      width: 200px;
+      height: 200px;
+      --sprite-scale: 1.8;
+    }
+
+    .glow {
+      width: 300px;
+      height: 260px;
+    }
+  }
+
+  .main > .keys {
+    display: none;
+  }
+
+  .sheet {
+    gap: 10px;
+    max-height: none;
+    padding: 10px 16px;
+    border-radius: 22px;
+  }
+
+  .sheet-head {
+    gap: 12px;
+
+    .eyebrow {
+      font-size: 8px;
+    }
+
+    h2 {
+      font-size: 20px;
+    }
+  }
+
+  .round-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cta {
+    height: 44px;
+    padding: 0 18px;
+    font-size: 13px;
+  }
+
+  .driver-body {
+    gap: 12px;
+  }
+
+  .stage {
+    width: 170px;
+    gap: 4px;
+    padding: 8px;
+    justify-content: center;
+
+    .stage-kart {
+      width: 150px;
+      height: 150px;
+      --sprite-scale: 1.25;
+    }
+
+    .stage-name {
+      font-size: 18px;
+    }
+
+    app-stat-bars {
+      display: none;
+    }
+  }
+
+  .parts {
+    gap: 8px;
+  }
+
+  .tabs button {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .options {
+    gap: 8px;
+  }
+
+  .option {
+    min-height: 56px;
+    padding: 8px 10px;
+
+    .option-kart {
+      height: 64px;
+      --sprite-scale: 0.7;
+    }
+
+    .option-icon,
+    .option-swatch {
+      width: 36px;
+      height: 36px;
+    }
+
+    .option-text b {
+      font-size: 14px;
+    }
+
+    .option-text span {
+      font-size: 11px;
+    }
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .cc-list {
+    flex-direction: row;
+    gap: 10px;
+  }
+
+  .cc {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 14px;
+
+    .cc-value {
+      min-width: 0;
+      font-size: 22px;
+    }
+
+    .cc-text span,
+    .spacer,
+    .cc-check {
+      display: none;
+    }
+  }
+
+  .settings {
+    gap: 10px;
+  }
+
+  .settings-col {
+    gap: 6px;
+  }
+
+  .group {
+    display: none;
+  }
+
+  .row {
+    min-height: 52px;
+    padding: 4px 10px;
+    border-radius: 12px;
+  }
+
+  .row-label {
+    min-width: 80px;
+
+    b {
+      font-size: 13px;
+    }
+
+    span {
+      display: none;
+    }
+  }
+
+  .round-btn.small {
+    width: 36px;
+    height: 36px;
+  }
+
+  .notches {
+    gap: 2px;
+
+    i {
+      width: 5px;
+    }
+  }
+
+  .segmented button {
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .confirm {
+    gap: 10px;
+    padding: 20px;
+
+    .confirm-icon {
+      display: none;
+    }
+
+    h2 {
+      font-size: 22px;
+    }
+  }
+
+  .btn {
+    min-height: 48px;
+  }
+}
+
+// ---- Phones in portrait (the island prefers landscape, still usable) ----
+
+@media #{$portrait} {
+  .main {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .hero,
+  .main > .keys {
+    display: none;
+  }
+
+  .sheet {
+    padding: 16px;
+  }
+
+  .driver-body {
+    flex-direction: column;
+  }
+
+  .stage {
+    display: none;
+  }
+
+  .options.drivers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .options,
+  .settings {
+    grid-template-columns: 1fr;
+  }
+
+  .sheet-head .cta span {
+    display: none;
+  }
+}

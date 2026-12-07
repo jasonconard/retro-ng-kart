@@ -45,8 +45,16 @@
     @if (showFps()) {
       <span class="fps">{{ hub.hud().fps }} FPS · {{ hub.hud().profile }}</span>
     }
-    <button class="back" type="button" data-sfx="back" (click)="back()">
-      Menu (Échap)
+    <button
+      class="back"
+      type="button"
+      data-sfx="none"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="pauseOpen()"
+      (click)="openPause()"
+    >
+      <span class="pause-bars" aria-hidden="true"><i></i><i></i></span>
+      Pause{{ isTouchScreen ? "" : " (Échap)" }}
     </button>
   </div>
 
@@ -125,5 +133,13 @@
         SAUT
       </button>
     </div>
+  }
+
+  @if (pauseOpen()) {
+    <app-hub-pause-menu
+      [place]="place()"
+      (resumed)="resume()"
+      (quit)="quitToTitle()"
+    />
   }
 </div>
