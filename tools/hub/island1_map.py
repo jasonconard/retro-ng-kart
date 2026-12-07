@@ -1959,6 +1959,8 @@ def place_props(data, fin, fall_props=()):
         len(fin.get("garden_decals", [])), SEED + 2020)
     props += street_props
     taken |= street_cells
+    # (the city's signposts keep off its streets and sidewalks: signposts.py)
+    fin["street_cells"] = street_cells
     # The small things on the ground (their own random numbers, last)
     props += place_details(fin, names, taken, buildings + props, PROP_TYPES, CELL,
                            sites, SITE_CLEAR, SEED + 2000)

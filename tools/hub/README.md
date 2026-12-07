@@ -1386,8 +1386,33 @@ road, trail and prop stays where it was.
   a glowing glass, `glowBox` LAMP_WARM, a pointed roof; ~30 triangles); 2, 4, 8, 16 an
   arrow from the top down, each its own instance at the post's place turned toward its
   branch (the arrow along +y, 18.6 long, its lowest ~11 px above the ground once
-  drawn), the site's index in island.json's sites times SITE_SHIFT (32, hub-props.ts
-  SIGNPOST_SITE) added to its variant. Arrows stop nothing.
+  drawn), the site's index in island.json's sites times SITE_SHIFT (1024, hub-props.ts
+  SIGNPOST_SITE) added to its variant; 32 the city's metal post (solid 0.8: a pole,
+  a cap, its plates' clamps, a concrete foot, no lantern: the street lights are
+  there), 64, 128, 256, 512 its white plates (the arrows' shape and heights, grey
+  rims). Arrows and plates stop nothing.
+- The distance: an arrow to a site further than REACH (the long roads with no other
+  crossroads, e.g. the alien crater's post: Station orbitale 6 km) carries it in km
+  (rounded, 1000 px a km, 12 at most) times KM_SHIFT (65 536, SIGNPOST_KM) on its
+  variant. The atlas has three columns: the full name, the name squeezed on the
+  board's left 70 %, and a row per km (« 5 km », right-aligned); the shader overlays
+  the third on the second for such arrows (two texture reads, no triangle more).
+  Pixel digits modelled on the board, or a bar per km, would cost triangles and read
+  worse at a distance.
+- The city (`fin["street_cells"]`, its streets and sidewalks, kept by island1_map's
+  place_props): its crossroads and trail starts get an urban sign (after every
+  country post: those unchanged), its own sites (Retro City, Neon Harbour, Visite
+  Urbaine) passed through, never shown: only the sites out of the city; another of
+  its sites' arch nearby does not forbid it (SITE_KEEP), only its post (SITE_POST_KEEP).
+  The post at the nearest free spot round the crossroads (CITY_POST_FROM, the widest
+  corners first): never on a street or sidewalk cell (at their edge, on a block's
+  corner), CITY_ROAD_KEEP px from the roads' centreline, clear of every prop (the
+  planters' and parks' trees kept). Then the city's exits: where a road leaves the
+  city for EXIT_OUT px at least, a sign back in the city (EXIT_BACK along the road,
+  EXIT_SIDE from it), its plates (EXIT_ARROWS at most) all pointing out along the
+  road to the nearest sites that way (past the sites on it); none EXIT_APART px from
+  another post or where the nearest site is closer than EXIT_NEAR (its arch in sight:
+  Toit Néon's).
 - The names: one model per name would mean a type per site (and a draw call each);
   every name modelled in each arrow (pixel letters, as « TOIT NEON ») ~10k triangles per
   arrow, folded or not. Instead the engine draws the names once into a canvas atlas
@@ -1401,8 +1426,8 @@ road, trail and prop stays where it was.
   the dark). No light on the ground (no glow map layer, no light source): nothing more
   for the phones but the lantern's triangles and a line of shader.
 
-Today: 21 signposts (9 at the roads' crossroads, 12 where a trail leaves a road; 1 ×
-1, 15 × 2, 5 × 3 arrows), 0 plant removed. The crossroads: by Circuit Tina (7 424,
+Today: 25 signposts: 21 in the country (9 at the roads' crossroads, 12 where a trail
+leaves a road; 1 × 1, 15 × 2, 5 × 3 arrows), 0 plant removed, and 4 in the city. The crossroads: by Circuit Tina (7 424,
 12 622); the village (10 908, 11 550): Circuit Tina, Forêt Potage; the Dojo Sakura
 spur (4 565, 6 287); the mushroom trail's start (12 151, 7 095): Forêt Potage, Frost
 Peak; the tunnel's west junction (17 732, 5 095): Frost Peak, Patinoire Glacier;
@@ -1411,9 +1436,12 @@ du hub, Jungle Volcanique; Cratère's (16 106, 14 694); the alien crater's (19 0
 15 976). The trails: (19 096, 5 616) by the tunnel's east end, (11 689, 3 831),
 (24 840, 7 655), (4 599, 5 256), (5 939, 16 110), (15 336, 5 784), (24 850, 16 548),
 (23 722, 15 936), (16 507, 17 141), (17 225, 15 248), (5 205, 4 433), (11 311, 5 921).
-Not signed: the city's crossroads, the sakura temple's trail (in the city biome), the
-orbital station's service trail (by the site), the alien trail (by the alien crater's
-post). Only props change.
+The city: its central crossroads (3 829, 11 909: Toit Néon, Circuit Tina 4 km, Usine
+de robots 5 km; seen from 3 829, 12 010, rotation 180), the sakura temple's trail
+start (4 852, 8 359: Toit Néon, Dojo Sakura), the east exit (4 759, 12 185: Circuit
+Tina) and the south exit (4 936, 13 843: Usine de robots). Not signed: the north exit
+(by Toit Néon), the orbital station's service trail (by the site), the alien trail (by
+the alien crater's post). Only props change.
 
 ## The tunnel under Frost Peak's pass (`tunnels.py`)
 

@@ -11093,6 +11093,12 @@ const SIGN_POST_DARK = "#4e331c";
 const SIGN_BOARD = "#e2c594";
 const SIGN_EDGE = "#9a6a3a";
 const SIGN_STONE = "#8d877c";
+/** The city's signs: a metal post, white plates, their grey rims, a concrete foot */
+const SIGN_METAL = "#5f656e";
+const SIGN_METAL_DARK = "#3d424a";
+const SIGN_PLATE = "#eef0ec";
+const SIGN_PLATE_EDGE = "#8a919a";
+const SIGN_CONCRETE = "#a19d94";
 /**
  * The arrows: from the post's side (y) to the board's end and to the tip, half their
  * height, half their thickness; the top arrow's middle, the step down to the next
@@ -11104,17 +11110,25 @@ const SIGN_HALF = 1.9;
 const SIGN_THICK = 0.3;
 const SIGN_TOP = 23.2;
 const SIGN_STEP = 4.6;
-/** An arrow's variant over this: its site's index in the island's sites */
-export const SIGNPOST_SITE = 32;
 /**
- * The names' atlas (signpostAtlas): a row per site, this many texels high; its width
- * (an arrow's face's proportions); the board's share of it (the tip after it)
+ * An arrow's variant over this: its site's index in the island's sites (64 at most);
+ * over SIGNPOST_KM: its distance in km (rounded, SIGN_KM_MAX at most; 0: none shown)
+ */
+export const SIGNPOST_SITE = 1024;
+export const SIGNPOST_KM = SIGNPOST_SITE * 64;
+const SIGN_KM_MAX = 12;
+/**
+ * The names' atlas (setSignpostSites): three columns, a row per site (and per km in
+ * the third), this many texels high; a column's width (an arrow's face's
+ * proportions); the board's share of it (the tip after it); the share of the board's
+ * text left to the distance on an arrow showing one
  */
 const SIGN_ROW = 64;
 const SIGN_WIDTH = Math.round(
   (SIGN_ROW * (SIGN_TIP - SIGN_FROM)) / (SIGN_HALF * 2)
 );
 const SIGN_TEXT = (SIGN_END - SIGN_FROM) / (SIGN_TIP - SIGN_FROM);
+const SIGN_KM_SHARE = 0.3;
 const SIGN_INK = "#3a2414";
 /** How much the arrows' faces glow at full night (the post's lantern on them) */
 const SIGN_NIGHT = 0.6;
@@ -11145,7 +11159,12 @@ function signLabel(
  * on both faces its site's name (signLabel: read left to right from either side, the
  * board's text mirrored on the back, the tip painted in the site's colour)
  */
-function signArrow(b: LowPolyBuilder, z: number) {
+function signArrow(
+  b: LowPolyBuilder,
+  z: number,
+  board = SIGN_BOARD,
+  rim = SIGN_EDGE
+) {
   const [z0, z1] = [z - SIGN_HALF, z + SIGN_HALF];
   const t = SIGN_THICK;
   const tip = [SIGN_END, SIGN_TIP, SIGN_TEXT, 1, z1, z1 - z0];
@@ -11156,11 +11175,11 @@ function signArrow(b: LowPolyBuilder, z: number) {
       [t, SIGN_END, z0],
       [t, SIGN_END, z1],
       [t, SIGN_FROM, z1],
-      SIGN_BOARD
+      board
     )
   );
   signLabel(b, tip, () =>
-    b.tri([t, SIGN_END, z0], [t, SIGN_TIP, z], [t, SIGN_END, z1], SIGN_BOARD)
+    b.tri([t, SIGN_END, z0], [t, SIGN_TIP, z], [t, SIGN_END, z1], board)
   );
   // (the back: its text mirrored, read from -x; its tip as the front's)
   signLabel(b, [SIGN_FROM, SIGN_END, SIGN_TEXT, 0, z1, z1 - z0], () =>
@@ -11170,11 +11189,11 @@ function signArrow(b: LowPolyBuilder, z: number) {
       [-t, SIGN_FROM, z0],
       [-t, SIGN_FROM, z1],
       [-t, SIGN_END, z1],
-      SIGN_BOARD
+      board
     )
   );
   signLabel(b, tip, () =>
-    b.tri([-t, SIGN_END, z0], [-t, SIGN_END, z1], [-t, SIGN_TIP, z], SIGN_BOARD)
+    b.tri([-t, SIGN_END, z0], [-t, SIGN_END, z1], [-t, SIGN_TIP, z], board)
   );
   // (its edges: the top, the bottom, its end by the post, the tip's two slants)
   const edges: Vec[][] = [
@@ -11210,7 +11229,7 @@ function signArrow(b: LowPolyBuilder, z: number) {
     ],
   ];
   for (const [p0, p1, p2, p3] of edges) {
-    quad(b, p0, p1, p2, p3, SIGN_EDGE);
+    quad(b, p0, p1, p2, p3, rim);
   }
 }
 
@@ -11222,7 +11241,11 @@ function signArrow(b: LowPolyBuilder, z: number) {
  *   lantern on top (glowing), its arrows' brackets, a few stones round its foot;
  * - 2, 4, 8, 16: an arrow, from the top down (each an instance at the post's place,
  *   turned toward its road), pointing along +y; its site's index times SIGNPOST_SITE
- *   added to the variant, the site's name written on it (signpostMaterial)
+ *   added to the variant, the site's name written on it (signpostMaterial), and its
+ *   distance in km times SIGNPOST_KM (the far sites: written after the name);
+ * - 32: the city's metal post (half 0.8: its solid), a cap, its plates' clamps, a
+ *   concrete foot; 64, 128, 256, 512: its white plates (as the arrows, at the same
+ *   heights)
  */
 function signpostParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
@@ -11249,6 +11272,29 @@ function signpostParts(b: LowPolyBuilder, part: PropPart) {
   });
   for (let k = 0; k < 4; k++) {
     part(2 ** (k + 1), 1, 0, () => signArrow(b, SIGN_TOP - k * SIGN_STEP));
+  }
+  part(32, 1, 0, () => {
+    b.box([0, 0, -1], 2.4, 2.4, 1.6, 0, SIGN_CONCRETE);
+    b.prism([0, 0, 0], [0, 0, SIGN_TOP + 2.6], 0.55, 0.5, 8, SIGN_METAL);
+    b.prism(
+      [0, 0, SIGN_TOP + 2.6],
+      [0, 0, SIGN_TOP + 3.2],
+      0.7,
+      0.3,
+      8,
+      SIGN_METAL_DARK
+    );
+    for (let k = 0; k < 4; k++) {
+      const z = SIGN_TOP - k * SIGN_STEP;
+      for (const dz of [-1.2, 1.2]) {
+        b.box([0, 0.2, z + dz - 0.25], 1.1, 1.2, 0.5, 0, SIGN_METAL_DARK);
+      }
+    }
+  });
+  for (let k = 0; k < 4; k++) {
+    part(2 ** (k + 6), 1, 0, () =>
+      signArrow(b, SIGN_TOP - k * SIGN_STEP, SIGN_PLATE, SIGN_PLATE_EDGE)
+    );
   }
 }
 
@@ -11379,12 +11425,14 @@ function signpostMaterial(): MeshBasicMaterial {
             `attribute vec2 hubLabel;
             varying vec2 vHubLabel;
             flat varying float vHubSite;
+            flat varying float vHubKm;
             void main() {`
           )
           .replace(
             "// HUB_VERTEX",
             `vHubLabel = hubLabel;
-            vHubSite = floor(hubHue / ${SIGNPOST_SITE.toFixed(1)} + 0.01);
+            vHubSite = mod(floor(hubHue / ${SIGNPOST_SITE.toFixed(1)} + 0.01), 64.0);
+            vHubKm = floor(hubHue / ${SIGNPOST_KM.toFixed(1)} + 0.01);
             // HUB_VERTEX`
           );
         shader.fragmentShader = shader.fragmentShader
@@ -11394,13 +11442,25 @@ function signpostMaterial(): MeshBasicMaterial {
             uniform float uSignRows;
             varying vec2 vHubLabel;
             flat varying float vHubSite;
+            flat varying float vHubKm;
             void main() {`
           )
           .replace(
             "// HUB_ALBEDO",
             `if (vHubLabel.x >= 0.0) {
-              vec4 hubInk = texture2D(uSignNames, vec2(vHubLabel.x,
-                (vHubSite + clamp(vHubLabel.y, 0.0, 1.0)) / uSignRows));
+              // (its name over the whole board, or its short one and its distance:
+              // the atlas' columns, each a third of it)
+              float hubU = clamp(vHubLabel.x, 0.004, 0.996);
+              float hubV = clamp(vHubLabel.y, 0.0, 1.0);
+              float hubFar = step(0.5, vHubKm);
+              vec4 hubInk = texture2D(uSignNames,
+                vec2((hubFar + hubU) / 3.0, (vHubSite + hubV) / uSignRows));
+              if (hubFar > 0.5) {
+                vec4 hubKm = texture2D(uSignNames,
+                  vec2((2.0 + hubU) / 3.0, (vHubKm - 1.0 + hubV) / uSignRows));
+                hubInk = vec4(mix(hubInk.rgb, hubKm.rgb, hubKm.a),
+                  max(hubInk.a, hubKm.a));
+              }
               diffuseColor.rgb = mix(diffuseColor.rgb, hubInk.rgb, hubInk.a);
               // (lit by the lantern at night: readable in the dark)
               hubGlow = max(hubGlow, ${SIGN_NIGHT.toFixed(2)} * uNight);
@@ -11427,60 +11487,90 @@ export function setSignpostSites(
   if (!canvas || !context || sites.length === 0) {
     return;
   }
-  canvas.width = SIGN_WIDTH;
-  canvas.height = SIGN_ROW * sites.length;
+  const rows = Math.max(sites.length, SIGN_KM_MAX);
+  canvas.width = SIGN_WIDTH * 3;
+  canvas.height = SIGN_ROW * rows;
   const text = SIGN_WIDTH * SIGN_TEXT;
-  context.textAlign = "center";
+  const short = text * (1 - SIGN_KM_SHARE);
   context.textBaseline = "middle";
-  sites.forEach((site, k) => {
-    const top = k * SIGN_ROW;
-    // (the tip: the site's colour, a dark rim on its side)
-    context.fillStyle = SITE_COLORS[site.kind];
-    context.fillRect(text, top, SIGN_WIDTH - text, SIGN_ROW);
-    context.fillStyle = SIGN_INK;
-    context.fillRect(text, top, 3, SIGN_ROW);
-    const fits = (line: string, size: number) => {
-      context.font = `bold ${size}px sans-serif`;
-      return context.measureText(line).width <= text - 14;
-    };
-    // (on one line if it fits large enough, else on two)
+  const fits = (line: string, size: number, width: number) => {
+    context.font = `bold ${size}px sans-serif`;
+    return context.measureText(line).width <= width - 14;
+  };
+  // (a site's name centred in `width` from `left`: on one line if it fits large
+  // enough, else on two)
+  const write = (name: string, left: number, top: number, width: number) => {
     let size = 40;
-    while (size > 26 && !fits(site.name, size)) {
+    while (size > 26 && !fits(name, size, width)) {
       size -= 2;
     }
-    let lines = [site.name];
-    if (!fits(site.name, size)) {
-      const words = site.name.split(" ");
+    let lines = [name];
+    if (!fits(name, size, width)) {
+      const words = name.split(" ");
       let best = 1;
       for (let n = 1; n < words.length; n++) {
-        const left = words.slice(0, n).join(" ").length;
-        const bestLeft = words.slice(0, best).join(" ").length;
+        const before = words.slice(0, n).join(" ").length;
+        const bestBefore = words.slice(0, best).join(" ").length;
         if (
-          Math.abs(left * 2 - site.name.length) <
-          Math.abs(bestLeft * 2 - site.name.length)
+          Math.abs(before * 2 - name.length) <
+          Math.abs(bestBefore * 2 - name.length)
         ) {
           best = n;
         }
       }
       lines = [words.slice(0, best).join(" "), words.slice(best).join(" ")];
       size = 28;
-      while (size > 12 && !lines.every((line) => fits(line, size))) {
+      while (size > 12 && !lines.every((line) => fits(line, size, width))) {
         size -= 2;
       }
     }
     context.font = `bold ${size}px sans-serif`;
     context.fillStyle = SIGN_INK;
+    context.textAlign = "center";
     lines.forEach((line, n) => {
       const y = top + SIGN_ROW / 2 + (n - (lines.length - 1) / 2) * size * 1.05;
-      context.fillText(line, text / 2, y + 1);
+      context.fillText(line, left + width / 2, y + 1);
     });
+  };
+  sites.forEach((site, k) => {
+    const top = k * SIGN_ROW;
+    // (its name over the whole board, then over its left part only (the distance
+    // after it: the third column); the tip: the site's colour, a dark rim on its
+    // side)
+    for (const [column, width] of [
+      [0, text],
+      [1, short],
+    ]) {
+      const left = column * SIGN_WIDTH;
+      context.fillStyle = SITE_COLORS[site.kind];
+      context.fillRect(left + text, top, SIGN_WIDTH - text, SIGN_ROW);
+      context.fillStyle = SIGN_INK;
+      context.fillRect(left + text, top, 3, SIGN_ROW);
+      write(site.name, left, top, width);
+    }
   });
+  // (the distances, a row per km: on the board's right, after the short name)
+  context.textAlign = "right";
+  for (let km = 1; km <= SIGN_KM_MAX; km++) {
+    const line = `${km} km`;
+    let size = 34;
+    while (size > 16 && !fits(line, size, text - short + 6)) {
+      size -= 2;
+    }
+    context.font = `bold ${size}px sans-serif`;
+    context.fillStyle = SIGN_INK;
+    context.fillText(
+      line,
+      SIGN_WIDTH * 2 + text - 8,
+      (km - 1) * SIGN_ROW + SIGN_ROW / 2 + 1
+    );
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false;
   texture.anisotropy = 4;
   SIGNPOST_NAMES.uSignNames.value = texture;
-  SIGNPOST_NAMES.uSignRows.value = sites.length;
+  SIGNPOST_NAMES.uSignRows.value = rows;
 }
 
 export function disposeSignpostSites() {

@@ -633,9 +633,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // lights' two posts)
   tourplace: { 1: [8, 8], 2: 10, 4: 9.5, 8: [16, 4.6], 16: 0 },
   tourprop: { 1: [3.4, 0.8], 2: 1.5, 4: 1.5, 8: [0.6, 0.6, 10] },
-  // (the crossroads' signposts' post; their arrows (every other variant: the site's
-  // index added to it) stop nothing)
-  signpost: { 1: 1.2 },
+  // (the crossroads' signposts' post, the city's metal one; their arrows and plates
+  // (every other variant: the site's index added to it) stop nothing)
+  signpost: { 1: 1.2, 32: 0.8 },
   // (a half tunnel's vault (its back wall's rock, uphill), with its lantern or not;
   // its arcade's pillar and low wall (downhill); its heads' pier and back wall)
   cliffgallery: {
