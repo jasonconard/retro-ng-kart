@@ -128,84 +128,92 @@ export function setHubBiomeCount(count: number) {
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
-/** The glow map's boxes at most (island.json `glow.boxes`; each one a test per
- * fragment: 8 at most) */
-export const HUB_GLOW_BOXES = 8;
-/** A box nowhere (no light) */
-const NO_GLOW_BOX = new Vector4(-1e7, -1e7, 1, 1);
 
 /**
  * The light the glowing mushrooms, the crystals, the swamp's glowing reeds, Forêt
- * Potage's fire, Circuit Tina's floodlights, Toit Néon's neon, Valhalla's braziers and
- * Visite Urbaine's strings of lights cast around them
- * (tools/hub/island1_map.py glow_atlas: their colors splashed on a map, a pixel per
- * cell, the zones stacked in one image): added to every facet's light, soft by day,
- * strong at night (the forest seen by its own light)
+ * Potage's fire, Circuit Tina's floodlights, Toit Néon's neon, Valhalla's braziers,
+ * Visite Urbaine's strings of lights, Neon Harbour's masts and Frost Peak's lanterns
+ * cast around them (tools/hub/island1_map.py glow_atlas: their colors splashed on the
+ * map, a pixel per cell, cut in tiles, the lit ones side by side in one image):
+ * added to every facet's light, soft by day, strong at night (the forest seen by its
+ * own light). A point reads its tile's slot in the index (a texel per tile: the
+ * slot's column and row in the image; slot 0 black), then its light there: two reads
+ * per fragment, whatever the number of lights
  */
 export const HUB_GLOW = {
   uGlowMap: { value: NO_GLOW as Texture },
-  /** Per box: its top-left corner, its size (map px; none: far away) */
-  uGlowRect: {
-    value: Array.from({ length: HUB_GLOW_BOXES }, () => NO_GLOW_BOX.clone()),
-  },
-  /** Per box: its place in the image (u, v, width, height) */
-  uGlowUv: {
-    value: Array.from(
-      { length: HUB_GLOW_BOXES },
-      () => new Vector4(0, 0, 1, 1)
-    ),
-  },
+  uGlowIndex: { value: NO_GLOW as Texture },
+  /** The tiles: their size (map px), the grid's columns and rows (none: one black tile) */
+  uGlowGrid: { value: new Vector3(1e9, 1, 1) },
+  /** The image: a tile's side in it (px, its border included), its border (px), its
+   * width and height (px) */
+  uGlowAtlas: { value: new Vector4(1, 0, 1, 1) },
 };
 
 /**
- * The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)`. The image
- * holds the boxes' lights stacked (the glowing mushrooms', the crystal waste's, the
- * swamp's, Forêt Potage's fire, Circuit Tina's floodlights, Toit Néon's tower's neon,
- * Valhalla's braziers, Visite Urbaine's squares)
+ * The glow's light in a shader: its uniforms, `vec3 hubGlowAt(vec3 world)`: the point's
+ * tile looked up in the index, its light read in the image (no light off the grid)
  */
 export const HUB_GLOW_GLSL = /* glsl */ `
 uniform sampler2D uGlowMap;
-uniform vec4 uGlowRect[${HUB_GLOW_BOXES}];
-uniform vec4 uGlowUv[${HUB_GLOW_BOXES}];
+uniform sampler2D uGlowIndex;
+uniform vec3 uGlowGrid;
+uniform vec4 uGlowAtlas;
 vec3 hubGlowAt(vec3 world, float night) {
-  vec2 p = vec2(world.x, -world.y);
-  for (int i = 0; i < ${HUB_GLOW_BOXES}; i++) {
-    vec2 uv = (p - uGlowRect[i].xy) / uGlowRect[i].zw;
-    if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
-      return texture2D(uGlowMap, uGlowUv[i].xy + uv * uGlowUv[i].zw).rgb
-        * (0.2 + 0.95 * night);
-    }
-  }
-  return vec3(0.0);
+  vec2 g = vec2(world.x, -world.y) / uGlowGrid.x;
+  vec2 tile = floor(g);
+  vec2 slot = floor(texture2D(uGlowIndex, (tile + 0.5) / uGlowGrid.yz).rg * 255.0
+    + 0.5);
+  float inside = step(0.0, min(tile.x, tile.y))
+    * step(tile.x, uGlowGrid.y - 1.0) * step(tile.y, uGlowGrid.z - 1.0);
+  vec2 px = slot * uGlowAtlas.x + uGlowAtlas.y + (g - tile) * (uGlowAtlas.x
+    - 2.0 * uGlowAtlas.y);
+  return texture2D(uGlowMap, px / uGlowAtlas.zw).rgb * (inside * (0.2 + 0.95 * night));
 }`;
 
-/** The island's glow map (its image, its boxes in map px and in the image) */
+/** The island's glow map (its image, its tiles' index) */
 export function setHubGlow(base: string, glow?: IslandGlow) {
   disposeHubGlow();
-  HUB_GLOW.uGlowRect.value.forEach((rect, i) => {
-    const box = glow?.boxes?.[i];
-    rect.copy(NO_GLOW_BOX);
-    if (box) {
-      rect.set(box.x, box.y, box.width, box.height);
-      HUB_GLOW.uGlowUv.value[i].fromArray(box.uv);
-    }
-  });
-  if (!glow) {
+  const tiles = glow?.tiles;
+  if (!glow || !tiles) {
+    HUB_GLOW.uGlowGrid.value.set(1e9, 1, 1);
     return;
   }
+  // (a texel per tile: its slot's column and row in the image)
+  const index = new Uint8Array(tiles.columns * tiles.rows * 4);
+  tiles.index.forEach((slot, k) => {
+    index[k * 4] = slot % tiles.across;
+    index[k * 4 + 1] = Math.floor(slot / tiles.across);
+  });
+  const lookup = new DataTexture(index, tiles.columns, tiles.rows);
+  lookup.needsUpdate = true;
+  HUB_GLOW.uGlowIndex.value = lookup;
+  HUB_GLOW.uGlowGrid.value.set(tiles.size, tiles.columns, tiles.rows);
   new TextureLoader().load(`${base}${glow.image}`, (texture) => {
+    const side = texture.image.width / tiles.across;
     texture.colorSpace = SRGBColorSpace;
     texture.magFilter = LinearFilter;
+    // (no mipmaps: they would blend the tiles side by side in the image)
+    texture.minFilter = LinearFilter;
+    texture.generateMipmaps = false;
     texture.flipY = false;
     texture.needsUpdate = true;
+    HUB_GLOW.uGlowAtlas.value.set(
+      side,
+      tiles.gutter,
+      texture.image.width,
+      texture.image.height
+    );
     HUB_GLOW.uGlowMap.value = texture;
   });
 }
 
 export function disposeHubGlow() {
-  if (HUB_GLOW.uGlowMap.value !== NO_GLOW) {
-    HUB_GLOW.uGlowMap.value.dispose();
-    HUB_GLOW.uGlowMap.value = NO_GLOW;
+  for (const key of ["uGlowMap", "uGlowIndex"] as const) {
+    if (HUB_GLOW[key].value !== NO_GLOW) {
+      HUB_GLOW[key].value.dispose();
+      HUB_GLOW[key].value = NO_GLOW;
+    }
   }
 }
 

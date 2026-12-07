@@ -338,11 +338,12 @@ def dress_valhalla(fin, props, prop_types, cell, site, trails, footprint, scale_
 
 
 #: The braziers' fire lighting the ground round them at night (the island's glow map, a
-#: box of its own round them all): its color (sRGB), its strength (a splash's peak,
+#: box of its own round them all): its color (sRGB: fire orange, no blue, its peak kept
+#: off white: on the night's blue snow a bluer one read pink), its strength (a splash's peak,
 #: before the exposure), its spread (cells, a gaussian, at BRAZIER_SCALE), the box's
 #: margin round the braziers (cells)
-BRAZIER_TINT = (255, 140, 56)
-BRAZIER_POWER = 1.8
+BRAZIER_TINT = (255, 140, 4)
+BRAZIER_POWER = 1.2
 BRAZIER_SPREAD = 2.8
 BRAZIER_PAD = 6
 

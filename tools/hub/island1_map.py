@@ -37,11 +37,11 @@ from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from footings import lay_footings
-from frost_pass import dress_frost_peak
+from frost_pass import dress_frost_peak, station_light
 from landmarks_country import place_country_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
-from neon_harbour import dress_harbour
+from neon_harbour import dress_harbour, mast_light
 from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
 from orbital_base import dress_orbital
@@ -1604,6 +1604,8 @@ GLOW_TINTS = [(200, 255, 58), (57, 255, 122), (46, 230, 214), (155, 92, 255),
 GLOW_ROAD_CLEAR = 60  # px from a road's centerline
 GLOW_EXPOSURE = 1.6  # the light's exposure (light = 1 - exp(-sum * exposure))
 GLOW_MAX = 0.55  # the light's strongest (linear)
+GLOW_TILE = 32  # the glow map's tiles (cells; hub-light.ts reads a point's tile)
+GLOW_GUTTER = 1  # their border of their neighbours' light (px)
 
 
 def place_glow_forest(fin, names, taken):
@@ -1664,26 +1666,47 @@ def place_glow_forest(fin, names, taken):
 
 def glow_atlas(layers):
     """The island's one glow map: its lights (linear RGB, a pixel per cell, each over
-    its box in cells) stacked top to bottom, a black row between them. Returns the
-    image and, per light, its box (map px) and its place in the image (u, v, width,
-    height: shares of the image)"""
+    its box in cells; where boxes overlap, the first one's where it shines, the next
+    one's where it is dark) laid on the
+    whole map, cut in tiles of GLOW_TILE cells, the lit ones kept side by side in one
+    image (slot 0: a black one), each with a GLOW_GUTTER pixel border of its
+    neighbours' (the light blends across the tiles). Returns the image and the map's
+    lights: per light, its box (map px), and the tiles (their size in map px, the grid's
+    columns and rows, the image's columns of slots, per tile row by row its slot):
+    the shaders look a point's tile up, then its light (two reads, whatever the
+    number of lights)"""
     layers = [(light, box) for light, box in layers if light is not None]
     if not layers:
-        return None, []
-    width = max(light.shape[1] for light, _ in layers)
-    height = sum(light.shape[0] for light, _ in layers) + len(layers) - 1
-    atlas = np.zeros((height, width, 3))
-    boxes = []
-    v = 0
+        return None, None
+    canvas = np.zeros((H, W, 3))
     for light, (i0, j0, w, h) in layers:
-        atlas[v:v + h, :w] = light
-        boxes.append({"x": i0 * CELL, "y": j0 * CELL, "width": w * CELL,
-                      "height": h * CELL,
-                      "uv": [0, round(v / height, 6), round(w / width, 6),
-                             round(h / height, 6)]})
-        v += h + 1
-    img = np.clip(np.round((atlas ** (1 / 2.2)) * 255), 0, 255).astype(np.uint8)
-    return Image.fromarray(img), boxes
+        a0, b0 = max(i0, 0), max(j0, 0)
+        a1, b1 = min(i0 + w, W), min(j0 + h, H)
+        part = canvas[b0:b1, a0:a1]
+        dark = ~part.any(axis=2)
+        part[dark] = light[b0 - j0:b1 - j0, a0 - i0:a1 - i0][dark]
+    img = np.clip(np.round((canvas ** (1 / 2.2)) * 255), 0, 255).astype(np.uint8)
+    g, t = GLOW_GUTTER, GLOW_TILE
+    padded = np.pad(img, ((g, g), (g, g), (0, 0)))
+    cols, rows = W // t, H // t
+    side = t + 2 * g
+    lit = [(ty, tx) for ty in range(rows) for tx in range(cols)
+           if padded[ty * t:ty * t + side, tx * t:tx * t + side].any()]
+    slots = len(lit) + 1
+    across = int(math.ceil(math.sqrt(slots)))
+    atlas = np.zeros((int(math.ceil(slots / across)) * side, across * side, 3), np.uint8)
+    index = [0] * (cols * rows)
+    for k, (ty, tx) in enumerate(lit, 1):
+        u, v = (k % across) * side, (k // across) * side
+        atlas[v:v + side, u:u + side] = padded[ty * t:ty * t + side, tx * t:tx * t + side]
+        index[ty * cols + tx] = k
+    boxes = [{"x": i0 * CELL, "y": j0 * CELL, "width": w * CELL, "height": h * CELL}
+             for _, (i0, j0, w, h) in layers]
+    print("glow map: %d lights, %d of %d tiles lit, %d x %d" % (
+        len(layers), len(lit), cols * rows, atlas.shape[1], atlas.shape[0]))
+    return Image.fromarray(atlas), {
+        "boxes": boxes, "tiles": {"size": t * CELL, "columns": cols, "rows": rows,
+                                  "across": across, "gutter": g, "index": index}}
 
 
 def place_props(data, fin, fall_props=()):
@@ -2063,6 +2086,10 @@ def export(data, out_dir):
         fin, names, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "frost-peak"),
         trails, footprint_cells, HUB_PROP_SCALE, SEED + 2038)
+    # (its lanterns and lit windows warming the snow at night: a light of its own on
+    # the glow map, below the others)
+    fin["glow_layers"].append(station_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                            GLOW_MAX))
     # Neon Harbour's container port at its site (after the other dressed sites: every
     # other site, road, trail and prop stays where it was; the plants under its pieces
     # removed)
@@ -2070,6 +2097,10 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "harbour"),
         trails, footprint_cells, FOOTPRINTS, HUB_PROP_SCALE, SEED + 2037)
+    # (its floodlight masts lighting the quay and the yard's lanes at night: a light of
+    # its own on the glow map, below the others)
+    fin["glow_layers"].append(mast_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                         GLOW_MAX))
     # Circuit Tina's practice ring at its site (after the other dressed sites: every
     # other site, road, trail and prop stays where it was; the plants under its pieces
     # removed)
@@ -2222,7 +2253,7 @@ def export(data, out_dir):
                    for c in CIRCUITS] + farm_decals(fin, out_dir),
         # The glowing mushrooms' and crystals' light (a pixel per cell over each box,
         # stacked in one image: glow_atlas)
-        **({"glow": {"image": "glow.png", "boxes": fin["glow_boxes"]}}
+        **({"glow": {"image": "glow.png", **fin["glow_boxes"]}}
            if fin["glow_map"] is not None else {}),
         # (each road's half width, map px: the circuits' are wider)
         "roadHalves": [26] * len(data["roads"]) + circuit_halves +
