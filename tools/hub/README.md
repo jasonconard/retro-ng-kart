@@ -999,7 +999,8 @@ stamped after `place_props`, because the desert's, the coast's and the city's pl
 draw their places over the whole area (a square there first would move them all). The
 LATE_ROADS (the last three of ROADS) get no band in `generate`'s relief nor a profile
 in `finalize`: `lay_late_roads` lays them then as `finalize` does (a smooth profile at
-ROAD_GRADE at most, no water crossed). Toit Néon's ramp is passed to `stamp_circuits`;
+ROAD_GRADE at most, no water crossed). Toit Néon's spur ends at its tower's main door
+(`stamp_circuits`, `_door`);
 Neon Harbour's spur (LATE_ROADS_AFTER) is laid after the squares, on the eased ground.
 The props under them are removed, then `clear_late_ground` removes the buildings whose
 lot the late squares and roads moved (LATE_MOVED) or that reach the road (40 today),
@@ -1231,26 +1232,49 @@ Today (base px, props, the export's summary):
   arches across the road (scale 330); the arches' legs and the site arch's pillars on
   pads at the road's level (`arch_legs`, 26 px). ON_ROAD_VARIANTS in check_island lets
   `monolith` 2 and `impossible` 2 stand on the road.
-- Toit Néon (`rooftop-arena`, arena, `roof`, late): x0 4 672, y0 10 016, 1 turn. On the
-  meadow's hillside east of the road leaving Retro City for the sakura hills, across
-  that road from its neon block (ROOFTOP_CORNER (0.15, 0.51), FORMER_SITES and
-  KEPT_PLACES; the arch's former point on the road, SITES_ON_ROAD, kept for the
-  dressing and as the spur's start). The deck (its map's 640 px square) at the ring's
-  median (base 55) + `height` 40 + its relief: 95..113 px. Its walls drop sheer to the
-  ground (`fall` 8 px, 26 px high at least) behind its building's façades (`_shell`,
-  `_shell_run`): 78 `roofshell` sections (2 half) and 4 corner pillars at 320 px from
-  its middle, their lit windows drawn by position (`local_random`, SEED + 2062, passed
-  by `stamp_circuits(seed=)`). The deck's biome `rock`, its walls `city` grey; the
-  square beyond the façades unchanged. The spur road (393 px, a late road) runs east
-  to the start (4 777, 10 400); its last 340 px a ramp (`_ramp`: 33 to 95 px, 18 %, 34 px
-  half wide) between sheer walls (ROOF_RAMP_WALL: level out to their inner face, 37 px;
-  its slope hidden behind their face, 77.5 px): 21 `roofshell` 16 sections leaning
-  with it (SLOPED_PROPS), in `fin["roof_walls"]` (neon_rooftop.py keeps off them). The
-  map's light is the night's: `rooftop_arena_map.baked_light` paints it again, the
+- Toit Néon (`rooftop-arena`, arena, `roof`, `door`, late): x0 4 416, y0 9 760 (its
+  map 1 280 px wide: the void round the tower and « La Façade »'s road down its south
+  face, tools/rooftop_arena_map.py), `square` 768: only the map's middle 768 px are
+  laid (`_crop`, `square_cells`, `_stamp`), 1 turn. On the meadow's hillside east of
+  the road leaving Retro City for the sakura hills, across that road from its neon
+  block (ROOFTOP_CORNER (0.15, 0.51), FORMER_SITES and KEPT_PLACES). An immense tower:
+  its middle (5 056, 10 400), its deck (its arena's 640 px square) at the ring's median
+  (base 55) + `height` 520 + its relief: 575..593 px, out to `edge` 328 px; its walls
+  drop sheer to the ground (`fall` 8 px) behind its building's façades (`_shell`,
+  `_shell_run`): 81 `roofshell` sections (2 half) and 4 corner pillars at 320 px from
+  its middle, their lit windows drawn by position (`local_random`, SEED + 2062). The
+  deck's biome `rock`, its walls `crystalwaste` (dark violet grey, as the tower's
+  glass: the near relief is drawn over the far landmark). No ramp: the spur road ends
+  at its main door (`door`, `_door`, ROOF_SPIRE).
+  - The tower's body: a `roofspire` 1 at its middle (a landmark, `LANDMARK_TYPES`,
+    `LANDMARK_VARIANTS` 1: dark glass, spandrels, lit window runs by position, neon
+    corners, from 54 px under the deck down to 460; its far model
+    `farRoofSpireParts` beyond LANDMARK_FAR_FROM, a box with its neon corners). Its
+    footprint is flattened out of far.bin (`far_terrain.flatten_towers`: the far
+    relief keeps the highest point round each point, the deck would stand out as a
+    wide sloping block); its 4 deck corners are left out of the spike check
+    (`check_island.py`: the façades' pillars stand round them).
+  - Its main door, a `roofspire` 2 (a lit doorway, concrete frame, canopy, neon
+    outline, pink arrow, a cyan frame on the ground) where the spur road meets the
+    façades: on the W face at (4 716, 10 414). `island.json` site `doors`: [{x, y, toX,
+    toY, rotation}]: the main door takes the kart up onto the deck at (4 839, 10 576)
+    (ROOF_SPIRE `arrival`, facing the arena's middle); the stairwell's door at (4 775,
+    10 636) (`exit`) takes it back down in front of the main door (4 644, 10 415),
+    heading out (`out` 72 px). The engine: `hub-doors.ts` (HubDoors: DOOR_REACH 18 px,
+    a door taken only when the kart drives onto it, never where it is put), in
+    `hub.service.ts` `tick` after the pads (`teleport`).
+  - « La Façade » (the race's anti-gravity road over the parapet and down the tower's
+    south face, a U-turn on the wall: an `antiGravity` `fold`, engine/world/
+    antigravity.ts) is not laid on the island yet (another task adds anti-gravity to
+    the hub). Its place: the tower's W face (the race's south), either side of the
+    main door: two lanes through the parapet at about (4 716, 10 336) and (4 716, 10 464)
+    going down the face to ~110 px under the deck; the façades' run there kept clear
+    of other props.
+  The map's light is the night's: `rooftop_arena_map.baked_light` paints it again, the
   decal divides it out and draws the albedo at `night` 0.9; `night_light` is the deck's
   glow at night (`night_glow`). Props on the deck: cars `roofprop` 2/4, barriers 8, AC
   units 16, lamp posts 32 (VARIANT_SCALES), crates, barrels; its stairwell, water tower
-  and radio masts (`roofgear` 1, 2, 4). 166 props.
+  and radio masts (`roofgear` 1, 2, 4). 150 props.
   - `roofshell` (PARTS, SOLID_VARIANTS, `roofShellParts`, its top at the deck's edge,
     front +y outward): 1 and 2 a section (two window patterns; its face down to -56,
     a pink neon band, six floors), 4 a corner pillar (a cyan neon strip), 8 half a
@@ -1911,7 +1935,8 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
 - `map.png`: the big map's (M) sharper image, 1 px per 16 map px (1792 x 1280, 256
   colours): the same drawing, its lines as wide on the map (`mapImage`, `mapImageScale`).
 - `far.bin`: written by `far_terrain.py` (not by the export): `Int32` cols, rows, step;
-  `Int16` heights; `Uint8` flags; `Uint8` biomes, a point every 8 cells.
+  `Int16` heights; `Uint8` flags; `Uint8` biomes, a point every 8 cells. A raised
+  arena's tower (`roof` with a `door`) is flattened out of it (`flatten_towers`).
 
 Adding a biome: `BIOMES` (append it: its place is its index), `BIOME_LABELS`, `GROUND`
 and its seeds / rules in `island1_map.py` (its props: `ground_details.py` DETAILS...);

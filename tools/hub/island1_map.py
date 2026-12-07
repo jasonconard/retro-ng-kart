@@ -328,7 +328,8 @@ ILLUSIONS_TRACK = (19260 / (W * CELL), 18050 / (H * CELL))
 # Néon's site before its arena was laid into the island east of it, raised on its
 # building: its neon block still dressed there round the arch it had on the road,
 # neon_rooftop.py); its spur road from the road there (SITES_ON_ROAD: its arch's point)
-# east up a ramp onto the deck to its start (the spur laid after SITES_ON_ROAD)
+# east to its tower's main door (taking the kart up onto the deck; the spur laid after
+# SITES_ON_ROAD)
 ROOFTOP_CORNER = (0.15, 0.51)
 # Neon Harbour's container port at the end of the road from the south, on the bay
 # (its site before its track was laid into the island north-west of it, across the
@@ -1164,7 +1165,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # their roofs, its stone base, its parapets, its covered galleries'
               # sections (leaning with the road), lanterns and portals; its keep, its
               # gates and its banners: variants, ninja_castle.py)
-              "castlewall", "castlekeep"]
+              "castlewall", "castlekeep",
+              # (Toit Néon's immense tower under its raised deck: its body (a landmark)
+              # and its main door at its foot, taking the kart up onto the deck:
+              # variants, circuits.py ROOF_SPIRE)
+              "roofspire"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1176,13 +1181,16 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "rooftower", "orbitpad", "tourplace",
                   # (Dédale Ninja's keep on the top of its castle, LANDMARK_VARIANTS)
                   "castlekeep",
+                  # (Toit Néon's tower's body, LANDMARK_VARIANTS)
+                  "roofspire",
                   # (the tunnel's portals and tube: seen in its mouths from afar as long
                   # as the ground round them is drawn, not the mountain's inside; on
                   # its floor, the tube with no biome, as the props)
                   "tunnel", "tunnelsection"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
-LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1}
+LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
+                     "roofspire": 1}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2514,9 +2522,8 @@ def export(data, out_dir, holes=()):
     ground_before = fin["h"].copy()
     late_road = lay_late_roads(
         fin, data["roads"][n_roads - LATE_ROADS:n_roads - LATE_ROADS_AFTER])
-    # (Toit Néon's spur road's last stretch a ramp up onto its deck: the late road
-    # before Neon Harbour's; its building's façades drawn by position, their own random
-    # numbers)
+    # (Toit Néon's spur road to its tower's main door, the late road before Neon
+    # Harbour's; its building's façades drawn by position, their own random numbers)
     late_props, late_roads, late_halves, late_mask = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS,
         {"rooftop-arena": resample_px(data["roads"][n_roads - LATE_ROADS_AFTER - 1], 16)},
@@ -2826,7 +2833,11 @@ def export(data, out_dir, holes=()):
                       "x": int(round(cx * CELL)), "y": int(round(cy * CELL)),
                       "h": round(float(fin["h"][int(round(cy)), int(round(cx))]), 1),
                       # (entered by driving onto its teleport pad, hub-markers.ts)
-                      **({"entry": "pad"} if sid in PAD_SITES else {})})
+                      **({"entry": "pad"} if sid in PAD_SITES else {}),
+                      # (its doors taking the kart up to it and back down: Toit
+                      # Néon's tower, circuits.py ROOF_SPIRE, hub-doors.ts)
+                      **({"doors": fin["doors"][sid]} if sid in fin.get("doors", {})
+                         else {})})
     all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
         approaches
     # (each road's half width, map px: the circuits' are wider)

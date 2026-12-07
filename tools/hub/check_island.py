@@ -21,6 +21,7 @@ from scipy import ndimage
 
 from arches import arch_faults, in_arches
 from circuit_features import check as check_features
+from circuits import CIRCUITS, _shell_inner, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
@@ -152,10 +153,21 @@ def main():
             int(bad.sum()), ", ".join("(%d, %d) %d" % (i * cell, j * cell, biomes[j, i])
                                       for j, i in np.argwhere(bad)[:6])))
 
-    # Spikes (not at the lava's edge: the crater's walls are steep by design)
+    # Spikes (not at the lava's edge: the crater's walls are steep by design; nor a
+    # raised arena's deck's corners: a tower's, its façades' pillars round them)
     med = ndimage.median_filter(h, 3)
     near_lava = ndimage.binary_dilation(lava, iterations=2)
-    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava)
+    towers = np.zeros(h.shape, bool)
+    for spec in CIRCUITS:
+        if "roof" in spec:
+            size = map_size(spec)
+            cxp, cyp = spec["x0"] + size / 2, spec["y0"] + size / 2
+            inner = _shell_inner(spec["roof"]["edge"], cell)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    towers[int(round((cyp + sy * inner) / cell)),
+                           int(round((cxp + sx * inner) / cell))] = True
+    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava & ~towers)
     report["spikes"] = len(spikes)
     if len(spikes) > SPIKES_ALLOWED:
         problems.append("%d height spikes (allowed %d), first: %s" % (

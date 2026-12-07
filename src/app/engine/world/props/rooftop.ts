@@ -775,7 +775,7 @@ const tower: PropBuilder = (b, o, _s, _r, model) => {
   const top = model.tops?.[0] ?? 80;
   const neon = model.color ?? "#ff3fa8";
   const random = seeded(model);
-  const bottom = -260;
+  const bottom = -420;
   const base: Vec = [o[0], o[1], bottom];
   b.box(base, sx, sy, top - bottom, 0, random() < 0.5 ? "#151626" : "#1b1626");
   b.box([o[0], o[1], top], sx - 4, sy - 4, 2, 0, "#24253a");
@@ -787,7 +787,8 @@ const tower: PropBuilder = (b, o, _s, _r, model) => {
     [0, 1, sy / 2, sx],
     [0, -1, sy / 2, sx],
   ];
-  const toward = [384 - model.x, -(384 - model.y)];
+  // (toward the tower: the map's middle)
+  const toward = [MAP_MIDDLE - model.x, -(MAP_MIDDLE - model.y)];
   for (const [nx, ny, off, span] of faces) {
     if (nx * toward[0] + ny * toward[1] < 0) {
       continue;
@@ -795,7 +796,7 @@ const tower: PropBuilder = (b, o, _s, _r, model) => {
     const tx = -ny;
     const ty = nx;
     const columns = Math.floor((span - 4) / 5);
-    for (let z = Math.max(-90, bottom + 6); z < top - 6; z += 6) {
+    for (let z = Math.max(top - 150, bottom + 6); z < top - 6; z += 6) {
       let col = 0;
       while (col < columns) {
         if (random() > 0.32) {
@@ -844,6 +845,118 @@ const tower: PropBuilder = (b, o, _s, _r, model) => {
     ];
     b.prism(a, [a[0], a[1], a[2] + 26], 0.8, 0.3, 4, "#2a2b36");
     b.blob([a[0], a[1], a[2] + 26.5], 1.8, 1.8, RED_BULB, 0, true);
+  }
+};
+
+/** The map's middle (map px): the tower's, the city's skyscrapers turned to it */
+const MAP_MIDDLE = 640;
+
+/** The tower's façade: its face out past the edge (over the ground's one cell of
+ * slope down to the city), its floors' height, its windows' width */
+const FACADE_OUT = 4.5;
+const FACADE_FLOOR = 8;
+const FACADE_WINDOW = 5;
+
+/**
+ * A side of the tower under the deck (its façade): `points` its two ends (map px, its
+ * face outward on their right), from the deck's level (`tops[0]`) down to `tops[1]`
+ * (world units, under the city's ground): dark glass, the floors' bands, runs of lit
+ * windows, a neon band under its top and a neon strip down its first corner, a cap
+ * over the ground's slope at the edge
+ */
+const facade: PropBuilder = (b, _o, _s, _r, model) => {
+  const [[ax, ay], [bx, by]] = model.points ?? [
+    [0, 0],
+    [1, 0],
+  ];
+  const top = model.tops?.[0] ?? 0;
+  const bottom = model.tops?.[1] ?? -340;
+  const neon = model.color ?? "#ff3fa8";
+  const random = seeded(model);
+  const length = Math.hypot(bx - ax, by - ay) || 1;
+  const ex = (bx - ax) / length;
+  const ey = (by - ay) / length;
+  // (map: its outward way, the right of a to b with y down; world y = - map y)
+  const p = (t: number, out: number, z: number): Vec => [
+    ax + ex * t - ey * out,
+    -(ay + ey * t + ex * out),
+    z,
+  ];
+  const span = length + FACADE_OUT;
+  const t0 = -FACADE_OUT;
+  quad(
+    b,
+    [
+      p(t0, FACADE_OUT, bottom),
+      p(span, FACADE_OUT, bottom),
+      p(span, FACADE_OUT, top),
+      p(t0, FACADE_OUT, top),
+    ],
+    "#141226"
+  );
+  quad(
+    b,
+    [
+      p(t0, 0, top + 0.2),
+      p(span, 0, top + 0.2),
+      p(span, FACADE_OUT, top + 0.2),
+      p(t0, FACADE_OUT, top + 0.2),
+    ],
+    CONCRETE_TOP
+  );
+  const face = FACADE_OUT + 0.15;
+  quad(
+    b,
+    [
+      p(t0, face, top - 3),
+      p(span, face, top - 3),
+      p(span, face, top - 1.6),
+      p(t0, face, top - 1.6),
+    ],
+    neon,
+    true
+  );
+  tube(b, p(t0, face, top - 1), p(t0, face, bottom + 40), 0.6, neon);
+  // The floors: their bands, their windows' runs (lit ones bright)
+  const colors = ["#ffd27a", "#9cefff", "#ffb0e0", "#fff2d0", "#ffd27a"];
+  const columns = Math.floor(span / FACADE_WINDOW);
+  for (let z = top - 6; z > bottom + 40; z -= FACADE_FLOOR) {
+    quad(
+      b,
+      [
+        p(t0, face - 0.05, z - 1.2),
+        p(span, face - 0.05, z - 1.2),
+        p(span, face - 0.05, z),
+        p(t0, face - 0.05, z),
+      ],
+      "#211d38"
+    );
+    let col = 0;
+    while (col < columns) {
+      if (random() > 0.26) {
+        col++;
+        continue;
+      }
+      let end = col;
+      while (end + 1 < columns && random() < 0.55) {
+        end++;
+      }
+      const color = colors[Math.floor(random() * colors.length)];
+      const a = t0 + col * FACADE_WINDOW + 1;
+      const e = t0 + (end + 1) * FACADE_WINDOW - 1;
+      quad(
+        b,
+        [
+          p(a, face, z - 5.5),
+          p(e, face, z - 5.5),
+          p(e, face, z - 2.5),
+          p(a, face, z - 2.5),
+        ],
+        color,
+        true
+      );
+      col = end + 1;
+    }
   }
 };
 
@@ -903,4 +1016,5 @@ export const ROOFTOP_PROPS: Record<string, PropBuilder> = {
   "rooftop-tower": tower,
   "rooftop-bulb": bulb,
   "rooftop-cone": cone,
+  "rooftop-facade": facade,
 };

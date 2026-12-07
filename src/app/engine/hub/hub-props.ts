@@ -1976,6 +1976,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its keep's pavilion, a gate over the road, a banner, a gallery's portal: PARTS,
    * its variants (ninjaKeepParts) */
   castlekeep: () => undefined,
+  // ---- Toit Néon's immense tower (tools/hub/circuits.py ROOF_SPIRE) ----
+  /** Its body under the façades (a landmark) or its main door at its foot: PARTS,
+   * its variants (roofSpireParts) */
+  roofspire: () => undefined,
 };
 
 /** The breakwater's granite: light, mid and dark (wet at the foot) */
@@ -11536,6 +11540,190 @@ function roofFloors(
  *   along the ramp (hazard paint on its top), the wall's top out to its face, a pink
  *   neon band under its edge, the floors' concrete bands down its face
  */
+/**
+ * Toit Néon's immense tower under its raised deck (circuits.py ROOF_SPIRE): its body's
+ * half side (its faces just behind the façades' (ROOF_SHELL: 339.5 px from its middle
+ * at scale 100), its top under their face's foot, down past the ground: the deck 520
+ * px over it, its middle on the helipad), its floors' height; its main door's half
+ * width and height (its front on the façade, +y)
+ */
+const ROOF_SPIRE = { half: 226, top: -54, bottom: -460, floor: 8 };
+const ROOF_DOOR = { half: 10, height: 18 };
+
+/** One of the tower's faces (`side` 0..3 round it): a point on it, u along it */
+function spireFace(side: number, half: number) {
+  const c = Math.cos((side * Math.PI) / 2);
+  const s = Math.sin((side * Math.PI) / 2);
+  return (u: number, h: number, out = half): Vec => [
+    c * out - s * u,
+    s * out + c * u,
+    h,
+  ];
+}
+
+/**
+ * Toit Néon's tower (circuits.py ROOF_SPIRE), one per variant:
+ *
+ * - 1: its body under the façades (a landmark): dark glass from under their face down
+ *   past the ground, its floors' bands, runs of lit windows, neon strips up its
+ *   corners (its poorer model afar: farRoofSpireParts);
+ * - 2: its main door at its foot (its front +y out of the façade, at the ground's
+ *   level): a lit doorway in a concrete frame, a neon outline, a pink arrow up over
+ *   it, a canopy, a cyan frame on the ground before it (where the kart is taken up)
+ */
+function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { half, top, bottom, floor } = ROOF_SPIRE;
+    portBox(b, [-half, half, -half, half, bottom, top], ROOF_GLASS);
+    const lights = [LIT_WARM, NEON_CYAN, LIT_WARM, NEON_PINK, "#fff2d0"];
+    for (let side = 0; side < 4; side++) {
+      const at = spireFace(side, half);
+      let f = 0;
+      for (let z = top - 4; z > bottom + 20; z -= floor, f++) {
+        quad(
+          b,
+          at(-half, z - 1.4, half + 0.05),
+          at(half, z - 1.4, half + 0.05),
+          at(half, z, half + 0.05),
+          at(-half, z, half + 0.05),
+          ROOF_SPANDREL
+        );
+        // (a few runs of lit windows, by floor and side)
+        for (let k = 0; k < 5; k++) {
+          const seed = (f * 37 + side * 11 + k * 23) % 29;
+          if (seed > 17) {
+            continue;
+          }
+          const u =
+            -half +
+            8 +
+            (((seed * 53 + k * 89) % 1000) / 1000) * (2 * half - 40);
+          const w = 6 + (seed % 4) * 6;
+          quad(
+            b,
+            at(u, z - 6, half + 0.1),
+            at(u + w, z - 6, half + 0.1),
+            at(u + w, z - 3, half + 0.1),
+            at(u, z - 3, half + 0.1),
+            lights[(f + side + k) % lights.length],
+            true
+          );
+        }
+      }
+      // (a neon strip up its corner)
+      quad(
+        b,
+        at(half - 1.5, bottom, half + 0.15),
+        at(half, bottom, half + 0.15),
+        at(half, top, half + 0.15),
+        at(half - 1.5, top, half + 0.15),
+        side % 2 ? NEON_CYAN : NEON_PINK,
+        true
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    const { half: w, height: h } = ROOF_DOOR;
+    // (the doorway, lit, set in the façade; its frame, its lintel, its canopy)
+    quad(
+      b,
+      [-w, 0.2, 0],
+      [w, 0.2, 0],
+      [w, 0.2, h],
+      [-w, 0.2, h],
+      "#9cefff",
+      true,
+      true
+    );
+    portBox(b, [-w - 2.5, -w, -0.5, 2, -2, h + 3], ROOF_CONCRETE);
+    portBox(b, [w, w + 2.5, -0.5, 2, -2, h + 3], ROOF_CONCRETE);
+    portBox(b, [-w - 2.5, w + 2.5, -0.5, 2, h, h + 3], ROOF_CONCRETE);
+    portBox(b, [-w - 5, w + 5, -0.5, 7, h + 3, h + 4], ROOF_SLAB);
+    // (its neon outline)
+    for (const [x0, x1, z0, z1] of [
+      [-w - 0.8, -w, 0, h],
+      [w, w + 0.8, 0, h],
+      [-w - 0.8, w + 0.8, h, h + 0.8],
+    ]) {
+      quad(
+        b,
+        [x0, 2.05, z0],
+        [x1, 2.05, z0],
+        [x1, 2.05, z1],
+        [x0, 2.05, z1],
+        NEON_CYAN,
+        true,
+        true
+      );
+    }
+    // (an arrow up over it: the deck's way)
+    const z = h + 6;
+    b.tri([-5, 0.3, z], [5, 0.3, z], [0, 0.3, z + 7], NEON_PINK, true, true);
+    quad(
+      b,
+      [-2, 0.3, z - 5],
+      [2, 0.3, z - 5],
+      [2, 0.3, z],
+      [-2, 0.3, z],
+      NEON_PINK,
+      true,
+      true
+    );
+    // (a cyan frame on the ground before it)
+    for (const [x0, x1, y0, y1] of [
+      [-w, w, 3, 4],
+      [-w, w, 15, 16],
+      [-w, -w + 1, 3, 16],
+      [w - 1, w, 3, 16],
+    ]) {
+      quad(
+        b,
+        [x0, y0, 0.15],
+        [x1, y0, 0.15],
+        [x1, y1, 0.15],
+        [x0, y1, 0.15],
+        NEON_CYAN,
+        true,
+        true
+      );
+    }
+  });
+}
+
+/** Toit Néon's tower's body afar (roofSpireParts 1): its box, its corners' neon, a
+ * few lit bands on each face */
+function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { half, top, bottom } = ROOF_SPIRE;
+    portBox(b, [-half, half, -half, half, bottom, top], ROOF_GLASS);
+    for (let side = 0; side < 4; side++) {
+      const at = spireFace(side, half);
+      for (let k = 0; k < 4; k++) {
+        const z = top - 30 - k * 46;
+        const u = -half + 20 + ((side * 3 + k * 5) % 7) * 40;
+        quad(
+          b,
+          at(u, z, half + 0.1),
+          at(u + 90, z, half + 0.1),
+          at(u + 90, z + 3, half + 0.1),
+          at(u, z + 3, half + 0.1),
+          k % 2 ? LIT_WARM : NEON_CYAN,
+          true
+        );
+      }
+      quad(
+        b,
+        at(half - 2, bottom, half + 0.15),
+        at(half, bottom, half + 0.15),
+        at(half, top, half + 0.15),
+        at(half - 2, top, half + 0.15),
+        side % 2 ? NEON_CYAN : NEON_PINK,
+        true
+      );
+    }
+  });
+}
+
 function roofShellParts(b: LowPolyBuilder, part: PropPart) {
   const { half: h, depth: d, low } = ROOF_SHELL;
   const lights = [LIT_WARM, NEON_CYAN, LIT_WARM, NEON_PINK];
@@ -12886,6 +13074,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   frostrun: frostRunParts,
   castlewall: ninjaWallParts,
   castlekeep: ninjaKeepParts,
+  roofspire: roofSpireParts,
 };
 
 /**
@@ -13358,6 +13547,11 @@ const FAR_MODELS: Record<
   castlekeep: {
     model: () => undefined,
     parts: farNinjaKeepParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  roofspire: {
+    model: () => undefined,
+    parts: farRoofSpireParts,
     from: LANDMARK_FAR_FROM,
   },
   hedge: {

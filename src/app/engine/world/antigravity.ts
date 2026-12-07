@@ -10,6 +10,12 @@
  * rising side, map px): flat from the low edge to u0, then a quarter pipe of radius R
  * (the arc's length the map's distance: the surface is the map bent, nothing
  * stretched). Its greatest angle eases in and out along the zone (`ramp`).
+ *
+ * A fold (`kind: "fold"`): the map beyond a straight edge (a tower roof's) folded down
+ * (or up) round it, a quarter pipe of its radius then straight on at its angle (up to
+ * 90°: a façade). The same unfolding: the road past the edge drawn down the wall, the
+ * karts pitched with it, the camera too (a lap diving down a façade and climbing back
+ * up it).
  */
 
 /** An anti-gravity section of a circuit (its JSON's `antiGravity`) */
@@ -28,6 +34,41 @@ export interface AntiGravityZone {
   ramp: number;
   /** Past the half: the curbs, curled with the road (map px) */
   curb?: number;
+}
+
+/**
+ * A fold of a circuit (its JSON's `antiGravity`, `kind: "fold"`): the map beyond the
+ * edge from `from` to `to` (on its right, map y down: the outward way) folded round
+ * it, down a wall (a façade)
+ */
+export interface AntiGravityFold {
+  kind: "fold";
+  /** The edge (map px): the fold's line, the wall beyond its right side */
+  from: [number, number];
+  to: [number, number];
+  /** The quarter pipe's radius round the edge (map px) */
+  radius: number;
+  /** How far past the edge the fold reaches (map px) */
+  depth: number;
+  /** The wall's angle from flat (degrees, up to 90): down, or up if negative */
+  angle: number;
+  /**
+   * The wall's look: an image of the folded part (its columns along the edge, from
+   * `from`; its rows across, the edge its top row); the map's own if none
+   */
+  texture?: string;
+  /** Its neon lines' color (along the sheet's sides and its lip) */
+  neon?: string;
+}
+
+/** An anti-gravity section of either kind */
+export type AntiGravitySection = AntiGravityZone | AntiGravityFold;
+
+/** The section is a fold (else a banked road) */
+export function isFold(
+  section: AntiGravitySection
+): section is AntiGravityFold {
+  return (section as AntiGravityFold).kind === "fold";
 }
 
 /** Where a kart is drawn on an anti-gravity section (map px, world z up) */
@@ -96,6 +137,58 @@ export function crossSection(
   return out;
 }
 
+/** A fold's profile at d px past its edge: along the outward way, height, angle */
+export interface FoldPoint {
+  along: number;
+  z: number;
+  phi: number;
+}
+
+/**
+ * A fold's profile (the map's distance kept along it): flat before the edge, a
+ * quarter pipe of `radius` from it up to `theta` (radians), then straight on.
+ * `down`: the wall goes down (z < 0), else up.
+ */
+export function foldSection(
+  d: number,
+  radius: number,
+  theta: number,
+  down = true,
+  out: FoldPoint = { along: 0, z: 0, phi: 0 }
+): FoldPoint {
+  if (d <= 0 || theta < 1e-4) {
+    out.along = d;
+    out.z = 0;
+    out.phi = 0;
+    return out;
+  }
+  const arc = radius * theta;
+  const phi = Math.min(d, arc) / radius;
+  let along = radius * Math.sin(phi);
+  let rise = radius * (1 - Math.cos(phi));
+  if (d > arc) {
+    along += (d - arc) * Math.cos(theta);
+    rise += (d - arc) * Math.sin(theta);
+  }
+  out.along = along;
+  out.z = down ? -rise : rise;
+  out.phi = phi;
+  return out;
+}
+
+/** A fold's frame: its edge's start, its way along it (unit), its length */
+export interface FoldTrack {
+  fold: AntiGravityFold;
+  ox: number;
+  oy: number;
+  ex: number;
+  ey: number;
+  length: number;
+  /** Its angle (radians), its way (down a wall, or up one) */
+  theta: number;
+  down: boolean;
+}
+
 /** Smooth 0..1 */
 function smoothstep(v: number): number {
   const t = Math.min(1, Math.max(0, v));
@@ -122,12 +215,38 @@ interface ZoneTrack {
  */
 export class AntiGravity {
   private readonly tracks: ZoneTrack[];
+  private readonly foldTracks: FoldTrack[];
   private readonly cross: CrossPoint = { across: 0, z: 0, phi: 0 };
+  private readonly profile: FoldPoint = { along: 0, z: 0, phi: 0 };
+  /** The banked sections, the folds */
+  readonly zones: AntiGravityZone[];
+  readonly folds: AntiGravityFold[];
 
-  constructor(readonly zones: AntiGravityZone[]) {
-    this.tracks = zones
+  constructor(sections: AntiGravitySection[]) {
+    this.zones = sections.filter((s): s is AntiGravityZone => !isFold(s));
+    this.folds = sections.filter(isFold);
+    this.tracks = this.zones
       .filter((zone) => zone.points.length >= 2)
       .map((zone) => AntiGravity.prepare(zone));
+    this.foldTracks = this.folds
+      .map((fold) => AntiGravity.prepareFold(fold))
+      .filter((track) => track.length > 0);
+  }
+
+  private static prepareFold(fold: AntiGravityFold): FoldTrack {
+    const dx = fold.to[0] - fold.from[0];
+    const dy = fold.to[1] - fold.from[1];
+    const length = Math.hypot(dx, dy);
+    return {
+      fold,
+      ox: fold.from[0],
+      oy: fold.from[1],
+      ex: length ? dx / length : 1,
+      ey: length ? dy / length : 0,
+      length,
+      theta: (Math.min(90, Math.abs(fold.angle)) * Math.PI) / 180,
+      down: fold.angle >= 0,
+    };
   }
 
   private static prepare(zone: AntiGravityZone): ZoneTrack {
@@ -190,6 +309,11 @@ export class AntiGravity {
    * else). `out` filled otherwise.
    */
   pose(x: number, y: number, out: SurfacePose): boolean {
+    for (const track of this.foldTracks) {
+      if (this.poseOnFold(track, x, y, out)) {
+        return true;
+      }
+    }
     for (const track of this.tracks) {
       const [x0, y0, x1, y1] = track.box;
       if (x < x0 || x > x1 || y < y0 || y > y1) {
@@ -276,6 +400,51 @@ export class AntiGravity {
     out.ty = ty;
     out.over = u - zone.half - (zone.curb ?? 0);
     return true;
+  }
+
+  /**
+   * On a fold: past its edge, along it (a margin on past its ends), within its depth
+   * (a margin on): drawn on its wall
+   */
+  private poseOnFold(
+    track: FoldTrack,
+    x: number,
+    y: number,
+    out: SurfacePose
+  ): boolean {
+    const { ex, ey, theta, down } = track;
+    // (its outward way: the edge's right, map y down)
+    const nx = -ey;
+    const ny = ex;
+    const t = (x - track.ox) * ex + (y - track.oy) * ey;
+    const d = (x - track.ox) * nx + (y - track.oy) * ny;
+    if (
+      d <= 0 ||
+      d > track.fold.depth + MARGIN ||
+      t < -MARGIN ||
+      t > track.length + MARGIN
+    ) {
+      return false;
+    }
+    const p = foldSection(d, track.fold.radius, theta, down, this.profile);
+    out.shiftX = nx * (p.along - d);
+    out.shiftY = ny * (p.along - d);
+    out.lift = p.z;
+    out.angle = p.phi;
+    // (the normal leans outward down a wall, inward up one; world y is the map's -y)
+    const lean = (down ? 1 : -1) * Math.sin(p.phi);
+    out.nx = nx * lean;
+    out.ny = -ny * lean;
+    out.nz = Math.cos(p.phi);
+    out.strength = theta > 0 ? p.phi / theta : 0;
+    out.tx = nx;
+    out.ty = ny;
+    return true;
+  }
+
+  /** The folds' frames (their sheets' meshes) */
+  foldSamples(): readonly FoldTrack[] {
+    return this.foldTracks;
   }
 
   /** A pose's blank (to be filled by `pose`) */
