@@ -2360,14 +2360,28 @@ export const NINJA_FACE = {
   /** A section's length along x */
   length: 32,
   /**
-   * Its white wall's top over the lower floor (its foot a little under it): taller
-   * than the race's (20), so that it shows over the terrace below from the court and
-   * from afar (the floors 36 apart, set back 112 to 120 px)
+   * Its white wall's top over the lower floor (its foot a little under it): over the
+   * upper floor (36 up), so that each floor's wall and roof stand clear of the terrace
+   * below from the court and from afar (the floors 36 apart, set back 112 to 120 px)
    */
-  wall: 28,
+  wall: 40,
   /** The step to the upper floor, the upper floor's row of points (px in, -y) */
   rise: 36,
   back: 16,
+  /**
+   * Its roof (a roofed wall's, curved): its eave out over the lower floor (+y), its
+   * knee, its ridge over the step, its back down onto the upper floor (-y); each a
+   * [y, z over the wall's top]
+   */
+  eave: [13, 0.5],
+  knee: [3, 5],
+  ridge: [-9, 11],
+  backEave: [-23, 6],
+  /**
+   * Its wall's foot: down in the ground, the upper floors' faces lifted (16 px a
+   * floor, ninja_castle.py FACE_LIFT, their hue's lift) still standing on theirs
+   */
+  foot: -36,
 } as const;
 /** The stone base: a section's length, its top's coping out to its face (+y) */
 export const NINJA_BASE = { length: 32, reach: 15, drop: 58 } as const;
@@ -2377,8 +2391,9 @@ export const NINJA_PARAPET = { length: 24 } as const;
 export const NINJA_RAIL = { length: 16, top: 6 } as const;
 /**
  * The keep's storeys from its stone platform up (half size, wall height, its roof's
- * eave out past its walls, the roof's rise): three white storeys under grey-blue
- * roofs, ~85 px over the summit, the castle's landmark seen from afar
+ * eave out past its walls, the roof's rise): five white storeys under curved
+ * grey-blue roofs, ~190 px over the summit (the race's pavilion ~85), the castle's
+ * landmark seen from afar, over the floors' roofs from the court
  */
 export const NINJA_STOREYS: readonly (readonly [
   number,
@@ -2386,12 +2401,32 @@ export const NINJA_STOREYS: readonly (readonly [
   number,
   number,
 ])[] = [
-  [40, 24, 10, 12],
-  [30, 20, 9, 11],
-  [21, 16, 8, 15],
+  [41, 28, 14, 14],
+  [34, 24, 12, 13],
+  [27, 21, 11, 12],
+  [21, 18, 10, 12],
+  [16, 17, 9, 17],
 ];
-/** The keep's stone platform: its half size, height */
-const NINJA_PLINTH = [46, 7] as const;
+/** The keep's stone platform: its half size at its foot, at its top, its height */
+const NINJA_PLINTH = [46, 43, 18] as const;
+/**
+ * A corner turret (castlekeep 64, a sumi-yagura on a floor's corner): its two
+ * storeys (as NINJA_STOREYS), its stone foot down over the step
+ */
+export const NINJA_TURRET: readonly (readonly [
+  number,
+  number,
+  number,
+  number,
+])[] = [
+  [13, 24, 7, 9],
+  [9.5, 14, 6, 12],
+];
+/**
+ * The castle's white walls and stones' gain (LowPolyBuilder.gain): pale on the sides
+ * turned from the sun (the court's, the north), never grey
+ */
+const NINJA_GAIN = 1.4;
 /**
  * A covered gallery's section along y (the road): half its width between its walls,
  * its ceiling over the road (26 px, the race's CEILING), its length (laid every 16 px)
@@ -2403,12 +2438,12 @@ const NINJA_PLASTER = "#e8e2d4";
 const NINJA_PLASTER_SHADE = "#d6cebe";
 const NINJA_TIMBER = "#3a2a22";
 const NINJA_TIMBER_LIGHT = "#56402e";
-const NINJA_TILE = "#6c7b9c";
-const NINJA_TILE_DARK = "#59678a";
+const NINJA_TILE = "#4a5674";
+const NINJA_TILE_DARK = "#3a4560";
 const NINJA_TILE_UNDER = "#2e2a2c";
-const NINJA_STONE = "#a29d94";
-const NINJA_STONE_LIGHT = "#b4afa5";
-const NINJA_STONE_DARK = "#86817a";
+const NINJA_STONE = "#b9b2a4";
+const NINJA_STONE_LIGHT = "#cdc6b8";
+const NINJA_STONE_DARK = "#9c9588";
 const NINJA_INSIDE = "#4a3e36";
 const NINJA_INSIDE_DARK = "#3a3029";
 const NINJA_CEILING = "#2e2520";
@@ -2419,11 +2454,19 @@ const NINJA_GOLD = "#d8b04a";
 const NINJA_WINDOW = "#2c2622";
 const NINJA_BANNERS = ["#c8322c", "#f0e8d8", "#2a2a3a"];
 
+/** Draws with the castle's pale gain (NINJA_GAIN) */
+function ninjaPale(b: LowPolyBuilder, draw: () => void) {
+  const gain = b.gain;
+  b.gain = NINJA_GAIN;
+  draw();
+  b.gain = gain;
+}
+
 /**
  * The castle's walls, one piece each, front +y out of the castle (or the road along
- * y): a floor's face (1: the race's white wall with its timbers and windows, its eave
- * out over the lower floor, its tiled roof up over the step to the upper floor's row
- * of points), its eave's end turned up at -x or +x (32, 64: at the castle's
+ * y): a floor's face (1: a white wall with its timbers and windows up past the upper
+ * floor, its curved roof's eave out over the lower floor, its ridge over the step:
+ * ninjaFace), its eave's end turned up at -x or +x (32, 64: at the castle's
  * corners), the stone base (2: its coping from its row of points out over the step,
  * its battered face down into the moat or the court), a parapet (4: the race's), a
  * covered gallery's section (8: dark inside, its ceiling over the road, its tiled
@@ -2460,72 +2503,143 @@ function ninjaWallParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
-/** A floor's face (see ninjaWallParts) */
+/**
+ * A floor's face (see ninjaWallParts): its white wall (its timbers, two rows of
+ * windows, a few lit at night) from under the lower floor up past the upper one, and
+ * its curved roof (a roofed wall's: its eave out over the lower floor, flared, its
+ * ridge over the step, its back down onto the upper floor, the wall's back under it)
+ */
 function ninjaFace(b: LowPolyBuilder, half: number) {
-  const { wall, rise, back } = NINJA_FACE;
-  // (the race's face: its wall from 4 under the floor to its top, its eave)
-  CASTLE_PROPS["castle-face"](b, [0, 0, 0], 1, 0, {
-    type: "castle-face",
-    x: 0,
-    y: 50,
-    points: [
-      [-half, 0],
-      [half, 0],
-    ],
-    tops: [-1, wall],
-  });
-  // The roof over the step: from the eave's top up past the upper floor's row of
-  // points (its edge 2 over it), in rows of tiles
-  const y0 = -4;
-  const z0 = wall + 3.5;
-  const y1 = -back - 2;
-  const z1 = rise + 2;
-  const rows = 4;
-  for (let k = 0; k < rows; k++) {
-    const t0 = k / rows;
-    const t1 = (k + 1) / rows;
-    const ya = y0 + (y1 - y0) * t0;
-    const yb = y0 + (y1 - y0) * t1;
-    const za = z0 + (z1 - z0) * t0;
-    const zb = z0 + (z1 - z0) * t1;
+  const { wall, rise, back, eave, knee, ridge, backEave, foot } = NINJA_FACE;
+  ninjaPale(b, () => {
     quad(
       b,
-      [-half, ya, za],
-      [half, ya, za],
-      [half, yb, zb],
-      [-half, yb, zb],
-      k % 2 ? NINJA_TILE : NINJA_TILE_DARK,
+      [-half, 0, foot],
+      [half, 0, foot],
+      [half, 0, wall],
+      [-half, 0, wall],
+      NINJA_PLASTER
+    );
+    quad(
+      b,
+      [half, -back - 2, rise + foot],
+      [-half, -back - 2, rise + foot],
+      [-half, -back - 2, wall + 6],
+      [half, -back - 2, wall + 6],
+      NINJA_PLASTER_SHADE
+    );
+  });
+  // (its timbers: a band under its eave, posts; its windows between)
+  quad(
+    b,
+    [-half, 0.15, wall - 2.5],
+    [half, 0.15, wall - 2.5],
+    [half, 0.15, wall],
+    [-half, 0.15, wall],
+    NINJA_TIMBER
+  );
+  for (const x of [-half, 0, half]) {
+    quad(
+      b,
+      [x - 0.9, 0.2, foot],
+      [x + 0.9, 0.2, foot],
+      [x + 0.9, 0.2, wall - 2.5],
+      [x - 0.9, 0.2, wall - 2.5],
+      NINJA_TIMBER_LIGHT
+    );
+  }
+  for (const [k, x] of [-half / 2, half / 2].entries()) {
+    for (const [z0, z1] of [
+      [10, 15],
+      [25, 30],
+    ]) {
+      lamp(b, 2 * k + (z0 > 20 ? 1 : 0), () =>
+        quad(
+          b,
+          [x - 4, 0.25, z0],
+          [x + 4, 0.25, z0],
+          [x + 4, 0.25, z1],
+          [x - 4, 0.25, z1],
+          NINJA_WINDOW
+        )
+      );
+    }
+  }
+  // (its roof: its slopes in rows of tiles, its underside, the eave's white edge,
+  // the ridge)
+  const at = ([y, z]: readonly [number, number], x: number): Vec => [
+    x,
+    y,
+    wall + z,
+  ];
+  const slope = (
+    p: readonly [number, number],
+    q: readonly [number, number],
+    color: string
+  ) =>
+    quad(
+      b,
+      at(p, -half),
+      at(p, half),
+      at(q, half),
+      at(q, -half),
+      color,
       false,
       true
     );
-  }
+  slope(eave, knee, NINJA_TILE);
+  slope(knee, ridge, NINJA_TILE_DARK);
+  slope(ridge, backEave, NINJA_TILE);
+  quad(
+    b,
+    [-half, eave[0], wall + eave[1] - 0.8],
+    [half, eave[0], wall + eave[1] - 0.8],
+    [half, 0, wall],
+    [-half, 0, wall],
+    NINJA_TILE_UNDER,
+    false,
+    true
+  );
   b.prism(
-    [-half, y1, z1 + 0.3],
-    [half, y1, z1 + 0.3],
-    0.9,
-    0.9,
+    at([eave[0], eave[1] + 0.2], -half),
+    at([eave[0], eave[1] + 0.2], half),
+    0.6,
+    0.6,
+    4,
+    NINJA_PLASTER_SHADE
+  );
+  b.prism(
+    at([ridge[0], ridge[1] + 0.4], -half),
+    at([ridge[0], ridge[1] + 0.4], half),
+    1.2,
+    1.2,
     4,
     NINJA_TILE_DARK
   );
 }
 
 /**
- * An eave's end turned up at x (`side`: its way along x), as the race's skirt at the
- * castle's corners: its tiles from the eave's top out to its corner, raised and drawn
- * out along x
+ * An eave's end turned up at x (`side`: its way along x), at the castle's corners:
+ * its tiles from the ridge out to its corner, raised and drawn out along x
  */
 function ninjaEaveTip(b: LowPolyBuilder, x: number, side: number) {
-  const z1 = NINJA_FACE.wall + 3.5;
-  const z0 = NINJA_FACE.wall - 1.2;
-  const tip: Vec = [x + side * 8, 8, z0 + 3.5];
-  b.tri([x, -4, z1], [x, 8, z0], tip, NINJA_TILE_DARK, true);
-  b.tri([x, -4, z1], tip, [x + side * 4, -4, z1 + 0.6], NINJA_TILE, true);
-  b.tri([x, 8, z0 - 0.8], tip, [x, -4, z1 - 1.5], NINJA_TILE_UNDER, true);
+  const { wall, eave, knee, ridge } = NINJA_FACE;
+  const tip: Vec = [x + side * 11, eave[0] + 4, wall + eave[1] + 5];
+  const e: Vec = [x, eave[0], wall + eave[1]];
+  b.tri(
+    [x, ridge[0], wall + ridge[1]],
+    [x, knee[0], wall + knee[1]],
+    tip,
+    NINJA_TILE_DARK,
+    true
+  );
+  b.tri([x, knee[0], wall + knee[1]], e, tip, NINJA_TILE, true);
+  b.tri([x, 0, wall], tip, [e[0], e[1], e[2] - 0.8], NINJA_TILE_UNDER, true);
   b.prism(
-    [x, 8, z0 + 0.2],
+    [e[0], e[1], e[2] + 0.2],
     [tip[0], tip[1], tip[2] + 0.2],
-    0.5,
-    0.5,
+    0.6,
+    0.6,
     4,
     NINJA_PLASTER_SHADE
   );
@@ -2533,6 +2647,10 @@ function ninjaEaveTip(b: LowPolyBuilder, x: number, side: number) {
 
 /** The stone base's section (see ninjaWallParts) */
 function ninjaBase(b: LowPolyBuilder) {
+  ninjaPale(b, () => ninjaBaseStones(b));
+}
+
+function ninjaBaseStones(b: LowPolyBuilder) {
   const { length, reach, drop } = NINJA_BASE;
   const x = length / 2;
   // (its coping over the step, a little over its row of points)
@@ -2709,7 +2827,8 @@ function ninjaGallery(b: LowPolyBuilder) {
  * masses afar), a gate over the road (2: the
  * race's, its posts NINJA_GATE_SPAN apart along x), a nobori banner (4, 8, 16: red,
  * white, dark), a covered gallery's portal (32: a timber frame and its gable, the
- * road along y, its front +y out of the gallery)
+ * road along y, its front +y out of the gallery), a corner turret (64: two storeys on a
+ * floor's corner, ninjaTurret)
  */
 function ninjaKeepParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => ninjaKeep(b, false));
@@ -2732,6 +2851,7 @@ function ninjaKeepParts(b: LowPolyBuilder, part: PropPart) {
     )
   );
   part(32, 1, 0, () => ninjaPortal(b));
+  part(64, 1, 0, () => ninjaTurret(b, false));
 }
 
 /** A gallery's portal (see ninjaKeepParts) */
@@ -2779,87 +2899,242 @@ function ninjaPortal(b: LowPolyBuilder) {
 }
 
 /**
- * The keep's poorer model seen afar (LANDMARK_FAR_FROM): its stone platform, its two
- * white storeys and their hipped roofs as pyramids (~60 triangles, the race's ~500)
+ * The keep's and the turrets' poorer models seen afar (LANDMARK_FAR_FROM): their
+ * stone platform, their white storeys and their curved roofs, no timbers, windows,
+ * gables nor turned-up corners
  */
 function farNinjaKeepParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => ninjaKeep(b, true));
+  part(64, 1, 0, () => ninjaTurret(b, true));
 }
 
 /**
- * The keep (castlekeep 1): its stone platform (NINJA_PLINTH) and its storeys
- * (NINJA_STOREYS), each a white wall under a grey-blue roof whose eave stands out past
- * it, the next storey rising out of that roof, the top one under a hipped roof and
- * its gold ornaments; near (`far` false), its timbers, windows and the eaves' corners
- * turned up. The same masses afar (hub-landmarks.ts), a few boxes and roofs
+ * A square frustum round the z axis (a stone platform's battered sides, a roof's
+ * band): from half sizes (ax, ay) at z0 to (bx, by) at z1, its corners at z0 raised
+ * by `turn` (an eave's corners turned up)
  */
-function ninjaKeep(b: LowPolyBuilder, far: boolean) {
-  const [plinth, high] = NINJA_PLINTH;
-  b.box([0, 0, -8], 2 * plinth + 4, 2 * plinth + 4, 5, 0, NINJA_STONE_DARK);
-  b.box([0, 0, -6], 2 * plinth, 2 * plinth, 6 + high, 0, NINJA_STONE);
-  let z = high;
-  for (const [k, [half, wall, eave, rise]] of NINJA_STOREYS.entries()) {
-    const top = k === NINJA_STOREYS.length - 1;
-    b.box([0, 0, z - 1], 2 * half, 2 * half, wall + 1, 0, NINJA_PLASTER);
-    const roof = half + eave;
-    const next = NINJA_STOREYS[k + 1]?.[0] ?? 0;
-    // (a full pyramid, rising `rise` from its eave to the next storey's walls)
-    const full = top ? rise : rise / (1 - next / roof);
-    const eaveZ = z + wall - 1;
-    b.pyramid(
-      [0, 0, eaveZ],
-      2 * roof,
-      full,
-      0,
-      k % 2 ? NINJA_TILE_DARK : NINJA_TILE
+function ninjaBand(
+  b: LowPolyBuilder,
+  z0: number,
+  z1: number,
+  [ax, ay]: readonly [number, number],
+  [bx, by]: readonly [number, number],
+  color: string,
+  turn = 0
+) {
+  const corners = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  for (let k = 0; k < 4; k++) {
+    const [sx, sy] = corners[k];
+    const [tx, ty] = corners[(k + 1) % 4];
+    const a0: Vec = [sx * ax, sy * ay, z0 + turn];
+    const c0: Vec = [tx * ax, ty * ay, z0 + turn];
+    const a1: Vec = [sx * bx, sy * by, z1];
+    const c1: Vec = [tx * bx, ty * by, z1];
+    if (turn === 0) {
+      quad(b, a0, c0, c1, a1, color, false, true);
+      continue;
+    }
+    // (the eave's middle down, its corners turned up)
+    const m0: Vec = [(a0[0] + c0[0]) / 2, (a0[1] + c0[1]) / 2, z0];
+    const m1: Vec = [(a1[0] + c1[0]) / 2, (a1[1] + c1[1]) / 2, z1];
+    quad(b, a0, m0, m1, a1, color, false, true);
+    quad(b, m0, c0, c1, m1, color, false, true);
+  }
+}
+
+/**
+ * Storeys (NINJA_STOREYS, NINJA_TURRET) from z up: each a white wall under a curved
+ * roof (a flared band from its eave out past the walls, its corners turned up, a
+ * steeper one up to the next storey's walls; the top one's up to a short ridge along
+ * x, its gold ornaments), its underside dark; near (`far` false), its timbers and
+ * windows (lit at night from `lamps`), the gables (`gables`: the storeys carrying
+ * one on each side). Returns the ridge's height
+ */
+function ninjaStoreys(
+  b: LowPolyBuilder,
+  storeys: typeof NINJA_STOREYS,
+  z: number,
+  far: boolean,
+  lamps: number,
+  gables: readonly number[] = []
+): number {
+  let ridge = z;
+  for (const [k, [half, wall, eave, rise]] of storeys.entries()) {
+    const top = k === storeys.length - 1;
+    ninjaPale(b, () =>
+      b.box([0, 0, z - 1], 2 * half, 2 * half, wall + 1, 0, NINJA_PLASTER)
     );
-    if (!far) {
-      ninjaStoreyDetails(b, half, z, wall, k);
-      // (the roof's underside, its eave's corners turned up)
+    const roof = half + eave;
+    const eaveZ = z + wall - 1;
+    // (the flared band out to a third of the way up, the rest steeper)
+    const knee = half + eave * 0.4;
+    const kneeZ = eaveZ + rise * 0.3;
+    const next = storeys[k + 1]?.[0] ?? 0;
+    const turn = far ? 0 : 3.5;
+    ninjaBand(b, eaveZ, kneeZ, [roof, roof], [knee, knee], NINJA_TILE, turn);
+    const end: [number, number] = top
+      ? [half * 0.5, 1.2]
+      : [next - 0.5, next - 0.5];
+    ninjaBand(b, kneeZ, eaveZ + rise, [knee, knee], end, NINJA_TILE_DARK);
+    if (top) {
       quad(
         b,
-        [-roof, -roof, eaveZ - 0.1],
-        [roof, -roof, eaveZ - 0.1],
-        [roof, roof, eaveZ - 0.1],
-        [-roof, roof, eaveZ - 0.1],
-        NINJA_TILE_UNDER,
-        false,
-        true
+        [-end[0], -end[1], eaveZ + rise],
+        [end[0], -end[1], eaveZ + rise],
+        [end[0], end[1], eaveZ + rise],
+        [-end[0], end[1], eaveZ + rise],
+        NINJA_TILE_DARK
       );
+      b.prism(
+        [-end[0] - 1, 0, eaveZ + rise + 0.4],
+        [end[0] + 1, 0, eaveZ + rise + 0.4],
+        1.3,
+        1.3,
+        4,
+        NINJA_TILE_DARK
+      );
+      for (const side of [-1, 1]) {
+        const tip: Vec = [side * (end[0] - 1), 0, eaveZ + rise];
+        b.prism(tip, [tip[0], 0, tip[2] + 6], 1.6, 0.6, 4, NINJA_GOLD);
+      }
+      ridge = eaveZ + rise + 6;
+    }
+    quad(
+      b,
+      [-roof, -roof, eaveZ - 0.2 + turn / 2],
+      [roof, -roof, eaveZ - 0.2 + turn / 2],
+      [roof, roof, eaveZ - 0.2 + turn / 2],
+      [-roof, roof, eaveZ - 0.2 + turn / 2],
+      NINJA_TILE_UNDER,
+      false,
+      true
+    );
+    if (!far) {
+      ninjaStoreyDetails(b, half, z, wall, k, lamps);
+      // (the eave's white edge round it)
       for (const [sx, sy] of [
-        [-1, -1],
-        [1, -1],
         [1, 1],
         [-1, 1],
       ]) {
-        const c: Vec = [sx * roof, sy * roof, eaveZ];
-        const tip: Vec = [sx * (roof + 3), sy * (roof + 3), eaveZ + 4];
-        b.tri([c[0] - sx * 6, c[1], c[2] + 1.5], c, tip, NINJA_TILE_DARK, true);
-        b.tri([c[0], c[1] - sy * 6, c[2] + 1.5], c, tip, NINJA_TILE_DARK, true);
+        for (const s of [-1, 1]) {
+          const a: Vec = [s * sx * roof, s * sy * roof, eaveZ + turn + 0.2];
+          const c: Vec = [-s * sy * roof, s * sx * roof, eaveZ + turn + 0.2];
+          const m: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, eaveZ + 0.2];
+          b.prism(a, m, 0.6, 0.6, 4, NINJA_PLASTER_SHADE);
+          b.prism(m, c, 0.6, 0.6, 4, NINJA_PLASTER_SHADE);
+        }
       }
-    }
-    if (top) {
-      for (const side of [-1, 1]) {
-        const tip: Vec = [side * 5, 0, eaveZ + full - 1.5];
-        b.prism(tip, [tip[0], 0, tip[2] + 5], 1.4, 0.6, 4, NINJA_GOLD);
+      if (gables.includes(k)) {
+        ninjaGables(b, knee, kneeZ, half * 0.55, Math.min(11, rise * 0.8));
       }
     }
     z = eaveZ + rise - 2;
   }
+  return ridge;
 }
 
-/** A keep's storey's timbers (its bands, posts) and windows, round its walls */
+/**
+ * A storey's four gables (chidori-hafu) on its roof: each a white triangle standing
+ * at the knee of the roof (`at` out, from `z`), `half` wide, `high`, its two tiled
+ * slopes back into the roof
+ */
+function ninjaGables(
+  b: LowPolyBuilder,
+  at: number,
+  z: number,
+  half: number,
+  high: number
+) {
+  for (let side = 0; side < 4; side++) {
+    const r = (side * Math.PI) / 2;
+    const c = Math.cos(r);
+    const s = Math.sin(r);
+    const p = (u: number, v: number, h: number): Vec => [
+      u * c - v * s,
+      u * s + v * c,
+      h,
+    ];
+    ninjaPale(b, () =>
+      b.tri(p(-half, at, z), p(half, at, z), p(0, at, z + high), NINJA_PLASTER)
+    );
+    for (const e of [-1, 1]) {
+      quad(
+        b,
+        p(e * (half + 2.5), at + 2.5, z - 1.5),
+        p(0, at + 2.5, z + high + 1),
+        p(0, at - 12, z + high + 1),
+        p(e * (half + 2.5), at - 12, z - 1.5),
+        e > 0 ? NINJA_TILE : NINJA_TILE_DARK,
+        false,
+        true
+      );
+    }
+    b.prism(
+      p(0, at + 2.5, z + high + 1.3),
+      p(0, at - 10, z + high + 1.3),
+      0.8,
+      0.8,
+      4,
+      NINJA_TILE_DARK
+    );
+  }
+}
+
+/**
+ * The keep (castlekeep 1): its battered stone platform (NINJA_PLINTH) and its five
+ * storeys (NINJA_STOREYS, ninjaStoreys: gables on the first and third). The same
+ * masses afar (`far`: hub-landmarks.ts), no details
+ */
+function ninjaKeep(b: LowPolyBuilder, far: boolean) {
+  const [foot, head, high] = NINJA_PLINTH;
+  ninjaPale(b, () => {
+    ninjaBand(b, -12, high, [foot, foot], [head, head], NINJA_STONE);
+    b.box([0, 0, high - 0.6], 2 * head, 2 * head, 1.2, 0, NINJA_STONE_LIGHT);
+  });
+  ninjaStoreys(b, NINJA_STOREYS, high, far, 0, [0, 2]);
+}
+
+/**
+ * A corner turret (castlekeep 64): on a floor's corner (its foot on the terrace), its
+ * stone foot down over the step to the floor below, its two storeys (NINJA_TURRET),
+ * a gable on the first; the same masses afar (`far`)
+ */
+function ninjaTurret(b: LowPolyBuilder, far: boolean) {
+  const [[half]] = NINJA_TURRET;
+  ninjaPale(b, () =>
+    ninjaBand(
+      b,
+      -40,
+      2,
+      [half + 3, half + 3],
+      [half + 0.5, half + 0.5],
+      NINJA_STONE
+    )
+  );
+  ninjaStoreys(b, NINJA_TURRET, 2, far, 8, [0]);
+}
+
+/**
+ * A storey's timbers (its bands, posts) and windows round its walls, lit at night
+ * (`lamps`: the first lamp id)
+ */
 function ninjaStoreyDetails(
   b: LowPolyBuilder,
   half: number,
   z: number,
   wall: number,
-  k: number
+  k: number,
+  lamps: number
 ) {
   const out = half + 0.3;
   b.box([0, 0, z - 0.5], 2 * out, 2 * out, 3, 0, NINJA_TIMBER);
   b.box([0, 0, z + wall - 3.2], 2 * out, 2 * out, 2.2, 0, NINJA_TIMBER);
-  const posts = 5;
+  const posts = Math.max(3, Math.round(half / 8));
   for (let side = 0; side < 4; side++) {
     const r = (side * Math.PI) / 2;
     const c = Math.cos(r);
@@ -2871,13 +3146,15 @@ function ninjaStoreyDetails(
       b.box([p[0], p[1], z + 2], 1.6, 1.6, wall - 5, r, NINJA_TIMBER);
       if (n < posts - 1) {
         const w = at(u + half / posts, out + 0.1);
-        b.box(
-          [w[0], w[1], z + wall * (k === 0 ? 0.4 : 0.35)],
-          (2 * half) / posts - 5,
-          0.6,
-          wall * 0.3,
-          r,
-          NINJA_WINDOW
+        lamp(b, lamps + k + n + side, () =>
+          b.box(
+            [w[0], w[1], z + wall * 0.4],
+            (2 * half) / posts - 5,
+            0.6,
+            wall * 0.28,
+            r,
+            NINJA_WINDOW
+          )
         );
       }
     }

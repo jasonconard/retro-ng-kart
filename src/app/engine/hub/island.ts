@@ -322,7 +322,7 @@ export const FROST_CHEVRON_POSTS: readonly SolidBox[] = [
  * NINJA_BASE, NINJA_PARAPET, NINJA_GALLERY, laid at 100 / 1.5 %): a face's wall along
  * x (its section 32 long), the stone base's edge (its coping out to +y), a parapet, a
  * covered gallery's walls either side of the road (along y, its section 24 long); the
- * keep's platform, a gate's posts, a portal's posts
+ * keep's platform, a gate's posts, a portal's posts, a corner turret's foot
  */
 export const NINJA_FACE_WALL: readonly SolidBox[] = [[0, 0.4, 16, 1.2]];
 export const NINJA_BASE_EDGE: readonly SolidBox[] = [[0, 8, 16, 7.5]];
@@ -334,6 +334,8 @@ export const NINJA_GALLERY_WALLS: readonly SolidBox[] = [
   [33.8, 0, 0.8, 12],
 ];
 export const NINJA_KEEP: readonly [number, number] = [46, 46];
+/** A corner turret's stone foot (hub-props.ts NINJA_TURRET) */
+export const NINJA_TURRET_FOOT: readonly [number, number] = [15, 15];
 export const NINJA_GATE_POSTS: readonly SolidBox[] = [
   [-40, 0, 1.6, 1.6],
   [40, 0, 1.6, 1.6],
@@ -768,7 +770,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (Dédale Ninja's castle: a face's wall (its eave's end turned up or not), the
   // stone base's edge, a parapet, a gallery's walls (its lantern or not), a rail of
   // its chute; the keep's
-  // platform, a gate's posts, a banner's pole, a portal's posts)
+  // platform, a gate's posts, a banner's pole, a portal's posts, a corner turret's
+  // foot)
   castlewall: {
     1: NINJA_FACE_WALL,
     33: NINJA_FACE_WALL,
@@ -787,6 +790,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     8: 0.4,
     16: 0.4,
     32: NINJA_PORTAL_POSTS,
+    64: NINJA_TURRET_FOOT,
   },
   roofgear: {
     1: [10, 12.7],
