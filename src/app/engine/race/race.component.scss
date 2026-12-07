@@ -635,7 +635,7 @@
   animation: item-slide 200ms reverse forwards;
 }
 
-// Countdown: each number pops (animate.enter)
+// Countdown: each number pops (replayed by kartReplayAnimation)
 @keyframes countdown-pop {
   from {
     opacity: 0;
@@ -643,6 +643,6 @@
   }
 }
 
-.countdown-enter {
+.countdown-pop {
   animation: countdown-pop 300ms ease-out;
 }
