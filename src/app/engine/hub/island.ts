@@ -415,6 +415,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // SOLID_VARIANTS, the biggest here)
   longhall: [17, 37],
   nordprop: [1.8, 1.8, 11],
+  // (Frost Peak's observatory and weather mast, its small pieces: their variants'
+  // own, SOLID_VARIANTS, the biggest here)
+  frostpeak: [17, 17],
+  frostprop: [0.6, 0.6, 12],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -462,6 +466,11 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: [1.8, 1.8, 11],
     32: 2,
   },
+  // (Frost Peak's observatory, its weather mast; its snowdrifts and snow poles (the
+  // kart drives over and through them), lanterns' posts, pennant lines' two poles,
+  // instrument shelters)
+  frostpeak: { 1: [17, 17], 2: 3.8 },
+  frostprop: { 1: 0, 2: 0, 4: 0.6, 8: [0.6, 0.6, 12], 16: [2.6, 2.1] },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

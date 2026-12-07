@@ -775,6 +775,50 @@ Today: the hall at (11 826, 3 032), the gate at (11 826, 3 217), the ring at
 2 `longhall`, 77 `nordprop` (16 runestones, 9 braziers, 5 racks, 32 palisade sections,
 1 gate, 14 spectral trees). Every change lies within 800 px of the site.
 
+## Frost Peak's station on the pass (`frost_pass.py`)
+
+Frost Peak is an outdoor race not laid into the island; its site (16 343, 4 710) is on
+the pass where the road from the Forêt Potage crosses a shallow bowl on its way to
+Patinoire Glacier, the bare rock rising north of it under the snowfields.
+`dress_frost_peak` dresses it in the spirit of its map (snow, black ice, snowed firs
+and rocks under a pale blue sky; an original high-altitude station). The export calls
+it after Valhalla, before the footings (its own random numbers, SEED + 2038): every
+other site, road, trail and prop stays where it was, only the plants under its pieces
+are removed. Its pieces are placed in the map's own axes, px from the site:
+
+- The snow: the bowl north of the site and the station turned to the `snow` biome
+  (SNOWFIELD: a disc with a noisy edge; the roads, bridges, water and circuits keep
+  theirs), so the snow's ground, weather and grip come with it; the pines standing in
+  it would be turned to `snowpine` (none today).
+- The relief: a terrace for the station (eased toward its median), a low butte under
+  the observatory (+12 px) and a pad under the mast, each eased into the slope, at most
+  MAX_RELIEF per pad (tanh), never within ROAD_GAP of a road nor TRAIL_GAP of a trail,
+  the water or a circuit (no road point moves).
+- `frostpeak` (variants: PARTS bits, SOLID_VARIANTS, a landmark): 1 the observatory,
+  half 17 x 17 (a pale stone station house on a plinth carried down to FOOTING_Z, its
+  flat roof snowed under, icicles along the eaves, its windows and door lit at night, a
+  radio mast with its red light; a round tower behind under a silver dome, its slit
+  open on a telescope), on its butte, its front toward the site; 2 the weather mast,
+  radius 3.8 (a three-legged lattice tower on a concrete foot, a solar panel, a white
+  radar ball on its platform, an anemometer and a wind vane, a red light on top).
+- `frostprop` (variants, one shown each): 1 snowdrifts (low wind-carved mounds along
+  x, all lying with the same wind: no solid), 2 snow poles banded red and white (no
+  solid), 4 lanterns hanging from their post's arm (lit at night), 8 pennant lines (24
+  units between two poles, their rope 11 to 13.4 up: the kart drives under them;
+  solid `[0.6, 0.6, 12]`), 16 instrument shelters (white louvred boxes on legs). The
+  way up from the site to the station: poles on both sides, two lanterns, two pennant
+  lines strung across it (scale 250); lanterns at the observatory's door, two shelters
+  by the mast, three more pennant lines, drifts round the station and the bowl.
+- The lodges: two snowed chalets and a stone refuge (`chalet` 1 and 3, the mountain's
+  own type) round the terrace, facing it; clumps of `snowpine` round the bowl.
+- The footings: `frostpeak` in FOOTING_VARIANTS, both variants in PLINTHS.
+
+Today: the observatory at (16 303, 4 220), the mast at (16 533, 4 230), the chalets at
+(16 073, 4 330), (16 103, 4 150), (16 573, 4 380); snow over 2 737 cells; relief
+-48..+33 px; 6 plants removed; 2 `frostpeak`, 40 `frostprop` (23 drifts, 6 poles,
+4 lanterns, 5 pennant lines, 2 shelters), 3 chalets, 18 snowed firs. Every change lies
+within 900 px of the site.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale
