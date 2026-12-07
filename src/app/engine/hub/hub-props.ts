@@ -10561,13 +10561,7 @@ function tourFountain(b: LowPolyBuilder) {
  */
 function tourBandstand(b: LowPolyBuilder) {
   drum(b, 0, 0, -1.5, 2, 9.2, 9, 8, TOUR_STONE_DARK, TOUR_PAVING_LIGHT);
-  portBox(
-    b,
-    [-2, 2, 8.2, 9.2, -1.5, 1],
-    TOUR_STONE_DARK,
-    false,
-    TOUR_STONE
-  );
+  portBox(b, [-2, 2, 8.2, 9.2, -1.5, 1], TOUR_STONE_DARK, false, TOUR_STONE);
   const corner = (k: number, r: number): [number, number] => {
     const a = Math.PI / 2 + ((k + 0.5) / 8) * Math.PI * 2;
     return [Math.cos(a) * r, Math.sin(a) * r];
