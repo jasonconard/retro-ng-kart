@@ -4,6 +4,7 @@ import { Component } from "@angular/core";
 import { SwUpdate, VersionEvent } from "@angular/service-worker";
 import { Subject } from "rxjs";
 import { UpdatePromptComponent } from "./update-prompt.component";
+import { AppUpdateService } from "../services/app-update.service";
 import packageJson from "../../../../package.json";
 import ngswConfig from "../../../../ngsw-config.json";
 
@@ -59,5 +60,9 @@ describe("UpdatePromptComponent", () => {
     ).click();
     await fixture.whenStable();
     expect(dialog()).toBeNull();
+    // (still ready: offered again on the title screen and in the settings)
+    const update = TestBed.inject(AppUpdateService);
+    expect(update.state()).toBe("ready");
+    expect(update.putOff()).toBe(true);
   });
 });

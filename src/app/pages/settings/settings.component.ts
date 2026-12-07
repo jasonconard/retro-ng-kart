@@ -33,6 +33,7 @@ import {
 } from "../../menu/catalog";
 import { STARS_PER_WORLD } from "../worlds/worlds.component";
 import { RELEASE_NOTES } from "../../shared/release-notes";
+import { AppUpdateService } from "../../shared/services/app-update.service";
 import { version } from "../../../../package.json";
 import {
   KEY_MAP,
@@ -77,6 +78,10 @@ export class SettingsComponent implements OnDestroy {
   /** The version running, and what changed in it */
   readonly version = version;
   readonly news = RELEASE_NOTES.find((note) => note.version === version);
+  /** A new version: downloading, ready (a restart switches to it) */
+  readonly update = inject(AppUpdateService);
+  /** A check asked here found nothing new */
+  readonly checkedNothing = signal(false);
   readonly sections = SECTIONS;
   readonly keyMap = KEY_MAP;
   readonly notches = Array.from({ length: 10 }, (_, i) => i);
@@ -304,6 +309,13 @@ export class SettingsComponent implements OnDestroy {
     } catch {
       this.notice.set("Ce fichier n'est pas une sauvegarde Retro NG Kart.");
     }
+  }
+
+  /** Looks for a new version now (its download then shown) */
+  async checkUpdate() {
+    this.checkedNothing.set(false);
+    const found = await this.update.checkNow();
+    this.checkedNothing.set(!found && this.update.state() === "idle");
   }
 
   confirmReset() {

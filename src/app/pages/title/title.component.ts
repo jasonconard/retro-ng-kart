@@ -15,6 +15,7 @@ import { DriverCellComponent } from "../driver-choice/driver-cell/driver-cell.co
 import { IconComponent } from "../../menu/ui/icon.component";
 import { PwaInstallService } from "../../shared/services/pwa-install.service";
 import { KeyCapComponent } from "../../shared/pad-key/pad-key.component";
+import { AppUpdateService } from "../../shared/services/app-update.service";
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,6 +40,8 @@ export class TitleComponent {
   /** Installing the game (PWA); an iPhone's instructions shown */
   readonly pwa = inject(PwaInstallService);
   readonly iosHelp = signal(false);
+  /** A new version: its download under way, or ready (the offer put off) */
+  readonly update = inject(AppUpdateService);
 
   private readonly buttons =
     viewChildren<ElementRef<HTMLAnchorElement>>("menuButton");
