@@ -33,6 +33,7 @@ export class Puffs {
   private readonly smoke: BufferGeometry;
   private readonly fire: BufferGeometry;
   private readonly slime: BufferGeometry;
+  private readonly snow: BufferGeometry;
   private readonly puffs: Puff[] = [];
 
   constructor(private readonly scene: Scene) {
@@ -44,11 +45,12 @@ export class Puffs {
     this.smoke = ball("#8a8590", false, 5);
     this.fire = ball("#ffb040", true, 9);
     this.slime = ball("#4ac83a", false, 13);
+    this.snow = ball("#f2f7fc", false, 17);
   }
 
   puff(
     now: number,
-    kind: "smoke" | "fire" | "slime",
+    kind: "smoke" | "fire" | "slime" | "snow",
     position: [number, number, number],
     velocity: [number, number, number],
     size: number,

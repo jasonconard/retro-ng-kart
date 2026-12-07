@@ -14,7 +14,7 @@ the gallery's belt; each low-poly face lit by the sun), the grounds (red: speed,
 wall; green: the grip, `gripMap`: ice patches slippery, the snow off the piste a little),
 a precise heightmap (red: grey level, green: 1/256), the sky, the tunnels' lamp sprite
 and the JSON (props, shelters: the tunnels, their darkness and lamps, snowfall, the
-gallery's belt).
+gallery's belt, the snowballs rolling down the ridge and the forest).
 
 usage: <python with numpy, scipy, pillow> tools/frost_peak_map.py [--preview out.png]
 """
@@ -78,6 +78,11 @@ LEGS_RIDGE = 4
 #: The cliff hairpin's apex checkpoint: its reach past the centreline (px), back over
 #: the tongue between its legs
 APEX_REACH = 80
+#: Snowballs rolling down (the engine's `snowball` traps, traps/trap.ts): from the
+#: track's samples (its kind, how many samples into it), one every `period` ms give or
+#: take `jitter`, shifted by `phase`; along the road at first, then down the relief
+#: (down the ridge to the first hairpin, down the forest's wide piste to the moguls)
+SNOWBALLS = [("fast", 14, 5200, 900, 2600), ("forest", 0, 4600, 800, 900)]
 #: Grounds: speed (red) and grip (green) of the snow off the piste, of the ice
 SNOW_SPEED, SNOW_GRIP = 190, 215
 ICE_GRIP = 72
@@ -929,6 +934,21 @@ def shelters(t):
     return rects
 
 
+def snowball_traps(tr):
+    """The snowballs' traps (SNOWBALLS): their start on the road, their way along it"""
+    xy, kinds = tr["xy"], tr["kinds"]
+    traps = []
+    for kind, into, period, jitter, phase in SNOWBALLS:
+        i = [k for k in range(len(xy)) if kinds[k] == kind][into]
+        dx, dy = xy[(i + 4) % len(xy)] - xy[i]
+        dl = math.hypot(dx, dy)
+        traps.append({"type": "snowball", "x": round(float(xy[i][0]), 1),
+                      "y": round(float(xy[i][1]), 1), "dx": round(dx / dl, 3),
+                      "dy": round(dy / dl, 3), "period": period, "jitter": jitter,
+                      "phase": phase})
+    return traps
+
+
 # ---- Checkpoints, start ----
 
 
@@ -1108,6 +1128,7 @@ def main():
         "shelters": shelters(t),
         "conveyors": [{"x": bx, "y": by, "width": bw, "height": bh, "dx": 0, "dy": -1,
                        "boost": BELT_BOOST, "arrows": True}],
+        "traps": snowball_traps(tr),
         "heightmap": f"assets/img/maps/{CID}-heights.png",
         "heightScale": HEIGHT_SCALE,
         "heightPrecise": True,
