@@ -1246,6 +1246,50 @@ mushroom trail's start (12 151, 7 095); the east road's fork (16 106, 10 692): C
 Village du hub, Forêt Potage, Jungle Volcanique; Cratère's crossroads (16 106, 14 694);
 the alien crater's (19 085, 15 976). Only props and island.json's prop types change.
 
+## The tunnel under Frost Peak's pass (`tunnels.py`)
+
+The road to Patinoire Glacier climbs over Frost Peak's pass (~580 px). `lay_tunnel`
+bores a straight, level tunnel (816 px, its floor at 420 px) through the shoulder south
+of the pass, from the valley west of it to the rink's road east: a spur leaves the pass
+road near (17 700, 5 150) and runs down the valley's east side into the tunnel's axis.
+Portals: west (18 091, 5 714), east (18 905, 5 775).
+
+The relief is a height field (no overhang), so the tunnel is a floor of its own under
+the ground, as a bridge's deck is a height of its own over the water:
+
+- island.json's `tunnels`: each tunnel's axis from portal to portal (`a`, `b`: x, y and
+  the floor's height, map px), `half` (the kart's lane, 30 px: walls beyond) and
+  `width` (the tube's band, 48 px). The engine (`hub-tunnels.ts`, `TunnelTerrain`
+  wrapping the island as the karts' terrain) puts the kart in the tunnel when it drives
+  into a portal from its approach (on its lane, at the floor's height, not airborne):
+  until it leaves by either portal, the ground over the band is the floor, the walls
+  stop it, nothing else there counts (the mountain's trees, its water), the camera is
+  clamped to the floor and no weather particles fall. A kart on the mountain above sees
+  the island unchanged.
+- the approaches: an open cut from the roads to each portal (the core, 40 px each side,
+  brought to the approach's profile: the ground smoothed within a 12 % grade of both
+  ends, level with the floor on the axis; the sides within 1.3 px per px of it), road
+  points, exported as roads after the trails; the cut stops at the portal's face, the
+  ground over each portal capped at the headwall's top (64 px over the floor) and
+  rising behind it.
+- the flags (bits 0..3 of a point's flags, free until now): 1 the tube's points, 2 the
+  portals' strips (24 px out, 26 px in, 56 px across): the chunks drop the facets whose
+  three points have bit 2 (the slope from the cut's floor to the mountain would fill the
+  mouth), the portal's model hides the gap; no grass there.
+- the props: `tunnel` (a portal, front out of the mountain: headwall, voussoirs and
+  keystone, cornice, plaque, two lanterns, a masonry block under a hood, stepped wing
+  walls that stop the kart, an asphalt apron) and `tunnelsection` (a 32-unit tube
+  section stretched to fit: asphalt and its dashed line, kerbs, stone walls, a six-facet
+  vault and its shell, a rib; lamps glowing under the crown and on the walls, variant 1:
+  every other section, the first chosen by SEED + 2051). Both stand on the floor, not
+  the ground (`propGround`); the sections get no weather (no snow on the floor).
+
+The export calls `lay_tunnel` after the signposts, before `soften_steps` (the cut, the
+tube's band and the strips are kept: `fin["keep"]`) and `lay_footings`; 13 plants and
+stones and two parapets (at the east junction) removed. `check_island.py` checks the
+ground over every tube point (but the strips) at least 50 px above the floor, each
+mouth's approach within 3 px of the floor 28 to 72 px out, and the two portals.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale

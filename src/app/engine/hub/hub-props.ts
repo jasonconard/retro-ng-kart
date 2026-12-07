@@ -30,6 +30,7 @@ import {
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { SITE_COLORS } from "./hub-markers";
+import { propGround } from "./hub-tunnels";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 
 /**
@@ -1919,6 +1920,14 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its post or one of its arrows, the site's name on it: PARTS, its variants
    * (signpostParts, signpostMaterial) */
   signpost: () => undefined,
+  // ---- The tunnel under Frost Peak's pass (tunnels.py): stood on its floor, not the
+  // ground (hub-tunnels.ts propGround) ----
+  /** A portal (100 wide, 43 high), its front (+y) out of the mountain: see
+   * tunnelPortal() */
+  tunnel: (b) => tunnelPortal(b),
+  /** A section of the tube along y (32 long, 60 across, 31 high; stretched to fit
+   * by its scale): see tunnelSection(), its lamps PARTS */
+  tunnelsection: (b) => tunnelSection(b),
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -11039,6 +11048,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   tourplace: tourPlaceParts,
   tourprop: tourPropParts,
   signpost: signpostParts,
+  tunnelsection: tunnelSectionParts,
 };
 
 /**
@@ -12582,7 +12592,10 @@ export class HubProps {
   private readonly ranges2: number[];
   /** Per type: its instances' colors (the small things on the ground) */
   private readonly tints: (PropTints | undefined)[];
-  /** Per type: a creature's (no weather on it: no biome, NO_BIOME) */
+  /**
+   * Per type: a creature's, or a tunnel's tube (no weather on it: no biome, NO_BIOME;
+   * no snow on the tube's floor)
+   */
   private readonly fauna: boolean[];
   private readonly materials = new PropMaterials();
   private readonly placer = new PropPlacer();
@@ -12621,7 +12634,9 @@ export class HubProps {
       return r * r;
     });
     this.tints = island.info.propTypes.map((type) => propTints(type));
-    this.fauna = island.info.propTypes.map((type) => !!FAUNA[type]);
+    this.fauna = island.info.propTypes.map(
+      (type) => !!FAUNA[type] || type === "tunnelsection"
+    );
   }
 
   /**
@@ -12697,7 +12712,7 @@ export class HubProps {
             mesh,
             index,
             prop,
-            island.heightAt(prop.x, prop.y),
+            propGround(island, prop),
             this.fauna[prop.type]
               ? NO_BIOME
               : island.biomeIndexAt(prop.x, prop.y),
@@ -12785,5 +12800,221 @@ export class HubProps {
       mesh?.dispose();
     }
     this.materials.dispose();
+  }
+}
+
+// ---- The tunnel under Frost Peak's pass (tunnels.py) ----
+
+const TUNNEL_STONE = "#9d968a";
+const TUNNEL_STONE_DARK = "#7a746b";
+const TUNNEL_STONE_LIGHT = "#bdb5a5";
+const TUNNEL_WALL = "#8f8b84";
+const TUNNEL_VAULT = "#77736d";
+const TUNNEL_RIB = "#5f5b56";
+const TUNNEL_ASPHALT = "#4c4c52";
+const TUNNEL_KERB = "#a9a59c";
+const TUNNEL_LINE = "#e6dfc4";
+const TUNNEL_LAMP = "#ffe6a0";
+/**
+ * The tube's shape (model units): its lane's floor at 0, its inner walls at ±inner,
+ * their outer face at ±outer, the vault springing at `spring`, its crown inside at
+ * `crown`, its shell `thick` above it, its facets across
+ */
+const TUNNEL = {
+  inner: 27,
+  outer: 30,
+  spring: 17,
+  crown: 28,
+  thick: 3,
+  facets: 6,
+} as const;
+
+/** The vault's arch at y: from one side's springing over to the other, `grow` out */
+function tunnelArch(y: number, grow = 0): Vec[] {
+  const { inner, spring, crown, facets } = TUNNEL;
+  return Array.from({ length: facets + 1 }, (_, i): Vec => {
+    const a = (i / facets) * Math.PI;
+    return [
+      Math.cos(a) * (inner + grow),
+      y,
+      spring + Math.sin(a) * (crown - spring + grow),
+    ];
+  });
+}
+
+/**
+ * A section of the tunnel's tube along y (32 long; the sections laid end to end,
+ * stretched to fit): its floor (asphalt, its centre line dashed, a kerb along each
+ * wall), its walls of stone, a vault of six facets and its outer shell, a rib round
+ * it at one end. The kart drives on its floor between the walls (hub-tunnels.ts)
+ */
+function tunnelSection(b: LowPolyBuilder) {
+  const { inner, outer, spring, thick, facets } = TUNNEL;
+  const half = 16;
+  b.box([0, 0, -4], outer * 2, half * 2, 4, 0, TUNNEL_ASPHALT);
+  for (const y of [-8, 8]) {
+    b.box([0, y, 0], 0.8, 8, 0.05, 0, TUNNEL_LINE);
+  }
+  for (const x of [-1, 1]) {
+    b.box([x * (inner - 3), 0, 0], 6, half * 2, 1, 0, TUNNEL_KERB);
+    b.box([x * (inner + 1.5), 0, 0], 3, half * 2, spring, 0, TUNNEL_WALL);
+    b.box([x * (inner - 0.05), 0, 2.5], 0.1, half * 2, 0.5, 0, TUNNEL_RIB);
+  }
+  // The vault (inside, its outer shell), a rib at its -y end
+  const front = tunnelArch(half);
+  const back = tunnelArch(-half);
+  const shellFront = tunnelArch(half, thick);
+  const shellBack = tunnelArch(-half, thick);
+  for (let i = 0; i < facets; i++) {
+    quad(
+      b,
+      back[i],
+      back[i + 1],
+      front[i + 1],
+      front[i],
+      TUNNEL_VAULT,
+      false,
+      true
+    );
+    quad(
+      b,
+      shellBack[i],
+      shellBack[i + 1],
+      shellFront[i + 1],
+      shellFront[i],
+      TUNNEL_STONE_DARK
+    );
+  }
+  const rib = tunnelArch(-half + 1, -0.4);
+  for (let i = 0; i < facets; i++) {
+    b.prism(rib[i], rib[i + 1], 0.9, 0.9, 4, TUNNEL_RIB);
+  }
+}
+
+/**
+ * A tunnel's section's lamps (bit 1: every other section): one under the crown, one
+ * on each wall, glowing
+ */
+function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { inner, crown } = TUNNEL;
+    b.box([0, 0, crown - 1.4], 1, 1, 1.4, 0, TUNNEL_RIB);
+    glowBox(b, [0, 0, crown - 2.6], 2.4, 7, 1.2, TUNNEL_LAMP);
+    for (const x of [-1, 1]) {
+      glowBox(b, [x * (inner - 0.35), 0, 12], 0.7, 3.4, 1.6, TUNNEL_LAMP);
+    }
+  });
+}
+
+/**
+ * A tunnel's portal, its front (+y) out of the mountain, the tube going in along -y:
+ * a stone headwall round the arched mouth (its voussoirs, a keystone, a cornice, two
+ * lanterns), a masonry block behind it round the tube's first stretch under a hood
+ * (the ground's facets there left out, tunnels.py), two wing walls stepping down along
+ * the approach and an apron of asphalt in front. The wings stop the kart
+ * (SOLID_PROPS); the mouth lets it in
+ */
+function tunnelPortal(b: LowPolyBuilder) {
+  const { inner, outer, spring, crown, facets } = TUNNEL;
+  const wide = 50;
+  const top = 40;
+  const back = -21.5;
+  // The headwall and the block behind it: its sides beside the tube, the spandrels
+  // over the arch in front and at the back, the hood over it
+  for (const x of [-1, 1]) {
+    b.box(
+      [(x * (outer + wide)) / 2, (back + 0.5) / 2, 0],
+      wide - outer,
+      0.5 - back,
+      top,
+      0,
+      TUNNEL_STONE
+    );
+    b.box(
+      [(x * (inner + outer)) / 2, 0.25, 0],
+      outer - inner,
+      0.5,
+      spring,
+      0,
+      TUNNEL_STONE
+    );
+  }
+  for (const y of [0.5, back]) {
+    const color = y > 0 ? TUNNEL_STONE : TUNNEL_STONE_DARK;
+    const arch = tunnelArch(y);
+    for (let i = 0; i < facets; i++) {
+      quad(
+        b,
+        arch[i],
+        arch[i + 1],
+        [arch[i + 1][0], y, top],
+        [arch[i][0], y, top],
+        color,
+        false,
+        true
+      );
+    }
+    for (const x of [-1, 1]) {
+      quad(
+        b,
+        [x * inner, y, spring],
+        [x * outer, y, spring],
+        [x * outer, y, top],
+        [x * inner, y, top],
+        color,
+        false,
+        true
+      );
+    }
+  }
+  b.box([0, back / 2, top], wide * 2, 1 - back, 3, 0, TUNNEL_STONE_DARK);
+  b.box([0, 1, top], wide * 2 + 2, 3, 3.6, 0, TUNNEL_STONE_LIGHT);
+  // The voussoirs round the mouth, the keystone
+  const ring = tunnelArch(0.9, 1.6);
+  for (let i = 0; i < facets; i++) {
+    b.prism(
+      ring[i],
+      ring[i + 1],
+      1.7,
+      1.7,
+      4,
+      i % 2 ? TUNNEL_STONE_LIGHT : TUNNEL_STONE
+    );
+  }
+  b.box([0, 1, crown + 0.6], 4, 2.4, 5, 0, TUNNEL_STONE_LIGHT);
+  // A plaque over the keystone, two lanterns either side of the mouth
+  b.box([0, 0.7, crown + 6.4], 16, 0.6, 3.2, 0, TUNNEL_RIB);
+  for (const x of [-1, 1]) {
+    b.box([x * (outer + 3), 1.1, spring + 4], 0.8, 1.2, 3, 0, TUNNEL_RIB);
+    glowBox(b, [x * (outer + 3), 2, spring + 1.6], 1.8, 1.8, 2.6, TUNNEL_LAMP);
+  }
+  // The wing walls along the approach, stepping down, their coping
+  for (const x of [-1, 1]) {
+    for (const [y, z] of [
+      [4.5, 30],
+      [13.5, 18],
+    ]) {
+      b.box(
+        [(x * (inner + wide)) / 2, y, -6],
+        wide - inner,
+        9,
+        z + 6,
+        0,
+        TUNNEL_STONE
+      );
+      b.box(
+        [(x * (inner + wide)) / 2, y, z],
+        wide - inner + 1,
+        9.4,
+        1.4,
+        0,
+        TUNNEL_STONE_LIGHT
+      );
+    }
+  }
+  // The apron (over the strip of ground left out in front of the mouth), its kerbs
+  b.box([0, 9, -4], inner * 2, 18, 4, 0, TUNNEL_ASPHALT);
+  for (const x of [-1, 1]) {
+    b.box([x * (inner - 3), 9, 0], 6, 18, 1, 0, TUNNEL_KERB);
   }
 }

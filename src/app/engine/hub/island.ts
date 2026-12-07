@@ -1,5 +1,6 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
 import { cutShare, shoreAt } from "./hub-shore";
+import type { IslandTunnel } from "./hub-tunnels";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -77,6 +78,8 @@ export interface IslandInfo {
   glow?: IslandGlow;
   /** The circuits' own ground (their maps) */
   decals?: IslandDecal[];
+  /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
+  tunnels?: IslandTunnel[];
   rivers: [number, number][][];
   propTypes: string[];
   minimap: string;
@@ -90,9 +93,9 @@ export interface IslandInfo {
 
 /**
  * The region files' layout (island.json's `format`), (region + 1)² points each, in rows:
- * - 2 (now): Int16 heights (heightUnit), Uint8 flags (16 water, 32 road, 64 bridge,
- *   128 lava; bits 0..3 free for future flags), Uint8 biome (an index in `biomes`,
- *   NO_BIOME: none), Int8 shore;
+ * - 2 (now): Int16 heights (heightUnit), Uint8 flags (1 tunnel, 2 portal, 16 water,
+ *   32 road, 64 bridge, 128 lava; bits 2..3 free for future flags), Uint8 biome (an
+ *   index in `biomes`, NO_BIOME: none), Int8 shore;
  * - 1 (before): Int16 heights, Uint8 flags with the biome in its low 4 bits, Int8 shore.
  * far.bin follows it (format 2: a biome byte per point after the flags).
  */
@@ -114,6 +117,13 @@ export const ATTR_BRIDGE = 0x40_00;
  */
 export const ATTR_DECK = ATTR_WATER | ATTR_BRIDGE;
 export const ATTR_LAVA = 0x80_00;
+/** A point over a tunnel's tube (hub-tunnels.ts: its floor under the ground) */
+export const ATTR_TUNNEL = 0x01_00;
+/**
+ * A point of a tunnel portal's strip: the facets whose three points have it are left
+ * out (the slope that would fill the portal's mouth; its model hides the gap)
+ */
+export const ATTR_PORTAL = 0x02_00;
 
 /**
  * The points' words from the files' bytes: `flags` (format 2) and `biomes`, or the old
@@ -126,13 +136,15 @@ export function pointWords(
   const out = new Uint16Array(flags.length);
   for (const [k, f] of flags.entries()) {
     let biome: number;
+    let bits = f;
     if (biomes) {
       biome = biomes[k];
     } else {
       biome = f & 0x0f;
       biome = biome === 0x0f ? NO_BIOME : biome;
+      bits = f & 0xf0;
     }
-    out[k] = ((f & 0xf0) << 8) | biome;
+    out[k] = (bits << 8) | biome;
   }
   return out;
 }
@@ -236,6 +248,15 @@ export function isDeck(attr: number): boolean {
 
 /** A wall of a walled prop: its centre (model x, y), half width, half depth */
 export type SolidBox = readonly [number, number, number, number];
+
+/**
+ * A tunnel portal's wing walls (model units): either side of its mouth (27 wide each
+ * way), from its headwall out along the approach (+y)
+ */
+export const TUNNEL_WINGS: readonly SolidBox[] = [
+  [-38.5, 8.5, 11.5, 10],
+  [38.5, 8.5, 11.5, 10],
+];
 
 /** A prop's solid: see SOLID_PROPS */
 export type SolidShape =
@@ -464,6 +485,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   tourprop: [3.4, 0.8],
   // (the crossroads' signposts: their post's own, SOLID_VARIANTS; none here, their
   // arrows (any other variant) stop nothing)
+  // (a tunnel's portal: its wing walls either side of the mouth; its tube's sections
+  // nothing: a kart in the tunnel is stopped by its walls, hub-tunnels.ts, one on the
+  // mountain above it drives over them)
+  tunnel: TUNNEL_WINGS,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
