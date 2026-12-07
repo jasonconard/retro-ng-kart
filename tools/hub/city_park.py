@@ -7,8 +7,9 @@ lots by the crossroads, its course marked along the city's existing streets.
 - The course: a loop along the streets (the lines between the city's lots, `lot` px
   apart: city_streets.py's carriageways) round LOOP_LOTS lots off the site's own lot,
   through the site's arch: north up the loop's east street, through the arch along its
-  axis (the arch stands on the crossroads, turned along the road to the harbour:
-  hub-markers.ts `roadAt`), west along its north street, south, east and back. Painted
+  axis (the arch stands on the road to the harbour by the crossroads, across it:
+  island1_map.py ON_THEIR_ROAD, hub-markers.ts `roadAt`), west along its north street,
+  south, east and back. Painted
   on the city's street decal (its texels in the loop's box only): the circuit's
   pink and white curbs along both edges of its carriageways (not across the crossings
   nor over the island's roads), a white turn arrow on the carriageway before each of
@@ -132,9 +133,10 @@ def _polyline_dist(pts, X, Y):
 
 
 def dress_city_park(fin, props, prop_types, cell, site, lot, buildings, roads, trails,
-                    scale_k, a_water, seed):
-    """Retro City's park, pond and course round its site (map px; its arch there, see
-    above). `lot`: the city's lots' spacing (px, their centres at half a lot);
+                    scale_k, a_water, seed, arch=None):
+    """Retro City's park, pond and course round its site (map px; its arch, `arch`,
+    on the road by it: default the site, see above). `lot`: the city's lots' spacing
+    (px, their centres at half a lot);
     `buildings`: the city's building types; `roads`: the island's roads, `trails`: px
     polylines; `scale_k`: the props
     drawn this much bigger; `a_water`: the water's attribute bit. Changes fin (the
@@ -145,6 +147,8 @@ def dress_city_park(fin, props, prop_types, cell, site, lot, buildings, roads, t
     rows, cols = fin["h"].shape
     site = np.asarray(site, float)
     home = (np.floor(site / lot) + 0.5) * lot
+    # (the course and its start line through the arch, the loop round the site's lot)
+    site = site if arch is None else np.asarray(arch, float)
     corners = [home + np.array(c, float) * lot for c in LOOP_LOTS]
     x0 = min(c[0] for c in corners)
     x1 = max(c[0] for c in corners)
