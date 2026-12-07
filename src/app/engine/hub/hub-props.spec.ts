@@ -1,6 +1,6 @@
 import { MeshBasicMaterial } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
-import { PropMaterials, propModel } from "./hub-props";
+import { PropMaterials, propModel, SIGNPOST_SITE } from "./hub-props";
 import { SOLID_PROPS, SOLID_VARIANTS } from "./island";
 
 describe("hub props: the windmill's sails", () => {
@@ -1480,5 +1480,108 @@ describe("hub props: Visite Urbaine's sightseeing quarter", () => {
       expect(variant("tourprop", bit).r, `${bit}`).toBeLessThanOrEqual(3.6);
       expect(variant("tourprop", bit).z, `${bit}`).toBeGreaterThan(7);
     }
+  });
+});
+
+describe("hub props: the crossroads' signposts", () => {
+  const geometry = propModel("signpost");
+  const part = geometry?.getAttribute("hubPart");
+  const position = geometry?.getAttribute("position");
+  const label = geometry?.getAttribute("hubLabel");
+
+  it("draws its post within its solid, its arrows stopping nothing", () => {
+    expect(SOLID_PROPS["signpost"]).toBeUndefined();
+    expect(SOLID_VARIANTS["signpost"]).toEqual({ 1: 1.2 });
+    let top = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      if (part?.getX(i) !== 1 || z < 1.2) {
+        continue;
+      }
+      // (its shaft and cap; the stones at its foot let the kart brush by)
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      expect(Math.hypot(x, y)).toBeLessThanOrEqual(1.25);
+      top = Math.max(top, z);
+    }
+    expect(top).toBeGreaterThan(26);
+  });
+
+  it("points its 4 arrows along +y, one above the other, over a kart", () => {
+    const arrows = new Map<
+      number,
+      { low: number; high: number; tip: number }
+    >();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      expect([1, 2, 4, 8, 16]).toContain(bit);
+      if (bit === 1) {
+        continue;
+      }
+      const arrow = arrows.get(bit) ?? { low: 99, high: 0, tip: 0 };
+      arrow.low = Math.min(arrow.low, position?.getZ(i) ?? 0);
+      arrow.high = Math.max(arrow.high, position?.getZ(i) ?? 0);
+      arrow.tip = Math.max(arrow.tip, position?.getY(i) ?? 0);
+      // (from the post's side, never behind it)
+      expect(position?.getY(i)).toBeGreaterThan(0.8);
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThan(0.35);
+      arrows.set(bit, arrow);
+    }
+    expect([...arrows.keys()].sort((a, b) => a - b)).toEqual([2, 4, 8, 16]);
+    let below = Infinity;
+    for (const bit of [2, 4, 8, 16]) {
+      const arrow = arrows.get(bit);
+      expect(arrow?.tip, `${bit}`).toBeGreaterThan(17);
+      // (each under the one before, apart)
+      expect(arrow?.high, `${bit}`).toBeLessThan(below);
+      below = arrow?.low ?? 0;
+    }
+    // (the lowest well above the ground: drawn 1.5 times bigger)
+    expect(below).toBeGreaterThan(7);
+  });
+
+  it("marks its arrows' faces for the site's name, readable from both sides", () => {
+    expect(label).toBeTruthy();
+    expect(SIGNPOST_SITE).toBe(32);
+    let named = 0;
+    for (let i = 0; i < (label?.count ?? 0); i++) {
+      const u = label?.getX(i) ?? -1;
+      const v = label?.getY(i) ?? -1;
+      if (u < 0) {
+        expect(v).toBe(-1);
+        continue;
+      }
+      named++;
+      // (on an arrow's faces only, within the atlas' row)
+      expect(part?.getX(i)).toBeGreaterThan(1);
+      expect(Math.abs(Math.abs(position?.getX(i) ?? 0) - 0.3)).toBeLessThan(
+        1e-4
+      );
+      expect(u).toBeLessThanOrEqual(1 + 1e-6);
+      expect(v).toBeGreaterThanOrEqual(-1e-6);
+      expect(v).toBeLessThanOrEqual(1 + 1e-6);
+      // (the tip at the row's end; the text from the post on the front (+x), from
+      // the tip on the back: left to right seen from either side)
+      const y = position?.getY(i) ?? 0;
+      if (y > 18.5) {
+        expect(u).toBeCloseTo(1, 5);
+      } else if (y < 1) {
+        const text = (15.4 - 0.9) / (18.6 - 0.9);
+        expect(u).toBeCloseTo((position?.getX(i) ?? 0) > 0 ? 0 : text, 5);
+      }
+    }
+    // (4 arrows, 2 faces each: a quad and a tip)
+    expect(named).toBe(4 * 2 * 9);
+  });
+
+  it("draws them in their own material (the names' atlas)", () => {
+    const materials = new PropMaterials();
+    const signpost = materials.mesh("signpost", 4);
+    const tour = materials.mesh("tourprop", 4);
+    expect(signpost?.material).toBeTruthy();
+    expect(signpost?.material).not.toBe(tour?.material);
+    expect(signpost?.material).not.toBe(materials.base);
+    expect(signpost?.geometry.getAttribute("hubHue")).toBeTruthy();
+    materials.dispose();
   });
 });

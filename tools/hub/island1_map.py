@@ -60,6 +60,7 @@ from swamp_glow import place_swamp_glow
 from mountain_roads import lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
+from signposts import place_signposts
 from soft_steps import soften_steps
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
 
@@ -890,7 +891,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Visite Urbaine's clock tower, fountain, bandstand, tour bus and squares'
               # paving; its café tables, strings of lights and information boards:
               # variants, urban_tour.py)
-              "tourplace", "tourprop"]
+              "tourplace", "tourprop",
+              # (the crossroads' signposts: their post, their arrows (variants, the
+              # site's name: hub-props.ts), signposts.py)
+              "signpost"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2117,6 +2121,13 @@ def export(data, out_dir):
     fin["glow_layers"].append(square_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
                                            GLOW_EXPOSURE, GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # The crossroads' signposts, their arrows toward the sites the roads lead to (after
+    # every site is dressed: every other site, road, trail and prop stays where it was;
+    # the plants under their posts removed)
+    props = place_signposts(
+        fin, names, props, PROP_TYPES, CELL, [resample_px(r) for r in data["roads"]],
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
+        FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

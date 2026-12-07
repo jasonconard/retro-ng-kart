@@ -43,7 +43,7 @@ import {
 } from "../../shared/services/settings.service";
 import { Island, IslandSite, nearestFree } from "./island";
 import { Chunks } from "./chunks";
-import { HubProps } from "./hub-props";
+import { disposeSignpostSites, HubProps, setSignpostSites } from "./hub-props";
 import { FarTerrain } from "./hub-far";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubSky } from "./hub-sky";
@@ -250,6 +250,8 @@ export class HubService {
       // (before the ground's materials: their shader paints the circuits' ground)
       setHubDecals(ISLAND, island.info.decals);
       setHubGlow(ISLAND, island.info.glow);
+      // (the sites' names on the signposts' arrows)
+      setSignpostSites(island.info.sites);
       [this.farTerrain, this.landmarks] = await Promise.all([
         FarTerrain.load(ISLAND, island.info),
         loadLandmarks(ISLAND),
@@ -454,6 +456,7 @@ export class HubService {
     this.island = null;
     disposeHubDecals();
     disposeHubGlow();
+    disposeSignpostSites();
   }
 
   resize() {

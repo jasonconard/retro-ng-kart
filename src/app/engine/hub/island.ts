@@ -455,6 +455,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // their variants' own, SOLID_VARIANTS, the biggest here)
   tourplace: [16, 4.6],
   tourprop: [3.4, 0.8],
+  // (the crossroads' signposts: their post's own, SOLID_VARIANTS; none here, their
+  // arrows (any other variant) stop nothing)
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -563,6 +565,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // lights' two posts)
   tourplace: { 1: [8, 8], 2: 10, 4: 9.5, 8: [16, 4.6], 16: 0 },
   tourprop: { 1: [3.4, 0.8], 2: 1.5, 4: 1.5, 8: [0.6, 0.6, 10] },
+  // (the crossroads' signposts' post; their arrows (every other variant: the site's
+  // index added to it) stop nothing)
+  signpost: { 1: 1.2 },
 };
 /**
  * The props drawn flat on the ground, the kart driving on them (a track's section, a

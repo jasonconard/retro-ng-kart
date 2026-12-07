@@ -24,7 +24,7 @@ import { Island, IslandSite } from "./island";
  * blue: an arena, gold: the village), seen beyond the hills and brighter at night.
  */
 
-const COLORS: Record<IslandSite["kind"], string> = {
+export const SITE_COLORS: Record<IslandSite["kind"], string> = {
   race: "#ff4f9a",
   arena: "#45c8ff",
   village: "#ffc94a",
@@ -119,7 +119,7 @@ export class HubMarkers {
     let material = this.beamMaterials.get(kind);
     if (!material) {
       const color = new Color();
-      color.setStyle(COLORS[kind], LinearSRGBColorSpace);
+      color.setStyle(SITE_COLORS[kind], LinearSRGBColorSpace);
       material = new MeshBasicMaterial({
         color,
         vertexColors: true,
@@ -185,7 +185,7 @@ export class HubMarkers {
     const archHalf = Math.max(ARCH_HALF, road.half + 18);
     const builder = new LowPolyBuilder(() => 0, site.x + site.y);
     builder.albedo = true;
-    const color = COLORS[site.kind];
+    const color = SITE_COLORS[site.kind];
     const stone = "#3b3550";
     for (const side of [-1, 1]) {
       const x = side * archHalf;
