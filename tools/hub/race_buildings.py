@@ -4,7 +4,8 @@ low-poly building of its own, its door facing the road, the race's arch (hub-mar
 standing over the road in front of it:
 
 - robot-factory (Usine de robots): a factory hall, sawtooth sheds, chimneys, a giant
-  robot arm on its roof (its circuit runs through halls of girders and pillars);
+  industrial robot arm on its roof (its circuit runs through halls of girders and
+  pillars);
 - toxic-lab (Labo Toxique): a concrete lab, glowing green tanks, danger signs, pipes
   (its circuit: dark green corridors under the lab's lamps, poison pools);
 - orbital-station (Station orbitale): the launch base the station is reached from, a
@@ -13,9 +14,10 @@ standing over the road in front of it:
 - gala (Soirée de Gala): a grand hotel, a portico of columns, a red carpet out to the
   road, searchlights sweeping the sky at night (its circuit: the palace's party).
 
-The races out of doors keep their arch only: illusions (a mountain road under the
-moon), lava-works (a valley of forges in the open), ninja-maze (pagodas among the
-cherry trees), the arenas (dojo-arena: another pass).
+The races out of doors have no building here: illusions (a mountain road under the
+moon) and ninja-maze (pagodas among the cherry trees) keep their arch only; lava-works
+has its valley of forges dressed round its arch (forge_valley.py); the arenas laid so
+far are stamped from their own maps (circuits.py).
 
 island1_map.py's place_props calls place_race_buildings right after the city's and the
 village's buildings: no random numbers (each building where its site and roads put

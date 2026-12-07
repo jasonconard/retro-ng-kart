@@ -442,7 +442,9 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
   ],
   boulder: [
     [1, 1, 1],
-    [4.8, 5.4, 6.3],
+    // (a soft bluish white: the salt flat's, Patinoire Glacier's snowy boulders and
+    // ice blocks; stronger, they turned a saturated cyan)
+    [2.05, 2.3, 2.75],
     [2.9, 0.95, 0.6],
     [0.7, 0.64, 0.86],
   ],
@@ -3886,12 +3888,12 @@ function glowReed(b: LowPolyBuilder) {
     [2.4, -0.4, 5.5, 1.4],
   ]) {
     const tip: Vec = [x + lean, y + lean * 0.4, h];
-    b.prism([x, y, -0.5], tip, 0.35, 0.18, 3, GLOWREED_STEM);
-    // (its glowing head a little under the tip)
+    b.prism([x, y, -0.5], tip, 0.26, 0.13, 3, GLOWREED_STEM);
+    // (its glowing head a little under the tip: a slim cattail, not a bulb)
     b.blob(
-      [x + lean * 0.86, y + lean * 0.34, h * 0.86],
-      0.45,
-      0.95,
+      [x + lean * 0.88, y + lean * 0.35, h * 0.88],
+      0.27,
+      0.6,
       GLOWREED_HEAD,
       0.1,
       true
@@ -4541,8 +4543,8 @@ function hazardFrame(
  * Half 48 x 30, ~66 high: a robot factory, its hall of ribbed steel walls under a
  * sawtooth roof (its glazed faces toward the front, lit at night), a great rolling door
  * in hazard stripes and a lit sign over it at the front (+y), two brick chimneys at the
- * back (red lights on top), a giant orange robot arm on its plinth on the roof, a
- * loading dock and pipes on its side
+ * back (red lights on top), a giant orange industrial robot (swivel base, jointed
+ * arm, gripper) on its plinth on the roof, a loading dock and pipes on its side
  */
 function factory(b: LowPolyBuilder) {
   const [hx, hy, wall] = [46, 28, 20];
@@ -4634,39 +4636,60 @@ function factory(b: LowPolyBuilder) {
     }
     b.blob([x, -18, zt + 0.8], 0.9, 0.9, LAMP_RED, 0.05, true);
   }
-  // The giant robot arm on its plinth over the roof
+  // The giant robot arm on its plinth over the roof: an industrial robot, squat
+  // and orange (a round swivel base, its shoulder, upper arm, elbow, forearm, wrist
+  // and gripper), reaching out to the front
   const [ax, ay] = [24, -4];
   b.box([ax, ay, wall], 14, 14, top - wall + 3, 0, FACTORY_WALL_DARK);
   const base = top + 3;
-  b.prism(
-    [ax, ay, base],
-    [ax, ay, base + 4],
-    6,
-    5,
-    10,
-    ROBOT_ORANGE,
-    ROBOT_JOINT
-  );
-  const shoulder: Vec = [ax, ay, base + 6];
-  const elbow: Vec = [ax + 6, ay - 8, base + 24];
-  const wrist: Vec = [ax - 8, ay + 6, base + 30];
-  b.blob(shoulder, 3.6, 3.6, ROBOT_JOINT, 0.05);
-  b.prism(shoulder, elbow, 2.8, 2.2, 6, ROBOT_ORANGE);
-  b.blob(elbow, 3, 3, ROBOT_JOINT, 0.05);
-  b.prism(elbow, wrist, 2.2, 1.7, 6, ROBOT_ORANGE);
-  b.blob(wrist, 2.2, 2.2, ROBOT_JOINT, 0.05);
-  // (its gripper: two fingers down, a glowing eye)
-  for (const side of [-1, 1]) {
+  drum(b, ax, ay, base, base + 1.6, 6.6, 6.2, 12, ROBOT_JOINT);
+  drum(b, ax, ay, base + 1.6, base + 2.2, 6.2, 6.2, 12, HAZARD_YELLOW);
+  drum(b, ax, ay, base + 2.2, base + 5, 5.6, 5, 12, ROBOT_ORANGE);
+  // (the shoulder's housing on the turret, its joint across)
+  b.box([ax, ay - 0.5, base + 5], 7.5, 7, 4.5, 0, ROBOT_ORANGE);
+  const shoulder: Vec = [ax, ay, base + 8.5];
+  const elbow: Vec = [ax, ay + 6, base + 21];
+  const wrist: Vec = [ax, ay + 16, base + 18];
+  const across = (c: Vec, half: number, r: number, color: string) =>
     b.prism(
-      [wrist[0] + side * 1.2, wrist[1], wrist[2] - 1],
-      [wrist[0] + side * 2.6, wrist[1] + 1, wrist[2] - 7],
-      0.7,
-      0.5,
-      4,
+      [c[0] - half, c[1], c[2]],
+      [c[0] + half, c[1], c[2]],
+      r,
+      r,
+      10,
+      color
+    );
+  across(shoulder, 4.6, 2.9, ROBOT_JOINT);
+  // (the upper arm, thick and boxy, a counterweight behind the shoulder)
+  b.prism(shoulder, elbow, 2.7, 2.2, 4, ROBOT_ORANGE);
+  b.box([ax, ay - 4.2, base + 6.5], 5, 3, 4, 0, ROBOT_JOINT);
+  across(elbow, 3.4, 2.3, ROBOT_JOINT);
+  // (the forearm from a stub behind the elbow out to the wrist)
+  b.prism(
+    [elbow[0], elbow[1] - 2.5, elbow[2] + 0.75],
+    wrist,
+    2,
+    1.4,
+    4,
+    ROBOT_ORANGE
+  );
+  across(wrist, 1.8, 1.4, ROBOT_JOINT);
+  // (the wrist's flange turned down, the gripper's palm and its two jaws)
+  b.prism(wrist, [wrist[0], wrist[1], wrist[2] - 3], 1.3, 1.3, 8, ROBOT_JOINT);
+  b.box([wrist[0], wrist[1], wrist[2] - 4], 5, 2, 1, 0, ROBOT_ORANGE);
+  for (const side of [-1, 1]) {
+    const x = wrist[0] + side * 2;
+    b.box([x, wrist[1], wrist[2] - 7.5], 0.8, 1.6, 3.5, 0, ROBOT_JOINT);
+    b.box(
+      [x - side * 0.7, wrist[1], wrist[2] - 7.5],
+      0.8,
+      1.6,
+      0.8,
+      0,
       ROBOT_JOINT
     );
   }
-  b.blob([wrist[0], wrist[1] + 2, wrist[2]], 0.9, 0.9, ROBOT_EYE, 0.05, true);
+  b.blob([wrist[0], wrist[1] + 1.6, wrist[2]], 0.7, 0.7, ROBOT_EYE, 0.05, true);
   // The loading dock and its pipes on the left side
   b.box([-hx - 0.5, 10, 0], 3, 18, 5, 0, CONCRETE);
   for (const z of [7, 9.5]) {
@@ -4990,7 +5013,8 @@ function launchBase(b: LowPolyBuilder) {
 /**
  * Half 50 x 26, ~58 high: the gala's palace, a grand hotel of cream stone, its lit
  * windows in three floors, a central pavilion under a gilded dome, two corner pavilions
- * under slate roofs; a portico of columns under a pediment at the front (+y), the red
+ * under slate roofs; a portico of columns under a pediment at the front (+y) (its
+ * cornice, raking cornices, a lit rose window, gilded acroteria), the red
  * carpet down its steps out to the road (beyond its solid), gilded posts along it, lit
  * lanterns by the door; its searchlights on the dome sweeping the sky at night
  * (SPINNING)
@@ -5110,33 +5134,89 @@ function galaPalace(b: LowPolyBuilder) {
       PALACE_TRIM
     );
   }
+  // (the columns on their bases, under their capitals)
   for (const x of [-10, -6, -2, 2, 6, 10]) {
-    b.prism([x, hy + 6, 1.5], [x, hy + 6, 17], 1.1, 1, 8, PALACE_TRIM);
+    b.box([x, hy + 6, 1.5], 2.6, 2.6, 0.7, 0, PALACE_WALL);
+    b.prism([x, hy + 6, 2.2], [x, hy + 6, 16.2], 1.05, 0.95, 8, PALACE_TRIM);
+    b.box([x, hy + 6, 16.2], 2.8, 2.8, 0.8, 0, PALACE_WALL);
   }
-  b.box([0, hy + 4, 17], 24, 6, 2.4, 0, PALACE_TRIM);
-  for (const y of [hy + 1, hy + 7]) {
-    b.tri([-12, y, 19.4], [12, y, 19.4], [0, y, 25], PALACE_WALL, true);
-  }
+  // (the entablature: architrave, a frieze with its gilded band, the cornice standing
+  // out, its dentils)
+  const front = hy + 7.2;
+  b.box([0, hy + 4, 17], 24.4, 6.4, 1.2, 0, PALACE_TRIM);
+  b.box([0, hy + 4, 18.2], 24, 6, 1.4, 0, PALACE_WALL);
   quad(
     b,
-    [-12, hy + 1, 19.4],
-    [-12, hy + 7, 19.4],
-    [0, hy + 7, 25],
-    [0, hy + 1, 25],
-    PALACE_ROOF,
-    false,
-    true
+    [-11.6, hy + 7.05, 18.7],
+    [11.6, hy + 7.05, 18.7],
+    [11.6, hy + 7.05, 19.1],
+    [-11.6, hy + 7.05, 19.1],
+    PALACE_GOLD
   );
-  quad(
-    b,
-    [12, hy + 1, 19.4],
-    [12, hy + 7, 19.4],
-    [0, hy + 7, 25],
-    [0, hy + 1, 25],
-    PALACE_ROOF,
-    false,
-    true
+  for (let x = -11; x <= 11; x += 2) {
+    b.box([x, hy + 7.1, 19.2], 0.8, 0.5, 0.4, 0, PALACE_TRIM);
+  }
+  b.box([0, hy + 4, 19.6], 26.4, 7.6, 0.9, 0, PALACE_TRIM);
+  // The pediment: its tympanum set back a little, its raking cornices, the roof's two
+  // slopes back to the wall, gilded acroteria on its corners and apex
+  const [pz, apex, half] = [20.5, 26, 13];
+  b.tri(
+    [half - 0.8, front - 0.3, pz],
+    [-half + 0.8, front - 0.3, pz],
+    [0, front - 0.3, apex - 0.5],
+    PALACE_WALL
   );
+  b.tri(
+    [-half, hy + 0.5, pz],
+    [half, hy + 0.5, pz],
+    [0, hy + 0.5, apex],
+    PALACE_WALL
+  );
+  for (const side of [-1, 1]) {
+    b.prism(
+      [side * half, front, pz - 0.2],
+      [0, front, apex + 0.2],
+      0.55,
+      0.55,
+      4,
+      PALACE_TRIM
+    );
+    quad(
+      b,
+      [side * half, hy + 0.5, pz],
+      [side * half, front + 0.3, pz],
+      [0, front + 0.3, apex + 0.3],
+      [0, hy + 0.5, apex + 0.3],
+      PALACE_ROOF,
+      false,
+      true
+    );
+    b.blob([side * (half - 0.4), front, pz + 0.9], 0.7, 0.9, PALACE_GOLD, 0.05);
+  }
+  b.blob([0, front, apex + 1.1], 0.8, 1.1, PALACE_GOLD, 0.05);
+  // (its rose window, lit at night, in a gilded ring with its spokes)
+  const [rz, rr] = [pz + 2.3, 1.7];
+  b.prism(
+    [0, front - 0.4, rz],
+    [0, front - 0.05, rz],
+    rr + 0.5,
+    rr + 0.5,
+    12,
+    PALACE_GOLD
+  );
+  for (let k = 0; k < 12; k++) {
+    const a0 = (k / 12) * Math.PI * 2;
+    const a1 = ((k + 1) / 12) * Math.PI * 2;
+    b.tri(
+      [0, front, rz],
+      [Math.cos(a0) * rr, front, rz + Math.sin(a0) * rr],
+      [Math.cos(a1) * rr, front, rz + Math.sin(a1) * rr],
+      k % 3 ? LIT_WARM : PALACE_GOLD,
+      true,
+      k % 3 !== 0
+    );
+  }
+  b.blob([0, front + 0.1, rz], 0.45, 0.45, PALACE_GOLD, 0.05);
   // The great door (lit), the lanterns beside it
   panel(b, hx, hy, "front", 0, 7, 0, 10, LIT_WARM, true, 0.3);
   for (const x of [-5.5, 5.5]) {
