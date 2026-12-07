@@ -45,10 +45,12 @@ DETAILS = {
                  ("bones", 1200, 0.15, (80, 110), (0,))],
     "redcanyon": [("pebbles", 190, 0.35, (70, 140), (5,)),
                   ("bones", 700, 0.15, (80, 110), (1,))],
+    # (dark basalt grit and pale shards)
+    "crystalwaste": [("pebbles", 170, 0.4, (60, 130), (2, 2, 4))],
 }
 #: The biomes added later (desert_biomes.py): drawn after the rivers' banks, so the
 #: other small things keep their places
-LATE_DETAILS = ("saltflat", "redcanyon")
+LATE_DETAILS = ("saltflat", "redcanyon", "crystalwaste")
 #: By the rivers and lakes (the sea's shore is the beach's), every land biome but
 #: these: (type, grid spacing px, keep probability, scales, hues)
 RIVER_DETAILS = [("pebbles", 56, 0.55, (60, 130), (3, 0))]

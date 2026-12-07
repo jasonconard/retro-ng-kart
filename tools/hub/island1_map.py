@@ -33,6 +33,7 @@ from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
 from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
+from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
@@ -135,6 +136,8 @@ BIOMES = {
     # (cut out of the desert after its sites: desert_biomes.py, no seed)
     "saltflat": (236, 234, 226),
     "redcanyon": (166, 102, 82),
+    # (cut out of the desert's east after the other sites: crystal_waste.py, no seed)
+    "crystalwaste": (84, 76, 96),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -726,13 +729,15 @@ BRIDGE_CLEARANCE = 10.0  # px above the water under the deck (spec: >= 8)
 GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
-          "mushroom": 0.88, "saltflat": 0.95, "redcanyon": 0.86}
+          "mushroom": 0.88, "saltflat": 0.95, "redcanyon": 0.86,
+          "crystalwaste": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
                 "volcano": "Volcan", "desert": "Désert", "swamp": "Marais",
                 "wasteland": "Friche", "mushroom": "Forêt de champignons",
-                "saltflat": "Désert de sel", "redcanyon": "Canyon rouge"}
+                "saltflat": "Désert de sel", "redcanyon": "Canyon rouge",
+                "crystalwaste": "Désert de cristaux"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -786,7 +791,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the village's and the hamlet's gardens, gardens.py)
               "hedge", "gardenprop",
               # (the mountain roads' walls and avalanche galleries, mountain_roads.py)
-              "parapet", "gallery"]
+              "parapet", "gallery",
+              # (the crystal waste's crystals and petrified trunks, crystal_waste.py)
+              "crystal", "petrified"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1492,7 +1499,7 @@ def place_glow_forest(fin, names, taken):
     jittered grids in its biome, their colors in patches (a smooth noise, a little
     random), and the light they cast: their colors splashed and blurred on a map (a
     pixel per cell over the biome's box). Returns the props (6 numbers: the 6th their
-    color), the glow map (RGB image) and its box (cells)."""
+    color), the light (linear RGB) and its box (cells)."""
     rng = np.random.default_rng(SEED + 1300)
     biome = fin["biome"] == names.index("mushroom")
     if not biome.any():
@@ -1539,9 +1546,32 @@ def place_glow_forest(fin, names, taken):
             total[..., c] += ndimage.gaussian_filter(light[k, ..., c], spread) * \
                 (2 * math.pi * spread * spread)
     glow = GLOW_MAX * (1 - np.exp(-total * GLOW_EXPOSURE))
-    img = np.clip(np.round((glow ** (1 / 2.2)) * 255), 0, 255).astype(np.uint8)
     print("glowing mushrooms: %d, glow map %d x %d" % (len(props), i1 - i0, j1 - j0))
-    return props, Image.fromarray(img), tuple(int(v) for v in (i0, j0, i1 - i0, j1 - j0))
+    return props, glow, tuple(int(v) for v in (i0, j0, i1 - i0, j1 - j0))
+
+
+def glow_atlas(layers):
+    """The island's one glow map: its lights (linear RGB, a pixel per cell, each over
+    its box in cells) stacked top to bottom, a black row between them. Returns the
+    image and, per light, its box (map px) and its place in the image (u, v, width,
+    height: shares of the image)"""
+    layers = [(light, box) for light, box in layers if light is not None]
+    if not layers:
+        return None, []
+    width = max(light.shape[1] for light, _ in layers)
+    height = sum(light.shape[0] for light, _ in layers) + len(layers) - 1
+    atlas = np.zeros((height, width, 3))
+    boxes = []
+    v = 0
+    for light, (i0, j0, w, h) in layers:
+        atlas[v:v + h, :w] = light
+        boxes.append({"x": i0 * CELL, "y": j0 * CELL, "width": w * CELL,
+                      "height": h * CELL,
+                      "uv": [0, round(v / height, 6), round(w / width, 6),
+                             round(h / height, 6)]})
+        v += h + 1
+    img = np.clip(np.round((atlas ** (1 / 2.2)) * 255), 0, 255).astype(np.uint8)
+    return Image.fromarray(img), boxes
 
 
 def place_props(data, fin):
@@ -1566,7 +1596,7 @@ def place_props(data, fin):
     desert_zones = carve_desert_biomes(fin, names, taken, sites, CELL, SEED + 2008)
     buildings += place_desert_biome_props(fin, desert_zones, taken, PROP_TYPES, CELL, sites,
                                           SITE_CLEAR, HUB_PROP_SCALE, SEED + 2008)
-    glow_props, fin["glow_map"], fin["glow_box"] = place_glow_forest(fin, names, taken)
+    glow_props, glow_light, glow_box = place_glow_forest(fin, names, taken)
     buildings += glow_props
     # (the lighthouses, fishing villages and wrecks: their own random numbers)
     harbour = next((np.array(cell((x, y))) * CELL for s, _, x, y in SITES
@@ -1576,6 +1606,17 @@ def place_props(data, fin):
     # (the mountain's hamlets, refuges and cable car: their own random numbers)
     buildings += place_mountain_sites(fin, names, taken, PROP_TYPES, CELL, sites,
                                       footprint_cells, HUB_PROP_SCALE, SEED + 2013)
+    # (the crystal waste cut out of the desert's east, after all the sites: they keep
+    # their places and their ground; its own random numbers)
+    crystal_zone, crystal_depth = carve_crystal_waste(fin, names, taken, sites, CELL,
+                                                      SEED + 2019)
+    crystal_props, crystal_light, crystal_box = place_crystal_waste_props(
+        fin, crystal_zone, crystal_depth, taken, PROP_TYPES, CELL, sites, SITE_CLEAR,
+        GLOW_TINTS, SEED + 2019)
+    buildings += crystal_props
+    # (one glow map for the island: the mushrooms' light, the crystals' below it)
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas([(glow_light, glow_box),
+                                                     (crystal_light, crystal_box)])
     # (the flattening never undoes the banks: shaped again around the buildings)
     fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
                                  fin["bridge"] | fin["lava"], fin["road"], taken)
@@ -1863,10 +1904,9 @@ def export(data, out_dir):
         "roads": [resample_px(r) for r in data["roads"]] + circuit_roads,
         # The circuits' own ground (their maps, turned)
         "decals": [decal_image(c, out_dir) for c in CIRCUITS] + farm_decals(fin, out_dir),
-        # The glowing mushrooms' light (a pixel per cell over its box)
-        **({"glow": {"image": "glow.png", "x": fin["glow_box"][0] * CELL,
-                     "y": fin["glow_box"][1] * CELL, "width": fin["glow_box"][2] * CELL,
-                     "height": fin["glow_box"][3] * CELL}}
+        # The glowing mushrooms' and crystals' light (a pixel per cell over each box,
+        # stacked in one image: glow_atlas)
+        **({"glow": {"image": "glow.png", "boxes": fin["glow_boxes"]}}
            if fin["glow_map"] is not None else {}),
         # (each road's half width, map px: the circuits' are wider)
         "roadHalves": [26] * len(data["roads"]) + circuit_halves,

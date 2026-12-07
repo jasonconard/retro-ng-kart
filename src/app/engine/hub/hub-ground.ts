@@ -25,7 +25,8 @@ import {
  * tiling seen), per biome: dry and lush patches, a grain, specks (dirt, litter, petals,
  * cinders), ripples and dunes on the sands, and rock on the steep facets (strata);
  * the salt flat's crust cracked in polygons and its mirror puddles, the red canyon's
- * color bands by height.
+ * color bands by height, the crystal waste's dark rock cracked in polygons (black
+ * cracks: the salt's, darker).
  * The texture is mipmapped: the fine scales fade by themselves far away (no shimmer).
  *
  * A patch for `litByHub` (its `// HUB_ALBEDO` hook, kept for the others): modulates the
@@ -80,6 +81,8 @@ interface GroundLook {
   cracks: number;
   bands: number;
   puddles: number;
+  /** The cracks darker (0..1: the crystal waste's dark rock, black cracks) */
+  deep: number;
 }
 
 /**
@@ -103,6 +106,7 @@ const NEUTRAL: GroundLook = {
   cracks: 0,
   bands: 0,
   puddles: 0,
+  deep: 0,
 };
 
 /** The looks by biome id (the island's biomes; others: neutral) */
@@ -257,6 +261,20 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     strata: 0.08,
     bands: 1,
   },
+  // The crystal waste: dark violet grey rock cracked in polygons (black cracks), pale
+  // shards and crystal grit glinting
+  crystalwaste: {
+    dry: [1.06, 1.02, 1.1],
+    lush: [0.82, 0.8, 0.88],
+    patches: 0.7,
+    grain: 0.1,
+    specks: 0.07,
+    speck: [0.8, 0.76, 0.92],
+    rock: [0.28, 0.26, 0.32],
+    strata: 0.07,
+    cracks: 1,
+    deep: 0.7,
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],
@@ -280,7 +298,7 @@ const GROUND = {
   uGroundSpeck: { value: slots(() => new Color(0.5, 0.5, 0.5)) },
   /** Rock (rgb), strata (a) */
   uGroundRock: { value: slots(() => new Vector4(0.5, 0.5, 0.5, 0)) },
-  /** Cracks, bands, puddles */
+  /** Cracks, bands, puddles, the cracks' darkness */
   uGroundQ: { value: slots(() => new Vector4(0, 0, 0, 0)) },
   /** The biomes' own colors (linear): a join's other side */
   uGroundBase: { value: slots(() => new Color(1, 1, 1)) },
@@ -319,7 +337,12 @@ export function setHubGroundBiomes(biomes: IslandBiome[]) {
     );
     GROUND.uGroundSpeck.value[slot].setRGB(...look.speck);
     GROUND.uGroundRock.value[slot].set(...look.rock, look.strata);
-    GROUND.uGroundQ.value[slot].set(look.cracks, look.bands, look.puddles, 0);
+    GROUND.uGroundQ.value[slot].set(
+      look.cracks,
+      look.bands,
+      look.puddles,
+      look.deep
+    );
   });
 }
 
@@ -492,7 +515,7 @@ function albedo(mode: HubGroundMode): string {
       float gTone = fract(sin(dot(gId, vec2(12.99, 78.23))) * 43758.55) - 0.5;
       float gPud = smoothstep(0.78, 0.8, gL.b * 0.72 + gM.a * 0.28) * gQ.z;
       gCol *= 1.0 + (gTone * 0.06 * gNearK + gRim * 0.05) * (1.0 - gPud);
-      gCol = mix(gCol, gCol * vec3(0.84, 0.86, 0.9), gCrack * (1.0 - gPud));
+      gCol = mix(gCol, gCol * (vec3(0.84, 0.86, 0.9) - gQ.w * 0.5), gCrack * (1.0 - gPud));
       float gWet = smoothstep(0.74, 0.78, gL.b * 0.72 + gM.a * 0.28) * gQ.z - gPud;
       gCol *= 1.0 - 0.12 * gWet;
       gCol = mix(gCol, vec3(0.45, 0.62, 0.86) * (1.0 + (gF.r - 0.5) * 0.25), gPud * 0.9);

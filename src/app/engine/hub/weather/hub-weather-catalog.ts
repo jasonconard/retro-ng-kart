@@ -1072,6 +1072,15 @@ export const BIOME_WEATHERS: Record<
     ["cloudy", "U"],
     ["storm", "R"],
   ],
+  // (the crystal waste: starry nights, glittering dust, rare auroras)
+  crystalwaste: [
+    ["starry-night", "C"],
+    ["stardust", "C"],
+    ["sunny", "U"],
+    ["neutral", "U"],
+    ["crystal-mist", "R"],
+    ["aurora", "R"],
+  ],
   swamp: [
     ["fog", "C"],
     ["drizzle", "C"],

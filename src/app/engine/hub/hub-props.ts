@@ -195,7 +195,14 @@ const GLOW_TINTS = [
   "#ffe14a",
 ].map((hex) => new Color(hex));
 /** The props whose glowing parts take their instance's tint */
-const TINTED = new Set(["glowgiant", "glowtall", "glowshroom", "glowcluster"]);
+const TINTED = new Set([
+  "glowgiant",
+  "glowtall",
+  "glowshroom",
+  "glowcluster",
+  // (the crystal waste's clusters: amethyst, cyan, pink)
+  "crystal",
+]);
 
 /** The falls' water and foam */
 const FALL_WATER = "#8cc8e8";
@@ -284,6 +291,23 @@ const CANYON_STRATA = ["#b8603a", "#c46c3e", "#d68c54", "#a8532f", "#c97a4a"];
 const CANYON_DARK = "#8c4128";
 const CAPROCK = "#8a6a55";
 const CAPROCK_LIGHT = "#a68670";
+/** The crystal waste (crystal_waste.py): its dark rock, the crystals' facets (white
+ * and greys, glowing: tinted per instance), the petrified wood (tinted per instance) */
+const CRYSTAL_ROCK = "#4a4452";
+const CRYSTAL_ROCK_DARK = "#38333f";
+const CRYSTAL_FACETS = [
+  "#ffffff",
+  "#b4b4b4",
+  "#dedede",
+  "#929292",
+  "#c8c8c8",
+  "#a2a2a2",
+];
+const CRYSTAL_TIP = "#f2f2f2";
+const PETRIFIED_BARK = "#8c7d70";
+const PETRIFIED_BARK_DARK = "#6e6258";
+const PETRIFIED_CUT = "#d6c4b4";
+const PETRIFIED_RING = "#a8907e";
 // The inhabited mountain (mountain_sites.py)
 const CHALET_WOOD = "#9a6234";
 const CHALET_WOOD_DARK = "#6e4224";
@@ -373,18 +397,27 @@ const DETAIL_TINTS: Record<string, PropTints> = {
  * DETAIL_TINTS but drawn as far as the other props (desert_biomes.py): the rocks
  * as they are, white with salt (the salt flat), red sandstone (the red canyon); the
  * fairy chimneys' shades; the tall jagged rocks as built (the volcano's dark peaks) or
- * red-brown sandstone (Cratère's, circuits.py)
+ * red-brown sandstone (Cratère's, circuits.py); the crystal waste's dark violet grey
+ * rocks and its petrified wood, rust, ochre or amethyst (crystal_waste.py: its 6th
+ * number + 3 for a standing stump, its PARTS bit)
  */
 const PROP_TINTS: typeof DETAIL_TINTS = {
   rock: [
     [1, 1, 1],
     [3.6, 3.95, 4.5],
     [2.1, 0.65, 0.42],
+    [0.72, 0.66, 0.88],
   ],
   boulder: [
     [1, 1, 1],
     [4.8, 5.4, 6.3],
     [2.9, 0.95, 0.6],
+    [0.7, 0.64, 0.86],
+  ],
+  petrified: [
+    [1.45, 0.82, 0.6],
+    [1.4, 1.12, 0.62],
+    [1.08, 0.8, 1.42],
   ],
   hoodoo: [
     [1, 1, 1],
@@ -1425,6 +1458,20 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   parapet: (b) => b.box([0, 0, -7], 3, 20, 7, 0, WALL_STONE_DARK),
   /** An avalanche gallery's segment (24 long, 44 across): see gallery() */
   gallery: (b) => gallery(b),
+  // ---- The crystal waste (crystal_waste.py) ----
+  /** Radius ~8, ~30 high: a cluster of giant crystals on its dark rock (glowing) */
+  crystal: (b) => crystalCluster(b),
+  /** 26 long along x: a fallen petrified trunk or a broken stump and its fallen
+   * pieces (PARTS, its variants), mineral chips at its foot */
+  petrified: (b) => {
+    for (const [x, y, r] of [
+      [-4, 4.6, 0.9],
+      [3, -4.2, 0.7],
+      [9, 3.6, 0.6],
+    ]) {
+      b.blob([x, y, 0], r, r * 0.6, PETRIFIED_CUT, 0.3);
+    }
+  },
 };
 
 /**
@@ -2108,6 +2155,173 @@ function hoodoo(b: LowPolyBuilder) {
     CAPROCK_LIGHT
   );
   b.blob([1.8, 0.4, 32.8], 3.4, 1.4, CAPROCK_LIGHT, 0.2);
+}
+
+/**
+ * A crystal cluster: a dark rock foot, a tall central crystal and smaller ones leaning
+ * out around it (hexagonal shafts, pointed tips, each facet a grey of its own: the
+ * instance's tint over them, glowing), a few shards at their foot
+ */
+function crystalCluster(b: LowPolyBuilder) {
+  b.blob([0, 0, 0], 7.5, 3.2, CRYSTAL_ROCK, 0.3);
+  b.blob([3.5, -2.5, 0], 4, 2.2, CRYSTAL_ROCK_DARK, 0.3);
+  for (const [x, y, dx, dy, length, radius] of [
+    // (foot, lean per unit up, length, radius)
+    [0, 0, 0.06, 0.04, 30, 3.4],
+    [2.6, 1.6, 0.55, 0.35, 19, 2.4],
+    [-2.8, 1.2, -0.6, 0.25, 16, 2.2],
+    [-1, -2.8, -0.2, -0.65, 14, 2],
+    [3, -2, 0.6, -0.45, 11, 1.7],
+    [-3.6, -1.6, -0.8, -0.35, 8, 1.4],
+    [1, 3.4, 0.15, 0.85, 9, 1.4],
+    [5.4, 0.8, 1, 0.15, 5, 1],
+    [-5.2, 2.8, -0.9, 0.5, 5, 0.9],
+  ]) {
+    crystalShaft(b, [x, y, -1.5], [dx, dy], length, radius);
+  }
+}
+
+/** A crystal: a hexagonal shaft from `foot` leaning by `lean`, its pointed tip */
+function crystalShaft(
+  b: LowPolyBuilder,
+  foot: Vec,
+  lean: [number, number],
+  length: number,
+  radius: number
+) {
+  const n = Math.hypot(lean[0], lean[1], 1);
+  const axis: Vec = [lean[0] / n, lean[1] / n, 1 / n];
+  const top: Vec = [
+    foot[0] + axis[0] * length * 0.78,
+    foot[1] + axis[1] * length * 0.78,
+    foot[2] + axis[2] * length * 0.78,
+  ];
+  const tip: Vec = [
+    foot[0] + axis[0] * length,
+    foot[1] + axis[1] * length,
+    foot[2] + axis[2] * length,
+  ];
+  // (two directions across the axis)
+  const u = new Vector3(axis[0], axis[1], axis[2])
+    .cross(new Vector3(0, 1, 0))
+    .normalize();
+  if (u.lengthSq() < 0.01) {
+    u.set(1, 0, 0);
+  }
+  const w = new Vector3(axis[0], axis[1], axis[2]).cross(u).normalize();
+  const ring = (c: Vec, r: number): Vec[] =>
+    Array.from({ length: 6 }, (_, i) => {
+      const a = (i / 6) * Math.PI * 2 + length;
+      return [
+        c[0] + (u.x * Math.cos(a) + w.x * Math.sin(a)) * r,
+        c[1] + (u.y * Math.cos(a) + w.y * Math.sin(a)) * r,
+        c[2] + (u.z * Math.cos(a) + w.z * Math.sin(a)) * r,
+      ];
+    });
+  const bottom = ring(foot, radius * 0.92);
+  const upper = ring(top, radius);
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    const color =
+      CRYSTAL_FACETS[(i + Math.round(length)) % CRYSTAL_FACETS.length];
+    quad(b, bottom[i], bottom[j], upper[j], upper[i], color, true);
+    b.tri(
+      upper[i],
+      upper[j],
+      tip,
+      i % 2 ? CRYSTAL_TIP : CRYSTAL_FACETS[(i + 2) % CRYSTAL_FACETS.length],
+      false,
+      true
+    );
+  }
+}
+
+/**
+ * A petrified trunk's variants (bit 1 of its 6th number over 3: tints by its rest):
+ * off, a fallen trunk along x broken in three pieces, its root plate at -x, its cut
+ * ends pale with their rings; on, a broken stump standing at -x, jagged splinters on
+ * top, its trunk fallen beside it in two pieces along +x
+ */
+function petrifiedParts(b: LowPolyBuilder, part: PropPart) {
+  part(3, 0, 0, () => {
+    b.blob([-12.5, 0, 2.4], 3.2, 4.6, PETRIFIED_BARK_DARK, 0.35);
+    for (const a of [0.4, 1.9, 3.5, 4.9]) {
+      b.prism(
+        [-12, Math.cos(a) * 1.5, 2 + Math.sin(a) * 1.5],
+        [-14.5, Math.cos(a) * 5, Math.sin(a) * 3 - 0.6],
+        1.1,
+        0.4,
+        4,
+        PETRIFIED_BARK_DARK
+      );
+    }
+    petrifiedLog(b, [-12, 0, 2.2], [-4.4, 0.3, 2.1], 3.4);
+    petrifiedLog(b, [-3.4, 0.5, 1.9], [4.8, -0.4, 1.9], 3.1);
+    petrifiedLog(b, [6, -0.9, 1.6], [13, 0.4, 1.7], 2.7);
+  });
+  part(3, 1, 0, () => {
+    b.prism(
+      [-8.5, 0, -2],
+      [-8.7, 0.2, 13],
+      4.4,
+      3.7,
+      7,
+      PETRIFIED_BARK,
+      PETRIFIED_CUT
+    );
+    b.prism([-8.7, 0.2, 12.9], [-8.7, 0.2, 13.15], 2, 2, 7, PETRIFIED_RING);
+    for (const [x, y, h, r] of [
+      [-10.6, 1, 17, 1.4],
+      [-7.2, -1.8, 15.5, 1.1],
+      [-6.8, 1.9, 14.6, 0.9],
+    ]) {
+      b.prism(
+        [x, y, 12],
+        [x * 0.98, y * 0.9, h],
+        r,
+        0.15,
+        4,
+        PETRIFIED_BARK_DARK
+      );
+    }
+    for (const a of [0.3, 1.6, 2.9, 4.2, 5.4]) {
+      b.prism(
+        [-8.5 + Math.cos(a) * 2.5, Math.sin(a) * 2.5, 2],
+        [-8.5 + Math.cos(a) * 6.5, Math.sin(a) * 6.5, -0.8],
+        1.3,
+        0.5,
+        4,
+        PETRIFIED_BARK_DARK
+      );
+    }
+    petrifiedLog(b, [-3, -1.6, 1.8], [4.6, 0.6, 1.8], 3.2);
+    petrifiedLog(b, [6.2, 1.2, 1.5], [13, -1.2, 1.5], 2.7);
+  });
+}
+
+/** A petrified trunk's piece lying from a to b (half buried), both ends cut, ringed */
+function petrifiedLog(b: LowPolyBuilder, a: Vec, c: Vec, radius: number) {
+  const mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2];
+  for (const end of [a, c]) {
+    b.prism(mid, end, radius, radius * 0.94, 7, PETRIFIED_BARK, PETRIFIED_CUT);
+    // (the rings: a darker disc just proud of the cut)
+    const d = [end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]];
+    const l = Math.hypot(d[0], d[1], d[2]);
+    const out: Vec = [
+      end[0] + (d[0] / l) * 0.15,
+      end[1] + (d[1] / l) * 0.15,
+      end[2] + (d[2] / l) * 0.15,
+    ];
+    b.prism(end, out, radius * 0.5, radius * 0.5, 7, PETRIFIED_RING);
+  }
+  b.box(
+    [mid[0], mid[1], mid[2] + radius * 0.82],
+    Math.hypot(c[0] - a[0], c[1] - a[1]) * 0.6,
+    radius * 0.5,
+    0.25,
+    Math.atan2(c[1] - a[1], c[0] - a[0]),
+    PETRIFIED_BARK_DARK
+  );
 }
 
 /**
@@ -3469,6 +3683,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   cablestation: cableStationParts,
   gardenprop: gardenPropParts,
   parapet: parapetParts,
+  petrified: petrifiedParts,
 };
 
 /**
