@@ -35,6 +35,11 @@ import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { ROWS, SettingRow } from "../../settings/settings-rows";
 import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
 import { PadHelpComponent } from "../../../shared/pad-key/pad-help.component";
+import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
+import {
+  CarnetFreshComponent,
+  CarnetTallyComponent,
+} from "../hub-carnet/carnet-fresh.component";
 
 export type PauseView = "main" | "driver" | "cc" | "settings" | "quit";
 export type PauseTab = "driver" | "livery" | "gadget" | "tyres";
@@ -131,6 +136,8 @@ function fullscreenAvailable(): boolean {
     DriverCellComponent,
     KeyCapComponent,
     PadHelpComponent,
+    CarnetFreshComponent,
+    CarnetTallyComponent,
   ],
 })
 export class HubPauseMenuComponent implements OnDestroy {
@@ -144,8 +151,13 @@ export class HubPauseMenuComponent implements OnDestroy {
 
   /** Where the kart waits ("Île n°1 · Prairie · 09:00") */
   readonly place = input("");
+  /** The line to focus at first (back from the notebook) */
+  readonly from = input<"carnet" | null>(null);
   readonly resumed = output<void>();
   readonly quit = output<void>();
+  /** The island's notebook opened (shown by the hub's page) */
+  readonly carnet = output<void>();
+  readonly book = inject(CarnetService);
 
   readonly items = PAUSE_ITEMS;
   readonly tabs = PAUSE_TABS;
@@ -157,7 +169,8 @@ export class HubPauseMenuComponent implements OnDestroy {
 
   readonly view = signal<PauseView>("main");
   /** The screen left by Escape (its line focused again) */
-  private cameFrom: PauseView | null = null;
+  private cameFrom: PauseView | "carnet" | null = null;
+  private shown = false;
   readonly tab = signal<PauseTab>("driver");
   readonly settings = this.settingsService.settings;
   readonly prepared = this.state.preparedDriver;
@@ -167,7 +180,7 @@ export class HubPauseMenuComponent implements OnDestroy {
     return this.items.find((item) => item.id === view)?.label ?? "Pause";
   });
   readonly viewIndex = computed(
-    () => this.items.findIndex((item) => item.id === this.view()) + 2
+    () => this.items.findIndex((item) => item.id === this.view()) + 3
   );
 
   /** The value shown on a main line */
@@ -312,8 +325,10 @@ export class HubPauseMenuComponent implements OnDestroy {
 
   /** The screen just shown: the focus on its chosen line (or the one it came from) */
   private focusOn(view: PauseView) {
-    const from = this.cameFrom;
+    // (the first screen, back from the notebook: its line)
+    const from = this.cameFrom ?? (this.shown ? null : this.from());
     this.cameFrom = null;
+    this.shown = true;
     const target =
       (view === "main" && from
         ? this.element<HTMLElement>(`[data-item="${from}"]`)

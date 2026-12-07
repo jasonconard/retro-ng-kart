@@ -34,6 +34,10 @@ import { SpeedometerComponent } from "../../shared/speedometer/speedometer.compo
 
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
+import { HubCarnetComponent } from "./hub-carnet/hub-carnet.component";
+import { CarnetToastComponent } from "./hub-carnet/carnet-toast.component";
+import { CarnetMapTarget } from "./hub-carnet/carnet-page.component";
+import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -61,6 +65,8 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     HubPauseMenuComponent,
     SpeedometerComponent,
     PadButtonComponent,
+    HubCarnetComponent,
+    CarnetToastComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -77,6 +83,8 @@ export class HubPageComponent implements OnDestroy {
   private hubState = inject(HubStateService);
   private readonly settings = inject(SettingsService).settings;
   private sfx = inject(MenuSfxService);
+  /** The island's notebook: its toasts, its badge on the pause button */
+  readonly carnet = inject(CarnetService);
 
   private readonly screen =
     viewChild.required<ElementRef<HTMLElement>>("screen");
@@ -113,6 +121,13 @@ export class HubPageComponent implements OnDestroy {
   /** The pause menu open: the game frozen under it */
   readonly pauseOpen = signal(false);
   private readonly pauseMenu = viewChild(HubPauseMenuComponent);
+  /** The notebook open (from the pause; the game still paused) */
+  readonly carnetOpen = signal(false);
+  private readonly carnetView = viewChild(HubCarnetComponent);
+  /** A place of the notebook shown on the map (the pause still on) */
+  readonly mapFocus = signal<CarnetMapTarget | null>(null);
+  /** The pause menu's line focused when it shows again (back from the notebook) */
+  readonly pauseFrom = signal<"carnet" | null>(null);
   /** What the pause may change, as it was when it opened */
   private beforePause: { driver: Driver; profile: HubProfileChoice } | null =
     null;
@@ -133,7 +148,16 @@ export class HubPageComponent implements OnDestroy {
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
     if (this.pauseOpen()) {
-      this.pauseMenu()?.onKey(event);
+      if (this.mapOpen()) {
+        if (event.key === "Escape" || event.code === "KeyM") {
+          event.preventDefault();
+          this.closeCarnetMap();
+        }
+      } else if (this.carnetOpen()) {
+        this.carnetView()?.onKey(event);
+      } else {
+        this.pauseMenu()?.onKey(event);
+      }
       return;
     }
     if (event.key === "Escape") {
@@ -274,6 +298,43 @@ export class HubPageComponent implements OnDestroy {
     });
   }
 
+  // ---- The notebook (from the pause) ----
+
+  openCarnet() {
+    this.carnetOpen.set(true);
+  }
+
+  /** Back from the notebook: the pause menu, its line focused */
+  closeCarnet() {
+    this.carnetOpen.set(false);
+    this.pauseFrom.set("carnet");
+  }
+
+  /** « Voir sur la carte »: the notebook closed, the map shows the place */
+  showOnMap(target: CarnetMapTarget) {
+    this.carnetOpen.set(false);
+    this.mapFocus.set(target);
+    this.mapOpen.set(true);
+  }
+
+  /** The map closed over the pause: back to the notebook's page */
+  closeCarnetMap() {
+    this.mapOpen.set(false);
+    this.mapFocus.set(null);
+    this.carnetOpen.set(true);
+  }
+
+  /** The map closed: the kart taken somewhere (the pause over), or nothing */
+  mapClosed(travelled: boolean) {
+    if (!this.pauseOpen()) {
+      this.toggleMap(false);
+    } else if (travelled) {
+      this.resume();
+    } else {
+      this.closeCarnetMap();
+    }
+  }
+
   /** Escape: the map closed, else the pause menu */
   back() {
     if (this.mapOpen()) {
@@ -314,6 +375,10 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     this.pauseOpen.set(false);
+    this.carnetOpen.set(false);
+    this.mapOpen.set(false);
+    this.mapFocus.set(null);
+    this.pauseFrom.set(null);
     const before = this.beforePause;
     this.beforePause = null;
     const prepared = this.state.preparedDriver();
@@ -335,6 +400,7 @@ export class HubPageComponent implements OnDestroy {
   /** Back to the title screen (confirmed in the pause menu) */
   quitToTitle() {
     this.pauseOpen.set(false);
+    this.carnetOpen.set(false);
     this.router.navigate(["/"]);
   }
 

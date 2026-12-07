@@ -38,6 +38,31 @@
                 <i aria-hidden="true"></i>Le kart repart là où il s'est arrêté.
               </span>
             </button>
+            <button
+              class="item carnet"
+              type="button"
+              data-nav
+              data-item="carnet"
+              data-sfx="confirm"
+              aria-haspopup="dialog"
+              (click)="carnet.emit()"
+            >
+              <span class="line">
+                <app-icon
+                  class="item-icon"
+                  name="book-open"
+                  style="color: #ffc83d"
+                />
+                <span class="item-label">Carnet de l'île</span>
+                @if (book.freshCount(); as fresh) {
+                  <app-carnet-fresh [count]="fresh" />
+                }
+                <span class="spacer"></span>
+                <app-carnet-tally class="item-value" />
+                <span class="item-index">02</span>
+                <app-icon class="chevron" name="chevron-right" />
+              </span>
+            </button>
             @for (item of items; track item.id; let i = $index) {
               <button
                 class="item"
@@ -56,7 +81,7 @@
                   @if (values()[item.id]; as value) {
                     <span class="item-value">{{ value }}</span>
                   }
-                  <span class="item-index">0{{ i + 2 }}</span>
+                  <span class="item-index">0{{ i + 3 }}</span>
                   <app-icon class="chevron" name="chevron-right" />
                 </span>
               </button>

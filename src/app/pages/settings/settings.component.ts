@@ -21,6 +21,7 @@ import { AudioService } from "../../engine/services/audio.service";
 import { SoundKey } from "../../engine/models/sound";
 import { ProgressService } from "../../menu/progress.service";
 import { CupProgressService } from "../../menu/cup-progress.service";
+import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import {
   COMBAT_GADGETS,
   CUPS,
@@ -70,6 +71,7 @@ export class SettingsComponent implements OnDestroy {
   private audio = inject(AudioService);
   private progress = inject(ProgressService);
   private cups = inject(CupProgressService);
+  private carnet = inject(CarnetService);
   private menuMusic = inject(MenuMusicService);
 
   /** The version running, and what changed in it */
@@ -263,6 +265,7 @@ export class SettingsComponent implements OnDestroy {
       at: new Date().toISOString(),
       progress: this.progress.snapshot(),
       cups: this.cups.snapshot(),
+      carnet: this.carnet.snapshot(),
       settings: this.settings(),
     };
     const blob = new Blob([JSON.stringify(save, null, 2)], {
@@ -291,6 +294,9 @@ export class SettingsComponent implements OnDestroy {
       }
       this.progress.import(save.progress);
       this.cups.import(save.cups);
+      if (save.carnet) {
+        this.carnet.import(save.carnet);
+      }
       if (save.settings) {
         this.settingsService.import(save.settings);
       }
@@ -308,6 +314,9 @@ export class SettingsComponent implements OnDestroy {
     if (target === "cups" || target === "all") {
       this.cups.reset();
     }
+    if (target === "all") {
+      this.carnet.reset();
+    }
     this.confirming.set(null);
     this.notice.set("Progression réinitialisée.");
   }
@@ -315,7 +324,7 @@ export class SettingsComponent implements OnDestroy {
   readonly resetLabels: Record<ResetTarget, string> = {
     challenges: "les étoiles et les temps des défis",
     cups: "les résultats des coupes",
-    all: "toute la progression (défis et coupes)",
+    all: "toute la progression (défis, coupes et carnet de l'île)",
   };
 
   // ---- Navigation ----
