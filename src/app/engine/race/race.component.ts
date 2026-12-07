@@ -23,6 +23,7 @@ import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
+import { ReplayAnimationDirective } from "../../shared/directives/replay-animation.directive";
 import {
   BUTTON_SCALE,
   SettingsService,
@@ -37,7 +38,13 @@ import {
   selector: "kart-race",
   templateUrl: "./race.component.html",
   styleUrls: ["./race.component.scss"],
-  imports: [StickComponent, NgClass, TimePipe, LapTimePipe],
+  imports: [
+    StickComponent,
+    NgClass,
+    TimePipe,
+    LapTimePipe,
+    ReplayAnimationDirective,
+  ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
   private driverService = inject(DriverService);
