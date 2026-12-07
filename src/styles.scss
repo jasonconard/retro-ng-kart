@@ -12,6 +12,13 @@
   --color-accent: #e8d744;
   --color-primary: #cb2468;
   --color-panel: rgba(0, 0, 0, 0.5);
+  // The safe areas (iOS: the status bar, the notch, the home bar; 0 elsewhere). The
+  // game is drawn under them (viewport-fit=cover, black-translucent status bar):
+  // every element pinned to an edge keeps out of them with these.
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 html {

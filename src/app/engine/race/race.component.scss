@@ -41,12 +41,13 @@
     .hud-top {
       position: absolute;
       z-index: 2;
-      top: 20px;
+      // (the status bar, the notch: the safe areas, whatever the controls)
+      top: calc(var(--safe-top) + 20px);
       left: 0;
       display: flex;
       justify-content: space-between;
       width: 100%;
-      padding: 0 70px 0 20px;
+      padding: 0 calc(var(--safe-right) + 70px) 0 max(20px, var(--safe-left));
       color: white;
       font-size: 36px;
       text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
@@ -56,8 +57,8 @@
     .hud-position {
       position: absolute;
       z-index: 2;
-      right: 20px;
-      bottom: 20px;
+      right: max(20px, var(--safe-right));
+      bottom: max(20px, var(--safe-bottom));
 
       color: var(--color-accent);
       font-size: 72px;
@@ -78,8 +79,8 @@
     .hud-standings {
       position: absolute;
       z-index: 2;
-      top: 70px;
-      left: 20px;
+      top: calc(var(--safe-top) + 70px);
+      left: max(20px, var(--safe-left));
       margin: 0;
       padding: 0;
       list-style: none;
@@ -96,7 +97,7 @@
 
     // The speedometer: bottom right (the position moves left of it)
     &.speedometer:not(.touch) .hud-position {
-      right: 176px;
+      right: calc(max(16px, var(--safe-right)) + 160px);
     }
 
     .hud-speedometer {
@@ -104,8 +105,8 @@
 
       position: absolute;
       z-index: 3;
-      right: 16px;
-      bottom: 16px;
+      right: max(16px, var(--safe-right));
+      bottom: max(16px, var(--safe-bottom));
 
       // (a phone in landscape: smaller)
       @media (max-height: 500px) {
@@ -117,7 +118,7 @@
     .hud-fps {
       position: absolute;
       z-index: 3;
-      bottom: 12px;
+      bottom: max(12px, var(--safe-bottom));
       left: 50%;
       transform: translateX(-50%);
       padding: 4px 8px;
@@ -134,13 +135,13 @@
     .hud-battle {
       position: absolute;
       z-index: 2;
-      top: 18px;
+      top: calc(var(--safe-top) + 18px);
       left: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
       width: 100%;
-      padding: 0 70px 0 20px;
+      padding: 0 calc(var(--safe-right) + 70px) 0 max(20px, var(--safe-left));
       pointer-events: none;
     }
 
@@ -204,7 +205,7 @@
     }
 
     .hud-battle-standings {
-      top: 72px;
+      top: calc(var(--safe-top) + 72px);
 
       li {
         display: flex;
@@ -262,7 +263,7 @@
     .hud-power {
       position: absolute;
       z-index: 3;
-      top: 56px;
+      top: calc(var(--safe-top) + 56px);
       left: 50%;
       display: flex;
       flex-direction: column;
@@ -469,8 +470,8 @@
     .hud-lap-times {
       position: absolute;
       z-index: 2;
-      top: 70px;
-      right: 20px;
+      top: calc(var(--safe-top) + 70px);
+      right: max(20px, var(--safe-right));
       margin: 0;
       padding: 0;
       list-style: none;
@@ -489,7 +490,7 @@
     .received-items {
       position: absolute;
       left: 0;
-      top: 90px;
+      top: calc(var(--safe-top) + 90px);
       width: 100%;
       height: calc(60% - 90px);
       text-align: center;
@@ -549,15 +550,15 @@
       .touch-buttons {
         position: absolute;
         z-index: 20;
-        right: 16px;
-        bottom: 16px;
+        right: max(16px, var(--safe-right));
+        bottom: max(16px, var(--safe-bottom));
         // (the settings: their size; on the left when the stick is on the right)
         transform: scale(var(--touch-scale, 1));
         transform-origin: bottom right;
 
         &.left {
           right: auto;
-          left: 16px;
+          left: max(16px, var(--safe-left));
           transform-origin: bottom left;
         }
         display: grid;
@@ -667,6 +668,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: rgba(0, 0, 0, 0.55);
 }
 

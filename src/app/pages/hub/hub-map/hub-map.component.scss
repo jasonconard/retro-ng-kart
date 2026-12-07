@@ -19,6 +19,8 @@ $kinds: (
   z-index: 60;
   display: grid;
   place-items: center;
+  // (the sheet kept out of the status bar, the notch, the home bar)
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: rgba(10, 10, 18, 0.85);
   backdrop-filter: blur(10px);
   color: #f5f2fa;
@@ -560,8 +562,13 @@ canvas {
   display: none;
 }
 
-// A phone on its side: the map full screen, the header over it
+// A phone on its side: the map full screen (under the notch too), the header over it
+// (the overlays: in the safe areas)
 @media (max-height: 500px) {
+  :host {
+    padding: 0;
+  }
+
   .sheet {
     position: relative;
     width: 100%;
@@ -578,8 +585,8 @@ canvas {
   .head {
     position: absolute;
     z-index: 3;
-    left: max(12px, env(safe-area-inset-left));
-    top: 10px;
+    left: max(12px, var(--safe-left));
+    top: calc(var(--safe-top) + 10px);
     gap: 10px;
   }
 
@@ -605,9 +612,9 @@ canvas {
   }
 
   .legend {
-    left: max(12px, env(safe-area-inset-left));
-    top: 64px;
-    max-height: calc(100% - 76px);
+    left: max(12px, var(--safe-left));
+    top: calc(var(--safe-top) + 64px);
+    max-height: calc(100% - 76px - var(--safe-top) - var(--safe-bottom));
     overflow-y: auto;
   }
 
@@ -616,12 +623,13 @@ canvas {
   }
 
   .kart-at {
-    top: 16px;
-    right: max(12px, env(safe-area-inset-right));
+    top: calc(var(--safe-top) + 16px);
+    right: max(12px, var(--safe-right));
   }
 
   .zoom {
-    right: max(12px, env(safe-area-inset-right));
+    right: max(12px, var(--safe-right));
+    bottom: max(12px, var(--safe-bottom));
 
     button {
       width: 44px;
@@ -634,8 +642,8 @@ canvas {
   }
 
   .panel {
-    right: 70px;
-    bottom: 10px;
+    right: calc(max(12px, var(--safe-right)) + 58px);
+    bottom: max(10px, var(--safe-bottom));
     width: min(330px, calc(100% - 200px));
     padding: 10px 14px;
     gap: 6px;
@@ -643,5 +651,18 @@ canvas {
 
   .aim-hint {
     display: none;
+  }
+
+  .legend:not(.open) {
+    bottom: max(12px, var(--safe-bottom));
+  }
+
+  .cursor-at {
+    left: max(12px, var(--safe-left));
+    bottom: max(12px, var(--safe-bottom));
+  }
+
+  .legend:not(.open) ~ .cursor-at {
+    left: calc(max(12px, var(--safe-left)) + 108px);
   }
 }

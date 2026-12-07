@@ -5,8 +5,8 @@
 .race-actions {
   position: absolute;
   z-index: 15;
-  bottom: 10px;
-  left: 10px;
+  bottom: max(10px, var(--safe-bottom));
+  left: max(10px, var(--safe-left));
   display: flex;
   gap: 10px;
 
