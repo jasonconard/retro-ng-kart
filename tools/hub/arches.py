@@ -5,8 +5,8 @@ plus PILLAR_OFF, either side of the road's middle, across the road nearest the s
 `roadAt`); nothing may stand in it nor in its passage (a tree through a pillar, a bench
 under it). `clear_arches` takes out every prop in a site's passage (a box round the
 arch: PASSAGE_SIDE px beyond its pillars across the road, PASSAGE_ALONG px before and
-after it along the road), but the ground's own (FLOOR_OK: paving, bridge decks) and the
-birds flying above; `in_arches` lists those left (check_island.py).
+after it along the road), but the ground's own (FLOOR_OK: paving, bridge decks, Toit
+Néon's façades along its deck's edge) and the birds flying above; `in_arches` lists those left (check_island.py).
 
 The road at a site as `roadAt` picks it: among the roads (the island's, the circuits',
 the trails, the tunnel's approaches: island.json's order) within ROAD_REACH px of the
@@ -33,8 +33,12 @@ ROAD_REACH = 120
 PASSAGE_SIDE = 22
 PASSAGE_ALONG = 48
 #: Props left in a passage: types, or (type, variant bit) for one variant only: the
-#: ground's own (Visite Urbaine's paving, the bridges' decks), the birds above
-FLOOR_OK = {"bridgestone", "bridgewood", "bridgedeck", "birds", ("tourplace", 16)}
+#: ground's own (Visite Urbaine's paving, the bridges' decks), the birds above; Toit
+#: Néon's façades and its ramp's walls (`roofshell` 1, 2, 4, 8, 16: the deck's edge,
+#: out of its arch's way, its ramp through their gap, circuits.py ROOF_SHELL,
+#: ROOF_RAMP_WALL)
+FLOOR_OK = {"bridgestone", "bridgewood", "bridgedeck", "birds", ("tourplace", 16),
+            ("roofshell", 31)}
 
 
 def road_at(site, roads, halves):

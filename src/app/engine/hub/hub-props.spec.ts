@@ -9,6 +9,7 @@ import {
 } from "./hub-props";
 import {
   FLOOR_PROPS,
+  HUB_PROP_SCALE,
   LIFT_ZERO,
   propSlope,
   propVariant,
@@ -18,6 +19,7 @@ import {
   SOLID_PROPS,
   SOLID_VARIANTS,
 } from "./island";
+import type { SolidBox } from "./island";
 
 describe("hub props: the windmill's sails", () => {
   const geometry = propModel("windmill");
@@ -1394,6 +1396,68 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
     expect(variant("roofprop", 32).z).toBeGreaterThan(14);
     expect(variant("roofprop", 1).z).toBeGreaterThan(10);
   });
+
+  it("draws its building's façades from the deck's edge down, within their solids", () => {
+    expect(bits("roofshell")).toEqual([1, 2, 4, 8, 16]);
+    const solids = SOLID_VARIANTS["roofshell"];
+    for (const bit of [1, 2, 4, 8]) {
+      const [[cx, cy, hx, hy]] = solids[bit] as readonly SolidBox[];
+      const piece = variant("roofshell", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(Math.abs(cx) + hx + 0.5);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(cy + hy + 0.5);
+      // (its top at the deck's edge, a kerb on it; its face down under the ground,
+      // the deck 26 to 77 px over it)
+      expect(piece.z, `${bit}`).toBeLessThan(2);
+      expect(piece.low * HUB_PROP_SCALE, `${bit}`).toBeLessThan(-80);
+      // (the neon along it, the floors' lights)
+      expect(piece.bright, `${bit}`).toBeGreaterThan(0);
+    }
+    // (the sections side by side: 32 px long at scale 100)
+    const [[, , half]] = solids[1] as readonly SolidBox[];
+    expect(2 * half * HUB_PROP_SCALE).toBeCloseTo(32);
+    const [[, , halfOfHalf]] = solids[8] as readonly SolidBox[];
+    expect(2 * halfOfHalf * HUB_PROP_SCALE).toBeCloseTo(16);
+  });
+
+  it("draws its ramp's walls leaning with it, a parapet over it, within their solids", () => {
+    const [[cx, cy, hx, hy]] = SOLID_VARIANTS[
+      "roofshell"
+    ][16] as readonly SolidBox[];
+    const wall = variant("roofshell", 16);
+    // (along y, 32 px long; from its parapet 37 px from the ramp's centreline out to
+    // its face at 77.5, its origin 34 px from it)
+    expect(cy).toBe(0);
+    expect(2 * hy * HUB_PROP_SCALE).toBeCloseTo(32);
+    expect(wall.x).toBeLessThanOrEqual(cx + hx + 0.05);
+    expect(wall.y).toBeLessThanOrEqual(hy + 0.05);
+    expect(34 + (cx - hx) * HUB_PROP_SCALE).toBeCloseTo(37);
+    expect(34 + (cx + hx) * HUB_PROP_SCALE).toBeCloseTo(77.5);
+    // (its parapet over the ramp, its face down under the ground, the neon on it)
+    expect(wall.z * HUB_PROP_SCALE).toBeGreaterThan(5);
+    expect(wall.low * HUB_PROP_SCALE).toBeLessThan(-80);
+    expect(wall.bright).toBeGreaterThan(0);
+    // (sheared with the ramp: its grade in its hue over the variants' span)
+    expect(SLOPED_PROPS["roofshell"]).toBe(32);
+    const hue = 16 + 32 * (SLOPE_ZERO + 18 + SLOPE_CODES * LIFT_ZERO);
+    expect(propSlope(hue, 32)).toEqual([0.18, 0]);
+    expect(propVariant(hue, 32)).toBe(16);
+    expect(propSlope(2, 32)).toEqual([0, 0]);
+  });
+
+  it("draws its stairwell, water tower and radio masts within their solids", () => {
+    expect(bits("roofgear")).toEqual([1, 2, 4]);
+    const solids = SOLID_VARIANTS["roofgear"];
+    const [hx, hy] = solids[1] as readonly number[];
+    expect(variant("roofgear", 1).x).toBeLessThanOrEqual(hx + 0.05);
+    expect(variant("roofgear", 1).y).toBeLessThanOrEqual(hy + 0.05);
+    // (the kart drives between the water tower's four legs, under its tank)
+    expect((solids[2] as readonly SolidBox[]).length).toBe(4);
+    expect(variant("roofgear", 2).z).toBeGreaterThan(15);
+    expect(variant("roofgear", 4).z).toBeGreaterThan(30);
+    for (const bit of [1, 2, 4]) {
+      expect(variant("roofgear", bit).bright, `${bit}`).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe("hub props: Station orbitale's space centre", () => {
@@ -1892,5 +1956,33 @@ describe("hub props: the gala's French garden", () => {
     for (const bit of [1, 2, 4, 16, 32]) {
       expect(variant(bit).bright, `${bit}`).toBe(0);
     }
+  });
+});
+
+describe("hub props: the breakwater at the foot of the quays", () => {
+  it("heaps its blocks from under the water's surface to about the quay's top", () => {
+    const geometry = propModel("breakwater");
+    const position = geometry?.getAttribute("position");
+    expect(position?.count ?? 0).toBeGreaterThan(0);
+    let low = Infinity;
+    let high = -Infinity;
+    let reach = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      low = Math.min(low, z);
+      high = Math.max(high, z);
+      reach = Math.max(
+        reach,
+        Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+      );
+    }
+    // (going under the surface: never seen ending on it; its top about a 5 px wall's,
+    // the props drawn HUB_PROP_SCALE times bigger)
+    expect(low).toBeLessThan(-1.5);
+    expect(high * HUB_PROP_SCALE).toBeLessThanOrEqual(5.5);
+    expect(high).toBeGreaterThan(2);
+    // (within its solid, a little beyond: the blocks' rough edges)
+    expect(SOLID_PROPS["breakwater"]).toBe(5);
+    expect(reach).toBeLessThan(7);
   });
 });

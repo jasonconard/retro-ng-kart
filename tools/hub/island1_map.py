@@ -49,9 +49,12 @@ from forge_valley import dress_forge_valley
 from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
                           gala_light)
 from illusion_garden import dress_illusion_garden
-from neon_harbour import dress_harbour, mast_light
+from harbour_fence import fence_harbour
+from neon_harbour import REACH as HARBOUR_REACH, dress_harbour, mast_light
 from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
+from quays import lay_quays, quay_shore
+from promenade import lay_promenade
 from orbital_base import dress_orbital
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
@@ -1105,7 +1108,18 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "galaprop",
               # (the culverts' stone heads where a stream passes under a road or a
               # trail: streams.py)
-              "culvert"]
+              "culvert",
+              # (Neon Harbour's chain-link fence with barbed wire round its circuit,
+              # its sections: harbour_fence.py)
+              "harbourfence",
+              # (Toit Néon's car park building: its façades' sections and corners'
+              # pillars round its raised deck, circuits.py ROOF_SHELL; its stairwell,
+              # water tower and radio masts on the deck: variants, circuits.py
+              # VARIANT_TYPES)
+              "roofshell", "roofgear",
+              # (the granite blocks of the breakwater at the foot of the city's quays
+              # facing the open sea: promenade.py)
+              "breakwater"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2146,7 +2160,13 @@ def place_props(data, fin, fall_props=()):
          for pts in data["roads"][:len(data["roads"]) - LATE_ROADS]],
         PROP_TYPES, CELL, CITY_LOT, FOOTPRINTS, HUB_PROP_SCALE, sites, SITE_CLEAR,
         STREET_DECALS + FIELD_DECALS + GARDEN_DECALS - len(fin.get("farm_decals", [])) -
-        len(fin.get("garden_decals", [])), SEED + 2020)
+        len(fin.get("garden_decals", [])), SEED + 2020,
+        # (the late roads joined as the others, the late circuits' squares kept off:
+        # their streets never cut short by them, clear_late_ground)
+        late_dist=np.min([path_distance(densify(pts, step=0.5)[0])[0]
+                          for pts in data["roads"][len(data["roads"]) - LATE_ROADS:]],
+                         axis=0),
+        keep_off=late_squares())
     props += street_props
     taken |= street_cells
     # (the city's signposts keep off its streets and sidewalks: signposts.py)
@@ -2232,6 +2252,28 @@ def roads_kept(data):
 LATE_ROAD_CLEAR = 3
 
 
+def path_distance(path):
+    """A path's distance (cells) at every cell and its nearest point's index there"""
+    mask = np.ones((H, W), dtype=bool)
+    idx_img = np.full((H, W), -1, dtype=np.int64)
+    xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
+    yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
+    mask[yi, xi] = False
+    idx_img[yi, xi] = np.arange(len(path))
+    _, (iy, ix) = ndimage.distance_transform_edt(mask, return_indices=True)
+    nearest = idx_img[iy, ix]
+    return np.hypot(XX - path[nearest, 0], YY - path[nearest, 1]), nearest
+
+
+def late_squares():
+    """The late circuits' squares (LATE_CIRCUITS: the city's streets kept off)"""
+    out = np.zeros((H, W), bool)
+    for spec in CIRCUITS:
+        if spec["id"] in LATE_CIRCUITS:
+            out[square_cells(spec, CELL)] = True
+    return out
+
+
 def lay_late_roads(fin, roads):
     """The late roads (LATE_ROADS) laid into fin as finalize lays the others, on the
     ground as the props left it: a smooth profile (never steeper than ROAD_GRADE), the
@@ -2263,15 +2305,7 @@ def lay_late_roads(fin, roads):
                 j = i - 1 if order.step > 0 else i + 1
                 cone[i] = max(cone[i], cone[j] - grade * step[max(i, j)])
         prof = ndimage.gaussian_filter1d(np.maximum(env, cone), 2, mode="nearest")
-        mask = np.ones((H, W), dtype=bool)
-        idx_img = np.full((H, W), -1, dtype=np.int64)
-        xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
-        yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
-        mask[yi, xi] = False
-        idx_img[yi, xi] = np.arange(len(path))
-        _, (iy, ix) = ndimage.distance_transform_edt(mask, return_indices=True)
-        nearest = idx_img[iy, ix]
-        rdist = np.hypot(XX - path[nearest, 0], YY - path[nearest, 1])
+        rdist, nearest = path_distance(path)
         P = prof[nearest]
         road = rdist <= ROAD_HALF
         dry = ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
@@ -2299,11 +2333,13 @@ def lay_late_roads(fin, roads):
 LATE_MOVED = 2.0
 
 
-def clear_late_ground(fin, props, gone, ground_before):
+def clear_late_ground(fin, props, gone, ground_before, unpainted):
     """After the late circuits and roads: the buildings (FOOTPRINTS) whose footprint (and
     a cell round it) reaches their ground (`gone`) or ground they moved (their lot's
     flattening undone: they would float or sink) removed, and the city's streets painted
-    off their squares and roads (their decal's alpha). Returns the props kept"""
+    off their squares and roads (`unpainted`: their decal's alpha; the streets already
+    kept off the squares and joined to the late roads, lay_city_streets, their
+    sidewalks kept). Returns the props kept"""
     moved = gone | (np.abs(fin["h"] - ground_before) > LATE_MOVED)
     kept, removed = [], 0
     for p in props:
@@ -2323,7 +2359,7 @@ def clear_late_ground(fin, props, gone, ground_before):
                     W - 1)
         v = np.clip(((y + (np.arange(rows) + 0.5) * size / rows) / CELL).astype(int), 0,
                     H - 1)
-        rgba[..., 3] = np.where(gone[np.ix_(v, u)], 0, rgba[..., 3])
+        rgba[..., 3] = np.where(unpainted[np.ix_(v, u)], 0, rgba[..., 3])
         decals.append((Image.fromarray(rgba), x, y, size))
     fin["street_decals"] = decals
     print("late ground: %d buildings removed" % removed)
@@ -2354,6 +2390,8 @@ def shore_field(fin):
     f = ndimage.gaussian_filter(water.astype(np.float64), SHORE_BLUR) - 0.5
     v = np.round(f * 254)
     v = np.where(water, np.maximum(v, 4), np.minimum(v, -4))
+    # (the city's quays: their walls right on the waterline, quays.py)
+    v = quay_shore(fin, v)
     return np.clip(v, -127, 127).astype(np.int8)
 
 
@@ -2415,16 +2453,18 @@ def export(data, out_dir, holes=()):
     late_road = lay_late_roads(
         fin, data["roads"][n_roads - LATE_ROADS:n_roads - LATE_ROADS_AFTER])
     # (Toit Néon's spur road's last stretch a ramp up onto its deck: the late road
-    # before Neon Harbour's)
+    # before Neon Harbour's; its building's façades drawn by position, their own random
+    # numbers)
     late_props, late_roads, late_halves, late_mask = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS,
-        {"rooftop-arena": resample_px(data["roads"][n_roads - LATE_ROADS_AFTER - 1], 16)})
+        {"rooftop-arena": resample_px(data["roads"][n_roads - LATE_ROADS_AFTER - 1], 16)},
+        SEED + 2062)
     # (the last late roads on the ground the late circuits eased round their squares)
     late_road |= lay_late_roads(fin, data["roads"][n_roads - LATE_ROADS_AFTER:])
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
-    props = clear_late_ground(fin, props, gone, ground_before)
+    props = clear_late_ground(fin, props, gone, ground_before, late_mask)
     # (their lampposts in the city, on the ground as they left it)
     props += lay_lampposts(
         fin, names, data["roads"][n_roads - LATE_ROADS:],
@@ -2636,6 +2676,19 @@ def export(data, out_dir, holes=()):
         [resample_px(r) for r in data["roads"]] + [sum(approaches, [])],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
+    # The city's quays: its banks raised into walls, bollards and railings on them
+    # (after the signposts, before the steps are rounded off: every road, bridge,
+    # trail, site and other prop stays where it was; Neon Harbour's port left alone)
+    props = lay_quays(fin, names, props, PROP_TYPES, CELL, footprint_cells, FOOTPRINTS,
+                      HUB_PROP_SCALE,
+                      [(*(np.array(cell(HARBOUR_PORT)) * CELL), HARBOUR_REACH)],
+                      SEED + 2065)
+    # Their waterfront: a paved promenade on the quays (the street decal's grass strip
+    # painted), its lamps and benches, a breakwater at the foot of the walls facing
+    # the open sea (right after the quays: every other prop stays where it was; the
+    # small things on the paving removed)
+    props = lay_promenade(fin, props, PROP_TYPES, CELL, FOOTPRINTS, HUB_PROP_SCALE,
+                          SEED + 2067)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)
@@ -2679,6 +2732,16 @@ def export(data, out_dir, holes=()):
         fin, props, PROP_TYPES, CELL, site_dressed(fin, "city"), CITY_LOT,
         CITY_BUILDINGS, [resample_px(r) for r in data["roads"]], trails, HUB_PROP_SCALE,
         A_WATER, SEED + 2061)
+    # Neon Harbour's security fence round its circuit's square, open where its spur
+    # road comes in (last: every other site, road, trail and prop stays where it was;
+    # the fence inside the square, on its dry ground)
+    harbour_rows, harbour_cols = square_cells(
+        next(c for c in CIRCUITS if c["id"] == "harbour"), CELL)
+    props = fence_harbour(
+        fin, props, PROP_TYPES, CELL,
+        (harbour_cols.start * CELL, harbour_rows.start * CELL,
+         (harbour_cols.stop - 1) * CELL, (harbour_rows.stop - 1) * CELL),
+        trails, HUB_PROP_SCALE, SEED + 2063)
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     sites = []

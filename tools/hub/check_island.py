@@ -4,7 +4,8 @@ through before: height spikes (a point far from its neighbours: a giant column),
 decks or water far too high, props standing in the water or on a road, big props whose feet
 float (footings.py), props in a site's arch or its passage (arches.py), props of an
 unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
-little ground or its mouths off its floor (tunnels.py). Prints a report; exits 1 when something is beyond the tolerances (the
+little ground or its mouths off its floor (tunnels.py), the city's streets running
+into the water, joined to no road or stopping short of one (check_streets.py). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -31,6 +32,10 @@ DECK_MAX = 60.0
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
+#: The city's streets' ends stopping short of a road allowed (check_streets.py: the 3
+#: at Retro City's crossroads, its crossings on the road itself, their paved corners
+#: between the carriageway and the road read as a gap)
+STREETS_SHORT_ALLOWED = 3
 #: Big solid props whose feet still float (the ground under their footprint falling
 #: more than footings.py's TOLERANCE below their centre, beyond their base) allowed
 PROPS_FLOATING_ALLOWED = 0
@@ -45,9 +50,20 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
 #: Ninja's footbridge over its koi pond; the mist at the falls' foot; Neon Harbour's
 #: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end; Lava
-#: Works' forges, its track's brick blocks standing in its lava lake)
+#: Works' forges, its track's brick blocks standing in its lava lake; the city's
+#: breakwater at the foot of its quays, promenade.py)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
-          "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge"}
+          "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
+          "floatrock", "breakwater"}
+#: Variants (the props' 6th number, a bit each) that may stand on a road, their type
+#: kept off the roads otherwise: Route des illusions' own props laid with its track
+#: (circuits.py, illusion_garden.py), as in its race: its standing mirrors on its
+#: track's border facing it (`monolith` 2, ~42 px from its centreline, its ribbon 52)
+#: and its two fake walls, arches to nowhere across its road (`impossible` 2: driven
+#: under). (Its floating boxes, `floatrock`, hover over its mirror pools: WET_OK.)
+#: Toit Néon's ramp's walls (`roofshell` 16) stand on its edge, their origin on the
+#: ramp 34 px from its centreline (circuits.py ROOF_RAMP_WALL).
+ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
@@ -174,7 +190,8 @@ def main():
             continue
         if water[j, i] or lava[j, i]:
             wet += 1
-        elif (road[j, i] or bridge[j, i]) and types[p[0]] not in ON_ROAD_OK:
+        elif (road[j, i] or bridge[j, i]) and types[p[0]] not in ON_ROAD_OK and \
+                not (len(p) > 5 and p[5] & ON_ROAD_VARIANTS.get(types[p[0]], 0)):
             road_props += 1
     report["props_wet"] = wet
     report["props_on_road"] = road_props
@@ -189,6 +206,20 @@ def main():
     if arched:
         problems.append("%d props in a site's arch, first: %s" % (len(arched), ", ".join(
             "%s %s (%d, %d)" % (sid, types[p[0]], p[1], p[2]) for sid, p in arched[:6])))
+    # (the city's streets: none into the water, none joined to no road, the island's
+    # roads through the city joined by them, few stopping short of a road:
+    # check_streets.py; imported here, it imports this module)
+    from check_streets import check as check_streets
+    streets, _ = check_streets(base)
+    report["streets"] = "%d into the water, %d unjoined, %d short of a road, %d of " \
+        "%d roads unjoined" % (streets.get("wet", 0), streets.get("orphans", 0),
+                               streets.get("near_misses", 0),
+                               streets.get("roads_unjoined", 0), streets.get("roads", 0))
+    if streets.get("wet", 0) or streets.get("orphans", 0) or \
+            streets.get("roads_unjoined", 0) or \
+            streets.get("near_misses", 0) > STREETS_SHORT_ALLOWED:
+        problems.append("city streets: %s (check_streets.py --png for where)" %
+                        report["streets"])
     # (the big solids' feet: footings.py)
     known = [p for p in props if 0 <= p[0] < len(types)]
     afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},

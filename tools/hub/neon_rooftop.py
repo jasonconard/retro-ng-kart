@@ -151,6 +151,9 @@ def dress_rooftop(fin, props, prop_types, cell, site, roads, trails, footprint,
     arch = site if arch is None else np.asarray(arch, float)
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"] | \
         fin["sea"]
+    if "roof_walls" in fin:
+        # (its arena's ramp's walls, circuits.py ROOF_RAMP_WALL)
+        hard = hard | fin["roof_walls"]
     road_px = fin["road_dist"] * cell
 
     def at(x, y):
