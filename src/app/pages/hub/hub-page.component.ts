@@ -26,6 +26,7 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { HubMapComponent } from "./hub-map.component";
+import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { HubPauseMenuComponent } from "./hub-pause-menu/hub-pause-menu.component";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { Driver } from "../../engine/models/driver";
@@ -83,6 +84,7 @@ export class HubPageComponent implements OnDestroy {
   private hubState = inject(HubStateService);
   private readonly settings = inject(SettingsService).settings;
   private sfx = inject(MenuSfxService);
+  private visibility = inject(AppVisibilityService);
   /** The island's notebook: its toasts, its badge on the pause button */
   readonly carnet = inject(CarnetService);
 
@@ -195,8 +197,21 @@ export class HubPageComponent implements OnDestroy {
     const presses = this.pad.pressed$.subscribe(({ button, driving }) =>
       this.padPress(button, driving)
     );
+    // The app in the background: the pause menu (it stays open when back)
+    const hides = this.visibility.hidden$.subscribe((hidden) => {
+      if (hidden) {
+        this.pauseHidden();
+      }
+    });
+    // (hidden while the island loaded: paused once it is there)
+    effect(() => {
+      if (!this.hub.loading() && this.visibility.hidden()) {
+        untracked(() => this.pauseHidden());
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       presses.unsubscribe();
+      hides.unsubscribe();
       this.pad.setOverlay("hub", false);
     });
     // The cylinder class (the pause menu's): the island's kart at its speed at once
@@ -344,8 +359,30 @@ export class HubPageComponent implements OnDestroy {
     this.openPause();
   }
 
+  /**
+   * The app hidden: the pause menu opened (already open, the notebook or the map over
+   * it: left as they are); the map open alone stays open, the engine silenced; the
+   * island loading or a race about to start: nothing to pause
+   */
+  private pauseHidden() {
+    if (
+      this.pauseOpen() ||
+      this.launching ||
+      this.teleporting() ||
+      this.hub.loading() ||
+      this.hub.error()
+    ) {
+      return;
+    }
+    if (this.mapOpen()) {
+      this.hub.setPaused(true, true);
+      return;
+    }
+    this.openPause(false);
+  }
+
   /** The pause menu over the game: the kart, the clock, the physics and the engine stop */
-  openPause() {
+  openPause(sound = true) {
     if (this.pauseOpen() || this.launching || this.teleporting()) {
       return;
     }
@@ -363,7 +400,9 @@ export class HubPageComponent implements OnDestroy {
     };
     this.hub.setPaused(true, true);
     this.pauseOpen.set(true);
-    this.sfx.play("confirm");
+    if (sound) {
+      this.sfx.play("confirm");
+    }
   }
 
   /**

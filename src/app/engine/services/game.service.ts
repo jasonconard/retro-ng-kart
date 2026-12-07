@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from "@angular/core";
+import { DestroyRef, Injectable, inject, signal } from "@angular/core";
 import {
   MoveAction,
   Racer,
@@ -71,6 +71,7 @@ import { createArenaMode, isElimination } from "../arena/arena-games";
 import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
 import { AudioService } from "./audio.service";
+import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { SoundKey } from "../models/sound";
 import { FALL_SINK_TIME } from "../models/racer";
 import { Rain, RAIN_STYLE, SNOW_STYLE } from "../world/rain";
@@ -261,6 +262,17 @@ export class GameService {
   private circuitService = inject(CircuitService);
   private audioService = inject(AudioService);
   private settings = inject(SettingsService);
+  private visibility = inject(AppVisibilityService);
+
+  constructor() {
+    // The app in the background: the race paused (its pause shown when back)
+    const sub = this.visibility.hidden$.subscribe((hidden) => {
+      if (hidden) {
+        this.setPaused(true);
+      }
+    });
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
 
   /** Set when the race is over. */
   public readonly result = signal<RaceResult | null>(null);
@@ -564,6 +576,10 @@ export class GameService {
           this.audioService.stopSound(SoundKey.stageFailed);
           this.audioService.stopSound(SoundKey.stageSuccess);
           this.audioService.playSound(SoundKey.stageMusic);
+          // (started in the background: paused at once, no time lost)
+          if (this.visibility.hidden()) {
+            this.setPaused(true);
+          }
 
           observer.next(race);
           observer.complete();
@@ -791,7 +807,7 @@ export class GameService {
 
   /**
    * Pauses the race, or resumes it: while paused no frame is drawn (the last one stays
-   * on screen) and the engine is silent; on resuming, the clocks (the race's, the
+   * on screen), the engine is silent and the music waits where it was; on resuming, the clocks (the race's, the
    * karts' boosts, spins, jumps) move on by the time paused.
    */
   setPaused(paused: boolean) {
@@ -809,6 +825,7 @@ export class GameService {
       this.paused.set(true);
       this.audioService.stopSound(SoundKey.engine);
       this.audioService.stopSound(SoundKey.drift);
+      this.audioService.pauseSound(SoundKey.stageMusic);
       return;
     }
     const waited = Math.max(0, now - this.pausedAt);
@@ -824,6 +841,8 @@ export class GameService {
     this.pausedAt = -1;
     this.paused.set(false);
     this.lastFrameTime = now;
+    this.accumulator = 0;
+    this.audioService.resumeSound(SoundKey.stageMusic);
     cancelAnimationFrame(this.animation);
     this.animation = requestAnimationFrame(this.frame);
   }
