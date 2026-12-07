@@ -50,7 +50,14 @@ import {
   RacingLine,
   computeRacingLine,
 } from "../ai/racing-line";
-import { RespawnPoint, missedCheckpoint, respawnPoint } from "../ai/respawn";
+import {
+  RespawnPoint,
+  Stall,
+  lineProgress,
+  missedCheckpoint,
+  respawnPoint,
+  stalled,
+} from "../ai/respawn";
 import {
   Actions,
   driveTowards,
@@ -416,6 +423,8 @@ export class GameService {
   private readonly offroad = new Map<Racer, number>();
   /** Where each AI has been since when (ticks): not getting away, it is wedged */
   private readonly wedged = new Map<Racer, Point & { ticks: number }>();
+  /** How far each AI got along the line, since when: getting no further, it is lost */
+  private readonly stalls = new Map<Racer, Stall>();
   /** How far up (+) or down the camera looks on a slope (smoothed) */
   private cameraPitch = 0;
   /** 0..1: the camera's step back while the player is carried by a magnet */
@@ -1778,7 +1787,10 @@ export class GameService {
       this.offroad.set(racer, 0);
       this.wedged.delete(racer);
       this.startCarry(racer, now);
-    } else if (racer.ai && (this.isWedged(racer) || this.missed(racer))) {
+    } else if (
+      racer.ai &&
+      (this.isWedged(racer) || this.missed(racer) || this.isStalled(racer))
+    ) {
       this.wedged.delete(racer);
       this.startCarry(racer, now);
     }
@@ -1794,6 +1806,23 @@ export class GameService {
     }
     const next = this.race.circuit.checkpoints.indexOf(racer.checkpoint);
     return missedCheckpoint(this.line, racer.ai.lineIndex, next);
+  }
+
+  /** An AI no further along the line than STALL_TICKS ago (since put on the road) */
+  private isStalled(racer: Racer): boolean {
+    if (!this.line || !racer.checkpoint) {
+      return false;
+    }
+    let stall = this.stalls.get(racer);
+    if (!stall) {
+      stall = { best: -Infinity, ticks: 0 };
+      this.stalls.set(racer, stall);
+    }
+    const next = this.race.circuit.checkpoints.indexOf(racer.checkpoint);
+    return stalled(
+      stall,
+      lineProgress(this.line, racer.ai.lineIndex, racer.nbCheckpoint, next)
+    );
   }
 
   /** An AI still about the place it was STUCK_TICKS ago (counted from this tick) */
@@ -1916,6 +1945,8 @@ export class GameService {
    */
   private respawn(racer: Racer) {
     racer.respawned = true;
+    // (put back a little behind: its progress counted afresh)
+    this.stalls.delete(racer);
     const zone = this.race.rules.challenge?.zone;
     if (zone) {
       this.respawnInZone(racer, zone);
@@ -2370,15 +2401,7 @@ export class GameService {
   }
 
   private pushKart(racer: Racer, dx: number, dy: number) {
-    const x = racer.x + dx;
-    const y = racer.y + dy;
-    if (
-      this.racerService.getGround(x, y) > WALL &&
-      !this.racerService.isLedge(racer, x, y)
-    ) {
-      racer.x += dx;
-      racer.y += dy;
-    }
+    this.racerService.push(racer, dx, dy);
   }
 
   private updateItems() {
@@ -2934,6 +2957,7 @@ export class GameService {
     this.carries.clear();
     this.offroad.clear();
     this.wedged.clear();
+    this.stalls.clear();
     this.carryView = 0;
     this.cameraPitch = 0;
     if (this.scene) {

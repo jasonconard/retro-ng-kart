@@ -91,3 +91,50 @@ export function missedCheckpoint(
   const past = (lineIndex - indexes[next % indexes.length] + count) % count;
   return past >= MISSED_POINTS && past <= count / 2;
 }
+
+/**
+ * An AI going this long (ticks, 60 a second) without getting any further along the
+ * racing line is lost (rocking in a dead end, a side pocket, against a corner, too far
+ * each way to be wedged): it is carried back
+ */
+export const STALL_TICKS = 480;
+
+/** The best an AI did along the line, and since when (ticks) it has done no better */
+export interface Stall {
+  best: number;
+  ticks: number;
+}
+
+/**
+ * How far an AI is in the race: the checkpoints it crossed, the points of the line
+ * done on the way to the next one (`next`, its index); none behind the last one crossed
+ * nor past the next one (missed: carried back by `missedCheckpoint`)
+ */
+export function lineProgress(
+  line: RacingLine,
+  lineIndex: number,
+  nbCheckpoint: number,
+  next: number
+): number {
+  const indexes = line.checkpointIndexes;
+  const count = line.points.length;
+  if (!indexes?.length || next < 0 || count === 0) {
+    return nbCheckpoint * count + lineIndex;
+  }
+  const n = indexes.length;
+  const start = indexes[(next + n - 1) % n];
+  const span = (indexes[next % n] - start + count) % count || count;
+  const past = (lineIndex - start + count) % count;
+  return nbCheckpoint * count + (past <= span ? past : 0);
+}
+
+/** One more tick of an AI's race at `progress` (lineProgress): has it stalled? */
+export function stalled(stall: Stall, progress: number): boolean {
+  if (progress > stall.best) {
+    stall.best = progress;
+    stall.ticks = 0;
+    return false;
+  }
+  stall.ticks++;
+  return stall.ticks >= STALL_TICKS;
+}

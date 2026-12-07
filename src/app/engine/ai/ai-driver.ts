@@ -16,8 +16,12 @@ const STUCK_TICKS = 45;
 const RECOVER_TICKS = 40;
 /** Points of the line searched around the current one to follow the kart */
 const SEARCH_WINDOW = 40;
-/** The offset only applies where the road is wider than this (map pixels) */
-const OFFSET_MIN_CLEARANCE = 8;
+/**
+ * The offset only applies where the road is wider than this (map pixels), all the way
+ * to the point aimed at: aiming ahead cuts the corners, the offset must not take the
+ * kart over a wall's (a void's) tip on the inside of a turn
+ */
+const OFFSET_MIN_CLEARANCE = 16;
 
 export type Actions = Partial<Record<MoveAction, boolean>>;
 
@@ -41,6 +45,8 @@ export function getAiActions(
     LOOKAHEAD_BASE + Math.abs(racer.speed) * LOOKAHEAD_PER_SPEED;
   let targetIndex = ai.lineIndex;
   let distance = 0;
+  // (the road's narrowest on the way there)
+  let clearance = line.clearance[targetIndex];
   while (distance < lookahead) {
     const next = (targetIndex + 1) % count;
     distance += Math.hypot(
@@ -48,11 +54,12 @@ export function getAiActions(
       points[next].y - points[targetIndex].y
     );
     targetIndex = next;
+    clearance = Math.min(clearance, line.clearance[targetIndex]);
   }
 
   return driveTowards(
     racer,
-    offsetPoint(line, targetIndex, ai.offset),
+    offsetPoint(line, targetIndex, ai.offset, clearance),
     topSpeed
   );
 }
@@ -158,14 +165,20 @@ export function findLineIndex(
   return local.dist > 60 * 60 ? nearest(0, count).index : local.index;
 }
 
-function offsetPoint(line: RacingLine, index: number, offset: number) {
+/** The line's point shifted aside by `offset`, as far as the road (`clearance`) allows */
+function offsetPoint(
+  line: RacingLine,
+  index: number,
+  offset: number,
+  clearance: number
+) {
   const points = line.points;
   const count = points.length;
   const point = points[index];
   const next = points[(index + 1) % count];
   const length = Math.hypot(next.x - point.x, next.y - point.y) || 1;
   // Only where the road is wide enough
-  const room = Math.max(0, line.clearance[index] - OFFSET_MIN_CLEARANCE);
+  const room = Math.max(0, clearance - OFFSET_MIN_CLEARANCE);
   const shift = Math.sign(offset) * Math.min(Math.abs(offset), room);
   return {
     x: point.x - ((next.y - point.y) / length) * shift,

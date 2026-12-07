@@ -345,6 +345,21 @@ export class RacerService {
     return { z: FALL_DROP_HEIGHT * (1 - p) * (1 - p), visible: true };
   }
 
+  /**
+   * The kart moved by something else than its wheels (a belt, a bump, a blast), unless
+   * into a wall or up a cliff: the checkpoints it is pushed through count (a belt
+   * carrying it over one: else the lap is lost)
+   */
+  public push(racer: Racer, dx: number, dy: number) {
+    const x = racer.x + dx;
+    const y = racer.y + dy;
+    if (this.getGround(x, y) > WALL && !this.isLedge(racer, x, y)) {
+      this.manageCheckpoints(racer, x, y);
+      racer.x = x;
+      racer.y = y;
+    }
+  }
+
   public manageCheckpoints(racer: Racer, nextX: number, nextY: number) {
     // (no laps: the hub)
     if (!racer.checkpoint) {

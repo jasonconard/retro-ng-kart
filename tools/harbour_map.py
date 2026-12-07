@@ -265,7 +265,9 @@ CHECKPOINTS = [
     ((ROAD_X_WEST - 110, 460), (ROAD_X_WEST + 60, 460)),
     # (the parking is all track: across the whole lot, going in and out)
     ((LOT[0] - 10, 760), (LOT[2] + 10, 760)),
-    ((LOT[0] - 10, 1186), (LOT[2] + 20, 1186)),
+    # (out: well above the lot's bottom edge, across the way down; along it, the
+    # line hugging that edge out of the turn ran beside it, never through it)
+    ((LOT[0] - 10, 1150), (LOT[2] + 20, 1150)),
     ((700, ROAD_Y_SOUTH - 60), (700, ROAD_Y_SOUTH + 60)),
     ((1130, ROAD_Y_SOUTH - 60), (1130, ROAD_Y_SOUTH + 60)),
     ((ROAD_X_EAST - 100, 1000), (ROAD_X_EAST + 60, 1000)),
