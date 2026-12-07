@@ -346,6 +346,11 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   dojowall: [12, 2.2],
   // (the swamp's trees: their trunk, the arched roots around it let the kart brush by)
   swamptree: 3,
+  // (Lava Works' forges (their walls and furnace, not the stone slab round them),
+  // crucibles and wagons (their tub; the rails alone stop nothing, SOLID_VARIANTS))
+  forge: [32, 22],
+  crucible: 10,
+  minecart: [4.2, 5],
   // (Route des illusions' garden: its impossible shapes and polished stones, their
   // variants' own, SOLID_VARIANTS; the floating rocks stop nothing)
   impossible: [15, 15],
@@ -376,6 +381,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // its monolith, standing mirror, moon lantern)
   impossible: { 1: [15, 15], 2: [3.25, 3.25, 14], 4: 7 },
   monolith: { 1: [6.5, 3], 2: 2.2, 4: 1 },
+  // (Lava Works' rails alone, without their wagon)
+  minecart: { 1: 0 },
   // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge)
   ninjaprop: { 1: 2.2, 2: [4.2, 1.4], 4: [15.5, 33] },
 };

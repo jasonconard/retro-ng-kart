@@ -80,7 +80,8 @@ SITE_KEEP = 170
 #: The forges: (along, across, scale %); the foundry at the head facing down the valley
 FORGES = [(0.62, 0.0, 150), (-0.45, 0.66, 125), (0.02, 0.68, 135), (0.42, 0.64, 120),
           (-0.12, -0.67, 130), (0.32, -0.66, 120)]
-#: The forge's half extents (model units, as island.ts SOLID_PROPS), px kept free round
+#: The forge's half extents (model units: its stone slab; island.ts SOLID_PROPS stops
+#: the kart at its walls and furnace, 32 x 22), px kept free round
 #: it (water, roads, lava), the tries round its place (px)
 FORGE_HALF = (34, 23)
 MARGIN = 20

@@ -1,4 +1,5 @@
 import { propModel } from "./hub-props";
+import { SOLID_PROPS, SOLID_VARIANTS } from "./island";
 
 describe("hub props: the windmill's sails", () => {
   const geometry = propModel("windmill");
@@ -368,6 +369,48 @@ describe("hub props: Lava Works' valley of forges", () => {
       }
     }
     expect(wagon).toBeGreaterThan(0);
+  });
+
+  it("stops the kart at the forge's walls and furnace, standing within them", () => {
+    expect(SOLID_PROPS["forge"]).toEqual([32, 22]);
+    const position = propModel("forge")?.getAttribute("position");
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const z = position?.getZ(i) ?? 0;
+      // (the stone slab round its foot, 1.5 high, and the furnace's hood overhead
+      // stand out a little)
+      if (z <= 1.5) {
+        continue;
+      }
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(32);
+      expect(Math.abs(position?.getY(i) ?? 0)).toBeLessThanOrEqual(
+        z > 16 ? 23.5 : 22 + 0.5
+      );
+    }
+  });
+
+  it("stops the kart at the crucible's vat", () => {
+    expect(SOLID_PROPS["crucible"]).toBe(10);
+    const position = propModel("crucible")?.getAttribute("position");
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      expect(
+        Math.hypot(position?.getX(i) ?? 0, position?.getY(i) ?? 0)
+      ).toBeLessThanOrEqual(10 + 0.5);
+    }
+  });
+
+  it("stops the kart at the wagon's tub, never at the rails alone", () => {
+    expect(SOLID_PROPS["minecart"]).toEqual([4.2, 5]);
+    expect(SOLID_VARIANTS["minecart"]?.[1]).toBe(0);
+    const geometry = propModel("minecart");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 1) {
+        continue;
+      }
+      expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThanOrEqual(4.2);
+      expect(Math.abs(position?.getY(i) ?? 0)).toBeLessThanOrEqual(5 + 0.1);
+    }
   });
 });
 

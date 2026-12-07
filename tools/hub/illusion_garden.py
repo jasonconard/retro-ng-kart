@@ -152,12 +152,13 @@ def dress_illusion_garden(fin, props, prop_types, cell, site, footprint, scale_k
 
     def place(kind, x, y, scale, rot, flatten=False):
         """A prop of `kind` at (x, y) if its disc is free (taken then); its ground
-        flattened under it (the stairs)"""
+        flattened under it (the stairs, the arches)"""
         rad = RADIUS[kind] * scale_k * scale / 100
         if math.hypot(x - site[0], y - site[1]) < SITE_KEEP + rad or \
                 road_px(x, y) < ROAD_KEEP + rad * 0.5:
             return False
-        jj, ii = footprint(x, y, 0, rad, rad, 0)
+        # (at least the point under it: a lantern is thinner than a cell)
+        jj, ii = footprint(x, y, 0, max(rad, cell * 0.5), max(rad, cell * 0.5), 0)
         if len(jj) == 0 or hard[jj, ii].any() or taken[jj, ii].any():
             return False
         if flatten:
@@ -187,7 +188,7 @@ def dress_illusion_garden(fin, props, prop_types, cell, site, footprint, scale_k
     rot = facing(*way)
     side = np.array([-way[1], way[0]]) / np.hypot(*way)
     for k in range(ARCHES):
-        place("arch", *(start + way * k / (ARCHES - 1)), ARCH_SCALE, rot)
+        place("arch", *(start + way * k / (ARCHES - 1)), ARCH_SCALE, rot, True)
     for k in range(ARCHES - 1):
         mid = start + way * (k + 0.5) / (ARCHES - 1)
         for s in (-1, 1):

@@ -36,6 +36,7 @@ from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
+from footings import lay_footings
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from ninja_village import dress_ninja_village
@@ -1960,6 +1961,10 @@ def export(data, out_dir):
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "ninja-maze"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
         HUB_PROP_SCALE, A_WATER, SEED + 2026)
+    # The big solid props' footings: the ground levelled under those on a slope (last:
+    # every prop, road and trail stays where it was)
+    lay_footings(fin, props, PROP_TYPES, CELL, trails, footprint_cells,
+                 {**FOOTPRINTS, **RUIN_FOOTPRINTS}, HUB_PROP_SCALE)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
