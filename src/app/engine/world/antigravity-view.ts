@@ -6,10 +6,12 @@ import {
   Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
+  NearestFilter,
   PlaneGeometry,
   Quaternion,
   Scene,
   Texture,
+  TextureLoader,
   Vector3,
 } from "three";
 import {
@@ -17,6 +19,9 @@ import {
   AntiGravityZone,
   crossSection,
   CrossPoint,
+  FoldPoint,
+  foldSection,
+  FoldTrack,
 } from "./antigravity";
 
 /** Over the ground (world units): the surface drawn in front of the flat map */
@@ -35,6 +40,15 @@ const NEON_LOW = 0.55;
 /** The wall's back: its color, its outer face's shade */
 const BACK_COLOR = [0.2, 0.24, 0.34];
 const BACK_SIDE_SHADE = 0.7;
+/**
+ * A fold's sheet: its columns' spacing along the edge, its rows' across past its arc
+ * (map px), its arc's rows
+ */
+const FOLD_COLUMN = 8;
+const FOLD_ROW = 12;
+const FOLD_ARC_ROWS = 8;
+/** Its sides and lip (the gap between the sheet and the wall it stands out from) */
+const FOLD_SIDE_COLOR = [0.09, 0.08, 0.16];
 /** A kart's glow on the surface (world units): length behind, width; its color */
 const GLOW_LENGTH = 22;
 const GLOW_WIDTH = 11;
@@ -57,6 +71,9 @@ export class AntiGravityView {
   private readonly glowTexture: CanvasTexture;
   private readonly glowGeometry: PlaneGeometry;
   private readonly glows: Mesh[] = [];
+  /** The folds' own materials and textures (their images) */
+  private readonly foldMaterials: MeshBasicMaterial[] = [];
+  private readonly foldTextures: Texture[] = [];
   private readonly turn = new Quaternion();
   private readonly up = new Vector3();
   private readonly z = new Vector3(0, 0, 1);
@@ -66,7 +83,7 @@ export class AntiGravityView {
     readonly track: AntiGravity,
     mapTexture: Texture,
     mapWidth: number,
-    mapHeight: number
+    mapHeight: number,
   ) {
     this.surfaceMaterial = new MeshBasicMaterial({
       map: mapTexture,
@@ -92,6 +109,12 @@ export class AntiGravityView {
       this.add(geometries.back, this.backMaterial);
       this.add(geometries.neon, this.neonMaterial);
     }
+    for (const sample of track.foldSamples()) {
+      const geometries = AntiGravityView.foldSheet(sample, mapWidth, mapHeight);
+      this.add(geometries.surface, this.foldMaterial(sample));
+      this.add(geometries.back, this.backMaterial);
+      this.add(geometries.neon, this.neonMaterial);
+    }
     this.glowTexture = AntiGravityView.glowTexture();
     this.glowMaterial = new MeshBasicMaterial({
       map: this.glowTexture,
@@ -104,6 +127,31 @@ export class AntiGravityView {
     this.glowGeometry = new PlaneGeometry(GLOW_WIDTH, GLOW_LENGTH);
     // (its bright end at the kart, trailing behind it: +y the kart's way)
     this.glowGeometry.translate(0, -GLOW_LENGTH * 0.35, 0);
+  }
+
+  /** A fold's sheet's material: its own image (once loaded), or the map's */
+  private foldMaterial(sample: FoldTrack) {
+    const url = sample.fold.texture;
+    if (!url) {
+      return this.surfaceMaterial;
+    }
+    const material = new MeshBasicMaterial({
+      side: DoubleSide,
+      visible: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    this.foldMaterials.push(material);
+    const texture = new TextureLoader().load(url, (loaded) => {
+      loaded.magFilter = NearestFilter;
+      loaded.minFilter = NearestFilter;
+      material.map = loaded;
+      material.visible = true;
+      material.needsUpdate = true;
+    });
+    this.foldTextures.push(texture);
+    return material;
   }
 
   private add(geometry: BufferGeometry, material: MeshBasicMaterial) {
@@ -125,7 +173,7 @@ export class AntiGravityView {
     ny: number,
     nz: number,
     heading: number,
-    strength: number
+    strength: number,
   ) {
     let mesh = this.glows[index];
     if (strength < GLOW_FROM) {
@@ -167,6 +215,12 @@ export class AntiGravityView {
       }
     }
     this.glowGeometry.dispose();
+    for (const material of this.foldMaterials) {
+      material.dispose();
+    }
+    for (const texture of this.foldTextures) {
+      texture.dispose();
+    }
     this.glowTexture.dispose();
     this.glowMaterial.dispose();
     this.neonMaterial.dispose();
@@ -191,7 +245,7 @@ export class AntiGravityView {
       length: number;
     },
     mapWidth: number,
-    mapHeight: number
+    mapHeight: number,
   ): { surface: BufferGeometry; back: BufferGeometry; neon: BufferGeometry } {
     const { zone, xs, ys, wx, wy, arc, length } = sample;
     const half = zone.half;
@@ -251,7 +305,7 @@ export class AntiGravityView {
           neon.push(
             xs[i] + rx * (cross.across + lean * NEON_LIFT),
             -(ys[i] + ry * (cross.across + lean * NEON_LIFT)),
-            cross.z + Math.cos(cross.phi) * NEON_LIFT + LIFT
+            cross.z + Math.cos(cross.phi) * NEON_LIFT + LIFT,
           );
         }
       }
@@ -276,17 +330,128 @@ export class AntiGravityView {
   }
 
   /**
+   * A fold's meshes: its sheet (a grid along its edge and across it, folded down the
+   * wall, its image on it: columns along the edge from its start, the edge its top
+   * row; or the map's at each point's unfolded place), its sides and its lip (the gap
+   * between the sheet and the edge's plane, the wall's: the sheet stands out from it
+   * by its pipe's radius) and neon lines down its sides
+   */
+  static foldSheet(
+    sample: FoldTrack,
+    mapWidth: number,
+    mapHeight: number,
+  ): { surface: BufferGeometry; back: BufferGeometry; neon: BufferGeometry } {
+    const { fold, ox, oy, ex, ey, length, theta, down } = sample;
+    const nx = -ey;
+    const ny = ex;
+    const radius = fold.radius;
+    const arc = Math.min(radius * theta, fold.depth);
+    // Its rows (px past the edge): dense round the arc, then every FOLD_ROW
+    const rows: number[] = [];
+    for (let k = 0; k <= FOLD_ARC_ROWS; k++) {
+      rows.push((arc * k) / FOLD_ARC_ROWS);
+    }
+    for (let d = arc + FOLD_ROW; d < fold.depth; d += FOLD_ROW) {
+      rows.push(d);
+    }
+    if (rows[rows.length - 1] < fold.depth) {
+      rows.push(fold.depth);
+    }
+    const columns = Math.max(1, Math.ceil(length / FOLD_COLUMN));
+    const p: FoldPoint = { along: 0, z: 0, phi: 0 };
+    /** A point of the sheet (world), `lift` off it along its normal */
+    const at = (t: number, d: number, lift: number): number[] => {
+      foldSection(d, radius, theta, down, p);
+      const lean = (down ? 1 : -1) * Math.sin(p.phi);
+      const x = ox + ex * t + nx * (p.along + lean * lift);
+      const y = oy + ey * t + ny * (p.along + lean * lift);
+      return [x, -y, p.z + Math.cos(p.phi) * lift];
+    };
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    for (const d of rows) {
+      for (let c = 0; c <= columns; c++) {
+        const t = (length * c) / columns;
+        positions.push(...at(t, d, LIFT));
+        if (fold.texture) {
+          uvs.push(t / length, 1 - d / fold.depth);
+        } else {
+          uvs.push(
+            (ox + ex * t + nx * d) / mapWidth,
+            1 - (oy + ey * t + ny * d) / mapHeight,
+          );
+        }
+      }
+    }
+    const surface = AntiGravityView.grid(positions, rows.length, columns + 1);
+    surface.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+
+    // Its sides and lip: from the sheet back to the edge's plane (the wall's)
+    const back: number[] = [];
+    const plane = (point: number[]): number[] => {
+      const [x, wy, z] = point;
+      const out = (x - ox) * nx + (-wy - oy) * ny;
+      return [x - nx * out, wy + ny * out, z];
+    };
+    const quad = (a: number[], b: number[]) => {
+      back.push(...a, ...b, ...plane(b), ...a, ...plane(b), ...plane(a));
+    };
+    for (const t of [0, length]) {
+      for (let k = 0; k < rows.length - 1; k++) {
+        quad(at(t, rows[k], 0), at(t, rows[k + 1], 0));
+      }
+    }
+    const last = rows[rows.length - 1];
+    for (let c = 0; c < columns; c++) {
+      quad(
+        at((length * c) / columns, last, 0),
+        at((length * (c + 1)) / columns, last, 0),
+      );
+    }
+    const backGeometry = new BufferGeometry();
+    backGeometry.setAttribute("position", new Float32BufferAttribute(back, 3));
+    const colors: number[] = [];
+    for (let k = 0; k < back.length / 3; k++) {
+      colors.push(...FOLD_SIDE_COLOR);
+    }
+    backGeometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    backGeometry.computeBoundingSphere();
+
+    // The neon lines: down both sides, over the sheet (a strip each: rows of two)
+    const neon: number[] = [];
+    for (const t of [NEON_WIDTH / 2, length - NEON_WIDTH / 2]) {
+      for (const d of rows) {
+        neon.push(...at(t - NEON_WIDTH / 2, d, NEON_LIFT + LIFT));
+        neon.push(...at(t + NEON_WIDTH / 2, d, NEON_LIFT + LIFT));
+      }
+    }
+    const neonGeometry = AntiGravityView.grid(
+      neon,
+      rows.length * 2,
+      2,
+      [],
+      rows.length,
+    );
+    return { surface, back: backGeometry, neon: neonGeometry };
+  }
+
+  /**
    * Quads between `rows` rows of `columns` points (positions row by row), but the
-   * columns in `skip` (the gap after them: separate strips)
+   * columns in `skip` (the gap after them: separate strips) and across the row
+   * `split` (the rows before it and from it: two strips)
    */
   private static grid(
     positions: number[],
     rows: number,
     columns: number,
-    skip: number[] = []
+    skip: number[] = [],
+    split = -1,
   ): BufferGeometry {
     const index: number[] = [];
     for (let i = 0; i < rows - 1; i++) {
+      if (i === split - 1) {
+        continue;
+      }
       for (let j = 0; j < columns - 1; j++) {
         if (skip.includes(j)) {
           continue;
@@ -319,7 +484,7 @@ export class AntiGravityView {
         0,
         size / 2,
         size / 2,
-        size / 2
+        size / 2,
       );
       gradient.addColorStop(0, "rgba(255,255,255,1)");
       gradient.addColorStop(0.5, "rgba(255,255,255,0.45)");

@@ -1,9 +1,24 @@
-"""Toit Néon: a battle arena in relief, Nintendo 64 style. The rooftop car park of a
-tower at night, in the neon city of Retro City: a concrete deck (painted bays, arrows,
-puddles), a higher deck to the north (two car-park ramps up, its other edges drop off:
-jumps), a raised helipad in the middle (two steel ramps), two kickers, parked cars,
-AC units, a stairwell, a water tower and antennas to hide behind, a parapet with neon
-tubes all round, neon signs on the edges and skyscrapers around.
+"""Toit Néon: a battle arena in relief, Nintendo 64 style. The rooftop car park on top
+of an immense tower at night, high over the neon city of Retro City: a concrete deck
+(painted bays, arrows, puddles), a higher deck to the north (two car-park ramps up,
+its other edges drop off: jumps), a raised helipad in the middle (two steel ramps),
+two kickers, parked cars, AC units, a stairwell, a water tower and antennas to hide
+behind, a parapet with neon tubes all round, neon signs on its rim, the void all
+round: the tower's façades straight down to the city far below (its streets, its
+skyscrapers' roofs), a few taller ones on the skyline.
+
+« La Façade »: through two gaps in the south parapet, two lanes run over the tower's
+edge and down its south façade (the engine's anti-gravity fold, `antiGravity` with
+`kind: "fold"`, src/app/engine/world/antigravity.ts: the physics stays on the flat
+map, the road past the edge drawn down the wall, the karts and the camera pitched
+with it), a U-turn on the wall ~200 units under the roof (the city scrolling past),
+and back up: a loop off the deck down the façade and up it again. The façade's road
+on a neon panel standing out of the wall (its own image: the map there is the city far
+below).
+
+The map is the arena's frame (its 768 px, the deck's square) widened by OFF px on
+every side (the void and the façade's road): the coordinates below are the arena's,
+the files' are OFF px further (`shift`).
 
 The night lighting (the lamps' pools, the neon's glow) is baked in the map; the props
 are dark but for their lights (bright, unshaded colours).
@@ -29,10 +44,32 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parent.parent / "src/assets"
 CID = "rooftop-arena"
 
-SIZE = 768
+#: The arena's frame (px), the map's margin round it on every side (the void, the
+#: façade's road), the map's size
+OLD = 768
+OFF = 256
+SIZE = OLD + 2 * OFF
 #: The drivable deck: a square inside the parapet
 IN0, IN1 = 64, 704
 PARAPET = 8
+#: The tower's rim: its edge this far past the parapet's outer face (a ledge), then
+#: the void down to the city (world units under the deck)
+LEDGE = 20
+TOWER0, TOWER1 = IN0 - PARAPET - LEDGE, IN1 + PARAPET + LEDGE
+CITY = -300.0
+#: « La Façade »: its two lanes (their middles' x, their half width), down from the
+#: deck through the south parapet, over the tower's edge (the fold's line, from
+#: FOLD_X0 to FOLD_X1 along it), down the wall `FACADE_DROP` px to the U-turn's
+#: middle (its centreline's radius: the lanes' half spread), the fold's depth past
+#: its edge, its quarter pipe's radius
+LANES = (320.0, 448.0)
+LANE_HALF = 22.0
+FOLD_X0, FOLD_X1 = 240.0, 528.0
+FACADE_DROP = 110.0
+U_TURN = (LANES[1] - LANES[0]) / 2
+FOLD_RADIUS = 16.0
+FOLD_DEPTH = FACADE_DROP + U_TURN + LANE_HALF + 14
+U_MIDDLE = ((LANES[0] + LANES[1]) / 2, TOWER1 + FACADE_DROP)
 #: The middle: the helipad, the arena's circle, the AIs' patrol
 C = (384.0, 430.0)
 #: The upper deck (north), its two ramps down to the south
@@ -54,17 +91,41 @@ KICKER_HALF_WIDTH = 15.0
 KICKER_TOP = 6.0
 #: The AIs' patrol (round the helipad)
 PATROL_R = 190.0
-#: World units for 127 grey levels
-HEIGHT_SCALE = 100.0
+#: World units for 127 grey levels (the city down there within them)
+HEIGHT_SCALE = 320.0
 
 rng = random.Random(42)
 
-ys, xs = np.mgrid[0:SIZE, 0:SIZE].astype(float)
+ys, xs = np.mgrid[0:SIZE, 0:SIZE].astype(float) - OFF
 DX = xs - C[0]
 DY = ys - C[1]
 R = np.hypot(DX, DY)
 THETA = np.degrees(np.arctan2(DY, DX)) % 360
 INSIDE = (xs >= IN0) & (xs <= IN1) & (ys >= IN0) & (ys <= IN1)
+#: The tower's top (out to its edge)
+TOWER = (xs >= TOWER0) & (xs <= TOWER1) & (ys >= TOWER0) & (ys <= TOWER1)
+
+
+def ij(x, y):
+    """An arena point's (px) row and column in the map's arrays"""
+    return (int(min(SIZE - 1, max(0, round(y) + OFF))),
+            int(min(SIZE - 1, max(0, round(x) + OFF))))
+
+
+def facade_road():
+    """« La Façade »'s road (a mask): its two lanes from the deck through the parapet
+    and over the edge down the wall, the U-turn joining them"""
+    road = np.zeros((SIZE, SIZE), bool)
+    for lane in LANES:
+        road |= (np.abs(xs - lane) <= LANE_HALF) & (ys >= IN1 - 2) & (ys <= U_MIDDLE[1])
+    r = np.hypot(xs - U_MIDDLE[0], ys - U_MIDDLE[1])
+    road |= (np.abs(r - U_TURN) <= LANE_HALF) & (ys >= U_MIDDLE[1])
+    return road
+
+
+ROAD = facade_road()
+#: Past the fold's edge (the wall's part of the map)
+WALL = (ys > TOWER1) & (xs >= FOLD_X0) & (xs <= FOLD_X1) & (ys <= TOWER1 + FOLD_DEPTH)
 
 
 def value_noise(cells, amplitude=1.0, seed=0):
@@ -338,68 +399,81 @@ def decor():
 
 
 def edge_decor(heights):
-    """Outside the parapet: the parapet itself, neon signs, antennas, the city's towers"""
+    """The tower's rim: the parapet (cut where « La Façade »'s lanes go through it),
+    neon signs and antennas on the ledge round it, the tower's façades down to the city,
+    the city's skyscrapers round it far below (a few taller ones farther out)"""
     models = []
     lo, hi = IN0 - PARAPET / 2, IN1 + PARAPET / 2
-    # The parapet: a square loop, cut where the upper deck meets it (another base)
+    # The parapet: a square loop, cut where the upper deck meets it (another base) and
+    # where the façade's lanes go through its south side
     x0, x1 = DECK[0], DECK[1]
 
     def parapet(points, color):
-        base = [float(heights[int(min(SIZE - 1, max(0, y))), int(min(SIZE - 1, max(0, x)))])
-                for x, y in points]
+        base = [float(heights[ij(x, y)]) for x, y in points]
         models.append({"type": "rooftop-parapet", "x": r1(points[0][0]), "y": r1(points[0][1]),
                        "points": [[r1(x), r1(y)] for x, y in points],
                        "tops": [round(b, 2) for b in base], "color": color})
 
-    parapet([(x0 - 1, lo), (lo, lo), (lo, hi), (hi, hi), (hi, lo), (x1 + 1, lo)], NEON["pink"])
+    gaps = [(lane - LANE_HALF - 1, lane + LANE_HALF + 1) for lane in LANES]
+    parapet([(x0 - 1, lo), (lo, lo), (lo, hi), (gaps[0][0], hi)], NEON["pink"])
+    parapet([(gaps[0][1], hi), (gaps[1][0], hi)], NEON["pink"])
+    parapet([(gaps[1][1], hi), (hi, hi), (hi, lo), (x1 + 1, lo)], NEON["pink"])
     parapet([(x0 + 1, lo), (x1 - 1, lo)], NEON["cyan"])
-    # Neon signs on the edges, facing in
-    signs = [("NEON", 384, 26, 0, 1, 1.5, NEON["pink"]),
-             ("RAMEN", 384, 740, 0, -1, 1.2, NEON["orange"]),
-             ("HOTEL", 28, 420, 1, 0, 1.1, NEON["cyan"]),
-             ("KART", 740, 420, -1, 0, 1.2, NEON["violet"]),
-             ("24H", 30, 690, 1, -1, 0.9, NEON["green"]),
-             ("BAR", 738, 78, -1, 1, 0.9, NEON["yellow"])]
+    # The lanes' sides across the ledge, to the edge (cyan: the façade's colour)
+    for a, b in gaps:
+        for x in (a, b):
+            parapet([(x, hi + 2), (x, TOWER1 - 1)], NEON["cyan"])
+    # Neon signs on the ledge, facing in
+    rim = (TOWER0 + IN0 - PARAPET) / 2, (TOWER1 + IN1 + PARAPET) / 2
+    signs = [("NEON", 384, rim[0], 0, 1, 1.5, NEON["pink"]),
+             ("RAMEN", 150, rim[1], 0, -1, 1.0, NEON["orange"]),
+             ("HOTEL", rim[0], 420, 1, 0, 1.1, NEON["cyan"]),
+             ("KART", rim[1], 420, -1, 0, 1.2, NEON["violet"]),
+             ("24H", 620, rim[1], 0, -1, 0.9, NEON["green"]),
+             ("BAR", rim[1], 120, -1, 0, 0.9, NEON["yellow"])]
     for text, x, y, dx, dy, s, color in signs:
         models.append({"type": "rooftop-sign", "x": x, "y": y, "rotation": facing(dx, dy),
                        "scale": s, "color": color, "text": text})
-    for x, y, s in ((30, 30, 1.3), (740, 300, 1.0), (30, 560, 0.9)):
+    for x, y, s in ((rim[0], rim[0], 1.3), (rim[1], 300, 1.0), (rim[0], 560, 0.9)):
         models.append({"type": "rooftop-antenna", "x": x, "y": y, "scale": s})
-    for x, y in ((30, 140), (34, 250), (736, 600), (650, 740), (110, 736)):
-        models.append({"type": "rooftop-ac", "x": x, "y": y, "rotation": rng.choice((0, 90))})
-    # The skyscrapers round the tower (outside the map), lower and higher
+    # The tower's façades: its four sides down to the city (outward: their right)
+    corners = [(TOWER0, TOWER0), (TOWER1, TOWER0), (TOWER1, TOWER1), (TOWER0, TOWER1)]
+    for k in range(4):
+        (ax, ay), (bx, by) = corners[k], corners[(k + 1) % 4]
+        models.append({"type": "rooftop-facade", "x": ax, "y": ay,
+                       "points": [[ax, ay], [bx, by]], "tops": [0, CITY - 40],
+                       "color": NEON["cyan"] if k == 2 else NEON["pink"]})
+    # The skyscrapers round the tower, far below (their roofs), the farther ring higher
     g = random.Random(9)
     towers = []
-    for side in range(4):
-        t = -60.0
-        while t < SIZE + 60:
-            w = g.uniform(50, 95)
-            gapw = g.uniform(8, 30)
-            depth = g.uniform(50, 90)
-            off = g.uniform(30, 70)
-            mid = t + w / 2
-            if side == 0:
-                x, y = mid, -off - depth / 2
-            elif side == 1:
-                x, y = SIZE + off + depth / 2, mid
-            elif side == 2:
-                x, y = mid, SIZE + off + depth / 2
-            else:
-                x, y = -off - depth / 2, mid
-            sx, sy = (w, depth) if side in (0, 2) else (depth, w)
-            top = g.choice([g.uniform(-30, 0), g.uniform(40, 120), g.uniform(90, 200)])
-            towers.append({"type": "rooftop-tower", "x": round(x), "y": round(y),
-                           "points": [[round(sx), round(sy)]], "tops": [round(top)],
-                           "color": g.choice(list(NEON.values()))})
-            t += w + gapw
+    for ring, (near, far, levels) in enumerate((
+            (70, 170, [(-280, -200), (-220, -140), (-160, -90)]),
+            (260, 420, [(-250, -150), (-120, -20), (-30, 120)]))):
+        for side in range(4):
+            t = -far
+            while t < OLD + far:
+                w = g.uniform(50, 95) * (1 + ring * 0.4)
+                gapw = g.uniform(8, 30)
+                depth = g.uniform(50, 90) * (1 + ring * 0.4)
+                off = g.uniform(near, far - depth)
+                mid = t + w / 2
+                if side == 0:
+                    x, y = mid, TOWER0 - off - depth / 2
+                elif side == 1:
+                    x, y = TOWER1 + off + depth / 2, mid
+                elif side == 2:
+                    x, y = mid, TOWER1 + off + depth / 2
+                else:
+                    x, y = TOWER0 - off - depth / 2, mid
+                sx, sy = (w, depth) if side in (0, 2) else (depth, w)
+                top = g.uniform(*g.choice(levels))
+                # (none in front of the façade's panel: the view down it clear)
+                if not (side == 2 and ring == 0 and FOLD_X0 - 60 < mid < FOLD_X1 + 60):
+                    towers.append({"type": "rooftop-tower", "x": round(x), "y": round(y),
+                                   "points": [[round(sx), round(sy)]], "tops": [round(top)],
+                                   "color": g.choice(list(NEON.values()))})
+                t += w + gapw
     return models + towers, signs
-
-
-def stamp_circle(g, x, y, radius):
-    x0, x1 = int(max(0, x - radius)), int(min(SIZE, x + radius + 1))
-    y0, y1 = int(max(0, y - radius)), int(min(SIZE, y + radius + 1))
-    yy, xx = np.mgrid[y0:y1, x0:x1]
-    g[y0:y1, x0:x1][np.hypot(xx - x, yy - y) <= radius] = 0
 
 
 def footprint(m):
@@ -425,16 +499,22 @@ def footprint(m):
     return [], [[at(-hx, -hy), at(hx, -hy), at(hx, hy), at(-hx, hy)]]
 
 
+def shift(points):
+    """Arena points (px) in the map's pixels"""
+    return [(x + OFF, y + OFF) for x, y in points]
+
+
 def grounds_image(models):
     g = np.full((SIZE, SIZE), 255, np.uint8)
-    g[~INSIDE] = 0
+    g[~(INSIDE | ROAD)] = 0
     img = Image.fromarray(g)
     d = ImageDraw.Draw(img)
     for m in models:
         circles, polys = footprint(m)
         for poly in polys:
-            d.polygon(poly, fill=0)
+            d.polygon(shift(poly), fill=0)
         for x, y, r in circles:
+            x, y = x + OFF, y + OFF
             d.ellipse((x - r, y - r, x + r, y + r), fill=0)
     g = np.array(img)
     g[:4, :] = 0
@@ -470,7 +550,7 @@ def text_mask(text, x, y, block, rotate=0):
     big = np.kron(small, np.ones((block, block), bool))
     mask = np.zeros((SIZE, SIZE), bool)
     h, w = big.shape
-    y0, x0 = int(y - h / 2), int(x - w / 2)
+    y0, x0 = int(y - h / 2) + OFF, int(x - w / 2) + OFF
     mask[y0:y0 + h, x0:x0 + w] = big
     return mask
 
@@ -527,7 +607,7 @@ def paint(t, models, lamps, signs):
     stains = value_noise(18, 1, seed=21) + value_noise(50, 0.4, seed=22)
     image = image * (1 - 0.12 * smoothstep((stains - 0.3) / 0.4))[..., None]
 
-    # Outside the parapet: gravel and roofing felt, tar seams
+    # Outside the parapet (the ledge): gravel and roofing felt, tar seams
     out = ~INSIDE
     gravel = pick(n2, GRAVEL)
     seams = ((xs % 40) < 1.2) | ((ys % 40) < 1.2)
@@ -536,6 +616,17 @@ def paint(t, models, lamps, signs):
     par = out & (xs >= IN0 - PARAPET) & (xs <= IN1 + PARAPET) & (ys >= IN0 - PARAPET) & (
         ys <= IN1 + PARAPET)
     image = np.where(par[..., None], np.array((92, 94, 108), float), image)
+    # « La Façade »'s lanes: from a lead-in painted on the deck, through the parapet
+    # and over the ledge to the edge (the panel's road beyond: facade_image)
+    road, edge, chevron = road_marks(xs, ys)
+    lead = (ys >= IN1 - LEAD_IN) & np.any([np.abs(xs - lane) <= LANE_HALF for lane in LANES],
+                                          axis=0)
+    on = (road | lead) & TOWER & (ys >= IN1 - LEAD_IN)
+    asphalt = pick(n1, FACADE_ROAD)
+    asphalt = np.where((on & lead & ~road)[..., None], image * 0.55 + asphalt * 0.45, asphalt)
+    image = np.where(on[..., None], asphalt, image)
+    image = np.where((on & edge)[..., None], hex_rgb(NEON["cyan"]), image)
+    image = np.where((on & chevron)[..., None], np.array(FACADE_CHEVRON, float), image)
 
     floor = INSIDE & (kinds == "")
     paint_mask = np.zeros((SIZE, SIZE), bool)
@@ -656,7 +747,7 @@ def paint(t, models, lamps, signs):
         hx, hy = x + math.cos(a) * 5, y - math.sin(a) * 5
         d = np.hypot(xs - hx, ys - hy)
         pool = np.clip(1 - d / 70, 0, 1) ** 1.6
-        level = heights[int(y), int(x)]
+        level = heights[ij(x, y)]
         pool *= np.abs(heights - level) < 3
         light += pool[..., None] * hex_rgb(color)[None, None] / 255 * 1.0
     for text, x, y, dx, dy, s, color in signs:
@@ -687,8 +778,9 @@ def paint(t, models, lamps, signs):
     for m in models:
         circles, polys = footprint(m)
         for poly in polys:
-            sd.polygon([(x + 2, y + 2) for x, y in poly], fill=120)
+            sd.polygon([(x + 2, y + 2) for x, y in shift(poly)], fill=120)
         for x, y, r in circles:
+            x, y = x + OFF, y + OFF
             sd.ellipse((x - r + 1, y - r + 1, x + r + 2, y + r + 2), fill=140)
     shadow = ndimage.uniform_filter(np.array(sh, float) / 255, 3)
     # (the light painted in, and the lamps' and the neon's alone, for the hub:
@@ -696,7 +788,109 @@ def paint(t, models, lamps, signs):
     t["light"] = light * shadow[..., None]
     t["lamps"] = light - ambient
     image = image * t["light"]
+    # The city far below round the tower (its own lights)
+    image = np.where((~TOWER)[..., None], city_ground(), image)
     return np.clip(np.round(image), 0, 255).astype(np.uint8)
+
+
+# ---- « La Façade » and the city far below ----
+
+#: The lanes' lead-in painted on the deck (px before the parapet); their asphalt, their
+#: chevrons (every CHEVRON_STEP px along), the façade's glass and its windows
+LEAD_IN = 64
+FACADE_ROAD = [(28, 30, 64), (32, 34, 70), (36, 38, 78), (30, 32, 68)]
+FACADE_CHEVRON = (150, 240, 255)
+CHEVRON_STEP = 26
+GLASS = [(22, 18, 44), (26, 20, 50), (20, 16, 40)]
+WINDOWS = [(255, 210, 120), (120, 230, 255), (255, 120, 200), (255, 240, 200)]
+
+
+def road_marks(X, Y):
+    """« La Façade »'s road at the arena points (X, Y px: arrays): its mask, its neon
+    edges, its chevrons pointing the way round (down the west lane, round the U-turn,
+    up the east one)"""
+    road = np.zeros(np.shape(X), bool)
+    across = np.full(np.shape(X), np.inf)
+    along = np.zeros(np.shape(X))
+    for k, lane in enumerate(LANES):
+        on = (np.abs(X - lane) <= LANE_HALF) & (Y <= U_MIDDLE[1])
+        road |= on
+        across = np.where(on, X - lane, across)
+        # (the west lane down, the east one up: their distance along the way round)
+        u_end = U_MIDDLE[1]
+        along = np.where(on, (Y - u_end) if k == 0 else (u_end - Y) + math.pi * U_TURN,
+                         along)
+    r = np.hypot(X - U_MIDDLE[0], Y - U_MIDDLE[1])
+    angle = np.arctan2(Y - U_MIDDLE[1], X - U_MIDDLE[0])
+    on = (np.abs(r - U_TURN) <= LANE_HALF) & (Y > U_MIDDLE[1])
+    road |= on
+    across = np.where(on, r - U_TURN, across)
+    along = np.where(on, U_TURN * (math.pi - angle), along)
+    edge = road & (np.abs(across) >= LANE_HALF - 2.5)
+    chevron = road & (np.abs(across) <= LANE_HALF - 6) & (
+        (along + np.abs(across) * 0.8) % CHEVRON_STEP < 4)
+    return road, edge, chevron
+
+
+def facade_image():
+    """« La Façade »'s panel (the fold's image: its columns along the tower's edge from
+    FOLD_X0, its rows down the wall from the edge): the road on a glass façade with lit
+    windows, a neon frame, hazard stripes round the edge's curve off the road"""
+    w, h = int(FOLD_X1 - FOLD_X0), int(round(FOLD_DEPTH))
+    J, I = np.mgrid[0:h, 0:w].astype(float)
+    X, Y = I + FOLD_X0 + 0.5, J + TOWER1 + 0.5
+    g = np.random.default_rng(2040)
+    small = g.random((h // 2 + 1, w // 2 + 1))
+    noise = np.kron(small, np.ones((2, 2)))[:h, :w]
+    img = pick(noise, GLASS)
+    # The floors' windows: 6 x 8 px cells, a pane each, some lit
+    cells = g.random((h // 8 + 1, w // 6 + 1))
+    tint = g.integers(0, len(WINDOWS), cells.shape)
+    cy, cx = (J // 8).astype(int), (I // 6).astype(int)
+    pane = ((J % 8) >= 2) & ((J % 8) <= 6) & ((I % 6) >= 1) & ((I % 6) <= 4)
+    lit = pane & (cells[cy, cx] < 0.22)
+    colors = np.array(WINDOWS, float)[tint[cy, cx]]
+    img = np.where(pane[..., None], img * 1.5, img)
+    img = np.where(lit[..., None], colors * 0.8, img)
+    # The edge's curve off the road: hazard stripes; the panel's neon frame
+    arc = FOLD_RADIUS * math.pi / 2
+    stripe = ((I + J) // 6) % 2 == 0
+    cornice = J < arc
+    img = np.where((cornice & stripe)[..., None], np.array((200, 170, 50), float), img)
+    img = np.where((cornice & ~stripe)[..., None], np.array((30, 30, 36), float), img)
+    frame = (I < 3) | (I >= w - 3) | (J >= h - 3)
+    img = np.where(frame[..., None], hex_rgb(NEON["cyan"]), img)
+    # The road
+    road, edge, chevron = road_marks(X, Y)
+    img = np.where(road[..., None], pick(noise, FACADE_ROAD), img)
+    img = np.where(edge[..., None], hex_rgb(NEON["cyan"]), img)
+    img = np.where(chevron[..., None], np.array(FACADE_CHEVRON, float), img)
+    return np.clip(np.round(img), 0, 255).astype(np.uint8)
+
+
+def city_ground():
+    """The city far below (seen from the roof): its blocks' dark roofs, its streets
+    (a grid), their lamps and the cars' lights"""
+    g = np.random.default_rng(2041)
+    block = 72
+    street = 14
+    bx, by = (xs + 20) % block, (ys + 44) % block
+    is_street = (bx < street) | (by < street)
+    roofs = pick(np.clip(chunky(41, 4) * 0.8 + 0.1, 0, 0.999),
+                 [(20, 16, 34), (26, 20, 40), (16, 14, 28), (30, 24, 44)])
+    asphalt = np.array((40, 36, 56), float)
+    img = np.where(is_street[..., None], asphalt, roofs)
+    # (the lines down the streets' middles, the lamps at the crossings, the cars)
+    mid = ((np.abs(bx - street / 2) < 0.8) & (by >= street)) | (
+        (np.abs(by - street / 2) < 0.8) & (bx >= street))
+    img = np.where((mid & ((xs + ys) % 10 < 5))[..., None], np.array((120, 100, 60), float), img)
+    lamp = (bx < street) & (by < street) & (np.hypot(bx - 1, by - 1) < 2.5)
+    img = np.where(lamp[..., None], np.array((255, 214, 140), float), img)
+    cars = is_street & (g.random((SIZE, SIZE)) < 0.006)
+    car_color = np.where((g.random((SIZE, SIZE)) < 0.5)[..., None],
+                         np.array((255, 60, 60), float), np.array((255, 250, 220), float))
+    img = np.where(cars[..., None], car_color, img)
+    return img
 
 
 def baked_light(t):
@@ -810,10 +1004,12 @@ def check(heights, grounds, spawns, spots, bases, checkpoints, arena):
     clear = ndimage.binary_erosion(drivable, iterations=5)
 
     def on(x, y):
-        return clear[int(round(y)), int(round(x))]
+        return clear[ij(x, y)]
 
     named = ([("spawn", s) for s in spawns] + [("item", s) for s in spots]
              + [("base", b) for b in bases])
+    # (« La Façade »: the bottom of its U-turn on the wall)
+    named.append(("facade", {"x": U_MIDDLE[0], "y": U_MIDDLE[1] + U_TURN}))
     for cp in checkpoints:
         named.append(("checkpoint", {"x": (cp["a"]["x"] + cp["b"]["x"]) / 2,
                                      "y": (cp["a"]["y"] + cp["b"]["y"]) / 2}))
@@ -822,12 +1018,12 @@ def check(heights, grounds, spawns, spots, bases, checkpoints, arena):
             print(f"  ! {kind} at {p['x']},{p['y']} not on clear drivable ground")
             ok = False
     for s in spawns:
-        if heights[s["y"], s["x"]] > 0.01:
+        if heights[ij(s["x"], s["y"])] > 0.01:
             print(f"  ! spawn {s} not on the floor")
             ok = False
     # Reachability: flood from spawns[0], never climbing more than 1 per pixel
     seen = np.zeros((SIZE, SIZE), bool)
-    sx, sy = spawns[0]["x"], spawns[0]["y"]
+    sy, sx = ij(spawns[0]["x"], spawns[0]["y"])
     seen[sy, sx] = True
     stack = [(sx, sy)]
     while stack:
@@ -839,7 +1035,7 @@ def check(heights, grounds, spawns, spots, bases, checkpoints, arena):
                 seen[ny, nx] = True
                 stack.append((nx, ny))
     for kind, p in named:
-        if not seen[int(round(p["y"])), int(round(p["x"]))]:
+        if not seen[ij(p["x"], p["y"])]:
             print(f"  ! {kind} at {p['x']},{p['y']} unreachable")
             ok = False
     circle = np.hypot(xs - arena["x"], ys - arena["y"]) <= 0.8 * arena["radius"]
@@ -866,7 +1062,9 @@ def main():
         return np.stack([red, green, np.zeros_like(red)], axis=-1).astype(np.uint8)
 
     hm = encode(t["heights"])
-    mesh_hm = encode(mesh_heights(t["heights"]))
+    # (the ground's mesh: the city far below round the tower; the physics keeps the
+    # deck's level there, its walls the grounds')
+    mesh_hm = encode(np.where(TOWER, mesh_heights(t["heights"]), CITY))
 
     maps = ROOT / "img/maps"
     Image.fromarray(image).save(maps / f"{CID}.png", optimize=True)
@@ -874,6 +1072,7 @@ def main():
     Image.fromarray(hm).save(maps / f"{CID}-heights.png", optimize=True)
     Image.fromarray(mesh_hm).save(maps / f"{CID}-mesh-heights.png", optimize=True)
     background().save(maps / f"{CID}-background.png", optimize=True)
+    Image.fromarray(facade_image()).save(maps / f"{CID}-facade.png", optimize=True)
     if preview:
         Image.fromarray(image).save(preview)
         over = image.copy()
@@ -886,6 +1085,22 @@ def main():
     arena = {"x": C[0], "y": C[1], "radius": 272.0}
     bases = [{"x": 104, "y": 440}, {"x": 664, "y": 440}]
     check(t["heights"], grounds, spawns, spots, bases, checkpoints, arena)
+    # (the files' coordinates: the map's, OFF px further than the arena's)
+    for m in models:
+        m["x"], m["y"] = r1(m["x"] + OFF), r1(m["y"] + OFF)
+        for key in ("points", "inner"):
+            if key in m and m["type"] != "rooftop-tower":
+                m[key] = [[r1(x + OFF), r1(y + OFF)] for x, y in m[key]]
+    for p in spawns + spots + bases:
+        p["x"], p["y"] = p["x"] + OFF, p["y"] + OFF
+    for cp in checkpoints:
+        for end in ("a", "b"):
+            cp[end] = {"x": cp[end]["x"] + OFF, "y": cp[end]["y"] + OFF}
+    arena = {"x": C[0] + OFF, "y": C[1] + OFF, "radius": arena["radius"]}
+    fold = {"kind": "fold", "from": [FOLD_X0 + OFF, TOWER1 + OFF],
+            "to": [FOLD_X1 + OFF, TOWER1 + OFF], "radius": FOLD_RADIUS,
+            "depth": round(FOLD_DEPTH, 1), "angle": 90,
+            "texture": f"assets/img/maps/{CID}-facade.png", "neon": NEON["cyan"]}
     start = spawns[0]
     data = {
         "id": CID,
@@ -913,6 +1128,7 @@ def main():
         "meshHeightmap": f"assets/img/maps/{CID}-mesh-heights.png",
         "meshCell": 4,
         "ledges": True,
+        "antiGravity": [fold],
         "models": models,
         "spawns": spawns,
         "itemSpots": spots,

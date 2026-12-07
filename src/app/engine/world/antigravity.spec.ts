@@ -1,8 +1,12 @@
 import { Object3D, PerspectiveCamera, Vector3 } from "three";
 import {
   AntiGravity,
+  AntiGravityFold,
+  AntiGravitySection,
   AntiGravityZone,
   crossSection,
+  foldSection,
+  isFold,
   SurfacePose,
 } from "./antigravity";
 import { AntiGravityRig } from "./antigravity-rig";
@@ -11,6 +15,7 @@ import frostPeak from "../../../assets/json/maps/frost-peak.json";
 import lavaWorks from "../../../assets/json/maps/lava-works.json";
 import ninjaMaze from "../../../assets/json/maps/ninja-maze.json";
 import soupForest from "../../../assets/json/maps/soup-forest.json";
+import rooftop from "../../../assets/json/maps/rooftop-arena.json";
 
 /** A straight zone along +x (map px), its left (map -y) rising to a vertical wall */
 function straightZone(over: Partial<AntiGravityZone> = {}): AntiGravityZone {
@@ -59,7 +64,7 @@ describe("crossSection", () => {
       const point = crossSection(u, 50, 0.5, 1.2);
       length += Math.hypot(
         point.across - previous.across,
-        point.z - previous.z
+        point.z - previous.z,
       );
       previous = point;
     }
@@ -158,6 +163,114 @@ describe("AntiGravity", () => {
   });
 });
 
+/** A fold along the edge y = 100 from x 0 to 200, the map beyond (south) down a wall */
+function southFold(over: Partial<AntiGravityFold> = {}): AntiGravityFold {
+  return {
+    kind: "fold",
+    from: [0, 100],
+    to: [200, 100],
+    radius: 16,
+    depth: 200,
+    angle: 90,
+    ...over,
+  };
+}
+
+describe("foldSection", () => {
+  it("stays flat before the edge", () => {
+    expect(foldSection(-5, 16, Math.PI / 2)).toEqual({
+      along: -5,
+      z: 0,
+      phi: 0,
+    });
+  });
+
+  it("rounds the edge (a quarter pipe), then goes straight down", () => {
+    const arc = (16 * Math.PI) / 2;
+    const end = foldSection(arc, 16, Math.PI / 2);
+    expect(end.along).toBeCloseTo(16, 6);
+    expect(end.z).toBeCloseTo(-16, 6);
+    expect(end.phi).toBeCloseTo(Math.PI / 2, 6);
+    const low = foldSection(arc + 100, 16, Math.PI / 2);
+    expect(low.along).toBeCloseTo(16, 6);
+    expect(low.z).toBeCloseTo(-116, 6);
+    // (up a wall: the same, mirrored)
+    expect(foldSection(arc + 100, 16, Math.PI / 2, false).z).toBeCloseTo(
+      116,
+      6,
+    );
+  });
+
+  it("keeps the map's distances along it (nothing stretched)", () => {
+    let length = 0;
+    let previous = foldSection(0, 16, Math.PI / 2);
+    for (let d = 0.5; d <= 120; d += 0.5) {
+      const point = foldSection(d, 16, Math.PI / 2);
+      length += Math.hypot(point.along - previous.along, point.z - previous.z);
+      previous = point;
+    }
+    expect(length).toBeCloseTo(120, 1);
+  });
+});
+
+describe("AntiGravity: folds", () => {
+  it("leaves the map before the edge and off its ends flat", () => {
+    const track = new AntiGravity([southFold()]);
+    expect(poseAt(track, 100, 90)).toBeNull();
+    expect(poseAt(track, -40, 150)).toBeNull();
+    expect(poseAt(track, 260, 150)).toBeNull();
+    expect(poseAt(track, 100, 320)).toBeNull();
+  });
+
+  it("draws the map past the edge down the wall, its normal outward", () => {
+    const track = new AntiGravity([southFold()]);
+    const arc = (16 * Math.PI) / 2;
+    const pose = poseAt(track, 120, 100 + arc + 60)!;
+    // (drawn 16 px past the edge, 76 down; facing south: world -y)
+    expect(100 + arc + 60 + pose.shiftY).toBeCloseTo(116, 6);
+    expect(pose.shiftX).toBeCloseTo(0, 6);
+    expect(pose.lift).toBeCloseTo(-76, 6);
+    expect(pose.nx).toBeCloseTo(0, 6);
+    expect(pose.ny).toBeCloseTo(-1, 6);
+    expect(pose.nz).toBeCloseTo(0, 6);
+    expect(pose.strength).toBeCloseTo(1, 6);
+  });
+
+  it("pitches the kart and the camera with the wall", () => {
+    const rig = new AntiGravityRig(new AntiGravity([southFold()]));
+    const obj = new Object3D();
+    obj.position.set(120, -200, 0);
+    const pose = rig.placeKart(obj, 120, 200, 0)!;
+    const up = new Vector3(0, 0, 1).applyQuaternion(obj.quaternion);
+    expect(up.y).toBeCloseTo(-1, 6);
+    expect(obj.position.z).toBeCloseTo(pose.lift, 6);
+    const camera = new PerspectiveCamera();
+    const target = new Vector3();
+    for (let i = 0; i < 200; i++) {
+      // (behind the kart going down: north of it, over it)
+      camera.position.set(120, -170, 10);
+      target.set(120, -230, 0);
+      rig.placeCamera(camera, target, 120, 200, 0, pose, 16);
+    }
+    // The camera up the wall from the kart, out from it; looking down it
+    expect(camera.position.z).toBeGreaterThan(obj.position.z + 20);
+    expect(camera.position.y).toBeLessThan(obj.position.y - 5);
+    expect(target.z).toBeLessThan(obj.position.z);
+  });
+
+  it("keeps the banked sections as they were beside a fold", () => {
+    const zone = straightZone();
+    const alone = new AntiGravity([zone]);
+    const both = new AntiGravity([
+      southFold({ from: [0, 900], to: [200, 900] }),
+      zone,
+    ]);
+    expect(both.folds.length).toBe(1);
+    expect(both.zones.length).toBe(1);
+    expect(poseAt(both, 200, -50)).toEqual(poseAt(alone, 200, -50));
+  });
+});
+
 describe("AntiGravityRig", () => {
   it("stands the kart on the surface, its up the normal", () => {
     const rig = new AntiGravityRig(new AntiGravity([straightZone()]));
@@ -228,7 +341,7 @@ describe("Circuits' anti-gravity sections", () => {
     const zones = tina.antiGravity as AntiGravityZone[];
     const track = new AntiGravity(zones);
     expect(
-      poseAt(track, tina.startPosition.x, tina.startPosition.y)
+      poseAt(track, tina.startPosition.x, tina.startPosition.y),
     ).toBeNull();
     const paroi = zones[0];
     const middle = paroi.points[Math.floor(paroi.points.length / 2)];
@@ -240,6 +353,26 @@ describe("Circuits' anti-gravity sections", () => {
     const pose = poseAt(track, lx, ly)!;
     expect(pose.strength).toBe(1);
     expect((pose.angle * 180) / Math.PI).toBeGreaterThan(80);
+  });
+
+  it("Toit Néon: a flat deck, « La Façade » down its tower's wall", () => {
+    const sections = rooftop.antiGravity as AntiGravitySection[];
+    expect(sections.length).toBe(1);
+    const fold = sections[0] as AntiGravityFold;
+    expect(isFold(fold)).toBe(true);
+    const track = new AntiGravity(sections);
+    expect(
+      poseAt(track, rooftop.startPosition.x, rooftop.startPosition.y),
+    ).toBeNull();
+    for (const spawn of rooftop.spawns) {
+      expect(poseAt(track, spawn.x, spawn.y)).toBeNull();
+    }
+    // The bottom of its U-turn: on the wall, upright on it, far under the deck
+    const middle = (fold.from[0] + fold.to[0]) / 2;
+    const pose = poseAt(track, middle, fold.from[1] + fold.depth - 20)!;
+    expect(pose.strength).toBeCloseTo(1, 6);
+    expect(pose.nz).toBeCloseTo(0, 6);
+    expect(pose.lift).toBeLessThan(-150);
   });
 
   it("an empty list changes nothing", () => {
