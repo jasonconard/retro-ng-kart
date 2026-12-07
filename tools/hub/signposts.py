@@ -18,8 +18,8 @@ lit at night.
   their landmark (no site: no arrow up a trail).
 - Each crossroads of 3 branches or more (roads and trails; a site's too: the
   village's, Circuit Tina's, Forêt Potage's...), away from the other sites (SITE_KEEP:
-  their arch and their dressing are there) and out of the city (it has its own street
-  furniture), off the bridges, APART px from another signpost (the roads' crossroads
+  their arch and their dressing are there) and out of the city (signed apart: below),
+  off the bridges, APART px from another signpost (the roads' crossroads
   first): each branch's destination is the nearest site reached by following it (the
   shortest way along the roads, never back through the crossroads) within REACH, or
   further if no choice is left on the way (no fork, a node of 3 roads or more, before
@@ -39,7 +39,15 @@ lit at night.
   arrow points along +y); its site's index in the island's sites (island.json, SITES'
   order) times SITE_SHIFT added to its variant: the engine writes the site's name on
   the arrow (hub-props.ts signpostMaterial: one atlas of every name, no model per
-  name).
+  name). An arrow to a site further than REACH (a long road with no other crossroads)
+  carries its distance in km too (rounded, KM_SHIFT: written after the name).
+- In the city (after every post out of it: those unchanged): its crossroads and
+  trail starts get an urban sign (`signpost` CITY_POST, its plates CITY_LEVELS),
+  pointing to the sites out of the city only (its own passed through), its post at
+  the nearest free spot round the crossroads, off the streets and sidewalks
+  (fin["street_cells"]) and every prop; and where a road leaves the city, a sign back
+  in it by the road, its plates all pointing out along it to the nearest sites that
+  way (none by another post, nor where a site's arch is in sight).
 
 island1_map.py's export calls place_signposts after every site is dressed, the last
 trail laid (the sakura temple's) and the tunnel bored (after lay_half_tunnels),
@@ -109,11 +117,33 @@ PAST = 700.0
 TRAIL_MEET = 40.0
 #: px: two signposts at least this far apart
 APART = 400.0
-#: The post's variant, the arrows' (from the top down); the site's index times this
-#: added to an arrow's variant (hub-props.ts SIGNPOST_SITE)
+#: The post's variant, the arrows' (from the top down); the city's (a metal post, its
+#: white plates); the site's index times SITE_SHIFT added to an arrow's variant
+#: (hub-props.ts SIGNPOST_SITE), its distance in km (rounded, a site further than
+#: REACH, KM_MAX at most) times KM_SHIFT (hub-props.ts SIGNPOST_KM); px a km
 POST = 1
 LEVELS = (2, 4, 8, 16)
-SITE_SHIFT = 32
+CITY_POST = 32
+CITY_LEVELS = (64, 128, 256, 512)
+SITE_SHIFT = 1024
+KM_SHIFT = SITE_SHIFT * 64
+KM_MAX = 12
+KM = 1000.0
+#: In the city: px kept from the roads' centreline (past their sidewalk,
+#: city_streets.ROAD_SIDEWALK); px from a crossroads' centre to its post: first try,
+#: last, step
+CITY_ROAD_KEEP = 58.0
+CITY_POST_FROM = (40.0, 220.0, 6.0)
+#: The city's exits: a road out of the city this far at least past its edge (px);
+#: the sign back in the city this far along the road (px: first try, last, step), this
+#: far from its centreline (px: first, last, step); at most this many plates
+EXIT_OUT = 160.0
+EXIT_BACK = (40.0, 480.0, 16.0)
+EXIT_SIDE = (58.0, 150.0, 6.0)
+EXIT_ARROWS = 3
+#: px: no sign at an exit this close to another signpost, nor where the nearest site that way is this close (its arch in sight)
+EXIT_APART = 800.0
+EXIT_NEAR = 600.0
 #: Scale % (drawn HUB_PROP_SCALE bigger), a slight spread
 SCALE = (100, 108)
 #: degrees: the post's own turn (its square section), a slight spread
@@ -220,8 +250,10 @@ def _trail_nodes(nodes, roads, trails):
 
 def _graph(roads, nodes):
     """The edges along each road between its nodes: adjacency {node: [(other, length,
-    direction leaving the node (unit, px))]}"""
+    direction leaving the node (unit, px))]}, and each road's nodes along it [(px
+    along the road, node)]"""
     adj = {n: [] for n in range(len(nodes))}
+    along = []
     for pts, s in roads:
         events = []
         for n, node in enumerate(nodes):
@@ -241,6 +273,7 @@ def _graph(roads, nodes):
             if d < END_SITE:
                 events.append((s[end], n))
         events.sort()
+        along.append(events)
         for (s0, n0), (s1, n1) in zip(events, events[1:]):
             if n0 == n1 or s1 - s0 < 1:
                 continue
@@ -253,7 +286,7 @@ def _graph(roads, nodes):
 
             adj[n0].append((n1, s1 - s0, aim(n0, s0, s1)))
             adj[n1].append((n0, s1 - s0, aim(n1, s1, s0)))
-    return adj
+    return adj, along
 
 
 def _forks(adj):
@@ -261,10 +294,13 @@ def _forks(adj):
     return {n for n, edges in adj.items() if len({m for m, _, _ in edges}) >= 3}
 
 
-def _nearest_sites(adj, nodes, start, length, banned, forks):
+def _nearest_sites(adj, nodes, start, length, banned, forks, skip=frozenset(),
+                   through=False):
     """The sites reached from `start` (already `length` px away), never through
     `banned`, by the shortest way: {site: px}, those within REACH or with no fork on
-    the way before their last PAST px"""
+    the way before their last PAST px; the sites in `skip` passed through as
+    crossroads (the city's own, for its signposts); `through`: the way goes on past
+    every site (else it stops at the first one)"""
     best = {start: (length, length if start in forks else None)}
     heap = [(length, start)]
     sites = {}
@@ -274,11 +310,12 @@ def _nearest_sites(adj, nodes, start, length, banned, forks):
             continue
         # (the first fork on the way, px)
         fork = best[n][1]
-        if nodes[n]["site"] is not None:
+        if nodes[n]["site"] is not None and nodes[n]["site"] not in skip:
             if d <= REACH or fork is None or d - fork <= PAST:
                 sites.setdefault(nodes[n]["site"], d)
             # (the way goes on past a site: the arrow names the first one)
-            continue
+            if not through:
+                continue
         for m, length, _ in adj[n]:
             if m == banned or d + length >= best.get(m, (math.inf,))[0]:
                 continue
@@ -287,11 +324,12 @@ def _nearest_sites(adj, nodes, start, length, banned, forks):
     return sites
 
 
-def _destinations(adj, nodes, n, forks):
-    """A crossroads' arrows: [(site, px, direction)], the nearest first, a site once"""
+def _destinations(adj, nodes, n, forks, skip=frozenset()):
+    """A crossroads' arrows: [(site, px, direction)], the nearest first, a site once
+    (none of `skip`'s)"""
     options = []
     for m, length, direction in adj[n]:
-        reach = _nearest_sites(adj, nodes, m, length, n, forks)
+        reach = _nearest_sites(adj, nodes, m, length, n, forks, skip)
         options.append((direction, sorted(reach.items(), key=lambda kv: kv[1])))
     # (the shortest ways first: a site taken by a branch is not shown by another)
     taken = {}
@@ -312,24 +350,56 @@ def _destinations(adj, nodes, n, forks):
     return out[:ARROWS[1]]
 
 
+def _city_exits(dense, along, in_city):
+    """Where the roads leave the city: [(road, sample, +1 or -1: the way out along
+    the road, the node out that way, px to it, the node back in the city or None)],
+    each road out of it for EXIT_OUT px at least past its edge"""
+    out = []
+    run = max(1, int(EXIT_OUT / STEP))
+    for r, (pts, s) in enumerate(dense):
+        inside = np.array([in_city(p) for p in pts])
+        for k in range(len(pts)):
+            for way in (1, -1):
+                # (in at k, out for `run` samples past it the way out)
+                ahead = [k + way * q for q in range(1, run + 1)]
+                if not inside[k] or not all(0 <= q < len(pts) for q in ahead) or \
+                        inside[ahead].any():
+                    continue
+                if way == 1:
+                    after = [(e - s[k], n) for e, n in along[r] if e > s[k]]
+                    before = [(s[k] - e, n) for e, n in along[r] if e <= s[k]]
+                else:
+                    after = [(s[k] - e, n) for e, n in along[r] if e < s[k]]
+                    before = [(e - s[k], n) for e, n in along[r] if e >= s[k]]
+                if not after:
+                    continue
+                length, m = min(after)
+                back = min(before)[1] if before else None
+                out.append((r, k, way, m, length, back))
+    return out
+
+
 def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
                     footprints, scale_k, seed):
     """Signposts at the island's crossroads (see above). `roads`: the island's roads
     and the tunnel's (px polylines, not the circuits' nor the trails); `sites`: [(id,
     px)] in the island's sites' order; `trails`: px polylines; `footprints`: the
-    buildings' half extents (model units); `scale_k`: the props drawn this much bigger. Returns the
-    props (the plants under the posts removed, the signposts added)"""
+    buildings' half extents (model units); `scale_k`: the props drawn this much bigger;
+    fin["street_cells"]: the city's streets and sidewalks (city_streets.py), kept
+    clear. Returns the props (the plants under the posts removed, the signposts
+    added)"""
     rng = np.random.default_rng(seed)
     rows, cols = fin["h"].shape
     city = names.index("city")
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"] | \
         fin["sea"]
+    streets = fin.get("street_cells", np.zeros((rows, cols), bool))
     dense = [_densify(r) for r in roads]
     site_px = [(sid, np.asarray(p, float)) for sid, p in sites]
     trail_dense = [_densify(t) for t in trails if len(t) > 1]
     nodes = _nodes(_meetings(dense), site_px)
     _trail_nodes(nodes, dense, trail_dense)
-    adj = _graph(dense, nodes)
+    adj, along = _graph(dense, nodes)
     forks = _forks(adj)
     all_road = np.concatenate([p for p, _ in dense])
     trail_pts = [p for p, _ in trail_dense]
@@ -337,18 +407,31 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
     plants = {prop_types.index(t) for t in PLANTS if t in prop_types}
     xy = np.array([[p[1], p[2]] for p in props], float)
 
-    def spot_free(c):
+    def in_city(c):
+        j = min(rows - 1, max(0, int(round(c[1] / cell))))
+        i = min(cols - 1, max(0, int(round(c[0] / cell))))
+        return fin["biome"][j, i] == city
+
+    # (the sites in the city: its signposts point out of it, through them)
+    city_sites = frozenset(k for k, (_, p) in enumerate(site_px) if in_city(p))
+
+    def spot_free(c, urban=False):
         j = int(round(c[1] / cell))
         i = int(round(c[0] / cell))
         if not (HARD_KEEP <= j < rows - HARD_KEEP and HARD_KEEP <= i < cols - HARD_KEEP):
             return False
         if hard[j - HARD_KEEP:j + HARD_KEEP + 1, i - HARD_KEEP:i + HARD_KEEP + 1].any():
             return False
-        if fin["biome"][j, i] == city:
+        # (in the city: off its streets and sidewalks, at their edge; out of it: never
+        # in it)
+        if urban and streets[j, i]:
+            return False
+        if not urban and fin["biome"][j, i] == city:
             return False
         if min(np.hypot(*(p - c)) for _, p in site_px) < SITE_POST_KEEP:
             return False
-        if np.min(np.hypot(all_road[:, 0] - c[0], all_road[:, 1] - c[1])) < ROAD_KEEP:
+        if np.min(np.hypot(all_road[:, 0] - c[0], all_road[:, 1] - c[1])) < \
+                (CITY_ROAD_KEEP if urban else ROAD_KEEP):
             return False
         if len(trail_all) and \
                 np.min(np.hypot(trail_all[:, 0] - c[0], trail_all[:, 1] - c[1])) < TRAIL_KEEP:
@@ -356,7 +439,9 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
         near = np.flatnonzero((np.abs(xy[:, 0] - c[0]) < 200) & (np.abs(xy[:, 1] - c[1]) < 200))
         for q in near:
             p = props[q]
-            if p[0] in plants:
+            # (the plants under a post removed; in the city, its planters' and parks'
+            # trees kept clear)
+            if p[0] in plants and not urban:
                 continue
             kind = prop_types[p[0]]
             if kind in footprints:
@@ -371,9 +456,36 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
     removed = set()
     counts = {}
     posts = []
+
+    def stand(spot, arrows, urban, what):
+        """A post at `spot`, its arrows [(site, px, direction)] from the top down"""
+        scale = int(rng.integers(SCALE[0], SCALE[1] + 1))
+        x, y = int(round(spot[0])), int(round(spot[1]))
+        # (the post turned a little, its arrows toward their branch)
+        out.append([prop_types.index("signpost"), x, y, scale,
+                    int(rng.integers(-TURN, TURN + 1)) % 360, CITY_POST if urban else POST])
+        for level, (site, d, v) in zip(CITY_LEVELS if urban else LEVELS, arrows):
+            # (as island1_map.facing: the model's +y toward the branch)
+            rot = math.degrees(math.atan2(-v[0], -v[1])) % 360
+            # (a site further than REACH: its distance in km on the arrow)
+            km = int(round(d / KM)) if d > REACH else 0
+            out.append([prop_types.index("signpost"), x, y, scale, int(round(rot)) % 360,
+                        level + SITE_SHIFT * site + KM_SHIFT * (km if km <= KM_MAX else 0)])
+        key = ("city " if urban else "") + str(len(arrows))
+        counts[key] = counts.get(key, 0) + 1
+        if not urban:
+            for q in np.flatnonzero(np.hypot(xy[:, 0] - x, xy[:, 1] - y) < CLEAR):
+                if props[q][0] in plants:
+                    removed.add(int(q))
+        print("signposts: %d, %d%s: %s" % (x, y, what, ", ".join(
+            "%s %.0f px" % (site_px[s][0], d) for s, d, _ in arrows)))
+
     # (the roads' crossroads first, then where a trail leaves a road: APART from the
-    # posts already standing)
-    for n in sorted(range(len(nodes)), key=lambda n: (n not in forks, n)):
+    # posts already standing; out of the city, then in it)
+    order = sorted(range(len(nodes)), key=lambda n: (n not in forks, n))
+    order = [n for n in order if not in_city(nodes[n]["p"])] + \
+        [n for n in order if in_city(nodes[n]["p"])]
+    for n in order:
         node = nodes[n]
         branches = adj[n]
         trail_dirs = node.get("trails", [])
@@ -382,15 +494,17 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
         c0 = node["p"]
         if any(np.hypot(*(c0 - q)) < APART for q in posts):
             continue
-        # (a site's own crossroads signed, not one by another site)
-        if min(np.hypot(*(p - c0)) for k, (_, p) in enumerate(site_px)
-               if k != node["site"]) < SITE_KEEP:
+        urban = in_city(c0)
+        # (a site's own crossroads signed, not one by another site; in the city, its
+        # sites' arches kept clear of the post only)
+        if min([np.hypot(*(p - c0)) for k, (_, p) in enumerate(site_px)
+                if k != node["site"] and not (urban and k in city_sites)] +
+               [math.inf]) < SITE_KEEP:
             continue
         j0, i0 = int(round(c0[1] / cell)), int(round(c0[0] / cell))
-        if fin["biome"][j0, i0] == city or \
-                fin["bridge"][max(0, j0 - 4):j0 + 5, max(0, i0 - 4):i0 + 5].any():
+        if fin["bridge"][max(0, j0 - 4):j0 + 5, max(0, i0 - 4):i0 + 5].any():
             continue
-        arrows = _destinations(adj, nodes, n, forks)
+        arrows = _destinations(adj, nodes, n, forks, city_sites if urban else frozenset())
         if len(arrows) < (ARROWS[0] if n in forks else TRAIL_ARROWS):
             continue
         # (the post in the widest corners first, on their bisector)
@@ -402,7 +516,20 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
             gaps.append((b - a, (a + b) / 2))
         gaps.sort(reverse=True)
         spot = None
-        for _, mid in gaps:
+        if urban:
+            # (in the city, the nearest free spot round the crossroads: its streets
+            # and their buildings leave a few, at a block's corner; the widest corners
+            # first)
+            turns = [mid for _, mid in gaps] + [math.radians(a) for a in range(0, 360, 10)]
+            for r in np.arange(CITY_POST_FROM[0], CITY_POST_FROM[1] + 0.1, CITY_POST_FROM[2]):
+                for mid in turns:
+                    c = c0 + r * np.array([math.cos(mid), math.sin(mid)])
+                    if spot_free(c, True):
+                        spot = c
+                        break
+                if spot is not None:
+                    break
+        for _, mid in gaps if not urban else ():
             for r in np.arange(POST_FROM[0], POST_FROM[1] + 0.1, POST_FROM[2]):
                 c = c0 + r * np.array([math.cos(mid), math.sin(mid)])
                 if spot_free(c):
@@ -414,24 +541,48 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
             print("signposts: no room at the crossroads %d, %d" % tuple(c0))
             continue
         posts.append(c0)
-        scale = int(rng.integers(SCALE[0], SCALE[1] + 1))
-        x, y = int(round(spot[0])), int(round(spot[1]))
-        # (the post turned a little, its arrows toward their branch)
-        out.append([prop_types.index("signpost"), x, y, scale,
-                    int(rng.integers(-TURN, TURN + 1)) % 360, POST])
-        for level, (site, _, d) in zip(LEVELS, arrows):
-            # (as island1_map.facing: the model's +y toward the branch)
-            rot = math.degrees(math.atan2(-d[0], -d[1])) % 360
-            out.append([prop_types.index("signpost"), x, y, scale, int(round(rot)) % 360,
-                        level + SITE_SHIFT * site])
-        counts[len(arrows)] = counts.get(len(arrows), 0) + 1
-        for q in np.flatnonzero(np.hypot(xy[:, 0] - x, xy[:, 1] - y) < CLEAR):
-            if props[q][0] in plants:
-                removed.add(int(q))
-        print("signposts: %d, %d%s: %s" % (x, y, "" if n in forks else " (trail)",
-                                           ", ".join("%s %.0f px" % (site_px[s][0], d)
-                                                     for s, d, _ in arrows)))
+        stand(spot, arrows, urban, ("" if n in forks else " (trail)") +
+              (" (city)" if urban else ""))
+
+    # (the city's exits: where a road leaves it, an urban sign back in it by the road,
+    # its plates all pointing out along the road to the nearest sites that way)
+    for r, k, way, m, length, back in _city_exits(dense, along, in_city):
+        pts, s = dense[r]
+        if any(np.hypot(*(pts[k] - q)) < EXIT_APART for q in posts):
+            continue
+        reach = _nearest_sites(adj, nodes, m, length, back, forks, city_sites, True)
+        arrows = sorted(reach.items(), key=lambda kv: kv[1])[:EXIT_ARROWS]
+        # (none where a site's arch is in sight: it shows the way)
+        if not arrows or arrows[0][1] < EXIT_NEAR:
+            continue
+        spot = None
+        for t in np.arange(EXIT_BACK[0], EXIT_BACK[1] + 0.1, EXIT_BACK[2]):
+            q = s[k] - way * t
+            if not s[0] <= q <= s[-1]:
+                break
+            p = np.array([np.interp(q, s, pts[:, 0]), np.interp(q, s, pts[:, 1])])
+            # (the way out along the road there)
+            a = np.array([np.interp(q + way * AIM, s, pts[:, 0]),
+                          np.interp(q + way * AIM, s, pts[:, 1])]) - p
+            a /= max(np.hypot(*a), 1e-9)
+            for side in np.arange(EXIT_SIDE[0], EXIT_SIDE[1] + 0.1, EXIT_SIDE[2]):
+                for hand in (1, -1):
+                    c = p + hand * side * np.array([-a[1], a[0]])
+                    if in_city(c) and spot_free(c, True):
+                        spot = (c, a, t)
+                        break
+                if spot is not None:
+                    break
+            if spot is not None:
+                break
+        if spot is None:
+            print("signposts: no room at the city's exit %d, %d" % tuple(pts[k]))
+            continue
+        c, a, t = spot
+        posts.append(pts[k])
+        stand(c, [(site, d + t, a) for site, d in arrows], True, " (city's exit)")
+
     print("signposts: %d (%s arrows), %d plants removed" % (
-        sum(counts.values()), ", ".join("%d × %d" % (v, k) for k, v in sorted(counts.items())),
+        sum(counts.values()), ", ".join("%d × %s" % (v, k) for k, v in sorted(counts.items())),
         len(removed)))
     return [p for q, p in enumerate(props) if q not in removed] + out

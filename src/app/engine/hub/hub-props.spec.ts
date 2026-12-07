@@ -4,6 +4,7 @@ import {
   PropMaterials,
   propModel,
   PropPlacer,
+  SIGNPOST_KM,
   SIGNPOST_SITE,
 } from "./hub-props";
 import {
@@ -1573,20 +1574,27 @@ describe("hub props: the crossroads' signposts", () => {
 
   it("draws its post within its solid, its arrows stopping nothing", () => {
     expect(SOLID_PROPS["signpost"]).toBeUndefined();
-    expect(SOLID_VARIANTS["signpost"]).toEqual({ 1: 1.2 });
-    let top = 0;
-    for (let i = 0; i < (part?.count ?? 0); i++) {
-      const z = position?.getZ(i) ?? 0;
-      if (part?.getX(i) !== 1 || z < 1.2) {
-        continue;
+    expect(SOLID_VARIANTS["signpost"]).toEqual({ 1: 1.2, 32: 0.8 });
+    // (the wooden post, the city's metal one)
+    for (const [bit, solid] of [
+      [1, 1.2],
+      [32, 0.8],
+    ]) {
+      let top = 0;
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        const z = position?.getZ(i) ?? 0;
+        if (part?.getX(i) !== bit || z < 1.2) {
+          continue;
+        }
+        // (its shaft and cap, its clamps; the stones or the concrete at its foot
+        // let the kart brush by)
+        const x = position?.getX(i) ?? 0;
+        const y = position?.getY(i) ?? 0;
+        expect(Math.hypot(x, y), `${bit}`).toBeLessThanOrEqual(solid + 0.2);
+        top = Math.max(top, z);
       }
-      // (its shaft and cap; the stones at its foot let the kart brush by)
-      const x = position?.getX(i) ?? 0;
-      const y = position?.getY(i) ?? 0;
-      expect(Math.hypot(x, y)).toBeLessThanOrEqual(1.25);
-      top = Math.max(top, z);
+      expect(top, `${bit}`).toBeGreaterThan(25);
     }
-    expect(top).toBeGreaterThan(26);
   });
 
   it("puts a glowing lantern on its post's top, none on its arrows", () => {
@@ -1603,15 +1611,15 @@ describe("hub props: the crossroads' signposts", () => {
     expect(lantern).toBeGreaterThan(0);
   });
 
-  it("points its 4 arrows along +y, one above the other, over a kart", () => {
+  it("points its 4 arrows (4 plates in the city) along +y, one above the other, over a kart", () => {
     const arrows = new Map<
       number,
       { low: number; high: number; tip: number }
     >();
     for (let i = 0; i < (part?.count ?? 0); i++) {
       const bit = part?.getX(i) ?? 0;
-      expect([1, 2, 4, 8, 16]).toContain(bit);
-      if (bit === 1) {
+      expect([1, 2, 4, 8, 16, 32, 64, 128, 256, 512]).toContain(bit);
+      if (bit === 1 || bit === 32) {
         continue;
       }
       const arrow = arrows.get(bit) ?? { low: 99, high: 0, tip: 0 };
@@ -1623,22 +1631,31 @@ describe("hub props: the crossroads' signposts", () => {
       expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThan(0.35);
       arrows.set(bit, arrow);
     }
-    expect([...arrows.keys()].sort((a, b) => a - b)).toEqual([2, 4, 8, 16]);
-    let below = Infinity;
-    for (const bit of [2, 4, 8, 16]) {
-      const arrow = arrows.get(bit);
-      expect(arrow?.tip, `${bit}`).toBeGreaterThan(17);
-      // (each under the one before, apart)
-      expect(arrow?.high, `${bit}`).toBeLessThan(below);
-      below = arrow?.low ?? 0;
+    expect([...arrows.keys()].sort((a, b) => a - b)).toEqual([
+      2, 4, 8, 16, 64, 128, 256, 512,
+    ]);
+    for (const bits of [
+      [2, 4, 8, 16],
+      [64, 128, 256, 512],
+    ]) {
+      let below = Infinity;
+      for (const bit of bits) {
+        const arrow = arrows.get(bit);
+        expect(arrow?.tip, `${bit}`).toBeGreaterThan(17);
+        // (each under the one before, apart)
+        expect(arrow?.high, `${bit}`).toBeLessThan(below);
+        below = arrow?.low ?? 0;
+      }
+      // (the lowest well above the ground: drawn 1.5 times bigger)
+      expect(below).toBeGreaterThan(7);
     }
-    // (the lowest well above the ground: drawn 1.5 times bigger)
-    expect(below).toBeGreaterThan(7);
   });
 
   it("marks its arrows' faces for the site's name, readable from both sides", () => {
     expect(label).toBeTruthy();
-    expect(SIGNPOST_SITE).toBe(32);
+    // (over the variants' bits, the site's index, then the distance in km)
+    expect(SIGNPOST_SITE).toBe(1024);
+    expect(SIGNPOST_KM).toBe(SIGNPOST_SITE * 64);
     let named = 0;
     for (let i = 0; i < (label?.count ?? 0); i++) {
       const u = label?.getX(i) ?? -1;
@@ -1649,7 +1666,7 @@ describe("hub props: the crossroads' signposts", () => {
       }
       named++;
       // (on an arrow's faces only, within the atlas' row)
-      expect(part?.getX(i)).toBeGreaterThan(1);
+      expect([1, 32]).not.toContain(part?.getX(i));
       expect(Math.abs(Math.abs(position?.getX(i) ?? 0) - 0.3)).toBeLessThan(
         1e-4
       );
@@ -1666,8 +1683,8 @@ describe("hub props: the crossroads' signposts", () => {
         expect(u).toBeCloseTo((position?.getX(i) ?? 0) > 0 ? 0 : text, 5);
       }
     }
-    // (4 arrows, 2 faces each: a quad and a tip)
-    expect(named).toBe(4 * 2 * 9);
+    // (4 arrows and 4 plates, 2 faces each: a quad and a tip)
+    expect(named).toBe(8 * 2 * 9);
   });
 
   it("draws them in their own material (the names' atlas)", () => {
