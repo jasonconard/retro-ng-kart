@@ -52,6 +52,13 @@ const RIBBON_MAX_STEP = 2;
 const ROAD_HALF = 26;
 const ROAD_EDGE = 4;
 const ROAD_LIFT = 1.2;
+/**
+ * A dirt trail's ribbon: its edges' width, a little lower than the roads' (a road
+ * drawn over a trail starting under it), its colour when the island has none
+ */
+const TRAIL_EDGE = 3;
+const TRAIL_LIFT = 0.9;
+const TRAIL_COLOR: Rgb = [150, 112, 74];
 /** The roads' points every this many map px */
 const ROAD_SAMPLE = 12;
 /** A river's or lake's points: their distance to the shore is searched this far (cells) */
@@ -83,6 +90,8 @@ interface Chunk {
 interface RoadSamples {
   /** Half the ribbon's width (map px) */
   half: number;
+  /** A dirt trail (its own colour, no bridge) */
+  trail: boolean;
   x: Float64Array;
   y: Float64Array;
   dx: Float64Array;
@@ -114,6 +123,7 @@ export class Chunks {
    */
   private mixCounts = new Uint8Array(0);
   private readonly road: Rgb;
+  private readonly trail: Rgb;
   private readonly bridge: Rgb;
   private readonly lava: Rgb;
   private readonly water: Rgb;
@@ -157,13 +167,18 @@ export class Chunks {
     // (the island's colors as the textures: written as they are)
     this.colors = info.biomes.map((biome) => this.linear(biome.color));
     this.road = this.linear(info.roadColor);
+    this.trail = this.linear(info.trailColor ?? TRAIL_COLOR);
     this.bridge = this.linear(info.bridgeColor);
     this.lava = this.linear(info.lavaColor);
     this.water = this.linear(info.waterColor);
     this.ice = this.linear(info.iceColor);
     this.snowBiome = info.biomes.findIndex((biome) => biome.id === "snow");
     this.roadSamples = info.roads.map((road, k) =>
-      Chunks.sampleRoad(road, info.roadHalves?.[k] ?? ROAD_HALF)
+      Chunks.sampleRoad(
+        road,
+        info.roadHalves?.[k] ?? ROAD_HALF,
+        info.roadStyles?.[k] === "trail"
+      )
     );
     setHubGroundBiomes(info.biomes);
   }
@@ -426,7 +441,8 @@ export class Chunks {
 
   private static sampleRoad(
     road: [number, number][],
-    half: number
+    half: number,
+    trail = false
   ): RoadSamples {
     const xs: number[] = [];
     const ys: number[] = [];
@@ -449,6 +465,7 @@ export class Chunks {
     const n = xs.length;
     const samples: RoadSamples = {
       half,
+      trail,
       x: Float64Array.from(xs),
       y: Float64Array.from(ys),
       dx: new Float64Array(n),
@@ -496,11 +513,18 @@ export class Chunks {
       this.road[1] * 0.55,
       this.road[2] * 0.55,
     ];
+    const trailEdge: Rgb = [
+      this.trail[0] * 0.75,
+      this.trail[1] * 0.75,
+      this.trail[2] * 0.75,
+    ];
     for (const road of this.roadSamples) {
+      const rim = road.trail ? TRAIL_EDGE : ROAD_EDGE;
+      const lift = road.trail ? TRAIL_LIFT : ROAD_LIFT;
       const offsets = [
         -road.half,
-        -road.half + ROAD_EDGE,
-        road.half - ROAD_EDGE,
+        -road.half + rim,
+        road.half - rim,
         road.half,
       ];
       if (
@@ -533,15 +557,20 @@ export class Chunks {
         for (const offset of offsets) {
           const px = cx + nx * offset;
           const py = cy + ny * offset;
-          const z = Math.max(center, height(px, py, center)) + ROAD_LIFT;
+          const z = Math.max(center, height(px, py, center)) + lift;
           row.push(px - x0, -(py - y0), z);
         }
         const attr = island.attrAt(cx, cy);
         const bridge = (attr & ATTR_BRIDGE) !== 0;
         if (previous) {
-          const core = bridge || previousBridge ? this.bridge : this.road;
+          let core = bridge || previousBridge ? this.bridge : this.road;
+          let side = edge;
+          if (road.trail) {
+            core = this.trail;
+            side = trailEdge;
+          }
           for (let strip = 0; strip < 3; strip++) {
-            const rgb = strip === 1 ? core : edge;
+            const rgb = strip === 1 ? core : side;
             const a = strip * 3;
             const b = a + 3;
             this.quad(positions, colors, previous, row, a, b, rgb);

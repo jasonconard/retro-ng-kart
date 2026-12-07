@@ -440,6 +440,38 @@ model units); no wall section under a gallery. Island 1: 65 wall sections, 3
 galleries (15 segments) on the road up to Frost Peak, around (17786, 5193),
 (18700, 5463) and (18960, 5614).
 
+## Trails (`trails.py`)
+
+`export` calls `lay_trails` last, after the mountain roads (its own random numbers:
+SEED + 2018; every road, bridge and other prop unchanged, apart from the plants
+removed along the trails). The places: lookouts on crests (local tops of the smoothed
+height between 140 and 760 px, 110 px above the ground 30 cells around) and on sea
+cliffs (3 to 9 cells from the sea, above 45 px), the desert's ruin clusters (8 pieces
+at least), one fall per run of falls (`waterfalls.py`), the lighthouses, the alien
+ship, the giant statues and the stone refuges; none with a road's centreline within
+420 px (already served), the race sites kept 360 px clear, ends 900 px apart, starts
+300 px apart, quotas per kind, 12 trails at most. Each trail is a Dijkstra shortest
+path (scipy csgraph, a 240-cell window, 8 neighbours) from a ring of free cells round
+the place to the nearest road cell: no move steeper than 40 %, the cost the length
+times 1 + 3 x the slope, plus the cross slope beyond 25 %, the trees' cells and the
+water's edge; never over the water, lava, bridges, circuits or the solid props (their
+footprint plus 10 px). The path is smoothed (only while it stays on free cells), its
+start pulled onto the road's centreline. The ground is not cut nor filled: the points
+within 0.7 cells of the line (fading out by 1.4) eased toward the trail's smoothed
+profile, by 6 px at most. The plants and small things within 13 + 6 px (plus their
+trunk) are removed. A lookout's end: three `parapet` sections (hue 0) in an arc 2
+cells out toward the view (the direction the ground falls away most, the sea for a
+cliff) and a `gardenprop` bench (variant 2) facing it.
+
+`island.json`: the trails appended to `roads` (after the circuits' roads), their half
+width 13 in `roadHalves`, `roadStyles` ("road" / "trail") and `trailColor`; chunks.ts
+draws a trail's ribbon in its earth colour, its edges darker and narrower, a little
+lower than a road's (the road wins where a trail starts under it); not painted far
+away (natural ground, no road bit). The minimap gets a thin line. Island 1: crests
+(13520, 2688), (23808, 6064); cliffs (3488, 4192), (3968, 17312); falls (14646, 5056),
+(19859, 6370); ruins (26404, 16375), (23141, 16823); the alien ship (19210, 14540);
+statues (16488, 17944), (16904, 15656); the lighthouse (4200, 2440).
+
 ## Circuits laid into the island (`circuits.py`)
 
 `island1_map.py --export` stamps every circuit of `CIRCUITS` into the grid after

@@ -41,6 +41,7 @@ from waterfalls import place_falls
 from fauna import place_fauna
 from mountain_roads import lay_mountain_roads
 from mountain_sites import place_mountain_sites
+from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
 
 SEED = 1987
 CELL = 16
@@ -1698,7 +1699,7 @@ def place_props(data, fin):
     return buildings + props
 
 
-def minimap(data, fin, circuit_roads=(), scale=32):
+def minimap(data, fin, circuit_roads=(), trails=(), scale=32):
     names = data["names"]
     palette = np.array([export_color(BIOMES[n]) for n in names], dtype=np.float64)
     color = palette[fin["biome"]]
@@ -1716,6 +1717,9 @@ def minimap(data, fin, circuit_roads=(), scale=32):
         draw.line([(x * W / f, y * H / f) for x, y in pts], fill=(70, 62, 58), width=2)
     for pts in circuit_roads:
         draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=3)
+    for pts in trails:
+        draw.line([(x / scale, y / scale) for x, y in pts],
+                  fill=tuple(int(c * 0.8) for c in TRAIL_COLOR), width=1)
     return img
 
 
@@ -1786,6 +1790,14 @@ def export(data, out_dir):
         fin, CELL, names, PROP_TYPES, props,
         [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
         ROAD_HALF, SEED + 2015)
+    # The dirt trails to the lookouts, lone ruins, falls, lighthouses... (last: the
+    # roads, bridges and every other prop stay where they were; the plants along them
+    # removed, a narrow band of ground eased under them)
+    props, lookout_props, trails = lay_trails(
+        fin, CELL, names, PROP_TYPES, props, falls,
+        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
+        SEED + 2018)
+    props += lookout_props
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
@@ -1827,7 +1839,7 @@ def export(data, out_dir):
 
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
-    minimap(data, fin, circuit_roads).save(os.path.join(out_dir, "minimap.png"))
+    minimap(data, fin, circuit_roads, trails).save(os.path.join(out_dir, "minimap.png"))
     shore_map(fin).save(os.path.join(out_dir, "shore.png"))
 
     sites = []
@@ -1860,7 +1872,7 @@ def export(data, out_dir):
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         "sites": sites,
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
-        "roads": [resample_px(r) for r in data["roads"]] + circuit_roads,
+        "roads": [resample_px(r) for r in data["roads"]] + circuit_roads + trails,
         # The circuits' own ground (their maps, turned)
         "decals": [decal_image(c, out_dir) for c in CIRCUITS] + farm_decals(fin, out_dir),
         # The glowing mushrooms' light (a pixel per cell over its box)
@@ -1869,7 +1881,12 @@ def export(data, out_dir):
                      "height": fin["glow_box"][3] * CELL}}
            if fin["glow_map"] is not None else {}),
         # (each road's half width, map px: the circuits' are wider)
-        "roadHalves": [26] * len(data["roads"]) + circuit_halves,
+        "roadHalves": [26] * len(data["roads"]) + circuit_halves +
+        [TRAIL_HALF] * len(trails),
+        # (each road's style: the dirt trails drawn in their own colour, trails.py)
+        "roadStyles": ["road"] * (len(data["roads"]) + len(circuit_roads)) +
+        ["trail"] * len(trails),
+        "trailColor": list(TRAIL_COLOR),
         "rivers": [resample_px(r) for r in data["river_paths"]],
         "propTypes": PROP_TYPES,
         "minimap": "minimap.png", "minimapScale": 32,

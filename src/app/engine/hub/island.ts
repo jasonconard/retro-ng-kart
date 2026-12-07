@@ -68,6 +68,10 @@ export interface IslandInfo {
   roads: [number, number][][];
   /** Each road's half width (map px), else ROAD_HALF (the circuits' roads are wider) */
   roadHalves?: number[];
+  /** Each road's style: "trail" for the dirt trails (trailColor), else a road */
+  roadStyles?: ("road" | "trail")[];
+  /** The dirt trails' colour (beaten earth) */
+  trailColor?: Rgb;
   /** The glowing mushrooms' light (hub-light.ts): its image, its box (map px) */
   glow?: { image: string; x: number; y: number; width: number; height: number };
   /** The circuits' own ground (their maps) */
