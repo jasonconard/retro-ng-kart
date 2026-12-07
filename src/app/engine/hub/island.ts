@@ -346,6 +346,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   dojowall: [12, 2.2],
   // (the swamp's trees: their trunk, the arched roots around it let the kart brush by)
   swamptree: 3,
+  // (Route des illusions' garden: its impossible shapes and polished stones, their
+  // variants' own, SOLID_VARIANTS; the floating rocks stop nothing)
+  impossible: [15, 15],
+  monolith: [6.5, 3],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -364,6 +368,10 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   },
   // (its wall's sections, stone lanterns, bamboo fences' sections)
   dojowall: { 1: [12, 2.2], 2: 3.4, 4: [8, 1] },
+  // (the garden's endless stair, arch to nowhere (its two legs), cube on its corner;
+  // its monolith, standing mirror, moon lantern)
+  impossible: { 1: [15, 15], 2: [3.25, 3.25, 14], 4: 7 },
+  monolith: { 1: [6.5, 3], 2: 2.2, 4: 1 },
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

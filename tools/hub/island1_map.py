@@ -37,6 +37,7 @@ from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from forge_valley import dress_forge_valley
+from illusion_garden import dress_illusion_garden
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
 from banks import place_banks
@@ -832,14 +833,17 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the glowing swamp's trees, glowing reeds and wisps, swamp_glow.py)
               "swamptree", "glowreed", "wisps",
               # (Lava Works' forges, crucibles and rails with their wagons, forge_valley.py)
-              "forge", "crucible", "minecart"]
+              "forge", "crucible", "minecart",
+              # (Route des illusions' impossible shapes, polished stones and lanterns,
+              # floating rocks, illusion_garden.py)
+              "impossible", "monolith", "floatrock"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
-                  "forge"]
+                  "forge", "impossible"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1938,6 +1942,12 @@ def export(data, out_dir):
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "lava-works"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
         HUB_PROP_SCALE, A_LAVA, SEED + 2024)
+    # Route des illusions' garden at its site (last: every other site, road, trail and
+    # prop stays where it was; the garden's plants removed)
+    props = dress_illusion_garden(
+        fin, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "illusions"),
+        footprint_cells, HUB_PROP_SCALE, SEED + 2027)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")

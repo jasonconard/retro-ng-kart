@@ -207,6 +207,7 @@ describe("hub props: the wildlife", () => {
     fish: [2, false],
     crabs: [1, true],
     wisps: [5, false],
+    floatrock: [3, false],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -367,5 +368,87 @@ describe("hub props: Lava Works' valley of forges", () => {
       }
     }
     expect(wagon).toBeGreaterThan(0);
+  });
+});
+
+describe("hub props: Route des illusions' garden", () => {
+  /** A variant part's vertices (`hubPart` mask `bit`, wanted 1): their extents, glow */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      const [x, y, z] = [
+        position?.getX(i) ?? 0,
+        position?.getY(i) ?? 0,
+        position?.getZ(i) ?? 0,
+      ];
+      box.x = Math.max(box.x, Math.abs(x));
+      box.y = Math.max(box.y, Math.abs(y));
+      box.z = Math.max(box.z, z);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+      // (what stands low within its solid, island.ts SOLID_VARIANTS)
+      if (z < 6 && Math.hypot(x, y) > 17) {
+        box.low++;
+      }
+    }
+    return box;
+  }
+
+  it("builds the endless stair within its solid, tall, its moon glowing", () => {
+    const stair = variant("impossible", 1);
+    expect(stair.count).toBeGreaterThan(0);
+    expect(stair.x).toBeLessThanOrEqual(15.5);
+    expect(stair.y).toBeLessThanOrEqual(15.5);
+    expect(stair.z).toBeGreaterThan(38);
+    expect(stair.bright).toBeGreaterThan(0);
+  });
+
+  it("hangs the arch's other sky high enough to drive under", () => {
+    const geometry = propModel("impossible");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const [x, z] = [position?.getX(i) ?? 0, position?.getZ(i) ?? 0];
+      // (between its legs, above its threshold slab: only its glowing doorway)
+      if (part?.getX(i) === 2 && Math.abs(x) < 10.5 && z > 0.7 && z < 18) {
+        expect(z).toBeGreaterThanOrEqual(9);
+        expect(color?.getX(i)).toBeGreaterThan(1.5);
+      }
+    }
+    expect(variant("impossible", 2).x).toBeLessThanOrEqual(18);
+  });
+
+  it("balances the cube on one corner, nothing low beyond its solid", () => {
+    const cube = variant("impossible", 4);
+    expect(cube.count).toBeGreaterThan(0);
+    expect(cube.z).toBeGreaterThan(28);
+    expect(cube.low).toBe(0);
+  });
+
+  it("makes the monolith's faces and the mirror's glass glow (the sky)", () => {
+    const slab = variant("monolith", 1);
+    expect(slab.x).toBeLessThanOrEqual(6.5);
+    expect(slab.y).toBeLessThanOrEqual(3);
+    expect(slab.z).toBeGreaterThan(30);
+    expect(slab.bright).toBeGreaterThan(20);
+    expect(variant("monolith", 2).bright).toBeGreaterThan(20);
+    expect(variant("monolith", 4).bright).toBeGreaterThan(0);
+  });
+
+  it("floats the rocks' models round their centre (lifted in the shader)", () => {
+    const geometry = propModel("floatrock");
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.min.z).toBeLessThan(0);
+    expect(box?.max.z).toBeLessThan(6);
   });
 });

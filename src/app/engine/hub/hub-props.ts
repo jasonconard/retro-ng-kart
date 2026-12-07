@@ -1616,6 +1616,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** 24 long along y: a rail's segment on its iron girders (its wagon: PARTS, its
    * variants: see minecartParts) */
   minecart: (b) => minecartRails(b),
+  // ---- Route des illusions' garden (illusion_garden.py) ----
+  /** Its endless stair, arch to nowhere or cube on its corner: PARTS, its variants
+   * (see impossibleParts) */
+  impossible: () => undefined,
+  /** Its polished monolith, standing mirror or moon lantern: PARTS, its variants (see
+   * monolithParts) */
+  monolith: () => undefined,
 };
 
 const FORGE_STONE = "#4a4448";
@@ -1788,6 +1795,298 @@ function minecartParts(b: LowPolyBuilder, part: PropPart) {
     b.blob([0.8, 0.6, 11.2], 3.1, 1.6, FURNACE, 0.3, true);
     b.blob([-1.6, -2, 11], 2.3, 1.3, SLAG_DARK, 0.3);
     b.blob([1.4, -2.6, 11.1], 1.6, 1.1, FURNACE_HOT, 0.3, true);
+  });
+}
+
+const DREAM_STONE = "#c4bcd6";
+const DREAM_STONE_DARK = "#8c84a8";
+const DREAM_TRIM = "#ece2c4";
+const DREAM_GOLD = "#c9a050";
+const OBSIDIAN = "#2c2840";
+/** The sky in the mirrors, top to bottom (glowing: a reflection, pale at night) */
+const SKY_MIRROR = ["#cbd8f6", "#aab8ea", "#b8a8e4", "#dcaad6"] as const;
+/** The other sky in the arch's doorway, top to bottom */
+const SKY_PORTAL = ["#5a4ab8", "#8a62c8", "#c87ac8", "#f0a8c0"] as const;
+const MOON_GLOW = "#f4eed0";
+const DREAM_IRON = "#3a3650";
+
+/** A beam from a to b, square (4 sides), its half width r */
+function beam(b: LowPolyBuilder, a: Vec, c: Vec, r: number, color: string) {
+  b.prism(a, c, r * Math.SQRT2, r * Math.SQRT2, 4, color);
+}
+
+/**
+ * The garden's impossible shapes (variant bit 1, 2, 4):
+ * - 1, half 15 x 15, ~44 high: an endless stair, four flights climbing round a square
+ *   from landing to landing on corner pillars, its last flight arriving over its first
+ *   landing (a pillar rising on to it: seen from the road it seems to close), a moon
+ *   floating in its middle;
+ * - 2, legs at x ±14 (half 2.5), ~36 high: an arch to nowhere, its doorway hung with
+ *   another sky (glowing, high enough to drive under), floating steps climbing on from
+ *   its top into the air behind it;
+ * - 4, radius ~15, ~32 high: a cube's frame balanced on one corner, a moon in it
+ */
+function impossibleParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => endlessStair(b));
+  part(2, 1, 0, () => archToNowhere(b));
+  part(4, 1, 0, () => balancedCube(b));
+}
+
+function endlessStair(b: LowPolyBuilder) {
+  const c = 12;
+  const corners: [number, number][] = [
+    [-c, -c],
+    [c, -c],
+    [c, c],
+    [-c, c],
+  ];
+  const landings = [8, 16, 24, 32, 40];
+  b.box([0, 0, 0], 31, 31, 1.2, 0, DREAM_STONE_DARK);
+  // The corner pillars, a landing on each (the first corner's pillar rising on to the
+  // last flight's landing)
+  corners.forEach(([x, y], k) => {
+    const top = k === 0 ? landings[4] : landings[k];
+    b.box([x, y, 1.2], 4, 4, top - 1.2, 0, DREAM_STONE);
+    b.box([x, y, landings[k] - 1.6], 7, 7, 1.6, 0, DREAM_TRIM);
+    if (k === 0) {
+      b.box([x, y, top - 1.6], 7, 7, 1.6, 0, DREAM_TRIM);
+    }
+  });
+  // The flights from corner to corner, five steps each, a stringer under them
+  for (let k = 0; k < 4; k++) {
+    const [ax, ay] = corners[k];
+    const [bx, by] = corners[(k + 1) % 4];
+    const [za, zb] = [landings[k], landings[k + 1]];
+    const [dx, dy] = [Math.sign(bx - ax), Math.sign(by - ay)];
+    const length = 2 * c - 7;
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const t = 3.5 + ((i + 0.5) / n) * length;
+      const top = za + ((zb - za) * (i + 1)) / (n + 1);
+      const along = length / n;
+      b.box(
+        [ax + dx * t, ay + dy * t, top - 1.4],
+        dx ? along : 6,
+        dy ? along : 6,
+        1.4,
+        0,
+        i % 2 ? DREAM_STONE : DREAM_TRIM
+      );
+    }
+    beam(
+      b,
+      [ax + dx * 3.5, ay + dy * 3.5, za - 2.6],
+      [bx - dx * 3.5, by - dy * 3.5, zb - 3.2],
+      0.9,
+      DREAM_STONE_DARK
+    );
+  }
+  b.blob([0, 0, 22], 3.2, 3.2, MOON_GLOW, 0.06, true);
+}
+
+function archToNowhere(b: LowPolyBuilder) {
+  const [x, half, top] = [14, 2.5, 18];
+  b.box([0, 0, 0], 36, 7, 0.6, 0, DREAM_STONE_DARK);
+  for (const s of [-1, 1]) {
+    b.box([s * x, 0, 0], 6, 6, 1.5, 0, DREAM_STONE_DARK);
+    b.box([s * x, 0, 1.5], half * 2, half * 2, top - 1.5, 0, DREAM_STONE);
+    b.box([s * x, 0, top], 6.5, 6.5, 1.5, 0, DREAM_TRIM);
+  }
+  // The arch: a half ring of voussoirs, a glowing keystone
+  const [inner, outer, z0, n] = [x - half, x + half, top + 1.5, 9];
+  const at = (r: number, a: number, y: number): Vec => [
+    Math.cos(a) * r,
+    y,
+    z0 + Math.sin(a) * r,
+  ];
+  for (let i = 0; i < n; i++) {
+    const [a0, a1] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI];
+    const color = [DREAM_STONE, DREAM_TRIM][i % 2];
+    const glow = i === 4;
+    for (const y of [half, -half]) {
+      quad(
+        b,
+        at(inner, a0, y),
+        at(outer, a0, y),
+        at(outer, a1, y),
+        at(inner, a1, y),
+        glow ? MOON_GLOW : color,
+        glow,
+        true
+      );
+    }
+    quad(
+      b,
+      at(outer, a0, half),
+      at(outer, a0, -half),
+      at(outer, a1, -half),
+      at(outer, a1, half),
+      glow ? MOON_GLOW : color,
+      glow,
+      true
+    );
+    quad(
+      b,
+      at(inner, a0, -half),
+      at(inner, a0, half),
+      at(inner, a1, half),
+      at(inner, a1, -half),
+      DREAM_STONE_DARK,
+      false,
+      true
+    );
+  }
+  // The other sky in its doorway: from 9 up (the kart drives under it), into the arch
+  const bands = [9, 12, 15, z0];
+  for (let k = 0; k < 3; k++) {
+    quad(
+      b,
+      [-inner, 0, bands[k]],
+      [inner, 0, bands[k]],
+      [inner, 0, bands[k + 1]],
+      [-inner, 0, bands[k + 1]],
+      SKY_PORTAL[3 - k],
+      true,
+      true
+    );
+  }
+  for (let i = 0; i < n; i++) {
+    const [a0, a1] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI];
+    b.tri(
+      [0, 0, z0],
+      at(inner, a0, 0),
+      at(inner, a1, 0),
+      SKY_PORTAL[i > 2 && i < 6 ? 0 : 1],
+      true,
+      true
+    );
+  }
+  // Floating steps climbing on from its top into the air behind it
+  for (let k = 0; k < 4; k++) {
+    b.box(
+      [0, -5 - k * 5, z0 + outer + 2 + k * 4],
+      9 - k,
+      3.4,
+      1.4,
+      0,
+      k % 2 ? DREAM_STONE : DREAM_TRIM
+    );
+  }
+}
+
+function balancedCube(b: LowPolyBuilder) {
+  const edge = 18;
+  const s = edge / 2;
+  // (the cube turned so that its diagonal stands upright, on its lowest corner)
+  const e1 = [1 / Math.SQRT2, -1 / Math.SQRT2, 0];
+  const e2 = [1 / Math.sqrt(6), 1 / Math.sqrt(6), -2 / Math.sqrt(6)];
+  const e3 = [1 / Math.sqrt(3), 1 / Math.sqrt(3), 1 / Math.sqrt(3)];
+  const lift = s * Math.sqrt(3);
+  const corner = (i: number, j: number, k: number): Vec => {
+    const v = [i * s, j * s, k * s];
+    const dot = (e: number[]) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2];
+    return [dot(e1), dot(e2), dot(e3) + lift];
+  };
+  drum(b, 0, 0, 0, 1, 4, 3.4, 8, DREAM_STONE_DARK);
+  for (const i of [-1, 1]) {
+    for (const j of [-1, 1]) {
+      beam(b, corner(-1, i, j), corner(1, i, j), 1.2, DREAM_STONE);
+      beam(b, corner(i, -1, j), corner(i, 1, j), 1.2, DREAM_TRIM);
+      beam(b, corner(i, j, -1), corner(i, j, 1), 1.2, DREAM_STONE);
+    }
+  }
+  b.blob([0, 0, lift], 3.6, 3.6, MOON_GLOW, 0.06, true);
+}
+
+/**
+ * The garden's polished stones and lights (variant bit 1, 2, 4):
+ * - 1, half 5.5 x 2, ~36 high: a monolith of dark polished stone on its plinth, its
+ *   two broad faces mirroring the sky (glowing a little at night);
+ * - 2, radius ~2.2, ~20 high: a standing oval mirror in its gilded frame (the circuit's
+ *   mirrors), facing +y, the sky in its glass;
+ * - 4, radius ~1, ~24 high: a moon lantern, a pale glowing orb on a slender iron post
+ *   with a crescent hook
+ */
+function monolithParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    b.box([0, 0, 0], 13, 6, 2, 0, DREAM_STONE_DARK);
+    b.box([0, 0, 2], 10, 2.6, 33, 0, OBSIDIAN);
+    const bands = [3, 12, 20, 28, 34.4];
+    for (const y of [1.35, -1.35]) {
+      for (let k = 0; k < 4; k++) {
+        const [z0, z1] = [bands[k], bands[k + 1]];
+        const color = SKY_MIRROR[3 - k];
+        const p = (x: number, z: number): Vec => [x, y, z];
+        quad(
+          b,
+          p(-4.4, z0),
+          p(4.4, z0),
+          p(4.4, z1),
+          p(-4.4, z1),
+          color,
+          true,
+          true
+        );
+      }
+    }
+    b.box([0, 0, 35], 10.6, 3, 0.8, 0, DREAM_STONE_DARK);
+  });
+  part(2, 1, 0, () => {
+    drum(b, 0, 0, 0, 1.2, 2.2, 1.8, 8, DREAM_GOLD);
+    b.prism([0, 0, 1.2], [0, 0, 6], 0.5, 0.4, 6, DREAM_GOLD);
+    const [rx, rz, cz, n] = [4, 6.5, 12.5, 14];
+    const at = (k: number, grow: number, y: number): Vec => {
+      const a = (k / n) * Math.PI * 2;
+      return [Math.cos(a) * (rx + grow), y, cz + Math.sin(a) * (rz + grow)];
+    };
+    for (let k = 0; k < n; k++) {
+      for (const y of [0.5, -0.5]) {
+        quad(
+          b,
+          at(k, 0, y),
+          at(k, 1.1, y),
+          at(k + 1, 1.1, y),
+          at(k + 1, 0, y),
+          DREAM_GOLD,
+          false,
+          true
+        );
+      }
+      quad(
+        b,
+        at(k, 1.1, 0.5),
+        at(k, 1.1, -0.5),
+        at(k + 1, 1.1, -0.5),
+        at(k + 1, 1.1, 0.5),
+        DREAM_GOLD,
+        false,
+        true
+      );
+      // (the glass: the sky, lighter at the top)
+      const sin = Math.sin(((k + 0.5) / n) * Math.PI * 2);
+      const color = SKY_MIRROR[[0.5, -0.2, -0.7, -2].findIndex((t) => sin > t)];
+      for (const y of [0.3, -0.3]) {
+        b.tri([0, y, cz], at(k, 0, y), at(k + 1, 0, y), color, true, true);
+      }
+    }
+    b.blob([0, 0, cz + rz + 1.8], 1, 1, DREAM_GOLD, 0.1);
+  });
+  part(4, 1, 0, () => {
+    drum(b, 0, 0, 0, 1, 1.6, 1.3, 6, DREAM_IRON);
+    b.prism([0, 0, 1], [0, 0, 19], 0.45, 0.35, 5, DREAM_IRON);
+    // (the crescent hook bending over the orb)
+    const hook: Vec[] = [
+      [0, 0, 19],
+      [0.8, 0, 21.5],
+      [2.6, 0, 23.4],
+      [4.6, 0, 23.6],
+      [5.8, 0, 22.4],
+    ];
+    for (let k = 0; k + 1 < hook.length; k++) {
+      b.prism(hook[k], hook[k + 1], 0.35, 0.3, 4, DREAM_IRON);
+    }
+    b.prism([5.8, 0, 22.4], [5.8, 0, 21.2], 0.15, 0.15, 3, DREAM_IRON);
+    b.blob([5.8, 0, 19.2], 2.1, 2.1, MOON_GLOW, 0.05, true);
   });
 }
 
@@ -5292,6 +5591,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   dojohall: dojoHallParts,
   dojowall: dojoWallParts,
   minecart: minecartParts,
+  impossible: impossibleParts,
+  monolith: monolithParts,
 };
 
 /**
@@ -5886,7 +6187,84 @@ const FAUNA: Record<
       [1, 1.02, 0.5],
     ],
   },
+  /**
+   * Rocks floating over Route des illusions' garden (illusion_garden.py): a big one
+   * (its mossy top, glowing crystals under it) hovering ~30 high, two small ones
+   * circling it slowly, each turning slowly on itself and bobbing (well above the
+   * kart: nothing stops it)
+   */
+  floatrock: {
+    build: (b, part) => {
+      part(0, 0, () => floatRock(b, 1));
+      part(1, 0, () => floatRock(b, 0.42));
+      part(2, 0, () => floatRock(b, 0.3));
+    },
+    motion: /* glsl */ `
+      float hubBig = step(hubK, 0.5);
+      float hubOrbit = hubT * (0.07 + 0.03 * hubK) * (hubSeed > 0.5 ? 1.0 : -1.0)
+        + hubK * 2.6 + hubSeed * 6.2831;
+      float hubR = (1.0 - hubBig) * (15.0 + hubK * 4.0);
+      hubP = hubTurn(transformed, hubT * (0.12 + 0.09 * hubK) + hubSeed * 9.0)
+        + vec3(cos(hubOrbit) * hubR, sin(hubOrbit) * hubR,
+          30.0 + hubK * 5.0
+          + sin(hubT * (0.45 + 0.1 * hubK) + hubK * 1.7 + hubSeed * 6.2831) * 2.4);`,
+    // (violet grey, a warm sandstone, a cold blue: the red at 1, the glow kept)
+    tints: [
+      [1, 1, 1],
+      [1, 0.92, 0.78],
+      [1, 1.08, 1.22],
+    ],
+  },
 };
+
+const FLOAT_ROCK = "#8e86a6";
+const FLOAT_ROCK_DARK = "#6a6284";
+const FLOAT_MOSS = "#a8b4d4";
+const FLOAT_CRYSTAL = "#c8b4ff";
+
+/**
+ * A floating rock (its size `k`: 1 the big one, ~9 wide), centred on the origin: a
+ * flat top of pale moss on a rough block narrowing to a point under it, glowing
+ * crystals pointing down from its underside
+ */
+function floatRock(b: LowPolyBuilder, k: number) {
+  b.blob([0, 0, 1.2 * k], 9 * k, 2.4 * k, FLOAT_MOSS, 0.2);
+  b.prism(
+    [0, 0, 1 * k],
+    [0.6 * k, 0.4 * k, -9 * k],
+    8.6 * k,
+    1.4 * k,
+    7,
+    FLOAT_ROCK,
+    FLOAT_ROCK
+  );
+  b.blob([0, 0, -1 * k], 8 * k, 3 * k, FLOAT_ROCK_DARK, 0.3);
+  if (k > 0.5) {
+    for (const [x, y, len] of [
+      [3.6, 1.2, 4],
+      [-2.8, 2.6, 3],
+      [0.6, -3.6, 3.4],
+    ]) {
+      const tip: Vec = [x * 0.9, y * 0.9, -2.4 - len];
+      b.tri(
+        [x - 0.9, y, -2.4],
+        [x + 0.9, y, -2.4],
+        tip,
+        FLOAT_CRYSTAL,
+        true,
+        true
+      );
+      b.tri(
+        [x, y - 0.9, -2.4],
+        [x, y + 0.9, -2.4],
+        tip,
+        FLOAT_CRYSTAL,
+        true,
+        true
+      );
+    }
+  }
+}
 
 /** The wildlife is drawn within this share of the props' range only */
 const FAUNA_RANGE = 0.55;
