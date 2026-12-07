@@ -940,7 +940,7 @@ BRAZIER_POWER, BRAZIER_SPREAD scaled with the brazier), through `splash_light`
 
 ## Frost Peak's station on the pass (`frost_pass.py`)
 
-Frost Peak is an outdoor race not laid into the island; its site (16 343, 4 710) is on
+Frost Peak is an outdoor race (now laid into the island on the slope south of the pass, see "Circuits laid into the island"); its former site (16 343, 4 710) is on
 the pass where the road from the Forêt Potage crosses a shallow bowl on its way to
 Patinoire Glacier, the bare rock rising north of it under the snowfields.
 `dress_frost_peak` dresses it in the spirit of its map (snow, black ice, snowed firs
@@ -1659,7 +1659,7 @@ site seen in the game from its road (the arch, the dressing).
 | dojo-arena (Dojo Sakura) | outdoor arena | yes | laid (`circuits.py`), spur road to its gate | OK (arch now along its spur road, fixed) |
 | ninja-maze (Dédale Ninja) | outdoor (castle corridors in the open) | no | dressed (`ninja_village.py`: a maze to drive, pagodas) | OK; not laid |
 | valhalla (Valhalla) | outdoor (spectral forest, void) | yes | dressed (`valhalla_hall.py`: the hall, rune stones) | OK; not laid (its void, its relief) |
-| frost-peak (Frost Peak) | outdoor | no | dressed (`frost_pass.py`: station, observatory) | OK; not laid |
+| frost-peak (Frost Peak) | outdoor | no | laid (`circuits.py`, `built`, `tilt`: on the slope's plane) on the slope south of the pass, its station still dressed on the pass (`frost_pass.py`), spur road from the road up to the pass | OK (arch on its start line, rot 270°; the observatory seen up on the left) |
 | ice-arena (Patinoire Glacier) | outdoor arena | yes | laid, spur road from the north | OK (its arch was edge-on to its spur road: fixed) |
 | volcano-jungle (Jungle Volcanique) | outdoor | yes | laid (the volcano, its lava, its road) | OK |
 | lava-works (Lava Works) | outdoor (a valley of forges) | yes | dressed (`forge_valley.py`: a valley dug, forges) | OK; not laid |
@@ -1685,7 +1685,7 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do, by size: (1) the outdoor circuits not laid yet, flat ones first
-(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Frost Peak, Circuit Tina, Dédale Ninja (Forêt Potage done), then the ones with
+(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Circuit Tina, Dédale Ninja (Forêt Potage, Frost Peak done), then the ones with
 relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
 (2) the gala's gardens.
 
@@ -2153,6 +2153,41 @@ the bridges nor the trails).
   and angle jitter (drawn post after post; a post more at the spur's junction and one
   at the old crossroads, two gone: their Forêt Potage arrow now told by the
   crossroads' post), the soup kitchen's broccoli and toadstools near the square.
+
+- Frost Peak (`frost-peak`, a `built` track): x0 15936, y0 5152, 1 turn, biome snow,
+  road half 48 (its half 44 and its edge's 4). On the slope south of the pass, under
+  its station (the bowl and the mountain north of the pass have no flat 80 cells; the
+  plain further south is the glowing mushroom forest): `tilt`, the square laid on the
+  least squares plane of the island's ground round it (its 2-cell ring: 9.3 %, +1.23
+  px a cell east, -0.82 south; base 129 px at its middle; the track 80 to 181 px)
+  instead of a flat median (a ~50 px cut and fill). Start (16 175, 5 344) at its
+  north-west corner, heading east along its north side (the observatory up on the
+  left); its arch on the start line (the circuit's road: rotation 270°). Spur road
+  `[FROST_ROAD, FROST_BEND, FROST_TRACK]` (last in ROADS) from the road up to the pass
+  (15 865, 5 019) down to the track's corner (16 100, 5 344), coming in along the
+  north side just before the start. The pass stays the road's point (`FROST_PASS`
+  in the road to Patinoire Glacier, in `FORMER_SITES`: its plateau, its dressing, its
+  tunnel and half tunnels as they were). New: `KEPT_PLACES` / `kept_places()` (the
+  plateaus, the race buildings' sites, the desert, coast and mountain sites, the
+  parapets and the half tunnels still see Frost Peak at the pass, in its turn among
+  the sites: no plateau at its start); `place_mountain_sites(late=)` (no
+  CIRCUIT_CLEAR from a circuit laid after the hamlets, and no hamlet within
+  LATE_REACH 26 cells of it: otherwise the hamlet east of the square moved 700 px,
+  and one more across the west); `keep_roads` (`roads_kept`: the roads not ending in
+  a square keep their ground and banks, KEPT_BANKS 3 cells, where the ring is
+  eased); `spill` (the snow spilt up to 16 cells round the square, a noisy edge: no
+  white square on the bare rock); `swept` (its decal's flag: no weather's cover on its
+  ground, `hubSwept` in hub-light.ts: under the snow biome's snow, cover 0.85, the
+  track was white); per-circuit `sprites` (its tree `snowpine` 52 %, its rock `rock`
+  67 %, at the sprites' 22 and 12 px; its 6 wall boxes left out). 95 props. Checked
+  against an export before (check_locality.compare, squares (996, 322, 81) and the
+  spur's (982, 302, 28), margin 29: the ring's corners): streams, water, the woods'
+  4 867 trees, every other prop the same; ground: 2 points by 0.04 px at the ring's
+  south-east corner; only the signposts' Frost Peak arrows changed (the tunnel's west
+  junction: its distance; a trail post's arrow gone). Inside the ring: 9 parapets more
+  on the road to Patinoire Glacier (the ground eased down beside it). Regions changed:
+  r7-2, r7-3, r8-2, r8-3, r9-2 (a signpost); check_island OK (props on roads 7, wet 7,
+  as before).
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,

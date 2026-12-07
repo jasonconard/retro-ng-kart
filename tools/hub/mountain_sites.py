@@ -51,6 +51,9 @@ APART = 1800
 SITE_CLEAR = 1500
 CIRCUIT_CLEAR = 700
 HARD_CLEAR = 130
+#: Cells round a circuit laid after these places where none is put (its ground eased
+#: into the island's, circuits.py BLEND, and the ground's range's reach)
+LATE_REACH = 26
 #: A chalet's roof snowed under from this height (px) or in the snow
 SNOW_ROOF = 420
 #: The cable car (model units, as hub-props.ts' CABLE): the cables leave the valley
@@ -83,10 +86,12 @@ def facing(dx, dy):
 
 
 def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, scale_k,
-                         seed):
+                         seed, late=None):
     """[type, x, y, scale, rot(, variant)] for the hamlets, the refuges and the cable
     car (`sites`: the race sites, px; `footprint(x, y, rot, hx, hy, margin)`: the cells
-    under a footprint; `scale_k`: the props drawn this much bigger)"""
+    under a footprint; `scale_k`: the props drawn this much bigger; `late`: the cells
+    of the circuits laid into the island after these places, no CIRCUIT_CLEAR kept
+    from them: the places stay where they were, off their squares all the same)"""
     biome = fin["biome"]
     h = fin["h"]
     H, W = biome.shape
@@ -96,7 +101,8 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"]
     d_hard = ndimage.distance_transform_edt(~hard) * cell
     d_road = fin["road_dist"] * cell
-    d_circuit = ndimage.distance_transform_edt(~fin["circuit"]) * cell
+    early = fin["circuit"] if late is None else fin["circuit"] & ~late
+    d_circuit = ndimage.distance_transform_edt(~early) * cell
     d_taken = ndimage.distance_transform_edt(~taken) * cell
     d_edge = ndimage.distance_transform_edt(mountain) * cell
     d_site = np.full((H, W), np.inf)
@@ -104,6 +110,10 @@ def place_mountain_sites(fin, names, taken, prop_types, cell, sites, footprint, 
         d_site = np.minimum(d_site, np.hypot(xx * cell - sx, yy * cell - sy))
     base = mountain & (d_edge > 200) & (d_site > SITE_CLEAR) & \
         (d_circuit > CIRCUIT_CLEAR) & (d_hard > HARD_CLEAR) & (d_taken > 260)
+    if late is not None:
+        # (nor on the ground the late circuits eased round their squares: a better
+        # place there would take a hamlet from elsewhere)
+        base &= ~ndimage.binary_dilation(late, iterations=LATE_REACH)
     # The ground's range around a cell (~200 px), the high ground (> 0)
     rough = ndimage.maximum_filter(h, size=13) - ndimage.minimum_filter(h, size=13)
     relief = ndimage.gaussian_filter(h, 3) - ndimage.gaussian_filter(h, 40)
