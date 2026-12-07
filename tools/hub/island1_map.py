@@ -33,6 +33,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, square_cells, start_px, stamp_circuits,
                       track_px)
+from city_park import dress_city_park
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
 from coast_sites import place_coast_sites
@@ -2559,6 +2560,15 @@ def export(data, out_dir, holes=()):
     # glow map, below the others; the map made now)
     fin["glow_layers"].append(gala_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                          GLOW_MAX))
+    # Retro City's park, pond and course round its site, in the city's empty lots and
+    # along its streets (last of the dressed sites, after the streams and the steps'
+    # rounding: every other site, road, trail, stream and prop stays where it was; the
+    # plants and furniture on its lots removed; its pond's water and the street decal's
+    # texels in its loop changed)
+    props = dress_city_park(
+        fin, props, PROP_TYPES, CELL, site_dressed(fin, "city"), CITY_LOT,
+        CITY_BUILDINGS, [resample_px(r) for r in data["roads"]], trails, HUB_PROP_SCALE,
+        A_WATER, SEED + 2061)
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     sites = []

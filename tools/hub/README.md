@@ -1634,7 +1634,7 @@ site seen in the game from its road (the arch, the dressing).
 
 | Circuit | Kind | Relief | On the island | Verdict |
 |---|---|---|---|---|
-| city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads | OK as the city; missing: nothing of the circuit's own (its park and pond, its walled avenues), not laid |
+| city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads; its park, pond and course brought into the city's lots and streets round the arch (`city_park.py`) | OK (not laid at its size: its streets and buildings are the city's; its park and pond, its pink-and-white curbs, turn arrows, pink barriers and start line in the city) |
 | harbour (Neon Harbour) | outdoor | yes | dressed (`neon_harbour.py`: quay, gantry cranes, containers) | OK; not laid (its bridge, its relief) |
 | urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
 | rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | OK (fixed: its arch was 99 px off the road on the grass; now on the road at (4 392, 10 481), rot 338°); missing: the arena not laid (its rooftop level and ramps: a building with its car park on top) |
@@ -1671,10 +1671,45 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do: the outdoor circuits with relief not laid yet (the decals' atlas has
-room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Toit Néon, Retro City (the
+room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Toit Néon (Retro City is
+brought into the city instead: `city_park.py`, below; the
 flat ones, Forêt Potage, Circuit Tina, Frost Peak and Dédale Ninja, Valhalla with its
 void, Lava Works with its lava, Route des illusions with its relief, and the gala's
 gardens are done).
+
+## Retro City's park, pond and course (`city_park.py`)
+
+Retro City's circuit is a city block of walled avenues round a park and its pond; the
+island's city already is its streets, so rather than laying a second city beside it
+(its 1 400 px map, mostly streets and 300-high buildings) its own pieces are brought
+into the city round its site, without moving a lot or a street. `dress_city_park`
+runs last of the dressed sites (after `dress_gala_gardens`, before the glow map is made
+and the arches cleared; its own random numbers, SEED + 2061):
+
+- The course: a loop along the streets round the 3 x 3 lots west and south of the site's
+  lot (LOOP_LOTS: corners (3 750, 11 850), (3 300, 11 850), (3 300, 12 300),
+  (3 750, 12 300); 1 769 px), driven north up its east street, through the arch along
+  its axis (the arch stands on the crossroads turned along the road to the harbour, as
+  `hub-markers.ts` `roadAt`), west, south, east. Painted into the city's street decal
+  (only its texels in the loop's box): the circuit's pink and white curbs along both
+  edges of the carriageways (not across the crossings nor over the island's roads), a
+  white turn arrow before each corner, a chequered start line across the arch's
+  passage. Each corner walled on its outside by the circuit's pink barriers (Toit
+  Néon's low barrier with its pink neon strip, `roofprop` 8: one across the apex, two
+  along each outer sidewalk; 15 in all), on the sidewalks only: no street is closed.
+- The park: the loop's lots with no building, no road across their middle, no water nor
+  trail (the city's parks: (3 525, 11 925), (3 525, 12 075), (3 675, 12 075)), painted
+  as the circuit's park (grass, a sand path inside the sidewalks, a grass island with
+  an oak or a birch and bushes; never over street paint already there), their plants,
+  small things and kiosks replaced: a lamppost at two corners, benches.
+- The pond, in the park lot farthest from the roads: real water (15 points in an oval,
+  4 px under the lot's lowest ground; the kart falls in and is put back), a wooden deck
+  (the coast's `pier`) out from its north bank, reeds, water lilies, benches facing it.
+
+No new prop type. Compared with the island before (props, heights, water, region
+files, decals' texels, island.json): outside the box x 3 150..3 900, y 11 700..12 450
+nothing changes; inside, 15 water points, 13 props removed, 43 added, ~2 000 texels of
+the street decal; the regions r1-5 and r1-6, shore.png, minimap.png and far.bin change there only.
 
 ## Small things on the ground (`ground_details.py`)
 
