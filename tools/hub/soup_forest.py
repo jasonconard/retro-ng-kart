@@ -1,6 +1,6 @@
 """
-Forêt Potage (« une forêt où poussent les légumes géants », an outdoor race not laid
-into the island: the decals all used) dressed at its site so it reads as its map on
+Forêt Potage (« une forêt où poussent les légumes géants », an outdoor race; its track
+now laid into the island north-west of here, circuits.py) dressed at its former site so it reads as its map on
 arriving (src/assets/json/maps/soup-forest.json: a sunny green forest of huge old trees;
 giant carrots, red toadstools and broccoli trees round its dirt track): the forest's
 soup kitchen, where the vegetables grow too big to be picked, round the crossroads of

@@ -4,6 +4,10 @@ relief (its heightmap), grounds (its road), lava, water and props, stamped once 
 the island's grid (island1_map.py --export calls stamp_circuits after finalize), the
 island's ground blended into it around its square, and its road as a wide ribbon.
 
+A circuit built by tools/build_circuits.py (`built`: its spec in tools/circuit_specs.py)
+has no module of its own: its centerline is the spec's straight segments, its map has
+no relief (no heightmap: flat) and no light baked in.
+
 An arena (`arena`: no track, its floor all drivable) keeps the island's roads through
 its square: its own relief cut down along them (a gate through its rim), their ribbons
 laid on it.
@@ -77,9 +81,14 @@ VARIANT_TYPES = {
 WALL_TYPES = {"dojo-wall": ("dojowall", 1, 24), "dojo-bamboo": ("dojowall", 4, 16)}
 #: Fences: the circuit's types laid as sections of the hub's "fence" along their points
 FENCE_TYPES = {"fence", "ice-boards"}
-#: sprite -> (hub type, hub scale %)
+#: sprite -> (hub type, hub scale %[, its variant])
 SPRITE_TYPES = {"fern": ("fern", 70), "hibiscus": ("flowers", 90),
-                "bamboo": ("bamboo", 70), "tiki": ("tiki", 67), "lantern": ("torch", 67)}
+                "bamboo": ("bamboo", 70), "tiki": ("tiki", 67), "lantern": ("torch", 67),
+                # (Forêt Potage's giant carrots and broccoli trees: soup_forest.py's
+                # `soupprop` variants, its red toadstools the forest's `mushroom`; at
+                # its sprites' height, 24 and 28 px)
+                "carrot": ("soupprop", 60, 2), "broccoli": ("soupprop", 50, 4),
+                "mushroom": ("mushroom", 72)}
 #: A fence section's length (model units: the hub's "fence" model)
 FENCE_SECTION = 16
 #: An arena's gates: its relief cut down to its floor's level within this of the
@@ -160,7 +169,41 @@ CIRCUITS = [
         # (its pond's koi, lily pads and petals are water too: no lava)
         "water_all": True,
     },
+    {
+        # Forêt Potage: its forest track north-west of its soup kitchen (its former
+        # site, the crossroads of the roads to Valhalla and to Frost Peak, where
+        # soup_forest.py dresses it: the great pot just off the square's south-east
+        # corner), half turned (its start on its east side, heading south); a spur
+        # road from the road to Valhalla west to the track just before its start
+        # (island1_map.py). Flat (no heightmap): set on the forest floor
+        "id": "soup-forest",
+        "x0": 8720, "y0": 6416, "turns": 2,
+        # (the circuit's half and its edge's 4 px)
+        "road_half": 50,
+        "built": True,
+        "biome": "forest",
+    },
 ]
+
+
+def _centerline(spec):
+    """The circuit's centerline (circuit px, a closed loop): its module's curve, or a
+    built circuit's straight segments (tools/circuit_specs.py, in tiles), ~3 px apart"""
+    tools = os.path.join(ROOT, "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    if spec.get("built"):
+        from circuit_specs import SPECS, T
+        loop = next(s for s in SPECS if s["id"] == spec["id"])["centerline"]
+        pts = np.array(loop + loop[:1], float) * T
+        out = []
+        for a, b in zip(pts[:-1], pts[1:]):
+            n = max(1, int(math.ceil(np.hypot(*(b - a)) / 3)))
+            out += [a + (b - a) * k / n for k in range(n)]
+        return np.array(out)
+    mod = _circuit_module(spec["id"])
+    xy, _ = mod.catmull(mod.control_points())
+    return xy
 
 
 def _circuit_module(cid):
@@ -214,11 +257,15 @@ def decal_image(spec, roads=()):
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
     image = np.array(Image.open(os.path.join(ASSETS, "img", "maps", cid + ".png"))
                      .convert("RGB")).astype(np.float64)
-    mod = _circuit_module(cid)
-    t = mod.build()
-    # (the light baked into its map: its faces', or the module's own)
-    shade = mod.baked_light(t) if hasattr(mod, "baked_light") else \
-        mod.facet_shade(t["grid"])
+    if spec.get("built"):
+        # (no light baked into a built circuit's map: its textures as they are)
+        shade = np.ones(image.shape[:2])
+    else:
+        mod = _circuit_module(cid)
+        t = mod.build()
+        # (the light baked into its map: its faces', or the module's own)
+        shade = mod.baked_light(t) if hasattr(mod, "baked_light") else \
+            mod.facet_shade(t["grid"])
     albedo = image / np.maximum(shade, 0.3)[..., None]
     reserved = np.zeros(image.shape[:2], bool)
     for h in meta.get("water", {}).get("colors", []):
@@ -329,14 +376,18 @@ def _stamp(spec, fin, cell, names, prop_types, mask):
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
     img = lambda name: np.array(Image.open(os.path.join(ASSETS, "img", "maps", name))
                                 .convert("RGB")).astype(np.int32)
-    heights_img = img(cid + "-heights.png")
     grounds = img(cid + "-grounds.png")
     colors = img(cid + ".png")
-    size = heights_img.shape[0]
-    scale = meta.get("heightScale", 1.0)
-    level = heights_img[..., 0] + (heights_img[..., 1] / 256 if meta.get("heightPrecise")
-                                   else 0)
-    rel = (level - ZERO_LEVEL) / 127 * scale
+    size = colors.shape[0]
+    if os.path.exists(os.path.join(ASSETS, "img", "maps", cid + "-heights.png")):
+        heights_img = img(cid + "-heights.png")
+        scale = meta.get("heightScale", 1.0)
+        level = heights_img[..., 0] + (heights_img[..., 1] / 256
+                                       if meta.get("heightPrecise") else 0)
+        rel = (level - ZERO_LEVEL) / 127 * scale
+    else:
+        # (a flat circuit: no heightmap)
+        rel = np.zeros(colors.shape[:2])
 
     def palette(hexes):
         m = np.zeros(colors.shape[:2], bool)
@@ -511,8 +562,7 @@ def _track(spec, fin, cell, size, i0, j0, n, ii, jj, base, props, water, lava, r
     cid, turns = spec["id"], spec["turns"]
     sl = (slice(j0, j0 + n), slice(i0, i0 + n))
     # --- The track: its centerline, turned and moved (a closed loop)
-    mod = _circuit_module(cid)
-    xy, _ = mod.catmull(mod.control_points())
+    xy = _centerline(spec)
     tx, ty = turn(xy[:, 0], xy[:, 1], size, turns)
     track = np.stack([tx + spec["x0"], ty + spec["y0"]], axis=1)
     # (the road's distance in the square: to the track, if nearer than the island's)
@@ -600,7 +650,8 @@ def _props(spec, meta, size, prop_types):
     for name, sprite in meta.get("sprites", {}).items():
         if name not in SPRITE_TYPES:
             continue
-        hub, pct = SPRITE_TYPES[name]
+        hub, pct, *variant = SPRITE_TYPES[name]
         for p in sprite["positions"]:
             put(hub, p["x"], p["y"], pct * rng.uniform(0.85, 1.15), rng.integers(360))
+            props[-1] += variant
     return props

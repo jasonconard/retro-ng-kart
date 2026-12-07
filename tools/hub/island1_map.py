@@ -197,8 +197,8 @@ SITES = [
     ("tina", "Circuit Tina", 0.26, 0.62),
     ("gala", "Soirée de Gala", 0.31, 0.75),
     ("robot-factory", "Usine de robots", 0.21, 0.81),
-    ("soup-forest", "Forêt Potage", 0.36, 0.39),
-    # (on its circuit's start: the circuit is laid into the island, circuits.py)
+    # (on their circuit's start: the circuit is laid into the island, circuits.py)
+    ("soup-forest", "Forêt Potage", None, None),
     ("dojo-arena", "Dojo Sakura", None, None),
     ("ninja-maze", "Dédale Ninja", 0.21, 0.18),
     ("valhalla", "Valhalla", 0.41, 0.17),
@@ -240,12 +240,21 @@ ICE_GATE = (18960 / (W * CELL), 6136 / (H * CELL))
 DOJO_JUNCTION = (0.15, 0.27)
 DOJO_ROAD = (4622 / (W * CELL), 6257 / (H * CELL))
 DOJO_GATE = (5002 / (W * CELL), 6080 / (H * CELL))
+# The forest's crossroads of the roads to Valhalla and to Frost Peak (Forêt Potage's site
+# before its track was laid into the island north-west of it: its soup kitchen still
+# dressed there, soup_forest.py); its spur road from the road to Valhalla (a point on
+# it, map px) west to the track's east side, ~240 px before its start (map px: on the
+# track, short of its centreline), through a bend so it meets the track square on
+SOUP_JUNCTION = (0.36, 0.39)
+SOUP_ROAD = (10497 / (W * CELL), 7267 / (H * CELL))
+SOUP_BEND = (10100 / (W * CELL), 6930 / (H * CELL))
+SOUP_TRACK = (9860 / (W * CELL), 6866 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
 # random numbers are drawn only away from the sites, a site moved would move every
 # piece after it, all over the desert), the trails too
-FORMER_SITES = {"dojo-arena": DOJO_JUNCTION}
+FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION}
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
@@ -256,8 +265,8 @@ ROADS = [
     ["tina", (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
     [DOJO_JUNCTION, "ninja-maze", (0.30, 0.14), "valhalla"],
     # North: the forest, the mountain
-    ["village", (0.40, 0.48), "soup-forest", (0.40, 0.28), "valhalla"],
-    ["soup-forest", (0.45, 0.33), (0.52, 0.30), "frost-peak", (0.62, 0.25),
+    ["village", (0.40, 0.48), SOUP_JUNCTION, (0.40, 0.28), "valhalla"],
+    [SOUP_JUNCTION, (0.45, 0.33), (0.52, 0.30), "frost-peak", (0.62, 0.25),
      ICE_JUNCTION],
     # East: the jungle and the volcano
     ["village", (0.46, 0.55), (0.56, 0.52), (0.66, 0.47), "volcano-jungle",
@@ -285,6 +294,8 @@ ROADS += [
     [ICE_GATE, ICE_JUNCTION],
     # (to Dojo Sakura's gate, the courtyard itself left clear; last, as Cratère's)
     [DOJO_ROAD, DOJO_GATE],
+    # (to Forêt Potage's track, just before its start; last, as Cratère's)
+    [SOUP_ROAD, SOUP_BEND, SOUP_TRACK],
 ]
 
 # ---------------------------------------------------------------------------
@@ -1844,7 +1855,8 @@ def place_props(data, fin, fall_props=()):
     # (the circuits keep their own props)
     blocked |= ndimage.binary_dilation(fin["circuit"], iterations=2)
     sea_dist = ndimage.distance_transform_edt(~fin["sea"])
-    soup = np.array(cell(next((x, y) for s, _, x, y in SITES if s == "soup-forest"))) * CELL
+    # (its soup kitchen at its former site, the crossroads)
+    soup = np.array(cell(FORMER_SITES["soup-forest"])) * CELL
     # Meadow clumps: a local smooth noise
     g = local.uniform(-1, 1, (H // 24 + 3, W // 24 + 3))
     clumps = ndimage.zoom(g, 24, order=3)[:H, :W]
@@ -2026,8 +2038,9 @@ def site_arch(sid):
 
 def site_dressed(fin, sid, kept=True):
     """A site's position (px), the site recorded as dressed (soft_steps.dressed_site:
-    with `kept`, its ground left as its module laid it when the steps are rounded off)"""
-    x, y = next((x, y) for s, _, x, y in SITES if s == sid)
+    with `kept`, its ground left as its module laid it when the steps are rounded off);
+    a site moved onto its circuit dressed at its former place (FORMER_SITES)"""
+    x, y = FORMER_SITES.get(sid) or next((x, y) for s, _, x, y in SITES if s == sid)
     return dressed_site(fin, sid, np.array(cell((x, y))) * CELL, kept)
 
 

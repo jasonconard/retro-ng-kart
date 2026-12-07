@@ -846,7 +846,8 @@ the glow map (14 in all).
 
 ## Forêt Potage's soup kitchen (`soup_forest.py`)
 
-Forêt Potage is raced outdoors and not laid into the island (the decals all used): its
+Forêt Potage is raced outdoors (now laid into the island north-west of here, see
+"Circuits laid into the island"; this was written before): its former
 site (x 10 322, y 7 987 px, in the forest at the crossroads of the road from the village
 to Valhalla and the road to Frost Peak) is dressed instead, after the woods' map: the
 circuit's giant carrots, red toadstools and broccoli trees in a sunny forest, and the
@@ -1620,7 +1621,7 @@ site seen in the game from its road (the arch, the dressing).
 | tina (Circuit Tina) | outdoor | no | dressed (`tina_ring.py`: practice ring, stands) | OK (the arch along the village road at the crossroads, seen edge-on from the gala's road); not laid |
 | gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) and its French garden (`gala_gardens.py`: parterres, pools, fountain, statues, yews, lanterns) | OK |
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
-| soup-forest (Forêt Potage) | outdoor | no | dressed (`soup_forest.py`: the soup pot, giant vegetables) | OK (arch at the crossroads, edge-on from Frost Peak's road); not laid |
+| soup-forest (Forêt Potage) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its soup kitchen (`soup_forest.py`, still at the crossroads), spur road from Valhalla's road | OK (arch on its start line, the pot at the square's south-east corner) |
 | dojo-arena (Dojo Sakura) | outdoor arena | yes | laid (`circuits.py`), spur road to its gate | OK (arch now along its spur road, fixed) |
 | ninja-maze (Dédale Ninja) | outdoor (castle corridors in the open) | no | dressed (`ninja_village.py`: a maze to drive, pagodas) | OK; not laid |
 | valhalla (Valhalla) | outdoor (spectral forest, void) | yes | dressed (`valhalla_hall.py`: the hall, rune stones) | OK; not laid (its void, its relief) |
@@ -1650,7 +1651,7 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do, by size: (1) the outdoor circuits not laid yet, flat ones first
-(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Forêt Potage, Frost Peak, Circuit Tina, Dédale Ninja, then the ones with
+(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Frost Peak, Circuit Tina, Dédale Ninja (Forêt Potage done), then the ones with
 relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
 (2) the gala's gardens.
 
@@ -2050,6 +2051,33 @@ the bridges nor the trails).
   feet); its strings of lanterns, the stage's and decks' skirts and the bridge are left
   out (the relief and the decal carry them). Jungle Volcanique, Cratère and Patinoire
   Glacier come out identical (their regions, decals and roads byte for byte).
+
+- Forêt Potage (`soup-forest`, a track: the first `built` circuit, made by
+  tools/build_circuits.py from its spec in tools/circuit_specs.py, no module of its
+  own): x0 8720, y0 6416, 2 turns, biome forest, road half 50 (its half 46 and its
+  edge's 4). `built`: its centerline the spec's straight segments (`_centerline`,
+  tiles x 32, ~3 px apart), no heightmap (flat: the square set on the forest floor's
+  median, 96 px; at most 22 px changed), no light baked in (its map used as it is).
+  North-west of its soup kitchen, which stays dressed at the former site, the
+  crossroads (`SOUP_JUNCTION` (0.36, 0.39), in `FORMER_SITES`; `site_dressed` dresses
+  a moved site there; the glow forest's clearance round it too): the great pot ~330 px
+  off the square's south-east corner, seen from the track. Start (9 799, 7 102) px on
+  its east side, heading south; spur road `[SOUP_ROAD, SOUP_BEND, SOUP_TRACK]` (last in
+  ROADS) from Valhalla's road (10 497, 7 267) west to the track's east side, ~240 px
+  before the start (more than 12 cells: no plateau cone). Its sprites as props
+  (`SPRITE_TYPES` takes a variant now): carrots `soupprop` 2 (60 %), broccoli
+  `soupprop` 4 (50 %), toadstools `mushroom` (72 %), at the sprites' height; 73 of 75
+  (2 within ISLAND_ROAD_CLEAR of the spur). The decals' atlas: 13 decals, 2 pages
+  (4096 x 4096, 1536 x 768). Compared with before (props per region, region bins,
+  island.json): roads, bridges, trails, tunnels, rivers and the other sites
+  unchanged; heights changed only in the square and its blend, along the spur (up to
+  3 px) and round the streams. What moved anyway: the woods' variety re-rolled across
+  the west and north (`dress_woodland` draws its random numbers tree after tree: the
+  square's trees gone, every later tree draws another), the streams' sources (16 to
+  100 px: `_pick` shuffles every candidate cell of the island), the signposts' scale
+  and angle jitter (drawn post after post; a post more at the spur's junction and one
+  at the old crossroads, two gone: their Forêt Potage arrow now told by the
+  crossroads' post), the soup kitchen's broccoli and toadstools near the square.
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
