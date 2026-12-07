@@ -34,10 +34,11 @@ PASSAGE_SIDE = 22
 PASSAGE_ALONG = 48
 #: Props left in a passage: types, or (type, variant bit) for one variant only: the
 #: ground's own (Visite Urbaine's paving, the bridges' decks), the birds above; Toit
-#: Néon's façades (`roofshell` 1, 2, 4: the deck's edge, out of its arch's way, its
-#: ramp through their gap, circuits.py ROOF_SHELL)
+#: Néon's façades and its ramp's walls (`roofshell` 1, 2, 4, 8, 16: the deck's edge,
+#: out of its arch's way, its ramp through their gap, circuits.py ROOF_SHELL,
+#: ROOF_RAMP_WALL)
 FLOOR_OK = {"bridgestone", "bridgewood", "bridgedeck", "birds", ("tourplace", 16),
-            ("roofshell", 7)}
+            ("roofshell", 31)}
 
 
 def road_at(site, roads, halves):

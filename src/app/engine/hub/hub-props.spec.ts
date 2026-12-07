@@ -1398,9 +1398,9 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
   });
 
   it("draws its building's façades from the deck's edge down, within their solids", () => {
-    expect(bits("roofshell")).toEqual([1, 2, 4]);
+    expect(bits("roofshell")).toEqual([1, 2, 4, 8, 16]);
     const solids = SOLID_VARIANTS["roofshell"];
-    for (const bit of [1, 2, 4]) {
+    for (const bit of [1, 2, 4, 8]) {
       const [[cx, cy, hx, hy]] = solids[bit] as readonly SolidBox[];
       const piece = variant("roofshell", bit);
       expect(piece.x, `${bit}`).toBeLessThanOrEqual(Math.abs(cx) + hx + 0.5);
@@ -1415,6 +1415,33 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
     // (the sections side by side: 32 px long at scale 100)
     const [[, , half]] = solids[1] as readonly SolidBox[];
     expect(2 * half * HUB_PROP_SCALE).toBeCloseTo(32);
+    const [[, , halfOfHalf]] = solids[8] as readonly SolidBox[];
+    expect(2 * halfOfHalf * HUB_PROP_SCALE).toBeCloseTo(16);
+  });
+
+  it("draws its ramp's walls leaning with it, a parapet over it, within their solids", () => {
+    const [[cx, cy, hx, hy]] = SOLID_VARIANTS[
+      "roofshell"
+    ][16] as readonly SolidBox[];
+    const wall = variant("roofshell", 16);
+    // (along y, 32 px long; from its parapet 37 px from the ramp's centreline out to
+    // its face at 77.5, its origin 34 px from it)
+    expect(cy).toBe(0);
+    expect(2 * hy * HUB_PROP_SCALE).toBeCloseTo(32);
+    expect(wall.x).toBeLessThanOrEqual(cx + hx + 0.05);
+    expect(wall.y).toBeLessThanOrEqual(hy + 0.05);
+    expect(34 + (cx - hx) * HUB_PROP_SCALE).toBeCloseTo(37);
+    expect(34 + (cx + hx) * HUB_PROP_SCALE).toBeCloseTo(77.5);
+    // (its parapet over the ramp, its face down under the ground, the neon on it)
+    expect(wall.z * HUB_PROP_SCALE).toBeGreaterThan(5);
+    expect(wall.low * HUB_PROP_SCALE).toBeLessThan(-80);
+    expect(wall.bright).toBeGreaterThan(0);
+    // (sheared with the ramp: its grade in its hue over the variants' span)
+    expect(SLOPED_PROPS["roofshell"]).toBe(32);
+    const hue = 16 + 32 * (SLOPE_ZERO + 18 + SLOPE_CODES * LIFT_ZERO);
+    expect(propSlope(hue, 32)).toEqual([0.18, 0]);
+    expect(propVariant(hue, 32)).toBe(16);
+    expect(propSlope(2, 32)).toEqual([0, 0]);
   });
 
   it("draws its stairwell, water tower and radio masts within their solids", () => {

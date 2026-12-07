@@ -10238,6 +10238,19 @@ function roofPropParts(b: LowPolyBuilder, part: PropPart) {
  * deck (the ground 26 to 77 px below it), its floors' height
  */
 const ROOF_SHELL = { half: 32 / 3, depth: 13, low: -56, floor: 8 };
+/**
+ * Its ramp's walls (circuits.py ROOF_RAMP_WALL): a section's half length along y
+ * (16 px at scale 100), from its origin on the ramp (34 px from its centreline) its
+ * parapet's inner face, its thickness and height over the ramp, the wall's outer face
+ * (+x: 77.5 px from the ramp's centreline), its face carried down as the façades'
+ */
+const ROOF_RAMP_WALL = {
+  half: 32 / 3,
+  inner: 2,
+  parapet: 2.4,
+  height: 4,
+  outer: 29,
+};
 /** Its floors' bands (lighter than the wall) */
 const ROOF_SPANDREL = "#4a4c5a";
 
@@ -10303,28 +10316,35 @@ function roofFloors(
  *   slope, a kerb along its edge, a neon band under it, the floors' concrete bands
  *   and their open levels, a few lit (two patterns);
  * - 4: a corner's pillar (13 × 13 from the corner, +x and +y outward), a cyan neon
- *   strip down its edge
+ *   strip down its edge;
+ * - 8: half a section (half 5.3 along x: a run of an odd number of cells, beside a
+ *   step of the deck's level), its bays lit as the others;
+ * - 16: a section of its ramp's walls (along y, half 10.7; +x outward from its origin
+ *   on the ramp), leaning with the ramp (island.ts SLOPED_PROPS): a concrete parapet
+ *   along the ramp (hazard paint on its top), the wall's top out to its face, a pink
+ *   neon band under its edge, the floors' concrete bands down its face
  */
 function roofShellParts(b: LowPolyBuilder, part: PropPart) {
   const { half: h, depth: d, low } = ROOF_SHELL;
   const lights = [LIT_WARM, NEON_CYAN, LIT_WARM, NEON_PINK];
-  for (const [bit, seed] of [
-    [1, 0],
-    [2, 1],
+  for (const [bit, seed, hx] of [
+    [1, 0, h],
+    [2, 1, h],
+    [8, 2, h / 2],
   ] as const) {
     part(bit, 1, 0, () => {
-      portBox(b, [-h, h, 0, d, low, 0.15], ROOF_CONCRETE, false, ROOF_SLAB);
+      portBox(b, [-hx, hx, 0, d, low, 0.15], ROOF_CONCRETE, false, ROOF_SLAB);
       portBox(
         b,
-        [-h, h, d - 1.2, d, 0.15, 1.4],
+        [-hx, hx, d - 1.2, d, 0.15, 1.4],
         ROOF_CONCRETE_DARK,
         false,
         ROOF_HAZARD
       );
       roofFloors(
         (rect, color, bright) => roofPlate(b, rect, d + 0.02, 1, color, bright),
-        -h,
-        h,
+        -hx,
+        hx,
         (f, k) =>
           (f * 3 + k * 2 + seed * 5) % 4 === 0
             ? lights[(f + k + seed) % lights.length]
@@ -10332,6 +10352,30 @@ function roofShellParts(b: LowPolyBuilder, part: PropPart) {
       );
     });
   }
+  part(16, 1, 0, () => {
+    const { half: w, inner, parapet, height, outer } = ROOF_RAMP_WALL;
+    portBox(
+      b,
+      [inner, outer, -w, w, low, 0.3],
+      ROOF_CONCRETE,
+      false,
+      ROOF_SLAB
+    );
+    portBox(
+      b,
+      [inner, inner + parapet, -w, w, 0.3, height],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_HAZARD
+    );
+    roofFloors(
+      (rect, color, bright) =>
+        roofSidePlate(b, rect, outer + 0.02, 1, color, bright),
+      -w,
+      w,
+      () => undefined
+    );
+  });
   part(4, 1, 0, () => {
     portBox(b, [0, d, 0, d, low, 0.15], ROOF_CONCRETE, false, ROOF_SLAB);
     portBox(

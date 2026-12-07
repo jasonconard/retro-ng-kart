@@ -60,7 +60,9 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
 #: track's border facing it (`monolith` 2, ~42 px from its centreline, its ribbon 52)
 #: and its two fake walls, arches to nowhere across its road (`impossible` 2: driven
 #: under). (Its floating boxes, `floatrock`, hover over its mirror pools: WET_OK.)
-ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2}
+#: Toit Néon's ramp's walls (`roofshell` 16) stand on its edge, their origin on the
+#: ramp 34 px from its centreline (circuits.py ROOF_RAMP_WALL).
+ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,

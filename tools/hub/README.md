@@ -1684,7 +1684,7 @@ site seen in the game from its road (the arch, the dressing).
 | city (Retro City) | outdoor (night streets in the rain) | yes | the city itself (`city_streets.py`), the arch at its crossroads; its park, pond and course brought into the city's lots and streets round the arch (`city_park.py`) | OK (not laid at its size: its streets and buildings are the city's; its park and pond, its pink-and-white curbs, turn arrows, pink barriers and start line in the city) |
 | harbour (Neon Harbour) | outdoor | yes | laid (`circuits.py`, `unlit`, `sea`: its water at the sea's level joining the island's, its bridge a deck over the channel, `deck`) on the west coast north of the bay, across the river's mouth from its port (`neon_harbour.py`, still at the road's end, unchanged); spur road from the road north of the river's bridge; laid late, its road after it | OK (arch on its start line) |
 | urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
-| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | laid (`circuits.py`, `roof`: its deck and relief raised 40 px on its building, its walls a sheer drop behind its façades, `roofshell`; its stairwell, water tower and radio masts, `roofgear`) on the hillside east of its neon block (`neon_rooftop.py`, still round its former arch on the road), a ramp up the spur road from there; laid late (`LATE_CIRCUITS`, `LATE_ROADS`) | OK (arch on its start, on the deck) |
+| rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | laid (`circuits.py`, `roof`: its deck and relief raised 40 px on its building, its walls a sheer drop behind its façades, `roofshell`, its ramp between sheer concrete walls, `roofshell` 16; its stairwell, water tower and radio masts, `roofgear`) on the hillside east of its neon block (`neon_rooftop.py`, still round its former arch on the road), a ramp up the spur road from there; laid late (`LATE_CIRCUITS`, `LATE_ROADS`) | OK (arch on its start, on the deck) |
 | tina (Circuit Tina) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its former site (the crossroads, its flags and billboards kept), spur road from the village road; its grandstand, tower and pits along the start straight (`tina_ring.py`, the practice ring removed) | OK (arch on its start line) |
 | gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) and its French garden (`gala_gardens.py`: parterres, pools, fountain, statues, yews, lanterns) | OK |
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
@@ -2514,21 +2514,46 @@ the bridges nor the trails).
   ring of points, 320 px from its middle, straight to the ground's at 336; 26 px high
   at least, ~60 on the city side) behind its building's façades (`ROOF_SHELL`,
   `_shell`: `roofshell` sections 32 px long on that ring, at the deck's height,
-  turned outward, 19.5 px deep over the slope, their face carried 84 px down under the
+  turned outward, each side laid in runs of one level (a segment between two of the
+  ring's points at the higher of its ends: the upper deck's two steps on the east
+  side given to its level, their section's top over the step's cell of slope; whole
+  sections centred on a point of their run's level, a half section, `roofshell` 8,
+  16 px, where a run's length is odd: `_shell_run`), 19.5 px deep over the slope, their face carried 84 px down under the
   ground; a pillar on each corner; their two patterns of lit windows drawn by
   position, `local_random`, SEED + 2062, passed by `stamp_circuits(seed=)`; none
-  across the ramp: its road's half width either side of it); the kart is stopped at
+  across the ramp: out to its walls' inner face, 37 px, either side of it); the kart is stopped at
   the deck's edge and at their foot (SOLID_VARIANTS); nothing changed in the square
   beyond the façades (ground, biome, flags, props: the city's lots near its
   south-west corner; the island's props under the façades removed, the square's mask
   out to them); the deck's biome `rock` (the city's sites are signed apart,
   signposts.py), its walls and the ramp's sides `city` grey; no gate cut. The arch's
-  passage leaves the façades (`arches.py` FLOOR_OK `roofshell` 1, 2, 4: the deck's
+  passage leaves the façades (`arches.py` FLOOR_OK `roofshell` 1, 2, 4, 8, 16: the deck's
   edge, 41 px west of the arch). The spur road (appended to ROADS
   after SITES_ON_ROAD, a late road: 393 px) from the former arch east to the start
   (4 777, 10 400); its last `ramp` 340 px raised along it (`_ramp`: a straight slope
-  from the ground at its foot, 33 px, to the deck, 95 px: 18 %, 34 px half wide, its
-  sides falling over 16 px). Its map's light is the night's (RGB: ambient, lamps'
+  from the ground at its foot, 33 px, to the deck, 95 px: 18 %, 34 px half wide)
+  between its walls (`ROOF_RAMP_WALL`: sheer sides, no slope of earth): level across
+  out to them (every point of a facet reaching within their inner face, 37 px from
+  its centreline), its one facet of slope down to the ground behind their face (77.5
+  px: the 16 px grid's facets are ~19 px across the ramp's way, twice; `_ramp` prints
+  how far the slope reaches, 75.4 px, and asserts it within); 21 sections
+  (`roofshell` 16, 32 px long, from where their end leaves the deck's last ring down
+  to the foot, the last few px there under the parapet's height left sloping), their
+  origin on the ramp 34 px from its centreline (the ramp's height there), turned
+  along it (+x outward), leaning with it (island.ts `SLOPED_PROPS` `roofshell` 32:
+  their grade, ±18 hundredths, and a lift of a few tenths of px to the ramp's level
+  in their hue over the variants' span; check_island's `ON_ROAD_VARIANTS`); their
+  cells in the square's mask (the island's props there removed) and in
+  `fin["roof_walls"]` (neon_rooftop.py's dressing keeps off them). A cut across the
+  ramp (4 563, 10 453), heights every 8 px from -96 to +96 across: before 34 34 34
+  34 34 34 43 55 60 63 64 ... 64 58 49 43 37 34 34 ... (the earth sides from 34 px
+  out to 50); after 34 34 34 34 46 60 64 ... 64 56 41 34 ... (level to 40-48 px
+  out, the slope hidden in the walls, 37..77.5 px), within the walls 64.0..64.2.
+  Compared with an export before: heights changed outside 360 px of the deck's
+  middle only along the ramp (4 384..4 688, 10 368..10 528); 21 walls and a half
+  section added, a flower under a wall removed, the neon block's two road signs that
+  stood in the walls' way placed again by the dressing ((4 502, 10 541) -> (4 516,
+  10 549), (4 632, 10 364) -> (4 672, 10 507)); nothing else. Its map's light is the night's (RGB: ambient, lamps'
   pools, neon): `rooftop_arena_map.baked_light` paints it again from its seed, the
   decal divides it out by colour and draws the albedo at `night` 0.9; `night_light`
   (the lamps and neon alone) is the deck's glow at night (`night_glow`, a 16th light,
@@ -2537,8 +2562,8 @@ the bridges nor the trails).
   map's size (VARIANT_SCALES), crates and barrels; its stairwell (`roofgear` 1, its
   door the map's front: FACING_TYPES), water tower (2) and the two radio masts on its
   deck (4); the masts off its deck, its vents, cones, walls and outer towers left
-  out. With them its building: 77 façade sections and 4 corner pillars (3 sections cut
-  by the ramp). Laid late (the city's buildings are placed
+  out. With them its building: 78 façade sections (2 of them half sections, beside the
+  upper deck's steps) and 4 corner pillars (96 px cut by the ramp). Laid late (the city's buildings are placed
   over the whole city). Compared with an export before (props per type and place,
   heights, attributes, biomes): outside the deck, its walls, the ramp and the block's
   dressing nothing changed but one signpost's arrow (4 565, 6 287: its distance) and a
@@ -2556,7 +2581,11 @@ the bridges nor the trails).
   10.7 × 13 from the edge: its wall from the edge down to -56, a kerb with hazard
   paint, a pink neon band under the edge, six floors of concrete bands over dark open
   levels, a few bays lit warm, cyan or pink: two patterns), 4 a corner pillar (13 × 13,
-  the floors on both faces, a cyan neon strip down its edge). Two types, not one: the
+  the floors on both faces, a cyan neon strip down its edge), 8 half a section (half
+  5.3), 16 a section of the ramp's walls (along y, half 10.7; from its origin on the
+  ramp a concrete parapet 2.4 thick and 4 high with hazard paint on top from x 2, the
+  wall's top out to its face at x 29, a pink neon band under its edge and the floors'
+  bands down its face to -56; sheared with the ramp, SLOPED_PROPS). Two types, not one: the
   81 façades draw only their own light parts, not the deck's pieces.
   `roofgear` (`roofGearParts`): 1 the stairwell (half 9.3 × 12, 15 high: its door
   under a cyan light at +y, its sides' windows lit, a green EXIT sign on its roof), 2
