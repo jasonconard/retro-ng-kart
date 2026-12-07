@@ -42,6 +42,7 @@ from landmarks_country import place_country_landmarks
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour
+from neon_rooftop import dress_rooftop
 from ninja_village import dress_ninja_village
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina
@@ -876,7 +877,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Circuit Tina's grandstand, timing tower, pit building and start gantry;
               # its practice ring's track sections, tyre walls, chequered flags,
               # floodlight masts, billboards and podium: variants, tina_ring.py)
-              "tinastand", "tinaprop"]
+              "tinastand", "tinaprop",
+              # (Toit Néon's tower, its rooftop arena on top, and its lower blocks; its
+              # neon signs, parked cars, barriers, AC units and neon lamp posts:
+              # variants, neon_rooftop.py)
+              "rooftower", "roofprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -884,7 +889,8 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
                   "forge", "impossible", "castle", "soupprop",
-                  "longhall", "frostpeak", "portcrane", "tinastand"]
+                  "longhall", "frostpeak", "portcrane", "tinastand",
+                  "rooftower"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2055,6 +2061,14 @@ def export(data, out_dir):
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "tina"),
         trails, HUB_PROP_SCALE, SEED + 2040)
+    # Toit Néon's tower and its neon block at its site, on the city's edge (after the
+    # other dressed sites: every other site, road, trail and prop stays where it was;
+    # the plants under its pieces removed)
+    props = dress_rooftop(
+        fin, props, PROP_TYPES, CELL,
+        next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "rooftop-arena"),
+        [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
+        HUB_PROP_SCALE, SEED + 2043)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

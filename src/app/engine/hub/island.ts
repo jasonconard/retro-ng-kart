@@ -443,6 +443,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // pieces: their variants' own, SOLID_VARIANTS, the biggest here)
   tinastand: [38, 13],
   tinaprop: [7.2, 0.8],
+  // (Toit Néon's tower and its lower blocks, its small pieces: their variants' own,
+  // SOLID_VARIANTS, the biggest here)
+  rooftower: [25, 22],
+  roofprop: [6.5, 2.6],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -523,6 +527,17 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     8: 1.2,
     16: [7.2, 0.8],
     32: [6.9, 2.6],
+  },
+  // (Toit Néon's tower (its fire escape within), its lower blocks (their fire escape
+  // and sign within); its neon signs, parked cars, barriers, AC units, lamp posts)
+  rooftower: { 1: [25, 22], 2: [24.5, 16] },
+  roofprop: {
+    1: [6.5, 0.8],
+    2: [5.6, 2.6],
+    4: [5.6, 2.6],
+    8: [6, 1],
+    16: [4, 3],
+    32: 0.6,
   },
 };
 /**

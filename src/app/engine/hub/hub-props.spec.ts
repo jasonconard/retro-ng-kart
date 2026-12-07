@@ -1231,3 +1231,71 @@ describe("hub props: the villages' windows lit at night", () => {
     expect(lamps("colossus").count).toBe(0);
   });
 });
+
+describe("hub props: Toit Néon's tower and its neon block", () => {
+  /** A variant's vertices: their reach, top, lowest point, glowing ones */
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, low: 0, count: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  /** The bits drawn as parts of a type */
+  function bits(type: string) {
+    const part = propModel(type)?.getAttribute("hubPart");
+    const out = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      out.add(part?.getX(i) ?? 0);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  it("draws the tower and the block as parts within their solids, lit at night", () => {
+    expect(bits("rooftower")).toEqual([1, 2]);
+    expect(SOLID_PROPS["rooftower"]).toEqual([25, 22]);
+    const solids = SOLID_VARIANTS["rooftower"];
+    for (const bit of [1, 2]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("rooftower", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.15);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.15);
+      // (their plinth carried down under the ground: footings.py PLINTHS)
+      expect(piece.low, `${bit}`).toBeLessThanOrEqual(-35);
+      expect(piece.bright, `${bit}`).toBeGreaterThan(100);
+    }
+    // (the tower and its rooftop arena stand over the city's towers: a landmark)
+    expect(variant("rooftower", 1).z).toBeGreaterThan(115);
+    expect(variant("rooftower", 2).z).toBeGreaterThan(55);
+  });
+
+  it("draws its six small pieces as parts within their solids, the neon lit", () => {
+    expect(bits("roofprop")).toEqual([1, 2, 4, 8, 16, 32]);
+    const solids = SOLID_VARIANTS["roofprop"];
+    for (const bit of [1, 2, 4, 8, 16]) {
+      const [hx, hy] = solids[bit] as readonly number[];
+      const piece = variant("roofprop", bit);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(hy + 0.05);
+    }
+    for (const bit of [1, 2, 4, 8, 32]) {
+      expect(variant("roofprop", bit).bright, `${bit}`).toBeGreaterThan(0);
+    }
+    expect(variant("roofprop", 32).z).toBeGreaterThan(14);
+    expect(variant("roofprop", 1).z).toBeGreaterThan(10);
+  });
+});
