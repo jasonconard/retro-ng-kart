@@ -27,7 +27,9 @@ Its pieces (`lay_castle`, after the square is stamped and eased):
   its front +y out of the castle), FACE_LENGTH px sections along each side between the
   corners (the end of its eave at a corner turned up: `castlewall` 32 at its -x end,
   64 at its +x end), none where the road or its covered parts come within FACE_CLEAR
-  px;
+  px; each floor's FACE_LIFT px higher than the one under it (its wall's foot down
+  in the ground: the floors stepping up clearly from the court, where only a floor's
+  rise less its setback would show over the roof in front of it);
 - the stone base (`castlewall` 2: its coping from the first floor's row of points out
   over the step, its battered face down into the moat or the court), the same way;
 - the parapets (`castlewall` 4) on the first, third and fourth floors' edges, PARAPET_IN
@@ -40,7 +42,10 @@ Its pieces (`lay_castle`, after the square is stamped and eased):
 - the chute's rails (`castlewall` 128: the race's `castle-rail`, a section from each
   post to the next, leaning with them, lifted to the road's height: its posts' tops),
   their timber skirt down over the floors under the chute;
-- the keep on the summit (`castlekeep` 1, three storeys, a landmark seen from afar), the
+- the corner turrets (`castlekeep` 64, two storeys) on the floors' corners, TURRET_IN
+  px in from their last points, where nothing of the race's road or walls comes within
+  TURRET_CLEAR px of them: the castle's tiers stepping up to its keep from the court;
+- the keep on the summit (`castlekeep` 1, five storeys, a landmark seen from afar), the
   gates over the road (`castlekeep` 2), the nobori banners (`castlekeep` 4, 8, 16 by
   colour), the finish banner across the road (Frost Peak's, `frostrun` 16, as in the
   race: frost_run.py FINISH).
@@ -76,8 +81,9 @@ FACE, BASE, PARAPET, GALLERY, LANTERN, TIP_LEFT, TIP_RIGHT = 1, 2, 4, 8, 16, 32,
 #: (the chute's rails' sections, hub-props.ts)
 RAIL = 128
 SLOPE_SPAN = 256
-#: `castlekeep`'s: the keep, a gate, the banners by their colour, a gallery's portal
-KEEP, GATE, PORTAL = 1, 2, 32
+#: `castlekeep`'s: the keep, a gate, the banners by their colour, a gallery's portal,
+#: a corner turret
+KEEP, GATE, PORTAL, TURRET = 1, 2, 32, 64
 NOBORI = {"#c8322c": 4, "#f0e8d8": 8, "#2a2a3a": 16}
 #: frostrun's finish banner (frost_run.py), its span at 100 % (px)
 FINISH, FINISH_SPAN = 16, 104
@@ -104,6 +110,15 @@ FACE_CLEAR = 6
 PARAPET_LENGTH = 24
 PARAPET_IN = 3
 PARAPET_NEAR = 8
+#: px: a corner turret's middle in from its floor's corner (its last points), the
+#: race's road and walls never within TURRET_CLEAR px of it (its foot 15 px a side)
+TURRET_IN = 4
+TURRET_CLEAR = 22
+#: Their scale (hub-props.ts NINJA_TURRET at 100 %)
+TURRET_SCALE = 1.25
+#: px: a face lifted this much more than the floor's under it (hub-props.ts
+#: NINJA_FACE.foot: its wall's foot this far down twice)
+FACE_LIFT = 16
 #: px: a gallery's section (hub-props.ts CASTLE_GALLERY.length) laid every so many px
 #: (overlapping), its half width at 100 % (between its walls)
 GALLERY_LENGTH = 24
@@ -323,13 +338,26 @@ def lay_castle(spec, meta, fin, cell, prop_types, size, spur, seed):
         x0, x1, y0, y1 = _square(keep_c, mod.HALVES[f] + EDGE_SNAP, spec, cell)
         for c, o, length, check, tips in ring(x0, x1, y0, y1, FACE_LENGTH, cell + 2):
             if free(check):
-                add(wall, *c, PX * length / FACE_LENGTH, _facing(*o), FACE | tips,
-                    "face")
+                lift = FACE_LIFT * (f - 1)
+                add(wall, *c, PX * length / FACE_LENGTH, _facing(*o),
+                    FACE | tips | (SLOPE_SPAN * _code(0.0, lift, free=True)
+                                   if lift else 0), "face")
     # The stone base: from the first floor's row of points down to its foot
     x0, x1, y0, y1 = _square(keep_c, mod.HALVES[0] + EDGE_SNAP, spec, cell, inside=True)
     for c, o, length, check, _ in ring(x0, x1, y0, y1, FACE_LENGTH, -cell):
         if free(check):
             add(wall, *c, PX * length / FACE_LENGTH, _facing(*o), BASE, "base")
+    # The corner turrets: on each floor's corner, clear of the race's road and walls
+    for f in range(4):
+        x0, x1, y0, y1 = _square(keep_c, mod.HALVES[f] + EDGE_SNAP, spec, cell,
+                                 inside=True)
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            c = np.array([x, y], float)
+            c -= TURRET_IN * np.sign(c - keep_c)
+            square = [c + (u, v) for u in np.linspace(-TURRET_CLEAR, TURRET_CLEAR, 7)
+                      for v in np.linspace(-TURRET_CLEAR, TURRET_CLEAR, 7)]
+            if free(square):
+                add(keep, *c, PX * TURRET_SCALE, 0, TURRET, "turret")
     # The parapets: inside the first, third and fourth floors' rows of points, where
     # the race's own runs pass
     runs = [m for m in meta.get("models", []) if m["type"] == "castle-parapet"]

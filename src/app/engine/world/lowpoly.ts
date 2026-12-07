@@ -103,6 +103,12 @@ export class LowPolyBuilder {
    * hour); the bright parts marked to glow (red + 2)
    */
   albedo = false;
+  /**
+   * (albedo) The colors' gain: over 1 for the pale parts that catch the sky's light
+   * too (a white castle's walls turned from the sun still pale, not grey), kept under
+   * the glow's threshold (1.5)
+   */
+  gain = 1;
 
   constructor(
     /** Height of the ground (the physics' relief) at a map position */
@@ -865,10 +871,13 @@ export class LowPolyBuilder {
     }
     // (as the textures: the colors as they are, the renderer outputs them so)
     this.color.setStyle(color, LinearSRGBColorSpace);
+    const gain = this.albedo && !bright ? Math.min(this.gain, 1.4) : 1;
+    const top = Math.max(1, gain);
     const r =
-      Math.min(1, this.color.r * shade) + (this.albedo && bright ? 2 : 0);
-    const g = Math.min(1, this.color.g * shade);
-    const bl = Math.min(1, this.color.b * shade);
+      Math.min(top, this.color.r * shade * gain) +
+      (this.albedo && bright ? 2 : 0);
+    const g = Math.min(top, this.color.g * shade * gain);
+    const bl = Math.min(top, this.color.b * shade * gain);
     this.positions.push(...a, ...b, ...c);
     this.colors.push(r, g, bl, r, g, bl, r, g, bl);
   }

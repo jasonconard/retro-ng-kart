@@ -1,6 +1,7 @@
 import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
 import {
+  NINJA_FACE,
   PropMaterials,
   propModel,
   PropPlacer,
@@ -2087,7 +2088,7 @@ describe("hub props: Dédale Ninja's castle", () => {
         `castlewall ${bit}`
       ).toBeGreaterThan(0);
     }
-    for (const bit of [1, 2, 4, 8, 16, 32]) {
+    for (const bit of [1, 2, 4, 8, 16, 32, 64]) {
       expect(
         variant("castlekeep", bit).count,
         `castlekeep ${bit}`
@@ -2130,7 +2131,8 @@ describe("hub props: Dédale Ninja's castle", () => {
 
   it("draws the keep tall within its platform, and poorer afar", () => {
     const keep = variant("castlekeep", 1);
-    expect(keep.z).toBeGreaterThan(40);
+    // (over the floors' roofs from the court: ~190 px over the summit)
+    expect(keep.z).toBeGreaterThan(160);
     expect(keep.x).toBeLessThan(60);
     expect(keep.y).toBeLessThan(60);
     const far = propModel("castlekeep", true);
@@ -2139,5 +2141,32 @@ describe("hub props: Dédale Ninja's castle", () => {
     expect(far?.getAttribute("position").count ?? 0).toBeLessThan(
       (near?.getAttribute("position").count ?? 0) / 4
     );
+  });
+  it("draws the floors' faces over the upper floor, the turrets on their foot", () => {
+    // (the wall and its roof standing over the upper floor, 36 up)
+    expect(variant("castlewall", 1).z).toBeGreaterThan(NINJA_FACE.rise + 10);
+    const turret = variant("castlekeep", 64);
+    const [hx, hy] = SOLID_VARIANTS["castlekeep"][64] as readonly [
+      number,
+      number,
+    ];
+    expect(turret.z).toBeGreaterThan(50);
+    // (its walls within its foot; only its eaves out past it)
+    expect(variant("castlekeep", 64, hx).count).toBeGreaterThan(0);
+    expect(hx).toBe(hy);
+  });
+
+  it("draws its white walls pale even turned from the sun (over 1, under the glow)", () => {
+    const geometry = propModel("castlewall");
+    const color = geometry?.getAttribute("color");
+    let top = 0;
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      const r = color?.getX(i) ?? 0;
+      if (r < 1.5) {
+        top = Math.max(top, r);
+      }
+    }
+    expect(top).toBeGreaterThan(1.1);
+    expect(top).toBeLessThan(1.5);
   });
 });

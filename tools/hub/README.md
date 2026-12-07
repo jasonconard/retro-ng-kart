@@ -1133,29 +1133,42 @@ Today (base px, props, the export's summary):
   beside its start. Start (6 442, 4 457, h 130) in its court heading west; keep
   (≈ 6 351, 5 111) on the summit (270 px). `lay_castle` (after its props, on its
   relief as laid): `castlewall` 1 faces (32 px sections on each floor's lattice square,
-  their eave tips 32 / 64 at the corners; their white wall 28 px high, NINJA_FACE.wall,
-  taller than the race's 20 so that each floor's façade shows over the terrace below
-  from the court and from afar: the floors are 36 px apart and set back 112 to 120 px,
-  a 20 px wall hid behind the lower roof's edge), 2 the stone base round the lowest
+  their eave tips 32 / 64 at the corners; their white wall 40 px high, NINJA_FACE.wall,
+  over the upper floor, under a curved roofed wall's roof: its eave flared 13 px out,
+  its ridge 11 px over the wall, its back down onto the upper floor; each floor's
+  faces lifted FACE_LIFT (16) px more than the one under it (their hue's lift, the
+  SLOPED_PROPS code at grade 0, `free`; their wall's foot 36 px down in the ground):
+  the floors are 36 px apart and set back 112 to 120 px, so from the court only a
+  floor's rise less its setback × the view's slope showed over the roof in front of
+  it (nothing past the first floor), now the three floors step up clearly), 2 the
+  stone base round the lowest
   floor, 4 parapets (24 px, where the race's run), 8 covered gallery sections every
   16 px (ceiling 26 px, a paper lantern 16 on every other one), 128 the chute's rails
   (the race's `castle-rail`: a section from each post to the next, red lacquered
   posts and rails, a timber skirt 44 px down over the floors under the chute; solid),
   the galleries and rails leaning with the road (SLOPED_PROPS 256: hue = bits + 256 ×
-  code; the rails' lift unclamped upward, `free`); `castlekeep` 1 the keep (three
-  white storeys under grey-blue roofs on a stone platform, ~100 px over the summit,
-  NINJA_STOREYS: taller than the race's pavilion, seen from afar; a landmark:
-  LANDMARK_TYPES, the same masses beyond LANDMARK_FAR_FROM), 2 its gates, 4 / 8 / 16
+  code; the rails' lift unclamped upward, `free`); `castlekeep` 1 the keep (five
+  white storeys under curved roofs, their eaves' corners turned up, gables
+  (chidori-hafu) on the first and third, on a battered stone platform, ~190 px over the
+  summit, NINJA_STOREYS: it dominates the floors' roofs from the court and afar; a
+  landmark: LANDMARK_TYPES, the same masses beyond LANDMARK_FAR_FROM, no details),
+  64 the corner turrets (two storeys, NINJA_TURRET, at TURRET_SCALE 1.25, on each
+  floor's corner TURRET_IN 4 px in from its last points where the race's road and
+  walls are not within TURRET_CLEAR 22 px: 8, the court's west corners of floors 1 to
+  3 among them; their foot solid, 15 px a side), 2 its gates, 4 / 8 / 16
   nobori (red, white, dark), 32 the galleries' portals; its finish banner `frostrun`
   16. No animated trap. Its cherry trees, pines, stone lanterns (`dojowall` 2) and
   rocks as the island's (`models`, turned at random: `spin`, local_uniform); the props
   on the spur dropped (`off_spur`). Solids: the faces, the base's edge, the parapets,
   the galleries' walls (±33.8 units: the road between them free), the keep's platform,
-  the gate and portal posts, the rails; the camera (8 px up) passes under the 26 px
-  ceiling. Its decal is `bare` (no wild grass on its roofs, gravel and paving). Its
-  tiles and stones a little lighter (NINJA_TILE, NINJA_STONE): its north faces, toward
-  the court, are in the shade. 869 props (160 faces, 120 base, 253 parapets, 53 gallery
-  sections, 70 rail sections, 2 portals, 2 gates, 5 nobori, 1 keep, 1 finish). The
+  the gate and portal posts, the rails, the turrets' foot; the camera (8 px up) passes
+  under the 26 px ceiling. Its decal is `bare` (no wild grass on its roofs, gravel and
+  paving). Its north faces, toward the court, are in the shade (the ambient light
+  only): its white walls and stones drawn with a gain (LowPolyBuilder.gain,
+  NINJA_GAIN 1.4: albedo over 1, under the glow's 1.5), pale rather than grey, white
+  in the sun; its roofs darker (NINJA_TILE) against them; its windows lit at night
+  (`lamp`). 877 props (160 faces, 120 base, 253 parapets, 53 gallery sections, 70 rail
+  sections, 2 portals, 2 gates, 5 nobori, 1 keep, 8 turrets, 1 finish). The
   village's `_road_axis` skips the spur (SPUR_NEAR).
 - Lava Works (`lava-works`, `built` with its void's heightmap): x0 25 904, y0 8 320, no
   turn, biome `forgevalley` spilt 16 cells, road half 52, base 47 px. In the lowland at
