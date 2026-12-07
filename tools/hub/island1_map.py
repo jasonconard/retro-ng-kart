@@ -2083,11 +2083,14 @@ def export(data, out_dir):
     # Station orbitale's space centre round its launch base, at the desert road's end
     # (after the other dressed sites: every other site, road, trail and prop stays
     # where it was; the plants under its pieces removed)
-    props = dress_orbital(
+    # (and its service trail to the pad, through its fence's opening: last of the trails)
+    props, service = dress_orbital(
         fin, props, PROP_TYPES, CELL,
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "orbital-station"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells, FOOTPRINTS,
         HUB_PROP_SCALE, SEED + 2044)
+    if service is not None:
+        trails = trails + [service]
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)

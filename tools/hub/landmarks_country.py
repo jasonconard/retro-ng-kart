@@ -97,9 +97,11 @@ PIECES = [(WALLS, 0, 0, 0, 1.0), (KEEP, -17, -17, 0, 1.0),
           (BLOCKS, 17, -22, 35, 0.9), (BLOCKS, 24, 14, 160, 0.8),
           (BLOCKS, -22, 52, 80, 0.85), (BLOCKS, 28, 54, 250, 0.75),
           (BLOCKS, -52, -10, 120, 0.8)]
-#: The trail: from the breach's outside (model y) into the courtyard (model y)
+#: The trail: from the breach's outside (model y) to the breach itself (model y): it
+#: stops there, its round end (TRAIL_HALF) short of the courtyard's paving (half 38),
+#: never showing between the flagstones
 BREACH_OUT = 54
-BREACH_IN = (42, 18)
+BREACH_IN = (47,)
 #: The trail's search window (cells round the castle)
 WINDOW = 160
 
@@ -294,7 +296,7 @@ def place_country_landmarks(fin, names, props, prop_types, cell, sites, trails,
 
 
 def _castle_trail(fin, cell, prop_types, props, sites, castle, k, locked):
-    """The trail (cells polyline, from the road's centreline to the courtyard) climbing
+    """The trail (cells polyline, from the road's centreline to the breach) climbing
     from the nearest road to the castle's breach, None when none is found; fin["h"]
     eased under it as trails.py's"""
     h = fin["h"]
@@ -351,7 +353,7 @@ def _castle_trail(fin, cell, prop_types, props, sites, castle, k, locked):
     path = np.vstack([[fin["road_x"][rj, ri], fin["road_y"][rj, ri]], path])
     path = _resample(_smooth(_resample(path, 0.5), free_full(free, j0, i0, rows, cols)),
                      0.5)
-    # (on through the breach into the courtyard)
+    # (on into the breach, stopping short of the courtyard's paving)
     inner = [np.array(to_map(x, y, rot, k, 0, my)) / cell for my in BREACH_IN]
     path = _resample(np.vstack([path, inner]), 0.5)
     if np.abs(np.diff(_sample(h, path[:, 0], path[:, 1]))).max() > MAX_GRADE * cell:

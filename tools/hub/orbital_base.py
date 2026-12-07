@@ -22,7 +22,16 @@ The pieces, at (x east, y south) px from the site, in the desert round it:
   hub-props.ts SPINNING) in an array south-west of the site, across the road from the
   base;
 - the beacons (`orbitpad` 16: a mast, its red light blinking at night) round the pad and
-  along the road arriving at the site.
+  along the road arriving at the site;
+- the pad's low wire fence (`orbitpad` 32: sections 16 long laid end to end, steel
+  posts, rails and crossed strands, a red and white band) round the pad and its beacons,
+  a square FENCE px out from its centre, turned with it, an opening (FENCE_GATE sections
+  left out) in the side toward the nearest road; a section left out where it would
+  stand on a road, a trail or another piece;
+- a service trail (a dirt trail, trails.py's style) from the nearest road, away from the
+  site's arch, straight in through the fence's opening to the pad's front edge; the
+  plants and small things along it removed; appended last to the trails (none if its
+  way is blocked or too steep).
 
 No relief changed (the big pieces are laid where the desert is gentle: their
 footings level what is left, footings.py). Nothing on a road, a trail nor the props
@@ -32,14 +41,18 @@ under the pieces removed.
 island1_map.py's export calls dress_orbital after the other dressed sites (after
 dress_rooftop, before the steps are softened and the footings laid): every other site,
 road, trail and prop is laid before and stays where it was; its own random numbers
-(SEED + 2044).
+(SEED + 2044; the fence and the service trail use none).
 """
 
 import math
 
 import numpy as np
+from scipy import ndimage
+from scipy.sparse.csgraph import dijkstra
 
+from landmarks_country import free_full
 from race_buildings import FOOTPRINTS as RACE_FOOTPRINTS
+from trails import TRAIL_HALF, _graph, _resample, _smooth
 
 #: The dressing's reach round the site (px): nothing changed beyond it
 REACH = 800
@@ -75,12 +88,29 @@ ROAD_BEACONS = ([150, 300, 450], 52)
 SITE_BEACONS = [(-90, -90), (90, 110)]
 BEACON_SCALE = 120
 BEACON_HALF = (0.6, 0.6)
+#: The pad's fence: its half side (px from the pad's centre), its sections' count a side
+#: (stretched to fit), the sections left out in the middle of the side toward the road
+FENCE = 100
+FENCE_SECTIONS = 8
+FENCE_GATE = 2
+FENCE_HALF = (8.4, 0.4)
+#: The service trail: its half width (px, trails.py TRAIL_HALF), its points this far
+#: apart (px), its straight run out from the fence's opening (px), its end inside (px
+#: from the pad's centre: its front edge), its road point at least this far from the
+#: site (its arch)
+SERVICE_HALF = TRAIL_HALF
+SERVICE_STEP = 24
+SERVICE_RUN = 48
+SERVICE_END = 62
+SERVICE_SITE = 150
+#: The service trail's search window: cells beyond the site and the pad
+SERVICE_WINDOW = 40
 #: The props removed under the pieces (plants and small things)
 CLEARED = {"oak", "birch", "bush", "grass", "flowers", "rock", "boulder", "pebbles",
            "deadwood", "log", "mushroom", "butterflies", "fern", "cactus", "deadtree",
            "bones", "palm"}
 #: orbitpad's variants
-PAD_BIT, CONTROL_BIT, TANK_BIT, BUNKER_BIT, BEACON_BIT = 1, 2, 4, 8, 16
+PAD_BIT, CONTROL_BIT, TANK_BIT, BUNKER_BIT, BEACON_BIT, FENCE_BIT = 1, 2, 4, 8, 16, 32
 
 
 def facing(dx, dy):
@@ -116,8 +146,9 @@ def dress_orbital(fin, props, prop_types, cell, site, roads, trails, footprint,
     control centre, the tanks, the bunker, the dishes, the beacons (see above). `roads`,
     `trails`: px polylines; `footprint(x, y, rot, hx, hy, margin)`: the cells under a
     footprint; `footprints`: the buildings' half extents (model units); `scale_k`: the
-    props drawn this much bigger. Returns the props (the plants under its pieces
-    removed, its own added)"""
+    props drawn this much bigger. Returns the props (the plants under its pieces and
+    its service trail removed, its own added) and the service trail (px polyline, from
+    the road to the pad; None if none)"""
     rng = np.random.default_rng(seed)
     rows, cols = fin["h"].shape
     h = fin["h"]
@@ -260,9 +291,109 @@ def dress_orbital(fin, props, prop_types, cell, site, roads, trails, footprint,
         place("orbitpad", BEACON_BIT, site + (dx, dy), 0, BEACON_HALF, BEACON_SCALE,
               tries=search[:13])
 
+    # The service trail and the pad's fence, its opening toward the trail
+    trail = None
+    if pad is not None:
+        trail, gate = _service_trail(pad, facing(site[0] - pad[0], site[1] - pad[1]),
+                                     site, fin, taken, hard, h, cell)
+        if trail is not None:
+            _, _, scale, half, _ = PAD
+            r = math.radians(facing(site[0] - pad[0], site[1] - pad[1]))
+            side = FENCE * 2 / FENCE_SECTIONS
+            f_scale = 100 * side / (16 * scale_k)
+            skip = set(range((FENCE_SECTIONS - FENCE_GATE) // 2,
+                             (FENCE_SECTIONS + FENCE_GATE) // 2))
+            # (the trail's band kept: no section over it but in the opening)
+            for (ux, uy), along in (((0, 1), False), ((0, -1), False), ((1, 0), True),
+                                    ((-1, 0), True)):
+                for m in range(FENCE_SECTIONS):
+                    if (ux, uy) == gate and m in skip:
+                        continue
+                    t = -FENCE + (m + 0.5) * side
+                    lx, ly = (ux * FENCE, t) if along else (t, uy * FENCE)
+                    x = pad[0] + math.cos(r) * lx - math.sin(r) * ly
+                    y = pad[1] - (math.sin(r) * lx + math.cos(r) * ly)
+                    rot = math.degrees(r) + (90 if along else 0)
+                    place("orbitpad", FENCE_BIT, (x, y), rot, FENCE_HALF, f_scale,
+                          tries=[(0.0, 0.0)])
+            pts = np.asarray(trail, float)
+            X, Y = I * cell, J * cell
+            band = _polyline_dist(pts, X, Y) < SERVICE_HALF + 4
+            mine[j0:j1, i0:i1] |= band
+        else:
+            print("orbital: no way for the service trail, no fence")
+
     # (the plants and small things under the pieces removed)
     kept = [q for q in props if not (q[0] in cleared and mine[at(q[1], q[2])])]
-    print("orbital: %s; %d plants removed; %s" % (
+    print("orbital: %s; %d plants removed; %s; service trail %s" % (
         ", ".join("(%d, %d)" % (p[0], p[1]) for p in placed),
-        len(props) - len(kept), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
-    return kept + out
+        len(props) - len(kept), ", ".join("%s %d" % kv for kv in sorted(counts.items())),
+        "%d px" % sum(math.hypot(b[0] - a[0], b[1] - a[1])
+                      for a, b in zip(trail, trail[1:])) if trail else "none"))
+    return kept + out, trail
+
+
+def _service_trail(pad, rot, site, fin, taken, hard, h, cell):
+    """The service trail (px polyline, from a road's centreline to the pad's front edge)
+    through the fence's opening on one of its sides: trails.py's search (never steeper
+    than its MAX_GRADE) from just outside the opening to the nearest road away from the
+    site's arch, round the props, anything hard and the fence; the cheapest side's; and
+    that side (model (ux, uy)). (None, None) when none is"""
+    rows, cols = h.shape
+    r = math.radians(rot)
+
+    def to_map(lx, ly):
+        return np.array([pad[0] + math.cos(r) * lx - math.sin(r) * ly,
+                         pad[1] - (math.sin(r) * lx + math.cos(r) * ly)])
+
+    # (the window round the site and the pad)
+    lo = np.minimum(site, pad) / cell - SERVICE_WINDOW
+    hi = np.maximum(site, pad) / cell + SERVICE_WINDOW
+    j0, j1 = max(0, int(lo[1])), min(rows, int(hi[1]) + 1)
+    i0, i1 = max(0, int(lo[0])), min(cols, int(hi[0]) + 1)
+    J, I = np.mgrid[j0:j1, i0:i1]
+    X, Y = I * cell, J * cell
+    road = fin["road"][j0:j1, i0:i1] & ~fin["bridge"][j0:j1, i0:i1] & \
+        (np.hypot(X - site[0], Y - site[1]) >= SERVICE_SITE)
+    # (the fence's square and a little more kept clear: the way comes in square on)
+    dx, dy = X - pad[0], Y - pad[1]
+    lx = dx * math.cos(r) - dy * math.sin(r)
+    ly = -(dx * math.sin(r) + dy * math.cos(r))
+    fence = np.maximum(np.abs(lx), np.abs(ly)) <= FENCE + SERVICE_HALF
+    blocked = ndimage.binary_dilation((taken | hard)[j0:j1, i0:i1],
+                                      iterations=max(1, int(SERVICE_HALF // cell)))
+    free = (~blocked & ~fence) | road
+    graph = _graph(h[j0:j1, i0:i1], free, np.zeros(free.shape), cell)
+    best = None
+    for side in ((0, 1), (1, 0), (-1, 0), (0, -1)):
+        out = to_map(side[0] * (FENCE + SERVICE_RUN), side[1] * (FENCE + SERVICE_RUN))
+        sj, si = int(round(out[1] / cell)) - j0, int(round(out[0] / cell)) - i0
+        if not (0 <= sj < free.shape[0] and 0 <= si < free.shape[1]) or not free[sj, si]:
+            continue
+        cost, pred = dijkstra(graph, directed=False, indices=sj * free.shape[1] + si,
+                              return_predecessors=True)
+        cost = cost.reshape(free.shape)
+        reached = road & np.isfinite(cost)
+        if not reached.any():
+            continue
+        node = int(np.argmin(np.where(reached, cost, np.inf)))
+        total = cost.flat[node]
+        if best is not None and total >= best[0]:
+            continue
+        cells = []
+        while node >= 0:
+            cells.append((node % free.shape[1] + i0, node // free.shape[1] + j0))
+            node = pred[node]
+        best = (total, side, np.array(cells, float), out)
+    if best is None:
+        return None, None
+    _, side, path, out = best
+    # (from the road's centreline, smoothed, then straight in through the opening)
+    rj, ri = int(path[0, 1]), int(path[0, 0])
+    path = np.vstack([[fin["road_x"][rj, ri], fin["road_y"][rj, ri]], path])
+    path = _resample(_smooth(_resample(path, 0.5), free_full(free, j0, i0, rows, cols)),
+                     0.5)
+    gate = to_map(side[0] * FENCE, side[1] * FENCE)
+    end = to_map(side[0] * SERVICE_END, side[1] * SERVICE_END)
+    path = _resample(np.vstack([path, gate / cell, end / cell]), SERVICE_STEP / cell)
+    return [[int(round(x * cell)), int(round(y * cell))] for x, y in path], side

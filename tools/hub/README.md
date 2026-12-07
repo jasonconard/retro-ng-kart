@@ -469,7 +469,9 @@ bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds
   each bank; the pond's points in their strip (WALK_HALF px each side, beyond the
   handrails) become a bridge's deck (`bridges.lay_walkway`: water + bridge bits, the
   deck's height eased from one bank's height to the other's, at least WALK_CLEARANCE
-  over the pond; the decks laid once all the boardwalks are chosen); no plant on them
+  over the pond; the decks laid once all the boardwalks are chosen; the mud between two
+  ponds a carried boardwalk crosses brought to the same floor, its spans level from
+  one bank to the other, no step); no plant on them
   nor WALK_CLEAR px beyond their ends (refused as placed: the random numbers drawn as
   before, the rest of the swamp unchanged); a swamp cabin (`fishhut`, its ladder
   toward the water) beside the far end of a few (CABINS, CABIN_APART apart, on fairly
@@ -754,11 +756,12 @@ random numbers, SEED + 2033): every other site, road, trail and prop stays where
   plants on it removed. A landmark (LANDMARK_TYPES: seen from afar).
 - The castle's trail: trails.py's search (never steeper than MAX_GRADE, around the
   water, circuits, sites and solid props) from just outside the breach to the nearest
-  road, smoothed, on through the breach into the courtyard; a narrow band of ground
+  road, smoothed, on into the breach where it stops (BREACH_IN: its round end short of
+  the paving, never showing between the flagstones); a narrow band of ground
   eased under it, the plants along it removed; appended last to the trails.
 
 Today: mills at (12 128, 7 392), (11 136, 9 888) and (10 032, 11 824) along the Grand
-fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 442 px.
+fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 387 px (stopping at the breach).
 
 ## Forêt Potage's soup kitchen (`soup_forest.py`)
 
@@ -1070,7 +1073,20 @@ the plants under its pieces are removed.
   screens, an upper floor and its lit band, a radome, a mast); 4 the propellant tanks,
   half 16 x 9 (two spheres on their legs, orange bands, pipes, a ladder); 8 the bunker,
   half 11 x 8 (a blockhouse on its plinth under sand berms, its viewing slit lit toward
-  +y, a periscope); 16 a beacon (a red and white mast, its red light).
+  +y, a periscope); 16 a beacon (a red and white mast, its red light); 32 a section of
+  the pad's low wire fence along x, 16 long, ~5 high (steel posts, a top and a bottom
+  rail, crossed strands, a red and white band; solid 8.4 x 0.4).
+- The pad's fence: a square FENCE px out from the pad's centre (round its corner
+  beacons), turned with it, FENCE_SECTIONS sections a side (stretched to fit), its
+  opening (FENCE_GATE sections left out) in the side the service trail comes in; a
+  section left out where it would stand on a road, a trail or another piece. None if
+  there is no service trail.
+- The service trail: trails.py's search (`_graph`: never steeper than MAX_GRADE) from
+  SERVICE_RUN px outside the opening of each side to the nearest road at least
+  SERVICE_SITE px from the site (its arch), round the props, anything hard and the
+  fence; the cheapest side's, smoothed, then straight in through the opening to the
+  pad's front edge (SERVICE_END); the plants and small things along it removed;
+  appended last to the trails (island1_map.py).
 - The red lights on the tower, the control centre's mast and the beacons blink at
   night: their part's `move` is BLINK (hub-props.ts PART_VERTEX: off most of each
   BLINK_PERIOD, each prop at its own moment, steady by day).
@@ -1086,8 +1102,10 @@ the plants under its pieces are removed.
 
 Today: the pad (25 661, 16 678), the control centre (25 391, 16 358), the tanks
 (25 591, 16 888), (25 751, 16 438), the bunker (25 481, 16 838); 16 `orbitpad` (1
-pad, 1 control centre, 2 tanks, 1 bunker, 11 beacons), 4 `orbitdish`; no plant
-removed. Every change lies within 700 px of the site (its props; the ground only
+pad, 1 control centre, 2 tanks, 1 bunker, 11 beacons) and 26 fence sections (the
+opening on the pad's front, toward the site), 4 `orbitdish`; no plant removed; the
+service trail 698 px, from the desert road west of the site, round the north of the
+launch base, into the pad's front. Every change lies within 700 px of the site (its props; the ground only
 levelled under its big pieces by the footings).
 
 ## The indoor races' buildings (`race_buildings.py`)
