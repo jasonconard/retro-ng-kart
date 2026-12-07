@@ -120,10 +120,6 @@ Un circuit = une image du sol (`map`), une image des zones roulables (`normales`
 - **Checkpoints** : dans l'ordre du tour, le **dernier est la ligne d'arrivée**. Le circuit doit être une boucle (de l'arrivée, on doit pouvoir rouler jusqu'au premier checkpoint).
 - **Départ** : `startPosition` est l'avant de la grille, juste derrière la ligne d'arrivée, et `direction` le sens de départ (0 = vers le bas de l'image, 90 = vers la droite, 180 = vers le haut, 270 = vers la gauche). Les karts se placent derrière, sur deux colonnes, le joueur en dernier.
 
-## Crédits
-
-- Musique de Retro City : « Pixel Speedster », générée avec [Suno](https://suno.com) (offre Basic : usage non commercial, crédit obligatoire).
-- Musique des menus : « Lap of Leisure », générée avec [Suno](https://suno.com) (offre Basic : usage non commercial, crédit obligatoire).
 - **Météo** (`weather`) : `{ "type": "rain", "density": 0..1, "grip": 0..1 }`. `grip` < 1 rend le sol glissant : le kart suit sa direction avec un temps de retard (la stat `traction` aide).
 - **Eau** (`water`) : `colors` (les pixels de la map de ces couleurs, à `tolerance` près, plus les murs qui les bordent), `respawnDelay` (ms). Un kart qui y entre (sauf en plein saut) coule, puis est repêché sur la trajectoire des IA, au point le plus proche de la berge, dans le sens de la course : le temps perdu est la pénalité.
 - **Nuit** (`lighting`) : `ambient` + `ambientColor` partout, plus une lumière sous la tête de chaque sprite listé dans `lights` (`radius`, `intensity`, `color`, position de la tête `headX` / `headZ` dans le sprite, halo `glow` et sa couleur `glowColor`). Les sprites listés sont à pleine lumière : lampadaires, réverbères, et les flèches de virage, en panneaux lumineux. La lumière est précalculée une fois par circuit et multipliée dans la texture du sol ; karts et sprites prennent la lumière de leur position (`minKartLight` au minimum), le fond est assombri par `skyLight`.
@@ -143,3 +139,8 @@ Un circuit = une image du sol (`map`), une image des zones roulables (`normales`
 - **Pièges** (`traps`, `engine/traps/`) : `laser` (rayons d'un mur à l'autre, `period`/`on`/`phase`, hauteur `z`, plusieurs rayons empilés ou en vague), `crusher` (presse du plafond : elle frappe, reste en bas comme un mur puis remonte), `arc` (plaque électrique) ; avertissement lumineux et sonore avant chaque coup, sur l'horloge de la course (déterministes). Les IA ralentissent ou attendent devant un piège actif.
 - **Générateur** (`generator`, `engine/world/generator.ts`) et **lumières clignotantes** (`engine/world/ship-lights.ts`, tirées des décors) : animés à chaque image.
 - **Tours par circuit** : `laps` dans la fiche du circuit (`CIRCUITS`) remplace les 3 tours des courses et des coupes (2 sur le vaisseau alien, plus long).
+
+## Crédits
+
+- Musique de Retro City : « Pixel Speedster », générée avec [Suno](https://suno.com) (offre Basic : usage non commercial, crédit obligatoire).
+- Musique des menus : « Lap of Leisure », générée avec [Suno](https://suno.com) (offre Basic : usage non commercial, crédit obligatoire).
