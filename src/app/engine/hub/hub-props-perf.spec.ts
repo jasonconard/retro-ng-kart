@@ -1,4 +1,5 @@
 import {
+  BufferGeometry,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -10,11 +11,13 @@ import {
   FAR_MODEL_FROM,
   FIRST_CAPACITY,
   HubProps,
+  LANDMARK_FAR_FROM,
   MAX_PER_TYPE,
   PropMaterials,
   PropPlacer,
   faunaRadius,
   faunaReach,
+  farModelFrom,
   hasFarModel,
   propCapacity,
   propModel,
@@ -219,9 +222,67 @@ describe("hub props: the poorer models afar", () => {
   it("draws a prop in its poorer model beyond FAR_MODEL_FROM only", () => {
     const near2 = (FAR_MODEL_FROM - 1) ** 2;
     const far2 = (FAR_MODEL_FROM + 1) ** 2;
-    expect(propSlot(2, 10, near2, true)).toBe(2);
-    expect(propSlot(2, 10, far2, true)).toBe(12);
-    expect(propSlot(2, 10, far2, false)).toBe(2);
+    expect(propSlot(2, 10, near2, FAR_MODEL_FROM)).toBe(2);
+    expect(propSlot(2, 10, far2, FAR_MODEL_FROM)).toBe(12);
+    expect(propSlot(2, 10, far2, 0)).toBe(2);
+    expect(farModelFrom("hedge")).toBe(FAR_MODEL_FROM);
+    expect(farModelFrom("pine")).toBe(0);
+  });
+
+  it("has one for the heaviest landmarks, far poorer, same variants, as big", () => {
+    const count = (g: BufferGeometry) => g.getAttribute("position").count / 3;
+    const bits = (g: BufferGeometry) => {
+      const part = g.getAttribute("hubPart");
+      const set = new Set<number>();
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        set.add(part.getX(i));
+      }
+      return [...set].sort((a, b) => a - b);
+    };
+    for (const [type, most] of [
+      ["castle", 600],
+      ["tinastand", 700],
+      ["rooftower", 480],
+      ["tower", 130],
+      ["tower2", 170],
+      ["chalet", 180],
+      ["portcrane", 580],
+      ["longhall", 520],
+      ["impossible", 450],
+      ["orbitpad", 980],
+    ] as const) {
+      expect(hasFarModel(type), type).toBe(true);
+      expect(farModelFrom(type), type).toBe(LANDMARK_FAR_FROM);
+      const near = propModel(type)!;
+      const far = propModel(type, true)!;
+      expect(count(far), type).toBeLessThanOrEqual(most);
+      expect(count(far), type).toBeLessThan(count(near));
+      expect(bits(far), type).toEqual(bits(near));
+      // (the same silhouette: as wide, as high)
+      near.computeBoundingBox();
+      far.computeBoundingBox();
+      for (const axis of ["x", "y", "z"] as const) {
+        expect(far.boundingBox!.max[axis], type).toBeGreaterThan(
+          near.boundingBox!.max[axis] * 0.85
+        );
+        expect(far.boundingBox!.max[axis], type).toBeLessThan(
+          near.boundingBox!.max[axis] * 1.1
+        );
+      }
+      // (their lights kept: the windows lit at night, the glowing faces)
+      const colors = far.getAttribute("color");
+      const nearColors = near.getAttribute("color");
+      const lit = (c: typeof colors) =>
+        Array.from({ length: c.count }, (_, i) => c.getX(i)).some((r) => r > 1);
+      expect(lit(colors), type).toBe(lit(nearColors));
+    }
+  });
+
+  it("switches the big landmarks farther than the small props, within the props' range", () => {
+    expect(LANDMARK_FAR_FROM).toBeGreaterThan(FAR_MODEL_FROM * 2);
+    for (const profile of Object.values(HUB_PROFILES)) {
+      expect(LANDMARK_FAR_FROM, profile.id).toBeLessThan(profile.propRange);
+    }
   });
 
   it("places the near hedges in their own model, the far ones in the poorer", () => {

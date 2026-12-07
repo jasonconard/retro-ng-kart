@@ -18,7 +18,8 @@ the rest of the island unchanged).
   again (CHECKS), the last ones put back.
 - Never: the roads and their shoulders, the trails, the tunnel's cut and portals
   (fin["keep"]), the bridges, the water, the lava and their banks, the sea, the circuits laid into the island and their blend, the
-  dressed sites (their plateaus, walls and terraces wanted), the big solid props'
+  dressed sites kept (their plateaus, walls and terraces wanted: recorded by their
+  module's call, dressed_site, no list to keep up), the big solid props'
   footprints (FOOTINGS: none floats nor sinks), the ground round the other props but
   those following the ground (LOOSE: plants, stones, wildlife), and the cliffs (a slope
   steeper than CLIFF px per cell: wanted).
@@ -75,9 +76,23 @@ LOOSE = {"pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura", "ca
          "pebbles", "deadwood", "log", "bones", "birds", "butterflies", "fish", "crabs",
          "crystal", "petrified", "reeds", "lilypads", "swamptree", "glowreed", "wisps",
          "woodland"}
-#: The sites dressed with their own relief (plateaus, terraces, walls: wanted)
-DRESSED_SITES = ("harbour", "soup-forest", "ninja-maze", "valhalla", "frost-peak",
-                 "lava-works", "illusions", "alien-ship", "tina")
+
+
+def dressed_site(fin, sid, site, kept=True):
+    """A site being dressed by its module, recorded in fin["dressed_sites"] (id: (x, y)
+    px, kept): `kept`, its ground left as the module laid it (SITE_KEEP px round it: its
+    plateaus, terraces and walls wanted); otherwise rounded like the rest. Returns
+    `site` (the position handed to the module). Each site dressed once"""
+    sites = fin.setdefault("dressed_sites", {})
+    assert sid not in sites, "site %s dressed twice" % sid
+    sites[sid] = (site, kept)
+    return site
+
+
+def kept_sites(fin):
+    """The dressed sites whose ground is kept: [(id, (x, y) px)] (dressed_site)"""
+    return [(sid, site) for sid, (site, kept) in fin.get("dressed_sites", {}).items()
+            if kept]
 
 
 def _diffs(h):
@@ -155,9 +170,8 @@ def _trail_band(shape, trails, cell):
     return ndimage.distance_transform_edt(~on) * cell < TRAIL_KEEP
 
 
-def locked_mask(fin, props, prop_types, cell, trails, footprint, footprints, scale_k,
-                sites):
-    """The points the rounding never moves (see above). `sites`: (id, (x, y) px)"""
+def locked_mask(fin, props, prop_types, cell, trails, footprint, footprints, scale_k):
+    """The points the rounding never moves (see above)"""
     h = fin["h"]
     rows, cols = h.shape
     wet = fin["water"] | fin["lava"] | fin["bridge"] | fin["sea"]
@@ -169,9 +183,8 @@ def locked_mask(fin, props, prop_types, cell, trails, footprint, footprints, sca
     if "keep" in fin:
         locked |= fin["keep"]
     jj, ii = np.mgrid[0:rows, 0:cols]
-    for sid, (x, y) in sites:
-        if sid in DRESSED_SITES:
-            locked |= np.hypot(ii * cell - x, jj * cell - y) < SITE_KEEP
+    for _, (x, y) in kept_sites(fin):
+        locked |= np.hypot(ii * cell - x, jj * cell - y) < SITE_KEEP
     # (the big solid props' footprints: their ground as it is)
     shapes = {**footprints, **FOOTINGS}
     ring = np.zeros_like(locked)
@@ -236,19 +249,28 @@ def round_steps(h, locked):
     return out, moved
 
 
-def soften_steps(fin, props, prop_types, cell, trails, footprint, footprints, scale_k,
-                 sites):
+def soften_steps(fin, props, prop_types, cell, trails, footprint, footprints, scale_k):
     """The relief's steps rounded off (fin["h"] changed in place, see above). `trails`:
     px polylines; `footprint(x, y, rot, hx, hy, margin)`: the cells under a footprint;
     `footprints`: the buildings' and ruins' own (type: half extents, model units);
-    `scale_k`: the props drawn this much bigger; `sites`: (id, (x, y) px). Returns the
-    counts (steps, edges) before and after"""
+    `scale_k`: the props drawn this much bigger; the dressed sites kept: those recorded
+    by dressed_site. Returns the counts (steps, edges) before and after"""
     h = fin["h"]
     locked = locked_mask(fin, props, prop_types, cell, trails, footprint, footprints,
-                         scale_k, sites)
+                         scale_k)
     land = ~(fin["water"] | fin["lava"] | fin["bridge"] | fin["sea"])
     s0, e0 = find_steps(h, ~land)
     out, moved = round_steps(h, locked)
+    # (no point moved round a kept site)
+    rows, cols = h.shape
+    jj, ii = np.mgrid[0:rows, 0:cols]
+    for sid, (x, y) in kept_sites(fin):
+        assert not (moved & (np.hypot(ii * cell - x, jj * cell - y) < SITE_KEEP)).any(), \
+            "site %s rounded off" % sid
+    print("steps: dressed sites kept %s, rounded %s" % (
+        ", ".join(sid for sid, _ in kept_sites(fin)),
+        ", ".join(sid for sid, (_, kept) in fin.get("dressed_sites", {}).items()
+                  if not kept) or "none"))
     s1, e1 = find_steps(out, ~land)
     free = land & ~locked
     sl0, sl1 = slope(h), slope(out)

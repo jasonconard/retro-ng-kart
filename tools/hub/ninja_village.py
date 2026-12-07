@@ -1,23 +1,23 @@
 """
-Dédale Ninja (« des pagodes parmi les cerisiers », an outdoor race not laid into the
-island: no relief of its own to stamp, the decals all used) dressed at its site so it
-reads as its map on arriving (src/assets/json/maps/ninja-maze.json: a maze of wooden
-walls; its background, pagodas among cherry trees under the moon): a hidden ninja
-village on the sakura hills, on both sides of its road.
+Dédale Ninja (« des pagodes parmi les cerisiers », an outdoor race; its maze now laid
+into the island just south of here, circuits.py) dressed at its former site, the
+crossroads its spur road leaves from, so it reads as its map on arriving
+(src/assets/json/maps/ninja-maze.json: a maze of wooden walls; its background, pagodas
+among cherry trees under the moon): a hidden ninja village on the sakura hills, on both
+sides of its road, the maze's spur road down between its training yard and its garden.
 
 The frame: u along the road at the site (north-east), v across it (south-east, down
 the slope); the village's pieces at (along, across) px from the site:
 
-- the relief: light terraces (the maze's, the training yard's, the pond's garden: the
+- the relief: light terraces (the training yard's, the pond's garden: the
   ground flattened to its median) and a low butte (the pagodas' compound, raised a
   little), each eased into the slope round it; never within ROAD_GAP of a road (no fill
   under the road: its profile stays as it was), nor near a trail, the water, a circuit;
-- the maze (uphill of the road, its entrance facing it under a torii): a grid of
-  MAZE cells walled by a random depth-first maze (a few walls more taken out: loops),
-  its outer walls Dojo Sakura's plaster walls (`dojowall` 1), its inner walls trimmed
-  hedges (`hedge`) or bamboo fences (`dojowall` 4), stone lanterns (`dojowall` 2) at its
-  entrance and exit; the kart drives in;
-- the compound beyond it on its butte: a hall (`dojohall` 2) facing the maze's exit,
+- (a small maze stood uphill of the road, a grid of MAZE cells walled by a random
+  depth-first maze, until the real one was laid into the island: gone, its random
+  numbers still drawn so the other pieces stay where they were, its slope and plants
+  left as they were);
+- the compound uphill on its butte: a hall (`dojohall` 2) facing the road,
   pagodas (`dojohall` 16) on either side, the bell pavilion (8), a torii (32) before
   the hall, stone lanterns;
 - the training yard (across the road): rows of training dummies and shuriken targets
@@ -28,7 +28,8 @@ the slope); the village's pieces at (along, across) px from the site:
   abutments); the pond's points under it are a bridge's deck at its floor's height
   along the arch (bridges.py lay_walkway: both the water and the bridge bits), its
   rails stop the kart (island.ts SOLID_VARIANTS); reeds and water lilies, lanterns;
-- wooden watchtowers on stilts with their ladder (`watchtower`) round the village;
+- wooden watchtowers on stilts with their ladder (`watchtower`) round the village (one
+  by the spur road at the maze's gate);
   cherry trees (`sakura`) round the compound and the pond.
 
 island1_map.py's export calls dress_ninja_village last, after the forge valley: every
@@ -46,15 +47,18 @@ from bridges import lay_walkway
 #: px: the relief left alone within ROAD_GAP[0] of a road's centre, eased in by [1]; the
 #: same round the trails
 ROAD_GAP = (70, 150)
+#: px: a road starting or ending this close to the site is the spur road down to the
+#: maze, not the road through the village (its frame's axis)
+SPUR_NEAR = 200
 TRAIL_GAP = (40, 110)
 #: Cells: eased in from the circuits laid into the island
 CIRCUIT_FADE = (4, 12)
 #: px: the props kept this far from a road's centre, from the site (its arch and light)
 ROAD_KEEP = 80
 SITE_KEEP = 110
-#: The maze: its cells (px), its size (cells along, across), its near side's distance
-#: from the road (px, across), its centre along (px); the share of inner walls taken
-#: out (loops); the share of hedges (the rest bamboo)
+#: The small maze (gone: its random numbers still drawn): its cells (px), its size
+#: (cells along, across), its near side's distance from the road (px, across), its
+#: centre along (px); the share of inner walls taken out (loops)
 MAZE = 72
 MAZE_SIZE = (6, 6)
 MAZE_NEAR = 150
@@ -62,7 +66,6 @@ MAZE_ALONG = -80
 MAZE_LOOPS = 0.12
 #: px along: the maze's entrance in the column nearest this (by the site)
 MAZE_GATE = -60
-HEDGE_SHARE = 0.6
 #: A wall's section: 36 px (the wall's 24 model units at 100, the hedge's and bamboo's
 #: 16 at 150)
 SECTION = 36
@@ -73,8 +76,6 @@ YARD = (-260, 225, 150, 85, 0, 110)
 GARDEN = (270, 300, 170, 110, 0, 110)
 #: px: the most the ground is raised or lowered (softly)
 MAX_RELIEF = 30
-#: The maze's terrace: eased over (px)
-MAZE_FADE = 130
 #: The pond: (along, across) of its centre, its half axes (px, along u, along v), its
 #: edge's noise (share), how far under the lowest ground of its garden, the banks above
 POND = ((270, 300), (115, 62), 0.12, 6, 3)
@@ -90,7 +91,8 @@ HALLS = [(2, 0, 0, 67), (16, -190, 0, 140), (16, 190, -10, 115), (8, -120, -45, 
 #: The halls' half extents (model units, island.ts SOLID_VARIANTS)
 HALL_HALF = {2: (77, 30), 16: (20, 20), 8: (24, 24), 32: (2.7, 30)}
 #: The watchtowers: (along, across) px from the site, their half extents (model units)
-TOWERS = [(-470, 345), (-420, -640), (250, -590), (470, 170), (40, 470)]
+#: (the last beside the spur road at the maze's gate)
+TOWERS = [(-470, 345), (-420, -640), (250, -590), (470, 170), (100, 600)]
 TOWER_HALF = (7, 8)
 #: The yard: dummies in rows (along offsets, across offsets from its centre), targets at
 #: its end (across offsets), their scales
@@ -138,12 +140,15 @@ def _polyline_dist(pts, X, Y):
 
 
 def _road_axis(site, roads):
-    """The unit direction of the road through the site (pointing to the map's east)"""
+    """The unit direction of the road through the site (pointing to the map's east;
+    not a road starting or ending by it: the spur road down to the maze)"""
     best = None
     for road in roads:
         pts = np.asarray(road, float)
         d = np.hypot(pts[:, 0] - site[0], pts[:, 1] - site[1])
         k = int(np.argmin(d))
+        if min(d[0], d[-1]) < SPUR_NEAR:
+            continue
         if best is None or d[k] < best[0]:
             best = (d[k], pts, k)
     _, pts, k = best
@@ -234,8 +239,8 @@ def dress_ninja_village(fin, names, props, prop_types, cell, site, roads, trails
         smoothstep(*CIRCUIT_FADE, circuit_d) * ~keep_out
     n_a, n_b = MAZE_SIZE
     maze_c = (MAZE_ALONG, -(MAZE_NEAR + n_b * MAZE / 2))
-    pads = [(maze_c[0], maze_c[1], n_a * MAZE / 2 + 20, n_b * MAZE / 2 + 20, 0, MAZE_FADE),
-            COMPOUND, YARD, GARDEN]
+    # (no more the small maze's terrace: its slope left as it was)
+    pads = [COMPOUND, YARD, GARDEN]
     h0 = h[win].copy()
     hw = h0.copy()
     for ca, cb, ha, hb, rise, ease in pads:
@@ -277,11 +282,9 @@ def dress_ninja_village(fin, names, props, prop_types, cell, site, roads, trails
         ca, cb, ha, hb = rect[:4]
         return abs(a - ca) <= ha + margin and abs(b - cb) <= hb + margin
 
-    maze_rect = (maze_c[0], maze_c[1], n_a * MAZE / 2, n_b * MAZE / 2)
-    # (the maze and its way in from the road, the compound, the yard, the garden)
-    approach = (maze_c[0], -(MAZE_NEAR / 2), n_a * MAZE / 2, MAZE_NEAR / 2)
-    clear_rects = [(maze_rect, 30), (approach, 0), (COMPOUND, 20), (YARD, 25),
-                   (GARDEN, 10)]
+    # (the compound, the yard, the garden; no more the small maze's place, its plants
+    # kept)
+    clear_rects = [(COMPOUND, 20), (YARD, 25), (GARDEN, 10)]
     clear_discs = [(px(a, b), 40) for a, b in TOWERS]
 
     def under_village(x, y):
@@ -344,59 +347,18 @@ def dress_ninja_village(fin, names, props, prop_types, cell, site, roads, trails
         print("ninja village: no room for %s %s" % (t, hue))
         return None
 
-    # The maze: its walls in sections (the outer wall plaster, the inner hedges or
-    # bamboo), its entrance facing the road (the column nearest the site), its exit
-    # toward the compound
-    origin = px(maze_c[0] - n_a * MAZE / 2, maze_c[1] + n_b * MAZE / 2)
-    # (cell (i, j): along i from the maze's start, across j from its near side: up the
-    # slope, away from the road)
-
-    def corner(i, j):
-        return origin + u * (i * MAZE) - v * (j * MAZE)
-
+    # The small maze that stood here (uphill of the road) is gone: Dédale Ninja's own
+    # maze is laid into the island south of the village (circuits.py), its spur road
+    # down between the yard and the garden. Its random numbers are still drawn (its
+    # cells, its walls' kinds, its middle cherry tree's turn): the village's other
+    # pieces stay as they were
     entrance = int(np.clip(round((MAZE_GATE - (maze_c[0] - n_a * MAZE / 2)) / MAZE - 0.5),
                            0, n_a - 1))
     exit_ = int(rng.integers(1, n_a - 1))
-    walls, outer = _maze(rng, n_a, n_b, entrance, exit_)
-    wall_kind = {}
-    for (i, j), s in walls:
-        wall_kind[((i, j), s)] = "hedge" if rng.uniform() < HEDGE_SHARE else "bamboo"
-    for (i, j), s in outer:
-        wall_kind[((i, j), s)] = "wall"
-    for ((i, j), s), kind in wall_kind.items():
-        # (the edge's two ends)
-        if s == "a":
-            pa_, pb_ = corner(i + 1, j), corner(i + 1, j + 1)
-        else:
-            pa_, pb_ = corner(i, j + 1), corner(i + 1, j + 1)
-        n = max(1, round(MAZE / SECTION))
-        rot = along(*pa_, *pb_)
-        for m in range(n):
-            x, y = pa_ + (pb_ - pa_) * (m + 0.5) / n
-            if not ok_point(x, y, ROAD_KEEP - 20):
-                continue
-            if kind == "wall":
-                put("dojowall", x, y, 100, rot, 1)
-            elif kind == "hedge":
-                put("hedge", x, y, 150, rot)
-            else:
-                put("dojowall", x, y, 150, rot, 4)
-            take_box(x, y, rot, SECTION / 2, 4)
-    # (stone lanterns flanking the entrance and the exit, outside)
-    for col, j, out_dir in ((entrance, 0, v), (exit_, n_b, -v)):
-        mid = (corner(col, j) + corner(col + 1, j)) / 2
-        for side in (-1, 1):
-            x, y = mid + u * side * (MAZE / 2 + 12) + out_dir * 18
-            if ok_point(x, y, ROAD_KEEP - 20):
-                put("dojowall", x, y, 110, facing(*out_dir), 2)
-    # (the torii before the entrance, the way through across the road)
-    gate = (corner(entrance, 0) + corner(entrance + 1, 0)) / 2 + v * 34
-    if ok_point(*gate, ROAD_KEEP - 30):
-        put("dojohall", *gate, 67, facing(*v), 32)
-    # (a lantern and a cherry tree in the maze's middle cell)
-    mid_cell = (corner(n_a // 2 - 1, n_b // 2 - 1) + corner(n_a // 2 + 1, n_b // 2 + 1)) / 2
-    put("sakura", *(mid_cell + u * 14), 110, rng.integers(360))
-    put("dojowall", *(mid_cell - u * 14), 100, facing(*v), 2)
+    walls, _ = _maze(rng, n_a, n_b, entrance, exit_)
+    for _ in walls:
+        rng.uniform()
+    rng.integers(360)
 
     # The compound on its butte: the hall facing the maze, the pagodas, the bell
     # pavilion, a torii before the hall, lanterns

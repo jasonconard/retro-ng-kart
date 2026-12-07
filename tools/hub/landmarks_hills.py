@@ -22,9 +22,11 @@ the sites (after the water mills and the ruined castle, landmarks_country.py).
   search, landmarks_country.trail_to) leads from the nearest road to the steps' foot,
   added last to the trails.
 
-island1_map.py's export calls place_hill_landmarks after the signposts, before the
+island1_map.py's export calls place_hill_landmarks after the dressed sites, before the
 steps are rounded and the footings laid: every other site, road, trail and prop stays
-where it was; its own random numbers (SEED + 2052).
+where it was; its own random numbers (SEED + 2052), drawn at their places
+(local_random.py: a crest come or gone elsewhere, a circuit laid into the island,
+changes no other tower's nor the temple's).
 """
 
 import math
@@ -35,6 +37,8 @@ from scipy.spatial import cKDTree
 
 from landmarks_country import (PLANTS, _clear_trail, _level, facing, to_map,
                                trail_to)
+from local_random import local_rng, local_uniform
+from neon_rooftop import splash_light
 from trails import _resample
 
 # ---- The stone watchtowers ----
@@ -118,7 +122,6 @@ def place_hill_landmarks(fin, names, props, prop_types, cell, sites, trails, sca
     y))] px; `trails`: px polylines (the temple's appended last); `scale_k`: the props
     drawn this much bigger. fin["h"] levelled under them. Returns the props (the plants
     under the new ones removed, the new ones added) and the trails"""
-    rng = np.random.default_rng(seed)
     h = fin["h"]
     rows, cols = h.shape
     by_index = {prop_types.index(t): t for t in prop_types}
@@ -162,7 +165,8 @@ def place_hill_landmarks(fin, names, props, prop_types, cell, sites, trails, sca
     for j, i in np.argwhere(crest):
         rise = hs[j, i] - hs[max(0, j - LOW // 2):j + LOW // 2 + 1,
                              max(0, i - LOW // 2):i + LOW // 2 + 1].min()
-        cands.append((-rise + 0.02 * road_px[j, i] + rng.uniform(0, 10), int(i),
+        jitter = float(local_uniform(seed, i, j)[0]) * 10
+        cands.append((-rise + 0.02 * road_px[j, i] + jitter, int(i),
                       int(j), float(rise)))
     cands.sort()
     towers = []
@@ -175,7 +179,8 @@ def place_hill_landmarks(fin, names, props, prop_types, cell, sites, trails, sca
             continue
         if made_tree.query_ball_point((x, y), TOWER_MADE):
             continue
-        scale = int(rng.integers(TOWER_SCALE[0], TOWER_SCALE[1] + 1))
+        scale = int(local_rng(seed + 1, x, y).integers(TOWER_SCALE[0],
+                                                        TOWER_SCALE[1] + 1))
         reach = TOWER_REACH * scale_k * scale / 100 / cell + 1  # cells
         r = int(math.ceil(reach))
         disc = np.hypot(jj[j - r:j + r + 1, i - r:i + r + 1] - j,
@@ -215,7 +220,8 @@ def place_hill_landmarks(fin, names, props, prop_types, cell, sites, trails, sca
             continue
         if made_tree.query_ball_point((i * cell, j * cell), TEMPLE_MADE + TOP + RUN):
             continue
-        score = -(sub.max() - sub.min()) - 0.01 * road_px[j, i] + rng.uniform(0, 4)
+        score = -(sub.max() - sub.min()) - 0.01 * road_px[j, i] + \
+            float(local_uniform(seed + 2, i, j)[0]) * 4
         if best is None or score > best[0]:
             best = (score, int(i), int(j))
     temple = None
@@ -239,6 +245,7 @@ def place_hill_landmarks(fin, names, props, prop_types, cell, sites, trails, sca
                     STEPS_SCALE, rot, 8])
         # (the cherry trees round it, off the steps and the shrine)
         t_sakura = prop_types.index("sakura")
+        rng = local_rng(seed + 3, x, y)
         trees = []
         for _ in range(SAKURAS * 20):
             if len(trees) >= SAKURAS:
@@ -322,3 +329,41 @@ def _ramp(h, locked, x, y, rot, cell, top):
     w[locked[j0:j1, i0:i1]] = 0
     sub = h[j0:j1, i0:i1]
     sub += w * (top - BUTTE * along - sub)
+
+
+# ---- Their lights at night ----
+#: The watchtowers' signal fire and the temple's stone lanterns lighting the ground round
+#: them at night (the island's glow map, a box of their own each): color (sRGB, warm:
+#: fire orange for the fire, a softer amber for the lanterns' candles), strength (a
+#: splash's peak, before the exposure), spread (cells, a gaussian; the fire's at
+#: TOWER_SCALE[0], high on its tower: a wide faint pool), the box's margin (cells)
+FIRE_TINT = (255, 140, 24)
+FIRE_POWER = 0.7
+FIRE_SPREAD = 3.2
+LANTERN_TINT = (255, 176, 84)
+LANTERN_POWER = 0.45
+LANTERN_SPREAD = 1.4
+LIGHT_PAD = 9
+#: px round the temple's steps (`dojowall` 8, the temple's alone) where a stone
+#: lantern (`dojowall` 2) is the temple's (Dojo Sakura's own lanterns farther)
+TEMPLE_LANTERNS = TOP + RUN
+
+
+def hill_lights(props, prop_types, cell, exposure, strongest):
+    """The light the stone watchtowers' signal fires and the sakura temple's lanterns
+    cast round them (linear RGB, a pixel per cell, as island1_map.py's glow maps): a
+    (light, box) per tower, then the temple's (cells: x, y, width, height). `exposure`,
+    `strongest`: the glow maps' (light = strongest * (1 - exp(-sum * exposure)))"""
+    t_castle, t_wall = prop_types.index("castle"), prop_types.index("dojowall")
+    layers = [splash_light([(p[1], p[2], FIRE_TINT, FIRE_POWER,
+                             FIRE_SPREAD * p[3] / TOWER_SCALE[0])],
+                           cell, exposure, strongest, LIGHT_PAD)
+              for p in props if p[0] == t_castle and len(p) > 5 and p[5] == LOOKOUT]
+    steps = [(p[1], p[2]) for p in props
+             if p[0] == t_wall and len(p) > 5 and p[5] == 8]
+    lanterns = [(p[1], p[2], LANTERN_TINT, LANTERN_POWER, LANTERN_SPREAD * p[3] / 100)
+                for p in props if p[0] == t_wall and len(p) > 5 and p[5] == 2 and
+                any(math.hypot(p[1] - x, p[2] - y) < TEMPLE_LANTERNS for x, y in steps)]
+    if lanterns:
+        layers.append(splash_light(lanterns, cell, exposure, strongest, LIGHT_PAD))
+    return layers

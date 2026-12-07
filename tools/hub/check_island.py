@@ -2,9 +2,9 @@
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
 decks or water far too high, props standing in the water or on a road, big props whose feet
-float (footings.py), props of an unknown type, biomes out of the island's list, missing
-files, a tunnel's tube under too little ground or its mouths off its floor
-(tunnels.py). Prints a report; exits 1 when something is beyond the tolerances (the
+float (footings.py), props in a site's arch or its passage (arches.py), props of an
+unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
+little ground or its mouths off its floor (tunnels.py). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -17,6 +17,8 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+from arches import in_arches
+from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
@@ -42,15 +44,17 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
 #: Ninja's footbridge over its koi pond; the mist at the falls' foot; Neon Harbour's
-#: ship, tugs and buoys)
+#: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end; Lava
+#: Works' forges, its track's brick blocks standing in its lava lake)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
-          "minecart", "ninjaprop", "mist", "portcrane", "portprop"}
+          "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge"}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
 #: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
-#: Néon, Valhalla, Visite Urbaine); its index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 10
+#: Néon's tower and its arena's deck, Valhalla, Visite Urbaine, the gala's garden...);
+#: its index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 16
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -60,7 +64,7 @@ NO_BIOME = 255
 #: its axis, across it)
 TUNNEL_COVER = 50.0
 MOUTH_LEVEL = 3.0
-MOUTH_ALONG = (28, 72)
+MOUTH_ALONG = (28, 44)
 MOUTH_ACROSS = 16
 
 
@@ -178,6 +182,13 @@ def main():
         problems.append("%d props in the water or the lava" % wet)
     if road_props > PROPS_ROAD_ALLOWED:
         problems.append("%d props on a road or a bridge" % road_props)
+    # (nothing in the sites' arches nor their passage: arches.py)
+    arched = in_arches(props, info["sites"], info["roads"], info.get("roadHalves", []),
+                       types)
+    report["props_in_arches"] = len(arched)
+    if arched:
+        problems.append("%d props in a site's arch, first: %s" % (len(arched), ", ".join(
+            "%s %s (%d, %d)" % (sid, types[p[0]], p[1], p[2]) for sid, p in arched[:6])))
     # (the big solids' feet: footings.py)
     known = [p for p in props if 0 <= p[0] < len(types)]
     afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
@@ -236,9 +247,33 @@ def main():
     for key in ("minimap", "shore"):
         if info.get(key) and not os.path.exists(os.path.join(base, info[key])):
             problems.append("missing %s" % info[key])
-    for decal in info.get("decals", []):
-        if not os.path.exists(os.path.join(base, decal["image"])):
-            problems.append("missing decal %s" % decal["image"])
+    # (the decals in their atlas pages, decal_atlas.py: within hub-decals.ts' limits,
+    # each rectangle on its page)
+    decals, pages = info.get("decals", []), info.get("decalPages", [])
+    if len(decals) > MAX_DECALS:
+        problems.append("%d decals (%d at most)" % (len(decals), MAX_DECALS))
+    if len(pages) > MAX_DECAL_PAGES:
+        problems.append("%d decal pages (%d at most)" % (len(pages), MAX_DECAL_PAGES))
+    for page in pages:
+        path = os.path.join(base, page["image"])
+        if not os.path.exists(path):
+            problems.append("missing decal page %s" % page["image"])
+            continue
+        with open(path, "rb") as f:
+            head = f.read(24)
+        pw = int.from_bytes(head[16:20], "big")
+        ph = int.from_bytes(head[20:24], "big")
+        if (pw, ph) != (page["width"], page["height"]) or max(pw, ph) > ATLAS_MAX:
+            problems.append("decal page %s: %d x %d" % (page["image"], pw, ph))
+    for k, decal in enumerate(decals):
+        if "image" in decal or not 0 <= decal.get("page", -1) < len(pages):
+            problems.append("decal %d: not in a decal page" % k)
+            continue
+        rx, ry, rw, rh = decal["rect"]
+        page = pages[decal["page"]]
+        if rx < 0 or ry < 0 or rx + rw > page["width"] or ry + rh > page["height"] or \
+                rx % ATLAS_ALIGN or ry % ATLAS_ALIGN:
+            problems.append("decal %d: its rectangle off its page" % k)
     if info.get("glow") and not os.path.exists(os.path.join(base, info["glow"]["image"])):
         problems.append("missing glow map")
     # (the hub's shaders read a point's tile in the index, then its light, hub-light.ts:

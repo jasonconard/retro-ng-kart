@@ -12,6 +12,7 @@ import {
 import { hubMix, setHubGroundBiomes, withHubGround } from "./hub-ground";
 import { GLOW, litByHub } from "./hub-light";
 import { RoadJunctions } from "./hub-junctions";
+import { TUNNEL_MOUTH_REACH } from "./hub-tunnels";
 import {
   CutAt,
   ShoreVertex,
@@ -63,10 +64,17 @@ const TRAIL_LIFT = 0.9;
 const TRAIL_COLOR: Rgb = [150, 112, 74];
 /**
  * A junction's disc (hub-junctions.ts): this much above the ribbons (px), its rings'
- * segments
+ * segments, its rings (shares of its radius: about a cell apart, on the ground)
  */
 const JUNCTION_LIFT = 0.5;
 const JUNCTION_SEGMENTS = 20;
+const JUNCTION_RINGS = [0.3, 0.55, 0.8, 1];
+/**
+ * A ribbon's point across, on the ground (a level row floated over it downhill, on a
+ * slope across the road): raised as much as the ground bulges over the straight line
+ * between two points, sampled at these shares of the way
+ */
+const RIBBON_BULGE = [0.25, 0.5, 0.75];
 /** The roads' points every this many map px */
 const ROAD_SAMPLE = 12;
 /** A river's or lake's points: their distance to the shore is searched this far (cells) */
@@ -195,6 +203,19 @@ export class Chunks {
     );
     this.junctions = new RoadJunctions(this.roadSamples);
     setHubGroundBiomes(info.biomes);
+    const size = CHUNK * info.cell;
+    const reach = TUNNEL_MOUTH_REACH;
+    for (const tunnel of info.tunnels ?? []) {
+      for (const [x, y] of [tunnel.a, tunnel.b]) {
+        for (const dy of [-reach, reach]) {
+          for (const dx of [-reach, reach]) {
+            this.portalChunks.add(
+              Math.floor((y + dy) / size) * 4096 + Math.floor((x + dx) / size)
+            );
+          }
+        }
+      }
+    }
   }
 
   private linear(rgb: Rgb): Rgb {
@@ -206,6 +227,14 @@ export class Chunks {
     );
     return [this.color.r, this.color.g, this.color.b];
   }
+
+  /**
+   * The chunks holding a tunnel's portal (their keys): always at the finest level of
+   * detail. Only there are the facets of the portal's strip left out (ATTR_PORTAL,
+   * finer than a coarse facet): coarser, a facet from the approach up to the slope
+   * over the portal's face filled its mouth, seen from afar.
+   */
+  private readonly portalChunks = new Set<number>();
 
   /** The level of detail of a chunk this many rings away: its facets' size (cells) */
   stepAt(ring: number): number {
@@ -250,7 +279,7 @@ export class Chunks {
     const start = performance.now();
     for (const { cx, cy, ring } of wanted) {
       const key = cy * 4096 + cx;
-      const step = this.stepAt(ring);
+      const step = this.portalChunks.has(key) ? 1 : this.stepAt(ring);
       const current = this.chunks.get(key);
       if (current?.step === step) {
         continue;
@@ -542,9 +571,11 @@ export class Chunks {
       const offsets = [
         -road.half,
         -road.half + rim,
+        0,
         road.half - rim,
         road.half,
       ];
+      const strips = offsets.length - 1;
       if (
         road.maxX < x0 - margin ||
         road.minX > x0 + size + margin ||
@@ -579,19 +610,36 @@ export class Chunks {
           continue;
         }
         const center = height(cx, cy, 0);
-        // The 4 points across: left edge, left of the core, right of it, right edge
+        // The 5 points across: left edge, left of the core, its middle, right of it,
+        // right edge; each on the ground, raised where it bulges between two of them
         const nx = -road.dy[k];
         const ny = road.dx[k];
         const row: number[] = [];
         const attr = island.attrAt(cx, cy);
         const bridge = (attr & ATTR_BRIDGE) !== 0;
         const on: boolean[] = [];
-        for (const offset of offsets) {
+        const across = (offset: number) =>
+          height(cx + nx * offset, cy + ny * offset, center);
+        const ground = offsets.map((offset) =>
+          offset === 0 ? center : across(offset)
+        );
+        const bulges = ground.slice(1).map((g1, s) => {
+          let bulge = 0;
+          for (const share of RIBBON_BULGE) {
+            const offset = offsets[s] + (offsets[s + 1] - offsets[s]) * share;
+            const line = ground[s] + (g1 - ground[s]) * share;
+            bulge = Math.max(bulge, across(offset) - line);
+          }
+          return bulge;
+        });
+        for (const [p, offset] of offsets.entries()) {
           const px = cx + nx * offset;
           const py = cy + ny * offset;
           // (a trail's end under a road: on the ground, below the road's ribbon)
           const z =
-            Math.max(center, height(px, py, center)) + (tucked ? 0 : lift);
+            ground[p] +
+            Math.max(bulges[p - 1] ?? 0, bulges[p] ?? 0) +
+            (tucked ? 0 : lift);
           row.push(px - x0, -(py - y0), z);
           // (the bridges and the trails keep their rims)
           on.push(!bridge && !road.trail && this.junctions.covered(px, py, r));
@@ -603,11 +651,11 @@ export class Chunks {
             core = this.trail;
             side = trailEdge;
           }
-          for (let strip = 0; strip < 3; strip++) {
+          for (let strip = 0; strip < strips; strip++) {
             const a = strip * 3;
             const b = a + 3;
             const tint = (onRoad: boolean | undefined) =>
-              strip === 1 || onRoad ? core : side;
+              (strip > 0 && strip < strips - 1) || onRoad ? core : side;
             this.quad(
               positions,
               colors,
@@ -674,8 +722,8 @@ export class Chunks {
 
   /**
    * The junctions centred in a chunk (its corner and size in map px): a disc of the
-   * road's colour each, no rim, just above the ribbons, its rings at its centre's
-   * height or the ground's if higher (one height for the roads meeting there); none
+   * road's colour each, no rim, just above the ribbons, laid on the ground as they
+   * are (its rings close enough to follow it); none
    * touching the water, the lava or a bridge (the bridges stay as they are), none in
    * the city (its streets' decal, tools/hub/city_streets.py, paints the sidewalks and
    * the carriageways up to the roads: a disc wider than the roads took that paint, cut
@@ -700,7 +748,8 @@ export class Chunks {
         ];
       };
       const points: [number, number][] = [[junction.x, junction.y]];
-      for (const radius of [junction.r * 0.55, junction.r]) {
+      for (const share of JUNCTION_RINGS) {
+        const radius = junction.r * share;
         for (let s = 0; s < JUNCTION_SEGMENTS; s++) {
           points.push(ring(radius, s));
         }
@@ -715,10 +764,12 @@ export class Chunks {
         continue;
       }
       const base = height(junction.x, junction.y, 0);
+      // (on the ground: a junction on a slope, its disc level at its centre's height
+      // floated over the ground downhill, the kart sunk into it)
       const xyz = points.map(([px, py]) => [
         px - x0,
         -(py - y0),
-        Math.max(base, height(px, py, base)) + ROAD_LIFT + JUNCTION_LIFT,
+        height(px, py, base) + ROAD_LIFT + JUNCTION_LIFT,
       ]);
       const biome = island.attrAt(junction.x, junction.y) & ATTR_BIOME;
       if (biome === this.cityBiome) {
@@ -733,11 +784,13 @@ export class Chunks {
       };
       for (let s = 0; s < JUNCTION_SEGMENTS; s++) {
         const t = (s + 1) % JUNCTION_SEGMENTS;
-        const inner = 1;
-        const outer = 1 + JUNCTION_SEGMENTS;
-        triangle(0, inner + s, inner + t);
-        triangle(inner + s, outer + s, outer + t);
-        triangle(inner + s, outer + t, inner + t);
+        triangle(0, 1 + s, 1 + t);
+        for (let k = 1; k < JUNCTION_RINGS.length; k++) {
+          const inner = 1 + (k - 1) * JUNCTION_SEGMENTS;
+          const outer = inner + JUNCTION_SEGMENTS;
+          triangle(inner + s, outer + s, outer + t);
+          triangle(inner + s, outer + t, inner + t);
+        }
       }
     }
   }

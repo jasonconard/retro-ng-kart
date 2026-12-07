@@ -33,9 +33,14 @@ export interface IslandSite {
   entry?: "pad";
 }
 
-/** A circuit's own ground painted on the island (hub-decals.ts) */
+/**
+ * A circuit's own ground painted on the island (hub-decals.ts), or a group of fields,
+ * the village's paths, the city's streets: its image a rectangle of a decal page
+ */
 export interface IslandDecal {
-  image: string;
+  /** Its page (IslandInfo.decalPages), its rectangle there: x, y, width, height (texels) */
+  page: number;
+  rect: [number, number, number, number];
   /** Its top-left corner, its size, its fade at its sides (map px) */
   x: number;
   y: number;
@@ -45,6 +50,19 @@ export interface IslandDecal {
   bare?: boolean;
   /** Flat paint (the fields, the paths, the streets): the facets' light softened under it */
   soft?: boolean;
+  /**
+   * Swept: no weather's cover (snow, sand) on it (a circuit in the snow: its track
+   * seen whatever the weather)
+   */
+  swept?: boolean;
+}
+
+/** An atlas page of the decals' images (hub-decals.ts) */
+export interface IslandDecalPage {
+  image: string;
+  /** Its size (texels) */
+  width: number;
+  height: number;
 }
 
 export interface IslandInfo {
@@ -78,8 +96,10 @@ export interface IslandInfo {
   /** The glow map: the glowing mushrooms', crystals', sites' light (hub-light.ts):
    * one image, its tiles' index */
   glow?: IslandGlow;
-  /** The circuits' own ground (their maps) */
+  /** The circuits' own ground (their maps), the fields, the paths, the streets */
   decals?: IslandDecal[];
+  /** The decals' images, packed into a few atlas pages (tools/hub/decal_atlas.py) */
+  decalPages?: IslandDecalPage[];
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
   rivers: [number, number][][];
@@ -504,6 +524,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (a half tunnel cut in a cliff: its back wall's rock and its arcade's low wall on
   // either side of the road, the biggest of its pieces' own, SOLID_VARIANTS)
   cliffgallery: CLIFF_GALLERY_WALLS,
+  // (the gala's French garden: its pieces' own, SOLID_VARIANTS, the biggest here)
+  galaprop: 8.5,
+  // (a culvert's head beside a road or a trail: its headwall)
+  culvert: [14, 1.8],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -614,9 +638,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // lights' two posts)
   tourplace: { 1: [8, 8], 2: 10, 4: 9.5, 8: [16, 4.6], 16: 0 },
   tourprop: { 1: [3.4, 0.8], 2: 1.5, 4: 1.5, 8: [0.6, 0.6, 10] },
-  // (the crossroads' signposts' post; their arrows (every other variant: the site's
-  // index added to it) stop nothing)
-  signpost: { 1: 1.2 },
+  // (the crossroads' signposts' post, the city's metal one; their arrows and plates
+  // (every other variant: the site's index added to it) stop nothing)
+  signpost: { 1: 1.2, 32: 0.8 },
   // (a half tunnel's vault (its back wall's rock, uphill), with its lantern or not;
   // its arcade's pillar and low wall (downhill); its heads' pier and back wall)
   cliffgallery: {
@@ -632,7 +656,51 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [22.2, 1.5, 3, 3],
     ],
   },
+  // (the gala's French garden: its statues' pedestals, yew cones' foot, orange trees'
+  // planters, lantern posts, round pools (their rim), urns' pedestals)
+  galaprop: {
+    1: [2, 2],
+    2: 1.4,
+    4: [1.7, 1.7],
+    8: 0.7,
+    16: 8.5,
+    32: [1.3, 1.3],
+  },
 };
+/**
+ * The props laid along a sloping road, leaning with it (mountain_roads.py): by type,
+ * the span of their variants' bits in their hue. Above it, a code times the span: the
+ * road's grade along the model's +y in hundredths (offset by SLOPE_ZERO) plus
+ * SLOPE_CODES times its lift over the ground at its centre in tenths of px (offset by
+ * LIFT_ZERO): the model sheared (its height raised by its y times the grade) and
+ * lifted (PropPlacer), on the road's smoothed profile
+ */
+export const SLOPED_PROPS: Record<string, number> = { cliffgallery: 32 };
+/** A sloped prop's grade code for a level road, its codes, its lift code for none */
+export const SLOPE_ZERO = 64;
+export const SLOPE_CODES = 128;
+export const LIFT_ZERO = 32;
+
+/** A prop's variant (its hue's bits under the type's slope span `span`, 0: all) */
+export function propVariant(hue: number, span: number): number {
+  return span > 0 ? hue % span : hue;
+}
+
+/**
+ * A sloped prop's grade along its model's +y and its lift (px) over the ground (its
+ * hue over the span `span`); none (0, 0) if not sloped
+ */
+export function propSlope(hue: number, span: number): [number, number] {
+  if (span <= 0 || hue < span) {
+    return [0, 0];
+  }
+  const code = Math.floor(hue / span);
+  return [
+    ((code % SLOPE_CODES) - SLOPE_ZERO) / 100,
+    (Math.floor(code / SLOPE_CODES) - LIFT_ZERO) / 10,
+  ];
+}
+
 /**
  * The props drawn flat on the ground, the kart driving on them (a track's section, a
  * quay's, a courtyard's paving, a slab): their floor (as SOLID_PROPS, model units), by
@@ -789,6 +857,8 @@ export class Island implements TerrainProvider {
   private readonly solidShape: SolidShape[];
   /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
   private readonly solidVariants: (Record<number, SolidShape> | undefined)[];
+  /** The types' slope spans (SLOPED_PROPS; 0: not sloped) */
+  private readonly slopeSpans: number[];
   /** The biggest solid's reach (px): the regions this close to a point are checked */
   private readonly solidReach: number;
   /** The types' floors (FLOOR_PROPS), the biggest one's reach (px) */
@@ -804,6 +874,7 @@ export class Island implements TerrainProvider {
     this.height = (info.rows - 1) * info.cell;
     this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
     this.solidVariants = info.propTypes.map((type) => SOLID_VARIANTS[type]);
+    this.slopeSpans = info.propTypes.map((type) => SLOPED_PROPS[type] ?? 0);
     this.solidReach =
       Math.max(...this.solidShape.map((shape) => solidRadius(shape))) *
       HUB_PROP_SCALE *
@@ -903,8 +974,9 @@ export class Island implements TerrainProvider {
   /** A prop's solid in every bucket it covers */
   private addSolid(region: IslandRegion, prop: IslandProp) {
     const shape =
-      this.solidVariants[prop.type]?.[prop.hue ?? 0] ??
-      this.solidShape[prop.type];
+      this.solidVariants[prop.type]?.[
+        propVariant(prop.hue ?? 0, this.slopeSpans[prop.type])
+      ] ?? this.solidShape[prop.type];
     for (const entry of solidEntries(shape, prop)) {
       const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
       this.addEntry(region.solids, entry, reach);

@@ -1,13 +1,16 @@
 """
-Toit Néon (« Toit-terrasse · Néons », an arena not laid into the island: a car park on
-a city rooftop at night, src/app/engine/world/props/rooftop.ts: concrete parapets lined
+Toit Néon (« Toit-terrasse · Néons », an arena laid into the island east of here,
+raised on its building: circuits.py `roof`; a car park on a city rooftop at night, src/app/engine/world/props/rooftop.ts: concrete parapets lined
 with pink and cyan neon tubes, parked cars, AC units and vents, lamp posts, a stairwell
 and its EXIT sign, a water tower, antennas, neon signs, the city's skyscrapers round
 it) dressed at its site so it reads as its arena on arriving: on the north-east edge
 of Retro City, where the road to the sakura hills leaves the city's grid.
 
 The pieces, at (x east, y south) px from the site, in the city's empty lots round it
-(the site's clearing, its lots left as parks: city_streets.py paints their streets):
+(the site's clearing, its lots left as parks: city_streets.py paints their streets);
+its arch on the road beside it (`arch`: the road's meanders drew it ~100 px away from
+the site, island1_map.py SITES_ON_ROAD), kept clear as the site and the lamps and the
+signs round it:
 
 - the arena's tower (`rooftower` 1, a landmark seen from afar) in the lot north of the
   site, its front toward it: a dark concrete shaft, neon strips up its corners lit at
@@ -135,16 +138,17 @@ def street_mask(decals, shape, cell):
 
 
 def dress_rooftop(fin, props, prop_types, cell, site, roads, trails, footprint,
-                  footprints, scale_k, seed):
+                  footprints, scale_k, seed, arch=None):
     """Toit Néon's tower and its neon block at its site (map px): the tower, the blocks,
     the cars, the barrier, the lamps, the signs, the AC units (see above). `roads`,
     `trails`: px polylines; `footprint(x, y, rot, hx, hy, margin)`: the cells under a
     footprint; `footprints`: the buildings' half extents (model units); `scale_k`: the
-    props drawn this much bigger. Returns the props (the plants under its pieces
-    removed, its own added)"""
+    props drawn this much bigger; `arch`: the site's arch (map px; default the site).
+    Returns the props (the plants under its pieces removed, its own added)"""
     rng = np.random.default_rng(seed)
     rows, cols = fin["h"].shape
     site = np.asarray(site, float)
+    arch = site if arch is None else np.asarray(arch, float)
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"] | \
         fin["sea"]
     road_px = fin["road_dist"] * cell
@@ -184,7 +188,8 @@ def dress_rooftop(fin, props, prop_types, cell, site, roads, trails, footprint,
 
     def free(x, y, rot, hx, hy, big):
         if math.hypot(x - site[0], y - site[1]) > REACH - max(hx, hy) or \
-                math.hypot(x - site[0], y - site[1]) < SITE_KEEP[not big] + max(hx, hy):
+                min(math.hypot(x - site[0], y - site[1]), math.hypot(x - arch[0], y - arch[1])) < \
+                SITE_KEEP[not big] + max(hx, hy):
             return None
         jj, ii = footprint(x, y, rot, hx, hy, 2)
         if len(jj) == 0:
@@ -253,17 +258,17 @@ def dress_rooftop(fin, props, prop_types, cell, site, roads, trails, footprint,
         place("roofprop", BARRIER_BIT, first - nrm * bgap + u * blen * (k + 0.5),
               facing(*nrm), BARRIER_HALF, bscale, tries=search[:7])
 
-    # The lamps and the signs round the site; the signs beside the road leaving it
+    # The lamps and the signs round the arch; the signs beside the road leaving it
     for dx, dy in SITE_LAMPS:
-        place("roofprop", LAMP, site + (dx, dy), 0, (0.6, 0.6), LAMP_SCALE,
+        place("roofprop", LAMP, arch + (dx, dy), 0, (0.6, 0.6), LAMP_SCALE,
               tries=search[:13])
     for dx, dy in SITE_SIGNS:
-        place("roofprop", SIGN, site + (dx, dy), facing(-dx, -dy), SIGN_HALF,
+        place("roofprop", SIGN, arch + (dx, dy), facing(-dx, -dy), SIGN_HALF,
               SIGN_SCALE, tries=search[:13])
     dists, aside = ROAD_SIGNS
     for road in roads:
         pts = np.asarray(road, float)
-        d = np.hypot(pts[:, 0] - site[0], pts[:, 1] - site[1])
+        d = np.hypot(pts[:, 0] - arch[0], pts[:, 1] - arch[1])
         if d.min() > 120:
             continue
         k0 = int(np.argmin(d))

@@ -26,6 +26,8 @@ import {
   IslandProp,
   IslandSite,
   NO_BIOME,
+  propSlope,
+  SLOPED_PROPS,
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
@@ -1933,7 +1935,87 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A segment of its vault, a pillar and its arches or a head: PARTS, its variants
    * (cliffGalleryParts) */
   cliffgallery: () => undefined,
+  // ---- The gala's French garden round its palace (gala_gardens.py) ----
+  /** A statue, a clipped yew cone, an orange tree in its planter, a lantern post, a
+   * round pool or an urn: PARTS, its variants (galaPropParts) */
+  galaprop: () => undefined,
+  // ---- The culverts where a stream passes under a road or a trail (streams.py) ----
+  /** A head beside the road (along x, 27 long, its front +y facing the stream): see
+   * culvertHead(), its moss PARTS (culvertParts) */
+  culvert: (b) => culvertHead(b),
 };
+
+const CULVERT_DARK = "#2b2a27";
+
+/**
+ * A culvert's head (along x, its front +y toward the stream, the ground at z 0): a
+ * stone headwall going down under the bank to the water, its courses and coping, its
+ * round dark mouth ringed by voussoirs and a keystone, two wing walls splayed toward
+ * the stream
+ */
+function culvertHead(b: LowPolyBuilder) {
+  const half = 13.5;
+  const foot = -14;
+  const face = 1.65;
+  b.box([0, 0, foot], half * 2, 3.2, 4.5 - foot, 0, BRIDGE_STONE);
+  for (const z of [-4, 1.6]) {
+    b.box([0, 0, z], half * 2 + 0.1, 3.3, 0.35, 0, BRIDGE_STONE_DARK);
+  }
+  b.box([0, 0.1, 4.5], half * 2 + 1.2, 4, 1.1, 0, BRIDGE_STONE_LIGHT);
+  // The mouth: a half disc over its square foot, its voussoirs round it
+  const r = 4.5;
+  const zc = -3.2;
+  const ring = 1.7;
+  const steps = 8;
+  const at = (a: number, radius: number, y: number): Vec => [
+    Math.cos(a) * radius,
+    y,
+    zc + Math.sin(a) * radius,
+  ];
+  for (let k = 0; k < steps; k++) {
+    const a0 = (Math.PI * k) / steps;
+    const a1 = (Math.PI * (k + 1)) / steps;
+    b.tri([0, face, zc], at(a0, r, face), at(a1, r, face), CULVERT_DARK, true);
+    quad(
+      b,
+      at(a0, r, face + 0.1),
+      at(a0, r + ring, face + 0.1),
+      at(a1, r + ring, face + 0.1),
+      at(a1, r, face + 0.1),
+      k % 2 ? BRIDGE_STONE_DARK : WALL_STONE,
+      false,
+      true
+    );
+  }
+  quad(
+    b,
+    [-r, face, foot],
+    [r, face, foot],
+    [r, face, zc],
+    [-r, face, zc],
+    CULVERT_DARK,
+    false,
+    true
+  );
+  b.box([0, face - 0.3, zc + r - 0.4], 1.9, 1, ring + 1, 0, BRIDGE_STONE_LIGHT);
+  // The wing walls, splayed toward the stream, their coping
+  for (const side of [-1, 1]) {
+    const turn = -side * 0.5;
+    const o: Vec = [side * (half - 0.6), 3.6, foot];
+    b.box(o, 2.4, 6.5, 2.5 - foot, turn, BRIDGE_STONE);
+    b.box([o[0], o[1], 2.5], 2.9, 6.9, 0.8, turn, BRIDGE_STONE_LIGHT);
+  }
+}
+
+/** A culvert's head: moss on its coping and down its face (hue bit 1), or clean */
+function culvertParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    b.box([-6.5, 0.2, 5.6], 8, 3.6, 0.4, 0, MOSS);
+    b.box([7.5, 0.5, 5.6], 4.5, 3, 0.35, 0, MOSS_LIGHT);
+    b.box([-9, 1.75, -0.5], 3.4, 0.3, 6, 0, MOSS);
+    b.box([9.5, 1.75, 0.5], 2.2, 0.3, 4.5, 0, MOSS_LIGHT);
+  });
+}
 
 const NINJA_ROOF = "#3a3640";
 const NINJA_ROOF_DARK = "#2a272e";
@@ -11011,6 +11093,12 @@ const SIGN_POST_DARK = "#4e331c";
 const SIGN_BOARD = "#e2c594";
 const SIGN_EDGE = "#9a6a3a";
 const SIGN_STONE = "#8d877c";
+/** The city's signs: a metal post, white plates, their grey rims, a concrete foot */
+const SIGN_METAL = "#5f656e";
+const SIGN_METAL_DARK = "#3d424a";
+const SIGN_PLATE = "#eef0ec";
+const SIGN_PLATE_EDGE = "#8a919a";
+const SIGN_CONCRETE = "#a19d94";
 /**
  * The arrows: from the post's side (y) to the board's end and to the tip, half their
  * height, half their thickness; the top arrow's middle, the step down to the next
@@ -11022,18 +11110,28 @@ const SIGN_HALF = 1.9;
 const SIGN_THICK = 0.3;
 const SIGN_TOP = 23.2;
 const SIGN_STEP = 4.6;
-/** An arrow's variant over this: its site's index in the island's sites */
-export const SIGNPOST_SITE = 32;
 /**
- * The names' atlas (signpostAtlas): a row per site, this many texels high; its width
- * (an arrow's face's proportions); the board's share of it (the tip after it)
+ * An arrow's variant over this: its site's index in the island's sites (64 at most);
+ * over SIGNPOST_KM: its distance in km (rounded, SIGN_KM_MAX at most; 0: none shown)
+ */
+export const SIGNPOST_SITE = 1024;
+export const SIGNPOST_KM = SIGNPOST_SITE * 64;
+const SIGN_KM_MAX = 12;
+/**
+ * The names' atlas (setSignpostSites): three columns, a row per site (and per km in
+ * the third), this many texels high; a column's width (an arrow's face's
+ * proportions); the board's share of it (the tip after it); the share of the board's
+ * text left to the distance on an arrow showing one
  */
 const SIGN_ROW = 64;
 const SIGN_WIDTH = Math.round(
   (SIGN_ROW * (SIGN_TIP - SIGN_FROM)) / (SIGN_HALF * 2)
 );
 const SIGN_TEXT = (SIGN_END - SIGN_FROM) / (SIGN_TIP - SIGN_FROM);
+const SIGN_KM_SHARE = 0.3;
 const SIGN_INK = "#3a2414";
+/** How much the arrows' faces glow at full night (the post's lantern on them) */
+const SIGN_NIGHT = 0.6;
 
 /**
  * The faces of the model being built carrying a site's name (signpostMaterial): first
@@ -11061,7 +11159,12 @@ function signLabel(
  * on both faces its site's name (signLabel: read left to right from either side, the
  * board's text mirrored on the back, the tip painted in the site's colour)
  */
-function signArrow(b: LowPolyBuilder, z: number) {
+function signArrow(
+  b: LowPolyBuilder,
+  z: number,
+  board = SIGN_BOARD,
+  rim = SIGN_EDGE
+) {
   const [z0, z1] = [z - SIGN_HALF, z + SIGN_HALF];
   const t = SIGN_THICK;
   const tip = [SIGN_END, SIGN_TIP, SIGN_TEXT, 1, z1, z1 - z0];
@@ -11072,11 +11175,11 @@ function signArrow(b: LowPolyBuilder, z: number) {
       [t, SIGN_END, z0],
       [t, SIGN_END, z1],
       [t, SIGN_FROM, z1],
-      SIGN_BOARD
+      board
     )
   );
   signLabel(b, tip, () =>
-    b.tri([t, SIGN_END, z0], [t, SIGN_TIP, z], [t, SIGN_END, z1], SIGN_BOARD)
+    b.tri([t, SIGN_END, z0], [t, SIGN_TIP, z], [t, SIGN_END, z1], board)
   );
   // (the back: its text mirrored, read from -x; its tip as the front's)
   signLabel(b, [SIGN_FROM, SIGN_END, SIGN_TEXT, 0, z1, z1 - z0], () =>
@@ -11086,11 +11189,11 @@ function signArrow(b: LowPolyBuilder, z: number) {
       [-t, SIGN_FROM, z0],
       [-t, SIGN_FROM, z1],
       [-t, SIGN_END, z1],
-      SIGN_BOARD
+      board
     )
   );
   signLabel(b, tip, () =>
-    b.tri([-t, SIGN_END, z0], [-t, SIGN_END, z1], [-t, SIGN_TIP, z], SIGN_BOARD)
+    b.tri([-t, SIGN_END, z0], [-t, SIGN_END, z1], [-t, SIGN_TIP, z], board)
   );
   // (its edges: the top, the bottom, its end by the post, the tip's two slants)
   const edges: Vec[][] = [
@@ -11126,7 +11229,7 @@ function signArrow(b: LowPolyBuilder, z: number) {
     ],
   ];
   for (const [p0, p1, p2, p3] of edges) {
-    quad(b, p0, p1, p2, p3, SIGN_EDGE);
+    quad(b, p0, p1, p2, p3, rim);
   }
 }
 
@@ -11134,16 +11237,24 @@ function signArrow(b: LowPolyBuilder, z: number) {
  * A crossroads' signpost (signposts.py), one piece per instance (its variant, the
  * prop's 6th number):
  *
- * - 1: the wooden post (half 0.8: its solid, island.ts SOLID_VARIANTS), its pointed
- *   cap, its arrows' brackets, a few stones round its foot;
+ * - 1: the wooden post (half 0.8: its solid, island.ts SOLID_VARIANTS), a small
+ *   lantern on top (glowing), its arrows' brackets, a few stones round its foot;
  * - 2, 4, 8, 16: an arrow, from the top down (each an instance at the post's place,
  *   turned toward its road), pointing along +y; its site's index times SIGNPOST_SITE
- *   added to the variant, the site's name written on it (signpostMaterial)
+ *   added to the variant, the site's name written on it (signpostMaterial), and its
+ *   distance in km times SIGNPOST_KM (the far sites: written after the name);
+ * - 32: the city's metal post (half 0.8: its solid), a cap, its plates' clamps, a
+ *   concrete foot; 64, 128, 256, 512: its white plates (as the arrows, at the same
+ *   heights)
  */
 function signpostParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
     b.box([0, 0, -3], 1.6, 1.6, 29.4, 0, SIGN_POST);
-    b.prism([0, 0, 26.4], [0, 0, 27.9], 1.15, 0.1, 4, SIGN_POST_DARK);
+    // (its lantern on top, glowing: its arrows' names readable at night,
+    // signpostMaterial; its base, its glass, its pointed roof)
+    b.box([0, 0, 26.4], 1.7, 1.7, 0.4, 0, SIGN_POST_DARK);
+    glowBox(b, [0, 0, 26.8], 1.3, 1.3, 1.7, LAMP_WARM);
+    b.prism([0, 0, 28.5], [0, 0, 30], 1.2, 0.1, 4, SIGN_POST_DARK);
     for (let k = 0; k < 4; k++) {
       const z = SIGN_TOP - k * SIGN_STEP;
       b.box([0, 0, z - 0.6], 1.75, 1.75, 1.2, 0, SIGN_POST_DARK);
@@ -11161,6 +11272,29 @@ function signpostParts(b: LowPolyBuilder, part: PropPart) {
   });
   for (let k = 0; k < 4; k++) {
     part(2 ** (k + 1), 1, 0, () => signArrow(b, SIGN_TOP - k * SIGN_STEP));
+  }
+  part(32, 1, 0, () => {
+    b.box([0, 0, -1], 2.4, 2.4, 1.6, 0, SIGN_CONCRETE);
+    b.prism([0, 0, 0], [0, 0, SIGN_TOP + 2.6], 0.55, 0.5, 8, SIGN_METAL);
+    b.prism(
+      [0, 0, SIGN_TOP + 2.6],
+      [0, 0, SIGN_TOP + 3.2],
+      0.7,
+      0.3,
+      8,
+      SIGN_METAL_DARK
+    );
+    for (let k = 0; k < 4; k++) {
+      const z = SIGN_TOP - k * SIGN_STEP;
+      for (const dz of [-1.2, 1.2]) {
+        b.box([0, 0.2, z + dz - 0.25], 1.1, 1.2, 0.5, 0, SIGN_METAL_DARK);
+      }
+    }
+  });
+  for (let k = 0; k < 4; k++) {
+    part(2 ** (k + 6), 1, 0, () =>
+      signArrow(b, SIGN_TOP - k * SIGN_STEP, SIGN_PLATE, SIGN_PLATE_EDGE)
+    );
   }
 }
 
@@ -11205,6 +11339,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   signpost: signpostParts,
   tunnelsection: tunnelSectionParts,
   cliffgallery: cliffGalleryParts,
+  galaprop: galaPropParts,
+  culvert: culvertParts,
 };
 
 /**
@@ -11289,12 +11425,14 @@ function signpostMaterial(): MeshBasicMaterial {
             `attribute vec2 hubLabel;
             varying vec2 vHubLabel;
             flat varying float vHubSite;
+            flat varying float vHubKm;
             void main() {`
           )
           .replace(
             "// HUB_VERTEX",
             `vHubLabel = hubLabel;
-            vHubSite = floor(hubHue / ${SIGNPOST_SITE.toFixed(1)} + 0.01);
+            vHubSite = mod(floor(hubHue / ${SIGNPOST_SITE.toFixed(1)} + 0.01), 64.0);
+            vHubKm = floor(hubHue / ${SIGNPOST_KM.toFixed(1)} + 0.01);
             // HUB_VERTEX`
           );
         shader.fragmentShader = shader.fragmentShader
@@ -11304,14 +11442,28 @@ function signpostMaterial(): MeshBasicMaterial {
             uniform float uSignRows;
             varying vec2 vHubLabel;
             flat varying float vHubSite;
+            flat varying float vHubKm;
             void main() {`
           )
           .replace(
             "// HUB_ALBEDO",
             `if (vHubLabel.x >= 0.0) {
-              vec4 hubInk = texture2D(uSignNames, vec2(vHubLabel.x,
-                (vHubSite + clamp(vHubLabel.y, 0.0, 1.0)) / uSignRows));
+              // (its name over the whole board, or its short one and its distance:
+              // the atlas' columns, each a third of it)
+              float hubU = clamp(vHubLabel.x, 0.004, 0.996);
+              float hubV = clamp(vHubLabel.y, 0.0, 1.0);
+              float hubFar = step(0.5, vHubKm);
+              vec4 hubInk = texture2D(uSignNames,
+                vec2((hubFar + hubU) / 3.0, (vHubSite + hubV) / uSignRows));
+              if (hubFar > 0.5) {
+                vec4 hubKm = texture2D(uSignNames,
+                  vec2((2.0 + hubU) / 3.0, (vHubKm - 1.0 + hubV) / uSignRows));
+                hubInk = vec4(mix(hubInk.rgb, hubKm.rgb, hubKm.a),
+                  max(hubInk.a, hubKm.a));
+              }
               diffuseColor.rgb = mix(diffuseColor.rgb, hubInk.rgb, hubInk.a);
+              // (lit by the lantern at night: readable in the dark)
+              hubGlow = max(hubGlow, ${SIGN_NIGHT.toFixed(2)} * uNight);
             }
             // HUB_ALBEDO`
           );
@@ -11335,60 +11487,90 @@ export function setSignpostSites(
   if (!canvas || !context || sites.length === 0) {
     return;
   }
-  canvas.width = SIGN_WIDTH;
-  canvas.height = SIGN_ROW * sites.length;
+  const rows = Math.max(sites.length, SIGN_KM_MAX);
+  canvas.width = SIGN_WIDTH * 3;
+  canvas.height = SIGN_ROW * rows;
   const text = SIGN_WIDTH * SIGN_TEXT;
-  context.textAlign = "center";
+  const short = text * (1 - SIGN_KM_SHARE);
   context.textBaseline = "middle";
-  sites.forEach((site, k) => {
-    const top = k * SIGN_ROW;
-    // (the tip: the site's colour, a dark rim on its side)
-    context.fillStyle = SITE_COLORS[site.kind];
-    context.fillRect(text, top, SIGN_WIDTH - text, SIGN_ROW);
-    context.fillStyle = SIGN_INK;
-    context.fillRect(text, top, 3, SIGN_ROW);
-    const fits = (line: string, size: number) => {
-      context.font = `bold ${size}px sans-serif`;
-      return context.measureText(line).width <= text - 14;
-    };
-    // (on one line if it fits large enough, else on two)
+  const fits = (line: string, size: number, width: number) => {
+    context.font = `bold ${size}px sans-serif`;
+    return context.measureText(line).width <= width - 14;
+  };
+  // (a site's name centred in `width` from `left`: on one line if it fits large
+  // enough, else on two)
+  const write = (name: string, left: number, top: number, width: number) => {
     let size = 40;
-    while (size > 26 && !fits(site.name, size)) {
+    while (size > 26 && !fits(name, size, width)) {
       size -= 2;
     }
-    let lines = [site.name];
-    if (!fits(site.name, size)) {
-      const words = site.name.split(" ");
+    let lines = [name];
+    if (!fits(name, size, width)) {
+      const words = name.split(" ");
       let best = 1;
       for (let n = 1; n < words.length; n++) {
-        const left = words.slice(0, n).join(" ").length;
-        const bestLeft = words.slice(0, best).join(" ").length;
+        const before = words.slice(0, n).join(" ").length;
+        const bestBefore = words.slice(0, best).join(" ").length;
         if (
-          Math.abs(left * 2 - site.name.length) <
-          Math.abs(bestLeft * 2 - site.name.length)
+          Math.abs(before * 2 - name.length) <
+          Math.abs(bestBefore * 2 - name.length)
         ) {
           best = n;
         }
       }
       lines = [words.slice(0, best).join(" "), words.slice(best).join(" ")];
       size = 28;
-      while (size > 12 && !lines.every((line) => fits(line, size))) {
+      while (size > 12 && !lines.every((line) => fits(line, size, width))) {
         size -= 2;
       }
     }
     context.font = `bold ${size}px sans-serif`;
     context.fillStyle = SIGN_INK;
+    context.textAlign = "center";
     lines.forEach((line, n) => {
       const y = top + SIGN_ROW / 2 + (n - (lines.length - 1) / 2) * size * 1.05;
-      context.fillText(line, text / 2, y + 1);
+      context.fillText(line, left + width / 2, y + 1);
     });
+  };
+  sites.forEach((site, k) => {
+    const top = k * SIGN_ROW;
+    // (its name over the whole board, then over its left part only (the distance
+    // after it: the third column); the tip: the site's colour, a dark rim on its
+    // side)
+    for (const [column, width] of [
+      [0, text],
+      [1, short],
+    ]) {
+      const left = column * SIGN_WIDTH;
+      context.fillStyle = SITE_COLORS[site.kind];
+      context.fillRect(left + text, top, SIGN_WIDTH - text, SIGN_ROW);
+      context.fillStyle = SIGN_INK;
+      context.fillRect(left + text, top, 3, SIGN_ROW);
+      write(site.name, left, top, width);
+    }
   });
+  // (the distances, a row per km: on the board's right, after the short name)
+  context.textAlign = "right";
+  for (let km = 1; km <= SIGN_KM_MAX; km++) {
+    const line = `${km} km`;
+    let size = 34;
+    while (size > 16 && !fits(line, size, text - short + 6)) {
+      size -= 2;
+    }
+    context.font = `bold ${size}px sans-serif`;
+    context.fillStyle = SIGN_INK;
+    context.fillText(
+      line,
+      SIGN_WIDTH * 2 + text - 8,
+      (km - 1) * SIGN_ROW + SIGN_ROW / 2 + 1
+    );
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false;
   texture.anisotropy = 4;
   SIGNPOST_NAMES.uSignNames.value = texture;
-  SIGNPOST_NAMES.uSignRows.value = sites.length;
+  SIGNPOST_NAMES.uSignRows.value = rows;
 }
 
 export function disposeSignpostSites() {
@@ -11558,12 +11740,27 @@ function tintMaterial(): MeshBasicMaterial {
 export const FAR_MODEL_FROM = 420;
 
 /**
+ * The big buildings standing out as landmarks (hub-landmarks.ts) seen in their poorer
+ * model beyond this distance (px), farther than the small props (FAR_MODEL_FROM): big,
+ * their switch would show nearer. Within every profile's props' range (1700 px at
+ * least): the landmarks drawn beyond it are always in their poorer model.
+ */
+export const LANDMARK_FAR_FROM = 1200;
+
+/**
  * The poorer models of the props filling the village and its farms (their own beyond
  * FAR_MODEL_FROM, same size and colors, the leafy bumps and the small pieces left out):
  * the gardens' hedges (100 triangles: 20), their rows of vegetables (110: 20), their
  * swing, bench, clothesline and fruit tree (one shown each, 491 triangles in all: 98);
  * and the woods' and Valhalla's pieces, thick round Valhalla (woodland: 936 triangles
  * down to ~150, nordprop: 1109 to ~170, every variant in one model as theirs).
+ * The heaviest landmarks too, beyond their own distance (`from`: LANDMARK_FAR_FROM):
+ * the castle and its watchtowers (3242 triangles down to ~580), Circuit Tina's
+ * grandstand, timing tower, pits and gantry (6006 to ~640), Toit Néon's towers (2585
+ * to ~460), the city's skyscrapers (tower: 195 to ~120, tower2: 324 to ~150), the
+ * chalets (545 to ~160), Neon Harbour's crane, ship and warehouse (1287 to ~560),
+ * Valhalla's hall and longship (3817 to ~500), the garden's impossible shapes (719 to
+ * ~430), the space centre (3196 to ~950).
  * Same materials as the full models (same variants, colors, lights).
  */
 const FAR_MODELS: Record<
@@ -11571,8 +11768,48 @@ const FAR_MODELS: Record<
   {
     model: (b: LowPolyBuilder) => void;
     parts?: (b: LowPolyBuilder, part: PropPart) => void;
+    /** Seen so beyond this distance (px; FAR_MODEL_FROM if not given) */
+    from?: number;
   }
 > = {
+  tower: { model: farTower, from: LANDMARK_FAR_FROM },
+  tower2: { model: farTower2, from: LANDMARK_FAR_FROM },
+  castle: {
+    model: () => undefined,
+    parts: farCastleParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  tinastand: {
+    model: () => undefined,
+    parts: farTinaStandParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  rooftower: {
+    model: () => undefined,
+    parts: farRoofTowerParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  chalet: { model: farChalet, parts: farChaletParts, from: LANDMARK_FAR_FROM },
+  portcrane: {
+    model: () => undefined,
+    parts: farPortCraneParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  longhall: {
+    model: () => undefined,
+    parts: farLonghallParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  impossible: {
+    model: () => undefined,
+    parts: farImpossibleParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  orbitpad: {
+    model: () => undefined,
+    parts: farOrbitPadParts,
+    from: LANDMARK_FAR_FROM,
+  },
   hedge: {
     model: (b) => {
       b.box([0, 0, -0.5], 16.4, 3.6, 6.5, 0, HEDGE);
@@ -11773,9 +12010,1974 @@ function farNordPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+/**
+ * The glass skyscraper seen afar (tower's poorer model: 195 triangles down to ~120):
+ * its lobby, its shaft and fewer, wider dark bands, its lit windows, its crown and
+ * setback, its antenna and red light
+ */
+function farTower(b: LowPolyBuilder) {
+  const h = 21;
+  b.box([0, 0, -3], 44, 44, 11, 0, "#34414c");
+  panel(b, 22, 22, "front", 0, 10, 0, 7, LIT_WARM, true);
+  panel(b, 22, 22, "front", 0, 14, 7, 8.5, "#d9dee2");
+  b.box([0, 0, 8], h * 2, h * 2, 84, 0, GLASS);
+  for (let z = 15; z < 92; z += 14) {
+    band(b, h, h, z, z + 4, GLASS_DARK);
+  }
+  for (const [side, u, z] of [
+    ["front", -12, 15],
+    ["front", 6, 36],
+    ["front", -4, 64],
+    ["right", 9, 22],
+    ["right", -13, 50],
+    ["back", 2, 29],
+    ["back", -10, 71],
+    ["left", 12, 43],
+    ["left", -6, 78],
+  ] as [Side, number, number][]) {
+    panel(b, h, h, side, u, 6, z, z + 4.5, LIT_WARM, true, 0.35);
+  }
+  b.box([0, 0, 92], 44, 44, 2, 0, "#c9d3da");
+  b.box([0, 0, 94], 26, 26, 6, 0, "#5d7686");
+  b.prism([4, -4, 100], [4, -4, 116], 0.8, 0.3, 3, "#d8dde2");
+  farGlow(b, [4, -4, 116], 0.9, LAMP_RED);
+}
+
+/**
+ * The sandstone office tower seen afar (tower2's poorer model: 324 triangles down to
+ * ~150): its three tiers and cornices, its window columns, two lit at night per column
+ * (each two or three floors of the near one, at their own moments), its lit windows,
+ * its entrance and its flag
+ */
+function farTower2(b: LowPolyBuilder) {
+  const tiers: [number, number, number][] = [
+    [20, -3, 55],
+    [15, 55, 68],
+    [10, 68, 78],
+  ];
+  for (const [half, z0, z1] of tiers) {
+    b.box([0, 0, z0], half * 2, half * 2, z1 - z0, 0, SANDSTONE);
+    b.box([0, 0, z1], half * 2 + 1.6, half * 2 + 1.6, 1.5, 0, SANDSTONE_LIGHT);
+  }
+  SIDES.forEach((side, s) => {
+    [-11, 0, 11].forEach((u, k) => {
+      for (const [f, z0, z1] of [
+        [1, 4, 27.5],
+        [4, 29.5, 53],
+      ]) {
+        lampPanel(
+          b,
+          s * 5 + k * 3 + f,
+          20,
+          20,
+          side,
+          u,
+          5,
+          z0,
+          z1,
+          WINDOW_DARK
+        );
+      }
+    });
+    for (const u of [-6, 6]) {
+      panel(b, 15, 15, side, u, 5, 58, 66, WINDOW_DARK);
+    }
+  });
+  for (const [side, u, z] of [
+    ["front", -11, 13],
+    ["front", 11, 37],
+    ["right", 0, 21],
+    ["back", -11, 45],
+    ["left", 11, 29],
+    ["left", -6, 59],
+  ] as [Side, number, number][]) {
+    panel(
+      b,
+      z > 55 ? 15 : 20,
+      z > 55 ? 15 : 20,
+      side,
+      u,
+      5,
+      z,
+      z + 5,
+      LIT_WARM,
+      true,
+      0.4
+    );
+  }
+  panel(b, 20, 20, "front", 0, 6, -1, 8, "#3a4650", false, 0.4);
+  b.prism([0, 0, 79.5], [0, 0, 90], 0.4, 0.3, 3, "#d8dde2");
+  b.tri([0, 0, 89.8], [0, 0, 86.3], [0, 5, 88], "#d8342f", true);
+}
+
+/**
+ * A stretch of the ruined curtain wall seen afar (ruinedWall's poorer model): its
+ * sections two by two, each pair one box of their mean height (a little more where
+ * merlons stood on them)
+ */
+function farRuinedWall(
+  b: LowPolyBuilder,
+  from: [number, number],
+  to: [number, number],
+  heights: number[]
+) {
+  const [x0, y0] = from;
+  const [x1, y1] = to;
+  const n = Math.ceil(heights.length / 2);
+  const alongX = y0 === y1;
+  const length = Math.hypot(x1 - x0, y1 - y0) / n;
+  const thick = CASTLE.wall * 2;
+  for (let k = 0; k < n; k++) {
+    const pair = heights.slice(k * 2, k * 2 + 2);
+    const h =
+      pair.reduce((sum, value) => sum + value, 0) / pair.length +
+      (pair.some((value) => value >= 14) ? 1 : 0);
+    const t = (k + 0.5) / n;
+    const [cx, cy] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
+    const [sx, sy] = alongX ? [length + 0.1, thick] : [thick, length + 0.1];
+    b.box(
+      [cx, cy, -1],
+      sx,
+      sy,
+      h + 1,
+      0,
+      k % 2 ? CASTLE_STONE_LIGHT : CASTLE_STONE
+    );
+  }
+}
+
+/**
+ * A chipped round tower seen afar (ruinedTower's poorer model): its shaft in six
+ * faces (as wide), two stubs of its rim
+ */
+function farRuinedTower(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  h: number,
+  rim: number[]
+) {
+  const r = CASTLE.tower * 1.06;
+  drum(b, x, y, -1, h, r, r - 0.6, 6, CASTLE_STONE, CASTLE_STONE_DARK);
+  for (const k of [0, Math.floor(rim.length / 2)]) {
+    const a = (k / rim.length) * Math.PI * 2 + 0.4;
+    b.box(
+      [x + Math.cos(a) * (r - 2), y + Math.sin(a) * (r - 2), h - 0.2],
+      2.8,
+      2.8,
+      rim[k],
+      a,
+      k % 2 ? CASTLE_STONE_LIGHT : CASTLE_STONE
+    );
+  }
+}
+
+/**
+ * Ivy over a wall seen afar (ivy()'s poorer model): one flat patch `up` high on the
+ * wall's face through (x, y) (along x, or y), a little out of it toward `out` (±1)
+ */
+function farIvy(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  up: number,
+  alongY: boolean,
+  out: number
+) {
+  const at = (u: number, z: number): Vec =>
+    alongY ? [x + out * 0.6, y + u, z] : [x + u, y + out * 0.6, z];
+  quad(
+    b,
+    at(-2, 0),
+    at(2, 0),
+    at(1.4, up + 1.5),
+    at(-1.6, up + 2),
+    IVY,
+    false,
+    true
+  );
+}
+
+/**
+ * The ruined castle seen afar (castleParts' poorer model, same bits, sizes and colors:
+ * 3242 triangles down to ~580): its curtain wall in boxes two sections each, its four
+ * towers in six faces, its courtyard in four big slabs, the breach's rubble in one
+ * heap, the ivy in flat patches; its keep, its buttresses and broken top, its slits
+ * and door; the fallen blocks; the stone watchtower (see farStoneLookout)
+ */
+function farCastleParts(b: LowPolyBuilder, part: PropPart) {
+  const { half, tower, breach, wall } = CASTLE;
+  part(1, 1, 0, () => {
+    const c = half - tower + 1;
+    farRuinedWall(b, [-c, -half], [c, -half], [15, 17, 12, 16, 10, 14, 17, 13]);
+    farRuinedWall(b, [-half, -c], [-half, c], [14, 16, 11, 7, 12, 16, 15, 13]);
+    farRuinedWall(b, [half, -c], [half, c], [16, 13, 15, 17, 11, 9, 14, 12]);
+    farRuinedWall(b, [-c, half], [-breach, half], [15, 12, 9, 5]);
+    farRuinedWall(b, [c, half], [breach, half], [16, 13, 8, 4]);
+    farRuinedTower(b, -half, -half, 26, [3, 1.5, 4, 2.5, 1]);
+    farRuinedTower(b, half, -half, 21, [2, 3.5, 1, 2.5]);
+    farRuinedTower(b, -half, half, 23, [4, 2, 1, 3]);
+    farRuinedTower(b, half, half, 12, [1.5, 3, 0.8]);
+    // (the courtyard: its worn ground, its flagstones as four slabs)
+    const r = half - wall;
+    quad(
+      b,
+      [-r, -r, 0.6],
+      [r, -r, 0.6],
+      [r, r, 0.6],
+      [-r, r, 0.6],
+      CASTLE_GROUND
+    );
+    const shades = [
+      CASTLE_STONE,
+      CASTLE_STONE_LIGHT,
+      CASTLE_STONE_DARK,
+      CASTLE_STONE,
+    ];
+    for (const [k, [sx, sy]] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ].entries()) {
+      const [cx, cy] = [(sx * r) / 2, (sy * r) / 2];
+      const h = r / 2 - 2;
+      quad(
+        b,
+        [cx - h, cy - h, 0.75],
+        [cx + h, cy - h, 0.75],
+        [cx + h, cy + h, 0.75],
+        [cx - h, cy + h, 0.75],
+        shades[k]
+      );
+    }
+    b.box([0, half + 0.5, -0.6], 11, 7, 1.8, 0.15, CASTLE_STONE_DARK);
+    for (const [x, y, up] of [
+      [-22, -half - wall, 12],
+      [10, -half - wall, 14],
+      [-half - wall, 14, 11],
+      [half + wall, -18, 12],
+      [-22, half + wall, 10],
+      [half - wall, 20, 9],
+      [-12, -half + wall, 13],
+    ]) {
+      const alongY = Math.abs(x) === half - wall || Math.abs(x) === half + wall;
+      const face = alongY ? x : y;
+      farIvy(b, x, y, up, alongY, Math.sign(face - Math.sign(face) * half));
+    }
+  });
+  part(2, 1, 0, () => {
+    const k = 11;
+    b.box([0, 0, -1], k * 2, k * 2, 35, 0, CASTLE_STONE);
+    band(b, k, k, -1, 3, CASTLE_STONE_DARK, 0.6);
+    for (const [x, y] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      b.box(
+        [x * (k - 0.6), y * (k - 0.6), -1],
+        3,
+        3,
+        x + y === 0 ? 14 : 20,
+        Math.PI / 4,
+        CASTLE_STONE_DARK
+      );
+    }
+    for (const [x, y, sx, sy, top] of [
+      [-6, -k + 1.2, 10, 2.4, 8],
+      [k - 1.2, -4, 2.4, 14, 6],
+      [-k + 1.2, -2, 2.4, 14, 8],
+    ]) {
+      b.box([x, y, 34], sx, sy, top, 0, CASTLE_STONE_LIGHT);
+    }
+    for (const side of SIDES) {
+      panel(b, k, k, side, 4, 1.2, 24, 29, WINDOW_DARK);
+    }
+    panel(b, k, k, "front", 0, 4.4, -1, 7, WOOD_DARK, false, 0.35);
+    for (const y of [-6, -1, 5]) {
+      farIvy(b, -k - 0.4, y, 20 + y, true, -1);
+    }
+  });
+  part(4, 1, 0, () => {
+    b.box([-1.2, 0.6, -0.5], 5.4, 4.6, 3.2, 0.4, CASTLE_STONE);
+    b.box([2.2, -1.4, -0.5], 3.4, 3, 2.6, -0.3, CASTLE_STONE_LIGHT);
+  });
+  part(8, 1, 0, () => farStoneLookout(b));
+}
+
+/**
+ * The stone watchtower seen afar (stoneLookout's poorer model: ~660 triangles down to
+ * ~115): its footing, shaft and flared parapet in six faces (as wide), four merlons,
+ * its door, its slit lit at night, its signal fire's basket and flames (glowing)
+ */
+function farStoneLookout(b: LowPolyBuilder) {
+  const { foot, top, deck, rim } = LOOKOUT;
+  const wide = 1.06;
+  drum(
+    b,
+    0,
+    0,
+    FOOTING_Z,
+    3,
+    (foot + 1.4) * wide,
+    (foot + 0.6) * wide,
+    6,
+    CASTLE_STONE_DARK
+  );
+  drum(
+    b,
+    0,
+    0,
+    3,
+    deck - 2,
+    foot * wide,
+    top * wide,
+    6,
+    CASTLE_STONE,
+    CASTLE_STONE_DARK
+  );
+  drum(
+    b,
+    0,
+    0,
+    deck - 2,
+    deck,
+    (top + 0.4) * wide,
+    rim * wide,
+    6,
+    CASTLE_STONE_LIGHT
+  );
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + 0.2;
+    b.box(
+      [Math.cos(a) * (rim - 1), Math.sin(a) * (rim - 1), deck - 0.1],
+      3.4,
+      1.8,
+      k % 2 ? 2.6 : 3.2,
+      a + Math.PI / 2,
+      k % 2 ? CASTLE_STONE : CASTLE_STONE_LIGHT
+    );
+  }
+  // (the door, the slit lit above it: on the shaft's front face)
+  const front = (z: number) =>
+    (foot + ((top - foot) * (z - 3)) / (deck - 5)) *
+      wide *
+      Math.cos(Math.PI / 6) +
+    0.3;
+  quad(
+    b,
+    [-1.7, front(0), 0],
+    [1.7, front(0), 0],
+    [1.7, front(6.4), 6.4],
+    [-1.7, front(6.4), 6.4],
+    WOOD_DARK
+  );
+  lamp(b, 0, () =>
+    quad(
+      b,
+      [-0.6, front(15.5), 15.5],
+      [0.6, front(15.5), 15.5],
+      [0.6, front(18.5), 18.5],
+      [-0.6, front(18.5), 18.5],
+      WINDOW_DARK
+    )
+  );
+  drum(b, 0, 0, deck, deck + 4.6, 1.6, 3.2, 5, NORD_IRON, POT_EMBER);
+  flame(b, 0, 0, deck + 4.6, 1.9, 7.5, FLAME);
+  flame(b, 0.6, 0.4, deck + 4.6, 1.5, 5, FLAME);
+  farGlow(b, [0, 0, deck + 6], 2.2, FLAME);
+}
+
+/**
+ * A chequered strip seen afar (chequer()'s poorer model) in the plane y = `y` from
+ * (x0, z0): `cols` × `rows` cells `w` wide, `h` high
+ */
+function farChequer(
+  b: LowPolyBuilder,
+  [x0, y, z0]: Vec,
+  cols: number,
+  rows: number,
+  w: number,
+  h: number
+) {
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      quad(
+        b,
+        [x0 + c * w, y, z0 + r * h],
+        [x0 + (c + 1) * w, y, z0 + r * h],
+        [x0 + (c + 1) * w, y, z0 + (r + 1) * h],
+        [x0 + c * w, y, z0 + (r + 1) * h],
+        (c + r) % 2 ? TINA_WHITE : TINA_BLACK,
+        false,
+        true
+      );
+    }
+  }
+}
+
+/**
+ * Circuit Tina's big pieces seen afar (tinaStandParts' poorer model, same bits, sizes
+ * and colors: 6006 triangles down to ~640): the grandstand's rows, its seats and crowd
+ * as one coloured strip per block, its roof, a coarser chequered fascia and its
+ * floodlights (lit); the timing tower, its board's rows (lit), its chequered
+ * crown, its mast's red light; the pits, their garages (lit), the race control's glass
+ * (lit), the terrace's rail, the team flags; the start gantry, its striped legs, its
+ * start lights (lit) by pairs, its banners coarser
+ */
+function farTinaStandParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    portBox(b, [-38, 38, -13, 13, FOOTING_Z, 1.5], TINA_GREY);
+    portBox(b, [-38, 38, 11.4, 13, 1.5, 4], TINA_WHITE);
+    quad(
+      b,
+      [-38, 13.02, 2.4],
+      [38, 13.02, 2.4],
+      [38, 13.02, 3.4],
+      [-38, 13.02, 3.4],
+      TINA_RED
+    );
+    const rows = 6;
+    for (let r = 0; r < rows; r++) {
+      const y1 = 11.4 - r * 3.4;
+      const z1 = 2.5 + r * 2.2;
+      portBox(b, [-37, 37, y1 - 3.4, y1, 1.5, z1], "#b9bcc4", false, "#d4d6dc");
+      for (let k = 0; k < 6; k++) {
+        const x0 = -36 + k * 12.2;
+        const y = y1 - 2.4;
+        quad(
+          b,
+          [x0, y, z1],
+          [x0 + 11, y, z1],
+          [x0 + 11, y, z1 + 2.4],
+          [x0, y, z1 + 2.4],
+          (k + r) % 2
+            ? TINA_CROWD[(k * 5 + r * 3) % TINA_CROWD.length]
+            : TINA_SEAT[(k + r) % TINA_SEAT.length]
+        );
+      }
+    }
+    const back = 11.4 - rows * 3.4;
+    portBox(b, [-38, 38, -13, back, 1.5, 24], TINA_GREY);
+    const roof = (x: number, y: number): Vec => [x, y, 25.6 - (y + 13) * 0.08];
+    const eave = roof(0, 13)[2];
+    quad(
+      b,
+      roof(-38.5, -13),
+      roof(38.5, -13),
+      roof(38.5, 13),
+      roof(-38.5, 13),
+      TINA_RED,
+      false,
+      true
+    );
+    quad(
+      b,
+      [-38.5, -13, 22],
+      [38.5, -13, 22],
+      roof(38.5, -13),
+      roof(-38.5, -13),
+      TINA_RED_DARK,
+      false,
+      true
+    );
+    farChequer(b, [-38.5, 13.05, eave - 2.2], 11, 2, 7, 1.1);
+    for (let x = -33; x <= 33; x += 11) {
+      quad(
+        b,
+        [x - 1.6, 12.25, eave - 2.9],
+        [x + 1.6, 12.25, eave - 2.9],
+        [x + 1.6, 12.25, eave - 2.3],
+        [x - 1.6, 12.25, eave - 2.3],
+        TINA_LAMP,
+        true
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    portBox(b, [-4.5, 4.5, -4.5, 4.5, FOOTING_Z, 2], TINA_GREY);
+    portBox(b, [-2.6, 2.6, -2.6, 2.6, 2, 46], TINA_WHITE);
+    for (const z of [8, 18, 28]) {
+      band(b, 2.6, 2.6, z, z + 2.4, TINA_RED, 0.1);
+    }
+    portBox(b, [-4.2, 4.2, -4.2, 4.2, 46, 62], TINA_BLACK);
+    // (the board's rows: the positions, the names)
+    for (let f = 0; f < 4; f++) {
+      const [c, s] = [Math.cos((f * Math.PI) / 2), Math.sin((f * Math.PI) / 2)];
+      const at = (u: number, z: number): Vec => [
+        c * 4.23 - s * u,
+        s * 4.23 + c * u,
+        z,
+      ];
+      for (let r = 0; r < 6; r++) {
+        const z = 47.4 + r * 2.3;
+        const width = 2.4 + ((r * 5 + f * 3) % 4) * 0.7;
+        quad(
+          b,
+          at(3.5, z),
+          at(2.3, z),
+          at(2.3, z + 1.3),
+          at(3.5, z + 1.3),
+          TINA_BOARD,
+          true
+        );
+        quad(
+          b,
+          at(1.6, z),
+          at(1.6 - width, z),
+          at(1.6 - width, z + 1.3),
+          at(1.6, z + 1.3),
+          TINA_WHITE,
+          true
+        );
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * Math.PI * 2;
+      const a1 = ((k + 1) / 8) * Math.PI * 2;
+      const r = 4.6;
+      quad(
+        b,
+        [Math.cos(a0) * r, Math.sin(a0) * r, 62],
+        [Math.cos(a1) * r, Math.sin(a1) * r, 62],
+        [Math.cos(a1) * r, Math.sin(a1) * r, 64.8],
+        [Math.cos(a0) * r, Math.sin(a0) * r, 64.8],
+        k % 2 ? TINA_WHITE : TINA_BLACK,
+        false,
+        true
+      );
+    }
+    quad(
+      b,
+      [-4.4, -4.4, 62.2],
+      [4.4, -4.4, 62.2],
+      [4.4, 4.4, 62.2],
+      [-4.4, 4.4, 62.2],
+      TINA_RED
+    );
+    b.prism([0, 0, 62.2], [0, 0, 70], 0.25, 0.12, 3, TINA_STEEL);
+    farGlow(b, [0, 0, 70.3], 0.6, LAMP_RED);
+  });
+  part(4, 1, 0, () => {
+    portBox(b, [-30, 30, -9, 9, FOOTING_Z, 1], TINA_GREY);
+    portBox(b, [-30, 30, -9, 7, 1, 10], TINA_WHITE);
+    for (let k = 0; k < 6; k++) {
+      const x = -25 + k * 10;
+      quad(
+        b,
+        [x - 3.8, 7.02, 1],
+        [x + 3.8, 7.02, 1],
+        [x + 3.8, 7.02, 7],
+        [x - 3.8, 7.02, 7],
+        LIT_WARM,
+        true
+      );
+    }
+    quad(
+      b,
+      [-30, 7.04, 7],
+      [30, 7.04, 7],
+      [30, 7.04, 8.2],
+      [-30, 7.04, 8.2],
+      TINA_STEEL
+    );
+    quad(
+      b,
+      [-30, 7.02, 8.2],
+      [30, 7.02, 8.2],
+      [30, 7.02, 10],
+      [-30, 7.02, 10],
+      TINA_RED
+    );
+    portBox(b, [-18, 18, -8, 2, 10, 11], TINA_STEEL);
+    portBox(b, [-18, 18, -8, 2, 11, 16], TINA_GLASS, true);
+    portBox(b, [-19, 19, -9, 3.4, 16, 17.2], TINA_WHITE, false, TINA_GREY);
+    quad(
+      b,
+      [-29.5, 8.4, 10],
+      [29.5, 8.4, 10],
+      [29.5, 8.4, 11.7],
+      [-29.5, 8.4, 11.7],
+      TINA_STEEL,
+      false,
+      true
+    );
+    for (const [x, color] of [
+      [-14, TINA_SEAT[0]],
+      [-5, TINA_RED],
+      [5, TINA_CROWD[0]],
+      [14, TINA_CROWD[4]],
+    ] as const) {
+      quad(
+        b,
+        [x, -3, 17.2],
+        [x + 0.3, -3, 17.2],
+        [x + 0.3, -3, 24],
+        [x, -3, 24],
+        TINA_STEEL,
+        false,
+        true
+      );
+      quad(
+        b,
+        [x, -3, 21.4],
+        [x + 3.2, -3, 21.6],
+        [x + 3.2, -3, 23.6],
+        [x, -3, 23.8],
+        color,
+        false,
+        true
+      );
+    }
+  });
+  part(8, 1, 0, () => {
+    for (const s of [-1, 1]) {
+      const x = s * 19.5;
+      portBox(b, [x - 1, x + 1, -1, 1, -1, 15.4], TINA_WHITE);
+      for (let k = 0; k < 6; k += 2) {
+        portBox(
+          b,
+          [x - 1.05, x + 1.05, -1.05, 1.05, 1 + k * 2.4, 3.4 + k * 2.4],
+          TINA_RED
+        );
+      }
+    }
+    portBox(b, [-20.5, 20.5, -1.4, 1.4, 15, 18.5], TINA_BLACK, false, TINA_RED);
+    for (const face of [-1, 1]) {
+      const y = face * 1.45;
+      for (let k = 0; k < 5; k++) {
+        const x = -6 + k * 3;
+        quad(
+          b,
+          [x - 0.55, y, 15.35],
+          [x + 0.55, y, 15.35],
+          [x + 0.55, y, 18.15],
+          [x - 0.55, y, 18.15],
+          LAMP_RED,
+          true
+        );
+      }
+      farChequer(b, [-18, y, 12.8], 5, 1, 2.2, 2.2);
+      farChequer(b, [7, y, 12.8], 5, 1, 2.2, 2.2);
+    }
+  });
+}
+
+/**
+ * Toit Néon's big pieces seen afar (roofTowerParts' poorer model, same bits, sizes
+ * and colors: 2585 triangles down to ~460): the arena's tower, its window bands two
+ * floors each and a few lit, its neon corners, its lobby, its fire escape as one
+ * cage, its roof's parapet and neon, the water tower and stairwell, the antenna, the
+ * big sign (its letters as one lit strip); the lower block alike, its HOTEL sign
+ */
+function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const top = 96;
+    portBox(b, [-20, 20, -20, 20, FOOTING_Z, top], ROOF_CONCRETE);
+    const lit = [LIT_WARM, NEON_PINK, NEON_CYAN, LIT_WARM];
+    for (let f = 0; f < 5; f++) {
+      const z = 12 + f * 16.4;
+      for (let side = 0; side < 4; side++) {
+        const c = Math.cos((side * Math.PI) / 2);
+        const s = Math.sin((side * Math.PI) / 2);
+        const at = (u: number, h: number, out = 20.02): Vec => [
+          c * out - s * u,
+          s * out + c * u,
+          h,
+        ];
+        quad(
+          b,
+          at(-17, z),
+          at(17, z),
+          at(17, z + 11.8),
+          at(-17, z + 11.8),
+          ROOF_GLASS
+        );
+        const u = -15 + ((f * 7 + side * 5) % 6) * 6;
+        const h = z + ((f + side) % 2) * 8.2;
+        quad(
+          b,
+          at(u - 2.4, h + 0.3, 20.05),
+          at(u + 2.4, h + 0.3, 20.05),
+          at(u + 2.4, h + 3.3, 20.05),
+          at(u - 2.4, h + 3.3, 20.05),
+          lit[(f + side) % lit.length],
+          true
+        );
+      }
+    }
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const x = sx * 20.2;
+        const y = sy * 20.2;
+        portBox(
+          b,
+          [x - 0.6, x + 0.6, y - 0.6, y + 0.6, 4, top],
+          sy > 0 ? NEON_PINK : NEON_CYAN,
+          true
+        );
+      }
+    }
+    roofPlate(b, [-8, 8, 0, 7], 20.03, 1, LIT_WARM, true);
+    portBox(b, [-10, 10, 20, 22, 7.4, 8.6], ROOF_METAL_DARK);
+    roofPlate(b, [-10, 10, 7.4, 8.6], 22.02, 1, NEON_PINK, true);
+    portBox(b, [20, 24.5, -12, 12, 11.6, 86.6], ROOF_METAL_DARK);
+    portBox(
+      b,
+      [-21, 21, -21, 21, top, top + 1.2],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_SLAB
+    );
+    const deck = top + 1.2;
+    farRoofParapet(b, 21, 21, deck);
+    drum(b, 12, -11, deck, deck + 7 + 6.4, 4, 4, 6, ROOF_METAL);
+    drum(b, 12, -11, deck + 13.4, deck + 16.6, 4.3, 0.4, 6, ROOF_METAL_DARK);
+    portBox(b, [8, 17, 3, 11, deck, deck + 7], ROOF_CONCRETE, false, ROOF_SLAB);
+    roofPlate(b, [9.5, 12.5, deck, deck + 6.5], 11.02, 1, NEON_GREEN, true);
+    b.prism([-16, -17, deck], [-16, -17, deck + 24], 0.8, 0.2, 3, ROOF_METAL);
+    farGlow(b, [-16, -17, deck + 24.4], 0.8, LAMP_RED);
+    const sz0 = deck + 5;
+    const sz1 = sz0 + 7.5;
+    portBox(b, [-16.5, 16.5, 17, 18.2, deck, sz0], ROOF_METAL_DARK);
+    portBox(b, [-16.5, 16.5, 17, 18.2, sz0, sz1], ROOF_HAZARD_DARK);
+    for (const [y, face] of [
+      [18.22, 1],
+      [16.98, -1],
+    ] as const) {
+      roofPlate(b, [-16.5, 16.5, sz0, sz1], y, face, NEON_PINK, true);
+      roofPlate(
+        b,
+        [-14.5, 14.5, sz0 + 1.6, sz1 - 1.6],
+        y + face * 0.02,
+        face,
+        NEON_CYAN,
+        true
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    const top = 52;
+    portBox(b, [-20, 20, -16, 16, FOOTING_Z, top], ROOF_BRICK);
+    const lit = [LIT_WARM, NEON_PINK, LIT_WARM, NEON_CYAN];
+    for (let f = 0; f < 5; f++) {
+      const z = 7 + f * 9;
+      band(b, 20, 16, z + 6.2, z + 7, ROOF_BRICK_DARK, 0.1);
+      for (const face of [1, -1]) {
+        roofPlate(b, [-18, 18, z, z + 4.6], face * 16.02, face, ROOF_GLASS);
+        const w = (f * 3 + (face > 0 ? 0 : 1)) % 5;
+        const x = -16 + w * 8;
+        roofPlate(
+          b,
+          [x - 2, x + 2, z, z + 4.6],
+          face * 16.05,
+          face,
+          lit[(f + w) % lit.length],
+          true
+        );
+      }
+    }
+    roofPlate(b, [-14, 4, 0.5, 4.5], 16.03, 1, LIT_WARM, true);
+    roofPlate(b, [-15, 5, 4.8, 5.5], 16.04, 1, NEON_PINK, true);
+    portBox(b, [20, 24.5, -12, 12, 8.6, 45], ROOF_METAL_DARK);
+    portBox(b, [-23.6, -20, 9.4, 10.6, 16, 49], ROOF_HAZARD_DARK);
+    for (const [y, face] of [
+      [10.62, 1],
+      [9.38, -1],
+    ] as const) {
+      roofPlate(b, [-23.6, -23.2, 16, 49], y, face, NEON_CYAN, true);
+      roofPlate(
+        b,
+        [-22.4, -20.8, 19, 47.5],
+        y + face * 0.02,
+        face,
+        NEON_PINK,
+        true
+      );
+    }
+    portBox(
+      b,
+      [-20.4, 20.4, -16, 16, top, top + 1],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_SLAB
+    );
+    const deck = top + 1;
+    farRoofParapet(b, 20.4, 16, deck);
+    drum(b, 9, -5, deck, deck + 7 + 6.7, 4.2, 4.2, 6, ROOF_TANK);
+    drum(b, 9, -5, deck + 13.7, deck + 17, 4.5, 0.4, 6, ROOF_METAL_DARK);
+    portBox(
+      b,
+      [-11.6, -3.4, -10.4, -7.6, deck, deck + 2.6],
+      "#8a8e98",
+      false,
+      "#9ea2ac"
+    );
+    b.prism([-15, 4, deck], [-15, 4, deck + 16], 0.6, 0.15, 3, ROOF_METAL);
+    farGlow(b, [-15, 4, deck + 16.3], 0.6, LAMP_RED);
+  });
+}
+
+/**
+ * A parapet round a roof seen afar (roofParapet's poorer model): its four walls as one
+ * ring of quads outside, its neon (pink along x, cyan along y, lit) along their tops
+ */
+function farRoofParapet(b: LowPolyBuilder, hx: number, hy: number, z: number) {
+  const corners: [number, number][] = [
+    [-hx, -hy],
+    [hx, -hy],
+    [hx, hy],
+    [-hx, hy],
+  ];
+  for (let k = 0; k < 4; k++) {
+    const [x0, y0] = corners[k];
+    const [x1, y1] = corners[(k + 1) % 4];
+    quad(
+      b,
+      [x0, y0, z],
+      [x1, y1, z],
+      [x1, y1, z + 2.2],
+      [x0, y0, z + 2.2],
+      ROOF_CONCRETE,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, y0, z + 2.2],
+      [x1, y1, z + 2.2],
+      [x1, y1, z + 2.6],
+      [x0, y0, z + 2.6],
+      k % 2 ? NEON_CYAN : NEON_PINK,
+      true,
+      true
+    );
+  }
+}
+
+/** A thin flat strip from a to c, `w` high (a lattice's member seen afar) */
+function farStrip(b: LowPolyBuilder, a: Vec, c: Vec, w: number, color: string) {
+  const h = w / 2;
+  quad(
+    b,
+    [a[0], a[1], a[2] - h],
+    [c[0], c[1], c[2] - h],
+    [c[0], c[1], c[2] + h],
+    [a[0], a[1], a[2] + h],
+    color,
+    false,
+    true
+  );
+}
+
+/** A small round piece seen afar (a blob's place): an eight-faced gem, r big */
+function farGem(
+  b: LowPolyBuilder,
+  c: Vec,
+  r: number,
+  color: string,
+  bright = false
+) {
+  const ring: Vec[] = [0, 1, 2, 3].map((k) => [
+    c[0] + Math.cos((k * Math.PI) / 2) * r,
+    c[1] + Math.sin((k * Math.PI) / 2) * r,
+    c[2],
+  ]);
+  for (const tip of [r, -r]) {
+    for (let k = 0; k < 4; k++) {
+      b.tri(
+        ring[k],
+        ring[(k + 1) % 4],
+        [c[0], c[1], c[2] + tip],
+        color,
+        true,
+        bright
+      );
+    }
+  }
+}
+
+/** A round shield seen afar: a flat diamond at c on a wall facing x */
+function farShield(b: LowPolyBuilder, c: Vec, r: number, color: string) {
+  const [x, y, z] = c;
+  quad(
+    b,
+    [x, y - r, z],
+    [x, y, z - r],
+    [x, y + r, z],
+    [x, y, z + r],
+    color,
+    false,
+    true
+  );
+}
+
+/**
+ * A chalet seen afar (chalet's poorer model, with farChaletParts: 545 triangles down
+ * to ~165): its footing, gables, balcony (its glass door lit), door, windows (lit at
+ * night, the same ids) on their shutters, chimney and woodpile
+ */
+function farChalet(b: LowPolyBuilder) {
+  const [hx, hy] = [10.5, 8.5];
+  b.box([0, 0, FOOTING_Z], 22, 18, 2 - FOOTING_Z, 0, STONE_GREY);
+  ends(
+    b,
+    [
+      [-hx, 13],
+      [0, 27.5],
+      [hx, 13],
+    ],
+    hy,
+    WOOD_LIGHT,
+    true
+  );
+  b.box([0, hy + 1.7, 12.2], 18, 3.4, 0.8, 0, WOOD_DARK);
+  b.box([0, hy + 3.2, 13], 18, 0.7, 3.4, 0, WOOD_LIGHT);
+  panel(b, hx, hy, "front", 0, 3.4, 13, 18.5, LIT_WARM, true);
+  panel(b, hx, hy, "front", 5, 3.6, -1, 6.8, WOOD_DARK, false, 0.3);
+  const windows: [Side, number][] = [
+    ["front", -4.5],
+    ["back", -3.5],
+    ["back", 3.5],
+    ["left", -3],
+    ["left", 3],
+    ["right", -3],
+    ["right", 3],
+  ];
+  windows.forEach(([side, u], k) => {
+    panel(b, hx, hy, side, u, 6.1, 3.4, 7.6, CHALET_SHUTTER, false, 0.3);
+    lampPanel(b, k, hx, hy, side, u, 3, 3.6, 7.4, WINDOW_BLUE, 0.4);
+  });
+  b.box([-5, -3.5, 17], 2.8, 2.8, 14.8, 0, STONE_GREY);
+  b.box([hx + 1.2, -3, -1], 2, 9, 6, 0, WOOD_CUT);
+}
+
+/** The chalet's variant parts seen afar: its walls (wood or stone), its roof (bare or snowed) */
+function farChaletParts(b: LowPolyBuilder, part: PropPart) {
+  const [hx, hy] = [10.5, 8.5];
+  part(2, 0, 0, () => {
+    b.box([0, 0, 2], hx * 2, hy * 2, 11, 0, CHALET_WOOD);
+    band(b, hx, hy, 7.8, 8.25, CHALET_WOOD_DARK, 0.15);
+  });
+  part(2, 1, 0, () => {
+    b.box([0, 0, 2], hx * 2, hy * 2, 11, 0, CHALET_STONE);
+  });
+  const slope: [number, number][] = [
+    [-13.5, 11.5],
+    [0, 29],
+    [13.5, 11.5],
+  ];
+  for (const snowed of [0, 1]) {
+    part(1, snowed, 0, () => {
+      roof(b, slope, 11.5, snowed ? SNOW : CHALET_ROOF, true);
+      const trim = snowed ? SNOW : WOOD_DARK;
+      b.prism([0, -11.7, 29], [0, 11.7, 29], 0.7, 0.7, 3, trim);
+      for (const side of [-1, 1]) {
+        b.prism(
+          [side * 13.4, -11.6, 11.6],
+          [side * 13.4, 11.6, 11.6],
+          0.6,
+          0.6,
+          3,
+          trim
+        );
+      }
+    });
+  }
+}
+
+/**
+ * The garden's impossible shapes seen afar (impossibleParts' poorer model, same bits:
+ * 719 triangles down to ~400): the endless stair's pillars, landings and flights (two
+ * blocks each), the arch to nowhere on fewer voussoirs (its keystone and its other sky
+ * glowing), its floating steps, the balanced cube's frame, their moons
+ */
+function farImpossibleParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const c = 12;
+    const corners: [number, number][] = [
+      [-c, -c],
+      [c, -c],
+      [c, c],
+      [-c, c],
+    ];
+    const landings = [8, 16, 24, 32, 40];
+    b.box([0, 0, 0], 31, 31, 1.2, 0, DREAM_STONE_DARK);
+    corners.forEach(([x, y], k) => {
+      const top = k === 0 ? landings[4] : landings[k];
+      b.box([x, y, 1.2], 4, 4, top - 1.2, 0, DREAM_STONE);
+      b.box([x, y, landings[k] - 1.6], 7, 7, 1.6, 0, DREAM_TRIM);
+      if (k === 0) {
+        b.box([x, y, top - 1.6], 7, 7, 1.6, 0, DREAM_TRIM);
+      }
+    });
+    for (let k = 0; k < 4; k++) {
+      const [ax, ay] = corners[k];
+      const [bx, by] = corners[(k + 1) % 4];
+      const [za, zb] = [landings[k], landings[k + 1]];
+      const [dx, dy] = [Math.sign(bx - ax), Math.sign(by - ay)];
+      const length = 2 * c - 7;
+      for (let i = 0; i < 2; i++) {
+        const t = 3.5 + ((i + 0.5) / 2) * length;
+        const top = za + ((zb - za) * (2 * i + 2)) / 5;
+        b.box(
+          [ax + dx * t, ay + dy * t, top - 2.4],
+          dx ? length / 2 : 6,
+          dy ? length / 2 : 6,
+          2.4,
+          0,
+          i % 2 ? DREAM_STONE : DREAM_TRIM
+        );
+      }
+    }
+    farGem(b, [0, 0, 22], 3.2, MOON_GLOW, true);
+  });
+  part(2, 1, 0, () => {
+    const [x, half, top] = [14, 2.5, 18];
+    b.box([0, 0, 0], 36, 7, 0.6, 0, DREAM_STONE_DARK);
+    for (const s of [-1, 1]) {
+      b.box([s * x, 0, 0], half * 2, half * 2, top, 0, DREAM_STONE);
+      b.box([s * x, 0, top], 6.5, 6.5, 1.5, 0, DREAM_TRIM);
+    }
+    const [inner, outer, z0, n] = [x - half, x + half, top + 1.5, 5];
+    const at = (r: number, a: number, y: number): Vec => [
+      Math.cos(a) * r,
+      y,
+      z0 + Math.sin(a) * r,
+    ];
+    for (let i = 0; i < n; i++) {
+      const [a0, a1] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI];
+      const glow = i === 2;
+      const color = glow ? MOON_GLOW : [DREAM_STONE, DREAM_TRIM][i % 2];
+      for (const y of [half, -half]) {
+        quad(
+          b,
+          at(inner, a0, y),
+          at(outer, a0, y),
+          at(outer, a1, y),
+          at(inner, a1, y),
+          color,
+          glow,
+          true
+        );
+      }
+      quad(
+        b,
+        at(outer, a0, half),
+        at(outer, a0, -half),
+        at(outer, a1, -half),
+        at(outer, a1, half),
+        color,
+        glow,
+        true
+      );
+      quad(
+        b,
+        at(inner, a0, -half),
+        at(inner, a0, half),
+        at(inner, a1, half),
+        at(inner, a1, -half),
+        DREAM_STONE_DARK,
+        false,
+        true
+      );
+    }
+    const bands = [9, 13, z0];
+    for (let k = 0; k < 2; k++) {
+      quad(
+        b,
+        [-inner, 0, bands[k]],
+        [inner, 0, bands[k]],
+        [inner, 0, bands[k + 1]],
+        [-inner, 0, bands[k + 1]],
+        SKY_PORTAL[3 - k],
+        true,
+        true
+      );
+    }
+    for (let i = 0; i < n; i++) {
+      const [a0, a1] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI];
+      b.tri(
+        [0, 0, z0],
+        at(inner, a0, 0),
+        at(inner, a1, 0),
+        SKY_PORTAL[i === 2 ? 0 : 1],
+        true,
+        true
+      );
+    }
+    for (let k = 0; k < 4; k++) {
+      b.box(
+        [0, -5 - k * 5, z0 + outer + 2 + k * 4],
+        9 - k,
+        3.4,
+        1.4,
+        0,
+        k % 2 ? DREAM_STONE : DREAM_TRIM
+      );
+    }
+  });
+  part(4, 1, 0, () => {
+    const s = 9;
+    const e1 = [1 / Math.SQRT2, -1 / Math.SQRT2, 0];
+    const e2 = [1 / Math.sqrt(6), 1 / Math.sqrt(6), -2 / Math.sqrt(6)];
+    const e3 = [1 / Math.sqrt(3), 1 / Math.sqrt(3), 1 / Math.sqrt(3)];
+    const lift = s * Math.sqrt(3);
+    const corner = (i: number, j: number, k: number): Vec => {
+      const v = [i * s, j * s, k * s];
+      const dot = (e: number[]) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2];
+      return [dot(e1), dot(e2), dot(e3) + lift];
+    };
+    drum(b, 0, 0, 0, 1, 4, 3.4, 5, DREAM_STONE_DARK);
+    const bar = (a: Vec, c: Vec, color: string) =>
+      b.prism(a, c, 1.7, 1.7, 3, color);
+    for (const i of [-1, 1]) {
+      for (const j of [-1, 1]) {
+        bar(corner(-1, i, j), corner(1, i, j), DREAM_STONE);
+        bar(corner(i, -1, j), corner(i, 1, j), DREAM_TRIM);
+        bar(corner(i, j, -1), corner(i, j, 1), DREAM_STONE);
+      }
+    }
+    farGem(b, [0, 0, lift], 3.6, MOON_GLOW, true);
+  });
+}
+
+/**
+ * Valhalla's hall and longship seen afar (longhallParts' poorer model, same bits:
+ * 3817 triangles down to ~480): the hall's bowed walls in fewer strips, its roof
+ * sagging between its raised ends, its gables, posts, shields, glowing slits and open
+ * doors, its crossed bargeboards and their gilded heads; the longship's hull in its
+ * three strakes, its deck, stem and dragon head (its eyes glowing), its stern, mast,
+ * striped sail, shields and rollers
+ */
+function farLonghallParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { half, foot, top, overhang, eave, ridgeEnd } = LONGHALL;
+    b.box([0, 0, FOOTING_Z], 30, 71, foot - FOOTING_Z, 0, NORD_STONE);
+    const n = 6;
+    for (let k = 0; k < n; k++) {
+      const y0 = -half + (2 * half * k) / n;
+      const y1 = -half + (2 * half * (k + 1)) / n;
+      const color = k % 2 ? NORD_WOOD : NORD_WOOD_DARK;
+      for (const s of [-1, 1]) {
+        const x0 = s * hallHalf(y0);
+        const x1 = s * hallHalf(y1);
+        quad(
+          b,
+          [x0, y0, foot],
+          [x1, y1, foot],
+          [x1, y1, top],
+          [x0, y0, top],
+          color
+        );
+      }
+    }
+    for (const s of [-1, 1]) {
+      const y = s * half;
+      const w = hallHalf(y);
+      const outline: Vec[] = [
+        [-w, y, foot],
+        [w, y, foot],
+        [w, y, hallRoof(w, y)],
+        [0, y, hallRidge(y) - 0.3],
+        [-w, y, hallRoof(w, y)],
+      ];
+      for (let i = 1; i + 1 < outline.length; i++) {
+        b.tri(outline[0], outline[i], outline[i + 1], NORD_WOOD, true);
+      }
+    }
+    const m = 6;
+    for (let k = 0; k < m; k++) {
+      const y0 = -half - 1.5 + ((2 * half + 3) * k) / m;
+      const y1 = -half - 1.5 + ((2 * half + 3) * (k + 1)) / m;
+      for (const s of [-1, 1]) {
+        const p = (y: number, t: number): Vec => {
+          const reach = hallHalf(y) + overhang;
+          return [s * reach * (1 - t), y, eave + (hallRidge(y) - eave) * t];
+        };
+        quad(
+          b,
+          p(y0, 0),
+          p(y1, 0),
+          p(y1, 1),
+          p(y0, 1),
+          k % 2 ? NORD_ROOF : NORD_ROOF_DARK,
+          false,
+          true
+        );
+      }
+    }
+    b.box([0, 0, hallRidge(0) - 0.5], 4, 6, 3, 0, NORD_WOOD_DARK);
+    for (const y of [-26, 0, 26]) {
+      for (const s of [-1, 1]) {
+        const w = hallHalf(y);
+        b.prism(
+          [s * (w + 2.5), y, -0.5],
+          [s * (w + 0.4), y, eave - 0.6],
+          0.5,
+          0.45,
+          3,
+          NORD_WOOD_LIGHT
+        );
+      }
+    }
+    let paint = 0;
+    for (let y = -29; y <= 29; y += 6.5) {
+      for (const s of [-1, 1]) {
+        farShield(
+          b,
+          [s * (hallHalf(y) + 0.5), y, 8],
+          2.2,
+          NORD_SHIELDS[paint++ % NORD_SHIELDS.length]
+        );
+      }
+    }
+    for (const y of [-20, -6.5, 6.5, 20]) {
+      for (const s of [-1, 1]) {
+        const x = s * (hallHalf(y) + 0.3);
+        quad(
+          b,
+          [x, y - 1.2, 9.8],
+          [x, y + 1.2, 9.8],
+          [x, y + 1.2, 11],
+          [x, y - 1.2, 11],
+          HALL_FIRE,
+          true
+        );
+      }
+    }
+    const front = half + 0.25;
+    quad(
+      b,
+      [-3.2, front, foot],
+      [3.2, front, foot],
+      [3.2, front, foot + 9],
+      [-3.2, front, foot + 9],
+      HALL_FIRE,
+      true
+    );
+    for (const x of [-3.9, 3.9]) {
+      b.box([x, front + 0.2, foot - 0.2], 1.4, 1.2, 10.4, 0, NORD_WOOD_LIGHT);
+    }
+    b.box([0, front + 0.2, foot + 9], 9.2, 1.2, 1.4, 0, NORD_WOOD_LIGHT);
+    panel(
+      b,
+      0,
+      half,
+      "back",
+      0,
+      4.4,
+      foot,
+      foot + 7.5,
+      NORD_WOOD_DARK,
+      false,
+      0.3
+    );
+    for (const s of [-1, 1]) {
+      const y = s * (half + 1.7);
+      const reach = hallHalf(s * half) + overhang;
+      const apex = ridgeEnd + 0.4;
+      const slope = (apex - eave) / reach;
+      for (const side of [-1, 1]) {
+        const start: Vec = [side * reach, y, eave - 0.3];
+        const tip: Vec = [-side * 4.2, y, apex + 4.2 * slope];
+        b.prism(start, tip, 0.6, 0.5, 3, NORD_WOOD_LIGHT);
+        const curl: Vec = [-side * 5.6, y, apex + 4.2 * slope + 2.4];
+        b.prism(tip, curl, 0.55, 0.4, 3, NORD_WOOD_LIGHT);
+        farGem(b, curl, 0.9, NORD_GOLD);
+      }
+    }
+  });
+  part(2, 1, 0, () => {
+    const half = 30;
+    const beam = (y: number) =>
+      Math.max(0.4, 7 * Math.pow(Math.max(0, 1 - (y / half) ** 2), 0.7));
+    const sheer = (y: number) => 7.5 + 4 * (y / half) ** 4;
+    const keel = (y: number) => 1.4 + 1.4 * (y / half) ** 2;
+    const deckAt = (y: number) => keel(y) + (sheer(y) - keel(y)) * 0.55;
+    const across = [0, 0.78, 0.95, 1];
+    const up = [0, 0.3, 0.65, 1];
+    const strakes = [NORD_WOOD_DARK, NORD_WOOD, NORD_WOOD_DARK];
+    const n = 6;
+    for (let k = 0; k < n; k++) {
+      const y0 = -half + (2 * half * k) / n;
+      const y1 = -half + (2 * half * (k + 1)) / n;
+      for (const s of [-1, 1]) {
+        const at = (y: number, t: number): Vec => [
+          s * beam(y) * across[t],
+          y,
+          keel(y) + (sheer(y) - keel(y)) * up[t],
+        ];
+        for (let t = 0; t < 3; t++) {
+          quad(
+            b,
+            at(y0, t),
+            at(y1, t),
+            at(y1, t + 1),
+            at(y0, t + 1),
+            strakes[t]
+          );
+        }
+      }
+      const w0 = beam(y0) * 0.9;
+      const w1 = beam(y1) * 0.9;
+      quad(
+        b,
+        [-w0, y0, deckAt(y0)],
+        [w0, y0, deckAt(y0)],
+        [w1, y1, deckAt(y1)],
+        [-w1, y1, deckAt(y1)],
+        NORD_WOOD_LIGHT
+      );
+    }
+    const end = sheer(half);
+    b.prism(
+      [0, half, end],
+      [0, half + 1.6, end + 4],
+      0.9,
+      0.8,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism(
+      [0, half + 1.6, end + 4],
+      [0, half + 1.4, end + 7.5],
+      0.8,
+      0.8,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism(
+      [0, half + 1.4, end + 7.5],
+      [0, half + 3.6, end + 8.6],
+      1.1,
+      0.45,
+      3,
+      NORD_WOOD_DARK
+    );
+    farGem(b, [0, half + 1.3, end + 8.4], 1, NORD_GOLD);
+    farGlow(b, [0, half + 2.4, end + 8.9], 0.6, RUNE_GLOW);
+    b.prism(
+      [0, -half, end],
+      [0, -half - 1.6, end + 3.6],
+      0.8,
+      0.65,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism(
+      [0, -half - 1.6, end + 3.6],
+      [0, -half + 0.8, end + 6],
+      0.65,
+      0.4,
+      3,
+      NORD_WOOD_DARK
+    );
+    b.prism([0, 2, deckAt(2)], [0, 2, 30], 0.6, 0.4, 3, NORD_WOOD_DARK);
+    b.prism([-9, 2, 27], [9, 2, 27], 0.35, 0.35, 3, NORD_WOOD_DARK);
+    const stripes = 6;
+    for (let k = 0; k < stripes; k++) {
+      const x0 = -8.5 + (17 * k) / stripes;
+      const x1 = -8.5 + (17 * (k + 1)) / stripes;
+      const fill = (x: number) => 2.2 * (1 - (x / 9) ** 2);
+      quad(
+        b,
+        [x0, 2.3, 26.8],
+        [x1, 2.3, 26.8],
+        [x1, 2.3 + fill(x1) * 0.7, 13],
+        [x0, 2.3 + fill(x0) * 0.7, 13],
+        k % 2 ? TRIM : SAIL_RED,
+        false,
+        true
+      );
+    }
+    let paint = 0;
+    for (let y = -20; y <= 20; y += 5) {
+      for (const s of [-1, 1]) {
+        farShield(
+          b,
+          [s * (beam(y) + 0.4), y, sheer(y) - 1.4],
+          1.6,
+          NORD_SHIELDS[paint++ % NORD_SHIELDS.length]
+        );
+      }
+    }
+    for (const y of [-17, 0, 17]) {
+      b.prism([-8, y, 0.7], [8, y, 0.7], 0.7, 0.7, 3, WOOD_DARK);
+    }
+  });
+}
+
+/**
+ * Neon Harbour's big pieces seen afar (portCraneParts' poorer model, same bits: 1287
+ * triangles down to ~560): the gantry crane's legs, portal and sills, boom and its truss's
+ * chords, machinery house, A-frame and stays, cab (lit), trolley, spreader and
+ * container, its lights; the container ship's hull, its bays (a stack of each
+ * column's colours), its accommodation block (lit), funnel and lights; the warehouse,
+ * its roof, doors, neon sign and lit windows
+ */
+function farPortCraneParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const { x: lx, y: ly, half, top } = PORT_LEG;
+    for (const x of [-lx, lx]) {
+      for (const y of [-ly, ly]) {
+        portBox(
+          b,
+          [x - half, x + half, y - half, y + half, FOOTING_Z, top],
+          PORT_CRANE
+        );
+      }
+      portBox(
+        b,
+        [x - 1.1, x + 1.1, -ly - 1.1, ly + 1.1, top - 3, top],
+        PORT_CRANE
+      );
+      portBox(b, [x - 0.7, x + 0.7, -ly, ly, 12, 13.4], PORT_CRANE);
+    }
+    for (const y of [-ly, ly]) {
+      portBox(
+        b,
+        [-lx - 1.1, lx + 1.1, y - 1.1, y + 1.1, top - 3, top],
+        PORT_CRANE
+      );
+    }
+    portBox(b, [-2.9, 2.9, -20, 58, 29, 31], PORT_CRANE_WHITE);
+    for (const x of [-2.2, 2.2]) {
+      b.prism([x, 10, 34], [x, 58, 31.5], 0.3, 0.3, 3, PORT_CRANE_WHITE);
+      farStrip(b, [x, 10, 32.5], [x, 58, 31.2], 2, PORT_CRANE_WHITE);
+    }
+    portBox(
+      b,
+      [-3.6, 3.6, -19.5, -10, 31, 35.5],
+      PORT_CRANE_WHITE,
+      false,
+      PORT_STEEL
+    );
+    const apex = (x: number): Vec => [x, -2, 46];
+    for (const s of [-1, 1]) {
+      for (const y of [-ly, ly]) {
+        b.prism([s * lx, y, top], apex(s * 2.6), 0.8, 0.6, 3, PORT_CRANE);
+      }
+      for (const y of [58, -20]) {
+        b.prism(apex(s * 2.6), [s * 2.2, y, 31], 0.2, 0.2, 3, PORT_STEEL);
+      }
+      farGlow(b, [s * 2.6, -2, 46.8], 0.55, PORT_RED_LIGHT);
+      farGlow(b, [s * 2.2, 57.6, 31.8], 0.45, PORT_RED_LIGHT);
+    }
+    portBox(b, [-3, 3, -2.6, -1.4, 45, 46.2], PORT_CRANE);
+    portBox(b, [-1.8, 1.8, 13, 16.4, 25.6, 29], PORT_CRANE_WHITE);
+    quad(
+      b,
+      [-1.6, 16.45, 26.2],
+      [1.6, 16.45, 26.2],
+      [1.6, 16.45, 28.4],
+      [-1.6, 16.45, 28.4],
+      PORT_WINDOW_COOL,
+      true,
+      true
+    );
+    portBox(b, [-2.6, 2.6, 36, 40, 31, 32.4], PORT_STEEL_DARK);
+    portBox(b, [-6.2, 6.2, 37, 39, 14.4, 15.2], PORT_HAZARD);
+    b.box([0, 38, 9.2], 12, 5, 5.2, 0, PORT_PAINTS[0][0]);
+    for (const y of [22, 46]) {
+      quad(
+        b,
+        [-1.4, y - 1, 28.6],
+        [1.4, y - 1, 28.6],
+        [1.4, y + 1, 28.6],
+        [-1.4, y + 1, 28.6],
+        PORT_LAMP,
+        true,
+        true
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    portHull(
+      b,
+      [
+        [8.6, -48],
+        [9.4, -40],
+        [9.4, 30],
+        [4.6, 46],
+        [0, 50],
+      ],
+      [
+        [-4, 0.78, PORT_HULL_RED],
+        [0.8, 0.94, PORT_HULL_RED],
+        [7.6, 1, PORT_HULL],
+      ],
+      PORT_DECK
+    );
+    for (const x of [-9.42, 9.42]) {
+      quad(
+        b,
+        [x, -40, 6.4],
+        [x, 30, 6.4],
+        [x, 30, 7.2],
+        [x, -40, 7.2],
+        PORT_CRANE_WHITE,
+        false,
+        true
+      );
+    }
+    // (each column one stack, in its top container's colours, its sides its doors')
+    const tiers = [3, 2, 3, 3, 1, 2, 3, 2, 2, 3, 1, 2, 3, 2, 3];
+    let k = 0;
+    for (let bay = 0; bay < 5; bay++) {
+      const y = -24 + bay * 12.6;
+      for (const x of [-5.6, 0, 5.6]) {
+        const t = tiers[k] - 1;
+        const [main, doors] = PORT_PAINTS[(k * 3 + t * 5) % PORT_PAINTS.length];
+        b.box([x, y, 7.6], 5.2, 12, tiers[k] * 5.2, 0, t % 2 ? doors : main);
+        k++;
+      }
+    }
+    portBox(b, [-7, 7, -44, -33, 7.6, 22], PORT_CRANE_WHITE, false, PORT_STEEL);
+    portBox(
+      b,
+      [-9.8, 9.8, -38, -33.6, 22, 25],
+      PORT_CRANE_WHITE,
+      false,
+      PORT_STEEL
+    );
+    for (const z of [10, 13.5, 17, 20.4]) {
+      quad(
+        b,
+        [-6, -32.95, z],
+        [6, -32.95, z],
+        [6, -32.95, z + 1.2],
+        [-6, -32.95, z + 1.2],
+        z > 15 ? PORT_WINDOW : PORT_WINDOW_COOL,
+        true,
+        true
+      );
+    }
+    quad(
+      b,
+      [-9.4, -33.55, 23],
+      [9.4, -33.55, 23],
+      [9.4, -33.55, 24.4],
+      [-9.4, -33.55, 24.4],
+      PORT_WINDOW_COOL,
+      true,
+      true
+    );
+    portBox(
+      b,
+      [-2.2, 2.2, -45, -40.4, 22, 29],
+      PORT_HULL_RED,
+      false,
+      PORT_RUBBER
+    );
+    farGlow(b, [0, -36, 31.4], 0.5, PORT_LAMP);
+    farGlow(b, [0, 44, 17.4], 0.55, PORT_LAMP);
+    farGlow(b, [0, -47.6, 8.6], 0.5, PORT_LAMP);
+    farGlow(b, [-9.9, -35, 23.4], 0.5, PORT_RED_LIGHT);
+    farGlow(b, [9.9, -35, 23.4], 0.5, PORT_GREEN_LIGHT);
+  });
+  part(4, 1, 0, () => {
+    const wall = "#5e7686";
+    const roofColor = "#474c56";
+    portBox(b, [-20.4, 20.4, -13.4, 13.4, FOOTING_Z, 1], PORT_CONCRETE);
+    portBox(b, [-20, 20, -13, 13, 1, 13], wall, false, roofColor);
+    for (const s of [-1, 1]) {
+      quad(
+        b,
+        [-20.6, s * 13.8, 12.6],
+        [20.6, s * 13.8, 12.6],
+        [20.6, 0, 18],
+        [-20.6, 0, 18],
+        roofColor,
+        false,
+        true
+      );
+      b.tri([s * 20, -13, 13], [s * 20, 13, 13], [s * 20, 0, 18], wall, true);
+    }
+    for (const x of [-9, 9]) {
+      quad(
+        b,
+        [x - 5.6, 13.06, 1],
+        [x + 5.6, 13.06, 1],
+        [x + 5.6, 13.06, 10.2],
+        [x - 5.6, 13.06, 10.2],
+        PORT_HAZARD,
+        false,
+        true
+      );
+      quad(
+        b,
+        [x - 4.8, 13.1, 1],
+        [x + 4.8, 13.1, 1],
+        [x + 4.8, 13.1, 9.4],
+        [x - 4.8, 13.1, 9.4],
+        "#8c9198",
+        false,
+        true
+      );
+      farGlow(b, [x, 13.5, 11], 0.45, PORT_LAMP);
+    }
+    quad(
+      b,
+      [-3.4, 13.12, 3.5],
+      [3.4, 13.12, 3.5],
+      [3.4, 13.12, 12.2],
+      [-3.4, 13.12, 12.2],
+      PORT_RUBBER,
+      false,
+      true
+    );
+    for (const [z0, z1, color] of [
+      [10.6, 11.8, PORT_NEON_PINK],
+      [6.8, 7.25, PORT_NEON_CYAN],
+      [4.2, 4.6, PORT_NEON_CYAN],
+    ] as [number, number, string][]) {
+      quad(
+        b,
+        [-3, 13.16, z0],
+        [3, 13.16, z0],
+        [3, 13.16, z1],
+        [-3, 13.16, z1],
+        color,
+        true,
+        true
+      );
+    }
+    for (const x of [-20.05, 20.05]) {
+      quad(
+        b,
+        [x, -10, 9.6],
+        [x, 10, 9.6],
+        [x, 10, 11.2],
+        [x, -10, 11.2],
+        PORT_WINDOW,
+        true,
+        true
+      );
+    }
+    quad(
+      b,
+      [-17, -13.1, 9.6],
+      [17, -13.1, 9.6],
+      [17, -13.1, 11.2],
+      [-17, -13.1, 11.2],
+      PORT_WINDOW,
+      true,
+      true
+    );
+  });
+}
+
+/**
+ * Station orbitale's space centre seen afar (orbitPadParts' poorer model, same bits
+ * and blinking lights: 3196 triangles down to ~900): the launch pad, its hazard
+ * stripes, the rocket on fewer faces in its bands, its boosters, the service tower's
+ * posts and lattice as flat members, its arms, cabin, crane and mast, the floodlights;
+ * the control centre (its screens, glass and lit bands, radome, mast), the tanks, the
+ * bunker (its slit lit), the beacon and the fence
+ */
+function farOrbitPadParts(b: LowPolyBuilder, part: PropPart) {
+  const { x: tx, y: ty, half: th, top } = ORBIT_TOWER;
+  part(1, 1, 0, () => {
+    const { x: rx, y: ry } = ORBIT_ROCKET;
+    portBox(
+      b,
+      [-30, 30, -30, 30, FOOTING_Z, 3],
+      ORBIT_CONCRETE_DARK,
+      false,
+      ORBIT_CONCRETE
+    );
+    const flat = (x0: number, x1: number, y0: number, y1: number, c: string) =>
+      quad(b, [x0, y0, 3.1], [x1, y0, 3.1], [x1, y1, 3.1], [x0, y1, 3.1], c);
+    flat(rx - 4, rx + 4, -29.6, -7, ROCKET_BLACK);
+    // (the hazard stripes: a black band, its yellow stripes on it)
+    flat(-28, 28, 28.4, 29.6, ROCKET_BLACK);
+    flat(28.4, 29.6, -28, 28, ROCKET_BLACK);
+    flat(-29.6, -28.4, -28, 28, ROCKET_BLACK);
+    for (let k = 0; k < 14; k += 2) {
+      const u = -28 + k * 4;
+      const lift = (x0: number, x1: number, y0: number, y1: number) =>
+        quad(
+          b,
+          [x0, y0, 3.15],
+          [x1, y0, 3.15],
+          [x1, y1, 3.15],
+          [x0, y1, 3.15],
+          HAZARD_YELLOW
+        );
+      lift(u, u + 4, 28.4, 29.6);
+      lift(28.4, 29.6, u, u + 4);
+      lift(-29.6, -28.4, u, u + 4);
+    }
+    portBox(b, [rx - 8, rx + 8, ry - 6, ry + 6, 3, 9], STEEL_DARK);
+    const sides = 6;
+    for (const [z0, z1, r0, r1, color] of [
+      [9, 18, 5.2, 5.2, ROCKET_WHITE],
+      [18, 21, 5.35, 5.35, ROCKET_BLACK],
+      [21, 50, 5.2, 5.2, ROCKET_WHITE],
+      [50, 53, 5.35, 5.35, ORBIT_ORANGE],
+      [53, 75, 5.2, 5.2, ROCKET_WHITE],
+      [75, 82, 5.35, 4.4, ROCKET_BLACK],
+      [82, 96, 4.4, 4.4, ROCKET_WHITE],
+      [96, 98, 4.55, 4.55, GANTRY_RED],
+      [98, 104, 4.4, 4.4, ROCKET_WHITE],
+      [104, 114, 4.8, 4.8, ROCKET_WHITE],
+      [114, 126, 4.8, 0.6, ROCKET_WHITE],
+    ] as [number, number, number, number, string][]) {
+      drum(b, rx, ry, z0, z1, r0, r1, sides, color);
+    }
+    drum(b, rx, ry, 126, 129, 0.6, 0.1, 3, GANTRY_RED);
+    for (const side of [-1, 1]) {
+      const bx = rx + side * 8.6;
+      drum(b, bx, ry, 7, 12, 2.95, 2.95, 5, ROCKET_BLACK);
+      drum(b, bx, ry, 12, 62, 2.8, 2.8, 5, ROCKET_WHITE);
+      drum(b, bx, ry, 62, 70, 2.8, 0.3, 5, ROCKET_WHITE);
+      b.tri(
+        [bx + side * 2.6, ry, 9],
+        [bx + side * 2.6, ry, 19],
+        [bx + side * 5.8, ry, 9],
+        GANTRY_RED,
+        true
+      );
+    }
+    const corners = [
+      [-th, -th],
+      [th, -th],
+      [th, th],
+      [-th, th],
+    ];
+    for (const [sx, sy] of corners) {
+      b.prism(
+        [tx + sx, ty + sy, 3],
+        [tx + sx, ty + sy, top],
+        0.6,
+        0.6,
+        3,
+        GANTRY_RED
+      );
+    }
+    // (the lattice: a ring and a diagonal on each face every 20)
+    for (let z = 23; z <= top; z += 20) {
+      for (let k = 0; k < 4; k++) {
+        const [ax, ay] = corners[k];
+        const [cx, cy] = corners[(k + 1) % 4];
+        farStrip(
+          b,
+          [tx + ax, ty + ay, z],
+          [tx + cx, ty + cy, z],
+          0.7,
+          GANTRY_RED
+        );
+        farStrip(
+          b,
+          [tx + ax, ty + ay, z - 20],
+          [tx + cx, ty + cy, z],
+          0.6,
+          GANTRY_RED
+        );
+      }
+    }
+    for (const z of [70, 100]) {
+      const [x0, x1] = [tx + th, rx - 4.6];
+      b.box([(x0 + x1) / 2, ty, z], x1 - x0, 2.6, 1.4, 0, STEEL_DARK);
+    }
+    b.box([rx - 7, ty, 101.4], 3.4, 3.6, 3.6, 0, BASE_WHITE);
+    portBox(
+      b,
+      [
+        tx - th - 0.6,
+        tx + th + 0.6,
+        ty - th - 0.6,
+        ty + th + 0.6,
+        top,
+        top + 1.2,
+      ],
+      GANTRY_RED
+    );
+    portBox(
+      b,
+      [tx - 9, tx + 13, ty - 1, ty + 1, top + 1.2, top + 3],
+      GANTRY_RED
+    );
+    portBox(
+      b,
+      [tx - 9, tx - 5, ty - 1.6, ty + 1.6, top - 1.6, top + 1.2],
+      ROCKET_BLACK
+    );
+    b.prism([tx, ty, top + 3], [tx, ty, top + 20], 0.5, 0.15, 3, STEEL_DARK);
+    for (const [sx, sy] of [
+      [-27, -27],
+      [27, -27],
+      [27, 27],
+      [-27, 27],
+    ]) {
+      b.prism([sx, sy, 3], [sx, sy, 16], 0.4, 0.3, 3, STEEL_DARK);
+      farGlow(b, [sx, sy, 16.6], 1, LAMP_WARM);
+    }
+  });
+  part(1, 1, BLINK, () => {
+    farGlow(b, [tx, ty, top + 21], 1.2, LAMP_RED);
+    farGlow(b, [tx + 12.6, ty, top + 3.4], 0.9, LAMP_RED);
+    farGlow(b, [tx - 8.6, ty, top + 3.4], 0.9, LAMP_RED);
+  });
+  part(2, 1, 0, () => {
+    portBox(
+      b,
+      [-26, 26, -14, 14, FOOTING_Z, 0.6],
+      ORBIT_CONCRETE_DARK,
+      false,
+      ORBIT_CONCRETE
+    );
+    portBox(b, [-24, 24, -12, 10, 0.6, 13], BASE_WHITE, false, BASE_GREY);
+    portBox(b, [-24, 24, 10, 13.6, 0.6, 2.5], BASE_GREY);
+    const at = (u: number, t: number, out = 0): Vec => [
+      u,
+      13.4 - 3.4 * t + 0.948 * out,
+      2.5 + 10.1 * t + 0.319 * out,
+    ];
+    quad(b, at(-24, 0), at(24, 0), at(24, 1), at(-24, 1), GLASS_DARK);
+    // (the screens: two rows, each four bands of two, the door's gap between)
+    for (const [t0, t1] of [
+      [0.12, 0.42],
+      [0.56, 0.86],
+    ]) {
+      for (let k = 0; k < 10; k += 2) {
+        if (k === 4) {
+          continue;
+        }
+        const u = -21.5 + k * 4.8;
+        quad(
+          b,
+          at(u - 1.7, t0, 0.05),
+          at(u + 4.8 + 1.7, t0, 0.05),
+          at(u + 4.8 + 1.7, t1, 0.05),
+          at(u - 1.7, t1, 0.05),
+          ORBIT_SCREENS[(k + (t0 > 0.5 ? 1 : 0)) % ORBIT_SCREENS.length],
+          true
+        );
+      }
+    }
+    glowBox(b, [0, 10.4, 12.6], 48, 0.4, 0.9, ORBIT_ORANGE);
+    portBox(b, [-5, 5, 9, 14, 6.4, 7.2], BASE_GREY);
+    portBox(b, [-14, 10, -10, 4, 13, 21], BASE_WHITE, false, BASE_GREY);
+    glowBox(b, [-2, 4.05, 16], 22, 0.3, 2.4, BASE_LIGHT);
+    drum(b, 16, -4, 13, 16, 4.6, 4.6, 6, BASE_GREY);
+    b.blob([16, -4, 20.6], 5.4, 5.4, BASE_WHITE, 0);
+    b.prism([-18, -6, 13], [-18, -6, 40], 0.5, 0.25, 3, STEEL_DARK);
+  });
+  part(2, 1, BLINK, () => {
+    farGlow(b, [-18, -6, 40.8], 0.8, LAMP_RED);
+  });
+  part(4, 1, 0, () => {
+    portBox(b, [-16, 16, -9, 9, -1, 0.4], ORBIT_CONCRETE);
+    for (const x of [-8, 8]) {
+      for (const [sx, sy] of [
+        [-4.6, -4.6],
+        [4.6, 4.6],
+      ]) {
+        b.prism(
+          [x + sx, sy, 0.4],
+          [x + sx * 0.7, sy * 0.7, 10],
+          0.45,
+          0.4,
+          3,
+          STEEL_DARK
+        );
+      }
+      b.blob([x, 0, 12], 6.8, 6.8, ROCKET_WHITE, 0);
+      drum(b, x, 0, 11.4, 12.6, 6.85, 6.85, 6, ORBIT_ORANGE);
+    }
+    b.prism([-8, 0, 1.4], [8, 0, 1.4], 0.6, 0.6, 3, STEEL);
+    b.prism([0, 0, 1.4], [0, 8.6, 1.4], 0.6, 0.6, 3, STEEL);
+  });
+  part(8, 1, 0, () => {
+    portBox(
+      b,
+      [-11, 11, -8, 8, FOOTING_Z, 0.4],
+      ORBIT_CONCRETE_DARK,
+      false,
+      ORBIT_BERM
+    );
+    portBox(b, [-8, 8, -5, 5, 0.4, 6.5], ORBIT_CONCRETE);
+    portBox(b, [-8.8, 8.8, -5.8, 5.8, 6.5, 8.2], ORBIT_CONCRETE_DARK);
+    quad(
+      b,
+      [-6, 5.2, 3.6],
+      [6, 5.2, 3.6],
+      [6, 5.2, 4.9],
+      [-6, 5.2, 4.9],
+      LIT_WARM,
+      true
+    );
+    quad(
+      b,
+      [-8, -5.8, 6.5],
+      [8, -5.8, 6.5],
+      [11, -8, 0.4],
+      [-11, -8, 0.4],
+      ORBIT_BERM
+    );
+    for (const side of [-1, 1]) {
+      quad(
+        b,
+        [side * 8.8, -5.8, 6.5],
+        [side * 8.8, 4, 6.5],
+        [side * 11, 6, 0.4],
+        [side * 11, -8, 0.4],
+        ORBIT_BERM,
+        false,
+        true
+      );
+    }
+    b.prism([4.5, -2, 8.2], [4.5, -2, 14], 0.3, 0.25, 3, STEEL_DARK);
+    farGlow(b, [4.5, -2, 14.4], 0.45, LAMP_RED);
+  });
+  part(16, 1, 0, () => {
+    portBox(b, [-0.9, 0.9, -0.9, 0.9, -0.5, 0.8], ORBIT_CONCRETE);
+    b.prism([0, 0, 0.8], [0, 0, 14.4], 0.34, 0.25, 4, STEEL_DARK);
+    for (let k = 0; k < 5; k += 2) {
+      const z = 2 + k * 2.3;
+      drum(b, 0, 0, z, z + 1.1, 0.36, 0.36, 4, GANTRY_RED);
+    }
+  });
+  part(16, 1, BLINK, () => {
+    farGlow(b, [0, 0, 15.1], 0.8, LAMP_RED);
+  });
+  part(32, 1, 0, () => {
+    for (const x of [-8, 8]) {
+      b.prism([x, 0, -0.5], [x, 0, 5.4], 0.32, 0.22, 3, STEEL_DARK);
+    }
+    farStrip(b, [-8, 0, 5.1], [8, 0, 5.1], 0.4, STEEL);
+    farStrip(b, [-8, 0, 0.5], [8, 0, 0.5], 0.3, STEEL);
+    farStrip(b, [-8, 0, 0.5], [8, 0, 5.1], 0.2, STEEL_DARK);
+    farStrip(b, [8, 0, 0.5], [-8, 0, 5.1], 0.2, STEEL_DARK);
+    for (let k = 0; k < 4; k++) {
+      const x = -8 + k * 4;
+      farStrip(
+        b,
+        [x, 0.1, 4.6],
+        [x + 2, 0.1, 4.6],
+        0.4,
+        k % 2 ? ROCKET_WHITE : GANTRY_RED
+      );
+    }
+  });
+}
+
 /** The prop types drawn in a poorer model afar (FAR_MODELS) */
 export function hasFarModel(type: string): boolean {
   return !!FAR_MODELS[type];
+}
+
+/**
+ * The distance (px) beyond which a prop type is seen in its poorer model: the big
+ * landmarks' own (LANDMARK_FAR_FROM), FAR_MODEL_FROM for the others; 0 if it has none
+ */
+export function farModelFrom(type: string): number {
+  const poor = FAR_MODELS[type];
+  return poor ? (poor.from ?? FAR_MODEL_FROM) : 0;
 }
 
 /**
@@ -12409,16 +14611,16 @@ export function faunaReach(type: string): number {
 
 /**
  * The mesh slot a prop of `type` is drawn in (HubProps), `d2` its squared distance to
- * the kart: its poorer model's (`types + type`) beyond FAR_MODEL_FROM if it has one
- * (`hasFar`), its own (`type`) otherwise
+ * the kart: its poorer model's (`types + type`) beyond `farFrom` if it has one
+ * (farModelFrom: 0 when it has none), its own (`type`) otherwise
  */
 export function propSlot(
   type: number,
   types: number,
   d2: number,
-  hasFar: boolean
+  farFrom: number
 ): number {
-  return hasFar && d2 > FAR_MODEL_FROM * FAR_MODEL_FROM ? types + type : type;
+  return farFrom > 0 && d2 > farFrom * farFrom ? types + type : type;
 }
 
 /** The wildlife is drawn within this share of the props' range only */
@@ -12553,6 +14755,8 @@ export class PropMaterials {
           }
       }
     const mesh = new InstancedMesh(geometry, material, capacity);
+    // (leaning with its road: its hue's slope span, PropPlacer)
+    mesh.userData["hubSlope"] = SLOPED_PROPS[type] ?? 0;
     if (DETAIL_TINTS[type] || PROP_TINTS[type] || FAUNA[type]) {
       mesh.instanceColor = new InstancedBufferAttribute(
         new Float32Array(capacity * 3).fill(1),
@@ -12652,7 +14856,8 @@ export function landmarkGround(
   landmark: Landmark,
   loaded: boolean
 ): number {
-  return loaded ? island.heightAt(landmark.x, landmark.y) : landmark.z;
+  // (a tunnel's portal or tube: on its floor, not the mountain over it)
+  return loaded ? propGround(island, landmark) : landmark.z;
 }
 
 /** The props' instance attributes on their models (besides the matrix and color) */
@@ -12676,8 +14881,14 @@ export class PropPlacer {
   private readonly quaternion = new Quaternion();
   private readonly scale = new Vector3();
   private readonly up = new Vector3(0, 0, 1);
+  private readonly shear = new Matrix4();
 
-  /** Instance `index` of `mesh`: the prop standing on the ground at height `z` */
+  /**
+   * Instance `index` of `mesh`: the prop standing on the ground at height `z`; a
+   * sloped one (SLOPED_PROPS) lifted onto its road's smoothed profile and sheared
+   * along its model's y by its grade (its height raised by y × grade), its segments
+   * following the road with no step between them
+   */
   set(
     mesh: InstancedMesh,
     index: number,
@@ -12686,10 +14897,20 @@ export class PropPlacer {
     biome: number,
     tints: PropTints | undefined
   ) {
-    this.position.set(prop.x, -prop.y, z - 0.5);
+    const [grade, lift] = propSlope(
+      prop.hue ?? 0,
+      Number(mesh.userData["hubSlope"] ?? 0)
+    );
+    this.position.set(prop.x, -prop.y, z - 0.5 + lift);
     this.quaternion.setFromAxisAngle(this.up, prop.rotation);
     this.scale.setScalar(prop.scale);
     this.matrix.compose(this.position, this.quaternion, this.scale);
+    if (grade !== 0) {
+      // (column-major: z += grade × y)
+      this.shear.identity();
+      this.shear.elements[6] = grade;
+      this.matrix.multiply(this.shear);
+    }
     mesh.setMatrixAt(index, this.matrix);
     (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[index] =
       biome;
@@ -12746,6 +14967,8 @@ export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
+  /** Per type: the distance its poorer model is drawn beyond (0: none, farModelFrom) */
+  private readonly farFrom: number[];
   /** Per type: its instances' colors (the small things on the ground) */
   private readonly tints: (PropTints | undefined)[];
   /**
@@ -12789,6 +15012,9 @@ export class HubProps {
       const r = propTypeRange(type, range, height, low);
       return r * r;
     });
+    this.farFrom = types.map((type, k) =>
+      this.meshes[types.length + k] ? farModelFrom(type) : 0
+    );
     this.tints = island.info.propTypes.map((type) => propTints(type));
     this.fauna = island.info.propTypes.map(
       (type) => !!FAUNA[type] || type === "tunnelsection"
@@ -12848,12 +15074,7 @@ export class HubProps {
             continue;
           }
           // (afar: in its poorer model, if it has one)
-          const slot = propSlot(
-            prop.type,
-            types,
-            d2,
-            !!this.meshes[types + prop.type]
-          );
+          const slot = propSlot(prop.type, types, d2, this.farFrom[prop.type]);
           const mesh = this.meshes[slot]!;
           const index = counts[slot];
           if (index >= MAX_PER_TYPE) {
@@ -12880,20 +15101,27 @@ export class HubProps {
     // The landmarks beyond the range (or in a region not loaded yet) up to the reach
     const reach2 = this.landmarkReach * this.landmarkReach;
     for (const landmark of this.landmarks) {
-      const mesh = this.meshes[landmark.type];
       const dx = landmark.x - x;
       const dy = landmark.y - y;
       const d2 = dx * dx + dy * dy;
       const loaded = landmarkLoaded(island, landmark);
+      // (afar: in its poorer model, if it has one)
+      const slot = propSlot(
+        landmark.type,
+        types,
+        d2,
+        this.farFrom[landmark.type]
+      );
+      const mesh = this.meshes[slot];
       if (
         !mesh ||
         d2 > reach2 ||
         (loaded && d2 <= this.ranges2[landmark.type]) ||
-        counts[landmark.type] >= MAX_PER_TYPE
+        counts[slot] >= MAX_PER_TYPE
       ) {
         continue;
       }
-      const index = counts[landmark.type]++;
+      const index = counts[slot]++;
       if (index >= mesh.instanceMatrix.count) {
         continue;
       }
@@ -13227,10 +15455,14 @@ const CLIFF_OUTSIDE: readonly [number, number][] = [
  *   slope;
  * - 8 (with 1): a lantern on its back wall, glowing (brighter at night);
  * - 2: a pillar of the arcade on the downhill edge, its plinth carried far down the
- *   cliff, a low wall along the bay, a half arch to each side up under the lip;
+ *   cliff, a low wall along the bay, a half arch to each side (a quarter ellipse of
+ *   voussoirs, CLIFF_ARCH) up to its crown at mid-bay, under the lip;
  * - 4, 16: a head, its opening toward +y (4) or -y (16): the rock's face round the
- *   opening, a masonry arch ring, a big pier, a glowing lantern.
- * The kart drives under it; its back wall and arcade stop it (SOLID_VARIANTS)
+ *   opening, a masonry arch ring, a big pier and its half arch into the first bay, a
+ *   glowing lantern.
+ * The kart drives under it; its back wall and arcade stop it (SOLID_VARIANTS). Every
+ * piece leans with the road and sits on its smoothed profile (island.ts
+ * SLOPED_PROPS, the grade and lift in its hue over its variant's bits)
  */
 function cliffGalleryParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => cliffVault(b));
@@ -13289,54 +15521,107 @@ function cliffLantern(b: LowPolyBuilder, y: number) {
   glowBox(b, [x, y, 10.6], 1.5, 1.5, 2, CLIFF_GLASS);
 }
 
-/** A pillar of the arcade and its two half arches (see cliffGalleryParts) */
-function cliffPillar(b: LowPolyBuilder) {
-  const { front, lip, half } = CLIFF;
+/**
+ * The arcade's arches (model units): springing at `spring` from the capitals (their
+ * face `capital` from a pillar's axis), rising `rise` to their crown at mid-bay (an
+ * elliptic arc in `steps` voussoirs a half), their ring `ring` thick, a little proud
+ * of the spandrel (`proud`) that fills up to the vault's lip
+ */
+const CLIFF_ARCH = {
+  spring: 13.2,
+  rise: 7.4,
+  ring: 1.5,
+  proud: 0.25,
+  capital: 2.3,
+  steps: 4,
+} as const;
+
+/**
+ * A half arch of the arcade, from its springing at y0 (a capital's or a pier's face)
+ * to its crown at y1 (mid-bay): its soffit, its ring of voussoirs (light and dark by
+ * turns) on both faces, the spandrel over it up to the lip
+ */
+function cliffHalfArch(b: LowPolyBuilder, y0: number, y1: number) {
+  const { front, lip } = CLIFF;
+  const { spring, rise, ring, proud, steps } = CLIFF_ARCH;
   const [inner, outer] = [front - 1.6, front + 1.6];
-  // (the low wall along the bay, its coping)
-  b.box([front, 0, -14], 2.4, half * 2, 18.6, 0, BRIDGE_STONE_DARK);
-  b.box([front, 0, 4.6], 3, half * 2, 0.8, 0, BRIDGE_STONE_LIGHT);
-  // (the pillar on its plinth, its capital)
-  b.box([front, 0, -30], 4.8, 4.8, 31, 0, BRIDGE_STONE_DARK);
-  b.box([front, 0, 1], 3.6, 3.6, 15.4, 0, BRIDGE_STONE);
-  b.box([front, 0, 16.4], 4.6, 4.6, 1.4, 0, BRIDGE_STONE_LIGHT);
-  // (the half arches, from the capital up to the middle of the bay under the lip)
-  const steps = 4;
-  for (const side of [-1, 1]) {
-    const point = (k: number): [number, number] => {
-      const t = k / steps;
-      return [
-        side * (2.3 + (half - 2.3) * t),
-        17.8 + 4 * Math.sin((t * Math.PI) / 2),
-      ];
-    };
-    for (let k = 0; k < steps; k++) {
-      const [y0, z0] = point(k);
-      const [y1, z1] = point(k + 1);
-      const color = k % 2 ? BRIDGE_STONE : BRIDGE_STONE_LIGHT;
+  const span = y1 - y0;
+  const out = Math.sign(span) * ring;
+  // (its intrados and extrados at the k-th joint: the ellipse round (y1, spring))
+  const joint = (k: number, grow: number): [number, number] => {
+    const t = (k / steps) * (Math.PI / 2);
+    return [
+      y1 - (span + grow * out) * Math.cos(t),
+      spring + (rise + grow * ring) * Math.sin(t),
+    ];
+  };
+  for (let k = 0; k < steps; k++) {
+    const [ya, za] = joint(k, 0);
+    const [yb, zb] = joint(k + 1, 0);
+    const [ea, fa] = joint(k, 1);
+    const [eb, fb] = joint(k + 1, 1);
+    // (the soffit, under the arch)
+    quad(
+      b,
+      [inner, ya, za],
+      [outer, ya, za],
+      [outer, yb, zb],
+      [inner, yb, zb],
+      BRIDGE_STONE_DARK,
+      false,
+      true
+    );
+    const voussoir = k % 2 ? BRIDGE_STONE : BRIDGE_STONE_LIGHT;
+    for (const [x, ox] of [
+      [inner, inner - proud],
+      [outer, outer + proud],
+    ]) {
       quad(
         b,
-        [inner, y0, z0],
-        [outer, y0, z0],
-        [outer, y1, z1],
-        [inner, y1, z1],
-        color,
+        [ox, ya, za],
+        [ox, yb, zb],
+        [ox, eb, fb],
+        [ox, ea, fa],
+        voussoir,
         false,
         true
       );
-      for (const x of [inner, outer]) {
-        quad(
-          b,
-          [x, y0, z0],
-          [x, y1, z1],
-          [x, y1, lip],
-          [x, y0, lip],
-          BRIDGE_STONE,
-          false,
-          true
-        );
-      }
+      // (the spandrel from the ring's back up to the lip)
+      quad(
+        b,
+        [x, ea, fa],
+        [x, eb, fb],
+        [x, eb, lip],
+        [x, ea, lip],
+        BRIDGE_STONE,
+        false,
+        true
+      );
     }
+  }
+}
+
+/** A pillar of the arcade and its two half arches (see cliffGalleryParts) */
+function cliffPillar(b: LowPolyBuilder) {
+  const { front, half } = CLIFF;
+  const { spring, capital } = CLIFF_ARCH;
+  // (the low wall along the bay, its coping)
+  b.box([front, 0, -14], 2.4, half * 2, 18.6, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 4.6], 3, half * 2, 0.8, 0, BRIDGE_STONE_LIGHT);
+  // (the pillar on its plinth, its capital under the arches' springing)
+  b.box([front, 0, -30], 4.8, 4.8, 31, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 1], 3.6, 3.6, spring - 2.4, 0, BRIDGE_STONE);
+  b.box(
+    [front, 0, spring - 1.4],
+    capital * 2,
+    capital * 2,
+    1.4,
+    0,
+    BRIDGE_STONE_LIGHT
+  );
+  // (the half arches, from the capital up to the crown at the middle of the bay)
+  for (const side of [-1, 1]) {
+    cliffHalfArch(b, side * capital, side * half);
   }
 }
 
@@ -13373,8 +15658,151 @@ function cliffHead(b: LowPolyBuilder, dir: number) {
   b.box([front, -1.5 * dir, 1], 5, 5, lip - 1, 0, BRIDGE_STONE);
   b.box([front, -1.5 * dir, lip - 1.8], 6, 6, 1.8, 0, BRIDGE_STONE_LIGHT);
   b.box([6, 1.2 * dir, lip + 1.5], 7, 1.2, 4, 0, BRIDGE_STONE_LIGHT);
+  // (the half arch from the pier's face to the crown of the first bay, inside)
+  cliffHalfArch(b, -4 * dir, -CLIFF.half * dir);
   // (the rough rock round its top)
   b.blob([-14, 2 * dir, 42], 10, 5, CLIFF_ROCK, 0.3);
   b.blob([-38, 0, 30], 8, 9, CLIFF_ROCK_DARK, 0.3);
   cliffLantern(b, -5 * dir);
+}
+
+const GALA_MARBLE = "#f4f1ea";
+const GALA_MARBLE_SHADE = "#d9d2c4";
+const GALA_STONE = "#e6dcc6";
+const GALA_STONE_DARK = "#bdb29c";
+const GALA_YEW = "#3a6a33";
+const GALA_YEW_LIGHT = "#4c8240";
+const GALA_IRON = "#2c2e36";
+const GALA_PLANTER = "#2f5e44";
+const GALA_ORANGE = "#f39a2a";
+const GALA_FLOWERS = ["#d8344a", "#f0a0b8", "#fff2f0"];
+
+/**
+ * The gala's French garden round its palace (gala_gardens.py), one piece per variant
+ * (the prop's 6th number, a bit each), each within its solid (island.ts
+ * SOLID_VARIANTS):
+ *
+ * - 1: a marble statue on its pedestal (half 2), its front +y: a draped figure, an arm
+ *   raised holding a gilded laurel wreath;
+ * - 2: a clipped yew cone (radius 2.6 at its foot, ~15 high), a ball on its tip;
+ * - 4: an orange tree in its Versailles planter (half 2), its crown clipped round;
+ * - 8: a cast-iron lantern post (radius 0.7 at its foot, ~14 high), its lantern
+ *   glowing (as the circuit's gold lanterns);
+ * - 16: a round pool (radius 8.5), its stone rim, a jet in its middle;
+ * - 32: a stone urn on its pedestal (half 1.5), flowers in it
+ */
+function galaPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    // (the pedestal: its base, die and cornice)
+    b.box([0, 0, -0.5], 4, 4, 1.3, 0, GALA_STONE_DARK);
+    b.box([0, 0, 0.8], 3.2, 3.2, 3.6, 0, GALA_STONE);
+    b.box([0, 0, 4.4], 3.8, 3.8, 0.6, 0, GALA_STONE_DARK);
+    // (the figure: its drapery falling to the plinth, its body, its head)
+    b.box([0, 0, 5], 2.4, 2.4, 0.5, 0, GALA_MARBLE_SHADE);
+    b.prism([0, 0, 5.5], [0, 0.2, 9.4], 1.15, 0.8, 7, GALA_MARBLE);
+    b.prism([0, 0.2, 9.4], [0, 0.2, 11.4], 0.85, 0.7, 7, GALA_MARBLE);
+    b.blob([0, 0.3, 12.2], 0.6, 0.7, GALA_MARBLE, 0.08);
+    // (its arms: one down along its side, one raised, the wreath in its hand)
+    b.prism(
+      [-0.8, 0.2, 11.1],
+      [-1, 0.5, 8.6],
+      0.26,
+      0.22,
+      4,
+      GALA_MARBLE_SHADE
+    );
+    b.prism(
+      [0.8, 0.2, 11.1],
+      [1.3, 0.7, 13.6],
+      0.26,
+      0.22,
+      4,
+      GALA_MARBLE_SHADE
+    );
+    b.prism([1.3, 0.7, 14], [1.3, 0.7, 14.4], 0.6, 0.6, 6, PALACE_GOLD);
+  });
+  part(2, 1, 0, () => {
+    b.prism([0, 0, -0.5], [0, 0, 1.2], 0.6, 0.5, 5, BARK);
+    b.prism([0, 0, 1], [0, 0, 13], 2.6, 0.3, 8, GALA_YEW, GALA_YEW);
+    b.prism([0, 0, 4], [0, 0, 12], 2.0, 0.4, 8, GALA_YEW_LIGHT);
+    b.blob([0, 0, 13.8], 0.9, 0.9, GALA_YEW, 0.1);
+  });
+  part(4, 1, 0, () => {
+    // (the planter: its white posts and frame, its green panels, its ball finials)
+    b.box([0, 0, -0.5], 3.4, 3.4, 4, 0, GALA_PLANTER);
+    for (const [x, y] of [
+      [-1.75, -1.75],
+      [1.75, -1.75],
+      [1.75, 1.75],
+      [-1.75, 1.75],
+    ]) {
+      b.box([x, y, -0.5], 0.5, 0.5, 4.2, 0, GALA_MARBLE);
+      b.blob([x, y, 4], 0.35, 0.35, GALA_MARBLE, 0.05);
+    }
+    b.box([0, 0, 3.3], 3.9, 3.9, 0.3, 0, GALA_MARBLE);
+    // (its trunk and its clipped round crown, a few oranges on it)
+    b.prism([0, 0, 3.5], [0, 0, 8], 0.35, 0.3, 5, BARK);
+    b.blob([0, 0, 9.6], 2.9, 2.6, LEAF, 0.08);
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      b.blob(
+        [Math.cos(a) * 2.6, Math.sin(a) * 2.6, 8.8 + (k % 3) * 0.9],
+        0.4,
+        0.4,
+        GALA_ORANGE,
+        0.05
+      );
+    }
+  });
+  part(8, 1, 0, () => {
+    // (its stone foot, its fluted iron post, a collar)
+    drum(b, 0, 0, -0.5, 1, 0.7, 0.6, 6, GALA_STONE_DARK, GALA_STONE);
+    b.prism([0, 0, 1], [0, 0, 10.4], 0.28, 0.22, 6, GALA_IRON);
+    drum(b, 0, 0, 3.2, 3.6, 0.38, 0.38, 6, PALACE_GOLD);
+    // (the lantern: its floor, its glowing glass, its roof and gilded finial)
+    drum(b, 0, 0, 10.4, 10.8, 0.75, 0.75, 6, GALA_IRON);
+    drum(b, 0, 0, 10.8, 12.6, 0.6, 0.75, 6, LAMP_WARM, LAMP_WARM, true);
+    drum(b, 0, 0, 12.6, 13.4, 0.85, 0.15, 6, GALA_IRON);
+    b.blob([0, 0, 13.6], 0.25, 0.3, PALACE_GOLD, 0.05);
+  });
+  part(16, 1, 0, () => {
+    // (the rim, the water, the jet and its spray falling back)
+    drum(b, 0, 0, -1, 1.3, 8.5, 8.5, 12, GALA_STONE_DARK, GALA_STONE);
+    drum(b, 0, 0, 1.3, 1.35, 7.6, 7.6, 12, TOUR_WATER);
+    drum(b, 0, 0, 1.35, 2.2, 1.4, 1.1, 8, GALA_STONE);
+    b.prism([0, 0, 2.2], [0, 0, 9], 0.35, 0.12, 5, TOUR_SPRAY);
+    b.blob([0, 0, 9], 0.8, 0.6, TOUR_SPRAY, 0.2);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      b.prism([0, 0, 8.6], [c * 2.2, s * 2.2, 5.4], 0.12, 0.12, 3, TOUR_SPRAY);
+      b.prism(
+        [c * 2.2, s * 2.2, 5.4],
+        [c * 3, s * 3, 1.4],
+        0.12,
+        0.1,
+        3,
+        TOUR_SPRAY
+      );
+    }
+  });
+  part(32, 1, 0, () => {
+    b.box([0, 0, -0.5], 2.6, 2.6, 0.8, 0, GALA_STONE_DARK);
+    b.box([0, 0, 0.3], 2, 2, 3.4, 0, GALA_STONE);
+    b.box([0, 0, 3.7], 2.4, 2.4, 0.4, 0, GALA_STONE_DARK);
+    drum(b, 0, 0, 4.1, 4.6, 0.5, 0.4, 8, GALA_MARBLE_SHADE);
+    drum(b, 0, 0, 4.6, 5.8, 0.6, 1.3, 8, GALA_MARBLE);
+    drum(b, 0, 0, 5.8, 6.3, 1.3, 1.45, 8, GALA_MARBLE_SHADE);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      b.blob(
+        [Math.cos(a) * 0.7, Math.sin(a) * 0.7, 6.7],
+        0.6,
+        0.5,
+        GALA_FLOWERS[k % GALA_FLOWERS.length],
+        0.2
+      );
+    }
+    b.blob([0, 0, 7], 0.8, 0.6, LEAF, 0.2);
+  });
 }

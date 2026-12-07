@@ -327,6 +327,8 @@ export function litByHub<T extends MeshBasicMaterial>(
         // facets' light: their normal bent up, the checkerboard of the facets gone
         // under the crops' rows)
         float hubSoft = 0.0;
+        // (0..1: how much a swept decal, a circuit in the snow, keeps the cover off)
+        float hubSwept = 0.0;
         // HUB_ALBEDO
         vec3 hubNormal = normalize(cross(dFdx(vHubWorld), dFdy(vHubWorld)));
         hubNormal = normalize(mix(hubNormal, vec3(0.0, 0.0, 1.0), hubSoft * ${SOFT_UP.toFixed(2)}));
@@ -342,7 +344,7 @@ export function litByHub<T extends MeshBasicMaterial>(
         diffuseColor.rgb = mix(
           diffuseColor.rgb,
           hubCover.rgb * hubDetail,
-          hubCovered * hubUp * hubDry
+          hubCovered * hubUp * hubDry * (1.0 - hubSwept)
         );
         vec3 hubLight = uAmbient
           + uSunColor * max(dot(hubNormal, uSunDir), 0.0)

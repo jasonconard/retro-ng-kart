@@ -221,7 +221,8 @@ export class HubService {
   private lean = 0;
   private cameraGround = 0;
   private cameraPitch = 0;
-  private safe = { x: 0, y: 0, rotation: 0 };
+  /** Where the kart is put back after a fall (in a tunnel: on its floor) */
+  private safe: HubReturn = { x: 0, y: 0, rotation: 0 };
   private fps = 0;
   private hudAt = 0;
   private running = false;
@@ -251,7 +252,7 @@ export class HubService {
       this.applyProfile();
       this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
       // (before the ground's materials: their shader paints the circuits' ground)
-      setHubDecals(ISLAND, island.info.decals);
+      setHubDecals(ISLAND, island.info.decals, island.info.decalPages);
       setHubGlow(ISLAND, island.info.glow);
       // (the sites' names on the signposts' arrows)
       setSignpostSites(island.info.sites);
@@ -267,6 +268,8 @@ export class HubService {
         return;
       }
       this.terrain = new TunnelTerrain(island);
+      // (back from a race in a tunnel: on its floor, not on the mountain over it)
+      this.terrain.place(spawn.x, spawn.y, at?.tunnel);
       this.racerService.terrain = this.terrain;
       this.player = this.createPlayer(
         driver,
@@ -274,7 +277,12 @@ export class HubService {
         spawn.y,
         spawn.direction
       );
-      this.safe = { x: spawn.x, y: spawn.y, rotation: spawn.direction };
+      this.safe = {
+        x: spawn.x,
+        y: spawn.y,
+        rotation: spawn.direction,
+        tunnel: this.terrain.tunnel,
+      };
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
       this.onPad = this.padAt(spawn.x, spawn.y);
       this.padEntered.set(null);
@@ -410,11 +418,16 @@ export class HubService {
     );
   }
 
-  /** Where the kart is (to come back there after a race) */
+  /** Where the kart is (to come back there after a race: in a tunnel, on its floor) */
   position(): HubReturn | null {
     const player = this.player;
     return player
-      ? { x: player.x, y: player.y, rotation: player.rotation }
+      ? {
+          x: player.x,
+          y: player.y,
+          rotation: player.rotation,
+          tunnel: this.terrain?.tunnel,
+        }
       : null;
   }
 
@@ -705,6 +718,8 @@ export class HubService {
         player.heading = this.safe.rotation;
         player.accelerationLevel = 0;
         player.speed = 0;
+        // (in a tunnel: on its floor again)
+        this.terrain?.place(this.safe.x, this.safe.y, this.safe.tunnel);
         this.racerService.resetHeight(player);
         player.respawned = true;
       }
@@ -748,6 +763,7 @@ export class HubService {
         x: player.prevX,
         y: player.prevY,
         rotation: player.rotation,
+        tunnel: terrain.tunnel,
       };
     }
   }

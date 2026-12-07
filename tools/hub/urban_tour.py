@@ -6,7 +6,9 @@ where the road to the robot factory leaves the city's grid, in the city's empty 
 (its parks) west and south of the site, across the road from the countryside.
 
 The pieces, in the lots round the site's own lot (the site's lot itself left as it is,
-its arch and light clear), each lot paved as a square (`tourplace` 16: its slabs flat
+its light clear; its arch on the road beside it, `arch`: the road's meanders drew it
+~75 px away from the site, island1_map.py SITES_ON_ROAD, kept clear too, the boards by
+it, the pieces' fronts toward it), each lot paved as a square (`tourplace` 16: its slabs flat
 on the ground, the kart drives on them, no grass: island.ts FLOOR_PROPS), its
 pieces on it:
 
@@ -73,9 +75,12 @@ CAFE_TABLES = [(-30, -30), (30, -30), (-30, 30), (30, 30), (-34, 0), (34, 0)]
 LIGHTS = {"cafe": [((0, -43), "x"), ((0, 43), "x")],
           "band": [((-43, 0), "y"), ((43, 0), "y")]}
 BOARDS = {"clock": [(28, 28)], "bus": [(-26, 26), (26, -26)]}
-#: The information boards by the site (px off it), outside its clearing: per board, its
-#: spots tried in turn (the first free one taken)
-SITE_BOARDS = [[(-40, 80)], [(40, 80), (30, 75), (20, 85), (10, 95), (36, 64), (-66, 62)]]
+#: The information boards by the site's arch (px off it), outside its clearing, either
+#: side of the road (south-south-east through the arch, across the city's blocks), in
+#: the lots beside it: per board, its spots tried in turn (the first free one taken)
+SITE_BOARDS = [[(-46, 104), (-37, 122), (-60, 89), (-32, 142), (-69, 116), (-112, -19),
+                (-131, -32)],
+               [(95, -50), (90, -70), (105, -30), (80, -90), (112, 19), (46, -104)]]
 #: Scales %: benches, café tables, strings of lights, boards
 BENCH_SCALE = 110
 TABLE_SCALE = (100, 115)
@@ -111,17 +116,19 @@ def _decal_alpha(decals, x, y):
 
 
 def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
-                     footprints, scale_k, seed):
+                     footprints, scale_k, seed, arch=None):
     """Visite Urbaine's sightseeing quarter round its site (map px): its squares, the
     clock tower, the fountain, the bandstand, the tour bus, the café tables, the
     strings of lights, the benches, the information boards (see above). `lot`: the
     city's lots' spacing (px, their centres at half a lot); `trails`: px polylines;
     `footprint(x, y, rot, hx, hy, margin)`: the cells under a footprint; `footprints`:
     the buildings' half extents (model units); `scale_k`: the props drawn this much
-    bigger. Returns the props (the plants under its squares removed, its own added)"""
+    bigger; `arch`: the site's arch (map px; default the site). Returns the props (the
+    plants under its squares removed, its own added)"""
     rng = np.random.default_rng(seed)
     rows, cols = fin["h"].shape
     site = np.asarray(site, float)
+    arch = site if arch is None else np.asarray(arch, float)
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"] | \
         fin["sea"]
     road_px = fin["road_dist"] * cell
@@ -164,7 +171,7 @@ def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
 
     def ground_free(c, rot, hx, hy, keep):
         """No street, road, water, trail nor standing prop under the rectangle (px half
-        extents, turned by rot), `keep` px off the site at least"""
+        extents, turned by rot), `keep` px off the site and its arch at least"""
         r = math.radians(rot)
         u = np.arange(-hx, hx + 0.1, PAVING_STEP)
         v = np.arange(-hy, hy + 0.1, PAVING_STEP)
@@ -178,7 +185,8 @@ def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
         I = np.clip(np.round(xs / cell).astype(int), 0, cols - 1)
         if hard[J, I].any() or (road_px[J, I] < ROAD_KEEP).any():
             return False
-        if np.min(np.hypot(xs - site[0], ys - site[1])) < keep:
+        if min(np.min(np.hypot(xs - site[0], ys - site[1])),
+               np.min(np.hypot(xs - arch[0], ys - arch[1]))) < keep:
             return False
         if np.max(np.hypot(xs - site[0], ys - site[1])) > REACH:
             return False
@@ -231,7 +239,7 @@ def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
         paved.append(c)
         add("tourplace", PAVING, c, 0, PAVING_SCALE)
         # (the middle piece's front toward the site, square to the streets)
-        to_site = site - c
+        to_site = arch - c
         rot = facing(*to_site)
         rot = round(rot / 90) * 90 % 360
         pieces = []
@@ -252,7 +260,7 @@ def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
                   LIGHTS_HALF, LIGHTS_SCALE, pieces)
         for dx, dy in BOARDS.get(kind, []):
             p = c + (dx, dy)
-            piece("tourprop", BOARD, p, facing(*(site - p)), BOARD_HALF, BOARD_SCALE,
+            piece("tourprop", BOARD, p, facing(*(arch - p)), BOARD_HALF, BOARD_SCALE,
                   pieces)
 
     # The information boards by the site, on free ground off the streets and the other
@@ -260,7 +268,7 @@ def dress_urban_tour(fin, props, prop_types, cell, site, lot, trails, footprint,
     boards = []
     for spots in SITE_BOARDS:
         for dx, dy in spots:
-            p = site + (dx, dy)
+            p = arch + (dx, dy)
             rot = facing(-dx, -dy)
             hx, hy = (q * scale_k * BOARD_SCALE / 100 for q in BOARD_HALF)
             if all(math.hypot(*(p - b)) > 30 for b in boards) and \

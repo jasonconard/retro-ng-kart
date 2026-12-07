@@ -1,7 +1,23 @@
-import { MeshBasicMaterial } from "three";
+import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
-import { PropMaterials, propModel, SIGNPOST_SITE } from "./hub-props";
-import { FLOOR_PROPS, SOLID_PROPS, SOLID_VARIANTS } from "./island";
+import {
+  PropMaterials,
+  propModel,
+  PropPlacer,
+  SIGNPOST_KM,
+  SIGNPOST_SITE,
+} from "./hub-props";
+import {
+  FLOOR_PROPS,
+  LIFT_ZERO,
+  propSlope,
+  propVariant,
+  SLOPE_CODES,
+  SLOPE_ZERO,
+  SLOPED_PROPS,
+  SOLID_PROPS,
+  SOLID_VARIANTS,
+} from "./island";
 
 describe("hub props: the windmill's sails", () => {
   const geometry = propModel("windmill");
@@ -1558,31 +1574,52 @@ describe("hub props: the crossroads' signposts", () => {
 
   it("draws its post within its solid, its arrows stopping nothing", () => {
     expect(SOLID_PROPS["signpost"]).toBeUndefined();
-    expect(SOLID_VARIANTS["signpost"]).toEqual({ 1: 1.2 });
-    let top = 0;
-    for (let i = 0; i < (part?.count ?? 0); i++) {
-      const z = position?.getZ(i) ?? 0;
-      if (part?.getX(i) !== 1 || z < 1.2) {
-        continue;
+    expect(SOLID_VARIANTS["signpost"]).toEqual({ 1: 1.2, 32: 0.8 });
+    // (the wooden post, the city's metal one)
+    for (const [bit, solid] of [
+      [1, 1.2],
+      [32, 0.8],
+    ]) {
+      let top = 0;
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        const z = position?.getZ(i) ?? 0;
+        if (part?.getX(i) !== bit || z < 1.2) {
+          continue;
+        }
+        // (its shaft and cap, its clamps; the stones or the concrete at its foot
+        // let the kart brush by)
+        const x = position?.getX(i) ?? 0;
+        const y = position?.getY(i) ?? 0;
+        expect(Math.hypot(x, y), `${bit}`).toBeLessThanOrEqual(solid + 0.2);
+        top = Math.max(top, z);
       }
-      // (its shaft and cap; the stones at its foot let the kart brush by)
-      const x = position?.getX(i) ?? 0;
-      const y = position?.getY(i) ?? 0;
-      expect(Math.hypot(x, y)).toBeLessThanOrEqual(1.25);
-      top = Math.max(top, z);
+      expect(top, `${bit}`).toBeGreaterThan(25);
     }
-    expect(top).toBeGreaterThan(26);
   });
 
-  it("points its 4 arrows along +y, one above the other, over a kart", () => {
+  it("puts a glowing lantern on its post's top, none on its arrows", () => {
+    const color = geometry?.getAttribute("color");
+    let lantern = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if ((color?.getX(i) ?? 0) <= 1.5) {
+        continue;
+      }
+      expect(part?.getX(i)).toBe(1);
+      expect(position?.getZ(i)).toBeGreaterThan(26);
+      lantern++;
+    }
+    expect(lantern).toBeGreaterThan(0);
+  });
+
+  it("points its 4 arrows (4 plates in the city) along +y, one above the other, over a kart", () => {
     const arrows = new Map<
       number,
       { low: number; high: number; tip: number }
     >();
     for (let i = 0; i < (part?.count ?? 0); i++) {
       const bit = part?.getX(i) ?? 0;
-      expect([1, 2, 4, 8, 16]).toContain(bit);
-      if (bit === 1) {
+      expect([1, 2, 4, 8, 16, 32, 64, 128, 256, 512]).toContain(bit);
+      if (bit === 1 || bit === 32) {
         continue;
       }
       const arrow = arrows.get(bit) ?? { low: 99, high: 0, tip: 0 };
@@ -1594,22 +1631,31 @@ describe("hub props: the crossroads' signposts", () => {
       expect(Math.abs(position?.getX(i) ?? 0)).toBeLessThan(0.35);
       arrows.set(bit, arrow);
     }
-    expect([...arrows.keys()].sort((a, b) => a - b)).toEqual([2, 4, 8, 16]);
-    let below = Infinity;
-    for (const bit of [2, 4, 8, 16]) {
-      const arrow = arrows.get(bit);
-      expect(arrow?.tip, `${bit}`).toBeGreaterThan(17);
-      // (each under the one before, apart)
-      expect(arrow?.high, `${bit}`).toBeLessThan(below);
-      below = arrow?.low ?? 0;
+    expect([...arrows.keys()].sort((a, b) => a - b)).toEqual([
+      2, 4, 8, 16, 64, 128, 256, 512,
+    ]);
+    for (const bits of [
+      [2, 4, 8, 16],
+      [64, 128, 256, 512],
+    ]) {
+      let below = Infinity;
+      for (const bit of bits) {
+        const arrow = arrows.get(bit);
+        expect(arrow?.tip, `${bit}`).toBeGreaterThan(17);
+        // (each under the one before, apart)
+        expect(arrow?.high, `${bit}`).toBeLessThan(below);
+        below = arrow?.low ?? 0;
+      }
+      // (the lowest well above the ground: drawn 1.5 times bigger)
+      expect(below).toBeGreaterThan(7);
     }
-    // (the lowest well above the ground: drawn 1.5 times bigger)
-    expect(below).toBeGreaterThan(7);
   });
 
   it("marks its arrows' faces for the site's name, readable from both sides", () => {
     expect(label).toBeTruthy();
-    expect(SIGNPOST_SITE).toBe(32);
+    // (over the variants' bits, the site's index, then the distance in km)
+    expect(SIGNPOST_SITE).toBe(1024);
+    expect(SIGNPOST_KM).toBe(SIGNPOST_SITE * 64);
     let named = 0;
     for (let i = 0; i < (label?.count ?? 0); i++) {
       const u = label?.getX(i) ?? -1;
@@ -1620,7 +1666,7 @@ describe("hub props: the crossroads' signposts", () => {
       }
       named++;
       // (on an arrow's faces only, within the atlas' row)
-      expect(part?.getX(i)).toBeGreaterThan(1);
+      expect([1, 32]).not.toContain(part?.getX(i));
       expect(Math.abs(Math.abs(position?.getX(i) ?? 0) - 0.3)).toBeLessThan(
         1e-4
       );
@@ -1637,8 +1683,8 @@ describe("hub props: the crossroads' signposts", () => {
         expect(u).toBeCloseTo((position?.getX(i) ?? 0) > 0 ? 0 : text, 5);
       }
     }
-    // (4 arrows, 2 faces each: a quad and a tip)
-    expect(named).toBe(4 * 2 * 9);
+    // (4 arrows and 4 plates, 2 faces each: a quad and a tip)
+    expect(named).toBe(8 * 2 * 9);
   });
 
   it("draws them in their own material (the names' atlas)", () => {
@@ -1733,6 +1779,118 @@ describe("hub props: the half tunnels cut in the cliffs", () => {
       for (const [, y] of pier) {
         expect(y * dir).toBeLessThanOrEqual(1.5);
       }
+    }
+  });
+
+  it("turns real arches between its pillars, up to their crown at mid-bay", () => {
+    // (the soffit's joints: rising from the springing to the crown, ever flatter)
+    const soffit = vertices(2)
+      .filter(([x, y, z]) => x > 20 && x < 24.5 && y > 2 && z > 13 && z < 21)
+      .map(([, y, z]) => [Math.round(y * 10) / 10, Math.round(z * 10) / 10]);
+    const joints = [...new Map(soffit.map(([y, z]) => [y, z])).entries()].sort(
+      ([a], [b]) => a - b
+    );
+    expect(joints.length).toBeGreaterThanOrEqual(4);
+    const crown = Math.max(...joints.map(([, z]) => z));
+    const springing = Math.min(...joints.map(([, z]) => z));
+    expect(crown - springing).toBeGreaterThan(6);
+    // (and the heads their half arch into the first bay)
+    for (const [bit, dir] of [
+      [4, 1],
+      [16, -1],
+    ]) {
+      expect(
+        vertices(bit).some(
+          ([x, y, z]) => x > 20 && x < 24.5 && y * dir < -6 && z > 16 && z < 22
+        )
+      ).toBe(true);
+    }
+  });
+
+  it("leans with its road and sits on its smoothed profile (its hue)", () => {
+    // (a pillar on a 25 % grade along its +y, lifted 1.2 px: hue 2 + 32 × code)
+    const code = SLOPE_ZERO + 25 + SLOPE_CODES * (LIFT_ZERO + 12);
+    const hue = 2 + SLOPED_PROPS["cliffgallery"] * code;
+    expect(propSlope(hue, SLOPED_PROPS["cliffgallery"])).toEqual([0.25, 1.2]);
+    expect(propVariant(hue, SLOPED_PROPS["cliffgallery"])).toBe(2);
+    expect(propSlope(2, SLOPED_PROPS["cliffgallery"])).toEqual([0, 0]);
+    // (the signposts' hue, their site over their bits, untouched)
+    expect(propVariant(5 * SIGNPOST_SITE + 1, 0)).toBe(5 * SIGNPOST_SITE + 1);
+    const materials = new PropMaterials();
+    const mesh = materials.mesh("cliffgallery", 2);
+    expect(mesh).toBeTruthy();
+    if (!mesh) {
+      return;
+    }
+    const prop = { type: 0, x: 100, y: 200, scale: 1.5, rotation: 0, hue };
+    new PropPlacer().set(mesh, 0, prop, 50, 0, undefined);
+    const matrix = new Matrix4();
+    mesh.getMatrixAt(0, matrix);
+    const at = (y: number) => new Vector3(0, y, 0).applyMatrix4(matrix);
+    // (its centre on the ground, lifted; 10 units along +y: 15 px on, 3.75 px up)
+    expect(at(0).z).toBeCloseTo(50 - 0.5 + 1.2, 5);
+    expect(at(10).z - at(0).z).toBeCloseTo(0.25 * 15, 5);
+    expect(at(10).y - at(0).y).toBeCloseTo(15, 5);
+    materials.dispose();
+  });
+});
+
+describe("hub props: the gala's French garden", () => {
+  /** A variant's vertices: reach (round), top, glowing */
+  function variant(bit: number) {
+    const geometry = propModel("galaprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { r: 0, z: 0, bright: 0, count: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      box.count++;
+      box.r = Math.max(box.r, Math.hypot(x, y));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      const red = color?.getX(i) ?? 0;
+      box.bright += red > 1.5 && red < LAMP - 0.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("draws its six pieces as parts within their reach (gala_gardens.py REACH)", () => {
+    expect(SOLID_PROPS["galaprop"]).toBe(8.5);
+    expect(SOLID_VARIANTS["galaprop"]).toEqual({
+      1: [2, 2],
+      2: 1.4,
+      4: [1.7, 1.7],
+      8: 0.7,
+      16: 8.5,
+      32: [1.3, 1.3],
+    });
+    const reach: Record<number, number> = {
+      1: 2.85,
+      2: 2.7,
+      4: 3.4,
+      8: 0.9,
+      16: 8.6,
+      32: 1.9,
+    };
+    for (const [bit, r] of Object.entries(reach)) {
+      const piece = variant(Number(bit));
+      expect(piece.count, bit).toBeGreaterThan(0);
+      expect(piece.r, bit).toBeLessThanOrEqual(r);
+    }
+    // (the statue and the yew stand out over the hedges; the pool stays low)
+    expect(variant(1).z).toBeGreaterThan(13);
+    expect(variant(2).z).toBeGreaterThan(13);
+    expect(variant(16).z).toBeLessThan(10);
+  });
+
+  it("lights its lanterns (gold, as the circuit's), nothing else glowing", () => {
+    expect(variant(8).bright).toBeGreaterThan(0);
+    for (const bit of [1, 2, 4, 16, 32]) {
+      expect(variant(bit).bright, `${bit}`).toBe(0);
     }
   });
 });

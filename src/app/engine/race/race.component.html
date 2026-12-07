@@ -91,11 +91,9 @@
 
     @if (countdown() !== null) {
       <div class="hud-countdown" [class.go]="countdown() === 0">
-        @for (value of [countdown()]; track value) {
-          <span animate.enter="countdown-enter">
-            {{ value === 0 ? "GO !" : value }}
-          </span>
-        }
+        <span class="countdown-pop" [kartReplayAnimation]="countdown()">
+          {{ countdown() === 0 ? "GO !" : countdown() }}
+        </span>
       </div>
     }
 
@@ -146,9 +144,11 @@
       ></div>
     }
     @if (slipstreamBoost(); as boost) {
-      @for (key of [boost]; track key) {
-        <div class="hud-wind burst" aria-hidden="true"></div>
-      }
+      <div
+        class="hud-wind burst"
+        aria-hidden="true"
+        [kartReplayAnimation]="boost"
+      ></div>
     }
 
     @if (lapTimes().length > 0) {
