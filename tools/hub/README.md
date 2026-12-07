@@ -214,7 +214,13 @@ footprints), the circuits and the desert's edge:
 The buildings, statues and tents need a ground range under MAX_SLOPE px; the ground is
 flattened under them (a ring around blending in), as under the village's houses.
 Types: caravanserai, colossus, colossushead, tent (`hub-props.ts`, solids in
-`island.ts`: their FOOTPRINTS here are the same half extents).
+`island.ts`: their FOOTPRINTS here are the same half extents). The caravanserai is
+not a solid block: its walls are (`CARAVANSERAI_WALLS` in `island.ts`, a list of
+boxes, SolidBox: the back, the two sides and the two front wings with their corner
+towers, the courtyard's basin), its great gate is open (two piers and a lintel over a
+passage 12 model units wide, 14 high), so the kart drives in through the gate and
+rolls round the courtyard. Today: caravanserais at (16318, 12790), gate facing east
+toward its pond, (21869, 15873) and (23066, 15074).
 
 ## The salt flat and the red canyon (`desert_biomes.py`)
 
@@ -672,7 +678,17 @@ streaks running down in the shader with the wind's phase) and `foam` at its foot
 Stretches between RAPIDS (0.3) and STEEP px per cell get small foam patches every
 RAPID_STEP cells (rapids). Its own random: SEED + 2005. Today: 6 falls of 35-39 px (3 on
 the Grand fleuve north of the forest's lake, 3 on the jungle river below the glacier),
-19 veils, 74 foams. They are not solids; `check_island.py` skips them (WET_OK).
+19 veils, 74 foams. Over each fall's pool (drop MIST_DROP px or more), `mist`: one
+patch per veil (MIST_PER_SHEET), MIST_AHEAD px downstream of the foot, facing
+downstream; three low wide sheets and two sprays rising by the veil, ~30 model units
+across, drawn translucent (opacity 0.3, no depth written, `mistMaterial` in
+`hub-props.ts`) and swaying on HUB_TIME (a slow wave up and down, the sheets
+breathing in and out, each patch's phase from where it stands). The type is new, last
+in PROP_TYPES (a translucent pass needs its own mesh: the foam stays opaque and
+unchanged); the patches come with their own random, SEED + 2029, after all the other
+props of `place_falls` (the falls and the foam keep their places). Today: 19 patches.
+They are not solids; `check_island.py` skips them (WET_OK), so does `trails.py`
+(AIRBORNE).
 
 ## Checking the export (`check_island.py`)
 

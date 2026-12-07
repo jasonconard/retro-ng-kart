@@ -227,15 +227,33 @@ export function isDeck(attr: number): boolean {
   return (attr & ATTR_DECK) === ATTR_DECK;
 }
 
+/** A wall of a walled prop: its centre (model x, y), half width, half depth */
+export type SolidBox = readonly [number, number, number, number];
+
 /** A prop's solid: see SOLID_PROPS */
 export type SolidShape =
-  number | readonly [number, number] | readonly [number, number, number];
+  | number
+  | readonly [number, number]
+  | readonly [number, number, number]
+  | readonly SolidBox[];
+
+/** The caravanserai's walls (model units, hub-props.ts: half 30, wings 10 deep, towers
+ * 5.5 wide at its corners, its gate on the front +y between x -6 and 6) */
+export const CARAVANSERAI_WALLS: readonly SolidBox[] = [
+  [0, -27.5, 35.5, 7.5],
+  [-27.5, 0, 7.5, 35.5],
+  [27.5, 0, 7.5, 35.5],
+  [-20.75, 27.5, 14.75, 7.5],
+  [20.75, 27.5, 14.75, 7.5],
+  [0, 0, 4.6, 4.6],
+];
 
 /**
  * The props stopping the kart (model units, as drawn at scale 1): a number is a
  * trunk's radius, a pair a building's footprint (half its width along the model's x,
  * half its depth along y, turned with the prop), a triple two such footprints centred
- * at plus and minus its third number along the model's x (a bridge's parapets)
+ * at plus and minus its third number along the model's x (a bridge's parapets), a list
+ * of boxes (SolidBox) walls around a yard the kart drives into (a caravanserai)
  */
 export const SOLID_PROPS: Record<string, SolidShape> = {
   pine: 3,
@@ -291,7 +309,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   bridgewood: [1, 8, 19],
   bridgedeck: [1, 20, 20],
   // (the desert's oases, statues and camps)
-  caravanserai: [35, 35],
+  // (the caravanserai's walls: its back, sides and front wings with their corner
+  // towers, the basin; the gate's passage, 12 wide, and the courtyard left free)
+  caravanserai: CARAVANSERAI_WALLS,
   colossus: [16, 20],
   colossushead: [28, 18],
   tent: [11, 7],
@@ -388,6 +408,58 @@ const BUCKET = 64;
  * depth and the rotation's cos and sin (a footprint) */
 const SOLID_STRIDE = 6;
 
+/** The farthest a shape reaches from its prop's centre (model units) */
+function solidRadius(shape: SolidShape): number {
+  if (typeof shape === "number") {
+    return shape;
+  }
+  if (isBoxes(shape)) {
+    return Math.max(
+      0,
+      ...shape.map(([x, y, hx, hy]) =>
+        Math.hypot(Math.abs(x) + hx, Math.abs(y) + hy)
+      )
+    );
+  }
+  return Math.hypot(shape[0] + (shape[2] ?? 0), shape[1]);
+}
+
+function isBoxes(shape: SolidShape): shape is readonly SolidBox[] {
+  return typeof shape !== "number" && Array.isArray(shape[0]);
+}
+
+/**
+ * A prop's solid as the buckets' entries (SOLID_STRIDE numbers each, map px): a
+ * circle, or footprints turned with the prop, the model's units drawn at its scale
+ */
+export function solidEntries(
+  shape: SolidShape,
+  prop: Pick<IslandProp, "x" | "y" | "scale" | "rotation">
+): number[][] {
+  const k = prop.scale;
+  if (typeof shape === "number") {
+    return shape > 0 ? [[prop.x, prop.y, shape * k, 0, 0, 0]] : [];
+  }
+  const cos = Math.cos(prop.rotation);
+  const sin = Math.sin(prop.rotation);
+  // (a point of the model: its x along map (cos, -sin), its y along map (-sin, -cos),
+  // the map's y down)
+  const box = (bx: number, by: number, hx: number, hy: number) => [
+    prop.x + (bx * cos - by * sin) * k,
+    prop.y - (bx * sin + by * cos) * k,
+    hx * k,
+    hy * k,
+    cos,
+    sin,
+  ];
+  if (isBoxes(shape)) {
+    return shape.map(([bx, by, hx, hy]) => box(bx, by, hx, hy));
+  }
+  const [hx, hy, gap = 0] = shape as readonly number[];
+  // (a pair of footprints: at plus and minus the gap along the model's x)
+  return (gap > 0 ? [1, -1] : [0]).map((side) => box(side * gap, 0, hx, hy));
+}
+
 export class IslandRegion {
   /**
    * Solid props by bucket (every bucket each one covers, the island's bucket keys:
@@ -437,13 +509,7 @@ export class Island implements TerrainProvider {
     this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
     this.solidVariants = info.propTypes.map((type) => SOLID_VARIANTS[type]);
     this.solidReach =
-      Math.max(
-        ...this.solidShape.map((shape) =>
-          typeof shape === "number"
-            ? shape
-            : Math.hypot(shape[0] + (shape[2] ?? 0), shape[1])
-        )
-      ) *
+      Math.max(...this.solidShape.map((shape) => solidRadius(shape))) *
       HUB_PROP_SCALE *
       2;
   }
@@ -531,25 +597,9 @@ export class Island implements TerrainProvider {
     const shape =
       this.solidVariants[prop.type]?.[prop.hue ?? 0] ??
       this.solidShape[prop.type];
-    // (the model's units drawn at prop.scale)
-    const k = prop.scale;
-    if (typeof shape === "number") {
-      if (shape > 0) {
-        this.addEntry(region, [prop.x, prop.y, shape * k, 0, 0, 0], shape * k);
-      }
-      return;
-    }
-    const hx = shape[0] * k;
-    const hy = shape[1] * k;
-    const cos = Math.cos(prop.rotation);
-    const sin = Math.sin(prop.rotation);
-    // (a pair of footprints: at plus and minus the gap along the model's x, map
-    // (cos, -sin) with the map's y down)
-    const gap = (shape[2] ?? 0) * k;
-    for (const side of gap > 0 ? [1, -1] : [0]) {
-      const x = prop.x + side * gap * cos;
-      const y = prop.y - side * gap * sin;
-      this.addEntry(region, [x, y, hx, hy, cos, sin], Math.hypot(hx, hy));
+    for (const entry of solidEntries(shape, prop)) {
+      const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
+      this.addEntry(region, entry, reach);
     }
   }
 

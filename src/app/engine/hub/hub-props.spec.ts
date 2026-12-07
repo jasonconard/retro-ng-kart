@@ -1,4 +1,5 @@
-import { propModel } from "./hub-props";
+import { MeshBasicMaterial } from "three";
+import { PropMaterials, propModel } from "./hub-props";
 
 describe("hub props: the windmill's sails", () => {
   const geometry = propModel("windmill");
@@ -79,6 +80,31 @@ describe("hub props: the desert's oases, statues and camps", () => {
       bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
     }
     expect(bright).toBeGreaterThan(0);
+  });
+
+  it("opens the caravanserai's gate: nothing in its passage but the floor", () => {
+    const geometry = propModel("caravanserai");
+    const position = geometry?.getAttribute("position");
+    expect(geometry?.index).toBeNull();
+    let floor = 0;
+    for (let i = 0; i + 2 < (position?.count ?? 0); i += 3) {
+      const [xs, ys, zs] = [0, 1, 2].map((axis) =>
+        [i, i + 1, i + 2].map((v) => position?.getComponent(v, axis) ?? 0)
+      );
+      const cx = (xs[0] + xs[1] + xs[2]) / 3;
+      const cy = (ys[0] + ys[1] + ys[2]) / 3;
+      const top = Math.max(...zs);
+      // (the passage between the wings, from the courtyard (y 20) out through the
+      // gate (y 32), 12 wide, open under its lintel)
+      if (Math.abs(cx) < 5.5 && cy > 20.5 && cy < 31.5) {
+        if (top <= 0.5) {
+          floor++;
+        } else {
+          expect(Math.min(...zs), `${cx}, ${cy}`).toBeGreaterThanOrEqual(10);
+        }
+      }
+    }
+    expect(floor).toBeGreaterThan(0);
   });
 });
 
@@ -509,5 +535,28 @@ describe("hub props: Dédale Ninja's hidden village", () => {
       }
     }
     expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4]);
+  });
+});
+
+describe("hub props: the mist at the falls' foot", () => {
+  it("builds low sheets and sprays around the foot, translucent, drawn apart", () => {
+    const geometry = propModel("mist");
+    expect(geometry).toBeTruthy();
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    expect(box?.max.x).toBeLessThan(18);
+    expect(box?.min.x).toBeGreaterThan(-18);
+    expect(box?.max.z).toBeLessThan(16);
+    expect(box?.min.z).toBeGreaterThan(-1);
+    const materials = new PropMaterials();
+    const mist = materials.mesh("mist", 4)?.material as MeshBasicMaterial;
+    expect(mist.transparent).toBe(true);
+    expect(mist.depthWrite).toBe(false);
+    expect(mist.opacity).toBeLessThan(0.5);
+    // (the foam stays as it was: opaque, the props' shared material)
+    const foam = materials.mesh("foam", 4)?.material as MeshBasicMaterial;
+    expect(foam.transparent).toBe(false);
+    expect(foam).toBe(materials.base);
+    materials.dispose();
   });
 });

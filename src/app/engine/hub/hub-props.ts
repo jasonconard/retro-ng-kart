@@ -217,6 +217,22 @@ const FALL_LIGHT = "#b8e0f4";
 const FALL_LIP = "#e4f4fc";
 const FOAM = "#f6fbff";
 const FOAM_SHADE = "#dcecf6";
+/** The mist at a fall's foot (drawn translucent: MIST_OPACITY) */
+const MIST = "#eef6fb";
+const MIST_SPRAY = "#f8fcff";
+const MIST_OPACITY = 0.3;
+/** The mist's sheets: x, y, radius, height, z (model units) */
+const MIST_SHEETS: readonly (readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+])[] = [
+  [0, 2, 12, 2.6, 2.4],
+  [-8, 7, 8, 2.2, 1.8],
+  [8, 6, 9, 2.4, 2.1],
+];
 
 /** The desert's ruins: weathered sandstone */
 const RUIN = "#cfb283";
@@ -256,6 +272,8 @@ const ADOBE_DARK = "#a87444";
 const ARCH_DARK = "#3a2a20";
 const COURTYARD = "#d9bb8c";
 const POOL = "#3f8fb0";
+/** The caravanserai's gate: its passage open up to this height (model units) */
+const GATE_OPEN = 14;
 const COLOSSUS = "#b9a07a";
 const COLOSSUS_LIGHT = "#d2bb93";
 const COLOSSUS_DARK = "#8f7a5a";
@@ -1289,6 +1307,19 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     }
   },
   /** Foam: white flattened blobs in a ring, just over the water */
+  /**
+   * A fall's mist at its foot: low wide sheets over the pool and two sprays rising by
+   * the veil (-y, upstream), translucent; they sway and breathe in the shader
+   * (`mistMaterial`). About 30 across, 12 high
+   */
+  mist: (b) => {
+    for (const [x, y, r, h, z] of MIST_SHEETS) {
+      b.blob([x, y, z], r, h, MIST, 0.3);
+    }
+    for (const x of [-5, 5]) {
+      b.blob([x, -4, 7], 4.5, 5, MIST_SPRAY, 0.35);
+    }
+  },
   foam: (b) => {
     b.blob([0, 0, 0.6], 5, 1.2, FOAM, 0.2);
     for (let k = 0; k < 5; k++) {
@@ -2425,12 +2456,32 @@ function caravanserai(b: LowPolyBuilder) {
     b.prism([x, y, -2], [x, y, high + 5], 5.5, 4.8, 8, ADOBE_DARK, ADOBE_LIGHT);
     b.prism([x, y, high + 5], [x, y, high + 6.5], 5.4, 5.4, 8, ADOBE_LIGHT);
   }
-  // The great gate: a tall block, its arch through to the courtyard, a band on top
-  b.box([0, half - 1, -2], 20, 6, high + 11, 0, ADOBE_LIGHT);
+  // The great gate: two tall piers, the lintel over its open passage (12 wide, the
+  // kart drives through to the courtyard: island.ts CARAVANSERAI_WALLS), a band on top
+  for (const side of [-1, 1]) {
+    b.box([side * 8, half - 1, -2], 4, 6, high + 11, 0, ADOBE_LIGHT);
+    // (the arch's springing: a corner filled at each top of the passage)
+    for (const y of [half + 2.05, half - 4.05]) {
+      b.tri(
+        [side * 6, y, GATE_OPEN - 4],
+        [side * 6, y, GATE_OPEN],
+        [side * 2.5, y, GATE_OPEN],
+        ADOBE_DARK,
+        true
+      );
+    }
+  }
+  b.box([0, half - 1, GATE_OPEN], 12, 6, high + 9 - GATE_OPEN, 0, ADOBE_LIGHT);
   b.box([0, half - 1, high + 9], 21, 6.6, 1.4, 0, ADOBE_DARK);
-  archway(b, (a, z) => [a, half + 2.25, z], 0, 10, 0, 17, ADOBE_DARK);
-  archway(b, (a, z) => [a, half + 2.35, z], 0, 7.5, 0, 14.5);
-  archway(b, (a, z) => [a, inner - 0.3, z], 0, 7.5, 0, 12);
+  // (the passage's floor, from the courtyard out past the gate)
+  quad(
+    b,
+    [-6, inner, 0.3],
+    [6, inner, 0.3],
+    [6, half + 2, 0.3],
+    [-6, half + 2, 0.3],
+    COURTYARD
+  );
   for (const x of [-7.5, 7.5]) {
     b.prism(
       [x, half + 2.2, high + 10],
@@ -6113,6 +6164,45 @@ function waterfallMaterial(): MeshBasicMaterial {
   );
 }
 
+/**
+ * The falls' mist: translucent (no depth written, the water and the veil seen
+ * through), its vertices swaying up and down in a slow wave and its sheets breathing
+ * in and out on the hub's clock (HUB_TIME: periods of 8 and 6 s), each fall's own
+ * phase from where it stands
+ */
+function mistMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      transparent: true,
+      opacity: MIST_OPACITY,
+      depthWrite: false,
+    }),
+    {
+      key: "-mist",
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_TIME);
+        shader.vertexShader = shader.vertexShader
+          .replace("void main() {", "uniform float uHubTime;\nvoid main() {")
+          .replace(
+            "#include <begin_vertex>",
+            /* glsl */ `#include <begin_vertex>
+            float hubPhase = 0.0;
+            #ifdef USE_INSTANCING
+              hubPhase = instanceMatrix[3].x * 0.013 + instanceMatrix[3].y * 0.017;
+            #endif
+            float hubWave = uHubTime * 0.7854 + hubPhase
+              + position.x * 0.3 + position.y * 0.22;
+            transformed.z += sin(hubWave) * (0.5 + position.z * 0.12);
+            transformed.xy *= 1.0 + 0.08 * sin(uHubTime * 1.0472 + hubPhase * 1.7
+              + position.z * 0.4);`
+          );
+      },
+    }
+  );
+}
+
 /** A traffic light's heads show red, then green, this long each (s) */
 const SIGNAL_HALF = 6;
 
@@ -6608,6 +6698,7 @@ export class PropMaterials {
   private tint: MeshBasicMaterial | null = null;
   private part: MeshBasicMaterial | null = null;
   private waterfall: MeshBasicMaterial | null = null;
+  private mist: MeshBasicMaterial | null = null;
   private signal: MeshBasicMaterial | null = null;
 
   /**
@@ -6643,20 +6734,36 @@ export class PropMaterials {
     } else if (SPINNING[type]) {
       material = spinMaterial(SPINNING[type].height, SPINNING[type].upright);
       this.own.push(material);
-    } else if (type === "waterfall") {
-      this.waterfall ??= waterfallMaterial();
-      material = this.waterfall;
-    } else if (type === "trafficlight") {
-      this.signal ??= signalMaterial();
-      material = this.signal;
-    } else if (FAUNA[type]) {
-      material = faunaMaterial(type, FAUNA[type].motion);
-      this.own.push(material);
-    } else if (sway) {
-      geometry.computeBoundingBox();
-      material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
-      this.own.push(material);
-    }
+    } else
+      switch (type) {
+        case "waterfall": {
+          this.waterfall ??= waterfallMaterial();
+          material = this.waterfall;
+
+          break;
+        }
+        case "mist": {
+          this.mist ??= mistMaterial();
+          material = this.mist;
+
+          break;
+        }
+        case "trafficlight": {
+          this.signal ??= signalMaterial();
+          material = this.signal;
+
+          break;
+        }
+        default:
+          if (FAUNA[type]) {
+            material = faunaMaterial(type, FAUNA[type].motion);
+            this.own.push(material);
+          } else if (sway) {
+            geometry.computeBoundingBox();
+            material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
+            this.own.push(material);
+          }
+      }
     const mesh = new InstancedMesh(geometry, material, capacity);
     if (DETAIL_TINTS[type] || PROP_TINTS[type] || FAUNA[type]) {
       mesh.instanceColor = new InstancedBufferAttribute(
@@ -6675,6 +6782,7 @@ export class PropMaterials {
       this.tint,
       this.part,
       this.waterfall,
+      this.mist,
       this.signal,
       ...this.own,
     ]) {
