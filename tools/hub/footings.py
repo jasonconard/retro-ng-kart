@@ -68,6 +68,8 @@ FOOTING_VARIANTS = {
     # monolith)
     "impossible": {1: (15, 15), 2: (17.25, 3.25), 4: (7, 7)},
     "monolith": {1: (6.5, 3)},
+    # (Forêt Potage's great soup pot on its hearth)
+    "soupprop": {1: (24, 24)},
 }
 #: Model units: the types whose base the engine carries down under the ground
 #: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)

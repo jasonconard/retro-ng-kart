@@ -1688,6 +1688,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   watermill: (b) => watermill(b),
   /** Its curtain wall, keep or fallen blocks: PARTS, its variants (castleParts) */
   castle: () => undefined,
+  // ---- Forêt Potage's soup kitchen (soup_forest.py) ----
+  /** The great soup pot, a giant carrot, a giant broccoli tree or a heap of chopped
+   * vegetables: PARTS, its variants (soupPropParts) */
+  soupprop: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -6520,6 +6524,278 @@ function castleParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+const POT_IRON = "#34323a";
+const POT_IRON_DARK = "#24232a";
+const POT_IRON_LIGHT = "#4a4852";
+const SOUP = "#e8842c";
+const SOUP_LIGHT = "#f4a447";
+const HEARTH_STONE = "#8a8378";
+const HEARTH_STONE_DARK = "#6c665e";
+const HEARTH_ASH = "#4a4440";
+const POT_EMBER = "#ff7a26";
+const FLAME = "#ffc04a";
+const STEAM = "#f2f0ea";
+const CARROT = "#ee7a22";
+const CARROT_DARK = "#c85e16";
+const CARROT_CORE = "#f6a64a";
+const CARROT_LEAF = "#5aa83a";
+const CARROT_LEAF_DARK = "#3f8a2e";
+const CARROT_SOIL = "#6b4a2e";
+const CARROT_SOIL_DARK = "#533823";
+const BROCCOLI_STALK = "#a9c97a";
+const BROCCOLI_STALK_DARK = "#8db262";
+const BROCCOLI = ["#3f7d32", "#4f9a3a", "#356b2a", "#5aa844"];
+const PEA = "#7cc24a";
+const ONION = "#efe4d0";
+const ONION_SKIN = "#b0623a";
+const POTATO = "#c9a064";
+
+/** The soup pot's belly: its rings (radius, z), from its foot to its rim */
+const POT_BELLY: readonly (readonly [number, number])[] = [
+  [9, 8],
+  [13, 10],
+  [16, 13],
+  [17.5, 17],
+  [17.6, 22],
+  [16.6, 26],
+  [15.4, 29],
+];
+
+/**
+ * Forêt Potage's soup kitchen (soup_forest.py), one piece per variant (the prop's 6th
+ * number, a bit each), each within its solid (island.ts SOLID_VARIANTS):
+ *
+ * - 1: the great soup pot, ~55 high with its steam: a cast-iron cauldron on three legs
+ *   over a log fire (its flames and embers glowing at night) in a ring of hearth stones
+ *   (radius 23), full of an orange soup with carrot rounds and peas floating, a giant
+ *   wooden ladle leaning out toward its front (+y), puffs of steam above;
+ * - 2: a giant carrot, ~27 high: its orange shoulder out of a mound of soil (radius 6),
+ *   its tall feathery leaves;
+ * - 4: a giant broccoli tree, ~38 high: a pale stalk (radius 4) branching into a dome of
+ *   dark green florets (radius ~14, from 17 up: the kart passes under its edge);
+ * - 8: a heap of chopped vegetables (radius 6): carrot rounds, a halved onion,
+ *   potatoes, peas
+ */
+function soupPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => soupPot(b));
+  part(2, 1, 0, () => giantCarrot(b));
+  part(4, 1, 0, () => giantBroccoli(b));
+  part(8, 1, 0, () => vegetableHeap(b));
+}
+
+/** The great soup pot on its hearth (see soupPropParts) */
+function soupPot(b: LowPolyBuilder) {
+  // (the hearth stones in a ring, the ash inside, carried down under the ground)
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    b.blob(
+      [Math.cos(a) * 20.5, Math.sin(a) * 20.5, 0.4],
+      2.4,
+      1.9,
+      k % 3 ? HEARTH_STONE : HEARTH_STONE_DARK,
+      0.25
+    );
+  }
+  drum(b, 0, 0, FOOTING_Z, 0.3, 19, 19, 14, HEARTH_ASH);
+  // (the logs crossed under the pot, the embers, the flames: glowing at night)
+  for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    b.prism([c * 12, s * 12, 0.8], [c * 2, s * 2, 3.4], 1.3, 1.1, 6, WOOD_DARK);
+  }
+  b.blob([0, 0, 0.6], 6, 1.6, POT_EMBER, 0.3, true);
+  for (const [x, y, h, r] of [
+    [0, 0, 9, 2.6],
+    [2.6, 1.4, 6.5, 1.8],
+    [-2.4, 1.8, 7, 1.9],
+    [0.6, -2.8, 6, 1.7],
+  ]) {
+    b.prism([x, y, 1.5], [x * 0.6, y * 0.6, 1.5 + h], r, 0.15, 5, FLAME);
+    glowBox(b, [x, y, 1.5], r * 1.2, r * 1.2, h * 0.5, FLAME);
+  }
+  // (the three legs, the belly in rings of drums, the rim, its two handles)
+  for (const a of [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189]) {
+    b.prism(
+      [Math.cos(a) * 15, Math.sin(a) * 15, 0],
+      [Math.cos(a) * 12, Math.sin(a) * 12, 12],
+      1.4,
+      1.8,
+      5,
+      POT_IRON_DARK
+    );
+  }
+  const [r0, z0] = POT_BELLY[0];
+  drum(b, 0, 0, z0 - 0.6, z0, 4, r0, 12, POT_IRON_DARK);
+  for (let k = 0; k + 1 < POT_BELLY.length; k++) {
+    const [ra, za] = POT_BELLY[k];
+    const [rb, zb] = POT_BELLY[k + 1];
+    drum(b, 0, 0, za, zb, ra, rb, 12, k % 2 ? POT_IRON : POT_IRON_LIGHT);
+  }
+  drum(b, 0, 0, 29, 30.6, 16.6, 16.4, 12, POT_IRON_DARK, SOUP);
+  for (const x of [-1, 1]) {
+    b.prism([x * 16.8, 0, 26], [x * 19.5, 0, 27.5], 1, 1, 5, POT_IRON_DARK);
+    b.prism(
+      [x * 19.5, -1.6, 27.5],
+      [x * 19.5, 1.6, 27.5],
+      0.9,
+      0.9,
+      5,
+      POT_IRON
+    );
+  }
+  // (carrot rounds, peas and a floret floating in the soup)
+  for (const [x, y] of [
+    [-6, 3],
+    [4, -7],
+    [8, 5],
+    [-3, -9],
+    [-10, -3],
+  ]) {
+    drum(b, x, y, 30.6, 31.3, 2.2, 2.2, 8, CARROT_DARK, CARROT);
+  }
+  for (const [x, y] of [
+    [1, 6],
+    [-8, 7],
+    [10, -2],
+    [6, -10],
+    [-5, -4],
+    [3, 1],
+  ]) {
+    b.blob([x, y, 31], 1, 0.8, PEA, 0.15);
+  }
+  b.blob([-1, -2, 31.2], 2.4, 1.6, BROCCOLI[1], 0.3);
+  b.blob([2.5, 9, 31], 2, 1.2, SOUP_LIGHT, 0.2);
+  // (the giant ladle: its bowl in the soup, its handle leaning out over the front)
+  b.blob([2, 4, 30.6], 4.2, 1.4, WOOD, 0.1);
+  b.prism([2, 4, 31], [4, 19, 47], 0.9, 0.8, 6, WOOD_LIGHT);
+  b.prism([4, 19, 47], [4.3, 21, 49.2], 1.1, 0.9, 6, WOOD);
+  // (the steam puffing above)
+  for (const [x, y, z, r] of [
+    [-3, -2, 36, 5],
+    [-6, -4, 42, 4.2],
+    [-3, -7, 48, 3.4],
+    [-7, -9, 53, 2.6],
+    [5, -3, 38, 3.6],
+  ]) {
+    b.blob([x, y, z], r, r * 0.75, STEAM, 0.2);
+  }
+}
+
+/** A giant carrot in its mound of soil (see soupPropParts) */
+function giantCarrot(b: LowPolyBuilder) {
+  b.blob([0, 0, 0], 6, 2.2, CARROT_SOIL, 0.25);
+  b.blob([1.5, -1, 0.4], 3, 1.4, CARROT_SOIL_DARK, 0.3);
+  drum(b, 0, 0, -1, 4, 4.4, 4.6, 9, CARROT);
+  drum(b, 0, 0, 4, 7, 4.6, 3.4, 9, CARROT);
+  drum(b, 0, 0, 7, 8, 3.4, 2.4, 9, CARROT, CARROT_CORE);
+  for (const z of [0.5, 2.2]) {
+    drum(b, 0, 0, z, z + 0.35, 4.6, 4.65, 9, CARROT_DARK);
+  }
+  // (the leaves: stalks splaying out, feathery fronds along their top)
+  for (const [a, lean, h] of [
+    [0, 0, 27],
+    [0.6, 1.2, 24],
+    [2.2, 1, 22],
+    [3.4, 1.3, 19],
+    [4.2, 0.9, 23],
+    [5.5, 1.1, 20],
+  ]) {
+    const tx = Math.cos(a) * lean * 3.5;
+    const ty = Math.sin(a) * lean * 3.5;
+    b.prism(
+      [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 7.5],
+      [tx, ty, h - 4],
+      0.4,
+      0.25,
+      4,
+      CARROT_LEAF
+    );
+    b.blob([tx, ty, h - 5], 2.6, 3.4, CARROT_LEAF, 0.35);
+    b.blob([tx * 0.75, ty * 0.75, h - 9], 2.1, 2.4, CARROT_LEAF_DARK, 0.35);
+  }
+}
+
+/** A giant broccoli tree (see soupPropParts) */
+function giantBroccoli(b: LowPolyBuilder) {
+  b.prism([0, 0, -1], [0, 0, 15], 4, 3.1, 7, BROCCOLI_STALK);
+  drum(b, 0, 0, -1, 1.2, 4, 3.8, 7, BROCCOLI_STALK_DARK);
+  for (const [a, r] of [
+    [0.3, 7],
+    [2.4, 7.5],
+    [4.4, 6.5],
+  ]) {
+    b.prism(
+      [0, 0, 13],
+      [Math.cos(a) * r, Math.sin(a) * r, 21],
+      1.8,
+      1.3,
+      6,
+      BROCCOLI_STALK
+    );
+  }
+  // (the crown: a dome of florets, the lower ones wider)
+  b.blob([0, 0, 24], 12.5, 7, BROCCOLI[2], 0.2);
+  for (const [k, [x, y, z, r]] of [
+    [0, 0, 31, 6.5],
+    [7, 2, 27, 5.5],
+    [-6, 5, 27.5, 5.5],
+    [-3, -7, 27, 5.6],
+    [5, -6, 28.5, 5],
+    [9, -2, 23, 4.6],
+    [-9, -2, 23.5, 4.6],
+    [2, 9, 23, 4.8],
+    [-2, 3, 33, 4.4],
+    [3, -2, 33.5, 4],
+  ].entries()) {
+    b.blob([x, y, z], r, r * 0.8, BROCCOLI[k % BROCCOLI.length], 0.3);
+  }
+  // (the small florets budding all over the dome's top)
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2 + 0.3;
+    const r = k % 2 ? 9 : 5.5;
+    b.blob(
+      [Math.cos(a) * r, Math.sin(a) * r, 34.5 - r * 0.7],
+      2.6,
+      2.2,
+      BROCCOLI[(k + 1) % BROCCOLI.length],
+      0.3
+    );
+  }
+}
+
+/** A heap of chopped vegetables (see soupPropParts) */
+function vegetableHeap(b: LowPolyBuilder) {
+  for (const [x, y, z, tilt] of [
+    [-3, 1, 0, 0],
+    [-1.4, 2.6, 0, 0.4],
+    [-3.6, -1.4, 0.6, 0.9],
+    [-2, 0, 1.1, 0.2],
+  ]) {
+    b.prism(
+      [x, y, z],
+      [x + tilt * 0.8, y, z + 0.9],
+      1.8,
+      1.8,
+      8,
+      CARROT_DARK,
+      CARROT_CORE
+    );
+  }
+  b.blob([2.6, -1, 0], 2.8, 2.6, ONION_SKIN, 0.12);
+  drum(b, 2.6, -1, 0, 1.6, 2.7, 2.6, 9, ONION, ONION);
+  b.blob([1, 3, 0.6], 2, 1.5, POTATO, 0.25);
+  b.blob([3.6, 2.6, 0.4], 1.6, 1.2, POTATO, 0.25);
+  for (const [x, y] of [
+    [0, -3.6],
+    [-0.6, -2.4],
+    [0.8, -4.2],
+    [-4.4, 2.4],
+    [4.6, 0.4],
+  ]) {
+    b.blob([x, y, 0.5], 0.7, 0.6, PEA, 0.15);
+  }
+}
+
 /**
  * The props drawn in variants (their parts marked `hubPart`, the instance's variant
  * `hubHue`): the chalets' walls and roofs, the cable car's cables and cabins (the
@@ -6544,6 +6820,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   ninjaprop: ninjaPropParts,
   woodland: woodlandParts,
   castle: castleParts,
+  soupprop: soupPropParts,
 };
 
 /**
