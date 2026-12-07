@@ -20,6 +20,8 @@ export interface HubProfile {
   buildBudget: number;
   /** The props (trees, rocks...) drawn within this distance (px) */
   propRange: number;
+  /** The low props (a fence, a hedge, a crop row) drawn within this share of it */
+  lowRange: number;
   /** The landmarks (hub-landmarks.ts) drawn beyond it within this distance (px; 0: none) */
   landmarkRange: number;
   /** The grass grown around the kart: how far (px), how thick (clumps per 32 px square) */
@@ -45,6 +47,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 0,
     buildBudget: 3,
     propRange: 1700,
+    lowRange: 0.6,
     landmarkRange: 14_000,
     grassRadius: 220,
     grassDensity: 14,
@@ -62,6 +65,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 1,
     buildBudget: 4,
     propRange: 2200,
+    lowRange: 0.8,
     landmarkRange: 22_000,
     grassRadius: 300,
     grassDensity: 20,
@@ -79,6 +83,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 1,
     buildBudget: 6,
     propRange: 2600,
+    lowRange: 1,
     landmarkRange: 30_000,
     grassRadius: 420,
     grassDensity: 28,
@@ -96,6 +101,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 2,
     buildBudget: 8,
     propRange: 3400,
+    lowRange: 1,
     landmarkRange: 40_000,
     grassRadius: 520,
     grassDensity: 32,

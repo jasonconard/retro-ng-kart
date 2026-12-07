@@ -1144,6 +1144,17 @@ colors: grey / sand / basalt / wet / pale stones, brown / autumn / wet / dry woo
 the engine draws these four within DETAIL_RANGE (0.45) of the profile's prop range.
 About 6 000 in all.
 
+Engine side (`hub-props.ts`), each prop type is one `InstancedMesh`: it starts at
+FIRST_CAPACITY (64) instances and grows by powers of 2 up to MAX_PER_TYPE when more are
+near (`propCapacity`); a mesh with no instance is hidden (no program bound); it is
+frustum-culled by the sphere round its instances (each instance's sphere widened ×2, ×3
+for SPINNING types; FAUNA never culled), and only the drawn instances are sent again
+(`sendFirst`, update ranges). `compileAll` compiles every type's shader at load. The
+low props (model at most LOW_PROP_HEIGHT = 10 tall, not FLOOR_PROPS nor SEEN_AFAR:
+bridges, piers, floating rocks, foam, mist) are drawn within the profile's `lowRange`
+share of the prop range (phone 0.6, tablet 0.8, desktop and ultra 1: `propTypeRange`).
+A new prop type needs nothing more; a low one that must be seen afar goes in SEEN_AFAR.
+
 ## Wildlife (`fauna.py`)
 
 `place_props` calls `place_fauna` after the small things on the ground (its own random

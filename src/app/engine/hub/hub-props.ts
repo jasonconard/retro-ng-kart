@@ -15,7 +15,7 @@ import {
 import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
 import { DOJO_PROPS } from "../world/props/dojo";
 import { ICE_PROPS } from "../world/props/ice";
-import { Island, IslandProp, NO_BIOME } from "./island";
+import { FLOOR_PROPS, Island, IslandProp, NO_BIOME } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
@@ -31,7 +31,63 @@ const DEFAULT_RANGE = 2600;
 /** The instances are placed again when the kart has moved this far (map px) */
 const REPLACE_DISTANCE = 300;
 /** At most this many props of one type drawn */
-const MAX_PER_TYPE = 12_000;
+export const MAX_PER_TYPE = 12_000;
+/**
+ * A type's mesh holds this many instances at first, grown (to a power of 2) when more
+ * are near: most types have a few dozen on the whole island, a full-size buffer each
+ * (12 000 matrices, 0.8 MB) weighed 110 MB on the GPU and was sent again whole at each
+ * placement
+ */
+export const FIRST_CAPACITY = 64;
+/** The low props (their model at most this tall, model units)... */
+export const LOW_PROP_HEIGHT = 10;
+/**
+ * ...but these, low as they are, drawn as far as the rest: the bridges and piers over
+ * the water (a gap in the road afar), the floating rocks, a waterfall's foam and mist
+ */
+const SEEN_AFAR = new Set([
+  "bridgestone",
+  "bridgewood",
+  "bridgedeck",
+  "parapet",
+  "pier",
+  "floatrock",
+  "foam",
+  "mist",
+]);
+
+/** The instances a type's mesh holds to draw `needed`: a power of 2, within bounds */
+export function propCapacity(needed: number): number {
+  let capacity = FIRST_CAPACITY;
+  while (capacity < needed && capacity < MAX_PER_TYPE) {
+    capacity *= 2;
+  }
+  return Math.min(capacity, MAX_PER_TYPE);
+}
+
+/**
+ * The distance a type's props are drawn within (px): the range, a share of it for the
+ * small things (DETAIL_RANGE) and the creatures (FAUNA_RANGE), the profile's share
+ * `low` for the other low props (a fence, a hedge, a bush: barely seen afar) but never
+ * for the floors the kart drives on nor those seen afar (SEEN_AFAR)
+ */
+export function propTypeRange(
+  type: string,
+  range: number,
+  height: number,
+  low: number
+): number {
+  if (DETAIL_TINTS[type]) {
+    return range * DETAIL_RANGE;
+  }
+  if (FAUNA[type]) {
+    return range * FAUNA_RANGE;
+  }
+  if (height <= LOW_PROP_HEIGHT && !FLOOR_PROPS[type] && !SEEN_AFAR.has(type)) {
+    return range * low;
+  }
+  return range;
+}
 
 /**
  * The props moved by the wind: how far their top bends at full strength (world px), how
@@ -11231,7 +11287,57 @@ export class PropMaterials {
       );
     }
     mesh.count = 0;
-    mesh.frustumCulled = false;
+    mesh.visible = false;
+    // Culled as a whole (the sphere round its instances, PropPlacer.commit), each
+    // instance's sphere widened for the vertices the shader moves (the wind, a sail
+    // turning round a hub off the model's centre); the creatures roam: never culled
+    if (FAUNA[type]) {
+      mesh.frustumCulled = false;
+    } else {
+      geometry.computeBoundingSphere();
+      if (geometry.boundingSphere) {
+        geometry.boundingSphere.radius *= SPINNING[type]
+          ? SPIN_BOUNDS
+          : MOVED_BOUNDS;
+      }
+    }
+    return mesh;
+  }
+
+  /**
+   * The mesh `old` holding `capacity` instances (none drawn yet): a new mesh on its
+   * model and material (no shader compiled again), its instance attributes sized anew,
+   * the old one's GPU buffers freed, in its place in the scene
+   */
+  resize(old: InstancedMesh, capacity: number): InstancedMesh {
+    const geometry = old.geometry;
+    // (the model's buffers sent again, its instance ones at their new size)
+    geometry.dispose();
+    for (const name of INSTANCE_ATTRIBUTES) {
+      const attribute = geometry.getAttribute(name);
+      if (attribute) {
+        geometry.setAttribute(
+          name,
+          new InstancedBufferAttribute(
+            new Float32Array(capacity * attribute.itemSize),
+            attribute.itemSize
+          )
+        );
+      }
+    }
+    const mesh = new InstancedMesh(geometry, old.material, capacity);
+    if (old.instanceColor) {
+      mesh.instanceColor = new InstancedBufferAttribute(
+        new Float32Array(capacity * 3).fill(1),
+        3
+      );
+    }
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = old.frustumCulled;
+    old.parent?.add(mesh);
+    old.removeFromParent();
+    old.dispose();
     return mesh;
   }
 
@@ -11271,6 +11377,20 @@ export function landmarkGround(
   loaded: boolean
 ): number {
   return loaded ? island.heightAt(landmark.x, landmark.y) : landmark.z;
+}
+
+/** The props' instance attributes on their models (besides the matrix and color) */
+const INSTANCE_ATTRIBUTES = ["hubBiome", "hubTint", "hubHue"];
+/** Each instance's sphere widened this much for the culling: the wind, the parts... */
+const MOVED_BOUNDS = 2;
+/** ...the turning parts (round a hub anywhere in the model) */
+const SPIN_BOUNDS = 3;
+
+/** The first `count` instances of an attribute sent again to the GPU (not all) */
+export function sendFirst(attribute: InstancedBufferAttribute, count: number) {
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0, count * attribute.itemSize);
+  attribute.needsUpdate = true;
 }
 
 /** Writes the props' instances into their meshes (the scratch values kept) */
@@ -11314,18 +11434,29 @@ export class PropPlacer {
     }
   }
 
-  /** The mesh draws its first `count` instances, sent again to the GPU */
+  /**
+   * The mesh draws its first `count` instances, only them sent again to the GPU; none:
+   * not drawn at all (no program bound, no buffer sent), culled as a whole by the
+   * sphere round them
+   */
   static commit(mesh: InstancedMesh, count: number) {
     mesh.count = count;
-    mesh.instanceMatrix.needsUpdate = true;
-    for (const name of ["hubBiome", "hubTint", "hubHue"]) {
+    mesh.visible = count > 0;
+    if (count === 0) {
+      return;
+    }
+    sendFirst(mesh.instanceMatrix, count);
+    for (const name of INSTANCE_ATTRIBUTES) {
       const attribute = mesh.geometry.getAttribute(name);
       if (attribute) {
-        attribute.needsUpdate = true;
+        sendFirst(attribute as InstancedBufferAttribute, count);
       }
     }
     if (mesh.instanceColor) {
-      mesh.instanceColor.needsUpdate = true;
+      sendFirst(mesh.instanceColor, count);
+    }
+    if (mesh.frustumCulled) {
+      mesh.computeBoundingSphere();
     }
   }
 }
@@ -11350,22 +11481,22 @@ export class HubProps {
     private readonly island: Island,
     parent: Object3D,
     /** Drawn within this distance (px): the profile */
-    private readonly range = DEFAULT_RANGE
+    private readonly range = DEFAULT_RANGE,
+    /** The low props drawn within this share of it (the profile's `lowRange`) */
+    low = 1
   ) {
     this.meshes = island.info.propTypes.map((type) => {
-      const mesh = this.materials.mesh(type, MAX_PER_TYPE);
+      const mesh = this.materials.mesh(type, FIRST_CAPACITY);
       if (mesh) {
         parent.add(mesh);
       }
       return mesh;
     });
-    this.ranges2 = island.info.propTypes.map((type) => {
-      let r = range;
-      if (DETAIL_TINTS[type]) {
-        r *= DETAIL_RANGE;
-      } else if (FAUNA[type]) {
-        r *= FAUNA_RANGE;
-      }
+    this.ranges2 = island.info.propTypes.map((type, k) => {
+      const geometry = this.meshes[k]?.geometry;
+      geometry?.computeBoundingBox();
+      const height = geometry?.boundingBox?.max.z ?? Infinity;
+      const r = propTypeRange(type, range, height, low);
       return r * r;
     });
     this.tints = island.info.propTypes.map((type) => propTints(type));
@@ -11428,6 +11559,10 @@ export class HubProps {
             continue;
           }
           counts[prop.type]++;
+          // (beyond its mesh's capacity: counted, the mesh grown below)
+          if (index >= mesh.instanceMatrix.count) {
+            continue;
+          }
           this.placer.set(
             mesh,
             index,
@@ -11457,14 +11592,33 @@ export class HubProps {
       ) {
         continue;
       }
+      const index = counts[landmark.type]++;
+      if (index >= mesh.instanceMatrix.count) {
+        continue;
+      }
       this.placer.set(
         mesh,
-        counts[landmark.type]++,
+        index,
         landmark,
         landmarkGround(island, landmark, loaded),
         landmark.biome,
         this.tints[landmark.type]
       );
+    }
+    // More props of a type than its mesh holds: grown, all placed again
+    let grown = false;
+    this.meshes.forEach((mesh, type) => {
+      if (mesh && counts[type] > mesh.instanceMatrix.count) {
+        this.meshes[type] = this.materials.resize(
+          mesh,
+          propCapacity(counts[type])
+        );
+        grown = true;
+      }
+    });
+    if (grown) {
+      this.update(x, y, true);
+      return;
     }
     this.meshes.forEach((mesh, type) => {
       if (mesh) {
@@ -11472,6 +11626,21 @@ export class HubProps {
       }
     });
     this.far?.place(x, y);
+  }
+
+  /**
+   * Runs `compile` (the renderer compiling the scene's shaders) with every type's mesh
+   * shown: their programs ready before a type first comes near (no hitch on the way)
+   */
+  compileAll(compile: () => void) {
+    const meshes = this.meshes.filter((mesh) => mesh !== null);
+    for (const mesh of meshes) {
+      mesh.visible = true;
+    }
+    compile();
+    for (const mesh of meshes) {
+      mesh.visible = mesh.count > 0;
+    }
   }
 
   /** Placed again at the next update (new regions loaded) */

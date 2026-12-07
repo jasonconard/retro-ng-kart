@@ -290,6 +290,10 @@ export class HubService {
         this.chunks.update(spawn.x, spawn.y);
       }
       this.props.update(spawn.x, spawn.y, true);
+      // Every prop type's shader compiled now, not when it first comes near
+      this.props.compileAll(() =>
+        this.renderer.compile(this.scene, this.camera)
+      );
       this.racerService.resetHeight(this.player);
       this.cameraGround = this.player.h;
       this.controls.setMode(ControlsType.keyboard);
@@ -578,7 +582,12 @@ export class HubService {
     }
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
-    this.props = new HubProps(island, scene, profile.propRange);
+    this.props = new HubProps(
+      island,
+      scene,
+      profile.propRange,
+      profile.lowRange
+    );
     // The landmarks beyond the props: in the near pass up to its camera's reach (a
     // little short: whole), in the far one from the props' range to the profile's
     if (profile.landmarkRange > profile.propRange) {
