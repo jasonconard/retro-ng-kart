@@ -1943,7 +1943,63 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A head beside the road (along x, 27 long, its front +y facing the stream): see
    * culvertHead(), its moss PARTS (culvertParts) */
   culvert: (b) => culvertHead(b),
+  // ---- Neon Harbour's security fence round its circuit (harbour_fence.py) ----
+  /** A chain-link panel with barbed wire on top, 16 long along x (sections laid end
+   * to end, stretched to fit by their scale), its barbed arms leaning out (-y): see
+   * harbourFence() */
+  harbourfence: (b) => harbourFence(b),
 };
+
+const FENCE_POST = "#5d646c";
+const FENCE_WIRE = "#9aa4ad";
+const FENCE_BARB = "#4a4f55";
+const FENCE_FOOT = "#a8a59d";
+
+/**
+ * A section of Neon Harbour's security fence along x, 16 long (sections laid end to
+ * end; the ground at z 0, ~10 high: over a kart): a galvanised post at each end on its
+ * concrete foot, a top and a bottom rail, the chain-link mesh as thin crossed strands
+ * between them (diamonds), an arm leaning out (-y) on each post carrying three strands
+ * of barbed wire, their barbs
+ */
+function harbourFence(b: LowPolyBuilder) {
+  const half = 8;
+  const top = 7.6;
+  const low = 0.5;
+  for (const x of [-half, half]) {
+    b.box([x, 0, 0], 0.9, 0.9, 0.4, 0, FENCE_FOOT);
+    b.prism([x, 0, -0.5], [x, 0, top + 0.4], 0.3, 0.26, 5, FENCE_POST);
+    // (the arm, out and up from the post's top)
+    b.prism([x, 0, top + 0.2], [x, -1.9, top + 1.8], 0.12, 0.12, 3, FENCE_POST);
+  }
+  b.prism([-half, 0, top], [half, 0, top], 0.14, 0.14, 4, FENCE_POST);
+  b.prism([-half, 0, low], [half, 0, low], 0.1, 0.1, 4, FENCE_POST);
+  // (the mesh: crossed strands, 5 diamonds along the section)
+  const cells = 5;
+  const w = (half * 2) / cells;
+  for (let k = 0; k < cells; k++) {
+    const x0 = -half + k * w;
+    b.prism([x0, 0, low], [x0 + w, 0, top], 0.06, 0.06, 3, FENCE_WIRE);
+    b.prism([x0 + w, 0, low], [x0, 0, top], 0.06, 0.06, 3, FENCE_WIRE);
+  }
+  // (the barbed wire along the arms, a few barbs crossing each strand)
+  for (let s = 1; s <= 3; s++) {
+    const y = (-1.9 * s) / 3;
+    const z = top + 0.2 + (1.6 * s) / 3;
+    b.prism([-half, y, z], [half, y, z], 0.06, 0.06, 3, FENCE_BARB);
+    for (const x of [-4.5, 0.5, 5]) {
+      const bx = x + s - 2;
+      b.prism(
+        [bx - 0.25, y - 0.25, z - 0.3],
+        [bx + 0.25, y + 0.25, z + 0.3],
+        0.05,
+        0.05,
+        3,
+        FENCE_BARB
+      );
+    }
+  }
+}
 
 const CULVERT_DARK = "#2b2a27";
 
@@ -4020,16 +4076,17 @@ function gardenPropParts(b: LowPolyBuilder, part: PropPart) {
     b.box([0, 0, 3.2], 4.6, 1.8, 0.5, 0, BARN_RED);
   });
   part(2, 1, 0, () => {
-    // (its legs, seat and back)
-    for (const x of [-4.2, 4.2]) {
-      b.box([x, 0.4, 0], 0.8, 2.6, 2.6, 0, WOOD_DARK);
-      b.box([x, -1.2, 2.6], 0.6, 0.6, 3.6, 0, WOOD_DARK);
+    // (its legs, seat and back: 6.2 long, 3.8 high, ~9 px long and ~5.7 px high at
+    // 100 %: two seats, lower than a kart)
+    for (const x of [-2.6, 2.6]) {
+      b.box([x, 0.25, 0], 0.5, 1.6, 1.6, 0, WOOD_DARK);
+      b.box([x, -0.75, 1.6], 0.4, 0.4, 2.2, 0, WOOD_DARK);
     }
-    for (const y of [-0.3, 1.1]) {
-      b.box([0, y, 2.6], 10, 1.2, 0.5, 0, WOOD);
+    for (const y of [-0.2, 0.7]) {
+      b.box([0, y, 1.6], 6.2, 0.75, 0.3, 0, WOOD);
     }
-    for (const z of [4, 5.4]) {
-      b.box([0, -1.3, z], 10, 0.4, 1, 0, WOOD_LIGHT);
+    for (const z of [2.4, 3.2]) {
+      b.box([0, -0.8, z], 6.2, 0.25, 0.6, 0, WOOD_LIGHT);
     }
   });
   part(4, 1, 0, () => {
@@ -4096,16 +4153,17 @@ const MAGAZINES = ["#e8503a", "#3f8fd8", "#f0d040", "#e070b0", "#f4f1ea"];
  */
 function streetPropParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
-    // (cast iron sides, wooden slats on the seat and the back)
-    for (const x of [-4.4, 4.4]) {
-      b.box([x, 0.3, 0], 0.6, 2.8, 2.6, 0, STREET_IRON);
-      b.box([x, -1.3, 2.6], 0.5, 0.5, 3.4, 0, STREET_IRON);
+    // (cast iron sides, wooden slats on the seat and the back: 6.2 long, 3.6 high,
+    // ~9 px long and ~5.5 px high at 100 %: two seats, lower than a kart)
+    for (const x of [-2.7, 2.7]) {
+      b.box([x, 0.2, 0], 0.4, 1.7, 1.6, 0, STREET_IRON);
+      b.box([x, -0.8, 1.6], 0.3, 0.3, 2, 0, STREET_IRON);
     }
-    for (const y of [-0.5, 0.5, 1.5]) {
-      b.box([0, y, 2.6], 10, 0.8, 0.4, 0, WOOD_LIGHT);
+    for (const y of [-0.3, 0.3, 0.9]) {
+      b.box([0, y, 1.6], 6.2, 0.5, 0.25, 0, WOOD_LIGHT);
     }
-    for (const z of [3.6, 4.8]) {
-      b.box([0, -1.4, z], 10, 0.3, 0.8, 0, WOOD);
+    for (const z of [2.2, 2.95]) {
+      b.box([0, -0.85, z], 6.2, 0.2, 0.5, 0, WOOD);
     }
   });
   part(2, 1, 0, () => {
@@ -4329,9 +4387,9 @@ function busStopParts(b: LowPolyBuilder, part: PropPart) {
     b.box([-7.6, 0, 1], 0.25, 4.8, 9, 0, SHELTER_GLASS);
     b.box([0, -0.2, 11], 17, 6.6, 0.6, 0, SHELTER_ROOF);
     b.box([0, -0.2, 10.8], 16.6, 6.2, 0.3, 0, STEEL_DARK);
-    // (the bench along the back)
-    b.box([0, -1.6, 0], 9, 0.4, 2.8, 0, STEEL_DARK);
-    b.box([0, -1.4, 2.8], 9, 1.6, 0.4, 0, WOOD_LIGHT);
+    // (the bench along the back, at the streets' benches' height)
+    b.box([0, -1.6, 0], 7, 0.4, 1.6, 0, STEEL_DARK);
+    b.box([0, -1.4, 1.6], 7, 1.4, 0.3, 0, WOOD_LIGHT);
     // (a lit poster on the open side, both faces)
     for (const x of [7.4, 7.8]) {
       b.tri([x, -2.2, 2], [x, 2, 2], [x, 2, 9], AD_LIGHT, true, true);
@@ -11835,8 +11893,8 @@ const FAR_MODELS: Record<
       });
       part(2, 1, 0, () => {
         // (the bench: its seat, its back)
-        b.box([0, 0.4, 0], 10, 2.6, 3.1, 0, WOOD);
-        b.box([0, -1.3, 3.1], 10, 0.4, 3.3, 0, WOOD_LIGHT);
+        b.box([0, 0.25, 0], 6.2, 1.6, 1.9, 0, WOOD);
+        b.box([0, -0.8, 1.9], 6.2, 0.25, 1.9, 0, WOOD_LIGHT);
       });
       part(4, 1, 0, () => {
         // (the clothesline: two posts, the washing as one sheet)

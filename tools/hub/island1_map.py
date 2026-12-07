@@ -49,6 +49,7 @@ from forge_valley import dress_forge_valley
 from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
                           gala_light)
 from illusion_garden import dress_illusion_garden
+from harbour_fence import fence_harbour
 from neon_harbour import dress_harbour, mast_light
 from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
@@ -1105,7 +1106,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "galaprop",
               # (the culverts' stone heads where a stream passes under a road or a
               # trail: streams.py)
-              "culvert"]
+              "culvert",
+              # (Neon Harbour's chain-link fence with barbed wire round its circuit,
+              # its sections: harbour_fence.py)
+              "harbourfence"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2679,6 +2683,16 @@ def export(data, out_dir, holes=()):
         fin, props, PROP_TYPES, CELL, site_dressed(fin, "city"), CITY_LOT,
         CITY_BUILDINGS, [resample_px(r) for r in data["roads"]], trails, HUB_PROP_SCALE,
         A_WATER, SEED + 2061)
+    # Neon Harbour's security fence round its circuit's square, open where its spur
+    # road comes in (last: every other site, road, trail and prop stays where it was;
+    # the fence inside the square, on its dry ground)
+    harbour_rows, harbour_cols = square_cells(
+        next(c for c in CIRCUITS if c["id"] == "harbour"), CELL)
+    props = fence_harbour(
+        fin, props, PROP_TYPES, CELL,
+        (harbour_cols.start * CELL, harbour_rows.start * CELL,
+         (harbour_cols.stop - 1) * CELL, (harbour_rows.stop - 1) * CELL),
+        trails, HUB_PROP_SCALE, SEED + 2063)
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     sites = []
