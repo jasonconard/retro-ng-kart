@@ -461,8 +461,10 @@ bushes) fill the cells left, every other biome unchanged. Only the swamp's ponds
   BOARDWALKS; no river nor lake straight on from the far end for WALK_RUNOUT px,
   `dry_ahead`: the kart driving off it lands on the bank, not in the water beyond a
   thin strip of mud; a pond straight on within WALK_GAP px of the far end: the
-  boardwalk carried over it and the mud before it, `carry_over`, if still within
-  BOARDWALK_SPAN, else kept as it was): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
+  boardwalk carried over it and the mud before it, `carry_over`, if at most
+  WALK_CARRIED px long then, else kept as it was: WALK_GAP 40, WALK_CARRIED 360 gave
+  the two that ended 32 px short of a pond, from (9 856, 18 800) and (10 496, 18 208)
+  heading west, a dry way off, the 14 others unchanged): the forest trails' wooden bridge spans (WALK_TYPE `bridgewood`, 24 px
   each, stretched 85-115 % to fit, their handrails solid as on the roads), 6 px onto
   each bank; the pond's points in their strip (WALK_HALF px each side, beyond the
   handrails) become a bridge's deck (`bridges.lay_walkway`: water + bridge bits, the
@@ -478,7 +480,7 @@ wider over the water) is the third box of `glow.png`, cropped to where it shines
 the engine: BIOME_WEATHERS `swamp` (morning mist, fireflies and fog common; « Feux du
 marais » `marsh-lights`, a night of green-blue haze and fireflies, uncommon). Today:
 395 swamp trees, 1 051 glowing reeds, 183 + 125 small glowing mushrooms, 113 wisps,
-16 boardwalks (89 spans, 521 deck points), 5 cabins; glow box 424 x 348. Drive one:
+16 boardwalks (103 spans, 574 deck points), 5 cabins; glow box 424 x 348. Drive one:
 (13183, 16100) heading south across the pond to (13183, 16370). The 16th, which ended
 on a one-cell strip between its pond and the river (11 797, 15 683, heading
 south-west), now crosses a pond lobe at (13 076, 14 952) heading east-south-east (the
@@ -1258,7 +1260,7 @@ cliff) and a `gardenprop` bench (variant 2) facing it.
 `island.json`: the trails appended to `roads` (after the circuits' roads), their half
 width 13 in `roadHalves`, `roadStyles` ("road" / "trail") and `trailColor`; chunks.ts
 draws a trail's ribbon in its earth colour, its edges darker and narrower, a little
-lower than a road's (the road wins where a trail starts under it); not painted far
+lower than a road's (it stops under the road's edge: see Road junctions); not painted far
 away (natural ground, no road bit). The minimap gets a thin line. Island 1: crests
 (13520, 2688), (23808, 6064); cliffs (3488, 4192), (3968, 17312); falls (14646, 5056),
 (19859, 6370); ruins (26404, 16375), (23141, 16823); the alien ship (19210, 14540);
@@ -1302,11 +1304,16 @@ samples of two roads whose centrelines come within the narrower half (`MEET`), a
 least 20° apart (`MIN_ANGLE`: side by side, a merge, gets none), its closest point; and
 each road's end within the two halves of another road (a road stopping short of the
 other's centreline). Each gets a disc of radius `1.5 x half / sin(angle)` (at most 2.2
-halves; an end: at least half the gap plus a half), the overlapping ones merged (15 on
-island 1). chunks.ts draws a disc of the road's colour (2 rings of 20 segments, no
+halves; an end: at least half the gap plus a half; two roads ending there, one going
+on from the other: `1.5 x half`, the wide disc bulged past the bend's outer edge),
+the overlapping ones merged (15 on island 1). chunks.ts draws a disc of the road's colour (2 rings of 20 segments, no
 rim) in the ribbons' mesh of the chunk holding its centre, `JUNCTION_LIFT` 0.5 px above
 the ribbons, at its centre's height or the ground's if higher; none touching water,
-lava or a bridge. A ribbon's rim vertex lying on another road (within its half less 2
+lava or a bridge, none in the city biome (city_streets.py's decal paints the sidewalks
+and carriageways up to the roads: the disc took that paint, cut in steps; the roads
+just cross there). A trail's samples inside a road (`covered`) are left out but the
+last before it leaves the road, laid on the ground (no lift) under the road's ribbon:
+its square end no longer shows on the road. A ribbon's rim vertex lying on another road (within its half less 2
 px: `covered`) takes the core's colour, so the roads joined read as one surface (not on
 the bridges nor the trails).
 

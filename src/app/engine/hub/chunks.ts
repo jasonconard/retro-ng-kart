@@ -136,6 +136,8 @@ export class Chunks {
   private readonly water: Rgb;
   private readonly ice: Rgb;
   private readonly snowBiome: number;
+  /** The city's biome: its streets' decal draws its crossings (no disc there) */
+  private readonly cityBiome: number;
   private readonly roadSamples: RoadSamples[];
   /** Where the roads meet: their rims left out on each other, a disc at each */
   private readonly junctions: RoadJunctions;
@@ -182,6 +184,7 @@ export class Chunks {
     this.water = this.linear(info.waterColor);
     this.ice = this.linear(info.iceColor);
     this.snowBiome = info.biomes.findIndex((biome) => biome.id === "snow");
+    this.cityBiome = info.biomes.findIndex((biome) => biome.id === "city");
     this.roadSamples = info.roads.map((road, k) =>
       Chunks.sampleRoad(
         road,
@@ -550,6 +553,11 @@ export class Chunks {
       let previousBridge = false;
       // (each point across: on another road, its rim left out)
       let previousOn: boolean[] = [];
+      // (a trail's points on a road: only the last before it leaves the road kept, the
+      // trail tucked under the road's edge; drawn to the road's centreline, its square
+      // end, laid on the slope across the trail, came out over the road's surface)
+      const under = (k: number) =>
+        road.trail && this.junctions.covered(road.x[k], road.y[k], r);
       for (let k = 0; k < n; k++) {
         const cx = road.x[k];
         const cy = road.y[k];
@@ -557,7 +565,11 @@ export class Chunks {
           inside(cx, cy) ||
           (k > 0 && inside(road.x[k - 1], road.y[k - 1])) ||
           (k < n - 1 && inside(road.x[k + 1], road.y[k + 1]));
-        if (!near) {
+        const tucked = near && under(k);
+        if (
+          !near ||
+          (tucked && (k === 0 || under(k - 1)) && (k === n - 1 || under(k + 1)))
+        ) {
           previous = null;
           continue;
         }
@@ -572,7 +584,9 @@ export class Chunks {
         for (const offset of offsets) {
           const px = cx + nx * offset;
           const py = cy + ny * offset;
-          const z = Math.max(center, height(px, py, center)) + lift;
+          // (a trail's end under a road: on the ground, below the road's ribbon)
+          const z =
+            Math.max(center, height(px, py, center)) + (tucked ? 0 : lift);
           row.push(px - x0, -(py - y0), z);
           // (the bridges and the trails keep their rims)
           on.push(!bridge && !road.trail && this.junctions.covered(px, py, r));
@@ -657,7 +671,10 @@ export class Chunks {
    * The junctions centred in a chunk (its corner and size in map px): a disc of the
    * road's colour each, no rim, just above the ribbons, its rings at its centre's
    * height or the ground's if higher (one height for the roads meeting there); none
-   * touching the water, the lava or a bridge (the bridges stay as they are)
+   * touching the water, the lava or a bridge (the bridges stay as they are), none in
+   * the city (its streets' decal, tools/hub/city_streets.py, paints the sidewalks and
+   * the carriageways up to the roads: a disc wider than the roads took that paint, cut
+   * in steps, on its rim; the roads simply cross there, as its streets do)
    */
   private junctionDiscs(
     x0: number,
@@ -699,6 +716,9 @@ export class Chunks {
         Math.max(base, height(px, py, base)) + ROAD_LIFT + JUNCTION_LIFT,
       ]);
       const biome = island.attrAt(junction.x, junction.y) & ATTR_BIOME;
+      if (biome === this.cityBiome) {
+        continue;
+      }
       const triangle = (a: number, b: number, c: number) => {
         positions.push(...xyz[a], ...xyz[b], ...xyz[c]);
         for (let v = 0; v < 3; v++) {

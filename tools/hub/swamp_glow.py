@@ -72,8 +72,10 @@ WALK_CLEAR = 24
 #: kart driving off it lands on the bank, not in the water beyond a thin strip of mud
 WALK_RUNOUT = 48
 #: A pond straight on within this far (px) past a boardwalk's far end: the boardwalk
-#: carried over it too (the kart never drives off the planks into it)
-WALK_GAP = 24
+#: carried over it too (the kart never drives off the planks into it), then this long
+#: at most (px of water and mud, from bank to bank)
+WALK_GAP = 40
+WALK_CARRIED = 360
 #: The floor at least this high above the pond (px)
 WALK_CLEARANCE = 2
 #: The cabins at a boardwalk's end: at most this many, this far apart (px), the
@@ -160,9 +162,9 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
     def carry_over(x, y, dx, dy, a, b, ex, ey):
         """A pond straight on within WALK_GAP px of a boardwalk's far end (ex, ey):
         the boardwalk carried over it (and the next ones as close), its end and
-        far bank moved past the last; kept as it was if that would make it too long,
-        cross anything but the swamp's ponds and the mud between, or end where it
-        can't. Returns (b, ex, ey)"""
+        far bank moved past the last; kept as it was if that would make it longer
+        than WALK_CARRIED, cross anything but the swamp's ponds and the mud between,
+        or end where it can't. Returns (b, ex, ey)"""
         far, t = None, 0
         while t <= (far or 0) + WALK_GAP:
             j, i = cell_of(ex + dx * t, ey + dy * t)
@@ -175,7 +177,7 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
             return b, ex, ey
         b2 = b + far + cell
         ex2, ey2 = x + dx * (b2 + cell), y + dy * (b2 + cell)
-        if b2 - a > BOARDWALK_SPAN[1] or not free(ex2, ey2) or \
+        if b2 - a > WALK_CARRIED or not free(ex2, ey2) or \
                 not dry_ahead(ex2, ey2, dx, dy) or \
                 ponds[cell_of(ex2 + dx * 4, ey2 + dy * 4)]:
             return b, ex, ey
