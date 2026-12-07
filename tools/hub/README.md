@@ -201,8 +201,11 @@ wherever one of the two lots beside is built or a park:
   carriageway, kept off the buildings' footprints, the sites and the props already
   there: `streetprop` (the 6th number a bit per model: bench 1 facing the street,
   bin 2, fire hydrant 4, planter 8 with a small birch in it) on FURNISHED of the
-  sidewalks' stretches; `trafficlight` on two opposite corners of the zebra crossings
-  of 4 streets on the main avenues (one north-south street in TRAFFIC_AVENUE: ~1
+  sidewalks' stretches (the bench, as the gardens' `gardenprop` 2, its far model and
+  the bus shelter's, is 6.2 model units long and ~3.7 high: ~9 px long, ~5.5 px high
+  at 100 %, two seats, lower than a kart; it was 10 long and 6.4 high, ~16 x 10 px
+  with its 110 %, far bigger than the kart; their places and scales unchanged);
+  `trafficlight` on two opposite corners of the zebra crossings of 4 streets on the main avenues (one north-south street in TRAFFIC_AVENUE: ~1
   crossing in 3, 177 lights on island 1), its heads facing +y and +x in opposition,
   red then green every 6 s (`signalMaterial` in `hub-props.ts`, on the hub's own clock
   `HUB_TIME` in `hub-wind.ts`, advanced by the hub's service; lit at night); `busstop`
@@ -1710,6 +1713,40 @@ No new prop type. Compared with the island before (props, heights, water, region
 files, decals' texels, island.json): outside the box x 3 150..3 900, y 11 700..12 450
 nothing changes; inside, 15 water points, 13 props removed, 43 added, ~2 000 texels of
 the street decal; the regions r1-5 and r1-6, shore.png, minimap.png and far.bin change there only.
+
+## Neon Harbour's security fence (`harbour_fence.py`)
+
+Neon Harbour's circuit, laid into the island on the west coast (`circuits.py`,
+`harbour`), is closed off like an industrial port by a chain-link fence topped with
+barbed wire, with a single way in. `fence_harbour` runs last in the export (after
+`dress_city_park`, before the glow map; SEED + 2063, none drawn: the fence is regular),
+so every other site, road, trail, prop and the relief stay exactly as they were.
+
+- The line: INSET (12) px inside the circuit square's sides (its corners (1 344, 8 192)
+  and (2 880, 9 728)): its north side from the sea, its east side, its south side back
+  west; sampled every STEP px, a sample on the water (sea, canal, bridge) or within
+  ROAD_CLEAR (10) px of a road's flagged points (the spur road, the circuit's track)
+  left open. On the sea's side (west) and along the canal (south) no fence: it stops at
+  the quay's edge (half a step past the last dry sample), the water closing the way (a
+  kart falling in is fished out on the dry ground).
+- The sections: each straight run of open line cut into sections of equal length, about
+  SECTION_PX (24 px: the model's 16 units at 100 %), their scale stretching the model to
+  fit (100-110 %), turned along the run (as the circuits' fences), their barbed arms
+  (the model's -y) out of the square. `harbourfence` (end of PROP_TYPES; hub-props.ts
+  `harbourFence`): a galvanised post at each end on its concrete foot, top and bottom
+  rails, the chain-link mesh as crossed strands (5 diamonds), an arm leaning out on each
+  post carrying three strands of barbed wire and their barbs; ~12 px high, ~14 with its
+  arms (over a kart). Solid [8, 1] (island.ts SOLID_PROPS): the kart stops on it.
+- Here: 133 sections in 4 runs (3 228 px): the north side from (1 450, 8 204) to the
+  north-east corner, the east side down to the opening, on to the south-east corner,
+  the south side to the canal's end (2 473, 9 732); 2 ends at the water. The only
+  opening: where the spur road comes in, centred on (2 868, 9 561), 94 px wide. No
+  plant to remove (the circuit's ground is bare), no trail near.
+
+Compared with the export before: the regions' heights and flags, island.json (but its
+prop types, `harbourfence` at the end) and every prop identical; 133 props added, in
+r0-4 and r1-4 only. `check_island.py` passes unchanged (no new prop on a road, in the
+water or floating).
 
 ## Small things on the ground (`ground_details.py`)
 

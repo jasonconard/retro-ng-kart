@@ -528,6 +528,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   galaprop: 8.5,
   // (a culvert's head beside a road or a trail: its headwall)
   culvert: [14, 1.8],
+  // (Neon Harbour's security fence round its circuit: its sections, thin along x)
+  harbourfence: [8, 1],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
