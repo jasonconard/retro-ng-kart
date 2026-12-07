@@ -1646,7 +1646,7 @@ site seen in the game from its road (the arch, the dressing).
 | frost-peak (Frost Peak) | outdoor | no | laid (`circuits.py`, `built`, `tilt`: on the slope's plane) on the slope south of the pass, its station still dressed on the pass (`frost_pass.py`), spur road from the road up to the pass | OK (arch on its start line, rot 270°; the observatory seen up on the left) |
 | ice-arena (Patinoire Glacier) | outdoor arena | yes | laid, spur road from the north | OK (its arch was edge-on to its spur road: fixed) |
 | volcano-jungle (Jungle Volcanique) | outdoor | yes | laid (the volcano, its lava, its road) | OK |
-| lava-works (Lava Works) | outdoor (a valley of forges) | yes | dressed (`forge_valley.py`: a valley dug, forges) | OK; not laid |
+| lava-works (Lava Works) | outdoor (a valley of forges) | yes | laid (`circuits.py`, `built`: its lava 4 px under its causeway, its blocks as `forge`) in the lowland below its valley of forges (`forge_valley.py`, still at the road's end, unchanged), spur road from the road's hairpin | OK (arch on its start line, its north-west corner) |
 | crater-arena (Cratère) | outdoor arena | yes | laid, gate through its rim | OK |
 | alien-ship (Vaisseau alien) | indoor (the ship) | yes | teleport pad on the crash crater's rim (`alien_crash.py`: the ship) | OK |
 | illusions (Route des illusions) | outdoor (a mountain road under the moon) | yes | dressed (`illusion_garden.py`: arches to nowhere, mirrors, endless stairs) | OK; not laid |
@@ -2236,6 +2236,34 @@ the bridges nor the trails).
   other sites unchanged (the trails' indices shifted by the spur road). In the game:
   the spur road down from the village, the gate, the whole loop driven; the walls stop
   the kart.
+- Lava Works (`lava-works`, a `built` track with a relief: its void's heightmap, the
+  lava 4 px under the track, `VOID_DEPTH`, stamped as the other heightmaps): x0 25904,
+  y0 8320, no turn, biome `forgevalley` spilt 16 cells round it, road half 52 (its half
+  48 and its edge's 4). In the lowland at the volcano's eastern foot, below its valley
+  of forges (`LAVA_VALLEY` (0.875, 0.36), in `FORMER_SITES` and `KEPT_PLACES`: the
+  valley, its canals, forges, rails and lampposts dressed there as before; the banks'
+  clearance round it too), ~600 px down the slope from the valley's south-east flank
+  (out of its reach: r > 1.75), 352 px east of Jungle Volcanique's square (more than
+  its blend) and 680 px from the sea: closer, coast_sites.py's CIRCUIT_CLEAR (500 px)
+  took coast cells out of its candidates and its global shuffle moved the four fishing
+  villages (one on the coast just north-east) and the wrecks. Flat at the lowland's
+  median, 47 px (25..65 under the square). The circuit's lava (its three colours: warm,
+  lava) inside the loop: 2 244 lava points (the island's `lava` bit: the kart falls in
+  and is put back; its 128 px border filled as ground, EDGE_FILL: the track's outside
+  is cinders); its ten floating brick blocks as `forge` (`buildings` with no variant:
+  the forge's 68 units on the box's long side, its furnace facing the track; `forge`
+  in check_island's WET_OK); its 24 lamps as `lamppost` 67 % (turned as the valley's:
+  their lamp over the track). Start (26 112, 8 480) at its north-west corner heading
+  east, the valley up on the left; spur road `[LAVA_ROAD, LAVA_BEND, LAVA_TRACK]` (last
+  in ROADS) from the hairpin of the road up to the valley (24 452, 8 600) east, north of
+  Jungle Volcanique's track, to the track's west side (26 040, 8 690), ~250 px before
+  the start; a signpost at its junction. Compared with the island before (two exports:
+  heights, water, lava, roads, biomes, attributes, every prop, island.json): every
+  change inside x 24 448..27 568, y 7 952..9 984 px (the square, its blend and spill,
+  the spur), but the signpost at (24 840, 7 655) whose Lava Works arrow points to the
+  new start; Jungle Volcanique's square, the valley, the coast, the streams, the woods,
+  the other roads and trails unchanged (the trails' indices shifted by the spur and the
+  track).
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,

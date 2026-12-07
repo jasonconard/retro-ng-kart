@@ -209,7 +209,7 @@ SITES = [
     ("frost-peak", "Frost Peak", None, None),
     ("ice-arena", "Patinoire Glacier", None, None),
     ("volcano-jungle", "Jungle Volcanique", None, None),
-    ("lava-works", "Lava Works", 0.875, 0.36),
+    ("lava-works", "Lava Works", None, None),
     ("crater-arena", "Cratère", None, None),
     ("alien-ship", "Vaisseau alien", *ALIEN_PAD),
     ("illusions", "Route des illusions", 0.62, 0.85),
@@ -283,6 +283,16 @@ NINJA_JUNCTION = (0.21, 0.18)
 NINJA_ROAD = (5985 / (W * CELL), 3637 / (H * CELL))
 NINJA_STREET = (6287 / (W * CELL), 4030 / (H * CELL))
 NINJA_GATE = (6287 / (W * CELL), 4352 / (H * CELL))
+# The end of the road up the volcano (Lava Works' site before its track was laid into
+# the island south-east of it: its valley of forges still dug and dressed there,
+# forge_valley.py); its spur road from the road's hairpin below the valley (a point on
+# it, map px) east along the volcano's foot, north of Jungle Volcanique's square, to
+# the track's west side, ~250 px before its start (map px: on the track, short of its
+# centreline)
+LAVA_VALLEY = (0.875, 0.36)
+LAVA_ROAD = (24452 / (W * CELL), 8600 / (H * CELL))
+LAVA_BEND = (25300 / (W * CELL), 8500 / (H * CELL))
+LAVA_TRACK = (26040 / (W * CELL), 8690 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
@@ -290,12 +300,12 @@ NINJA_GATE = (6287 / (W * CELL), 4352 / (H * CELL))
 # piece after it, all over the desert), the trails too
 FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
                 "tina": TINA_JUNCTION, "frost-peak": FROST_PASS,
-                "ninja-maze": NINJA_JUNCTION}
+                "ninja-maze": NINJA_JUNCTION, "lava-works": LAVA_VALLEY}
 # The sites moved onto their circuit whose former place is still the site for the
 # plateaus, the mountain's hamlets and refuges, the coast's and desert's sites, the
 # parapets and the half tunnels (in its turn among the sites: they all stay as they
 # were round it); no plateau at their start (a tilted circuit's own slope there)
-KEPT_PLACES = ("frost-peak",)
+KEPT_PLACES = ("frost-peak", "lava-works")
 #: Cells either side of a road kept where a circuit's ring is eased (`keep_roads`)
 KEPT_BANKS = 3
 
@@ -324,7 +334,7 @@ ROADS = [
      ICE_JUNCTION],
     # East: the jungle and the volcano
     ["village", (0.46, 0.55), (0.56, 0.52), (0.66, 0.47), "volcano-jungle",
-     (0.84, 0.40), "lava-works"],
+     (0.84, 0.40), LAVA_VALLEY],
     # South-east: the desert, the space centre
     # (skirting the alien crater: on from its junction below)
     [(0.56, 0.52), (0.56, 0.62), CRATER_JUNCTION, ALIEN_JUNCTION],
@@ -356,6 +366,8 @@ ROADS += [
     [FROST_ROAD, FROST_BEND, FROST_TRACK],
     # (to Dédale Ninja's gate, through its village; last, as Cratère's)
     [NINJA_ROAD, NINJA_STREET, NINJA_GATE],
+    # (to Lava Works' track, just before its start; last, as Cratère's)
+    [LAVA_ROAD, LAVA_BEND, LAVA_TRACK],
 ]
 
 # ---------------------------------------------------------------------------
@@ -2053,8 +2065,8 @@ def place_props(data, fin, fall_props=()):
                            sites, SITE_CLEAR, SEED + 2000)
     # The banks' reeds, water lilies and wet pebbles (their own random numbers, after
     # the small things: they stay where they were)
-    lava_works = next((np.array(cell((x, y))) * CELL for s, _, x, y in SITES
-                       if s == "lava-works"), None)
+    # (round its valley of forges: its former place, FORMER_SITES)
+    lava_works = np.array(cell(FORMER_SITES["lava-works"])) * CELL
     props += place_banks(fin, names, taken, buildings + props + list(fall_props),
                          PROP_TYPES, CELL, sites, SITE_CLEAR, lava_works, SEED + 2023)
     # The wildlife: birds, butterflies, fish, crabs (their own random numbers, after all)

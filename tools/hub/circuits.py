@@ -6,7 +6,9 @@ island's ground blended into it around its square, and its road as a wide ribbon
 
 A circuit built by tools/build_circuits.py (`built`: its spec in tools/circuit_specs.py)
 has no module of its own: its centerline is the spec's straight segments, its map has
-no relief (no heightmap: flat) and no light baked in. A flat circuit on a slope
+no light baked in and no relief (no heightmap: flat) but its void's (Lava Works: its
+lava a little under its track, its heightmap's, laid as the other circuits'). A flat
+circuit on a slope
 (`tilt`) is laid on the plane fitted to the island's ground round its square (a gentle
 incline instead of a cut and a fill); `keep_roads`: the island's roads near its square
 keep their ground where it is eased into the island's (fin["roads_kept"]); `spill`: its
@@ -271,6 +273,36 @@ CIRCUITS = [
         # (in its walled courts: a pagoda in the widest, cherry trees in the others at
         # least `court` px across)
         "courts": {"court": 128, "pagoda": 256},
+    },
+    {
+        # Lava Works: its causeway over a lava lake in the lowland at the volcano's
+        # eastern foot, below its valley of forges (its former site, the end of the road
+        # up the volcano, where forge_valley.py dresses it: the valley, its lava canals,
+        # forges and rails unchanged, ~600 px up the slope from the square's north-west
+        # corner), between Jungle Volcanique's square (west) and the fishing village on
+        # the coast (north-east: 680 px from the sea, beyond coast_sites.py's
+        # CIRCUIT_CLEAR, the coast's sites unchanged); not turned (its start at its
+        # north-west corner, heading east, the valley up on the left); a spur road from
+        # the road's hairpin below the valley east, north of Jungle Volcanique's track,
+        # to the track's west side, just before its start (island1_map.py). Its own
+        # relief (built: its lava 4 px under its track, build_circuits.py's VOID_DEPTH)
+        # set on the lowland's median, eased into the slope down to the sea
+        "id": "lava-works",
+        "x0": 25904, "y0": 8320, "turns": 0,
+        # (the circuit's half and its edge's 4 px)
+        "road_half": 52,
+        "built": True,
+        # (the valley's black cinders and slag, spilt round its square: the lake's
+        # shore, a noisy edge on the jungle's lowland)
+        "biome": "forgevalley",
+        "spill": 16,
+        # (its lamps: the valley's lampposts, at their sprites' height, 26 px)
+        "sprites": {"lamp": ("lamppost", 67)},
+        # Its dark brick blocks standing in the lava (the map's floating boxes) as the
+        # valley's forges (their walls the circuit's bricks, island.ts SOLID_PROPS): no
+        # variant, the forge's 68 model units matched to the box's long side, its
+        # furnace facing the track
+        "buildings": ("forge", None, 68),
     },
 ]
 
@@ -879,7 +911,8 @@ def _props(spec, meta, size, prop_types):
             near = track[np.argmin(np.hypot(track[:, 0] - x, track[:, 1] - y))]
             props[-1][4] = int(round(math.degrees(math.atan2(-(near[0] - x),
                                                              -(near[1] - y))))) % 360
-            props[-1].append(variant)
+            if variant is not None:
+                props[-1].append(variant)
     if "maze" in spec:
         # (its walls: one hub section per piece of a box's side; the model 24 units
         # long, drawn HUB_PROP_SCALE bigger)
@@ -893,9 +926,17 @@ def _props(spec, meta, size, prop_types):
         if name not in sprites:
             continue
         hub, pct, *variant = sprites[name]
+        track = track_px(spec) if hub == "lamppost" else None
         for p in sprite["positions"]:
             put(hub, p["x"], p["y"], pct * rng.uniform(0.85, 1.15), rng.integers(360))
             props[-1] += variant
+            if track is not None:
+                # (a lamppost turned as forge_valley.py's along their road: its front
+                # away from the nearest point of the track, its lamp over it)
+                x, y = props[-1][1:3]
+                near = track[np.argmin(np.hypot(track[:, 0] - x, track[:, 1] - y))]
+                props[-1][4] = int(round(math.degrees(math.atan2(near[0] - x,
+                                                                 near[1] - y)))) % 360
     if "maze" in spec:
         # (none in its gate: the spur road's way)
         c, r, w, h = spec["maze"]["gate"]
