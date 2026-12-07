@@ -968,12 +968,14 @@ Options per circuit (its CIRCUITS entry): `arena` (no track of its own: the isla
 road flags kept in its square), `rim` / `apron` (a round mound eased over `apron` px
 beyond the rim's crest instead of the square blend), `built` (made by
 tools/build_circuits.py from tools/circuit_specs.py: its centreline the spec's segments,
-`_centerline`; no heightmap means flat at the ring's median; no light baked in),
+`_centerline`, or its own script's `centerline()` when the spec has none (Circuit
+Tina's, tools/tina_map.py); no heightmap means flat at the ring's median; no light
+baked in),
 `tilt` (laid on the least-squares plane of the ground round it), `lake` / `pools` /
 `sea` (its void or water handled as water), `deck` (a bridge deck over its water),
 `roof` (a deck raised on a building), `sprites`
 (its sprite types as hub props, at a share of their size), `buildings` (its map's
-boxes as a hub type), `headings`, `boxes`, `spill` (its biome spilt round the square,
+boxes as a hub type; `skip_facades`: the boxes of these facades left out), `headings`, `boxes`, `spill` (its biome spilt round the square,
 a noisy edge), `swept` (no weather cover on its decal: `hubSwept` in hub-light.ts),
 `bare` (no wild grass on its decal), `unlit` (a hand-drawn map, no light to divide
 out), `fit` / `floor` / `smooth` / `torrent` / `despike` / `cut` / `road_red` /
@@ -1034,12 +1036,22 @@ Today (base px, props, the export's summary):
   `soupprop` 2 (60 %), broccoli `soupprop` 4 (50 %), toadstools `mushroom` (72 %); 73
   props.
 - Circuit Tina (`tina`, `built`): x0 5 888, y0 10 976, 2 turns, meadow, road half 60,
-  flat at 64 px. In the open meadow north-west of its former site, the crossroads of
-  the roads from the village, Retro City and the gala (TINA_JUNCTION (0.26, 0.62): its
-  flags and billboards kept). Start (6 863, 11 999) on its south straight heading west;
-  spur `[TINA_ROAD, TINA_BEND, TINA_TRACK]` from the village road (7 062, 12 755).
-  Sprites: flags `tinaprop` 4, tyre stacks `tinaprop` 2; its map's five stands as
-  `tinastand` 1 (`buildings`, turned toward the track, `track_px`); 64 props.
+  flat at 64 px. Drawn by its own script (tools/tina_map.py, its spec `built_by`: a
+  modern circuit, its centreline the script's `centerline()`). In the open meadow
+  north-west of its former site, the crossroads of the roads from the village, Retro
+  City and the gala (TINA_JUNCTION (0.26, 0.62): its flags and billboards kept). Start
+  (6 828, 11 998) on its south straight heading west; spur `[TINA_ROAD, TINA_BEND,
+  TINA_TRACK]` from the village road (7 062, 12 755), meeting the diagonal before the
+  straight. Sprites: flags `tinaprop` 4, tyre stacks `tinaprop` 2; its map's two
+  infield stands (La Paroi's, the back straight's) as `tinastand` 1 (`buildings`,
+  turned toward the track, `track_px`), its start straight's stands and its pits left
+  out (`skip_facades`: tina_ring.py lays the venue's grandstand and pits there); 62
+  props. Its three anti-gravity sections (curled walls in the race, the engine's
+  `antiGravity`) lie flat on the island: their blue road, neon edges and chevrons
+  painted on its decal, around (6 027, 11 805) La Paroi, (6 747, 11 455) Le Toboggan,
+  (6 047, 11 175) L'Épingle Magnétique. Not curled in the hub (left for later: the
+  hub's ground is one heightfield, a wall needs its own mesh and the hub kart's
+  pose).
 - Frost Peak (`frost-peak`, `fit`, `run`): its mountain run (tools/frost_peak_map.py,
   map 1 408 px, its precise heightmap -35..~350 px) at x0 15 808, y0 5 344 (square
   x 15 808–17 232, y 5 344–6 768), not turned, snow. On the slope south of the pass:
@@ -1283,7 +1295,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | harbour (Neon Harbour) | outdoor | laid late (`sea`, `deck`) on the west coast; its port dressed at the road's end (`neon_harbour.py`), its fence (`harbour_fence.py`) |
 | urban-tour (Visite Urbaine) | outdoor | dressed (`urban_tour.py`); not laid |
 | rooftop-arena (Toit Néon) | arena | laid late (`roof`) east of its neon block (`neon_rooftop.py`) |
-| tina (Circuit Tina) | outdoor | laid (`built`), its venue (`tina_ring.py`) |
+| tina (Circuit Tina) | outdoor | laid (`built`, drawn by tools/tina_map.py; its anti-gravity sections flat), its venue (`tina_ring.py`) |
 | gala (Soirée de Gala) | indoor | building (`galapalace`) and its garden (`gala_gardens.py`) |
 | robot-factory (Usine de robots) | indoor | building (`factory`) |
 | soup-forest (Forêt Potage) | outdoor | laid (`built`), its kitchen (`soup_forest.py`) |

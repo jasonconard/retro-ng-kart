@@ -284,7 +284,10 @@ CIRCUITS = [
         # start straight along its south side, heading west, seen from the road); a
         # spur road from the road to the village north to the track just before its
         # start (island1_map.py); its grandstand, timing tower and pits along that
-        # straight (tina_ring.py). Flat (no heightmap): set on the meadow
+        # straight (tina_ring.py). Flat (no heightmap): set on the meadow. Drawn by
+        # its own script (tools/tina_map.py: its centerline its spline's; its three
+        # anti-gravity sections, curled walls in the race, lie flat here: their blue
+        # road and neon painted on its map, the hub drives them flat)
         "id": "tina",
         "x0": 5888, "y0": 10976, "turns": 2,
         # (the circuit's half and its edge's 4 px)
@@ -293,7 +296,10 @@ CIRCUITS = [
         "biome": "meadow",
         # Its walled stands (the map's buildings: boxes) as the hub's grandstands: hub
         # type, variant, model length (matched to the box's long side), facing the track
+        # (its start straight's stands and its pits' box left out: tina_ring.py lays
+        # the venue's covered grandstand and pits there)
         "buildings": ("tinastand", 1, 76),
+        "skip_facades": ("stand", "pits"),
     },
     {
         # Frost Peak: its mountain run on the slope below the pass (its former site,
@@ -572,14 +578,18 @@ SITE_ARCH_OUT = 18
 
 def _centerline(spec):
     """The circuit's centerline (circuit px, a closed loop): its module's curve, or a
-    built circuit's straight segments (tools/circuit_specs.py, in tiles), ~3 px apart"""
+    built circuit's straight segments (tools/circuit_specs.py, in tiles), ~3 px apart
+    (a built one drawn by its own script since: its module's)"""
     tools = os.path.join(ROOT, "tools")
     if tools not in sys.path:
         sys.path.insert(0, tools)
     if spec.get("built"):
         from circuit_specs import SPECS, T
-        loop = next(s for s in SPECS if s["id"] == spec["id"])["centerline"]
-        return _densify_loop(np.array(loop, float) * T)
+        built = next(s for s in SPECS if s["id"] == spec["id"])
+        if "centerline" in built:
+            return _densify_loop(np.array(built["centerline"], float) * T)
+        # (built by its own script since, its map as flat as a built one's: Circuit
+        # Tina's, tools/tina_map.py, its curve's samples ~8 px apart)
     mod = _circuit_module(spec["id"])
     if hasattr(mod, "centerline"):
         # (its script's polyline, its straights' ends only: ~3 px apart)
@@ -1808,6 +1818,8 @@ def _props(spec, meta, size, prop_types):
         hub, variant, length = spec["buildings"]
         track = track_px(spec)
         for b in meta.get("buildings", []):
+            if b.get("facade", "wall") in spec.get("skip_facades", ()):
+                continue
             put(hub, b["x"], b["y"], unit * max(b["sizeX"], b["sizeY"]) / length, 0)
             x, y = props[-1][1:3]
             near = track[np.argmin(np.hypot(track[:, 0] - x, track[:, 1] - y))]

@@ -11,6 +11,7 @@ import { LowPolyModel } from "../world/lowpoly";
 import { CircuitVolcano } from "../world/volcano";
 import { CircuitGenerator } from "../world/generator";
 import { CircuitTrap } from "../traps/trap";
+import { AntiGravityZone } from "../world/antigravity";
 
 /** Weather of a circuit */
 export interface CircuitWeather {
@@ -229,6 +230,11 @@ export interface Circuit {
    * it as walls). Their grounds are just above a wall: the AIs' paths avoid them.
    */
   ledges?: boolean;
+  /**
+   * Anti-gravity sections: the road curls up into a banked wall there (drawn only: the
+   * physics stays on the flat map), the karts and the camera rolling with it
+   */
+  antiGravity?: AntiGravityZone[];
   /** An arena: where the karts start (the player first) */
   spawns?: (Point & { direction: number })[];
   /** An arena: its item boxes (else rows across the racing line) */

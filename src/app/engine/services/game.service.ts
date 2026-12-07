@@ -93,6 +93,10 @@ import { beltPush, Belts } from "../world/belts";
 import { Generator } from "../world/generator";
 import { ShipLights } from "../world/ship-lights";
 import { Traps } from "../traps/traps";
+import { AntiGravity } from "../world/antigravity";
+import { AntiGravityRig } from "../world/antigravity-rig";
+import { AntiGravityView } from "../world/antigravity-view";
+import { playAntiGravitySound } from "../world/antigravity-sound";
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
@@ -363,6 +367,13 @@ export class GameService {
   private glows: Glows | null = null;
   private volcano: Volcano | null = null;
   private belts: Belts | null = null;
+  /** Anti-gravity sections: the karts and the camera laid on them, their drawing */
+  private antiGravity: AntiGravityRig | null = null;
+  private antiGravityView: AntiGravityView | null = null;
+  /** The player on a section (its hum played going in) */
+  private onAntiGravity = false;
+  /** Where the camera looks (the player's kart ahead) */
+  private readonly lookTarget = new Vector3();
   private generator: Generator | null = null;
   private shipLights: ShipLights | null = null;
   private traps: Traps | null = null;
@@ -603,6 +614,17 @@ export class GameService {
         const reliefs = this.circuitService.buildReliefs();
         if (reliefs) {
           scene.add(reliefs);
+        }
+        if (circuit.antiGravity?.length) {
+          const track = new AntiGravity(circuit.antiGravity);
+          this.antiGravity = new AntiGravityRig(track);
+          this.antiGravityView = new AntiGravityView(
+            scene,
+            track,
+            circuit.three.tex,
+            circuit.width,
+            circuit.height
+          );
         }
         const heightAt = (x: number, y: number) =>
           this.circuitService.heightAt(x, y);
@@ -2511,6 +2533,7 @@ export class GameService {
     this.powers?.render(now);
     this.volcano?.render(now);
     this.belts?.render(now);
+    this.antiGravityView?.render(now);
     this.generator?.render(now);
     this.shipLights?.render(now);
     this.traps?.render(now, now - this.startTime, this.race.racers);
@@ -2624,6 +2647,39 @@ export class GameService {
     return racer.prevH + (racer.h - racer.prevH) * alpha;
   }
 
+  /**
+   * A kart's bluish glow on an anti-gravity section (its number: 0 the player), under
+   * it on the surface (its object's place less its height along the normal), trailing
+   * behind it (its heading: world radians)
+   */
+  private surfaceGlow(
+    index: number,
+    obj: Object3D,
+    pose: { nx: number; ny: number; nz: number; strength: number } | null,
+    heading: number,
+    height: number
+  ) {
+    const view = this.antiGravityView;
+    if (!view) {
+      return;
+    }
+    if (!pose || !obj.visible) {
+      view.glow(index, 0, 0, 0, 0, 0, 1, 0, 0);
+      return;
+    }
+    view.glow(
+      index,
+      obj.position.x - pose.nx * height,
+      obj.position.y - pose.ny * height,
+      obj.position.z - pose.nz * height,
+      pose.nx,
+      pose.ny,
+      pose.nz,
+      heading,
+      pose.strength
+    );
+  }
+
   /** Places the player's kart and the camera behind it; returns the camera's rotation. */
   private renderPlayer(alpha: number, now: number, delta: number): number {
     const player = this.race.player;
@@ -2695,11 +2751,32 @@ export class GameService {
       camera.position.x += (Math.random() - 0.5) * shake;
       camera.position.z += (Math.random() - 0.5) * shake;
     }
-    camera.lookAt(
+    this.lookTarget.set(
       driverObj.position.x + CAMERA_FOCUS * cos * view,
       driverObj.position.y + CAMERA_FOCUS * sin * view,
       this.cameraGround + player.z - CAMERA_HEIGHT + this.cameraPitch
     );
+    // An anti-gravity section: the kart on its surface, the camera rolling with it
+    if (this.antiGravity) {
+      const height = driverObj.position.z - ground;
+      const pose = this.antiGravity.placeKart(driverObj, x, y, ground);
+      this.antiGravity.placeCamera(
+        camera,
+        this.lookTarget,
+        x,
+        y,
+        ground,
+        pose,
+        delta
+      );
+      this.surfaceGlow(0, driverObj, pose, angle, height);
+      const on = (pose?.strength ?? 0) > 0.5;
+      if (on && !this.onAntiGravity) {
+        this.audioService.synth((ctx, out) => playAntiGravitySound(ctx, out));
+      }
+      this.onAntiGravity = on;
+    }
+    camera.lookAt(this.lookTarget);
 
     // Drifting: the kart shakes
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
@@ -2714,13 +2791,14 @@ export class GameService {
    */
   private renderOpponents(alpha: number, now: number, cameraRotation: number) {
     const facing = degToRad(cameraRotation - 180);
-    for (const racer of this.race.racers) {
+    for (const [index, racer] of this.race.racers.entries()) {
       const obj = racer.design?.obj;
       if (!racer.ai || !obj) {
         continue;
       }
       if (racer.outAt >= 0) {
         obj.visible = false;
+        this.antiGravityView?.glow(index + 1, 0, 0, 0, 0, 0, 1, 0, 0);
         continue;
       }
       const x = racer.prevX + (racer.x - racer.prevX) * alpha;
@@ -2735,6 +2813,18 @@ export class GameService {
         fall.z;
       // (three skips what is out of the camera's view)
       obj.visible = fall.visible && !GameService.blinkOff(racer, now);
+      if (this.antiGravity) {
+        const ground = this.kartHeight(racer, x, y, alpha);
+        const height = obj.position.z - ground;
+        const pose = this.antiGravity.placeKart(obj, x, y, ground);
+        this.surfaceGlow(
+          index + 1,
+          obj,
+          pose,
+          degToRad(GameService.interpolateRotation(racer, alpha) - 90),
+          height
+        );
+      }
       if (!obj.visible) {
         continue;
       }
@@ -2799,6 +2889,10 @@ export class GameService {
     this.volcano = null;
     this.belts?.dispose();
     this.belts = null;
+    this.antiGravityView?.dispose();
+    this.antiGravityView = null;
+    this.antiGravity = null;
+    this.onAntiGravity = false;
     this.generator?.dispose();
     this.generator = null;
     this.shipLights?.dispose();

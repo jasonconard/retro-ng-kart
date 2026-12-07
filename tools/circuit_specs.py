@@ -4,7 +4,8 @@ A spec with `built_by` is now built by its own script (build_circuits.py skips i
 Peak's keeps only its name and theme: its track is its script's (tools/frost_peak_map.py),
 read from there by the hub's tools (tools/hub/circuits.py lays it on the island).
 Dédale Ninja's too (tools/ninja_castle_map.py, a castle in relief: the hub's tools lay
-it, tools/hub/ninja_castle.py).
+it, tools/hub/ninja_castle.py). Circuit Tina's (tools/tina_map.py: a modern circuit,
+its anti-gravity sections; flat, laid as a built one, its centreline its script's).
 
 Centerlines in 32px tiles (a 40×40 grid), driven in their order (the start on the first
 segment). Regions: rectangles in map pixels.
@@ -56,16 +57,7 @@ SPECS = [
     },
     {
         "id": "tina", "name": "Circuit Tina", "theme": "tina", "kind": "open",
-        "half": 56, "sky": "#86c3f0",
-        "centerline": [(8, 8), (32, 8), (36, 12), (36, 24), (30, 28), (22, 24), (14, 30),
-                       (8, 34), (4, 28), (4, 12)],
-        "off_texture": "off", "edge": [(220, 30, 40), (245, 245, 245)],
-        "decor": [
-            {"name": "flag", "image": "flag", "width": 7, "height": 20, "count": 30},
-            {"name": "tires", "image": "tires", "width": 12, "height": 12, "count": 30, "spread": 50},
-        ],
-        "boxes": [{"count": 5, "sizes": [96, 160], "heights": [40, 56], "facade": "wall",
-                   "clearance": 50}],
+        "built_by": "tools/tina_map.py",
     },
     {
         "id": "urban-tour", "name": "Visite Urbaine", "theme": "urban", "kind": "walls",
