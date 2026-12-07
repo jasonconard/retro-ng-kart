@@ -553,6 +553,37 @@ side (the pieces at (along, across) px from the site). In it:
 1 hall, 2 pagodas, a bell pavilion, 2 torii, 9 dummies, 3 targets, the footbridge, 5
 watchtowers, 17 cherry trees, 21 reeds, 10 lilies; the pond 88 points.
 
+## The woods' variety (`woodland.py`)
+
+The generic woods (meadow, forest, taiga, the low mountain's pines: BIOMES) repeated a
+few models. The export calls `dress_woodland` last, after the ninja village (its own
+random numbers, SEED + 2030): a small share of their trees (oak, birch, pine, as each
+biome lists; none with a 6th number) is replaced in place by `woodland`, a prop drawn
+in variants (PARTS bits; SOLID_VARIANTS in `island.ts`):
+
+- 1 a clump of three slender silver birches (white bark, black marks, pale crowns),
+  solid 3; 2 an autumn broadleaf (russet, orange, gold crown, fallen leaves), 3; 4 a
+  dead tree, grey and bare, snapped high, 2.6; 8 a mossy trunk fallen along x, its root
+  plate up, mushrooms along it, [14, 3]; 16 a mossy stump, 3.2.
+- The birches and the autumn trees come in groves: the island cut in GROVE (1100 px)
+  squares, each drawn a theme (birch, autumn or none, the biome's odds); a tree in a
+  themed grove becomes its variant at the biome's share, elsewhere a few become dead
+  trees, fallen trunks or stumps.
+- A fallen trunk only where it lies flat (FALLEN_SLOPE between its ends), its length
+  clear of water, roads (ROAD_CLEAR), trails (TRAIL_CLEAR) and any other prop's foot
+  (FALLEN_CLEAR); else a stump.
+- No variant within BUILDING_KEEP of a made thing (not a plant), DRESSED_KEEP of the
+  dressed sites (forge valley, illusion garden, ninja village), SITE_KEEP of the
+  others; the other biomes (swamp, jungle, sakura...) untouched.
+- Sizes: of the trees kept, SAPLINGS become small (55..78 %), GIANTS big (135..165 %,
+  far from the roads and buildings only).
+
+The variants sway in the wind (SWAY, `partSwayMaterial`: the parts not shown stay
+folded, unmoved). Nothing is added or moved. Today: forest 151 autumn, 113 birch
+clumps, 55 dead, 72 fallen, 86 stumps; meadow 38, 48, 13, 4, 20; taiga 167 birch
+clumps, 75 dead, 47 fallen, 63 stumps; rock 15 dead, 2 fallen, 8 stumps (977 in all);
+140 saplings, 124 giants.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale

@@ -511,3 +511,30 @@ describe("hub props: Dédale Ninja's hidden village", () => {
     expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4]);
   });
 });
+
+describe("hub props: the woods' variety", () => {
+  it("draws its five variants as parts, the fallen trunk and stump low", () => {
+    const geometry = propModel("woodland");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    expect(part).toBeTruthy();
+    const bits = new Set<number>();
+    let top = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      bits.add(bit);
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const z = position?.getZ(i) ?? 0;
+      if (bit === 8) {
+        expect(x).toBeLessThanOrEqual(14.5);
+        expect(z).toBeLessThan(10);
+      }
+      if (bit === 16) {
+        expect(z).toBeLessThan(6);
+      }
+      top = Math.max(top, z);
+    }
+    expect(top).toBeGreaterThan(25);
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16]);
+  });
+});

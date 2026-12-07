@@ -39,6 +39,7 @@ from desert_sites import place_desert_sites
 from forge_valley import dress_forge_valley
 from illusion_garden import dress_illusion_garden
 from ninja_village import dress_ninja_village
+from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
 from banks import place_banks
@@ -840,7 +841,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "impossible", "monolith", "floatrock",
               # (Dédale Ninja's watchtowers; its training dummies, shuriken targets and
               # footbridge: variants, ninja_village.py)
-              "watchtower", "ninjaprop"]
+              "watchtower", "ninjaprop",
+              # (the woods' variety: birch clumps, autumn trees, dead trees, mossy
+              # fallen trunks and stumps: variants, woodland.py)
+              "woodland"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1960,6 +1964,14 @@ def export(data, out_dir):
         next(np.array(cell((x, y))) * CELL for s, _, x, y in SITES if s == "ninja-maze"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
         HUB_PROP_SCALE, A_WATER, SEED + 2026)
+    # The woods' variety: a few of the generic woods' trees replaced by birch clumps,
+    # autumn trees, dead trees, fallen trunks and stumps, a few resized (last: every
+    # site, road, trail and other prop stays where it was)
+    props, _ = dress_woodland(
+        fin, names, props, PROP_TYPES, CELL,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES] +
+        [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
+        trails, HUB_PROP_SCALE, SEED + 2030)
     hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
