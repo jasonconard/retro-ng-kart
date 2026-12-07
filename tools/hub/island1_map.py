@@ -31,7 +31,8 @@ from arches import clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
-from circuits import CIRCUITS, decal_image, start_px, stamp_circuits, track_px
+from circuits import (CIRCUITS, decal_image, square_cells, start_px, stamp_circuits,
+                      track_px)
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
 from coast_sites import place_coast_sites
@@ -204,8 +205,8 @@ SITES = [
     ("dojo-arena", "Dojo Sakura", None, None),
     ("ninja-maze", "Dédale Ninja", 0.21, 0.18),
     ("valhalla", "Valhalla", 0.41, 0.17),
-    ("frost-peak", "Frost Peak", 0.57, 0.23),
     # (on their circuit's start: the circuit is laid into the island, circuits.py)
+    ("frost-peak", "Frost Peak", None, None),
     ("ice-arena", "Patinoire Glacier", None, None),
     ("volcano-jungle", "Jungle Volcanique", None, None),
     ("lava-works", "Lava Works", 0.875, 0.36),
@@ -261,13 +262,36 @@ TINA_JUNCTION = (0.26, 0.62)
 TINA_ROAD = (7062 / (W * CELL), 12755 / (H * CELL))
 TINA_BEND = (7090 / (W * CELL), 12150 / (H * CELL))
 TINA_TRACK = (7012 / (W * CELL), 11930 / (H * CELL))
+# The pass on the road to Patinoire Glacier (Frost Peak's site before its track was laid
+# into the island on the slope south of it: its high-altitude station still dressed
+# there, frost_pass.py); its spur road from the road up to the pass (a point on it, map
+# px) south-east down to the track's north-west corner, through a bend so it comes in
+# along the track's north side, just before its start (map px: on the track, short of
+# its corner)
+FROST_PASS = (0.57, 0.23)
+FROST_ROAD = (15865 / (W * CELL), 5019 / (H * CELL))
+FROST_BEND = (15990 / (W * CELL), 5300 / (H * CELL))
+FROST_TRACK = (16100 / (W * CELL), 5344 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
 # random numbers are drawn only away from the sites, a site moved would move every
 # piece after it, all over the desert), the trails too
 FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
-                "tina": TINA_JUNCTION}
+                "tina": TINA_JUNCTION, "frost-peak": FROST_PASS}
+# The sites moved onto their circuit whose former place is still the site for the
+# plateaus, the mountain's hamlets and refuges, the coast's and desert's sites, the
+# parapets and the half tunnels (in its turn among the sites: they all stay as they
+# were round it); no plateau at their start (a tilted circuit's own slope there)
+KEPT_PLACES = ("frost-peak",)
+#: Cells either side of a road kept where a circuit's ring is eased (`keep_roads`)
+KEPT_BANKS = 3
+
+
+def kept_places():
+    """SITES, those KEPT_PLACES at their former places"""
+    return [(s, label) + (FORMER_SITES[s] if s in KEPT_PLACES else (x, y))
+            for s, label, x, y in SITES]
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
@@ -279,7 +303,7 @@ ROADS = [
     [DOJO_JUNCTION, "ninja-maze", (0.30, 0.14), "valhalla"],
     # North: the forest, the mountain
     ["village", (0.40, 0.48), SOUP_JUNCTION, (0.40, 0.28), "valhalla"],
-    [SOUP_JUNCTION, (0.45, 0.33), (0.52, 0.30), "frost-peak", (0.62, 0.25),
+    [SOUP_JUNCTION, (0.45, 0.33), (0.52, 0.30), FROST_PASS, (0.62, 0.25),
      ICE_JUNCTION],
     # East: the jungle and the volcano
     ["village", (0.46, 0.55), (0.56, 0.52), (0.66, 0.47), "volcano-jungle",
@@ -311,6 +335,8 @@ ROADS += [
     [SOUP_ROAD, SOUP_BEND, SOUP_TRACK],
     # (to Circuit Tina's track, just before its start; last, as Cratère's)
     [TINA_ROAD, TINA_BEND, TINA_TRACK],
+    # (to Frost Peak's track, just before its start; last, as Cratère's)
+    [FROST_ROAD, FROST_BEND, FROST_TRACK],
 ]
 
 # ---------------------------------------------------------------------------
@@ -697,7 +723,8 @@ def generate():
     height = np.where(bridges, height, height + (smooth - height) * soft)
     # Flat site plateaus (the sites moved onto their circuit keep theirs at their former
     # places: the roads and trails there stay as they were)
-    for sid, _, x, y in SITES + [(s, "", x, y) for s, (x, y) in FORMER_SITES.items()]:
+    for sid, _, x, y in kept_places() + [(s, "", x, y) for s, (x, y)
+                                         in FORMER_SITES.items() if s not in KEPT_PLACES]:
         sx, sy = cell((x, y))
         r = np.hypot(XX - sx, YY - sy)
         # (a teleport pad's smaller: on the crater's rim)
@@ -1353,7 +1380,7 @@ def place_buildings(data, fin):
     taken = np.zeros((H, W), dtype=bool)
     blocked = ndimage.binary_dilation(fin["water"]) | fin["lava"] | fin["road"] | \
         fin["bridge"]
-    sites = {sid: np.array(cell((x, y))) * CELL for sid, _, x, y in SITES}
+    sites = {sid: np.array(cell((x, y))) * CELL for sid, _, x, y in kept_places()}
     site_pts = np.array(list(sites.values()))
     sea_dist = ndimage.distance_transform_edt(~fin["sea"]) * CELL
     flatten = []  # (cells j, i of the core, of the ring, target height)
@@ -1811,7 +1838,7 @@ def place_props(data, fin, fall_props=()):
     # (before the plants: they keep out of the ruins)
     buildings += place_ruins(fin, names, taken)
     # (the oases, statues and camps: their own random numbers, kept off the ruins)
-    sites = np.array([cell((x, y)) for _, _, x, y in SITES]) * CELL
+    sites = np.array([cell((x, y)) for _, _, x, y in kept_places()]) * CELL
     buildings += place_desert_sites(fin, names, taken, PROP_TYPES, CELL, sites,
                                     footprint_cells, HUB_PROP_SCALE, A_WATER, SEED + 2003)
     # (the salt flat and the red canyon cut out of the desert around them: the sites
@@ -1827,8 +1854,14 @@ def place_props(data, fin, fall_props=()):
     buildings += place_coast_sites(fin, names, taken, PROP_TYPES, CELL, sites, harbour,
                                    footprint_cells, HUB_PROP_SCALE, SEED + 2007)
     # (the mountain's hamlets, refuges and cable car: their own random numbers)
+    # (Frost Peak's track laid after them, KEPT_PLACES: no room kept round its square)
+    late = np.zeros_like(fin["circuit"])
+    for spec in CIRCUITS:
+        if spec["id"] in KEPT_PLACES:
+            late[square_cells(spec, CELL)] = True
     buildings += place_mountain_sites(fin, names, taken, PROP_TYPES, CELL, sites,
-                                      footprint_cells, HUB_PROP_SCALE, SEED + 2013)
+                                      footprint_cells, HUB_PROP_SCALE, SEED + 2013,
+                                      late)
     # (the crystal waste cut out of the desert's east, after all the sites: they keep
     # their places and their ground; its own random numbers)
     crystal_zone, crystal_depth = carve_crystal_waste(fin, names, taken, sites, CELL,
@@ -2053,6 +2086,24 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
     return img
 
 
+def roads_kept(data):
+    """The island's roads whose ground a circuit's ring keeps (`keep_roads`,
+    circuits.py): a weight per cell, 1 on them and their banks (KEPT_BANKS cells),
+    fading out beyond; the roads ending in a circuit's square (their spur roads, laid
+    down into it) left out"""
+    squares = np.zeros((H, W), bool)
+    for spec in CIRCUITS:
+        squares[square_cells(spec, CELL)] = True
+    mask = np.zeros((H, W), bool)
+    for pts in data["roads"]:
+        ends = [cell(pts[0]), cell(pts[-1])]
+        if any(squares[min(H - 1, int(y)), min(W - 1, int(x))] for x, y in ends):
+            continue
+        mask |= polyline_mask(pts, width=3)
+    band = ndimage.binary_dilation(mask, iterations=KEPT_BANKS)
+    return np.clip(ndimage.gaussian_filter(band.astype(float), 2) * 2, 0, 1)
+
+
 def site_arch(sid):
     """A site's arch (px): on its road (SITES_ON_ROAD), or the site itself"""
     x, y = SITES_ON_ROAD.get(sid) or next((x, y) for s, _, x, y in SITES if s == sid)
@@ -2120,6 +2171,7 @@ def export(data, out_dir, holes=()):
             fin["hole"][j0:j0 + n, i0:i0 + n] = True
         fin["keep"] = fin["hole"].copy()
     # The circuits laid into the island (their relief, road, lava, water, props)
+    fin["roads_kept"] = roads_kept(data)
     circuit_props, circuit_roads, circuit_halves, fin["circuit"] = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA))
     # The rivers' falls (their steep stretches terraced) and rapids, before the banks
@@ -2136,7 +2188,8 @@ def export(data, out_dir, holes=()):
     # bridges: the other props stay in place)
     props += lay_mountain_roads(
         fin, CELL, names, PROP_TYPES, props,
-        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
+        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL)
+         for _, _, x, y in kept_places()],
         ROAD_HALF, SEED + 2015)
     # The dirt trails to the lookouts, lone ruins, falls, lighthouses... (last: the
     # roads, bridges and every other prop stay where they were; the plants along them
@@ -2314,7 +2367,8 @@ def export(data, out_dir, holes=()):
     # where it was; the plants and walls under them removed)
     props, _ = lay_half_tunnels(
         fin, CELL, PROP_TYPES, props,
-        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL) for _, _, x, y in SITES],
+        [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL)
+         for _, _, x, y in kept_places()],
         trails, ROAD_HALF, SEED + 2053)
     # The crossroads' signposts, their arrows toward the sites the roads lead to (after
     # every site is dressed, the last trail laid and the tunnel bored, its approaches

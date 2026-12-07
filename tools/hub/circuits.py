@@ -6,7 +6,13 @@ island's ground blended into it around its square, and its road as a wide ribbon
 
 A circuit built by tools/build_circuits.py (`built`: its spec in tools/circuit_specs.py)
 has no module of its own: its centerline is the spec's straight segments, its map has
-no relief (no heightmap: flat) and no light baked in.
+no relief (no heightmap: flat) and no light baked in. A flat circuit on a slope
+(`tilt`) is laid on the plane fitted to the island's ground round its square (a gentle
+incline instead of a cut and a fill); `keep_roads`: the island's roads near its square
+keep their ground where it is eased into the island's (fin["roads_kept"]); `spill`: its
+biome spilt round its square, a noisy edge; `swept`: no weather's cover (snow) on its
+ground (its decal's `swept`); `sprites`:
+its own sprites' hub types (as SPRITE_TYPES, for this circuit only).
 
 An arena (`arena`: no track, its floor all drivable) keeps the island's roads through
 its square: its own relief cut down along them (a gate through its rim), their ribbons
@@ -35,6 +41,8 @@ ASSETS = os.path.join(ROOT, "src", "assets")
 ZERO_LEVEL = 128
 #: The island's ground blends into the circuit over this many cells around its square
 BLEND = 20
+#: A circuit's biome spilt round its square (`spill`): its noisy edge's features (cells)
+SPILL_FEATURE = 6
 #: Water and lava this close to the square's sides (cells) are filled in (they would
 #: stop at the side)
 EDGE_FILL = 8
@@ -204,6 +212,30 @@ CIRCUITS = [
         # type, variant, model length (matched to the box's long side), facing the track
         "buildings": ("tinastand", 1, 76),
     },
+    {
+        # Frost Peak: its icy track on the slope below the pass (its former site, where
+        # frost_pass.py dresses its high-altitude station: the observatory up the bowl
+        # north of the pass), a quarter turned (its start at its north-west corner,
+        # heading east along its north side, the observatory up on the left); a spur
+        # road from the road up to the pass down to the track's corner, just before
+        # its start (island1_map.py). On the plane of the slope (`tilt`), all snow
+        "id": "frost-peak",
+        "x0": 15936, "y0": 5152, "turns": 1,
+        # (the circuit's half and its edge's 4 px)
+        "road_half": 48,
+        "built": True,
+        "tilt": True,
+        # (the roads up to the pass and on to Patinoire Glacier, round two of its
+        # corners, keep their ground: island1_map.py's roads_kept)
+        "keep_roads": True,
+        "biome": "snow",
+        # (its snow spilt round its square, a noisy edge, on the bare rock of the slope)
+        "spill": 16,
+        # (its track seen when it snows: no cover of snow on its ground, hub-decals.ts)
+        "swept": True,
+        # (its snowed firs and rocks: the hub's at its sprites' size, 22 and 12 px)
+        "sprites": {"tree": ("snowpine", 52), "rock": ("rock", 67)},
+    },
 ]
 
 
@@ -257,6 +289,14 @@ def unturn(x, y, size, turns):
     for _ in range(turns % 4):
         x, y = y, size - 1 - x
     return x, y
+
+
+def square_cells(spec, cell):
+    """The circuit's square: its slices (rows, columns) of the island's cells"""
+    size = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
+    n = size // cell + 1
+    i0, j0 = spec["x0"] // cell, spec["y0"] // cell
+    return slice(j0, j0 + n), slice(i0, i0 + n)
 
 
 def start_px(spec):
@@ -332,6 +372,9 @@ def decal_image(spec, roads=()):
     if spec.get("bare"):
         # (no wild grass on its ground: hub-grass.ts)
         entry["bare"] = True
+    if spec.get("swept"):
+        # (no weather's cover on it: hub-decals.ts)
+        entry["swept"] = True
     return Image.fromarray(np.ascontiguousarray(rgba)), entry
 
 
@@ -484,6 +527,15 @@ def _stamp(spec, fin, cell, names, prop_types, mask):
     base = float(np.median(fin["h"][land]))
 
     h = base + h_rel
+    if spec.get("tilt"):
+        # (on the plane of the island's ground round the square, its least squares
+        # fit over the ring: the circuit's 0 its height at the square's middle)
+        J, I = np.nonzero(land)
+        A = np.c_[I - i0 - n / 2, J - j0 - n / 2, np.ones(len(I))]
+        (gi, gj, base), *_ = np.linalg.lstsq(A, fin["h"][J, I], rcond=None)
+        h = base + gi * (ii - n / 2) + gj * (jj - n / 2) + h_rel
+        print("circuit %s: tilted %.1f %% (%.2f, %.2f px a cell)" % (
+            cid, 100 * math.hypot(gi, gj) / cell, gi, gj))
     volcano = meta.get("volcano")
     if volcano:
         vx, vy = volcano["x"], volcano["y"]
@@ -520,7 +572,9 @@ def _stamp(spec, fin, cell, names, prop_types, mask):
     if arena:
         _rim(spec, fin, cell, size, base, h_rel, before)
     else:
-        _ease(fin, i0, j0, n)
+        _ease(fin, i0, j0, n, fin.get("roads_kept") if spec.get("keep_roads") else None)
+    if spec.get("spill"):
+        _spill(spec, fin, i0, j0, n, names.index(spec["biome"]), mask)
 
     props = _props(spec, meta, size, prop_types)
     if not arena:
@@ -546,8 +600,9 @@ def _on_island_road(prop, fin, cell, i0, j0, n, road):
     return fin["road_dist"][gj, gi] * cell < ISLAND_ROAD_CLEAR and not road[j, i]
 
 
-def _ease(fin, i0, j0, n):
-    """The ring around: the island's ground eased into the square's border"""
+def _ease(fin, i0, j0, n, keep=None):
+    """The ring around: the island's ground eased into the square's border (`keep`: a
+    weight per cell, 1 where the island's ground is kept as it was: its roads)"""
     H, W = fin["h"].shape
     J, I = np.mgrid[0:H, 0:W]
     ni = np.clip(I, i0, i0 + n - 1)
@@ -556,8 +611,29 @@ def _ease(fin, i0, j0, n):
     zone = (d > 0) & (d < BLEND) & ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
     w = np.clip(d / BLEND, 0, 1)
     w = w * w * (3 - 2 * w)
+    if keep is not None:
+        w = np.maximum(w, keep)
     target = fin["h"][nj, ni]
     fin["h"] = np.where(zone, target * (1 - w) + fin["h"] * w, fin["h"])
+
+
+def _spill(spec, fin, i0, j0, n, biome, mask):
+    """The circuit's biome spilt round its square (`spill`: up to this many cells out),
+    a noisy edge (its own random numbers, a smooth noise), never on the water, the lava
+    nor another circuit: its square no hard edge on the island's ground"""
+    H, W = fin["h"].shape
+    reach = spec["spill"]
+    win = (slice(max(0, j0 - reach), min(H, j0 + n + reach)),
+           slice(max(0, i0 - reach), min(W, i0 + n + reach)))
+    J, I = np.mgrid[win]
+    d = np.hypot(I - np.clip(I, i0, i0 + n - 1), J - np.clip(J, j0, j0 + n - 1))
+    rng = np.random.default_rng(len(spec["id"]) * 977 + 1)
+    shape = J.shape
+    g = rng.uniform(0, 1, (shape[0] // SPILL_FEATURE + 3, shape[1] // SPILL_FEATURE + 3))
+    noise = np.clip(ndimage.zoom(g, SPILL_FEATURE, order=3)[:shape[0], :shape[1]], 0, 1)
+    spilt = (d > 0) & (d < reach * (0.35 + 0.65 * noise)) & ~fin["water"][win] & \
+        ~fin["lava"][win] & ~fin["sea"][win] & ~mask[win]
+    fin["biome"][win] = np.where(spilt, biome, fin["biome"][win])
 
 
 def _rim(spec, fin, cell, size, base, h_rel, before):
@@ -687,10 +763,11 @@ def _props(spec, meta, size, prop_types):
                                                              -(near[1] - y))))) % 360
             props[-1].append(variant)
     rng = np.random.default_rng(len(cid) * 977)
+    sprites = {**SPRITE_TYPES, **spec.get("sprites", {})}
     for name, sprite in meta.get("sprites", {}).items():
-        if name not in SPRITE_TYPES:
+        if name not in sprites:
             continue
-        hub, pct, *variant = SPRITE_TYPES[name]
+        hub, pct, *variant = sprites[name]
         for p in sprite["positions"]:
             put(hub, p["x"], p["y"], pct * rng.uniform(0.85, 1.15), rng.integers(360))
             props[-1] += variant

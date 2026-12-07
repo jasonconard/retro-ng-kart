@@ -25,7 +25,8 @@ import { IslandDecal, IslandDecalPage } from "./island";
  * `soft` decal (the fields, the paths, the streets: flat paint) the facets' light is
  * softened (hubSoft, hub-light.ts: their normal bent up, as much as the decal covers),
  * so the facets' checkerboard does not drown the crops' rows; the circuits' grounds
- * and the rest of the island keep their facets.
+ * and the rest of the island keep their facets. A `swept` decal (a circuit in the snow)
+ * keeps the weather's cover off it (hubSwept, hub-light.ts: its track seen under snow).
  *
  * The decals' images are packed into a few atlas pages (tools/hub/decal_atlas.py:
  * 4096 texels a side at most, each image at a multiple of 64 texels, padded up to one
@@ -76,6 +77,8 @@ let pageCount = 0;
 let pages: number[] = [];
 /** The `soft` decals (by index: compiled in) */
 let soft: boolean[] = [];
+/** The `swept` decals (by index: compiled in) */
+let swept: boolean[] = [];
 
 /**
  * A bare decal's alpha on the CPU: a texel every MASK_PX map px (the paths are ~13 px
@@ -173,6 +176,7 @@ export function setHubDecals(
   count = kept.length;
   pages = kept.map((decal) => decal.page);
   soft = kept.map((decal) => !!decal.soft);
+  swept = kept.map((decal) => !!decal.swept);
   kept.forEach((decal, k) => {
     HUB_DECALS.uDecalRects.value[k].set(
       decal.x,
@@ -217,14 +221,15 @@ export function disposeHubDecals() {
   pageCount = 0;
   pages = [];
   soft = [];
+  swept = [];
   masks.length = 0;
   masksVersion++;
 }
 
-/** The decals' cache key part (their count, pages and softness are compiled in) */
+/** The decals' cache key part (their count, pages, softness and sweeping are compiled in) */
 export function hubDecalsKey(): string {
   return count
-    ? `-decals${count}-${pageCount}-${pages.join(".")}-${soft.map((s) => (s ? 1 : 0)).join("")}`
+    ? `-decals${count}-${pageCount}-${pages.join(".")}-${soft.map((s) => (s ? 1 : 0)).join("")}-${swept.map((s) => (s ? 1 : 0)).join("")}`
     : "";
 }
 
@@ -255,7 +260,7 @@ function decalBlock(k: number): string {
       diffuseColor.rgb = mix(diffuseColor.rgb, dC.rgb, dK2);
       hubDetail = mix(hubDetail, 1.0, dK2);${
         soft[k] ? "\n      hubSoft = max(hubSoft, dK2);" : ""
-      }
+      }${swept[k] ? "\n      hubSwept = max(hubSwept, dK2);" : ""}
     }
   }`;
 }

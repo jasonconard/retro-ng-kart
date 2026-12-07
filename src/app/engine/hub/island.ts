@@ -50,6 +50,11 @@ export interface IslandDecal {
   bare?: boolean;
   /** Flat paint (the fields, the paths, the streets): the facets' light softened under it */
   soft?: boolean;
+  /**
+   * Swept: no weather's cover (snow, sand) on it (a circuit in the snow: its track
+   * seen whatever the weather)
+   */
+  swept?: boolean;
 }
 
 /** An atlas page of the decals' images (hub-decals.ts) */

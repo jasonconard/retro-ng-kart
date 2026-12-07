@@ -21,6 +21,7 @@ function decal(page: number, k: number): IslandDecal {
     page,
     rect: [(k % 5) * 768, 0, 768, 768],
     soft: k % 2 === 0,
+    swept: k % 3 === 0,
   };
 }
 
@@ -51,6 +52,8 @@ describe("the ground's decals", () => {
     expect(code.match(/textureGrad\(uDecalPages\[0]/g)?.length).toBe(10);
     expect(code.match(/textureGrad\(uDecalPages\[1]/g)?.length).toBe(2);
     expect(code.match(/hubSoft = max/g)?.length).toBe(6);
+    // (the swept ones keep the weather's cover off: hub-light.ts)
+    expect(code.match(/hubSwept = max/g)?.length).toBe(4);
     expect(HUB_DECALS.uDecalCells.value[11].toArray()).toEqual([
       768, 0, 768, 768,
     ]);
