@@ -1827,6 +1827,45 @@ lilies, 7 pebbles (mostly the meadow lake west of the village, the jungle, fores
 sakura rivers). No brooks or springs: new water cells would move the roads, bridges,
 trails and every prop near them.
 
+## The city's quays (`quays.py`)
+
+Where the city (its biome and its streets and sidewalks, `fin["street_cells"]`) meets
+the water, the bank no longer slopes gently into it as in the countryside: a quay.
+`lay_quays` (called by `export` after the signposts, before the steps are rounded off
+and the footings laid; its own random: SEED + 2065) raises every land point within
+QUAY_REACH (6) cells of the water to its nearest water's surface (the highest one next
+to the first ring) + QUAY_LIP (8 px), flat over QUAY_FLAT cells, then falling QUAY_FALL
+px per cell back to the ground (the city stands only 2 to 5 px above the water: a
+promenade barely raised); never lowered. Faded out over ROAD_BLEND cells toward the
+roads and bridges (their profiles and decks kept: the bridges still rest on the quays,
+no step) and URBAN_BLEND cells toward the countryside (its banks kept). Left alone: the
+water, roads, bridges, lava, the circuits laid into the island and CIRCUIT_KEEP cells
+round them (Neon Harbour's own quays), `fin["keep"]`, the big solid props' footprints
+and Neon Harbour's container port (neon_harbour.py's REACH round its site: its quay's
+sections on the waterline).
+
+The wall: the quay's first ring (at least WALL_MIN px over its water) is recorded in
+`fin["quay"]`; `shore_field` (through `quay_shore`) sets those points to SHORE_LAND
+(-4) and their water neighbours to at least SHORE_WATER (48), so the engine cuts the
+shore's facets right by the land point (hub-shore.ts cutShare, its 0.12 margin: ~2 px):
+the land part drops 8 px over ~2 px, a near vertical wall. chunks.ts gives the city's
+shore facets no `hubBank` (the low banks' "natural ground"), so the steep cut is drawn
+as the city's rock: concrete grey (hub-ground.ts). On the quay's edge (WALL_IN px
+inland of the wall, off the roads by ROAD_CLEAR px, off every prop but small things,
+which are removed under them): mooring bollards along the sea (`portprop` 8, Neon
+Harbour's, every BOLLARD_STEP px or so) and a low stone railing along the river
+(`parapet` 0, the mountain roads' low wall, solid, sections end to end, gaps drawn by
+place: GAP_SHARE). No new prop type. `check_island.py` is unchanged: the quays are
+lower than the spike threshold and the water is below them (no water wall).
+
+Today: 997 wall points (the bay's shore south of the river's mouth, from x 2 350,
+y 11 800 px round to x 1 300, y 13 500 and x 2 480, y 15 850; its shore north of the
+mouth, x 1 400 to 2 350, y ~10 000, Neon Harbour's square beyond; both banks of the
+river from its mouth, x 2 600, y 10 150, up to x 4 450, y 8 150 px), 2 989 points raised (9.3 px at
+most), 67 bollards, 135 railing sections, 2 bushes removed; outside the city nothing
+changes. The fishing villages on the coast keep their beaches (their huts and piers on
+the sand).
+
 ## Waterfalls and rapids (`waterfalls.py`)
 
 The rivers' surface comes down smoothly (blurred along them), so `place_falls` (called

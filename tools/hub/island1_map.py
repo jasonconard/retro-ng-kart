@@ -49,9 +49,10 @@ from forge_valley import dress_forge_valley
 from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
                           gala_light)
 from illusion_garden import dress_illusion_garden
-from neon_harbour import dress_harbour, mast_light
+from neon_harbour import REACH as HARBOUR_REACH, dress_harbour, mast_light
 from neon_rooftop import dress_rooftop, tower_light
 from ninja_village import dress_ninja_village
+from quays import lay_quays, quay_shore
 from orbital_base import dress_orbital
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
@@ -2354,6 +2355,8 @@ def shore_field(fin):
     f = ndimage.gaussian_filter(water.astype(np.float64), SHORE_BLUR) - 0.5
     v = np.round(f * 254)
     v = np.where(water, np.maximum(v, 4), np.minimum(v, -4))
+    # (the city's quays: their walls right on the waterline, quays.py)
+    v = quay_shore(fin, v)
     return np.clip(v, -127, 127).astype(np.int8)
 
 
@@ -2636,6 +2639,13 @@ def export(data, out_dir, holes=()):
         [resample_px(r) for r in data["roads"]] + [sum(approaches, [])],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
+    # The city's quays: its banks raised into walls, bollards and railings on them
+    # (after the signposts, before the steps are rounded off: every road, bridge,
+    # trail, site and other prop stays where it was; Neon Harbour's port left alone)
+    props = lay_quays(fin, names, props, PROP_TYPES, CELL, footprint_cells, FOOTPRINTS,
+                      HUB_PROP_SCALE,
+                      [(*(np.array(cell(HARBOUR_PORT)) * CELL), HARBOUR_REACH)],
+                      SEED + 2065)
     # The relief's steps rounded off (after every site is dressed, before the footings:
     # the roads, trails, water, circuits, dressed sites, cliffs and big props' ground
     # stay as they were)
