@@ -50,6 +50,7 @@ import {
   RacingLine,
   computeRacingLine,
 } from "../ai/racing-line";
+import { RespawnPoint, missedCheckpoint, respawnPoint } from "../ai/respawn";
 import {
   Actions,
   driveTowards,
@@ -183,8 +184,6 @@ const LEAN_OUT = 0.14;
 const BELT_ARROW_LIGHT = 0.75;
 /** Fished out of the water some time after sinking (ms) */
 const FALL_RESPAWN_PAUSE = 150;
-/** Racing line points ahead, to turn the fished out kart the right way */
-const RESPAWN_HEADING_POINTS = 4;
 /** The rain falls around this point ahead of the camera (map pixels) */
 const RAIN_AHEAD = 35;
 const DEFAULT_RESPAWN_DELAY = 2000;
@@ -204,6 +203,12 @@ const CAMERA_GROUND_CLEARANCE = 3;
  */
 const OFFROAD_TICKS = 210;
 const OFFROAD_GROUND = 0.9;
+/**
+ * An AI wedged (against a wall's corner: backing up gets it nowhere) this long, never
+ * farther than STUCK_RADIUS map px from where it got stuck: carried back too (ticks)
+ */
+const STUCK_TICKS = 300;
+const STUCK_RADIUS = 12;
 /** Carried by a magnet: the camera steps back and up (both seen), smoothly (ms) */
 const CARRY_CAMERA_BACK = 10;
 const CARRY_CAMERA_UP = 5;
@@ -409,6 +414,8 @@ export class GameService {
   >();
   /** Ticks each kart has been off the road */
   private readonly offroad = new Map<Racer, number>();
+  /** Where each AI has been since when (ticks): not getting away, it is wedged */
+  private readonly wedged = new Map<Racer, Point & { ticks: number }>();
   /** How far up (+) or down the camera looks on a slope (smoothed) */
   private cameraPitch = 0;
   /** 0..1: the camera's step back while the player is carried by a magnet */
@@ -749,18 +756,22 @@ export class GameService {
     const race = this.race;
     const aiRacers = race.racers.filter((racer) => racer.ai);
     const circuit = race.circuit;
+    // (cliffs: driven off, not up; the paths go round them)
+    const cliffs = circuit.ledges ? this.cliffCells() : undefined;
     // (also where the karts fallen into the water are put back)
-    if (aiRacers.length === 0 && !circuit.water && !race.rules.items) {
+    const needed = aiRacers.length > 0 || !!circuit.water || !!race.rules.items;
+    // (a race's checkpoints driven through are the line's, sealed past their ends)
+    if (needed || !race.rules.battle) {
+      circuit.racingLine ??= computeRacingLine(
+        circuit.mapGrounds,
+        circuit.checkpoints,
+        cliffs
+      );
+    }
+    if (!needed) {
       this.line = null;
       return;
     }
-    // (cliffs: driven off, not up; the paths go round them)
-    const cliffs = circuit.ledges ? this.cliffCells() : undefined;
-    circuit.racingLine ??= computeRacingLine(
-      circuit.mapGrounds,
-      circuit.checkpoints,
-      cliffs
-    );
     this.line = circuit.racingLine;
     this.nav = race.rules.battle
       ? new NavGrid(circuit.mapGrounds, cliffs)
@@ -1481,6 +1492,7 @@ export class GameService {
         this.goals.delete(racer);
         this.paths.delete(racer);
         this.offroad.delete(racer);
+        this.wedged.delete(racer);
       }
     }
     const elapsed = now - this.startTime;
@@ -1764,8 +1776,38 @@ export class GameService {
     this.offroad.set(racer, ticks);
     if (ticks >= OFFROAD_TICKS) {
       this.offroad.set(racer, 0);
+      this.wedged.delete(racer);
+      this.startCarry(racer, now);
+    } else if (racer.ai && (this.isWedged(racer) || this.missed(racer))) {
+      this.wedged.delete(racer);
       this.startCarry(racer, now);
     }
+  }
+
+  /**
+   * An AI well past its next checkpoint on the line (knocked off it, it cut across):
+   * carried back before it (the respawn), or the lap is lost
+   */
+  private missed(racer: Racer): boolean {
+    if (!this.line || !racer.checkpoint) {
+      return false;
+    }
+    const next = this.race.circuit.checkpoints.indexOf(racer.checkpoint);
+    return missedCheckpoint(this.line, racer.ai.lineIndex, next);
+  }
+
+  /** An AI still about the place it was STUCK_TICKS ago (counted from this tick) */
+  private isWedged(racer: Racer): boolean {
+    const spot = this.wedged.get(racer);
+    if (
+      !spot ||
+      Math.hypot(racer.x - spot.x, racer.y - spot.y) > STUCK_RADIUS
+    ) {
+      this.wedged.set(racer, { x: racer.x, y: racer.y, ticks: 0 });
+      return false;
+    }
+    spot.ticks++;
+    return spot.ticks >= STUCK_TICKS;
   }
 
   private startCarry(racer: Racer, now: number) {
@@ -1847,34 +1889,25 @@ export class GameService {
         : zone.start;
       return { x: from.x, y: from.y, rotation: racer.rotation };
     }
-    const points = this.line?.points;
-    if (!points?.length) {
+    if (!this.line?.points.length) {
       return { x: racer.lastDryX, y: racer.lastDryY, rotation: racer.rotation };
     }
-    let best = 0;
-    let bestDist = Infinity;
-    for (const [i, candidate] of points.entries()) {
-      const d = GameService.getDistSq(
-        candidate.x,
-        candidate.y,
-        racer.lastDryX,
-        racer.lastDryY
-      );
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    }
-    const point = points[best];
-    const ahead = points[(best + RESPAWN_HEADING_POINTS) % points.length];
-    return {
-      x: point.x,
-      y: point.y,
-      rotation:
-        ((Math.atan2(ahead.x - point.x, ahead.y - point.y) * 180) / Math.PI +
-          360) %
-        360,
-    };
+    return this.respawnPoint(racer);
+  }
+
+  /**
+   * The racing line's point closest to where the kart left the ground, on the way to
+   * its next checkpoint (never past it: a lap lost; nor a section back)
+   */
+  private respawnPoint(racer: Racer): RespawnPoint {
+    const next = racer.checkpoint
+      ? this.race.circuit.checkpoints.indexOf(racer.checkpoint)
+      : -1;
+    return respawnPoint(
+      this.line,
+      { x: racer.lastDryX, y: racer.lastDryY },
+      next >= 0 ? next : null
+    );
   }
 
   /**
@@ -1888,50 +1921,25 @@ export class GameService {
       this.respawnInZone(racer, zone);
       return;
     }
-    const points = this.line?.points;
-    if (!points?.length) {
+    if (!this.line?.points.length) {
       racer.x = racer.lastDryX;
       racer.y = racer.lastDryY;
       this.racerService.resetHeight(racer);
       this.savePrevious(racer);
       return;
     }
-    let best = 0;
-    let bestDist = Infinity;
-    for (const [i, candidate] of points.entries()) {
-      const d = GameService.getDistSq(
-        candidate.x,
-        candidate.y,
-        racer.lastDryX,
-        racer.lastDryY
-      );
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    }
-    const point = points[best];
-    const ahead = points[(best + RESPAWN_HEADING_POINTS) % points.length];
-
-    // A checkpoint between the bank and the line counts as crossed
-    racer.x = racer.lastDryX;
-    racer.y = racer.lastDryY;
-    this.racerService.manageCheckpoints(racer, point.x, point.y);
-
+    // (before its next checkpoint: the kart drives through it, none is skipped)
+    const point = this.respawnPoint(racer);
     racer.x = point.x;
     racer.y = point.y;
     racer.lastDryX = point.x;
     racer.lastDryY = point.y;
-    // The karts head to (sin(rotation), cos(rotation))
-    racer.rotation =
-      ((Math.atan2(ahead.x - point.x, ahead.y - point.y) * 180) / Math.PI +
-        360) %
-      360;
+    racer.rotation = point.rotation;
     racer.heading = racer.rotation;
     racer.accelerationLevel = 0;
     racer.speed = 0;
     if (racer.ai) {
-      racer.ai.lineIndex = best;
+      racer.ai.lineIndex = point.index;
       racer.ai.stuckTicks = 0;
       racer.ai.recoverTicks = 0;
     }
@@ -2925,6 +2933,7 @@ export class GameService {
     this.magnets = null;
     this.carries.clear();
     this.offroad.clear();
+    this.wedged.clear();
     this.carryView = 0;
     this.cameraPitch = 0;
     if (this.scene) {
@@ -3001,11 +3010,5 @@ export class GameService {
         }
       }
     });
-  }
-
-  private static getDistSq(ax: number, ay: number, bx: number, by: number) {
-    const dx = ax - bx;
-    const dy = ay - by;
-    return dx * dx + dy * dy;
   }
 }

@@ -350,17 +350,22 @@ export class RacerService {
     if (!racer.checkpoint) {
       return;
     }
+    const circuit = this.circuitService.currentCircuit;
+    // (the line drawn on past its ends: a kart cutting round one drives through it)
+    const index = circuit.checkpoints.indexOf(racer.checkpoint);
+    const { a, b } =
+      circuit.racingLine?.sealedCheckpoints?.[index] ?? racer.checkpoint;
     const passTrough = this.isThroughCheckpoint(
       racer.x,
       racer.y,
       nextX,
       nextY,
-      racer.checkpoint.a,
-      racer.checkpoint.b
+      a,
+      b
     );
 
     if (passTrough) {
-      const cps = this.circuitService.currentCircuit.checkpoints;
+      const cps = circuit.checkpoints;
       racer.nbCheckpoint = racer.nbCheckpoint + 1;
 
       const cpId = racer.nbCheckpoint % cps.length;

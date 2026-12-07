@@ -1,0 +1,93 @@
+import { Point } from "../models/point";
+import { RacingLine } from "./racing-line";
+
+/** The kart faces the line's point this many points ahead */
+const HEADING_POINTS = 4;
+/**
+ * Points of the line kept before the next checkpoint: the kart is put down before its
+ * line, never on it (it must drive through it)
+ */
+const CHECKPOINT_MARGIN = 3;
+
+/**
+ * Points of the racing line past a checkpoint not driven through: a kart (an AI) that
+ * far on missed it (knocked off its line, it cut a hairpin across): it would lose a lap
+ */
+const MISSED_POINTS = 12;
+
+/** Where a kart is put back on the road: a point of the racing line, facing the race */
+export interface RespawnPoint extends Point {
+  /** Index of the line's point */
+  index: number;
+  /** The kart's rotation (degrees): it heads to (sin, cos) */
+  rotation: number;
+}
+
+/**
+ * Where a kart that left the road (fell into the water, carried back) is put back: the
+ * racing line's point closest to `from` (where it left the ground) on the way to the
+ * checkpoint it has to drive through next (`next`, its index), before it. So a kart
+ * never skips a checkpoint (put down past it: the lap lost) nor is sent back a section
+ * (the line passing closer on the other side of a gorge, a wall). Without the
+ * checkpoints' indexes (or `next`), on the whole line.
+ */
+export function respawnPoint(
+  line: RacingLine,
+  from: Point,
+  next: number | null
+): RespawnPoint {
+  const points = line.points;
+  const count = points.length;
+  const indexes = line.checkpointIndexes;
+  let start = 0;
+  let length = count;
+  if (indexes?.length && next !== null && next >= 0) {
+    const n = indexes.length;
+    start = indexes[(next + n - 1) % n];
+    const end = indexes[next % n];
+    const span = (end - start + count) % count || count;
+    // (a short way: at least its first point)
+    length = Math.max(1, span - CHECKPOINT_MARGIN);
+  }
+
+  let best = start % count;
+  let bestDist = Infinity;
+  for (let i = 0; i < length; i++) {
+    const index = (start + i) % count;
+    const point = points[index];
+    const dist = (point.x - from.x) ** 2 + (point.y - from.y) ** 2;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = index;
+    }
+  }
+  const point = points[best];
+  const ahead = points[(best + HEADING_POINTS) % count];
+  return {
+    index: best,
+    x: point.x,
+    y: point.y,
+    rotation:
+      ((Math.atan2(ahead.x - point.x, ahead.y - point.y) * 180) / Math.PI +
+        360) %
+      360,
+  };
+}
+
+/**
+ * An AI at `lineIndex` on the racing line, its next checkpoint `next`: is it well past
+ * that checkpoint (up to half a lap on), i.e. did it miss it?
+ */
+export function missedCheckpoint(
+  line: RacingLine,
+  lineIndex: number,
+  next: number
+): boolean {
+  const indexes = line.checkpointIndexes;
+  const count = line.points.length;
+  if (!indexes?.length || next < 0 || count === 0) {
+    return false;
+  }
+  const past = (lineIndex - indexes[next % indexes.length] + count) % count;
+  return past >= MISSED_POINTS && past <= count / 2;
+}

@@ -6,6 +6,16 @@ export interface RacingLine {
   points: Point[];
   /** Distance to the nearest wall at each point (map pixels) */
   clearance: number[];
+  /**
+   * For each checkpoint, the index of the line's point on it: from checkpoint i - 1's
+   * point (included) to checkpoint i's (excluded), the way to checkpoint i
+   */
+  checkpointIndexes?: number[];
+  /**
+   * The checkpoints driven through (RacerService.manageCheckpoints): their lines go on
+   * past their ends over the drivable ground (see sealCheckpoints)
+   */
+  sealedCheckpoints?: Checkpoint[];
 }
 
 /** Ground under this value is a wall (same threshold as the karts' physics). */
@@ -22,6 +32,19 @@ const WALL_AVOIDANCE = 4;
 const SMOOTH_RADIUS = 4;
 const SMOOTH_PASSES = 3;
 const INT32_MAX = 2_147_483_647;
+/**
+ * A checkpoint's line goes on past its ends over the drivable ground, up to this far
+ * (map px), in steps of SEAL_STEP: a kart cutting round an end (a hairpin's tip, a
+ * lawn) still drives through it. It goes over thin walls (a fence with gaps: up to
+ * SEAL_WALL px), stops at a thicker one, or this near another stretch of the racing
+ * line (more than SEAL_OWN_POINTS points from the checkpoint's): no shortcut from
+ * another part of the lap through it.
+ */
+const SEAL_REACH = 160;
+const SEAL_STEP = 2;
+const SEAL_WALL = 8;
+const SEAL_CLEARANCE = 50;
+const SEAL_OWN_POINTS = 40;
 
 /**
  * Computes the racing line of a circuit from its grounds (mapGrounds[x][y], 0 = wall,
@@ -37,11 +60,17 @@ export function computeRacingLine(
   const gates = checkpoints.map((checkpoint) => grid.gate(checkpoint));
 
   const cells: number[] = [];
+  // (the line starts on the last checkpoint: the finish line)
+  const checkpointIndexes: number[] = [];
   for (let i = 0; i < gates.length; i++) {
     const from = gates[(i + gates.length - 1) % gates.length];
     const segment = grid.findPath(from, gates[i]);
     // (the last cell is the next segment's first one)
     cells.push(...segment.slice(0, -1));
+    checkpointIndexes.push(cells.length);
+  }
+  if (checkpointIndexes.length > 0) {
+    checkpointIndexes[checkpointIndexes.length - 1] = 0;
   }
 
   const raw = cells.map((cell) => grid.center(cell));
@@ -54,6 +83,55 @@ export function computeRacingLine(
   return {
     points,
     clearance: points.map((point) => grid.clearanceAt(point.x, point.y)),
+    checkpointIndexes,
+    sealedCheckpoints: checkpoints.map((checkpoint, i) =>
+      sealCheckpoint(mapGrounds, checkpoint, points, checkpointIndexes[i])
+    ),
+  };
+}
+
+/**
+ * The checkpoint's line drawn on past both its ends over the drivable ground (and thin
+ * walls), up to SEAL_REACH px, not near another stretch of the line (`own`: the index
+ * of the line's point on the checkpoint)
+ */
+export function sealCheckpoint(
+  mapGrounds: number[][],
+  checkpoint: Checkpoint,
+  points: Point[],
+  own: number
+): Checkpoint {
+  const count = points.length;
+  const nearOther = (x: number, y: number) =>
+    points.some((point, i) => {
+      const apart = Math.abs(i - own);
+      return (
+        Math.min(apart, count - apart) > SEAL_OWN_POINTS &&
+        (point.x - x) ** 2 + (point.y - y) ** 2 < SEAL_CLEARANCE ** 2
+      );
+    });
+  const drivable = (x: number, y: number) =>
+    (mapGrounds[Math.round(x)]?.[Math.round(y)] ?? 0) > WALL;
+  const extend = (end: Point, from: Point): Point => {
+    const length = Math.hypot(end.x - from.x, end.y - from.y) || 1;
+    const ux = (end.x - from.x) / length;
+    const uy = (end.y - from.y) / length;
+    let reach = 0;
+    for (let t = SEAL_STEP; t <= SEAL_REACH; t += SEAL_STEP) {
+      const x = end.x + ux * t;
+      const y = end.y + uy * t;
+      if (nearOther(x, y) || t - reach > SEAL_WALL + SEAL_STEP) {
+        break;
+      }
+      if (drivable(x, y)) {
+        reach = t;
+      }
+    }
+    return { x: end.x + ux * reach, y: end.y + uy * reach };
+  };
+  return {
+    a: extend(checkpoint.a, checkpoint.b),
+    b: extend(checkpoint.b, checkpoint.a),
   };
 }
 
