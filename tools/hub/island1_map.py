@@ -43,6 +43,7 @@ from waterfalls import place_falls
 from fauna import place_fauna
 from mountain_roads import lay_mountain_roads
 from mountain_sites import place_mountain_sites
+from race_buildings import place_race_buildings
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
 
 SEED = 1987
@@ -797,13 +798,15 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the crystal waste's crystals and petrified trunks, crystal_waste.py)
               "crystal", "petrified",
               # (the city's street furniture, city_streets.py)
-              "streetprop", "trafficlight", "busstop"]
+              "streetprop", "trafficlight", "busstop",
+              # (the indoor races' buildings at their sites, race_buildings.py)
+              "factory", "toxiclab", "launchbase", "galapalace"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
-                  "rockarch"]
+                  "rockarch", "factory", "toxiclab", "launchbase", "galapalace"]
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1624,6 +1627,16 @@ def place_props(data, fin):
     # (one glow map for the island: the mushrooms' light, the crystals' below it)
     fin["glow_map"], fin["glow_boxes"] = glow_atlas([(glow_light, glow_box),
                                                      (crystal_light, crystal_box)])
+    # (the indoor races' buildings at their sites, their doors facing the road: no
+    # random numbers; after the other sites: they stay where they were, the plants
+    # keep out)
+    race_buildings, placed = place_race_buildings(
+        fin, taken, PROP_TYPES, CELL,
+        {s: tuple(np.array(cell((x, y))) * CELL) for s, _, x, y in SITES},
+        [resample_px(r) for r in data["roads"]], footprint_cells, HUB_PROP_SCALE)
+    buildings += race_buildings
+    print("race buildings: " + ", ".join("%s (%d, %d)" % (s, x, y)
+                                         for s, (x, y) in placed.items()))
     # (the flattening never undoes the banks: shaped again around the buildings)
     fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
                                  fin["bridge"] | fin["lava"], fin["road"], taken)

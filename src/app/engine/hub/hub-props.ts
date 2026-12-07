@@ -1478,7 +1478,15 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Radius 0.5, ~16 high: a traffic light, its heads facing +y and +x */
   trafficlight: (b) => trafficLight(b),
   /** 16 × 6, ~12 high: a bus shelter or a newsstand kiosk: PARTS, its variants */
-  busstop: () => undefined,
+  busstop: () => undefined, // ---- The indoor races' buildings at their sites (race_buildings.py) ----
+  /** Half 48 × 30, ~66 high: the robot factory (see factory()) */
+  factory: (b) => factory(b),
+  /** Half 46 × 26, ~32 high: the toxic lab and its tanks (see toxicLab()) */
+  toxiclab: (b) => toxicLab(b),
+  /** Half 44 × 20, ~66 high: the orbital station's launch base (see launchBase()) */
+  launchbase: (b) => launchBase(b),
+  /** Half 50 × 26, ~48 high: the gala's palace (see galaPalace()) */
+  galapalace: (b) => galaPalace(b),
 };
 
 /**
@@ -3785,6 +3793,815 @@ function house(
   panel(b, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
 }
 
+// ---- The indoor races' buildings at their sites (race_buildings.py) ----
+
+const FACTORY_WALL = "#7d8a96";
+const FACTORY_WALL_DARK = "#5f6b77";
+const FACTORY_ROOF = "#4a525c";
+const FACTORY_LIGHT = "#ffc46a";
+const ROBOT_ORANGE = "#f08a24";
+const ROBOT_JOINT = "#3a3f46";
+const ROBOT_EYE = "#7ae8ff";
+const HAZARD_YELLOW = "#f2c230";
+const HAZARD_BLACK = "#22242a";
+const LAB_CONCRETE = "#a9aba3";
+const LAB_CONCRETE_DARK = "#83857e";
+const LAB_GREEN = "#6dff9a";
+const LAB_LIQUID = "#3ee86a";
+const BASE_WHITE = "#e4e6ea";
+const BASE_GREY = "#a9b0ba";
+const BASE_LIGHT = "#8fe0ff";
+const GANTRY_RED = "#c8402f";
+const ROCKET_WHITE = "#f2f2ee";
+const ROCKET_BLACK = "#2a2d33";
+const PALACE_WALL = "#efe3c8";
+const PALACE_TRIM = "#fbf6ea";
+const PALACE_ROOF = "#4f5d78";
+const PALACE_GOLD = "#e0b44a";
+const CARPET = "#c4223a";
+const SEARCHLIGHT = "#fff3c8";
+
+/** A box standing on o (not turned), all its faces glowing at night (bright) */
+function glowBox(
+  b: LowPolyBuilder,
+  o: Vec,
+  sx: number,
+  sy: number,
+  sz: number,
+  color: string
+) {
+  const [x0, x1] = [o[0] - sx / 2, o[0] + sx / 2];
+  const [y0, y1] = [o[1] - sy / 2, o[1] + sy / 2];
+  const [z0, z1] = [o[2], o[2] + sz];
+  quad(b, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], color, true);
+  quad(b, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], color, true);
+  quad(b, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], color, true);
+  quad(b, [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], color, true);
+  quad(b, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], color, true);
+}
+
+/** An upright drum at (x, y): its radius from r0 (z0) to r1 (z1), its top closed */
+function drum(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z0: number,
+  z1: number,
+  r0: number,
+  r1: number,
+  sides: number,
+  color: string,
+  topColor = color,
+  bright = false
+) {
+  const ring = (z: number, r: number): Vec[] =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = Math.PI / 2 + ((i + 0.5) / sides) * Math.PI * 2;
+      return [x + Math.cos(a) * r, y + Math.sin(a) * r, z];
+    });
+  const bottom = ring(z0, r0);
+  const top = ring(z1, r1);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    quad(b, bottom[i], bottom[j], top[j], top[i], color, bright);
+  }
+  for (let i = 1; i + 1 < sides; i++) {
+    b.tri(top[0], top[i], top[i + 1], topColor, false, bright);
+  }
+}
+
+/** A dome at (x, y) on z, radius r, in `bands` rings of drums */
+function dome(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  bands: number,
+  color: string
+) {
+  for (let k = 0; k < bands; k++) {
+    const a0 = (k / bands) * (Math.PI / 2);
+    const a1 = ((k + 1) / bands) * (Math.PI / 2);
+    drum(
+      b,
+      x,
+      y,
+      z + Math.sin(a0) * r,
+      z + Math.sin(a1) * r,
+      Math.cos(a0) * r,
+      Math.max(0.01, Math.cos(a1) * r),
+      12,
+      color
+    );
+  }
+}
+
+/** A danger sign on the front wall (y = wall): a yellow diamond, its black mark */
+function dangerSign(
+  b: LowPolyBuilder,
+  x: number,
+  wall: number,
+  z: number,
+  s: number
+) {
+  const y = wall + 0.3;
+  quad(
+    b,
+    [x, y, z - s],
+    [x + s, y, z],
+    [x, y, z + s],
+    [x - s, y, z],
+    HAZARD_YELLOW
+  );
+  quad(
+    b,
+    [x, y + 0.1, z - s * 0.8],
+    [x + s * 0.8, y + 0.1, z],
+    [x, y + 0.1, z + s * 0.8],
+    [x - s * 0.8, y + 0.1, z],
+    HAZARD_YELLOW
+  );
+  b.tri(
+    [x - s * 0.35, y + 0.2, z - s * 0.3],
+    [x + s * 0.35, y + 0.2, z - s * 0.3],
+    [x, y + 0.2, z + s * 0.4],
+    HAZARD_BLACK
+  );
+}
+
+/** Yellow and black hazard stripes round a door on the front wall (y = wall) */
+function hazardFrame(
+  b: LowPolyBuilder,
+  wall: number,
+  half: number,
+  height: number
+) {
+  const y = wall + 0.35;
+  const stripes = 8;
+  for (let k = 0; k < stripes; k++) {
+    const color = k % 2 ? HAZARD_BLACK : HAZARD_YELLOW;
+    const z0 = (height * k) / stripes;
+    const z1 = (height * (k + 1)) / stripes;
+    for (const side of [-1, 1]) {
+      const x = side * (half + 0.9);
+      quad(
+        b,
+        [x - 0.9, y, z0],
+        [x + 0.9, y, z0],
+        [x + 0.9, y, z1],
+        [x - 0.9, y, z1],
+        color
+      );
+    }
+    const x0 = -half - 1.8 + ((2 * half + 3.6) * k) / stripes;
+    const x1 = -half - 1.8 + ((2 * half + 3.6) * (k + 1)) / stripes;
+    quad(
+      b,
+      [x0, y, height],
+      [x1, y, height],
+      [x1, y, height + 1.8],
+      [x0, y, height + 1.8],
+      color
+    );
+  }
+}
+
+/**
+ * Half 48 x 30, ~66 high: a robot factory, its hall of ribbed steel walls under a
+ * sawtooth roof (its glazed faces toward the front, lit at night), a great rolling door
+ * in hazard stripes and a lit sign over it at the front (+y), two brick chimneys at the
+ * back (red lights on top), a giant orange robot arm on its plinth on the roof, a
+ * loading dock and pipes on its side
+ */
+function factory(b: LowPolyBuilder) {
+  const [hx, hy, wall] = [46, 28, 20];
+  b.box([0, 0, 0], hx * 2 + 2, hy * 2 + 2, 2, 0, CONCRETE);
+  b.box([0, 0, 0], hx * 2, hy * 2, wall, 0, FACTORY_WALL);
+  band(b, hx, hy, 2, 4.5, FACTORY_WALL_DARK);
+  band(b, hx, hy, wall - 1.2, wall, FACTORY_WALL_DARK);
+  // Ribs up the long walls, a lit row of windows (not over the door)
+  for (let x = -hx + 4; x < hx; x += 8) {
+    for (const side of ["front", "back"] as Side[]) {
+      if (side === "front" && Math.abs(x) < 17) {
+        continue;
+      }
+      panel(b, hx, hy, side, x, 1, 4.5, wall - 1.2, FACTORY_WALL_DARK);
+      panel(b, hx, hy, side, x + 4, 4.6, 12, 15.5, FACTORY_LIGHT, true);
+    }
+  }
+  for (let y = -hy + 7; y < hy; y += 14) {
+    panel(b, hx, hy, "left", y, 8, 12, 15.5, FACTORY_LIGHT, true);
+    panel(b, hx, hy, "right", y, 8, 12, 15.5, FACTORY_LIGHT, true);
+  }
+  // The sawtooth roof: four sheds, each sloping down to the back, its glazed face
+  // (lit) upright toward the front
+  const teeth = 4;
+  const top = wall + 9;
+  for (let k = 0; k < teeth; k++) {
+    const y0 = -hy + (2 * hy * k) / teeth;
+    const y1 = -hy + (2 * hy * (k + 1)) / teeth;
+    quad(
+      b,
+      [-hx, y0, wall],
+      [hx, y0, wall],
+      [hx, y1, top],
+      [-hx, y1, top],
+      FACTORY_ROOF
+    );
+    quad(
+      b,
+      [-hx, y1, wall],
+      [hx, y1, wall],
+      [hx, y1, top],
+      [-hx, y1, top],
+      FACTORY_LIGHT,
+      true
+    );
+    // (the glazing's mullions)
+    for (let x = -hx + 6; x < hx; x += 6) {
+      quad(
+        b,
+        [x - 0.4, y1 + 0.15, wall],
+        [x + 0.4, y1 + 0.15, wall],
+        [x + 0.4, y1 + 0.15, top],
+        [x - 0.4, y1 + 0.15, top],
+        ROBOT_JOINT
+      );
+    }
+    for (const x of [-hx, hx]) {
+      b.tri([x, y0, wall], [x, y1, wall], [x, y1, top], FACTORY_WALL_DARK);
+    }
+  }
+  // The rolling door, its slats, its hazard frame; the lit sign over it
+  panel(b, hx, hy, "front", 0, 24, 0, 15, ROBOT_JOINT, false, 0.3);
+  for (let z = 1.5; z < 15; z += 2) {
+    panel(
+      b,
+      hx,
+      hy,
+      "front",
+      0,
+      23.6,
+      z,
+      z + 0.5,
+      FACTORY_WALL_DARK,
+      false,
+      0.4
+    );
+  }
+  hazardFrame(b, hy, 12, 15);
+  b.box([0, hy + 0.8, 17.4], 26, 1.6, 2.4, 0, ROBOT_JOINT);
+  panel(b, 13, hy + 0.8, "front", 0, 24, 17.8, 19.4, ROBOT_ORANGE, true, 0.2);
+  // Two brick chimneys at the back, banded, their red lights
+  for (const [x, zt] of [
+    [-30, 62],
+    [-16, 54],
+  ]) {
+    b.prism([x, -18, 0], [x, -18, zt], 4.2, 3.2, 8, BRICK, BRICK_DARK);
+    for (const z of [zt - 8, zt - 3]) {
+      b.prism([x, -18, z], [x, -18, z + 1.6], 3.6, 3.6, 8, TRIM);
+    }
+    b.blob([x, -18, zt + 0.8], 0.9, 0.9, LAMP_RED, 0.05, true);
+  }
+  // The giant robot arm on its plinth over the roof
+  const [ax, ay] = [24, -4];
+  b.box([ax, ay, wall], 14, 14, top - wall + 3, 0, FACTORY_WALL_DARK);
+  const base = top + 3;
+  b.prism(
+    [ax, ay, base],
+    [ax, ay, base + 4],
+    6,
+    5,
+    10,
+    ROBOT_ORANGE,
+    ROBOT_JOINT
+  );
+  const shoulder: Vec = [ax, ay, base + 6];
+  const elbow: Vec = [ax + 6, ay - 8, base + 24];
+  const wrist: Vec = [ax - 8, ay + 6, base + 30];
+  b.blob(shoulder, 3.6, 3.6, ROBOT_JOINT, 0.05);
+  b.prism(shoulder, elbow, 2.8, 2.2, 6, ROBOT_ORANGE);
+  b.blob(elbow, 3, 3, ROBOT_JOINT, 0.05);
+  b.prism(elbow, wrist, 2.2, 1.7, 6, ROBOT_ORANGE);
+  b.blob(wrist, 2.2, 2.2, ROBOT_JOINT, 0.05);
+  // (its gripper: two fingers down, a glowing eye)
+  for (const side of [-1, 1]) {
+    b.prism(
+      [wrist[0] + side * 1.2, wrist[1], wrist[2] - 1],
+      [wrist[0] + side * 2.6, wrist[1] + 1, wrist[2] - 7],
+      0.7,
+      0.5,
+      4,
+      ROBOT_JOINT
+    );
+  }
+  b.blob([wrist[0], wrist[1] + 2, wrist[2]], 0.9, 0.9, ROBOT_EYE, 0.05, true);
+  // The loading dock and its pipes on the left side
+  b.box([-hx - 0.5, 10, 0], 3, 18, 5, 0, CONCRETE);
+  for (const z of [7, 9.5]) {
+    b.prism(
+      [-hx - 1.2, -hy + 2, z],
+      [-hx - 1.2, hy - 2, z],
+      0.7,
+      0.7,
+      6,
+      STEEL
+    );
+  }
+}
+
+/**
+ * Half 46 x 26, ~32 high: a toxic lab, a squat concrete block (slit windows lit green,
+ * a blast door in hazard stripes under a green light, danger signs) at the front (+y),
+ * vents and a stack on its roof, two glowing green tanks on its right (steel rings,
+ * domed caps), pipes from the tanks into the lab and along the roof, a green beacon,
+ * barrels by the door
+ */
+function toxicLab(b: LowPolyBuilder) {
+  const [cx, hx, hy, wall] = [-12, 30, 22, 18];
+  b.box([0, 0, 0], 92, 52, 1.5, 0, LAB_CONCRETE_DARK);
+  b.box([cx, 0, 0], hx * 2, hy * 2, wall, 0, LAB_CONCRETE);
+  // (its bands, the slits: panels on a box centred at cx)
+  const at = (
+    side: Side,
+    u: number,
+    w: number,
+    z0: number,
+    z1: number,
+    color: string,
+    bright = false,
+    out = 0.25
+  ) => {
+    const a = u - w / 2;
+    const c = u + w / 2;
+    const p = (x: number, y: number, z: number): Vec => [x + cx, y, z];
+    if (side === "front") {
+      quad(
+        b,
+        p(a, hy + out, z0),
+        p(c, hy + out, z0),
+        p(c, hy + out, z1),
+        p(a, hy + out, z1),
+        color,
+        bright
+      );
+    } else if (side === "back") {
+      quad(
+        b,
+        p(a, -hy - out, z0),
+        p(c, -hy - out, z0),
+        p(c, -hy - out, z1),
+        p(a, -hy - out, z1),
+        color,
+        bright
+      );
+    } else {
+      const x = side === "right" ? hx + out : -hx - out;
+      quad(
+        b,
+        p(x, a, z0),
+        p(x, c, z0),
+        p(x, c, z1),
+        p(x, a, z1),
+        color,
+        bright
+      );
+    }
+  };
+  for (const side of SIDES) {
+    const half = side === "front" || side === "back" ? hx : hy;
+    at(side, 0, half * 2 + 0.5, 0, 2.5, LAB_CONCRETE_DARK);
+    at(side, 0, half * 2 + 0.5, wall - 2, wall, LAB_CONCRETE_DARK);
+    for (let u = -half + 5; u < half - 2; u += 8) {
+      if (side === "front" && Math.abs(u) < 9) {
+        continue;
+      }
+      at(side, u, 4.5, 10, 12, LAB_GREEN, true, 0.3);
+    }
+  }
+  // The blast door, its stripes, the green light over it; danger signs beside it
+  at("front", 0, 12, 0, 11, ROBOT_JOINT, false, 0.3);
+  at("front", 0, 0.5, 0, 11, HAZARD_BLACK, false, 0.4);
+  b.box([cx, hy + 1.4, 13], 10, 2.8, 1, 0, LAB_CONCRETE_DARK);
+  glowBox(b, [cx, hy + 1.6, 12.2], 8, 1.4, 0.8, LAB_GREEN);
+  for (const side of [-1, 1]) {
+    b.box([cx + side * 7.4, hy + 0.4, 0], 1.6, 0.8, 11, 0, HAZARD_YELLOW);
+    for (let z = 1; z < 11; z += 2.5) {
+      b.box([cx + side * 7.4, hy + 0.5, z], 1.7, 0.9, 1.1, 0, HAZARD_BLACK);
+    }
+  }
+  dangerSign(b, cx - 14, hy, 8, 2.6);
+  dangerSign(b, cx + 14, hy, 8, 2.6);
+  // The roof: vents, the stack, the beacon
+  for (const x of [cx - 18, cx - 6, cx + 6]) {
+    b.box([x, -8, wall], 6, 6, 3, 0, LAB_CONCRETE_DARK);
+    b.box([x, -8, wall + 3], 7, 7, 0.8, 0, STEEL_DARK);
+  }
+  b.prism([cx + 16, -12, wall], [cx + 16, -12, wall + 14], 2.6, 2.2, 8, STEEL);
+  b.prism(
+    [cx + 16, -12, wall + 11],
+    [cx + 16, -12, wall + 12.4],
+    2.5,
+    2.5,
+    8,
+    HAZARD_YELLOW
+  );
+  b.blob([cx - 22, 14, wall + 1.6], 1.4, 1.4, LAB_GREEN, 0.05, true);
+  // Two tanks of glowing green liquid on the right, their rings and caps
+  for (const ty of [-11, 11]) {
+    const tx = 33;
+    drum(b, tx, ty, 0, 3, 9, 9, 12, STEEL_DARK);
+    drum(b, tx, ty, 3, 21, 8, 8, 12, LAB_LIQUID, LAB_LIQUID, true);
+    for (const z of [8, 14]) {
+      drum(b, tx, ty, z, z + 1, 8.4, 8.4, 12, STEEL);
+    }
+    drum(b, tx, ty, 21, 23, 8.6, 8.6, 12, STEEL);
+    dome(b, tx, ty, 23, 7.6, 3, STEEL_DARK);
+    // (their pipes into the lab's wall, a ladder up their side)
+    b.prism([tx - 8, ty, 16], [cx + hx, ty * 0.6, 16], 1.1, 1.1, 6, STEEL);
+    b.prism(
+      [tx - 8, ty, 6],
+      [cx + hx, ty * 0.6, 6],
+      0.8,
+      0.8,
+      6,
+      HAZARD_YELLOW
+    );
+    b.prism(
+      [tx + 8.3, ty - 1, 0],
+      [tx + 8.3, ty - 1, 23],
+      0.3,
+      0.3,
+      3,
+      STEEL_DARK
+    );
+    b.prism(
+      [tx + 8.3, ty + 1, 0],
+      [tx + 8.3, ty + 1, 23],
+      0.3,
+      0.3,
+      3,
+      STEEL_DARK
+    );
+  }
+  b.prism([33, -11, 26], [33, 11, 26], 1, 1, 6, STEEL);
+  b.prism([33, 0, 26], [cx + hx - 2, 0, wall + 2], 1, 1, 6, STEEL);
+  b.prism([cx + hx - 2, 0, wall + 2], [cx - 20, 0, wall + 2], 1, 1, 6, STEEL);
+  // Barrels by the door
+  for (const [x, y] of [
+    [cx + 20, hy + 1.9],
+    [cx + 23.6, hy + 1.9],
+    [cx + 27.2, hy + 1.9],
+  ]) {
+    drum(b, x, y, 1.5, 6, 1.6, 1.6, 8, HAZARD_YELLOW, LAB_LIQUID);
+  }
+}
+
+/**
+ * Half 44 x 20 (two pads at plus and minus 26 along x), ~78 high: the launch base the
+ * orbital station is reached from: on the left a white control building (a lit window
+ * band, its door and sign at the front, +y) under a dome, a dish antenna on its roof;
+ * on the right a rocket on its pad (its flame trench, lights at the corners) by its red
+ * gantry, its arms reaching the rocket, a red light on top
+ */
+function launchBase(b: LowPolyBuilder) {
+  // The control building
+  const [bx, wall] = [-26, 11];
+  b.box([bx, 0, 0], 36, 38, 1.2, 0, BASE_GREY);
+  b.box([bx, 0, 0], 32, 34, wall, 0, BASE_WHITE);
+  b.box([bx, 0, wall], 33, 35, 1, 0, BASE_GREY);
+  for (const [sx, sy] of [
+    [0, 17.3],
+    [0, -17.3],
+  ]) {
+    glowBox(b, [bx + sx, sy, 6], 30, 0.5, 2.6, BASE_LIGHT);
+  }
+  for (const sx of [-16.3, 16.3]) {
+    glowBox(b, [bx + sx, 0, 6], 0.5, 32, 2.6, BASE_LIGHT);
+  }
+  // (the door, its canopy and lit sign)
+  b.box([bx + 4, 17.2, 0], 7, 0.8, 5.5, 0, BASE_GREY);
+  b.box([bx + 4, 18.6, 5.6], 10, 3.6, 0.8, 0, BASE_GREY);
+  glowBox(b, [bx + 4, 17.4, 9.4], 9, 0.6, 1.3, BASE_LIGHT);
+  dome(b, bx - 2, -2, wall + 1, 11, 4, BASE_WHITE);
+  drum(b, bx - 2, -2, wall + 1, wall + 1.6, 11.6, 11.6, 12, BASE_GREY);
+  // (the dome's slit, lit)
+  quad(
+    b,
+    [bx - 3, 9.4, wall + 3],
+    [bx - 1, 9.4, wall + 3],
+    [bx - 1, 2, wall + 11.4],
+    [bx - 3, 2, wall + 11.4],
+    BASE_LIGHT,
+    true,
+    true
+  );
+  // The dish antenna on the roof's corner, looking up toward the sky
+  const [dx, dy] = [bx + 10, 10];
+  b.prism([dx, dy, wall + 1], [dx, dy, wall + 9], 0.9, 0.7, 6, BASE_GREY);
+  const centre: Vec = [dx, dy - 1, wall + 10];
+  const n = [0, -0.6, 0.8];
+  const u = [1, 0, 0];
+  const v = [0, 0.8, 0.6];
+  const rim = (k: number, r: number, lift: number): Vec => {
+    const a = (k / 12) * Math.PI * 2;
+    return [
+      centre[0] + (Math.cos(a) * u[0] + Math.sin(a) * v[0]) * r + n[0] * lift,
+      centre[1] + (Math.cos(a) * u[1] + Math.sin(a) * v[1]) * r + n[1] * lift,
+      centre[2] + (Math.cos(a) * u[2] + Math.sin(a) * v[2]) * r + n[2] * lift,
+    ];
+  };
+  for (let k = 0; k < 12; k++) {
+    b.tri(centre, rim(k, 6, 2.2), rim(k + 1, 6, 2.2), BASE_WHITE, true);
+  }
+  b.prism(
+    centre,
+    [centre[0] + n[0] * 5, centre[1] + n[1] * 5, centre[2] + n[2] * 5],
+    0.3,
+    0.2,
+    4,
+    BASE_GREY
+  );
+  b.blob(
+    [centre[0] + n[0] * 5, centre[1] + n[1] * 5, centre[2] + n[2] * 5],
+    0.6,
+    0.6,
+    LAMP_RED,
+    0.05,
+    true
+  );
+
+  // The pad, its flame trench, its corner lights
+  const [px, py] = [26, 0];
+  b.box([px, py, 0], 36, 40, 2, 0, CONCRETE);
+  b.box([px + 4, py, 2], 6, 30, 0.2, 0, ROCKET_BLACK);
+  for (const [sx, sy] of [
+    [-16, -18],
+    [16, -18],
+    [-16, 18],
+    [16, 18],
+  ]) {
+    b.box([px + sx, py + sy, 2], 1.4, 1.4, 2, 0, HAZARD_YELLOW);
+    b.blob([px + sx, py + sy, 4.6], 0.7, 0.7, LAMP_WARM, 0.05, true);
+  }
+  // The rocket: its body in bands, its nose, its fins and boosters
+  const [rx, ry] = [px + 4, py];
+  b.box([rx, ry, 2], 10, 10, 3, 0, STEEL_DARK);
+  drum(b, rx, ry, 5, 50, 4.4, 4.4, 10, ROCKET_WHITE);
+  for (const [z0, z1, color] of [
+    [12, 14, ROCKET_BLACK],
+    [30, 31.5, GANTRY_RED],
+    [44, 46, ROCKET_BLACK],
+  ] as [number, number, string][]) {
+    drum(b, rx, ry, z0, z1, 4.55, 4.55, 10, color);
+  }
+  drum(b, rx, ry, 50, 62, 4.4, 0.4, 10, ROCKET_WHITE);
+  drum(b, rx, ry, 61, 64, 0.5, 0.1, 6, GANTRY_RED);
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + (k * Math.PI) / 2;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    b.tri(
+      [rx + c * 4.2, ry + s * 4.2, 5],
+      [rx + c * 4.2, ry + s * 4.2, 15],
+      [rx + c * 8.5, ry + s * 8.5, 5],
+      GANTRY_RED,
+      true
+    );
+  }
+  for (const side of [-1, 1]) {
+    drum(b, rx + side * 6, ry, 5, 24, 1.8, 1.8, 8, ROCKET_WHITE);
+    drum(b, rx + side * 6, ry, 24, 28, 1.8, 0.2, 8, ROCKET_WHITE);
+  }
+  // The gantry: four posts, braced, its arms to the rocket, its red light
+  const [gx, gy, gh] = [px - 9, py, 58];
+  for (const [sx, sy] of [
+    [-2.6, -2.6],
+    [2.6, -2.6],
+    [2.6, 2.6],
+    [-2.6, 2.6],
+  ]) {
+    b.prism(
+      [gx + sx, gy + sy, 2],
+      [gx + sx, gy + sy, gh],
+      0.5,
+      0.5,
+      4,
+      GANTRY_RED
+    );
+  }
+  for (let z = 8; z < gh; z += 8) {
+    for (const sy of [-2.6, 2.6]) {
+      b.prism(
+        [gx - 2.6, gy + sy, z - 8],
+        [gx + 2.6, gy + sy, z],
+        0.3,
+        0.3,
+        3,
+        GANTRY_RED
+      );
+      b.prism(
+        [gx - 2.6, gy + sy, z],
+        [gx + 2.6, gy + sy, z],
+        0.35,
+        0.35,
+        3,
+        GANTRY_RED
+      );
+    }
+  }
+  for (const z of [26, 46]) {
+    b.box([(gx + rx) / 2 - 1, gy, z], rx - gx - 5, 2, 1.2, 0, STEEL_DARK);
+  }
+  b.box([gx, gy, gh], 6.4, 6.4, 1, 0, GANTRY_RED);
+  b.blob([gx, gy, gh + 2], 0.9, 0.9, LAMP_RED, 0.05, true);
+}
+
+/**
+ * Half 50 x 26, ~58 high: the gala's palace, a grand hotel of cream stone, its lit
+ * windows in three floors, a central pavilion under a gilded dome, two corner pavilions
+ * under slate roofs; a portico of columns under a pediment at the front (+y), the red
+ * carpet down its steps out to the road (beyond its solid), gilded posts along it, lit
+ * lanterns by the door; its searchlights on the dome sweeping the sky at night
+ * (SPINNING)
+ */
+function galaPalace(b: LowPolyBuilder) {
+  const [hx, hy, wall] = [42, 18, 24];
+  b.box([0, 0, 0], hx * 2 + 4, hy * 2 + 4, 1.5, 0, PALACE_TRIM);
+  b.box([0, 0, 0], hx * 2, hy * 2, wall, 0, PALACE_WALL);
+  band(b, hx, hy, 0, 2.5, PALACE_TRIM);
+  band(b, hx, hy, wall - 1.5, wall, PALACE_TRIM);
+  // The windows, three floors (lit), the pilasters between them
+  for (let x = -hx + 5; x < hx; x += 6) {
+    for (const z of [5, 11.5, 18]) {
+      if (Math.abs(x) < 10 && z < 12) {
+        continue;
+      }
+      panel(b, hx, hy, "front", x, 2.6, z, z + 3.8, LIT_WARM, true);
+      panel(b, hx, hy, "back", x, 2.6, z, z + 3.8, LIT_WARM, true);
+    }
+    panel(
+      b,
+      hx,
+      hy,
+      "front",
+      x + 3,
+      1,
+      2.5,
+      wall - 1.5,
+      PALACE_TRIM,
+      false,
+      0.4
+    );
+  }
+  // A mansard roof over the main body
+  roof(
+    b,
+    [
+      [-hy - 1, wall],
+      [-hy + 4, wall + 7],
+      [hy - 4, wall + 7],
+      [hy + 1, wall],
+    ],
+    hx,
+    PALACE_ROOF
+  );
+  ends(
+    b,
+    [
+      [-hy - 1, wall],
+      [-hy + 4, wall + 7],
+      [hy - 4, wall + 7],
+      [hy + 1, wall],
+    ],
+    hx,
+    PALACE_ROOF
+  );
+  // The corner pavilions, a little taller, forward, their pointed slate roofs
+  for (const side of [-1, 1]) {
+    const x = side * 41;
+    b.box([x, 2, 0], 18, 40, wall + 6, 0, PALACE_WALL);
+    b.box([x, 2, wall + 4.5], 19, 41, 1.5, 0, PALACE_TRIM);
+    for (const z of [5, 11.5, 18, 24.5]) {
+      for (const dx of [-4, 4]) {
+        quad(
+          b,
+          [x + dx - 1.3, 22.3, z],
+          [x + dx + 1.3, 22.3, z],
+          [x + dx + 1.3, 22.3, z + 3.8],
+          [x + dx - 1.3, 22.3, z + 3.8],
+          LIT_WARM,
+          true
+        );
+      }
+    }
+    b.pyramid([x, 2, wall + 6], 19, 12, 0, PALACE_ROOF);
+    b.prism([x, 2, wall + 18], [x, 2, wall + 22], 0.3, 0.2, 4, PALACE_GOLD);
+  }
+  // The central pavilion and its gilded dome, the searchlights' drum on top
+  b.box([0, 0, 0], 22, 38, wall + 8, 0, PALACE_WALL);
+  b.box([0, 0, wall + 6.5], 23, 39, 1.5, 0, PALACE_TRIM);
+  drum(b, 0, 0, wall + 8, wall + 13, 9, 9, 12, PALACE_TRIM);
+  for (let k = 0; k < 6; k++) {
+    const a = Math.PI / 2 + (k / 6) * Math.PI * 2;
+    quad(
+      b,
+      [Math.cos(a - 0.15) * 9.1, Math.sin(a - 0.15) * 9.1, wall + 9],
+      [Math.cos(a + 0.15) * 9.1, Math.sin(a + 0.15) * 9.1, wall + 9],
+      [Math.cos(a + 0.15) * 9.1, Math.sin(a + 0.15) * 9.1, wall + 12],
+      [Math.cos(a - 0.15) * 9.1, Math.sin(a - 0.15) * 9.1, wall + 12],
+      LIT_WARM,
+      true
+    );
+  }
+  dome(b, 0, 0, wall + 13, 8.6, 4, PALACE_GOLD);
+  drum(
+    b,
+    0,
+    0,
+    wall + 21,
+    wall + 24,
+    1.8,
+    1.6,
+    8,
+    ROBOT_JOINT,
+    SEARCHLIGHT,
+    false
+  );
+  b.blob([0, 0, wall + 24], 1.5, 1.2, SEARCHLIGHT, 0.05, true);
+  // The portico: steps, six columns, the entablature and the pediment
+  for (let k = 0; k < 3; k++) {
+    b.box(
+      [0, hy + 4 + k * 1.2, 0],
+      26 - k * 2,
+      8 - k * 2.4,
+      1.5 - k * 0.5 + 0.01,
+      0,
+      PALACE_TRIM
+    );
+  }
+  for (const x of [-10, -6, -2, 2, 6, 10]) {
+    b.prism([x, hy + 6, 1.5], [x, hy + 6, 17], 1.1, 1, 8, PALACE_TRIM);
+  }
+  b.box([0, hy + 4, 17], 24, 6, 2.4, 0, PALACE_TRIM);
+  for (const y of [hy + 1, hy + 7]) {
+    b.tri([-12, y, 19.4], [12, y, 19.4], [0, y, 25], PALACE_WALL, true);
+  }
+  quad(
+    b,
+    [-12, hy + 1, 19.4],
+    [-12, hy + 7, 19.4],
+    [0, hy + 7, 25],
+    [0, hy + 1, 25],
+    PALACE_ROOF,
+    false,
+    true
+  );
+  quad(
+    b,
+    [12, hy + 1, 19.4],
+    [12, hy + 7, 19.4],
+    [0, hy + 7, 25],
+    [0, hy + 1, 25],
+    PALACE_ROOF,
+    false,
+    true
+  );
+  // The great door (lit), the lanterns beside it
+  panel(b, hx, hy, "front", 0, 7, 0, 10, LIT_WARM, true, 0.3);
+  for (const x of [-5.5, 5.5]) {
+    b.blob([x, hy + 1, 8.5], 0.9, 1.1, LANTERN, 0.05, true);
+  }
+  // The red carpet down the steps and out to the road, gilded posts and ropes
+  quad(
+    b,
+    [-3, hy + 0.5, 1.6],
+    [3, hy + 0.5, 1.6],
+    [3, hy + 8, 1.6],
+    [-3, hy + 8, 1.6],
+    CARPET
+  );
+  quad(
+    b,
+    [-3, hy + 8, 1.6],
+    [3, hy + 8, 1.6],
+    [3, 44, 0.5],
+    [-3, 44, 0.5],
+    CARPET
+  );
+  for (let y = hy + 12; y <= 42; y += 6) {
+    for (const x of [-4.6, 4.6]) {
+      b.prism([x, y, 0], [x, y, 3.2], 0.3, 0.3, 4, PALACE_GOLD);
+      b.blob([x, y, 3.4], 0.45, 0.45, PALACE_GOLD, 0.05);
+    }
+    if (y + 6 <= 42) {
+      for (const x of [-4.6, 4.6]) {
+        b.prism([x, y, 2.8], [x, y + 6, 2.8], 0.18, 0.18, 3, CARPET);
+      }
+    }
+  }
+}
+
 /**
  * The props with a part turning (the windmills' sails, the lighthouses' beams): that
  * part's model, added after the prop's own (its vertices marked `hubSpin` = 1), turned
@@ -3841,6 +4658,35 @@ const SPINNING: Record<
         const tip = side * 72;
         b.tri([0, 0, 51], [tip, -7, 51], [tip, 7, 51], BEAM, true, true);
         b.tri([0, 0, 51], [tip, 0, 45], [tip, 0, 57], BEAM, true, true);
+      }
+    },
+  },
+  galapalace: {
+    height: 48,
+    upright: true,
+    /**
+     * Two searchlights' beams from the drum on the dome, sweeping the sky (thin
+     * crossed wedges reaching up and out, a little apart)
+     */
+    build: (b) => {
+      for (const [side, tilt] of [
+        [1, 1.05],
+        [-1, 1.2],
+      ]) {
+        const reach = 150;
+        const [x, z] = [
+          side * Math.cos(tilt) * reach,
+          48 + Math.sin(tilt) * reach,
+        ];
+        b.tri([0, 0, 48], [x, -6, z], [x, 6, z], SEARCHLIGHT, true, true);
+        b.tri(
+          [0, 0, 48],
+          [x - side * 5, 0, z + 3],
+          [x + side * 5, 0, z - 3],
+          SEARCHLIGHT,
+          true,
+          true
+        );
       }
     },
   },

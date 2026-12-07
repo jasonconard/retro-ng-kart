@@ -402,6 +402,37 @@ Not in LANDMARK_TYPES (the landmarks don't take TINTED's tints). Today: 19 532 c
 (59 standing), 28 dark rocks; glow map 400 x 538 (the forest's 400 x 345 over the
 crystals' 214 x 192).
 
+## The indoor races' buildings (`race_buildings.py`)
+
+The races held indoors get a building at their site (BUILDINGS: site -> type, scale
+%), the race's arch (`hub-markers.ts`) left over the road in front of its door.
+Chosen from each circuit's map and background: `robot-factory` (halls of girders),
+`toxic-lab` (green corridors), `orbital-station` (in orbit: its launch base here),
+`gala` (the palace's party) are indoors; `illusions` (a mountain road under the moon),
+`lava-works` (a valley of forges in the open), `ninja-maze` (pagodas among cherry
+trees) and the arenas are out of doors (no building). `place_props` calls
+`place_race_buildings` after the crystal waste, before the banks are shaped again (no
+random numbers; every other site keeps its place, the plants keep out of the cells it
+takes). Each building faces away from the roads leaving its site (behind a dead end,
+beside a road going through), its front (+y) FRONT px from the site (TURNS tried in
+turn if the footprint plus MARGIN meets water, a road, lava, a circuit or a taken
+cell); the ground flattened under it (median), two rings blending in. Types (end of
+PROP_TYPES, in LANDMARK_TYPES, solids in `island.ts`, trails' OBSTACLES):
+
+- `factory` [48, 30]: ribbed steel hall, sawtooth roof (its glazed faces lit toward
+  the front), rolling door in hazard stripes, lit sign, two brick chimneys (red lights),
+  a giant orange robot arm on a plinth on the roof;
+- `toxiclab` [46, 26]: concrete block, green-lit slits, blast door under a green light,
+  danger signs, roof vents and stack, two glowing green tanks with pipes, barrels;
+- `launchbase` [18, 20, 26] (two pads at ±26 along x): domed control building, a lit
+  band, dish antenna; a rocket on its pad by its red gantry (red light on top);
+- `galapalace` [50, 26]: cream palace, three floors of lit windows, gilded dome, slate
+  pavilions, a portico under a pediment, a red carpet out to the road (beyond the
+  solid), two searchlight beams sweeping the sky at night (SPINNING, upright).
+
+Today: robot-factory (6063, 16729), toxic-lab (11725, 17953), orbital-station
+(25348, 16620), gala (8962, 15245).
+
 ## Small things on the ground (`ground_details.py`)
 
 `place_props` calls `place_details` last (its own random numbers, SEED + 2000: the
