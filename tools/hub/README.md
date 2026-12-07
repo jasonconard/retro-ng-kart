@@ -480,6 +480,41 @@ HALF_WIDTH px. In it:
 Today: 717 lava points, 6 forges, 6 crucibles, 20 rail segments, 27 slag rocks, 6
 lampposts.
 
+## Route des illusions' garden (`illusion_garden.py`)
+
+Route des illusions (« une route de montagne sous la lune ») is raced outdoors and not
+laid into the island (the decals all used): its site (x 17 777, y 17 408 px, on the
+salt flat at the end of its two roads) is dressed instead, after its map (gilded
+mirrors round the track, a huge moon over purple mountains). `export` calls
+`dress_illusion_garden` last, after Lava Works' valley (every other site, road, trail
+and prop is unchanged; the garden's plants, CLEARED, removed within REACH px of its
+CENTRE), with SEED + 2027. In it:
+
+- relief: a belvedere (BELVEDERE off the site), its top flat TOP px round (RISE px over
+  its median ground there), eased into the ground out to FOOT px (its edge wobbling by
+  EDGE_NOISE), only ever raising, faded out round the roads (ROAD_GAP: the roads in
+  keep their profile); the ground flattened under the stairs;
+- props (each on a free disc, RADIUS model units, away from the roads (ROAD_KEEP), the
+  site (SITE_KEEP), water and the props kept): `impossible`, PARTS variants by bit:
+  1 an endless stair (four flights round a square on corner pillars, the last over
+  the first landing, a glowing moon in the middle; solid [15, 15]) on the belvedere's
+  top (STAIR_TOP) and on the flat (STAIRS); 2 an arch to nowhere (its doorway hung
+  with another sky, glowing, from 9 up: driven under; floating steps climbing on from
+  its top; solid: its two legs [3.25, 3.25, 14]) in an alley from ALLEY_FROM up to the
+  belvedere's rim (ARCHES, turned to be driven through); 4 a cube's frame balanced on
+  one corner (a moon inside; solid 7) at CUBES; a landmark. `monolith`, PARTS variants:
+  1 a polished monolith, its broad faces a glowing sky gradient (solid [6.5, 3]) at
+  MONOLITHS; 2 a gilded standing oval mirror (solid 2.2) in a ring round the site
+  facing it (MIRROR_RING); 4 a moon lantern (solid 1) along the alley and round the
+  belvedere's rim. Solids per variant: `island.ts` SOLID_VARIANTS. `floatrock`
+  (FAUNA in `hub-props.ts`: a big rock ~30 high and two small ones circling it, each
+  turning and bobbing in the vertex shader, tints by its 6th number; no solid): a few
+  round the belvedere's stair (STAIR_ROCKS), the rest over the garden (FLOAT_ROCKS,
+  FLOAT_APART apart).
+
+Today: belvedere (18 496, 17 078) top 138 px; 4 arches, 2 stairs, 3 cubes, 11
+mirrors, 8 monoliths, 10 lanterns, 16 floating rocks.
+
 ## The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale
