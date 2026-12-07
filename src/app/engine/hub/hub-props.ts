@@ -53,6 +53,7 @@ const SWAY: Record<string, { bend: number; leaves: number }> = {
   flowers: { bend: 3, leaves: 0.6 },
   fern: { bend: 2, leaves: 0.6 },
   bamboo: { bend: 6, leaves: 1 },
+  reeds: { bend: 4.5, leaves: 0.5 },
 };
 
 /**
@@ -232,6 +233,18 @@ const MUSHROOM_CAP = "#9a6a3e";
 const BONE = "#ece6d6";
 const BONE_DARK = "#d4ccb8";
 
+/** The banks: reeds and bulrushes, water lilies (banks.py) */
+const REED_BLADE = "#7a9a42";
+const REED_BLADE_DARK = "#5f8236";
+const REED_STEM = "#8a9a4e";
+const CATTAIL = "#6a4428";
+const LILY_PAD = "#4f8f3a";
+const LILY_PAD_LIGHT = "#68a845";
+const LILY_PAD_DARK = "#3d7631";
+const LILY_PETAL = "#f8eef2";
+const LILY_PETAL_PINK = "#ef9cc0";
+const LILY_HEART = "#ffd24a";
+
 /** The desert's oases, statues and camps: mud brick, carved stone, goat-hair tents */
 const ADOBE = "#c8955f";
 const ADOBE_LIGHT = "#dcae78";
@@ -370,6 +383,18 @@ const DETAIL_TINTS: Record<string, PropTints> = {
     [1, 1, 1],
     [1, 0.92, 0.78],
     [0.72, 0.7, 0.68],
+  ],
+  // (green, dry and straw-yellow, dark and lush: banks.py)
+  reeds: [
+    [1, 1, 1],
+    [1.3, 1.12, 0.72],
+    [0.78, 0.92, 0.8],
+  ],
+  // (green, a bluer green, a yellowing green)
+  lilypads: [
+    [1, 1, 1],
+    [0.86, 1, 1.02],
+    [1.14, 1.08, 0.82],
   ],
   // (a sheep, a brown cow, a black cow, a pig: farms.py's variants)
   livestock: [
@@ -1499,6 +1524,72 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its courtyard wall's section, stone lantern or bamboo fence's section: PARTS,
    * its variants (dojoWallParts) */
   dojowall: () => undefined,
+  // ---- The banks (banks.py: small, tinted per instance: DETAIL_TINTS) ----
+  /** A clump of reeds by the water: thin blades, three bulrushes (their brown heads) */
+  reeds: (b) => {
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.39;
+      const d = 0.6 + (i % 3) * 0.7;
+      const x = Math.cos(a) * d;
+      const y = Math.sin(a) * d;
+      const h = 7 + ((i * 5) % 4);
+      b.tri(
+        [x - 0.35 * Math.sin(a), y + 0.35 * Math.cos(a), 0],
+        [x + 0.35 * Math.sin(a), y - 0.35 * Math.cos(a), 0],
+        [x * 1.9, y * 1.9, h],
+        i % 2 ? REED_BLADE : REED_BLADE_DARK,
+        true
+      );
+    }
+    for (const [x, y, h] of [
+      [0.3, 0.2, 11],
+      [1.4, -0.8, 9.5],
+      [-1.1, 0.9, 10],
+    ]) {
+      const tx = x * 1.4;
+      const ty = y * 1.4;
+      b.prism([x, y, 0], [tx, ty, h + 1], 0.22, 0.14, 3, REED_STEM);
+      b.prism([tx, ty, h - 2.4], [tx, ty, h], 0.42, 0.38, 5, CATTAIL);
+    }
+  },
+  /** Water lilies: round leaves lying on the water, each notched, a pink and white
+   * flower on one, a bud */
+  lilypads: (b) => {
+    for (const [x, y, r, a, color] of [
+      [0, 0, 3.2, 0.4, LILY_PAD],
+      [5, 1.6, 2.4, 2.1, LILY_PAD_LIGHT],
+      [-3.6, 3.4, 2.1, 4, LILY_PAD_DARK],
+      [1.8, -4.6, 1.8, 5.2, LILY_PAD_LIGHT],
+      [-4.4, -2.2, 1.5, 1.2, LILY_PAD],
+    ] as [number, number, number, number, string][]) {
+      lilyPad(b, x, y, r, a, color);
+    }
+    // (the flower: white petals around, pink ones within, a yellow heart)
+    const z = 0.5;
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      b.tri(
+        [0.2 * c, 0.2 * s, z],
+        [1.4 * c - 0.6 * s, 1.4 * s + 0.6 * c, z + 0.9],
+        [1.9 * c, 1.9 * s, z + 0.5],
+        LILY_PETAL,
+        true
+      );
+      const a2 = a + Math.PI / 6;
+      b.tri(
+        [0, 0, z],
+        [Math.cos(a2) * 1.2, Math.sin(a2) * 1.2, z + 1.4],
+        [Math.cos(a2 + 0.5) * 0.8, Math.sin(a2 + 0.5) * 0.8, z + 1.2],
+        LILY_PETAL_PINK,
+        true
+      );
+    }
+    b.blob([0, 0, z + 0.7], 0.45, 0.35, LILY_HEART, 0.1);
+    // (a closed bud on another leaf)
+    b.prism([5, 1.6, 0.4], [5.2, 1.7, 1.8], 0.5, 0.15, 4, LILY_PETAL_PINK);
+  },
 };
 
 /**
@@ -3453,6 +3544,31 @@ function alienDebris(b: LowPolyBuilder) {
   ];
   for (let k = 0; k < 3; k++) {
     b.tri(base[k], base[(k + 1) % 3], tip, ALIEN_LIGHT, true, true);
+  }
+}
+
+/** A water lily's leaf: a flat disc (r) on the water at (x, y), notched toward a */
+function lilyPad(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  r: number,
+  a: number,
+  color: string
+) {
+  const z = 0.35;
+  const n = 7;
+  for (let k = 0; k < n; k++) {
+    // (the notch: the first slice left out)
+    const a0 = a + 0.45 + (k / n) * (Math.PI * 2 - 0.45);
+    const a1 = a + 0.45 + ((k + 1) / n) * (Math.PI * 2 - 0.45);
+    b.tri(
+      [x, y, z],
+      [x + Math.cos(a0) * r, y + Math.sin(a0) * r, z],
+      [x + Math.cos(a1) * r, y + Math.sin(a1) * r, z],
+      color,
+      true
+    );
   }
 }
 

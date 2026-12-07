@@ -38,6 +38,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
+from banks import place_banks
 from ground_details import place_details
 from waterfalls import place_falls
 from fauna import place_fauna
@@ -819,7 +820,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "factory", "toxiclab", "launchbase", "galapalace",
               # (Dojo Sakura's halls, pagoda and torii; its walls, stone lanterns and
               # bamboo fences: variants, circuits.py)
-              "dojohall", "dojowall"]
+              "dojohall", "dojowall",
+              # (the banks' reeds and water lilies, banks.py)
+              "reeds", "lilypads"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1605,8 +1608,9 @@ def glow_atlas(layers):
     return Image.fromarray(img), boxes
 
 
-def place_props(data, fin):
-    """[type, x, y, scale, rot] per prop, deterministic"""
+def place_props(data, fin, fall_props=()):
+    """[type, x, y, scale, rot] per prop, deterministic (`fall_props`: the rivers' falls
+    and rapids, place_falls: the banks keep off their white water)"""
     names = data["names"]
     biome = fin["biome"]
     buildings, taken, parks = place_buildings(data, fin)
@@ -1787,6 +1791,12 @@ def place_props(data, fin):
     # The small things on the ground (their own random numbers, last)
     props += place_details(fin, names, taken, buildings + props, PROP_TYPES, CELL,
                            sites, SITE_CLEAR, SEED + 2000)
+    # The banks' reeds, water lilies and wet pebbles (their own random numbers, after
+    # the small things: they stay where they were)
+    lava_works = next((np.array(cell((x, y))) * CELL for s, _, x, y in SITES
+                       if s == "lava-works"), None)
+    props += place_banks(fin, names, taken, buildings + props + list(fall_props),
+                         PROP_TYPES, CELL, sites, SITE_CLEAR, lava_works, SEED + 2023)
     # The wildlife: birds, butterflies, fish, crabs (their own random numbers, after all)
     props += place_fauna(fin, names, taken, buildings + props, PROP_TYPES, CELL, sites,
                          SITE_CLEAR, SEED + 2011)
@@ -1880,7 +1890,7 @@ def export(data, out_dir):
         fin, [densify(c, step=1.0)[0] for c in data["river_paths"]], CELL, PROP_TYPES,
         SEED + 2005)
     # (the props first: the ground is flattened under the buildings)
-    props = place_props(data, fin) + circuit_props + fall_props
+    props = place_props(data, fin, fall_props) + circuit_props + fall_props
     # The bridges over the rivers and the lakes (after the props: they stay in place)
     props += lay_bridges(fin, CELL, names, PROP_TYPES, (A_WATER, A_BRIDGE), ROAD_HALF,
                          TRAIL_ROAD)

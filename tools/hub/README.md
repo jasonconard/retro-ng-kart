@@ -482,6 +482,28 @@ no snow on a flying bird) within FAUNA_RANGE (0.55) of the profile's prop range.
 over the roads (ON_ROAD_OK). Today about 410: 109 flocks, 211 swarms, 60 fish pairs,
 31 crabs.
 
+## Banks (`banks.py`)
+
+`place_banks` (called by `place_props` after `place_details`, before the wildlife; its
+own random: SEED + 2023, so nothing else moves) dresses the fresh water's calm banks:
+`reeds` (a clump of thin blades and three bulrushes, swaying as the grass: SWAY) on the
+land within REED_REACH cells of calm water, on a REED_SPACING px grid, kept in clumps
+(a smooth noise); `lilypads` (five notched round leaves lying on the water, a white and
+pink flower, a bud) on calm water at least LILY_NEAR cells off the shore: the lakes up to
+LILY_FAR cells, the rivers' edges up to RIVER_LILY_FAR; and a few wet `pebbles` right at
+the waterline (ground_details.py already lays a band along all fresh water). Calm: the
+surface dropping less than CALM_DROP px across a 5x5 window. Never within
+WHITE_WATER_CLEAR cells of a fall or a rapid (`place_props` gets the falls' props for
+this), near roads, bridges, circuits or sites, in the SKIP biomes (sea, beach, city,
+swamp and SWAMP_MARGIN cells around it, mushroom, snow, volcano, saltflat, crystal
+waste) or within LAVA_WORKS_CLEAR px of Lava Works. Both types are small things
+(DETAIL_TINTS: tinted per instance, drawn within DETAIL_RANGE); the trails go through the
+reeds (SOFT) and over the lilies (AIRBORNE), the mountain roads' walls ignore both,
+`check_island.py` lets the lilies stand on the water (WET_OK). Today: 1116 reeds, 303
+lilies, 7 pebbles (mostly the meadow lake west of the village, the jungle, forest and
+sakura rivers). No brooks or springs: new water cells would move the roads, bridges,
+trails and every prop near them.
+
 ## Waterfalls and rapids (`waterfalls.py`)
 
 The rivers' surface comes down smoothly (blurred along them), so `place_falls` (called

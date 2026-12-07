@@ -64,7 +64,7 @@ SITE_CLEAR = 320
 PROP_CLEAR = 18
 #: The props walls may stand beside (the small things, the plants on the ground)
 SOFT = ("grass", "flowers", "fern", "pebbles", "deadwood", "bones", "birds",
-        "butterflies", "fish", "crabs", "reed", "bush")
+        "butterflies", "fish", "crabs", "reed", "bush", "reeds", "lilypads")
 
 
 def _sample(arr, x, y):
