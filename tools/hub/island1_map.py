@@ -902,7 +902,7 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "rooftower", "orbitpad", "tourplace"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
-LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1}
+LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
