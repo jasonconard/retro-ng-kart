@@ -1817,3 +1817,63 @@ describe("hub props: the half tunnels cut in the cliffs", () => {
     materials.dispose();
   });
 });
+
+describe("hub props: the gala's French garden", () => {
+  /** A variant's vertices: reach (round), top, glowing */
+  function variant(bit: number) {
+    const geometry = propModel("galaprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { r: 0, z: 0, bright: 0, count: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      box.count++;
+      box.r = Math.max(box.r, Math.hypot(x, y));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      const red = color?.getX(i) ?? 0;
+      box.bright += red > 1.5 && red < LAMP - 0.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("draws its six pieces as parts within their reach (gala_gardens.py REACH)", () => {
+    expect(SOLID_PROPS["galaprop"]).toBe(8.5);
+    expect(SOLID_VARIANTS["galaprop"]).toEqual({
+      1: [2, 2],
+      2: 1.4,
+      4: [1.7, 1.7],
+      8: 0.7,
+      16: 8.5,
+      32: [1.3, 1.3],
+    });
+    const reach: Record<number, number> = {
+      1: 2.85,
+      2: 2.7,
+      4: 3.4,
+      8: 0.9,
+      16: 8.6,
+      32: 1.9,
+    };
+    for (const [bit, r] of Object.entries(reach)) {
+      const piece = variant(Number(bit));
+      expect(piece.count, bit).toBeGreaterThan(0);
+      expect(piece.r, bit).toBeLessThanOrEqual(r);
+    }
+    // (the statue and the yew stand out over the hedges; the pool stays low)
+    expect(variant(1).z).toBeGreaterThan(13);
+    expect(variant(2).z).toBeGreaterThan(13);
+    expect(variant(16).z).toBeLessThan(10);
+  });
+
+  it("lights its lanterns (gold, as the circuit's), nothing else glowing", () => {
+    expect(variant(8).bright).toBeGreaterThan(0);
+    for (const bit of [1, 2, 4, 16, 32]) {
+      expect(variant(bit).bright, `${bit}`).toBe(0);
+    }
+  });
+});

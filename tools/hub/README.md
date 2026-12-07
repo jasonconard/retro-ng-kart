@@ -1278,6 +1278,73 @@ dress_urban_tour, the glow map made then): three warm splashes along each string
 lights (STRING_SPLASHES, BULB_WARM), the bandstand's warm lantern, the fountain's cool
 pool lights and the clock tower's fanlight (CENTRE_LIGHTS), through `splash_light`.
 
+## Soirée de Gala's French garden (`gala_gardens.py`)
+
+Soirée de Gala is an indoor race (its circuit: the first half through a manor's
+gardens at night under gold lanterns, then the party inside); its site (8 888, 15 360)
+is on the meadow road south-east of Circuit Tina, its building the palace (`galapalace`,
+`race_buildings.py`: (8 962, 15 245), rot 147, its front toward the road).
+`dress_gala_gardens` lays a French formal garden round it (an original design),
+everything placed in the palace's frame (u along its front, v toward the road). The
+export calls it with the dressed sites' (`site_dressed(fin, "gala", kept=False)`: no
+relief of its own) but last, after the streams and before `clear_arches`: the streams'
+search for their sources runs over the whole island round every made prop and its
+shuffled candidates, so laid any earlier, its props moved every stream (and the props
+and ground round them) far away. Its own random numbers (SEED + 2056); every other
+site, road, trail, prop and the ground stay as they were, only the plants and small
+things under the garden (CLEARED) are removed. Nothing in the arch's passage
+(`arches.py`'s box, read in its `free` test: clear_arches would take them out).
+
+- The forecourt (between the portico and the road): light gravel, the drive (allée
+  d'honneur) paved in pale slabs out to the road's edge under the palace's red carpet;
+  2 lantern posts along the drive (the 2 nearer the road would stand in the arch's
+  passage), 2 statues facing it, urns, yew cones at its corners.
+  A gravel terrace round the palace ties it to the parterres.
+- Either side of the palace (SIDE_GAP, SIDE_WIDTH): a parterre of four compartments
+  round a cross of walks (CROSS), each closed by a low clipped hedge (`hedge`, sections
+  stretched as gardens.py's, open in the middle of each side) round its broderie, a yew
+  cone in its outer corners; a round pool with its jet at the cross, 4 lanterns round
+  it, urns at the outer corners, a row of yew cones along the outer edge (ROW_STEP).
+- Behind it, the great perspective on the palace's axis: a gravel avenue (AVENUE_HALF),
+  two long broderie compartments either side (BACK_LEN x BACK_HALF, hedged, statues at
+  their corners facing the avenue, lanterns along it, rows of yew cones outside), the
+  town's fountain (`tourplace` 2, 125 %) in a round clearing ringed by 4 statues and 2
+  lanterns, then the avenue on between orange trees in their Versailles planters (a
+  lantern every third pair) to a big statue at its end.
+- The ground: decals of its own (fin["gala_decals"]: `bare`, `soft`): one 819 px
+  painting at 1.625 px a texel cut into 2 x 2 tiles of 256 texels (416 px), overlapping
+  by 8 texels, their fade only DECAL_FADE (2) px so no seam shows. The atlas' first
+  page was full but for a strip 256 texels high: the tiles fit there (12 decals, still
+  one page of 4096 x 4096; the others' places unchanged), where one 512 image would
+  have opened a second page (a sampler more): the gravel (its edging darker),
+  the drive's slabs, the compartments' lawn (mown stripes), their box scrolls
+  (`_broderie`, mirrored on both axes: a frame, a scroll and a bud in each quarter, a
+  brick-dust medallion; two along the long ones). No paint on a road (its distance read
+  between the points: a smooth edge, ROAD_PAINT) nor the water.
+- A piece is left out if its spot is not free: a road (ROAD_KEEP), the water, the
+  site's arch (SITE_KEEP), a trail, the palace's footprint, a prop already there or
+  another piece (their reach, REACH).
+- `galaprop` (new, the last prop type; variants: PARTS bits, SOLID_VARIANTS): 1 a
+  marble statue on its pedestal (half 2, ~14.5 high: a draped figure, an arm raised
+  with a gilded wreath), its front toward what it faces; 2 a clipped yew cone (radius
+  2.6, solid 1.4: its trunk, the kart brushes the foliage); 4 an orange tree in its
+  Versailles planter (green panels, white posts and ball finials, a round crown with
+  oranges); 8 a cast-iron lantern post (~14 high, its glass glowing gold); 16 a round
+  pool (radius 8.5, its rim solid), a jet and its spray; 32 a stone urn of flowers on
+  its pedestal.
+
+Today: 104 hedge sections, 36 yew cones, 20 lanterns, 11 statues, 6 orange trees, 6
+urns, 2 pools, the fountain; 9 plants removed. Compared with the export before it: only
+the props of its region (r4-7: 9 plants out, 186 pieces in), the decal atlas (its
+bottom strip), the glow map and island.json's prop types, decals and glow boxes
+change; every region's ground, the other regions' props, the minimap and the landmarks
+are the same.
+
+At night the lanterns warm the gravel round them (`gala_light`: a splash per lantern
+post in the circuit's lantern gold, LANTERN_GOLD, LANTERN_POWER 1.2, spread 1.8 cells,
+through `splash_light`; a box of its own on the island's glow map, the last one: the
+map now made once the garden is laid; GLOW_LIGHTS 15).
+
 ## The crossroads' signposts (`signposts.py`)
 
 `place_signposts` stands a wooden signpost at the island's crossroads and where a trail
@@ -1520,7 +1587,7 @@ site seen in the game from its road (the arch, the dressing).
 | urban-tour (Visite Urbaine) | outdoor (walled streets) | no | dressed (`urban_tour.py`: paved squares, clock tower) | OK (fixed: its arch was 74 px off the road, a tree through its west pillar; now on the road at (4 652, 13 482), rot 208°, nothing in it); not laid |
 | rooftop-arena (Toit Néon) | outdoor arena (a car park on a roof) | yes | dressed (`neon_rooftop.py`: the arena's tower, a neon block) | OK (fixed: its arch was 99 px off the road on the grass; now on the road at (4 392, 10 481), rot 338°); missing: the arena not laid (its rooftop level and ramps: a building with its car park on top) |
 | tina (Circuit Tina) | outdoor | no | dressed (`tina_ring.py`: practice ring, stands) | OK (the arch along the village road at the crossroads, seen edge-on from the gala's road); not laid |
-| gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) | OK; missing: the manor's gardens of its first half (hedges, fountains) |
+| gala (Soirée de Gala) | indoor (the manor; gardens first) | no | building (`galapalace`) and its French garden (`gala_gardens.py`: parterres, pools, fountain, statues, yews, lanterns) | OK |
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
 | soup-forest (Forêt Potage) | outdoor | no | dressed (`soup_forest.py`: the soup pot, giant vegetables) | OK (arch at the crossroads, edge-on from Frost Peak's road); not laid |
 | dojo-arena (Dojo Sakura) | outdoor arena | yes | laid (`circuits.py`), spur road to its gate | OK (arch now along its spur road, fixed) |

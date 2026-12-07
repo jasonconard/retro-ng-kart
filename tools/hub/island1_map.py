@@ -43,6 +43,8 @@ from frost_pass import dress_frost_peak, station_light
 from landmarks_country import place_country_landmarks
 from landmarks_hills import hill_lights, place_hill_landmarks
 from forge_valley import dress_forge_valley
+from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
+                          gala_light)
 from illusion_garden import dress_illusion_garden
 from neon_harbour import dress_harbour, mast_light
 from neon_rooftop import dress_rooftop, tower_light
@@ -936,7 +938,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "tunnel", "tunnelsection",
               # (the half tunnels cut in the cliffs over the mountain roads: their
               # vault's segments, lamps, pillars and heads, variants: mountain_roads.py)
-              "cliffgallery"]
+              "cliffgallery",
+              # (the gala's French garden round its palace: statues, clipped yews,
+              # orange trees in their planters, lantern posts, round pools and urns:
+              # variants, gala_gardens.py)
+              "galaprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2050,12 +2056,13 @@ def shore_map(fin):
 
 def farm_decals(fin):
     """The farms' fields painted on the ground (farms.py), the village's paths
-    (gardens.py) and the city's streets (city_streets.py): [(their image, their decal
+    (gardens.py), the city's streets (city_streets.py) and the gala's garden
+    (gala_gardens.py): [(their image, their decal
     entry)] (`bare`: no wild grass; `soft`: flat paint, the facets' light softened
     under it, hub-decals.ts; the images packed by decal_atlas.py)"""
     out = []
     for key, fade in (("farm_decals", FIELD_FADE), ("garden_decals", GARDEN_FADE),
-                      ("street_decals", STREET_FADE)):
+                      ("street_decals", STREET_FADE), ("gala_decals", GALA_FADE)):
         for img, x, y, size in fin.get(key, []):
             out.append((img, {"x": x, "y": y, "size": size, "fade": fade,
                               "bare": True, "soft": True}))
@@ -2240,9 +2247,8 @@ def export(data, out_dir):
         trails, HUB_PROP_SCALE, SEED + 2052)
     # (the watchtowers' signal fires and the temple's stone lanterns warming the ground
     # round them at night: a box of their own each on the glow map, below the others;
-    # the map made now)
+    # the map made once the gala's garden is laid)
     fin["glow_layers"] += hill_lights(props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
-    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The tunnel under Frost Peak's pass: its approaches cut, its portals, its tube on
     # its own floor under the ground (after the hill landmarks: every other site, road,
     # trail and prop stays where it was; before the steps are rounded off: its cut and
@@ -2284,6 +2290,22 @@ def export(data, out_dir):
         [(s, np.array(cell(p)) * CELL) for s, p in FORMER_SITES.items()],
         trails + approaches, footprint_cells, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
         HUB_PROP_SCALE, shape_banks, A_WATER, SEED + 2054)
+    # Soirée de Gala's French garden round its palace (with the dressed sites, but
+    # laid last, after the streams: their search for sources runs over the whole
+    # island round every prop, so a prop more anywhere moves them all; every other
+    # site, road, trail and prop stays where it was, the ground untouched; the plants
+    # under the garden removed; its ground painted by decals of its own)
+    props = dress_gala_gardens(
+        fin, props, PROP_TYPES, CELL,
+        # (no relief of its own: its ground rounded off like the rest, soft_steps.py)
+        site_dressed(fin, "gala", kept=False),
+        [resample_px(r) for r in data["roads"]], trails, footprint_cells,
+        HUB_PROP_SCALE, SEED + 2056)
+    # (its lanterns warming the gravel round them at night: a box of its own on the
+    # glow map, below the others; the map made now)
+    fin["glow_layers"].append(gala_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                         GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     sites = []
     for sid, label, x, y in SITES:

@@ -519,6 +519,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (a half tunnel cut in a cliff: its back wall's rock and its arcade's low wall on
   // either side of the road, the biggest of its pieces' own, SOLID_VARIANTS)
   cliffgallery: CLIFF_GALLERY_WALLS,
+  // (the gala's French garden: its pieces' own, SOLID_VARIANTS, the biggest here)
+  galaprop: 8.5,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -646,6 +648,16 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [-23.5, 3, 2, 3],
       [22.2, 1.5, 3, 3],
     ],
+  },
+  // (the gala's French garden: its statues' pedestals, yew cones' foot, orange trees'
+  // planters, lantern posts, round pools (their rim), urns' pedestals)
+  galaprop: {
+    1: [2, 2],
+    2: 1.4,
+    4: [1.7, 1.7],
+    8: 0.7,
+    16: 8.5,
+    32: [1.3, 1.3],
   },
 };
 /**
