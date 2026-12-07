@@ -31,6 +31,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import CIRCUITS, decal_image, start_px, stamp_circuits
+from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
@@ -794,7 +795,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the mountain roads' walls and avalanche galleries, mountain_roads.py)
               "parapet", "gallery",
               # (the crystal waste's crystals and petrified trunks, crystal_waste.py)
-              "crystal", "petrified"]
+              "crystal", "petrified",
+              # (the city's street furniture, city_streets.py)
+              "streetprop", "trafficlight", "busstop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -813,12 +816,15 @@ SHORE_STRIDE = 2
 SHORE_SCALE = 4
 SHORE_BLUR = 1.2  # cells: the shore field's blur (the waterline's smoothness)  # the engine draws the props this much bigger
 CITY_LOT = 150  # px between two city lots' centres
+CITY_BUILDINGS = ("tower", "tower2", "block", "block2", "shop", "warehouse", "house2")
 CITY_ROAD_CLEAR = 72  # px from a road's centreline to a building (the lampposts)
 VILLAGE_RINGS = (460, 660)  # px: the houses around the village square
 VILLAGE_SQUARE = 390  # px: the square's edge (its stalls and well within)
 HAMLET = (700, 2400, 175)  # px along the roads leaving the village: from, to, step
 FARMS = 9
-MAX_DECALS = 6  # the ground's decals (hub-decals.ts): the circuits', the fields', the paths'
+# The ground's decals (hub-decals.ts): the circuits', the fields', the village's paths,
+# the city's streets (7 used, one left)
+MAX_DECALS = 8
 # The dunes: the wind's direction (degrees, map: 0 east, 90 south) they face, their
 # spacing (cells), their highest (height units: 900 px each), the crest's place along
 # a dune (0..1: the windward slope's share, the rest is the slip face)
@@ -1306,14 +1312,14 @@ def place_buildings(data, fin):
     # own random numbers; the fields' decals exported with the circuits')
     farm_props, fin["farm_decals"], fin["farm_taken"] = place_farms(
         barns, fin, names, taken, blocked, try_place, site_pts, SITE_CLEAR, PROP_TYPES,
-        CELL, MAX_DECALS - len(CIRCUITS), SEED + 2006)
+        CELL, MAX_DECALS - len(CIRCUITS) - 2, SEED + 2006)
     # The village's and the hamlet's houses given a garden and a path to the road
     # (gardens.py: its own random numbers; the cells taken marked with the farms')
     homes = [p for p in out[village_from:village_to] if PROP_TYPES[p[0]] in HOUSES]
     garden_props, fin["garden_decals"], garden_taken = place_gardens(
         homes, (vx, vy, VILLAGE_SQUARE), fin, names, taken, blocked, fin["farm_taken"], PROP_TYPES, CELL,
         FOOTPRINTS, HUB_PROP_SCALE, footprint_cells,
-        MAX_DECALS - len(CIRCUITS) - len(fin["farm_decals"]), SEED + 2017)
+        MAX_DECALS - len(CIRCUITS) - len(fin["farm_decals"]) - 1, SEED + 2017)
     fin["farm_taken"] |= garden_taken
     out += farm_props + garden_props
 
@@ -1731,6 +1737,19 @@ def place_props(data, fin):
             for k in np.nonzero(ok)[0]:
                 props.append([PROP_TYPES.index(kind), int(x[k]), int(y[k]),
                               int(scale[k]), int(rot[k])])
+    # The city's streets: their sidewalks, zebra crossings and footpaths painted, their
+    # furniture (city_streets.py: its own random numbers; the small things keep off)
+    city_buildings = [[PROP_TYPES[p[0]]] + p[1:5] for p in buildings
+                      if PROP_TYPES[p[0]] in CITY_BUILDINGS and
+                      biome[min(H - 1, round(p[2] / CELL)), min(W - 1, round(p[1] / CELL))] == city]
+    street_props, fin["street_decals"], street_cells = lay_city_streets(
+        fin, names, city_buildings, parks, buildings + props,
+        [np.array([cell(p) for p in pts], float) * CELL for pts in data["roads"]],
+        PROP_TYPES, CELL, CITY_LOT, FOOTPRINTS, HUB_PROP_SCALE, sites, SITE_CLEAR,
+        MAX_DECALS - len(CIRCUITS) - len(fin.get("farm_decals", [])) -
+        len(fin.get("garden_decals", [])), SEED + 2020)
+    props += street_props
+    taken |= street_cells
     # The small things on the ground (their own random numbers, last)
     props += place_details(fin, names, taken, buildings + props, PROP_TYPES, CELL,
                            sites, SITE_CLEAR, SEED + 2000)
@@ -1804,6 +1823,12 @@ def farm_decals(fin, out_dir):
         name = "paths-%d.png" % k
         img.save(os.path.join(out_dir, name), optimize=True)
         out.append({"image": name, "x": x, "y": y, "size": size, "fade": GARDEN_FADE,
+                    "bare": True})
+    # (the city's streets, city_streets.py)
+    for k, (img, x, y, size) in enumerate(fin.get("street_decals", [])):
+        name = "streets-%d.png" % k
+        img.save(os.path.join(out_dir, name), optimize=True)
+        out.append({"image": name, "x": x, "y": y, "size": size, "fade": STREET_FADE,
                     "bare": True})
     return out
 

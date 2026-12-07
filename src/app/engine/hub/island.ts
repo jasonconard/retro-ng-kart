@@ -328,6 +328,11 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // standing stump and its fallen pieces within the same footprint)
   crystal: 7,
   petrified: [13, 4],
+  // (the city's street furniture: its benches, bins, hydrants and planters; the
+  // traffic lights' posts; the bus shelters and kiosks)
+  streetprop: 2.5,
+  trafficlight: 0.6,
+  busstop: [8, 3],
 };
 /** The props are drawn this much bigger than on the circuits (the island is vast) */
 export const HUB_PROP_SCALE = 1.5;

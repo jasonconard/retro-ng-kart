@@ -16,7 +16,8 @@ import { IslandDecal } from "./island";
  * ribbons and the far island, in its square, fading into the island's ground at its
  * sides. Its water and lava are transparent (the island draws them). The farms' fields
  * too (tools/hub/farms.py: their crops' rows, transparent outside the plots), and the
- * village's footpaths and vegetable patches (tools/hub/gardens.py). The hub's light,
+ * village's footpaths and vegetable patches (tools/hub/gardens.py), the city's
+ * streets, sidewalks and zebra crossings (tools/hub/city_streets.py). The hub's light,
  * weather (wet, snow, sand) and grass go on top, but no wild grass grows on a `bare`
  * decal (the fields, the paths: hubDecalBare reads its alpha, kept on the CPU at
  * MASK_PX map px a texel, MASK_TEXELS a side at most, for hub-grass.ts).
@@ -25,12 +26,13 @@ import { IslandDecal } from "./island";
 /**
  * At most this many decals (a sampler each; only those the island has are compiled in,
  * each a square test, its texture read inside it only). The ground's fragment shader
- * reads 2 other textures (uHubGroundNoise, uGlowMap; its materials have no map): at
- * most 8 texture units with 6 decals, within the 16 every WebGL 2 device has (and
- * the 8 of the oldest phones). The island has 6: its 3 circuits, its 2 fields' groups, its
- * village's paths.
+ * reads 2 other textures (uHubGroundNoise, uGlowMap; its materials have no map, no
+ * shadow map): at most 10 texture units with 8 decals, within the 16 every WebGL 2
+ * device has (MAX_TEXTURE_IMAGE_UNITS, the spec's minimum: three.js 0.187 draws with
+ * WebGL 2 only). The island has 7: its 3 circuits, its 2 fields' groups, its village's
+ * paths, its city's streets (one left).
  */
-const MAX_DECALS = 6;
+const MAX_DECALS = 8;
 
 const EMPTY = new DataTexture(new Uint8Array(4), 1, 1);
 EMPTY.needsUpdate = true;

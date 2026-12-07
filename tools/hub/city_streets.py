@@ -1,0 +1,484 @@
+"""
+Retro City's streets. island1_map.py's place_buildings sets the city's buildings on a
+grid of lots (CITY_LOT px apart, their centres at half a lot), leaving alleys between
+them on the lines between the lots; lay_city_streets makes them streets:
+
+- a carriageway (dark asphalt, a dashed centre line) along every line between two lots
+  one of which at least is built (or a park), a sidewalk on each side (light grey
+  slabs, a lighter curb against the carriageway, a darker gutter), the crossings'
+  corners paved; zebra crossings (white stripes) on the arms of most crossings of 3 or
+  4 streets; a sidewalk along the island's roads through the city too (the lampposts
+  stand on it), the roads themselves untouched (transparent over them);
+- a paved footpath from the door of some buildings (their front: the model's +y) to
+  the sidewalk in front;
+- the street furniture on the sidewalks, never on the carriageway: benches facing the
+  street, bins, fire hydrants, trees in planters (`streetprop`: one model, its variant
+  the prop's 6th number, a bit each: STREET_PROPS; the tree an existing birch), traffic
+  lights on two corners of the zebra crossings of 4 streets (`trafficlight`), bus
+  shelters on the streets and along the island's roads, newsstand kiosks in the parks
+  (`busstop`: its variants BUS_STOP, KIOSK). All thin solids (island.ts's SOLID_PROPS).
+
+Everything painted is one ground decal (hub-decals.ts, as the farms' fields and the
+village's paths): one image over the city's streets (STREET_TEXEL map px a texel,
+DECAL_TEXELS a side at most), transparent elsewhere, `bare` (no wild grass on it).
+No decal left: the streets are not painted, the furniture stays.
+
+Its own random numbers (the other props stay where they were). Called once the city's
+buildings, parks and lampposts are placed; returns the cells it paints, marked in
+`taken` before the small things are placed (those keep off the streets).
+"""
+
+import math
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+#: px: the carriageway's half width, the sidewalk's outer edge (from the line between
+#: two lots), the furniture's line on the sidewalk
+CARRIAGE = 16
+SIDEWALK = 28
+FURNITURE = 22
+#: px: the sidewalk along the island's roads (from the road's centreline: its edge,
+#: the sidewalk's outer edge) and the road's half width (island1_map.ROAD_HALF; no
+#: paint inside it)
+ROAD_EDGE = 30
+ROAD_SIDEWALK = 52
+#: The zebra crossings: their length along the street (px, past the crossing's
+#: corner), their stripes' period and white share (px), the share of crossings of 3 or
+#: 4 streets given one
+ZEBRA_LEN = 14
+ZEBRA_PERIOD = 8
+ZEBRA_WHITE = 4
+ZEBRA_SHARE = 0.35
+#: The centre line's dashes: length, period (px)
+DASH = (14, 32)
+#: The sidewalk's slabs (px a side)
+SLAB = 16
+#: The colours: asphalt, its gutter, the centre line, the zebra's white, the sidewalk,
+#: its curb, the slabs' joints, the footpaths' pavers and their edges
+ASPHALT = (74, 76, 84)
+GUTTER = (60, 61, 68)
+DASH_PAINT = (214, 210, 186)
+ZEBRA = (236, 236, 230)
+PAVEMENT = (178, 176, 170)
+CURB = (214, 212, 204)
+JOINT = (158, 156, 150)
+PAVER = (190, 150, 118)
+PAVER_EDGE = (160, 124, 96)
+#: The footpaths: their width (px), the longest (px), the share of buildings given one
+PATH_WIDTH = 12
+PATH_MAX = 90
+PATH_SHARE = {"shop": 0.6, "block": 0.4, "block2": 0.4, "tower": 0.35, "tower2": 0.35,
+              "house2": 0.5}
+#: `streetprop`'s variants (its 6th number: a bit per model, as its parts in
+#: hub-props.ts), their weights (the share of a sidewalk's stretches given one) and
+#: radii (px, as drawn: kept clear around them)
+STREET_PROPS = {"bench": (1, 3, 8), "bin": (2, 3, 4), "hydrant": (4, 2, 3),
+                "planter": (8, 3, 6)}
+FURNISHED = 0.45  # the share of a sidewalk's stretches given something
+PLANTER_TREE = ("birch", (52, 64))  # the tree in a planter: its type, scale (%)
+#: `busstop`'s variants: a bus shelter, a newsstand kiosk; their radius (px)
+BUS_STOP, KIOSK = 1, 2
+SHELTER_R = 13
+SHELTER_SHARE = 0.02  # the streets' stretches given a shelter
+ROAD_STOP_STEP = 560  # px along the island's roads in the city between two shelters
+KIOSK_SHARE = 0.35  # the parks given a kiosk
+TRAFFIC_R = 3
+#: The decal: its texel (px), its image's side at most (texels), its fade, the margin
+STREET_TEXEL = 4
+DECAL_TEXELS = 2048
+DECAL_FADE = 12
+DECAL_MARGIN = 48
+#: The props kept this far (px, plus both radii) from the props already there
+CLEAR = 4
+
+
+def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cell, lot,
+                     footprints, prop_scale, sites, site_clear, n_decals, seed):
+    """The city's streets (`buildings`: [type, x, y, scale, rot] the city's, on its grid
+    of `lot` px; `parks`: the lots left empty, (x, y); `props`: those placed so far,
+    kept clear; `roads`: the island's roads, [(x, y)] px each; `n_decals`: the decals
+    left). Returns the props [type, x, y, scale,
+    rot(, variant)], the decal [(RGBA image, x px, y px, side px)] (none or one) and
+    the cells painted (to mark in `taken`)"""
+    H, W = fin["h"].shape
+    rng = np.random.default_rng(seed)
+    city = fin["biome"] == names.index("city")
+    wet = ndimage.binary_dilation(fin["water"]) | fin["lava"] | fin["bridge"]
+    road_f = fin["road_dist"].astype(np.float32)
+    ground = city & ~wet
+
+    def cells(x, y):
+        i = np.clip(np.round(np.asarray(x) / cell).astype(int), 0, W - 1)
+        j = np.clip(np.round(np.asarray(y) / cell).astype(int), 0, H - 1)
+        return j, i
+
+    # --- The streets: a stretch of line between two lots, one of them built
+    built = {(int(x // lot), int(y // lot)) for _, x, y, _, _ in buildings}
+    built |= {(int(x // lot), int(y // lot)) for x, y in parks}
+    if not built:
+        return [], [], np.zeros((H, W), bool)
+    ks = [k for k, _ in built]
+    ms = [m for _, m in built]
+    k0, m0 = min(ks) - 1, min(ms) - 1
+    nk, nm = max(ks) - k0 + 3, max(ms) - m0 + 3
+    # (hseg[m, k]: the line y = m lot from x = k lot to (k + 1) lot; vseg[k, m]: the
+    # line x = k lot from y = m lot to (m + 1) lot; indices from k0, m0)
+    hseg = np.zeros((nm, nk), bool)
+    vseg = np.zeros((nk, nm), bool)
+    for k in range(nk):
+        for m in range(nm):
+            a, b = k + k0, m + m0
+            if (a, b - 1) in built or (a, b) in built:
+                j, i = cells((a + 0.5) * lot, b * lot)
+                hseg[m, k] = ground[j, i]
+            if (a - 1, b) in built or (a, b) in built:
+                j, i = cells(a * lot, (b + 0.5) * lot)
+                vseg[k, m] = ground[j, i]
+
+    def arms(k, m):
+        """A crossing's streets: east, west, south, north (indices from k0, m0)"""
+        e = 0 <= m < nm and 0 <= k < nk and hseg[m, k]
+        w = 0 <= m < nm and 0 < k <= nk and hseg[m, k - 1]
+        s = 0 <= k < nk and 0 <= m < nm and vseg[k, m]
+        n = 0 <= k < nk and 0 < m <= nm and vseg[k, m - 1]
+        return bool(e), bool(w), bool(s), bool(n)
+
+    def on_street(x, y):
+        """Whether a point is on a street's stretch (its carriageway or sidewalks)"""
+        kv, mv = round(x / lot) - k0, int(y // lot) - m0
+        if abs(x - (kv + k0) * lot) < SIDEWALK and 0 <= kv < nk and 0 <= mv < nm and \
+                vseg[kv, mv]:
+            return True
+        mh, kh = round(y / lot) - m0, int(x // lot) - k0
+        return abs(y - (mh + m0) * lot) < SIDEWALK and 0 <= mh < nm and 0 <= kh < nk and \
+            bool(hseg[mh, kh])
+
+    zebras = set()
+    for k in range(nk + 1):
+        for m in range(nm + 1):
+            if sum(arms(k, m)) >= 3 and rng.uniform() < ZEBRA_SHARE:
+                zebras.add((k, m))
+
+    # --- Buildings and props kept clear (their footprints, their positions)
+    foot = []
+    for kind, x, y, scale, rot in buildings:
+        hx, hy = (v * prop_scale * scale / 100 for v in footprints[kind])
+        foot.append((x, y, hx, hy, math.radians(rot)))
+    foot_tree = cKDTree(np.array([(f[0], f[1]) for f in foot])) if foot else None
+    reach = max((math.hypot(f[2], f[3]) for f in foot), default=0)
+    placed = [(p[1], p[2], 6) for p in props
+              if 0 <= p[1] < W * cell and 0 <= p[2] < H * cell and
+              city[cells(p[1], p[2])]]
+    near = cKDTree(np.array([(x, y) for x, y, _ in placed])) if placed else None
+
+    def in_building(x, y, r):
+        if foot_tree is None:
+            return False
+        for n in foot_tree.query_ball_point((x, y), reach + r):
+            fx, fy, hx, hy, a = foot[n]
+            ox, wy = x - fx, -(y - fy)
+            lx = math.cos(a) * ox + math.sin(a) * wy
+            ly = -math.sin(a) * ox + math.cos(a) * wy
+            if abs(lx) < hx + r and abs(ly) < hy + r:
+                return True
+        return False
+
+    mine_pts = []  # (x, y, r) of the street props placed
+
+    def free(x, y, r):
+        j, i = cells(x, y)
+        if not ground[j, i] or fin["road_dist"][j, i] * cell < ROAD_EDGE + r:
+            return False
+        if np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < site_clear:
+            return False
+        if in_building(x, y, r + 2):
+            return False
+        if near is not None and near.query_ball_point((x, y), r + 6 + CLEAR):
+            return False
+        return all(math.hypot(x - px, y - py) >= r + pr + CLEAR for px, py, pr in mine_pts)
+
+    out = []
+    counts = {"bench": 0, "bin": 0, "hydrant": 0, "planter": 0, "trafficlight": 0,
+              "shelter": 0, "kiosk": 0}
+    street_types = list(STREET_PROPS)
+    weights = np.array([w for _, w, _ in STREET_PROPS.values()], float)
+    weights /= weights.sum()
+
+    def put(kind, x, y, scale, rot, variant=None):
+        entry = [prop_types.index(kind), int(round(x)), int(round(y)), int(scale),
+                 int(round(rot)) % 360]
+        if variant is not None:
+            entry.append(int(variant))
+        out.append(entry)
+
+    # --- The furniture along the streets' stretches, each side
+    lo_t = SIDEWALK + ZEBRA_LEN + 6
+    for k in range(nk):
+        for m in range(nm):
+            for horizontal in (True, False):
+                if not (hseg[m, k] if horizontal else vseg[k, m]):
+                    continue
+                a, b = (k + k0) * lot, (m + m0) * lot
+                for side in (1, -1):
+                    roll = rng.uniform()
+                    t = rng.uniform(lo_t, lot - lo_t)
+                    if horizontal:
+                        x, y = a + t, b + side * FURNITURE
+                        toward = (0, -side)
+                        along = 90
+                    else:
+                        x, y = a + side * FURNITURE, b + t
+                        toward = (-side, 0)
+                        along = 0
+                    rot = math.degrees(math.atan2(-toward[0], -toward[1])) % 360
+                    if roll < SHELTER_SHARE:
+                        if free(x, y, SHELTER_R):
+                            put("busstop", x, y, 100, rot, BUS_STOP)
+                            mine_pts.append((x, y, SHELTER_R))
+                            counts["shelter"] += 1
+                        continue
+                    if roll > SHELTER_SHARE + FURNISHED:
+                        continue
+                    name = street_types[rng.choice(len(street_types), p=weights)]
+                    bit, _, r = STREET_PROPS[name]
+                    if name in ("bin", "hydrant"):
+                        rot = along + 90 * rng.integers(2)
+                    if not free(x, y, r):
+                        continue
+                    put("streetprop", x, y, int(rng.uniform(92, 108)), rot, bit)
+                    mine_pts.append((x, y, r))
+                    counts[name] += 1
+                    if name == "planter":
+                        tree, (s0, s1) = PLANTER_TREE
+                        put(tree, x, y, int(rng.uniform(s0, s1)), int(rng.integers(360)))
+
+    # --- The traffic lights: two corners of each zebra crossing of 4 streets
+    for k, m in sorted(zebras):
+        if sum(arms(k, m)) < 4:
+            continue
+        cx, cy = (k + k0) * lot, (m + m0) * lot
+        flip = rng.uniform() < 0.5
+        for sx, sy in (((1, -1), (-1, 1)) if flip else ((1, 1), (-1, -1))):
+            x, y = cx + sx * FURNITURE, cy + sy * FURNITURE
+            if not free(x, y, TRAFFIC_R):
+                continue
+            # (its heads facing the crossing: the model's +y and +x turned toward it)
+            if sy == -sx:
+                rot = 0 if sy > 0 else 180
+            else:
+                rot = 90 if sx > 0 else 270
+            put("trafficlight", x, y, 100, rot)
+            mine_pts.append((x, y, TRAFFIC_R))
+            counts["trafficlight"] += 1
+
+    # --- Bus shelters along the island's roads through the city, sides in turn
+    side = 1
+    stops = []
+    for path in roads:
+        seg = np.hypot(*np.diff(path, axis=0).T)
+        s = np.concatenate([[0], np.cumsum(seg)])
+        for d in np.arange(ROAD_STOP_STEP / 2, s[-1], ROAD_STOP_STEP / 4):
+            px, py = np.interp(d, s, path[:, 0]), np.interp(d, s, path[:, 1])
+            dx = np.interp(d + 8, s, path[:, 0]) - np.interp(d - 8, s, path[:, 0])
+            dy = np.interp(d + 8, s, path[:, 1]) - np.interp(d - 8, s, path[:, 1])
+            norm = math.hypot(dx, dy) or 1
+            nx, ny = -dy / norm * side, dx / norm * side
+            off = (ROAD_EDGE + ROAD_SIDEWALK) / 2 + 1
+            x, y = px + nx * off, py + ny * off
+            j, i = cells(x, y)
+            if not ground[j, i] or any(math.hypot(x - qx, y - qy) < ROAD_STOP_STEP * 0.8
+                                       for qx, qy in stops):
+                continue
+            # (on the road's own sidewalk: nearer the road than the streets' props)
+            if fin["road_dist"][j, i] * cell < ROAD_EDGE + 4 or \
+                    np.min(np.hypot(sites[:, 0] - x, sites[:, 1] - y)) < site_clear or \
+                    in_building(x, y, SHELTER_R + 2) or \
+                    (near is not None and near.query_ball_point((x, y), SHELTER_R + 4)) or \
+                    any(math.hypot(x - qx, y - qy) < SHELTER_R + r + CLEAR
+                        for qx, qy, r in mine_pts):
+                continue
+            put("busstop", x, y, 100, math.degrees(math.atan2(nx, ny)) % 360, BUS_STOP)
+            mine_pts.append((x, y, SHELTER_R))
+            stops.append((x, y))
+            counts["shelter"] += 1
+            side = -side
+
+    # --- Newsstand kiosks in some parks, their front toward the nearest street
+    for x, y in parks:
+        if rng.uniform() > KIOSK_SHARE:
+            continue
+        gx, gy = x - (x // lot) * lot, y - (y // lot) * lot
+        options = [(gx, (-1, 0)), (lot - gx, (1, 0)), (gy, (0, -1)), (lot - gy, (0, 1))]
+        _, (fx, fy) = min(options)
+        kx, ky = x + fx * 34, y + fy * 34
+        if not free(kx, ky, SHELTER_R):
+            continue
+        put("busstop", kx, ky, 100, math.degrees(math.atan2(-fx, -fy)) % 360, KIOSK)
+        mine_pts.append((kx, ky, SHELTER_R))
+        counts["kiosk"] += 1
+
+    # --- The footpaths: from a door straight out to the street in front
+    paths = []
+    for kind, x, y, scale, rot in buildings:
+        if rng.uniform() > PATH_SHARE.get(kind, 0):
+            continue
+        hy = footprints[kind][1] * prop_scale * scale / 100
+        r = math.radians(rot)
+        fx, fy = -math.sin(r), -math.cos(r)
+        dx0, dy0 = x + fx * hy, y + fy * hy
+        end = None
+        for t in np.arange(0, PATH_MAX, 2.0):
+            px, py = dx0 + fx * t, dy0 + fy * t
+            on_line = on_street(px, py)
+            j, i = cells(px, py)
+            rd = fin["road_dist"][j, i] * cell
+            if on_line or rd < ROAD_SIDEWALK:
+                end = t
+                break
+            if t > 4 and in_building(px, py, 2):
+                break
+        if end is not None and end > 4:
+            paths.append(((dx0, dy0), (dx0 + fx * (end + 2), dy0 + fy * (end + 2))))
+
+    # --- The decal
+    decals = []
+    mine = np.zeros((H, W), bool)
+    segs = [((k + k0) * lot, (m + m0) * lot) for k in range(nk) for m in range(nm)
+            if hseg[m, k] or vseg[k, m]]
+    if n_decals > 0 and segs:
+        pts = np.array(segs, float)
+        lo = pts.min(0) - DECAL_MARGIN
+        hi = pts.max(0) + lot + DECAL_MARGIN
+        side_px = float((hi - lo).max())
+        texel = max(STREET_TEXEL, side_px / DECAL_TEXELS)
+        res = int(math.ceil(side_px / texel))
+        side_px = res * texel
+        x0, y0 = lo + ((hi - lo) - side_px) / 2
+        img = paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, arms, zebras, paths,
+                    road_f, ground, cell, rng)
+        alpha = img[..., 3] > 0
+        # (the cells painted: a cell's texels any)
+        jj, ii = np.nonzero(alpha)
+        cj = np.clip(np.round((y0 + (jj + 0.5) * texel) / cell).astype(int), 0, H - 1)
+        ci = np.clip(np.round((x0 + (ii + 0.5) * texel) / cell).astype(int), 0, W - 1)
+        mine[cj, ci] = True
+        decals.append((Image.fromarray(img), int(round(x0)), int(round(y0)),
+                       int(round(side_px))))
+        print("city streets' decal: (%d, %d), %d px a side, %d texels (%.1f px a texel)" % (
+            x0, y0, side_px, res, texel))
+    print("city streets: %d stretches, %d zebra crossings, %d footpaths (%s)" % (
+        int(hseg.sum() + vseg.sum()), len(zebras), len(paths),
+        ", ".join("%s %d" % kv for kv in counts.items())))
+    return out, decals, mine
+
+
+def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, arms, zebras, paths, road_f,
+          ground, cell, rng):
+    """The streets' image (RGBA, res a side, from map px x0, y0, texel px a texel)"""
+    H, W = ground.shape
+    nm, nk = hseg.shape
+    X, Y = np.meshgrid(x0 + (np.arange(res) + 0.5) * texel,
+                       y0 + (np.arange(res) + 0.5) * texel)
+    X = X.astype(np.float32)
+    Y = Y.astype(np.float32)
+    # The nearest vertical line, horizontal line, the stretches the texel is beside
+    kv = np.round(X / lot).astype(int)
+    dx = X - kv * lot
+    mv = np.floor(Y / lot).astype(int)
+    mh = np.round(Y / lot).astype(int)
+    dy = Y - mh * lot
+    kh = np.floor(X / lot).astype(int)
+
+    def lookup(table, a, b):
+        ok = (a >= 0) & (b >= 0) & (a < table.shape[0]) & (b < table.shape[1])
+        out = np.zeros(a.shape, bool)
+        out[ok] = table[a[ok], b[ok]]
+        return out
+
+    on_v = lookup(vseg, kv - k0, mv - m0) & (np.abs(dx) < SIDEWALK)
+    on_h = lookup(hseg, mh - m0, kh - k0) & (np.abs(dy) < SIDEWALK)
+    # The crossings: each one's arms
+    ck, cm = kv - k0, mh - m0
+    arm = np.zeros((nk + 2, nm + 2, 4), bool)
+    for k in range(nk + 1):
+        for m in range(nm + 1):
+            arm[k, m] = arms(k, m)
+    okc = (ck >= 0) & (cm >= 0) & (ck <= nk) & (cm <= nm)
+    a_at = np.zeros(X.shape + (4,), bool)
+    a_at[okc] = arm[ck[okc], cm[okc]]
+    node = (np.abs(dx) < SIDEWALK) & (np.abs(dy) < SIDEWALK) & a_at.any(-1)
+    east, west, south, north = (a_at[..., n] for n in range(4))
+    ax_, ay_ = np.abs(dx) < CARRIAGE, np.abs(dy) < CARRIAGE
+    node_asphalt = (ax_ & ay_) | \
+        (ax_ & np.where(dy < 0, north, south)) | (ay_ & np.where(dx < 0, west, east))
+    street = node | (~((np.abs(dx) < SIDEWALK) & (np.abs(dy) < SIDEWALK)) & (on_v | on_h))
+    asphalt = np.where(node, node_asphalt, (on_v & ax_) | (on_h & ay_)) & street
+    # The island's roads: their sidewalk, nothing on them
+    rd = ndimage.map_coordinates(road_f, [Y / cell, X / cell], order=1) * cell
+    on_ground = ndimage.map_coordinates(ground.astype(np.float32), [Y / cell, X / cell],
+                                        order=0) > 0.5
+    road_walk = (rd >= ROAD_EDGE) & (rd < ROAD_SIDEWALK) & ~asphalt
+    painted = (street | road_walk) & on_ground & (rd >= ROAD_EDGE)
+    walk = painted & ~asphalt
+    asphalt &= painted
+
+    noise = rng.uniform(-1, 1, X.shape).astype(np.float32)
+    rgb = np.zeros(X.shape + (3,), np.float32)
+    rgb[asphalt] = ASPHALT
+    rgb[walk] = PAVEMENT
+    joint = (np.mod(X, SLAB) < texel) | (np.mod(Y, SLAB) < texel)
+    rgb[walk & joint] = JOINT
+    near_asphalt = ndimage.binary_dilation(asphalt) | (rd < ROAD_EDGE + texel)
+    rgb[walk & near_asphalt] = CURB
+    rgb[asphalt & ndimage.binary_dilation(walk)] = GUTTER
+    # The centre lines' dashes, away from the crossings
+    far_x = np.abs(dx) >= SIDEWALK + ZEBRA_LEN + 4
+    far_y = np.abs(dy) >= SIDEWALK + ZEBRA_LEN + 4
+    dash_v = on_v & ~node & (np.abs(dx) < texel / 2) & far_y & \
+        (np.mod(Y, DASH[1]) < DASH[0])
+    dash_h = on_h & ~node & (np.abs(dy) < texel / 2) & far_x & \
+        (np.mod(X, DASH[1]) < DASH[0])
+    rgb[asphalt & (dash_v | dash_h)] = DASH_PAINT
+    # The zebra crossings: on each arm of the crossings chosen, past its corner
+    zk = np.zeros((nk + 2, nm + 2), bool)
+    for k, m in zebras:
+        zk[k, m] = True
+    z_at = np.zeros(X.shape, bool)
+    z_at[okc] = zk[ck[okc], cm[okc]]
+    band_y = (np.abs(dy) >= SIDEWALK + 1) & (np.abs(dy) < SIDEWALK + 1 + ZEBRA_LEN)
+    band_x = (np.abs(dx) >= SIDEWALK + 1) & (np.abs(dx) < SIDEWALK + 1 + ZEBRA_LEN)
+    stripes_v = np.mod(dx + CARRIAGE, ZEBRA_PERIOD) < ZEBRA_WHITE
+    stripes_h = np.mod(dy + CARRIAGE, ZEBRA_PERIOD) < ZEBRA_WHITE
+    zebra_v = z_at & band_y & (np.abs(dx) < CARRIAGE - 2) & stripes_v & \
+        np.where(dy < 0, north, south)
+    zebra_h = z_at & band_x & (np.abs(dy) < CARRIAGE - 2) & stripes_h & \
+        np.where(dx < 0, west, east)
+    rgb[asphalt & (zebra_v | zebra_h)] = ZEBRA
+    rgb *= (1 + 0.05 * noise)[..., None]
+    # The footpaths: pavers from the door to the sidewalk
+    for (ax, ay), (bx, by) in paths:
+        c0 = max(0, int((min(ax, bx) - PATH_WIDTH - x0) / texel))
+        c1 = min(res, int((max(ax, bx) + PATH_WIDTH - x0) / texel) + 2)
+        r0 = max(0, int((min(ay, by) - PATH_WIDTH - y0) / texel))
+        r1 = min(res, int((max(ay, by) + PATH_WIDTH - y0) / texel) + 2)
+        if c0 >= c1 or r0 >= r1:
+            continue
+        sx, sy = X[r0:r1, c0:c1], Y[r0:r1, c0:c1]
+        ddx, ddy = bx - ax, by - ay
+        seg = math.hypot(ddx, ddy) or 1.0
+        t = np.clip(((sx - ax) * ddx + (sy - ay) * ddy) / seg ** 2, 0, 1)
+        d = np.hypot(sx - (ax + ddx * t), sy - (ay + ddy * t))
+        inside = (d < PATH_WIDTH / 2) & ~asphalt[r0:r1, c0:c1] & \
+            (rd[r0:r1, c0:c1] >= ROAD_EDGE)
+        edge = (d > PATH_WIDTH / 2 - texel) | (np.mod(t * seg, 8) < texel)
+        colour = np.where(edge[..., None], np.array(PAVER_EDGE, np.float32),
+                          np.array(PAVER, np.float32))
+        colour *= (1 + 0.05 * noise[r0:r1, c0:c1])[..., None]
+        block = rgb[r0:r1, c0:c1]
+        block[inside] = colour[inside]
+        painted[r0:r1, c0:c1] |= inside
+    return np.dstack([np.clip(np.round(rgb), 0, 255),
+                      np.where(painted, 255, 0)]).astype(np.uint8)
