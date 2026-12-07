@@ -19,6 +19,7 @@ import numpy as np
 from scipy import ndimage
 
 from arches import in_arches
+from circuit_features import check as check_features
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
@@ -344,6 +345,9 @@ def main():
             if tiles["across"] > GLOW_SLOTS or slots // tiles["across"] >= GLOW_SLOTS:
                 problems.append("glow map: %d slots, %d across (a byte each)" % (
                     slots, tiles["across"]))
+    # The circuits' traps and belts (circuit_features.py): in their squares, on land
+    report["features"], more = check_features(base, water, cell)
+    problems += more
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")
 

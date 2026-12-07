@@ -676,13 +676,24 @@ def square_cells(spec, cell):
     return slice(j0, j0 + n), slice(i0, i0 + n)
 
 
+def map_size(spec):
+    """The side of the circuit's map (px): its square on the island"""
+    return Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
+
+
+def to_island(spec, x, y, size):
+    """A point of the circuit's map (px) on the island (px): the pose's own
+    transformation (turned `turns` quarter turns, its corner at x0, y0; one map px an
+    island px; its heights the island's relief as laid there)"""
+    x, y = turn(x, y, size, spec["turns"])
+    return spec["x0"] + x, spec["y0"] + y
+
+
 def start_px(spec):
     """The circuit's start (island px): its site's place"""
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
-    size = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
-    x, y = turn(meta["startPosition"]["x"], meta["startPosition"]["y"], size,
-                spec["turns"])
-    return spec["x0"] + x, spec["y0"] + y
+    return to_island(spec, meta["startPosition"]["x"], meta["startPosition"]["y"],
+                     map_size(spec))
 
 
 #: The circuit's ground fades into the island's over this much of its square's sides
