@@ -25,7 +25,8 @@ import { SettingsService } from "../../shared/services/settings.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
-import { HubMapComponent } from "./hub-map.component";
+import { HubMapComponent } from "./hub-map/hub-map.component";
+import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
 import { HubPauseMenuComponent } from "./hub-pause-menu/hub-pause-menu.component";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { Driver } from "../../engine/models/driver";
@@ -114,8 +115,10 @@ export class HubPageComponent implements OnDestroy {
   /** A teleport pad's flash on screen (its race about to start) */
   readonly teleporting = signal(false);
   private teleportTimer = 0;
-  /** The island's map open (M): the kart waits */
-  readonly mapOpen = signal(false);
+  /** The island's map open (M, Select, the minimap, openMapAt): the kart waits */
+  private readonly maps = inject(HubMapService);
+  readonly mapOpen = this.maps.isOpen;
+  private readonly mapView = viewChild(HubMapComponent);
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
   /** The pause menu open: the game frozen under it */
@@ -124,8 +127,6 @@ export class HubPageComponent implements OnDestroy {
   /** The notebook open (from the pause; the game still paused) */
   readonly carnetOpen = signal(false);
   private readonly carnetView = viewChild(HubCarnetComponent);
-  /** A place of the notebook shown on the map (the pause still on) */
-  readonly mapFocus = signal<CarnetMapTarget | null>(null);
   /** The pause menu's line focused when it shows again (back from the notebook) */
   readonly pauseFrom = signal<"carnet" | null>(null);
   /** What the pause may change, as it was when it opened */
@@ -141,19 +142,21 @@ export class HubPageComponent implements OnDestroy {
     if (this.hub.loading() || this.hub.error()) {
       return;
     }
-    this.mapOpen.set(open);
-    this.hub.setPaused(open);
+    if (open) {
+      this.maps.openMap();
+    } else {
+      this.maps.close();
+    }
   }
 
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
+    if (this.mapOpen()) {
+      this.mapView()?.onKey(event);
+      return;
+    }
     if (this.pauseOpen()) {
-      if (this.mapOpen()) {
-        if (event.key === "Escape" || event.code === "KeyM") {
-          event.preventDefault();
-          this.closeCarnetMap();
-        }
-      } else if (this.carnetOpen()) {
+      if (this.carnetOpen()) {
         this.carnetView()?.onKey(event);
       } else {
         this.pauseMenu()?.onKey(event);
@@ -192,6 +195,21 @@ export class HubPageComponent implements OnDestroy {
       const open = this.pauseOpen() || this.mapOpen() || this.teleporting();
       this.pad.setOverlay("hub", open);
     });
+    // The map open (from anywhere: HubMapService), the game paused under it (unless
+    // the pause menu already holds it)
+    effect(() => {
+      const open = this.maps.isOpen();
+      untracked(() => {
+        if (this.pauseOpen()) {
+          return;
+        }
+        if (open) {
+          this.hub.setPaused(true, true);
+        } else {
+          this.hub.setPaused(false);
+        }
+      });
+    });
     const presses = this.pad.pressed$.subscribe(({ button, driving }) =>
       this.padPress(button, driving)
     );
@@ -222,6 +240,7 @@ export class HubPageComponent implements OnDestroy {
 
   ngOnDestroy() {
     clearTimeout(this.teleportTimer);
+    this.maps.close();
     this.hub.stop();
   }
 
@@ -313,14 +332,12 @@ export class HubPageComponent implements OnDestroy {
   /** « Voir sur la carte »: the notebook closed, the map shows the place */
   showOnMap(target: CarnetMapTarget) {
     this.carnetOpen.set(false);
-    this.mapFocus.set(target);
-    this.mapOpen.set(true);
+    this.maps.openMapAt(target.x, target.y, FOCUS_ZOOM, target.name);
   }
 
   /** The map closed over the pause: back to the notebook's page */
   closeCarnetMap() {
-    this.mapOpen.set(false);
-    this.mapFocus.set(null);
+    this.maps.close();
     this.carnetOpen.set(true);
   }
 
@@ -355,7 +372,7 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     if (this.mapOpen()) {
-      this.mapOpen.set(false);
+      this.maps.close();
     }
     this.beforePause = {
       driver: this.state.preparedDriver(),
@@ -376,8 +393,7 @@ export class HubPageComponent implements OnDestroy {
     }
     this.pauseOpen.set(false);
     this.carnetOpen.set(false);
-    this.mapOpen.set(false);
-    this.mapFocus.set(null);
+    this.maps.close();
     this.pauseFrom.set(null);
     const before = this.beforePause;
     this.beforePause = null;

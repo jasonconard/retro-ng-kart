@@ -106,7 +106,10 @@ export function panBy(
   dy: number
 ): MapView {
   const s = viewScale(view, map);
-  return clampView({ ...view, cx: view.cx - dx / s, cy: view.cy - dy / s }, map);
+  return clampView(
+    { ...view, cx: view.cx - dx / s, cy: view.cy - dy / s },
+    map
+  );
 }
 
 /** Centred on a map point (map px), at that zoom */

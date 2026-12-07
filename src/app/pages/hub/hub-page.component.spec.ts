@@ -3,6 +3,7 @@ import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
 import { HubPageComponent } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
+import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
 import { MenuStateService } from "../../menu/menu-state.service";
@@ -123,6 +124,39 @@ describe("HubPageComponent: the pause menu", () => {
     escape();
     await fixture.whenStable();
     expect(menu()).toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("shows a notebook's place on the map, zoomed in; Escape back to the notebook", async () => {
+    const page = fixture.componentInstance;
+    escape();
+    page.openCarnet();
+    await fixture.whenStable();
+    page.showOnMap({ x: 5000, y: 4000, name: "Phare" });
+    await fixture.whenStable();
+    expect(TestBed.inject(HubMapService).focus()).toEqual({
+      x: 5000,
+      y: 4000,
+      zoom: FOCUS_ZOOM,
+      label: "Phare",
+    });
+    expect(element.querySelector("app-hub-map")).not.toBeNull();
+    expect(element.querySelector("app-hub-carnet")).toBeNull();
+    escape();
+    await fixture.whenStable();
+    expect(page.mapOpen()).toBe(false);
+    expect(page.carnetOpen()).toBe(true);
+    expect(page.pauseOpen()).toBe(true);
+  });
+
+  it("pauses the game under the map opened from anywhere (openMapAt)", async () => {
+    TestBed.inject(HubMapService).openMapAt(100, 200);
+    await fixture.whenStable();
+    expect(element.querySelector("app-hub-map")).not.toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    escape();
+    await fixture.whenStable();
+    expect(element.querySelector("app-hub-map")).toBeNull();
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
   });
 

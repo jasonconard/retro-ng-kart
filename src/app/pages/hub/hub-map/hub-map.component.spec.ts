@@ -1,0 +1,210 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { HubService } from "../../../engine/hub/hub.service";
+import { AudioService } from "../../../engine/services/audio.service";
+import { HubMapComponent } from "./hub-map.component";
+import { HubMapService } from "./hub-map.service";
+
+type Spot = { x: number; y: number } | null;
+
+/** The hub without three.js: the island's description, the kart, its teleport */
+class FakeHub {
+  info = {
+    name: "Île n°1",
+    cell: 16,
+    cols: 1751,
+    rows: 1251,
+    sites: [
+      { id: "city", name: "Retro City", kind: "race", x: 7000, y: 5000, h: 0 },
+    ],
+    propTypes: [],
+    tunnels: [],
+    minimap: "minimap.png",
+    minimapScale: 32,
+  };
+  islandInfo = () => this.info;
+  islandAsset = (name: string) => name;
+  position = vi.fn(() => ({ x: 14_000, y: 10_000, rotation: 0 }));
+  landAt = vi.fn<(x: number, y: number) => Promise<Spot>>((x, y) =>
+    Promise.resolve({ x, y })
+  );
+  nearestLand = vi.fn<(x: number, y: number) => Promise<Spot>>(() =>
+    Promise.resolve(null)
+  );
+  teleport = vi.fn<(x: number, y: number) => Promise<Spot>>((x, y) =>
+    Promise.resolve({ x, y })
+  );
+}
+
+describe("HubMapComponent: the island's big map", () => {
+  let fixture: ComponentFixture<HubMapComponent>;
+  let map: HubMapComponent;
+  let hub: FakeHub;
+  let element: HTMLElement;
+  let closed: boolean[];
+
+  const create = async () => {
+    fixture = TestBed.createComponent(HubMapComponent);
+    map = fixture.componentInstance;
+    element = fixture.nativeElement;
+    closed = [];
+    map.closed.subscribe((travelled) => closed.push(travelled));
+    await fixture.whenStable();
+    // (jsdom has no layout: a 1000×500 frame, 1 CSS px = 40 map px at zoom 1)
+    map.setFrameSize(1000, 500);
+    await fixture.whenStable();
+  };
+
+  /** A tap on the map at (x, y) of its frame */
+  const tapAt = async (x: number, y: number) => {
+    const frame = element.querySelector<HTMLElement>(".frame")!;
+    const event = (type: string) =>
+      ({
+        type,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: x,
+        clientY: y,
+        target: frame,
+        currentTarget: frame,
+      }) as unknown as PointerEvent;
+    map.down(event("pointerdown"));
+    map.up(event("pointerup"));
+    await fixture.whenStable();
+  };
+
+  const key = (k: string) => {
+    const event = new KeyboardEvent("keydown", { key: k, cancelable: true });
+    map.onKey(event);
+    return fixture.whenStable();
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    hub = new FakeHub();
+    await TestBed.configureTestingModule({
+      imports: [HubMapComponent],
+      providers: [
+        { provide: HubService, useValue: hub },
+        {
+          provide: AudioService,
+          useValue: {
+            setVolumes: () => undefined,
+            playSound: () => undefined,
+            stopSound: () => undefined,
+            synth: () => undefined,
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    vi.restoreAllMocks();
+  });
+
+  it("opens on the whole island, the kart's coordinates shown", async () => {
+    await create();
+    expect(map.view()).toEqual(
+      expect.objectContaining({ cx: 14_000, cy: 10_000, zoom: 1 })
+    );
+    expect(element.querySelector(".kart-at")?.textContent).toContain("14 000");
+    expect(element.querySelectorAll(".poi").length).toBe(1);
+  });
+
+  it("aims at a tapped point, teleports only with the button", async () => {
+    await create();
+    await tapAt(600, 300);
+    // (100 px right of the centre, 50 below: 4000 and 2000 map px)
+    expect(map.target()).toEqual({ x: 18_000, y: 12_000, poi: undefined });
+    expect(hub.landAt).toHaveBeenCalledWith(18_000, 12_000);
+    expect(hub.teleport).not.toHaveBeenCalled();
+    const panel = element.querySelector(".panel")!;
+    expect(panel.textContent).toContain("x 18 000 · y 12 000");
+    panel.querySelector<HTMLButtonElement>(".go")!.click();
+    await fixture.whenStable();
+    expect(hub.teleport).toHaveBeenCalledWith(18_000, 12_000);
+    expect(closed).toEqual([true]);
+  });
+
+  it("names a point of interest tapped, Enter teleports, Escape cancels then closes", async () => {
+    await create();
+    // (Retro City: 7000, 5000 → 325, 125 on screen)
+    await tapAt(330, 128);
+    expect(element.querySelector(".panel .poi-name")?.textContent).toContain(
+      "Retro City"
+    );
+    await key("Escape");
+    expect(map.target()).toBeNull();
+    expect(closed).toEqual([]);
+    await tapAt(330, 128);
+    await key("Enter");
+    expect(hub.teleport).toHaveBeenCalledWith(7000, 5000);
+    await key("Escape");
+    await key("Escape");
+    expect(closed).toEqual([true, false]);
+  });
+
+  it("offers the nearest ground for a point in the water", async () => {
+    hub.landAt.mockResolvedValue(null);
+    hub.nearestLand.mockResolvedValue({ x: 1500.4, y: 7980.7 });
+    await create();
+    await tapAt(160, 200);
+    const panel = element.querySelector(".panel.water")!;
+    expect(panel.textContent).toContain("De l'eau ici");
+    expect(panel.textContent).toContain("x 1 500 · y 7 981");
+    expect(element.querySelector(".nearest")).not.toBeNull();
+    panel.querySelector<HTMLButtonElement>(".go")!.click();
+    await fixture.whenStable();
+    expect(hub.teleport).toHaveBeenCalledWith(1500, 7981);
+  });
+
+  it("refused by the island: the water's panel, the kart still there", async () => {
+    hub.teleport.mockResolvedValue(null);
+    hub.nearestLand.mockResolvedValue({ x: 100, y: 200 });
+    await create();
+    await tapAt(600, 300);
+    element.querySelector<HTMLButtonElement>(".panel .go")!.click();
+    await fixture.whenStable();
+    expect(closed).toEqual([]);
+    expect(map.targetState()).toBe("water");
+    expect(map.nearest()).toEqual({ x: 100, y: 200 });
+  });
+
+  it("hides a kind from the legend, and remembers it", async () => {
+    await create();
+    const circuits = element.querySelector<HTMLInputElement>(
+      ".legend .filter input"
+    )!;
+    circuits.click();
+    await fixture.whenStable();
+    expect(element.querySelectorAll(".poi").length).toBe(0);
+    fixture.destroy();
+    await create();
+    expect(map.hidden().has("circuit")).toBe(true);
+    expect(
+      element.querySelector<HTMLInputElement>(".legend .filter input")!.checked
+    ).toBe(false);
+  });
+
+  it("zooms with + / − and the buttons, about the centre", async () => {
+    await create();
+    await key("+");
+    expect(map.view().zoom).toBeCloseTo(1.6);
+    element.querySelector<HTMLButtonElement>(".zoom button")!.click();
+    expect(map.view().zoom).toBeCloseTo(2.56);
+    await key("-");
+    expect(map.view().zoom).toBeCloseTo(1.6);
+  });
+
+  it("opens where openMapAt asks, the place ringed", async () => {
+    TestBed.inject(HubMapService).openMapAt(5000, 4000, 4, "Phare");
+    await create();
+    expect(map.view()).toEqual(
+      expect.objectContaining({ cx: 5000, cy: 4000, zoom: 4 })
+    );
+    expect(element.querySelector(".focus")?.textContent).toContain("Phare");
+  });
+});

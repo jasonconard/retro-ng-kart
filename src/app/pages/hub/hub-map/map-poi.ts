@@ -1,4 +1,4 @@
-import { IslandInfo } from "../../../engine/hub/island";
+import { IslandInfo, IslandSite } from "../../../engine/hub/island";
 
 /**
  * The island map's points of interest, read from the island's own data (island.json:
@@ -8,7 +8,8 @@ import { IslandInfo } from "../../../engine/hub/island";
  * another are one point (their middle); those at a circuit's entrance left out.
  */
 
-export type PoiKind = "circuit" | "arena" | "place" | "town" | "port" | "bridge";
+export type PoiKind =
+  "circuit" | "arena" | "place" | "town" | "port" | "bridge";
 
 export interface MapPoi {
   id: string;
@@ -30,21 +31,24 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
 ];
 
 /** A landmark's type (propTypes) shown on the map: its name, its kind, its grouping (px) */
-const LANDMARKS: Record<string, { name: string; kind: PoiKind; group: number }> = {
+const LANDMARKS: Record<
+  string,
+  { name: string; kind: PoiKind; group: number }
+> = {
   lighthouse: { name: "Phare", kind: "place", group: 800 },
   temple: { name: "Temple de la jungle", kind: "place", group: 800 },
   rockarch: { name: "Arche rocheuse", kind: "place", group: 800 },
   colossus: { name: "Colosse", kind: "place", group: 800 },
   colossushead: { name: "Tête de colosse", kind: "place", group: 800 },
   castlekeep: { name: "Donjon", kind: "place", group: 800 },
-  castle: { name: "Château", kind: "place", group: 1500 },
+  castle: { name: "Château", kind: "place", group: 3000 },
   caravanserai: { name: "Caravansérail", kind: "place", group: 800 },
   longhall: { name: "Halle viking", kind: "place", group: 800 },
   cablestation: { name: "Téléphérique", kind: "place", group: 1500 },
   forge: { name: "Forges", kind: "place", group: 2500 },
   stonearch: { name: "Arches du canyon", kind: "place", group: 3000 },
-  obelisk: { name: "Obélisque", kind: "place", group: 1500 },
-  windmill: { name: "Moulin", kind: "place", group: 1200 },
+  obelisk: { name: "Obélisques", kind: "place", group: 4000 },
+  windmill: { name: "Moulins", kind: "place", group: 3000 },
   frostpeak: { name: "Sommet glacé", kind: "place", group: 1500 },
   tower: { name: "Retro City", kind: "town", group: 3500 },
   tower2: { name: "Retro City", kind: "town", group: 3500 },
@@ -52,6 +56,13 @@ const LANDMARKS: Record<string, { name: string; kind: PoiKind; group: number }> 
   portcrane: { name: "Port", kind: "port", group: 1500 },
   bridgedeck: { name: "Pont", kind: "bridge", group: 800 },
   bridgestone: { name: "Pont de pierre", kind: "bridge", group: 800 },
+};
+
+/** The sites' kinds on the map */
+const SITE_KINDS: Record<IslandSite["kind"], PoiKind> = {
+  race: "circuit",
+  arena: "arena",
+  village: "town",
 };
 
 /** A landmark this close to a site is part of it (its buildings): left out (px) */
@@ -67,12 +78,7 @@ export function islandPois(
 ): MapPoi[] {
   const pois: MapPoi[] = info.sites.map((site) => ({
     id: `site-${site.id}`,
-    kind:
-      site.kind === "arena"
-        ? "arena"
-        : site.kind === "village"
-          ? "town"
-          : "circuit",
+    kind: SITE_KINDS[site.kind],
     name: site.name,
     x: site.x,
     y: site.y,

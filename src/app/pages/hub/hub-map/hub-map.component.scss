@@ -1,0 +1,647 @@
+// The island's map (design: retro-ng-kart.pen, section « Carte de l'île »)
+$accent: #ff4fa0;
+$gold: #ffc83d;
+$line: #2c2c3e;
+$muted: #8c89a3;
+$panel: rgba(20, 20, 31, 0.94);
+$kinds: (
+  circuit: #ec3c78,
+  arena: #45c8ff,
+  place: #b58cff,
+  town: #ffd640,
+  port: #4fd1c5,
+  bridge: #c9b79c,
+);
+
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 10, 18, 0.85);
+  backdrop-filter: blur(10px);
+  color: #f5f2fa;
+  font-family: "Space Grotesk", system-ui, sans-serif;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(1084px, calc(100% - 48px));
+  height: min(740px, calc(100% - 48px));
+  padding: 20px 26px 16px;
+  border-radius: 24px;
+  background: rgba(20, 20, 31, 0.95);
+  border: 1px solid $line;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #1d1d2b;
+  border: 1px solid $line;
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  b {
+    font-family: Unbounded, system-ui, sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+  }
+}
+
+.eyebrow {
+  color: $accent;
+  font-family: "Press Start 2P", monospace;
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.paused {
+  margin-left: auto;
+  color: $muted;
+  font-size: 13px;
+}
+
+.frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #3070b0;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 3px $accent;
+  }
+}
+
+canvas,
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+canvas {
+  image-rendering: pixelated;
+}
+
+.layer {
+  pointer-events: none;
+
+  > span {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+}
+
+// The points: a round icon, the same size whatever the zoom
+@each $kind, $color in $kinds {
+  .k-#{$kind} {
+    --c: #{$color};
+  }
+}
+
+.poi,
+.dot {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--c);
+  border: 2px solid #140c1e;
+  color: #140c1e;
+}
+
+.poi {
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &.named {
+    z-index: 1;
+  }
+}
+
+.dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.name {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(10, 10, 18, 0.85);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.focus {
+  i {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    border: 4px solid $gold;
+    animation: pulse 1.1s ease-in-out infinite alternate;
+  }
+
+  .name {
+    left: 28px;
+    color: $gold;
+    font-size: 13px;
+  }
+}
+
+@keyframes pulse {
+  to {
+    transform: scale(1.3);
+    opacity: 0.6;
+  }
+}
+
+.target {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: rgba(255, 79, 160, 0.2);
+  box-shadow: 0 0 0 2px rgba(10, 10, 18, 0.6);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 16px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  &.water {
+    border-color: $gold;
+  }
+}
+
+.nearest {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: $gold;
+  border: 2px solid #140c1e;
+}
+
+.kart {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  background: $accent;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 0 rgba(10, 10, 18, 0.6);
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: #fff;
+    stroke: none;
+  }
+}
+
+.crosshair {
+  left: 50% !important;
+  top: 50% !important;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  border: 2px dashed #fff;
+}
+
+// The overlays
+.legend,
+.chip,
+.zoom button,
+.panel {
+  background: $panel;
+  border: 1px solid $line;
+}
+
+.legend {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  padding: 4px 10px 6px;
+  border-radius: 14px;
+
+  &:not(.open) {
+    width: auto;
+    top: auto;
+    bottom: 12px;
+    padding: 0 6px;
+    border-radius: 22px;
+  }
+}
+
+.legend-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  color: $accent;
+  font-family: "Press Start 2P", monospace;
+  font-size: 8px;
+  text-transform: uppercase;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .box {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 2px solid $accent;
+    background: $accent
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' fill='none' stroke='white' stroke-width='3.5'/%3E%3C/svg%3E")
+      center / 12px no-repeat;
+  }
+
+  input:focus-visible + .box {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .label {
+    flex: 1;
+  }
+
+  .count {
+    color: $muted;
+    font-size: 11px;
+  }
+
+  &.off {
+    opacity: 0.55;
+
+    .box {
+      background: none;
+      border-color: $muted;
+    }
+  }
+}
+
+.chip {
+  position: absolute;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-family: "Press Start 2P", monospace;
+  font-size: 9px;
+  pointer-events: none;
+
+  b {
+    font-weight: normal;
+    font-size: 8px;
+    text-transform: uppercase;
+  }
+}
+
+.kart-at {
+  right: 12px;
+  top: 12px;
+
+  b {
+    color: $accent;
+  }
+}
+
+.cursor-at {
+  left: 12px;
+  bottom: 12px;
+
+  b {
+    color: $muted;
+  }
+}
+
+.legend:not(.open) ~ .cursor-at {
+  left: 120px;
+}
+
+.zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+
+  .level {
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: $panel;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+
+    svg {
+      width: 22px;
+      height: 22px;
+    }
+  }
+
+  .recentre {
+    margin-top: 8px;
+  }
+}
+
+.panel {
+  position: absolute;
+  right: 76px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(350px, calc(100% - 100px));
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 2px solid $accent;
+
+  .poi-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    b {
+      font-family: Unbounded, system-ui, sans-serif;
+      font-size: 16px;
+    }
+  }
+
+  .coords {
+    color: $gold;
+    font-family: "Press Start 2P", monospace;
+    font-size: 9px;
+  }
+
+  .note {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  &.water {
+    border-color: $gold;
+
+    .eyebrow {
+      color: $gold;
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid $line;
+    background: #1d1d2b;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .go {
+    flex: 1;
+    border: 0;
+    background: $accent;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
+
+.aim-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(10, 10, 18, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  color: $muted;
+  font-size: 12px;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+:host(.touch:not(.pad)) .foot {
+  display: none;
+}
+
+// A phone on its side: the map full screen, the header over it
+@media (max-height: 500px) {
+  .sheet {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .frame {
+    border-radius: 0;
+  }
+
+  .head {
+    position: absolute;
+    z-index: 3;
+    left: max(12px, env(safe-area-inset-left));
+    top: 10px;
+    gap: 10px;
+  }
+
+  .close {
+    width: 44px;
+    height: 44px;
+    background: $panel;
+  }
+
+  .titles {
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: $panel;
+
+    b {
+      font-size: 14px;
+    }
+  }
+
+  .paused,
+  .foot {
+    display: none;
+  }
+
+  .legend {
+    left: max(12px, env(safe-area-inset-left));
+    top: 64px;
+    max-height: calc(100% - 76px);
+    overflow-y: auto;
+  }
+
+  .filter {
+    min-height: 36px;
+  }
+
+  .kart-at {
+    top: 16px;
+    right: max(12px, env(safe-area-inset-right));
+  }
+
+  .zoom {
+    right: max(12px, env(safe-area-inset-right));
+
+    button {
+      width: 44px;
+      height: 44px;
+    }
+
+    .recentre {
+      margin-top: 4px;
+    }
+  }
+
+  .panel {
+    right: 70px;
+    bottom: 10px;
+    width: min(330px, calc(100% - 200px));
+    padding: 10px 14px;
+    gap: 6px;
+  }
+
+  .aim-hint {
+    display: none;
+  }
+}
