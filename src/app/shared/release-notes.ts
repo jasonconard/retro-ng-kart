@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.4",
+    date: "2026-12-07",
+    notes: [
+      "L'île : les pièges des circuits fonctionnent aussi en balade, avec les boules de neige et le tapis roulant de Frost Peak, et les lames, trappes, shurikens et flammes du château.",
+      "L'île : la cylindrée choisie dans le menu pause change vraiment la vitesse du kart.",
+      "Un compteur de vitesse s'affiche en bas de l'écran, sur l'île et en course.",
+      "Sur mobile : les commandes ont la place pour les pouces, avec la carte en haut et un bouton « Jouer » près des circuits.",
+      "L'île : les pistes de Frost Peak et du château sont lisses, et le château se voit mieux de loin.",
+    ],
+  },
+  {
     version: "0.1.3",
     date: "2026-12-07",
     notes: [
