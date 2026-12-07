@@ -212,7 +212,8 @@ SITES = [
     ("lava-works", "Lava Works", None, None),
     ("crater-arena", "Cratère", None, None),
     ("alien-ship", "Vaisseau alien", *ALIEN_PAD),
-    ("illusions", "Route des illusions", 0.62, 0.85),
+    # (on its circuit's start: the circuit is laid into the island, circuits.py)
+    ("illusions", "Route des illusions", None, None),
     ("toxic-lab", "Labo Toxique", 0.41, 0.87),
     ("orbital-station", "Station orbitale", 0.88, 0.81),
 ]
@@ -302,6 +303,16 @@ VALHALLA_CORNER = (0.41, 0.17)
 VALHALLA_ROAD = (11694 / (W * CELL), 4320 / (H * CELL))
 VALHALLA_BEND = (11380 / (W * CELL), 4330 / (H * CELL))
 VALHALLA_TRACK = (11085 / (W * CELL), 4350 / (H * CELL))
+# The salt flat's garden of illusions at the end of the desert's two roads (Route des
+# illusions' site before its track was laid into the island east of it: the garden still
+# dressed there, illusion_garden.py); its spur road from the garden's middle east, out
+# between two of its mirrors (map px), on between its monoliths, north of its lower
+# endless stair (map px), to the track's south-west corner, just before its start (map
+# px: on the track, short of its corner)
+ILLUSIONS_GARDEN = (0.62, 0.85)
+ILLUSIONS_MIRRORS = (18186 / (W * CELL), 17508 / (H * CELL))
+ILLUSIONS_STAIR = (18800 / (W * CELL), 17700 / (H * CELL))
+ILLUSIONS_TRACK = (19260 / (W * CELL), 18050 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
@@ -310,12 +321,12 @@ VALHALLA_TRACK = (11085 / (W * CELL), 4350 / (H * CELL))
 FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
                 "tina": TINA_JUNCTION, "frost-peak": FROST_PASS,
                 "ninja-maze": NINJA_JUNCTION, "lava-works": LAVA_VALLEY,
-                "valhalla": VALHALLA_CORNER}
+                "valhalla": VALHALLA_CORNER, "illusions": ILLUSIONS_GARDEN}
 # The sites moved onto their circuit whose former place is still the site for the
 # plateaus, the mountain's hamlets and refuges, the coast's and desert's sites, the
 # parapets and the half tunnels (in its turn among the sites: they all stay as they
 # were round it); no plateau at their start (a tilted circuit's own slope there)
-KEPT_PLACES = ("frost-peak", "lava-works", "valhalla")
+KEPT_PLACES = ("frost-peak", "lava-works", "valhalla", "illusions")
 #: Cells either side of a road kept where a circuit's ring is eased (`keep_roads`)
 KEPT_BANKS = 3
 
@@ -348,8 +359,8 @@ ROADS = [
     # South-east: the desert, the space centre
     # (skirting the alien crater: on from its junction below)
     [(0.56, 0.52), (0.56, 0.62), CRATER_JUNCTION, ALIEN_JUNCTION],
-    [CRATER_JUNCTION, (0.58, 0.80), "illusions"],
-    ["toxic-lab", (0.50, 0.83), "illusions"],
+    [CRATER_JUNCTION, (0.58, 0.80), ILLUSIONS_GARDEN],
+    ["toxic-lab", (0.50, 0.83), ILLUSIONS_GARDEN],
     # A trail through the glowing mushroom forest
     # (from the Forêt Potage's road west of the river: a road starting on the water
     # would make a bridge with no bank on that side)
@@ -380,7 +391,16 @@ ROADS += [
     [LAVA_ROAD, LAVA_BEND, LAVA_TRACK],
     # (to Valhalla's track, just before its start; last, as Cratère's)
     [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK],
+    # (to Route des illusions' track, through its garden; last, as Cratère's)
+    [ILLUSIONS_GARDEN, ILLUSIONS_MIRRORS, ILLUSIONS_STAIR, ILLUSIONS_TRACK],
 ]
+# The circuits laid after the props (place_props: the desert's ruins, oases, statues and
+# camps, the salt flat and the red canyon, the coast's sites draw their places in turn
+# over the whole desert and coast, from the free cells: a square or a road there before
+# them would move them all), and the roads at the end of ROADS laid with them (their
+# spur roads: no smoothed band in the relief, no profile in finalize; lay_late_roads)
+LATE_CIRCUITS = ("illusions",)
+LATE_ROADS = 1
 
 # ---------------------------------------------------------------------------
 # Noise (computed once, from SEED)
@@ -757,7 +777,8 @@ def generate():
     # --- Roads: a smoothed band of the relief (bridges where they cross water)
     road_mask = np.zeros((H, W), dtype=bool)
     roads = road_polylines()
-    for pts in roads:
+    # (the late roads laid after the props: lay_late_roads)
+    for pts in roads[:len(roads) - LATE_ROADS]:
         road_mask |= polyline_mask(pts, width=3)
     smooth = ndimage.gaussian_filter(height, 6)
     band = ndimage.binary_dilation(road_mask, iterations=4)
@@ -1234,7 +1255,8 @@ def finalize(data):
     max_cut = 0.0
     crossings = []  # (first, last sample over the water, the road's index)
     offset = 0
-    for road_k, pts in enumerate(data["roads"]):
+    # (the late roads laid after the props: lay_late_roads)
+    for road_k, pts in enumerate(data["roads"][:len(data["roads"]) - LATE_ROADS]):
         path, _, _ = densify(pts, step=0.5)
         step = np.concatenate([[0], np.hypot(*np.diff(path, axis=0).T)])
         prof = sample(h, path[:, 0], path[:, 1])
@@ -2149,6 +2171,72 @@ def roads_kept(data):
     return np.clip(ndimage.gaussian_filter(band.astype(float), 2) * 2, 0, 1)
 
 
+#: Cells round a late road's centreline its props removed (its half and its shoulder)
+LATE_ROAD_CLEAR = 3
+
+
+def lay_late_roads(fin, roads):
+    """The late roads (LATE_ROADS) laid into fin as finalize lays the others, on the
+    ground as the props left it: a smooth profile (never steeper than ROAD_GRADE), the
+    road at it and its shoulder eased into the ground, the road's flags and its distance
+    (where nearer than the others'); no water crossed (no bridge). Returns the cells
+    their props are removed from"""
+    h = fin["h"]
+    gone = np.zeros((H, W), bool)
+    grade = ROAD_GRADE * CELL
+    site_cells = np.array([cell((x, y)) for _, _, x, y in SITES] +
+                          [cell(p) for p in FORMER_SITES.values()])
+    for pts in roads:
+        path, _, _ = densify(pts, step=0.5)
+        if (sample(fin["water"].astype(float), path[:, 0], path[:, 1], order=0) > 0.5).any():
+            raise ValueError("a late road crosses the water")
+        step = np.concatenate([[0], np.hypot(*np.diff(path, axis=0).T)])
+        prof = ndimage.gaussian_filter1d(sample(h, path[:, 0], path[:, 1]), 10,
+                                         mode="nearest")
+        env = prof.copy()
+        for order in (range(1, len(env)), range(len(env) - 2, -1, -1)):
+            for i in order:
+                j = i - 1 if order.step > 0 else i + 1
+                env[i] = min(env[i], env[j] + grade * step[max(i, j)])
+        near_site = np.min(np.hypot(path[:, None, 0] - site_cells[:, 0],
+                                    path[:, None, 1] - site_cells[:, 1]), axis=1) < 12
+        cone = np.where(near_site, prof, -np.inf)
+        for order in (range(1, len(cone)), range(len(cone) - 2, -1, -1)):
+            for i in order:
+                j = i - 1 if order.step > 0 else i + 1
+                cone[i] = max(cone[i], cone[j] - grade * step[max(i, j)])
+        prof = ndimage.gaussian_filter1d(np.maximum(env, cone), 2, mode="nearest")
+        mask = np.ones((H, W), dtype=bool)
+        idx_img = np.full((H, W), -1, dtype=np.int64)
+        xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
+        yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
+        mask[yi, xi] = False
+        idx_img[yi, xi] = np.arange(len(path))
+        _, (iy, ix) = ndimage.distance_transform_edt(mask, return_indices=True)
+        nearest = idx_img[iy, ix]
+        rdist = np.hypot(XX - path[nearest, 0], YY - path[nearest, 1])
+        P = prof[nearest]
+        road = rdist <= ROAD_HALF
+        dry = ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
+        shoulder = ~road & ~fin["road"] & (rdist < 8) & dry
+        t = smoothstep(ROAD_HALF, 8, rdist)
+        h[:] = np.where(road & dry, P, np.where(shoulder, P + (h - P) * t, h))
+        nearer = rdist < fin["road_dist"]
+        offset = len(fin["road_path"])
+        fin["road_dist"] = np.where(nearer, rdist, fin["road_dist"])
+        fin["road_x"] = np.where(nearer, path[nearest, 0], fin["road_x"])
+        fin["road_y"] = np.where(nearer, path[nearest, 1], fin["road_y"])
+        fin["road_i"] = np.where(nearer, offset + nearest, fin["road_i"])
+        fin["road_p"] = np.where(nearer, P, fin["road_p"])
+        fin["road_path"] = np.concatenate([fin["road_path"], path])
+        fin["road"] |= road & dry
+        fin["attrs"] |= np.where(road & dry, A_ROAD, 0).astype(np.uint8)
+        gone |= rdist <= LATE_ROAD_CLEAR
+        print("late road: %d px, its profile %.0f..%.0f px" % (
+            step.sum() * CELL, prof.min(), prof.max()))
+    return gone
+
+
 def site_arch(sid):
     """A site's arch (px): on its road (SITES_ON_ROAD), or the site itself"""
     x, y = SITES_ON_ROAD.get(sid) or next((x, y) for s, _, x, y in SITES if s == sid)
@@ -2218,7 +2306,8 @@ def export(data, out_dir, holes=()):
     # The circuits laid into the island (their relief, road, lava, water, props)
     fin["roads_kept"] = roads_kept(data)
     circuit_props, circuit_roads, circuit_halves, fin["circuit"] = stamp_circuits(
-        fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA))
+        fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA),
+        [c["id"] for c in CIRCUITS if c["id"] not in LATE_CIRCUITS])
     # The rivers' falls (their steep stretches terraced) and rapids, before the banks
     # are shaped again around the buildings
     fall_props, falls = place_falls(
@@ -2226,6 +2315,18 @@ def export(data, out_dir, holes=()):
         SEED + 2005, mist_seed=SEED + 2029)
     # (the props first: the ground is flattened under the buildings)
     props = place_props(data, fin, fall_props) + circuit_props + fall_props
+    # The late roads and circuits (LATE_CIRCUITS: after the props, whose places are
+    # drawn in turn over the whole desert; the props on their ground removed)
+    late_road = lay_late_roads(fin, data["roads"][len(data["roads"]) - LATE_ROADS:])
+    late_props, late_roads, late_halves, late_mask = stamp_circuits(
+        fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA), LATE_CIRCUITS)
+    gone = late_mask | late_road
+    props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
+                                          min(W - 1, max(0, int(round(p[1] / CELL))))]]
+    fin["circuit"] |= late_mask
+    props += late_props
+    circuit_roads += late_roads
+    circuit_halves += late_halves
     # The bridges over the rivers and the lakes (after the props: they stay in place)
     props += lay_bridges(fin, CELL, names, PROP_TYPES, (A_WATER, A_BRIDGE), ROAD_HALF,
                          TRAIL_ROAD)

@@ -550,8 +550,9 @@ lampposts.
 
 ## Route des illusions' garden (`illusion_garden.py`)
 
-Route des illusions (« une route de montagne sous la lune ») is raced outdoors and not
-laid into the island (the decals all used): its site (x 17 777, y 17 408 px, on the
+Route des illusions (« une route de montagne sous la lune ») is raced outdoors; its
+track is now laid on the salt flat east of the garden (see "Circuits laid into the
+island"), the garden still dressed at its former site (x 17 777, y 17 408 px, on the
 salt flat at the end of its two roads) is dressed instead, after its map (gilded
 mirrors round the track, a huge moon over purple mountains). `export` calls
 `dress_illusion_garden` last, after Lava Works' valley (every other site, road, trail
@@ -1650,7 +1651,7 @@ site seen in the game from its road (the arch, the dressing).
 | lava-works (Lava Works) | outdoor (a valley of forges) | yes | laid (`circuits.py`, `built`: its lava 4 px under its causeway, its blocks as `forge`) in the lowland below its valley of forges (`forge_valley.py`, still at the road's end, unchanged), spur road from the road's hairpin | OK (arch on its start line, its north-west corner) |
 | crater-arena (Cratère) | outdoor arena | yes | laid, gate through its rim | OK |
 | alien-ship (Vaisseau alien) | indoor (the ship) | yes | teleport pad on the crash crater's rim (`alien_crash.py`: the ship) | OK |
-| illusions (Route des illusions) | outdoor (a mountain road under the moon) | yes | dressed (`illusion_garden.py`: arches to nowhere, mirrors, endless stairs) | OK; not laid |
+| illusions (Route des illusions) | outdoor (a mountain road under the moon) | yes | laid (`circuits.py`, `built`, its relief: the void 4 px under the road, the void the track encloses water, `pools`) on the salt flat east of its garden (`illusion_garden.py`, still at the roads' end), spur road from the garden; laid late (`LATE_CIRCUITS`, `LATE_ROADS`) | OK (arch on its start line, its pillars on pads) |
 | toxic-lab (Labo Toxique) | indoor | no | building (`toxiclab`) | OK |
 | orbital-station (Station orbitale) | in orbit (roads in space) | yes | building (`launchbase`) and a space centre (`orbital_base.py`) | OK (cannot be laid: in space) |
 
@@ -1670,10 +1671,10 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do: the outdoor circuits with relief not laid yet (the decals' atlas has
-room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Route des illusions, Toit
-Néon, Retro City (the flat ones, Forêt Potage, Circuit Tina, Frost Peak and Dédale
-Ninja, Valhalla with its void, Lava Works with its lava, and the gala's gardens are
-done).
+room: 32 decals, 4 pages of 4096 texels): Neon Harbour, Toit Néon, Retro City (the
+flat ones, Forêt Potage, Circuit Tina, Frost Peak and Dédale Ninja, Valhalla with its
+void, Lava Works with its lava, Route des illusions with its relief, and the gala's
+gardens are done).
 
 ## Small things on the ground (`ground_details.py`)
 
@@ -2298,6 +2299,44 @@ the bridges nor the trails).
   ground point and no tree differs outside; only three signposts' arrows to Valhalla
   (their distance, one post's order). In the game: the arch on the start line, the
   spur road, the slabs, the spectral trees and the lake.
+- Route des illusions (`illusions`, a `built` track with relief): x0 19104, y0 16960,
+  3 turns, biome saltflat, road half 52 (its half 48 and its edge's 4). On the salt
+  flat east of its garden (`ILLUSIONS_GARDEN` (0.62, 0.85), in `FORMER_SITES` and
+  `KEPT_PLACES`: the two desert roads end there, the garden, its plateau and the
+  desert's sites as they were), clear of the belvedere's foot. Its relief kept,
+  relative to the ring's median (base 64 px; the flat from ~87 px north to ~44 south,
+  the square flat as a lake must be): its road and fake roads at 0, its void at its
+  heightmap's -4 px; `pools`: only the void its track encloses is water (its surface
+  at -5: two mirror pools, 1 606 points; falling in respawns, as the void does in the
+  race), the void reaching the map's sides the salt flat's ground (the decal
+  transparent there). Start (19 296, 17 999) on its west side heading north (the
+  garden and the belvedere on the left); spur road `[ILLUSIONS_GARDEN,
+  ILLUSIONS_MIRRORS, ILLUSIONS_STAIR, ILLUSIONS_TRACK]` (last in ROADS, 1 637 px,
+  51..60 px) from the garden's middle out between two of its mirrors (68 and 72 px
+  off), between its monoliths and north of its lower stair to the track's south-west
+  corner; a signpost at the garden. Props (26): its 16 mirrors as `monolith` 2 (60 %,
+  its sprites' 18 px, `facing` the track), its 8 floating boxes as `floatrock`
+  (`floating`: 2.2 % a px of their side, tints at random), its two fake walls
+  (circuit_specs.py `fake_walls`, driven through in the race) as arches to nowhere
+  (`impossible` 2, scale 330: the doorway's other sky over the whole road) across
+  it; the arches' legs and the site arch's pillars on pads of ground at the road's
+  level (`arch_legs`, 26 px). Laid late: the desert's ruins, oases, statues and
+  camps, the salt flat and canyon and the coast's sites draw their places in turn
+  from the free cells of the whole desert and coast (a permutation, a noise per
+  candidate), so a square or a road there before them moved them all (first try: the
+  ruins, the oases, the coast's villages and wrecks reshuffled). `LATE_CIRCUITS` are
+  stamped after `place_props` and `LATE_ROADS` (the last roads of ROADS) get no band
+  in `generate`'s relief nor a profile in `finalize`: `lay_late_roads` lays them then
+  as `finalize` does (a smooth profile at ROAD_GRADE at most, the road and its
+  shoulder, the road's distance where nearer; no water crossed), the props under the
+  square and within LATE_ROAD_CLEAR cells of the road removed. Compared with an export
+  before (props per type and place, heights, water, road, lava and biome cells)
+  outside the square and its ring (22 cells), 1 100 px round the garden and 12 cells
+  round the spur: nothing changed but the crossroads' signpost east of Cratère (its
+  arrow to Route des illusions dropped: further now) and the trail's post at
+  (16 507, 17 141) (its distance); the garden identical. In the game: the spur from
+  the garden, the start under the arch, the pools, the arches driven under; the track
+  flat at 64 px, the spur at 25 % at most.
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
