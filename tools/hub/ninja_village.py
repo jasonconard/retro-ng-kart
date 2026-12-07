@@ -1,10 +1,11 @@
 """
-Dédale Ninja (« des pagodes parmi les cerisiers », an outdoor race; its maze now laid
-into the island just south of here, circuits.py) dressed at its former site, the
-crossroads its spur road leaves from, so it reads as its map on arriving
-(src/assets/json/maps/ninja-maze.json: a maze of wooden walls; its background, pagodas
-among cherry trees under the moon): a hidden ninja village on the sakura hills, on both
-sides of its road, the maze's spur road down between its training yard and its garden.
+Dédale Ninja (« des pagodes parmi les cerisiers », an outdoor race; its castle now laid
+into the island just south of here, circuits.py, ninja_castle.py) dressed at its former
+site, the crossroads its spur road leaves from, so it reads as its map on arriving
+(src/assets/json/maps/ninja-maze.json: a Japanese castle in tiers; its background,
+pagodas among cherry trees under the moon): a hidden ninja village on the sakura hills,
+on both sides of its road, the castle's spur road down between its training yard and its
+garden.
 
 The frame: u along the road at the site (north-east), v across it (south-east, down
 the slope); the village's pieces at (along, across) px from the site:

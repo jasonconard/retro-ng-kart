@@ -971,13 +971,14 @@ tools/build_circuits.py from tools/circuit_specs.py: its centreline the spec's s
 `_centerline`; no heightmap means flat at the ring's median; no light baked in),
 `tilt` (laid on the least-squares plane of the ground round it), `lake` / `pools` /
 `sea` (its void or water handled as water), `deck` (a bridge deck over its water),
-`roof` (a deck raised on a building), `maze` (walls from its closed tiles), `sprites`
+`roof` (a deck raised on a building), `sprites`
 (its sprite types as hub props, at a share of their size), `buildings` (its map's
 boxes as a hub type), `headings`, `boxes`, `spill` (its biome spilt round the square,
 a noisy edge), `swept` (no weather cover on its decal: `hubSwept` in hub-light.ts),
 `bare` (no wild grass on its decal), `unlit` (a hand-drawn map, no light to divide
 out), `fit` / `floor` / `smooth` / `torrent` / `despike` / `cut` / `road_red` /
-`models` / `marks` / `run` (Frost Peak's: see below). Each square and its ring are
+`models` / `marks` / `run` (Frost Peak's: see below), `module` / `castle` /
+`link` / `edge_fill` (Dédale Ninja's: see below). Each square and its ring are
 also kept in `fin["ring"]`: no half tunnel is cut there. A module may give `build()` and `baked_light(t)` (the light divided out of its
 map).
 
@@ -1083,18 +1084,42 @@ Today (base px, props, the export's summary):
   8 pylons, 23 spans, 22 banners, 4 chevron boards, 1 finish). (hub-props.ts
   `PropMaterials.resize` keeps a grown mesh's userData: a sloped prop's mesh grown
   past its first size had lost its `hubSlope`, its spans and vaults then drawn flat.)
-- Dédale Ninja (`ninja-maze`, `built`, `maze`): x0 5 584, y0 4 224, 1 turn, sakura,
-  road half 52. South of its hidden village (former site NINJA_JUNCTION (0.21, 0.18)),
-  between the road from the city, Dojo Sakura and the river, on the hills' slope: flat
-  at 118 px, eased over `blend` 9 cells only, over a `ramp` along its spur (25 % at
-  most); no plateau at its start (UNFLATTENED). Start (6 735, 4 400) in its north-east
-  corner heading south; spur `[NINJA_ROAD, NINJA_STREET, NINJA_GATE]` from the road
-  through the village (5 985, 3 637) down to a gate in its north wall (`maze.gate`).
-  Walls (`maze_walls`): each closed tile's side facing an open tile becomes `dojowall`
-  1 sections (64 px at most, scale 178: 40 px high), 270 in all; the decal on the
-  corridors only, the island's grass in the walled courts, a pagoda (`dojohall` 16) in
-  the two big courts and cherry trees in the others (`courts`); its lanterns as `torch`
-  (50). 330 props. The village's `_road_axis` skips the spur (SPUR_NEAR).
+- Dédale Ninja (`ninja-maze`, `module` ninja_castle_map, `castle`): its Japanese
+  castle in tiers (tools/ninja_castle_map.py, map 1 536 px, its precise heightmap) at
+  x0 5 584, y0 4 224 (square x 5 584–7 120, y 4 224–5 760), turned half round (its
+  court and start in the north, toward the village), sakura, road half 35, `road_red`.
+  In the old maze's square south of its hidden village, between the road from the city,
+  Dojo Sakura and the river; eased over `blend` 9 cells, over a `ramp` along its spur;
+  no plateau at its start (UNFLATTENED). `relief` (`ninja_castle.py`, after the lake
+  step): the court at 130 px, its floors terraces on the island's points (a point on
+  floor f when its Chebyshev distance to the keep is within HALVES[f] + 8: each step
+  between two rows of points) at 162 / 198 / 234 / 270 px; its structures (galleries,
+  stairs, the chute, the road's edges) keep the race's heights; its moat the island's
+  water (1 366 points, 116 px, WATER_SURFACE relative), the band between the base and
+  MOAT_IN at the court's level on the court's side; dry points next to the water at
+  least BANK (3) px over it; its border's water kept up to `edge_fill` 2 cells from the
+  square's sides (no water wall); the second `shape_banks` skips it
+  (`fin["banks_kept"]`). Its spur `[NINJA_ROAD, NINJA_STREET, NINJA_GATE]` unchanged
+  (the village and its relief unchanged) from the road through the village (5 985,
+  3 637) straight south over the moat on a causeway (CAUSEWAY 40 px, ground at the
+  court's level, no water) into the court, then `link` (half 26) on to the track
+  beside its start. Start (6 442, 4 457, h 130) in its court heading west; keep
+  (≈ 6 351, 5 111) on the summit (270 px). `lay_castle` (after its props, on its
+  relief as laid): `castlewall` 1 faces (32 px sections on each floor's lattice square,
+  their eave tips 32 / 64 at the corners), 2 the stone base round the lowest floor,
+  4 parapets (24 px, where the race's run), 8 covered gallery sections every 16 px
+  (ceiling 26 px, a paper lantern 16 on every other one), each leaning with the road
+  (SLOPED_PROPS 128: hue = bits + 128 × code); `castlekeep` 1 the keep (a landmark:
+  LANDMARK_TYPES, a poorer model beyond LANDMARK_FAR_FROM), 2 its gates, 4 / 8 / 16
+  nobori (red, white, dark), 32 the galleries' portals; its finish banner `frostrun`
+  16. No animated trap. Its cherry trees, pines, stone lanterns (`dojowall` 2) and
+  rocks as the island's (`models`, turned at random: `spin`, local_uniform); the props
+  on the spur dropped (`off_spur`). Solids: the faces, the base's edge, the parapets,
+  the galleries' walls (±33.8 units: the road between them free), the keep's platform,
+  the gate and portal posts; the camera (8 px up) passes under the 26 px ceiling.
+  799 props (160 faces, 120 base, 253 parapets, 53 gallery sections, 2 portals, 2
+  gates, 5 nobori, 1 keep, 1 finish). The village's `_road_axis` skips the spur
+  (SPUR_NEAR).
 - Lava Works (`lava-works`, `built` with its void's heightmap): x0 25 904, y0 8 320, no
   turn, biome `forgevalley` spilt 16 cells, road half 52, base 47 px. In the lowland at
   the volcano's eastern foot, below its valley of forges (LAVA_VALLEY (0.875, 0.36),
@@ -1186,7 +1211,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | robot-factory (Usine de robots) | indoor | building (`factory`) |
 | soup-forest (Forêt Potage) | outdoor | laid (`built`), its kitchen (`soup_forest.py`) |
 | dojo-arena (Dojo Sakura) | arena | laid |
-| ninja-maze (Dédale Ninja) | outdoor | laid (`built`, `maze`), its village (`ninja_village.py`) |
+| ninja-maze (Dédale Ninja) | outdoor | laid (`castle`: its castle in relief, its moat, walls, galleries, keep), its village (`ninja_village.py`) |
 | valhalla (Valhalla) | outdoor | laid (`built`, `lake`), its hall (`valhalla_hall.py`) |
 | frost-peak (Frost Peak) | outdoor | laid (`fit`, `run`: its relief, tunnels, chairlift), its station on the pass (`frost_pass.py`) |
 | ice-arena (Patinoire Glacier) | arena | laid |
@@ -1294,7 +1319,7 @@ Today: belvedere (18 496, 17 078) top 138 px; 1 stair, 4 arches, 3 cubes, 10 mir
 
 ### Dédale Ninja's hidden village (`ninja_village.py`)
 
-Dédale Ninja's maze is laid into the island just south of here (see "Circuits laid into
+Dédale Ninja's castle is laid into the island just south of here (see "Circuits laid into
 the island"); its former site (6 021, 3 686, on the sakura hills), the crossroads its
 spur road leaves from, is dressed. `export` calls `dress_ninja_village` after the
 illusion garden (SEED + 2026; plants and small things under its pieces removed). Its

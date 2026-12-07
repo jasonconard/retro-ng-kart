@@ -42,11 +42,13 @@ PROPS_FLOATING_ALLOWED = 0
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
 #: (and the birds flying above; the mountain roads' walls on its edge, their galleries
 #: over it; a tunnel's portals on its approach; the half tunnels over it; Frost Peak's
-#: tunnels, nets, banners, finish banner and chairlift over its piste, frost_run.py)
+#: tunnels, nets, banners, finish banner and chairlift over its piste, frost_run.py;
+#: Dédale Ninja's covered galleries, portals and gates over its road, its parapets
+#: and walls along it, ninja_castle.py)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
               "bridgestone", "bridgewood", "bridgedeck", "birds",
               "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery",
-              "frostvault", "frostrun"}
+              "frostvault", "frostrun", "castlewall", "castlekeep"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
