@@ -151,6 +151,20 @@ and the paths' cells are marked in `taken` with the farms' yards, before the pla
 flowers and small things. The terrain is unchanged. Types: hedge, gardenprop
 (`hub-props.ts`; solids in `island.ts`: the hedge's section, the props' posts).
 
+## Windows lit at night (no tool: the models)
+
+The village's and hamlets' houses (`house`, `house2`, `cottage`), the barns (panes in
+their side frames), the shops (upstairs at the back), the blocks (`block`, `block2`)
+and the water mill have windows lit at night: `lamp()` / `lampPanel()` in
+`hub-props.ts` mark a pane's vertices (red + `LAMP` (4) + 2 × its id, its day color
+kept under the mark; `propModel` adds it). The hub's vertex shader (`hub-light.ts`
+LAMP_VERTEX, every `litByHub` material) decodes it per vertex: by day the pane keeps
+its color; with the night (uNight 0.05 to 0.75, ~18:45 to 19:30) each pane, hashed
+from its id and its prop's foot, lights up at its own moment in a warm yellow-orange
+glow (decoded as the other glows: red + 2), or stays dark (about a third). No new
+type, material, draw call or per-pixel cost; the panes are a few quads over the
+existing windows. Nothing to export: the island data is unchanged.
+
 ## The city's streets (`city_streets.py`)
 
 `place_props` calls `lay_city_streets` once the city's buildings, parks, lampposts and
