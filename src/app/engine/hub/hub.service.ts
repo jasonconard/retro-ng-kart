@@ -251,7 +251,7 @@ export class HubService {
       this.applyProfile();
       this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
       // (before the ground's materials: their shader paints the circuits' ground)
-      setHubDecals(ISLAND, island.info.decals);
+      setHubDecals(ISLAND, island.info.decals, island.info.decalPages);
       setHubGlow(ISLAND, island.info.glow);
       // (the sites' names on the signposts' arrows)
       setSignpostSites(island.info.sites);

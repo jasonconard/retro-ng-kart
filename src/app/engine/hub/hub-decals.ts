@@ -5,10 +5,11 @@ import {
   NoColorSpace,
   Texture,
   TextureLoader,
+  Vector2,
   Vector4,
   WebGLProgramParametersWithUniforms,
 } from "three";
-import { IslandDecal } from "./island";
+import { IslandDecal, IslandDecalPage } from "./island";
 
 /**
  * The circuits' own ground painted on the island (tools/hub/circuits.py: the circuit's
@@ -25,33 +26,54 @@ import { IslandDecal } from "./island";
  * softened (hubSoft, hub-light.ts: their normal bent up, as much as the decal covers),
  * so the facets' checkerboard does not drown the crops' rows; the circuits' grounds
  * and the rest of the island keep their facets.
+ *
+ * The decals' images are packed into a few atlas pages (tools/hub/decal_atlas.py:
+ * 4096 texels a side at most, each image at a multiple of 64 texels, padded up to one
+ * by its last row and column, so that the mipmaps do not mix two decals up to level 6);
+ * each decal reads its rectangle there, half a texel of the mip level read kept inside
+ * it (the bilinear filter does not reach a neighbour), with the gradients its own image
+ * would have (the same mip level, the same anisotropy: it looks the same).
  */
 
 /**
- * At most this many decals (a sampler each; only those the island has are compiled in,
- * each a square test, its texture read inside it only). The ground's fragment shader
- * reads 2 other textures (uHubGroundNoise, uGlowMap; its materials have no map, no
- * shadow map): at most 10 texture units with 8 decals, within the 16 every WebGL 2
- * device has (MAX_TEXTURE_IMAGE_UNITS, the spec's minimum: three.js 0.187 draws with
- * WebGL 2 only). The island has 7: its 3 circuits, its 2 fields' groups, its village's
- * paths, its city's streets (one left).
+ * At most this many decals (a square test each, unrolled: only those the island has are
+ * compiled in, its page read inside it only; 2 vec4 uniforms each) and this many pages
+ * (a sampler each). The ground's fragment shader reads 3 other textures
+ * (uHubGroundNoise, uGlowMap, uGlowIndex; its materials have no map, no shadow map):
+ * at most 7 texture units with 4 pages, well within the 16 every WebGL 2 device has
+ * (MAX_TEXTURE_IMAGE_UNITS, the spec's minimum, iPhones and iPads included: three.js
+ * 0.187 draws with WebGL 2 only). The island has 8 decals in one page (its 4 circuits,
+ * its 2 fields' groups, its village's paths, its city's streets). Kept in step with
+ * tools/hub/decal_atlas.py (check_island.py checks them).
  */
-const MAX_DECALS = 8;
+const MAX_DECALS = 32;
+const MAX_DECAL_PAGES = 4;
 
 const EMPTY = new DataTexture(new Uint8Array(4), 1, 1);
 EMPTY.needsUpdate = true;
 
 export const HUB_DECALS = {
-  uDecalMaps: {
-    value: Array.from({ length: MAX_DECALS }, () => EMPTY) as Texture[],
+  uDecalPages: {
+    value: Array.from({ length: MAX_DECAL_PAGES }, () => EMPTY) as Texture[],
+  },
+  /** Each page's size (texels) */
+  uDecalPageSizes: {
+    value: Array.from({ length: MAX_DECAL_PAGES }, () => new Vector2(1, 1)),
   },
   /** x, y (map px: its top-left corner), size (px), fade (px) */
   uDecalRects: {
     value: Array.from({ length: MAX_DECALS }, () => new Vector4()),
   },
+  /** Its rectangle on its page: x, y, width, height (texels) */
+  uDecalCells: {
+    value: Array.from({ length: MAX_DECALS }, () => new Vector4(0, 0, 1, 1)),
+  },
 };
 
 let count = 0;
+let pageCount = 0;
+/** Each decal's page (by index: compiled in) */
+let pages: number[] = [];
 /** The `soft` decals (by index: compiled in) */
 let soft: boolean[] = [];
 
@@ -75,18 +97,19 @@ const masks: DecalMask[] = [];
 /** Bumped when a mask arrives (the grass is built again) */
 let masksVersion = 0;
 
-/** A bare decal's alpha, read from its loaded image (none without a canvas) */
+/** A bare decal's alpha, read from its page's loaded image (none without a canvas) */
 function readMask(
   decal: IslandDecal,
-  image: CanvasImageSource & { width: number }
+  page: CanvasImageSource & { width: number }
 ) {
   if (typeof document === "undefined") {
     return;
   }
+  const [cx, cy, cw, ch] = decal.rect;
   const res = Math.max(
     1,
     Math.min(
-      image.width,
+      cw,
       MASK_TEXELS,
       Math.max(MASK_MIN, Math.ceil(decal.size / MASK_PX))
     )
@@ -97,7 +120,7 @@ function readMask(
   if (!context) {
     return;
   }
-  context.drawImage(image, 0, 0, res, res);
+  context.drawImage(page, cx, cy, cw, ch, 0, 0, res, res);
   const data = context.getImageData(0, 0, res, res).data;
   const alpha = new Uint8Array(res * res);
   for (let k = 0; k < alpha.length; k++) {
@@ -134,21 +157,35 @@ export function hubDecalsVersion(): number {
 }
 
 /**
- * The island's decals: set before the ground's materials are made (the count is in
- * their shader); their images load in the background (nothing drawn until then)
+ * The island's decals: set before the ground's materials are made (their count and
+ * pages are in their shader); their pages load in the background (nothing drawn until
+ * then)
  */
-export function setHubDecals(base: string, decals: IslandDecal[] = []) {
-  count = Math.min(MAX_DECALS, decals.length);
-  soft = decals.slice(0, MAX_DECALS).map((decal) => !!decal.soft);
-  const loader = new TextureLoader();
-  decals.slice(0, MAX_DECALS).forEach((decal, k) => {
+export function setHubDecals(
+  base: string,
+  decals: IslandDecal[] = [],
+  decalPages: IslandDecalPage[] = []
+) {
+  pageCount = Math.min(MAX_DECAL_PAGES, decalPages.length);
+  const kept = decals
+    .filter((decal) => decal.page >= 0 && decal.page < pageCount)
+    .slice(0, MAX_DECALS);
+  count = kept.length;
+  pages = kept.map((decal) => decal.page);
+  soft = kept.map((decal) => !!decal.soft);
+  kept.forEach((decal, k) => {
     HUB_DECALS.uDecalRects.value[k].set(
       decal.x,
       decal.y,
       decal.size,
       decal.fade
     );
-    loader.load(`${base}${decal.image}`, (texture) => {
+    HUB_DECALS.uDecalCells.value[k].set(...decal.rect);
+  });
+  const loader = new TextureLoader();
+  decalPages.slice(0, pageCount).forEach((page, p) => {
+    HUB_DECALS.uDecalPageSizes.value[p].set(page.width, page.height);
+    loader.load(`${base}${page.image}`, (texture) => {
       // (the colours as painted, the circuits' and the fields': the hub draws
       // without colour management, as its props' colours, so an image decoded from
       // sRGB would come out darker and more saturated than its circuit's map)
@@ -159,31 +196,35 @@ export function setHubDecals(base: string, decals: IslandDecal[] = []) {
       texture.anisotropy = 4;
       texture.flipY = false;
       texture.needsUpdate = true;
-      if (decal.bare) {
-        readMask(decal, texture.image as HTMLImageElement);
+      for (const decal of kept) {
+        if (decal.bare && decal.page === p) {
+          readMask(decal, texture.image as HTMLImageElement);
+        }
       }
-      HUB_DECALS.uDecalMaps.value[k] = texture;
+      HUB_DECALS.uDecalPages.value[p] = texture;
     });
   });
 }
 
 export function disposeHubDecals() {
-  HUB_DECALS.uDecalMaps.value.forEach((texture, k) => {
+  HUB_DECALS.uDecalPages.value.forEach((texture, p) => {
     if (texture !== EMPTY) {
       texture.dispose();
-      HUB_DECALS.uDecalMaps.value[k] = EMPTY;
+      HUB_DECALS.uDecalPages.value[p] = EMPTY;
     }
   });
   count = 0;
+  pageCount = 0;
+  pages = [];
   soft = [];
   masks.length = 0;
   masksVersion++;
 }
 
-/** The decals' cache key part (their count is compiled in) */
+/** The decals' cache key part (their count, pages and softness are compiled in) */
 export function hubDecalsKey(): string {
   return count
-    ? `-decals${count}-${soft.map((s) => (s ? 1 : 0)).join("")}`
+    ? `-decals${count}-${pageCount}-${pages.join(".")}-${soft.map((s) => (s ? 1 : 0)).join("")}`
     : "";
 }
 
@@ -191,11 +232,23 @@ export function hubDecalsKey(): string {
  * One decal's code (unrolled: a sampler array is read at constant indices only)
  */
 function decalBlock(k: number): string {
+  const p = pages[k];
   return `  {
     vec4 dR = uDecalRects[${k}];
     vec2 dUv = (vec2(vHubWorld.x, -vHubWorld.y) - dR.xy) / dR.z;
     if (dUv.x >= 0.0 && dUv.y >= 0.0 && dUv.x <= 1.0 && dUv.y <= 1.0) {
-      vec4 dC = texture2D(uDecalMaps[${k}], dUv);
+      vec4 dCell = uDecalCells[${k}];
+      vec2 dPage = uDecalPageSizes[${p}];
+      // (its own image's gradients: texels per map px, as its image alone)
+      vec2 dScale = dCell.zw / (dR.z * dPage);
+      vec2 dGx = dWx * dScale;
+      vec2 dGy = dWy * dScale;
+      // (its reads kept inside its rectangle: a texel of the mip level read, at
+      // least half a texel)
+      float dTex = max(length(dGx * dPage), length(dGy * dPage));
+      vec2 dIn = vec2(min(max(dTex, 0.5), 0.5 * min(dCell.z, dCell.w)));
+      vec2 dPx = clamp(dUv * dCell.zw, dIn, dCell.zw - dIn);
+      vec4 dC = textureGrad(uDecalPages[${p}], (dCell.xy + dPx) / dPage, dGx, dGy);
       vec2 dEdge = min(dUv, 1.0 - dUv) * dR.z;
       // (not on the glowing lava: the island draws it)
       float dK2 = smoothstep(0.0, dR.w, min(dEdge.x, dEdge.y)) * dC.a * (1.0 - hubGlow);
@@ -216,13 +269,19 @@ export function decalPatch(shader: WebGLProgramParametersWithUniforms) {
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "void main() {",
-      `uniform sampler2D uDecalMaps[${count}];
+      `uniform sampler2D uDecalPages[${pageCount}];
+uniform vec2 uDecalPageSizes[${pageCount}];
 uniform vec4 uDecalRects[${count}];
+uniform vec4 uDecalCells[${count}];
 void main() {`
     )
     .replace(
       "// HUB_ALBEDO",
       `{
+  // (the map's px per screen px, computed out of the decals' tests: a derivative
+  // within a branch is undefined)
+  vec2 dWx = vec2(dFdx(vHubWorld.x), -dFdx(vHubWorld.y));
+  vec2 dWy = vec2(dFdy(vHubWorld.x), -dFdy(vHubWorld.y));
 ${Array.from({ length: count }, (_, k) => decalBlock(k)).join("\n")}
 }
 // HUB_ALBEDO`

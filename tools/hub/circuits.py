@@ -203,12 +203,13 @@ DECAL_FADE = 64
 DECAL_ROAD_FADE = 4
 
 
-def decal_image(spec, out_dir, roads=()):
+def decal_image(spec, roads=()):
     """The circuit's own ground for the hub (its map, turned): the baked light of its
     faces taken out (the hub lights them by the hour; the props' blob shadows kept),
     its water and lava transparent (the island draws them), and a track's off its
     road over the island's roads crossing its square (`roads`: [(points px, half)],
-    their ribbons drawn up to its curbs). Returns its decal entry."""
+    their ribbons drawn up to its curbs). Returns its image (RGBA, packed into the
+    decals' atlas by decal_atlas.py) and its decal entry."""
     cid = spec["id"]
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
     image = np.array(Image.open(os.path.join(ASSETS, "img", "maps", cid + ".png"))
@@ -249,15 +250,12 @@ def decal_image(spec, out_dir, roads=()):
                                                           track)).astype(np.uint8)
     if spec.get("erase_red"):
         rgba = _erase_red(np.ascontiguousarray(rgba), spec["erase_red"])
-    name = "circuit-%s.png" % cid
-    Image.fromarray(np.ascontiguousarray(rgba)).save(os.path.join(out_dir, name),
-                                                     optimize=True)
-    entry = {"image": name, "x": spec["x0"], "y": spec["y0"], "size": rgba.shape[0],
+    entry = {"x": spec["x0"], "y": spec["y0"], "size": rgba.shape[0],
              "fade": DECAL_FADE}
     if spec.get("bare"):
         # (no wild grass on its ground: hub-grass.ts)
         entry["bare"] = True
-    return entry
+    return Image.fromarray(np.ascontiguousarray(rgba)), entry
 
 
 def _off_roads(spec, size, roads, track):

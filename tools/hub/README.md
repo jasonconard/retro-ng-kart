@@ -105,9 +105,10 @@ its side, + toward the windmill; v behind it, away from the road):
   things' range only).
 
 The fields are ground decals (as the circuits' ground): the farms are grouped (each
-group within DECAL_MAX px), one RGBA image per group (`fields-<k>.png`, at most
-DECAL_TEXELS texels a side: about 3 px a texel; transparent outside the plots), written
-by `export` after the circuits' in `island.json` `decals` (MAX_DECALS: 4 in all),
+group within DECAL_MAX px), one RGBA image per group (at most DECAL_TEXELS texels a
+side: about 3 px a texel; transparent outside the plots; FIELD_DECALS groups at most in
+island1_map.py), packed into the decals' atlas by `export` after the circuits' (see
+"The decals' atlas" below),
 marked `bare`: `hub-decals.ts` reads them as painted (no sRGB decoding: the hub draws
 without colour management; the circuits' decals too, else their ground came out
 darker and more saturated than their map) and keeps their alpha on the CPU (512 texels a side at
@@ -150,8 +151,8 @@ model's +y, the door at v = -half depth):
   never back across the house nor over another building, garden, yard or the water.
   Flagstones (grey stones, grass between) or gravel (beige), PATH_WIDTH px wide.
 
-The paths and the patches are one ground decal (`paths-0.png`, after the fields' in
-`island.json` `decals`: the 6th of MAX_DECALS; 2048 texels over ~4400 px, ~2 px a
+The paths and the patches are one ground decal (after the fields' in `island.json`
+`decals`, in the decals' atlas; 2048 texels over ~4400 px, ~2 px a
 texel; transparent elsewhere), marked `bare` (no wild grass on them: `hub-decals.ts`
 keeps a bare decal's alpha at a texel every 4 px, 1024 a side at most). The gardens'
 and the paths' cells are marked in `taken` with the farms' yards, before the plants,
@@ -204,12 +205,10 @@ wherever one of the two lots beside is built or a park:
   stretches, every ~ROAD_STOP_STEP px along the island's roads, and in KIOSK_SHARE of
   the parks.
 
-Everything painted is one ground decal (`streets-0.png`, after the village's paths in
-`island.json` `decals`: the 7th; 2048 texels over ~8500 px, ~4 px a texel; transparent
-elsewhere), `bare`. To make room, MAX_DECALS went from 6 to 8 (`hub-decals.ts` and
-here): the ground's fragment shader reads 2 other textures (uHubGroundNoise, uGlowMap),
-so 10 texture units at most, within the 16 every WebGL 2 device has (merging the two
-fields' images instead would have moved the farms' plots); one decal is left. The
+Everything painted is one ground decal (after the village's paths in `island.json`
+`decals`, in the decals' atlas; 2048 texels over ~8500 px, ~4 px a texel; transparent
+elsewhere), `bare`. (MAX_DECALS went from 6 to 8 for it, a sampler each; since then the
+decals are packed into atlas pages: 32 at most, see "The decals' atlas".) The
 painted cells are marked in `taken` before the small things. The terrain is unchanged.
 Types: streetprop, trafficlight, busstop (`hub-props.ts`, PARTS for the variants;
 thin solids in `island.ts`).
@@ -1485,8 +1484,7 @@ arch faces its spur road from the north (it was edge-on), Dojo Sakura's its west
 Still to do, by size: (1) Visite Urbaine's and Toit Néon's sites put back on their road
 (the arch over the road, the tree out of it; a site moved moves its plateau and the
 dressing round it: regenerate); (2) the outdoor circuits not laid yet, flat ones first
-(the decals' budget, 6 at most, is used: the farms' fields, the village's paths, 4
-circuits): Forêt Potage, Frost Peak, Circuit Tina, Dédale Ninja, then the ones with
+(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Forêt Potage, Frost Peak, Circuit Tina, Dédale Ninja, then the ones with
 relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
 (3) the gala's gardens.
 
@@ -1750,16 +1748,16 @@ eased into the square over 20 cells; its own props stay out of the square. A cir
 is turned `turns` quarter turns clockwise, its top-left corner at (x0, y0) px; its
 site (race entrance) is moved to its start.
 
-Its ground's texture: `decal_image` writes `circuit-<id>.png` (the circuit's map
-turned, its faces' baked light divided out, the props' blob shadows kept, water and
-lava transparent) and `island.json` `decals` ([{image, x, y, size, fade}] px): the
-engine paints it over the ground, the road ribbons and the far island in its square
-(`hub-decals.ts`, at most 6 with the farms' fields and the village's paths: only those present are compiled
-into the ground's shader, each a square test and a texture read inside it), fading over
-`fade` px at its sides.
+Its ground's texture: `decal_image` returns its image (the circuit's map turned, its
+faces' baked light divided out, the props' blob shadows kept, water and lava
+transparent; packed into the decals' atlas by `export`) and its `island.json` `decals`
+entry ({x, y, size, fade} px, then its `page` and `rect` in the atlas): the engine
+paints it over the ground, the road ribbons and the far island in its square
+(`hub-decals.ts`: only the decals present are compiled into the ground's shader, each a
+square test and a read of its page inside it), fading over `fade` px at its sides.
 
 A track's decal (not an arena's) is left out over the island's roads crossing its
-square (`decal_image(spec, out_dir, roads)`, `roads`: the island's road polylines px
+square (`decal_image(spec, roads)`, `roads`: the island's road polylines px
 with their half, 26; transparent within the half, fading over `DECAL_ROAD_FADE` 4 px,
 never on the circuit's own road, its grounds' white): the island's ribbon is seen up to
 the track's curbs, joining it there (Jungle Volcanique: road 7 from x 23 760 to the
@@ -1851,9 +1849,43 @@ the bridges nor the trails).
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
-the gardens' paths, the city's streets.) The ground's shaders read 2 other textures
-(`uHubGroundNoise`, `uGlowMap`), so at most 8 texture units (16 on every WebGL 2
-device).
+the gardens' paths, the city's streets; now packed into an atlas, 32 at most: see
+"The decals' atlas".)
+
+## The decals' atlas (`decal_atlas.py`)
+
+The ground decals' images (the circuits', the fields', the paths', the streets') are
+no longer one image each (a sampler each in the ground's fragment shader: 8 at most,
+all used) but packed by `export` into a few atlas pages, `decals-<k>.png`
+(`island.json` `decalPages`: [{image, width, height}]); each decal keeps its
+rectangle there (`page`, `rect`: x, y, width, height texels; its map place, size and
+fade as before). The images are copied byte for byte.
+
+- Pages: ATLAS_MAX 4096 texels a side at most (every WebGL 2 phone and tablet takes
+  it; 2048 would hold a single 1280-texel circuit a page, too many samplers for the
+  circuits still to lay), cut down to what they hold (WebGL 2 needs no square nor
+  power of two). Packing: the biggest first, each at the lowest place along the page's
+  skyline, then the leftmost, on an ATLAS_ALIGN (64) texel grid; a new page when
+  full. Today: 8 decals in one 4096 x 3840 page, 98% filled (6.6 MB; the 8 separate
+  images were 5.8 MB).
+- No bleeding between decals: each image starts on the 64 grid and is padded up to a
+  multiple of 64 by its last row and column, so the mipmaps (2 x 2 averages) do not mix
+  two decals up to level 6; the shader (`hub-decals.ts`) clamps its reads inside the
+  rectangle (a texel of the mip level read, at least half a texel) and samples with
+  `textureGrad`, the gradients its own image would have (from the map's derivatives,
+  taken before the decals' branches): same mip level, same anisotropy, the same look
+  (before/after captures identical on the ground: Jungle Volcanique, the village's
+  fields).
+- Limits: MAX_DECALS 32 (2 vec4 uniforms each) and MAX_DECAL_PAGES 4 (a sampler
+  each), in `decal_atlas.py` and `hub-decals.ts`; `export` refuses more and
+  `check_island.py` checks them (each page there, its size, each rectangle on its page
+  and on the grid). Texture units: the ground's fragment shader reads its noise, the
+  glow map and its index (3) and the pages (4 at most): 7 of the 16 every WebGL 2
+  device has (iPhone and iPad included).
+- Budgets kept as they were (the island unchanged): FIELD_DECALS 2, GARDEN_DECALS 1,
+  STREET_DECALS 1 in island1_map.py.
+- `export` removes the older single images (`circuit-*.png`, `fields-*.png`,
+  `paths-*.png`, `streets-*.png`) and the older pages before writing.
 
 ## Runtime data (`--export`)
 
