@@ -1367,7 +1367,26 @@ The export calls `lay_tunnel` after the hill landmarks, before `soften_steps` (t
 tube's band and the strips are kept: `fin["keep"]`) and `lay_footings`; 13 plants and
 stones and two parapets (at the east junction) removed. `check_island.py` checks the
 ground over every tube point (but the strips) at least 50 px above the floor, each
-mouth's approach within 3 px of the floor 28 to 72 px out, and the two portals.
+mouth's approach within 3 px of the floor 28 to 44 px out, and the two portals.
+
+The junctions: both approaches meet a road on a slope, the level cut made a crease
+there (10 px: a kart at (19 010, 5 783) looked half sunk, the ribbons and the junction
+disc floated). The road met is smoothed within `JOIN_ROAD` (48 px) of the meeting (each
+of its points the mean of its points within 24 px), then the cut within `JOIN` (96 px)
+of it, but the level stretch out of a portal (`MOUTH_LEVEL`, 48 px: the engine reads
+the floor up to 40 px out), relaxed between the road and the rest of the cut (each
+point the mean of its four neighbours, 300 passes): a smooth twist from the level
+approach to the road's slope.
+
+Seen from afar: the chunks holding a portal (within 80 px, `TUNNEL_MOUTH_REACH`) stay
+at the finest level of detail (coarser, a facet from the cut's floor to the face's top
+filled the mouth: the strip's facets are finer than a coarse facet), and the portals
+and sections are landmarks (`landmarks.json`, on the floor, the sections with no
+biome; `landmarkGround` uses `propGround`): drawn as far as the ground round them, the
+mountain's inside no longer seen through a mouth. Back from a race (and after a fall),
+a kart that was in a tunnel is put back on its floor (`HubReturn.tunnel`,
+`TunnelTerrain.place`), not on the mountain over it; a teleport from the map still puts
+it on the island's ground.
 
 ## Streams and springs (`streams.py`)
 
@@ -1779,11 +1798,14 @@ halves; an end: at least half the gap plus a half; two roads ending there, one g
 on from the other: `1.5 x half`, the wide disc bulged past the bend's outer edge),
 the overlapping ones merged (15 on island 1). chunks.ts draws a disc of the road's colour (2 rings of 20 segments, no
 rim) in the ribbons' mesh of the chunk holding its centre, `JUNCTION_LIFT` 0.5 px above
-the ribbons, at its centre's height or the ground's if higher; none touching water,
+the ribbons, laid on the ground (4 rings: a level disc at its centre's height floated
+over the ground downhill on a slope, a kart there looked sunk); none touching water,
 lava or a bridge, none in the city biome (city_streets.py's decal paints the sidewalks
 and carriageways up to the roads: the disc took that paint, cut in steps; the roads
 just cross there). A trail's samples inside a road (`covered`) are left out but the
-last before it leaves the road, laid on the ground (no lift) under the road's ribbon:
+last before it leaves the road, laid on the ground (no lift) under the road's ribbon
+(a ribbon's row: 5 points across, each on the ground, raised by the ground's bulge
+between two of them, not level at the highest):
 its square end no longer shows on the road. A ribbon's rim vertex lying on another road (within its half less 2
 px: `covered`) takes the core's colour, so the roads joined read as one surface (not on
 the bridges nor the trails).

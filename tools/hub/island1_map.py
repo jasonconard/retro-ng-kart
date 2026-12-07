@@ -912,7 +912,11 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
                   "forge", "impossible", "castle", "soupprop",
                   "longhall", "frostpeak", "portcrane", "tinastand",
-                  "rooftower", "orbitpad", "tourplace"]
+                  "rooftower", "orbitpad", "tourplace",
+                  # (the tunnel's portals and tube: seen in its mouths from afar as long
+                  # as the ground round them is drawn, not the mountain's inside; on
+                  # its floor, the tube with no biome, as the props)
+                  "tunnel", "tunnelsection"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1}
@@ -1925,6 +1929,14 @@ def place_props(data, fin, fall_props=()):
     return buildings + props
 
 
+def _axis_distance(tunnel, x, y):
+    """A point's distance (px) to a tunnel's axis (island.json's "tunnels")"""
+    a, b = np.array(tunnel["a"][:2], float), np.array(tunnel["b"][:2], float)
+    ab = b - a
+    k = np.clip(np.dot((x, y) - a, ab) / max(1e-9, np.dot(ab, ab)), 0, 1)
+    return float(np.hypot(*((x, y) - (a + k * ab))))
+
+
 def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
             scale=32):
     names = data["names"]
@@ -2273,8 +2285,12 @@ def export(data, out_dir):
         if p[0] in landmark_types:
             j = min(H - 1, int(round(p[2] / CELL)))
             i = min(W - 1, int(round(p[1] / CELL)))
-            landmarks.append([*p[:5], p[5] if len(p) > 5 else 0,
-                              round(float(hq[j, i]) * HEIGHT_UNIT, 1), int(biomes[j, i])])
+            ground, biome = round(float(hq[j, i]) * HEIGHT_UNIT, 1), int(biomes[j, i])
+            if PROP_TYPES[p[0]] in ("tunnel", "tunnelsection") and tunnels:
+                # (on the floor of the tunnel whose axis is nearest; its tube, no biome)
+                ground = min(tunnels, key=lambda t: _axis_distance(t, p[1], p[2]))["a"][2]
+                biome = NO_BIOME if PROP_TYPES[p[0]] == "tunnelsection" else biome
+            landmarks.append([*p[:5], p[5] if len(p) > 5 else 0, ground, biome])
     with open(os.path.join(out_dir, "landmarks.json"), "w") as f:
         json.dump(landmarks, f, separators=(",", ":"))
 

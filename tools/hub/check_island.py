@@ -60,7 +60,7 @@ NO_BIOME = 255
 #: its axis, across it)
 TUNNEL_COVER = 50.0
 MOUTH_LEVEL = 3.0
-MOUTH_ALONG = (28, 72)
+MOUTH_ALONG = (28, 44)
 MOUTH_ACROSS = 16
 
 

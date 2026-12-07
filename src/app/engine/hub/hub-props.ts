@@ -12660,7 +12660,8 @@ export function landmarkGround(
   landmark: Landmark,
   loaded: boolean
 ): number {
-  return loaded ? island.heightAt(landmark.x, landmark.y) : landmark.z;
+  // (a tunnel's portal or tube: on its floor, not the mountain over it)
+  return loaded ? propGround(island, landmark) : landmark.z;
 }
 
 /** The props' instance attributes on their models (besides the matrix and color) */

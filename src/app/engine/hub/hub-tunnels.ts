@@ -37,6 +37,12 @@ export const TUNNEL_EXIT = 112;
 export const TUNNEL_APRON = 40;
 /** px: the kart enters only this close to the floor's height (not jumping over it) */
 export const TUNNEL_LEVEL = 14;
+/**
+ * px round a portal: its strip (tools/hub/tunnels.py STRIP), its model; the chunks
+ * there stay at their finest level of detail (chunks.ts: a coarser facet would fill
+ * its mouth)
+ */
+export const TUNNEL_MOUTH_REACH = 80;
 /** px: the kart's lane just out of a portal (its mouth's wing walls beyond) */
 const MOUTH_HALF = 36;
 
@@ -156,6 +162,30 @@ export class TunnelTerrain implements TerrainProvider {
         this.inside = k;
       }
     });
+  }
+
+  /**
+   * The kart put at (x, y) in a tunnel (its index: coming back where it was, in it):
+   * on its floor if (x, y) is in its band (out by a portal as far as it leaves it),
+   * else on the island; -1 or none: on the island
+   */
+  place(x: number, y: number, tunnel?: number) {
+    const k = tunnel ?? -1;
+    const at = k >= 0 ? this.tunnels[k] : undefined;
+    const p = at ? tunnelPoint(at, x, y) : null;
+    this.inside =
+      at &&
+      p &&
+      Math.abs(p.s) <= at.width &&
+      p.t >= -TUNNEL_EXIT &&
+      p.t <= p.length + TUNNEL_EXIT
+        ? k
+        : -1;
+  }
+
+  /** The tunnel the kart is in (to come back there), if any */
+  get tunnel(): number | undefined {
+    return this.inside >= 0 ? this.inside : undefined;
   }
 
   /** The kart's point in the tunnel it is in, if within its band */
