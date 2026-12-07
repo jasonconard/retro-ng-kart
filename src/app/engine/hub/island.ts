@@ -480,8 +480,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: [20, 20],
     32: [2.7, 2.7, 26],
   },
-  // (its wall's sections, stone lanterns, bamboo fences' sections)
-  dojowall: { 1: [12, 2.2], 2: 3.4, 4: [8, 1] },
+  // (its wall's sections, stone lanterns, bamboo fences' sections; the sakura
+  // temple's steps: the kart climbs them, FLOOR_PROPS)
+  dojowall: { 1: [12, 2.2], 2: 3.4, 4: [8, 1], 8: 0 },
   // (the garden's endless stair, arch to nowhere (its two legs), cube on its corner;
   // its monolith, standing mirror, moon lantern)
   impossible: { 1: [15, 15], 2: [3.25, 3.25, 14], 4: 7 },
@@ -494,8 +495,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (the woods' birch clump, autumn tree, dead tree, fallen trunk along x, stump)
   woodland: { 1: 3, 2: 3, 4: 2.6, 8: [14, 3], 16: 3.2 },
   // (the ruined castle's curtain wall (its breach open into the courtyard), its keep
-  // with its buttresses, its fallen blocks)
-  castle: { 1: CASTLE_WALLS, 2: [13, 13], 4: 5 },
+  // with its buttresses, its fallen blocks; the stone watchtowers on the crests, their
+  // footing)
+  castle: { 1: CASTLE_WALLS, 2: [13, 13], 4: 5, 8: 8.6 },
   // (Forêt Potage's great soup pot on its hearth, giant carrot (its mound), broccoli
   // tree (its stalk), heap of chopped vegetables)
   soupprop: { 1: 23, 2: 5, 4: 4, 8: 5 },
@@ -596,6 +598,8 @@ export const FLOOR_PROPS: Record<string, Record<number, SolidShape>> = {
   },
   // (the ruined castle's courtyard, inside its curtain wall)
   castle: { 1: [38, 38] },
+  // (the sakura temple's steps up its mound, hub-props.ts TEMPLE_STEPS)
+  dojowall: { 8: [6.2, 12] },
   // (Lava Works' forges' stone slab round their walls)
   forge: { 0: [34, 23] },
   // (Visite Urbaine's squares' paving)

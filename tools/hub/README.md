@@ -773,6 +773,46 @@ Today: mills at (12 128, 7 392), (11 136, 9 888) and (10 032, 11 824) along the 
 fleuve; the castle at (11 840, 5 984) (rise 58 px), its trail 387 px (stopping at the breach).
 Two torches (`torch`, lit at night) flank the breach outside the curtain wall
 (BREACH_TORCHES: model x ±12, y 45; no random numbers), the trail running between them.
+The castle's trail search is `trail_to` (shared with the sakura temple's, below).
+
+## The hills' landmarks (`landmarks_hills.py`)
+
+The last points of interest of the countryside. The export calls
+`place_hill_landmarks` after the signposts, before the steps are rounded and the
+footings laid (its own random numbers, SEED + 2052): every other site, road, trail and
+prop stays where it was (only the plants under the new props and along the new trail
+are removed; the heights change only round them).
+
+- Stone watchtowers (`castle` variant 8, hub-props.ts `stoneLookout`: no new type, a
+  landmark as the castle), TOWERS = 3 at most, TOWER_APART px from each other and from
+  the castle: a round tapering shaft (~50 high with its fire) on a battered footing
+  carried down under the ground (footings.py PLINTHS, FOOTING_VARIANTS castle 8), two
+  string courses, slits, its door facing the nearest road under a slit lit at night
+  (`lamp()`), corbels, a parapet with merlons and, on top, a signal fire in an iron
+  basket (flames, embers: `bright`, glowing at night). Solid: radius 8.6. On crests of
+  the meadow, forest, taiga and rock (low mountain) biomes: the highest point within
+  CREST cells, RISE px above the lowest within LOW, below TOO_HIGH, far from the ways,
+  water, sites and made things, a road within TOWER_ROAD_FAR; the highest rise first.
+  Levelled to its centre under its reach, eased over TOWER_EASE cells; the plants
+  within TOWER_CLEAR px removed.
+- A sakura temple in the sakura biome, TEMPLE_SITE px at least from Dojo Sakura and
+  Dédale Ninja: on the flattest local high point (TEMPLE_FLAT) with a road between
+  TEMPLE_ROAD px, its front toward that road. A mound: its top (TOP px round the
+  centre) levelled BUTTE px above the ground at its steps' foot, its sides eased over
+  RUN px; on it a small shrine (`dojohall` 2 at 45 %), a torii (`dojohall` 32) at the
+  top of the steps, two stone lanterns (`dojowall` 2, lit at night) before the shrine
+  and two at the steps' foot; a flight of stone steps (`dojowall` 8, hub-props.ts
+  `templeSteps`, 24 × 12.4 model units rising 6 toward -y, at STEPS_SCALE so it runs RUN
+  px) up the mound's front, the ground under it a ramp of the same slope (`_ramp`: the
+  engine stands the steps at the ground's height at their centre); the kart climbs
+  them (SOLID_VARIANTS dojowall 8: 0; FLOOR_PROPS: no grass on them). SAKURAS cherry
+  trees round the mound, off the steps and the shrine.
+- The temple's trail (`landmarks_country.trail_to`): from beyond the steps' foot to the
+  nearest road, walking round the mound; appended last to the trails.
+
+Today: watchtowers at (18 192, 7 296) rot 326 (rock, rise 124 px), (7 200, 14 144) rot
+280 (meadow, 50 px) and (8 464, 8 464) rot 284 (forest, 41 px); the temple at (6 304,
+8 304) rot 96 (its steps facing west), 10 cherry trees, its trail 1 235 px.
 
 ## Forêt Potage's soup kitchen (`soup_forest.py`)
 
