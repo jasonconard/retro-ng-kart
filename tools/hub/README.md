@@ -469,11 +469,12 @@ HALF_WIDTH px. In it:
   least LAVA_BANK px above it;
 - props: `forge` (FORGES, 6: dark brick hall, iron roof, glowing ridge vent and
   windows, glowing furnace mouth under its hood at the front, two tall smoking
-  chimneys; solid [34, 23]; a landmark), the ground flattened under each, front toward
+  chimneys; solid [32, 22]: its walls and furnace, the stone slab round its foot driven
+  onto; a landmark), the ground flattened under each, front toward
   the axis (the head's foundry down the valley); `crucible` (a vat of molten metal by
   the forges, solid 10); `minecart` (rails 24 long along y on iron girders, from three
   forges toward the road; hue 0 with its wagon of glowing ore (PARTS bit 1 off, solid
-  [4.2, 5.2]), 1 the rails alone (SOLID_VARIANTS: none), always alone over the lava:
+  [4.2, 5]), 1 the rails alone (SOLID_VARIANTS 1: 0, none), always alone over the lava:
   the canals' footbridges; WET_OK in `check_island.py`); slag heaps (SLAG: rocks and
   boulders, PROP_TINTS index 4, black); lampposts along the road (LAMPS).
 
@@ -493,7 +494,8 @@ CENTRE), with SEED + 2027. In it:
 - relief: a belvedere (BELVEDERE off the site), its top flat TOP px round (RISE px over
   its median ground there), eased into the ground out to FOOT px (its edge wobbling by
   EDGE_NOISE), only ever raising, faded out round the roads (ROAD_GAP: the roads in
-  keep their profile); the ground flattened under the stairs;
+  keep their profile); the ground flattened under the stairs and the arches (each arch
+  on its own level up the belvedere's slope: none leaning on its foot);
 - props (each on a free disc, RADIUS model units, away from the roads (ROAD_KEEP), the
   site (SITE_KEEP), water and the props kept): `impossible`, PARTS variants by bit:
   1 an endless stair (four flights round a square on corner pillars, the last over
@@ -506,14 +508,17 @@ CENTRE), with SEED + 2027. In it:
   1 a polished monolith, its broad faces a glowing sky gradient (solid [6.5, 3]) at
   MONOLITHS; 2 a gilded standing oval mirror (solid 2.2) in a ring round the site
   facing it (MIRROR_RING); 4 a moon lantern (solid 1) along the alley and round the
-  belvedere's rim. Solids per variant: `island.ts` SOLID_VARIANTS. `floatrock`
+  belvedere's rim (its disc at least the point under it: thinner than a cell). Solids
+  per variant: `island.ts` SOLID_VARIANTS. `floatrock`
   (FAUNA in `hub-props.ts`: a big rock ~30 high and two small ones circling it, each
   turning and bobbing in the vertex shader, tints by its 6th number; no solid): a few
   round the belvedere's stair (STAIR_ROCKS), the rest over the garden (FLOAT_ROCKS,
   FLOAT_APART apart).
 
 Today: belvedere (18 496, 17 078) top 138 px; 4 arches, 2 stairs, 3 cubes, 11
-mirrors, 8 monoliths, 10 lanterns, 16 floating rocks.
+mirrors, 8 monoliths, 13 lanterns (6 along the alley, 7 round the rim), 16 floating
+rocks.
+
 ## Dédale Ninja's hidden village (`ninja_village.py`)
 
 Dédale Ninja is raced outdoors and not laid into the island (the decals all used): its
@@ -552,6 +557,29 @@ side (the pieces at (along, across) px from the site). In it:
 [15.5, 33]). Today: 44 plaster walls, 24 hedges, 38 bamboo sections, 11 stone lanterns,
 1 hall, 2 pagodas, a bell pavilion, 2 torii, 9 dummies, 3 targets, the footbridge, 5
 watchtowers, 17 cherry trees, 21 reeds, 10 lilies; the pond 88 points.
+
+## Big props' footings (`footings.py`)
+
+The engine stands a prop at the ground's height at its centre: a building, a ruin or a
+large piece laid on a slope showed its downhill feet floating. `export` calls
+`lay_footings` last, once every prop is laid (no random numbers): for each big solid
+prop (FOOTPRINTS and RUIN_FOOTPRINTS from `island1_map.py`, FOOTINGS and, by hue,
+FOOTING_VARIANTS here: the engine's solids, a pair of feet taken as their whole span),
+biggest first, the points under its footprint and one cell round it are levelled to
+the height at its centre (the prop stays where it was, at the same height), eased into
+the slope over EASE (three rings of 16 px), when the ground there dips more than
+TOLERANCE px below that height. Never touched: the roads, the trails (TRAIL_KEEP px
+round their centrelines), the bridges, water and lava and BANK_KEEP cells round them,
+the sea, the circuits laid into the island, the points a bigger prop levelled before;
+a footprint straying more than MAX_STEP px from its level (a cliff) is left as it was
+(no spike: `check_island.py` still finds none).
+
+Today: 66 of 1 212 big props levelled (worst dip 28 px; 20 hoodoos, 23 ruin pieces, 4
+watchtowers, 3 crucibles, 3 garden pieces, 2 stone arches, 2 cable pylons, 2 wells,
+a tower, houses, a warehouse, 2 dojo halls, a fishing hut...), none left on a cliff.
+About 15 still dip more than 3 px, all against a kept point: a crucible by the lava
+(24 955, 7 047), fishing huts and a lighthouse by the water, a dojo hall by its
+circuit.
 
 ## The indoor races' buildings (`race_buildings.py`)
 
