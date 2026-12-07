@@ -901,7 +901,7 @@ def _props(spec, meta, size, prop_types):
         c, r, w, h = spec["maze"]["gate"]
         t = MAZE_TILE
         first = len(props) - sum(len(s["positions"]) for n_, s in
-                                 meta.get("sprites", {}).items() if n_ in sprite_types)
+                                 meta.get("sprites", {}).items() if n_ in sprites)
         gate = [(c - 1) * t, (r - 1) * t, (c + w + 1) * t, (r + h + 1) * t]
         kept = []
         for p in props[first:]:
