@@ -201,7 +201,7 @@ SITES = [
     # (on their circuit's start: the circuit is laid into the island, circuits.py)
     ("soup-forest", "Forêt Potage", None, None),
     ("dojo-arena", "Dojo Sakura", None, None),
-    ("ninja-maze", "Dédale Ninja", 0.21, 0.18),
+    ("ninja-maze", "Dédale Ninja", None, None),
     ("valhalla", "Valhalla", 0.41, 0.17),
     ("frost-peak", "Frost Peak", 0.57, 0.23),
     # (on their circuit's start: the circuit is laid into the island, circuits.py)
@@ -250,12 +250,28 @@ SOUP_JUNCTION = (0.36, 0.39)
 SOUP_ROAD = (10497 / (W * CELL), 7267 / (H * CELL))
 SOUP_BEND = (10100 / (W * CELL), 6930 / (H * CELL))
 SOUP_TRACK = (9860 / (W * CELL), 6866 / (H * CELL))
+# The sakura hills' crossroads on the road from Dojo Sakura's bend to Valhalla (Dédale
+# Ninja's site before its maze was laid into the island south of it: its hidden village
+# still dressed there, ninja_village.py); its spur road from the road there (a point
+# on it, map px: the road meanders ~60 px off the crossroads) down between the
+# village's training yard and its koi pond's garden (map px: 420 px along the
+# village's frame's v), then straight south through the gate in the maze's north wall
+# (map px: in the corridor beyond it)
+NINJA_JUNCTION = (0.21, 0.18)
+NINJA_ROAD = (5985 / (W * CELL), 3637 / (H * CELL))
+NINJA_STREET = (6287 / (W * CELL), 4030 / (H * CELL))
+NINJA_GATE = (6287 / (W * CELL), 4352 / (H * CELL))
 # The sites moved onto their circuit since the ruins and the trails were laid, at their
 # former places: their plateaus kept (the roads' profiles and the trails there stay as
 # they were), the ruins keep away from them (far from the desert: the lone pieces'
 # random numbers are drawn only away from the sites, a site moved would move every
 # piece after it, all over the desert), the trails too
-FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION}
+FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
+                "ninja-maze": NINJA_JUNCTION}
+# The sites on their circuit's start not flattened into a plateau before it is laid
+# (Dédale Ninja's: its start in its square's corner, the river's valley within the
+# plateau's reach; the square stamped flat anyway)
+UNFLATTENED = {"ninja-maze"}
 
 # Roads: polylines through the sites (flattened into the relief, bridges over rivers)
 ROADS = [
@@ -264,7 +280,7 @@ ROADS = [
     ["city", "rooftop-arena", (0.17, 0.45), (0.17, 0.36), DOJO_JUNCTION],
     ["city", "urban-tour", (0.19, 0.72), "robot-factory"],
     ["tina", (0.27, 0.70), "gala", (0.36, 0.80), "toxic-lab"],
-    [DOJO_JUNCTION, "ninja-maze", (0.30, 0.14), "valhalla"],
+    [DOJO_JUNCTION, NINJA_JUNCTION, (0.30, 0.14), "valhalla"],
     # North: the forest, the mountain
     ["village", (0.40, 0.48), SOUP_JUNCTION, (0.40, 0.28), "valhalla"],
     [SOUP_JUNCTION, (0.45, 0.33), (0.52, 0.30), "frost-peak", (0.62, 0.25),
@@ -297,6 +313,8 @@ ROADS += [
     [DOJO_ROAD, DOJO_GATE],
     # (to Forêt Potage's track, just before its start; last, as Cratère's)
     [SOUP_ROAD, SOUP_BEND, SOUP_TRACK],
+    # (to Dédale Ninja's gate, through its village; last, as Cratère's)
+    [NINJA_ROAD, NINJA_STREET, NINJA_GATE],
 ]
 
 # ---------------------------------------------------------------------------
@@ -684,6 +702,8 @@ def generate():
     # Flat site plateaus (the sites moved onto their circuit keep theirs at their former
     # places: the roads and trails there stay as they were)
     for sid, _, x, y in SITES + [(s, "", x, y) for s, (x, y) in FORMER_SITES.items()]:
+        if sid in UNFLATTENED and (x, y) != FORMER_SITES.get(sid):
+            continue
         sx, sy = cell((x, y))
         r = np.hypot(XX - sx, YY - sy)
         # (a teleport pad's smaller: on the crater's rim)

@@ -588,24 +588,24 @@ rocks.
 
 ## Dédale Ninja's hidden village (`ninja_village.py`)
 
-Dédale Ninja is raced outdoors and not laid into the island (the decals all used): its
-site (x 6 021, y 3 686 px, on the sakura hills) is dressed instead. `export` calls
+Dédale Ninja is raced outdoors (its maze now laid into the island just south of here,
+see "Circuits laid into the island"; this was written before): its former site (x
+6 021, y 3 686 px, on the sakura hills), the crossroads its spur road leaves from, is
+dressed. `export` calls
 `dress_ninja_village` last, after the forge valley (every other site, road, trail and
 prop is unchanged; the plants and small things under its pieces, CLEARED, removed),
 with SEED + 2026. Its frame: u along the road at the site, v across it toward the lower
 side (the pieces at (along, across) px from the site). In it:
 
-- relief: terraces flattened to their median (the maze's, YARD, GARDEN) and a low butte
+- relief: terraces flattened to their median (YARD, GARDEN) and a low butte
   (COMPOUND, raised 8 px), eased out over their last numbers, every change softly
   capped at MAX_RELIEF px, faded to nothing within ROAD_GAP of a road (the road's
   profile untouched: no fill), TRAIL_GAP of a trail, near the circuits and the water;
   today -19..+26 px;
-- the maze (uphill of the road): MAZE_SIZE cells of MAZE px, MAZE_NEAR px from the road,
-  a depth-first maze (MAZE_LOOPS of its inner walls taken out), its entrance in the
-  column nearest MAZE_GATE (by the site) under a torii (`dojohall` 32), its exit toward
-  the compound, stone lanterns (`dojowall` 2) at both; walls in SECTION px sections:
-  the outer `dojowall` 1 (scale 100), the inner `hedge` (scale 150) or `dojowall` 4
-  (bamboo, scale 150), HEDGE_SHARE hedges; a cherry tree and a lantern in its middle;
+- (the small maze that stood uphill of the road, MAZE_SIZE cells of MAZE px, is gone
+  since the real one was laid: its random numbers are still drawn, so every other
+  piece stays where it was; its terrace and its clearing gone, the slope and its
+  plants left as they were);
 - the compound on its butte (HALLS): `dojohall` 2 facing the maze, two pagodas (16),
   the bell pavilion (8), a torii (32) and lanterns before the hall;
 - the training yard (across the road): `ninjaprop` 1 (training dummies, DUMMIES rows),
@@ -623,16 +623,16 @@ side (the pieces at (along, across) px from the site). In it:
   tints: drawn round the pond's middle as before, then those on the bridge's way and
   30 px beyond its ends dropped, the village's random numbers unchanged), lanterns
   beside its ends;
-- `watchtower` (TOWERS, 5: four leaning stilts braced crosswise, a plank parapet, a
+- `watchtower` (TOWERS, 5, the last by the spur road at the maze's gate: four leaning stilts braced crosswise, a plank parapet, a
   hipped roof of dark shingles, a paper lantern glowing at night, a ladder at its front
   turned toward the village; solid [7, 8]); cherry trees round the compound and the
   pond (SAKURA).
 
 `ninjaprop` is drawn in variants (PARTS bits 1, 2, 4; SOLID_VARIANTS 2.2, [4.2, 1.4],
 [0.6, 24, 14]: the footbridge's rails only, the kart on its deck between them; the
-footbridge's geometry lowered by its crown, `LowPolyBuilder.lift`). Today: 44 plaster walls, 24 hedges, 38 bamboo sections, 11 stone lanterns,
-1 hall, 2 pagodas, a bell pavilion, 2 torii, 9 dummies, 3 targets, the footbridge, 5
-watchtowers, 17 cherry trees, 15 reeds, 10 lilies; the pond 88 points; the footbridge at
+footbridge's geometry lowered by its crown, `LowPolyBuilder.lift`). Today: 18 bamboo sections, 6 stone
+lanterns, 1 hall, 2 pagodas, a bell pavilion, a torii, 9 dummies, 3 targets, the
+footbridge, 5 watchtowers, 16 cherry trees, 16 reeds, 9 lilies; the pond 85 points; the footbridge at
 (6415, 3777), scale 145, 35 deck points, floor 234 to 251 px (drive it from (6352,
 3687) heading 35 degrees, toward the south-east).
 
@@ -1358,7 +1358,8 @@ map now made once the garden is laid; GLOW_LIGHTS 15).
 leaves a road, its arrows pointing along the roads to the sites they lead to, each with
 its site's name. The export calls it after `lay_half_tunnels` (every site dressed, the
 last trail laid, the tunnel bored), before `soften_steps` and the footings (its own
-random numbers, SEED + 2049: the posts' scale and slight turn): every other site,
+random numbers, SEED + 2049: the posts' scale and slight turn, drawn at each post's
+place, `local_rng`: a post set up or moved changes no other): every other site,
 road, trail and prop stays where it was.
 
 - The roads as a graph (the island's roads and the tunnel's: its two approaches and
@@ -1657,7 +1658,7 @@ site seen in the game from its road (the arch, the dressing).
 | robot-factory (Usine de robots) | indoor | no | building (`factory`) | OK |
 | soup-forest (Forêt Potage) | outdoor | no | laid (`circuits.py`, `built`: flat) north-west of its soup kitchen (`soup_forest.py`, still at the crossroads), spur road from Valhalla's road | OK (arch on its start line, the pot at the square's south-east corner) |
 | dojo-arena (Dojo Sakura) | outdoor arena | yes | laid (`circuits.py`), spur road to its gate | OK (arch now along its spur road, fixed) |
-| ninja-maze (Dédale Ninja) | outdoor (castle corridors in the open) | no | dressed (`ninja_village.py`: a maze to drive, pagodas) | OK; not laid |
+| ninja-maze (Dédale Ninja) | outdoor (castle corridors in the open) | no | laid (`circuits.py`, `built`: flat, a terrace; its walls as `dojowall` 1 sections) south of its hidden village (`ninja_village.py`, still at the crossroads, its small maze gone), spur road from the crossroads to a gate in its north wall | OK (arch on its start line, its north-east corner) |
 | valhalla (Valhalla) | outdoor (spectral forest, void) | yes | dressed (`valhalla_hall.py`: the hall, rune stones) | OK; not laid (its void, its relief) |
 | frost-peak (Frost Peak) | outdoor | no | dressed (`frost_pass.py`: station, observatory) | OK; not laid |
 | ice-arena (Patinoire Glacier) | outdoor arena | yes | laid, spur road from the north | OK (its arch was edge-on to its spur road: fixed) |
@@ -1685,7 +1686,7 @@ changes, no road, bridge, trail or other site moved. And `arches.py` keeps every
 clear (below). The rotations are hub-markers.ts' `group.rotation.z` in degrees.
 
 Still to do, by size: (1) the outdoor circuits not laid yet, flat ones first
-(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Frost Peak, Circuit Tina, Dédale Ninja (Forêt Potage done), then the ones with
+(the decals' atlas has room: 32 decals, 4 pages of 4096 texels): Frost Peak, Circuit Tina (Forêt Potage, Dédale Ninja done), then the ones with
 relief: Neon Harbour, Valhalla, Lava Works, Route des illusions, Toit Néon, Retro City;
 (2) the gala's gardens.
 
@@ -2153,6 +2154,46 @@ the bridges nor the trails).
   and angle jitter (drawn post after post; a post more at the spur's junction and one
   at the old crossroads, two gone: their Forêt Potage arrow now told by the
   crossroads' post), the soup kitchen's broccoli and toadstools near the square.
+
+- Dédale Ninja (`ninja-maze`, a walled track, `built`): x0 5584, y0 4224, 1 turn,
+  biome sakura, road half 52 (its half 40 and its gap 12). South of its hidden village
+  (`NINJA_JUNCTION` (0.21, 0.18), in `FORMER_SITES`: the village still dressed there),
+  between the road from the city (181 px off the square's north-west corner), Dojo
+  Sakura's square (208 px south) and the river (east): the only room near the village,
+  all of it on the hills' slope (80 to 237 px over the square). Flat: the square set on
+  the ring's median, 118 px (cut up to 119 px at the north-west corner, filled up to
+  38 in the south), eased over `blend` 9 cells only (short of the road from the city),
+  over 38 along its spur road (`ramp`: its line, a 90 px half width, the blend fading
+  back over as much again; the spur's grade 25 % at most). No plateau at its new site
+  (`UNFLATTENED`: its start in the square's corner, the river's valley in the plateau's
+  reach). Start (6 735, 4 400) px in its north-east corner, heading south; spur road
+  `[NINJA_ROAD, NINJA_STREET, NINJA_GATE]` (last in ROADS) from the road through the
+  village (a point on it, 5 985, 3 637: the road meanders ~60 px off the crossroads)
+  down between the training yard and the pond's garden, then south through the gate
+  (`maze.gate`: the map's tiles col 0-1, rows 16-19 opened, before it is turned) into
+  the top corridor, ~500 px before the start; a signpost at its junction.
+  Its walls (`maze`): the map's boxes are its grounds' closed tiles (32 px); every run of
+  a closed tile's side facing an open tile or the outside becomes `dojowall` 1 sections
+  (`maze_walls`: at most 64 px long, scale 178: 40 px high, solid [12, 2.2] times it;
+  inset 9 px into the box, on the island's points off the corridors' road), 270 in all;
+  the decal drawn on the corridors and the gate only (dilated under the walls), the
+  island's grass in the walled courts, a pagoda (`dojohall` 16) in the two 256 px courts
+  and a cherry tree in each other court at least 128 px across (`courts`, their own
+  random numbers); its 51 lanterns as `torch` (`sprites`: a circuit's own sprite types;
+  those in the gate dropped). The village: `_road_axis` skips a road starting or ending
+  within SPUR_NEAR of the site (the spur), the small maze's pieces, terrace and clearing
+  gone (its random numbers still drawn), the watchtower on the spur's way moved by the
+  gate. The signposts now draw their scale and turn at their place (`local_rng`).
+  The decals' atlas: 14 decals, 2 pages (4096 x 4096, 2816 x 1280). Compared with the
+  island before (the signposts' local draws included: props per type and place,
+  heights, attributes, biomes, island.json) outside x 5 100..7 400, y 2 850..5 900 px
+  (the village, the square, their blend): nothing changed but the mouth of the stream
+  that crossed the square (gone: 71 height points, 6 water points, 20 reeds and 6
+  pebbles shifted by a px along the river) and the post at (4 565, 6 287) (its
+  Dédale Ninja arrow dropped: further now); roads, bridges, trails, tunnels and the
+  other sites unchanged (the trails' indices shifted by the spur road). In the game:
+  the spur road down from the village, the gate, the whole loop driven; the walls stop
+  the kart.
 
 Decals: `MAX_DECALS` is 6 (hub-decals.ts and island1_map.py); the island uses 5 (3
 circuits, 2 fields' groups). (Since then 8, all used: 4 circuits, 2 fields' groups,
