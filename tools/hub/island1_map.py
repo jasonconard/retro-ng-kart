@@ -269,16 +269,16 @@ TINA_JUNCTION = (0.26, 0.62)
 TINA_ROAD = (7062 / (W * CELL), 12755 / (H * CELL))
 TINA_BEND = (7090 / (W * CELL), 12150 / (H * CELL))
 TINA_TRACK = (7012 / (W * CELL), 11930 / (H * CELL))
-# The pass on the road to Patinoire Glacier (Frost Peak's site before its track was laid
-# into the island on the slope south of it: its high-altitude station still dressed
-# there, frost_pass.py); its spur road from the road up to the pass (a point on it, map
-# px) south-east down to the track's north-west corner, through a bend so it comes in
-# along the track's north side, just before its start (map px: on the track, short of
-# its corner)
+# The pass on the road to Patinoire Glacier (Frost Peak's site before its run was laid
+# into the island with its relief on the slope south of it: its high-altitude station
+# still dressed there, frost_pass.py); its spur road from the road on the pass (a point
+# on it, map px) straight south down through the run's northern ridge (cut into it,
+# circuits.py `cut`) to its col, ~130 px before its start (map px: on the track, short
+# of its centreline)
 FROST_PASS = (0.57, 0.23)
-FROST_ROAD = (15865 / (W * CELL), 5019 / (H * CELL))
-FROST_BEND = (15990 / (W * CELL), 5300 / (H * CELL))
-FROST_TRACK = (16100 / (W * CELL), 5344 / (H * CELL))
+FROST_ROAD = (16214 / (W * CELL), 4742 / (H * CELL))
+FROST_BEND = (16211 / (W * CELL), 5130 / (H * CELL))
+FROST_TRACK = (16208 / (W * CELL), 5522 / (H * CELL))
 # The sakura hills' crossroads on the road from Dojo Sakura's bend to Valhalla (Dédale
 # Ninja's site before its maze was laid into the island south of it: its hidden village
 # still dressed there, ninja_village.py); its spur road from the road there (a point
@@ -410,7 +410,7 @@ ROADS += [
     [SOUP_ROAD, SOUP_BEND, SOUP_TRACK],
     # (to Circuit Tina's track, just before its start; last, as Cratère's)
     [TINA_ROAD, TINA_BEND, TINA_TRACK],
-    # (to Frost Peak's track, just before its start; last, as Cratère's)
+    # (to Frost Peak's col, just before its start; last, as Cratère's)
     [FROST_ROAD, FROST_BEND, FROST_TRACK],
     # (to Dédale Ninja's gate, through its village; last, as Cratère's)
     [NINJA_ROAD, NINJA_STREET, NINJA_GATE],
@@ -1119,7 +1119,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "roofshell", "roofgear",
               # (the granite blocks of the breakwater at the foot of the city's quays
               # facing the open sea: promenade.py)
-              "breakwater"]
+              "breakwater",
+              # (Frost Peak's run laid with its relief: its tunnels' vault sections and
+              # portals, its safety nets, its chairlift's spans (leaning with the road
+              # or the cables); its banners and finish banner: variants, frost_run.py)
+              "frostvault", "frostrun"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2436,9 +2440,12 @@ def export(data, out_dir, holes=()):
         fin["keep"] = fin["hole"].copy()
     # The circuits laid into the island (their relief, road, lava, water, props)
     fin["roads_kept"] = roads_kept(data)
+    # (Frost Peak's spur road cut into its relief: its points, circuits.py `cut`)
     circuit_props, circuit_roads, circuit_halves, fin["circuit"] = stamp_circuits(
         fin, CELL, names, PROP_TYPES, (A_WATER, A_ROAD, A_BRIDGE, A_LAVA),
-        [c["id"] for c in CIRCUITS if c["id"] not in LATE_CIRCUITS])
+        [c["id"] for c in CIRCUITS if c["id"] not in LATE_CIRCUITS],
+        {"frost-peak": resample_px(data["roads"][ROADS.index(
+            [FROST_ROAD, FROST_BEND, FROST_TRACK])], 16)})
     # The rivers' falls (their steep stretches terraced) and rapids, before the banks
     # are shaped again around the buildings
     fall_props, falls = place_falls(

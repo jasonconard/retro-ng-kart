@@ -14,7 +14,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 19 biomes, 42 104 props, 72 % land.
+east. Today's export: 19 biomes, 42 642 props, 72 % land.
 
 ## Generation
 
@@ -345,8 +345,8 @@ road runs along a cliff, the rock cut in an overhang over the road on the uphill
 open on the void by a stone arcade. Each road is sampled every 15 px against the ground
 3 to 5 cells beyond each edge: a stretch of 6, 5 or 4 bays of 36 px needs the uphill
 side 20 px over the road on average, the downhill side 18 px below, at least half that
-at 75 % of its samples, a grade of 31 % at most, off water, circuits, junctions and
-sites; the best kept 450 px apart, 60 px off the galleries, 300 px off the tunnel, only
+at 75 % of its samples, a grade of 31 % at most, off water, circuits (and their
+rings), junctions and sites; the best kept 450 px apart, 60 px off the galleries, 300 px off the tunnel, only
 plants and walls under its band (removed). When fewer than 3 are found, stretches kept
 off only by a gallery are tried again shortened (FIT_CLEAR). One type, `cliffgallery`,
 its pieces as variants (`PARTS`): vault segments (hue 1, one every 12 px; hue 9 with a
@@ -976,7 +976,9 @@ tools/build_circuits.py from tools/circuit_specs.py: its centreline the spec's s
 boxes as a hub type), `headings`, `boxes`, `spill` (its biome spilt round the square,
 a noisy edge), `swept` (no weather cover on its decal: `hubSwept` in hub-light.ts),
 `bare` (no wild grass on its decal), `unlit` (a hand-drawn map, no light to divide
-out). A module may give `build()` and `baked_light(t)` (the light divided out of its
+out), `fit` / `floor` / `smooth` / `torrent` / `despike` / `cut` / `road_red` /
+`models` / `marks` / `run` (Frost Peak's: see below). Each square and its ring are
+also kept in `fin["ring"]`: no half tunnel is cut there. A module may give `build()` and `baked_light(t)` (the light divided out of its
 map).
 
 Its ground: `decal_image` returns its image (the map turned, its baked light divided
@@ -1037,16 +1039,39 @@ Today (base px, props, the export's summary):
   spur `[TINA_ROAD, TINA_BEND, TINA_TRACK]` from the village road (7 062, 12 755).
   Sprites: flags `tinaprop` 4, tyre stacks `tinaprop` 2; its map's five stands as
   `tinastand` 1 (`buildings`, turned toward the track, `track_px`); 64 props.
-- Frost Peak (`frost-peak`, `built`, `tilt`): x0 15 936, y0 5 152, 1 turn, snow, road
-  half 48. On the slope south of the pass, under its station: laid on the ground's
-  plane (9.3 %: +1.24 px a cell east, -0.82 south; base 129 at its middle). Start
-  (16 175, 5 344) at its north-west corner heading east (arch rotation 270°). Spur
-  `[FROST_ROAD, FROST_BEND, FROST_TRACK]` from the road up to the pass (15 865, 5 019).
-  FROST_PASS stays in FORMER_SITES and KEPT_PLACES (its station, tunnel and half
-  tunnels as they were); `place_mountain_sites(late=)` keeps the hamlets LATE_REACH (26
-  cells) off it; `keep_roads` (`roads_kept`, KEPT_BANKS 3 cells) keeps the roads not
-  ending in its square; `spill`, `swept`; sprites `snowpine` 52 %, `rock` 67 %; 95
-  props.
+- Frost Peak (`frost-peak`, `fit`, `run`): its mountain run (tools/frost_peak_map.py,
+  map 1 408 px, its precise heightmap -35..~350 px) at x0 15 808, y0 5 344 (square
+  x 15 808–17 232, y 5 344–6 768), not turned, snow. On the slope south of the pass:
+  its east side where the former square's was (the hamlet east of it, LATE_REACH, and
+  its ground unchanged), 192 px further south (road 6, kept, runs round its
+  north-west corner: no cliff against it). Its relief on the mountain's: `fit` 0.5
+  (least squares of its border against the ground round it: a level and a north-south
+  tilt, half the tilt kept: 7.2 %), raised so its lowest point (the torrent's floor)
+  stands `floor` 12 px over the sea (+59 px), `smooth` 5 (the border's ridges blurred
+  into the ring), `despike` 50 (the lone points at its cliff's edge). Its torrent
+  (`torrent`: its water at its own sloping heights, not levelled) ends cleanly short of
+  its east side (EDGE_FILL; no stream near to join). Its road the grounds' red 255
+  (`road_red`). Start (16 332, 5 535, h 174) on its col heading east. Spur
+  `[FROST_ROAD, FROST_BEND, FROST_TRACK]` straight south from road 6 below the pass
+  (16 214, 4 742) to the col, ~120 px before the start, cut into the ridge (`cut`:
+  within 40 px of its centreline the ground set to a straight grade, 184 → 172 px over
+  781 px, its sides sloping 1.2 px per px back to the ground, eased into road 6 over
+  96 px). `keep_roads`, `spill` 16, `swept`. Its models: firs `snowpine` (marked 1,
+  `marks`: those standing on its piste, dodged as in its race), boulders, spires, snow
+  poles `frostprop` 2, chalets `chalet` 1 (`models`), snowmen. `run`
+  (`frost_run.py`, after its props, on its relief as laid): its two tunnels (the
+  gallery along its west side x ≈ 15 997, y 5 644–6 487, and the rock tunnel in the
+  south, (16 255, 6 401)–(16 486, 6 502)) as `frostvault` 1 vault sections every 24 px (36 px long, ceiling 26 px, a
+  lamp 2 on every other one) between portals 4 at both ends, each leaning with the road
+  (SLOPED_PROPS 32: hue = bits + 32 × code); its safety nets `frostvault` 8 every 24
+  px; its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two
+  `cablestation` 1 at 83 %, 18 spans `frostvault` 16 (two cables and chairs) whose
+  heights are carried from each station to the middle (12..48 px over the ground),
+  `cablepylon` at the flattest joints (3 today: none where its feet would show);
+  `frostrun` 1/2/4/8 its banners, 16 its finish banner across the road (its posts the
+  only solids). Vault walls stop the kart (SOLID_VARIANTS: walls at ±30.1 units,
+  portal rock, net posts); the camera (8 px up) passes under the 26 px ceiling. 662
+  props (48 vault sections, 4 portals, 23 nets, 18 spans, 22 banners, 1 finish).
 - Dédale Ninja (`ninja-maze`, `built`, `maze`): x0 5 584, y0 4 224, 1 turn, sakura,
   road half 52. South of its hidden village (former site NINJA_JUNCTION (0.21, 0.18)),
   between the road from the city, Dojo Sakura and the river, on the hills' slope: flat
@@ -1152,7 +1177,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | dojo-arena (Dojo Sakura) | arena | laid |
 | ninja-maze (Dédale Ninja) | outdoor | laid (`built`, `maze`), its village (`ninja_village.py`) |
 | valhalla (Valhalla) | outdoor | laid (`built`, `lake`), its hall (`valhalla_hall.py`) |
-| frost-peak (Frost Peak) | outdoor | laid (`built`, `tilt`), its station on the pass (`frost_pass.py`) |
+| frost-peak (Frost Peak) | outdoor | laid (`fit`, `run`: its relief, tunnels, chairlift), its station on the pass (`frost_pass.py`) |
 | ice-arena (Patinoire Glacier) | arena | laid |
 | volcano-jungle (Jungle Volcanique) | outdoor | laid (the volcano, its lava, its road) |
 | lava-works (Lava Works) | outdoor | laid (`built`), its valley of forges (`forge_valley.py`) |
@@ -1820,7 +1845,7 @@ the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
 something is beyond its tolerances (the night skill runs it after each round).
 
-Today: 19 biomes, 42 104 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
+Today: 19 biomes, 42 642 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; heights 0..1 484 px.

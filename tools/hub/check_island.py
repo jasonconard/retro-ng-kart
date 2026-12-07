@@ -41,10 +41,12 @@ STREETS_SHORT_ALLOWED = 3
 PROPS_FLOATING_ALLOWED = 0
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
 #: (and the birds flying above; the mountain roads' walls on its edge, their galleries
-#: over it; a tunnel's portals on its approach; the half tunnels over it)
+#: over it; a tunnel's portals on its approach; the half tunnels over it; Frost Peak's
+#: tunnels, nets, banners, finish banner and chairlift over its piste, frost_run.py)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
               "bridgestone", "bridgewood", "bridgedeck", "birds",
-              "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery"}
+              "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery",
+              "frostvault", "frostrun"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
@@ -63,7 +65,10 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
 #: under). (Its floating boxes, `floatrock`, hover over its mirror pools: WET_OK.)
 #: Toit Néon's ramp's walls (`roofshell` 16) stand on its edge, their origin on the
 #: ramp 34 px from its centreline (circuits.py ROOF_RAMP_WALL).
-ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16}
+#: Frost Peak's firs standing on its piste, dodged as in its race (`snowpine` 1), and
+#: its snow poles marking its edges (`frostprop` 2, the pass's too).
+ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
+                    "frostprop": 2}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
