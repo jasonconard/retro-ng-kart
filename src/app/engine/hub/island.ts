@@ -543,8 +543,16 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: [4, 3],
     32: 0.6,
   },
-  // (Station orbitale's launch pad, control centre, tanks, bunker; its beacons' masts)
-  orbitpad: { 1: [30, 30], 2: [26, 14], 4: [16, 9], 8: [11, 8], 16: 0.6 },
+  // (Station orbitale's launch pad, control centre, tanks, bunker; its beacons' masts;
+  // its pad's fence sections)
+  orbitpad: {
+    1: [30, 30],
+    2: [26, 14],
+    4: [16, 9],
+    8: [11, 8],
+    16: 0.6,
+    32: [8.4, 0.4],
+  },
 };
 /**
  * The props drawn flat on the ground, the kart driving on them (a track's section, a

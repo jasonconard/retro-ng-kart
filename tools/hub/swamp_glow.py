@@ -293,6 +293,11 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         t = np.clip((np.nan_to_num(along) - 2 - wa) / max(wb - wa, 1), 0, 1)
         heights = np.maximum(fa + (fb - fa) * t, level + WALK_CLEARANCE)
         decks += lay_walkway(fin, a_bits, strip & ponds, heights).sum()
+        # (the mud between two ponds it's carried over brought to the same floor: its
+        # spans and the kart's way level from one bank to the other, no step)
+        tt = np.nan_to_num(along) - 2
+        mud = strip & ~fin["water"] & ~fin["bridge"] & (tt > wa) & (tt < wb)
+        h[mud] = heights[mud]
         ends, _ = walkway_strip((H, W), cell, (sx - dx * WALK_CLEAR, sy - dy * WALK_CLEAR),
                                 (dx, dy), length + 2 * WALK_CLEAR, half)
         walk_clear |= ends

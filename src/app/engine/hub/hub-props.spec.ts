@@ -1339,16 +1339,16 @@ describe("hub props: Station orbitale's space centre", () => {
     return box;
   }
 
-  it("draws its five pieces as parts within their solids", () => {
+  it("draws its six pieces as parts within their solids", () => {
     const part = propModel("orbitpad")?.getAttribute("hubPart");
     const bits = new Set<number>();
     for (let i = 0; i < (part?.count ?? 0); i++) {
       bits.add(part?.getX(i) ?? 0);
     }
-    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16]);
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
     expect(SOLID_PROPS["orbitpad"]).toEqual([30, 30]);
     const solids = SOLID_VARIANTS["orbitpad"];
-    for (const bit of [1, 2, 4, 8]) {
+    for (const bit of [1, 2, 4, 8, 32]) {
       const [hx, hy] = solids[bit] as readonly number[];
       const piece = variant("orbitpad", bit);
       expect(piece.x, `${bit}`).toBeLessThanOrEqual(hx + 0.05);
@@ -1363,6 +1363,8 @@ describe("hub props: Station orbitale's space centre", () => {
     expect(variant("orbitpad", 1).z).toBeGreaterThan(140);
     expect(variant("orbitpad", 2).bright).toBeGreaterThan(100);
     expect(variant("orbitpad", 16).z).toBeGreaterThan(14);
+    // (the fence: low, the kart's driver seeing over it)
+    expect(variant("orbitpad", 32).z).toBeLessThan(6);
   });
 
   it("blinks the red lights of the pad, the control centre and the beacons", () => {

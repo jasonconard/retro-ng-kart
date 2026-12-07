@@ -9881,7 +9881,8 @@ function orbitBall(
 /**
  * Station orbitale's space centre (orbital_base.py), one shown each: the heavy launch
  * pad and its rocket by its service tower (1), the control centre (2), the propellant
- * tanks (4), the bunker (8), a beacon (16); their red lights blinking at night (BLINK);
+ * tanks (4), the bunker (8), a beacon (16), a section of the pad's low fence (32); their
+ * red lights blinking at night (BLINK);
  * each within its solid (island.ts SOLID_VARIANTS)
  */
 function orbitPadParts(b: LowPolyBuilder, part: PropPart) {
@@ -9921,6 +9922,33 @@ function orbitPadParts(b: LowPolyBuilder, part: PropPart) {
   part(16, 1, BLINK, () => {
     b.blob([0, 0, 15.1], 0.8, 0.8, LAMP_RED, 0.05, true);
   });
+  part(32, 1, 0, () => orbitFence(b));
+}
+
+/**
+ * A section of the pad's low wire fence along x, 16 long (sections laid end to end):
+ * a steel post at each end, a top and a bottom rail, the wire's mesh as thin crossed
+ * strands between them, a red and white band along the top rail
+ */
+function orbitFence(b: LowPolyBuilder) {
+  for (const x of [-8, 8]) {
+    b.prism([x, 0, -0.5], [x, 0, 5.4], 0.32, 0.22, 4, STEEL_DARK);
+  }
+  b.prism([-8, 0, 5.1], [8, 0, 5.1], 0.16, 0.16, 4, STEEL);
+  b.prism([-8, 0, 0.5], [8, 0, 0.5], 0.12, 0.12, 4, STEEL);
+  for (let k = 0; k < 4; k++) {
+    const x0 = -8 + k * 4;
+    b.prism([x0, 0, 0.5], [x0 + 4, 0, 5.1], 0.06, 0.06, 3, STEEL_DARK);
+    b.prism([x0 + 4, 0, 0.5], [x0, 0, 5.1], 0.06, 0.06, 3, STEEL_DARK);
+  }
+  for (let k = 0; k < 4; k++) {
+    const x = -8 + k * 4;
+    portBox(
+      b,
+      [x, x + 2, -0.08, 0.08, 4.4, 4.8],
+      k % 2 ? ROCKET_WHITE : GANTRY_RED
+    );
+  }
 }
 
 /**
