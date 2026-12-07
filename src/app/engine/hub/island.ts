@@ -260,6 +260,16 @@ export const TUNNEL_WINGS: readonly SolidBox[] = [
   [38.5, 8.5, 11.5, 10],
 ];
 
+/**
+ * A half tunnel's walls (model units, hub-props.ts CLIFF: the road along y): its back
+ * wall's rock on the uphill side (-x, its face at -21.5), its arcade's pillars and low
+ * wall on the downhill side (+x), a segment 24 long
+ */
+export const CLIFF_GALLERY_WALLS: readonly SolidBox[] = [
+  [-23.5, 0, 2, 12],
+  [22.2, 0, 1.8, 12],
+];
+
 /** A prop's solid: see SOLID_PROPS */
 export type SolidShape =
   | number
@@ -491,6 +501,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // nothing: a kart in the tunnel is stopped by its walls, hub-tunnels.ts, one on the
   // mountain above it drives over them)
   tunnel: TUNNEL_WINGS,
+  // (a half tunnel cut in a cliff: its back wall's rock and its arcade's low wall on
+  // either side of the road, the biggest of its pieces' own, SOLID_VARIANTS)
+  cliffgallery: CLIFF_GALLERY_WALLS,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -604,6 +617,21 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (the crossroads' signposts' post; their arrows (every other variant: the site's
   // index added to it) stop nothing)
   signpost: { 1: 1.2 },
+  // (a half tunnel's vault (its back wall's rock, uphill), with its lantern or not;
+  // its arcade's pillar and low wall (downhill); its heads' pier and back wall)
+  cliffgallery: {
+    1: [CLIFF_GALLERY_WALLS[0]],
+    9: [CLIFF_GALLERY_WALLS[0]],
+    2: [CLIFF_GALLERY_WALLS[1]],
+    4: [
+      [-23.5, -3, 2, 3],
+      [22.2, -1.5, 3, 3],
+    ],
+    16: [
+      [-23.5, 3, 2, 3],
+      [22.2, 1.5, 3, 3],
+    ],
+  },
 };
 /**
  * The props drawn flat on the ground, the kart driving on them (a track's section, a

@@ -16,10 +16,21 @@ The mountain roads: where a road runs along a steep slope, its edges built up.
   prop cannot lean with the road's slope: its segments overlap (one every
   GALLERY_STEP px), so the roof's steps between them stay within its slab's thickness
   on the steep stretches.
+- 2 or 3 half tunnels (`cliffgallery`, lay_half_tunnels) where a road runs along a
+  cliff (the slope steep above it all along, the ground falling away below): the rock
+  cut in an overhang over the road on the uphill side (its vault's segments,
+  overlapping as the galleries'), open on the void by an arcade of stone pillars on a
+  low wall, a head at each end (a masonry arch round the opening, a big pier), lamps
+  under it lit at night. The kart drives under it; its rock face and its arcade stop
+  it as walls (SOLID_VARIANTS, island.ts). Never near the avalanche galleries, Frost
+  Peak's tunnel, the sites, the junctions, the trails; only plants and walls under it
+  (removed).
 
 island1_map.py's export calls lay_mountain_roads after the bridges (the other props
 stay where they were): walls kept off the water, the bridges, the circuits, the race
-sites, the junctions (another road beside) and the solid props already there.
+sites, the junctions (another road beside) and the solid props already there; it
+calls lay_half_tunnels after the Frost Peak tunnel (its own random numbers, SEED +
+2053: every other prop, road and trail stays where it was).
 """
 
 import math
@@ -249,3 +260,198 @@ def lay_mountain_roads(fin, cell, names, prop_types, props, site_px, road_half, 
               counts["parapet"], counts["retaining"], counts["hairpin"], len(galleries),
               counts["gallery"], ", ".join("(%d, %d)" % (g[4], g[5]) for g in galleries)))
     return out
+
+
+# ---- The half tunnels: galleries cut in the cliff, open on the void ----
+
+#: A half tunnel's length: ARCHES bays of ARCH px (the pillars' spacing: the model's
+#: 24 units drawn x1.5), the most that fit; its vault's segments (VAULT_SECTION px)
+#: one every VAULT_STEP px (overlapping, as the galleries'), a lamp on every
+#: LAMP_EVERY-th
+ARCH = 36
+ARCHES = (6, 5, 4)
+VAULT_SECTION = 36
+VAULT_STEP = 12
+LAMP_EVERY = 4
+#: How many at most, px between two of their centres at least
+HALF_TUNNELS = 3
+HALF_GAP = 450
+#: Along it (sampled every HALF_STEP px), the ground FAR_PROBE cells beyond the edges
+#: (as far as its rock reaches): above the road's by HALF_RISE px on average on the
+#: uphill side, under it by HALF_DROP px on the downhill side, at least half as much
+#: at HALF_SHARE of its samples; the road's grade over it at most HALF_GRADE
+HALF_STEP = 15
+FAR_PROBE = (3.0, 4.0, 5.0)
+HALF_RISE = 20
+HALF_DROP = 18
+HALF_SHARE = 0.75
+HALF_GRADE = 0.31
+#: px from its centreline to the avalanche galleries' segments and to Frost Peak
+#: tunnel's portals and sections at least
+HALF_CLEAR = {"gallery": 60, "tunnel": 300, "tunnelsection": 300}
+#: The band it covers (px): uphill from the road's centreline (its rock), downhill
+#: (its arcade), beyond its ends along the road
+BAND = (78, 40, 8)
+#: The props it may stand on (removed under it): the plants, the small things on the
+#: ground, the walls it replaces
+CLEARED = SOFT + ("pine", "snowpine", "oak", "birch", "deadtree", "rock", "boulder",
+                  "mushroom", "cactus", "palm", "jungletree", "sakura", "woodland",
+                  "parapet")
+#: Its pieces (`cliffgallery`'s variants, hub-props.ts): a segment of its vault, a
+#: lamp under it, a pillar and its arches, a head opening toward the model's +y or -y
+VAULT, PILLAR, HEAD, LAMP, HEAD_BACK = 1, 2, 4, 8, 16
+
+
+def _along(path, cell, r0, r1, d):
+    """A road's points (its samples r0..r1 in the path, cells) at distances d (px)
+    along it: x, y (cells), its unit tangent there (map)"""
+    pts = path[r0:r1]
+    arc = np.cumsum(np.concatenate([[0], np.hypot(*np.diff(pts, axis=0).T)])) * cell
+    x, y = np.interp(d, arc, pts[:, 0]), np.interp(d, arc, pts[:, 1])
+    dx = np.interp(d + 8, arc, pts[:, 0]) - np.interp(d - 8, arc, pts[:, 0])
+    dy = np.interp(d + 8, arc, pts[:, 1]) - np.interp(d - 8, arc, pts[:, 1])
+    n = np.maximum(np.hypot(dx, dy), 1e-6)
+    return x, y, dx / n, dy / n
+
+
+def lay_half_tunnels(fin, cell, prop_types, props, site_px, trails, road_half, seed):
+    """2 or 3 half tunnels where a road runs along a cliff (the slope steep above it,
+    the ground falling away below): the rock cut over the road on the uphill side, open
+    on the void by an arcade of stone pillars, a head at each end, lamps under it lit
+    at night (`cliffgallery`, hub-props.ts). The plants and walls under it removed
+    (every other prop stays where it was). Returns props (its pieces added) and the
+    half tunnels: their entrance (x, y, px), the road's way into them (degrees, map: 0
+    east, 90 south) and their length (px)."""
+    rng = np.random.default_rng(seed)
+    h = fin["h"]
+    rows, cols = h.shape
+    path = fin["road_path"]
+    hard = ndimage.binary_dilation(fin["water"] | fin["lava"] | fin["bridge"] |
+                                   fin.get("deck", False) | fin["circuit"], iterations=2)
+    sites = np.array(site_px, float).reshape(-1, 2)
+    t_gallery = prop_types.index("cliffgallery")
+    cleared = {prop_types.index(t) for t in CLEARED if t in prop_types}
+    keep_off = np.array([(p[1], p[2], HALF_CLEAR[prop_types[p[0]]]) for p in props
+                         if prop_types[p[0]] in HALF_CLEAR], float).reshape(-1, 3)
+    pxy = np.array([(p[1], p[2]) for p in props], float)
+    trail_pts = np.concatenate([np.asarray(t, float) for t in trails]) if len(trails) \
+        else np.zeros((0, 2))
+
+    # The stretches along a cliff, the longest and steepest first
+    cands = []
+    for r0, r1 in _roads(path):
+        pts = path[r0:r1]
+        arc = np.cumsum(np.concatenate([[0], np.hypot(*np.diff(pts, axis=0).T)])) * cell
+        if arc[-1] < ARCH * min(ARCHES) + 2 * SECTION:
+            continue
+        d = np.arange(SECTION, arc[-1] - SECTION, HALF_STEP)
+        x, y, tx, ty = _along(path, cell, r0, r1, d)
+        nx, ny = -ty, tx
+        z = _sample(h, x, y)
+        own = r0 + np.minimum(np.searchsorted(arc, d), len(arc) - 1)
+        diff, free = {}, np.ones(len(d), bool)
+        for s in (1, -1):
+            ex, ey = x + s * nx * EDGE, y + s * ny * EDGE
+            diff[s] = np.mean([_sample(h, x + s * nx * (EDGE + p), y + s * ny * (EDGE + p))
+                               for p in FAR_PROBE], axis=0) - z
+            ei = np.clip(np.round(ex).astype(int), 0, cols - 1)
+            ej = np.clip(np.round(ey).astype(int), 0, rows - 1)
+            # (off the water, the circuits, the junctions and the sites)
+            other = (np.abs(fin["road_i"][ej, ei] - own) > JUNCTION) & \
+                (fin["road_dist"][ej, ei] < road_half + 0.75)
+            free &= ~hard[ej, ei] & ~other
+            if len(sites):
+                free &= np.min(np.hypot(ex[:, None] * cell - sites[:, 0],
+                                        ey[:, None] * cell - sites[:, 1]),
+                               axis=1) > SITE_CLEAR
+        for bays in ARCHES:
+            length = ARCH * bays
+            span = int(math.ceil(length / HALF_STEP))
+            for k in range(0, len(d) - span):
+                win = slice(k, k + span + 1)
+                if not free[win].all() or abs(z[k + span] - z[k]) > HALF_GRADE * length:
+                    continue
+                for s in (1, -1):
+                    up, down = diff[s][win], diff[-s][win]
+                    if up.mean() > HALF_RISE and down.mean() < -HALF_DROP and \
+                            (up > HALF_RISE / 2).mean() >= HALF_SHARE and \
+                            (down < -HALF_DROP / 2).mean() >= HALF_SHARE:
+                        score = (up.mean() - down.mean()) * bays
+                        cands.append((score, r0, r1, d[k], s, length))
+    cands.sort(key=lambda c: -c[0])
+
+    def under(r0, r1, d0, length, s, xy):
+        """Which points xy (px) the half tunnel from d0 along the road covers (its
+        slope on side s)"""
+        out = np.zeros(len(xy), bool)
+        dd = np.arange(d0 - BAND[2], d0 + length + BAND[2] + 1, 6.0)
+        x, y, tx, ty = _along(path, cell, r0, r1, dd)
+        cx, cy = x * cell, y * cell
+        if not len(xy):
+            return out
+        idx = np.nonzero((xy[:, 0] > cx.min() - BAND[0]) & (xy[:, 0] < cx.max() + BAND[0]) &
+                         (xy[:, 1] > cy.min() - BAND[0]) & (xy[:, 1] < cy.max() + BAND[0]))[0]
+        if not len(idx):
+            return out
+        k = np.hypot(xy[idx, 0, None] - cx, xy[idx, 1, None] - cy).argmin(axis=1)
+        ox, oy = xy[idx, 0] - cx[k], xy[idx, 1] - cy[k]
+        along = ox * tx[k] + oy * ty[k]
+        # (uphill positive)
+        across = s * (ox * -ty[k] + oy * tx[k])
+        out[idx] = (np.abs(along) < 6) & (across < BAND[0]) & (across > -BAND[1])
+        return out
+
+    # The best ones, apart, off the galleries and the tunnel, only plants and walls
+    # under them, no trail joining the road there
+    chosen = []
+    for score, r0, r1, d0, s, length in cands:
+        x, y = _along(path, cell, r0, r1, np.arange(d0, d0 + length + 1, 6.0))[:2]
+        cx, cy = float(x.mean()) * cell, float(y.mean()) * cell
+        if any(math.hypot(cx - c[5], cy - c[6]) < HALF_GAP for c in chosen):
+            continue
+        if len(keep_off) and (np.hypot(x[:, None] * cell - keep_off[:, 0],
+                                       y[:, None] * cell - keep_off[:, 1]) <
+                              keep_off[:, 2]).any():
+            continue
+        if any(props[i][0] not in cleared
+               for i in np.nonzero(under(r0, r1, d0, length, s, pxy))[0]):
+            continue
+        if under(r0, r1, d0, length, s, trail_pts).any():
+            continue
+        chosen.append((r0, r1, d0, length, s, cx, cy))
+        if len(chosen) == HALF_TUNNELS:
+            break
+
+    removed = np.zeros(len(props), bool)
+    out = []
+    entrances = []
+    for r0, r1, d0, length, s, _, _ in chosen:
+        removed |= under(r0, r1, d0, length, s, pxy)
+
+        def piece(dd, hue):
+            x, y, tx, ty = _along(path, cell, r0, r1, np.array([dd]))
+            # (the model's +x on the downhill side: the right of the road's way (map y
+            # down), turned over when the slope is there; its +y back along the way)
+            rot = math.degrees(math.atan2(-tx[0], -ty[0])) + (180 if s > 0 else 0)
+            out.append([t_gallery, int(round(x[0] * cell)), int(round(y[0] * cell)), 100,
+                        int(round(rot)) % 360, hue])
+            return x[0] * cell, y[0] * cell, math.degrees(math.atan2(ty[0], tx[0]))
+
+        # The vault's segments, overlapping, a lamp under some
+        m = int(round((length - VAULT_SECTION) / VAULT_STEP)) + 1
+        first = int(rng.integers(0, LAMP_EVERY))
+        for k, dd in enumerate(np.linspace(d0 + VAULT_SECTION / 2,
+                                           d0 + length - VAULT_SECTION / 2, m)):
+            piece(dd, VAULT | (LAMP if (k - first) % LAMP_EVERY == 0 else 0))
+        # The pillars between its bays, its heads at both ends (opening toward the
+        # model's +y at its start unless turned over)
+        for k in range(1, int(round(length / ARCH))):
+            piece(d0 + k * ARCH, PILLAR)
+        x, y, way = piece(d0, HEAD if s < 0 else HEAD_BACK)
+        piece(d0 + length, HEAD_BACK if s < 0 else HEAD)
+        entrances.append((int(round(x)), int(round(y)), int(round(way)) % 360, length))
+    kept = [p for p, r in zip(props, removed) if not r]
+    print("half tunnels: %d (%s), %d pieces, %d props removed" % (
+        len(entrances), ", ".join("(%d, %d) heading %d, %d px" % e for e in entrances),
+        len(out), int(removed.sum())))
+    return kept + out, entrances

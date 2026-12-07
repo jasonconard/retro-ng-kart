@@ -1929,6 +1929,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A section of the tube along y (32 long, 60 across, 31 high; stretched to fit
    * by its scale): see tunnelSection(), its lamps PARTS */
   tunnelsection: (b) => tunnelSection(b),
+  // ---- The half tunnels cut in the cliffs over the mountain roads (mountain_roads.py)
+  /** A segment of its vault, a pillar and its arches or a head: PARTS, its variants
+   * (cliffGalleryParts) */
+  cliffgallery: () => undefined,
 };
 
 const NINJA_ROOF = "#3a3640";
@@ -11200,6 +11204,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   tourprop: tourPropParts,
   signpost: signpostParts,
   tunnelsection: tunnelSectionParts,
+  cliffgallery: cliffGalleryParts,
 };
 
 /**
@@ -13168,4 +13173,208 @@ function tunnelPortal(b: LowPolyBuilder) {
   for (const x of [-1, 1]) {
     b.box([x * (inner - 3), 9, 0], 6, 18, 1, 0, TUNNEL_KERB);
   }
+}
+
+// ---- The half tunnels cut in the cliffs over the mountain roads (mountain_roads.py) ----
+
+const CLIFF_ROCK = "#857d72";
+const CLIFF_ROCK_DARK = "#6b645b";
+const CLIFF_ROCK_LIGHT = "#9a9287";
+const CLIFF_CUT = "#a29a8d";
+const CLIFF_CUT_DARK = "#8b8377";
+const CLIFF_IRON = "#3a3836";
+const CLIFF_GLASS = "#ffd98a";
+/**
+ * The half tunnel across the road (model units, the road along y, its centre at 0):
+ * the rock's cut face (the back wall, uphill) at `back`, the arcade's pillars
+ * (downhill) at `front`, the vault's lip over them at `lip`; a segment of the vault
+ * and a bay of the arcade `half` × 2 long (as island.ts CLIFF_GALLERY_WALLS)
+ */
+const CLIFF = { back: -21.5, front: 22.2, lip: 23.6, half: 12 } as const;
+/** The vault's cut face, from the back wall's foot up over the road to its lip (x, z) */
+const CLIFF_INSIDE: readonly [number, number][] = [
+  [-21.5, -8],
+  [-21.5, 4],
+  [-20.6, 10],
+  [-18.4, 15],
+  [-14, 19.2],
+  [-7, 22],
+  [2, 23.4],
+  [14, CLIFF.lip],
+  [25, CLIFF.lip],
+];
+/** The rock over it, from its lip back up the slope and down into it (x, z) */
+const CLIFF_OUTSIDE: readonly [number, number][] = [
+  [25, CLIFF.lip],
+  [25.6, 27],
+  [21, 30],
+  [12, 33.5],
+  [0, 38],
+  [-12, 42.5],
+  [-24, 45],
+  [-33, 41],
+  [-41, 30],
+  [-47, 14],
+  [-50, -8],
+];
+
+/**
+ * The half tunnel's pieces (mountain_roads.py lay_half_tunnels), a bit of the variant
+ * each, the road along y, the void on +x:
+ * - 1: a segment of its vault (24 long; the segments overlapping, one every 8): the
+ *   rock's cut face rising from the road's uphill edge and curving over it into the
+ *   overhang, its lip over the arcade, the rough rock above going back up into the
+ *   slope;
+ * - 8 (with 1): a lantern on its back wall, glowing (brighter at night);
+ * - 2: a pillar of the arcade on the downhill edge, its plinth carried far down the
+ *   cliff, a low wall along the bay, a half arch to each side up under the lip;
+ * - 4, 16: a head, its opening toward +y (4) or -y (16): the rock's face round the
+ *   opening, a masonry arch ring, a big pier, a glowing lantern.
+ * The kart drives under it; its back wall and arcade stop it (SOLID_VARIANTS)
+ */
+function cliffGalleryParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => cliffVault(b));
+  part(8, 1, 0, () => cliffLantern(b, 0));
+  part(2, 1, 0, () => cliffPillar(b));
+  part(4, 1, 0, () => cliffHead(b, 1));
+  part(16, 1, 0, () => cliffHead(b, -1));
+}
+
+/** The vault's profile drawn along y from -half to half, its faces' colors by turns */
+function cliffProfile(
+  b: LowPolyBuilder,
+  profile: readonly [number, number][],
+  half: number,
+  colors: readonly string[]
+) {
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [x0, z0] = profile[i];
+    const [x1, z1] = profile[i + 1];
+    quad(
+      b,
+      [x0, -half, z0],
+      [x1, -half, z1],
+      [x1, half, z1],
+      [x0, half, z0],
+      colors[i % colors.length],
+      false,
+      true
+    );
+  }
+}
+
+/** A segment of the half tunnel's vault (see cliffGalleryParts) */
+function cliffVault(b: LowPolyBuilder) {
+  const { back, half } = CLIFF;
+  cliffProfile(b, CLIFF_INSIDE, half, [CLIFF_CUT, CLIFF_CUT_DARK]);
+  cliffProfile(b, CLIFF_OUTSIDE, half, [
+    CLIFF_ROCK,
+    CLIFF_ROCK_LIGHT,
+    CLIFF_ROCK_DARK,
+  ]);
+  // (the gutter at the back wall's foot, a damp band along it)
+  b.box([back + 1.3, 0, 0], 2.6, half * 2, 0.5, 0, CLIFF_ROCK_DARK);
+  b.box([back + 0.05, 0, 5.5], 0.1, half * 2, 0.8, 0, CLIFF_ROCK_DARK);
+  // (the rough rock on top)
+  b.blob([-6, -3, 38.5], 8, 3.5, CLIFF_ROCK, 0.3);
+  b.blob([-30, 4, 40], 8, 5, CLIFF_ROCK_DARK, 0.3);
+}
+
+/** A lantern on the back wall, at y, its glass glowing (brighter at night) */
+function cliffLantern(b: LowPolyBuilder, y: number) {
+  const x = CLIFF.back + 2.3;
+  b.box([CLIFF.back + 1, y, 13.4], 2.4, 0.6, 0.6, 0, CLIFF_IRON);
+  b.box([x, y, 10.1], 2, 2, 0.5, 0, CLIFF_IRON);
+  b.box([x, y, 12.6], 2, 2, 0.8, 0, CLIFF_IRON);
+  glowBox(b, [x, y, 10.6], 1.5, 1.5, 2, CLIFF_GLASS);
+}
+
+/** A pillar of the arcade and its two half arches (see cliffGalleryParts) */
+function cliffPillar(b: LowPolyBuilder) {
+  const { front, lip, half } = CLIFF;
+  const [inner, outer] = [front - 1.6, front + 1.6];
+  // (the low wall along the bay, its coping)
+  b.box([front, 0, -14], 2.4, half * 2, 18.6, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 4.6], 3, half * 2, 0.8, 0, BRIDGE_STONE_LIGHT);
+  // (the pillar on its plinth, its capital)
+  b.box([front, 0, -30], 4.8, 4.8, 31, 0, BRIDGE_STONE_DARK);
+  b.box([front, 0, 1], 3.6, 3.6, 15.4, 0, BRIDGE_STONE);
+  b.box([front, 0, 16.4], 4.6, 4.6, 1.4, 0, BRIDGE_STONE_LIGHT);
+  // (the half arches, from the capital up to the middle of the bay under the lip)
+  const steps = 4;
+  for (const side of [-1, 1]) {
+    const point = (k: number): [number, number] => {
+      const t = k / steps;
+      return [
+        side * (2.3 + (half - 2.3) * t),
+        17.8 + 4 * Math.sin((t * Math.PI) / 2),
+      ];
+    };
+    for (let k = 0; k < steps; k++) {
+      const [y0, z0] = point(k);
+      const [y1, z1] = point(k + 1);
+      const color = k % 2 ? BRIDGE_STONE : BRIDGE_STONE_LIGHT;
+      quad(
+        b,
+        [inner, y0, z0],
+        [outer, y0, z0],
+        [outer, y1, z1],
+        [inner, y1, z1],
+        color,
+        false,
+        true
+      );
+      for (const x of [inner, outer]) {
+        quad(
+          b,
+          [x, y0, z0],
+          [x, y1, z1],
+          [x, y1, lip],
+          [x, y0, lip],
+          BRIDGE_STONE,
+          false,
+          true
+        );
+      }
+    }
+  }
+}
+
+/**
+ * A head of the half tunnel, its opening toward `dir` × y (the vault on the other
+ * side): the rock's face round the opening, a masonry arch ring along its cut, a big
+ * pier at the arcade's end, a glowing lantern (see cliffGalleryParts)
+ */
+function cliffHead(b: LowPolyBuilder, dir: number) {
+  const { front, lip } = CLIFF;
+  // (the rock's face: the profile's outline filled from a point inside the rock)
+  const outline = [...CLIFF_INSIDE, ...CLIFF_OUTSIDE.slice(1)];
+  const y = 0.4 * dir;
+  for (let i = 0; i < outline.length; i++) {
+    const [x0, z0] = outline[i];
+    const [x1, z1] = outline[(i + 1) % outline.length];
+    b.tri([-30, y, 28], [x0, y, z0], [x1, y, z1], CLIFF_ROCK_DARK, true);
+  }
+  // (the arch ring along the cut, its stones by turns)
+  for (let i = 1; i + 1 < CLIFF_INSIDE.length; i++) {
+    const [x0, z0] = CLIFF_INSIDE[i];
+    const [x1, z1] = CLIFF_INSIDE[i + 1];
+    b.prism(
+      [x0, 1 * dir, z0],
+      [x1, 1 * dir, z1],
+      1.7,
+      1.7,
+      4,
+      i % 2 ? BRIDGE_STONE_LIGHT : BRIDGE_STONE
+    );
+  }
+  // (the pier at the arcade's end, its cap under the lip; a stone over the opening)
+  b.box([front, -1.5 * dir, -30], 6, 6, 31, 0, BRIDGE_STONE_DARK);
+  b.box([front, -1.5 * dir, 1], 5, 5, lip - 1, 0, BRIDGE_STONE);
+  b.box([front, -1.5 * dir, lip - 1.8], 6, 6, 1.8, 0, BRIDGE_STONE_LIGHT);
+  b.box([6, 1.2 * dir, lip + 1.5], 7, 1.2, 4, 0, BRIDGE_STONE_LIGHT);
+  // (the rough rock round its top)
+  b.blob([-14, 2 * dir, 42], 10, 5, CLIFF_ROCK, 0.3);
+  b.blob([-38, 0, 30], 8, 9, CLIFF_ROCK_DARK, 0.3);
+  cliffLantern(b, -5 * dir);
 }
