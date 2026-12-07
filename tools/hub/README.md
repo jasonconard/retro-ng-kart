@@ -118,6 +118,13 @@ before the plants, flowers and small things are placed: none in the fields. Type
 haystack, livestock (solid), croprow (`hub-props.ts`, tinted per instance like the
 small things; solids in `island.ts`).
 
+The fields', the paths' and the streets' decals are also marked `soft` (flat paint):
+under them the ground's shader bends each facet's normal up (`hubSoft`, the decal's
+coverage, × SOFT_UP 0.8 in `hub-light.ts`), so the facets' checkerboard of light no
+longer drowns the crops' thin rows; the slope's light is kept a little. No texture
+read more (the decal is already read), a mix per fragment; the circuits' grounds and
+the rest of the island keep their facets.
+
 ## The village's gardens and footpaths (`gardens.py`)
 
 Once the farms are placed, `place_buildings` calls `place_gardens` (its own random

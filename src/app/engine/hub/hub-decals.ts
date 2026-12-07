@@ -20,7 +20,11 @@ import { IslandDecal } from "./island";
  * streets, sidewalks and zebra crossings (tools/hub/city_streets.py). The hub's light,
  * weather (wet, snow, sand) and grass go on top, but no wild grass grows on a `bare`
  * decal (the fields, the paths: hubDecalBare reads its alpha, kept on the CPU at
- * MASK_PX map px a texel, MASK_TEXELS a side at most, for hub-grass.ts).
+ * MASK_PX map px a texel, MASK_TEXELS a side at most, for hub-grass.ts). Under a
+ * `soft` decal (the fields, the paths, the streets: flat paint) the facets' light is
+ * softened (hubSoft, hub-light.ts: their normal bent up, as much as the decal covers),
+ * so the facets' checkerboard does not drown the crops' rows; the circuits' grounds
+ * and the rest of the island keep their facets.
  */
 
 /**
@@ -48,6 +52,8 @@ export const HUB_DECALS = {
 };
 
 let count = 0;
+/** The `soft` decals (by index: compiled in) */
+let soft: boolean[] = [];
 
 /**
  * A bare decal's alpha on the CPU: a texel every MASK_PX map px (the paths are ~13 px
@@ -133,6 +139,7 @@ export function hubDecalsVersion(): number {
  */
 export function setHubDecals(base: string, decals: IslandDecal[] = []) {
   count = Math.min(MAX_DECALS, decals.length);
+  soft = decals.slice(0, MAX_DECALS).map((decal) => !!decal.soft);
   const loader = new TextureLoader();
   decals.slice(0, MAX_DECALS).forEach((decal, k) => {
     HUB_DECALS.uDecalRects.value[k].set(
@@ -168,13 +175,16 @@ export function disposeHubDecals() {
     }
   });
   count = 0;
+  soft = [];
   masks.length = 0;
   masksVersion++;
 }
 
 /** The decals' cache key part (their count is compiled in) */
 export function hubDecalsKey(): string {
-  return count ? `-decals${count}` : "";
+  return count
+    ? `-decals${count}-${soft.map((s) => (s ? 1 : 0)).join("")}`
+    : "";
 }
 
 /**
@@ -190,7 +200,9 @@ function decalBlock(k: number): string {
       // (not on the glowing lava: the island draws it)
       float dK2 = smoothstep(0.0, dR.w, min(dEdge.x, dEdge.y)) * dC.a * (1.0 - hubGlow);
       diffuseColor.rgb = mix(diffuseColor.rgb, dC.rgb, dK2);
-      hubDetail = mix(hubDetail, 1.0, dK2);
+      hubDetail = mix(hubDetail, 1.0, dK2);${
+        soft[k] ? "\n      hubSoft = max(hubSoft, dK2);" : ""
+      }
     }
   }`;
 }

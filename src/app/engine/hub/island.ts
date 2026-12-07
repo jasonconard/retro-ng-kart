@@ -42,6 +42,8 @@ export interface IslandDecal {
   fade: number;
   /** No wild grass under it (the farms' fields: hub-grass.ts reads its alpha) */
   bare?: boolean;
+  /** Flat paint (the fields, the paths, the streets): the facets' light softened under it */
+  soft?: boolean;
 }
 
 export interface IslandInfo {
