@@ -1,8 +1,9 @@
 import { Camera, Color, Object3D, Texture, Vector3 } from "three";
-import { AntiGravity, AntiGravityZone } from "../world/antigravity";
+import { AntiGravity, AntiGravitySection } from "../world/antigravity";
 import { AntiGravityRig } from "../world/antigravity-rig";
 import { AntiGravityView, SurfaceUv } from "../world/antigravity-view";
 import { Racer } from "../models/racer";
+import { ClimbJump, HubClimbs } from "./hub-climb";
 import { IslandDecal, IslandDecalPage } from "./island";
 
 /**
@@ -81,18 +82,21 @@ export function decalSurface(
 export class HubAntiGravity {
   readonly rig: AntiGravityRig;
   readonly view: AntiGravityView;
+  /** The climbing lanes among the sections (Toit Néon's tower's façade) */
+  readonly climbs: HubClimbs;
   /** On a section now (its bank past ON_FROM) */
   private on = false;
   private readonly probe = AntiGravity.blank();
 
   constructor(
     parent: Object3D,
-    zones: AntiGravityZone[],
+    zones: AntiGravitySection[],
     /** The island's ground height (world units) under a map point */
     heightAt: (x: number, y: number) => number,
     private readonly surface: HubSurface | null
   ) {
     const track = new AntiGravity(zones);
+    this.climbs = new HubClimbs(zones);
     this.rig = new AntiGravityRig(track);
     this.view = new AntiGravityView(
       parent,
@@ -152,7 +156,31 @@ export class HubAntiGravity {
    * drives away)
    */
   blocks(racer: Racer, x: number, y: number): boolean {
-    return this.overTop(x, y) && !this.overTop(racer.x, racer.y);
+    return (
+      (this.overTop(x, y) && !this.overTop(racer.x, racer.y)) ||
+      this.climbs.blocks(racer.x, racer.y, x, y)
+    );
+  }
+
+  /**
+   * The ground's height in a climbing lane's corridor, NaN elsewhere (null without
+   * lanes: the island's ground everywhere)
+   */
+  get overlay(): ((x: number, y: number) => number) | null {
+    return this.climbs.any ? this.climbHeight : null;
+  }
+
+  private readonly climbHeight = (x: number, y: number) =>
+    this.climbs.heightAt(x, y);
+
+  /** The kart at (x, y) has just crossed a climbing lane's seam: its move, if so */
+  seam(x: number, y: number): ClimbJump | null {
+    return this.climbs.any ? this.climbs.seam(x, y) : null;
+  }
+
+  /** The kart moved across a seam (map px, its ground's height): the camera kept */
+  rebase(dx: number, dy: number, dz: number) {
+    this.rig.rebase(dx, dy, dz);
   }
 
   private overTop(x: number, y: number): boolean {

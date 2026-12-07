@@ -3,7 +3,7 @@ import { CircuitConveyor } from "../models/circuit";
 import { Racer } from "../models/racer";
 import { CircuitTrap } from "../traps/trap";
 import { TrapHost, Traps } from "../traps/traps";
-import { AntiGravityZone } from "../world/antigravity";
+import { AntiGravitySection } from "../world/antigravity";
 import { beltPush, Belts } from "../world/belts";
 import { HubAntiGravity, HubSurface } from "./hub-antigravity";
 
@@ -95,8 +95,11 @@ export interface HubCircuitFeatures {
   box: [number, number, number, number];
   traps: CircuitTrap[];
   conveyors: CircuitConveyor[];
-  /** Its anti-gravity sections (their points the island's), if it has any */
-  antiGravity?: AntiGravityZone[];
+  /**
+   * Its anti-gravity sections (their points the island's; Toit Néon's: its tower's
+   * climbing lanes, folds), if it has any
+   */
+  antiGravity?: AntiGravitySection[];
   /** Its banks too steep to drive (walls as in its race), if it has any */
   walls?: HubWalls;
 }

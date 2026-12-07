@@ -1262,14 +1262,45 @@ Today (base px, props, the export's summary):
     10 636) (`exit`) takes it back down in front of the main door (4 644, 10 415),
     heading out (`out` 72 px). The engine: `hub-doors.ts` (HubDoors: DOOR_REACH 18 px,
     a door taken only when the kart drives onto it, never where it is put), in
-    `hub.service.ts` `tick` after the pads (`teleport`).
-  - « La Façade » (the race's anti-gravity road over the parapet and down the tower's
-    south face, a U-turn on the wall: an `antiGravity` `fold`, engine/world/
-    antigravity.ts) is not laid on the island yet (another task adds anti-gravity to
-    the hub). Its place: the tower's W face (the race's south), either side of the
-    main door: two lanes through the parapet at about (4 716, 10 336) and (4 716, 10 464)
-    going down the face to ~110 px under the deck; the façades' run there kept clear
-    of other props.
+    `hub.service.ts` `tick` after the pads (`teleport`). Its spur road ends `DOOR_GAP`
+    10 px short of the door (island1_map.py: its points past the façades dropped; its
+    ribbon's corners off the tower's sheer foot, whose cell's ground rises up the
+    wall: that was the grey spike in front of the door), and `_door` clears the road
+    bit under the façades (they were 3 props on the road: two sections and the door).
+    `arches.py` skips the "off its road" check for a site with `doors` (its arch on
+    its deck, its road ending at its door).
+  - « La Façade » on the island: two climbing lanes up the W face either side of the
+    door (`climb` in the `roof` spec, `facade_climb.py`, engine/hub/hub-climb.ts),
+    their middles at y 10 336 and 10 464 (`lanes` ±64 px along the face), driven both
+    ways from the ground at the tower's foot (x 4 656..4 712) over the parapet onto
+    the deck (x 4 728..4 768). The race's own fold (down the face and back up) is not
+    laid: it folds the race's void, here the ground in front of the tower. Each lane
+    is an anti-gravity `fold` (angle -90, up) with the island's fields: `rise` (the
+    wall's height: 538 and 537 px; past it the profile bends back flat over the same
+    `radius` 16 and goes on flat), `before` (40 px flat before its edge), `shift` (where
+    it is drawn from its place on the map) and `base` (its flat start's level, 37.1 and
+    37.8 px: the ground there levelled, eased over 32 px). Its unfolded road is a
+    straight corridor of the map (`corridors`, 64 px wide, ~680 px long) in the meadow
+    north of the tower, starts at (4 800, 9 872) and (4 800, 10 000) heading east: no
+    prop there nor in CLIMB_ROOM 40 px past its ends and CLIMB_SIDE 16 px beside it; the
+    engine gives it its own ground (`TunnelTerrain.overlay`: the lane's `base`, road
+    grip, no water), walls its sides and lets no kart in from outside (`blocks`). Its two
+    ends are seams (`HubClimbs.seam`, in `hub.service.ts` `tick` after the height): past
+    one the kart is moved on the map to where it is drawn (onto the ground at the foot,
+    onto the deck), drawn where it was (its height reset; the chase camera's smoothed
+    ground and shift moved back as much: `AntiGravityRig.rebase`); driving onto a lane's
+    flat start at the foot (or its flat end on the deck) moves it into the corridor.
+    The kart and the camera pitch with the wall as in the race. The export (`lay_climbs`,
+    last before `flatten_zones`) levels the flat starts' ground, takes the façades'
+    sections across the lanes out (4 `roofshell`: the parapet's gaps) and removes the
+    props in the corridors and on the lanes' ends; `write_features` adds the folds
+    (`folds`, from the heights; read from the island's files when run alone). The
+    lanes' image: `src/assets/img/maps/rooftop-arena-climb.png` (64 x 640, `python
+    tools/hub/facade_climb.py` writes it: asphalt, chevrons pointing up, neon edges,
+    hazard stripes at the seams). `check_island.py` (through `circuit_features.check`)
+    checks each corridor in the square and dry, the flat starts and the deck under the
+    flat ends at their levels, no prop in their way. Tests: `facade_climb.py --test`,
+    `engine/hub/hub-climb.spec.ts`.
   The map's light is the night's: `rooftop_arena_map.baked_light` paints it again, the
   decal divides it out and draws the albedo at `night` 0.9; `night_light` is the deck's
   glow at night (`night_glow`). Props on the deck: cars `roofprop` 2/4, barriers 8, AC
@@ -1330,7 +1361,9 @@ the export levels the ground under each section's road and wall (`flatten_zones`
 median; Circuit Tina's square is flat at 64 px already, nothing changes) and
 `check_island.py` fails on a section out of its square, in the water, on uneven ground
 (more than `ZONE_FLAT` 1 px) or with a prop on its road or wall (half + curbs + lip +
-4 px from its centreline).
+4 px from its centreline). A race's folds (Toit Néon's « La Façade ») are not placed:
+the island lays Toit Néon's own climbing lanes instead (folds with a `shift`,
+`facade_climb.py`, see Toit Néon above), their own checks (`facade_climb.check`).
 
 In the engine (`hub-features.ts`), the races' code runs them (`Traps`, `Belts`,
 `beltPush`) through the hub's `TrapHost` (the island's heights and walls, `spinKart`

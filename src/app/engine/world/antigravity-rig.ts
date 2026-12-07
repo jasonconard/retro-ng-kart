@@ -88,6 +88,17 @@ export class AntiGravityRig {
     camera.up.copy(this.cameraNormal);
   }
 
+  /**
+   * The kart moved on the map by (dx, dy) and its ground by dz, drawn where it was
+   * (the island's climbing lanes' seams): the camera's smoothed shift moved back as
+   * much, the camera stays where it is
+   */
+  rebase(dx: number, dy: number, dz: number) {
+    this.cameraShift.x -= dx;
+    this.cameraShift.y += dy;
+    this.cameraShift.z -= dz;
+  }
+
   /** The camera's roll now (radians from upright: 0 off the sections) */
   get cameraRoll(): number {
     return Math.acos(Math.min(1, this.cameraNormal.z));

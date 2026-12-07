@@ -17,6 +17,7 @@ import {
 } from "three";
 import {
   AntiGravity,
+  AntiGravityFold,
   AntiGravityZone,
   crossSection,
   CrossPoint,
@@ -396,31 +397,27 @@ export class AntiGravityView {
     mapWidth: number,
     mapHeight: number
   ): { surface: BufferGeometry; back: BufferGeometry; neon: BufferGeometry } {
-    const { fold, ox, oy, ex, ey, length, theta, down } = sample;
+    const { fold, length, theta, down } = sample;
+    const { ex, ey } = sample;
+    // (drawn shifted: the island's climbing lanes)
+    const ox = sample.ox + (fold.shift?.[0] ?? 0);
+    const oy = sample.oy + (fold.shift?.[1] ?? 0);
+    const base = fold.base ?? 0;
+    const before = fold.before ?? 0;
     const nx = -ey;
     const ny = ex;
     const radius = fold.radius;
     const arc = Math.min(radius * theta, fold.depth);
-    // Its rows (px past the edge): dense round the arc, then every FOLD_ROW
-    const rows: number[] = [];
-    for (let k = 0; k <= FOLD_ARC_ROWS; k++) {
-      rows.push((arc * k) / FOLD_ARC_ROWS);
-    }
-    for (let d = arc + FOLD_ROW; d < fold.depth; d += FOLD_ROW) {
-      rows.push(d);
-    }
-    if (rows.at(-1) < fold.depth) {
-      rows.push(fold.depth);
-    }
+    const rows = AntiGravityView.foldRows(fold, arc, theta);
     const columns = Math.max(1, Math.ceil(length / FOLD_COLUMN));
     const p: FoldPoint = { along: 0, z: 0, phi: 0 };
     /** A point of the sheet (world), `lift` off it along its normal */
     const at = (t: number, d: number, lift: number): number[] => {
-      foldSection(d, radius, theta, down, p);
+      foldSection(d, radius, theta, down, p, fold.rise);
       const lean = (down ? 1 : -1) * Math.sin(p.phi);
       const x = ox + ex * t + nx * (p.along + lean * lift);
       const y = oy + ey * t + ny * (p.along + lean * lift);
-      return [x, -y, p.z + Math.cos(p.phi) * lift];
+      return [x, -y, base + p.z + Math.cos(p.phi) * lift];
     };
     const positions: number[] = [];
     const uvs: number[] = [];
@@ -429,7 +426,7 @@ export class AntiGravityView {
         const t = (length * c) / columns;
         positions.push(...at(t, d, LIFT));
         if (fold.texture) {
-          uvs.push(t / length, 1 - d / fold.depth);
+          uvs.push(t / length, 1 - (d + before) / (fold.depth + before));
         } else {
           uvs.push(
             (ox + ex * t + nx * d) / mapWidth,
@@ -441,14 +438,23 @@ export class AntiGravityView {
     const surface = AntiGravityView.grid(positions, rows.length, columns + 1);
     surface.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
 
-    // Its sides and lip: from the sheet back to the edge's plane (the wall's)
+    // Its sides and lip: from the sheet back to the edge's plane (the wall's); a
+    // climbing lane's from the sheet in to the wall behind its straight part (its
+    // pipe's radius further in: the sheet stands out from the tower), where the
+    // sheet is out from it only, no lip (its end flat on the deck)
     const back: number[] = [];
+    const wall = fold.rise === undefined ? 0 : 2 * radius;
     const plane = (point: number[]): number[] => {
       const [x, wy, z] = point;
-      const out = (x - ox) * nx + (-wy - oy) * ny;
+      const out = (x - ox) * nx + (-wy - oy) * ny - wall;
       return [x - nx * out, wy + ny * out, z];
     };
+    const outside = (point: number[]) =>
+      (point[0] - ox) * nx + (-point[1] - oy) * ny < wall;
     const quad = (a: number[], b: number[]) => {
+      if (wall > 0 && (!outside(a) || !outside(b))) {
+        return;
+      }
       back.push(...a, ...b, ...plane(b), ...a, ...plane(b), ...plane(a));
     };
     for (const t of [0, length]) {
@@ -457,7 +463,7 @@ export class AntiGravityView {
       }
     }
     const last = rows.at(-1);
-    for (let c = 0; c < columns; c++) {
+    for (let c = 0; c < columns && fold.rise === undefined; c++) {
       quad(
         at((length * c) / columns, last, 0),
         at((length * (c + 1)) / columns, last, 0)
@@ -488,6 +494,46 @@ export class AntiGravityView {
       rows.length
     );
     return { surface, back: backGeometry, neon: neonGeometry };
+  }
+
+  /**
+   * A fold's rows (px past the edge): its flat start (if any), dense round the arc,
+   * every FOLD_ROW down (or up) the wall; a climbing lane's dense round its top's
+   * bend too, then its flat end
+   */
+  static foldRows(fold: AntiGravityFold, arc: number, theta: number) {
+    const rows: number[] = [];
+    const before = fold.before ?? 0;
+    if (before > 0) {
+      rows.push(-before);
+    }
+    for (let k = 0; k <= FOLD_ARC_ROWS; k++) {
+      rows.push((arc * k) / FOLD_ARC_ROWS);
+    }
+    let end = fold.depth;
+    if (fold.rise !== undefined) {
+      const straight = Math.max(
+        0,
+        (fold.rise - 2 * fold.radius * (1 - Math.cos(theta))) /
+          Math.max(Math.sin(theta), 1e-6)
+      );
+      end = Math.min(fold.depth, arc + straight);
+    }
+    for (let d = arc + FOLD_ROW; d < end; d += FOLD_ROW) {
+      rows.push(d);
+    }
+    if (rows.at(-1) < end) {
+      rows.push(end);
+    }
+    if (end < fold.depth) {
+      for (let k = 1; k <= FOLD_ARC_ROWS; k++) {
+        rows.push(Math.min(fold.depth, end + (arc * k) / FOLD_ARC_ROWS));
+      }
+      if (rows.at(-1) < fold.depth) {
+        rows.push(fold.depth);
+      }
+    }
+    return rows;
   }
 
   /**

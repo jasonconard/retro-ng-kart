@@ -23,6 +23,10 @@ near its square (hub-features.ts).
   quarter turn keeps the driving direction's right on its right);
 - the rest (timings, heights over the floor, colours) as they are.
 
+A race's folds (`kind: "fold"`: Toit Néon's « La Façade » folds its void) are not
+placed; Toit Néon's tower has the island's own climbing lanes instead (facade_climb.py:
+folds with a `shift`, from the island's heights, added by write_features).
+
 An anti-gravity section is drawn by the hub as in the race (its wall a mesh of its own,
 the kart laid on it, the camera rolling): the island's ground under it must be flat at
 the circuit's height (no relief through the wall) and no prop may stand on its road or
@@ -38,6 +42,7 @@ import os
 import sys
 
 from circuits import ASSETS, CIRCUITS, map_size, start_px, to_island
+from facade_climb import check as check_climbs, climbing, folds as climb_folds
 
 FORMAT = 1
 #: Digits kept: map pixels, ways and angles
@@ -113,8 +118,10 @@ def circuit_features(spec):
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
     traps = meta.get("traps") or []
     belts = meta.get("conveyors") or []
-    # (banked sections only: a "fold" over a map edge, Toit Néon's facade, has no
-    # centreline and is not laid on the island yet)
+    # (banked sections only: a race's "fold" over a map edge, « La Façade » down Toit
+    # Néon's tower, folds its void, the island's ground in front of the tower: the
+    # island lays its own instead, its climbing lanes up the tower from the ground,
+    # facade_climb.py, added by write_features from the island's heights)
     zones = [z for z in meta.get("antiGravity") or [] if "points" in z]
     if not traps and not belts and not zones:
         return None
@@ -201,6 +208,29 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
     points, `cell` px apart) and its own roads ([(points px, half px)]), Frost Peak's
     banks too steep to drive (`walls`: its race's walls, frost_run.py run_walls)"""
     groups = features(circuits)
+    levels, level_cell = heights, cell
+    if levels is None and any(climbing(spec) for spec in circuits):
+        # (the island's heights as exported: the climbing lanes' levels, only)
+        try:
+            from check_island import load
+            info, levels, _, _, _ = load(out_dir)
+            level_cell = info["cell"]
+        except (OSError, ValueError, KeyError):
+            levels = None
+    for spec in circuits:
+        lanes = climb_folds(spec, levels, level_cell) if levels is not None else []
+        if not lanes:
+            continue
+        group = next((g for g in groups if g["id"] == spec["id"]), None)
+        if group is None:
+            size = map_size(spec)
+            meta = json.load(open(os.path.join(ASSETS, "json", "maps",
+                                               spec["id"] + ".json")))
+            group = {"id": spec["id"], "name": meta.get("name", spec["id"]),
+                     "box": [spec["x0"], spec["y0"], spec["x0"] + size, spec["y0"] + size],
+                     "traps": [], "conveyors": []}
+            groups.append(group)
+        group["antiGravity"] = group.get("antiGravity", []) + lanes
     if heights is not None:
         from frost_run import encode_walls, run_walls
         for spec in circuits:
@@ -259,10 +289,16 @@ def check(base, water, cell, heights=None, props=None, prop_types=None):
                 j = min(rows - 1, max(0, round(y / cell)))
                 if water[j, i]:
                     problems.append("feature %s: in the water" % where)
-        for zone in group.get("antiGravity", []):
+        zones = [z for z in group.get("antiGravity", []) if "points" in z]
+        lanes = [z for z in group.get("antiGravity", []) if z.get("kind") == "fold"]
+        for zone in zones:
             count += 1
             problems += _check_zone(group, zone, water, cell, heights, props,
                                     prop_types)
+        if lanes:
+            count += len(lanes)
+            problems += check_climbs(group, lanes, water, heights, props, prop_types,
+                                     cell)
         if "walls" in group:
             problems += _check_walls(group, items)
     return "%d (%d circuits)" % (count, len(data.get("circuits", []))), problems

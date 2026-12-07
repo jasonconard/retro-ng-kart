@@ -59,6 +59,18 @@ export interface AntiGravityFold {
   texture?: string;
   /** Its neon lines' color (along the sheet's sides and its lip) */
   neon?: string;
+  /**
+   * The island's climbing lanes (tools/hub/facade_climb.py), unset in the races:
+   * the wall's height, past which it bends back flat over the same radius (onto a
+   * tower's deck) and goes on flat out to `depth`
+   */
+  rise?: number;
+  /** Map px before the edge still on the fold (flat, drawn shifted as the rest) */
+  before?: number;
+  /** The fold drawn this far (map px) from its place on the map */
+  shift?: [number, number];
+  /** The world height its sheet is drawn from (its flat start's: default 0) */
+  base?: number;
 }
 
 /** An anti-gravity section of either kind */
@@ -147,14 +159,17 @@ export interface FoldPoint {
 /**
  * A fold's profile (the map's distance kept along it): flat before the edge, a
  * quarter pipe of `radius` from it up to `theta` (radians), then straight on.
- * `down`: the wall goes down (z < 0), else up.
+ * `down`: the wall goes down (z < 0), else up. `height` (the island's climbing
+ * lanes): the wall's straight part ends where it has risen `height` in all, bending
+ * back flat over the same radius (a tower's parapet onto its deck), flat beyond.
  */
 export function foldSection(
   d: number,
   radius: number,
   theta: number,
   down = true,
-  out: FoldPoint = { along: 0, z: 0, phi: 0 }
+  out: FoldPoint = { along: 0, z: 0, phi: 0 },
+  height?: number
 ): FoldPoint {
   if (d <= 0 || theta < 1e-4) {
     out.along = d;
@@ -166,13 +181,30 @@ export function foldSection(
   const phi = Math.min(d, arc) / radius;
   let along = radius * Math.sin(phi);
   let rise = radius * (1 - Math.cos(phi));
+  out.phi = phi;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  // (the straight part's length: all of it past the arc, or up to the top's bend)
+  const straight =
+    height === undefined
+      ? Infinity
+      : Math.max(0, (height - 2 * radius * (1 - cos)) / Math.max(sin, 1e-6));
   if (d > arc) {
-    along += (d - arc) * Math.cos(theta);
-    rise += (d - arc) * Math.sin(theta);
+    const run = Math.min(d - arc, straight);
+    along += run * cos;
+    rise += run * sin;
+  }
+  if (d > arc + straight) {
+    // (the top's bend back to flat, then flat on)
+    const bend = Math.min(d - arc - straight, arc);
+    const back = theta - bend / radius;
+    along += radius * (sin - Math.sin(back));
+    rise += radius * (Math.cos(back) - cos);
+    along += Math.max(0, d - 2 * arc - straight);
+    out.phi = back;
   }
   out.along = along;
   out.z = down ? -rise : rise;
-  out.phi = phi;
   return out;
 }
 
@@ -418,18 +450,21 @@ export class AntiGravity {
     const ny = ex;
     const t = (x - track.ox) * ex + (y - track.oy) * ey;
     const d = (x - track.ox) * nx + (y - track.oy) * ny;
+    const { fold } = track;
+    const before = fold.before ?? 0;
     if (
-      d <= 0 ||
-      d > track.fold.depth + MARGIN ||
+      (before > 0 ? d < -before : d <= 0) ||
+      d > fold.depth + MARGIN ||
       t < -MARGIN ||
       t > track.length + MARGIN
     ) {
       return false;
     }
-    const p = foldSection(d, track.fold.radius, theta, down, this.profile);
-    out.shiftX = nx * (p.along - d);
-    out.shiftY = ny * (p.along - d);
+    const p = foldSection(d, fold.radius, theta, down, this.profile, fold.rise);
+    out.shiftX = nx * (p.along - d) + (fold.shift?.[0] ?? 0);
+    out.shiftY = ny * (p.along - d) + (fold.shift?.[1] ?? 0);
     out.lift = p.z;
+    out.over = -Infinity;
     out.angle = p.phi;
     // (the normal leans outward down a wall, inward up one; world y is the map's -y)
     const lean = (down ? 1 : -1) * Math.sin(p.phi);

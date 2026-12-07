@@ -939,11 +939,28 @@ export class HubService {
     // (hit by a trap: spinning, no control)
     const actions =
       player.spinUntil > now ? SPIN_ACTIONS : this.controls.getAction();
+    // (Toit Néon's climbing lanes near: their corridors' ground, hub-climb.ts)
+    const walls = this.features?.antiGravity() ?? null;
+    const terrain = this.terrain;
+    terrain.overlay = walls?.overlay ?? null;
     this.applyActions(player, actions);
     // (into a tunnel by a portal, out of it by either)
-    const terrain = this.terrain;
     terrain.follow(player.x, player.y, player.h, player.airborne);
     this.updateHeight(player, now);
+    // Across a climbing lane's seam: moved on the map, drawn where it was
+    const jump = walls?.seam(player.x, player.y);
+    if (walls && jump) {
+      const h = player.h;
+      player.x += jump.dx;
+      player.prevX += jump.dx;
+      player.y += jump.dy;
+      player.prevY += jump.dy;
+      this.racerService.resetHeight(player);
+      const dz = player.h - h;
+      this.cameraGround += dz;
+      walls.rebase(jump.dx, jump.dy, dz);
+      this.doors?.placed(player.x, player.y);
+    }
     this.defineDriverPic(actions, now);
 
     if (!player.airborne && terrain.isWater(player.x, player.y)) {
