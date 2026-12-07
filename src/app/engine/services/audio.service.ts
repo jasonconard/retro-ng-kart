@@ -91,7 +91,7 @@ export class AudioService {
       sound.audioBackup = audioBackup;
       sound.ready = true;
 
-      if (sound.wanted) {
+      if (sound.wanted && !sound.held) {
         this.playSound(soundKey);
       }
     });
@@ -115,6 +115,10 @@ export class AudioService {
 
   playSound(soundKey: SoundKey) {
     const sound: Sound = this.sounds[soundKey];
+    if (sound?.held && sound.loop) {
+      sound.wanted = true;
+      return;
+    }
     if (sound && !sound.ready && sound.loop) {
       sound.wanted = true;
     }
@@ -136,6 +140,7 @@ export class AudioService {
     const sound: Sound = this.sounds[soundKey];
     if (sound) {
       sound.wanted = false;
+      sound.held = false;
     }
     if (sound && sound.ready) {
       sound.started = false;
@@ -143,6 +148,72 @@ export class AudioService {
         sound.audio.stop();
       }
     }
+  }
+
+  /**
+   * Pauses a loop sound (the music, at a game's pause): it stops where it is and
+   * waits for resumeSound (not played meanwhile, even if its file loads)
+   */
+  pauseSound(soundKey: SoundKey) {
+    const sound: Sound = this.sounds[soundKey];
+    if (!sound || sound.held) {
+      return;
+    }
+    sound.held = true;
+    if (sound.ready && sound.audio.isPlaying) {
+      sound.audio.pause();
+    }
+  }
+
+  /** A paused sound played again, from where it was (if it was playing or wanted) */
+  resumeSound(soundKey: SoundKey) {
+    const sound: Sound = this.sounds[soundKey];
+    if (!sound?.held) {
+      return;
+    }
+    sound.held = false;
+    if (!sound.ready) {
+      return;
+    }
+    if (sound.started) {
+      if (!sound.audio.isPlaying) {
+        sound.audio.play();
+      }
+    } else if (sound.wanted) {
+      this.playSound(soundKey);
+    }
+  }
+
+  /** The audio context: suspended or running (null before three made it) */
+  get contextState(): AudioContextState | null {
+    return this.audioListener?.context.state ?? null;
+  }
+
+  /**
+   * Every sound silenced at once (the app hidden): the context suspended, the music,
+   * the engines and the traps' sounds frozen where they are
+   */
+  suspend(): Promise<void> {
+    const ctx = this.audioListener?.context;
+    if (!ctx || ctx.state === "closed") {
+      return Promise.resolve();
+    }
+    return ctx.suspend().catch(() => {});
+  }
+
+  /**
+   * The context running again (the app shown). Resolves to false when the browser
+   * keeps it suspended (iOS, Android: it waits for a touch)
+   */
+  resume(): Promise<boolean> {
+    const ctx = this.audioListener?.context;
+    if (!ctx || ctx.state === "closed") {
+      return Promise.resolve(true);
+    }
+    return ctx
+      .resume()
+      .then(() => ctx.state === "running")
+      .catch(() => false);
   }
 
   updatePitch(soundKey: SoundKey, pitch: number) {

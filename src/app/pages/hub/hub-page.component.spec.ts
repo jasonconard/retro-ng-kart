@@ -44,7 +44,18 @@ const SILENT = {
   playSound: () => undefined,
   stopSound: () => undefined,
   synth: () => undefined,
+  suspend: () => Promise.resolve(),
+  resume: () => Promise.resolve(true),
 };
+
+/** The app sent behind (as a phone or another tab does), or shown again */
+function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, "visibilityState", {
+    value: state,
+    configurable: true,
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
 
 /** The hub without three.js: what the page reads and calls */
 class FakeHub {
@@ -124,6 +135,41 @@ describe("HubPageComponent: the pause menu", () => {
     await fixture.whenStable();
     expect(menu()).toBeNull();
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("opens when the app goes to the background, stays open when back", async () => {
+    setVisibility("hidden");
+    await fixture.whenStable();
+    expect(menu()).not.toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    setVisibility("visible");
+    await fixture.whenStable();
+    expect(menu()).not.toBeNull();
+    expect(fixture.componentInstance.pauseOpen()).toBe(true);
+  });
+
+  it("leaves the notebook open over the pause when hidden", async () => {
+    const page = fixture.componentInstance;
+    page.openPause();
+    page.openCarnet();
+    await fixture.whenStable();
+    hub.setPaused.mockClear();
+    setVisibility("hidden");
+    setVisibility("visible");
+    await fixture.whenStable();
+    expect(page.carnetOpen()).toBe(true);
+    expect(page.pauseOpen()).toBe(true);
+    expect(hub.setPaused).not.toHaveBeenCalled();
+  });
+
+  it("keeps the map open when hidden, the engine silenced", async () => {
+    const page = fixture.componentInstance;
+    page.toggleMap(true);
+    setVisibility("hidden");
+    setVisibility("visible");
+    expect(page.mapOpen()).toBe(true);
+    expect(page.pauseOpen()).toBe(false);
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
   });
 
   it("opens with the Pause button, resumes with Reprendre", async () => {
