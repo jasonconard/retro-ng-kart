@@ -1305,7 +1305,13 @@ The props filling the village (hedges, crop rows, garden props) have a poorer mo
 and variants, same material) drawn beyond FAR_MODEL_FROM (420 px) of the kart on every
 profile: a second mesh per such type (slot `types + type`, `propSlot`), filled by the
 same placing loop. Another type gets one by adding its entry to FAR_MODELS (a model, and
-its parts if it has PARTS).
+its parts if it has PARTS). The woods' and Valhalla's pieces have one too (`woodland`
+936 triangles down to ~150, `nordprop` 1109 to ~200: same bits and colors, diamond
+crowns of 8 triangles, `farGlow` tips still lit at night); on a phone at Valhalla this
+takes the frame from 170k-229k triangles down to 104k-160k. The far landmarks could use
+the same mechanism (`hub-landmarks.ts` would ask `mesh(type, n, true)`): the heaviest are
+`tower2` (75 x 324 triangles), `tinastand` (4 x 6006), `castle` (7 x 2608) and `tower`
+(52 x 195), ~150k in all if every one were in view.
 
 The far landmarks (`hub-landmarks.ts`) are culled one by one each frame (`cull`, the far
 camera's frustum against each landmark's sphere: `landmarkSphere`, its model's radius

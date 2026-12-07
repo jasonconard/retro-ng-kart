@@ -11394,7 +11394,9 @@ export const FAR_MODEL_FROM = 420;
  * The poorer models of the props filling the village and its farms (their own beyond
  * FAR_MODEL_FROM, same size and colors, the leafy bumps and the small pieces left out):
  * the gardens' hedges (100 triangles: 20), their rows of vegetables (110: 20), their
- * swing, bench, clothesline and fruit tree (one shown each, 491 triangles in all: 98).
+ * swing, bench, clothesline and fruit tree (one shown each, 491 triangles in all: 98);
+ * and the woods' and Valhalla's pieces, thick round Valhalla (woodland: 936 triangles
+ * down to ~150, nordprop: 1109 to ~170, every variant in one model as theirs).
  * Same materials as the full models (same variants, colors, lights).
  */
 const FAR_MODELS: Record<
@@ -11446,7 +11448,163 @@ const FAR_MODELS: Record<
       });
     },
   },
+  woodland: { model: () => undefined, parts: farWoodlandParts },
+  nordprop: { model: () => undefined, parts: farNordPropParts },
 };
+
+/**
+ * A crown seen afar: a diamond (two four-sided pyramids, 8 triangles) centred on c,
+ * `r` wide, `h` high, turned by `a`
+ */
+function farCrown(
+  b: LowPolyBuilder,
+  c: Vec,
+  r: number,
+  h: number,
+  color: string,
+  a = 0.4
+) {
+  b.pyramid([c[0], c[1], c[2]], r * 1.6, h, a, color);
+  b.pyramid([c[0], c[1], c[2]], r * 1.6, -h, a, color);
+}
+
+/** A glowing tip seen afar: two crossed triangles (lit at night), `s` big */
+function farGlow(b: LowPolyBuilder, c: Vec, s: number, color: string) {
+  const [x, y, z] = c;
+  b.tri([x - s, y, z - s], [x + s, y, z - s], [x, y, z + s], color, true, true);
+  b.tri([x, y - s, z - s], [x, y + s, z - s], [x, y, z + s], color, true, true);
+}
+
+/**
+ * The woods' pieces seen afar (woodlandParts' poorer model, same bits, sizes and
+ * colors: 936 triangles down to ~150): the birches' three stems and crowns, the
+ * autumn tree's trunk and two crowns, the dead tree's trunk and two limbs, the fallen
+ * log and its root plate, the stump
+ */
+function farWoodlandParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const stems: [number, number, number, number, number][] = [
+      [0, 0, 27, 1.15, 0.6],
+      [2.2, 1.3, 22, 0.9, -0.4],
+      [-1.6, 1.9, 18, 0.8, 0.9],
+    ];
+    for (const [x, y, h, r, lean] of stems) {
+      const tx = x + Math.cos(lean) * 1.6;
+      const ty = y + Math.sin(lean) * 1.6;
+      b.prism([x, y, 0], [tx, ty, h - 4], r, r * 0.6, 3, BIRCH_BARK);
+      farCrown(
+        b,
+        [tx, ty, h - 3],
+        4.2 + h * 0.08,
+        5.6 + h * 0.12,
+        h > 20 ? BIRCH_LEAF : BIRCH_LEAF_DARK
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    b.prism([0, 0, 0], [0, 0, 15], 2.3, 1.5, 4, BARK_DARK);
+    farCrown(b, [0, 0, 22], 11, 7.5, AUTUMN[0]);
+    farCrown(b, [5, 2, 19], 7.5, 5.5, AUTUMN[1], 1.1);
+  });
+  part(4, 1, 0, () => {
+    b.prism([0, 0, 0], [0.6, 0.3, 23.5], 2.4, 0.5, 4, DEAD_GREY);
+    b.prism([0.2, 0.1, 9], [7, 2, 16], 0.9, 0.3, 3, DEAD_GREY);
+    b.prism([0.4, 0.2, 13], [-6, -2.5, 20], 0.8, 0.3, 3, DEAD_GREY_DARK);
+  });
+  part(8, 1, 0, () => {
+    b.prism([-11, 0, 2.6], [13.6, 0.4, 2.2], 2.7, 2.1, 5, BARK, WOOD_CUT);
+    b.prism([-12.4, 0, 3.4], [-11.2, 0, 3.4], 4.6, 4.6, 5, BARK_DARK);
+    b.box([0, 0.2, 4.2], 14, 3, 1, 0, MOSS);
+  });
+  part(16, 1, 0, () => {
+    b.prism([0, 0, -0.8], [0, 0, 3.6], 2.9, 2.5, 5, BARK, STUMP_CUT);
+  });
+}
+
+/**
+ * Valhalla's small pieces seen afar (nordPropParts' poorer model, same bits, sizes and
+ * colors: 1109 triangles down to ~170): the runestone's slab, the brazier's bowl and its
+ * flame (still glowing), the shield rack, the palisade's wall and its points, the gate's
+ * posts, lintel and shield, the spectral tree and its glowing tips
+ */
+function farNordPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    b.box([0, 0, -0.5], 5, 1.8, 11, 0, NORD_STONE);
+    b.pyramid([0, 0, 10.5], 3.6, 1.5, 0, NORD_STONE_DARK);
+  });
+  part(2, 1, 0, () => {
+    b.prism([0, 0, -0.5], [0, 0, 4.8], 1.6, 0.6, 3, NORD_IRON);
+    b.prism([0, 0, 4.8], [0, 0, 6.6], 1, 2.3, 5, NORD_IRON, EMBER);
+    farGlow(b, [0, 0, 8.6], 2, BRAZIER_FLAME);
+  });
+  part(4, 1, 0, () => {
+    for (const x of [-6, 6]) {
+      b.box([x, 0, -1], 0.9, 0.9, 9, 0, NORD_WOOD_DARK);
+    }
+    b.box([0, 0.4, 6.7], 12.8, 0.7, 0.7, 0, NORD_WOOD);
+    for (const [k, x] of [-4, 0, 4].entries()) {
+      b.box(
+        [x, 0.9, 2.4],
+        4.4,
+        0.4,
+        4.4,
+        0,
+        NORD_SHIELDS[(k * 2 + 1) % NORD_SHIELDS.length]
+      );
+    }
+  });
+  part(8, 1, 0, () => {
+    b.box([0, 0, -6], 23.7, 3.2, 16, 0, NORD_WOOD_DARK);
+    // (the stakes' points, one triangle each over the wall)
+    for (let k = 0; k < 7; k++) {
+      const x = -10.3 + k * 3.43;
+      const h = 10 + (k % 3) * 0.9;
+      b.tri(
+        [x - 1.7, 0, h],
+        [x + 1.7, 0, h],
+        [x, 0, h + 2.2],
+        NORD_WOOD_LIGHT,
+        true
+      );
+    }
+  });
+  part(16, 1, 0, () => {
+    for (const s of [-1, 1]) {
+      b.prism([s * 11, 0, -4], [s * 11, 0, 21], 1.8, 1.6, 4, NORD_WOOD_DARK);
+      b.prism(
+        [s * 11, 0, 21],
+        [s * 13.4, 0.6, 24.6],
+        1.2,
+        0.4,
+        3,
+        NORD_WOOD_DARK
+      );
+    }
+    b.box([0, 0, 18], 25, 2.2, 2.6, 0, NORD_WOOD);
+    b.box([0, 1.3, 17], 5.2, 0.4, 4.4, 0, NORD_SHIELDS[0]);
+  });
+  part(32, 1, 0, () => {
+    b.prism([0, 0, -1], [-0.6, 0.8, 22], 1.7, 0.35, 4, GHOST_BARK);
+    const twigs: [Vec, Vec][] = [
+      [
+        [0.2, 0.1, 9],
+        [8.2, -0.5, 20.5],
+      ],
+      [
+        [0.3, 0.2, 12],
+        [-7.6, 0.6, 22.6],
+      ],
+      [
+        [-0.3, 0.5, 17],
+        [3.4, 3.6, 24.5],
+      ],
+    ];
+    for (const [from, to] of twigs) {
+      b.prism(from, to, 0.5, 0.2, 3, GHOST_BARK_DARK);
+      farGlow(b, to, 0.7, GHOST_GLOW);
+    }
+  });
+}
 
 /** The prop types drawn in a poorer model afar (FAR_MODELS) */
 export function hasFarModel(type: string): boolean {
