@@ -1529,10 +1529,21 @@ same placing loop. Another type gets one by adding its entry to FAR_MODELS (a mo
 its parts if it has PARTS). The woods' and Valhalla's pieces have one too (`woodland`
 936 triangles down to ~150, `nordprop` 1109 to ~200: same bits and colors, diamond
 crowns of 8 triangles, `farGlow` tips still lit at night); on a phone at Valhalla this
-takes the frame from 170k-229k triangles down to 104k-160k. The far landmarks could use
-the same mechanism (`hub-landmarks.ts` would ask `mesh(type, n, true)`): the heaviest are
-`tower2` (75 x 324 triangles), `tinastand` (4 x 6006), `castle` (7 x 2608) and `tower`
-(52 x 195), ~150k in all if every one were in view.
+takes the frame from 170k-229k triangles down to 104k-160k.
+
+The heaviest far landmarks use the same mechanism, with a distance of their own: an
+entry's `from` (LANDMARK_FAR_FROM, 1200 px, farther than the small props' 420 so the
+switch of a big building is not seen up close; `farModelFrom(type)`, per type in
+`HubProps`). Within every profile's prop range (1700 px at least), so the landmarks drawn
+beyond it (the props layer's reach, `hub-landmarks.ts` asking `mesh(type, n,
+hasFarModel(type))`) are always in their poorer model. Counted over `landmarks.json`
+(model triangles x instances): `castle` 3242 down to 577 (its watchtowers, variant 8,
+~660 down to ~115: six-faced drums, four merlons, the lit slit and the fire still
+glowing), `tinastand` 6006 to 637 (seats and crowd as one strip per block, coarser
+chequers, the board's rows, floodlights and start lights still lit), `rooftower` 2585 to
+460, `tower2` 324 to 146 (two lamp windows per column, each at its own moment), `tower`
+195 to 119: 163k down to 91k for all the landmarks. Next heaviest without one: `chalet`
+(15 x 545), `portcrane` (6 x 1287), `longhall` (2 x 3817), `impossible` (9 x 719).
 
 The far landmarks (`hub-landmarks.ts`) are culled one by one each frame (`cull`, the far
 camera's frustum against each landmark's sphere: `landmarkSphere`, its model's radius

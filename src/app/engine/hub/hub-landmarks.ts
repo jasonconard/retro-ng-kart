@@ -11,6 +11,7 @@ import {
   PropMaterials,
   PropPlacer,
   PropTints,
+  hasFarModel,
   landmarkGround,
   landmarkLoaded,
   propTints,
@@ -25,7 +26,9 @@ import {
  * near pass: hidden behind the near ground as they should), this one in the far pass
  * (the coarse island's) from the props' range on: in between both, at the same place,
  * the near one drawn over the far one where it is not cut by the near camera. Their
- * own models, their own materials: their lights glow at night as near. Placed again
+ * own materials (their lights glow at night as near), in their poorer models seen
+ * afar for the heaviest (hub-props.ts FAR_MODELS: beyond the props' range, they are
+ * farther than LANDMARK_FAR_FROM), their own models for the others. Placed again
  * with the props (when the kart has moved far enough): one draw per type. Culled one
  * by one (`cull`, each frame): only those in the camera's view drawn, their instances
  * written again only when that changes (a type with none in view not drawn at all).
@@ -114,7 +117,9 @@ export class HubLandmarks {
       counts[landmark.type]++;
     }
     this.meshes = island.info.propTypes.map((type, k) => {
-      const mesh = counts[k] ? this.materials.mesh(type, counts[k]) : null;
+      const mesh = counts[k]
+        ? this.materials.mesh(type, counts[k], hasFarModel(type))
+        : null;
       if (mesh) {
         parent.add(mesh);
       }

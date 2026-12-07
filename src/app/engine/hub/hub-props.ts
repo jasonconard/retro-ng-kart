@@ -11566,12 +11566,24 @@ function tintMaterial(): MeshBasicMaterial {
 export const FAR_MODEL_FROM = 420;
 
 /**
+ * The big buildings standing out as landmarks (hub-landmarks.ts) seen in their poorer
+ * model beyond this distance (px), farther than the small props (FAR_MODEL_FROM): big,
+ * their switch would show nearer. Within every profile's props' range (1700 px at
+ * least): the landmarks drawn beyond it are always in their poorer model.
+ */
+export const LANDMARK_FAR_FROM = 1200;
+
+/**
  * The poorer models of the props filling the village and its farms (their own beyond
  * FAR_MODEL_FROM, same size and colors, the leafy bumps and the small pieces left out):
  * the gardens' hedges (100 triangles: 20), their rows of vegetables (110: 20), their
  * swing, bench, clothesline and fruit tree (one shown each, 491 triangles in all: 98);
  * and the woods' and Valhalla's pieces, thick round Valhalla (woodland: 936 triangles
  * down to ~150, nordprop: 1109 to ~170, every variant in one model as theirs).
+ * The heaviest landmarks too, beyond their own distance (`from`: LANDMARK_FAR_FROM):
+ * the castle and its watchtowers (3242 triangles down to ~580), Circuit Tina's
+ * grandstand, timing tower, pits and gantry (6006 to ~640), Toit Néon's towers (2585
+ * to ~460), the city's skyscrapers (tower: 195 to ~120, tower2: 324 to ~150).
  * Same materials as the full models (same variants, colors, lights).
  */
 const FAR_MODELS: Record<
@@ -11579,8 +11591,27 @@ const FAR_MODELS: Record<
   {
     model: (b: LowPolyBuilder) => void;
     parts?: (b: LowPolyBuilder, part: PropPart) => void;
+    /** Seen so beyond this distance (px; FAR_MODEL_FROM if not given) */
+    from?: number;
   }
 > = {
+  tower: { model: farTower, from: LANDMARK_FAR_FROM },
+  tower2: { model: farTower2, from: LANDMARK_FAR_FROM },
+  castle: {
+    model: () => undefined,
+    parts: farCastleParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  tinastand: {
+    model: () => undefined,
+    parts: farTinaStandParts,
+    from: LANDMARK_FAR_FROM,
+  },
+  rooftower: {
+    model: () => undefined,
+    parts: farRoofTowerParts,
+    from: LANDMARK_FAR_FROM,
+  },
   hedge: {
     model: (b) => {
       b.box([0, 0, -0.5], 16.4, 3.6, 6.5, 0, HEDGE);
@@ -11781,9 +11812,865 @@ function farNordPropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+/**
+ * The glass skyscraper seen afar (tower's poorer model: 195 triangles down to ~120):
+ * its lobby, its shaft and fewer, wider dark bands, its lit windows, its crown and
+ * setback, its antenna and red light
+ */
+function farTower(b: LowPolyBuilder) {
+  const h = 21;
+  b.box([0, 0, -3], 44, 44, 11, 0, "#34414c");
+  panel(b, 22, 22, "front", 0, 10, 0, 7, LIT_WARM, true);
+  panel(b, 22, 22, "front", 0, 14, 7, 8.5, "#d9dee2");
+  b.box([0, 0, 8], h * 2, h * 2, 84, 0, GLASS);
+  for (let z = 15; z < 92; z += 14) {
+    band(b, h, h, z, z + 4, GLASS_DARK);
+  }
+  for (const [side, u, z] of [
+    ["front", -12, 15],
+    ["front", 6, 36],
+    ["front", -4, 64],
+    ["right", 9, 22],
+    ["right", -13, 50],
+    ["back", 2, 29],
+    ["back", -10, 71],
+    ["left", 12, 43],
+    ["left", -6, 78],
+  ] as [Side, number, number][]) {
+    panel(b, h, h, side, u, 6, z, z + 4.5, LIT_WARM, true, 0.35);
+  }
+  b.box([0, 0, 92], 44, 44, 2, 0, "#c9d3da");
+  b.box([0, 0, 94], 26, 26, 6, 0, "#5d7686");
+  b.prism([4, -4, 100], [4, -4, 116], 0.8, 0.3, 3, "#d8dde2");
+  farGlow(b, [4, -4, 116], 0.9, LAMP_RED);
+}
+
+/**
+ * The sandstone office tower seen afar (tower2's poorer model: 324 triangles down to
+ * ~150): its three tiers and cornices, its window columns, two lit at night per column
+ * (each two or three floors of the near one, at their own moments), its lit windows,
+ * its entrance and its flag
+ */
+function farTower2(b: LowPolyBuilder) {
+  const tiers: [number, number, number][] = [
+    [20, -3, 55],
+    [15, 55, 68],
+    [10, 68, 78],
+  ];
+  for (const [half, z0, z1] of tiers) {
+    b.box([0, 0, z0], half * 2, half * 2, z1 - z0, 0, SANDSTONE);
+    b.box([0, 0, z1], half * 2 + 1.6, half * 2 + 1.6, 1.5, 0, SANDSTONE_LIGHT);
+  }
+  SIDES.forEach((side, s) => {
+    [-11, 0, 11].forEach((u, k) => {
+      for (const [f, z0, z1] of [
+        [1, 4, 27.5],
+        [4, 29.5, 53],
+      ]) {
+        lampPanel(
+          b,
+          s * 5 + k * 3 + f,
+          20,
+          20,
+          side,
+          u,
+          5,
+          z0,
+          z1,
+          WINDOW_DARK
+        );
+      }
+    });
+    for (const u of [-6, 6]) {
+      panel(b, 15, 15, side, u, 5, 58, 66, WINDOW_DARK);
+    }
+  });
+  for (const [side, u, z] of [
+    ["front", -11, 13],
+    ["front", 11, 37],
+    ["right", 0, 21],
+    ["back", -11, 45],
+    ["left", 11, 29],
+    ["left", -6, 59],
+  ] as [Side, number, number][]) {
+    panel(
+      b,
+      z > 55 ? 15 : 20,
+      z > 55 ? 15 : 20,
+      side,
+      u,
+      5,
+      z,
+      z + 5,
+      LIT_WARM,
+      true,
+      0.4
+    );
+  }
+  panel(b, 20, 20, "front", 0, 6, -1, 8, "#3a4650", false, 0.4);
+  b.prism([0, 0, 79.5], [0, 0, 90], 0.4, 0.3, 3, "#d8dde2");
+  b.tri([0, 0, 89.8], [0, 0, 86.3], [0, 5, 88], "#d8342f", true);
+}
+
+/**
+ * A stretch of the ruined curtain wall seen afar (ruinedWall's poorer model): its
+ * sections two by two, each pair one box of their mean height (a little more where
+ * merlons stood on them)
+ */
+function farRuinedWall(
+  b: LowPolyBuilder,
+  from: [number, number],
+  to: [number, number],
+  heights: number[]
+) {
+  const [x0, y0] = from;
+  const [x1, y1] = to;
+  const n = Math.ceil(heights.length / 2);
+  const alongX = y0 === y1;
+  const length = Math.hypot(x1 - x0, y1 - y0) / n;
+  const thick = CASTLE.wall * 2;
+  for (let k = 0; k < n; k++) {
+    const pair = heights.slice(k * 2, k * 2 + 2);
+    const h =
+      pair.reduce((sum, value) => sum + value, 0) / pair.length +
+      (pair.some((value) => value >= 14) ? 1 : 0);
+    const t = (k + 0.5) / n;
+    const [cx, cy] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
+    const [sx, sy] = alongX ? [length + 0.1, thick] : [thick, length + 0.1];
+    b.box(
+      [cx, cy, -1],
+      sx,
+      sy,
+      h + 1,
+      0,
+      k % 2 ? CASTLE_STONE_LIGHT : CASTLE_STONE
+    );
+  }
+}
+
+/**
+ * A chipped round tower seen afar (ruinedTower's poorer model): its shaft in six
+ * faces (as wide), two stubs of its rim
+ */
+function farRuinedTower(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  h: number,
+  rim: number[]
+) {
+  const r = CASTLE.tower * 1.06;
+  drum(b, x, y, -1, h, r, r - 0.6, 6, CASTLE_STONE, CASTLE_STONE_DARK);
+  for (const k of [0, Math.floor(rim.length / 2)]) {
+    const a = (k / rim.length) * Math.PI * 2 + 0.4;
+    b.box(
+      [x + Math.cos(a) * (r - 2), y + Math.sin(a) * (r - 2), h - 0.2],
+      2.8,
+      2.8,
+      rim[k],
+      a,
+      k % 2 ? CASTLE_STONE_LIGHT : CASTLE_STONE
+    );
+  }
+}
+
+/**
+ * Ivy over a wall seen afar (ivy()'s poorer model): one flat patch `up` high on the
+ * wall's face through (x, y) (along x, or y), a little out of it toward `out` (±1)
+ */
+function farIvy(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  up: number,
+  alongY: boolean,
+  out: number
+) {
+  const at = (u: number, z: number): Vec =>
+    alongY ? [x + out * 0.6, y + u, z] : [x + u, y + out * 0.6, z];
+  quad(
+    b,
+    at(-2, 0),
+    at(2, 0),
+    at(1.4, up + 1.5),
+    at(-1.6, up + 2),
+    IVY,
+    false,
+    true
+  );
+}
+
+/**
+ * The ruined castle seen afar (castleParts' poorer model, same bits, sizes and colors:
+ * 3242 triangles down to ~580): its curtain wall in boxes two sections each, its four
+ * towers in six faces, its courtyard in four big slabs, the breach's rubble in one
+ * heap, the ivy in flat patches; its keep, its buttresses and broken top, its slits
+ * and door; the fallen blocks; the stone watchtower (see farStoneLookout)
+ */
+function farCastleParts(b: LowPolyBuilder, part: PropPart) {
+  const { half, tower, breach, wall } = CASTLE;
+  part(1, 1, 0, () => {
+    const c = half - tower + 1;
+    farRuinedWall(b, [-c, -half], [c, -half], [15, 17, 12, 16, 10, 14, 17, 13]);
+    farRuinedWall(b, [-half, -c], [-half, c], [14, 16, 11, 7, 12, 16, 15, 13]);
+    farRuinedWall(b, [half, -c], [half, c], [16, 13, 15, 17, 11, 9, 14, 12]);
+    farRuinedWall(b, [-c, half], [-breach, half], [15, 12, 9, 5]);
+    farRuinedWall(b, [c, half], [breach, half], [16, 13, 8, 4]);
+    farRuinedTower(b, -half, -half, 26, [3, 1.5, 4, 2.5, 1]);
+    farRuinedTower(b, half, -half, 21, [2, 3.5, 1, 2.5]);
+    farRuinedTower(b, -half, half, 23, [4, 2, 1, 3]);
+    farRuinedTower(b, half, half, 12, [1.5, 3, 0.8]);
+    // (the courtyard: its worn ground, its flagstones as four slabs)
+    const r = half - wall;
+    quad(
+      b,
+      [-r, -r, 0.6],
+      [r, -r, 0.6],
+      [r, r, 0.6],
+      [-r, r, 0.6],
+      CASTLE_GROUND
+    );
+    const shades = [
+      CASTLE_STONE,
+      CASTLE_STONE_LIGHT,
+      CASTLE_STONE_DARK,
+      CASTLE_STONE,
+    ];
+    for (const [k, [sx, sy]] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ].entries()) {
+      const [cx, cy] = [(sx * r) / 2, (sy * r) / 2];
+      const h = r / 2 - 2;
+      quad(
+        b,
+        [cx - h, cy - h, 0.75],
+        [cx + h, cy - h, 0.75],
+        [cx + h, cy + h, 0.75],
+        [cx - h, cy + h, 0.75],
+        shades[k]
+      );
+    }
+    b.box([0, half + 0.5, -0.6], 11, 7, 1.8, 0.15, CASTLE_STONE_DARK);
+    for (const [x, y, up] of [
+      [-22, -half - wall, 12],
+      [10, -half - wall, 14],
+      [-half - wall, 14, 11],
+      [half + wall, -18, 12],
+      [-22, half + wall, 10],
+      [half - wall, 20, 9],
+      [-12, -half + wall, 13],
+    ]) {
+      const alongY = Math.abs(x) === half - wall || Math.abs(x) === half + wall;
+      const face = alongY ? x : y;
+      farIvy(b, x, y, up, alongY, Math.sign(face - Math.sign(face) * half));
+    }
+  });
+  part(2, 1, 0, () => {
+    const k = 11;
+    b.box([0, 0, -1], k * 2, k * 2, 35, 0, CASTLE_STONE);
+    band(b, k, k, -1, 3, CASTLE_STONE_DARK, 0.6);
+    for (const [x, y] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      b.box(
+        [x * (k - 0.6), y * (k - 0.6), -1],
+        3,
+        3,
+        x + y === 0 ? 14 : 20,
+        Math.PI / 4,
+        CASTLE_STONE_DARK
+      );
+    }
+    for (const [x, y, sx, sy, top] of [
+      [-6, -k + 1.2, 10, 2.4, 8],
+      [k - 1.2, -4, 2.4, 14, 6],
+      [-k + 1.2, -2, 2.4, 14, 8],
+    ]) {
+      b.box([x, y, 34], sx, sy, top, 0, CASTLE_STONE_LIGHT);
+    }
+    for (const side of SIDES) {
+      panel(b, k, k, side, 4, 1.2, 24, 29, WINDOW_DARK);
+    }
+    panel(b, k, k, "front", 0, 4.4, -1, 7, WOOD_DARK, false, 0.35);
+    for (const y of [-6, -1, 5]) {
+      farIvy(b, -k - 0.4, y, 20 + y, true, -1);
+    }
+  });
+  part(4, 1, 0, () => {
+    b.box([-1.2, 0.6, -0.5], 5.4, 4.6, 3.2, 0.4, CASTLE_STONE);
+    b.box([2.2, -1.4, -0.5], 3.4, 3, 2.6, -0.3, CASTLE_STONE_LIGHT);
+  });
+  part(8, 1, 0, () => farStoneLookout(b));
+}
+
+/**
+ * The stone watchtower seen afar (stoneLookout's poorer model: ~660 triangles down to
+ * ~115): its footing, shaft and flared parapet in six faces (as wide), four merlons,
+ * its door, its slit lit at night, its signal fire's basket and flames (glowing)
+ */
+function farStoneLookout(b: LowPolyBuilder) {
+  const { foot, top, deck, rim } = LOOKOUT;
+  const wide = 1.06;
+  drum(
+    b,
+    0,
+    0,
+    FOOTING_Z,
+    3,
+    (foot + 1.4) * wide,
+    (foot + 0.6) * wide,
+    6,
+    CASTLE_STONE_DARK
+  );
+  drum(
+    b,
+    0,
+    0,
+    3,
+    deck - 2,
+    foot * wide,
+    top * wide,
+    6,
+    CASTLE_STONE,
+    CASTLE_STONE_DARK
+  );
+  drum(
+    b,
+    0,
+    0,
+    deck - 2,
+    deck,
+    (top + 0.4) * wide,
+    rim * wide,
+    6,
+    CASTLE_STONE_LIGHT
+  );
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + 0.2;
+    b.box(
+      [Math.cos(a) * (rim - 1), Math.sin(a) * (rim - 1), deck - 0.1],
+      3.4,
+      1.8,
+      k % 2 ? 2.6 : 3.2,
+      a + Math.PI / 2,
+      k % 2 ? CASTLE_STONE : CASTLE_STONE_LIGHT
+    );
+  }
+  // (the door, the slit lit above it: on the shaft's front face)
+  const front = (z: number) =>
+    (foot + ((top - foot) * (z - 3)) / (deck - 5)) *
+      wide *
+      Math.cos(Math.PI / 6) +
+    0.3;
+  quad(
+    b,
+    [-1.7, front(0), 0],
+    [1.7, front(0), 0],
+    [1.7, front(6.4), 6.4],
+    [-1.7, front(6.4), 6.4],
+    WOOD_DARK
+  );
+  lamp(b, 0, () =>
+    quad(
+      b,
+      [-0.6, front(15.5), 15.5],
+      [0.6, front(15.5), 15.5],
+      [0.6, front(18.5), 18.5],
+      [-0.6, front(18.5), 18.5],
+      WINDOW_DARK
+    )
+  );
+  drum(b, 0, 0, deck, deck + 4.6, 1.6, 3.2, 5, NORD_IRON, POT_EMBER);
+  flame(b, 0, 0, deck + 4.6, 1.9, 7.5, FLAME);
+  flame(b, 0.6, 0.4, deck + 4.6, 1.5, 5, FLAME);
+  farGlow(b, [0, 0, deck + 6], 2.2, FLAME);
+}
+
+/**
+ * A chequered strip seen afar (chequer()'s poorer model) in the plane y = `y` from
+ * (x0, z0): `cols` × `rows` cells `w` wide, `h` high
+ */
+function farChequer(
+  b: LowPolyBuilder,
+  [x0, y, z0]: Vec,
+  cols: number,
+  rows: number,
+  w: number,
+  h: number
+) {
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      quad(
+        b,
+        [x0 + c * w, y, z0 + r * h],
+        [x0 + (c + 1) * w, y, z0 + r * h],
+        [x0 + (c + 1) * w, y, z0 + (r + 1) * h],
+        [x0 + c * w, y, z0 + (r + 1) * h],
+        (c + r) % 2 ? TINA_WHITE : TINA_BLACK,
+        false,
+        true
+      );
+    }
+  }
+}
+
+/**
+ * Circuit Tina's big pieces seen afar (tinaStandParts' poorer model, same bits, sizes
+ * and colors: 6006 triangles down to ~640): the grandstand's rows, its seats and crowd
+ * as one coloured strip per block, its roof, a coarser chequered fascia and its
+ * floodlights (lit); the timing tower, its board's rows (lit), its chequered
+ * crown, its mast's red light; the pits, their garages (lit), the race control's glass
+ * (lit), the terrace's rail, the team flags; the start gantry, its striped legs, its
+ * start lights (lit) by pairs, its banners coarser
+ */
+function farTinaStandParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    portBox(b, [-38, 38, -13, 13, FOOTING_Z, 1.5], TINA_GREY);
+    portBox(b, [-38, 38, 11.4, 13, 1.5, 4], TINA_WHITE);
+    quad(
+      b,
+      [-38, 13.02, 2.4],
+      [38, 13.02, 2.4],
+      [38, 13.02, 3.4],
+      [-38, 13.02, 3.4],
+      TINA_RED
+    );
+    const rows = 6;
+    for (let r = 0; r < rows; r++) {
+      const y1 = 11.4 - r * 3.4;
+      const z1 = 2.5 + r * 2.2;
+      portBox(b, [-37, 37, y1 - 3.4, y1, 1.5, z1], "#b9bcc4", false, "#d4d6dc");
+      for (let k = 0; k < 6; k++) {
+        const x0 = -36 + k * 12.2;
+        const y = y1 - 2.4;
+        quad(
+          b,
+          [x0, y, z1],
+          [x0 + 11, y, z1],
+          [x0 + 11, y, z1 + 2.4],
+          [x0, y, z1 + 2.4],
+          (k + r) % 2
+            ? TINA_CROWD[(k * 5 + r * 3) % TINA_CROWD.length]
+            : TINA_SEAT[(k + r) % TINA_SEAT.length]
+        );
+      }
+    }
+    const back = 11.4 - rows * 3.4;
+    portBox(b, [-38, 38, -13, back, 1.5, 24], TINA_GREY);
+    const roof = (x: number, y: number): Vec => [x, y, 25.6 - (y + 13) * 0.08];
+    const eave = roof(0, 13)[2];
+    quad(
+      b,
+      roof(-38.5, -13),
+      roof(38.5, -13),
+      roof(38.5, 13),
+      roof(-38.5, 13),
+      TINA_RED,
+      false,
+      true
+    );
+    quad(
+      b,
+      [-38.5, -13, 22],
+      [38.5, -13, 22],
+      roof(38.5, -13),
+      roof(-38.5, -13),
+      TINA_RED_DARK,
+      false,
+      true
+    );
+    farChequer(b, [-38.5, 13.05, eave - 2.2], 11, 2, 7, 1.1);
+    for (let x = -33; x <= 33; x += 11) {
+      quad(
+        b,
+        [x - 1.6, 12.25, eave - 2.9],
+        [x + 1.6, 12.25, eave - 2.9],
+        [x + 1.6, 12.25, eave - 2.3],
+        [x - 1.6, 12.25, eave - 2.3],
+        TINA_LAMP,
+        true
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    portBox(b, [-4.5, 4.5, -4.5, 4.5, FOOTING_Z, 2], TINA_GREY);
+    portBox(b, [-2.6, 2.6, -2.6, 2.6, 2, 46], TINA_WHITE);
+    for (const z of [8, 18, 28]) {
+      band(b, 2.6, 2.6, z, z + 2.4, TINA_RED, 0.1);
+    }
+    portBox(b, [-4.2, 4.2, -4.2, 4.2, 46, 62], TINA_BLACK);
+    // (the board's rows: the positions, the names)
+    for (let f = 0; f < 4; f++) {
+      const [c, s] = [Math.cos((f * Math.PI) / 2), Math.sin((f * Math.PI) / 2)];
+      const at = (u: number, z: number): Vec => [
+        c * 4.23 - s * u,
+        s * 4.23 + c * u,
+        z,
+      ];
+      for (let r = 0; r < 6; r++) {
+        const z = 47.4 + r * 2.3;
+        const width = 2.4 + ((r * 5 + f * 3) % 4) * 0.7;
+        quad(
+          b,
+          at(3.5, z),
+          at(2.3, z),
+          at(2.3, z + 1.3),
+          at(3.5, z + 1.3),
+          TINA_BOARD,
+          true
+        );
+        quad(
+          b,
+          at(1.6, z),
+          at(1.6 - width, z),
+          at(1.6 - width, z + 1.3),
+          at(1.6, z + 1.3),
+          TINA_WHITE,
+          true
+        );
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * Math.PI * 2;
+      const a1 = ((k + 1) / 8) * Math.PI * 2;
+      const r = 4.6;
+      quad(
+        b,
+        [Math.cos(a0) * r, Math.sin(a0) * r, 62],
+        [Math.cos(a1) * r, Math.sin(a1) * r, 62],
+        [Math.cos(a1) * r, Math.sin(a1) * r, 64.8],
+        [Math.cos(a0) * r, Math.sin(a0) * r, 64.8],
+        k % 2 ? TINA_WHITE : TINA_BLACK,
+        false,
+        true
+      );
+    }
+    quad(
+      b,
+      [-4.4, -4.4, 62.2],
+      [4.4, -4.4, 62.2],
+      [4.4, 4.4, 62.2],
+      [-4.4, 4.4, 62.2],
+      TINA_RED
+    );
+    b.prism([0, 0, 62.2], [0, 0, 70], 0.25, 0.12, 3, TINA_STEEL);
+    farGlow(b, [0, 0, 70.3], 0.6, LAMP_RED);
+  });
+  part(4, 1, 0, () => {
+    portBox(b, [-30, 30, -9, 9, FOOTING_Z, 1], TINA_GREY);
+    portBox(b, [-30, 30, -9, 7, 1, 10], TINA_WHITE);
+    for (let k = 0; k < 6; k++) {
+      const x = -25 + k * 10;
+      quad(
+        b,
+        [x - 3.8, 7.02, 1],
+        [x + 3.8, 7.02, 1],
+        [x + 3.8, 7.02, 7],
+        [x - 3.8, 7.02, 7],
+        LIT_WARM,
+        true
+      );
+    }
+    quad(
+      b,
+      [-30, 7.04, 7],
+      [30, 7.04, 7],
+      [30, 7.04, 8.2],
+      [-30, 7.04, 8.2],
+      TINA_STEEL
+    );
+    quad(
+      b,
+      [-30, 7.02, 8.2],
+      [30, 7.02, 8.2],
+      [30, 7.02, 10],
+      [-30, 7.02, 10],
+      TINA_RED
+    );
+    portBox(b, [-18, 18, -8, 2, 10, 11], TINA_STEEL);
+    portBox(b, [-18, 18, -8, 2, 11, 16], TINA_GLASS, true);
+    portBox(b, [-19, 19, -9, 3.4, 16, 17.2], TINA_WHITE, false, TINA_GREY);
+    quad(
+      b,
+      [-29.5, 8.4, 10],
+      [29.5, 8.4, 10],
+      [29.5, 8.4, 11.7],
+      [-29.5, 8.4, 11.7],
+      TINA_STEEL,
+      false,
+      true
+    );
+    for (const [x, color] of [
+      [-14, TINA_SEAT[0]],
+      [-5, TINA_RED],
+      [5, TINA_CROWD[0]],
+      [14, TINA_CROWD[4]],
+    ] as const) {
+      quad(
+        b,
+        [x, -3, 17.2],
+        [x + 0.3, -3, 17.2],
+        [x + 0.3, -3, 24],
+        [x, -3, 24],
+        TINA_STEEL,
+        false,
+        true
+      );
+      quad(
+        b,
+        [x, -3, 21.4],
+        [x + 3.2, -3, 21.6],
+        [x + 3.2, -3, 23.6],
+        [x, -3, 23.8],
+        color,
+        false,
+        true
+      );
+    }
+  });
+  part(8, 1, 0, () => {
+    for (const s of [-1, 1]) {
+      const x = s * 19.5;
+      portBox(b, [x - 1, x + 1, -1, 1, -1, 15.4], TINA_WHITE);
+      for (let k = 0; k < 6; k += 2) {
+        portBox(
+          b,
+          [x - 1.05, x + 1.05, -1.05, 1.05, 1 + k * 2.4, 3.4 + k * 2.4],
+          TINA_RED
+        );
+      }
+    }
+    portBox(b, [-20.5, 20.5, -1.4, 1.4, 15, 18.5], TINA_BLACK, false, TINA_RED);
+    for (const face of [-1, 1]) {
+      const y = face * 1.45;
+      for (let k = 0; k < 5; k++) {
+        const x = -6 + k * 3;
+        quad(
+          b,
+          [x - 0.55, y, 15.35],
+          [x + 0.55, y, 15.35],
+          [x + 0.55, y, 18.15],
+          [x - 0.55, y, 18.15],
+          LAMP_RED,
+          true
+        );
+      }
+      farChequer(b, [-18, y, 12.8], 5, 1, 2.2, 2.2);
+      farChequer(b, [7, y, 12.8], 5, 1, 2.2, 2.2);
+    }
+  });
+}
+
+/**
+ * Toit Néon's big pieces seen afar (roofTowerParts' poorer model, same bits, sizes
+ * and colors: 2585 triangles down to ~460): the arena's tower, its window bands two
+ * floors each and a few lit, its neon corners, its lobby, its fire escape as one
+ * cage, its roof's parapet and neon, the water tower and stairwell, the antenna, the
+ * big sign (its letters as one lit strip); the lower block alike, its HOTEL sign
+ */
+function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    const top = 96;
+    portBox(b, [-20, 20, -20, 20, FOOTING_Z, top], ROOF_CONCRETE);
+    const lit = [LIT_WARM, NEON_PINK, NEON_CYAN, LIT_WARM];
+    for (let f = 0; f < 5; f++) {
+      const z = 12 + f * 16.4;
+      for (let side = 0; side < 4; side++) {
+        const c = Math.cos((side * Math.PI) / 2);
+        const s = Math.sin((side * Math.PI) / 2);
+        const at = (u: number, h: number, out = 20.02): Vec => [
+          c * out - s * u,
+          s * out + c * u,
+          h,
+        ];
+        quad(
+          b,
+          at(-17, z),
+          at(17, z),
+          at(17, z + 11.8),
+          at(-17, z + 11.8),
+          ROOF_GLASS
+        );
+        const u = -15 + ((f * 7 + side * 5) % 6) * 6;
+        const h = z + ((f + side) % 2) * 8.2;
+        quad(
+          b,
+          at(u - 2.4, h + 0.3, 20.05),
+          at(u + 2.4, h + 0.3, 20.05),
+          at(u + 2.4, h + 3.3, 20.05),
+          at(u - 2.4, h + 3.3, 20.05),
+          lit[(f + side) % lit.length],
+          true
+        );
+      }
+    }
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const x = sx * 20.2;
+        const y = sy * 20.2;
+        portBox(
+          b,
+          [x - 0.6, x + 0.6, y - 0.6, y + 0.6, 4, top],
+          sy > 0 ? NEON_PINK : NEON_CYAN,
+          true
+        );
+      }
+    }
+    roofPlate(b, [-8, 8, 0, 7], 20.03, 1, LIT_WARM, true);
+    portBox(b, [-10, 10, 20, 22, 7.4, 8.6], ROOF_METAL_DARK);
+    roofPlate(b, [-10, 10, 7.4, 8.6], 22.02, 1, NEON_PINK, true);
+    portBox(b, [20, 24.5, -12, 12, 11.6, 86.6], ROOF_METAL_DARK);
+    portBox(
+      b,
+      [-21, 21, -21, 21, top, top + 1.2],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_SLAB
+    );
+    const deck = top + 1.2;
+    farRoofParapet(b, 21, 21, deck);
+    drum(b, 12, -11, deck, deck + 7 + 6.4, 4, 4, 6, ROOF_METAL);
+    drum(b, 12, -11, deck + 13.4, deck + 16.6, 4.3, 0.4, 6, ROOF_METAL_DARK);
+    portBox(b, [8, 17, 3, 11, deck, deck + 7], ROOF_CONCRETE, false, ROOF_SLAB);
+    roofPlate(b, [9.5, 12.5, deck, deck + 6.5], 11.02, 1, NEON_GREEN, true);
+    b.prism([-16, -17, deck], [-16, -17, deck + 24], 0.8, 0.2, 3, ROOF_METAL);
+    farGlow(b, [-16, -17, deck + 24.4], 0.8, LAMP_RED);
+    const sz0 = deck + 5;
+    const sz1 = sz0 + 7.5;
+    portBox(b, [-16.5, 16.5, 17, 18.2, deck, sz0], ROOF_METAL_DARK);
+    portBox(b, [-16.5, 16.5, 17, 18.2, sz0, sz1], ROOF_HAZARD_DARK);
+    for (const [y, face] of [
+      [18.22, 1],
+      [16.98, -1],
+    ] as const) {
+      roofPlate(b, [-16.5, 16.5, sz0, sz1], y, face, NEON_PINK, true);
+      roofPlate(
+        b,
+        [-14.5, 14.5, sz0 + 1.6, sz1 - 1.6],
+        y + face * 0.02,
+        face,
+        NEON_CYAN,
+        true
+      );
+    }
+  });
+  part(2, 1, 0, () => {
+    const top = 52;
+    portBox(b, [-20, 20, -16, 16, FOOTING_Z, top], ROOF_BRICK);
+    const lit = [LIT_WARM, NEON_PINK, LIT_WARM, NEON_CYAN];
+    for (let f = 0; f < 5; f++) {
+      const z = 7 + f * 9;
+      band(b, 20, 16, z + 6.2, z + 7, ROOF_BRICK_DARK, 0.1);
+      for (const face of [1, -1]) {
+        roofPlate(b, [-18, 18, z, z + 4.6], face * 16.02, face, ROOF_GLASS);
+        const w = (f * 3 + (face > 0 ? 0 : 1)) % 5;
+        const x = -16 + w * 8;
+        roofPlate(
+          b,
+          [x - 2, x + 2, z, z + 4.6],
+          face * 16.05,
+          face,
+          lit[(f + w) % lit.length],
+          true
+        );
+      }
+    }
+    roofPlate(b, [-14, 4, 0.5, 4.5], 16.03, 1, LIT_WARM, true);
+    roofPlate(b, [-15, 5, 4.8, 5.5], 16.04, 1, NEON_PINK, true);
+    portBox(b, [20, 24.5, -12, 12, 8.6, 45], ROOF_METAL_DARK);
+    portBox(b, [-23.6, -20, 9.4, 10.6, 16, 49], ROOF_HAZARD_DARK);
+    for (const [y, face] of [
+      [10.62, 1],
+      [9.38, -1],
+    ] as const) {
+      roofPlate(b, [-23.6, -23.2, 16, 49], y, face, NEON_CYAN, true);
+      roofPlate(
+        b,
+        [-22.4, -20.8, 19, 47.5],
+        y + face * 0.02,
+        face,
+        NEON_PINK,
+        true
+      );
+    }
+    portBox(
+      b,
+      [-20.4, 20.4, -16, 16, top, top + 1],
+      ROOF_CONCRETE_DARK,
+      false,
+      ROOF_SLAB
+    );
+    const deck = top + 1;
+    farRoofParapet(b, 20.4, 16, deck);
+    drum(b, 9, -5, deck, deck + 7 + 6.7, 4.2, 4.2, 6, ROOF_TANK);
+    drum(b, 9, -5, deck + 13.7, deck + 17, 4.5, 0.4, 6, ROOF_METAL_DARK);
+    portBox(
+      b,
+      [-11.6, -3.4, -10.4, -7.6, deck, deck + 2.6],
+      "#8a8e98",
+      false,
+      "#9ea2ac"
+    );
+    b.prism([-15, 4, deck], [-15, 4, deck + 16], 0.6, 0.15, 3, ROOF_METAL);
+    farGlow(b, [-15, 4, deck + 16.3], 0.6, LAMP_RED);
+  });
+}
+
+/**
+ * A parapet round a roof seen afar (roofParapet's poorer model): its four walls as one
+ * ring of quads outside, its neon (pink along x, cyan along y, lit) along their tops
+ */
+function farRoofParapet(b: LowPolyBuilder, hx: number, hy: number, z: number) {
+  const corners: [number, number][] = [
+    [-hx, -hy],
+    [hx, -hy],
+    [hx, hy],
+    [-hx, hy],
+  ];
+  for (let k = 0; k < 4; k++) {
+    const [x0, y0] = corners[k];
+    const [x1, y1] = corners[(k + 1) % 4];
+    quad(
+      b,
+      [x0, y0, z],
+      [x1, y1, z],
+      [x1, y1, z + 2.2],
+      [x0, y0, z + 2.2],
+      ROOF_CONCRETE,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, y0, z + 2.2],
+      [x1, y1, z + 2.2],
+      [x1, y1, z + 2.6],
+      [x0, y0, z + 2.6],
+      k % 2 ? NEON_CYAN : NEON_PINK,
+      true,
+      true
+    );
+  }
+}
+
 /** The prop types drawn in a poorer model afar (FAR_MODELS) */
 export function hasFarModel(type: string): boolean {
   return !!FAR_MODELS[type];
+}
+
+/**
+ * The distance (px) beyond which a prop type is seen in its poorer model: the big
+ * landmarks' own (LANDMARK_FAR_FROM), FAR_MODEL_FROM for the others; 0 if it has none
+ */
+export function farModelFrom(type: string): number {
+  const poor = FAR_MODELS[type];
+  return poor ? (poor.from ?? FAR_MODEL_FROM) : 0;
 }
 
 /**
@@ -12417,16 +13304,16 @@ export function faunaReach(type: string): number {
 
 /**
  * The mesh slot a prop of `type` is drawn in (HubProps), `d2` its squared distance to
- * the kart: its poorer model's (`types + type`) beyond FAR_MODEL_FROM if it has one
- * (`hasFar`), its own (`type`) otherwise
+ * the kart: its poorer model's (`types + type`) beyond `farFrom` if it has one
+ * (farModelFrom: 0 when it has none), its own (`type`) otherwise
  */
 export function propSlot(
   type: number,
   types: number,
   d2: number,
-  hasFar: boolean
+  farFrom: number
 ): number {
-  return hasFar && d2 > FAR_MODEL_FROM * FAR_MODEL_FROM ? types + type : type;
+  return farFrom > 0 && d2 > farFrom * farFrom ? types + type : type;
 }
 
 /** The wildlife is drawn within this share of the props' range only */
@@ -12754,6 +13641,8 @@ export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
+  /** Per type: the distance its poorer model is drawn beyond (0: none, farModelFrom) */
+  private readonly farFrom: number[];
   /** Per type: its instances' colors (the small things on the ground) */
   private readonly tints: (PropTints | undefined)[];
   /**
@@ -12797,6 +13686,9 @@ export class HubProps {
       const r = propTypeRange(type, range, height, low);
       return r * r;
     });
+    this.farFrom = types.map((type, k) =>
+      this.meshes[types.length + k] ? farModelFrom(type) : 0
+    );
     this.tints = island.info.propTypes.map((type) => propTints(type));
     this.fauna = island.info.propTypes.map(
       (type) => !!FAUNA[type] || type === "tunnelsection"
@@ -12856,12 +13748,7 @@ export class HubProps {
             continue;
           }
           // (afar: in its poorer model, if it has one)
-          const slot = propSlot(
-            prop.type,
-            types,
-            d2,
-            !!this.meshes[types + prop.type]
-          );
+          const slot = propSlot(prop.type, types, d2, this.farFrom[prop.type]);
           const mesh = this.meshes[slot]!;
           const index = counts[slot];
           if (index >= MAX_PER_TYPE) {
@@ -12888,20 +13775,27 @@ export class HubProps {
     // The landmarks beyond the range (or in a region not loaded yet) up to the reach
     const reach2 = this.landmarkReach * this.landmarkReach;
     for (const landmark of this.landmarks) {
-      const mesh = this.meshes[landmark.type];
       const dx = landmark.x - x;
       const dy = landmark.y - y;
       const d2 = dx * dx + dy * dy;
       const loaded = landmarkLoaded(island, landmark);
+      // (afar: in its poorer model, if it has one)
+      const slot = propSlot(
+        landmark.type,
+        types,
+        d2,
+        this.farFrom[landmark.type]
+      );
+      const mesh = this.meshes[slot];
       if (
         !mesh ||
         d2 > reach2 ||
         (loaded && d2 <= this.ranges2[landmark.type]) ||
-        counts[landmark.type] >= MAX_PER_TYPE
+        counts[slot] >= MAX_PER_TYPE
       ) {
         continue;
       }
-      const index = counts[landmark.type]++;
+      const index = counts[slot]++;
       if (index >= mesh.instanceMatrix.count) {
         continue;
       }
