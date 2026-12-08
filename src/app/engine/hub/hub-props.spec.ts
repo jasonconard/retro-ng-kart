@@ -1429,7 +1429,8 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
     // its face at 77.5, its origin 34 px from it)
     expect(cy).toBe(0);
     expect(2 * hy * HUB_PROP_SCALE).toBeCloseTo(32);
-    expect(wall.x).toBeLessThanOrEqual(cx + hx + 0.05);
+    // (its floors' plates on its face, out of it by two skins: hub-props.ts ROOF_SKIN)
+    expect(wall.x).toBeLessThanOrEqual(cx + hx + 0.35);
     expect(wall.y).toBeLessThanOrEqual(hy + 0.05);
     expect(34 + (cx - hx) * HUB_PROP_SCALE).toBeCloseTo(37);
     expect(34 + (cx + hx) * HUB_PROP_SCALE).toBeCloseTo(77.5);
