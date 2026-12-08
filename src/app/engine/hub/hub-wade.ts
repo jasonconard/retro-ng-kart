@@ -1,19 +1,11 @@
-import {
-  CanvasTexture,
-  Mesh,
-  MeshBasicMaterial,
-  NearestFilter,
-  PlaneGeometry,
-  Scene,
-  Vector2,
-} from "three";
+import { MeshBasicMaterial, Scene, Vector2 } from "three";
 import { Splashes } from "../world/splash";
+import { WakeRibbon } from "./hub-wake";
 
 /**
  * Wading through the hub's shallows (island.ts wadeAt), seen: the kart's sprite cut
- * at the waterline (its wheels under a turquoise veil, a line of foam on it), a ring
- * of foam on the water around it (its bow wave and a ripple going out), and a spray
- * thrown up beside it, along with it.
+ * at the waterline (its wheels under a turquoise veil, a line of foam on it), a spray
+ * thrown up beside it, along with it, and a wake behind it (hub-wake.ts).
  */
 
 /**
@@ -104,56 +96,6 @@ export function dryLine(line: WadeLine) {
   line.line.value = NO_LINE;
 }
 
-/** The ring of foam: its size (px across, along), the ripple's period (s) and growth */
-const RING_SIZE: readonly [number, number] = [12, 10];
-const RIPPLE_PERIOD = 0.9;
-const RIPPLE_GROWTH = 0.55;
-/** Over the water (px), its center ahead of the kart (px: under its sprite) */
-const RING_LIFT = 0.12;
-const RING_AHEAD = -1;
-
-/**
- * The foam ring texture (pixel art, the bow at its top): an ellipse of foam, thicker
- * at the front, a light veil inside
- */
-function ringTexture(): CanvasTexture {
-  const w = 40;
-  const h = 34;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    const image = ctx.createImageData(w, h);
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
-        const u = (i + 0.5 - w / 2) / (w / 2);
-        const v = (j + 0.5 - h / 2) / (h / 2);
-        const d = Math.hypot(u, v);
-        // (the front: v < 0, the canvas' top)
-        const thick = 0.1 + 0.12 * Math.max(0, -v);
-        let alpha = 0;
-        if (Math.abs(d - 0.82) < thick) {
-          alpha =
-            (i + j) % 3 === 0 && Math.abs(d - 0.82) > thick * 0.6 ? 0 : 230;
-        } else if (d < 0.7 && (i + j * 2) % 7 === 0) {
-          alpha = 60;
-        }
-        const k = (j * w + i) * 4;
-        image.data[k] = 240;
-        image.data[k + 1] = 250;
-        image.data[k + 2] = 255;
-        image.data[k + 3] = alpha;
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.magFilter = NearestFilter;
-  texture.minFilter = NearestFilter;
-  return texture;
-}
-
 /** The spray: droplets per second at full speed and depth, the entry's splash */
 const SPRAY_RATE = 90;
 const SPLASH_DROPLETS = 34;
@@ -171,25 +113,20 @@ const SPRAY_POOL = 8;
 
 /**
  * What the kart throws up and stirs wading: the spray (the races' splashes, larger,
- * white, carried along), the foam ring and its ripple. `share`: the profile's
- * particles (fewer droplets on a phone).
+ * white, carried along) and the wake behind it. `share`: the profile's particles
+ * (fewer droplets on a phone), `wakePoints` its wake's (fewer on a phone, 0: none).
  */
 export class WadeWake {
   private readonly splashes: Splashes;
-  private readonly ring: Mesh;
-  private readonly ripple: Mesh;
-  private readonly texture: CanvasTexture;
-  private readonly geometry = new PlaneGeometry(1, 1);
+  private readonly wake: WakeRibbon;
   private readonly scale: number;
   /** Droplets owed (fractions carried tick to tick), the side the next leaves by */
   private owed = 0;
   private side = 1;
-  private time = 0;
-  /** 0..1: how much of the ring shows (fading in and out) */
-  private shown = 0;
-  private target = 0;
+  /** 0..1: the wake's strength (the speed and depth at the last tick) */
+  private strength = 0;
 
-  constructor(scene: Scene, share: number) {
+  constructor(scene: Scene, share: number, wakePoints: number) {
     this.scale = 0.5 + 0.5 * Math.min(1, share);
     this.splashes = new Splashes(scene, SPRAY_POOL, {
       color: 0xf4_fb_ff,
@@ -199,25 +136,7 @@ export class WadeWake {
       gravity: 46,
       drag: 1.3,
     });
-    this.texture = ringTexture();
-    const material = () =>
-      new MeshBasicMaterial({
-        map: this.texture,
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -4,
-        fog: false,
-      });
-    this.ring = new Mesh(this.geometry, material());
-    this.ripple = new Mesh(this.geometry, material());
-    for (const mesh of [this.ring, this.ripple]) {
-      mesh.visible = false;
-      mesh.renderOrder = 9;
-      mesh.frustumCulled = false;
-      scene.add(mesh);
-    }
+    this.wake = new WakeRibbon(scene, wakePoints);
   }
 
   /**
@@ -234,9 +153,9 @@ export class WadeWake {
     depth: number,
     entered: boolean
   ) {
-    this.target = depth > 0 ? 1 : 0;
     if (depth === 0) {
       this.owed = 0;
+      this.strength = 0;
       return;
     }
     const fx = Math.sin(angle);
@@ -249,6 +168,9 @@ export class WadeWake {
     const v = speed * TICKS_PER_SECOND;
     const pace = Math.min(1, Math.abs(speed) / FULL_SPEED);
     const deep = Math.min(1, depth);
+    // (the wake: none at rest, full fast and deep)
+    const going = (Math.abs(speed) - SPRAY_SPEED * 0.5) / FULL_SPEED;
+    this.strength = Math.min(1, Math.max(0, going)) * (0.55 + 0.45 * deep);
     if (entered && Math.abs(speed) > SPRAY_SPEED * 0.5) {
       // The plouf: all around, mostly to the sides and ahead, high
       const count = Math.round(
@@ -293,53 +215,16 @@ export class WadeWake {
   }
 
   /**
-   * A frame: the droplets move; the ring under the kart (world position, the water's
-   * z, its heading), as big as it is deep
+   * A frame: the droplets move; the wake laid behind the kart (its world position on
+   * the water's surface z), as strong as it goes fast and deep (none out of the water)
    */
-  update(
-    dt: number,
-    x: number,
-    y: number,
-    z: number,
-    angle: number,
-    depth: number
-  ) {
+  update(dt: number, x: number, y: number, z: number, depth: number) {
     this.splashes.update(dt);
-    this.time += dt;
-    this.shown += (this.target - this.shown) * Math.min(1, dt * 6);
-    const visible = this.shown > 0.02;
-    this.ring.visible = visible;
-    this.ripple.visible = visible;
-    if (!visible) {
-      return;
-    }
-    const fx = Math.sin(angle);
-    const fy = -Math.cos(angle);
-    const size = 0.75 + 0.25 * Math.min(1, depth);
-    const pulse = 1 + 0.06 * Math.sin(this.time * 9);
-    const phase = (this.time / RIPPLE_PERIOD) % 1;
-    for (const [mesh, grow, alpha] of [
-      [this.ring, pulse, 0.75],
-      [this.ripple, 1 + phase * RIPPLE_GROWTH, 0.45 * (1 - phase)],
-    ] as const) {
-      mesh.position.set(
-        x + fx * RING_AHEAD,
-        y + fy * RING_AHEAD,
-        z + RING_LIFT
-      );
-      mesh.rotation.z = Math.PI + angle;
-      mesh.scale.set(RING_SIZE[0] * size * grow, RING_SIZE[1] * size * grow, 1);
-      (mesh.material as MeshBasicMaterial).opacity = alpha * this.shown;
-    }
+    this.wake.update(dt, x, y, z, depth > 0 ? this.strength : 0, depth > 0);
   }
 
   dispose() {
     this.splashes.dispose();
-    for (const mesh of [this.ring, this.ripple]) {
-      mesh.removeFromParent();
-      (mesh.material as MeshBasicMaterial).dispose();
-    }
-    this.geometry.dispose();
-    this.texture.dispose();
+    this.wake.dispose();
   }
 }

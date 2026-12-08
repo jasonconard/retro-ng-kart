@@ -47,6 +47,8 @@ export interface HubProfile {
    * many frames (0: no mirror, its picto shown instead)
    */
   mirrorEvery: number;
+  /** The wake behind the kart in the shallows (hub-wake.ts): its points (0: none) */
+  wakePoints: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -69,6 +71,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 60,
     featureRange: 600,
     mirrorEvery: 3,
+    wakePoints: 24,
   },
   tablet: {
     id: "tablet",
@@ -89,6 +92,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 60,
     featureRange: 750,
     mirrorEvery: 2,
+    wakePoints: 40,
   },
   desktop: {
     id: "desktop",
@@ -109,6 +113,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 0,
     featureRange: 900,
     mirrorEvery: 1,
+    wakePoints: 56,
   },
   ultra: {
     id: "ultra",
@@ -129,6 +134,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 0,
     featureRange: 900,
     mirrorEvery: 1,
+    wakePoints: 64,
   },
 };
 
