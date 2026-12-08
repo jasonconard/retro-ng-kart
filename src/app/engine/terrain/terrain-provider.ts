@@ -13,6 +13,8 @@ export interface TerrainProvider {
   readonly ledges?: boolean;
   /** 0..1 grip of the weather (1: dry) */
   readonly grip?: number;
-  /** 0..1 grip of the ground itself (1: dry; less on ice) */
+  /** 0..1 grip of the ground itself (1: dry; less on ice, in the shallows) */
   gripAt?(x: number, y: number): number;
+  /** In shallow water the kart drives through: its depth share (> 0), else 0 */
+  wadeAt?(x: number, y: number): number;
 }

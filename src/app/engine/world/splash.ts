@@ -11,8 +11,9 @@ const LIFE = 0.7;
 const GRAVITY = 40;
 
 /**
- * Splashes of the karts falling into the water: square droplets (pixel-art points)
- * thrown up and falling back. A few splashes at a time, recycled.
+ * Splashes of the karts falling into the water (and wading through the hub's
+ * shallows: fewer, lower droplets): square droplets (pixel-art points) thrown up and
+ * falling back. A few splashes at a time, recycled.
  */
 export class Splashes {
   private readonly points: Points;
@@ -49,22 +50,31 @@ export class Splashes {
     scene.add(this.points);
   }
 
-  /** A splash at a world position (world x = map x, world y = -map y), on the water z */
-  splash(x: number, y: number, z = 0) {
-    for (let k = 0; k < DROPLETS; k++) {
+  /**
+   * A splash at a world position (world x = map x, world y = -map y), on the water z:
+   * `droplets` of them (a full splash by default), thrown `power` times as high and far
+   */
+  splash(x: number, y: number, z = 0, droplets = DROPLETS, power = 1) {
+    for (let k = 0; k < droplets; k++) {
       const i = this.next;
       this.next = (this.next + 1) % this.capacity;
       const angle = Math.random() * Math.PI * 2;
-      const spread = 3 + Math.random() * 6;
+      const spread = (3 + Math.random() * 6) * power;
       this.positions[i * 3] = x;
       this.positions[i * 3 + 1] = y;
       this.positions[i * 3 + 2] = z + 0.5;
       this.floors[i] = z;
       this.velocities[i * 3] = Math.cos(angle) * spread;
       this.velocities[i * 3 + 1] = Math.sin(angle) * spread;
-      this.velocities[i * 3 + 2] = 10 + Math.random() * 12;
+      this.velocities[i * 3 + 2] = (10 + Math.random() * 12) * power;
       this.ages[i] = 0;
     }
+  }
+
+  dispose() {
+    this.points.removeFromParent();
+    this.points.geometry.dispose();
+    (this.points.material as PointsMaterial).dispose();
   }
 
   update(dt: number) {

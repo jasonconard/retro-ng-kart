@@ -7,6 +7,7 @@ import { DriverStats } from "../models/driverStats";
 import { MoveAction, Racer } from "../models/racer";
 import { Difficulty } from "../models/rules";
 import { speedReading, toKmh } from "../../shared/speedometer/speedometer";
+import { wadeGround } from "./island";
 
 const driver = () =>
   new Driver({
@@ -111,6 +112,21 @@ describe("HubService: the kart's speed follows the cylinder class", () => {
     // In km/h on the speedometer
     expect(toKmh(top["cc100"])).toBe(101);
     expect(toKmh(top["cc200"])).toBe(189);
+  });
+
+  it("is slower in the shallows than on the meadow, the slower the deeper", () => {
+    hub.setDifficulty(Difficulty.cc100);
+    const top = (ground: number) => {
+      const kart = inside.createPlayer(driver(), 0, 0, 0);
+      kart.ground = ground;
+      return throttle(kart, 600);
+    };
+    const meadow = top(0.92);
+    const edge = top(wadeGround(1 / 3));
+    const limit = top(wadeGround(1));
+    expect(edge).toBeLessThan(meadow);
+    expect(limit).toBeLessThan(edge);
+    expect(limit / meadow).toBeGreaterThan(0.4);
   });
 
   it("reads the kart's top speed and class on the speedometer", () => {

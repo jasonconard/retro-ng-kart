@@ -238,6 +238,12 @@ export class TunnelTerrain implements TerrainProvider {
       : this.island.isWater(x, y);
   }
 
+  wadeAt(x: number, y: number): number {
+    return this.within(x, y) || this.overlaid(x, y)
+      ? 0
+      : this.island.wadeAt(x, y);
+  }
+
   heightAt(x: number, y: number): number {
     const over = this.overlay?.(x, y) ?? Number.NaN;
     if (!Number.isNaN(over)) {

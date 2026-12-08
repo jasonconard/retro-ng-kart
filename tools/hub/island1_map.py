@@ -77,6 +77,7 @@ from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from road_surface import even_roads
 from signposts import place_signposts
+from shallows import wade_bits, wade_levels
 from snow_fringe import snow_fringe
 from soft_steps import dressed_site, soften_steps
 from streams import lay_streams
@@ -1172,8 +1173,8 @@ LAVA_COLOR = (255, 104, 28)
 WATER_COLOR = (62, 140, 210)
 ICE_COLOR = (200, 230, 248)
 # The region files' layout (island.json's "format"), (REGION + 1)^2 points each, in rows:
-# Int16 heights (HEIGHT_UNIT), Uint8 flags (the bits below; bits 0..3 free for future
-# flags), Uint8 biome (an index in BIOMES, NO_BIOME: none), Int8 shore. (Format 1, before:
+# Int16 heights (HEIGHT_UNIT), Uint8 flags (the bits below; 1 tunnel, 2 portal
+# (tunnels.py), bits 2..3 the shallows' depth level (shallows.py, 0: deep)), Uint8 biome (an index in BIOMES, NO_BIOME: none), Int8 shore. (Format 1, before:
 # the biome in the flags' low 4 bits, no biome byte: at most 15 biomes.)
 ISLAND_FORMAT = 2
 NO_BIOME = 255
@@ -2643,7 +2644,15 @@ def shore_map(fin):
     outside = ndimage.distance_transform_edt(~water)
     d = np.where(water, inside - 0.5, 0.5 - outside)
     value = np.clip(np.round(128 + SHORE_SCALE * d), 0, 255).astype(np.uint8)
-    return Image.fromarray(value[::SHORE_STRIDE, ::SHORE_STRIDE])
+    red = value[::SHORE_STRIDE, ::SHORE_STRIDE]
+    # (green: the wadeable water, shallows.py; a pixel lit when one of the points it
+    # stands for is: the streams narrower than a pixel kept)
+    wade = fin.get("wade")
+    if wade is None:
+        return Image.fromarray(red)
+    lit = ndimage.maximum_filter((wade > 0).astype(np.uint8) * 255, size=SHORE_STRIDE + 1)
+    green = lit[::SHORE_STRIDE, ::SHORE_STRIDE]
+    return Image.fromarray(np.dstack([red, green, np.zeros_like(red)]), "RGB")
 
 
 def road_town(fin, all_roads):
@@ -3092,6 +3101,15 @@ def export(data, out_dir, holes=()):
     assert len(names) < NO_BIOME and fin["biome"].min() >= 0, "too many biomes"
     biomes = fin["biome"].astype(np.uint8)
     shore = shore_field(fin)
+    # The shallows the kart wades through (shallows.py): their depth levels in the
+    # flags' bits 2..3, the wadeable water in the shore map's green
+    wade = wade_levels(attrs, hq * HEIGHT_UNIT, fin["biome"], names, fin.get("quay"),
+                       A_WATER, A_BRIDGE, A_LAVA)
+    attrs = attrs | wade_bits(wade)
+    fin["wade"] = wade
+    print("shallows: %d wadeable water points (%d %% of the liquid water)" % (
+        int((wade > 0).sum()), round(100 * (wade > 0).sum() / max(1, int(
+            ((attrs & A_WATER) > 0).sum())))))
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
