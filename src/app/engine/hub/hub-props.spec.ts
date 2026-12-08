@@ -13,6 +13,9 @@ import {
   PropPlacer,
   SIGNPOST_KM,
   SIGNPOST_SITE,
+  SPLIT_VARIANTS,
+  variantSlot,
+  variantSlots,
 } from "./hub-props";
 import {
   FLOOR_PROPS,
@@ -2486,7 +2489,36 @@ describe("hub props: the dragon's skeleton", () => {
 
   it("stays light enough to draw on a phone", () => {
     const count = propModel("dragonbone")?.getAttribute("position").count ?? 0;
-    // (~3 600 vertices, all its pieces in each instance: ~22 instances near)
+    // (~3 600 vertices for its eight pieces)
     expect(count).toBeLessThan(5000);
+  });
+
+  it("draws each piece in a mesh of its own, its own vertices only", () => {
+    const all = propModel("dragonbone")?.getAttribute("position").count ?? 0;
+    let sum = 0;
+    for (const bit of Object.values(bits)) {
+      const geometry = propModel("dragonbone", false, bit);
+      const part = geometry?.getAttribute("hubPart");
+      expect(part?.count ?? 0, `${bit}`).toBeGreaterThan(0);
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        expect(part?.getX(i)).toBe(bit);
+      }
+      sum += part?.count ?? 0;
+    }
+    // (together, the whole skeleton's model once: ~3 600 for its 22 pieces, not
+    // 22 × 3 600)
+    expect(sum).toBe(all);
+    expect(SPLIT_VARIANTS["dragonbone"]).toEqual(Object.values(bits));
+  });
+
+  it("puts each piece in its variant's mesh, its slope bits aside", () => {
+    const types = ["tree", "dragonbone", "rock"];
+    const slots = variantSlots(types, 6);
+    const span = SLOPED_PROPS["dragonbone"];
+    const piece = { type: 1, hue: bits.wing + span * 4321 };
+    expect(variantSlot(slots, piece, "dragonbone", 1)).toBe(6 + 6);
+    // (afar, in its poorer model's slot; another type, in its own)
+    expect(variantSlot(slots, piece, "dragonbone", 4)).toBe(4);
+    expect(variantSlot(slots, { type: 0, hue: 2 }, "tree", 0)).toBe(0);
   });
 });

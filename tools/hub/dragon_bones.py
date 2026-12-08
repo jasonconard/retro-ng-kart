@@ -37,16 +37,34 @@ pebbles, boulders, rocks, firs) are taken away: within CLEAR px of the skeleton'
 and in the cage's passage, PASSAGE_END px beyond its ends.
 
 The landmarks (island1_map.py LANDMARK_VARIANTS): the skull, the cage, the spine, the
-pelvis and the wings, seen from afar.
+pelvis and the wings, seen from afar. The engine draws each piece in its variant's own
+mesh (hub-props.ts SPLIT_VARIANTS): each instance runs its own piece's vertices only.
+
+The snow waste round it (snow_waste): the pale rock round the skeleton turned to snow
+(the snow biome: its ground, its weather, the frost on the props) over SNOW_RADIUS px,
+its edge pushed in and out by smooth noises (SNOW_WARP: no round line), broken into
+patches as it thins out into the rock (SNOW_FADE, SNOW_PATCH), the hollows and flats
+keeping more of it; only on the rock and the taiga (SNOWABLE), never on the water, a
+road, a bridge, the lava nor a circuit. On it: the waste's pines snowed under
+(`snowpine`), a few snowed firs and boulders scattered (FIRS, BOULDERS: by position,
+away from the bones, the passage and the roads), and snowdrifts (`frostprop` 1, Frost
+Peak's: the kart drives over them) half burying the tail, the legs' claws, the wings'
+fingers and the ribs' feet outside the cage, all lying with the wind (DRIFT_WIND); none
+in the passage.
 
 Random numbers: `np.random.default_rng(SEED + 2640)` (which side the neck turns to, the
-small turns of the neck, the tail and the wings). island1_map.py's place_props calls
-place_dragon_bones last (after the dinosaur egg): nothing else moved.
+small turns of the neck, the tail and the wings), `SEED + 2645` for the snow (its
+noises, the drifts; the firs and boulders by position, local_random.py).
+island1_map.py's place_props calls place_dragon_bones last (after the dinosaur egg):
+nothing else moved.
 """
 
 import math
 
 import numpy as np
+from scipy import ndimage
+
+from local_random import local_uniform
 
 #: The player's point (map px): the cage's middle
 TARGET = (21441, 4235)
@@ -90,6 +108,38 @@ CLEAR = 44
 PASSAGE_HALF = 80
 PASSAGE_END = 200
 KEEP = {"birds", "butterflies"}
+#: The snow waste: its radius round TARGET (px), its edge moved in and out by smooth
+#: noises ((px at most, features in cells)), the snow full SNOW_FADE[0] px inside the
+#: edge, gone SNOW_FADE[1] px outside it, patches (a finer noise, features in cells,
+#: its weight) breaking it up there; the relief (hollows: the ground under its blur over
+#: HOLLOW_BLUR cells, px for a full share; steep: px of height per cell) and weights
+SNOW_RADIUS = 560
+SNOW_WARP = ((150, 14), (60, 5))
+SNOW_FADE = (-230, 210)
+SNOW_PATCH = ((2, 0.45), (5, 0.55))
+SNOW_PATCH_W = 0.55
+HOLLOW_BLUR, HOLLOW_PX, HOLLOW_W = 5, 14, 0.25
+STEEP_SNOW, STEEP_W = (8, 22), 0.3
+SNOWABLE = ("rock", "taiga")
+#: The firs and boulders on the snow: per million px² (on a GRID px grid, jittered),
+#: within FIRS_REACH px of TARGET; their scales (%); their clearance (px) from a bone,
+#: the passage's axis (beyond its ends too), a road, another prop; no fir steeper
+#: (px per cell)
+GRID = 60
+FIRS, BOULDERS = 26, 16
+FIRS_REACH = 560
+FIR_SCALE, BOULDER_SCALE = (70, 135), (80, 150)
+BONE_KEEP = 70
+PASSAGE_KEEP = 130
+ROAD_KEEP = 3
+PROP_KEEP = 26
+STEEP = 17
+#: The drifts (`frostprop` 1): their scale (%), the wind's direction (degrees on the
+#: map, the drifts' long side along it, a little spread)
+DRIFT = 1
+DRIFT_SCALE = (190, 290)
+DRIFT_WIND = 35
+DRIFT_SPREAD = 14
 
 
 def _ground(h, cell, x, y):
@@ -142,6 +192,8 @@ def dragon_pieces(h, cell, seed):
     at = lambda x, y: _ground(h, cell, x, y)  # noqa: E731
     pieces = []
     bones = []
+    # (the drifts' spots: where they half bury a bone)
+    drifts = []
 
     def along(d, length, x, y):
         """grade along d over `length` px from (x, y), and the end"""
@@ -203,10 +255,12 @@ def dragon_pieces(h, cell, seed):
         put(TAIL, tx, ty, size, (-heading[0], -heading[1]), grade)
         for t in np.linspace(0, 1, 5):
             bones.append((tx + (ex - tx) * t, ty + (ey - ty) * t))
+        drifts.append((tx + (ex - tx) * 0.55, ty + (ey - ty) * 0.55))
         tx, ty, size = ex, ey, size * TAIL_SHRINK
     heading = _turn(heading, -side * 18)
     put(TAIL_TIP, tx, ty, size, (-heading[0], -heading[1]))
     bones.append((tx + heading[0] * 20 * size, ty + heading[1] * 20 * size))
+    drifts.append((tx + heading[0] * 12 * size, ty + heading[1] * 12 * size))
     # The wings: from the cage's shoulders, one spread out and back on the neck's side,
     # the other folded back along the body; the legs lying outward, clawed
     shoulder = (RIBS - 3 - (RIBS - 1) / 2) * RIB_STEP
@@ -223,6 +277,7 @@ def dragon_pieces(h, cell, seed):
         put(WING, x, y, size, d, grade)
         for t in np.linspace(0, 1, 9):
             bones.append((x + d[0] * length * t, y + d[1] * length * t))
+        drifts.append((x + d[0] * length * 0.85, y + d[1] * length * 0.85))
     for s, toward in (((RIBS - 1.5 - (RIBS - 1) / 2) * RIB_STEP, 1),
                       ((0.5 - (RIBS - 1) / 2) * RIB_STEP, -1)):
         for lateral in (1, -1):
@@ -237,8 +292,16 @@ def dragon_pieces(h, cell, seed):
             put(LEG, x, y, 1.0, d, grade)
             for t in np.linspace(0, 1, 5):
                 bones.append((x + d[0] * length * t, y + d[1] * length * t))
+            drifts.append((x + d[0] * length * 0.9, y + d[1] * length * 0.9))
     half = (RIBS - 1) / 2 * RIB_STEP
-    return pieces, bones, ((cx, cy), u, half)
+    # (the ribs' feet outside the cage, every other one, both sides: never in the
+    # passage)
+    for i in range(1, RIBS, 3):
+        x, y, size = cage[i][:3]
+        for lateral in (1, -1):
+            out = (RIB_FOOT * k * size + 18) * lateral
+            drifts.append((x + across[0] * out, y + across[1] * out))
+    return pieces, bones, ((cx, cy), u, half), drifts
 
 
 def _toward(d, t, angle):
@@ -247,9 +310,131 @@ def _toward(d, t, angle):
             d[1] * math.cos(angle) + t[1] * math.sin(angle))
 
 
-def place_dragon_bones(fin, props, prop_types, cell, seed):
-    """The props with the dragon's skeleton added (those in its way taken away)"""
-    pieces, bones, ((cx, cy), u, half) = dragon_pieces(fin["h"], cell, seed)
+def _smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _noise(rng, shape, feature):
+    """A smooth noise in -1..1 over `shape` cells, features of `feature` cells"""
+    g = rng.uniform(-1, 1, (shape[0] // feature + 3, shape[1] // feature + 3))
+    return np.clip(ndimage.zoom(g, feature, order=3)[:shape[0], :shape[1]], -1, 1)
+
+
+def snow_waste(fin, names, cell, rng):
+    """The rock round the skeleton turned to snow (see above): the points snowed (bool,
+    cells, in the window) and the window"""
+    rows, cols = fin["h"].shape
+    cx, cy = TARGET[0] / cell, TARGET[1] / cell
+    m = int((SNOW_RADIUS + max(a for a, _ in SNOW_WARP) + SNOW_FADE[1]) / cell) + 4
+    win = (slice(max(0, int(cy) - m), min(rows, int(cy) + m + 1)),
+           slice(max(0, int(cx) - m), min(cols, int(cx) + m + 1)))
+    biome = fin["biome"][win]
+    shape = biome.shape
+    J, I = np.mgrid[win[0], win[1]]
+    d = np.hypot(I - cx, J - cy) * cell
+    warp = sum(a * _noise(rng, shape, f) for a, f in SNOW_WARP)
+    patches = sum(w * _noise(rng, shape, f) for f, w in SNOW_PATCH)
+    score = 1 - _smoothstep(SNOW_FADE[0], SNOW_FADE[1], d - SNOW_RADIUS + warp)
+    # (the patches where it thins out only: full snow round the skeleton)
+    edge = _smoothstep(SNOW_RADIUS * 0.55, SNOW_RADIUS, d)
+    score += SNOW_PATCH_W * patches * edge
+    h = fin["h"][win]
+    gy, gx = np.gradient(h)
+    slope = np.hypot(gx, gy)
+    hollow = np.clip((ndimage.gaussian_filter(h, HOLLOW_BLUR) - h) / HOLLOW_PX, -1, 1)
+    score += (HOLLOW_W * hollow - STEEP_W * _smoothstep(*STEEP_SNOW, slope)) * edge
+    hard = fin["water"] | fin["sea"] | fin["lava"] | fin["bridge"] | fin["road"]
+    for key in ("circuit", "hole"):
+        if key in fin:
+            hard = hard | fin[key]
+    snowable = np.isin(biome, [names.index(b) for b in SNOWABLE])
+    snow = (score > 0.5) & snowable & ~hard[win]
+    fin["biome"][win] = np.where(snow, names.index("snow"), biome)
+    return snow, win, slope
+
+
+def _dress_snow(fin, props, prop_types, cell, seed, rng, snow, win, slope, bones,
+                passage, drifts):
+    """The props on the snow (see above): the pines snowed under, the firs, boulders
+    and drifts added; the props, the count of pines snowed and of each type added"""
+    (cx, cy), u, half = passage
+    j0, i0 = win[0].start, win[1].start
+
+    def snowed(x, y):
+        j, i = int(round(y / cell)) - j0, int(round(x / cell)) - i0
+        return 0 <= j < snow.shape[0] and 0 <= i < snow.shape[1] and bool(snow[j, i])
+
+    def in_passage(x, y, keep):
+        dx, dy = x - cx, y - cy
+        s = dx * u[0] + dy * u[1]
+        t = -dx * u[1] + dy * u[0]
+        return abs(s) <= half + PASSAGE_END and abs(t) <= keep
+
+    pine, snowpine = prop_types.index("pine"), prop_types.index("snowpine")
+    boulder = prop_types.index("boulder")
+    out, n_snowed = [], 0
+    for p in props:
+        if p[0] == pine and snowed(p[1], p[2]):
+            p = [snowpine, *p[1:]]
+            n_snowed += 1
+        out.append(p)
+    hard = fin["road"] | fin["bridge"] | fin["water"] | fin["lava"]
+    if "circuit" in fin:
+        hard = hard | fin["circuit"]
+    hard = ndimage.binary_dilation(hard, iterations=ROAD_KEEP)
+    near = np.array([p[1:3] for p in out if abs(p[1] - cx) < 900 and abs(p[2] - cy) < 900]
+                    or np.zeros((0, 2)), float)
+    taken = [tuple(q) for q in near]
+
+    def free(x, y, keep):
+        return all(math.hypot(x - q[0], y - q[1]) >= keep for q in taken)
+
+    added = []
+    g0x, g0y = int((cx - FIRS_REACH) // GRID), int((cy - FIRS_REACH) // GRID)
+    g1x, g1y = int((cx + FIRS_REACH) // GRID), int((cy + FIRS_REACH) // GRID)
+    for gy in range(g0y, g1y + 1):
+        for gx in range(g0x, g1x + 1):
+            r = local_uniform(seed, gx, gy, n=5)
+            x = (gx + 0.15 + 0.7 * r[0]) * GRID
+            y = (gy + 0.15 + 0.7 * r[1]) * GRID
+            if math.hypot(x - cx, y - cy) > FIRS_REACH:
+                continue
+            per = GRID * GRID / 1e6
+            if r[2] < FIRS * per:
+                kind, scale = snowpine, FIR_SCALE
+            elif r[2] < (FIRS + BOULDERS) * per:
+                kind, scale = boulder, BOULDER_SCALE
+            else:
+                continue
+            j, i = int(round(y / cell)), int(round(x / cell))
+            if not snowed(x, y) or hard[j, i] or slope[j - j0, i - i0] > STEEP:
+                continue
+            if in_passage(x, y, PASSAGE_KEEP) or \
+                    np.hypot(bones[:, 0] - x, bones[:, 1] - y).min() < BONE_KEEP:
+                continue
+            if not free(x, y, PROP_KEEP):
+                continue
+            taken.append((x, y))
+            added.append([kind, int(round(x)), int(round(y)),
+                          int(scale[0] + (scale[1] - scale[0]) * r[3]), int(r[4] * 360)])
+    frost = prop_types.index("frostprop")
+    for x, y in drifts:
+        if in_passage(x, y, PASSAGE_HALF - 12) or hard[int(round(y / cell)),
+                                                       int(round(x / cell))]:
+            continue
+        rot = int(DRIFT_WIND + rng.uniform(-DRIFT_SPREAD, DRIFT_SPREAD)) % 360
+        added.append([frost, int(round(x)), int(round(y)),
+                      int(rng.uniform(*DRIFT_SCALE)), rot, DRIFT])
+    kinds = [prop_types[a[0]] for a in added]
+    counts = {t: kinds.count(t) for t in ("snowpine", "boulder", "frostprop")}
+    return out + added, n_snowed, counts
+
+
+def place_dragon_bones(fin, names, props, prop_types, cell, seed, snow_seed):
+    """The props with the dragon's skeleton added (those in its way taken away), the
+    snow waste round it (`snow_seed`'s random numbers: see above)"""
+    pieces, bones, ((cx, cy), u, half), drifts = dragon_pieces(fin["h"], cell, seed)
     bones = np.array(bones)
     kind = prop_types.index("dragonbone")
 
@@ -268,4 +453,11 @@ def place_dragon_bones(fin, props, prop_types, cell, seed):
     kept = [p for p in props if id(p) not in gone]
     print("dragon bones: %d pieces round (%d, %d), axis (%.2f, %.2f), %d props taken "
           "away" % (len(pieces), cx, cy, u[0], u[1], len(gone)))
+    rng = np.random.default_rng(snow_seed)
+    snow, win, slope = snow_waste(fin, names, cell, rng)
+    kept, n_snowed, counts = _dress_snow(fin, kept, prop_types, cell, snow_seed, rng, snow, win,
+                                 slope, bones, ((cx, cy), u, half), drifts)
+    print("dragon's snow waste: %d points snowed, %d pines snowed; %d firs, %d boulders, "
+          "%d drifts added" % (int(snow.sum()), n_snowed, counts["snowpine"],
+                               counts["boulder"], counts["frostprop"]))
     return kept + [[kind, x, y, scale, rot, hue] for _, x, y, scale, rot, hue in pieces]

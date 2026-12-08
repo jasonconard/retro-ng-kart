@@ -355,14 +355,14 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: M,
   },
   {
-    // (a player's idea: the skeleton in the pale rock waste, its rib cage a tunnel,
+    // (a player's idea: the skeleton in its little snow waste, its rib cage a tunnel,
     // tools/hub/dragon_bones.py)
     id: "squelette-dragon",
     name: "La cage du dragon",
     region: "montagne",
-    biome: "rock",
+    biome: "snow",
     description:
-      "Perdu dans la caillasse enneigée, le squelette d'un dragon géant. Sa cage thoracique fait un tunnel : passe dessous, il ne mord plus.",
+      "Perdu dans un petit désert de neige, le squelette d'un dragon géant. Sa cage thoracique fait un tunnel : passe dessous, il ne mord plus.",
     points: [p(21_441, 4235)],
     radius: M,
   },
