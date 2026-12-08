@@ -55,6 +55,11 @@ export interface HubProfile {
   mirrorEvery: number;
   /** The wake behind the kart in the shallows (hub-wake.ts): its points (0: none) */
   wakePoints: number;
+  /**
+   * The grass laid down behind the kart (hub-trample.ts): its trail's points (0: none,
+   * the blades only pushed aside around the kart)
+   */
+  tramplePoints: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -80,6 +85,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     featureRange: 600,
     mirrorEvery: 3,
     wakePoints: 24,
+    tramplePoints: 0,
   },
   tablet: {
     id: "tablet",
@@ -103,6 +109,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     featureRange: 750,
     mirrorEvery: 2,
     wakePoints: 40,
+    tramplePoints: 4,
   },
   desktop: {
     id: "desktop",
@@ -126,6 +133,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     featureRange: 900,
     mirrorEvery: 1,
     wakePoints: 56,
+    tramplePoints: 7,
   },
   ultra: {
     id: "ultra",
@@ -149,6 +157,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     featureRange: 900,
     mirrorEvery: 1,
     wakePoints: 64,
+    tramplePoints: 7,
   },
 };
 

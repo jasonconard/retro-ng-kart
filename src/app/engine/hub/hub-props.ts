@@ -38,6 +38,7 @@ import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -113,13 +114,16 @@ export function propTypeRange(
  * much their leaves flutter (world px). The bend grows from the foot (still) to the top
  * (the model's height), the leaves (high vertices) shiver on top of it. Drawn in parts
  * (PARTS): `height` the bend's full height when not the model's (its tallest part's),
- * `still` the variant bits that stay still (their parts never moved).
+ * `still` the variant bits that stay still (their parts never moved). `trample`: the
+ * low plants the kart drives through, laid down along its trail (hub-trample.ts) by this
+ * much at most (world px).
  */
 interface Sway {
   bend: number;
   leaves: number;
   height?: number;
   still?: number;
+  trample?: number;
 }
 
 const SWAY: Record<string, Sway> = {
@@ -132,12 +136,12 @@ const SWAY: Record<string, Sway> = {
   sakura: { bend: 5, leaves: 1.4 },
   deadtree: { bend: 1.5, leaves: 0 },
   bush: { bend: 2.5, leaves: 0.8 },
-  reed: { bend: 6, leaves: 0.6 },
-  grass: { bend: 4, leaves: 0.5 },
-  flowers: { bend: 3, leaves: 0.6 },
-  fern: { bend: 2, leaves: 0.6 },
+  reed: { bend: 6, leaves: 0.6, trample: 4 },
+  grass: { bend: 4, leaves: 0.5, trample: 3.5 },
+  flowers: { bend: 3, leaves: 0.6, trample: 3 },
+  fern: { bend: 2, leaves: 0.6, trample: 3 },
   bamboo: { bend: 6, leaves: 1 },
-  reeds: { bend: 4.5, leaves: 0.5 },
+  reeds: { bend: 4.5, leaves: 0.5, trample: 3.5 },
   // (the swamp's trees: their crowns heavy, their hanging moss shivering)
   swamptree: { bend: 2, leaves: 0.9 },
   // (the woods' variety: its trees sway, its trunks on the ground and stumps barely;
@@ -14936,23 +14940,37 @@ function swayMaterial(height: number, sway: Sway): MeshBasicMaterial {
     uSwayHeight: { value: Math.max(1, height) },
     uSwayBend: { value: sway.bend },
     uSwayLeaves: { value: sway.leaves },
+    uSwayTrample: { value: sway.trample ?? 0 },
   };
+  // (the low plants: laid down by the kart too, see hub-trample.ts)
+  const trample = (sway.trample ?? 0) > 0;
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
-      key: "-sway",
+      key: trample ? "-sway-trample" : "-sway",
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, uniforms);
+        Object.assign(shader.uniforms, HUB_WIND, HUB_TRAMPLE, uniforms);
         shader.vertexShader = shader.vertexShader
           .replace(
             "void main() {",
             `${WIND_GLSL}
+            ${trample ? TRAMPLE_GLSL : ""}
             uniform float uSwayHeight;
             uniform float uSwayBend;
             uniform float uSwayLeaves;
+            uniform float uSwayTrample;
             void main() {`
           )
-          .replace("// HUB_VERTEX", SWAY_VERTEX);
+          .replace(
+            "// HUB_VERTEX",
+            trample
+              ? SWAY_VERTEX.replace(
+                  "vHubWorld.xy += hubSway;",
+                  `hubSway += hubTrample(hubFoot.xy) * hubFlex * hubFlex * uSwayTrample;
+                  vHubWorld.xy += hubSway;`
+                )
+              : SWAY_VERTEX
+          );
       },
     }
   );

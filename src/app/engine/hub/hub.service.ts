@@ -5,6 +5,7 @@ import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
+import { TrampleTrail } from "./hub-trample";
 import { advanceHubTime, HubWind } from "./hub-wind";
 import { Injectable, inject, signal } from "@angular/core";
 import {
@@ -252,6 +253,8 @@ export class HubService {
   private grass: HubGrass | null = null;
   /** The farms' crops in relief around the kart (hub-crops.ts) */
   private crops: HubCrops | null = null;
+  /** The kart's trail laying the grass, the crops, the small plants down */
+  private trample: TrampleTrail | null = null;
   private sky: HubSky | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
@@ -682,6 +685,7 @@ export class HubService {
     this.grass = null;
     this.crops?.dispose();
     this.crops = null;
+    this.trample = null;
     this.particles?.dispose();
     this.particles = null;
     this.wake?.dispose();
@@ -873,6 +877,7 @@ export class HubService {
       radius: profile.grassRadius,
       density: profile.grassDensity,
     });
+    this.trample = new TrampleTrail(profile.tramplePoints);
     this.crops = new HubCrops(island, scene, {
       radius: profile.cropRadius,
       density: profile.cropDensity,
@@ -1247,6 +1252,12 @@ export class HubService {
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.crops?.update(x, y, Math.sin(facing), Math.cos(facing));
+    this.trample?.advance(
+      this.paused ? 0 : Math.min(0.1, delta / 1000),
+      x,
+      y,
+      !player.airborne
+    );
     this.prefetch(x, y, now);
 
     this.renderPlayer(x, y, alpha, delta, now);
