@@ -71,8 +71,10 @@ placed where it was; most remove the plants under their own pieces.
 15. `lay_streams` (`streams.py`).
 16. `dress_gala_gardens` (after the streams: their search for sources walks round every
     prop), `dress_city_park` (`city_park.py`), `fence_harbour` (`harbour_fence.py`).
-17. `glow_atlas`: the glow map; then the sites and every road the engine knows, and
-    `clear_arches` (`arches.py`): nothing in the sites' arches.
+17. `even_roads` (`road_surface.py`, after `lay_climbs` and `flatten_zones`, last of
+    the relief): every road's ground smooth under its ribbon. Then `glow_atlas`: the
+    glow map; the sites, and `clear_arches` (`arches.py`): nothing in the sites'
+    arches.
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
@@ -140,6 +142,36 @@ exported island and lists the biggest. Today: 17 597 step points and 17 192 edge
 before, 8 077 and 7 093 after (off the kept ground 9 773 and 11 207 before, 383 and 970
 after); 102 622 points moved (up to 45 px); the steepest slope unchanged (228 px per
 cell, a cliff).
+
+### The roads' surface (`road_surface.py`)
+
+The engine draws every road (the island's, the circuits' tracks, the trails, the
+tunnel's approaches) as a ribbon (chunks.ts): a row of 5 points across every 12 px,
+each on the ground, raised as much as the ground bulges between two of them, lifted
+1.2 px; the kart rolls on the ground's facets. Where the ground under a road was not
+smooth at the kart's scale, the ribbon stood over the ground the kart rolls on (the
+kart sank into a bump of asphalt) or the ground poked through it; from the camera,
+8 px over the road, a couple of px reads as a wall. Two causes: the junctions' and
+cuttings' smoothing leaving creases and staircases on a steep road (the avalanche
+gallery on the climb to the tunnel, (17 749, 5 189): up to 3.8 px), and a drop under
+a ribbon's edge where the 16 px grid is coarser than the track (Frost Peak's hairpin
+over its gorge, (16 580, 6 606): its cliff top a cell inside the curb, 15 px).
+
+`even_roads` (no random numbers) measures each ribbon's gap (`ribbon_gaps`: the most
+the ribbon, without its lift, is off the ground in its lane, at its rows and between
+them); round every row over EVEN_TOL (1 px) it sets the ground across the ribbon and a
+cell beyond its edges to a straight cross-section (its level and slope fitted every
+4 px over the lane, outliers out, smoothed along over 12 px), eased in over EVEN_EASE
+(36 px) along the road; repeated (two roads meeting) up to EVEN_PASSES. Never moved:
+water, lava, bridges and 40 px of their ramps, the tunnel's tube and portals (rows
+over them not measured: their edges are banks, decks, portals), and the ground round
+the props laid on it as it is (KEEP_PROPS: Frost Peak's vaults and portals, the
+tunnel's portals and sections). Props stand at the ground's height (the engine), so
+the parapets, galleries and nets follow it.
+
+Today: 3 601 points moved (up to 49 px: Frost Peak's cliff top moved out a cell);
+574 rows over 1 px before (111 over 2.5 px, 15.4 px at most), 25 after (2.2 px at
+most, where two roads meet, each its own cross-section).
 
 ### Big props' footings (`footings.py`)
 
@@ -2249,7 +2281,10 @@ a circuit's solid pieces (`props_in_solids`, none allowed: frost_run.py
 `run_crossings`, Frost Peak's nets, vault sections and portals), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
 the city's streets (`check_streets.py`: problems are any street in the water or
-unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
+unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'
+bumps (`road_bumps`, `road_surface.py` `ribbon_gaps`: each road's ribbon off the ground
+the kart rolls on in its lane; problems are any row over ROAD_BUMP 2.5 px, more than
+ROAD_BUMPS_ALLOWED 30 rows over 1 px). Exits 1 when
 something is beyond its tolerances (the night skill runs it after each round).
 It also checks `features.json` (`circuit_features.py`: each trap or belt in its
 circuit's square, none in the water; each anti-gravity section in its square, on dry
@@ -2260,7 +2295,8 @@ step 0.1 px at most; 2.5 px tilt and 0.4 px step on the stone bridge at (10 431,
 11 521) before its deck was levelled), 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
-(Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; heights 0..1 484 px.
+(Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; road_bumps 25 rows
+over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); heights 0..1 484 px.
 
 ### The other checks
 

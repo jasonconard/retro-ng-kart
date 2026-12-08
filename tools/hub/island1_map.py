@@ -75,6 +75,7 @@ from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
+from road_surface import even_roads
 from signposts import place_signposts
 from soft_steps import dressed_site, soften_steps
 from streams import lay_streams
@@ -2916,6 +2917,21 @@ def export(data, out_dir, holes=()):
     flattened = flatten_zones(fin["h"], CELL)
     if flattened:
         print("anti-gravity sections: %d ground points flattened" % flattened)
+    # Every road the engine knows (its ribbons, chunks.ts): the island's, the circuits'
+    # tracks, the trails, the tunnel's approaches
+    all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
+        approaches
+    # (each road's half width, map px: the circuits' are wider; its style)
+    road_halves = [26] * len(data["roads"]) + circuit_halves + \
+        [TRAIL_HALF] * len(trails) + [26] * len(approaches)
+    road_styles = ["road"] * (len(data["roads"]) + len(circuit_roads)) + \
+        ["trail"] * len(trails) + ["road"] * len(approaches)
+    # Their ground smooth under their ribbons, no bump through the kart (last of the
+    # relief: road_surface.py; the props laid on it as it is kept)
+    moved, most, before, after = even_roads(fin["h"], fin["attrs"], CELL, all_roads,
+                                            road_halves, road_styles, props, PROP_TYPES)
+    print("roads evened: %d points moved (up to %.1f px), their ribbons' worst gap "
+          "%.1f px, now %.1f" % (moved, most, before, after))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     print("arches on their road: %s" % ", ".join(
@@ -2937,11 +2953,6 @@ def export(data, out_dir, holes=()):
                       # Néon's tower, circuits.py ROOF_SPIRE, hub-doors.ts)
                       **({"doors": fin["doors"][sid]} if sid in fin.get("doors", {})
                          else {})})
-    all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
-        approaches
-    # (each road's half width, map px: the circuits' are wider)
-    road_halves = [26] * len(data["roads"]) + circuit_halves + \
-        [TRAIL_HALF] * len(trails) + [26] * len(approaches)
     # Nothing in the sites' arches nor in their passage (last: every other prop stays
     # where it was)
     props = clear_arches(props, sites, all_roads, road_halves, PROP_TYPES)
@@ -3041,8 +3052,7 @@ def export(data, out_dir, holes=()):
         # (each road's half width, map px: the circuits' are wider)
         "roadHalves": road_halves,
         # (each road's style: the dirt trails drawn in their own colour, trails.py)
-        "roadStyles": ["road"] * (len(data["roads"]) + len(circuit_roads)) +
-        ["trail"] * len(trails) + ["road"] * len(approaches),
+        "roadStyles": road_styles,
         "trailColor": list(TRAIL_COLOR),
         # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
         # height, map px), the kart's lane's half width and the tube's (tunnels.py)
