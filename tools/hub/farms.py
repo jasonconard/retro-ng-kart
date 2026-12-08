@@ -126,7 +126,9 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
     village's buildings' placement, flattening the ground; `n_decals`: the decals left
     for the fields). Returns the props [type, x, y, scale, rot(, variant)] and the
     fields' decals [(RGBA image, x px, y px, side px)] and the cells the yards and the
-    fields take (to mark in `taken` later)"""
+    fields take (to mark in `taken` later), and the sown plots [crop, origin x, y,
+    along the rows x, y, across them x, y, a0, a1 (along), b0, b1 (across), the rows'
+    period, a row's width (px)] (island.json's "fields": hub-crops.ts)"""
     H, W = taken.shape
     mine = np.zeros_like(taken)
     rng = np.random.default_rng(seed)
@@ -271,6 +273,7 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
     weights = np.array([c[1] for c in CROPS])
     plots = []  # (farm, quad, crop colours, along u or v, frame)
     rows = []  # the greens' plots: (farm, frame, u0, u1, v0, v1, along u)
+    sown_plots = []  # every field: (farm, crop, frame, u0, u1, v0, v1, along u, rows)
     for n, (f, garden, paddock) in enumerate(farms):
         u = -FIELD_REACH
         while u < FIELD_REACH:
@@ -297,6 +300,8 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
                     continue
                 owner[cj[sowable], ci[sowable]] = n
                 plots.append((n, q, CROPS[crop][2:], (u1 - u0) >= (v1 - v0), f))
+                sown_plots.append((n, CROPS[crop][0], f, u0, u1, v0, v1,
+                                   (u1 - u0) >= (v1 - v0), CROPS[crop][4:]))
                 if CROPS[crop][0] == "greens":
                     rows.append((n, f, u0, u1, v0, v1, (u1 - u0) >= (v1 - v0)))
             u += w
@@ -413,10 +418,22 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
             rng.choice(len(planted), CROPROW_MAX, replace=False))]
     for x, y, scale, rot, kind in planted:
         put("croprow", x, y, scale, rot, kind)
+    # The fields' plots for the crops in relief (hub-crops.ts: wheat's ears, rapeseed,
+    # lavender grown along their painted rows, near the kart), in the order sown: a
+    # point within two plots is the first one's (the decal paints its owner's)
+    fields = []
+    for n, crop, f, u0, u1, v0, v1, along_u, (row_px, period) in sown_plots:
+        if n not in kept:
+            continue
+        a, b = (f.side, f.back) if along_u else (f.back, f.side)
+        a0, a1, b0, b1 = (u0, u1, v0, v1) if along_u else (v0, v1, u0, u1)
+        fields.append([crop, round(f.x, 1), round(f.y, 1), round(a[0], 4),
+                       round(a[1], 4), round(b[0], 4), round(b[1], 4), round(a0, 1),
+                       round(a1, 1), round(b0, 1), round(b1, 1), period, row_px])
     sown = sum(1 for n, *_ in plots if any(n in g[0] for g in groups))
     print("farms: %d (%s), %d plots in %d decals%s" % (
         len(barns), ", ".join("%s %d" % kv for kv in counts.items()), sown, len(decals),
         ", %d farms' fields dropped (no decal left)" % sum(len(g[0]) for g in dropped)
         if dropped else ""))
-    return props, decals, mine
+    return props, decals, mine, fields
 

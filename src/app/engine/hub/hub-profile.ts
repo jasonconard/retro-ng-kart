@@ -27,6 +27,12 @@ export interface HubProfile {
   /** The grass grown around the kart: how far (px), how thick (clumps per 32 px square) */
   grassRadius: number;
   grassDensity: number;
+  /**
+   * The farms' crops in relief (hub-crops.ts): how far (px), how thick (a share of the
+   * tufts along their rows)
+   */
+  cropRadius: number;
+  cropDensity: number;
   /** The sea's waves: half the side of their grid around the camera, its cell (px) */
   waveHalf: number;
   waveCell: number;
@@ -63,6 +69,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 14_000,
     grassRadius: 220,
     grassDensity: 14,
+    cropRadius: 240,
+    cropDensity: 0.5,
     waveHalf: 1200,
     waveCell: 48,
     particles: 0.3,
@@ -84,6 +92,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 22_000,
     grassRadius: 300,
     grassDensity: 20,
+    cropRadius: 320,
+    cropDensity: 0.7,
     waveHalf: 1600,
     waveCell: 44,
     particles: 0.55,
@@ -105,6 +115,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 30_000,
     grassRadius: 420,
     grassDensity: 28,
+    cropRadius: 440,
+    cropDensity: 1,
     waveHalf: 2400,
     waveCell: 40,
     particles: 0.8,
@@ -126,6 +138,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 40_000,
     grassRadius: 520,
     grassDensity: 32,
+    cropRadius: 540,
+    cropDensity: 1.1,
     waveHalf: 3000,
     waveCell: 36,
     particles: 1,

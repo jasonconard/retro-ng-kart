@@ -3,6 +3,7 @@ import { disposeHubDecals, HUB_DECALS, setHubDecals } from "./hub-decals";
 import { decalSurface } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
+import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { advanceHubTime, HubWind } from "./hub-wind";
 import { Injectable, inject, signal } from "@angular/core";
@@ -249,6 +250,8 @@ export class HubService {
   private props: HubProps | null = null;
   /** The grass around the kart, moving with the wind */
   private grass: HubGrass | null = null;
+  /** The farms' crops in relief around the kart (hub-crops.ts) */
+  private crops: HubCrops | null = null;
   private sky: HubSky | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
@@ -677,6 +680,8 @@ export class HubService {
     this.farLandmarks = null;
     this.grass?.dispose();
     this.grass = null;
+    this.crops?.dispose();
+    this.crops = null;
     this.particles?.dispose();
     this.particles = null;
     this.wake?.dispose();
@@ -867,6 +872,10 @@ export class HubService {
     this.grass = new HubGrass(island, scene, {
       radius: profile.grassRadius,
       density: profile.grassDensity,
+    });
+    this.crops = new HubCrops(island, scene, {
+      radius: profile.cropRadius,
+      density: profile.cropDensity,
     });
     this.markers = new HubMarkers(island, scene, farScene);
 
@@ -1237,6 +1246,7 @@ export class HubService {
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
+    this.crops?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.prefetch(x, y, now);
 
     this.renderPlayer(x, y, alpha, delta, now);
