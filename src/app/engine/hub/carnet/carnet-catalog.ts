@@ -1,6 +1,6 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (41, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (42, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...) and the wildlife (10 species
  * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -352,6 +352,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       at("hamlet", 17_688, 5416),
       at("hamlet", 8696, 3576),
     ],
+    radius: M,
+  },
+  {
+    // (a player's idea: the skeleton in the pale rock waste, its rib cage a tunnel,
+    // tools/hub/dragon_bones.py)
+    id: "squelette-dragon",
+    name: "La cage du dragon",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Perdu dans la caillasse enneigée, le squelette d'un dragon géant. Sa cage thoracique fait un tunnel : passe dessous, il ne mord plus.",
+    points: [p(21_441, 4235)],
     radius: M,
   },
   // ---- Jungle et volcan ----

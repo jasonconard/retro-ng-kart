@@ -1,6 +1,7 @@
 import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
 import {
+  DRAGON_BONE,
   HARBOUR_BOX,
   HARBOUR_CRANE,
   HARBOUR_SHIP,
@@ -2414,5 +2415,78 @@ describe("hub props: Neon Harbour's ship, cranes and stacks", () => {
       const count = propModel(type)?.getAttribute("position").count ?? 0;
       expect(count, type).toBeLessThan(20_000);
     }
+  });
+});
+
+describe("hub props: the dragon's skeleton", () => {
+  /** A variant's vertices (x, y, z: model units) */
+  function vertices(bit: number): [number, number, number][] {
+    const geometry = propModel("dragonbone");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const out: [number, number, number][] = [];
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === bit && position) {
+        out.push([position.getX(i), position.getY(i), position.getZ(i)]);
+      }
+    }
+    return out;
+  }
+  const bits = DRAGON_BONE.bits;
+
+  it("draws its eight pieces as parts, one bit each, leaning with the ground", () => {
+    const part = propModel("dragonbone")?.getAttribute("hubPart");
+    const seen = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      seen.add(part?.getX(i) ?? 0);
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual([
+      1, 2, 4, 8, 16, 32, 64, 128,
+    ]);
+    expect(SLOPED_PROPS["dragonbone"]).toBe(256);
+  });
+
+  it("arches its ribs high over the passage, the kart and its camera under them", () => {
+    // (at its scale 67 a model unit ~1 px: nothing under 40 px within 52 of its
+    // middle, the ribs' feet beyond it)
+    const ribs = vertices(bits.rib);
+    expect(ribs.length).toBeGreaterThan(0);
+    for (const [, y, z] of ribs) {
+      if (Math.abs(y) < 52) {
+        expect(z).toBeGreaterThan(40);
+      }
+    }
+    const feet = SOLID_VARIANTS["dragonbone"][bits.rib] as readonly SolidBox[];
+    for (const [, y, , hy] of feet) {
+      expect(Math.abs(y) - hy).toBeGreaterThan(52);
+    }
+    expect(Math.max(...ribs.map(([, , z]) => z))).toBeGreaterThan(100);
+  });
+
+  it("stops the kart at the skull, the ribs' feet and the legs only", () => {
+    const solids = SOLID_VARIANTS["dragonbone"];
+    for (const bit of [
+      bits.spine,
+      bits.pelvis,
+      bits.tail,
+      bits.tailTip,
+      bits.wing,
+    ]) {
+      expect(solids[bit]).toBe(0);
+    }
+    // (the skull's low parts within its box, its horns over the kart behind it)
+    const [[cx, cy, hx, hy]] = solids[bits.skull] as readonly SolidBox[];
+    for (const [x, y, z] of vertices(bits.skull)) {
+      if (z < 12) {
+        expect(Math.abs(x - cx)).toBeLessThanOrEqual(hx + 1);
+        expect(Math.abs(y - cy)).toBeLessThanOrEqual(hy + 1);
+      }
+    }
+  });
+
+  it("stays light enough to draw on a phone", () => {
+    const count = propModel("dragonbone")?.getAttribute("position").count ?? 0;
+    // (~3 600 vertices, all its pieces in each instance: ~22 instances near)
+    expect(count).toBeLessThan(5000);
   });
 });

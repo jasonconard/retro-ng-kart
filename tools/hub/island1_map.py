@@ -42,6 +42,7 @@ from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from dino_egg import place_dino_egg
+from dragon_bones import place_dragon_bones
 from facade_climb import lay_climbs
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
@@ -1335,7 +1336,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "harbourbox", "harbourcrane", "harbourship",
               # (the desert's dinosaur egg in its nest on its little island of grass,
               # dino_egg.py)
-              "dinoegg"]
+              "dinoegg",
+              # (the dragon's skeleton in the rock waste, the kart through its rib cage,
+              # dragon_bones.py)
+              "dragonbone"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1358,11 +1362,15 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   # (the tunnel's portals and tube: seen in its mouths from afar as long
                   # as the ground round them is drawn, not the mountain's inside; on
                   # its floor, the tube with no biome, as the props)
-                  "tunnel", "tunnelsection"]
+                  "tunnel", "tunnelsection",
+                  # (the dragon's skeleton: its skull, rib cage, spine, pelvis and
+                  # wings, LANDMARK_VARIANTS)
+                  "dragonbone"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
-                     "roofspire": 1, "harbourkit": 16}
+                     "roofspire": 1, "harbourkit": 16,
+                     "dragonbone": 1 | 2 | 4 | 8 | 64}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2439,7 +2447,10 @@ def place_props(data, fin, fall_props=()):
                          SITE_CLEAR, SEED + 2011)
     # The dinosaur egg on the desert's little island of grass (its own random numbers,
     # after all: the small things under its nest taken away)
-    return place_dino_egg(fin, names, buildings + props, PROP_TYPES, CELL, SEED + 2630)
+    props = place_dino_egg(fin, names, buildings + props, PROP_TYPES, CELL, SEED + 2630)
+    # The dragon's skeleton in the rock waste (its own random numbers, after all: the
+    # props in its way taken away)
+    return place_dragon_bones(fin, props, PROP_TYPES, CELL, SEED + 2640)
 
 
 def _axis_distance(tunnel, x, y):
