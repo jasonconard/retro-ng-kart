@@ -8,7 +8,8 @@ off its road's centreline or a pillar on another road (arches.py), props of an
 unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
 little ground or its mouths off its floor (tunnels.py), the city's streets running
 into the water, joined to no road or stopping short of one (check_streets.py), a
-signpost's destination lost (signposts.py, SIGNPOST_SITES). Prints a report; exits 1 when something is beyond the tolerances (the
+signpost's destination lost (signposts.py, SIGNPOST_SITES), a road's ribbon off the
+ground the kart rolls on (road_surface.py: bumps). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -28,6 +29,7 @@ from circuits import CIRCUITS, _shell_inner, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from frost_run import run_crossings
+from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_gaps
 from signposts import APART, signed_sites
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
@@ -139,6 +141,12 @@ TUNNEL_COVER = 50.0
 MOUTH_LEVEL = 3.0
 MOUTH_ALONG = (28, 44)
 MOUTH_ACROSS = 16
+#: The roads' ribbons (road_surface.py): a row's gap over the ground in its lane at most
+#: this (px: a bump the kart drives through, the ground through the asphalt: Tunnel en
+#: montée (17 749, 5 189), Frost Peak (16 580, 6 606)); rows over EVEN_TOL allowed
+#: (where two roads meet, each its own cross-section)
+ROAD_BUMP = 2.5
+ROAD_BUMPS_ALLOWED = 30
 
 
 def load(base):
@@ -452,6 +460,25 @@ def main():
                 ax, ay, bx, by))
     if (~on_tube).any():
         problems.append("%d tunnel points off every tunnel" % (~on_tube).sum())
+
+    # The roads' surface (road_surface.py): each road's ribbon (the island's roads, the
+    # circuits' tracks, the trails, the tunnel's approaches) off the ground the kart
+    # rolls on in its lane, at its rows and between them; not over the water, the
+    # bridges, the tunnel's tube and portals
+    gaps = ribbon_gaps(h, cell, info["roads"], info["roadHalves"],
+                       info.get("roadStyles", ["road"] * len(info["roads"])),
+                       frozen_rows(frozen_points(a, cell), cell))
+    bumps = sorted(((abs(g), k, x, y) for k, (xs, ys, gs) in enumerate(gaps)
+                    for x, y, g in zip(xs, ys, gs) if abs(g) > EVEN_TOL), reverse=True)
+    report["road_bumps"] = "%d rows over %.1f px, %.1f px at most" % (
+        len(bumps), EVEN_TOL, bumps[0][0] if bumps else 0.0)
+    high = [b for b in bumps if b[0] > ROAD_BUMP]
+    if high or len(bumps) > ROAD_BUMPS_ALLOWED:
+        problems.append("%d road rows off the ground over %.1f px (allowed %d), %d over "
+                        "%.1f px, first: %s" % (
+                            len(bumps), EVEN_TOL, ROAD_BUMPS_ALLOWED, len(high), ROAD_BUMP,
+                            ", ".join("road %d (%d, %d) %.1f px" % (k, x, y, g)
+                                      for g, k, x, y in bumps[:6])))
 
     # Files the island names
     for key in ("minimap", "mapImage", "shore"):
