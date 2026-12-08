@@ -18,14 +18,22 @@ road). Seen from the kart's camera, 8 px over the road, a couple of px is a wall
   raise) and between them (the ribbon's straight strips over the ground: positive the
   kart under the ribbon, negative the ground through it); check_island.py's "road
   bumps".
+- `ribbon_creases`: per road, each row's sharpest bend between two neighbouring
+  triangles of its ribbon (an edge across the road: its edge on a bank, a crown, a
+  twist), folded triangles left out; check_island.py's "road kinks".
+- `embank_roads` (island1_map.py's export, before `even_roads`): the water and the
+  lava under a ribbon bending over EVEN_CREASE, and beyond its edges, filled at its
+  lane's height where the road runs beside them (not near a crossing).
 - `even_roads` (island1_map.py's export, last of the relief's steps): where a road's
-  gap goes over EVEN_TOL, its ground across the ribbon (and a cell beyond its edges)
+  gap goes over EVEN_TOL or its ribbon bends over EVEN_CREASE, its ground across the
+  ribbon (and BAND_CELLS beyond its edges)
   set to a straight cross-section, smooth along the road (its middle's height and its
   slope across fitted every EVEN_STEP px, outliers out, then smoothed along), eased
   in over EVEN_EASE px along the road; never the water, the lava, the bridges and
   their ramps, the tunnels' tubes and portals, the ground round KEEP_PROPS.
-  Repeated (a junction's two roads) until no gap is left or EVEN_PASSES. No random
-  numbers.
+  Repeated (a junction's two roads) until no gap is left or EVEN_PASSES; the rows
+  still bending then rounded (`_round_creases`, a gaussian over the roads' ground). No
+  random numbers.
 """
 
 import numpy as np
@@ -51,10 +59,32 @@ EVEN_SMOOTH = 12.0
 #: The ground set to them over a stretch this far (px) beyond the bumps (eased in over
 #: its last half), up to a cell beyond the ribbon's edges (the facets under them)
 EVEN_EASE = 36.0
+#: A ribbon's triangle smaller than this seen from above (px², signed the ribbon's way:
+#: a rim's are 24) is folded over (ribbon_creases: no slope measured at its edges)
+FOLD_AREA = 2.0
+#: The ground under a ribbon's edges: the facets they cross, their corners up to this
+#: many cells beyond them (a cell's diagonal: a road running across the grid)
+BAND_CELLS = 1.5
 #: At most this many passes (the gaps measured again after each: two roads meeting)
 EVEN_PASSES = 10
-#: A bridge's ramps kept as they are this far (px) from its deck
+#: A row whose ribbon bends more than this (degrees, ribbon_creases: its edge on a
+#: bank, a crown, a twist) evened too, as a gap over EVEN_TOL (check_island.py's
+#: ROAD_KINK 25° the limit)
+EVEN_CREASE = 15.0
+#: The rows still bending over EVEN_CREASE after them rounded (_round_creases): a
+#: gaussian of this (px) over the roads' ground, at most this many passes
+ROUND_SIGMA = 12.0
+ROUND_PASSES = 6
+#: The water under a road's ribbon where the road runs beside it (embank_roads): filled
+#: up to a cell beyond the ribbon's edges, but within this far (px, beyond the ribbon's
+#: half width) of a row whose middle is wet (a crossing: a ford, a bridge's deck, the
+#: tunnel)
+EMBANK_CLEAR = 48.0
+#: A bridge's ramps kept as they are this far (px) from its deck; their rows not evened
+#: nor rounded for their bends (EVEN_CREASE) this many cells further (the ramp's join
+#: to its deck's level: Neon Harbour's bridge's south end (1 629, 9 431) 0.9 px lower)
 BRIDGE_KEEP = 40.0
+CREASE_BRIDGE = 2
 #: The props laid on the ground as it is (leaning with the road, their walls against
 #: the rock): the ground kept this far (px) round them, by type and variant (bits, None:
 #: all): Frost Peak's vaults and portals (frost_run.py SECTION, LAMP, PORTAL), its nets
@@ -151,27 +181,38 @@ def ribbon_creases(h, cell, roads, halves, styles):
             continue
         p = np.stack([px, py, g + raised], -1)
         strips = p.shape[1] - 1
-        # (each quad's two triangles' upward normals: (p00, p10, p11), (p00, p11, p01))
+        # (each quad's two triangles' upward normals: (p00, p10, p11), (p00, p11, p01);
+        # a triangle folded over (seen from above, turned the other way round than the
+        # ribbon's, or flat: its inner side at a turn tighter than its half width, the
+        # rows' points there crossing) is no slope: no bend measured at its edges)
         normals = np.zeros((len(x) - 1, strips, 2, 3))
+        area = np.zeros((len(x) - 1, strips, 2))
         for s in range(strips):
             p00, p01, p10, p11 = p[:-1, s], p[:-1, s + 1], p[1:, s], p[1:, s + 1]
             for t, (u, v, w) in enumerate(((p00, p10, p11), (p00, p11, p01))):
                 n = np.cross(v - u, w - u)
+                area[:, s, t] = n[:, 2] / 2
                 n = n * np.where(n[:, 2:3] < 0, -1.0, 1.0)
                 normals[:, s, t] = n / np.maximum(np.linalg.norm(n, axis=1,
                                                                  keepdims=True), 1e-9)
+        way = 1.0 if np.median(area) >= 0 else -1.0
+        whole = area * way > FOLD_AREA
 
-        def bend(a, b):
-            return np.degrees(np.arccos(np.clip((a * b).sum(-1), -1.0, 1.0)))
+        def bend(a, b, ok):
+            return np.where(ok, np.degrees(np.arccos(np.clip((a * b).sum(-1), -1.0, 1.0))),
+                            0.0)
 
         for s in range(strips):
             # (its own diagonal; the next quad along, the row between: the first
             # triangle's (p10, p11), the next quad's second's (p00, p01); the next
             # strip across, their side between: the second triangle's (p01, p11), the
             # next strip's first one's (p00, p10))
-            for c, rows in ((bend(normals[:, s, 0], normals[:, s, 1]), (0, 1)),
-                            (bend(normals[:-1, s, 0], normals[1:, s, 1]), (1, 1)),
-                            (bend(normals[:, s, 1], normals[:, s + 1, 0])
+            for c, rows in ((bend(normals[:, s, 0], normals[:, s, 1],
+                                  whole[:, s, 0] & whole[:, s, 1]), (0, 1)),
+                            (bend(normals[:-1, s, 0], normals[1:, s, 1],
+                                  whole[:-1, s, 0] & whole[1:, s, 1]), (1, 1)),
+                            (bend(normals[:, s, 1], normals[:, s + 1, 0],
+                                  whole[:, s, 1] & whole[:, s + 1, 0])
                              if s + 1 < strips else None, (0, 1))):
                 if c is None:
                     continue
@@ -260,26 +301,93 @@ def kept_points(shape, cell, props, prop_types):
     return kept
 
 
+def embank_roads(h, attrs, cell, roads, halves, styles):
+    """The water and the lava under the roads' ribbons (and beyond their edges, the
+    facets under them: BAND_CELLS) where a road runs beside it, its middle dry: filled at the height of
+    the road's lane next to it (`h` px changed); not within EMBANK_CLEAR px beyond the
+    ribbon of a row whose middle is wet or on a bridge, a lava stream or the tunnel (a
+    crossing); only round the rows whose ribbon bends over EVEN_CREASE (Lava Works'
+    lava a little under its track's edges all along, its ribbon not bent by it, as it
+    is). Returns the mask of the points filled (their water and lava flags to clear)"""
+    rows, cols = h.shape
+    bent = _near_roads(h.shape, cell, roads, halves, [
+        c > EVEN_CREASE for _, _, c in ribbon_creases(h, cell, roads, halves, styles)],
+        RIBBON_SAMPLE)
+    water = ((attrs & (A_WATER | A_LAVA)) > 0) & ((attrs & (A_BRIDGE | A_TUBE | A_PORTAL))
+                                                 == 0)
+    wet_any = (attrs & (A_WATER | A_BRIDGE | A_LAVA | A_TUBE | A_PORTAL)) > 0
+    filled = np.zeros(h.shape, bool)
+    for road, half in zip(roads, halves):
+        x, y, dx, dy = sample_road(road, EVEN_STEP)
+        i = np.clip(np.round(x / cell).astype(int), 0, cols - 1)
+        j = np.clip(np.round(y / cell).astype(int), 0, rows - 1)
+        crossing = wet_any[j, i]
+        reach = half + cell * BAND_CELLS
+        x0 = max(0, int((x.min() - reach) // cell))
+        x1 = min(cols - 1, int((x.max() + reach) // cell) + 1)
+        y0 = max(0, int((y.min() - reach) // cell))
+        y1 = min(rows - 1, int((y.max() + reach) // cell) + 1)
+        jj, ii = np.nonzero((water & bent)[y0:y1 + 1, x0:x1 + 1])
+        if not len(jj):
+            continue
+        jj, ii = jj + y0, ii + x0
+        pts = np.c_[ii * cell, jj * cell].astype(float)
+        d, k = cKDTree(np.c_[x, y]).query(pts, distance_upper_bound=reach)
+        ok = np.isfinite(d)
+        if crossing.any():
+            near, _ = cKDTree(np.c_[x[crossing], y[crossing]]).query(pts)
+            ok &= near > reach + EMBANK_CLEAR
+        if not ok.any():
+            continue
+        jj, ii, pts, k = jj[ok], ii[ok], pts[ok], k[ok]
+        nx, ny = -dy[k], dx[k]
+        off = (pts[:, 0] - x[k]) * nx + (pts[:, 1] - y[k]) * ny
+        lane = np.clip(off, -(half - ROAD_EDGE), half - ROAD_EDGE)
+        level = facets(h, cell, x[k] + nx * lane, y[k] + ny * lane)
+        middle = facets(h, cell, x[k], y[k])
+        # (the lane's point itself over the water: the middle's height)
+        li = np.clip(np.round((x[k] + nx * lane) / cell).astype(int), 0, cols - 1)
+        lj = np.clip(np.round((y[k] + ny * lane) / cell).astype(int), 0, rows - 1)
+        h[jj, ii] = np.where(water[lj, li], middle, level)
+        filled[jj, ii] = True
+    return filled
+
+
 def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=()):
-    """The roads' ground made smooth where their ribbons leave a gap over EVEN_TOL
-    (see above): `h` (px) changed; `attrs`: the points' flags; returns (points moved,
-    the most moved px, the worst gap before, after)"""
+    """The roads' ground made smooth where their ribbons leave a gap over EVEN_TOL or
+    bend more than EVEN_CREASE (see above): `h` (px) changed; `attrs`: the points'
+    flags; returns (points moved, the most moved px, the worst gap before, after, the
+    rows bending over EVEN_CREASE before, after)"""
     frozen = frozen_points(attrs, cell)
     skip = frozen_rows(frozen, cell)
     frozen = frozen | kept_points(h.shape, cell, props, prop_types)
+    # (the rows by a bridge's ramps not evened nor rounded for their bends: the ramp's
+    # join to its deck's level as it is, check_island.py's DECK_STEP)
+    by_bridge = frozen_rows(ndimage.binary_dilation(
+        (attrs & A_BRIDGE) > 0, iterations=int(BRIDGE_KEEP // cell) + 1 + CREASE_BRIDGE),
+        cell)
+
+    def bends(creases):
+        return [np.where(by_bridge(x, y, half), 0.0, c)
+                for (x, y, c), half in zip(creases, halves)]
 
     before = h.copy()
     first = None
+    creased = []
     for _ in range(EVEN_PASSES):
         gaps = ribbon_gaps(h, cell, roads, halves, styles, skip)
+        creases = bends(ribbon_creases(h, cell, roads, halves, styles))
         worst = max(float(np.abs(g).max()) for _, _, g in gaps if len(g))
         first = worst if first is None else first
-        if worst <= EVEN_TOL:
+        bent = sum(int((c > EVEN_CREASE).sum()) for c in creases)
+        creased.append(bent)
+        if worst <= EVEN_TOL and not bent:
             break
         target = np.zeros(h.shape)
         weight = np.zeros(h.shape)
-        for road, half, style, (x, y, gap) in zip(roads, halves, styles, gaps):
-            bad = np.abs(gap) > EVEN_TOL
+        for road, half, style, (x, y, gap), crease in zip(
+                roads, halves, styles, gaps, creases):
+            bad = (np.abs(gap) > EVEN_TOL) | (crease > EVEN_CREASE)
             if not bad.any():
                 continue
             _even_road(h, cell, road, half, style == "trail", x, y, bad, frozen,
@@ -287,10 +395,59 @@ def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=()):
         moved = weight > 0
         h[moved] = h[moved] + (target[moved] / weight[moved] - h[moved]) * \
             np.minimum(weight[moved], 1.0)
+    _round_creases(h, cell, roads, halves, styles, frozen, bends)
     gaps = ribbon_gaps(h, cell, roads, halves, styles, skip)
     after = max(float(np.abs(g).max()) for _, _, g in gaps if len(g))
+    bent = sum(int((c > EVEN_CREASE).sum())
+               for c in bends(ribbon_creases(h, cell, roads, halves, styles)))
     diff = np.abs(h - before)
-    return int((diff > 0.05).sum()), float(diff.max()), first, after
+    return int((diff > 0.05).sum()), float(diff.max()), first, after, creased[0], bent
+
+
+def _near_roads(shape, cell, roads, halves, rows=None, beyond=0.0):
+    """The points within a road's half width + BAND_CELLS cells (+ `beyond` px) of its
+    centreline (`rows`: per road, a mask of its ribbon's rows: those rows' middles
+    only)"""
+    mask = np.zeros(shape, bool)
+    n_rows, n_cols = shape
+    for k, (road, half) in enumerate(zip(roads, halves)):
+        if rows is None:
+            x, y, _, _ = sample_road(road, EVEN_STEP)
+        else:
+            if not rows[k].any():
+                continue
+            x, y, _, _ = sample_road(road)
+            x, y = x[rows[k]], y[rows[k]]
+        reach = half + cell * BAND_CELLS + beyond
+        x0 = max(0, int((x.min() - reach) // cell))
+        x1 = min(n_cols - 1, int((x.max() + reach) // cell) + 1)
+        y0 = max(0, int((y.min() - reach) // cell))
+        y1 = min(n_rows - 1, int((y.max() + reach) // cell) + 1)
+        jj, ii = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+        d, _ = cKDTree(np.c_[x, y]).query(np.c_[ii.ravel() * cell, jj.ravel() * cell],
+                                          distance_upper_bound=reach)
+        mask[jj.ravel()[np.isfinite(d)], ii.ravel()[np.isfinite(d)]] = True
+    return mask
+
+
+def _round_creases(h, cell, roads, halves, styles, frozen, bends):
+    """The rows still bending over EVEN_CREASE after the cross-sections (a turn
+    tighter than the ribbon's half width: its inner side's points on several rows'
+    lines, at odds): the ground under them and a row on either side rounded, a
+    gaussian of ROUND_SIGMA px over the roads' own ground (their bands: no cliff
+    beside them averaged in), ROUND_PASSES times at most; never the frozen points
+    (`bends`: the rows' creases, those by a bridge's ramps left out)"""
+    band = _near_roads(h.shape, cell, roads, halves)
+    weight = ndimage.gaussian_filter(band.astype(float), ROUND_SIGMA / cell)
+    for _ in range(ROUND_PASSES):
+        bad = [c > EVEN_CREASE for c in bends(ribbon_creases(h, cell, roads, halves,
+                                                              styles))]
+        if not any(b.any() for b in bad):
+            break
+        near = _near_roads(h.shape, cell, roads, halves, bad, RIBBON_SAMPLE) & band & \
+            ~frozen
+        smooth = ndimage.gaussian_filter(np.where(band, h, 0.0), ROUND_SIGMA / cell)
+        h[near] = smooth[near] / np.maximum(weight[near], 1e-9)
 
 
 def _even_road(h, cell, road, half, trail, rx, ry, bad, frozen, target, weight):
@@ -321,7 +478,7 @@ def _even_road(h, cell, road, half, trail, rx, ry, bad, frozen, target, weight):
     level = ndimage.gaussian_filter1d(level, sigma, mode="nearest")
     slope = ndimage.gaussian_filter1d(slope, sigma, mode="nearest")
     # The points near the stretch: their nearest sample, their offset across
-    reach = half + cell
+    reach = half + cell * BAND_CELLS
     idx = np.flatnonzero(use)
     x0 = max(0, int((x[idx].min() - reach) // cell))
     x1 = min(cols - 1, int((x[idx].max() + reach) // cell) + 1)
@@ -334,8 +491,9 @@ def _even_road(h, cell, road, half, trail, rx, ry, bad, frozen, target, weight):
     k = np.where(ok, k, 0)
     off = (pts[:, 0] - x[k]) * nx[k] + (pts[:, 1] - y[k]) * ny[k]
     across = np.abs(off)
-    # (its own road's band: a cell beyond the ribbon's edges, the facets under them)
-    w_across = (across <= half + cell).astype(float)
+    # (its own road's band: the facets under the ribbon's edges, their corners up to a
+    # cell's diagonal beyond them)
+    w_across = (across <= half + cell * BAND_CELLS).astype(float)
     # (the points past the road's ends left out)
     along = (pts[:, 0] - x[k]) * dx[k] + (pts[:, 1] - y[k]) * dy[k]
     inside = ((k > 0) | (along >= -1)) & ((k < len(x) - 1) | (along <= 1))
