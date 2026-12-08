@@ -61,6 +61,32 @@ ROAD_SIDEWALK = 52
 #: whatever its centreline's rounding: no ground seen between)
 ROAD_RIBBON = 26
 ROAD_UNDER = 18
+#: The island's roads in town (their stretches through the city: an avenue of the
+#: city painted on the decal, no ribbon drawn there, chunks.ts `roadTown`): its
+#: carriageway's half width (the ribbon's: the kart's road as wide), the points along
+#: the road checked every TOWN_STEP px, its centre this far from the water at least
+#: (px), the gaps closed and the stretches kept at least (px along the road; a side's
+#: sidewalk SIDE_MIN at least), the ribbon's colour (island1_map.ROAD_COLOR) turning to
+#: the asphalt's over TOWN_BLEND px from a ribbon's end
+AVENUE = ROAD_RIBBON
+TOWN_STEP = 4
+TOWN_WET = 56
+TOWN_GAP = 96
+TOWN_MIN = 160
+SIDE_MIN = 64
+RIBBON_COLOR = (118, 110, 104)
+TOWN_BLEND = 96
+#: px: the ribbons' points (their nearest one found for each texel: the exact distance
+#: to the road as drawn, not the cells'); the narrow gaps between the avenue's
+#: sidewalks and the streets' (and the lots' slivers between) paved up to this wide,
+#: within FILL_NEAR px of the road; the sharp slivers of sidewalk between the avenue and
+#: a street meeting it at a slant asphalt up to SLIVER px wide, the islands of sidewalk
+#: left in the asphalt there too up to ISLAND px²
+RIBBON_STEP = 2
+FILL = 8
+SLIVER = 16
+ISLAND = 1600
+FILL_NEAR = 40
 #: The zebra crossings: their length along the street (px, past the crossing's
 #: corner), their stripes' period and white share (px), the share of crossings of 3 or
 #: 4 streets given one
@@ -123,12 +149,15 @@ LINK_ALONG = 120
 
 def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cell, lot,
                      footprints, prop_scale, sites, site_clear, n_decals, seed,
-                     late_dist=None, keep_off=None):
+                     late_dist=None, keep_off=None, ribbons=()):
     """The city's streets (`buildings`: [type, x, y, scale, rot] the city's, on its grid
     of `lot` px; `parks`: the lots left empty, (x, y); `props`: those placed so far,
     kept clear; `roads`: the island's roads, [(x, y)] px each; `n_decals`: the decals
     left; `late_dist`: the distance (cells) to the roads laid later, joined as the
-    others; `keep_off`: the cells kept off, the circuits' squares laid later).
+    others; `keep_off`: the cells kept off, the circuits' squares laid later;
+    `ribbons`: [(index, [(x, y)] px)] the island's roads as the hub draws them, the
+    late ones included: their stretches in town painted as the city's avenues,
+    fin["road_town"] {index: [[from, to] px along it]}, no ribbon there).
     Returns the props [type, x, y, scale,
     rot(, variant)], the decal [(RGBA image, x px, y px, side px)] (none or one) and
     the cells painted (to mark in `taken`)"""
@@ -570,6 +599,14 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
         if end is not None and end > 4:
             paths.append(((dx0, dy0), (dx0 + fx * (end + 2), dy0 + fy * (end + 2))))
 
+    # --- The island's roads in town: the city's avenues (their ribbons left out there)
+    town = town_roads(ribbons, ground, wet, cell)
+    fin["road_town"] = {k: road["stretches"] for k, road in town.items()
+                        if road["stretches"]}
+    print("city avenues: %d stretches on %d roads, %d px" % (
+        sum(len(v) for v in fin["road_town"].values()), len(fin["road_town"]),
+        sum(b - a for v in fin["road_town"].values() for a, b in v)))
+
     # --- The decal
     decals = []
     mine = np.zeros((H, W), bool)
@@ -585,7 +622,7 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
         side_px = res * texel
         x0, y0 = lo + ((hi - lo) - side_px) / 2
         img = paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
-                    paths, road_f, ground, dry, cell, rng)
+                    paths, road_f, ground, dry, cell, rng, town)
         alpha = img[..., 3] > 0
         # (the cells painted: a cell's texels any)
         jj, ii = np.nonzero(alpha)
@@ -603,8 +640,132 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
     return out, decals, mine
 
 
+def runs(flags, close, least):
+    """A row of flags (a point every TOWN_STEP px) cleaned: its gaps shorter than
+    `close` px filled, then its runs shorter than `least` px dropped"""
+    n_close = max(1, int(round(close / TOWN_STEP)))
+    n_least = max(1, int(round(least / TOWN_STEP)))
+    out = flags.copy()
+    lab, n = ndimage.label(~out)
+    for k in range(1, n + 1):
+        idx = np.nonzero(lab == k)[0]
+        if idx[0] > 0 and idx[-1] < len(out) - 1 and len(idx) < n_close:
+            out[idx] = True
+    lab, n = ndimage.label(out)
+    for k in range(1, n + 1):
+        idx = np.nonzero(lab == k)[0]
+        if len(idx) < n_least:
+            out[idx] = False
+    return out
+
+
+def along(path, step):
+    """A polyline (px) every `step` px: its points, their distance along it (px), their
+    unit directions"""
+    path = np.asarray(path, float)
+    seg = np.hypot(*np.diff(path, axis=0).T)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    t = np.arange(0, s[-1], step)
+    t = np.append(t, s[-1]) if s[-1] - t[-1] > 1e-6 else t
+    x, y = np.interp(t, s, path[:, 0]), np.interp(t, s, path[:, 1])
+    dx = np.gradient(x) if len(t) > 1 else np.ones(1)
+    dy = np.gradient(y) if len(t) > 1 else np.zeros(1)
+    norm = np.hypot(dx, dy)
+    norm[norm == 0] = 1
+    return x, y, t, dx / norm, dy / norm
+
+
+def town_roads(ribbons, ground, wet, cell):
+    """The island's roads through the city ({index: {"x", "y", "t", "dx", "dy": a point
+    every TOWN_STEP px; "town", "left", "right": its avenue there and its sidewalk on
+    each side (left: toward the normal (dy, -dx), right: away);
+    "stretches": [[from, to]] px along it, "ribbon": the stretches' ends a ribbon
+    meets}}): its centre on the city's ground TOWN_WET px from the water at least, a
+    sidewalk on at least one side (its outer edge on the city's dry ground, ROAD_EDGE
+    px out dry too), the gaps closed and the short stretches dropped"""
+    H, W = ground.shape
+    ground_f = ground.astype(np.float32)
+    wet_px = (ndimage.distance_transform_edt(~wet) * cell).astype(np.float32)
+
+    def at(field, x, y):
+        return ndimage.map_coordinates(field, [y / cell, x / cell], order=1,
+                                       mode="nearest")
+
+    out = {}
+    for index, path in ribbons:
+        x, y, t, ux, uy = along(path, TOWN_STEP)
+        centre = (at(ground_f, x, y) > 0.5) & (at(wet_px, x, y) >= TOWN_WET)
+        sides = []
+        for sign in (1, -1):
+            nx, ny = uy * sign, -ux * sign
+            ok = centre.copy()
+            for off in (ROAD_EDGE, ROAD_SIDEWALK):
+                ok &= at(ground_f, x + nx * off, y + ny * off) > 0.5
+            sides.append(ok)
+        town = runs(centre & (sides[0] | sides[1]), TOWN_GAP, TOWN_MIN) & centre
+        town = runs(town, 0, TOWN_MIN)
+        left, right = (runs(s & town, TOWN_GAP, SIDE_MIN) & town for s in sides)
+        stretches, ends = [], []
+        lab, n = ndimage.label(town)
+        for k in range(1, n + 1):
+            idx = np.nonzero(lab == k)[0]
+            a, b = float(t[idx[0]]), float(t[idx[-1]])
+            stretches.append([round(a), round(b)])
+            # (a ribbon meets the stretch where the road goes on out of town)
+            ends += ([a] if idx[0] > 0 else []) + ([b] if idx[-1] < len(t) - 1 else [])
+        out[index] = {"x": x, "y": y, "t": t, "dx": ux, "dy": uy, "town": town,
+                      "left": left, "right": right, "stretches": stretches,
+                      "ends": np.array(ends)}
+    return out
+
+
+def avenues(town, X, Y, near):
+    """The avenues' paint for the texels `near` the roads: per texel (flat arrays over
+    `near`'s texels) whether on an avenue's carriageway (nothing painted on it: a
+    line along a slanting road is a stair of texels), on its sidewalk, its colour's share of the ribbon's (near a ribbon's end), the exact
+    distance to the nearest road as drawn (px) and whether that road is in town
+    there"""
+    pts, info = [], []
+    for index, road in town.items():
+        x, y, t, ux, uy = road["x"], road["y"], road["t"], road["dx"], road["dy"]
+        # (finer than TOWN_STEP: the nearest point's distance within RIBBON_STEP / 2)
+        sub = max(1, int(round(TOWN_STEP / RIBBON_STEP)))
+        tt = np.arange(0, t[-1], TOWN_STEP / sub)
+        k = np.minimum((tt / TOWN_STEP).round().astype(int), len(t) - 1)
+        xx, yy = np.interp(tt, t, x), np.interp(tt, t, y)
+        pts.append(np.stack([xx, yy], -1))
+        ends = road["ends"]
+        to_end = np.min(np.abs(tt[:, None] - ends[None, :]), axis=1) if len(ends) \
+            else np.full(tt.shape, np.inf)
+        info.append(np.stack([np.full(tt.shape, index, float), tt, ux[k], uy[k],
+                              road["town"][k], road["left"][k], road["right"][k],
+                              to_end], -1))
+    px = np.stack([X[near], Y[near]], -1)
+    if not pts:
+        z = np.zeros(len(px), bool)
+        return z, z, np.zeros(len(px)), np.full(len(px), np.inf), z
+    pts = np.concatenate(pts)
+    info = np.concatenate(info)
+    dist, nearest = cKDTree(pts).query(px)
+    q = info[nearest]
+    rel = px - pts[nearest]
+    # (the side: the offset across the road, + to its left, (dy, -dx))
+    s = rel[:, 0] * q[:, 3] - rel[:, 1] * q[:, 2]
+    town = q[:, 4] > 0.5
+    side_ok = np.where(s >= 0, q[:, 5], q[:, 6]) > 0.5
+    carriage = town & (dist < AVENUE)
+    walk = town & side_ok & (dist >= AVENUE) & (dist < ROAD_SIDEWALK)
+    ribbon = np.clip(1 - (q[:, 7] - ROAD_SAMPLE_PX) / (TOWN_BLEND - ROAD_SAMPLE_PX), 0, 1)
+    return carriage, walk, ribbon, dist, town
+
+
+#: px: the hub's ribbons' points (chunks.ts ROAD_SAMPLE): a ribbon reaches this far
+#: into a stretch at most, the avenue's colour the ribbon's there
+ROAD_SAMPLE_PX = 12
+
+
 def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras, paths,
-          road_f, ground, dry, cell, rng):
+          road_f, ground, dry, cell, rng, town=None):
     """The streets' image (RGBA, res a side, from map px x0, y0, texel px a texel; the
     streets on the dry ground, the sidewalks along the roads on the city's)"""
     H, W = ground.shape
@@ -655,16 +816,65 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
     # (a link cut at its road short of the crossing beyond: painted up to its cut)
     street = node | on_v | on_h
     asphalt = np.where(node, node_asphalt, (on_v & ax_) | (on_h & ay_)) & street
-    # The island's roads: their sidewalk, nothing on them
+    # The island's roads: through the town an avenue of the city (its carriageway as
+    # wide as the ribbon, its sidewalks; no ribbon drawn there),
+    # elsewhere the streets' paint tucked ROAD_UNDER px under the ribbon; the distance
+    # to them exact near them (their points, not the cells': no stairs along them)
     rd = ndimage.map_coordinates(road_f, [Y / cell, X / cell], order=1) * cell
+    # (the city's dry ground interpolated: its edges as smooth as the cells allow)
     on_ground = ndimage.map_coordinates(ground.astype(np.float32), [Y / cell, X / cell],
-                                        order=0) > 0.5
+                                        order=1) > 0.5
     on_dry = ndimage.map_coordinates(dry.astype(np.float32), [Y / cell, X / cell],
-                                     order=0) > 0.5
-    road_walk = (rd >= ROAD_UNDER) & (rd < ROAD_SIDEWALK) & ~asphalt
-    painted = ((street & on_dry) | (road_walk & on_ground)) & (rd >= ROAD_UNDER)
-    walk = painted & ~asphalt
-    asphalt &= painted
+                                     order=1) > 0.5
+    near = rd < ROAD_SIDEWALK + FILL_NEAR + 2 * cell
+    carriage = np.zeros(X.shape, bool)
+    av_walk = np.zeros(X.shape, bool)
+    in_town = np.zeros(X.shape, bool)
+    ribbon = np.zeros(X.shape, np.float32)
+    exact = rd.copy()
+    if town:
+        c, w, r, dist, t = avenues(town, X, Y, near)
+        carriage[near], av_walk[near] = c, w
+        ribbon[near], exact[near], in_town[near] = r, dist, t
+    under = (exact < ROAD_UNDER) & ~in_town
+    painted = street & on_dry & ~under
+    grid = asphalt & painted & ~carriage
+    asphalt = grid | carriage
+    # (a street running into the avenue at a slant: the sharp slivers of sidewalk left
+    # between their carriageways, SLIVER px wide at most, asphalt)
+    sliver = ndimage.binary_closing(asphalt, np.ones((3, 3), bool),
+                                    max(1, int(round(SLIVER / 2 / texel)))) & \
+        ~asphalt & in_town & (exact < ROAD_SIDEWALK)
+    grid |= sliver
+    asphalt |= sliver
+    # (the streets' carriageways crossing the avenue's sidewalks: its side streets'
+    # mouths, the avenue's sidewalk elsewhere, the streets' own merged into it)
+    walk = (painted | av_walk) & ~asphalt
+    # (the narrow gaps left between the avenue's sidewalks and the streets', and the
+    # lots' slivers between them, paved)
+    reach = max(1, int(math.ceil(FILL / 2 / texel)))
+    gaps = ndimage.binary_closing(asphalt | walk, np.ones((3, 3), bool), reach) & \
+        ~(asphalt | walk) & (exact < ROAD_SIDEWALK + FILL_NEAR) & on_ground & on_dry & \
+        ~under
+    walk |= gaps
+    # (a crossing's paved corner left alone in the asphalt where a street meets the
+    # avenue, ISLAND px² at most: asphalt)
+    lab, n = ndimage.label(walk)
+    if n:
+        size = ndimage.sum(np.ones(walk.shape), lab, np.arange(1, n + 1))
+        shore = ndimage.binary_dilation(~(asphalt | walk))
+        open_ = np.zeros(n + 1, bool)
+        open_[np.unique(lab[shore & walk])] = True
+        alone = np.zeros(n + 1, bool)
+        alone[1:] = (size * texel * texel <= ISLAND) & ~open_[1:]
+        by_town = np.zeros(n + 1, bool)
+        by_town[np.unique(lab[walk & in_town])] = True
+        alone &= by_town
+        alone[0] = False
+        islands = alone[lab]
+        walk &= ~islands
+        asphalt |= islands
+    painted = asphalt | walk
 
     noise = rng.uniform(-1, 1, X.shape).astype(np.float32)
     rgb = np.zeros(X.shape + (3,), np.float32)
@@ -672,7 +882,7 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
     rgb[walk] = PAVEMENT
     joint = (np.mod(X, SLAB) < texel) | (np.mod(Y, SLAB) < texel)
     rgb[walk & joint] = JOINT
-    near_asphalt = ndimage.binary_dilation(asphalt) | (rd < ROAD_RIBBON + texel)
+    near_asphalt = ndimage.binary_dilation(asphalt) | ((exact < AVENUE + texel) & ~in_town)
     rgb[walk & near_asphalt] = CURB
     rgb[asphalt & ndimage.binary_dilation(walk)] = GUTTER
     # The centre lines' dashes, away from the crossings
@@ -682,7 +892,11 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
         (np.mod(Y, DASH[1]) < DASH[0])
     dash_h = on_h & ~node & (np.abs(dy) < texel / 2) & far_x & \
         (np.mod(X, DASH[1]) < DASH[0])
-    rgb[asphalt & (dash_v | dash_h)] = DASH_PAINT
+    rgb[grid & (dash_v | dash_h)] = DASH_PAINT
+    # (the avenue's asphalt the ribbon's colour where a ribbon ends, turning to the
+    # streets' over TOWN_BLEND px)
+    share = np.where(carriage, ribbon, 0)[..., None]
+    rgb = rgb * (1 - share) + np.array(RIBBON_COLOR, np.float32) * share
     # The zebra crossings: on each arm of the crossings chosen, past its corner
     zk = np.zeros((nk + 2, nm + 2), bool)
     for k, m in zebras:
@@ -697,7 +911,7 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
         np.where(dy < 0, north, south)
     zebra_h = z_at & band_x & (np.abs(dy) < CARRIAGE - 2) & stripes_h & \
         np.where(dx < 0, west, east)
-    rgb[asphalt & (zebra_v | zebra_h)] = ZEBRA
+    rgb[grid & (zebra_v | zebra_h)] = ZEBRA
     rgb *= (1 + 0.05 * noise)[..., None]
     # The footpaths: pavers from the door to the sidewalk
     for (ax, ay), (bx, by) in paths:

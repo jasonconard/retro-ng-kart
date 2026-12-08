@@ -79,6 +79,25 @@ describe("Chunks", () => {
     chunks.dispose();
   });
 
+  it("draws no ribbon along a road's stretch through the town (its avenue painted)", () => {
+    const island = fakeIsland();
+    island.info.roadTown = [[[600, 2400]]];
+    const parent = new Group();
+    const chunks = new Chunks(island, parent, 1, 1, 0);
+    chunks.update(x, y, Infinity);
+    // (the middle chunk, 1024 to 2048 px along the road: all of it in town)
+    const center = meshes(parent).find(
+      (mesh) => mesh.position.x === 1024 && mesh.position.y === -1024
+    );
+    expect(center?.children.length).toBe(0);
+    // (the first chunk: its ribbon up to the town)
+    const first = meshes(parent).find(
+      (mesh) => mesh.position.x === 0 && mesh.position.y === -1024
+    );
+    expect(first?.children.length).toBeGreaterThan(0);
+    chunks.dispose();
+  });
+
   it("drops the chunk under way when the kart has gone on", () => {
     const parent = new Group();
     const chunks = new Chunks(fakeIsland(), parent, 0, 0, 0);
