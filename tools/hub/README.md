@@ -82,7 +82,8 @@ placed where it was; most remove the plants under their own pieces.
 16. `dress_gala_gardens` (after the streams: their search for sources walks round every
     prop), `dress_city_park` (`city_park.py`), `fence_harbour` (`harbour_fence.py`).
 17. `even_roads` (`road_surface.py`, after `lay_climbs` and `flatten_zones`, last of
-    the relief): every road's ground smooth under its ribbon. Then `glow_atlas`: the
+    the relief), after `embank_roads`: every road's ground smooth under its ribbon,
+    no bump nor edge across it. Then `glow_atlas`: the
     glow map; the sites, `snow_fringe` (`snow_fringe.py`: Frost Peak's and Patinoire
     Glacier's snow eased into the rock, their firs), and `clear_arches` (`arches.py`):
     nothing in the sites' arches.
@@ -168,21 +169,50 @@ gallery on the climb to the tunnel, (17 749, 5 189): up to 3.8 px), and a drop u
 a ribbon's edge where the 16 px grid is coarser than the track (Frost Peak's hairpin
 over its gorge, (16 580, 6 606): its cliff top a cell inside the curb, 15 px).
 
+The ribbon could also bend: a slope breaking at a row (`ribbon_creases`, the sharpest
+bend between two neighbouring triangles of the ribbon, rims included), an edge across
+the road. On the circuits' tracks and the trails there were 249 rows over 25° (79°
+at most), four causes: a ribbon wider than the flat its circuit cut, its edge on the
+bank or the cliff beside (Volcano Jungle (24 676, 10 050) 73°, its lava stream's bank;
+Dédale Ninja's corridors (6 225, 5 457) 37°); a trail's edge on its ridge's flank
+((12 650, 3 360) 59°); a circuit's lake or pools reaching under its track's edge
+(Valhalla (10 274, 5 196) 41°, Illusions all round at 15-20°); the inner side of a
+turn tighter than the ribbon's half width (Frost Peak's hairpins: (16 956, 5 671) 79°,
+its rows' points crossing, the triangles there folded over: no slope).
+
+`embank_roads` first fills the water and the lava under a ribbon and beyond its edges
+(BAND_CELLS 1.5 cells: the facets the edge crosses, a cell's diagonal) at the height of
+the lane next to them, on the rows bending over EVEN_CREASE only (Lava Works' lava a
+little under its track's edges, its ribbon unbent, as it is), never within
+EMBANK_CLEAR (48 px) beyond the ribbon of a row whose middle is wet, on a bridge, on
+lava or in the tunnel (a crossing): their water and lava flags cleared, the lily pads,
+reeds and fish on them removed. Today 366 points (Valhalla's lake's and Illusions'
+pools' rims, Volcano Jungle's lava stream's end, a few at the bridges' ends).
+
 `even_roads` (no random numbers) measures each ribbon's gap (`ribbon_gaps`: the most
 the ribbon, without its lift, is off the ground in its lane, at its rows and between
-them); round every row over EVEN_TOL (1 px) it sets the ground across the ribbon and a
-cell beyond its edges to a straight cross-section (its level and slope fitted every
+them) and bends (`ribbon_creases`); round every row over EVEN_TOL (1 px) or bending
+over EVEN_CREASE (15°: the check's limit is 25°; the rows within BRIDGE_KEEP +
+CREASE_BRIDGE cells of a bridge's deck left out, its ramp's join to the deck as it is)
+it sets the ground across the ribbon and BAND_CELLS beyond its edges to a straight
+cross-section (its level and slope fitted every
 4 px over the lane, outliers out, smoothed along over 12 px), eased in over EVEN_EASE
 (36 px) along the road; repeated (two roads meeting) up to EVEN_PASSES. Never moved:
 water, lava, bridges and 40 px of their ramps, the tunnel's tube and portals (rows
 over them not measured: their edges are banks, decks, portals), and the ground round
 the props laid on it as it is (KEEP_PROPS: Frost Peak's vaults and portals, the
 tunnel's portals and sections). Props stand at the ground's height (the engine), so
-the parapets, galleries and nets follow it.
+the parapets, galleries and nets follow it. The rows still bending over EVEN_CREASE
+then (the inner side of a tight turn: its points on several rows' lines, at odds) are
+rounded (`_round_creases`): the ground under them and a row on either side set to a
+gaussian of ROUND_SIGMA (12 px) over the roads' own ground (their bands: no cliff
+beside them averaged in), ROUND_PASSES (6) times at most. A bump meant by a circuit
+stays, rounded; its banked turns and climbs are straight cross-sections already.
 
-Today: 3 601 points moved (up to 49 px: Frost Peak's cliff top moved out a cell);
-574 rows over 1 px before (111 over 2.5 px, 15.4 px at most), 25 after (2.2 px at
-most, where two roads meet, each its own cross-section).
+Today: 7 970 points moved (up to 56 px: Frost Peak's ledge over its torrent widened a
+cell under the curb, (16 600, 6 600)); 574 rows over 1 px before (111 over 2.5 px,
+15.4 px at most), 10 after (1.4 px at most, where two roads meet, each its own
+cross-section); 1 220 rows bending over 15° before, 21 after (none over 25°).
 
 ### Big props' footings (`footings.py`)
 
@@ -2495,11 +2525,12 @@ ROAD_BUMPS_ALLOWED 30 rows over 1 px; the rows over the water, the bridges and t
 ramps left out), the roads' slope breaks (`road_kinks`, `road_surface.py`
 `ribbon_creases`: each ribbon row's sharpest bend between two neighbouring triangles
 of the ribbon as the engine draws it, rims included, measured everywhere, the bridges,
-their ramps and the water's side too: an edge across the road, a dihedral; problems
-are any row over ROAD_KINK 25° on the island's own roads (style road, half 26 px at
-most) or within KINK_NEAR_DECK 96 px of a bridge's deck, more than ROAD_KINKS_ALLOWED
-260 rows over 25° in all: the circuits' tracks and the trails, their banked turns and
-rocks), the rivers cut (`rivers_cut`, `cut_rivers`:
+their ramps and the water's side too: an edge across the road, a dihedral; a triangle
+folded over (smaller than FOLD_AREA 2 px² seen from above or turned round: the inner
+side of a turn tighter than the ribbon's half width) not measured, no slope; problems
+are any row over ROAD_KINK 25° on every road, circuit's track and trail, but those
+within KINK_EXCEPTIONS (x, y, radius, why: the shapes meant to stay, none today); the
+rows on the island's own roads or by a bridge's deck reported apart), the rivers cut (`rivers_cut`, `cut_rivers`:
 along each river's line in `island.json`, sampled every RIVER_STEP 8 px, water or a
 bridge's deck within a point of it from its first water to its mouth; a dry run over
 RIVER_GAP 48 px, or its line ending dry, is a cut: a river stopping elsewhere than at
@@ -2511,15 +2542,16 @@ flat ground, no prop on its road or wall).
 
 Today: 19 biomes, 43 199 props, 0 spikes, 0 high decks, 26 bridges (tilt 0.0 px,
 step 0.1 px at most; 2.5 px tilt and 0.4 px step on the stone bridge at (10 431,
-11 521) before its deck was levelled), 0 water walls, props_wet 7,
+11 521) before its deck was levelled), 0 water walls, props_wet 5,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 2 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; road_bumps 25 rows
-over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); road_kinks 249
-rows over 25° (79.4° at most: a circuit's track, road 29 at (16 956, 5 671)), 0 on the island's
-roads or by a bridge (294 and 45 before the decks beside the abutments: road 0
-(3 420, 11 483) 55°, road 6 (13 439, 6 656) 51°, road 7 (21 687, 9 218) 48°, road 5
-(11 295, 9 541) 46°...); rivers_cut 0 of 3
+over 1 px, 1.4 px at most (574 and 15.4 px before `even_roads`); road_kinks 0 rows
+over 25°, 0 exceptions (249 before `embank_roads` and the bends evened: the circuits'
+tracks and the trails, 79° at most, road 29 at (16 956, 5 671), a fold; 294 and 45 on
+the island's roads before the decks beside the abutments: road 0 (3 420, 11 483) 55°,
+road 6 (13 439, 6 656) 51°, road 7 (21 687, 9 218) 48°, road 5 (11 295, 9 541)
+46°...); rivers_cut 0 of 3
 rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only
 one a circuit cut); heights 0..1 484 px.
 

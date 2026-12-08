@@ -174,15 +174,20 @@ ROAD_BUMPS_ALLOWED = 30
 #: The roads' slopes (road_surface.py ribbon_creases): a ribbon's row whose triangles
 #: bend more than this at their common edges (degrees: the kart's camera sees an edge
 #: across the road, a dihedral: the ribbon's edge diving to the water beside a bridge's
-#: ramp, (11 290, 9 530) 46°); measured everywhere, the bridges, their ramps and the
-#: water's side included (road_bumps leaves them out). None on the island's own roads
-#: (style "road", half width ISLAND_ROAD_HALF px at most) nor within KINK_NEAR_DECK px of
-#: a bridge's deck; the circuits' tracks and the trails (their banked turns, their
-#: rocks: 249 rows) at most ROAD_KINKS_ALLOWED
+#: ramp, (11 290, 9 530) 46°; a circuit's track's edge on its bank, Volcano Jungle
+#: (24 676, 10 050) 73°; a trail's on its ridge's flank, (12 650, 3 360) 59°); measured
+#: everywhere, every road, circuit's track and trail, the bridges, their ramps and the
+#: water's side included (road_bumps leaves them out); a ribbon's triangles folded
+#: over at a turn tighter than its half width not measured (no slope: Frost Peak's
+#: hairpin (16 956, 5 671)). None allowed but KINK_EXCEPTIONS: (x, y, radius px, why),
+#: the shapes meant to stay (none today: the circuits' bumps rounded, their banked
+#: turns and climbs under it)
 ROAD_KINK = 25.0
+KINK_EXCEPTIONS = ()
+#: (the island's own roads: style "road", half width ISLAND_ROAD_HALF px at most; the
+#: rows within KINK_NEAR_DECK px of a bridge's deck: reported apart)
 ISLAND_ROAD_HALF = 26
 KINK_NEAR_DECK = 96
-ROAD_KINKS_ALLOWED = 260
 #: The rivers (island.json's lines, source to mouth): their water along each line
 #: (water or a bridge's deck over it, a point next to it counts) without a dry run
 #: longer than this (px: a river cut, a circuit's square laid over it, Dédale Ninja's
@@ -688,20 +693,21 @@ def main():
             if c > ROAD_KINK:
                 i = min(info["cols"] - 1, max(0, int(round(x / cell))))
                 j = min(info["rows"] - 1, max(0, int(round(y / cell))))
-                kinks.append((c, k, x, y, island_road or bool(near_deck[j, i])))
+                kept = any(np.hypot(x - ex, y - ey) <= er
+                           for ex, ey, er, _ in KINK_EXCEPTIONS)
+                kinks.append((c, k, x, y, island_road or bool(near_deck[j, i]), kept))
     kinks.sort(reverse=True)
     strict = [kink for kink in kinks if kink[4]]
-    report["road_kinks"] = "%d rows over %.0f° (%d on the island's roads or by a bridge), " \
-        "%.1f° at most" % (len(kinks), ROAD_KINK, len(strict), kinks[0][0] if kinks else 0.0)
-    if strict:
-        problems.append("%d road rows bending over %.0f° on the island's roads or by a "
-                        "bridge, first: %s" % (len(strict), ROAD_KINK, ", ".join(
-                            "road %d (%d, %d) %.0f°" % (k, x, y, c)
-                            for c, k, x, y, _ in strict[:6])))
-    if len(kinks) > ROAD_KINKS_ALLOWED:
-        problems.append("%d road rows bending over %.0f° (allowed %d), first: %s" % (
-            len(kinks), ROAD_KINK, ROAD_KINKS_ALLOWED, ", ".join(
-                "road %d (%d, %d) %.0f°" % (k, x, y, c) for c, k, x, y, _ in kinks[:6])))
+    failing = [kink for kink in kinks if not kink[5]]
+    report["road_kinks"] = "%d rows over %.0f° (%d on the island's roads or by a bridge, " \
+        "%d kept as exceptions), %.1f° at most" % (
+            len(kinks), ROAD_KINK, len(strict), len(kinks) - len(failing),
+            kinks[0][0] if kinks else 0.0)
+    if failing:
+        problems.append("%d road rows bending over %.0f°, first: %s" % (
+            len(failing), ROAD_KINK, ", ".join(
+                "road %d (%d, %d) %.0f°" % (k, x, y, c)
+                for c, k, x, y, _, _ in failing[:6])))
 
     # The rivers: no river cut (dry along its line) nor stopping short of its mouth
     cut = cut_rivers(water | bridge, info.get("rivers", []), cell)

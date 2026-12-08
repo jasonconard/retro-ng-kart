@@ -76,7 +76,7 @@ from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
-from road_surface import even_roads
+from road_surface import embank_roads, even_roads
 from signposts import place_signposts
 from shallows import wade_bits, wade_levels
 from snow_fringe import snow_fringe
@@ -3077,12 +3077,31 @@ def export(data, out_dir, holes=()):
         [TRAIL_HALF] * len(trails) + [26] * len(approaches)
     road_styles = ["road"] * (len(data["roads"]) + len(circuit_roads)) + \
         ["trail"] * len(trails) + ["road"] * len(approaches)
-    # Their ground smooth under their ribbons, no bump through the kart (last of the
-    # relief: road_surface.py; the props laid on it as it is kept)
-    moved, most, before, after = even_roads(fin["h"], fin["attrs"], CELL, all_roads,
-                                            road_halves, road_styles, props, PROP_TYPES)
+    # The water and lava under their ribbons' edges where they run beside them (a
+    # circuit's lake or pools reaching under its track's edge: Valhalla's, Illusions';
+    # Volcano Jungle's lava stream along its track at (24 640, 10 070)) filled at the
+    # road's height, or the ribbon's edge dives to it (road_surface.py; the plants of
+    # the water on it removed)
+    embanked = embank_roads(fin["h"], fin["attrs"], CELL, all_roads, road_halves,
+                            road_styles)
+    for key in ("water", "sea", "lakes", "frozen", "lava"):
+        if key in fin:
+            fin[key] &= ~embanked
+    fin["attrs"] &= np.where(embanked, ~(A_WATER | A_LAVA) & 0xff, 0xff).astype(np.uint8)
+    wet_types = {PROP_TYPES.index(t) for t in ("lilypads", "reeds", "glowreed", "fish")}
+    props = [p for p in props if not (p[0] in wet_types and embanked[
+        min(H - 1, max(0, int(round(p[2] / CELL)))),
+        min(W - 1, max(0, int(round(p[1] / CELL))))])]
+    print("roads embanked: %d water and lava points under their ribbons filled" %
+          embanked.sum())
+    # Their ground smooth under their ribbons, no bump through the kart nor edge across
+    # it (last of the relief: road_surface.py; the props laid on it as it is kept)
+    moved, most, before, after, bent, unbent = even_roads(
+        fin["h"], fin["attrs"], CELL, all_roads, road_halves, road_styles, props,
+        PROP_TYPES)
     print("roads evened: %d points moved (up to %.1f px), their ribbons' worst gap "
-          "%.1f px, now %.1f" % (moved, most, before, after))
+          "%.1f px, now %.1f; rows bending over their limit %d, now %d" % (
+              moved, most, before, after, bent, unbent))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     print("arches on their road: %s" % ", ".join(
