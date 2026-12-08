@@ -15860,6 +15860,8 @@ function mistMaterial(): MeshBasicMaterial {
     new MeshBasicMaterial({
       vertexColors: true,
       side: DoubleSide,
+      // (in one pass: two a frame each rebuild its shader's key, garbage)
+      forceSinglePass: true,
       transparent: true,
       opacity: MIST_OPACITY,
       depthWrite: false,
