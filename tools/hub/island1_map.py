@@ -41,6 +41,7 @@ from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
+from dino_egg import place_dino_egg
 from facade_climb import lay_climbs
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
@@ -1331,7 +1332,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Neon Harbour's stacks of containers in its race's own textures (its
               # facades, variants by paint), its gantry cranes over its rails and its
               # container ship at the scale of a real one: circuits.py HARBOUR_KIT)
-              "harbourbox", "harbourcrane", "harbourship"]
+              "harbourbox", "harbourcrane", "harbourship",
+              # (the desert's dinosaur egg in its nest on its little island of grass,
+              # dino_egg.py)
+              "dinoegg"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2433,7 +2437,9 @@ def place_props(data, fin, fall_props=()):
     # The wildlife: birds, butterflies, fish, crabs (their own random numbers, after all)
     props += place_fauna(fin, names, taken, buildings + props, PROP_TYPES, CELL, sites,
                          SITE_CLEAR, SEED + 2011)
-    return buildings + props
+    # The dinosaur egg on the desert's little island of grass (its own random numbers,
+    # after all: the small things under its nest taken away)
+    return place_dino_egg(fin, names, buildings + props, PROP_TYPES, CELL, SEED + 2630)
 
 
 def _axis_distance(tunnel, x, y):

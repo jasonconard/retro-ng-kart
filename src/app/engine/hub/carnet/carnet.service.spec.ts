@@ -44,11 +44,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 40 places in 9 regions and 10 species (and a curiosity)", () => {
-    expect(carnet.placesTotal).toBe(40);
+  it("has 41 places in 9 regions and 10 species (and a curiosity)", () => {
+    expect(carnet.placesTotal).toBe(41);
     expect(Object.keys(carnet.regionCounts()).length).toBe(9);
     expect(carnet.speciesTotal).toBe(10);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(40);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(41);
   });
 
   describe("places", () => {
@@ -74,10 +74,10 @@ describe("Carnet de l'île", () => {
       carnet.observe(a.x, a.y, MOMENT);
       carnet.observe(b.x, b.y, MOMENT);
       expect(carnet.toast()?.name).toBe("Village du hub");
-      expect(carnet.toast()?.count).toBe("1 / 40");
+      expect(carnet.toast()?.count).toBe("1 / 41");
       vi.advanceTimersByTime(TOAST_TIME);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 40");
+      expect(carnet.toast()?.count).toBe("2 / 41");
       vi.advanceTimersByTime(TOAST_TIME);
       expect(carnet.toast()).toBeNull();
     });

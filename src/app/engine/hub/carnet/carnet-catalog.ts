@@ -1,6 +1,6 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (40, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (41, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...) and the wildlife (10 species
  * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -483,6 +483,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description: "Un centre spatial, ses paraboles et sa fusée prête à partir.",
     points: [p(25_231, 16_589), p(25_661, 16_679)],
     radius: M,
+  },
+  {
+    // (a small secret: the egg on its little island of grass in the sand,
+    // tools/hub/dino_egg.py)
+    id: "oeuf-dinosaure",
+    name: "L'œuf du dinosaure",
+    region: "desert",
+    biome: "meadow",
+    description:
+      "Sur un îlot d'herbe perdu dans le sable, un œuf tacheté plus grand que trois karts, déjà fêlé. Ne klaxonne pas trop fort.",
+    points: [p(15_743, 12_065)],
+    radius: S,
   },
   // ---- Marais et friches du sud ----
   {

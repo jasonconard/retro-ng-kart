@@ -1998,7 +1998,277 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   harbourcrane: (b) => harbourCrane(b),
   /** Its container ship, its race's model at a real ship's scale (harbourShip) */
   harbourship: (b) => harbourShip(b),
+  // ---- The desert's dinosaur egg on its little island of grass (dino_egg.py) ----
+  /** A huge speckled egg leaning in its nest (~16 high, its nest ~11.5 round): see
+   * dinoEgg() */
+  dinoegg: (b) => dinoEgg(b),
 };
+
+const EGG_SHELL = "#f6d898";
+const EGG_SHELL_LIGHT = "#fbe6b8";
+const EGG_SPOTS = ["#5f8f3a", "#8a5c34", "#47702f", "#a2733f"];
+const EGG_CRACK = "#3b2f24";
+const NEST_TWIG = "#7a5a34";
+const NEST_TWIG_DARK = "#56402a";
+const NEST_TWIG_LIGHT = "#a3814f";
+const NEST_HAY = "#c4ad64";
+const NEST_HAY_DARK = "#a08c4c";
+const NEST_GRASS = ["#86a548", "#6f9a3c", "#a7b45a"];
+
+/** The egg's height, its widest radius, its lean (rad, its top toward +x) */
+export const DINO_EGG = { height: 16, radius: 6.6, lean: 0.26 };
+
+/**
+ * A dinosaur egg (its foot at the origin, the ground at z 0): a faceted ovoid leaning
+ * toward +x, cream with green and brown speckles (its triangles' colours), a crack
+ * near its top; in its nest of twigs on a mound of hay (going down under the ground on
+ * a slope), tall grass, ferns, a bone and shell flakes round it
+ */
+function dinoEgg(b: LowPolyBuilder) {
+  const { height, radius, lean } = DINO_EGG;
+  dinoNest(b);
+  const rings = 11;
+  const sides = 14;
+  const cos = Math.cos(lean);
+  const sin = Math.sin(lean);
+  // (leaning on its foot, sunk a little in the nest)
+  const place = ([x, y, z]: Vec): Vec => [
+    x * cos + z * sin,
+    y,
+    -x * sin + z * cos + 0.2,
+  ];
+  const grid: Vec[][] = [];
+  for (let k = 0; k <= rings; k++) {
+    const phi = (Math.PI * k) / rings;
+    const z = (height * (1 - Math.cos(phi))) / 2;
+    // (wider below its middle, pointed toward its top)
+    const r = radius * Math.sin(phi) * (1.1 - (0.28 * z) / height);
+    const row: Vec[] = [];
+    for (let s = 0; s < sides; s++) {
+      const a = ((s + (k % 2) * 0.5) / sides) * Math.PI * 2;
+      row.push(place([Math.cos(a) * r, Math.sin(a) * r, z]));
+    }
+    grid.push(row);
+  }
+  // The speckles: a few patches (around, up, size, colour), a triangle in one takes
+  // its colour; small ones scattered between them (one triangle each)
+  const spots: [number, number, number, number][] = [
+    [0.3, 0.32, 0.3, 0],
+    [1.5, 0.55, 0.26, 2],
+    [2.6, 0.3, 0.28, 1],
+    [3.6, 0.62, 0.3, 3],
+    [4.6, 0.38, 0.26, 0],
+    [5.6, 0.7, 0.24, 2],
+  ];
+  const shade = (k: number, t: number) => {
+    // (t: the triangle round its ring, two a side)
+    const around = ((t / 2 + 0.5 + (k % 2) * 0.5) / sides) * Math.PI * 2;
+    const up = (k + 0.5) / rings;
+    for (const [a, u, size, c] of spots) {
+      const da = Math.abs(
+        ((around - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI
+      );
+      if (Math.hypot(da * 0.45, (up - u) * 1.6) < size * 0.42) {
+        return EGG_SPOTS[c];
+      }
+    }
+    const speck =
+      Math.abs(Math.sin(k * 12.9898 + t * 78.233) * 43_758.5453) % 1;
+    if (k > 0 && k < rings - 1 && speck < 0.07) {
+      return EGG_SPOTS[Math.floor(speck * 57) % EGG_SPOTS.length];
+    }
+    return (k + t) % 5 ? EGG_SHELL : EGG_SHELL_LIGHT;
+  };
+  for (let k = 0; k < rings; k++) {
+    for (let s = 0; s < sides; s++) {
+      const s1 = (s + 1) % sides;
+      const a = grid[k][s];
+      const c = grid[k + 1][s];
+      const d = grid[k + 1][s1];
+      const e = grid[k][s1];
+      if (k > 0) {
+        b.tri(a, e, k % 2 ? d : c, shade(k, s * 2));
+      }
+      if (k < rings - 1) {
+        b.tri(k % 2 ? a : e, d, c, shade(k, s * 2 + 1));
+      }
+    }
+  }
+  // The crack: a dark zigzag on its shell near the top, a chip out of it
+  const surface = (k: number, s: number): Vec => {
+    const k0 = Math.floor(k);
+    const s0 = Math.floor(s);
+    const fk = k - k0;
+    const fs = s - s0;
+    const p = (kk: number, ss: number) => grid[kk][ss % sides];
+    const out: Vec = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      const lo = p(k0, s0)[i] * (1 - fs) + p(k0, s0 + 1)[i] * fs;
+      const hi = p(k0 + 1, s0)[i] * (1 - fs) + p(k0 + 1, s0 + 1)[i] * fs;
+      out[i] = lo * (1 - fk) + hi * fk;
+    }
+    // (out of the shell a little, from its axis)
+    const axis = place([0, 0, (height * k) / rings]);
+    const dx = out[0] - axis[0];
+    const dy = out[1] - axis[1];
+    const dz = out[2] - axis[2];
+    const n = Math.hypot(dx, dy, dz) || 1;
+    return [
+      out[0] + (dx / n) * 0.2,
+      out[1] + (dy / n) * 0.2,
+      out[2] + (dz / n) * 0.2,
+    ];
+  };
+  const crack: [number, number][] = [
+    [7.1, 2.2],
+    [7.9, 2.9],
+    [7.4, 3.6],
+    [8.3, 4.2],
+    [7.8, 5],
+    [8.6, 5.7],
+    [8.1, 6.5],
+  ];
+  for (let i = 0; i + 1 < crack.length; i++) {
+    const p0 = surface(...crack[i]);
+    const p1 = surface(...crack[i + 1]);
+    const w = 0.28;
+    quad(
+      b,
+      [p0[0], p0[1], p0[2] - w],
+      [p1[0], p1[1], p1[2] - w],
+      [p1[0], p1[1], p1[2] + w],
+      [p0[0], p0[1], p0[2] + w],
+      EGG_CRACK,
+      false,
+      true
+    );
+  }
+  b.tri(
+    surface(8.3, 4.2),
+    surface(8.9, 4.6),
+    surface(8.5, 3.6),
+    EGG_CRACK,
+    true
+  );
+  b.tri(
+    surface(7.9, 2.9),
+    surface(7.2, 3.1),
+    surface(7.6, 2.4),
+    EGG_CRACK,
+    true
+  );
+}
+
+/** The egg's nest: a mound of hay, a ring of twigs, grass, ferns, a bone, shell flakes */
+function dinoNest(b: LowPolyBuilder) {
+  // (the hay's mound: from under the ground (a slope) up to the twigs, its hollow)
+  const sides = 12;
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    const at = (a: number, r: number, z: number): Vec => [
+      Math.cos(a) * r,
+      Math.sin(a) * r,
+      z,
+    ];
+    const color = i % 3 ? NEST_HAY : NEST_HAY_DARK;
+    quad(
+      b,
+      at(a0, 11.5, -5),
+      at(a1, 11.5, -5),
+      at(a1, 9, 2.6),
+      at(a0, 9, 2.6),
+      color
+    );
+    quad(
+      b,
+      at(a0, 9, 2.6),
+      at(a1, 9, 2.6),
+      at(a1, 6, 1.4),
+      at(a0, 6, 1.4),
+      color
+    );
+    b.tri([0, 0, 0.8], at(a0, 6, 1.4), at(a1, 6, 1.4), NEST_HAY_DARK);
+  }
+  // The twigs: two rings of sticks round the rim, a few sticking out
+  for (let i = 0; i < 26; i++) {
+    const upper = i % 2;
+    const a = (i / 26) * Math.PI * 2 + upper * 0.12;
+    const r = upper ? 8.2 : 9.6;
+    const z = upper ? 3.4 : 2.3;
+    const half = 0.42 + (i % 3) * 0.06;
+    const color = [NEST_TWIG, NEST_TWIG_DARK, NEST_TWIG_LIGHT][i % 3];
+    b.prism(
+      [Math.cos(a - half) * r, Math.sin(a - half) * r, z + (i % 4) * 0.25],
+      [Math.cos(a + half) * r, Math.sin(a + half) * r, z + 0.5 - (i % 3) * 0.3],
+      0.5,
+      0.38,
+      4,
+      color
+    );
+    if (i % 5 === 0) {
+      b.prism(
+        [Math.cos(a) * (r - 1), Math.sin(a) * (r - 1), z],
+        [Math.cos(a + 0.2) * (r + 3.5), Math.sin(a + 0.2) * (r + 3.5), z + 1.6],
+        0.3,
+        0.15,
+        3,
+        NEST_TWIG
+      );
+    }
+  }
+  // The tall grass round it (thin blades, two-sided)
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2 + (i % 3) * 0.17;
+    const r = 11 + (i % 4) * 0.8;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    const h = 4.5 + ((i * 7) % 5) * 0.9;
+    const lean = 1.2 + (i % 3) * 0.5;
+    b.tri(
+      [x - Math.sin(a) * 0.6, y + Math.cos(a) * 0.6, -0.5],
+      [x + Math.sin(a) * 0.6, y - Math.cos(a) * 0.6, -0.5],
+      [x + Math.cos(a) * lean, y + Math.sin(a) * lean, h],
+      NEST_GRASS[i % 3],
+      true
+    );
+  }
+  // A few ferns spreading at its foot
+  for (const [fx, fy, size] of [
+    [-12.5, 5, 1.1],
+    [10.5, -9, 0.9],
+    [3, 13, 1],
+  ]) {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.4;
+      const l = (5 + (i % 3)) * size;
+      b.tri(
+        [fx + Math.cos(a + 0.5) * 0.8, fy + Math.sin(a + 0.5) * 0.8, 0],
+        [fx + Math.cos(a - 0.5) * 0.8, fy + Math.sin(a - 0.5) * 0.8, 0],
+        [fx + Math.cos(a) * l, fy + Math.sin(a) * l, (2.5 + (i % 2)) * size],
+        i % 2 ? "#3f8f3a" : "#2f7a32",
+        true
+      );
+    }
+  }
+  // A bone in the grass, flakes of an older shell on the rim
+  b.prism([-10.5, -8.5, 0.4], [-6.5, -11, 0.5], 0.45, 0.45, 5, BONE);
+  b.blob([-10.7, -8.3, 0.5], 0.9, 0.7, BONE_DARK, 0.15);
+  b.blob([-6.3, -11.2, 0.6], 0.9, 0.7, BONE_DARK, 0.15);
+  for (const [x, y, z, r] of [
+    [7, 7.5, 2.6, 0.4],
+    [-8.4, 2.5, 2.8, 2.1],
+    [12.5, 3, 0.2, 1.2],
+  ]) {
+    b.tri(
+      [x + Math.cos(r) * 1.4, y + Math.sin(r) * 1.4, z],
+      [x - Math.cos(r) * 1.2, y - Math.sin(r) * 1.2, z + 0.3],
+      [x - Math.sin(r) * 1.1, y + Math.cos(r) * 1.1, z + 0.9],
+      EGG_SHELL,
+      true
+    );
+  }
+}
 
 /**
  * Neon Harbour's circuit pieces (`harbourkit`, `harbourtunnel`, tools/hub/circuits.py
