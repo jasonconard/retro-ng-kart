@@ -80,6 +80,17 @@ describe("map-poi: the map's points of interest", () => {
     expect(new Set(stamps).size).toBe(stamps.length);
   });
 
+  it("names each of the desert ruins' points as the map does", () => {
+    const ruins = CARNET_PLACES.find((p) => p.id === "ruines")!;
+    const names = ruins.points.map((p) => p.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) {
+      expect(
+        ISLAND_PLACES.some((p) => p.type === "ruins" && p.name === name)
+      ).toBe(true);
+    }
+  });
+
   it("remembers the kinds hidden", () => {
     expect(loadHiddenKinds().size).toBe(0);
     saveHiddenKinds(new Set(["place", "bridge"]));

@@ -6,11 +6,15 @@ import {
 } from "@angular/core";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 
-/** « 2 nouveaux »: the notebook's pages found and not opened yet (the pause's line) */
+/**
+ * « 2 nouveaux »: the notebook's pages found and not opened yet (the pause's line).
+ * In a narrow menu (phones in portrait: .items is the container) the count alone, the
+ * word kept for the screen readers.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-carnet-fresh",
-  template: `{{ count() }} nouveau{{ count() > 1 ? "x" : "" }}`,
+  template: `{{ count() }}<span> nouveau{{ count() > 1 ? "x" : "" }}</span>`,
   styles: `
     :host {
       flex: none;
@@ -22,6 +26,15 @@ import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
       font-size: 7px;
       text-transform: uppercase;
       white-space: nowrap;
+    }
+    @container (max-width: 360px) {
+      span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
     }
   `,
 })
