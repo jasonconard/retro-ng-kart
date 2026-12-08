@@ -2,8 +2,10 @@
 The island's bridges: where a road's centerline crosses a river or a lake, a real
 bridge over water that stays water (instead of a mound of earth in the river).
 
-- the road's profile (island1_map.finalize): a level deck from bank to bank (the
-  banks' line lifted above the water by the clearance), ramps on the banks;
+- the road's profile (island1_map.finalize, level_deck): a level deck, one height
+  from beyond one bank to beyond the other (the banks' mean, at least the clearance
+  over the water: its spans, each drawn level, never a staircase), ramps on the banks
+  easing into it with no step;
 - the deck's points (lay_bridges, once the other props are placed: they stay where
   they were): the road's points over the water and a ring beside them (DECK_WIDEN
   cells) keep the deck's height (the kart rolls on it) and get both the water and the
@@ -28,6 +30,11 @@ DECK_WIDEN = 1.0
 STRETCH = (0.85, 1.15)
 #: The bridge reaches this far onto each bank beyond the water (map px)
 ABUTMENT = 24
+#: The deck level this far beyond the water along the road (map px): the abutments,
+#: and a span stretched past them (STRETCH), all on the level deck
+DECK_PAD = ABUTMENT + 16
+#: A ramp from the road up (or down) to the deck: at least this long (map px)
+RAMP = 192
 #: Samples (half cells) of the road around its water counted in the crossing
 PAD = 2
 #: Longer than this (map px): a deck on piers whatever the biome
@@ -36,10 +43,11 @@ LONG = 400
 WOOD_BIOMES = ("forest", "jungle", "swamp", "mushroom", "taiga")
 
 
-def walkway_strip(shape, cell, start, direction, length, half):
+def walkway_strip(shape, cell, start, direction, length, half, across=False):
     """The cells (a mask) of a strip from `start` (map px) along the unit `direction`
     over `length` px, `half` px on each side, and each cell's distance along it (px,
-    from `start`; NaN outside)"""
+    from `start`; NaN outside); with `across`, each cell's distance off its axis too
+    (px, NaN outside)"""
     (x0, y0), (dx, dy) = start, direction
     H, W = shape
     reach = length + half + cell
@@ -54,6 +62,10 @@ def walkway_strip(shape, cell, start, direction, length, half):
     along = np.full(shape, np.nan)
     mask[j0:j1, i0:i1] = inside
     along[j0:j1, i0:i1] = np.where(inside, t, np.nan)
+    if across:
+        off = np.full(shape, np.nan)
+        off[j0:j1, i0:i1] = np.where(inside, np.abs(s), np.nan)
+        return mask, along, off
     return mask, along
 
 
@@ -78,21 +90,31 @@ def smoothstep(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def level_deck(prof, req, wet, a, b, ids):
-    """The deck over a crossing (samples a..b of a road's profile, `ids` its wet
-    samples): the straight line from bank to bank, lifted where the water needs it
-    (`req`: the water's surface plus the clearance) by the same amount all across the
-    water, eased back to the banks over the ramps (no hump: the bridge's spans sit
-    level)"""
-    k = np.arange(a, b + 1, dtype=float)
-    lin = prof[a] + (prof[b] - prof[a]) * (k - a) / max(b - a, 1)
-    up = smoothstep(a, ids[0], k) if ids[0] > a else np.ones_like(k)
-    down = 1 - smoothstep(ids[-1], b, k) if b > ids[-1] else np.ones_like(k)
-    plateau = np.minimum(up, down)
-    w = wet[a:b + 1]
-    need = (req[a:b + 1] - lin)[w]
-    amp = max(0.0, need.max()) if need.size else 0.0
-    return lin + amp * plateau
+def level_deck(prof, req, arc, w0, w1, grade, fixed):
+    """The deck over a crossing (a road's profile, px or any unit; `arc` its samples'
+    distance along the road, map px; w0..w1 its samples over the water; `grade` the
+    steepest ramp, height per map px): level from DECK_PAD before the water to DECK_PAD
+    after it (the spans drawn level, one height for all: no step between them), at
+    the banks' mean height, lifted where the water needs it (`req`: the water's
+    surface plus the clearance), eased back to the road on each bank over a ramp of
+    RAMP px at least (longer when the bank is far below or above the deck: never
+    steeper than `grade`), its ends' slopes nil (the ramp meets the deck with no
+    step). `fixed`: the samples another deck holds (left alone, set with this one's).
+    Returns the new profile and the deck's level."""
+    flat = (arc >= arc[w0] - DECK_PAD) & (arc <= arc[w1] + DECK_PAD)
+    f0, f1 = np.nonzero(flat)[0][[0, -1]]
+    level = max(float(req[f0:f1 + 1].max()), (prof[f0] + prof[f1]) / 2)
+    out = prof.copy()
+    for end, side in ((f0, -1), (f1, 1)):
+        # (a smoothstep's steepest slope: 1.5 times its mean)
+        run = max(RAMP, 1.5 * abs(level - prof[end]) / grade)
+        away = side * (arc - arc[end])
+        ramp = (away > 0) & (away < run) & ~fixed
+        t = smoothstep(0, run, away[ramp])
+        out[ramp] = level + (prof[ramp] - level) * t
+    out[flat] = level
+    fixed |= flat
+    return out, level
 
 
 def _kind(fin, names, cross, js, is_, length, trail):

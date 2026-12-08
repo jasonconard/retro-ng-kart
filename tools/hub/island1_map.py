@@ -1451,16 +1451,24 @@ def finalize(data):
         # bridges: a deck from bank to bank, lifted by a hump over the water
         lab1, nspans = ndimage.label(wet)
         ramp = 24  # samples (12 cells) of ramp on each bank
+        arc = np.cumsum(step) * CELL
+        decks = np.full(len(prof), np.nan)
+        fixed = np.zeros(len(prof), bool)
         for span in range(1, nspans + 1):
             ids = np.nonzero(lab1 == span)[0]
             a, b = max(0, ids[0] - ramp), min(len(prof) - 1, ids[-1] + ramp)
             # (the road's centerline over the water: a real bridge, its deck level
-            # from bank to bank, bridges.py)
+            # from bank to bank and beyond its abutments, its ramps easing into it,
+            # bridges.py; held through the smoothing below)
             if over[ids[0]:ids[-1] + 1].any():
                 w = ids[0] + np.nonzero(over[ids[0]:ids[-1] + 1])[0]
                 crossings.append((offset + w[0], offset + w[-1], road_k))
-                prof[a:b + 1] = np.maximum(prof[a:b + 1],
-                                           level_deck(prof, req, wet, a, b, ids))
+                held = fixed.copy()
+                prof, level = level_deck(prof, req, arc, w[0], w[-1],
+                                         ROAD_GRADE / HEIGHT_MAX, fixed)
+                decks[fixed & ~held] = level
+                continue
+            if fixed[a:b + 1].any():
                 continue
             t = np.linspace(0, 1, b - a + 1)
             lin = prof[a] + (prof[b] - prof[a]) * t
@@ -1479,6 +1487,7 @@ def finalize(data):
                 np.where(wet[a:b + 1], np.maximum(prof[a:b + 1], deck), prof[a:b + 1])
         prof = ndimage.gaussian_filter1d(prof, 2, mode="nearest")
         prof = np.where(wet, np.maximum(prof, req), prof)
+        prof = np.where(np.isnan(decks), prof, decks)
         all_pts.append(path)
         all_prof.append(prof)
         offset += len(path)

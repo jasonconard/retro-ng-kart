@@ -246,9 +246,14 @@ swamp; (15 424, 4 544) in the taiga under a trail (heads (15 000, 5 416), (14 95
 
 ### Bridges (`bridges.py`)
 
-Where a road's centreline crosses a river or lake: a level deck from bank to bank
-(BRIDGE_CLEARANCE: 10 px over the water), eased back over 12 cells of ramp on each
-bank: no hump. Its points (the road's over the water and a ring of 1 cell beside it)
+Where a road's centreline crosses a river or lake: a level deck (`level_deck`), one
+height from DECK_PAD px before the water to DECK_PAD px after it (the abutments and a
+stretched span all on it: each span is drawn level at the ground's height under its
+middle, so a sloped deck drew them as a staircase and the kart sank into one end of
+each and floated over the other), at the banks' mean height or BRIDGE_CLEARANCE (10 px)
+over the water if higher, held through the road's smoothing; the road eased into it on
+each bank over RAMP px at least (longer where a bank is far below or above it: never
+steeper than ROAD_GRADE), its slope nil where it meets the deck (no step). Its points (the road's over the water and a ring of 1 cell beside it)
 keep the deck's height with the water + bridge bits. The bridge itself is props along
 the road, one per span (a unit-length model stretched to fit, 85-115 %), 24 px onto
 each bank: `bridgedeck` (concrete on piers, 60 px spans) over the lakes and crossings
@@ -830,8 +835,10 @@ count (`data["ponds"]` minus the lakes). Props:
   crossed too (`carry_over`, if at most WALK_CARRIED px long). Spans: the forest
   trails' `bridgewood` (WALK_TYPE, 24 px, stretched 85-115 %), 6 px onto each bank. The
   pond's points in their strip (WALK_HALF) become a bridge's deck
-  (`bridges.lay_walkway`, at least WALK_CLEARANCE over the pond, level from bank to
-  bank). No plant on them nor WALK_CLEAR px beyond. A cabin (`fishhut`) beside the far
+  (`bridges.lay_walkway`, at least WALK_CLEARANCE over the pond, one level from bank
+  to bank: the banks' mean); the land under its ends and the mud it's carried over
+  brought to that level, eased back to the ground over WALK_RAMP px beyond its ends and
+  WALK_SIDE px beside it (no step onto it). No plant on them nor WALK_CLEAR px beyond. A cabin (`fishhut`) beside the far
   end of a few (CABINS, CABIN_APART).
 
 Their light is the glow map's third box. In the engine: BIOME_WEATHERS `swamp`
@@ -2231,6 +2238,10 @@ scaled by the performance profile. Each biome's list and odds: `BIOME_WEATHERS` 
     .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 
 Reports height spikes (none allowed), bridge decks more than 60 px over their water,
+bridges not level or with a step (`bridge_decks`: every bridge's spans, the roads',
+the swamp's boardwalks, the circuits' own, at one height within DECK_TILT px; the
+ground the kart feels under each span and 6 px past the bridge's ends, its ramps,
+within DECK_STEP px of the span's drawn deck, the shore's facets left out),
 walls of water, props in the water (but WET_OK's) or on a road (but ON_ROAD_OK's and
 ON_ROAD_VARIANTS'), props in an arch or through a pillar (`props_in_arches`), arches
 off their road or a pillar on another road (`arch_faults`), plants and stones through
@@ -2244,7 +2255,9 @@ It also checks `features.json` (`circuit_features.py`: each trap or belt in its
 circuit's square, none in the water; each anti-gravity section in its square, on dry
 flat ground, no prop on its road or wall).
 
-Today: 19 biomes, 43 199 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
+Today: 19 biomes, 43 199 props, 0 spikes, 0 high decks, 26 bridges (tilt 0.0 px,
+step 0.1 px at most; 2.5 px tilt and 0.4 px step on the stone bridge at (10 431,
+11 521) before its deck was levelled), 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; heights 0..1 484 px.

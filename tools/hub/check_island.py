@@ -1,7 +1,7 @@
 """
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
-decks or water far too high, props standing in the water or on a road, big props whose feet
+decks or water far too high, bridges not level or stepping onto their ramps, props standing in the water or on a road, big props whose feet
 float (footings.py), plants and stones through a circuit's solid pieces
 (frost_run.py), props in a site's arch, its passage or through a pillar, an arch
 off its road's centreline or a pillar on another road (arches.py), props of an
@@ -22,6 +22,7 @@ import numpy as np
 from scipy import ndimage
 
 from arches import arch_faults, in_arches
+from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuits import CIRCUITS, _shell_inner, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
@@ -36,6 +37,12 @@ SPIKE = 60.0
 SPIKES_ALLOWED = 0
 #: A bridge's deck at most this high above the lowest water beside it (px)
 DECK_MAX = 60.0
+#: A bridge's spans (each drawn level) all at one height, give or take this (px: a
+#: sloped deck drew them as a staircase, Pont (10 431, 11 521)); the ground the kart
+#: feels under a span and on the ramps just beyond its ends at most this far off its
+#: drawn deck (px: the step onto the bridge)
+DECK_TILT = 0.3
+DECK_STEP = 0.3
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
@@ -168,6 +175,75 @@ def load(base):
     return info, heights, attrs, biomes, props
 
 
+def height_at(h, cell, x, y):
+    """The ground's height (px) at (x, y) map px on the facets the mesh draws (each
+    cell cut along its diagonal from (i, j) to (i + 1, j + 1): island.ts heightAt)"""
+    gx = min(max(x / cell, 0.0), h.shape[1] - 1.001)
+    gy = min(max(y / cell, 0.0), h.shape[0] - 1.001)
+    i, j = int(gx), int(gy)
+    fx, fy = gx - i, gy - j
+    if fx >= fy:
+        return (1 - fx) * h[j, i] + (fx - fy) * h[j, i + 1] + fy * h[j + 1, i + 1]
+    return (1 - fy) * h[j, i] + fx * h[j + 1, i + 1] + (fy - fx) * h[j + 1, i]
+
+
+def bridge_decks(h, water, props, types, cell):
+    """The bridges (bridges.py's over the roads, the swamp's boardwalks, the circuits'
+    own: their spans, each drawn level at the ground's height under its middle) as the
+    kart feels them: per bridge, its middle (x, y), its type, its spans' count, its
+    tilt (px: the highest span's deck above the lowest), its step (px: the most the
+    ground under a span or just beyond its ends, the ramps, is off that span's drawn
+    deck; not on a facet touching the water, its shore: `water` a mask of the
+    points) and where"""
+    spans = []
+    for p in props:
+        kind = types[p[0]] if 0 <= p[0] < len(types) else None
+        if kind in BRIDGE_TYPES:
+            r = np.radians(p[4])
+            spans.append((kind, p[1], p[2], BRIDGE_TYPES[kind] * p[3] / 100.0,
+                          np.sin(r), np.cos(r)))
+    # (a bridge: its spans of a type end to end)
+    group = list(range(len(spans)))
+
+    def root(k):
+        while group[k] != k:
+            group[k] = group[group[k]]
+            k = group[k]
+        return k
+    for a in range(len(spans)):
+        for b in range(a + 1, len(spans)):
+            sa, sb = spans[a], spans[b]
+            if sa[0] == sb[0] and np.hypot(sa[1] - sb[1], sa[2] - sb[2]) < \
+                    0.6 * (sa[3] + sb[3]) + 4:
+                group[root(a)] = root(b)
+    bridges = {}
+    for k, s in enumerate(spans):
+        bridges.setdefault(root(k), []).append(s)
+    out = []
+    for chain in bridges.values():
+        ux, uy = chain[0][4], chain[0][5]
+        chain.sort(key=lambda s: s[1] * ux + s[2] * uy)
+        decks = [height_at(h, cell, s[1], s[2]) for s in chain]
+        step, where = 0.0, (chain[0][1], chain[0][2])
+        for n, (s, z) in enumerate(zip(chain, decks)):
+            # (its length, a little beyond the bridge's two ends: the ramps' joins)
+            lo = -s[3] / 2 - (6 if n == 0 else 0)
+            hi = s[3] / 2 + (6 if n == len(chain) - 1 else 0)
+            sign = 1 if s[4] * ux + s[5] * uy >= 0 else -1
+            for t in np.arange(lo, hi + 0.1, 2.0):
+                x, y = s[1] + sign * t * s[4], s[2] + sign * t * s[5]
+                i, j = int(x // cell), int(y // cell)
+                if water[max(0, j):j + 2, max(0, i):i + 2].any():
+                    continue
+                if abs(height_at(h, cell, x, y) - z) > step:
+                    step, where = abs(height_at(h, cell, x, y) - z), (x, y)
+        out.append({"x": int(np.mean([s[1] for s in chain])),
+                    "y": int(np.mean([s[2] for s in chain])), "kind": chain[0][0],
+                    "spans": len(chain), "tilt": max(decks) - min(decks),
+                    "step": step, "at": (int(where[0]), int(where[1]))})
+    return sorted(out, key=lambda b: (b["x"], b["y"]))
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     base = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..",
@@ -226,6 +302,25 @@ def main():
                                 "(%d, %d) %.0f px" % (i * cell, j * cell, h[j, i])
                                 for j, i in decks[:6])))
 
+    # The bridges' decks level, their ramps meeting them with no step
+    types = info["propTypes"]
+    decks = bridge_decks(h, water, props, types, cell)
+    tilted = [d for d in decks if d["tilt"] > DECK_TILT]
+    stepped = [d for d in decks if d["step"] > DECK_STEP]
+    report["bridge_decks"] = "%d, tilt %.1f px, step %.1f px at most" % (
+        len(decks), max([d["tilt"] for d in decks] + [0]),
+        max([d["step"] for d in decks] + [0]))
+    if tilted:
+        problems.append("%d bridges not level (spans more than %.1f px apart), first: "
+                        "%s" % (len(tilted), DECK_TILT, ", ".join(
+                            "%s (%d, %d) %.1f px" % (d["kind"], d["x"], d["y"], d["tilt"])
+                            for d in tilted[:6])))
+    if stepped:
+        problems.append("%d bridges with a step onto or along their deck (more than "
+                        "%.1f px), first: %s" % (len(stepped), DECK_STEP, ", ".join(
+                            "%s (%d, %d) %.1f px" % (d["kind"], *d["at"], d["step"])
+                            for d in stepped[:6])))
+
     # Water higher than all its land neighbours by far (a wall of water)
     land_max = ndimage.grey_dilation(np.where(water, -1e9, h), size=3)
     walls = np.argwhere(water & (land_max > -1e8) & (h - land_max > 30))
@@ -236,7 +331,6 @@ def main():
                             "(%d, %d)" % (i * cell, j * cell) for j, i in walls[:6])))
 
     # Props
-    types = info["propTypes"]
     unknown = [p for p in props if not 0 <= p[0] < len(types)]
     report["props"] = len(props)
     if unknown:
