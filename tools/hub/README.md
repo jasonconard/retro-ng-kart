@@ -62,7 +62,8 @@ placed where it was; most remove the plants under their own pieces.
    `place_crystal_waste_props`, `place_race_buildings`, the banks shaped again,
    `place_swamp_glow`, the plants (`PROP_RULES`), the lampposts (`lay_lampposts`),
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
-   `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`.
+   `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`,
+   `place_dragon_bones`.
 5. The late roads (`lay_late_roads`: the last `LATE_ROADS` of `ROADS`) and the late
    circuits, then `clear_late_ground` and their lampposts.
 6. `lay_bridges` (`bridges.py`).
@@ -920,7 +921,7 @@ Today: the ship at (19 210, 14 540), the pad at (19 177, 15 476), 36 debris.
 A small secret (a player's idea): on the little island of grass in the sand west of
 the road to the oasis, a meadow patch of 30 cells in a hollow of the dunes.
 
-- `place_dino_egg` (last in `place_props`, after the wildlife; SEED + 2630 for its
+- `place_dino_egg` (in `place_props`, after the wildlife; SEED + 2630 for its
   turn): finds the patch again in the biomes (the meadow's connected cells nearest to
   TARGET (15 723, 12 085), within TARGET_REACH, at most PATCH_MAX cells), stands one
   `dinoegg` (scale SCALE = 170) at its middle and removes the small things on the
@@ -939,6 +940,46 @@ the road to the oasis, a meadow patch of 30 cells in a hollow of the dunes.
   160, its photo `assets/img/carnet/oeuf-dinosaure.webp`).
 
 Today: the egg at (15 743, 12 065), 1 small prop removed.
+
+### The dragon's skeleton (`dragon_bones.py`)
+
+A player's idea: lost in the pale rock waste north-east of Frost Peak, the skeleton of
+a gigantic dragon lying in the snow (~600 px from its skull to its tail's tip), half
+sunk here and there; the kart drives right through its rib cage, as through a tunnel.
+No road nor trail within ~2 000 px: none laid to it (the waste is driven over).
+
+- `place_dragon_bones` (last in `place_props`, after the dinosaur egg; SEED + 2640 for
+  which side the neck turns to and the small turns of the neck, tail and wings): the
+  axis runs across the slope (its gradient read GRADE_REACH px round TARGET (21 441,
+  4 235)), the cage's floor level from end to end. One type, `dragonbone` (scale 67: a
+  model unit ~1 px), in variants (its hue's low bits): RIBS = 8 rib segments (2)
+  RIB_STEP = 26 px apart along the axis (RIB_SIZES, smaller toward the ends), the
+  pelvis (8) on the last, the spine going down (4) from the cage's front (the neck)
+  and back (the tail's root) to either side, the skull (1, SKULL_SIZE) at the neck's
+  end, three tail segments (16, TAIL_TURNS, each TAIL_SHRINK smaller) snaking on the
+  ground and its tip (32), two wings (64: one spread, one folded back) and four legs
+  (128) beside the cage: 22 pieces.
+- On the rough ground (~0.3 slope): `dragonbone` is a sloped prop (island.ts
+  SLOPED_PROPS, span 256): each piece's hue carries its grade along its model's y (a
+  rib's two feet on their own ground, the neck's, the tail's and the wings' ends down
+  on theirs) and its lift (the arches level with their feet's middle).
+- The model (`hub-props.ts` `dragonBoneParts`, DRAGON_BONE): bones as open tubes with
+  their rings carried along them (`dragonTube`), ivory and grey, snow (some frost) on
+  the faces turned up (their albedo); the skull lofted through six sections, its upper
+  jaw raised off the lower one on the ground, teeth, dark empty orbits under a brow,
+  great horns swept back and up; the wing's arm raised, four fingers fanning to the
+  ground, torn membrane rags; the legs' toes clawed into the ground. ~3 600 vertices
+  for all eight pieces (each instance draws them all, the others folded).
+- Solid (island.ts SOLID_VARIANTS): the ribs' feet (y ±59: the passage between them
+  ~110 px wide, ~90 px under the vertebrae), the skull, the legs; the spine, pelvis,
+  tail and wings stop nothing. The props in the way (CLEAR px round the bones, the
+  passage and PASSAGE_END px beyond its ends) are taken away, the birds left.
+- A landmark (LANDMARK_VARIANTS: skull, cage, spine, pelvis, wings). Not LOOSE
+  (`soft_steps.py`): the ground round its pieces stays as it was laid on.
+- The notebook: « La cage du dragon » (`carnet-catalog.ts`, region montagne, radius
+  220, its photo `assets/img/carnet/squelette-dragon.webp`).
+
+Today: 22 pieces round (21 441, 4 235), axis (0.76, -0.66), 6 props removed.
 
 ### The glowing mushroom forest (`place_glow_forest`)
 

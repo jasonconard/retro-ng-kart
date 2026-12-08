@@ -2002,6 +2002,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A huge speckled egg leaning in its nest (~16 high, its nest ~11.5 round): see
    * dinoEgg() */
   dinoegg: (b) => dinoEgg(b),
+  // ---- The dragon's skeleton in the rock waste (dragon_bones.py) ----
+  /** Its skull, a segment of its rib cage (the kart under its arches), its spine
+   * going down, its pelvis, a segment of its tail, its tail's tip, a wing or a leg:
+   * PARTS, its variants (dragonBoneParts) */
+  dragonbone: () => undefined,
 };
 
 const EGG_SHELL = "#f6d898";
@@ -2266,6 +2271,618 @@ function dinoNest(b: LowPolyBuilder) {
       [x - Math.sin(r) * 1.1, y + Math.cos(r) * 1.1, z + 0.9],
       EGG_SHELL,
       true
+    );
+  }
+}
+
+// ---- The dragon's skeleton in the rock waste (tools/hub/dragon_bones.py) ----
+
+const DRAGON_IVORY = "#e4d9bf";
+const DRAGON_IVORY_LIGHT = "#efe6d0";
+const DRAGON_GREY = "#b3ab9b";
+const DRAGON_GREY_DARK = "#8b8476";
+const DRAGON_HOLLOW = "#2b2622";
+const DRAGON_SNOW = "#f3f7fa";
+const DRAGON_FROST = "#dbe7ee";
+const DRAGON_HORN = "#8f8574";
+const DRAGON_CLAW = "#5f574c";
+const DRAGON_MEMBRANE = ["#6e5d53", "#5a4b43", "#7a6a5c"];
+
+/**
+ * The skeleton's pieces (model units, a map px each at its scale 67, dragon_bones.py):
+ * a rib's foot from the spine (along y), the top of the cage's vertebra, the spine's
+ * piece going down (its chord along y), the tail's segment (along -y), the skull, the
+ * wing and the leg (along y); the variants' bits
+ */
+export const DRAGON_BONE = {
+  ribFoot: 58,
+  spineTop: 90,
+  spineLength: 120,
+  tailLength: 85,
+  skullLength: 100,
+  wingLength: 170,
+  legLength: 80,
+  bits: {
+    skull: 1,
+    rib: 2,
+    spine: 4,
+    pelvis: 8,
+    tail: 16,
+    tailTip: 32,
+    wing: 64,
+    leg: 128,
+  },
+};
+
+/**
+ * A bone face's colour by its outward normal: snow (some frost) on the faces turned
+ * up, the weathered grey under, ivory (lighter, greyer by turns) on the sides
+ */
+function dragonShade(
+  nz: number,
+  k: number,
+  palette?: readonly string[]
+): string {
+  if (nz > 0.45) {
+    return k % 5 === 2 ? DRAGON_FROST : DRAGON_SNOW;
+  }
+  if (palette) {
+    return palette[k % palette.length];
+  }
+  if (nz < -0.35) {
+    return DRAGON_GREY_DARK;
+  }
+  return [DRAGON_IVORY, DRAGON_IVORY_LIGHT, DRAGON_IVORY, DRAGON_GREY][k % 4];
+}
+
+/** A quad coloured by its normal out of `center` (dragonShade) */
+function dragonQuad(
+  b: LowPolyBuilder,
+  p: readonly Vec[],
+  center: Vec,
+  k: number,
+  palette?: readonly string[]
+) {
+  const c = [0, 1, 2].map(
+    (i) => (p[0][i] + p[1][i] + p[2][i] + p[3][i]) / 4 - center[i]
+  );
+  const nz = c[2] / (Math.hypot(c[0], c[1], c[2]) || 1);
+  const color = dragonShade(nz, k, palette);
+  b.tri(p[0], p[1], p[2], color);
+  b.tri(p[0], p[2], p[3], color);
+}
+
+/**
+ * A bone along `points` (its radius at each), `sides` faces round, open at its ends
+ * (sunk, or joined to the next): its rings carried along it (no twist), snow on the
+ * faces turned up (dragonShade)
+ */
+function dragonTube(
+  b: LowPolyBuilder,
+  points: readonly Vec[],
+  radii: readonly number[],
+  sides = 5,
+  palette?: readonly string[]
+) {
+  const n = points.length;
+  const tangent = (i: number) => {
+    const a = points[Math.max(0, i - 1)];
+    const c = points[Math.min(n - 1, i + 1)];
+    return new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize();
+  };
+  let t = tangent(0);
+  let u = new Vector3()
+    .crossVectors(
+      t,
+      Math.abs(t.z) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1)
+    )
+    .normalize();
+  const rings: Vec[][] = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      // (the last ring's side carried onto this one's plane)
+      t = tangent(i);
+      u = u.addScaledVector(t, -u.dot(t)).normalize();
+    }
+    const w = new Vector3().crossVectors(t, u);
+    const p = points[i];
+    rings.push(
+      Array.from({ length: sides }, (_, s) => {
+        const a = (s / sides) * Math.PI * 2;
+        const cos = Math.cos(a) * radii[i];
+        const sin = Math.sin(a) * radii[i];
+        return [
+          p[0] + u.x * cos + w.x * sin,
+          p[1] + u.y * cos + w.y * sin,
+          p[2] + u.z * cos + w.z * sin,
+        ] as Vec;
+      })
+    );
+  }
+  for (let i = 0; i + 1 < n; i++) {
+    const mid: Vec = [
+      (points[i][0] + points[i + 1][0]) / 2,
+      (points[i][1] + points[i + 1][1]) / 2,
+      (points[i][2] + points[i + 1][2]) / 2,
+    ];
+    for (let s = 0; s < sides; s++) {
+      const s1 = (s + 1) % sides;
+      dragonQuad(
+        b,
+        [rings[i][s], rings[i][s1], rings[i + 1][s1], rings[i + 1][s]],
+        mid,
+        i * 3 + s,
+        palette
+      );
+    }
+  }
+}
+
+/** A point along a polyline through `points` at share `t` (0..1 of its segments) */
+function dragonAlong(points: readonly Vec[], t: number): Vec {
+  const f = Math.min(
+    points.length - 1.0001,
+    Math.max(0, t * (points.length - 1))
+  );
+  const i = Math.floor(f);
+  const k = f - i;
+  return [0, 1, 2].map(
+    (j) => points[i][j] * (1 - k) + points[i + 1][j] * k
+  ) as Vec;
+}
+
+/**
+ * The dragon's skeleton (`dragonbone`, tools/hub/dragon_bones.py), one piece per
+ * variant (the prop's 6th number's low bits, under its slope span: island.ts
+ * SLOPED_PROPS, each piece leaning with the ground along its y), ivory and grey bone,
+ * snow on the faces turned up:
+ *
+ * - 1: the skull along +y (its back at the origin, its snout ~100 on), its upper jaw
+ *   raised off the lower one lying on the ground, teeth, empty orbits, two great horns
+ *   swept back and up;
+ * - 2: a segment of the rib cage: its vertebra on top (along x, ~92 up) and a pair of
+ *   ribs arching down to the ground either side (their feet at y ±58): the kart drives
+ *   under them along x;
+ * - 4: the spine going down from the cage's top (the origin, 90 up) to the ground
+ *   (~120 along +y, curving): the neck, the tail's root;
+ * - 8: the pelvis on the cage's segment (as 2: its blades over the spine);
+ * - 16: a segment of the tail on the ground from its big end (the origin) along -y,
+ *   tapering, its spines up;
+ * - 32: the tail's tip: a bony spade;
+ * - 64: a wing along +y: its arm raised from the shoulder (the origin) to the elbow,
+ *   down to the wrist, four long fingers fanning to the ground, rags of membrane;
+ * - 128: a leg lying along +y, its knee up, four toes clawed into the ground.
+ *
+ * Within their solids (island.ts SOLID_VARIANTS): the skull's, the ribs' feet, the leg's
+ */
+function dragonBoneParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = DRAGON_BONE.bits;
+  part(bits.skull, 1, 0, () => dragonSkull(b));
+  part(bits.rib, 1, 0, () => dragonRibs(b));
+  part(bits.spine, 1, 0, () => {
+    const { spineTop, spineLength } = DRAGON_BONE;
+    const points: Vec[] = [];
+    const radii: number[] = [];
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8;
+      // (level as it leaves the cage, down to the ground, a little into it)
+      points.push([
+        -14 * Math.sin(Math.PI * t),
+        spineLength * t,
+        spineTop * (1 - t) ** 2 * (1 + 2 * t) - 3 * t,
+      ]);
+      radii.push(5 - 1.4 * t);
+    }
+    dragonTube(b, points, radii, 5);
+    // (each vertebra's spine, up)
+    for (let k = 0; k < 8; k++) {
+      const p = dragonAlong(points, (k + 0.5) / 8);
+      const r = radii[k];
+      dragonTube(
+        b,
+        [
+          [p[0], p[1], p[2] + r * 0.6],
+          [p[0], p[1] - 2, p[2] + r + 5 - k * 0.3],
+        ],
+        [1.6, 0.3],
+        4
+      );
+    }
+  });
+  part(bits.pelvis, 1, 0, () => {
+    for (const s of [-1, 1]) {
+      // (its blade over the spine, a little thick, its bar down to the hip)
+      const top: Vec[] = [
+        [-20, s * 5, 92],
+        [12, s * 5, 95],
+        [16, s * 27, 80],
+        [-16, s * 31, 75],
+      ];
+      const under = top.map(([x, y, z]) => [x, y, z - 3] as Vec);
+      dragonQuad(b, top, [0, s * 16, 70], 0);
+      dragonQuad(
+        b,
+        [under[3], under[2], under[1], under[0]],
+        [0, s * 16, 99],
+        1
+      );
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        dragonQuad(
+          b,
+          [top[i], under[i], under[j], top[j]],
+          [-2, s * 16, 85],
+          i
+        );
+      }
+      dragonTube(
+        b,
+        [
+          [-8, s * 28, 78],
+          [-14, s * 40, 60],
+          [-22, s * 50, 40],
+        ],
+        [3, 2.6, 3.2],
+        5
+      );
+    }
+    b.blob([-4, 0, 95], 6, 4, DRAGON_IVORY_LIGHT, 0.15);
+  });
+  part(bits.tail, 1, 0, () => {
+    const { tailLength } = DRAGON_BONE;
+    const points: Vec[] = [];
+    const radii: number[] = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      points.push([5 * Math.sin(Math.PI * 2 * t), -tailLength * t, 1.2]);
+      radii.push(4 - 1.1 * t);
+    }
+    dragonTube(b, points, radii, 5);
+    for (let k = 0; k < 6; k++) {
+      const p = dragonAlong(points, (k + 0.5) / 6);
+      const r = radii[k];
+      b.tri(
+        [p[0], p[1] + 2.5, p[2] + r * 0.7],
+        [p[0], p[1] - 2.5, p[2] + r * 0.7],
+        [p[0], p[1] - 3.5, p[2] + r + 4 - k * 0.4],
+        DRAGON_IVORY,
+        true
+      );
+    }
+  });
+  part(bits.tailTip, 1, 0, () => {
+    dragonTube(
+      b,
+      [
+        [0, 0, 1.2],
+        [2, -14, 1.4],
+        [0, -30, 1.8],
+      ],
+      [2.9, 2.2, 1.6],
+      5
+    );
+    // (the spade: a flat diamond, its ridge raised)
+    const ridge: Vec = [0, -46, 4.5];
+    const rim: Vec[] = [
+      [0, -28, 2],
+      [14, -46, 2.5],
+      [0, -72, 2],
+      [-14, -46, 2.5],
+    ];
+    for (let i = 0; i < 4; i++) {
+      b.tri(
+        rim[i],
+        rim[(i + 1) % 4],
+        ridge,
+        i % 2 ? DRAGON_GREY : DRAGON_IVORY,
+        true
+      );
+    }
+  });
+  part(bits.wing, 1, 0, () => dragonWing(b));
+  part(bits.leg, 1, 0, () => dragonLeg(b));
+}
+
+/** The cage's segment: its vertebra along x on top, its two ribs down to y ±58 */
+function dragonRibs(b: LowPolyBuilder) {
+  const top = DRAGON_BONE.spineTop + 2;
+  dragonTube(
+    b,
+    [
+      [-15, 0, top - 2],
+      [0, 0, top],
+      [15, 0, top - 2],
+    ],
+    [4.5, 5.2, 4.5],
+    5
+  );
+  dragonTube(
+    b,
+    [
+      [0, 0, top + 3],
+      [-3, 0, top + 12],
+      [-6, 0, top + 21],
+    ],
+    [2.6, 1.6, 0.3],
+    4
+  );
+  // (across y, z: out from the spine, its widest at mid-height, its foot sunk)
+  const curve = [
+    [4, 91],
+    [22, 88],
+    [40, 80],
+    [53, 66],
+    [61, 48],
+    [64, 30],
+    [62, 12],
+    [59, -4],
+    [57, -18],
+  ];
+  const radii = [3.2, 3.6, 4, 4.3, 4.4, 4.3, 4, 3.8, 3.6];
+  for (const s of [-1, 1]) {
+    dragonTube(
+      b,
+      curve.map(([y, z], i) => [-0.9 * i, s * y, z] as Vec),
+      radii,
+      5
+    );
+  }
+}
+
+/**
+ * The skull along +y: its upper part (cranium and upper jaw) lofted through its
+ * sections and raised round its hinge (the jaw ajar), its lower jaw on the ground
+ */
+function dragonSkull(b: LowPolyBuilder) {
+  // (the upper part raised round the hinge at y 14, z 8)
+  const lift = (14 * Math.PI) / 180;
+  const cos = Math.cos(lift);
+  const sin = Math.sin(lift);
+  const up = ([x, y, z]: Vec): Vec => [
+    x,
+    14 + (y - 14) * cos - (z - 8) * sin,
+    8 + (z - 8) * cos + (y - 14) * sin,
+  ];
+  // Its sections: y, half width, bottom, top
+  const sections = [
+    [0, 17, 6, 34],
+    [18, 22, 6, 40],
+    [38, 19, 7, 33],
+    [58, 13, 8, 24],
+    [80, 10, 9, 18],
+    [100, 7, 9, 13],
+  ];
+  const ring = ([y, hw, zb, zt]: number[]): Vec[] => {
+    const mid = zb + (zt - zb) * 0.45;
+    return (
+      [
+        [-hw, y, zb],
+        [-hw * 1.05, y, mid],
+        [-hw * 0.6, y, zt],
+        [hw * 0.6, y, zt],
+        [hw * 1.05, y, mid],
+        [hw, y, zb],
+      ] as Vec[]
+    ).map(up);
+  };
+  const rings = sections.map(ring);
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const [y0, , zb0, zt0] = sections[i];
+    const [y1, , zb1, zt1] = sections[i + 1];
+    const center = up([0, (y0 + y1) / 2, (zb0 + zt0 + zb1 + zt1) / 4]);
+    for (let s = 0; s < 6; s++) {
+      const s1 = (s + 1) % 6;
+      dragonQuad(
+        b,
+        [rings[i][s], rings[i][s1], rings[i + 1][s1], rings[i + 1][s]],
+        center,
+        i * 2 + s
+      );
+    }
+  }
+  // (its back and its snout closed)
+  for (const [k, face] of [
+    [0, -1],
+    [rings.length - 1, 1],
+  ]) {
+    const r = rings[k];
+    const center = up([0, sections[k][0] - face * 6, 20]);
+    dragonQuad(b, [r[0], r[1], r[4], r[5]], center, 1);
+    dragonQuad(b, [r[1], r[2], r[3], r[4]], center, 2);
+  }
+  // The orbits: empty, dark, under a brow ridge; the nostrils
+  for (const s of [-1, 1]) {
+    // (on its upper side's face, its normal out (0.86, 0.51), along y and the slant)
+    const c: Vec = [s * 16.6, 35, 26];
+    const n: Vec = [s * 0.86, 0, 0.51];
+    const slant: Vec = [-s * 0.51, 0, 0.86];
+    const at = (dy: number, ds: number): Vec =>
+      up([
+        c[0] + slant[0] * ds + n[0] * 0.6,
+        c[1] + dy,
+        c[2] + slant[2] * ds + n[2] * 0.6,
+      ]);
+    const eye = [at(-7, 0), at(0, 4.5), at(7, 0.5), at(0, -4)];
+    b.tri(eye[0], eye[1], eye[2], DRAGON_HOLLOW, true);
+    b.tri(eye[0], eye[2], eye[3], DRAGON_HOLLOW, true);
+    dragonTube(
+      b,
+      [up([s * 13, 26, 35]), up([s * 16.5, 35, 33.5]), up([s * 16, 45, 30])],
+      [2.2, 2.6, 1.8],
+      4
+    );
+    b.tri(
+      up([s * 2, 90, 13.6]),
+      up([s * 6, 93, 13.4]),
+      up([s * 3, 96, 13.2]),
+      DRAGON_HOLLOW,
+      true
+    );
+  }
+  // The teeth: down from the upper jaw, up from the lower, a fang each side
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 6; k++) {
+      const y = 50 + k * 8.5;
+      const hw = 13 - (k * 6) / 6;
+      const zb = 8 + k * 0.2;
+      const long = k === 4 ? 9 : 4.5;
+      b.tri(
+        up([s * hw * 0.92, y - 2, zb]),
+        up([s * hw * 0.92, y + 2, zb]),
+        up([s * hw * 0.88, y, zb - long]),
+        DRAGON_IVORY_LIGHT,
+        true
+      );
+    }
+    for (let k = 0; k < 5; k++) {
+      const y = 40 + k * 11;
+      const x = s * (15 - k * 1.7);
+      b.tri(
+        [x, y - 2, 5],
+        [x, y + 2, 5],
+        [x * 0.98, y + 0.5, 10],
+        DRAGON_IVORY_LIGHT,
+        true
+      );
+    }
+    // (its lower jaw lying on the ground, half sunk)
+    dragonTube(
+      b,
+      [
+        [s * 17, 12, 5],
+        [s * 15, 50, 3.5],
+        [s * 7, 96, 3],
+      ],
+      [3.8, 3.1, 2.7],
+      4
+    );
+    // (its great horns swept back and up, its small spikes along its back)
+    dragonTube(
+      b,
+      [
+        up([s * 13, 8, 32]),
+        up([s * 24, -4, 48]),
+        up([s * 32, -20, 62]),
+        up([s * 34, -36, 80]),
+        up([s * 30, -44, 96]),
+      ],
+      [7, 5.8, 4.4, 2.6, 0.3],
+      5,
+      [DRAGON_HORN, DRAGON_GREY_DARK, DRAGON_HORN]
+    );
+    for (const [x, z] of [
+      [16, 20],
+      [11, 28],
+    ]) {
+      dragonTube(
+        b,
+        [up([s * x, 2, z]), up([s * (x + 9), -10, z + 3])],
+        [2.4, 0.2],
+        4
+      );
+    }
+  }
+  dragonTube(
+    b,
+    [
+      [-7, 96, 3],
+      [7, 96, 3],
+    ],
+    [2.7, 2.7],
+    4
+  );
+  dragonTube(b, [up([0, 4, 36]), up([0, -8, 48])], [3, 0.2], 4);
+}
+
+/**
+ * A wing along +y: the arm from the shoulder (the origin) up to the elbow and down to
+ * the wrist, its thumb's claw, four fingers fanning down to the ground, rags of its
+ * membrane between them and from the arm
+ */
+function dragonWing(b: LowPolyBuilder) {
+  const elbow: Vec = [-6, 46, 52];
+  const wrist: Vec = [-20, 104, 24];
+  dragonTube(b, [[0, 0, 6], [-4, 22, 30], elbow], [4.6, 4, 4.8], 5);
+  dragonTube(b, [elbow, [-14, 78, 42], wrist], [3.8, 3.2, 3.8], 5);
+  dragonTube(
+    b,
+    [
+      [-4, 50, 50],
+      [-11, 80, 39],
+      [-17, 102, 22],
+    ],
+    [2, 1.8, 2],
+    4
+  );
+  b.blob(elbow, 5.4, 5, DRAGON_IVORY, 0.15);
+  b.blob(wrist, 5, 4.4, DRAGON_IVORY_LIGHT, 0.15);
+  dragonTube(b, [wrist, [-12, 110, 30], [-8, 108, 35]], [1.8, 1.1, 0.2], 4, [
+    DRAGON_CLAW,
+  ]);
+  const tips: Vec[] = [
+    [-92, 150, -1],
+    [-64, 172, -1],
+    [-30, 178, -1],
+    [0, 166, -1.5],
+  ];
+  const fingers = tips.map((tip, i) => {
+    const mid: Vec = [
+      (wrist[0] + tip[0]) / 2,
+      (wrist[1] + tip[1]) / 2,
+      (wrist[2] + tip[2]) / 2 + 12 - i * 2,
+    ];
+    const points = [wrist, mid, tip];
+    dragonTube(b, points, [2.4, 1.6, 0.5], 4);
+    return points;
+  });
+  // The membrane's rags (dry, torn: two-sided)
+  const f = (i: number, t: number) => dragonAlong(fingers[i], t);
+  const rag = (a: Vec, c: Vec, d: Vec, k: number) =>
+    b.tri(a, c, d, DRAGON_MEMBRANE[k % DRAGON_MEMBRANE.length], true);
+  rag(f(0, 0.1), f(0, 0.8), f(1, 0.6), 0);
+  rag(f(0, 0.1), f(1, 0.6), f(1, 0.15), 1);
+  rag(f(1, 0.3), f(1, 0.9), f(2, 0.45), 2);
+  rag(f(2, 0.55), f(2, 0.95), f(3, 0.8), 0);
+  rag(f(3, 0.2), f(3, 0.7), [-2, 120, 0], 1);
+  rag([0, 6, 8], elbow, [-36, 64, 0], 2);
+  rag(dragonAlong([elbow, wrist], 0.5), wrist, [-34, 96, 2], 0);
+}
+
+/** A leg lying along +y: its thigh from the body to the knee, its shin down to the
+ * ankle, four toes spread on the ground, their claws hooked into it */
+function dragonLeg(b: LowPolyBuilder) {
+  const knee: Vec = [3, 34, 26];
+  const ankle: Vec = [6, 60, 3];
+  dragonTube(b, [[0, 0, 12], [2, 18, 24], knee], [5, 4.2, 4.8], 5);
+  dragonTube(b, [knee, [5, 48, 14], ankle], [4, 3.4, 3.6], 5);
+  b.blob(knee, 5.4, 5, DRAGON_IVORY, 0.15);
+  b.blob(ankle, 4.4, 3.6, DRAGON_IVORY_LIGHT, 0.15);
+  for (const [x, y] of [
+    [-8, 76],
+    [2, 82],
+    [12, 81],
+    [20, 72],
+  ]) {
+    const end: Vec = [x, y, 1.5];
+    const dx = x - ankle[0];
+    const dy = y - ankle[1];
+    const n = Math.hypot(dx, dy);
+    dragonTube(
+      b,
+      [ankle, [(ankle[0] + x) / 2, (ankle[1] + y) / 2, 3.5], end],
+      [2.2, 1.8, 1.5],
+      4
+    );
+    dragonTube(
+      b,
+      [
+        end,
+        [x + (dx / n) * 4, y + (dy / n) * 4, 2.6],
+        [x + (dx / n) * 8, y + (dy / n) * 8, -1.5],
+      ],
+      [1.5, 1, 0.15],
+      4,
+      [DRAGON_CLAW]
     );
   }
 }
@@ -14019,6 +14636,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   harbourkit: harbourKitParts,
   harbourtunnel: harbourTunnelParts,
   harbourbox: harbourBoxParts,
+  dragonbone: dragonBoneParts,
 };
 
 /**

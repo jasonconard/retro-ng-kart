@@ -950,6 +950,25 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     ],
     4: 2.6,
   },
+  // (the dragon's skeleton in the rock waste, dragon_bones.py: its skull, its ribs'
+  // feet either side of the cage (the kart between them, under the arches), its legs;
+  // its spine, pelvis, tail and wings, low or high, stop nothing)
+  dragonbone: {
+    1: [[0, 46, 24, 53]],
+    2: [
+      [-6, 59, 5, 5.5],
+      [-6, -59, 5, 5.5],
+    ],
+    4: 0,
+    8: 0,
+    16: 0,
+    32: 0,
+    64: 0,
+    128: [
+      [2, 28, 6, 28],
+      [6, 72, 17, 16],
+    ],
+  },
 };
 /**
  * The props laid along a sloping road, leaning with it (mountain_roads.py): by type,
@@ -971,6 +990,9 @@ export const SLOPED_PROPS: Record<string, number> = {
   // (Dédale Ninja's covered galleries over its stairs and its chute's rails,
   // ninja_castle.py; its walls, base and parapets level, their hue under the span)
   castlewall: 256,
+  // (the dragon's skeleton: each piece on the rough ground along its y, its rib
+  // cage's feet on theirs, dragon_bones.py)
+  dragonbone: 256,
 };
 /** A sloped prop's grade code for a level road, its codes, its lift code for none */
 export const SLOPE_ZERO = 64;
