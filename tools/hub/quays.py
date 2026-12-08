@@ -6,18 +6,25 @@ halfway to the water point: a soft beach): a quay, its edge QUAY_LIP_MIN to QUAY
 over the water's surface, a near vertical wall down to the water, grey concrete.
 
 - The relief: every land point within QUAY_REACH cells of the water in the city raised
-  (never lowered) to the quay's top: QUAY_OVER px over the nearest street beyond the
-  promenade (smoothed along the quay over CREST_SMOOTH cells), but at least
-  QUAY_LIP_MIN and at most QUAY_LIP px over its nearest water's surface (the highest
-  one next to the first ring); flat over QUAY_FLAT cells (the promenade, promenade.py),
-  falling QUAY_FALL px per cell beyond back to the ground (the city's ground is only
-  0 to 5 px above the water: no levee between the street and the water where the
-  street is QUAY_LIP_MIN - QUAY_OVER px over it or more; along the river, whose
-  surface steps down beside flat lots, the water is lowered first (_lower_rivers:
-  RIVER_LIP - QUAY_OVER px under the lowest street of each cross-section, flat from
-  bank to bank, never stepping up nor falling more than RIVER_STEP px a point where it
-  did not: no levee but where the two banks' streets differ by more than RIVER_WALL;
-  the export prints how many such points).
+  to the quay's top: QUAY_OVER px over the nearest street beyond the promenade on the
+  same bank (_bank_ref: across the land, not the water; smoothed along the quay over
+  CREST_SMOOTH cells), but at least QUAY_LIP_MIN and at most QUAY_LIP px over its
+  nearest water's surface (the highest one next to the first ring); flat over
+  QUAY_FLAT cells (the promenade, promenade.py), falling QUAY_FALL px per cell beyond
+  back to the ground (the city's ground is only 0 to 5 px above the water: no levee
+  between the street and the water where the street is QUAY_LIP_MIN - QUAY_OVER px
+  over it or more). Along the river, whose surface steps down beside flat lots, the
+  water is lowered first (_lower_rivers: RIVER_LIP - QUAY_OVER px under the lowest
+  street of each cross-section, flat from bank to bank, never stepping up nor falling
+  more than RIVER_STEP px a point where it did not: no new fall), then the quay has
+  two heights: QUAY_OVER over its own street on each bank (never more, smoothed or
+  not: the streets step down the slope), the higher bank's wall as high as its street
+  is over the water (up to RIVER_WALL px: beyond, the difference split, a low levee
+  on the lower bank; the export prints how many points stand over their street), the
+  bank higher than its street lowered to it (rising back QUAY_FALL px per cell beyond
+  the promenade). Behind the promenade, within STREET_FLOOR cells of the water, no
+  hollow: the streets' own filled (a grey closing), the ground between the quay and
+  its street raised to the street's height (an old beach's slope under the city).
   fin["promenade"]: the ground paved by promenade.py (QUAY_FLAT cells from the water
   by a wall, the buildings' lots included), fin["promenade_reach"]: as far as its
   paving may go (QUAY_PAVE cells).
@@ -72,6 +79,9 @@ CREST_SMOOTH = 2.0
 QUAY_REACH = 7
 QUAY_FLAT = 4.0
 QUAY_FALL = 2.5
+#: The ground between the quay and the street behind it raised to the street's height
+#: (no hollow: an old beach's slope under the city) this far (cells) from the water
+STREET_FLOOR = 14
 #: The promenade's paving reaching this far (cells) from the water at most, on the
 #: water's side of the streets (promenade.py)
 QUAY_PAVE = 10.0
@@ -80,14 +90,17 @@ ROAD_BLEND = 3.0
 URBAN_BLEND = 3.0
 #: cells round the circuits laid into the island left alone
 CIRCUIT_KEEP = 4
+#: The nearest street on the same bank: looked for this far (cells) across the land
+BANK_STEPS = 24
 #: The rivers through the city: their surface lowered to RIVER_LIP - QUAY_OVER px under
 #: the lowest street beside it (the quay at QUAY_OVER over the street then RIVER_LIP
 #: over the water), faded in over RIVER_BLEND cells from the countryside
 RIVER_LIP = 5.5
 #: ... but never more than RIVER_WALL px under the highest street beside it (banks
 #: whose streets differ by more than RIVER_WALL - RIVER_LIP + QUAY_OVER px: the
-#: difference split, a low levee left on the lower one)
-RIVER_WALL = 9.0
+#: difference split, a low levee left on the lower one; none today: the higher bank's
+#: quay a taller wall, QUAY_OVER over its own street)
+RIVER_WALL = 16.0
 RIVER_BLEND = 6.0
 #: px at most from a river's point to the next downstream lowered (where it did not
 #: step down more already): no new fall
@@ -197,6 +210,26 @@ def _lower_rivers(fin, h, water, urban, alone, ref):
                                       float(drop.max())))
 
 
+def _bank_ref(h, cells, water, ref):
+    """The nearest street's height (h on `cells`) across the land, not the water (a
+    street on the other bank of a river is not beside the quay): grown from the
+    streets BANK_STEPS cells at most, each new point the mean of its grown neighbours;
+    `ref` (the nearest street, the water crossed) beyond"""
+    eight = np.ones((3, 3))
+    val = np.where(cells, h, 0.0)
+    known = cells.copy()
+    for _ in range(BANK_STEPS):
+        grow = ndimage.binary_dilation(known, structure=eight.astype(bool)) & ~water & \
+            ~known
+        if not grow.any():
+            break
+        total = ndimage.convolve(np.where(known, val, 0.0), eight, mode="constant")
+        count = ndimage.convolve(known.astype(float), eight, mode="constant")
+        val = np.where(grow, total / np.maximum(count, 1), val)
+        known |= grow
+    return np.where(known, val, ref)
+
+
 def _smoothstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0.0, 1.0)
     return t * t * (3 - 2 * t)
@@ -262,6 +295,8 @@ def lay_quays(fin, names, props, prop_types, cell, footprint, footprints, scale_
     # (the rivers through the city lowered under their streets: no levee)
     if ref is not None:
         _lower_rivers(fin, h, water, urban, alone, ref)
+        # (on land, the nearest street on the same bank: across the land, not the water)
+        ref = _bank_ref(h, ref_cells, water, ref)
     # (the nearest water's surface, the highest next to the first ring: a river's
     # surface steps down along it)
     top = np.maximum(h[iy, ix], ndimage.grey_dilation(np.where(water, h, -1e9), size=3))
@@ -273,8 +308,15 @@ def lay_quays(fin, names, props, prop_types, cell, footprint, footprints, scale_
     k = ndimage.gaussian_filter(near.astype(float), CREST_SMOOTH)
     smooth = ndimage.gaussian_filter(np.where(near, ref, 0.0), CREST_SMOOTH) / \
         np.maximum(k, 1e-6)
-    crest = np.clip(np.where(near, smooth, ref) + QUAY_OVER, top + QUAY_LIP_MIN,
-                    top + QUAY_LIP)
+    # (along a river, the higher bank's quay QUAY_OVER over its own street however high
+    # over the water: the river lowered under the lower bank's street, a quay of two
+    # heights, no levee on either bank; never over its own street by more, smoothed
+    # or not: the streets step down the slope along the river)
+    by_river = ~fin["sea"][iy, ix]
+    street = np.where(near, np.where(by_river, np.minimum(smooth, ref), smooth),
+                      ref) + QUAY_OVER
+    crest = np.clip(street, top + QUAY_LIP_MIN,
+                    np.where(by_river, np.maximum(top + QUAY_LIP, street), top + QUAY_LIP))
     target = crest - QUAY_FALL * np.maximum(dist - QUAY_FLAT, 0)
     weight = _smoothstep(0.5, ROAD_BLEND, ndimage.distance_transform_edt(~hard))
     # (the water counts as the city: the fade only toward the countryside's land)
@@ -311,7 +353,30 @@ def lay_quays(fin, names, props, prop_types, cell, footprint, footprints, scale_
         top_lift = np.zeros_like(h)
     raise_by = np.where(band & (top > -1e8), weight * np.maximum(target - h, 0), 0)
     raise_by = np.maximum(raise_by, top_lift)
-    h += raise_by
+    # (along a river, the bank higher than its street beside lowered to the quay's top,
+    # rising back QUAY_FALL px per cell beyond the promenade: no levee)
+    rise = crest + QUAY_FALL * np.maximum(dist - QUAY_FLAT, 0)
+    lower_by = np.where(band & by_river & (top > -1e8) & (raise_by <= 0),
+                        weight * np.maximum(h - rise, 0), 0)
+    h += raise_by - lower_by
+    # (no hollow left between the quay and the street behind it, an old beach's slope
+    # under the city: within STREET_FLOOR cells of the water, the streets' own hollows
+    # filled (a grey closing over 5 cells: a street's edge on the slope lower than its
+    # middle), then the ground on the water's side of its nearest street raised to that
+    # street's height, the quay's top at most)
+    paths = streets & ~water & ~hard
+    if paths.any():
+        city_near = ~fixed & (dist <= STREET_FLOOR) & ndimage.binary_dilation(urban)
+        fill = np.where(paths & city_near, weight * np.maximum(
+            ndimage.grey_closing(h, size=5) - h, 0), 0)
+        h += fill
+        raise_by += fill
+        _, (sy, sx) = ndimage.distance_transform_edt(~paths, return_indices=True)
+        floor = city_near & ~water & ~paths & (dist < dist[sy, sx])
+        fill = np.where(floor, weight * np.maximum(
+            np.minimum(h[sy, sx], crest) - h, 0), 0)
+        h += fill
+        raise_by += fill
     # The walls: the first ring well over its water
     low = ndimage.grey_erosion(np.where(water, h, 1e9), size=3)
     quay = band & (dist <= 1.5) & (h - low >= WALL_MIN)

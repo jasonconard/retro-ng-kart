@@ -311,21 +311,25 @@ LAVA_TRACK = (26040 / (W * CELL), 8690 / (H * CELL))
 # before its track was laid into the island south-west of it: its hall of the fallen
 # still dressed there, valhalla_hall.py); its spur road from the road down to the Forêt
 # Potage (a point on it, map px) west, past the longship's yard, to the track's
-# north-east corner, just before its start (map px: on the track, short of its corner)
+# north-east corner, just before its start (map px: on the track, short of its corner,
+# on its northern half: off its start arch's east pillar, arches.py)
 VALHALLA_CORNER = (0.41, 0.17)
 VALHALLA_ROAD = (11694 / (W * CELL), 4320 / (H * CELL))
-VALHALLA_BEND = (11380 / (W * CELL), 4330 / (H * CELL))
-VALHALLA_TRACK = (11085 / (W * CELL), 4350 / (H * CELL))
+VALHALLA_BEND = (11380 / (W * CELL), 4322 / (H * CELL))
+VALHALLA_TRACK = (11085 / (W * CELL), 4336 / (H * CELL))
 # The salt flat's garden of illusions at the end of the desert's two roads (Route des
 # illusions' site before its track was laid into the island east of it: the garden still
 # dressed there, illusion_garden.py); its spur road from the garden's middle east, out
 # between two of its mirrors (map px), on between its monoliths, north of its lower
-# endless stair (map px), to the track's south-west corner, just before its start (map
-# px: on the track, short of its corner)
+# endless stair (map px), on south-east round the track's south-west corner (map px:
+# its start arch's west pillar stands on the corner's outer side, the road kept off
+# it, arches.py) up onto its southern straight, just before the corner and its start
+# (map px: on the track, short of its centreline)
 ILLUSIONS_GARDEN = (0.62, 0.85)
 ILLUSIONS_MIRRORS = (18186 / (W * CELL), 17508 / (H * CELL))
 ILLUSIONS_STAIR = (18800 / (W * CELL), 17700 / (H * CELL))
-ILLUSIONS_TRACK = (19260 / (W * CELL), 18050 / (H * CELL))
+ILLUSIONS_BEND = (19200 / (W * CELL), 18190 / (H * CELL))
+ILLUSIONS_TRACK = (19400 / (W * CELL), 18080 / (H * CELL))
 # The road leaving Retro City for the sakura hills on the city's north-east edge (Toit
 # Néon's site before its arena was laid into the island east of it, raised on its
 # building: its neon block still dressed there round the arch it had on the road,
@@ -431,7 +435,8 @@ ROADS += [
     # (to Valhalla's track, just before its start; last, as Cratère's)
     [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK],
     # (to Route des illusions' track, through its garden; last, as Cratère's)
-    [ILLUSIONS_GARDEN, ILLUSIONS_MIRRORS, ILLUSIONS_STAIR, ILLUSIONS_TRACK],
+    [ILLUSIONS_GARDEN, ILLUSIONS_MIRRORS, ILLUSIONS_STAIR, ILLUSIONS_BEND,
+     ILLUSIONS_TRACK],
 ]
 # The circuits laid after the props (place_props: the desert's ruins, oases, statues and
 # camps, the salt flat and the red canyon, the coast's sites draw their places in turn
@@ -576,13 +581,51 @@ def nearest_on_path(path: np.ndarray):
 # ---------------------------------------------------------------------------
 
 
+# The island's roads run off the pillars of a circuit's start arch (hub-markers.ts: the
+# arch across the track at its start, its pillars the track's half width plus 18 px
+# either side; arches.py arch_faults): the meanders ran the road through Jungle
+# Volcanique's start (its arch's north pillar, map px, on its axis, the road grazing
+# the track's bend west of it): {road (index in ROADS): [pillar (map px)]}; the road
+# pushed sideways away from the pillar to PILLAR_DETOUR px of its axis (the road's
+# half width, PILLAR_CLEAR beyond, a margin), eased in and out over DETOUR_REACH px
+# along it (the rest of the road as it was)
+PILLAR_DETOURS = {7: [(24252, 8712)]}
+PILLAR_DETOUR = ARCH_ROAD_HALF + PILLAR_CLEAR + 6
+DETOUR_REACH = 420
+
+
+def _detour(points, pillar):
+    """A meandered polyline (fractions of the box) pushed sideways off a pillar (map
+    px) to PILLAR_DETOUR px of it, eased over DETOUR_REACH px along it"""
+    pts = np.array(points, dtype=float) * [W * CELL, H * CELL]
+    off = pts - pillar
+    dist = np.hypot(*off.T)
+    n = int(np.argmin(dist))
+    tangent = np.gradient(pts, axis=0)
+    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True) + 1e-9
+    normal = np.stack([-tangent[:, 1], tangent[:, 0]], axis=1)
+    side = float(off[n] @ normal[n])
+    push = PILLAR_DETOUR - abs(side)
+    if push <= 0:
+        return points
+    along = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    t = np.clip(1 - np.abs(along - along[n]) / DETOUR_REACH, 0, 1)
+    ease = t * t * (3 - 2 * t)
+    pts += normal * ((1 if side >= 0 else -1) * push * ease)[:, None]
+    return [tuple(p) for p in pts / [W * CELL, H * CELL]]
+
+
 def road_polylines():
-    """The roads' meandered polylines (fractions of the box), from ROADS"""
+    """The roads' meandered polylines (fractions of the box), from ROADS (off the
+    circuits' start arches' pillars, PILLAR_DETOURS)"""
     site_pos = {sid: (x, y) for sid, _, x, y in SITES}
     roads = []
     for road in ROADS:
         pts = [site_pos[p] if isinstance(p, str) else p for p in road]
-        roads.append(meander(pts, 0.004, 0.025, SEED + 100 + len(roads)))
+        line = meander(pts, 0.004, 0.025, SEED + 100 + len(roads))
+        for pillar in PILLAR_DETOURS.get(len(roads), ()):
+            line = _detour(line, np.array(pillar, dtype=float))
+        roads.append(line)
     return roads
 
 
