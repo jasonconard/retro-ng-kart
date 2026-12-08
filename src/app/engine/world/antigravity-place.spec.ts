@@ -238,13 +238,35 @@ describe("item boxes and objects on the anti-gravity sections", () => {
       ],
       surface: new SurfacePlacer(roofTrack),
     });
-    const [wall, roof] = scene.children.filter((c) => c instanceof Sprite);
-    const expected = new Object3D();
-    new SurfacePlacer(roofTrack).place(expected, x, y, 0, 4);
-    expect(wall.position.distanceTo(expected.position)).toBeLessThan(1e-6);
+    // (the wall's box: a cube standing on the wall, turned to its normal; a sprite
+    // there would face the camera, flat on the wall seen from the roof or the city)
+    const wall = scene.children.find((c) => c instanceof Mesh) as Mesh;
+    const roof = scene.children.find((c) => c instanceof Sprite) as Sprite;
+    expect(wall).toBeDefined();
     expect(roof.position.toArray()).toEqual([640, -686, 4]);
-    // (the wall's box: a material of its own, to stand on the wall)
-    expect((wall as Sprite).material).not.toBe((roof as Sprite).material);
+    const expected = new Object3D();
+    new SurfacePlacer(roofTrack).place(expected, x, y, 0, 3.7, true);
+    expect(wall.position.distanceTo(expected.position)).toBeLessThan(1e-6);
+    // (down the façade: its up the wall's normal, the world's -y)
+    expect(upOf(wall).y).toBeLessThan(-0.99);
+  });
+
+  it("spins a façade's box round the wall's normal, hides it once taken", () => {
+    const scene = new Scene();
+    const [x, y] = ON_FACADE;
+    const racer = kart(x, y);
+    const powers = new Powers(scene, [racer], host, null, {
+      spots: [{ x, y }],
+      surface: new SurfacePlacer(roofTrack),
+    });
+    const cube = scene.children.find((c) => c instanceof Mesh) as Mesh;
+    const at = cube.position.clone();
+    powers.render(650);
+    expect(cube.position.distanceTo(at)).toBeLessThan(1e-6);
+    expect(upOf(cube).y).toBeLessThan(-0.99);
+    powers.update(1000);
+    powers.render(1000);
+    expect(cube.visible).toBe(false);
   });
 
   it("lays an oil slick flat on the wall (turned to its normal)", () => {

@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  BoxGeometry,
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
@@ -28,6 +29,13 @@ const BOX_SPACING = 9;
 const BOX_SIZE = 6;
 const BOX_PICKUP = 6;
 const BOX_RESPAWN = 2500;
+/**
+ * A box on an anti-gravity section: a cube (its side) standing on the surface, turned
+ * to its normal, spinning round it (ms a turn); a sprite there would face the camera,
+ * flat on the wall seen from anywhere else
+ */
+const SURFACE_BOX = 5.4;
+const SURFACE_BOX_TURN = 2600;
 /** The object is drawn (the slot spins) this long (ms) */
 const ROLL_TIME = 1100;
 
@@ -116,7 +124,8 @@ interface Box {
   x: number;
   y: number;
   takenAt: number;
-  sprite: Sprite;
+  /** A sprite (facing the camera), a cube on an anti-gravity section */
+  sprite: Sprite | Mesh;
 }
 
 type Thing =
@@ -226,6 +235,8 @@ export class Powers {
   private readonly textures = new Map<string, Texture>();
   private readonly materials: (SpriteMaterial | MeshBasicMaterial)[] = [];
   private readonly shields = new Map<Racer, Mesh>();
+  /** The cubes' shape (the boxes on the sections), made with the first one */
+  private boxGeometry: BoxGeometry | null = null;
   /** The slicks' sheen on the sections (made with the first one there) */
   private sheen: { rim: Mesh; glint: Mesh } | null = null;
 
@@ -260,17 +271,42 @@ export class Powers {
   }
 
   private addBox(shared: SpriteMaterial, x: number, y: number) {
-    // (on an anti-gravity section: a material of its own, turned to stand on it)
-    let material = shared;
+    // (on an anti-gravity section: a cube standing on it, turned to its normal)
     if (this.surface?.poseAt(x, y)) {
-      material = shared.clone();
+      this.boxGeometry ??= new BoxGeometry(
+        SURFACE_BOX,
+        SURFACE_BOX,
+        SURFACE_BOX
+      );
+      const material = new MeshBasicMaterial({
+        map: shared.map,
+        transparent: true,
+        alphaTest: 0.05,
+      });
       this.materials.push(material);
+      const cube = new Mesh(this.boxGeometry, material);
+      this.putCube(cube, x, y, 0);
+      this.scene.add(cube);
+      this.boxes.push({ x, y, takenAt: -Infinity, sprite: cube });
+      return;
     }
-    const sprite = new Sprite(material);
+    const sprite = new Sprite(shared);
     sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
     this.put(sprite, x, y, BOX_SIZE / 2 + 1);
     this.scene.add(sprite);
     this.boxes.push({ x, y, takenAt: -Infinity, sprite });
+  }
+
+  /** A box's cube on its section: its centre over the surface, spun round its normal */
+  private putCube(cube: Mesh, x: number, y: number, now: number) {
+    this.put(
+      cube,
+      x,
+      y,
+      SURFACE_BOX / 2 + 1,
+      true,
+      ((now % SURFACE_BOX_TURN) / SURFACE_BOX_TURN) * Math.PI * 2
+    );
   }
 
   // ---- Boxes ----
@@ -987,7 +1023,11 @@ export class Powers {
     for (const box of this.boxes) {
       const taken = now - box.takenAt < this.boxRespawn;
       box.sprite.visible = !taken;
-      box.sprite.scale.x = BOX_SIZE * (0.75 + 0.25 * Math.abs(spin));
+      if (box.sprite instanceof Sprite) {
+        box.sprite.scale.x = BOX_SIZE * (0.75 + 0.25 * Math.abs(spin));
+      } else if (!taken) {
+        this.putCube(box.sprite, box.x, box.y, now);
+      }
     }
     for (const [racer, bubble] of this.shields) {
       if (this.surface) {
@@ -1158,6 +1198,8 @@ export class Powers {
     for (const box of this.boxes) {
       this.scene.remove(box.sprite);
     }
+    this.boxGeometry?.dispose();
+    this.boxGeometry = null;
     for (const racer of this.shields.keys()) {
       this.removeShield(racer);
     }
