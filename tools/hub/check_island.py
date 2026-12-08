@@ -159,6 +159,13 @@ MOUTH_ACROSS = 16
 #: (where two roads meet, each its own cross-section)
 ROAD_BUMP = 2.5
 ROAD_BUMPS_ALLOWED = 30
+#: The rivers (island.json's lines, source to mouth): their water along each line
+#: (water or a bridge's deck over it, a point next to it counts) without a dry run
+#: longer than this (px: a river cut, a circuit's square laid over it, Dédale Ninja's
+#: at (7 028, 5 654)), nor ending dry before its mouth in the sea, a lake or other
+#: water; sampled every RIVER_STEP px
+RIVER_GAP = 48
+RIVER_STEP = 8
 
 
 def load(base):
@@ -262,6 +269,41 @@ def bridge_decks(h, water, props, types, cell):
                     "spans": len(chain), "tilt": max(decks) - min(decks),
                     "step": step, "at": (int(where[0]), int(where[1]))})
     return sorted(out, key=lambda b: (b["x"], b["y"]))
+
+
+def cut_rivers(wet, rivers, cell):
+    """The rivers cut (`wet`: the points of water or of a bridge over it; `rivers`:
+    their lines px, source to mouth): per dry run longer than RIVER_GAP along a river
+    after its first water, (river, its start x, y px, its length px); a river ending
+    dry (its last run up to its mouth) is cut there too"""
+    near = ndimage.binary_dilation(wet, np.ones((3, 3), bool))
+    rows, cols = wet.shape
+    cuts = []
+    for k, line in enumerate(rivers):
+        pts = np.asarray(line, float)
+        if len(pts) < 2:
+            continue
+        seg = np.hypot(*np.diff(pts, axis=0).T)
+        along = np.concatenate([[0], np.cumsum(seg)])
+        s = np.arange(0, along[-1] + 0.1, RIVER_STEP)
+        x, y = np.interp(s, along, pts[:, 0]), np.interp(s, along, pts[:, 1])
+        i = np.clip(np.round(x / cell).astype(int), 0, cols - 1)
+        j = np.clip(np.round(y / cell).astype(int), 0, rows - 1)
+        on = near[j, i]
+        if not on.any():
+            cuts.append((k, int(x[0]), int(y[0]), int(along[-1])))
+            continue
+        run = None
+        for n in range(int(np.argmax(on)), len(on)):
+            if not on[n] and run is None:
+                run = n
+            elif on[n] and run is not None:
+                if s[n] - s[run] > RIVER_GAP:
+                    cuts.append((k, int(x[run]), int(y[run]), int(s[n] - s[run])))
+                run = None
+        if run is not None and s[-1] - s[run] > RIVER_GAP:
+            cuts.append((k, int(x[run]), int(y[run]), int(s[-1] - s[run])))
+    return cuts
 
 
 def forge_valley(lava, props, types, cell):
@@ -558,6 +600,14 @@ def main():
                             len(bumps), EVEN_TOL, ROAD_BUMPS_ALLOWED, len(high), ROAD_BUMP,
                             ", ".join("road %d (%d, %d) %.1f px" % (k, x, y, g)
                                       for g, k, x, y in bumps[:6])))
+
+    # The rivers: no river cut (dry along its line) nor stopping short of its mouth
+    cut = cut_rivers(water | bridge, info.get("rivers", []), cell)
+    report["rivers_cut"] = "%d rivers, %d cuts" % (len(info.get("rivers", [])), len(cut))
+    if cut:
+        problems.append("%d river cuts (dry over %d px along its line), first: %s" % (
+            len(cut), RIVER_GAP, ", ".join("river %d (%d, %d) %d px" % c
+                                           for c in cut[:6])))
 
     # Lava Works' valley of forges: its lava one network, its pieces on dry ground
     report["forge_valley"], more = forge_valley(lava, props, types, cell)

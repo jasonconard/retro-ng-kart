@@ -35,6 +35,16 @@ level), the rivers carved downhill, the roads (a smoothed band of the relief), t
 sites' flat plateaus, the final land and sea, then the altitude and coast overrides of
 the biomes.
 
+A river may skirt a circuit's square (its `skirt` in `RIVERS`: `skirt_squares`): the
+square laid over its bed would cut it (the Ruisseau du port ran into Dédale Ninja's
+castle's south-east corner and stopped dry at (7 028, 5 654), 344 px of its line dry
+under the square). Its points (every cell, `densify`'s) within SKIRT_CLEAR (256) px of
+the square are pushed out to that distance (round the corners), the push smoothed
+along it over SKIRT_SMOOTH (480) px and faded out to its ends, then evenly spaced along
+the bend (as many points: its widths and bed beyond the bend as they were, the rest of
+the island unchanged: no new fall, the places' names the same). It now runs 256 px
+east of the castle's square and round its corner, on down to the city.
+
 `export()` then lays everything in this order. Each step keeps what the previous ones
 placed where it was; most remove the plants under their own pieces.
 
@@ -1209,7 +1219,9 @@ Today (base px, props, the export's summary):
   x0 5 584, y0 4 224 (square x 5 584–7 120, y 4 224–5 760), turned half round (its
   court and start in the north, toward the village), sakura, road half 35, `road_red`.
   In the old maze's square south of its hidden village, between the road from the city,
-  Dojo Sakura and the river; eased over `blend` 9 cells, over a `ramp` along its spur;
+  Dojo Sakura and the river (the Ruisseau du port, skirting the square 256 px out
+  round its south-east corner: `skirt`, see "The order of the export"; before, the
+  square cut it at (7 028, 5 654)); eased over `blend` 9 cells, over a `ramp` along its spur;
   no plateau at its start (UNFLATTENED). `relief` (`ninja_castle.py`, after the lake
   step): the court at 130 px, its floors terraces on the island's points (a point on
   floor f when its Chebyshev distance to the keep is within HALVES[f] + 8: each step
@@ -2341,7 +2353,11 @@ the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'
 bumps (`road_bumps`, `road_surface.py` `ribbon_gaps`: each road's ribbon off the ground
 the kart rolls on in its lane; problems are any row over ROAD_BUMP 2.5 px, more than
-ROAD_BUMPS_ALLOWED 30 rows over 1 px). Exits 1 when
+ROAD_BUMPS_ALLOWED 30 rows over 1 px), the rivers cut (`rivers_cut`, `cut_rivers`:
+along each river's line in `island.json`, sampled every RIVER_STEP 8 px, water or a
+bridge's deck within a point of it from its first water to its mouth; a dry run over
+RIVER_GAP 48 px, or its line ending dry, is a cut: a river stopping elsewhere than at
+the sea, a lake or other water, as under a circuit's square). Exits 1 when
 something is beyond its tolerances (the night skill runs it after each round).
 It also checks `features.json` (`circuit_features.py`: each trap or belt in its
 circuit's square, none in the water; each anti-gravity section in its square, on dry
@@ -2353,7 +2369,9 @@ step 0.1 px at most; 2.5 px tilt and 0.4 px step on the stone bridge at (10 431,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; road_bumps 25 rows
-over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); heights 0..1 484 px.
+over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); rivers_cut 0 of 3
+rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only
+one a circuit cut); heights 0..1 484 px.
 
 ### The other checks
 
