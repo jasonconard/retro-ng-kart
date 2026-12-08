@@ -7,12 +7,14 @@ import {
   CarnetPicto,
   CarnetRegionId,
 } from "./carnet-catalog";
-import { FaunaSighting, PlaceGrid } from "./carnet-detect";
+import { FaunaSighting, FaunaSpot, PlaceGrid } from "./carnet-detect";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 
 export const CARNET_STORAGE_KEY = "retro-ng-kart.carnet.v1";
 /** A toast's time on screen (ms) */
 export const TOAST_TIME = 3000;
+/** An animal's toast: longer (its rear-view mirror watched a while) */
+export const ANIMAL_TOAST_TIME = 6500;
 
 /** When and how a place or a species was found */
 interface Found {
@@ -42,7 +44,7 @@ export interface CarnetSave {
   species: Record<string, SpeciesRecord>;
 }
 
-/** What is told when something is found (top centre, 3 s) */
+/** What is told when something is found (top centre, 3 s; an animal 6.5 s) */
 export interface CarnetToast {
   kind: "place" | "species";
   /** « Nouvelle découverte ! », « Nouvel animal ! »... */
@@ -55,6 +57,10 @@ export interface CarnetToast {
   count: string;
   /** Its region completed by it */
   regionDone?: boolean;
+  /** An animal's: where it is (the rear-view mirror aims at it) */
+  at?: FaunaSpot;
+  /** Its time on screen (ms) */
+  time: number;
 }
 
 /** The island's moment when something is found */
@@ -136,6 +142,13 @@ export class CarnetService {
   private queue: CarnetToast[] = [];
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * The animals' rear-view mirror: on (the hub's profile draws it), and where on the
+   * screen it goes (the toast's frame, set by it; the hub draws into its box)
+   */
+  readonly mirror = signal(false);
+  mirrorSlot: HTMLElement | null = null;
+
   // ---- The notebook's screen (kept while the map shows a place) ----
 
   readonly tab = signal<CarnetTab>("places");
@@ -181,6 +194,7 @@ export class CarnetService {
           thumb: placeThumb(place.id),
           count: `${found.length} / ${CARNET_PLACES.length}`,
           regionDone,
+          time: TOAST_TIME,
         });
       } else if (!record.points.includes(hit.point)) {
         places = {
@@ -198,6 +212,7 @@ export class CarnetService {
             name: `${place.name} · ${place.points[hit.point].name ?? ""}`,
             thumb: placeThumb(place.id),
             count: `${record.points.length + 1} / ${place.points.length}`,
+            time: TOAST_TIME,
           });
         }
       }
@@ -229,6 +244,8 @@ export class CarnetService {
           count: kind.curiosity
             ? "bonus"
             : `${seen.length} / ${CARNET_COUNTED_SPECIES.length}`,
+          at: animal.at,
+          time: ANIMAL_TOAST_TIME,
         });
         continue;
       }
@@ -256,6 +273,8 @@ export class CarnetService {
           name: `${kind.name} · ${kind.variants[animal.variant]?.name ?? ""}`,
           picto: kind.picto,
           count: `${record.variants.length + 1} / ${kind.variants.length}`,
+          at: animal.at,
+          time: ANIMAL_TOAST_TIME,
         });
       }
     }
@@ -331,7 +350,7 @@ export class CarnetService {
       return;
     }
     this.ding();
-    this.toastTimer = setTimeout(() => this.next(), TOAST_TIME);
+    this.toastTimer = setTimeout(() => this.next(), toast.time);
   }
 
   /** A small chime (the menus' one) */
