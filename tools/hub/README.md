@@ -2072,7 +2072,7 @@ regions' props, flags and biomes), so it can also be run alone.
   mills, wrecks, the avalanche galleries' pass); the oases (desert ponds of 40 to 260
   cells); `LAKES`; the big biome areas (`AREAS`, from `AREA_MIN` 9 000 cells, named at
   their deepest point) and the volcano; the mountain roads' highest points over 380 px
-  in rock or snow (passes); the tunnels. 87 today.
+  in rock or snow (passes); the tunnels. 88 today.
 - Their rank (`TYPES`): 1 always on the map (lighthouses, castle, volcano, summit),
   2 from a medium zoom (villages, ports, oases, lakes, areas...), 3 zoomed in (farms,
   mills, bridges, wrecks, ruins, pass, tunnel). The map's sites are rank 1.
@@ -2081,7 +2081,10 @@ regions' props, flags and biomes), so it can also be run alone.
   (`ROOTS`: countryside, woods, sakura, north, mountain, jungle, desert, swamp, coast,
   city; the lighthouses always the coast's), the lists shuffled once by
   `np.random.default_rng(SEED + 2100)`, a root never used twice (a list used up: the
-  next one's), every name unique (asserted). Wrecks are named after ships (`SHIPS`),
+  next one's), every name unique and none a site's (asserted). A cable car's stations
+  are two places, never grouped (`ENDS`): one root drawn for the line (its middle's
+  biome), "Gare basse de …" for the lower one (ground height, a station left out
+  beside a site counted), "Gare du sommet de …" for the upper one. Wrecks are named after ships (`SHIPS`),
   Frost Peak's summit keeps its circuit's name (`FIXED`). No real game's names.
 - The notebook (`carnet-catalog.ts`) names its points by the nearest place of the
   given type (`islandPlaceNear`): the lighthouses' stamps, its places' "on the map"

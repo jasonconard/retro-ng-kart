@@ -91,6 +91,45 @@ describe("map-poi: the map's points of interest", () => {
     }
   });
 
+  it("never shows one name on two points (a cable car's two stations...)", () => {
+    // Two points farther apart than this, the same name: two places (map px)
+    const SAME_POINT = 300;
+    // The names allowed on two points on purpose: name -> why
+    const SHARED: Record<string, string> = {
+      // One field of six windmills, one place on the map; the notebook's "Les moulins
+      // à vent" finds it from two of its mills (8748, 12 186 and 7870, 11 467)
+      "Moulins de Fontaugrain": "the notebook: two mills of the same field",
+    };
+    type Shown = { name: string; x: number; y: number; from: string };
+    const twice = (shown: readonly Shown[]) =>
+      shown.flatMap((a, i) =>
+        shown
+          .slice(i + 1)
+          .filter(
+            (b) =>
+              b.name === a.name &&
+              !(a.name in SHARED) &&
+              Math.hypot(a.x - b.x, a.y - b.y) > SAME_POINT
+          )
+          .map((b) => `${a.name} (${a.from}, ${b.from})`)
+      );
+    // The map's points: its sites and places
+    const map = islandPois(INFO).map((p) => ({ ...p, from: p.id }));
+    expect(twice(map)).toEqual([]);
+    // The notebook's named points (each named after the map's place there)
+    const carnet = CARNET_PLACES.flatMap((place) =>
+      place.points
+        .filter((point) => point.name)
+        .map((point) => ({
+          name: point.name!,
+          x: point.x,
+          y: point.y,
+          from: `carnet ${place.id}`,
+        }))
+    );
+    expect(twice(carnet)).toEqual([]);
+  });
+
   it("remembers the kinds hidden", () => {
     expect(loadHiddenKinds().size).toBe(0);
     saveHiddenKinds(new Set(["place", "bridge"]));
