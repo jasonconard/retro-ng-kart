@@ -14,7 +14,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 19 biomes, 43 838 props, 72 % land.
+east. Today's export: 19 biomes, 44 182 props, 72 % land.
 
 ## Generation
 
@@ -986,7 +986,7 @@ Today: the egg at (15 743, 12 065), 1 small prop removed.
 
 ### The dragon's skeleton (`dragon_bones.py`)
 
-A player's idea: lost in the pale rock waste north-east of Frost Peak, the skeleton of
+A player's idea: lost in a little snow waste north-east of Frost Peak, the skeleton of
 a gigantic dragon lying in the snow (~600 px from its skull to its tail's tip), half
 sunk here and there; the kart drives right through its rib cage, as through a tunnel.
 No road nor trail within ~2 000 px: none laid to it (the waste is driven over).
@@ -1012,17 +1012,37 @@ No road nor trail within ~2 000 px: none laid to it (the waste is driven over).
   jaw raised off the lower one on the ground, teeth, dark empty orbits under a brow,
   great horns swept back and up; the wing's arm raised, four fingers fanning to the
   ground, torn membrane rags; the legs' toes clawed into the ground. ~3 600 vertices
-  for all eight pieces (each instance draws them all, the others folded).
+  for all eight pieces. Drawn one mesh per variant (`hub-props.ts` SPLIT_VARIANTS,
+  `variantSlots` / `variantSlot`, in the props' layer and the landmarks' alike): each
+  instance runs its own piece's vertices only (~11 000 for the whole skeleton near,
+  not 22 x 3 600 ~ 79 000 with every variant folded in the shader).
 - Solid (island.ts SOLID_VARIANTS): the ribs' feet (y ±59: the passage between them
   ~110 px wide, ~90 px under the vertebrae), the skull, the legs; the spine, pelvis,
   tail and wings stop nothing. The props in the way (CLEAR px round the bones, the
   passage and PASSAGE_END px beyond its ends) are taken away, the birds left.
 - A landmark (LANDMARK_VARIANTS: skull, cage, spine, pelvis, wings). Not LOOSE
   (`soft_steps.py`): the ground round its pieces stays as it was laid on.
-- The notebook: « La cage du dragon » (`carnet-catalog.ts`, region montagne, radius
-  220, its photo `assets/img/carnet/squelette-dragon.webp`).
+- The snow waste (`snow_waste`, SEED + 2645 for its noises and the drifts): the rock
+  and taiga (SNOWABLE) round the skeleton turned to the snow biome (its ground, its
+  snowy weathers, the frost on the props) over SNOW_RADIUS = 560 px, its edge moved in
+  and out by smooth noises (SNOW_WARP), fading over SNOW_FADE into patches (SNOW_PATCH,
+  only toward the edge: full snow round the bones), more in the hollows, less on the
+  steep slopes; never on the water, a road, a bridge, the lava, a circuit nor a hole.
+  It joins Frost Peak's snow to the north-west. No height changed: the passage stays
+  as laid.
+- On it (`_dress_snow`): the waste's pines snowed under (`snowpine`), snowed firs and
+  boulders scattered by position (local_random.py, a GRID px grid, FIRS and BOULDERS
+  per million px² within FIRS_REACH; BONE_KEEP px from the bones, PASSAGE_KEEP from the
+  passage's axis, off the roads and steep slopes), snowdrifts (`frostprop` 1, Frost
+  Peak's, driven over) half burying the tail's segments and tip, the legs' claws, the
+  wings' fingers and every third rib's feet outside the cage, all lying with the wind
+  (DRIFT_WIND); none in the passage.
+- The notebook: « La cage du dragon » (`carnet-catalog.ts`, region montagne, biome
+  snow, radius 220, its photo `assets/img/carnet/squelette-dragon.webp`: in the snow, a
+  drift over a leg, at noon in clear weather).
 
-Today: 22 pieces round (21 441, 4 235), axis (0.76, -0.66), 6 props removed.
+Today: 22 pieces round (21 441, 4 235), axis (0.76, -0.66), 6 props removed; 3 935
+points snowed, 1 pine snowed, 10 firs, 10 boulders and 16 drifts added.
 
 ### The glowing mushroom forest (`place_glow_forest`)
 

@@ -31,6 +31,7 @@ import {
   IslandSite,
   NO_BIOME,
   propSlope,
+  propVariant,
   SLOPED_PROPS,
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
@@ -17313,9 +17314,15 @@ export function farModelFrom(type: string): number {
 /**
  * A prop type's model (unlit colors, lit in the hub's shader), its spinning part's
  * vertices (SPINNING) marked `hubSpin` = 1, the others 0; null for an unknown type.
- * `far`: its poorer model seen afar (FAR_MODELS; null if it has none)
+ * `far`: its poorer model seen afar (FAR_MODELS; null if it has none). `variant`: only
+ * the parts (PARTS) an instance of that variant shows (SPLIT_VARIANTS: one mesh per
+ * variant), the others left out of the model
  */
-export function propModel(type: string, far = false): BufferGeometry | null {
+export function propModel(
+  type: string,
+  far = false,
+  variant?: number
+): BufferGeometry | null {
   const poor = far ? FAR_MODELS[type] : undefined;
   if (far && !poor) {
     return null;
@@ -17417,7 +17424,46 @@ export function propModel(type: string, far = false): BufferGeometry | null {
       new BufferAttribute(new Float32Array(members), 2)
     );
   }
-  return mesh.geometry;
+  return parts && variant !== undefined
+    ? variantModel(mesh.geometry, marks, variant)
+    : mesh.geometry;
+}
+
+/**
+ * A model with only the vertices an instance of `variant` shows (its parts' `marks`:
+ * mask, wanted bit and motion per vertex, as PART_VERTEX reads them; those past the
+ * marks always shown), whole triangles (the models are not indexed)
+ */
+function variantModel(
+  geometry: BufferGeometry,
+  marks: readonly number[],
+  variant: number
+): BufferGeometry {
+  const count = geometry.getAttribute("position").count;
+  const kept: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const mask = marks[i * 3] ?? 0;
+    const want = marks[i * 3 + 1] ?? 0;
+    const bit = mask > 0 ? Math.floor(variant / mask) % 2 : want;
+    if (bit === want) {
+      kept.push(i);
+    }
+  }
+  const model = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) {
+    const size = attribute.itemSize;
+    const from = attribute.array;
+    const to = new Float32Array(kept.length * size);
+    kept.forEach((i, k) => {
+      for (let j = 0; j < size; j++) {
+        to[k * size + j] = from[i * size + j];
+      }
+    });
+    model.setAttribute(name, new BufferAttribute(to, size));
+  }
+  geometry.dispose();
+  model.computeBoundingSphere();
+  return model;
 }
 
 /**
@@ -17965,6 +18011,52 @@ export function propSlot(
   return farFrom > 0 && d2 > farFrom * farFrom ? types + type : type;
 }
 
+/**
+ * The prop types drawn in one mesh per variant (their variants' values): each instance
+ * runs only its own piece's vertices, not every variant's folded away in the shader
+ * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
+ * dragon's skeleton (~3 600 vertices for its 8 pieces, 22 of them placed: ~79 000
+ * vertices drawn near if each drew them all). A variant not listed is drawn in the
+ * type's mesh, every part masked as for the others
+ */
+export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
+  dragonbone: Object.values(DRAGON_BONE.bits),
+};
+
+/**
+ * Per type (its index in `types`): its variants' own meshes' slots (SPLIT_VARIANTS),
+ * numbered from `first` on; null for a type drawn in one mesh
+ */
+export function variantSlots(
+  types: readonly string[],
+  first: number
+): (Map<number, number> | null)[] {
+  let slot = first;
+  return types.map((type) => {
+    const variants = SPLIT_VARIANTS[type];
+    return variants
+      ? new Map(variants.map((variant) => [variant, slot++]))
+      : null;
+  });
+}
+
+/**
+ * The slot a prop is drawn in: its variant's own mesh's (variantSlots) when it is drawn
+ * in its type's own mesh (`slot`: not its poorer model's) and its variant has one
+ */
+export function variantSlot(
+  slots: readonly (Map<number, number> | null)[],
+  prop: { type: number; hue?: number },
+  type: string,
+  slot: number
+): number {
+  const own = slots[prop.type];
+  if (!own || slot !== prop.type) {
+    return slot;
+  }
+  return own.get(propVariant(prop.hue ?? 0, SLOPED_PROPS[type] ?? 0)) ?? slot;
+}
+
 /** The wildlife is drawn within this share of the props' range only */
 const FAUNA_RANGE = 0.55;
 
@@ -18026,10 +18118,16 @@ export class PropMaterials {
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
    * instance attributes added to its model; null for an unknown type. `far`: on its
-   * poorer model seen afar (FAR_MODELS; null if it has none), same material
+   * poorer model seen afar (FAR_MODELS; null if it has none), same material.
+   * `variant`: on that variant's parts only (SPLIT_VARIANTS), same material
    */
-  mesh(type: string, capacity: number, far = false): InstancedMesh | null {
-    const geometry = propModel(type, far);
+  mesh(
+    type: string,
+    capacity: number,
+    far = false,
+    variant?: number
+  ): InstancedMesh | null {
+    const geometry = propModel(type, far, variant);
     if (!geometry) {
       return null;
     }
@@ -18312,9 +18410,12 @@ export class HubProps {
   /**
    * Per type: its mesh (null: no model), then per type again its poorer model's seen
    * afar (FAR_MODELS; null for most): slot `type` within FAR_MODEL_FROM, `types +
-   * type` beyond (propSlot)
+   * type` beyond (propSlot), then the variants' own of the types drawn in one mesh
+   * per variant (SPLIT_VARIANTS, variantSlots)
    */
   private readonly meshes: (InstancedMesh | null)[];
+  /** Per type: its variants' own meshes' slots (null: drawn in one mesh) */
+  private readonly variants: (Map<number, number> | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
   /** Per type: the distance its poorer model is drawn beyond (0: none, farModelFrom) */
@@ -18355,6 +18456,22 @@ export class HubProps {
         return mesh;
       })
     );
+    // (the types drawn in one mesh per variant: theirs after those)
+    this.variants = variantSlots(types, this.meshes.length);
+    this.variants.forEach((slots, k) => {
+      for (const [variant, slot] of slots ?? []) {
+        const mesh = this.materials.mesh(
+          types[k],
+          FIRST_CAPACITY,
+          false,
+          variant
+        );
+        if (mesh) {
+          parent.add(mesh);
+        }
+        this.meshes[slot] = mesh;
+      }
+    });
     this.ranges2 = island.info.propTypes.map((type, k) => {
       const geometry = this.meshes[k]?.geometry;
       geometry?.computeBoundingBox();
@@ -18399,7 +18516,8 @@ export class HubProps {
     const island = this.island;
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
-    const types = island.info.propTypes.length;
+    const names = island.info.propTypes;
+    const types = names.length;
     const range = this.range;
     for (
       let ry = Math.floor((y - range) / size);
@@ -18423,8 +18541,14 @@ export class HubProps {
           if (!this.meshes[prop.type] || d2 > this.ranges2[prop.type]) {
             continue;
           }
-          // (afar: in its poorer model, if it has one)
-          const slot = propSlot(prop.type, types, d2, this.farFrom[prop.type]);
+          // (afar: in its poorer model, if it has one; near, in its variant's own if
+          // it has one)
+          const slot = variantSlot(
+            this.variants,
+            prop,
+            names[prop.type],
+            propSlot(prop.type, types, d2, this.farFrom[prop.type])
+          );
           const mesh = this.meshes[slot]!;
           const index = counts[slot];
           if (index >= MAX_PER_TYPE) {
@@ -18455,12 +18579,12 @@ export class HubProps {
       const dy = landmark.y - y;
       const d2 = dx * dx + dy * dy;
       const loaded = landmarkLoaded(island, landmark);
-      // (afar: in its poorer model, if it has one)
-      const slot = propSlot(
-        landmark.type,
-        types,
-        d2,
-        this.farFrom[landmark.type]
+      // (afar: in its poorer model, if it has one; near, in its variant's own)
+      const slot = variantSlot(
+        this.variants,
+        landmark,
+        names[landmark.type],
+        propSlot(landmark.type, types, d2, this.farFrom[landmark.type])
       );
       const mesh = this.meshes[slot];
       if (
