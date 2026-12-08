@@ -38,6 +38,12 @@ export const CLIMB_AXIS = 20;
  * side of it a little further out than its surface), or over the deck
  */
 export const CLIMB_CAMERA_MARGIN = 6;
+/**
+ * Over its foot's quarter pipe, less (no façade there): the camera turned with the
+ * kart through it (8 px behind it, 8 up: ~11 px from the pipe's axis) never pushed
+ * nearer the kart, its sprite the same size
+ */
+export const CLIMB_PIPE_MARGIN = 2;
 
 /** A climbing lane's frame on the map */
 interface Lane {
@@ -165,9 +171,12 @@ export class HubClimbs {
 
   /**
    * The kart at (x, y) in a lane's corridor: a world point (the chase camera: world y
-   * the map's -y) kept out of the tower, outside its wall (CLIMB_CAMERA_MARGIN px out
-   * from the lane's wall, where it is drawn) or over its deck, moved the shorter way
-   * when inside. True when moved.
+   * the map's -y) kept out of the tower: CLIMB_CAMERA_MARGIN px out from its wall
+   * (where it is drawn), from its bend over the parapet and over its deck,
+   * CLIMB_PIPE_MARGIN px over its foot's quarter pipe (eased into the wall's over its
+   * radius above it), moved the shortest way out (toward the pipe's axis, out from
+   * the wall, out from the bend's axis, up): the same move either side of where these
+   * meet, never a jump. True when moved.
    */
   keepOut(
     x: number,
@@ -178,22 +187,50 @@ export class HubClimbs {
     if (!lane) {
       return false;
     }
-    // (past the lane's edge where it is drawn: its wall `radius` px on, the deck over)
+    const { radius, base } = lane.fold;
+    const deck = base + (lane.fold.rise ?? 0);
+    // (past the lane's edge where it is drawn: its quarter pipe's axis over the edge
+    // at its top, its wall `radius` px on, the deck over)
     const d =
       (point.x - lane.ox - lane.bottomX) * lane.nx +
       (-point.y - lane.oy - lane.bottomY) * lane.ny;
-    const into = d - (lane.fold.radius - CLIMB_CAMERA_MARGIN);
-    const under =
-      lane.fold.base + (lane.fold.rise ?? 0) + CLIMB_CAMERA_MARGIN - point.z;
-    if (into <= 0 || under <= 0) {
+    const z = point.z;
+    const top = base + radius;
+    const bend = deck - radius;
+    const edge = 2 * radius;
+    if (d <= 0 && z < top) {
+      // (over the flat start: the ground's)
       return false;
     }
-    if (into <= under) {
-      point.x -= lane.nx * into;
-      point.y += lane.ny * into;
+    const ease = Math.max(0, Math.min(1, (z - top) / radius));
+    const margin =
+      CLIMB_PIPE_MARGIN + (CLIMB_CAMERA_MARGIN - CLIMB_PIPE_MARGIN) * ease;
+    // (its distance from the tower, the way out: past the edge, up)
+    let gap: number;
+    let out: [number, number];
+    if (z < top) {
+      const r = Math.hypot(d, top - z) || 1;
+      gap = radius - r;
+      out = [-d / r, (top - z) / r];
+    } else if (z <= bend) {
+      gap = radius - d;
+      out = [-1, 0];
+    } else if (d < edge) {
+      // (by its bend over the parapet: its axis `radius` px under the deck, inside)
+      const r = Math.hypot(d - edge, z - bend) || 1;
+      gap = r - radius;
+      out = [(d - edge) / r, (z - bend) / r];
     } else {
-      point.z += under;
+      gap = z - deck;
+      out = [0, 1];
     }
+    const push = margin - gap;
+    if (push <= 0) {
+      return false;
+    }
+    point.x += lane.nx * out[0] * push;
+    point.y -= lane.ny * out[0] * push;
+    point.z += out[1] * push;
     return true;
   }
 

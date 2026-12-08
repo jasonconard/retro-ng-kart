@@ -1409,7 +1409,11 @@ Today (base px, props, the export's summary):
     onto the deck), drawn where it was (its height reset; the chase camera's smoothed
     ground and shift moved back as much: `AntiGravityRig.rebase`); driving onto a lane's
     flat start at the foot (or its flat end on the deck) moves it into the corridor.
-    The kart and the camera pitch with the wall as in the race. The export (`lay_climbs`,
+    The kart and the camera pitch with the wall as in the race; on a lane the camera
+    turns with the kart at once (its shift and pitch, AntiGravityRig `follow`) and is
+    kept out of the tower along its profile (HubClimbs.keepOut: 6 px off the wall, the
+    parapet's bend and the deck, 2 px over the foot's quarter pipe, eased between),
+    its sprite the same size all the way down. The export (`lay_climbs`,
     last before `flatten_zones`) levels the flat starts' ground, takes the façades'
     sections across the lanes out (4 `roofshell`: the parapet's gaps) and removes the
     props in the corridors and on the lanes' ends; `write_features` adds the folds
