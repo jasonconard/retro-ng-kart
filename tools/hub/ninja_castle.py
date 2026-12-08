@@ -96,8 +96,10 @@ PX = 100 / 1.5
 EDGE_SNAP = 8
 #: px: a dry point next to the water at least this much over it
 BANK = 3
-#: px: the causeway's half width (no water there), the spur road's bit in the square
-CAUSEWAY = 40
+#: px: the causeway's half width (no water there: the spur road's ribbon's edge, 26 px,
+#: and a cell beyond it, the facets under it; 40 left a water point under them, the
+#: edge diving to the moat at (6 298, 4 287)), the spur road's bit in the square
+CAUSEWAY = 48
 SPUR_ROAD = 28
 #: px: the court's props kept this far from the spur road's centreline
 SPUR_CLEAR = 44

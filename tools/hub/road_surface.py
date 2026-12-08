@@ -109,31 +109,89 @@ def _offsets(half, trail):
     return np.array([-half, -half + rim, 0.0, half - rim, half])
 
 
+def _ribbon(h, cell, road, half, trail):
+    """A road's ribbon as the engine draws it (chunks.ts): its rows' middles (x, y),
+    their 5 points across (px, py), the ground under them and each point's raise over
+    it (its bulges', without the lift)"""
+    x, y, dx, dy = sample_road(road)
+    offs = _offsets(half, trail)
+    nx, ny = -dy, dx
+    px = x[:, None] + nx[:, None] * offs
+    py = y[:, None] + ny[:, None] * offs
+    g = facets(h, cell, px, py)
+    # (the ribbon's points: on the ground, raised as much as it bulges between two)
+    bulge = np.zeros((len(x), len(offs) - 1))
+    for s in range(len(offs) - 1):
+        for share in RIBBON_BULGE:
+            o = offs[s] + (offs[s + 1] - offs[s]) * share
+            line = g[:, s] + (g[:, s + 1] - g[:, s]) * share
+            bulge[:, s] = np.maximum(bulge[:, s], facets(
+                h, cell, x + nx * o, y + ny * o) - line)
+    raised = np.zeros_like(g)
+    raised[:, :-1] = bulge
+    raised[:, 1:] = np.maximum(raised[:, 1:], bulge)
+    return x, y, px, py, g, raised
+
+
+def ribbon_creases(h, cell, roads, halves, styles):
+    """Per road: (its rows' x, y, each row's sharpest crease: the most two neighbouring
+    triangles of its ribbon touching the row bend at their common edge, degrees; the
+    ribbon as the engine draws it, rims included, each quad of two rows cut along its
+    diagonal from the first row's point to the next row's next point: chunks.ts quad).
+    A slope that breaks at a row (an edge across the road, a dihedral: the ribbon's
+    edge diving to the water beside a bridge's ramp), not its height off the ground
+    (ribbon_gaps); measured everywhere, the bridges, their ramps and the water's side
+    included; check_island.py's "road kinks"."""
+    out = []
+    for road, half, style in zip(roads, halves, styles):
+        x, y, px, py, g, raised = _ribbon(h, cell, road, half, style == "trail")
+        crease = np.zeros(len(x))
+        if len(x) < 2:
+            out.append((x, y, crease))
+            continue
+        p = np.stack([px, py, g + raised], -1)
+        strips = p.shape[1] - 1
+        # (each quad's two triangles' upward normals: (p00, p10, p11), (p00, p11, p01))
+        normals = np.zeros((len(x) - 1, strips, 2, 3))
+        for s in range(strips):
+            p00, p01, p10, p11 = p[:-1, s], p[:-1, s + 1], p[1:, s], p[1:, s + 1]
+            for t, (u, v, w) in enumerate(((p00, p10, p11), (p00, p11, p01))):
+                n = np.cross(v - u, w - u)
+                n = n * np.where(n[:, 2:3] < 0, -1.0, 1.0)
+                normals[:, s, t] = n / np.maximum(np.linalg.norm(n, axis=1,
+                                                                 keepdims=True), 1e-9)
+
+        def bend(a, b):
+            return np.degrees(np.arccos(np.clip((a * b).sum(-1), -1.0, 1.0)))
+
+        for s in range(strips):
+            # (its own diagonal; the next quad along, the row between: the first
+            # triangle's (p10, p11), the next quad's second's (p00, p01); the next
+            # strip across, their side between: the second triangle's (p01, p11), the
+            # next strip's first one's (p00, p10))
+            for c, rows in ((bend(normals[:, s, 0], normals[:, s, 1]), (0, 1)),
+                            (bend(normals[:-1, s, 0], normals[1:, s, 1]), (1, 1)),
+                            (bend(normals[:, s, 1], normals[:, s + 1, 0])
+                             if s + 1 < strips else None, (0, 1))):
+                if c is None:
+                    continue
+                a, b = rows
+                n = len(c)
+                crease[a:a + n] = np.maximum(crease[a:a + n], c)
+                crease[b:b + n] = np.maximum(crease[b:b + n], c)
+        out.append((x, y, crease))
+    return out
+
+
 def ribbon_gaps(h, cell, roads, halves, styles, skip=None):
     """Per road: (its rows' x, y, each row's gap: the most the ribbon, without its lift,
     is off the ground in its lane, px, signed: + over it, - under it). `skip(x, y,
     half)`: a mask of the rows not measured (frozen_rows)"""
     out = []
     for road, half, style in zip(roads, halves, styles):
-        x, y, dx, dy = sample_road(road)
-        offs = _offsets(half, style == "trail")
-        nx, ny = -dy, dx
-        px = x[:, None] + nx[:, None] * offs
-        py = y[:, None] + ny[:, None] * offs
-        g = facets(h, cell, px, py)
-        # (the ribbon's points: on the ground, raised as much as it bulges between two)
-        bulge = np.zeros((len(x), len(offs) - 1))
-        for s in range(len(offs) - 1):
-            for share in RIBBON_BULGE:
-                o = offs[s] + (offs[s + 1] - offs[s]) * share
-                line = g[:, s] + (g[:, s + 1] - g[:, s]) * share
-                bulge[:, s] = np.maximum(bulge[:, s], facets(
-                    h, cell, x + nx * o, y + ny * o) - line)
-        raised = np.zeros_like(g)
-        raised[:, :-1] = bulge
-        raised[:, 1:] = np.maximum(raised[:, 1:], bulge)
+        x, y, px, py, g, raised = _ribbon(h, cell, road, half, style == "trail")
         ribbon = g + raised
-        lane = slice(1, len(offs) - 1)
+        lane = slice(1, px.shape[1] - 1)
         gap = raised[:, lane].max(1)
         # (between two rows: the strips' straight lines along the lane's points)
         for share in RIBBON_BULGE:

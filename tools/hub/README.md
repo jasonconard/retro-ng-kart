@@ -336,7 +336,14 @@ each and floated over the other), at the banks' mean height or BRIDGE_CLEARANCE 
 over the water if higher, held through the road's smoothing; the road eased into it on
 each bank over RAMP px at least (longer where a bank is far below or above it: never
 steeper than ROAD_GRADE), its slope nil where it meets the deck (no step). Its points (the road's over the water and a ring of 1 cell beside it)
-keep the deck's height with the water + bridge bits. The bridge itself is props along
+keep the deck's height with the water + bridge bits; so does the water beside the road
+within that width up to SIDE_PAD (136 px) beyond the crossing along it (a river or the
+sea running along the road past an abutment: its bank reached under the ribbon's edge,
+which dove to the water, a dihedral across the road at the deck's end: road 5's
+bridge at (11 290, 9 530), roads 0, 1, 6, 7 and 11 beside theirs). The ground under the ribbons' edges and a cell
+beyond (RIBBON_BAND, 2.75 cells) is never cut down by `shape_banks` (as the road), and
+the water there where a road passes by it, its centerline dry, is filled at the road's
+height (`finalize`'s embankment). The bridge itself is props along
 the road, one per span (a unit-length model stretched to fit, 85-115 %), 24 px onto
 each bank: `bridgedeck` (concrete on piers, 60 px spans) over the lakes and crossings
 longer than 400 px, `bridgewood` (planks on posts, 24 px) on the mushroom trail
@@ -344,7 +351,7 @@ longer than 400 px, `bridgewood` (planks on posts, 24 px) on the mushroom trail
 stone arch, 48 px) elsewhere. Their parapets stop the kart (`SOLID_PROPS`: two thin
 footprints at ±19.5 model units). `lay_bridges` runs after the late circuits (the
 other props unchanged). Today: 9 bridges (3 stone, 5 wood, 1 deck: the forest's lake),
-81 spans, 854 deck points.
+81 spans, 883 deck points.
 
 Walkways (`lay_walkway`, `walkway_strip`): the same deck off the roads, for footbridges
 the kart drives across: a strip's water points get the walkway's floor height and both
@@ -1301,7 +1308,8 @@ Today (base px, props, the export's summary):
   square's sides (no water wall); the second `shape_banks` skips it
   (`fin["banks_kept"]`). Its spur `[NINJA_ROAD, NINJA_STREET, NINJA_GATE]` unchanged
   (the village and its relief unchanged) from the road through the village (5 985,
-  3 637) straight south over the moat on a causeway (CAUSEWAY 40 px, ground at the
+  3 637) straight south over the moat on a causeway (CAUSEWAY 48 px: the spur's ribbon's edge and a cell beyond it; 40 left
+  a point of the moat under it, the edge diving to it at (6 298, 4 287), ground at the
   court's level, no water) into the court, then `link` (half 26) on to the track
   beside its start. Start (6 442, 4 457, h 130) in its court heading west; keep
   (≈ 6 351, 5 111) on the summit (270 px). `lay_castle` (after its props, on its
@@ -2458,7 +2466,15 @@ the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'
 bumps (`road_bumps`, `road_surface.py` `ribbon_gaps`: each road's ribbon off the ground
 the kart rolls on in its lane; problems are any row over ROAD_BUMP 2.5 px, more than
-ROAD_BUMPS_ALLOWED 30 rows over 1 px), the rivers cut (`rivers_cut`, `cut_rivers`:
+ROAD_BUMPS_ALLOWED 30 rows over 1 px; the rows over the water, the bridges and their
+ramps left out), the roads' slope breaks (`road_kinks`, `road_surface.py`
+`ribbon_creases`: each ribbon row's sharpest bend between two neighbouring triangles
+of the ribbon as the engine draws it, rims included, measured everywhere, the bridges,
+their ramps and the water's side too: an edge across the road, a dihedral; problems
+are any row over ROAD_KINK 25° on the island's own roads (style road, half 26 px at
+most) or within KINK_NEAR_DECK 96 px of a bridge's deck, more than ROAD_KINKS_ALLOWED
+260 rows over 25° in all: the circuits' tracks and the trails, their banked turns and
+rocks), the rivers cut (`rivers_cut`, `cut_rivers`:
 along each river's line in `island.json`, sampled every RIVER_STEP 8 px, water or a
 bridge's deck within a point of it from its first water to its mouth; a dry run over
 RIVER_GAP 48 px, or its line ending dry, is a cut: a river stopping elsewhere than at
@@ -2474,7 +2490,11 @@ step 0.1 px at most; 2.5 px tilt and 0.4 px step on the stone bridge at (10 431,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 2 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; road_bumps 25 rows
-over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); rivers_cut 0 of 3
+over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); road_kinks 249
+rows over 25° (79.4° at most: a circuit's track, road 29 at (16 956, 5 671)), 0 on the island's
+roads or by a bridge (294 and 45 before the decks beside the abutments: road 0
+(3 420, 11 483) 55°, road 6 (13 439, 6 656) 51°, road 7 (21 687, 9 218) 48°, road 5
+(11 295, 9 541) 46°...); rivers_cut 0 of 3
 rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only
 one a circuit cut); heights 0..1 484 px.
 
