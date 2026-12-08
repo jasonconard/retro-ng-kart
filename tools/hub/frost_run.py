@@ -11,9 +11,10 @@ the pieces of its map's models that the hub draws its own way, on the relief as 
   rock and timber round the mouth, its front out of the tunnel) at each end. The
   vault's walls stop the kart (SOLID_VARIANTS); the camera, 8 px over the road, stays
   under its ceiling (26 px, its map's);
-- its orange safety nets (`frost-net`) along the hairpin over the cliff and the tunnel's
-  way down: sections (`frostvault` 8) every NET_STEP px along their points, leaning
-  with the ground, stopping the kart;
+- its orange safety nets (`frost-net`) along the hairpin over the cliff and round the
+  banks between the lacets: sections (`frostvault` 8) from post to post of their
+  points, the straight runs joined up to NET_STEP px (_net_sections: none cutting a
+  corner), leaning with the ground, stopping the kart;
 - its banners along the col (`banner`: a pole and its pennant, `frostrun` 1, 2, 4, 8 by
   colour), its finish banner across the road (`frost-arch`, `frostrun` 16: two posts, a
   chequered board), the site's own arch on the start just behind it (hub-markers.ts);
@@ -66,8 +67,11 @@ SLOPE_ZERO, SLOPE_CODES, LIFT_ZERO = 64, 128, 32
 #: SECTION_STEP px (overlapping: no gap on the bends, the steps on the slope small)
 SECTION_LENGTH = 36
 SECTION_STEP = 24
-#: px: a net's section (hub-props.ts FROST_NET.length at scale 100)
+#: px: a net's section (hub-props.ts FROST_NET.length at scale 100), laid along its
+#: map's posts, the straight runs joined (none straying more than NET_SAG px off the
+#: net's line: round a bank's corners, its short segments one section each)
 NET_STEP = 24
+NET_SAG = 0.75
 #: The finish banner's and a chevron board's span between their posts (px at scale
 #: 100, hub-props.ts)
 FINISH_SPAN = 104
@@ -274,6 +278,33 @@ def _resample(points, step):
     return np.c_[np.interp(u, s, pts[:, 0]), np.interp(u, s, pts[:, 1])], s[-1]
 
 
+def _net_sections(points, step=NET_STEP, sag=NET_SAG):
+    """A net's sections' ends along its points (px): its straight runs (none of its
+    posts more than `sag` px off them) cut in even sections `step` px long at most;
+    round a bank's corners its own short segments, a section each (none cutting
+    across)"""
+    pts = np.asarray(points, np.float64)
+    out = [0]
+    i = 0
+    while i < len(pts) - 1:
+        j = i + 1
+        while j < len(pts) - 1:
+            a, b = pts[i], pts[j + 1]
+            ab = b - a
+            span = np.hypot(*ab)
+            rel = pts[i + 1:j + 1] - a
+            if (np.abs(ab[0] * rel[:, 1] - ab[1] * rel[:, 0]) / max(span, 1e-9)).max() > sag:
+                break
+            j += 1
+        out.append(j)
+        i = j
+    ends = [pts[out[0]]]
+    for a, b in zip(out[:-1], out[1:]):
+        n = max(1, int(math.ceil(np.hypot(*(pts[b] - pts[a])) / step - 1e-6)))
+        ends += [pts[a] + (pts[b] - pts[a]) * (q / n) for q in range(1, n + 1)]
+    return np.array(ends)
+
+
 def lay_run(spec, meta, fin, cell, prop_types, track, k):
     """Frost Peak's run's props on the island ([type, x, y, scale, rot, hue], island
     px), from its map's models (`meta`: its JSON); `track`: its centerline (island
@@ -324,7 +355,7 @@ def lay_run(spec, meta, fin, cell, prop_types, track, k):
                 add(vault, p[0], p[1], scale, _facing(*out_u),
                     PORTAL + SLOPE_SPAN * _code(grade), "portal")
         elif kind == "frost-net":
-            pts, length = _resample(np.array(m["points"]) + [ox, oy], NET_STEP)
+            pts = _net_sections(np.array(m["points"], np.float64) + [ox, oy])
             for a, b in zip(pts[:-1], pts[1:]):
                 seg = np.hypot(*(b - a))
                 c = (a + b) / 2
