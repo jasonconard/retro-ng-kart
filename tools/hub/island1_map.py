@@ -2454,17 +2454,12 @@ def place_props(data, fin, fall_props=()):
     # after all: the small things under its nest taken away)
     props = place_dino_egg(fin, names, buildings + props, PROP_TYPES, CELL, SEED + 2630)
     # The dragon's skeleton in the rock waste (its own random numbers, after all: the
-<<<<<<< HEAD
     # props in its way taken away), the snow waste round it (its own too)
-    return place_dragon_bones(fin, names, props, PROP_TYPES, CELL, SEED + 2640,
+    props = place_dragon_bones(fin, names, props, PROP_TYPES, CELL, SEED + 2640,
                               SEED + 2645)
-=======
-    # props in its way taken away)
-    props = place_dragon_bones(fin, props, PROP_TYPES, CELL, SEED + 2640)
     # Skjaldvik, the Viking village by the forest's lake (its own random numbers, after
     # all: the props in its way taken away)
     return place_viking_village(fin, names, props, PROP_TYPES, CELL, SEED + 2670)
->>>>>>> worktree-agent-add2d560a16b9b22c
 
 
 def _axis_distance(tunnel, x, y):

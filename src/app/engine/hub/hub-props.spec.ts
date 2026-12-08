@@ -13,14 +13,11 @@ import {
   PropPlacer,
   SIGNPOST_KM,
   SIGNPOST_SITE,
-<<<<<<< HEAD
   SPLIT_VARIANTS,
   variantSlot,
   variantSlots,
-=======
   VIKING_PROP,
   VIKING_VILLAGE,
->>>>>>> worktree-agent-add2d560a16b9b22c
 } from "./hub-props";
 import {
   FLOOR_PROPS,
