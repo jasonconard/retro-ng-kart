@@ -54,6 +54,11 @@ export interface LowPolyModel {
   /** Cliffs: the top of the wall at each point (world units) */
   tops?: number[];
   /**
+   * Nets (Frost Peak's): the height each point's post stands at (world units: the
+   * ground along the net smoothed, level with the road along a cliff's brink)
+   */
+  feet?: number[];
+  /**
    * Cliffs: the inner edge of the stone border on their top, a point for each one
    * (it covers the ground's mesh sloping down to the wall)
    */

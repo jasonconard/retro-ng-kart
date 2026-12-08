@@ -30,6 +30,8 @@ const STEEL = "#8a8f9a";
 const STEEL_DARK = "#5c606a";
 /** A safety net's posts: one every so many of its points (14 px apart) */
 const NET_POST_EVERY = 2;
+/** How much lower its netting reaches at most where the ground dips under its feet */
+const NET_SKIRT = 2;
 /** How deep a portal's rock goes into the mountain (world units) */
 const PORTAL_DEPTH = 12;
 
@@ -323,10 +325,20 @@ const arch: PropBuilder = (b, o, s, _r, model) => {
   }
 };
 
-/** An orange safety net along the points (posts, the net between them) */
+/**
+ * An orange safety net along the points (posts, the net between them): standing at
+ * its `feet` (the ground along it smoothed, frost_peak_map.py net_feet: its panels
+ * level, not up and down at every post), the ground's own height without; its posts
+ * down to the ground where it falls away (the cliff's brink), its netting's foot
+ * NET_SKIRT lower at most where the ground dips under it
+ */
 const net: PropBuilder = (b, _o, s, _r, model) => {
   const points = model.points ?? [];
-  const posts: Vec[] = points.map(([x, y]) => [x, -y, b.heightAt(x, y)]);
+  const posts = points.map(([x, y], i) => {
+    const ground = b.heightAt(x, y);
+    const foot = model.feet?.[i] ?? ground;
+    return { x, y: -y, ground, foot };
+  });
   // (a post every NET_POST_EVERY points and at the end, the netting low: the
   // lacets' ridges fenced on both sides, not a wall of orange; the grounds stop the
   // kart, not the net)
@@ -335,24 +347,26 @@ const net: PropBuilder = (b, _o, s, _r, model) => {
       return;
     }
     b.prism(
-      [p[0], p[1], p[2] - 1],
-      [p[0], p[1], p[2] + 6 * s],
+      [p.x, p.y, Math.min(p.foot, p.ground) - 1],
+      [p.x, p.y, p.foot + 6 * s],
       0.5,
       0.45,
       4,
       "#3a3c44"
     );
   });
+  const bottom = (p: (typeof posts)[number]) =>
+    p.foot + 1 - Math.min(NET_SKIRT, Math.max(0, p.foot + 1 - p.ground));
   for (let i = 0; i + 1 < posts.length; i++) {
     const a = posts[i];
     const c = posts[i + 1];
     quad(
       b,
       [
-        [a[0], a[1], a[2] + 1],
-        [c[0], c[1], c[2] + 1],
-        [c[0], c[1], c[2] + 5 * s],
-        [a[0], a[1], a[2] + 5 * s],
+        [a.x, a.y, bottom(a)],
+        [c.x, c.y, bottom(c)],
+        [c.x, c.y, c.foot + 5 * s],
+        [a.x, a.y, a.foot + 5 * s],
       ],
       i % 2 ? NET : NET_DARK
     );

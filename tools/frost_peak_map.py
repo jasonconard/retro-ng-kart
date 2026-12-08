@@ -80,6 +80,10 @@ LEGS_ARC = 300
 LEGS_GAP = 160
 LEGS_RIDGE = 4
 RIDGE_BERM = 4.0
+#: px: the ground blended across the bank's seam (its two legs' slopes meeting there)
+#: within RIDGE_SEAM px of it, blurred that much (RIDGE_SEAM_BLUR)
+RIDGE_SEAM = 16
+RIDGE_SEAM_BLUR = 12.0
 #: px: its outline's corners rounded (a blur's radius)
 RIDGE_ROUND = 2.5
 #: px: its thin tips blunted to a disc this round
@@ -95,6 +99,17 @@ RIDGE_NET_STEP = 14
 RIDGE_NET_SAG = 0.4
 RIDGE_NET_STUB = 3.0
 RIDGE_NET_MIN = 16
+#: The engine's terrain: the heightmap read every TERRAIN_CELL px (its `terrainCell`),
+#: bilinear between (src/app/engine/world/terrain.ts)
+TERRAIN_CELL = 8
+#: A net's feet (its `feet`: the height its posts and netting stand at, frost.ts
+#: net): the ground along it every NET_FOOT_STEP px, smoothed over NET_FOOT_SMOOTH px
+#: (its panels level with the ground, not up and down at every post); along the
+#: cliff's brink the road's side's ground NET_FOOT_REACH px in (the ground past the
+#: brink, in the engine's cells, already falling)
+NET_FOOT_STEP = 2.0
+NET_FOOT_SMOOTH = 12.0
+NET_FOOT_REACH = 8.0
 #: The cliff hairpin's apex checkpoint: its reach past the centreline (px), back over
 #: the tongue between its legs
 APEX_REACH = 80
@@ -360,6 +375,12 @@ def build():
     # The walls between two legs of the track: a low bank of packed snow (seen, as
     # the kart stops against it: its nets, ridge_nets)
     ridge = ridge_band(tr, d, edge) & ~in_tunnel & ~water
+    # (each bank on the seam between its two legs' slopes, each rising from its own
+    # road: a step there, its facets' teeth along it; blended across, its nets on
+    # ground that runs smooth along them, not up and down every post)
+    near = np.clip(1 - ndimage.distance_transform_edt(~ridge) / RIDGE_SEAM, 0, 1)
+    near = smoothstep(near) * np.clip((d - edge - 3) / 6, 0, 1)
+    heights = heights * (1 - near) + ndimage.gaussian_filter(heights, RIDGE_SEAM_BLUR) * near
     heights = heights + RIDGE_BERM * smoothstep(ndimage.gaussian_filter(ridge * 1.0, 1.2) * 2)
 
     return {
@@ -828,8 +849,11 @@ def decor(t):
             if dry(*p) and not near:
                 models.append({"type": "frost-pole", "x": round(p[0]), "y": round(p[1]),
                                "color": "#d8342f"})
+    ground = engine_ground(t["heights"])
     for pts in nets:
-        models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts})
+        feet = net_feet(pts, ground, xy, brink=True)
+        models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts,
+                       "feet": [round(float(z), 1) for z in feet], "brink": True})
     for i in range(0, len(xy), 18):
         if kinds[i] not in ("hairpin", "lacet", "fast", "bottom"):
             continue
@@ -854,8 +878,9 @@ def decor(t):
     # wall); the firs and rocks in their way moved off
     ridge = ridge_nets(t)
     for pts in ridge:
+        feet = net_feet(pts, ground, xy)
         models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts,
-                       "ridge": True})
+                       "feet": [round(float(z), 1) for z in feet], "ridge": True})
     if ridge:
         posts = np.concatenate([_resample_line(pts, 3) for pts in ridge])
         tree = cKDTree(posts)
@@ -913,6 +938,51 @@ def ridge_band(tr, d, edge):
     # turning round it on a curve, not doubling back on a point)
     yy, xx = np.mgrid[-RIDGE_TIP:RIDGE_TIP + 1, -RIDGE_TIP:RIDGE_TIP + 1]
     return ndimage.binary_opening(band, structure=xx * xx + yy * yy <= RIDGE_TIP ** 2)
+
+
+def engine_ground(heights, cell=TERRAIN_CELL):
+    """The ground as the engine reads it (terrain.ts heightAt): `heights` every `cell`
+    px, bilinear between; a function of (xs, ys) arrays (px)"""
+    rows, cols = heights.shape
+    gy = np.minimum(np.arange(rows // cell + 1) * cell, rows - 1)
+    gx = np.minimum(np.arange(cols // cell + 1) * cell, cols - 1)
+    grid = heights[np.ix_(gy, gx)]
+
+    def ground(xs, ys):
+        return ndimage.map_coordinates(grid, [np.asarray(ys, float) / cell,
+                                              np.asarray(xs, float) / cell],
+                                       order=1, mode="nearest")
+    return ground
+
+
+def net_feet(points, ground, track_xy, brink=False, smooth=NET_FOOT_SMOOTH):
+    """A net's feet: the height each of its points' post stands at, the ground along
+    it (`ground(xs, ys)`) smoothed over `smooth` px (a closed loop's round);
+    `brink`: along the cliff's brink, the ground NET_FOOT_REACH px in on the road's
+    side where higher (its panels level with the road, not down the drop)"""
+    pts = np.asarray(points, np.float64)
+    closed = len(pts) > 2 and np.hypot(*(pts[0] - pts[-1])) < 1e-6
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    u = np.linspace(0, s[-1], max(2, int(round(s[-1] / NET_FOOT_STEP)) + 1))
+    q = np.c_[np.interp(u, s, pts[:, 0]), np.interp(u, s, pts[:, 1])]
+    floor = ground(q[:, 0], q[:, 1])
+    if brink:
+        tng = np.gradient(q, axis=0)
+        tng /= np.maximum(np.hypot(*tng.T), 1e-9)[:, None]
+        nrm = np.c_[-tng[:, 1], tng[:, 0]]
+        tree = cKDTree(track_xy)
+        # (the road's side: the side nearer the centreline, most of the way)
+        sgn = np.sign(np.sum(tree.query(q - nrm * 4)[0] - tree.query(q + nrm * 4)[0])) or 1
+        inner = q + sgn * nrm * NET_FOOT_REACH
+        floor = np.maximum(floor, ground(inner[:, 0], inner[:, 1]))
+    if closed:
+        floor = ndimage.gaussian_filter1d(floor[:-1], smooth / NET_FOOT_STEP,
+                                          mode="wrap")
+        floor = np.append(floor, floor[0])
+    else:
+        floor = ndimage.gaussian_filter1d(floor, smooth / NET_FOOT_STEP,
+                                          mode="nearest")
+    return np.interp(s, u, floor)
 
 
 def _resample_line(points, step):
