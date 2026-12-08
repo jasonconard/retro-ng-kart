@@ -33,7 +33,10 @@ the lake, the drakkar moored alongside (its hull all on the water); a short dirt
 pier's foot, the props on it taken away.
 
 What stops the kart (island.ts SOLID_VARIANTS): the buildings, the drakkar, the gate's
-posts, the palisade's sections and the small pieces; not the pier. The props in the
+posts, the palisade's sections and the small pieces; not the pier: a floor the kart
+rolls on, as the swamp's boardwalks (pier_deck: the lake's points under it a bridge's
+deck at its planks' height, the bank under its foot brought up to them; laid once
+the drakkar is moored, its hull read on the lake as it was). The props in the
 way (the taiga's trees, rocks, grass...) are taken away within the palisade (and
 CLEAR px beyond it) and round the pier and the drakkar; the birds and butterflies
 left flying.
@@ -50,6 +53,7 @@ import math
 
 import numpy as np
 
+from bridges import lay_walkway, walkway_strip
 from neon_rooftop import splash_light
 from valhalla_hall import BRAZIER_PAD, BRAZIER_POWER, BRAZIER_SPREAD, BRAZIER_TINT
 
@@ -81,6 +85,16 @@ HALL_HALF = (14.2, 30.4)
 SHIP_HALF = (7.6, 33)
 PIER_HALF = (4.5, 28)
 PIER_SPAN = (-4, 52)
+#: The pier's planks' height (model units, hub-props.ts VIKING_VILLAGE.pier.deck), the
+#: deck's half width laid under it (px: its points round the planks, two across at
+#: least: the water's edge cut halfway between a deck point and a lake point, a whole
+#: facet dry under the planks; the drakkar beside it stops the kart anyway), its
+#: clearance over the lake (px)
+PIER_DECK = 1.4
+PIER_DECK_HALF = 22
+PIER_CLEARANCE = 1.5
+#: The water and bridge bits (island1_map.py A_WATER, A_BRIDGE)
+A_BITS = (16, 64)
 #: The great hall: its centre along u (px from the village's centre)
 HALL_AT = -15
 #: The campfire: along u (px from the centre)
@@ -398,11 +412,37 @@ def village_pieces(fin, cell, seed):
                 else:
                     continue
                 break
+            # (its deck once the drakkar is moored: its hull read on the lake as it was)
+            print("viking village: the pier's deck, %d points" % pier_deck(
+                fin, cell, shore, ey, k))
     print("viking village: %d pieces round (%d, %d): %d houses, %d palisade sections, "
           "%d small pieces, %s" % (
               len(pieces), c[0], c[1], len(houses), stakes, len(smalls),
               "pier and drakkar" if boats == 2 else "pier" if boats else "no pier"))
     return pieces, boxes, (c, u, v, (A, B))
+
+
+def pier_deck(fin, cell, foot, ey, k):
+    """The pier as a floor (as swamp_glow.py's boardwalks): its strip from its foot
+    (map px) along `ey` (its model's +y) out to its tip, PIER_DECK_HALF px each side; the
+    lake's points in it a bridge's deck at the planks' height (the prop stands on the
+    ground at its foot), the bank's lower points in it brought up to them (no step onto
+    it). Returns the deck's points' count."""
+    h = fin["h"]
+    rows, cols = h.shape
+    j = min(rows - 1, max(0, int(round(foot[1] / cell))))
+    i = min(cols - 1, max(0, int(round(foot[0] / cell))))
+    start = foot + ey * PIER_SPAN[0] * BOAT_SCALE * k
+    length = (PIER_SPAN[1] - PIER_SPAN[0]) * BOAT_SCALE * k
+    strip, _ = walkway_strip(h.shape, cell, tuple(start), tuple(ey), length,
+                             PIER_DECK_HALF)
+    water = strip & fin["water"] & ~fin["lava"]
+    level = float(np.median(h[water])) if water.any() else float(h[j, i])
+    floor = max(float(h[j, i]) + PIER_DECK * BOAT_SCALE * k, level + PIER_CLEARANCE)
+    deck = lay_walkway(fin, A_BITS, water, np.full(h.shape, floor))
+    bank = strip & ~deck & ~fin["water"] & ~fin["lava"] & (h < floor)
+    h[bank] = floor
+    return int(deck.sum())
 
 
 def _lake_gap():

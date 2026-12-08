@@ -1005,7 +1005,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   },
   // (Skjaldvik, the Viking village, viking_village.py: a longhouse, the great hall,
   // the drakkar afloat, the gate's two posts (the kart drives between them); its pier
-  // stops nothing (the kart rolls over it); its palisade's sections, shield racks,
+  // stops nothing (the kart rolls over it: the lake under it a bridge's deck at its
+  // planks' height, viking_village.py pier_deck); its palisade's sections, shield racks,
   // barrels, campfire's ring, braziers, hides' frames, woodpiles, runestones)
   vikingvillage: {
     1: [8.6, 19.4],

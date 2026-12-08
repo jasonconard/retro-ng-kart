@@ -447,6 +447,40 @@ def forge_valley(lava, props, types, cell):
                                            len(faults)), problems
 
 
+def region_seams(base, info):
+    """The points two neighbouring regions share (a region's last column / row is the
+    next one's first): their heights, flags, biomes and shore bytes the same on both
+    sides (`region_seams`, a cut down a region's side otherwise). A list of
+    (side, rx, ry, layer, points differing)."""
+    side = info["region"] + 1
+    layers = 4 if info.get("format", 1) >= 2 else 2
+    names = ["heights", "flags", "biomes", "shore"]
+
+    def read(rx, ry):
+        raw = open(os.path.join(base, "r%d-%d.bin" % (rx, ry)), "rb").read()
+        out = [np.frombuffer(raw[:side * side * 2], "<i2").reshape(side, side)]
+        for k in range(1, layers):
+            o = side * side * (k + 1)
+            if len(raw) >= o + side * side:
+                out.append(np.frombuffer(raw[o:o + side * side], np.uint8).reshape(side, side))
+        return out
+
+    grid = {(rx, ry): read(rx, ry) for ry in range(info["regionRows"])
+            for rx in range(info["regionCols"])}
+    seams = []
+    for (rx, ry), here in grid.items():
+        for dx, dy, cut in ((1, 0, "x"), (0, 1, "y")):
+            there = grid.get((rx + dx, ry + dy))
+            if there is None:
+                continue
+            for k, (a, b) in enumerate(zip(here, there)):
+                ea, eb = (a[:, -1], b[:, 0]) if dx else (a[-1], b[0])
+                n = int((ea != eb).sum())
+                if n:
+                    seams.append((cut, rx, ry, names[k], n))
+    return seams
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     base = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..",
@@ -585,6 +619,12 @@ def main():
         problems.append("%d points of a ship's hull off the water or over a prop, "
                         "first: %s" % (len(aground), ", ".join(
                             "%s (%d, %d)" % a for a in aground[:6])))
+    # (the regions' shared sides: the same points on both sides, region_seams)
+    seams = region_seams(base, info)
+    report["region_seams"] = len(seams)
+    if seams:
+        problems.append("%d region sides not matching their neighbour's, first: %s" % (
+            len(seams), ", ".join("%s r%d-%d %s (%d points)" % s for s in seams[:6])))
     # (the signposts: no destination lost, SIGNPOST_SITES)
     signed = signed_sites(props, types, [site["id"] for site in info["sites"]] +
                           [sid for sid, _, _ in SIGN_PLACES])

@@ -1119,7 +1119,11 @@ of it and ends in front of its gate.
   pieces, the others folded): ~9 buildings and ~40 small pieces near.
 - Solid (island.ts SOLID_VARIANTS): the houses, the hall, the drakkar, the gate's two
   posts (the kart drives between them), the palisade's sections and every small piece;
-  not the pier. The houses and the hall on their footings (`footings.py`
+  not the pier: a floor the kart rolls on (`pier_deck`, once the drakkar is moored: the
+  lake's points within PIER_DECK_HALF 22 px of its axis a bridge's deck, `lay_walkway`,
+  at its planks' height, PIER_DECK over the ground at its foot, PIER_CLEARANCE over the
+  lake at least; the bank's lower points in its strip brought up to it: no step onto
+  it). Today 13 deck points, 8.5 px over the lake. The houses and the hall on their footings (`footings.py`
   FOOTING_VARIANTS, PLINTHS). `check_island.py` WET_OK: the drakkar on the lake.
 - Its glow (`village_light`, a box of its own after Valhalla's): the campfire and the
   braziers light the ground round them at night.
@@ -2682,7 +2686,9 @@ off their road or a pillar on another road (`arch_faults`), plants and stones th
 a circuit's solid pieces (`props_in_solids`, none allowed: frost_run.py
 `run_crossings`, Frost Peak's nets, vault sections and portals), a moored ship's
 footprint off the water or over another prop (`ship_aground`, none allowed: SHIPS,
-Neon Harbour's `harbourship`), floating props, the tunnel's
+Neon Harbour's `harbourship`), the regions' shared sides (`region_seams`, none
+allowed: a region's last column and row of points are its neighbour's first, their
+heights, flags, biomes and shore bytes the same on both sides), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'
