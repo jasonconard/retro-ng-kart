@@ -14,7 +14,8 @@ The names: a template by kind of place ("Phare de …", "Ferme des …", the vil
 name alone) around a made-up root drawn from its biome's list (ROOTS), shuffled once by
 `np.random.default_rng(SEED + 2100)`: the same island always gets the same names, never
 twice the same root nor the same name. A few places keep a name of their own (FIXED: a
-circuit's summit). No real game's names.
+circuit's summit). A line's two ends are two places, one root (ENDS: "Gare basse de …",
+"Gare du sommet de …"). No real game's names.
 
 Written to src/app/engine/hub/carnet/island-places.ts (committed: the map and the
 notebook read it); island1_map.py --export calls it last, or by hand:
@@ -143,7 +144,7 @@ TYPES = {
     "colossus": ("Colosse {de}", 2),
     "forge": ("Forges {de}", 2),
     "canyon": ("Arches {de}", 2),
-    "cablecar": ("Gare {de}", 2),
+    "cablecar": ("Gare {end} {de}", 2),
     "longhall": ("Halle {de}", 2),
     "windmills": ("Moulins {de}", 2),
     "lake": ("Lac {de}", 2),
@@ -167,6 +168,9 @@ AREAS = {
 }
 # An area this big at least (cells) is named
 AREA_MIN = 9000
+# The two ends of a line (a cable car's stations): one root for both, each end its word
+# ("Gare basse de …", "Gare du sommet de …"), the lower one first
+ENDS = {"cablecar": ("basse", "du sommet")}
 # Names of their own: a circuit's summit
 FIXED = {"summit": "Sommet de Frost Peak"}
 
@@ -285,17 +289,34 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
         places.append({"type": kind, "x": int(x), "y": int(y),
                        "biome": extra.pop("biome", None) or biome_at(x, y), **extra})
 
-    # The landmarks, by place
+    # The landmarks, by place (a line's ends: kept apart, ENDS)
     by_place = {}
+    ends = {}
     for row in landmarks:
         t, x, y = types[row[0]], row[1], row[2]
         if t not in LANDMARKS:
             continue
         place, reach = LANDMARKS[t]
-        if place not in KEEP_NEAR_SITE and near_site(x, y):
+        near = place not in KEEP_NEAR_SITE and near_site(x, y)
+        if place in ENDS:
+            # (every end, a site's too: which one is the lower one)
+            ends.setdefault(place, []).append((x, y, row[6], near))
+        if near:
             continue
         by_place.setdefault((place, reach), []).append((x, y))
     for (place, reach), points in by_place.items():
+        if place in ENDS:
+            # A line (a cable car): its ends grouped by their middle, each end its own
+            # place, named after the line's root (drawn from the middle's biome)
+            for k, (mx, my, n) in enumerate(cluster(points, reach)):
+                mine = [e for e in ends[place]
+                        if math.hypot(e[0] - mx, e[1] - my) < reach]
+                low = min(e[2] for e in mine)
+                for x, y, ground, near in mine:
+                    if not near:
+                        add(place, x, y, line=(place, k), line_biome=biome_at(mx, my),
+                            end=None if len(mine) == 1 else 0 if ground == low else 1)
+            continue
         for x, y, n in cluster(points, reach):
             # (a castle in one piece: a watchtower)
             add("tower" if place == "castle" and n == 1 else place, x, y)
@@ -427,6 +448,7 @@ def name_places(places, seed=SEED + 2100):
 
     seen = set()
     counts = {}
+    lines = {}
     for place in places:
         kind = place["type"]
         template, rank = TYPES[kind]
@@ -435,7 +457,15 @@ def name_places(places, seed=SEED + 2100):
         elif kind == "wreck":
             name = template.replace("{ship}", de(str(ships.pop(0))))
         else:
-            root = root_for(kind, place["biome"])
+            if "line" in place:
+                # (a line's two ends: the same root, drawn at the first one)
+                if place["line"] not in lines:
+                    lines[place["line"]] = root_for(kind, place["line_biome"])
+                root = lines[place["line"]]
+                template = template.replace(" {end}", "") if place["end"] is None \
+                    else template.replace("{end}", ENDS[kind][place["end"]])
+            else:
+                root = root_for(kind, place["biome"])
             name = template.replace("{de}", de(root)).replace("{root}", capital(root)) \
                 .replace("{area}", place.get("area", ""))
         name = capital(name)
@@ -516,7 +546,11 @@ def write_ts(places, path):
 
 def write(base=DEFAULT_DIR, ts=DEFAULT_TS):
     """The places of the island exported in `base`, named, written to `ts`"""
-    places = name_places(find_places(*load(base)))
+    island = load(base)
+    places = name_places(find_places(*island))
+    # (a place never named as a site: one name, one point on the map)
+    sites = {s["name"] for s in island[0]["sites"]}
+    assert not sites & {p["name"] for p in places}, sites & {p["name"] for p in places}
     write_ts(places, ts)
     counts = {}
     for p in places:
