@@ -10917,6 +10917,15 @@ const ROOF_FONT: Record<string, string[]> = {
 };
 
 /**
+ * How far Toit Néon's flat pieces (windows, neon plates, letters) stand out of the
+ * face they are laid on, and out of each other when laid on each other (a window on
+ * its band): model units, ~0.25 in the world at the pieces' scale. At a hundredth of
+ * that they fought the face for the depth buffer (their colors flickering through
+ * each other, more the farther)
+ */
+const ROOF_SKIN = 0.15;
+
+/**
  * An upright rectangle in the plane y = `y`, from x0 to x1 and z0 to z1, facing +y
  * (`face` 1) or -y (-1)
  */
@@ -11209,10 +11218,10 @@ function roofArenaTower(b: LowPolyBuilder) {
     for (let side = 0; side < 4; side++) {
       const c = Math.cos((side * Math.PI) / 2);
       const s = Math.sin((side * Math.PI) / 2);
-      // (u along the face, the face 0.02 out of the wall)
-      const at = (u: number, h: number): Vec => [
-        c * 20.02 - s * u,
-        s * 20.02 + c * u,
+      // (u along the face, `out` off the wall: the band a skin out, its windows two)
+      const at = (u: number, h: number, out = ROOF_SKIN): Vec => [
+        c * (20 + out) - s * u,
+        s * (20 + out) + c * u,
         h,
       ];
       quad(
@@ -11230,10 +11239,10 @@ function roofArenaTower(b: LowPolyBuilder) {
         const u = -15 + w * 6;
         quad(
           b,
-          at(u - 2.4, z + 0.3),
-          at(u + 2.4, z + 0.3),
-          at(u + 2.4, z + 3.3),
-          at(u - 2.4, z + 3.3),
+          at(u - 2.4, z + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, z + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, z + 3.3, 2 * ROOF_SKIN),
+          at(u - 2.4, z + 3.3, 2 * ROOF_SKIN),
           lit[(f + side + w) % lit.length],
           true
         );
@@ -11254,9 +11263,9 @@ function roofArenaTower(b: LowPolyBuilder) {
     }
   }
   // The lobby: its lit glass, the canopy and its neon edge
-  roofPlate(b, [-8, 8, 0, 7], 20.03, 1, LIT_WARM, true);
+  roofPlate(b, [-8, 8, 0, 7], 20 + ROOF_SKIN, 1, LIT_WARM, true);
   portBox(b, [-10, 10, 20, 22, 7.4, 8.6], ROOF_METAL_DARK);
-  roofPlate(b, [-10, 10, 7.4, 8.6], 22.02, 1, NEON_PINK, true);
+  roofPlate(b, [-10, 10, 7.4, 8.6], 22 + ROOF_SKIN, 1, NEON_PINK, true);
   // The fire escape up its east side
   roofFireEscape(
     b,
@@ -11302,8 +11311,15 @@ function roofArenaTower(b: LowPolyBuilder) {
   }
   roofWaterTower(b, [12, -11, deck], 4, ROOF_METAL, NEON_CYAN);
   portBox(b, [8, 17, 3, 11, deck, deck + 7], ROOF_CONCRETE, false, ROOF_SLAB);
-  roofPlate(b, [9.5, 12.5, deck, deck + 5], 11.02, 1, LIT_WARM, true);
-  roofPlate(b, [9.8, 12.2, deck + 5.5, deck + 6.5], 11.03, 1, NEON_GREEN, true);
+  roofPlate(b, [9.5, 12.5, deck, deck + 5], 11 + ROOF_SKIN, 1, LIT_WARM, true);
+  roofPlate(
+    b,
+    [9.8, 12.2, deck + 5.5, deck + 6.5],
+    11 + ROOF_SKIN,
+    1,
+    NEON_GREEN,
+    true
+  );
   roofAc(b, 3, -17, deck);
   roofAc(b, 3, 6, deck);
   b.prism([-16, -17, deck], [-16, -17, deck + 24], 0.8, 0.2, 4, ROOF_METAL);
@@ -11327,14 +11343,14 @@ function roofArenaTower(b: LowPolyBuilder) {
   }
   portBox(b, [-16.5, 16.5, 17, 18.2, sz0, sz1], ROOF_HAZARD_DARK);
   for (const [y, face] of [
-    [18.22, 1],
-    [16.98, -1],
+    [18.2 + ROOF_SKIN, 1],
+    [17 - ROOF_SKIN, -1],
   ] as const) {
     roofPlate(b, [-16.5, 16.5, sz0, sz0 + 0.5], y, face, NEON_PINK, true);
     roofPlate(b, [-16.5, 16.5, sz1 - 0.5, sz1], y, face, NEON_PINK, true);
     roofPlate(b, [-16.5, -16, sz0, sz1], y, face, NEON_PINK, true);
     roofPlate(b, [16, 16.5, sz0, sz1], y, face, NEON_PINK, true);
-    roofText(b, "TOIT NEON", y + face * 0.02, face, sz0 + 1.6, 0.85, NEON_CYAN);
+    roofText(b, "TOIT NEON", y, face, sz0 + 1.6, 0.85, NEON_CYAN);
   }
 }
 
@@ -11359,7 +11375,7 @@ function roofBlock(b: LowPolyBuilder) {
         roofPlate(
           b,
           [x - 2, x + 2, z, z + 4.6],
-          face * 16.02,
+          face * (16 + ROOF_SKIN),
           face,
           on ? lit[(f + w) % lit.length] : ROOF_GLASS,
           on
@@ -11368,17 +11384,17 @@ function roofBlock(b: LowPolyBuilder) {
     }
   }
   // The shop front at the foot of its front: a lit window under a pink strip
-  roofPlate(b, [-14, 4, 0.5, 4.5], 16.03, 1, LIT_WARM, true);
-  roofPlate(b, [-15, 5, 4.8, 5.5], 16.04, 1, NEON_PINK, true);
+  roofPlate(b, [-14, 4, 0.5, 4.5], 16 + ROOF_SKIN, 1, LIT_WARM, true);
+  roofPlate(b, [-15, 5, 4.8, 5.5], 16 + ROOF_SKIN, 1, NEON_PINK, true);
   roofFireEscape(b, 20, [9, 18, 27, 36, 45]);
   // The HOTEL sign: a dark blade out from the west wall, its edge cyan
   portBox(b, [-23.6, -20, 9.4, 10.6, 16, 49], ROOF_HAZARD_DARK);
   for (const [y, face] of [
-    [10.62, 1],
-    [9.38, -1],
+    [10.6 + ROOF_SKIN, 1],
+    [9.4 - ROOF_SKIN, -1],
   ] as const) {
     roofPlate(b, [-23.6, -23.2, 16, 49], y, face, NEON_CYAN, true);
-    roofTextDown(b, "HOTEL", -21.6, y + face * 0.02, face, 47.5, 1, NEON_PINK);
+    roofTextDown(b, "HOTEL", -21.6, y, face, 47.5, 1, NEON_PINK);
   }
   // The roof: its parapet, a wooden water tower, AC units, an antenna
   portBox(
@@ -11415,12 +11431,12 @@ function roofPropParts(b: LowPolyBuilder, part: PropPart) {
     }
     portBox(b, [-6.5, 6.5, -0.6, 0.6, 4, 10.5], ROOF_HAZARD_DARK);
     for (const face of [1, -1]) {
-      const y = face * 0.62;
+      const y = face * (0.6 + ROOF_SKIN);
       roofPlate(b, [-6.5, 6.5, 4, 4.5], y, face, NEON_PINK, true);
       roofPlate(b, [-6.5, 6.5, 10, 10.5], y, face, NEON_PINK, true);
       roofPlate(b, [-6.5, -6, 4, 10.5], y, face, NEON_PINK, true);
       roofPlate(b, [6, 6.5, 4, 10.5], y, face, NEON_PINK, true);
-      roofText(b, "NEON", y + face * 0.02, face, 5.4, 0.75, NEON_CYAN);
+      roofText(b, "NEON", y, face, 5.4, 0.75, NEON_CYAN);
     }
   });
   part(2, 1, 0, () => roofCar(b, 0, 0, -0.3, ROOF_CAR_PAINTS[0]));
@@ -11440,7 +11456,7 @@ function roofPropParts(b: LowPolyBuilder, part: PropPart) {
         roofPlate(
           b,
           [x, x + 1, 1.2, 2.3],
-          face * 0.62,
+          face * (0.6 + ROOF_SKIN),
           face,
           k % 2 ? ROOF_HAZARD_DARK : ROOF_HAZARD
         );
@@ -11507,23 +11523,34 @@ function roofSidePlate(
 
 /**
  * A façade's floors on its face (`plate`: a rectangle [u0, u1, z0, z1] along it, its
- * colour, lit or not) from the deck's edge down: a band at the deck, the floors'
+ * colour, lit or not, how far out of the face: its lights a skin out of the glass
+ * they are laid on) from the deck's edge down: a band at the deck, the floors'
  * concrete bands and their open levels in the dark, a few lights in them
  * (`lit(floor, k)`: the light of the k-th of two bays, or none)
  */
 function roofFloors(
-  plate: (rect: readonly number[], color: string, bright?: boolean) => void,
+  plate: (
+    rect: readonly number[],
+    color: string,
+    bright: boolean,
+    out: number
+  ) => void,
   u0: number,
   u1: number,
   lit: (floor: number, k: number) => string | undefined
 ) {
   const { floor, low } = ROOF_SHELL;
-  plate([u0, u1, -1.3, -0.7], NEON_PINK, true);
+  plate([u0, u1, -1.3, -0.7], NEON_PINK, true, ROOF_SKIN);
   const bay = (u1 - u0) / 2;
   for (let f = 0; -2.5 - (f + 1) * floor > low; f++) {
     const top = -2.5 - f * floor;
-    plate([u0, u1, top - 3, top], ROOF_SPANDREL);
-    plate([u0 + 0.6, u1 - 0.6, top - floor, top - 3], ROOF_GLASS);
+    plate([u0, u1, top - 3, top], ROOF_SPANDREL, false, ROOF_SKIN);
+    plate(
+      [u0 + 0.6, u1 - 0.6, top - floor, top - 3],
+      ROOF_GLASS,
+      false,
+      ROOF_SKIN
+    );
     for (let k = 0; k < 2; k++) {
       const color = lit(f, k);
       if (color) {
@@ -11531,7 +11558,8 @@ function roofFloors(
         plate(
           [u - bay * 0.32, u + bay * 0.32, top - 6.8, top - 4.2],
           color,
-          true
+          true,
+          2 * ROOF_SKIN
         );
       }
     }
@@ -11633,10 +11661,10 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
         const band = spireBand(f);
         quad(
           b,
-          at(-half, z - (band ? 2 : 1.4), half + 0.05),
-          at(half, z - (band ? 2 : 1.4), half + 0.05),
-          at(half, z + (band ? 0.6 : 0), half + 0.05),
-          at(-half, z + (band ? 0.6 : 0), half + 0.05),
+          at(-half, z - (band ? 2 : 1.4), half + ROOF_SKIN),
+          at(half, z - (band ? 2 : 1.4), half + ROOF_SKIN),
+          at(half, z + (band ? 0.6 : 0), half + ROOF_SKIN),
+          at(-half, z + (band ? 0.6 : 0), half + ROOF_SKIN),
           band ?? ROOF_SPANDREL,
           band !== undefined
         );
@@ -11655,10 +11683,10 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
           const pane = (color: string, bright: boolean) =>
             quad(
               b,
-              at(u, z - 6, half + 0.1),
-              at(u + w, z - 6, half + 0.1),
-              at(u + w, z - 3, half + 0.1),
-              at(u, z - 3, half + 0.1),
+              at(u, z - 6, half + ROOF_SKIN),
+              at(u + w, z - 6, half + ROOF_SKIN),
+              at(u + w, z - 3, half + ROOF_SKIN),
+              at(u, z - 3, half + ROOF_SKIN),
               color,
               bright
             );
@@ -11673,10 +11701,10 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
       for (const u of [half - 2.5, -half]) {
         quad(
           b,
-          at(u, ground - 2, half + 0.15),
-          at(u + 2.5, ground - 2, half + 0.15),
-          at(u + 2.5, top, half + 0.15),
-          at(u, top, half + 0.15),
+          at(u, ground - 2, half + 2 * ROOF_SKIN),
+          at(u + 2.5, ground - 2, half + 2 * ROOF_SKIN),
+          at(u + 2.5, top, half + 2 * ROOF_SKIN),
+          at(u, top, half + 2 * ROOF_SKIN),
           side % 2 ? NEON_CYAN : NEON_PINK,
           true
         );
@@ -11800,10 +11828,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
       const at = spireFace(side, half);
       quad(
         b,
-        at(-half, -3, half + 0.1),
-        at(half, -3, half + 0.1),
-        at(half, 0, half + 0.1),
-        at(-half, 0, half + 0.1),
+        at(-half, -3, half + ROOF_SKIN),
+        at(half, -3, half + ROOF_SKIN),
+        at(half, 0, half + ROOF_SKIN),
+        at(-half, 0, half + ROOF_SKIN),
         NEON_PINK,
         true
       );
@@ -11818,10 +11846,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
           lamp(b, row * 7 + k + side * 3, () =>
             quad(
               b,
-              at(u, z - 9, half + 0.1),
-              at(u + 34, z - 9, half + 0.1),
-              at(u + 34, z, half + 0.1),
-              at(u, z, half + 0.1),
+              at(u, z - 9, half + ROOF_SKIN),
+              at(u + 34, z - 9, half + ROOF_SKIN),
+              at(u + 34, z, half + ROOF_SKIN),
+              at(u, z, half + ROOF_SKIN),
               SPIRE_WINDOW
             )
           );
@@ -11834,10 +11862,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
           const z = top - 4 - f * floor;
           quad(
             b,
-            at(-half, z - 3.5, half + 0.15),
-            at(half, z - 3.5, half + 0.15),
-            at(half, z + 1, half + 0.15),
-            at(-half, z + 1, half + 0.15),
+            at(-half, z - 3.5, half + 2 * ROOF_SKIN),
+            at(half, z - 3.5, half + 2 * ROOF_SKIN),
+            at(half, z + 1, half + 2 * ROOF_SKIN),
+            at(-half, z + 1, half + 2 * ROOF_SKIN),
             band,
             true
           );
@@ -11846,10 +11874,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
       for (const u of [half - 5, -half]) {
         quad(
           b,
-          at(u, ground - 2, half + 0.2),
-          at(u + 5, ground - 2, half + 0.2),
-          at(u + 5, top, half + 0.2),
-          at(u, top, half + 0.2),
+          at(u, ground - 2, half + 3 * ROOF_SKIN),
+          at(u + 5, ground - 2, half + 3 * ROOF_SKIN),
+          at(u + 5, top, half + 3 * ROOF_SKIN),
+          at(u, top, half + 3 * ROOF_SKIN),
           side % 2 ? NEON_CYAN : NEON_PINK,
           true
         );
@@ -11881,7 +11909,8 @@ function roofShellParts(b: LowPolyBuilder, part: PropPart) {
         ROOF_HAZARD
       );
       roofFloors(
-        (rect, color, bright) => roofPlate(b, rect, d + 0.02, 1, color, bright),
+        (rect, color, bright, out) =>
+          roofPlate(b, rect, d + out, 1, color, bright),
         -hx,
         hx,
         (f, k) =>
@@ -11908,8 +11937,8 @@ function roofShellParts(b: LowPolyBuilder, part: PropPart) {
       ROOF_HAZARD
     );
     roofFloors(
-      (rect, color, bright) =>
-        roofSidePlate(b, rect, outer + 0.02, 1, color, bright),
+      (rect, color, bright, out) =>
+        roofSidePlate(b, rect, outer + out, 1, color, bright),
       -w,
       w,
       () => undefined
@@ -11933,14 +11962,15 @@ function roofShellParts(b: LowPolyBuilder, part: PropPart) {
     );
     const none = () => undefined;
     roofFloors(
-      (rect, color, bright) => roofPlate(b, rect, d + 0.02, 1, color, bright),
+      (rect, color, bright, out) =>
+        roofPlate(b, rect, d + out, 1, color, bright),
       0,
       d - 0.6,
       none
     );
     roofFloors(
-      (rect, color, bright) =>
-        roofSidePlate(b, rect, d + 0.02, 1, color, bright),
+      (rect, color, bright, out) =>
+        roofSidePlate(b, rect, d + out, 1, color, bright),
       0,
       d - 0.6,
       none
@@ -14565,9 +14595,9 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
       for (let side = 0; side < 4; side++) {
         const c = Math.cos((side * Math.PI) / 2);
         const s = Math.sin((side * Math.PI) / 2);
-        const at = (u: number, h: number, out = 20.02): Vec => [
-          c * out - s * u,
-          s * out + c * u,
+        const at = (u: number, h: number, out = ROOF_SKIN): Vec => [
+          c * (20 + out) - s * u,
+          s * (20 + out) + c * u,
           h,
         ];
         quad(
@@ -14582,10 +14612,10 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
         const h = z + ((f + side) % 2) * 8.2;
         quad(
           b,
-          at(u - 2.4, h + 0.3, 20.05),
-          at(u + 2.4, h + 0.3, 20.05),
-          at(u + 2.4, h + 3.3, 20.05),
-          at(u - 2.4, h + 3.3, 20.05),
+          at(u - 2.4, h + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, h + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, h + 3.3, 2 * ROOF_SKIN),
+          at(u - 2.4, h + 3.3, 2 * ROOF_SKIN),
           lit[(f + side) % lit.length],
           true
         );
@@ -14603,9 +14633,9 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
         );
       }
     }
-    roofPlate(b, [-8, 8, 0, 7], 20.03, 1, LIT_WARM, true);
+    roofPlate(b, [-8, 8, 0, 7], 20 + ROOF_SKIN, 1, LIT_WARM, true);
     portBox(b, [-10, 10, 20, 22, 7.4, 8.6], ROOF_METAL_DARK);
-    roofPlate(b, [-10, 10, 7.4, 8.6], 22.02, 1, NEON_PINK, true);
+    roofPlate(b, [-10, 10, 7.4, 8.6], 22 + ROOF_SKIN, 1, NEON_PINK, true);
     portBox(b, [20, 24.5, -12, 12, 11.6, 86.6], ROOF_METAL_DARK);
     portBox(
       b,
@@ -14619,7 +14649,14 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
     drum(b, 12, -11, deck, deck + 7 + 6.4, 4, 4, 6, ROOF_METAL);
     drum(b, 12, -11, deck + 13.4, deck + 16.6, 4.3, 0.4, 6, ROOF_METAL_DARK);
     portBox(b, [8, 17, 3, 11, deck, deck + 7], ROOF_CONCRETE, false, ROOF_SLAB);
-    roofPlate(b, [9.5, 12.5, deck, deck + 6.5], 11.02, 1, NEON_GREEN, true);
+    roofPlate(
+      b,
+      [9.5, 12.5, deck, deck + 6.5],
+      11 + ROOF_SKIN,
+      1,
+      NEON_GREEN,
+      true
+    );
     b.prism([-16, -17, deck], [-16, -17, deck + 24], 0.8, 0.2, 3, ROOF_METAL);
     farGlow(b, [-16, -17, deck + 24.4], 0.8, LAMP_RED);
     const sz0 = deck + 5;
@@ -14627,14 +14664,14 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
     portBox(b, [-16.5, 16.5, 17, 18.2, deck, sz0], ROOF_METAL_DARK);
     portBox(b, [-16.5, 16.5, 17, 18.2, sz0, sz1], ROOF_HAZARD_DARK);
     for (const [y, face] of [
-      [18.22, 1],
-      [16.98, -1],
+      [18.2 + ROOF_SKIN, 1],
+      [17 - ROOF_SKIN, -1],
     ] as const) {
       roofPlate(b, [-16.5, 16.5, sz0, sz1], y, face, NEON_PINK, true);
       roofPlate(
         b,
         [-14.5, 14.5, sz0 + 1.6, sz1 - 1.6],
-        y + face * 0.02,
+        y + face * ROOF_SKIN,
         face,
         NEON_CYAN,
         true
@@ -14649,36 +14686,35 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
       const z = 7 + f * 9;
       band(b, 20, 16, z + 6.2, z + 7, ROOF_BRICK_DARK, 0.1);
       for (const face of [1, -1]) {
-        roofPlate(b, [-18, 18, z, z + 4.6], face * 16.02, face, ROOF_GLASS);
+        roofPlate(
+          b,
+          [-18, 18, z, z + 4.6],
+          face * (16 + ROOF_SKIN),
+          face,
+          ROOF_GLASS
+        );
         const w = (f * 3 + (face > 0 ? 0 : 1)) % 5;
         const x = -16 + w * 8;
         roofPlate(
           b,
           [x - 2, x + 2, z, z + 4.6],
-          face * 16.05,
+          face * (16 + 2 * ROOF_SKIN),
           face,
           lit[(f + w) % lit.length],
           true
         );
       }
     }
-    roofPlate(b, [-14, 4, 0.5, 4.5], 16.03, 1, LIT_WARM, true);
-    roofPlate(b, [-15, 5, 4.8, 5.5], 16.04, 1, NEON_PINK, true);
+    roofPlate(b, [-14, 4, 0.5, 4.5], 16 + ROOF_SKIN, 1, LIT_WARM, true);
+    roofPlate(b, [-15, 5, 4.8, 5.5], 16 + ROOF_SKIN, 1, NEON_PINK, true);
     portBox(b, [20, 24.5, -12, 12, 8.6, 45], ROOF_METAL_DARK);
     portBox(b, [-23.6, -20, 9.4, 10.6, 16, 49], ROOF_HAZARD_DARK);
     for (const [y, face] of [
-      [10.62, 1],
-      [9.38, -1],
+      [10.6 + ROOF_SKIN, 1],
+      [9.4 - ROOF_SKIN, -1],
     ] as const) {
       roofPlate(b, [-23.6, -23.2, 16, 49], y, face, NEON_CYAN, true);
-      roofPlate(
-        b,
-        [-22.4, -20.8, 19, 47.5],
-        y + face * 0.02,
-        face,
-        NEON_PINK,
-        true
-      );
+      roofPlate(b, [-22.4, -20.8, 19, 47.5], y, face, NEON_PINK, true);
     }
     portBox(
       b,
