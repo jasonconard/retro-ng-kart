@@ -393,6 +393,15 @@ function harbourTunnelWalls(length: number): readonly SolidBox[] {
   ];
 }
 
+/** Neon Harbour's gantry crane's four legs on their bogies (model units: a map px at
+ * scale 100 / 1.5; hub-props.ts HARBOUR_CRANE) */
+export const HARBOUR_CRANE_LEGS: readonly SolidBox[] = [
+  [-30, -70, 3.6, 14],
+  [30, -70, 3.6, 14],
+  [-30, 70, 3.6, 14],
+  [30, 70, 3.6, 14],
+];
+
 /** A prop's solid: see SOLID_PROPS */
 export type SolidShape =
   | number
@@ -651,6 +660,11 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // and a container's walls here)
   harbourkit: [20, 7],
   harbourtunnel: harbourTunnelWalls(160),
+  // (its stacks of containers, 128 x 52 px; its gantry cranes' four legs on their
+  // bogies, on the rails 60 px apart (hub-props.ts HARBOUR_CRANE: x ±30, y ±35 × 2);
+  // its ship moored in the sea, none)
+  harbourbox: [64, 26],
+  harbourcrane: HARBOUR_CRANE_LEGS,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart

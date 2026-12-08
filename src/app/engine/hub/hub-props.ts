@@ -10,6 +10,8 @@ import {
   LinearSRGBColorSpace,
   Matrix4,
   MeshBasicMaterial,
+  NearestFilter,
+  NoColorSpace,
   Object3D,
   Quaternion,
   SRGBColorSpace,
@@ -1989,6 +1991,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * pieces, not drawn under every other piece): PARTS, its variants
    * (harbourTunnelParts) */
   harbourtunnel: () => undefined,
+  /** Its stacks of containers in its race's facade textures: PARTS, its variants by
+   * paint (harbourBoxParts) */
+  harbourbox: () => undefined,
+  /** Its gantry crane, its race's model stretched over the ship (harbourCrane) */
+  harbourcrane: (b) => harbourCrane(b),
+  /** Its container ship, its race's model at a real ship's scale (harbourShip) */
+  harbourship: (b) => harbourShip(b),
 };
 
 /**
@@ -2073,6 +2082,255 @@ function harbourKitParts(b: LowPolyBuilder, part: PropPart) {
       x: 0,
       y: 0,
     })
+  );
+}
+
+/**
+ * Neon Harbour's container ship (`harbourship`): its race's model (world/props/
+ * harbour.ts cargo-ship, the frame's x its bow) at `scale` times its size, a real
+ * ship's beside the kart: a hull 1 560 x 270 px, its deck 72 px over the sea, its
+ * containers 120 x 30 x 30 px in rows of up to five tiers (`beam`: its half width over
+ * its bridge's wings, its hull's 135), its superstructure at the
+ * stern over 200 px up (tools/hub/circuits.py HARBOUR_SHIP moors it)
+ */
+export const HARBOUR_SHIP = { scale: 3, length: 1566, beam: 144 };
+
+function harbourShip(b: LowPolyBuilder) {
+  HARBOUR_PROPS["cargo-ship"](b, [0, 0, 0], HARBOUR_SHIP.scale, 0, {
+    type: "cargo-ship",
+    x: 0,
+    y: 0,
+  });
+}
+
+/**
+ * Neon Harbour's gantry crane (`harbourcrane`): its race's model (world/props/
+ * harbour.ts gantry-crane, the frame's x toward the water), its legs kept on the rails
+ * painted on its quays (`gauge` either side of its middle, the race's), stretched to
+ * reach over the ship: up `up` times (its boom 228-251 px over the quay, over the
+ * ship's highest containers), out `out` times beyond `inner` (its boom ~410 px out
+ * past its legs, over the far side of the ship), along the quay `along` times (its
+ * legs 70 px either side of its middle: two cranes 170 px apart on the south quay keep
+ * apart); its rails no longer than the painted ones (`rails` either side)
+ */
+export const HARBOUR_CRANE = {
+  gauge: 30,
+  inner: 34,
+  out: 2.6,
+  along: 2,
+  up: 3.8,
+  rails: 160,
+};
+
+/** A point of the race's crane moved where the hub's draws it (HARBOUR_CRANE) */
+export function harbourCranePoint([x, y, z]: Vec): Vec {
+  const { inner, out, along, up, rails } = HARBOUR_CRANE;
+  const ax = Math.abs(x);
+  const wx = ax <= inner ? x : Math.sign(x) * (inner + (ax - inner) * out);
+  let wy = y * along;
+  if (z < 1 && Math.abs(wy) > rails) {
+    // (the rails: as long as the painted ones)
+    wy = Math.sign(wy) * rails;
+  }
+  return [wx, wy, z * up];
+}
+
+function harbourCrane(b: LowPolyBuilder) {
+  // (every face of the race's model goes through tri: its points moved)
+  const stretched = Object.create(b, {
+    tri: {
+      value: (
+        p: Vec,
+        q: Vec,
+        r: Vec,
+        color: string,
+        twoSided = false,
+        bright = false
+      ) =>
+        b.tri(
+          harbourCranePoint(p),
+          harbourCranePoint(q),
+          harbourCranePoint(r),
+          color,
+          twoSided,
+          bright
+        ),
+    },
+  }) as LowPolyBuilder;
+  HARBOUR_PROPS["gantry-crane"](stretched, [0, 0, 0], 1, 0, {
+    type: "gantry-crane",
+    x: 0,
+    y: 0,
+  });
+}
+
+/**
+ * Neon Harbour's stacks of containers (`harbourbox`): its race's boxes (a building
+ * of a `container-<paint>` facade, 128 x 52 px, its walls 32 high as the race draws
+ * them, along x), in its race's own textures (assets/img/buildings/facade-container-
+ * <paint>-side, -end, -roof: each face once across, CircuitService's "stretch" fit,
+ * each reading the right way from outside), one variant per paint (`paints`, their
+ * bits 1, 2, 4, 8). The twelve images in one atlas (harbourBoxAtlas), one material
+ */
+export const HARBOUR_BOX = {
+  length: 128,
+  width: 52,
+  height: 32,
+  paints: ["red", "blue", "green", "orange"],
+};
+
+/**
+ * The atlas of the containers' faces (HARBOUR_BOX): a paint per 256 px square (its
+ * column the paint's bit 1 or 4, its row 2 or 8), its roof (256 x 104) on top, its side
+ * (256 x 64) under it, its end (104 x 64) under the side; image px
+ */
+export const HARBOUR_BOX_ATLAS = {
+  size: 512,
+  roof: [0, 0, 256, 104],
+  side: [0, 104, 256, 64],
+  end: [0, 168, 104, 64],
+} as const;
+
+/** The containers' faces' texture coordinates, in the order of their vertices */
+let uvMarks: number[] = [];
+
+function harbourBoxParts(b: LowPolyBuilder, part: PropPart) {
+  const { length, width, height, paints } = HARBOUR_BOX;
+  const [hx, hy] = [length / 2, width / 2];
+  const { size } = HARBOUR_BOX_ATLAS;
+  paints.forEach((_, k) =>
+    part(1 << k, 1, 0, () => {
+      const ox = (k % 2) * 256;
+      const oy = Math.floor(k / 2) * 256;
+      /**
+       * A face (its corners from its bottom-left seen from outside, counterclockwise)
+       * in its image's rectangle (atlas px), its bottom-left at the image's bottom-left
+       */
+      const face = (
+        corners: [Vec, Vec, Vec, Vec],
+        [x, y, w, h]: readonly number[]
+      ) => {
+        // (half a texel in: never the neighbour's texels)
+        const u0 = (ox + x + 0.5) / size;
+        const u1 = (ox + x + w - 0.5) / size;
+        const v0 = 1 - (oy + y + h - 0.5) / size;
+        const v1 = 1 - (oy + y + 0.5) / size;
+        const uv = [
+          [u0, v0],
+          [u1, v0],
+          [u1, v1],
+          [u0, v1],
+        ];
+        const [a, c, d, e] = corners;
+        b.tri(a, c, d, "#ffffff");
+        b.tri(a, d, e, "#ffffff");
+        for (const i of [0, 1, 2, 0, 2, 3]) {
+          uvMarks.push(...uv[i]);
+        }
+      };
+      const { roof, side, end } = HARBOUR_BOX_ATLAS;
+      // The long walls (seen from -y, then from +y), the ends, the roof
+      face(
+        [
+          [-hx, -hy, 0],
+          [hx, -hy, 0],
+          [hx, -hy, height],
+          [-hx, -hy, height],
+        ],
+        side
+      );
+      face(
+        [
+          [hx, hy, 0],
+          [-hx, hy, 0],
+          [-hx, hy, height],
+          [hx, hy, height],
+        ],
+        side
+      );
+      face(
+        [
+          [hx, -hy, 0],
+          [hx, hy, 0],
+          [hx, hy, height],
+          [hx, -hy, height],
+        ],
+        end
+      );
+      face(
+        [
+          [-hx, hy, 0],
+          [-hx, -hy, 0],
+          [-hx, -hy, height],
+          [-hx, hy, height],
+        ],
+        end
+      );
+      face(
+        [
+          [-hx, -hy, height],
+          [hx, -hy, height],
+          [hx, hy, height],
+          [-hx, hy, height],
+        ],
+        roof
+      );
+    })
+  );
+}
+
+/** The containers' atlas (HARBOUR_BOX_ATLAS), drawn as its images load */
+let harbourBoxTexture: CanvasTexture | null = null;
+
+/**
+ * The containers' atlas: the race's twelve facade images (the same files) drawn into
+ * one canvas once they load, sampled as the race samples them (nearest, no mipmaps,
+ * their colors as they are)
+ */
+function harbourBoxAtlas(): Texture {
+  if (harbourBoxTexture) {
+    return harbourBoxTexture;
+  }
+  const { size } = HARBOUR_BOX_ATLAS;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const texture = new CanvasTexture(canvas);
+  texture.magFilter = NearestFilter;
+  texture.minFilter = NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = NoColorSpace;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#5a5f6a";
+    context.fillRect(0, 0, size, size);
+    HARBOUR_BOX.paints.forEach((paint, k) => {
+      const ox = (k % 2) * 256;
+      const oy = Math.floor(k / 2) * 256;
+      for (const face of ["roof", "side", "end"] as const) {
+        const [x, y, w, h] = HARBOUR_BOX_ATLAS[face];
+        const image = new Image();
+        image.onload = () => {
+          context.drawImage(image, ox + x, oy + y, w, h);
+          texture.needsUpdate = true;
+        };
+        image.src = `assets/img/buildings/facade-container-${paint}-${face}.png`;
+      }
+    });
+  }
+  harbourBoxTexture = texture;
+  return texture;
+}
+
+/** The containers' material: their variant parts (as partMaterial), the atlas */
+function harbourBoxMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      map: harbourBoxAtlas(),
+    }),
+    { key: "-part-box", patch: patchParts }
   );
 }
 
@@ -13340,6 +13598,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   roofspire: roofSpireParts,
   harbourkit: harbourKitParts,
   harbourtunnel: harbourTunnelParts,
+  harbourbox: harbourBoxParts,
 };
 
 /**
@@ -16015,6 +16274,7 @@ export function propModel(type: string, far = false): BufferGeometry | null {
   builder.albedo = true;
   lampMarks = [];
   labelMarks = [];
+  uvMarks = [];
   build?.(builder, [0, 0, 0]);
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
@@ -16061,6 +16321,15 @@ export function propModel(type: string, far = false): BufferGeometry | null {
     mesh.geometry.setAttribute(
       "hubPart",
       new BufferAttribute(new Float32Array(marks), 3)
+    );
+  }
+  // (a textured model's faces, every vertex of it: their place in its atlas)
+  const uvs = uvMarks;
+  uvMarks = [];
+  if (uvs.length > 0) {
+    mesh.geometry.setAttribute(
+      "uv",
+      new BufferAttribute(new Float32Array(uvs), 2)
     );
   }
   // (the faces carrying a site's name: their place in the names' atlas' row, -1
@@ -16696,6 +16965,7 @@ export class PropMaterials {
   private mist: MeshBasicMaterial | null = null;
   private signal: MeshBasicMaterial | null = null;
   private signpost: MeshBasicMaterial | null = null;
+  private box: MeshBasicMaterial | null = null;
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
@@ -16729,6 +16999,9 @@ export class PropMaterials {
       if (type === "signpost") {
         this.signpost ??= signpostMaterial();
         material = this.signpost;
+      } else if (type === "harbourbox") {
+        this.box ??= harbourBoxMaterial();
+        material = this.box;
       } else if (sway) {
         geometry.computeBoundingBox();
         material = partSwayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
@@ -16849,6 +17122,7 @@ export class PropMaterials {
       this.mist,
       this.signal,
       this.signpost,
+      this.box,
       ...this.own,
     ]) {
       material?.dispose();

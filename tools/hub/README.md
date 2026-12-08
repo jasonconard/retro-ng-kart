@@ -1453,9 +1453,14 @@ Today (base px, props, the export's summary):
   sea's level and flagged the sea's: its sea strip west, its canal along the square's
   south side, its basin and channel (1 894 points). `deck`: the channel goes on under
   its bridge, a level deck 12 px up (17 px) on 70 px ramps; the deck's ribbon takes the
-  bridge colour. `headings`: 4 cranes (`portcrane` 1), the ship (`portcrane` 2), 16
-  bollards (`portprop` 8); `boxes`: containers (`portprop` 1 / 4), 6 warehouses and the
-  office (`portcrane` 4), the lighthouse; pink lamps as `lamppost`, floodlights as the
+  bridge colour. `headings`: 16 bollards (`portprop` 8); `boxes`: its 10 stacks of
+  containers as its race's own boxes (`harbourbox`, 128 x 52 px, 32 high, along their
+  long side; variant by paint, HARBOUR_BOXES: 1 red, 2 blue, 4 green, 8 orange) in its
+  race's facade textures (assets/img/buildings/facade-container-<paint>-side, -end,
+  -roof, each face once across as the race's "stretch" fit), the twelve images drawn
+  at load into one 512 px atlas (hub-props.ts harbourBoxAtlas: a paint per 256 px
+  square, nearest, no mipmaps), one material, one draw, 120 vertices; solid [64, 26]),
+  6 warehouses and the office (`portcrane` 4), the lighthouse; pink lamps as `lamppost`, floodlights as the
   port's masts (`portprop` 16). `kit` (HARBOUR_KIT): its race's own models
   (world/props/harbour.ts) at the map's size (100 / HUB_PROP_SCALE %, a model unit a
   map px), as in its race: its four containers the road goes through (`harbourtunnel`
@@ -1469,7 +1474,22 @@ Today (base px, props, the export's summary):
   gantry across the three lanes (`harbourkit` 32, its feet 220 px apart), its two gate
   booths on their lane islands (`harbourkit` 64), the roundabout's anchor among its
   palms (`harbourkit` 128). Two types: the containers (~7 000 vertices each) are not
-  drawn under every other piece (`harbourkit` ~19 000 vertices). Its 48 parked cars
+  drawn under every other piece (`harbourkit` ~19 000 vertices). Its container ship
+  at a real one's scale (`harbourship`, HARBOUR_SHIP: its race's cargo-ship at 3
+  times its size, a hull 1 566 x 270 px, its deck 72 px over the sea, rows of
+  containers 120 x 30 x 30 up to 5 tiers, its superstructure and funnel at the stern
+  up to ~230 px; 8 800 vertices, a landmark): moored along the west quay in the sea
+  west of the square (1 298, 8 912, bow south), its hull 22 px off the quay's edge;
+  check_island.py SHIPS checks all of its footprint is on the water with no prop
+  under it (`ship_aground`). Its 4 gantry cranes (`harbourcrane`, HARBOUR_CRANE: its
+  race's gantry-crane, its points moved (harbourCranePoint): its legs kept on the
+  rails painted 60 px apart (±30), along the quay 2 times (legs ±70: the two on the
+  south quay 170 px apart keep apart), up 3.8 times (boom 228-251 px, over the
+  ship's highest containers; A-frame ~430), out 2.6 times beyond ±34 (boom ~410 px
+  past the legs, over the far side of the ship); its rails cut to the painted ones'
+  ±160; 3 300 vertices, a landmark; solid its four legs on their bogies,
+  HARBOUR_CRANE_LEGS) at the race's places (1 519, 8 612 and 8 892 over the ship;
+  1 709 and 1 879, 9 616 over the canal). Its 48 parked cars
   on the parking lot's bays: Toit Néon's (`roofprop` 2 pink for the warm paints, 4
   teal, 131 %: 22 px long, VARIANT_TYPES; on its asphalt, check_island.py
   ON_ROAD_VARIANTS). The ground is the race's own map (its decal: quays' tiles,
@@ -2383,7 +2403,9 @@ walls of water, props in the water (but WET_OK's) or on a road (but ON_ROAD_OK's
 ON_ROAD_VARIANTS'), props in an arch or through a pillar (`props_in_arches`), arches
 off their road or a pillar on another road (`arch_faults`), plants and stones through
 a circuit's solid pieces (`props_in_solids`, none allowed: frost_run.py
-`run_crossings`, Frost Peak's nets, vault sections and portals), floating props, the tunnel's
+`run_crossings`, Frost Peak's nets, vault sections and portals), a moored ship's
+footprint off the water or over another prop (`ship_aground`, none allowed: SHIPS,
+Neon Harbour's `harbourship`), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'

@@ -160,6 +160,21 @@ HARBOUR_KIT = {"container-tunnel": {"#c0392b": (1, 180), "#2471a3": (2, 160),
                                     "#d35400": (4, 170), "#1e8449": (8, 160)},
                "harbour-bridge": (16, 226), "exit-gate": (32, 220), "gate-booth": 64,
                "roundabout-monument": 128}
+#: Neon Harbour's stacks of containers (its boxes of a `container-<paint>` facade, all
+#: 128 x 52 px, 32 high as its race draws them): `harbourbox`, in its race's own
+#: facade textures (hub-props.ts HARBOUR_BOX), the variant by its paint, along the
+#: box's long side
+HARBOUR_BOXES = {"red": 1, "blue": 2, "green": 4, "orange": 8}
+#: Its container ship (`harbourship`, hub-props.ts HARBOUR_SHIP): its race's model at
+#: `scale` times its size (a hull 1 560 x 270 px, its deck 72 px over the sea, its
+#: containers 120 x 30 x 30 px, about the race's stacks), moored along its west quay:
+#: its middle at race x `x`, its hull's quay side `gap` px off the quay's edge (race
+#: y `quay`; its bridge's wings, 9 px wider, clear of it too), its hull `beam` model
+#: units either side of its axis; in the island's sea west of the square, its bow
+#: south (check_island.py SHIPS: all of it on the water). Its gantry cranes (`harbourcrane`, hub-props.ts HARBOUR_CRANE):
+#: its race's model at its place and rotation (the boom's way), its legs on the rails
+#: painted 60 px apart on its quays, stretched up and out over the ship
+HARBOUR_SHIP = {"scale": 3.0, "beam": 45, "x": 720, "quay": 1424, "gap": 22}
 #: A raised arena's building (`roof`): its façades, `roofshell`'s variants
 #: (hub-props.ts roofShellParts, front +y outward, its top at the deck's edge, its face
 #: carried down under the ground): its sections (two patterns of lit windows, drawn
@@ -603,16 +618,14 @@ CIRCUITS = [
         "kit": True,
         # (its cranes, its ship, its bollards: Neon Harbour's own in the port, scale %,
         # variant; their front, the hub model's +y, the way their rotation says)
-        "headings": {"gantry-crane": ("portcrane", 125, 1),
-                     "cargo-ship": ("portcrane", 115, 2),
-                     "bollard": ("portprop", 115, 8)},
+        "headings": {"bollard": ("portprop", 115, 8)},
         # Its boxes by their facade: hub type, its variants (drawn in turn by their own
         # random numbers), the model's extents (model units: x along the box's long
         # side), the way it faces (`track`: its front toward the track; `along`: along
         # the box; `away`: its back to the track), cut into pieces along the box's long
         # side about as long as the model's ratio; a fixed scale % instead of extents
         # (the lighthouse: the coast's own)
-        "boxes": {"container": ("portprop", (1, 4), (12.4, 10.4), "along"),
+        "boxes": {"container": ("harbourbox", HARBOUR_BOXES, None, "race"),
                   "warehouse": ("portcrane", (4,), (42, 28), "track"),
                   "office": ("portcrane", (4,), (42, 28), "track"),
                   "lighthouse": ("lighthouse", None, 115, "away")},
@@ -1861,6 +1874,11 @@ def _port_props(spec, meta, put, unit, props):
                 continue
             hub, variants, extent, face = spec["boxes"][kind]
             along_x = b["sizeX"] >= b["sizeY"]
+            if face == "race":
+                # (its race's box itself, at the map's size, its paint a variant)
+                put(hub, b["x"], b["y"], unit, 0 if along_x else 90)
+                props[-1].append(variants[b["facade"].split("-")[-1]])
+                continue
             long_side, short = max(b["sizeX"], b["sizeY"]), min(b["sizeX"], b["sizeY"])
             if isinstance(extent, tuple):
                 ex, ey = (v * HUB_PROP_SCALE for v in extent)
@@ -1918,6 +1936,16 @@ def _kit_props(spec, meta, put, unit, props):
         elif kind in ("gate-booth", "roundabout-monument"):
             variant = HARBOUR_KIT[kind]
             x, y, rot = m["x"], m["y"], m.get("rotation", 0)
+        elif kind == "gantry-crane":
+            put("harbourcrane", m["x"], m["y"], unit, m.get("rotation", 0))
+            continue
+        elif kind == "cargo-ship":
+            # (its bow the race's way, moored along the quay at its scale)
+            ship = HARBOUR_SHIP
+            put("harbourship", ship["x"],
+                ship["quay"] + ship["gap"] + ship["beam"] * ship["scale"], unit,
+                m.get("rotation", 0))
+            continue
         else:
             continue
         put("harbourtunnel" if kind == "container-tunnel" else "harbourkit", x, y, unit,

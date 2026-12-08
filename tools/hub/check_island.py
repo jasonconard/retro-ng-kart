@@ -111,10 +111,16 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: Ninja's footbridge over its koi pond; the mist at the falls' foot; Neon Harbour's
 #: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end; Lava
 #: Works' forges, its track's brick blocks standing in its lava lake; the city's
-#: breakwater at the foot of its quays, promenade.py)
+#: breakwater at the foot of its quays, promenade.py; Neon Harbour's circuit's
+#: container ship, moored in the sea, SHIPS)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
-          "floatrock", "breakwater"}
+          "floatrock", "breakwater", "harbourship"}
+#: The ships moored in the sea (circuits.py HARBOUR_SHIP: Neon Harbour's, its race's
+#: model 3 times its size): type -> their footprint along their model's x (stern, bow)
+#: and either side (over the bridge's wings), model units at 100 %. All of it on the
+#: water (not the land, a road, a bridge), no other prop under it (`ship_aground`)
+SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: Variants (the props' 6th number, a bit each) that may stand on a road, their type
 #: kept off the roads otherwise: Route des illusions' own props laid with its track
 #: (circuits.py, illusion_garden.py), as in its race: its standing mirrors on its
@@ -223,6 +229,37 @@ def height_at(h, cell, x, y):
 #: (type, variant bit) -> their length (px at 100 %: model units * HUB_PROP_SCALE).
 #: Neon Harbour's, over the level of its deck (circuits.py HARBOUR_KIT)
 VARIANT_BRIDGES = {("harbourkit", 16): 226 * HUB_PROP_SCALE}
+
+
+def ship_aground(props, types, water, cell, step=8):
+    """The points of the ships' footprints (SHIPS, every `step` px) off the water (the
+    land, a road, a bridge's deck), and the other props standing under them:
+    [(what, x, y)]"""
+    out = []
+    ships = [p for p in props if 0 <= p[0] < len(types) and types[p[0]] in SHIPS]
+    for p in ships:
+        (x0, x1), half = SHIPS[types[p[0]]]
+        k = p[3] / 100.0 * HUB_PROP_SCALE
+        r = np.radians(p[4])
+        # (the model's x and y on the map: as VARIANT_BRIDGES)
+        ax, ay = np.cos(r), -np.sin(r)
+
+        def inside(x, y):
+            u = (x - p[1]) * ax + (y - p[2]) * ay
+            v = -(x - p[1]) * ay + (y - p[2]) * ax
+            return x0 * k <= u <= x1 * k and abs(v) <= half * k
+
+        for u in np.arange(x0 * k, x1 * k + 0.1, step):
+            for v in np.arange(-half * k, half * k + 0.1, step):
+                x, y = p[1] + u * ax - v * ay, p[2] + u * ay + v * ax
+                i = min(water.shape[1] - 1, max(0, int(round(x / cell))))
+                j = min(water.shape[0] - 1, max(0, int(round(y / cell))))
+                if not water[j, i]:
+                    out.append(("land", x, y))
+        out += [(types[q[0]], q[1], q[2]) for q in props
+                if q is not p and 0 <= q[0] < len(types) and types[q[0]] != "birds"
+                and inside(q[1], q[2])]
+    return out
 
 
 def bridge_decks(h, water, props, types, cell):
@@ -521,6 +558,13 @@ def main():
         problems.append("%d decor props through a circuit's nets or vaults, first: %s" % (
             len(crossing), ", ".join("%s (%d, %d)" % (types[props[n][0]], props[n][1],
                                                       props[n][2]) for n in crossing[:6])))
+    # (the ships: their whole hull on the water, nothing under it, SHIPS)
+    aground = ship_aground(props, types, water & ~road, cell)
+    report["ship_aground"] = len(aground)
+    if aground:
+        problems.append("%d points of a ship's hull off the water or over a prop, "
+                        "first: %s" % (len(aground), ", ".join(
+                            "%s (%d, %d)" % a for a in aground[:6])))
     # (the signposts: no destination lost, SIGNPOST_SITES)
     signed = signed_sites(props, types, [site["id"] for site in info["sites"]])
     lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids

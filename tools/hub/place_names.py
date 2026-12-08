@@ -190,6 +190,9 @@ LANDMARKS = {
     "frostpeak": ("summit", 1500),
     "rockarch": ("rockarch", 800),
     "portcrane": ("port", 1500),
+    # (Neon Harbour's circuit's own cranes and ship, its race's: the port as before)
+    "harbourcrane": ("port", 1500),
+    "harbourship": ("port", 1500),
     "bridgedeck": ("bridge", 800),
     "bridgestone": ("bridge", 800),
     # (Neon Harbour's bridge, its race's: `harbourkit` 16, the landmark's only variant)
