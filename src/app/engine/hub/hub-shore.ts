@@ -150,3 +150,49 @@ export function shoreAt(
     };
   clipShore(p, water, test(true), test(false), cutAt);
 }
+
+/** The lava's edge: the points around each point looked at (a disc, in points) */
+export const LAVA_EDGE_REACH = 2;
+
+/**
+ * The lava's smooth edge per point (as Island.pointShore for the water: > 0 in the
+ * lava, < 0 out of it, its sign always the point's own flag): the share of lava points
+ * in a disc of LAVA_EDGE_REACH around it, less a half. `words`: the points' words with
+ * a margin of `margin` (>= LAVA_EDGE_REACH) round the `side` x `side` points; `flag`:
+ * the lava's bit. A facet with one or two lava points is cut where it crosses 0
+ * (cutShare): the lava flat at its surface, the bank down to it, a smooth line, no
+ * lava climbing the banks in teeth
+ */
+export function lavaEdge(
+  words: ArrayLike<number>,
+  side: number,
+  margin: number,
+  flag: number
+): Float32Array {
+  const ext = side + 2 * margin;
+  const r = Math.min(margin, LAVA_EDGE_REACH);
+  const offsets: number[] = [];
+  for (let dj = -r; dj <= r; dj++) {
+    for (let di = -r; di <= r; di++) {
+      if (di * di + dj * dj <= (r + 0.5) * (r + 0.5)) {
+        offsets.push(dj * ext + di);
+      }
+    }
+  }
+  const out = new Float32Array(side * side);
+  for (let b = 0; b < side; b++) {
+    for (let a = 0; a < side; a++) {
+      const center = (b + margin) * ext + a + margin;
+      let n = 0;
+      for (const offset of offsets) {
+        if (words[center + offset] & flag) {
+          n++;
+        }
+      }
+      const v = n / offsets.length - 0.5;
+      out[b * side + a] =
+        words[center] & flag ? Math.max(v, 0.02) : Math.min(v, -0.02);
+    }
+  }
+  return out;
+}

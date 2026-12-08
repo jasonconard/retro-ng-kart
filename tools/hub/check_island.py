@@ -1,20 +1,23 @@
 """
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
-decks or water far too high, props standing in the water or on a road, big props whose feet
+decks or water far too high, bridges not level or stepping onto their ramps, props standing in the water or on a road, big props whose feet
 float (footings.py), plants and stones through a circuit's solid pieces
 (frost_run.py), props in a site's arch, its passage or through a pillar, an arch
 off its road's centreline or a pillar on another road (arches.py), props of an
 unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
 little ground or its mouths off its floor (tunnels.py), the city's streets running
 into the water, joined to no road or stopping short of one (check_streets.py), a
-signpost's destination lost (signposts.py, SIGNPOST_SITES). Prints a report; exits 1 when something is beyond the tolerances (the
+signpost's destination lost (signposts.py, SIGNPOST_SITES), a road's ribbon off the
+ground the kart rolls on (road_surface.py: bumps), Lava Works' valley of forges' lava cut
+in pieces or its pieces in the lava (forge_valley.py). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 """
 
 import json
+import math
 import os
 import sys
 
@@ -22,11 +25,13 @@ import numpy as np
 from scipy import ndimage
 
 from arches import arch_faults, in_arches
+from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuits import CIRCUITS, _shell_inner, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from frost_run import run_crossings
+from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_gaps
 from signposts import APART, signed_sites
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
@@ -36,6 +41,12 @@ SPIKE = 60.0
 SPIKES_ALLOWED = 0
 #: A bridge's deck at most this high above the lowest water beside it (px)
 DECK_MAX = 60.0
+#: A bridge's spans (each drawn level) all at one height, give or take this (px: a
+#: sloped deck drew them as a staircase, Pont (10 431, 11 521)); the ground the kart
+#: feels under a span and on the ramps just beyond its ends at most this far off its
+#: drawn deck (px: the step onto the bridge)
+DECK_TILT = 0.3
+DECK_STEP = 0.3
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
@@ -86,21 +97,30 @@ SIGNPOST_SITES = (
 #: over it; a tunnel's portals on its approach; the half tunnels over it; Frost Peak's
 #: tunnels, nets, banners, finish banner and chairlift over its piste, frost_run.py;
 #: Dédale Ninja's covered galleries, portals and gates over its road, its parapets
-#: and walls along it, ninja_castle.py)
+#: and walls along it, ninja_castle.py; Neon Harbour's containers the road goes
+#: through, its bridge, its exit gantry and its booths' islands across its road, as in
+#: its race, circuits.py HARBOUR_KIT)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
               "bridgestone", "bridgewood", "bridgedeck", "birds",
               "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery",
-              "frostvault", "frostrun", "castlewall", "castlekeep"}
+              "frostvault", "frostrun", "castlewall", "castlekeep", "harbourkit",
+              "harbourtunnel"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
 #: Ninja's footbridge over its koi pond; the mist at the falls' foot; Neon Harbour's
 #: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end; Lava
 #: Works' forges, its track's brick blocks standing in its lava lake; the city's
-#: breakwater at the foot of its quays, promenade.py)
+#: breakwater at the foot of its quays, promenade.py; Neon Harbour's circuit's
+#: container ship, moored in the sea, SHIPS)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
-          "floatrock", "breakwater"}
+          "floatrock", "breakwater", "harbourship"}
+#: The ships moored in the sea (circuits.py HARBOUR_SHIP: Neon Harbour's, its race's
+#: model 3 times its size): type -> their footprint along their model's x (stern, bow)
+#: and either side (over the bridge's wings), model units at 100 %. All of it on the
+#: water (not the land, a road, a bridge), no other prop under it (`ship_aground`)
+SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: Variants (the props' 6th number, a bit each) that may stand on a road, their type
 #: kept off the roads otherwise: Route des illusions' own props laid with its track
 #: (circuits.py, illusion_garden.py), as in its race: its standing mirrors on its
@@ -111,10 +131,22 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
 #: ramp 34 px from its centreline (circuits.py ROOF_RAMP_WALL).
 #: Frost Peak's firs standing on its piste, dodged as in its race (`snowpine` 1), and
 #: its snow poles marking its edges (`frostprop` 2, the pass's too).
+#: The parked cars on Neon Harbour's parking lot, all asphalt as in its race (`roofprop`
+#: 2, 4: Toit Néon's cars, circuits.py VARIANT_TYPES).
 ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
-                    "frostprop": 2}
+                    "frostprop": 2, "roofprop": 6}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
+#: Lava Works' valley of forges (forge_valley.py): its forges (those outside the
+#: circuits' squares: the track's blocks are forges too), the lava within this many px
+#: of their middle (not the crater's) one network (the spring and both canals into
+#: their pools, nothing cut on the way), at least this many points; its pieces (forges, crucibles, lampposts, wagons, slag) on
+#: dry ground: no lava within their radius (px, model units * the hub's scale)
+VALLEY_FORGES = 6
+VALLEY_REACH = 1100
+VALLEY_LAVA_MIN = 300
+VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock": 6,
+                "boulder": 8}
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
 #: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
@@ -132,6 +164,19 @@ TUNNEL_COVER = 50.0
 MOUTH_LEVEL = 3.0
 MOUTH_ALONG = (28, 44)
 MOUTH_ACROSS = 16
+#: The roads' ribbons (road_surface.py): a row's gap over the ground in its lane at most
+#: this (px: a bump the kart drives through, the ground through the asphalt: Tunnel en
+#: montée (17 749, 5 189), Frost Peak (16 580, 6 606)); rows over EVEN_TOL allowed
+#: (where two roads meet, each its own cross-section)
+ROAD_BUMP = 2.5
+ROAD_BUMPS_ALLOWED = 30
+#: The rivers (island.json's lines, source to mouth): their water along each line
+#: (water or a bridge's deck over it, a point next to it counts) without a dry run
+#: longer than this (px: a river cut, a circuit's square laid over it, Dédale Ninja's
+#: at (7 028, 5 654)), nor ending dry before its mouth in the sea, a lake or other
+#: water; sampled every RIVER_STEP px
+RIVER_GAP = 48
+RIVER_STEP = 8
 
 
 def load(base):
@@ -166,6 +211,220 @@ def load(base):
             if os.path.exists(path):
                 props += json.load(open(path))
     return info, heights, attrs, biomes, props
+
+
+def height_at(h, cell, x, y):
+    """The ground's height (px) at (x, y) map px on the facets the mesh draws (each
+    cell cut along its diagonal from (i, j) to (i + 1, j + 1): island.ts heightAt)"""
+    gx = min(max(x / cell, 0.0), h.shape[1] - 1.001)
+    gy = min(max(y / cell, 0.0), h.shape[0] - 1.001)
+    i, j = int(gx), int(gy)
+    fx, fy = gx - i, gy - j
+    if fx >= fy:
+        return (1 - fx) * h[j, i] + (fx - fy) * h[j, i + 1] + fy * h[j + 1, i + 1]
+    return (1 - fy) * h[j, i] + fx * h[j + 1, i + 1] + (fy - fx) * h[j + 1, i]
+
+
+#: The circuits' bridges drawn as a variant of their pieces, along their model's x:
+#: (type, variant bit) -> their length (px at 100 %: model units * HUB_PROP_SCALE).
+#: Neon Harbour's, over the level of its deck (circuits.py HARBOUR_KIT)
+VARIANT_BRIDGES = {("harbourkit", 16): 226 * HUB_PROP_SCALE}
+
+
+def ship_aground(props, types, water, cell, step=8):
+    """The points of the ships' footprints (SHIPS, every `step` px) off the water (the
+    land, a road, a bridge's deck), and the other props standing under them:
+    [(what, x, y)]"""
+    out = []
+    ships = [p for p in props if 0 <= p[0] < len(types) and types[p[0]] in SHIPS]
+    for p in ships:
+        (x0, x1), half = SHIPS[types[p[0]]]
+        k = p[3] / 100.0 * HUB_PROP_SCALE
+        r = np.radians(p[4])
+        # (the model's x and y on the map: as VARIANT_BRIDGES)
+        ax, ay = np.cos(r), -np.sin(r)
+
+        def inside(x, y):
+            u = (x - p[1]) * ax + (y - p[2]) * ay
+            v = -(x - p[1]) * ay + (y - p[2]) * ax
+            return x0 * k <= u <= x1 * k and abs(v) <= half * k
+
+        for u in np.arange(x0 * k, x1 * k + 0.1, step):
+            for v in np.arange(-half * k, half * k + 0.1, step):
+                x, y = p[1] + u * ax - v * ay, p[2] + u * ay + v * ax
+                i = min(water.shape[1] - 1, max(0, int(round(x / cell))))
+                j = min(water.shape[0] - 1, max(0, int(round(y / cell))))
+                if not water[j, i]:
+                    out.append(("land", x, y))
+        out += [(types[q[0]], q[1], q[2]) for q in props
+                if q is not p and 0 <= q[0] < len(types) and types[q[0]] != "birds"
+                and inside(q[1], q[2])]
+    return out
+
+
+def bridge_decks(h, water, props, types, cell):
+    """The bridges (bridges.py's over the roads, the swamp's boardwalks, the circuits'
+    own: their spans, each drawn level at the ground's height under its middle) as the
+    kart feels them: per bridge, its middle (x, y), its type, its spans' count, its
+    tilt (px: the highest span's deck above the lowest), its step (px: the most the
+    ground under a span or just beyond its ends, the ramps, is off that span's drawn
+    deck; not on a facet touching the water, its shore: `water` a mask of the
+    points) and where"""
+    spans = []
+    for p in props:
+        kind = types[p[0]] if 0 <= p[0] < len(types) else None
+        if kind in BRIDGE_TYPES:
+            r = np.radians(p[4])
+            spans.append((kind, p[1], p[2], BRIDGE_TYPES[kind] * p[3] / 100.0,
+                          np.sin(r), np.cos(r)))
+        for (vkind, bit), length in VARIANT_BRIDGES.items():
+            if kind == vkind and len(p) > 5 and p[5] & bit:
+                # (along its model's x)
+                r = np.radians(p[4])
+                spans.append((kind, p[1], p[2], length * p[3] / 100.0, np.cos(r),
+                              -np.sin(r)))
+    # (a bridge: its spans of a type end to end)
+    group = list(range(len(spans)))
+
+    def root(k):
+        while group[k] != k:
+            group[k] = group[group[k]]
+            k = group[k]
+        return k
+    for a in range(len(spans)):
+        for b in range(a + 1, len(spans)):
+            sa, sb = spans[a], spans[b]
+            if sa[0] == sb[0] and np.hypot(sa[1] - sb[1], sa[2] - sb[2]) < \
+                    0.6 * (sa[3] + sb[3]) + 4:
+                group[root(a)] = root(b)
+    bridges = {}
+    for k, s in enumerate(spans):
+        bridges.setdefault(root(k), []).append(s)
+    out = []
+    for chain in bridges.values():
+        ux, uy = chain[0][4], chain[0][5]
+        chain.sort(key=lambda s: s[1] * ux + s[2] * uy)
+        decks = [height_at(h, cell, s[1], s[2]) for s in chain]
+        step, where = 0.0, (chain[0][1], chain[0][2])
+        for n, (s, z) in enumerate(zip(chain, decks)):
+            # (its length, a little beyond the bridge's two ends: the ramps' joins)
+            lo = -s[3] / 2 - (6 if n == 0 else 0)
+            hi = s[3] / 2 + (6 if n == len(chain) - 1 else 0)
+            sign = 1 if s[4] * ux + s[5] * uy >= 0 else -1
+            for t in np.arange(lo, hi + 0.1, 2.0):
+                x, y = s[1] + sign * t * s[4], s[2] + sign * t * s[5]
+                i, j = int(x // cell), int(y // cell)
+                if water[max(0, j):j + 2, max(0, i):i + 2].any():
+                    continue
+                if abs(height_at(h, cell, x, y) - z) > step:
+                    step, where = abs(height_at(h, cell, x, y) - z), (x, y)
+        out.append({"x": int(np.mean([s[1] for s in chain])),
+                    "y": int(np.mean([s[2] for s in chain])), "kind": chain[0][0],
+                    "spans": len(chain), "tilt": max(decks) - min(decks),
+                    "step": step, "at": (int(where[0]), int(where[1]))})
+    return sorted(out, key=lambda b: (b["x"], b["y"]))
+
+
+def cut_rivers(wet, rivers, cell):
+    """The rivers cut (`wet`: the points of water or of a bridge over it; `rivers`:
+    their lines px, source to mouth): per dry run longer than RIVER_GAP along a river
+    after its first water, (river, its start x, y px, its length px); a river ending
+    dry (its last run up to its mouth) is cut there too"""
+    near = ndimage.binary_dilation(wet, np.ones((3, 3), bool))
+    rows, cols = wet.shape
+    cuts = []
+    for k, line in enumerate(rivers):
+        pts = np.asarray(line, float)
+        if len(pts) < 2:
+            continue
+        seg = np.hypot(*np.diff(pts, axis=0).T)
+        along = np.concatenate([[0], np.cumsum(seg)])
+        s = np.arange(0, along[-1] + 0.1, RIVER_STEP)
+        x, y = np.interp(s, along, pts[:, 0]), np.interp(s, along, pts[:, 1])
+        i = np.clip(np.round(x / cell).astype(int), 0, cols - 1)
+        j = np.clip(np.round(y / cell).astype(int), 0, rows - 1)
+        on = near[j, i]
+        if not on.any():
+            cuts.append((k, int(x[0]), int(y[0]), int(along[-1])))
+            continue
+        run = None
+        for n in range(int(np.argmax(on)), len(on)):
+            if not on[n] and run is None:
+                run = n
+            elif on[n] and run is not None:
+                if s[n] - s[run] > RIVER_GAP:
+                    cuts.append((k, int(x[run]), int(y[run]), int(s[n] - s[run])))
+                run = None
+        if run is not None and s[-1] - s[run] > RIVER_GAP:
+            cuts.append((k, int(x[run]), int(y[run]), int(s[-1] - s[run])))
+    return cuts
+
+
+def forge_valley(lava, props, types, cell):
+    """Lava Works' valley (forge_valley.py): (its report, its problems)"""
+    if "forge" not in types:
+        return "none", []
+    rows, cols = lava.shape
+
+    def wet(x, y, radius):
+        r = int(math.ceil(radius / cell))
+        i, j = int(round(x / cell)), int(round(y / cell))
+        for jj in range(max(0, j - r), min(rows, j + r + 1)):
+            for ii in range(max(0, i - r), min(cols, i + r + 1)):
+                if math.hypot(ii * cell - x, jj * cell - y) <= radius + cell * 0.5 and \
+                        lava[jj, ii]:
+                    return True
+        return False
+
+    def in_circuit(x, y):
+        return any(c["x0"] <= x <= c["x0"] + map_size(c) and
+                   c["y0"] <= y <= c["y0"] + map_size(c) for c in CIRCUITS if "x0" in c)
+
+    forge = types.index("forge")
+    forges = [p for p in props if p[0] == forge and not in_circuit(p[1], p[2])]
+    if not forges:
+        return "none", ["forge valley: no forge"]
+    cx = sum(p[1] for p in forges) / len(forges)
+    cy = sum(p[2] for p in forges) / len(forges)
+    problems = []
+    if len(forges) != VALLEY_FORGES:
+        problems.append("forge valley: %d forges (expected %d)" % (len(forges),
+                                                                  VALLEY_FORGES))
+    # (its lava: the points within reach, their networks; 8-neighbours join)
+    r = int(VALLEY_REACH / cell)
+    j0, i0 = max(0, int(cy / cell) - r), max(0, int(cx / cell) - r)
+    win = lava[j0:int(cy / cell) + r + 1, i0:int(cx / cell) + r + 1].copy()
+    # (within reach, not a circuit's own lava: the crater's lies beyond)
+    for jj, ii in np.argwhere(win):
+        x, y = (i0 + ii) * cell, (j0 + jj) * cell
+        if in_circuit(x, y) or math.hypot(x - cx, y - cy) > VALLEY_REACH:
+            win[jj, ii] = False
+    lab, n = ndimage.label(win, structure=np.ones((3, 3)))
+    sizes = np.bincount(lab.ravel())[1:]
+    nets = int((sizes >= 6).sum())
+    total = int(win.sum())
+    if nets != 1 or total < VALLEY_LAVA_MIN:
+        problems.append("forge valley: lava in %d networks, %d points (expected one, "
+                        "at least %d)" % (nets, total, VALLEY_LAVA_MIN))
+    # (its pieces on dry ground; the rails alone, variant 1, cross the canals)
+    radii = {types.index(t): v for t, v in VALLEY_RADII.items() if t in types}
+    pieces, faults = 0, []
+    for p in props:
+        if p[0] not in radii or math.hypot(p[1] - cx, p[2] - cy) > VALLEY_REACH or \
+                in_circuit(p[1], p[2]):
+            continue
+        t = types[p[0]]
+        if t == "minecart" and len(p) > 5 and p[5] == 1:
+            continue
+        pieces += 1
+        if wet(p[1], p[2], radii[p[0]] * HUB_PROP_SCALE * p[3] / 100):
+            faults.append("%s (%d, %d)" % (t, p[1], p[2]))
+    if faults:
+        problems.append("forge valley: %d pieces in the lava, first: %s" % (
+            len(faults), ", ".join(faults[:6])))
+    return "centre (%d, %d), %d forges, lava %d points in %d network(s), %d pieces " \
+        "on dry ground, %d in the lava" % (cx, cy, len(forges), total, nets, pieces,
+                                           len(faults)), problems
 
 
 def main():
@@ -226,6 +485,25 @@ def main():
                                 "(%d, %d) %.0f px" % (i * cell, j * cell, h[j, i])
                                 for j, i in decks[:6])))
 
+    # The bridges' decks level, their ramps meeting them with no step
+    types = info["propTypes"]
+    decks = bridge_decks(h, water, props, types, cell)
+    tilted = [d for d in decks if d["tilt"] > DECK_TILT]
+    stepped = [d for d in decks if d["step"] > DECK_STEP]
+    report["bridge_decks"] = "%d, tilt %.1f px, step %.1f px at most" % (
+        len(decks), max([d["tilt"] for d in decks] + [0]),
+        max([d["step"] for d in decks] + [0]))
+    if tilted:
+        problems.append("%d bridges not level (spans more than %.1f px apart), first: "
+                        "%s" % (len(tilted), DECK_TILT, ", ".join(
+                            "%s (%d, %d) %.1f px" % (d["kind"], d["x"], d["y"], d["tilt"])
+                            for d in tilted[:6])))
+    if stepped:
+        problems.append("%d bridges with a step onto or along their deck (more than "
+                        "%.1f px), first: %s" % (len(stepped), DECK_STEP, ", ".join(
+                            "%s (%d, %d) %.1f px" % (d["kind"], *d["at"], d["step"])
+                            for d in stepped[:6])))
+
     # Water higher than all its land neighbours by far (a wall of water)
     land_max = ndimage.grey_dilation(np.where(water, -1e9, h), size=3)
     walls = np.argwhere(water & (land_max > -1e8) & (h - land_max > 30))
@@ -236,7 +514,6 @@ def main():
                             "(%d, %d)" % (i * cell, j * cell) for j, i in walls[:6])))
 
     # Props
-    types = info["propTypes"]
     unknown = [p for p in props if not 0 <= p[0] < len(types)]
     report["props"] = len(props)
     if unknown:
@@ -281,6 +558,13 @@ def main():
         problems.append("%d decor props through a circuit's nets or vaults, first: %s" % (
             len(crossing), ", ".join("%s (%d, %d)" % (types[props[n][0]], props[n][1],
                                                       props[n][2]) for n in crossing[:6])))
+    # (the ships: their whole hull on the water, nothing under it, SHIPS)
+    aground = ship_aground(props, types, water & ~road, cell)
+    report["ship_aground"] = len(aground)
+    if aground:
+        problems.append("%d points of a ship's hull off the water or over a prop, "
+                        "first: %s" % (len(aground), ", ".join(
+                            "%s (%d, %d)" % a for a in aground[:6])))
     # (the signposts: no destination lost, SIGNPOST_SITES)
     signed = signed_sites(props, types, [site["id"] for site in info["sites"]])
     lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids
@@ -358,6 +642,37 @@ def main():
                 ax, ay, bx, by))
     if (~on_tube).any():
         problems.append("%d tunnel points off every tunnel" % (~on_tube).sum())
+
+    # The roads' surface (road_surface.py): each road's ribbon (the island's roads, the
+    # circuits' tracks, the trails, the tunnel's approaches) off the ground the kart
+    # rolls on in its lane, at its rows and between them; not over the water, the
+    # bridges, the tunnel's tube and portals
+    gaps = ribbon_gaps(h, cell, info["roads"], info["roadHalves"],
+                       info.get("roadStyles", ["road"] * len(info["roads"])),
+                       frozen_rows(frozen_points(a, cell), cell))
+    bumps = sorted(((abs(g), k, x, y) for k, (xs, ys, gs) in enumerate(gaps)
+                    for x, y, g in zip(xs, ys, gs) if abs(g) > EVEN_TOL), reverse=True)
+    report["road_bumps"] = "%d rows over %.1f px, %.1f px at most" % (
+        len(bumps), EVEN_TOL, bumps[0][0] if bumps else 0.0)
+    high = [b for b in bumps if b[0] > ROAD_BUMP]
+    if high or len(bumps) > ROAD_BUMPS_ALLOWED:
+        problems.append("%d road rows off the ground over %.1f px (allowed %d), %d over "
+                        "%.1f px, first: %s" % (
+                            len(bumps), EVEN_TOL, ROAD_BUMPS_ALLOWED, len(high), ROAD_BUMP,
+                            ", ".join("road %d (%d, %d) %.1f px" % (k, x, y, g)
+                                      for g, k, x, y in bumps[:6])))
+
+    # The rivers: no river cut (dry along its line) nor stopping short of its mouth
+    cut = cut_rivers(water | bridge, info.get("rivers", []), cell)
+    report["rivers_cut"] = "%d rivers, %d cuts" % (len(info.get("rivers", [])), len(cut))
+    if cut:
+        problems.append("%d river cuts (dry over %d px along its line), first: %s" % (
+            len(cut), RIVER_GAP, ", ".join("river %d (%d, %d) %d px" % c
+                                           for c in cut[:6])))
+
+    # Lava Works' valley of forges: its lava one network, its pieces on dry ground
+    report["forge_valley"], more = forge_valley(lava, props, types, cell)
+    problems += more
 
     # Files the island names
     for key in ("minimap", "mapImage", "shore"):

@@ -68,6 +68,11 @@ export interface IslandDecal {
   /** Flat paint (the fields, the paths, the streets): the facets' light softened under it */
   soft?: boolean;
   /**
+   * Read between its texels (the streets: their edges across the texels, along the
+   * island's roads, smooth lines instead of the texels' stairs)
+   */
+  smooth?: boolean;
+  /**
    * Swept: no weather's cover (snow, sand) on it (a circuit in the snow: its track
    * seen whatever the weather)
    */
@@ -108,6 +113,12 @@ export interface IslandInfo {
   roadHalves?: number[];
   /** Each road's style: "trail" for the dirt trails (trailColor), else a road */
   roadStyles?: ("road" | "trail")[];
+  /**
+   * Each road's stretches through the town ([from, to] map px along it): the city's
+   * avenues, painted on the streets' decal (tools/hub/city_streets.py), no ribbon
+   * drawn there
+   */
+  roadTown?: [number, number][][];
   /** The dirt trails' colour (beaten earth) */
   trailColor?: Rgb;
   /** The glow map: the glowing mushrooms', crystals', sites' light (hub-light.ts):
@@ -166,6 +177,12 @@ export const ATTR_BRIDGE = 0x40_00;
  */
 export const ATTR_DECK = ATTR_WATER | ATTR_BRIDGE;
 export const ATTR_LAVA = 0x80_00;
+
+/**
+ * The grip on the frozen water (the snow biome's lakes and streams, frozen in every
+ * one of its weathers): Frost Peak's ice patches' (its gripMap's green, 72)
+ */
+export const ICE_GRIP = 72 / 255;
 /** A point over a tunnel's tube (hub-tunnels.ts: its floor under the ground) */
 export const ATTR_TUNNEL = 0x01_00;
 /**
@@ -320,15 +337,16 @@ export const CLIFF_GALLERY_WALLS: readonly SolidBox[] = [
 /**
  * Frost Peak's tunnels' vault's walls (model units, hub-props.ts FROST_VAULT: the road
  * along y, its walls at x ±29.3, a section 24 long), its portals' rock either side of
- * the mouth, its finish banner's posts (FROST_FINISH: x ±34.7)
+ * the mouth (its solid blocks 8 deep into the mountain, -y, out to x ±42.7), its
+ * finish banner's posts (FROST_FINISH: x ±34.7)
  */
 export const FROST_VAULT_WALLS: readonly SolidBox[] = [
   [-30.1, 0, 0.8, 12],
   [30.1, 0, 0.8, 12],
 ];
 export const FROST_PORTAL_ROCK: readonly SolidBox[] = [
-  [-35, 0, 5.6, 2],
-  [35, 0, 5.6, 2],
+  [-36, -3, 6.6, 5],
+  [36, -3, 6.6, 5],
 ];
 export const FROST_FINISH_POSTS: readonly SolidBox[] = [
   [-34.7, 0, 1.1, 1.1],
@@ -366,6 +384,23 @@ export const NINJA_GATE_POSTS: readonly SolidBox[] = [
 export const NINJA_PORTAL_POSTS: readonly SolidBox[] = [
   [-32.5, 0.5, 1.6, 1.6],
   [32.5, 0.5, 1.6, 1.6],
+];
+
+/** Neon Harbour's container the road goes through, `length` along x: its two walls */
+function harbourTunnelWalls(length: number): readonly SolidBox[] {
+  return [
+    [0, 68, length / 2, 2],
+    [0, -68, length / 2, 2],
+  ];
+}
+
+/** Neon Harbour's gantry crane's four legs on their bogies (model units: a map px at
+ * scale 100 / 1.5; hub-props.ts HARBOUR_CRANE) */
+export const HARBOUR_CRANE_LEGS: readonly SolidBox[] = [
+  [-30, -70, 3.6, 14],
+  [30, -70, 3.6, 14],
+  [-30, 70, 3.6, 14],
+  [30, 70, 3.6, 14],
 ];
 
 /** A prop's solid: see SOLID_PROPS */
@@ -622,12 +657,44 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // banners and portals; their variants' own, SOLID_VARIANTS, the biggest here)
   castlewall: NINJA_GALLERY_WALLS,
   castlekeep: NINJA_KEEP,
+  // (Neon Harbour's circuit pieces: their variants' own, SOLID_VARIANTS, a gate booth
+  // and a container's walls here)
+  harbourkit: [20, 7],
+  harbourtunnel: harbourTunnelWalls(160),
+  // (its stacks of containers, 128 x 52 px; its gantry cranes' four legs on their
+  // bogies, on the rails 60 px apart (hub-props.ts HARBOUR_CRANE: x ±30, y ±35 × 2);
+  // its ship moored in the sea, none)
+  harbourbox: [64, 26],
+  harbourcrane: HARBOUR_CRANE_LEGS,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
  * differently: by type, the variant's own solid (as SOLID_PROPS), by its hue
  */
 export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
+  // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
+  // a map px at scale 100 / 1.5): its four containers' walls either side of the road
+  // driven through (inner face at 66, outer 70, their length hub-props.ts
+  // HARBOUR_TUNNELS), its bridge's railings, its exit gantry's two feet, a gate
+  // booth's curb island, the roundabout's island)
+  harbourtunnel: {
+    1: harbourTunnelWalls(180),
+    2: harbourTunnelWalls(160),
+    4: harbourTunnelWalls(170),
+    8: harbourTunnelWalls(160),
+  },
+  harbourkit: {
+    16: [
+      [0, 57.5, 113, 1],
+      [0, -57.5, 113, 1],
+    ],
+    32: [
+      [-110, 0, 4, 4],
+      [110, 0, 4, 4],
+    ],
+    64: [20, 7],
+    128: 52,
+  },
   // (Dojo Sakura's dojo hall, side hall, gate (its middle open), bell pavilion,
   // pagoda, torii (its two feet))
   dojohall: {
@@ -1023,7 +1090,9 @@ export class Island implements TerrainProvider {
   private readonly facetZ = [0, 0, 0];
   private readonly facetW = [false, false, false];
   private readonly facetS = [0, 0, 0];
-  private readonly facet = { z: 0, wet: false };
+  private readonly facet = { z: 0, wet: false, ice: false };
+  /** The snow biome's index: its water is ice (the chunks draw it so, chunks.ts) */
+  private readonly snowBiome: number;
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
   private readonly solidShape: SolidShape[];
   /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
@@ -1041,6 +1110,7 @@ export class Island implements TerrainProvider {
     private readonly base: string
   ) {
     this.side = info.region + 1;
+    this.snowBiome = info.biomes.findIndex((biome) => biome.id === "snow");
     this.width = (info.cols - 1) * info.cell;
     this.height = (info.rows - 1) * info.cell;
     this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
@@ -1289,7 +1359,10 @@ export class Island implements TerrainProvider {
    * The facet the mesh draws under a point: its height, in its water part or not (the
    * waterline halfway between a water point and a land point, hub-shore.ts)
    */
-  private facetAt(x: number, y: number): { z: number; wet: boolean } {
+  private facetAt(
+    x: number,
+    y: number
+  ): { z: number; wet: boolean; ice: boolean } {
     const cell = this.info.cell;
     const gx = Math.max(0, Math.min(this.width, x)) / cell;
     const gy = Math.max(0, Math.min(this.height, y)) / cell;
@@ -1325,8 +1398,35 @@ export class Island implements TerrainProvider {
     s[0] = this.pointShore(i, j);
     s[1] = this.pointShore(ia, ja);
     s[2] = this.pointShore(ib, jb);
-    shoreAt(l, z, w, this.facet, (a, b) => cutShare(s[a], s[b]));
-    return this.facet;
+    const facet = this.facet;
+    shoreAt(l, z, w, facet, (a, b) => cutShare(s[a], s[b]));
+    // (its water part frozen as the chunks draw it: as its first water point)
+    facet.ice = false;
+    if (facet.wet) {
+      let attr = this.pointAttr(ib, jb);
+      if (w[0]) {
+        attr = this.pointAttr(i, j);
+      } else if (w[1]) {
+        attr = this.pointAttr(ia, ja);
+      }
+      facet.ice = this.frozen(attr);
+    }
+    return facet;
+  }
+
+  /** A water point frozen (the snow biome's lakes and streams; not under a deck) */
+  frozen(attr: number): boolean {
+    return Island.wet(attr) && (attr & ATTR_BIOME) === this.snowBiome;
+  }
+
+  /** On the ice (frozen water, as drawn): the kart rolls on it, slipping */
+  isIce(x: number, y: number): boolean {
+    return this.inside(x, y) && this.facetAt(x, y).ice;
+  }
+
+  /** The ground's own grip (0..1, 1 dry): the ice's */
+  gripAt(x: number, y: number): number {
+    return this.isIce(x, y) ? ICE_GRIP : 1;
   }
 
   /** The nearest point's word (biome and flags, see ATTR_BIOME) */
@@ -1348,9 +1448,13 @@ export class Island implements TerrainProvider {
       return 0;
     }
     const attr = this.attrAt(x, y);
-    // (the water as drawn: up to the waterline)
-    if (attr & ATTR_LAVA || this.facetAt(x, y).wet) {
+    // (the water as drawn: up to the waterline; the ice smooth as a road, but slippery)
+    const facet = this.facetAt(x, y);
+    if (attr & ATTR_LAVA || (facet.wet && !facet.ice)) {
       return 0;
+    }
+    if (facet.ice) {
+      return this.solidAt(x, y) ? 0 : this.info.roadGround;
     }
     if (attr & ATTR_BRIDGE) {
       // (a bridge's parapets stop the kart)
@@ -1370,11 +1474,13 @@ export class Island implements TerrainProvider {
       return false;
     }
     const attr = this.attrAt(x, y);
-    // (the water as drawn: up to the waterline; the lava by its nearest point)
-    return (
-      ((attr & ATTR_LAVA) !== 0 && (attr & ATTR_BRIDGE) === 0) ||
-      this.facetAt(x, y).wet
-    );
+    // (the water as drawn: up to the waterline, not the ice; the lava by its nearest
+    // point)
+    if ((attr & ATTR_LAVA) !== 0 && (attr & ATTR_BRIDGE) === 0) {
+      return true;
+    }
+    const facet = this.facetAt(x, y);
+    return facet.wet && !facet.ice;
   }
 
   /** A tree trunk, a rock... there */

@@ -168,11 +168,17 @@ button {
   font-weight: 600;
 }
 
-.title {
+// (the titles)
+.title,
+.sheet-head h2,
+.confirm h2 {
   margin: 0;
   font-family: $font-display;
-  font-size: 40px;
   font-weight: 800;
+}
+
+.title {
+  font-size: 40px;
 }
 
 .items {
@@ -399,10 +405,7 @@ button {
   }
 
   h2 {
-    margin: 0;
-    font-family: $font-display;
     font-size: 30px;
-    font-weight: 800;
   }
 }
 
@@ -489,12 +492,14 @@ button {
     color: $muted;
     font-size: 15px;
     font-weight: 700;
-
-    &.on {
-      background: $text;
-      color: $bg;
-    }
   }
+}
+
+// (the chosen tab, the chosen segment)
+.tabs button.on,
+.segmented button.on {
+  background: $text;
+  color: $bg;
 }
 
 .options {
@@ -519,6 +524,12 @@ button {
   border-color: rgba(255, 79, 160, 0.5);
 }
 
+.option.selected,
+.cc.selected {
+  border: 2px solid $accent;
+  background: rgba(255, 79, 160, 0.12);
+}
+
 .option {
   position: relative;
   display: flex;
@@ -530,11 +541,6 @@ button {
   border-radius: 16px;
   background: rgba(10, 10, 18, 0.6);
   text-align: left;
-
-  &.selected {
-    border: 2px solid $accent;
-    background: rgba(255, 79, 160, 0.12);
-  }
 
   &.locked {
     opacity: 0.45;
@@ -688,9 +694,6 @@ button {
   }
 
   &.selected {
-    border: 2px solid $accent;
-    background: rgba(255, 79, 160, 0.12);
-
     .cc-value {
       color: $accent;
     }
@@ -815,11 +818,6 @@ button {
     color: $muted;
     font-size: 14px;
     font-weight: 600;
-
-    &.on {
-      background: $text;
-      color: $bg;
-    }
   }
 }
 
@@ -884,10 +882,7 @@ button {
   }
 
   h2 {
-    margin: 0;
-    font-family: $font-display;
     font-size: 28px;
-    font-weight: 800;
   }
 
   p {

@@ -75,7 +75,9 @@ from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
+from road_surface import even_roads
 from signposts import place_signposts
+from snow_fringe import snow_fringe
 from soft_steps import dressed_site, soften_steps
 from streams import lay_streams
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
@@ -146,8 +148,23 @@ RIVERS = [
     {"name": "Ruisseau du port",
      "points": [(0.27, 0.20), (0.22, 0.31), (0.16, 0.40), (0.11, 0.47),
                 (0.06, 0.53)],
-     "width": (2, 5)},
+     "width": (2, 5),
+     # (round Dédale Ninja's castle: its square laid over its bed had cut it at
+     # (7 028, 5 654), skirt_squares)
+     "skirt": ("ninja-maze",)},
 ]
+#: A river skirting a circuit's square (its "skirt"): its line at least this far (px)
+#: from the square's sides (its ring eased over the circuit's `blend` cells, the
+#: river's water and banks beyond), its push out (SKIRT_MARGIN px further: the
+#: smoothing eats into it) smoothed along it over SKIRT_SMOOTH px, fading out to its ends (they stay in place) over SKIRT_ENDS px, nothing moved
+#: by less than SKIRT_TOL px; its line (island.json's) through every SKIRT_EVERY
+#: point of its path in the bend
+SKIRT_CLEAR = 256
+SKIRT_MARGIN = 32
+SKIRT_SMOOTH = 480
+SKIRT_ENDS = 400
+SKIRT_TOL = 0.5
+SKIRT_EVERY = 2
 # Lakes: center, radius (fraction of the width), crossed by a river or not
 LAKES = [
     {"center": (0.485, 0.30), "radius": 0.022},  # the forest's lake
@@ -338,6 +355,9 @@ ILLUSIONS_TRACK = (19400 / (W * CELL), 18080 / (H * CELL))
 # east to its tower's main door (taking the kart up onto the deck; the spur laid after
 # SITES_ON_ROAD)
 ROOFTOP_CORNER = (0.15, 0.51)
+#: Where its spur road turns straight in to the tower's main door (on the tower's
+#: middle line: the door halfway between its two climbing lanes, facade_climb.py)
+ROOFTOP_DOOR_RUN = (4600 / (W * CELL), 10400 / (H * CELL))
 # Neon Harbour's container port at the end of the road from the south, on the bay
 # (its site before its track was laid into the island north-west of it, across the
 # river's mouth: the port still dressed there, neon_harbour.py); its spur road from the
@@ -545,6 +565,77 @@ def meander(points, amplitude, wavelength, seed):
     return [tuple(p) for p in curve + normal * offset[:, None]]
 
 
+def skirt_squares(curve, path, ids):
+    """A river pushed out of the squares of the circuits `ids` (laid over it, they
+    would cut it): `curve` its line (fractions of the box), `path` its points every
+    cell (densify's, cells). Every point of `path` within SKIRT_CLEAR px of a square's
+    sides (or in it) moved straight out to that distance from its nearest point of the
+    square (round its corners), the push smoothed along the path so it bends round
+    gently, pushed out once more, evenly spaced along the bend (as many: its water
+    never broken between them). The rest stays exactly in place (a push under
+    SKIRT_TOL px dropped): the river's points, widths and bed beyond the bend as they
+    were. Returns the path and the curve, its points in the bend replaced by the
+    path's"""
+    pts = np.asarray(path, dtype=float) * CELL
+    along = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    fade = np.clip(np.minimum(along, along[-1] - along) / SKIRT_ENDS, 0, 1)[:, None]
+    boxes = []
+    for spec in CIRCUITS:
+        if spec["id"] in ids:
+            size = map_size(spec)
+            boxes.append((spec["x0"], spec["y0"], spec["x0"] + size, spec["y0"] + size))
+
+    def push(p, clear=SKIRT_CLEAR):
+        out = p.copy()
+        for x0, y0, x1, y1 in boxes:
+            nx, ny = np.clip(out[:, 0], x0, x1), np.clip(out[:, 1], y0, y1)
+            dx, dy = out[:, 0] - nx, out[:, 1] - ny
+            d = np.hypot(dx, dy)
+            inside = d < 1e-6
+            # (in the square: out through its nearest side)
+            gaps = np.stack([out[:, 0] - x0, x1 - out[:, 0], out[:, 1] - y0,
+                             y1 - out[:, 1]], axis=1)
+            side = gaps.argmin(axis=1)
+            sx = np.choose(side, [-1.0, 1.0, 0.0, 0.0])
+            sy = np.choose(side, [0.0, 0.0, -1.0, 1.0])
+            nx = np.where(inside & (sx != 0), np.where(sx < 0, x0, x1), nx)
+            ny = np.where(inside & (sy != 0), np.where(sy < 0, y0, y1), ny)
+            dx = np.where(inside, sx, dx / np.maximum(d, 1e-6))
+            dy = np.where(inside, sy, dy / np.maximum(d, 1e-6))
+            near = d < clear
+            out[near, 0] = nx[near] + dx[near] * clear
+            out[near, 1] = ny[near] + dy[near] * clear
+        return out
+
+    moved = pts
+    for _ in range(3):
+        shift = ndimage.gaussian_filter1d(push(moved, SKIRT_CLEAR + SKIRT_MARGIN) - pts,
+                                          SKIRT_SMOOTH / CELL, axis=0, mode="nearest")
+        shift *= fade
+        shift[np.hypot(*shift.T) < SKIRT_TOL] = 0
+        moved = pts + shift
+    moved = push(moved)
+    bend = np.nonzero(np.hypot(*(moved - pts).T) > 0)[0]
+    if not len(bend):
+        return path, curve
+    lo, hi = bend[0], bend[-1]
+    run = moved[lo - 1:hi + 2]
+    arc = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(run, axis=0).T))])
+    even = np.linspace(0, arc[-1], len(run))
+    moved[lo - 1:hi + 2] = np.stack([np.interp(even, arc, run[:, 0]),
+                                     np.interp(even, arc, run[:, 1])], axis=1)
+    # (the curve's points' places along the path, as densify lays them a cell apart)
+    first, k = [], 0
+    for a, b in zip(curve, curve[1:]):
+        first.append(k)
+        k += max(1, int(np.hypot(*np.subtract(cell(b), cell(a)))))
+    first.append(k)
+    out = [p for p, k in zip(curve, first) if k < lo]
+    out += [(x / (W * CELL), y / (H * CELL)) for x, y in moved[lo:hi + 1:SKIRT_EVERY]]
+    out += [p for p, k in zip(curve, first) if k > hi]
+    return moved / CELL, out
+
+
 def densify(points, step=2.0):
     """The polyline's points every `step` cells, with their fraction along it"""
     pts = [np.array(cell(p)) for p in points]
@@ -696,7 +787,10 @@ ARCH_SLIDES = {}
 SITES_ON_ROAD = _sites_on_road()
 # (to Toit Néon's deck, from where its arch stood on the road up the ramp to its start;
 # last, as Cratère's: laid late, LATE_ROADS)
+# (its last stretch straight in to the door on the tower's middle, ROOFTOP_DOOR_RUN px:
+# the door between its two climbing lanes, facade_climb.py)
 ROADS.append([SITES_ON_ROAD["rooftop-arena"],
+              ROOFTOP_DOOR_RUN,
               next((x, y) for s, _, x, y in SITES if s == "rooftop-arena")])
 # (to Neon Harbour's roundabout, down the river's west bank; the very last: laid after
 # the late circuits, LATE_ROADS_AFTER)
@@ -864,8 +958,10 @@ def generate():
     river_paths = []
     for n, river in enumerate(RIVERS):
         curve = meander(river["points"], 0.016, 0.028, SEED + n)
-        river_paths.append(curve)
         path, frac, _ = densify(curve, step=1.0)
+        if river.get("skirt"):
+            path, curve = skirt_squares(curve, path, river["skirt"])
+        river_paths.append(curve)
         xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
         yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
         along = height[yi, xi]
@@ -1222,7 +1318,15 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Toit Néon's immense tower under its raised deck: its body (a landmark)
               # and its main door at its foot, taking the kart up onto the deck:
               # variants, circuits.py ROOF_SPIRE)
-              "roofspire"]
+              "roofspire",
+              # (Neon Harbour's circuit pieces, its race's own models: its containers
+              # the road goes through, its bridge, its exit gantry and booths, its
+              # roundabout's anchor: variants, circuits.py HARBOUR_KIT)
+              "harbourkit", "harbourtunnel",
+              # (Neon Harbour's stacks of containers in its race's own textures (its
+              # facades, variants by paint), its gantry cranes over its rails and its
+              # container ship at the scale of a real one: circuits.py HARBOUR_KIT)
+              "harbourbox", "harbourcrane", "harbourship"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1236,6 +1340,12 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "castlekeep",
                   # (Toit Néon's tower's body, LANDMARK_VARIANTS)
                   "roofspire",
+                  # (Neon Harbour's bridge over its channel, as the island's bridges'
+                  # spans, LANDMARK_VARIANTS)
+                  "harbourkit",
+                  # (Neon Harbour's gantry cranes and its container ship, towering over
+                  # its quay)
+                  "harbourcrane", "harbourship",
                   # (the tunnel's portals and tube: seen in its mouths from afar as long
                   # as the ground round them is drawn, not the mountain's inside; on
                   # its floor, the tube with no biome, as the props)
@@ -1243,7 +1353,7 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
-                     "roofspire": 1}
+                     "roofspire": 1, "harbourkit": 16}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1451,16 +1561,24 @@ def finalize(data):
         # bridges: a deck from bank to bank, lifted by a hump over the water
         lab1, nspans = ndimage.label(wet)
         ramp = 24  # samples (12 cells) of ramp on each bank
+        arc = np.cumsum(step) * CELL
+        decks = np.full(len(prof), np.nan)
+        fixed = np.zeros(len(prof), bool)
         for span in range(1, nspans + 1):
             ids = np.nonzero(lab1 == span)[0]
             a, b = max(0, ids[0] - ramp), min(len(prof) - 1, ids[-1] + ramp)
             # (the road's centerline over the water: a real bridge, its deck level
-            # from bank to bank, bridges.py)
+            # from bank to bank and beyond its abutments, its ramps easing into it,
+            # bridges.py; held through the smoothing below)
             if over[ids[0]:ids[-1] + 1].any():
                 w = ids[0] + np.nonzero(over[ids[0]:ids[-1] + 1])[0]
                 crossings.append((offset + w[0], offset + w[-1], road_k))
-                prof[a:b + 1] = np.maximum(prof[a:b + 1],
-                                           level_deck(prof, req, wet, a, b, ids))
+                held = fixed.copy()
+                prof, level = level_deck(prof, req, arc, w[0], w[-1],
+                                         ROAD_GRADE / HEIGHT_MAX, fixed)
+                decks[fixed & ~held] = level
+                continue
+            if fixed[a:b + 1].any():
                 continue
             t = np.linspace(0, 1, b - a + 1)
             lin = prof[a] + (prof[b] - prof[a]) * t
@@ -1479,6 +1597,7 @@ def finalize(data):
                 np.where(wet[a:b + 1], np.maximum(prof[a:b + 1], deck), prof[a:b + 1])
         prof = ndimage.gaussian_filter1d(prof, 2, mode="nearest")
         prof = np.where(wet, np.maximum(prof, req), prof)
+        prof = np.where(np.isnan(decks), prof, decks)
         all_pts.append(path)
         all_prof.append(prof)
         offset += len(path)
@@ -2278,7 +2397,11 @@ def place_props(data, fin, fall_props=()):
         late_dist=np.min([path_distance(densify(pts, step=0.5)[0])[0]
                           for pts in data["roads"][len(data["roads"]) - LATE_ROADS:]],
                          axis=0),
-        keep_off=late_squares())
+        keep_off=late_squares(),
+        # (every road as the hub draws its ribbon, the late ones too: through the town
+        # the city's avenues, fin["road_town"], no ribbon there)
+        ribbons=[(k, resample_px(pts)) for k, pts in enumerate(data["roads"])])
+    fin["road_town_paths"] = {k: resample_px(data["roads"][k]) for k in fin["road_town"]}
     props += street_props
     taken |= street_cells
     # (the city's signposts keep off its streets and sidewalks: signposts.py)
@@ -2523,6 +2646,18 @@ def shore_map(fin):
     return Image.fromarray(value[::SHORE_STRIDE, ::SHORE_STRIDE])
 
 
+def road_town(fin, all_roads):
+    """Each road's stretches through the town ([[from, to] px along it], city_streets.py
+    town_roads), the roads changed since left out (their ribbon drawn over the avenue)"""
+    out = [[] for _ in all_roads]
+    for k, stretches in fin.get("road_town", {}).items():
+        if fin["road_town_paths"][k] == all_roads[k]:
+            out[k] = stretches
+        else:
+            print("road %d moved after the city's streets: its ribbon kept in town" % k)
+    return out
+
+
 def farm_decals(fin):
     """The farms' fields painted on the ground (farms.py), the village's paths
     (gardens.py), the city's streets (city_streets.py) and the gala's garden
@@ -2534,7 +2669,10 @@ def farm_decals(fin):
                       ("street_decals", STREET_FADE), ("gala_decals", GALA_FADE)):
         for img, x, y, size in fin.get(key, []):
             out.append((img, {"x": x, "y": y, "size": size, "fade": fade,
-                              "bare": True, "soft": True}))
+                              "bare": True, "soft": True,
+                              # (the streets' edges across the texels smoothed:
+                              # hub-decals.ts reads it between its texels)
+                              **({"smooth": True} if key == "street_decals" else {})}))
     return out
 
 
@@ -2901,6 +3039,21 @@ def export(data, out_dir, holes=()):
     flattened = flatten_zones(fin["h"], CELL)
     if flattened:
         print("anti-gravity sections: %d ground points flattened" % flattened)
+    # Every road the engine knows (its ribbons, chunks.ts): the island's, the circuits'
+    # tracks, the trails, the tunnel's approaches
+    all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
+        approaches
+    # (each road's half width, map px: the circuits' are wider; its style)
+    road_halves = [26] * len(data["roads"]) + circuit_halves + \
+        [TRAIL_HALF] * len(trails) + [26] * len(approaches)
+    road_styles = ["road"] * (len(data["roads"]) + len(circuit_roads)) + \
+        ["trail"] * len(trails) + ["road"] * len(approaches)
+    # Their ground smooth under their ribbons, no bump through the kart (last of the
+    # relief: road_surface.py; the props laid on it as it is kept)
+    moved, most, before, after = even_roads(fin["h"], fin["attrs"], CELL, all_roads,
+                                            road_halves, road_styles, props, PROP_TYPES)
+    print("roads evened: %d points moved (up to %.1f px), their ribbons' worst gap "
+          "%.1f px, now %.1f" % (moved, most, before, after))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     print("arches on their road: %s" % ", ".join(
@@ -2922,11 +3075,11 @@ def export(data, out_dir, holes=()):
                       # Néon's tower, circuits.py ROOF_SPIRE, hub-doors.ts)
                       **({"doors": fin["doors"][sid]} if sid in fin.get("doors", {})
                          else {})})
-    all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
-        approaches
-    # (each road's half width, map px: the circuits' are wider)
-    road_halves = [26] * len(data["roads"]) + circuit_halves + \
-        [TRAIL_HALF] * len(trails) + [26] * len(approaches)
+    # Frost Peak's and Patinoire Glacier's snow thinned out into the rock, their snowed
+    # firs round them (once every road, trail and site is laid: every other prop stays
+    # where it was; the arches and the run cleared after it)
+    props = snow_fringe(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves, sites,
+                        SEED + 2130)
     # Nothing in the sites' arches nor in their passage (last: every other prop stays
     # where it was)
     props = clear_arches(props, sites, all_roads, road_halves, PROP_TYPES)
@@ -3026,8 +3179,10 @@ def export(data, out_dir, holes=()):
         # (each road's half width, map px: the circuits' are wider)
         "roadHalves": road_halves,
         # (each road's style: the dirt trails drawn in their own colour, trails.py)
-        "roadStyles": ["road"] * (len(data["roads"]) + len(circuit_roads)) +
-        ["trail"] * len(trails) + ["road"] * len(approaches),
+        "roadStyles": road_styles,
+        # (each road's stretches through the town, px along it: the city's avenues
+        # painted on the streets' decal, no ribbon drawn there; city_streets.py)
+        "roadTown": road_town(fin, all_roads),
         "trailColor": list(TRAIL_COLOR),
         # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
         # height, map px), the kart's lane's half width and the tube's (tunnels.py)

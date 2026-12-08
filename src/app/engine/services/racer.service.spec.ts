@@ -64,6 +64,21 @@ describe("RacerService", () => {
       kart.x = 1;
       expect(service.getGrip(kart)).toBeLessThan(0.3);
     });
+
+    it("is lower on the island's ice (the terrain's own grip), times the weather's", () => {
+      service.terrain = {
+        ground: () => 1,
+        isWater: () => false,
+        heightAt: () => 0,
+        grip: 1,
+        gripAt: (x: number) => (x > 0 ? 0.28 : 1),
+      };
+      const kart = racer(1);
+      expect(service.getGrip(kart)).toBe(1);
+      kart.x = 1;
+      expect(service.getGrip(kart)).toBeLessThan(0.3);
+      service.terrain = null;
+    });
   });
 
   describe("ledges", () => {

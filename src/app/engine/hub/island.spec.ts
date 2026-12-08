@@ -9,8 +9,10 @@ import {
   FLOOR_MARGIN,
   FLOOR_PROPS,
   HUB_PROP_SCALE,
+  ICE_GRIP,
   ISLAND_FORMAT,
   Island,
+  IslandRegion,
   NO_BIOME,
   decodeRegion,
   floorEntries,
@@ -284,5 +286,77 @@ describe("island teleport", () => {
 
   it("gives up when nothing is free within the search", () => {
     expect(nearestFree(0, 0, () => false, 240, 24)).toBeNull();
+  });
+});
+
+describe("island ice (the snow biome's frozen water)", () => {
+  const SNOW = 2;
+  const MEADOW = 1;
+
+  /** An island of 3 x 3 points (one region): each point's word by its column */
+  function island(attr: (i: number) => number, height = 40): Island {
+    const info = {
+      cell: 16,
+      cols: 3,
+      rows: 3,
+      region: 2,
+      regionCols: 1,
+      regionRows: 1,
+      heightUnit: 1,
+      roadGround: 1,
+      propTypes: [],
+      sites: [],
+      biomes: [
+        { id: "sea", ground: 0 },
+        { id: "meadow", ground: 0.92 },
+        { id: "snow", ground: 0.82 },
+      ],
+    };
+    const make = Island as unknown as new (
+      info: unknown,
+      base: string
+    ) => Island;
+    const result = new make(info, "");
+    const attrs = new Uint16Array(9).map((_, k) => attr(k % 3));
+    const heights = new Int16Array(9).fill(height);
+    (result as unknown as { regions: Map<number, IslandRegion> }).regions.set(
+      0,
+      new IslandRegion(heights, attrs)
+    );
+    return result;
+  }
+
+  it("rolls on the ice at its surface, slippery, smooth as a road", () => {
+    const ice = island(() => ATTR_WATER | SNOW);
+    expect(ice.isWater(16, 16)).toBe(false);
+    expect(ice.isIce(16, 16)).toBe(true);
+    expect(ice.ground(16, 16)).toBe(1);
+    expect(ice.heightAt(16, 16)).toBe(40);
+    expect(ice.gripAt(16, 16)).toBe(ICE_GRIP);
+    expect(ICE_GRIP).toBeLessThan(0.5);
+  });
+
+  it("falls in the liquid water, its grip left alone", () => {
+    const lake = island(() => ATTR_WATER | MEADOW);
+    expect(lake.isWater(16, 16)).toBe(true);
+    expect(lake.isIce(16, 16)).toBe(false);
+    expect(lake.ground(16, 16)).toBe(0);
+    expect(lake.gripAt(16, 16)).toBe(1);
+  });
+
+  it("follows the drawn shore: ice up to the waterline, then the bank", () => {
+    // (ice on the first column of points, snowy ground beyond)
+    const shore = island((i) => (i === 0 ? ATTR_WATER | SNOW : SNOW));
+    expect(shore.isIce(2, 16)).toBe(true);
+    expect(shore.isWater(2, 16)).toBe(false);
+    expect(shore.isIce(30, 16)).toBe(false);
+    expect(shore.gripAt(30, 16)).toBe(1);
+    expect(shore.ground(30, 16)).toBe(0.82);
+  });
+
+  it("is never the water under a bridge's deck", () => {
+    const deck = island(() => ATTR_WATER | ATTR_BRIDGE | ATTR_ROAD | SNOW);
+    expect(deck.isIce(16, 16)).toBe(false);
+    expect(deck.frozen(ATTR_WATER | ATTR_BRIDGE | SNOW)).toBe(false);
   });
 });

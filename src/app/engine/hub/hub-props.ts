@@ -10,6 +10,8 @@ import {
   LinearSRGBColorSpace,
   Matrix4,
   MeshBasicMaterial,
+  NearestFilter,
+  NoColorSpace,
   Object3D,
   Quaternion,
   SRGBColorSpace,
@@ -20,6 +22,7 @@ import {
 import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
 import { CASTLE_PROPS } from "../world/props/castle";
 import { DOJO_PROPS } from "../world/props/dojo";
+import { HARBOUR_PROPS } from "../world/props/harbour";
 import { ICE_PROPS } from "../world/props/ice";
 import {
   FLOOR_PROPS,
@@ -1980,7 +1983,444 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its body under the façades (a landmark) or its main door at its foot: PARTS,
    * its variants (roofSpireParts) */
   roofspire: () => undefined,
+  // ---- Neon Harbour's circuit pieces, its race's own models (circuits.py) ----
+  /** Its bridge over the channel, its exit gantry, a gate booth or the roundabout's
+   * anchor: PARTS, its variants (harbourKitParts) */
+  harbourkit: () => undefined,
+  /** One of its containers the road goes through (a type of their own: the heaviest
+   * pieces, not drawn under every other piece): PARTS, its variants
+   * (harbourTunnelParts) */
+  harbourtunnel: () => undefined,
+  /** Its stacks of containers in its race's facade textures: PARTS, its variants by
+   * paint (harbourBoxParts) */
+  harbourbox: () => undefined,
+  /** Its gantry crane, its race's model stretched over the ship (harbourCrane) */
+  harbourcrane: (b) => harbourCrane(b),
+  /** Its container ship, its race's model at a real ship's scale (harbourShip) */
+  harbourship: (b) => harbourShip(b),
 };
+
+/**
+ * Neon Harbour's circuit pieces (`harbourkit`, `harbourtunnel`, tools/hub/circuits.py
+ * HARBOUR_KIT): its race's own models (world/props/harbour.ts), built at the map's size
+ * (a model unit a map px at scale 100 / HUB_PROP_SCALE), along x. Its four containers
+ * the road goes through (`harbourtunnel` 1, 2, 4, 8: their length, their paint, as
+ * tools/harbour_map.py TUNNELS), its bridge's span over the flat of its deck, its exit
+ * gantry's span
+ */
+export const HARBOUR_TUNNELS: readonly (readonly [number, string])[] = [
+  [180, "#c0392b"],
+  [160, "#2471a3"],
+  [170, "#d35400"],
+  [160, "#1e8449"],
+];
+/**
+ * The bridge (variant 16): its length (over the island's level deck, circuits.py
+ * deck_spans and half its DECK_LEVEL_PAD each end: not on its ramps), the deck over
+ * the sea's surface (its piers down into the water)
+ */
+export const HARBOUR_BRIDGE = { length: 226, over: 17 };
+/** The exit gantry's span between its feet (variant 32) */
+export const HARBOUR_GATE_SPAN = 220;
+
+/** A model's two points along x, `half` either side of its middle */
+function alongX(half: number): [number, number][] {
+  return [
+    [-half, 0],
+    [half, 0],
+  ];
+}
+
+function harbourTunnelParts(b: LowPolyBuilder, part: PropPart) {
+  HARBOUR_TUNNELS.forEach(([length, color], k) =>
+    part(1 << k, 1, 0, () =>
+      HARBOUR_PROPS["container-tunnel"](b, [0, 0, 0], 1, 0, {
+        type: "container-tunnel",
+        x: 0,
+        y: 0,
+        points: alongX(length / 2),
+        color,
+      })
+    )
+  );
+}
+
+function harbourKitParts(b: LowPolyBuilder, part: PropPart) {
+  part(16, 1, 0, () => {
+    // (its deck at the sea's height over the water, as the race's relief: its piers
+    // reach down into it; then lowered onto the prop's foot, the deck)
+    const from = b.vertexCount;
+    const raised = Object.create(b, {
+      heightAt: { value: () => HARBOUR_BRIDGE.over },
+    }) as LowPolyBuilder;
+    HARBOUR_PROPS["harbour-bridge"](raised, [0, 0, 0], 1, 0, {
+      type: "harbour-bridge",
+      x: 0,
+      y: 0,
+      points: alongX(HARBOUR_BRIDGE.length / 2),
+    });
+    b.lift(from, -HARBOUR_BRIDGE.over);
+  });
+  part(32, 1, 0, () =>
+    HARBOUR_PROPS["exit-gate"](b, [0, 0, 0], 1, 0, {
+      type: "exit-gate",
+      x: 0,
+      y: 0,
+      points: alongX(HARBOUR_GATE_SPAN / 2),
+    })
+  );
+  part(64, 1, 0, () =>
+    HARBOUR_PROPS["gate-booth"](b, [0, 0, 0], 1, 0, {
+      type: "gate-booth",
+      x: 0,
+      y: 0,
+    })
+  );
+  part(128, 1, 0, () =>
+    HARBOUR_PROPS["roundabout-monument"](b, [0, 0, 0], 1, 0, {
+      type: "roundabout-monument",
+      x: 0,
+      y: 0,
+    })
+  );
+}
+
+/**
+ * Neon Harbour's container ship (`harbourship`): its race's model (world/props/
+ * harbour.ts cargo-ship, the frame's x its bow) at `scale` times its size, a real
+ * ship's beside the kart: a hull 1 560 x 270 px, its deck 72 px over the sea, its
+ * containers 120 x 30 x 30 px in rows of up to five tiers (their top ~221 px up;
+ * `beam`: its half width over its bridge's wings, its hull's 135), its
+ * superstructure at the stern (aft of `aft`, model units) raised `raise` times over
+ * its deck (`deck`, model units): its bridge ~250 px up, over the highest containers
+ * as on a real ship (the race's own stays as it is; tools/hub/circuits.py
+ * HARBOUR_SHIP moors it)
+ */
+export const HARBOUR_SHIP = {
+  scale: 3,
+  length: 1566,
+  beam: 144,
+  deck: 24,
+  aft: -200,
+  raise: 1.5,
+};
+
+/** A point of the race's ship moved where the hub's draws it (HARBOUR_SHIP) */
+export function harbourShipPoint([x, y, z]: Vec): Vec {
+  const { scale, deck, aft, raise } = HARBOUR_SHIP;
+  const top = deck * scale;
+  return x < aft * scale && z > top
+    ? [x, y, top + (z - top) * raise]
+    : [x, y, z];
+}
+
+/**
+ * A builder drawing through `b` every face with its points moved by `move`, none of
+ * them from the first face `stop` matches on (its points before the move)
+ */
+function movedBuilder(
+  b: LowPolyBuilder,
+  move: (p: Vec) => Vec,
+  stop?: (p: Vec, q: Vec, r: Vec, color: string) => boolean
+): LowPolyBuilder {
+  let stopped = false;
+  // (every face of the race's models goes through tri)
+  return Object.create(b, {
+    tri: {
+      value: (
+        p: Vec,
+        q: Vec,
+        r: Vec,
+        color: string,
+        twoSided = false,
+        bright = false
+      ) => {
+        stopped ||= stop?.(p, q, r, color) ?? false;
+        if (!stopped) {
+          b.tri(move(p), move(q), move(r), color, twoSided, bright);
+        }
+      },
+    },
+  }) as LowPolyBuilder;
+}
+
+function harbourShip(b: LowPolyBuilder) {
+  const raised = movedBuilder(b, harbourShipPoint);
+  HARBOUR_PROPS["cargo-ship"](raised, [0, 0, 0], HARBOUR_SHIP.scale, 0, {
+    type: "cargo-ship",
+    x: 0,
+    y: 0,
+  });
+}
+
+/**
+ * Neon Harbour's gantry crane (`harbourcrane`): its race's model (world/props/
+ * harbour.ts gantry-crane, the frame's x toward the water), its legs kept on the rails
+ * painted on its quays (`gauge` either side of its middle, the race's), stretched to
+ * reach over the ship: up `up` times (its boom 228-251 px over the quay, over the
+ * ship's highest containers), out `out` times beyond `inner` (its boom ~410 px out
+ * past its legs, over the far side of the ship), along the quay `along` times (its
+ * legs 70 px either side of its middle: two cranes 170 px apart on the south quay keep
+ * apart); its rails no longer than the painted ones (`rails` either side). Its
+ * trolley and the container it carries not stretched (`load`, px): a container of the
+ * stacks' size (HARBOUR_BOX, its length along the quay) hanging over the quay behind
+ * the legs (its middle `x` from the crane's, its bottom `z` up: over the stacks and
+ * the karts, clear of the legs and of the ship), its trolley under the boom
+ */
+export const HARBOUR_CRANE = {
+  gauge: 30,
+  inner: 34,
+  out: 2.6,
+  along: 2,
+  up: 3.8,
+  rails: 160,
+  load: { x: -62, z: 130, paint: "#c46a1e", rib: "#894a15" },
+};
+
+/** A point of the race's crane moved where the hub's draws it (HARBOUR_CRANE) */
+export function harbourCranePoint([x, y, z]: Vec): Vec {
+  const { inner, out, along, up, rails } = HARBOUR_CRANE;
+  const ax = Math.abs(x);
+  const wx = ax <= inner ? x : Math.sign(x) * (inner + (ax - inner) * out);
+  let wy = y * along;
+  if (z < 1 && Math.abs(wy) > rails) {
+    // (the rails: as long as the painted ones)
+    wy = Math.sign(wy) * rails;
+  }
+  return [wx, wy, z * up];
+}
+
+/** A closed box (its bottom face too: seen from under it) standing on o */
+function closedBox(
+  b: LowPolyBuilder,
+  o: Vec,
+  sx: number,
+  sy: number,
+  sz: number,
+  color: string
+) {
+  b.box(o, sx, sy, sz, 0, color);
+  const [x0, x1, y0, y1] = [
+    o[0] - sx / 2,
+    o[0] + sx / 2,
+    o[1] - sy / 2,
+    o[1] + sy / 2,
+  ];
+  b.tri([x0, y0, o[2]], [x1, y1, o[2]], [x1, y0, o[2]], color);
+  b.tri([x0, y0, o[2]], [x0, y1, o[2]], [x1, y1, o[2]], color);
+}
+
+function harbourCrane(b: LowPolyBuilder) {
+  // (the race's trolley, last drawn, from its dark carriage on the boom: the hub's
+  // own instead, its container unstretched)
+  const trolley = "#23262e";
+  const stretched = movedBuilder(
+    b,
+    harbourCranePoint,
+    (p, q, r, color) => color === trolley && Math.min(p[2], q[2], r[2]) >= 66
+  );
+  HARBOUR_PROPS["gantry-crane"](stretched, [0, 0, 0], 1, 0, {
+    type: "gantry-crane",
+    x: 0,
+    y: 0,
+  });
+  const { x, z, paint, rib } = HARBOUR_CRANE.load;
+  const { length, width, height } = HARBOUR_BOX;
+  const boom = harbourCranePoint([0, 0, 60])[2];
+  const carriage = 12;
+  closedBox(b, [x, 0, boom - carriage], 24, 36, carriage, trolley);
+  const spreader = z + height + 4;
+  for (const [dx, dy] of [
+    [-6, -14],
+    [6, -14],
+    [-6, 14],
+    [6, 14],
+  ]) {
+    b.prism(
+      [x + dx, dy, boom - carriage],
+      [x + dx * 1.5, dy * 3.5, spreader],
+      0.6,
+      0.6,
+      3,
+      "#9aa0aa"
+    );
+  }
+  closedBox(b, [x, 0, z + height], 20, length + 4, 4, "#d4a82a");
+  closedBox(b, [x, 0, z], width, length, height, paint);
+  for (const y of [-48, -16, 16, 48]) {
+    b.box([x, y, z + 1], width + 0.5, 2.5, height - 2, 0, rib);
+  }
+}
+
+/**
+ * Neon Harbour's stacks of containers (`harbourbox`): its race's boxes (a building
+ * of a `container-<paint>` facade, 128 x 52 px, its walls 32 high as the race draws
+ * them, along x), in its race's own textures (assets/img/buildings/facade-container-
+ * <paint>-side, -end, -roof: each face once across, CircuitService's "stretch" fit,
+ * each reading the right way from outside), one variant per paint (`paints`, their
+ * bits 1, 2, 4, 8). The twelve images in one atlas (harbourBoxAtlas), one material
+ */
+export const HARBOUR_BOX = {
+  length: 128,
+  width: 52,
+  height: 32,
+  paints: ["red", "blue", "green", "orange"],
+};
+
+/**
+ * The atlas of the containers' faces (HARBOUR_BOX): a paint per 256 px square (its
+ * column the paint's bit 1 or 4, its row 2 or 8), its roof (256 x 104) on top, its side
+ * (256 x 64) under it, its end (104 x 64) under the side; image px
+ */
+export const HARBOUR_BOX_ATLAS = {
+  size: 512,
+  roof: [0, 0, 256, 104],
+  side: [0, 104, 256, 64],
+  end: [0, 168, 104, 64],
+} as const;
+
+/** The containers' faces' texture coordinates, in the order of their vertices */
+let uvMarks: number[] = [];
+
+function harbourBoxParts(b: LowPolyBuilder, part: PropPart) {
+  const { length, width, height, paints } = HARBOUR_BOX;
+  const [hx, hy] = [length / 2, width / 2];
+  const { size } = HARBOUR_BOX_ATLAS;
+  paints.forEach((_, k) =>
+    part(1 << k, 1, 0, () => {
+      const ox = (k % 2) * 256;
+      const oy = Math.floor(k / 2) * 256;
+      /**
+       * A face (its corners from its bottom-left seen from outside, counterclockwise)
+       * in its image's rectangle (atlas px), its bottom-left at the image's bottom-left
+       */
+      const face = (
+        corners: [Vec, Vec, Vec, Vec],
+        [x, y, w, h]: readonly number[]
+      ) => {
+        // (half a texel in: never the neighbour's texels)
+        const u0 = (ox + x + 0.5) / size;
+        const u1 = (ox + x + w - 0.5) / size;
+        const v0 = 1 - (oy + y + h - 0.5) / size;
+        const v1 = 1 - (oy + y + 0.5) / size;
+        const uv = [
+          [u0, v0],
+          [u1, v0],
+          [u1, v1],
+          [u0, v1],
+        ];
+        const [a, c, d, e] = corners;
+        b.tri(a, c, d, "#ffffff");
+        b.tri(a, d, e, "#ffffff");
+        for (const i of [0, 1, 2, 0, 2, 3]) {
+          uvMarks.push(...uv[i]);
+        }
+      };
+      const { roof, side, end } = HARBOUR_BOX_ATLAS;
+      // The long walls (seen from -y, then from +y), the ends, the roof
+      face(
+        [
+          [-hx, -hy, 0],
+          [hx, -hy, 0],
+          [hx, -hy, height],
+          [-hx, -hy, height],
+        ],
+        side
+      );
+      face(
+        [
+          [hx, hy, 0],
+          [-hx, hy, 0],
+          [-hx, hy, height],
+          [hx, hy, height],
+        ],
+        side
+      );
+      face(
+        [
+          [hx, -hy, 0],
+          [hx, hy, 0],
+          [hx, hy, height],
+          [hx, -hy, height],
+        ],
+        end
+      );
+      face(
+        [
+          [-hx, hy, 0],
+          [-hx, -hy, 0],
+          [-hx, -hy, height],
+          [-hx, hy, height],
+        ],
+        end
+      );
+      face(
+        [
+          [-hx, -hy, height],
+          [hx, -hy, height],
+          [hx, hy, height],
+          [-hx, hy, height],
+        ],
+        roof
+      );
+    })
+  );
+}
+
+/** The containers' atlas (HARBOUR_BOX_ATLAS), drawn as its images load */
+let harbourBoxTexture: CanvasTexture | null = null;
+
+/**
+ * The containers' atlas: the race's twelve facade images (the same files) drawn into
+ * one canvas once they load, sampled as the race samples them (nearest, no mipmaps,
+ * their colors as they are)
+ */
+function harbourBoxAtlas(): Texture {
+  if (harbourBoxTexture) {
+    return harbourBoxTexture;
+  }
+  const { size } = HARBOUR_BOX_ATLAS;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const texture = new CanvasTexture(canvas);
+  texture.magFilter = NearestFilter;
+  texture.minFilter = NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = NoColorSpace;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#5a5f6a";
+    context.fillRect(0, 0, size, size);
+    HARBOUR_BOX.paints.forEach((paint, k) => {
+      const ox = (k % 2) * 256;
+      const oy = Math.floor(k / 2) * 256;
+      for (const face of ["roof", "side", "end"] as const) {
+        const [x, y, w, h] = HARBOUR_BOX_ATLAS[face];
+        const image = new Image();
+        image.onload = () => {
+          context.drawImage(image, ox + x, oy + y, w, h);
+          texture.needsUpdate = true;
+        };
+        image.src = `assets/img/buildings/facade-container-${paint}-${face}.png`;
+      }
+    });
+  }
+  harbourBoxTexture = texture;
+  return texture;
+}
+
+/** The containers' material: their variant parts (as partMaterial), the atlas */
+function harbourBoxMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      map: harbourBoxAtlas(),
+    }),
+    { key: "-part-box", patch: patchParts }
+  );
+}
 
 /** The breakwater's granite: light, mid and dark (wet at the foot) */
 const GRANITE = ["#8f8d88", "#7a7873", "#62615d"];
@@ -2011,8 +2451,13 @@ export const FROST_VAULT = {
   chamfer: 6 * RUN_PX,
   length: 36 * RUN_PX,
 } as const;
-/** A safety net's section along y (24 px), its height (7 px) */
-export const FROST_NET = { length: 24 * RUN_PX, top: 7 * RUN_PX } as const;
+/** How deep a portal's rock goes into the mountain (model units: the race's 12 px) */
+const FROST_PORTAL_DEPTH = 12 * RUN_PX;
+/**
+ * A safety net's section along y (24 px), its height (5 px: low, the lacets' ridges
+ * fenced on both sides not a wall of orange; the ridge itself stops the kart)
+ */
+export const FROST_NET = { length: 24 * RUN_PX, top: 5 * RUN_PX } as const;
 /**
  * A span of the chairlift along y (48 px), its cables' height (30 px: the stations'
  * anchors, cablestation at 83 %) and half their spread (CABLE.rail at 83 %)
@@ -2156,29 +2601,83 @@ function frostVault(b: LowPolyBuilder) {
   b.blob([0, 0, top + 4.6], 14, 1.8, SNOW, 0.15);
 }
 
-/** A portal, its front +y out of the tunnel (see frostVaultParts) */
+/**
+ * A portal, its front +y out of the tunnel (see frostVaultParts): the race's
+ * (world/props/frost.ts tunnel), solid blocks of rock FROST_PORTAL_DEPTH deep into the
+ * mountain (-y), closed on every side (seen from the side on the way out, rock and no
+ * paper-thin edge): a lintel over the mouth, a pier either side, a timber frame
+ */
 function frostPortal(b: LowPolyBuilder) {
   const { half, top } = FROST_VAULT;
-  const face = half + 11;
-  quad(
-    b,
-    [-face, 0, top - 1.3],
-    [face, 0, top - 1.3],
-    [face, 0, top + 7],
-    [-face, 0, top + 8],
-    RUN_ROCK
-  );
-  for (const s of [-1, 1]) {
+  const face = half + 20 * RUN_PX;
+  const d = -FROST_PORTAL_DEPTH;
+  const block = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    color: string,
+    side: string
+  ) => {
+    // (front, back, top, bottom, the two ends)
     quad(
       b,
-      [s * half, 0, -3],
-      [s * face, 0, -3],
-      [s * face, 0, top + 7],
-      [s * half, 0, top],
-      RUN_ROCK_DARK,
+      [x0, 0, z0],
+      [x1, 0, z0],
+      [x1, 0, z1],
+      [x0, 0, z1],
+      color,
       false,
       true
     );
+    quad(
+      b,
+      [x0, d, z0],
+      [x1, d, z0],
+      [x1, d, z1],
+      [x0, d, z1],
+      side,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, 0, z1],
+      [x1, 0, z1],
+      [x1, d, z1],
+      [x0, d, z1],
+      side,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, 0, z0],
+      [x1, 0, z0],
+      [x1, d, z0],
+      [x0, d, z0],
+      side,
+      false,
+      true
+    );
+    for (const x of [x0, x1]) {
+      quad(
+        b,
+        [x, 0, z0],
+        [x, d, z0],
+        [x, d, z1],
+        [x, 0, z1],
+        side,
+        false,
+        true
+      );
+    }
+  };
+  const lintel = top - 2 * RUN_PX;
+  block(-face, face, lintel, top + 12 * RUN_PX, RUN_ROCK, RUN_ROCK_DARK);
+  for (const s of [-1, 1]) {
+    const [x0, x1] = s < 0 ? [-face, -half] : [half, face];
+    block(x0, x1, -3, lintel, RUN_ROCK_DARK, RUN_ROCK);
     b.prism(
       [s * (half - 0.7), 0.7, -1],
       [s * (half - 0.7), 0.7, top + 0.7],
@@ -2188,7 +2687,8 @@ function frostPortal(b: LowPolyBuilder) {
       RUN_TIMBER,
       RUN_TIMBER_LIGHT
     );
-    b.blob([s * (half + 9), -2.5, top * 0.5], 9, top * 0.6, RUN_ROCK_DARK);
+    // (rough rock round the blocks' outer ends: the portal set in the mountain)
+    b.blob([s * (face - 1.3), -3.3, top * 0.5], 8, top * 0.7, RUN_ROCK_DARK);
   }
   b.prism(
     [-half - 1.3, 0.7, top],
@@ -2198,11 +2698,13 @@ function frostPortal(b: LowPolyBuilder) {
     4,
     RUN_TIMBER_LIGHT
   );
-  // (rocks heaped over it, snow on them)
+  // (rocks heaped over it, snow on them in mounds, not one flat sheet)
   for (const x of [-0.8, 0, 0.8]) {
-    b.blob([x * half, -5, top + 6], 12, 7, x ? RUN_ROCK_DARK : RUN_ROCK);
+    b.blob([x * half, -5.3, top + 6], 12, 7, x ? RUN_ROCK_DARK : RUN_ROCK);
   }
-  b.blob([0, -6, top + 12], half + 4, 3.4, SNOW, 0.2);
+  for (const x of [-0.55, 0, 0.55]) {
+    b.blob([x * half, -6, top + 11.3], half * 0.5, 4, SNOW, 0.2);
+  }
 }
 
 /** A safety net's section along y (see frostVaultParts) */
@@ -10917,6 +11419,15 @@ const ROOF_FONT: Record<string, string[]> = {
 };
 
 /**
+ * How far Toit Néon's flat pieces (windows, neon plates, letters) stand out of the
+ * face they are laid on, and out of each other when laid on each other (a window on
+ * its band): model units, ~0.25 in the world at the pieces' scale. At a hundredth of
+ * that they fought the face for the depth buffer (their colors flickering through
+ * each other, more the farther)
+ */
+const ROOF_SKIN = 0.15;
+
+/**
  * An upright rectangle in the plane y = `y`, from x0 to x1 and z0 to z1, facing +y
  * (`face` 1) or -y (-1)
  */
@@ -11209,10 +11720,10 @@ function roofArenaTower(b: LowPolyBuilder) {
     for (let side = 0; side < 4; side++) {
       const c = Math.cos((side * Math.PI) / 2);
       const s = Math.sin((side * Math.PI) / 2);
-      // (u along the face, the face 0.02 out of the wall)
-      const at = (u: number, h: number): Vec => [
-        c * 20.02 - s * u,
-        s * 20.02 + c * u,
+      // (u along the face, `out` off the wall: the band a skin out, its windows two)
+      const at = (u: number, h: number, out = ROOF_SKIN): Vec => [
+        c * (20 + out) - s * u,
+        s * (20 + out) + c * u,
         h,
       ];
       quad(
@@ -11230,10 +11741,10 @@ function roofArenaTower(b: LowPolyBuilder) {
         const u = -15 + w * 6;
         quad(
           b,
-          at(u - 2.4, z + 0.3),
-          at(u + 2.4, z + 0.3),
-          at(u + 2.4, z + 3.3),
-          at(u - 2.4, z + 3.3),
+          at(u - 2.4, z + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, z + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, z + 3.3, 2 * ROOF_SKIN),
+          at(u - 2.4, z + 3.3, 2 * ROOF_SKIN),
           lit[(f + side + w) % lit.length],
           true
         );
@@ -11254,9 +11765,9 @@ function roofArenaTower(b: LowPolyBuilder) {
     }
   }
   // The lobby: its lit glass, the canopy and its neon edge
-  roofPlate(b, [-8, 8, 0, 7], 20.03, 1, LIT_WARM, true);
+  roofPlate(b, [-8, 8, 0, 7], 20 + ROOF_SKIN, 1, LIT_WARM, true);
   portBox(b, [-10, 10, 20, 22, 7.4, 8.6], ROOF_METAL_DARK);
-  roofPlate(b, [-10, 10, 7.4, 8.6], 22.02, 1, NEON_PINK, true);
+  roofPlate(b, [-10, 10, 7.4, 8.6], 22 + ROOF_SKIN, 1, NEON_PINK, true);
   // The fire escape up its east side
   roofFireEscape(
     b,
@@ -11302,8 +11813,15 @@ function roofArenaTower(b: LowPolyBuilder) {
   }
   roofWaterTower(b, [12, -11, deck], 4, ROOF_METAL, NEON_CYAN);
   portBox(b, [8, 17, 3, 11, deck, deck + 7], ROOF_CONCRETE, false, ROOF_SLAB);
-  roofPlate(b, [9.5, 12.5, deck, deck + 5], 11.02, 1, LIT_WARM, true);
-  roofPlate(b, [9.8, 12.2, deck + 5.5, deck + 6.5], 11.03, 1, NEON_GREEN, true);
+  roofPlate(b, [9.5, 12.5, deck, deck + 5], 11 + ROOF_SKIN, 1, LIT_WARM, true);
+  roofPlate(
+    b,
+    [9.8, 12.2, deck + 5.5, deck + 6.5],
+    11 + ROOF_SKIN,
+    1,
+    NEON_GREEN,
+    true
+  );
   roofAc(b, 3, -17, deck);
   roofAc(b, 3, 6, deck);
   b.prism([-16, -17, deck], [-16, -17, deck + 24], 0.8, 0.2, 4, ROOF_METAL);
@@ -11327,14 +11845,14 @@ function roofArenaTower(b: LowPolyBuilder) {
   }
   portBox(b, [-16.5, 16.5, 17, 18.2, sz0, sz1], ROOF_HAZARD_DARK);
   for (const [y, face] of [
-    [18.22, 1],
-    [16.98, -1],
+    [18.2 + ROOF_SKIN, 1],
+    [17 - ROOF_SKIN, -1],
   ] as const) {
     roofPlate(b, [-16.5, 16.5, sz0, sz0 + 0.5], y, face, NEON_PINK, true);
     roofPlate(b, [-16.5, 16.5, sz1 - 0.5, sz1], y, face, NEON_PINK, true);
     roofPlate(b, [-16.5, -16, sz0, sz1], y, face, NEON_PINK, true);
     roofPlate(b, [16, 16.5, sz0, sz1], y, face, NEON_PINK, true);
-    roofText(b, "TOIT NEON", y + face * 0.02, face, sz0 + 1.6, 0.85, NEON_CYAN);
+    roofText(b, "TOIT NEON", y, face, sz0 + 1.6, 0.85, NEON_CYAN);
   }
 }
 
@@ -11359,7 +11877,7 @@ function roofBlock(b: LowPolyBuilder) {
         roofPlate(
           b,
           [x - 2, x + 2, z, z + 4.6],
-          face * 16.02,
+          face * (16 + ROOF_SKIN),
           face,
           on ? lit[(f + w) % lit.length] : ROOF_GLASS,
           on
@@ -11368,17 +11886,17 @@ function roofBlock(b: LowPolyBuilder) {
     }
   }
   // The shop front at the foot of its front: a lit window under a pink strip
-  roofPlate(b, [-14, 4, 0.5, 4.5], 16.03, 1, LIT_WARM, true);
-  roofPlate(b, [-15, 5, 4.8, 5.5], 16.04, 1, NEON_PINK, true);
+  roofPlate(b, [-14, 4, 0.5, 4.5], 16 + ROOF_SKIN, 1, LIT_WARM, true);
+  roofPlate(b, [-15, 5, 4.8, 5.5], 16 + ROOF_SKIN, 1, NEON_PINK, true);
   roofFireEscape(b, 20, [9, 18, 27, 36, 45]);
   // The HOTEL sign: a dark blade out from the west wall, its edge cyan
   portBox(b, [-23.6, -20, 9.4, 10.6, 16, 49], ROOF_HAZARD_DARK);
   for (const [y, face] of [
-    [10.62, 1],
-    [9.38, -1],
+    [10.6 + ROOF_SKIN, 1],
+    [9.4 - ROOF_SKIN, -1],
   ] as const) {
     roofPlate(b, [-23.6, -23.2, 16, 49], y, face, NEON_CYAN, true);
-    roofTextDown(b, "HOTEL", -21.6, y + face * 0.02, face, 47.5, 1, NEON_PINK);
+    roofTextDown(b, "HOTEL", -21.6, y, face, 47.5, 1, NEON_PINK);
   }
   // The roof: its parapet, a wooden water tower, AC units, an antenna
   portBox(
@@ -11415,12 +11933,12 @@ function roofPropParts(b: LowPolyBuilder, part: PropPart) {
     }
     portBox(b, [-6.5, 6.5, -0.6, 0.6, 4, 10.5], ROOF_HAZARD_DARK);
     for (const face of [1, -1]) {
-      const y = face * 0.62;
+      const y = face * (0.6 + ROOF_SKIN);
       roofPlate(b, [-6.5, 6.5, 4, 4.5], y, face, NEON_PINK, true);
       roofPlate(b, [-6.5, 6.5, 10, 10.5], y, face, NEON_PINK, true);
       roofPlate(b, [-6.5, -6, 4, 10.5], y, face, NEON_PINK, true);
       roofPlate(b, [6, 6.5, 4, 10.5], y, face, NEON_PINK, true);
-      roofText(b, "NEON", y + face * 0.02, face, 5.4, 0.75, NEON_CYAN);
+      roofText(b, "NEON", y, face, 5.4, 0.75, NEON_CYAN);
     }
   });
   part(2, 1, 0, () => roofCar(b, 0, 0, -0.3, ROOF_CAR_PAINTS[0]));
@@ -11440,7 +11958,7 @@ function roofPropParts(b: LowPolyBuilder, part: PropPart) {
         roofPlate(
           b,
           [x, x + 1, 1.2, 2.3],
-          face * 0.62,
+          face * (0.6 + ROOF_SKIN),
           face,
           k % 2 ? ROOF_HAZARD_DARK : ROOF_HAZARD
         );
@@ -11507,23 +12025,34 @@ function roofSidePlate(
 
 /**
  * A façade's floors on its face (`plate`: a rectangle [u0, u1, z0, z1] along it, its
- * colour, lit or not) from the deck's edge down: a band at the deck, the floors'
+ * colour, lit or not, how far out of the face: its lights a skin out of the glass
+ * they are laid on) from the deck's edge down: a band at the deck, the floors'
  * concrete bands and their open levels in the dark, a few lights in them
  * (`lit(floor, k)`: the light of the k-th of two bays, or none)
  */
 function roofFloors(
-  plate: (rect: readonly number[], color: string, bright?: boolean) => void,
+  plate: (
+    rect: readonly number[],
+    color: string,
+    bright: boolean,
+    out: number
+  ) => void,
   u0: number,
   u1: number,
   lit: (floor: number, k: number) => string | undefined
 ) {
   const { floor, low } = ROOF_SHELL;
-  plate([u0, u1, -1.3, -0.7], NEON_PINK, true);
+  plate([u0, u1, -1.3, -0.7], NEON_PINK, true, ROOF_SKIN);
   const bay = (u1 - u0) / 2;
   for (let f = 0; -2.5 - (f + 1) * floor > low; f++) {
     const top = -2.5 - f * floor;
-    plate([u0, u1, top - 3, top], ROOF_SPANDREL);
-    plate([u0 + 0.6, u1 - 0.6, top - floor, top - 3], ROOF_GLASS);
+    plate([u0, u1, top - 3, top], ROOF_SPANDREL, false, ROOF_SKIN);
+    plate(
+      [u0 + 0.6, u1 - 0.6, top - floor, top - 3],
+      ROOF_GLASS,
+      false,
+      ROOF_SKIN
+    );
     for (let k = 0; k < 2; k++) {
       const color = lit(f, k);
       if (color) {
@@ -11531,7 +12060,8 @@ function roofFloors(
         plate(
           [u - bay * 0.32, u + bay * 0.32, top - 6.8, top - 4.2],
           color,
-          true
+          true,
+          2 * ROOF_SKIN
         );
       }
     }
@@ -11633,10 +12163,10 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
         const band = spireBand(f);
         quad(
           b,
-          at(-half, z - (band ? 2 : 1.4), half + 0.05),
-          at(half, z - (band ? 2 : 1.4), half + 0.05),
-          at(half, z + (band ? 0.6 : 0), half + 0.05),
-          at(-half, z + (band ? 0.6 : 0), half + 0.05),
+          at(-half, z - (band ? 2 : 1.4), half + ROOF_SKIN),
+          at(half, z - (band ? 2 : 1.4), half + ROOF_SKIN),
+          at(half, z + (band ? 0.6 : 0), half + ROOF_SKIN),
+          at(-half, z + (band ? 0.6 : 0), half + ROOF_SKIN),
           band ?? ROOF_SPANDREL,
           band !== undefined
         );
@@ -11655,10 +12185,10 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
           const pane = (color: string, bright: boolean) =>
             quad(
               b,
-              at(u, z - 6, half + 0.1),
-              at(u + w, z - 6, half + 0.1),
-              at(u + w, z - 3, half + 0.1),
-              at(u, z - 3, half + 0.1),
+              at(u, z - 6, half + ROOF_SKIN),
+              at(u + w, z - 6, half + ROOF_SKIN),
+              at(u + w, z - 3, half + ROOF_SKIN),
+              at(u, z - 3, half + ROOF_SKIN),
               color,
               bright
             );
@@ -11673,10 +12203,10 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
       for (const u of [half - 2.5, -half]) {
         quad(
           b,
-          at(u, ground - 2, half + 0.15),
-          at(u + 2.5, ground - 2, half + 0.15),
-          at(u + 2.5, top, half + 0.15),
-          at(u, top, half + 0.15),
+          at(u, ground - 2, half + 2 * ROOF_SKIN),
+          at(u + 2.5, ground - 2, half + 2 * ROOF_SKIN),
+          at(u + 2.5, top, half + 2 * ROOF_SKIN),
+          at(u, top, half + 2 * ROOF_SKIN),
           side % 2 ? NEON_CYAN : NEON_PINK,
           true
         );
@@ -11800,10 +12330,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
       const at = spireFace(side, half);
       quad(
         b,
-        at(-half, -3, half + 0.1),
-        at(half, -3, half + 0.1),
-        at(half, 0, half + 0.1),
-        at(-half, 0, half + 0.1),
+        at(-half, -3, half + ROOF_SKIN),
+        at(half, -3, half + ROOF_SKIN),
+        at(half, 0, half + ROOF_SKIN),
+        at(-half, 0, half + ROOF_SKIN),
         NEON_PINK,
         true
       );
@@ -11818,10 +12348,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
           lamp(b, row * 7 + k + side * 3, () =>
             quad(
               b,
-              at(u, z - 9, half + 0.1),
-              at(u + 34, z - 9, half + 0.1),
-              at(u + 34, z, half + 0.1),
-              at(u, z, half + 0.1),
+              at(u, z - 9, half + ROOF_SKIN),
+              at(u + 34, z - 9, half + ROOF_SKIN),
+              at(u + 34, z, half + ROOF_SKIN),
+              at(u, z, half + ROOF_SKIN),
               SPIRE_WINDOW
             )
           );
@@ -11834,10 +12364,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
           const z = top - 4 - f * floor;
           quad(
             b,
-            at(-half, z - 3.5, half + 0.15),
-            at(half, z - 3.5, half + 0.15),
-            at(half, z + 1, half + 0.15),
-            at(-half, z + 1, half + 0.15),
+            at(-half, z - 3.5, half + 2 * ROOF_SKIN),
+            at(half, z - 3.5, half + 2 * ROOF_SKIN),
+            at(half, z + 1, half + 2 * ROOF_SKIN),
+            at(-half, z + 1, half + 2 * ROOF_SKIN),
             band,
             true
           );
@@ -11846,10 +12376,10 @@ function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
       for (const u of [half - 5, -half]) {
         quad(
           b,
-          at(u, ground - 2, half + 0.2),
-          at(u + 5, ground - 2, half + 0.2),
-          at(u + 5, top, half + 0.2),
-          at(u, top, half + 0.2),
+          at(u, ground - 2, half + 3 * ROOF_SKIN),
+          at(u + 5, ground - 2, half + 3 * ROOF_SKIN),
+          at(u + 5, top, half + 3 * ROOF_SKIN),
+          at(u, top, half + 3 * ROOF_SKIN),
           side % 2 ? NEON_CYAN : NEON_PINK,
           true
         );
@@ -11881,7 +12411,8 @@ function roofShellParts(b: LowPolyBuilder, part: PropPart) {
         ROOF_HAZARD
       );
       roofFloors(
-        (rect, color, bright) => roofPlate(b, rect, d + 0.02, 1, color, bright),
+        (rect, color, bright, out) =>
+          roofPlate(b, rect, d + out, 1, color, bright),
         -hx,
         hx,
         (f, k) =>
@@ -11908,8 +12439,8 @@ function roofShellParts(b: LowPolyBuilder, part: PropPart) {
       ROOF_HAZARD
     );
     roofFloors(
-      (rect, color, bright) =>
-        roofSidePlate(b, rect, outer + 0.02, 1, color, bright),
+      (rect, color, bright, out) =>
+        roofSidePlate(b, rect, outer + out, 1, color, bright),
       -w,
       w,
       () => undefined
@@ -11933,14 +12464,15 @@ function roofShellParts(b: LowPolyBuilder, part: PropPart) {
     );
     const none = () => undefined;
     roofFloors(
-      (rect, color, bright) => roofPlate(b, rect, d + 0.02, 1, color, bright),
+      (rect, color, bright, out) =>
+        roofPlate(b, rect, d + out, 1, color, bright),
       0,
       d - 0.6,
       none
     );
     roofFloors(
-      (rect, color, bright) =>
-        roofSidePlate(b, rect, d + 0.02, 1, color, bright),
+      (rect, color, bright, out) =>
+        roofSidePlate(b, rect, d + out, 1, color, bright),
       0,
       d - 0.6,
       none
@@ -13214,6 +13746,9 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   castlewall: ninjaWallParts,
   castlekeep: ninjaKeepParts,
   roofspire: roofSpireParts,
+  harbourkit: harbourKitParts,
+  harbourtunnel: harbourTunnelParts,
+  harbourbox: harbourBoxParts,
 };
 
 /**
@@ -14565,9 +15100,9 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
       for (let side = 0; side < 4; side++) {
         const c = Math.cos((side * Math.PI) / 2);
         const s = Math.sin((side * Math.PI) / 2);
-        const at = (u: number, h: number, out = 20.02): Vec => [
-          c * out - s * u,
-          s * out + c * u,
+        const at = (u: number, h: number, out = ROOF_SKIN): Vec => [
+          c * (20 + out) - s * u,
+          s * (20 + out) + c * u,
           h,
         ];
         quad(
@@ -14582,10 +15117,10 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
         const h = z + ((f + side) % 2) * 8.2;
         quad(
           b,
-          at(u - 2.4, h + 0.3, 20.05),
-          at(u + 2.4, h + 0.3, 20.05),
-          at(u + 2.4, h + 3.3, 20.05),
-          at(u - 2.4, h + 3.3, 20.05),
+          at(u - 2.4, h + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, h + 0.3, 2 * ROOF_SKIN),
+          at(u + 2.4, h + 3.3, 2 * ROOF_SKIN),
+          at(u - 2.4, h + 3.3, 2 * ROOF_SKIN),
           lit[(f + side) % lit.length],
           true
         );
@@ -14603,9 +15138,9 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
         );
       }
     }
-    roofPlate(b, [-8, 8, 0, 7], 20.03, 1, LIT_WARM, true);
+    roofPlate(b, [-8, 8, 0, 7], 20 + ROOF_SKIN, 1, LIT_WARM, true);
     portBox(b, [-10, 10, 20, 22, 7.4, 8.6], ROOF_METAL_DARK);
-    roofPlate(b, [-10, 10, 7.4, 8.6], 22.02, 1, NEON_PINK, true);
+    roofPlate(b, [-10, 10, 7.4, 8.6], 22 + ROOF_SKIN, 1, NEON_PINK, true);
     portBox(b, [20, 24.5, -12, 12, 11.6, 86.6], ROOF_METAL_DARK);
     portBox(
       b,
@@ -14619,7 +15154,14 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
     drum(b, 12, -11, deck, deck + 7 + 6.4, 4, 4, 6, ROOF_METAL);
     drum(b, 12, -11, deck + 13.4, deck + 16.6, 4.3, 0.4, 6, ROOF_METAL_DARK);
     portBox(b, [8, 17, 3, 11, deck, deck + 7], ROOF_CONCRETE, false, ROOF_SLAB);
-    roofPlate(b, [9.5, 12.5, deck, deck + 6.5], 11.02, 1, NEON_GREEN, true);
+    roofPlate(
+      b,
+      [9.5, 12.5, deck, deck + 6.5],
+      11 + ROOF_SKIN,
+      1,
+      NEON_GREEN,
+      true
+    );
     b.prism([-16, -17, deck], [-16, -17, deck + 24], 0.8, 0.2, 3, ROOF_METAL);
     farGlow(b, [-16, -17, deck + 24.4], 0.8, LAMP_RED);
     const sz0 = deck + 5;
@@ -14627,14 +15169,14 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
     portBox(b, [-16.5, 16.5, 17, 18.2, deck, sz0], ROOF_METAL_DARK);
     portBox(b, [-16.5, 16.5, 17, 18.2, sz0, sz1], ROOF_HAZARD_DARK);
     for (const [y, face] of [
-      [18.22, 1],
-      [16.98, -1],
+      [18.2 + ROOF_SKIN, 1],
+      [17 - ROOF_SKIN, -1],
     ] as const) {
       roofPlate(b, [-16.5, 16.5, sz0, sz1], y, face, NEON_PINK, true);
       roofPlate(
         b,
         [-14.5, 14.5, sz0 + 1.6, sz1 - 1.6],
-        y + face * 0.02,
+        y + face * ROOF_SKIN,
         face,
         NEON_CYAN,
         true
@@ -14649,36 +15191,35 @@ function farRoofTowerParts(b: LowPolyBuilder, part: PropPart) {
       const z = 7 + f * 9;
       band(b, 20, 16, z + 6.2, z + 7, ROOF_BRICK_DARK, 0.1);
       for (const face of [1, -1]) {
-        roofPlate(b, [-18, 18, z, z + 4.6], face * 16.02, face, ROOF_GLASS);
+        roofPlate(
+          b,
+          [-18, 18, z, z + 4.6],
+          face * (16 + ROOF_SKIN),
+          face,
+          ROOF_GLASS
+        );
         const w = (f * 3 + (face > 0 ? 0 : 1)) % 5;
         const x = -16 + w * 8;
         roofPlate(
           b,
           [x - 2, x + 2, z, z + 4.6],
-          face * 16.05,
+          face * (16 + 2 * ROOF_SKIN),
           face,
           lit[(f + w) % lit.length],
           true
         );
       }
     }
-    roofPlate(b, [-14, 4, 0.5, 4.5], 16.03, 1, LIT_WARM, true);
-    roofPlate(b, [-15, 5, 4.8, 5.5], 16.04, 1, NEON_PINK, true);
+    roofPlate(b, [-14, 4, 0.5, 4.5], 16 + ROOF_SKIN, 1, LIT_WARM, true);
+    roofPlate(b, [-15, 5, 4.8, 5.5], 16 + ROOF_SKIN, 1, NEON_PINK, true);
     portBox(b, [20, 24.5, -12, 12, 8.6, 45], ROOF_METAL_DARK);
     portBox(b, [-23.6, -20, 9.4, 10.6, 16, 49], ROOF_HAZARD_DARK);
     for (const [y, face] of [
-      [10.62, 1],
-      [9.38, -1],
+      [10.6 + ROOF_SKIN, 1],
+      [9.4 - ROOF_SKIN, -1],
     ] as const) {
       roofPlate(b, [-23.6, -23.2, 16, 49], y, face, NEON_CYAN, true);
-      roofPlate(
-        b,
-        [-22.4, -20.8, 19, 47.5],
-        y + face * 0.02,
-        face,
-        NEON_PINK,
-        true
-      );
+      roofPlate(b, [-22.4, -20.8, 19, 47.5], y, face, NEON_PINK, true);
     }
     portBox(
       b,
@@ -15883,6 +16424,7 @@ export function propModel(type: string, far = false): BufferGeometry | null {
   builder.albedo = true;
   lampMarks = [];
   labelMarks = [];
+  uvMarks = [];
   build?.(builder, [0, 0, 0]);
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
@@ -15929,6 +16471,15 @@ export function propModel(type: string, far = false): BufferGeometry | null {
     mesh.geometry.setAttribute(
       "hubPart",
       new BufferAttribute(new Float32Array(marks), 3)
+    );
+  }
+  // (a textured model's faces, every vertex of it: their place in its atlas)
+  const uvs = uvMarks;
+  uvMarks = [];
+  if (uvs.length > 0) {
+    mesh.geometry.setAttribute(
+      "uv",
+      new BufferAttribute(new Float32Array(uvs), 2)
     );
   }
   // (the faces carrying a site's name: their place in the names' atlas' row, -1
@@ -16564,6 +17115,7 @@ export class PropMaterials {
   private mist: MeshBasicMaterial | null = null;
   private signal: MeshBasicMaterial | null = null;
   private signpost: MeshBasicMaterial | null = null;
+  private box: MeshBasicMaterial | null = null;
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
@@ -16597,6 +17149,9 @@ export class PropMaterials {
       if (type === "signpost") {
         this.signpost ??= signpostMaterial();
         material = this.signpost;
+      } else if (type === "harbourbox") {
+        this.box ??= harbourBoxMaterial();
+        material = this.box;
       } else if (sway) {
         geometry.computeBoundingBox();
         material = partSwayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
@@ -16717,6 +17272,7 @@ export class PropMaterials {
       this.mist,
       this.signal,
       this.signpost,
+      this.box,
       ...this.own,
     ]) {
       material?.dispose();

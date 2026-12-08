@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { Object3D, PerspectiveCamera, Vector3 } from "three";
+import { AntiGravityRig } from "../world/antigravity-rig";
 import {
   AntiGravity,
   AntiGravityFold,
   foldSection,
 } from "../world/antigravity";
-import { CLIMB_AXIS, CLIMB_ROOM, HubClimbs, isClimb } from "./hub-climb";
+import {
+  CLIMB_AXIS,
+  CLIMB_CAMERA_MARGIN,
+  CLIMB_ROOM,
+  HubClimbs,
+  isClimb,
+} from "./hub-climb";
 
 /**
  * A lane as Toit Néon's (facade_climb.py): its corridor along +x from x 1000 (its
@@ -133,5 +141,103 @@ describe("HubClimbs", () => {
       dx: 728,
       dy: -400,
     });
+  });
+
+  it("keeps the camera out of the tower: outside its wall or over its deck", () => {
+    // (the lane drawn from x 312, its wall at 328, its deck at 37 + 538 px)
+    const wall = 312 + 16 - CLIMB_CAMERA_MARGIN;
+    const deck = 37 + 538 + CLIMB_CAMERA_MARGIN;
+    const out = { x: wall - 4, y: -900, z: 300 };
+    expect(climbs.keepOut(1300, 500, out)).toBe(false);
+    expect(out.x).toBe(wall - 4);
+    const inside = { x: wall + 7, y: -900, z: 300 };
+    expect(climbs.keepOut(1300, 500, inside)).toBe(true);
+    expect(inside.x).toBeCloseTo(wall, 6);
+    expect(inside.y).toBe(-900);
+    expect(inside.z).toBe(300);
+    // (over the deck past the parapet: up)
+    const edge = { x: wall + 26, y: -900, z: deck - 3 };
+    expect(climbs.keepOut(1300, 500, edge)).toBe(true);
+    expect(edge.x).toBe(wall + 26);
+    expect(edge.z).toBeCloseTo(deck, 6);
+    const over = { x: wall + 20, y: -900, z: deck + 1 };
+    expect(climbs.keepOut(1300, 500, over)).toBe(false);
+    // (the kart off the lanes: the camera left alone)
+    expect(climbs.keepOut(500, 500, inside)).toBe(false);
+  });
+});
+
+describe("AntiGravityRig: the camera on a climbing lane", () => {
+  /** The camera's distance out from the lane's wall (world x 328), `d` px up it */
+  function cameraOn(follow: boolean, d: number): number {
+    const track = new AntiGravity([lane()]);
+    const rig = new AntiGravityRig(track);
+    const camera = new PerspectiveCamera();
+    const target = new Vector3();
+    const pose = AntiGravity.blank();
+    // (driving up the wall at 4 px a tick, 16 ms each, the camera 8 px behind)
+    for (let x = 1100; x <= 1100 + d; x += 4) {
+      track.pose(x, 500, pose);
+      camera.position.set(x - 8, -500, 37 + 8);
+      target.set(x + 80, -500, 37);
+      rig.placeCamera(camera, target, x, 500, 37, pose, 16, follow);
+    }
+    return 328 - camera.position.x;
+  }
+
+  it("follows the kart up the wall at once: out from it, never into the tower", () => {
+    // (smoothed, its shift lags behind: into the wall)
+    expect(cameraOn(false, 200)).toBeLessThan(0);
+    expect(cameraOn(true, 200)).toBeCloseTo(8, 0);
+  });
+
+  /**
+   * Driving from its deck over the parapet, down the wall and through its foot's
+   * quarter pipe onto the flat (2 px a
+   * tick): the camera's place from the kart, in the kart's frame, at each tick
+   */
+  function descent(follow: boolean): Vector3[] {
+    const track = new AntiGravity([lane()]);
+    const rig = new AntiGravityRig(track);
+    const camera = new PerspectiveCamera();
+    const target = new Vector3();
+    const kart = new Object3D();
+    const pose = AntiGravity.blank();
+    const climbs = new HubClimbs([lane()]);
+    const seen: Vector3[] = [];
+    for (let x = 1040 + Math.floor(lane().depth) - 4; x >= 1010; x -= 2) {
+      kart.position.set(x, -500, 37);
+      kart.quaternion.identity();
+      rig.placeKart(kart, x, 500, 37);
+      // (going -x: the camera 8 px behind, 8 up)
+      camera.position.set(x + 8, -500, 37 + 8);
+      target.set(x - 80, -500, 37);
+      track.pose(x, 500, pose);
+      rig.placeCamera(camera, target, x, 500, 37, pose, 16, follow);
+      if (follow) {
+        // (kept out of the tower as in the hub: never pushed nearer the kart)
+        climbs.keepOut(x, 500, camera.position);
+      }
+      seen.push(
+        camera.position
+          .clone()
+          .sub(kart.position)
+          .applyQuaternion(kart.quaternion.clone().invert())
+      );
+    }
+    return seen;
+  }
+
+  it("turns with the kart through the quarter pipe: its sprite seen the same", () => {
+    // (smoothed, its roll lags behind the kart's: seen from another angle, nearer)
+    const lagging = descent(false).slice(-40);
+    expect(
+      Math.max(...lagging.map((v) => Math.abs(v.x - 8) + Math.abs(v.z - 8)))
+    ).toBeGreaterThan(2);
+    for (const v of descent(true)) {
+      expect(v.x).toBeCloseTo(8, 3);
+      expect(v.y).toBeCloseTo(0, 3);
+      expect(v.z).toBeCloseTo(8, 3);
+    }
   });
 });

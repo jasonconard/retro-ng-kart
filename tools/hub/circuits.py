@@ -33,7 +33,11 @@ rolls on the deck, the engine draws the water under it), its spans as the island
 `bridgedeck`, level, its ramps up to it on its relief's band; `headings`: its models
 turned the way their `rotation` says (map degrees: 0 east, 90 north) as hub types and
 variants; `boxes`: its buildings (boxes, by their facade's name) as hub types at their
-size, cut into pieces along their long side.
+size, cut into pieces along their long side; `kit`: its race's own pieces
+(HARBOUR_KIT: Neon Harbour's containers the road goes through, its bridge over its
+deck in place of the island's spans, its exit gantry, its booths and its roundabout's
+anchor, its race's models at the map's size), its parked cars Toit Néon's
+(VARIANT_TYPES).
 
 An arena (`arena`: no track, its floor all drivable) keeps the island's roads through
 its square: its own relief cut down along them (a gate through its rim), their ribbons
@@ -67,6 +71,10 @@ ASSETS = os.path.join(ROOT, "src", "assets")
 ZERO_LEVEL = 128
 #: The island's ground blends into the circuit over this many cells around its square
 BLEND = 20
+#: A circuit's bridge (`deck`): its deck level this far beyond its spans' ends (px: a
+#: cell, the grid's interpolation never tilting the ground under a span's end), its
+#: ramps beyond (no step onto it, check_island.py DECK_STEP)
+DECK_LEVEL_PAD = 16
 #: A circuit's biome spilt round its square (`spill`): its noisy edge's features (cells)
 SPILL_FEATURE = 6
 #: Water and lava this close to the square's sides (cells) are filled in (they would
@@ -128,6 +136,9 @@ VARIANT_TYPES = {
     "rooftop-stairwell": ("roofgear", 1),
     "rooftop-water-tower": ("roofgear", 2),
     "rooftop-antenna": ("roofgear", 4),
+    # (Neon Harbour's parked cars: Toit Néon's, pink for the warm paints, teal for the
+    # others; on its parking's asphalt, check_island.py ON_ROAD_VARIANTS)
+    "parked-car": ("roofprop", lambda m: 2 if _warm(m.get("color", "#7a1f3a")) else 4),
 }
 #: The hub's scale (%) of a VARIANT_TYPES model at the map's size (the hub's model
 #: smaller than the circuit's), else 100 / HUB_PROP_SCALE: the car 22 px long, the
@@ -135,7 +146,37 @@ VARIANT_TYPES = {
 #: water tower 35 px high, the radio mast 55 px
 VARIANT_SCALES = {"rooftop-car": 131, "rooftop-barrier": 111, "rooftop-ac": 110,
                   "rooftop-lamp": 95, "rooftop-stairwell": 110,
-                  "rooftop-water-tower": 115, "rooftop-antenna": 110}
+                  "rooftop-water-tower": 115, "rooftop-antenna": 110,
+                  "parked-car": 131}
+#: Neon Harbour's circuit pieces (`kit`): its race's own models (world/props/harbour.ts)
+#: as `harbourkit`'s variants, at the map's size (100 / HUB_PROP_SCALE %), along their
+#: model's x: its containers the road goes through by their paint (`harbourtunnel`'s
+#: variants, their length the model's, hub-props.ts HARBOUR_TUNNELS: a type of their
+#: own, the heaviest pieces), its bridge over the level of its deck (in
+#: place of the island's `bridgedeck` spans: its length hub-props.ts HARBOUR_BRIDGE),
+#: its exit gantry (its span HARBOUR_GATE_SPAN), its gate booths, its roundabout's
+#: anchor (island.ts SOLID_VARIANTS: their walls, railings, feet)
+HARBOUR_KIT = {"container-tunnel": {"#c0392b": (1, 180), "#2471a3": (2, 160),
+                                    "#d35400": (4, 170), "#1e8449": (8, 160)},
+               "harbour-bridge": (16, 226), "exit-gate": (32, 220), "gate-booth": 64,
+               "roundabout-monument": 128}
+#: Neon Harbour's stacks of containers (its boxes of a `container-<paint>` facade, all
+#: 128 x 52 px, 32 high as its race draws them): `harbourbox`, in its race's own
+#: facade textures (hub-props.ts HARBOUR_BOX), the variant by its paint, along the
+#: box's long side
+HARBOUR_BOXES = {"red": 1, "blue": 2, "green": 4, "orange": 8}
+#: Its container ship (`harbourship`, hub-props.ts HARBOUR_SHIP): its race's model at
+#: `scale` times its size (a hull 1 560 x 270 px, its deck 72 px over the sea, its
+#: containers 120 x 30 x 30 px, about the race's stacks), moored along its west quay:
+#: its middle at race x `x`, its hull's quay side `gap` px off the quay's edge (race
+#: y `quay`; its bridge's wings, 9 px wider, clear of it too), its hull `beam` model
+#: units either side of its axis; in the island's sea west of the square, its bow
+#: south (check_island.py SHIPS: all of it on the water). Its gantry cranes (`harbourcrane`, hub-props.ts HARBOUR_CRANE):
+#: its race's model at its place and rotation (the boom's way), its legs on the rails
+#: painted 60 px apart on its quays, stretched up and out over the ship (its trolley and
+#: container not: hub-props.ts HARBOUR_CRANE load, over the quay); its stern raised
+#: over its highest containers (HARBOUR_SHIP raise)
+HARBOUR_SHIP = {"scale": 3.0, "beam": 45, "x": 720, "quay": 1424, "gap": 22}
 #: A raised arena's building (`roof`): its façades, `roofshell`'s variants
 #: (hub-props.ts roofShellParts, front +y outward, its top at the deck's edge, its face
 #: carried down under the ground): its sections (two patterns of lit windows, drawn
@@ -529,7 +570,8 @@ CIRCUITS = [
         # race's anti-gravity road down the tower's south face) is on the island as two
         # climbing lanes up the door's face (`climb`, facade_climb.py: the island's
         # west face; `lanes`: their middles px along the face from the tower's middle,
-        # either side of the door, through gaps in the façades; `corridors`: where each
+        # either side of the door (halfway between them, its spur road straight in
+        # there), through gaps in the façades; `corridors`: where each
         # lane's unfolded road lies on the map, its start's middle px off the tower's
         # middle, in the meadow north of the tower)
         "roof": {"height": 520, "edge": 328, "fall": 8, "door": True,
@@ -572,18 +614,20 @@ CIRCUITS = [
         # deck (px along the road) on the band of its relief (px either side of the axis)
         "deck": {"water": (1042, 1190, 1200, 1312), "axis": 1250,
                  "spans": (1016, 1226, 2), "ramp": 70, "band": 70},
+        # (its race's own pieces, `harbourkit`: its containers the road goes through,
+        # its bridge (over its deck, in place of the island's spans), its exit gantry
+        # and booths, its roundabout's anchor; its parked cars Toit Néon's, VARIANT_TYPES)
+        "kit": True,
         # (its cranes, its ship, its bollards: Neon Harbour's own in the port, scale %,
         # variant; their front, the hub model's +y, the way their rotation says)
-        "headings": {"gantry-crane": ("portcrane", 125, 1),
-                     "cargo-ship": ("portcrane", 115, 2),
-                     "bollard": ("portprop", 115, 8)},
+        "headings": {"bollard": ("portprop", 115, 8)},
         # Its boxes by their facade: hub type, its variants (drawn in turn by their own
         # random numbers), the model's extents (model units: x along the box's long
         # side), the way it faces (`track`: its front toward the track; `along`: along
         # the box; `away`: its back to the track), cut into pieces along the box's long
         # side about as long as the model's ratio; a fixed scale % instead of extents
         # (the lighthouse: the coast's own)
-        "boxes": {"container": ("portprop", (1, 4), (12.4, 10.4), "along"),
+        "boxes": {"container": ("harbourbox", HARBOUR_BOXES, None, "race"),
                   "warehouse": ("portcrane", (4,), (42, 28), "track"),
                   "office": ("portcrane", (4,), (42, 28), "track"),
                   "lighthouse": ("lighthouse", None, 115, "away")},
@@ -1352,8 +1396,8 @@ def _deck(spec, cx, cy, water, rel, h_rel):
     """A circuit's bridge over its own water (`deck`; cx, cy: the map's px under the
     square's points): the water going on under it (its painted deck), its points there
     the deck's (both bits: the island's bridges'), the deck level at its relief's
-    highest there from its spans' one end to the other, its ramps down to the circuit's 0
-    over `ramp` px beyond them, across its relief's band. Returns the water, the deck's
+    highest there from its spans' one end to the other (and DECK_LEVEL_PAD px beyond),
+    its ramps down to the circuit's 0 over `ramp` px beyond, across its relief's band. Returns the water, the deck's
     points and the relative heights"""
     d = spec["deck"]
     x0, y0, x1, y1 = d["water"]
@@ -1365,7 +1409,8 @@ def _deck(spec, cx, cy, water, rel, h_rel):
     # (the spans' half width, their rails, and a cell: bridges.py's DECK_WIDEN)
     deck = under & (across <= length / 2 + 16)
     water = (water | under) & ~deck
-    up = _smoothstep(s0 - d["ramp"], s0, cx) * (1 - _smoothstep(s1, s1 + d["ramp"], cx))
+    a, b = s0 - DECK_LEVEL_PAD, s1 + DECK_LEVEL_PAD
+    up = _smoothstep(a - d["ramp"], a, cx) * (1 - _smoothstep(b, b + d["ramp"], cx))
     h_rel = np.where(across <= d["band"], rise * up, h_rel)
     return water, deck, h_rel
 
@@ -1628,6 +1673,12 @@ def _door(spec, fin, cell, size, prop_types, meta, road, mask):
                      "E": ((1, 0), 270)}[side]
     fx = cxp + nx * face if nx else p[0]
     fy = cyp + ny * face if ny else p[1]
+    climb = spec["roof"].get("climb")
+    if climb and climb["face"] == side:
+        # (halfway between its climbing lanes on that face: its spur road straight in
+        # there, island1_map.py ROOFTOP_DOOR_RUN)
+        mid = sum(climb["lanes"]) / len(climb["lanes"])
+        fx, fy = (fx, cyp + mid) if nx else (cxp + mid, fy)
     props.append([kind, int(round(fx)), int(round(fy)), 100, rot, ROOF_SPIRE["door"]])
 
     def heading(ax, ay):
@@ -1825,6 +1876,11 @@ def _port_props(spec, meta, put, unit, props):
                 continue
             hub, variants, extent, face = spec["boxes"][kind]
             along_x = b["sizeX"] >= b["sizeY"]
+            if face == "race":
+                # (its race's box itself, at the map's size, its paint a variant)
+                put(hub, b["x"], b["y"], unit, 0 if along_x else 90)
+                props[-1].append(variants[b["facade"].split("-")[-1]])
+                continue
             long_side, short = max(b["sizeX"], b["sizeY"]), min(b["sizeX"], b["sizeY"])
             if isinstance(extent, tuple):
                 ex, ey = (v * HUB_PROP_SCALE for v in extent)
@@ -1849,11 +1905,63 @@ def _port_props(spec, meta, put, unit, props):
                 put(hub, x, y, pct, rot)
                 if variants:
                     props[-1].append(int(variants[pieces.integers(len(variants))]))
-    if "deck" in spec:
+    if spec.get("kit"):
+        _kit_props(spec, meta, put, unit, props)
+    elif "deck" in spec:
         # (its spans along the road: the model's y, bridges.py's way; 60 px at 100 %)
         spans, length = deck_spans(spec)
         for x, y in spans:
             put("bridgedeck", x, y, 100 * length / 60, _heading(0))
+
+
+def _kit_props(spec, meta, put, unit, props):
+    """A port's own pieces (`kit`: HARBOUR_KIT), its race's models at the map's size:
+    its containers the road goes through, its exit gantry (along their two points),
+    its gate booths and its roundabout's anchor (turned as in its race), its bridge
+    over the level of its deck (`deck`: its spans and the pads either side)"""
+
+    def along(m):
+        (ax, ay), (bx, by) = m["points"][:2]
+        return (ax + bx) / 2, (ay + by) / 2, math.hypot(bx - ax, by - ay), \
+            math.degrees(math.atan2(-(by - ay), bx - ax))
+
+    for m in meta.get("models", []):
+        kind = m["type"]
+        if kind == "container-tunnel":
+            variant, length = HARBOUR_KIT[kind][m["color"].lower()]
+            x, y, span, rot = along(m)
+            assert abs(span - length) < 1, (kind, span, length)
+        elif kind == "exit-gate":
+            variant, length = HARBOUR_KIT[kind]
+            x, y, span, rot = along(m)
+            assert abs(span - length) < 1, (kind, span, length)
+        elif kind in ("gate-booth", "roundabout-monument"):
+            variant = HARBOUR_KIT[kind]
+            x, y, rot = m["x"], m["y"], m.get("rotation", 0)
+        elif kind == "gantry-crane":
+            put("harbourcrane", m["x"], m["y"], unit, m.get("rotation", 0))
+            continue
+        elif kind == "cargo-ship":
+            # (its bow the race's way, moored along the quay at its scale)
+            ship = HARBOUR_SHIP
+            put("harbourship", ship["x"],
+                ship["quay"] + ship["gap"] + ship["beam"] * ship["scale"], unit,
+                m.get("rotation", 0))
+            continue
+        else:
+            continue
+        put("harbourtunnel" if kind == "container-tunnel" else "harbourkit", x, y, unit,
+            rot)
+        props[-1].append(variant)
+    if "deck" in spec:
+        variant, length = HARBOUR_KIT["harbour-bridge"]
+        s0, s1, _ = spec["deck"]["spans"]
+        # (over its spans and half the level deck's pad beyond each end: its railings'
+        # ends on the level, not on the ramps, check_island.py DECK_STEP)
+        a, b = s0 - DECK_LEVEL_PAD / 2, s1 + DECK_LEVEL_PAD / 2
+        assert abs(b - a - length) < 1, ("harbour-bridge", b - a, length)
+        put("harbourkit", (a + b) / 2, spec["deck"]["axis"], unit, 0)
+        props[-1].append(variant)
 
 
 def _props(spec, meta, size, prop_types):

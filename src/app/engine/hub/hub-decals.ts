@@ -27,6 +27,9 @@ import { IslandDecal, IslandDecalPage } from "./island";
  * so the facets' checkerboard does not drown the crops' rows; the circuits' grounds
  * and the rest of the island keep their facets. A `swept` decal (a circuit in the snow)
  * keeps the weather's cover off it (hubSwept, hub-light.ts: its track seen under snow).
+ * A `smooth` decal (the city's streets: their edges along the island's slanting roads)
+ * is read between its texels, its 4 texels mixed by their alpha (decalRead): smooth
+ * lines, not the texels' stairs; the others stay pixel art (the nearest texel).
  *
  * The decals' images are packed into a few atlas pages (tools/hub/decal_atlas.py:
  * 4096 texels a side at most, each image at a multiple of 64 texels, padded up to one
@@ -79,6 +82,8 @@ let pages: number[] = [];
 let soft: boolean[] = [];
 /** The `swept` decals (by index: compiled in) */
 let swept: boolean[] = [];
+/** The `smooth` decals (by index: compiled in) */
+let smooth: boolean[] = [];
 
 /**
  * A bare decal's alpha on the CPU: a texel every MASK_PX map px (the paths are ~13 px
@@ -177,6 +182,7 @@ export function setHubDecals(
   pages = kept.map((decal) => decal.page);
   soft = kept.map((decal) => !!decal.soft);
   swept = kept.map((decal) => !!decal.swept);
+  smooth = kept.map((decal) => !!decal.smooth);
   kept.forEach((decal, k) => {
     HUB_DECALS.uDecalRects.value[k].set(
       decal.x,
@@ -222,15 +228,46 @@ export function disposeHubDecals() {
   pages = [];
   soft = [];
   swept = [];
+  smooth = [];
   masks.length = 0;
   masksVersion++;
 }
 
-/** The decals' cache key part (their count, pages, softness and sweeping are compiled in) */
+/**
+ * The decals' cache key part (their count, pages, softness, sweeping and smoothness are
+ * compiled in)
+ */
 export function hubDecalsKey(): string {
+  const bits = (flags: boolean[]) => flags.map((s) => (s ? 1 : 0)).join("");
   return count
-    ? `-decals${count}-${pageCount}-${pages.join(".")}-${soft.map((s) => (s ? 1 : 0)).join("")}-${swept.map((s) => (s ? 1 : 0)).join("")}`
+    ? `-decals${count}-${pageCount}-${pages.join(".")}-${bits(soft)}-${bits(swept)}-${bits(smooth)}`
     : "";
+}
+
+/**
+ * A decal's colour at its texel point `dPx` (texels of its image): its page's nearest
+ * texel (pixel art), or, `smooth`, its 4 texels around mixed by their alpha (the
+ * edges across the texels smooth lines, not the texels' stairs)
+ */
+function decalRead(k: number): string {
+  const p = pages[k];
+  if (!smooth[k]) {
+    return `vec4 dC = textureGrad(uDecalPages[${p}], (dCell.xy + dPx) / dPage, dGx, dGy);`;
+  }
+  return `vec2 dQ = dPx - 0.5;
+      vec2 dF = fract(dQ);
+      vec2 dB = floor(dQ) + 0.5;
+      vec4 dC = vec4(0.0);
+      for (int dJ = 0; dJ < 2; dJ++) {
+        for (int dI = 0; dI < 2; dI++) {
+          vec2 dO = vec2(float(dI), float(dJ));
+          vec2 dAt = clamp(dB + dO, dIn, dCell.zw - dIn);
+          vec4 dS = textureGrad(uDecalPages[${p}], (dCell.xy + dAt) / dPage, dGx, dGy);
+          vec2 dW2 = mix(1.0 - dF, dF, dO);
+          dC += vec4(dS.rgb * dS.a, dS.a) * dW2.x * dW2.y;
+        }
+      }
+      dC.rgb /= max(dC.a, 1e-4);`;
 }
 
 /**
@@ -253,7 +290,7 @@ function decalBlock(k: number): string {
       float dTex = max(length(dGx * dPage), length(dGy * dPage));
       vec2 dIn = vec2(min(max(dTex, 0.5), 0.5 * min(dCell.z, dCell.w)));
       vec2 dPx = clamp(dUv * dCell.zw, dIn, dCell.zw - dIn);
-      vec4 dC = textureGrad(uDecalPages[${p}], (dCell.xy + dPx) / dPage, dGx, dGy);
+      ${decalRead(k)}
       vec2 dEdge = min(dUv, 1.0 - dUv) * dR.z;
       // (not on the glowing lava: the island draws it)
       float dK2 = smoothstep(0.0, dR.w, min(dEdge.x, dEdge.y)) * dC.a * (1.0 - hubGlow);

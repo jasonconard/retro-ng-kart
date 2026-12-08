@@ -6,22 +6,29 @@ dark hills under a red sky, smoking foundries on both sides, a lava river windin
 the middle; its dark brick walls, its lamps):
 
 - the relief: a valley sunk at the end of its road, along it (SW, its mouth, where the
-  road comes in, to NE, its head, past the site): its floor lowered a little, its
-  flanks raised round it (a cirque at its head), eased into the island beyond; the
-  roads cross only its floor (the walls opened round them: the road's profile follows
-  the floor's smooth drop, never a fill), a notch for the trail climbing out of it;
+  road comes in, to NE, its head, past the site): its floor lowered a little and
+  levelled across (the volcano's slope taken out of it, LEVEL), descending gently
+  toward the head, its flanks raised round it (a cirque at its head), eased into the
+  island beyond; the roads cross only its floor (the walls opened round them: the
+  road's profile follows the floor's smooth drop, never a fill), a notch for the trail
+  climbing out of it;
 - its ground: `forgevalley` (« Vallée des forges »), black cinders and slag, embers in
   the air (hub-weather.ts BIOME_EMBERS: the weather's own particles, nothing more);
-- the lava: a pool at its head (springing from the volcano's flank), two canals down
-  its floor on either side of the road (never crossing it nor the trail), into a
-  cooling basin and a small pool; their surface never rising downstream, a little under
-  their banks (the lava bit, as the crater's);
+- the lava, one network flowing downhill: a spring on the volcano's flank (NW of the
+  road's end), a canal down onto the floor and along its NW side into the cooling
+  basin; a second canal branching off it past the road's end, across the floor and
+  along its SE side into a small pool; both ending either side of the foundry, the
+  floor's low end. Their surface never rising downstream, a little under their banks,
+  the banks eased down to it (BANK_BAND: a gentle cut, no trench); never within
+  LAVA_CLEAR px of a road, a trail or the site (the lava bit, as the crater's);
 - the forges (`forge`: dark brick halls, tall smoking chimneys, a glowing furnace mouth,
-  a landmark) along the flanks facing the road, a great foundry at the head; crucibles
-  of molten metal by them (`crucible`); rails from the forges toward the road, a wagon
-  of glowing ore on some (`minecart`, its 6th number 1: the rails alone), crossing the
-  canals on their iron girders (the footbridges); slag heaps (rocks and boulders, dark:
-  hub-props.ts PROP_TINTS index 4); lampposts along the road (the map's lamps).
+  a landmark) on the floor beyond the canals, facing the axis, a great foundry at the
+  head between the canals' ends; crucibles of molten metal by them (`crucible`); rails:
+  a main line down the axis from the road's end to the foundry, a spur from each forge
+  to it crossing its canal on iron girders (`minecart`, a wagon of glowing ore on some,
+  never by the lava; its 6th number 1: the rails alone); slag heaps (rocks and
+  boulders, dark: hub-props.ts PROP_TINTS index 4); lampposts along the road (the map's
+  lamps); whatever stood where the lava runs removed (LAVA_NEAR).
 
 island1_map.py's export calls dress_forge_valley last, after the trails: every other
 site, road, trail and prop is laid before and stays where it was (the plants of the
@@ -43,6 +50,12 @@ AXIS_LOOK = 900
 #: The floor lowered (px) inside this share of the ellipse, eased out to its edge
 FLOOR_DROP = 16
 FLOOR = (0.6, 1.0)
+#: The floor levelled across (the volcano's slope taken out of it: its forges on the
+#: floor, not perched on the flank) inside this share of the ellipse, eased out to the
+#: second; its height along the axis the floor's median there (in steps of this share
+#: of the half length), never rising toward the head (the lava flows down to it)
+LEVEL = (0.62, 0.86)
+LEVEL_STEP = 0.05
 #: The flanks: raised (px, by a noise between the two shares) from the floor's edge to
 #: their crest, eased out beyond (shares of the ellipse)
 WALL_RISE = 130
@@ -59,27 +72,41 @@ CIRCUIT_FADE = (4, 14)
 #: The ground: inside this share of the ellipse (its edge noisy by this share)
 GROUND = 1.0
 GROUND_NOISE = 0.12
-#: The lava: canals and pools in the valley's frame (along, across: shares of the half
-#: length and width); the canals' half width (px), how far under their banks (px), the
-#: banks at least this far above (px); px kept from the roads, trails and the site
-HEAD_POOL = ((0.86, 0.0), 80)
+#: The lava (in the valley's frame: along, across, shares of the half length and width;
+#: across < 0 the volcano's side, the high one; along > 0 down the floor toward the
+#: head, its low end): a spring on the volcano's flank (radius px) feeding a canal down
+#: onto the floor and along its NW side into the cooling basin; the second canal
+#: branching off it past the road's end (its first point taken on the first canal),
+#: across the floor and along its SE side into a small pool; both ending either side
+#: of the foundry, the floor's lowest ground
+SOURCE = ((-0.42, -0.64), 64)
 CANALS = [
-    [(0.84, 0.06), (0.62, 0.30), (0.30, 0.37), (-0.05, 0.40), (-0.40, 0.38),
-     (-0.62, 0.42)],
-    [(0.84, -0.06), (0.60, -0.32), (0.30, -0.38), (0.02, -0.40), (-0.18, -0.42)],
+    [(-0.42, -0.66), (-0.28, -0.48), (-0.02, -0.44), (0.24, -0.42), (0.44, -0.32)],
+    [(0.0, -0.44), (0.06, -0.14), (0.14, 0.22), (0.28, 0.42), (0.44, 0.32)],
 ]
 #: The canals' ends: (canal, radius px): the cooling basin, the small pool
-END_POOLS = [(0, 72), (1, 48)]
+END_POOLS = [(0, 70), (1, 52)]
 CANAL_HALF = 26
 #: Their winding: across (px), its wavelength along (px)
-MEANDER = (30, 300)
+MEANDER = (24, 300)
+#: px: the surface under the ground along the canal (never rising downstream), the
+#: banks at least this far above it
 LAVA_DROP = 5
 LAVA_BANK = 3
+#: The banks eased down to the lava within this many px of it, rising this much (px
+#: per px) away from it: a canal running below the ground around it sits in a gentle
+#: cut, not a trench whose walls the lava's facets climbed (in teeth)
+BANK_BAND = 112
+BANK_SLOPE = 0.55
+#: px kept from the roads, trails and the site
 LAVA_CLEAR = 80
+#: px: no prop kept nor wagon laid this close to the lava (the rails alone cross it)
+LAVA_NEAR = 32
 SITE_KEEP = 170
-#: The forges: (along, across, scale %); the foundry at the head facing down the valley
-FORGES = [(0.62, 0.0, 150), (-0.45, 0.66, 125), (0.02, 0.68, 135), (0.42, 0.64, 120),
-          (-0.12, -0.67, 130), (0.32, -0.66, 120)]
+#: The forges: (along, across, scale %), along the canals beyond them; the foundry at
+#: the head between the two canals' ends, facing down the valley
+FORGES = [(0.60, 0.0, 150), (-0.02, -0.66, 130), (0.21, -0.64, 125), (0.42, -0.60, 120),
+          (0.12, 0.66, 135), (0.36, 0.64, 120)]
 #: The forge's half extents (model units: its stone slab; island.ts SOLID_PROPS stops
 #: the kart at its walls and furnace, 32 x 22), px kept free round
 #: it (water, roads, lava), the tries round its place (px)
@@ -89,14 +116,15 @@ JITTER = [(0, 0), (40, 0), (-40, 0), (0, 40), (0, -40), (60, 60), (-60, 60), (60
           (-60, -60), (90, 0), (-90, 0)]
 #: The crucibles: by each forge's front corners (radius 10 model units), scale range
 CRUCIBLE = (10, (95, 130))
-#: The rails: from these forges (indices) toward the road, a segment every (model units
-#: 24 long), at most this many, stopping this far from the road (px); a wagon's share
-RAIL_FORGES = (1, 2, 4)
+#: The rails (model units 24 long, at RAIL_SCALE %): a main line down the valley's
+#: axis from the road's end (this share along) to the foundry's front, and a spur from
+#: each forge's front to it (at most RAIL_MAX segments), crossing the canals on their
+#: girders; a wagon's share (never over the lava)
+RAIL_FROM = -0.06
 RAIL_LENGTH = 24
 RAIL_SCALE = 100
-RAIL_MAX = 7
-RAIL_STOP = 70
-WAGON = 0.45
+RAIL_MAX = 12
+WAGON = 0.35
 #: The slag heaps: (along, across) shares, rocks per heap, their spread (px)
 SLAG = [(-0.70, 0.30), (-0.30, 0.62), (0.18, -0.55), (0.75, 0.40), (-0.55, -0.50),
         (0.75, -0.42)]
@@ -213,23 +241,45 @@ def dress_forge_valley(fin, names, props, prop_types, cell, site, roads, trails,
         fin["circuit"][win]
     delta *= smoothstep(*CIRCUIT_FADE, circuit_d)
     h[win] = np.where(keep_out, h[win], h[win] + delta)
+    # (the floor levelled across, descending toward the head)
+    inner = (r < LEVEL[0]) & ~keep_out
+    steps = np.arange(-1.0, 1.0 + LEVEL_STEP, LEVEL_STEP)
+    prof = []
+    for k, a0 in enumerate(steps):
+        m = inner & (np.abs(a - a0) < LEVEL_STEP)
+        prof.append(float(np.median(h[win][m])) if m.sum() > 4 else np.nan)
+    prof = np.array(prof)
+    ok = ~np.isnan(prof)
+    prof = np.interp(steps, steps[ok], prof[ok])
+    prof = np.minimum.accumulate(prof)
+    floor_h = np.interp(a, steps, prof)
+    w = 1 - smoothstep(*LEVEL, r)
+    h[win] = np.where(keep_out, h[win], h[win] * (1 - w) + floor_h * w)
 
     # --- The ground
     ground = (r * (1 + GROUND_NOISE * _noise(rng, r.shape, 6)) < GROUND) & ~keep_out
     fin["biome"][win] = np.where(ground, names.index("forgevalley"), fin["biome"][win])
 
-    # --- The lava: the pools and canals (never near a road, a trail, the site)
+    # --- The lava: the spring and the canals (never near a road, a trail, the site)
     near_site = np.hypot(X - site[0], Y - site[1]) < SITE_KEEP
     blocked = (road_px < LAVA_CLEAR) | (trail_px < LAVA_CLEAR) | near_site | keep_out
     lava = np.zeros(r.shape, bool)
     level = np.full(r.shape, np.inf)
-    hp, hr = HEAD_POOL
-    head = frame_to_px(*hp)
-    head_m = (np.hypot(X - head[0], Y - head[1]) < hr) & ~blocked
-    head_level = float(np.percentile(h[win][head_m], 30)) - LAVA_DROP if head_m.any() \
-        else None
+    sp, sr = SOURCE
+    spring = frame_to_px(*sp)
+    spring_m = (np.hypot(X - spring[0], Y - spring[1]) < sr) & ~blocked
+    spring_level = float(np.percentile(h[win][spring_m], 30)) - LAVA_DROP \
+        if spring_m.any() else None
+    paths = []
     for k, canal in enumerate(CANALS):
         pts = np.array([frame_to_px(p, q) for p, q in canal])
+        branch = None
+        if k > 0:
+            # (a branch: its first point on the first canal as wound, its surface there)
+            path0, surf0 = paths[0]
+            n0 = int(np.argmin(np.hypot(*(path0 - pts[0]).T)))
+            pts[0] = path0[n0]
+            branch = surf0[n0]
         # (densified every 8 px, winding: the surface along, never rising downstream)
         seg = np.hypot(*np.diff(pts, axis=0).T)
         s = np.concatenate([[0], np.cumsum(seg)])
@@ -243,28 +293,39 @@ def dress_forge_valley(fin, names, props, prop_types, cell, site, roads, trails,
         path = path + np.stack([-tangent[:, 1], tangent[:, 0]], 1) * wind[:, None]
         ground_h = ndimage.map_coordinates(h, [path[:, 1] / cell, path[:, 0] / cell],
                                            order=1, mode="nearest")
-        surf = ground_h - LAVA_DROP
-        if head_level is not None:
-            surf[0] = min(surf[0], head_level)
+        surf = ndimage.uniform_filter1d(ground_h, 5, mode="nearest") - LAVA_DROP
+        if k == 0 and spring_level is not None:
+            surf[0] = min(surf[0], spring_level)
+        if branch is not None:
+            surf[0] = min(surf[0], branch)
         surf = np.minimum.accumulate(surf)
+        paths.append((path, surf))
         dist, along = _polyline_dist(path, X, Y)
         idx = np.clip(np.round(along / 8.0).astype(int), 0, len(surf) - 1)
         wet = (dist < CANAL_HALF) & ~blocked
         for kk, rad in END_POOLS:
             if kk == k:
                 end = path[-1]
-                wet |= (np.hypot(X - end[0], Y - end[1]) < rad) & ~blocked
-                idx = np.where(np.hypot(X - end[0], Y - end[1]) < rad, len(surf) - 1, idx)
+                pool = np.hypot(X - end[0], Y - end[1]) < rad
+                wet |= pool & ~blocked
+                idx = np.where(pool, len(surf) - 1, idx)
         level = np.where(wet, np.minimum(level, surf[idx]), level)
         lava |= wet
-    if head_level is not None:
-        level = np.where(head_m, np.minimum(level, head_level), level)
-        lava |= head_m
+    if spring_level is not None:
+        level = np.where(spring_m, np.minimum(level, spring_level), level)
+        lava |= spring_m
     # (no specks)
     lab, n = ndimage.label(lava)
     sizes = np.bincount(lab.ravel())
     lava &= (sizes >= 6)[lab] & (lab > 0)
     h[win] = np.where(lava, level, h[win])
+    # (the banks eased down to the lava: a gentle cut, never a trench; not the roads)
+    d_lava, (nj, ni) = ndimage.distance_transform_edt(~lava, return_indices=True)
+    near_level = np.where(lava[nj, ni], level[nj, ni], np.inf)
+    cap = near_level + LAVA_BANK + np.maximum(0, d_lava * cell - cell) * BANK_SLOPE
+    cut = ~lava & (d_lava * cell < BANK_BAND) & ~fin["road"][win] & ~keep_out & \
+        (trail_px > LAVA_CLEAR / 2)
+    h[win] = np.where(cut, np.minimum(h[win], cap), h[win])
     l_max = ndimage.grey_dilation(np.where(lava, level, -1e9), size=5)
     bank_ok = ~lava & (l_max > -1e8) & ~fin["road"][win] & ~keep_out
 
@@ -286,6 +347,16 @@ def dress_forge_valley(fin, names, props, prop_types, cell, site, roads, trails,
         return math.hypot(aa, bb) < share
 
     props = [p for p in props if not (p[0] in cleared and in_valley(p[1], p[2], CLEAR))]
+    # (and whatever stood where the lava now runs: its rocks and stones, LAVA_NEAR px)
+    near_lava = np.zeros_like(fin["lava"])
+    near_lava[win] = ndimage.binary_dilation(lava, iterations=LAVA_NEAR // cell)
+
+    def dry(x, y):
+        i = min(cols - 1, max(0, int(round(x / cell))))
+        j = min(rows - 1, max(0, int(round(y / cell))))
+        return not near_lava[j, i]
+
+    props = [p for p in props if not in_valley(p[1], p[2], CLEAR) or dry(p[1], p[2])]
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"]
     taken = np.zeros_like(hard)
     out = []
@@ -333,30 +404,42 @@ def dress_forge_valley(fin, names, props, prop_types, cell, site, roads, trails,
         jj, ii = footprint(x, y, 0, radius, radius, 0)
         taken[jj, ii] = True
 
-    # The rails from some forges toward the road, crossing the canals on their girders
+    # The rails: a main line down the axis from the road's end to the foundry, a spur
+    # from each forge to it, crossing the canals on their girders
     rail = prop_types.index("minecart")
     seg_px = RAIL_LENGTH * scale_k * RAIL_SCALE / 100
-    lava_full = fin["lava"]
-    for k in RAIL_FORGES:
-        f = forges[k] if k < len(forges) else None
+    rail_hard = fin["water"] | fin["road"] | fin["bridge"] | fin["circuit"]
+
+    def lay_rails(start, way, most, stop=None):
+        """Segments from `start` (px) along `way` (unit), at most `most`, until a
+        taken or hard point, the site, or `stop(x, y)`; returns how many"""
+        rot = int(round(facing(*way))) % 360
+        for n in range(most):
+            px, py = start + way * seg_px * n
+            i = min(cols - 1, max(0, int(round(px / cell))))
+            j = min(rows - 1, max(0, int(round(py / cell))))
+            if rail_hard[j, i] or taken[j, i] or (stop and stop(px, py)) or \
+                    math.hypot(px - site[0], py - site[1]) < SITE_KEEP:
+                return n
+            # (over the lava: the rails alone, on their girders)
+            wagon = dry(px, py) and rng.uniform() < WAGON
+            out.append([rail, int(px), int(py), RAIL_SCALE, rot, 0 if wagon else 1])
+            take_disc(px, py, seg_px * 0.4)
+        return most
+
+    main = frame_to_px(RAIL_FROM, 0) + u * seg_px * 0.5
+    lay_rails(main, u, int((FORGES[0][0] - RAIL_FROM) * HALF_LENGTH / seg_px) + 1)
+
+    def on_main(x, y):
+        return abs((x - centre[0]) * v[0] + (y - centre[1]) * v[1]) < seg_px * 0.7
+
+    for f in forges[1:]:
         if f is None:
             continue
         x, y, rot, hx, hy, look = f
         # (from just past the flattened ground before its front)
-        start = np.array([x, y]) + look * (hy + seg_px * 0.5 + cell * 1.5) + \
-            np.array([-look[1], look[0]]) * hx * 0.15
-        for n in range(RAIL_MAX):
-            px, py = start + look * seg_px * n
-            i = min(cols - 1, max(0, int(round(px / cell))))
-            j = min(rows - 1, max(0, int(round(py / cell))))
-            if fin["road_dist"][j, i] * cell < RAIL_STOP or taken[j, i] or \
-                    math.hypot(px - site[0], py - site[1]) < SITE_KEEP:
-                break
-            # (over the lava: the rails alone, on their girders)
-            wagon = not lava_full[j, i] and rng.uniform() < WAGON
-            out.append([rail, int(px), int(py), RAIL_SCALE, int(round(rot)) % 360,
-                        0 if wagon else 1])
-            take_disc(px, py, seg_px * 0.4)
+        start = np.array([x, y]) + look * (hy + seg_px * 0.5 + cell * 1.5)
+        lay_rails(start, look, RAIL_MAX, on_main)
 
     # The crucibles by the forges: before their front corners, else beside them
     for f in forges:
@@ -367,9 +450,10 @@ def dress_forge_valley(fin, names, props, prop_types, cell, site, roads, trails,
         for s in (-1, 1):
             scale = int(rng.uniform(*CRUCIBLE[1]))
             rad = CRUCIBLE[0] * scale_k * scale / 100
-            for spot in (look * (hy + rad + 14) + side * s * hx * 0.7,
-                         side * s * (hx + rad + 12) + look * hy * 0.4,
-                         side * s * (hx + rad + 12) - look * hy * 0.4):
+            # (clear of the forge's flattened ground, its margin and the disc's own)
+            for spot in (look * (hy + rad + 24) + side * s * hx * 0.7,
+                         side * s * (hx + rad + 24) + look * hy * 0.4,
+                         side * s * (hx + rad + 24) - look * hy * 0.4):
                 cx, cy = np.array([x, y]) + spot
                 if math.hypot(cx - site[0], cy - site[1]) < SITE_KEEP or \
                         not free_disc(cx, cy, rad + 6):
@@ -387,7 +471,8 @@ def dress_forge_valley(fin, names, props, prop_types, cell, site, roads, trails,
             d = rng.uniform(0, SLAG_SPREAD)
             ang = rng.uniform(0, 2 * math.pi)
             x, y = cx + math.cos(ang) * d, cy + math.sin(ang) * d
-            if math.hypot(x - site[0], y - site[1]) < SITE_KEEP or not free_disc(x, y, 14):
+            if math.hypot(x - site[0], y - site[1]) < SITE_KEEP or not free_disc(x, y, 14) \
+                    or not dry(x, y):
                 continue
             big = rng.uniform() < 0.45
             scale = int(rng.uniform(90, 160) if big else rng.uniform(70, 140))

@@ -138,7 +138,10 @@ export class HubAntiGravity {
    * The kart's object (its flat place set over (x, y), the ground's height `ground`)
    * laid on the surface, the camera (looking at `target`) rolled with it, the glow
    * under it (`heading`: world radians, 0 along +x). True when the kart has just gone
-   * onto a section (its hum).
+   * onto a section (its hum). On a climbing lane, the camera follows the kart up or
+   * down the wall at once, turned with it (its shift and its roll: the same distance
+   * behind it and the same angle on it as on the ground, its sprite the same size
+   * through the quarter pipes), kept out of the tower.
    */
   place(
     obj: Object3D,
@@ -152,7 +155,13 @@ export class HubAntiGravity {
   ): boolean {
     const height = obj.position.z - ground;
     const pose = this.rig.placeKart(obj, x, y, ground);
-    this.rig.placeCamera(camera, target, x, y, ground, pose, delta);
+    // (on a climbing lane: the camera following the kart up and down the wall at
+    // once, kept out of the tower)
+    const climbing = this.climbs.any && this.climbs.inLane(x, y);
+    this.rig.placeCamera(camera, target, x, y, ground, pose, delta, climbing);
+    if (climbing) {
+      this.climbs.keepOut(x, y, camera.position);
+    }
     if (pose && obj.visible) {
       this.view.glow(
         0,

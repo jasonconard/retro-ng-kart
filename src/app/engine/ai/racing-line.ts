@@ -38,9 +38,14 @@ const INT32_MAX = 2_147_483_647;
  * lawn) still drives through it. It goes over thin walls (a fence with gaps: up to
  * SEAL_WALL px), stops at a thicker one, or this near another stretch of the racing
  * line (more than SEAL_OWN_POINTS points from the checkpoint's): no shortcut from
- * another part of the lap through it.
+ * another part of the lap through it. Over the slow ground (a lawn: under
+ * SEAL_ROAD) it goes on SEAL_OFFROAD px at most in a row: a kart grazing a hairpin's
+ * lawn passes it, one cutting right across the hairpin's infield (Volcano Jungle's,
+ * Valhalla's) does not.
  */
 const SEAL_REACH = 160;
+const SEAL_ROAD = 0.9;
+const SEAL_OFFROAD = 48;
 const SEAL_STEP = 2;
 const SEAL_WALL = 8;
 const SEAL_CLEARANCE = 50;
@@ -110,20 +115,27 @@ export function sealCheckpoint(
         (point.x - x) ** 2 + (point.y - y) ** 2 < SEAL_CLEARANCE ** 2
       );
     });
-  const drivable = (x: number, y: number) =>
-    (mapGrounds[Math.round(x)]?.[Math.round(y)] ?? 0) > WALL;
+  const groundAt = (x: number, y: number) =>
+    mapGrounds[Math.round(x)]?.[Math.round(y)] ?? 0;
   const extend = (end: Point, from: Point): Point => {
     const length = Math.hypot(end.x - from.x, end.y - from.y) || 1;
     const ux = (end.x - from.x) / length;
     const uy = (end.y - from.y) / length;
     let reach = 0;
+    let offroad = 0;
     for (let t = SEAL_STEP; t <= SEAL_REACH; t += SEAL_STEP) {
       const x = end.x + ux * t;
       const y = end.y + uy * t;
-      if (nearOther(x, y) || t - reach > SEAL_WALL + SEAL_STEP) {
+      const ground = groundAt(x, y);
+      offroad = ground > WALL && ground < SEAL_ROAD ? offroad + SEAL_STEP : 0;
+      if (
+        nearOther(x, y) ||
+        t - reach > SEAL_WALL + SEAL_STEP ||
+        offroad > SEAL_OFFROAD
+      ) {
         break;
       }
-      if (drivable(x, y)) {
+      if (ground > WALL) {
         reach = t;
       }
     }

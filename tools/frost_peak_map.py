@@ -59,6 +59,9 @@ SUN = np.array([-0.45, -0.55, 0.7])
 SUN = SUN / np.linalg.norm(SUN)
 #: The torrent at the foot of the cliff (the engine's water: the karts fall in)
 WATER = [(40, 104, 140), (58, 128, 162), (84, 156, 186)]
+#: The gorge's floor (the torrent's height), the mist over it
+GORGE_FLOOR = -34.0
+MIST = (204, 216, 230)
 #: The turns at the tunnels' foot (the cliff's hairpin out of the rock tunnel, the bend
 #: into the gallery at the valley's bottom): the snow beside them kept no higher than the
 #: road within TURN_FLAT px of its edge (no bump hiding the turn nor driven over), then
@@ -70,17 +73,18 @@ TURN_ARC = 420
 #: Degrees the road turns over 6 samples at least for a chevron board
 TURN_ANGLE = 8
 #: Two stretches of the track this far apart along it (px) but at most LEGS_GAP px of
-#: snow between their curbs: a wall along that strip's middle (grounds_image)
+#: snow between their curbs: a wall along that strip's middle (ridge_band: LEGS_RIDGE
+#: px each side of it, its outline smoothed), a low bank of packed snow RIDGE_BERM high,
+#: its edge drawn, fenced all round by orange nets (ridge_nets: the kart stops at a net)
 LEGS_ARC = 300
 LEGS_GAP = 160
-#: That wall's half width across the strip (px)
 LEGS_RIDGE = 4
-#: The orange nets showing that wall (ridge_nets): a post every RIDGE_NET_STEP px, the
-#: wall at least RIDGE_NET_CLEAR px off the road's edge there, none shorter than
-#: RIDGE_NET_MIN px
-RIDGE_NET_STEP = 18
-RIDGE_NET_CLEAR = 14
-RIDGE_NET_MIN = 48
+RIDGE_BERM = 4.0
+#: Those nets: a post every RIDGE_NET_STEP px, none shorter than RIDGE_NET_MIN px, the
+#: outline's crooks shorter than RIDGE_SPUR px dropped
+RIDGE_NET_STEP = 14
+RIDGE_NET_MIN = 16
+RIDGE_SPUR = 10
 #: The cliff hairpin's apex checkpoint: its reach past the centreline (px), back over
 #: the tongue between its legs
 APEX_REACH = 80
@@ -300,7 +304,7 @@ def build():
     # The gorge: the torrent at its foot (the cliff's outer side drops into it)
     gorge_d = polyline_distance([TORRENT], xs, ys)
     water = gorge_d < 20
-    floor = -34.0
+    floor = GORGE_FLOOR
     terrain = np.minimum(terrain, floor + np.clip(gorge_d - 20, 0, None) * 0.9)
     terrain = np.where(water, floor, terrain)
 
@@ -343,12 +347,16 @@ def build():
     exact = np.clip((d - edge) / 14, 0, 1)
     exact = np.where(in_tunnel | drop, np.clip((d - edge - 12) / 10, 0, 1), exact)
     heights = ground * (1 - exact) + heights * exact
+    # The walls between two legs of the track: a low bank of packed snow (seen, as
+    # the kart stops against it: its nets, ridge_nets)
+    ridge = ridge_band(tr, d, edge) & ~in_tunnel & ~water
+    heights = heights + RIDGE_BERM * smoothstep(ndimage.gaussian_filter(ridge * 1.0, 1.2) * 2)
 
     return {
         "xs": xs, "ys": ys, "d": d, "idx": idx, "side": side, "half": half, "kind": kind,
         "track": tr, "heights": heights, "grid": gh, "water": water, "gorge_d": gorge_d,
         "terrain": terrain, "ground": ground, "road_h": road_h, "in_tunnel": in_tunnel,
-        "drop": drop, "edge": edge, "position": position,
+        "drop": drop, "edge": edge, "position": position, "ridge": ridge,
     }
 
 
@@ -458,7 +466,6 @@ def paint(t, models, ice):
     half, kind, side = t["half"], t["kind"], t["side"]
     edge = t["edge"]
     n1 = chunky(1, 2)
-    n2 = chunky(2, 4)
     n3 = value_noise(60, 0.5, 4) + 0.5
     gy, gx = np.gradient(t["heights"])
     steep = np.hypot(gx, gy)
@@ -468,15 +475,21 @@ def paint(t, models, ice):
                         [(206, 220, 236), (220, 232, 244), (232, 240, 250), (242, 247, 253)])
     sparkle = chunky(9, 1) > 0.996
     snow[sparkle] = (255, 255, 255)
-    # Rock where it is too steep for the snow (and the gorge's walls)
-    rock = palette_pick(np.clip(n1 * 0.5 + n3 * 0.5, 0, 0.999),
-                        [(96, 100, 112), (104, 108, 120), (112, 116, 126), (120, 124, 134)])
+    # Rock where it is too steep for the snow (and the gorge's walls): broad patches of
+    # grey (no pixel noise), its strata, clean edges against the snow
+    grain = value_noise(110, 0.3, 11) + value_noise(36, 0.22, 12) + 0.5
+    rock = palette_pick(np.clip(grain, 0, 0.999),
+                        [(98, 102, 114), (106, 110, 122), (114, 118, 128), (122, 126, 136)])
     strata = (np.floor(t["heights"] / 5).astype(int) % 3 == 0)
-    rock[strata] *= 0.9
-    rocky = (ndimage.gaussian_filter(steep, 2) + (n2 - 0.5) * 0.18) > 0.72
+    rock[strata] *= 0.92
+    rocky = (ndimage.gaussian_filter(steep, 2.5) + value_noise(50, 0.08, 13)) > 0.72
+    rocky = ndimage.binary_closing(ndimage.binary_opening(rocky, iterations=2), iterations=2)
     image = np.where(rocky[..., None], rock, snow)
-    # Snow lying on the ledges of the rock
-    image = np.where((rocky & (n2 > 0.86))[..., None], snow, image)
+    # Snow lying on the ledges of the rock, in patches
+    # (not on the sheer faces: a patch of snow on a wall looked like a board)
+    ledges = ndimage.binary_opening(rocky & (value_noise(70, 0.5, 14) > 0.32)
+                                    & (ndimage.gaussian_filter(steep, 2) < 1.4), iterations=2)
+    image = np.where(ledges[..., None], snow, image)
 
     # The piste: groomed snow (corduroy along the way), its edge a little darker
     corduroy = (np.floor(side / 3).astype(int) % 2 == 0)
@@ -493,10 +506,19 @@ def paint(t, models, ice):
     image[border] = np.array((170, 188, 212)) * (0.95 + 0.1 * n1[border, None])
     pos = t["position"]
     stripe = (pos // 10).astype(int) % 2 == 0
+    # (and the cliff's outer edge, the brink: one sees where the road ends)
     curbed = border & (np.isin(kind, ("hairpin", "kick"))
-                       | turn_zone(t["track"], kind, pos, side))
+                       | turn_zone(t["track"], kind, pos, side)
+                       | ((kind == "cliff") & (side > 0)))
     image[curbed & stripe] = (206, 54, 48)
     image[curbed & ~stripe] = (240, 238, 232)
+
+    # The banks between two legs (the walls there, ridge_band): packed snow, their
+    # edge drawn darker (one sees where the kart stops)
+    ridge = t["ridge"]
+    image[ridge] = np.array((196, 210, 228)) * (0.97 + 0.06 * n1[ridge, None])
+    rim = ridge & ~ndimage.binary_erosion(ridge, iterations=1)
+    image[rim] = (122, 140, 168)
 
     # Inside the tunnels: dark stone and packed snow, the gallery's walkway
     tunnel_floor = palette_pick(np.clip(n1 * 0.5 + n3 * 0.5, 0, 0.999),
@@ -550,6 +572,17 @@ def paint(t, models, ice):
     # The faces lit by the sun (the relief shows), the shadows
     shade = shade_of(t["heights"]) * shadow
     image = image * shade[..., None]
+
+    # The cliff and the gorge: the brink's lip of dark rock, the walls darker the
+    # deeper they go, a mist over the torrent (one sees the void below)
+    lip = t["drop"] & (d < edge + 6)
+    image[lip] = np.array((64, 66, 78)) * (0.95 + 0.1 * n1[lip, None])
+    deep = ((t["gorge_d"] < 140) | t["drop"]) & (d > edge) & ~t["water"]
+    depth = np.clip((t["heights"] - GORGE_FLOOR) / 70, 0, 1)
+    image[deep] *= (0.55 + 0.45 * smoothstep(depth[deep]))[:, None]
+    mist = deep & (t["heights"] < GORGE_FLOOR + 14)
+    weight = 0.6 * (1 - np.clip((t["heights"][mist] - GORGE_FLOOR) / 14, 0, 1))
+    image[mist] = image[mist] * (1 - weight[:, None]) + np.array(MIST) * weight[:, None]
 
     # The torrent: its exact colors (the engine finds them), not shaded
     image = np.clip(np.round(image), 0, 255)
@@ -745,6 +778,15 @@ def decor(t):
         net.append([round(p[0], 1), round(p[1], 1)])
     if len(net) > 1:
         nets.append(net)
+    # Its open apex: hazard posts on the brink (one sees where the road ends; the
+    # gorge's walls shaded darker below it, its mist: paint)
+    posts = []
+    for i in range(c0, c1, 6):
+        if 0.36 < (i - c0) / (c1 - c0) < 0.64:
+            p = offset(xy, i, at(half, *xy[i]) + CURB + 1)
+            posts.append([round(p[0], 1), round(p[1], 1)])
+    if posts:
+        models.append({"type": "frost-brink", "x": posts[0][0], "y": posts[0][1], "points": posts})
     # The turns at the tunnels' foot marked: chevron boards on their outer side
     # (behind the nets on the cliff), pointing the way; piste poles on their inner edge
     for ids, behind in zip(turn_samples(tr), (CURB + 9, CURB + 7)):
@@ -797,9 +839,9 @@ def decor(t):
         models.append({"type": "banner", "x": round(p[0]), "y": round(p[1]), "scale": 0.45,
                        "color": "#d8342f" if k % 2 else "#2f6fd6"})
 
-    # Orange safety nets along the ridges between two legs of the track (the lacets'
-    # walls, grounds_image: nothing showed them), none on a bank steep enough to show
-    # its wall; the firs and rocks in their way moved off
+    # Orange safety nets along the ridges between two legs of the track (their walls
+    # in grounds_image: a kart is stopped by a net it sees, never by an invisible
+    # wall); the firs and rocks in their way moved off
     ridge = ridge_nets(t)
     for pts in ridge:
         models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts,
@@ -841,6 +883,21 @@ def ridge_middles(tr):
     return out
 
 
+def ridge_band(tr, d, edge):
+    """The walls along the strips between two legs of the track (ridge_middles): a
+    band LEGS_RIDGE px each side of their middles, none within 8 px of a curb, its
+    outline smoothed (no crooks: its fence round it, ridge_nets)"""
+    band = np.zeros((SIZE, SIZE), bool)
+    for _i, _j, u, mid in ridge_middles(tr):
+        for k in np.arange(-LEGS_RIDGE, LEGS_RIDGE + 1):
+            x, y = mid + u * k
+            x0, y0 = int(x) - 1, int(y) - 1
+            if 0 <= x0 and 0 <= y0:
+                band[y0:y0 + 3, x0:x0 + 3] = True
+    band = ndimage.binary_opening(ndimage.binary_closing(band, iterations=3), iterations=2)
+    return ndimage.binary_fill_holes(band) & (d > edge + 8)
+
+
 def _resample_line(points, step):
     """A polyline's points every `step` px along it"""
     pts = np.asarray(points, np.float64)
@@ -850,41 +907,16 @@ def _resample_line(points, step):
 
 
 def ridge_nets(t):
-    """The nets along the ridges grounds_image walls between two legs of the track:
-    their points (a post every RIDGE_NET_STEP px), only where the wall stands (off the
-    road by RIDGE_NET_CLEAR px), the snow there no steeper than the walls' slope (a bank
-    shows its own), dry and out of the tunnels; none shorter than RIDGE_NET_MIN px"""
-    d, edge = t["d"], t["edge"]
-    gy, gx = np.gradient(t["heights"])
-    steep = ndimage.uniform_filter(np.hypot(gx, gy), 5)
-    by = {}
-    for i, _j, _u, mid in ridge_middles(t["track"]):
-        by.setdefault(i, []).append(mid)
-
-    def ok(p):
-        x, y = int(p[0]), int(p[1])
-        if not (0 <= x < SIZE and 0 <= y < SIZE):
-            return False
-        return (d[y, x] > edge[y, x] + RIDGE_NET_CLEAR and steep[y, x] <= 1.0
-                and t["gorge_d"][y, x] > 40 and not t["in_tunnel"][y, x]
-                and not t["water"][y, x])
-
-    lines, line, last = [], [], None
-    for i in sorted(by):
-        p = np.mean(by[i], axis=0)
-        if last is None or i - last > 3 or not ok(p):
-            if len(line) > 1:
-                lines.append(line)
-            line = []
-        if ok(p):
-            line.append(p)
-        last = i
-    if len(line) > 1:
-        lines.append(line)
+    """The nets round the walls between two legs of the track (ridge_band): along
+    their outline, a pixel inside (the kart stops at the net it sees, not short of it
+    nor past it)"""
+    ridge = t["ridge"]
+    rim = ridge & ~ndimage.binary_erosion(ridge, iterations=2)
+    lines = [np.array(ln, float) for ln in _trace(_thin(rim)) if len(ln) >= 4]
     nets = []
     for line in lines:
         pts = np.array(line)
-        # (smoothed: the middles jitter as the legs' samples pair up)
+        # (smoothed: the pixels' steps; a loop's ends kept together)
         if len(pts) > 5:
             k = np.ones(5) / 5
             pts[2:-2] = np.c_[np.convolve(pts[:, 0], k, "valid"), np.convolve(pts[:, 1], k, "valid")]
@@ -893,6 +925,77 @@ def ridge_nets(t):
             continue
         nets.append([[round(x, 1), round(y, 1)] for x, y in _resample_line(pts, RIDGE_NET_STEP)])
     return nets
+
+
+
+def _thin(mask):
+    """A mask thinned to lines one pixel wide (Zhang-Suen), its shape kept"""
+    img = np.pad(mask, 1).astype(np.uint8)
+    while True:
+        changed = False
+        for step in (0, 1):
+            p = [np.roll(np.roll(img, -dy, 0), -dx, 1) for dy, dx in
+                 ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))]
+            n = sum(p)
+            ring = p + [p[0]]
+            turns = sum((ring[k] == 0) & (ring[k + 1] == 1) for k in range(8))
+            if step == 0:
+                c = (p[0] * p[2] * p[4] == 0) & (p[2] * p[4] * p[6] == 0)
+            else:
+                c = (p[0] * p[2] * p[6] == 0) & (p[0] * p[4] * p[6] == 0)
+            drop = (img == 1) & (n >= 2) & (n <= 6) & (turns == 1) & c
+            if drop.any():
+                img[drop] = 0
+                changed = True
+        if not changed:
+            return img[1:-1, 1:-1].astype(bool)
+
+
+def _trace(skel, spur=RIDGE_SPUR):
+    """A one-pixel skeleton as polylines [(x, y)], from node to node (its ends, its
+    forks); the branches shorter than `spur` px ending loose dropped"""
+    ys, xs = np.nonzero(skel)
+    on = set(zip(xs.tolist(), ys.tolist()))
+    near = {q: [(q[0] + dx, q[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                if (dx or dy) and (q[0] + dx, q[1] + dy) in on] for q in on}
+    nodes = {q for q in on if len(near[q]) != 2}
+    seen, lines = set(), []
+    for start in sorted(nodes):
+        for nxt in near[start]:
+            if (start, nxt) in seen:
+                continue
+            line, prev, cur = [start], start, nxt
+            while True:
+                seen.add((prev, cur))
+                line.append(cur)
+                if cur in nodes:
+                    break
+                step = [q for q in near[cur] if q != prev]
+                if not step:
+                    break
+                prev, cur = cur, step[0]
+            seen.add((line[-1], line[-2]))
+            loose = len(near[line[0]]) <= 1 or len(near[line[-1]]) <= 1
+            forked = len(near[line[0]]) > 2 or len(near[line[-1]]) > 2
+            if loose and forked and len(line) < spur:
+                continue
+            lines.append(line)
+    # (pure loops, no node: one line round them)
+    rest = on - {q for ln in lines for q in ln}
+    while rest:
+        q = min(rest)
+        line, prev = [q], None
+        while True:
+            step = [r for r in near[line[-1]] if r != prev and r in rest and r not in line]
+            if not step:
+                break
+            prev = line[-1]
+            line.append(step[0])
+        rest -= set(line)
+        if len(line) >= spur:
+            lines.append(line + [line[0]])
+    return lines
+
 
 
 # ---- Grounds ----
@@ -928,23 +1031,16 @@ def grounds_image(t, models, sprites, ice):
     near = (d < edge + TURN_FLAT + 40) & (d > edge + 8)
     red[turn & near & ~road & (above > 3)] = 0
     # The strips of snow between two stretches of the track (the lacets' legs, the
-    # cliff's hairpin): a low ridge along their middle, a wall, none cut across (a kart
-    # crossing one skipped a turn and its checkpoints: an AI knocked off its line there
-    # lost a lap); both sides still driven onto
-    for _i, _j, u, mid in ridge_middles(t["track"]):
-        for k in np.arange(-LEGS_RIDGE, LEGS_RIDGE + 1):
-            x, y = mid + u * k
-            x0, y0 = int(x) - 1, int(y) - 1
-            cell = (slice(max(0, y0), y0 + 3), slice(max(0, x0), x0 + 3))
-            red[cell] = np.where(d[cell] > edge[cell] + 8, 0, red[cell])
+    # cliff's hairpin): a wall along their middle, none cut across (a kart crossing one
+    # skipped a turn and its checkpoints: an AI knocked off its line there lost a lap);
+    # both sides still driven onto. Seen: a bank of packed snow, its edge drawn
+    # (ridge_band, paint), fenced by orange nets (ridge_nets)
+    red[t["ridge"]] = 0
     # Props: their feet are walls
     feet = {"ice-pine": 4, "ice-cabin": 16, "ice-boulder": 8, "spire": 10, "rock": 4,
             "ice-snowman": 3, "banner": 1.5, "frost-pole": 1.5}
     for m in models:
         if m["type"] in ("frost-net",):
-            if m.get("ridge"):
-                # (the ridge's own wall, as laid above: the net only shows it)
-                continue
             pts = m["points"]
             for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
                 n = max(1, int(math.hypot(x1 - x0, y1 - y0)))
