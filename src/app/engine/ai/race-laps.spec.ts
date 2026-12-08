@@ -13,7 +13,7 @@ import {
 import { Driver } from "../models/driver";
 import { DriverJson } from "../models/gameData";
 import { Difficulty } from "../models/rules";
-import { RacingLine, computeRacingLine } from "./racing-line";
+import { RacingLine, computeRacingLine, sealCheckpoint } from "./racing-line";
 import { getAiActions, nearestLineIndex } from "./ai-driver";
 import {
   Stall,
@@ -647,5 +647,184 @@ describe("AI races (every race circuit)", () => {
         expect(falls + carries).toBeGreaterThan(0);
       }
     }, 30_000);
+  }
+});
+
+/**
+ * The quickest lap's search: its cells (map px), a straight and a diagonal step at
+ * full speed; the slow ground (a lawn, under it) where the checkpoints' lines are not
+ * drawn on far (racing-line.ts sealCheckpoint)
+ */
+const LAP_CELL = 4;
+const LAP_STRAIGHT = 10;
+const LAP_DIAGONAL = 14;
+const LAP_ROAD = 0.9;
+const LAP_UNREACHED = 2_147_483_647;
+
+/** Do segments p1-p2 and p3-p4 cross (RacerService.isThroughCheckpoint's test)? */
+function crosses(
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  p3: { x: number; y: number },
+  p4: { x: number; y: number }
+): boolean {
+  const divider = (p4.y - p3.y) * (p2.x - p1.x) - (p4.x - p3.x) * (p2.y - p1.y);
+  if (!divider) {
+    return false;
+  }
+  const ua =
+    ((p4.x - p3.x) * (p1.y - p3.y) - (p4.y - p3.y) * (p1.x - p3.x)) / divider;
+  const ub =
+    ((p2.x - p1.x) * (p1.y - p3.y) - (p2.y - p1.y) * (p1.x - p3.x)) / divider;
+  return ua > 0 && ua < 1 && ub > 0 && ub < 1;
+}
+
+/**
+ * The quickest lap (in LAP_STRAIGHT per LAP_CELL px at full speed) through the
+ * checkpoints' lines (`gates`) in their order, from the finish line (the last) back
+ * to it, over the drivable ground (no wall, no water, no wall pixel between two
+ * cells), whatever the way, slowed by the ground (DriverService: speed x ground): a
+ * kart's best cut. A layered search (layer k: k checkpoints passed), its costs small
+ * integers (a bucket queue)
+ */
+function shortestLap(
+  circuit: Circuit,
+  gates: { a: { x: number; y: number }; b: { x: number; y: number } }[]
+): number {
+  const columns = Math.floor(circuit.width / LAP_CELL);
+  const rows = Math.floor(circuit.height / LAP_CELL);
+  const cells = columns * rows;
+  // (off the pixels' grid: a centre never right on a checkpoint's line)
+  const centre = (cell: number) => ({
+    x: (cell % columns) * LAP_CELL + LAP_CELL / 2 + 0.37,
+    y: Math.floor(cell / columns) * LAP_CELL + LAP_CELL / 2 + 0.29,
+  });
+  const drivable = (x: number, y: number) => {
+    const px = Math.round(x);
+    const py = Math.round(y);
+    return (
+      (circuit.mapGrounds[px]?.[py] ?? 0) > WALL &&
+      circuit.waterMap?.[py * circuit.width + px] !== 1
+    );
+  };
+  // (the steps: 8 ways, each open if every pixel on it is drivable)
+  const steps = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+  ];
+  const open = new Uint8Array(cells);
+  for (let cell = 0; cell < cells; cell++) {
+    const from = centre(cell);
+    const column = cell % columns;
+    const row = Math.floor(cell / columns);
+    steps.forEach(([dx, dy], k) => {
+      if (
+        column + dx < 0 ||
+        column + dx >= columns ||
+        row + dy < 0 ||
+        row + dy >= rows
+      ) {
+        return;
+      }
+      for (let t = 0; t <= LAP_CELL; t++) {
+        if (!drivable(from.x + dx * t, from.y + dy * t)) {
+          return;
+        }
+      }
+      open[cell] |= 1 << k;
+    });
+  }
+  // (the kart's speed there: the ground's factor, DriverService)
+  const speedAt = (p: { x: number; y: number }) =>
+    Math.min(1, circuit.mapGrounds[Math.round(p.x)]?.[Math.round(p.y)] ?? 1);
+  const layers = gates.length;
+  const cost = new Int32Array(cells * (layers + 1)).fill(LAP_UNREACHED);
+  const buckets: number[][] = [];
+  const push = (state: number, value: number) => {
+    if (value < cost[state]) {
+      cost[state] = value;
+      (buckets[value] ??= []).push(state);
+    }
+  };
+  // (from the finish line: the cells along it)
+  const finish = gates[layers - 1];
+  const length = Math.hypot(finish.b.x - finish.a.x, finish.b.y - finish.a.y);
+  for (let t = 0; t <= length; t += 1) {
+    const x = finish.a.x + ((finish.b.x - finish.a.x) * t) / length;
+    const y = finish.a.y + ((finish.b.y - finish.a.y) * t) / length;
+    const column = Math.floor(x / LAP_CELL);
+    const row = Math.floor(y / LAP_CELL);
+    if (column >= 0 && column < columns && row >= 0 && row < rows) {
+      const cell = row * columns + column;
+      if (open[cell]) {
+        push(cell, 0);
+      }
+    }
+  }
+  for (let value = 0; value < buckets.length; value++) {
+    for (const state of buckets[value] ?? []) {
+      if (cost[state] !== value) {
+        continue;
+      }
+      const layer = Math.floor(state / cells);
+      if (layer === layers) {
+        return value;
+      }
+      const cell = state % cells;
+      const from = centre(cell);
+      const gate = gates[layer];
+      steps.forEach(([dx, dy], k) => {
+        if (!(open[cell] & (1 << k))) {
+          return;
+        }
+        const next = cell + dy * columns + dx;
+        const through = crosses(from, centre(next), gate.a, gate.b) ? 1 : 0;
+        push(
+          (layer + through) * cells + next,
+          value +
+            Math.round(
+              (dx && dy ? LAP_DIAGONAL : LAP_STRAIGHT) / speedAt(centre(next))
+            )
+        );
+      });
+    }
+    buckets[value] = [];
+  }
+  return Infinity;
+}
+
+/**
+ * The checkpoints' lines drawn on past their ends (RacerService.manageCheckpoints)
+ * open no shortcut: the quickest lap through them is hardly quicker (a hairpin's
+ * lawn grazed) than through them drawn on over the road only (the slow ground a wall)
+ */
+describe("the checkpoints drawn on past their ends (every race circuit)", () => {
+  for (const [id] of RACES) {
+    it(`${id}: open no shortcut`, async () => {
+      const circuit = await loadCircuit(id);
+      const line = computeRacingLine(circuit.mapGrounds, circuit.checkpoints);
+      const roadOnly = circuit.mapGrounds.map((column) =>
+        column.map((ground) => (ground < LAP_ROAD ? 0 : ground))
+      );
+      const road = circuit.checkpoints.map((checkpoint, i) =>
+        sealCheckpoint(
+          roadOnly,
+          checkpoint,
+          line.points,
+          line.checkpointIndexes?.[i] ?? 0
+        )
+      );
+      const own = shortestLap(circuit, road);
+      const sealed = shortestLap(circuit, line.sealedCheckpoints ?? []);
+      // (the best cut through them not 2 % quicker than along the road)
+      expect(own).toBeLessThan(Infinity);
+      expect(sealed).toBeGreaterThanOrEqual(own * 0.98);
+    }, 60_000);
   }
 });

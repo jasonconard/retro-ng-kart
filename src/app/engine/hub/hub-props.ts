@@ -2451,8 +2451,13 @@ export const FROST_VAULT = {
   chamfer: 6 * RUN_PX,
   length: 36 * RUN_PX,
 } as const;
-/** A safety net's section along y (24 px), its height (7 px) */
-export const FROST_NET = { length: 24 * RUN_PX, top: 7 * RUN_PX } as const;
+/** How deep a portal's rock goes into the mountain (model units: the race's 12 px) */
+const FROST_PORTAL_DEPTH = 12 * RUN_PX;
+/**
+ * A safety net's section along y (24 px), its height (5 px: low, the lacets' ridges
+ * fenced on both sides not a wall of orange; the ridge itself stops the kart)
+ */
+export const FROST_NET = { length: 24 * RUN_PX, top: 5 * RUN_PX } as const;
 /**
  * A span of the chairlift along y (48 px), its cables' height (30 px: the stations'
  * anchors, cablestation at 83 %) and half their spread (CABLE.rail at 83 %)
@@ -2596,29 +2601,83 @@ function frostVault(b: LowPolyBuilder) {
   b.blob([0, 0, top + 4.6], 14, 1.8, SNOW, 0.15);
 }
 
-/** A portal, its front +y out of the tunnel (see frostVaultParts) */
+/**
+ * A portal, its front +y out of the tunnel (see frostVaultParts): the race's
+ * (world/props/frost.ts tunnel), solid blocks of rock FROST_PORTAL_DEPTH deep into the
+ * mountain (-y), closed on every side (seen from the side on the way out, rock and no
+ * paper-thin edge): a lintel over the mouth, a pier either side, a timber frame
+ */
 function frostPortal(b: LowPolyBuilder) {
   const { half, top } = FROST_VAULT;
-  const face = half + 11;
-  quad(
-    b,
-    [-face, 0, top - 1.3],
-    [face, 0, top - 1.3],
-    [face, 0, top + 7],
-    [-face, 0, top + 8],
-    RUN_ROCK
-  );
-  for (const s of [-1, 1]) {
+  const face = half + 20 * RUN_PX;
+  const d = -FROST_PORTAL_DEPTH;
+  const block = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    color: string,
+    side: string
+  ) => {
+    // (front, back, top, bottom, the two ends)
     quad(
       b,
-      [s * half, 0, -3],
-      [s * face, 0, -3],
-      [s * face, 0, top + 7],
-      [s * half, 0, top],
-      RUN_ROCK_DARK,
+      [x0, 0, z0],
+      [x1, 0, z0],
+      [x1, 0, z1],
+      [x0, 0, z1],
+      color,
       false,
       true
     );
+    quad(
+      b,
+      [x0, d, z0],
+      [x1, d, z0],
+      [x1, d, z1],
+      [x0, d, z1],
+      side,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, 0, z1],
+      [x1, 0, z1],
+      [x1, d, z1],
+      [x0, d, z1],
+      side,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, 0, z0],
+      [x1, 0, z0],
+      [x1, d, z0],
+      [x0, d, z0],
+      side,
+      false,
+      true
+    );
+    for (const x of [x0, x1]) {
+      quad(
+        b,
+        [x, 0, z0],
+        [x, d, z0],
+        [x, d, z1],
+        [x, 0, z1],
+        side,
+        false,
+        true
+      );
+    }
+  };
+  const lintel = top - 2 * RUN_PX;
+  block(-face, face, lintel, top + 12 * RUN_PX, RUN_ROCK, RUN_ROCK_DARK);
+  for (const s of [-1, 1]) {
+    const [x0, x1] = s < 0 ? [-face, -half] : [half, face];
+    block(x0, x1, -3, lintel, RUN_ROCK_DARK, RUN_ROCK);
     b.prism(
       [s * (half - 0.7), 0.7, -1],
       [s * (half - 0.7), 0.7, top + 0.7],
@@ -2628,7 +2687,8 @@ function frostPortal(b: LowPolyBuilder) {
       RUN_TIMBER,
       RUN_TIMBER_LIGHT
     );
-    b.blob([s * (half + 9), -2.5, top * 0.5], 9, top * 0.6, RUN_ROCK_DARK);
+    // (rough rock round the blocks' outer ends: the portal set in the mountain)
+    b.blob([s * (face - 1.3), -3.3, top * 0.5], 8, top * 0.7, RUN_ROCK_DARK);
   }
   b.prism(
     [-half - 1.3, 0.7, top],
@@ -2638,11 +2698,13 @@ function frostPortal(b: LowPolyBuilder) {
     4,
     RUN_TIMBER_LIGHT
   );
-  // (rocks heaped over it, snow on them)
+  // (rocks heaped over it, snow on them in mounds, not one flat sheet)
   for (const x of [-0.8, 0, 0.8]) {
-    b.blob([x * half, -5, top + 6], 12, 7, x ? RUN_ROCK_DARK : RUN_ROCK);
+    b.blob([x * half, -5.3, top + 6], 12, 7, x ? RUN_ROCK_DARK : RUN_ROCK);
   }
-  b.blob([0, -6, top + 12], half + 4, 3.4, SNOW, 0.2);
+  for (const x of [-0.55, 0, 0.55]) {
+    b.blob([x * half, -6, top + 11.3], half * 0.5, 4, SNOW, 0.2);
+  }
 }
 
 /** A safety net's section along y (see frostVaultParts) */
