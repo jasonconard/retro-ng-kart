@@ -600,8 +600,10 @@ The search: trails.py's cost and limits over a window round the waste (WINDOW), 
 crystals walked round (radius 7), the petrified trunks removed along the way as the
 plants (they lay across it); the jungle trail may cross the river's water (WATER_COST
 = 30 per px, banks at most 22 px above it, no fall within 4 cells, no other bridge
-within 8): its crossing made straight with RUNOUT = 80 px of approach each side, a
-wooden footbridge on it (`bridgewood` spans stretched to fit, the deck's points laid
+within 8): its crossing made straight with RUNOUT = 80 px of approach each side (the
+trail leaving each approach on a wide cubic curve, `_ease`: along the footbridge at
+first, joining the trail EASE px further, 800 to 100, the longest on free cells; no
+turn over ~22° per 64 px), a wooden footbridge on it (`bridgewood` spans stretched to fit, the deck's points laid
 with `bridges.lay_walkway` at the banks' mean height, the land at its ends eased to it
 as the swamp's boardwalks). At the fork, a `signpost` (post 1, an arrow per trail, the
 nearest on top, the distance in km past KM_FROM) in the widest corner between the
@@ -609,8 +611,9 @@ trails. `place_signposts` then puts its own posts where they meet the roads.
 
 Today: fork (25 152, 14 784), post (25 185, 14 791); Jungle Volcanique 7 080 px from
 the road at (23 178, 9 000), its footbridge (22 701, 9 826) to (22 817, 9 710), 132 px
-of water, 7 spans, deck at 63 px; Station orbitale 1 795 px from the road at (24 592,
-16 391); 57 plants and trunks cleared.
+of water, 7 spans, deck at 63 px, its approaches eased over 600 px (north) and 800 px
+(south); Station orbitale 1 795 px from the road at (24 592, 16 391); 58 plants and
+trunks cleared.
 
 ### The crossroads' signposts (`signposts.py`)
 
@@ -628,7 +631,11 @@ the site's name. The export calls it after `lay_half_tunnels`, before the quays,
   no node leads to the site within END_SITE (the spur roads to the arenas' gates). A
   trail's start (an end within TRAIL_MEET of a road) is a branch more for the node
   within MERGE, else a node of its own. Edges: the stretches of road between two
-  nodes. Trails all end at their landmark: no arrow up a trail.
+  nodes. Trails all end at their landmark: no arrow up a trail, but one ending within
+  PLACE_REACH of a named place (SIGN_PLACES: Skjaldvik's gate) gets an arrow up it
+  with its name (written after the sites' in the names' atlas: island.json's
+  `signNames`, `hub.service.ts`): today « Skjaldvik 1 511 px » on top of the post at
+  (11 515, 5 216), checked in `check_island.py` SIGNPOST_SITES.
 - Which nodes: 3 branches or more (roads and trails), no other site within SITE_KEEP,
   no bridge near, APART (400) px from another post (the crossroads first). Each
   branch's destination is the nearest site reached along it (Dijkstra, never back
@@ -1094,7 +1101,9 @@ of it and ends in front of its gate.
   along the hall, barrels, woodpiles and hides by the houses, two runestones; the pier
   from the shore into the lake, the drakkar moored alongside (its hull checked all on
   the water). The props inside the palisade (+ CLEAR px) and round the pier and the
-  drakkar are taken away, the birds and butterflies left.
+  drakkar are taken away, the birds and butterflies left; and along the path to the
+  pier (`pier_path`, a trail added after `lay_trails`: straight from PATH_IN px inside
+  the lake's gap to PATH_ONTO px onto the pier's foot, ~230 px, PATH_CLEAR each side).
 - Two types in variants (their hue a bit each): `vikingvillage` (`hub-props.ts`
   `vikingVillageParts`, VIKING_VILLAGE: a longhouse 1, the great hall 2, the drakkar
   4, the pier 8, the gate 16) and `vikingprop` (`vikingPropParts`, VIKING_PROP: a

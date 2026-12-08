@@ -15,7 +15,9 @@ lit at night.
   END_SITE of it (the spur roads to the gates of the arenas laid into the island),
   else nowhere (no arrow that way). The roads: the island's and the tunnel's (its two
   approaches and its tube, one road), not the circuits'; the trails all end on
-  their landmark (no site: no arrow up a trail).
+  their landmark (no site: no arrow up a trail), but those ending by a named place
+  (SIGN_PLACES: Skjaldvik's gate) get an arrow up them to it (its name after the
+  sites' in the names' atlas: island.json's signNames).
 - Each crossroads of 3 branches or more (roads and trails; a site's too: the
   village's, Circuit Tina's, Forêt Potage's...), away from the other sites (SITE_KEEP:
   their arch and their dressing are there) and out of the city (signed apart: below),
@@ -119,6 +121,11 @@ REACH = 3400.0
 PAST = 700.0
 #: px: a trail's end this close to a road's centreline starts there (a crossroads)
 TRAIL_MEET = 40.0
+#: The places named on the signposts that are not sites: (id, name, px), an arrow up
+#: a trail whose other end is within PLACE_REACH px of one (Skjaldvik: its trail ends
+#: before its gate, trails.py; island.json's signNames, after the sites)
+SIGN_PLACES = (("skjaldvik", "Skjaldvik", (13080, 5305)),)
+PLACE_REACH = 150.0
 #: px: two signposts at least this far apart
 APART = 400.0
 #: The post's variant, the arrows' (from the top down); the city's (a metal post, its
@@ -230,9 +237,11 @@ def _nodes(meetings, sites):
     return nodes
 
 
-def _trail_nodes(nodes, roads, trails):
+def _trail_nodes(nodes, roads, trails, places=()):
     """The trails' starts on the roads: a branch more (its direction, unit) for the
-    node within MERGE, else a node of their own (no site) on the road"""
+    node within MERGE, else a node of their own (no site) on the road; a trail whose
+    other end is by one of `places` ([(index, px)]): an arrow up it (node["places"]:
+    [(index, px along the trail, direction)])"""
     all_road = np.concatenate([p for p, _ in roads])
     for pts, s in trails:
         for end in (0, len(pts) - 1):
@@ -250,7 +259,13 @@ def _trail_nodes(nodes, roads, trails):
                 node = {"p": np.asarray(q, float), "all": [q], "site": None}
                 nodes.append(node)
             v = a - node["p"]
-            node.setdefault("trails", []).append(v / max(np.hypot(*v), 1e-9))
+            v = v / max(np.hypot(*v), 1e-9)
+            node.setdefault("trails", []).append(v)
+            other = pts[-1 - end]
+            for k, q in places:
+                if np.hypot(*(other - q)) < PLACE_REACH:
+                    node.setdefault("places", []).append(
+                        (k, s[-1] + np.hypot(*(other - q)), v))
 
 
 def _graph(roads, nodes):
@@ -419,7 +434,9 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
     site_px = [(sid, np.asarray(p, float)) for sid, p in sites]
     trail_dense = [_densify(t) for t in trails if len(t) > 1]
     nodes = _nodes(_meetings(dense), site_px)
-    _trail_nodes(nodes, dense, trail_dense)
+    _trail_nodes(nodes, dense, trail_dense,
+                 [(len(sites) + k, np.asarray(p, float))
+                  for k, (_, _, p) in enumerate(SIGN_PLACES)])
     adj, along = _graph(dense, nodes)
     forks = _forks(adj)
     all_road = np.concatenate([p for p, _ in dense])
@@ -502,7 +519,9 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
                 if props[q][0] in plants:
                     removed.add(int(q))
         print("signposts: %d, %d%s: %s" % (x, y, what, ", ".join(
-            "%s %.0f px" % (site_px[s][0], d) for s, d, _ in arrows)))
+            "%s %.0f px" % (site_px[s][0] if s < len(site_px) else
+                            SIGN_PLACES[s - len(site_px)][0], d)
+            for s, d, _ in arrows)))
 
     # (the roads' crossroads first, then where a trail leaves a road: APART from the
     # posts already standing; out of the city, then in it)
@@ -529,6 +548,12 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
         if fin["bridge"][max(0, j0 - 4):j0 + 5, max(0, i0 - 4):i0 + 5].any():
             continue
         arrows = _destinations(adj, nodes, n, forks, city_sites if urban else frozenset())
+        # (a trail to a named place: its arrow first, the others the nearest after it)
+        ups = node.get("places", [])
+        if ups:
+            arrows = ups + [a for a in arrows if all(
+                float(a[2] @ o[2]) < math.cos(math.radians(25)) for o in ups)]
+            arrows = sorted(arrows, key=lambda a: a[1])[:ARROWS[1]]
         if len(arrows) < (ARROWS[0] if n in forks else TRAIL_ARROWS):
             continue
         # (the post in the widest corners first, on their bisector)

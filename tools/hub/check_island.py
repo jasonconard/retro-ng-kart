@@ -33,7 +33,7 @@ from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from frost_run import run_crossings
 from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, ribbon_gaps
-from signposts import APART, signed_sites
+from signposts import APART, SIGN_PLACES, signed_sites
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
@@ -69,6 +69,7 @@ SIGNPOST_SITES = (
     ((4934, 7073), ("dojo-arena", "harbour", "rooftop-arena")),
     ((5949, 3584), ("ninja-maze", "dojo-arena", "valhalla")),
     ((10552, 7300), ("soup-forest", "valhalla")),
+    ((11515, 5216), ("skjaldvik", "valhalla")),
     ((17732, 5095), ("ice-arena", "frost-peak")),
     ((10229, 8001), ("soup-forest", "village")),
     ((16106, 10692), ("crater-arena", "village", "volcano-jungle")),
@@ -585,7 +586,8 @@ def main():
                         "first: %s" % (len(aground), ", ".join(
                             "%s (%d, %d)" % a for a in aground[:6])))
     # (the signposts: no destination lost, SIGNPOST_SITES)
-    signed = signed_sites(props, types, [site["id"] for site in info["sites"]])
+    signed = signed_sites(props, types, [site["id"] for site in info["sites"]] +
+                          [sid for sid, _, _ in SIGN_PLACES])
     lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids
             if not any(sid in named and np.hypot(x - u, y - v) < APART
                        for (u, v), named in signed.items())]

@@ -28,7 +28,9 @@ street from the gate to the hall's doors kept free); HOUSES longhouses round the
 far out as they need to stay STREET px from every other building, and within the
 palisade; braziers at the gate and the hall's doors, shield racks along the hall,
 barrels, woodpiles and hides by the houses, runestones; the pier from the shore into
-the lake, the drakkar moored alongside (its hull all on the water).
+the lake, the drakkar moored alongside (its hull all on the water); a short dirt path
+(pier_path: a trail, added after trails.py's) straight from the lake's gap down to the
+pier's foot, the props on it taken away.
 
 What stops the kart (island.ts SOLID_VARIANTS): the buildings, the drakkar, the gate's
 posts, the palisade's sections and the small pieces; not the pier. The props in the
@@ -96,6 +98,11 @@ STREET = 30
 WALL_GAP = 16
 #: px: the props taken away beyond the palisade, round the pier and the drakkar
 CLEAR = 22
+#: The path to the pier: px it starts inside the lake's gap, px past the pier's foot,
+#: px kept free of props each side of it (a trail's half and a margin)
+PATH_IN = 24
+PATH_ONTO = 6
+PATH_CLEAR = 13 + 12
 #: The props left (flying)
 KEEP = {"birds", "butterflies"}
 #: The variants' bits (hub-props.ts VIKING_VILLAGE.bits, VIKING_PROP.bits)
@@ -398,6 +405,33 @@ def village_pieces(fin, cell, seed):
     return pieces, boxes, (c, u, v, (A, B))
 
 
+def _lake_gap():
+    """The palisade's gap toward the lake (px) and the way to the lake (unit)"""
+    c = np.array(TARGET, float)
+    u = np.array(_unit(TOWARD[0] - c[0], TOWARD[1] - c[1]))
+    v = np.array((-u[1], u[0]))
+    A, B = RADII
+    d = np.array(_unit(LAKE_TOWARD[0] - c[0], LAKE_TOWARD[1] - c[1]))
+    theta = math.atan2(float(np.dot(d, v)) / B, float(np.dot(d, u)) / A)
+    return c + u * A * math.cos(theta) + v * B * math.sin(theta), d
+
+
+def pier_path(props, prop_types):
+    """The path from the palisade's lake gap to the pier's foot: a px polyline (a
+    trail), None without the pier"""
+    if "vikingvillage" not in prop_types:
+        return None
+    kind = prop_types.index("vikingvillage")
+    pier = next((p for p in props if p[0] == kind and len(p) > 5 and p[5] == PIER), None)
+    if pier is None:
+        return None
+    gap, d = _lake_gap()
+    a = gap - d * PATH_IN
+    b = np.array(pier[1:3], float) + d * PATH_ONTO
+    n = max(2, int(math.ceil(np.hypot(*(b - a)) / 16)) + 1)
+    return [[int(round(x)), int(round(y))] for x, y in np.linspace(a, b, n)]
+
+
 def place_viking_village(fin, names, props, prop_types, cell, seed):
     """The props with Skjaldvik added (those in its way taken away)"""
     pieces, boxes, (c, u, v, (A, B)) = village_pieces(fin, cell, seed)
@@ -412,8 +446,20 @@ def place_viking_village(fin, names, props, prop_types, cell, seed):
         return any(not box.apart(Box(p[1], p[2], 0, 1, 1), CLEAR) for box in boxes
                    if np.hypot(*(box.c - (p[1], p[2]))) < 160)
 
+    # (and on the path to the pier: from the lake's gap to the pier's foot)
+    gap, d = _lake_gap()
+    pier = next((q for q in pieces if q[5] == PIER and q[0] == "vikingvillage"), None)
+    a = gap - d * PATH_IN
+    b = np.array(pier[1:3], float) + d * PATH_ONTO if pier else a
+
+    def on_path(p):
+        q = np.array((p[1], p[2]), float) - a
+        t = float(np.clip(np.dot(q, b - a) / max(np.dot(b - a, b - a), 1e-9), 0, 1))
+        return np.hypot(*(q - (b - a) * t)) < PATH_CLEAR + 6 * p[3] / 100
+
     near = [p for p in props if abs(p[1] - c[0]) < 700 and abs(p[2] - c[1]) < 700]
-    gone = {id(p) for p in near if in_way(p)}
+    gone = {id(p) for p in near if in_way(p) or
+            (prop_types[p[0]] not in KEEP and on_path(p))}
     kept = [p for p in props if id(p) not in gone]
     print("viking village: %d props taken away" % len(gone))
     return kept + [[prop_types.index(t), x, y, scale, rot, hue]

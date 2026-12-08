@@ -130,6 +130,11 @@ export interface IslandInfo {
   waterColor: Rgb;
   iceColor: Rgb;
   sites: IslandSite[];
+  /**
+   * Places named on the signposts that are not sites (a trail's end: Skjaldvik), their
+   * rows in the names' atlas after the sites' (signposts.py SIGN_NAMES)
+   */
+  signNames?: string[];
   spawn: { x: number; y: number; direction: number };
   roads: [number, number][][];
   /** Each road's half width (map px), else ROAD_HALF (the circuits' roads are wider) */
