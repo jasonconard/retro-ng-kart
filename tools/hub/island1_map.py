@@ -1152,6 +1152,10 @@ def render(data, out_dir):
 REGION = 128  # cells per region file
 HEIGHT_UNIT = 0.1  # map px per Int16 unit
 ROAD_HALF = 1.75  # cells from the centerline (3 points across, ~56 px)
+# The ground under the roads' ribbons' edges (their facets: a cell beyond them, cells
+# from the centerline): never cut down by the banks (shape_banks' no_cut, as the road),
+# or the ribbon's edge dives to the water beside it, a dihedral across the road
+RIBBON_BAND = ROAD_HALF + 1.0
 ROAD_GRADE = 0.3  # the steepest slope of a road (cuts through the passes)
 BRIDGE_CLEARANCE = 10.0  # px above the water under the deck (spec: >= 8)
 GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
@@ -1522,7 +1526,7 @@ def finalize(data):
     wet_near = ndimage.binary_dilation(water, iterations=2)
     s_near = ndimage.grey_dilation(np.where(water, surface, -1.0), size=5)
     clear = BRIDGE_CLEARANCE / HEIGHT_MAX
-    all_pts, all_prof = [], []
+    all_pts, all_prof, all_wet = [], [], []
     grade = ROAD_GRADE * CELL / HEIGHT_MAX  # height fraction per cell
     site_cells = np.array([cell((x, y)) for _, _, x, y in SITES] +
                           [cell(p) for p in FORMER_SITES.values()])
@@ -1601,6 +1605,7 @@ def finalize(data):
         prof = np.where(np.isnan(decks), prof, decks)
         all_pts.append(path)
         all_prof.append(prof)
+        all_wet.append(wet)
         offset += len(path)
     path = np.concatenate(all_pts)
     prof = np.concatenate(all_prof)
@@ -1620,12 +1625,20 @@ def finalize(data):
     shoulder = ~road & (rdist < 8) & ~water & ~lava
     t = smoothstep(ROAD_HALF, 8, rdist)
     h = np.where(road, P, np.where(shoulder, P + (h - P) * t, h))
+    # (the water under a ribbon's edge's facets where the road passes by it, its
+    # centerline dry, not crossing it: a causeway's bank, the road 20's over a channel
+    # (6 256, 4 288); filled at the road's height, or the edge dives to the water)
+    embank = water & ~lava & (rdist <= RIBBON_BAND) & ~np.concatenate(all_wet)[nearest]
+    h = np.where(embank, P, h)
+    water &= ~embank
+    sea &= ~embank
+    lakes &= ~embank
     water &= ~bridge
     lava &= ~bridge
 
     # --- Banks: the land next to the water just above it, then rising gently
     hpx, raised, lowered = shape_banks(np.where(water, surface, h) * HEIGHT_MAX, water,
-                                       sea, bridge | lava, road)
+                                       sea, bridge | lava, road | (rdist <= RIBBON_BAND))
     h = np.where(water, h, hpx / HEIGHT_MAX)
     l_max = ndimage.grey_dilation(np.where(lava, level, -1.0), size=3)
     lbank = ~lava & (l_max > -1) & (h < l_max + 2.5 / HEIGHT_MAX)
@@ -2268,7 +2281,8 @@ def place_props(data, fin, fall_props=()):
     # round Dédale Ninja's moat, its stone base standing straight out of the water:
     # circuits.py's banks_kept)
     fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
-                                 fin["bridge"] | fin["lava"], fin["road"],
+                                 fin["bridge"] | fin["lava"],
+                                 fin["road"] | (fin["road_dist"] <= RIBBON_BAND),
                                  taken | fin["banks_kept"] if "banks_kept" in fin
                                  else taken)
     # (the farms' yards and fields: taken from here on, no plant in them)

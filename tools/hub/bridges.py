@@ -8,8 +8,9 @@ bridge over water that stays water (instead of a mound of earth in the river).
   easing into it with no step;
 - the deck's points (lay_bridges, once the other props are placed: they stay where
   they were): the road's points over the water and a ring beside them (DECK_WIDEN
-  cells) keep the deck's height (the kart rolls on it) and get both the water and the
-  bridge bits: the engine draws them as the water under the deck (its level read
+  cells) keep the deck's height (the kart rolls on it), the water beside the road
+  within that width up to SIDE_PAD beyond the crossing too (its ribbon's edge never
+  over a bank), and get both the water and the bridge bits: the engine draws them as the water under the deck (its level read
   from the water beside), the kart never falls in;
 - the bridge itself: props along the road, one per span (BRIDGE_TYPES, a model of
   unit length stretched to fit by its scale), from bank to bank: a stone arch on the
@@ -37,6 +38,12 @@ DECK_PAD = ABUTMENT + 16
 RAMP = 192
 #: Samples (half cells) of the road around its water counted in the crossing
 PAD = 2
+#: The water beside the road this far (map px) beyond its crossing along it (its level
+#: deck, DECK_PAD, and the ramp's first rows) within the deck's width also decked: the
+#: bank's water reaching under the ribbon's edge next to an abutment (a river along the
+#: road there) left a facet down to the water under its edge, a dihedral across the
+#: road at the deck's end (road 5's bridge, (11 290, 9 530))
+SIDE_PAD = DECK_PAD + 96
 #: Longer than this (map px): a deck on piers whatever the biome
 LONG = 400
 #: The biomes of the wooden bridges (with the mushroom trail)
@@ -136,9 +143,14 @@ def lay_bridges(fin, cell, names, prop_types, a_bits, road_half, trail):
     step = np.concatenate([[0], np.hypot(*np.diff(path, axis=0).T)])
     # (the roads are concatenated: no length across from one to the next)
     arc = np.cumsum(np.where(step > 2, 0, step)) * cell
+    # (each sample's road: the samples of the crossing's own road only)
+    seg = np.cumsum(step > 2)
     cross_id = np.full(len(path), -1)
     for n, (s0, s1, _) in enumerate(fin["crossings"]):
         cross_id[max(0, s0 - PAD):s1 + PAD + 1] = n
+        beside = (seg == seg[s0]) & (arc >= arc[s0] - SIDE_PAD) & \
+            (arc <= arc[s1] + SIDE_PAD)
+        cross_id[beside & (cross_id < 0)] = n
     on = cross_id[fin["road_i"]] >= 0
     deck = on & (fin["water"] | fin["bridge"]) & ~fin["lava"] & \
         (fin["road_dist"] <= road_half + DECK_WIDEN)
