@@ -1123,7 +1123,8 @@ Today (base px, props, the export's summary):
   south, (16 255, 6 401)–(16 486, 6 502)) as `frostvault` 1 vault sections every 24 px (36 px long, ceiling 26 px, a
   lamp 2 on every other one) between portals 4 at both ends, each leaning with the road
   (SLOPED_PROPS 32: hue = bits + 32 × code); its safety nets `frostvault` 8 every 24
-  px; its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two
+  px (along the cliff, and along the ridges walled between the lacets' legs: the
+  race's `ridge_nets`, frost_peak_map.py, on the `walls` mask's ridge, showing it); its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two
   `cablestation` 1 at 83 %, its pylons placed where the relief needs them
   (`lift_supports`, as frost.ts `liftSupports` in the race: each span as long as it
   can, 60..170 px, its cables, straight with a light sag, never less than 28 px over
@@ -1138,7 +1139,7 @@ Today (base px, props, the export's summary):
   chevron boards (the race's `frost-chevron`: posts, a board, red chevrons; their
   posts and the finish banner's the only solids). Vault walls stop the kart
   (SOLID_VARIANTS: walls at ±30.1 units, portal rock, net posts); the camera (8 px up)
-  passes under the 26 px ceiling. 696 props (48 vault sections, 4 portals, 23 nets,
+  passes under the 26 px ceiling. 722 props (48 vault sections, 4 portals, 49 nets,
   8 pylons, 23 spans, 22 banners, 4 chevron boards, 1 finish). (hub-props.ts
   `PropMaterials.resize` keeps a grown mesh's userData: a sloped prop's mesh grown
   past its first size had lost its `hubSlope`, its spans and vaults then drawn flat.)
