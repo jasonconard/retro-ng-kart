@@ -338,6 +338,9 @@ ILLUSIONS_TRACK = (19400 / (W * CELL), 18080 / (H * CELL))
 # east to its tower's main door (taking the kart up onto the deck; the spur laid after
 # SITES_ON_ROAD)
 ROOFTOP_CORNER = (0.15, 0.51)
+#: Where its spur road turns straight in to the tower's main door (on the tower's
+#: middle line: the door halfway between its two climbing lanes, facade_climb.py)
+ROOFTOP_DOOR_RUN = (4600 / (W * CELL), 10400 / (H * CELL))
 # Neon Harbour's container port at the end of the road from the south, on the bay
 # (its site before its track was laid into the island north-west of it, across the
 # river's mouth: the port still dressed there, neon_harbour.py); its spur road from the
@@ -696,7 +699,10 @@ ARCH_SLIDES = {}
 SITES_ON_ROAD = _sites_on_road()
 # (to Toit Néon's deck, from where its arch stood on the road up the ramp to its start;
 # last, as Cratère's: laid late, LATE_ROADS)
+# (its last stretch straight in to the door on the tower's middle, ROOFTOP_DOOR_RUN px:
+# the door between its two climbing lanes, facade_climb.py)
 ROADS.append([SITES_ON_ROAD["rooftop-arena"],
+              ROOFTOP_DOOR_RUN,
               next((x, y) for s, _, x, y in SITES if s == "rooftop-arena")])
 # (to Neon Harbour's roundabout, down the river's west bank; the very last: laid after
 # the late circuits, LATE_ROADS_AFTER)

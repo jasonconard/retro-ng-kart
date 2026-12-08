@@ -33,6 +33,12 @@ export const CLIMB_SIDE = 16;
 export const CLIMB_AIM = 40;
 export const CLIMB_AXIS = 20;
 
+/**
+ * The chase camera kept this far (map px) out from the lane's wall (the façades either
+ * side of it a little further out than its surface), or over the deck
+ */
+export const CLIMB_CAMERA_MARGIN = 6;
+
 /** A climbing lane's frame on the map */
 interface Lane {
   fold: AntiGravityFold;
@@ -150,6 +156,45 @@ export class HubClimbs {
   /** The ground's height in a lane's corridor (its flat start's), NaN elsewhere */
   heightAt(x: number, y: number): number {
     return this.zone(x, y)?.fold.base ?? Number.NaN;
+  }
+
+  /** (x, y) in a lane's corridor (or its room) */
+  inLane(x: number, y: number): boolean {
+    return this.zone(x, y) !== null;
+  }
+
+  /**
+   * The kart at (x, y) in a lane's corridor: a world point (the chase camera: world y
+   * the map's -y) kept out of the tower, outside its wall (CLIMB_CAMERA_MARGIN px out
+   * from the lane's wall, where it is drawn) or over its deck, moved the shorter way
+   * when inside. True when moved.
+   */
+  keepOut(
+    x: number,
+    y: number,
+    point: { x: number; y: number; z: number }
+  ): boolean {
+    const lane = this.zone(x, y);
+    if (!lane) {
+      return false;
+    }
+    // (past the lane's edge where it is drawn: its wall `radius` px on, the deck over)
+    const d =
+      (point.x - lane.ox - lane.bottomX) * lane.nx +
+      (-point.y - lane.oy - lane.bottomY) * lane.ny;
+    const into = d - (lane.fold.radius - CLIMB_CAMERA_MARGIN);
+    const under =
+      lane.fold.base + (lane.fold.rise ?? 0) + CLIMB_CAMERA_MARGIN - point.z;
+    if (into <= 0 || under <= 0) {
+      return false;
+    }
+    if (into <= under) {
+      point.x -= lane.nx * into;
+      point.y += lane.ny * into;
+    } else {
+      point.z += under;
+    }
+    return true;
   }
 
   /**
