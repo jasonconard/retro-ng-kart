@@ -1,6 +1,6 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (42, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (43, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...) and the wildlife (10 species
  * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -302,6 +302,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       at("longhall", 11_826, 3032),
       at("longhall", 11_416, 3752),
     ],
+    radius: L,
+  },
+  {
+    // (a player's idea: the Viking village by the forest's lake, its great hall in
+    // the middle, tools/hub/viking_village.py)
+    id: "skjaldvik",
+    name: nameAt("vikingvillage", 13_300, 5340, "Skjaldvik"),
+    region: "nord",
+    biome: "taiga",
+    description:
+      "Derrière sa palissade, des maisons longues aux têtes de dragon et un drakkar amarré au ponton. Le soir, tout le village se réchauffe autour du feu.",
+    points: [at("vikingvillage", 13_300, 5340)],
     radius: L,
   },
   // ---- Les montagnes ----

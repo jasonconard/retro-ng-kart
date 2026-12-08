@@ -13,6 +13,8 @@ import {
   PropPlacer,
   SIGNPOST_KM,
   SIGNPOST_SITE,
+  VIKING_PROP,
+  VIKING_VILLAGE,
 } from "./hub-props";
 import {
   FLOOR_PROPS,
@@ -2488,5 +2490,103 @@ describe("hub props: the dragon's skeleton", () => {
     const count = propModel("dragonbone")?.getAttribute("position").count ?? 0;
     // (~3 600 vertices, all its pieces in each instance: ~22 instances near)
     expect(count).toBeLessThan(5000);
+  });
+});
+
+describe("hub props: Skjaldvik, the Viking village", () => {
+  /** A variant's vertices (x, y, z: model units) and their red (glowing above 1.5) */
+  function vertices(
+    type: string,
+    bit: number
+  ): [number, number, number, number][] {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const out: [number, number, number, number][] = [];
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === bit && position && color) {
+        out.push([
+          position.getX(i),
+          position.getY(i),
+          position.getZ(i),
+          color.getX(i),
+        ]);
+      }
+    }
+    return out;
+  }
+
+  it("draws its buildings and its small pieces as parts, one bit each", () => {
+    for (const [type, bits] of [
+      ["vikingvillage", VIKING_VILLAGE.bits],
+      ["vikingprop", VIKING_PROP.bits],
+    ] as const) {
+      const part = propModel(type)?.getAttribute("hubPart");
+      const seen = new Set<number>();
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        seen.add(part?.getX(i) ?? 0);
+      }
+      expect(
+        [...seen].sort((a, b) => a - b),
+        type
+      ).toEqual(Object.values(bits).sort((a, b) => a - b));
+    }
+  });
+
+  it("keeps the low parts of its buildings within their solids", () => {
+    const { bits } = VIKING_VILLAGE;
+    for (const bit of [bits.house, bits.hall]) {
+      const [hx, hy] = SOLID_VARIANTS["vikingvillage"][bit] as readonly [
+        number,
+        number,
+      ];
+      for (const [x, y, z] of vertices("vikingvillage", bit)) {
+        // (under the eaves: the roof and its dragons reach out over the kart)
+        if (z < 5) {
+          expect(Math.abs(x)).toBeLessThanOrEqual(hx + 0.01);
+          expect(Math.abs(y)).toBeLessThanOrEqual(hy + 0.01);
+        }
+      }
+    }
+    // (the gate: the kart drives between its two posts; its pier stops nothing)
+    for (const [x, , z] of vertices("vikingvillage", bits.gate)) {
+      if (z < 12) {
+        expect(Math.abs(x)).toBeGreaterThan(9);
+      }
+    }
+    const posts = SOLID_VARIANTS["vikingvillage"][
+      bits.gate
+    ] as readonly SolidBox[];
+    expect(posts.length).toBe(2);
+    expect(SOLID_VARIANTS["vikingvillage"][bits.pier]).toBe(0);
+  });
+
+  it("floats its drakkar, its keel under the water", () => {
+    const ship = vertices("vikingvillage", VIKING_VILLAGE.bits.drakkar);
+    expect(Math.min(...ship.map(([, , z]) => z))).toBeLessThan(-2);
+    expect(Math.max(...ship.map(([, , z]) => z))).toBeGreaterThan(20);
+  });
+
+  it("glows at its fires, not on its runestones (painted, not magic)", () => {
+    const bits = VIKING_PROP.bits;
+    for (const bit of [bits.campfire, bits.brazier]) {
+      expect(vertices("vikingprop", bit).some(([, , , red]) => red > 1.5)).toBe(
+        true
+      );
+    }
+    expect(
+      vertices("vikingprop", bits.runestone).some(([, , , red]) => red > 1.5)
+    ).toBe(false);
+  });
+
+  it("stays light enough to draw on a phone", () => {
+    // (every piece in each instance: ~9 buildings and ~40 small pieces near; ~9 700
+    // and ~2 800 vertices today)
+    const village =
+      propModel("vikingvillage")?.getAttribute("position").count ?? 0;
+    const small = propModel("vikingprop")?.getAttribute("position").count ?? 0;
+    expect(village).toBeLessThan(10_000);
+    expect(small).toBeLessThan(3200);
   });
 });

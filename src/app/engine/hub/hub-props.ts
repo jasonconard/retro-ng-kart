@@ -2011,6 +2011,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * going down, its pelvis, a segment of its tail, its tail's tip, a wing or a leg:
    * PARTS, its variants (dragonBoneParts) */
   dragonbone: () => undefined,
+  // ---- Skjaldvik, the Viking village in the taiga (viking_village.py) ----
+  /** A longhouse, the great hall, the drakkar, the pier or the palisade's gate: PARTS,
+   * its variants (vikingVillageParts) */
+  vikingvillage: () => undefined,
+  /** A palisade's section, a shield rack, barrels, the campfire, a brazier, a hide on
+   * its frame, a woodpile or a runestone: PARTS, its variants (vikingPropParts) */
+  vikingprop: () => undefined,
 };
 
 const EGG_SHELL = "#f6d898";
@@ -10204,13 +10211,18 @@ function slab(
   }
 }
 
-/** A glowing stroke on a face y = constant, from (x0, z0) to (x1, z1), w wide */
+/**
+ * A glowing stroke on a face y = constant, from (x0, z0) to (x1, z1), w wide (or a
+ * painted one: its `color`, not `bright`)
+ */
 function runeStroke(
   b: LowPolyBuilder,
   y: number,
   from: [number, number],
   to: [number, number],
-  w = 0.36
+  w = 0.36,
+  color = RUNE_GLOW,
+  bright = true
 ) {
   const [x0, z0] = from;
   const [x1, z1] = to;
@@ -10223,8 +10235,8 @@ function runeStroke(
     [x1 + nx, y, z1 + nz],
     [x1 - nx, y, z1 - nz],
     [x0 - nx, y, z0 - nz],
-    RUNE_GLOW,
-    true,
+    color,
+    bright,
     true
   );
 }
@@ -10466,9 +10478,14 @@ function greatHall(b: LowPolyBuilder) {
  * Valhalla's longship drawn up on its rollers (valhalla_hall.py), along y, its dragon
  * prow toward +y: a clinker hull in strakes, its sheer rising to the stem and the
  * curled stern, a deck, the mast and its striped sail, a row of shields along each
- * gunwale, props holding it upright. Within half 10 x 34 (island.ts SOLID_VARIANTS)
+ * gunwale, props holding it upright (`beached`; afloat, none: the Viking village's
+ * drakkar). Within half 10 x 34 (island.ts SOLID_VARIANTS)
  */
-function longship(b: LowPolyBuilder) {
+function longship(
+  b: LowPolyBuilder,
+  beached = true,
+  shield: typeof roundShield = roundShield
+) {
   const half = 30;
   const beam = (y: number) =>
     Math.max(0.4, 7 * Math.pow(Math.max(0, 1 - (y / half) ** 2), 0.7));
@@ -10578,7 +10595,7 @@ function longship(b: LowPolyBuilder) {
   let paint = 0;
   for (let y = -20; y <= 20; y += 5) {
     for (const s of [-1, 1]) {
-      roundShield(
+      shield(
         b,
         [s * (beam(y) + 0.3), y, sheer(y) - 1.4],
         s,
@@ -10589,6 +10606,9 @@ function longship(b: LowPolyBuilder) {
     }
   }
   // The rollers under its keel, the props holding it upright
+  if (!beached) {
+    return;
+  }
   for (const y of [-17, 0, 17]) {
     b.prism([-8, y, 0.7], [8, y, 0.7], 0.7, 0.7, 6, WOOD_DARK);
   }
@@ -10812,6 +10832,733 @@ function ghostTree(b: LowPolyBuilder) {
   for (const tip of tips) {
     b.blob(tip, 0.6, 0.6, GHOST_GLOW, 0.2, true);
   }
+}
+
+// ---- Skjaldvik, the Viking village in the taiga (tools/hub/viking_village.py) ----
+
+const VIK_LOG = "#6b4a30";
+const VIK_LOG_LIGHT = "#86603c";
+const VIK_LOG_DARK = "#463022";
+const VIK_THATCH = ["#5b4a30", "#4a3c26"];
+const VIK_SHINGLE = [NORD_ROOF, NORD_ROOF_DARK];
+const VIK_TURF = "#4f6a3a";
+const VIK_SHUTTER = "#3a2a1e";
+const VIK_HIDE = "#b48a5a";
+const VIK_HIDE_DARK = "#8f6a42";
+const VIK_PAINT_RED = "#a8302a";
+/** The shields' paints: each face in two of them (vikingShield) */
+const VIK_SHIELDS = [
+  ["#b8352c", "#e6dcc4"],
+  ["#2f5c9c", "#e6dcc4"],
+  ["#d6a637", "#1f1f24"],
+  ["#3f7a4a", "#d6a637"],
+  ["#e6dcc4", "#b8352c"],
+] as const;
+
+/**
+ * The village's pieces (model units, a map px each 1.5 at scale 100): the variants'
+ * bits; a longhouse's and the great hall's numbers (vikingHouse: their walls' half
+ * width and half length, their walls' height, their ridge's, the roof's overhang);
+ * the drakkar's draft (its model sunk so, its keel under the water); the pier (its
+ * half width, from y0 to y1 along +y, its land end at the origin, its deck's height);
+ * the gate's posts (at x ±post)
+ */
+export const VIKING_VILLAGE = {
+  bits: { house: 1, hall: 2, drakkar: 4, pier: 8, gate: 16 },
+  house: { w: 7.5, l: 18, wall: 6, ridge: 15, over: 1.6 },
+  hall: { w: 13, l: 29, wall: 8.5, ridge: 24, over: 2.2 },
+  draft: 4.2,
+  pier: { half: 4.5, y0: -4, y1: 52, deck: 1.4 },
+  gate: { post: 12 },
+};
+/**
+ * The village's small pieces' bits; a palisade's section's length (along x)
+ */
+export const VIKING_PROP = {
+  bits: {
+    palisade: 1,
+    rack: 2,
+    barrels: 4,
+    campfire: 8,
+    brazier: 16,
+    hide: 32,
+    woodpile: 64,
+    runestone: 128,
+  },
+  palisade: 36,
+};
+
+type VikingHouseSize = typeof VIKING_VILLAGE.house;
+
+/**
+ * A painted round shield at c facing along (nx, ny): its face in eight sectors of its
+ * two paints (a pinwheel), a rim of dark wood, a small iron boss (roundShield's
+ * lighter cousin: a few dozen on a hall)
+ */
+function vikingShield(
+  b: LowPolyBuilder,
+  c: Vec,
+  nx: number,
+  ny: number,
+  r: number,
+  color: string
+) {
+  const pair = VIK_SHIELDS.find(([first]) => first === color) ?? VIK_SHIELDS[0];
+  const t = 0.25;
+  const at = (a: number, rr: number, out: number): Vec => [
+    c[0] + nx * out - ny * Math.cos(a) * rr,
+    c[1] + ny * out + nx * Math.cos(a) * rr,
+    c[2] + Math.sin(a) * rr,
+  ];
+  const sides = 8;
+  const centre: Vec = [c[0] + nx * t, c[1] + ny * t, c[2]];
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    b.tri(centre, at(a0, r, t), at(a1, r, t), pair[i % 2], true);
+    quad(
+      b,
+      at(a0, r, t),
+      at(a1, r, t),
+      at(a1, r * 1.05, -t),
+      at(a0, r * 1.05, -t),
+      NORD_WOOD_DARK,
+      false,
+      true
+    );
+  }
+  const tip: Vec = [c[0] + nx * (t + 0.6), c[1] + ny * (t + 0.6), c[2]];
+  for (let i = 0; i < 4; i++) {
+    const a0 = (i / 4) * Math.PI * 2 + 0.4;
+    const a1 = ((i + 1) / 4) * Math.PI * 2 + 0.4;
+    b.tri(at(a0, r * 0.28, t), at(a1, r * 0.28, t), tip, NORD_IRON, true);
+  }
+}
+
+/**
+ * A carved dragon's head at the end of a gable's board (its base), its neck rising
+ * out along x (`sx`), its snout out of the gable along y (`sy`), k its size
+ */
+function vikingDragonHead(
+  b: LowPolyBuilder,
+  base: Vec,
+  sx: number,
+  sy: number,
+  k: number,
+  color: string,
+  eye: string
+) {
+  const neck: Vec = [base[0] + sx * 0.7 * k, base[1], base[2] + 1.6 * k];
+  b.prism(base, neck, 0.42 * k, 0.4 * k, 4, color);
+  const snout: Vec = [
+    neck[0] + sx * 0.3 * k,
+    neck[1] + sy * 2.6 * k,
+    neck[2] + 0.1 * k,
+  ];
+  b.prism(neck, snout, 0.55 * k, 0.16 * k, 4, color);
+  // (its open jaw, its crest behind, its eyes)
+  b.prism(
+    [neck[0], neck[1], neck[2] - 0.35 * k],
+    [neck[0] + sx * 0.2 * k, neck[1] + sy * 2 * k, neck[2] - 1 * k],
+    0.3 * k,
+    0.08 * k,
+    3,
+    color
+  );
+  b.tri(
+    [neck[0], neck[1], neck[2] + 0.3 * k],
+    [neck[0], neck[1] - sy * 1.3 * k, neck[2] + 0.2 * k],
+    [neck[0], neck[1] - sy * 0.4 * k, neck[2] + 1.5 * k],
+    color,
+    true
+  );
+  for (const side of [-1, 1]) {
+    b.tri(
+      [neck[0] + side * 0.5 * k, neck[1] + sy * 0.6 * k, neck[2] + 0.35 * k],
+      [neck[0] + side * 0.5 * k, neck[1] + sy * 1 * k, neck[2] + 0.35 * k],
+      [neck[0] + side * 0.45 * k, neck[1] + sy * 0.8 * k, neck[2] + 0.6 * k],
+      eye,
+      true
+    );
+  }
+}
+
+/**
+ * A longhouse (`hall`: the great hall) along y, its door at its front gable (+y): its
+ * stone footing carried down under the ground, walls of round logs (their courses
+ * crossing at the corners, their cut ends out), boarded gables, a steep roof (dark
+ * thatch with a turf ridge on a house, dark shingles on the hall) past the gables,
+ * crossed bargeboards at both gables ending in carved dragon heads, a smoke hole, its
+ * shutters lit at night (lamp); the hall's doors open on its fire (glowing), its
+ * carved posts, painted shields under its eaves. Within its walls' half width + 1.1,
+ * half length + 1.1 (island.ts SOLID_VARIANTS)
+ */
+function vikingHouse(b: LowPolyBuilder, s: VikingHouseSize, hall: boolean) {
+  const { w, l, wall, ridge, over } = s;
+  const foot = 0.6;
+  const roof = hall ? VIK_SHINGLE : VIK_THATCH;
+  b.box(
+    [0, 0, FOOTING_Z],
+    2 * w + 1.4,
+    2 * l + 1.4,
+    foot - FOOTING_Z,
+    0,
+    NORD_STONE_DARK
+  );
+  b.box([0, 0, foot], 2 * w - 0.6, 2 * l - 0.6, wall - foot, 0, VIK_LOG_DARK);
+  // The log walls: the long walls' courses, the gables' between them
+  const courses = hall ? 6 : 4;
+  const r = (wall - foot) / (2 * courses);
+  for (let k = 0; k < courses; k++) {
+    const z = foot + r * (2 * k + 1);
+    for (const side of [-1, 1]) {
+      b.prism(
+        [side * w, -side * (l + 1), z],
+        [side * w, side * (l + 1), z],
+        r * 1.1,
+        r * 1.1,
+        5,
+        k % 2 ? VIK_LOG : VIK_LOG_LIGHT,
+        STUMP_CUT
+      );
+      b.prism(
+        [-side * (w + 1), side * l, z + r * 0.5],
+        [side * (w + 1), side * l, z + r * 0.5],
+        r,
+        r,
+        5,
+        k % 2 ? VIK_LOG_LIGHT : VIK_LOG,
+        STUMP_CUT
+      );
+    }
+  }
+  // The gables: boarded up to the roof
+  const reach = w + over;
+  const eave = wall + 0.2;
+  const roofAt = (x: number) =>
+    eave + (ridge - eave) * (1 - Math.abs(x) / reach);
+  for (const side of [-1, 1]) {
+    const y = side * (l + 0.2);
+    const outline: Vec[] = [
+      [-w, y, wall],
+      [w, y, wall],
+      [w, y, roofAt(w)],
+      [0, y, ridge - 0.3],
+      [-w, y, roofAt(w)],
+    ];
+    for (let i = 1; i + 1 < outline.length; i++) {
+      b.tri(outline[0], outline[i], outline[i + 1], VIK_LOG_DARK, true);
+    }
+    for (const x of [-w * 0.5, 0, w * 0.5]) {
+      const yy = y + side * 0.12;
+      quad(
+        b,
+        [x - 0.3, yy, wall],
+        [x + 0.3, yy, wall],
+        [x + 0.3, yy, roofAt(x) - 0.4],
+        [x - 0.3, yy, roofAt(x) - 0.4],
+        VIK_LOG
+      );
+    }
+  }
+  // The roof: its two sides past the gables, in strips and two courses, the eaves'
+  // thick edge, its ridge (turf on a house, a beam on the hall), the smoke hole
+  const len = l + over + 0.6;
+  const strips = hall ? 6 : 4;
+  for (let k = 0; k < strips; k++) {
+    const y0 = -len + (2 * len * k) / strips;
+    const y1 = -len + (2 * len * (k + 1)) / strips;
+    for (const side of [-1, 1]) {
+      const at = (y: number, t: number): Vec => [
+        side * reach * (1 - t),
+        y,
+        eave + (ridge - eave) * t,
+      ];
+      for (let c = 0; c < 2; c++) {
+        quad(
+          b,
+          at(y0, c / 2),
+          at(y1, c / 2),
+          at(y1, (c + 1) / 2),
+          at(y0, (c + 1) / 2),
+          roof[(k + c) % 2],
+          false,
+          true
+        );
+      }
+      quad(
+        b,
+        [side * reach, y0, eave],
+        [side * reach, y1, eave],
+        [side * reach, y1, eave - 0.9],
+        [side * reach, y0, eave - 0.9],
+        roof[1],
+        false,
+        true
+      );
+    }
+  }
+  b.prism(
+    [0, -len, ridge + 0.2],
+    [0, len, ridge + 0.2],
+    0.8,
+    0.8,
+    4,
+    hall ? NORD_WOOD_DARK : VIK_TURF
+  );
+  b.box([0, hall ? 0 : -l * 0.3, ridge - 0.6], 2.4, 3.2, 1.8, 0, VIK_LOG_DARK);
+  // The crossed bargeboards at both gables, their carved dragon heads
+  const k = hall ? 1.5 : 1;
+  for (const side of [-1, 1]) {
+    const y = side * (len + 0.15);
+    const slope = (ridge - eave) / reach;
+    for (const across of [-1, 1]) {
+      const start: Vec = [across * reach, y, eave - 0.3];
+      const cross = 3 * k;
+      const tip: Vec = [-across * cross, y, ridge + cross * slope];
+      b.prism(start, tip, 0.45 * k, 0.4 * k, 4, VIK_LOG_LIGHT);
+      vikingDragonHead(
+        b,
+        tip,
+        -across,
+        side,
+        k,
+        hall ? NORD_WOOD_LIGHT : VIK_LOG_LIGHT,
+        hall ? NORD_GOLD : VIK_PAINT_RED
+      );
+    }
+  }
+  // The door at the front gable, its posts and lintel
+  const front = l + r + 0.2;
+  const dw = hall ? 3.2 : 1.8;
+  const dh = hall ? 7 : 4.6;
+  quad(
+    b,
+    [-dw, front, foot],
+    [dw, front, foot],
+    [dw, front, foot + dh],
+    [-dw, front, foot + dh],
+    hall ? HALL_FIRE : VIK_SHUTTER,
+    hall
+  );
+  for (const x of [-dw - 0.5, dw + 0.5]) {
+    b.box([x, front, foot - 0.2], 1, 0.9, dh + 0.8, 0, NORD_WOOD_DARK);
+    if (hall) {
+      b.prism(
+        [x, front + 0.5, foot + dh + 0.6],
+        [x, front + 1.6, foot + dh + 2.2],
+        0.5,
+        0.15,
+        4,
+        NORD_GOLD
+      );
+    }
+  }
+  b.box([0, front, foot + dh], 2 * dw + 2.2, 0.9, 1, 0, NORD_WOOD_DARK);
+  // The shutters along the long walls, lit at night
+  const shutters = hall ? [-18, -6, 6, 18] : [-9, 7];
+  const zs = hall ? [4.4, 6.4] : [2.8, 4.4];
+  let id = 0;
+  for (const y of shutters) {
+    for (const side of [-1, 1]) {
+      const x = side * (w + r * 1.1 + 0.15);
+      lamp(b, id++, () =>
+        quad(
+          b,
+          [x, y - 0.9, zs[0]],
+          [x, y + 0.9, zs[0]],
+          [x, y + 0.9, zs[1]],
+          [x, y - 0.9, zs[1]],
+          VIK_SHUTTER,
+          false,
+          true
+        )
+      );
+    }
+  }
+  // The hall's painted shields under its eaves, both walls
+  if (hall) {
+    let paint = 0;
+    for (let y = -24; y <= 24; y += 8) {
+      for (const side of [-1, 1]) {
+        vikingShield(
+          b,
+          [side * (w + r * 1.1 + 0.4), y + 2.5, wall - 1.6],
+          side,
+          0,
+          1.7,
+          VIK_SHIELDS[paint++ % VIK_SHIELDS.length][0]
+        );
+      }
+    }
+  }
+}
+
+/** The pier (VIKING_VILLAGE.pier): planks on two beams on piles, two mooring posts */
+function vikingPier(b: LowPolyBuilder) {
+  const { half, y0, y1, deck } = VIKING_VILLAGE.pier;
+  const n = 10;
+  for (let k = 0; k < n; k++) {
+    const a = y0 + ((y1 - y0) * k) / n;
+    const c = y0 + ((y1 - y0) * (k + 1)) / n;
+    quad(
+      b,
+      [-half, a, deck],
+      [half, a, deck],
+      [half, c, deck],
+      [-half, c, deck],
+      k % 2 ? NORD_WOOD_LIGHT : VIK_LOG_LIGHT
+    );
+  }
+  for (const s of [-1, 1]) {
+    b.prism(
+      [s * (half - 0.3), y0, deck - 0.6],
+      [s * (half - 0.3), y1, deck - 0.6],
+      0.5,
+      0.5,
+      4,
+      NORD_WOOD_DARK
+    );
+    for (let y = y0 + 6; y <= y1; y += 10) {
+      b.prism(
+        [s * (half - 0.2), y, -9],
+        [s * (half - 0.2), y, deck + 0.4],
+        0.55,
+        0.55,
+        5,
+        VIK_LOG_DARK
+      );
+    }
+    b.prism(
+      [s * (half - 0.6), y1 - 1, deck],
+      [s * (half - 0.6), y1 - 1, deck + 3],
+      0.6,
+      0.5,
+      5,
+      VIK_LOG,
+      STUMP_CUT
+    );
+  }
+}
+
+/**
+ * The palisade's gate: two great posts (x ±post) ending in carved dragon heads, a
+ * lintel and its little roof with crossed boards, a shield on it; the kart drives
+ * between the posts
+ */
+function vikingGate(b: LowPolyBuilder) {
+  const { post } = VIKING_VILLAGE.gate;
+  for (const s of [-1, 1]) {
+    b.prism([s * post, 0, -5], [s * post, 0, 19], 1.8, 1.6, 6, VIK_LOG);
+    b.prism([s * post, 0, 19], [s * post, 0, 20.5], 1.6, 0.6, 6, VIK_LOG_LIGHT);
+    vikingDragonHead(
+      b,
+      [s * post, 1.2, 17],
+      0,
+      1,
+      1.3,
+      VIK_LOG_LIGHT,
+      VIK_PAINT_RED
+    );
+    // (its knotwork painted down the front)
+    for (let z = 4; z < 14; z += 3) {
+      runeStroke(
+        b,
+        1.65,
+        [s * post - 0.6, z],
+        [s * post + 0.6, z + 1.4],
+        0.3,
+        VIK_PAINT_RED,
+        false
+      );
+    }
+  }
+  b.box([0, 0, 14.5], 2 * post + 2.5, 2.4, 1.8, 0, VIK_LOG);
+  // (the lintel's little roof)
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [-post - 2, s * 2.2, 16.1],
+      [post + 2, s * 2.2, 16.1],
+      [post + 2, 0, 18.2],
+      [-post - 2, 0, 18.2],
+      NORD_ROOF,
+      false,
+      true
+    );
+  }
+  for (const s of [-1, 1]) {
+    b.prism(
+      [s * (post + 2), -2.4, 16],
+      [s * (post + 3.5), 0, 19.5],
+      0.35,
+      0.3,
+      4,
+      VIK_LOG_LIGHT
+    );
+  }
+  vikingShield(b, [0, 1.4, 15.4], 0, 1, 2.4, VIK_SHIELDS[0][0]);
+}
+
+/**
+ * Skjaldvik's buildings (tools/hub/viking_village.py), one per variant (the prop's
+ * 6th number, a bit each, VIKING_VILLAGE.bits), each within its solid (island.ts
+ * SOLID_VARIANTS): a longhouse (1), the great hall (2), the drakkar moored at the
+ * pier (4: Valhalla's longship afloat, its painted shields, its keel under the water),
+ * the pier (8: the kart rolls over it), the palisade's gate (16: the kart drives
+ * between its posts)
+ */
+function vikingVillageParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits, house, hall, draft } = VIKING_VILLAGE;
+  part(bits.house, 1, 0, () => vikingHouse(b, house, false));
+  part(bits.hall, 1, 0, () => vikingHouse(b, hall, true));
+  part(bits.drakkar, 1, 0, () => {
+    const from = b.vertexCount;
+    longship(b, false, vikingShield);
+    b.lift(from, -draft);
+  });
+  part(bits.pier, 1, 0, () => vikingPier(b));
+  part(bits.gate, 1, 0, () => vikingGate(b));
+}
+
+/**
+ * Skjaldvik's small pieces (tools/hub/viking_village.py), one per variant (the prop's
+ * 6th number, a bit each, VIKING_PROP.bits), each within its solid (island.ts
+ * SOLID_VARIANTS):
+ *
+ * - 1: a palisade's section along x (VIKING_PROP.palisade long): sharpened stakes, two
+ *   rails behind;
+ * - 2: a rack of painted round shields, a spear;
+ * - 4: three barrels, one lying;
+ * - 8: the campfire: a ring of stones, logs in a tipi, flames and embers glowing, two
+ *   log benches;
+ * - 16: an iron brazier on its three legs, glowing;
+ * - 32: a hide stretched on its frame of poles;
+ * - 64: a woodpile, its cut ends out;
+ * - 128: a runestone, its serpent's band and runes painted red
+ */
+function vikingPropParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = VIKING_PROP.bits;
+  part(bits.palisade, 1, 0, () => {
+    const half = VIKING_PROP.palisade / 2;
+    const stakes = 9;
+    for (let k = 0; k < stakes; k++) {
+      const x = -half + ((k + 0.5) * VIKING_PROP.palisade) / stakes;
+      const h = 10.5 + ((k * 5) % 3) * 0.8;
+      b.prism(
+        [x, 0, -6],
+        [x, 0, h],
+        1.45,
+        1.4,
+        4,
+        k % 2 ? VIK_LOG : VIK_LOG_DARK
+      );
+      b.prism([x, 0, h], [x, 0, h + 2.4], 1.4, 0.05, 4, VIK_LOG_LIGHT);
+    }
+    for (const z of [3, 7.5]) {
+      b.prism([-half, -1.6, z], [half, -1.6, z], 0.4, 0.4, 4, NORD_WOOD_DARK);
+    }
+  });
+  part(bits.rack, 1, 0, () => {
+    for (const x of [-6, 6]) {
+      b.prism([x, 0, -1], [x, 0, 8], 0.45, 0.4, 4, NORD_WOOD_DARK);
+    }
+    b.prism([-6.4, 0.4, 7], [6.4, 0.4, 7], 0.35, 0.35, 4, VIK_LOG);
+    for (const [k, x] of [-4, 0, 4].entries()) {
+      vikingShield(
+        b,
+        [x, 0.9, 4.6],
+        0,
+        1,
+        2.2,
+        VIK_SHIELDS[(k * 2 + 1) % VIK_SHIELDS.length][0]
+      );
+    }
+    b.prism([5.2, -0.9, 0], [6.5, 0.5, 11], 0.18, 0.18, 4, WOOD_DARK);
+    b.prism([6.5, 0.5, 11], [6.62, 0.63, 12.6], 0.35, 0.02, 4, NORD_IRON);
+  });
+  part(bits.barrels, 1, 0, () => {
+    for (const [x, y] of [
+      [-1.4, -0.6],
+      [1.5, -0.9],
+    ]) {
+      drum(b, x, y, 0, 3.6, 1.25, 1.25, 8, VIK_LOG_LIGHT, VIK_LOG);
+      drum(b, x, y, 1.6, 2.1, 1.33, 1.33, 8, NORD_IRON);
+    }
+    b.prism(
+      [-1.8, 2.2, 1.2],
+      [1.8, 2.2, 1.2],
+      1.2,
+      1.2,
+      8,
+      VIK_LOG_LIGHT,
+      VIK_LOG
+    );
+  });
+  part(bits.campfire, 1, 0, () => {
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      b.box(
+        [Math.cos(a) * 3.2, Math.sin(a) * 3.2, -0.3],
+        1.5,
+        1.1,
+        1.2,
+        a,
+        k % 2 ? NORD_STONE : NORD_STONE_DARK
+      );
+    }
+    drum(b, 0, 0, -0.1, 0.4, 2.4, 2.2, 6, EMBER, EMBER, true);
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + 0.5;
+      b.prism(
+        [Math.cos(a) * 2.3, Math.sin(a) * 2.3, 0.2],
+        [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 3.4],
+        0.35,
+        0.25,
+        4,
+        VIK_LOG_DARK
+      );
+    }
+    flame(b, 0, 0, 0.4, 1.6, 5.2, BRAZIER_FLAME);
+    flame(b, 0.3, 0.2, 0.4, 0.9, 3.6, BRAZIER_CORE);
+    flame(b, -0.9, 0.6, 0.4, 0.7, 2.6, BRAZIER_FLAME);
+    for (const s of [-1, 1]) {
+      b.prism(
+        [-3, s * 7, 0.7],
+        [3, s * 7, 0.7],
+        0.8,
+        0.8,
+        5,
+        VIK_LOG,
+        STUMP_CUT
+      );
+    }
+  });
+  part(bits.brazier, 1, 0, () => {
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + 0.3;
+      b.prism(
+        [Math.cos(a) * 2.1, Math.sin(a) * 2.1, -0.5],
+        [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 5.2],
+        0.25,
+        0.22,
+        4,
+        NORD_IRON
+      );
+    }
+    drum(b, 0, 0, 4.8, 6.6, 1, 2.3, 8, NORD_IRON);
+    drum(b, 0, 0, 6.3, 6.6, 2.1, 2.1, 8, EMBER, EMBER, true);
+    flame(b, 0, 0, 6.5, 1.4, 4.6, BRAZIER_FLAME);
+    flame(b, 0.2, 0.1, 6.5, 0.8, 3.2, BRAZIER_CORE);
+    flame(b, -1, 0.6, 6.5, 0.6, 2.4, BRAZIER_FLAME);
+  });
+  part(bits.hide, 1, 0, () => {
+    for (const x of [-4.2, 4.2]) {
+      b.prism([x, 0, -0.5], [x * 0.95, 0, 9], 0.3, 0.25, 4, VIK_LOG_DARK);
+    }
+    for (const z of [1.2, 8.4]) {
+      b.prism([-4.6, 0, z], [4.6, 0, z], 0.25, 0.25, 4, VIK_LOG_DARK);
+    }
+    const hide: Vec[] = [
+      [0, 0, 4.8],
+      [-3.3, 0, 2.2],
+      [-1, 0, 1.8],
+      [1.4, 0, 2],
+      [3.4, 0, 2.6],
+      [3, 0, 5],
+      [3.5, 0, 7.6],
+      [0.6, 0, 7.4],
+      [-2.2, 0, 7.8],
+      [-3.4, 0, 5.4],
+      [-3.3, 0, 2.2],
+    ];
+    for (let k = 1; k + 1 < hide.length; k++) {
+      b.tri(
+        hide[0],
+        hide[k],
+        hide[k + 1],
+        k % 3 ? VIK_HIDE : VIK_HIDE_DARK,
+        true
+      );
+    }
+    for (const [x0, z0, x1, z1] of [
+      [-3.3, 2.2, -4.2, 1.2],
+      [3.4, 2.6, 4.2, 1.2],
+      [3.5, 7.6, 4.2, 8.4],
+      [-2.2, 7.8, -4.1, 8.4],
+    ]) {
+      b.prism([x0, 0, z0], [x1, 0, z1], 0.1, 0.1, 3, ROPE);
+    }
+  });
+  part(bits.woodpile, 1, 0, () => {
+    for (let row = 0; row < 3; row++) {
+      const n = 4 - row;
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * 1.3;
+        const z = 0.6 + row * 1.1;
+        b.prism(
+          [x, -1.6, z],
+          [x, 1.6, z],
+          0.6,
+          0.6,
+          5,
+          (i + row) % 2 ? VIK_LOG : VIK_LOG_LIGHT,
+          STUMP_CUT
+        );
+      }
+    }
+    for (const x of [-3, 3]) {
+      b.prism([x, 0, -0.5], [x, 0, 3.8], 0.25, 0.2, 4, VIK_LOG_DARK);
+    }
+  });
+  part(bits.runestone, 1, 0, () => {
+    const outline: [number, number][] = [
+      [-2.4, -2],
+      [2.4, -2],
+      [2.7, 6.5],
+      [1.9, 10],
+      [0.4, 11.2],
+      [-1.6, 10.6],
+      [-2.5, 7.4],
+    ];
+    slab(b, outline, -0.9, 0.9, NORD_STONE, NORD_STONE_DARK);
+    const band: [number, number][] = [
+      [-1.6, 0.4],
+      [-1.8, 7.2],
+      [-1, 9.6],
+      [0.5, 10.3],
+      [1.6, 9.2],
+      [1.9, 6],
+      [1.6, 0.4],
+    ];
+    for (let k = 0; k + 1 < band.length; k++) {
+      runeStroke(b, 0.93, band[k], band[k + 1], 0.4, VIK_PAINT_RED, false);
+    }
+    for (const [from, to] of [
+      [
+        [-0.7, 2],
+        [-0.7, 5],
+      ],
+      [
+        [-0.7, 4],
+        [0.1, 3.2],
+      ],
+      [
+        [0.6, 2],
+        [0.6, 5.2],
+      ],
+      [
+        [-0.5, 6.2],
+        [0.8, 7.8],
+      ],
+      [
+        [0.8, 6.2],
+        [-0.5, 7.8],
+      ],
+    ] as [number, number][][]) {
+      runeStroke(b, 0.93, from, to, 0.3, VIK_PAINT_RED, false);
+    }
+  });
 }
 
 const FROST_WALL = "#c9ced6";
@@ -14641,6 +15388,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   harbourtunnel: harbourTunnelParts,
   harbourbox: harbourBoxParts,
   dragonbone: dragonBoneParts,
+  vikingvillage: vikingVillageParts,
+  vikingprop: vikingPropParts,
 };
 
 /**
