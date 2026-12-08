@@ -77,6 +77,7 @@ from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from road_surface import even_roads
 from signposts import place_signposts
+from snow_fringe import snow_fringe
 from soft_steps import dressed_site, soften_steps
 from streams import lay_streams
 from trails import TRAIL_COLOR, TRAIL_HALF, lay_trails
@@ -2953,6 +2954,11 @@ def export(data, out_dir, holes=()):
                       # Néon's tower, circuits.py ROOF_SPIRE, hub-doors.ts)
                       **({"doors": fin["doors"][sid]} if sid in fin.get("doors", {})
                          else {})})
+    # Frost Peak's and Patinoire Glacier's snow thinned out into the rock, their snowed
+    # firs round them (once every road, trail and site is laid: every other prop stays
+    # where it was; the arches and the run cleared after it)
+    props = snow_fringe(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves, sites,
+                        SEED + 2130)
     # Nothing in the sites' arches nor in their passage (last: every other prop stays
     # where it was)
     props = clear_arches(props, sites, all_roads, road_halves, PROP_TYPES)

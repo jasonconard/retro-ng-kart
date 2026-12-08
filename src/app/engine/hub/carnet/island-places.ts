@@ -226,7 +226,7 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     name: "Bisecombe",
     x: 17_282,
     y: 5756,
-    biome: "snow",
+    biome: "rock",
     rank: 2,
   },
   {
