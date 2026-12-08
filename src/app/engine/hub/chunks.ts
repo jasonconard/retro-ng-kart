@@ -84,6 +84,8 @@ const RIBBON_BULGE = [0.25, 0.5, 0.75];
 const ROAD_SAMPLE = 12;
 /** A river's or lake's points: their distance to the shore is searched this far (cells) */
 const SHORE_REACH = 4;
+/** The coarsest facets (cells): a chunk's points read this far past its sides */
+const CHUNK_MARGIN_STEP = 8;
 /**
  * A bank lower than this above its river or lake (px) stays natural ground (no rock on
  * its steep cut facets: `hubBank`); never in the city: its quays' walls (quays.py) cut
@@ -378,16 +380,37 @@ export class Chunks {
     this.chunks.set(key, { cx, cy, step, mesh });
   }
 
-  /** The chunk's points are loaded (asks for them otherwise) */
+  /**
+   * The chunk's points are loaded (asks for them otherwise): its own region's and its
+   * neighbours' it reads too. A chunk on a region's side has its last row or column
+   * of points in the next region (the shared point i = rx * region is located there),
+   * and its margin (the shore's distances, a coarse facet's inland water) further: built
+   * before that region came, its side read as the sea at height 0, a cut down the
+   * region's side kept until the chunk's level of detail changed (x = 12 288).
+   */
   private regionReady(cx: number, cy: number): boolean {
-    const per = this.island.info.region / CHUNK;
-    const rx = Math.floor(cx / per);
-    const ry = Math.floor(cy / per);
-    if (this.island.region(rx, ry)) {
-      return true;
+    const { region, regionCols, regionRows } = this.island.info;
+    const margin = SHORE_REACH + 2 * CHUNK_MARGIN_STEP;
+    const rx0 = Math.max(0, Math.floor((cx * CHUNK - margin) / region));
+    const ry0 = Math.max(0, Math.floor((cy * CHUNK - margin) / region));
+    const rx1 = Math.min(
+      regionCols - 1,
+      Math.floor(((cx + 1) * CHUNK + margin) / region)
+    );
+    const ry1 = Math.min(
+      regionRows - 1,
+      Math.floor(((cy + 1) * CHUNK + margin) / region)
+    );
+    let ready = true;
+    for (let ry = ry0; ry <= ry1; ry++) {
+      for (let rx = rx0; rx <= rx1; rx++) {
+        if (!this.island.region(rx, ry)) {
+          this.island.ensureRegion(rx, ry);
+          ready = false;
+        }
+      }
     }
-    this.island.ensureRegion(rx, ry);
-    return false;
+    return ready;
   }
 
   /** How far from the kart chunks are drawn or kept (map px): their regions needed */
