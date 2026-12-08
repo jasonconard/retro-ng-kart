@@ -337,15 +337,16 @@ export const CLIFF_GALLERY_WALLS: readonly SolidBox[] = [
 /**
  * Frost Peak's tunnels' vault's walls (model units, hub-props.ts FROST_VAULT: the road
  * along y, its walls at x ±29.3, a section 24 long), its portals' rock either side of
- * the mouth, its finish banner's posts (FROST_FINISH: x ±34.7)
+ * the mouth (its solid blocks 8 deep into the mountain, -y, out to x ±42.7), its
+ * finish banner's posts (FROST_FINISH: x ±34.7)
  */
 export const FROST_VAULT_WALLS: readonly SolidBox[] = [
   [-30.1, 0, 0.8, 12],
   [30.1, 0, 0.8, 12],
 ];
 export const FROST_PORTAL_ROCK: readonly SolidBox[] = [
-  [-35, 0, 5.6, 2],
-  [35, 0, 5.6, 2],
+  [-36, -3, 6.6, 5],
+  [36, -3, 6.6, 5],
 ];
 export const FROST_FINISH_POSTS: readonly SolidBox[] = [
   [-34.7, 0, 1.1, 1.1],

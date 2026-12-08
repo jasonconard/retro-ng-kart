@@ -28,6 +28,8 @@ const NET = "#ff7a1a";
 const NET_DARK = "#e2600e";
 const STEEL = "#8a8f9a";
 const STEEL_DARK = "#5c606a";
+/** A safety net's posts: one every so many of its points (14 px apart) */
+const NET_POST_EVERY = 2;
 /** How deep a portal's rock goes into the mountain (world units) */
 const PORTAL_DEPTH = 12;
 
@@ -325,16 +327,22 @@ const arch: PropBuilder = (b, o, s, _r, model) => {
 const net: PropBuilder = (b, _o, s, _r, model) => {
   const points = model.points ?? [];
   const posts: Vec[] = points.map(([x, y]) => [x, -y, b.heightAt(x, y)]);
-  for (const p of posts) {
+  // (a post every NET_POST_EVERY points and at the end, the netting low: the
+  // lacets' ridges fenced on both sides, not a wall of orange; the grounds stop the
+  // kart, not the net)
+  posts.forEach((p, i) => {
+    if (i % NET_POST_EVERY && i !== posts.length - 1) {
+      return;
+    }
     b.prism(
       [p[0], p[1], p[2] - 1],
-      [p[0], p[1], p[2] + 8 * s],
+      [p[0], p[1], p[2] + 6 * s],
       0.5,
       0.45,
       4,
       "#3a3c44"
     );
-  }
+  });
   for (let i = 0; i + 1 < posts.length; i++) {
     const a = posts[i];
     const c = posts[i + 1];
@@ -343,8 +351,8 @@ const net: PropBuilder = (b, _o, s, _r, model) => {
       [
         [a[0], a[1], a[2] + 1],
         [c[0], c[1], c[2] + 1],
-        [c[0], c[1], c[2] + 7 * s],
-        [a[0], a[1], a[2] + 7 * s],
+        [c[0], c[1], c[2] + 5 * s],
+        [a[0], a[1], a[2] + 5 * s],
       ],
       i % 2 ? NET : NET_DARK
     );
