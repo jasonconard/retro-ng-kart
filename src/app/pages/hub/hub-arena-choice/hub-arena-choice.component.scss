@@ -1,0 +1,776 @@
+@use "../../../../styles/menu" as *;
+
+// An arena's game, chosen over the frozen island (design/retro-ng-kart.pen, "Entrée
+// d'arène — choix du jeu"): the pause menu's backdrop, its list's lines; on a phone
+// in landscape, tiles 3 × 2 and a big Jouer button.
+
+:host {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  color: $text;
+  font-family: $font-body;
+  text-shadow: none;
+}
+
+.arena-choice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 16px) max(16px, var(--safe-right))
+    max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+  outline: none;
+  animation: fade-in 0.18s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+// (the pause menu's: darkened, blurred)
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(10, 10, 18, 0.95), rgba(10, 10, 18, 0.6)),
+    rgba(10, 10, 18, 0.3);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sheet {
+  position: relative;
+  display: grid;
+  grid-template:
+    "head card card" auto
+    "games card card" 1fr
+    "keys driver cta" auto / minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  gap: 20px 40px;
+  width: 100%;
+  max-width: 1240px;
+  height: 100%;
+  max-height: 800px;
+  padding: 24px 32px;
+}
+
+// ---- The arena, the games ----
+
+.head {
+  display: flex;
+  flex-direction: column;
+  grid-area: head;
+  gap: 14px;
+}
+
+.back {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 20, 31, 0.9);
+  font-size: 22px;
+}
+
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: $accent;
+  color: $bg;
+  font-family: $font-pixel;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.where,
+.sub {
+  margin: 0;
+  color: $muted;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sub {
+  font-weight: 400;
+  font-size: 15px;
+}
+
+.title,
+.game-title {
+  margin: 0;
+  font-family: $font-display;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.title {
+  font-size: clamp(32px, 4.4vw, 56px);
+}
+
+.driver {
+  display: inline-flex;
+  grid-area: driver;
+  align-items: center;
+  align-self: center;
+  justify-self: end;
+  gap: 10px;
+  padding: 10px 18px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: rgba(20, 20, 31, 0.85);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+}
+
+.head .driver {
+  display: none;
+}
+
+.games {
+  display: flex;
+  flex-direction: column;
+  grid-area: games;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.game {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 4px;
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid $line;
+  background: transparent;
+  text-align: left;
+  transition: background 0.15s;
+
+  &:last-child {
+    border-bottom: 1px solid $line;
+  }
+
+  .game-icon {
+    color: $muted;
+    font-size: 22px;
+  }
+
+  .game-name {
+    color: #c9c6da;
+    font-family: $font-display;
+    font-size: clamp(18px, 1.9vw, 24px);
+    font-weight: 800;
+  }
+
+  .game-index {
+    color: #5e5b74;
+    font-family: $font-pixel;
+    font-size: 10px;
+  }
+
+  .game-short {
+    display: flex;
+    grid-column: 2 / -1;
+    align-items: center;
+    gap: 12px;
+    color: $muted;
+    font-size: 14px;
+
+    i {
+      display: none;
+      width: 32px;
+      height: 3px;
+      flex: none;
+      background: $accent;
+    }
+  }
+
+  &:hover {
+    background: rgba(255, 79, 160, 0.06);
+  }
+
+  &.selected {
+    background: linear-gradient(90deg, rgba(255, 79, 160, 0.16), transparent);
+
+    .game-icon,
+    .game-index {
+      color: $accent;
+    }
+
+    .game-name {
+      color: $text;
+      font-size: clamp(22px, 2.4vw, 32px);
+    }
+
+    .game-short {
+      color: $text;
+
+      i {
+        display: block;
+      }
+    }
+  }
+}
+
+// ---- The game chosen ----
+
+.card {
+  display: flex;
+  flex-direction: column;
+  grid-area: card;
+  align-self: start;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden auto;
+  border: 1px solid $line;
+  border-radius: 22px;
+  background: rgba(20, 20, 31, 0.92);
+}
+
+.shot {
+  position: relative;
+  flex: 0 0 clamp(120px, 30vh, 220px);
+  background: $surface-2 center / cover no-repeat;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 60%, rgba(20, 20, 31, 0.92));
+    content: "";
+  }
+}
+
+.shot-chip {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 18, 0.8);
+  font-size: 13px;
+  font-weight: 600;
+
+  app-icon {
+    color: $accent;
+  }
+}
+
+.badge {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: $accent;
+  color: $bg;
+  font-size: 26px;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 26px 24px;
+}
+
+.eyebrow {
+  color: $accent;
+  font-family: $font-pixel;
+  font-size: 11px;
+  text-transform: uppercase;
+
+  &.muted {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: $muted;
+    font-size: 9px;
+  }
+
+  kbd {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 13px;
+  }
+}
+
+.game-title {
+  font-size: clamp(28px, 3.4vw, 44px);
+}
+
+.description {
+  margin: 0;
+  color: #c9c6da;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: $surface-2;
+
+  app-icon {
+    flex: none;
+    color: $accent;
+    font-size: 20px;
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    color: $muted;
+    font-size: 12px;
+  }
+
+  b {
+    color: $text;
+    font-size: 14px;
+  }
+}
+
+.params {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.param {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 6px 6px 14px;
+  border: 1.5px solid $line;
+  border-radius: 12px;
+  background: rgba(10, 10, 18, 0.5);
+
+  &.focused {
+    border-color: $accent;
+  }
+}
+
+.param-label {
+  color: #c9c6da;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.seg {
+  display: flex;
+  gap: 4px;
+
+  button {
+    min-width: 36px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: $surface-2;
+    color: $muted;
+    font-size: 14px;
+    font-weight: 700;
+
+    &.on {
+      background: $accent;
+      color: $bg;
+    }
+  }
+}
+
+// ---- The keys, the launch ----
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: keys;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.key-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $muted;
+  font-size: 14px;
+}
+
+.cta {
+  display: inline-flex;
+  grid-area: cta;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: $accent;
+  color: $bg;
+  font-family: $font-display;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 28px rgba(255, 79, 160, 0.35);
+
+  app-icon {
+    font-size: 22px;
+  }
+
+  .cta-short {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: 3px solid $gold;
+    outline-offset: 3px;
+  }
+}
+
+// ---- Touch screens (iPads): a back button, no keys ----
+
+@media (hover: none) and (pointer: coarse) {
+  .back {
+    display: flex;
+  }
+
+  .head {
+    position: relative;
+    padding-left: 64px;
+  }
+
+  .back {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .keys {
+    visibility: hidden;
+  }
+
+  .param.focused {
+    border-color: $line;
+  }
+}
+
+// ---- Tablets (iPads): a bit tighter ----
+
+@media (max-width: 1100px) {
+  .sheet {
+    gap: 16px 24px;
+    padding: 8px 4px;
+  }
+
+  .game {
+    padding: 7px 10px;
+
+    .game-short {
+      font-size: 13px;
+    }
+  }
+
+  .cta {
+    padding: 0 22px;
+    font-size: 17px;
+  }
+}
+
+// ---- Phones in landscape: tiles 3 × 2, the game's card, a big Jouer ----
+
+@media #{$landscape} {
+  .arena-choice {
+    padding: calc(var(--safe-top) + 8px) max(12px, var(--safe-right))
+      max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
+  }
+
+  .sheet {
+    grid-template:
+      "head head" auto
+      "games card" 1fr
+      "games cta" auto / minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 8px 12px;
+    max-height: none;
+    padding: 0;
+  }
+
+  .head {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding-left: 0;
+  }
+
+  .back {
+    position: static;
+    display: flex;
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+
+  .where,
+  .sub-more,
+  .shot,
+  .rules,
+  .eyebrow.params-hint,
+  .game.selected .game-short i,
+  .keys,
+  .sheet > .driver {
+    display: none;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .sub {
+    font-size: 13px;
+  }
+
+  .head .driver {
+    display: inline-flex;
+    margin-left: auto;
+    padding: 6px 14px;
+  }
+
+  .games {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .game,
+  .game:last-child {
+    grid-template:
+      "icon . index" auto
+      ". . ." 1fr
+      "name name name" auto
+      "short short short" auto / auto 1fr auto;
+    gap: 2px;
+    min-height: 0;
+    padding: 10px 12px;
+    border: 1.5px solid $line;
+    border-radius: 16px;
+    background: rgba(20, 20, 31, 0.9);
+
+    .game-icon {
+      grid-area: icon;
+      font-size: 24px;
+    }
+
+    .game-index {
+      grid-area: index;
+    }
+
+    .game-name,
+    &.selected .game-name {
+      grid-area: name;
+      font-size: 17px;
+    }
+
+    .game-short {
+      grid-area: short;
+      display: -webkit-box;
+      overflow: hidden;
+      font-size: 12px;
+      line-height: 1.25;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    &.selected {
+      border: 2px solid $accent;
+      background: linear-gradient(rgba(255, 79, 160, 0.3), rgba(20, 20, 31, 0.9));
+
+      .game-short {
+        color: #c9c6da;
+      }
+    }
+  }
+
+  .card {
+    align-self: stretch;
+    border-radius: 18px;
+  }
+
+  .info {
+    gap: 6px;
+    padding: 12px 14px;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+  }
+
+  .game-title {
+    font-size: 22px;
+  }
+
+  .description {
+    font-size: 13px;
+  }
+
+  .params {
+    margin-top: 6px;
+    gap: 6px 10px;
+  }
+
+  .param,
+  .param.focused {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .param-label {
+    font-family: $font-pixel;
+    font-size: 8px;
+    color: $muted;
+    text-transform: uppercase;
+  }
+
+  .seg {
+    padding: 3px;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: rgba(10, 10, 18, 0.6);
+
+    button {
+      flex: 1;
+      min-height: 36px;
+      padding: 0 6px;
+      background: none;
+    }
+  }
+
+  .cta {
+    justify-content: center;
+    min-height: 52px;
+    font-size: 18px;
+    text-transform: uppercase;
+
+    app-icon {
+      order: -1;
+    }
+
+    .cta-label {
+      display: none;
+    }
+
+    .cta-short {
+      display: inline;
+    }
+  }
+}
+
+// ---- Phones held upright: one column ----
+
+@media #{$portrait} {
+  .sheet {
+    grid-template:
+      "head" auto
+      "games" auto
+      "card" 1fr
+      "cta" auto / minmax(0, 1fr);
+    gap: 12px;
+    padding: 0;
+  }
+
+  .keys,
+  .sheet > .driver,
+  .rules {
+    display: none;
+  }
+
+  .games {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .game,
+  .game:last-child {
+    grid-template-columns: auto 1fr;
+    padding: 8px;
+    border: 1.5px solid $line;
+    border-radius: 12px;
+
+    .game-short,
+    .game-index {
+      display: none;
+    }
+
+    .game-name,
+    &.selected .game-name {
+      font-size: 14px;
+    }
+
+    &.selected {
+      border-color: $accent;
+    }
+  }
+
+  .cta {
+    justify-content: center;
+  }
+}

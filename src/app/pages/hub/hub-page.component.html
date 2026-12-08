@@ -202,4 +202,12 @@
   @if (carnetOpen()) {
     <app-hub-carnet (closed)="closeCarnet()" (showOnMap)="showOnMap($event)" />
   }
+  @if (arenaChoice(); as arena) {
+    <app-hub-arena-choice
+      [arenaId]="arena.id"
+      [place]="hub.hud().biome"
+      (launched)="launchArena()"
+      (closed)="closeArena()"
+    />
+  }
 </div>
