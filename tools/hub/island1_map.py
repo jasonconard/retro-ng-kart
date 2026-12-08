@@ -44,6 +44,7 @@ from desert_sites import place_desert_sites
 from facade_climb import lay_climbs
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
+from frost_run import clear_run
 from local_random import local_rng
 from landmarks_country import place_country_landmarks
 from landmarks_hills import hill_lights, place_hill_landmarks
@@ -2923,7 +2924,10 @@ def export(data, out_dir, holes=()):
     # Nothing in the sites' arches nor in their passage (last: every other prop stays
     # where it was)
     props = clear_arches(props, sites, all_roads, road_halves, PROP_TYPES)
-    hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
+    # No plant nor stone through Frost Peak's nets and vaults (last: every other prop
+    # stays where it was; the firs and rocks of its race and of the island alike)
+    props = clear_run(props, PROP_TYPES, HUB_PROP_SCALE)
+    hq =np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
     assert len(names) < NO_BIOME and fin["biome"].min() >= 0, "too many biomes"

@@ -170,6 +170,34 @@ canvas {
     z-index: 1;
   }
 
+  // (a group of points too close to tell apart: a bigger icon, a ring of the next
+  // ones behind it, their count; map-declutter.ts's GROUP_HALF)
+  &.group {
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
+    box-shadow:
+      3px -3px 0 -1px var(--c),
+      3px -3px 0 1px #140c1e;
+
+    .count {
+      position: absolute;
+      right: -8px;
+      bottom: -6px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 9px;
+      background: #fff;
+      border: 2px solid #140c1e;
+      color: #140c1e;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 14px;
+      text-align: center;
+    }
+  }
+
   // (the small places: a smaller icon, map-declutter.ts's iconHalf)
   &.r3 {
     width: 20px;

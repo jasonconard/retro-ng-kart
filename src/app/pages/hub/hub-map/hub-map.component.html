@@ -44,6 +44,18 @@
             [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
             >{{ p.poi.name }}</span
           >
+        } @else if (p.group; as group) {
+          <span
+            [class]="'poi group k-' + p.poi.kind"
+            [class.named]="p.named"
+            [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
+          >
+            <svg viewBox="0 0 24 24"><path [attr.d]="icons[p.poi.kind]" /></svg>
+            <b class="count">{{ group.length }}</b>
+            @if (p.named) {
+              <span class="name">{{ groupNames(group) }}</span>
+            }
+          </span>
         } @else {
           <span
             class="poi"

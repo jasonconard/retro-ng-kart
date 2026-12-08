@@ -109,6 +109,80 @@ WALL_BORDER = 24
 WALL_ROAD = 24
 
 
+#: The run's solid pieces (`frostvault` bits) as boxes round their centre (model units
+#: at scale 1, the road along their length): a net's section its netting (thin), a
+#: vault's section its walls and roof (hub-props.ts FROST_VAULT: half 29.3, its walls
+#: and rock beyond), a portal its face and the rock blobs either side (half + 18,
+#: about 10 deep); their half width across, half length along
+RUN_SOLIDS = {NET: (0.5, 8.0), SECTION: (31.5, 12.0), SECTION | LAMP: (31.5, 12.0),
+              PORTAL: (47.5, 10.0)}
+#: The island's decor kept out of them (clear_run): its plants and stones, their
+#: radius (model units at scale 1: a tree its crown's lower tiers, hub-props.ts pine
+#: 11; a rock or a boulder its body). Their circuit's snow poles, banners and signs
+#: are not decor: they stand along the nets on purpose
+RUN_DECOR = {"pine": 9, "snowpine": 9, "oak": 9, "birch": 6, "palm": 6,
+             "jungletree": 10, "sakura": 9, "cactus": 3, "deadtree": 5, "bush": 5,
+             "rock": 5, "boulder": 9, "reed": 2, "mushroom": 6, "fern": 3, "bamboo": 3,
+             "glowgiant": 6, "glowtall": 3, "glowshroom": 2, "glowcluster": 3,
+             "deadwood": 4, "log": 8, "hoodoo": 6, "crystal": 4, "petrified": 4,
+             "swamptree": 8, "woodland": 8, "snowman": 3, "igloo": 10, "basalt": 7,
+             "spire": 9}
+
+
+def run_crossings(props, types, k=1.5):
+    """The island's decor (RUN_DECOR) crossing one of the run's solid pieces (a net's,
+    a vault's section, a portal: RUN_SOLIDS), its body overlapping the piece's box:
+    their indices in `props`; `k`: the hub's props' scale (HUB_PROP_SCALE)"""
+    vault = types.index("frostvault") if "frostvault" in types else -1
+    boxes = []
+    for p in props:
+        if p[0] != vault:
+            continue
+        size = RUN_SOLIDS.get(p[5] % SLOPE_SPAN)
+        if size is None:
+            continue
+        r = math.radians(p[4])
+        u = np.array([-math.sin(r), -math.cos(r)])
+        s = k * p[3] / 100
+        boxes.append((p[1], p[2], u, size[0] * s, size[1] * s))
+    if not boxes:
+        return []
+    bx = np.array([b[0] for b in boxes], np.float64)
+    by = np.array([b[1] for b in boxes], np.float64)
+    ux = np.array([b[2][0] for b in boxes])
+    uy = np.array([b[2][1] for b in boxes])
+    across = np.array([b[3] for b in boxes])
+    along = np.array([b[4] for b in boxes])
+    reach = np.hypot(across, along).max()
+    radius = {types.index(t): r for t, r in RUN_DECOR.items() if t in types}
+    out = []
+    for n, p in enumerate(props):
+        if p[0] not in radius:
+            continue
+        dx, dy = p[1] - bx, p[2] - by
+        rad = radius[p[0]] * k * p[3] / 100
+        near = np.hypot(dx, dy) < reach + rad
+        if not near.any():
+            continue
+        a = dx * ux + dy * uy
+        c = dx * uy - dy * ux
+        if ((np.abs(a) < along + rad) & (np.abs(c) < across + rad) & near).any():
+            out.append(n)
+    return out
+
+
+def clear_run(props, types, k=1.5):
+    """The island's props but its decor crossing Frost Peak's run's solid pieces
+    (run_crossings: a fir through a net, a rock in a vault)"""
+    gone = set(run_crossings(props, types, k))
+    if gone:
+        print("frost peak's run: %d decor props through its nets and vaults removed (%s)"
+              % (len(gone), ", ".join("%s (%d, %d)" % (types[props[n][0]], props[n][1],
+                                                      props[n][2])
+                                      for n in sorted(gone)[:8])))
+    return [p for n, p in enumerate(props) if n not in gone]
+
+
 def _race():
     """The race's builder (tools/frost_peak_map.py) and its build (cached; its random
     generator left as it was: the decal's build, circuits.py, draws the same jitter)"""

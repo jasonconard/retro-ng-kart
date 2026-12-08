@@ -1124,7 +1124,10 @@ Today (base px, props, the export's summary):
   lamp 2 on every other one) between portals 4 at both ends, each leaning with the road
   (SLOPED_PROPS 32: hue = bits + 32 × code); its safety nets `frostvault` 8 every 24
   px (along the cliff, and along the ridges walled between the lacets' legs: the
-  race's `ridge_nets`, frost_peak_map.py, on the `walls` mask's ridge, showing it); its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two
+  race's `ridge_nets`, frost_peak_map.py, on the `walls` mask's ridge, showing it;
+  the island's plants and stones crossing a net, a vault section or a portal removed
+  at the very end of the export, `clear_run`: RUN_SOLIDS their boxes, RUN_DECOR the
+  decor's radii; 5 of Frost Peak's own firs, one through the net at (16 757, 5 665)); its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two
   `cablestation` 1 at 83 %, its pylons placed where the relief needs them
   (`lift_supports`, as frost.ts `liftSupports` in the race: each span as long as it
   can, 60..170 px, its cables, straight with a light sag, never less than 28 px over
@@ -2202,7 +2205,9 @@ scaled by the performance profile. Each biome's list and odds: `BIOME_WEATHERS` 
 Reports height spikes (none allowed), bridge decks more than 60 px over their water,
 walls of water, props in the water (but WET_OK's) or on a road (but ON_ROAD_OK's and
 ON_ROAD_VARIANTS'), props in an arch or through a pillar (`props_in_arches`), arches
-off their road or a pillar on another road (`arch_faults`), floating props, the tunnel's
+off their road or a pillar on another road (`arch_faults`), plants and stones through
+a circuit's solid pieces (`props_in_solids`, none allowed: frost_run.py
+`run_crossings`, Frost Peak's nets, vault sections and portals), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses). Exits 1 when
@@ -2211,9 +2216,9 @@ It also checks `features.json` (`circuit_features.py`: each trap or belt in its
 circuit's square, none in the water; each anti-gravity section in its square, on dry
 flat ground, no prop on its road or wall).
 
-Today: 19 biomes, 43 181 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
+Today: 19 biomes, 43 199 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
-0 in arches, 0 arch faults, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
+0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; heights 0..1 484 px.
 
 ### The other checks
