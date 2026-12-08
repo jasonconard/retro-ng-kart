@@ -8,7 +8,8 @@ import type {
 /**
  * Frost Peak's props (with Patinoire Glacier's firs, chalets, snowmen and boulders):
  * the rock tunnels' vaults (dark inside, lamps, timber frames, portals, snow on top),
- * the start's banner across the road, orange safety nets, piste poles and a chairlift.
+ * the start's banner across the road, orange safety nets, piste poles, a chairlift, the
+ * hazard posts on the cliff's open brink.
  * Map coordinates in `points` (y down), heights in world units.
  */
 
@@ -27,6 +28,8 @@ const NET = "#ff7a1a";
 const NET_DARK = "#e2600e";
 const STEEL = "#8a8f9a";
 const STEEL_DARK = "#5c606a";
+/** How deep a portal's rock goes into the mountain (world units) */
+const PORTAL_DEPTH = 12;
 
 /** A small deterministic random from a prop's place */
 function seeded(model: LowPolyModel): () => number {
@@ -204,28 +207,32 @@ const tunnel: PropBuilder = (b, _o, _s, _r, model) => {
         v[2],
       ];
     };
-    const face = w + 16;
-    quad(
-      b,
-      [
-        step(-face, h - 2),
-        step(face, h - 2),
-        step(face, h + 10),
-        step(-face, h + 12),
-      ],
-      ROCK
-    );
+    // (solid blocks PORTAL_DEPTH deep into the mountain, closed on every side: seen
+    // from the side on the way out, rock and no paper-thin edge)
+    const face = w + 20;
+    const block = (
+      l0: number,
+      l1: number,
+      z0: number,
+      z1: number,
+      color: string,
+      side: string
+    ) => {
+      const c = step;
+      const d = -PORTAL_DEPTH;
+      // front, back, top, bottom, the two ends
+      quad(b, [c(l0, z0, 0), c(l1, z0, 0), c(l1, z1, 0), c(l0, z1, 0)], color);
+      quad(b, [c(l0, z0, d), c(l1, z0, d), c(l1, z1, d), c(l0, z1, d)], side);
+      quad(b, [c(l0, z1, 0), c(l1, z1, 0), c(l1, z1, d), c(l0, z1, d)], side);
+      quad(b, [c(l0, z0, 0), c(l1, z0, 0), c(l1, z0, d), c(l0, z0, d)], side);
+      for (const l of [l0, l1]) {
+        quad(b, [c(l, z0, 0), c(l, z0, d), c(l, z1, d), c(l, z1, 0)], side);
+      }
+    };
+    block(-face, face, h - 2, h + 12, ROCK, ROCK_DARK);
     for (const side of [-1, 1]) {
-      quad(
-        b,
-        [
-          step(side * w, -4),
-          step(side * face, -4),
-          step(side * face, h + 10),
-          step(side * w, h),
-        ],
-        ROCK_DARK
-      );
+      const [l0, l1] = side < 0 ? [-face, -w] : [w, face];
+      block(l0, l1, -4, h - 2, ROCK_DARK, ROCK);
       b.prism(
         step(side * (w - 1), -1, 1),
         step(side * (w - 1), h + 1, 1),
@@ -241,9 +248,13 @@ const tunnel: PropBuilder = (b, _o, _s, _r, model) => {
     for (const lateral of [-0.8, 0, 0.8]) {
       b.blob(step(lateral * w, h + 9, -8), 18, 11, lateral ? ROCK_DARK : ROCK);
     }
-    b.blob(step(0, h + 18, -9), w + 6, 5, SNOW, 0.2);
+    // (snow in mounds on them, not one flat sheet)
+    for (const lateral of [-0.55, 0, 0.55]) {
+      b.blob(step(lateral * w, h + 17, -9), w * 0.5, 6, SNOW, 0.2);
+    }
+    // (rough rock round the blocks' outer ends: the portal set in the mountain)
     for (const side of [-1, 1]) {
-      b.blob(step(side * (w + 14), h * 0.5, -4), 14, h * 0.6, ROCK_DARK);
+      b.blob(step(side * (face - 2), h * 0.5, -5), 12, h * 0.7, ROCK_DARK);
     }
   }
 };
@@ -355,6 +366,27 @@ const pole: PropBuilder = (b, o, s, _r, model) => {
     );
   }
   b.blob([o[0], o[1], o[2]], 1.6 * s, 0.8 * s, SNOW, 0.1);
+};
+
+/**
+ * The brink of the cliff where it is open (no net: one may fall): short hazard posts
+ * (yellow, a black band) along it, at `points`; nothing stops the kart there
+ */
+const brink: PropBuilder = (b, _o, s, _r, model) => {
+  for (const [x, y] of model.points ?? []) {
+    const z = b.heightAt(x, y);
+    const bands = ["#f2c230", "#1c1e26", "#f2c230", "#1c1e26", "#f2c230"];
+    bands.forEach((color, k) => {
+      b.prism(
+        [x, -y, z - 1 + 1.6 * k * s],
+        [x, -y, z - 1 + 1.6 * (k + 1) * s],
+        0.6,
+        0.6,
+        4,
+        color
+      );
+    });
+  }
 };
 
 /** A support of the chairlift's cables: `t` along its line (map px), the cables' height */
@@ -638,4 +670,5 @@ export const FROST_PROPS: Record<string, PropBuilder> = {
   "frost-pole": pole,
   "frost-lift": lift,
   "frost-chevron": chevron,
+  "frost-brink": brink,
 };
