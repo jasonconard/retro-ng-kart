@@ -9,13 +9,15 @@ unknown type, biomes out of the island's list, missing files, a tunnel's tube un
 little ground or its mouths off its floor (tunnels.py), the city's streets running
 into the water, joined to no road or stopping short of one (check_streets.py), a
 signpost's destination lost (signposts.py, SIGNPOST_SITES), a road's ribbon off the
-ground the kart rolls on (road_surface.py: bumps). Prints a report; exits 1 when something is beyond the tolerances (the
+ground the kart rolls on (road_surface.py: bumps), Lava Works' valley of forges' lava cut
+in pieces or its pieces in the lava (forge_valley.py). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 """
 
 import json
+import math
 import os
 import sys
 
@@ -124,6 +126,16 @@ ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16, "snowpine":
                     "frostprop": 2}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
+#: Lava Works' valley of forges (forge_valley.py): its forges (those outside the
+#: circuits' squares: the track's blocks are forges too), the lava within this many px
+#: of their middle (not the crater's) one network (the spring and both canals into
+#: their pools, nothing cut on the way), at least this many points; its pieces (forges, crucibles, lampposts, wagons, slag) on
+#: dry ground: no lava within their radius (px, model units * the hub's scale)
+VALLEY_FORGES = 6
+VALLEY_REACH = 1100
+VALLEY_LAVA_MIN = 300
+VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock": 6,
+                "boulder": 8}
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
 #: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
@@ -250,6 +262,73 @@ def bridge_decks(h, water, props, types, cell):
                     "spans": len(chain), "tilt": max(decks) - min(decks),
                     "step": step, "at": (int(where[0]), int(where[1]))})
     return sorted(out, key=lambda b: (b["x"], b["y"]))
+
+
+def forge_valley(lava, props, types, cell):
+    """Lava Works' valley (forge_valley.py): (its report, its problems)"""
+    if "forge" not in types:
+        return "none", []
+    rows, cols = lava.shape
+
+    def wet(x, y, radius):
+        r = int(math.ceil(radius / cell))
+        i, j = int(round(x / cell)), int(round(y / cell))
+        for jj in range(max(0, j - r), min(rows, j + r + 1)):
+            for ii in range(max(0, i - r), min(cols, i + r + 1)):
+                if math.hypot(ii * cell - x, jj * cell - y) <= radius + cell * 0.5 and \
+                        lava[jj, ii]:
+                    return True
+        return False
+
+    def in_circuit(x, y):
+        return any(c["x0"] <= x <= c["x0"] + map_size(c) and
+                   c["y0"] <= y <= c["y0"] + map_size(c) for c in CIRCUITS if "x0" in c)
+
+    forge = types.index("forge")
+    forges = [p for p in props if p[0] == forge and not in_circuit(p[1], p[2])]
+    if not forges:
+        return "none", ["forge valley: no forge"]
+    cx = sum(p[1] for p in forges) / len(forges)
+    cy = sum(p[2] for p in forges) / len(forges)
+    problems = []
+    if len(forges) != VALLEY_FORGES:
+        problems.append("forge valley: %d forges (expected %d)" % (len(forges),
+                                                                  VALLEY_FORGES))
+    # (its lava: the points within reach, their networks; 8-neighbours join)
+    r = int(VALLEY_REACH / cell)
+    j0, i0 = max(0, int(cy / cell) - r), max(0, int(cx / cell) - r)
+    win = lava[j0:int(cy / cell) + r + 1, i0:int(cx / cell) + r + 1].copy()
+    # (within reach, not a circuit's own lava: the crater's lies beyond)
+    for jj, ii in np.argwhere(win):
+        x, y = (i0 + ii) * cell, (j0 + jj) * cell
+        if in_circuit(x, y) or math.hypot(x - cx, y - cy) > VALLEY_REACH:
+            win[jj, ii] = False
+    lab, n = ndimage.label(win, structure=np.ones((3, 3)))
+    sizes = np.bincount(lab.ravel())[1:]
+    nets = int((sizes >= 6).sum())
+    total = int(win.sum())
+    if nets != 1 or total < VALLEY_LAVA_MIN:
+        problems.append("forge valley: lava in %d networks, %d points (expected one, "
+                        "at least %d)" % (nets, total, VALLEY_LAVA_MIN))
+    # (its pieces on dry ground; the rails alone, variant 1, cross the canals)
+    radii = {types.index(t): v for t, v in VALLEY_RADII.items() if t in types}
+    pieces, faults = 0, []
+    for p in props:
+        if p[0] not in radii or math.hypot(p[1] - cx, p[2] - cy) > VALLEY_REACH or \
+                in_circuit(p[1], p[2]):
+            continue
+        t = types[p[0]]
+        if t == "minecart" and len(p) > 5 and p[5] == 1:
+            continue
+        pieces += 1
+        if wet(p[1], p[2], radii[p[0]] * HUB_PROP_SCALE * p[3] / 100):
+            faults.append("%s (%d, %d)" % (t, p[1], p[2]))
+    if faults:
+        problems.append("forge valley: %d pieces in the lava, first: %s" % (
+            len(faults), ", ".join(faults[:6])))
+    return "centre (%d, %d), %d forges, lava %d points in %d network(s), %d pieces " \
+        "on dry ground, %d in the lava" % (cx, cy, len(forges), total, nets, pieces,
+                                           len(faults)), problems
 
 
 def main():
@@ -479,6 +558,10 @@ def main():
                             len(bumps), EVEN_TOL, ROAD_BUMPS_ALLOWED, len(high), ROAD_BUMP,
                             ", ".join("road %d (%d, %d) %.1f px" % (k, x, y, g)
                                       for g, k, x, y in bumps[:6])))
+
+    # Lava Works' valley of forges: its lava one network, its pieces on dry ground
+    report["forge_valley"], more = forge_valley(lava, props, types, cell)
+    problems += more
 
     # Files the island names
     for key in ("minimap", "mapImage", "shore"):

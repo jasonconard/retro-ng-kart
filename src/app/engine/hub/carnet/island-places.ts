@@ -395,9 +395,9 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     id: "forge-1",
     type: "forge",
     name: "Forges de Malakoa",
-    x: 26_038,
-    y: 8142,
-    biome: "jungle",
+    x: 25_498,
+    y: 6992,
+    biome: "forgevalley",
     rank: 2,
   },
   {

@@ -4,6 +4,7 @@ import {
   WATERLINE,
   clipShore,
   cutShare,
+  lavaEdge,
   shoreAt,
 } from "./hub-shore";
 
@@ -96,5 +97,35 @@ describe("the waterline", () => {
     expect(cutShare(Number.NaN, -10)).toBe(WATERLINE);
     expect(cutShare(-5, -10)).toBe(WATERLINE);
     expect(cutShare(100, -1)).toBeLessThan(0.9);
+  });
+});
+
+describe("hub shore: the lava's edge", () => {
+  const LAVA = 0x80_00;
+  // (8 x 8 points with a margin of 2: the lava on the left half, x < 4)
+  const side = 4;
+  const margin = 2;
+  const ext = side + 2 * margin;
+  const words = new Uint16Array(ext * ext);
+  for (let b = 0; b < ext; b++) {
+    for (let a = 0; a < ext; a++) {
+      words[b * ext + a] = a < 4 ? LAVA | 3 : 3;
+    }
+  }
+  const edge = lavaEdge(words, side, margin, LAVA);
+
+  it("is > 0 in the lava, < 0 out of it, its sign the point's own", () => {
+    for (let b = 0; b < side; b++) {
+      for (let a = 0; a < side; a++) {
+        const hot = a + margin < 4;
+        expect(edge[b * side + a] > 0).toBe(hot);
+      }
+    }
+  });
+
+  it("cuts a straight edge halfway between its points (no teeth up the bank)", () => {
+    // (the points (1, b) in the lava and (2, b) out of it)
+    const t = cutShare(edge[side + 1], edge[side + 2]);
+    expect(t).toBeCloseTo(0.5, 5);
   });
 });

@@ -24,6 +24,7 @@ import {
   WATERLINE,
   clipShore,
   cutShare,
+  lavaEdge,
 } from "./hub-shore";
 import {
   ATTR_BIOME,
@@ -463,6 +464,7 @@ export class Chunks {
     }
     const shore = this.shoreDistances(as, es, side, reach, len);
     this.countBiomes(es, side, reach, step);
+    this.lavaGrid = lavaEdge(es, side, reach, ATTR_LAVA);
     const positions: number[] = [];
     const colors: number[] = [];
     this.vertexBiomes = [];
@@ -505,8 +507,12 @@ export class Chunks {
       ];
       const i = i0 + a0 * step;
       const j = j0 + b0 * step;
+      const hot = attrs.map((t) => (t & ATTR_LAVA) !== 0);
+      const hotCount = (hot[0] ? 1 : 0) + (hot[1] ? 1 : 0) + (hot[2] ? 1 : 0);
       if (wetCount === 1 || wetCount === 2) {
         this.pushShore(positions, colors, p, attrs, wet, i, j, k, shore);
+      } else if (wetCount === 0 && (hotCount === 1 || hotCount === 2)) {
+        this.pushLavaEdge(positions, colors, p, attrs, hot, i, j, k);
       } else {
         this.pushTri(positions, colors, p, attrs, i, j, k, shore);
       }
@@ -1268,6 +1274,81 @@ export class Chunks {
           mix && [mix[a.from], mix[b.from], mix[c.from]]
         ),
       this.cutter(k)
+    );
+  }
+
+  /** The chunk being built: its points' smooth lava edge (hub-shore.ts lavaEdge) */
+  private lavaGrid: Float32Array = new Float32Array(0);
+
+  /**
+   * A facet on the lava's edge (1 or 2 lava points, no water), cut as a shore: the
+   * lava part flat at its surface, glowing, the bank down to it (no lava climbing the
+   * banks in teeth)
+   */
+  private pushLavaEdge(
+    positions: number[],
+    colors: number[],
+    p: Xyz[],
+    attrs: number[],
+    hot: boolean[],
+    i: number,
+    j: number,
+    k: number[]
+  ) {
+    const land = attrs.filter((_, n) => !hot[n]);
+    const every = (flag: number) => land.every((t) => t & flag);
+    let biome = land[0] & ATTR_BIOME;
+    if (land.length === 2 && (land[1] & ATTR_BIOME) !== biome) {
+      biome = attrs[0] & ATTR_BIOME;
+    }
+    let rgb: Rgb;
+    let plain = 1;
+    if (every(ATTR_BRIDGE)) {
+      rgb = this.bridge;
+    } else if (this.paintRoads && every(ATTR_ROAD)) {
+      rgb = this.road;
+    } else {
+      rgb = this.colors[biome];
+      plain = 0;
+    }
+    const mix = plain === 0 ? this.facetMix(biome, k) : null;
+    const xyz = (v: ShoreVertex): Xyz => [v.x, v.y, v.z];
+    const edge = this.lavaGrid;
+    clipShore(
+      p,
+      hot,
+      (a, b, c) =>
+        this.pushFacet(
+          positions,
+          colors,
+          xyz(a),
+          xyz(b),
+          xyz(c),
+          this.lava,
+          NO_BIOME,
+          1,
+          0,
+          GLOW,
+          i,
+          j
+        ),
+      (a, b, c) =>
+        this.pushFacet(
+          positions,
+          colors,
+          xyz(a),
+          xyz(b),
+          xyz(c),
+          rgb,
+          biome,
+          plain,
+          0,
+          0,
+          i,
+          j,
+          mix && [mix[a.from], mix[b.from], mix[c.from]]
+        ),
+      (w, l) => cutShare(edge[k[w]], edge[k[l]])
     );
   }
 
