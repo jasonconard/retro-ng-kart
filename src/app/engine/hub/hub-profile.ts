@@ -42,6 +42,11 @@ export interface HubProfile {
    * distance of its square (px), let go a little further
    */
   featureRange: number;
+  /**
+   * An animal's discovery: its rear-view mirror (hub-mirror.ts) drawn again every this
+   * many frames (0: no mirror, its picto shown instead)
+   */
+  mirrorEvery: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -63,6 +68,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     minPixelRatio: 0.6,
     maxFps: 60,
     featureRange: 600,
+    mirrorEvery: 3,
   },
   tablet: {
     id: "tablet",
@@ -82,6 +88,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     minPixelRatio: 0.75,
     maxFps: 60,
     featureRange: 750,
+    mirrorEvery: 2,
   },
   desktop: {
     id: "desktop",
@@ -101,6 +108,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     minPixelRatio: 0.85,
     maxFps: 0,
     featureRange: 900,
+    mirrorEvery: 1,
   },
   ultra: {
     id: "ultra",
@@ -120,6 +128,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     minPixelRatio: 1,
     maxFps: 0,
     featureRange: 900,
+    mirrorEvery: 1,
   },
 };
 

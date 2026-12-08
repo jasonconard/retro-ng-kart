@@ -64,12 +64,22 @@ export class PlaceGrid {
   }
 }
 
+/** Where an animal is: its prop's foot (map px), its prop's type and scale */
+export interface FaunaSpot {
+  x: number;
+  y: number;
+  prop: string;
+  scale: number;
+}
+
 /** An animal near the kart: its species, its variant, which one it is */
 export interface FaunaSighting {
   species: string;
   variant: number;
   /** The same animal, every time (its prop's place) */
   key: string;
+  /** Where it is (the discovery's rear-view mirror aims at it) */
+  at?: FaunaSpot;
 }
 
 /** The night's share (0 day, 1 night) under which / over which a species shows */
@@ -102,6 +112,7 @@ export function propSighting(
     species: many ? fauna.species[variant] : fauna.species[0],
     variant: many ? 0 : variant,
     key: `${Math.round(prop.x).toString(36)}.${Math.round(prop.y).toString(36)}`,
+    at: { x: prop.x, y: prop.y, prop: type, scale: prop.scale },
   };
 }
 
