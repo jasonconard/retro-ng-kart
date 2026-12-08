@@ -128,6 +128,9 @@ export class HubMarkers {
         blending: AdditiveBlending,
         depthWrite: false,
         side: DoubleSide,
+        // (additive: both faces in one pass; three.js draws a transparent double-sided
+        // material twice a frame otherwise, its shader key rebuilt each time: garbage)
+        forceSinglePass: true,
         fog: false,
       });
       this.beamMaterials.set(kind, material);
@@ -364,6 +367,7 @@ export class HubMarkers {
       blending: AdditiveBlending,
       depthWrite: false,
       side: DoubleSide,
+      forceSinglePass: true,
       fog: false,
     });
     light.onBeforeCompile = (shader) => {

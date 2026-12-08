@@ -186,6 +186,7 @@ export class HubSky {
       new MeshBasicMaterial({
         vertexColors: true,
         side: DoubleSide,
+        forceSinglePass: true,
         fog: false,
         depthWrite: false,
         transparent: true,

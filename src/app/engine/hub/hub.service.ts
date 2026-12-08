@@ -12,6 +12,7 @@ import {
   Fog,
   LinearSRGBColorSpace,
   MathUtils,
+  Object3D,
   PerspectiveCamera,
   Scene,
   Vector3,
@@ -126,6 +127,13 @@ const FAR_VIEW = 42_000;
  * (their tops whole), the far pass drawing them on from the props' range
  */
 const LANDMARK_NEAR_REACH = 0.85;
+/**
+ * The chunks' building time per call (ms) while loading or teleporting (no frame to
+ * keep smooth: the kart's chunk built at once), the profile's while driving
+ */
+const LOAD_BUILD_BUDGET = 40;
+/** A layer the camera doesn't draw: new objects wait there for their shaders */
+const WARM_LAYER = 31;
 /** The fog: the island fades into the horizon far away */
 /** The weather's particles with the light weather setting (share of the profile's) */
 const LIGHT_WEATHER = 0.35;
@@ -371,7 +379,7 @@ export class HubService {
       }
       // The nearest chunks built before the first frame
       for (let k = 0; k < 40 && !this.chunks.ready(spawn.x, spawn.y); k++) {
-        this.chunks.update(spawn.x, spawn.y);
+        this.chunks.update(spawn.x, spawn.y, LOAD_BUILD_BUDGET);
       }
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
@@ -523,7 +531,7 @@ export class HubService {
     this.padEntered.set(null);
     // The ground and the props around it at once, the weather of the place
     for (let k = 0; k < 40 && !this.chunks.ready(spot.x, spot.y); k++) {
-      this.chunks.update(spot.x, spot.y);
+      this.chunks.update(spot.x, spot.y, LOAD_BUILD_BUDGET);
     }
     this.props.update(spot.x, spot.y, true);
     this.weather?.snap();
@@ -1455,6 +1463,37 @@ export class HubService {
   }
 
   /** What the circuits' traps and belts need from the hub */
+  /**
+   * New objects in the scene drawn once their shaders are compiled: on a hidden layer
+   * meanwhile (still compiled, not drawn), compiled in the background
+   * (KHR_parallel_shader_compile), back on theirs when ready. A feature group's
+   * programs go with it when it is let go: compiled again each time it comes near.
+   */
+  private warm(objects: Object3D[]) {
+    const renderer = this.renderer;
+    const scene = this.scene;
+    const camera = this.camera;
+    if (!renderer || !scene || !camera) {
+      return;
+    }
+    const masks = new Map<Object3D, number>();
+    for (const object of objects) {
+      object.traverse((child) => {
+        masks.set(child, child.layers.mask);
+        child.layers.set(WARM_LAYER);
+      });
+    }
+    const show = () => {
+      for (const [child, mask] of masks) {
+        child.layers.mask = mask;
+      }
+    };
+    // (only theirs: the scene's other materials are ready)
+    Promise.all(
+      objects.map((object) => renderer.compileAsync(object, camera, scene))
+    ).then(show, show);
+  }
+
   private featuresHost(): HubFeaturesHost {
     const island = this.island;
     return {
@@ -1488,6 +1527,7 @@ export class HubService {
           )
         );
       },
+      warm: (objects) => this.warm(objects),
       surface: (box) =>
         decalSurface(
           box,

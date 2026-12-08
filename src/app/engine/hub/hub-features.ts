@@ -1,4 +1,4 @@
-import { Color, Scene } from "three";
+import { Color, Object3D, Scene } from "three";
 import { CircuitConveyor } from "../models/circuit";
 import { Racer } from "../models/racer";
 import { CircuitTrap } from "../traps/trap";
@@ -117,6 +117,12 @@ export interface HubFeaturesHost extends TrapHost {
   push(racer: Racer, dx: number, dy: number): void;
   /** The texture of a circuit's square (its decal), for its anti-gravity walls */
   surface?(box: HubCircuitFeatures["box"]): HubSurface | null;
+  /**
+   * A group just built: its objects (added to the scene) shown once their shaders are
+   * compiled, not compiled on the spot by the next frame (a hitch as the kart comes
+   * near a circuit with anti-gravity walls)
+   */
+  warm?(objects: Object3D[]): void;
 }
 
 /** Distance from (x, y) to the box (0 inside) */
@@ -278,6 +284,7 @@ export class HubFeatures {
   }
 
   private build(group: Group) {
+    const before = new Set(this.scene.children);
     const { traps, conveyors } = group.features;
     group.traps =
       traps.length > 0 ? new Traps(this.scene, traps, this.host) : null;
@@ -305,6 +312,10 @@ export class HubFeatures {
       : null;
     group.ticks = 0;
     group.live = true;
+    const added = this.scene.children.filter((child) => !before.has(child));
+    if (added.length > 0) {
+      this.host.warm?.(added);
+    }
   }
 
   private release(group: Group) {

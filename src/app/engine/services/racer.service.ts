@@ -817,6 +817,9 @@ export class RacerService {
               // The transparent pixels hide nothing behind (glows, other karts)
               alphaTest: 0.5,
               side: DoubleSide,
+              // (one quad: three.js draws a transparent double-sided material
+              // twice a frame otherwise, its shader's key rebuilt each time)
+              forceSinglePass: true,
             });
 
             observer.next(mat);

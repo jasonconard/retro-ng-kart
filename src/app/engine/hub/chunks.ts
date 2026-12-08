@@ -44,7 +44,6 @@ import {
 export const CHUNK = 64;
 /** The skirts go down this far under a chunk's edges (map px) */
 const SKIRT = 60;
-/** Build at most this long per frame (ms), the nearest chunks first */
 /**
  * The roads near the kart are smooth ribbons laid on the ground (their cells drawn as
  * the biome under them), far away the cells are painted: the levels of detail up to
@@ -121,6 +120,13 @@ interface RoadSamples {
 
 export class Chunks {
   private readonly chunks = new Map<number, Chunk>();
+  /** The chunk being built, slice by slice (`building`) */
+  private job: {
+    cx: number;
+    cy: number;
+    step: number;
+    slices: Generator<void, Mesh, void>;
+  } | null = null;
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     withHubGround("terrain")
@@ -249,8 +255,11 @@ export class Chunks {
     return ring <= fine + 3 ? 4 : 8;
   }
 
-  /** Builds, rebuilds or drops the chunks around the kart (map px) */
-  update(x: number, y: number) {
+  /**
+   * Builds, rebuilds or drops the chunks around the kart (map px), working at most
+   * `budget` ms (the profile's by default; more right after a teleport)
+   */
+  update(x: number, y: number, budget = this.buildBudget) {
     const size = CHUNK * this.island.info.cell;
     const pcx = Math.floor(x / size);
     const pcy = Math.floor(y / size);
@@ -276,37 +285,85 @@ export class Chunks {
       }
     }
     // Build the missing ones first (a hole shows, a coarser chunk hardly), then the
-    // wrong-detail ones, the nearest first, within the budget (a fast kart, 200cc or
-    // boosted, crosses a chunk every few seconds: its new row comes in at once)
+    // wrong-detail ones, the nearest first. A chunk is built in slices within the
+    // budget, going on at the next frame: a fast kart (200cc, boosted) crossing into a
+    // chunk asks for a row of finer ones at once, a fine one costing more than a frame
+    // on a slow computer; spread, no frame stalls.
     const built = (cx: number, cy: number) =>
       this.chunks.has(cy * 4096 + cx) ? 1 : 0;
     wanted.sort(
       (a, b) => built(a.cx, a.cy) - built(b.cx, b.cy) || a.ring - b.ring
     );
     const start = performance.now();
-    for (const { cx, cy, ring } of wanted) {
-      const key = cy * 4096 + cx;
-      const step = this.portalChunks.has(key) ? 1 : this.stepAt(ring);
-      const current = this.chunks.get(key);
-      if (current?.step === step) {
-        continue;
+    // (at least a slice a call, however short the budget)
+    let worked = false;
+    const job = this.job;
+    if (job) {
+      // (gone out of reach or wanted at another level: dropped)
+      const still = wanted.some(
+        (w) =>
+          w.cx === job.cx && w.cy === job.cy && this.stepFor(w) === job.step
+      );
+      if (still && !this.advance(start, budget)) {
+        return;
       }
-      if (performance.now() - start > this.buildBudget && current) {
-        continue;
-      }
-      if (!this.regionReady(cx, cy)) {
-        continue;
-      }
-      const mesh = this.build(cx, cy, step);
-      if (current) {
-        this.dispose(current);
-      }
-      this.parent.add(mesh);
-      this.chunks.set(key, { cx, cy, step, mesh });
-      if (performance.now() - start > this.buildBudget * 2) {
-        break;
-      }
+      worked = still;
+      this.job = null;
     }
+    for (const want of wanted) {
+      if (worked && performance.now() - start > budget) {
+        return;
+      }
+      const { cx, cy } = want;
+      const step = this.stepFor(want);
+      if (
+        this.chunks.get(cy * 4096 + cx)?.step === step ||
+        !this.regionReady(cx, cy)
+      ) {
+        continue;
+      }
+      this.job = { cx, cy, step, slices: this.building(cx, cy, step) };
+      if (!this.advance(start, budget)) {
+        return;
+      }
+      worked = true;
+      this.job = null;
+    }
+  }
+
+  /**
+   * The chunk under way built on, slice by slice, until done (shown: true) or the
+   * budget spent since `start` (false: on at the next frame)
+   */
+  private advance(start: number, budget: number): boolean {
+    const job = this.job!;
+    let next = job.slices.next();
+    while (!next.done) {
+      if (performance.now() - start > budget) {
+        return false;
+      }
+      next = job.slices.next();
+    }
+    this.install(job.cx, job.cy, job.step, next.value);
+    return true;
+  }
+
+  /** A chunk's level of detail (the portals' chunks always the finest) */
+  private stepFor(want: { cx: number; cy: number; ring: number }): number {
+    return this.portalChunks.has(want.cy * 4096 + want.cx)
+      ? 1
+      : this.stepAt(want.ring);
+  }
+
+  /** A chunk built: shown, in place of its other level of detail if any */
+  private install(cx: number, cy: number, step: number, mesh: Mesh) {
+    const key = cy * 4096 + cx;
+    const current = this.chunks.get(key);
+    if (current) {
+      this.dispose(current);
+    }
+    this.parent.add(mesh);
+    this.chunks.set(key, { cx, cy, step, mesh });
   }
 
   /** The chunk's points are loaded (asks for them otherwise) */
@@ -350,13 +407,23 @@ export class Chunks {
       this.dispose(c);
     }
     this.chunks.clear();
+    this.job = null;
     this.material.dispose();
     this.ribbonMaterial.dispose();
   }
 
   // ---- Building a chunk ----
 
-  private build(cx: number, cy: number, step: number): Mesh {
+  /**
+   * Builds a chunk in slices (a row of its points or facets, a road's ribbon): the
+   * generator yields between them, `update` going on within its budget (a frame) or at
+   * the next frame; its mesh returned at the end
+   */
+  private *building(
+    cx: number,
+    cy: number,
+    step: number
+  ): Generator<void, Mesh, void> {
     const island = this.island;
     const info = island.info;
     const cell = info.cell;
@@ -387,6 +454,7 @@ export class Chunks {
           ss[b * side + a] = island.pointShore(i0 + a * step, j0 + b * step);
         }
       }
+      yield;
     }
     const shore = this.shoreDistances(as, es, side, reach, len);
     this.countBiomes(es, side, reach, step);
@@ -444,6 +512,7 @@ export class Chunks {
         tri(a, b, a + 1, b, a + 1, b + 1);
         tri(a, b, a + 1, b + 1, a, b + 1);
       }
+      yield;
     }
     this.skirts(positions, colors, hs, as, side, span, len, shore);
 
@@ -488,7 +557,8 @@ export class Chunks {
       this.waterShore = [];
     }
     if (!this.paintRoads) {
-      const ribbons = this.ribbons(i0 * cell, j0 * cell, CHUNK * cell);
+      yield;
+      const ribbons = yield* this.ribbons(i0 * cell, j0 * cell, CHUNK * cell);
       if (ribbons) {
         mesh.add(ribbons);
       }
@@ -551,7 +621,11 @@ export class Chunks {
    * on each side, laid on the ground; one sample past the chunk's sides so the
    * neighbors join
    */
-  private ribbons(x0: number, y0: number, size: number): Mesh | null {
+  private *ribbons(
+    x0: number,
+    y0: number,
+    size: number
+  ): Generator<void, Mesh | null, void> {
     const island = this.island;
     const positions: number[] = [];
     const colors: number[] = [];
@@ -577,7 +651,7 @@ export class Chunks {
       this.trail[1] * 0.75,
       this.trail[2] * 0.75,
     ];
-    this.roadSamples.forEach((road, r) => {
+    for (const [r, road] of this.roadSamples.entries()) {
       const rim = road.trail ? TRAIL_EDGE : ROAD_EDGE;
       const lift = road.trail ? TRAIL_LIFT : ROAD_LIFT;
       const offsets = [
@@ -594,7 +668,7 @@ export class Chunks {
         road.maxY < y0 - margin ||
         road.minY > y0 + size + margin
       ) {
-        return;
+        continue;
       }
       const n = road.x.length;
       let previous: number[] | null = null;
@@ -689,7 +763,9 @@ export class Chunks {
         previousBridge = bridge;
         previousOn = on;
       }
-    });
+      // (a road's ribbon done: the next one at the next slice)
+      yield;
+    }
     this.junctionDiscs(x0, y0, size, height, positions, colors);
     if (positions.length === 0) {
       return null;
