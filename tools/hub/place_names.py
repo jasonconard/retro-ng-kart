@@ -192,6 +192,8 @@ LANDMARKS = {
     "portcrane": ("port", 1500),
     "bridgedeck": ("bridge", 800),
     "bridgestone": ("bridge", 800),
+    # (Neon Harbour's bridge, its race's: `harbourkit` 16, the landmark's only variant)
+    "harbourkit": ("bridge", 800),
     "chalet": ("hamlet", 1500),
 }
 # The buildings grouped into places (the regions' props): types -> (place, grouping

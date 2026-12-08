@@ -2207,3 +2207,67 @@ describe("hub props: Toit Néon's immense tower at night", () => {
     }
   });
 });
+
+describe("hub props: Neon Harbour's circuit pieces", () => {
+  /** Per variant bit of a type: its reach along x, its top, its lowest */
+  function extents(type: string) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const out: Record<number, { x: number; z: number; low: number }> = {};
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const bit = part?.getX(i) ?? 0;
+      expect(part?.getY(i)).toBe(1);
+      const e = (out[bit] ??= { x: 0, z: 0, low: 0 });
+      e.x = Math.max(e.x, Math.abs(position?.getX(i) ?? 0));
+      e.z = Math.max(e.z, position?.getZ(i) ?? 0);
+      e.low = Math.min(e.low, position?.getZ(i) ?? 0);
+    }
+    return out;
+  }
+  const bits = (e: Record<number, unknown>) =>
+    Object.keys(e)
+      .map(Number)
+      .sort((a, b) => a - b);
+
+  it("draws its race's containers at their length, the road between their walls", () => {
+    const e = extents("harbourtunnel");
+    expect(bits(e)).toEqual([1, 2, 4, 8]);
+    const walls = SOLID_VARIANTS["harbourtunnel"];
+    for (const [bit, length] of [
+      [1, 180],
+      [2, 160],
+      [4, 170],
+      [8, 160],
+    ]) {
+      expect(e[bit].x).toBeLessThanOrEqual(length / 2 + 1);
+      expect(e[bit].x).toBeGreaterThan(length / 2 - 1);
+      const boxes = walls[bit] as readonly SolidBox[];
+      expect(boxes.map((box) => Math.abs(box[1]))).toEqual([68, 68]);
+      expect(e[bit].z).toBeGreaterThan(26);
+    }
+    // (at the map's size: a model unit a map px at scale 100 / 1.5)
+    expect(HUB_PROP_SCALE).toBe(1.5);
+  });
+
+  it("draws its race's bridge, gantry, booth and anchor in variants", () => {
+    const e = extents("harbourkit");
+    expect(bits(e)).toEqual([16, 32, 64, 128]);
+    // (the bridge's deck at the prop's foot, its arch over it, its piers into the
+    // water under it)
+    expect(e[16].x).toBeGreaterThan(110);
+    expect(e[16].z).toBeGreaterThan(30);
+    expect(e[16].low).toBeLessThan(-17);
+    // (the gantry's feet on its two points, its sign 30 up)
+    expect(e[32].x).toBeGreaterThan(110);
+    expect(e[32].z).toBeGreaterThan(28);
+    expect(e[128].z).toBeGreaterThan(45);
+  });
+
+  it("stays light enough to draw on a phone", () => {
+    for (const type of ["harbourkit", "harbourtunnel"]) {
+      const count = propModel(type)?.getAttribute("position").count ?? 0;
+      expect(count, type).toBeLessThan(30_000);
+    }
+  });
+});

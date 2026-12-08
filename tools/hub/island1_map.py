@@ -1318,7 +1318,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Toit Néon's immense tower under its raised deck: its body (a landmark)
               # and its main door at its foot, taking the kart up onto the deck:
               # variants, circuits.py ROOF_SPIRE)
-              "roofspire"]
+              "roofspire",
+              # (Neon Harbour's circuit pieces, its race's own models: its containers
+              # the road goes through, its bridge, its exit gantry and booths, its
+              # roundabout's anchor: variants, circuits.py HARBOUR_KIT)
+              "harbourkit", "harbourtunnel"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1332,6 +1336,9 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "castlekeep",
                   # (Toit Néon's tower's body, LANDMARK_VARIANTS)
                   "roofspire",
+                  # (Neon Harbour's bridge over its channel, as the island's bridges'
+                  # spans, LANDMARK_VARIANTS)
+                  "harbourkit",
                   # (the tunnel's portals and tube: seen in its mouths from afar as long
                   # as the ground round them is drawn, not the mountain's inside; on
                   # its floor, the tube with no biome, as the props)
@@ -1339,7 +1346,7 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
-                     "roofspire": 1}
+                     "roofspire": 1, "harbourkit": 16}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),

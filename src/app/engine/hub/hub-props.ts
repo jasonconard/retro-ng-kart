@@ -20,6 +20,7 @@ import {
 import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
 import { CASTLE_PROPS } from "../world/props/castle";
 import { DOJO_PROPS } from "../world/props/dojo";
+import { HARBOUR_PROPS } from "../world/props/harbour";
 import { ICE_PROPS } from "../world/props/ice";
 import {
   FLOOR_PROPS,
@@ -1980,7 +1981,100 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its body under the façades (a landmark) or its main door at its foot: PARTS,
    * its variants (roofSpireParts) */
   roofspire: () => undefined,
+  // ---- Neon Harbour's circuit pieces, its race's own models (circuits.py) ----
+  /** Its bridge over the channel, its exit gantry, a gate booth or the roundabout's
+   * anchor: PARTS, its variants (harbourKitParts) */
+  harbourkit: () => undefined,
+  /** One of its containers the road goes through (a type of their own: the heaviest
+   * pieces, not drawn under every other piece): PARTS, its variants
+   * (harbourTunnelParts) */
+  harbourtunnel: () => undefined,
 };
+
+/**
+ * Neon Harbour's circuit pieces (`harbourkit`, `harbourtunnel`, tools/hub/circuits.py
+ * HARBOUR_KIT): its race's own models (world/props/harbour.ts), built at the map's size
+ * (a model unit a map px at scale 100 / HUB_PROP_SCALE), along x. Its four containers
+ * the road goes through (`harbourtunnel` 1, 2, 4, 8: their length, their paint, as
+ * tools/harbour_map.py TUNNELS), its bridge's span over the flat of its deck, its exit
+ * gantry's span
+ */
+export const HARBOUR_TUNNELS: readonly (readonly [number, string])[] = [
+  [180, "#c0392b"],
+  [160, "#2471a3"],
+  [170, "#d35400"],
+  [160, "#1e8449"],
+];
+/**
+ * The bridge (variant 16): its length (over the island's level deck, circuits.py
+ * deck_spans and half its DECK_LEVEL_PAD each end: not on its ramps), the deck over
+ * the sea's surface (its piers down into the water)
+ */
+export const HARBOUR_BRIDGE = { length: 226, over: 17 };
+/** The exit gantry's span between its feet (variant 32) */
+export const HARBOUR_GATE_SPAN = 220;
+
+/** A model's two points along x, `half` either side of its middle */
+function alongX(half: number): [number, number][] {
+  return [
+    [-half, 0],
+    [half, 0],
+  ];
+}
+
+function harbourTunnelParts(b: LowPolyBuilder, part: PropPart) {
+  HARBOUR_TUNNELS.forEach(([length, color], k) =>
+    part(1 << k, 1, 0, () =>
+      HARBOUR_PROPS["container-tunnel"](b, [0, 0, 0], 1, 0, {
+        type: "container-tunnel",
+        x: 0,
+        y: 0,
+        points: alongX(length / 2),
+        color,
+      })
+    )
+  );
+}
+
+function harbourKitParts(b: LowPolyBuilder, part: PropPart) {
+  part(16, 1, 0, () => {
+    // (its deck at the sea's height over the water, as the race's relief: its piers
+    // reach down into it; then lowered onto the prop's foot, the deck)
+    const from = b.vertexCount;
+    const raised = Object.create(b, {
+      heightAt: { value: () => HARBOUR_BRIDGE.over },
+    }) as LowPolyBuilder;
+    HARBOUR_PROPS["harbour-bridge"](raised, [0, 0, 0], 1, 0, {
+      type: "harbour-bridge",
+      x: 0,
+      y: 0,
+      points: alongX(HARBOUR_BRIDGE.length / 2),
+    });
+    b.lift(from, -HARBOUR_BRIDGE.over);
+  });
+  part(32, 1, 0, () =>
+    HARBOUR_PROPS["exit-gate"](b, [0, 0, 0], 1, 0, {
+      type: "exit-gate",
+      x: 0,
+      y: 0,
+      points: alongX(HARBOUR_GATE_SPAN / 2),
+    })
+  );
+  part(64, 1, 0, () =>
+    HARBOUR_PROPS["gate-booth"](b, [0, 0, 0], 1, 0, {
+      type: "gate-booth",
+      x: 0,
+      y: 0,
+    })
+  );
+  part(128, 1, 0, () =>
+    HARBOUR_PROPS["roundabout-monument"](b, [0, 0, 0], 1, 0, {
+      type: "roundabout-monument",
+      x: 0,
+      y: 0,
+    })
+  );
+}
 
 /** The breakwater's granite: light, mid and dark (wet at the foot) */
 const GRANITE = ["#8f8d88", "#7a7873", "#62615d"];
@@ -13244,6 +13338,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   castlewall: ninjaWallParts,
   castlekeep: ninjaKeepParts,
   roofspire: roofSpireParts,
+  harbourkit: harbourKitParts,
+  harbourtunnel: harbourTunnelParts,
 };
 
 /**
