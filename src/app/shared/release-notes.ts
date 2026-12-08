@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.11",
+    date: "2026-12-08",
+    notes: [
+      "L'île : tu peux rouler dans l'eau peu profonde et traverser les ruisseaux ; le kart s'y enfonce, éclabousse et laisse un sillage.",
+      "L'île : les ponts, les pistes et les sentiers n'ont plus de bosses ni d'arêtes, et le relief ne se coupe plus entre deux zones.",
+      "L'île : un œuf de dinosaure se cache dans le désert, et un squelette de dragon géant repose dans un petit désert de neige.",
+      "L'île : le village viking de Skjaldvik s'installe au bord du lac de la taïga, avec son drakkar.",
+      "L'île : les champs se couvrent de blé, de colza et de lavande, l'herbe des Collines Sakura devient rose, et l'herbe se couche quand tu passes.",
+      "L'île : deux chemins partent du désert de cristaux vers la Jungle Volcanique et la Station orbitale.",
+    ],
+  },
+  {
     version: "0.1.10",
     date: "2026-12-08",
     notes: [
