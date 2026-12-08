@@ -42,7 +42,7 @@ export class CarnetFreshComponent {
   readonly count = input(0);
 }
 
-/** « 12/40 lieux · 6/10 animaux » (phones, narrow screens: « 12/40 · 6/10 ») */
+/** « 12/41 lieux · 6/10 animaux » (phones, narrow screens: « 12/41 · 6/10 ») */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-carnet-tally",

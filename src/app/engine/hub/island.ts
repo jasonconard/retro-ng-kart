@@ -721,6 +721,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // its ship moored in the sea, none)
   harbourbox: [64, 26],
   harbourcrane: HARBOUR_CRANE_LEGS,
+  // (the desert's dinosaur egg: the egg itself, hub-props.ts DINO_EGG; its nest round
+  // it the kart drives over)
+  dinoegg: 7.5,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart

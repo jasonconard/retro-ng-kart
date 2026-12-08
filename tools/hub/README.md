@@ -62,7 +62,7 @@ placed where it was; most remove the plants under their own pieces.
    `place_crystal_waste_props`, `place_race_buildings`, the banks shaped again,
    `place_swamp_glow`, the plants (`PROP_RULES`), the lampposts (`lay_lampposts`),
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
-   `place_details`, `place_banks`, `place_fauna`.
+   `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`.
 5. The late roads (`lay_late_roads`: the last `LATE_ROADS` of `ROADS`) and the late
    circuits, then `clear_late_ground` and their lampposts.
 6. `lay_bridges` (`bridges.py`).
@@ -914,6 +914,31 @@ island).
   (radius 74).
 
 Today: the ship at (19 210, 14 540), the pad at (19 177, 15 476), 36 debris.
+
+### The dinosaur egg (`dino_egg.py`)
+
+A small secret (a player's idea): on the little island of grass in the sand west of
+the road to the oasis, a meadow patch of 30 cells in a hollow of the dunes.
+
+- `place_dino_egg` (last in `place_props`, after the wildlife; SEED + 2630 for its
+  turn): finds the patch again in the biomes (the meadow's connected cells nearest to
+  TARGET (15 723, 12 085), within TARGET_REACH, at most PATCH_MAX cells), stands one
+  `dinoegg` (scale SCALE = 170) at its middle and removes the small things on the
+  ground (SMALL) within NEST_CLEAR px. Nothing else moves; the patch's grass stays. No
+  patch found: a warning, no egg.
+- The model (`hub-props.ts` `dinoEgg`, DINO_EGG): a faceted ovoid ~16 high (~40 px at
+  its scale, 2 to 3 times the kart), leaning toward +x, cream with a few green and
+  brown patches and scattered speckles (its triangles' albedo), a dark zigzag crack near
+  its top; its nest: a mound of hay going down under the ground (the hollow's slope),
+  two rings of twigs, tall grass, three ferns, a bone and shell flakes.
+- Solid: the egg only (island.ts SOLID_PROPS, radius 7.5: ~19 px), the nest is driven
+  over. `soft_steps.py` LOOSE: its ground is rounded like the rest (not locked as a
+  big prop's: the hollow stays as it was). Not a landmark (seen within the props'
+  range only).
+- The notebook: « L'œuf du dinosaure » (`carnet-catalog.ts`, region desert, radius
+  160, its photo `assets/img/carnet/oeuf-dinosaure.webp`).
+
+Today: the egg at (15 743, 12 065), 1 small prop removed.
 
 ### The glowing mushroom forest (`place_glow_forest`)
 
