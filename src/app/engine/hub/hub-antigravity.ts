@@ -6,6 +6,7 @@ import { Racer } from "../models/racer";
 import { normalizeAngle } from "../ai/ai-driver";
 import { ClimbJump, HubClimbs } from "./hub-climb";
 import { IslandDecal, IslandDecalPage } from "./island";
+import { HUB_LIGHT } from "./hub-light";
 
 /**
  * A laid circuit's anti-gravity sections on the island (Circuit Tina's: La Paroi, Le
@@ -292,12 +293,16 @@ export class HubAntiGravity {
     );
   }
 
-  /** Every frame: its texture once loaded, lit by the hour, the neon pulsing */
+  /**
+   * Every frame: its texture once loaded, lit by the hour, the neon pulsing (brighter
+   * and steadier at night)
+   */
   render(now: number, light: Color | null) {
     this.view.setMap(this.surface?.map() ?? null);
     if (light) {
       this.view.setLight(light);
     }
+    this.view.setNight(HUB_LIGHT.uNight.value);
     this.view.render(now);
   }
 

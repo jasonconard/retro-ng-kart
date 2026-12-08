@@ -348,29 +348,57 @@ def dress_tina(fin, props, prop_types, cell, site, track, track_half, start, tra
 
 
 #: The floodlights lighting the track at night (the island's glow map, a box of its own
-#: round them all): per mast, a pool of cold white light thrown toward the track (its
-#: front) this far (px, at LIGHTS' scale), its color (sRGB), strength (before the
-#: exposure), spread (cells); the box's margin round the pools (cells)
-FLOOD_THROW = 80
+#: round them all): per mast, pools of cold white light thrown toward the track (its
+#: front), each (px at LIGHTS' scale, strength before the exposure, spread in cells):
+#: a strong one at its foot of the track, a wider one across it (the stadium's banks
+#: of lamps: hub-props.ts TINA_FLOOD); their color (sRGB); the box's margin round the
+#: pools (cells)
+FLOOD_POOLS = [(80, 1.2, 3.6), (190, 0.75, 5.2)]
 FLOOD_TINT = (225, 236, 255)
-FLOOD_POWER = 1.0
-FLOOD_SPREAD = 3.6
-FLOOD_PAD = 7
+FLOOD_PAD = 9
+#: The anti-gravity sections' neon (hub antigravity-view.ts: cyan lines along both
+#: edges of their road) washing the ground beside them at night: its color (sRGB),
+#: px out of the road's edge, spacing along it (px), strength, spread (cells)
+ZONE_TINT = (56, 232, 255)
+ZONE_GLOW = (10, 40, 0.35, 1.6)
 
 
-def flood_light(props, prop_types, cell, exposure, strongest):
-    """The light the floodlights throw on the track (linear RGB, a pixel per cell, as
-    island1_map.py's glow maps) and its box (cells: x, y, width, height); (None, None)
-    without a mast. `exposure`, `strongest`: the glow maps' (light = strongest * (1 -
-    exp(-sum * exposure)))"""
+def zone_spots(zones):
+    """The glow spots along the anti-gravity sections' edges (`zones`: their
+    centrelines on the island, circuit_features.py), as splash_light's"""
+    out, step, power, spread = ZONE_GLOW
+    spots = []
+    for zone in zones:
+        reach = zone["half"] + zone.get("curb", 0) + out
+        pts = np.asarray(zone["points"], float)
+        for a, b in zip(pts[:-1], pts[1:]):
+            length = float(np.hypot(*(b - a)))
+            if length < 1e-6:
+                continue
+            nx, ny = (b - a)[1] / length, -(b - a)[0] / length
+            for t in np.arange(0, length, step) / length:
+                x, y = a + (b - a) * t
+                for side in (-1, 1):
+                    spots.append((x + side * nx * reach, y + side * ny * reach,
+                                  ZONE_TINT, power, spread))
+    return spots
+
+
+def flood_light(props, prop_types, cell, exposure, strongest, zones=()):
+    """The light the floodlights throw on the track, and its anti-gravity sections'
+    neon beside them (`zones`: their centrelines on the island), (linear RGB, a pixel
+    per cell, as island1_map.py's glow maps) and its box (cells: x, y, width, height);
+    (None, None) without any. `exposure`, `strongest`: the glow maps' (light =
+    strongest * (1 - exp(-sum * exposure)))"""
     t, bit = VARIANT["light"]
     kind = prop_types.index(t)
-    spots = []
+    spots = zone_spots(zones)
     for p in props:
         if p[0] == kind and len(p) > 5 and p[5] == bit:
             r = math.radians(p[4])
-            throw = FLOOD_THROW * p[3] / LIGHTS[2]
-            # (the model's front, +y, on the map: (-sin, -cos))
-            spots.append((p[1] - math.sin(r) * throw, p[2] - math.cos(r) * throw,
-                          FLOOD_TINT, FLOOD_POWER, FLOOD_SPREAD))
+            for throw, power, spread in FLOOD_POOLS:
+                throw *= p[3] / LIGHTS[2]
+                # (the model's front, +y, on the map: (-sin, -cos))
+                spots.append((p[1] - math.sin(r) * throw, p[2] - math.cos(r) * throw,
+                              FLOOD_TINT, power, spread))
     return splash_light(spots, cell, exposure, strongest, FLOOD_PAD)

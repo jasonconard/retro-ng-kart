@@ -1280,13 +1280,28 @@ Today (base px, props, the export's summary):
   glass: the near relief is drawn over the far landmark). No ramp: the spur road ends
   at its main door (`door`, `_door`, ROOF_SPIRE).
   - The tower's body: a `roofspire` 1 at its middle (a landmark, `LANDMARK_TYPES`,
-    `LANDMARK_VARIANTS` 1: dark glass, spandrels, lit window runs by position, neon
+    `LANDMARK_VARIANTS` 1: dark glass, spandrels, window runs by position, neon
     corners, from 54 px under the deck down to 460; its far model
-    `farRoofSpireParts` beyond LANDMARK_FAR_FROM, a box with its neon corners). Its
-    footprint is flattened out of far.bin (`far_terrain.flatten_towers`: the far
-    relief keeps the highest point round each point, the deck would stand out as a
-    wide sloping block); its 4 deck corners are left out of the spike check
-    (`check_island.py`: the façades' pillars stand round them).
+    `farRoofSpireParts` beyond LANDMARK_FAR_FROM). Its footprint is flattened out of
+    far.bin (`far_terrain.flatten_towers`: the far relief keeps the highest point
+    round each point, the deck would stand out as a wide sloping block); its 4 deck
+    corners are left out of the spike check (`check_island.py`: the façades' pillars
+    stand round them).
+  - At night, a neon beacon: its windows light up one by one at dusk as the villages'
+    (`lamp()`, a third stay dark; blue glass by day), its cyan and pink signs keep
+    glowing, a neon band runs round it every 8 floors (`spireBand`: cyan, then pink),
+    neon strips up its four edges, and a mast on each corner of the façades' top
+    carries a red light blinking at night (`BLINK`). The far model has its faces at
+    the façades' (the deck's sheer ground just behind would hide the body's), big
+    windows lit at night (lamp ids by row and column), its bands, edges and red
+    lights chunkier: a lit block from 4 000 px. The coarse relief (`chunks.ts`
+    `sample`, coarser than the finest level) puts the tower at the ground round it:
+    `island.json` `towers` ([x, y, reach, ground] px: `circuits.raised_towers`, 352 px
+    reach, also used by `flatten_towers`); a coarse facet carried the deck's walls far
+    out as a slope that hid the tower afar. Its neon washes the ground round its foot
+    (`neon_rooftop.spire_light`: cyan and pink in turn along the faces, SPIRE_ALONG,
+    the corners in their strips' colour, the main door's pink canopy brightest; a box
+    of its own after the arena's deck light).
   - Its main door, a `roofspire` 2 (a lit doorway, concrete frame, canopy, neon
     outline, pink arrow, a cyan frame on the ground) where the spur road meets the
     façades: on the W face at (4 716, 10 414). `island.json` site `doors`: [{x, y, toX,
@@ -1797,8 +1812,15 @@ px from the start line) and keeps a few signs at the former site, the crossroads
 - at the crossroads (REACH 700 px): flags, tyre walls and billboards by the roads.
 
 `tinaprop` 1 (the old track sections) and `tinastand` 8 (the gantry) are no longer laid
-(models kept). At night the floodlights light the track (`flood_light`: a cold white
-pool per mast, FLOOD_THROW px toward the track, FLOOD_SPREAD cells wide).
+(models kept). The masts are stadium floodlights (hub-props.ts TINA_FLOOD: ~80 px
+high, a head of 4 x 2 glowing lamps, a glowing strip on its top seen from behind). At
+night they light the track (`flood_light`: two cold white pools per mast toward the
+track, FLOOD_POOLS: 80 and 190 px out, 3.6 and 5.2 cells wide), and the anti-gravity
+sections' cyan neon washes the ground along both edges of their road (`zone_spots`,
+ZONE_GLOW: 10 px out of the road's edge, every 40 px; the sections from
+`circuit_features`). The engine draws their neon lines brighter and steadier at night
+(`AntiGravityView.setNight`: colour x1.8, the pulse's low share 0.85; the races keep
+0).
 
 Today: start (6 863, 11 999) heading 180°; 4 billboards, 1 flag, 10 floodlights along
 the track; 6 billboards, 2 flags, 1 tyre wall at the crossroads; 5 of the circuit's
@@ -2032,13 +2054,15 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
 - `landmarks.json`: the props standing out on the horizon (LANDMARK_TYPES, LANDMARK_VARIANTS),
   `[type, x, y, scale, rot, hue, z, biome]` (z the ground's height px); the engine
   draws them beyond the props' range (`hub-landmarks.ts`). Today 336 (36 types).
-- `glow.png`: the night glow map (16 lights today), `shore.png`, `decals-<k>.png`.
+- `glow.png`: the night glow map (17 lights today), `shore.png`, `decals-<k>.png`.
 - `minimap.png`: 1 px per 32 map px (896 x 640): biomes, hillshade, water, roads.
 - `map.png`: the big map's (M) sharper image, 1 px per 16 map px (1792 x 1280, 256
   colours): the same drawing, its lines as wide on the map (`mapImage`, `mapImageScale`).
 - `far.bin`: written by `far_terrain.py` (not by the export): `Int32` cols, rows, step;
   `Int16` heights; `Uint8` flags; `Uint8` biomes, a point every 8 cells. A raised
-  arena's tower (`roof` with a `door`) is flattened out of it (`flatten_towers`).
+  arena's tower (`roof` with a `door`) is flattened out of it (`flatten_towers`, from
+  `circuits.raised_towers`; `island.json` `towers` does the same for the chunks'
+  coarse levels).
 
 Adding a biome: `BIOMES` (append it: its place is its index), `BIOME_LABELS`, `GROUND`
 and its seeds / rules in `island1_map.py` (its props: `ground_details.py` DETAILS...);
@@ -2124,16 +2148,17 @@ index texture, then its light: two reads per fragment whatever the number of lig
 The engine adds it to every facet's light (HUB_GLOW: ground, roads, props, grass,
 water), x0.2 by day up to x1.15 at night.
 
-The 16 lights (check_island.py GLOW_LIGHTS), in the order they are added: the
+The 17 lights (check_island.py GLOW_LIGHTS), in the order they are added: the
 mushrooms, the crystals, the swamp (`place_props`), then at export Forêt Potage's fire
 (`hearth_light`), Frost Peak's station (`station_light`), Neon Harbour's masts
-(`mast_light`), Circuit Tina's floodlights (`flood_light`), Toit Néon's tower
-(`tower_light`) and its arena's lamps (`circuits.night_glow`), Valhalla's braziers
+(`mast_light`), Circuit Tina's floodlights and anti-gravity neon (`flood_light`), Toit Néon's block's
+tower (`tower_light`), its arena's lamps (`circuits.night_glow`) and its immense
+tower's foot (`spire_light`), Valhalla's braziers
 (`brazier_light`), Visite Urbaine's squares (`square_light`), the three watchtowers'
 fires and the sakura temple's lanterns (`hill_lights`), the gala's lanterns
 (`gala_light`). Most use `splash_light(spots, cell, exposure, strongest, pad)`
 (`neon_rooftop.py`): gaussian splashes at px spots, the box round them `pad` cells
-wider. Today: `glow.png` 612 x 612, 318 of 2 240 tiles lit.
+wider. Today: `glow.png` 612 x 612, 321 of 2 240 tiles lit.
 
 ### Road junctions (engine: `hub-junctions.ts`)
 

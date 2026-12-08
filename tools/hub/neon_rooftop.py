@@ -362,3 +362,54 @@ def splash_light(spots, cell, exposure, strongest, pad):
         total += splash[..., None] * (np.array(color, float) / 255) ** 2.2
     light = strongest * (1 - np.exp(-total * exposure))
     return light, (i0, j0, w, h)
+
+
+#: The immense tower's (`roofspire`, circuits.py ROOF_SPIRE) neon washing the ground
+#: round its foot at night (the island's glow map, a box of its own): its faces' half
+#: side (model units: the façades', ROOF_SHELL), the splashes along each face (px
+#: out of it, spacing along it px, strength before the exposure, spread in cells), its
+#: corners' (strength, spread: their strips, pink and cyan in turn as hub-props.ts
+#: roofSpireParts), its main door's (`roofspire` 2: px out in front of it, strength,
+#: spread; its pink canopy and lit doorway); the box's margin (cells)
+SPIRE_HALF = 239.3
+SPIRE_ALONG = (36, 80, 0.5, 2.0)
+SPIRE_CORNER = (1.0, 2.4)
+SPIRE_DOOR = (30, 1.6, 2.6)
+SPIRE_PAD = 8
+
+
+def spire_light(props, prop_types, cell, scale_k, exposure, strongest):
+    """The light the immense tower's neon casts round its foot (linear RGB, a pixel per
+    cell, as island1_map.py's glow maps) and its box (cells: x, y, width, height);
+    (None, None) without it: cyan and pink in turn along its faces, its corners' strips
+    in their colour, its main door's pink canopy brightest. `scale_k`: the props drawn
+    this much bigger; `exposure`, `strongest`: the glow maps'"""
+    if "roofspire" not in prop_types:
+        return None, None
+    kind = prop_types.index("roofspire")
+    body = next((p for p in props if p[0] == kind and len(p) > 5 and p[5] == 1), None)
+    if body is None:
+        return None, None
+    half = SPIRE_HALF * body[3] / 100 * scale_k
+    out, step, power, spread = SPIRE_ALONG
+    spots = []
+    # (each face: its outward way and its way along, on the map; y south)
+    for f, (nx, ny) in enumerate([(0, 1), (1, 0), (0, -1), (-1, 0)]):
+        ax, ay = -ny, nx
+        n = int(2 * half // step)
+        for s in range(n + 1):
+            u = -half + (s + 0.5) * (2 * half / (n + 1))
+            spots.append((body[1] + nx * (half + out) + ax * u,
+                          body[2] + ny * (half + out) + ay * u,
+                          NEON_CYAN if (s + f) % 2 else NEON_PINK, power, spread))
+    for c, (sx, sy) in enumerate([(-1, -1), (1, -1), (1, 1), (-1, 1)]):
+        spots.append((body[1] + sx * (half + out), body[2] + sy * (half + out),
+                      NEON_CYAN if c % 2 else NEON_PINK, *SPIRE_CORNER))
+    for p in props:
+        if p[0] == kind and len(p) > 5 and p[5] == 2:
+            r = math.radians(p[4])
+            ahead, dpower, dspread = SPIRE_DOOR
+            # (the model's front, +y, on the map: (-sin, -cos))
+            spots.append((p[1] - math.sin(r) * ahead, p[2] - math.cos(r) * ahead,
+                          NEON_PINK, dpower, dspread))
+    return splash_light(spots, cell, exposure, strongest, SPIRE_PAD)

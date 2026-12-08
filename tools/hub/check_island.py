@@ -117,9 +117,10 @@ ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16, "snowpine":
 FORMATS = (1, 2)
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
 #: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
-#: Néon's tower and its arena's deck, Valhalla, Visite Urbaine, the gala's garden...);
-#: its index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 16
+#: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
+#: Visite Urbaine, the gala's garden...); its index's slots: a texel's 2 bytes
+#: (hub-light.ts)
+GLOW_LIGHTS = 17
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255

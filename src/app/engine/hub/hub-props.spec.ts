@@ -2170,3 +2170,39 @@ describe("hub props: Dédale Ninja's castle", () => {
     expect(top).toBeLessThan(1.5);
   });
 });
+
+describe("hub props: Toit Néon's immense tower at night", () => {
+  /** Its body's vertices (near or afar), by motion: lit at night, glowing */
+  function body(far: boolean, move: number) {
+    const geometry = propModel("roofspire", far);
+    const part = geometry?.getAttribute("hubPart");
+    const color = geometry?.getAttribute("color");
+    const out = { count: 0, lamps: 0, bright: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== 1 || part.getZ(i) !== move) {
+        continue;
+      }
+      out.count++;
+      const red = color?.getX(i) ?? 0;
+      out.lamps += red > LAMP - 0.5 ? 1 : 0;
+      out.bright += red > 1.5 && red < LAMP - 0.5 ? 1 : 0;
+    }
+    return out;
+  }
+
+  it("lights its windows at night, its neon glowing, near and afar", () => {
+    for (const far of [false, true]) {
+      const lit = body(far, 0);
+      expect(lit.lamps, `${far}`).toBeGreaterThan(400);
+      expect(lit.bright, `${far}`).toBeGreaterThan(100);
+    }
+  });
+
+  it("blinks the red lights on its corners, near and afar", () => {
+    for (const far of [false, true]) {
+      const red = body(far, 3);
+      expect(red.count, `${far}`).toBeGreaterThan(0);
+      expect(red.bright, `${far}`).toBe(red.count);
+    }
+  });
+});

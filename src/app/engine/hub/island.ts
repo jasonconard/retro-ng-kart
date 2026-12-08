@@ -119,6 +119,12 @@ export interface IslandInfo {
   decalPages?: IslandDecalPage[];
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
+  /**
+   * The raised arenas' towers (Toit Néon's): their middle x, y, their deck's reach (a
+   * square) and the ground round them (map px); left out of the coarse relief
+   * (chunks.ts: their models drawn afar, hub-props.ts farRoofSpireParts)
+   */
+  towers?: [number, number, number, number][];
   rivers: [number, number][][];
   propTypes: string[];
   minimap: string;
