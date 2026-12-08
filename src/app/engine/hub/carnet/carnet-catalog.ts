@@ -92,9 +92,18 @@ const L = 300;
 const p = (x: number, y: number, name?: string): CarnetPoint =>
   name ? { x, y, name } : { x, y };
 
-/** A point named as the map's place of that type there (a wide area: further off) */
+/**
+ * How far a point looks for its place's name (map px): the wide ones further off (the
+ * ruins' obelisks are grouped over 4000 px, their name at their middle)
+ */
+const REACH: Partial<Record<IslandPlaceType, number>> = {
+  area: 1500,
+  ruins: 2000,
+};
+
+/** A point named as the map's place of that type there */
 const at = (type: IslandPlaceType, x: number, y: number): CarnetPoint =>
-  p(x, y, islandPlaceNear(type, x, y, type === "area" ? 1500 : 900)?.name);
+  p(x, y, islandPlaceNear(type, x, y, REACH[type] ?? 900)?.name);
 
 /** A place's name on the map (its only point's), else its own */
 const nameAt = (type: IslandPlaceType, x: number, y: number, own: string) =>
