@@ -37,6 +37,10 @@ const PADDING = 16;
 const ACCENT = "#ff4fa0";
 /** An arena's map, darker under the heads */
 const DARKEN = "rgba(10, 10, 18, 0.25)";
+/** A fold unfolded: its wall, its road (a race track's colour), read every cell (px) */
+const FOLD_WALL = "#15142a";
+const FOLD_ROAD = "rgba(245, 242, 250, 0.85)";
+const FOLD_CELL = 2;
 
 /**
  * The mini-map, a corner of the screen: the track's outline (a race) or the whole
@@ -304,14 +308,16 @@ export class Minimap {
 
   /**
    * An arena: its map seen from above, cut round, darker. Its folds (a façade down a
-   * tower's side, `kind: "fold"`) unfolded beside it, their own image on them (the
-   * map's part there is the city far below), outlined in their neon.
+   * tower's side, `kind: "fold"`) unfolded beside it, outlined in their neon: the
+   * map's part there is the city far below, never shown. With `open` (where a kart
+   * drives): the wall plain, its road drawn as a race's track is; else their image.
    */
   static arenaBackground(
     map: CanvasImageSource,
     arena: { x: number; y: number; radius: number },
     touch: boolean,
-    folds: readonly AntiGravityFold[] = []
+    folds: readonly AntiGravityFold[] = [],
+    open?: (x: number, y: number) => boolean
   ): { image: HTMLCanvasElement; bounds: MinimapBounds } {
     const size = touch ? SIZE_TOUCH : SIZE;
     const margin = arena.radius * 1.08;
@@ -346,6 +352,11 @@ export class Minimap {
       ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
       ctx.restore();
       for (const fold of folds) {
+        if (open) {
+          inMap();
+          Minimap.paintFoldTrack(ctx, fold, open, scale);
+          continue;
+        }
         if (!fold.texture) {
           continue;
         }
@@ -358,6 +369,56 @@ export class Minimap {
       }
     }
     return { image, bounds };
+  }
+
+  /**
+   * A fold unfolded (in map px) as a track: its wall plain and dark, its road light
+   * (where a kart drives, read every FOLD_CELL px), its outline in its neon, thicker
+   * along the roof's edge (where the road goes over, down the wall)
+   */
+  private static paintFoldTrack(
+    ctx: CanvasRenderingContext2D,
+    fold: AntiGravityFold,
+    open: (x: number, y: number) => boolean,
+    scale: number
+  ) {
+    const [fx, fy] = fold.from;
+    const dx = fold.to[0] - fx;
+    const dy = fold.to[1] - fy;
+    const length = Math.hypot(dx, dy);
+    if (!length) {
+      return;
+    }
+    const ex = dx / length;
+    const ey = dy / length;
+    ctx.save();
+    // (its frame: x along the edge from `from`, y outward: the edge's right)
+    ctx.translate(fx, fy);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = FOLD_WALL;
+    ctx.fillRect(0, 0, length, fold.depth);
+    ctx.beginPath();
+    for (let v = 0; v < fold.depth; v += FOLD_CELL) {
+      for (let u = 0; u < length; u += FOLD_CELL) {
+        const cu = u + FOLD_CELL / 2;
+        const cv = v + FOLD_CELL / 2;
+        if (open(fx + ex * cu - ey * cv, fy + ey * cu + ex * cv)) {
+          // (a hair larger: no seams between the cells)
+          ctx.rect(u, v, FOLD_CELL + 0.2, FOLD_CELL + 0.2);
+        }
+      }
+    }
+    ctx.fillStyle = FOLD_ROAD;
+    ctx.fill();
+    ctx.strokeStyle = fold.neon ?? ACCENT;
+    ctx.lineWidth = 1.5 / scale;
+    ctx.strokeRect(0, 0, length, fold.depth);
+    ctx.lineWidth = 3 / scale;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(length, 0);
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** A fold unfolded (in map px): its image along its edge, darker, its neon round */

@@ -568,7 +568,7 @@ export class GameService {
               this.powerHost(),
               this.line,
               {
-                spots: race.circuit.itemSpots,
+                spots: this.boxSpots(),
                 respawn: race.rules.battle?.crazy
                   ? CRAZY_BOX_RESPAWN
                   : undefined,
@@ -1414,7 +1414,8 @@ export class GameService {
           map,
           GameService.arenaOf(circuit),
           touch,
-          folds
+          folds,
+          (x, y) => this.racerService.getGround(x, y) > WALL
         );
       }
     } else {
@@ -1465,6 +1466,21 @@ export class GameService {
         player: !racer.ai,
       }));
     minimap.draw(karts, mode?.minimapMarkers?.(now) ?? [], now);
+  }
+
+  /**
+   * An arena's boxes: its places, and some on its anti-gravity folds (the Toit Néon's
+   * façade: cubes standing on the wall). A race: none (rows across its line).
+   */
+  private boxSpots(): Point[] | undefined {
+    const spots = this.race.circuit.itemSpots;
+    const folds = this.surface?.track.folds ?? [];
+    if (!spots || folds.length === 0) {
+      return spots;
+    }
+    const open = (x: number, y: number) =>
+      this.racerService.getGround(x, y) > WALL;
+    return [...spots, ...foldSpots(folds, open)];
   }
 
   /** What an arena's game needs from the game */
