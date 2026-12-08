@@ -166,6 +166,12 @@ export const ATTR_BRIDGE = 0x40_00;
  */
 export const ATTR_DECK = ATTR_WATER | ATTR_BRIDGE;
 export const ATTR_LAVA = 0x80_00;
+
+/**
+ * The grip on the frozen water (the snow biome's lakes and streams, frozen in every
+ * one of its weathers): Frost Peak's ice patches' (its gripMap's green, 72)
+ */
+export const ICE_GRIP = 72 / 255;
 /** A point over a tunnel's tube (hub-tunnels.ts: its floor under the ground) */
 export const ATTR_TUNNEL = 0x01_00;
 /**
@@ -1023,7 +1029,9 @@ export class Island implements TerrainProvider {
   private readonly facetZ = [0, 0, 0];
   private readonly facetW = [false, false, false];
   private readonly facetS = [0, 0, 0];
-  private readonly facet = { z: 0, wet: false };
+  private readonly facet = { z: 0, wet: false, ice: false };
+  /** The snow biome's index: its water is ice (the chunks draw it so, chunks.ts) */
+  private readonly snowBiome: number;
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
   private readonly solidShape: SolidShape[];
   /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
@@ -1041,6 +1049,7 @@ export class Island implements TerrainProvider {
     private readonly base: string
   ) {
     this.side = info.region + 1;
+    this.snowBiome = info.biomes.findIndex((biome) => biome.id === "snow");
     this.width = (info.cols - 1) * info.cell;
     this.height = (info.rows - 1) * info.cell;
     this.solidShape = info.propTypes.map((type) => SOLID_PROPS[type] ?? 0);
@@ -1289,7 +1298,10 @@ export class Island implements TerrainProvider {
    * The facet the mesh draws under a point: its height, in its water part or not (the
    * waterline halfway between a water point and a land point, hub-shore.ts)
    */
-  private facetAt(x: number, y: number): { z: number; wet: boolean } {
+  private facetAt(
+    x: number,
+    y: number
+  ): { z: number; wet: boolean; ice: boolean } {
     const cell = this.info.cell;
     const gx = Math.max(0, Math.min(this.width, x)) / cell;
     const gy = Math.max(0, Math.min(this.height, y)) / cell;
@@ -1325,8 +1337,35 @@ export class Island implements TerrainProvider {
     s[0] = this.pointShore(i, j);
     s[1] = this.pointShore(ia, ja);
     s[2] = this.pointShore(ib, jb);
-    shoreAt(l, z, w, this.facet, (a, b) => cutShare(s[a], s[b]));
-    return this.facet;
+    const facet = this.facet;
+    shoreAt(l, z, w, facet, (a, b) => cutShare(s[a], s[b]));
+    // (its water part frozen as the chunks draw it: as its first water point)
+    facet.ice = false;
+    if (facet.wet) {
+      let attr = this.pointAttr(ib, jb);
+      if (w[0]) {
+        attr = this.pointAttr(i, j);
+      } else if (w[1]) {
+        attr = this.pointAttr(ia, ja);
+      }
+      facet.ice = this.frozen(attr);
+    }
+    return facet;
+  }
+
+  /** A water point frozen (the snow biome's lakes and streams; not under a deck) */
+  frozen(attr: number): boolean {
+    return Island.wet(attr) && (attr & ATTR_BIOME) === this.snowBiome;
+  }
+
+  /** On the ice (frozen water, as drawn): the kart rolls on it, slipping */
+  isIce(x: number, y: number): boolean {
+    return this.inside(x, y) && this.facetAt(x, y).ice;
+  }
+
+  /** The ground's own grip (0..1, 1 dry): the ice's */
+  gripAt(x: number, y: number): number {
+    return this.isIce(x, y) ? ICE_GRIP : 1;
   }
 
   /** The nearest point's word (biome and flags, see ATTR_BIOME) */
@@ -1348,9 +1387,13 @@ export class Island implements TerrainProvider {
       return 0;
     }
     const attr = this.attrAt(x, y);
-    // (the water as drawn: up to the waterline)
-    if (attr & ATTR_LAVA || this.facetAt(x, y).wet) {
+    // (the water as drawn: up to the waterline; the ice smooth as a road, but slippery)
+    const facet = this.facetAt(x, y);
+    if (attr & ATTR_LAVA || (facet.wet && !facet.ice)) {
       return 0;
+    }
+    if (facet.ice) {
+      return this.solidAt(x, y) ? 0 : this.info.roadGround;
     }
     if (attr & ATTR_BRIDGE) {
       // (a bridge's parapets stop the kart)
@@ -1370,11 +1413,13 @@ export class Island implements TerrainProvider {
       return false;
     }
     const attr = this.attrAt(x, y);
-    // (the water as drawn: up to the waterline; the lava by its nearest point)
-    return (
-      ((attr & ATTR_LAVA) !== 0 && (attr & ATTR_BRIDGE) === 0) ||
-      this.facetAt(x, y).wet
-    );
+    // (the water as drawn: up to the waterline, not the ice; the lava by its nearest
+    // point)
+    if ((attr & ATTR_LAVA) !== 0 && (attr & ATTR_BRIDGE) === 0) {
+      return true;
+    }
+    const facet = this.facetAt(x, y);
+    return facet.wet && !facet.ice;
   }
 
   /** A tree trunk, a rock... there */

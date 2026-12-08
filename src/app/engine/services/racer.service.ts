@@ -307,7 +307,8 @@ export class RacerService {
    */
   public getGrip(racer: Racer): number {
     const weatherGrip = this.terrain
-      ? (this.terrain.grip ?? 1)
+      ? (this.terrain.grip ?? 1) *
+        (this.terrain.gripAt?.(racer.x, racer.y) ?? 1)
       : (this.circuitService.weather?.grip ?? 1) *
         this.circuitService.gripAt(racer.x, racer.y);
     if (weatherGrip >= 1) {

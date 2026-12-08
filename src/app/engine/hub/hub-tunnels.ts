@@ -226,6 +226,12 @@ export class TunnelTerrain implements TerrainProvider {
     return Math.abs(p.s) <= lane ? this.island.info.roadGround : 0;
   }
 
+  gripAt(x: number, y: number): number {
+    return this.within(x, y) || this.overlaid(x, y)
+      ? 1
+      : this.island.gripAt(x, y);
+  }
+
   isWater(x: number, y: number): boolean {
     return this.within(x, y) || this.overlaid(x, y)
       ? false

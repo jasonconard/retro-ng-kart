@@ -51,6 +51,15 @@ import {
  * and a varying; the biomes' colors as a uniform array (a vector per biome).
  */
 export const HUB_MIX_BASE = 0.02;
+
+/**
+ * A facet of ice's `hubPlain` (chunks.ts): painted as a road (a slight wear), and
+ * mostly swept of the weather's snow (ICE_SWEPT): seen as the ice the kart rolls on
+ */
+export const ICE_PLAIN = 2;
+
+/** The ice's facets: how much of the weather's cover is kept off */
+export const ICE_SWEPT = 0.8;
 export const HUB_MIX_SPAN = 0.96;
 
 /** A vertex's `hubMix`: its facet's second biome, that biome's share around it (0..1) */
@@ -537,8 +546,10 @@ function albedo(mode: HubGroundMode): string {
     }
     ${
       mode === "terrain"
-        ? `// Painted roads, bridges, ice: only a slight wear
-    gCol = mix(gCol, gBase * (1.0 + (gM.r - 0.5) * 0.1 + (gM.b - 0.5) * 0.1), vHubPlain);`
+        ? `// Painted roads, bridges, ice: only a slight wear; the ice (${ICE_PLAIN}) mostly
+    // swept of the weather's snow: seen as the ice the kart rolls on
+    gCol = mix(gCol, gBase * (1.0 + (gM.r - 0.5) * 0.1 + (gM.b - 0.5) * 0.1), min(vHubPlain, 1.0));
+    hubSwept = max(hubSwept, step(1.5, vHubPlain) * ${ICE_SWEPT.toFixed(2)});`
         : ""
     }
     diffuseColor.rgb = mix(gBase, gCol, gOn);
