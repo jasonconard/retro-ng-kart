@@ -9,7 +9,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
-  Vector2,
   Vector3,
   Vector4,
 } from "three";
@@ -31,6 +30,7 @@ import {
   setHubBiomeCount,
 } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
 
 /**
@@ -375,12 +375,12 @@ function clumpGeometry(): InstancedBufferGeometry {
 /** The vertex shader's head (`slots`: the biome slots, hubBiomeSlots) */
 const vertexHead = (slots: number) => /* glsl */ `
 ${WIND_GLSL}
+${TRAMPLE_GLSL}
 attribute vec2 aBlade;
 attribute vec4 iPos;
 attribute vec4 iShape;
 attribute vec2 iNormal;
 uniform vec3 uGrassCenter;
-uniform vec2 uGrassKart;
 uniform vec3 uGrassFoot[${slots}];
 uniform vec3 uGrassTip[${slots}];
 uniform vec3 uGrassGround[${slots}];
@@ -421,13 +421,10 @@ const VERTEX_BODY = /* glsl */ `
     iPos.y + gS * gLocal.x + gC * gLocal.y,
     iPos.z);
   // The wind (the clump's foot for its gusts: the blades sway together), the kart
-  // pushing the blades aside
+  // pushing the blades aside and laying them down along its trail (hub-trample.ts)
   float gFlex = aBlade.x;
   vec2 gBend = hubWindOffset(iPos.xyz, gFlex, gHeight * 0.8);
-  vec2 gAway = iPos.xy - uGrassKart;
-  float gNear = length(gAway);
-  gBend += gAway / max(gNear, 0.001) * (1.0 - smoothstep(8.0, 30.0, gNear))
-    * gFlex * gFlex * gHeight * 0.9;
+  gBend += hubTrample(iPos.xy) * gFlex * gFlex * gHeight * 0.9;
   // (the blade keeps its length: bent, its tip comes down; never lies flat)
   float gUp = gLocal.z;
   float gLen = length(gBend);
@@ -473,8 +470,6 @@ export class HubGrass {
   private readonly uniforms = {
     /** World x, y of the grass's center, its radius */
     uGrassCenter: { value: new Vector3() },
-    /** The kart (world x, y): the blades bend away from it */
-    uGrassKart: { value: new Vector2(-1e6, -1e6) },
     uGrassFoot: { value: [] as Vector3[] },
     uGrassTip: { value: [] as Vector3[] },
     uGrassGround: { value: [] as Vector3[] },
@@ -551,6 +546,7 @@ export class HubGrass {
         HUB_LIGHT,
         HUB_GLOW,
         HUB_WIND,
+        HUB_TRAMPLE,
         this.uniforms
       );
       shader.vertexShader = shader.vertexShader
@@ -602,7 +598,6 @@ export class HubGrass {
    */
   update(x: number, y: number, dirX = 0, dirY = 0) {
     const radius = this.options.radius;
-    this.uniforms.uGrassKart.value.set(x, -y);
     const length = Math.hypot(dirX, dirY);
     const ahead = length > 1e-6 ? (AHEAD * radius) / length : 0;
     const cx = x + dirX * ahead;

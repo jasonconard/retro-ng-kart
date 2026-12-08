@@ -9,7 +9,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
-  Vector2,
   Vector3,
   Vector4,
 } from "three";
@@ -24,6 +23,7 @@ import {
 } from "./island";
 import { HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT, hubBiomeSlots } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
 import { GrassIsland, generator, hash2 } from "./hub-grass";
 
@@ -299,6 +299,7 @@ function tuftGeometry(): InstancedBufferGeometry {
 
 const vertexHead = (slots: number, kinds: number) => /* glsl */ `
 ${WIND_GLSL}
+${TRAMPLE_GLSL}
 attribute vec4 aFoot;
 attribute vec3 aSide;
 attribute vec3 aPart;
@@ -306,7 +307,6 @@ attribute vec4 iPos;
 attribute vec4 iShape;
 attribute vec4 iNormal;
 uniform vec3 uCropCenter;
-uniform vec2 uCropKart;
 uniform vec4 uCropShape[${kinds}];
 uniform vec3 uCropFoot[${kinds}];
 uniform vec3 uCropTop[${kinds}];
@@ -354,10 +354,7 @@ const VERTEX_BODY = /* glsl */ `
     iPos.z);
   // The wind (the tuft's foot for its gusts), the kart pushing the stalks aside
   vec2 cBend = hubWindOffset(iPos.xyz, cUp, cHeight * 0.55);
-  vec2 cAway = iPos.xy - uCropKart;
-  float cNear = length(cAway);
-  cBend += cAway / max(cNear, 0.001) * (1.0 - smoothstep(6.0, 22.0, cNear))
-    * cUp * cUp * cHeight * 0.6;
+  cBend += hubTrample(iPos.xy) * cUp * cUp * cHeight * 0.6;
   float cLen = length(cBend);
   float cMax = cZ * 0.9 + 0.001;
   cBend *= min(1.0, cMax / max(cLen, 0.001));
@@ -396,7 +393,6 @@ export class HubCrops {
   private readonly material: MeshBasicMaterial;
   private readonly uniforms = {
     uCropCenter: { value: new Vector3() },
-    uCropKart: { value: new Vector2(-1e6, -1e6) },
     uCropShape: { value: [] as Vector4[] },
     uCropFoot: { value: [] as Vector3[] },
     uCropTop: { value: [] as Vector3[] },
@@ -471,6 +467,7 @@ export class HubCrops {
         HUB_LIGHT,
         HUB_GLOW,
         HUB_WIND,
+        HUB_TRAMPLE,
         this.uniforms
       );
       shader.vertexShader = shader.vertexShader
@@ -518,7 +515,6 @@ export class HubCrops {
       return;
     }
     const radius = this.options.radius;
-    this.uniforms.uCropKart.value.set(x, -y);
     const length = Math.hypot(dirX, dirY);
     const ahead = length > 1e-6 ? (AHEAD * radius) / length : 0;
     const cx = x + dirX * ahead;
