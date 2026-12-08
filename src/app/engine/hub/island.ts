@@ -79,6 +79,29 @@ export interface IslandDecal {
   swept?: boolean;
 }
 
+/**
+ * A farm's sown plot (tools/hub/farms.py): its crop, its frame's origin (map px), the
+ * unit vectors along its rows and across them, its extent along (a0..a1) and across
+ * (b0..b1) them (px in its frame), its rows' period and a row's width (px: the rows
+ * painted on its decal across [k period, k period + width)). Its crops grown in relief
+ * near the kart (hub-crops.ts).
+ */
+export type IslandField = [
+  crop: string,
+  x: number,
+  y: number,
+  alongX: number,
+  alongY: number,
+  acrossX: number,
+  acrossY: number,
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+  period: number,
+  row: number,
+];
+
 /** An atlas page of the decals' images (hub-decals.ts) */
 export interface IslandDecalPage {
   image: string;
@@ -128,6 +151,8 @@ export interface IslandInfo {
   decals?: IslandDecal[];
   /** The decals' images, packed into a few atlas pages (tools/hub/decal_atlas.py) */
   decalPages?: IslandDecalPage[];
+  /** The farms' sown plots, in the order sown (hub-crops.ts) */
+  fields?: IslandField[];
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
   /**

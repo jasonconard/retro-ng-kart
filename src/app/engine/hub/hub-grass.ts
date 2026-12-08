@@ -239,7 +239,7 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
 // ---- Deterministic randomness ----
 
 /** A 32-bit hash of two integers */
-function hash2(x: number, y: number, seed: number): number {
+export function hash2(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 0x27_d4_eb_2d) ^ Math.imul(y, 0x16_56_67_b1) ^ seed;
   h = Math.imul(h ^ (h >>> 15), 0x85_eb_ca_6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2_b2_ae_35);
@@ -247,7 +247,7 @@ function hash2(x: number, y: number, seed: number): number {
 }
 
 /** A small seeded generator (mulberry32): 0..1 */
-function generator(seed: number): () => number {
+export function generator(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d_2b_79_f5) >>> 0;

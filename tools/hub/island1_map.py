@@ -1892,7 +1892,7 @@ def place_buildings(data, fin):
         barns.append((x, y, rot, wind))
     # Each made a whole farm: its house, yard, paddock, garden and fields (farms.py: its
     # own random numbers; the fields' decals exported with the circuits')
-    farm_props, fin["farm_decals"], fin["farm_taken"] = place_farms(
+    farm_props, fin["farm_decals"], fin["farm_taken"], fin["farm_fields"] = place_farms(
         barns, fin, names, taken, blocked, try_place, site_pts, SITE_CLEAR, PROP_TYPES,
         CELL, FIELD_DECALS, SEED + 2006)
     # The village's and the hamlet's houses given a garden and a path to the road
@@ -3229,6 +3229,9 @@ def export(data, out_dir, holes=()):
         # (the island's roads crossing a track's square drawn through its ground)
         "decals": decal_entries,
         "decalPages": decal_pages,
+        # The farms' sown plots: their crops grown in relief along their painted rows
+        # near the kart (farms.py, hub-crops.ts)
+        "fields": fin.get("farm_fields", []),
         # The glowing mushrooms' and crystals' light (a pixel per cell over each box,
         # stacked in one image: glow_atlas)
         **({"glow": {"image": "glow.png", **fin["glow_boxes"]}}

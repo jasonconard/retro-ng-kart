@@ -772,6 +772,19 @@ decal covers half the ground, short grass within 12 px of it. The terrain under 
 stays meadow; every sown cell and yard is marked in `taken` (no plant, flower or small
 thing). Types: haystack, livestock (solid), croprow (tinted per instance).
 
+The crops in relief: `place_farms` also returns every sown plot of the kept decals, in
+the order sown (island.json's `fields`: [crop, the barn's x, y, the unit vectors along
+and across the rows, a0, a1, b0, b1 in that frame, the rows' period, a row's width]).
+`hub-crops.ts` grows tufts of stalks along the painted rows near the kart (one
+instanced draw, GPU only, as the grass; no prop, no new type): golden wheat in ears,
+rapeseed's yellow flowers on green stems, lavender's mauve spikes (the ploughed earth
+stays bare, the greens keep their `croprow`s). A tuft every ~2.5-3.8 px along a row
+(`CROP_KINDS`), only where the decal is painted (so never on a road's edge, a yard or a
+verge), a point of two plots the first one's; thinned with the distance, within the
+profile's `cropRadius` (phone 240 px, desktop 440) at `cropDensity` (phone 0.5,
+desktop 1). The kart drives through them (they bend away). About 4 500 tufts (68 k
+triangles) in the middle of the fields at (8 820, 11 621) on a computer.
+
 The fields', paths' and streets' decals are also `soft`: under them the ground's
 shader bends each facet's normal up (`hubSoft`, × SOFT_UP 0.8 in `hub-light.ts`), so
 the facets' light does not drown the thin rows. The circuits' decals keep their facets.
