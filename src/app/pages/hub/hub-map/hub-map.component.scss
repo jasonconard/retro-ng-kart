@@ -130,6 +130,10 @@ canvas {
 }
 
 .layer {
+  // (its own stacking context, under the overlays: a ringed or named point's z-index
+  // stays inside it, never over the legend, the chips or the panel)
+  z-index: 0;
+  isolation: isolate;
   pointer-events: none;
 
   > span {
@@ -339,6 +343,14 @@ canvas {
 // The overlays
 .legend,
 .chip,
+.zoom,
+.panel,
+.aim-hint {
+  z-index: 1;
+}
+
+.legend,
+.chip,
 .zoom button,
 .panel {
   background: $panel;
@@ -442,7 +454,6 @@ canvas {
   border-radius: 10px;
   font-family: "Press Start 2P", monospace;
   font-size: 9px;
-  pointer-events: none;
 
   b {
     font-weight: normal;
@@ -615,6 +626,16 @@ canvas {
 
 :host(.touch:not(.pad)) .foot {
   display: none;
+}
+
+// A phone upright: the kart's chip and the legend side by side do not fit, the legend
+// goes under the chip (the panel, when one is aimed, over the legend)
+@media (max-width: 560px) and (min-height: 501px) {
+  .legend {
+    top: 56px;
+    max-height: calc(100% - 68px);
+    overflow-y: auto;
+  }
 }
 
 // A phone on its side: the map full screen (under the notch too), the header over it
