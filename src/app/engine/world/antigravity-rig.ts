@@ -55,9 +55,11 @@ export class AntiGravityRig {
    * The camera (its flat place set, looking at `target`) rolled with the surface
    * under the player's kart (its pose, null off the sections), smoothly; its up the
    * smoothed normal. The pivot: the kart's flat place on the ground. `follow`: its
-   * shift taken at once, only its roll smoothed (the island's climbing lanes: their
-   * shift runs with the kart up the wall, a smoothed one lagging behind it, into the
-   * façade going up, far out from it coming down)
+   * shift and its roll taken at once, turned with the kart (the island's climbing
+   * lanes: their shift runs with the kart up the wall, a smoothed one lagging behind
+   * it, into the façade going up, far out from it coming down; a smoothed roll lagging
+   * through the quarter pipes, the kart's sprite seen from another angle, growing an
+   * instant past its size back on the ground. Their pipes' curve turns it smoothly)
    */
   placeCamera(
     camera: Camera,
@@ -77,10 +79,11 @@ export class AntiGravityRig {
       this.normal.copy(Z);
       this.shift.set(0, 0, 0);
     }
-    this.cameraNormal.lerp(this.normal, step).normalize();
     if (follow) {
+      this.cameraNormal.copy(this.normal);
       this.cameraShift.copy(this.shift);
     } else {
+      this.cameraNormal.lerp(this.normal, step).normalize();
       this.cameraShift.lerp(this.shift, step);
     }
     if (this.cameraNormal.z > 0.999_99 && this.cameraShift.lengthSq() < 1e-4) {

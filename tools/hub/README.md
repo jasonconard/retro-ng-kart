@@ -1409,7 +1409,11 @@ Today (base px, props, the export's summary):
     onto the deck), drawn where it was (its height reset; the chase camera's smoothed
     ground and shift moved back as much: `AntiGravityRig.rebase`); driving onto a lane's
     flat start at the foot (or its flat end on the deck) moves it into the corridor.
-    The kart and the camera pitch with the wall as in the race. The export (`lay_climbs`,
+    The kart and the camera pitch with the wall as in the race; on a lane the camera
+    turns with the kart at once (its shift and pitch, AntiGravityRig `follow`) and is
+    kept out of the tower along its profile (HubClimbs.keepOut: 6 px off the wall, the
+    parapet's bend and the deck, 2 px over the foot's quarter pipe, eased between),
+    its sprite the same size all the way down. The export (`lay_climbs`,
     last before `flatten_zones`) levels the flat starts' ground, takes the façades'
     sections across the lanes out (4 `roofshell`: the parapet's gaps) and removes the
     props in the corridors and on the lanes' ends; `write_features` adds the folds
@@ -1478,7 +1482,8 @@ Today (base px, props, the export's summary):
   at a real one's scale (`harbourship`, HARBOUR_SHIP: its race's cargo-ship at 3
   times its size, a hull 1 566 x 270 px, its deck 72 px over the sea, rows of
   containers 120 x 30 x 30 up to 5 tiers, its superstructure and funnel at the stern
-  up to ~230 px; 8 800 vertices, a landmark): moored along the west quay in the sea
+  raised 1.5 times over its deck (harbourShipPoint, `raise`: its bridge ~250-280 px,
+  clearly over the highest containers at ~221, its mast ~380); 8 800 vertices, a landmark): moored along the west quay in the sea
   west of the square (1 298, 8 912, bow south), its hull 22 px off the quay's edge;
   check_island.py SHIPS checks all of its footprint is on the water with no prop
   under it (`ship_aground`). Its 4 gantry cranes (`harbourcrane`, HARBOUR_CRANE: its
@@ -1488,7 +1493,10 @@ Today (base px, props, the export's summary):
   ship's highest containers; A-frame ~430), out 2.6 times beyond ±34 (boom ~410 px
   past the legs, over the far side of the ship); its rails cut to the painted ones'
   ±160; 3 300 vertices, a landmark; solid its four legs on their bogies,
-  HARBOUR_CRANE_LEGS) at the race's places (1 519, 8 612 and 8 892 over the ship;
+  HARBOUR_CRANE_LEGS; its trolley and container not stretched, `load`: a container
+  of the stacks' size, 128 x 52 x 32, its long side along the quay, hanging under the
+  boom on the land side behind the legs, 62 px from the middle, 130 px up, never
+  through the ship's stacks) at the race's places (1 519, 8 612 and 8 892 over the ship;
   1 709 and 1 879, 9 616 over the canal). Its 48 parked cars
   on the parking lot's bays: Toit Néon's (`roofprop` 2 pink for the warm paints, 4
   teal, 131 %: 22 px long, VARIANT_TYPES; on its asphalt, check_island.py

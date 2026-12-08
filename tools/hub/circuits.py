@@ -173,7 +173,9 @@ HARBOUR_BOXES = {"red": 1, "blue": 2, "green": 4, "orange": 8}
 #: units either side of its axis; in the island's sea west of the square, its bow
 #: south (check_island.py SHIPS: all of it on the water). Its gantry cranes (`harbourcrane`, hub-props.ts HARBOUR_CRANE):
 #: its race's model at its place and rotation (the boom's way), its legs on the rails
-#: painted 60 px apart on its quays, stretched up and out over the ship
+#: painted 60 px apart on its quays, stretched up and out over the ship (its trolley and
+#: container not: hub-props.ts HARBOUR_CRANE load, over the quay); its stern raised
+#: over its highest containers (HARBOUR_SHIP raise)
 HARBOUR_SHIP = {"scale": 3.0, "beam": 45, "x": 720, "quay": 1424, "gap": 22}
 #: A raised arena's building (`roof`): its façades, `roofshell`'s variants
 #: (hub-props.ts roofShellParts, front +y outward, its top at the deck's edge, its face

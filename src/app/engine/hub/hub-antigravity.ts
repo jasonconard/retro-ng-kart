@@ -139,8 +139,9 @@ export class HubAntiGravity {
    * laid on the surface, the camera (looking at `target`) rolled with it, the glow
    * under it (`heading`: world radians, 0 along +x). True when the kart has just gone
    * onto a section (its hum). On a climbing lane, the camera follows the kart up or
-   * down the wall at once (only its roll smoothed: the same distance behind it as on
-   * the ground), kept out of the tower.
+   * down the wall at once, turned with it (its shift and its roll: the same distance
+   * behind it and the same angle on it as on the ground, its sprite the same size
+   * through the quarter pipes), kept out of the tower.
    */
   place(
     obj: Object3D,
