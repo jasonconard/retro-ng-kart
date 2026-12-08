@@ -9,7 +9,12 @@ import {
   MeshBasicMaterial,
   Object3D,
 } from "three";
-import { hubMix, setHubGroundBiomes, withHubGround } from "./hub-ground";
+import {
+  ICE_PLAIN,
+  hubMix,
+  setHubGroundBiomes,
+  withHubGround,
+} from "./hub-ground";
 import { GLOW, litByHub } from "./hub-light";
 import { RoadJunctions } from "./hub-junctions";
 import { TUNNEL_MOUTH_REACH } from "./hub-tunnels";
@@ -1130,6 +1135,7 @@ export class Chunks {
       }
       rgb = frozen ? this.ice : this.water;
       biome = frozen ? biome : NO_BIOME;
+      plain = frozen ? ICE_PLAIN : 1;
     } else if (this.paintRoads && count(ATTR_ROAD) >= 2) {
       rgb = this.road;
     } else {
@@ -1231,7 +1237,7 @@ export class Chunks {
             xyz(c),
             frozen ? this.ice : this.water,
             frozen ? waterBiome : NO_BIOME,
-            1,
+            frozen ? ICE_PLAIN : 1,
             0,
             0,
             i,

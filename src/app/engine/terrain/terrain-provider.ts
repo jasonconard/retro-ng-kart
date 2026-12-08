@@ -13,4 +13,6 @@ export interface TerrainProvider {
   readonly ledges?: boolean;
   /** 0..1 grip of the weather (1: dry) */
   readonly grip?: number;
+  /** 0..1 grip of the ground itself (1: dry; less on ice) */
+  gripAt?(x: number, y: number): number;
 }
