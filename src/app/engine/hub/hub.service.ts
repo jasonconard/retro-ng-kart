@@ -44,7 +44,7 @@ import {
   RETRO_LINES,
   SettingsService,
 } from "../../shared/services/settings.service";
-import { Island, IslandSite, nearestFree } from "./island";
+import { Island, IslandSite, WADE_SINK, nearestFree } from "./island";
 import { Chunks } from "./chunks";
 import { disposeSignpostSites, HubProps, setSignpostSites } from "./hub-props";
 import { FarTerrain } from "./hub-far";
@@ -68,6 +68,7 @@ import {
 } from "./hub-profile";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
 import { HubParticles } from "./weather/hub-particles";
+import { Splashes } from "../world/splash";
 import { TunnelTerrain } from "./hub-tunnels";
 import {
   FOG_CLEAR,
@@ -168,6 +169,21 @@ const TRICK_SPIN_MS = 450;
 const RESPAWN_DELAY = 1600;
 /** The last dry place is noted every this many ticks */
 const SAFE_TICKS = 20;
+/**
+ * Wading through the shallows (island.ts wadeAt): the splashes' pool (splashes at a
+ * time), a few droplets thrown every WADE_SPLASH_TICKS ticks while the kart goes
+ * faster than WADE_SPLASH_SPEED (px per tick), more as it goes in; how fast the kart
+ * sinks to its depth (ms)
+ */
+const WADE_SPLASHES = 6;
+const WADE_SPLASH_TICKS = 7;
+const WADE_SPLASH_SPEED = 0.35;
+const WADE_DROPLETS = 5;
+/** Where the droplets are thrown from: px behind the kart, px to a side */
+const WADE_SPLASH_BACK = 6;
+const WADE_SPLASH_SIDE = 3;
+const WADE_ENTRY_DROPLETS = 16;
+const WADE_SINK_SMOOTHING = 120;
 /** A site's name shows within this distance (map px) */
 const SITE_RANGE = 420;
 /** Ground under this value is a wall (the races' WALL) */
@@ -252,6 +268,11 @@ export class HubService {
   /** The wind: its direction and speed (the grass, the leaves, the particles) */
   private readonly wind = new HubWind();
   private particles: HubParticles | null = null;
+  /** The droplets thrown up wading through the shallows */
+  private splashes: Splashes | null = null;
+  /** The shallows' depth share under the kart (0: out of them), how deep it is drawn */
+  private wade = 0;
+  private sink = 0;
   private markers: HubMarkers | null = null;
   private farScene: Scene | null = null;
   private farCamera: PerspectiveCamera | null = null;
@@ -579,7 +600,7 @@ export class HubService {
       return null;
     }
     const land = (px: number, py: number) =>
-      island.inside(px, py) && !island.isWater(px, py);
+      island.inside(px, py) && !island.isWet(px, py);
     // (coarse rings first, then a free place there)
     const near = nearestFree(cx, cy, land, search, 0, LAND_STEP);
     return near ? HubService.freeSpot(island, near.x, near.y) : null;
@@ -607,7 +628,7 @@ export class HubService {
       y,
       (px, py) =>
         island.inside(px, py) &&
-        !island.isWater(px, py) &&
+        !island.isWet(px, py) &&
         !island.solidAt(px, py),
       TELEPORT_SEARCH,
       TELEPORT_CLEARANCE
@@ -662,6 +683,10 @@ export class HubService {
     this.grass = null;
     this.particles?.dispose();
     this.particles = null;
+    this.splashes?.dispose();
+    this.splashes = null;
+    this.wade = 0;
+    this.sink = 0;
     this.markers?.dispose();
     this.markers = null;
     this.weather = null;
@@ -819,6 +844,7 @@ export class HubService {
     }
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
+    this.splashes = new Splashes(scene, WADE_SPLASHES);
     this.props = new HubProps(
       island,
       scene,
@@ -1002,6 +1028,7 @@ export class HubService {
     }
     this.defineDriverPic(actions, now);
 
+    this.wading(player);
     if (!player.airborne && terrain.isWater(player.x, player.y)) {
       player.fallStart = now;
       player.respawned = false;
@@ -1035,6 +1062,7 @@ export class HubService {
     if (
       this.ticks % SAFE_TICKS === 0 &&
       !player.airborne &&
+      this.wade === 0 &&
       terrain.ground(player.x, player.y) > 0.5
     ) {
       // (a little behind: not on the very edge of the water)
@@ -1089,6 +1117,39 @@ export class HubService {
     } else {
       rs.driftTurbo(racer);
     }
+  }
+
+  /**
+   * Through the shallows: the depth under the kart (it sinks to it as it is drawn),
+   * droplets thrown up as it goes in and while it drives on
+   */
+  private wading(player: Racer) {
+    const depth = player.airborne
+      ? 0
+      : (this.terrain?.wadeAt(player.x, player.y) ?? 0);
+    const entered = depth > 0 && this.wade === 0;
+    this.wade = depth;
+    const splashes = this.splashes;
+    const speed = Math.abs(player.speed);
+    if (!splashes || depth === 0 || speed < WADE_SPLASH_SPEED) {
+      return;
+    }
+    if (!entered && this.ticks % WADE_SPLASH_TICKS !== 0) {
+      return;
+    }
+    const z = this.terrain?.heightAt(player.x, player.y) ?? 0;
+    const power = 0.45 + 0.35 * Math.min(1, depth) * Math.min(1, speed / 1.4);
+    // (behind the kart, by a rear wheel then the other: not over its sprite)
+    const side = this.ticks % (2 * WADE_SPLASH_TICKS) === 0 ? 1 : -1;
+    const sin = Math.sin(player.angle);
+    const cos = Math.cos(player.angle);
+    splashes.splash(
+      player.x - sin * WADE_SPLASH_BACK + cos * WADE_SPLASH_SIDE * side,
+      -(player.y - cos * WADE_SPLASH_BACK - sin * WADE_SPLASH_SIDE * side),
+      z,
+      entered ? WADE_ENTRY_DROPLETS : WADE_DROPLETS,
+      entered ? power * 1.3 : power
+    );
   }
 
   private updateHeight(racer: Racer, now: number) {
@@ -1192,6 +1253,7 @@ export class HubService {
       camera.position.x,
       camera.position.y
     );
+    this.splashes?.update(Math.min(0.1, live / 1000));
     const farCamera = this.farCamera;
     farCamera.position.copy(camera.position);
     farCamera.quaternion.copy(camera.quaternion);
@@ -1358,11 +1420,16 @@ export class HubService {
     const ground = Number.isNaN(player.h)
       ? terrain.heightAt(x, y)
       : player.prevH + (player.h - player.prevH) * alpha;
+    // (in the shallows: down to its depth, its wheels in the water)
+    const sunk = WADE_SINK * Math.min(1, this.wade);
+    this.sink +=
+      (sunk - this.sink) * (1 - Math.exp(-delta / WADE_SINK_SMOOTHING));
     obj.position.z =
       ground +
       player.zBeforeJump +
       this.racerService.getJumpHeight(player, now) +
-      fall.z;
+      fall.z -
+      this.sink;
     // (safe after a hit: blinking, as in the races)
     obj.visible =
       fall.visible &&

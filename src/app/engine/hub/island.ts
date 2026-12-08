@@ -153,8 +153,9 @@ export interface IslandInfo {
 
 /**
  * The region files' layout (island.json's `format`), (region + 1)² points each, in rows:
- * - 2 (now): Int16 heights (heightUnit), Uint8 flags (1 tunnel, 2 portal, 16 water,
- *   32 road, 64 bridge, 128 lava; bits 2..3 free for future flags), Uint8 biome (an
+ * - 2 (now): Int16 heights (heightUnit), Uint8 flags (1 tunnel, 2 portal, bits 2..3 the
+ *   shallows' depth level (ATTR_WADE: 0 deep, absent in older files), 16 water,
+ *   32 road, 64 bridge, 128 lava), Uint8 biome (an
  *   index in `biomes`, NO_BIOME: none), Int8 shore;
  * - 1 (before): Int16 heights, Uint8 flags with the biome in its low 4 bits, Int8 shore.
  * far.bin follows it (format 2: a biome byte per point after the flags).
@@ -183,6 +184,60 @@ export const ATTR_LAVA = 0x80_00;
  * one of its weathers): Frost Peak's ice patches' (its gripMap's green, 72)
  */
 export const ICE_GRIP = 72 / 255;
+
+/**
+ * A water point's shallows (tools/hub/shallows.py): its depth level, 3 on the shore's
+ * edge down to 1 on the last ring the kart wades in (WADE_REACH cells from the land);
+ * 0: the deep water (the kart falls in), as every water point of an older file
+ */
+export const ATTR_WADE = 0x0c_00;
+export const WADE_SHIFT = 10;
+/** The water's depth share where it is deep: halfway from the last wadeable ring on */
+export const WADE_DEEP = 1.5;
+/** A ground this low or lower: a wall (the sea biome's, 0) */
+const SEA_GROUND = 0.05;
+/** A deep point's depth share (beyond the shallows' 0..1) */
+const DEEP_SHARE = 2;
+/** The ground in the shallows (its speed share): on the shore's edge, at their limit */
+export const WADE_GROUND: readonly [number, number] = [0.85, 0.62];
+/** The grip in the shallows (the kart sliding a little): on the edge, at the limit */
+export const WADE_GRIP: readonly [number, number] = [0.9, 0.6];
+/** How far the kart sinks into the shallows at their limit (px: their bed) */
+export const WADE_SINK = 2.6;
+
+/** Water the kart falls in or wades through (not the water under a bridge's deck) */
+function wetWord(attr: number): boolean {
+  return (attr & ATTR_WATER) !== 0 && (attr & ATTR_BRIDGE) === 0;
+}
+
+/**
+ * A point's depth share (0: land; the shallows' levels 1/3, 2/3, 1; the deep water
+ * DEEP_SHARE): interpolated over a facet, the kart's depth
+ */
+export function pointDepth(attr: number): number {
+  if (!wetWord(attr)) {
+    return 0;
+  }
+  const level = (attr & ATTR_WADE) >> WADE_SHIFT;
+  return level === 0 ? DEEP_SHARE : (4 - level) / 3;
+}
+
+/** Wadeable at this depth share (the kart drives on; beyond: it falls in) */
+export function wadeable(depth: number): boolean {
+  return depth <= WADE_DEEP;
+}
+
+/** The shallows' ground (speed share) at a depth share (0..1, the deeper the slower) */
+export function wadeGround(depth: number): number {
+  const t = Math.min(1, Math.max(0, depth));
+  return WADE_GROUND[0] + (WADE_GROUND[1] - WADE_GROUND[0]) * t;
+}
+
+/** The shallows' grip at a depth share */
+export function wadeGrip(depth: number): number {
+  const t = Math.min(1, Math.max(0, depth));
+  return WADE_GRIP[0] + (WADE_GRIP[1] - WADE_GRIP[0]) * t;
+}
 /** A point over a tunnel's tube (hub-tunnels.ts: its floor under the ground) */
 export const ATTR_TUNNEL = 0x01_00;
 /**
@@ -1090,7 +1145,7 @@ export class Island implements TerrainProvider {
   private readonly facetZ = [0, 0, 0];
   private readonly facetW = [false, false, false];
   private readonly facetS = [0, 0, 0];
-  private readonly facet = { z: 0, wet: false, ice: false };
+  private readonly facet = { z: 0, wet: false, ice: false, depth: 0 };
   /** The snow biome's index: its water is ice (the chunks draw it so, chunks.ts) */
   private readonly snowBiome: number;
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
@@ -1362,7 +1417,7 @@ export class Island implements TerrainProvider {
   private facetAt(
     x: number,
     y: number
-  ): { z: number; wet: boolean; ice: boolean } {
+  ): { z: number; wet: boolean; ice: boolean; depth: number } {
     const cell = this.info.cell;
     const gx = Math.max(0, Math.min(this.width, x)) / cell;
     const gy = Math.max(0, Math.min(this.height, y)) / cell;
@@ -1400,9 +1455,15 @@ export class Island implements TerrainProvider {
     s[2] = this.pointShore(ib, jb);
     const facet = this.facet;
     shoreAt(l, z, w, facet, (a, b) => cutShare(s[a], s[b]));
-    // (its water part frozen as the chunks draw it: as its first water point)
+    // (its water part frozen as the chunks draw it: as its first water point; its
+    // depth share over its points, the land's 0)
     facet.ice = false;
+    facet.depth = 0;
     if (facet.wet) {
+      facet.depth =
+        l[0] * pointDepth(this.pointAttr(i, j)) +
+        l[1] * pointDepth(this.pointAttr(ia, ja)) +
+        l[2] * pointDepth(this.pointAttr(ib, jb));
       let attr = this.pointAttr(ib, jb);
       if (w[0]) {
         attr = this.pointAttr(i, j);
@@ -1424,9 +1485,36 @@ export class Island implements TerrainProvider {
     return this.inside(x, y) && this.facetAt(x, y).ice;
   }
 
-  /** The ground's own grip (0..1, 1 dry): the ice's */
+  /**
+   * In the shallows (liquid water, not deep): its depth share (> 0, up to WADE_DEEP),
+   * 0 elsewhere (the land, the ice, the deep water)
+   */
+  wadeAt(x: number, y: number): number {
+    if (!this.inside(x, y) || this.attrAt(x, y) & ATTR_LAVA) {
+      return 0;
+    }
+    const facet = this.facetAt(x, y);
+    return facet.wet && !facet.ice && wadeable(facet.depth)
+      ? Math.max(facet.depth, 0.01)
+      : 0;
+  }
+
+  /** In the water as drawn, shallow or deep (not the ice): no kart put there */
+  isWet(x: number, y: number): boolean {
+    if (!this.inside(x, y)) {
+      return false;
+    }
+    const facet = this.facetAt(x, y);
+    return (facet.wet && !facet.ice) || this.isWater(x, y);
+  }
+
+  /** The ground's own grip (0..1, 1 dry): the ice's, the shallows' */
   gripAt(x: number, y: number): number {
-    return this.isIce(x, y) ? ICE_GRIP : 1;
+    if (this.isIce(x, y)) {
+      return ICE_GRIP;
+    }
+    const depth = this.wadeAt(x, y);
+    return depth > 0 ? wadeGrip(depth) : 1;
   }
 
   /** The nearest point's word (biome and flags, see ATTR_BIOME) */
@@ -1448,10 +1536,16 @@ export class Island implements TerrainProvider {
       return 0;
     }
     const attr = this.attrAt(x, y);
-    // (the water as drawn: up to the waterline; the ice smooth as a road, but slippery)
+    // (the water as drawn: up to the waterline; the ice smooth as a road, but slippery;
+    // the shallows slow, the deeper the slower)
     const facet = this.facetAt(x, y);
-    if (attr & ATTR_LAVA || (facet.wet && !facet.ice)) {
+    if (attr & ATTR_LAVA) {
       return 0;
+    }
+    if (facet.wet && !facet.ice) {
+      return wadeable(facet.depth) && !this.solidAt(x, y)
+        ? wadeGround(facet.depth)
+        : 0;
     }
     if (facet.ice) {
       return this.solidAt(x, y) ? 0 : this.info.roadGround;
@@ -1466,7 +1560,17 @@ export class Island implements TerrainProvider {
     if (attr & ATTR_ROAD) {
       return this.info.roadGround;
     }
-    return this.info.biomes[attr & ATTR_BIOME]?.ground ?? 1;
+    const ground = this.info.biomes[attr & ATTR_BIOME]?.ground ?? 1;
+    // (the bank above the waterline whose nearest point is the sea's (its ground a
+    // wall): driven on down into the shallows beside it)
+    if (
+      ground <= SEA_GROUND &&
+      Island.wet(attr) &&
+      wadeable(pointDepth(attr))
+    ) {
+      return WADE_GROUND[0];
+    }
+    return ground;
   }
 
   isWater(x: number, y: number): boolean {
@@ -1474,13 +1578,13 @@ export class Island implements TerrainProvider {
       return false;
     }
     const attr = this.attrAt(x, y);
-    // (the water as drawn: up to the waterline, not the ice; the lava by its nearest
-    // point)
+    // (the water as drawn: up to the waterline, not the ice nor the shallows; the lava
+    // by its nearest point)
     if ((attr & ATTR_LAVA) !== 0 && (attr & ATTR_BRIDGE) === 0) {
       return true;
     }
     const facet = this.facetAt(x, y);
-    return facet.wet && !facet.ice;
+    return facet.wet && !facet.ice && !wadeable(facet.depth);
   }
 
   /** A tree trunk, a rock... there */

@@ -287,6 +287,45 @@ swamp; (15 424, 4 544) in the taiga under a trail (heads (15 000, 5 416), (14 95
 5 464)) and (6 720, 13 744) on the meadows under a road (heads (7 545, 13 735),
 (7 642, 13 717)).
 
+### Shallows and fords (`shallows.py`)
+
+The kart wades through shallow water and fords the small streams; the deep water still
+drops it in (respawned on the nearest bank). The water has no bed (a water point's
+height is its surface), so its depth is read from its distance to the land, the same
+distance `shore_map` gives the shader. `export` calls `wade_levels` on the final flags
+and heights, just before writing the regions (no random numbers; a point depends only
+on what lies within a few cells of it).
+
+- A point of liquid water (water bit, not under a bridge's deck, not the snow biome's
+  ice, not lava) within WADE_REACH (2.5) cells of the land is wadeable; its depth level
+  (2 bits, the flags' bits 2..3, free until now) is 3 up to 0.95 cell (the shore's
+  edge), 2 up to 1.75, 1 up to 2.5; 0 beyond: deep. A stream (1-2 cells across) and a
+  river up to ~5 cells wide are wadeable from bank to bank; a lake, a wide river, the
+  sea only along their shores.
+- Kept deep: where the nearest land is more than WADE_BANK (12) px over the water (a
+  cliff, a high bank: the kart could not drive out), within QUAY_CLEAR (3) cells of a
+  quay's wall or a bridge, in the city biome (its harbour and canals: walls), and
+  within FALL_CLEAR (2) cells of a fall (two neighbouring water surfaces more than
+  FALL_STEP 6 px apart).
+- The shore map (`shore.png`) gains a green channel: the wadeable water (a pixel lit
+  when any of the 2 x 2 points it stands for is, so a stream narrower than a pixel
+  still shows). `hub-water.ts` paints it as fords: lighter turquoise, bluer as it
+  deepens, its edge 44 px from the shore (halfway to the first deep points), hardly
+  wobbling.
+- `far_terrain.py` drops the bits from far.bin (no kart afar). An older region file has
+  them all 0: all its water deep, as before.
+- The engine (`island.ts`): a point's depth share (land 0, levels 1/3, 2/3, 1, deep 2)
+  interpolated over the facet the kart is on; deep beyond WADE_DEEP (1.5). In the
+  shallows the ground (speed share) goes from 0.85 to 0.62 and the grip from 0.9 to 0.6
+  with the depth (`wadeGround`, `wadeGrip`); the kart is drawn up to 2.6 px lower and
+  throws a few droplets behind it (`Splashes`, 6 splashes pooled). A bank whose nearest
+  point is the sea (its ground a wall) is driven on when that water is wadeable.
+
+Today: 38 475 wadeable points (6 % of the liquid water); all 10 streams, the Ruisseau
+du port's upper course (48 of its 152 line points), none of the two big rivers' middle.
+shore.png 78 -> 106 KB, the region files unchanged in size. Try it: the Ruisseau du
+port's ford at (7 352, 4 771) facing 62, a beach at (1 879, 7 255) facing 230.
+
 ### Bridges (`bridges.py`)
 
 Where a road's centreline crosses a river or lake: a level deck (`level_deck`), one

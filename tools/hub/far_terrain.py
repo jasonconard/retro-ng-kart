@@ -80,7 +80,8 @@ def main():
                 out_h[b, a] = block[pure].min() if pure.any() else heights[j, i]
             else:
                 out_h[b, a] = heights[j, i] if water else max(int(block.max()), 0)
-            out_a[b, a] = attr
+            # (the shallows' levels left out: the far island has no kart in it)
+            out_a[b, a] = attr & 0xF3
             out_b[b, a] = biomes[j, i]
     header = np.array([len(fi), len(fj), STEP], dtype="<i4")
     with open(os.path.join(base, "far.bin"), "wb") as f:
