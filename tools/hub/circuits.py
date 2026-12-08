@@ -533,7 +533,8 @@ CIRCUITS = [
         # race's anti-gravity road down the tower's south face) is on the island as two
         # climbing lanes up the door's face (`climb`, facade_climb.py: the island's
         # west face; `lanes`: their middles px along the face from the tower's middle,
-        # either side of the door, through gaps in the façades; `corridors`: where each
+        # either side of the door (halfway between them, its spur road straight in
+        # there), through gaps in the façades; `corridors`: where each
         # lane's unfolded road lies on the map, its start's middle px off the tower's
         # middle, in the meadow north of the tower)
         "roof": {"height": 520, "edge": 328, "fall": 8, "door": True,
@@ -1633,6 +1634,12 @@ def _door(spec, fin, cell, size, prop_types, meta, road, mask):
                      "E": ((1, 0), 270)}[side]
     fx = cxp + nx * face if nx else p[0]
     fy = cyp + ny * face if ny else p[1]
+    climb = spec["roof"].get("climb")
+    if climb and climb["face"] == side:
+        # (halfway between its climbing lanes on that face: its spur road straight in
+        # there, island1_map.py ROOFTOP_DOOR_RUN)
+        mid = sum(climb["lanes"]) / len(climb["lanes"])
+        fx, fy = (fx, cyp + mid) if nx else (cxp + mid, fy)
     props.append([kind, int(round(fx)), int(round(fy)), 100, rot, ROOF_SPIRE["door"]])
 
     def heading(ax, ay):
