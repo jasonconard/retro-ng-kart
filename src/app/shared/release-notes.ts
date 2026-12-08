@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.9",
+    date: "2026-12-08",
+    notes: [
+      "L'île : les ponts sont plats, les routes n'ont plus de bosses et les avenues de la ville se raccordent proprement.",
+      "L'île : on roule sur l'eau gelée, la neige se mêle naturellement à la roche autour de Frost Peak et de la Patinoire Glacier, et des sapins les entourent.",
+      "L'île : Neon Harbour ressemble à son circuit, avec un vrai porte-conteneurs, des grues géantes, des conteneurs, le pont en arc et le portique de sortie.",
+      "L'île : la Tour Néon s'escalade mieux, la Vallée des forges est remise en ordre, et le ruisseau contourne le château du Dédale Ninja.",
+      "Courses : Frost Peak montre ses précipices et ses filets, Toit Néon a des boîtes d'objets sur la façade, et on ne peut plus couper par l'herbe.",
+      "Sur la carte de l'île, les fenêtres passent devant les repères.",
+    ],
+  },
+  {
     version: "0.1.8",
     date: "2026-12-08",
     notes: [
