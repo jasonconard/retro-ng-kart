@@ -148,8 +148,23 @@ RIVERS = [
     {"name": "Ruisseau du port",
      "points": [(0.27, 0.20), (0.22, 0.31), (0.16, 0.40), (0.11, 0.47),
                 (0.06, 0.53)],
-     "width": (2, 5)},
+     "width": (2, 5),
+     # (round Dédale Ninja's castle: its square laid over its bed had cut it at
+     # (7 028, 5 654), skirt_squares)
+     "skirt": ("ninja-maze",)},
 ]
+#: A river skirting a circuit's square (its "skirt"): its line at least this far (px)
+#: from the square's sides (its ring eased over the circuit's `blend` cells, the
+#: river's water and banks beyond), its push out (SKIRT_MARGIN px further: the
+#: smoothing eats into it) smoothed along it over SKIRT_SMOOTH px, fading out to its ends (they stay in place) over SKIRT_ENDS px, nothing moved
+#: by less than SKIRT_TOL px; its line (island.json's) through every SKIRT_EVERY
+#: point of its path in the bend
+SKIRT_CLEAR = 256
+SKIRT_MARGIN = 32
+SKIRT_SMOOTH = 480
+SKIRT_ENDS = 400
+SKIRT_TOL = 0.5
+SKIRT_EVERY = 2
 # Lakes: center, radius (fraction of the width), crossed by a river or not
 LAKES = [
     {"center": (0.485, 0.30), "radius": 0.022},  # the forest's lake
@@ -550,6 +565,77 @@ def meander(points, amplitude, wavelength, seed):
     return [tuple(p) for p in curve + normal * offset[:, None]]
 
 
+def skirt_squares(curve, path, ids):
+    """A river pushed out of the squares of the circuits `ids` (laid over it, they
+    would cut it): `curve` its line (fractions of the box), `path` its points every
+    cell (densify's, cells). Every point of `path` within SKIRT_CLEAR px of a square's
+    sides (or in it) moved straight out to that distance from its nearest point of the
+    square (round its corners), the push smoothed along the path so it bends round
+    gently, pushed out once more, evenly spaced along the bend (as many: its water
+    never broken between them). The rest stays exactly in place (a push under
+    SKIRT_TOL px dropped): the river's points, widths and bed beyond the bend as they
+    were. Returns the path and the curve, its points in the bend replaced by the
+    path's"""
+    pts = np.asarray(path, dtype=float) * CELL
+    along = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    fade = np.clip(np.minimum(along, along[-1] - along) / SKIRT_ENDS, 0, 1)[:, None]
+    boxes = []
+    for spec in CIRCUITS:
+        if spec["id"] in ids:
+            size = map_size(spec)
+            boxes.append((spec["x0"], spec["y0"], spec["x0"] + size, spec["y0"] + size))
+
+    def push(p, clear=SKIRT_CLEAR):
+        out = p.copy()
+        for x0, y0, x1, y1 in boxes:
+            nx, ny = np.clip(out[:, 0], x0, x1), np.clip(out[:, 1], y0, y1)
+            dx, dy = out[:, 0] - nx, out[:, 1] - ny
+            d = np.hypot(dx, dy)
+            inside = d < 1e-6
+            # (in the square: out through its nearest side)
+            gaps = np.stack([out[:, 0] - x0, x1 - out[:, 0], out[:, 1] - y0,
+                             y1 - out[:, 1]], axis=1)
+            side = gaps.argmin(axis=1)
+            sx = np.choose(side, [-1.0, 1.0, 0.0, 0.0])
+            sy = np.choose(side, [0.0, 0.0, -1.0, 1.0])
+            nx = np.where(inside & (sx != 0), np.where(sx < 0, x0, x1), nx)
+            ny = np.where(inside & (sy != 0), np.where(sy < 0, y0, y1), ny)
+            dx = np.where(inside, sx, dx / np.maximum(d, 1e-6))
+            dy = np.where(inside, sy, dy / np.maximum(d, 1e-6))
+            near = d < clear
+            out[near, 0] = nx[near] + dx[near] * clear
+            out[near, 1] = ny[near] + dy[near] * clear
+        return out
+
+    moved = pts
+    for _ in range(3):
+        shift = ndimage.gaussian_filter1d(push(moved, SKIRT_CLEAR + SKIRT_MARGIN) - pts,
+                                          SKIRT_SMOOTH / CELL, axis=0, mode="nearest")
+        shift *= fade
+        shift[np.hypot(*shift.T) < SKIRT_TOL] = 0
+        moved = pts + shift
+    moved = push(moved)
+    bend = np.nonzero(np.hypot(*(moved - pts).T) > 0)[0]
+    if not len(bend):
+        return path, curve
+    lo, hi = bend[0], bend[-1]
+    run = moved[lo - 1:hi + 2]
+    arc = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(run, axis=0).T))])
+    even = np.linspace(0, arc[-1], len(run))
+    moved[lo - 1:hi + 2] = np.stack([np.interp(even, arc, run[:, 0]),
+                                     np.interp(even, arc, run[:, 1])], axis=1)
+    # (the curve's points' places along the path, as densify lays them a cell apart)
+    first, k = [], 0
+    for a, b in zip(curve, curve[1:]):
+        first.append(k)
+        k += max(1, int(np.hypot(*np.subtract(cell(b), cell(a)))))
+    first.append(k)
+    out = [p for p, k in zip(curve, first) if k < lo]
+    out += [(x / (W * CELL), y / (H * CELL)) for x, y in moved[lo:hi + 1:SKIRT_EVERY]]
+    out += [p for p, k in zip(curve, first) if k > hi]
+    return moved / CELL, out
+
+
 def densify(points, step=2.0):
     """The polyline's points every `step` cells, with their fraction along it"""
     pts = [np.array(cell(p)) for p in points]
@@ -872,8 +958,10 @@ def generate():
     river_paths = []
     for n, river in enumerate(RIVERS):
         curve = meander(river["points"], 0.016, 0.028, SEED + n)
-        river_paths.append(curve)
         path, frac, _ = densify(curve, step=1.0)
+        if river.get("skirt"):
+            path, curve = skirt_squares(curve, path, river["skirt"])
+        river_paths.append(curve)
         xi = np.clip(path[:, 0].round().astype(int), 0, W - 1)
         yi = np.clip(path[:, 1].round().astype(int), 0, H - 1)
         along = height[yi, xi]
