@@ -283,12 +283,20 @@ the quays faded out over URBAN_BLEND cells toward it).
 The rivers and canals through the city are lowered first (`_lower_rivers`, their water's
 heights only, never raised): each cross-section (its water points as many steps from
 the sea along the water) RIVER_LIP - QUAY_OVER (3.5) px under the lowest street beside
-it, but never more than RIVER_WALL (9) px under the highest one, never under the sea,
+it, but never more than RIVER_WALL (16) px under the highest one, never under the sea,
 faded in over RIVER_BLEND (6) cells from the countryside; then no point above its
 neighbours upstream nor across (flat from bank to bank), nor more than RIVER_STEP (1.5)
 px over its neighbours downstream unless it stepped down more already (no new fall).
-The quay then sits QUAY_OVER over its street with the water QUAY_LIP_MIN under it at
-least: no levee.
+The quay then has two heights: QUAY_OVER over its own street on each bank (the street
+on the same bank, `_bank_ref`: grown across the land from the streets, BANK_STEPS 24
+cells at most, never across the water; never more over it, smoothed or not, as the
+streets step down the slope along the river), the higher bank's wall as high as its
+street stands over the water (up to 14.5 px today), a bank higher than its street
+lowered to the quay's top (rising back QUAY_FALL px per cell beyond the promenade):
+no levee. Behind the quay, within STREET_FLOOR (14) cells of the water, no hollow: the
+streets' own filled (a grey closing over 5 cells: a street's edge lower than its
+middle on an old beach's slope), then the ground between the quay and its nearest
+street raised to that street's height (the quay's top at most).
 
 The wall: the quay's first ring (at least WALL_MIN px over the water) is recorded in
 `fin["quay"]`. `shore_field` (through `quay_shore`) sets those points to SHORE_LAND
@@ -299,14 +307,15 @@ gives the city's shore facets no `hubBank`, so the cut is drawn concrete grey
 mooring bollards along the sea (`portprop` 8, every BOLLARD_STEP px) and a low stone
 railing along the river (`parapet` 0, gaps by GAP_SHARE).
 
-Today: the rivers lowered at 1 623 points (3.7 px at the median, 7.7 at most); 1 031 wall
+Today: the rivers lowered at 1 623 points (3.7 px at the median, 9.2 at most); 1 036 wall
 points (the bay's shore from the river's mouth south to Neon Harbour's first quay
 section, x 2 640, y 10 200 to x 3 000, y 10 420, its shore north of the mouth up to
 Neon Harbour's square, both banks of the river from its mouth up to x 4 450, y 8 150),
-3 876 points raised (6.4 px at most), 25 buildings lifted, 70 bollards, 138 railing
-sections. Along the river the top is 2.0 px over the street at the median (3.2 px for
-90 %, 6 px at most where the two banks' streets differ by more than RIVER_WALL), the
-water 6.7 px under it at the median (5 at least).
+5 851 points raised (6.4 px at most), 25 buildings lifted, 71 bollards, 138 railing
+sections. Along the river the top is 2.0 px over the street at the median (2.0 px for
+90 %, 2.8 px at most, 8 wall points over 2 px; was up to 6 px where the two banks'
+streets differ), the water 6.7 px under it at the median (5 at least); behind the bay's
+promenade south of the mouth no hollow over 0.7 px (was 2 px).
 
 ### The city's waterfront (`promenade.py`)
 
@@ -327,8 +336,8 @@ water 6.7 px under it at the median (5 at least).
   blocks a wall point (`breakwater`: solid, radius 5, island.ts SOLID_PROPS; WET_OK),
   BLOCK_OUT px out, on the first offset whose facet lies all in the water.
 
-Today: 77 538 texels paved (4 px a texel), 66 lamps, 108 benches, 24 small things
-removed; the breakwater on 321 of 543 sea wall points, 240 heaps, along the west coast
+Today: 77 572 texels paved (4 px a texel), 65 lamps, 108 benches, 24 small things
+removed; the breakwater on 321 of 548 sea wall points, 240 heaps, along the west coast
 (x 2 200, y 12 100 to x 2 450, y 15 850) and below Neon Harbour's square.
 
 ## Roads and paths
@@ -1239,7 +1248,9 @@ Today (base px, props, the export's summary):
   roads at 0, its void 4 px lower; `pools`: only the void its track encloses is water
   (two mirror pools, 1 606 points), the rest the salt flat's ground. Start (19 296,
   17 999) on its west side heading north; spur `[ILLUSIONS_GARDEN, ILLUSIONS_MIRRORS,
-  ILLUSIONS_STAIR, ILLUSIONS_TRACK]` (1 627 px, 51..59 px) from the garden's middle.
+  ILLUSIONS_STAIR, ILLUSIONS_BEND, ILLUSIONS_TRACK]` (1 911 px, 47..59 px) from the
+  garden's middle, round the track's south-west corner onto its southern straight
+  (off the start arch's west pillar).
   Props (26): 16 mirrors as `monolith` 2, 8 floating boxes as `floatrock`
   (`floating`), its two fake walls (circuit_specs.py `fake_walls`) as `impossible` 2
   arches across the road (scale 330); the arches' legs and the site arch's pillars on
@@ -1521,8 +1532,20 @@ back up the gala's road). Everything else stays laid round the site's point in S
 `check_island.py` lists
 what is left (`props_in_arches`, none allowed; today 0) and the arches against the
 roads (`arch_faults`, none allowed; today 0): an arch more than ARCH_ON_ROAD (8) px off
-its road's centreline, or, over an island road, a pillar within another road's half
-width plus PILLAR_CLEAR of its centreline.
+its road's centreline, or a pillar within another road's half width plus PILLAR_CLEAR
+of its centreline, a circuit's start's arch too (across its track: the island's road
+running by it, its spur road joining the track there). Those kept off: Jungle
+Volcanique's north pillar (24 252, 8 712) stood on the axis of the road from the
+village (ROADS 7: the meanders ran it past the start, grazing the track's bend west of
+it; its pillar on the grass, the road's ribbon not drawn there): `PILLAR_DETOURS` in
+island1_map.py pushes that road sideways after its meander, PILLAR_DETOUR (48) px off
+the pillar's axis, eased over DETOUR_REACH (420) px along it (45 px today, the rest of
+the road as it was); Route des illusions' spur road ran into the track's south-west
+corner along its arch's west pillar: it now bends south-east round the corner
+(`ILLUSIONS_BEND`, 19 200, 18 190) onto the southern straight just before the corner
+and the start (`ILLUSIONS_TRACK`, 19 400, 18 080), 88 px from the east pillar;
+Valhalla's spur road ended 40 px from its arch's east pillar: its bend and end 8 and
+14 px north (53 px).
 
 ### Lava Works' valley of forges (`forge_valley.py`)
 

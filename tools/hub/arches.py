@@ -12,9 +12,11 @@ too; `in_arches` lists those left (check_island.py).
 
 `arch_faults` (check_island.py) checks the arches against the roads: each arch on its
 road's centreline (ARCH_ON_ROAD px: the meanders pushed some roads away from their
-sites, island1_map.py ON_THEIR_ROAD puts those arches back on it) and, over an island
-road, its pillars off every other road (PILLAR_CLEAR px beyond its half width: a road
-ending at the site, a crossroads).
+sites, island1_map.py ON_THEIR_ROAD puts those arches back on it) and its pillars off
+every other road (PILLAR_CLEAR px beyond its half width: a road ending at the site, a
+crossroads), a circuit's start's too (its arch across the track: the island's road
+running by it or its spur road joining the track there kept off its pillars,
+island1_map.py PILLAR_DETOURS and the spur roads' ends).
 
 The road at a site as `roadAt` picks it: among the roads (the island's, the circuits',
 the trails, the tunnel's approaches: island.json's order) within ROAD_REACH px of the
@@ -169,9 +171,9 @@ def _polyline_dist(x, y, road):
 def arch_faults(sites, roads, halves):
     """Every arch (the circuits' starts' too) against the roads: [(site id, fault)],
     the fault "off its road by N px" (its middle more than ARCH_ON_ROAD px off its
-    road's centreline: beside it, a pillar on it) or, an arch over an island road,
-    "pillar on road R" (a pillar within another road's half width plus PILLAR_CLEAR
-    of its centreline)"""
+    road's centreline: beside it, a pillar on it) or "pillar on road R" (a pillar
+    within another road's half width plus PILLAR_CLEAR of its centreline; a circuit's
+    start's arch too)"""
     faults = []
     for site in sites:
         if site.get("entry") == "pad" or site["kind"] == "village":
@@ -185,8 +187,6 @@ def arch_faults(sites, roads, halves):
         if off > ARCH_ON_ROAD:
             faults.append((site["id"], "off its road by %d px" % off))
     for sid, (x, y), r, half in pillars(sites, roads, halves):
-        if half > ROAD_HALF:
-            continue
         for k, road in enumerate(roads):
             other = halves[k] if k < len(halves) else ROAD_HALF
             if k != r and len(road) > 1 and \
