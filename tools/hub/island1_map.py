@@ -2383,7 +2383,11 @@ def place_props(data, fin, fall_props=()):
         late_dist=np.min([path_distance(densify(pts, step=0.5)[0])[0]
                           for pts in data["roads"][len(data["roads"]) - LATE_ROADS:]],
                          axis=0),
-        keep_off=late_squares())
+        keep_off=late_squares(),
+        # (every road as the hub draws its ribbon, the late ones too: through the town
+        # the city's avenues, fin["road_town"], no ribbon there)
+        ribbons=[(k, resample_px(pts)) for k, pts in enumerate(data["roads"])])
+    fin["road_town_paths"] = {k: resample_px(data["roads"][k]) for k in fin["road_town"]}
     props += street_props
     taken |= street_cells
     # (the city's signposts keep off its streets and sidewalks: signposts.py)
@@ -2628,6 +2632,18 @@ def shore_map(fin):
     return Image.fromarray(value[::SHORE_STRIDE, ::SHORE_STRIDE])
 
 
+def road_town(fin, all_roads):
+    """Each road's stretches through the town ([[from, to] px along it], city_streets.py
+    town_roads), the roads changed since left out (their ribbon drawn over the avenue)"""
+    out = [[] for _ in all_roads]
+    for k, stretches in fin.get("road_town", {}).items():
+        if fin["road_town_paths"][k] == all_roads[k]:
+            out[k] = stretches
+        else:
+            print("road %d moved after the city's streets: its ribbon kept in town" % k)
+    return out
+
+
 def farm_decals(fin):
     """The farms' fields painted on the ground (farms.py), the village's paths
     (gardens.py), the city's streets (city_streets.py) and the gala's garden
@@ -2639,7 +2655,10 @@ def farm_decals(fin):
                       ("street_decals", STREET_FADE), ("gala_decals", GALA_FADE)):
         for img, x, y, size in fin.get(key, []):
             out.append((img, {"x": x, "y": y, "size": size, "fade": fade,
-                              "bare": True, "soft": True}))
+                              "bare": True, "soft": True,
+                              # (the streets' edges across the texels smoothed:
+                              # hub-decals.ts reads it between its texels)
+                              **({"smooth": True} if key == "street_decals" else {})}))
     return out
 
 
@@ -3147,6 +3166,9 @@ def export(data, out_dir, holes=()):
         "roadHalves": road_halves,
         # (each road's style: the dirt trails drawn in their own colour, trails.py)
         "roadStyles": road_styles,
+        # (each road's stretches through the town, px along it: the city's avenues
+        # painted on the streets' decal, no ribbon drawn there; city_streets.py)
+        "roadTown": road_town(fin, all_roads),
         "trailColor": list(TRAIL_COLOR),
         # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
         # height, map px), the kart's lane's half width and the tube's (tunnels.py)

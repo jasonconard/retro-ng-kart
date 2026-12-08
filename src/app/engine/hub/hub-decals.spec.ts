@@ -74,6 +74,21 @@ describe("the ground's decals", () => {
     expect(code).toContain("uniform vec4 uDecalRects[32];");
   });
 
+  it("read the smooth ones (the streets) between their texels, by their alpha", () => {
+    setHubDecals(
+      "",
+      [decal(0, 0), { ...decal(0, 1), smooth: true }],
+      [{ image: PIXEL, width: 4096, height: 4096 }]
+    );
+    const code = patched();
+    // (one loop of 4 reads for the smooth one, a nearest read for the other)
+    expect(code.match(/textureGrad\(uDecalPages\[0]/g)?.length).toBe(2);
+    expect(code.match(/dC \+= vec4\(dS\.rgb \* dS\.a, dS\.a\)/g)?.length).toBe(
+      1
+    );
+    expect(hubDecalsKey()).toMatch(/-01$/);
+  });
+
   it("draw nothing without pages", () => {
     setHubDecals("", [decal(0, 0)], []);
     expect(patched()).not.toContain("uDecalPages");

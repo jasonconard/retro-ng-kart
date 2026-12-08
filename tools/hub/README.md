@@ -587,9 +587,27 @@ px) become streets wherever a lot beside is built or a park:
 
 - a carriageway (asphalt, a dashed centre line, a gutter) CARRIAGE px either side of
   the line, a sidewalk out to SIDEWALK px, the crossings' corners paved; zebra
-  crossings (ZEBRA_LEN px) on ZEBRA_SHARE of the crossings of 3 or 4 streets; a
-  sidewalk along the island's roads through the city (ROAD_EDGE to ROAD_SIDEWALK px:
-  the lampposts stand on it), nothing painted on the roads;
+  crossings (ZEBRA_LEN px) on ZEBRA_SHARE of the crossings of 3 or 4 streets;
+- the island's roads through the town become the city's avenues (`town_roads`,
+  `avenues`): where a road's centre is on the city's ground TOWN_WET px from the water
+  at least, with room for a sidewalk on one side at least (gaps under TOWN_GAP closed,
+  stretches under TOWN_MIN dropped, a side's sidewalk SIDE_MIN at least), the decal
+  paints its carriageway (AVENUE, the ribbon's half width: the kart's road as wide) in
+  the streets' asphalt, its sidewalks out to ROAD_SIDEWALK px (the lampposts stand on
+  them), the streets' carriageways crossing them (their mouths), the sharp slivers
+  between a slanting street and the avenue asphalt (SLIVER px), the narrow gaps between
+  the two sidewalks paved (FILL px, within FILL_NEAR of the road); nothing painted on
+  the carriageway (a line along a slanting road would be a stair of texels). Its
+  stretches go to `island.json`'s `roadTown` ([from, to] px along each road): no
+  ribbon is drawn there (`chunks.ts`); where a ribbon meets a stretch, the avenue
+  starts in the ribbon's colour (RIBBON_COLOR) and turns to the asphalt over
+  TOWN_BLEND px. Every distance to the roads there is the exact distance to their
+  ribbon's line (its points every RIBBON_STEP px, `resample_px` as exported), not the
+  cells': no stairs along them. The decal is `smooth`: `hub-decals.ts` reads it
+  between its texels (its 4 texels mixed by their alpha), its edges across the texels
+  smooth lines (the other decals stay pixel art). Today: 6 stretches on 4 roads,
+  8 643 px (the south road to Visite Urbaine from the central crossroads, the north-east
+  one to Toit Néon, the east one from Circuit Tina, the north one);
 - a paved footpath from the door of PATH_SHARE of the buildings to the street in
   front, PATH_MAX px at most;
 - furniture on the sidewalks (FURNITURE px from the line, off the buildings, sites and
@@ -621,13 +639,14 @@ The network stays coherent with the water and the roads:
 - the late roads (LATE_ROADS, laid after the props) are joined like the others
   (`late_dist`, `path_distance`); `clear_late_ground` clears the decal on the late
   circuits' squares only;
-- the paint stops ROAD_UNDER (18) px from a road's centreline, under its ribbon
-  (ROAD_RIBBON 26 px, `chunks.ts`).
+- out of the town, the paint stops ROAD_UNDER (18) px from a road's centreline, under
+  its ribbon (ROAD_RIBBON 26 px, `chunks.ts`); the city's ground and dry ground read
+  between their cells (no cell stairs at the city's edges).
 
 Today: 1 380 stretches (10 links, 5 removed), 227 zebra crossings, 207 footpaths;
 283 benches, 275 bins, 189 hydrants, 309 planters, 125 traffic lights, 43 shelters,
 17 kiosks. `check_streets.py` measures it (see "Checking the export"): 0 wet, 0
-orphans, 0 roads unjoined, 0 steps, 3 near misses at Retro City's crossroads (~3 576 to
+orphans, 0 roads unjoined, 0 steps, 2 near misses at Retro City's crossroads (~3 576 to
 3 708, 11 912 to 11 986: crossings on the road itself, their paved corners read as a
 gap), 2 networks.
 
@@ -2367,7 +2386,7 @@ Today: 19 biomes, 43 199 props, 0 spikes, 0 high decks, 26 bridges (tilt 0.0 px,
 step 0.1 px at most; 2.5 px tilt and 0.4 px step on the stone bridge at (10 431,
 11 521) before its deck was levelled), 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
-0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
+0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 2 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; road_bumps 25 rows
 over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); rivers_cut 0 of 3
 rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only

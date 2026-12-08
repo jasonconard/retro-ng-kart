@@ -114,6 +114,11 @@ interface RoadSamples {
   half: number;
   /** A dirt trail (its own colour, no bridge) */
   trail: boolean;
+  /**
+   * Each point: in a stretch through the town (1: the city's avenue painted there, no
+   * ribbon between two such points)
+   */
+  town: Uint8Array;
   x: Float64Array;
   y: Float64Array;
   dx: Float64Array;
@@ -211,7 +216,8 @@ export class Chunks {
       Chunks.sampleRoad(
         road,
         info.roadHalves?.[k] ?? ROAD_HALF,
-        info.roadStyles?.[k] === "trail"
+        info.roadStyles?.[k] === "trail",
+        info.roadTown?.[k] ?? []
       )
     );
     this.junctions = new RoadJunctions(this.roadSamples);
@@ -582,11 +588,15 @@ export class Chunks {
   private static sampleRoad(
     road: [number, number][],
     half: number,
-    trail = false
+    trail = false,
+    town: [number, number][] = []
   ): RoadSamples {
     const xs: number[] = [];
     const ys: number[] = [];
+    // (each point's distance along the road)
+    const along: number[] = [];
     let carry = 0;
+    let done = 0;
     for (let k = 0; k < road.length - 1; k++) {
       const [ax, ay] = road[k];
       const [bx, by] = road[k + 1];
@@ -595,17 +605,23 @@ export class Chunks {
       while (d < length) {
         xs.push(ax + ((bx - ax) * d) / length);
         ys.push(ay + ((by - ay) * d) / length);
+        along.push(done + d);
         d += ROAD_SAMPLE;
       }
       carry = d - length;
+      done += length;
     }
     const last = road.at(-1);
     xs.push(last[0]);
     ys.push(last[1]);
+    along.push(done);
     const n = xs.length;
     const samples: RoadSamples = {
       half,
       trail,
+      town: Uint8Array.from(along, (d) =>
+        town.some(([from, to]) => d >= from && d <= to) ? 1 : 0
+      ),
       x: Float64Array.from(xs),
       y: Float64Array.from(ys),
       dx: new Float64Array(n),
@@ -630,7 +646,8 @@ export class Chunks {
   /**
    * The roads crossing a chunk (its corner and size in map px) as ribbons: a dark edge
    * on each side, laid on the ground; one sample past the chunk's sides so the
-   * neighbors join
+   * neighbors join; none along a road's stretches through the town (`roadTown`: the
+   * city's avenues, painted on its streets' decal, tools/hub/city_streets.py)
    */
   private *ribbons(
     x0: number,
@@ -741,7 +758,8 @@ export class Chunks {
           // (the bridges and the trails keep their rims)
           on.push(!bridge && !road.trail && this.junctions.covered(px, py, r));
         }
-        if (previous) {
+        // (through the town: the city's avenue painted on the streets' decal there)
+        if (previous && !(road.town[k - 1] && road.town[k])) {
           let core = bridge || previousBridge ? this.bridge : this.road;
           let side = edge;
           if (road.trail) {

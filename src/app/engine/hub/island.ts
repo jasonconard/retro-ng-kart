@@ -68,6 +68,11 @@ export interface IslandDecal {
   /** Flat paint (the fields, the paths, the streets): the facets' light softened under it */
   soft?: boolean;
   /**
+   * Read between its texels (the streets: their edges across the texels, along the
+   * island's roads, smooth lines instead of the texels' stairs)
+   */
+  smooth?: boolean;
+  /**
    * Swept: no weather's cover (snow, sand) on it (a circuit in the snow: its track
    * seen whatever the weather)
    */
@@ -108,6 +113,12 @@ export interface IslandInfo {
   roadHalves?: number[];
   /** Each road's style: "trail" for the dirt trails (trailColor), else a road */
   roadStyles?: ("road" | "trail")[];
+  /**
+   * Each road's stretches through the town ([from, to] map px along it): the city's
+   * avenues, painted on the streets' decal (tools/hub/city_streets.py), no ribbon
+   * drawn there
+   */
+  roadTown?: [number, number][][];
   /** The dirt trails' colour (beaten earth) */
   trailColor?: Rgb;
   /** The glow map: the glowing mushrooms', crystals', sites' light (hub-light.ts):
