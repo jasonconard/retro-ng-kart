@@ -347,7 +347,13 @@ export class HubService {
       setHubDecals(ISLAND, island.info.decals, island.info.decalPages);
       setHubGlow(ISLAND, island.info.glow);
       // (the sites' names on the signposts' arrows)
-      setSignpostSites(island.info.sites);
+      setSignpostSites([
+        ...island.info.sites,
+        ...(island.info.signNames ?? []).map((name) => ({
+          name,
+          kind: "village" as const,
+        })),
+      ]);
       [this.farTerrain, this.landmarks, this.featureList] = await Promise.all([
         FarTerrain.load(ISLAND, island.info),
         loadLandmarks(ISLAND),

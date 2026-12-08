@@ -44,7 +44,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
-from viking_village import place_viking_village, village_light
+from viking_village import pier_path, place_viking_village, village_light
 from facade_climb import lay_climbs
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
@@ -80,7 +80,7 @@ from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from road_surface import embank_roads, even_roads
-from signposts import place_signposts
+from signposts import SIGN_PLACES, place_signposts
 from shallows import wade_bits, wade_levels
 from snow_fringe import snow_fringe
 from soft_steps import dressed_site, soften_steps
@@ -2820,6 +2820,10 @@ def export(data, out_dir, holes=()):
         [(cell(p)[0] * CELL, cell(p)[1] * CELL) for p in FORMER_SITES.values()],
         SEED + 2018)
     props += lookout_props
+    # (Skjaldvik's path from its palisade's lake gap down to its pier: a trail more)
+    pier_trail = pier_path(props, PROP_TYPES)
+    if pier_trail:
+        trails = trails + [pier_trail]
     # Lava Works' valley of forges at its site (last: every other site, road, trail and
     # prop stays where it was; the valley's plants removed)
     props = dress_forge_valley(
@@ -3256,6 +3260,8 @@ def export(data, out_dir, holes=()):
         "bridgeColor": list(BRIDGE_COLOR), "lavaColor": list(LAVA_COLOR),
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         "sites": sites,
+        # (the places named on the signposts that are not sites: after the sites)
+        "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": all_roads,
         # The circuits' own ground (their maps, turned)

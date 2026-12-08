@@ -22,7 +22,9 @@ dressed ground nor the solid props, walked round; the plants and small things al
 them removed), and the jungle's over the river where its crossing is the shortest
 (WATER_COST per px of water: one crossing, its banks no more than BANK px above the
 water, no fall nor rapid there, away from the other bridges): its crossing made
-straight, RUNOUT px of straight approach on each bank. The deck (bridges.py
+straight, RUNOUT px of straight approach on each bank, the trail leaving each
+approach on a wide curve (EASE: a cubic from the approach, along the footbridge, to
+the trail further on, along it; the longest staying on free cells). The deck (bridges.py
 lay_walkway: the water and the bridge bits) at the banks' mean height (above the
 water by WALK_CLEARANCE at least), the land at its ends and beside it eased to it
 (as the swamp's boardwalks); a narrow band of ground eased under the trails (as
@@ -72,6 +74,11 @@ FALL_CLEAR = 4
 BRIDGE_CLEAR = 8
 #: px of straight approach to the footbridge on each bank
 RUNOUT = 80.0
+#: px along the trail the curve leaving each approach joins it (the longest first that
+#: stays on free cells), its tangents' pull (a share of that length: at the approach,
+#: along the footbridge, longer, the turn spread over the curve; where it joins)
+EASE = (800, 700, 600, 500, 420, 340, 260, 180, 100)
+EASE_PULL = (1.5, 0.75)
 #: The footbridge (as the swamp's boardwalks): its spans, their stretch, the deck's
 #: half width (px at scale 100), above the water at least (px), the ramp beyond its
 #: ends and the band beside it eased to its floor (px), past each bank onto the land
@@ -353,6 +360,10 @@ def lay_crystal_trails(fin, cell, names, prop_types, props, sites, a_bits, trail
         else:
             one = _resample(_smooth(_resample(np.vstack([[start], leg]), 0.5), free), 0.5)
             two = _resample(_smooth(_resample(leg2, 0.5), free), 0.5)
+            # (each approach left on a wide curve along the footbridge: no sharp turn)
+            way = (two[0] - one[-1]) / max(np.hypot(*(two[0] - one[-1])), 1e-9)
+            one = _ease(one[::-1], -way, free, cell)[::-1]
+            two = _ease(two, way, free, cell)
             path = _resample(np.vstack([one, two]), 0.5)
         made.append((site, path))
 
@@ -462,6 +473,32 @@ def lay_crystal_trails(fin, cell, names, prop_types, props, sites, a_bits, trail
                 np.hypot(*np.diff(p, axis=0).T).sum() * cell) for s, p in made),
         "(%d, %d)" % tuple(spot) if spot is not None else "none", removed))
     return kept, out_trails
+
+
+def _ease(leg, way, free, cell):
+    """`leg` (cells, from a footbridge's approach) leaving it on a cubic curve: from
+    its first point along `way` (unit) to its point EASE px further, along it there;
+    the longest staying on free cells, else the leg as it was"""
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(leg, axis=0).T))])
+    for reach in EASE:
+        d = reach / cell
+        if s[-1] < d * 1.2:
+            continue
+        k = int(np.searchsorted(s, d))
+        a, b = leg[max(0, k - 6)], leg[min(len(leg) - 1, k + 6)]
+        tan = (b - a) / max(np.hypot(*(b - a)), 1e-9)
+        pull0, pull1 = EASE_PULL[0] * d, EASE_PULL[1] * d
+        t = np.linspace(0, 1, int(d * 2) + 2)[:, None]
+        curve = (2 * t ** 3 - 3 * t ** 2 + 1) * leg[0] + \
+            (t ** 3 - 2 * t ** 2 + t) * pull0 * np.asarray(way) + \
+            (-2 * t ** 3 + 3 * t ** 2) * leg[k] + (t ** 3 - t ** 2) * pull1 * tan
+        jj = np.clip(np.round(curve[:, 1]).astype(int), 0, free.shape[0] - 1)
+        ii = np.clip(np.round(curve[:, 0]).astype(int), 0, free.shape[1] - 1)
+        if free[jj, ii].all():
+            print("crystal trails: approach (%d, %d) eased over %d px" % (
+                *(leg[0] * cell), reach))
+            return np.vstack([curve[:-1], leg[k:]])
+    return leg
 
 
 def _smoothstep(a, b, x):
