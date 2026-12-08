@@ -67,6 +67,10 @@ ASSETS = os.path.join(ROOT, "src", "assets")
 ZERO_LEVEL = 128
 #: The island's ground blends into the circuit over this many cells around its square
 BLEND = 20
+#: A circuit's bridge (`deck`): its deck level this far beyond its spans' ends (px: a
+#: cell, the grid's interpolation never tilting the ground under a span's end), its
+#: ramps beyond (no step onto it, check_island.py DECK_STEP)
+DECK_LEVEL_PAD = 16
 #: A circuit's biome spilt round its square (`spill`): its noisy edge's features (cells)
 SPILL_FEATURE = 6
 #: Water and lava this close to the square's sides (cells) are filled in (they would
@@ -1352,8 +1356,8 @@ def _deck(spec, cx, cy, water, rel, h_rel):
     """A circuit's bridge over its own water (`deck`; cx, cy: the map's px under the
     square's points): the water going on under it (its painted deck), its points there
     the deck's (both bits: the island's bridges'), the deck level at its relief's
-    highest there from its spans' one end to the other, its ramps down to the circuit's 0
-    over `ramp` px beyond them, across its relief's band. Returns the water, the deck's
+    highest there from its spans' one end to the other (and DECK_LEVEL_PAD px beyond),
+    its ramps down to the circuit's 0 over `ramp` px beyond, across its relief's band. Returns the water, the deck's
     points and the relative heights"""
     d = spec["deck"]
     x0, y0, x1, y1 = d["water"]
@@ -1365,7 +1369,8 @@ def _deck(spec, cx, cy, water, rel, h_rel):
     # (the spans' half width, their rails, and a cell: bridges.py's DECK_WIDEN)
     deck = under & (across <= length / 2 + 16)
     water = (water | under) & ~deck
-    up = _smoothstep(s0 - d["ramp"], s0, cx) * (1 - _smoothstep(s1, s1 + d["ramp"], cx))
+    a, b = s0 - DECK_LEVEL_PAD, s1 + DECK_LEVEL_PAD
+    up = _smoothstep(a - d["ramp"], a, cx) * (1 - _smoothstep(b, b + d["ramp"], cx))
     h_rel = np.where(across <= d["band"], rise * up, h_rel)
     return water, deck, h_rel
 

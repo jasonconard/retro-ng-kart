@@ -76,8 +76,12 @@ WALK_RUNOUT = 48
 #: at most (px of water and mud, from bank to bank)
 WALK_GAP = 40
 WALK_CARRIED = 360
-#: The floor at least this high above the pond (px)
+#: The floor at least this high above the pond (px), level from bank to bank (the
+#: banks' mean), the ground eased to it over this far beyond its ends and beside it
+#: (px)
 WALK_CLEARANCE = 2
+WALK_RAMP = 64
+WALK_SIDE = 24
 #: The cabins at a boardwalk's end: at most this many, this far apart (px), the
 #: ground's range under them (px)
 CABINS = 5
@@ -290,14 +294,23 @@ def place_swamp_glow(fin, names, ponds, taken, prop_types, cell, sites, site_cle
         strip, along = walkway_strip((H, W), cell, (sx - dx * 2, sy - dy * 2), (dx, dy),
                                      length + 4, half)
         level = np.median(h[strip & ponds]) if (strip & ponds).any() else min(fa, fb)
-        t = np.clip((np.nan_to_num(along) - 2 - wa) / max(wb - wa, 1), 0, 1)
-        heights = np.maximum(fa + (fb - fa) * t, level + WALK_CLEARANCE)
-        decks += lay_walkway(fin, a_bits, strip & ponds, heights).sum()
-        # (the mud between two ponds it's carried over brought to the same floor: its
-        # spans and the kart's way level from one bank to the other, no step)
-        tt = np.nan_to_num(along) - 2
-        mud = strip & ~fin["water"] & ~fin["bridge"] & (tt > wa) & (tt < wb)
-        h[mud] = heights[mud]
+        # (one floor for all its spans, each drawn level: no step between them)
+        floor = max((fa + fb) / 2, level + WALK_CLEARANCE)
+        decks += lay_walkway(fin, a_bits, strip & ponds, np.full((H, W), floor)).sum()
+        # (its land, the mud between two ponds it's carried over and its ends on the
+        # banks, brought to the same floor, then eased back to the ground over
+        # WALK_RAMP px beyond its ends and WALK_SIDE px beside it: the kart drives
+        # onto it with no step)
+        reach = WALK_RAMP + 2
+        land, along, off = walkway_strip((H, W), cell, (sx - dx * reach, sy - dy * reach),
+                                         (dx, dy), length + 2 * reach, half + WALK_SIDE,
+                                         across=True)
+        land &= ~fin["water"] & ~fin["bridge"] & ~fin["lava"]
+        tt = along[land] - reach
+        past = np.maximum(np.maximum(-tt, tt - length), 0)
+        t = np.maximum(smoothstep(0, WALK_RAMP, past),
+                       smoothstep(half, half + WALK_SIDE, off[land]))
+        h[land] = floor + (h[land] - floor) * t
         ends, _ = walkway_strip((H, W), cell, (sx - dx * WALK_CLEAR, sy - dy * WALK_CLEAR),
                                 (dx, dy), length + 2 * WALK_CLEAR, half)
         walk_clear |= ends
