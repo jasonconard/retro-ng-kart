@@ -83116,6 +83116,4118 @@
               "fontWeight": "normal"
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "n6Egtn",
+          "x": 0,
+          "y": 16800,
+          "name": "Section · Entrée d'arène — choix du jeu",
+          "layout": "vertical",
+          "gap": 6,
+          "children": [
+            {
+              "type": "text",
+              "id": "L3U1d",
+              "name": "Section Title",
+              "fill": "$text",
+              "content": "Entrée d'arène — Entrée ouvre le choix du jeu avant de lancer. Ordinateur 1280×800, téléphone 844×390",
+              "fontFamily": "$font-display",
+              "fontSize": 22,
+              "fontWeight": "800"
+            },
+            {
+              "type": "text",
+              "id": "TZ0Qj",
+              "name": "Section Sub",
+              "fill": "$muted",
+              "content": "L'île se met en pause derrière. Les 6 jeux et leurs réglages sont ceux de l'écran Arène — Mode (ARENA_GAMES, ARENA_SETTINGS). Le pilote et le kart de l'île sont gardés : pas d'étape Pilote ni Garage.",
+              "fontFamily": "$font-body",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "QMEAA",
+          "x": 0,
+          "y": 16910,
+          "name": "A01 · Entrée d'arène — choix du jeu (ordinateur)",
+          "clip": true,
+          "width": 1280,
+          "height": 800,
+          "fill": "$bg",
+          "cornerRadius": 24,
+          "layout": "none",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "UPyoM",
+              "x": -20,
+              "y": -20,
+              "name": "Island Frozen",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "hud-touch/island-ipad.png",
+                "mode": "cover"
+              },
+              "width": 1320,
+              "height": 840
+            },
+            {
+              "type": "rectangle",
+              "id": "ZZJbX",
+              "x": 0,
+              "y": 0,
+              "name": "Dim Blur",
+              "fill": "#0A0A12A6",
+              "width": 1280,
+              "height": 800,
+              "effect": {
+                "type": "background_blur",
+                "radius": 14
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "hcBBt",
+              "x": 0,
+              "y": 0,
+              "name": "Shade Left",
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 270,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#0A0A12F2",
+                    "position": 0
+                  },
+                  {
+                    "color": "#0A0A12D0",
+                    "position": 0.4
+                  },
+                  {
+                    "color": "#0A0A1240",
+                    "position": 1
+                  }
+                ]
+              },
+              "width": 1280,
+              "height": 800
+            },
+            {
+              "type": "ellipse",
+              "id": "nJahV",
+              "x": 700,
+              "y": 60,
+              "name": "Glow",
+              "fill": {
+                "type": "gradient",
+                "gradientType": "radial",
+                "enabled": true,
+                "rotation": 0,
+                "size": {
+                  "width": 1,
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#FF4FA033",
+                    "position": 0
+                  },
+                  {
+                    "color": "#FF4FA000",
+                    "position": 1
+                  }
+                ]
+              },
+              "width": 560,
+              "height": 480
+            },
+            {
+              "type": "frame",
+              "id": "U1KE8",
+              "x": 56,
+              "y": 44,
+              "name": "Choice Column",
+              "width": 460,
+              "layout": "vertical",
+              "gap": 22,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "iEh4H",
+                  "name": "Head",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "g0f7kl",
+                      "name": "Eyebrow Row",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "vMGfY",
+                          "name": "Arena Pill",
+                          "fill": "$accent",
+                          "cornerRadius": 6,
+                          "gap": 8,
+                          "padding": [
+                            6,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "a6x0e",
+                              "name": "Arena Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "swords",
+                              "library": "lucide",
+                              "fill": "#0A0A12"
+                            },
+                            {
+                              "type": "text",
+                              "id": "r4joxK",
+                              "name": "Arena Label",
+                              "fill": "#0A0A12",
+                              "content": "ARÈNE",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "aSj8B",
+                          "name": "Where",
+                          "fill": "$muted",
+                          "content": "Île · Désert · 8 joueurs",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "vn8nx",
+                      "name": "Arena Title",
+                      "fill": "$text",
+                      "content": "Cratère",
+                      "fontFamily": "$font-display",
+                      "fontSize": 44,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "VRLw4",
+                      "name": "Arena Sub",
+                      "fill": "$muted",
+                      "content": "Choisis ton jeu — l'île attend derrière.",
+                      "fontFamily": "$font-body",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "IfVAT",
+                  "name": "Games",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "jdmgZ",
+                      "name": "Game Bataille",
+                      "width": "fill_container",
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 270,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#FF4FA026",
+                            "position": 0
+                          },
+                          {
+                            "color": "#FF4FA000",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        14,
+                        0,
+                        14,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "zqenW",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "Q0By5I",
+                              "name": "Game Icon",
+                              "width": 22,
+                              "height": 22,
+                              "icon": "heart",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ITbO4",
+                              "name": "Game Name",
+                              "fill": "$text",
+                              "content": "Bataille",
+                              "fontFamily": "$font-display",
+                              "fontSize": 28,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "K1Kym",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "D0yHpo",
+                              "name": "Game Index",
+                              "fill": "$accent",
+                              "content": "01",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "u6Kbu3",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            36
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "QurzY",
+                              "name": "Bar",
+                              "fill": "$accent",
+                              "width": 36,
+                              "height": 3
+                            },
+                            {
+                              "type": "text",
+                              "id": "wAK9o",
+                              "name": "Game Short",
+                              "fill": "$text",
+                              "content": "Chaque objet reçu coûte un cœur.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 15,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "fgDO1",
+                      "name": "Game Survie",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        11,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "M88Xk",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "q3kUeX",
+                              "name": "Game Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "flame",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "X24Xu",
+                              "name": "Game Name",
+                              "fill": "#CFCBE0",
+                              "content": "Survie",
+                              "fontFamily": "$font-display",
+                              "fontSize": 20,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "jl23k",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "UHobz",
+                              "name": "Game Index",
+                              "fill": "#5E5B74",
+                              "content": "02",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "qqZBE",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            32
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "P5lUPB",
+                              "name": "Game Short",
+                              "fill": "$muted",
+                              "content": "Les météorites tombent, l'arène rétrécit.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "pjqOO",
+                      "name": "Game Bombe",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        11,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "hY5n8",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "S0znK",
+                              "name": "Game Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "bomb",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "p2x9kr",
+                              "name": "Game Name",
+                              "fill": "#CFCBE0",
+                              "content": "Bombe",
+                              "fontFamily": "$font-display",
+                              "fontSize": 20,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "sMVjO",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "Nk8xs",
+                              "name": "Game Index",
+                              "fill": "#5E5B74",
+                              "content": "03",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "d9fTvZ",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            32
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "uFFvj",
+                              "name": "Game Short",
+                              "fill": "$muted",
+                              "content": "Passe-la avant qu'elle explose.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "p007A",
+                      "name": "Game Épidémie",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        11,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "j4KrlP",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ldX6Z",
+                              "name": "Game Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "biohazard",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "vqNQT",
+                              "name": "Game Name",
+                              "fill": "#CFCBE0",
+                              "content": "Épidémie",
+                              "fontFamily": "$font-display",
+                              "fontSize": 20,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "qXYDs",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "P3BQE0",
+                              "name": "Game Index",
+                              "fill": "#5E5B74",
+                              "content": "04",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "UTlqb",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            32
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ERkiO",
+                              "name": "Game Short",
+                              "fill": "$muted",
+                              "content": "Évite le vert jusqu'au bout du chrono.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AKLda",
+                      "name": "Game Zone",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        11,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "SLuXu",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "j8eix",
+                              "name": "Game Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "target",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "y3q0ur",
+                              "name": "Game Name",
+                              "fill": "#CFCBE0",
+                              "content": "Zone",
+                              "fontFamily": "$font-display",
+                              "fontSize": 20,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ltqtf",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "YAxrW",
+                              "name": "Game Index",
+                              "fill": "#5E5B74",
+                              "content": "05",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "jcH8V",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            32
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "UZrcr",
+                              "name": "Game Short",
+                              "fill": "$muted",
+                              "content": "Le premier dans la zone marque.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "eHM7B",
+                      "name": "Game Drapeau",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        11,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "B1j7L",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "VQKB6",
+                              "name": "Game Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "flag",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "IlnrH",
+                              "name": "Game Name",
+                              "fill": "#CFCBE0",
+                              "content": "Drapeau",
+                              "fontFamily": "$font-display",
+                              "fontSize": 20,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "D5BKnS",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "QrQ0n",
+                              "name": "Game Index",
+                              "fill": "#5E5B74",
+                              "content": "06",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "cdjVq",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            32
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "VO3cC",
+                              "name": "Game Short",
+                              "fill": "$muted",
+                              "content": "Vole le drapeau, ramène-le à ta base.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "znhTy",
+              "x": 572,
+              "y": 44,
+              "name": "Preview Card",
+              "clip": true,
+              "width": 652,
+              "fill": "#14141FEB",
+              "cornerRadius": 20,
+              "stroke": "$line",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "mtfuY",
+                  "name": "Arena Preview",
+                  "width": "fill_container",
+                  "height": 220,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/arenas/arena-crater.jpg",
+                    "mode": "cover"
+                  },
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "y20wz",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Preview Fade",
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 180,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#14141F00",
+                            "position": 0.35
+                          },
+                          {
+                            "color": "#14141FF0",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "width": 652,
+                      "height": 220
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e4nB9w",
+                      "x": 20,
+                      "y": 18,
+                      "name": "Arena Chip",
+                      "fill": "#0A0A12CC",
+                      "cornerRadius": 999,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "gap": 8,
+                      "padding": [
+                        7,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "mKphu",
+                          "name": "Chip Icon",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "map-pin",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "WWLQ4",
+                          "name": "Chip Text",
+                          "fill": "$text",
+                          "content": "Cratère · Mesa · Tremplins",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "j2QNA",
+                      "x": 580,
+                      "y": 16,
+                      "name": "Game Badge",
+                      "width": 52,
+                      "height": 52,
+                      "fill": "$accent",
+                      "cornerRadius": 14,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "pdskn",
+                          "name": "Badge Icon",
+                          "width": 26,
+                          "height": 26,
+                          "icon": "heart",
+                          "library": "lucide",
+                          "fill": "#0A0A12"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Ov5rk",
+                  "name": "Card Body",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 16,
+                  "padding": [
+                    4,
+                    28,
+                    26,
+                    28
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ytASe",
+                      "name": "Game Eyebrow",
+                      "fill": "$accent",
+                      "content": "JEU 01 · ÉLIMINATION",
+                      "fontFamily": "$font-pixel",
+                      "fontSize": 10,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "TO8PP",
+                      "name": "Game Title",
+                      "fill": "$text",
+                      "content": "Bataille",
+                      "fontFamily": "$font-display",
+                      "fontSize": 38,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ZJAqo",
+                      "name": "Game Description",
+                      "fill": "#CFCBE0",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Chaque objet reçu coûte un cœur : le dernier debout gagne.",
+                      "fontFamily": "$font-body",
+                      "fontSize": 16,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "EMDpT",
+                      "name": "Rules",
+                      "width": "fill_container",
+                      "gap": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "c6Od4T",
+                          "name": "Rule",
+                          "width": "fill_container",
+                          "fill": "$surface-2",
+                          "cornerRadius": 10,
+                          "gap": 10,
+                          "padding": [
+                            10,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "R1IOs0",
+                              "name": "Rule Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "heart",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "nkxyE",
+                              "name": "Rule Text",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "D1mUi",
+                                  "name": "Rule Value",
+                                  "fill": "$text",
+                                  "content": "3 ou 5",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "C1D04P",
+                                  "name": "Rule Label",
+                                  "fill": "$muted",
+                                  "content": "cœurs par pilote",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "T0JaN",
+                          "name": "Rule",
+                          "width": "fill_container",
+                          "fill": "$surface-2",
+                          "cornerRadius": 10,
+                          "gap": 10,
+                          "padding": [
+                            10,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "acGvj",
+                              "name": "Rule Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "zap",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "k8ObB",
+                              "name": "Rule Text",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "MrQuQ",
+                                  "name": "Rule Value",
+                                  "fill": "$text",
+                                  "content": "1 objet",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "p1whm",
+                                  "name": "Rule Label",
+                                  "fill": "$muted",
+                                  "content": "= 1 cœur perdu",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "NCC7D",
+                          "name": "Rule",
+                          "width": "fill_container",
+                          "fill": "$surface-2",
+                          "cornerRadius": 10,
+                          "gap": 10,
+                          "padding": [
+                            10,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "O7QjwI",
+                              "name": "Rule Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "timer",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "NQBS7",
+                              "name": "Rule Text",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Twv5h",
+                                  "name": "Rule Value",
+                                  "fill": "$text",
+                                  "content": "2 à 5 min",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "D1YpDG",
+                                  "name": "Rule Label",
+                                  "fill": "$muted",
+                                  "content": "puis le plus de cœurs",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "pI3Qh",
+                      "name": "Settings",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": [
+                        6,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XXxIl",
+                          "name": "Settings Label",
+                          "fill": "$muted",
+                          "content": "RÉGLAGES · ← → pour changer",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 8,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "qnLCv",
+                          "name": "Settings Row",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "W6fum",
+                              "name": "Setting Cœurs",
+                              "width": "fill_container",
+                              "fill": "#0A0A12",
+                              "cornerRadius": 10,
+                              "stroke": "$accent",
+                              "strokeWidth": 1,
+                              "gap": 10,
+                              "padding": [
+                                6,
+                                6,
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "raAPM",
+                                  "name": "Setting Name",
+                                  "fill": "$muted",
+                                  "content": "Cœurs",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Ux2Pr",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Y2DE1o",
+                                  "name": "Options",
+                                  "gap": 4,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "uo1Rw",
+                                      "name": "Option",
+                                      "fill": "$accent",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "y36km",
+                                          "name": "Option Text",
+                                          "fill": "#0A0A12",
+                                          "content": "3",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "m3UCfC",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "KtdQB",
+                                          "name": "Option Text",
+                                          "fill": "$muted",
+                                          "content": "5",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "G8EdV",
+                              "name": "Setting Durée",
+                              "width": "fill_container",
+                              "fill": "#0A0A12",
+                              "cornerRadius": 10,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "gap": 10,
+                              "padding": [
+                                6,
+                                6,
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "C629ht",
+                                  "name": "Setting Name",
+                                  "fill": "$muted",
+                                  "content": "Durée",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "ZHkDB",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "b2Gap2",
+                                  "name": "Options",
+                                  "gap": 4,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "Xz3Ym",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "zOFdY",
+                                          "name": "Option Text",
+                                          "fill": "$muted",
+                                          "content": "2 min",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "FoX8d",
+                                      "name": "Option",
+                                      "fill": "$accent",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "EqSTf",
+                                          "name": "Option Text",
+                                          "fill": "#0A0A12",
+                                          "content": "3 min",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "Tj0Ya",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "pjTAX",
+                                          "name": "Option Text",
+                                          "fill": "$muted",
+                                          "content": "5 min",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "XiTr6",
+                          "name": "Settings Row",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "DIMSf",
+                              "name": "Setting Adversaires",
+                              "width": "fill_container",
+                              "fill": "#0A0A12",
+                              "cornerRadius": 10,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "gap": 10,
+                              "padding": [
+                                6,
+                                6,
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Atqtr",
+                                  "name": "Setting Name",
+                                  "fill": "$muted",
+                                  "content": "Adversaires",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "iJ4lD",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "b38LFS",
+                                  "name": "Options",
+                                  "gap": 4,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "F1pgl",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "QN4SP",
+                                          "name": "Option Text",
+                                          "fill": "$muted",
+                                          "content": "3",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "dpGhc",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "qNn0f",
+                                          "name": "Option Text",
+                                          "fill": "$muted",
+                                          "content": "5",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "RzNeT",
+                                      "name": "Option",
+                                      "fill": "$accent",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "ih08N",
+                                          "name": "Option Text",
+                                          "fill": "#0A0A12",
+                                          "content": "7",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ZKec0",
+                              "name": "Setting Objets",
+                              "width": "fill_container",
+                              "fill": "#0A0A12",
+                              "cornerRadius": 10,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "gap": 10,
+                              "padding": [
+                                6,
+                                6,
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Y2vt4m",
+                                  "name": "Setting Name",
+                                  "fill": "$muted",
+                                  "content": "Objets",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Xc3yA",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "PfNpW",
+                                  "name": "Options",
+                                  "gap": 4,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "x1Cdr",
+                                      "name": "Option",
+                                      "fill": "$accent",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "pDJev",
+                                          "name": "Option Text",
+                                          "fill": "#0A0A12",
+                                          "content": "Normaux",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "P51XRe",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        5,
+                                        10
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "kOeQ4",
+                                          "name": "Option Text",
+                                          "fill": "$muted",
+                                          "content": "Fous",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "s7ubX",
+              "x": 56,
+              "y": 726,
+              "name": "Footer",
+              "width": 1168,
+              "gap": 24,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "CTc1r",
+                  "name": "Keys",
+                  "gap": 22,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "id": "FI1pI",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Choisir",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "↑ ↓"
+                        },
+                        "UcpIE": {
+                          "content": "Choisir"
+                        }
+                      }
+                    },
+                    {
+                      "id": "JMMpD",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Régler",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "← →"
+                        },
+                        "UcpIE": {
+                          "content": "Régler"
+                        }
+                      }
+                    },
+                    {
+                      "id": "cLPTL",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Lancer",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "↵"
+                        },
+                        "UcpIE": {
+                          "content": "Lancer"
+                        }
+                      }
+                    },
+                    {
+                      "id": "iFDiT",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Retour",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "Échap"
+                        },
+                        "UcpIE": {
+                          "content": "Retour"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "b8HA5T",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "oaZUq",
+                  "name": "Kart Badge",
+                  "fill": "#14141FCC",
+                  "cornerRadius": 999,
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    8,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 4,
+                      "id": "wZLQS",
+                      "name": "Dot",
+                      "fill": "#8A5A2B",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "RMt9z",
+                      "name": "Badge Text",
+                      "fill": "$text",
+                      "content": "Loki · kart de l'île",
+                      "fontFamily": "$font-body",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "qMF9J",
+                  "name": "Launch Button",
+                  "fill": "$accent",
+                  "cornerRadius": 999,
+                  "gap": 10,
+                  "padding": [
+                    14,
+                    24
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "PzlT8",
+                      "name": "Launch Label",
+                      "fill": "#0A0A12",
+                      "content": "Lancer la Bataille",
+                      "fontFamily": "$font-display",
+                      "fontSize": 16,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "NH72e",
+                      "name": "Launch Icon",
+                      "width": 18,
+                      "height": 18,
+                      "icon": "play",
+                      "library": "lucide",
+                      "fill": "#0A0A12"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "q0GtV",
+          "x": 1360,
+          "y": 16910,
+          "name": "L-A01 · Entrée d'arène — choix du jeu (téléphone)",
+          "clip": true,
+          "width": 844,
+          "height": 390,
+          "fill": "$bg",
+          "cornerRadius": 24,
+          "layout": "none",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "wpC8B",
+              "x": 0,
+              "y": 0,
+              "name": "Island Frozen",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "hud-touch/island-phone.png",
+                "mode": "cover"
+              },
+              "width": 844,
+              "height": 390
+            },
+            {
+              "type": "rectangle",
+              "id": "PKZ6g",
+              "x": 0,
+              "y": 0,
+              "name": "Dim Blur",
+              "fill": "#0A0A12C8",
+              "width": 844,
+              "height": 390,
+              "effect": {
+                "type": "background_blur",
+                "radius": 12
+              }
+            },
+            {
+              "type": "frame",
+              "id": "U8a2S0",
+              "x": 59,
+              "y": 14,
+              "name": "Top Bar",
+              "width": 738,
+              "height": 44,
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "MxCcP",
+                  "name": "Back Button",
+                  "width": 44,
+                  "height": 44,
+                  "fill": "#14141FCC",
+                  "cornerRadius": 999,
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "FC7Un",
+                      "name": "Back Icon",
+                      "width": 22,
+                      "height": 22,
+                      "icon": "chevron-left",
+                      "library": "lucide",
+                      "fill": "$text"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "f2MMB",
+                  "name": "Arena Pill",
+                  "fill": "$accent",
+                  "cornerRadius": 6,
+                  "gap": 6,
+                  "padding": [
+                    5,
+                    8
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "AoHZy",
+                      "name": "Arena Icon",
+                      "width": 11,
+                      "height": 11,
+                      "icon": "swords",
+                      "library": "lucide",
+                      "fill": "#0A0A12"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Z8VWg",
+                      "name": "Arena Label",
+                      "fill": "#0A0A12",
+                      "content": "ARÈNE",
+                      "fontFamily": "$font-pixel",
+                      "fontSize": 8,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "I6q3Zz",
+                  "name": "Arena Title",
+                  "fill": "$text",
+                  "content": "Cratère",
+                  "fontFamily": "$font-display",
+                  "fontSize": 24,
+                  "fontWeight": "800"
+                },
+                {
+                  "type": "text",
+                  "id": "xRgN5",
+                  "name": "Arena Sub",
+                  "fill": "$muted",
+                  "content": "Choisis ton jeu",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "Pxcu5",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "iKuij",
+                  "name": "Kart Badge",
+                  "fill": "#14141FCC",
+                  "cornerRadius": 999,
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "gap": 8,
+                  "padding": [
+                    6,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 4,
+                      "id": "aZzIE",
+                      "name": "Dot",
+                      "fill": "#8A5A2B",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "BnQcN",
+                      "name": "Badge Text",
+                      "fill": "$text",
+                      "content": "Loki",
+                      "fontFamily": "$font-body",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ssiTm",
+              "x": 59,
+              "y": 70,
+              "name": "Game Grid",
+              "width": 404,
+              "height": 299,
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "z7jPX",
+                  "name": "Grid Row",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "cApOP",
+                      "name": "Tile Bataille",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "#FF4FA02E",
+                      "cornerRadius": 14,
+                      "stroke": "$accent",
+                      "strokeWidth": 2,
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "CLP7g",
+                          "name": "Tile Top",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "BmLor",
+                              "name": "Tile Icon",
+                              "width": 24,
+                              "height": 24,
+                              "icon": "heart",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "uMn97",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "LkbKn",
+                              "name": "Tile Index",
+                              "fill": "$accent",
+                              "content": "01",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ALzdl",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "text",
+                          "id": "J8Hn70",
+                          "name": "Tile Name",
+                          "fill": "$text",
+                          "content": "Bataille",
+                          "fontFamily": "$font-display",
+                          "fontSize": 16,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "QWs4s",
+                          "name": "Tile Short",
+                          "fill": "#CFCBE0",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Un objet reçu = un cœur.",
+                          "lineHeight": 1.2,
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "p1r2KK",
+                      "name": "Tile Survie",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "#14141FD9",
+                      "cornerRadius": 14,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "JBex5",
+                          "name": "Tile Top",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "P6SHq",
+                              "name": "Tile Icon",
+                              "width": 24,
+                              "height": 24,
+                              "icon": "flame",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Hpt64",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "nTNBt",
+                              "name": "Tile Index",
+                              "fill": "#5E5B74",
+                              "content": "02",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rrYYZ",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "text",
+                          "id": "q7grQB",
+                          "name": "Tile Name",
+                          "fill": "#CFCBE0",
+                          "content": "Survie",
+                          "fontFamily": "$font-display",
+                          "fontSize": 16,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "WjPKL",
+                          "name": "Tile Short",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Météorites, l'arène rétrécit.",
+                          "lineHeight": 1.2,
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "r1TvP",
+                      "name": "Tile Bombe",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "#14141FD9",
+                      "cornerRadius": 14,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "gWlIS",
+                          "name": "Tile Top",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "Mih0S",
+                              "name": "Tile Icon",
+                              "width": 24,
+                              "height": 24,
+                              "icon": "bomb",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Tyk9p",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "d5o7yE",
+                              "name": "Tile Index",
+                              "fill": "#5E5B74",
+                              "content": "03",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "SIZVW",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "text",
+                          "id": "aFT4h",
+                          "name": "Tile Name",
+                          "fill": "#CFCBE0",
+                          "content": "Bombe",
+                          "fontFamily": "$font-display",
+                          "fontSize": 16,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "VM6us",
+                          "name": "Tile Short",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Passe-la avant l'explosion.",
+                          "lineHeight": 1.2,
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "BTXZy",
+                  "name": "Grid Row",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "dbHS0",
+                      "name": "Tile Épidémie",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "#14141FD9",
+                      "cornerRadius": 14,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "LnRmk",
+                          "name": "Tile Top",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "S70i0",
+                              "name": "Tile Icon",
+                              "width": 24,
+                              "height": 24,
+                              "icon": "biohazard",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "szriu",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "I9tWdi",
+                              "name": "Tile Index",
+                              "fill": "#5E5B74",
+                              "content": "04",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "FNjGj",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "text",
+                          "id": "b9VbtM",
+                          "name": "Tile Name",
+                          "fill": "#CFCBE0",
+                          "content": "Épidémie",
+                          "fontFamily": "$font-display",
+                          "fontSize": 16,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "SbKJJ",
+                          "name": "Tile Short",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Évite le vert.",
+                          "lineHeight": 1.2,
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m2NIh5",
+                      "name": "Tile Zone",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "#14141FD9",
+                      "cornerRadius": 14,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "DIm1R",
+                          "name": "Tile Top",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "rRDk2",
+                              "name": "Tile Icon",
+                              "width": 24,
+                              "height": 24,
+                              "icon": "target",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "t6l58",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "w0F9oi",
+                              "name": "Tile Index",
+                              "fill": "#5E5B74",
+                              "content": "05",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lQoNP",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "text",
+                          "id": "zTvl7",
+                          "name": "Tile Name",
+                          "fill": "#CFCBE0",
+                          "content": "Zone",
+                          "fontFamily": "$font-display",
+                          "fontSize": 16,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "y77aL",
+                          "name": "Tile Short",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Le premier dedans marque.",
+                          "lineHeight": 1.2,
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VTiwj",
+                      "name": "Tile Drapeau",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "#14141FD9",
+                      "cornerRadius": 14,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "D3Nm51",
+                          "name": "Tile Top",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "W56GDG",
+                              "name": "Tile Icon",
+                              "width": 24,
+                              "height": 24,
+                              "icon": "flag",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "cvTuB",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "g1hw3G",
+                              "name": "Tile Index",
+                              "fill": "#5E5B74",
+                              "content": "06",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 8,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "DaIkS",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "text",
+                          "id": "EQhJn",
+                          "name": "Tile Name",
+                          "fill": "#CFCBE0",
+                          "content": "Drapeau",
+                          "fontFamily": "$font-display",
+                          "fontSize": 16,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "MqpoW",
+                          "name": "Tile Short",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Ramène-le à ta base.",
+                          "lineHeight": 1.2,
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ptOYm",
+              "x": 475,
+              "y": 70,
+              "name": "Detail Panel",
+              "width": 322,
+              "height": 233,
+              "fill": "#14141FEB",
+              "cornerRadius": 16,
+              "stroke": "$line",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 8,
+              "padding": [
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "oVLXR",
+                  "name": "Game Eyebrow",
+                  "fill": "$accent",
+                  "content": "JEU 01 · ÉLIMINATION",
+                  "fontFamily": "$font-pixel",
+                  "fontSize": 8,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "J9Q93",
+                  "name": "Game Title",
+                  "fill": "$text",
+                  "content": "Bataille",
+                  "fontFamily": "$font-display",
+                  "fontSize": 22,
+                  "fontWeight": "800"
+                },
+                {
+                  "type": "text",
+                  "id": "x3poEf",
+                  "name": "Game Description",
+                  "fill": "#CFCBE0",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Chaque objet reçu coûte un cœur : le dernier debout gagne.",
+                  "lineHeight": 1.25,
+                  "fontFamily": "$font-body",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "ZgMFY",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": "fill_container"
+                },
+                {
+                  "type": "frame",
+                  "id": "zLc2s",
+                  "name": "Settings Row",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "dKsLJ",
+                      "name": "Setting Cœurs",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "RvxH2",
+                          "name": "Setting Name",
+                          "fill": "$muted",
+                          "content": "CŒURS",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "eXMs2",
+                          "name": "Options",
+                          "width": "fill_container",
+                          "height": 36,
+                          "fill": "#0A0A12",
+                          "cornerRadius": 9,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "gap": 3,
+                          "padding": 3,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "wtBUW",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$accent",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "rkkwF",
+                                  "name": "Option Text",
+                                  "fill": "#0A0A12",
+                                  "content": "3",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "fd8Zd",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "#00000000",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "n0F5Y",
+                                  "name": "Option Text",
+                                  "fill": "$muted",
+                                  "content": "5",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "nuDI5",
+                      "name": "Setting Durée",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "lDxl8",
+                          "name": "Setting Name",
+                          "fill": "$muted",
+                          "content": "DURÉE",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rDgZu",
+                          "name": "Options",
+                          "width": "fill_container",
+                          "height": 36,
+                          "fill": "#0A0A12",
+                          "cornerRadius": 9,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "gap": 3,
+                          "padding": 3,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "ASp8Z",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "#00000000",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "PuccV",
+                                  "name": "Option Text",
+                                  "fill": "$muted",
+                                  "content": "2",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "i9esv",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$accent",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "aLGU7",
+                                  "name": "Option Text",
+                                  "fill": "#0A0A12",
+                                  "content": "3",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Xt2p9",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "#00000000",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Dpmk4",
+                                  "name": "Option Text",
+                                  "fill": "$muted",
+                                  "content": "5 min",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "IZfpK",
+                  "name": "Settings Row",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "y5RwLt",
+                      "name": "Setting Adversaires",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "GEeWY",
+                          "name": "Setting Name",
+                          "fill": "$muted",
+                          "content": "ADVERSAIRES",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "uW2Ta",
+                          "name": "Options",
+                          "width": "fill_container",
+                          "height": 36,
+                          "fill": "#0A0A12",
+                          "cornerRadius": 9,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "gap": 3,
+                          "padding": 3,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "egWOm",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "#00000000",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "olJMA",
+                                  "name": "Option Text",
+                                  "fill": "$muted",
+                                  "content": "3",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "u1aWw",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "#00000000",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "WyE2T",
+                                  "name": "Option Text",
+                                  "fill": "$muted",
+                                  "content": "5",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "YRM3U",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$accent",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "U3bEBD",
+                                  "name": "Option Text",
+                                  "fill": "#0A0A12",
+                                  "content": "7",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e7TZmI",
+                      "name": "Setting Objets",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "CqzqY",
+                          "name": "Setting Name",
+                          "fill": "$muted",
+                          "content": "OBJETS",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 7,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lfEJk",
+                          "name": "Options",
+                          "width": "fill_container",
+                          "height": 36,
+                          "fill": "#0A0A12",
+                          "cornerRadius": 9,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "gap": 3,
+                          "padding": 3,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Boslj",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$accent",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "qDylk",
+                                  "name": "Option Text",
+                                  "fill": "#0A0A12",
+                                  "content": "Normaux",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "QbIvS",
+                              "name": "Option",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "#00000000",
+                              "cornerRadius": 6,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "t3bp8",
+                                  "name": "Option Text",
+                                  "fill": "$muted",
+                                  "content": "Fous",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Pdbr5",
+              "x": 475,
+              "y": 313,
+              "name": "Play Button",
+              "width": 322,
+              "height": 56,
+              "fill": "$accent",
+              "cornerRadius": 999,
+              "gap": 10,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "PklDp",
+                  "name": "Play Icon",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "#0A0A12"
+                },
+                {
+                  "type": "text",
+                  "id": "PwwoW",
+                  "name": "Play Label",
+                  "fill": "#0A0A12",
+                  "content": "JOUER · BATAILLE",
+                  "fontFamily": "$font-display",
+                  "fontSize": 17,
+                  "fontWeight": "800"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "cornerRadius": 3,
+              "id": "bPV0o",
+              "x": 288,
+              "y": 378,
+              "name": "Home Indicator",
+              "fill": "#F5F2FA55",
+              "width": 268,
+              "height": 5
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "yeqp6",
+          "x": 2284,
+          "y": 16910,
+          "name": "A02 · Entrée de circuit — choix du mode (ordinateur, facultatif)",
+          "clip": true,
+          "width": 1280,
+          "height": 800,
+          "fill": "$bg",
+          "cornerRadius": 24,
+          "layout": "none",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "nLUcn",
+              "x": -20,
+              "y": -20,
+              "name": "Island Frozen",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "hud-touch/island-ipad.png",
+                "mode": "cover"
+              },
+              "width": 1320,
+              "height": 840
+            },
+            {
+              "type": "rectangle",
+              "id": "LWdfP",
+              "x": 0,
+              "y": 0,
+              "name": "Dim Blur",
+              "fill": "#0A0A12A6",
+              "width": 1280,
+              "height": 800,
+              "effect": {
+                "type": "background_blur",
+                "radius": 14
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "Y5d5gM",
+              "x": 0,
+              "y": 0,
+              "name": "Shade Left",
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 270,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#0A0A12F2",
+                    "position": 0
+                  },
+                  {
+                    "color": "#0A0A12D0",
+                    "position": 0.4
+                  },
+                  {
+                    "color": "#0A0A1240",
+                    "position": 1
+                  }
+                ]
+              },
+              "width": 1280,
+              "height": 800
+            },
+            {
+              "type": "ellipse",
+              "id": "Z369Bx",
+              "x": 700,
+              "y": 60,
+              "name": "Glow",
+              "fill": {
+                "type": "gradient",
+                "gradientType": "radial",
+                "enabled": true,
+                "rotation": 0,
+                "size": {
+                  "width": 1,
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#FF4FA033",
+                    "position": 0
+                  },
+                  {
+                    "color": "#FF4FA000",
+                    "position": 1
+                  }
+                ]
+              },
+              "width": 560,
+              "height": 480
+            },
+            {
+              "type": "frame",
+              "id": "CP9kg",
+              "x": 56,
+              "y": 44,
+              "name": "Choice Column",
+              "width": 460,
+              "layout": "vertical",
+              "gap": 22,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "cKqXu",
+                  "name": "Head",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "VNQBx",
+                      "name": "Eyebrow Row",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Ca3kX",
+                          "name": "Arena Pill",
+                          "fill": "$accent",
+                          "cornerRadius": 6,
+                          "gap": 8,
+                          "padding": [
+                            6,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "nbjqC",
+                              "name": "Arena Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "flag",
+                              "library": "lucide",
+                              "fill": "#0A0A12"
+                            },
+                            {
+                              "type": "text",
+                              "id": "lVNVt",
+                              "name": "Arena Label",
+                              "fill": "#0A0A12",
+                              "content": "CIRCUIT",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "bj3sw",
+                          "name": "Where",
+                          "fill": "$muted",
+                          "content": "Île · Port · 3 tours",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "K4ezwu",
+                      "name": "Arena Title",
+                      "fill": "$text",
+                      "content": "Neon Harbour",
+                      "fontFamily": "$font-display",
+                      "fontSize": 44,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "fwyz4",
+                      "name": "Arena Sub",
+                      "fill": "$muted",
+                      "content": "Comment veux-tu rouler ?",
+                      "fontFamily": "$font-body",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "fOuiJ",
+                  "name": "Games",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "LjOc2",
+                      "name": "Mode Course",
+                      "width": "fill_container",
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 270,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#FF4FA026",
+                            "position": 0
+                          },
+                          {
+                            "color": "#FF4FA000",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        14,
+                        0,
+                        14,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "UKt7y",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "tzr6I",
+                              "name": "Game Icon",
+                              "width": 22,
+                              "height": 22,
+                              "icon": "flag",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "EPAjq",
+                              "name": "Game Name",
+                              "fill": "$text",
+                              "content": "Course",
+                              "fontFamily": "$font-display",
+                              "fontSize": 28,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "qqqgC",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "GYV97",
+                              "name": "Game Index",
+                              "fill": "$accent",
+                              "content": "01",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "hApuF",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            36
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "uQ5T2",
+                              "name": "Bar",
+                              "fill": "$accent",
+                              "width": 36,
+                              "height": 3
+                            },
+                            {
+                              "type": "text",
+                              "id": "HqGyj",
+                              "name": "Game Short",
+                              "fill": "$text",
+                              "content": "8 pilotes, 3 tours, un seul vainqueur.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 15,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "OpLE3",
+                      "name": "Mode Sandbox",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        11,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "J7POn0",
+                          "name": "Line",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "Sxbmr",
+                              "name": "Game Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "map",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "yciXP",
+                              "name": "Game Name",
+                              "fill": "#CFCBE0",
+                              "content": "Sandbox",
+                              "fontFamily": "$font-display",
+                              "fontSize": 20,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "uDP1O",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "vAKD6",
+                              "name": "Game Index",
+                              "fill": "#5E5B74",
+                              "content": "02",
+                              "fontFamily": "$font-pixel",
+                              "fontSize": 10,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "r91PWg",
+                          "name": "Under",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            32
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "K5q7f",
+                              "name": "Game Short",
+                              "fill": "$muted",
+                              "content": "Roule librement, sans chrono ni adversaire.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "U5kpwy",
+              "x": 572,
+              "y": 44,
+              "name": "Preview Card",
+              "clip": true,
+              "width": 652,
+              "fill": "#14141FEB",
+              "cornerRadius": 20,
+              "stroke": "$line",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Wcebz",
+                  "name": "Arena Preview",
+                  "width": "fill_container",
+                  "height": 220,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/track-city.png",
+                    "mode": "cover"
+                  },
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "TETNb",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Preview Fade",
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 180,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#14141F00",
+                            "position": 0.35
+                          },
+                          {
+                            "color": "#14141FF0",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "width": 652,
+                      "height": 220
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BgFdY",
+                      "x": 20,
+                      "y": 18,
+                      "name": "Arena Chip",
+                      "fill": "#0A0A12CC",
+                      "cornerRadius": 999,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "gap": 8,
+                      "padding": [
+                        7,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "vbhi1",
+                          "name": "Chip Icon",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "map-pin",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pwh5I",
+                          "name": "Chip Text",
+                          "fill": "$text",
+                          "content": "Neon Harbour · Nuit · Bruine · Pont",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BzWYT",
+                      "x": 580,
+                      "y": 16,
+                      "name": "Game Badge",
+                      "width": 52,
+                      "height": 52,
+                      "fill": "$accent",
+                      "cornerRadius": 14,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "tr6PZ",
+                          "name": "Badge Icon",
+                          "width": 26,
+                          "height": 26,
+                          "icon": "flag",
+                          "library": "lucide",
+                          "fill": "#0A0A12"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "L2X7PB",
+                  "name": "Card Body",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 16,
+                  "padding": [
+                    4,
+                    28,
+                    26,
+                    28
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "I29fW",
+                      "name": "Game Eyebrow",
+                      "fill": "$accent",
+                      "content": "MODE 01 · COURSE",
+                      "fontFamily": "$font-pixel",
+                      "fontSize": 10,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "d4Kr6A",
+                      "name": "Game Title",
+                      "fill": "$text",
+                      "content": "Course",
+                      "fontFamily": "$font-display",
+                      "fontSize": 38,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "q4Ul5K",
+                      "name": "Game Description",
+                      "fill": "#CFCBE0",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "8 pilotes, 3 tours, un seul vainqueur. Le kart revient à l'entrée du circuit après la course.",
+                      "fontFamily": "$font-body",
+                      "fontSize": 16,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BiZCC",
+                      "name": "Rules",
+                      "width": "fill_container",
+                      "gap": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "cywFK",
+                          "name": "Rule",
+                          "width": "fill_container",
+                          "fill": "$surface-2",
+                          "cornerRadius": 10,
+                          "gap": 10,
+                          "padding": [
+                            10,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "gH0Ce",
+                              "name": "Rule Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "users",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Fimco",
+                              "name": "Rule Text",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "m9aZG7",
+                                  "name": "Rule Value",
+                                  "fill": "$text",
+                                  "content": "8 pilotes",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Y32th",
+                                  "name": "Rule Label",
+                                  "fill": "$muted",
+                                  "content": "toi + 7 adversaires",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "mEHti",
+                          "name": "Rule",
+                          "width": "fill_container",
+                          "fill": "$surface-2",
+                          "cornerRadius": 10,
+                          "gap": 10,
+                          "padding": [
+                            10,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "DIYuQ",
+                              "name": "Rule Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "flag",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "lTc69",
+                              "name": "Rule Text",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "s277e",
+                                  "name": "Rule Value",
+                                  "fill": "$text",
+                                  "content": "3 tours",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "BGvYl",
+                                  "name": "Rule Label",
+                                  "fill": "$muted",
+                                  "content": "du circuit",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "f8TuFF",
+                          "name": "Rule",
+                          "width": "fill_container",
+                          "fill": "$surface-2",
+                          "cornerRadius": 10,
+                          "gap": 10,
+                          "padding": [
+                            10,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "idLY6",
+                              "name": "Rule Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "trophy",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "U9UL2d",
+                              "name": "Rule Text",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "vC9Rm",
+                                  "name": "Rule Value",
+                                  "fill": "$text",
+                                  "content": "1 vainqueur",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "JH0F8",
+                                  "name": "Rule Label",
+                                  "fill": "$muted",
+                                  "content": "podium à l'arrivée",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NFgvu",
+                      "name": "Settings",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": [
+                        6,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "GTLkd",
+                          "name": "Settings Label",
+                          "fill": "$muted",
+                          "content": "CYLINDRÉE · ← → pour changer",
+                          "fontFamily": "$font-pixel",
+                          "fontSize": 8,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "z33U7",
+                          "name": "Settings Row",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "FNu0V",
+                              "name": "Setting Cylindrée",
+                              "width": "fill_container",
+                              "fill": "#0A0A12",
+                              "cornerRadius": 10,
+                              "stroke": "$accent",
+                              "strokeWidth": 1,
+                              "gap": 10,
+                              "padding": [
+                                6,
+                                6,
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "aeuPb",
+                                  "name": "Setting Name",
+                                  "fill": "$muted",
+                                  "content": "Cylindrée",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "q1sj0",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "S5X9h",
+                                  "name": "Options",
+                                  "gap": 4,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "IW4ay",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "gap": 6,
+                                      "padding": [
+                                        5,
+                                        12
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "Rx34I",
+                                          "name": "Option Text",
+                                          "fill": "$text",
+                                          "content": "50cc",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "jRtd6",
+                                          "name": "Option Sub",
+                                          "fill": "$muted",
+                                          "content": "Balade",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "RlTaQ",
+                                      "name": "Option",
+                                      "fill": "$accent",
+                                      "cornerRadius": 6,
+                                      "gap": 6,
+                                      "padding": [
+                                        5,
+                                        12
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "jVR3q",
+                                          "name": "Option Text",
+                                          "fill": "#0A0A12",
+                                          "content": "100cc",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "KAkuH",
+                                          "name": "Option Sub",
+                                          "fill": "#0A0A12",
+                                          "content": "Urbain",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "N0E44",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "gap": 6,
+                                      "padding": [
+                                        5,
+                                        12
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "CdJwp",
+                                          "name": "Option Text",
+                                          "fill": "$text",
+                                          "content": "150cc",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "cFz77",
+                                          "name": "Option Sub",
+                                          "fill": "$muted",
+                                          "content": "Turbo",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "gjdIw",
+                                      "name": "Option",
+                                      "fill": "$surface-2",
+                                      "cornerRadius": 6,
+                                      "gap": 6,
+                                      "padding": [
+                                        5,
+                                        12
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "tqR49",
+                                          "name": "Option Text",
+                                          "fill": "$text",
+                                          "content": "200cc",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "BZZqS",
+                                          "name": "Option Sub",
+                                          "fill": "$muted",
+                                          "content": "Nitro",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "MwKb6",
+              "x": 56,
+              "y": 726,
+              "name": "Footer",
+              "width": 1168,
+              "gap": 24,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ZNrrO",
+                  "name": "Keys",
+                  "gap": 22,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "id": "Qx03H",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Choisir",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "↑ ↓"
+                        },
+                        "UcpIE": {
+                          "content": "Choisir"
+                        }
+                      }
+                    },
+                    {
+                      "id": "r1qn0q",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Régler",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "← →"
+                        },
+                        "UcpIE": {
+                          "content": "Régler"
+                        }
+                      }
+                    },
+                    {
+                      "id": "fUtFJ",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Lancer",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "↵"
+                        },
+                        "UcpIE": {
+                          "content": "Lancer"
+                        }
+                      }
+                    },
+                    {
+                      "id": "J3NbFC",
+                      "type": "ref",
+                      "ref": "O8j9y",
+                      "name": "Key Retour",
+                      "descendants": {
+                        "SGurQ": {
+                          "content": "Échap"
+                        },
+                        "UcpIE": {
+                          "content": "Retour"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "IVJDO",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "o2VCD",
+                  "name": "Kart Badge",
+                  "fill": "#14141FCC",
+                  "cornerRadius": 999,
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    8,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 4,
+                      "id": "X5spA",
+                      "name": "Dot",
+                      "fill": "#8A5A2B",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "W2cyef",
+                      "name": "Badge Text",
+                      "fill": "$text",
+                      "content": "Loki · kart de l'île",
+                      "fontFamily": "$font-body",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "VCDwB",
+                  "name": "Launch Button",
+                  "fill": "$accent",
+                  "cornerRadius": 999,
+                  "gap": 10,
+                  "padding": [
+                    14,
+                    24
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "TWPuN",
+                      "name": "Launch Label",
+                      "fill": "#0A0A12",
+                      "content": "Lancer la Course",
+                      "fontFamily": "$font-display",
+                      "fontSize": 16,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "wbWwG",
+                      "name": "Launch Icon",
+                      "width": 18,
+                      "height": 18,
+                      "icon": "play",
+                      "library": "lucide",
+                      "fill": "#0A0A12"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     }
