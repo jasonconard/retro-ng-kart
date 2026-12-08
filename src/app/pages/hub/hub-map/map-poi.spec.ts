@@ -1,3 +1,8 @@
+import { CARNET_PLACES } from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  ISLAND_PLACES,
+  IslandPlace,
+} from "../../../engine/hub/carnet/island-places";
 import { IslandInfo } from "../../../engine/hub/island";
 import {
   formatCoord,
@@ -7,43 +12,72 @@ import {
 } from "./map-poi";
 
 const INFO = {
+  id: "island1",
   sites: [
     { id: "city", name: "Retro City", kind: "race", x: 1000, y: 1000, h: 0 },
     { id: "dojo", name: "Dojo", kind: "arena", x: 5000, y: 5000, h: 0 },
     { id: "village", name: "Village", kind: "village", x: 9000, y: 9000, h: 0 },
   ],
-  propTypes: ["tree", "lighthouse", "portcrane", "bridgedeck"],
-  tunnels: [{ a: [100, 100, 0], b: [300, 500, 0], half: 30, width: 48 }],
+  propTypes: [],
 } as unknown as IslandInfo;
+
+const place = (
+  type: IslandPlace["type"],
+  name: string,
+  rank: IslandPlace["rank"]
+): IslandPlace => ({
+  id: `${type}-1`,
+  type,
+  name,
+  x: 100,
+  y: 200,
+  biome: "meadow",
+  rank,
+});
 
 describe("map-poi: the map's points of interest", () => {
   beforeEach(() => localStorage.clear());
 
-  it("lists the sites, the landmarks grouped, the tunnels", () => {
+  it("lists the sites (rank 1), then the named places by kind", () => {
     const pois = islandPois(INFO, [
-      [0, 20_000, 20_000], // a tree: not on the map
-      [1, 15_000, 3000],
-      [1, 25_000, 3000],
-      [2, 12_000, 12_000],
-      [2, 12_400, 12_200], // the same port
-      [1, 1100, 1100], // the circuit's own: left out
-      [3, 7000, 2000],
+      place("lighthouse", "Phare de Brisecap", 1),
+      place("fishing", "Écumevent", 2),
+      place("farm", "Ferme de Prébrise", 3),
+      place("tunnel", "Tunnel de Rochebise", 3),
+      place("area", "Erg de Zerkoun", 2),
     ]);
-    const by = (kind: string) => pois.filter((p) => p.kind === kind);
-    expect(by("circuit").map((p) => p.name)).toEqual(["Retro City"]);
-    expect(by("arena").map((p) => p.name)).toEqual(["Dojo"]);
-    expect(by("town").map((p) => p.name)).toEqual(["Village"]);
-    expect(by("place").map((p) => [p.name, p.x])).toEqual([
-      ["Phare", 15_000],
-      ["Phare", 25_000],
+    expect(pois.map((p) => [p.kind, p.name, p.rank])).toEqual([
+      ["circuit", "Retro City", 1],
+      ["arena", "Dojo", 1],
+      ["town", "Village", 1],
+      ["place", "Phare de Brisecap", 1],
+      ["town", "Écumevent", 2],
+      ["town", "Ferme de Prébrise", 3],
+      ["bridge", "Tunnel de Rochebise", 3],
+      ["nature", "Erg de Zerkoun", 2],
     ]);
-    expect(by("port")).toEqual([
-      expect.objectContaining({ name: "Port", x: 12_200, y: 12_100 }),
+    expect(pois.filter((p) => p.area).map((p) => p.name)).toEqual([
+      "Erg de Zerkoun",
     ]);
-    expect(by("bridge").map((p) => p.name)).toEqual(["Pont", "Tunnel"]);
-    expect(by("bridge")[1]).toEqual(
-      expect.objectContaining({ x: 200, y: 300 })
-    );
+  });
+
+  it("names island n°1's places only, each its own name", () => {
+    expect(islandPois(INFO).length).toBe(3 + ISLAND_PLACES.length);
+    expect(islandPois({ ...INFO, id: "island2" }).length).toBe(3);
+    const names = ISLAND_PLACES.map((p) => p.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain("Village");
+    expect(names).not.toContain("Hameau");
+  });
+
+  it("names the notebook's points as the map does (the lighthouses' stamps)", () => {
+    const lighthouses = CARNET_PLACES.find((p) => p.id === "phares")!;
+    const stamps = lighthouses.points.map((p) => p.name);
+    expect(stamps.every(Boolean)).toBe(true);
+    for (const name of stamps) {
+      expect(ISLAND_PLACES.some((p) => p.name === name)).toBe(true);
+    }
+    expect(new Set(stamps).size).toBe(stamps.length);
   });
 
   it("remembers the kinds hidden", () => {

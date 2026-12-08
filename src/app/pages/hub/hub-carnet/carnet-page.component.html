@@ -168,6 +168,16 @@
         </div>
       }
 
+      @if (spots().length) {
+        <div class="stamps">
+          @for (name of spots(); track name) {
+            <span class="stamp-item seen">
+              <app-icon name="map-pin" />{{ name }}
+            </span>
+          }
+        </div>
+      }
+
       @if (e.kind === "place") {
         <div class="map-row">
           <div class="map" aria-hidden="true">

@@ -3,7 +3,11 @@
  * to find on island n°1. The places (40, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...) and the wildlife (10 species
  * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
+ * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
+ * the villages, oases, colossi... of a place).
  */
+
+import { IslandPlaceType, islandPlaceNear } from "./island-places";
 
 export type CarnetRegionId =
   | "ville"
@@ -61,7 +65,7 @@ export const CARNET_BIOMES: Record<string, string> = {
 export interface CarnetPoint {
   x: number;
   y: number;
-  /** A stamp's name (the lighthouses: one each) */
+  /** Its name on the map (island-places.ts; the lighthouses: a stamp's name each) */
   name?: string;
 }
 
@@ -87,6 +91,14 @@ const L = 300;
 
 const p = (x: number, y: number, name?: string): CarnetPoint =>
   name ? { x, y, name } : { x, y };
+
+/** A point named as the map's place of that type there (a wide area: further off) */
+const at = (type: IslandPlaceType, x: number, y: number): CarnetPoint =>
+  p(x, y, islandPlaceNear(type, x, y, type === "area" ? 1500 : 900)?.name);
+
+/** A place's name on the map (its only point's), else its own */
+const nameAt = (type: IslandPlaceType, x: number, y: number, own: string) =>
+  islandPlaceNear(type, x, y)?.name ?? own;
 
 export const CARNET_PLACES: readonly CarnetPlace[] = [
   // ---- Retro City et le port ----
@@ -147,7 +159,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "meadow",
     description:
       "Neuf moulins qui tournent même quand il n'y a pas de vent. Personne n'a jamais su pourquoi.",
-    points: [p(8748, 12_186), p(7870, 11_467), p(13_694, 10_731)],
+    points: [
+      at("windmills", 8748, 12_186),
+      at("windmills", 7870, 11_467),
+      at("windmills", 13_694, 10_731),
+    ],
     radius: M,
   },
   {
@@ -157,7 +173,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "meadow",
     description:
       "Granges rouges, potagers, enclos. Ralentis : les vaches ont la priorité.",
-    points: [p(8454, 11_516), p(12_782, 10_639)],
+    points: [at("farm", 8454, 11_516), at("farm", 12_782, 10_639)],
     radius: M,
   },
   {
@@ -167,7 +183,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "meadow",
     description:
       "Trois roues qui tournent au fil du Grand fleuve. Un tour toutes les huit secondes, pas une de plus.",
-    points: [p(10_032, 11_824), p(11_136, 9888), p(12_128, 7392)],
+    points: [
+      at("watermill", 10_032, 11_824),
+      at("watermill", 11_136, 9888),
+      at("watermill", 12_128, 7392),
+    ],
     radius: S,
   },
   {
@@ -187,7 +207,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "meadow",
     description:
       "Deux vieilles tours de pierre, l'une dans les prés, l'autre au milieu des bois. La nuit, leur feu de signal s'allume pour personne.",
-    points: [p(7200, 14_144), p(8464, 8464)],
+    points: [at("tower", 7200, 14_144), at("tower", 8464, 8464)],
     radius: S,
   },
   // ---- Collines sakura ----
@@ -248,17 +268,17 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "mushroom",
     description:
       "Des champignons géants qui brillent de toutes les couleurs. Encore plus beau la nuit.",
-    points: [p(14_681, 7342)],
+    points: [at("area", 14_681, 7342)],
     radius: L,
   },
   {
     id: "chateau-ruine",
-    name: "Château en ruine",
+    name: nameAt("castle", 11_840, 5984, "Château en ruine"),
     region: "nord",
     biome: "forest",
     description:
       "Quatre tours, une brèche et une cour pavée. Le roi est parti sans laisser d'adresse.",
-    points: [p(11_840, 5984)],
+    points: [at("castle", 11_840, 5984)],
     radius: M,
   },
   {
@@ -268,7 +288,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "taiga",
     description:
       "La grande halle des pilotes tombés au combat. Ils ont gardé leurs casques.",
-    points: [p(11_078, 4400), p(11_826, 3032), p(11_416, 3752)],
+    points: [
+      p(11_078, 4400),
+      at("longhall", 11_826, 3032),
+      at("longhall", 11_416, 3752),
+    ],
     radius: L,
   },
   // ---- Les montagnes ----
@@ -279,7 +303,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "snow",
     description:
       "La station du col : chalets, guirlandes et bonshommes de neige. Les boules de neige, elles, roulent vers toi.",
-    points: [p(16_332, 5535), p(16_418, 4225)],
+    points: [p(16_332, 5535), at("summit", 16_418, 4225)],
     radius: L,
   },
   {
@@ -304,7 +328,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "rock",
     description:
       "Deux cabines qui montent et descendent toute la journée. Le kart, lui, prend la route.",
-    points: [p(18_392, 9208), p(18_149, 7984)],
+    points: [at("cablecar", 18_392, 9208), at("cablecar", 18_149, 7984)],
     radius: M,
   },
   {
@@ -314,7 +338,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "rock",
     description:
       "Quelques chalets autour d'un puits, du bois empilé, et une vue imprenable.",
-    points: [p(19_848, 4888), p(17_688, 5416), p(8696, 3576)],
+    points: [
+      at("hamlet", 19_848, 4888),
+      at("hamlet", 17_688, 5416),
+      at("hamlet", 8696, 3576),
+    ],
     radius: M,
   },
   // ---- Jungle et volcan ----
@@ -335,7 +363,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "forgevalley",
     description:
       "Des forges, des creusets et des wagonnets. Il fait chaud, très chaud. Sur le chemin, une arche de pierre noire : passe dessous, c'est la tradition.",
-    points: [p(26_112, 8480), p(25_081, 8764), p(25_600, 7600)],
+    points: [p(26_112, 8480), p(25_081, 8764), at("forge", 25_600, 7600)],
     radius: L,
   },
   // ---- Le grand désert ----
@@ -347,11 +375,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Des géants de pierre assis face à la route, et des têtes ensablées dont le reste est en dessous. Mieux vaut ne pas creuser.",
     points: [
-      p(14_680, 15_720),
-      p(16_488, 17_944),
-      p(24_152, 17_272),
-      p(16_904, 15_656),
-      p(26_056, 15_384),
+      at("colossus", 14_680, 15_720),
+      at("colossus", 16_488, 17_944),
+      at("colossus", 24_152, 17_272),
+      at("colossus", 16_904, 15_656),
+      at("colossus", 26_056, 15_384),
     ],
     radius: M,
   },
@@ -363,10 +391,10 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Un bassin, des palmiers, et une cour où l'on entre en kart. Le seul endroit frais à des kilomètres.",
     points: [
-      p(16_696, 12_616),
-      p(16_318, 12_790),
-      p(21_528, 16_168),
-      p(23_512, 15_112),
+      at("oasis", 16_696, 12_616),
+      at("caravanserai", 16_318, 12_790),
+      at("oasis", 21_528, 16_168),
+      at("oasis", 23_512, 15_112),
     ],
     radius: M,
   },
@@ -377,7 +405,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "desert",
     description:
       "Des colonnes debout, d'autres couchées, et des obélisques qui pointent vers le ciel.",
-    points: [p(14_952, 13_688), p(21_128, 12_392), p(18_440, 19_080)],
+    points: [
+      at("ruins", 14_952, 13_688),
+      at("ruins", 21_128, 12_392),
+      at("ruins", 18_440, 19_080),
+    ],
     radius: M,
   },
   {
@@ -407,7 +439,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "redcanyon",
     description:
       "Des terrasses rouges, des cheminées de fée et huit arches de pierre.",
-    points: [p(21_000, 13_300), p(22_800, 13_600), p(24_200, 14_200)],
+    points: [
+      p(21_000, 13_300),
+      at("canyon", 22_800, 13_600),
+      p(24_200, 14_200),
+    ],
     radius: L,
   },
   {
@@ -427,7 +463,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "crystalwaste",
     description:
       "Un plateau sombre hérissé de cristaux qui brillent. Les troncs pétrifiés font de bons repères.",
-    points: [p(26_000, 14_700), p(25_200, 13_800), p(26_900, 15_600)],
+    points: [at("area", 26_000, 14_700), p(25_200, 13_800), p(26_900, 15_600)],
     radius: L,
   },
   {
@@ -476,7 +512,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "swamp",
     description:
       "Des palétuviers, des pontons en bois et des roseaux qui s'allument tout seuls. La nuit, des petites lueurs dansent au-dessus de l'eau.",
-    points: [p(10_856, 17_229), p(9133, 15_691)],
+    points: [at("area", 10_856, 17_229), at("area", 9133, 15_691)],
     radius: L,
   },
   // ---- Le littoral ----
@@ -488,11 +524,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Cinq phares rayés rouge et blanc veillent sur l'île, leur faisceau tourne toute la nuit. Un tampon par phare : trouve-les tous.",
     points: [
-      p(27_976, 14_504, "Cap Est"),
-      p(24_344, 2200, "Cap Nord"),
-      p(4200, 2440, "Pointe Ouest"),
-      p(13_608, 19_592, "Côte sud"),
-      p(2529, 9682, "La jetée"),
+      at("lighthouse", 27_976, 14_504),
+      at("lighthouse", 24_344, 2200),
+      at("lighthouse", 4200, 2440),
+      at("lighthouse", 13_608, 19_592),
+      at("lighthouse", 2529, 9682),
     ],
     radius: S,
     stamps: true,
@@ -505,10 +541,10 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Des cabanes au ras de l'eau et deux pontons. Ça sent le poisson, c'est normal.",
     points: [
-      p(1883, 7009),
-      p(10_654, 1780),
-      p(27_107, 7009),
-      p(20_535, 19_032),
+      at("fishing", 1883, 7009),
+      at("fishing", 10_654, 1780),
+      at("fishing", 27_107, 7009),
+      at("fishing", 20_535, 19_032),
     ],
     radius: M,
   },
@@ -519,7 +555,11 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "beach",
     description:
       "Trois bateaux échoués dans les hauts-fonds. Personne ne sait d'où ils viennent.",
-    points: [p(26_232, 17_752), p(4840, 18_408), p(2504, 16_072)],
+    points: [
+      at("wreck", 26_232, 17_752),
+      at("wreck", 4840, 18_408),
+      at("wreck", 2504, 16_072),
+    ],
     radius: S,
   },
 ];
