@@ -39,7 +39,7 @@ lit at night.
   arrow points along +y); its site's index in the island's sites (island.json, SITES'
   order) times SITE_SHIFT added to its variant: the engine writes the site's name on
   the arrow (hub-props.ts signpostMaterial: one atlas of every name, no model per
-  name). An arrow to a site further than REACH (a long road with no other crossroads)
+  name). An arrow to a site further than KM_FROM (a long road with no other crossroads)
   carries its distance in km too (rounded, KM_SHIFT: written after the name).
 - In the city (after every post out of it: those unchanged): its crossroads and
   trail starts get an urban sign (`signpost` CITY_POST, its plates CITY_LEVELS),
@@ -112,8 +112,10 @@ ARROWS = (2, 4)
 TRAIL_ARROWS = 1
 #: px: a site this far along the roads at most is shown whichever way it is reached;
 #: further, only if no choice is left on the way (no fork, a node of 3 roads or more,
-#: before its last PAST px: its own crossroads), else that branch gets no arrow
-REACH = 3000.0
+#: before its last PAST px: its own crossroads), else that branch gets no arrow (3 400:
+#: Route des illusions' access road, round its track's south-west corner, ~3 170 px
+#: from the trail start west of its garden, 16 507, 17 141)
+REACH = 3400.0
 PAST = 700.0
 #: px: a trail's end this close to a road's centreline starts there (a crossroads)
 TRAIL_MEET = 40.0
@@ -122,7 +124,7 @@ APART = 400.0
 #: The post's variant, the arrows' (from the top down); the city's (a metal post, its
 #: white plates); the site's index times SITE_SHIFT added to an arrow's variant
 #: (hub-props.ts SIGNPOST_SITE), its distance in km (rounded, a site further than
-#: REACH, KM_MAX at most) times KM_SHIFT (hub-props.ts SIGNPOST_KM); px a km
+#: KM_FROM px, KM_MAX at most) times KM_SHIFT (hub-props.ts SIGNPOST_KM); px a km
 POST = 1
 LEVELS = (2, 4, 8, 16)
 CITY_POST = 32
@@ -131,6 +133,7 @@ SITE_SHIFT = 1024
 KM_SHIFT = SITE_SHIFT * 64
 KM_MAX = 12
 KM = 1000.0
+KM_FROM = 3000.0
 #: In the city: px kept from the roads' centreline (past their sidewalk,
 #: city_streets.ROAD_SIDEWALK); px from a crossroads' centre to its post: first try,
 #: last, step
@@ -381,6 +384,23 @@ def _city_exits(dense, along, in_city):
     return out
 
 
+def signed_sites(props, prop_types, site_ids):
+    """The exported signposts' destinations: {(x, y) the post: [site id]}, its arrows'
+    and plates' sites from the top down (check_island.py)"""
+    if "signpost" not in prop_types:
+        return {}
+    kind = prop_types.index("signpost")
+    posts = {}
+    for p in props:
+        variant = p[5] if len(p) > 5 else 0
+        if p[0] != kind or variant % SITE_SHIFT in (POST, CITY_POST):
+            continue
+        site = variant % KM_SHIFT // SITE_SHIFT
+        posts.setdefault((p[1], p[2]), []).append(
+            (variant % SITE_SHIFT, site_ids[site] if site < len(site_ids) else site))
+    return {xy: [site for _, site in sorted(arrows)] for xy, arrows in posts.items()}
+
+
 def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
                     footprints, scale_k, seed):
     """Signposts at the island's crossroads (see above). `roads`: the island's roads
@@ -471,8 +491,8 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
         for level, (site, d, v) in zip(CITY_LEVELS if urban else LEVELS, arrows):
             # (as island1_map.facing: the model's +y toward the branch)
             rot = math.degrees(math.atan2(-v[0], -v[1])) % 360
-            # (a site further than REACH: its distance in km on the arrow)
-            km = int(round(d / KM)) if d > REACH else 0
+            # (a site further than KM_FROM: its distance in km on the arrow)
+            km = int(round(d / KM)) if d > KM_FROM else 0
             out.append([prop_types.index("signpost"), x, y, scale, int(round(rot)) % 360,
                         level + SITE_SHIFT * site + KM_SHIFT * (km if km <= KM_MAX else 0)])
         key = ("city " if urban else "") + str(len(arrows))

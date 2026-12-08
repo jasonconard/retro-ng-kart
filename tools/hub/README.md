@@ -14,7 +14,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 19 biomes, 42 642 props, 72 % land.
+east. Today's export: 19 biomes, 43 181 props, 72 % land.
 
 ## Generation
 
@@ -478,7 +478,7 @@ the site's name. The export calls it after `lay_half_tunnels`, before the quays,
 - Which nodes: 3 branches or more (roads and trails), no other site within SITE_KEEP,
   no bridge near, APART (400) px from another post (the crossroads first). Each
   branch's destination is the nearest site reached along it (Dijkstra, never back
-  through the crossroads) within REACH (3 000 px), or further only if no choice is left
+  through the crossroads) within REACH (3 400 px), or further only if no choice is left
   on the way before the site's last PAST (700) px; else no arrow on that branch (the
   next post tells). Each site shown once, two arrows the same way kept once; 2 to 4
   arrows (the nearest on top; 1 where only a trail leaves), else no signpost.
@@ -494,8 +494,8 @@ the site's name. The export calls it after `lay_half_tunnels`, before the quays,
   white plates. Arrows and plates stop nothing. The site's index in island.json's
   `sites` times SITE_SHIFT (1024, `SIGNPOST_SITE` in hub-props.ts) is added to the
   variant.
-- Distance: an arrow to a site beyond REACH carries its distance in km (1000 px a km,
-  12 at most) times KM_SHIFT (65 536, `SIGNPOST_KM`).
+- Distance: an arrow to a site beyond KM_FROM (3 000 px) carries its distance in km
+  (1000 px a km, 12 at most) times KM_SHIFT (65 536, `SIGNPOST_KM`).
 - The names: the engine draws them once into a canvas atlas (`setSignpostSites`, a row
   per site of island.json, its tip in the site's colour, `SITE_COLORS` in
   hub-markers.ts). The atlas has three columns: the full name, the name squeezed on the
@@ -515,17 +515,21 @@ the site's name. The export calls it after `lay_half_tunnels`, before the quays,
 - At night the lantern glows and `signpostMaterial` lights the arrows' faces (SIGN_NIGHT
   × uNight): readable in the dark. No glow map layer, no light source.
 
-Today: 27 signposts, 0 plants removed. In the country 23 (3 × 1, 14 × 2, 6 × 3
+Today: 28 signposts, 0 plants removed. In the country 23 (3 × 1, 14 × 2, 6 × 3
 arrows): 12 at the roads' crossroads ((7 433, 12 644) by Circuit Tina; (4 333,
 10 456) by Toit Néon; (4 934, 7 073); (5 949, 3 584) by Dédale Ninja; (10 552, 7 300)
 and (10 229, 8 001) by Forêt Potage; (17 732, 5 095) the tunnel's west junction;
-(16 106, 10 692) the east road's fork; (24 500, 8 666) Lava Works' spur; (16 106,
+(16 106, 10 692) the east road's fork; (24 486, 8 531) Lava Works' spur; (16 106,
 14 694) by Cratère; (19 085, 15 976) the alien crater's; (17 764, 17 471) by Route des
 illusions) and 11 at trail starts ((19 096, 5 616), (11 689, 3 831), (4 599, 5 256),
 (5 939, 16 110), (15 336, 5 784), (24 850, 16 548), (23 722, 15 936), (16 507,
-17 141), (17 225, 15 248), (5 205, 4 433), (11 311, 5 921)). In the city 4: its
-central crossroads (3 829, 11 909), the sakura temple's trail start (4 852, 8 359), the
-south exit (4 822, 13 914) and the north exit (4 132, 8 058).
+17 141): Route des illusions, ~3 170 px round its track's corner, and Labo Toxique;
+(17 225, 15 248), (5 205, 4 433), (11 311, 5 921)). In the city 5: its central
+crossroads (3 829, 11 909), the sakura temple's trail start (4 852, 8 359), the south
+exit (4 822, 13 914), the east exit (4 759, 12 185: Circuit Tina) and the north exit
+(4 132, 8 058). `check_island.py` checks that no post loses a destination
+(SIGNPOST_SITES: each site of each post still named by a post within APART px; update
+it when a road changes on purpose).
 
 ### The city's streets (`city_streets.py`)
 
@@ -714,7 +718,8 @@ caravanserai is not a solid block: its walls are (`CARAVANSERAI_WALLS` in `islan
 boxes), its gate is open (12 model units wide, 14 high), so the kart drives into the
 courtyard. Two torches flank each gate (GATE_TORCH: model x ±10, lit at night).
 
-Today: oases at (16 696, 12 616), (21 528, 16 168), (23 512, 15 112); 5 statues (3
+Today: oases at (16 696, 12 616), (21 528, 16 168), (23 512, 15 112), their
+caravanserais at (16 318, 12 790), (21 869, 15 873), (23 066, 15 074); 5 statues (3
 colossi, 2 heads), 1 camp (4 tents).
 
 ### The salt flat and the red canyon (`desert_biomes.py`)
@@ -2022,7 +2027,7 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   degrees.
 - `landmarks.json`: the props standing out on the horizon (LANDMARK_TYPES, LANDMARK_VARIANTS),
   `[type, x, y, scale, rot, hue, z, biome]` (z the ground's height px); the engine
-  draws them beyond the props' range (`hub-landmarks.ts`). Today 321.
+  draws them beyond the props' range (`hub-landmarks.ts`). Today 336 (36 types).
 - `glow.png`: the night glow map (16 lights today), `shore.png`, `decals-<k>.png`.
 - `minimap.png`: 1 px per 32 map px (896 x 640): biomes, hillshade, water, roads.
 - `map.png`: the big map's (M) sharper image, 1 px per 16 map px (1792 x 1280, 256
@@ -2103,7 +2108,8 @@ ribbons, laid on the ground (4 rings); none touching water, lava or a bridge, no
 the city biome (the street decal paints up to the roads there). A trail's samples
 inside a road (`covered`) are left out but the last, laid on the ground under the
 road's ribbon. A ribbon's rim vertex lying on another road (within its half less 2 px)
-takes the core's colour, so joined roads read as one surface.
+takes the core's colour, so joined roads read as one surface. Today 34 junctions on
+island n°1 (the village's at 10 895, 11 469 first).
 
 ### Floors (`island.ts` FLOOR_PROPS)
 
@@ -2169,9 +2175,9 @@ It also checks `features.json` (`circuit_features.py`: each trap or belt in its
 circuit's square, none in the water; each anti-gravity section in its square, on dry
 flat ground, no prop on its road or wall).
 
-Today: 19 biomes, 42 642 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
+Today: 19 biomes, 43 181 props, 0 spikes, 0 high decks, 0 water walls, props_wet 7,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
-0 in arches, 0 arch faults, 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
+0 in arches, 0 arch faults, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 3 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; heights 0..1 484 px.
 
 ### The other checks
