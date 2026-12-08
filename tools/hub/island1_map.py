@@ -1322,7 +1322,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Neon Harbour's circuit pieces, its race's own models: its containers
               # the road goes through, its bridge, its exit gantry and booths, its
               # roundabout's anchor: variants, circuits.py HARBOUR_KIT)
-              "harbourkit", "harbourtunnel"]
+              "harbourkit", "harbourtunnel",
+              # (Neon Harbour's stacks of containers in its race's own textures (its
+              # facades, variants by paint), its gantry cranes over its rails and its
+              # container ship at the scale of a real one: circuits.py HARBOUR_KIT)
+              "harbourbox", "harbourcrane", "harbourship"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1339,6 +1343,9 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   # (Neon Harbour's bridge over its channel, as the island's bridges'
                   # spans, LANDMARK_VARIANTS)
                   "harbourkit",
+                  # (Neon Harbour's gantry cranes and its container ship, towering over
+                  # its quay)
+                  "harbourcrane", "harbourship",
                   # (the tunnel's portals and tube: seen in its mouths from afar as long
                   # as the ground round them is drawn, not the mountain's inside; on
                   # its floor, the tube with no biome, as the props)

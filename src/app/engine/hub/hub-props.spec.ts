@@ -1,6 +1,10 @@
 import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
 import {
+  HARBOUR_BOX,
+  HARBOUR_CRANE,
+  HARBOUR_SHIP,
+  harbourCranePoint,
   NINJA_FACE,
   PropMaterials,
   propModel,
@@ -2268,6 +2272,92 @@ describe("hub props: Neon Harbour's circuit pieces", () => {
     for (const type of ["harbourkit", "harbourtunnel"]) {
       const count = propModel(type)?.getAttribute("position").count ?? 0;
       expect(count, type).toBeLessThan(30_000);
+    }
+  });
+});
+
+describe("hub props: Neon Harbour's ship, cranes and stacks", () => {
+  /** A model's extents: [min, max] on x, y, z */
+  function extents(type: string) {
+    const position = propModel(type)?.getAttribute("position");
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const p = [
+        position?.getX(i) ?? 0,
+        position?.getY(i) ?? 0,
+        position?.getZ(i) ?? 0,
+      ];
+      for (let k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k], p[k]);
+        hi[k] = Math.max(hi[k], p[k]);
+      }
+    }
+    return { lo, hi };
+  }
+
+  it("draws a container ship at a real one's scale, its race's model", () => {
+    const { lo, hi } = extents("harbourship");
+    // (its hull ~1 560 x 270 at the map's size, far longer than a stack of
+    // containers (128), its deck high over the quay, its bridge over 200 up)
+    expect(hi[0] - lo[0]).toBeGreaterThan(HARBOUR_SHIP.length - 10);
+    expect(hi[0] - lo[0]).toBeLessThan(HARBOUR_SHIP.length + 10);
+    expect(hi[1]).toBeLessThanOrEqual(HARBOUR_SHIP.beam + 0.5);
+    expect(lo[1]).toBeGreaterThanOrEqual(-HARBOUR_SHIP.beam - 0.5);
+    expect(hi[2]).toBeGreaterThan(200);
+    expect(HARBOUR_SHIP.length).toBeGreaterThan(10 * HARBOUR_BOX.length);
+  });
+
+  it("keeps its cranes' legs on the painted rails, their boom over the ship", () => {
+    // (the legs' middles at ±30 across, the race's rails)
+    expect(harbourCranePoint([30, 35, 10])[0]).toBe(30);
+    expect(harbourCranePoint([-30, -35, 10])[0]).toBe(-30);
+    const { lo, hi } = extents("harbourcrane");
+    // (its rails no longer than the painted ones)
+    expect(hi[1]).toBeLessThanOrEqual(HARBOUR_CRANE.rails + 0.01);
+    expect(lo[1]).toBeGreaterThanOrEqual(-HARBOUR_CRANE.rails - 0.01);
+    // (its boom out past the ship's far side: the quay's edge ~64 px from the crane's
+    // middle, the ship 22 px off it; over its highest containers)
+    expect(hi[0]).toBeGreaterThan(64 + 22 + 2 * HARBOUR_SHIP.beam);
+    expect(harbourCranePoint([0, 0, 60])[2]).toBeGreaterThan(
+      HARBOUR_SHIP.scale * (24 + 4 * 10 + 9.6)
+    );
+    const legs = SOLID_PROPS["harbourcrane"] as readonly SolidBox[];
+    expect(legs.map((leg) => Math.abs(leg[0]))).toEqual([30, 30, 30, 30]);
+  });
+
+  it("draws its stacks in its race's textures, one atlas, one material", () => {
+    const geometry = propModel("harbourbox");
+    const uv = geometry?.getAttribute("uv");
+    const part = geometry?.getAttribute("hubPart");
+    expect(uv?.count).toBe(geometry?.getAttribute("position").count);
+    const bits = new Set<number>();
+    for (let i = 0; i < (uv?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+      for (const v of [uv?.getX(i) ?? -1, uv?.getY(i) ?? -1]) {
+        expect(v).toBeGreaterThan(0);
+        expect(v).toBeLessThan(1);
+      }
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8]);
+    const { lo, hi } = extents("harbourbox");
+    expect([hi[0] - lo[0], hi[1] - lo[1], hi[2]]).toEqual([
+      HARBOUR_BOX.length,
+      HARBOUR_BOX.width,
+      HARBOUR_BOX.height,
+    ]);
+    const materials = new PropMaterials();
+    const a = materials.mesh("harbourbox", 4);
+    const b = materials.mesh("harbourbox", 4);
+    expect(a?.material).toBe(b?.material);
+    expect((a?.material as MeshBasicMaterial).map).toBeTruthy();
+    materials.dispose();
+  });
+
+  it("stays light enough to draw on a phone", () => {
+    for (const type of ["harbourship", "harbourcrane", "harbourbox"]) {
+      const count = propModel(type)?.getAttribute("position").count ?? 0;
+      expect(count, type).toBeLessThan(20_000);
     }
   });
 });
