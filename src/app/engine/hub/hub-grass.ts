@@ -11,6 +11,7 @@ import {
   Object3D,
   Vector2,
   Vector3,
+  Vector4,
 } from "three";
 import {
   ATTR_BIOME,
@@ -159,6 +160,12 @@ interface GrassBiome {
   tip: string;
   /** 0..1: how much the meadows' noise opens clearings */
   patchy: number;
+  /**
+   * A share of the clumps lighter (as written: linear), their tips most (the sakura
+   * hills' petals)
+   */
+  speck?: string;
+  speckShare?: number;
 }
 
 const GRASS_BIOMES: Record<string, GrassBiome> = {
@@ -176,12 +183,16 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     tip: "#78b450",
     patchy: 0.75,
   },
+  // (pink, as the hills' ground and the cherry trees, about twice as thick as it was;
+  // a clump in five paler, its tips as fallen petals)
   sakura: {
-    density: 0.4,
-    height: 10,
-    foot: "#5b8f45",
-    tip: "#c4d88a",
-    patchy: 0.85,
+    density: 0.8,
+    height: 11,
+    foot: "#c06688",
+    tip: "#ffc8dc",
+    patchy: 0.62,
+    speck: "#fff2f7",
+    speckShare: 0.2,
   },
   taiga: {
     density: 0.5,
@@ -373,6 +384,7 @@ uniform vec2 uGrassKart;
 uniform vec3 uGrassFoot[${slots}];
 uniform vec3 uGrassTip[${slots}];
 uniform vec3 uGrassGround[${slots}];
+uniform vec4 uGrassSpeck[${slots}];
 uniform vec4 uHubCover[${slots}];
 uniform float uHubWet[${slots}];
 uniform vec3 uSunDir;
@@ -429,6 +441,10 @@ const VERTEX_BODY = /* glsl */ `
   // The color: darker at the foot, lighter at the tip, a tint per clump and per blade
   vec3 gAlbedo = mix(uGrassFoot[gB], uGrassTip[gB], gFlex)
     * (0.86 + 0.28 * iShape.z) * (1.0 + 0.08 * aBlade.y);
+  // (the biome's lighter clumps: the last of the tints, their tips most)
+  vec4 gSpeck = uGrassSpeck[gB];
+  gAlbedo = mix(gAlbedo, gSpeck.rgb,
+    step(1.0 - gSpeck.a, iShape.z) * step(0.001, gSpeck.a) * (0.35 + 0.65 * gFlex));
   float gWet = uHubWet[gB];
   gAlbedo *= 1.0 - 0.3 * gWet;
   // (the cover on the tips first)
@@ -462,6 +478,7 @@ export class HubGrass {
     uGrassFoot: { value: [] as Vector3[] },
     uGrassTip: { value: [] as Vector3[] },
     uGrassGround: { value: [] as Vector3[] },
+    uGrassSpeck: { value: [] as Vector4[] },
   };
   /** Per biome index: how the grass grows (null: none) */
   private readonly biomes: (GrassBiome | null)[];
@@ -511,6 +528,10 @@ export class HubGrass {
       color.set(grass?.tip ?? "#b3dc6c");
       this.uniforms.uGrassTip.value.push(
         new Vector3(color.r, color.g, color.b)
+      );
+      color.set(grass?.speck ?? "#ffffff");
+      this.uniforms.uGrassSpeck.value.push(
+        new Vector4(color.r, color.g, color.b, grass?.speckShare ?? 0)
       );
       const ground = info.biomes[b]?.color ?? [128, 160, 90];
       this.uniforms.uGrassGround.value.push(

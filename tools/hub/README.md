@@ -2357,7 +2357,13 @@ in the engine, optional looks by id: `LOOKS` (`hub-ground.ts`), `GRASS_BIOMES`
 (`hub-grass.ts`), `BIOME_WEATHERS` (`weather/hub-weather-catalog.ts`), `BIOME_DRIFT` /
 `BIOME_SPORES` / `BIOME_STARDUST` (`weather/hub-weather.ts`). The shaders' biome slots
 follow `biomes` (`setHubBiomeCount`, `hub-light.ts`); each slot costs a uniform vector
-per array, so keep the island under ~30 biomes for phones.
+per array, so keep the island under ~30 biomes for phones. A `GRASS_BIOMES` entry may also
+give a `speck` colour and a `speckShare`: that share of its clumps (the last of their
+tints) turns to it, their tips most (`uGrassSpeck`). The sakura hills' grass is pink
+(foot `#c06688`, tips `#ffc8dc`), a clump in five pale as fallen petals, density 0.8
+and patchy 0.62 (about 2.2 times as thick as before on average: ~7 700 clumps around
+the kart at (3 000, 5 500) on a computer instead of ~3 300; never above a meadow's,
+so the phones' budget is unchanged).
 
 Roads are ~3 points wide (ROAD_HALF 1.75 cells from the centreline), flat across,
 smoothed along, never steeper than ROAD_GRADE (30 %: cut through the passes, raised to
