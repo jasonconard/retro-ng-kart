@@ -75,6 +75,12 @@ LEGS_ARC = 300
 LEGS_GAP = 160
 #: That wall's half width across the strip (px)
 LEGS_RIDGE = 4
+#: The orange nets showing that wall (ridge_nets): a post every RIDGE_NET_STEP px, the
+#: wall at least RIDGE_NET_CLEAR px off the road's edge there, none shorter than
+#: RIDGE_NET_MIN px
+RIDGE_NET_STEP = 18
+RIDGE_NET_CLEAR = 14
+RIDGE_NET_MIN = 48
 #: The cliff hairpin's apex checkpoint: its reach past the centreline (px), back over
 #: the tongue between its legs
 APEX_REACH = 80
@@ -791,13 +797,102 @@ def decor(t):
         models.append({"type": "banner", "x": round(p[0]), "y": round(p[1]), "scale": 0.45,
                        "color": "#d8342f" if k % 2 else "#2f6fd6"})
 
+    # Orange safety nets along the ridges between two legs of the track (the lacets'
+    # walls, grounds_image: nothing showed them), none on a bank steep enough to show
+    # its wall; the firs and rocks in their way moved off
+    ridge = ridge_nets(t)
+    for pts in ridge:
+        models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts,
+                       "ridge": True})
+    if ridge:
+        posts = np.concatenate([_resample_line(pts, 3) for pts in ridge])
+        tree = cKDTree(posts)
+        reach = {"ice-pine": 7, "ice-boulder": 12, "spire": 14, "rock": 8,
+                 "ice-snowman": 6, "banner": 4, "frost-pole": 4}
+        models = [m for m in models if m["type"] not in reach
+                  or tree.query((m["x"], m["y"]))[0] > reach[m["type"]] * m.get("scale", 1)]
+
     # Nothing solid on the road (but the lone firs)
-    sizes = {"ice-pine": 4, "ice-cabin": 20, "ice-boulder": 10, "spire": 12, "rock": 6,
+    sizes ={"ice-pine": 4, "ice-cabin": 20, "ice-boulder": 10, "spire": 12, "rock": 6,
              "ice-snowman": 4, "banner": 1, "frost-pole": 1}
     models = [m for m in models
               if m["type"] not in sizes or m.get("solid")
               or at(d, m["x"], m["y"]) > at(half, m["x"], m["y"]) + CURB + sizes[m["type"]] * m.get("scale", 1)]
     return models, {"lamp": lamps}
+
+
+def ridge_middles(tr):
+    """The middle of the strip of snow between two legs of the track (the lacets' legs,
+    the cliff's hairpin: two stretches LEGS_ARC px apart along it at least, at most
+    LEGS_GAP px of snow between their curbs), seen from each sample of the first:
+    [(i, j, the middle (x, y))], as grounds_image walls them"""
+    xy, arc, total = tr["xy"], tr["arc"], tr["total"]
+    out = []
+    for i, j in cKDTree(xy).query_pairs(2 * (HALF + CURB) + LEGS_GAP):
+        apart = abs(arc[i] - arc[j])
+        if min(apart, total - apart) < LEGS_ARC:
+            continue
+        span = math.dist(xy[i], xy[j])
+        gap = span - tr["half"][i] - tr["half"][j] - 2 * CURB
+        if gap > LEGS_GAP:
+            continue
+        u = (xy[j] - xy[i]) / span
+        out.append((i, j, u, xy[i] + u * (tr["half"][i] + CURB + gap / 2)))
+    return out
+
+
+def _resample_line(points, step):
+    """A polyline's points every `step` px along it"""
+    pts = np.asarray(points, np.float64)
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    u = np.linspace(0, s[-1], max(2, int(round(s[-1] / step)) + 1))
+    return np.c_[np.interp(u, s, pts[:, 0]), np.interp(u, s, pts[:, 1])]
+
+
+def ridge_nets(t):
+    """The nets along the ridges grounds_image walls between two legs of the track:
+    their points (a post every RIDGE_NET_STEP px), only where the wall stands (off the
+    road by RIDGE_NET_CLEAR px), the snow there no steeper than the walls' slope (a bank
+    shows its own), dry and out of the tunnels; none shorter than RIDGE_NET_MIN px"""
+    d, edge = t["d"], t["edge"]
+    gy, gx = np.gradient(t["heights"])
+    steep = ndimage.uniform_filter(np.hypot(gx, gy), 5)
+    by = {}
+    for i, _j, _u, mid in ridge_middles(t["track"]):
+        by.setdefault(i, []).append(mid)
+
+    def ok(p):
+        x, y = int(p[0]), int(p[1])
+        if not (0 <= x < SIZE and 0 <= y < SIZE):
+            return False
+        return (d[y, x] > edge[y, x] + RIDGE_NET_CLEAR and steep[y, x] <= 1.0
+                and t["gorge_d"][y, x] > 40 and not t["in_tunnel"][y, x]
+                and not t["water"][y, x])
+
+    lines, line, last = [], [], None
+    for i in sorted(by):
+        p = np.mean(by[i], axis=0)
+        if last is None or i - last > 3 or not ok(p):
+            if len(line) > 1:
+                lines.append(line)
+            line = []
+        if ok(p):
+            line.append(p)
+        last = i
+    if len(line) > 1:
+        lines.append(line)
+    nets = []
+    for line in lines:
+        pts = np.array(line)
+        # (smoothed: the middles jitter as the legs' samples pair up)
+        if len(pts) > 5:
+            k = np.ones(5) / 5
+            pts[2:-2] = np.c_[np.convolve(pts[:, 0], k, "valid"), np.convolve(pts[:, 1], k, "valid")]
+        length = np.hypot(*np.diff(pts, axis=0).T).sum()
+        if length < RIDGE_NET_MIN:
+            continue
+        nets.append([[round(x, 1), round(y, 1)] for x, y in _resample_line(pts, RIDGE_NET_STEP)])
+    return nets
 
 
 # ---- Grounds ----
@@ -836,18 +931,7 @@ def grounds_image(t, models, sprites, ice):
     # cliff's hairpin): a low ridge along their middle, a wall, none cut across (a kart
     # crossing one skipped a turn and its checkpoints: an AI knocked off its line there
     # lost a lap); both sides still driven onto
-    tr = t["track"]
-    xy, arc, total = tr["xy"], tr["arc"], tr["total"]
-    for i, j in cKDTree(xy).query_pairs(2 * (HALF + CURB) + LEGS_GAP):
-        apart = abs(arc[i] - arc[j])
-        if min(apart, total - apart) < LEGS_ARC:
-            continue
-        span = math.dist(xy[i], xy[j])
-        gap = span - tr["half"][i] - tr["half"][j] - 2 * CURB
-        if gap > LEGS_GAP:
-            continue
-        u = (xy[j] - xy[i]) / span
-        mid = xy[i] + u * (tr["half"][i] + CURB + gap / 2)
+    for _i, _j, u, mid in ridge_middles(t["track"]):
         for k in np.arange(-LEGS_RIDGE, LEGS_RIDGE + 1):
             x, y = mid + u * k
             x0, y0 = int(x) - 1, int(y) - 1
@@ -858,6 +942,9 @@ def grounds_image(t, models, sprites, ice):
             "ice-snowman": 3, "banner": 1.5, "frost-pole": 1.5}
     for m in models:
         if m["type"] in ("frost-net",):
+            if m.get("ridge"):
+                # (the ridge's own wall, as laid above: the net only shows it)
+                continue
             pts = m["points"]
             for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
                 n = max(1, int(math.hypot(x1 - x0, y1 - y0)))
@@ -1082,6 +1169,7 @@ def main():
 
     for m in models:
         m.pop("solid", None)
+        m.pop("ridge", None)
     sx, sy = xy[start]
     dx, dy = xy[(start + 3) % len(xy)] - xy[start]
     bx, by, bw, bh = BELT
