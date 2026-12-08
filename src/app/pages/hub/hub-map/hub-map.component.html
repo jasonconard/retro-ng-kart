@@ -154,12 +154,12 @@
 
     <!-- The coordinates: the kart's always, the pointer's (or the aimed point's) live -->
     @if (kartAt(); as k) {
-      <div class="chip kart-at">
+      <div class="chip kart-at ctl">
         <b>Kart</b><span>x {{ coord(k.x) }}</span
         ><span>y {{ coord(k.y) }}</span>
       </div>
     }
-    <div class="chip cursor-at" aria-live="off">
+    <div class="chip cursor-at ctl" aria-live="off">
       <b>{{ readout().label }}</b><span>x {{ coord(readout().x) }}</span
       ><span>y {{ coord(readout().y) }}</span>
     </div>
