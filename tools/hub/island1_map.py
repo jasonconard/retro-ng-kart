@@ -39,6 +39,7 @@ from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
 from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
+from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from dino_egg import place_dino_egg
@@ -3001,6 +3002,15 @@ def export(data, out_dir, holes=()):
         [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL)
          for _, _, x, y in kept_places()],
         trails, ROAD_HALF, SEED + 2053)
+    # The crystal waste's two trails from a fork inside it, to Jungle Volcanique (over
+    # the jungle's river on a footbridge) and to Station orbitale, a signpost at the
+    # fork (after the half tunnels, before the crossroads' signposts: every other site,
+    # road, trail and prop stays where it was; the plants along them removed)
+    props, crystal_paths = lay_crystal_trails(
+        fin, CELL, names, PROP_TYPES, props,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES],
+        (A_WATER, A_BRIDGE), trails, SEED + 2680)
+    trails = trails + crystal_paths
     # The crossroads' signposts, their arrows toward the sites the roads lead to (after
     # every site is dressed, the last trail laid and the tunnel bored, its approaches
     # and tube one road more: every other site, road, trail and prop stays where it
