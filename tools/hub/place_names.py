@@ -159,6 +159,9 @@ TYPES = {
     "pass": ("Col {de}", 3),
     "bridge": ("Pont {de}", 3),
     "tunnel": ("Tunnel {de}", 3),
+    # (Skjaldvik, the Viking village: its own name, FIXED; last, no root drawn: the
+    # others' names stay as they were)
+    "vikingvillage": ("{root}", 2),
 }
 # The big areas' word, by biome (those not listed are not named as areas)
 AREAS = {
@@ -171,8 +174,9 @@ AREA_MIN = 9000
 # The two ends of a line (a cable car's stations): one root for both, each end its word
 # ("Gare basse de …", "Gare du sommet de …"), the lower one first
 ENDS = {"cablecar": ("basse", "du sommet")}
-# Names of their own: a circuit's summit
-FIXED = {"summit": "Sommet de Frost Peak"}
+# Names of their own: a circuit's summit, the Viking village (viking_village.py: « the
+# shields' bay »)
+FIXED = {"summit": "Sommet de Frost Peak", "vikingvillage": "Skjaldvik"}
 
 # The landmarks grouped into places (landmarks.json): type -> (place, grouping px)
 LANDMARKS = {
@@ -210,6 +214,8 @@ BUILDINGS = [
     (("watermill",), "watermill", 300, 1),
     (("wreck",), "wreck", 300, 1),
     (("gallery", "cliffgallery"), "pass", 2500, 1),
+    # (Skjaldvik: its houses, hall, gate, pier and drakkar)
+    (("vikingvillage",), "vikingvillage", 1200, 3),
 ]
 # (a lighthouse stays even beside a site: La jetée's at Neon Harbour)
 KEEP_NEAR_SITE = {"lighthouse"}

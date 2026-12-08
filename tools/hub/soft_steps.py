@@ -69,13 +69,14 @@ PROP_KEEP = 24
 #: that follow the ground wherever they stand (LOOSE)
 PROP_RING = 2
 #: The props following the ground (plants, stones, the small things on the ground, the
-#: wildlife): their ground may be rounded
+#: wildlife; the dinosaur egg in its nest, its hay going down under the ground,
+#: dino_egg.py): their ground may be rounded
 LOOSE = {"pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura", "cactus",
          "deadtree", "bush", "rock", "boulder", "reed", "mushroom", "grass", "flowers",
          "fern", "bamboo", "glowgiant", "glowtall", "glowshroom", "glowcluster",
          "pebbles", "deadwood", "log", "bones", "birds", "butterflies", "fish", "crabs",
          "crystal", "petrified", "reeds", "lilypads", "swamptree", "glowreed", "wisps",
-         "woodland"}
+         "woodland", "dinoegg"}
 
 
 def dressed_site(fin, sid, site, kept=True):

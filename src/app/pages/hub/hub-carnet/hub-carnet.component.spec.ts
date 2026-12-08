@@ -41,10 +41,10 @@ describe("HubCarnetComponent", () => {
     await fixture.whenStable();
   });
 
-  it("shows the 40 places, the ones not found as silhouettes", () => {
+  it("shows the 43 places, the ones not found as silhouettes", () => {
     const cards = element.querySelectorAll(".card");
-    expect(cards.length).toBe(40);
-    expect(element.querySelectorAll(".card.unknown").length).toBe(39);
+    expect(cards.length).toBe(43);
+    expect(element.querySelectorAll(".card.unknown").length).toBe(42);
     const temple = element.querySelector('[data-card="temple-sakura"]')!;
     expect(temple.textContent).toContain("Temple sakura");
     expect(temple.querySelector(".new")).not.toBeNull();

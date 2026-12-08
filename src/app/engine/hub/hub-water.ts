@@ -22,6 +22,10 @@ import { IslandInfo } from "./island";
  * (rolling with the wind, foam on their crests), lit by the hour in two flat tones
  * with the sun's glints.
  *
+ * The fords: the shallows the kart wades through (tools/hub/shallows.py, the shore
+ * map's green), lighter, a sandy turquoise, the deeper the more of the open water's
+ * blue; their edge clean (hardly wobbling): where the deep water begins.
+ *
  * The shore: the island's shore map (the water's signed distance to the land, made by
  * the island's tool), sampled by world position. Three users: the sea's waves (a grid
  * around the camera), the sea beyond (a plane), the rivers and lakes (the chunks'
@@ -35,6 +39,14 @@ const OPEN = "vec3(0.03, 0.27, 0.58)";
 const SHALLOW = "vec3(0.1, 0.55, 0.68)";
 /** The rivers and lakes far away (hub-far.ts): the shallows' color (linear) */
 export const FAR_RIVER: [number, number, number] = [0.1, 0.55, 0.68];
+/** The fords (linear): on the shore's edge, at their limit */
+const FORD_EDGE = "vec3(0.24, 0.7, 0.66)";
+const FORD_LIMIT = "vec3(0.14, 0.6, 0.68)";
+/**
+ * The fords' limit (px from the shore): halfway between the last wadeable ring
+ * (shallows.py WADE_REACH, 2.5 cells) and the deep water's first points
+ */
+const FORD_BAND = 44;
 /** The bands' distances to the shore (px) */
 const SHALLOW_BAND = 46;
 const OPEN_BAND = 420;
@@ -87,6 +99,11 @@ float waterShore(vec2 world) {
   vec2 uv = vec2(world.x, -world.y) * uShoreScale + uShoreOffset;
   return (texture(uShore, uv).r * 255.0 - 128.0) * uShoreUnit;
 }
+/** The fords: wadeable water there (0..1, the shore map's green) */
+float waterFord(vec2 world) {
+  vec2 uv = vec2(world.x, -world.y) * uShoreScale + uShoreOffset;
+  return smoothstep(0.3, 0.7, texture(uShore, uv).g);
+}
 /** The waves' height (-1..1) and their crest share, rolling with the wind */
 float waterWaves(vec2 p, float t) {
   vec2 d0 = uWindDir;
@@ -134,6 +151,10 @@ const FRAGMENT = /* glsl */ `
   float wDeep = smoothstep(${OPEN_BAND.toFixed(1)} - wAa * 4.0, ${OPEN_BAND.toFixed(1)} + wAa * 4.0, wD + wWob * 3.0);
   vec3 wCol = mix(${SHALLOW}, ${OPEN}, wShallow);
   wCol = mix(wCol, ${DEEP}, wDeep);
+  // The fords: lighter up to their clean edge, the deeper the bluer
+  float wFordD = wD + wWob * 0.12;
+  float wFord = waterFord(wP) * (1.0 - smoothstep(${FORD_BAND.toFixed(1)} - wAa, ${FORD_BAND.toFixed(1)} + wAa, wFordD));
+  wCol = mix(wCol, mix(${FORD_EDGE}, ${FORD_LIMIT}, clamp(wFordD / ${FORD_BAND.toFixed(1)}, 0.0, 1.0)), wFord);
   // The foam: a line on the shore, a wave line coming in and going back
   float wLap = 0.5 + 0.5 * sin(wT * 1.1 + waterNoise(wP * 0.004) * 6.0);
   float wLine = 11.0 + wLap * 16.0;

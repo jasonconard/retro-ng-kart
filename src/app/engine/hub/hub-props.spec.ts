@@ -1,6 +1,7 @@
 import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
 import {
+  DRAGON_BONE,
   HARBOUR_BOX,
   HARBOUR_CRANE,
   HARBOUR_SHIP,
@@ -12,6 +13,11 @@ import {
   PropPlacer,
   SIGNPOST_KM,
   SIGNPOST_SITE,
+  SPLIT_VARIANTS,
+  variantSlot,
+  variantSlots,
+  VIKING_PROP,
+  VIKING_VILLAGE,
 } from "./hub-props";
 import {
   FLOOR_PROPS,
@@ -2414,5 +2420,205 @@ describe("hub props: Neon Harbour's ship, cranes and stacks", () => {
       const count = propModel(type)?.getAttribute("position").count ?? 0;
       expect(count, type).toBeLessThan(20_000);
     }
+  });
+});
+
+describe("hub props: the dragon's skeleton", () => {
+  /** A variant's vertices (x, y, z: model units) */
+  function vertices(bit: number): [number, number, number][] {
+    const geometry = propModel("dragonbone");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const out: [number, number, number][] = [];
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === bit && position) {
+        out.push([position.getX(i), position.getY(i), position.getZ(i)]);
+      }
+    }
+    return out;
+  }
+  const bits = DRAGON_BONE.bits;
+
+  it("draws its eight pieces as parts, one bit each, leaning with the ground", () => {
+    const part = propModel("dragonbone")?.getAttribute("hubPart");
+    const seen = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      seen.add(part?.getX(i) ?? 0);
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual([
+      1, 2, 4, 8, 16, 32, 64, 128,
+    ]);
+    expect(SLOPED_PROPS["dragonbone"]).toBe(256);
+  });
+
+  it("arches its ribs high over the passage, the kart and its camera under them", () => {
+    // (at its scale 67 a model unit ~1 px: nothing under 40 px within 52 of its
+    // middle, the ribs' feet beyond it)
+    const ribs = vertices(bits.rib);
+    expect(ribs.length).toBeGreaterThan(0);
+    for (const [, y, z] of ribs) {
+      if (Math.abs(y) < 52) {
+        expect(z).toBeGreaterThan(40);
+      }
+    }
+    const feet = SOLID_VARIANTS["dragonbone"][bits.rib] as readonly SolidBox[];
+    for (const [, y, , hy] of feet) {
+      expect(Math.abs(y) - hy).toBeGreaterThan(52);
+    }
+    expect(Math.max(...ribs.map(([, , z]) => z))).toBeGreaterThan(100);
+  });
+
+  it("stops the kart at the skull, the ribs' feet and the legs only", () => {
+    const solids = SOLID_VARIANTS["dragonbone"];
+    for (const bit of [
+      bits.spine,
+      bits.pelvis,
+      bits.tail,
+      bits.tailTip,
+      bits.wing,
+    ]) {
+      expect(solids[bit]).toBe(0);
+    }
+    // (the skull's low parts within its box, its horns over the kart behind it)
+    const [[cx, cy, hx, hy]] = solids[bits.skull] as readonly SolidBox[];
+    for (const [x, y, z] of vertices(bits.skull)) {
+      if (z < 12) {
+        expect(Math.abs(x - cx)).toBeLessThanOrEqual(hx + 1);
+        expect(Math.abs(y - cy)).toBeLessThanOrEqual(hy + 1);
+      }
+    }
+  });
+
+  it("stays light enough to draw on a phone", () => {
+    const count = propModel("dragonbone")?.getAttribute("position").count ?? 0;
+    // (~3 600 vertices for its eight pieces)
+    expect(count).toBeLessThan(5000);
+  });
+
+  it("draws each piece in a mesh of its own, its own vertices only", () => {
+    const all = propModel("dragonbone")?.getAttribute("position").count ?? 0;
+    let sum = 0;
+    for (const bit of Object.values(bits)) {
+      const geometry = propModel("dragonbone", false, bit);
+      const part = geometry?.getAttribute("hubPart");
+      expect(part?.count ?? 0, `${bit}`).toBeGreaterThan(0);
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        expect(part?.getX(i)).toBe(bit);
+      }
+      sum += part?.count ?? 0;
+    }
+    // (together, the whole skeleton's model once: ~3 600 for its 22 pieces, not
+    // 22 × 3 600)
+    expect(sum).toBe(all);
+    expect(SPLIT_VARIANTS["dragonbone"]).toEqual(Object.values(bits));
+  });
+
+  it("puts each piece in its variant's mesh, its slope bits aside", () => {
+    const types = ["tree", "dragonbone", "rock"];
+    const slots = variantSlots(types, 6);
+    const span = SLOPED_PROPS["dragonbone"];
+    const piece = { type: 1, hue: bits.wing + span * 4321 };
+    expect(variantSlot(slots, piece, "dragonbone", 1)).toBe(6 + 6);
+    // (afar, in its poorer model's slot; another type, in its own)
+    expect(variantSlot(slots, piece, "dragonbone", 4)).toBe(4);
+    expect(variantSlot(slots, { type: 0, hue: 2 }, "tree", 0)).toBe(0);
+  });
+});
+
+describe("hub props: Skjaldvik, the Viking village", () => {
+  /** A variant's vertices (x, y, z: model units) and their red (glowing above 1.5) */
+  function vertices(
+    type: string,
+    bit: number
+  ): [number, number, number, number][] {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const out: [number, number, number, number][] = [];
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === bit && position && color) {
+        out.push([
+          position.getX(i),
+          position.getY(i),
+          position.getZ(i),
+          color.getX(i),
+        ]);
+      }
+    }
+    return out;
+  }
+
+  it("draws its buildings and its small pieces as parts, one bit each", () => {
+    for (const [type, bits] of [
+      ["vikingvillage", VIKING_VILLAGE.bits],
+      ["vikingprop", VIKING_PROP.bits],
+    ] as const) {
+      const part = propModel(type)?.getAttribute("hubPart");
+      const seen = new Set<number>();
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        seen.add(part?.getX(i) ?? 0);
+      }
+      expect(
+        [...seen].sort((a, b) => a - b),
+        type
+      ).toEqual(Object.values(bits).sort((a, b) => a - b));
+    }
+  });
+
+  it("keeps the low parts of its buildings within their solids", () => {
+    const { bits } = VIKING_VILLAGE;
+    for (const bit of [bits.house, bits.hall]) {
+      const [hx, hy] = SOLID_VARIANTS["vikingvillage"][bit] as readonly [
+        number,
+        number,
+      ];
+      for (const [x, y, z] of vertices("vikingvillage", bit)) {
+        // (under the eaves: the roof and its dragons reach out over the kart)
+        if (z < 5) {
+          expect(Math.abs(x)).toBeLessThanOrEqual(hx + 0.01);
+          expect(Math.abs(y)).toBeLessThanOrEqual(hy + 0.01);
+        }
+      }
+    }
+    // (the gate: the kart drives between its two posts; its pier stops nothing)
+    for (const [x, , z] of vertices("vikingvillage", bits.gate)) {
+      if (z < 12) {
+        expect(Math.abs(x)).toBeGreaterThan(9);
+      }
+    }
+    const posts = SOLID_VARIANTS["vikingvillage"][
+      bits.gate
+    ] as readonly SolidBox[];
+    expect(posts.length).toBe(2);
+    expect(SOLID_VARIANTS["vikingvillage"][bits.pier]).toBe(0);
+  });
+
+  it("floats its drakkar, its keel under the water", () => {
+    const ship = vertices("vikingvillage", VIKING_VILLAGE.bits.drakkar);
+    expect(Math.min(...ship.map(([, , z]) => z))).toBeLessThan(-2);
+    expect(Math.max(...ship.map(([, , z]) => z))).toBeGreaterThan(20);
+  });
+
+  it("glows at its fires, not on its runestones (painted, not magic)", () => {
+    const bits = VIKING_PROP.bits;
+    for (const bit of [bits.campfire, bits.brazier]) {
+      expect(vertices("vikingprop", bit).some(([, , , red]) => red > 1.5)).toBe(
+        true
+      );
+    }
+    expect(
+      vertices("vikingprop", bits.runestone).some(([, , , red]) => red > 1.5)
+    ).toBe(false);
+  });
+
+  it("stays light enough to draw on a phone", () => {
+    // (every piece in each instance: ~9 buildings and ~40 small pieces near; ~9 700
+    // and ~2 800 vertices today)
+    const village =
+      propModel("vikingvillage")?.getAttribute("position").count ?? 0;
+    const small = propModel("vikingprop")?.getAttribute("position").count ?? 0;
+    expect(village).toBeLessThan(10_000);
+    expect(small).toBeLessThan(3200);
   });
 });

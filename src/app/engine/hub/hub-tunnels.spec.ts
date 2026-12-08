@@ -31,6 +31,7 @@ function fakeIsland(): Island {
     ground: () => 0.7,
     isWater: (x: number) => x > 1300 && x < 1400,
     gripAt: (x: number) => (x > 1300 && x < 1400 ? 0.3 : 1),
+    wadeAt: (x: number) => (x > 1300 && x < 1400 ? 0.5 : 0),
   } as unknown as Island;
 }
 
@@ -43,6 +44,7 @@ describe("hub tunnels: the kart under the mountain", () => {
     expect(terrain.ground(1400, 500)).toBe(0.7);
     expect(terrain.grip).toBe(0.8);
     expect(terrain.gripAt(1350, 500)).toBe(0.3);
+    expect(terrain.wadeAt(1350, 500)).toBe(0.5);
   });
 
   it("enters by a portal on its lane at the floor's height, not jumping over it", () => {
@@ -65,6 +67,7 @@ describe("hub tunnels: the kart under the mountain", () => {
     expect(terrain.isWater(1350, 500)).toBe(false);
     // (no ice of the island above in the tube)
     expect(terrain.gripAt(1350, 500)).toBe(1);
+    expect(terrain.wadeAt(1350, 500)).toBe(0);
     expect(terrain.ground(1350, 520)).toBe(1);
     expect(terrain.ground(1350, 540)).toBe(0);
     // (the camera beside the kart, still under the vault)

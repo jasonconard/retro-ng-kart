@@ -14,7 +14,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 19 biomes, 43 838 props, 72 % land.
+east. Today's export: 19 biomes, 44 182 props, 72 % land.
 
 ## Generation
 
@@ -62,7 +62,8 @@ placed where it was; most remove the plants under their own pieces.
    `place_crystal_waste_props`, `place_race_buildings`, the banks shaped again,
    `place_swamp_glow`, the plants (`PROP_RULES`), the lampposts (`lay_lampposts`),
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
-   `place_details`, `place_banks`, `place_fauna`.
+   `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`,
+   `place_dragon_bones`, `place_viking_village`.
 5. The late roads (`lay_late_roads`: the last `LATE_ROADS` of `ROADS`) and the late
    circuits, then `clear_late_ground` and their lampposts.
 6. `lay_bridges` (`bridges.py`).
@@ -75,6 +76,7 @@ placed where it was; most remove the plants under their own pieces.
    `dress_urban_tour`; each light of its own added to the glow map as it is placed.
 10. `place_hill_landmarks` (`landmarks_hills.py`).
 11. `lay_tunnel` (`tunnels.py`) and `lay_half_tunnels` (`mountain_roads.py`).
+11b. `lay_crystal_trails` (`crystal_trails.py`).
 12. `place_signposts` (`signposts.py`).
 13. `lay_quays` (`quays.py`), then `lay_promenade` (`promenade.py`).
 14. `soften_steps` (`soft_steps.py`), then `lay_footings` (`footings.py`).
@@ -82,7 +84,8 @@ placed where it was; most remove the plants under their own pieces.
 16. `dress_gala_gardens` (after the streams: their search for sources walks round every
     prop), `dress_city_park` (`city_park.py`), `fence_harbour` (`harbour_fence.py`).
 17. `even_roads` (`road_surface.py`, after `lay_climbs` and `flatten_zones`, last of
-    the relief): every road's ground smooth under its ribbon. Then `glow_atlas`: the
+    the relief), after `embank_roads`: every road's ground smooth under its ribbon,
+    no bump nor edge across it. Then `glow_atlas`: the
     glow map; the sites, `snow_fringe` (`snow_fringe.py`: Frost Peak's and Patinoire
     Glacier's snow eased into the rock, their firs), and `clear_arches` (`arches.py`):
     nothing in the sites' arches.
@@ -168,21 +171,50 @@ gallery on the climb to the tunnel, (17 749, 5 189): up to 3.8 px), and a drop u
 a ribbon's edge where the 16 px grid is coarser than the track (Frost Peak's hairpin
 over its gorge, (16 580, 6 606): its cliff top a cell inside the curb, 15 px).
 
+The ribbon could also bend: a slope breaking at a row (`ribbon_creases`, the sharpest
+bend between two neighbouring triangles of the ribbon, rims included), an edge across
+the road. On the circuits' tracks and the trails there were 249 rows over 25° (79°
+at most), four causes: a ribbon wider than the flat its circuit cut, its edge on the
+bank or the cliff beside (Volcano Jungle (24 676, 10 050) 73°, its lava stream's bank;
+Dédale Ninja's corridors (6 225, 5 457) 37°); a trail's edge on its ridge's flank
+((12 650, 3 360) 59°); a circuit's lake or pools reaching under its track's edge
+(Valhalla (10 274, 5 196) 41°, Illusions all round at 15-20°); the inner side of a
+turn tighter than the ribbon's half width (Frost Peak's hairpins: (16 956, 5 671) 79°,
+its rows' points crossing, the triangles there folded over: no slope).
+
+`embank_roads` first fills the water and the lava under a ribbon and beyond its edges
+(BAND_CELLS 1.5 cells: the facets the edge crosses, a cell's diagonal) at the height of
+the lane next to them, on the rows bending over EVEN_CREASE only (Lava Works' lava a
+little under its track's edges, its ribbon unbent, as it is), never within
+EMBANK_CLEAR (48 px) beyond the ribbon of a row whose middle is wet, on a bridge, on
+lava or in the tunnel (a crossing): their water and lava flags cleared, the lily pads,
+reeds and fish on them removed. Today 366 points (Valhalla's lake's and Illusions'
+pools' rims, Volcano Jungle's lava stream's end, a few at the bridges' ends).
+
 `even_roads` (no random numbers) measures each ribbon's gap (`ribbon_gaps`: the most
 the ribbon, without its lift, is off the ground in its lane, at its rows and between
-them); round every row over EVEN_TOL (1 px) it sets the ground across the ribbon and a
-cell beyond its edges to a straight cross-section (its level and slope fitted every
+them) and bends (`ribbon_creases`); round every row over EVEN_TOL (1 px) or bending
+over EVEN_CREASE (15°: the check's limit is 25°; the rows within BRIDGE_KEEP +
+CREASE_BRIDGE cells of a bridge's deck left out, its ramp's join to the deck as it is)
+it sets the ground across the ribbon and BAND_CELLS beyond its edges to a straight
+cross-section (its level and slope fitted every
 4 px over the lane, outliers out, smoothed along over 12 px), eased in over EVEN_EASE
 (36 px) along the road; repeated (two roads meeting) up to EVEN_PASSES. Never moved:
 water, lava, bridges and 40 px of their ramps, the tunnel's tube and portals (rows
 over them not measured: their edges are banks, decks, portals), and the ground round
 the props laid on it as it is (KEEP_PROPS: Frost Peak's vaults and portals, the
 tunnel's portals and sections). Props stand at the ground's height (the engine), so
-the parapets, galleries and nets follow it.
+the parapets, galleries and nets follow it. The rows still bending over EVEN_CREASE
+then (the inner side of a tight turn: its points on several rows' lines, at odds) are
+rounded (`_round_creases`): the ground under them and a row on either side set to a
+gaussian of ROUND_SIGMA (12 px) over the roads' own ground (their bands: no cliff
+beside them averaged in), ROUND_PASSES (6) times at most. A bump meant by a circuit
+stays, rounded; its banked turns and climbs are straight cross-sections already.
 
-Today: 3 601 points moved (up to 49 px: Frost Peak's cliff top moved out a cell);
-574 rows over 1 px before (111 over 2.5 px, 15.4 px at most), 25 after (2.2 px at
-most, where two roads meet, each its own cross-section).
+Today: 7 970 points moved (up to 56 px: Frost Peak's ledge over its torrent widened a
+cell under the curb, (16 600, 6 600)); 574 rows over 1 px before (111 over 2.5 px,
+15.4 px at most), 10 after (1.4 px at most, where two roads meet, each its own
+cross-section); 1 220 rows bending over 15° before, 21 after (none over 25°).
 
 ### Big props' footings (`footings.py`)
 
@@ -287,6 +319,45 @@ swamp; (15 424, 4 544) in the taiga under a trail (heads (15 000, 5 416), (14 95
 5 464)) and (6 720, 13 744) on the meadows under a road (heads (7 545, 13 735),
 (7 642, 13 717)).
 
+### Shallows and fords (`shallows.py`)
+
+The kart wades through shallow water and fords the small streams; the deep water still
+drops it in (respawned on the nearest bank). The water has no bed (a water point's
+height is its surface), so its depth is read from its distance to the land, the same
+distance `shore_map` gives the shader. `export` calls `wade_levels` on the final flags
+and heights, just before writing the regions (no random numbers; a point depends only
+on what lies within a few cells of it).
+
+- A point of liquid water (water bit, not under a bridge's deck, not the snow biome's
+  ice, not lava) within WADE_REACH (2.5) cells of the land is wadeable; its depth level
+  (2 bits, the flags' bits 2..3, free until now) is 3 up to 0.95 cell (the shore's
+  edge), 2 up to 1.75, 1 up to 2.5; 0 beyond: deep. A stream (1-2 cells across) and a
+  river up to ~5 cells wide are wadeable from bank to bank; a lake, a wide river, the
+  sea only along their shores.
+- Kept deep: where the nearest land is more than WADE_BANK (12) px over the water (a
+  cliff, a high bank: the kart could not drive out), within QUAY_CLEAR (3) cells of a
+  quay's wall or a bridge, in the city biome (its harbour and canals: walls), and
+  within FALL_CLEAR (2) cells of a fall (two neighbouring water surfaces more than
+  FALL_STEP 6 px apart).
+- The shore map (`shore.png`) gains a green channel: the wadeable water (a pixel lit
+  when any of the 2 x 2 points it stands for is, so a stream narrower than a pixel
+  still shows). `hub-water.ts` paints it as fords: lighter turquoise, bluer as it
+  deepens, its edge 44 px from the shore (halfway to the first deep points), hardly
+  wobbling.
+- `far_terrain.py` drops the bits from far.bin (no kart afar). An older region file has
+  them all 0: all its water deep, as before.
+- The engine (`island.ts`): a point's depth share (land 0, levels 1/3, 2/3, 1, deep 2)
+  interpolated over the facet the kart is on; deep beyond WADE_DEEP (1.5). In the
+  shallows the ground (speed share) goes from 0.85 to 0.62 and the grip from 0.9 to 0.6
+  with the depth (`wadeGround`, `wadeGrip`); the kart is drawn up to 2.6 px lower and
+  throws a few droplets behind it (`Splashes`, 6 splashes pooled). A bank whose nearest
+  point is the sea (its ground a wall) is driven on when that water is wadeable.
+
+Today: 38 475 wadeable points (6 % of the liquid water); all 10 streams, the Ruisseau
+du port's upper course (48 of its 152 line points), none of the two big rivers' middle.
+shore.png 78 -> 106 KB, the region files unchanged in size. Try it: the Ruisseau du
+port's ford at (7 352, 4 771) facing 62, a beach at (1 879, 7 255) facing 230.
+
 ### Bridges (`bridges.py`)
 
 Where a road's centreline crosses a river or lake: a level deck (`level_deck`), one
@@ -297,7 +368,14 @@ each and floated over the other), at the banks' mean height or BRIDGE_CLEARANCE 
 over the water if higher, held through the road's smoothing; the road eased into it on
 each bank over RAMP px at least (longer where a bank is far below or above it: never
 steeper than ROAD_GRADE), its slope nil where it meets the deck (no step). Its points (the road's over the water and a ring of 1 cell beside it)
-keep the deck's height with the water + bridge bits. The bridge itself is props along
+keep the deck's height with the water + bridge bits; so does the water beside the road
+within that width up to SIDE_PAD (136 px) beyond the crossing along it (a river or the
+sea running along the road past an abutment: its bank reached under the ribbon's edge,
+which dove to the water, a dihedral across the road at the deck's end: road 5's
+bridge at (11 290, 9 530), roads 0, 1, 6, 7 and 11 beside theirs). The ground under the ribbons' edges and a cell
+beyond (RIBBON_BAND, 2.75 cells) is never cut down by `shape_banks` (as the road), and
+the water there where a road passes by it, its centerline dry, is filled at the road's
+height (`finalize`'s embankment). The bridge itself is props along
 the road, one per span (a unit-length model stretched to fit, 85-115 %), 24 px onto
 each bank: `bridgedeck` (concrete on piers, 60 px spans) over the lakes and crossings
 longer than 400 px, `bridgewood` (planks on posts, 24 px) on the mushroom trail
@@ -305,7 +383,7 @@ longer than 400 px, `bridgewood` (planks on posts, 24 px) on the mushroom trail
 stone arch, 48 px) elsewhere. Their parapets stop the kart (`SOLID_PROPS`: two thin
 footprints at ±19.5 model units). `lay_bridges` runs after the late circuits (the
 other props unchanged). Today: 9 bridges (3 stone, 5 wood, 1 deck: the forest's lake),
-81 spans, 854 deck points.
+81 spans, 883 deck points.
 
 Walkways (`lay_walkway`, `walkway_strip`): the same deck off the roads, for footbridges
 the kart drives across: a strip's water points get the walkway's floor height and both
@@ -485,8 +563,10 @@ unchanged but the plants along the trails). The places: lookouts on crests (loca
 of the smoothed height between 140 and 760 px, 110 px over the ground 30 cells round)
 and sea cliffs (3 to 9 cells from the sea, above 45 px), ruin clusters (8 pieces at
 least), one fall per run of falls, the lighthouses, the alien ship, the giant statues
-and the stone refuges. None with a road within 420 px; race sites kept 360 px clear;
-ends 900 px apart, starts 300 px apart, quotas per kind, 12 trails at most. Each trail
+and the stone refuges; first of all, Skjaldvik's gate (`vikingvillage` 16: its trail
+ends GATE_OUT = 30 px out in front of it). None with a road within 420 px; race sites
+kept 360 px clear; ends 900 px apart, starts 300 px apart, quotas per kind, 13 trails
+at most. Each trail
 is a Dijkstra shortest path (scipy csgraph, a 240-cell window) from the place to the
 nearest road: no move steeper than 40 %, cost the length times 1 + 3 x the slope, plus
 the cross slope beyond 25 %, trees and the water's edge; never over water, lava,
@@ -500,11 +580,40 @@ in `roadHalves`, `roadStyles` ("road" / "trail") and `trailColor`. chunks.ts dra
 trail's ribbon in its earth colour, a little lower than a road's; not painted far away.
 The minimap gets a thin line.
 
-Today: 12 trails, 34 plants cleared: crests (13 520, 2 688), (23 808, 6 064); cliffs
+Today: 13 trails, 44 plants cleared: Skjaldvik's gate (13 061, 5 302) from the road at
+(11 577, 5 228), 1 466 px; crests (13 520, 2 688), (23 808, 6 064); cliffs
 (3 488, 4 192), (3 968, 17 312); falls (14 646, 5 056), (19 859, 6 370); ruins
 (26 404, 16 375), (23 141, 16 823); the alien ship (19 210, 14 540); statues (16 488,
 17 944), (16 904, 15 656); the lighthouse (4 200, 2 440). Later modules add their own
 (the castle's, the sakura temple's, the orbital station's service trail).
+
+### The crystal waste's trails (`crystal_trails.py`)
+
+`lay_crystal_trails` runs after `lay_half_tunnels`, before `place_signposts` (every
+other site, road, trail and prop unchanged; no random numbers but the fork post's lean,
+SEED + 2680 drawn at its place). Two trails (trails.py's style, appended to the trails)
+from a fork inside the crystal waste (a cell CORE = 20 cells inside its edge, where the
+two trails' costs added up are least) to an island road near Jungle Volcanique's start
+(200 to 1 100 px from it, off its circuit) and near Station orbitale's site (400 to
+1 100 px, short of its arch); each end END_APART = 300 px from the other trails' ends.
+The search: trails.py's cost and limits over a window round the waste (WINDOW), the
+crystals walked round (radius 7), the petrified trunks removed along the way as the
+plants (they lay across it); the jungle trail may cross the river's water (WATER_COST
+= 30 per px, banks at most 22 px above it, no fall within 4 cells, no other bridge
+within 8): its crossing made straight with RUNOUT = 80 px of approach each side (the
+trail leaving each approach on a wide cubic curve, `_ease`: along the footbridge at
+first, joining the trail EASE px further, 800 to 100, the longest on free cells; no
+turn over ~22° per 64 px), a wooden footbridge on it (`bridgewood` spans stretched to fit, the deck's points laid
+with `bridges.lay_walkway` at the banks' mean height, the land at its ends eased to it
+as the swamp's boardwalks). At the fork, a `signpost` (post 1, an arrow per trail, the
+nearest on top, the distance in km past KM_FROM) in the widest corner between the
+trails. `place_signposts` then puts its own posts where they meet the roads.
+
+Today: fork (25 152, 14 784), post (25 185, 14 791); Jungle Volcanique 7 080 px from
+the road at (23 178, 9 000), its footbridge (22 701, 9 826) to (22 817, 9 710), 132 px
+of water, 7 spans, deck at 63 px, its approaches eased over 600 px (north) and 800 px
+(south); Station orbitale 1 795 px from the road at (24 592, 16 391); 58 plants and
+trunks cleared.
 
 ### The crossroads' signposts (`signposts.py`)
 
@@ -522,7 +631,11 @@ the site's name. The export calls it after `lay_half_tunnels`, before the quays,
   no node leads to the site within END_SITE (the spur roads to the arenas' gates). A
   trail's start (an end within TRAIL_MEET of a road) is a branch more for the node
   within MERGE, else a node of its own. Edges: the stretches of road between two
-  nodes. Trails all end at their landmark: no arrow up a trail.
+  nodes. Trails all end at their landmark: no arrow up a trail, but one ending within
+  PLACE_REACH of a named place (SIGN_PLACES: Skjaldvik's gate) gets an arrow up it
+  with its name (written after the sites' in the names' atlas: island.json's
+  `signNames`, `hub.service.ts`): today « Skjaldvik 1 511 px » on top of the post at
+  (11 515, 5 216), checked in `check_island.py` SIGNPOST_SITES.
 - Which nodes: 3 branches or more (roads and trails), no other site within SITE_KEEP,
   no bridge near, APART (400) px from another post (the crossroads first). Each
   branch's destination is the nearest site reached along it (Dijkstra, never back
@@ -696,6 +809,19 @@ decal covers half the ground, short grass within 12 px of it. The terrain under 
 stays meadow; every sown cell and yard is marked in `taken` (no plant, flower or small
 thing). Types: haystack, livestock (solid), croprow (tinted per instance).
 
+The crops in relief: `place_farms` also returns every sown plot of the kept decals, in
+the order sown (island.json's `fields`: [crop, the barn's x, y, the unit vectors along
+and across the rows, a0, a1, b0, b1 in that frame, the rows' period, a row's width]).
+`hub-crops.ts` grows tufts of stalks along the painted rows near the kart (one
+instanced draw, GPU only, as the grass; no prop, no new type): golden wheat in ears,
+rapeseed's yellow flowers on green stems, lavender's mauve spikes (the ploughed earth
+stays bare, the greens keep their `croprow`s). A tuft every ~2.5-3.8 px along a row
+(`CROP_KINDS`), only where the decal is painted (so never on a road's edge, a yard or a
+verge), a point of two plots the first one's; thinned with the distance, within the
+profile's `cropRadius` (phone 240 px, desktop 440) at `cropDensity` (phone 0.5,
+desktop 1). The kart drives through them (they bend away). About 4 500 tufts (68 k
+triangles) in the middle of the fields at (8 820, 11 621) on a computer.
+
 The fields', paths' and streets' decals are also `soft`: under them the ground's
 shader bends each facet's normal up (`hubSoft`, × SOFT_UP 0.8 in `hub-light.ts`), so
 the facets' light does not drown the thin rows. The circuits' decals keep their facets.
@@ -868,6 +994,146 @@ island).
   (radius 74).
 
 Today: the ship at (19 210, 14 540), the pad at (19 177, 15 476), 36 debris.
+
+### The dinosaur egg (`dino_egg.py`)
+
+A small secret (a player's idea): on the little island of grass in the sand west of
+the road to the oasis, a meadow patch of 30 cells in a hollow of the dunes.
+
+- `place_dino_egg` (in `place_props`, after the wildlife; SEED + 2630 for its
+  turn): finds the patch again in the biomes (the meadow's connected cells nearest to
+  TARGET (15 723, 12 085), within TARGET_REACH, at most PATCH_MAX cells), stands one
+  `dinoegg` (scale SCALE = 170) at its middle and removes the small things on the
+  ground (SMALL) within NEST_CLEAR px. Nothing else moves; the patch's grass stays. No
+  patch found: a warning, no egg.
+- The model (`hub-props.ts` `dinoEgg`, DINO_EGG): a faceted ovoid ~16 high (~40 px at
+  its scale, 2 to 3 times the kart), leaning toward +x, cream with a few green and
+  brown patches and scattered speckles (its triangles' albedo), a dark zigzag crack near
+  its top; its nest: a mound of hay going down under the ground (the hollow's slope),
+  two rings of twigs, tall grass, three ferns, a bone and shell flakes.
+- Solid: the egg only (island.ts SOLID_PROPS, radius 7.5: ~19 px), the nest is driven
+  over. `soft_steps.py` LOOSE: its ground is rounded like the rest (not locked as a
+  big prop's: the hollow stays as it was). Not a landmark (seen within the props'
+  range only).
+- The notebook: « L'œuf du dinosaure » (`carnet-catalog.ts`, region desert, radius
+  160, its photo `assets/img/carnet/oeuf-dinosaure.webp`).
+
+Today: the egg at (15 743, 12 065), 1 small prop removed.
+
+### The dragon's skeleton (`dragon_bones.py`)
+
+A player's idea: lost in a little snow waste north-east of Frost Peak, the skeleton of
+a gigantic dragon lying in the snow (~600 px from its skull to its tail's tip), half
+sunk here and there; the kart drives right through its rib cage, as through a tunnel.
+No road nor trail within ~2 000 px: none laid to it (the waste is driven over).
+
+- `place_dragon_bones` (last in `place_props`, after the dinosaur egg; SEED + 2640 for
+  which side the neck turns to and the small turns of the neck, tail and wings): the
+  axis runs across the slope (its gradient read GRADE_REACH px round TARGET (21 441,
+  4 235)), the cage's floor level from end to end. One type, `dragonbone` (scale 67: a
+  model unit ~1 px), in variants (its hue's low bits): RIBS = 8 rib segments (2)
+  RIB_STEP = 26 px apart along the axis (RIB_SIZES, smaller toward the ends), the
+  pelvis (8) on the last, the spine going down (4) from the cage's front (the neck)
+  and back (the tail's root) to either side, the skull (1, SKULL_SIZE) at the neck's
+  end, three tail segments (16, TAIL_TURNS, each TAIL_SHRINK smaller) snaking on the
+  ground and its tip (32), two wings (64: one spread, one folded back) and four legs
+  (128) beside the cage: 22 pieces.
+- On the rough ground (~0.3 slope): `dragonbone` is a sloped prop (island.ts
+  SLOPED_PROPS, span 256): each piece's hue carries its grade along its model's y (a
+  rib's two feet on their own ground, the neck's, the tail's and the wings' ends down
+  on theirs) and its lift (the arches level with their feet's middle).
+- The model (`hub-props.ts` `dragonBoneParts`, DRAGON_BONE): bones as open tubes with
+  their rings carried along them (`dragonTube`), ivory and grey, snow (some frost) on
+  the faces turned up (their albedo); the skull lofted through six sections, its upper
+  jaw raised off the lower one on the ground, teeth, dark empty orbits under a brow,
+  great horns swept back and up; the wing's arm raised, four fingers fanning to the
+  ground, torn membrane rags; the legs' toes clawed into the ground. ~3 600 vertices
+  for all eight pieces. Drawn one mesh per variant (`hub-props.ts` SPLIT_VARIANTS,
+  `variantSlots` / `variantSlot`, in the props' layer and the landmarks' alike): each
+  instance runs its own piece's vertices only (~11 000 for the whole skeleton near,
+  not 22 x 3 600 ~ 79 000 with every variant folded in the shader).
+- Solid (island.ts SOLID_VARIANTS): the ribs' feet (y ±59: the passage between them
+  ~110 px wide, ~90 px under the vertebrae), the skull, the legs; the spine, pelvis,
+  tail and wings stop nothing. The props in the way (CLEAR px round the bones, the
+  passage and PASSAGE_END px beyond its ends) are taken away, the birds left.
+- A landmark (LANDMARK_VARIANTS: skull, cage, spine, pelvis, wings). Not LOOSE
+  (`soft_steps.py`): the ground round its pieces stays as it was laid on.
+- The snow waste (`snow_waste`, SEED + 2645 for its noises and the drifts): the rock
+  and taiga (SNOWABLE) round the skeleton turned to the snow biome (its ground, its
+  snowy weathers, the frost on the props) over SNOW_RADIUS = 560 px, its edge moved in
+  and out by smooth noises (SNOW_WARP), fading over SNOW_FADE into patches (SNOW_PATCH,
+  only toward the edge: full snow round the bones), more in the hollows, less on the
+  steep slopes; never on the water, a road, a bridge, the lava, a circuit nor a hole.
+  It joins Frost Peak's snow to the north-west. No height changed: the passage stays
+  as laid.
+- On it (`_dress_snow`): the waste's pines snowed under (`snowpine`), snowed firs and
+  boulders scattered by position (local_random.py, a GRID px grid, FIRS and BOULDERS
+  per million px² within FIRS_REACH; BONE_KEEP px from the bones, PASSAGE_KEEP from the
+  passage's axis, off the roads and steep slopes), snowdrifts (`frostprop` 1, Frost
+  Peak's, driven over) half burying the tail's segments and tip, the legs' claws, the
+  wings' fingers and every third rib's feet outside the cage, all lying with the wind
+  (DRIFT_WIND); none in the passage.
+- The notebook: « La cage du dragon » (`carnet-catalog.ts`, region montagne, biome
+  snow, radius 220, its photo `assets/img/carnet/squelette-dragon.webp`: in the snow, a
+  drift over a leg, at noon in clear weather).
+
+Today: 22 pieces round (21 441, 4 235), axis (0.76, -0.66), 6 props removed; 3 935
+points snowed, 1 pine snowed, 10 firs, 10 boulders and 16 drifts added.
+
+### Skjaldvik, the Viking village (`viking_village.py`)
+
+A player's idea (« Taïga : un village viking »): a Viking village in a clearing of the
+taiga on the north shore of the forest's lake, the mountain behind it (Valhalla, its
+own circuit, ~2 km west). Its trail (`trails.py`, kind `village`) leaves the road west
+of it and ends in front of its gate.
+
+- `place_viking_village` (last in `place_props`, after the dragon's skeleton; SEED +
+  2670 for the houses' sizes and turns and the small pieces'): the village's frame
+  from TARGET (13 300, 5 340), u toward TOWARD (the road west, the gate's side). The
+  palisade on an ellipse (RADII 212 x 182 px) in sections of 36 model units at scale
+  150 (81 px), open at the gate (GATE_HALF) and at a gap toward the lake (LAKE_TOWARD,
+  LAKE_HALF); the great hall in the middle (HALL_SCALE 120), its doors toward the gate;
+  the square and its campfire between them, the main street from the gate to the
+  hall's doors and the way to the lake's gap kept free; HOUSES = 5 longhouses (scale
+  104 to 116) round the hall in the arcs between the gate's street and the lake's gap,
+  their doors toward it, pushed out until STREET (30 px) from every other building and
+  WALL_GAP inside the palisade; braziers at the gate and the hall's doors, shield racks
+  along the hall, barrels, woodpiles and hides by the houses, two runestones; the pier
+  from the shore into the lake, the drakkar moored alongside (its hull checked all on
+  the water). The props inside the palisade (+ CLEAR px) and round the pier and the
+  drakkar are taken away, the birds and butterflies left; and along the path to the
+  pier (`pier_path`, a trail added after `lay_trails`: straight from PATH_IN px inside
+  the lake's gap to PATH_ONTO px onto the pier's foot, ~230 px, PATH_CLEAR each side).
+- Two types in variants (their hue a bit each): `vikingvillage` (`hub-props.ts`
+  `vikingVillageParts`, VIKING_VILLAGE: a longhouse 1, the great hall 2, the drakkar
+  4, the pier 8, the gate 16) and `vikingprop` (`vikingPropParts`, VIKING_PROP: a
+  palisade's section 1, a shield rack 2, barrels 4, the campfire 8, a brazier 16, a
+  hide on its frame 32, a woodpile 64, a runestone 128). The houses (`vikingHouse`):
+  walls of round logs crossing at the corners, boarded gables, a steep roof past them
+  (dark thatch and a turf ridge; dark shingles on the hall), crossed bargeboards ending
+  in carved dragon heads, a smoke hole, shutters lit at night (`lamp`); the hall's doors
+  open on its fire (glowing), painted shields under its eaves (`vikingShield`: eight
+  sectors in two paints). The drakkar is Valhalla's `longship` afloat (no rollers, sunk
+  VIKING_VILLAGE.draft, painted shields). The runestones are painted red, not glowing
+  (Valhalla's are). ~9 700 and ~2 800 vertices (each instance draws all its type's
+  pieces, the others folded): ~9 buildings and ~40 small pieces near.
+- Solid (island.ts SOLID_VARIANTS): the houses, the hall, the drakkar, the gate's two
+  posts (the kart drives between them), the palisade's sections and every small piece;
+  not the pier: a floor the kart rolls on (`pier_deck`, once the drakkar is moored: the
+  lake's points within PIER_DECK_HALF 22 px of its axis a bridge's deck, `lay_walkway`,
+  at its planks' height, PIER_DECK over the ground at its foot, PIER_CLEARANCE over the
+  lake at least; the bank's lower points in its strip brought up to it: no step onto
+  it). Today 13 deck points, 8.5 px over the lake. The houses and the hall on their footings (`footings.py`
+  FOOTING_VARIANTS, PLINTHS). `check_island.py` WET_OK: the drakkar on the lake.
+- Its glow (`village_light`, a box of its own after Valhalla's): the campfire and the
+  braziers light the ground round them at night.
+- The notebook: « Skjaldvik » (`carnet-catalog.ts`, region nord, radius 300, its photo
+  `assets/img/carnet/skjaldvik.webp`); its name on the map (`place_names.py`: the type
+  `vikingvillage`, FIXED « Skjaldvik », drawing no root: the other places keep their
+  names; `map-poi.ts`: a village).
+
+Today: 49 pieces round (13 300, 5 340): 5 houses, the hall, 14 palisade sections, the
+gate, 26 small pieces, the pier and the drakkar at (13 669, 5 598); 22 props removed.
 
 ### The glowing mushroom forest (`place_glow_forest`)
 
@@ -1262,7 +1528,8 @@ Today (base px, props, the export's summary):
   square's sides (no water wall); the second `shape_banks` skips it
   (`fin["banks_kept"]`). Its spur `[NINJA_ROAD, NINJA_STREET, NINJA_GATE]` unchanged
   (the village and its relief unchanged) from the road through the village (5 985,
-  3 637) straight south over the moat on a causeway (CAUSEWAY 40 px, ground at the
+  3 637) straight south over the moat on a causeway (CAUSEWAY 48 px: the spur's ribbon's edge and a cell beyond it; 40 left
+  a point of the moat under it, the edge diving to it at (6 298, 4 287), ground at the
   court's level, no water) into the court, then `link` (half 26) on to the track
   beside its start. Start (6 442, 4 457, h 130) in its court heading west; keep
   (≈ 6 351, 5 111) on the summit (270 px). `lay_castle` (after its props, on its
@@ -2242,7 +2509,13 @@ in the engine, optional looks by id: `LOOKS` (`hub-ground.ts`), `GRASS_BIOMES`
 (`hub-grass.ts`), `BIOME_WEATHERS` (`weather/hub-weather-catalog.ts`), `BIOME_DRIFT` /
 `BIOME_SPORES` / `BIOME_STARDUST` (`weather/hub-weather.ts`). The shaders' biome slots
 follow `biomes` (`setHubBiomeCount`, `hub-light.ts`); each slot costs a uniform vector
-per array, so keep the island under ~30 biomes for phones.
+per array, so keep the island under ~30 biomes for phones. A `GRASS_BIOMES` entry may also
+give a `speck` colour and a `speckShare`: that share of its clumps (the last of their
+tints) turns to it, their tips most (`uGrassSpeck`). The sakura hills' grass is pink
+(foot `#c06688`, tips `#ffc8dc`), a clump in five pale as fallen petals, density 0.8
+and patchy 0.62 (about 2.2 times as thick as before on average: ~7 700 clumps around
+the kart at (3 000, 5 500) on a computer instead of ~3 300; never above a meadow's,
+so the phones' budget is unchanged).
 
 Roads are ~3 points wide (ROAD_HALF 1.75 cells from the centreline), flat across,
 smoothed along, never steeper than ROAD_GRADE (30 %: cut through the passes, raised to
@@ -2413,13 +2686,24 @@ off their road or a pillar on another road (`arch_faults`), plants and stones th
 a circuit's solid pieces (`props_in_solids`, none allowed: frost_run.py
 `run_crossings`, Frost Peak's nets, vault sections and portals), a moored ship's
 footprint off the water or over another prop (`ship_aground`, none allowed: SHIPS,
-Neon Harbour's `harbourship`), floating props, the tunnel's
+Neon Harbour's `harbourship`), the regions' shared sides (`region_seams`, none
+allowed: a region's last column and row of points are its neighbour's first, their
+heights, flags, biomes and shore bytes the same on both sides), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'
 bumps (`road_bumps`, `road_surface.py` `ribbon_gaps`: each road's ribbon off the ground
 the kart rolls on in its lane; problems are any row over ROAD_BUMP 2.5 px, more than
-ROAD_BUMPS_ALLOWED 30 rows over 1 px), the rivers cut (`rivers_cut`, `cut_rivers`:
+ROAD_BUMPS_ALLOWED 30 rows over 1 px; the rows over the water, the bridges and their
+ramps left out), the roads' slope breaks (`road_kinks`, `road_surface.py`
+`ribbon_creases`: each ribbon row's sharpest bend between two neighbouring triangles
+of the ribbon as the engine draws it, rims included, measured everywhere, the bridges,
+their ramps and the water's side too: an edge across the road, a dihedral; a triangle
+folded over (smaller than FOLD_AREA 2 px² seen from above or turned round: the inner
+side of a turn tighter than the ribbon's half width) not measured, no slope; problems
+are any row over ROAD_KINK 25° on every road, circuit's track and trail, but those
+within KINK_EXCEPTIONS (x, y, radius, why: the shapes meant to stay, none today); the
+rows on the island's own roads or by a bridge's deck reported apart), the rivers cut (`rivers_cut`, `cut_rivers`:
 along each river's line in `island.json`, sampled every RIVER_STEP 8 px, water or a
 bridge's deck within a point of it from its first water to its mouth; a dry run over
 RIVER_GAP 48 px, or its line ending dry, is a cut: a river stopping elsewhere than at
@@ -2431,11 +2715,16 @@ flat ground, no prop on its road or wall).
 
 Today: 19 biomes, 43 199 props, 0 spikes, 0 high decks, 26 bridges (tilt 0.0 px,
 step 0.1 px at most; 2.5 px tilt and 0.4 px step on the stone bridge at (10 431,
-11 521) before its deck was levelled), 0 water walls, props_wet 7,
+11 521) before its deck was levelled), 0 water walls, props_wet 5,
 props_on_road 7 (old edge cases: rocks, ferns, fences and a few trees at a road's edge),
 0 in arches, 0 arch faults, 0 in solids, 28 signposts (56 arrows, 0 destinations lost), 0 floating, 1 tunnel; streets: 0 in the water, 0 unjoined, 2 near misses
 (Retro City's crossroads ~3 600, 11 950), 0 of 4 roads unjoined; road_bumps 25 rows
-over 1 px, 2.2 px at most (574 and 15.4 px before `even_roads`); rivers_cut 0 of 3
+over 1 px, 1.4 px at most (574 and 15.4 px before `even_roads`); road_kinks 0 rows
+over 25°, 0 exceptions (249 before `embank_roads` and the bends evened: the circuits'
+tracks and the trails, 79° at most, road 29 at (16 956, 5 671), a fold; 294 and 45 on
+the island's roads before the decks beside the abutments: road 0 (3 420, 11 483) 55°,
+road 6 (13 439, 6 656) 51°, road 7 (21 687, 9 218) 48°, road 5 (11 295, 9 541)
+46°...); rivers_cut 0 of 3
 rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only
 one a circuit cut); heights 0..1 484 px.
 

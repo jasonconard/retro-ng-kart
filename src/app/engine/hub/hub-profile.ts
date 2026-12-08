@@ -27,6 +27,12 @@ export interface HubProfile {
   /** The grass grown around the kart: how far (px), how thick (clumps per 32 px square) */
   grassRadius: number;
   grassDensity: number;
+  /**
+   * The farms' crops in relief (hub-crops.ts): how far (px), how thick (a share of the
+   * tufts along their rows)
+   */
+  cropRadius: number;
+  cropDensity: number;
   /** The sea's waves: half the side of their grid around the camera, its cell (px) */
   waveHalf: number;
   waveCell: number;
@@ -47,6 +53,13 @@ export interface HubProfile {
    * many frames (0: no mirror, its picto shown instead)
    */
   mirrorEvery: number;
+  /** The wake behind the kart in the shallows (hub-wake.ts): its points (0: none) */
+  wakePoints: number;
+  /**
+   * The grass laid down behind the kart (hub-trample.ts): its trail's points (0: none,
+   * the blades only pushed aside around the kart)
+   */
+  tramplePoints: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -61,6 +74,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 14_000,
     grassRadius: 220,
     grassDensity: 14,
+    cropRadius: 240,
+    cropDensity: 0.5,
     waveHalf: 1200,
     waveCell: 48,
     particles: 0.3,
@@ -69,6 +84,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 60,
     featureRange: 600,
     mirrorEvery: 3,
+    wakePoints: 24,
+    tramplePoints: 0,
   },
   tablet: {
     id: "tablet",
@@ -81,6 +98,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 22_000,
     grassRadius: 300,
     grassDensity: 20,
+    cropRadius: 320,
+    cropDensity: 0.7,
     waveHalf: 1600,
     waveCell: 44,
     particles: 0.55,
@@ -89,6 +108,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 60,
     featureRange: 750,
     mirrorEvery: 2,
+    wakePoints: 40,
+    tramplePoints: 4,
   },
   desktop: {
     id: "desktop",
@@ -101,6 +122,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 30_000,
     grassRadius: 420,
     grassDensity: 28,
+    cropRadius: 440,
+    cropDensity: 1,
     waveHalf: 2400,
     waveCell: 40,
     particles: 0.8,
@@ -109,6 +132,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 0,
     featureRange: 900,
     mirrorEvery: 1,
+    wakePoints: 56,
+    tramplePoints: 7,
   },
   ultra: {
     id: "ultra",
@@ -121,6 +146,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     landmarkRange: 40_000,
     grassRadius: 520,
     grassDensity: 32,
+    cropRadius: 540,
+    cropDensity: 1.1,
     waveHalf: 3000,
     waveCell: 36,
     particles: 1,
@@ -129,6 +156,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 0,
     featureRange: 900,
     mirrorEvery: 1,
+    wakePoints: 64,
+    tramplePoints: 7,
   },
 };
 

@@ -1,6 +1,6 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (40, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (43, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...) and the wildlife (10 species
  * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -304,6 +304,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     ],
     radius: L,
   },
+  {
+    // (a player's idea: the Viking village by the forest's lake, its great hall in
+    // the middle, tools/hub/viking_village.py)
+    id: "skjaldvik",
+    name: nameAt("vikingvillage", 13_300, 5340, "Skjaldvik"),
+    region: "nord",
+    biome: "taiga",
+    description:
+      "Derrière sa palissade, des maisons longues aux têtes de dragon et un drakkar amarré au ponton. Le soir, tout le village se réchauffe autour du feu.",
+    points: [at("vikingvillage", 13_300, 5340)],
+    radius: L,
+  },
   // ---- Les montagnes ----
   {
     id: "frost-peak",
@@ -352,6 +364,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       at("hamlet", 17_688, 5416),
       at("hamlet", 8696, 3576),
     ],
+    radius: M,
+  },
+  {
+    // (a player's idea: the skeleton in its little snow waste, its rib cage a tunnel,
+    // tools/hub/dragon_bones.py)
+    id: "squelette-dragon",
+    name: "La cage du dragon",
+    region: "montagne",
+    biome: "snow",
+    description:
+      "Perdu dans un petit désert de neige, le squelette d'un dragon géant. Sa cage thoracique fait un tunnel : passe dessous, il ne mord plus.",
+    points: [p(21_441, 4235)],
     radius: M,
   },
   // ---- Jungle et volcan ----
@@ -483,6 +507,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description: "Un centre spatial, ses paraboles et sa fusée prête à partir.",
     points: [p(25_231, 16_589), p(25_661, 16_679)],
     radius: M,
+  },
+  {
+    // (a small secret: the egg on its little island of grass in the sand,
+    // tools/hub/dino_egg.py)
+    id: "oeuf-dinosaure",
+    name: "L'œuf du dinosaure",
+    region: "desert",
+    biome: "meadow",
+    description:
+      "Sur un îlot d'herbe perdu dans le sable, un œuf tacheté plus grand que trois karts, déjà fêlé. Ne klaxonne pas trop fort.",
+    points: [p(15_743, 12_065)],
+    radius: S,
   },
   // ---- Marais et friches du sud ----
   {

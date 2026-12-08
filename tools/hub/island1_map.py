@@ -39,8 +39,12 @@ from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
 from coast_sites import place_coast_sites
 from desert_biomes import carve_desert_biomes, place_desert_biome_props
+from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
+from dino_egg import place_dino_egg
+from dragon_bones import place_dragon_bones
+from viking_village import pier_path, place_viking_village, village_light
 from facade_climb import lay_climbs
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
@@ -75,8 +79,9 @@ from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
-from road_surface import even_roads
-from signposts import place_signposts
+from road_surface import embank_roads, even_roads
+from signposts import SIGN_PLACES, place_signposts
+from shallows import wade_bits, wade_levels
 from snow_fringe import snow_fringe
 from soft_steps import dressed_site, soften_steps
 from streams import lay_streams
@@ -1151,6 +1156,10 @@ def render(data, out_dir):
 REGION = 128  # cells per region file
 HEIGHT_UNIT = 0.1  # map px per Int16 unit
 ROAD_HALF = 1.75  # cells from the centerline (3 points across, ~56 px)
+# The ground under the roads' ribbons' edges (their facets: a cell beyond them, cells
+# from the centerline): never cut down by the banks (shape_banks' no_cut, as the road),
+# or the ribbon's edge dives to the water beside it, a dihedral across the road
+RIBBON_BAND = ROAD_HALF + 1.0
 ROAD_GRADE = 0.3  # the steepest slope of a road (cuts through the passes)
 BRIDGE_CLEARANCE = 10.0  # px above the water under the deck (spec: >= 8)
 GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
@@ -1172,8 +1181,8 @@ LAVA_COLOR = (255, 104, 28)
 WATER_COLOR = (62, 140, 210)
 ICE_COLOR = (200, 230, 248)
 # The region files' layout (island.json's "format"), (REGION + 1)^2 points each, in rows:
-# Int16 heights (HEIGHT_UNIT), Uint8 flags (the bits below; bits 0..3 free for future
-# flags), Uint8 biome (an index in BIOMES, NO_BIOME: none), Int8 shore. (Format 1, before:
+# Int16 heights (HEIGHT_UNIT), Uint8 flags (the bits below; 1 tunnel, 2 portal
+# (tunnels.py), bits 2..3 the shallows' depth level (shallows.py, 0: deep)), Uint8 biome (an index in BIOMES, NO_BIOME: none), Int8 shore. (Format 1, before:
 # the biome in the flags' low 4 bits, no biome byte: at most 15 biomes.)
 ISLAND_FORMAT = 2
 NO_BIOME = 255
@@ -1326,7 +1335,17 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Neon Harbour's stacks of containers in its race's own textures (its
               # facades, variants by paint), its gantry cranes over its rails and its
               # container ship at the scale of a real one: circuits.py HARBOUR_KIT)
-              "harbourbox", "harbourcrane", "harbourship"]
+              "harbourbox", "harbourcrane", "harbourship",
+              # (the desert's dinosaur egg in its nest on its little island of grass,
+              # dino_egg.py)
+              "dinoegg",
+              # (the dragon's skeleton in the rock waste, the kart through its rib cage,
+              # dragon_bones.py)
+              "dragonbone",
+              # (Skjaldvik, the Viking village in the taiga by the forest's lake: its
+              # longhouses, great hall, drakkar, pier and gate; its palisade and small
+              # pieces: variants, viking_village.py)
+              "vikingvillage", "vikingprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1349,11 +1368,15 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   # (the tunnel's portals and tube: seen in its mouths from afar as long
                   # as the ground round them is drawn, not the mountain's inside; on
                   # its floor, the tube with no biome, as the props)
-                  "tunnel", "tunnelsection"]
+                  "tunnel", "tunnelsection",
+                  # (the dragon's skeleton: its skull, rib cage, spine, pelvis and
+                  # wings, LANDMARK_VARIANTS)
+                  "dragonbone"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
-                     "roofspire": 1, "harbourkit": 16}
+                     "roofspire": 1, "harbourkit": 16,
+                     "dragonbone": 1 | 2 | 4 | 8 | 64}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -1521,7 +1544,7 @@ def finalize(data):
     wet_near = ndimage.binary_dilation(water, iterations=2)
     s_near = ndimage.grey_dilation(np.where(water, surface, -1.0), size=5)
     clear = BRIDGE_CLEARANCE / HEIGHT_MAX
-    all_pts, all_prof = [], []
+    all_pts, all_prof, all_wet = [], [], []
     grade = ROAD_GRADE * CELL / HEIGHT_MAX  # height fraction per cell
     site_cells = np.array([cell((x, y)) for _, _, x, y in SITES] +
                           [cell(p) for p in FORMER_SITES.values()])
@@ -1600,6 +1623,7 @@ def finalize(data):
         prof = np.where(np.isnan(decks), prof, decks)
         all_pts.append(path)
         all_prof.append(prof)
+        all_wet.append(wet)
         offset += len(path)
     path = np.concatenate(all_pts)
     prof = np.concatenate(all_prof)
@@ -1619,12 +1643,20 @@ def finalize(data):
     shoulder = ~road & (rdist < 8) & ~water & ~lava
     t = smoothstep(ROAD_HALF, 8, rdist)
     h = np.where(road, P, np.where(shoulder, P + (h - P) * t, h))
+    # (the water under a ribbon's edge's facets where the road passes by it, its
+    # centerline dry, not crossing it: a causeway's bank, the road 20's over a channel
+    # (6 256, 4 288); filled at the road's height, or the edge dives to the water)
+    embank = water & ~lava & (rdist <= RIBBON_BAND) & ~np.concatenate(all_wet)[nearest]
+    h = np.where(embank, P, h)
+    water &= ~embank
+    sea &= ~embank
+    lakes &= ~embank
     water &= ~bridge
     lava &= ~bridge
 
     # --- Banks: the land next to the water just above it, then rising gently
     hpx, raised, lowered = shape_banks(np.where(water, surface, h) * HEIGHT_MAX, water,
-                                       sea, bridge | lava, road)
+                                       sea, bridge | lava, road | (rdist <= RIBBON_BAND))
     h = np.where(water, h, hpx / HEIGHT_MAX)
     l_max = ndimage.grey_dilation(np.where(lava, level, -1.0), size=3)
     lbank = ~lava & (l_max > -1) & (h < l_max + 2.5 / HEIGHT_MAX)
@@ -1874,7 +1906,7 @@ def place_buildings(data, fin):
         barns.append((x, y, rot, wind))
     # Each made a whole farm: its house, yard, paddock, garden and fields (farms.py: its
     # own random numbers; the fields' decals exported with the circuits')
-    farm_props, fin["farm_decals"], fin["farm_taken"] = place_farms(
+    farm_props, fin["farm_decals"], fin["farm_taken"], fin["farm_fields"] = place_farms(
         barns, fin, names, taken, blocked, try_place, site_pts, SITE_CLEAR, PROP_TYPES,
         CELL, FIELD_DECALS, SEED + 2006)
     # The village's and the hamlet's houses given a garden and a path to the road
@@ -2267,7 +2299,8 @@ def place_props(data, fin, fall_props=()):
     # round Dédale Ninja's moat, its stone base standing straight out of the water:
     # circuits.py's banks_kept)
     fin["h"], _, _ = shape_banks(fin["h"], fin["water"], fin["sea"],
-                                 fin["bridge"] | fin["lava"], fin["road"],
+                                 fin["bridge"] | fin["lava"],
+                                 fin["road"] | (fin["road_dist"] <= RIBBON_BAND),
                                  taken | fin["banks_kept"] if "banks_kept" in fin
                                  else taken)
     # (the farms' yards and fields: taken from here on, no plant in them)
@@ -2418,7 +2451,16 @@ def place_props(data, fin, fall_props=()):
     # The wildlife: birds, butterflies, fish, crabs (their own random numbers, after all)
     props += place_fauna(fin, names, taken, buildings + props, PROP_TYPES, CELL, sites,
                          SITE_CLEAR, SEED + 2011)
-    return buildings + props
+    # The dinosaur egg on the desert's little island of grass (its own random numbers,
+    # after all: the small things under its nest taken away)
+    props = place_dino_egg(fin, names, buildings + props, PROP_TYPES, CELL, SEED + 2630)
+    # The dragon's skeleton in the rock waste (its own random numbers, after all: the
+    # props in its way taken away), the snow waste round it (its own too)
+    props = place_dragon_bones(fin, names, props, PROP_TYPES, CELL, SEED + 2640,
+                              SEED + 2645)
+    # Skjaldvik, the Viking village by the forest's lake (its own random numbers, after
+    # all: the props in its way taken away)
+    return place_viking_village(fin, names, props, PROP_TYPES, CELL, SEED + 2670)
 
 
 def _axis_distance(tunnel, x, y):
@@ -2643,7 +2685,15 @@ def shore_map(fin):
     outside = ndimage.distance_transform_edt(~water)
     d = np.where(water, inside - 0.5, 0.5 - outside)
     value = np.clip(np.round(128 + SHORE_SCALE * d), 0, 255).astype(np.uint8)
-    return Image.fromarray(value[::SHORE_STRIDE, ::SHORE_STRIDE])
+    red = value[::SHORE_STRIDE, ::SHORE_STRIDE]
+    # (green: the wadeable water, shallows.py; a pixel lit when one of the points it
+    # stands for is: the streams narrower than a pixel kept)
+    wade = fin.get("wade")
+    if wade is None:
+        return Image.fromarray(red)
+    lit = ndimage.maximum_filter((wade > 0).astype(np.uint8) * 255, size=SHORE_STRIDE + 1)
+    green = lit[::SHORE_STRIDE, ::SHORE_STRIDE]
+    return Image.fromarray(np.dstack([red, green, np.zeros_like(red)]), "RGB")
 
 
 def road_town(fin, all_roads):
@@ -2770,6 +2820,10 @@ def export(data, out_dir, holes=()):
         [(cell(p)[0] * CELL, cell(p)[1] * CELL) for p in FORMER_SITES.values()],
         SEED + 2018)
     props += lookout_props
+    # (Skjaldvik's path from its palisade's lake gap down to its pier: a trail more)
+    pier_trail = pier_path(props, PROP_TYPES)
+    if pier_trail:
+        trails = trails + [pier_trail]
     # Lava Works' valley of forges at its site (last: every other site, road, trail and
     # prop stays where it was; the valley's plants removed)
     props = dress_forge_valley(
@@ -2890,6 +2944,9 @@ def export(data, out_dir, holes=()):
     # below the others)
     fin["glow_layers"].append(brazier_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                             GLOW_MAX))
+    # (Skjaldvik's campfire and braziers likewise, viking_village.py)
+    fin["glow_layers"].append(village_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                            GLOW_MAX))
     # Station orbitale's space centre round its launch base, at the desert road's end
     # (after the other dressed sites: every other site, road, trail and prop stays
     # where it was; the plants under its pieces removed)
@@ -2949,6 +3006,15 @@ def export(data, out_dir, holes=()):
         [(cell((x, y))[0] * CELL, cell((x, y))[1] * CELL)
          for _, _, x, y in kept_places()],
         trails, ROAD_HALF, SEED + 2053)
+    # The crystal waste's two trails from a fork inside it, to Jungle Volcanique (over
+    # the jungle's river on a footbridge) and to Station orbitale, a signpost at the
+    # fork (after the half tunnels, before the crossroads' signposts: every other site,
+    # road, trail and prop stays where it was; the plants along them removed)
+    props, crystal_paths = lay_crystal_trails(
+        fin, CELL, names, PROP_TYPES, props,
+        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES],
+        (A_WATER, A_BRIDGE), trails, SEED + 2680)
+    trails = trails + crystal_paths
     # The crossroads' signposts, their arrows toward the sites the roads lead to (after
     # every site is dressed, the last trail laid and the tunnel bored, its approaches
     # and tube one road more: every other site, road, trail and prop stays where it
@@ -3048,12 +3114,31 @@ def export(data, out_dir, holes=()):
         [TRAIL_HALF] * len(trails) + [26] * len(approaches)
     road_styles = ["road"] * (len(data["roads"]) + len(circuit_roads)) + \
         ["trail"] * len(trails) + ["road"] * len(approaches)
-    # Their ground smooth under their ribbons, no bump through the kart (last of the
-    # relief: road_surface.py; the props laid on it as it is kept)
-    moved, most, before, after = even_roads(fin["h"], fin["attrs"], CELL, all_roads,
-                                            road_halves, road_styles, props, PROP_TYPES)
+    # The water and lava under their ribbons' edges where they run beside them (a
+    # circuit's lake or pools reaching under its track's edge: Valhalla's, Illusions';
+    # Volcano Jungle's lava stream along its track at (24 640, 10 070)) filled at the
+    # road's height, or the ribbon's edge dives to it (road_surface.py; the plants of
+    # the water on it removed)
+    embanked = embank_roads(fin["h"], fin["attrs"], CELL, all_roads, road_halves,
+                            road_styles)
+    for key in ("water", "sea", "lakes", "frozen", "lava"):
+        if key in fin:
+            fin[key] &= ~embanked
+    fin["attrs"] &= np.where(embanked, ~(A_WATER | A_LAVA) & 0xff, 0xff).astype(np.uint8)
+    wet_types = {PROP_TYPES.index(t) for t in ("lilypads", "reeds", "glowreed", "fish")}
+    props = [p for p in props if not (p[0] in wet_types and embanked[
+        min(H - 1, max(0, int(round(p[2] / CELL)))),
+        min(W - 1, max(0, int(round(p[1] / CELL))))])]
+    print("roads embanked: %d water and lava points under their ribbons filled" %
+          embanked.sum())
+    # Their ground smooth under their ribbons, no bump through the kart nor edge across
+    # it (last of the relief: road_surface.py; the props laid on it as it is kept)
+    moved, most, before, after, bent, unbent = even_roads(
+        fin["h"], fin["attrs"], CELL, all_roads, road_halves, road_styles, props,
+        PROP_TYPES)
     print("roads evened: %d points moved (up to %.1f px), their ribbons' worst gap "
-          "%.1f px, now %.1f" % (moved, most, before, after))
+          "%.1f px, now %.1f; rows bending over their limit %d, now %d" % (
+              moved, most, before, after, bent, unbent))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     print("arches on their road: %s" % ", ".join(
@@ -3092,6 +3177,15 @@ def export(data, out_dir, holes=()):
     assert len(names) < NO_BIOME and fin["biome"].min() >= 0, "too many biomes"
     biomes = fin["biome"].astype(np.uint8)
     shore = shore_field(fin)
+    # The shallows the kart wades through (shallows.py): their depth levels in the
+    # flags' bits 2..3, the wadeable water in the shore map's green
+    wade = wade_levels(attrs, hq * HEIGHT_UNIT, fin["biome"], names, fin.get("quay"),
+                       A_WATER, A_BRIDGE, A_LAVA)
+    attrs = attrs | wade_bits(wade)
+    fin["wade"] = wade
+    print("shallows: %d wadeable water points (%d %% of the liquid water)" % (
+        int((wade > 0).sum()), round(100 * (wade > 0).sum() / max(1, int(
+            ((attrs & A_WATER) > 0).sum())))))
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3166,12 +3260,17 @@ def export(data, out_dir, holes=()):
         "bridgeColor": list(BRIDGE_COLOR), "lavaColor": list(LAVA_COLOR),
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         "sites": sites,
+        # (the places named on the signposts that are not sites: after the sites)
+        "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": all_roads,
         # The circuits' own ground (their maps, turned)
         # (the island's roads crossing a track's square drawn through its ground)
         "decals": decal_entries,
         "decalPages": decal_pages,
+        # The farms' sown plots: their crops grown in relief along their painted rows
+        # near the kart (farms.py, hub-crops.ts)
+        "fields": fin.get("farm_fields", []),
         # The glowing mushrooms' and crystals' light (a pixel per cell over each box,
         # stacked in one image: glow_atlas)
         **({"glow": {"image": "glow.png", **fin["glow_boxes"]}}

@@ -3,6 +3,7 @@ import {
   ATTR_BRIDGE,
   ATTR_LAVA,
   ATTR_ROAD,
+  ATTR_WADE,
   ATTR_WATER,
   CARAVANSERAI_WALLS,
   CASTLE_WALLS,
@@ -19,7 +20,12 @@ import {
   floorShape,
   isDeck,
   nearestFree,
+  pointDepth,
+  pointWords,
   solidEntries,
+  wadeGrip,
+  wadeGround,
+  wadeable,
 } from "./island";
 
 describe("island bridges", () => {
@@ -358,5 +364,141 @@ describe("island ice (the snow biome's frozen water)", () => {
     const deck = island(() => ATTR_WATER | ATTR_BRIDGE | ATTR_ROAD | SNOW);
     expect(deck.isIce(16, 16)).toBe(false);
     expect(deck.frozen(ATTR_WATER | ATTR_BRIDGE | SNOW)).toBe(false);
+  });
+});
+
+describe("island shallows (the water the kart wades through)", () => {
+  const MEADOW = 1;
+  const SNOW = 2;
+  /** A water point's word at a depth level (3: the shore's edge .. 1, 0: deep) */
+  const wade = (level: number, biome = MEADOW) =>
+    ATTR_WATER | (level << 10) | biome;
+
+  /** An island of 3 x 3 points (one region): each point's word by its column */
+  function island(
+    attr: (i: number) => number,
+    shore: ((i: number) => number) | null = null
+  ): Island {
+    const info = {
+      cell: 16,
+      cols: 3,
+      rows: 3,
+      region: 2,
+      regionCols: 1,
+      regionRows: 1,
+      heightUnit: 1,
+      roadGround: 1,
+      propTypes: [],
+      sites: [],
+      biomes: [
+        { id: "sea", ground: 0 },
+        { id: "meadow", ground: 0.92 },
+        { id: "snow", ground: 0.82 },
+      ],
+    };
+    const make = Island as unknown as new (
+      info: unknown,
+      base: string
+    ) => Island;
+    const result = new make(info, "");
+    const attrs = new Uint16Array(9).map((_, k) => attr(k % 3));
+    (result as unknown as { regions: Map<number, IslandRegion> }).regions.set(
+      0,
+      new IslandRegion(
+        new Int16Array(9).fill(20),
+        attrs,
+        shore ? new Int8Array(9).map((_, k) => shore(k % 3)) : null
+      )
+    );
+    return result;
+  }
+
+  it("reads a point's depth from its level: the land 0, the deep water beyond", () => {
+    expect(pointDepth(MEADOW)).toBe(0);
+    expect(pointDepth(wade(3))).toBeCloseTo(1 / 3, 5);
+    expect(pointDepth(wade(2))).toBeCloseTo(2 / 3, 5);
+    expect(pointDepth(wade(1))).toBe(1);
+    expect(wadeable(pointDepth(wade(1)))).toBe(true);
+    expect(wadeable(pointDepth(wade(0)))).toBe(false);
+    // (a bridge's deck: not water)
+    expect(pointDepth(wade(2) | ATTR_BRIDGE)).toBe(0);
+  });
+
+  it("keeps the level's bits of the region files (format 2), none in the old ones", () => {
+    const flags = Uint8Array.from([0x10 | 0x08, 0x10 | 0x04, 0x10]);
+    const words = pointWords(flags, Uint8Array.from([1, 1, 1]));
+    expect((words[0] & ATTR_WADE) >> 10).toBe(2);
+    expect((words[1] & ATTR_WADE) >> 10).toBe(1);
+    expect(words[2] & ATTR_WADE).toBe(0);
+    // (format 1: those bits were the biome's, no level read: all deep)
+    const old = pointWords(Uint8Array.from([0x10 | 0x0d]), null)[0];
+    expect(old & ATTR_WADE).toBe(0);
+    expect(old & ATTR_BIOME).toBe(13);
+  });
+
+  it("drives through a stream at its surface, slower and sliding a little", () => {
+    const stream = island(() => wade(2));
+    expect(stream.isWater(16, 16)).toBe(false);
+    expect(stream.isWet(16, 16)).toBe(true);
+    expect(stream.wadeAt(16, 16)).toBeCloseTo(2 / 3, 5);
+    expect(stream.heightAt(16, 16)).toBe(20);
+    expect(stream.ground(16, 16)).toBeCloseTo(wadeGround(2 / 3), 5);
+    expect(stream.ground(16, 16)).toBeLessThan(0.92);
+    expect(stream.gripAt(16, 16)).toBeCloseTo(wadeGrip(2 / 3), 5);
+    expect(stream.gripAt(16, 16)).toBeLessThan(1);
+  });
+
+  it("slows down the more the deeper", () => {
+    expect(wadeGround(1)).toBeLessThan(wadeGround(1 / 3));
+    expect(wadeGrip(1)).toBeLessThan(wadeGrip(1 / 3));
+    expect(wadeGround(1)).toBeGreaterThan(0.05);
+    // (never beyond the limit's)
+    expect(wadeGround(1.4)).toBe(wadeGround(1));
+  });
+
+  it("still lets the kart fall into the deep water (and every water of an old file)", () => {
+    const deep = island(() => wade(0));
+    expect(deep.isWater(16, 16)).toBe(true);
+    expect(deep.wadeAt(16, 16)).toBe(0);
+    expect(deep.ground(16, 16)).toBe(0);
+    expect(deep.gripAt(16, 16)).toBe(1);
+  });
+
+  it("goes from the shallows to the deep water halfway between their points", () => {
+    // (the last wadeable ring, then the deep water)
+    const edge = island((i) => (i === 0 ? wade(1) : wade(0)));
+    expect(edge.isWater(2, 16)).toBe(false);
+    expect(edge.wadeAt(2, 16)).toBeGreaterThan(0);
+    expect(edge.isWater(30, 16)).toBe(true);
+  });
+
+  it("is shallower toward the bank, the land beyond it dry", () => {
+    const bank = island((i) => (i === 2 ? MEADOW : wade(i === 0 ? 2 : 3)));
+    expect(bank.wadeAt(2, 16)).toBeGreaterThan(bank.wadeAt(16, 16));
+    expect(bank.isWet(30, 16)).toBe(false);
+    expect(bank.ground(30, 16)).toBe(0.92);
+  });
+
+  it("drives down a beach into the sea's shallows (no wall on its bank)", () => {
+    // (the waterline near the sea's first point: the dry bank nearest to it)
+    const cut = (i: number) => (i === 0 ? -10 : 2);
+    const SEA = 0;
+    const beach = island(
+      (i) => (i === 0 ? MEADOW : wade(i === 1 ? 3 : 2, SEA)),
+      cut
+    );
+    expect(beach.isWet(11, 16)).toBe(false);
+    expect(beach.ground(11, 16)).toBeGreaterThan(0.5);
+    // (by the deep sea: the bank stays a wall, as before)
+    const cliff = island((i) => (i === 0 ? MEADOW : wade(0, SEA)), cut);
+    expect(cliff.ground(11, 16)).toBe(0);
+  });
+
+  it("leaves the ice as it was (a frozen stream's levels unread)", () => {
+    const ice = island(() => wade(2, SNOW));
+    expect(ice.isIce(16, 16)).toBe(true);
+    expect(ice.wadeAt(16, 16)).toBe(0);
+    expect(ice.gripAt(16, 16)).toBe(ICE_GRIP);
+    expect(ice.isWet(16, 16)).toBe(false);
   });
 });

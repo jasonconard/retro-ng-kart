@@ -9,7 +9,8 @@ unknown type, biomes out of the island's list, missing files, a tunnel's tube un
 little ground or its mouths off its floor (tunnels.py), the city's streets running
 into the water, joined to no road or stopping short of one (check_streets.py), a
 signpost's destination lost (signposts.py, SIGNPOST_SITES), a road's ribbon off the
-ground the kart rolls on (road_surface.py: bumps), Lava Works' valley of forges' lava cut
+ground the kart rolls on (road_surface.py: bumps) or its slope breaking at a row (a
+dihedral across it: kinks), Lava Works' valley of forges' lava cut
 in pieces or its pieces in the lava (forge_valley.py). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
@@ -31,8 +32,8 @@ from circuits import CIRCUITS, _shell_inner, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from frost_run import run_crossings
-from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_gaps
-from signposts import APART, signed_sites
+from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, ribbon_gaps
+from signposts import APART, SIGN_PLACES, signed_sites
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
@@ -68,6 +69,7 @@ SIGNPOST_SITES = (
     ((4934, 7073), ("dojo-arena", "harbour", "rooftop-arena")),
     ((5949, 3584), ("ninja-maze", "dojo-arena", "valhalla")),
     ((10552, 7300), ("soup-forest", "valhalla")),
+    ((11515, 5216), ("skjaldvik", "valhalla")),
     ((17732, 5095), ("ice-arena", "frost-peak")),
     ((10229, 8001), ("soup-forest", "village")),
     ((16106, 10692), ("crater-arena", "village", "volcano-jungle")),
@@ -112,10 +114,11 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end; Lava
 #: Works' forges, its track's brick blocks standing in its lava lake; the city's
 #: breakwater at the foot of its quays, promenade.py; Neon Harbour's circuit's
-#: container ship, moored in the sea, SHIPS)
+#: container ship, moored in the sea, SHIPS; Skjaldvik's drakkar moored at its pier
+#: on the forest's lake, viking_village.py: its hull checked there, all on the water)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
-          "floatrock", "breakwater", "harbourship"}
+          "floatrock", "breakwater", "harbourship", "vikingvillage"}
 #: The ships moored in the sea (circuits.py HARBOUR_SHIP: Neon Harbour's, its race's
 #: model 3 times its size): type -> their footprint along their model's x (stern, bow)
 #: and either side (over the bridge's wings), model units at 100 %. All of it on the
@@ -150,9 +153,9 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
 #: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
-#: Visite Urbaine, the gala's garden...); its index's slots: a texel's 2 bytes
-#: (hub-light.ts)
-GLOW_LIGHTS = 17
+#: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers...); its
+#: index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 18
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -170,6 +173,23 @@ MOUTH_ACROSS = 16
 #: (where two roads meet, each its own cross-section)
 ROAD_BUMP = 2.5
 ROAD_BUMPS_ALLOWED = 30
+#: The roads' slopes (road_surface.py ribbon_creases): a ribbon's row whose triangles
+#: bend more than this at their common edges (degrees: the kart's camera sees an edge
+#: across the road, a dihedral: the ribbon's edge diving to the water beside a bridge's
+#: ramp, (11 290, 9 530) 46°; a circuit's track's edge on its bank, Volcano Jungle
+#: (24 676, 10 050) 73°; a trail's on its ridge's flank, (12 650, 3 360) 59°); measured
+#: everywhere, every road, circuit's track and trail, the bridges, their ramps and the
+#: water's side included (road_bumps leaves them out); a ribbon's triangles folded
+#: over at a turn tighter than its half width not measured (no slope: Frost Peak's
+#: hairpin (16 956, 5 671)). None allowed but KINK_EXCEPTIONS: (x, y, radius px, why),
+#: the shapes meant to stay (none today: the circuits' bumps rounded, their banked
+#: turns and climbs under it)
+ROAD_KINK = 25.0
+KINK_EXCEPTIONS = ()
+#: (the island's own roads: style "road", half width ISLAND_ROAD_HALF px at most; the
+#: rows within KINK_NEAR_DECK px of a bridge's deck: reported apart)
+ISLAND_ROAD_HALF = 26
+KINK_NEAR_DECK = 96
 #: The rivers (island.json's lines, source to mouth): their water along each line
 #: (water or a bridge's deck over it, a point next to it counts) without a dry run
 #: longer than this (px: a river cut, a circuit's square laid over it, Dédale Ninja's
@@ -427,6 +447,40 @@ def forge_valley(lava, props, types, cell):
                                            len(faults)), problems
 
 
+def region_seams(base, info):
+    """The points two neighbouring regions share (a region's last column / row is the
+    next one's first): their heights, flags, biomes and shore bytes the same on both
+    sides (`region_seams`, a cut down a region's side otherwise). A list of
+    (side, rx, ry, layer, points differing)."""
+    side = info["region"] + 1
+    layers = 4 if info.get("format", 1) >= 2 else 2
+    names = ["heights", "flags", "biomes", "shore"]
+
+    def read(rx, ry):
+        raw = open(os.path.join(base, "r%d-%d.bin" % (rx, ry)), "rb").read()
+        out = [np.frombuffer(raw[:side * side * 2], "<i2").reshape(side, side)]
+        for k in range(1, layers):
+            o = side * side * (k + 1)
+            if len(raw) >= o + side * side:
+                out.append(np.frombuffer(raw[o:o + side * side], np.uint8).reshape(side, side))
+        return out
+
+    grid = {(rx, ry): read(rx, ry) for ry in range(info["regionRows"])
+            for rx in range(info["regionCols"])}
+    seams = []
+    for (rx, ry), here in grid.items():
+        for dx, dy, cut in ((1, 0, "x"), (0, 1, "y")):
+            there = grid.get((rx + dx, ry + dy))
+            if there is None:
+                continue
+            for k, (a, b) in enumerate(zip(here, there)):
+                ea, eb = (a[:, -1], b[:, 0]) if dx else (a[-1], b[0])
+                n = int((ea != eb).sum())
+                if n:
+                    seams.append((cut, rx, ry, names[k], n))
+    return seams
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     base = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..",
@@ -565,8 +619,15 @@ def main():
         problems.append("%d points of a ship's hull off the water or over a prop, "
                         "first: %s" % (len(aground), ", ".join(
                             "%s (%d, %d)" % a for a in aground[:6])))
+    # (the regions' shared sides: the same points on both sides, region_seams)
+    seams = region_seams(base, info)
+    report["region_seams"] = len(seams)
+    if seams:
+        problems.append("%d region sides not matching their neighbour's, first: %s" % (
+            len(seams), ", ".join("%s r%d-%d %s (%d points)" % s for s in seams[:6])))
     # (the signposts: no destination lost, SIGNPOST_SITES)
-    signed = signed_sites(props, types, [site["id"] for site in info["sites"]])
+    signed = signed_sites(props, types, [site["id"] for site in info["sites"]] +
+                          [sid for sid, _, _ in SIGN_PLACES])
     lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids
             if not any(sid in named and np.hypot(x - u, y - v) < APART
                        for (u, v), named in signed.items())]
@@ -661,6 +722,35 @@ def main():
                             len(bumps), EVEN_TOL, ROAD_BUMPS_ALLOWED, len(high), ROAD_BUMP,
                             ", ".join("road %d (%d, %d) %.1f px" % (k, x, y, g)
                                       for g, k, x, y in bumps[:6])))
+
+    # The roads' slopes: no slope breaking at a row (a dihedral across the road), on the
+    # island's roads nor by a bridge
+    creases = ribbon_creases(h, cell, info["roads"], info["roadHalves"],
+                             info.get("roadStyles", ["road"] * len(info["roads"])))
+    near_deck = ndimage.binary_dilation(bridge, iterations=int(KINK_NEAR_DECK // cell))
+    kinks = []
+    for k, (xs, ys, cs) in enumerate(creases):
+        style = info.get("roadStyles", ["road"] * len(info["roads"]))[k]
+        island_road = style == "road" and info["roadHalves"][k] <= ISLAND_ROAD_HALF
+        for x, y, c in zip(xs, ys, cs):
+            if c > ROAD_KINK:
+                i = min(info["cols"] - 1, max(0, int(round(x / cell))))
+                j = min(info["rows"] - 1, max(0, int(round(y / cell))))
+                kept = any(np.hypot(x - ex, y - ey) <= er
+                           for ex, ey, er, _ in KINK_EXCEPTIONS)
+                kinks.append((c, k, x, y, island_road or bool(near_deck[j, i]), kept))
+    kinks.sort(reverse=True)
+    strict = [kink for kink in kinks if kink[4]]
+    failing = [kink for kink in kinks if not kink[5]]
+    report["road_kinks"] = "%d rows over %.0f° (%d on the island's roads or by a bridge, " \
+        "%d kept as exceptions), %.1f° at most" % (
+            len(kinks), ROAD_KINK, len(strict), len(kinks) - len(failing),
+            kinks[0][0] if kinks else 0.0)
+    if failing:
+        problems.append("%d road rows bending over %.0f°, first: %s" % (
+            len(failing), ROAD_KINK, ", ".join(
+                "road %d (%d, %d) %.0f°" % (k, x, y, c)
+                for c, k, x, y, _, _ in failing[:6])))
 
     # The rivers: no river cut (dry along its line) nor stopping short of its mouth
     cut = cut_rivers(water | bridge, info.get("rivers", []), cell)

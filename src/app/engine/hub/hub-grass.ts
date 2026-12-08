@@ -9,8 +9,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
-  Vector2,
   Vector3,
+  Vector4,
 } from "three";
 import {
   ATTR_BIOME,
@@ -30,6 +30,7 @@ import {
   setHubBiomeCount,
 } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
 
 /**
@@ -159,6 +160,12 @@ interface GrassBiome {
   tip: string;
   /** 0..1: how much the meadows' noise opens clearings */
   patchy: number;
+  /**
+   * A share of the clumps lighter (as written: linear), their tips most (the sakura
+   * hills' petals)
+   */
+  speck?: string;
+  speckShare?: number;
 }
 
 const GRASS_BIOMES: Record<string, GrassBiome> = {
@@ -176,12 +183,16 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     tip: "#78b450",
     patchy: 0.75,
   },
+  // (pink, as the hills' ground and the cherry trees, about twice as thick as it was;
+  // a clump in five paler, its tips as fallen petals)
   sakura: {
-    density: 0.4,
-    height: 10,
-    foot: "#5b8f45",
-    tip: "#c4d88a",
-    patchy: 0.85,
+    density: 0.8,
+    height: 11,
+    foot: "#c06688",
+    tip: "#ffc8dc",
+    patchy: 0.62,
+    speck: "#fff2f7",
+    speckShare: 0.2,
   },
   taiga: {
     density: 0.5,
@@ -239,7 +250,7 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
 // ---- Deterministic randomness ----
 
 /** A 32-bit hash of two integers */
-function hash2(x: number, y: number, seed: number): number {
+export function hash2(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 0x27_d4_eb_2d) ^ Math.imul(y, 0x16_56_67_b1) ^ seed;
   h = Math.imul(h ^ (h >>> 15), 0x85_eb_ca_6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2_b2_ae_35);
@@ -247,7 +258,7 @@ function hash2(x: number, y: number, seed: number): number {
 }
 
 /** A small seeded generator (mulberry32): 0..1 */
-function generator(seed: number): () => number {
+export function generator(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d_2b_79_f5) >>> 0;
@@ -364,15 +375,16 @@ function clumpGeometry(): InstancedBufferGeometry {
 /** The vertex shader's head (`slots`: the biome slots, hubBiomeSlots) */
 const vertexHead = (slots: number) => /* glsl */ `
 ${WIND_GLSL}
+${TRAMPLE_GLSL}
 attribute vec2 aBlade;
 attribute vec4 iPos;
 attribute vec4 iShape;
 attribute vec2 iNormal;
 uniform vec3 uGrassCenter;
-uniform vec2 uGrassKart;
 uniform vec3 uGrassFoot[${slots}];
 uniform vec3 uGrassTip[${slots}];
 uniform vec3 uGrassGround[${slots}];
+uniform vec4 uGrassSpeck[${slots}];
 uniform vec4 uHubCover[${slots}];
 uniform float uHubWet[${slots}];
 uniform vec3 uSunDir;
@@ -409,13 +421,10 @@ const VERTEX_BODY = /* glsl */ `
     iPos.y + gS * gLocal.x + gC * gLocal.y,
     iPos.z);
   // The wind (the clump's foot for its gusts: the blades sway together), the kart
-  // pushing the blades aside
+  // pushing the blades aside and laying them down along its trail (hub-trample.ts)
   float gFlex = aBlade.x;
   vec2 gBend = hubWindOffset(iPos.xyz, gFlex, gHeight * 0.8);
-  vec2 gAway = iPos.xy - uGrassKart;
-  float gNear = length(gAway);
-  gBend += gAway / max(gNear, 0.001) * (1.0 - smoothstep(8.0, 30.0, gNear))
-    * gFlex * gFlex * gHeight * 0.9;
+  gBend += hubTrample(iPos.xy) * gFlex * gFlex * gHeight * 0.9;
   // (the blade keeps its length: bent, its tip comes down; never lies flat)
   float gUp = gLocal.z;
   float gLen = length(gBend);
@@ -429,6 +438,10 @@ const VERTEX_BODY = /* glsl */ `
   // The color: darker at the foot, lighter at the tip, a tint per clump and per blade
   vec3 gAlbedo = mix(uGrassFoot[gB], uGrassTip[gB], gFlex)
     * (0.86 + 0.28 * iShape.z) * (1.0 + 0.08 * aBlade.y);
+  // (the biome's lighter clumps: the last of the tints, their tips most)
+  vec4 gSpeck = uGrassSpeck[gB];
+  gAlbedo = mix(gAlbedo, gSpeck.rgb,
+    step(1.0 - gSpeck.a, iShape.z) * step(0.001, gSpeck.a) * (0.35 + 0.65 * gFlex));
   float gWet = uHubWet[gB];
   gAlbedo *= 1.0 - 0.3 * gWet;
   // (the cover on the tips first)
@@ -457,11 +470,10 @@ export class HubGrass {
   private readonly uniforms = {
     /** World x, y of the grass's center, its radius */
     uGrassCenter: { value: new Vector3() },
-    /** The kart (world x, y): the blades bend away from it */
-    uGrassKart: { value: new Vector2(-1e6, -1e6) },
     uGrassFoot: { value: [] as Vector3[] },
     uGrassTip: { value: [] as Vector3[] },
     uGrassGround: { value: [] as Vector3[] },
+    uGrassSpeck: { value: [] as Vector4[] },
   };
   /** Per biome index: how the grass grows (null: none) */
   private readonly biomes: (GrassBiome | null)[];
@@ -512,6 +524,10 @@ export class HubGrass {
       this.uniforms.uGrassTip.value.push(
         new Vector3(color.r, color.g, color.b)
       );
+      color.set(grass?.speck ?? "#ffffff");
+      this.uniforms.uGrassSpeck.value.push(
+        new Vector4(color.r, color.g, color.b, grass?.speckShare ?? 0)
+      );
       const ground = info.biomes[b]?.color ?? [128, 160, 90];
       this.uniforms.uGrassGround.value.push(
         new Vector3(ground[0] / 255, ground[1] / 255, ground[2] / 255)
@@ -530,6 +546,7 @@ export class HubGrass {
         HUB_LIGHT,
         HUB_GLOW,
         HUB_WIND,
+        HUB_TRAMPLE,
         this.uniforms
       );
       shader.vertexShader = shader.vertexShader
@@ -581,7 +598,6 @@ export class HubGrass {
    */
   update(x: number, y: number, dirX = 0, dirY = 0) {
     const radius = this.options.radius;
-    this.uniforms.uGrassKart.value.set(x, -y);
     const length = Math.hypot(dirX, dirY);
     const ahead = length > 1e-6 ? (AHEAD * radius) / length : 0;
     const cx = x + dirX * ahead;

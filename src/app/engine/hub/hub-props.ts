@@ -31,6 +31,7 @@ import {
   IslandSite,
   NO_BIOME,
   propSlope,
+  propVariant,
   SLOPED_PROPS,
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
@@ -38,6 +39,7 @@ import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
+import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -113,13 +115,16 @@ export function propTypeRange(
  * much their leaves flutter (world px). The bend grows from the foot (still) to the top
  * (the model's height), the leaves (high vertices) shiver on top of it. Drawn in parts
  * (PARTS): `height` the bend's full height when not the model's (its tallest part's),
- * `still` the variant bits that stay still (their parts never moved).
+ * `still` the variant bits that stay still (their parts never moved). `trample`: the
+ * low plants the kart drives through, laid down along its trail (hub-trample.ts) by this
+ * much at most (world px).
  */
 interface Sway {
   bend: number;
   leaves: number;
   height?: number;
   still?: number;
+  trample?: number;
 }
 
 const SWAY: Record<string, Sway> = {
@@ -132,12 +137,12 @@ const SWAY: Record<string, Sway> = {
   sakura: { bend: 5, leaves: 1.4 },
   deadtree: { bend: 1.5, leaves: 0 },
   bush: { bend: 2.5, leaves: 0.8 },
-  reed: { bend: 6, leaves: 0.6 },
-  grass: { bend: 4, leaves: 0.5 },
-  flowers: { bend: 3, leaves: 0.6 },
-  fern: { bend: 2, leaves: 0.6 },
+  reed: { bend: 6, leaves: 0.6, trample: 4 },
+  grass: { bend: 4, leaves: 0.5, trample: 3.5 },
+  flowers: { bend: 3, leaves: 0.6, trample: 3 },
+  fern: { bend: 2, leaves: 0.6, trample: 3 },
   bamboo: { bend: 6, leaves: 1 },
-  reeds: { bend: 4.5, leaves: 0.5 },
+  reeds: { bend: 4.5, leaves: 0.5, trample: 3.5 },
   // (the swamp's trees: their crowns heavy, their hanging moss shivering)
   swamptree: { bend: 2, leaves: 0.9 },
   // (the woods' variety: its trees sway, its trunks on the ground and stumps barely;
@@ -1998,7 +2003,901 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   harbourcrane: (b) => harbourCrane(b),
   /** Its container ship, its race's model at a real ship's scale (harbourShip) */
   harbourship: (b) => harbourShip(b),
+  // ---- The desert's dinosaur egg on its little island of grass (dino_egg.py) ----
+  /** A huge speckled egg leaning in its nest (~16 high, its nest ~11.5 round): see
+   * dinoEgg() */
+  dinoegg: (b) => dinoEgg(b),
+  // ---- The dragon's skeleton in the rock waste (dragon_bones.py) ----
+  /** Its skull, a segment of its rib cage (the kart under its arches), its spine
+   * going down, its pelvis, a segment of its tail, its tail's tip, a wing or a leg:
+   * PARTS, its variants (dragonBoneParts) */
+  dragonbone: () => undefined,
+  // ---- Skjaldvik, the Viking village in the taiga (viking_village.py) ----
+  /** A longhouse, the great hall, the drakkar, the pier or the palisade's gate: PARTS,
+   * its variants (vikingVillageParts) */
+  vikingvillage: () => undefined,
+  /** A palisade's section, a shield rack, barrels, the campfire, a brazier, a hide on
+   * its frame, a woodpile or a runestone: PARTS, its variants (vikingPropParts) */
+  vikingprop: () => undefined,
 };
+
+const EGG_SHELL = "#f6d898";
+const EGG_SHELL_LIGHT = "#fbe6b8";
+const EGG_SPOTS = ["#5f8f3a", "#8a5c34", "#47702f", "#a2733f"];
+const EGG_CRACK = "#3b2f24";
+const NEST_TWIG = "#7a5a34";
+const NEST_TWIG_DARK = "#56402a";
+const NEST_TWIG_LIGHT = "#a3814f";
+const NEST_HAY = "#c4ad64";
+const NEST_HAY_DARK = "#a08c4c";
+const NEST_GRASS = ["#86a548", "#6f9a3c", "#a7b45a"];
+
+/** The egg's height, its widest radius, its lean (rad, its top toward +x) */
+export const DINO_EGG = { height: 16, radius: 6.6, lean: 0.26 };
+
+/**
+ * A dinosaur egg (its foot at the origin, the ground at z 0): a faceted ovoid leaning
+ * toward +x, cream with green and brown speckles (its triangles' colours), a crack
+ * near its top; in its nest of twigs on a mound of hay (going down under the ground on
+ * a slope), tall grass, ferns, a bone and shell flakes round it
+ */
+function dinoEgg(b: LowPolyBuilder) {
+  const { height, radius, lean } = DINO_EGG;
+  dinoNest(b);
+  const rings = 11;
+  const sides = 14;
+  const cos = Math.cos(lean);
+  const sin = Math.sin(lean);
+  // (leaning on its foot, sunk a little in the nest)
+  const place = ([x, y, z]: Vec): Vec => [
+    x * cos + z * sin,
+    y,
+    -x * sin + z * cos + 0.2,
+  ];
+  const grid: Vec[][] = [];
+  for (let k = 0; k <= rings; k++) {
+    const phi = (Math.PI * k) / rings;
+    const z = (height * (1 - Math.cos(phi))) / 2;
+    // (wider below its middle, pointed toward its top)
+    const r = radius * Math.sin(phi) * (1.1 - (0.28 * z) / height);
+    const row: Vec[] = [];
+    for (let s = 0; s < sides; s++) {
+      const a = ((s + (k % 2) * 0.5) / sides) * Math.PI * 2;
+      row.push(place([Math.cos(a) * r, Math.sin(a) * r, z]));
+    }
+    grid.push(row);
+  }
+  // The speckles: a few patches (around, up, size, colour), a triangle in one takes
+  // its colour; small ones scattered between them (one triangle each)
+  const spots: [number, number, number, number][] = [
+    [0.3, 0.32, 0.3, 0],
+    [1.5, 0.55, 0.26, 2],
+    [2.6, 0.3, 0.28, 1],
+    [3.6, 0.62, 0.3, 3],
+    [4.6, 0.38, 0.26, 0],
+    [5.6, 0.7, 0.24, 2],
+  ];
+  const shade = (k: number, t: number) => {
+    // (t: the triangle round its ring, two a side)
+    const around = ((t / 2 + 0.5 + (k % 2) * 0.5) / sides) * Math.PI * 2;
+    const up = (k + 0.5) / rings;
+    for (const [a, u, size, c] of spots) {
+      const da = Math.abs(
+        ((around - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI
+      );
+      if (Math.hypot(da * 0.45, (up - u) * 1.6) < size * 0.42) {
+        return EGG_SPOTS[c];
+      }
+    }
+    const speck =
+      Math.abs(Math.sin(k * 12.9898 + t * 78.233) * 43_758.5453) % 1;
+    if (k > 0 && k < rings - 1 && speck < 0.07) {
+      return EGG_SPOTS[Math.floor(speck * 57) % EGG_SPOTS.length];
+    }
+    return (k + t) % 5 ? EGG_SHELL : EGG_SHELL_LIGHT;
+  };
+  for (let k = 0; k < rings; k++) {
+    for (let s = 0; s < sides; s++) {
+      const s1 = (s + 1) % sides;
+      const a = grid[k][s];
+      const c = grid[k + 1][s];
+      const d = grid[k + 1][s1];
+      const e = grid[k][s1];
+      if (k > 0) {
+        b.tri(a, e, k % 2 ? d : c, shade(k, s * 2));
+      }
+      if (k < rings - 1) {
+        b.tri(k % 2 ? a : e, d, c, shade(k, s * 2 + 1));
+      }
+    }
+  }
+  // The crack: a dark zigzag on its shell near the top, a chip out of it
+  const surface = (k: number, s: number): Vec => {
+    const k0 = Math.floor(k);
+    const s0 = Math.floor(s);
+    const fk = k - k0;
+    const fs = s - s0;
+    const p = (kk: number, ss: number) => grid[kk][ss % sides];
+    const out: Vec = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      const lo = p(k0, s0)[i] * (1 - fs) + p(k0, s0 + 1)[i] * fs;
+      const hi = p(k0 + 1, s0)[i] * (1 - fs) + p(k0 + 1, s0 + 1)[i] * fs;
+      out[i] = lo * (1 - fk) + hi * fk;
+    }
+    // (out of the shell a little, from its axis)
+    const axis = place([0, 0, (height * k) / rings]);
+    const dx = out[0] - axis[0];
+    const dy = out[1] - axis[1];
+    const dz = out[2] - axis[2];
+    const n = Math.hypot(dx, dy, dz) || 1;
+    return [
+      out[0] + (dx / n) * 0.2,
+      out[1] + (dy / n) * 0.2,
+      out[2] + (dz / n) * 0.2,
+    ];
+  };
+  const crack: [number, number][] = [
+    [7.1, 2.2],
+    [7.9, 2.9],
+    [7.4, 3.6],
+    [8.3, 4.2],
+    [7.8, 5],
+    [8.6, 5.7],
+    [8.1, 6.5],
+  ];
+  for (let i = 0; i + 1 < crack.length; i++) {
+    const p0 = surface(...crack[i]);
+    const p1 = surface(...crack[i + 1]);
+    const w = 0.28;
+    quad(
+      b,
+      [p0[0], p0[1], p0[2] - w],
+      [p1[0], p1[1], p1[2] - w],
+      [p1[0], p1[1], p1[2] + w],
+      [p0[0], p0[1], p0[2] + w],
+      EGG_CRACK,
+      false,
+      true
+    );
+  }
+  b.tri(
+    surface(8.3, 4.2),
+    surface(8.9, 4.6),
+    surface(8.5, 3.6),
+    EGG_CRACK,
+    true
+  );
+  b.tri(
+    surface(7.9, 2.9),
+    surface(7.2, 3.1),
+    surface(7.6, 2.4),
+    EGG_CRACK,
+    true
+  );
+}
+
+/** The egg's nest: a mound of hay, a ring of twigs, grass, ferns, a bone, shell flakes */
+function dinoNest(b: LowPolyBuilder) {
+  // (the hay's mound: from under the ground (a slope) up to the twigs, its hollow)
+  const sides = 12;
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    const at = (a: number, r: number, z: number): Vec => [
+      Math.cos(a) * r,
+      Math.sin(a) * r,
+      z,
+    ];
+    const color = i % 3 ? NEST_HAY : NEST_HAY_DARK;
+    quad(
+      b,
+      at(a0, 11.5, -5),
+      at(a1, 11.5, -5),
+      at(a1, 9, 2.6),
+      at(a0, 9, 2.6),
+      color
+    );
+    quad(
+      b,
+      at(a0, 9, 2.6),
+      at(a1, 9, 2.6),
+      at(a1, 6, 1.4),
+      at(a0, 6, 1.4),
+      color
+    );
+    b.tri([0, 0, 0.8], at(a0, 6, 1.4), at(a1, 6, 1.4), NEST_HAY_DARK);
+  }
+  // The twigs: two rings of sticks round the rim, a few sticking out
+  for (let i = 0; i < 26; i++) {
+    const upper = i % 2;
+    const a = (i / 26) * Math.PI * 2 + upper * 0.12;
+    const r = upper ? 8.2 : 9.6;
+    const z = upper ? 3.4 : 2.3;
+    const half = 0.42 + (i % 3) * 0.06;
+    const color = [NEST_TWIG, NEST_TWIG_DARK, NEST_TWIG_LIGHT][i % 3];
+    b.prism(
+      [Math.cos(a - half) * r, Math.sin(a - half) * r, z + (i % 4) * 0.25],
+      [Math.cos(a + half) * r, Math.sin(a + half) * r, z + 0.5 - (i % 3) * 0.3],
+      0.5,
+      0.38,
+      4,
+      color
+    );
+    if (i % 5 === 0) {
+      b.prism(
+        [Math.cos(a) * (r - 1), Math.sin(a) * (r - 1), z],
+        [Math.cos(a + 0.2) * (r + 3.5), Math.sin(a + 0.2) * (r + 3.5), z + 1.6],
+        0.3,
+        0.15,
+        3,
+        NEST_TWIG
+      );
+    }
+  }
+  // The tall grass round it (thin blades, two-sided)
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2 + (i % 3) * 0.17;
+    const r = 11 + (i % 4) * 0.8;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    const h = 4.5 + ((i * 7) % 5) * 0.9;
+    const lean = 1.2 + (i % 3) * 0.5;
+    b.tri(
+      [x - Math.sin(a) * 0.6, y + Math.cos(a) * 0.6, -0.5],
+      [x + Math.sin(a) * 0.6, y - Math.cos(a) * 0.6, -0.5],
+      [x + Math.cos(a) * lean, y + Math.sin(a) * lean, h],
+      NEST_GRASS[i % 3],
+      true
+    );
+  }
+  // A few ferns spreading at its foot
+  for (const [fx, fy, size] of [
+    [-12.5, 5, 1.1],
+    [10.5, -9, 0.9],
+    [3, 13, 1],
+  ]) {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.4;
+      const l = (5 + (i % 3)) * size;
+      b.tri(
+        [fx + Math.cos(a + 0.5) * 0.8, fy + Math.sin(a + 0.5) * 0.8, 0],
+        [fx + Math.cos(a - 0.5) * 0.8, fy + Math.sin(a - 0.5) * 0.8, 0],
+        [fx + Math.cos(a) * l, fy + Math.sin(a) * l, (2.5 + (i % 2)) * size],
+        i % 2 ? "#3f8f3a" : "#2f7a32",
+        true
+      );
+    }
+  }
+  // A bone in the grass, flakes of an older shell on the rim
+  b.prism([-10.5, -8.5, 0.4], [-6.5, -11, 0.5], 0.45, 0.45, 5, BONE);
+  b.blob([-10.7, -8.3, 0.5], 0.9, 0.7, BONE_DARK, 0.15);
+  b.blob([-6.3, -11.2, 0.6], 0.9, 0.7, BONE_DARK, 0.15);
+  for (const [x, y, z, r] of [
+    [7, 7.5, 2.6, 0.4],
+    [-8.4, 2.5, 2.8, 2.1],
+    [12.5, 3, 0.2, 1.2],
+  ]) {
+    b.tri(
+      [x + Math.cos(r) * 1.4, y + Math.sin(r) * 1.4, z],
+      [x - Math.cos(r) * 1.2, y - Math.sin(r) * 1.2, z + 0.3],
+      [x - Math.sin(r) * 1.1, y + Math.cos(r) * 1.1, z + 0.9],
+      EGG_SHELL,
+      true
+    );
+  }
+}
+
+// ---- The dragon's skeleton in the rock waste (tools/hub/dragon_bones.py) ----
+
+const DRAGON_IVORY = "#e4d9bf";
+const DRAGON_IVORY_LIGHT = "#efe6d0";
+const DRAGON_GREY = "#b3ab9b";
+const DRAGON_GREY_DARK = "#8b8476";
+const DRAGON_HOLLOW = "#2b2622";
+const DRAGON_SNOW = "#f3f7fa";
+const DRAGON_FROST = "#dbe7ee";
+const DRAGON_HORN = "#8f8574";
+const DRAGON_CLAW = "#5f574c";
+const DRAGON_MEMBRANE = ["#6e5d53", "#5a4b43", "#7a6a5c"];
+
+/**
+ * The skeleton's pieces (model units, a map px each at its scale 67, dragon_bones.py):
+ * a rib's foot from the spine (along y), the top of the cage's vertebra, the spine's
+ * piece going down (its chord along y), the tail's segment (along -y), the skull, the
+ * wing and the leg (along y); the variants' bits
+ */
+export const DRAGON_BONE = {
+  ribFoot: 58,
+  spineTop: 90,
+  spineLength: 120,
+  tailLength: 85,
+  skullLength: 100,
+  wingLength: 170,
+  legLength: 80,
+  bits: {
+    skull: 1,
+    rib: 2,
+    spine: 4,
+    pelvis: 8,
+    tail: 16,
+    tailTip: 32,
+    wing: 64,
+    leg: 128,
+  },
+};
+
+/**
+ * A bone face's colour by its outward normal: snow (some frost) on the faces turned
+ * up, the weathered grey under, ivory (lighter, greyer by turns) on the sides
+ */
+function dragonShade(
+  nz: number,
+  k: number,
+  palette?: readonly string[]
+): string {
+  if (nz > 0.45) {
+    return k % 5 === 2 ? DRAGON_FROST : DRAGON_SNOW;
+  }
+  if (palette) {
+    return palette[k % palette.length];
+  }
+  if (nz < -0.35) {
+    return DRAGON_GREY_DARK;
+  }
+  return [DRAGON_IVORY, DRAGON_IVORY_LIGHT, DRAGON_IVORY, DRAGON_GREY][k % 4];
+}
+
+/** A quad coloured by its normal out of `center` (dragonShade) */
+function dragonQuad(
+  b: LowPolyBuilder,
+  p: readonly Vec[],
+  center: Vec,
+  k: number,
+  palette?: readonly string[]
+) {
+  const c = [0, 1, 2].map(
+    (i) => (p[0][i] + p[1][i] + p[2][i] + p[3][i]) / 4 - center[i]
+  );
+  const nz = c[2] / (Math.hypot(c[0], c[1], c[2]) || 1);
+  const color = dragonShade(nz, k, palette);
+  b.tri(p[0], p[1], p[2], color);
+  b.tri(p[0], p[2], p[3], color);
+}
+
+/**
+ * A bone along `points` (its radius at each), `sides` faces round, open at its ends
+ * (sunk, or joined to the next): its rings carried along it (no twist), snow on the
+ * faces turned up (dragonShade)
+ */
+function dragonTube(
+  b: LowPolyBuilder,
+  points: readonly Vec[],
+  radii: readonly number[],
+  sides = 5,
+  palette?: readonly string[]
+) {
+  const n = points.length;
+  const tangent = (i: number) => {
+    const a = points[Math.max(0, i - 1)];
+    const c = points[Math.min(n - 1, i + 1)];
+    return new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize();
+  };
+  let t = tangent(0);
+  let u = new Vector3()
+    .crossVectors(
+      t,
+      Math.abs(t.z) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1)
+    )
+    .normalize();
+  const rings: Vec[][] = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      // (the last ring's side carried onto this one's plane)
+      t = tangent(i);
+      u = u.addScaledVector(t, -u.dot(t)).normalize();
+    }
+    const w = new Vector3().crossVectors(t, u);
+    const p = points[i];
+    rings.push(
+      Array.from({ length: sides }, (_, s) => {
+        const a = (s / sides) * Math.PI * 2;
+        const cos = Math.cos(a) * radii[i];
+        const sin = Math.sin(a) * radii[i];
+        return [
+          p[0] + u.x * cos + w.x * sin,
+          p[1] + u.y * cos + w.y * sin,
+          p[2] + u.z * cos + w.z * sin,
+        ] as Vec;
+      })
+    );
+  }
+  for (let i = 0; i + 1 < n; i++) {
+    const mid: Vec = [
+      (points[i][0] + points[i + 1][0]) / 2,
+      (points[i][1] + points[i + 1][1]) / 2,
+      (points[i][2] + points[i + 1][2]) / 2,
+    ];
+    for (let s = 0; s < sides; s++) {
+      const s1 = (s + 1) % sides;
+      dragonQuad(
+        b,
+        [rings[i][s], rings[i][s1], rings[i + 1][s1], rings[i + 1][s]],
+        mid,
+        i * 3 + s,
+        palette
+      );
+    }
+  }
+}
+
+/** A point along a polyline through `points` at share `t` (0..1 of its segments) */
+function dragonAlong(points: readonly Vec[], t: number): Vec {
+  const f = Math.min(
+    points.length - 1.0001,
+    Math.max(0, t * (points.length - 1))
+  );
+  const i = Math.floor(f);
+  const k = f - i;
+  return [0, 1, 2].map(
+    (j) => points[i][j] * (1 - k) + points[i + 1][j] * k
+  ) as Vec;
+}
+
+/**
+ * The dragon's skeleton (`dragonbone`, tools/hub/dragon_bones.py), one piece per
+ * variant (the prop's 6th number's low bits, under its slope span: island.ts
+ * SLOPED_PROPS, each piece leaning with the ground along its y), ivory and grey bone,
+ * snow on the faces turned up:
+ *
+ * - 1: the skull along +y (its back at the origin, its snout ~100 on), its upper jaw
+ *   raised off the lower one lying on the ground, teeth, empty orbits, two great horns
+ *   swept back and up;
+ * - 2: a segment of the rib cage: its vertebra on top (along x, ~92 up) and a pair of
+ *   ribs arching down to the ground either side (their feet at y ±58): the kart drives
+ *   under them along x;
+ * - 4: the spine going down from the cage's top (the origin, 90 up) to the ground
+ *   (~120 along +y, curving): the neck, the tail's root;
+ * - 8: the pelvis on the cage's segment (as 2: its blades over the spine);
+ * - 16: a segment of the tail on the ground from its big end (the origin) along -y,
+ *   tapering, its spines up;
+ * - 32: the tail's tip: a bony spade;
+ * - 64: a wing along +y: its arm raised from the shoulder (the origin) to the elbow,
+ *   down to the wrist, four long fingers fanning to the ground, rags of membrane;
+ * - 128: a leg lying along +y, its knee up, four toes clawed into the ground.
+ *
+ * Within their solids (island.ts SOLID_VARIANTS): the skull's, the ribs' feet, the leg's
+ */
+function dragonBoneParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = DRAGON_BONE.bits;
+  part(bits.skull, 1, 0, () => dragonSkull(b));
+  part(bits.rib, 1, 0, () => dragonRibs(b));
+  part(bits.spine, 1, 0, () => {
+    const { spineTop, spineLength } = DRAGON_BONE;
+    const points: Vec[] = [];
+    const radii: number[] = [];
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8;
+      // (level as it leaves the cage, down to the ground, a little into it)
+      points.push([
+        -14 * Math.sin(Math.PI * t),
+        spineLength * t,
+        spineTop * (1 - t) ** 2 * (1 + 2 * t) - 3 * t,
+      ]);
+      radii.push(5 - 1.4 * t);
+    }
+    dragonTube(b, points, radii, 5);
+    // (each vertebra's spine, up)
+    for (let k = 0; k < 8; k++) {
+      const p = dragonAlong(points, (k + 0.5) / 8);
+      const r = radii[k];
+      dragonTube(
+        b,
+        [
+          [p[0], p[1], p[2] + r * 0.6],
+          [p[0], p[1] - 2, p[2] + r + 5 - k * 0.3],
+        ],
+        [1.6, 0.3],
+        4
+      );
+    }
+  });
+  part(bits.pelvis, 1, 0, () => {
+    for (const s of [-1, 1]) {
+      // (its blade over the spine, a little thick, its bar down to the hip)
+      const top: Vec[] = [
+        [-20, s * 5, 92],
+        [12, s * 5, 95],
+        [16, s * 27, 80],
+        [-16, s * 31, 75],
+      ];
+      const under = top.map(([x, y, z]) => [x, y, z - 3] as Vec);
+      dragonQuad(b, top, [0, s * 16, 70], 0);
+      dragonQuad(
+        b,
+        [under[3], under[2], under[1], under[0]],
+        [0, s * 16, 99],
+        1
+      );
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        dragonQuad(
+          b,
+          [top[i], under[i], under[j], top[j]],
+          [-2, s * 16, 85],
+          i
+        );
+      }
+      dragonTube(
+        b,
+        [
+          [-8, s * 28, 78],
+          [-14, s * 40, 60],
+          [-22, s * 50, 40],
+        ],
+        [3, 2.6, 3.2],
+        5
+      );
+    }
+    b.blob([-4, 0, 95], 6, 4, DRAGON_IVORY_LIGHT, 0.15);
+  });
+  part(bits.tail, 1, 0, () => {
+    const { tailLength } = DRAGON_BONE;
+    const points: Vec[] = [];
+    const radii: number[] = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      points.push([5 * Math.sin(Math.PI * 2 * t), -tailLength * t, 1.2]);
+      radii.push(4 - 1.1 * t);
+    }
+    dragonTube(b, points, radii, 5);
+    for (let k = 0; k < 6; k++) {
+      const p = dragonAlong(points, (k + 0.5) / 6);
+      const r = radii[k];
+      b.tri(
+        [p[0], p[1] + 2.5, p[2] + r * 0.7],
+        [p[0], p[1] - 2.5, p[2] + r * 0.7],
+        [p[0], p[1] - 3.5, p[2] + r + 4 - k * 0.4],
+        DRAGON_IVORY,
+        true
+      );
+    }
+  });
+  part(bits.tailTip, 1, 0, () => {
+    dragonTube(
+      b,
+      [
+        [0, 0, 1.2],
+        [2, -14, 1.4],
+        [0, -30, 1.8],
+      ],
+      [2.9, 2.2, 1.6],
+      5
+    );
+    // (the spade: a flat diamond, its ridge raised)
+    const ridge: Vec = [0, -46, 4.5];
+    const rim: Vec[] = [
+      [0, -28, 2],
+      [14, -46, 2.5],
+      [0, -72, 2],
+      [-14, -46, 2.5],
+    ];
+    for (let i = 0; i < 4; i++) {
+      b.tri(
+        rim[i],
+        rim[(i + 1) % 4],
+        ridge,
+        i % 2 ? DRAGON_GREY : DRAGON_IVORY,
+        true
+      );
+    }
+  });
+  part(bits.wing, 1, 0, () => dragonWing(b));
+  part(bits.leg, 1, 0, () => dragonLeg(b));
+}
+
+/** The cage's segment: its vertebra along x on top, its two ribs down to y ±58 */
+function dragonRibs(b: LowPolyBuilder) {
+  const top = DRAGON_BONE.spineTop + 2;
+  dragonTube(
+    b,
+    [
+      [-15, 0, top - 2],
+      [0, 0, top],
+      [15, 0, top - 2],
+    ],
+    [4.5, 5.2, 4.5],
+    5
+  );
+  dragonTube(
+    b,
+    [
+      [0, 0, top + 3],
+      [-3, 0, top + 12],
+      [-6, 0, top + 21],
+    ],
+    [2.6, 1.6, 0.3],
+    4
+  );
+  // (across y, z: out from the spine, its widest at mid-height, its foot sunk)
+  const curve = [
+    [4, 91],
+    [22, 88],
+    [40, 80],
+    [53, 66],
+    [61, 48],
+    [64, 30],
+    [62, 12],
+    [59, -4],
+    [57, -18],
+  ];
+  const radii = [3.2, 3.6, 4, 4.3, 4.4, 4.3, 4, 3.8, 3.6];
+  for (const s of [-1, 1]) {
+    dragonTube(
+      b,
+      curve.map(([y, z], i) => [-0.9 * i, s * y, z] as Vec),
+      radii,
+      5
+    );
+  }
+}
+
+/**
+ * The skull along +y: its upper part (cranium and upper jaw) lofted through its
+ * sections and raised round its hinge (the jaw ajar), its lower jaw on the ground
+ */
+function dragonSkull(b: LowPolyBuilder) {
+  // (the upper part raised round the hinge at y 14, z 8)
+  const lift = (14 * Math.PI) / 180;
+  const cos = Math.cos(lift);
+  const sin = Math.sin(lift);
+  const up = ([x, y, z]: Vec): Vec => [
+    x,
+    14 + (y - 14) * cos - (z - 8) * sin,
+    8 + (z - 8) * cos + (y - 14) * sin,
+  ];
+  // Its sections: y, half width, bottom, top
+  const sections = [
+    [0, 17, 6, 34],
+    [18, 22, 6, 40],
+    [38, 19, 7, 33],
+    [58, 13, 8, 24],
+    [80, 10, 9, 18],
+    [100, 7, 9, 13],
+  ];
+  const ring = ([y, hw, zb, zt]: number[]): Vec[] => {
+    const mid = zb + (zt - zb) * 0.45;
+    return (
+      [
+        [-hw, y, zb],
+        [-hw * 1.05, y, mid],
+        [-hw * 0.6, y, zt],
+        [hw * 0.6, y, zt],
+        [hw * 1.05, y, mid],
+        [hw, y, zb],
+      ] as Vec[]
+    ).map(up);
+  };
+  const rings = sections.map(ring);
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const [y0, , zb0, zt0] = sections[i];
+    const [y1, , zb1, zt1] = sections[i + 1];
+    const center = up([0, (y0 + y1) / 2, (zb0 + zt0 + zb1 + zt1) / 4]);
+    for (let s = 0; s < 6; s++) {
+      const s1 = (s + 1) % 6;
+      dragonQuad(
+        b,
+        [rings[i][s], rings[i][s1], rings[i + 1][s1], rings[i + 1][s]],
+        center,
+        i * 2 + s
+      );
+    }
+  }
+  // (its back and its snout closed)
+  for (const [k, face] of [
+    [0, -1],
+    [rings.length - 1, 1],
+  ]) {
+    const r = rings[k];
+    const center = up([0, sections[k][0] - face * 6, 20]);
+    dragonQuad(b, [r[0], r[1], r[4], r[5]], center, 1);
+    dragonQuad(b, [r[1], r[2], r[3], r[4]], center, 2);
+  }
+  // The orbits: empty, dark, under a brow ridge; the nostrils
+  for (const s of [-1, 1]) {
+    // (on its upper side's face, its normal out (0.86, 0.51), along y and the slant)
+    const c: Vec = [s * 16.6, 35, 26];
+    const n: Vec = [s * 0.86, 0, 0.51];
+    const slant: Vec = [-s * 0.51, 0, 0.86];
+    const at = (dy: number, ds: number): Vec =>
+      up([
+        c[0] + slant[0] * ds + n[0] * 0.6,
+        c[1] + dy,
+        c[2] + slant[2] * ds + n[2] * 0.6,
+      ]);
+    const eye = [at(-7, 0), at(0, 4.5), at(7, 0.5), at(0, -4)];
+    b.tri(eye[0], eye[1], eye[2], DRAGON_HOLLOW, true);
+    b.tri(eye[0], eye[2], eye[3], DRAGON_HOLLOW, true);
+    dragonTube(
+      b,
+      [up([s * 13, 26, 35]), up([s * 16.5, 35, 33.5]), up([s * 16, 45, 30])],
+      [2.2, 2.6, 1.8],
+      4
+    );
+    b.tri(
+      up([s * 2, 90, 13.6]),
+      up([s * 6, 93, 13.4]),
+      up([s * 3, 96, 13.2]),
+      DRAGON_HOLLOW,
+      true
+    );
+  }
+  // The teeth: down from the upper jaw, up from the lower, a fang each side
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 6; k++) {
+      const y = 50 + k * 8.5;
+      const hw = 13 - (k * 6) / 6;
+      const zb = 8 + k * 0.2;
+      const long = k === 4 ? 9 : 4.5;
+      b.tri(
+        up([s * hw * 0.92, y - 2, zb]),
+        up([s * hw * 0.92, y + 2, zb]),
+        up([s * hw * 0.88, y, zb - long]),
+        DRAGON_IVORY_LIGHT,
+        true
+      );
+    }
+    for (let k = 0; k < 5; k++) {
+      const y = 40 + k * 11;
+      const x = s * (15 - k * 1.7);
+      b.tri(
+        [x, y - 2, 5],
+        [x, y + 2, 5],
+        [x * 0.98, y + 0.5, 10],
+        DRAGON_IVORY_LIGHT,
+        true
+      );
+    }
+    // (its lower jaw lying on the ground, half sunk)
+    dragonTube(
+      b,
+      [
+        [s * 17, 12, 5],
+        [s * 15, 50, 3.5],
+        [s * 7, 96, 3],
+      ],
+      [3.8, 3.1, 2.7],
+      4
+    );
+    // (its great horns swept back and up, its small spikes along its back)
+    dragonTube(
+      b,
+      [
+        up([s * 13, 8, 32]),
+        up([s * 24, -4, 48]),
+        up([s * 32, -20, 62]),
+        up([s * 34, -36, 80]),
+        up([s * 30, -44, 96]),
+      ],
+      [7, 5.8, 4.4, 2.6, 0.3],
+      5,
+      [DRAGON_HORN, DRAGON_GREY_DARK, DRAGON_HORN]
+    );
+    for (const [x, z] of [
+      [16, 20],
+      [11, 28],
+    ]) {
+      dragonTube(
+        b,
+        [up([s * x, 2, z]), up([s * (x + 9), -10, z + 3])],
+        [2.4, 0.2],
+        4
+      );
+    }
+  }
+  dragonTube(
+    b,
+    [
+      [-7, 96, 3],
+      [7, 96, 3],
+    ],
+    [2.7, 2.7],
+    4
+  );
+  dragonTube(b, [up([0, 4, 36]), up([0, -8, 48])], [3, 0.2], 4);
+}
+
+/**
+ * A wing along +y: the arm from the shoulder (the origin) up to the elbow and down to
+ * the wrist, its thumb's claw, four fingers fanning down to the ground, rags of its
+ * membrane between them and from the arm
+ */
+function dragonWing(b: LowPolyBuilder) {
+  const elbow: Vec = [-6, 46, 52];
+  const wrist: Vec = [-20, 104, 24];
+  dragonTube(b, [[0, 0, 6], [-4, 22, 30], elbow], [4.6, 4, 4.8], 5);
+  dragonTube(b, [elbow, [-14, 78, 42], wrist], [3.8, 3.2, 3.8], 5);
+  dragonTube(
+    b,
+    [
+      [-4, 50, 50],
+      [-11, 80, 39],
+      [-17, 102, 22],
+    ],
+    [2, 1.8, 2],
+    4
+  );
+  b.blob(elbow, 5.4, 5, DRAGON_IVORY, 0.15);
+  b.blob(wrist, 5, 4.4, DRAGON_IVORY_LIGHT, 0.15);
+  dragonTube(b, [wrist, [-12, 110, 30], [-8, 108, 35]], [1.8, 1.1, 0.2], 4, [
+    DRAGON_CLAW,
+  ]);
+  const tips: Vec[] = [
+    [-92, 150, -1],
+    [-64, 172, -1],
+    [-30, 178, -1],
+    [0, 166, -1.5],
+  ];
+  const fingers = tips.map((tip, i) => {
+    const mid: Vec = [
+      (wrist[0] + tip[0]) / 2,
+      (wrist[1] + tip[1]) / 2,
+      (wrist[2] + tip[2]) / 2 + 12 - i * 2,
+    ];
+    const points = [wrist, mid, tip];
+    dragonTube(b, points, [2.4, 1.6, 0.5], 4);
+    return points;
+  });
+  // The membrane's rags (dry, torn: two-sided)
+  const f = (i: number, t: number) => dragonAlong(fingers[i], t);
+  const rag = (a: Vec, c: Vec, d: Vec, k: number) =>
+    b.tri(a, c, d, DRAGON_MEMBRANE[k % DRAGON_MEMBRANE.length], true);
+  rag(f(0, 0.1), f(0, 0.8), f(1, 0.6), 0);
+  rag(f(0, 0.1), f(1, 0.6), f(1, 0.15), 1);
+  rag(f(1, 0.3), f(1, 0.9), f(2, 0.45), 2);
+  rag(f(2, 0.55), f(2, 0.95), f(3, 0.8), 0);
+  rag(f(3, 0.2), f(3, 0.7), [-2, 120, 0], 1);
+  rag([0, 6, 8], elbow, [-36, 64, 0], 2);
+  rag(dragonAlong([elbow, wrist], 0.5), wrist, [-34, 96, 2], 0);
+}
+
+/** A leg lying along +y: its thigh from the body to the knee, its shin down to the
+ * ankle, four toes spread on the ground, their claws hooked into it */
+function dragonLeg(b: LowPolyBuilder) {
+  const knee: Vec = [3, 34, 26];
+  const ankle: Vec = [6, 60, 3];
+  dragonTube(b, [[0, 0, 12], [2, 18, 24], knee], [5, 4.2, 4.8], 5);
+  dragonTube(b, [knee, [5, 48, 14], ankle], [4, 3.4, 3.6], 5);
+  b.blob(knee, 5.4, 5, DRAGON_IVORY, 0.15);
+  b.blob(ankle, 4.4, 3.6, DRAGON_IVORY_LIGHT, 0.15);
+  for (const [x, y] of [
+    [-8, 76],
+    [2, 82],
+    [12, 81],
+    [20, 72],
+  ]) {
+    const end: Vec = [x, y, 1.5];
+    const dx = x - ankle[0];
+    const dy = y - ankle[1];
+    const n = Math.hypot(dx, dy);
+    dragonTube(
+      b,
+      [ankle, [(ankle[0] + x) / 2, (ankle[1] + y) / 2, 3.5], end],
+      [2.2, 1.8, 1.5],
+      4
+    );
+    dragonTube(
+      b,
+      [
+        end,
+        [x + (dx / n) * 4, y + (dy / n) * 4, 2.6],
+        [x + (dx / n) * 8, y + (dy / n) * 8, -1.5],
+      ],
+      [1.5, 1, 0.15],
+      4,
+      [DRAGON_CLAW]
+    );
+  }
+}
 
 /**
  * Neon Harbour's circuit pieces (`harbourkit`, `harbourtunnel`, tools/hub/circuits.py
@@ -9313,13 +10212,18 @@ function slab(
   }
 }
 
-/** A glowing stroke on a face y = constant, from (x0, z0) to (x1, z1), w wide */
+/**
+ * A glowing stroke on a face y = constant, from (x0, z0) to (x1, z1), w wide (or a
+ * painted one: its `color`, not `bright`)
+ */
 function runeStroke(
   b: LowPolyBuilder,
   y: number,
   from: [number, number],
   to: [number, number],
-  w = 0.36
+  w = 0.36,
+  color = RUNE_GLOW,
+  bright = true
 ) {
   const [x0, z0] = from;
   const [x1, z1] = to;
@@ -9332,8 +10236,8 @@ function runeStroke(
     [x1 + nx, y, z1 + nz],
     [x1 - nx, y, z1 - nz],
     [x0 - nx, y, z0 - nz],
-    RUNE_GLOW,
-    true,
+    color,
+    bright,
     true
   );
 }
@@ -9575,9 +10479,14 @@ function greatHall(b: LowPolyBuilder) {
  * Valhalla's longship drawn up on its rollers (valhalla_hall.py), along y, its dragon
  * prow toward +y: a clinker hull in strakes, its sheer rising to the stem and the
  * curled stern, a deck, the mast and its striped sail, a row of shields along each
- * gunwale, props holding it upright. Within half 10 x 34 (island.ts SOLID_VARIANTS)
+ * gunwale, props holding it upright (`beached`; afloat, none: the Viking village's
+ * drakkar). Within half 10 x 34 (island.ts SOLID_VARIANTS)
  */
-function longship(b: LowPolyBuilder) {
+function longship(
+  b: LowPolyBuilder,
+  beached = true,
+  shield: typeof roundShield = roundShield
+) {
   const half = 30;
   const beam = (y: number) =>
     Math.max(0.4, 7 * Math.pow(Math.max(0, 1 - (y / half) ** 2), 0.7));
@@ -9687,7 +10596,7 @@ function longship(b: LowPolyBuilder) {
   let paint = 0;
   for (let y = -20; y <= 20; y += 5) {
     for (const s of [-1, 1]) {
-      roundShield(
+      shield(
         b,
         [s * (beam(y) + 0.3), y, sheer(y) - 1.4],
         s,
@@ -9698,6 +10607,9 @@ function longship(b: LowPolyBuilder) {
     }
   }
   // The rollers under its keel, the props holding it upright
+  if (!beached) {
+    return;
+  }
   for (const y of [-17, 0, 17]) {
     b.prism([-8, y, 0.7], [8, y, 0.7], 0.7, 0.7, 6, WOOD_DARK);
   }
@@ -9921,6 +10833,733 @@ function ghostTree(b: LowPolyBuilder) {
   for (const tip of tips) {
     b.blob(tip, 0.6, 0.6, GHOST_GLOW, 0.2, true);
   }
+}
+
+// ---- Skjaldvik, the Viking village in the taiga (tools/hub/viking_village.py) ----
+
+const VIK_LOG = "#6b4a30";
+const VIK_LOG_LIGHT = "#86603c";
+const VIK_LOG_DARK = "#463022";
+const VIK_THATCH = ["#5b4a30", "#4a3c26"];
+const VIK_SHINGLE = [NORD_ROOF, NORD_ROOF_DARK];
+const VIK_TURF = "#4f6a3a";
+const VIK_SHUTTER = "#3a2a1e";
+const VIK_HIDE = "#b48a5a";
+const VIK_HIDE_DARK = "#8f6a42";
+const VIK_PAINT_RED = "#a8302a";
+/** The shields' paints: each face in two of them (vikingShield) */
+const VIK_SHIELDS = [
+  ["#b8352c", "#e6dcc4"],
+  ["#2f5c9c", "#e6dcc4"],
+  ["#d6a637", "#1f1f24"],
+  ["#3f7a4a", "#d6a637"],
+  ["#e6dcc4", "#b8352c"],
+] as const;
+
+/**
+ * The village's pieces (model units, a map px each 1.5 at scale 100): the variants'
+ * bits; a longhouse's and the great hall's numbers (vikingHouse: their walls' half
+ * width and half length, their walls' height, their ridge's, the roof's overhang);
+ * the drakkar's draft (its model sunk so, its keel under the water); the pier (its
+ * half width, from y0 to y1 along +y, its land end at the origin, its deck's height);
+ * the gate's posts (at x ±post)
+ */
+export const VIKING_VILLAGE = {
+  bits: { house: 1, hall: 2, drakkar: 4, pier: 8, gate: 16 },
+  house: { w: 7.5, l: 18, wall: 6, ridge: 15, over: 1.6 },
+  hall: { w: 13, l: 29, wall: 8.5, ridge: 24, over: 2.2 },
+  draft: 4.2,
+  pier: { half: 4.5, y0: -4, y1: 52, deck: 1.4 },
+  gate: { post: 12 },
+};
+/**
+ * The village's small pieces' bits; a palisade's section's length (along x)
+ */
+export const VIKING_PROP = {
+  bits: {
+    palisade: 1,
+    rack: 2,
+    barrels: 4,
+    campfire: 8,
+    brazier: 16,
+    hide: 32,
+    woodpile: 64,
+    runestone: 128,
+  },
+  palisade: 36,
+};
+
+type VikingHouseSize = typeof VIKING_VILLAGE.house;
+
+/**
+ * A painted round shield at c facing along (nx, ny): its face in eight sectors of its
+ * two paints (a pinwheel), a rim of dark wood, a small iron boss (roundShield's
+ * lighter cousin: a few dozen on a hall)
+ */
+function vikingShield(
+  b: LowPolyBuilder,
+  c: Vec,
+  nx: number,
+  ny: number,
+  r: number,
+  color: string
+) {
+  const pair = VIK_SHIELDS.find(([first]) => first === color) ?? VIK_SHIELDS[0];
+  const t = 0.25;
+  const at = (a: number, rr: number, out: number): Vec => [
+    c[0] + nx * out - ny * Math.cos(a) * rr,
+    c[1] + ny * out + nx * Math.cos(a) * rr,
+    c[2] + Math.sin(a) * rr,
+  ];
+  const sides = 8;
+  const centre: Vec = [c[0] + nx * t, c[1] + ny * t, c[2]];
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    b.tri(centre, at(a0, r, t), at(a1, r, t), pair[i % 2], true);
+    quad(
+      b,
+      at(a0, r, t),
+      at(a1, r, t),
+      at(a1, r * 1.05, -t),
+      at(a0, r * 1.05, -t),
+      NORD_WOOD_DARK,
+      false,
+      true
+    );
+  }
+  const tip: Vec = [c[0] + nx * (t + 0.6), c[1] + ny * (t + 0.6), c[2]];
+  for (let i = 0; i < 4; i++) {
+    const a0 = (i / 4) * Math.PI * 2 + 0.4;
+    const a1 = ((i + 1) / 4) * Math.PI * 2 + 0.4;
+    b.tri(at(a0, r * 0.28, t), at(a1, r * 0.28, t), tip, NORD_IRON, true);
+  }
+}
+
+/**
+ * A carved dragon's head at the end of a gable's board (its base), its neck rising
+ * out along x (`sx`), its snout out of the gable along y (`sy`), k its size
+ */
+function vikingDragonHead(
+  b: LowPolyBuilder,
+  base: Vec,
+  sx: number,
+  sy: number,
+  k: number,
+  color: string,
+  eye: string
+) {
+  const neck: Vec = [base[0] + sx * 0.7 * k, base[1], base[2] + 1.6 * k];
+  b.prism(base, neck, 0.42 * k, 0.4 * k, 4, color);
+  const snout: Vec = [
+    neck[0] + sx * 0.3 * k,
+    neck[1] + sy * 2.6 * k,
+    neck[2] + 0.1 * k,
+  ];
+  b.prism(neck, snout, 0.55 * k, 0.16 * k, 4, color);
+  // (its open jaw, its crest behind, its eyes)
+  b.prism(
+    [neck[0], neck[1], neck[2] - 0.35 * k],
+    [neck[0] + sx * 0.2 * k, neck[1] + sy * 2 * k, neck[2] - 1 * k],
+    0.3 * k,
+    0.08 * k,
+    3,
+    color
+  );
+  b.tri(
+    [neck[0], neck[1], neck[2] + 0.3 * k],
+    [neck[0], neck[1] - sy * 1.3 * k, neck[2] + 0.2 * k],
+    [neck[0], neck[1] - sy * 0.4 * k, neck[2] + 1.5 * k],
+    color,
+    true
+  );
+  for (const side of [-1, 1]) {
+    b.tri(
+      [neck[0] + side * 0.5 * k, neck[1] + sy * 0.6 * k, neck[2] + 0.35 * k],
+      [neck[0] + side * 0.5 * k, neck[1] + sy * 1 * k, neck[2] + 0.35 * k],
+      [neck[0] + side * 0.45 * k, neck[1] + sy * 0.8 * k, neck[2] + 0.6 * k],
+      eye,
+      true
+    );
+  }
+}
+
+/**
+ * A longhouse (`hall`: the great hall) along y, its door at its front gable (+y): its
+ * stone footing carried down under the ground, walls of round logs (their courses
+ * crossing at the corners, their cut ends out), boarded gables, a steep roof (dark
+ * thatch with a turf ridge on a house, dark shingles on the hall) past the gables,
+ * crossed bargeboards at both gables ending in carved dragon heads, a smoke hole, its
+ * shutters lit at night (lamp); the hall's doors open on its fire (glowing), its
+ * carved posts, painted shields under its eaves. Within its walls' half width + 1.1,
+ * half length + 1.1 (island.ts SOLID_VARIANTS)
+ */
+function vikingHouse(b: LowPolyBuilder, s: VikingHouseSize, hall: boolean) {
+  const { w, l, wall, ridge, over } = s;
+  const foot = 0.6;
+  const roof = hall ? VIK_SHINGLE : VIK_THATCH;
+  b.box(
+    [0, 0, FOOTING_Z],
+    2 * w + 1.4,
+    2 * l + 1.4,
+    foot - FOOTING_Z,
+    0,
+    NORD_STONE_DARK
+  );
+  b.box([0, 0, foot], 2 * w - 0.6, 2 * l - 0.6, wall - foot, 0, VIK_LOG_DARK);
+  // The log walls: the long walls' courses, the gables' between them
+  const courses = hall ? 6 : 4;
+  const r = (wall - foot) / (2 * courses);
+  for (let k = 0; k < courses; k++) {
+    const z = foot + r * (2 * k + 1);
+    for (const side of [-1, 1]) {
+      b.prism(
+        [side * w, -side * (l + 1), z],
+        [side * w, side * (l + 1), z],
+        r * 1.1,
+        r * 1.1,
+        5,
+        k % 2 ? VIK_LOG : VIK_LOG_LIGHT,
+        STUMP_CUT
+      );
+      b.prism(
+        [-side * (w + 1), side * l, z + r * 0.5],
+        [side * (w + 1), side * l, z + r * 0.5],
+        r,
+        r,
+        5,
+        k % 2 ? VIK_LOG_LIGHT : VIK_LOG,
+        STUMP_CUT
+      );
+    }
+  }
+  // The gables: boarded up to the roof
+  const reach = w + over;
+  const eave = wall + 0.2;
+  const roofAt = (x: number) =>
+    eave + (ridge - eave) * (1 - Math.abs(x) / reach);
+  for (const side of [-1, 1]) {
+    const y = side * (l + 0.2);
+    const outline: Vec[] = [
+      [-w, y, wall],
+      [w, y, wall],
+      [w, y, roofAt(w)],
+      [0, y, ridge - 0.3],
+      [-w, y, roofAt(w)],
+    ];
+    for (let i = 1; i + 1 < outline.length; i++) {
+      b.tri(outline[0], outline[i], outline[i + 1], VIK_LOG_DARK, true);
+    }
+    for (const x of [-w * 0.5, 0, w * 0.5]) {
+      const yy = y + side * 0.12;
+      quad(
+        b,
+        [x - 0.3, yy, wall],
+        [x + 0.3, yy, wall],
+        [x + 0.3, yy, roofAt(x) - 0.4],
+        [x - 0.3, yy, roofAt(x) - 0.4],
+        VIK_LOG
+      );
+    }
+  }
+  // The roof: its two sides past the gables, in strips and two courses, the eaves'
+  // thick edge, its ridge (turf on a house, a beam on the hall), the smoke hole
+  const len = l + over + 0.6;
+  const strips = hall ? 6 : 4;
+  for (let k = 0; k < strips; k++) {
+    const y0 = -len + (2 * len * k) / strips;
+    const y1 = -len + (2 * len * (k + 1)) / strips;
+    for (const side of [-1, 1]) {
+      const at = (y: number, t: number): Vec => [
+        side * reach * (1 - t),
+        y,
+        eave + (ridge - eave) * t,
+      ];
+      for (let c = 0; c < 2; c++) {
+        quad(
+          b,
+          at(y0, c / 2),
+          at(y1, c / 2),
+          at(y1, (c + 1) / 2),
+          at(y0, (c + 1) / 2),
+          roof[(k + c) % 2],
+          false,
+          true
+        );
+      }
+      quad(
+        b,
+        [side * reach, y0, eave],
+        [side * reach, y1, eave],
+        [side * reach, y1, eave - 0.9],
+        [side * reach, y0, eave - 0.9],
+        roof[1],
+        false,
+        true
+      );
+    }
+  }
+  b.prism(
+    [0, -len, ridge + 0.2],
+    [0, len, ridge + 0.2],
+    0.8,
+    0.8,
+    4,
+    hall ? NORD_WOOD_DARK : VIK_TURF
+  );
+  b.box([0, hall ? 0 : -l * 0.3, ridge - 0.6], 2.4, 3.2, 1.8, 0, VIK_LOG_DARK);
+  // The crossed bargeboards at both gables, their carved dragon heads
+  const k = hall ? 1.5 : 1;
+  for (const side of [-1, 1]) {
+    const y = side * (len + 0.15);
+    const slope = (ridge - eave) / reach;
+    for (const across of [-1, 1]) {
+      const start: Vec = [across * reach, y, eave - 0.3];
+      const cross = 3 * k;
+      const tip: Vec = [-across * cross, y, ridge + cross * slope];
+      b.prism(start, tip, 0.45 * k, 0.4 * k, 4, VIK_LOG_LIGHT);
+      vikingDragonHead(
+        b,
+        tip,
+        -across,
+        side,
+        k,
+        hall ? NORD_WOOD_LIGHT : VIK_LOG_LIGHT,
+        hall ? NORD_GOLD : VIK_PAINT_RED
+      );
+    }
+  }
+  // The door at the front gable, its posts and lintel
+  const front = l + r + 0.2;
+  const dw = hall ? 3.2 : 1.8;
+  const dh = hall ? 7 : 4.6;
+  quad(
+    b,
+    [-dw, front, foot],
+    [dw, front, foot],
+    [dw, front, foot + dh],
+    [-dw, front, foot + dh],
+    hall ? HALL_FIRE : VIK_SHUTTER,
+    hall
+  );
+  for (const x of [-dw - 0.5, dw + 0.5]) {
+    b.box([x, front, foot - 0.2], 1, 0.9, dh + 0.8, 0, NORD_WOOD_DARK);
+    if (hall) {
+      b.prism(
+        [x, front + 0.5, foot + dh + 0.6],
+        [x, front + 1.6, foot + dh + 2.2],
+        0.5,
+        0.15,
+        4,
+        NORD_GOLD
+      );
+    }
+  }
+  b.box([0, front, foot + dh], 2 * dw + 2.2, 0.9, 1, 0, NORD_WOOD_DARK);
+  // The shutters along the long walls, lit at night
+  const shutters = hall ? [-18, -6, 6, 18] : [-9, 7];
+  const zs = hall ? [4.4, 6.4] : [2.8, 4.4];
+  let id = 0;
+  for (const y of shutters) {
+    for (const side of [-1, 1]) {
+      const x = side * (w + r * 1.1 + 0.15);
+      lamp(b, id++, () =>
+        quad(
+          b,
+          [x, y - 0.9, zs[0]],
+          [x, y + 0.9, zs[0]],
+          [x, y + 0.9, zs[1]],
+          [x, y - 0.9, zs[1]],
+          VIK_SHUTTER,
+          false,
+          true
+        )
+      );
+    }
+  }
+  // The hall's painted shields under its eaves, both walls
+  if (hall) {
+    let paint = 0;
+    for (let y = -24; y <= 24; y += 8) {
+      for (const side of [-1, 1]) {
+        vikingShield(
+          b,
+          [side * (w + r * 1.1 + 0.4), y + 2.5, wall - 1.6],
+          side,
+          0,
+          1.7,
+          VIK_SHIELDS[paint++ % VIK_SHIELDS.length][0]
+        );
+      }
+    }
+  }
+}
+
+/** The pier (VIKING_VILLAGE.pier): planks on two beams on piles, two mooring posts */
+function vikingPier(b: LowPolyBuilder) {
+  const { half, y0, y1, deck } = VIKING_VILLAGE.pier;
+  const n = 10;
+  for (let k = 0; k < n; k++) {
+    const a = y0 + ((y1 - y0) * k) / n;
+    const c = y0 + ((y1 - y0) * (k + 1)) / n;
+    quad(
+      b,
+      [-half, a, deck],
+      [half, a, deck],
+      [half, c, deck],
+      [-half, c, deck],
+      k % 2 ? NORD_WOOD_LIGHT : VIK_LOG_LIGHT
+    );
+  }
+  for (const s of [-1, 1]) {
+    b.prism(
+      [s * (half - 0.3), y0, deck - 0.6],
+      [s * (half - 0.3), y1, deck - 0.6],
+      0.5,
+      0.5,
+      4,
+      NORD_WOOD_DARK
+    );
+    for (let y = y0 + 6; y <= y1; y += 10) {
+      b.prism(
+        [s * (half - 0.2), y, -9],
+        [s * (half - 0.2), y, deck + 0.4],
+        0.55,
+        0.55,
+        5,
+        VIK_LOG_DARK
+      );
+    }
+    b.prism(
+      [s * (half - 0.6), y1 - 1, deck],
+      [s * (half - 0.6), y1 - 1, deck + 3],
+      0.6,
+      0.5,
+      5,
+      VIK_LOG,
+      STUMP_CUT
+    );
+  }
+}
+
+/**
+ * The palisade's gate: two great posts (x ±post) ending in carved dragon heads, a
+ * lintel and its little roof with crossed boards, a shield on it; the kart drives
+ * between the posts
+ */
+function vikingGate(b: LowPolyBuilder) {
+  const { post } = VIKING_VILLAGE.gate;
+  for (const s of [-1, 1]) {
+    b.prism([s * post, 0, -5], [s * post, 0, 19], 1.8, 1.6, 6, VIK_LOG);
+    b.prism([s * post, 0, 19], [s * post, 0, 20.5], 1.6, 0.6, 6, VIK_LOG_LIGHT);
+    vikingDragonHead(
+      b,
+      [s * post, 1.2, 17],
+      0,
+      1,
+      1.3,
+      VIK_LOG_LIGHT,
+      VIK_PAINT_RED
+    );
+    // (its knotwork painted down the front)
+    for (let z = 4; z < 14; z += 3) {
+      runeStroke(
+        b,
+        1.65,
+        [s * post - 0.6, z],
+        [s * post + 0.6, z + 1.4],
+        0.3,
+        VIK_PAINT_RED,
+        false
+      );
+    }
+  }
+  b.box([0, 0, 14.5], 2 * post + 2.5, 2.4, 1.8, 0, VIK_LOG);
+  // (the lintel's little roof)
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [-post - 2, s * 2.2, 16.1],
+      [post + 2, s * 2.2, 16.1],
+      [post + 2, 0, 18.2],
+      [-post - 2, 0, 18.2],
+      NORD_ROOF,
+      false,
+      true
+    );
+  }
+  for (const s of [-1, 1]) {
+    b.prism(
+      [s * (post + 2), -2.4, 16],
+      [s * (post + 3.5), 0, 19.5],
+      0.35,
+      0.3,
+      4,
+      VIK_LOG_LIGHT
+    );
+  }
+  vikingShield(b, [0, 1.4, 15.4], 0, 1, 2.4, VIK_SHIELDS[0][0]);
+}
+
+/**
+ * Skjaldvik's buildings (tools/hub/viking_village.py), one per variant (the prop's
+ * 6th number, a bit each, VIKING_VILLAGE.bits), each within its solid (island.ts
+ * SOLID_VARIANTS): a longhouse (1), the great hall (2), the drakkar moored at the
+ * pier (4: Valhalla's longship afloat, its painted shields, its keel under the water),
+ * the pier (8: the kart rolls over it), the palisade's gate (16: the kart drives
+ * between its posts)
+ */
+function vikingVillageParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits, house, hall, draft } = VIKING_VILLAGE;
+  part(bits.house, 1, 0, () => vikingHouse(b, house, false));
+  part(bits.hall, 1, 0, () => vikingHouse(b, hall, true));
+  part(bits.drakkar, 1, 0, () => {
+    const from = b.vertexCount;
+    longship(b, false, vikingShield);
+    b.lift(from, -draft);
+  });
+  part(bits.pier, 1, 0, () => vikingPier(b));
+  part(bits.gate, 1, 0, () => vikingGate(b));
+}
+
+/**
+ * Skjaldvik's small pieces (tools/hub/viking_village.py), one per variant (the prop's
+ * 6th number, a bit each, VIKING_PROP.bits), each within its solid (island.ts
+ * SOLID_VARIANTS):
+ *
+ * - 1: a palisade's section along x (VIKING_PROP.palisade long): sharpened stakes, two
+ *   rails behind;
+ * - 2: a rack of painted round shields, a spear;
+ * - 4: three barrels, one lying;
+ * - 8: the campfire: a ring of stones, logs in a tipi, flames and embers glowing, two
+ *   log benches;
+ * - 16: an iron brazier on its three legs, glowing;
+ * - 32: a hide stretched on its frame of poles;
+ * - 64: a woodpile, its cut ends out;
+ * - 128: a runestone, its serpent's band and runes painted red
+ */
+function vikingPropParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = VIKING_PROP.bits;
+  part(bits.palisade, 1, 0, () => {
+    const half = VIKING_PROP.palisade / 2;
+    const stakes = 9;
+    for (let k = 0; k < stakes; k++) {
+      const x = -half + ((k + 0.5) * VIKING_PROP.palisade) / stakes;
+      const h = 10.5 + ((k * 5) % 3) * 0.8;
+      b.prism(
+        [x, 0, -6],
+        [x, 0, h],
+        1.45,
+        1.4,
+        4,
+        k % 2 ? VIK_LOG : VIK_LOG_DARK
+      );
+      b.prism([x, 0, h], [x, 0, h + 2.4], 1.4, 0.05, 4, VIK_LOG_LIGHT);
+    }
+    for (const z of [3, 7.5]) {
+      b.prism([-half, -1.6, z], [half, -1.6, z], 0.4, 0.4, 4, NORD_WOOD_DARK);
+    }
+  });
+  part(bits.rack, 1, 0, () => {
+    for (const x of [-6, 6]) {
+      b.prism([x, 0, -1], [x, 0, 8], 0.45, 0.4, 4, NORD_WOOD_DARK);
+    }
+    b.prism([-6.4, 0.4, 7], [6.4, 0.4, 7], 0.35, 0.35, 4, VIK_LOG);
+    for (const [k, x] of [-4, 0, 4].entries()) {
+      vikingShield(
+        b,
+        [x, 0.9, 4.6],
+        0,
+        1,
+        2.2,
+        VIK_SHIELDS[(k * 2 + 1) % VIK_SHIELDS.length][0]
+      );
+    }
+    b.prism([5.2, -0.9, 0], [6.5, 0.5, 11], 0.18, 0.18, 4, WOOD_DARK);
+    b.prism([6.5, 0.5, 11], [6.62, 0.63, 12.6], 0.35, 0.02, 4, NORD_IRON);
+  });
+  part(bits.barrels, 1, 0, () => {
+    for (const [x, y] of [
+      [-1.4, -0.6],
+      [1.5, -0.9],
+    ]) {
+      drum(b, x, y, 0, 3.6, 1.25, 1.25, 8, VIK_LOG_LIGHT, VIK_LOG);
+      drum(b, x, y, 1.6, 2.1, 1.33, 1.33, 8, NORD_IRON);
+    }
+    b.prism(
+      [-1.8, 2.2, 1.2],
+      [1.8, 2.2, 1.2],
+      1.2,
+      1.2,
+      8,
+      VIK_LOG_LIGHT,
+      VIK_LOG
+    );
+  });
+  part(bits.campfire, 1, 0, () => {
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      b.box(
+        [Math.cos(a) * 3.2, Math.sin(a) * 3.2, -0.3],
+        1.5,
+        1.1,
+        1.2,
+        a,
+        k % 2 ? NORD_STONE : NORD_STONE_DARK
+      );
+    }
+    drum(b, 0, 0, -0.1, 0.4, 2.4, 2.2, 6, EMBER, EMBER, true);
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + 0.5;
+      b.prism(
+        [Math.cos(a) * 2.3, Math.sin(a) * 2.3, 0.2],
+        [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 3.4],
+        0.35,
+        0.25,
+        4,
+        VIK_LOG_DARK
+      );
+    }
+    flame(b, 0, 0, 0.4, 1.6, 5.2, BRAZIER_FLAME);
+    flame(b, 0.3, 0.2, 0.4, 0.9, 3.6, BRAZIER_CORE);
+    flame(b, -0.9, 0.6, 0.4, 0.7, 2.6, BRAZIER_FLAME);
+    for (const s of [-1, 1]) {
+      b.prism(
+        [-3, s * 7, 0.7],
+        [3, s * 7, 0.7],
+        0.8,
+        0.8,
+        5,
+        VIK_LOG,
+        STUMP_CUT
+      );
+    }
+  });
+  part(bits.brazier, 1, 0, () => {
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + 0.3;
+      b.prism(
+        [Math.cos(a) * 2.1, Math.sin(a) * 2.1, -0.5],
+        [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 5.2],
+        0.25,
+        0.22,
+        4,
+        NORD_IRON
+      );
+    }
+    drum(b, 0, 0, 4.8, 6.6, 1, 2.3, 8, NORD_IRON);
+    drum(b, 0, 0, 6.3, 6.6, 2.1, 2.1, 8, EMBER, EMBER, true);
+    flame(b, 0, 0, 6.5, 1.4, 4.6, BRAZIER_FLAME);
+    flame(b, 0.2, 0.1, 6.5, 0.8, 3.2, BRAZIER_CORE);
+    flame(b, -1, 0.6, 6.5, 0.6, 2.4, BRAZIER_FLAME);
+  });
+  part(bits.hide, 1, 0, () => {
+    for (const x of [-4.2, 4.2]) {
+      b.prism([x, 0, -0.5], [x * 0.95, 0, 9], 0.3, 0.25, 4, VIK_LOG_DARK);
+    }
+    for (const z of [1.2, 8.4]) {
+      b.prism([-4.6, 0, z], [4.6, 0, z], 0.25, 0.25, 4, VIK_LOG_DARK);
+    }
+    const hide: Vec[] = [
+      [0, 0, 4.8],
+      [-3.3, 0, 2.2],
+      [-1, 0, 1.8],
+      [1.4, 0, 2],
+      [3.4, 0, 2.6],
+      [3, 0, 5],
+      [3.5, 0, 7.6],
+      [0.6, 0, 7.4],
+      [-2.2, 0, 7.8],
+      [-3.4, 0, 5.4],
+      [-3.3, 0, 2.2],
+    ];
+    for (let k = 1; k + 1 < hide.length; k++) {
+      b.tri(
+        hide[0],
+        hide[k],
+        hide[k + 1],
+        k % 3 ? VIK_HIDE : VIK_HIDE_DARK,
+        true
+      );
+    }
+    for (const [x0, z0, x1, z1] of [
+      [-3.3, 2.2, -4.2, 1.2],
+      [3.4, 2.6, 4.2, 1.2],
+      [3.5, 7.6, 4.2, 8.4],
+      [-2.2, 7.8, -4.1, 8.4],
+    ]) {
+      b.prism([x0, 0, z0], [x1, 0, z1], 0.1, 0.1, 3, ROPE);
+    }
+  });
+  part(bits.woodpile, 1, 0, () => {
+    for (let row = 0; row < 3; row++) {
+      const n = 4 - row;
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * 1.3;
+        const z = 0.6 + row * 1.1;
+        b.prism(
+          [x, -1.6, z],
+          [x, 1.6, z],
+          0.6,
+          0.6,
+          5,
+          (i + row) % 2 ? VIK_LOG : VIK_LOG_LIGHT,
+          STUMP_CUT
+        );
+      }
+    }
+    for (const x of [-3, 3]) {
+      b.prism([x, 0, -0.5], [x, 0, 3.8], 0.25, 0.2, 4, VIK_LOG_DARK);
+    }
+  });
+  part(bits.runestone, 1, 0, () => {
+    const outline: [number, number][] = [
+      [-2.4, -2],
+      [2.4, -2],
+      [2.7, 6.5],
+      [1.9, 10],
+      [0.4, 11.2],
+      [-1.6, 10.6],
+      [-2.5, 7.4],
+    ];
+    slab(b, outline, -0.9, 0.9, NORD_STONE, NORD_STONE_DARK);
+    const band: [number, number][] = [
+      [-1.6, 0.4],
+      [-1.8, 7.2],
+      [-1, 9.6],
+      [0.5, 10.3],
+      [1.6, 9.2],
+      [1.9, 6],
+      [1.6, 0.4],
+    ];
+    for (let k = 0; k + 1 < band.length; k++) {
+      runeStroke(b, 0.93, band[k], band[k + 1], 0.4, VIK_PAINT_RED, false);
+    }
+    for (const [from, to] of [
+      [
+        [-0.7, 2],
+        [-0.7, 5],
+      ],
+      [
+        [-0.7, 4],
+        [0.1, 3.2],
+      ],
+      [
+        [0.6, 2],
+        [0.6, 5.2],
+      ],
+      [
+        [-0.5, 6.2],
+        [0.8, 7.8],
+      ],
+      [
+        [0.8, 6.2],
+        [-0.5, 7.8],
+      ],
+    ] as [number, number][][]) {
+      runeStroke(b, 0.93, from, to, 0.3, VIK_PAINT_RED, false);
+    }
+  });
 }
 
 const FROST_WALL = "#c9ced6";
@@ -13749,6 +15388,9 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   harbourkit: harbourKitParts,
   harbourtunnel: harbourTunnelParts,
   harbourbox: harbourBoxParts,
+  dragonbone: dragonBoneParts,
+  vikingvillage: vikingVillageParts,
+  vikingprop: vikingPropParts,
 };
 
 /**
@@ -14048,23 +15690,37 @@ function swayMaterial(height: number, sway: Sway): MeshBasicMaterial {
     uSwayHeight: { value: Math.max(1, height) },
     uSwayBend: { value: sway.bend },
     uSwayLeaves: { value: sway.leaves },
+    uSwayTrample: { value: sway.trample ?? 0 },
   };
+  // (the low plants: laid down by the kart too, see hub-trample.ts)
+  const trample = (sway.trample ?? 0) > 0;
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
-      key: "-sway",
+      key: trample ? "-sway-trample" : "-sway",
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, uniforms);
+        Object.assign(shader.uniforms, HUB_WIND, HUB_TRAMPLE, uniforms);
         shader.vertexShader = shader.vertexShader
           .replace(
             "void main() {",
             `${WIND_GLSL}
+            ${trample ? TRAMPLE_GLSL : ""}
             uniform float uSwayHeight;
             uniform float uSwayBend;
             uniform float uSwayLeaves;
+            uniform float uSwayTrample;
             void main() {`
           )
-          .replace("// HUB_VERTEX", SWAY_VERTEX);
+          .replace(
+            "// HUB_VERTEX",
+            trample
+              ? SWAY_VERTEX.replace(
+                  "vHubWorld.xy += hubSway;",
+                  `hubSway += hubTrample(hubFoot.xy) * hubFlex * hubFlex * uSwayTrample;
+                  vHubWorld.xy += hubSway;`
+                )
+              : SWAY_VERTEX
+          );
       },
     }
   );
@@ -16407,9 +18063,15 @@ export function farModelFrom(type: string): number {
 /**
  * A prop type's model (unlit colors, lit in the hub's shader), its spinning part's
  * vertices (SPINNING) marked `hubSpin` = 1, the others 0; null for an unknown type.
- * `far`: its poorer model seen afar (FAR_MODELS; null if it has none)
+ * `far`: its poorer model seen afar (FAR_MODELS; null if it has none). `variant`: only
+ * the parts (PARTS) an instance of that variant shows (SPLIT_VARIANTS: one mesh per
+ * variant), the others left out of the model
  */
-export function propModel(type: string, far = false): BufferGeometry | null {
+export function propModel(
+  type: string,
+  far = false,
+  variant?: number
+): BufferGeometry | null {
   const poor = far ? FAR_MODELS[type] : undefined;
   if (far && !poor) {
     return null;
@@ -16511,7 +18173,46 @@ export function propModel(type: string, far = false): BufferGeometry | null {
       new BufferAttribute(new Float32Array(members), 2)
     );
   }
-  return mesh.geometry;
+  return parts && variant !== undefined
+    ? variantModel(mesh.geometry, marks, variant)
+    : mesh.geometry;
+}
+
+/**
+ * A model with only the vertices an instance of `variant` shows (its parts' `marks`:
+ * mask, wanted bit and motion per vertex, as PART_VERTEX reads them; those past the
+ * marks always shown), whole triangles (the models are not indexed)
+ */
+function variantModel(
+  geometry: BufferGeometry,
+  marks: readonly number[],
+  variant: number
+): BufferGeometry {
+  const count = geometry.getAttribute("position").count;
+  const kept: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const mask = marks[i * 3] ?? 0;
+    const want = marks[i * 3 + 1] ?? 0;
+    const bit = mask > 0 ? Math.floor(variant / mask) % 2 : want;
+    if (bit === want) {
+      kept.push(i);
+    }
+  }
+  const model = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) {
+    const size = attribute.itemSize;
+    const from = attribute.array;
+    const to = new Float32Array(kept.length * size);
+    kept.forEach((i, k) => {
+      for (let j = 0; j < size; j++) {
+        to[k * size + j] = from[i * size + j];
+      }
+    });
+    model.setAttribute(name, new BufferAttribute(to, size));
+  }
+  geometry.dispose();
+  model.computeBoundingSphere();
+  return model;
 }
 
 /**
@@ -17059,6 +18760,52 @@ export function propSlot(
   return farFrom > 0 && d2 > farFrom * farFrom ? types + type : type;
 }
 
+/**
+ * The prop types drawn in one mesh per variant (their variants' values): each instance
+ * runs only its own piece's vertices, not every variant's folded away in the shader
+ * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
+ * dragon's skeleton (~3 600 vertices for its 8 pieces, 22 of them placed: ~79 000
+ * vertices drawn near if each drew them all). A variant not listed is drawn in the
+ * type's mesh, every part masked as for the others
+ */
+export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
+  dragonbone: Object.values(DRAGON_BONE.bits),
+};
+
+/**
+ * Per type (its index in `types`): its variants' own meshes' slots (SPLIT_VARIANTS),
+ * numbered from `first` on; null for a type drawn in one mesh
+ */
+export function variantSlots(
+  types: readonly string[],
+  first: number
+): (Map<number, number> | null)[] {
+  let slot = first;
+  return types.map((type) => {
+    const variants = SPLIT_VARIANTS[type];
+    return variants
+      ? new Map(variants.map((variant) => [variant, slot++]))
+      : null;
+  });
+}
+
+/**
+ * The slot a prop is drawn in: its variant's own mesh's (variantSlots) when it is drawn
+ * in its type's own mesh (`slot`: not its poorer model's) and its variant has one
+ */
+export function variantSlot(
+  slots: readonly (Map<number, number> | null)[],
+  prop: { type: number; hue?: number },
+  type: string,
+  slot: number
+): number {
+  const own = slots[prop.type];
+  if (!own || slot !== prop.type) {
+    return slot;
+  }
+  return own.get(propVariant(prop.hue ?? 0, SLOPED_PROPS[type] ?? 0)) ?? slot;
+}
+
 /** The wildlife is drawn within this share of the props' range only */
 const FAUNA_RANGE = 0.55;
 
@@ -17120,10 +18867,16 @@ export class PropMaterials {
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
    * instance attributes added to its model; null for an unknown type. `far`: on its
-   * poorer model seen afar (FAR_MODELS; null if it has none), same material
+   * poorer model seen afar (FAR_MODELS; null if it has none), same material.
+   * `variant`: on that variant's parts only (SPLIT_VARIANTS), same material
    */
-  mesh(type: string, capacity: number, far = false): InstancedMesh | null {
-    const geometry = propModel(type, far);
+  mesh(
+    type: string,
+    capacity: number,
+    far = false,
+    variant?: number
+  ): InstancedMesh | null {
+    const geometry = propModel(type, far, variant);
     if (!geometry) {
       return null;
     }
@@ -17406,9 +19159,12 @@ export class HubProps {
   /**
    * Per type: its mesh (null: no model), then per type again its poorer model's seen
    * afar (FAR_MODELS; null for most): slot `type` within FAR_MODEL_FROM, `types +
-   * type` beyond (propSlot)
+   * type` beyond (propSlot), then the variants' own of the types drawn in one mesh
+   * per variant (SPLIT_VARIANTS, variantSlots)
    */
   private readonly meshes: (InstancedMesh | null)[];
+  /** Per type: its variants' own meshes' slots (null: drawn in one mesh) */
+  private readonly variants: (Map<number, number> | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
   /** Per type: the distance its poorer model is drawn beyond (0: none, farModelFrom) */
@@ -17449,6 +19205,22 @@ export class HubProps {
         return mesh;
       })
     );
+    // (the types drawn in one mesh per variant: theirs after those)
+    this.variants = variantSlots(types, this.meshes.length);
+    this.variants.forEach((slots, k) => {
+      for (const [variant, slot] of slots ?? []) {
+        const mesh = this.materials.mesh(
+          types[k],
+          FIRST_CAPACITY,
+          false,
+          variant
+        );
+        if (mesh) {
+          parent.add(mesh);
+        }
+        this.meshes[slot] = mesh;
+      }
+    });
     this.ranges2 = island.info.propTypes.map((type, k) => {
       const geometry = this.meshes[k]?.geometry;
       geometry?.computeBoundingBox();
@@ -17493,7 +19265,8 @@ export class HubProps {
     const island = this.island;
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
-    const types = island.info.propTypes.length;
+    const names = island.info.propTypes;
+    const types = names.length;
     const range = this.range;
     for (
       let ry = Math.floor((y - range) / size);
@@ -17517,8 +19290,14 @@ export class HubProps {
           if (!this.meshes[prop.type] || d2 > this.ranges2[prop.type]) {
             continue;
           }
-          // (afar: in its poorer model, if it has one)
-          const slot = propSlot(prop.type, types, d2, this.farFrom[prop.type]);
+          // (afar: in its poorer model, if it has one; near, in its variant's own if
+          // it has one)
+          const slot = variantSlot(
+            this.variants,
+            prop,
+            names[prop.type],
+            propSlot(prop.type, types, d2, this.farFrom[prop.type])
+          );
           const mesh = this.meshes[slot]!;
           const index = counts[slot];
           if (index >= MAX_PER_TYPE) {
@@ -17549,12 +19328,12 @@ export class HubProps {
       const dy = landmark.y - y;
       const d2 = dx * dx + dy * dy;
       const loaded = landmarkLoaded(island, landmark);
-      // (afar: in its poorer model, if it has one)
-      const slot = propSlot(
-        landmark.type,
-        types,
-        d2,
-        this.farFrom[landmark.type]
+      // (afar: in its poorer model, if it has one; near, in its variant's own)
+      const slot = variantSlot(
+        this.variants,
+        landmark,
+        names[landmark.type],
+        propSlot(landmark.type, types, d2, this.farFrom[landmark.type])
       );
       const mesh = this.meshes[slot];
       if (

@@ -15,6 +15,8 @@ import {
   landmarkGround,
   landmarkLoaded,
   propTints,
+  variantSlot,
+  variantSlots,
 } from "./hub-props";
 
 /**
@@ -86,14 +88,22 @@ export function landmarkSphere(
 }
 
 export class HubLandmarks {
-  /** Per prop type: its mesh (null: none of its landmarks, or no model) */
+  /**
+   * Per prop type: its mesh (null: none of its landmarks, or no model), then the
+   * variants' own of the types drawn in one mesh per variant (SPLIT_VARIANTS)
+   */
   private readonly meshes: (InstancedMesh | null)[];
+  /** Per type: its variants' own meshes' slots (null: drawn in one mesh) */
+  private readonly variants: (Map<number, number> | null)[];
   private readonly tints: (PropTints | undefined)[];
   private readonly materials = new PropMaterials();
   private readonly placer = new PropPlacer();
   private readonly from2: number;
   private readonly to2: number;
-  /** Per type: its model's radius round its foot (model units, widened as the props') */
+  /**
+   * Per slot (as `meshes`): its model's radius round its foot (model units, widened
+   * as the props')
+   */
   private readonly radii: number[];
   /** The landmarks placed, and which of them are in view (drawn) */
   private placed: Placed[] = [];
@@ -112,20 +122,37 @@ export class HubLandmarks {
   ) {
     this.from2 = from * from;
     this.to2 = to * to;
-    const counts = island.info.propTypes.map(() => 0);
+    const types = island.info.propTypes;
+    // (in their poorer model afar: one mesh for all their variants)
+    this.variants = variantSlots(
+      types.map((type) => (hasFarModel(type) ? "" : type)),
+      types.length
+    );
+    const variantOf: [number, number][] = [];
+    this.variants.forEach((slots, k) => {
+      for (const [variant, slot] of slots ?? []) {
+        variantOf[slot] = [k, variant];
+      }
+    });
+    const counts = Array.from(
+      { length: Math.max(types.length, variantOf.length) },
+      () => 0
+    );
     for (const landmark of landmarks) {
-      counts[landmark.type]++;
+      counts[this.slot(landmark)]++;
     }
-    this.meshes = island.info.propTypes.map((type, k) => {
-      const mesh = counts[k]
-        ? this.materials.mesh(type, counts[k], hasFarModel(type))
+    this.meshes = counts.map((count, slot) => {
+      const [k, variant] = variantOf[slot] ?? [slot, undefined];
+      const type = types[k];
+      const mesh = count
+        ? this.materials.mesh(type, count, hasFarModel(type), variant)
         : null;
       if (mesh) {
         parent.add(mesh);
       }
       return mesh;
     });
-    this.tints = island.info.propTypes.map((type) => propTints(type));
+    this.tints = types.map((type) => propTints(type));
     this.radii = this.meshes.map((mesh) => {
       const sphere = mesh?.geometry.boundingSphere;
       return sphere ? sphere.center.length() + sphere.radius : 0;
@@ -143,7 +170,8 @@ export class HubLandmarks {
       const dx = landmark.x - x;
       const dy = landmark.y - y;
       const d2 = dx * dx + dy * dy;
-      if (!this.meshes[landmark.type] || d2 <= this.from2 || d2 > this.to2) {
+      const slot = this.slot(landmark);
+      if (!this.meshes[slot] || d2 <= this.from2 || d2 > this.to2) {
         continue;
       }
       const z = landmarkGround(
@@ -154,7 +182,7 @@ export class HubLandmarks {
       this.placed.push({
         landmark,
         z,
-        sphere: landmarkSphere(landmark, z, this.radii[landmark.type]),
+        sphere: landmarkSphere(landmark, z, this.radii[slot]),
       });
     }
     this.inView = this.placed.map(() => true);
@@ -184,17 +212,28 @@ export class HubLandmarks {
     }
   }
 
+  /** A landmark's mesh's slot: its variant's own, or its type's */
+  private slot(landmark: Landmark): number {
+    return variantSlot(
+      this.variants,
+      landmark,
+      this.island.info.propTypes[landmark.type],
+      landmark.type
+    );
+  }
+
   /** The landmarks placed and in view written into their meshes */
   private write() {
     const counts = this.meshes.map(() => 0);
     this.placed.forEach(({ landmark, z }, k) => {
-      const mesh = this.meshes[landmark.type];
+      const slot = this.slot(landmark);
+      const mesh = this.meshes[slot];
       if (!mesh || !this.inView[k]) {
         return;
       }
       this.placer.set(
         mesh,
-        counts[landmark.type]++,
+        counts[slot]++,
         landmark,
         z,
         landmark.biome,
