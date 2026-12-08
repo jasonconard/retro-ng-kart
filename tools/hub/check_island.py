@@ -6,7 +6,8 @@ float (footings.py), props in a site's arch, its passage or through a pillar, an
 off its road's centreline or a pillar on another road (arches.py), props of an
 unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
 little ground or its mouths off its floor (tunnels.py), the city's streets running
-into the water, joined to no road or stopping short of one (check_streets.py). Prints a report; exits 1 when something is beyond the tolerances (the
+into the water, joined to no road or stopping short of one (check_streets.py), a
+signpost's destination lost (signposts.py, SIGNPOST_SITES). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -24,6 +25,7 @@ from circuit_features import check as check_features
 from circuits import CIRCUITS, _shell_inner, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
+from signposts import APART, signed_sites
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
@@ -42,6 +44,41 @@ STREETS_SHORT_ALLOWED = 3
 #: Big solid props whose feet still float (the ground under their footprint falling
 #: more than footings.py's TOLERANCE below their centre, beyond their base) allowed
 PROPS_FLOATING_ALLOWED = 0
+#: The signposts' destinations (signposts.py): every site of each post (x, y px) still
+#: named by a post within APART px of it (a road moved: a post may move or gain an
+#: arrow, not lose one silently). Update it when a road changes on purpose; Route des
+#: illusions' access road round its track's corner had dropped its name at (16 507,
+#: 17 141)
+SIGNPOST_SITES = (
+    ((7433, 12644), ("tina", "gala", "village")),
+    ((4333, 10456), ("rooftop-arena", "city")),
+    ((4934, 7073), ("dojo-arena", "harbour", "rooftop-arena")),
+    ((5949, 3584), ("ninja-maze", "dojo-arena", "valhalla")),
+    ((10552, 7300), ("soup-forest", "valhalla")),
+    ((17732, 5095), ("ice-arena", "frost-peak")),
+    ((10229, 8001), ("soup-forest", "village")),
+    ((16106, 10692), ("crater-arena", "village", "volcano-jungle")),
+    ((24486, 8531), ("volcano-jungle", "lava-works")),
+    ((16106, 14694), ("crater-arena", "alien-ship")),
+    ((19085, 15976), ("alien-ship", "crater-arena", "orbital-station")),
+    ((17764, 17471), ("illusions", "crater-arena", "toxic-lab")),
+    ((19096, 5616), ("ice-arena",)),
+    ((11689, 3831), ("valhalla",)),
+    ((4599, 5256), ("dojo-arena", "ninja-maze")),
+    ((5939, 16110), ("robot-factory", "urban-tour")),
+    ((15336, 5784), ("frost-peak",)),
+    ((24850, 16548), ("orbital-station", "alien-ship")),
+    ((23722, 15936), ("orbital-station", "alien-ship")),
+    ((16507, 17141), ("illusions", "toxic-lab")),
+    ((17225, 15248), ("crater-arena", "alien-ship")),
+    ((5205, 4433), ("ninja-maze", "dojo-arena")),
+    ((11311, 5921), ("valhalla", "soup-forest")),
+    ((3829, 11909), ("rooftop-arena", "robot-factory")),
+    ((4852, 8359), ("rooftop-arena", "dojo-arena")),
+    ((4759, 12185), ("tina",)),
+    ((4822, 13914), ("robot-factory",)),
+    ((4132, 8058), ("dojo-arena",)),
+)
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
 #: (and the birds flying above; the mountain roads' walls on its edge, their galleries
 #: over it; a tunnel's portals on its approach; the half tunnels over it; Frost Peak's
@@ -233,6 +270,16 @@ def main():
     if faults:
         problems.append("%d arches off their road, first: %s" % (len(faults), ", ".join(
             "%s %s" % fault for fault in faults[:6])))
+    # (the signposts: no destination lost, SIGNPOST_SITES)
+    signed = signed_sites(props, types, [site["id"] for site in info["sites"]])
+    lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids
+            if not any(sid in named and np.hypot(x - u, y - v) < APART
+                       for (u, v), named in signed.items())]
+    report["signposts"] = "%d, %d arrows, %d destinations lost" % (
+        len(signed), sum(len(named) for named in signed.values()), len(lost))
+    if lost:
+        problems.append("%d signpost destinations lost (SIGNPOST_SITES), first: %s" % (
+            len(lost), ", ".join("%s (%d, %d)" % fault for fault in lost[:6])))
     # (the city's streets: none into the water, none joined to no road, the island's
     # roads through the city joined by them, few stopping short of a road:
     # check_streets.py; imported here, it imports this module)
