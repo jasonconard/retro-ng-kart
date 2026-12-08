@@ -17,29 +17,21 @@ import sys
 
 import numpy as np
 
-from circuits import CIRCUITS, map_size
+from circuits import raised_towers
 
 STEP = 8
 
 
 def flatten_towers(heights, cell):
-    """A raised arena's tower (circuits.py `roof` with a `door`) left out of the far
-    relief: its footprint at the ground round it (its body is a landmark, drawn afar
-    in its own model: hub-props.ts roofSpireParts; the far relief keeps the highest
-    point round each of its points, its deck would stand out as a wide sloping block)"""
+    """A raised arena's tower (circuits.py raised_towers) left out of the far relief:
+    its footprint at the ground round it (its body is a landmark, drawn afar in its own
+    model: hub-props.ts farRoofSpireParts; the far relief keeps the highest point round
+    each of its points, its deck would stand out as a wide sloping block)"""
     rows, cols = heights.shape
-    for spec in CIRCUITS:
-        roof = spec.get("roof")
-        if not roof or not roof.get("door"):
-            continue
-        size = map_size(spec)
-        cx, cy = (spec["x0"] + size / 2) / cell, (spec["y0"] + size / 2) / cell
-        reach = (roof["edge"] + roof["fall"]) / cell + 1
-        J, I = np.mgrid[0:rows, 0:cols]
-        d = np.maximum(np.abs(I - cx), np.abs(J - cy))
-        inside = d <= reach
-        ring = (d > reach) & (d <= reach + 2)
-        heights[inside] = int(np.median(heights[ring]))
+    J, I = np.mgrid[0:rows, 0:cols]
+    for cx, cy, reach, ground in raised_towers(heights, cell):
+        d = np.maximum(np.abs(I * cell - cx), np.abs(J * cell - cy))
+        heights[d <= reach] = int(ground)
 
 
 def main():

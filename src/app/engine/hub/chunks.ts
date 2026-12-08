@@ -886,7 +886,8 @@ export class Chunks {
   /**
    * A chunk's point at its level of detail: the point itself, or (coarser than 1, a
    * land point) the river or lake around it if any, at its lowest surface: the narrow
-   * rivers stay drawn far away; under a bridge's deck, the water (the bridge is a prop)
+   * rivers stay drawn far away; under a bridge's deck, the water (the bridge is a
+   * prop); on a raised arena's tower (coarser than 1), the ground round it
    */
   private sample(i: number, j: number, step: number): [number, number] {
     const island = this.island;
@@ -897,6 +898,14 @@ export class Chunks {
     }
     if (step === 1 || t & (ATTR_WATER | ATTR_BRIDGE)) {
       return [h, t];
+    }
+    // (a raised arena's tower: at the ground round it, its deck left out (a coarse
+    // facet would carry its walls far out as a slope, hiding its model seen afar)
+    const cell = island.info.cell;
+    for (const [x, y, reach, ground] of island.info.towers ?? []) {
+      if (Math.max(Math.abs(i * cell - x), Math.abs(j * cell - y)) <= reach) {
+        return [ground, t];
+      }
     }
     const r = step >> 1;
     let surface = h;

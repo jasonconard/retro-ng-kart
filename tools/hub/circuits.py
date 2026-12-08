@@ -724,6 +724,29 @@ def map_size(spec):
     return Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
 
 
+def raised_towers(heights, cell):
+    """The raised arenas' towers (`roof` with a `door`: Toit Néon's), each (its middle
+    x, y px, its reach px: its deck and walls out to the next point, its ground round
+    it: the median of the two rings of points beyond, in `heights`' unit). Left out of
+    the coarse relief (far_terrain.py, chunks.ts beyond the finest level): its body is
+    a landmark, drawn afar in its own model (hub-props.ts farRoofSpireParts); a coarse
+    relief's facets would carry its deck's walls far out as a wide slope, hiding it"""
+    rows, cols = heights.shape
+    out = []
+    for spec in CIRCUITS:
+        roof = spec.get("roof")
+        if not roof or not roof.get("door"):
+            continue
+        size = map_size(spec)
+        cx, cy = spec["x0"] + size / 2, spec["y0"] + size / 2
+        reach = roof["edge"] + roof["fall"] + cell
+        J, I = np.mgrid[0:rows, 0:cols]
+        d = np.maximum(np.abs(I * cell - cx), np.abs(J * cell - cy))
+        ring = (d > reach) & (d <= reach + 2 * cell)
+        out.append((cx, cy, reach, float(np.median(heights[ring]))))
+    return out
+
+
 def to_island(spec, x, y, size):
     """A point of the circuit's map (px) on the island (px): the pose's own
     transformation (turned `turns` quarter turns, its corner at x0, y0; one map px an

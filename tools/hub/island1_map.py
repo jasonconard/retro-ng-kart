@@ -31,9 +31,9 @@ from arches import ARCH_HALF, PILLAR_CLEAR, ROAD_HALF as ARCH_ROAD_HALF, clear_a
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
-from circuits import (CIRCUITS, decal_image, map_size, night_glow, square_cells,
-                      start_px, stamp_circuits, track_px)
-from circuit_features import flatten_zones, write_features
+from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
+                      square_cells, start_px, stamp_circuits, track_px)
+from circuit_features import circuit_features, flatten_zones, write_features
 from city_park import dress_city_park
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
@@ -55,7 +55,7 @@ from illusion_garden import dress_illusion_garden
 from harbour_fence import fence_harbour
 from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_harbour, \
     mast_light
-from neon_rooftop import dress_rooftop, tower_light
+from neon_rooftop import dress_rooftop, spire_light, tower_light
 from ninja_village import dress_ninja_village
 from quays import lay_quays, quay_shore
 from promenade import lay_promenade
@@ -2719,10 +2719,11 @@ def export(data, out_dir, holes=()):
         site_dressed(fin, "tina"),
         track_px(tina), tina["road_half"], start_px(tina),
         trails, HUB_PROP_SCALE, SEED + 2040)
-    # (its floodlights lighting the track at night: a box of its own on the glow map,
-    # below the others)
-    fin["glow_layers"].append(flood_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
-                                          GLOW_MAX))
+    # (its floodlights lighting the track at night, its anti-gravity sections' neon
+    # beside them: a box of its own on the glow map, below the others)
+    fin["glow_layers"].append(flood_light(
+        props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX,
+        (circuit_features(tina) or {}).get("antiGravity", [])))
     # Toit Néon's tower and its neon block at its site, on the city's edge (after the
     # other dressed sites: every other site, road, trail and prop stays where it was;
     # the plants under its pieces removed)
@@ -2742,6 +2743,11 @@ def export(data, out_dir, holes=()):
     fin["glow_layers"].append(night_glow(
         next(c for c in CIRCUITS if c["id"] == "rooftop-arena"), CELL, GLOW_EXPOSURE,
         GLOW_MAX))
+    # (and its immense tower's at the arena: its faces' neon, its corners' strips and
+    # its main door's canopy washing the ground round its foot; a box of its own,
+    # after the deck's: the deck's light first where it shines)
+    fin["glow_layers"].append(spire_light(props, PROP_TYPES, CELL, HUB_PROP_SCALE,
+                                          GLOW_EXPOSURE, GLOW_MAX))
     # (Valhalla's braziers lighting the ground round them at night: a box of its own,
     # below the others)
     fin["glow_layers"].append(brazier_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
@@ -3026,6 +3032,12 @@ def export(data, out_dir, holes=()):
         # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
         # height, map px), the kart's lane's half width and the tube's (tunnels.py)
         "tunnels": tunnels,
+        # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
+        # (px, a square) and the ground round them (px), left out of the coarse relief
+        # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the
+        # tower's model seen afar)
+        "towers": [[round(cx), round(cy), round(reach), round(ground, 1)]
+                   for cx, cy, reach, ground in raised_towers(fin["h"], CELL)],
         "rivers": [resample_px(r) for r in data["river_paths"]],
         "propTypes": PROP_TYPES,
         "minimap": "minimap.png", "minimapScale": 32,

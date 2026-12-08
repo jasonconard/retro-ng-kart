@@ -10424,6 +10424,13 @@ const TINA_CROWD = [
 ];
 const TINA_SKIN = "#e8b894";
 const TINA_LAMP = "#fff1c4";
+/**
+ * Circuit Tina's floodlight masts (tinaPropParts 8): the mast's height (its head's
+ * foot), its head's lamps (columns, rows, their pitch, a lamp's half side): a stadium's
+ * banks of lamps, read from across the track at night (their light on the ground:
+ * tina_ring.py flood_light)
+ */
+const TINA_FLOOD = { top: 34, cols: 4, rows: 2, pitch: 2.8, lamp: 1.2 };
 const TINA_GLASS = "#9ce6ff";
 const TINA_BOARD = "#ffd84a";
 const TINA_GOLD = "#e8b730";
@@ -10747,7 +10754,8 @@ function tinaGantry(b: LowPolyBuilder) {
  *   on it), red and white kerbs along its two edges, its skirt down into the ground;
  * - 2: a wall of three stacks of tyres along x, red or white on top;
  * - 4: a chequered flag on its pole (its pole stops the kart);
- * - 8: a floodlight mast, its lamps toward +y (lit at night);
+ * - 8: a tall floodlight mast, its head's two rows of lamps toward +y (glowing, bright
+ *   at night: TINA_FLOOD);
  * - 16: a billboard facing +y on its two legs, its strip light lit at night;
  * - 32: the podium, its three steps (gold in the middle)
  */
@@ -10804,24 +10812,32 @@ function tinaPropParts(b: LowPolyBuilder, part: PropPart) {
     chequer(b, [0.25, 0, 10.4], 6, 4, 1.15, 0.12);
   });
   part(8, 1, 0, () => {
-    portBox(b, [-1.2, 1.2, -1.2, 1.2, -0.5, 1], TINA_GREY);
-    b.prism([0, 0, 1], [0, 0, 26], 0.5, 0.3, 6, TINA_STEEL);
-    portBox(b, [-4, 4, -0.3, 0.3, 25.2, 31.2], TINA_STEEL);
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < 3; c++) {
-        const x = -2.6 + c * 2.6;
-        const z = 26.7 + r * 2.8;
+    const { top, cols, rows, pitch, lamp: l } = TINA_FLOOD;
+    portBox(b, [-1.4, 1.4, -1.4, 1.4, -0.5, 1], TINA_GREY);
+    b.prism([0, 0, 1], [0, 0, top], 0.65, 0.35, 6, TINA_STEEL);
+    const hx = (cols * pitch) / 2 + 0.4;
+    const z0 = top - 0.6;
+    const z1 = z0 + rows * pitch + 0.4;
+    portBox(b, [-hx, hx, -0.4, 0.3, z0, z1], TINA_STEEL);
+    // (its service walkway under the lamps)
+    portBox(b, [-hx, hx, -0.4, 1.8, z0 - 0.6, z0 - 0.2], TINA_STEEL);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = -((cols - 1) * pitch) / 2 + c * pitch;
+        const z = z0 + 0.2 + (r + 0.5) * pitch;
         quad(
           b,
-          [x - 1.1, 0.32, z - 1.1],
-          [x + 1.1, 0.32, z - 1.1],
-          [x + 1.1, 0.32, z + 1.1],
-          [x - 1.1, 0.32, z + 1.1],
+          [x - l, 0.32, z - l],
+          [x + l, 0.32, z - l],
+          [x + l, 0.32, z + l],
+          [x - l, 0.32, z + l],
           TINA_LAMP,
           true
         );
       }
     }
+    // (the lamps' housings glowing along the head's top, seen from behind too)
+    portBox(b, [-hx, hx, -0.5, 0.4, z1, z1 + 0.5], TINA_LAMP, true);
   });
   part(16, 1, 0, () => {
     for (const x of [-5, 5]) {
@@ -11544,11 +11560,45 @@ function roofFloors(
  * Toit Néon's immense tower under its raised deck (circuits.py ROOF_SPIRE): its body's
  * half side (its faces just behind the façades' (ROOF_SHELL: 339.5 px from its middle
  * at scale 100), its top under their face's foot, down past the ground: the deck 520
- * px over it, its middle on the helipad), its floors' height; its main door's half
- * width and height (its front on the façade, +y)
+ * px over it, its middle on the helipad), its floors' height, the ground's height (the
+ * deck 520 px over it), its corners' masts out from its middle (on the façades'
+ * parapets); its main door's half width and height (its front on the façade, +y)
  */
-const ROOF_SPIRE = { half: 226, top: -54, bottom: -460, floor: 8 };
+const ROOF_SPIRE = {
+  half: 226,
+  top: -54,
+  bottom: -460,
+  floor: 8,
+  ground: -347,
+  deck: 238.6,
+};
 const ROOF_DOOR = { half: 10, height: 18 };
+/** The tower's corners (signs of x, y) */
+const SPIRE_CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+] as const;
+/** Its windows' day glass (lit at night: lamp()) */
+const SPIRE_WINDOW = "#3c5a78";
+/**
+ * Its runs of windows in turn: a neon sign (glowing day and night), or undefined: a
+ * window lit at night
+ */
+const SPIRE_SIGNS = [
+  undefined,
+  NEON_CYAN,
+  undefined,
+  NEON_PINK,
+  undefined,
+  undefined,
+];
+
+/** Its floor `f`'s band: a neon band (cyan, pink in turn) every 8 floors, or none */
+function spireBand(f: number): string | undefined {
+  return f % 8 === 4 ? (f % 16 === 4 ? NEON_CYAN : NEON_PINK) : undefined;
+}
 
 /** One of the tower's faces (`side` 0..3 round it): a point on it, u along it */
 function spireFace(side: number, half: number) {
@@ -11573,23 +11623,25 @@ function spireFace(side: number, half: number) {
  */
 function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
-    const { half, top, bottom, floor } = ROOF_SPIRE;
+    const { half, top, bottom, floor, ground, deck } = ROOF_SPIRE;
     portBox(b, [-half, half, -half, half, bottom, top], ROOF_GLASS);
-    const lights = [LIT_WARM, NEON_CYAN, LIT_WARM, NEON_PINK, "#fff2d0"];
     for (let side = 0; side < 4; side++) {
       const at = spireFace(side, half);
       let f = 0;
-      for (let z = top - 4; z > bottom + 20; z -= floor, f++) {
+      for (let z = top - 4; z > ground + floor; z -= floor, f++) {
+        // (its floors' bands, a neon band every few floors)
+        const band = spireBand(f);
         quad(
           b,
-          at(-half, z - 1.4, half + 0.05),
-          at(half, z - 1.4, half + 0.05),
-          at(half, z, half + 0.05),
-          at(-half, z, half + 0.05),
-          ROOF_SPANDREL
+          at(-half, z - (band ? 2 : 1.4), half + 0.05),
+          at(half, z - (band ? 2 : 1.4), half + 0.05),
+          at(half, z + (band ? 0.6 : 0), half + 0.05),
+          at(-half, z + (band ? 0.6 : 0), half + 0.05),
+          band ?? ROOF_SPANDREL,
+          band !== undefined
         );
-        // (a few runs of lit windows, by floor and side)
-        for (let k = 0; k < 5; k++) {
+        // (a few runs of windows by floor and side: neon signs, or lit at night)
+        for (let k = 0; k < 6; k++) {
           const seed = (f * 37 + side * 11 + k * 23) % 29;
           if (seed > 17) {
             continue;
@@ -11599,25 +11651,58 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
             8 +
             (((seed * 53 + k * 89) % 1000) / 1000) * (2 * half - 40);
           const w = 6 + (seed % 4) * 6;
-          quad(
-            b,
-            at(u, z - 6, half + 0.1),
-            at(u + w, z - 6, half + 0.1),
-            at(u + w, z - 3, half + 0.1),
-            at(u, z - 3, half + 0.1),
-            lights[(f + side + k) % lights.length],
-            true
-          );
+          const sign = SPIRE_SIGNS[(f + side + k) % SPIRE_SIGNS.length];
+          const pane = (color: string, bright: boolean) =>
+            quad(
+              b,
+              at(u, z - 6, half + 0.1),
+              at(u + w, z - 6, half + 0.1),
+              at(u + w, z - 3, half + 0.1),
+              at(u, z - 3, half + 0.1),
+              color,
+              bright
+            );
+          if (sign) {
+            pane(sign, true);
+          } else {
+            lamp(b, f * 5 + side * 3 + k, () => pane(SPIRE_WINDOW, false));
+          }
         }
       }
-      // (a neon strip up its corner)
-      quad(
-        b,
-        at(half - 1.5, bottom, half + 0.15),
-        at(half, bottom, half + 0.15),
-        at(half, top, half + 0.15),
-        at(half - 1.5, top, half + 0.15),
-        side % 2 ? NEON_CYAN : NEON_PINK,
+      // (neon strips up its corners, each face's two edges)
+      for (const u of [half - 2.5, -half]) {
+        quad(
+          b,
+          at(u, ground - 2, half + 0.15),
+          at(u + 2.5, ground - 2, half + 0.15),
+          at(u + 2.5, top, half + 0.15),
+          at(u, top, half + 0.15),
+          side % 2 ? NEON_CYAN : NEON_PINK,
+          true
+        );
+      }
+    }
+    // (a mast on each corner of the façades' top, out of the deck)
+    for (const [sx, sy] of SPIRE_CORNERS) {
+      b.prism(
+        [sx * deck, sy * deck, 0],
+        [sx * deck, sy * deck, 9],
+        0.45,
+        0.3,
+        4,
+        ROOF_METAL_DARK
+      );
+    }
+  });
+  // (their red lights, blinking at night: the tower seen from afar)
+  part(1, 1, BLINK, () => {
+    for (const [sx, sy] of SPIRE_CORNERS) {
+      b.blob(
+        [sx * ROOF_SPIRE.deck, sy * ROOF_SPIRE.deck, 9.8],
+        1.3,
+        1.3,
+        LAMP_RED,
+        0.05,
         true
       );
     }
@@ -11690,36 +11775,90 @@ function roofSpireParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
-/** Toit Néon's tower's body afar (roofSpireParts 1): its box, its corners' neon, a
- * few lit bands on each face */
+/**
+ * Toit Néon's tower's body afar (roofSpireParts 1), seen from across the island: its
+ * box (out to the façades' faces), the façades' block on top (their pink band at the deck's edge), rows of big
+ * windows lit at night (lamp(): a beacon of lights in the dark), its neon bands and
+ * corners' strips (chunkier than near: still a few pixels from 4 000 px), its
+ * corners' red lights blinking at night
+ */
 function farRoofSpireParts(b: LowPolyBuilder, part: PropPart) {
   part(1, 1, 0, () => {
-    const { half, top, bottom } = ROOF_SPIRE;
+    // (its faces at the façades' (the deck's sheer ground just behind them would hide
+    // the body's, afar: beyond the façades' range)
+    const { top, bottom, floor, ground, deck } = ROOF_SPIRE;
+    const half = deck + 0.7;
     portBox(b, [-half, half, -half, half, bottom, top], ROOF_GLASS);
+    portBox(
+      b,
+      [-half, half, -half, half, ROOF_SHELL.low, 0.15],
+      ROOF_CONCRETE,
+      false,
+      ROOF_SLAB
+    );
     for (let side = 0; side < 4; side++) {
       const at = spireFace(side, half);
-      for (let k = 0; k < 4; k++) {
-        const z = top - 30 - k * 46;
-        const u = -half + 20 + ((side * 3 + k * 5) % 7) * 40;
+      quad(
+        b,
+        at(-half, -3, half + 0.1),
+        at(half, -3, half + 0.1),
+        at(half, 0, half + 0.1),
+        at(-half, 0, half + 0.1),
+        NEON_PINK,
+        true
+      );
+      // (rows of windows, every 3 floors, a few left out)
+      for (let row = 0; top - 8 - row * 3 * floor > ground + 12; row++) {
+        const z = top - 8 - row * 3 * floor;
+        for (let k = 0; k < 7; k++) {
+          if ((row * 5 + k * 3 + side * 7) % 11 < 3) {
+            continue;
+          }
+          const u = -half + 34 + k * 62;
+          lamp(b, row * 7 + k + side * 3, () =>
+            quad(
+              b,
+              at(u, z - 9, half + 0.1),
+              at(u + 34, z - 9, half + 0.1),
+              at(u + 34, z, half + 0.1),
+              at(u, z, half + 0.1),
+              SPIRE_WINDOW
+            )
+          );
+        }
+      }
+      // (its neon bands, as near)
+      for (let f = 0; top - 4 - f * floor > ground + floor; f++) {
+        const band = spireBand(f);
+        if (band) {
+          const z = top - 4 - f * floor;
+          quad(
+            b,
+            at(-half, z - 3.5, half + 0.15),
+            at(half, z - 3.5, half + 0.15),
+            at(half, z + 1, half + 0.15),
+            at(-half, z + 1, half + 0.15),
+            band,
+            true
+          );
+        }
+      }
+      for (const u of [half - 5, -half]) {
         quad(
           b,
-          at(u, z, half + 0.1),
-          at(u + 90, z, half + 0.1),
-          at(u + 90, z + 3, half + 0.1),
-          at(u, z + 3, half + 0.1),
-          k % 2 ? LIT_WARM : NEON_CYAN,
+          at(u, ground - 2, half + 0.2),
+          at(u + 5, ground - 2, half + 0.2),
+          at(u + 5, top, half + 0.2),
+          at(u, top, half + 0.2),
+          side % 2 ? NEON_CYAN : NEON_PINK,
           true
         );
       }
-      quad(
-        b,
-        at(half - 2, bottom, half + 0.15),
-        at(half, bottom, half + 0.15),
-        at(half, top, half + 0.15),
-        at(half - 2, top, half + 0.15),
-        side % 2 ? NEON_CYAN : NEON_PINK,
-        true
-      );
+    }
+  });
+  part(1, 1, BLINK, () => {
+    for (const [sx, sy] of SPIRE_CORNERS) {
+      farGlow(b, [sx * ROOF_SPIRE.deck, sy * ROOF_SPIRE.deck, 10], 6, LAMP_RED);
     }
   });
 }

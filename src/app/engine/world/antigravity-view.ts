@@ -39,6 +39,12 @@ const NEON_COLOR = "#38e8ff";
 /** The neon's pulse: period (ms), its low share */
 const NEON_PERIOD = 900;
 const NEON_LOW = 0.55;
+/**
+ * At night (setNight 1: the island's), the neon brighter (its color this much more,
+ * toward white) and its pulse's low share this high: read from afar in the dark
+ */
+const NEON_NIGHT_BOOST = 0.8;
+const NEON_NIGHT_LOW = 0.85;
 /** The wall's back: its color, its outer face's shade */
 const BACK_COLOR = [0.2, 0.24, 0.34];
 const BACK_SIDE_SHADE = 0.7;
@@ -93,6 +99,8 @@ export class AntiGravityView {
   private readonly turn = new Quaternion();
   private readonly up = new Vector3();
   private readonly z = new Vector3(0, 0, 1);
+  /** The night's share (setNight) */
+  private night = 0;
 
   constructor(
     private readonly scene: Object3D,
@@ -242,10 +250,25 @@ export class AntiGravityView {
     }
   }
 
+  /**
+   * The night's share (0..1: the island's hour; the races keep 0): the neon lines
+   * brighter and steadier in the dark
+   */
+  setNight(night: number) {
+    if (night === this.night) {
+      return;
+    }
+    this.night = night;
+    this.neonMaterial.color
+      .set(NEON_COLOR)
+      .multiplyScalar(1 + NEON_NIGHT_BOOST * night);
+  }
+
   /** Every frame: the neon pulses */
   render(now: number) {
     const wave = 0.5 + 0.5 * Math.sin((now / NEON_PERIOD) * Math.PI * 2);
-    this.neonMaterial.opacity = NEON_LOW + (1 - NEON_LOW) * wave;
+    const low = NEON_LOW + (NEON_NIGHT_LOW - NEON_LOW) * this.night;
+    this.neonMaterial.opacity = low + (1 - low) * wave;
   }
 
   dispose() {
