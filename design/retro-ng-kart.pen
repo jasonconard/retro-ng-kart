@@ -45886,7 +45886,7 @@
               "id": "W2Z0qq",
               "name": "Section Sub",
               "fill": "$muted",
-              "content": "km/h = vitesse (px/tick) × 72 (1 px = 1/3 m, 60 ticks/s). Cadran propre à la cylindrée : max = vitesse de pointe × 1,2 ; zone rouge dès 90 % de la pointe. Turbo : arc et aiguille dorés, « TURBO ».",
+              "content": "km/h = vitesse (px/tick) × 72 (1 px = 1/3 m, 60 ticks/s). Cadran propre à la cylindrée : max = vitesse de pointe × 1,2 ; zone rouge dès 90 % de la pointe. Turbo : arc et aiguille dorés, « TURBO ». Chiffres en Visitor, la police du jeu (visitor2.ttf, absente de Pencil : VT323 la remplace ici), tailles du jeu à 144 px : 24 / 10 / 13.",
               "fontFamily": "$font-body",
               "fontSize": 14,
               "fontWeight": "normal"
@@ -46049,8 +46049,8 @@
                           "width": 192,
                           "content": "0",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 20,
+                          "fontFamily": "VT323",
+                          "fontSize": 32,
                           "fontWeight": "normal"
                         },
                         {
@@ -46064,8 +46064,8 @@
                           "width": 192,
                           "content": "KM/H",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 7.333333333333333,
+                          "fontFamily": "VT323",
+                          "fontSize": 13.3,
                           "fontWeight": "normal"
                         },
                         {
@@ -46089,8 +46089,8 @@
                               "name": "CC Label",
                               "fill": "#FF4FA0",
                               "content": "150cc",
-                              "fontFamily": "$font-pixel",
-                              "fontSize": 8,
+                              "fontFamily": "VT323",
+                              "fontSize": 17.3,
                               "fontWeight": "normal"
                             }
                           ]
@@ -46289,8 +46289,8 @@
                           "width": 192,
                           "content": "58",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 20,
+                          "fontFamily": "VT323",
+                          "fontSize": 32,
                           "fontWeight": "normal"
                         },
                         {
@@ -46304,8 +46304,8 @@
                           "width": 192,
                           "content": "KM/H",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 7.333333333333333,
+                          "fontFamily": "VT323",
+                          "fontSize": 13.3,
                           "fontWeight": "normal"
                         },
                         {
@@ -46329,8 +46329,8 @@
                               "name": "CC Label",
                               "fill": "#FF4FA0",
                               "content": "150cc",
-                              "fontFamily": "$font-pixel",
-                              "fontSize": 8,
+                              "fontFamily": "VT323",
+                              "fontSize": 17.3,
                               "fontWeight": "normal"
                             }
                           ]
@@ -46529,8 +46529,8 @@
                           "width": 192,
                           "content": "116",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 20,
+                          "fontFamily": "VT323",
+                          "fontSize": 32,
                           "fontWeight": "normal"
                         },
                         {
@@ -46544,8 +46544,8 @@
                           "width": 192,
                           "content": "KM/H",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 7.333333333333333,
+                          "fontFamily": "VT323",
+                          "fontSize": 13.3,
                           "fontWeight": "normal"
                         },
                         {
@@ -46569,8 +46569,8 @@
                               "name": "CC Label",
                               "fill": "#FF4FA0",
                               "content": "150cc",
-                              "fontFamily": "$font-pixel",
-                              "fontSize": 8,
+                              "fontFamily": "VT323",
+                              "fontSize": 17.3,
                               "fontWeight": "normal"
                             }
                           ]
@@ -46769,8 +46769,8 @@
                           "width": 192,
                           "content": "168",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 20,
+                          "fontFamily": "VT323",
+                          "fontSize": 32,
                           "fontWeight": "normal"
                         },
                         {
@@ -46784,8 +46784,8 @@
                           "width": 192,
                           "content": "TURBO",
                           "textAlign": "center",
-                          "fontFamily": "$font-pixel",
-                          "fontSize": 7.333333333333333,
+                          "fontFamily": "VT323",
+                          "fontSize": 13.3,
                           "fontWeight": "normal"
                         },
                         {
@@ -46809,8 +46809,8 @@
                               "name": "CC Label",
                               "fill": "#FF4FA0",
                               "content": "150cc",
-                              "fontFamily": "$font-pixel",
-                              "fontSize": 8,
+                              "fontFamily": "VT323",
+                              "fontSize": 17.3,
                               "fontWeight": "normal"
                             }
                           ]
@@ -47065,8 +47065,8 @@
                   "width": 144,
                   "content": "189",
                   "textAlign": "center",
-                  "fontFamily": "$font-pixel",
-                  "fontSize": 15,
+                  "fontFamily": "VT323",
+                  "fontSize": 24,
                   "fontWeight": "normal"
                 },
                 {
@@ -47080,8 +47080,8 @@
                   "width": 144,
                   "content": "KM/H",
                   "textAlign": "center",
-                  "fontFamily": "$font-pixel",
-                  "fontSize": 5.5,
+                  "fontFamily": "VT323",
+                  "fontSize": 10,
                   "fontWeight": "normal"
                 },
                 {
@@ -47105,8 +47105,8 @@
                       "name": "CC Label",
                       "fill": "#FF4FA0",
                       "content": "200cc",
-                      "fontFamily": "$font-pixel",
-                      "fontSize": 6,
+                      "fontFamily": "VT323",
+                      "fontSize": 13,
                       "fontWeight": "normal"
                     }
                   ]
@@ -47362,8 +47362,8 @@
                   "width": 96,
                   "content": "42",
                   "textAlign": "center",
-                  "fontFamily": "$font-pixel",
-                  "fontSize": 10,
+                  "fontFamily": "VT323",
+                  "fontSize": 16,
                   "fontWeight": "normal"
                 },
                 {
@@ -47377,8 +47377,8 @@
                   "width": 96,
                   "content": "KM/H",
                   "textAlign": "center",
-                  "fontFamily": "$font-pixel",
-                  "fontSize": 3.6666666666666665,
+                  "fontFamily": "VT323",
+                  "fontSize": 6.7,
                   "fontWeight": "normal"
                 },
                 {
@@ -47402,8 +47402,8 @@
                       "name": "CC Label",
                       "fill": "#FF4FA0",
                       "content": "50cc",
-                      "fontFamily": "$font-pixel",
-                      "fontSize": 4,
+                      "fontFamily": "VT323",
+                      "fontSize": 8.7,
                       "fontWeight": "normal"
                     }
                   ]
@@ -47659,8 +47659,8 @@
                   "width": 96,
                   "content": "168",
                   "textAlign": "center",
-                  "fontFamily": "$font-pixel",
-                  "fontSize": 10,
+                  "fontFamily": "VT323",
+                  "fontSize": 16,
                   "fontWeight": "normal"
                 },
                 {
@@ -47674,8 +47674,8 @@
                   "width": 96,
                   "content": "TURBO",
                   "textAlign": "center",
-                  "fontFamily": "$font-pixel",
-                  "fontSize": 3.6666666666666665,
+                  "fontFamily": "VT323",
+                  "fontSize": 6.7,
                   "fontWeight": "normal"
                 },
                 {
@@ -47699,8 +47699,8 @@
                       "name": "CC Label",
                       "fill": "#FF4FA0",
                       "content": "150cc",
-                      "fontFamily": "$font-pixel",
-                      "fontSize": 4,
+                      "fontFamily": "VT323",
+                      "fontSize": 8.7,
                       "fontWeight": "normal"
                     }
                   ]
