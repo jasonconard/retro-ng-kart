@@ -1,0 +1,139 @@
+<div
+  class="arena-choice"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="arena-title"
+  tabindex="-1"
+>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <div class="sheet">
+    <div class="head">
+      <button
+        class="back"
+        type="button"
+        data-sfx="back"
+        aria-label="Retour à l'île"
+        (click)="close()"
+      >
+        <app-icon name="chevron-left" />
+      </button>
+      <div class="tag-row">
+        <span class="pill"><app-icon name="swords" />Arène</span>
+        <span class="where">{{ where() }}</span>
+      </div>
+      <h2 id="arena-title" class="title">{{ arena().name }}</h2>
+      <p class="sub">
+        Choisis ton jeu<span class="sub-more"> — l'île attend derrière.</span>
+      </p>
+      <span class="driver">
+        <i [style.background]="driver().mainColor" aria-hidden="true"></i
+        >{{ driver().name }}
+      </span>
+    </div>
+
+    <div class="games" role="radiogroup" aria-label="Jeu">
+      @for (item of games; track item.id) {
+        <button
+          class="game"
+          type="button"
+          role="radio"
+          tabindex="-1"
+          [attr.aria-checked]="item.id === game().id"
+          [class.selected]="item.id === game().id"
+          (click)="select(item)"
+          (dblclick)="launch()"
+        >
+          <app-icon class="game-icon" [name]="item.icon" />
+          <span class="game-name">{{ item.name }}</span>
+          <span class="game-index">{{ index(item) }}</span>
+          <span class="game-short"
+            ><i aria-hidden="true"></i>{{ item.short }}</span
+          >
+        </button>
+      }
+    </div>
+
+    <section class="card">
+      <div class="shot" [style.background-image]="'url(' + arena().image + ')'">
+        <span class="shot-chip"
+          ><app-icon name="map-pin" />{{ arenaChip() }}</span
+        >
+        <span class="badge"><app-icon [name]="game().icon" /></span>
+      </div>
+      <div class="info">
+        <span class="eyebrow">Jeu {{ index(game()) }} · {{ game().kind }}</span>
+        <h3 class="game-title">{{ game().name }}</h3>
+        <p class="description">{{ game().description }}</p>
+        <div class="rules">
+          @for (rule of game().rules; track rule.value) {
+            <div class="rule">
+              <app-icon [name]="rule.icon" />
+              <span
+                ><b>{{ rule.value }}</b
+                >{{ rule.label }}</span
+              >
+            </div>
+          }
+        </div>
+        @if (settings().length) {
+          <span class="eyebrow muted params-hint"
+            >Réglages · <app-key-cap key="← →" /> pour changer</span
+          >
+          <div class="params">
+            @for (setting of settings(); track setting.id; let i = $index) {
+              <div
+                class="param"
+                role="radiogroup"
+                [attr.aria-label]="setting.label"
+                [class.focused]="i === focusedRow()"
+              >
+                <span class="param-label">{{ setting.label }}</span>
+                <span class="seg">
+                  @for (
+                    option of setting.options;
+                    track option;
+                    let v = $index
+                  ) {
+                    <button
+                      type="button"
+                      role="radio"
+                      tabindex="-1"
+                      [class.on]="values()[setting.id] === v"
+                      [attr.aria-checked]="values()[setting.id] === v"
+                      (click)="setSetting(setting.id, v, i)"
+                    >
+                      {{ option }}
+                    </button>
+                  }
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <div class="keys" aria-hidden="true">
+      <span class="key-hint"><app-key-cap key="↑ ↓" />Choisir</span>
+      @if (settings().length) {
+        <span class="key-hint"><app-key-cap key="← →" />Régler</span>
+      }
+      <span class="key-hint"><app-key-cap key="↵" />Lancer</span>
+      <button class="key-hint" type="button" tabindex="-1" (click)="close()">
+        <app-key-cap key="Échap" />Retour
+      </button>
+    </div>
+
+    <span class="driver">
+      <i [style.background]="driver().mainColor" aria-hidden="true"></i
+      >{{ driver().name }} · kart de l'île
+    </span>
+
+    <button class="cta" type="button" data-sfx="confirm" (click)="launch()">
+      <span class="cta-label">{{ launchLabel() }}</span>
+      <span class="cta-short">Jouer · {{ game().name }}</span>
+      <app-icon name="play" />
+    </button>
+  </div>
+</div>
