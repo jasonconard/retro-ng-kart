@@ -1193,7 +1193,7 @@ Today (base px, props, the export's summary):
   lamp 2 on every other one) between portals 4 at both ends, each leaning with the road
   (SLOPED_PROPS 32: hue = bits + 32 × code); its safety nets `frostvault` 8 every 24
   px (along the cliff, and along the ridges walled between the lacets' legs: the
-  race's `ridge_nets`, frost_peak_map.py, on the `walls` mask's ridge, showing it;
+  race's `ridge_nets`, frost_peak_map.py, fencing the `walls` mask's ridge band;
   the island's plants and stones crossing a net, a vault section or a portal removed
   at the very end of the export, `clear_run`: RUN_SOLIDS their boxes, RUN_DECOR the
   decor's radii; 5 of Frost Peak's own firs, one through the net at (16 757, 5 665)); its chairlift (856 px, bottom (16 123, 6 549), top (16 113, 5 653)): two

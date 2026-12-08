@@ -1160,6 +1160,9 @@ const SNOW_PUFF_LIFE = 700;
 class Snowballs implements Runner {
   private readonly balls: Snowball[] = [];
   private readonly mesh: InstancedMesh;
+  /** Its shadow on the snow (white on white: the shadow shows it coming) */
+  private readonly shadow: InstancedMesh;
+  private readonly flat = new Quaternion();
   private readonly matrix = new Matrix4();
   private readonly position = new Vector3();
   private readonly rotation = new Quaternion();
@@ -1172,10 +1175,13 @@ class Snowballs implements Runner {
     private readonly fx: TrapFx
   ) {
     // A snowball of radius 1: flat-shaded snow, a few lumps showing it turn
+    // (a little bluer than the snow it rolls on, its lumps of packed ice-grey: it
+    // stands out on the piste and shows it turn)
     const b = new LowPolyBuilder(() => 0, 21);
-    b.blob([0, 0, 0], 1, 1, "#f2f7fc", 0.16);
-    b.blob([0.62, 0.2, 0.55], 0.42, 0.42, "#d4e2f0", 0.2);
-    b.blob([-0.5, -0.45, -0.5], 0.38, 0.38, "#dce8f4", 0.2);
+    b.blob([0, 0, 0], 1, 1, "#e2ecf6", 0.16);
+    b.blob([0.62, 0.2, 0.55], 0.42, 0.42, "#9fb3ca", 0.2);
+    b.blob([-0.5, -0.45, -0.5], 0.38, 0.38, "#aabdd2", 0.2);
+    b.blob([-0.3, 0.7, 0.1], 0.34, 0.34, "#a4b8ce", 0.2);
     const geometry = b.mesh()?.geometry ?? new BufferGeometry();
     this.mesh = new InstancedMesh(
       geometry,
@@ -1186,6 +1192,19 @@ class Snowballs implements Runner {
     // (they roll far from their start: never culled as a whole)
     this.mesh.frustumCulled = false;
     fx.scene.add(this.mesh);
+    this.shadow = new InstancedMesh(
+      new CircleGeometry(1, 12),
+      new MeshBasicMaterial({
+        color: "#3a4a66",
+        transparent: true,
+        opacity: 0.4,
+        depthWrite: false,
+      }),
+      SNOWBALL_MAX_ACTIVE
+    );
+    this.shadow.count = 0;
+    this.shadow.frustumCulled = false;
+    fx.scene.add(this.shadow);
   }
 
   tick(now: number, t: number, racers: Racer[], player: Racer) {
@@ -1234,9 +1253,16 @@ class Snowballs implements Runner {
       this.scale.setScalar(ball.radius);
       this.matrix.compose(this.position, this.rotation, this.scale);
       this.mesh.setMatrixAt(i, this.matrix);
+      // (its shadow on the ground, a little wider than the ball)
+      this.position.set(ball.x, -ball.y, ground + 0.3);
+      this.scale.setScalar(ball.radius * 1.15);
+      this.matrix.compose(this.position, this.flat, this.scale);
+      this.shadow.setMatrixAt(i, this.matrix);
     });
     this.mesh.count = this.balls.length;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.shadow.count = this.balls.length;
+    this.shadow.instanceMatrix.needsUpdate = true;
   }
 
   threat(): number | null {
@@ -1245,10 +1271,12 @@ class Snowballs implements Runner {
   }
 
   dispose() {
-    this.fx.scene.remove(this.mesh);
-    this.mesh.geometry.dispose();
-    (this.mesh.material as MeshBasicMaterial).dispose();
-    this.mesh.dispose();
+    for (const mesh of [this.mesh, this.shadow]) {
+      this.fx.scene.remove(mesh);
+      mesh.geometry.dispose();
+      (mesh.material as MeshBasicMaterial).dispose();
+      mesh.dispose();
+    }
   }
 
   /** A puff of snow where it ends */

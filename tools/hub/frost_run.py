@@ -495,11 +495,11 @@ def run_walls(spec, h, cell, roads):
     """Frost Peak's banks too steep to drive, walled as its race walls them (its
     grounds_image; the hub's ground has no walls of its own): a pixel of its square off
     its road where the island's ground as laid (`h`, its points, on the facets the
-    engine draws) is steeper than WALL_SLOPE, or on the ridge the race draws along the
-    snow between two legs of the track (its lacets: none cut across); not the cliff's
-    face over the gorge (the karts may fall in), the kicker's and moguls' sides, the
-    hairpin's apex (as the race), nor the water; none near the square's sides nor the
-    island's own roads (`roads`: [(points px, half px)]: its spur in). Returns the mask
+    engine draws) is steeper than WALL_SLOPE, or on the race's walls along the snow
+    between two legs of the track (its lacets: none cut across; fenced by its nets);
+    not the cliff's face over the gorge (the karts may fall in), the kicker's and
+    moguls' sides, the hairpin's apex (as the race), nor the water; none near the
+    square's sides nor the island's own roads (`roads`: [(points px, half px)]: its spur in). Returns the mask
     (bool, a WALL_CELL px cell each, from the square's corner)"""
     assert spec["turns"] == 0, "Frost Peak's run is laid unturned"
     mod, t = _race()
@@ -516,27 +516,10 @@ def run_walls(spec, h, cell, roads):
     turn = mod.turn_zone(t["track"], t["kind"], t["position"], t["side"])
     apex = turn & (d < edge + 8)
     wall = steep & ~gorge & ~ramp & ~apex
-    # (the strips of snow between two legs of the track: the race's ridge along their
-    # middle)
-    tr = t["track"]
-    xy, arc, total = tr["xy"], tr["arc"], tr["total"]
-    legs = 0
-    for i, j in mod.cKDTree(xy).query_pairs(2 * (mod.HALF + mod.CURB) + mod.LEGS_GAP):
-        apart = abs(arc[i] - arc[j])
-        if min(apart, total - apart) < mod.LEGS_ARC:
-            continue
-        span = math.dist(xy[i], xy[j])
-        gap = span - tr["half"][i] - tr["half"][j] - 2 * mod.CURB
-        if gap > mod.LEGS_GAP:
-            continue
-        legs += 1
-        u = (xy[j] - xy[i]) / span
-        mid = xy[i] + u * (tr["half"][i] + mod.CURB + gap / 2)
-        for k in np.arange(-mod.LEGS_RIDGE, mod.LEGS_RIDGE + 1):
-            x, y = mid + u * k
-            x0, y0 = int(x) - 1, int(y) - 1
-            sl = (slice(max(0, y0), y0 + 3), slice(max(0, x0), x0 + 3))
-            wall[sl] |= d[sl] > edge[sl] + 8
+    # (the strips of snow between two legs of the track: the race's walls along their
+    # middle, fenced by its nets, ridge_band)
+    wall |= t["ridge"]
+    legs = len(mod.ridge_middles(t["track"]))
     wall &= ~road & ~t["water"]
     # (none near the square's sides, nor near the island's roads)
     side = np.minimum.reduce([xs, ys, size - 1 - xs, size - 1 - ys])
