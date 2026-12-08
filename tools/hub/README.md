@@ -1619,24 +1619,47 @@ see "Circuits laid into the island") is dressed as a valley of forges. `export` 
 removed). The valley's frame: its axis the way the road comes in (AXIS_LOOK), its
 centre SHIFT px past the site, an ellipse HALF_LENGTH x HALF_WIDTH px. In it:
 
-- relief: the floor lowered FLOOR_DROP px, the flanks raised up to WALL_RISE px (times
-  WALL_NOISE), faded out at the mouth (MOUTH) and near the circuits (CIRCUIT_FADE); the
-  walls opened round the roads (ROAD_GAP: no fill under a road) and trails
-  (TRAIL_GAP);
+- relief: the floor lowered FLOOR_DROP px and levelled across inside LEVEL (its height
+  along the axis the floor's median every LEVEL_STEP, never rising toward the head:
+  the forges stand on the floor, not perched on the volcano's flank), the flanks raised
+  up to WALL_RISE px (times WALL_NOISE), faded out at the mouth (MOUTH) and near the
+  circuits (CIRCUIT_FADE); the walls opened round the roads (ROAD_GAP: no fill under a
+  road) and trails (TRAIL_GAP);
 - ground: BIOMES `forgevalley` (« Vallée des forges », no seed). Engine: LOOKS
   `forgevalley` (black cinders, cracks), no grass, BIOME_WEATHERS, BIOME_EMBERS 0.3;
-- lava (A_LAVA): a pool at the head (HEAD_POOL), two winding canals (CANALS, MEANDER)
-  either side of the road into END_POOLS, never within LAVA_CLEAR px of a road, trail
-  or the site; the surface LAVA_DROP px under the ground, never rising downstream, the
-  banks at least LAVA_BANK above it;
+- lava (A_LAVA), one network flowing downhill: a spring on the volcano's flank
+  (SOURCE), a canal down onto the floor and along its NW side into the cooling basin, a
+  second branching off it past the road's end (its first point on the first canal, its
+  surface there), across the floor and along the SE side into a small pool (CANALS,
+  MEANDER, END_POOLS), both ending either side of the foundry; never within LAVA_CLEAR
+  px of a road, trail or the site; the surface LAVA_DROP px under the (smoothed) ground,
+  never rising downstream, the banks at least LAVA_BANK above it and eased down to it
+  within BANK_BAND px (BANK_SLOPE: a gentle cut; the canals had sat in trenches up to
+  100 px deep, flowing uphill from a head lower than the mouth);
 - props: `forge` (FORGES: a brick hall, glowing vents and furnace mouth, two smoking
-  chimneys; solid [32, 22]; its stone slab a floor; a landmark), front toward the axis;
-  `crucible` (solid 10); `minecart` (rails 24 long; hue 0 with its glowing wagon, solid
-  [4.2, 5]; 1 the rails alone, no solid: the canals' footbridges; WET_OK); slag heaps
-  (SLAG: black rocks and boulders, PROP_TINTS 4); lampposts along the road (LAMPS).
+  chimneys; solid [32, 22]; its stone slab a floor; a landmark), on the floor beyond
+  the canals, front toward the axis, the foundry at the head; `crucible` (solid 10, two
+  by each forge, clear of its slab); `minecart` (rails 24 long; hue 0 with its glowing
+  wagon, solid [4.2, 5], never within LAVA_NEAR px of the lava; 1 the rails alone, no
+  solid: the canals' footbridges; WET_OK): a main line down the axis from the road's
+  end (RAIL_FROM) to the foundry, a spur from each forge to it (RAIL_MAX); slag heaps
+  (SLAG: black rocks and boulders, PROP_TINTS 4); lampposts along the road (LAMPS); any
+  prop within LAVA_NEAR px of the lava removed.
 
-Today: centre (25 296, 7 217), 717 lava points, 6 forges, 6 crucibles, 20 rail
-segments, 27 slag rocks, 6 lampposts.
+Today: centre (25 296, 7 217), 477 lava points in one network, 6 forges, 12
+crucibles, 60 rail segments, 24 slag rocks, 6 lampposts. `check_island.py`
+(`forge_valley`) checks it: its 6 forges (outside the circuits' squares: Lava Works'
+track blocks are forges too), its lava within VALLEY_REACH px one network, nothing of
+it (forge, crucible, lamppost, wagon, slag) within its radius of the lava. The map's
+« Forges de … » place (place_names.py) counts the valley's forges alone (a landmark
+standing in the lava is the track's): it had stood in the jungle between the two.
+
+The lava's edge is drawn cut, as a shore (chunks.ts pushLavaEdge, hub-shore.ts
+lavaEdge: a facet with one or two lava points cut where the smooth share of lava
+points around crosses a half, the lava flat at its surface, the bank down to it; the
+far island cut halfway): before, a facet with two lava points of three was all lava,
+its third point up the bank, the edges drawn in teeth (the valley, the crater, Lava
+Works' lake).
 
 ### Route des illusions' garden (`illusion_garden.py`)
 

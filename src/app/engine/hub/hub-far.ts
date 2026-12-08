@@ -120,6 +120,20 @@ export class FarTerrain {
         );
         return;
       }
+      const hotFlags = as.map((t) => (t & ATTR_LAVA) !== 0);
+      const hot = hotFlags.filter(Boolean).length;
+      if (wet === 0 && (hot === 1 || hot === 2)) {
+        // The lava's edge: cut halfway as a shore (no lava climbing the banks in teeth)
+        const landBiome = as[hotFlags.indexOf(false)] & ATTR_BIOME;
+        clipShore(
+          v,
+          hotFlags,
+          (a, b, c) => facet([xyz(a), xyz(b), xyz(c)], lava, NO_BIOME, GLOW),
+          (a, b, c) =>
+            facet([xyz(a), xyz(b), xyz(c)], biomes[landBiome], landBiome, 0)
+        );
+        return;
+      }
       let rgb: number[];
       let glow = 0;
       const b1 = as[1] & ATTR_BIOME;

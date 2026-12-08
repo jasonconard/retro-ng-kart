@@ -297,6 +297,13 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
         if t not in LANDMARKS:
             continue
         place, reach = LANDMARKS[t]
+        # (a landmark standing in the lava: one of Lava Works' track's blocks, the
+        # circuit's, not a place; counted with the valley's forges, the place's name
+        # stood in the jungle between the two)
+        j = min(rows - 1, max(0, int(round(y / cell))))
+        i = min(cols - 1, max(0, int(round(x / cell))))
+        if attrs[j, i] & 0x80:
+            continue
         near = place not in KEEP_NEAR_SITE and near_site(x, y)
         if place in ENDS:
             # (every end, a site's too: which one is the lower one)
