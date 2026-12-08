@@ -1,4 +1,4 @@
-import { declutter } from "./map-declutter";
+import { GROUP_DIST, declutter, groupFocus } from "./map-declutter";
 import { MapPoi } from "./map-poi";
 
 const poi = (
@@ -61,10 +61,53 @@ describe("map-declutter: what the map shows at a zoom", () => {
   it("leaves out a lesser icon on a laid one, never a rank 1", () => {
     const crowded = [
       poi("a", 1, 100, 100),
-      poi("b", 1, 105, 100),
-      poi("c", 2, 110, 104),
+      poi("b", 1, 140, 100),
+      poi("c", 2, 120, 104),
     ];
     expect(ids(declutter(crowded, 2, at(1), 500, 500))).toEqual(["a", "b"]);
+  });
+
+  it("gathers the rank 1 too close to tell apart, parting as it zooms in", () => {
+    const crowded = [
+      poi("arena", 1, 105, 100, { kind: "arena" }),
+      poi("circuit", 1, 100, 100, { kind: "circuit" }),
+      poi("lighthouse", 1, 100, 112),
+      poi("far", 1, 300, 100),
+    ];
+    const shown = declutter(crowded, 1, at(1), 500, 500);
+    expect(ids(shown)).toEqual(["circuit", "far"]);
+    const group = shown.find((s) => s.group);
+    // (the most important first, at their middle, unnamed)
+    expect(group?.poi.id).toBe("circuit");
+    expect(group?.group?.map((p) => p.id)).toEqual([
+      "circuit",
+      "arena",
+      "lighthouse",
+    ]);
+    expect(group?.sx).toBeCloseTo(305 / 3);
+    expect(group?.sy).toBeCloseTo(104);
+    expect(group?.named).toBe(false);
+    // (a tap on it: zoomed in until its nearest two stand apart)
+    const to = groupFocus(group!.group!, 1, at(1), 1000, 1000, 1.6, 16);
+    expect(to.zoom).toBeGreaterThan(GROUP_DIST / 5);
+    expect(ids(declutter(crowded, to.zoom, at(to.zoom), 1e4, 1e4))).toEqual([
+      "arena",
+      "circuit",
+      "far",
+      "lighthouse",
+    ]);
+    // (in a small frame: zoomed only as far as they all stay in sight)
+    const small = groupFocus(group!.group!, 1, at(1), 150, 150, 1.6, 16);
+    expect(small.zoom).toBeCloseTo(30 / 12);
+    expect(small.x).toBeCloseTo(102.5);
+    expect(small.y).toBeCloseTo(106);
+  });
+
+  it("never gathers the point aimed at", () => {
+    const crowded = [poi("a", 1, 100, 100), poi("b", 1, 104, 100)];
+    const shown = declutter(crowded, 1, at(1), 500, 500, new Set(["b"]));
+    expect(ids(shown)).toEqual(["a", "b"]);
+    expect(shown.some((s) => s.group)).toBe(false);
   });
 
   it("hides the less important of two overlapping names", () => {

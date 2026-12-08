@@ -19,6 +19,7 @@ import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { HubMapService } from "./hub-map.service";
 import {
+  MAX_ZOOM,
   MapView,
   centreOn,
   panBy,
@@ -27,7 +28,7 @@ import {
   viewScale,
   zoomAt,
 } from "./map-view";
-import { ShownPoi, declutter } from "./map-declutter";
+import { ShownPoi, declutter, groupFocus } from "./map-declutter";
 import {
   MapPoi,
   POI_KINDS,
@@ -80,7 +81,9 @@ export type TargetState = "checking" | "land" | "water";
  * The whole island's map (M, a tap on the minimap, Select; HubMapService.openMapAt):
  * zoomed (wheel, pinch, + / −, the pad's triggers or shoulders) about the pointer,
  * dragged (mouse, finger, the pad's stick), its points of interest (map-poi.ts) by
- * kind, each kind hidden or shown by the legend (remembered), the kart. A tap aims at
+ * kind, each kind hidden or shown by the legend (remembered), the kart; the circuits
+ * and big landmarks too close to tell apart gathered in a group with their count (a tap
+ * on it, or A over it, zooms in until they part). A tap aims at
  * a point (its coordinates, its name if a point of interest): the kart goes there only
  * with the panel's button (A, Enter); in the water, the nearest ground is offered. The
  * kart's coordinates always shown, the pointer's (or the aimed point's) live.
@@ -181,10 +184,10 @@ export class HubMapComponent {
     const layout = this.layout();
     const cursor = this.cursor();
     const hover = cursor
-      ? this.poiNear(...toScreen(this.view(), this.size(), ...cursor))
+      ? this.shownNear(...toScreen(this.view(), this.size(), ...cursor))
       : null;
     return hover
-      ? layout.map((p) => (p.poi === hover ? { ...p, named: true } : p))
+      ? layout.map((p) => (p === hover ? { ...p, named: true } : p))
       : layout;
   });
   /** A map point on screen (CSS px) */
@@ -397,8 +400,8 @@ export class HubMapComponent {
     return [event.clientX - rect.left, event.clientY - rect.top];
   }
 
-  /** The shown point nearest a point of the frame (CSS px), within reach */
-  private poiNear(sx: number, sy: number): MapPoi | null {
+  /** The shown point (or group) nearest a point of the frame (CSS px), within reach */
+  private shownNear(sx: number, sy: number): ShownPoi | null {
     let best: ShownPoi | null = null;
     let reach = POI_REACH;
     for (const shown of this.layout()) {
@@ -408,7 +411,36 @@ export class HubMapComponent {
         best = shown;
       }
     }
-    return best?.poi ?? null;
+    return best;
+  }
+
+  /** A group's names (hovered) */
+  readonly groupNames = (group: readonly MapPoi[]) =>
+    group.map((poi) => poi.name).join(" · ");
+
+  /** A group's points: the map zoomed in on them until they part */
+  openGroup(group: readonly MapPoi[]) {
+    const size = this.size();
+    const view = this.view();
+    const to = groupFocus(
+      group,
+      view.zoom,
+      (x, y) => toScreen(view, size, x, y),
+      view.width,
+      view.height,
+      ZOOM_STEP,
+      MAX_ZOOM
+    );
+    this.view.set(centreOn(view, size, to.x, to.y, to.zoom));
+  }
+
+  /** A shown point taken: a group opened, a point aimed at */
+  private take(shown: ShownPoi) {
+    if (shown.group) {
+      this.openGroup(shown.group);
+    } else {
+      void this.aim(shown.poi.x, shown.poi.y, shown.poi);
+    }
   }
 
   /** (the overlays — buttons, legend, panel — are not the map) */
@@ -483,9 +515,9 @@ export class HubMapComponent {
     }
     if (event.type === "pointerup" && !this.dragged) {
       const [x, y] = this.local(event);
-      const poi = this.poiNear(x, y);
-      if (poi) {
-        void this.aim(poi.x, poi.y, poi);
+      const near = this.shownNear(x, y);
+      if (near) {
+        this.take(near);
       } else {
         const [mx, my] = toMap(this.view(), this.size(), x, y);
         void this.aim(mx, my);
@@ -531,8 +563,12 @@ export class HubMapComponent {
         void this.go();
       } else {
         const view = this.view();
-        const poi = this.poiNear(view.width / 2, view.height / 2);
-        void this.aim(poi?.x ?? view.cx, poi?.y ?? view.cy, poi ?? undefined);
+        const near = this.shownNear(view.width / 2, view.height / 2);
+        if (near) {
+          this.take(near);
+        } else {
+          void this.aim(view.cx, view.cy);
+        }
       }
     } else if (key.startsWith("Arrow")) {
       if (!event.isTrusted && this.stickOut) {

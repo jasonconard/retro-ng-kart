@@ -2,7 +2,8 @@
 Checks the exported island (src/assets/hub/island1) for the artifacts that slipped
 through before: height spikes (a point far from its neighbours: a giant column), bridge
 decks or water far too high, props standing in the water or on a road, big props whose feet
-float (footings.py), props in a site's arch, its passage or through a pillar, an arch
+float (footings.py), plants and stones through a circuit's solid pieces
+(frost_run.py), props in a site's arch, its passage or through a pillar, an arch
 off its road's centreline or a pillar on another road (arches.py), props of an
 unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
 little ground or its mouths off its floor (tunnels.py), the city's streets running
@@ -25,6 +26,7 @@ from circuit_features import check as check_features
 from circuits import CIRCUITS, _shell_inner, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
+from frost_run import run_crossings
 from signposts import APART, signed_sites
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
@@ -270,6 +272,14 @@ def main():
     if faults:
         problems.append("%d arches off their road, first: %s" % (len(faults), ", ".join(
             "%s %s" % fault for fault in faults[:6])))
+    # (no plant nor stone through a circuit's solid pieces: Frost Peak's nets and
+    # vaults, frost_run.py)
+    crossing = run_crossings(props, types, HUB_PROP_SCALE)
+    report["props_in_solids"] = len(crossing)
+    if crossing:
+        problems.append("%d decor props through a circuit's nets or vaults, first: %s" % (
+            len(crossing), ", ".join("%s (%d, %d)" % (types[props[n][0]], props[n][1],
+                                                      props[n][2]) for n in crossing[:6])))
     # (the signposts: no destination lost, SIGNPOST_SITES)
     signed = signed_sites(props, types, [site["id"] for site in info["sites"]])
     lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids
