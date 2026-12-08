@@ -2089,14 +2089,64 @@ function harbourKitParts(b: LowPolyBuilder, part: PropPart) {
  * Neon Harbour's container ship (`harbourship`): its race's model (world/props/
  * harbour.ts cargo-ship, the frame's x its bow) at `scale` times its size, a real
  * ship's beside the kart: a hull 1 560 x 270 px, its deck 72 px over the sea, its
- * containers 120 x 30 x 30 px in rows of up to five tiers (`beam`: its half width over
- * its bridge's wings, its hull's 135), its superstructure at the
- * stern over 200 px up (tools/hub/circuits.py HARBOUR_SHIP moors it)
+ * containers 120 x 30 x 30 px in rows of up to five tiers (their top ~221 px up;
+ * `beam`: its half width over its bridge's wings, its hull's 135), its
+ * superstructure at the stern (aft of `aft`, model units) raised `raise` times over
+ * its deck (`deck`, model units): its bridge ~250 px up, over the highest containers
+ * as on a real ship (the race's own stays as it is; tools/hub/circuits.py
+ * HARBOUR_SHIP moors it)
  */
-export const HARBOUR_SHIP = { scale: 3, length: 1566, beam: 144 };
+export const HARBOUR_SHIP = {
+  scale: 3,
+  length: 1566,
+  beam: 144,
+  deck: 24,
+  aft: -200,
+  raise: 1.5,
+};
+
+/** A point of the race's ship moved where the hub's draws it (HARBOUR_SHIP) */
+export function harbourShipPoint([x, y, z]: Vec): Vec {
+  const { scale, deck, aft, raise } = HARBOUR_SHIP;
+  const top = deck * scale;
+  return x < aft * scale && z > top
+    ? [x, y, top + (z - top) * raise]
+    : [x, y, z];
+}
+
+/**
+ * A builder drawing through `b` every face with its points moved by `move`, none of
+ * them from the first face `stop` matches on (its points before the move)
+ */
+function movedBuilder(
+  b: LowPolyBuilder,
+  move: (p: Vec) => Vec,
+  stop?: (p: Vec, q: Vec, r: Vec, color: string) => boolean
+): LowPolyBuilder {
+  let stopped = false;
+  // (every face of the race's models goes through tri)
+  return Object.create(b, {
+    tri: {
+      value: (
+        p: Vec,
+        q: Vec,
+        r: Vec,
+        color: string,
+        twoSided = false,
+        bright = false
+      ) => {
+        stopped ||= stop?.(p, q, r, color) ?? false;
+        if (!stopped) {
+          b.tri(move(p), move(q), move(r), color, twoSided, bright);
+        }
+      },
+    },
+  }) as LowPolyBuilder;
+}
 
 function harbourShip(b: LowPolyBuilder) {
-  HARBOUR_PROPS["cargo-ship"](b, [0, 0, 0], HARBOUR_SHIP.scale, 0, {
+  const raised = movedBuilder(b, harbourShipPoint);
+  HARBOUR_PROPS["cargo-ship"](raised, [0, 0, 0], HARBOUR_SHIP.scale, 0, {
     type: "cargo-ship",
     x: 0,
     y: 0,
@@ -2111,7 +2161,11 @@ function harbourShip(b: LowPolyBuilder) {
  * ship's highest containers), out `out` times beyond `inner` (its boom ~410 px out
  * past its legs, over the far side of the ship), along the quay `along` times (its
  * legs 70 px either side of its middle: two cranes 170 px apart on the south quay keep
- * apart); its rails no longer than the painted ones (`rails` either side)
+ * apart); its rails no longer than the painted ones (`rails` either side). Its
+ * trolley and the container it carries not stretched (`load`, px): a container of the
+ * stacks' size (HARBOUR_BOX, its length along the quay) hanging over the quay behind
+ * the legs (its middle `x` from the crane's, its bottom `z` up: over the stacks and
+ * the karts, clear of the legs and of the ship), its trolley under the boom
  */
 export const HARBOUR_CRANE = {
   gauge: 30,
@@ -2120,6 +2174,7 @@ export const HARBOUR_CRANE = {
   along: 2,
   up: 3.8,
   rails: 160,
+  load: { x: -62, z: 130, paint: "#c46a1e", rib: "#894a15" },
 };
 
 /** A point of the race's crane moved where the hub's draws it (HARBOUR_CRANE) */
@@ -2135,33 +2190,66 @@ export function harbourCranePoint([x, y, z]: Vec): Vec {
   return [wx, wy, z * up];
 }
 
+/** A closed box (its bottom face too: seen from under it) standing on o */
+function closedBox(
+  b: LowPolyBuilder,
+  o: Vec,
+  sx: number,
+  sy: number,
+  sz: number,
+  color: string
+) {
+  b.box(o, sx, sy, sz, 0, color);
+  const [x0, x1, y0, y1] = [
+    o[0] - sx / 2,
+    o[0] + sx / 2,
+    o[1] - sy / 2,
+    o[1] + sy / 2,
+  ];
+  b.tri([x0, y0, o[2]], [x1, y1, o[2]], [x1, y0, o[2]], color);
+  b.tri([x0, y0, o[2]], [x0, y1, o[2]], [x1, y1, o[2]], color);
+}
+
 function harbourCrane(b: LowPolyBuilder) {
-  // (every face of the race's model goes through tri: its points moved)
-  const stretched = Object.create(b, {
-    tri: {
-      value: (
-        p: Vec,
-        q: Vec,
-        r: Vec,
-        color: string,
-        twoSided = false,
-        bright = false
-      ) =>
-        b.tri(
-          harbourCranePoint(p),
-          harbourCranePoint(q),
-          harbourCranePoint(r),
-          color,
-          twoSided,
-          bright
-        ),
-    },
-  }) as LowPolyBuilder;
+  // (the race's trolley, last drawn, from its dark carriage on the boom: the hub's
+  // own instead, its container unstretched)
+  const trolley = "#23262e";
+  const stretched = movedBuilder(
+    b,
+    harbourCranePoint,
+    (p, q, r, color) => color === trolley && Math.min(p[2], q[2], r[2]) >= 66
+  );
   HARBOUR_PROPS["gantry-crane"](stretched, [0, 0, 0], 1, 0, {
     type: "gantry-crane",
     x: 0,
     y: 0,
   });
+  const { x, z, paint, rib } = HARBOUR_CRANE.load;
+  const { length, width, height } = HARBOUR_BOX;
+  const boom = harbourCranePoint([0, 0, 60])[2];
+  const carriage = 12;
+  closedBox(b, [x, 0, boom - carriage], 24, 36, carriage, trolley);
+  const spreader = z + height + 4;
+  for (const [dx, dy] of [
+    [-6, -14],
+    [6, -14],
+    [-6, 14],
+    [6, 14],
+  ]) {
+    b.prism(
+      [x + dx, dy, boom - carriage],
+      [x + dx * 1.5, dy * 3.5, spreader],
+      0.6,
+      0.6,
+      3,
+      "#9aa0aa"
+    );
+  }
+  closedBox(b, [x, 0, z + height], 20, length + 4, 4, "#d4a82a");
+  closedBox(b, [x, 0, z], width, length, height, paint);
+  for (const y of [-48, -16, 16, 48]) {
+    b.box([x, y, z + 1], width + 0.5, 2.5, height - 2, 0, rib);
+  }
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   HARBOUR_CRANE,
   HARBOUR_SHIP,
   harbourCranePoint,
+  harbourShipPoint,
   NINJA_FACE,
   PropMaterials,
   propModel,
@@ -2324,6 +2325,60 @@ describe("hub props: Neon Harbour's ship, cranes and stacks", () => {
     );
     const legs = SOLID_PROPS["harbourcrane"] as readonly SolidBox[];
     expect(legs.map((leg) => Math.abs(leg[0]))).toEqual([30, 30, 30, 30]);
+  });
+
+  it("raises its ship's bridge over its highest containers", () => {
+    const { scale, deck, aft } = HARBOUR_SHIP;
+    const stacks = scale * (deck + 4 * 10 + 9.6);
+    // (the bridge's floor, 40 over the deck in the race's model, a tier over them)
+    expect(
+      harbourShipPoint([-222 * scale, 0, (deck + 40) * scale])[2]
+    ).toBeGreaterThan(stacks + 25);
+    // (its hull and its containers as the race's)
+    expect(harbourShipPoint([-250 * scale, 40, 10])).toEqual([
+      -250 * scale,
+      40,
+      10,
+    ]);
+    expect(harbourShipPoint([(aft + 10) * scale, 0, 200])[2]).toBe(200);
+  });
+
+  it("hangs a real container from its cranes, over the quay, not over the ship", () => {
+    const position = propModel("harbourcrane")?.getAttribute("position");
+    const { x, z } = HARBOUR_CRANE.load;
+    const boom = harbourCranePoint([0, 0, 60])[2];
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    let overShip = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      const p = [
+        position?.getX(i) ?? 0,
+        position?.getY(i) ?? 0,
+        position?.getZ(i) ?? 0,
+      ];
+      // (nothing under the boom beyond the quay's edge, ~64 px out)
+      if (p[0] > 64 && p[2] > 1 && p[2] < boom - 10) {
+        overShip++;
+      }
+      if (
+        Math.abs(p[0] - x) < 30 &&
+        Math.abs(p[1]) < HARBOUR_BOX.length / 2 + 1 &&
+        p[2] >= z - 0.01 &&
+        p[2] <= z + HARBOUR_BOX.height + 0.01
+      ) {
+        for (let k = 0; k < 3; k++) {
+          lo[k] = Math.min(lo[k], p[k]);
+          hi[k] = Math.max(hi[k], p[k]);
+        }
+      }
+    }
+    expect(overShip).toBe(0);
+    // (the stacks' size, its long side along the quay; its ribs a hair out)
+    expect(hi[1] - lo[1]).toBeCloseTo(HARBOUR_BOX.length, 0);
+    expect(hi[0] - lo[0]).toBeCloseTo(HARBOUR_BOX.width + 0.5, 1);
+    expect(hi[2] - lo[2]).toBeCloseTo(HARBOUR_BOX.height, 1);
+    // (clear of the landside legs, at -30 ± 2.5)
+    expect(x + HARBOUR_BOX.width / 2).toBeLessThan(-HARBOUR_CRANE.gauge - 3);
   });
 
   it("draws its stacks in its race's textures, one atlas, one material", () => {
