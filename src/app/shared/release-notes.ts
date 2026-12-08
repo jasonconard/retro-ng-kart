@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.8",
+    date: "2026-12-08",
+    notes: [
+      "Circuit Tina : un nouveau tracé avec trois virages en anti-gravité où l'on roule sur les parois, en course comme sur l'île.",
+      "Toit Néon : la course se joue sur le toit d'une immense tour, avec une descente par la façade en anti-gravité.",
+      "L'île : la tour du Toit Néon se monte par sa porte ou en roulant sur sa façade, et s'illumine la nuit.",
+      "L'île : le château du Dédale Ninja se voit de loin, Frost Peak a des filets le long de ses lacets, et la ville a de vrais quais.",
+      "La carte de l'île donne un nom à chaque lieu et n'affiche que l'essentiel quand on dézoome.",
+      "Les adversaires ne perdent plus de tour, et le jeu est plus fluide sur l'île.",
+    ],
+  },
+  {
     version: "0.1.7",
     date: "2026-12-07",
     notes: [
