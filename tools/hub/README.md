@@ -76,6 +76,7 @@ placed where it was; most remove the plants under their own pieces.
    `dress_urban_tour`; each light of its own added to the glow map as it is placed.
 10. `place_hill_landmarks` (`landmarks_hills.py`).
 11. `lay_tunnel` (`tunnels.py`) and `lay_half_tunnels` (`mountain_roads.py`).
+11b. `lay_crystal_trails` (`crystal_trails.py`).
 12. `place_signposts` (`signposts.py`).
 13. `lay_quays` (`quays.py`), then `lay_promenade` (`promenade.py`).
 14. `soften_steps` (`soft_steps.py`), then `lay_footings` (`footings.py`).
@@ -585,6 +586,31 @@ Today: 13 trails, 44 plants cleared: Skjaldvik's gate (13 061, 5 302) from the r
 (26 404, 16 375), (23 141, 16 823); the alien ship (19 210, 14 540); statues (16 488,
 17 944), (16 904, 15 656); the lighthouse (4 200, 2 440). Later modules add their own
 (the castle's, the sakura temple's, the orbital station's service trail).
+
+### The crystal waste's trails (`crystal_trails.py`)
+
+`lay_crystal_trails` runs after `lay_half_tunnels`, before `place_signposts` (every
+other site, road, trail and prop unchanged; no random numbers but the fork post's lean,
+SEED + 2680 drawn at its place). Two trails (trails.py's style, appended to the trails)
+from a fork inside the crystal waste (a cell CORE = 20 cells inside its edge, where the
+two trails' costs added up are least) to an island road near Jungle Volcanique's start
+(200 to 1 100 px from it, off its circuit) and near Station orbitale's site (400 to
+1 100 px, short of its arch); each end END_APART = 300 px from the other trails' ends.
+The search: trails.py's cost and limits over a window round the waste (WINDOW), the
+crystals walked round (radius 7), the petrified trunks removed along the way as the
+plants (they lay across it); the jungle trail may cross the river's water (WATER_COST
+= 30 per px, banks at most 22 px above it, no fall within 4 cells, no other bridge
+within 8): its crossing made straight with RUNOUT = 80 px of approach each side, a
+wooden footbridge on it (`bridgewood` spans stretched to fit, the deck's points laid
+with `bridges.lay_walkway` at the banks' mean height, the land at its ends eased to it
+as the swamp's boardwalks). At the fork, a `signpost` (post 1, an arrow per trail, the
+nearest on top, the distance in km past KM_FROM) in the widest corner between the
+trails. `place_signposts` then puts its own posts where they meet the roads.
+
+Today: fork (25 152, 14 784), post (25 185, 14 791); Jungle Volcanique 7 080 px from
+the road at (23 178, 9 000), its footbridge (22 701, 9 826) to (22 817, 9 710), 132 px
+of water, 7 spans, deck at 63 px; Station orbitale 1 795 px from the road at (24 592,
+16 391); 57 plants and trunks cleared.
 
 ### The crossroads' signposts (`signposts.py`)
 
