@@ -841,7 +841,7 @@ export class HubService {
     }
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
-    this.wake = new WadeWake(scene, profile.particles);
+    this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.props = new HubProps(
       island,
       scene,
@@ -1139,15 +1139,9 @@ export class HubService {
 
   /**
    * The kart in the shallows as drawn: its sprite cut at the water's surface
-   * (`ground` there), the foam ring and the spray around it
+   * (`ground` there), the spray around it and its wake
    */
-  private showWading(
-    x: number,
-    y: number,
-    ground: number,
-    rotation: number,
-    delta: number
-  ) {
+  private showWading(x: number, y: number, ground: number, delta: number) {
     const line = this.wadeLine;
     if (line) {
       if (this.wade > 0 || this.sink > 0.05) {
@@ -1159,14 +1153,7 @@ export class HubService {
         dryLine(line);
       }
     }
-    this.wake?.update(
-      Math.min(0.1, delta / 1000),
-      x,
-      -y,
-      ground,
-      degToRad(rotation),
-      this.wade
-    );
+    this.wake?.update(Math.min(0.1, delta / 1000), x, -y, ground, this.wade);
   }
 
   private updateHeight(racer: Racer, now: number) {
@@ -1452,7 +1439,7 @@ export class HubService {
       this.racerService.getJumpHeight(player, now) +
       fall.z -
       this.sink;
-    this.showWading(x, y, ground, rotation, delta);
+    this.showWading(x, y, ground, delta);
     // (safe after a hit: blinking, as in the races)
     obj.visible =
       fall.visible &&
