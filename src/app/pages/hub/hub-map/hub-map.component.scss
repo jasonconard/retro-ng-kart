@@ -11,6 +11,7 @@ $kinds: (
   town: #ffd640,
   port: #4fd1c5,
   bridge: #c9b79c,
+  nature: #7fd36b,
 );
 
 :host {
@@ -168,6 +169,32 @@ canvas {
   &.named {
     z-index: 1;
   }
+
+  // (the small places: a smaller icon, map-declutter.ts's iconHalf)
+  &.r3 {
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+}
+
+// A wide area's name (a forest, a desert, the volcano): no icon, centred
+.area {
+  translate: -50% -50%;
+  color: #f5f2fa;
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px #140c1e,
+    0 1px 2px #140c1e;
 }
 
 .dot {

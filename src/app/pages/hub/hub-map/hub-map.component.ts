@@ -14,7 +14,6 @@ import {
   viewChild,
 } from "@angular/core";
 import { HubService } from "../../../engine/hub/hub.service";
-import { loadLandmarks } from "../../../engine/hub/hub-landmarks";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
@@ -28,8 +27,8 @@ import {
   viewScale,
   zoomAt,
 } from "./map-view";
+import { ShownPoi, declutter } from "./map-declutter";
 import {
-  LandmarkRow,
   MapPoi,
   POI_KINDS,
   PoiKind,
@@ -47,10 +46,8 @@ const ICONS: Record<PoiKind, string> = {
   town: "M3 11l9-7 9 7M5 10v11h14V10M10 21v-6h4v6",
   port: "M12 8v13M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5 13a7 7 0 0 0 14 0M8 11h8",
   bridge: "M2 17h20M4 17v-4a8 8 0 0 1 16 0v4M8 17v-6M16 17v-6M12 17V9",
+  nature: "M2 20h20M3 20l6-11 4 6M11 20l5-9 6 9",
 };
-
-/** From this zoom on every point's name shows (else on hover, or aimed at) */
-const NAMES_ZOOM = 3;
 /** A tap this close to a point (CSS px) aims at it */
 const POI_REACH = 22;
 /** A press moved this far (CSS px) is a drag, not a tap */
@@ -138,10 +135,9 @@ export class HubMapComponent {
     width: 0,
     height: 0,
   });
-  private readonly landmarks = signal<LandmarkRow[]>([]);
   readonly pois = computed(() => {
     const info = this.hub.islandInfo();
-    return info ? islandPois(info, this.landmarks()) : [];
+    return info ? islandPois(info) : [];
   });
   readonly hidden = signal(loadHiddenKinds());
   readonly counts = computed(() => {
@@ -162,39 +158,34 @@ export class HubMapComponent {
   readonly kartAt = signal(this.hub.position(true));
   readonly focus = this.maps.focus;
 
-  /** The points shown, where on screen, named or not */
-  readonly shown = computed(() => {
+  /**
+   * The points shown, where on screen, named or not: by rank and zoom, the lesser
+   * names left out where they would overlap (map-declutter.ts); the aimed one always
+   */
+  readonly layout = computed(() => {
     const view = this.view();
     const size = this.size();
     const hidden = this.hidden();
-    const cursor = this.cursor();
     const aimed = this.target()?.poi?.id;
-    const named = view.zoom >= NAMES_ZOOM;
+    return declutter(
+      this.pois().filter((poi) => !hidden.has(poi.kind)),
+      view.zoom,
+      (x, y) => toScreen(view, size, x, y),
+      view.width,
+      view.height,
+      new Set(aimed ? [aimed] : [])
+    );
+  });
+  /** The same, the point under the mouse named too */
+  readonly shown = computed(() => {
+    const layout = this.layout();
+    const cursor = this.cursor();
     const hover = cursor
-      ? this.poiNear(...toScreen(view, size, ...cursor))
+      ? this.poiNear(...toScreen(this.view(), this.size(), ...cursor))
       : null;
-    const out: { poi: MapPoi; sx: number; sy: number; named: boolean }[] = [];
-    for (const poi of this.pois()) {
-      if (hidden.has(poi.kind)) {
-        continue;
-      }
-      const [sx, sy] = toScreen(view, size, poi.x, poi.y);
-      if (
-        sx < -40 ||
-        sy < -40 ||
-        sx > view.width + 40 ||
-        sy > view.height + 40
-      ) {
-        continue;
-      }
-      out.push({
-        poi,
-        sx,
-        sy,
-        named: named || poi.id === aimed || poi.id === hover?.id,
-      });
-    }
-    return out;
+    return hover
+      ? layout.map((p) => (p.poi === hover ? { ...p, named: true } : p))
+      : layout;
   });
   /** A map point on screen (CSS px) */
   readonly at = (x: number, y: number) =>
@@ -243,12 +234,6 @@ export class HubMapComponent {
     const destroy = inject(DestroyRef);
     if (typeof matchMedia === "function") {
       this.legendOpen.set(!matchMedia("(max-height: 500px)").matches);
-    }
-    const info = this.hub.islandInfo();
-    if (info) {
-      void loadLandmarks(this.hub.islandAsset("")).then((rows) =>
-        this.landmarks.set(rows.map((l) => [l.type, l.x, l.y]))
-      );
     }
     // The map redrawn when its view or its image change
     effect(() => {
@@ -414,23 +399,16 @@ export class HubMapComponent {
 
   /** The shown point nearest a point of the frame (CSS px), within reach */
   private poiNear(sx: number, sy: number): MapPoi | null {
-    let best: MapPoi | null = null;
+    let best: ShownPoi | null = null;
     let reach = POI_REACH;
-    const view = this.view();
-    const size = this.size();
-    const hidden = this.hidden();
-    for (const poi of this.pois()) {
-      if (hidden.has(poi.kind)) {
-        continue;
-      }
-      const [px, py] = toScreen(view, size, poi.x, poi.y);
-      const d = Math.hypot(px - sx, py - sy);
+    for (const shown of this.layout()) {
+      const d = Math.hypot(shown.sx - sx, shown.sy - sy);
       if (d < reach) {
         reach = d;
-        best = poi;
+        best = shown;
       }
     }
-    return best;
+    return best?.poi ?? null;
   }
 
   /** (the overlays — buttons, legend, panel — are not the map) */

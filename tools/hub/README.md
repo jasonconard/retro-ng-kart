@@ -2048,6 +2048,41 @@ Roads are ~3 points wide (ROAD_HALF 1.75 cells from the centreline), flat across
 smoothed along, never steeper than ROAD_GRADE (30 %: cut through the passes, raised to
 meet the sites' plateaus).
 
+### The places' names (`place_names.py`)
+
+    .venv/bin/python tools/hub/place_names.py [island dir] [--ts FILE]
+
+The big map's points of interest and the notebook's points, each with a name of its
+own: written to `src/app/engine/hub/carnet/island-places.ts` (committed, already in
+the lint's shape). `island1_map.py --export` calls it last, when it exports to
+`src/assets/hub/island1`; it reads the export back (island.json, landmarks.json, the
+regions' props, flags and biomes), so it can also be run alone.
+
+- The places: the landmarks of a kind grouped (`LANDMARKS`: lighthouses, castle (one
+  piece: a watchtower), caravanserais, colossi, longhalls, cable car stations, forges,
+  canyon arches, obelisks (ruins), windmills, Frost Peak's summit, rock arch, port
+  cranes, bridges, chalets (hamlets)), those within `NEAR_SITE` (600 px) of a race
+  site left out but the lighthouses; the buildings' clusters (`BUILDINGS`: fishing
+  villages from 3 huts, farms (barns), villages from 5 houses (a city one: a district;
+  near a farm only from `VILLAGE_ALONE` 8), the desert camp, the tiki village, water
+  mills, wrecks, the avalanche galleries' pass); the oases (desert ponds of 40 to 260
+  cells); `LAKES`; the big biome areas (`AREAS`, from `AREA_MIN` 9 000 cells, named at
+  their deepest point) and the volcano; the mountain roads' highest points over 380 px
+  in rock or snow (passes); the tunnels. 87 today.
+- Their rank (`TYPES`): 1 always on the map (lighthouses, castle, volcano, summit),
+  2 from a medium zoom (villages, ports, oases, lakes, areas...), 3 zoomed in (farms,
+  mills, bridges, wrecks, ruins, pass, tunnel). The map's sites are rank 1.
+- Their names: a template per kind ("Phare {de}", "Ferme {de}", the village's root
+  alone; "de" elided: du, des, d') around a made-up root from the biome's list
+  (`ROOTS`: countryside, woods, sakura, north, mountain, jungle, desert, swamp, coast,
+  city; the lighthouses always the coast's), the lists shuffled once by
+  `np.random.default_rng(SEED + 2100)`, a root never used twice (a list used up: the
+  next one's), every name unique (asserted). Wrecks are named after ships (`SHIPS`),
+  Frost Peak's summit keeps its circuit's name (`FIXED`). No real game's names.
+- The notebook (`carnet-catalog.ts`) names its points by the nearest place of the
+  given type (`islandPlaceNear`): the lighthouses' stamps, its places' "on the map"
+  names, the ruined castle's title.
+
 ### The decals' atlas (`decal_atlas.py`)
 
 The ground decals' images (circuits, fields, paths, streets, gardens) are packed by

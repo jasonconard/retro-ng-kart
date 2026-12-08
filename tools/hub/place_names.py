@@ -1,0 +1,544 @@
+"""
+The island's named places (the big map's points of interest, the notebook's points):
+every village, hamlet, farm, port, lighthouse, oasis, lake, forest, pass, bridge...
+found in the exported island, each given a name of its own, made up, fitting its biome.
+
+The places are read back from the export (island.json, landmarks.json, the regions'
+props, biomes and flags): the landmarks of a kind close to one another one place (their
+middle), the buildings' clusters (fishing huts, barns, houses, chalets), the oases (the
+desert's ponds), the lakes (LAKES), the big biome areas (forests, desert, swamp...), the
+passes (the mountain roads' highest points), the tunnels. Each one gets a rank (1: seen
+from the whole island, 2: from a medium zoom, 3: only zoomed in, hub-map).
+
+The names: a template by kind of place ("Phare de …", "Ferme des …", the village's
+name alone) around a made-up root drawn from its biome's list (ROOTS), shuffled once by
+`np.random.default_rng(SEED + 2100)`: the same island always gets the same names, never
+twice the same root nor the same name. A few places keep a name of their own (FIXED: a
+circuit's summit). No real game's names.
+
+Written to src/app/engine/hub/carnet/island-places.ts (committed: the map and the
+notebook read it); island1_map.py --export calls it last, or by hand:
+
+usage: .venv/bin/python tools/hub/place_names.py [island dir] [--ts FILE]
+"""
+
+import json
+import math
+import os
+import sys
+
+import numpy as np
+from scipy import ndimage
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from island1_map import LAKES, SEED  # noqa: E402
+
+DEFAULT_DIR = os.path.join(HERE, "..", "..", "src", "assets", "hub", "island1")
+DEFAULT_TS = os.path.join(HERE, "..", "..", "src", "app", "engine", "hub", "carnet",
+                          "island-places.ts")
+
+A_WATER = 16
+NO_BIOME = 255
+# A landmark (or a building) this close to a race site is part of it: left out (px)
+NEAR_SITE = 600
+
+# ---- The made-up roots, by biome group (an article kept: "de" elided on it) ----
+ROOTS = {
+    # the countryside: meadows, fields
+    "campagne": [
+        "Prébrise", "Vaudelin", "Courtepaille", "Bellemotte", "Clos-Fleuri",
+        "Mirelande", "Fontaugrain", "Champjoli", "Haute-Avoine", "Trèfle-Doré",
+        "Grangeval", "Saint-Glaneur","Coquelande", "Pommerive", "Bourdaine",
+        "la Sauge-Bleue", "les Trois-Saules", "Javelotte", "Méliflor", "Orgebelle",
+        "Ventelune", "Brindaval", "Paillerose", "Rivelande",
+    ],
+    # the woods: forest, glowing mushrooms
+    "bois": [
+        "Sombrefeuille", "Chênevert", "Mousseval", "Fougeraie", "Vertegrive",
+        "Roncebrune", "la Hulotte", "Brumefeuille", "Fayard-Doux", "Clairbois",
+        "Lichenoir", "Feuillemorte", "Écorcelune", "Tilleraie", "Bruissac",
+    ],
+    # the cherry hills
+    "sakura": [
+        "Hanamori", "Kumobashi", "Momiyuki", "Tsukishiro", "Kazehana", "Shirakumo",
+        "Yorunami", "Hoshizora", "Sakurabe", "Mizutani", "Kogarashi", "Usuzumi",
+    ],
+    # the northern forests (the taiga)
+    "nord": [
+        "Brennvik", "Skogheim", "Kaldvik", "Ravnsund", "Isfjell", "Tordal", "Ulvholm",
+        "Snorrvik", "Grimsdal", "Hrafnby", "Eikeberg", "Norrlid",
+    ],
+    # the mountains: rock, snow
+    "montagne": [
+        "Rochebise", "Crêtaigle", "Grisepierre", "Givrelune", "Bisecombe",
+        "Pierrevent", "Glacebrune", "Combe-aux-Loups", "Hautbarre", "Névéclair",
+        "Aiguenoire", "Ventecrête", "Roc-Chamois", "Blanchecime", "Frimas",
+        "l'Éperon-Gris",
+    ],
+    # the jungle and the volcano
+    "jungle": [
+        "Tikaru", "Kaluna", "Ombaki", "Tamboro", "Makoreo", "Vaïnapo", "Koraloa",
+        "Pukatéa", "Ourouma", "Malakoa", "Tiaréva", "Hokulani",
+    ],
+    # the deserts: sand, salt, red canyon, crystals
+    "desert": [
+        "Qarsîn", "Tazrit", "Zafrane", "Merzaïa", "Tinzouf", "Kalidjar", "Saffraya",
+        "Bir-Lazouz", "Ouarzim", "Hassi-Nour", "Djebrine", "Amezraï", "Tadmekka",
+        "Zerkoun", "Iferouane-Rouge", "Sidi-Brahma", "Kef-Ambar", "Rimal-Dor",
+        "Ksar-Lahmar", "Oum-Dhiba", "Tifouzzar", "Zagrafa", "Beni-Sablon", "Takermine",
+        "Imzourène", "Dar-Samsar", "Aïn-Zahra", "Sebkha-Lune", "Toumriat", "Tazoult",
+    ],
+    # the swamp, the wasteland
+    "marais": [
+        "Fangebrune", "Brumemare", "Croassac", "Mornelune", "Saulemort",
+        "Bourbe-Basse", "Vasière", "Gadouillac", "Roseaumort", "Mare-Grise",
+        "Fondelise", "Crapaudine",
+    ],
+    # the coast
+    "cote": [
+        "Brisecap", "Goélandière", "Écumevent", "Anse-Claire", "Roc-Vigie",
+        "Sablebrune", "Embrunville", "Pointe-Sel", "Varechval", "Mouettebourg",
+        "Ressac", "Port-Coquille", "Haute-Marée", "Galetière", "Algueval",
+    ],
+    # the city
+    "ville": [
+        "Néonval", "Chromepont", "Haute-Antenne", "les Docks-Cobalt", "Bitumeraie",
+        "Quai-Pixel", "Saint-Volt", "Rivecuivre", "Faubourg-Arcade", "Vitrolux",
+    ],
+}
+# A biome's roots (island.json's biome ids)
+BIOME_GROUP = {
+    "meadow": "campagne", "wasteland": "marais", "forest": "bois", "mushroom": "bois",
+    "sakura": "sakura", "taiga": "nord", "rock": "montagne", "snow": "montagne",
+    "jungle": "jungle", "volcano": "jungle", "forgevalley": "jungle",
+    "desert": "desert", "saltflat": "desert", "redcanyon": "desert",
+    "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "sea": "cote",
+    "city": "ville",
+}
+# The kinds of places drawing from one group whatever their biome (the lighthouses:
+# the coast's names)
+TYPE_GROUP = {"lighthouse": "cote"}
+# The wrecks' ships
+SHIPS = [
+    "la Belle-Ondine", "le Cormoran-Têtu", "l'Étoile-des-Brumes", "le Fier-Gabier",
+    "la Mouette-Rieuse", "le Grand-Hareng", "la Sardine-Volante", "le Vent-Contraire",
+]
+
+# ---- The kinds of places: their template ("{de}": de + the root, "{root}": the root
+# alone), their rank (1: always on the map, 2: medium zoom, 3: zoomed in) ----
+TYPES = {
+    "lighthouse": ("Phare {de}", 1),
+    "castle": ("Château {de}", 1),
+    "volcano": ("Mont {root}", 1),
+    "summit": ("{root}", 1),
+    "village": ("{root}", 2),
+    "fishing": ("{root}", 2),
+    "hamlet": ("{root}", 2),
+    "district": ("Quartier {de}", 2),
+    "port": ("Port {de}", 2),
+    "oasis": ("Oasis {de}", 2),
+    "caravanserai": ("Caravansérail {de}", 2),
+    "colossus": ("Colosse {de}", 2),
+    "forge": ("Forges {de}", 2),
+    "canyon": ("Arches {de}", 2),
+    "cablecar": ("Gare {de}", 2),
+    "longhall": ("Halle {de}", 2),
+    "windmills": ("Moulins {de}", 2),
+    "lake": ("Lac {de}", 2),
+    "area": ("{area} {de}", 2),
+    "farm": ("Ferme {de}", 3),
+    "watermill": ("Moulin {de}", 3),
+    "tower": ("Tour {de}", 3),
+    "ruins": ("Ruines {de}", 3),
+    "camp": ("Campement {de}", 3),
+    "rockarch": ("Arche {de}", 3),
+    "wreck": ("Épave {ship}", 3),
+    "pass": ("Col {de}", 3),
+    "bridge": ("Pont {de}", 3),
+    "tunnel": ("Tunnel {de}", 3),
+}
+# The big areas' word, by biome (those not listed are not named as areas)
+AREAS = {
+    "forest": "Bois", "taiga": "Forêt", "mushroom": "Sous-bois", "jungle": "Jungle",
+    "swamp": "Marais", "desert": "Erg", "saltflat": "Salines", "redcanyon": "Canyon",
+    "crystalwaste": "Plaine", "sakura": "Collines", "wasteland": "Friches",
+}
+# An area this big at least (cells) is named
+AREA_MIN = 9000
+# Names of their own: a circuit's summit
+FIXED = {"summit": "Sommet de Frost Peak"}
+
+# The landmarks grouped into places (landmarks.json): type -> (place, grouping px)
+LANDMARKS = {
+    "lighthouse": ("lighthouse", 800),
+    "castle": ("castle", 3000),
+    "caravanserai": ("caravanserai", 800),
+    "colossus": ("colossus", 800),
+    "colossushead": ("colossus", 800),
+    "longhall": ("longhall", 800),
+    "cablestation": ("cablecar", 1500),
+    "forge": ("forge", 2500),
+    "stonearch": ("canyon", 3000),
+    "obelisk": ("ruins", 4000),
+    "windmill": ("windmills", 3000),
+    "frostpeak": ("summit", 1500),
+    "rockarch": ("rockarch", 800),
+    "portcrane": ("port", 1500),
+    "bridgedeck": ("bridge", 800),
+    "bridgestone": ("bridge", 800),
+    "chalet": ("hamlet", 1500),
+}
+# The buildings grouped into places (the regions' props): types -> (place, grouping
+# px, at least so many)
+BUILDINGS = [
+    (("fishhut",), "fishing", 800, 3),
+    (("barn",), "farm", 700, 1),
+    (("house", "house2", "cottage"), "village", 900, 5),
+    (("tent",), "camp", 500, 3),
+    (("tiki",), "village", 800, 5),
+    (("watermill",), "watermill", 300, 1),
+    (("wreck",), "wreck", 300, 1),
+    (("gallery", "cliffgallery"), "pass", 2500, 1),
+]
+# (a lighthouse stays even beside a site: La jetée's at Neon Harbour)
+KEEP_NEAR_SITE = {"lighthouse"}
+# A village's houses this close to a farm's barn are the farm's
+FARM_HOUSES = 600
+# (unless they are this many: a village beside a farm)
+VILLAGE_ALONE = 8
+# The oases: a desert pond of this size (cells)
+OASIS_CELLS = (40, 260)
+OASIS_BIOMES = ("desert", "redcanyon", "saltflat")
+# The passes: a mountain road's highest point at least this high (px), in these biomes
+PASS_HEIGHT = 380
+PASS_BIOMES = ("rock", "snow")
+# Two places of the same kind this close are one (px)
+SAME_PLACE = 1200
+
+
+def load(base):
+    """The exported island: info, heights (px), flags, biomes, props, landmarks"""
+    info = json.load(open(os.path.join(base, "island.json"), encoding="utf-8"))
+    side = info["region"] + 1
+    rows, cols, size = info["rows"], info["cols"], info["region"]
+    heights = np.zeros((rows, cols))
+    attrs = np.zeros((rows, cols), np.uint8)
+    biomes = np.full((rows, cols), NO_BIOME, np.uint8)
+    props = []
+    for ry in range(info["regionRows"]):
+        for rx in range(info["regionCols"]):
+            raw = open(os.path.join(base, "r%d-%d.bin" % (rx, ry)), "rb").read()
+            n = side * side
+            h = np.frombuffer(raw[:n * 2], "<i2").reshape(side, side)
+            a = np.frombuffer(raw[n * 2:n * 3], np.uint8).reshape(side, side)
+            b = np.frombuffer(raw[n * 3:n * 4], np.uint8).reshape(side, side)
+            j0, i0 = ry * size, rx * size
+            hh, ww = min(size, rows - j0), min(size, cols - i0)
+            heights[j0:j0 + hh, i0:i0 + ww] = h[:hh, :ww] * info["heightUnit"]
+            attrs[j0:j0 + hh, i0:i0 + ww] = a[:hh, :ww]
+            biomes[j0:j0 + hh, i0:i0 + ww] = b[:hh, :ww]
+            path = os.path.join(base, "r%d-%d.props.json" % (rx, ry))
+            if os.path.exists(path):
+                props += json.load(open(path))
+    landmarks = json.load(open(os.path.join(base, "landmarks.json")))
+    return info, heights, attrs, biomes, props, landmarks
+
+
+def cluster(points, reach):
+    """Points grouped: each joins the first group whose middle is within reach.
+    [(x, y, count)], in the points' order"""
+    groups = []
+    for x, y in points:
+        near = next((g for g in groups
+                     if math.hypot(g[0] / g[2] - x, g[1] / g[2] - y) < reach), None)
+        if near:
+            near[0] += x
+            near[1] += y
+            near[2] += 1
+        else:
+            groups.append([x, y, 1])
+    return [(int(round(sx / n)), int(round(sy / n)), n) for sx, sy, n in groups]
+
+
+def find_places(info, heights, attrs, biomes, props, landmarks):
+    """The places: [{type, x, y, biome}], before their names"""
+    cell = info["cell"]
+    names = [b["id"] for b in info["biomes"]]
+    rows, cols = biomes.shape
+    types = info["propTypes"]
+    sites = info["sites"]
+
+    def biome_at(x, y):
+        j = min(rows - 1, max(0, int(round(y / cell))))
+        i = min(cols - 1, max(0, int(round(x / cell))))
+        b = biomes[j, i]
+        return names[b] if b < len(names) else "sea"
+
+    def near_site(x, y, reach=NEAR_SITE):
+        return any(math.hypot(s["x"] - x, s["y"] - y) < reach for s in sites)
+
+    places = []
+
+    def add(kind, x, y, **extra):
+        places.append({"type": kind, "x": int(x), "y": int(y),
+                       "biome": extra.pop("biome", None) or biome_at(x, y), **extra})
+
+    # The landmarks, by place
+    by_place = {}
+    for row in landmarks:
+        t, x, y = types[row[0]], row[1], row[2]
+        if t not in LANDMARKS:
+            continue
+        place, reach = LANDMARKS[t]
+        if place not in KEEP_NEAR_SITE and near_site(x, y):
+            continue
+        by_place.setdefault((place, reach), []).append((x, y))
+    for (place, reach), points in by_place.items():
+        for x, y, n in cluster(points, reach):
+            # (a castle in one piece: a watchtower)
+            add("tower" if place == "castle" and n == 1 else place, x, y)
+
+    # The buildings' clusters
+    farms = []
+    for kinds, place, reach, least in BUILDINGS:
+        ids = {types.index(k) for k in kinds if k in types}
+        points = [(p[1], p[2]) for p in props if p[0] in ids]
+        for x, y, n in cluster(points, reach):
+            if n < least or (place != "wreck" and near_site(x, y, 800)):
+                continue
+            kind = place
+            if place == "farm":
+                farms.append((x, y))
+            if place == "village":
+                if n < VILLAGE_ALONE and any(
+                        math.hypot(fx - x, fy - y) < FARM_HOUSES for fx, fy in farms):
+                    continue
+                if biome_at(x, y) == "city":
+                    kind = "district"
+            add(kind, x, y)
+
+    # The oases: the desert's ponds
+    desert = [names.index(b) for b in OASIS_BIOMES if b in names]
+    water = (attrs & A_WATER) > 0
+    lab, count = ndimage.label(water & np.isin(biomes, desert))
+    for k, box in enumerate(ndimage.find_objects(lab)):
+        mask = lab[box] == k + 1
+        size = int(mask.sum())
+        if OASIS_CELLS[0] <= size <= OASIS_CELLS[1]:
+            jj, ii = np.nonzero(mask)
+            add("oasis", (ii.mean() + box[1].start) * cell, (jj.mean() + box[0].start) * cell)
+
+    # The lakes
+    for lake in LAKES:
+        cx, cy = lake["center"]
+        add("lake", cx * (cols - 1) * cell, cy * (rows - 1) * cell)
+
+    # The big areas (their deepest point: the name well inside) and the volcano
+    for b, word in list(AREAS.items()) + [("volcano", None)]:
+        if b not in names:
+            continue
+        lab, count = ndimage.label(biomes == names.index(b))
+        sizes = ndimage.sum(np.ones_like(lab), lab, range(1, count + 1))
+        for k in np.argsort(-sizes):
+            if sizes[k] < (AREA_MIN if word else 2000):
+                break
+            inside = ndimage.distance_transform_edt(lab == k + 1)
+            j, i = np.unravel_index(np.argmax(inside), inside.shape)
+            if word:
+                add("area", i * cell, j * cell, biome=b, area=word)
+            else:
+                add("volcano", i * cell, j * cell, biome=b)
+                break
+
+    # The passes: the mountain roads' highest points
+    styles = info.get("roadStyles", [])
+    for k, road in enumerate(info["roads"]):
+        if k < len(styles) and styles[k] != "road":
+            continue
+        best = None
+        for x, y in road:
+            if biome_at(x, y) not in PASS_BIOMES or near_site(x, y, 1500):
+                continue
+            j = min(rows - 1, int(round(y / cell)))
+            i = min(cols - 1, int(round(x / cell)))
+            if heights[j, i] >= PASS_HEIGHT and (best is None or heights[j, i] > best[2]):
+                best = (x, y, heights[j, i])
+        if best:
+            add("pass", best[0], best[1])
+
+    # The tunnels
+    for tunnel in info.get("tunnels") or []:
+        add("tunnel", (tunnel["a"][0] + tunnel["b"][0]) / 2,
+            (tunnel["a"][1] + tunnel["b"][1]) / 2)
+
+    # Two places of the same kind this close: one (the passes of two roads, the
+    # galleries' road and its top)
+    kept = []
+    for place in places:
+        if place["type"] in ("pass", "area") and any(
+                k["type"] == place["type"] and
+                math.hypot(k["x"] - place["x"], k["y"] - place["y"]) < SAME_PLACE
+                for k in kept):
+            continue
+        kept.append(place)
+    # (stable order: by kind, then west to east, north to south)
+    order = list(TYPES)
+    kept.sort(key=lambda p: (order.index(p["type"]), p["x"], p["y"]))
+    return kept
+
+
+def de(root):
+    """"de" + a root: du, des, d', de"""
+    if root.startswith("le "):
+        return "du " + root[3:]
+    if root.startswith("les "):
+        return "des " + root[4:]
+    if root[0].lower() in "aeiouyéèêâîïôû" or root.startswith("l'"):
+        return ("de " if root.startswith("l'") else "d'") + root
+    return "de " + root
+
+
+def capital(name):
+    return name[0].upper() + name[1:]
+
+
+def name_places(places, seed=SEED + 2100):
+    """Each place its name (and its id, rank): roots drawn from its biome's shuffled
+    list, never twice the same; the ships likewise"""
+    rng = np.random.default_rng(seed)
+    pools = {group: list(rng.permutation(roots)) for group, roots in sorted(ROOTS.items())}
+    ships = list(rng.permutation(SHIPS))
+    used = set()
+    # (spare roots, any biome: once a biome's own list is used up)
+    order = ["campagne", "bois", "montagne", "cote", "nord", "marais", "desert", "jungle",
+             "sakura", "ville"]
+
+    def root_for(kind, biome):
+        group = TYPE_GROUP.get(kind) or BIOME_GROUP.get(biome, "campagne")
+        for g in [group] + [o for o in order if o != group]:
+            while pools[g]:
+                root = str(pools[g].pop(0))
+                if root not in used:
+                    used.add(root)
+                    return root
+        raise ValueError("no root left")
+
+    seen = set()
+    counts = {}
+    for place in places:
+        kind = place["type"]
+        template, rank = TYPES[kind]
+        if kind in FIXED:
+            name = FIXED[kind]
+        elif kind == "wreck":
+            name = template.replace("{ship}", de(str(ships.pop(0))))
+        else:
+            root = root_for(kind, place["biome"])
+            name = template.replace("{de}", de(root)).replace("{root}", capital(root)) \
+                .replace("{area}", place.get("area", ""))
+        name = capital(name)
+        assert name not in seen, name
+        seen.add(name)
+        counts[kind] = counts.get(kind, 0) + 1
+        place["id"] = "%s-%d" % (kind, counts[kind])
+        place["name"] = name
+        place["rank"] = rank
+    return places
+
+
+TS_HEAD = '''/**
+ * The island's named places (generated by tools/hub/place_names.py from the exported
+ * island: do not edit by hand, run it again). The big map's points of interest
+ * (hub-map) and the notebook's points (carnet-catalog.ts) read their names here: the
+ * same place, the same name. Coordinates in map px; rank 1: seen from the whole island,
+ * 2: from a medium zoom, 3: only zoomed in.
+ */
+
+export type IslandPlaceType =
+%s;
+
+export interface IslandPlace {
+  id: string;
+  type: IslandPlaceType;
+  name: string;
+  x: number;
+  y: number;
+  /** Its biome (island.json's biome ids) */
+  biome: string;
+  rank: 1 | 2 | 3;
+}
+
+export const ISLAND_PLACES: readonly IslandPlace[] = [
+%s
+];
+
+/** The place of that type nearest (x, y) within reach (map px), if any */
+export function islandPlaceNear(
+  type: IslandPlaceType,
+  x: number,
+  y: number,
+  reach = 900
+): IslandPlace | undefined {
+  let best: IslandPlace | undefined;
+  for (const place of ISLAND_PLACES) {
+    const d = Math.hypot(place.x - x, place.y - y);
+    if (place.type === type && d < reach) {
+      reach = d;
+      best = place;
+    }
+  }
+  return best;
+}
+'''
+
+
+def ts_number(n):
+    """An integer as the lint wants it: 12_345 from five digits on"""
+    return "{:_}".format(n) if abs(n) >= 10000 else str(n)
+
+
+def write_ts(places, path):
+    """The places as a TS module, already in the lint's shape (prettier, numeric
+    separators): written again, it changes only where a place changed"""
+    kinds = "\n".join("  | %s" % json.dumps(k) for k in TYPES)
+    rows = "\n".join(
+        "  {\n    id: %s,\n    type: %s,\n    name: %s,\n    x: %s,\n    y: %s,\n"
+        "    biome: %s,\n    rank: %d,\n  },"
+        % (json.dumps(p["id"]), json.dumps(p["type"]),
+           json.dumps(p["name"], ensure_ascii=False), ts_number(p["x"]),
+           ts_number(p["y"]), json.dumps(p["biome"]), p["rank"])
+        for p in places)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(TS_HEAD % (kinds, rows))
+
+
+def write(base=DEFAULT_DIR, ts=DEFAULT_TS):
+    """The places of the island exported in `base`, named, written to `ts`"""
+    places = name_places(find_places(*load(base)))
+    write_ts(places, ts)
+    counts = {}
+    for p in places:
+        counts[p["type"]] = counts.get(p["type"], 0) + 1
+    print("places: %d named (%s) -> %s" % (
+        len(places), ", ".join("%s %d" % kv for kv in counts.items()),
+        os.path.relpath(ts)))
+    return places
+
+
+def main():
+    args = sys.argv[1:]
+    ts = DEFAULT_TS
+    if "--ts" in args:
+        k = args.index("--ts")
+        ts = args[k + 1]
+        del args[k:k + 2]
+    places = write(os.path.normpath(args[0]) if args else DEFAULT_DIR, ts)
+    for p in places:
+        print("  %-14s %-34s (%5d, %5d) %s" % (p["type"], p["name"], p["x"], p["y"],
+                                               p["biome"]))
+
+
+if __name__ == "__main__":
+    main()

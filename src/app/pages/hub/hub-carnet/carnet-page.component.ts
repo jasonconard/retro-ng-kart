@@ -128,6 +128,19 @@ export class CarnetPageComponent {
       : [];
   });
 
+  /** Its points' names on the big map (not the lighthouses: their stamps), once each */
+  readonly spots = computed(() => {
+    const place = this.entry().place;
+    if (!place || place.stamps) {
+      return [];
+    }
+    const names = new Set(
+      place.points.map((point) => point.name ?? "").filter(Boolean)
+    );
+    names.delete(place.name);
+    return [...names];
+  });
+
   /** The other places found, on the small map */
   readonly dots = computed(() => {
     const places = this.carnet.places();

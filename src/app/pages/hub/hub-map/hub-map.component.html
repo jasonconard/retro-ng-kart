@@ -38,17 +38,26 @@
 
     <div class="layer" aria-hidden="true">
       @for (p of shown(); track p.poi.id) {
-        <span
-          class="poi"
-          [class]="'poi k-' + p.poi.kind"
-          [class.named]="p.named"
-          [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
-        >
-          <svg viewBox="0 0 24 24"><path [attr.d]="icons[p.poi.kind]" /></svg>
-          @if (p.named) {
-            <span class="name">{{ p.poi.name }}</span>
-          }
-        </span>
+        @if (p.poi.area) {
+          <span
+            class="area"
+            [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
+            >{{ p.poi.name }}</span
+          >
+        } @else {
+          <span
+            class="poi"
+            [class]="'poi k-' + p.poi.kind"
+            [class.r3]="p.poi.rank === 3"
+            [class.named]="p.named"
+            [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
+          >
+            <svg viewBox="0 0 24 24"><path [attr.d]="icons[p.poi.kind]" /></svg>
+            @if (p.named) {
+              <span class="name">{{ p.poi.name }}</span>
+            }
+          </span>
+        }
       }
 
       @if (focus(); as f) {
