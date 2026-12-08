@@ -385,6 +385,14 @@ export const NINJA_PORTAL_POSTS: readonly SolidBox[] = [
   [32.5, 0.5, 1.6, 1.6],
 ];
 
+/** Neon Harbour's container the road goes through, `length` along x: its two walls */
+function harbourTunnelWalls(length: number): readonly SolidBox[] {
+  return [
+    [0, 68, length / 2, 2],
+    [0, -68, length / 2, 2],
+  ];
+}
+
 /** A prop's solid: see SOLID_PROPS */
 export type SolidShape =
   | number
@@ -639,12 +647,39 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // banners and portals; their variants' own, SOLID_VARIANTS, the biggest here)
   castlewall: NINJA_GALLERY_WALLS,
   castlekeep: NINJA_KEEP,
+  // (Neon Harbour's circuit pieces: their variants' own, SOLID_VARIANTS, a gate booth
+  // and a container's walls here)
+  harbourkit: [20, 7],
+  harbourtunnel: harbourTunnelWalls(160),
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
  * differently: by type, the variant's own solid (as SOLID_PROPS), by its hue
  */
 export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
+  // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
+  // a map px at scale 100 / 1.5): its four containers' walls either side of the road
+  // driven through (inner face at 66, outer 70, their length hub-props.ts
+  // HARBOUR_TUNNELS), its bridge's railings, its exit gantry's two feet, a gate
+  // booth's curb island, the roundabout's island)
+  harbourtunnel: {
+    1: harbourTunnelWalls(180),
+    2: harbourTunnelWalls(160),
+    4: harbourTunnelWalls(170),
+    8: harbourTunnelWalls(160),
+  },
+  harbourkit: {
+    16: [
+      [0, 57.5, 113, 1],
+      [0, -57.5, 113, 1],
+    ],
+    32: [
+      [-110, 0, 4, 4],
+      [110, 0, 4, 4],
+    ],
+    64: [20, 7],
+    128: 52,
+  },
   // (Dojo Sakura's dojo hall, side hall, gate (its middle open), bell pavilion,
   // pagoda, torii (its two feet))
   dojohall: {

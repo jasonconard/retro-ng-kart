@@ -1452,15 +1452,32 @@ Today (base px, props, the export's summary):
   0.53), FORMER_SITES and KEPT_PLACES). `sea`: set at `base` 5 px, its water at the
   sea's level and flagged the sea's: its sea strip west, its canal along the square's
   south side, its basin and channel (1 894 points). `deck`: the channel goes on under
-  its bridge, a level deck 12 px up (17 px) on 70 px ramps, two `bridgedeck` spans
-  (175 %); the deck's ribbon takes the bridge colour. `headings`: 4 cranes (`portcrane`
-  1), the ship (`portcrane` 2), 16 bollards (`portprop` 8); `boxes`: containers
-  (`portprop` 1 / 4), 6 warehouses and the office (`portcrane` 4), the lighthouse; pink
-  lamps as `lamppost`, floodlights as the port's masts (`portprop` 16). Start (2 649,
+  its bridge, a level deck 12 px up (17 px) on 70 px ramps; the deck's ribbon takes the
+  bridge colour. `headings`: 4 cranes (`portcrane` 1), the ship (`portcrane` 2), 16
+  bollards (`portprop` 8); `boxes`: containers (`portprop` 1 / 4), 6 warehouses and the
+  office (`portcrane` 4), the lighthouse; pink lamps as `lamppost`, floodlights as the
+  port's masts (`portprop` 16). `kit` (HARBOUR_KIT): its race's own models
+  (world/props/harbour.ts) at the map's size (100 / HUB_PROP_SCALE %, a model unit a
+  map px), as in its race: its four containers the road goes through (`harbourtunnel`
+  1 red 180 px, 2 blue 160, 4 orange 170, 8 green 160: hub-props.ts HARBOUR_TUNNELS;
+  their walls at 66-70 px from the road's axis stop the kart), its arched bridge over
+  the channel (`harbourkit` 16, 226 px: its spans and half the level deck's pad each
+  end, in place of the island's `bridgedeck` spans; its railings stop the kart; built
+  with its deck 17 px over the sea, HARBOUR_BRIDGE, its piers into the water, then
+  lowered onto the deck; check_island.py VARIANT_BRIDGES checks its deck; a landmark,
+  LANDMARK_VARIANTS 16, named as a bridge by place_names.py), its exit
+  gantry across the three lanes (`harbourkit` 32, its feet 220 px apart), its two gate
+  booths on their lane islands (`harbourkit` 64), the roundabout's anchor among its
+  palms (`harbourkit` 128). Two types: the containers (~7 000 vertices each) are not
+  drawn under every other piece (`harbourkit` ~19 000 vertices). Its 48 parked cars
+  on the parking lot's bays: Toit Néon's (`roofprop` 2 pink for the warm paints, 4
+  teal, 131 %: 22 px long, VARIANT_TYPES; on its asphalt, check_island.py
+  ON_ROAD_VARIANTS). The ground is the race's own map (its decal: quays' tiles,
+  asphalt, markings, the gates' lanes, the parking's bays). Start (2 649,
   9 142) on its east side heading north. Spur `[HARBOUR_ROAD, HARBOUR_BANK,
   HARBOUR_SLOPE, HARBOUR_SHORE, HARBOUR_EDGE, HARBOUR_STUB]` (3 341 px, 65 down to 5 px)
   from the road north of the river's bridge down its west bank to the roundabout,
-  laid after the square (LATE_ROADS_AFTER). 83 props.
+  laid after the square (LATE_ROADS_AFTER). 138 props.
 
 ### The circuits' features (`circuit_features.py`)
 

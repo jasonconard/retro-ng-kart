@@ -97,11 +97,14 @@ SIGNPOST_SITES = (
 #: over it; a tunnel's portals on its approach; the half tunnels over it; Frost Peak's
 #: tunnels, nets, banners, finish banner and chairlift over its piste, frost_run.py;
 #: Dédale Ninja's covered galleries, portals and gates over its road, its parapets
-#: and walls along it, ninja_castle.py)
+#: and walls along it, ninja_castle.py; Neon Harbour's containers the road goes
+#: through, its bridge, its exit gantry and its booths' islands across its road, as in
+#: its race, circuits.py HARBOUR_KIT)
 ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
               "bridgestone", "bridgewood", "bridgedeck", "birds",
               "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery",
-              "frostvault", "frostrun", "castlewall", "castlekeep"}
+              "frostvault", "frostrun", "castlewall", "castlekeep", "harbourkit",
+              "harbourtunnel"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
@@ -122,8 +125,10 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
 #: ramp 34 px from its centreline (circuits.py ROOF_RAMP_WALL).
 #: Frost Peak's firs standing on its piste, dodged as in its race (`snowpine` 1), and
 #: its snow poles marking its edges (`frostprop` 2, the pass's too).
+#: The parked cars on Neon Harbour's parking lot, all asphalt as in its race (`roofprop`
+#: 2, 4: Toit Néon's cars, circuits.py VARIANT_TYPES).
 ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
-                    "frostprop": 2}
+                    "frostprop": 2, "roofprop": 6}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
 #: Lava Works' valley of forges (forge_valley.py): its forges (those outside the
@@ -214,6 +219,12 @@ def height_at(h, cell, x, y):
     return (1 - fy) * h[j, i] + fx * h[j + 1, i + 1] + (fy - fx) * h[j + 1, i]
 
 
+#: The circuits' bridges drawn as a variant of their pieces, along their model's x:
+#: (type, variant bit) -> their length (px at 100 %: model units * HUB_PROP_SCALE).
+#: Neon Harbour's, over the level of its deck (circuits.py HARBOUR_KIT)
+VARIANT_BRIDGES = {("harbourkit", 16): 226 * HUB_PROP_SCALE}
+
+
 def bridge_decks(h, water, props, types, cell):
     """The bridges (bridges.py's over the roads, the swamp's boardwalks, the circuits'
     own: their spans, each drawn level at the ground's height under its middle) as the
@@ -229,6 +240,12 @@ def bridge_decks(h, water, props, types, cell):
             r = np.radians(p[4])
             spans.append((kind, p[1], p[2], BRIDGE_TYPES[kind] * p[3] / 100.0,
                           np.sin(r), np.cos(r)))
+        for (vkind, bit), length in VARIANT_BRIDGES.items():
+            if kind == vkind and len(p) > 5 and p[5] & bit:
+                # (along its model's x)
+                r = np.radians(p[4])
+                spans.append((kind, p[1], p[2], length * p[3] / 100.0, np.cos(r),
+                              -np.sin(r)))
     # (a bridge: its spans of a type end to end)
     group = list(range(len(spans)))
 
