@@ -178,6 +178,7 @@ button {
 .items {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
 }
 
 .item {
@@ -199,10 +200,12 @@ button {
     border-bottom: 1px solid $line;
   }
 
+  // Tighter in a narrow column (iPads, phones: .items is the container), room for
+  // the values (the driver's name) first
   .line {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: clamp(8px, 2.5cqi, 16px);
   }
 
   .item-icon {
@@ -213,19 +216,17 @@ button {
   .item-label {
     color: #c9c6da;
     font-family: $font-display;
-    font-size: 24px;
+    font-size: clamp(18px, 4.5cqi, 24px);
     font-weight: 800;
-    white-space: nowrap;
   }
 
+  // Whole (the driver's name): the label wraps rather than cut it
   .item-value {
-    min-width: 0;
-    overflow: hidden;
+    flex: none;
     color: $muted;
     font-size: 14px;
     font-weight: 600;
     white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
   .item-index {
@@ -335,13 +336,15 @@ button {
     background: rgba(20, 20, 31, 0.8);
     font-size: 13px;
     font-weight: 600;
-
-    i {
-      width: 8px;
-      height: 8px;
-      border-radius: 4px;
-    }
   }
+}
+
+// The driver's colour dot (the badge, the drivers' cards)
+.badge i,
+.option-name i {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
 }
 
 .main > .keys {
@@ -550,12 +553,6 @@ button {
     gap: 6px;
     font-size: 13px;
     font-weight: 700;
-
-    i {
-      width: 8px;
-      height: 8px;
-      border-radius: 4px;
-    }
   }
 
   .option-icon {
@@ -1199,6 +1196,15 @@ button {
   .main {
     grid-template-columns: 1fr;
     padding: 16px;
+  }
+
+  .title {
+    font-size: 34px;
+  }
+
+  .item-index,
+  .chevron {
+    display: none;
   }
 
   .hero,

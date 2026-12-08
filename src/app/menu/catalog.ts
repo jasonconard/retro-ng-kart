@@ -390,7 +390,7 @@ export const ARENAS: Place[] = [
     id: "rooftop-arena",
     name: "Toit Néon",
     meta: "Toit-terrasse · Néons · 8 joueurs",
-    image: IMG + "arena-parking.jpg",
+    image: IMG + "arena-rooftop.jpg",
     available: true,
   },
   {
