@@ -1,13 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import {
-  CarnetService,
-  TOAST_TIME,
-} from "../../../engine/hub/carnet/carnet.service";
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  effect,
+  inject,
+  viewChild,
+} from "@angular/core";
+import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CarnetPictoComponent } from "./carnet-picto.component";
+
+/** The toast's way out (ms, before its end: faded, lifted; see toast-out) */
+export const TOAST_OUT = 450;
 
 /**
  * « Nouvelle découverte ! » (C04): top centre, in place of the place's banner, far from
- * the thumbs; 3 s, no button, never the focus. Slides down, a bar runs out.
+ * the thumbs; 3 s (an animal 6.5 s), no button, never the focus. Slides down, a bar
+ * runs out, fades away. An animal's: its rear-view mirror at its left, a live view of
+ * it (the hub draws it into the glass's box, transparent here: hub-mirror.ts).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,27 +28,43 @@ import { CarnetPictoComponent } from "./carnet-picto.component";
         <div
           class="toast"
           role="status"
-          aria-live="polite">
-          @if (t.thumb) {
-            <img
-              class="pic"
-              [src]="t.thumb"
-              alt="" />
-          } @else if (t.picto) {
-            <span class="pic picto"
-              ><app-carnet-picto [picto]="t.picto"
-            /></span>
+          aria-live="polite"
+          [class.with-mirror]="t.at && carnet.mirror()"
+          [style.animation-delay]="'0s, ' + (t.time - out) + 'ms'">
+          @if (t.at && carnet.mirror()) {
+            <span class="mirror">
+              <i
+                #glass
+                class="glass"></i>
+              @if (t.picto) {
+                <span class="badge"
+                  ><app-carnet-picto [picto]="t.picto"
+                /></span>
+              }
+            </span>
           }
-          <span class="text">
-            <span class="eyebrow">{{
-              t.regionDone ? "Découverte · région complète !" : t.eyebrow
-            }}</span>
-            <b>{{ t.name }}</b>
+          <span class="card">
+            @if (t.thumb) {
+              <img
+                class="pic"
+                [src]="t.thumb"
+                alt="" />
+            } @else if (t.picto && !(t.at && carnet.mirror())) {
+              <span class="pic picto"
+                ><app-carnet-picto [picto]="t.picto"
+              /></span>
+            }
+            <span class="text">
+              <span class="eyebrow">{{
+                t.regionDone ? "Découverte · région complète !" : t.eyebrow
+              }}</span>
+              <b>{{ t.name }}</b>
+            </span>
+            <span class="count">{{ t.count }}</span>
+            <i
+              class="timer"
+              [style.animation-duration.ms]="t.time"></i>
           </span>
-          <span class="count">{{ t.count }}</span>
-          <i
-            class="timer"
-            [style.animation-duration.ms]="time"></i>
         </div>
       }
     }
@@ -54,26 +79,89 @@ import { CarnetPictoComponent } from "./carnet-picto.component";
       transform: translateX(-50%);
       pointer-events: none;
     }
+    :host:has(.with-mirror) {
+      width: min(460px, calc(100% - 2 * 120px));
+    }
     .toast {
-      position: relative;
       display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 7px 14px 9px 7px;
-      overflow: hidden;
-      border: 2px solid #ffc83d;
-      border-radius: 14px;
-      background: rgba(20, 20, 31, 0.94);
-      box-shadow: 0 8px 22px rgba(10, 10, 18, 0.5);
+      align-items: stretch;
+      gap: 10px;
       color: #f5f2fa;
       font-family: "Space Grotesk", system-ui, sans-serif;
-      animation: toast-in 0.2s ease-out;
+      animation:
+        toast-in 0.25s ease-out,
+        toast-out 0.45s ease-in forwards;
     }
     @keyframes toast-in {
       from {
         opacity: 0;
         transform: translateY(-24px);
       }
+    }
+    @keyframes toast-out {
+      to {
+        opacity: 0;
+        transform: translateY(-16px);
+      }
+    }
+    .card {
+      position: relative;
+      display: flex;
+      flex: 1;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 7px 14px 9px 7px;
+      overflow: hidden;
+      border: 2px solid #ffc83d;
+      border-radius: 14px;
+      background: rgba(20, 20, 31, 0.94);
+      box-shadow: 0 8px 22px rgba(10, 10, 18, 0.5);
+    }
+    .with-mirror .card {
+      align-self: center;
+      padding-left: 14px;
+    }
+    /* The rear-view mirror: a dark rim, a neon line, the glass (the canvas under it) */
+    .mirror {
+      position: relative;
+      flex: none;
+      width: 160px;
+      height: 100px;
+      padding: 3px;
+      border: 2px solid #3df0ff;
+      border-radius: 14px;
+      box-shadow:
+        0 0 0 3px rgba(20, 20, 31, 0.94),
+        0 0 14px rgba(61, 240, 255, 0.55),
+        0 8px 22px rgba(10, 10, 18, 0.45);
+    }
+    .glass {
+      position: absolute;
+      inset: 3px;
+      border-radius: 10px;
+      /* (a glint across the glass) */
+      background: linear-gradient(
+        118deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.12) 37%,
+        transparent 44%
+      );
+      box-shadow: inset 0 0 0 1px rgba(10, 10, 18, 0.6);
+    }
+    .badge {
+      position: absolute;
+      left: -8px;
+      bottom: -8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border: 2px solid #ffc83d;
+      border-radius: 50%;
+      background: #1d2a4a;
+      font-size: 18px;
     }
     .pic {
       flex: none;
@@ -143,10 +231,28 @@ import { CarnetPictoComponent } from "./carnet-picto.component";
       b {
         font-size: 14px;
       }
+      .mirror {
+        width: 128px;
+        height: 80px;
+      }
     }
   `,
 })
 export class CarnetToastComponent {
   readonly carnet = inject(CarnetService);
-  readonly time = TOAST_TIME;
+  readonly out = TOAST_OUT;
+  private readonly glass = viewChild<ElementRef<HTMLElement>>("glass");
+
+  constructor() {
+    // (the hub draws the mirror into the glass's box)
+    effect((onCleanup) => {
+      const glass = this.glass()?.nativeElement ?? null;
+      this.carnet.mirrorSlot = glass;
+      onCleanup(() => {
+        if (this.carnet.mirrorSlot === glass) {
+          this.carnet.mirrorSlot = null;
+        }
+      });
+    });
+  }
 }

@@ -11,9 +11,10 @@ the pieces of its map's models that the hub draws its own way, on the relief as 
   rock and timber round the mouth, its front out of the tunnel) at each end. The
   vault's walls stop the kart (SOLID_VARIANTS); the camera, 8 px over the road, stays
   under its ceiling (26 px, its map's);
-- its orange safety nets (`frost-net`) along the hairpin over the cliff and the tunnel's
-  way down: sections (`frostvault` 8) every NET_STEP px along their points, leaning
-  with the ground, stopping the kart;
+- its orange safety nets (`frost-net`) along the hairpin over the cliff and round the
+  banks between the lacets: sections (`frostvault` 8) from post to post of their
+  points, the straight runs joined up to NET_STEP px (_net_sections: none cutting a
+  corner), leaning with the ground, stopping the kart;
 - its banners along the col (`banner`: a pole and its pennant, `frostrun` 1, 2, 4, 8 by
   colour), its finish banner across the road (`frost-arch`, `frostrun` 16: two posts, a
   chequered board), the site's own arch on the start just behind it (hub-markers.ts);
@@ -62,12 +63,22 @@ CHEVRON = 32
 #: A sloped prop's hue codes (island.ts): grade (hundredths) + SLOPE_ZERO, plus
 #: SLOPE_CODES x (lift in tenths of px + LIFT_ZERO)
 SLOPE_ZERO, SLOPE_CODES, LIFT_ZERO = 64, 128, 32
+#: px: a net's section lifted onto its feet (or lowered) that much at most (its lift's
+#: code, _code: under 2 * LIFT_ZERO tenths)
+LIFT_MAX = 3.1
+#: px: a net's feet smoothed over that much along it (frost_peak_map.py net_feet: the
+#: race's 12 px), the island's ground in coarser cells (16 px) rippling more along
+#: its banks
+NET_FOOT_SMOOTH = 24.0
 #: px: a vault's section (hub-props.ts FROST_VAULT.length at scale 100) laid every
 #: SECTION_STEP px (overlapping: no gap on the bends, the steps on the slope small)
 SECTION_LENGTH = 36
 SECTION_STEP = 24
-#: px: a net's section (hub-props.ts FROST_NET.length at scale 100)
+#: px: a net's section (hub-props.ts FROST_NET.length at scale 100), laid along its
+#: map's posts, the straight runs joined (none straying more than NET_SAG px off the
+#: net's line: round a bank's corners, its short segments one section each)
 NET_STEP = 24
+NET_SAG = 0.75
 #: The finish banner's and a chevron board's span between their posts (px at scale
 #: 100, hub-props.ts)
 FINISH_SPAN = 104
@@ -183,6 +194,15 @@ def clear_run(props, types, k=1.5):
     return [p for n, p in enumerate(props) if n not in gone]
 
 
+def _race_module():
+    """The race's builder (tools/frost_peak_map.py), not built"""
+    tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import frost_peak_map as mod
+    return mod
+
+
 def _race():
     """The race's builder (tools/frost_peak_map.py) and its build (cached; its random
     generator left as it was: the decal's build, circuits.py, draws the same jitter)"""
@@ -274,6 +294,49 @@ def _resample(points, step):
     return np.c_[np.interp(u, s, pts[:, 0]), np.interp(u, s, pts[:, 1])], s[-1]
 
 
+def _net_sections(points, step=NET_STEP, sag=NET_SAG):
+    """A net's sections' ends along its points (px): its straight runs (none of its
+    posts more than `sag` px off them) cut in even sections `step` px long at most;
+    round a bank's corners its own short segments, a section each (none cutting
+    across)"""
+    pts = np.asarray(points, np.float64)
+    out = [0]
+    i = 0
+    while i < len(pts) - 1:
+        j = i + 1
+        while j < len(pts) - 1:
+            a, b = pts[i], pts[j + 1]
+            ab = b - a
+            span = np.hypot(*ab)
+            rel = pts[i + 1:j + 1] - a
+            if (np.abs(ab[0] * rel[:, 1] - ab[1] * rel[:, 0]) / max(span, 1e-9)).max() > sag:
+                break
+            j += 1
+        out.append(j)
+        i = j
+    ends = [pts[out[0]]]
+    for a, b in zip(out[:-1], out[1:]):
+        n = max(1, int(math.ceil(np.hypot(*(pts[b] - pts[a])) / step - 1e-6)))
+        ends += [pts[a] + (pts[b] - pts[a]) * (q / n) for q in range(1, n + 1)]
+    return np.array(ends)
+
+
+def _net_feet(line, h, cell, track, brink):
+    """A net's feet on the island's ground (`h`, its points every `cell` px, on its
+    facets), as the race's (frost_peak_map.py net_feet: the ground along it smoothed,
+    level with the road along the cliff's brink): a function of a point on its line
+    (px), the feet at its nearest"""
+    mod = _race_module()
+    feet = mod.net_feet(line, lambda xs, ys: facet_heights(h, xs, ys, cell),
+                        np.asarray(track, np.float64), brink, NET_FOOT_SMOOTH)
+    dense, _ = _resample(line, 1)
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+    u = np.linspace(0, s[-1], len(dense))
+    z = np.interp(u, s, feet)
+    tree = mod.cKDTree(dense)
+    return lambda p: float(z[tree.query(p)[1]])
+
+
 def lay_run(spec, meta, fin, cell, prop_types, track, k):
     """Frost Peak's run's props on the island ([type, x, y, scale, rot, hue], island
     px), from its map's models (`meta`: its JSON); `track`: its centerline (island
@@ -324,13 +387,20 @@ def lay_run(spec, meta, fin, cell, prop_types, track, k):
                 add(vault, p[0], p[1], scale, _facing(*out_u),
                     PORTAL + SLOPE_SPAN * _code(grade), "portal")
         elif kind == "frost-net":
-            pts, length = _resample(np.array(m["points"]) + [ox, oy], NET_STEP)
+            line = np.array(m["points"], np.float64) + [ox, oy]
+            foot = _net_feet(line, fin["h"], cell, track, m.get("brink", False))
+            pts = _net_sections(line)
             for a, b in zip(pts[:-1], pts[1:]):
                 seg = np.hypot(*(b - a))
                 c = (a + b) / 2
-                grade = (ground(*b) - ground(*a)) / max(seg, 1e-9)
+                # (on the net's feet, the ground along it smoothed: its sections level
+                # with it, not tilting up and down from one to the next; lifted onto
+                # them, LIFT_MAX at most)
+                fa, fb = foot(a), foot(b)
+                grade = (fb - fa) / max(seg, 1e-9)
+                lift = min(max((fa + fb) / 2 - ground(*c), -LIFT_MAX), LIFT_MAX)
                 add(vault, c[0], c[1], 100 * seg / NET_STEP, _facing(*(b - a)),
-                    NET + SLOPE_SPAN * _code(grade), "net")
+                    NET + SLOPE_SPAN * _code(grade, lift), "net")
         elif kind == "banner":
             # (all flying east, the wind's way over the pass)
             add(run, m["x"] + ox, m["y"] + oy, 100 * m.get("scale", 1.0), 0,

@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { AudioService } from "../../services/audio.service";
 import { CARNET_PLACES } from "./carnet-catalog";
 import {
+  ANIMAL_TOAST_TIME,
   CARNET_STORAGE_KEY,
   CarnetService,
   TOAST_TIME,
@@ -131,10 +132,26 @@ describe("Carnet de l'île", () => {
       expect(record.variants).toEqual([2, 4, 0]);
       expect(record.ids.length).toBe(4);
       expect(record.fresh).toBe(true);
-      vi.advanceTimersByTime(TOAST_TIME);
+      vi.advanceTimersByTime(ANIMAL_TOAST_TIME);
       expect(carnet.toast()?.eyebrow).toBe("Nouvelle couleur !");
       expect(carnet.toast()?.name).toBe("Papillons · Rose");
       expect(carnet.toast()?.count).toBe("2 / 5");
+    });
+
+    it("tells an animal twice as long as a place, where it is with it", () => {
+      expect(ANIMAL_TOAST_TIME).toBeGreaterThanOrEqual(
+        Math.max(6000, 2 * TOAST_TIME)
+      );
+      const at = { x: 120, y: 340, prop: "livestock", scale: 1.2 };
+      carnet.observe(0, 0, MOMENT, [
+        { species: "mouton", variant: 0, key: "a", at },
+      ]);
+      expect(carnet.toast()?.at).toEqual(at);
+      expect(carnet.toast()?.time).toBe(ANIMAL_TOAST_TIME);
+      vi.advanceTimersByTime(ANIMAL_TOAST_TIME - 100);
+      expect(carnet.toast()?.name).toBe("Mouton");
+      vi.advanceTimersByTime(100);
+      expect(carnet.toast()).toBeNull();
     });
 
     it("keeps the wisps out of the total", () => {
@@ -161,6 +178,7 @@ describe("Carnet de l'île", () => {
         species: "papillon",
         variant: 2,
         key: propSighting("butterflies", prop(0))!.key,
+        at: { x: 100, y: 200, prop: "butterflies", scale: 1 },
       });
       expect(propSighting("tree", prop(0))).toBeNull();
     });

@@ -80,11 +80,36 @@ LEGS_ARC = 300
 LEGS_GAP = 160
 LEGS_RIDGE = 4
 RIDGE_BERM = 4.0
-#: Those nets: a post every RIDGE_NET_STEP px, none shorter than RIDGE_NET_MIN px, the
-#: outline's crooks shorter than RIDGE_SPUR px dropped
+#: px: the ground blended across the bank's seam (its two legs' slopes meeting there)
+#: within RIDGE_SEAM px of it, blurred that much (RIDGE_SEAM_BLUR)
+RIDGE_SEAM = 16
+RIDGE_SEAM_BLUR = 12.0
+#: px: its outline's corners rounded (a blur's radius)
+RIDGE_ROUND = 2.5
+#: px: its thin tips blunted to a disc this round
+RIDGE_TIP = 3
+#: Those nets: a loop round each bank RIDGE_NET_IN px inside its edge, its outline
+#: simplified to RIDGE_NET_SIMPLE px, a post every RIDGE_NET_STEP px at most (closer
+#: round its corners: no segment more than RIDGE_NET_SAG px off the rounded outline,
+#: none shorter than RIDGE_NET_STUB px: one post on a thin bank's tip),
+#: none round a bank's outline shorter than RIDGE_NET_MIN px
+RIDGE_NET_IN = 1.0
+RIDGE_NET_SIMPLE = 0.8
 RIDGE_NET_STEP = 14
+RIDGE_NET_SAG = 0.4
+RIDGE_NET_STUB = 3.0
 RIDGE_NET_MIN = 16
-RIDGE_SPUR = 10
+#: The engine's terrain: the heightmap read every TERRAIN_CELL px (its `terrainCell`),
+#: bilinear between (src/app/engine/world/terrain.ts)
+TERRAIN_CELL = 8
+#: A net's feet (its `feet`: the height its posts and netting stand at, frost.ts
+#: net): the ground along it every NET_FOOT_STEP px, smoothed over NET_FOOT_SMOOTH px
+#: (its panels level with the ground, not up and down at every post); along the
+#: cliff's brink the road's side's ground NET_FOOT_REACH px in (the ground past the
+#: brink, in the engine's cells, already falling)
+NET_FOOT_STEP = 2.0
+NET_FOOT_SMOOTH = 12.0
+NET_FOOT_REACH = 8.0
 #: The cliff hairpin's apex checkpoint: its reach past the centreline (px), back over
 #: the tongue between its legs
 APEX_REACH = 80
@@ -350,6 +375,12 @@ def build():
     # The walls between two legs of the track: a low bank of packed snow (seen, as
     # the kart stops against it: its nets, ridge_nets)
     ridge = ridge_band(tr, d, edge) & ~in_tunnel & ~water
+    # (each bank on the seam between its two legs' slopes, each rising from its own
+    # road: a step there, its facets' teeth along it; blended across, its nets on
+    # ground that runs smooth along them, not up and down every post)
+    near = np.clip(1 - ndimage.distance_transform_edt(~ridge) / RIDGE_SEAM, 0, 1)
+    near = smoothstep(near) * np.clip((d - edge - 3) / 6, 0, 1)
+    heights = heights * (1 - near) + ndimage.gaussian_filter(heights, RIDGE_SEAM_BLUR) * near
     heights = heights + RIDGE_BERM * smoothstep(ndimage.gaussian_filter(ridge * 1.0, 1.2) * 2)
 
     return {
@@ -818,8 +849,11 @@ def decor(t):
             if dry(*p) and not near:
                 models.append({"type": "frost-pole", "x": round(p[0]), "y": round(p[1]),
                                "color": "#d8342f"})
+    ground = engine_ground(t["heights"])
     for pts in nets:
-        models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts})
+        feet = net_feet(pts, ground, xy, brink=True)
+        models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts,
+                       "feet": [round(float(z), 1) for z in feet], "brink": True})
     for i in range(0, len(xy), 18):
         if kinds[i] not in ("hairpin", "lacet", "fast", "bottom"):
             continue
@@ -844,8 +878,9 @@ def decor(t):
     # wall); the firs and rocks in their way moved off
     ridge = ridge_nets(t)
     for pts in ridge:
+        feet = net_feet(pts, ground, xy)
         models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts,
-                       "ridge": True})
+                       "feet": [round(float(z), 1) for z in feet], "ridge": True})
     if ridge:
         posts = np.concatenate([_resample_line(pts, 3) for pts in ridge])
         tree = cKDTree(posts)
@@ -895,7 +930,59 @@ def ridge_band(tr, d, edge):
             if 0 <= x0 and 0 <= y0:
                 band[y0:y0 + 3, x0:x0 + 3] = True
     band = ndimage.binary_opening(ndimage.binary_closing(band, iterations=3), iterations=2)
-    return ndimage.binary_fill_holes(band) & (d > edge + 8)
+    band = ndimage.binary_fill_holes(band) & (d > edge + 8)
+    # (its corners rounded, where it is cut short of the curbs too: the bank drawn and
+    # its nets round it along one smooth edge, none cutting a corner askew)
+    band = (ndimage.gaussian_filter(band * 1.0, RIDGE_ROUND) > 0.5) & (d > edge + 8)
+    # (its thin tips blunted: none narrower than a disc RIDGE_TIP px round, a net
+    # turning round it on a curve, not doubling back on a point)
+    yy, xx = np.mgrid[-RIDGE_TIP:RIDGE_TIP + 1, -RIDGE_TIP:RIDGE_TIP + 1]
+    return ndimage.binary_opening(band, structure=xx * xx + yy * yy <= RIDGE_TIP ** 2)
+
+
+def engine_ground(heights, cell=TERRAIN_CELL):
+    """The ground as the engine reads it (terrain.ts heightAt): `heights` every `cell`
+    px, bilinear between; a function of (xs, ys) arrays (px)"""
+    rows, cols = heights.shape
+    gy = np.minimum(np.arange(rows // cell + 1) * cell, rows - 1)
+    gx = np.minimum(np.arange(cols // cell + 1) * cell, cols - 1)
+    grid = heights[np.ix_(gy, gx)]
+
+    def ground(xs, ys):
+        return ndimage.map_coordinates(grid, [np.asarray(ys, float) / cell,
+                                              np.asarray(xs, float) / cell],
+                                       order=1, mode="nearest")
+    return ground
+
+
+def net_feet(points, ground, track_xy, brink=False, smooth=NET_FOOT_SMOOTH):
+    """A net's feet: the height each of its points' post stands at, the ground along
+    it (`ground(xs, ys)`) smoothed over `smooth` px (a closed loop's round);
+    `brink`: along the cliff's brink, the ground NET_FOOT_REACH px in on the road's
+    side where higher (its panels level with the road, not down the drop)"""
+    pts = np.asarray(points, np.float64)
+    closed = len(pts) > 2 and np.hypot(*(pts[0] - pts[-1])) < 1e-6
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    u = np.linspace(0, s[-1], max(2, int(round(s[-1] / NET_FOOT_STEP)) + 1))
+    q = np.c_[np.interp(u, s, pts[:, 0]), np.interp(u, s, pts[:, 1])]
+    floor = ground(q[:, 0], q[:, 1])
+    if brink:
+        tng = np.gradient(q, axis=0)
+        tng /= np.maximum(np.hypot(*tng.T), 1e-9)[:, None]
+        nrm = np.c_[-tng[:, 1], tng[:, 0]]
+        tree = cKDTree(track_xy)
+        # (the road's side: the side nearer the centreline, most of the way)
+        sgn = np.sign(np.sum(tree.query(q - nrm * 4)[0] - tree.query(q + nrm * 4)[0])) or 1
+        inner = q + sgn * nrm * NET_FOOT_REACH
+        floor = np.maximum(floor, ground(inner[:, 0], inner[:, 1]))
+    if closed:
+        floor = ndimage.gaussian_filter1d(floor[:-1], smooth / NET_FOOT_STEP,
+                                          mode="wrap")
+        floor = np.append(floor, floor[0])
+    else:
+        floor = ndimage.gaussian_filter1d(floor, smooth / NET_FOOT_STEP,
+                                          mode="nearest")
+    return np.interp(s, u, floor)
 
 
 def _resample_line(points, step):
@@ -907,94 +994,148 @@ def _resample_line(points, step):
 
 
 def ridge_nets(t):
-    """The nets round the walls between two legs of the track (ridge_band): along
-    their outline, a pixel inside (the kart stops at the net it sees, not short of it
-    nor past it)"""
-    ridge = t["ridge"]
-    rim = ridge & ~ndimage.binary_erosion(ridge, iterations=2)
-    lines = [np.array(ln, float) for ln in _trace(_thin(rim)) if len(ln) >= 4]
+    """The nets round the walls between two legs of the track (ridge_band): one loop
+    round each bank, RIDGE_NET_IN px inside its edge (the kart stops at the net it
+    sees, not short of it nor past it), along that edge: its outline traced on the
+    pixels' sides, its steps smoothed out, simplified to straight runs, its corners
+    rounded (_chaikin), its posts every RIDGE_NET_STEP px at most, closer round the
+    corners (no segment more than RIDGE_NET_SAG px off the curve)"""
+    labels, n = ndimage.label(t["ridge"])
     nets = []
-    for line in lines:
-        pts = np.array(line)
-        # (smoothed: the pixels' steps; a loop's ends kept together)
-        if len(pts) > 5:
-            k = np.ones(5) / 5
-            pts[2:-2] = np.c_[np.convolve(pts[:, 0], k, "valid"), np.convolve(pts[:, 1], k, "valid")]
-        length = np.hypot(*np.diff(pts, axis=0).T).sum()
-        if length < RIDGE_NET_MIN:
+    for k in range(1, n + 1):
+        blob = ndimage.binary_fill_holes(labels == k)
+        loop = _outline(blob)
+        if loop is None or _length(loop, True) < RIDGE_NET_MIN:
             continue
-        nets.append([[round(x, 1), round(y, 1)] for x, y in _resample_line(pts, RIDGE_NET_STEP)])
+        # (the pixels' steps smoothed out, the loop pulled RIDGE_NET_IN px inside)
+        loop = ndimage.gaussian_filter1d(loop, 1.0, axis=0, mode="wrap")
+        loop = loop - _normals(loop) * RIDGE_NET_IN
+        loop = _simplify(loop, RIDGE_NET_SIMPLE)
+        loop = _chaikin(loop, 2)
+        pts = _posts(loop, RIDGE_NET_STEP, RIDGE_NET_SAG)
+        nets.append([[round(float(x), 1), round(float(y), 1)] for x, y in pts])
     return nets
 
 
-
-def _thin(mask):
-    """A mask thinned to lines one pixel wide (Zhang-Suen), its shape kept"""
-    img = np.pad(mask, 1).astype(np.uint8)
-    while True:
-        changed = False
-        for step in (0, 1):
-            p = [np.roll(np.roll(img, -dy, 0), -dx, 1) for dy, dx in
-                 ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))]
-            n = sum(p)
-            ring = p + [p[0]]
-            turns = sum((ring[k] == 0) & (ring[k + 1] == 1) for k in range(8))
-            if step == 0:
-                c = (p[0] * p[2] * p[4] == 0) & (p[2] * p[4] * p[6] == 0)
-            else:
-                c = (p[0] * p[2] * p[6] == 0) & (p[0] * p[4] * p[6] == 0)
-            drop = (img == 1) & (n >= 2) & (n <= 6) & (turns == 1) & c
-            if drop.any():
-                img[drop] = 0
-                changed = True
-        if not changed:
-            return img[1:-1, 1:-1].astype(bool)
+def _length(loop, closed=False):
+    d = np.diff(np.vstack([loop, loop[:1]]) if closed else loop, axis=0)
+    return float(np.hypot(*d.T).sum())
 
 
-def _trace(skel, spur=RIDGE_SPUR):
-    """A one-pixel skeleton as polylines [(x, y)], from node to node (its ends, its
-    forks); the branches shorter than `spur` px ending loose dropped"""
-    ys, xs = np.nonzero(skel)
+def _outline(blob):
+    """A blob's outline (no hole) as a loop of points (px), clockwise as drawn (x
+    right, y down: the blob on its right), the middles of its pixels' sides facing
+    out; None if it has none"""
+    ys, xs = np.nonzero(blob)
+    if not len(xs):
+        return None
     on = set(zip(xs.tolist(), ys.tolist()))
-    near = {q: [(q[0] + dx, q[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
-                if (dx or dy) and (q[0] + dx, q[1] + dy) in on] for q in on}
-    nodes = {q for q in on if len(near[q]) != 2}
-    seen, lines = set(), []
-    for start in sorted(nodes):
-        for nxt in near[start]:
-            if (start, nxt) in seen:
-                continue
-            line, prev, cur = [start], start, nxt
-            while True:
-                seen.add((prev, cur))
-                line.append(cur)
-                if cur in nodes:
-                    break
-                step = [q for q in near[cur] if q != prev]
-                if not step:
-                    break
-                prev, cur = cur, step[0]
-            seen.add((line[-1], line[-2]))
-            loose = len(near[line[0]]) <= 1 or len(near[line[-1]]) <= 1
-            forked = len(near[line[0]]) > 2 or len(near[line[-1]]) > 2
-            if loose and forked and len(line) < spur:
-                continue
-            lines.append(line)
-    # (pure loops, no node: one line round them)
-    rest = on - {q for ln in lines for q in ln}
-    while rest:
-        q = min(rest)
-        line, prev = [q], None
-        while True:
-            step = [r for r in near[line[-1]] if r != prev and r in rest and r not in line]
-            if not step:
+    # (each side facing out, a step from corner to corner, the blob on its right
+    # going clockwise as drawn: x right, y down)
+    nxt = {}
+    for x, y in on:
+        if (x, y - 1) not in on:
+            nxt.setdefault((x, y), []).append((x + 1, y))
+        if (x + 1, y) not in on:
+            nxt.setdefault((x + 1, y), []).append((x + 1, y + 1))
+        if (x, y + 1) not in on:
+            nxt.setdefault((x + 1, y + 1), []).append((x, y + 1))
+        if (x - 1, y) not in on:
+            nxt.setdefault((x, y + 1), []).append((x, y))
+    start = min(nxt)
+    prev, cur = None, start
+    corners = [start]
+    used = set()
+    while True:
+        outs = [q for q in nxt[cur] if (cur, q) not in used]
+        if not outs:
+            break
+        if len(outs) > 1 and prev is not None:
+            # (two blobs' corners touching: keep turning the same way round)
+            dx, dy = cur[0] - prev[0], cur[1] - prev[1]
+            outs.sort(key=lambda q: (q[0] - cur[0]) * dy - (q[1] - cur[1]) * dx)
+        q = outs[0]
+        used.add((cur, q))
+        prev, cur = cur, q
+        if cur == start:
+            break
+        corners.append(cur)
+    c = np.array(corners, np.float64)
+    return (c + np.roll(c, -1, axis=0)) / 2
+
+
+def _normals(loop):
+    """A closed loop's outward normals (unit), the blob on the right of its way"""
+    tng = np.roll(loop, -1, axis=0) - np.roll(loop, 1, axis=0)
+    tng /= np.maximum(np.hypot(*tng.T), 1e-9)[:, None]
+    # (going clockwise as drawn, y down: the outside on the left, (ty, -tx))
+    return np.c_[tng[:, 1], -tng[:, 0]]
+
+
+def _simplify(loop, eps):
+    """A closed loop simplified (Douglas-Peucker, `eps` px), its corners kept"""
+    far = int(np.argmax(np.hypot(*(loop - loop[0]).T)))
+
+    def dp(pts):
+        if len(pts) < 3:
+            return pts
+        a, b = pts[0], pts[-1]
+        ab = b - a
+        n = np.hypot(*ab)
+        rel = pts - a
+        dist = np.abs(ab[0] * rel[:, 1] - ab[1] * rel[:, 0]) / n if n > 1e-9 \
+            else np.hypot(*rel.T)
+        i = int(np.argmax(dist))
+        if dist[i] <= eps:
+            return np.array([a, b])
+        return np.vstack([dp(pts[:i + 1])[:-1], dp(pts[i:])])
+
+    first = dp(loop[:far + 1])
+    second = dp(np.vstack([loop[far:], loop[:1]]))
+    return np.vstack([first[:-1], second[:-1]])
+
+
+def _chaikin(loop, rounds):
+    """A closed loop's corners rounded (Chaikin's corner cutting, `rounds` times)"""
+    for _ in range(rounds):
+        b = np.roll(loop, -1, axis=0)
+        loop = np.stack([0.75 * loop + 0.25 * b, 0.25 * loop + 0.75 * b], axis=1).reshape(-1, 2)
+    return loop
+
+
+def _posts(loop, step, sag):
+    """A closed loop's posts: segments `step` px long at most, none straying more
+    than `sag` px off the loop (short round its corners), back to its first"""
+    # (from its straightest place: the loop closed on a straight run, no stub there)
+    turn = np.hypot(*(np.roll(loop, -1, axis=0) + np.roll(loop, 1, axis=0) - 2 * loop).T)
+    turn = ndimage.uniform_filter1d(turn, 5, mode="wrap")
+    loop = np.roll(loop, -int(np.argmin(turn)), axis=0)
+    dense = _resample_line(np.vstack([loop, loop[:1]]), 0.5)
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(dense, axis=0).T))])
+    out = [0]
+    i = 0
+    last = len(dense) - 1
+    while i < last:
+        j = i + 1
+        while j < last and s[j + 1] - s[i] <= step:
+            a, b = dense[i], dense[j + 1]
+            ab = b - a
+            rel = dense[i + 1:j + 1] - a
+            off = np.abs(ab[0] * rel[:, 1] - ab[1] * rel[:, 0]) / max(np.hypot(*ab), 1e-9)
+            if off.max() > sag:
                 break
-            prev = line[-1]
-            line.append(step[0])
-        rest -= set(line)
-        if len(line) >= spur:
-            lines.append(line + [line[0]])
-    return lines
+            j += 1
+        out.append(j)
+        i = j
+    # (the last stretch a stub: its post dropped, the one before reaching the end;
+    # no post right by the one before it: a thin bank's tip turned on one post)
+    if len(out) > 3 and s[out[-1]] - s[out[-2]] < step / 2:
+        del out[-2]
+    keep = [out[0]]
+    for i in out[1:-1]:
+        if np.hypot(*(dense[i] - dense[keep[-1]])) >= RIDGE_NET_STUB:
+            keep.append(i)
+    return dense[keep + [out[-1]]]
 
 
 

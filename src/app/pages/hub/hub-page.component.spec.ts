@@ -283,6 +283,68 @@ describe("HubPageComponent: the pause menu", () => {
     expect(state.raceRules().difficulty).toBe(Difficulty.cc150);
   });
 
+  describe("an arena's entrance", () => {
+    const panel = () => element.querySelector("app-hub-arena-choice");
+    const press = (key: string) =>
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key, cancelable: true })
+      );
+    let navigate: ReturnType<typeof vi.fn>;
+
+    beforeEach(async () => {
+      navigate = vi
+        .spyOn(TestBed.inject(Router), "navigate")
+        .mockResolvedValue(true) as never;
+      vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
+        of(null as never)
+      );
+      hub.hud.update((hud) => ({
+        ...hud,
+        site: { id: "crater-arena", kind: "arena", name: "Cratère" } as never,
+      }));
+      await fixture.whenStable();
+    });
+
+    it("opens the game's choice with Enter over the frozen island, Escape back", async () => {
+      press("Enter");
+      await fixture.whenStable();
+      expect(panel()).not.toBeNull();
+      expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+      expect(navigate).not.toHaveBeenCalled();
+      // (its keys, not the island's: no pause menu)
+      press("Escape");
+      await fixture.whenStable();
+      expect(panel()).toBeNull();
+      expect(menu()).toBeNull();
+      expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+    });
+
+    it("launches the game chosen with its settings", async () => {
+      const state = TestBed.inject(MenuStateService);
+      state.arenaGame.set("battle");
+      press("Enter");
+      await fixture.whenStable();
+      press("ArrowDown"); // Survie
+      press("ArrowRight"); // its first setting: Durée, 5 min
+      press("Enter");
+      expect(navigate).toHaveBeenCalledWith(["/arene", "combat"]);
+      expect(state.arenaId()).toBe("crater-arena");
+      const rules = state.arenaRules();
+      expect(rules.battle?.game).toBe("survival");
+      expect(rules.battle?.duration).toBe(5 * 60_000);
+    });
+
+    it("plays the last game again with Enter twice", async () => {
+      const state = TestBed.inject(MenuStateService);
+      state.arenaGame.set("zone");
+      press("Enter");
+      await fixture.whenStable();
+      press("Enter");
+      expect(navigate).toHaveBeenCalledWith(["/arene", "combat"]);
+      expect(state.arenaRules().battle?.game).toBe("zone");
+    });
+  });
+
   it("shows the speedometer, hidden by its setting", async () => {
     expect(element.querySelector("app-speedometer")).not.toBeNull();
     TestBed.inject(SettingsService).update({ showSpeedometer: false });
@@ -409,5 +471,22 @@ describe("HubPageComponent: a game pad", () => {
     expect(element.querySelector(".play")).toBeNull();
     expect(element.querySelector(".go app-pad-button")).not.toBeNull();
     expect(navigate).toHaveBeenCalledWith(["/course"]);
+  });
+
+  it("opens an arena's game choice with A, closes it with B", async () => {
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigate")
+      .mockResolvedValue(true);
+    hub.hud.update((hud) => ({
+      ...hud,
+      site: { id: "crater-arena", kind: "arena", name: "Cratère" } as never,
+    }));
+    await fixture.whenStable();
+    await tap(PAD.A);
+    expect(element.querySelector("app-hub-arena-choice")).not.toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    await tap(PAD.B);
+    expect(element.querySelector("app-hub-arena-choice")).toBeNull();
+    expect(fixture.componentInstance.pauseOpen()).toBe(false);
   });
 });

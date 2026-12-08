@@ -86,7 +86,8 @@ import { spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Actions } from "../ai/ai-driver";
-import { CarnetService } from "./carnet/carnet.service";
+import { CarnetService, CarnetToast } from "./carnet/carnet.service";
+import { HubMirror } from "./hub-mirror";
 import { faunaAround } from "./carnet/carnet-detect";
 import { HubDoors } from "./hub-doors";
 
@@ -121,6 +122,8 @@ const DROP_EVERY = 2000;
 const FAR_NEAR = 200;
 /** The sea's surface under the island (px: the sea points are at 0) */
 const SEA_LEVEL = -1;
+/** Under this frame rate the discovery's mirror keeps its last image (hub-mirror.ts) */
+const MIRROR_MIN_FPS = 40;
 const FAR_VIEW = 42_000;
 /**
  * The landmarks are drawn in the near pass up to this share of its camera's reach
@@ -258,6 +261,9 @@ export class HubService {
   private farLandmarks: HubLandmarks | null = null;
   /** The coarse island is not drawn within this distance (the chunks are) */
   private hole = 0;
+  /** An animal's discovery: its rear-view mirror (hub-mirror.ts), the toast it shows */
+  private mirror: HubMirror | null = null;
+  private mirrorToast: CarnetToast | null = null;
   private water: HubWater | null = null;
   /** The laid circuits' traps and belts, built near them (hub-features.ts) */
   private features: HubFeatures | null = null;
@@ -632,6 +638,10 @@ export class HubService {
   stop() {
     this.running = false;
     this.carnet.clearToasts();
+    this.carnet.mirror.set(false);
+    this.mirror?.dispose();
+    this.mirror = null;
+    this.mirrorToast = null;
     if (this.animation) {
       cancelAnimationFrame(this.animation);
       this.animation = 0;
@@ -869,6 +879,11 @@ export class HubService {
       : "";
     container.append(renderer.domElement);
     this.renderer = renderer;
+
+    if (profile.mirrorEvery > 0) {
+      this.mirror = new HubMirror(profile.mirrorEvery);
+      this.carnet.mirror.set(true);
+    }
   }
 
   // ---- The loop ----
@@ -1206,6 +1221,7 @@ export class HubService {
     renderer.render(this.farScene, farCamera);
     renderer.clearDepth();
     renderer.render(this.scene, camera);
+    this.renderMirror(x, y, delta, now);
     if (!this.silent) {
       this.kartSound();
     }
@@ -1269,6 +1285,51 @@ export class HubService {
       this.dropAt = now;
       island.dropFar(x, y, REGIONS_AROUND);
     }
+  }
+
+  /**
+   * An animal just found: the toast's rear-view mirror on it (a new toast: aimed at its
+   * animal from the kart's side, or stopped), drawn into its frame
+   */
+  private renderMirror(x: number, y: number, delta: number, now: number) {
+    const mirror = this.mirror;
+    if (!mirror) {
+      return;
+    }
+    const toast = this.carnet.toast();
+    if (toast !== this.mirrorToast) {
+      this.mirrorToast = toast;
+      if (toast?.at) {
+        const at = toast.at;
+        mirror.watch(
+          at,
+          now,
+          toast.time,
+          x,
+          y,
+          Math.max(SEA_LEVEL, this.terrain.heightAt(at.x, at.y))
+        );
+      } else {
+        mirror.stop();
+      }
+    }
+    if (!mirror.active) {
+      return;
+    }
+    const slot = this.carnet.mirrorSlot?.getBoundingClientRect() ?? null;
+    const renderer = this.renderer;
+    mirror.render(
+      renderer,
+      this.scene,
+      this.farScene.background as Color,
+      slot,
+      renderer.domElement.getBoundingClientRect(),
+      now,
+      delta,
+      // (the device falling behind: the last image kept)
+      this.fps >= MIRROR_MIN_FPS,
+      (gx, gy) => this.terrain?.heightAt(gx, gy) ?? 0
+    );
   }
 
   /** The kart and the chase camera behind it (as in the races) */

@@ -40,6 +40,7 @@ import { HubCarnetComponent } from "./hub-carnet/hub-carnet.component";
 import { CarnetToastComponent } from "./hub-carnet/carnet-toast.component";
 import { CarnetMapTarget } from "./hub-carnet/carnet-page.component";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
+import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -50,7 +51,8 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
 /**
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
  * race, the minimap), the touch controls on the touch screens. Near a race's entrance,
- * Enter launches it (back on the island after); driving onto a teleport pad (the alien
+ * Enter launches it (back on the island after), near an arena's it opens the choice of
+ * its game (HubArenaChoiceComponent, over the frozen island); driving onto a teleport pad (the alien
  * ship's) launches its race after a flash; Escape (or the Pause button) opens the pause
  * menu over the frozen game. [ / ] (or Page down / up) move the island's clock by an
  * hour, N forces the next weather.
@@ -69,6 +71,7 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     PadButtonComponent,
     HubCarnetComponent,
     CarnetToastComponent,
+    HubArenaChoiceComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -129,6 +132,9 @@ export class HubPageComponent implements OnDestroy {
   /** The notebook open (from the pause; the game still paused) */
   readonly carnetOpen = signal(false);
   private readonly carnetView = viewChild(HubCarnetComponent);
+  /** An arena's entrance: its game chosen over the frozen island (the arena) */
+  readonly arenaChoice = signal<IslandSite | null>(null);
+  private readonly arenaView = viewChild(HubArenaChoiceComponent);
   /** The pause menu's line focused when it shows again (back from the notebook) */
   readonly pauseFrom = signal<"carnet" | null>(null);
   /** What the pause may change, as it was when it opened */
@@ -141,7 +147,7 @@ export class HubPageComponent implements OnDestroy {
   });
 
   toggleMap(open = !this.mapOpen()) {
-    if (this.hub.loading() || this.hub.error()) {
+    if (this.hub.loading() || this.hub.error() || this.arenaChoice()) {
       return;
     }
     if (open) {
@@ -153,6 +159,10 @@ export class HubPageComponent implements OnDestroy {
 
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
+    if (this.arenaChoice()) {
+      this.arenaView()?.onKey(event);
+      return;
+    }
     if (this.mapOpen()) {
       this.mapView()?.onKey(event);
       return;
@@ -194,7 +204,11 @@ export class HubPageComponent implements OnDestroy {
     // A menu over the island (the pause, the map, a teleport's flash): the pad
     // navigates it instead of driving
     effect(() => {
-      const open = this.pauseOpen() || this.mapOpen() || this.teleporting();
+      const open =
+        this.pauseOpen() ||
+        this.mapOpen() ||
+        this.teleporting() ||
+        !!this.arenaChoice();
       this.pad.setOverlay("hub", open);
     });
     // The map open (from anywhere: HubMapService), the game paused under it (unless
@@ -202,7 +216,7 @@ export class HubPageComponent implements OnDestroy {
     effect(() => {
       const open = this.maps.isOpen();
       untracked(() => {
-        if (this.pauseOpen()) {
+        if (this.pauseOpen() || this.arenaChoice()) {
           return;
         }
         if (open) {
@@ -292,6 +306,13 @@ export class HubPageComponent implements OnDestroy {
    * a race's entrance launches it (as Enter); the menus get their keys from the pad
    */
   private padPress(button: number, driving: boolean) {
+    if (this.arenaChoice()) {
+      // (its keys come from the pad: A launches, B closes; Start closes too)
+      if (button === PAD.START) {
+        this.closeArena();
+      }
+      return;
+    }
     if (button === PAD.START) {
       if (this.pauseOpen()) {
         this.resume();
@@ -305,9 +326,52 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
-  /** At a race's entrance (or on its pad): off to it (the kart comes back here after) */
+  /**
+   * At a race's entrance (or on its pad): off to it (the kart comes back here after);
+   * an arena's: its game chosen first (openArena)
+   */
   enter(site = this.entrance()) {
-    if (!site || this.launching || this.mapOpen()) {
+    if (!site || this.launching || this.mapOpen() || this.arenaChoice()) {
+      return;
+    }
+    if (site.kind === "arena") {
+      this.openArena(site);
+      return;
+    }
+    this.launch(site);
+  }
+
+  /** An arena's game chosen over the frozen island (its game, its settings) */
+  openArena(site: IslandSite) {
+    if (this.pauseOpen() || this.hub.loading() || this.hub.error()) {
+      return;
+    }
+    clearTimeout(this.teleportTimer);
+    this.teleporting.set(false);
+    this.arenaChoice.set(site);
+    this.hub.setPaused(true, true);
+  }
+
+  /** Back to the island from the arena's choice */
+  closeArena() {
+    if (!this.arenaChoice()) {
+      return;
+    }
+    this.arenaChoice.set(null);
+    this.hub.setPaused(false);
+  }
+
+  /** The arena's game chosen (MenuStateService: its game, its settings): off to it */
+  launchArena() {
+    const site = this.arenaChoice();
+    if (site) {
+      this.launch(site);
+    }
+  }
+
+  /** Off to the race or the arena (the kart comes back here after) */
+  private launch(site: IslandSite) {
+    if (this.launching) {
       return;
     }
     this.launching = true;
@@ -384,6 +448,7 @@ export class HubPageComponent implements OnDestroy {
   private pauseHidden() {
     if (
       this.pauseOpen() ||
+      this.arenaChoice() ||
       this.launching ||
       this.teleporting() ||
       this.hub.loading() ||
@@ -400,7 +465,12 @@ export class HubPageComponent implements OnDestroy {
 
   /** The pause menu over the game: the kart, the clock, the physics and the engine stop */
   openPause(sound = true) {
-    if (this.pauseOpen() || this.launching || this.teleporting()) {
+    if (
+      this.pauseOpen() ||
+      this.launching ||
+      this.teleporting() ||
+      this.arenaChoice()
+    ) {
       return;
     }
     // (the island not there: nothing to pause, back to the title as before)
