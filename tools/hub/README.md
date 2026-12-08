@@ -14,14 +14,14 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 19 biomes, 43 181 props, 72 % land.
+east. Today's export: 19 biomes, 43 838 props, 72 % land.
 
 ## Generation
 
 ### Random numbers
 
 Everything is deterministic from `SEED` (1987). Each step draws from its own generator,
-`SEED + n` (n from 100 to 2067, one per step, given in each section below), or by place
+`SEED + n` (n from 100 to 2130, one per step, given in each section below), or by place
 (`local_random.py`, see "Local random numbers"): adding or moving one thing leaves the
 others where they were.
 
@@ -73,8 +73,9 @@ placed where it was; most remove the plants under their own pieces.
     prop), `dress_city_park` (`city_park.py`), `fence_harbour` (`harbour_fence.py`).
 17. `even_roads` (`road_surface.py`, after `lay_climbs` and `flatten_zones`, last of
     the relief): every road's ground smooth under its ribbon. Then `glow_atlas`: the
-    glow map; the sites, and `clear_arches` (`arches.py`): nothing in the sites'
-    arches.
+    glow map; the sites, `snow_fringe` (`snow_fringe.py`: Frost Peak's and Patinoire
+    Glacier's snow eased into the rock, their firs), and `clear_arches` (`arches.py`):
+    nothing in the sites' arches.
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
@@ -1776,6 +1777,39 @@ the observatory, the lodges within LODGE_REACH).
 Today: the observatory (16 303, 4 220), the mast (16 533, 4 230); snow over 2 737
 cells; relief -48 to +33 px; 6 plants removed; 2 `frostpeak`, 40 `frostprop` (23
 drifts, 6 poles, 4 lanterns, 5 pennant lines, 2 shelters), 3 chalets, 18 snowed firs.
+
+### The snow round Frost Peak and Patinoire Glacier (`snow_fringe.py`)
+
+Frost Peak's square (its snow spilt round it, `spill`) and Patinoire Glacier's square
+used to stop in hard white squares and blobs on the brown rock (on the map and on the
+ground). `snow_fringe` (SEED + 2130; after the roads are evened and the sites listed,
+before `clear_arches` and `clear_run`) makes the edge natural:
+
+- the snow, within ZONE (60) cells of the cores (Frost Peak's square; the arena's disc
+  up to its rim's crest + 16 px, the decal's; its square's corners free): a score from
+  the signed distance to the snow as it was (full INSIDE 12 cells in, none OUTSIDE 14
+  out), the edge moved in and out by two smooth noises (WARP: 22 cells over 18-cell
+  features, 8 over 6), broken into patches (névés: noises of 3 and 7 cells), plus the
+  relief: more in the hollows (the ground under its 5-cell blur) and on the flats, less
+  on the steep slopes (8 to 22 px per cell). Beside a core the snow is kept over a band
+  2 to 14 cells wide (a noise: no even band along a square's side); the last ZONE_FADE
+  cells eased back to the snow as it was. Never the water (the snow biome's water is
+  ice: `Island.isIce` unchanged), the sea, lava, bridges, other circuits nor holes; new
+  snow only on `rock`, `taiga`; the snow taken off gives back the nearest bare point's
+  biome. The island's pines on the new snow become `snowpine`;
+- the firs (`snowpine`, Frost Peak's forest's type): DENSITY 200 per million px² (its
+  forest: ~220 over its square) within 160 px of a core, thinning out to none at 760,
+  in groves (a 12-cell noise, x(1 + 1.6 n)), on a jittered 44 px grid drawn by position
+  (`local_uniform`); never steeper than 17 px per cell, within 34 px of a road's,
+  trail's or track's edge, 20 px of water, 260 px of a site, 70 px of a building, 20 px
+  of another plant, nor in a circuit's square. `clear_run` then removes any through
+  Frost Peak's nets and vaults (none of them today).
+
+Today: 6 327 points snowed, 1 643 bared, 13 pines snowed, 641 firs added (`snowpine`
+572 -> 1 226, under MAX_PER_TYPE). Within 400 px of Frost Peak's square, 125 firs per
+million px² (2 before), of the arena's 90 (1 before). To see: x 17 520, y 6 200,
+rotation 270 (Frost Peak's east side); x 18 650, y 6 930, rotation 160 (south of the
+arena).
 
 ### Neon Harbour's container port (`neon_harbour.py`)
 
