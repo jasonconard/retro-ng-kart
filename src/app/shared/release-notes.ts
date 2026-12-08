@@ -15,6 +15,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.10",
+    date: "2026-12-08",
+    notes: [
+      "L'île : en entrant dans une arène, tu choisis ton jeu et tes réglages avant de lancer la partie.",
+      "L'île : quand tu découvres un animal, la fenêtre reste plus longtemps et le montre en direct dans un petit rétroviseur.",
+      "Frost Peak : les filets orange longent proprement les talus et le bord du précipice.",
+    ],
+  },
+  {
     version: "0.1.9",
     date: "2026-12-08",
     notes: [
