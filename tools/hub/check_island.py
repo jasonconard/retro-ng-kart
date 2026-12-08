@@ -113,10 +113,11 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: ship, tugs and buoys; the culverts' heads, their mouth over the stream's end; Lava
 #: Works' forges, its track's brick blocks standing in its lava lake; the city's
 #: breakwater at the foot of its quays, promenade.py; Neon Harbour's circuit's
-#: container ship, moored in the sea, SHIPS)
+#: container ship, moored in the sea, SHIPS; Skjaldvik's drakkar moored at its pier
+#: on the forest's lake, viking_village.py: its hull checked there, all on the water)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
-          "floatrock", "breakwater", "harbourship"}
+          "floatrock", "breakwater", "harbourship", "vikingvillage"}
 #: The ships moored in the sea (circuits.py HARBOUR_SHIP: Neon Harbour's, its race's
 #: model 3 times its size): type -> their footprint along their model's x (stern, bow)
 #: and either side (over the bridge's wings), model units at 100 %. All of it on the
@@ -151,9 +152,9 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
 #: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
-#: Visite Urbaine, the gala's garden...); its index's slots: a texel's 2 bytes
-#: (hub-light.ts)
-GLOW_LIGHTS = 17
+#: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers...); its
+#: index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 18
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255

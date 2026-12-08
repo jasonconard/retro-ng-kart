@@ -72,6 +72,7 @@ const PLACE_KINDS: Record<IslandPlaceType, PoiKind> = {
   hamlet: "town",
   district: "town",
   farm: "town",
+  vikingvillage: "town",
   port: "port",
   bridge: "bridge",
   tunnel: "bridge",

@@ -35,7 +35,8 @@ export type IslandPlaceType =
   | "wreck"
   | "pass"
   | "bridge"
-  | "tunnel";
+  | "tunnel"
+  | "vikingvillage";
 
 export interface IslandPlace {
   id: string;
@@ -840,6 +841,15 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     y: 5744,
     biome: "snow",
     rank: 3,
+  },
+  {
+    id: "vikingvillage-1",
+    type: "vikingvillage",
+    name: "Skjaldvik",
+    x: 13_372,
+    y: 5384,
+    biome: "taiga",
+    rank: 2,
   },
 ];
 

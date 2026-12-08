@@ -43,6 +43,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
+from viking_village import place_viking_village, village_light
 from facade_climb import lay_climbs
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
@@ -1339,7 +1340,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "dinoegg",
               # (the dragon's skeleton in the rock waste, the kart through its rib cage,
               # dragon_bones.py)
-              "dragonbone"]
+              "dragonbone",
+              # (Skjaldvik, the Viking village in the taiga by the forest's lake: its
+              # longhouses, great hall, drakkar, pier and gate; its palisade and small
+              # pieces: variants, viking_village.py)
+              "vikingvillage", "vikingprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2449,9 +2454,17 @@ def place_props(data, fin, fall_props=()):
     # after all: the small things under its nest taken away)
     props = place_dino_egg(fin, names, buildings + props, PROP_TYPES, CELL, SEED + 2630)
     # The dragon's skeleton in the rock waste (its own random numbers, after all: the
+<<<<<<< HEAD
     # props in its way taken away), the snow waste round it (its own too)
     return place_dragon_bones(fin, names, props, PROP_TYPES, CELL, SEED + 2640,
                               SEED + 2645)
+=======
+    # props in its way taken away)
+    props = place_dragon_bones(fin, props, PROP_TYPES, CELL, SEED + 2640)
+    # Skjaldvik, the Viking village by the forest's lake (its own random numbers, after
+    # all: the props in its way taken away)
+    return place_viking_village(fin, names, props, PROP_TYPES, CELL, SEED + 2670)
+>>>>>>> worktree-agent-add2d560a16b9b22c
 
 
 def _axis_distance(tunnel, x, y):
@@ -2930,6 +2943,9 @@ def export(data, out_dir, holes=()):
     # (Valhalla's braziers lighting the ground round them at night: a box of its own,
     # below the others)
     fin["glow_layers"].append(brazier_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                            GLOW_MAX))
+    # (Skjaldvik's campfire and braziers likewise, viking_village.py)
+    fin["glow_layers"].append(village_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                             GLOW_MAX))
     # Station orbitale's space centre round its launch base, at the desert road's end
     # (after the other dressed sites: every other site, road, trail and prop stays

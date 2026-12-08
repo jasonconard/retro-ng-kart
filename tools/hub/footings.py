@@ -88,6 +88,8 @@ FOOTING_VARIANTS = {
     "tourplace": {1: (8, 8), 2: (10, 10), 4: (9.5, 9.5)},
     # (the stone watchtowers on the crests: their footing)
     "castle": {8: (8.6, 8.6)},
+    # (Skjaldvik's longhouses and great hall, viking_village.py)
+    "vikingvillage": {1: (8.6, 19.4), 2: (14.2, 30.4)},
 }
 #: Model units: the types whose base the engine carries down under the ground
 #: (hub-props.ts FOOTING_Z; the dojo's halls: its pagoda, variant 16, alone)
@@ -100,7 +102,8 @@ PLINTHS = {"house", "house2", "ruinwall", "ruinfallen", "watchtower", "forge",
            ("rooftower", 1), ("rooftower", 2),
            "cablepylon",
            ("orbitpad", 1), ("orbitpad", 2), ("orbitpad", 8),
-           ("tourplace", 1), ("castle", 8)}
+           ("tourplace", 1), ("castle", 8),
+           ("vikingvillage", 1), ("vikingvillage", 2)}
 #: Not standing on the ground (a gate's lintel on its two pillars)
 AIRBORNE = {"ruinlintel"}
 #: The points sampled across a footprint, along each side

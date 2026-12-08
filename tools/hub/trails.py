@@ -7,7 +7,9 @@ interesting corners that no road reaches:
   hue 0) on the view's side and a bench (`gardenprop`, variant 2) facing the view;
 - the lone ruins in the desert, the rivers' falls (waterfalls.py), the lighthouses
   (coast_sites.py), the alien ship (alien_crash.py), the giant statues
-  (desert_sites.py), the mountain refuges (mountain_sites.py).
+  (desert_sites.py), the mountain refuges (mountain_sites.py);
+- Skjaldvik, the Viking village (viking_village.py): its trail ends just outside its
+  gate, in front of it (first of all: it always gets one).
 
 A trail is found by a shortest path over the cells (8 neighbours) from the place to
 the nearest road: never steeper than MAX_GRADE between two cells (steeper than the
@@ -58,10 +60,11 @@ SERVED = 420
 APART = 900
 SITE_CLEAR = 360
 #: How many of each kind of place at most (the lookouts: on crests, on sea cliffs)
-QUOTAS = {"crest": 2, "cliff": 2, "ruins": 2, "fall": 2, "lighthouse": 4,
+QUOTAS = {"village": 1, "crest": 2, "cliff": 2, "ruins": 2, "fall": 2, "lighthouse": 4,
           "alien": 1, "statue": 2, "refuge": 2}
-#: The trails at most; px between two trails' starts on the roads at least
-TRAILS = 12
+#: The trails at most (the Viking village's one more); px between two trails' starts on
+#: the roads at least
+TRAILS = 13
 START_APART = 300
 #: The lookouts: a crest's height (px) at least and how far above the ground around it
 #: (px, 30 cells away); a cliff's height over the sea (px) within CLIFF_REACH cells
@@ -104,6 +107,11 @@ AIRBORNE = ("birds", "butterflies", "fish", "crabs", "waterfall", "foam", "pier"
 LOOKOUT_RING = 2.0
 LOOKOUT_SPREAD = 34
 BENCH = 2  # (gardenprop's variant: the bench)
+#: The Viking village's gate (`vikingvillage`'s variant) and how far out in front of it
+#: its trail ends (px); its score (first of all)
+VILLAGE_GATE = 16
+GATE_OUT = 30
+VILLAGE_FIRST = 1e9
 
 
 def facing(dx, dy):
@@ -188,6 +196,11 @@ def _places(fin, names, prop_types, props, falls, cell, served):
         scale = p[3] / 100
         if t in kind_of:
             out.append((kind_of[t], x, y, OBSTACLES[t] * 1.5 * scale / cell, 0.0))
+        elif t == "vikingvillage" and len(p) > 5 and p[5] == VILLAGE_GATE:
+            # (in front of the gate: its model's +y, outward)
+            r = math.radians(p[4])
+            out.append(("village", x - math.sin(r) * GATE_OUT / cell,
+                        y - math.cos(r) * GATE_OUT / cell, 0.0, VILLAGE_FIRST))
         elif t == "chalet" and len(p) > 5 and p[5] & 2:
             out.append(("refuge", x, y, OBSTACLES[t] * 1.5 * scale / cell, 0.0))
         elif t.startswith("ruin") or t == "obelisk":
@@ -309,7 +322,7 @@ def lay_trails(fin, cell, names, prop_types, props, falls, site_px, seed):
         # beyond the obstacle there
         jj, ii = np.mgrid[j0:j1, i0:i1]
         dist = np.hypot(jj - y, ii - x)
-        if kind in ("crest", "cliff"):
+        if kind in ("crest", "cliff", "village"):
             ring = dist <= 1.5
         elif kind == "fall":
             ring = (dist >= 2) & (dist <= 12)

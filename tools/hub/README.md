@@ -63,7 +63,7 @@ placed where it was; most remove the plants under their own pieces.
    `place_swamp_glow`, the plants (`PROP_RULES`), the lampposts (`lay_lampposts`),
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
    `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`,
-   `place_dragon_bones`.
+   `place_dragon_bones`, `place_viking_village`.
 5. The late roads (`lay_late_roads`: the last `LATE_ROADS` of `ROADS`) and the late
    circuits, then `clear_late_ground` and their lampposts.
 6. `lay_bridges` (`bridges.py`).
@@ -562,8 +562,10 @@ unchanged but the plants along the trails). The places: lookouts on crests (loca
 of the smoothed height between 140 and 760 px, 110 px over the ground 30 cells round)
 and sea cliffs (3 to 9 cells from the sea, above 45 px), ruin clusters (8 pieces at
 least), one fall per run of falls, the lighthouses, the alien ship, the giant statues
-and the stone refuges. None with a road within 420 px; race sites kept 360 px clear;
-ends 900 px apart, starts 300 px apart, quotas per kind, 12 trails at most. Each trail
+and the stone refuges; first of all, Skjaldvik's gate (`vikingvillage` 16: its trail
+ends GATE_OUT = 30 px out in front of it). None with a road within 420 px; race sites
+kept 360 px clear; ends 900 px apart, starts 300 px apart, quotas per kind, 13 trails
+at most. Each trail
 is a Dijkstra shortest path (scipy csgraph, a 240-cell window) from the place to the
 nearest road: no move steeper than 40 %, cost the length times 1 + 3 x the slope, plus
 the cross slope beyond 25 %, trees and the water's edge; never over water, lava,
@@ -577,7 +579,8 @@ in `roadHalves`, `roadStyles` ("road" / "trail") and `trailColor`. chunks.ts dra
 trail's ribbon in its earth colour, a little lower than a road's; not painted far away.
 The minimap gets a thin line.
 
-Today: 12 trails, 34 plants cleared: crests (13 520, 2 688), (23 808, 6 064); cliffs
+Today: 13 trails, 44 plants cleared: Skjaldvik's gate (13 061, 5 302) from the road at
+(11 577, 5 228), 1 466 px; crests (13 520, 2 688), (23 808, 6 064); cliffs
 (3 488, 4 192), (3 968, 17 312); falls (14 646, 5 056), (19 859, 6 370); ruins
 (26 404, 16 375), (23 141, 16 823); the alien ship (19 210, 14 540); statues (16 488,
 17 944), (16 904, 15 656); the lighthouse (4 200, 2 440). Later modules add their own
@@ -1043,6 +1046,55 @@ No road nor trail within ~2 000 px: none laid to it (the waste is driven over).
 
 Today: 22 pieces round (21 441, 4 235), axis (0.76, -0.66), 6 props removed; 3 935
 points snowed, 1 pine snowed, 10 firs, 10 boulders and 16 drifts added.
+
+### Skjaldvik, the Viking village (`viking_village.py`)
+
+A player's idea (« Taïga : un village viking »): a Viking village in a clearing of the
+taiga on the north shore of the forest's lake, the mountain behind it (Valhalla, its
+own circuit, ~2 km west). Its trail (`trails.py`, kind `village`) leaves the road west
+of it and ends in front of its gate.
+
+- `place_viking_village` (last in `place_props`, after the dragon's skeleton; SEED +
+  2670 for the houses' sizes and turns and the small pieces'): the village's frame
+  from TARGET (13 300, 5 340), u toward TOWARD (the road west, the gate's side). The
+  palisade on an ellipse (RADII 212 x 182 px) in sections of 36 model units at scale
+  150 (81 px), open at the gate (GATE_HALF) and at a gap toward the lake (LAKE_TOWARD,
+  LAKE_HALF); the great hall in the middle (HALL_SCALE 120), its doors toward the gate;
+  the square and its campfire between them, the main street from the gate to the
+  hall's doors and the way to the lake's gap kept free; HOUSES = 5 longhouses (scale
+  104 to 116) round the hall in the arcs between the gate's street and the lake's gap,
+  their doors toward it, pushed out until STREET (30 px) from every other building and
+  WALL_GAP inside the palisade; braziers at the gate and the hall's doors, shield racks
+  along the hall, barrels, woodpiles and hides by the houses, two runestones; the pier
+  from the shore into the lake, the drakkar moored alongside (its hull checked all on
+  the water). The props inside the palisade (+ CLEAR px) and round the pier and the
+  drakkar are taken away, the birds and butterflies left.
+- Two types in variants (their hue a bit each): `vikingvillage` (`hub-props.ts`
+  `vikingVillageParts`, VIKING_VILLAGE: a longhouse 1, the great hall 2, the drakkar
+  4, the pier 8, the gate 16) and `vikingprop` (`vikingPropParts`, VIKING_PROP: a
+  palisade's section 1, a shield rack 2, barrels 4, the campfire 8, a brazier 16, a
+  hide on its frame 32, a woodpile 64, a runestone 128). The houses (`vikingHouse`):
+  walls of round logs crossing at the corners, boarded gables, a steep roof past them
+  (dark thatch and a turf ridge; dark shingles on the hall), crossed bargeboards ending
+  in carved dragon heads, a smoke hole, shutters lit at night (`lamp`); the hall's doors
+  open on its fire (glowing), painted shields under its eaves (`vikingShield`: eight
+  sectors in two paints). The drakkar is Valhalla's `longship` afloat (no rollers, sunk
+  VIKING_VILLAGE.draft, painted shields). The runestones are painted red, not glowing
+  (Valhalla's are). ~9 700 and ~2 800 vertices (each instance draws all its type's
+  pieces, the others folded): ~9 buildings and ~40 small pieces near.
+- Solid (island.ts SOLID_VARIANTS): the houses, the hall, the drakkar, the gate's two
+  posts (the kart drives between them), the palisade's sections and every small piece;
+  not the pier. The houses and the hall on their footings (`footings.py`
+  FOOTING_VARIANTS, PLINTHS). `check_island.py` WET_OK: the drakkar on the lake.
+- Its glow (`village_light`, a box of its own after Valhalla's): the campfire and the
+  braziers light the ground round them at night.
+- The notebook: « Skjaldvik » (`carnet-catalog.ts`, region nord, radius 300, its photo
+  `assets/img/carnet/skjaldvik.webp`); its name on the map (`place_names.py`: the type
+  `vikingvillage`, FIXED « Skjaldvik », drawing no root: the other places keep their
+  names; `map-poi.ts`: a village).
+
+Today: 49 pieces round (13 300, 5 340): 5 houses, the hall, 14 palisade sections, the
+gate, 26 small pieces, the pier and the drakkar at (13 669, 5 598); 22 props removed.
 
 ### The glowing mushroom forest (`place_glow_forest`)
 

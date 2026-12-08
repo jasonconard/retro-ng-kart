@@ -749,6 +749,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the desert's dinosaur egg: the egg itself, hub-props.ts DINO_EGG; its nest round
   // it the kart drives over)
   dinoegg: 7.5,
+  // (Skjaldvik, the Viking village: its pieces' own, SOLID_VARIANTS, the biggest
+  // here)
+  vikingvillage: [14.2, 30.4],
+  vikingprop: [18, 1.6],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -993,6 +997,30 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [2, 28, 6, 28],
       [6, 72, 17, 16],
     ],
+  },
+  // (Skjaldvik, the Viking village, viking_village.py: a longhouse, the great hall,
+  // the drakkar afloat, the gate's two posts (the kart drives between them); its pier
+  // stops nothing (the kart rolls over it); its palisade's sections, shield racks,
+  // barrels, campfire's ring, braziers, hides' frames, woodpiles, runestones)
+  vikingvillage: {
+    1: [8.6, 19.4],
+    2: [14.2, 30.4],
+    4: [7.6, 33],
+    8: 0,
+    16: [
+      [-12, 0, 1.9, 1.9],
+      [12, 0, 1.9, 1.9],
+    ],
+  },
+  vikingprop: {
+    1: [18, 1.6],
+    2: [7, 1.6],
+    4: 3.2,
+    8: 4.2,
+    16: 2.4,
+    32: [4.6, 0.8],
+    64: [3.2, 1.8],
+    128: [2.8, 1],
   },
 };
 /**
