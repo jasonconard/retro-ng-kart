@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.13",
+    date: "2026-12-11",
+    notes: [
+      "L'île : des gués permettent de traverser les deux fleuves et le ruisseau du port. On les reconnaît à leur eau plus claire.",
+      "L'île : les petits ruisseaux se traversent en kart, on ne s'y noie plus.",
+      "L'île : quand tu découvres un animal, l'image le montre de près, et une petite flèche près du kart indique où il se trouve.",
+      "L'île : la nuit, des lucioles dansent autour des lampes de la Forêt Potage. Ses murets en bois sont plus hauts.",
+      "L'île : les phares du kart éclairent l'herbe d'une lumière plus naturelle.",
+      "L'île : le château du Dédale Ninja et le pied des cascades sont plus soignés.",
+    ],
+  },
+  {
     version: "0.1.12",
     date: "2026-12-11",
     notes: [
