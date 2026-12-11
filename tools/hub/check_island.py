@@ -26,6 +26,7 @@ import numpy as np
 from scipy import ndimage
 
 from arches import arch_faults, in_arches
+from boost_pads import pad_faults
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuits import CIRCUITS, _shell_inner, map_size
@@ -827,6 +828,17 @@ def main():
             if tiles["across"] > GLOW_SLOTS or slots // tiles["across"] >= GLOW_SLOTS:
                 problems.append("glow map: %d slots, %d across (a byte each)" % (
                     slots, tiles["across"]))
+    # The boost pads (boost_pads.py): on a road's centreline, in its axis, off the
+    # bridges, out of the city
+    pads = info.get("boostPads", [])
+    island_roads = [r for r, style in zip(info["roads"], info.get(
+        "roadStyles", ["road"] * len(info["roads"]))) if style == "road"]
+    city = next((n for n, b in enumerate(info["biomes"]) if b["id"] == "city"), -1)
+    pad_wrong = pad_faults(pads, island_roads, len(island_roads), a, biomes, city, cell)
+    report["boost_pads"] = "%d (%d wrong)" % (len(pads), len(pad_wrong))
+    if pad_wrong:
+        problems.append("%d boost pads wrong, first: %s" % (len(pad_wrong), ", ".join(
+            "(%d, %d) %s" % (p[0], p[1], why) for p, why in pad_wrong[:6])))
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
     problems += more

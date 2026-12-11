@@ -160,6 +160,8 @@ export interface IslandInfo {
   fields?: IslandField[];
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
+  /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
+  boostPads?: [number, number, number, number, number][];
   /**
    * The raised arenas' towers (Toit Néon's): their middle x, y, their deck's reach (a
    * square) and the ground round them (map px); left out of the coarse relief

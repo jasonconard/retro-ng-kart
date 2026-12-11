@@ -85,6 +85,7 @@ import {
   fogRange,
 } from "./weather/hub-weather-fx";
 import { HubReturn } from "./hub-state.service";
+import { HubBoostPads, PAD_BOOST } from "./hub-boost";
 import {
   HubCircuitFeatures,
   HubFeatures,
@@ -288,6 +289,8 @@ export class HubService {
   private water: HubWater | null = null;
   /** The laid circuits' traps and belts, built near them (hub-features.ts) */
   private features: HubFeatures | null = null;
+  /** The boost pads on the long roads (hub-boost.ts) */
+  private boostPads: HubBoostPads | null = null;
   private featureList: HubCircuitFeatures[] = [];
   /** When the pause began (a spin-out waits with it) */
   private pausedAt = -1;
@@ -396,6 +399,10 @@ export class HubService {
         this.profile.featureRange
       );
       this.features = features;
+      this.boostPads = new HubBoostPads(
+        this.scene,
+        island.info.boostPads ?? []
+      );
       this.racerService.obstacle = (racer, x, y) =>
         features.blocks(racer, x, y);
       await new Promise<void>((resolve, reject) =>
@@ -683,6 +690,8 @@ export class HubService {
     this.terrain = null;
     this.features?.dispose();
     this.features = null;
+    this.boostPads?.dispose();
+    this.boostPads = null;
     this.chunks?.dispose();
     this.props?.dispose();
     this.farLandmarks?.dispose();
@@ -1076,6 +1085,11 @@ export class HubService {
     if (player.fallStart >= 0) {
       return;
     }
+    // A boost pad driven onto: the races' boost, short
+    if (this.boostPads?.tick(player)) {
+      this.racerService.setBonus(player, PAD_BOOST.boost, PAD_BOOST.time);
+      this.audio.playSound(SoundKey.superbonus);
+    }
     if (
       this.ticks % SAFE_TICKS === 0 &&
       !player.airborne &&
@@ -1299,15 +1313,12 @@ export class HubService {
     }
     this.farTerrain?.update(camera.position.x, camera.position.y, this.hole);
     const light = this.kartLight;
-    this.features?.render(
-      now,
-      player,
-      Math.max(
-        MIN_BELT_LIGHT,
-        Math.min(1, Math.max(light.r, light.g, light.b))
-      ),
-      light
+    const beltLight = Math.max(
+      MIN_BELT_LIGHT,
+      Math.min(1, Math.max(light.r, light.g, light.b))
     );
+    this.features?.render(now, player, beltLight, light);
+    this.boostPads?.render(now, beltLight);
     const renderer = this.renderer;
     renderer.clear();
     renderer.render(this.farScene, farCamera);

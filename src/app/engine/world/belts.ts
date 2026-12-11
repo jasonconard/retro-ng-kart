@@ -13,7 +13,7 @@ import { CircuitConveyor } from "../models/circuit";
 import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "../services/driver.service";
 
 /** Map px between two chevrons along a belt */
-const PERIOD = 36;
+export const PERIOD = 36;
 /** Map px between two points of a belt's strip (following the relief) */
 const CELL = 8;
 /** Over the ground (world units), drawn in front of it */
@@ -172,13 +172,20 @@ export class Belts {
     return geometry;
   }
 
-  /** A chevron pointing up the texture (the push's way), the slats across, pixel art */
-  private static arrowTexture(): CanvasTexture {
+  /**
+   * A chevron pointing up the texture (the push's way), the slats across, pixel art;
+   * over a `background` (the hub's boost pads, hub-boost.ts), else see-through
+   */
+  static arrowTexture(background?: string): CanvasTexture {
     const canvas = document.createElement("canvas");
     canvas.width = TEX_W;
     canvas.height = TEX_H;
     const ctx = canvas.getContext("2d");
     if (ctx) {
+      if (background) {
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+      }
       ctx.fillStyle = SLAT;
       for (let y = 0; y < TEX_H; y += 3) {
         ctx.fillRect(0, y, TEX_W, 1);
