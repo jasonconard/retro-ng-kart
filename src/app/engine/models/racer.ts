@@ -433,3 +433,36 @@ export class Racer {
     this.totalItems = o.totalItems;
   }
 }
+
+/** A kart's clocks (performance.now) still running at a pause, moved on by its time */
+export function shiftRacerClocks(
+  racer: Racer,
+  pausedAt: number,
+  waited: number
+) {
+  // (started before the pause: -1 when not running)
+  for (const key of [
+    "jumpStart",
+    "fallStart",
+    "trickStart",
+    "driftingTime",
+  ] as const) {
+    if (racer[key] > 0) {
+      racer[key] += waited;
+    }
+  }
+  // (ending after the pause began)
+  for (const key of [
+    "turboUntil",
+    "powerRollUntil",
+    "powerUseAt",
+    "spinUntil",
+    "safeUntil",
+    "shieldUntil",
+    "poisonUntil",
+  ] as const) {
+    if (racer[key] > pausedAt) {
+      racer[key] += waited;
+    }
+  }
+}

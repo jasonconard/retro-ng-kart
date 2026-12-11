@@ -1,0 +1,31 @@
+@if (hud().count > 1) {
+  <ol class="standings" aria-label="Classement">
+    @for (standing of hud().standings; track standing.name) {
+      <li [class.player]="standing.isPlayer">
+        {{ $index + 1 }}. {{ standing.name }}
+      </li>
+    }
+  </ol>
+}
+
+@if (hud().lapTimes.length > 0) {
+  <ol class="lap-times" aria-label="Temps au tour">
+    @for (lapTime of hud().lapTimes; track $index) {
+      <li [class.best]="lapTime === bestLap()">
+        T{{ $index + 1 }} {{ lapTime | lapTime }}
+      </li>
+    }
+  </ol>
+}
+
+@if (notice(); as text) {
+  <div class="notice" role="status">{{ text }}</div>
+}
+
+@if (hud().countdown !== null) {
+  <div class="countdown" [class.go]="hud().countdown === 0">
+    <span class="pop" [kartReplayAnimation]="hud().countdown">
+      {{ hud().countdown === 0 ? "GO !" : hud().countdown }}
+    </span>
+  </div>
+}

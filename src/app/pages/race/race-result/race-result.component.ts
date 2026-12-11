@@ -21,6 +21,11 @@ import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 })
 export class RaceResultComponent {
   readonly result = input.required<RaceResult>();
+  /**
+   * A race run on the island (hub-race.ts): « Retour à l'île » instead of the menu, no
+   * change of driver (the island's pause menu has it)
+   */
+  readonly island = input(false);
 
   readonly retry = output<void>();
   readonly changeDriver = output<void>();

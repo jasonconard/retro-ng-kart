@@ -1,0 +1,44 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from "@angular/core";
+import { HubRaceHud } from "../../../engine/hub/race/hub-race";
+import { ReplayAnimationDirective } from "../../../shared/directives/replay-animation.directive";
+import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
+
+const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
+  missed: "Checkpoint manqué !",
+  offroad: "Hors-piste : retour sur la piste",
+  dome: "Hors du dôme : retour sur la piste",
+};
+
+/**
+ * A race run on the island (engine/hub/race/hub-race.ts): what the island's own HUD
+ * row does not show (its lap, time and position are in that row, hub-page): the
+ * countdown, the standings, the laps' times and why the kart has just been carried
+ * back (a checkpoint missed, off the road). Over the island, catching no click.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-hub-race-hud",
+  templateUrl: "./hub-race-hud.component.html",
+  styleUrls: ["./hub-race-hud.component.scss"],
+  imports: [ReplayAnimationDirective, LapTimePipe],
+  host: { "[class.touch]": "touch()" },
+})
+export class HubRaceHudComponent {
+  readonly hud = input.required<HubRaceHud>();
+  /** A touch screen: the standings beside the minimap, under the bar */
+  readonly touch = input(false);
+
+  readonly notice = computed(() => {
+    const notice = this.hud().notice;
+    return notice ? NOTICES[notice] : null;
+  });
+  readonly bestLap = computed(() => {
+    const times = this.hud().lapTimes;
+    return times.length > 0 ? Math.min(...times) : null;
+  });
+}

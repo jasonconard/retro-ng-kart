@@ -153,6 +153,12 @@ export class HubPauseMenuComponent implements OnDestroy {
   readonly place = input("");
   /** The line to focus at first (back from the notebook) */
   readonly from = input<"carnet" | null>(null);
+  /**
+   * A race is run on the island (hub-race.ts): « Retour à l'île » gives it up
+   * (`leaveRace`), the island as before
+   */
+  readonly racing = input(false);
+  readonly leaveRace = output<void>();
   readonly resumed = output<void>();
   readonly quit = output<void>();
   /** The island's notebook opened (shown by the hub's page) */

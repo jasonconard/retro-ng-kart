@@ -1682,6 +1682,16 @@ export class Island implements TerrainProvider {
     return this.attrAt(x, y) & ATTR_BIOME;
   }
 
+  /**
+   * On a road (the island's, a laid circuit's track) or a bridge's deck: the nearest
+   * point's flag (a race on the island: a kart off it too long is carried back)
+   */
+  isRoad(x: number, y: number): boolean {
+    return (
+      this.inside(x, y) && (this.attrAt(x, y) & (ATTR_ROAD | ATTR_BRIDGE)) !== 0
+    );
+  }
+
   biomeAt(x: number, y: number): IslandBiome {
     return this.info.biomes[this.attrAt(x, y) & ATTR_BIOME];
   }
