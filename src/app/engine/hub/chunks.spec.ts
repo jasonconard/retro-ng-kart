@@ -1,14 +1,13 @@
 import { Group, Mesh } from "three";
-import { CHUNK, Chunks } from "./chunks";
+import { CHUNK, Chunks, chunkSpans } from "./chunks";
 import type { Island } from "./island";
 
 /** A flat meadow of 3 × 3 chunks, all loaded, one road across it */
-function fakeIsland(): Island {
-  const cols = CHUNK * 3 + 1;
+function fakeIsland(cols = CHUNK * 3 + 1, rows = cols): Island {
   return {
     info: {
       cols,
-      rows: cols,
+      rows,
       cell: 16,
       region: CHUNK * 3,
       heightUnit: 1,
@@ -62,6 +61,42 @@ describe("Chunks", () => {
     expect(chunks.ready(x, y)).toBe(true);
     expect(frames).toBeGreaterThan(CHUNK);
     expect(meshes(parent).length).toBe(1);
+    chunks.dispose();
+  });
+
+  it("tiles the map to its last point: a last column's chunk as tall as the others", () => {
+    // (the island's own grid: 1792 x 1280 points, 63 cells in its last column's and
+    // last row's chunks; one count for both axes left those a row or a column short,
+    // a trench a cell wide along their side)
+    const info = { cols: 1792, rows: 1280 };
+    for (const step of [1, 2, 4, 8]) {
+      expect(chunkSpans(info, 27, 8, step)).toEqual([
+        Math.ceil(63 / step),
+        CHUNK / step,
+      ]);
+      expect(chunkSpans(info, 3, 19, step)).toEqual([
+        CHUNK / step,
+        Math.ceil(63 / step),
+      ]);
+    }
+    expect(chunkSpans(info, 0, 0, 1)).toEqual([CHUNK, CHUNK]);
+    // The mesh itself: 3 chunks across (the last one 63 cells wide), 3 down
+    const parent = new Group();
+    const chunks = new Chunks(
+      fakeIsland(CHUNK * 3, CHUNK * 3 + 1),
+      parent,
+      1,
+      1,
+      0
+    );
+    chunks.update(x, y, Infinity);
+    const last = meshes(parent).find(
+      (mesh) => mesh.position.x === 2048 && mesh.position.y === -1024
+    );
+    last?.geometry.computeBoundingBox();
+    const box = last?.geometry.boundingBox;
+    expect(box?.max.x).toBe(63 * 16);
+    expect(box?.min.y).toBe(-CHUNK * 16);
     chunks.dispose();
   });
 

@@ -14,7 +14,9 @@ dihedral across it: kinks), Lava Works' valley of forges' lava cut
 in pieces or its pieces in the lava (forge_valley.py), a fall's veil in the air over its
 cliff or its pool (waterfalls.py settle_falls), a big river's stretch with no ford
 where one could be or a ford not waded from bank to bank (fords.py), a narrow
-watercourse deep (shallows.py narrow_water). Prints a report; exits 1 when something is beyond the tolerances (the
+watercourse deep (shallows.py narrow_water), land the game's chunks leave undrawn
+(chunks.ts chunkSpans: a trench between two chunks); lists the ground's straight
+steps (the squares' sides laid on the relief). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -23,6 +25,7 @@ usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -494,6 +497,67 @@ def region_seams(base, info):
     return seams
 
 
+#: The game's mesh of the ground (chunks.ts), read to know how its chunks tile the map
+CHUNKS_TS = os.path.join(os.path.dirname(__file__), "..", "..", "src", "app", "engine",
+                         "hub", "chunks.ts")
+#: A straight step (`straight_steps`): a drop of this much (px) between two rows or
+#: columns of points, this many times the slope on both sides, along this many cells
+STRAIGHT_STEP = 4.0
+STRAIGHT_STEP_RATIO = 3.0
+STRAIGHT_STEP_CELLS = 12
+
+
+def chunk_gaps(land, source=CHUNKS_TS):
+    """The land the game's chunks leave undrawn (chunks.ts `chunkSpans`: CHUNK cells a
+    side, fewer on the map's last column and last row, each axis on its own). One
+    count for both axes (min(CHUNK, cols - 1 - i0, rows - 1 - j0)) left the last
+    column's chunks a row short: a trench a cell wide along their south side, the
+    "seam" at y = 9 216 from x = 27 648 to the east coast. Read from chunks.ts: its
+    CHUNK, and that old count if it comes back. A list of (cx, cy, x0, y0, x1, y1,
+    land points) of the strips left out (map px, in cells)."""
+    text = open(source).read() if os.path.exists(source) else ""
+    found = re.search(r"export const CHUNK = (\d+);", text)
+    chunk = int(found.group(1)) if found else 64
+    both = re.search(r"Math\.min\(\s*CHUNK,[^()]*cols[^()]*rows[^()]*\)", text) is not None
+    rows, cols = land.shape
+    gaps = []
+    for cy in range(-(-(rows - 1) // chunk)):
+        for cx in range(-(-(cols - 1) // chunk)):
+            i0, j0 = cx * chunk, cy * chunk
+            nx, ny = min(chunk, cols - 1 - i0), min(chunk, rows - 1 - j0)
+            sx, sy = (min(nx, ny),) * 2 if both else (nx, ny)
+            for a0, b0, a1, b1 in ((0, sy, nx, ny), (sx, 0, nx, ny)):
+                if a0 >= a1 or b0 >= b1:
+                    continue
+                n = int(land[j0 + b0:j0 + b1 + 1, i0 + a0:i0 + a1 + 1].any(
+                    axis=0 if b0 else 1).sum())
+                if n:
+                    gaps.append((cx, cy, i0 + a0, j0 + b0, i0 + a1, j0 + b1, n))
+    return gaps
+
+
+def straight_steps(heights, wet, cell):
+    """The ground's straight steps: a drop of STRAIGHT_STEP px or more between two
+    rows (or columns) of points, STRAIGHT_STEP_RATIO times the slope on both sides of
+    it, along STRAIGHT_STEP_CELLS cells or more of dry ground: the side of a square
+    laid on the relief (a circuit's, a zone's of smoothing, a terrace's). Most are
+    meant (the castles' terraces, the quays, the sea's cliffs): a list to look at,
+    not a fault. (axis "y" or "x", its line, from, to: map px; the mean drop px)."""
+    found = []
+    for axis, h, w in (("y", heights, wet), ("x", heights.T, wet.T)):
+        d = np.abs(np.diff(h, axis=0))
+        mid = d[1:-1]
+        ok = (mid >= STRAIGHT_STEP) & ~w[1:-2] & ~w[2:-1] & \
+            (mid >= STRAIGHT_STEP_RATIO * np.maximum(d[:-2], d[2:]))
+        for j in np.flatnonzero(ok.any(axis=1)):
+            edges = np.flatnonzero(np.diff(np.r_[0, ok[j].astype(np.int8), 0]))
+            for s, t in zip(edges[::2], edges[1::2]):
+                if t - s >= STRAIGHT_STEP_CELLS:
+                    found.append((axis, int(j + 2) * cell, int(s) * cell, int(t) * cell,
+                                  round(float(mid[j, s:t].mean()), 1)))
+    return sorted(found, key=lambda f: f[2] - f[3])
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     base = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..",
@@ -638,6 +702,19 @@ def main():
     if seams:
         problems.append("%d region sides not matching their neighbour's, first: %s" % (
             len(seams), ", ".join("%s r%d-%d %s (%d points)" % s for s in seams[:6])))
+    # (the chunks' tiling: no land left undrawn between two chunks, chunk_gaps)
+    gaps = chunk_gaps(~water | (h > 0))
+    report["chunk_gaps"] = len(gaps)
+    if gaps:
+        problems.append("%d strips of land no chunk draws (chunks.ts chunkSpans), "
+                        "first: %s" % (len(gaps), ", ".join(
+                            "chunk %d,%d (%d, %d)-(%d, %d) %d points" % (
+                                g[0], g[1], g[2] * cell, g[3] * cell, g[4] * cell,
+                                g[5] * cell, g[6]) for g in gaps[:6])))
+    # (the straight steps: the squares' sides laid on the relief, a list to look at)
+    steps = straight_steps(h, water, cell)
+    report["straight_steps"] = "%d, longest: %s" % (len(steps), ", ".join(
+        "%s=%d %d..%d (%.1f px)" % f for f in steps[:4]))
     # (the signposts: no destination lost, SIGNPOST_SITES)
     signed = signed_sites(props, types, [site["id"] for site in info["sites"]] +
                           [sid for sid, _, _ in SIGN_PLACES])

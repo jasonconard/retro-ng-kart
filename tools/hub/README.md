@@ -2881,7 +2881,17 @@ a circuit's solid pieces (`props_in_solids`, none allowed: frost_run.py
 footprint off the water or over another prop (`ship_aground`, none allowed: SHIPS,
 Neon Harbour's `harbourship`), the regions' shared sides (`region_seams`, none
 allowed: a region's last column and row of points are its neighbour's first, their
-heights, flags, biomes and shore bytes the same on both sides), floating props, the tunnel's
+heights, flags, biomes and shore bytes the same on both sides), the land the game's
+chunks leave undrawn (`chunk_gaps`, none allowed: the chunks tile the map from its
+first point to its last, CHUNK cells a side but on its last column and last row, each
+axis counted on its own, chunks.ts `chunkSpans`, read by the check; one count for both
+axes left the last column's chunks a row short, a 16 px trench along their south side:
+the "seam" at y = 9 216 from x = 27 648 to the east coast, and 7 more strips on the
+east and south coasts), the ground's straight steps (`straight_steps`, a list, no
+problem: STRAIGHT_STEP 4 px or more between two rows or columns of points, 3 times the
+slope on both sides, along 12 cells or more of dry ground: a square's side laid on the
+relief; 58 today, all meant: the castle's and the forges' terraces, the quays, the
+raised arena, the sea's cliffs), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
 the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'
