@@ -37,6 +37,7 @@ import { SpeedometerComponent } from "../../shared/speedometer/speedometer.compo
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { HubCarnetComponent } from "./hub-carnet/hub-carnet.component";
+import { CarnetPointerComponent } from "./hub-carnet/carnet-pointer.component";
 import { CarnetToastComponent } from "./hub-carnet/carnet-toast.component";
 import { CarnetMapTarget } from "./hub-carnet/carnet-page.component";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
@@ -70,6 +71,7 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     SpeedometerComponent,
     PadButtonComponent,
     HubCarnetComponent,
+    CarnetPointerComponent,
     CarnetToastComponent,
     HubArenaChoiceComponent,
   ],

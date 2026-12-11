@@ -178,7 +178,7 @@ describe("Carnet de l'île", () => {
         species: "papillon",
         variant: 2,
         key: propSighting("butterflies", prop(0))!.key,
-        at: { x: 100, y: 200, prop: "butterflies", scale: 1 },
+        at: { x: 100, y: 200, prop: "butterflies", scale: 1, rotation: 0 },
       });
       expect(propSighting("tree", prop(0))).toBeNull();
     });

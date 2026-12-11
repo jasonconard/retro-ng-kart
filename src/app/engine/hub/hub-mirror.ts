@@ -12,7 +12,7 @@ import {
   WebGLRenderTarget,
   WebGLRenderer,
 } from "three";
-import type { FaunaSpot } from "./carnet/carnet-detect";
+import type { FaunaFocus } from "./hub-fauna-track";
 
 /** The mirror's image (px): small, drawn at once and blown up crisp (the retro pixels) */
 export const MIRROR_WIDTH = 160;
@@ -24,50 +24,46 @@ const FADE_IN = 250;
 const FADE_OUT = 450;
 /** Its camera turning slowly round the animal (radians a second) */
 const ORBIT_SPEED = 0.16;
-/** Its camera kept this high over the ground at least */
+/** Its camera kept this high over the ground at least (at most: a share of its distance) */
 const CLEARANCE = 3;
+const CLEARANCE_SHARE = 0.25;
+/** Its camera's view (degrees, across its height) */
+const MIRROR_FOV = 48;
+/** The animal fills the image's height but for this margin (1: edge to edge) */
+const MIRROR_MARGIN = 1.15;
+/** Its camera's height over the animal (radians up from the level) */
+const MIRROR_RISE = 0.3;
+
+/** The camera's distance for a sphere of `radius` to fill the image, its margin kept */
+export function mirrorDistance(radius: number): number {
+  return (radius * MIRROR_MARGIN) / Math.sin((MIRROR_FOV * Math.PI) / 360);
+}
 
 /**
- * Per animal prop: the height looked at, the camera's distance and height over it
- * (model units, times the prop's scale), wide enough for its motion (hub-props.ts
- * FAUNA: the flock circling 40 to 76 round its foot, the swarm within 10...)
+ * The mirror's look at an animal (`focus`: where it is now and its size, world: x, -y,
+ * z up), its camera's place at `angle` round it; the camera's distance
  */
-export const MIRROR_FOCUS: Record<
-  string,
-  { z: number; distance: number; rise: number }
-> = {
-  livestock: { z: 4, distance: 26, rise: 0.35 },
-  birds: { z: 70, distance: 90, rise: -0.3 },
-  butterflies: { z: 4, distance: 30, rise: 0.4 },
-  fish: { z: 4, distance: 34, rise: 0.35 },
-  crabs: { z: 1.5, distance: 16, rise: 0.5 },
-  wisps: { z: 5, distance: 50, rise: 0.3 },
-};
-const DEFAULT_FOCUS = { z: 4, distance: 30, rise: 0.35 };
-
-/** The mirror's look at an animal, its camera's place (world: x, -y, z up) */
 export function mirrorView(
-  spot: FaunaSpot,
+  focus: FaunaFocus,
   angle: number,
-  ground: number,
   groundAt: (x: number, y: number) => number,
   position: Vector3,
   target: Vector3
-) {
-  const focus = MIRROR_FOCUS[spot.prop] ?? DEFAULT_FOCUS;
-  const scale = spot.scale || 1;
-  const distance = focus.distance * scale;
-  target.set(spot.x, -spot.y, ground + focus.z * scale);
-  const flat = distance * Math.cos(focus.rise);
+): number {
+  const distance = mirrorDistance(focus.radius);
+  target.set(focus.x, focus.y, focus.z);
+  const flat = distance * Math.cos(MIRROR_RISE);
   position.set(
     target.x + Math.cos(angle) * flat,
     target.y + Math.sin(angle) * flat,
-    target.z + distance * Math.sin(focus.rise)
+    target.z + distance * Math.sin(MIRROR_RISE)
   );
   position.z = Math.max(
     position.z,
-    groundAt(position.x, -position.y) + CLEARANCE
+    groundAt(position.x, -position.y) +
+      Math.min(CLEARANCE, distance * CLEARANCE_SHARE)
   );
+  return distance;
 }
 
 /** The mirror's opacity at `now` (fading in from `start`, out before `end`) */
@@ -81,13 +77,15 @@ export function mirrorAlpha(now: number, start: number, end: number): number {
 /**
  * The discovery's rear-view mirror: a small live view of the animal found, drawn by
  * the hub's own renderer (no second WebGL context). Its near scene drawn into a small
- * target (160 × 100) every `every` frames, by a camera turning slowly round the animal;
+ * target (160 × 100) every `every` frames, by a camera turning slowly round the animal
+ * itself (hub-fauna-track.ts: the one bird, not its flock's centre), near enough for it
+ * to fill the image whatever its size, following it as it moves;
  * the image put each frame into the toast's frame (its box on the canvas: one quad,
  * its corners rounded, faded in and out).
  */
 export class HubMirror {
   readonly camera = new PerspectiveCamera(
-    48,
+    MIRROR_FOV,
     MIRROR_WIDTH / MIRROR_HEIGHT,
     1,
     4000
@@ -104,11 +102,10 @@ export class HubMirror {
   private readonly clearColor = new Color();
   private readonly size = new Vector2();
 
-  private spot: FaunaSpot | null = null;
+  private watching = false;
   private start = 0;
   private end = 0;
   private angle = 0;
-  private ground = 0;
   private frames = 0;
   /** An image drawn for this animal (else nothing shown yet) */
   private drawn = false;
@@ -155,45 +152,37 @@ export class HubMirror {
 
   /** Is an animal watched */
   get active(): boolean {
-    return this.spot !== null;
+    return this.watching;
   }
 
   /**
    * Watches an animal from now for `time` ms, its camera first on the kart's side
-   * (the kart at (kartX, kartY), map px), its ground's height `ground`
+   * (`angle`: from the animal to the kart, world)
    */
-  watch(
-    spot: FaunaSpot,
-    now: number,
-    time: number,
-    kartX: number,
-    kartY: number,
-    ground: number
-  ) {
-    this.spot = spot;
+  watch(now: number, time: number, angle: number) {
+    this.watching = true;
     this.start = now;
     this.end = now + time;
-    this.ground = ground;
-    // (world y = -map y)
-    this.angle = Math.atan2(spot.y - kartY, kartX - spot.x);
+    this.angle = angle;
     this.frames = 0;
     this.drawn = false;
   }
 
   stop() {
-    this.spot = null;
+    this.watching = false;
     this.drawn = false;
   }
 
   /**
    * After the main passes: the image drawn again (its turn come, `fresh`: the device
-   * keeping up, else the last one kept), then put into `slot` (the toast's frame, CSS
-   * px) over the canvas
+   * keeping up, else the last one kept) round `focus` (the animal now), then put into
+   * `slot` (the toast's frame, CSS px) over the canvas
    */
   render(
     renderer: WebGLRenderer,
     scene: Scene,
     sky: Color,
+    focus: FaunaFocus,
     slot: DOMRect | null,
     canvas: DOMRect,
     now: number,
@@ -201,8 +190,7 @@ export class HubMirror {
     fresh: boolean,
     groundAt: (x: number, y: number) => number
   ) {
-    const spot = this.spot;
-    if (!spot) {
+    if (!this.watching) {
       return;
     }
     if (now >= this.end) {
@@ -216,14 +204,19 @@ export class HubMirror {
     this.angle += (ORBIT_SPEED * Math.min(delta, 100)) / 1000;
     const camera = this.camera;
     if (!this.drawn || (fresh && this.frames % this.every === 0)) {
-      mirrorView(
-        spot,
+      const distance = mirrorView(
+        focus,
         this.angle,
-        this.ground,
         groundAt,
         camera.position,
         this.look
       );
+      // (a crab a few px away, a cow further: its near plane with it)
+      const near = Math.max(0.05, distance * 0.1);
+      if (camera.near !== near) {
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
       camera.lookAt(this.look);
       camera.updateMatrixWorld();
       renderer.getClearColor(this.clearColor);
