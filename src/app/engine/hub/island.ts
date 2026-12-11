@@ -765,6 +765,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // here)
   vikingvillage: [14.2, 30.4],
   vikingprop: [18, 1.6],
+  // (Forêt Potage's circuit's pieces: their variants' own, SOLID_VARIANTS, its low
+  // wall's section here)
+  potageprop: [8, 1.3],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1034,6 +1037,17 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     32: [4.6, 0.8],
     64: [3.2, 1.8],
     128: [2.8, 1],
+  },
+  // (Forêt Potage's circuit: a leek lamp's bulb, a leek's, a cabbage's heart, the
+  // pumpkins driven through, a low wall's section (plain, white), a lantern's post)
+  potageprop: {
+    1: 3.6,
+    2: 2.9,
+    4: 4.6,
+    8: 0,
+    16: [8, 1.3],
+    32: [8, 1.3],
+    64: 0.9,
   },
 };
 /**

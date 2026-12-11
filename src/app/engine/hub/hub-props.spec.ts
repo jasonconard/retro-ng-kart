@@ -873,6 +873,80 @@ describe("hub props: Forêt Potage's soup kitchen", () => {
   });
 });
 
+describe("hub props: Forêt Potage's circuit's pieces", () => {
+  function piece(bit: number) {
+    const geometry = propModel("potageprop");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, top: 0, count: 0, bright: 0, low: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      const [x, y, z] = [
+        position?.getX(i) ?? 0,
+        position?.getY(i) ?? 0,
+        position?.getZ(i) ?? 0,
+      ];
+      box.x = Math.max(box.x, Math.abs(x));
+      box.y = Math.max(box.y, Math.abs(y));
+      box.top = Math.max(box.top, z);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+      // (how far its low parts reach from its foot)
+      if (z < 6) {
+        box.low = Math.max(box.low, Math.hypot(x, y));
+      }
+    }
+    return box;
+  }
+
+  it("draws its seven pieces as parts, one bit each", () => {
+    const part = propModel("potageprop")?.getAttribute("hubPart");
+    const seen = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      seen.add(part?.getX(i) ?? 0);
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32, 64]);
+  });
+
+  it("lights the leek lamp's bell and the gourd lantern, nothing else", () => {
+    expect(piece(1).bright).toBeGreaterThan(10);
+    expect(piece(64).bright).toBeGreaterThan(10);
+    for (const bit of [2, 4, 8, 16, 32]) {
+      expect(piece(bit).bright, `${bit}`).toBe(0);
+    }
+    // (the lamp tall over the kart, its bell out over its front)
+    expect(piece(1).top).toBeGreaterThan(38);
+    expect(piece(1).y).toBeGreaterThan(14);
+    expect(piece(2).top).toBeGreaterThan(28);
+    expect(piece(64).top).toBeGreaterThan(18);
+  });
+
+  it("keeps its low pieces within their solids, its walls low", () => {
+    const solids = SOLID_VARIANTS["potageprop"];
+    expect(piece(1).low).toBeLessThanOrEqual((solids[1] as number) + 1.2);
+    expect(piece(2).low).toBeLessThanOrEqual((solids[2] as number) + 1.2);
+    // (the pumpkins driven through)
+    expect(solids[8]).toBe(0);
+    for (const bit of [16, 32]) {
+      const [hx, hy] = solids[bit] as readonly [number, number];
+      const wall = piece(bit);
+      expect(wall.x).toBeLessThanOrEqual(hx + 0.4);
+      expect(wall.y).toBeLessThanOrEqual(hy + 0.01);
+      expect(wall.top).toBeLessThan(7);
+    }
+    expect(SOLID_PROPS["potageprop"]).toEqual(solids[16]);
+  });
+
+  it("stays light enough to draw on a phone", () => {
+    // (every piece in each instance, ~250 on the circuit; ~2 230 vertices today)
+    const count = propModel("potageprop")?.getAttribute("position").count ?? 0;
+    expect(count).toBeLessThan(2400);
+  });
+});
+
 describe("hub props: Valhalla's hall of the fallen", () => {
   /** A variant's vertices: their reach, top, lowest point, glowing ones */
   function variant(type: string, bit: number) {

@@ -140,7 +140,7 @@ SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: its snow poles marking its edges (`frostprop` 2, the pass's too).
 #: The parked cars on Neon Harbour's parking lot, all asphalt as in its race (`roofprop`
 #: 2, 4: Toit Néon's cars, circuits.py VARIANT_TYPES).
-ON_ROAD_VARIANTS = {"monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
+ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32, "monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
                     "frostprop": 2, "roofprop": 6}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
@@ -155,12 +155,12 @@ VALLEY_LAVA_MIN = 300
 VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock": 6,
                 "boulder": 8}
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
-#: the crystals, the swamp, Forêt Potage (its fire, its anti-gravity corner), Frost Peak,
+#: the crystals, the swamp, Forêt Potage (its fire, its anti-gravity corner, its lamps), Frost Peak,
 #: Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers...); its
 #: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 19
+GLOW_LIGHTS = 20
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255

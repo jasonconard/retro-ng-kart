@@ -151,6 +151,14 @@ const SWAY: Record<string, Sway> = {
   // (Forêt Potage: the giant carrots' leaves (2) and the broccoli trees' crowns (4)
   // swaying, ~30 high; the soup pot (1) and the vegetable heaps (8) still)
   soupprop: { bend: 3, leaves: 0.8, height: 30, still: 1 | 8 },
+  // (Forêt Potage's circuit's pieces: its leeks' leaves and bells swaying, ~40 high;
+  // the cabbages, pumpkins, low walls and gourd lanterns still)
+  potageprop: {
+    bend: 2.4,
+    leaves: 0.8,
+    height: 40,
+    still: 4 | 8 | 16 | 32 | 64,
+  },
 };
 
 /**
@@ -2028,6 +2036,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   jumpramp: (b) => jumpRamp(b, JUMP_RAMP),
   /** A landing ramp, its foot at the origin, up along +x toward the river */
   landramp: (b) => jumpRamp(b, LAND_RAMP),
+  // ---- Forêt Potage's circuit's own pieces (potage_lights.py) ----
+  /** A giant leek lamp, a leek, a cabbage, pumpkins, a low log wall's section (plain
+   * or white) or a gourd lantern on its gallows: PARTS, its variants
+   * (potagePropParts) */
+  potageprop: () => undefined,
 };
 
 /**
@@ -9961,6 +9974,226 @@ function stoneLookout(b: LowPolyBuilder) {
   glowBox(b, [0, 0, deck + 4.8], 2.2, 2.2, 3, FLAME);
 }
 
+const LEEK_WHITE = "#f1efdc";
+const LEEK_ROOT = "#d9d2b4";
+const LEEK_PALE = "#cfe3a0";
+const LEEK_GREEN = "#4f9a3a";
+const LEEK_DARK = "#2f6f2c";
+const LEEK_BELL = "#a9d260";
+const LEEK_GLOW = "#f2ffa6";
+const CABBAGE = ["#8fc46a", "#6fae52", "#b5d98a", "#5a9a46"];
+const PUMPKIN = "#e8781e";
+const PUMPKIN_DARK = "#c05e12";
+const PUMPKIN_STEM = "#5d7a2a";
+const GOURD_GLOW = "#ffb340";
+const GOURD_NECK = "#e08a24";
+const FENCE_WHITE = "#efe8d2";
+const FENCE_WHITE_DARK = "#d6ccb0";
+
+/**
+ * Forêt Potage's circuit's own pieces (tools/hub/potage_lights.py), one per variant
+ * (the prop's 6th number, a bit each), each within its solid (island.ts
+ * SOLID_VARIANTS), its front +y (toward the track):
+ *
+ * - 1: a giant leek lamp, ~44 high: a white bulb and shaft (radius 3.4), green leaves
+ *   fanned at its top, one arching over its front, a bell of leaves hanging from it,
+ *   a glowing heart in the bell (bright: lit at night, a pool of light on the ground,
+ *   the island's glow map);
+ * - 2: a leek without a lamp, ~36 high;
+ * - 4: a round cabbage (radius 7, ~9 high): a pale heart in darker open leaves;
+ * - 8: three small pumpkins in a clump (the kart drives through);
+ * - 16: a low wall's section, 16 long along x, ~5 high: three logs between two posts;
+ * - 32: the same, its logs painted white;
+ * - 64: a gourd lantern hung from a wooden gallows, ~20 high, its arm toward its
+ *   front, the orange gourd glowing (bright)
+ */
+function potagePropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => giantLeek(b, 1, true));
+  part(2, 1, 0, () => giantLeek(b, 0.8, false));
+  part(4, 1, 0, () => cabbage(b));
+  part(8, 1, 0, () => pumpkins(b));
+  part(16, 1, 0, () => logWall(b, [WOOD, WOOD_LIGHT, WOOD], WOOD_DARK));
+  part(32, 1, 0, () =>
+    logWall(b, [FENCE_WHITE, FENCE_WHITE_DARK, FENCE_WHITE], WOOD)
+  );
+  part(64, 1, 0, () => gourdLantern(b));
+}
+
+/** A leaf's blade from a through its bend m to its tip t, `w` wide at its bend */
+function leafBlade(
+  b: LowPolyBuilder,
+  a: Vec,
+  m: Vec,
+  t: Vec,
+  w: number,
+  color: string,
+  under: string
+) {
+  // (its width across its way, seen from above)
+  const dx = t[0] - a[0];
+  const dy = t[1] - a[1];
+  const d = Math.hypot(dx, dy) || 1;
+  const sx = (-dy / d) * w;
+  const sy = (dx / d) * w;
+  const l: Vec = [m[0] - sx, m[1] - sy, m[2]];
+  const r: Vec = [m[0] + sx, m[1] + sy, m[2]];
+  const a0: Vec = [a[0] - sx * 0.5, a[1] - sy * 0.5, a[2]];
+  const a1: Vec = [a[0] + sx * 0.5, a[1] + sy * 0.5, a[2]];
+  b.tri(a0, a1, r, color, true);
+  b.tri(a0, r, l, color, true);
+  b.tri(l, r, t, under, true);
+}
+
+/** A giant leek (see potagePropParts), `k` its size, its lamp or not */
+function giantLeek(b: LowPolyBuilder, k: number, lit: boolean) {
+  const top = 30 * k;
+  // (the roots' skirt, the white bulb, the shaft paler then green)
+  drum(b, 0, 0, -1, 1.6 * k, 4.6 * k, 3.6 * k, 8, LEEK_ROOT);
+  drum(b, 0, 0, 1.6 * k, 9 * k, 3.6 * k, 3.2 * k, 8, LEEK_WHITE);
+  drum(b, 0, 0, 9 * k, 19 * k, 3.2 * k, 2.8 * k, 8, LEEK_PALE);
+  drum(b, 0, 0, 19 * k, top, 2.8 * k, 2.5 * k, 8, LEEK_GREEN, LEEK_DARK);
+  // (the bulb's split sheath, a collar round the shaft)
+  drum(b, 0, 0, 8.4 * k, 9.4 * k, 3.5 * k, 3.5 * k, 8, LEEK_ROOT);
+  // (the leaves fanned at its top, drooping out)
+  const fan: [number, number, number][] = [
+    [Math.PI * 0.95, 13, 15],
+    [Math.PI * 1.3, 11, 11],
+    [Math.PI * 1.7, 12, 13],
+    [Math.PI * 0.1, 10, 12],
+    [Math.PI * 0.72, 9, 16],
+    [Math.PI * 1.5, 5, 17],
+  ];
+  for (const [n, [a, out, up]] of fan.entries()) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    leafBlade(
+      b,
+      [c * 1.6 * k, s * 1.6 * k, top - 3 * k],
+      [c * out * 0.55 * k, s * out * 0.55 * k, top + up * 0.75 * k],
+      [c * out * k, s * out * k, top + (up - 7) * 0.6 * k],
+      2.6 * k,
+      n % 2 ? LEEK_GREEN : LEEK_DARK,
+      LEEK_GREEN
+    );
+  }
+  if (!lit) {
+    // (a last leaf straight up)
+    leafBlade(
+      b,
+      [0, 1.4 * k, top - 3 * k],
+      [0, 3 * k, top + 10 * k],
+      [0, 7 * k, top + 15 * k],
+      2.4 * k,
+      LEEK_GREEN,
+      LEEK_DARK
+    );
+    return;
+  }
+  // (the leaf arching over its front, the bell hanging at its end)
+  const arch: Vec[] = [
+    [0, 1.2, top - 2],
+    [0, 5.5, top + 8],
+    [0, 11, top + 9],
+    [0, 14, top + 3],
+  ];
+  for (let i = 0; i + 1 < arch.length; i++) {
+    b.prism(arch[i], arch[i + 1], 1.5 - i * 0.3, 1.2 - i * 0.3, 5, LEEK_GREEN);
+  }
+  leafBlade(
+    b,
+    arch[0],
+    [0, 7, top + 10.5],
+    [0, 13, top + 8],
+    3.4,
+    LEEK_DARK,
+    LEEK_GREEN
+  );
+  const by = 14;
+  const bz = top - 9;
+  // (the bell: a hood of leaves, wider at its open foot, petals round its rim)
+  drum(b, 0, by, bz + 6, bz + 12.5, 5.6, 1.4, 7, LEEK_BELL, LEEK_GREEN);
+  drum(b, 0, by, bz + 3.5, bz + 6, 6.6, 5.6, 7, LEEK_GREEN);
+  for (let n = 0; n < 7; n++) {
+    const a = (n / 7) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    b.tri(
+      [Math.cos(a - 0.4) * 6.4, by + Math.sin(a - 0.4) * 6.4, bz + 3.6],
+      [Math.cos(a + 0.4) * 6.4, by + Math.sin(a + 0.4) * 6.4, bz + 3.6],
+      [c * 8.2, by + s * 8.2, bz + 0.8],
+      n % 2 ? LEEK_BELL : LEEK_GREEN,
+      true
+    );
+  }
+  // (its glowing heart: lit at night)
+  b.blob([0, by, bz + 5], 4.3, 4.6, LEEK_GLOW, 0.1, true);
+}
+
+/** A round cabbage (see potagePropParts) */
+function cabbage(b: LowPolyBuilder) {
+  b.blob([0, 0, 3.6], 5, 4.6, CABBAGE[2], 0.12);
+  b.blob([0.4, -0.3, 5.4], 3.4, 3.2, CABBAGE[0], 0.15);
+  // (the open leaves round its heart, the lowest lying on the ground)
+  for (let n = 0; n < 7; n++) {
+    const a = (n / 7) * Math.PI * 2 + 0.2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const low = n % 2 === 0;
+    leafBlade(
+      b,
+      [c * 2.2, s * 2.2, 0.2],
+      [c * (low ? 6.4 : 5.4), s * (low ? 6.4 : 5.4), low ? 2.6 : 5.2],
+      [c * (low ? 8 : 5.6), s * (low ? 8 : 5.6), low ? 1.2 : 8.4],
+      low ? 3.6 : 3.2,
+      CABBAGE[low ? 3 : 1],
+      CABBAGE[low ? 1 : 0]
+    );
+  }
+}
+
+/** Three small pumpkins in a clump (see potagePropParts) */
+function pumpkins(b: LowPolyBuilder) {
+  const clump: [number, number, number][] = [
+    [-2.2, 0.4, 2.3],
+    [2, -0.8, 1.8],
+    [0.6, 2.6, 1.4],
+  ];
+  for (const [n, [x, y, r]] of clump.entries()) {
+    b.blob([x, y, r * 0.62], r, r * 0.72, n % 2 ? PUMPKIN_DARK : PUMPKIN, 0.1);
+    b.prism(
+      [x, y, r * 1.2],
+      [x + 0.3, y + 0.2, r * 1.2 + 0.9],
+      0.34,
+      0.24,
+      4,
+      PUMPKIN_STEM
+    );
+  }
+}
+
+/** A low wall's section along x (see potagePropParts): logs between two posts */
+function logWall(b: LowPolyBuilder, logs: string[], post: string) {
+  for (const x of [-7.2, 7.2]) {
+    b.prism([x, 0, -1], [x, 0, 5.8], 1.15, 1, 5, post, WOOD_LIGHT);
+  }
+  for (const [n, color] of logs.entries()) {
+    const z = 1 + n * 1.65;
+    b.prism([-8, 0, z], [8, 0, z], 0.85, 0.85, 5, color, WOOD_LIGHT);
+  }
+}
+
+/** A gourd lantern on its gallows (see potagePropParts) */
+function gourdLantern(b: LowPolyBuilder) {
+  b.prism([0, 0, -1], [0, 0, 20], 0.9, 0.7, 5, WOOD_DARK);
+  b.prism([0, -0.6, 19], [0, 7, 20.4], 0.6, 0.5, 5, WOOD);
+  b.prism([0, 0, 15], [0, 3.4, 19.6], 0.4, 0.4, 4, WOOD_DARK);
+  // (its cord, the gourd: a neck over a round belly, glowing)
+  b.prism([0, 6.2, 20], [0, 6.2, 16.6], 0.14, 0.14, 3, WOOD_DARK);
+  b.prism([0, 6.2, 16.8], [0, 6.2, 15.6], 0.5, 0.8, 5, GOURD_NECK);
+  b.blob([0, 6.2, 14.9], 1.25, 1.3, GOURD_GLOW, 0.06, true);
+  b.blob([0, 6.2, 12.8], 2.1, 2.2, GOURD_GLOW, 0.06, true);
+}
+
 const POT_IRON = "#34323a";
 const POT_IRON_DARK = "#24232a";
 const POT_IRON_LIGHT = "#4a4852";
@@ -15532,6 +15765,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   dragonbone: dragonBoneParts,
   vikingvillage: vikingVillageParts,
   vikingprop: vikingPropParts,
+  potageprop: potagePropParts,
 };
 
 /**
