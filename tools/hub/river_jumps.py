@@ -66,6 +66,8 @@ MAX_RISE = 0.6
 SLOPE_PROBE = 4.0
 SLOPE_EFFECT = 0.8
 SLOPE_MIN, SLOPE_MAX = 0.6, 1.4
+#: The heights' unit as exported (island1_map.py HEIGHT_UNIT)
+HEIGHT_UNIT = 0.1
 #: Props scale: a model unit a map px (100 / HUB_PROP_SCALE)
 SCALE = 67
 #: The props the ramps may take the place of
@@ -139,10 +141,12 @@ def simulate(h, deep, cell, start, d, end, v):
     return True, best
 
 
-def deep_water(fin, names, a_water, a_bridge, a_lava):
-    """The water the kart falls in (not the shallows), the water a ramp must not cross"""
-    wade = wade_levels(fin["attrs"], fin["h"], fin["biome"], names, fin.get("quay"),
-                       a_water, a_bridge, a_lava)
+def deep_water(fin, names, a_water, a_bridge, a_lava, h=None):
+    """The water the kart falls in (not the shallows: their banks as in `h`, the
+    heights as exported), the water a ramp must not cross"""
+    h = fin["h"] if h is None else h
+    wade = wade_levels(fin["attrs"], np.round(h / HEIGHT_UNIT) * HEIGHT_UNIT,
+                       fin["biome"], names, fin.get("quay"), a_water, a_bridge, a_lava)
     water = (fin["attrs"] & a_water) != 0
     deep = water & (wade == 0) & ((fin["attrs"] & a_lava) == 0)
     if "frozen" in fin:
@@ -293,6 +297,9 @@ def lay_river_jumps(fin, names, grounds, props, prop_types, cell, a_water, a_bri
             continue
         trial = h.copy()
         raise_ramps(trial, water, cell, pair)
+        # (the banks raised: the shallows beside them deeper; the heights as exported)
+        trial = np.round(trial / HEIGHT_UNIT) * HEIGHT_UNIT
+        deep = deep_water(fin, names, a_water, a_bridge, a_lava, trial)[1]
         start = (foot[0] - d[0] * RUNUP, foot[1] - d[1] * RUNUP)
         end = RUNUP + RAMP_LEN + gap + LAND_LEN + 40
         g2 = ground_share(fin["biome"], grounds, cell, foot)
