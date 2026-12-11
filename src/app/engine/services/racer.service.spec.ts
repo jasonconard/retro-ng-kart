@@ -109,6 +109,20 @@ describe("RacerService", () => {
       expect(service.isLedge(kart, 10, -1)).toBe(true);
     });
 
+    it("stops a kart climbing a steep bank, not one going down it (banks)", () => {
+      circuitService.currentCircuit = { banks: true } as Circuit;
+      // (a bank rising 1.3 px per px toward -y)
+      vi.spyOn(circuitService, "heightAt").mockImplementation(
+        (_x: number, y: number) => -1.3 * y
+      );
+      const kart = racer(3);
+      kart.x = 10;
+      kart.y = 3;
+      expect(service.isLedge(kart, 10, 1)).toBe(true);
+      expect(service.isLedge(kart, 10, 5)).toBe(false);
+      expect(service.isLedge(kart, 12, 3)).toBe(false);
+    });
+
     it("is off on the other circuits", () => {
       circuitService.currentCircuit = {} as Circuit;
       vi.spyOn(circuitService, "heightAt").mockImplementation(

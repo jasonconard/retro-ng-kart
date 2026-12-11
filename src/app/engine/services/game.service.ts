@@ -778,7 +778,9 @@ export class GameService {
     const aiRacers = race.racers.filter((racer) => racer.ai);
     const circuit = race.circuit;
     // (cliffs: driven off, not up; the paths go round them)
-    const cliffs = circuit.ledges ? this.cliffCells() : undefined;
+    // (steep banks: the same, off the road only)
+    const steep = circuit.ledges ?? circuit.banks;
+    const cliffs = steep ? this.cliffCells(!circuit.ledges) : undefined;
     // (also where the karts fallen into the water are put back)
     const needed = aiRacers.length > 0 || !!circuit.water || !!race.rules.items;
     // (a race's checkpoints driven through are the line's, sealed past their ends)
@@ -1296,14 +1298,21 @@ export class GameService {
 
   /**
    * The cells of a path-finding grid on a cliff (circuits with ledges): their ground
-   * too steep somewhere (heights read every half cell)
+   * too steep somewhere (heights read every half cell); `offRoad` (circuits with steep
+   * banks): none on the road (its full-speed ground)
    */
-  private cliffCells(): CellBlocked {
+  private cliffCells(offRoad = false): CellBlocked {
     const heightAt = (x: number, y: number) =>
       this.circuitService.heightAt(x, y);
     // (a margin round the cell: the karts are stopped a bit before the cliffs)
     const samples = 4;
     return (x0, y0, size) => {
+      if (
+        offRoad &&
+        this.circuitService.getGroundValue(x0 + size / 2, y0 + size / 2) >= 1
+      ) {
+        return false;
+      }
       const from = { x: x0 - AI_CLIFF_MARGIN, y: y0 - AI_CLIFF_MARGIN };
       const step = (size + 2 * AI_CLIFF_MARGIN) / samples;
       for (let i = 0; i <= samples; i++) {
