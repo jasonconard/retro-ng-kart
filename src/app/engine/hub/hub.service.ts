@@ -1,5 +1,10 @@
 import { firstValueFrom } from "rxjs";
-import { disposeHubDecals, HUB_DECALS, setHubDecals } from "./hub-decals";
+import {
+  disposeHubDecals,
+  HUB_DECALS,
+  hubDecalLush,
+  setHubDecals,
+} from "./hub-decals";
 import { decalSurface } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
@@ -151,6 +156,12 @@ const WARM_LAYER = 31;
 /** The fog: the island fades into the horizon far away */
 /** The weather's particles with the light weather setting (share of the profile's) */
 const LIGHT_WEATHER = 0.35;
+/**
+ * The fireflies drifting at dusk and at night on a lush decal and round it (Forêt
+ * Potage's circuit, its forest of vegetables: hub-decals.ts hubDecalLush), whatever
+ * the weather: their density (the weather's `fireflies`, hub-particles.ts)
+ */
+const LUSH_FIREFLIES = 0.9;
 /** A teleport next to a tree or a building looks this far for a free place (px) */
 const TELEPORT_SEARCH = 240;
 /** ...and this far from any of them all round (the kart, its camera behind it: px) */
@@ -1612,7 +1623,8 @@ export class HubService {
       this.wind.angle,
       this.wind.strength,
       sky.night,
-      day
+      day,
+      hubDecalLush(x, y) * LUSH_FIREFLIES
     );
     // (no rain nor snow in a tunnel)
     this.particles.group.visible = this.terrain.inside < 0;

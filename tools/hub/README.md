@@ -2170,15 +2170,22 @@ ON_ROAD_VARIANTS for its pumpkins and walls at the track's edge): giant leek lam
 every LAMP_EVERY 300 px along the lap, one side then the other, LAMP_OUT 98 px from
 the centerline, their lit bell toward the track; gourd lanterns on a gallows (64)
 between them on the other side and 4 round the pot; their light on the ground at night
-one box of the glow map (`light_layer`: the 20th light, check_island.py GLOW_LIGHTS);
-low log walls (16; one in WALL_WHITE 3 painted white, 32), solid, WALL_OUT 59 px out:
+one box of the glow map (`light_layer`: the 20th light, check_island.py GLOW_LIGHTS),
+brighter than the other lights (LIGHT_MAX 1.0 for GLOW_MAX 0.55) and tight (LAMP_LIGHT:
+strength 1.1, spread 2.8 cells): a green-yellow pool ~65 px round under each bell, half
+as bright on the centerline, the track dark between two lamps;
+log walls (16; one in WALL_WHITE 3 painted white, 32; three thick logs between two
+dark posts, 18 px high), solid, WALL_OUT 59 px out:
 round the outer side of WALL_CORNERS and along WALL_RUNS; cabbages (4, CABBAGES: three
 sizes), leeks without a lamp (2), pumpkin clumps (8, not solid) at the track's edge.
 None within ZONE_KEEP of the anti-gravity section, SITE_KEEP 150 px of the start,
 SPUR_KEEP 80 px of the spur road, POT_CLEAR 215 px of the pot (but its lanterns). Today:
 12 lamps, 14 lanterns (26 lights), 41 wall sections (13 white), 76 cabbages, 30 leeks,
 46 pumpkin clumps; 15 vegetables and plants removed under them. To see: (9 790, 7 330)
-rotation 150, (9 080, 7 500) rotation 290; at night `H.clock.force(23)`.
+rotation 150, (9 080, 7 500) rotation 290; at night `H.clock.force(23)`. In the
+game, fireflies drift over the circuit's square from dusk to dawn whatever the weather
+(hub.service.ts LUSH_FIREFLIES: the weather's `fireflies` particles, at least this
+dense on a `lush` decal and LUSH_REACH px round it; none by day).
 
 ### Forêt Potage's soup kitchen (`soup_forest.py`)
 

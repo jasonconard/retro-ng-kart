@@ -79,7 +79,8 @@ export interface IslandDecal {
   swept?: boolean;
   /**
    * Lush: thick grass on it and round it (Forêt Potage's circuit), at least this share
-   * (0..1) of the clumps kept (hub-decals.ts hubDecalLush, hub-grass.ts)
+   * (0..1) of the clumps kept (hub-decals.ts hubDecalLush, hub-grass.ts); fireflies
+   * over it at night (hub.service.ts LUSH_FIREFLIES)
    */
   lush?: number;
 }
@@ -767,7 +768,7 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   vikingprop: [18, 1.6],
   // (Forêt Potage's circuit's pieces: their variants' own, SOLID_VARIANTS, its low
   // wall's section here)
-  potageprop: [8, 1.3],
+  potageprop: [8, 1.6],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1045,8 +1046,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     2: 2.9,
     4: 4.6,
     8: 0,
-    16: [8, 1.3],
-    32: [8, 1.3],
+    16: [8, 1.6],
+    32: [8, 1.6],
     64: 0.9,
   },
 };

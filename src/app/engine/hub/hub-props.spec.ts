@@ -924,7 +924,7 @@ describe("hub props: Forêt Potage's circuit's pieces", () => {
     expect(piece(64).top).toBeGreaterThan(18);
   });
 
-  it("keeps its low pieces within their solids, its walls low", () => {
+  it("keeps its low pieces within their solids, its walls low but seen", () => {
     const solids = SOLID_VARIANTS["potageprop"];
     expect(piece(1).low).toBeLessThanOrEqual((solids[1] as number) + 1.2);
     expect(piece(2).low).toBeLessThanOrEqual((solids[2] as number) + 1.2);
@@ -935,7 +935,9 @@ describe("hub props: Forêt Potage's circuit's pieces", () => {
       const wall = piece(bit);
       expect(wall.x).toBeLessThanOrEqual(hx + 0.4);
       expect(wall.y).toBeLessThanOrEqual(hy + 0.01);
-      expect(wall.top).toBeLessThan(7);
+      // (16 to 20 px high on the island: seen from far, the kart's driver over it)
+      expect(wall.top * HUB_PROP_SCALE).toBeGreaterThanOrEqual(16);
+      expect(wall.top * HUB_PROP_SCALE).toBeLessThanOrEqual(20);
     }
     expect(SOLID_PROPS["potageprop"]).toEqual(solids[16]);
   });
