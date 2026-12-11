@@ -1,9 +1,12 @@
 import { WebGLProgramParametersWithUniforms } from "three";
 import {
   HUB_DECALS,
+  LUSH_REACH,
   decalPatch,
   disposeHubDecals,
+  hubDecalLush,
   hubDecalsKey,
+  hubDecalsVersion,
   setHubDecals,
 } from "./hub-decals";
 import { IslandDecal } from "./island";
@@ -37,6 +40,36 @@ function patched(): string {
 
 describe("the ground's decals", () => {
   afterEach(() => disposeHubDecals());
+
+  it("keep thick grass on a lush decal and round it, thinning out", () => {
+    const version = hubDecalsVersion();
+    setHubDecals(
+      "",
+      [
+        { ...decal(0, 0), x: 1000, y: 2000, size: 1280, lush: 1 },
+        { ...decal(0, 1), x: 9000, y: 0 },
+      ],
+      [{ image: PIXEL, width: 4096, height: 4096 }]
+    );
+    // (the grass's tiles built again)
+    expect(hubDecalsVersion()).not.toBe(version);
+    // (all over its square, its sides included)
+    expect(hubDecalLush(1640, 2640)).toBe(1);
+    expect(hubDecalLush(1000, 2000)).toBe(1);
+    expect(hubDecalLush(2280, 3280)).toBe(1);
+    // (round it: less and less, none past its reach; a corner's by its distance)
+    const half = hubDecalLush(1000 - LUSH_REACH / 2, 2500);
+    expect(half).toBeCloseTo(0.5, 5);
+    expect(hubDecalLush(1000 - LUSH_REACH / 4, 2500)).toBeGreaterThan(half);
+    expect(hubDecalLush(1000 - LUSH_REACH, 2500)).toBe(0);
+    expect(hubDecalLush(2280 + LUSH_REACH * 0.8, 3280 + LUSH_REACH * 0.8)).toBe(
+      0
+    );
+    // (none on the other decals, none once disposed)
+    expect(hubDecalLush(9300, 300)).toBe(0);
+    disposeHubDecals();
+    expect(hubDecalLush(1640, 2640)).toBe(0);
+  });
 
   it("read their atlas pages: a sampler per page, not per decal", () => {
     const decals = Array.from({ length: 12 }, (_, k) =>

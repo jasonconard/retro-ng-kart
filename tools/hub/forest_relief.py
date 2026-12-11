@@ -21,7 +21,22 @@ its track rolls over the forest floor, a gentle relief drawn here from a few num
   height px, radius px) rounded knolls and hollows off the track, and a faint roll of
   the ground, ROLL px, features ROLL_FEATURE cells, SEED + 2720);
 - the square's border keeps the relief it has there (no window): circuits.py's _ease
-  draws the island's ground into it over its ring, no step.
+  draws the island's ground into it over its ring, no step;
+- `plateaus`: (x, y, height px, its flat top's radius, its foot's radius px) a knoll
+  with a level top off the track (the great soup pot's, in the loop's middle:
+  potage_forest.py), set over the forest's ground, eased down to it from its top's
+  edge to its foot (which stays off the track's band: an assert);
+- `dig`: the track dug this many px under its verges all round the lap, as the park's
+  sand under its grass in Retro City's race (tools/city_heights.py): its road and
+  DIG_SHOULDER px beyond its edge (the facets under its ribbon's edges, level across:
+  no camber, no kink) lowered by it, the ground back up over DIG_BANK px beyond (a
+  cell: a low bank, the grass over the road, driven over without a jolt). Dug after
+  the grid is smoothed: the bank keeps its edge;
+- the island's own anti-gravity sections (circuits.py island_zones: `zones`, map px):
+  the profile level all along each (its middle's height held over its length and
+  ZONE_LEVEL px more, eased back as a corner's), the ground under its road, its
+  rounded inner side and its wall as the track's (circuit_features.py flatten_zones
+  finds it flat already).
 
 circuits.py's _stamp calls forest_hills for the island's points of the square; its
 grid is then smoothed once (GRID_SMOOTH cells: no facet's crease at the foot of a
@@ -54,6 +69,16 @@ ROLL_FEATURE = 6
 GRID_SMOOTH = 1.0
 #: Its random numbers' seed: the island's (island1_map.py SEED, 1987) + 2720
 ROLL_SEED = 1987 + 2720
+#: The track dug under its verges (`dig`): level this far beyond the road's edge (px:
+#: a cell's diagonal and a little, the facets under the ribbon's edges), the ground
+#: back up to the verge's height over this far beyond (px: a cell)
+DIG_SHOULDER = 24.0
+DIG_BANK = 16.0
+#: An anti-gravity section's profile level this far beyond its two ends (px: its wall's
+#: reach round its end and a cell, circuit_features.py zone_cells), and at
+#: most this uneven along it (px)
+ZONE_LEVEL = 76.0
+ZONE_UNEVEN = 0.05
 #: The starting grid's places must lie this level (px between the highest and the
 #: lowest of the track's heights under them)
 GRID_LEVEL = 1.5
@@ -69,9 +94,10 @@ def _step(line):
     return float(np.hypot(*np.diff(np.r_[line, line[:1]], axis=0).T).mean())
 
 
-def lap_profile(hills, line):
+def lap_profile(hills, line, zones=()):
     """The track's height at each point of its centerline (`line`: map px, a closed
-    loop, evenly spaced)"""
+    loop, evenly spaced); `zones`: the island's anti-gravity sections on it (map px),
+    level all along"""
     pts = np.array(hills["profile"], float)
     _, at = cKDTree(line).query(pts[:, :2])
     order = np.argsort(at)
@@ -92,26 +118,55 @@ def lap_profile(hills, line):
     lab, count = ndimage.label(np.r_[turn, turn] >= CORNER_TURN)
     corners = sorted({int(np.argmax(np.where(lab == k, np.r_[turn, turn], 0))) % n
                       for k in range(1, count + 1)})
+    level = [CORNER_LEVEL] * len(corners)
+    tree = cKDTree(line)
+    for zone in zones:
+        # (a section: held at its middle's height over its whole length; the corner
+        # it rounds held with it, not on its own)
+        _, at = tree.query(np.asarray(zone["points"], float))
+        first, last = int(at[0]), int(at[-1])
+        span = (last - first) % n
+        inside = [k for k, c in enumerate(corners) if (c - first) % n <= span]
+        for k in reversed(inside):
+            del corners[k], level[k]
+        corners.append((first + span // 2) % n)
+        level.append(span * step / 2 + ZONE_LEVEL)
     if not corners:
         return p
     # (each corner's hold: 1 on its level stretch; along the lap from the corner,
     # either way round the loop; two corners' eases overlapping: their mean by hold)
     away = np.abs((np.arange(n)[None, :] - np.array(corners)[:, None] + n // 2) % n
                   - n // 2) * step
-    hold = 1 - _smoothstep((away - CORNER_LEVEL) / CORNER_EASE)
+    hold = 1 - _smoothstep((away - np.array(level)[:, None]) / CORNER_EASE)
     free = 1 - hold.max(0)
     return ((hold * p[corners][:, None]).sum(0) + free * p) / (hold.sum(0) + free)
 
 
-def forest_hills(spec, line, cx, cy, grid):
+def forest_hills(spec, line, cx, cy, grid, zones=()):
     """The relief (px, relative to the circuit's 0) at the island's points of the
     square (`cx`, `cy`: the map's pixel under each); `line`: the circuit's centerline
-    (map px); `grid`: its starting grid's places (map px)"""
+    (map px); `grid`: its starting grid's places (map px); `zones`: its anti-gravity
+    sections of the island's own (map px)"""
     hills = spec["hills"]
-    profile = lap_profile(hills, line)
+    profile = lap_profile(hills, line, zones)
     tree = cKDTree(line)
-    d, at = tree.query(np.stack([cx.ravel(), cy.ravel()], axis=1).astype(float))
+    points = np.stack([cx.ravel(), cy.ravel()], axis=1).astype(float)
+    d, at = tree.query(points)
     d, at = d.reshape(cx.shape), at.reshape(cx.shape)
+    for zone in zones:
+        # (level along it; its rounded corner's inner side and its wall's foot as
+        # near the track as its own centreline)
+        pts = np.asarray(zone["points"], float)
+        _, z_at = tree.query(pts)
+        uneven = float(np.ptp(profile[z_at]))
+        assert uneven <= ZONE_UNEVEN, \
+            "%s: its anti-gravity section on a slope (%.2f px)" % (spec["id"], uneven)
+        seg = np.hypot(*np.diff(pts, axis=0).T)
+        arc = np.r_[0, np.cumsum(seg)]
+        fine = np.arange(0, arc[-1], 2.0)
+        dz, _ = cKDTree(np.stack([np.interp(fine, arc, pts[:, 0]),
+                                  np.interp(fine, arc, pts[:, 1])], axis=1)).query(points)
+        d = np.minimum(d, dz.reshape(cx.shape))
     near = 1 - _smoothstep((d - spec["road_half"] - SHOULDER) / REACH)
     # The forest's own ground off the track: its knolls and hollows, a faint roll
     floor = np.zeros(cx.shape)
@@ -122,7 +177,18 @@ def forest_hills(spec, line, cx, cy, grid):
                                    mode="nearest")
     floor += ROLL * roll / max(float(np.abs(roll).max()), 1e-9)
     h = near * profile[at] + (1 - near) * floor
+    for px, py, height, top, foot in hills.get("plateaus", ()):
+        # (a knoll with a level top: set over the forest's ground, off the track)
+        r = np.hypot(cx - px, cy - py)
+        w = 1 - _smoothstep((r - top) / (foot - top))
+        assert d[w > 0].min() > spec["road_half"] + SHOULDER, \
+            "%s: a plateau's foot on its track" % spec["id"]
+        h = h + (height - h) * w
     h = ndimage.gaussian_filter(h, GRID_SMOOTH, mode="nearest")
+    dig = float(hills.get("dig", 0))
+    if dig:
+        # (the track dug under its verges, after the smoothing: its bank's edge kept)
+        h = h - dig * (1 - _smoothstep((d - spec["road_half"] - DIG_SHOULDER) / DIG_BANK))
 
     grade = np.abs(np.diff(np.r_[profile, profile[:1]])) / _step(line)
     level = 0.0
@@ -133,7 +199,7 @@ def forest_hills(spec, line, cx, cy, grid):
         spec["id"], level)
     print("circuit %s: hills %+.0f..%+.0f px along its lap (%.0f px of relief, "
           "steepest %.0f %%), %+.0f..%+.0f px over its square, its starting grid level "
-          "within %.1f px" % (spec["id"], profile.min(), profile.max(),
-                              np.ptp(profile), 100 * grade.max(), h.min(), h.max(),
-                              level))
+          "within %.1f px, its track dug %.0f px, %d anti-gravity section(s) level" % (
+              spec["id"], profile.min(), profile.max(), np.ptp(profile),
+              100 * grade.max(), h.min(), h.max(), level, dig, len(zones)))
     return h

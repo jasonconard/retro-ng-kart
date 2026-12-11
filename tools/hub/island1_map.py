@@ -65,6 +65,7 @@ from ninja_village import dress_ninja_village
 from quays import lay_quays, quay_shore
 from promenade import lay_promenade
 from orbital_base import dress_orbital
+from potage_forest import dress_potage_forest
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
@@ -2876,11 +2877,24 @@ def export(data, out_dir, holes=()):
     props = dress_soup_forest(
         fin, props, PROP_TYPES, CELL,
         site_dressed(fin, "soup-forest"),
-        trails, HUB_PROP_SCALE, SEED + 2035)
+        trails, HUB_PROP_SCALE, SEED + 2035, pot=False)
+    # Its circuit grown into a forest of giant carrots and broccoli trees, the great
+    # pot on the knoll in the middle of its loop (potage_forest.py; after its former
+    # site: every other site, road, trail and prop stays where it was; the plants
+    # under its pieces and on its anti-gravity section removed)
+    potage = next(c for c in CIRCUITS if c["id"] == "soup-forest")
+    potage_zones = (circuit_features(potage) or {}).get("antiGravity", [])
+    props = dress_potage_forest(
+        fin, names, props, PROP_TYPES, CELL, potage, track_px(potage), potage_zones,
+        trails, HUB_PROP_SCALE, SEED + 2730)
     # (its great pot's fire lighting the hearth at night: a box of its own on the glow
     # map, below the others)
     fin["glow_layers"].append(hearth_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                            GLOW_MAX))
+    # (its anti-gravity section's neon washing the ground beside it at night, as
+    # Circuit Tina's: tina_ring.py's spots, no floodlight)
+    fin["glow_layers"].append(flood_light([], PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX,
+                                          potage_zones))
     # Valhalla's hall of the fallen at its site (after the other dressed sites, the
     # woods and the countryside's landmarks: every other site, road, trail and prop
     # stays where it was; the plants under its pieces removed)

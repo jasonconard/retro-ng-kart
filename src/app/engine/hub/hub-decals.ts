@@ -30,6 +30,9 @@ import { IslandDecal, IslandDecalPage } from "./island";
  * A `smooth` decal (the city's streets: their edges along the island's slanting roads)
  * is read between its texels, its 4 texels mixed by their alpha (decalRead): smooth
  * lines, not the texels' stairs; the others stay pixel art (the nearest texel).
+ * A `lush` decal (Forêt Potage's circuit: tools/hub/circuits.py `lush`) has thick grass
+ * all over its square and LUSH_REACH px round it (hubDecalLush, for hub-grass.ts: the
+ * least share of the clumps kept, whatever the biome's clearings).
  *
  * The decals' images are packed into a few atlas pages (tools/hub/decal_atlas.py:
  * 4096 texels a side at most, each image at a multiple of 64 texels, padded up to one
@@ -102,6 +105,18 @@ interface DecalMask {
 }
 
 const masks: DecalMask[] = [];
+
+/** A lush decal's thick grass goes on this far round its square (map px), thinning */
+export const LUSH_REACH = 192;
+
+interface LushBox {
+  x: number;
+  y: number;
+  size: number;
+  share: number;
+}
+
+const lushBoxes: LushBox[] = [];
 /** Bumped when a mask arrives (the grass is built again) */
 let masksVersion = 0;
 
@@ -159,7 +174,26 @@ export function hubDecalBare(x: number, y: number): number {
   return 0;
 }
 
-/** Changes when a bare decal's mask arrives */
+/**
+ * 0..1: the least share of the grass's clumps kept at a map point, on a lush decal
+ * (its whole square) and round it (down to 0 at LUSH_REACH px from its sides); 0
+ * elsewhere
+ */
+export function hubDecalLush(x: number, y: number): number {
+  let best = 0;
+  for (const box of lushBoxes) {
+    const dx = Math.max(box.x - x, 0, x - box.x - box.size);
+    const dy = Math.max(box.y - y, 0, y - box.y - box.size);
+    const away = Math.hypot(dx, dy);
+    if (away < LUSH_REACH) {
+      const t = 1 - away / LUSH_REACH;
+      best = Math.max(best, box.share * t * t * (3 - 2 * t));
+    }
+  }
+  return best;
+}
+
+/** Changes when a bare decal's mask arrives (or the lush decals are set) */
 export function hubDecalsVersion(): number {
   return masksVersion;
 }
@@ -183,6 +217,18 @@ export function setHubDecals(
   soft = kept.map((decal) => !!decal.soft);
   swept = kept.map((decal) => !!decal.swept);
   smooth = kept.map((decal) => !!decal.smooth);
+  lushBoxes.length = 0;
+  for (const decal of kept) {
+    if (decal.lush) {
+      lushBoxes.push({
+        x: decal.x,
+        y: decal.y,
+        size: decal.size,
+        share: Math.min(1, decal.lush),
+      });
+      masksVersion++;
+    }
+  }
   kept.forEach((decal, k) => {
     HUB_DECALS.uDecalRects.value[k].set(
       decal.x,
@@ -230,6 +276,7 @@ export function disposeHubDecals() {
   swept = [];
   smooth = [];
   masks.length = 0;
+  lushBoxes.length = 0;
   masksVersion++;
 }
 
