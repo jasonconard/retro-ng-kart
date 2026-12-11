@@ -195,7 +195,7 @@ def _band(shape, cell, p, t, left, right, half, phase=None):
 
 def ford_valid(h, attrs, biome, names, lines, props, prop_types, cell):
     """Per river line (river_line's): (ok per point, the banks' deepest cut there px,
-    the sections [left, right] px, why not: a letter per point, WHY). `h`: the heights
+    the sections px, a letter per point: '#' valid, else the test it failed, in the code's order). `h`: the heights
     as exported (px)"""
     f = _fields(h, attrs, biome, names, props, prop_types, cell)
     out = []
