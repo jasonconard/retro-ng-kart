@@ -30,6 +30,7 @@ from scipy import ndimage
 from arches import ARCH_HALF, PILLAR_CLEAR, ROAD_HALF as ARCH_ROAD_HALF, clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
+from boost_pads import place_boost_pads
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       square_cells, start_px, stamp_circuits, track_px)
@@ -3248,6 +3249,19 @@ def export(data, out_dir, holes=()):
     decal_pages, decal_entries = write_atlas(
         [decal_image(c, [(resample_px(r), 26) for r in data["roads"]])
          for c in CIRCUITS] + farm_decals(fin), out_dir)
+    # The boost pads on the long empty roads' straights (last: nothing else moves;
+    # their ground's height the exported one, boost_pads.py)
+    pad_boxes = []
+    for spec in CIRCUITS:
+        pr, pc = square_cells(spec, CELL)
+        pad_boxes.append((pc.start * CELL, pr.start * CELL, pc.stop * CELL,
+                          pr.stop * CELL))
+    boost_pads = place_boost_pads(
+        all_roads, len(data["roads"]), road_town(fin, all_roads), hq * HEIGHT_UNIT,
+        attrs, biomes, names.index("city"), pad_boxes,
+        [(s["x"], s["y"]) for s in sites], tunnels, CELL, SEED + 2700)
+    print("boost pads: %d (%s...)" % (len(boost_pads), ", ".join(
+        "(%d, %d)" % tuple(p[:2]) for p in boost_pads[:4])))
     island = {
         "format": ISLAND_FORMAT,
         "id": "island1", "name": "Île n°1",
@@ -3286,6 +3300,9 @@ def export(data, out_dir, holes=()):
         # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
         # height, map px), the kart's lane's half width and the tube's (tunnels.py)
         "tunnels": tunnels,
+        # The boost pads: [x, y, their way (degrees, map px), the ground's height at
+        # their back and front ends] (boost_pads.py, hub-boost.ts)
+        "boostPads": boost_pads,
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the
