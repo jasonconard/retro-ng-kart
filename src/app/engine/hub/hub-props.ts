@@ -1501,8 +1501,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     };
     for (let c = 0; c < 6; c++) {
       for (let r = 0; r < rows.length - 1; r++) {
-        const stripe = (c + r) % 2 ? FALL_LIGHT : FALL_WATER;
-        const color = r === 0 ? FALL_LIP : stripe;
+        // (plain bands, the lip light, the foot whitening: the streaks are the
+        // shader's, at the world's scale whatever the veil's; a checker of the
+        // quads grew with the drop, big blue and white facets on a tall fall)
+        const foot = r === rows.length - 2;
+        const body = foot ? FALL_LIGHT : FALL_WATER;
+        const color = r === 0 ? FALL_LIP : body;
         quad(b, at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1), color);
       }
     }
@@ -18352,9 +18356,16 @@ function variantModel(
   return model;
 }
 
+/** The falls' streaks: columns this wide, bands this tall (world px, any veil's scale) */
+const FALL_COLUMN = 3;
+const FALL_BAND = 16;
+
 /**
- * The falls' veils: lighter streaks running down the water (bands of world height
- * moving with the wind's phase, which grows with time), a little wavy across
+ * The falls' veils: lighter streaks running down the water in columns across the veil
+ * (its model's x in the world: FALL_COLUMN px wide whatever its scale), each its own
+ * shade and phase, bands of world height (FALL_BAND px) moving with the wind's phase.
+ * Water, not ground: no snow nor frost cover on it (the cold biomes whitened its
+ * upper facets, flat as they are near the lip, in patches: blue and white triangles)
  */
 function waterfallMaterial(): MeshBasicMaterial {
   return litByHub(
@@ -18363,13 +18374,30 @@ function waterfallMaterial(): MeshBasicMaterial {
       key: "-fall",
       patch: (shader) => {
         shader.uniforms["uWindPhase"] = HUB_WIND.uWindPhase;
+        shader.vertexShader = shader.vertexShader
+          .replace("void main() {", "varying float vFallAcross;\nvoid main() {")
+          .replace(
+            "// HUB_VERTEX",
+            `vec2 fallAxis = vec2(1.0, 0.0);
+            #ifdef USE_INSTANCING
+              fallAxis = normalize(instanceMatrix[0].xy + vec2(1e-6, 0.0));
+            #endif
+            vFallAcross = dot(vHubWorld.xy, fallAxis);
+            // HUB_VERTEX`
+          );
         shader.fragmentShader = shader.fragmentShader
-          .replace("void main() {", "uniform float uWindPhase;\nvoid main() {")
+          .replace(
+            "void main() {",
+            "uniform float uWindPhase;\nvarying float vFallAcross;\nvoid main() {"
+          )
           .replace(
             "// HUB_ALBEDO",
-            `float hubStreak = fract(vHubWorld.z * 0.06 + uWindPhase * 1.6
-              + sin(vHubWorld.x * 0.21 - vHubWorld.y * 0.17) * 0.35);
-            diffuseColor.rgb *= 0.9 + 0.22 * step(0.72, hubStreak);
+            `float fallColumn = floor(vFallAcross / ${FALL_COLUMN.toFixed(1)});
+            float fallSeed = fract(sin(fallColumn * 12.9898) * 43758.5453);
+            float hubStreak = fract(vHubWorld.z / ${FALL_BAND.toFixed(1)}
+              + uWindPhase * 1.6 + fallSeed);
+            diffuseColor.rgb *= 0.93 + 0.1 * fallSeed + 0.2 * step(0.72, hubStreak);
+            hubSwept = 1.0;
             // HUB_ALBEDO`
           );
       },

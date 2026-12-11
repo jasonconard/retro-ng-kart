@@ -74,7 +74,7 @@ from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
 from banks import place_banks
 from ground_details import place_details
-from waterfalls import place_falls
+from waterfalls import place_falls, settle_falls
 from fauna import place_fauna
 from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
@@ -3183,6 +3183,13 @@ def export(data, out_dir, holes=()):
                                PROP_TYPES, CELL, A_WATER, A_BRIDGE, A_LAVA, SEED + 2710)
     hq =np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
+    # The falls' veils settled on the relief as written (waterfalls.py settle_falls:
+    # placed early, the pools under them moved since; the foam on their slopes removed)
+    props, settled, unsettled, sunk = settle_falls(
+        hq * HEIGHT_UNIT, ((attrs & A_WATER) > 0) & ((attrs & (A_BRIDGE | A_LAVA)) == 0),
+        props, PROP_TYPES, CELL)
+    print("falls settled: %d veils moved onto their pools, %d off any step removed, "
+          "%d foam patches on a slope removed" % (settled, unsettled, sunk))
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
     assert len(names) < NO_BIOME and fin["biome"].min() >= 0, "too many biomes"
     biomes = fin["biome"].astype(np.uint8)
