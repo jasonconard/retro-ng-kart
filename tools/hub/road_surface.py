@@ -32,7 +32,8 @@ road). Seen from the kart's camera, 8 px over the road, a couple of px is a wall
   set to a straight cross-section, smooth along the road (its middle's height and its
   slope across fitted every EVEN_STEP px, outliers out, then smoothed along), eased
   in over EVEN_EASE px along the road; never the water, the lava, the bridges and
-  their ramps, the tunnels' tubes and portals, the ground round KEEP_PROPS.
+  their ramps, the tunnels' tubes and portals, the ground round KEEP_PROPS, a
+  building's walls (`keep`: Dédale Ninja's castle's terraces and faces).
   Repeated (a junction's two roads) until no gap is left or EVEN_PASSES; the rows
   still bending then rounded (`_round_creases`, a gaussian over the roads' ground). No
   random numbers.
@@ -393,14 +394,19 @@ def embank_roads(h, attrs, cell, roads, halves, styles):
     return filled
 
 
-def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=()):
+def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=(),
+               keep=None):
     """The roads' ground made smooth where their ribbons leave a gap over EVEN_TOL or
     bend more than EVEN_CREASE (see above): `h` (px) changed; `attrs`: the points'
-    flags; returns (points moved, the most moved px, the worst gap before, after, the
-    rows bending over EVEN_CREASE before, after)"""
+    flags; `keep`: a mask of the points never moved either, their rows measured (a
+    building's walls and floors off its road: Dédale Ninja's castle, ninja_castle.py);
+    returns (points moved, the most moved px, the worst gap before, after, the rows
+    bending over EVEN_CREASE before, after)"""
     frozen = frozen_points(attrs, cell)
     skip = frozen_rows(frozen, cell)
     frozen = frozen | kept_points(h.shape, cell, props, prop_types)
+    if keep is not None:
+        frozen = frozen | keep
     # (the rows by a bridge's ramps not evened nor rounded for their bends: the ramp's
     # join to its deck's level as it is, check_island.py's DECK_STEP)
     by_bridge = frozen_rows(ndimage.binary_dilation(
@@ -435,7 +441,7 @@ def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=()):
         moved = weight > 0
         h[moved] = h[moved] + (target[moved] / weight[moved] - h[moved]) * \
             np.minimum(weight[moved], 1.0)
-    _round_creases(h, cell, roads, halves, styles, frozen, bends)
+    _round_creases(h, cell, roads, halves, styles, frozen, bends, keep)
     gaps = ribbon_gaps(h, cell, roads, halves, styles, skip)
     after = max(float(np.abs(g).max()) for _, _, g in gaps if len(g))
     bent = sum(int((c > EVEN_CREASE).sum())
@@ -470,14 +476,17 @@ def _near_roads(shape, cell, roads, halves, rows=None, beyond=0.0):
     return mask
 
 
-def _round_creases(h, cell, roads, halves, styles, frozen, bends):
+def _round_creases(h, cell, roads, halves, styles, frozen, bends, keep=None):
     """The rows still bending over EVEN_CREASE after the cross-sections (a turn
     tighter than the ribbon's half width: its inner side's points on several rows'
     lines, at odds): the ground under them and a row on either side rounded, a
     gaussian of ROUND_SIGMA px over the roads' own ground (their bands: no cliff
     beside them averaged in), ROUND_PASSES times at most; never the frozen points
-    (`bends`: the rows' creases, those by a bridge's ramps left out)"""
+    (`bends`: the rows' creases, those by a bridge's ramps left out; `keep`:
+    even_roads': walls, not the roads' ground: left out of the gaussian too)"""
     band = _near_roads(h.shape, cell, roads, halves)
+    if keep is not None:
+        band &= ~keep
     weight = ndimage.gaussian_filter(band.astype(float), ROUND_SIGMA / cell)
     for _ in range(ROUND_PASSES):
         bad = [c > EVEN_CREASE for c in bends(ribbon_creases(h, cell, roads, halves,

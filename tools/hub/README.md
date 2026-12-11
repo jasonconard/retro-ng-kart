@@ -212,7 +212,16 @@ cross-section (its level and slope fitted every
 water, lava, bridges and 40 px of their ramps, the tunnel's tube and portals (rows
 over them not measured: their edges are banks, decks, portals), and the ground round
 the props laid on it as it is (KEEP_PROPS: Frost Peak's vaults and portals, the
-tunnel's portals and sections). Props stand at the ground's height (the engine), so
+tunnel's portals and sections), nor a building's walls (`keep`, `fin["walls_kept"]`:
+Dédale Ninja's castle's terraces, faces and covered parts' walls, every point of its
+base off its road's own floor, `ninja_castle.py` relief: before, the band beyond its
+ribbon's edges raised the base's points at the foot of its first floor's south face to
+the floor's level, 36 px, in three stretches (6 000, 5 520), (6 200, 5 520), (6 320,
+5 520): bastions through its face's panels; and cut its second floor's wall down
+27 px in notches, (6 240, 5 408), (6 408, 5 408); the castle's ribbon is its lane only
+now, `ribbon_half` 30 in circuits.py: the facets under it are its road's own floor,
+its curb's reached a facet up a wall or down a face; `_round_creases` leaves the kept
+points out of its gaussian too). Props stand at the ground's height (the engine), so
 the parapets, galleries and nets follow it. The rows still bending over EVEN_CREASE
 then (the inner side of a tight turn: its points on several rows' lines, at odds) are
 rounded (`_round_creases`): the ground under them and a row on either side set to a
@@ -220,10 +229,11 @@ gaussian of ROUND_SIGMA (12 px) over the roads' own ground (their bands: no clif
 beside them averaged in), ROUND_PASSES (6) times at most. A bump meant by a circuit
 stays, rounded; its banked turns and climbs are straight cross-sections already.
 
-Today: 7 970 points moved (up to 56 px: Frost Peak's ledge over its torrent widened a
-cell under the curb, (16 600, 6 600)); 574 rows over 1 px before (111 over 2.5 px,
+Today: 7 962 points moved (up to 56 px: Frost Peak's ledge over its torrent widened a
+cell under the curb, (16 600, 6 600); 5.5 px at most in Dédale Ninja's castle, none of
+its walls' 3 126 points); 574 rows over 1 px before (111 over 2.5 px,
 15.4 px at most), 10 after (1.4 px at most, where two roads meet, each its own
-cross-section); 1 220 rows bending over 15° before, 21 after (none over 25°).
+cross-section); 1 212 rows bending over 15° before, 23 after (none over 25°).
 
 ### Big props' footings (`footings.py`)
 
@@ -1541,7 +1551,7 @@ Today (base px, props, the export's summary):
 - Dédale Ninja (`ninja-maze`, `module` ninja_castle_map, `castle`): its Japanese
   castle in tiers (tools/ninja_castle_map.py, map 1 536 px, its precise heightmap) at
   x0 5 584, y0 4 224 (square x 5 584–7 120, y 4 224–5 760), turned half round (its
-  court and start in the north, toward the village), sakura, road half 35, `road_red`.
+  court and start in the north, toward the village), sakura, road half 35 (its ribbon 30, its lane: `ribbon_half`), `road_red`.
   In the old maze's square south of its hidden village, between the road from the city,
   Dojo Sakura and the river (the Ruisseau du port, skirting the square 256 px out
   round its south-east corner: `skirt`, see "The order of the export"; before, the
