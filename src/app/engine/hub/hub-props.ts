@@ -9987,8 +9987,8 @@ const PUMPKIN_DARK = "#c05e12";
 const PUMPKIN_STEM = "#5d7a2a";
 const GOURD_GLOW = "#ffb340";
 const GOURD_NECK = "#e08a24";
-const FENCE_WHITE = "#efe8d2";
-const FENCE_WHITE_DARK = "#d6ccb0";
+const FENCE_WHITE = "#fbf6e6";
+const FENCE_WHITE_DARK = "#e2d9c0";
 
 /**
  * Forêt Potage's circuit's own pieces (tools/hub/potage_lights.py), one per variant
@@ -10002,8 +10002,9 @@ const FENCE_WHITE_DARK = "#d6ccb0";
  * - 2: a leek without a lamp, ~36 high;
  * - 4: a round cabbage (radius 7, ~9 high): a pale heart in darker open leaves;
  * - 8: three small pumpkins in a clump (the kart drives through);
- * - 16: a low wall's section, 16 long along x, ~5 high: three logs between two posts;
- * - 32: the same, its logs painted white;
+ * - 16: a low wall's section, 16 long along x, its three thick logs ~10 high between
+ *   two dark posts ~12 high (18 px on the island: seen from far along the track);
+ * - 32: the same, its logs painted white (bright between its dark posts);
  * - 64: a gourd lantern hung from a wooden gallows, ~20 high, its arm toward its
  *   front, the orange gourd glowing (bright)
  */
@@ -10014,7 +10015,7 @@ function potagePropParts(b: LowPolyBuilder, part: PropPart) {
   part(8, 1, 0, () => pumpkins(b));
   part(16, 1, 0, () => logWall(b, [WOOD, WOOD_LIGHT, WOOD], WOOD_DARK));
   part(32, 1, 0, () =>
-    logWall(b, [FENCE_WHITE, FENCE_WHITE_DARK, FENCE_WHITE], WOOD)
+    logWall(b, [FENCE_WHITE, FENCE_WHITE_DARK, FENCE_WHITE], WOOD_DARK)
   );
   part(64, 1, 0, () => gourdLantern(b));
 }
@@ -10171,14 +10172,17 @@ function pumpkins(b: LowPolyBuilder) {
   }
 }
 
-/** A low wall's section along x (see potagePropParts): logs between two posts */
+/**
+ * A low wall's section along x (see potagePropParts): three thick logs between two
+ * posts standing over them (seen from far along the track)
+ */
 function logWall(b: LowPolyBuilder, logs: string[], post: string) {
-  for (const x of [-7.2, 7.2]) {
-    b.prism([x, 0, -1], [x, 0, 5.8], 1.15, 1, 5, post, WOOD_LIGHT);
+  for (const x of [-6.8, 6.8]) {
+    b.prism([x, 0, -1], [x, 0, 12.4], 1.5, 1.3, 5, post, WOOD_LIGHT);
   }
   for (const [n, color] of logs.entries()) {
-    const z = 1 + n * 1.65;
-    b.prism([-8, 0, z], [8, 0, z], 0.85, 0.85, 5, color, WOOD_LIGHT);
+    const z = 1.9 + n * 3.1;
+    b.prism([-8, 0, z], [8, 0, z], 1.5, 1.5, 5, color, WOOD_LIGHT);
   }
 }
 

@@ -662,7 +662,8 @@ export class HubParticles {
   /**
    * Each frame: the weather around the camera (its ground height), the wind's direction
    * (rad, world angle) and strength (HubWind: 0 calm .. ~1.8), the night and the
-   * daylight (0..1)
+   * daylight (0..1), the fireflies of the place whatever the weather (0..1: at least
+   * this many at night, Forêt Potage's circuit)
    */
   update(
     dt: number,
@@ -672,7 +673,8 @@ export class HubParticles {
     windAngle: number,
     windStrength: number,
     night: number,
-    day: number
+    day: number,
+    fireflies = 0
   ) {
     this.time += dt;
     // (the gusts too: the island's wind, at least the weather's)
@@ -682,6 +684,9 @@ export class HubParticles {
     for (const layer of this.layers) {
       const style = layer.style;
       let density = weather[style.key] as number;
+      if (style.key === "fireflies") {
+        density = Math.max(density, fireflies);
+      }
       if (style.night) {
         density *= night;
       }

@@ -8,7 +8,7 @@ potagePropParts, a bit each):
   hanging toward the track; gourd lanterns on their gallows (64) between them, on the
   other side, LANTERN_OUT px out, and POT_LANTERNS round the great pot; each lights
   the ground at night (`spots`: one box on the island's glow map, light_layer);
-- low log walls (16, a section in WALL_WHITE painted white, 32) outside WALL_CORNERS
+- log walls (16, a section in WALL_WHITE painted white, 32; 18 px high) outside WALL_CORNERS
   (map px: the centerline's vertices; round the corner's outer edge and WALL_LEAD px of
   its two straights) and along WALL_RUNS (map px on the centerline, the side, the
   sections), WALL_OUT px from the centerline, in the track's dug shoulder: solid;
@@ -50,12 +50,15 @@ LANTERN_SCALE = (140, 165)
 POT_LANTERNS = (4, 172)
 #: A lamp's bell and a lantern's gourd from their foot toward their front (model
 #: units), their light on the ground: color (sRGB), strength, spread (cells); the
-#: box's margin (cells)
+#: box's margin (cells: the light gone at its edge); their light's strongest (linear:
+#: over the glow maps' own, GLOW_MAX: a clear green-yellow pool under each bell at
+#: night, the track between two lamps left dark)
 LAMP_REACH = 14
-LAMP_LIGHT = ((196, 255, 120), 2.2, 3.1)
+LAMP_LIGHT = ((170, 255, 90), 1.1, 2.8)
 LANTERN_REACH = 6.2
-LANTERN_LIGHT = ((255, 168, 70), 1.4, 2.1)
-LIGHT_PAD = 9
+LANTERN_LIGHT = ((255, 168, 70), 0.8, 2.0)
+LIGHT_PAD = 11
+LIGHT_MAX = 1.0
 #: The low walls: px from the centerline, a section's length (model units), their
 #: scale %, one painted white every this many; the corners walled on their outer
 #: side (map px), px of their straights walled too; the runs on the straights (map px
@@ -335,5 +338,6 @@ def dress_potage_lights(fin, props, prop_types, cell, spec, track, zones, spur,
 
 def light_layer(spots, cell, exposure, strongest):
     """The lamps' and lanterns' light on the ground at night (linear RGB, a pixel per
-    cell, as island1_map.py's glow maps) and its box (cells): one light of the map"""
-    return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
+    cell, as island1_map.py's glow maps) and its box (cells): one light of the map,
+    brighter than the others (LIGHT_MAX)"""
+    return splash_light(spots, cell, exposure, max(strongest, LIGHT_MAX), LIGHT_PAD)

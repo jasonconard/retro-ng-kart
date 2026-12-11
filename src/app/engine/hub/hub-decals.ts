@@ -32,7 +32,8 @@ import { IslandDecal, IslandDecalPage } from "./island";
  * lines, not the texels' stairs; the others stay pixel art (the nearest texel).
  * A `lush` decal (Forêt Potage's circuit: tools/hub/circuits.py `lush`) has thick grass
  * all over its square and LUSH_REACH px round it (hubDecalLush, for hub-grass.ts: the
- * least share of the clumps kept, whatever the biome's clearings).
+ * least share of the clumps kept, whatever the biome's clearings; for hub.service.ts:
+ * fireflies over it at night, LUSH_FIREFLIES).
  *
  * The decals' images are packed into a few atlas pages (tools/hub/decal_atlas.py:
  * 4096 texels a side at most, each image at a multiple of 64 texels, padded up to one
