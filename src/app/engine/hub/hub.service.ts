@@ -3,6 +3,7 @@ import { disposeHubDecals, HUB_DECALS, setHubDecals } from "./hub-decals";
 import { decalSurface } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
+import { setHubHeadlights } from "./hub-headlights";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
@@ -705,6 +706,7 @@ export class HubService {
     this.particles = null;
     this.wake?.dispose();
     this.wake = null;
+    setHubHeadlights(0, 0, 0, 0, 0, false);
     this.wadeLine = null;
     this.wade = 0;
     this.sink = 0;
@@ -1484,6 +1486,14 @@ export class HubService {
       (this.paused ||
         player.safeUntil <= now ||
         Math.floor(now / 80) % 2 !== 0);
+    setHubHeadlights(
+      obj.position.x,
+      obj.position.y,
+      obj.position.z,
+      cos,
+      sin,
+      fall.visible
+    );
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
