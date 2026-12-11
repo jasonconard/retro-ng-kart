@@ -60,6 +60,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from footings import facet_heights
+from forest_relief import forest_hills
 from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
 from ninja_castle import CASTLE_TYPES, castle, lay_castle, off_spur, relief, spin
@@ -319,13 +320,28 @@ CIRCUITS = [
         # soup_forest.py dresses it: the great pot just off the square's south-east
         # corner), half turned (its start on its east side, heading south); a spur
         # road from the road to Valhalla west to the track just before its start
-        # (island1_map.py). Flat (no heightmap): set on the forest floor
+        # (island1_map.py). Its map flat (no heightmap), set on the forest floor; its
+        # relief here drawn for the island only (`hills`, forest_relief.py: map px
+        # before it is turned): level on its starting grid, a first rise up its north
+        # side, a dip in the notch, up the knoll of its north-east corner, down its
+        # east side to the dell of its south side, back up to its start; a wooded
+        # knoll in its middle, the knoll's top and the dell's bottom off the track
         "id": "soup-forest",
         "x0": 8720, "y0": 6416, "turns": 2,
         # (the circuit's half and its edge's 4 px)
         "road_half": 50,
         "built": True,
         "biome": "forest",
+        "hills": {
+            # (x, y on the centerline, the track's height px there)
+            "profile": [(170, 800, 0), (190, 640, 0), (215, 480, 0), (250, 350, 4),
+                        (450, 165, 24), (715, 235, 8), (990, 180, 54), (1070, 190, 56),
+                        (1135, 400, 30), (950, 630, 6), (1110, 870, -10),
+                        (950, 1100, -24), (700, 1075, -34), (440, 1130, -20),
+                        (200, 1000, -6), (150, 900, 0)],
+            # (x, y, height px, radius px)
+            "mounds": [(590, 580, 54, 160), (930, 350, 62, 130), (690, 960, -14, 100)],
+        },
     },
     {
         # Circuit Tina: its racetrack in the meadow north of the crossroads where the
@@ -1225,6 +1241,9 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         # (Frost Peak's snow beside its turns at the tunnels' foot levelled, its bank
         # beyond: frost_run.py)
         h_rel = flatten_turns(cx, cy, h_rel, water)
+    if "hills" in spec:
+        # (a flat map's relief on the island, its track level across: forest_relief.py)
+        h_rel = forest_hills(spec, _centerline(spec), cx, cy, start_grid(spec)[0])
 
     # The island's ground around the square: its median there is the circuit's 0
     ring = np.zeros((H, W), bool)

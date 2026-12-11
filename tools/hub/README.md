@@ -1426,7 +1426,17 @@ Today (base px, props, the export's summary):
   world/props/dojo.ts) and `dojowall` (1 wall 24 long, 2 stone lantern, 4 bamboo fence),
   their solids per variant (SOLID_VARIANTS: the gate open in its middle); 164 props.
 - Forêt Potage (`soup-forest`, `built`): x0 8 720, y0 6 416, 2 turns, forest, road half
-  50, flat at 96 px. North-west of its soup kitchen (former site SOUP_JUNCTION (0.36,
+  50, its map flat, set at 96 px with a relief of its own on the island (`hills`,
+  `forest_relief.py`: the track's height along its lap from `profile` points, smoothed
+  round the loop over PROFILE_SMOOTH 80 px; no camber: the road, and SHOULDER 28 px
+  beyond, at its centerline's height, then eased over REACH 260 px into the forest's
+  own ground: `mounds` and a faint roll, ROLL 5 px, SEED + 2720; the square's border
+  keeps its relief, the ring eases the island into it). The lap: level on the starting
+  grid (within 0.1 px), a first rise (+20), the knoll of its south-west corner (147 px
+  at (8 968, 7 519)), down to the dell of its north side (65 px at (9 309, 6 625)),
+  back up to its start: 82 px of relief, 15 % at the steepest, 4 px across the road
+  at most; a wooded knoll in its middle (+54 at (9 409, 7 115)). The race keeps its
+  flat map. North-west of its soup kitchen (former site SOUP_JUNCTION (0.36,
   0.39)). Start (9 799, 7 102) on its east side heading south; spur `[SOUP_ROAD,
   SOUP_BEND, SOUP_TRACK]` from Valhalla's road (10 497, 7 267). Sprites: carrots
   `soupprop` 2 (60 %), broccoli `soupprop` 4 (50 %), toadstools `mushroom` (72 %); 73
