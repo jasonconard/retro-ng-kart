@@ -175,6 +175,11 @@ export interface IslandInfo {
    */
   towers?: [number, number, number, number][];
   rivers: [number, number][][];
+  /**
+   * The big rivers' fords (tools/hub/fords.py: shallow from bank to bank): x, y, the
+   * stream's way there (degrees), the water's width (px), the river's index
+   */
+  fords?: [number, number, number, number, number][];
   propTypes: string[];
   minimap: string;
   minimapScale: number;

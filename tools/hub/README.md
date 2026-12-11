@@ -88,7 +88,8 @@ placed where it was; most remove the plants under their own pieces.
     no bump nor edge across it. Then `glow_atlas`: the
     glow map; the sites, `snow_fringe` (`snow_fringe.py`: Frost Peak's and Patinoire
     Glacier's snow eased into the rock, their firs), and `clear_arches` (`arches.py`):
-    nothing in the sites' arches. The tremplins (`lay_river_jumps`), then
+    nothing in the sites' arches. The tremplins (`lay_river_jumps`, off:
+    `RIVER_JUMPS`), the big rivers' fords (`lay_fords`, `fords.py`), then
     `settle_falls` (`waterfalls.py`) on the heights as written: every fall's veil
     slid onto its pools (see "Waterfalls and rapids").
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
@@ -384,11 +385,21 @@ on what lies within a few cells of it).
   quay's wall or a bridge, in the city biome (its harbour and canals: walls), and
   within FALL_CLEAR (2) cells of a fall (two neighbouring water surfaces more than
   FALL_STEP 6 px apart).
-- The shore map (`shore.png`) gains a green channel: the wadeable water (a pixel lit
-  when any of the 2 x 2 points it stands for is, so a stream narrower than a pixel
-  still shows). `hub-water.ts` paints it as fords: lighter turquoise, bluer as it
-  deepens, its edge 44 px from the shore (halfway to the first deep points), hardly
-  wobbling.
+- A narrow watercourse (`narrow_water`: water at most NARROW 3 points across, what an
+  opening by a 4 x 4 square takes away, in pieces of 6 points at least, not the sea's
+  notches nor the city's canals) is level 3 from end to end, whatever its slope and
+  banks: the kart drowned in the brook at (13 656, 4 083), one cell wide, because its
+  surface stepping 6 px a cell down the slope read as a fall.
+- The fords' levels (`fords.py`, below) are kept where they are higher.
+- The shore map (`shore.png`) has a green channel, the water's color: the level
+  (`SHORE_WADE` 0 / 150 / 205 / 255; `shore_green`: a pixel with no wadeable point of
+  its own takes 0.6 x the shallowest beside it, so a brook between two pixels still
+  shows and the shallows' edge is not carried over the deep water). `hub-water.ts`
+  paints all the wadeable water light turquoise (lighter the shallower, the bed's
+  pebbles as a faint pattern), easing into the deep blue over ~32 px; the shore's own
+  band is now a 14 px rim (46 before), so deep water is blue up to its banks and the
+  light water is the one the kart can drive in. One texture read more than before,
+  no new texture. The maps (minimap.png, map.png) draw it in `SHALLOW_COLOR`.
 - `far_terrain.py` drops the bits from far.bin (no kart afar). An older region file has
   them all 0: all its water deep, as before.
 - The engine (`island.ts`): a point's depth share (land 0, levels 1/3, 2/3, 1, deep 2)
@@ -398,10 +409,35 @@ on what lies within a few cells of it).
   throws a few droplets behind it (`Splashes`, 6 splashes pooled). A bank whose nearest
   point is the sea (its ground a wall) is driven on when that water is wadeable.
 
-Today: 38 475 wadeable points (6 % of the liquid water); all 10 streams, the Ruisseau
-du port's upper course (48 of its 152 line points), none of the two big rivers' middle.
+Today: 40 218 wadeable points (6 % of the liquid water); all 10 streams, the Ruisseau
+du port's upper course, the two big rivers at their 43 fords.
 shore.png 78 -> 106 KB, the region files unchanged in size. Try it: the Ruisseau du
 port's ford at (7 352, 4 771) facing 62, a beach at (1 879, 7 255) facing 230.
+
+### The big rivers' fords (`fords.py`)
+
+`SEED + 2750`. Instead of the tremplins: every ~600 px along the Grand fleuve and the
+Rivière de la jungle (`FORD_RIVERS`), a band across the water, 80 to 120 px long along
+the stream (its edges waved), shallow from bank to bank (level 3 on the shore's edge,
+2 across, 1 on its rim along the stream), its banks cut down to 2 px over the water
+rising 20 % (their sides 50 %: no wall), the plants, stones, lilies and fish in it
+taken away. Laid last of the relief (after the streams and every prop, before the
+heights and the shallows are written).
+
+- A place is valid (`ford_valid`, the same function in the export and in the check)
+  when it is liquid river water with land on both sides within 16 cells all along the
+  band (not a lake, the sea, the ice, the city), 150 px from a bridge, 112 px from a
+  fall, its water level within 6 px, its banks' cut at most 46 px deep and touching no
+  road, tunnel, circuit's square nor made thing.
+- From the source down: the next ford 520 to 680 px after the one before, the best
+  valid point between 400 and 780 px on (the least cut, the nearest to the target);
+  none there: the first valid point further down.
+- island.json `fords`: [x, y, the stream's way (degrees), the water's width, river].
+
+Today: 23 on the Grand fleuve (the first at (14 541, 5 378), then (13 194, 6 357),
+(12 125, 7 589)... down to (13 424, 19 309)), 20 on the Rivière de la jungle
+((20 097, 6 633), (21 447, 8 367)... (27 550, 13 331)); 544 to 640 px apart but round
+the bridges, the falls, the forest's lake and the gorges; the deepest cut 9 px.
 
 ### Bridges (`bridges.py`)
 
@@ -2881,7 +2917,10 @@ the island's roads before the decks beside the abutments: road 0 (3 420, 11 483)
 road 6 (13 439, 6 656) 51°, road 7 (21 687, 9 218) 48°, road 5 (11 295, 9 541)
 46°...); rivers_cut 0 of 3
 rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only
-one a circuit cut); heights 0..1 484 px. `river_jumps`: the tremplins' pairs
+one a circuit cut); heights 0..1 484 px. `fords`: no stretch of the two big rivers over 800 px
+without a ford where `ford_valid` allows one, each ford waded from bank to bank on
+three lines a cell apart (no deep point, a bank the kart drives out by);
+`narrow_deep`: no point of a narrow watercourse deep (0 of 3 087). `river_jumps`: the tremplins' pairs
 (`river_jumps.py` check_pairs): each take-off ramp with a landing ramp facing it in line
 (within 12 px, 3°), the crossing re-simulated on the exported heights: it must pass at
 100cc's full speed and fall in slow.

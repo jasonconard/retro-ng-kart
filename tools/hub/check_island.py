@@ -12,7 +12,9 @@ signpost's destination lost (signposts.py, SIGNPOST_SITES), a road's ribbon off 
 ground the kart rolls on (road_surface.py: bumps) or its slope breaking at a row (a
 dihedral across it: kinks), Lava Works' valley of forges' lava cut
 in pieces or its pieces in the lava (forge_valley.py), a fall's veil in the air over its
-cliff or its pool (waterfalls.py settle_falls). Prints a report; exits 1 when something is beyond the tolerances (the
+cliff or its pool (waterfalls.py settle_falls), a big river's stretch with no ford
+where one could be or a ford not waded from bank to bank (fords.py), a narrow
+watercourse deep (shallows.py narrow_water). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -31,6 +33,8 @@ from boost_pads import pad_faults
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from river_jumps import check_pairs as check_jumps
+from fords import FORD_RIVERS, ford_faults
+from shallows import narrow_water
 from circuits import CIRCUITS, _shell_inner, check_grids, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
@@ -201,6 +205,10 @@ KINK_NEAR_DECK = 96
 #: at (7 028, 5 654)), nor ending dry before its mouth in the sea, a lake or other
 #: water; sampled every RIVER_STEP px
 RIVER_GAP = 48
+#: The big rivers' fords: px along a river from a ford to the next at most, where one
+#: can be laid (fords.py); the narrow watercourses' deep points allowed
+FORD_GAP = 800
+NARROW_DEEP_ALLOWED = 0
 RIVER_STEP = 8
 
 
@@ -855,6 +863,40 @@ def main():
     report["river_jumps"], more = check_jumps(
         h, deep, biomes, [b.get("ground", 1) for b in info["biomes"]], props, types, cell)
     problems += more
+    # The big rivers' fords (fords.py): one every FORD_GAP px at most where one can be
+    # (no bridge, fall, lake, gorge nor made thing there: ford_valid, the export's own
+    # rule read back from the island), each waded from bank to bank (three lines a cell
+    # apart: no deep point, a bank the kart drives out by on both sides)
+    biome_names = [b["id"] for b in info["biomes"]]
+    fords = info.get("fords", [])
+    ford_gaps, ford_broken = ford_faults(h, a, biomes, biome_names, info["rivers"],
+                                         fords, props, types, cell, FORD_GAP)
+    report["fords"] = "%s; %d stretches over %d px without, %d not waded across" % (
+        ", ".join("%d on river %d" % (sum(1 for f in fords if f[4] == r), r)
+                  for r in FORD_RIVERS), len(ford_gaps), FORD_GAP, len(ford_broken))
+    if ford_gaps:
+        problems.append("%d stretches of the big rivers with no ford over %d px, first: "
+                        "%s" % (len(ford_gaps), FORD_GAP, ", ".join(
+                            "river %d from %d to %d px" % g for g in ford_gaps[:6])))
+    if ford_broken:
+        problems.append("%d fords not waded from bank to bank, first: %s" % (
+            len(ford_broken), ", ".join("(%d, %d) %s" % f for f in ford_broken[:6])))
+    # The narrow watercourses (shallows.py narrow_water: a brook narrower than the
+    # kart): never deep (but the city's canals and the sea's notches)
+    liquid = water & ~lava
+    if "snow" in biome_names:
+        liquid &= biomes != biome_names.index("snow")
+    brook = narrow_water(liquid)
+    for name in ("city", "sea"):
+        if name in biome_names:
+            brook &= biomes != biome_names.index(name)
+    drowned = np.argwhere(brook & ((a & 0x0C) == 0))
+    report["narrow_deep"] = "%d (of %d narrow water points)" % (len(drowned),
+                                                                int(brook.sum()))
+    if len(drowned) > NARROW_DEEP_ALLOWED:
+        problems.append("%d points of narrow watercourses deep (allowed %d), first: %s" % (
+            len(drowned), NARROW_DEEP_ALLOWED, ", ".join(
+                "(%d, %d)" % (i * cell, j * cell) for j, i in drowned[:6])))
     # The falls' veils on the relief (waterfalls.py settle_falls): none whose top stands
     # over the ground upstream of its lip, nor whose foot floats over its pool
     veil = types.index("waterfall") if "waterfall" in types else -1
