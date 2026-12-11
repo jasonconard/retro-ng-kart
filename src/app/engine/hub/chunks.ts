@@ -109,6 +109,23 @@ const MIX_REACH = 3;
 
 type Xyz = [number, number, number];
 
+/**
+ * A chunk's facets across and down at a level of detail: CHUNK cells a side, fewer on
+ * the map's last column and last row, each axis on its own (the chunks tile the map
+ * from its first point to its last, no gap between two of them)
+ */
+export function chunkSpans(
+  info: { cols: number; rows: number },
+  cx: number,
+  cy: number,
+  step: number
+): [number, number] {
+  return [
+    Math.ceil(Math.min(CHUNK, info.cols - 1 - cx * CHUNK) / step),
+    Math.ceil(Math.min(CHUNK, info.rows - 1 - cy * CHUNK) / step),
+  ];
+}
+
 interface Chunk {
   cx: number;
   cy: number;
@@ -477,8 +494,12 @@ export class Chunks {
     const cell = info.cell;
     const i0 = cx * CHUNK;
     const j0 = cy * CHUNK;
-    const n = Math.min(CHUNK, info.cols - 1 - i0, info.rows - 1 - j0) / step;
-    const span = Math.ceil(n);
+    // The chunk's facets across and down: each axis cut at the map's own last point
+    // (one count for both left the last column's chunks a row short, the map's
+    // cols - 1 not a multiple of CHUNK: a 16 px trench along their south side, seen
+    // on the east coast at y = 9 216), see `chunkSpans`
+    const [spanX, spanY] = chunkSpans(info, cx, cy, step);
+    const span = Math.max(spanX, spanY);
     // The chunk's points (heights in map px, attributes), (span + 1)²
     const side = span + 1;
     const hs = new Float32Array(side * side);
@@ -559,15 +580,15 @@ export class Chunks {
         this.pushTri(positions, colors, p, attrs, i, j, k, shore);
       }
     };
-    for (let b = 0; b < span; b++) {
-      for (let a = 0; a < span; a++) {
+    for (let b = 0; b < spanY; b++) {
+      for (let a = 0; a < spanX; a++) {
         // (the diagonal from (i, j) to (i + 1, j + 1): as Island.heightAt)
         tri(a, b, a + 1, b, a + 1, b + 1);
         tri(a, b, a + 1, b + 1, a, b + 1);
       }
       yield;
     }
-    this.skirts(positions, colors, hs, as, side, span, len, shore);
+    this.skirts(positions, colors, hs, as, side, spanX, spanY, len, shore);
 
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -1497,18 +1518,17 @@ export class Chunks {
     hs: Float32Array,
     as: Uint16Array,
     side: number,
-    span: number,
+    spanX: number,
+    spanY: number,
     len: number,
     shore: Float32Array
   ) {
     const edges: [number, number, number, number][] = [];
-    for (let k = 0; k < span; k++) {
-      edges.push(
-        [k, 0, k + 1, 0],
-        [k, span, k + 1, span],
-        [0, k, 0, k + 1],
-        [span, k, span, k + 1]
-      );
+    for (let k = 0; k < spanX; k++) {
+      edges.push([k, 0, k + 1, 0], [k, spanY, k + 1, spanY]);
+    }
+    for (let k = 0; k < spanY; k++) {
+      edges.push([0, k, 0, k + 1], [spanX, k, spanX, k + 1]);
     }
     const at = (p: number): [number, number] => [
       shore[p * 2],
