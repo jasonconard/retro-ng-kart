@@ -12,7 +12,9 @@ chute, the walls of its corridors), the floors are terraces on the island's latt
 a point is on floor f when its distance to the keep (the larger of its x and y
 offsets) is at most the floor's edge + EDGE_SNAP, so the step from a floor to the
 one below always falls between two rows (or columns) of points, the lower one within
-(edge + 8, edge + 24] px of the keep: the race's face's foot, its wall standing there.
+(edge + 8, edge + 24] px of the keep: the race's face's foot, its wall standing there
+(that lower row never raised to the road's floor where only the road's curb passes the
+upper one: a floor's lip, no step out of the face).
 Round the stone base, its foot is the moat's water on three sides (from the first
 row of points off the base), the court's gravel on the court's side. The chute's deck
 is the road's height out to CHUTE_DECK px past its curb (its rails on it). Every dry point
@@ -133,6 +135,12 @@ RAIL_LENGTH = 16
 #: px: the chute's deck (the road's height) out to this past its curb (relief)
 CHUTE_DECK = 16
 
+#: px: the hub's ribbon at most this far past a floor's last row of points drawn in
+#: (ribbon_on_floors: its curb's width and a px, the lane itself never past the row
+#: where the relief leaves the lip to the floor below), to LIP_CLEAR px inside it
+LIP_OVER = 6
+LIP_CLEAR = 1
+
 _CASTLE = {}
 
 
@@ -192,12 +200,28 @@ def relief(spec, size, cx, cy, ii, jj, h_rel, water, road, spur, cell):
     # road's own surface, past its curb under the walls: the floor flat across, sloping
     # only along the way; no facet tilted up into a wall or down to a terrace)
     floor = ndimage.maximum_filter(t["d"] < t["edge"], size=2 * cell - 1)[cy, cx]
-    kept |= floor
-    h_rel = np.where(floor, t["road_h"][cy, cx], h_rel)
     # (the race's ground off its road and walls: the court, the land past the moat)
     terrace = t["castle"][cy, cx].astype(np.float64)
     for level, edge in zip(mod.LEVELS, mod.HALVES):
         terrace = np.where(cheb <= edge + EDGE_SNAP, level, terrace)
+    # (but a floor's lip: the first row of points past a floor's last one, off the
+    # road, where the road lies flat on that floor and only its curb, not its lane,
+    # reaches the facets down to them: the lower floor's, the floor's face straight
+    # between the two rows; the chicane's curb a few px past the second floor's last
+    # row raised six of them into a lone step out of the south face, x 6 096 to
+    # 6 176, y 5 520. The hub's ribbon is drawn in off the lip there: ribbon_on_floors)
+    lane = ndimage.maximum_filter(t["d"] < t["edge"] - mod.CURB,
+                                  size=2 * cell - 1)[cy, cx]
+    road_h = t["road_h"][cy, cx]
+    lip = np.zeros(floor.shape, bool)
+    for level, edge in zip(mod.LEVELS, mod.HALVES):
+        lip |= (cheb > edge + EDGE_SNAP) & (cheb <= edge + EDGE_SNAP + cell) & (
+            np.abs(road_h - level) < 0.5) & (terrace < level - 1)
+    lip &= floor & ~lane & ~kept & (t["d"] >= t["edge"])[cy, cx] & ~np.isin(
+        t["kind"], ("chute", "kick"))[cy, cx]
+    floor &= ~lip
+    kept |= floor
+    h_rel = np.where(floor, road_h, h_rel)
     # (round the base, its foot: the court on its side, the moat on the others)
     band = (cheb > mod.HALVES[0] + EDGE_SNAP) & (cheb <= mod.MOAT_IN)
     court_side = (dx * court[0] + dy * court[1]) >= np.maximum(
@@ -221,9 +245,44 @@ def relief(spec, size, cx, cy, ii, jj, h_rel, water, road, spur, cell):
     shore = ndimage.binary_dilation(water, np.ones((3, 3), bool)) & ~water
     h_rel = np.where(shore, np.maximum(h_rel, WATER_SURFACE + BANK), h_rel)
     print("castle: terraces on the lattice, %d moat points, %d kept on the race's "
-          "heights" % (water.sum(), kept.sum()))
+          "heights, %d points of a floor's lip left to the floor below" % (
+              water.sum(), kept.sum(), lip.sum()))
     walls = ~floor & (cheb <= mod.HALVES[0] + EDGE_SNAP)
     return h_rel, water, road, walls
+
+
+def ribbon_on_floors(road, spec, size, cell, half):
+    """The circuit's road in the hub (its ribbon's centreline, island px, `half` wide
+    either side) drawn in off the floors' lips: where it lies flat on a floor and its
+    ribbon's edge passes that floor's last row of points by LIP_OVER px at most (the
+    curb of the chicane on the second floor's south edge, 4 px), its points moved in
+    by as much: the ribbon whole on the floor, the row past it the lower floor's
+    (relief). Returns the road and the number of points moved"""
+    mod, t = castle()
+    from circuits import unturn
+    keep_c, _ = _turned(spec, size)
+    pts = np.array(road, np.float64)
+    ahead = np.roll(pts, -1, axis=0) - np.roll(pts, 1, axis=0)
+    ahead[0], ahead[-1] = pts[1] - pts[0], pts[-1] - pts[-2]
+    ahead /= np.maximum(np.hypot(ahead[:, 0], ahead[:, 1]), 1e-9)[:, None]
+    # (the ribbon's reach from its middle along x and along y: its normal's)
+    reach = half * np.abs(ahead[:, ::-1])
+    mx, my = unturn(pts[:, 0] - spec["x0"], pts[:, 1] - spec["y0"], size, spec["turns"])
+    mx = np.clip(np.round(mx), 0, size - 1).astype(int)
+    my = np.clip(np.round(my), 0, size - 1).astype(int)
+    road_h = t["road_h"][my, mx]
+    moved = np.zeros(len(pts), bool)
+    for level, edge in zip(mod.LEVELS, mod.HALVES):
+        x0, x1, y0, y1 = _square(keep_c, edge + EDGE_SNAP, spec, cell, inside=True)
+        on = np.abs(road_h - level) < 0.5
+        for axis, lo, hi in ((0, x0, x1), (1, y0, y1)):
+            for sign, line in ((-1, lo), (1, hi)):
+                over = sign * (pts[:, axis] - line) + reach[:, axis]
+                lip = on & (over > -LIP_CLEAR) & (over <= LIP_OVER)
+                pts[lip, axis] -= sign * np.ceil(over[lip] + LIP_CLEAR)
+                moved |= lip
+    out = [[int(round(x)), int(round(y))] for x, y in pts]
+    return out, int(moved.sum())
 
 
 def _dense(points, step):
