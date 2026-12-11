@@ -1644,7 +1644,13 @@ Today (base px, props, the export's summary):
   16 px (ceiling 26 px, a paper lantern 16 on every other one), 128 the chute's rails
   (the race's `castle-rail`: a section from each post to the next, red lacquered
   posts and rails, a timber skirt 44 px down over the floors under the chute; solid),
-  the galleries and rails leaning with the road (SLOPED_PROPS 256: hue = bits + 256 ×
+  256 a face with nothing over the upper floor along a floor's lip (a gallery's dark
+  timber wall carried down as a skirt over the top of the bank between the two rows,
+  8 px out of the upper one, its top boarded back to it, its ends closed, no solid:
+  4 sections of 28 px under the chicane's gallery, x 6 080 to 6 192, y 5 520, where
+  a face's roof would lie over the lane and the top of the bank showed bare and
+  brown; the bank's stone under it as on either side),
+  the galleries and rails leaning with the road (SLOPED_PROPS 512: hue = bits + 512 ×
   code; the rails' lift unclamped upward, `free`); `castlekeep` 1 the keep (five
   white storeys under curved roofs, their eaves' corners turned up, gables
   (chidori-hafu) on the first and third, on a battered stone platform, ~190 px over the
@@ -2198,7 +2204,15 @@ SPUR_KEEP 80 px of the spur road, POT_CLEAR 215 px of the pot (but its lanterns)
 rotation 150, (9 080, 7 500) rotation 290; at night `H.clock.force(23)`. In the
 game, fireflies drift over the circuit's square from dusk to dawn whatever the weather
 (hub.service.ts LUSH_FIREFLIES: the weather's `fireflies` particles, at least this
-dense on a `lush` decal and LUSH_REACH px round it; none by day).
+dense on a `lush` decal and LUSH_REACH px round it; none by day). They gather round
+the leek lamps' bells and the lanterns' gourds, so along the track (hub-particles.ts
+`gatherAt`: a firefly within LIGHT_PULL 220 px of a light is drawn nearer to the
+nearest one, at 0.3 of its distance next to it, where it is at 220 px and half way
+to the next light, so none jumps; away from every light one in three only is drawn).
+The pool's own points moved, no other mesh: at (9 790, 7 330), 25 lights within 960
+px (looked up among the regions' props every 160 px driven or 2 s, island.ts
+`propsNear`), 187 fireflies, 106 lit at a time, 61 of them within 100 px of a light
+(39 of 92 with a 130 px pull, spread evenly before).
 
 ### Forêt Potage's soup kitchen (`soup_forest.py`)
 

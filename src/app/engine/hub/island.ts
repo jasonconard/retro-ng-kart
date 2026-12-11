@@ -970,6 +970,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     33: NINJA_FACE_WALL,
     65: NINJA_FACE_WALL,
     97: NINJA_FACE_WALL,
+    // (a face along a floor's lip: a skirt on the bank, off the floors, no solid)
+    256: 0,
     2: NINJA_BASE_EDGE,
     4: NINJA_PARAPET_WALL,
     8: NINJA_GALLERY_WALLS,
@@ -1069,8 +1071,9 @@ export const SLOPED_PROPS: Record<string, number> = {
   // its chairlift's spans on its cables', frost_run.py)
   frostvault: 32,
   // (Dédale Ninja's covered galleries over its stairs and its chute's rails,
-  // ninja_castle.py; its walls, base and parapets level, their hue under the span)
-  castlewall: 256,
+  // ninja_castle.py; its walls, base and parapets level, their hue under the span:
+  // nine bits, the ninth its faces with nothing over the upper floor)
+  castlewall: 512,
   // (the dragon's skeleton: each piece on the rough ground along its y, its rib
   // cage's feet on theirs, dragon_bones.py)
   dragonbone: 256,
@@ -1447,6 +1450,47 @@ export class Island implements TerrainProvider {
       }
     }
     return Promise.all(jobs);
+  }
+
+  /**
+   * The props of a type among the regions loaded whose variant has one of `bits`,
+   * within `radius` map px of a point (the larger of its x and y offsets)
+   */
+  propsNear(
+    type: number,
+    bits: number,
+    x: number,
+    y: number,
+    radius: number
+  ): IslandProp[] {
+    const size = this.info.region * this.info.cell;
+    const found: IslandProp[] = [];
+    for (
+      let ry = Math.floor((y - radius) / size);
+      ry <= Math.floor((y + radius) / size);
+      ry++
+    ) {
+      for (
+        let rx = Math.floor((x - radius) / size);
+        rx <= Math.floor((x + radius) / size);
+        rx++
+      ) {
+        if (rx < 0 || ry < 0 || rx >= this.info.regionCols) {
+          continue;
+        }
+        for (const prop of this.regions.get(this.key(rx, ry))?.props ?? []) {
+          if (
+            prop.type === type &&
+            ((prop.hue ?? 0) & bits) !== 0 &&
+            Math.abs(prop.x - x) <= radius &&
+            Math.abs(prop.y - y) <= radius
+          ) {
+            found.push(prop);
+          }
+        }
+      }
+    }
+    return found;
   }
 
   /** Forgets the regions far from a point (memory on the phones) */

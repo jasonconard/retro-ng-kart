@@ -181,6 +181,23 @@ const LIGHT_WEATHER = 0.35;
  * the weather: their density (the weather's `fireflies`, hub-particles.ts)
  */
 const LUSH_FIREFLIES = 0.9;
+/**
+ * They gather round its lights (hub-particles.ts gatherAt): `potageprop`'s leek lamps
+ * (1) and gourd lanterns (64, tools/hub/potage_lights.py), at their bell or gourd,
+ * this far from their foot toward their front (model units: LAMP_REACH,
+ * LANTERN_REACH there). Those within LIGHTS_REACH px of the kart (the fireflies' box
+ * and a light's pull), looked up again every LIGHTS_STEP px driven or LIGHTS_EVERY s
+ * (a region loaded since)
+ */
+const FIREFLY_LIGHTS = "potageprop";
+const FIREFLY_LIGHT_BITS: readonly (readonly [number, number])[] = [
+  [1, 14],
+  [64, 6.2],
+];
+const LIGHTS_REACH = 960;
+const LIGHTS_STEP = 160;
+const LIGHTS_EVERY = 2;
+const NO_LIGHTS: readonly number[] = [];
 /** A teleport next to a tree or a building looks this far for a free place (px) */
 const TELEPORT_SEARCH = 240;
 /** ...and this far from any of them all round (the kart, its camera behind it: px) */
@@ -299,6 +316,10 @@ export class HubService {
   /** The wind: its direction and speed (the grass, the leaves, the particles) */
   private readonly wind = new HubWind();
   private particles: HubParticles | null = null;
+  /** The fireflies' lights near the kart (their x, y in the scene), where and when
+   * they were looked up (fireflyLights) */
+  private lights: number[] = [];
+  private lightsAt = [Number.NaN, Number.NaN, 0];
   /** What the kart stirs wading (spray, foam ring), its sprite's waterline */
   private wake: WadeWake | null = null;
   private wadeLine: WadeLine | null = null;
@@ -1661,6 +1682,37 @@ export class HubService {
    * The hour goes on and the weather with it: the light, the sky, the fog, the sea, the
    * particles, the ground of each biome, the kart's colors and grip
    */
+  /**
+   * The fireflies' lights near the kart (map px): their x, y in the scene, kept from
+   * a look-up to the next (FIREFLY_LIGHTS)
+   */
+  private fireflyLights(x: number, y: number): readonly number[] {
+    const island = this.island;
+    const [atX, atY, at] = this.lightsAt;
+    const now = performance.now() / 1000;
+    if (
+      !island ||
+      (Math.hypot(x - atX, y - atY) < LIGHTS_STEP &&
+        Math.abs(now - at) < LIGHTS_EVERY)
+    ) {
+      return this.lights;
+    }
+    this.lightsAt = [x, y, now];
+    this.lights.length = 0;
+    const type = island.info.propTypes.indexOf(FIREFLY_LIGHTS);
+    for (const [bit, reach] of FIREFLY_LIGHT_BITS) {
+      for (const prop of island.propsNear(type, bit, x, y, LIGHTS_REACH)) {
+        // (a model's front, its +y: along the map's (-sin, -cos); the scene's y up)
+        const out = reach * prop.scale;
+        this.lights.push(
+          prop.x - Math.sin(prop.rotation) * out,
+          -(prop.y - Math.cos(prop.rotation) * out)
+        );
+      }
+    }
+    return this.lights;
+  }
+
   private updateSky(delta: number, camera: Vector3, x: number, y: number) {
     const dt = Math.min(0.1, delta / 1000);
     this.clock.advance(delta);
@@ -1695,6 +1747,7 @@ export class HubService {
     });
     this.wind.update(dt, local.wind, this.clock.total());
     advanceHubTime(dt);
+    const lush = hubDecalLush(x, y);
     this.particles.update(
       dt,
       local,
@@ -1704,7 +1757,8 @@ export class HubService {
       this.wind.strength,
       sky.night,
       day,
-      hubDecalLush(x, y) * LUSH_FIREFLIES
+      lush * LUSH_FIREFLIES,
+      lush > 0 && sky.night > 0 ? this.fireflyLights(x, y) : NO_LIGHTS
     );
     // (no rain nor snow in a tunnel)
     this.particles.group.visible = this.terrain.inside < 0;

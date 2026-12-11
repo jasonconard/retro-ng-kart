@@ -2170,7 +2170,7 @@ describe("hub props: Dédale Ninja's castle", () => {
   }
 
   it("draws each piece as a part, one bit each", () => {
-    for (const bit of [1, 2, 4, 8, 16, 32, 64, 128]) {
+    for (const bit of [1, 2, 4, 8, 16, 32, 64, 128, 256]) {
       expect(
         variant("castlewall", bit).count,
         `castlewall ${bit}`
@@ -2182,7 +2182,7 @@ describe("hub props: Dédale Ninja's castle", () => {
         `castlekeep ${bit}`
       ).toBeGreaterThan(0);
     }
-    expect(SLOPED_PROPS["castlewall"]).toBe(256);
+    expect(SLOPED_PROPS["castlewall"]).toBe(512);
   });
 
   it("draws its covered galleries' ceiling over the road, its walls beyond it", () => {
@@ -2215,6 +2215,8 @@ describe("hub props: Dédale Ninja's castle", () => {
     for (const key of [1, 33, 65, 97, 2, 4, 128]) {
       expect(SOLID_VARIANTS["castlewall"][key], `${key}`).toBeDefined();
     }
+    // (a face along a floor's lip: on the bank, nothing to stop on the road)
+    expect(SOLID_VARIANTS["castlewall"][256]).toBe(0);
   });
 
   it("draws the keep tall within its platform, and poorer afar", () => {
@@ -2242,6 +2244,34 @@ describe("hub props: Dédale Ninja's castle", () => {
     // (its walls within its foot; only its eaves out past it)
     expect(variant("castlekeep", 64, hx).count).toBeGreaterThan(0);
     expect(hx).toBe(hy);
+  });
+
+  it("draws a face along a floor's lip with nothing over the upper floor", () => {
+    const geometry = propModel("castlewall");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    let back = 0;
+    let front = -Infinity;
+    let top = 0;
+    let foot = Infinity;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) === 256) {
+        back = Math.min(back, position?.getY(i) ?? 0);
+        front = Math.max(front, position?.getY(i) ?? 0);
+        top = Math.max(top, position?.getZ(i) ?? 0);
+        foot = Math.min(foot, position?.getZ(i) ?? 0);
+      }
+    }
+    // (a skirt on the bank between the two rows: off the lower floor, its foot in
+    // the bank's slope)
+    expect(front).toBeLessThan(0);
+    expect(foot).toBeGreaterThan(0);
+    expect(foot).toBeLessThan((NINJA_FACE.rise * -front) / NINJA_FACE.back);
+    // (its top boarded back to the upper floor's row of points, no further: the
+    // road's ribbon inside that row; under a px over the upper floor)
+    expect(back).toBe(-NINJA_FACE.back);
+    expect(top - NINJA_FACE.rise).toBeLessThan(1);
+    expect(top).toBeGreaterThan(NINJA_FACE.rise);
   });
 
   it("draws its white walls pale even turned from the sun (over 1, under the glow)", () => {
