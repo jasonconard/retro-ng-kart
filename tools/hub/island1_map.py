@@ -3144,7 +3144,7 @@ def export(data, out_dir, holes=()):
     # it (last of the relief: road_surface.py; the props laid on it as it is kept)
     moved, most, before, after, bent, unbent = even_roads(
         fin["h"], fin["attrs"], CELL, all_roads, road_halves, road_styles, props,
-        PROP_TYPES)
+        PROP_TYPES, fin.get("walls_kept"))
     print("roads evened: %d points moved (up to %.1f px), their ribbons' worst gap "
           "%.1f px, now %.1f; rows bending over their limit %d, now %d" % (
               moved, most, before, after, bent, unbent))

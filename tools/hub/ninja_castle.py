@@ -171,7 +171,9 @@ def relief(spec, size, cx, cy, ii, jj, h_rel, water, road, spur, cell):
     """The square's relief, water and road (its points: the map's px under them cx,
     cy; the island's ii, jj from its corner) laid for the hub (see the module's
     docstring); `spur`: the spur road's points (island px). Returns h_rel, water,
-    road"""
+    road, and its walls: the points of its base and floors off its road's own
+    surface (its terraces, its faces, its covered parts' walls: the roads' evening
+    leaves them, road_surface.py even_roads' `keep`)"""
     mod, t = castle()
     keep_c, court = _turned(spec, size)
     X = spec["x0"] + ii * cell
@@ -220,7 +222,8 @@ def relief(spec, size, cx, cy, ii, jj, h_rel, water, road, spur, cell):
     h_rel = np.where(shore, np.maximum(h_rel, WATER_SURFACE + BANK), h_rel)
     print("castle: terraces on the lattice, %d moat points, %d kept on the race's "
           "heights" % (water.sum(), kept.sum()))
-    return h_rel, water, road
+    walls = ~floor & (cheb <= mod.HALVES[0] + EDGE_SNAP)
+    return h_rel, water, road, walls
 
 
 def _dense(points, step):

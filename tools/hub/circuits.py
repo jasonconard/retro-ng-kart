@@ -443,6 +443,10 @@ CIRCUITS = [
         "x0": 5584, "y0": 4224, "turns": 2,
         # (the circuit's HALF and CURB, its court's wider)
         "road_half": 35,
+        # (its ribbon its lane only, HALF: the facets under it are its road's own
+        # floor, ninja_castle.py relief; its curb's would reach a facet up a wall or
+        # down a floor's face where its lane runs along them)
+        "ribbon_half": 30,
         # (its road: the grounds' full speed, red 255; the green is its grip)
         "road_red": True,
         "biome": "sakura",
@@ -1110,7 +1114,7 @@ def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None,
         props += p
         if r is not None:
             roads.append(r)
-            halves.append(spec["road_half"])
+            halves.append(spec.get("ribbon_half", spec["road_half"]))
         if ramp is not None and "link" in spec:
             # (its link's ribbon: from the spur road's end on)
             roads.append([[int(round(x)), int(round(y))]
@@ -1235,8 +1239,8 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
     if spec.get("castle"):
         # (its floors terraced on the island's points, its moat, the causeway of its
         # spur road: ninja_castle.py)
-        h_rel, water, road = relief(spec, size, cx, cy, ii, jj, h_rel, water, road,
-                                    ramp, cell)
+        h_rel, water, road, walls = relief(spec, size, cx, cy, ii, jj, h_rel, water,
+                                           road, ramp, cell)
     if spec.get("run"):
         # (Frost Peak's snow beside its turns at the tunnels' foot levelled, its bank
         # beyond: frost_run.py)
@@ -1332,6 +1336,11 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         if "banks_kept" not in fin:
             fin["banks_kept"] = np.zeros(fin["h"].shape, bool)
         fin["banks_kept"][sl] = True
+        # (its terraces and walls as they are too: the roads' evening moves its
+        # road's own floor only, road_surface.py even_roads)
+        if "walls_kept" not in fin:
+            fin["walls_kept"] = np.zeros(fin["h"].shape, bool)
+        fin["walls_kept"][sl] = walls
     # (a circuit at the sea: its water the sea's)
     fin["sea"][sl] = water if spec.get("sea") else False
     if deck.any():

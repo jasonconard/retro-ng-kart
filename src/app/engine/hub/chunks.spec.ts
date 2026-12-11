@@ -98,6 +98,49 @@ describe("Chunks", () => {
     chunks.dispose();
   });
 
+  it("folds no ribbon over itself in a turn tighter than its half width", () => {
+    const island = fakeIsland();
+    // (a circuit's wide track round a hairpin of 20 px, a trail's sharp bend)
+    island.info.roads = [
+      [
+        [1200, 1400],
+        [1500, 1400],
+        [1520, 1420],
+        [1500, 1440],
+        [1200, 1440],
+      ],
+      [
+        [1300, 1700],
+        [1500, 1700],
+        [1480, 1600],
+      ],
+    ];
+    island.info.roadHalves = [52, 13];
+    island.info.roadStyles = ["road", "trail"];
+    const parent = new Group();
+    const chunks = new Chunks(island, parent, 1, 1, 0);
+    chunks.update(x, y, Infinity);
+    const center = meshes(parent).find(
+      (mesh) => mesh.position.x === 1024 && mesh.position.y === -1024
+    );
+    const ribbon = center?.children[0] as Mesh;
+    const at = ribbon.geometry.getAttribute("position").array;
+    // (each triangle's area seen from above, signed: none turned over)
+    const areas: number[] = [];
+    for (let v = 0; v < at.length; v += 9) {
+      areas.push(
+        ((at[v + 3] - at[v]) * (at[v + 7] - at[v + 1]) -
+          (at[v + 6] - at[v]) * (at[v + 4] - at[v + 1])) /
+          2
+      );
+    }
+    // (seen from above with y up: the ribbon's triangles turn clockwise)
+    expect(areas.length).toBeGreaterThan(100);
+    expect(Math.min(...areas)).toBeLessThan(-100);
+    expect(Math.max(...areas)).toBeLessThan(0.01);
+    chunks.dispose();
+  });
+
   it("drops the chunk under way when the kart has gone on", () => {
     const parent = new Group();
     const chunks = new Chunks(fakeIsland(), parent, 0, 0, 0);

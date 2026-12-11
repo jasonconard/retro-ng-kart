@@ -6,7 +6,9 @@ The engine draws each road (the island's roads, the circuits' tracks, the trails
 tunnel's approaches: island.json `roads`, `roadHalves`, `roadStyles`) as a ribbon: a
 row of 5 points across every RIBBON_SAMPLE px along it (its edges, its rims' inner
 side, its middle), each on the ground, raised as much as the ground bulges over the
-straight line between two of them (RIBBON_BULGE), lifted ROAD_LIFT. The kart rolls on
+straight line between two of them (RIBBON_BULGE), lifted ROAD_LIFT; on the inner side
+of a turn tighter than its half width its points stand no further than the turn's
+centre (`turn_limits`: a fan round it, no ribbon folded over itself). The kart rolls on
 the ground. Where the ground under a road is not smooth at the kart's scale (a crease
 across it, a staircase along it, a cliff or a groove under its edge), the ribbon is
 raised over the ground the kart rolls on (the kart sinks into a bump of asphalt), or
@@ -30,7 +32,8 @@ road). Seen from the kart's camera, 8 px over the road, a couple of px is a wall
   set to a straight cross-section, smooth along the road (its middle's height and its
   slope across fitted every EVEN_STEP px, outliers out, then smoothed along), eased
   in over EVEN_EASE px along the road; never the water, the lava, the bridges and
-  their ramps, the tunnels' tubes and portals, the ground round KEEP_PROPS.
+  their ramps, the tunnels' tubes and portals, the ground round KEEP_PROPS, a
+  building's walls (`keep`: Dédale Ninja's castle's terraces and faces).
   Repeated (a junction's two roads) until no gap is left or EVEN_PASSES; the rows
   still bending then rounded (`_round_creases`, a gaussian over the roads' ground). No
   random numbers.
@@ -47,6 +50,11 @@ ROAD_EDGE = 4
 TRAIL_EDGE = 3
 RIBBON_BULGE = (0.25, 0.5, 0.75)
 ROAD_LIFT = 1.2
+#: A ribbon's points on the inner side of a turn tighter than its half width
+#: (turn_limits; chunks.ts): no limit between two rows turning less than this (the
+#: sine of their angle: a turn's centre thousands of px away) or less than its square
+#: root apart (px: a road's last point on its last sample)
+TURN_MIN = 1e-6
 #: The gap (px) a road's ribbon may leave over (or under) the ground in its lane
 EVEN_TOL = 1.0
 #: The even cross-sections: one every EVEN_STEP px along the road, fitted over its
@@ -139,24 +147,57 @@ def _offsets(half, trail):
     return np.array([-half, -half + rim, 0.0, half - rim, half])
 
 
+def turn_limits(x, y, dx, dy):
+    """Per row of a ribbon (its middles x, y, its unit directions dx, dy): how far
+    across its points may stand on either side (lo <= 0 <= hi, px along its normal
+    (-dy, dx)): no further than where its line across meets the next row's or the one
+    before's, the centre of their turn (chunks.ts turnLimits, the same sums). Past
+    it, on the inner side of a turn tighter than the ribbon's half width, the rows'
+    points would cross, the ribbon folded over itself"""
+    n = len(x)
+    lo = np.full(n, -np.inf)
+    hi = np.full(n, np.inf)
+    for a in range(n - 1):
+        b = a + 1
+        # (the two normals' cross product: the sine of the turn between the rows)
+        turn = dx[a] * dy[b] - dy[a] * dx[b]
+        sx, sy = x[b] - x[a], y[b] - y[a]
+        if abs(turn) < TURN_MIN or sx * sx + sy * sy < TURN_MIN:
+            continue
+        oa = (sx * dx[b] + sy * dy[b]) / turn
+        ob = (sx * dx[a] + sy * dy[a]) / turn
+        # (a point at o across goes forward from a to b, along either row's way, up
+        # to o = oa, ob on the turn's inner side: the left of the road's way for a
+        # turn to the left; a row whose neighbour is behind it, a bend back on
+        # itself: its inner side on its middle)
+        if turn > 0:
+            hi[a], hi[b] = min(hi[a], max(oa, 0.0)), min(hi[b], max(ob, 0.0))
+        else:
+            lo[a], lo[b] = max(lo[a], min(oa, 0.0)), max(lo[b], min(ob, 0.0))
+    return lo, hi
+
+
 def _ribbon(h, cell, road, half, trail):
     """A road's ribbon as the engine draws it (chunks.ts): its rows' middles (x, y),
-    their 5 points across (px, py), the ground under them and each point's raise over
-    it (its bulges', without the lift)"""
+    their 5 points across (px, py: no further than the centre of a tight turn,
+    turn_limits), the ground under them and each point's
+    raise over it (its bulges', without the lift)"""
     x, y, dx, dy = sample_road(road)
     offs = _offsets(half, trail)
     nx, ny = -dy, dx
-    px = x[:, None] + nx[:, None] * offs
-    py = y[:, None] + ny[:, None] * offs
+    lo, hi = turn_limits(x, y, dx, dy)
+    across = np.clip(offs[None, :], lo[:, None], hi[:, None])
+    px = x[:, None] + nx[:, None] * across
+    py = y[:, None] + ny[:, None] * across
     g = facets(h, cell, px, py)
     # (the ribbon's points: on the ground, raised as much as it bulges between two)
     bulge = np.zeros((len(x), len(offs) - 1))
     for s in range(len(offs) - 1):
         for share in RIBBON_BULGE:
-            o = offs[s] + (offs[s + 1] - offs[s]) * share
             line = g[:, s] + (g[:, s + 1] - g[:, s]) * share
             bulge[:, s] = np.maximum(bulge[:, s], facets(
-                h, cell, x + nx * o, y + ny * o) - line)
+                h, cell, px[:, s] + (px[:, s + 1] - px[:, s]) * share,
+                py[:, s] + (py[:, s + 1] - py[:, s]) * share) - line)
     raised = np.zeros_like(g)
     raised[:, :-1] = bulge
     raised[:, 1:] = np.maximum(raised[:, 1:], bulge)
@@ -353,14 +394,19 @@ def embank_roads(h, attrs, cell, roads, halves, styles):
     return filled
 
 
-def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=()):
+def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=(),
+               keep=None):
     """The roads' ground made smooth where their ribbons leave a gap over EVEN_TOL or
     bend more than EVEN_CREASE (see above): `h` (px) changed; `attrs`: the points'
-    flags; returns (points moved, the most moved px, the worst gap before, after, the
-    rows bending over EVEN_CREASE before, after)"""
+    flags; `keep`: a mask of the points never moved either, their rows measured (a
+    building's walls and floors off its road: Dédale Ninja's castle, ninja_castle.py);
+    returns (points moved, the most moved px, the worst gap before, after, the rows
+    bending over EVEN_CREASE before, after)"""
     frozen = frozen_points(attrs, cell)
     skip = frozen_rows(frozen, cell)
     frozen = frozen | kept_points(h.shape, cell, props, prop_types)
+    if keep is not None:
+        frozen = frozen | keep
     # (the rows by a bridge's ramps not evened nor rounded for their bends: the ramp's
     # join to its deck's level as it is, check_island.py's DECK_STEP)
     by_bridge = frozen_rows(ndimage.binary_dilation(
@@ -395,7 +441,7 @@ def even_roads(h, attrs, cell, roads, halves, styles, props=(), prop_types=()):
         moved = weight > 0
         h[moved] = h[moved] + (target[moved] / weight[moved] - h[moved]) * \
             np.minimum(weight[moved], 1.0)
-    _round_creases(h, cell, roads, halves, styles, frozen, bends)
+    _round_creases(h, cell, roads, halves, styles, frozen, bends, keep)
     gaps = ribbon_gaps(h, cell, roads, halves, styles, skip)
     after = max(float(np.abs(g).max()) for _, _, g in gaps if len(g))
     bent = sum(int((c > EVEN_CREASE).sum())
@@ -430,14 +476,17 @@ def _near_roads(shape, cell, roads, halves, rows=None, beyond=0.0):
     return mask
 
 
-def _round_creases(h, cell, roads, halves, styles, frozen, bends):
+def _round_creases(h, cell, roads, halves, styles, frozen, bends, keep=None):
     """The rows still bending over EVEN_CREASE after the cross-sections (a turn
     tighter than the ribbon's half width: its inner side's points on several rows'
     lines, at odds): the ground under them and a row on either side rounded, a
     gaussian of ROUND_SIGMA px over the roads' own ground (their bands: no cliff
     beside them averaged in), ROUND_PASSES times at most; never the frozen points
-    (`bends`: the rows' creases, those by a bridge's ramps left out)"""
+    (`bends`: the rows' creases, those by a bridge's ramps left out; `keep`:
+    even_roads': walls, not the roads' ground: left out of the gaussian too)"""
     band = _near_roads(h.shape, cell, roads, halves)
+    if keep is not None:
+        band &= ~keep
     weight = ndimage.gaussian_filter(band.astype(float), ROUND_SIGMA / cell)
     for _ in range(ROUND_PASSES):
         bad = [c > EVEN_CREASE for c in bends(ribbon_creases(h, cell, roads, halves,
