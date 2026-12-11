@@ -28,7 +28,7 @@ from scipy import ndimage
 from arches import arch_faults, in_arches
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
-from circuits import CIRCUITS, _shell_inner, map_size
+from circuits import CIRCUITS, _shell_inner, check_grids, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
 from frost_run import run_crossings
@@ -829,6 +829,9 @@ def main():
                     slots, tiles["across"]))
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
+    problems += more
+    # (each circuit's starting grid painted on its decal, on its road: circuits.py)
+    report["starting grids"], more = check_grids(base, info)
     problems += more
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")

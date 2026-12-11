@@ -1358,6 +1358,15 @@ transparent over the island's roads crossing its square (their half 26, fading o
 DECAL_ROAD_FADE 4 px); the circuit's props within ISLAND_ROAD_CLEAR (36 px) of those
 roads are dropped (`_on_island_road`).
 
+Its starting grid (`start_grid`, `grid_marks`; not an arena's: its karts start on its
+spawns): its race's 8 places (race.service.ts getGrid: two columns 44 px apart, rows
+GRID_ROW_SPACING 20 px, the second column GRID_COLUMN_OFFSET 10 px behind, the pole on
+the left) painted white on its decal before it is turned: each place a box open behind
+(GRID_BOX: 22 px across, its bar 10 px ahead of the kart), its number (1 to 8, a 3 x 5
+font, GRID_DOT 2 px) upright for its driver. The checkered line is its map's own.
+`check_island.py` (`check_grids`): every circuit's places on its road, painted on its
+decal in the atlas. Today 9 grids.
+
 Late circuits: LATE_CIRCUITS (Route des illusions, Toit Néon, Neon Harbour) are
 stamped after `place_props`, because the desert's, the coast's and the city's placers
 draw their places over the whole area (a square there first would move them all). The
