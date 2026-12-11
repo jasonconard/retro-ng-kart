@@ -164,11 +164,12 @@ export class RacerService {
     return this.isLedge(racer, x, y);
   }
 
-  /** A cliff up from where the kart is (circuits with ledges) */
+  /** A cliff up from where the kart is (circuits with ledges or steep banks) */
   public isLedge(racer: Racer, x: number, y: number): boolean {
+    const circuit = this.circuitService.currentCircuit;
     const ledges = this.terrain
       ? this.terrain.ledges
-      : this.circuitService.currentCircuit?.ledges;
+      : (circuit?.ledges ?? circuit?.banks);
     if (!ledges) {
       return false;
     }

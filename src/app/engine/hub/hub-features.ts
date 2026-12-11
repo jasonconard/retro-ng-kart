@@ -33,7 +33,7 @@ const PHYSICS_STEP = 1000 / 60;
 const BELT_LIFT = 0.9;
 
 /**
- * A laid circuit's banks too steep to drive, walled as in its race (Frost Peak's:
+ * A laid circuit's walls or its banks too steep to climb (Frost Peak's:
  * tools/hub/frost_run.py run_walls; the island's ground has no walls of its own): a
  * mask over its square from its corner (x, y), `cell` px a cell, `cols` cells a row;
  * each row its runs of cells from its west side, alternately open and walled (the rest
@@ -87,6 +87,31 @@ export function wallAt(mask: HubWallMask, x: number, y: number): boolean {
   );
 }
 
+/**
+ * A bank too steep to drive (a circuit's `slopes` mask) stops a kart climbing it only:
+ * the ground there rising more than this share of the step (px per px) from where the
+ * kart is. Down it, or along it, the kart drives on (stopped on a brink, it saw
+ * nothing in its way: an invisible wall); in the air, the ground there higher than the
+ * kart (plus SLOPE_AIR px)
+ */
+export const SLOPE_CLIMB = 0.5;
+const SLOPE_AIR = 0.5;
+
+/** Is the kart climbing from where it is to (x, y), the ground's height `heightAt` */
+export function climbing(
+  racer: Racer,
+  x: number,
+  y: number,
+  heightAt: (x: number, y: number) => number
+): boolean {
+  const there = heightAt(x, y);
+  if (racer.airborne && !Number.isNaN(racer.h)) {
+    return there > racer.h + SLOPE_AIR;
+  }
+  const dist = Math.hypot(x - racer.x, y - racer.y);
+  return there - heightAt(racer.x, racer.y) > SLOPE_CLIMB * dist;
+}
+
 /** A laid circuit's traps and belts (island px) */
 export interface HubCircuitFeatures {
   id: string;
@@ -100,8 +125,16 @@ export interface HubCircuitFeatures {
    * climbing lanes, folds), if it has any
    */
   antiGravity?: AntiGravitySection[];
-  /** Its banks too steep to drive (walls as in its race), if it has any */
+  /**
+   * Its walls, each fenced by something seen (Frost Peak's packed snow between its
+   * lacets and its tunnels' cuttings, behind their nets), if it has any
+   */
   walls?: HubWalls;
+  /**
+   * Its banks too steep to climb (as `walls`), if it has any: they stop a kart going
+   * up them only (`climbing`)
+   */
+  slopes?: HubWalls;
 }
 
 export interface HubFeaturesFile {
@@ -166,8 +199,10 @@ interface Group {
   traps: Traps | null;
   belts: Belts | null;
   walls: HubAntiGravity | null;
-  /** Its banks walled (unpacked while it is live) */
+  /** Its walls (unpacked while it is live) */
   banks: HubWallMask | null;
+  /** Its banks too steep to climb (unpacked while it is live) */
+  slopes: HubWallMask | null;
   live: boolean;
   /** Physics ticks since it was built (its clock) */
   ticks: number;
@@ -189,6 +224,7 @@ export class HubFeatures {
       belts: null,
       walls: null,
       banks: null,
+      slopes: null,
       live: false,
       ticks: 0,
     }));
@@ -273,13 +309,16 @@ export class HubFeatures {
   }
 
   /**
-   * A live trap in the way (a crusher down), an anti-gravity wall's top, a bank too
-   * steep: the kart can't go there
+   * A live trap in the way (a crusher down), an anti-gravity wall's top, a wall, a
+   * bank too steep to climb (going up it): the kart can't go there
    */
   blocks(racer: Racer, x: number, y: number): boolean {
     return this.groups.some(
       (g) =>
         (g.banks !== null && wallAt(g.banks, x, y)) ||
+        (g.slopes !== null &&
+          wallAt(g.slopes, x, y) &&
+          climbing(racer, x, y, (px, py) => this.host.heightAt(px, py))) ||
         (g.traps?.blocks(racer, x, y) ?? false) ||
         (g.walls?.blocks(racer, x, y) ?? false)
     );
@@ -318,6 +357,9 @@ export class HubFeatures {
     group.banks = group.features.walls
       ? unpackWalls(group.features.walls)
       : null;
+    group.slopes = group.features.slopes
+      ? unpackWalls(group.features.slopes)
+      : null;
     group.ticks = 0;
     group.live = true;
     const added = this.scene.children.filter((child) => !before.has(child));
@@ -334,6 +376,7 @@ export class HubFeatures {
     group.belts = null;
     group.walls = null;
     group.banks = null;
+    group.slopes = null;
     group.live = false;
   }
 }

@@ -1,6 +1,6 @@
 """
 Frost Peak's orange nets checked, on the race's map and on the island (frost_run.py:
-`frostvault` 8 sections).
+`frostvault` 8 sections). (What stops the kart with nothing to see: check_frost_walls.py.)
 
 In plan, the nets round the banks between its lacets (frost_peak_map.py ridge_nets)
 against those banks' edge: each segment's angle to the edge's local tangent (degrees)

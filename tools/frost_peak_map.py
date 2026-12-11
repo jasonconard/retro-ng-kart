@@ -62,6 +62,18 @@ WATER = [(40, 104, 140), (58, 128, 162), (84, 156, 186)]
 #: The gorge's floor (the torrent's height), the mist over it
 GORGE_FLOOR = -34.0
 MIST = (204, 216, 230)
+#: The tunnels' cuttings fenced on top: an orange net along each side of a tunnel,
+#: TUNNEL_NET px beyond the road's edge (on the rock over its wall: a kart up on the
+#: mountain is stopped by a net it sees, never by the cutting's invisible brink); the
+#: ground behind it (down to the vault) the only wall there
+TUNNEL_NET = 30
+#: ...none within this many px of a bank between two legs (its own nets there)
+TUNNEL_NET_RIDGE = 8
+#: ...its points this far apart at least (px: the centreline's samples every 18)
+TUNNEL_NET_STEP = 6
+#: A hollow behind the nets filled by a boulder (hollow_boulders): looked for this
+#: many times (a boulder may leave a smaller one beside it)
+HOLLOW_ROUNDS = 4
 #: The turns at the tunnels' foot (the cliff's hairpin out of the rock tunnel, the bend
 #: into the gallery at the valley's bottom): the snow beside them kept no higher than the
 #: road within TURN_FLAT px of its edge (no bump hiding the turn nor driven over), then
@@ -854,6 +866,36 @@ def decor(t):
         feet = net_feet(pts, ground, xy, brink=True)
         models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1], "points": pts,
                        "feet": [round(float(z), 1) for z in feet], "brink": True})
+    # Orange nets on top of the tunnels' cuttings, along both sides (TUNNEL_NET: the
+    # mountain over a tunnel is driven on, its cutting's brink fenced)
+    fenced = ndimage.binary_dilation(t["ridge"], iterations=TUNNEL_NET_RIDGE)
+    for name in TUNNELS:
+        ids = [i for i in range(len(xy)) if kinds[i] == name]
+        base = arc[ids[0]]
+        ids.sort(key=lambda i: (arc[i] - base) % tr["total"])
+        for sgn in (-1, 1):
+            runs = [[]]
+            for i in ids[::6] + [ids[-1]]:
+                x, y = offset(xy, i, sgn * (at(half, *xy[i]) + CURB + TUNNEL_NET))
+                # (none where another leg of the track runs closer than the tunnel
+                # itself, nor by a bank between two legs: its own nets fence it; on a
+                # bend's inner side, its points bunching: the next one far enough on)
+                ok = 8 < x < SIZE - 8 and 8 < y < SIZE - 8 and not at(fenced, x, y) \
+                    and at(t["in_tunnel"], x, y) \
+                    and at(d, x, y) > at(half, x, y) + CURB + TUNNEL_NET - 4
+                if ok and runs[-1] and math.dist(runs[-1][-1], (x, y)) < TUNNEL_NET_STEP:
+                    continue
+                if ok:
+                    runs[-1].append([round(float(x), 1), round(float(y), 1)])
+                elif runs[-1]:
+                    runs.append([])
+            for pts in runs:
+                if len(pts) < 2:
+                    continue
+                feet = net_feet(pts, ground, xy)
+                models.append({"type": "frost-net", "x": pts[0][0], "y": pts[0][1],
+                               "points": pts, "feet": [round(float(z), 1) for z in feet],
+                               "tunnel": True})
     for i in range(0, len(xy), 18):
         if kinds[i] not in ("hairpin", "lacet", "fast", "bottom"):
             continue
@@ -1151,26 +1193,13 @@ def grounds_image(t, models, sprites, ice):
     red[road] = 255
     green[road] = 255
     green[ice] = ICE_GRIP
-    # Too steep: a wall (not the cliff's face: the karts may fall in the gorge)
-    gy, gx = np.gradient(t["heights"])
-    steep = np.hypot(gx, gy) > 1.0
-    gorge = t["gorge_d"] < 110
-    # (not the kicker's and the moguls' sides right by the road: a sliver of wall
-    # there wedged the karts landing on the edge; they drop off it instead)
-    ramp = np.isin(t["kind"], ("kick", "bumps")) & (d < edge + 8)
-    # (nor the cliff hairpin's apex, where its two banked legs meet: the karts cutting
-    # it wedged on its tip)
-    turn = turn_zone(t["track"], t["kind"], t["position"], t["side"])
-    apex = turn & (d < edge + 8)
-    red[steep & ~road & ~gorge & ~ramp & ~apex] = 0
-    # The tunnels' walls
-    red[t["in_tunnel"] & ~road] = 0
+    # No wall on the steep banks: its JSON's `banks` (the engine stops a kart climbing
+    # a bank steeper than 1, one it sees rising before it, as a ledge, and lets it
+    # drive or fall down it; a wall there stopped it on a brink too,
+    # with nothing to see). The tunnels' cuttings: walls from the road's edge out to
+    # the nets on top of them (TUNNEL_NET, decor)
+    red[t["in_tunnel"] & ~road & (d < edge + TUNNEL_NET + 2)] = 0
     red[t["water"]] = 0
-    # The snow banks along the turns at the tunnels' foot: walls (none driven over)
-    above = t["heights"] - t["road_h"]
-    # (none right by the curb: the karts cutting a hairpin's apex wedged on its tip)
-    near = (d < edge + TURN_FLAT + 40) & (d > edge + 8)
-    red[turn & near & ~road & (above > 3)] = 0
     # The strips of snow between two stretches of the track (the lacets' legs, the
     # cliff's hairpin): a wall along their middle, none cut across (a kart crossing one
     # skipped a turn and its checkpoints: an AI knocked off its line there lost a lap);
@@ -1216,6 +1245,28 @@ def grounds_image(t, models, sprites, ice):
     keep = road & ~t["water"] & (solid > 0)
     red[keep] = 255
     return np.stack([red, green, np.zeros_like(red)], axis=-1)
+
+
+def hollow_boulders(t, models, sprites, ice, start):
+    """A boulder in each hollow the karts could drive down into and never out of (the
+    ground closed in by a net and a bank too steep to climb back, its JSON's `banks`:
+    tools/check_frost_walls.py pockets): the hollow filled by something seen"""
+    from check_frost_walls import pockets
+    ys, xs = np.mgrid[0:SIZE, 0:SIZE].astype(np.float64)
+    ground = engine_ground(t["heights"])(xs, ys)
+    gy, gx = np.gradient(ground)
+    out = []
+    for _ in range(HOLLOW_ROUNDS):
+        red = grounds_image(t, models + out, sprites, ice)[..., 0]
+        steep = (np.hypot(gx, gy) > 1.0) & (red < 255) & (red > 0)
+        closed = pockets(red == 0, steep, t["water"], ground,
+                         {"x": start[0], "y": start[1]})
+        if not closed:
+            break
+        for x, y, area in closed:
+            out.append({"type": "ice-boulder", "x": x, "y": y,
+                        "scale": round(max(1.0, (math.sqrt(area / math.pi) + 3) / 8), 2)})
+    return out
 
 
 def stamp(g, x, y, radius):
@@ -1316,7 +1367,10 @@ def checkpoints(t):
         w = t["half"][int(y), int(x)]
         # (longer out of the walkway's top: the karts it sped up running wide on the
         # col's turn went round the line's end)
-        top = math.hypot(x - (bx + bw / 2), y - by) < 250
+        # (not in the gallery itself, between its walls: over the mountain beside it,
+        # open since its cutting alone is walled, the AIs' line took the line's
+        # widest place for its gate, out in the snow, TUNNEL_NET)
+        top = math.hypot(x - (bx + bw / 2), y - by) < 250 and kinds[i] not in TUNNELS
         out.append(((arc[i] - s0) % total, across(xy, i, w + (90 if top else 34))))
     out = [c for _, c in sorted(out, key=lambda c: c[0])]
     out.append(across(xy, tr["finish_index"], HALF + 22))
@@ -1385,6 +1439,7 @@ def main():
     tr["finish_index"] = int(np.searchsorted(arc, (arc[start] + 70) % tr["total"])) % len(xy)
     models, sprites = decor(t)
     ice = ice_mask(t, ice_patches(t))
+    models += hollow_boulders(t, models, sprites, ice, xy[start])
     image = paint(t, models, ice)
     grounds = grounds_image(t, models, sprites, ice)
 
@@ -1407,6 +1462,7 @@ def main():
     for m in models:
         m.pop("solid", None)
         m.pop("ridge", None)
+        m.pop("tunnel", None)
     sx, sy = xy[start]
     dx, dy = xy[(start + 3) % len(xy)] - xy[start]
     bx, by, bw, bh = BELT
@@ -1458,6 +1514,7 @@ def main():
         "heightScale": HEIGHT_SCALE,
         "heightPrecise": True,
         "terrainCell": 8,
+        "banks": True,
         "models": models,
     }
     (ROOT / f"json/maps/{CID}.json").write_text(json.dumps(data, separators=(",", ":")))

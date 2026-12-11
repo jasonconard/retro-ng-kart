@@ -231,6 +231,13 @@ export interface Circuit {
    */
   ledges?: boolean;
   /**
+   * Its steep banks stop a kart climbing them, as ledges (a bank it sees rising before
+   * it), and let it down them: no wall in its grounds there (a wall stopped it on a
+   * brink too, with nothing in its way). The AIs' paths avoid them off the road only
+   * (its road may be steep: a kicker's drop, a hairpin's banking)
+   */
+  banks?: boolean;
+  /**
    * Anti-gravity sections: the road curls up into a banked wall there, or folds down a
    * wall past an edge (`kind: "fold"`: a façade); drawn only (the physics stays on the
    * flat map), the karts and the camera rolling or pitching with it

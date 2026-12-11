@@ -3,7 +3,8 @@ Checks the exported island (src/assets/hub/island1) for the artifacts that slipp
 through before: height spikes (a point far from its neighbours: a giant column), bridge
 decks or water far too high, bridges not level or stepping onto their ramps, props standing in the water or on a road, big props whose feet
 float (footings.py), plants and stones through a circuit's solid pieces
-(frost_run.py), props in a site's arch, its passage or through a pillar, an arch
+(frost_run.py), a wall of a circuit with nothing to see (Frost Peak's walls and banks,
+tools/check_frost_walls.py), props in a site's arch, its passage or through a pillar, an arch
 off its road's centreline or a pillar on another road (arches.py), props of an
 unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
 little ground or its mouths off its floor (tunnels.py), the city's streets running
@@ -47,6 +48,9 @@ from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, r
 from signposts import APART, SIGN_PLACES, signed_sites
 from waterfalls import FOOT_GAP, MIST_GAP, MIST_NEAR, TOP_GAP, mist_gaps, veil_gaps
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from check_frost_walls import island as frost_walls  # noqa: E402
 
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
 SPIKE = 60.0
@@ -248,6 +252,14 @@ def load(base):
             if os.path.exists(path):
                 props += json.load(open(path))
     return info, heights, attrs, biomes, props
+
+
+def _features(base):
+    """The island's circuits' features (features.json; none: [])"""
+    try:
+        return json.load(open(os.path.join(base, "features.json"))).get("circuits", [])
+    except (OSError, ValueError):
+        return []
 
 
 def height_at(h, cell, x, y):
@@ -690,6 +702,15 @@ def main():
         problems.append("%d decor props through a circuit's nets or vaults, first: %s" % (
             len(crossing), ", ".join("%s (%d, %d)" % (types[props[n][0]], props[n][1],
                                                       props[n][2]) for n in crossing[:6])))
+    # (no invisible wall on a circuit: Frost Peak's walls each fenced by something
+    # seen, its banks to climb steep as drawn, tools/check_frost_walls.py)
+    frost = next((g for g in _features(base) if g["id"] == "frost-peak"), None)
+    if frost is not None and ("walls" in frost or "slopes" in frost):
+        unseen, summary, _parts = frost_walls(base, frost)
+        report["frost_walls"] = summary.split(": ", 1)[-1]
+        if unseen:
+            problems.append("Frost Peak: %d invisible walls, first: %s" % (
+                len(unseen), ", ".join(unseen[:6])))
     # (the ships: their whole hull on the water, nothing under it, SHIPS)
     aground = ship_aground(props, types, water & ~road, cell)
     report["ship_aground"] = len(aground)

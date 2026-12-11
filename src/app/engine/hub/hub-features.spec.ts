@@ -8,11 +8,13 @@ import { HIT_SAFE, HIT_SPIN, spinKart } from "../traps/trap";
 import { beltPush } from "../world/belts";
 import {
   boxDistance,
+  climbing,
   FEATURE_HYSTERESIS,
   HubCircuitFeatures,
   HubFeatures,
   HubFeaturesHost,
   nextLive,
+  SLOPE_CLIMB,
   unpackWalls,
   wallAt,
 } from "./hub-features";
@@ -182,7 +184,7 @@ describe("hub features: the circuits' traps and belts on the island", () => {
     features.dispose();
   });
 
-  it("walls a circuit's steep banks as in its race, only while it is live", () => {
+  it("walls a circuit's fenced banks, only while it is live", () => {
     // (2 px cells from (1000, 1000): row 0 cells 3..4 walled, row 1 open, row 2 from
     // cell 0 to the row's end)
     const walls = {
@@ -220,6 +222,61 @@ describe("hub features: the circuits' traps and belts on the island", () => {
     expect(features.blocks(player, 1007, 1003)).toBe(false);
     features.dispose();
     expect(features.blocks(player, 1007, 1001)).toBe(false);
+  });
+});
+
+describe("hub features: a circuit's banks too steep to climb", () => {
+  // (2 px cells from (1000, 1000), all banks: 12 x 12 px)
+  const slopes = {
+    x: 1000,
+    y: 1000,
+    cell: 2,
+    cols: 6,
+    rows: Array(6).fill([0, 6]),
+  };
+  // (the ground rising 1.2 px per px toward +x)
+  const bank: HubFeaturesHost = {
+    ...host(),
+    heightAt: (x) => 1.2 * (x - 1000),
+  };
+  const live = () => {
+    const features = new HubFeatures(
+      new Scene(),
+      [{ ...circuit(), traps: [], conveyors: [], slopes }],
+      bank,
+      600
+    );
+    features.tick(17, kart(1100, 1100));
+    return features;
+  };
+
+  it("stops a kart going up it, never one going down or along it", () => {
+    const features = live();
+    // (from its foot up: stopped by the bank rising before it)
+    expect(features.blocks(kart(998, 1005), 1001, 1005)).toBe(true);
+    expect(features.blocks(kart(1004, 1005), 1006, 1005)).toBe(true);
+    // (from its top down, from the brink: driven)
+    expect(features.blocks(kart(1013, 1005), 1011, 1005)).toBe(false);
+    expect(features.blocks(kart(1008, 1005), 1005, 1005)).toBe(false);
+    // (along it, level; and slanting up it gently: under SLOPE_CLIMB)
+    expect(features.blocks(kart(1005, 1002), 1005, 1005)).toBe(false);
+    expect(features.blocks(kart(1005, 1002), 1006, 1005)).toBe(false);
+    expect(1.2 / Math.hypot(1, 3)).toBeLessThan(SLOPE_CLIMB);
+    // (off the mask: the same climb, open)
+    expect(features.blocks(kart(1020, 1005), 1023, 1005)).toBe(false);
+    features.dispose();
+  });
+
+  it("stops a kart in the air only where the ground is higher than it", () => {
+    const features = live();
+    const flying = kart(998, 1005);
+    flying.airborne = true;
+    flying.h = 20;
+    expect(features.blocks(flying, 1005, 1005)).toBe(false);
+    flying.h = 2;
+    expect(features.blocks(flying, 1005, 1005)).toBe(true);
+    expect(climbing(flying, 1001, 1005, bank.heightAt)).toBe(false);
+    features.dispose();
   });
 });
 
