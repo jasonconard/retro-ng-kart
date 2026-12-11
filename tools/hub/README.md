@@ -164,7 +164,14 @@ cell, a cliff).
 The engine draws every road (the island's, the circuits' tracks, the trails, the
 tunnel's approaches) as a ribbon (chunks.ts): a row of 5 points across every 12 px,
 each on the ground, raised as much as the ground bulges between two of them, lifted
-1.2 px; the kart rolls on the ground's facets. Where the ground under a road was not
+1.2 px; the kart rolls on the ground's facets. On the inner side of a turn tighter
+than the ribbon's half width (a circuit's hairpin: Frost Peak's (16 956, 5 671), Lava
+Works' square corners, Forêt Potage's; a trail's sharp bend, (23 732, 6 069)) a row's
+points stand no further across than where its line meets the next row's or the one
+before's, the turn's centre (`turnLimits` in chunks.ts, `turn_limits` here, the same
+sums): the ribbon is a fan round it. Before, the rows' points crossed past the centre
+and the ribbon folded over itself there (90 rows with triangles turned over, up to
+630 px² each, drawn twice at two heights; a notch in a trail's bend). Where the ground under a road was not
 smooth at the kart's scale, the ribbon stood over the ground the kart rolls on (the
 kart sank into a bump of asphalt) or the ground poked through it; from the camera,
 8 px over the road, a couple of px reads as a wall. Two causes: the junctions' and

@@ -82,6 +82,12 @@ const JUNCTION_RINGS = [0.3, 0.55, 0.8, 1];
 const RIBBON_BULGE = [0.25, 0.5, 0.75];
 /** The roads' points every this many map px */
 const ROAD_SAMPLE = 12;
+/**
+ * No limit across a ribbon (`turnLimits`) between two rows turning less than this (the
+ * sine of their angle: a turn's centre thousands of px away) or less than its square
+ * root apart (px: a road's last point on its last sample)
+ */
+const TURN_MIN = 1e-6;
 /** A river's or lake's points: their distance to the shore is searched this far (cells) */
 const SHORE_REACH = 4;
 /** The coarsest facets (cells): a chunk's points read this far past its sides */
@@ -125,6 +131,13 @@ interface RoadSamples {
   y: Float64Array;
   dx: Float64Array;
   dy: Float64Array;
+  /**
+   * Each point: how far across the ribbon's points may stand on either side (px along
+   * its normal, `lo` <= 0 <= `hi`), no further than the centre of a tight turn
+   * (`turnLimits`)
+   */
+  lo: Float64Array;
+  hi: Float64Array;
   minX: number;
   maxX: number;
   minY: number;
@@ -649,6 +662,8 @@ export class Chunks {
       y: Float64Array.from(ys),
       dx: new Float64Array(n),
       dy: new Float64Array(n),
+      lo: new Float64Array(n).fill(-Infinity),
+      hi: new Float64Array(n).fill(Infinity),
       minX: Math.min(...xs),
       maxX: Math.max(...xs),
       minY: Math.min(...ys),
@@ -663,7 +678,43 @@ export class Chunks {
       samples.dx[k] = ddx / norm;
       samples.dy[k] = ddy / norm;
     }
+    Chunks.turnLimits(samples);
     return samples;
+  }
+
+  /**
+   * How far across a ribbon's points may stand at each row (`lo`, `hi`): no further
+   * than where its line across meets the next row's or the one before's, the centre of
+   * their turn. Past it, on the inner side of a turn tighter than the ribbon's half
+   * width (a circuit's hairpin, a trail's sharp bend), the rows' points would cross:
+   * the ribbon folded over itself, its triangles there turned over and drawn twice.
+   * The ribbon is a fan round the turn's centre instead
+   * (tools/hub/road_surface.py turn_limits, the same sums)
+   */
+  private static turnLimits(road: RoadSamples) {
+    const { x, y, dx, dy, lo, hi } = road;
+    for (let a = 0; a < x.length - 1; a++) {
+      const b = a + 1;
+      // (the two normals' cross product: the sine of the turn between the rows)
+      const turn = dx[a] * dy[b] - dy[a] * dx[b];
+      const sx = x[b] - x[a];
+      const sy = y[b] - y[a];
+      if (Math.abs(turn) < TURN_MIN || sx * sx + sy * sy < TURN_MIN) {
+        continue;
+      }
+      const oa = (sx * dx[b] + sy * dy[b]) / turn;
+      const ob = (sx * dx[a] + sy * dy[a]) / turn;
+      // (a point at o across goes forward from a to b, along either row's way, up
+      // to o = oa, ob on the turn's inner side; a row whose neighbour is behind it,
+      // a bend back on itself: its inner side on its middle)
+      if (turn > 0) {
+        hi[a] = Math.min(hi[a], Math.max(oa, 0));
+        hi[b] = Math.min(hi[b], Math.max(ob, 0));
+      } else {
+        lo[a] = Math.max(lo[a], Math.min(oa, 0));
+        lo[b] = Math.max(lo[b], Math.min(ob, 0));
+      }
+    }
   }
 
   /**
@@ -705,14 +756,14 @@ export class Chunks {
     for (const [r, road] of this.roadSamples.entries()) {
       const rim = road.trail ? TRAIL_EDGE : ROAD_EDGE;
       const lift = road.trail ? TRAIL_LIFT : ROAD_LIFT;
-      const offsets = [
+      const wide = [
         -road.half,
         -road.half + rim,
         0,
         road.half - rim,
         road.half,
       ];
-      const strips = offsets.length - 1;
+      const strips = wide.length - 1;
       if (
         road.maxX < x0 - margin ||
         road.minX > x0 + size + margin ||
@@ -748,7 +799,13 @@ export class Chunks {
         }
         const center = height(cx, cy, 0);
         // The 5 points across: left edge, left of the core, its middle, right of it,
-        // right edge; each on the ground, raised where it bulges between two of them
+        // right edge (no further than the centre of a tight turn); each on the
+        // ground, raised where it bulges between two of them
+        const low = road.lo[k];
+        const high = road.hi[k];
+        const offsets = wide.map((offset) =>
+          Math.min(Math.max(offset, low), high)
+        );
         const nx = -road.dy[k];
         const ny = road.dx[k];
         const row: number[] = [];
