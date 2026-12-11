@@ -2007,6 +2007,11 @@ export class HubService {
     return this.race !== null;
   }
 
+  /** The race run now, for its mini-map: its circuit, its karts (the player first) */
+  raceMap(): { course: HubRaceCourse; racers: readonly Racer[] } | null {
+    return this.race;
+  }
+
   /**
    * The circuit's race launched where it lies: the opponents on its starting grid (the
    * player's kart on its last place), its dome raised, the countdown. False when it
