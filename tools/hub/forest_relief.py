@@ -7,7 +7,14 @@ its track rolls over the forest floor, a gentle relief drawn here from a few num
   centerline (map px, before it is turned; each taken at the centerline's nearest
   point), joined straight round the loop then smoothed along it (PROFILE_SMOOTH): the
   flat of its starting grid, a first rise, the knoll it climbs, the way down to its
-  dell, back up to its start;
+  dell, back up to its start; level through each of its corners (the centerline
+  turning CORNER_TURN degrees or more: CORNER_LEVEL px either side of it at the
+  corner's height, eased back into the profile over CORNER_EASE px beyond):
+  the track's height being its centerline's nearest point's, a slope through a corner
+  is no plane on its inner side (the nearest point jumps from one arm to the other
+  across the bisector), and the ribbon's rows fanned round the corner
+  (road_surface.py turn_limits) make thin triangles there that any unevenness bends
+  (check_island.py's road kinks: 39° at (9 631, 6 557)); level, there is none;
 - across the track no camber: every point within the road's half and SHOULDER px takes
   the height of the centerline's nearest point (the road's edges and verges follow it);
   beyond, over REACH px, the ground eases into the forest's own (`mounds`: (x, y,
@@ -27,6 +34,14 @@ from scipy.spatial import cKDTree
 
 #: The profile smoothed along the lap (px, a gaussian's sigma, round the loop)
 PROFILE_SMOOTH = 80.0
+#: A corner of the centerline: its direction turning this much or more (degrees, over
+#: CORNER_SPAN px either side); the profile level this far either side of it (px: the
+#: road's half and more, the whole fan of its inner side), eased back into the
+#: profile over CORNER_EASE px beyond
+CORNER_TURN = 20.0
+CORNER_SPAN = 9.0
+CORNER_LEVEL = 52.0
+CORNER_EASE = 90.0
 #: Beyond the road's half: the verge at the track's height (px)
 SHOULDER = 28.0
 #: The ground eased from the track's height into the forest's own over this far beyond
@@ -65,7 +80,27 @@ def lap_profile(hills, line):
     # (round the loop: the last point before the first, the first after the last)
     p = np.interp(np.arange(n), np.r_[at[-1] - n, at, at[0] + n],
                   np.r_[height[-1], height, height[0]])
-    return ndimage.gaussian_filter1d(p, PROFILE_SMOOTH / _step(line), mode="wrap")
+    step = _step(line)
+    p = ndimage.gaussian_filter1d(p, PROFILE_SMOOTH / step, mode="wrap")
+    # Level through the corners: each corner's height held either side of it
+    span = max(1, int(round(CORNER_SPAN / step)))
+    way = np.roll(line, -span, 0) - line
+    back = line - np.roll(line, span, 0)
+    turn = np.abs(np.degrees(np.arctan2(way[:, 0] * back[:, 1] - way[:, 1] * back[:, 0],
+                                        (way * back).sum(1))))
+    # (a corner: the sharpest point of each run of turning points)
+    lab, count = ndimage.label(np.r_[turn, turn] >= CORNER_TURN)
+    corners = sorted({int(np.argmax(np.where(lab == k, np.r_[turn, turn], 0))) % n
+                      for k in range(1, count + 1)})
+    if not corners:
+        return p
+    # (each corner's hold: 1 on its level stretch; along the lap from the corner,
+    # either way round the loop; two corners' eases overlapping: their mean by hold)
+    away = np.abs((np.arange(n)[None, :] - np.array(corners)[:, None] + n // 2) % n
+                  - n // 2) * step
+    hold = 1 - _smoothstep((away - CORNER_LEVEL) / CORNER_EASE)
+    free = 1 - hold.max(0)
+    return ((hold * p[corners][:, None]).sum(0) + free * p) / (hold.sum(0) + free)
 
 
 def forest_hills(spec, line, cx, cy, grid):
