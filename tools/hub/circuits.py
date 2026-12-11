@@ -806,6 +806,123 @@ def start_px(spec):
                      map_size(spec))
 
 
+#: The race's starting grid (race.service.ts getGrid): its places, two columns, the
+#: second one a bit behind (map px)
+GRID_PLACES = 8
+GRID_ROW_SPACING = 20
+GRID_COLUMN_OFFSET = 10
+GRID_HALF_WIDTH = 22
+#: A place's box painted on the road (px about the kart's place: its half width, its
+#: front bar's far side ahead, its sides' length back from it, the lines' width), its
+#: number (a 3 x 5 font, each dot this many px) and their colour
+GRID_BOX = {"half": 11, "front": 10, "sides": 10, "line": 2}
+GRID_DOT = 2
+GRID_WHITE = (240, 240, 236)
+#: The digits 1 to 8, 3 x 5 dots, row by row from the top
+GRID_DIGITS = {
+    1: ("010", "110", "010", "010", "111"), 2: ("111", "001", "111", "100", "111"),
+    3: ("111", "001", "011", "001", "111"), 4: ("101", "101", "111", "001", "001"),
+    5: ("111", "100", "111", "001", "111"), 6: ("111", "100", "111", "101", "111"),
+    7: ("111", "001", "010", "010", "010"), 8: ("111", "101", "111", "101", "111"),
+}
+
+
+def start_grid(spec):
+    """A circuit's starting grid, as its race lays it (race.service.ts getGrid: the
+    first place the pole, on the left, the player's the last): its places (map px,
+    before it is turned) and the way forward (a unit, the karts heading (sin, cos) of
+    its `direction`); none for an arena (its karts start on its spawns)"""
+    if spec.get("arena"):
+        return [], (0.0, 0.0)
+    meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
+    sx, sy = meta["startPosition"]["x"], meta["startPosition"]["y"]
+    a = math.radians(meta.get("direction", 0))
+    fx, fy = math.sin(a), math.cos(a)
+    places = []
+    for i in range(GRID_PLACES):
+        back = (i // 2) * GRID_ROW_SPACING + (i % 2) * GRID_COLUMN_OFFSET
+        lateral = -GRID_HALF_WIDTH if i % 2 == 0 else GRID_HALF_WIDTH
+        places.append((sx - fx * back - fy * lateral, sy - fy * back + fx * lateral))
+    return places, (fx, fy)
+
+
+def grid_marks(spec, size):
+    """The starting grid's marks (a mask over the circuit's map, before it is turned):
+    each place's box (a bar across ahead of the kart, its two sides going back) and
+    its number (the driver reading it upright)"""
+    places, (fx, fy) = start_grid(spec)
+    mask = np.zeros((size, size), bool)
+    b, dot = GRID_BOX, GRID_DOT
+    reach = int(max(b["half"], b["front"], 5 * dot)) + 3
+    glyphs = {n: np.array([[c == "1" for c in r] for r in rows])
+              for n, rows in GRID_DIGITS.items()}
+    for n, (px, py) in enumerate(places, 1):
+        x0, y0 = int(px) - reach, int(py) - reach
+        yy, xx = np.mgrid[y0:y0 + 2 * reach + 1, x0:x0 + 2 * reach + 1]
+        ox, oy = xx + 0.5 - px, yy + 0.5 - py
+        # (the place's own axes: v ahead, u to the driver's right)
+        v = ox * fx + oy * fy
+        u = -ox * fy + oy * fx
+        across = np.abs(u) <= b["half"]
+        front = across & (v <= b["front"]) & (v > b["front"] - b["line"])
+        sides = across & (np.abs(u) > b["half"] - b["line"]) & \
+            (v <= b["front"]) & (v > b["front"] - b["sides"])
+        col = np.floor((u + 1.5 * dot) / dot).astype(int)
+        row = np.floor((2.5 * dot - (v - 1)) / dot).astype(int)
+        inside = (col >= 0) & (col < 3) & (row >= 0) & (row < 5)
+        digit = np.zeros_like(inside)
+        digit[inside] = glyphs[n][row[inside], col[inside]]
+        ok = (yy >= 0) & (yy < size) & (xx >= 0) & (xx < size) & (front | sides | digit)
+        mask[yy[ok], xx[ok]] = True
+    return mask
+
+
+def check_grids(base, info):
+    """Every circuit's starting grid (not an arena's) on the island: its places on its
+    track's road (its grounds), each painted on its decal (its front bar's middle
+    white, opaque, in the decals' atlas pages). Returns (the circuits with their
+    grid, problems)"""
+    problems, done, pages = [], 0, {}
+    decals = info.get("decals", [])
+    for spec in CIRCUITS:
+        places, (fx, fy) = start_grid(spec)
+        if not places:
+            continue
+        cid, size = spec["id"], map_size(spec)
+        grounds = np.array(Image.open(os.path.join(ASSETS, "img", "maps",
+                                                   cid + "-grounds.png")).convert("RGB"))
+        road = (grounds[..., 0] == 255) if spec.get("road_red") else \
+            (grounds == 255).all(-1)
+        decal = next((d for d in decals if (d["x"], d["y"], d["size"]) ==
+                      (spec["x0"], spec["y0"], size)), None)
+        if decal is None:
+            problems.append("%s: no decal for its starting grid" % cid)
+            continue
+        if decal["page"] not in pages:
+            image = info["decalPages"][decal["page"]]["image"]
+            pages[decal["page"]] = np.array(Image.open(os.path.join(base, image))
+                                            .convert("RGBA"))
+        page = pages[decal["page"]]
+        rx, ry = decal["rect"][:2]
+        bad = []
+        for n, (px, py) in enumerate(places, 1):
+            # (the box's front bar's middle, its pixel turned as the decal is)
+            bx = px + fx * (GRID_BOX["front"] - GRID_BOX["line"] / 2)
+            by = py + fy * (GRID_BOX["front"] - GRID_BOX["line"] / 2)
+            tx, ty = turn(int(bx), int(by), size, spec["turns"])
+            on_road = road[int(py), int(px)] if 0 <= px < size and 0 <= py < size \
+                else False
+            painted = tuple(page[ry + ty, rx + tx]) == GRID_WHITE + (255,)
+            if not (on_road and painted):
+                bad.append("%d%s%s" % (n, "" if on_road else " off its road",
+                                       "" if painted else " not painted"))
+        if bad:
+            problems.append("%s's starting grid: place %s" % (cid, ", ".join(bad)))
+        else:
+            done += 1
+    return done, problems
+
+
 #: The circuit's ground fades into the island's over this much of its square's sides
 DECAL_FADE = 64
 #: The island's roads through a circuit's square: its ground left out over them (px
@@ -863,6 +980,8 @@ def decal_image(spec, roads=()):
             alpha *= np.clip((spec["rim"] + 16 - r) / 32, 0, 1)
     rgba = np.dstack([np.clip(np.round(albedo), 0, 255),
                       np.round(alpha)]).astype(np.uint8)
+    # (its race's starting grid painted on its road: white boxes and numbers)
+    rgba[grid_marks(spec, rgba.shape[0]) & (alpha > 0)] = GRID_WHITE + (255,)
     rgba = np.rot90(rgba, k=-spec["turns"])
     if roads and not spec.get("arena"):
         grounds = np.array(Image.open(os.path.join(ASSETS, "img", "maps",

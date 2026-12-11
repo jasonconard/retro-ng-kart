@@ -53,7 +53,7 @@ import math
 
 import numpy as np
 
-from bridges import lay_walkway, walkway_strip
+from bridges import lay_walkway
 from neon_rooftop import splash_light
 from valhalla_hall import BRAZIER_PAD, BRAZIER_POWER, BRAZIER_SPREAD, BRAZIER_TINT
 
@@ -86,12 +86,12 @@ SHIP_HALF = (7.6, 33)
 PIER_HALF = (4.5, 28)
 PIER_SPAN = (-4, 52)
 #: The pier's planks' height (model units, hub-props.ts VIKING_VILLAGE.pier.deck), the
-#: deck's half width laid under it (px: its points round the planks, two across at
-#: least: the water's edge cut halfway between a deck point and a lake point, a whole
-#: facet dry under the planks; the drakkar beside it stops the kart anyway), its
-#: clearance over the lake (px)
+#: share of a point's square (the engine reads the nearest point) the planks must cover
+#: for it to be the deck (the points the planks' axis crosses always are: no gap along
+#: it), the samples' step (px) measuring it, its clearance over the lake (px)
 PIER_DECK = 1.4
-PIER_DECK_HALF = 22
+PIER_DECK_SHARE = 0.5
+PIER_DECK_STEP = 1
 PIER_CLEARANCE = 1.5
 #: The water and bridge bits (island1_map.py A_WATER, A_BRIDGE)
 A_BITS = (16, 64)
@@ -396,6 +396,7 @@ def village_pieces(fin, cell, seed):
         tip = shore + ey * PIER_SPAN[1] * BOAT_SCALE * k
         if flag(wet, tip) and not flag(paved, tip):
             put("vikingvillage", PIER, shore, BOAT_SCALE, rot)
+            pier_piece = pieces[-1]
             boxes.append(pier_box)
             boats += 1
             # (the drakkar beside it, its prow out: its whole hull on the water)
@@ -413,8 +414,10 @@ def village_pieces(fin, cell, seed):
                     continue
                 break
             # (its deck once the drakkar is moored: its hull read on the lake as it was)
+            # (on the model's real axis: its foot and turn as put, rounded)
+            foot, turn = pier_piece[1:3], pier_piece[4]
             print("viking village: the pier's deck, %d points" % pier_deck(
-                fin, cell, shore, ey, k))
+                fin, cell, np.array(foot, float), np.array(model_axes(turn)[1]), k))
     print("viking village: %d pieces round (%d, %d): %d houses, %d palisade sections, "
           "%d small pieces, %s" % (
               len(pieces), c[0], c[1], len(houses), stakes, len(smalls),
@@ -423,19 +426,16 @@ def village_pieces(fin, cell, seed):
 
 
 def pier_deck(fin, cell, foot, ey, k):
-    """The pier as a floor (as swamp_glow.py's boardwalks): its strip from its foot
-    (map px) along `ey` (its model's +y) out to its tip, PIER_DECK_HALF px each side; the
-    lake's points in it a bridge's deck at the planks' height (the prop stands on the
-    ground at its foot), the bank's lower points in it brought up to them (no step onto
-    it). Returns the deck's points' count."""
+    """The pier as a floor (as swamp_glow.py's boardwalks): the points under its planks
+    from its foot (map px) along `ey` (its model's +y) out to its tip, as wide as the
+    planks (pier_strip); the lake's points in it a bridge's deck at the planks' height
+    (the prop stands on the ground at its foot), the bank's lower points in it brought
+    up to them (no step onto it). Returns the deck's points' count."""
     h = fin["h"]
     rows, cols = h.shape
     j = min(rows - 1, max(0, int(round(foot[1] / cell))))
     i = min(cols - 1, max(0, int(round(foot[0] / cell))))
-    start = foot + ey * PIER_SPAN[0] * BOAT_SCALE * k
-    length = (PIER_SPAN[1] - PIER_SPAN[0]) * BOAT_SCALE * k
-    strip, _ = walkway_strip(h.shape, cell, tuple(start), tuple(ey), length,
-                             PIER_DECK_HALF)
+    strip = pier_strip(h.shape, cell, foot, ey, k)
     water = strip & fin["water"] & ~fin["lava"]
     level = float(np.median(h[water])) if water.any() else float(h[j, i])
     floor = max(float(h[j, i]) + PIER_DECK * BOAT_SCALE * k, level + PIER_CLEARANCE)
@@ -443,6 +443,28 @@ def pier_deck(fin, cell, foot, ey, k):
     bank = strip & ~deck & ~fin["water"] & ~fin["lava"] & (h < floor)
     h[bank] = floor
     return int(deck.sum())
+
+
+def pier_strip(shape, cell, foot, ey, k):
+    """The points (a mask) the engine reads under the planks (each point's square, the
+    nearest point's): those whose square the planks cover PIER_DECK_SHARE of at least,
+    and those the planks' axis crosses (no gap along it)"""
+    ex = np.array((-ey[1], ey[0]))
+    half = PIER_HALF[0] * BOAT_SCALE * k
+    y0, y1 = (y * BOAT_SCALE * k for y in PIER_SPAN)
+    step = PIER_DECK_STEP
+    a, b = np.meshgrid(np.arange(y0, y1 + step / 2, step),
+                       np.arange(-half, half + step / 2, step))
+    px = foot[0] + ey[0] * a + ex[0] * b
+    py = foot[1] + ey[1] * a + ex[1] * b
+    I = np.clip(np.round(px / cell).astype(int), 0, shape[1] - 1)
+    J = np.clip(np.round(py / cell).astype(int), 0, shape[0] - 1)
+    count = np.zeros(shape)
+    np.add.at(count, (J, I), 1)
+    mask = count * step * step >= PIER_DECK_SHARE * cell * cell
+    axis = np.abs(b) < step / 2
+    mask[J[axis], I[axis]] = True
+    return mask
 
 
 def _lake_gap():

@@ -1120,10 +1120,12 @@ of it and ends in front of its gate.
 - Solid (island.ts SOLID_VARIANTS): the houses, the hall, the drakkar, the gate's two
   posts (the kart drives between them), the palisade's sections and every small piece;
   not the pier: a floor the kart rolls on (`pier_deck`, once the drakkar is moored: the
-  lake's points within PIER_DECK_HALF 22 px of its axis a bridge's deck, `lay_walkway`,
+  lake's points under its planks a bridge's deck (`pier_strip`, on the model's axis as
+  put: the points whose square the planks cover half of at least, PIER_DECK_SHARE, and
+  those its axis crosses: as wide as the planks, no gap along it), `lay_walkway`,
   at its planks' height, PIER_DECK over the ground at its foot, PIER_CLEARANCE over the
   lake at least; the bank's lower points in its strip brought up to it: no step onto
-  it). Today 13 deck points, 8.5 px over the lake. The houses and the hall on their footings (`footings.py`
+  it). Today 7 deck points, 8.5 px over the lake. The houses and the hall on their footings (`footings.py`
   FOOTING_VARIANTS, PLINTHS). `check_island.py` WET_OK: the drakkar on the lake.
 - Its glow (`village_light`, a box of its own after Valhalla's): the campfire and the
   braziers light the ground round them at night.
@@ -1355,6 +1357,15 @@ far island in its square, fading over `fade` px. A track's decal (not an arena's
 transparent over the island's roads crossing its square (their half 26, fading over
 DECAL_ROAD_FADE 4 px); the circuit's props within ISLAND_ROAD_CLEAR (36 px) of those
 roads are dropped (`_on_island_road`).
+
+Its starting grid (`start_grid`, `grid_marks`; not an arena's: its karts start on its
+spawns): its race's 8 places (race.service.ts getGrid: two columns 44 px apart, rows
+GRID_ROW_SPACING 20 px, the second column GRID_COLUMN_OFFSET 10 px behind, the pole on
+the left) painted white on its decal before it is turned: each place a box open behind
+(GRID_BOX: 22 px across, its bar 10 px ahead of the kart), its number (1 to 8, a 3 x 5
+font, GRID_DOT 2 px) upright for its driver. The checkered line is its map's own.
+`check_island.py` (`check_grids`): every circuit's places on its road, painted on its
+decal in the atlas. Today 9 grids.
 
 Late circuits: LATE_CIRCUITS (Route des illusions, Toit Néon, Neon Harbour) are
 stamped after `place_props`, because the desert's, the coast's and the city's placers
