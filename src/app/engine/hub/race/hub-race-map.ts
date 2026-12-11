@@ -13,6 +13,8 @@ export interface HubRaceMapKart {
   y: number;
   /** Its driver's colour (CSS), null: none */
   color: string | null;
+  /** Its driver's head (the races' own mini-map's), null or not loaded yet: a dot */
+  head: HTMLImageElement | null;
   player: boolean;
 }
 
@@ -128,7 +130,11 @@ export function drawRaceMapTrack(
   }
 }
 
-/** The karts over the track: the opponents' dots, the player's bigger, above them */
+/**
+ * The karts over the track: each driver's head in a small disc rimmed with its colour
+ * (a plain dot of that colour until the head is loaded), the player's bigger, rimmed
+ * white, above the others
+ */
 export function drawRaceMapKarts(
   ctx: CanvasRenderingContext2D,
   frame: HubRaceMapFrame,
@@ -141,24 +147,39 @@ export function drawRaceMapKarts(
         continue;
       }
       const [x, y] = projectRaceMap(frame, kart.x, kart.y);
+      const r = s * (kart.player ? 0.068 : 0.052);
+      const color = kart.player ? PLAYER : (kart.color ?? "#8a84a0");
+      const head =
+        kart.head?.complete && kart.head.naturalWidth > 0 ? kart.head : null;
       if (kart.player) {
         ctx.beginPath();
-        ctx.arc(x, y, s * 0.062, 0, Math.PI * 2);
+        ctx.arc(x, y, r + s * 0.03, 0, Math.PI * 2);
         ctx.fillStyle = "#ffffff";
         ctx.fill();
-        ctx.lineWidth = s * 0.012;
+        ctx.lineWidth = s * 0.01;
         ctx.strokeStyle = DARK;
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.arc(x, y, s * (kart.player ? 0.042 : 0.034), 0, Math.PI * 2);
-      ctx.fillStyle = kart.player ? PLAYER : (kart.color ?? "#8a84a0");
+      ctx.arc(x, y, r + s * 0.014, 0, Math.PI * 2);
+      ctx.fillStyle = color;
       ctx.fill();
       if (!kart.player) {
-        // (a light rim: the dark drivers' dots still read off the road)
-        ctx.lineWidth = s * 0.01;
+        // (a light rim: the dark drivers' discs still read off the road)
+        ctx.lineWidth = s * 0.008;
         ctx.strokeStyle = OPPONENT;
         ctx.stroke();
+      }
+      if (head) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = "#1d1d2b";
+        ctx.fill();
+        ctx.clip();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(head, x - r, y - r, r * 2, r * 2);
+        ctx.restore();
       }
     }
   }
