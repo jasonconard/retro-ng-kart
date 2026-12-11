@@ -2204,7 +2204,15 @@ SPUR_KEEP 80 px of the spur road, POT_CLEAR 215 px of the pot (but its lanterns)
 rotation 150, (9 080, 7 500) rotation 290; at night `H.clock.force(23)`. In the
 game, fireflies drift over the circuit's square from dusk to dawn whatever the weather
 (hub.service.ts LUSH_FIREFLIES: the weather's `fireflies` particles, at least this
-dense on a `lush` decal and LUSH_REACH px round it; none by day).
+dense on a `lush` decal and LUSH_REACH px round it; none by day). They gather round
+the leek lamps' bells and the lanterns' gourds, so along the track (hub-particles.ts
+`gatherAt`: a firefly within LIGHT_PULL 220 px of a light is drawn nearer to the
+nearest one, at 0.3 of its distance next to it, where it is at 220 px and half way
+to the next light, so none jumps; away from every light one in three only is drawn).
+The pool's own points moved, no other mesh: at (9 790, 7 330), 25 lights within 960
+px (looked up among the regions' props every 160 px driven or 2 s, island.ts
+`propsNear`), 187 fireflies, 106 lit at a time, 61 of them within 100 px of a light
+(39 of 92 with a 130 px pull, spread evenly before).
 
 ### Forêt Potage's soup kitchen (`soup_forest.py`)
 

@@ -1452,6 +1452,47 @@ export class Island implements TerrainProvider {
     return Promise.all(jobs);
   }
 
+  /**
+   * The props of a type among the regions loaded whose variant has one of `bits`,
+   * within `radius` map px of a point (the larger of its x and y offsets)
+   */
+  propsNear(
+    type: number,
+    bits: number,
+    x: number,
+    y: number,
+    radius: number
+  ): IslandProp[] {
+    const size = this.info.region * this.info.cell;
+    const found: IslandProp[] = [];
+    for (
+      let ry = Math.floor((y - radius) / size);
+      ry <= Math.floor((y + radius) / size);
+      ry++
+    ) {
+      for (
+        let rx = Math.floor((x - radius) / size);
+        rx <= Math.floor((x + radius) / size);
+        rx++
+      ) {
+        if (rx < 0 || ry < 0 || rx >= this.info.regionCols) {
+          continue;
+        }
+        for (const prop of this.regions.get(this.key(rx, ry))?.props ?? []) {
+          if (
+            prop.type === type &&
+            ((prop.hue ?? 0) & bits) !== 0 &&
+            Math.abs(prop.x - x) <= radius &&
+            Math.abs(prop.y - y) <= radius
+          ) {
+            found.push(prop);
+          }
+        }
+      }
+    }
+    return found;
+  }
+
   /** Forgets the regions far from a point (memory on the phones) */
   dropFar(x: number, y: number, radius: number) {
     const size = this.info.region * this.info.cell;

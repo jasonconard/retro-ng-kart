@@ -473,6 +473,56 @@ const STYLES: ParticleStyle[] = [
   },
 ];
 
+/**
+ * The fireflies gathered round lights (Forêt Potage's leek lamps and gourd lanterns
+ * along its track, hub.service.ts): a firefly within LIGHT_PULL px of a light is
+ * drawn nearer to the nearest one (its distance times LIGHT_NEAR at the light, times
+ * 1 at LIGHT_PULL and half way to the next nearest light: no jump on the way in nor
+ * from a light to the next), and one in LIGHT_ELSE only is drawn away from every
+ * light. The pool's own points, moved: no other mesh, a few distances each.
+ */
+export const LIGHT_PULL = 220;
+const LIGHT_NEAR = 0.3;
+const LIGHT_ELSE = 3;
+const NO_LIGHTS: readonly number[] = [];
+
+/**
+ * Where a firefly at (x, y) is drawn among `lights` (their x, y, the particles'
+ * world), in `out`; false (and `out` left) if no light is within LIGHT_PULL px
+ */
+export function gatherAt(
+  x: number,
+  y: number,
+  lights: readonly number[],
+  out: [number, number]
+): boolean {
+  const pull = LIGHT_PULL * LIGHT_PULL;
+  let best = pull;
+  let next = Infinity;
+  let at = -1;
+  for (let i = 0; i < lights.length; i += 2) {
+    const dx = x - lights[i];
+    const dy = y - lights[i + 1];
+    const d2 = dx * dx + dy * dy;
+    if (d2 < best) {
+      next = best < pull ? best : next;
+      best = d2;
+      at = i;
+    } else if (d2 < next) {
+      next = d2;
+    }
+  }
+  if (at < 0) {
+    return false;
+  }
+  const between = best / next;
+  const near =
+    LIGHT_NEAR + (1 - LIGHT_NEAR) * Math.max(best / pull, between * between);
+  out[0] = lights[at] + (x - lights[at]) * near;
+  out[1] = lights[at + 1] + (y - lights[at + 1]) * near;
+  return true;
+}
+
 interface Layer {
   style: ParticleStyle;
   object: Points | LineSegments;
@@ -542,6 +592,7 @@ export class HubParticles {
   private rocketTimer = 1;
   private time = 0;
   private readonly color = new Color();
+  private readonly spot: [number, number] = [0, 0];
 
   constructor(
     /** 0..1: the share of each pool drawn at most (the performance profile) */
@@ -663,7 +714,8 @@ export class HubParticles {
    * Each frame: the weather around the camera (its ground height), the wind's direction
    * (rad, world angle) and strength (HubWind: 0 calm .. ~1.8), the night and the
    * daylight (0..1), the fireflies of the place whatever the weather (0..1: at least
-   * this many at night, Forêt Potage's circuit)
+   * this many at night, Forêt Potage's circuit) and the lights they gather round
+   * (their x, y in the scene, gatherAt; none: spread evenly)
    */
   update(
     dt: number,
@@ -674,7 +726,8 @@ export class HubParticles {
     windStrength: number,
     night: number,
     day: number,
-    fireflies = 0
+    fireflies = 0,
+    lights: readonly number[] = NO_LIGHTS
   ) {
     this.time += dt;
     // (the gusts too: the island's wind, at least the weather's)
@@ -710,7 +763,16 @@ export class HubParticles {
       }
       // (more than 1: blown harder, a blizzard)
       const extra = Math.max(1, density);
-      this.move(layer, count, dt, camera, ground, windX * extra, windY * extra);
+      this.move(
+        layer,
+        count,
+        dt,
+        camera,
+        ground,
+        windX * extra,
+        windY * extra,
+        style.key === "fireflies" ? lights : NO_LIGHTS
+      );
       const material = layer.object.material as PointsMaterial;
       material.opacity = style.opacity * Math.min(1, 0.4 + density);
       layer.object.geometry.setDrawRange(
@@ -738,7 +800,8 @@ export class HubParticles {
     camera: Vector3,
     ground: number,
     windX: number,
-    windY: number
+    windY: number,
+    lights: readonly number[]
   ) {
     const style = layer.style;
     const half = style.half;
@@ -799,6 +862,16 @@ export class HubParticles {
         }
       } else {
         const index = k * 3;
+        // (the fireflies round the lights: nearer to theirs, rare away from all)
+        let rare = false;
+        if (lights.length > 0) {
+          if (gatherAt(x, y, lights, this.spot)) {
+            sx += this.spot[0] - x;
+            sy += this.spot[1] - y;
+          } else {
+            rare = k % LIGHT_ELSE !== 0;
+          }
+        }
         positions[index] = sx;
         positions[index + 1] = sy;
         // (hidden: a twinkling glow for a moment, a point right before the
@@ -807,6 +880,7 @@ export class HubParticles {
         const dy = sy - camera.y;
         const dz = z - camera.z;
         const hidden =
+          rare ||
           dx * dx + dy * dy + dz * dz < NEAR_HIDE * NEAR_HIDE ||
           (style.twinkle &&
             Math.sin(t * 2.3 * speed + layer.phase[k] * 3) < -0.85);
