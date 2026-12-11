@@ -706,7 +706,7 @@ export class HubService {
     this.particles = null;
     this.wake?.dispose();
     this.wake = null;
-    setHubHeadlights(0, 0, 0, 0, 0, false);
+    setHubHeadlights(0, 0, 0, 0, 0, 0, 0, false);
     this.wadeLine = null;
     this.wade = 0;
     this.sink = 0;
@@ -1486,12 +1486,18 @@ export class HubService {
       (this.paused ||
         player.safeUntil <= now ||
         Math.floor(now / 80) % 2 !== 0);
+    // (the lamps at the kart's front: its foot is PLAYER_SPRITE_BACK behind the sprite)
+    const width = player.driver.stats.width;
+    const front = PLAYER_SPRITE_BACK + width * 0.5;
+    const local = this.weather?.local;
     setHubHeadlights(
-      obj.position.x,
-      obj.position.y,
+      obj.position.x + front * cos,
+      obj.position.y + front * sin,
       obj.position.z,
       cos,
       sin,
+      width,
+      local ? Math.min(1, Math.max(local.fog, local.rain, local.drizzle)) : 0,
       fall.visible
     );
     const back = this.controls.lookingBack;
