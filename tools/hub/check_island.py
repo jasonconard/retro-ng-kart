@@ -11,7 +11,8 @@ into the water, joined to no road or stopping short of one (check_streets.py), a
 signpost's destination lost (signposts.py, SIGNPOST_SITES), a road's ribbon off the
 ground the kart rolls on (road_surface.py: bumps) or its slope breaking at a row (a
 dihedral across it: kinks), Lava Works' valley of forges' lava cut
-in pieces or its pieces in the lava (forge_valley.py). Prints a report; exits 1 when something is beyond the tolerances (the
+in pieces or its pieces in the lava (forge_valley.py), a fall's veil in the air over its
+cliff or its pool (waterfalls.py settle_falls). Prints a report; exits 1 when something is beyond the tolerances (the
 night's polishing runs it after each round).
 
 usage: .venv/bin/python tools/hub/check_island.py [island dir] [--json]
@@ -36,6 +37,7 @@ from footings import floating
 from frost_run import run_crossings
 from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, ribbon_gaps
 from signposts import APART, SIGN_PLACES, signed_sites
+from waterfalls import FOOT_GAP, TOP_GAP, veil_gaps
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
@@ -852,6 +854,18 @@ def main():
     report["river_jumps"], more = check_jumps(
         h, deep, biomes, [b.get("ground", 1) for b in info["biomes"]], props, types, cell)
     problems += more
+    # The falls' veils on the relief (waterfalls.py settle_falls): none whose top stands
+    # over the ground upstream of its lip, nor whose foot floats over its pool
+    veil = types.index("waterfall") if "waterfall" in types else -1
+    gaps = [(p[1], p[2], *veil_gaps(h, cell, *p[1:5])) for p in props if p[0] == veil]
+    off = [g for g in gaps if g[2] > TOP_GAP or g[3] > FOOT_GAP]
+    report["waterfalls"] = "%d veils, top %.1f px, foot %.1f px over at most" % (
+        len(gaps), max([g[2] for g in gaps] + [0]), max([g[3] for g in gaps] + [0]))
+    if off:
+        problems.append("%d waterfall veils in the air (top over %.0f px above the ground "
+                        "upstream or foot over %.0f px above its pool), first: %s" % (
+                            len(off), TOP_GAP, FOOT_GAP, ", ".join(
+                                "(%d, %d) top %+.0f foot %+.0f" % g for g in off[:6])))
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")
 

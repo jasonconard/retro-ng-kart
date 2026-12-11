@@ -88,7 +88,9 @@ placed where it was; most remove the plants under their own pieces.
     no bump nor edge across it. Then `glow_atlas`: the
     glow map; the sites, `snow_fringe` (`snow_fringe.py`: Frost Peak's and Patinoire
     Glacier's snow eased into the rock, their firs), and `clear_arches` (`arches.py`):
-    nothing in the sites' arches.
+    nothing in the sites' arches. The tremplins (`lay_river_jumps`), then
+    `settle_falls` (`waterfalls.py`) on the heights as written: every fall's veil
+    slid onto its pools (see "Waterfalls and rapids").
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
@@ -267,6 +269,25 @@ veil (MIST_PER_SHEET), MIST_AHEAD px downstream: low thin sheets and sprays
 (MIST_SHEETS, MIST_SPRAYS), translucent (`mistMaterial`, opacity 0.22, no depth
 written), swaying on HUB_TIME; drawn with its own random numbers (SEED + 2029) after
 the falls. Not solids; WET_OK in check_island, AIRBORNE in trails.py.
+
+The relief changes a lot after `place_falls` (banks reshaped round the buildings, steps
+rounded off, roads embanked and evened, streams, tremplins): the veils, placed on the
+early pools, stood on their upper pool or on the bank, their top up to 30 px over the
+cliff (Cascade (14 751, 4 857), (19 737, 6 003)). So `settle_falls`, last thing before
+the regions are written, takes the quantised heights the engine reads and slides each
+veil along its axis: the upper pool's level (median of the water over UPPER px
+upstream), the lower one's (LOWER downstream), the foot where the water first comes
+within FOOT_TOL px of the lower pool, the scale from there up to the upper pool (never
+over the ground just upstream of the lip); a veil with no step under it (no water on
+one side, less than SETTLE_MIN_DROP px) is removed, and so is the foam lying on a
+fall's slope (its ground spanning more than FOAM_SPREAD px: half sunk). `check_island`
+(`waterfalls`) fails on a veil whose top stands more than TOP_GAP px over the ground
+within TOP_REACH px upstream of its lip, or whose foot floats more than FOOT_GAP px over
+the pool 16 px beyond it. The veil's look (hub-props.ts): plain bands (lip, water, white
+foot); its streaks are the shader's, in FALL_COLUMN px columns along its model's x and
+FALL_BAND px bands of world height, so the same at any drop (the quads' blue and white
+checker grew with the scale); and no snow or frost cover on it (`hubSwept`: the cold
+biomes' weather whitened its flat upper facets in patches).
 
 Today: 6 falls of 35-39 px (3 on the Grand fleuve north of the forest's lake, 3 on the
 jungle river below the glacier), 19 veils, 74 foams, 19 mist patches.
