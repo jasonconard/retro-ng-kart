@@ -362,6 +362,10 @@ CIRCUITS = [
         # (a striped curb, green and cream, painted along the inner edge of these
         # corners, map px: the centerline's vertices; _paint_kerbs)
         "kerbs": [(1024, 160), (1152, 448), (1120, 896)],
+        # (raced on the island itself, under a dome, not on its map apart:
+        # circuit_races.py writes its race to races.json; `margin`: the dome's wall
+        # this far beyond its road's edge, px)
+        "island_race": {"margin": 72},
     },
     {
         # Circuit Tina: its racetrack in the meadow north of the crossroads where the

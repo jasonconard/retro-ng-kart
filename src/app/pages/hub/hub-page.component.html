@@ -10,50 +10,69 @@
   <div class="hud">
     <!-- (a touch screen: one compact bar; a computer: a chip each) -->
     <div class="info">
-      <div class="place">
-        <span class="eyebrow">Île n°1</span>
-        <b>{{ hub.hud().biome }}</b>
-      </div>
-      <span
-        class="clock"
-        title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
-        >{{ hub.hud().clock }}</span
-      >
-      @if (hub.hud().weather) {
-        <span
-          class="clock weather"
-          title="N / Maj+N : météo suivante / précédente (test)"
-          ><span class="weather-icon" aria-hidden="true">{{
-            hub.hud().weatherIcon
-          }}</span
-          ><span class="weather-word">{{ hub.hud().weather }} · </span
-          >{{ hub.hud().temperature }}°</span
+      @if (hub.raceHud(); as race) {
+        <!-- A race run on the island: its lap, its time, the kart's position -->
+        <div class="place">
+          <span class="eyebrow">Course</span>
+          <b>{{ race.name }}</b>
+        </div>
+        <span class="clock race-lap"
+          >Tour {{ race.lap }} / {{ race.laps }}</span
         >
-        <span
-          class="clock wind"
-          [title]="
-            'Vent : ' +
-            hub.hud().wind.word +
-            ', ' +
-            hub.hud().wind.kmh +
-            ' km/h'
-          "
-        >
-          <svg
-            class="wind-arrow"
-            viewBox="-10 -10 20 20"
-            aria-hidden="true"
-            [style.transform]="'rotate(' + hub.windArrow() + 'deg)'"
+        <span class="clock race-time">{{ race.time | time }}</span>
+        @if (race.count > 1) {
+          <span class="clock race-rank"
+            ><b>{{ race.position }}</b
+            ><sup>{{ race.position === 1 ? "er" : "e" }}</sup> /
+            {{ race.count }}</span
           >
-            <path d="M0 -8 L5.5 1 L1.8 0 L1.8 8 L-1.8 8 L-1.8 0 L-5.5 1 Z" />
-          </svg>
-          <span class="wind-bars" aria-hidden="true">
-            @for (bar of windBars; track bar) {
-              <i [class.on]="bar <= hub.hud().wind.bars"></i>
-            }
+        }
+      } @else {
+        <div class="place">
+          <span class="eyebrow">Île n°1</span>
+          <b>{{ hub.hud().biome }}</b>
+        </div>
+        <span
+          class="clock"
+          title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
+          >{{ hub.hud().clock }}</span
+        >
+        @if (hub.hud().weather) {
+          <span
+            class="clock weather"
+            title="N / Maj+N : météo suivante / précédente (test)"
+            ><span class="weather-icon" aria-hidden="true">{{
+              hub.hud().weatherIcon
+            }}</span
+            ><span class="weather-word">{{ hub.hud().weather }} · </span
+            >{{ hub.hud().temperature }}°</span
+          >
+          <span
+            class="clock wind"
+            [title]="
+              'Vent : ' +
+              hub.hud().wind.word +
+              ', ' +
+              hub.hud().wind.kmh +
+              ' km/h'
+            "
+          >
+            <svg
+              class="wind-arrow"
+              viewBox="-10 -10 20 20"
+              aria-hidden="true"
+              [style.transform]="'rotate(' + hub.windArrow() + 'deg)'"
+            >
+              <path d="M0 -8 L5.5 1 L1.8 0 L1.8 8 L-1.8 8 L-1.8 0 L-5.5 1 Z" />
+            </svg>
+            <span class="wind-bars" aria-hidden="true">
+              @for (bar of windBars; track bar) {
+                <i [class.on]="bar <= hub.hud().wind.bars"></i>
+              }
+            </span>
+            {{ hub.hud().wind.kmh }} km/h
           </span>
-          {{ hub.hud().wind.kmh }} km/h
-        </span>
+        }
       }
       @if (showFps()) {
         <span class="fps"
@@ -83,6 +102,10 @@
     </button>
   </div>
 
+  @if (hub.raceHud(); as race) {
+    <app-hub-race-hud [hud]="race" [touch]="isTouchScreen" />
+  }
+
   @if (showMinimap()) {
     <app-hub-minimap
       class="minimap"
@@ -111,7 +134,7 @@
   <app-carnet-toast />
   <app-carnet-pointer />
 
-  @if (hub.hud().site; as site) {
+  @if (freeSite(); as site) {
     <div class="site" [class.hidden]="!!carnet.toast()">
       <span class="eyebrow">
         @switch (site.kind) {
@@ -195,13 +218,26 @@
     <app-hub-pause-menu
       [place]="place()"
       [from]="pauseFrom()"
+      [racing]="!!hub.raceHud()"
       (carnet)="openCarnet()"
       (resumed)="resume()"
+      (leaveRace)="leaveRace()"
       (quit)="quitToTitle()"
     />
   }
   @if (carnetOpen()) {
     <app-hub-carnet (closed)="closeCarnet()" (showOnMap)="showOnMap($event)" />
+  }
+  @if (hub.raceResult(); as result) {
+    <!-- The race run on the island is over: its results, then the island again -->
+    <div class="race-result">
+      <app-race-result
+        [result]="result"
+        [island]="true"
+        (retry)="retryRace()"
+        (menu)="leaveRace()"
+      />
+    </div>
   }
   @if (arenaChoice(); as arena) {
     <app-hub-arena-choice

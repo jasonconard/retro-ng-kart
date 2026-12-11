@@ -1,0 +1,121 @@
+// A race on the island: the races' HUD (engine/race/race.component.scss), laid round
+// the island's own (its row at the top, its minimap, its speedometer)
+:host {
+  position: absolute;
+  z-index: 19;
+  inset: 0;
+  display: block;
+  color: white;
+  pointer-events: none;
+}
+
+.standings,
+.lap-times {
+  position: absolute;
+  top: calc(var(--safe-top) + 78px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 18px;
+  line-height: 20px;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.standings {
+  left: max(20px, var(--safe-left));
+
+  .player {
+    color: var(--color-accent);
+  }
+}
+
+.lap-times {
+  right: max(20px, var(--safe-right));
+  font-size: 20px;
+  line-height: 22px;
+  text-align: right;
+
+  .best {
+    color: var(--color-accent);
+  }
+}
+
+.notice {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border: 2px solid rgba(255, 79, 160, 0.8);
+  border-radius: 999px;
+  background: rgba(10, 6, 20, 0.6);
+  font-size: 20px;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(10, 6, 20, 0.6);
+  animation: notice-in 220ms ease-out;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.25);
+  }
+}
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 160px;
+  text-shadow: 6px 6px 0 rgba(0, 0, 0, 0.7);
+
+  &.go {
+    color: var(--color-accent);
+  }
+}
+
+@keyframes countdown-pop {
+  from {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+.pop {
+  animation: countdown-pop 300ms ease-out;
+}
+
+// A touch screen: under the bar, beside the minimap (the stick's side), smaller
+:host(.touch) {
+  .standings,
+  .lap-times {
+    top: calc(max(8px, var(--safe-top)) + var(--bar, 48px) + 8px);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .standings {
+    left: calc(max(12px, var(--safe-left)) + var(--map, 140px) + 10px);
+  }
+
+  .lap-times {
+    right: max(12px, var(--safe-right));
+  }
+
+  .notice {
+    font-size: 15px;
+  }
+
+  .countdown {
+    font-size: 110px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .notice {
+    animation: none;
+  }
+}

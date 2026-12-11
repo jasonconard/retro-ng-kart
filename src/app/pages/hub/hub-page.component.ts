@@ -42,6 +42,9 @@ import { CarnetToastComponent } from "./hub-carnet/carnet-toast.component";
 import { CarnetMapTarget } from "./hub-carnet/carnet-page.component";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
+import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
+import { RaceResultComponent } from "../race/race-result/race-result.component";
+import { TimePipe } from "../../shared/pipes/time.pipe";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -52,7 +55,9 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
 /**
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
  * race, the minimap), the touch controls on the touch screens. Near a race's entrance,
- * Enter launches it (back on the island after), near an arena's it opens the choice of
+ * Enter launches it (back on the island after; a circuit raced on the island itself,
+ * HubService.raceCourse: its race where it lies, under its dome, the island's page
+ * staying; the others: their map apart), near an arena's it opens the choice of
  * its game (HubArenaChoiceComponent, over the frozen island); driving onto a teleport pad (the alien
  * ship's) launches its race after a flash; Escape (or the Pause button) opens the pause
  * menu over the frozen game. [ / ] (or Page down / up) move the island's clock by an
@@ -74,6 +79,9 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     CarnetPointerComponent,
     CarnetToastComponent,
     HubArenaChoiceComponent,
+    HubRaceHudComponent,
+    RaceResultComponent,
+    TimePipe,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -113,9 +121,13 @@ export class HubPageComponent implements OnDestroy {
   readonly buttonScale = computed(
     () => BUTTON_SCALE[this.settings().buttonSize] ?? 1
   );
+  /** The site near the kart, shown under the HUD's row (none in a race) */
+  readonly freeSite = computed(() =>
+    this.hub.raceHud() ? null : this.hub.hud().site
+  );
   /** The race whose entrance the kart is at, if it can be played */
   readonly entrance = computed(() => {
-    const site = this.hub.hud().site;
+    const site = this.freeSite();
     return site && HubPageComponent.playable(site) ? site : null;
   });
   private launching = false;
@@ -145,11 +157,21 @@ export class HubPageComponent implements OnDestroy {
   /** Where the kart waits, in the pause menu */
   readonly place = computed(() => {
     const hud = this.hub.hud();
+    const race = this.hub.raceHud();
+    if (race) {
+      return `Course · ${race.name} · Tour ${race.lap} / ${race.laps}`;
+    }
     return ["Île n°1", hud.biome, hud.clock].filter(Boolean).join(" · ");
   });
 
   toggleMap(open = !this.mapOpen()) {
-    if (this.hub.loading() || this.hub.error() || this.arenaChoice()) {
+    // (a race on the island: no map, nobody leaves its dome)
+    if (
+      this.hub.loading() ||
+      this.hub.error() ||
+      this.arenaChoice() ||
+      (open && this.hub.racing())
+    ) {
       return;
     }
     if (open) {
@@ -161,6 +183,13 @@ export class HubPageComponent implements OnDestroy {
 
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
+    // (a race's results: their own keys, Escape back to the island)
+    if (this.hub.raceResult()) {
+      if (event.key === "Escape") {
+        this.leaveRace();
+      }
+      return;
+    }
     if (this.arenaChoice()) {
       this.arenaView()?.onKey(event);
       return;
@@ -210,7 +239,8 @@ export class HubPageComponent implements OnDestroy {
         this.pauseOpen() ||
         this.mapOpen() ||
         this.teleporting() ||
-        !!this.arenaChoice();
+        !!this.arenaChoice() ||
+        !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
     });
     // The map open (from anywhere: HubMapService), the game paused under it (unless
@@ -308,6 +338,13 @@ export class HubPageComponent implements OnDestroy {
    * a race's entrance launches it (as Enter); the menus get their keys from the pad
    */
   private padPress(button: number, driving: boolean) {
+    if (this.hub.raceResult()) {
+      // (its buttons are the pad's; Start: back to the island)
+      if (button === PAD.START) {
+        this.leaveRace();
+      }
+      return;
+    }
     if (this.arenaChoice()) {
       // (its keys come from the pad: A launches, B closes; Start closes too)
       if (button === PAD.START) {
@@ -333,7 +370,13 @@ export class HubPageComponent implements OnDestroy {
    * an arena's: its game chosen first (openArena)
    */
   enter(site = this.entrance()) {
-    if (!site || this.launching || this.mapOpen() || this.arenaChoice()) {
+    if (
+      !site ||
+      this.launching ||
+      this.mapOpen() ||
+      this.arenaChoice() ||
+      this.hub.racing()
+    ) {
       return;
     }
     if (site.kind === "arena") {
@@ -376,9 +419,14 @@ export class HubPageComponent implements OnDestroy {
     if (this.launching) {
       return;
     }
+    const arena = site.kind === "arena";
+    // A circuit raced on the island itself: its race where it lies, this page staying
+    if (!arena && this.hub.raceCourse(site.id)) {
+      this.launchOnIsland(site);
+      return;
+    }
     this.launching = true;
     this.hubState.returnTo.set(this.hub.position());
-    const arena = site.kind === "arena";
     if (arena) {
       this.state.arenaId.set(site.id);
     } else {
@@ -396,6 +444,47 @@ export class HubPageComponent implements OnDestroy {
         }
       },
     });
+  }
+
+  /**
+   * The circuit's race run on the island (HubService.startRace): its own number of
+   * laps, the cylinder class chosen in the pause menu, no object yet
+   */
+  private launchOnIsland(site: IslandSite) {
+    this.launching = true;
+    this.state.circuitId.set(site.id);
+    const rules = { ...this.state.raceRules(), items: false };
+    clearTimeout(this.teleportTimer);
+    void this.hub.startRace(site.id, rules).then((started) => {
+      this.launching = false;
+      if (this.teleporting()) {
+        this.teleporting.set(false);
+        this.hub.setPaused(false);
+      }
+      if (!started) {
+        this.sfx.play("back");
+      }
+    });
+  }
+
+  /** The results' « Rejouer »: the same race again, from its grid */
+  retryRace() {
+    if (this.launching) {
+      return;
+    }
+    this.launching = true;
+    void this.hub.retryRace().then(() => (this.launching = false));
+  }
+
+  /**
+   * « Retour à l'île » (the pause menu's, the results'): the race left, its dome and
+   * its karts gone, the kart back where the race was launched, the island as before
+   */
+  leaveRace() {
+    this.hub.endRace();
+    if (this.pauseOpen()) {
+      this.resume();
+    }
   }
 
   // ---- The notebook (from the pause) ----

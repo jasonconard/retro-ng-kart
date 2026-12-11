@@ -86,7 +86,7 @@ import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
 import { AudioService } from "./audio.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { SoundKey } from "../models/sound";
-import { FALL_SINK_TIME } from "../models/racer";
+import { FALL_SINK_TIME, shiftRacerClocks } from "../models/racer";
 import { Rain, RAIN_STYLE, SNOW_STYLE } from "../world/rain";
 import { Splashes } from "../world/splash";
 import { Glows } from "../world/glows";
@@ -114,6 +114,7 @@ import { playAntiGravitySound } from "../world/antigravity-sound";
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
+import { PLAYER_SPRITE_BACK, bumpKarts } from "../race/kart-bumps";
 import { POWERS, POWER_IDS, PowerId } from "../models/power";
 import { Point } from "../models/point";
 import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "./driver.service";
@@ -148,21 +149,10 @@ interface PlacedSprite {
 /** 3, 2, 1 before the start, then "GO!" shown a bit (ms) */
 const COUNTDOWN_DURATION = 3000;
 const GO_DURATION = 800;
-/** The player's sprite is drawn this far behind its position (map pixels) */
-const PLAYER_SPRITE_BACK = 2;
 /** Field of view, widened by a boost (degrees per unit of boost), eased (ms) */
 const CAMERA_FOV = 100;
 const CAMERA_BOOST_FOV = 22;
 const CAMERA_BOOST_EASE = 120;
-/** Bumps: mass per point of the weight stat, bounciness, push strength, its fading */
-const MASS_BASE = 1;
-const MASS_PER_WEIGHT = 0.3;
-const BUMP_RESTITUTION = 0.3;
-const BUMP_PUSH = 2;
-const KNOCK_FADE = 0.8;
-/** Speed lost by a kart bumped, per unit of impulse over its mass (at most MAX) */
-const BUMP_SLOWDOWN = 0.18;
-const BUMP_SLOWDOWN_MAX = 0.35;
 /**
  * Slipstream: right behind another kart (map pixels: between NEAR and FAR ahead, less
  * than WIDE sideways) going fast, for DRAFT_TICKS: a boost
@@ -903,31 +893,7 @@ export class GameService {
 
   /** A kart's clocks (performance.now) still running at the pause, moved on */
   static shiftClocks(racer: Racer, pausedAt: number, waited: number) {
-    // (started before the pause: -1 when not running)
-    for (const key of [
-      "jumpStart",
-      "fallStart",
-      "trickStart",
-      "driftingTime",
-    ] as const) {
-      if (racer[key] > 0) {
-        racer[key] += waited;
-      }
-    }
-    // (ending after the pause began)
-    for (const key of [
-      "turboUntil",
-      "powerRollUntil",
-      "powerUseAt",
-      "spinUntil",
-      "safeUntil",
-      "shieldUntil",
-      "poisonUntil",
-    ] as const) {
-      if (racer[key] > pausedAt) {
-        racer[key] += waited;
-      }
-    }
+    shiftRacerClocks(racer, pausedAt, waited);
   }
 
   /** The player's hits, falls and objects drawn: a rumble of the pad (if any) */
@@ -2273,133 +2239,20 @@ export class GameService {
     );
   }
 
-  /** Middle of the kart as drawn (the player's sprite is a bit behind) */
-  private static hitCenter(racer: Racer): Point {
-    if (racer.ai) {
-      return racer;
-    }
-    return {
-      x: racer.x - Math.sin(racer.angle) * PLAYER_SPRITE_BACK,
-      y: racer.y - Math.cos(racer.angle) * PLAYER_SPRITE_BACK,
-    };
-  }
-
   /**
-   * Radius of the kart's hitbox in the direction (dx, dy): its half length straight
-   * ahead or behind, its half width sideways, an ellipse between (measured on the
-   * sprite's drawn pixels, see world/hitbox.ts)
-   */
-  private static radius(
-    racer: Racer,
-    dx: number,
-    dy: number,
-    dist: number
-  ): number {
-    const along =
-      (dx * Math.sin(racer.angle) + dy * Math.cos(racer.angle)) / dist;
-    const side =
-      (dx * Math.cos(racer.angle) - dy * Math.sin(racer.angle)) / dist;
-    return (
-      1 / Math.hypot(along / racer.hitHalfLength, side / racer.hitHalfWidth)
-    );
-  }
-
-  private static mass(racer: Racer): number {
-    return MASS_BASE + MASS_PER_WEIGHT * racer.driver.stats.weight;
-  }
-
-  /**
-   * The karts bump each other: pushed apart and knocked away by their weight (the
-   * light one flies, the heavy one barely moves), slowed by the hit. Never into a wall.
+   * The karts bump each other (race/kart-bumps.ts): pushed apart and knocked away by
+   * their weight, slowed by the hit. Never into a wall.
    */
   private collideKarts() {
-    const racers = this.active;
-    for (let i = 0; i < racers.length; i++) {
-      for (let j = i + 1; j < racers.length; j++) {
-        const a = racers[i];
-        const b = racers[j];
-        if (
-          this.carries.has(a) ||
-          this.carries.has(b) ||
-          a.fallStart >= 0 ||
-          b.fallStart >= 0 ||
-          a.jumpStart >= 0 ||
-          b.jumpStart >= 0
-        ) {
-          continue;
-        }
-        // (where the karts are drawn)
-        const ca = GameService.hitCenter(a);
-        const cb = GameService.hitCenter(b);
-        const dx = cb.x - ca.x;
-        const dy = cb.y - ca.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist === 0) {
-          continue;
-        }
-        // The two hitboxes (ellipses) touch: the sum of their radii that way
-        const reach =
-          GameService.radius(a, dx, dy, dist) +
-          GameService.radius(b, dx, dy, dist);
-        if (dist >= reach) {
-          continue;
-        }
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const ma = GameService.mass(a);
-        const mb = GameService.mass(b);
-        // Apart, the light one moved more
-        const overlap = reach - dist;
-        this.pushKart(
-          a,
-          (-nx * overlap * mb) / (ma + mb),
-          (-ny * overlap * mb) / (ma + mb)
-        );
-        this.pushKart(
-          b,
-          (nx * overlap * ma) / (ma + mb),
-          (ny * overlap * ma) / (ma + mb)
-        );
-
+    bumpKarts(
+      this.active,
+      (racer) => this.carries.has(racer),
+      (racer, dx, dy) => this.pushKart(racer, dx, dy),
+      (a, b) => {
         this.powers?.contact(a, b, performance.now());
         this.arenaMode?.contact?.(a, b, performance.now());
-
-        // Coming closer: an impulse along the line between them
-        const closing =
-          (Math.sin(a.angle) * a.speed - Math.sin(b.angle) * b.speed) * nx +
-          (Math.cos(a.angle) * a.speed - Math.cos(b.angle) * b.speed) * ny;
-        if (closing <= 0) {
-          continue;
-        }
-        const impulse =
-          ((1 + BUMP_RESTITUTION) * closing * ma * mb) / (ma + mb);
-        a.knockX -= (nx * impulse * BUMP_PUSH) / ma;
-        a.knockY -= (ny * impulse * BUMP_PUSH) / ma;
-        b.knockX += (nx * impulse * BUMP_PUSH) / mb;
-        b.knockY += (ny * impulse * BUMP_PUSH) / mb;
-        for (const [racer, mass] of [
-          [a, ma],
-          [b, mb],
-        ] as [Racer, number][]) {
-          const slowdown = Math.min(
-            BUMP_SLOWDOWN_MAX,
-            (BUMP_SLOWDOWN * impulse) / mass
-          );
-          racer.accelerationLevel *= 1 - slowdown;
-        }
       }
-    }
-    // The knocks fade
-    for (const racer of racers) {
-      if (Math.abs(racer.knockX) + Math.abs(racer.knockY) < 0.01) {
-        racer.knockX = 0;
-        racer.knockY = 0;
-        continue;
-      }
-      this.pushKart(racer, racer.knockX, racer.knockY);
-      racer.knockX *= KNOCK_FADE;
-      racer.knockY *= KNOCK_FADE;
-    }
+    );
   }
 
   /**

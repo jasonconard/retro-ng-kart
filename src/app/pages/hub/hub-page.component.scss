@@ -139,6 +139,24 @@
   position: relative;
 }
 
+// A race run on the island: its position in the row, its results over the island
+.race-rank {
+  b {
+    color: var(--color-accent);
+    font-size: 1.25em;
+  }
+}
+
+.race-result {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
 // (new pages in the notebook)
 .fresh-dot {
   position: absolute;

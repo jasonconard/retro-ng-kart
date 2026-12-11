@@ -11,7 +11,9 @@ import { SettingsService } from "../../shared/services/settings.service";
 import { DriverStats } from "../../engine/models/driverStats";
 import { AudioService } from "../../engine/services/audio.service";
 import { CircuitService } from "../../engine/services/circuit.service";
-import { Difficulty } from "../../engine/models/rules";
+import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
+import { HubRaceHud } from "../../engine/hub/race/hub-race";
+import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
 import { of } from "rxjs";
 import { ControlsService } from "../../engine/services/controls.service";
@@ -89,6 +91,41 @@ class FakeHub {
   islandAsset = (name: string) => name;
   setDifficulty = vi.fn();
   kart = () => null;
+  /** A race run on the island itself (HubService.startRace): none by default */
+  raceHud = signal<HubRaceHud | null>(null);
+  raceResult = signal<RaceResult | null>(null);
+  racing = () => this.raceHud() !== null;
+  raceCourse = vi.fn<(id: string) => object | null>(() => null);
+  startRace = vi.fn<(id: string, rules: Rules) => Promise<boolean>>(() => {
+    this.raceHud.set(raceHud());
+    return Promise.resolve(true);
+  });
+  retryRace = vi.fn(() => Promise.resolve(true));
+  endRace = vi.fn(() => {
+    this.raceHud.set(null);
+    this.raceResult.set(null);
+  });
+}
+
+/** The HUD of a race on the island, at its countdown */
+function raceHud(): HubRaceHud {
+  return {
+    id: "soup-forest",
+    name: "Forêt Potage",
+    lap: 1,
+    laps: 3,
+    position: 8,
+    count: 8,
+    standings: [
+      { name: "LOKI", isPlayer: false },
+      { name: "TOONEY", isPlayer: true },
+    ],
+    countdown: 3,
+    time: 0,
+    lapTimes: [],
+    notice: null,
+    finished: false,
+  };
 }
 
 function escape() {
@@ -281,6 +318,145 @@ describe("HubPageComponent: the pause menu", () => {
     // (the race page's rules: MenuStateService.raceRules)
     expect(state.circuitId()).toBe("city");
     expect(state.raceRules().difficulty).toBe(Difficulty.cc150);
+  });
+
+  describe("a circuit raced on the island itself", () => {
+    const site = { id: "soup-forest", kind: "race", name: "Forêt Potage" };
+    let navigate: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      navigate = vi
+        .spyOn(TestBed.inject(Router), "navigate")
+        .mockResolvedValue(true) as never;
+      hub.raceCourse.mockImplementation((id) =>
+        id === "soup-forest" ? {} : null
+      );
+    });
+
+    it("races where it lies: the island's page stays, its own laps, no object", async () => {
+      const state = TestBed.inject(MenuStateService);
+      state.difficultyId.set("cc150");
+      fixture.componentInstance.enter(site as IslandSite);
+      await fixture.whenStable();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(hub.startRace).toHaveBeenCalledTimes(1);
+      const [id, rules] = hub.startRace.mock.calls[0];
+      expect(id).toBe("soup-forest");
+      expect(rules.mode).toBe(GameMode.race);
+      expect(rules.difficulty).toBe(Difficulty.cc150);
+      expect(rules.laps).toBe(state.raceRules().laps);
+      expect(rules.opponents).toBe(7);
+      expect(rules.items).toBe(false);
+      // Its HUD: the lap and the position in the row, the countdown, the standings
+      expect(element.querySelector(".race-lap").textContent).toContain(
+        "Tour 1 / 3"
+      );
+      expect(element.querySelector(".race-rank").textContent).toContain("8");
+      expect(
+        element.querySelector("app-hub-race-hud .countdown").textContent
+      ).toContain("3");
+      expect(
+        element.querySelectorAll("app-hub-race-hud .standings li").length
+      ).toBe(2);
+    });
+
+    it("keeps the other circuits on their map apart", () => {
+      vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
+        of(null as never)
+      );
+      fixture.componentInstance.enter({
+        id: "city",
+        kind: "race",
+        name: "Retro City",
+      } as IslandSite);
+      expect(hub.startRace).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(["/course"]);
+    });
+
+    it("no entrance, no map and no second race while it is run", async () => {
+      hub.hud.update((hud) => ({ ...hud, site: site as never }));
+      await fixture.whenStable();
+      expect(fixture.componentInstance.entrance()).not.toBeNull();
+      fixture.componentInstance.enter();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.entrance()).toBeNull();
+      expect(element.querySelector(".site")).toBeNull();
+      fixture.componentInstance.enter(site as IslandSite);
+      expect(hub.startRace).toHaveBeenCalledTimes(1);
+      fixture.componentInstance.toggleMap(true);
+      expect(fixture.componentInstance.mapOpen()).toBe(false);
+    });
+
+    it("« Retour à l'île » in the pause menu gives the race up", async () => {
+      fixture.componentInstance.enter(site as IslandSite);
+      await fixture.whenStable();
+      escape();
+      await fixture.whenStable();
+      const leave = element.querySelector<HTMLButtonElement>(
+        'app-hub-pause-menu [data-item="island"]'
+      );
+      expect(leave.textContent).toContain("Retour à l'île");
+      leave.click();
+      await fixture.whenStable();
+      expect(hub.endRace).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.pauseOpen()).toBe(false);
+      expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+      expect(element.querySelector("app-hub-race-hud")).toBeNull();
+      // (the island driven freely: no such line in its pause menu)
+      escape();
+      await fixture.whenStable();
+      expect(
+        element.querySelector('app-hub-pause-menu [data-item="island"]')
+      ).toBeNull();
+    });
+
+    it("shows the results at the end: back to the island, or the race again", async () => {
+      fixture.componentInstance.enter(site as IslandSite);
+      await fixture.whenStable();
+      hub.raceResult.set({
+        mode: GameMode.race,
+        position: 2,
+        raceTime: 120_000,
+        lapTimes: [40_000, 41_000, 39_000],
+        standings: [
+          {
+            position: 1,
+            name: "LOKI",
+            driverId: "loki",
+            isPlayer: false,
+            time: 118_000,
+          },
+          {
+            position: 2,
+            name: "TOONEY",
+            driverId: "tooney",
+            isPlayer: true,
+            time: 120_000,
+          },
+        ],
+        points: 0,
+        itemNb: 0,
+      });
+      await fixture.whenStable();
+      const buttons = [
+        ...element.querySelectorAll<HTMLButtonElement>(
+          "app-race-result button"
+        ),
+      ];
+      expect(buttons.map((button) => button.textContent.trim())).toEqual([
+        "Retour à l'île",
+        "Rejouer",
+      ]);
+      buttons[1].click();
+      await fixture.whenStable();
+      expect(hub.retryRace).toHaveBeenCalledTimes(1);
+      // (Escape: back to the island, not the pause menu)
+      escape();
+      await fixture.whenStable();
+      expect(hub.endRace).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.pauseOpen()).toBe(false);
+      expect(element.querySelector("app-race-result")).toBeNull();
+    });
   });
 
   describe("an arena's entrance", () => {

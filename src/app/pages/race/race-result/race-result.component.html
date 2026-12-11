@@ -36,10 +36,14 @@
   </ol>
 
   <div class="result-actions">
-    <button class="retro-btn" type="button" (click)="menu.emit()">Menu</button>
-    <button class="retro-btn" type="button" (click)="changeDriver.emit()">
-      Pilote
+    <button class="retro-btn" type="button" (click)="menu.emit()">
+      {{ island() ? "Retour à l'île" : "Menu" }}
     </button>
+    @if (!island()) {
+      <button class="retro-btn" type="button" (click)="changeDriver.emit()">
+        Pilote
+      </button>
+    }
     <button class="retro-btn primary" type="button" (click)="retry.emit()">
       Rejouer
     </button>

@@ -10,6 +10,7 @@ of the code. Run it with the project's venv:
     .venv/bin/python tools/hub/island1_map.py --export   # + the runtime data in src/assets/hub/island1/
     .venv/bin/python tools/hub/far_terrain.py            # far.bin, read back from the regions
     .venv/bin/python tools/hub/check_island.py           # the checks (see "Checks" at the end)
+    .venv/bin/python tools/hub/circuit_races.py          # races.json alone (the export writes it too)
 
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
@@ -2022,6 +2023,54 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | orbital-station (Station orbitale) | in orbit | building (`launchbase`) and its space centre (`orbital_base.py`) |
 
 Each arch stands on its circuit's start line (or by its building, pad or dressing).
+
+### Races on the island (`circuit_races.py`, engine: `hub/race/`)
+
+A laid circuit may be raced where it lies, on the island's relief, under a dome, instead
+of on its map apart (first one: Forêt Potage). A circuit is raced on the island when
+its `CIRCUITS` entry has `island_race` (`{"margin": px}`: the dome's wall that far
+beyond its road's edge, 72 by default); the others keep their map. `circuit_races.py`
+writes `races.json` beside `island.json` (format 1; the export calls it, or alone in
+2 s: `.venv/bin/python tools/hub/circuit_races.py`), everything in the island's frame
+(`to_island`), nothing computed at run time:
+
+- `start` (x, y, `direction`: the map's, 90 less a quarter turn clockwise), `grid` (its
+  8 places as painted on its decal, `start_grid`);
+- `checkpoints` (its race's, in lap order, the last one the finish line) and `gates`
+  (the lines driven through: drawn on past their ends over the road and up to 48 px of
+  slow ground, racing-line.ts `sealCheckpoint` ported: `seal`);
+- `line` (the AI karts' racing line, a point every 5 px from the finish line in the
+  lap's direction: its centreline, `_centerline`, the island's own anti-gravity corners
+  spliced in, `island_zones`, smoothed where the road leaves 24 px), `clearance` (each
+  point's distance to the road's edge) and `checkpointIndexes`;
+- `dome` (its outline: the track's reach on a grid of 8 px, the ground it encloses
+  filled in, simplified within 9 px: 28 sides for Forêt Potage) and its `box`.
+
+In the engine (`src/app/engine/hub/race/`): `hub-race-data.ts` reads the file
+(`HubService.raceCourse(id)`: null means the map apart), `hub-race.ts` runs the race
+(the races' AI, respawns, bumps and grid on the island's terrain; a kart off the road
+3.5 s, out of the dome or missing a checkpoint is carried back by the magnet),
+`hub-dome.ts` draws the dome. `check_island.py` (`island races`): the file there and up
+to date, the line a closed loop on the island's road flags, never over the water, each
+checkpoint crossed at its index in lap order, each gate holding its checkpoint, the
+grid on the road before the finish line, the dome a simple outline 40 px beyond the
+line at least. `circuit_races.py --test`: the same on each circuit's own map.
+
+Migrating a circuit:
+
+1. It must be laid as a track (`circuits.py`, not an arena) with its starting grid
+   painted (`check_grids`), its road flagged on the island all round its lap.
+2. Add `"island_race": {"margin": 72}` to its `CIRCUITS` entry; run
+   `circuit_races.py --test`, then `circuit_races.py` (or the whole export) and
+   `check_island.py`.
+3. Look at its line and dome over its map, then race it in the game: the AIs lap
+   without being carried back, the dome closes its entrances, its results come up.
+4. What this first slice does not handle yet: a circuit whose race needs walls the
+   island does not have (Frost Peak's banks are in `features.json` `walls`: fine), its
+   tunnels (the hub's tunnel floor follows the player's kart only: `TunnelTerrain`),
+   water or void inside its square (the karts are put back on the line, but the dome's
+   outline is the track's reach only), late squares on a deck or a roof, item boxes,
+   slipstream, the race's music. Arenas are not races: not concerned.
 
 ### The indoor races' buildings (`race_buildings.py`)
 

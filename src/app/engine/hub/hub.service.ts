@@ -39,7 +39,7 @@ import {
   TRICK_WINDOW,
   viewPic,
 } from "../models/racer";
-import { Difficulty } from "../models/rules";
+import { Difficulty, Rules } from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
 import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
@@ -113,6 +113,23 @@ import {
 } from "./hub-fauna-track";
 import { faunaAround } from "./carnet/carnet-detect";
 import { HubDoors } from "./hub-doors";
+import { DriverService } from "../services/driver.service";
+import { RaceResult } from "../models/raceResult";
+import { Magnets } from "../world/magnets";
+import {
+  createAi,
+  gridRacer,
+  opponentLooks,
+  pickOpponents,
+} from "../race/starting-grid";
+import { HubRaceCourse, loadRaces } from "./race/hub-race-data";
+import {
+  HubRace,
+  HubRaceHost,
+  HubRaceHud,
+  RACE_RESPAWN_DELAY,
+} from "./race/hub-race";
+import { HubDome } from "./race/hub-dome";
 
 /**
  * The hub: a vast low-poly island the player drives across freely (no laps, no
@@ -239,6 +256,10 @@ const SPIN_ACTIONS: Actions = {
 };
 /** The belts' arrows at night: never darker than this share */
 const MIN_BELT_LIGHT = 0.35;
+/** A race on the island: its ground loaded this far beyond its dome's box (px) */
+const RACE_GROUND_MARGIN = 700;
+/** No key held (the karts waiting on the grid, carried, fallen) */
+const NO_ACTIONS: Actions = {};
 
 export interface HubHud {
   site: IslandSite | null;
@@ -266,8 +287,15 @@ export class HubService {
   private settings = inject(SettingsService);
   readonly clock = inject(HubClockService);
   private carnet = inject(CarnetService);
+  private drivers = inject(DriverService);
 
   readonly loading = signal(true);
+  /**
+   * A race run on the island itself (race/hub-race.ts): its HUD while it is run (null:
+   * the island driven freely), its result once the player has done its laps
+   */
+  readonly raceHud = signal<HubRaceHud | null>(null);
+  readonly raceResult = signal<RaceResult | null>(null);
   readonly error = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
@@ -388,6 +416,18 @@ export class HubService {
   private onPad: IslandSite | null = null;
   /** The sites' doors (Toit Néon's tower: up onto its deck and back down) */
   private doors: HubDoors | null = null;
+  /** The circuits raced on the island itself (races.json), the race run now */
+  private races: HubRaceCourse[] = [];
+  private race: HubRace | null = null;
+  private raceStarting = false;
+  /** Its dome (and the last one, sinking back), its magnet carrying the karts back */
+  private dome: HubDome | null = null;
+  private oldDome: HubDome | null = null;
+  private magnets: Magnets | null = null;
+  /** The player's keys of this step of the race (its sprite's view) */
+  private raceInput: Actions | null = null;
+  /** Where the kart was when the race was launched: put back there after it */
+  private raceReturn: HubReturn | null = null;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
@@ -417,11 +457,13 @@ export class HubService {
           kind: "village" as const,
         })),
       ]);
-      [this.farTerrain, this.landmarks, this.featureList] = await Promise.all([
-        FarTerrain.load(ISLAND, island.info),
-        loadLandmarks(ISLAND),
-        loadFeatures(`${ISLAND}features.json`),
-      ]);
+      [this.farTerrain, this.landmarks, this.featureList, this.races] =
+        await Promise.all([
+          FarTerrain.load(ISLAND, island.info),
+          loadLandmarks(ISLAND),
+          loadFeatures(`${ISLAND}features.json`),
+          loadRaces(`${ISLAND}races.json`),
+        ]);
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
         : island.info.spawn;
@@ -463,8 +505,10 @@ export class HubService {
         this.scene,
         island.info.boostPads ?? []
       );
+      // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
-        features.blocks(racer, x, y);
+        features.blocks(racer, x, y) ||
+        (this.race?.blocks(racer, x, y) ?? false);
       await new Promise<void>((resolve, reject) =>
         this.racerService.loadDesignElement(this.player).subscribe({
           next: (design) => {
@@ -510,7 +554,8 @@ export class HubService {
    */
   setDifficulty(difficulty: Difficulty) {
     this.difficulty = difficulty;
-    if (this.player) {
+    // (a race on the island: every kart keeps its class until it ends)
+    if (this.player && !this.race) {
       this.player.difficulty = difficulty;
     }
   }
@@ -541,12 +586,19 @@ export class HubService {
     } else if (!paused && this.paused && player && this.pausedAt >= 0) {
       // (a spin-out, its blinking after, wait with the pause)
       const waited = performance.now() - this.pausedAt;
-      if (player.spinUntil > this.pausedAt) {
-        player.spinUntil += waited;
+      if (this.race) {
+        // (a race: every kart's clocks, its start, its dome)
+        this.race.shift(this.pausedAt, waited);
+        this.dome?.shift(waited);
+      } else {
+        if (player.spinUntil > this.pausedAt) {
+          player.spinUntil += waited;
+        }
+        if (player.safeUntil > this.pausedAt) {
+          player.safeUntil += waited;
+        }
       }
-      if (player.safeUntil > this.pausedAt) {
-        player.safeUntil += waited;
-      }
+      this.oldDome?.shift(waited);
       this.pausedAt = -1;
     }
     this.paused = paused;
@@ -605,7 +657,8 @@ export class HubService {
   ): Promise<{ x: number; y: number } | null> {
     const island = this.island;
     const player = this.player;
-    if (!island || !player || !island.inside(x, y)) {
+    // (a race on the island: nobody leaves its dome)
+    if (!island || !player || !island.inside(x, y) || this.race) {
       return null;
     }
     await island.ensureAround(x, y, 2200);
@@ -733,6 +786,10 @@ export class HubService {
 
   stop() {
     this.running = false;
+    this.clearRace();
+    this.oldDome?.dispose();
+    this.oldDome = null;
+    this.races = [];
     this.carnet.clearToasts();
     this.carnet.mirror.set(false);
     this.mirror?.dispose();
@@ -750,6 +807,7 @@ export class HubService {
     this.controls.setRacing(false);
     this.racerService.terrain = null;
     this.racerService.obstacle = null;
+    this.racerService.course = null;
     this.terrain = null;
     this.features?.dispose();
     this.features = null;
@@ -1057,6 +1115,10 @@ export class HubService {
   private tick(now: number) {
     const player = this.player;
     this.ticks++;
+    if (this.race) {
+      this.raceTick(this.race, now);
+      return;
+    }
     player.prevX = player.x;
     player.prevY = player.y;
     player.prevRotation = player.rotation;
@@ -1387,6 +1449,7 @@ export class HubService {
     );
     this.features?.render(now, player, beltLight, light);
     this.boostPads?.render(now, beltLight);
+    this.renderRace(alpha, now);
     const renderer = this.renderer;
     renderer.clear();
     renderer.render(this.farScene, farCamera);
@@ -1418,8 +1481,9 @@ export class HubService {
         x: Math.round(x),
         y: Math.round(y),
       });
-      // The notebook: the places and the animals near the kart (not while it waits)
-      if (!this.paused) {
+      // The notebook: the places and the animals near the kart (not while it waits,
+      // nor in a race)
+      if (!this.paused && !this.race) {
         this.carnet.observe(
           x,
           y,
@@ -1576,7 +1640,11 @@ export class HubService {
     const sin = Math.sin(angle);
     obj.position.x = x - PLAYER_SPRITE_BACK * cos;
     obj.position.y = -y - PLAYER_SPRITE_BACK * sin;
-    const fall = this.racerService.getFallView(player, now, RESPAWN_DELAY);
+    const fall = this.racerService.getFallView(
+      player,
+      now,
+      this.race ? RACE_RESPAWN_DELAY : RESPAWN_DELAY
+    );
     const terrain = this.terrain;
     const ground = Number.isNaN(player.h)
       ? terrain.heightAt(x, y)
@@ -1854,7 +1922,10 @@ export class HubService {
       hit: (racer, now) => spinKart(racer, now),
       hopHeight: (racer, now) => this.racerService.getJumpHeight(racer, now),
       active: () => true,
-      fall: (racer, now) => this.fallThrough(racer, now),
+      fall: (racer, now) =>
+        this.race
+          ? this.race.startFall(racer, now)
+          : this.fallThrough(racer, now),
       solidFloor: true,
       sound: (kind, volume) => {
         if (!this.silent) {
@@ -1923,6 +1994,398 @@ export class HubService {
     racer.speed = 0;
     this.racerService.cancelDrift(racer);
   }
+
+  // ---- A race on the island itself (race/hub-race.ts) ----
+
+  /** The race of a circuit run on the island itself, null when it has its map apart */
+  raceCourse(id: string): HubRaceCourse | null {
+    return this.races.find((race) => race.id === id) ?? null;
+  }
+
+  /** A race is run on the island now */
+  racing(): boolean {
+    return this.race !== null;
+  }
+
+  /**
+   * The circuit's race launched where it lies: the opponents on its starting grid (the
+   * player's kart on its last place), its dome raised, the countdown. False when it
+   * could not start (no such race, one already run).
+   */
+  async startRace(id: string, rules: Rules): Promise<boolean> {
+    const course = this.raceCourse(id);
+    const island = this.island;
+    const player = this.player;
+    if (!course || !island || !player || this.race || this.raceStarting) {
+      return false;
+    }
+    this.raceStarting = true;
+    try {
+      const [x0, y0, x1, y1] = course.box;
+      await island.ensureAround(
+        (x0 + x1) / 2,
+        (y0 + y1) / 2,
+        Math.hypot(x1 - x0, y1 - y0) / 2 + RACE_GROUND_MARGIN
+      );
+      const count = Math.max(
+        0,
+        Math.min(rules.opponents, course.grid.length - 1)
+      );
+      const all = this.drivers.drivers();
+      const drivers = rules.opponentIds
+        ? rules.opponentIds
+            .map((driverId) => all.find((driver) => driver.id === driverId))
+            .filter((driver) => !!driver)
+            .slice(0, count)
+        : pickOpponents(all, player.driver, count);
+      const looks = opponentLooks(player.driver, drivers);
+      const opponents = drivers.map((driver, i) =>
+        gridRacer(
+          course.checkpoints,
+          rules.difficulty,
+          driver,
+          course.grid[i],
+          course.start.direction,
+          { ...looks[i], ai: createAi(i, drivers.length, rules.aiSkill) }
+        )
+      );
+      const designs = await Promise.all(
+        opponents.map((racer) =>
+          firstValueFrom(this.racerService.loadDesignElement(racer))
+        )
+      );
+      const scene = this.scene;
+      if (!this.running || this.player !== player || !scene || this.race) {
+        for (const design of designs) {
+          design.material.map?.dispose();
+          design.material.dispose();
+        }
+        return false;
+      }
+      const back = this.position();
+      for (const design of designs) {
+        scene.add(design.obj);
+      }
+      // The player's kart on the grid's last place, its race not begun
+      const place = course.grid[opponents.length];
+      player.x = player.prevX = place.x;
+      player.y = player.prevY = place.y;
+      player.rotation = player.prevRotation = course.start.direction;
+      player.heading = player.rotation;
+      player.speed = 0;
+      player.accelerationLevel = 0;
+      player.fallStart = -1;
+      player.respawned = false;
+      player.spinUntil = -1;
+      player.knockX = 0;
+      player.knockY = 0;
+      player.nbCheckpoint = -1;
+      player.checkpoint = course.checkpoints.at(-1);
+      player.turn = 0;
+      player.finishTime = null;
+      player.difficulty = rules.difficulty;
+      this.racerService.cancelDrift(player);
+      if (this.terrain) {
+        this.terrain.inside = -1;
+      }
+      this.racerService.course = {
+        checkpoints: course.checkpoints,
+        racingLine: course.racingLine,
+      };
+      const racers = [player, ...opponents];
+      for (const racer of racers) {
+        this.racerService.resetHeight(racer);
+      }
+      this.cameraGround = player.h;
+      this.wade = 0;
+      this.onPad = this.padAt(player.x, player.y);
+      this.doors?.placed(player.x, player.y);
+      this.padEntered.set(null);
+      for (let k = 0; k < 40 && !this.chunks.ready(player.x, player.y); k++) {
+        this.chunks.update(player.x, player.y, LOAD_BUILD_BUDGET);
+      }
+      this.props.update(player.x, player.y, true);
+      const now = performance.now();
+      this.race = new HubRace(course, rules, racers, this.raceHost(), now);
+      this.raceReturn = back;
+      this.oldDome?.dispose();
+      this.oldDome = null;
+      this.dome = new HubDome(
+        scene,
+        course.dome,
+        (x, y) => island.heightAt(x, y),
+        now
+      );
+      this.warm([this.dome.mesh]);
+      this.magnets = new Magnets(scene);
+      this.raceInput = null;
+      this.raceResult.set(null);
+      this.raceHud.set(this.race.hud(now));
+      this.hudAt = 0;
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    } finally {
+      this.raceStarting = false;
+    }
+  }
+
+  /**
+   * The race left (finished, or given up from the pause menu): the opponents and the
+   * dome removed, the kart back where it was when the race was launched, the island
+   * driven freely again
+   */
+  endRace() {
+    if (!this.race) {
+      return;
+    }
+    const back = this.raceReturn;
+    // (the dome sinks back into the ground)
+    const dome = this.dome;
+    this.dome = null;
+    this.clearRace();
+    if (dome && this.running) {
+      // (left from the pause menu: from the pause's start, moved on when it ends)
+      dome.sink(this.raceClock(performance.now()));
+      this.oldDome?.dispose();
+      this.oldDome = dome;
+    } else {
+      dome?.dispose();
+    }
+    const player = this.player;
+    if (player && back && this.running) {
+      player.x = player.prevX = back.x;
+      player.y = player.prevY = back.y;
+      player.rotation = player.prevRotation = back.rotation;
+      player.heading = back.rotation;
+      this.terrain?.place(back.x, back.y, back.tunnel);
+      this.racerService.resetHeight(player);
+      this.cameraGround = player.h;
+      this.safe = { ...back };
+      this.onPad = this.padAt(back.x, back.y);
+      this.doors?.placed(back.x, back.y);
+      this.chunks?.update(back.x, back.y, LOAD_BUILD_BUDGET);
+      this.props?.update(back.x, back.y, true);
+    }
+    this.hudAt = 0;
+  }
+
+  /** The race run again from its grid (the results' « Rejouer ») */
+  async retryRace(): Promise<boolean> {
+    const race = this.race;
+    if (!race) {
+      return false;
+    }
+    const { course, rules } = race;
+    const back = this.raceReturn;
+    this.clearRace();
+    const started = await this.startRace(course.id, rules);
+    // (still back where the first one was launched from)
+    if (started && back) {
+      this.raceReturn = back;
+    }
+    return started;
+  }
+
+  /** The race's karts, its magnet, its dome and its checkpoints let go */
+  private clearRace() {
+    const race = this.race;
+    this.race = null;
+    this.racerService.course = null;
+    this.magnets?.dispose();
+    this.magnets = null;
+    this.dome?.dispose();
+    this.dome = null;
+    this.raceInput = null;
+    this.raceReturn = null;
+    this.raceHud.set(null);
+    this.raceResult.set(null);
+    const player = this.player;
+    if (!race) {
+      return;
+    }
+    for (const racer of race.racers) {
+      if (racer !== player && racer.design) {
+        racer.design.obj.removeFromParent();
+        racer.design.material.map?.dispose();
+        racer.design.material.dispose();
+        racer.design = null;
+      }
+    }
+    if (player) {
+      // (the island driven freely: no laps, no fall left over)
+      player.checkpoint = null;
+      player.nbCheckpoint = 0;
+      player.turn = 0;
+      player.finishTime = null;
+      player.fallStart = -1;
+      player.respawned = false;
+      player.airborne = false;
+      player.vz = 0;
+      player.speed = 0;
+      player.accelerationLevel = 0;
+      player.knockX = 0;
+      player.knockY = 0;
+      player.difficulty = this.difficulty;
+      if (player.design) {
+        player.design.obj.visible = true;
+      }
+    }
+  }
+
+  /** What the race needs of the hub: the karts' physics on the island */
+  private raceHost(): HubRaceHost {
+    const island = this.island;
+    return {
+      applyActions: (racer, actions) => this.applyActions(racer, actions),
+      updateHeight: (racer, now) => this.updateHeight(racer, now),
+      resetHeight: (racer) => this.racerService.resetHeight(racer),
+      cancelDrift: (racer) => this.racerService.cancelDrift(racer),
+      push: (racer, dx, dy) => this.racerService.push(racer, dx, dy),
+      playerActions: () => {
+        this.raceInput = this.controls.getAction();
+        return this.raceInput;
+      },
+      heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
+      ground: (x, y) => this.terrain?.ground(x, y) ?? 0,
+      isWater: (x, y) => this.terrain?.isWater(x, y) ?? false,
+      isRoad: (x, y) => island.isRoad(x, y),
+      settle: (racer) => {
+        // (an anti-gravity wall's top: slid back down, as the island's kart)
+        this.features
+          ?.antiGravity()
+          ?.settle(racer, (x, y) => !this.racerService.blocked(racer, x, y));
+      },
+      carried: (racer, now) => {
+        if (racer.design?.obj) {
+          this.magnets?.start(racer.design.obj, now);
+        }
+        if (!racer.ai) {
+          this.audio.stopSound(SoundKey.drift);
+        }
+      },
+    };
+  }
+
+  /** A physics step of the race: every kart, then the island's own things round them */
+  private raceTick(race: HubRace, now: number) {
+    const player = this.player;
+    const walls = this.features?.antiGravity() ?? null;
+    this.terrain.overlay = walls?.overlay ?? null;
+    this.raceInput = null;
+    race.tick(now);
+    this.defineDriverPic(this.raceInput ?? NO_ACTIONS, now);
+    this.wading(player);
+    // The circuit's traps and belts: on every kart
+    this.features?.tick(now, player, race.racers);
+    if (race.result && !this.raceResult()) {
+      this.audio.stopSound(SoundKey.drift);
+      this.audio.playSound(SoundKey.stageSuccess);
+      this.raceResult.set(race.result);
+    }
+  }
+
+  /**
+   * The race's clock at `now` (performance.now): the pause's start while the game is
+   * paused (its clocks are moved on by the time waited when it ends)
+   */
+  private raceClock(now: number): number {
+    return this.paused && this.pausedAt >= 0 ? this.pausedAt : now;
+  }
+
+  /** The race's karts, its dome and its magnet drawn; its HUD followed */
+  private renderRace(alpha: number, frame: number) {
+    // (paused: the countdown, the dome, the magnet and the falls wait with the race)
+    const now = this.raceClock(frame);
+    if (this.oldDome) {
+      this.oldDome.render(now);
+      if (this.oldDome.gone(now)) {
+        this.oldDome.dispose();
+        this.oldDome = null;
+      }
+    }
+    const race = this.race;
+    if (!race) {
+      return;
+    }
+    this.dome?.render(now);
+    this.magnets?.render(now);
+    const player = this.player;
+    const walls = this.features?.antiGravity() ?? null;
+    const back = this.controls.lookingBack;
+    const cameraRotation =
+      player.prevRotation +
+      normalizeAngle(player.rotation - player.prevRotation) * alpha +
+      (back ? 180 : 0);
+    const facing = degToRad(cameraRotation - 180);
+    const light = this.kartLight;
+    for (const racer of race.racers) {
+      const obj = racer.design?.obj;
+      if (racer === player || !obj) {
+        continue;
+      }
+      const x = racer.prevX + (racer.x - racer.prevX) * alpha;
+      const y = racer.prevY + (racer.y - racer.prevY) * alpha;
+      const ground = Number.isNaN(racer.h)
+        ? this.terrain.heightAt(x, y)
+        : racer.prevH + (racer.h - racer.prevH) * alpha;
+      const fall = this.racerService.getFallView(
+        racer,
+        now,
+        RACE_RESPAWN_DELAY
+      );
+      obj.position.x = x;
+      obj.position.y = -y;
+      obj.position.z =
+        ground +
+        racer.zBeforeJump +
+        this.racerService.getJumpHeight(racer, now) +
+        fall.z;
+      obj.visible =
+        fall.visible &&
+        (this.paused ||
+          racer.safeUntil <= now ||
+          Math.floor(now / 80) % 2 !== 0);
+      if (walls) {
+        // (on an anti-gravity wall: laid on it, as the player's)
+        walls.rig.placeKart(obj, x, y, ground);
+      } else {
+        obj.quaternion.identity();
+      }
+      if (!obj.visible) {
+        continue;
+      }
+      const material = racer.design.material;
+      material.color.setRGB(
+        Math.min(1, Math.max(MIN_KART_LIGHT, light.r * 1.05)),
+        Math.min(1, Math.max(MIN_KART_LIGHT, light.g * 1.05)),
+        Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
+      );
+      if (racer.tint !== null) {
+        material.color.multiply(this.tintColor.setHex(racer.tint));
+      }
+      racer.design.plane.rotation.y = facing;
+      // Its view by its angle to the camera (side, front...)
+      const rotation =
+        racer.prevRotation +
+        normalizeAngle(racer.rotation - racer.prevRotation) * alpha;
+      const spin = racer.spinUntil > now ? (now / 2.2) % 360 : 0;
+      this.racerService.updateRacerPic(
+        racer,
+        viewPic(
+          normalizeAngle(rotation - cameraRotation + spin),
+          racer.driver.turntable
+        )
+      );
+    }
+    const hud = race.hud(now);
+    if (hud !== this.raceHud()) {
+      this.raceHud.set(hud);
+    }
+  }
+
+  private readonly tintColor = new Color();
 
   private kartSound() {
     const player = this.player;

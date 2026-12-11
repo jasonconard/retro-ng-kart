@@ -1,6 +1,8 @@
 import { Injectable, inject } from "@angular/core";
 import { CircuitService } from "./circuit.service";
 import { TerrainProvider } from "../terrain/terrain-provider";
+import { Checkpoint } from "../models/checkpoint";
+import { RacingLine } from "../ai/racing-line";
 import {
   COUNTER_DRIFT_BASE_RATIO,
   COUNTER_DRIFT_TRACTION_RATIO,
@@ -119,6 +121,16 @@ export class RacerService {
    * island); null: the circuit
    */
   public terrain: TerrainProvider | null = null;
+
+  /**
+   * The checkpoints the karts drive through when they are not the current circuit's
+   * (a race on the hub's island, in its frame: hub/race/hub-race.ts); null: the
+   * circuit's
+   */
+  public course: {
+    checkpoints: Checkpoint[];
+    racingLine?: Pick<RacingLine, "sealedCheckpoints">;
+  } | null = null;
 
   public getGround(x: number, y: number): number {
     return this.terrain
@@ -366,7 +378,7 @@ export class RacerService {
     if (!racer.checkpoint) {
       return;
     }
-    const circuit = this.circuitService.currentCircuit;
+    const circuit = this.course ?? this.circuitService.currentCircuit;
     // (the line drawn on past its ends: a kart cutting round one drives through it)
     const index = circuit.checkpoints.indexOf(racer.checkpoint);
     const { a, b } =

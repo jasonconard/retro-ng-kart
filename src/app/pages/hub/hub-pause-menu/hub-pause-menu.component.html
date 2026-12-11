@@ -17,7 +17,9 @@
               <span class="where">{{ place() }}</span>
             }
           </div>
-          <h2 id="pause-title" class="title">Le jeu attend</h2>
+          <h2 id="pause-title" class="title">
+            {{ racing() ? "La course attend" : "Le jeu attend" }}
+          </h2>
 
           <nav class="items" aria-label="Menu pause">
             <button
@@ -38,6 +40,28 @@
                 <i aria-hidden="true"></i>Le kart repart là où il s'est arrêté.
               </span>
             </button>
+            @if (racing()) {
+              <!-- A race run on the island: given up, the island as before -->
+              <button
+                class="item"
+                type="button"
+                data-nav
+                data-item="island"
+                data-sfx="back"
+                (click)="leaveRace.emit()"
+              >
+                <span class="line">
+                  <app-icon class="item-icon" name="log-out" />
+                  <span class="item-label">Retour à l'île</span>
+                  <span class="spacer"></span>
+                  <span class="item-index">02</span>
+                </span>
+                <span class="under">
+                  <i aria-hidden="true"></i>La course est abandonnée, le dôme se
+                  retire.
+                </span>
+              </button>
+            }
             <button
               class="item carnet"
               type="button"
@@ -59,7 +83,7 @@
                 }
                 <span class="spacer"></span>
                 <app-carnet-tally class="item-value" />
-                <span class="item-index">02</span>
+                <span class="item-index">0{{ racing() ? 3 : 2 }}</span>
                 <app-icon class="chevron" name="chevron-right" />
               </span>
             </button>
@@ -81,7 +105,7 @@
                   @if (values()[item.id]; as value) {
                     <span class="item-value">{{ value }}</span>
                   }
-                  <span class="item-index">0{{ i + 3 }}</span>
+                  <span class="item-index">0{{ i + (racing() ? 4 : 3) }}</span>
                   <app-icon class="chevron" name="chevron-right" />
                 </span>
               </button>

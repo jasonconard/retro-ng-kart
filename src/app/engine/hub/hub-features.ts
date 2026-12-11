@@ -201,9 +201,10 @@ export class HubFeatures {
 
   /**
    * A physics step: the groups built or let go by the kart's distance, the live ones'
-   * traps (hits on the kart) and belts (pushing it)
+   * traps (hits on the karts) and belts (pushing them). `racers`: every kart there (a
+   * race on the island: hub-race.ts), the player alone otherwise.
    */
-  tick(now: number, player: Racer) {
+  tick(now: number, player: Racer, racers: readonly Racer[] = [player]) {
     for (const group of this.groups) {
       const distance = boxDistance(group.features.box, player.x, player.y);
       const want = nextLive(group.live, distance, this.range);
@@ -219,14 +220,21 @@ export class HubFeatures {
         continue;
       }
       group.ticks++;
-      group.traps?.tick(now, group.ticks * PHYSICS_STEP, [player], player);
-      if (player.airborne || player.fallStart >= 0) {
-        continue;
-      }
-      for (const belt of group.features.conveyors) {
-        const push = beltPush(belt, player);
-        if (push) {
-          this.host.push(player, push[0], push[1]);
+      group.traps?.tick(
+        now,
+        group.ticks * PHYSICS_STEP,
+        racers as Racer[],
+        player
+      );
+      for (const racer of racers) {
+        if (racer.airborne || racer.fallStart >= 0) {
+          continue;
+        }
+        for (const belt of group.features.conveyors) {
+          const push = beltPush(belt, racer);
+          if (push) {
+            this.host.push(racer, push[0], push[1]);
+          }
         }
       }
     }
