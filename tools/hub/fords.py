@@ -1,6 +1,7 @@
 """
-The fords: every ~600 px along the big rivers (FORD_RIVERS: the Grand fleuve, the
-Rivière de la jungle), a band across the water where it is shallow from bank to bank
+The fords: every ~600 px along the rivers (FORD_RIVERS: the Grand fleuve, the
+Rivière de la jungle, the Ruisseau du port down to the city: its canals and quays
+stay deep), a band across the water where it is shallow from bank to bank
 (shallows.py's levels, forced: the kart wades through, hub-wade.ts), lighter in the
 water's shader (hub-water.ts: the shore map's green), its banks cut down to a gentle
 slope on both sides so that the kart drives in and out.
@@ -47,7 +48,7 @@ from river_jumps import NATURAL
 from shallows import FALL_STEP
 
 #: The rivers forded (indices in island1_map.py RIVERS / island.json rivers)
-FORD_RIVERS = (0, 1)
+FORD_RIVERS = (0, 1, 2)
 #: px along the river from a ford to the next: drawn in SPACING; the next one sought
 #: between GAP_MIN and GAP_MAX px on
 SPACING = (520.0, 680.0)
