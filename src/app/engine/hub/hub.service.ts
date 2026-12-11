@@ -708,7 +708,7 @@ export class HubService {
     this.particles = null;
     this.wake?.dispose();
     this.wake = null;
-    setHubHeadlights(0, 0, 0, 0, 0, 0, 0, false);
+    setHubHeadlights(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
     this.wadeLine = null;
     this.wade = 0;
     this.sink = 0;
@@ -1496,16 +1496,17 @@ export class HubService {
     const width = player.driver.stats.width;
     const front = PLAYER_SPRITE_BACK + width * 0.5;
     const local = this.weather?.local;
-    // (aimed where the sprite shows the kart turned: steering, drifting, spinning)
+    // (the lamps at the front of the sprite as seen, across the heading; the beams
+    // aimed where the sprite shows the kart turned: steering, drifting, spinning)
     const aim = degToRad(rotation + this.viewTurn - 90);
-    const aimCos = Math.cos(aim);
-    const aimSin = Math.sin(aim);
     setHubHeadlights(
-      obj.position.x + front * aimCos,
-      obj.position.y + front * aimSin,
+      obj.position.x + front * cos,
+      obj.position.y + front * sin,
       obj.position.z,
-      aimCos,
-      aimSin,
+      cos,
+      sin,
+      Math.cos(aim),
+      Math.sin(aim),
       width,
       local ? Math.min(1, Math.max(local.fog, local.rain, local.drizzle)) : 0,
       fall.visible

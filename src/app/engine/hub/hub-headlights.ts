@@ -20,9 +20,12 @@ export function setHubHeadlights(
   x: number,
   y: number,
   z: number,
-  /** Its heading (world, unit) */
+  /** Its heading (world, unit): the lamps sit across it, as the sprite is seen */
   cos: number,
   sin: number,
+  /** Where the beams aim (world, unit): where the sprite shows the kart turned */
+  aimCos: number,
+  aimSin: number,
   /** The kart's width (px) */
   width: number,
   /** 0..1: fog, rain */
@@ -35,6 +38,6 @@ export function setHubHeadlights(
     : 0;
   const half = width * LAMP_SPREAD;
   HUB_LIGHT.uHeadPos.value.set(x, y, z + LAMP_HIGH);
-  HUB_LIGHT.uHeadDir.value.set(cos, sin, on);
+  HUB_LIGHT.uHeadDir.value.set(aimCos, aimSin, on);
   HUB_LIGHT.uHeadSide.value.set(-sin * half, cos * half, 1 + MIST_BOOST * mist);
 }
