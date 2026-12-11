@@ -117,6 +117,10 @@ export const HUB_LIGHT = {
     value: Array.from({ length: biomeSlots }, () => new Vector4(1, 1, 1, 0)),
   },
   uHubWet: { value: new Float32Array(biomeSlots) },
+  /** The kart's headlights (hub-headlights.ts): the beam's source (world) */
+  uHeadPos: { value: new Vector3() },
+  /** Their heading (xy, unit) and strength (z, 0: off) */
+  uHeadDir: { value: new Vector3() },
 };
 
 /** Sizes the biome slots to the island's biomes (the same count: kept) */
@@ -176,6 +180,25 @@ vec3 hubGlowAt(vec3 world, float night) {
   vec2 px = slot * uGlowAtlas.x + uGlowAtlas.y + (g - tile) * (uGlowAtlas.x
     - 2.0 * uGlowAtlas.y);
   return texture2D(uGlowMap, px / uGlowAtlas.zw).rgb * (inside * (0.2 + 0.95 * night));
+}`;
+
+/**
+ * The kart's headlights in a shader: `vec3 hubHeadlight(vec3 world, vec3 normal)`, a
+ * warm cone (~35°, ~180 px) from uHeadPos along uHeadDir, brighter on the facets
+ * facing it (a few operations per fragment, none when off)
+ */
+const HEADLIGHT_GLSL = /* glsl */ `
+vec3 hubHeadlight(vec3 world, vec3 normal) {
+  if (uHeadDir.z < 0.01) {
+    return vec3(0.0);
+  }
+  vec3 to = world - uHeadPos;
+  float d = length(to.xy);
+  float cone = smoothstep(0.93, 0.975, dot(to.xy, uHeadDir.xy) / max(d, 1.0));
+  float reach = smoothstep(2.0, 14.0, d) * (1.0 - smoothstep(90.0, 200.0, d))
+    * (1.0 - smoothstep(40.0, 90.0, abs(to.z)));
+  float facing = 0.45 + 0.55 * max(dot(normal, -to / max(length(to), 1.0)), 0.0);
+  return vec3(1.0, 0.82, 0.55) * (1.3 * uHeadDir.z * cone * reach * facing);
 }`;
 
 /** The island's glow map (its image, its tiles' index) */
@@ -298,7 +321,10 @@ export function litByHub<T extends MeshBasicMaterial>(
         uniform vec3 uMoonColor;
         uniform vec3 uAmbient;
         uniform float uNight;
+        uniform vec3 uHeadPos;
+        uniform vec3 uHeadDir;
         ${HUB_GLOW_GLSL}
+        ${HEADLIGHT_GLSL}
         float hubCoverHash(vec2 p) {
           return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
         }
@@ -349,7 +375,8 @@ export function litByHub<T extends MeshBasicMaterial>(
         vec3 hubLight = uAmbient
           + uSunColor * max(dot(hubNormal, uSunDir), 0.0)
           + uMoonColor * max(dot(hubNormal, uMoonDir), 0.0)
-          + hubGlowAt(vHubWorld, uNight);
+          + hubGlowAt(vHubWorld, uNight)
+          + hubHeadlight(vHubWorld, hubNormal);
         diffuseColor.rgb *= mix(hubLight, vec3(1.0 + 0.25 * uNight), hubGlow);`
       );
     extra?.patch(shader);
