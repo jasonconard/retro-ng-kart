@@ -86,6 +86,7 @@ from road_surface import embank_roads, even_roads
 from signposts import SIGN_PLACES, place_signposts
 from shallows import wade_bits, wade_levels
 from river_jumps import lay_river_jumps
+from fords import lay_fords
 
 #: the tremplins over the deep rivers laid (river_jumps.py); off until the player
 #: gives their spots and size
@@ -1400,6 +1401,13 @@ FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
 HUB_PROP_SCALE = 1.5
 # The shore map: a pixel every SHORE_STRIDE points, SHORE_SCALE values per cell
 SHORE_STRIDE = 2
+#: The shore map's green per shallows' level (0: deep .. 3: the shore's edge)
+SHORE_WADE = (0, 150, 205, 255)
+#: A pixel of the green with no wadeable point of its own: this share of the
+#: shallowest one beside it
+SHORE_NEAR = 0.6
+#: The shallows on the maps (minimap.png, map.png): the fords seen from the map
+SHALLOW_COLOR = (128, 204, 216)
 SHORE_SCALE = 4
 SHORE_BLUR = 1.2  # cells: the shore field's blur (the waterline's smoothness)  # the engine draws the props this much bigger
 CITY_LOT = 150  # px between two city lots' centres
@@ -2493,6 +2501,9 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
     shade = hillshade(fin["h"] / HEIGHT_MAX)[..., None]
     color = color * (0.55 + 0.6 * shade)
     color = np.where(fin["water"][..., None], np.array(WATER_COLOR), color)
+    if fin.get("wade") is not None:
+        color = np.where((fin["water"] & (fin["wade"] > 0))[..., None],
+                         np.array(SHALLOW_COLOR), color)
     color = np.where(fin["sea"][..., None], np.array([48, 112, 176]), color)
     color = np.where(fin["frozen"][..., None], np.array(ICE_COLOR), color)
     color = np.where(fin["lava"][..., None], np.array(LAVA_COLOR), color)
@@ -2689,6 +2700,18 @@ def shore_field(fin):
     return np.clip(v, -127, 127).astype(np.int8)
 
 
+def shore_green(wade):
+    """The shore map's green: the wadeable water (shallows.py's levels), the lighter
+    the shallower (SHORE_WADE per level, 0 the deep water: the water's color,
+    hub-water.ts). A pixel as its own point, or SHORE_NEAR x the shallowest point
+    round it when that is more: a brook running between the pixels kept (as its
+    deepest level), the shallows' edge not carried a cell out over the deep water"""
+    own = np.array(SHORE_WADE, np.float64)[wade]
+    near = ndimage.maximum_filter(own, size=SHORE_STRIDE + 1) * SHORE_NEAR
+    lit = np.round(np.maximum(own, near)).astype(np.uint8)
+    return lit[::SHORE_STRIDE, ::SHORE_STRIDE]
+
+
 def shore_map(fin):
     """The water's signed distance to the shore (cells: + in the water, - on land),
     128 + SHORE_SCALE * d, every SHORE_STRIDE points: the engine's foam and shallows
@@ -2700,13 +2723,10 @@ def shore_map(fin):
     d = np.where(water, inside - 0.5, 0.5 - outside)
     value = np.clip(np.round(128 + SHORE_SCALE * d), 0, 255).astype(np.uint8)
     red = value[::SHORE_STRIDE, ::SHORE_STRIDE]
-    # (green: the wadeable water, shallows.py; a pixel lit when one of the points it
-    # stands for is: the streams narrower than a pixel kept)
     wade = fin.get("wade")
     if wade is None:
         return Image.fromarray(red)
-    lit = ndimage.maximum_filter((wade > 0).astype(np.uint8) * 255, size=SHORE_STRIDE + 1)
-    green = lit[::SHORE_STRIDE, ::SHORE_STRIDE]
+    green = shore_green(wade)
     return Image.fromarray(np.dstack([red, green, np.zeros_like(red)]), "RGB")
 
 
@@ -3215,7 +3235,13 @@ def export(data, out_dir, holes=()):
         props, _ = lay_river_jumps(fin, names, [GROUND[n] for n in names], props,
                                    PROP_TYPES, CELL, A_WATER, A_BRIDGE, A_LAVA,
                                    SEED + 2710)
-    hq =np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
+    # The fords of the two big rivers (fords.py): a shallow band from bank to bank
+    # every ~600 px, their banks cut down to a gentle slope (last of the relief: only
+    # the ground and the plants in their bands change)
+    props, ford_level, fords = lay_fords(
+        fin, names, props, PROP_TYPES, [resample_px(r) for r in data["river_paths"]],
+        CELL, SEED + 2750)
+    hq = np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # The falls' veils settled on the relief as written (waterfalls.py settle_falls:
     # placed early, the pools under them moved since; their mist and foam moved with
@@ -3234,7 +3260,7 @@ def export(data, out_dir, holes=()):
     # The shallows the kart wades through (shallows.py): their depth levels in the
     # flags' bits 2..3, the wadeable water in the shore map's green
     wade = wade_levels(attrs, hq * HEIGHT_UNIT, fin["biome"], names, fin.get("quay"),
-                       A_WATER, A_BRIDGE, A_LAVA)
+                       A_WATER, A_BRIDGE, A_LAVA, ford=ford_level)
     attrs = attrs | wade_bits(wade)
     fin["wade"] = wade
     print("shallows: %d wadeable water points (%d %% of the liquid water)" % (
@@ -3363,6 +3389,9 @@ def export(data, out_dir, holes=()):
         "towers": [[round(cx), round(cy), round(reach), round(ground, 1)]
                    for cx, cy, reach, ground in raised_towers(fin["h"], CELL)],
         "rivers": [resample_px(r) for r in data["river_paths"]],
+        # The big rivers' fords: [x, y, the stream's way there (degrees), the water's
+        # width (px), the river's index] (fords.py)
+        "fords": fords,
         "propTypes": PROP_TYPES,
         "minimap": "minimap.png", "minimapScale": 32,
         "mapImage": "map.png", "mapImageScale": MAP_IMAGE_SCALE,
