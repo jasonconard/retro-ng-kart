@@ -1644,7 +1644,13 @@ Today (base px, props, the export's summary):
   16 px (ceiling 26 px, a paper lantern 16 on every other one), 128 the chute's rails
   (the race's `castle-rail`: a section from each post to the next, red lacquered
   posts and rails, a timber skirt 44 px down over the floors under the chute; solid),
-  the galleries and rails leaning with the road (SLOPED_PROPS 256: hue = bits + 256 ×
+  256 a face with nothing over the upper floor along a floor's lip (a gallery's dark
+  timber wall carried down as a skirt over the top of the bank between the two rows,
+  8 px out of the upper one, its top boarded back to it, its ends closed, no solid:
+  4 sections of 28 px under the chicane's gallery, x 6 080 to 6 192, y 5 520, where
+  a face's roof would lie over the lane and the top of the bank showed bare and
+  brown; the bank's stone under it as on either side),
+  the galleries and rails leaning with the road (SLOPED_PROPS 512: hue = bits + 512 ×
   code; the rails' lift unclamped upward, `free`); `castlekeep` 1 the keep (five
   white storeys under curved roofs, their eaves' corners turned up, gables
   (chidori-hafu) on the first and third, on a battered stone platform, ~190 px over the

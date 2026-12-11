@@ -970,6 +970,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     33: NINJA_FACE_WALL,
     65: NINJA_FACE_WALL,
     97: NINJA_FACE_WALL,
+    // (a face along a floor's lip: a skirt on the bank, off the floors, no solid)
+    256: 0,
     2: NINJA_BASE_EDGE,
     4: NINJA_PARAPET_WALL,
     8: NINJA_GALLERY_WALLS,
@@ -1069,8 +1071,9 @@ export const SLOPED_PROPS: Record<string, number> = {
   // its chairlift's spans on its cables', frost_run.py)
   frostvault: 32,
   // (Dédale Ninja's covered galleries over its stairs and its chute's rails,
-  // ninja_castle.py; its walls, base and parapets level, their hue under the span)
-  castlewall: 256,
+  // ninja_castle.py; its walls, base and parapets level, their hue under the span:
+  // nine bits, the ninth its faces with nothing over the upper floor)
+  castlewall: 512,
   // (the dragon's skeleton: each piece on the rough ground along its y, its rib
   // cage's feet on theirs, dragon_bones.py)
   dragonbone: 256,

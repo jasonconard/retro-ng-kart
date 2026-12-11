@@ -32,6 +32,14 @@ Its pieces (`lay_castle`, after the square is stamped and eased):
   px; each floor's FACE_LIFT px higher than the one under it (its wall's foot down
   in the ground: the floors stepping up clearly from the court, where only a floor's
   rise less its setback would show over the roof in front of it);
+- a face with nothing over the upper floor (`castlewall` 256: a gallery's dark
+  timber wall carried down as a skirt over the top of the bank, its top boarded back
+  to the upper floor's row; laid on the lower row as a face is, hub-props.ts
+  NINJA_FLUSH) along a floor's lip (`relief`: the road on the upper floor's edge, a
+  face's roof would lie over its lane; the top of the bank between the two rows
+  showed bare and brown under the chicane's gallery, x 6 080 to 6 192, y 5 504 to
+  5 520, its stone below as on either side), from a cell before its first point to
+  a cell past its last, FACE_LENGTH px sections or so; no solid;
 - the stone base (`castlewall` 2: its coping from the first floor's row of points out
   over the step, its battered face down into the moat or the court), the same way;
 - the parapets (`castlewall` 4) on the first, third and fourth floors' edges, PARAPET_IN
@@ -82,7 +90,9 @@ CASTLE_TYPES = {"castle-face", "castle-parapet", "castle-gallery", "castle-gate"
 FACE, BASE, PARAPET, GALLERY, LANTERN, TIP_LEFT, TIP_RIGHT = 1, 2, 4, 8, 16, 32, 64
 #: (the chute's rails' sections, hub-props.ts)
 RAIL = 128
-SLOPE_SPAN = 256
+#: (a face with nothing over the upper floor, along a floor's lip)
+FLUSH = 256
+SLOPE_SPAN = 512
 #: `castlekeep`'s: the keep, a gate, the banners by their colour, a gallery's portal,
 #: a corner turret
 KEEP, GATE, PORTAL, TURRET = 1, 2, 32, 64
@@ -220,6 +230,7 @@ def relief(spec, size, cx, cy, ii, jj, h_rel, water, road, spur, cell):
     lip &= floor & ~lane & ~kept & (t["d"] >= t["edge"])[cy, cx] & ~np.isin(
         t["kind"], ("chute", "kick"))[cy, cx]
     floor &= ~lip
+    _CASTLE["lip"] = np.stack([X[lip], Y[lip]], 1)
     kept |= floor
     h_rel = np.where(floor, road_h, h_rel)
     # (round the base, its foot: the court on its side, the moat on the others)
@@ -406,6 +417,25 @@ def lay_castle(spec, meta, fin, cell, prop_types, size, spur, seed):
                 add(wall, *c, PX * length / FACE_LENGTH, _facing(*o),
                     FACE | tips | (SLOPE_SPAN * _code(0.0, lift, free=True)
                                    if lift else 0), "face")
+    # A floor's lip (relief): a face with nothing over the upper floor along it
+    lips = _CASTLE.get("lip", np.zeros((0, 2)))
+    for f in range(1, 4):
+        x0, x1, y0, y1 = _square(keep_c, mod.HALVES[f] + EDGE_SNAP, spec, cell)
+        for axis, line, lo, hi, o in ((1, y0, x0, x1, (0, -1)), (0, x1, y0, y1, (1, 0)),
+                                      (1, y1, x0, x1, (0, 1)), (0, x0, y0, y1, (-1, 0))):
+            on = lips[(lips[:, axis] == line) & (lips[:, 1 - axis] >= lo)
+                      & (lips[:, 1 - axis] <= hi)]
+            s = np.sort(on[:, 1 - axis])
+            for run in np.split(s, np.nonzero(np.diff(s) > cell)[0] + 1):
+                if not len(run):
+                    continue
+                a, b = max(lo, run[0] - cell), min(hi, run[-1] + cell)
+                n = max(1, int(round((b - a) / FACE_LENGTH)))
+                for k in range(n):
+                    c = [line, line]
+                    c[1 - axis] = a + (b - a) * (k + 0.5) / n
+                    add(wall, *c, PX * (b - a) / n / FACE_LENGTH, _facing(*o), FLUSH,
+                        "flush face")
     # The stone base: from the first floor's row of points down to its foot
     x0, x1, y0, y1 = _square(keep_c, mod.HALVES[0] + EDGE_SNAP, spec, cell, inside=True)
     for c, o, length, check, _ in ring(x0, x1, y0, y1, FACE_LENGTH, -cell):

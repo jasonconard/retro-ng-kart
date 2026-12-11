@@ -3942,6 +3942,13 @@ export const NINJA_FACE = {
    */
   foot: -36,
 } as const;
+/**
+ * A face with nothing over the upper floor (ninjaFlushFace): its skirt this far out
+ * of the upper floor's row of points (px, toward the lower one's, NINJA_FACE.back
+ * away), its foot this far down in the bank there, its top over the upper floor's
+ * ground (under a px)
+ */
+export const NINJA_FLUSH = { out: 8, under: 5, over: 0.4 } as const;
 /** The stone base: a section's length, its top's coping out to its face (+y) */
 export const NINJA_BASE = { length: 32, reach: 15, drop: 58 } as const;
 /** A parapet's section along x */
@@ -4032,11 +4039,13 @@ function ninjaPale(b: LowPolyBuilder, draw: () => void) {
  * roof; its walls stop the kart), its paper lantern (16, glowing), a section of the
  * chute's rails (128: the race's red lacquered posts and rails, its timber skirt
  * down over the floors below; the road along y); the galleries and rails leaning
- * with the road (island.ts SLOPED_PROPS)
+ * with the road (island.ts SLOPED_PROPS); a floor's face with nothing over the upper
+ * floor (256: where the road runs along a floor's lip, ninjaFlushFace)
  */
 function ninjaWallParts(b: LowPolyBuilder, part: PropPart) {
   const half = NINJA_FACE.length / 2;
   part(1, 1, 0, () => ninjaFace(b, half));
+  part(256, 1, 0, () => ninjaFlushFace(b, half));
   part(32, 1, 0, () => ninjaEaveTip(b, -half, -1));
   part(64, 1, 0, () => ninjaEaveTip(b, half, 1));
   part(2, 1, 0, () => ninjaBase(b));
@@ -4175,6 +4184,70 @@ function ninjaFace(b: LowPolyBuilder, half: number) {
     4,
     NINJA_TILE_DARK
   );
+}
+
+/**
+ * A floor's face where the road runs along the upper floor's lip, under a gallery's
+ * wall (ninja_castle.py lay_castle): no roof, nothing past the upper floor's row of
+ * points nor over it. The gallery's dark timber wall (as seen from outside) carried
+ * down over the top of the bank between the two rows: a skirt NINJA_FLUSH.out px out
+ * of the upper row, from the bank's slope up to the upper floor, its top boarded
+ * back to the lip, its ends closed; the bank's stone left bare under it, as on
+ * either side
+ */
+function ninjaFlushFace(b: LowPolyBuilder, half: number) {
+  const { rise, back } = NINJA_FACE;
+  const { out, under, over } = NINJA_FLUSH;
+  const y = out - back;
+  const top = rise + over;
+  // (the bank's height there, the skirt's foot `under` px in it)
+  const foot = (rise * (back - out)) / back - under;
+  quad(
+    b,
+    [-half, y, foot],
+    [half, y, foot],
+    [half, y, top],
+    [-half, y, top],
+    NINJA_INSIDE_DARK,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-half, y, top],
+    [half, y, top],
+    [half, -back, top],
+    [-half, -back, top],
+    NINJA_INSIDE_DARK,
+    false,
+    true
+  );
+  for (const x of [-half, half]) {
+    b.tri([x, y, foot], [x, y, top], [x, -back, top], NINJA_INSIDE_DARK, true);
+  }
+  // (its timbers: a rail along its top, a post at each end and in the middle)
+  quad(
+    b,
+    [-half, y + 0.15, top - 2.5],
+    [half, y + 0.15, top - 2.5],
+    [half, y + 0.15, top],
+    [-half, y + 0.15, top],
+    NINJA_TIMBER,
+    false,
+    true
+  );
+  for (const x of [-half, 0, half]) {
+    quad(
+      b,
+      [x - 0.9, y + 0.2, foot],
+      [x + 0.9, y + 0.2, foot],
+      [x + 0.9, y + 0.2, top - 2.5],
+      [x - 0.9, y + 0.2, top - 2.5],
+      NINJA_TIMBER_LIGHT,
+      false,
+      true
+    );
+  }
 }
 
 /**
