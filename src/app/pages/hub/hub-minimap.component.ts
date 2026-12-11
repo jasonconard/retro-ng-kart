@@ -61,6 +61,8 @@ export class HubMinimapComponent implements OnDestroy {
     frame: HubRaceMapFrame;
   } | null = null;
   private readonly raceKarts: HubRaceMapKart[] = [];
+  /** The drivers' heads (their id), each loaded once */
+  private readonly heads = new Map<string, HTMLImageElement>();
 
   constructor() {
     afterNextRender(() => {
@@ -179,7 +181,21 @@ export class HubMinimapComponent implements OnDestroy {
     const karts = this.raceKarts;
     karts.length = racers.length;
     racers.forEach((racer, i) => {
-      const kart = (karts[i] ??= { x: 0, y: 0, color: null, player: false });
+      const kart = (karts[i] ??= {
+        x: 0,
+        y: 0,
+        color: null,
+        head: null,
+        player: false,
+      });
+      const id = racer.driver.id;
+      let head = this.heads.get(id);
+      if (!head) {
+        head = new Image();
+        head.src = `assets/players/${id}/head.png`;
+        this.heads.set(id, head);
+      }
+      kart.head = head;
       kart.x = racer.x;
       kart.y = racer.y;
       kart.color = racer.driver.mainColor || null;
