@@ -60,7 +60,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from footings import facet_heights
-from forest_relief import forest_hills
+from forest_relief import dig_share, forest_hills
 from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
 from ninja_castle import CASTLE_TYPES, castle, lay_castle, off_spur, relief, spin
@@ -347,7 +347,7 @@ CIRCUITS = [
             "plateaus": [(590, 580, 42, 105, 250)],
             # (the track dug this far under its verges, px: the grass a little over
             # the road all round the lap)
-            "dig": 4.0,
+            "dig": 9.0,
         },
         # Its anti-gravity corner, the island's own (its race's map has none): the
         # corner of its dell (map px: the centerline's vertex), rounded by an arc of
@@ -358,6 +358,9 @@ CIRCUITS = [
         # (thick grass all over its square and round it: hub-grass.ts, the least
         # share of the clumps kept)
         "lush": 1.0,
+        # (a striped curb, green and cream, painted along the inner edge of these
+        # corners, map px: the centerline's vertices; _paint_kerbs)
+        "kerbs": [(1024, 160), (1152, 448), (1120, 896)],
     },
     {
         # Circuit Tina: its racetrack in the meadow north of the crossroads where the
@@ -894,6 +897,98 @@ def _paint_zones(rgba, spec):
     return rgba
 
 
+#: A dug track's banks painted on its decal (_paint_banks): the bank's flank where
+#: its facets carry this share of the dig (from, to), its earth's shades (the darkest
+#: at its foot), the shoulder's soil at its foot (shades, the share of its pixels
+#: painted: the forest's ground shows between them), a line of lit grass at its top
+BANK_FLANK = (0.04, 0.97)
+BANK_EARTH = [(132, 88, 50), (112, 72, 40), (92, 58, 32), (74, 46, 26)]
+BANK_SOIL = [(150, 104, 62), (134, 92, 54), (120, 80, 46)]
+BANK_SOIL_SHARE = 0.62
+BANK_RIM = (146, 210, 86)
+#: A striped curb along a corner's inner edge (_paint_kerbs): px of the centerline
+#: either side of its vertex, its band from the centerline (px), its blocks' length
+#: (px), its two colours (green, cream)
+KERB_REACH = 150
+KERB_BAND = (39, 50)
+KERB_BLOCK = 12
+KERB_COLORS = [(74, 150, 58), (240, 230, 196)]
+
+
+def _paint_kerbs(rgba, spec):
+    """A striped curb, green and cream, along the inner edge of the spec's `kerbs`
+    corners (map px, before the ground is turned)"""
+    size = rgba.shape[0]
+    line = _centerline(spec)
+    n = len(line)
+    step = float(np.hypot(*np.diff(np.r_[line, line[:1]], axis=0).T).mean())
+    reach = int(round(KERB_REACH / step))
+    rgba = np.ascontiguousarray(rgba)
+    for corner in spec.get("kerbs", ()):
+        k = int(np.argmin(np.hypot(*(line - np.array(corner, float)).T)))
+        t1 = line[(k - 10) % n] - line[(k - 30) % n]
+        t2 = line[(k + 30) % n] - line[(k + 10) % n]
+        # (the corner's inner side: the right of a turn to the right, the map's y down)
+        inner = 1 if t1[0] * t2[1] - t1[1] * t2[0] > 0 else -1
+        arm = {"points": [line[(k + j) % n] for j in range(-reach, reach + 1)],
+               "side": inner}
+        box, on, s, u = zone_field(arm, size, KERB_BAND[1])
+        ends = np.minimum(s, s.max() - s)
+        band = on & (u > KERB_BAND[0]) & (u <= KERB_BAND[1]) & (ends > 2)
+        colors = np.array(KERB_COLORS, np.uint8)[
+            np.floor(s / KERB_BLOCK).astype(int) % 2]
+        view = rgba[box]
+        view[band, :3] = colors[band]
+    return rgba
+
+
+def _paint_banks(rgba, spec):
+    """A dug track's banks (its `hills`' `dig`) painted on its ground (turned: the
+    island's px from its corner): the bank's flank brown earth (darker toward its
+    foot), a line of lit grass along its top, soil strewn over the shoulder at its
+    foot (between the track's edge and the bank), from the dig's share on the island's
+    facets (forest_relief.py dig_share, road_surface.py facets: where the bank really
+    is, a cell wide)"""
+    from road_surface import facets
+    size = rgba.shape[0]
+    cell = 16
+    n = size // cell + 1
+    jj, ii = np.mgrid[0:n, 0:n]
+    cx, cy = unturn(ii * cell, jj * cell, size, spec["turns"])
+    line = _centerline(spec)
+    zones = island_zones(spec)
+    share = dig_share(spec, line, np.clip(cx, 0, size - 1), np.clip(cy, 0, size - 1),
+                      zones)
+    yy, xx = np.mgrid[0:size, 0:size]
+    f = facets(share, cell, xx, yy)
+    # (the track's own ground left as it is: its road and edge, its sections' road)
+    mx, my = unturn(xx, yy, size, spec["turns"])
+    pixels = np.stack([mx.ravel(), my.ravel()], axis=1).astype(float)
+    d = cKDTree(line).query(pixels)[0].reshape(size, size)
+    off = d > spec["road_half"] + 0.5
+    z_road, _ = zone_road(spec, size)
+    off &= ~z_road[np.clip(my, 0, size - 1), np.clip(mx, 0, size - 1)]
+    rng = np.random.default_rng(len(spec["id"]) * 991)
+    noise = np.kron(rng.uniform(0, 1, (size // 2 + 1, size // 2 + 1)),
+                    np.ones((2, 2)))[:size, :size]
+    rgba = np.ascontiguousarray(rgba)
+    lo, hi = BANK_FLANK
+    flank = off & (f > lo) & (f < hi)
+    earth = np.array(BANK_EARTH, np.uint8)
+    # (darker toward its foot, a little uneven)
+    shade = np.clip(((f - lo) / (hi - lo) * 0.8 + noise * 0.3) * len(earth), 0,
+                    len(earth) - 1).astype(int)
+    rgba[flank, :3] = earth[shade][flank]
+    rim = off & (f > 0.002) & (f <= lo)
+    rgba[rim, :3] = BANK_RIM
+    soil = off & (f >= hi) & (noise < BANK_SOIL_SHARE)
+    shades = np.array(BANK_SOIL, np.uint8)
+    pick = np.clip((rng.uniform(0, 1, (size, size)) * len(shades)).astype(int), 0,
+                   len(shades) - 1)
+    rgba[soil, :3] = shades[pick][soil]
+    return rgba
+
+
 def _circuit_module(cid):
     """The circuit's builder (tools/<id>_map.py, or its spec's `module`): its track's
     centerline"""
@@ -1192,7 +1287,12 @@ def decal_image(spec, roads=()):
     if spec.get("anti_gravity"):
         # (the island's own anti-gravity sections: their blue road and neon)
         rgba = _paint_zones(rgba, spec)
+    if spec.get("kerbs"):
+        rgba = _paint_kerbs(rgba, spec)
     rgba = np.rot90(rgba, k=-spec["turns"])
+    if spec.get("hills", {}).get("dig"):
+        # (its dug track's banks: their earth flank, the soil at their foot)
+        rgba = _paint_banks(rgba, spec)
     if roads and not spec.get("arena"):
         grounds = np.array(Image.open(os.path.join(ASSETS, "img", "maps",
                                                    cid + "-grounds.png")).convert("RGB"))

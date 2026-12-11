@@ -66,6 +66,7 @@ from quays import lay_quays, quay_shore
 from promenade import lay_promenade
 from orbital_base import dress_orbital
 from potage_forest import dress_potage_forest
+from potage_lights import dress_potage_lights, light_layer as potage_light
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
@@ -1355,7 +1356,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "vikingvillage", "vikingprop",
               # (the tremplins over the deep rivers: take-off and landing ramps,
               # river_jumps.py)
-              "jumpramp", "landramp"]
+              "jumpramp", "landramp",
+              # (Forêt Potage's circuit's own pieces: leek lamps, leeks, cabbages,
+              # pumpkins, low log walls, gourd lanterns: variants, potage_lights.py)
+              "potageprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2887,6 +2891,15 @@ def export(data, out_dir, holes=()):
     props = dress_potage_forest(
         fin, names, props, PROP_TYPES, CELL, potage, track_px(potage), potage_zones,
         trails, HUB_PROP_SCALE, SEED + 2730)
+    # Its leek lamps and gourd lanterns along its track, its low log walls outside a
+    # few corners, cabbages, leeks and pumpkins (potage_lights.py, after its forest:
+    # the vegetables under a lamp or a wall removed); their light on the ground at
+    # night, one box of the glow map
+    props, potage_spots = dress_potage_lights(
+        fin, props, PROP_TYPES, CELL, potage, track_px(potage), potage_zones,
+        resample_px(data["roads"][ROADS.index([SOUP_ROAD, SOUP_BEND, SOUP_TRACK])]),
+        HUB_PROP_SCALE, SEED + 2740)
+    fin["glow_layers"].append(potage_light(potage_spots, CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (its great pot's fire lighting the hearth at night: a box of its own on the glow
     # map, below the others)
     fin["glow_layers"].append(hearth_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,

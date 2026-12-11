@@ -71,7 +71,7 @@ placed where it was; most remove the plants under their own pieces.
 8. `lay_trails` (`trails.py`).
 9. The dressed sites: `dress_forge_valley`, `dress_illusion_garden`,
    `dress_ninja_village`, then `dress_woodland` (`woodland.py`) and
-   `place_country_landmarks`, then `dress_soup_forest`, `dress_potage_forest`, `dress_valhalla`,
+   `place_country_landmarks`, then `dress_soup_forest`, `dress_potage_forest`, `dress_potage_lights`, `dress_valhalla`,
    `dress_frost_peak`, `dress_harbour`, `dress_tina`, `dress_rooftop`, `dress_orbital`,
    `dress_urban_tour`; each light of its own added to the glow map as it is placed.
 10. `place_hill_landmarks` (`landmarks_hills.py`).
@@ -1459,10 +1459,14 @@ Today (base px, props, the export's summary):
   the straights, the corners level), under 1 px across the road; a knoll with a level
   top in its middle (`plateaus`: +42 at (9 409, 7 115), top 105 px, foot 250 px: the
   great soup pot's). The race keeps its flat map. Today 78 px of relief (the dell's
-  corner level for its anti-gravity section). `dig` 4: the road and DIG_SHOULDER 24 px
-  beyond its edge 4 px under the verges all round the lap, the ground back up over
-  DIG_BANK 16 px (a cell: a low bank, the grass over the road; dug after the grid's
-  smoothing; to see: (9 700, 7 300)). `anti_gravity` (`island_zones`, the island's
+  corner level for its anti-gravity section). `dig` 9: the road and DIG_SHOULDER 24 px
+  beyond its edge 9 px under the verges all round the lap, the ground back up over
+  DIG_BANK 16 px (a cell: a bank, the grass over the road; dug after the grid's
+  smoothing; to see: (9 700, 7 300)); the bank painted on the decal where its facets
+  are (`_paint_banks`: `dig_share` read on the island's facets; its flank brown earth,
+  darker at its foot, a line of lit grass at its top, soil strewn over the shoulder).
+  `kerbs`: a green and cream striped curb painted along the inner edge of 3 corners
+  (`_paint_kerbs`). `anti_gravity` (`island_zones`, the island's
   own: the race's map has none): the dell's corner (map (896, 1 152), island (9 109,
   6 569)) rounded by an arc of 120 px between 90 px of its two straights (the bank's
   ramps), banked 85° on its outer side, half 46, curb 4; written to features.json
@@ -2156,6 +2160,25 @@ trail. Today: carrots 28 -> 388, broccoli trees 29 -> 275 (within 380 px of the
 square), 178 plants removed under them; `soupprop` 717 in all (MAX_PER_TYPE 12 000).
 To see: (9 409, 7 345) rotation 180 (the pot), (9 766, 7 300) rotation 8 (the forest
 along the track), (8 905, 6 745) rotation 132 (the anti-gravity corner).
+
+### Forêt Potage's lamps, walls and other vegetables (`potage_lights.py`)
+
+`export` calls `dress_potage_lights` after `dress_potage_forest` (SEED + 2740), with
+the one new type `potageprop` (last of PROP_TYPES; hub-props.ts `potagePropParts`, 7
+variants in one model, ~2 230 vertices; SOLID_VARIANTS; check_island.py
+ON_ROAD_VARIANTS for its pumpkins and walls at the track's edge): giant leek lamps (1)
+every LAMP_EVERY 300 px along the lap, one side then the other, LAMP_OUT 98 px from
+the centerline, their lit bell toward the track; gourd lanterns on a gallows (64)
+between them on the other side and 4 round the pot; their light on the ground at night
+one box of the glow map (`light_layer`: the 20th light, check_island.py GLOW_LIGHTS);
+low log walls (16; one in WALL_WHITE 3 painted white, 32), solid, WALL_OUT 59 px out:
+round the outer side of WALL_CORNERS and along WALL_RUNS; cabbages (4, CABBAGES: three
+sizes), leeks without a lamp (2), pumpkin clumps (8, not solid) at the track's edge.
+None within ZONE_KEEP of the anti-gravity section, SITE_KEEP 150 px of the start,
+SPUR_KEEP 80 px of the spur road, POT_CLEAR 215 px of the pot (but its lanterns). Today:
+12 lamps, 14 lanterns (26 lights), 41 wall sections (13 white), 76 cabbages, 30 leeks,
+46 pumpkin clumps; 15 vegetables and plants removed under them. To see: (9 790, 7 330)
+rotation 150, (9 080, 7 500) rotation 290; at night `H.clock.force(23)`.
 
 ### Forêt Potage's soup kitchen (`soup_forest.py`)
 

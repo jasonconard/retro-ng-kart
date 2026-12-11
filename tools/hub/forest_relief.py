@@ -30,7 +30,8 @@ its track rolls over the forest floor, a gentle relief drawn here from a few num
   sand under its grass in Retro City's race (tools/city_heights.py): its road and
   DIG_SHOULDER px beyond its edge (the facets under its ribbon's edges, level across:
   no camber, no kink) lowered by it, the ground back up over DIG_BANK px beyond (a
-  cell: a low bank, the grass over the road, driven over without a jolt). Dug after
+  cell: a bank, the grass over the road, driven over; its earth flank and the
+  shoulder at its foot painted on the circuit's decal, circuits.py _paint_banks). Dug after
   the grid is smoothed: the bank keeps its edge;
 - the island's own anti-gravity sections (circuits.py island_zones: `zones`, map px):
   the profile level all along each (its middle's height held over its length and
@@ -142,6 +143,27 @@ def lap_profile(hills, line, zones=()):
     return ((hold * p[corners][:, None]).sum(0) + free * p) / (hold.sum(0) + free)
 
 
+def _zone_line(zone):
+    """A section's centreline, a point every 2 px"""
+    pts = np.asarray(zone["points"], float)
+    arc = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+    fine = np.arange(0, arc[-1], 2.0)
+    return np.stack([np.interp(fine, arc, pts[:, 0]),
+                     np.interp(fine, arc, pts[:, 1])], axis=1)
+
+
+def dig_share(spec, line, cx, cy, zones=()):
+    """How much of the track's dig (`dig`) each point has (1 on the road and its
+    shoulder, 0 beyond its bank): forest_hills' own, for the bank's paint on the
+    circuit's decal (circuits.py _paint_banks)"""
+    points = np.stack([np.ravel(cx), np.ravel(cy)], axis=1).astype(float)
+    d = cKDTree(line).query(points)[0]
+    for zone in zones:
+        d = np.minimum(d, cKDTree(_zone_line(zone)).query(points)[0])
+    d = d.reshape(np.shape(cx))
+    return 1 - _smoothstep((d - spec["road_half"] - DIG_SHOULDER) / DIG_BANK)
+
+
 def forest_hills(spec, line, cx, cy, grid, zones=()):
     """The relief (px, relative to the circuit's 0) at the island's points of the
     square (`cx`, `cy`: the map's pixel under each); `line`: the circuit's centerline
@@ -161,11 +183,7 @@ def forest_hills(spec, line, cx, cy, grid, zones=()):
         uneven = float(np.ptp(profile[z_at]))
         assert uneven <= ZONE_UNEVEN, \
             "%s: its anti-gravity section on a slope (%.2f px)" % (spec["id"], uneven)
-        seg = np.hypot(*np.diff(pts, axis=0).T)
-        arc = np.r_[0, np.cumsum(seg)]
-        fine = np.arange(0, arc[-1], 2.0)
-        dz, _ = cKDTree(np.stack([np.interp(fine, arc, pts[:, 0]),
-                                  np.interp(fine, arc, pts[:, 1])], axis=1)).query(points)
+        dz, _ = cKDTree(_zone_line(zone)).query(points)
         d = np.minimum(d, dz.reshape(cx.shape))
     near = 1 - _smoothstep((d - spec["road_half"] - SHOULDER) / REACH)
     # The forest's own ground off the track: its knolls and hollows, a faint roll
@@ -188,7 +206,7 @@ def forest_hills(spec, line, cx, cy, grid, zones=()):
     dig = float(hills.get("dig", 0))
     if dig:
         # (the track dug under its verges, after the smoothing: its bank's edge kept)
-        h = h - dig * (1 - _smoothstep((d - spec["road_half"] - DIG_SHOULDER) / DIG_BANK))
+        h = h - dig * dig_share(spec, line, cx, cy, zones)
 
     grade = np.abs(np.diff(np.r_[profile, profile[:1]])) / _step(line)
     level = 0.0
