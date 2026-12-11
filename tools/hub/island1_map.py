@@ -3235,7 +3235,7 @@ def export(data, out_dir, holes=()):
         props, _ = lay_river_jumps(fin, names, [GROUND[n] for n in names], props,
                                    PROP_TYPES, CELL, A_WATER, A_BRIDGE, A_LAVA,
                                    SEED + 2710)
-    # The fords of the two big rivers (fords.py): a shallow band from bank to bank
+    # The fords of the three rivers (fords.py): a shallow band from bank to bank
     # every ~600 px, their banks cut down to a gentle slope (last of the relief: only
     # the ground and the plants in their bands change)
     props, ford_level, fords = lay_fords(

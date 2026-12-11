@@ -863,7 +863,7 @@ def main():
     report["river_jumps"], more = check_jumps(
         h, deep, biomes, [b.get("ground", 1) for b in info["biomes"]], props, types, cell)
     problems += more
-    # The big rivers' fords (fords.py): one every FORD_GAP px at most where one can be
+    # The rivers' fords (fords.py, FORD_RIVERS: all three): one every FORD_GAP px at most where one can be
     # (no bridge, fall, lake, gorge nor made thing there: ford_valid, the export's own
     # rule read back from the island), each waded from bank to bank (three lines a cell
     # apart: no deep point, a bank the kart drives out by on both sides)
@@ -875,7 +875,7 @@ def main():
         ", ".join("%d on river %d" % (sum(1 for f in fords if f[4] == r), r)
                   for r in FORD_RIVERS), len(ford_gaps), FORD_GAP, len(ford_broken))
     if ford_gaps:
-        problems.append("%d stretches of the big rivers with no ford over %d px, first: "
+        problems.append("%d stretches of the rivers with no ford over %d px, first: "
                         "%s" % (len(ford_gaps), FORD_GAP, ", ".join(
                             "river %d from %d to %d px" % g for g in ford_gaps[:6])))
     if ford_broken:

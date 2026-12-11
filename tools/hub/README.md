@@ -410,14 +410,14 @@ on what lies within a few cells of it).
   point is the sea (its ground a wall) is driven on when that water is wadeable.
 
 Today: 40 218 wadeable points (6 % of the liquid water); all 10 streams, the Ruisseau
-du port's upper course, the two big rivers at their 43 fords.
+du port's upper course, the three rivers at their 52 fords.
 shore.png 78 -> 106 KB, the region files unchanged in size. Try it: the Ruisseau du
 port's ford at (7 352, 4 771) facing 62, a beach at (1 879, 7 255) facing 230.
 
-### The big rivers' fords (`fords.py`)
+### The rivers' fords (`fords.py`)
 
-`SEED + 2750`. Instead of the tremplins: every ~600 px along the Grand fleuve and the
-Rivière de la jungle (`FORD_RIVERS`), a band across the water, 80 to 120 px long along
+`SEED + 2750`. Instead of the tremplins: every ~600 px along the Grand fleuve, the
+Rivière de la jungle and the Ruisseau du port (`FORD_RIVERS`), a band across the water, 80 to 120 px long along
 the stream (its edges waved), shallow from bank to bank (level 3 on the shore's edge,
 2 across, 1 on its rim along the stream), its banks cut down to 2 px over the water
 rising 20 % (their sides 50 %: no wall), the plants, stones, lilies and fish in it
@@ -437,7 +437,9 @@ heights and the shallows are written).
 Today: 23 on the Grand fleuve (the first at (14 541, 5 378), then (13 194, 6 357),
 (12 125, 7 589)... down to (13 424, 19 309)), 20 on the Rivière de la jungle
 ((20 097, 6 633), (21 447, 8 367)... (27 550, 13 331)); 544 to 640 px apart but round
-the bridges, the falls, the forest's lake and the gorges; the deepest cut 9 px.
+the bridges, the falls, the forest's lake and the gorges; the deepest cut 9 px. 9 on the Ruisseau du port, 544 to 784 px apart, from
+(7 657, 4 388) down to (4 662, 7 773) at the city's edge: none in the city (its
+canals and quays stay deep) down to the mouth.
 
 ### Bridges (`bridges.py`)
 
@@ -2917,7 +2919,7 @@ the island's roads before the decks beside the abutments: road 0 (3 420, 11 483)
 road 6 (13 439, 6 656) 51°, road 7 (21 687, 9 218) 48°, road 5 (11 295, 9 541)
 46°...); rivers_cut 0 of 3
 rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only
-one a circuit cut); heights 0..1 484 px. `fords`: no stretch of the two big rivers over 800 px
+one a circuit cut); heights 0..1 484 px. `fords`: no stretch of the three rivers over 800 px
 without a ford where `ford_valid` allows one, each ford waded from bank to bank on
 three lines a cell apart (no deep point, a bank the kart drives out by);
 `narrow_deep`: no point of a narrow watercourse deep (0 of 3 087). `river_jumps`: the tremplins' pairs
