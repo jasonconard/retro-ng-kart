@@ -70,6 +70,8 @@ export interface FaunaSpot {
   y: number;
   prop: string;
   scale: number;
+  /** Its prop's turn (radians, about the vertical) */
+  rotation?: number;
 }
 
 /** An animal near the kart: its species, its variant, which one it is */
@@ -112,7 +114,13 @@ export function propSighting(
     species: many ? fauna.species[variant] : fauna.species[0],
     variant: many ? 0 : variant,
     key: `${Math.round(prop.x).toString(36)}.${Math.round(prop.y).toString(36)}`,
-    at: { x: prop.x, y: prop.y, prop: type, scale: prop.scale },
+    at: {
+      x: prop.x,
+      y: prop.y,
+      prop: type,
+      scale: prop.scale,
+      rotation: prop.rotation,
+    },
   };
 }
 

@@ -1,11 +1,12 @@
 import { Vector3 } from "three";
 import {
-  MIRROR_FOCUS,
   MIRROR_HEIGHT,
   MIRROR_WIDTH,
   mirrorAlpha,
+  mirrorDistance,
   mirrorView,
 } from "./hub-mirror";
+import { FAUNA_TRACKS } from "./hub-fauna-track";
 import { HUB_PROFILES } from "./hub-profile";
 import { CARNET_FAUNA_PROPS } from "./carnet/carnet-catalog";
 
@@ -14,30 +15,38 @@ describe("Rétroviseur des découvertes", () => {
     expect(MIRROR_WIDTH * MIRROR_HEIGHT).toBeLessThanOrEqual(160 * 100);
   });
 
-  it("frames every animal prop", () => {
+  it("follows every animal prop", () => {
     for (const prop of Object.keys(CARNET_FAUNA_PROPS)) {
-      expect(MIRROR_FOCUS[prop]).toBeDefined();
+      expect(FAUNA_TRACKS[prop]).toBeDefined();
     }
   });
 
-  it("looks at the animal from the kart's side, over the ground", () => {
+  it("looks at the animal from the kart's side, over the ground, filling the image", () => {
     const position = new Vector3();
     const target = new Vector3();
-    const spot = { x: 1000, y: 500, prop: "livestock", scale: 2 };
+    const focus = { x: 1000, y: -500, z: 14, radius: 7 };
     // (the kart east of it: angle 0, world +x)
-    mirrorView(spot, 0, 10, () => 0, position, target);
-    expect(target.x).toBe(1000);
-    expect(target.y).toBe(-500);
-    expect(target.z).toBeCloseTo(10 + MIRROR_FOCUS["livestock"].z * 2);
+    const distance = mirrorView(focus, 0, () => 0, position, target);
+    expect(target.toArray()).toEqual([1000, -500, 14]);
     expect(position.x).toBeGreaterThan(target.x);
     expect(position.y).toBeCloseTo(target.y);
     expect(position.z).toBeGreaterThan(target.z);
-    expect(position.distanceTo(target)).toBeCloseTo(
-      MIRROR_FOCUS["livestock"].distance * 2
-    );
+    expect(position.distanceTo(target)).toBeCloseTo(distance);
+    // (the animal's sphere: over half of the image's height, all of it inside)
+    const half = Math.atan(focus.radius / distance) * 2;
+    expect(half).toBeGreaterThan((48 * Math.PI) / 180 / 2);
+    expect(half).toBeLessThan((48 * Math.PI) / 180);
     // (a hill between: lifted over it)
-    mirrorView(spot, 0, 10, () => 500, position, target);
+    mirrorView(focus, 0, () => 500, position, target);
     expect(position.z).toBeGreaterThan(500);
+  });
+
+  it("comes as near as the animal is small (a crab, a cow, a bird)", () => {
+    const crab = mirrorDistance(FAUNA_TRACKS["crabs"].radius);
+    const cow = mirrorDistance(FAUNA_TRACKS["livestock"].radius);
+    expect(crab).toBeLessThan(cow);
+    // (a bird: no longer its whole flock's ring, 40 to 90 wide, from 90 away)
+    expect(mirrorDistance(FAUNA_TRACKS["birds"].radius)).toBeLessThan(30);
   });
 
   it("fades in, holds, fades out by its end", () => {

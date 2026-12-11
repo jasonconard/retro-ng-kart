@@ -12,7 +12,7 @@ import { setHubHeadlights } from "./hub-headlights";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
-import { advanceHubTime, HubWind } from "./hub-wind";
+import { advanceHubTime, HUB_WIND, HubWind } from "./hub-wind";
 import { Injectable, inject, signal } from "@angular/core";
 import {
   Color,
@@ -60,6 +60,7 @@ import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubSky } from "./hub-sky";
 import { HubClockService } from "./hub-clock.service";
 import {
+  HUB_LIGHT,
   disposeHubGlow,
   setHubGlow,
   setHubGround,
@@ -104,6 +105,12 @@ import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService, CarnetToast } from "./carnet/carnet.service";
 import { HubMirror } from "./hub-mirror";
+import {
+  FaunaFocus,
+  FaunaSeedReader,
+  FaunaTracker,
+  faunaBearing,
+} from "./hub-fauna-track";
 import { faunaAround } from "./carnet/carnet-detect";
 import { HubDoors } from "./hub-doors";
 
@@ -140,6 +147,18 @@ const FAR_NEAR = 200;
 const SEA_LEVEL = -1;
 /** Under this frame rate the discovery's mirror keeps its last image (hub-mirror.ts) */
 const MIRROR_MIN_FPS = 40;
+/**
+ * The discovery's triangle: its ring round the kart on the screen (CSS px, a share of
+ * the canvas's height within these bounds), flattened this much (lying on the ground)
+ */
+const POINTER_RING = 0.125;
+const POINTER_RING_BOUNDS = [54, 100] as const;
+const POINTER_FLAT = 0.78;
+const pointerRadius = (height: number) =>
+  Math.max(
+    POINTER_RING_BOUNDS[0],
+    Math.min(POINTER_RING_BOUNDS[1], height * POINTER_RING)
+  );
 const FAR_VIEW = 42_000;
 /**
  * The landmarks are drawn in the near pass up to this share of its camera's reach
@@ -298,6 +317,12 @@ export class HubService {
   /** An animal's discovery: its rear-view mirror (hub-mirror.ts), the toast it shows */
   private mirror: HubMirror | null = null;
   private mirrorToast: CarnetToast | null = null;
+  /** The animal found followed as it moves (the mirror's aim, the triangle's) */
+  private readonly faunaTracker = new FaunaTracker();
+  private faunaSeeds: FaunaSeedReader | null = null;
+  private readonly pointerRight = new Vector3();
+  private readonly pointerForward = new Vector3();
+  private readonly pointerAt = new Vector3();
   private water: HubWater | null = null;
   /** The laid circuits' traps and belts, built near them (hub-features.ts) */
   private features: HubFeatures | null = null;
@@ -692,6 +717,9 @@ export class HubService {
     this.mirror?.dispose();
     this.mirror = null;
     this.mirrorToast = null;
+    this.faunaTracker.stop();
+    this.faunaSeeds?.dispose();
+    this.faunaSeeds = null;
     if (this.animation) {
       cancelAnimationFrame(this.animation);
       this.animation = 0;
@@ -1343,7 +1371,7 @@ export class HubService {
     renderer.render(this.farScene, farCamera);
     renderer.clearDepth();
     renderer.render(this.scene, camera);
-    this.renderMirror(x, y, delta, now);
+    this.renderDiscovery(x, y, delta, now);
     if (!this.silent) {
       this.kartSound();
     }
@@ -1410,48 +1438,100 @@ export class HubService {
   }
 
   /**
-   * An animal just found: the toast's rear-view mirror on it (a new toast: aimed at its
-   * animal from the kart's side, or stopped), drawn into its frame
+   * An animal just found, as long as its toast shows: the animal itself followed
+   * (hub-fauna-track.ts), the triangle by the kart turned to it, the toast's rear-view
+   * mirror on it (aimed from the kart's side), drawn into its frame
    */
-  private renderMirror(x: number, y: number, delta: number, now: number) {
+  private renderDiscovery(x: number, y: number, delta: number, now: number) {
+    const tracker = this.faunaTracker;
     const mirror = this.mirror;
-    if (!mirror) {
-      return;
-    }
+    const renderer = this.renderer;
+    const kart = this.player.design?.obj?.position;
     const toast = this.carnet.toast();
-    if (toast !== this.mirrorToast) {
+    const fresh = toast !== this.mirrorToast;
+    if (fresh) {
       this.mirrorToast = toast;
       if (toast?.at) {
         const at = toast.at;
-        mirror.watch(
+        this.faunaSeeds ??= new FaunaSeedReader();
+        tracker.watch(
           at,
-          now,
-          toast.time,
-          x,
-          y,
-          Math.max(SEA_LEVEL, this.terrain.heightAt(at.x, at.y))
+          // (its prop's foot: hub-props.ts PropPlacer)
+          this.island.heightAt(at.x, at.y) - 0.5,
+          this.faunaSeeds.read(renderer, at.x, -at.y)
         );
       } else {
-        mirror.stop();
+        tracker.stop();
+        mirror?.stop();
       }
     }
-    if (!mirror.active) {
+    if (!tracker.active || !toast) {
+      return;
+    }
+    const focus = tracker.focus;
+    tracker.update(
+      HUB_WIND.uWindPhase.value,
+      HUB_LIGHT.uNight.value,
+      x,
+      -y,
+      kart?.z ?? 0
+    );
+    if (fresh) {
+      // (world y = -map y)
+      mirror?.watch(now, toast.time, Math.atan2(-y - focus.y, x - focus.x));
+    }
+    const canvas = renderer.domElement.getBoundingClientRect();
+    this.aimPointer(focus, canvas);
+    if (!mirror?.active) {
       return;
     }
     const slot = this.carnet.mirrorSlot?.getBoundingClientRect() ?? null;
-    const renderer = this.renderer;
     mirror.render(
       renderer,
       this.scene,
       this.farScene.background as Color,
+      focus,
       slot,
-      renderer.domElement.getBoundingClientRect(),
+      canvas,
       now,
       delta,
       // (the device falling behind: the last image kept)
       this.fps >= MIRROR_MIN_FPS,
       (gx, gy) => this.terrain?.heightAt(gx, gy) ?? 0
     );
+  }
+
+  /**
+   * The triangle by the kart (the toast's, carnet-pointer.component.ts): on a ring
+   * round the kart on the screen (flattened: lying on the ground), where the animal is
+   */
+  private aimPointer(focus: FaunaFocus, canvas: DOMRect) {
+    const pointer = this.carnet.pointerSlot;
+    const obj = this.player.design?.obj;
+    if (!pointer || !obj) {
+      return;
+    }
+    const camera = this.camera;
+    const m = camera.matrixWorld.elements;
+    const bearing = faunaBearing(
+      focus.x - obj.position.x,
+      focus.y - obj.position.y,
+      this.pointerRight.set(m[0], m[1], m[2]),
+      this.pointerForward.set(-m[8], -m[9], -m[10])
+    );
+    // (the kart's sprite: centred on its object)
+    const at = this.pointerAt.copy(obj.position).project(camera);
+    const radius = pointerRadius(canvas.height);
+    const px =
+      canvas.left +
+      (at.x + 1) * 0.5 * canvas.width +
+      Math.sin(bearing) * radius;
+    const py =
+      canvas.top +
+      (1 - at.y) * 0.5 * canvas.height -
+      Math.cos(bearing) * radius * POINTER_FLAT;
+    pointer.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) rotate(${bearing.toFixed(3)}rad)`;
+    pointer.style.visibility = "visible";
   }
 
   /** The kart and the chase camera behind it (as in the races) */

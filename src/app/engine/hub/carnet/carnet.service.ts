@@ -148,6 +148,11 @@ export class CarnetService {
    */
   readonly mirror = signal(false);
   mirrorSlot: HTMLElement | null = null;
+  /**
+   * An animal's toast: the triangle by the kart pointing at it (its element, set by
+   * carnet-pointer.component.ts; the hub moves and turns it each frame)
+   */
+  pointerSlot: HTMLElement | null = null;
 
   // ---- The notebook's screen (kept while the map shows a place) ----
 
