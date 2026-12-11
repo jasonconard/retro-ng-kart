@@ -8,6 +8,13 @@ import {
   viewChild,
 } from "@angular/core";
 import { HubService } from "../../engine/hub/hub.service";
+import {
+  HubRaceMapFrame,
+  HubRaceMapKart,
+  drawRaceMapKarts,
+  drawRaceMapTrack,
+  frameRaceMap,
+} from "../../engine/hub/race/hub-race-map";
 
 /** The map shown around the kart: this many map px from its center to its edge */
 const VIEW_RADIUS = 3200;
@@ -16,7 +23,8 @@ const SIZE = 168;
 
 /**
  * The island's map around the kart (north up), scrolling with it: the races'
- * entrances (pink, the village gold) and the kart (an arrow its way).
+ * entrances (pink, the village gold) and the kart (an arrow its way). While a race is
+ * run on the island: that race's mini-map instead (its track, a dot per kart).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +54,13 @@ export class HubMinimapComponent implements OnDestroy {
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
   private image: HTMLImageElement | null = null;
   private frame = 0;
+  /** The race's track drawn once (its circuit's id), the karts' dots reused */
+  private raceTrack: {
+    id: string;
+    image: HTMLCanvasElement;
+    frame: HubRaceMapFrame;
+  } | null = null;
+  private readonly raceKarts: HubRaceMapKart[] = [];
 
   constructor() {
     afterNextRender(() => {
@@ -70,6 +85,12 @@ export class HubMinimapComponent implements OnDestroy {
     if (!info || !at || !ctx) {
       return;
     }
+    const race = this.hub.raceMap();
+    if (race) {
+      this.drawRace(ctx, canvas, race);
+      return;
+    }
+    this.raceTrack = null;
     if (!this.image) {
       this.image = new Image();
       this.image.src = this.hub.islandAsset(info.minimap);
@@ -128,4 +149,42 @@ export class HubMinimapComponent implements OnDestroy {
     ctx.strokeStyle = "#ff4fa0";
     ctx.stroke();
   };
+
+  /** A race on the island: its track (drawn once), its karts where they are */
+  private drawRace(
+    ctx: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement,
+    race: NonNullable<ReturnType<HubService["raceMap"]>>
+  ) {
+    const { course, racers } = race;
+    let track = this.raceTrack;
+    if (track?.id !== course.id || track.image.width !== canvas.width) {
+      const line = course.racingLine.points;
+      const frame = frameRaceMap(line, canvas.width);
+      const image = document.createElement("canvas");
+      image.width = canvas.width;
+      image.height = canvas.width;
+      const background = image.getContext("2d");
+      if (background) {
+        drawRaceMapTrack(
+          background,
+          frame,
+          line,
+          course.checkpoints.at(-1) ?? null
+        );
+      }
+      track = this.raceTrack = { id: course.id, image, frame };
+    }
+    ctx.drawImage(track.image, 0, 0);
+    const karts = this.raceKarts;
+    karts.length = racers.length;
+    racers.forEach((racer, i) => {
+      const kart = (karts[i] ??= { x: 0, y: 0, color: null, player: false });
+      kart.x = racer.x;
+      kart.y = racer.y;
+      kart.color = racer.driver.mainColor || null;
+      kart.player = !racer.ai;
+    });
+    drawRaceMapKarts(ctx, track.frame, karts);
+  }
 }
