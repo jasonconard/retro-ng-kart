@@ -248,6 +248,23 @@ FOAM_SPREAD = 4.0
 FOAM_REACH = 8.0
 
 
+#: The mist and the foam of a fall: those within (px along its veil's axis from its
+#: foot, downstream) and at most a veil's width + FOLLOW_SIDE px to its side
+FOLLOW_ALONG = (-4.0, 64.0)
+FOLLOW_SIDE = 6.0
+#: A fall's mist this far (px) past its veil's settled foot, slid on downstream (up to
+#: MIST_SLIDE px, then nearer the veil's axis) until it lies on the lower pool: on
+#: the water, within MIST_TOL px of the pool's level (POOL_AHEAD px past the foot)
+MIST_PAST = (6.0, 32.0)
+MIST_SLIDE = 24.0
+MIST_TOL = 2.0
+POOL_AHEAD = 16.0
+#: check_island.py: a mist patch at most this far (px) from its veil's foot, on the
+#: water, at most this far over or under its pool
+MIST_NEAR = 72.0
+MIST_GAP = 4.0
+
+
 def ground_at(h, cell, x, y):
     """The ground's height (px) on the facets the engine draws (island.ts heightAt: each
     cell cut along its diagonal from (i, j) to (i + 1, j + 1))"""
@@ -279,62 +296,186 @@ def veil_gaps(h, cell, x, y, scale_pct, rot):
     return top - up, foot - ground_at(h, cell, x + tx * 16, y + ty * 16)
 
 
+def _wet(water, cell, x, y):
+    rows, cols = water.shape
+    return bool(water[min(rows - 1, max(0, int(round(y / cell)))),
+                      min(cols - 1, max(0, int(round(x / cell))))])
+
+
+def _frame(veil, x, y):
+    """(x, y) in a veil's frame: px along its axis from its foot (downstream), px to
+    its side"""
+    tx, ty = veil_axis(veil[4])
+    dx, dy = x - veil[1], y - veil[2]
+    return dx * tx + dy * ty, -dx * ty + dy * tx
+
+
+def _settle_veil(h, water, cell, p, ds):
+    """A veil slid along its axis onto the relief (settle_falls): the veil settled, or
+    None (on no step)"""
+    x, y, rot = p[1], p[2], p[4]
+    tx, ty = veil_axis(rot)
+    g = np.array([ground_at(h, cell, x + tx * d, y + ty * d) for d in ds])
+    wet = np.array([_wet(water, cell, x + tx * d, y + ty * d) for d in ds])
+    up = wet & (ds >= UPPER[0]) & (ds <= UPPER[1])
+    low = wet & (ds >= LOWER[0]) & (ds <= LOWER[1])
+    if not up.any() or not low.any():
+        return None
+    upper, lower = float(np.median(g[up])), float(np.median(g[low]))
+    reach = (ds >= FOOT_REACH[0]) & (ds <= FOOT_REACH[1]) & (g <= lower + FOOT_TOL)
+    if upper - lower < SETTLE_MIN_DROP or not reach.any():
+        return None
+    k = int(np.argmax(reach))
+    fx, fy = x + tx * ds[k], y + ty * ds[k]
+    foot = ground_at(h, cell, fx, fy)
+    # (the top at the upper pool, but not over the ground upstream of the lip)
+    scale = (upper - foot + 0.5) / (VEIL_HEIGHT * HUB_PROP_SCALE)
+    for _ in range(3):
+        lip = VEIL_HEIGHT / 2 * HUB_PROP_SCALE * scale
+        top = max(ground_at(h, cell, fx - tx * (lip + d), fy - ty * (lip + d))
+                  for d in np.arange(0.0, TOP_REACH + 1, 4.0))
+        scale = (min(upper, top) - foot + 0.5) / (VEIL_HEIGHT * HUB_PROP_SCALE)
+    if scale * VEIL_HEIGHT * HUB_PROP_SCALE < SETTLE_MIN_DROP:
+        return None
+    q = list(p)
+    q[1], q[2] = int(round(fx)), int(round(fy))
+    # (the scale rounded down: the top never over the pool)
+    q[3] = int(math.floor(scale * 100))
+    return q
+
+
+def fall_of(veils, x, y):
+    """The veil whose fall a mist or foam patch at (x, y) belongs to: the nearest to
+    its side among those it lies just downstream of (FOLLOW_ALONG, a veil's width +
+    FOLLOW_SIDE to the side); its index in `veils`, or None"""
+    best, best_side = None, None
+    for k, v in enumerate(veils):
+        if abs(v[1] - x) > 200 or abs(v[2] - y) > 200:
+            continue
+        along, side = _frame(v, x, y)
+        width = VEIL_WIDTH * HUB_PROP_SCALE * v[3] / 100.0
+        if FOLLOW_ALONG[0] <= along <= FOLLOW_ALONG[1] and \
+                abs(side) <= width + FOLLOW_SIDE and (
+                    best is None or abs(side) < best_side):
+            best, best_side = k, abs(side)
+    return best
+
+
+def mist_gap(h, cell, veil, x, y):
+    """(x, y) over (> 0) or under its veil's pool (the water POOL_AHEAD px past the
+    veil's foot), px"""
+    tx, ty = veil_axis(veil[4])
+    pool = ground_at(h, cell, veil[1] + tx * POOL_AHEAD, veil[2] + ty * POOL_AHEAD)
+    return ground_at(h, cell, x, y) - pool
+
+
+def on_pool(h, water, cell, veil, x, y, tol):
+    """Whether (x, y) lies on a settled veil's lower pool: on the water, within `tol`
+    px of the pool's level"""
+    return _wet(water, cell, x, y) and abs(mist_gap(h, cell, veil, x, y)) <= tol
+
+
+def _follow(h, water, cell, old, new, p, mist):
+    """A fall's mist or foam patch moved with its veil (`old`: as placed, `new`:
+    settled): as far to its side, the foam as far past the new foot, the mist
+    MIST_PAST past it; slid on downstream, then nearer the veil's axis, until it lies
+    on the lower pool. The patch moved, or None (nowhere on the pool)"""
+    along, side = _frame(old, p[1], p[2])
+    tx, ty = veil_axis(new[4])
+    if mist:
+        along = min(max(along, MIST_PAST[0]), MIST_PAST[1])
+    else:
+        along = max(along, 2.0)
+    for share in (1.0, 0.5, 0.0):
+        for more in np.arange(0.0, MIST_SLIDE + 1, 4.0):
+            x = int(round(new[1] + tx * (along + more) - ty * side * share))
+            y = int(round(new[2] + ty * (along + more) + tx * side * share))
+            if not on_pool(h, water, cell, new, x, y, MIST_TOL):
+                continue
+            q = list(p)
+            q[1], q[2] = x, y
+            if mist:
+                # (its size with the fall's, as when placed)
+                was = min(1.8, max(0.8, old[3] / 100.0))
+                now = min(1.8, max(0.8, new[3] / 100.0))
+                q[3] = int(round(p[3] * now / was))
+            return q
+    return None
+
+
 def settle_falls(h, water, props, prop_types, cell):
     """The falls' veils slid along their axis onto the final relief (h: the heights the
     engine reads, px; water: the liquid water): each one's foot where the water reaches
     its lower pool, its height from there up to its upper pool (scale), the veils on
-    no step (on the bank, the pools merged) removed; the foam on the slope of a fall
-    removed. Returns (props, veils settled, veils removed, foam removed)"""
+    no step (on the bank, the pools merged) removed. The mist and the foam of each
+    fall (fall_of) moved with its veil, onto the lower pool at its settled foot
+    (_follow), the mist with no veil or no pool left removed; the foam on the slope of
+    a fall removed. Returns (props, veils settled, veils removed, foam removed, mist
+    patches moved, mist patches removed, foam patches moved)"""
     veil, foam = prop_types.index("waterfall"), prop_types.index("foam")
-    rows, cols = h.shape
+    mist = prop_types.index("mist") if "mist" in prop_types else -1
     ds = np.arange(*PROFILE, dtype=float)
-    out, moved, gone, sunk = [], 0, 0, 0
+    placed = [p for p in props if p[0] == veil]
+    settled = [_settle_veil(h, water, cell, p, ds) for p in placed]
+    order = iter(settled)
+    out, moved, gone, sunk, misted, cleared, foamed = [], 0, 0, 0, 0, 0, 0
     for p in props:
-        if p[0] == foam:
+        if p[0] == veil:
+            q = next(order)
+            if q is None:
+                gone += 1
+                continue
+            moved += q[1:4] != p[1:4]
+            out.append(q)
+            continue
+        if p[0] != foam and p[0] != mist:
+            out.append(p)
+            continue
+        k = fall_of(placed, p[1], p[2])
+        q = None
+        if k is not None and settled[k] is not None:
+            q = _follow(h, water, cell, placed[k], settled[k], p, p[0] == mist)
+        if p[0] == mist:
+            if k is not None and q is None:
+                # (its veil removed, or no room on its pool: no mist)
+                cleared += 1
+                continue
+            if q is not None:
+                misted += q[1:4] != p[1:4]
+                p = q
+        else:
+            if q is not None:
+                foamed += q[1:3] != p[1:3]
+                p = q
             r = FOAM_REACH * min(1.6, p[3] / 100.0)
             g = [ground_at(h, cell, p[1] + dx, p[2] + dy)
                  for dx in (-r, 0, r) for dy in (-r, 0, r)]
             if max(g) - min(g) > FOAM_SPREAD:
                 sunk += 1
                 continue
-            out.append(p)
+        out.append(p)
+    return out, moved, gone, sunk, misted, cleared, foamed
+
+
+def mist_gaps(h, water, cell, props, prop_types):
+    """check_island.py: for each mist patch (x, y, px from its fall's veil's foot
+    (the nearest veil's when it follows none; None: no veil), px over its pool, on
+    the water)"""
+    veil = prop_types.index("waterfall") if "waterfall" in prop_types else -1
+    mist = prop_types.index("mist") if "mist" in prop_types else -1
+    veils = [p for p in props if p[0] == veil]
+    out = []
+    for p in props:
+        if p[0] != mist:
             continue
-        if p[0] != veil:
-            out.append(p)
+        k = fall_of(veils, p[1], p[2])
+        if k is None and veils:
+            k = min((math.hypot(v[1] - p[1], v[2] - p[2]), n)
+                    for n, v in enumerate(veils))[1]
+        if k is None:
+            out.append((p[1], p[2], None, 0.0, False))
             continue
-        x, y, rot = p[1], p[2], p[4]
-        tx, ty = veil_axis(rot)
-        g = np.array([ground_at(h, cell, x + tx * d, y + ty * d) for d in ds])
-        wet = np.array([water[min(rows - 1, max(0, int(round((y + ty * d) / cell)))),
-                              min(cols - 1, max(0, int(round((x + tx * d) / cell))))]
-                        for d in ds])
-        up = wet & (ds >= UPPER[0]) & (ds <= UPPER[1])
-        low = wet & (ds >= LOWER[0]) & (ds <= LOWER[1])
-        if not up.any() or not low.any():
-            gone += 1
-            continue
-        upper, lower = float(np.median(g[up])), float(np.median(g[low]))
-        reach = (ds >= FOOT_REACH[0]) & (ds <= FOOT_REACH[1]) & (g <= lower + FOOT_TOL)
-        if upper - lower < SETTLE_MIN_DROP or not reach.any():
-            gone += 1
-            continue
-        k = int(np.argmax(reach))
-        fx, fy = x + tx * ds[k], y + ty * ds[k]
-        foot = ground_at(h, cell, fx, fy)
-        # (the top at the upper pool, but not over the ground upstream of the lip)
-        scale = (upper - foot + 0.5) / (VEIL_HEIGHT * HUB_PROP_SCALE)
-        for _ in range(3):
-            lip = VEIL_HEIGHT / 2 * HUB_PROP_SCALE * scale
-            top = max(ground_at(h, cell, fx - tx * (lip + d), fy - ty * (lip + d))
-                      for d in np.arange(0.0, TOP_REACH + 1, 4.0))
-            scale = (min(upper, top) - foot + 0.5) / (VEIL_HEIGHT * HUB_PROP_SCALE)
-        if scale * VEIL_HEIGHT * HUB_PROP_SCALE < SETTLE_MIN_DROP:
-            gone += 1
-            continue
-        q = list(p)
-        q[1], q[2] = int(round(fx)), int(round(fy))
-        # (the scale rounded down: the top never over the pool)
-        q[3] = int(math.floor(scale * 100))
-        moved += q[1:4] != p[1:4]
-        out.append(q)
-    return out, moved, gone, sunk
+        v = veils[k]
+        out.append((p[1], p[2], math.hypot(v[1] - p[1], v[2] - p[2]),
+                    mist_gap(h, cell, v, p[1], p[2]), _wet(water, cell, p[1], p[2])))
+    return out
