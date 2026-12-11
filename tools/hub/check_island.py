@@ -37,7 +37,7 @@ from footings import floating
 from frost_run import run_crossings
 from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, ribbon_gaps
 from signposts import APART, SIGN_PLACES, signed_sites
-from waterfalls import FOOT_GAP, TOP_GAP, veil_gaps
+from waterfalls import FOOT_GAP, MIST_GAP, MIST_NEAR, TOP_GAP, mist_gaps, veil_gaps
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
 #: A point this far (px) from the median of its 3x3 neighbours is a spike
@@ -860,8 +860,24 @@ def main():
     veil = types.index("waterfall") if "waterfall" in types else -1
     gaps = [(p[1], p[2], *veil_gaps(h, cell, *p[1:5])) for p in props if p[0] == veil]
     off = [g for g in gaps if g[2] > TOP_GAP or g[3] > FOOT_GAP]
-    report["waterfalls"] = "%d veils, top %.1f px, foot %.1f px over at most" % (
-        len(gaps), max([g[2] for g in gaps] + [0]), max([g[3] for g in gaps] + [0]))
+    # (their mist at their foot: on the water of the lower pool, near the veil)
+    mists = mist_gaps(h, water & ~lava & ~bridge, cell, props, types)
+    lost = [m for m in mists if m[2] is None or m[2] > MIST_NEAR
+            or abs(m[3]) > MIST_GAP or not m[4]]
+    report["waterfalls"] = (
+        "%d veils, top %.1f px, foot %.1f px over at most; %d mist patches, %.0f px "
+        "from their veil's foot, %.1f px off its pool at most" % (
+            len(gaps), max([g[2] for g in gaps] + [0]), max([g[3] for g in gaps] + [0]),
+            len(mists), max([m[2] or 0 for m in mists] + [0]),
+            max([abs(m[3]) for m in mists] + [0])))
+    if lost:
+        problems.append(
+            "%d mist patches off their fall's foot (over %.0f px from its veil, over "
+            "%.0f px off its pool, or not on the water), first: %s" % (
+                len(lost), MIST_NEAR, MIST_GAP, ", ".join(
+                    "(%d, %d) %s px away, %+.1f px, %s" % (
+                        m[0], m[1], "no veil" if m[2] is None else "%.0f" % m[2], m[3],
+                        "wet" if m[4] else "dry") for m in lost[:6])))
     if off:
         problems.append("%d waterfall veils in the air (top over %.0f px above the ground "
                         "upstream or foot over %.0f px above its pool), first: %s" % (

@@ -297,10 +297,17 @@ upstream), the lower one's (LOWER downstream), the foot where the water first co
 within FOOT_TOL px of the lower pool, the scale from there up to the upper pool (never
 over the ground just upstream of the lip); a veil with no step under it (no water on
 one side, less than SETTLE_MIN_DROP px) is removed, and so is the foam lying on a
-fall's slope (its ground spanning more than FOAM_SPREAD px: half sunk). `check_island`
+fall's slope (its ground spanning more than FOAM_SPREAD px: half sunk). The mist and
+the foam follow their veil (`fall_of`: the veil they lie just downstream of, FOLLOW_ALONG
+px along its axis, a veil's width to its side; `_follow`): as far to its side, the mist
+MIST_PAST (6 to 32) px past the settled foot, slid on downstream (MIST_SLIDE) then
+nearer the axis until on the water within MIST_TOL px of the lower pool (the water
+POOL_AHEAD px past the foot); a mist patch with no veil or no pool left is removed
+(19 mist and 31 foam patches moved, none removed). `check_island`
 (`waterfalls`) fails on a veil whose top stands more than TOP_GAP px over the ground
 within TOP_REACH px upstream of its lip, or whose foot floats more than FOOT_GAP px over
-the pool 16 px beyond it. The veil's look (hub-props.ts): plain bands (lip, water, white
+the pool 16 px beyond it, and on a mist patch (`mist_gaps`) over MIST_NEAR (72) px from
+its veil's foot, over MIST_GAP (4) px off its pool or not on the water. The veil's look (hub-props.ts): plain bands (lip, water, white
 foot); its streaks are the shader's, in FALL_COLUMN px columns along its model's x and
 FALL_BAND px bands of world height, so the same at any drop (the quads' blue and white
 checker grew with the scale); and no snow or frost cover on it (`hubSwept`: the cold
@@ -1605,7 +1612,13 @@ Today (base px, props, the export's summary):
   before), the chute's deck at
   the road's height out to CHUTE_DECK (16) px past its curb (its rails on a flat
   facet; before, the points just past its curb were the terraces' and its edges
-  dipped up to 8 px); its moat the island's
+  dipped up to 8 px); a floor's lip (the first row past a floor's last one, off the
+  road, the road flat on that floor and only its curb reaching the facets down to it)
+  left to the floor below: the chicane's curb, 4 px past the second floor's south row,
+  raised six points into a lone step out of the south face (x 6 096 to 6 176, y 5 520),
+  and `ribbon_on_floors` (`stamp_circuits`) draws the hub's ribbon in off such a lip
+  (LIP_OVER 6 px at most, 5 points moved 1 to 5 px: its rim would fold 68° down the
+  face); its moat the island's
   water (1 366 points, 116 px, WATER_SURFACE relative), the band between the base and
   MOAT_IN at the court's level on the court's side; dry points next to the water at
   least BANK (3) px over it; its border's water kept up to `edge_fill` 2 cells from the

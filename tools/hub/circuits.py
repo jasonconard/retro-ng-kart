@@ -63,7 +63,8 @@ from footings import facet_heights
 from forest_relief import dig_share, forest_hills
 from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
-from ninja_castle import CASTLE_TYPES, castle, lay_castle, off_spur, relief, spin
+from ninja_castle import (CASTLE_TYPES, castle, lay_castle, off_spur, relief,
+                          ribbon_on_floors, spin)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 ASSETS = os.path.join(ROOT, "src", "assets")
@@ -1406,8 +1407,14 @@ def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None,
         p, r = _stamp(spec, fin, cell, names, prop_types, mask, ramp, seed)
         props += p
         if r is not None:
+            half = spec.get("ribbon_half", spec["road_half"])
+            if spec.get("castle"):
+                # (its ribbon in off its floors' lips: ninja_castle.py)
+                r, lips = ribbon_on_floors(r, spec, castle()[0].SIZE, cell, half)
+                print("castle: %d points of its ribbon drawn in off a floor's lip"
+                      % lips)
             roads.append(r)
-            halves.append(spec.get("ribbon_half", spec["road_half"]))
+            halves.append(half)
         if ramp is not None and "link" in spec:
             # (its link's ribbon: from the spur road's end on)
             roads.append([[int(round(x)), int(round(y))]

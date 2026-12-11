@@ -3218,12 +3218,15 @@ def export(data, out_dir, holes=()):
     hq =np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # The falls' veils settled on the relief as written (waterfalls.py settle_falls:
-    # placed early, the pools under them moved since; the foam on their slopes removed)
-    props, settled, unsettled, sunk = settle_falls(
+    # placed early, the pools under them moved since; their mist and foam moved with
+    # them onto the lower pool; the foam on their slopes removed)
+    props, settled, unsettled, sunk, misted, cleared, foamed = settle_falls(
         hq * HEIGHT_UNIT, ((attrs & A_WATER) > 0) & ((attrs & (A_BRIDGE | A_LAVA)) == 0),
         props, PROP_TYPES, CELL)
     print("falls settled: %d veils moved onto their pools, %d off any step removed, "
-          "%d foam patches on a slope removed" % (settled, unsettled, sunk))
+          "%d foam patches on a slope removed; %d mist and %d foam patches moved to "
+          "their veils' feet, %d mist patches with no pool removed" % (
+              settled, unsettled, sunk, misted, foamed, cleared))
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")
     assert len(names) < NO_BIOME and fin["biome"].min() >= 0, "too many biomes"
     biomes = fin["biome"].astype(np.uint8)
