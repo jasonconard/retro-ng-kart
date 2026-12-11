@@ -71,7 +71,7 @@ placed where it was; most remove the plants under their own pieces.
 8. `lay_trails` (`trails.py`).
 9. The dressed sites: `dress_forge_valley`, `dress_illusion_garden`,
    `dress_ninja_village`, then `dress_woodland` (`woodland.py`) and
-   `place_country_landmarks`, then `dress_soup_forest`, `dress_valhalla`,
+   `place_country_landmarks`, then `dress_soup_forest`, `dress_potage_forest`, `dress_valhalla`,
    `dress_frost_peak`, `dress_harbour`, `dress_tina`, `dress_rooftop`, `dress_orbital`,
    `dress_urban_tour`; each light of its own added to the glow map as it is placed.
 10. `place_hill_landmarks` (`landmarks_hills.py`).
@@ -1456,8 +1456,25 @@ Today (base px, props, the export's summary):
   grid (within 0.1 px), a first rise (+24), a shelf, the knoll of its south-west corner
   (146 px at (8 968, 7 519)), down to the dell of its north side (65 px at (9 309,
   6 625)), back up to its start: 81 px of relief, 23 % at the steepest (the slopes on
-  the straights, the corners level), under 1 px across the road; a wooded knoll in its middle (+54 at (9 409, 7 115)). The race keeps its
-  flat map. North-west of its soup kitchen (former site SOUP_JUNCTION (0.36,
+  the straights, the corners level), under 1 px across the road; a knoll with a level
+  top in its middle (`plateaus`: +42 at (9 409, 7 115), top 105 px, foot 250 px: the
+  great soup pot's). The race keeps its flat map. Today 78 px of relief (the dell's
+  corner level for its anti-gravity section). `dig` 4: the road and DIG_SHOULDER 24 px
+  beyond its edge 4 px under the verges all round the lap, the ground back up over
+  DIG_BANK 16 px (a cell: a low bank, the grass over the road; dug after the grid's
+  smoothing; to see: (9 700, 7 300)). `anti_gravity` (`island_zones`, the island's
+  own: the race's map has none): the dell's corner (map (896, 1 152), island (9 109,
+  6 569)) rounded by an arc of 120 px between 90 px of its two straights (the bank's
+  ramps), banked 85° on its outer side, half 46, curb 4; written to features.json
+  with the races' own (`circuit_features`), painted on the decal as Circuit Tina's
+  sections (`_paint_zones`: blue road, neon edges, chevrons, dark and neon curbs; the
+  race's road left past the wall given back to the forest's tile), road on its
+  rounded inner side (`zone_road`), the profile level all along it and ZONE_LEVEL
+  76 px beyond (an assert), its neon on the glow map at night (the 19th light),
+  no prop on it (check_island.py). `lush` 1: thick grass on its decal and LUSH_REACH
+  192 px round it (hub-decals.ts `hubDecalLush`, hub-grass.ts: every clump kept).
+  Its forest of giant carrots and broccoli trees and the pot: `potage_forest.py`
+  (below). North-west of its soup kitchen (former site SOUP_JUNCTION (0.36,
   0.39)). Start (9 799, 7 102) on its east side heading south; spur `[SOUP_ROAD,
   SOUP_BEND, SOUP_TRACK]` from Valhalla's road (10 497, 7 267). Sprites: carrots
   `soupprop` 2 (60 %), broccoli `soupprop` 4 (50 %), toadstools `mushroom` (72 %); 73
@@ -2123,6 +2140,23 @@ pavilion, a torii, 9 dummies, 3 targets, the footbridge at (6 415, 3 776) (scale
 35 deck points, floor 233 to 250 px), 5 watchtowers, 16 cherry trees, 16 reeds, 6
 lilies; the pond 73 points.
 
+### Forêt Potage's forest and pot on its circuit (`potage_forest.py`)
+
+`export` calls `dress_potage_forest` right after `dress_soup_forest` (SEED + 2730):
+the great soup pot (`soupprop` 1) on the level top of the knoll in the loop's middle
+(9 409, 7 115), its ladle toward the start, 4 heaps and a ring of 11 small toadstools
+round it, no tree within POT_CLEAR 200 px (no giant within 330); giant carrots and
+broccoli trees over the circuit's square and OUT 260 px round it (forest biome only),
+in three sizes by their scale (TIERS: 46 giants 240-330 %, 170 big 160-230 %, 400
+medium 95-160 %; no new type), the circuit's own (its map's sprites) grown where they
+stand. Never within TRACK_KEEP 20 px (and their foot) of the track's edge, nothing
+over 170 % within 60 px of it, nor on the anti-gravity section (its wall and 10 px),
+within SITE_KEEP 150 px of the start, ROAD_KEEP 64 px of the island's roads, 36 px of a
+trail. Today: carrots 28 -> 388, broccoli trees 29 -> 275 (within 380 px of the
+square), 178 plants removed under them; `soupprop` 717 in all (MAX_PER_TYPE 12 000).
+To see: (9 409, 7 345) rotation 180 (the pot), (9 766, 7 300) rotation 8 (the forest
+along the track), (8 905, 6 745) rotation 132 (the anti-gravity corner).
+
 ### Forêt Potage's soup kitchen (`soup_forest.py`)
 
 Forêt Potage's track is laid into the island north-west of here (see "Circuits laid
@@ -2135,18 +2169,19 @@ Everything within REACH (1 100 px):
 - relief: a low mound west of the site (HEARTH, HEARTH_TOP, HEARTH_RISE, HEARTH_FOOT)
   and the garden's plot flattened (GARDEN), capped at MAX_RELIEF, faded out near roads
   (ROAD_GAP) and trails (TRAIL_GAP), never on water;
-- the great soup pot (`soupprop` 1, POT_SCALE, a landmark) on the mound: a cauldron
-  over a log fire, a giant ladle, steam; heaps of vegetables (`soupprop` 8, HEAPS); a
-  ring of the forest's `mushroom` (TOADSTOOLS). The fire lights the ground at night
-  (`hearth_light`, the glow map's fourth box);
+- the great soup pot (`soupprop` 1, POT_SCALE, a landmark) is no longer here (`pot`
+  False: on the circuit, `potage_forest.py`; `hearth_light` finds it there, the glow
+  map's fourth box): a giant broccoli tree (OLD_HEARTH_TREE 300 %) on the mound, the
+  heaps of vegetables (`soupprop` 8, HEAPS) and the ring of the forest's `mushroom`
+  (TOADSTOOLS) round it;
 - giant carrots (`soupprop` 2) in CARROT_ROWS on the plot, SITE_CARROTS by the arch,
   WILD_CARROTS in the forest;
 - giant broccoli trees (`soupprop` 4) in GROVES round the crossroads.
 
 `soupprop`: PARTS bits 1, 2, 4, 8; SOLID_VARIANTS; FOOTING_VARIANTS (the pot); a
 landmark; the leaves and crowns sway (SWAY). Today: relief -4 to +13 px; mound at
-(9 891, 8 007), top 96 px; the pot, 4 heaps, 34 carrots (8 wild), 19 broccoli trees,
-28 toadstools; 34 plants removed. To see: (10 080, 8 150) looking north-west (rotation
+(9 891, 8 007), top 96 px; 4 heaps, 34 carrots (8 wild), 20 broccoli trees (the
+mound's giant one), 28 toadstools; 32 plants removed. To see: (10 080, 8 150) looking north-west (rotation
 235).
 
 ### Valhalla's hall of the fallen (`valhalla_hall.py`)

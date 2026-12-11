@@ -77,6 +77,11 @@ export interface IslandDecal {
    * seen whatever the weather)
    */
   swept?: boolean;
+  /**
+   * Lush: thick grass on it and round it (Forêt Potage's circuit), at least this share
+   * (0..1) of the clumps kept (hub-decals.ts hubDecalLush, hub-grass.ts)
+   */
+  lush?: number;
 }
 
 /**

@@ -31,7 +31,7 @@ import {
 } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
-import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
+import { hubDecalBare, hubDecalLush, hubDecalsVersion } from "./hub-decals";
 
 /**
  * The island's grass: lots of little clumps of blades on the grassy grounds around the
@@ -852,6 +852,11 @@ export class HubGrass {
               }
             }
           }
+        }
+        // (thick on a lush decal and round it, Forêt Potage's circuit: its clearings
+        // and its woods alike)
+        if (grass) {
+          chance = Math.max(chance, hubDecalLush(x, y));
         }
         if (!grass || keep >= chance) {
           continue;

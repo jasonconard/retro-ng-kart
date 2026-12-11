@@ -23,6 +23,11 @@ near its square (hub-features.ts).
   quarter turn keeps the driving direction's right on its right);
 - the rest (timings, heights over the floor, colours) as they are.
 
+A circuit may have a section of the island's own (its spec's `anti_gravity`,
+circuits.py island_zones: Forêt Potage's dell corner, rounded and banked; its race's
+map has none): placed as the others, painted on its decal (circuits.py _paint_zones),
+its ground level (forest_relief.py).
+
 A race's folds (`kind: "fold"`: Toit Néon's « La Façade » folds its void) are not
 placed; Toit Néon's tower has the island's own climbing lanes instead (facade_climb.py:
 folds with a `shift`, from the island's heights, added by write_features).
@@ -41,7 +46,7 @@ import math
 import os
 import sys
 
-from circuits import ASSETS, CIRCUITS, map_size, start_px, to_island
+from circuits import ASSETS, CIRCUITS, island_zones, map_size, start_px, to_island
 from facade_climb import check as check_climbs, climbing, folds as climb_folds
 
 FORMAT = 1
@@ -123,6 +128,9 @@ def circuit_features(spec):
     # island lays its own instead, its climbing lanes up the tower from the ground,
     # facade_climb.py, added by write_features from the island's heights)
     zones = [z for z in meta.get("antiGravity") or [] if "points" in z]
+    # (and the island's own: a corner of a circuit banked here only, its race's map as
+    # it is, circuits.py island_zones: Forêt Potage's)
+    zones += island_zones(spec)
     if not traps and not belts and not zones:
         return None
     size = map_size(spec)

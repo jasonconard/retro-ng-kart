@@ -336,12 +336,28 @@ CIRCUITS = [
             # (x, y on the centerline, the track's height px there)
             "profile": [(170, 800, 0), (190, 640, 0), (215, 480, 0), (250, 350, 4),
                         (450, 165, 24), (715, 235, 24), (990, 180, 52), (1070, 190, 54),
-                        (1135, 400, 30), (950, 630, 6), (1110, 870, -10),
+                        (1135, 400, 30), (950, 630, 6), (1110, 870, -17),
                         (950, 1100, -24), (700, 1075, -34), (440, 1130, -20),
                         (200, 1000, -6), (150, 900, 0)],
             # (x, y, height px, radius px)
-            "mounds": [(590, 580, 54, 160), (930, 350, 62, 130), (690, 960, -14, 100)],
+            "mounds": [(930, 350, 62, 130), (690, 960, -14, 100)],
+            # (x, y, height px, its flat top's radius, its foot's radius px: the
+            # knoll in the loop's middle, the great soup pot on its level top,
+            # potage_forest.py)
+            "plateaus": [(590, 580, 42, 105, 250)],
+            # (the track dug this far under its verges, px: the grass a little over
+            # the road all round the lap)
+            "dig": 4.0,
         },
+        # Its anti-gravity corner, the island's own (its race's map has none): the
+        # corner of its dell (map px: the centerline's vertex), rounded by an arc of
+        # `radius` px between `lead` px of its two straights, banked on its outer side
+        # (island_zones; painted on its decal, level, no prop on it)
+        "anti_gravity": [{"corner": (896, 1152), "radius": 120, "lead": 90,
+                          "half": 46, "curb": 4, "angle": 85, "flat": 0.3}],
+        # (thick grass all over its square and round it: hub-grass.ts, the least
+        # share of the clumps kept)
+        "lush": 1.0,
     },
     {
         # Circuit Tina: its racetrack in the meadow north of the crossroads where the
@@ -707,6 +723,177 @@ def track_px(spec):
     return np.stack([tx + spec["x0"], ty + spec["y0"]], axis=1)
 
 
+#: An island's own anti-gravity section (a spec's `anti_gravity`): its centreline's
+#: points this far apart (px)
+ZONE_STEP = 6.0
+#: Its paint on the circuit's decal, as Circuit Tina's sections on its map
+#: (tools/tina_map.py): the blue road's shades, the neon of its edge lines and
+#: chevrons, the dimmer line where the road curls, its curbs' blocks (dark, neon; px
+#: along), the chevrons' spacing (px), the paint eased in over this far at its ends (px)
+ZONE_ROAD = [(30, 38, 66), (34, 44, 74), (38, 48, 80), (42, 54, 88)]
+ZONE_NEON = (56, 232, 255)
+ZONE_NEON_DIM = (40, 120, 170)
+ZONE_KERB = [(20, 26, 48), (56, 232, 255)]
+ZONE_KERB_BLOCK = 14
+ZONE_CHEVRON = 56
+ZONE_PAINT_EASE = 36.0
+#: A rounded corner's outer side: the race's road left beyond the section's wall, up to
+#: this far past its curbs (px), given back to the circuit's own ground (its map's
+#: tile, this many px a side, from its top-left corner: off its road)
+ZONE_APRON = 48
+ZONE_TILE = 64
+
+
+def island_zones(spec):
+    """The circuit's anti-gravity sections of the island's own (its spec's
+    `anti_gravity`; map px, as its race's `antiGravity` zones, world/antigravity.ts):
+    a corner of its centerline rounded by an arc tangent to its two straights, `lead`
+    px of each before and after it (the bank eased in and out along them), banked on
+    the turn's outer side"""
+    zones = []
+    for z in spec.get("anti_gravity", ()):
+        line = _centerline(spec)
+        n = len(line)
+        k = int(np.argmin(np.hypot(*(line - np.array(z["corner"], float)).T)))
+        # (its two straights: their ways a little off the corner, their crossing)
+        t1 = line[(k - 10) % n] - line[(k - 30) % n]
+        t2 = line[(k + 30) % n] - line[(k + 10) % n]
+        t1, t2 = t1 / np.hypot(*t1), t2 / np.hypot(*t2)
+        cross = float(t1[0] * t2[1] - t1[1] * t2[0])
+        theta = abs(math.atan2(cross, float(t1 @ t2)))
+        a, b = line[(k - 20) % n], line[(k + 20) % n]
+        v = a + t1 * float(np.linalg.solve(np.stack([t1, -t2], axis=1), b - a)[0])
+        radius, lead = float(z["radius"]), float(z["lead"])
+        tangent = radius * math.tan(theta / 2)
+        # (the map's y down: a turn to the right has cross > 0, its centre on the
+        # right of its way, its outer side the left)
+        turn_side = 1.0 if cross > 0 else -1.0
+        p0, p1 = v - t1 * tangent, v + t2 * tangent
+        centre = p0 + turn_side * np.array([-t1[1], t1[0]]) * radius
+        pts = [p0 - t1 * d for d in np.linspace(lead, 0, max(2, int(lead / ZONE_STEP)),
+                                                endpoint=False)]
+        a0 = math.atan2(p0[1] - centre[1], p0[0] - centre[0])
+        for t in np.linspace(0, 1, max(2, int(radius * theta / ZONE_STEP)),
+                             endpoint=False):
+            ang = a0 + turn_side * theta * t
+            pts.append(centre + radius * np.array([math.cos(ang), math.sin(ang)]))
+        pts += [p1 + t2 * d for d in np.linspace(0, lead,
+                                                 max(2, int(lead / ZONE_STEP)) + 1)]
+        # (its ends on the straights: on the centerline)
+        for end in (pts[0], pts[-1]):
+            assert np.hypot(*(line - end).T).min() < 2.5, \
+                "%s: its anti-gravity section's lead off its straight" % spec["id"]
+        zones.append({"points": [[round(float(x), 1), round(float(y), 1)]
+                                 for x, y in pts],
+                      "half": z["half"], "curb": z.get("curb", 0),
+                      "side": -1 if cross > 0 else 1, "angle": z["angle"],
+                      "flat": z["flat"], "ramp": lead})
+    return zones
+
+
+def zone_field(zone, size, reach):
+    """A section's frame over its map's pixels (map px, `size` a side) within `reach`
+    px of its centreline: (the box's slices, inside it: the pixels on it (not past its
+    ends), their distance along it, their offset toward its rising side)"""
+    pts = np.asarray(zone["points"], float)
+    seg = np.hypot(*np.diff(pts, axis=0).T)
+    arc = np.r_[0, np.cumsum(seg)]
+    s_fine = np.arange(0, arc[-1] + 0.5, 1.0)
+    fine = np.stack([np.interp(s_fine, arc, pts[:, 0]),
+                     np.interp(s_fine, arc, pts[:, 1])], axis=1)
+    way = np.gradient(fine, axis=0)
+    way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
+    x0 = max(0, int(pts[:, 0].min() - reach))
+    x1 = min(size, int(pts[:, 0].max() + reach) + 2)
+    y0 = max(0, int(pts[:, 1].min() - reach))
+    y1 = min(size, int(pts[:, 1].max() + reach) + 2)
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    dist, at = cKDTree(fine).query(np.stack([xx.ravel(), yy.ravel()], axis=1)
+                                   .astype(float))
+    dist, at = dist.reshape(xx.shape), at.reshape(xx.shape)
+    dx, dy = xx - fine[at, 0], yy - fine[at, 1]
+    along = dx * way[at, 0] + dy * way[at, 1]
+    on = (dist <= reach) & ~((at == 0) & (along < 0)) & \
+        ~((at == len(fine) - 1) & (along > 0))
+    # (the driving direction's right, the map's y down: (-way y, way x))
+    u = zone["side"] * (dx * -way[at, 1] + dy * way[at, 0])
+    return (slice(y0, y1), slice(x0, x1)), on, s_fine[at], u
+
+
+def _zone_apron(zone, on, s, u):
+    """A section's pixels (zone_field's, ZONE_APRON px beyond its curbs) past its
+    wall's top round its arc: the race's road left outside the rounded corner"""
+    length = float(s.max())
+    return on & (u > zone["half"] + zone["curb"]) & (s > zone["ramp"] - 8) & \
+        (s < length - zone["ramp"] + 8)
+
+
+def zone_road(spec, size):
+    """The pixels of the circuit's map (bool) on its island sections' road and curbs:
+    road on the island (a rounded corner's inner side: off its race's road), and
+    those of its race's road left past their wall (a rounded corner's outer side: no
+    road on the island)"""
+    road = np.zeros((size, size), bool)
+    apron = np.zeros((size, size), bool)
+    for zone in island_zones(spec):
+        reach = zone["half"] + zone["curb"]
+        box, on, s, u = zone_field(zone, size, reach + ZONE_APRON)
+        road[box] |= on & (np.abs(u) <= reach)
+        apron[box] |= _zone_apron(zone, on, s, u)
+    return road, apron
+
+
+def _paint_zones(rgba, spec):
+    """The island's own anti-gravity sections painted on the circuit's ground (map px,
+    before it is turned), as Circuit Tina's on its map: a blue road, neon edge lines,
+    a dimmer line where the road curls, chevrons on its curled part, dark and neon
+    curbs; eased in from the track's own ground at its two ends"""
+    size = rgba.shape[0]
+    rng = np.random.default_rng(len(spec["id"]) * 983)
+    # (chunky noise: 4 px blocks, as the map's own textures)
+    noise = np.kron(rng.uniform(0, 1, (size // 4 + 1, size // 4 + 1)),
+                    np.ones((4, 4)))[:size, :size]
+    dither = np.kron(rng.uniform(0, 1, (size // 2 + 1, size // 2 + 1)),
+                     np.ones((2, 2)))[:size, :size]
+    rgba = np.ascontiguousarray(rgba)
+    # (the circuit's own ground off its road: its map's tile)
+    tile = rgba[:ZONE_TILE, :ZONE_TILE].copy()
+    yy, xx = np.mgrid[0:size, 0:size]
+    ground = tile[yy % ZONE_TILE, xx % ZONE_TILE]
+    for zone in island_zones(spec):
+        half, curb, flat = zone["half"], zone["curb"], zone["flat"]
+        # (past its wall round its arc: the race's road left there, the forest's
+        # ground again)
+        box, on, s, u = zone_field(zone, size, half + curb + ZONE_APRON)
+        apron = _zone_apron(zone, on, s, u)
+        rgba[box][apron] = ground[box][apron]
+        box, on, s, u = zone_field(zone, size, half + curb)
+        length = float(s.max())
+        au = np.abs(u)
+        road = on & (au <= half)
+        kerb = on & (au > half)
+        shades = np.array(ZONE_ROAD, np.uint8)
+        paint = shades[np.clip((noise[box] * len(shades)).astype(int), 0,
+                               len(shades) - 1)]
+        block = np.floor(s / ZONE_KERB_BLOCK).astype(int) % 2
+        paint[kerb] = np.array(ZONE_KERB, np.uint8)[block][kerb]
+        paint[road & (au > half - 4) & (au <= half - 2)] = ZONE_NEON
+        u0 = -half + flat * 2 * half
+        paint[road & (np.abs(u - u0) < 1.2)] = ZONE_NEON_DIM
+        mid = (u0 + half) / 2
+        across = np.abs(u - mid)
+        phase = s % ZONE_CHEVRON
+        paint[road & (across < 16) &
+              (np.abs(phase - 30 + across * 0.6) < 2.5)] = ZONE_NEON
+        # (eased in at its ends: a dither of its pixels, 2 px blocks)
+        ease = np.clip(np.minimum(s, length - s) / ZONE_PAINT_EASE, 0, 1)
+        put = on & (dither[box] < ease * ease * (3 - 2 * ease))
+        view = rgba[box]
+        view[put, :3] = paint[put]
+        view[put, 3] = 255
+    return rgba
+
+
 def _circuit_module(cid):
     """The circuit's builder (tools/<id>_map.py, or its spec's `module`): its track's
     centerline"""
@@ -1002,6 +1189,9 @@ def decal_image(spec, roads=()):
                       np.round(alpha)]).astype(np.uint8)
     # (its race's starting grid painted on its road: white boxes and numbers)
     rgba[grid_marks(spec, rgba.shape[0]) & (alpha > 0)] = GRID_WHITE + (255,)
+    if spec.get("anti_gravity"):
+        # (the island's own anti-gravity sections: their blue road and neon)
+        rgba = _paint_zones(rgba, spec)
     rgba = np.rot90(rgba, k=-spec["turns"])
     if roads and not spec.get("arena"):
         grounds = np.array(Image.open(os.path.join(ASSETS, "img", "maps",
@@ -1022,6 +1212,9 @@ def decal_image(spec, roads=()):
     if spec.get("swept"):
         # (no weather's cover on it: hub-decals.ts)
         entry["swept"] = True
+    if spec.get("lush"):
+        # (thick grass on it and round it: hub-decals.ts hubDecalLush, hub-grass.ts)
+        entry["lush"] = spec["lush"]
     return Image.fromarray(np.ascontiguousarray(rgba)), entry
 
 
@@ -1176,6 +1369,10 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
     # (its road white on its grounds, or full speed: its red, `road_red`)
     c_road = (grounds[..., 0] == 255) if spec.get("road_red") else \
         (grounds == 255).all(-1)
+    if spec.get("anti_gravity"):
+        # (the island's own anti-gravity sections: road, their rounded inner side too)
+        z_road, z_apron = zone_road(spec, size)
+        c_road = (c_road & ~z_apron) | z_road
 
     turns = spec["turns"]
     # (a map wider than its square: its middle only)
@@ -1247,7 +1444,8 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         h_rel = flatten_turns(cx, cy, h_rel, water)
     if "hills" in spec:
         # (a flat map's relief on the island, its track level across: forest_relief.py)
-        h_rel = forest_hills(spec, _centerline(spec), cx, cy, start_grid(spec)[0])
+        h_rel = forest_hills(spec, _centerline(spec), cx, cy, start_grid(spec)[0],
+                             island_zones(spec))
 
     # The island's ground around the square: its median there is the circuit's 0
     ring = np.zeros((H, W), bool)

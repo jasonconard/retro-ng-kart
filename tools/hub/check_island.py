@@ -155,11 +155,12 @@ VALLEY_LAVA_MIN = 300
 VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock": 6,
                 "boulder": 8}
 #: The glow map's lights expected (island1_map.py glow_layers: the glowing mushrooms,
-#: the crystals, the swamp, Forêt Potage, Frost Peak, Neon Harbour, Circuit Tina, Toit
+#: the crystals, the swamp, Forêt Potage (its fire, its anti-gravity corner), Frost Peak,
+#: Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers...); its
 #: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 18
+GLOW_LIGHTS = 19
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255

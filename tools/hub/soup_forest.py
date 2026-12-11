@@ -1,6 +1,8 @@
 """
 Forêt Potage (« une forêt où poussent les légumes géants », an outdoor race; its track
-now laid into the island north-west of here, circuits.py) dressed at its former site so it reads as its map on
+now laid into the island north-west of here, circuits.py; the great soup pot now in
+the middle of its loop, potage_forest.py: `pot` False, a giant broccoli tree on the
+hearth's mound in its place, OLD_HEARTH_TREE) dressed at its former site so it reads as its map on
 arriving (src/assets/json/maps/soup-forest.json: a sunny green forest of huge old trees;
 giant carrots, red toadstools and broccoli trees round its dirt track): the forest's
 soup kitchen, where the vegetables grow too big to be picked, round the crossroads of
@@ -59,6 +61,8 @@ CARROT_ROWS = (4, 6)
 CARROT_SCALE = (115, 150)
 #: The great pot's scale %, the vegetable heaps round it (count, ring px, scale range)
 POT_SCALE = 220
+#: Without the pot (moved to the circuit): a giant broccoli tree on the mound, scale %
+OLD_HEARTH_TREE = 300
 HEAPS = (4, 135, (130, 160))
 #: The toadstools' ring round the clearing: count, ring px, scale range %
 TOADSTOOLS = (11, 280, (110, 165))
@@ -124,11 +128,13 @@ def _disc(x, y, r, cell, rows, cols):
     return jj[inside], ii[inside]
 
 
-def dress_soup_forest(fin, props, prop_types, cell, site, trails, scale_k, seed):
+def dress_soup_forest(fin, props, prop_types, cell, site, trails, scale_k, seed,
+                      pot=True):
     """Forêt Potage's soup kitchen at its site (map px): the mound, the great pot, the
     garden, the broccoli groves and the rest (see above). `trails`: px polylines;
-    `scale_k`: the props drawn this much bigger. Returns the props (the plants under
-    the pieces removed, its own added)"""
+    `scale_k`: the props drawn this much bigger; `pot` False: no pot here (a giant
+    broccoli tree on its mound). Returns the props (the plants under the pieces
+    removed, its own added)"""
     rng = np.random.default_rng(seed)
     h = fin["h"]
     rows, cols = h.shape
@@ -223,7 +229,11 @@ def dress_soup_forest(fin, props, prop_types, cell, site, trails, scale_k, seed)
         return False
 
     # The great pot on its mound, its ladle toward the site; the heaps round it
-    place_near("pot", *hearth, POT_SCALE, facing(*(site - hearth)), spread=60)
+    if pot:
+        place_near("pot", *hearth, POT_SCALE, facing(*(site - hearth)), spread=60)
+    else:
+        place_near("broccoli", *hearth, OLD_HEARTH_TREE, facing(*(site - hearth)),
+                   spread=60)
     n, ring, scales = HEAPS
     a0 = rng.uniform(0, 2 * math.pi)
     for k in range(n):
