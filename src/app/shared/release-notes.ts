@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.12",
+    date: "2026-12-11",
+    notes: [
+      "L'île : la Forêt Potage devient une vraie forêt de légumes, avec du relief, une marmite géante au centre, des poireaux-lampadaires, des lanternes et un virage anti-gravité.",
+      "L'île : le kart allume ses phares la nuit. Ils suivent le kart dans les virages.",
+      "L'île : des tapis de boost attendent sur les longues lignes droites.",
+      "L'île : chaque circuit a sa grille de départ peinte au sol.",
+      "L'île : les cascades sont bien posées sur les falaises et leur eau est plus jolie.",
+      "L'île : les routes sont plus propres dans les virages serrés, et le château du Dédale Ninja retrouve ses murs.",
+    ],
+  },
+  {
     version: "0.1.11",
     date: "2026-12-08",
     notes: [
