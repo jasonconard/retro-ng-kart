@@ -305,6 +305,8 @@ export class HubService {
   private accumulator = 0;
   private ticks = 0;
   private lean = 0;
+  /** The angle the sprite shows the kart turned by (deg, + left): the headlights aim there */
+  private viewTurn = 0;
   private cameraGround = 0;
   private cameraPitch = 0;
   /** Where the kart is put back after a fall (in a tunnel: on its floor) */
@@ -1232,7 +1234,9 @@ export class HubService {
     if (player.status === RacerStatus.drifting) {
       this.lean = player.driftDirection === RotateDirection.left ? 1 : -1;
     }
-    let pic = viewPic(this.lean * LEAN_ANGLE, player.driver.turntable);
+    // (the angle the sprite shows the kart turned by: the headlights follow it)
+    this.viewTurn = this.lean * LEAN_ANGLE;
+    let pic = viewPic(this.viewTurn, player.driver.turntable);
     if (
       player.status === RacerStatus.drifting &&
       (player.driftDirection === RotateDirection.left ||
@@ -1249,10 +1253,12 @@ export class HubService {
       pic = DRIFT_PICS[player.driftDirection][fire][frame];
     } else if (player.spinUntil > now) {
       // Hit: spins round and round (as in the races)
-      pic = viewPic((now / 2.2) % 360, player.driver.turntable);
+      this.viewTurn = (now / 2.2) % 360;
+      pic = viewPic(this.viewTurn, player.driver.turntable);
     } else if (player.trick && player.airborne) {
       const spin = (now - player.trickStart) / TRICK_SPIN_MS;
-      pic = viewPic(Math.min(1, spin) * 360, player.driver.turntable);
+      this.viewTurn = Math.min(1, spin) * 360;
+      pic = viewPic(this.viewTurn, player.driver.turntable);
     }
     if (this.controls.lookingBack && player.spinUntil <= now) {
       pic = viewPic(180 - this.lean * LEAN_ANGLE, player.driver.turntable);
@@ -1490,12 +1496,16 @@ export class HubService {
     const width = player.driver.stats.width;
     const front = PLAYER_SPRITE_BACK + width * 0.5;
     const local = this.weather?.local;
+    // (aimed where the sprite shows the kart turned: steering, drifting, spinning)
+    const aim = degToRad(rotation + this.viewTurn - 90);
+    const aimCos = Math.cos(aim);
+    const aimSin = Math.sin(aim);
     setHubHeadlights(
-      obj.position.x + front * cos,
-      obj.position.y + front * sin,
+      obj.position.x + front * aimCos,
+      obj.position.y + front * aimSin,
       obj.position.z,
-      cos,
-      sin,
+      aimCos,
+      aimSin,
       width,
       local ? Math.min(1, Math.max(local.fog, local.rain, local.drizzle)) : 0,
       fall.visible
