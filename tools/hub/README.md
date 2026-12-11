@@ -2726,7 +2726,26 @@ the island's roads before the decks beside the abutments: road 0 (3 420, 11 483)
 road 6 (13 439, 6 656) 51°, road 7 (21 687, 9 218) 48°, road 5 (11 295, 9 541)
 46°...); rivers_cut 0 of 3
 rivers (1 before `skirt`: the Ruisseau du port under Dédale Ninja's square, the only
-one a circuit cut); heights 0..1 484 px.
+one a circuit cut); heights 0..1 484 px. `river_jumps`: the tremplins' pairs
+(`river_jumps.py` check_pairs): each take-off ramp with a landing ramp facing it in line
+(within 12 px, 3°), the crossing re-simulated on the exported heights: it must pass at
+100cc's full speed and fall in slow.
+
+### Tremplins over the deep rivers (`river_jumps.py`)
+
+`SEED + 2710`. The deep water (not the shallows) stops the kart; a few pairs of ramps
+let it jump a river: a take-off ramp (`jumpramp`, 96 px long, rising 56 px, wood deck,
+metal sides, yellow-black lip and front, white chevrons) at the water's edge and a
+landing ramp (`landramp`, 64 px, 12 px high at the river's side) facing it across.
+Both are relief too (the points under them raised to their decks: the karts feel
+`heightAt`), laid last of the relief, before the heights are written. The places: a
+lip on a bank with 48+ px of deep water ahead and at most 140 px of water, land behind
+(the ramp and a 140 px run-up, a road's end first) and beyond, no road, circuit,
+bridge, sea, lake, lava nor ice, only plants under them (taken away), 1 000 px apart,
+at most 8. Each crossing is simulated with the engine's rules (`simulate`: the slope's
+factor, its rise as the take-off's vertical speed, `GRAVITY` 0.022 px/tick², the
+biome's ground twice in the speed): it must pass at 1.4 and 1.3 px/tick × ground² (on
+the axis and 10 px off it) and fall at 0.9.
 
 ### The other checks
 
