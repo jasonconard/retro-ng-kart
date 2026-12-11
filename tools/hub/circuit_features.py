@@ -214,7 +214,8 @@ def features(circuits=CIRCUITS):
 def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()):
     """features.json in the island's folder; with the island's heights as laid (its
     points, `cell` px apart) and its own roads ([(points px, half px)]), Frost Peak's
-    banks too steep to drive (`walls`: its race's walls, frost_run.py run_walls)"""
+    fenced walls and its banks too steep to climb (`walls`, `slopes`: frost_run.py
+    run_walls)"""
     groups = features(circuits)
     levels, level_cell = heights, cell
     if levels is None and any(climbing(spec) for spec in circuits):
@@ -244,7 +245,9 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
         for spec in circuits:
             group = next((g for g in groups if g["id"] == spec["id"]), None)
             if spec.get("run") and group is not None:
-                group["walls"] = encode_walls(spec, run_walls(spec, heights, cell, roads))
+                walls, slopes = run_walls(spec, heights, cell, roads)
+                group["walls"] = encode_walls(spec, walls)
+                group["slopes"] = encode_walls(spec, slopes)
     with open(os.path.join(out_dir, "features.json"), "w", encoding="utf-8") as f:
         json.dump({"format": FORMAT, "circuits": groups}, f, ensure_ascii=False,
                   separators=(",", ":"))
@@ -307,8 +310,9 @@ def check(base, water, cell, heights=None, props=None, prop_types=None):
             count += len(lanes)
             problems += check_climbs(group, lanes, water, heights, props, prop_types,
                                      cell)
-        if "walls" in group:
-            problems += _check_walls(group, items)
+        for key in ("walls", "slopes"):
+            if key in group:
+                problems += _check_walls(group, items, key)
     return "%d (%d circuits)" % (count, len(data.get("circuits", []))), problems
 
 
@@ -325,19 +329,19 @@ def walls_mask(walls):
     return out
 
 
-def _check_walls(group, items):
-    """A circuit's walled banks' problems: their mask in its square, its start, traps
-    and belts clear of them"""
-    walls = group["walls"]
+def _check_walls(group, items, key="walls"):
+    """A circuit's walls' (or its banks too steep to climb, `slopes`) problems: their
+    mask in its square, its start, traps and belts clear of them"""
+    walls = group[key]
     x0, y0, x1, y1 = group["box"]
     mask = walls_mask(walls)
     size = walls["cell"] * max(mask.shape)
     problems = []
     if walls["x"] < x0 or walls["y"] < y0 or walls["x"] + size > x1 or \
             walls["y"] + size > y1:
-        problems.append("%s walls: out of its square" % group["id"])
+        problems.append("%s %s: out of its square" % (group["id"], key))
     if any(sum(r) > walls["cols"] for r in walls["rows"]):
-        problems.append("%s walls: a row longer than its columns" % group["id"])
+        problems.append("%s %s: a row longer than its columns" % (group["id"], key))
     spec = next((c for c in CIRCUITS if c["id"] == group["id"]), None)
     pts = [p for item in items for p in _points(item)]
     if spec:
@@ -346,10 +350,10 @@ def _check_walls(group, items):
         i = int((x - walls["x"]) // walls["cell"])
         j = int((y - walls["y"]) // walls["cell"])
         if 0 <= j < mask.shape[0] and 0 <= i < mask.shape[1] and mask[j, i]:
-            problems.append("%s walls: on its start or a feature at (%.0f, %.0f)" % (
-                group["id"], x, y))
-    print("features: %s walls %d cells of %d px" % (group["id"], mask.sum(),
-                                                     walls["cell"]))
+            problems.append("%s %s: on its start or a feature at (%.0f, %.0f)" % (
+                group["id"], key, x, y))
+    print("features: %s %s %d cells of %d px" % (group["id"], key, mask.sum(),
+                                                  walls["cell"]))
     return problems
 
 

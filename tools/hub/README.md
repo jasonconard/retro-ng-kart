@@ -1606,28 +1606,49 @@ Today (base px, props, the export's summary):
   chevron boards (the race's `frost-chevron`: posts, a board, red chevrons; their
   posts and the finish banner's the only solids). Vault walls stop the kart
   (SOLID_VARIANTS: walls at ±30.1 units, portal rock, net posts); the camera (8 px up)
-  passes under the 26 px ceiling. 722 props (48 vault sections, 4 portals, 49 nets,
+  passes under the 26 px ceiling. 722 props then (48 vault sections, 4 portals, 49 nets,
   8 pylons, 23 spans, 22 banners, 4 chevron boards, 1 finish). (hub-props.ts
   `PropMaterials.resize` keeps a grown mesh's userData: a sloped prop's mesh grown
   past its first size had lost its `hubSlope`, its spans and vaults then drawn flat.)
-  Its banks too steep to drive stop the kart as in the race (the island's ground has
-  no walls of its own): `run_walls` (`frost_run.py`, called by the export through
-  `write_features` with the island's final heights and its own roads) walls every pixel
-  of its square off its road where the island's ground as laid (on the facets the
-  engine draws) is steeper than WALL_SLOPE (1.0, the race's `grounds_image` test), plus
-  the race's ridge along the middle of the snow between two close legs of the track
-  (LEGS_GAP, LEGS_RIDGE: no cutting across the lacets); not the cliff's face over the
-  gorge (the karts may fall in), the kicker's and moguls' sides, the hairpin's apex
-  (as the race), nor the water; none within WALL_BORDER (24) px of the square's sides
-  nor within WALL_ROAD (24) px of an island road's edge (its spur in, the arch's way
-  out). The mask, WALL_CELL (2) px cells, a cell walled if any of its pixels is but
-  none with a pixel of the road, goes to features.json as the group's `walls` (`x`,
-  `y`, `cell`, `cols`, `rows`: each row its runs from its west side, alternately open
-  and walled; ~24 KB). hub-features.ts unpacks it when the group is built
-  (`unpackWalls`, a byte a cell) and `blocks` reads it (`wallAt`: one lookup), freed
-  with the group. Today 53 069 cells (10.7 % of the square); no island road point
-  walled; between the first two lacets (16 708, 5 780 heading south) the kart stops
-  at the bank (y ≈ 5 834).
+  No invisible wall (a player's report: « encore beaucoup de murs invisibles »; before,
+  every pixel steeper than 1 was walled, 10.7 % of the square: the kart was stopped on
+  the brink of a slope going down, on the mountain over the tunnels, with nothing in
+  its way: 146 such faces, 7 544 px). `run_walls` (`frost_run.py`, called by the export
+  through `write_features` with the island's final heights and its own roads) now
+  writes two masks (WALL_CELL 2 px cells; features.json `x`, `y`, `cell`, `cols`,
+  `rows`: each row its runs from its west side, alternately open and set):
+  - `walls`: they stop the kart whichever way it goes, each fenced by something seen:
+    the race's banks of packed snow between two legs of the track (their nets all
+    round), and the tunnels' cuttings from the road's edge out to the orange nets now
+    standing on top of them (the race's `frost-net` models, frost_peak_map.py
+    TUNNEL_NET 30 px beyond the road's edge, both sides of both tunnels: 308 net
+    sections on the island today, 208 before);
+  - `slopes`: its banks too steep to drive (the island's ground as laid, on the facets
+    the engine draws, steeper than WALL_SLOPE 1.0; not the cliff's face over the
+    gorge, the kicker's and moguls' sides, the hairpin's apex, the water). They stop a
+    kart climbing them only (hub-features.ts `climbing`: the ground at the step's end
+    more than SLOPE_CLIMB 0.5 px per px higher; in the air, higher than the kart):
+    down them or along them it drives on. None in a patch lower than SLOPE_RELIEF
+    (8 px) from foot to top; the banks round a hollow the kart could drive down into
+    and never out of are opened (POCKET_OPEN).
+  None within WALL_BORDER (24) px of the square's sides nor within WALL_ROAD (24) px
+  of an island road's edge. Today: walls 26 963 cells (5.4 % of the square), slopes
+  33 145 (6.7 %), 3 hollows opened.
+  `tools/check_frost_walls.py [--island] [--plot out.png]` (run by `check_island.py`:
+  `frost_walls`) is the control: every wall's face next to the ground the kart
+  reaches must have, within 3 px, a drawn piece in the way (a net, a vault, a portal,
+  a prop's foot) or a bank rising before the kart (5 px within 8 px, on the ground as
+  drawn); the banks to climb steep as drawn and high enough; no hollow closed in.
+  Today 0 on the island and 0 in the race (the race: 162 faces, 7 005 px before; its
+  steep banks are no walls in its grounds any more but its JSON's `banks`, the
+  engine's ledge rule: climbing a slope over 1 only). In game (the engine's own
+  `blocked`, every 4 px of the square, 8 ways): every stop is a solid prop, a fenced
+  wall or a climb. The props' side of it, for the whole island:
+  `src/app/engine/hub/hub-solids.spec.ts` (each solid of SOLID_PROPS / SOLID_VARIANTS
+  against its model's faces under 10 units along its outline; Frost Peak's all seen;
+  11 others listed there as known, to fix one by one: the gala's palace, Valhalla's
+  second hall, Toit Néon's tower, the half tunnels, the dragon's skull and a leg,
+  the alien ship, a colossus' head, the caravanserai's gate, Skjaldvik 4).
 - Dédale Ninja (`ninja-maze`, `module` ninja_castle_map, `castle`): its Japanese
   castle in tiers (tools/ninja_castle_map.py, map 1 536 px, its precise heightmap) at
   x0 5 584, y0 4 224 (square x 5 584–7 120, y 4 224–5 760), turned half round (its
@@ -1933,7 +1954,7 @@ by the export (one line in `island1_map.py`), or alone:
     .venv/bin/python tools/hub/circuit_features.py --test   # the transformation's checks
 
 `check_island.py` reports them (`features`) and fails on one out of its circuit's square
-or in the water. A group's `walls` (Frost Peak's banks) must lie in its square, its
+or in the water. A group's `walls` and `slopes` (Frost Peak's) must lie in its square, its
 start, traps and belts off them. Today: Frost Peak 2 snowball launchers and its gallery's belt
 (x 15 978-16 018, y 5 756-6 461, pushing north, its arrows running north: checked in game), Dédale Ninja 12 traps (3 blades,
 2 trapdoors, 3 shuriken launchers, 4 lanterns); no other laid circuit has any (the

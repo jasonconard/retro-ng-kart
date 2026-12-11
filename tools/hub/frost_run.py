@@ -39,6 +39,7 @@ import os
 import sys
 
 import numpy as np
+from scipy import ndimage
 
 from footings import facet_heights
 
@@ -110,7 +111,7 @@ LIFT_RAIL = 5 * 0.83
 PYLON_FOOT = 4
 #: px: how far the ground under it may fall below its centre at most (footings.py)
 PYLON_DIP = 2.5
-#: Its banks too steep to drive (run_walls, features.json `walls`): a slope over
+#: Its banks too steep to climb (run_walls, features.json `slopes`): a slope over
 #: WALL_SLOPE (the race's, frost_peak_map.py grounds_image); their mask's cell (px);
 #: none within WALL_BORDER px of the square's sides (its ground eased into the
 #: island's there) nor within WALL_ROAD px of an island road's edge (its spur in)
@@ -118,6 +119,12 @@ WALL_SLOPE = 1.0
 WALL_CELL = 2
 WALL_BORDER = 24
 WALL_ROAD = 24
+#: A patch of banks lower than this from its foot to its top (px): no bank to see, open
+SLOPE_RELIEF = 8.0
+#: A hollow closed in by banks and nets (check_frost_walls.py pockets): the banks
+#: within this many px round it opened (climbed out of), looked for this many times
+POCKET_OPEN = 14
+POCKET_ROUNDS = 4
 
 
 #: The run's solid pieces (`frostvault` bits) as boxes round their centre (model units
@@ -562,15 +569,27 @@ def _lift(m, origin, ground, add, prop_types, vault, k):
 
 
 def run_walls(spec, h, cell, roads):
-    """Frost Peak's banks too steep to drive, walled as its race walls them (its
-    grounds_image; the hub's ground has no walls of its own): a pixel of its square off
-    its road where the island's ground as laid (`h`, its points, on the facets the
-    engine draws) is steeper than WALL_SLOPE, or on the race's walls along the snow
-    between two legs of the track (its lacets: none cut across; fenced by its nets);
-    not the cliff's face over the gorge (the karts may fall in), the kicker's and
-    moguls' sides, the hairpin's apex (as the race), nor the water; none near the
-    square's sides nor the island's own roads (`roads`: [(points px, half px)]: its spur in). Returns the mask
-    (bool, a WALL_CELL px cell each, from the square's corner)"""
+    """Frost Peak's walls on the island (the hub's ground has no walls of its own), as
+    two masks (bool, a WALL_CELL px cell each, from the square's corner): (walls,
+    slopes).
+
+    `walls` stop the kart whichever way it goes, each fenced by something it sees: the
+    race's banks of packed snow along the middle between two legs of the track (its
+    lacets: none cut across; their nets all round), and the tunnels' cuttings from the
+    road's edge out to the nets on top of them (the race's TUNNEL_NET: a kart up on
+    the mountain never falls onto a vault).
+
+    `slopes` are its banks too steep to drive: a pixel of its square off its road
+    where the island's ground as laid (`h`, its points, on the facets the engine
+    draws) is steeper than WALL_SLOPE. They stop a kart climbing them only
+    (hub-features.ts `climbing`: a bank it sees rising before it); down them it
+    drives (walled all round, their brink stopped it with nothing in its way). Not
+    the cliff's face over the gorge, the kicker's and moguls' sides, the hairpin's
+    apex (as before), nor the water; none in a patch of them lower than SLOPE_RELIEF
+    px from foot to top (a step in the snow nobody sees as a bank).
+
+    None near the square's sides nor the island's own roads (`roads`: [(points px,
+    half px)]: its spur in)"""
     assert spec["turns"] == 0, "Frost Peak's run is laid unturned"
     mod, t = _race()
     size = mod.SIZE
@@ -585,15 +604,13 @@ def run_walls(spec, h, cell, roads):
     ramp = np.isin(t["kind"], ("kick", "bumps")) & (d < edge + 8)
     turn = mod.turn_zone(t["track"], t["kind"], t["position"], t["side"])
     apex = turn & (d < edge + 8)
-    wall = steep & ~gorge & ~ramp & ~apex
     # (the strips of snow between two legs of the track: the race's walls along their
-    # middle, fenced by its nets, ridge_band)
-    wall |= t["ridge"]
-    legs = len(mod.ridge_middles(t["track"]))
-    wall &= ~road & ~t["water"]
+    # middle, fenced by its nets, ridge_band; the tunnels' cuttings under their nets)
+    wall = t["ridge"] | (t["in_tunnel"] & (d < edge + mod.TUNNEL_NET + 2))
+    slope = steep & ~gorge & ~ramp & ~apex & ~wall
     # (none near the square's sides, nor near the island's roads)
     side = np.minimum.reduce([xs, ys, size - 1 - xs, size - 1 - ys])
-    wall &= side >= WALL_BORDER
+    keep = ~road & ~t["water"] & (side >= WALL_BORDER)
     points = np.c_[xs.ravel(), ys.ravel()]
     for pts, half in roads:
         pts = _densify(np.asarray(pts, np.float64) - (ox, oy))
@@ -601,15 +618,58 @@ def run_walls(spec, h, cell, roads):
         if not ((pts > -reach) & (pts < size + reach)).all(axis=1).any():
             continue
         dist, _ = mod.cKDTree(pts).query(points, distance_upper_bound=reach)
-        wall &= ~(dist.reshape(size, size) < reach)
+        keep &= ~(dist.reshape(size, size) < reach)
+    wall &= keep
+    slope &= keep
+
+    def high(mask):
+        """The mask less its patches too low to be seen as a bank (SLOPE_RELIEF)"""
+        labels, count = ndimage.label(mask, np.ones((3, 3)))
+        if not count:
+            return mask
+        index = np.arange(1, count + 1)
+        relief = ndimage.maximum(ground, labels, index) - ndimage.minimum(ground, labels, index)
+        return mask & ~np.r_[False, relief < SLOPE_RELIEF][labels]
+
+    slope = high(slope)
     # (a cell a wall if any of its pixels is, none with a pixel of the road)
     n = size // WALL_CELL
     shape = (n, WALL_CELL, n, WALL_CELL)
-    cells = wall[:n * WALL_CELL, :n * WALL_CELL].reshape(shape).any(axis=(1, 3))
-    cells &= ~road[:n * WALL_CELL, :n * WALL_CELL].reshape(shape).any(axis=(1, 3))
-    print("frost peak's walls: %d cells of %d px (%.1f %% of its square; %d pairs of "
-          "legs walled apart)" % (cells.sum(), WALL_CELL, 100 * cells.mean(), legs))
-    return cells
+
+    def cells_of(mask):
+        return mask[:n * WALL_CELL, :n * WALL_CELL].reshape(shape).any(axis=(1, 3))
+
+    def pixels_of(cells):
+        return np.kron(cells, np.ones((WALL_CELL, WALL_CELL), bool))
+
+    walls = cells_of(wall) & ~cells_of(road)
+    slopes = cells_of(slope) & ~cells_of(road) & ~walls
+    # (no hollow the kart drives down into and never out of, between a bank and a net:
+    # the banks round it opened, POCKET_OPEN px, climbed out of)
+    tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from check_frost_walls import pockets
+    start = {"x": t["track"]["xy"][0][0], "y": t["track"]["xy"][0][1]}
+    opened = 0
+    for _ in range(POCKET_ROUNDS):
+        closed = pockets(pixels_of(walls), pixels_of(slopes), t["water"], ground, start)
+        if not closed:
+            break
+        opened += len(closed)
+        for x, y, area in closed:
+            reach = POCKET_OPEN + math.sqrt(area / math.pi)
+            near = np.hypot(xs - x, ys - y) <= reach
+            slopes &= ~cells_of(near)
+    if opened:
+        # (what is left of a bank opened: no low patch)
+        slopes &= cells_of(high(pixels_of(slopes)))
+    print("frost peak's walls: %d cells of %d px fenced (%.1f %% of its square; %d banks "
+          "between two legs), %d of banks too steep to climb (%.1f %%), %d hollows "
+          "opened" % (walls.sum(), WALL_CELL, 100 * walls.mean(),
+                      ndimage.label(t["ridge"])[1], slopes.sum(), 100 * slopes.mean(),
+                      opened))
+    return walls, slopes
 
 
 def _densify(pts, step=2.0):
