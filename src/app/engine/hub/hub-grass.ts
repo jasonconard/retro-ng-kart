@@ -25,6 +25,7 @@ import {
 import {
   HUB_GLOW,
   HUB_GLOW_GLSL,
+  HUB_HEADLIGHT_GLSL,
   HUB_LIGHT,
   hubBiomeSlots,
   setHubBiomeCount,
@@ -394,6 +395,7 @@ uniform vec3 uMoonColor;
 uniform vec3 uAmbient;
 uniform float uNight;
 ${HUB_GLOW_GLSL}
+${HUB_HEADLIGHT_GLSL}
 varying vec3 vGrassColor;
 void main() {`;
 
@@ -458,8 +460,9 @@ const VERTEX_BODY = /* glsl */ `
   vec3 gView = normalize(gWorld - cameraPosition);
   float gThrough = pow(max(dot(gView, uSunDir), 0.0), 3.0) * gFlex
     * step(0.0, uSunDir.z);
-  vGrassColor = gAlbedo * (gLight + uSunColor * gThrough * 0.45)
-    * (0.82 + 0.18 * gFlex);
+  // (the kart's headlights, as on the ground under the clump: hub-light.ts)
+  vGrassColor = (gAlbedo * (gLight + uSunColor * gThrough * 0.45)
+    + hubHeadlit(gAlbedo, gWorld, gNormal)) * (0.82 + 0.18 * gFlex);
 `;
 
 /** The island's grass near the kart */

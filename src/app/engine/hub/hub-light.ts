@@ -139,6 +139,12 @@ export function setHubBiomeCount(count: number) {
   HUB_LIGHT.uHubWet.value = new Float32Array(slots);
 }
 
+/**
+ * How much the headlights wash out a saturated color (0: the light times the color,
+ * 1: its grey): the grass a pale green in the beams
+ */
+const HEADLIGHT_WASH = 0.6;
+
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
 
@@ -191,9 +197,19 @@ vec3 hubGlowAt(vec3 world, float night) {
  * very soft edges, fading with the distance (1 / (1 + k d²), out by ~200 px), a faint
  * hot spot ~75 px ahead; grazing: the flat ground gets less than the walls, trunks and
  * signs facing the kart. A warm white added to the light (a few operations per
- * fragment, none when off)
+ * fragment, none when off).
+ *
+ * `vec3 hubHeadlit(vec3 albedo, vec3 world, vec3 normal)`: what the beams add to a
+ * surface of that color. A light simply multiplied by the color leaves the grass a
+ * fluorescent green in the dark; a lamp washes the colors out, so the more saturated
+ * the color, the more it is drawn to its own grey (its luma: a green gets lighter)
+ * under the beams. The greys (the roads, the stone) are lit as by the plain product.
+ * With its uniforms (uHeadPos, uHeadDir, uHeadSide: HUB_LIGHT)
  */
-const HEADLIGHT_GLSL = /* glsl */ `
+export const HUB_HEADLIGHT_GLSL = /* glsl */ `
+uniform vec3 uHeadPos;
+uniform vec3 uHeadDir;
+uniform vec3 uHeadSide;
 float hubBeam(vec3 to, vec2 dir, vec3 normal) {
   float d = length(to.xy);
   vec2 along = to.xy / max(d, 0.5);
@@ -223,6 +239,18 @@ vec3 hubHeadlight(vec3 world, vec3 normal) {
   float beams = hubBeam(to - side, normalize(aim - side.xy), normal)
     + hubBeam(to + side, normalize(aim + side.xy), normal);
   return vec3(1.0, 0.945, 0.84) * (0.55 * uHeadDir.z * uHeadSide.z * reach * beams);
+}
+vec3 hubHeadlit(vec3 albedo, vec3 world, vec3 normal) {
+  vec3 lamp = hubHeadlight(world, normal);
+  if (lamp.r <= 0.0) {
+    return vec3(0.0);
+  }
+  float high = max(albedo.r, max(albedo.g, albedo.b));
+  float low = min(albedo.r, min(albedo.g, albedo.b));
+  float wash = ${HEADLIGHT_WASH.toFixed(2)}
+    * smoothstep(0.12, 0.6, (high - low) / max(high, 0.001));
+  float grey = dot(albedo, vec3(0.299, 0.587, 0.114));
+  return lamp * mix(albedo, vec3(grey), wash);
 }`;
 
 /** The island's glow map (its image, its tiles' index) */
@@ -345,11 +373,8 @@ export function litByHub<T extends MeshBasicMaterial>(
         uniform vec3 uMoonColor;
         uniform vec3 uAmbient;
         uniform float uNight;
-        uniform vec3 uHeadPos;
-        uniform vec3 uHeadDir;
-        uniform vec3 uHeadSide;
         ${HUB_GLOW_GLSL}
-        ${HEADLIGHT_GLSL}
+        ${HUB_HEADLIGHT_GLSL}
         float hubCoverHash(vec2 p) {
           return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
         }
@@ -400,9 +425,11 @@ export function litByHub<T extends MeshBasicMaterial>(
         vec3 hubLight = uAmbient
           + uSunColor * max(dot(hubNormal, uSunDir), 0.0)
           + uMoonColor * max(dot(hubNormal, uMoonDir), 0.0)
-          + hubGlowAt(vHubWorld, uNight)
-          + hubHeadlight(vHubWorld, hubNormal);
-        diffuseColor.rgb *= mix(hubLight, vec3(1.0 + 0.25 * uNight), hubGlow);`
+          + hubGlowAt(vHubWorld, uNight);
+        // (the kart's headlights: on the color washed out, not on the glowing parts)
+        diffuseColor.rgb = diffuseColor.rgb
+            * mix(hubLight, vec3(1.0 + 0.25 * uNight), hubGlow)
+          + hubHeadlit(diffuseColor.rgb, vHubWorld, hubNormal) * (1.0 - hubGlow);`
       );
     extra?.patch(shader);
   };
