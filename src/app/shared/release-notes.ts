@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.14",
+    date: "2026-12-11",
+    notes: [
+      "L'île : la course de la Forêt Potage se joue maintenant directement sur l'île, sous un grand dôme lumineux. Tu retrouves l'île dès la fin de la course.",
+      "L'île : pendant cette course, la mini-carte montre la piste et le portrait de chaque pilote.",
+      "L'île : si tu manques un checkpoint ou coupes la piste, tu es ramené sur la course.",
+      "Frost Peak : fini les murs invisibles. On peut descendre les pentes de neige, et des filets orange marquent les vrais obstacles.",
+      "L'île : une bande de sol manquante au bord de la carte est réparée.",
+    ],
+  },
+  {
     version: "0.1.13",
     date: "2026-12-11",
     notes: [
