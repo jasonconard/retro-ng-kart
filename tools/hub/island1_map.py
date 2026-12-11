@@ -83,6 +83,7 @@ from race_buildings import place_race_buildings
 from road_surface import embank_roads, even_roads
 from signposts import SIGN_PLACES, place_signposts
 from shallows import wade_bits, wade_levels
+from river_jumps import lay_river_jumps
 from snow_fringe import snow_fringe
 from soft_steps import dressed_site, soften_steps
 from streams import lay_streams
@@ -1346,7 +1347,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Skjaldvik, the Viking village in the taiga by the forest's lake: its
               # longhouses, great hall, drakkar, pier and gate; its palisade and small
               # pieces: variants, viking_village.py)
-              "vikingvillage", "vikingprop"]
+              "vikingvillage", "vikingprop",
+              # (the tremplins over the deep rivers: take-off and landing ramps,
+              # river_jumps.py)
+              "jumpramp", "landramp"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3172,6 +3176,11 @@ def export(data, out_dir, holes=()):
     # No plant nor stone through Frost Peak's nets and vaults (last: every other prop
     # stays where it was; the firs and rocks of its race and of the island alike)
     props = clear_run(props, PROP_TYPES, HUB_PROP_SCALE)
+    # The tremplins over the deep rivers: a take-off ramp and a landing ramp facing it
+    # (last of the relief: their ground raised to their decks; the plants under them
+    # removed; every other road, site and prop stays where it was)
+    props, _ = lay_river_jumps(fin, names, [GROUND[n] for n in names], props,
+                               PROP_TYPES, CELL, A_WATER, A_BRIDGE, A_LAVA, SEED + 2710)
     hq =np.round(fin["h"] / HEIGHT_UNIT).astype(np.int16)
     attrs = fin["attrs"]
     # (a byte per point: up to 255 biomes, NO_BIOME kept for "none")

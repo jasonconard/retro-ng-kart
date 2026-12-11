@@ -2019,7 +2019,144 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A palisade's section, a shield rack, barrels, the campfire, a brazier, a hide on
    * its frame, a woodpile or a runestone: PARTS, its variants (vikingPropParts) */
   vikingprop: () => undefined,
+  // ---- The tremplins over the deep rivers (river_jumps.py) ----
+  /** A take-off ramp, its foot at the origin, up along +x to its lip: see jumpRamp() */
+  jumpramp: (b) => jumpRamp(b, JUMP_RAMP),
+  /** A landing ramp, its foot at the origin, up along +x toward the river */
+  landramp: (b) => jumpRamp(b, LAND_RAMP),
 };
+
+/**
+ * The tremplins' size (model units, a map px at their scale): river_jumps.py RAMP_LEN,
+ * RAMP_RISE, RAMP_HALF and LAND_LEN, LAND_RISE, LAND_HALF (the ground under them
+ * raised to their decks); arrows on the take-off ramp's deck
+ */
+export const JUMP_RAMP = { length: 96, rise: 56, half: 22, arrows: true };
+export const LAND_RAMP = { length: 64, rise: 12, half: 26, arrows: false };
+const RAMP_WOOD = ["#a4743f", "#8d6234"];
+const RAMP_METAL = "#6e7780";
+const RAMP_METAL_DARK = "#4a5158";
+const RAMP_YELLOW = "#f2c418";
+const RAMP_BLACK = "#24211d";
+const RAMP_ARROW = "#f5f1e4";
+
+/**
+ * A low-poly ramp: a deck of planks rising `rise` over `length` along +x, metal sides
+ * and rails, posts under its high end, yellow-black bands across its high edge and
+ * down its front, white chevrons on the deck pointing up it (the take-off's)
+ */
+function jumpRamp(
+  b: LowPolyBuilder,
+  ramp: { length: number; rise: number; half: number; arrows: boolean }
+) {
+  const { length, rise, half, arrows } = ramp;
+  const deck = (x: number) => (rise * x) / length + 1;
+  // The planks across it
+  const planks = Math.round(length / 8);
+  for (let k = 0; k < planks; k++) {
+    const x0 = (length * k) / planks;
+    const x1 = (length * (k + 1)) / planks;
+    const color = k === planks - 1 ? RAMP_BLACK : RAMP_WOOD[k % 2];
+    quad(
+      b,
+      [x0, -half, deck(x0)],
+      [x1, -half, deck(x1)],
+      [x1, half, deck(x1)],
+      [x0, half, deck(x0)],
+      color
+    );
+  }
+  // The yellow-black band at its lip (over the last plank)
+  const lip = (length * (planks - 1)) / planks;
+  const bands = 8;
+  for (let k = 0; k < bands; k += 2) {
+    const y0 = -half + (2 * half * k) / bands;
+    const y1 = -half + (2 * half * (k + 1)) / bands;
+    const s = (2 * half) / bands;
+    quad(
+      b,
+      [lip, y0, deck(lip) + 0.1],
+      [length, y0 + s * 0.6, deck(length) + 0.1],
+      [length, y1 + s * 0.6, deck(length) + 0.1],
+      [lip, y1, deck(lip) + 0.1],
+      RAMP_YELLOW,
+      true
+    );
+  }
+  // Its sides down into the ground, its front down to the bank
+  const foot = -6;
+  const low = -Math.max(18, rise * 0.6);
+  for (const y of [-half, half]) {
+    quad(
+      b,
+      [0, y, foot],
+      [length, y, low],
+      [length, y, deck(length)],
+      [0, y, deck(0)],
+      RAMP_METAL,
+      false,
+      true
+    );
+    // (its rail along the edge, its posts under the lip)
+    b.prism(
+      [0, y, deck(0)],
+      [length, y, deck(length) + 2.5],
+      0.9,
+      0.9,
+      4,
+      RAMP_METAL_DARK
+    );
+    b.prism(
+      [length - 2, y, low],
+      [length - 2, y, deck(length)],
+      1.4,
+      1.4,
+      4,
+      RAMP_METAL_DARK
+    );
+  }
+  const stripes = 6;
+  for (let k = 0; k < stripes; k++) {
+    const y0 = -half + (2 * half * k) / stripes;
+    const y1 = -half + (2 * half * (k + 1)) / stripes;
+    quad(
+      b,
+      [length + 0.2, y0, low],
+      [length + 0.2, y1, low],
+      [length + 0.2, y1, deck(length)],
+      [length + 0.2, y0, deck(length)],
+      k % 2 ? RAMP_BLACK : RAMP_YELLOW,
+      true,
+      true
+    );
+  }
+  // The chevrons up its deck
+  if (arrows) {
+    for (const x of [length * 0.22, length * 0.47, length * 0.72]) {
+      const w = half * 0.6;
+      const tip: Vec = [x + 7, 0, deck(x + 7) + 0.2];
+      const z = (at: number) => deck(at) + 0.2;
+      b.tri([x, -w, z(x)], [x + 3, -w, z(x + 3)], tip, RAMP_ARROW, true, true);
+      b.tri(
+        [x + 3, -w, z(x + 3)],
+        [x + 10, 0, z(x + 10)],
+        tip,
+        RAMP_ARROW,
+        true,
+        true
+      );
+      b.tri([x, w, z(x)], tip, [x + 3, w, z(x + 3)], RAMP_ARROW, true, true);
+      b.tri(
+        [x + 3, w, z(x + 3)],
+        tip,
+        [x + 10, 0, z(x + 10)],
+        RAMP_ARROW,
+        true,
+        true
+      );
+    }
+  }
+}
 
 const EGG_SHELL = "#f6d898";
 const EGG_SHELL_LIGHT = "#fbe6b8";

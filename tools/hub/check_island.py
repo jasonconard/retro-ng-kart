@@ -29,6 +29,7 @@ from arches import arch_faults, in_arches
 from boost_pads import pad_faults
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
+from river_jumps import check_pairs as check_jumps
 from circuits import CIRCUITS, _shell_inner, check_grids, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
@@ -844,6 +845,12 @@ def main():
     problems += more
     # (each circuit's starting grid painted on its decal, on its road: circuits.py)
     report["starting grids"], more = check_grids(base, info)
+    problems += more
+    # The tremplins over the deep rivers (river_jumps.py): each pair in line, the jump
+    # passing at 100cc's full speed, falling in slow (the shallows' bits 2..3: wadeable)
+    deep = water & ((a & 0x0C) == 0) & ~lava
+    report["river_jumps"], more = check_jumps(
+        h, deep, biomes, [b.get("ground", 1) for b in info["biomes"]], props, types, cell)
     problems += more
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")
