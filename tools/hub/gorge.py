@@ -4,10 +4,10 @@ visible de loin, pas un trou dans le sol, entaillé d'une gorge avec rivières e
 cascades ; il contiendra le circuit Cité rouage. »
 
 The gorge's relief on the island, in place of the salt flat (its zone: desert_biomes.py's
-`gorge`, the same ellipse cut out of the desert): the first of the project's eight steps,
-the canyon EMPTY (no water, no track, no bridge, no machinery: the next steps'), to be
-driven through and looked at. Everything is drawn here from the numbers below (island
-px; a point of the relief every 16 px):
+`gorge`, the same ellipse cut out of the desert): the first two of the project's eight
+steps, the canyon's relief then its water (no track, no bridge, no machinery: the next
+steps'), to be driven through and looked at. Everything is drawn here from the numbers
+below (island px; a point of the relief every 16 px):
 
 - the plateau: PLATEAU px high inside OUTLINE (its rim uneven: promontories, ravines),
   never nearer the zone's edge than EDGE_MIN; outside it the flank falls back to the
@@ -19,9 +19,9 @@ px; a point of the relief every 16 px):
   basin, the east arm (E_ARM) and the wide floor east of the massif (UPPER: the void the
   future lacets will cross on trestles, left empty), the low basin (LOW, LOW_LEVEL px:
   the south terrace of the future grid and paddock, open to the south: the gorge's
-  mouth); their floors follow the dry river beds (RW, RE_UP, TE, RE_LOW: their levels
-  where the water will be, a channel BED_HALF px wide, its banks), with sheer steps
-  where the great falls will be: the springs' ledges (SPRINGS, SPRING px: 65 px under
+  mouth); their floors follow the river beds (RW, RE_UP, TE, RE_LOW: their water's
+  levels, a channel BED_HALF px wide, its banks), with sheer steps where the great
+  falls are: the springs' ledges (SPRINGS, SPRING px: 65 px under
   the rim, the falls keep the heights and the river the levels of the plan), UPPER's
   south side (50 px), the two small sills of the confluence;
 - the west wall: the basin's west side, a face between the columns x = WALL_X - 8 and
@@ -31,18 +31,31 @@ px; a point of the relief every 16 px):
   the plateau's level, its shoulders left at it either side), its south spur stepping
   down in benches (SPUR) to the machinery's terrace (MACHINE px);
 - ledges half-way up the gorge's walls here and there, rock pillars (PILLARS);
+- the water (step 2): it springs in the gorge, out of a cleft in the cliff behind each
+  of the four ledges (CLEFT, BASIN), runs across the ledge and falls from its lip; the
+  beds are the island's fresh water (their points' height the surface; waded from
+  bank to bank, their pools too), a pool at each fall's foot (POOLS), the west
+  cliff's fall's own short bed (TW); the river goes on from the zone's south edge to
+  the sea through the desert's band and the beach (MOUTH: its bed cut, its water never
+  rising, level with the sea where it meets it); a fall wherever the water steps
+  down (`waters`, waterfalls.py lay_fall: the five high falls, one jet each, the
+  confluence's two sills), the rapids' foam, the banks' reeds; a clear blue green
+  tint (`tints`, island.json's waterTints);
 - the provisional way up onto the plateau (RAMP: a cutting through its west rim, its
   road laid by island1_map.py), the access road's end on the low terrace (ACCESS).
 
-Nobody is ever stuck: every floor drains down its dry bed to the mouth and the beach,
-a kart fallen from the plateau drives out by the south (`trapped` finds the points
+Nobody is ever stuck: every floor drains down its bed to the mouth and the beach,
+a kart fallen from the plateau drives out by the south (the gorge's water is
+shallow all the way, pools and all: waded; only the sea at its mouth is deep, where a
+kart is put back on the beach as anywhere on the island) (`trapped` finds the points
 with no way out and no fall: none; they would go into features.json's `pit`, as
 Valhalla's gulf); the cliffs are too steep to climb (features.json's `slopes`, as
 Valhalla's crater's: no invisible wall, the rock is there).
 
 Its random numbers: the island's SEED + 3000 to + 3090 (the rims' and the walls'
-unevenness, the flanks' shapes: noises read at each point's place; its plants and
-rocks: + 3050 to + 3090).
+unevenness, the flanks' shapes: noises read at each point's place; its falls' foam
+and mist, its rapids, its reeds: + 3020 to + 3023; its plants and rocks: + 3050 to
++ 3090).
 
 island1_map.py's export calls lay_gorge after the props (the gorge's zone emptied of
 them: the salt flat's leftovers, the ruins), before its two late roads; then
@@ -155,9 +168,8 @@ SPRING_WATER = 2.0
 TW = [(19372, 17431, 88), (19480, 17433, 86.6)]
 #: The pools at the falls' feet: (x, y on a bed, radius px; x, y behind the fall's
 #: face: the pool reaches back to the face's foot, wherever the wall's unevenness
-#: puts it, POOL_NECK px either side of that line), at their bed's level there (their
-#: middle deep: a kart fallen in is put back; the beds between them are waded from
-#: bank to bank, shallows.py)
+#: puts it, POOL_NECK px either side of that line), at their bed's level there
+#: (waded as the beds, from bank to bank: shallows.py)
 POOLS = [(19564, 16856, 50, 19562, 16740), (20370, 16856, 50, 20370, 16740),
          (19394, 17431, 44, 19280, 17431), (20748, 17540, 46, 20850, 17540),
          (20215, 17694, 50, 20215, 17600)]
@@ -1262,7 +1274,7 @@ def river_sections(info, heights, attrs, out_dir, name):
                           fill=(40, 150, 210), width=4)
         k = 0
         while k < len(pts) - 8:
-            if lev[k] - lev[k + 6] >= 8:
+            if lev[k] <= SPRING and lev[k] - lev[k + 6] >= 8:
                 foot = lev[min(len(lev) - 1, k + 12)]
                 draw.text((to(run[k], lev[k])[0] + 6, to(run[k], lev[k])[1] - 4),
                           "chute %.0f px (%.0f → %.0f)" % (lev[k] - foot, lev[k], foot),

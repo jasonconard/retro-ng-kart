@@ -330,6 +330,31 @@ biomes' weather whitened its flat upper facets in patches).
 Today: 6 falls of 35-39 px (3 on the Grand fleuve north of the forest's lake, 3 on the
 jungle river below the glacier), 19 veils, 74 foams, 19 mist patches.
 
+**The high falls, one jet** (a player's request; `lay_fall`, the type `plungefall`,
+the last of PROP_TYPES and a landmark: seen from afar). A fall of PLUNGE_MIN (45) px
+or more down a sheer face is not a staircase of pools: the caller gives its lip (the
+last upper point of water on its axis) and its way, on the relief as it is; the foot
+is the first point of the lower pool (wet, level over POOL_AHEAD px, within
+PLUNGE_REACH). Its veils stand side by side across the lip's water, scaled to the
+drop (model 12 wide, 20 high: 60 px wide for 100 px): a tongue lying on the upper
+water (PLUNGE_LIP, 8 model units upstream of its top, a little over the water) then a
+sheet falling all but straight (PLUNGE_THROW 1.6: 8 px out for 100 px). A sheer face
+of the relief leans one cell (16 px) from its top to its foot: the sheet stands just
+before the foot, never through the face, the tongue covers the face's top (no gap
+between the water and the rock; the water's own facet lies on the face behind it).
+Foam (PLUNGE_FOAM: 5 patches a veil, bigger, up to 54 px x the fall's size out) and
+mist (PLUNGE_MIST: 2 patches a veil, up to 3.2 times a low fall's) on the pool only.
+Under PLUNGE_MIN the same call lays the rivers' low veil, which `settle_falls`
+settles with the others. The rivers' own falls (`place_falls`) do not use it: their 19
+veils, 74 foams and 19 mist patches are where they were (checked: the same props).
+`check_island` (`high falls`, `plunge_gaps`): each veil on the water, of PLUNGE_MIN px
+at least, its top within TOP_GAP px of the ground just behind it (its lip), its foot
+within FOOT_GAP px of the pool beyond it, at most PLUNGE_THROUGH (4) px through the
+relief anywhere along its sheet, a mist patch near it. Engine: the model
+`plungefall` (`hub-props.ts`), the low falls' material (their streaks, no shader
+more: one draw call where a high fall is in sight). No sound: the falls have none.
+Today: Gorge rouage's five (below).
+
 ### Streams and springs (`streams.py`)
 
 `lay_streams` adds STREAMS (6 to 14) narrow brooks, each from a spring on the meadows,
@@ -1073,8 +1098,8 @@ heights 7 to 148 px before the gorge is laid), canyon 40 031 cells (heights 62 t
 A player's project, in eight steps (docs/nuit/gorge-rouage/releve.md, its plan
 trace.png): a canyon in relief in place of the salt flat (a plateau seen from afar,
 not a hole), cut by a gorge with rivers and great falls, which will hold the circuit
-« Cité rouage ». **Step 1 is laid: the relief and the biome, the canyon empty** (no
-water, no track, no bridge, no machinery yet). Route des illusions is no longer on the
+« Cité rouage ». **Steps 1 and 2 are laid: the relief and the biome, then the water
+and its five high falls** (no track, no bridge, no machinery yet). Route des illusions is no longer on the
 island: its track, its garden (`illusion_garden.py`), its site, its spur road, the
 props' types `impossible`, `monolith`, `floatrock` and their models are gone; the race
 stays in the menu, its map and its specs untouched.
@@ -1136,6 +1161,34 @@ of ground moved (10 px at most) within 400 px of it.
   (RAMP; `GORGE_RAMP`, the last of ROADS, laid after the late circuits) from the
   access road up through a cutting in the west rim (RAMP_HALF, RAMP_SIDE) onto the
   plateau, at 23 %. Both go away with the track (steps 4 and 5).
+- **The water (step 2)**: it springs in the gorge, on its four ledges (no river
+  from outside). A spring: a cleft cut into the cliff behind its ledge (CLEFT, a small
+  round basin at its end, BASIN), its water across the ledge (STREAM_HALF either side
+  of its axis, SPRING_WATER px under the ledge's rock, 203 px) to its lip. The beds
+  (RW, RE_UP, TE, RE_LOW, and TW: the west cliff's fall's own short bed) are the
+  island's fresh water (the water bit, their points' height the surface: the chunks
+  draw them as the rivers, shallows.py makes them wadeable from bank to bank, 4
+  points across); a pool at each fall's foot (POOLS, POOL_NECK: level, back to the
+  face's foot wherever the wall's unevenness puts it; waded too: the gorge has no
+  deep water, a kart is never put back there but at the sea, on the beach). The river goes on from the plateau's outline
+  through the zone's south edge, the desert's band and the beach to the sea (MOUTH,
+  MOUTH_DEPTH: its bed cut BED_HALF wide with the same banks, its water never rising
+  on the way, 3 px under the ground it crosses at least, level with the sea where it
+  meets it: at (19 439, 19 360)); those points off the zone are part of the gorge's
+  mask (no trail, stream, animal there) and their props are removed. The east
+  cliff's spring moved 70 px north (y 17 540: its bed no longer runs along the lip of
+  the step under the hairpin). `waters` (SEED + 3020 to 3023) walks the water's lines
+  and lays a fall wherever the surface steps down (waterfalls.py `lay_fall`): the
+  five high falls (west head 98 px, east head 91, west cliff 115, east cliff 93,
+  under the hairpin 51: one or two `plungefall` veils each), the confluence's two
+  sills (16 and 13 px: the rivers' low veils), the rapids' foam between the sills
+  (RAPIDS), reeds and wet pebbles on the low basin's banks. Its tint: `tints`, two
+  boxes of island.json's `waterTints` (the gorge's water; the river's from the
+  outline to the shore, a narrow one: the sea beside keeps its colour), a clear blue
+  green (TINT); hub-water.ts reads up to WATER_TINTS (3) boxes (`glow`: Valhalla's
+  lake's light at night, not the torrent's). The access road ends west of the river
+  and crosses no water; the whole bed is a ford, the future stone bridge's place
+  left as it is.
 - Plants and rocks (SEED + 3050 to 3090, existing types): oaks and birches in clumps,
   bushes, red rocks and boulders at the cliffs' feet (tint 2), `croprow`s along the
   tiers, flowers on the low terraces. Today 388.
@@ -1152,12 +1205,15 @@ of ground moved (10 px at most) within 400 px of it.
   notebook's page « Gorge rouage » (`gorge-rouage`; a save's page that is no more,
   `illusions`, is left alone and never counted).
 
-`python tools/hub/gorge.py [island dir] [--views DIR [--before DIR]]` checks an
-exported island's gorge (`check`, also run by `check_island.py`: the plateau and the
-low level along the plan's track, the beds at their key points, the falls' steps, the
-wall's face even within 0.5 px, the massif over the tunnel, nobody stuck) and draws
-its top view (the plan's track over it) and the plan's two sections
-(docs/nuit/gorge-rouage/etape1-*.png).
+`python tools/hub/gorge.py [island dir] [--views DIR [--step N] [--before DIR]]`
+checks an exported island's gorge (`check`, also run by `check_island.py`: the plateau
+and the low level along the plan's track, the beds at their key points, the falls'
+steps, the wall's face even within 0.5 px, the massif over the tunnel, nobody stuck;
+its water at the beds' key points, no dry point nor rise along its lines, joined to
+the sea; its five high falls) and draws it (docs/nuit/gorge-rouage/): step 1, its top
+view (the plan's track over it) and the plan's two sections (etape1-*.png); step 2
+(the default), its top view with the water and the two rivers' long sections
+(etape2-*.png).
 
 ### The crystal waste (`crystal_waste.py`)
 

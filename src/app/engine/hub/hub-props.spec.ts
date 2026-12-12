@@ -640,7 +640,10 @@ describe("hub props: the high falls' veil (one jet)", () => {
     // (the low fall's veil as it was: 24 wide, 20 high, its lip 10 behind its foot)
     const low = propModel("waterfall");
     low?.computeBoundingBox();
-    expect(low!.boundingBox!.max.x - low!.boundingBox!.min.x).toBeCloseTo(24, 5);
+    expect(low!.boundingBox!.max.x - low!.boundingBox!.min.x).toBeCloseTo(
+      24,
+      5
+    );
     expect(low!.boundingBox!.min.y).toBeCloseTo(-10, 5);
     materials.dispose();
   });
