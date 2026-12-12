@@ -41,8 +41,11 @@ import { IslandInfo } from "./island";
 const DEEP = "vec3(0.015, 0.13, 0.36)";
 const OPEN = "vec3(0.03, 0.27, 0.58)";
 const SHALLOW = "vec3(0.1, 0.55, 0.68)";
-/** The rivers and lakes far away (hub-far.ts): the shallows' color (linear) */
-export const FAR_RIVER: [number, number, number] = [0.1, 0.55, 0.68];
+/**
+ * The rivers and lakes far away (hub-far.ts): their facets' own color (linear), the
+ * open water's; the far ground's shader paints over it (`FAR_WATER`)
+ */
+export const FAR_RIVER: [number, number, number] = [0.03, 0.27, 0.58];
 /** The shallows (linear): at their shallowest (the shore's edge), at their deepest */
 const FORD_EDGE = "vec3(0.4, 0.82, 0.72)";
 const FORD_LIMIT = "vec3(0.19, 0.66, 0.7)";
@@ -94,6 +97,50 @@ const TINT_EDGE = 24;
 /** Its open water: this share of its colour; its glow at night (a share of it) */
 const TINT_OPEN = 0.42;
 const TINT_GLOW = 0.3;
+
+/**
+ * The far island's water (hub-far.ts, in the ground's shader: no water material
+ * there), the same tones as up close so that a river keeps its colors as the kart
+ * comes to it: the bands by the shore map's distance (the shore's rim, the open water,
+ * the deep), a tinted lake's box, the shallows and the fords lighter (the shore map's
+ * green, the pebbles' share evened out). No foam, no wobble, no waves: one texture
+ * read. FAR_GAIN: the water material's light over the ground's on a flat facet
+ * (its 1.15, its flat tone 0.9 on the sun)
+ */
+const FAR_GAIN = 1.07;
+const FAR_PEBBLES = 1 - FORD_PEBBLES * 0.4;
+export const FAR_WATER = {
+  uniforms: {
+    uShore: WATER_UNIFORMS.uShore,
+    uShoreScale: WATER_UNIFORMS.uShoreScale,
+    uShoreOffset: WATER_UNIFORMS.uShoreOffset,
+    uShoreUnit: WATER_UNIFORMS.uShoreUnit,
+    uWaterTintBox: WATER_UNIFORMS.uWaterTintBox,
+    uWaterTint: WATER_UNIFORMS.uWaterTint,
+  },
+  /** Before `main`: `vec3 hubFarWater(vec2 world)` (world x, y; linear) */
+  glsl: /* glsl */ `
+uniform sampler2D uShore;
+uniform vec2 uShoreScale;
+uniform vec2 uShoreOffset;
+uniform float uShoreUnit;
+uniform vec4 uWaterTintBox;
+uniform vec3 uWaterTint;
+vec3 hubFarWater(vec2 world) {
+  vec2 fMap = vec2(world.x, -world.y);
+  vec4 fShore = texture(uShore, fMap * uShoreScale + uShoreOffset);
+  float fD = (fShore.r * 255.0 - 128.0) * uShoreUnit;
+  float fShallow = smoothstep(${(SHALLOW_BAND - 10).toFixed(1)}, ${(SHALLOW_BAND + 10).toFixed(1)}, fD);
+  vec3 fCol = mix(${SHALLOW}, ${OPEN}, fShallow);
+  fCol = mix(fCol, ${DEEP}, smoothstep(${(OPEN_BAND - 40).toFixed(1)}, ${(OPEN_BAND + 40).toFixed(1)}, fD));
+  vec2 fBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(fMap - uWaterTintBox.xy, uWaterTintBox.zw - fMap));
+  fCol = mix(fCol, uWaterTint * mix(1.0, ${TINT_OPEN.toFixed(2)}, fShallow), fBox.x * fBox.y);
+  vec3 fFord = mix(${FORD_LIMIT}, ${FORD_EDGE}, smoothstep(${FORD_TONE[0].toFixed(2)}, ${FORD_TONE[1].toFixed(2)}, fShore.g));
+  fCol = mix(fCol, fFord * ${FAR_PEBBLES.toFixed(3)}, smoothstep(${FORD_IN[0].toFixed(2)}, ${FORD_IN[1].toFixed(2)}, fShore.g));
+  return fCol * ${FAR_GAIN.toFixed(2)};
+}
+`,
+};
 
 const COMMON_GLSL = /* glsl */ `
 uniform float uWaterTime;

@@ -1,6 +1,7 @@
 import {
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   LinearSRGBColorSpace,
   Mesh,
@@ -10,7 +11,7 @@ import {
 import { setHubGroundBiomes, withHubGround } from "./hub-ground";
 import { GLOW, litByHub } from "./hub-light";
 import { ShoreVertex, clipShore } from "./hub-shore";
-import { FAR_RIVER } from "./hub-water";
+import { FAR_RIVER, FAR_WATER } from "./hub-water";
 import {
   ATTR_BIOME,
   ATTR_LAVA,
@@ -25,8 +26,17 @@ import {
  * peaks kept), drawn beyond the chunks: the mountains and the volcano on the horizon.
  * Its fragments near the camera are dropped (the chunks are drawn there). Its shores
  * are cut along the waterline as the chunks' (the sea's part left to the plane below),
- * its rivers and lakes in the toon shallows' color.
+ * its rivers and lakes in the water's own tones (hub-water.ts FAR_WATER: the shore
+ * map's bands and shallows, read in the ground's shader on the water's facets only), so
+ * that a river and its fords keep their colors from afar to the chunks.
+ *
+ * Both sides drawn, as the chunks: the facets wind clockwise seen from above (their y
+ * flipped); front faces alone, the ground seen from a height was left out and the
+ * sea's plane under it (white: its foam) showed in its place.
  */
+/** In the hub's light shader (hub-light.ts): where the albedo starts */
+const FAR_WATER_ANCHOR = "float hubSwept = 0.0;";
+
 export class FarTerrain {
   readonly mesh: Mesh;
   private readonly uniforms = {
@@ -168,22 +178,32 @@ export class FarTerrain {
 
     setHubGroundBiomes(info.biomes);
     const material = litByHub(
-      new MeshBasicMaterial({ vertexColors: true }),
+      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
       withHubGround("far", {
         key: "-far",
         patch: (shader) => {
-          Object.assign(shader.uniforms, this.uniforms);
+          Object.assign(shader.uniforms, this.uniforms, FAR_WATER.uniforms);
           shader.vertexShader = shader.vertexShader
             .replace("void main() {", "varying vec2 vFarXY;\nvoid main() {")
             .replace(
               "#include <project_vertex>",
               "#include <project_vertex>\nvFarXY = (modelMatrix * vec4(transformed, 1.0)).xy;"
             );
-          shader.fragmentShader = shader.fragmentShader.replace(
-            "void main() {",
-            "varying vec2 vFarXY;\nuniform vec2 uCamera;\nuniform float uHole;\n" +
-              "void main() {\nif (distance(vFarXY, uCamera) < uHole) discard;"
-          );
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              "void main() {",
+              `varying vec2 vFarXY;\nuniform vec2 uCamera;\nuniform float uHole;\n${FAR_WATER.glsl}` +
+                "void main() {\nif (distance(vFarXY, uCamera) < uHole) discard;"
+            )
+            // (the liquid water's facets: no biome, no glow; before the ground's
+            // look and the circuits' decals)
+            .replace(
+              FAR_WATER_ANCHOR,
+              `${FAR_WATER_ANCHOR}
+              if (vHubBiome > ${(NO_BIOME - 0.5).toFixed(1)} && hubGlow < 0.5) {
+                diffuseColor.rgb = hubFarWater(vFarXY);
+              }`
+            );
         },
       })
     );

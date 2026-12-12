@@ -227,6 +227,24 @@ describe("hub props: the poorer models afar", () => {
     }
   });
 
+  it("keeps the fords' marks (gardenprop 16, 32) afar, lower than a tree", () => {
+    const bits = (far: boolean) => {
+      const part = propModel("gardenprop", far)!.getAttribute("hubPart");
+      const set = new Set<number>();
+      for (let i = 0; i < part.count; i++) {
+        set.add(part.getX(i));
+      }
+      return [...set].sort((a, b) => a - b);
+    };
+    expect(bits(false)).toEqual([1, 2, 4, 8, 16, 32]);
+    expect(bits(true)).toEqual(bits(false));
+    // (the type still seen as far as before: not a low prop)
+    const model = propModel("gardenprop")!;
+    model.computeBoundingBox();
+    expect(model.boundingBox!.max.z).toBeGreaterThan(10);
+    expect(model.boundingBox!.max.z).toBeLessThan(26);
+  });
+
   it("draws a prop in its poorer model beyond FAR_MODEL_FROM only", () => {
     const near2 = (FAR_MODEL_FROM - 1) ** 2;
     const far2 = (FAR_MODEL_FROM + 1) ** 2;
