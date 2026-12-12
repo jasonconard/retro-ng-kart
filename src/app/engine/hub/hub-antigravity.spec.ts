@@ -132,6 +132,38 @@ describe("hub anti-gravity: Circuit Tina's walls on the island", () => {
     walls.dispose();
   });
 
+  it("keeps the karts' ground level across a section on a rock wall", () => {
+    // (Valhalla's crater's: the rock rises under its curled half, north of y 1190)
+    const rock = (_x: number, y: number) =>
+      y < 1190 ? GROUND + (1190 - y) * 3 : GROUND;
+    const scene = new Scene();
+    const plain = new HubAntiGravity(scene, [zone()], rock, null);
+    expect(plain.overlay).toBeNull();
+    plain.dispose();
+    const walls = new HubAntiGravity(
+      scene,
+      [{ ...zone(), wall: true, neon: "#8ad0ff" }],
+      rock,
+      null
+    );
+    const ground = walls.overlay!;
+    expect(ground(1200, 1200)).toBe(GROUND);
+    expect(ground(1200, 1160)).toBe(GROUND);
+    expect(ground(1200, 1146)).toBe(GROUND);
+    // (off it: the island's own ground, the rock past its top, its two ends)
+    expect(ground(1200, 1130)).toBeNaN();
+    expect(ground(1200, 1270)).toBeNaN();
+    expect(ground(990, 1200)).toBeNaN();
+    expect(ground(1410, 1200)).toBeNaN();
+    // (its lines in its own color, not the cyan)
+    const neon = scene.children.filter((c): c is Mesh => c instanceof Mesh)[2];
+    walls.render(0, null);
+    expect((neon.material as MeshBasicMaterial).color.getHexString()).toBe(
+      "8ad0ff"
+    );
+    walls.dispose();
+  });
+
   it("lays the kart on the wall, rolls the camera, hums once going on", () => {
     const walls = new HubAntiGravity(new Scene(), [zone()], () => GROUND, null);
     const obj = new Object3D();

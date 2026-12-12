@@ -1,5 +1,9 @@
 import { Camera, Color, Object3D, Texture, Vector3 } from "three";
-import { AntiGravity, AntiGravitySection } from "../world/antigravity";
+import {
+  AntiGravity,
+  AntiGravitySection,
+  AntiGravityZone,
+} from "../world/antigravity";
 import { AntiGravityRig } from "../world/antigravity-rig";
 import { AntiGravityView, SurfaceUv } from "../world/antigravity-view";
 import { Racer } from "../models/racer";
@@ -48,6 +52,82 @@ const CLIMBING = 0.2;
 const STEEP = 1;
 const IDLE_SPEED = 0.3;
 const IDLE_SLIDE = 0.8;
+/** Map px past a section's curbs still on it (world/antigravity.ts's MARGIN) */
+const WALL_MARGIN = 6;
+
+/**
+ * A section on a rock wall (its zone's `wall`: Valhalla's crater's): the island's
+ * ground rises under its curled half, so the karts' ground all across it is the
+ * ground under its centreline (as its mesh's rows: AntiGravityView's `base`)
+ */
+interface WallZone {
+  xs: Float64Array;
+  ys: Float64Array;
+  /** The ground's height under each point of the centreline */
+  base: Float64Array;
+  reach: number;
+  box: [number, number, number, number];
+}
+
+function wallZone(
+  zone: AntiGravityZone,
+  heightAt: (x: number, y: number) => number
+): WallZone {
+  const n = zone.points.length;
+  const xs = new Float64Array(n);
+  const ys = new Float64Array(n);
+  const base = new Float64Array(n);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    [xs[i], ys[i]] = zone.points[i];
+    base[i] = heightAt(xs[i], ys[i]);
+    minX = Math.min(minX, xs[i]);
+    minY = Math.min(minY, ys[i]);
+    maxX = Math.max(maxX, xs[i]);
+    maxY = Math.max(maxY, ys[i]);
+  }
+  const reach = zone.half + (zone.curb ?? 0) + WALL_MARGIN;
+  return {
+    xs,
+    ys,
+    base,
+    reach,
+    box: [minX - reach, minY - reach, maxX + reach, maxY + reach],
+  };
+}
+
+/** The ground of a section on a wall under (x, y): its centreline's, NaN off it */
+function wallGround(wall: WallZone, x: number, y: number): number {
+  const [x0, y0, x1, y1] = wall.box;
+  if (x < x0 || x > x1 || y < y0 || y > y1) {
+    return Number.NaN;
+  }
+  const { xs, ys, base } = wall;
+  let best = Infinity;
+  let height = Number.NaN;
+  for (let i = 0; i < xs.length - 1; i++) {
+    const dx = xs[i + 1] - xs[i];
+    const dy = ys[i + 1] - ys[i];
+    const raw =
+      ((x - xs[i]) * dx + (y - ys[i]) * dy) / (dx * dx + dy * dy || 1);
+    const t = Math.min(1, Math.max(0, raw));
+    const px = xs[i] + dx * t - x;
+    const py = ys[i] + dy * t - y;
+    const dist = px * px + py * py;
+    if (dist < best) {
+      best = dist;
+      // (past either end: not on the section)
+      height =
+        (i === 0 && raw < 0) || (i === xs.length - 2 && raw > 1)
+          ? Number.NaN
+          : base[i] + (base[i + 1] - base[i]) * t;
+    }
+  }
+  return best <= wall.reach * wall.reach ? height : Number.NaN;
+}
 
 /** The surface's texture: where it is on the island's decals */
 export interface HubSurface {
@@ -107,6 +187,8 @@ export class HubAntiGravity {
   readonly view: AntiGravityView;
   /** The climbing lanes among the sections (Toit Néon's tower's façade) */
   readonly climbs: HubClimbs;
+  /** The sections on a rock wall: the karts' ground across them */
+  private readonly walls: WallZone[];
   /** On a section now (its bank past ON_FROM) */
   private on = false;
   private readonly probe = AntiGravity.blank();
@@ -119,6 +201,9 @@ export class HubAntiGravity {
     private readonly surface: HubSurface | null
   ) {
     const track = new AntiGravity(zones);
+    this.walls = track.zones
+      .filter((zone) => zone.wall && zone.points.length >= 2)
+      .map((zone) => wallZone(zone, heightAt));
     this.climbs = new HubClimbs(zones);
     this.rig = new AntiGravityRig(track);
     this.view = new AntiGravityView(
@@ -195,15 +280,34 @@ export class HubAntiGravity {
   }
 
   /**
-   * The ground's height in a climbing lane's corridor, NaN elsewhere (null without
-   * lanes: the island's ground everywhere)
+   * The ground's height in a climbing lane's corridor and across a section on a rock
+   * wall, NaN elsewhere (null without any: the island's ground everywhere)
    */
   get overlay(): ((x: number, y: number) => number) | null {
+    if (this.walls.length > 0) {
+      return this.ownGround;
+    }
     return this.climbs.any ? this.climbHeight : null;
   }
 
   private readonly climbHeight = (x: number, y: number) =>
     this.climbs.heightAt(x, y);
+
+  private readonly ownGround = (x: number, y: number) => {
+    if (this.climbs.any) {
+      const lane = this.climbs.heightAt(x, y);
+      if (!Number.isNaN(lane)) {
+        return lane;
+      }
+    }
+    for (const wall of this.walls) {
+      const ground = wallGround(wall, x, y);
+      if (!Number.isNaN(ground)) {
+        return ground;
+      }
+    }
+    return Number.NaN;
+  };
 
   /**
    * The kart at (x, y) going (vx, vy) has just crossed a climbing lane's seam: its

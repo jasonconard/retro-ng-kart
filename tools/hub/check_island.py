@@ -155,11 +155,13 @@ SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: The parked cars on Neon Harbour's parking lot, all asphalt as in its race (`roofprop`
 #: 2, 4: Toit Néon's cars, circuits.py VARIANT_TYPES).
 #: The variants over the water by design: Valhalla's crater's spirits, floating over
-#: its lake (`valhallaprop` 64, valhalla_decor.py)
-WET_VARIANTS = {"valhallaprop": 64}
+#: its lake (`valhallaprop` 64, valhalla_decor.py), its lap's wooden bridges' spans
+#: (128, valhalla_detour.py)
+WET_VARIANTS = {"valhallaprop": 64 | 128}
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
-#: posts and banners at its track's edge, valhalla_decor.py)
-ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32, "valhallaprop": 1 | 2 | 4 | 8 | 16,
+#: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
+ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
+                    "valhallaprop": 1 | 2 | 4 | 8 | 16 | 128,
                     "monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
                     "frostprop": 2, "roofprop": 6}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
@@ -285,7 +287,9 @@ def height_at(h, cell, x, y):
 #: The circuits' bridges drawn as a variant of their pieces, along their model's x:
 #: (type, variant bit) -> their length (px at 100 %: model units * HUB_PROP_SCALE).
 #: Neon Harbour's, over the level of its deck (circuits.py HARBOUR_KIT)
-VARIANT_BRIDGES = {("harbourkit", 16): 226 * HUB_PROP_SCALE}
+VARIANT_BRIDGES = {("harbourkit", 16): 226 * HUB_PROP_SCALE,
+                   # (Valhalla's lap's two wooden bridges' spans, valhalla_detour.py)
+                   ("valhallaprop", 128): 32 * HUB_PROP_SCALE}
 
 
 def ship_aground(props, types, water, cell, step=8):
@@ -618,7 +622,18 @@ def main():
                 for sy in (-1, 1):
                     towers[int(round((cyp + sy * inner) / cell)),
                            int(round((cxp + sx * inner) / cell))] = True
-    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava & ~towers)
+    # (nor the lake's points beside a crater's lap's bridges, high on their posts:
+    # their decks' points, drawn as the water under them, are no ground beside it;
+    # Valhalla's, valhalla_detour.py)
+    trestles = np.zeros(h.shape, bool)
+    for spec in CIRCUITS:
+        if "detour" in spec:
+            size = map_size(spec)
+            trestles[spec["y0"] // cell:(spec["y0"] + size) // cell + 1,
+                     spec["x0"] // cell:(spec["x0"] + size) // cell + 1] = True
+    trestles &= bridge
+    by_trestle = water & ndimage.binary_dilation(trestles, np.ones((3, 3), bool))
+    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava & ~towers & ~by_trestle)
     report["spikes"] = len(spikes)
     if len(spikes) > SPIKES_ALLOWED:
         problems.append("%d height spikes (allowed %d), first: %s" % (
@@ -626,10 +641,11 @@ def main():
             ", ".join("(%d, %d) %.0f px vs %.0f" % (i * cell, j * cell, h[j, i], med[j, i])
                       for j, i in spikes[:6])))
 
-    # Bridge decks above the water beside them
+    # Bridge decks above the water beside them (not a crater's lap's own, high over
+    # its lake on their posts)
     if bridge.any():
         low = ndimage.grey_erosion(np.where(water, h, 1e9), size=9)
-        decks = np.argwhere(bridge & (low < 1e8) & (h - low > DECK_MAX))
+        decks = np.argwhere(bridge & ~trestles & (low < 1e8) & (h - low > DECK_MAX))
         report["high_decks"] = len(decks)
         if len(decks):
             problems.append("%d bridge points more than %.0f px above their water, "
@@ -968,7 +984,10 @@ def main():
     # The races run on the island itself (circuit_races.py, races.json): written, up
     # to date, their racing line on the island's road, their checkpoints in lap order,
     # their dome round them
-    report["island races"], more = check_races(base, road | bridge, water, cell)
+    # (a tunnel's tube and its portals' strips: no road's flag on the ground over
+    # them, its floor a road)
+    report["island races"], more = check_races(base, road | bridge | ((a & 0x03) > 0),
+                                               water, cell)
     problems += more
     # The tremplins over the deep rivers (river_jumps.py): each pair in line, the jump
     # passing at 100cc's full speed, falling in slow (the shallows' bits 2..3: wadeable)

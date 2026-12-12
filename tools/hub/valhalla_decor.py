@@ -49,6 +49,7 @@ from scipy.spatial import cKDTree
 
 from circuit_features import zone_distance, zone_reach
 from circuits import map_size, start_px, to_island
+from valhalla_detour import frame as detour_frame
 from neon_rooftop import splash_light
 from soup_forest import facing
 from tina_ring import zone_spots
@@ -114,6 +115,11 @@ SLOPE = 0.4
 SITE_KEEP = 150
 SPUR_KEEP = 44
 ZONE_KEEP = 26
+#: px kept from the island lap's detour's axis (valhalla_detour.py: its road at its
+#: ends, its bridges; the walls along the ring's edge open there); a dragon post each
+#: side of each bridge's end on the ring's side: px before the deck, px from the axis
+DETOUR_KEEP = 78
+BRIDGE_POST = (18, 62)
 #: The pieces' radius (model units): their foot, by variant
 FOOT = {BRAZIER: 2.6, POST: 1.8, BANNER: 1.2, TREE: 3.4, SPIRIT: 0.0}
 RUNE_FOOT = 3.0
@@ -178,10 +184,22 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         t = float(np.clip(r @ gate["u"], 0, gate["length"]))
         return float(np.hypot(*(r - t * gate["u"])))
 
+    detour = detour_frame(spec) if "detour" in spec else None
+
+    def detour_distance(p):
+        if detour is None:
+            return np.inf
+        r = np.asarray(p, float) - detour["start"]
+        t = float(np.clip(r @ detour["u"], 0, detour["length"]))
+        return float(np.hypot(*(r - t * detour["u"])))
+
     def allowed(p, clear=0.0, spur_keep=SPUR_KEEP):
-        """Off the anti-gravity sections, the start and the spur road"""
+        """Off the anti-gravity sections, the start, the spur road and the island
+        lap's detour"""
         if any(zone_distance(z, p[0], p[1]) < zone_reach(z) + ZONE_KEEP + clear
                for z in zones):
+            return False
+        if detour_distance(p) < DETOUR_KEEP + clear:
             return False
         if np.hypot(*(p - site)) < SITE_KEEP + clear:
             return False
@@ -280,6 +298,18 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
                     piece(bit, p, scale, rot, name)
         for t in (gate["ta"] - 30, gate["tb"] + 30):
             light(gate["start"] + t * u, GATE_LIGHT)
+
+    # --- The island lap's bridges: a pair of dragon posts at each one's end on the
+    # ring's side, where the ground carries them
+    if detour is not None:
+        before, aside = BRIDGE_POST
+        for t in (detour["decks"][0][0] - before, detour["decks"][1][1] + before):
+            at = detour["start"] + t * detour["u"]
+            for s in (-1, 1):
+                p = at + s * aside * detour["n"]
+                if not wet(p) and steep(p) <= SLOPE and \
+                        abs(height(p) - height(at)) <= LEVEL:
+                    piece(POST, p, 150, facing(*(-s * detour["n"])), "post")
 
     # --- The start: a pair of dragon posts just past its arch's reach
     first = int(tree.query(site)[1])
@@ -437,8 +467,8 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         side = 1 if rng.uniform() < 0.5 else -1
         d = half + rng.uniform(*out_range)
         p = track[k] + side * right(k) * d
-        if not wet(p) or tree.query(p)[0] < d - 2 or \
-                any(math.hypot(p[0] - x, p[1] - y) < SPIRIT_APART for x, y in spirits):
+        if not wet(p) or tree.query(p)[0] < d - 2 or detour_distance(p) < DETOUR_KEEP \
+                or any(math.hypot(p[0] - x, p[1] - y) < SPIRIT_APART for x, y in spirits):
             continue
         spirits.append((p[0], p[1]))
         out.append([kind, int(round(p[0])), int(round(p[1])), int(rng.uniform(*scales)),
@@ -459,7 +489,7 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         p = track[k] + side * right(k) * d
         if not (x0 <= p[0] <= x0 + size and y0 <= p[1] <= y0 + size) or \
                 tree.query(p)[0] < min(d, out_range[0]) - 2 or \
-                height(p) > track_h[k] + LEVEL or \
+                height(p) > track_h[k] + LEVEL or detour_distance(p) < DETOUR_KEEP or \
                 any(zone_distance(z, p[0], p[1]) < zone_reach(z) + 60 for z in zones) or \
                 any(math.hypot(p[0] - x, p[1] - y) < MIST_APART for x, y in mists):
             continue

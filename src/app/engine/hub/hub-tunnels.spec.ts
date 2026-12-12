@@ -103,6 +103,29 @@ describe("hub tunnels: the kart under the mountain", () => {
     expect(back.inside).toBe(-1);
   });
 
+  it("drives any kart on an open tunnel's floor, entered or not (a race's AIs)", () => {
+    const island = fakeIsland();
+    island.info.tunnels = [{ ...TUNNEL, open: true }];
+    const terrain = new TunnelTerrain(island);
+    expect(terrain.inside).toBe(-1);
+    expect(terrain.heightAt(1400, 500)).toBe(100);
+    expect(terrain.isWater(1350, 500)).toBe(false);
+    expect(terrain.ground(1350, 520)).toBe(1);
+    expect(terrain.ground(1350, 540)).toBe(0);
+    expect(terrain.sheltered(1400, 500)).toBe(true);
+    // (out of its portal: the island's own ground, no lane narrower than its bridge;
+    // beside its band: the island)
+    expect(terrain.ground(980, 540)).toBe(0.7);
+    expect(terrain.sheltered(980, 500)).toBe(false);
+    expect(terrain.heightAt(1400, 600)).toBe(400);
+    expect(terrain.sheltered(1400, 600)).toBe(false);
+    // (the others still entered by a portal)
+    const closed = new TunnelTerrain(fakeIsland());
+    expect(closed.sheltered(1400, 500)).toBe(false);
+    closed.follow(950, 500, 100, false);
+    expect(closed.sheltered(1400, 500)).toBe(true);
+  });
+
   it("stands the tunnel's props on its floor, the others on the ground", () => {
     const island = fakeIsland();
     const prop = (type: number, x: number): IslandProp => ({

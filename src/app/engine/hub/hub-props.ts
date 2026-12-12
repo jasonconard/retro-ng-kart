@@ -11503,7 +11503,89 @@ function warriorSpirit(b: LowPolyBuilder) {
  * (8), a banner (16), a dead tree white with frost (32), a warrior's spirit (64);
  * each within its solid (island.ts SOLID_VARIANTS)
  */
+/**
+ * A span of the crater's wooden bridges (tools/hub/valhalla_detour.py; the model's x
+ * along the bridge): its numbers (model units, a map px each 1.5 at scale 100): its
+ * length, its deck's half width, its railings' place and height (low: the camera sees
+ * over them; island.ts SOLID_VARIANTS stops the kart on them), its posts' depth down
+ * into the lake
+ */
+export const HEL_BRIDGE = {
+  length: 32,
+  half: 33.5,
+  rail: 32.6,
+  high: 4.6,
+  deep: 96,
+};
+const HEL_PLANKS = ["#6f5d4f", "#5f5045", "#675648"];
+
+/**
+ * A span of the crater's wooden bridge: planks across it, a low railing each side (a
+ * post at each end and in the middle, a rail on them, frost on it), two beams under
+ * the planks, a trestle of two tall posts braced in a cross down into the lake
+ */
+function helBridgeSpan(b: LowPolyBuilder) {
+  const { length, half, rail, high, deep } = HEL_BRIDGE;
+  const planks = 8;
+  // (no ribbon of the road under them: circuits.py _track)
+  const top = 0.5;
+  for (let k = 0; k < planks; k++) {
+    const x0 = -length / 2 + (length * k) / planks;
+    const x1 = x0 + length / planks;
+    // (each a little shorter or longer than its neighbours: uneven ends)
+    const y = half - (k % 3 === 1 ? 0.9 : 0);
+    quad(
+      b,
+      [x0, -y, top],
+      [x1, -y, top],
+      [x1, y, top],
+      [x0, y, top],
+      HEL_PLANKS[k % HEL_PLANKS.length]
+    );
+  }
+  for (const side of [-1, 1]) {
+    // (the deck's edge, the beam under it)
+    b.box([0, side * (half - 0.7), -1.6], length, 1.4, 2, 0, HEL_WOOD);
+    for (const x of [-length / 2 + 1, 0, length / 2 - 1]) {
+      b.prism(
+        [x, side * rail, top],
+        [x, side * rail, high + 0.9],
+        0.8,
+        0.7,
+        4,
+        HEL_WOOD_LIGHT
+      );
+    }
+    b.box([0, side * rail, high - 0.9], length, 0.9, 0.9, 0, HEL_WOOD);
+    b.box([0, side * rail, high], length - 2.4, 0.7, 0.2, 0, HEL_SNOW);
+    // (the trestle's post on this side, leaning out a little)
+    b.prism(
+      [0, side * (half - 7), -1.6],
+      [0, side * (half - 2.6), -deep],
+      1.5,
+      1.3,
+      4,
+      HEL_WOOD
+    );
+  }
+  // (its braces: a beam across under the deck, a cross between the posts)
+  b.box([0, 0, -9], 1.6, 2 * half - 9, 1.6, 0, HEL_WOOD_LIGHT);
+  for (const side of [-1, 1]) {
+    quad(
+      b,
+      [0, side * (half - 7), -10],
+      [0, side * (half - 7), -12],
+      [0, -side * (half - 5), -52],
+      [0, -side * (half - 5), -50],
+      HEL_WOOD_LIGHT,
+      false,
+      true
+    );
+  }
+}
+
 function valhallaPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(128, 1, 0, () => helBridgeSpan(b));
   part(1, 1, 0, () => runeBlocks(b, true));
   part(2, 1, 0, () => runeBlocks(b, false));
   part(4, 1, 0, () => helBrazier(b));
