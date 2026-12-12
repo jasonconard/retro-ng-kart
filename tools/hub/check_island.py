@@ -34,6 +34,7 @@ from scipy import ndimage
 
 from arches import arch_faults, in_arches
 from boost_pads import pad_faults
+from platforms import platform_faults
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -977,6 +978,16 @@ def main():
     if pad_wrong:
         problems.append("%d boost pads wrong, first: %s" % (len(pad_wrong), ", ".join(
             "(%d, %d) %s" % (p[0], p[1], why) for p, why in pad_wrong[:6])))
+    # The props driven onto (platforms.py): their ramps' grade and feet, their jumps'
+    # landings at every speed, nothing in their corridors
+    platforms = info.get("platforms", [])
+    platform_wrong = platform_faults(platforms, h, a, props, types, cell)
+    report["platforms"] = "%d strips, %d ramps' pieces, %d jumps (%d wrong)" % (
+        len(platforms), sum("draw" in p for p in platforms),
+        sum("launch" in p for p in platforms), len(platform_wrong))
+    if platform_wrong:
+        problems.append("%d platforms wrong, first: %s" % (
+            len(platform_wrong), "; ".join(platform_wrong[:6])))
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
     problems += more

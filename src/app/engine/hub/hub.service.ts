@@ -94,6 +94,7 @@ import {
 } from "./weather/hub-weather-fx";
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
+import { HubPlatforms } from "./hub-platforms";
 import {
   HubCircuitFeatures,
   HubFeatures,
@@ -389,6 +390,8 @@ export class HubService {
   private features: HubFeatures | null = null;
   /** The boost pads on the long roads (hub-boost.ts) */
   private boostPads: HubBoostPads | null = null;
+  /** The props driven onto: their ramps and chevrons (hub-platforms.ts) */
+  private platforms: HubPlatforms | null = null;
   private featureList: HubCircuitFeatures[] = [];
   /** When the pause began (a spin-out waits with it) */
   private pausedAt = -1;
@@ -518,6 +521,10 @@ export class HubService {
       this.boostPads = new HubBoostPads(
         this.scene,
         island.info.boostPads ?? []
+      );
+      this.platforms = new HubPlatforms(
+        this.scene,
+        island.info.platforms ?? []
       );
       // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
@@ -698,8 +705,10 @@ export class HubService {
     player.accelerationLevel = 0;
     player.fallStart = -1;
     // (out of any tunnel: on the ground there, entered again by a portal)
+    // (and under any platform: on the island's ground)
     if (this.terrain) {
       this.terrain.inside = -1;
+      this.terrain.attend(island.heightAt(spot.x, spot.y));
     }
     this.racerService.resetHeight(player);
     this.cameraGround = player.h;
@@ -836,6 +845,8 @@ export class HubService {
     this.features = null;
     this.boostPads?.dispose();
     this.boostPads = null;
+    this.platforms?.dispose();
+    this.platforms = null;
     this.chunks?.dispose();
     this.props?.dispose();
     this.farLandmarks?.dispose();
@@ -1181,9 +1192,11 @@ export class HubService {
     this.applyActions(player, actions);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
     walls?.settle(player, (x, y) => !this.racerService.blocked(player, x, y));
-    // (into a tunnel by a portal, out of it by either)
+    // (into a tunnel by a portal, out of it by either; onto a platform, off it)
+    const platform = terrain.platform;
     terrain.follow(player.x, player.y, player.h, player.airborne);
     this.updateHeight(player, now);
+    this.onPlatform(player, platform);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     const jump = walls?.seam(
@@ -1382,6 +1395,33 @@ export class HubService {
     this.wake?.update(Math.min(0.1, delta / 1000), x, -y, ground, this.wade);
   }
 
+  /**
+   * The platforms' effects on the kart (hub-platforms.ts), `before` the one it stood
+   * on a tick ago: driven onto a boosting one, its boost; taken off from a launching
+   * one by its lip, its vertical speed (a super jump, whatever the engine class)
+   */
+  private onPlatform(player: Racer, before: number) {
+    const terrain = this.terrain;
+    const platforms = terrain?.platforms;
+    if (!terrain || !platforms) {
+      return;
+    }
+    const on = platforms.platforms[terrain.platform];
+    if (on?.boost && terrain.platform !== before && !player.airborne) {
+      this.racerService.setBonus(player, on.boost[0], on.boost[1]);
+      this.audio.playSound(SoundKey.superbonus);
+    }
+    const left = platforms.platforms[before];
+    if (
+      left?.launch &&
+      player.airborne &&
+      player.airTicks === 0 &&
+      platforms.leftByEnd(before, player.x, player.y)
+    ) {
+      player.vz = left.launch;
+    }
+  }
+
   private updateHeight(racer: Racer, now: number) {
     this.terrain?.attend(racer.h);
     const event = this.racerService.updateHeight(racer);
@@ -1516,6 +1556,7 @@ export class HubService {
     );
     this.features?.render(now, player, beltLight, light);
     this.boostPads?.render(now, beltLight);
+    this.platforms?.render(now, beltLight, light);
     this.renderRace(alpha, now);
     const renderer = this.renderer;
     renderer.clear();

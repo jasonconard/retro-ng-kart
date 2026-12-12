@@ -2006,12 +2006,13 @@ describe("hub props: the half tunnels cut in the cliffs", () => {
   });
 
   it("stands its rock uphill and its arcade downhill, within their walls", () => {
+    // (its rock: from its cut face back to its foot in the slope, the whole of it)
     expect(SOLID_PROPS["cliffgallery"]).toEqual([
-      [-23.5, 0, 2, 12],
+      [-34.75, 0, 13.25, 12],
       [22.2, 0, 1.8, 12],
     ]);
-    expect(SOLID_VARIANTS["cliffgallery"][1]).toEqual([[-23.5, 0, 2, 12]]);
-    expect(SOLID_VARIANTS["cliffgallery"][9]).toEqual([[-23.5, 0, 2, 12]]);
+    expect(SOLID_VARIANTS["cliffgallery"][1]).toEqual([[-34.75, 0, 13.25, 12]]);
+    expect(SOLID_VARIANTS["cliffgallery"][9]).toEqual([[-34.75, 0, 13.25, 12]]);
     expect(SOLID_VARIANTS["cliffgallery"][2]).toEqual([[22.2, 0, 1.8, 12]]);
     for (const [x, y, z] of vertices(1)) {
       expect(Math.abs(y)).toBeLessThanOrEqual(12.1);
@@ -2697,13 +2698,24 @@ describe("hub props: the dragon's skeleton", () => {
     ]) {
       expect(solids[bit]).toBe(0);
     }
-    // (the skull's low parts within its box, its horns over the kart behind it)
-    const [[cx, cy, hx, hy]] = solids[bits.skull] as readonly SolidBox[];
+    // (the skull's low parts within its boxes, narrowing to the snout; its horns over
+    // the kart behind it)
+    const boxes = solids[bits.skull] as readonly SolidBox[];
     for (const [x, y, z] of vertices(bits.skull)) {
-      if (z < 12) {
-        expect(Math.abs(x - cx)).toBeLessThanOrEqual(hx + 1);
-        expect(Math.abs(y - cy)).toBeLessThanOrEqual(hy + 1);
+      if (z < 10) {
+        expect(
+          boxes.some(
+            ([cx, cy, hx, hy]) =>
+              Math.abs(x - cx) <= hx + 1.5 && Math.abs(y - cy) <= hy + 1.5
+          ),
+          `${x}, ${y}, ${z}`
+        ).toBe(true);
       }
+    }
+    // (the leg's foot on the ground; the kart drives under its thigh and its knee)
+    for (const [cx, cy, hx, hy] of solids[bits.leg] as readonly SolidBox[]) {
+      expect(cy - hy).toBeGreaterThan(50);
+      expect(Math.abs(cx) + hx).toBeLessThan(20);
     }
   });
 

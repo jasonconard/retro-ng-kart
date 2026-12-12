@@ -26,6 +26,8 @@ const REACH = 3;
 const LOW = 10;
 /** A solid's outline may be unseen up to this share (a gate's opening, a porch) */
 const MAX_PHANTOM = 0.25;
+/** Model units: a point this deep in a box is inside it, not on its side */
+const INSIDE = 0.01;
 
 /** The model's faces under LOW, as points (model x, y) every STEP at most */
 function lowPoints(type: string, variant: number | null): [number, number][] {
@@ -99,7 +101,15 @@ function outline(shape: SolidShape): [number, number][] {
       out.push([x - a, -y + v], [x + a, -y + v]);
     }
   }
-  return out;
+  // (several boxes: the outline of them all, not their sides within another one)
+  const within = ([px, py]: [number, number]) =>
+    entries.some(
+      ([x, y, a, b]) =>
+        b !== 0 &&
+        Math.abs(px - x) < a - INSIDE &&
+        Math.abs(py + y) < b - INSIDE
+    );
+  return entries.length > 1 ? out.filter((point) => !within(point)) : out;
 }
 
 /** The share of a solid's outline with nothing drawn within REACH */
@@ -156,22 +166,11 @@ function solids(): [string, number | null, SolidShape][] {
  * listed, to be fixed at their source one by one; none may be added, none may grow
  */
 const KNOWN: Record<string, number> = {
-  // (a yard's gate open in its wall)
-  caravanserai: 0.32,
-  colossushead: 0.48,
-  alienship: 0.36,
-  // (the circuits' buildings: Route du Gala's palace, Valhalla's second hall, Toit
-  // Néon's tower)
+  // (the circuits' buildings, left as they are with their circuits: Soirée de Gala's
+  // palace, Valhalla's longship beside its hall, Toit Néon's tower in Retro City)
   galapalace: 0.6,
   "longhall 2": 0.59,
   "rooftower 1": 0.51,
-  // (the mountain roads' half tunnels: their walls' boxes against their arcade)
-  "cliffgallery 1": 0.47,
-  "cliffgallery 9": 0.47,
-  // (the dragon's skull and one of its legs, Skjaldvik's 4)
-  "dragonbone 1": 0.84,
-  "dragonbone 128": 0.69,
-  "vikingvillage 4": 0.36,
 };
 
 describe("hub props: no solid without something drawn in the kart's way", () => {
