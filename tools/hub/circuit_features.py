@@ -270,6 +270,14 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
                                    "cell": SLOPE_CELL}
                 print("features: %s's crater, %d cells too steep to climb" % (
                     spec["id"], int(slopes.sum())))
+                # (its gulf: a kart fallen off its lap is put back on it)
+                from valhalla_crater import PIT_CELL, crater_pit
+                pit = crater_pit(spec)
+                if pit is not None:
+                    group["pit"] = {**encode_walls(spec, pit[0]), "x": pit[1][0],
+                                    "y": pit[1][1], "cell": PIT_CELL}
+                    print("features: %s's gulf, %d cells" % (spec["id"],
+                                                             int(pit[0].sum())))
     with open(os.path.join(out_dir, "features.json"), "w", encoding="utf-8") as f:
         json.dump({"format": FORMAT, "circuits": groups}, f, ensure_ascii=False,
                   separators=(",", ":"))

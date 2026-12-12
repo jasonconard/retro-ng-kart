@@ -2681,6 +2681,25 @@ north-east corner, the grid. 4 263 px (the ring: 3 700). On the island: the high
   up to 38 px over the lake, 62 px round, uneven, SEED + 2870; none within 86 px
   of a passage's axis: under the low decks at most), the spurs' sides bulge
   unevenly (SPUR_BULGE). A kart fallen on the scree is off the road: carried back.
+- No way to be stuck at the bottom (a player's bug: the scree and the wall's foot
+  are dry ground nothing drives back up from). `crater_pit` (`valhalla_crater.py`,
+  `crater`'s `gulf`) writes features.json's `pit` for the circuit: a mask of PIT_CELL
+  8 px cells over its square, the ground PIT_FALL 0.04 of the way down the fall to
+  the lake and beyond (from there the fall is too steep to climb, `crater_slopes`;
+  at 0.35 a kart stood on it under the last ramp, neither put back nor able to
+  drive up), the lake, the scree, the lone rocks, the wall's foot; never the road,
+  the decks, the rock before the portals nor the tunnels' bands; grown by 2 cells
+  (the slivers of ground along the decks' edges, the decks' sides beyond their
+  railings) but within PIT_LANE 62 px of a passage's axis or PIT_ROAD 12 px of the
+  road's edge; the road's edge and the grid PIT_CLEAR 4 px clear of it at least
+  (asserted). Checked in the game on its 8 px cells: none of dry ground out of the
+  mask from which the road can't be driven back to (0 of 25 600), none of the mask
+  within 46 px of the racing line, none on the gate's road. In the engine (`hub-features.ts` `pitAt`, a live group's mask): the
+  hub takes a kart on the ground there (not in a tunnel's tube) as fallen in the
+  water: driving about, back on its last safe place after the usual second (kept
+  SAFE_CLEAR 24 px off the gulf, with its height: its floor where the tunnels cross);
+  in a race, `HubRaceHost.isWater` says so too: back on the line before its next
+  checkpoint, AI karts as well.
 - `divider`: a low wall of rune blocks (`valhalla_decor.py`, solid) between the last
   ramp and the grid's straight, 45 px apart side by side there; a wall of the race's
   grounds too (`circuit_races.py` DIVIDER_HALF: no checkpoint's line drawn across).

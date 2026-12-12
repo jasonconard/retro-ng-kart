@@ -225,6 +225,48 @@ describe("hub features: the circuits' traps and belts on the island", () => {
   });
 });
 
+describe("hub features: a circuit's gulf (Valhalla's crater)", () => {
+  // (8 px cells from (1000, 1000), 6 x 4: the gulf its two middle columns, but the
+  // third row: a bridge across it)
+  const pit = {
+    x: 1000,
+    y: 1000,
+    cell: 8,
+    cols: 6,
+    rows: [[2, 2], [2, 2], [], [2, 2]],
+  };
+  const group = () => ({ ...circuit(), traps: [], conveyors: [], pit });
+
+  it("knows a kart at its bottom from one on the track, a bridge or out of it", () => {
+    const features = new HubFeatures(new Scene(), [group()], host(), 600);
+    features.tick(17, kart(1100, 1100));
+    // (in the gulf: the lake's shore, the scree, the wall's foot)
+    expect(features.pitAt(1020, 1004)).toBe(true);
+    expect(features.pitAt(1031, 1012)).toBe(true);
+    expect(features.pitAt(1017, 1030)).toBe(true);
+    // (on the track either side, on the bridge across it, out of the mask)
+    expect(features.pitAt(1010, 1004)).toBe(false);
+    expect(features.pitAt(1034, 1004)).toBe(false);
+    expect(features.pitAt(1020, 1020)).toBe(false);
+    expect(features.pitAt(990, 1004)).toBe(false);
+    expect(features.pitAt(1020, 1040)).toBe(false);
+  });
+
+  it("has none for a circuit without one, nor far from it (its mask let go)", () => {
+    const without = new HubFeatures(
+      new Scene(),
+      [{ ...circuit(), traps: [], conveyors: [] }],
+      host(),
+      600
+    );
+    without.tick(17, kart(1100, 1100));
+    expect(without.pitAt(1020, 1004)).toBe(false);
+    const far = new HubFeatures(new Scene(), [group()], host(), 600);
+    far.tick(17, kart(9000, 9000));
+    expect(far.pitAt(1020, 1004)).toBe(false);
+  });
+});
+
 describe("hub features: a circuit's banks too steep to climb", () => {
   // (2 px cells from (1000, 1000), all banks: 12 x 12 px)
   const slopes = {
