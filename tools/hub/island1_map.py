@@ -82,6 +82,7 @@ from banks import place_banks
 from ground_details import place_details
 from waterfalls import place_falls, settle_falls
 from fauna import place_fauna
+from wildlife import place_wildlife
 from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
@@ -1376,7 +1377,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "valhallaprop",
               # (its mist lying on its ground and its lake: translucent sheets, as a
               # fall's mist; valhalla_decor.py)
-              "helmist"]
+              "helmist",
+              # (the animals in their biomes, moved in the shader: wildlife.py)
+              "squirrel", "monkey", "crocodile", "scorpion", "reindeer", "fox", "owl",
+              "frog", "flamingo", "turtle", "lizard", "ibex", "hare", "parrot", "bat",
+              "penguin"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3318,6 +3323,10 @@ def export(data, out_dir, holes=()):
     print("shallows: %d wadeable water points (%d %% of the liquid water)" % (
         int((wade > 0).sum()), round(100 * (wade > 0).sum() / max(1, int(
             ((attrs & A_WATER) > 0).sum())))))
+    # The animals in their biomes (wildlife.py: its own random numbers, once every
+    # road, site, water and prop is where it stays: nothing else moves)
+    props += place_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
+                            sites, SEED + 2880)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):

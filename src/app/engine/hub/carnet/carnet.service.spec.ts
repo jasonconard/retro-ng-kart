@@ -44,10 +44,10 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 43 places in 9 regions and 10 species (and a curiosity)", () => {
+  it("has 43 places in 9 regions and 26 species (and a curiosity)", () => {
     expect(carnet.placesTotal).toBe(43);
     expect(Object.keys(carnet.regionCounts()).length).toBe(9);
-    expect(carnet.speciesTotal).toBe(10);
+    expect(carnet.speciesTotal).toBe(26);
     expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(43);
   });
 
@@ -116,7 +116,7 @@ describe("Carnet de l'île", () => {
       expect(carnet.species()["mouton"].ids).toEqual(["a", "b"]);
       expect(carnet.speciesFound()).toBe(1);
       expect(carnet.toast()?.eyebrow).toBe("Nouvel animal !");
-      expect(carnet.toast()?.count).toBe("1 / 10");
+      expect(carnet.toast()?.count).toBe("1 / 26");
     });
 
     it("collects a collection's colors (3 / 5 butterflies)", () => {

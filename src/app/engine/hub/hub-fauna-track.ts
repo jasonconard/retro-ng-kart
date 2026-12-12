@@ -10,6 +10,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { FaunaSpot } from "./carnet/carnet-detect";
+import { WILD_TRACKS } from "./hub-wildlife";
 
 /**
  * Where an animal really is, now. The creatures are moved by their vertex shaders
@@ -64,6 +65,8 @@ const fishCycle = (k: number, seed: number, t: number) =>
   fract(t * 0.11 + seed + k * 0.47);
 
 export const FAUNA_TRACKS: Record<string, FaunaTrack> = {
+  // (the animals in their biomes: beside their motions, hub-wildlife.ts)
+  ...WILD_TRACKS,
   /** One farm animal standing still (PROPS.livestock: ~5 × 13, 8.6 high) */
   livestock: {
     members: 1,

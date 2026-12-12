@@ -3064,7 +3064,7 @@ Engine side (`hub-props.ts`):
 - Low props (model at most LOW_PROP_HEIGHT = 10 tall, not FLOOR_PROPS nor SEEN_AFAR)
   are drawn within the profile's `lowRange` share of the prop range (phone 0.6, tablet
   0.8, desktop and ultra 1: `propTypeRange`). A low type that must be seen afar goes in
-  SEEN_AFAR; a new creature needs its `reach` in FAUNA.
+  SEEN_AFAR; a new creature needs its `reach` in FAUNA (and may set its own `range`).
 - Far models (`FAR_MODELS`): a poorer model, same size, colours and variants, drawn
   beyond FAR_MODEL_FROM (420 px) of the kart, in a second mesh per type (`propSlot`):
   hedges, crop rows, garden props, `woodland`, `nordprop`. The heavy landmarks use
@@ -3096,6 +3096,49 @@ Birds and butterflies fold away at night. No weather on them (NO_BIOME); drawn w
 FAUNA_RANGE (0.55) of the prop range. check_island lets birds and fish stand over the
 water (WET_OK) and birds over the roads (ON_ROAD_OK). Today 394: 109 flocks, 194
 swarms, 60 fish pairs, 31 crabs.
+
+### Animals in their biomes (`wildlife.py`)
+
+The export calls `place_wildlife` once every road, site, water and prop is where it
+stays (after the fords and the shallows, just before the regions are written; SEED +
+2880, its own random numbers: nothing else moves). 16 types at the end of PROP_TYPES,
+purely decorative as the rest of the wildlife (no solid, no AI), each a FAUNA type
+whose model, motion and notebook track sit side by side in `hub-wildlife.ts`
+(`WILDLIFE`, `WILD_TRACKS`):
+
+- on a tree, the prop at the tree's own place, scale and turn (RIDERS; trees of 85 to
+  135 % only; `rides` in FAUNA: the creature sways with its tree, the same
+  `hubWindOffset` at its height): `squirrel` (an oak's trunk, up and down in a
+  spiral), `monkey` (a jungle tree: one climbing, one swinging under the leaves),
+  `parrot` (a jungle tree's top, a loop round it now and then; by day; hue: red, blue,
+  green), `owl` (a pine's top, at night, its eyes lit);
+- on the water (WET_OK in check_island): `crocodile` (the swamp's ponds and the
+  jungle's calm rivers, CROCODILE_REACH cells from the bank; half under, gliding
+  round, jaws opening), `frog` (on a water lily: the prop at a `lilypads` prop's
+  place, the frog on its leaf without a flower), `flamingo` (three wading in the sea's
+  shallows off the beaches and the oases', necks dipping), `penguin` (three waddling
+  in a line on the frozen lakes);
+- on the ground (WALKERS: biome -> keep probability, the steepest ground allowed;
+  `along`: turned along the slope's contour, which their model's x follows, so a
+  runner or a herd stays level at its prop's height): `scorpion` (desert, red canyon;
+  sideways steps, tail up), `lizard` (red canyon, wasteland, volcano, crystal waste;
+  still, then a dash), `reindeer` (a herd of three in a row, taiga and snow; grazing,
+  heads up in turn), `hare` (snow, taiga; bounding along the slope, sitting up),
+  `ibex` (rock; two hops and a half turn), `fox` (forest, meadow, sakura; trotting
+  round a long loop), `turtle` (beaches, TURTLE_REACH cells from the sea);
+- in the air: `bat` (four over the volcano, the mushroom forest, the wastes; at night).
+
+Nothing within ROAD_CLEAR of a road's or trail's ribbon, TRACK_REACH cells of a
+circuit's square, SITE_CLEAR of a site, BUILT_CLEAR of anything built (every prop but
+the plants and stones, TRUNKS, kept off by TRUNK_CLEAR only, and the soft ones, SOFT),
+APART from another animal. A new species: its type at the end of PROP_TYPES, its
+placement here, its entry in `WILDLIFE` and `WILD_TRACKS` (`hub-wildlife.ts`), its
+species and picto in the notebook (`carnet-catalog.ts`, `carnet-picto.component.ts`).
+The small ones are drawn within 35 % of the prop range (`range` in FAUNA). Today 659
+(16.8 kB of props): squirrel 93, frog 68, owl 58, scorpion 51, lizard 50, bat 47,
+monkey 42, parrot 41, fox 38, reindeer 31, ibex 30, turtle 30, hare 25, flamingo 24,
+crocodile 20, penguin 11. Their 16 models: 2 113 triangles in all (399 at
+most, the reindeer herd), one draw call each when one is near.
 
 ## Engine and runtime data
 

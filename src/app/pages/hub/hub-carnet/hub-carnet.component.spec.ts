@@ -55,7 +55,7 @@ describe("HubCarnetComponent", () => {
     view.onKey(key("Tab"));
     await fixture.whenStable();
     expect(view.tab()).toBe("fauna");
-    expect(element.querySelectorAll(".card").length).toBe(11);
+    expect(element.querySelectorAll(".card").length).toBe(27);
     view.onKey(key("Tab"));
     await fixture.whenStable();
     expect(view.tab()).toBe("places");
