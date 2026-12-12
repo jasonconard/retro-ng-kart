@@ -390,7 +390,7 @@ export class HubService {
   private features: HubFeatures | null = null;
   /** The boost pads on the long roads (hub-boost.ts) */
   private boostPads: HubBoostPads | null = null;
-  /** The props driven onto: their ramps and chevrons (hub-platforms.ts) */
+  /** The props driven onto: their chevrons (hub-platforms.ts) */
   private platforms: HubPlatforms | null = null;
   private featureList: HubCircuitFeatures[] = [];
   /** When the pause began (a spin-out waits with it) */
@@ -1406,12 +1406,12 @@ export class HubService {
     if (!terrain || !platforms) {
       return;
     }
-    const on = platforms.platforms[terrain.platform];
+    const on = platforms.strip(terrain.platform);
     if (on?.boost && terrain.platform !== before && !player.airborne) {
       this.racerService.setBonus(player, on.boost[0], on.boost[1]);
       this.audio.playSound(SoundKey.superbonus);
     }
-    const left = platforms.platforms[before];
+    const left = platforms.strip(before);
     if (
       left?.launch &&
       player.airborne &&
@@ -1556,7 +1556,7 @@ export class HubService {
     );
     this.features?.render(now, player, beltLight, light);
     this.boostPads?.render(now, beltLight);
-    this.platforms?.render(now, beltLight, light);
+    this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
     const renderer = this.renderer;
     renderer.clear();

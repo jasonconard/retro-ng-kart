@@ -178,7 +178,7 @@ export interface IslandInfo {
     height: number;
     color: [number, number, number];
   }[];
-  /** The props driven onto and their ramps (hub-platforms.ts, tools/hub/platforms.py) */
+  /** The props driven onto (hub-platforms.ts, tools/hub/platforms.py) */
   platforms?: IslandPlatform[];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
@@ -555,14 +555,13 @@ export const COLOSSUS_HEAD: readonly SolidBox[] = [
 
 /**
  * The crashed alien ship (model units, hub-props.ts alienShip: its nose down toward
- * +y, its back raised): its hull where it is on the sand or too low to drive under
- * (its sunk front and its bank of sand, its belly), not its raised back's rim (the
- * kart drives under it)
+ * +y, its back raised): under its hull, where it is too low to drive under (its
+ * belly, its sides on the sand), not its raised back's rim (the kart drives under
+ * it) nor its sunk front (the kart drives onto the hull there: hub-platforms.ts, a
+ * kart on the hull is over these)
  */
 export const ALIEN_SHIP_HULL: readonly SolidBox[] = [
-  [0, 64, 34, 8],
-  [0, 46, 54, 10],
-  [0, 18, 69, 18],
+  [0, 16, 71, 16],
   [0, -10, 73, 10],
   [0, -29, 56, 9],
   [0, -44, 28, 6],
@@ -1792,7 +1791,11 @@ export class Island implements TerrainProvider {
     return this.info.biomes[this.attrAt(x, y) & ATTR_BIOME];
   }
 
-  ground(x: number, y: number): number {
+  /**
+   * The ground's speed factor; `solids`: the props' solids count (not those of a
+   * prop buried there under the relief, hub-tunnels.ts)
+   */
+  ground(x: number, y: number, solids = true): number {
     if (!this.inside(x, y)) {
       return 0;
     }
@@ -1804,18 +1807,20 @@ export class Island implements TerrainProvider {
       return 0;
     }
     if (facet.wet && !facet.ice) {
-      return wadeable(facet.depth) && !this.solidAt(x, y)
+      return wadeable(facet.depth) && !(solids && this.solidAt(x, y))
         ? wadeGround(facet.depth)
         : 0;
     }
     if (facet.ice) {
-      return this.solidAt(x, y) ? 0 : this.info.roadGround;
+      return solids && this.solidAt(x, y) ? 0 : this.info.roadGround;
     }
     if (attr & ATTR_BRIDGE) {
       // (a bridge's parapets stop the kart)
-      return isDeck(attr) && this.solidAt(x, y) ? 0 : this.info.roadGround;
+      return isDeck(attr) && solids && this.solidAt(x, y)
+        ? 0
+        : this.info.roadGround;
     }
-    if (this.solidAt(x, y)) {
+    if (solids && this.solidAt(x, y)) {
       return 0;
     }
     if (attr & ATTR_ROAD) {

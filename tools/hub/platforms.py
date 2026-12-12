@@ -1,33 +1,37 @@
 """
 The props the kart drives onto (engine: hub-platforms.ts): a prop's top is a ground of
 its own over the island's (the relief is a height field, one height per point), as a
-tunnel's floor is one under it. A platform is a straight strip from `a` to `b` (map
-px), its height at both ends (px), half its driven width, a rim along each side or
-none: island.json's `platforms`, read by the engine as one more ground, chosen by the
-kart's height (hub-tunnels.ts TunnelTerrain).
+tunnel's floor is one under it. island.json's `platforms` lists them, read by the
+engine as one more ground, chosen by the kart's height (hub-tunnels.ts TunnelTerrain):
+
+- a strip: straight from `a` to `b` (map px), its height at both ends (px), half its
+  driven width, a rim along each side or none (a ramp, a step);
+- a surface: the prop's own shape, its heights (px) on a grid of SURFACE_CELL px from
+  (x, y), `cols` a row, null where the prop is not (the alien ship's hull, a half
+  tunnel's rock).
 
 - A prop's platforms are described with its model, in its frame (PLATFORM_PROPS, model
-  units: the same numbers as hub-platforms.ts PLATFORM_PROPS, which the models draw;
-  hub-platforms.spec.ts compares them): by type and variant (0: every variant). Each
-  prop of such a type gets its strips, turned, scaled, leaning with its road if it is
-  sloped (SLOPED: its grade and lift in its hue, as island.ts SLOPED_PROPS).
-- The types in RAMPED get a ramp at each loose end of their run of strips (an end no
-  other strip carries on, off the ground): a straight ramp from that end to the
-  ground beside it (lay_ramp: the shortest and gentlest that reaches the slope, clear
-  of the prop's own rock, of the roads' headroom, of anything built; the plants under
-  it removed; turning RAMP_ANGLES off the run's axis, more (RAMP_WIDE_ANGLES) for a
-  run that would have no ramp at all), cut in pieces of RAMP_PIECE px drawn by the engine (`draw`, their
-  sides' depth `skirt` down to the ground where it is near). An end with no way down
-  stays open: the kart drops off it.
+  units: the same numbers as hub-platforms.ts PLATFORM_PROPS, from which the models
+  are drawn; hub-platforms.spec.ts compares them): by type and variant (0: every
+  variant), strips, a `lens` (a disc's profile from its rim to its axis, lying tilted)
+  or a `ridge` (a profile across the model's x, along its y). Each prop of such a type
+  gets them, turned, scaled, leaning with its road if it is sloped (SLOPED: its grade
+  and lift in its hue, as island.ts SLOPED_PROPS). The shapes are sampled on a grid,
+  one surface for the pieces that touch (a half tunnel's segments: the highest).
+- The jumps of their own (LAUNCH_RAMPS: `launchramp`, the last of PROP_TYPES) are
+  placed here: at their place (moved a little, place_ramp: off the roads and the
+  water, on the evenest ground), turned toward their target.
 - A strip with a `launch` is a jump: its flight simulated with the engine's rules at
   every speed from FLIGHT_SPEEDS (simulate), the corridor from its lip to its farthest
   landing and LAND_ROLL px beyond cleared of everything but the animals (and the run-up
   before its foot); nothing built may stand there, no water (platform_faults).
-- Anything removable under a low strip (a rock through a gangway) is removed too.
+- Round a lens (the ship: the kart drives off it any way), SURFACE_CLEAR px cleared
+  too; anything removable under a low strip (a rock through a ramp) as well.
 
 island1_map.py's export calls lay_platforms last of the props (after the animals: every
 other prop stays where it was; `np.random.default_rng(SEED + 2900)` only turns the
-ramps' ties); check_island.py checks the exported strips with platform_faults.
+jumps' places' ties); check_island.py checks the exported platforms with
+platform_faults.
 """
 
 import json
@@ -40,17 +44,27 @@ from mountain_roads import (CLEARED, LIFT_ZERO, SLOPE_CODES, SLOPE_SPAN,
                             SLOPE_ZERO)
 
 #: The props driven onto: by type and variant (its hue; "0": every variant), their
-#: strips in the model's frame (model units; rims: left and right of a -> b; boost: a
-#: speed factor and its time, ms; launch: the vertical speed leaving b, px per tick).
+#: platforms in the model's frame (model units). A strip: a, b, half, rims (left and
+#: right of a -> b), boost (a speed factor and its time, ms), launch (the vertical
+#: speed leaving b, px per tick). A lens: its radius, its tilt (radians, its +y side
+#: down), its lift, its top's profile (radius, height) from its rim to its axis. A
+#: ridge: half its length along y, its profile (x, height).
 #: The same as hub-platforms.ts PLATFORM_PROPS (hub-platforms.spec.ts reads this JSON).
 PLATFORM_PROPS = json.loads("""
 {
   "alienship": {
     "0": [
-      {"a": [56, 74, -4], "b": [56, -36, 32], "half": 13, "rims": [2.5, 2.5],
+      {"lens": {"radius": 80, "tilt": 0.3, "lift": 5,
+                "top": [[80, 1.5], [66, 8], [44, 14], [25, 17], [19, 24], [10, 29],
+                        [0, 30.5]]}}
+    ]
+  },
+  "launchramp": {
+    "0": [
+      {"a": [0, 70, -8], "b": [0, -10, 22], "half": 13, "rims": [2.5, 2.5],
        "boost": [1.5, 2500]},
-      {"a": [56, -36, 32], "b": [56, -92, 58], "half": 13, "rims": [2.5, 2.5],
-       "boost": [1.5, 4000], "launch": 1}
+      {"a": [0, -10, 22], "b": [0, -64, 48], "half": 13, "rims": [2.5, 2.5],
+       "boost": [1.5, 5000], "launch": 1.2}
     ]
   },
   "ruinsteps": {
@@ -62,63 +76,41 @@ PLATFORM_PROPS = json.loads("""
     ]
   },
   "cliffgallery": {
-    "1": [{"a": [3, -12, 30], "b": [3, 12, 30], "half": 16, "rims": [2.5, 2.5]}],
-    "9": [{"a": [3, -12, 30], "b": [3, 12, 30], "half": 16, "rims": [2.5, 2.5]}]
+    "1": [{"ridge": {"half": 12, "top": [[25.6, 27], [21, 30], [12, 33.5], [0, 38],
+                                         [-12, 42.5], [-24, 45], [-33, 41], [-41, 30],
+                                         [-47, 14], [-50, -8]]}}],
+    "9": [{"ridge": {"half": 12, "top": [[25.6, 27], [21, 30], [12, 33.5], [0, 38],
+                                         [-12, 42.5], [-24, 45], [-33, 41], [-41, 30],
+                                         [-47, 14], [-50, -8]]}}]
   }
 }
 """)
 #: The sloped types' hue span (island.ts SLOPED_PROPS)
 SLOPED = {"cliffgallery": SLOPE_SPAN}
-#: The types whose runs of strips get ramps at their loose ends
-RAMPED = ("cliffgallery",)
-#: Their own rock a ramp may not cross: by type and variant, boxes in the model's
-#: frame (x0, y0, x1, y1: a vault's rock going up behind its ledge, a head's)
-BODIES = {"cliffgallery": {1: [(-50, -12, -15.5, 12)], 9: [(-50, -12, -15.5, 12)],
-                           4: [(-50, -10, -15.5, 10)], 16: [(-50, -10, -15.5, 10)]}}
 #: The props drawn this much bigger than their model (island.ts HUB_PROP_SCALE)
 HUB_PROP_SCALE = 1.5
-#: The engine's rules (hub-platforms.ts PLATFORM_STEP, PLATFORM_HEADROOM; racer.ts)
+#: The engine's rules (hub-platforms.ts PLATFORM_STEP; racer.ts)
 STEP = 6.0
-HEADROOM = 14.0
 GRAVITY = 0.022
 
-#: A ramp (px): half its width, its pieces' length, its start this far back into the
-#: platform it leaves, its length's range and step, its heading's (degrees off the
-#: platform's axis, to either side), its steepest grade
-RAMP_HALF = 20.0
-RAMP_PIECE = 32.0
-RAMP_BACK = 6.0
-RAMP_LENGTHS = (56, 320, 8)
-RAMP_ANGLES = (10, 46, 5)
-#: A run left with no ramp at all: one tried again turning this much (its end's rim
-#: crossed over a few px)
-RAMP_WIDE_ANGLES = (50, 81, 5)
-#: Two ends this near are the same run's (px)
-RUN_REACH = 260.0
-RAMP_GRADE = 0.42
-#: The ground at most this far over it along the way (px), over its last RAMP_FOOT px
-RAMP_SUNK = 3.0
-RAMP_FOOT = 44.0
-RAMP_FOOT_SUNK = 14.0
-#: The ground at its foot no steeper than this along its way (read RAMP_PROBE px each
-#: way: no ramp ending against a cliff)
-RAMP_FOOT_SLOPE = 0.9
-RAMP_PROBE = 16.0
-#: A px of ramp standing clear of the ground (a slab in the air, off the roads) costs
-#: this many px of length
-RAMP_AIR_COST = 1.5
-#: Over a road: this far over it at least (px: the karts pass under)
-RAMP_OVER_ROAD = 22.0
-#: Its sides drawn down to the ground where it is this near (px), this far into it;
-#: else a slab this thick
-SKIRT_MAX = 20.0
-SKIRT_IN = 3.0
-SLAB = 5.0
-#: The engine's style of a drawn ramp (hub-platforms.ts PLATFORM_STYLES)
-RAMP_STYLE = 1
-#: Props this near a ramp or a low strip count as under it (px)
+#: The jumps of their own: where (px; the player's spot), what they jump toward (px)
+LAUNCH_RAMPS = [{"at": (18152, 14388), "toward": (19210, 14540)}]
+LAUNCH_TYPE = "launchramp"
+#: Their place moved this far at most (px, every RAMP_NUDGE_STEP), their footprint
+#: (px along their way before and beyond their middle, across) off the roads and water
+RAMP_NUDGE = 48
+RAMP_NUDGE_STEP = 8
+RAMP_FOOT = (120.0, 110.0, 30.0)
+
+#: A surface's grid (px)
+SURFACE_CELL = 6.0
+#: Two pieces' middles this near (px) make one surface (a half tunnel's segments)
+SURFACE_JOIN = 60.0
+#: Round a lens, beyond its rim: cleared this far (px)
+SURFACE_CLEAR = 260.0
+#: Props this near a low strip count as under it (px); a strip this far over the
+#: ground at most has the removable props under it removed
 UNDER = 10.0
-#: A strip this far over the ground at most has the removable props under it removed
 LOW = 40.0
 
 #: A jump's speeds simulated (px per tick: a crawl to 200cc boosted and more)
@@ -135,7 +127,7 @@ IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
            "squirrel", "monkey", "crocodile", "scorpion", "reindeer", "fox", "owl",
            "frog", "flamingo", "turtle", "lizard", "ibex", "hare", "parrot", "bat",
            "penguin")
-#: The props a jump's corridor or a ramp may take the place of
+#: The props a jump's corridor or a ship's surroundings may take the place of
 REMOVABLE = CLEARED + ("aliendebris", "bush", "log", "hoodoo", "basalt", "crystal",
                        "petrified", "ruinblock", "ruinbroken", "ruincolumn",
                        "ruinfallen")
@@ -152,6 +144,10 @@ def _flag(attrs, cell, x, y):
 def _inside(h, cell, x, y, margin=64):
     return margin <= x <= (h.shape[1] - 1) * cell - margin and \
         margin <= y <= (h.shape[0] - 1) * cell - margin
+
+
+def is_surface(platform):
+    return "heights" in platform
 
 
 def prop_variant(prop, name):
@@ -185,21 +181,61 @@ class Frame:
                 self.base + (z + self.grade * y) * self.k)
 
     def to_model(self, x, y):
-        """A map point in the model's frame (x, y)"""
+        """Map points (arrays or numbers) in the model's frame (x, y)"""
         ox, oy = (x - self.x) / self.k, -(y - self.y) / self.k
         return ox * self.cos + oy * self.sin, -ox * self.sin + oy * self.cos
 
 
+def _profile(top, r):
+    """A profile's height at r (its points by decreasing r), clamped to its ends"""
+    rs = np.array([p[0] for p in top], float)[::-1]
+    zs = np.array([p[1] for p in top], float)[::-1]
+    return np.interp(r, rs, zs)
+
+
+def lens_top(lens, x, y):
+    """A lens' top over points of the ground (model x, y), as it lies tilted: its
+    heights, NaN beyond its rim (hub-platforms.ts lensTop: the same)"""
+    c, s = math.cos(lens["tilt"]), math.sin(lens["tilt"])
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    z = np.zeros_like(x)
+    out = np.zeros(x.shape, bool)
+    for _ in range(4):
+        r = np.hypot(x, (y - z * s) / c)
+        out |= r > lens["radius"]
+        z = _profile(lens["top"], r)
+    return np.where(out, np.nan, z * c - ((y - z * s) / c) * s + lens["lift"])
+
+
+def shape_top(shape, frame, x, y):
+    """A lens' or a ridge's heights (px) at map points (arrays), NaN off it"""
+    mx, my = frame.to_model(x, y)
+    if "lens" in shape:
+        z = lens_top(shape["lens"], mx, my)
+    else:
+        ridge = shape["ridge"]
+        xs = [p[0] for p in ridge["top"]]
+        z = np.where((np.abs(my) <= ridge["half"]) & (mx >= min(xs)) & (mx <= max(xs)),
+                     _profile(ridge["top"], mx), np.nan)
+    return frame.base + (z + frame.grade * my) * frame.k
+
+
+def _shapes(prop, name, frame):
+    shapes = PLATFORM_PROPS.get(name, {})
+    return shapes.get(str(frame.variant), shapes.get("0", []))
+
+
 def prop_platforms(props, prop_types, h, cell):
-    """The props' own strips (PLATFORM_PROPS) on the map: [(platform, prop's index)]"""
+    """The props' own strips (PLATFORM_PROPS) on the map: [(strip, prop's index)]"""
     out = []
     for n, prop in enumerate(props):
         name = prop_types[prop[0]]
-        strips = PLATFORM_PROPS.get(name)
-        if not strips:
+        if name not in PLATFORM_PROPS:
             continue
         frame = Frame(prop, name, h, cell)
-        for strip in strips.get(str(frame.variant), strips.get("0", [])):
+        for strip in _shapes(prop, name, frame):
+            if "a" not in strip:
+                continue
             platform = {
                 "a": [round(float(v), 1) for v in frame.to_map(strip["a"])],
                 "b": [round(float(v), 1) for v in frame.to_map(strip["b"])],
@@ -212,6 +248,77 @@ def prop_platforms(props, prop_types, h, cell):
                     platform[key] = strip[key]
             out.append((platform, n))
     return out
+
+
+def prop_surfaces(props, prop_types, h, cell):
+    """The props' lenses and ridges (PLATFORM_PROPS) sampled on a grid, the pieces of
+    a type that touch on one (the highest of them at each point): [(surface, the
+    props' indices, its lens' middle and reach (x, y, px) or None)]"""
+    pieces = []
+    for n, prop in enumerate(props):
+        name = prop_types[prop[0]]
+        if name not in PLATFORM_PROPS:
+            continue
+        frame = Frame(prop, name, h, cell)
+        for shape in _shapes(prop, name, frame):
+            if "a" in shape:
+                continue
+            if "lens" in shape:
+                reach = shape["lens"]["radius"] * frame.k
+            else:
+                reach = math.hypot(shape["ridge"]["half"], max(
+                    abs(p[0]) for p in shape["ridge"]["top"])) * frame.k
+            pieces.append((n, name, frame, shape, reach))
+    # (the pieces of a type whose middles are near: one surface)
+    groups = []
+    for piece in pieces:
+        near = [g for g in groups if g[0][1] == piece[1] and "ridge" in piece[3] and any(
+            math.hypot(q[2].x - piece[2].x, q[2].y - piece[2].y) < SURFACE_JOIN
+            for q in g)]
+        for g in near[1:]:
+            near[0].extend(g)
+            groups.remove(g)
+        (near[0] if near else groups.append([]) or groups[-1]).append(piece)
+    out = []
+    for group in groups:
+        x0 = math.floor(min(p[2].x - p[4] for p in group) / SURFACE_CELL) * SURFACE_CELL
+        y0 = math.floor(min(p[2].y - p[4] for p in group) / SURFACE_CELL) * SURFACE_CELL
+        cols = int(math.ceil((max(p[2].x + p[4] for p in group) - x0) / SURFACE_CELL)) + 1
+        rows = int(math.ceil((max(p[2].y + p[4] for p in group) - y0) / SURFACE_CELL)) + 1
+        gx, gy = np.meshgrid(x0 + np.arange(cols) * SURFACE_CELL,
+                             y0 + np.arange(rows) * SURFACE_CELL)
+        top = np.full(gx.shape, np.nan)
+        for _, _, frame, shape, _ in group:
+            top = np.fmax(top, shape_top(shape, frame, gx, gy))
+        # (its grid cut to what it covers)
+        there = ~np.isnan(top)
+        jj, ii = np.nonzero(there.any(axis=1))[0], np.nonzero(there.any(axis=0))[0]
+        top = top[jj[0]:jj[-1] + 1, ii[0]:ii[-1] + 1]
+        surface = {
+            "x": x0 + int(ii[0]) * SURFACE_CELL, "y": y0 + int(jj[0]) * SURFACE_CELL,
+            "cell": SURFACE_CELL, "cols": int(top.shape[1]),
+            "heights": [None if np.isnan(v) else round(float(v), 1)
+                        for v in top.ravel()],
+        }
+        lens = next(((p[2].x, p[2].y, p[4]) for p in group if "lens" in p[3]), None)
+        out.append((surface, [p[0] for p in group], lens))
+    return out
+
+
+def surface_at(surface, x, y):
+    """A surface's height at (x, y) (between its grid's points), None off it
+    (hub-platforms.ts surfaceAt)"""
+    cols, heights, cell = surface["cols"], surface["heights"], surface["cell"]
+    gx, gy = (x - surface["x"]) / cell, (y - surface["y"]) / cell
+    i, j = int(math.floor(gx)), int(math.floor(gy))
+    if i < 0 or j < 0 or i + 1 >= cols or (j + 1) * cols + i + 1 >= len(heights):
+        return None
+    a, b = heights[j * cols + i], heights[j * cols + i + 1]
+    c, d = heights[(j + 1) * cols + i], heights[(j + 1) * cols + i + 1]
+    if None in (a, b, c, d):
+        return None
+    fx, fy = gx - i, gy - j
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 
 def _axis(platform):
@@ -234,123 +341,34 @@ def strip_at(platform, x, y, margin=0.0):
     return platform["a"][2] + (platform["b"][2] - platform["a"][2]) * k
 
 
-def loose_ends(platforms, h, cell):
-    """The strips' ends no other strip carries on, off the ground: [(strip's index, x,
-    y, height, the way out of it (unit))]"""
-    out = []
-    for n, platform in enumerate(platforms):
-        ux, uy, _ = _axis(platform)
-        for end, way in ((platform["a"], -1), (platform["b"], 1)):
-            px, py = end[0] + way * ux * 3, end[1] + way * uy * 3
-            on = any(k != n and (z := strip_at(other, px, py)) is not None and
-                     abs(z - end[2]) < STEP + 2 for k, other in enumerate(platforms))
-            if not on and end[2] - height_at(h, cell, end[0], end[1]) > STEP:
-                out.append((n, end[0], end[1], end[2], (way * ux, way * uy)))
-    return out
-
-
-def lay_ramp(end, h, attrs, cell, bodies, props, prop_types, removed, rng,
-             angles=RAMP_ANGLES):
-    """The ramp from a loose end (x, y, height, the way out) to the ground beside it:
-    the cheapest straight one (short, gentle) whose line stays over the ground down to
-    its foot, clear of the roads' headroom, of the prop's own rock (`bodies`: [(Frame,
-    boxes)]) and of anything built. Returns its pieces (platforms, drawn) and the
-    props under it (indices, removable), or None"""
-    ex, ey, top, (ox, oy) = end
-    pxy = np.array([(p[1], p[2]) for p in props], float).reshape(-1, 2)
+def place_ramp(ramp, h, attrs, cell, rng):
+    """A jump of its own: [x, y, its turn (degrees)] at its place moved a little, its
+    footprint off the roads and the water, on the evenest ground, as near as can be;
+    its model's -y (its lip) toward its target"""
+    (x0, y0), (tx, ty) = ramp["at"], ramp["toward"]
     best = None
-    for side in (1, -1):
-        for angle in range(*angles):
-            a = math.radians(angle)
-            dx = math.cos(a) * ox - side * math.sin(a) * oy
-            dy = math.cos(a) * oy + side * math.sin(a) * ox
-            mx, my = -dy, dx
-            for length in range(*RAMP_LENGTHS):
-                fx, fy = ex + dx * length, ey + dy * length
-                if not _inside(h, cell, fx, fy):
-                    break
-                foot = height_at(h, cell, fx, fy)
-                grade = (foot - top) / length
-                if abs(grade) > RAMP_GRADE:
-                    continue
-                if _flag(attrs, cell, fx, fy) & (A_WATER | A_LAVA | A_BRIDGE | A_ROAD):
-                    continue
-                slope = (height_at(h, cell, fx + dx * RAMP_PROBE, fy + dy * RAMP_PROBE) -
-                         height_at(h, cell, fx - dx * RAMP_PROBE, fy - dy * RAMP_PROBE)
-                         ) / (2 * RAMP_PROBE)
-                if abs(slope) > RAMP_FOOT_SLOPE:
-                    continue
-                cost = length * (1 + 2 * abs(grade)) + 0.2 * angle + rng.uniform(0, 0.5)
-                if best is not None and cost >= best[0]:
-                    continue
-                ok = True
-                for q in np.arange(0.0, length + 0.1, 6.0):
-                    line = top + grade * q
-                    for c in (-RAMP_HALF, 0.0, RAMP_HALF):
-                        x, y = ex + dx * q + mx * c, ey + dy * q + my * c
-                        gap = line - height_at(h, cell, x, y)
-                        flag = _flag(attrs, cell, x, y)
-                        if c == 0.0 and gap > SKIRT_MAX and not flag & A_ROAD:
-                            cost += 6.0 * RAMP_AIR_COST
-                        if gap < -(RAMP_FOOT_SUNK if q > length - RAMP_FOOT else RAMP_SUNK):
-                            ok = False
-                        elif flag & (A_WATER | A_LAVA | A_BRIDGE):
-                            ok = False
-                        elif flag & A_ROAD and gap < RAMP_OVER_ROAD:
-                            ok = False
-                        elif q >= 10 and any(
-                                x0 <= m[0] <= x1 and y0 <= m[1] <= y1
-                                for frame, boxes in bodies
-                                for m in [frame.to_model(x, y)]
-                                for x0, y0, x1, y1 in boxes):
-                            ok = False
-                        if not ok:
-                            break
-                    if not ok:
-                        break
-                if not ok or (best is not None and cost >= best[0]):
-                    continue
-                # (what stands under it: plants removed, anything else in the way)
-                under = []
-                if len(pxy):
-                    t = (pxy[:, 0] - ex) * dx + (pxy[:, 1] - ey) * dy
-                    s = (pxy[:, 0] - ex) * mx + (pxy[:, 1] - ey) * my
-                    hit = np.nonzero((t > 8) & (t < length + UNDER) &
-                                     (np.abs(s) < RAMP_HALF + UNDER) & ~removed)[0]
-                    for i in hit:
-                        name = prop_types[props[i][0]]
-                        if name in IGNORED or name in RAMPED:
-                            continue
-                        if name not in REMOVABLE:
-                            ok = False
-                            break
-                        under.append(int(i))
-                if ok:
-                    best = (cost, dx, dy, length, grade, under)
+    for dy in range(-RAMP_NUDGE, RAMP_NUDGE + 1, RAMP_NUDGE_STEP):
+        for dx in range(-RAMP_NUDGE, RAMP_NUDGE + 1, RAMP_NUDGE_STEP):
+            x, y = x0 + dx, y0 + dy
+            d = math.hypot(tx - x, ty - y)
+            ux, uy = (tx - x) / d, (ty - y) / d
+            foot = [(x + ux * a - uy * c, y + uy * a + ux * c)
+                    for a in np.arange(-RAMP_FOOT[0], RAMP_FOOT[1] + 1, 10.0)
+                    for c in (-RAMP_FOOT[2], 0.0, RAMP_FOOT[2])]
+            if any(_flag(attrs, cell, px, py) & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA)
+                   for px, py in foot):
+                continue
+            ground = np.array([height_at(h, cell, px, py) for px, py in foot])
+            # (its ground: even across it, not falling away behind its foot)
+            cost = math.hypot(dx, dy) + 4 * float(np.abs(
+                ground.reshape(-1, 3) - ground.reshape(-1, 3)[:, 1:2]).max()) + \
+                rng.uniform(0, 0.5)
+            if best is None or cost < best[0]:
+                best = (cost, x, y, ux, uy)
     if best is None:
         return None
-    _, dx, dy, length, grade, under = best
-    mx, my = -dy, dx
-
-    def skirt(q):
-        gap = max(top + grade * q - height_at(h, cell, ex + dx * q + mx * c,
-                                              ey + dy * q + my * c)
-                  for c in (-RAMP_HALF, 0.0, RAMP_HALF))
-        return round(max(gap, 0.0) + SKIRT_IN, 1) if gap <= SKIRT_MAX else SLAB
-
-    cuts = np.linspace(-RAMP_BACK, length,
-                       int(math.ceil((length + RAMP_BACK) / RAMP_PIECE)) + 1)
-    pieces = []
-    for q0, q1 in zip(cuts[:-1], cuts[1:]):
-        pieces.append({
-            "a": [round(ex + dx * q0, 1), round(ey + dy * q0, 1),
-                  round(top + grade * q0, 1)],
-            "b": [round(ex + dx * q1, 1), round(ey + dy * q1, 1),
-                  round(top + grade * q1, 1)],
-            "half": RAMP_HALF, "draw": RAMP_STYLE,
-            "skirt": [skirt(max(q0, 0.0)), skirt(q1)],
-        })
-    return pieces, under
+    _, x, y, ux, uy = best
+    return [int(x), int(y), int(round(math.degrees(math.atan2(ux, uy)))) % 360]
 
 
 def simulate(platform, h, attrs, cell, speed):
@@ -374,9 +392,10 @@ def simulate(platform, h, attrs, cell, speed):
 def launch_corridors(platforms, h, attrs, cell):
     """Each launching strip's corridor: (its lip x, y, its way (unit), the farthest
     it reaches beyond the lip, the run-up's start before its run's foot (px back from
-    the lip))"""
+    the lip), its run's length, its half width)"""
+    strips = [p for p in platforms if not is_surface(p)]
     out = []
-    for platform in platforms:
+    for platform in strips:
         if "launch" not in platform:
             continue
         ux, uy, length = _axis(platform)
@@ -385,7 +404,7 @@ def launch_corridors(platforms, h, attrs, cell):
         back = length
         end = platform["a"]
         for _ in range(8):
-            prev = next((p for p in platforms if p is not platform and
+            prev = next((p for p in strips if p is not platform and
                          math.hypot(p["b"][0] - end[0], p["b"][1] - end[1]) < 2), None)
             if prev is None:
                 break
@@ -405,118 +424,107 @@ def in_corridor(corridor, x, y):
     return -back <= t < -run and s <= half + LAND_HALF
 
 
+def lens_rings(props, prop_types, h, cell):
+    """The lenses' surroundings to keep clear: [(x, y, from, to: px from its middle)]"""
+    out = []
+    for prop in props:
+        name = prop_types[prop[0]]
+        for shape in PLATFORM_PROPS.get(name, {}).get("0", []):
+            if "lens" in shape:
+                reach = shape["lens"]["radius"] * prop[3] / 100 * HUB_PROP_SCALE
+                out.append((prop[1], prop[2], reach, reach + SURFACE_CLEAR))
+    return out
+
+
 def lay_platforms(props, prop_types, h, attrs, cell, seed):
     """The island's platforms (see the module): `props` once every prop is where it
     stays, `h` the heights as exported (px), `attrs` the flags. Returns the props (the
-    plants and debris under the ramps, the low strips and the jumps' corridors
-    removed) and island.json's `platforms`"""
+    jumps of their own added; the rocks and debris under the low strips, in the
+    jumps' corridors and round the lenses removed) and island.json's `platforms`"""
     rng = np.random.default_rng(seed)
+    props = list(props)
+    removed = np.zeros(len(props) + len(LAUNCH_RAMPS), bool)
+    placed = []
+    for ramp in LAUNCH_RAMPS:
+        spot = place_ramp(ramp, h, attrs, cell, rng)
+        if spot is None:
+            print("platforms: no room for the jump at (%d, %d)" % ramp["at"])
+            continue
+        props.append([prop_types.index(LAUNCH_TYPE), spot[0], spot[1], 100, spot[2]])
+        placed.append(spot)
     own = prop_platforms(props, prop_types, h, cell)
-    platforms = [p for p, _ in own]
-    removed = np.zeros(len(props), bool)
-    # The ramps at the loose ends of the ramped types' runs
-    ramped = [k for k, (_, n) in enumerate(own) if prop_types[props[n][0]] in RAMPED]
-    bodies = []
-    for n, prop in enumerate(props):
-        name = prop_types[prop[0]]
-        if name in BODIES:
-            frame = Frame(prop, name, h, cell)
-            if frame.variant in BODIES[name]:
-                bodies.append((frame, BODIES[name][frame.variant]))
-    run = [platforms[k] for k in ramped]
-    ramps, open_ends = [], []
-    for angles in (RAMP_ANGLES, RAMP_WIDE_ANGLES):
-        ends = open_ends if open_ends else loose_ends(run, h, cell)
-        open_ends = []
-        for end in ends:
-            _, x, y, z, way = end
-            # (the wider turn: only for a run with no ramp yet)
-            if angles is RAMP_WIDE_ANGLES and any(
-                    math.hypot(r[0]["a"][0] - x, r[0]["a"][1] - y) < RUN_REACH
-                    for r in ramps):
-                open_ends.append(end)
-                continue
-            near = [b for b in bodies if math.hypot(b[0].x - x, b[0].y - y) < 500]
-            found = lay_ramp((x, y, z, way), h, attrs, cell, near, props, prop_types,
-                             removed, rng, angles)
-            if found is None:
-                open_ends.append(end)
-                continue
-            pieces, under = found
-            removed[under] = True
-            ramps.append(pieces)
-    loose = len(open_ends)
-    for pieces in ramps:
-        platforms += pieces
-    # The jumps' corridors, the low strips: nothing removable left there
+    surfaces = prop_surfaces(props, prop_types, h, cell)
+    platforms = [p for p, _ in own] + [s for s, _, _ in surfaces]
+    # The jumps' corridors, the lenses' surroundings, the low strips: nothing
+    # removable left there
     corridors = launch_corridors(platforms, h, attrs, cell)
-    owners = {n for _, n in own}
+    rings = lens_rings(props, prop_types, h, cell)
+    owners = {n for _, n in own} | {n for _, ns, _ in surfaces for n in ns}
     for n, prop in enumerate(props):
         name = prop_types[prop[0]]
-        if removed[n] or n in owners or name in IGNORED or name not in REMOVABLE:
+        if n in owners or name in IGNORED or name not in REMOVABLE:
             continue
         x, y = prop[1], prop[2]
-        if any(in_corridor(c, x, y) for c in corridors):
-            removed[n] = True
-            continue
         ground = height_at(h, cell, x, y)
-        if any((z := strip_at(p, x, y, UNDER)) is not None and z - ground < LOW
-               for p in platforms):
-            removed[n] = True
+        removed[n] = any(in_corridor(c, x, y) for c in corridors) or \
+            any(r0 < math.hypot(x - cx, y - cy) < r1 for cx, cy, r0, r1 in rings) or \
+            any((z := strip_at(p, x, y, UNDER)) is not None and z - ground < LOW
+                for p, _ in own)
     for platform in platforms:
         if "launch" in platform:
-            flights = [simulate(platform, h, attrs, cell, v) for v in (1.0, 2.0, 3.0, 4.0)]
+            speeds = (1.0, 2.0, 3.0, 4.0)
+            flights = [simulate(platform, h, attrs, cell, v) for v in speeds]
             print("platforms: jump from (%d, %d): %s" % (
                 platform["b"][0], platform["b"][1], ", ".join(
                     "%d px in %d ticks at %.0f px/tick" % (f[2], f[3], v)
-                    for f, v in zip(flights, (1.0, 2.0, 3.0, 4.0)))))
-    print("platforms: %d strips on %d props, %d ramps (%d pieces; %s), %d loose ends "
-          "left open, %d props removed" % (
-              len(own), len(owners), len(ramps), sum(len(r) for r in ramps),
-              ", ".join("(%d, %d) to (%d, %d)" % (*r[0]["a"][:2], *r[-1]["b"][:2])
-                        for r in ramps), loose, int(removed.sum())))
+                    for f, v in zip(flights, speeds))))
+    print("platforms: %d strips and %d surfaces (%d points) on %d props, %d jumps "
+          "placed (%s), %d props removed" % (
+              len(own), len(surfaces), sum(len(s["heights"]) for s, _, _ in surfaces),
+              len(owners), len(placed),
+              ", ".join("(%d, %d) turned %d" % tuple(s) for s in placed),
+              int(removed.sum())))
     return [p for p, r in zip(props, removed) if not r], platforms
 
 
 def platform_faults(platforms, h, attrs, props, prop_types, cell):
-    """The exported platforms' faults: [why]. A strip out of the island; a drawn ramp
-    too steep, its foot off the ground; a jump landing in the water, on a road's
+    """The exported platforms' faults: [why]. A strip out of the island; an empty
+    surface; a jump of LAUNCH_RAMPS missing; a jump landing in the water, on a road's
     bridge or out of the island at one of FLIGHT_SPEEDS, anything but the animals in
-    its corridor"""
+    its corridor or round a lens"""
     faults = []
     for platform in platforms:
+        if is_surface(platform):
+            if all(v is None for v in platform["heights"]):
+                faults.append("an empty surface at (%d, %d)" % (platform["x"],
+                                                                platform["y"]))
+            continue
         for end in (platform["a"], platform["b"]):
             if not _inside(h, cell, end[0], end[1]):
                 faults.append("a platform's end out of the island at (%d, %d)" %
                               tuple(end[:2]))
-        ux, uy, length = _axis(platform)
-        if "draw" in platform:
-            grade = abs(platform["b"][2] - platform["a"][2]) / length
-            if grade > RAMP_GRADE + 0.02:
-                faults.append("a ramp's grade %.2f at (%d, %d)" % (
-                    grade, *platform["a"][:2]))
-            bx, by, bz = platform["b"]
-            last = not any(p is not platform and "draw" in p and
-                           math.hypot(p["a"][0] - bx, p["a"][1] - by) < 2
-                           for p in platforms)
-            if last and abs(bz - height_at(h, cell, bx, by)) > 2:
-                faults.append("a ramp's foot %.1f px off the ground at (%d, %d)" % (
-                    bz - height_at(h, cell, bx, by), bx, by))
-    for platform in platforms:
-        if "launch" not in platform:
-            continue
+    launches = [p for p in platforms if "launch" in p]
+    ramps = sum(prop_types[p[0]] == LAUNCH_TYPE for p in props) \
+        if LAUNCH_TYPE in prop_types else 0
+    if ramps != len(LAUNCH_RAMPS) or len(launches) < ramps:
+        faults.append("%d jumps of their own, %d launching strips (%d wanted)" % (
+            ramps, len(launches), len(LAUNCH_RAMPS)))
+    for platform in launches:
         for v in FLIGHT_SPEEDS:
             x, y, reach, _, flag = simulate(platform, h, attrs, cell, v)
             if flag & (A_WATER | A_LAVA | A_BRIDGE) or not _inside(h, cell, x, y):
                 faults.append("the jump from (%d, %d) at %.1f px/tick lands badly at "
                               "(%d, %d)" % (*platform["b"][:2], v, x, y))
     corridors = launch_corridors(platforms, h, attrs, cell)
-    owners = set(PLATFORM_PROPS)
+    rings = lens_rings(props, prop_types, h, cell)
     for prop in props:
         name = prop_types[prop[0]]
-        if name in IGNORED or name in owners:
+        if name in IGNORED or name in PLATFORM_PROPS:
             continue
-        if any(in_corridor(c, prop[1], prop[2]) for c in corridors):
-            faults.append("a %s in a jump's corridor at (%d, %d)" % (
-                name, prop[1], prop[2]))
+        x, y = prop[1], prop[2]
+        if any(in_corridor(c, x, y) for c in corridors):
+            faults.append("a %s in a jump's corridor at (%d, %d)" % (name, x, y))
+        elif name in REMOVABLE and any(r0 < math.hypot(x - cx, y - cy) < r1
+                                       for cx, cy, r0, r1 in rings):
+            faults.append("a %s round a lens at (%d, %d)" % (name, x, y))
     return faults

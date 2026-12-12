@@ -1382,7 +1382,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the animals in their biomes, moved in the shader: wildlife.py)
               "squirrel", "monkey", "crocodile", "scorpion", "reindeer", "fox", "owl",
               "frog", "flamingo", "turtle", "lizard", "ibex", "hare", "parrot", "bat",
-              "penguin"]
+              "penguin",
+              # (a jump of its own: the gangway that was on the alien ship, at the
+              # crash crater's entrance; platforms.py LAUNCH_RAMPS)
+              "launchramp"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3336,9 +3339,9 @@ def export(data, out_dir, holes=()):
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
                               road_halves, CELL, SEED + 2890)
-    # The props driven onto (platforms.py): their strips, the ramps up to them, their
-    # jumps' landings cleared (last of the props, on the heights as written: every
-    # other prop stays where it was)
+    # The props driven onto (platforms.py): their strips and surfaces, the jumps of
+    # their own placed, their landings cleared (last of the props, on the heights as
+    # written: every other prop stays where it was)
     props, platforms = lay_platforms(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
                                      SEED + 2900)
     rcols, rrows = W // REGION, H // REGION
@@ -3462,9 +3465,9 @@ def export(data, out_dir, holes=()):
         # The boost pads: [x, y, their way (degrees, map px), the ground's height at
         # their back and front ends] (boost_pads.py, hub-boost.ts)
         "boostPads": boost_pads,
-        # The props driven onto and the ramps up to them: strips from a to b (x, y,
-        # height, map px), half their driven width, their rims (platforms.py,
-        # hub-platforms.ts)
+        # The props driven onto: strips from a to b (x, y, height, map px), half
+        # their driven width, their rims; surfaces, their heights on a grid
+        # (platforms.py, hub-platforms.ts)
         "platforms": platforms,
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief

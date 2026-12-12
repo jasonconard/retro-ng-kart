@@ -30,10 +30,11 @@ import type { Island, IslandProp } from "./island";
  * on the tunnel it faces along (`attendAlong`). The tubes' props stand on the floor
  * of the tunnel whose axis they are on.
  *
- * The props driven onto (hub-platforms.ts, island.json's `platforms`: a ship's gangway, a
- * half tunnel's roof) are grounds of their own over the island's, chosen by the same
- * height: out of the tunnels, the kart is on the highest platform it can step onto, else
- * on the island (under a platform: stopped where it is too low to pass).
+ * The props driven onto (hub-platforms.ts, island.json's `platforms`: a ship's hull,
+ * a jump's ramp, a half tunnel's rock) are grounds of their own over the island's,
+ * chosen by the same height: out of the tunnels, the kart is on the highest platform
+ * it can step onto, else on the island (under a platform: stopped where it is too
+ * low to pass).
  */
 export interface IslandTunnel {
   /** Its portals: x, y (map px), the floor's height there (px) */
@@ -387,8 +388,9 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   /**
-   * The ground out of the tunnels: a platform's lane (a road, whatever is under it), its
-   * rim (a wall); under a platform too low to pass, a wall; else the island's
+   * The ground out of the tunnels: a platform's lane (a road, whatever is under
+   * it), its rim (a wall); under a platform too low to pass, a wall; else the
+   * island's
    */
   private platformGround(x: number, y: number): number {
     const platforms = this.platforms;
@@ -399,15 +401,17 @@ export class TunnelTerrain implements TerrainProvider {
     if (on) {
       return on.rim ? 0 : this.island.info.roadGround;
     }
+    const height = this.island.heightAt(x, y);
     const over = platforms.over(x, y, this.level);
     if (
       over !== Infinity &&
-      over - Math.max(this.level, this.island.heightAt(x, y)) <
-        PLATFORM_HEADROOM
+      over - Math.max(this.level, height) < PLATFORM_HEADROOM
     ) {
       return 0;
     }
-    return this.island.ground(x, y);
+    // (a prop's shape under the relief there, a half tunnel's rock in its slope: its
+    // solid is not in the way)
+    return this.island.ground(x, y, !platforms.buried(x, y, height));
   }
 
   /** On a tunnel's floor, a climbing lane's or a platform's: not the island's ground */
