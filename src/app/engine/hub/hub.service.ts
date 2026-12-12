@@ -94,6 +94,7 @@ import {
 } from "./weather/hub-weather-fx";
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
+import { HubDecks } from "./hub-decks";
 import { HubPlatforms } from "./hub-platforms";
 import {
   HubCircuitFeatures,
@@ -392,6 +393,8 @@ export class HubService {
   private boostPads: HubBoostPads | null = null;
   /** The props driven onto: their chevrons (hub-platforms.ts) */
   private platforms: HubPlatforms | null = null;
+  /** The decks along curved lines: their roadway, rails and piers (hub-decks.ts) */
+  private decks: HubDecks | null = null;
   private featureList: HubCircuitFeatures[] = [];
   /** When the pause began (a spin-out waits with it) */
   private pausedAt = -1;
@@ -525,6 +528,12 @@ export class HubService {
       this.platforms = new HubPlatforms(
         this.scene,
         island.info.platforms ?? []
+      );
+      this.decks = new HubDecks(
+        this.scene,
+        this.farScene,
+        island.info.decks ?? [],
+        (x, y) => island.biomeIndexAt(x, y)
       );
       // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
@@ -847,6 +856,8 @@ export class HubService {
     this.boostPads = null;
     this.platforms?.dispose();
     this.platforms = null;
+    this.decks?.dispose();
+    this.decks = null;
     this.chunks?.dispose();
     this.props?.dispose();
     this.farLandmarks?.dispose();
@@ -1289,7 +1300,8 @@ export class HubService {
   private inPit(x: number, y: number): boolean {
     return (
       (this.features?.pitAt(x, y) ?? false) &&
-      !(this.terrain?.sheltered(x, y) ?? false)
+      !(this.terrain?.sheltered(x, y) ?? false) &&
+      !(this.terrain?.perchedAt(x, y) ?? false)
     );
   }
 
@@ -1940,6 +1952,7 @@ export class HubService {
     this.particles.group.visible =
       this.terrain.inside < 0 && !this.terrain.sheltered(x, y);
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
+    this.decks?.update(camera.x, camera.y, this.hole);
     const [near, far] = fogRange(local.fog);
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);

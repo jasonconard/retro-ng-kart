@@ -1,6 +1,6 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
 import { cutShare, shoreAt } from "./hub-shore";
-import type { IslandPlatform } from "./hub-platforms";
+import type { IslandDeck, IslandPlatform } from "./hub-platforms";
 import type { IslandTunnel } from "./hub-tunnels";
 
 /**
@@ -183,6 +183,8 @@ export interface IslandInfo {
   }[];
   /** The props driven onto (hub-platforms.ts, tools/hub/platforms.py) */
   platforms?: IslandPlatform[];
+  /** The decks along curved lines (hub-platforms.ts, hub-decks.ts, tools/hub/decks.py) */
+  decks?: IslandDeck[];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**

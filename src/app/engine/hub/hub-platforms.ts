@@ -28,6 +28,18 @@ import { Belts, PERIOD } from "../world/belts";
  * the water); under one, the island as it is, but a platform too low over it to pass
  * (PLATFORM_HEADROOM) is a wall. A strip's rims stop the kart; an open side or end,
  * a surface's edge, let it fall (it takes off).
+ *
+ * The decks (tools/hub/decks.py, island.json's `decks`; drawn by hub-decks.ts) are
+ * grounds of the same kind along a curved line: a roadway `half` wide either side of
+ * its centre line (a point every 16 px: x, y, height), climbing or going down, banked
+ * a little, over the void, the water or dry ground at any height, its guard rails
+ * walls where it has them (`rails`), its open sides and nothing else letting the kart
+ * fall onto what lies under it (the ground, the water, another deck). Its piers are
+ * thin walls for a kart under it only (`pier`). Two decks, or two stretches of one,
+ * may lie one over the other: each kart is on the one it came by, as on any platform
+ * (its height). Asked by the same PlatformSet (a deck's line cut in spans of
+ * DECK_SPAN segments, each a platform of its own with its box). A deck's inner edge's
+ * radius must stay positive (the tool checks it: its mitres never cross on it).
  */
 export interface IslandStrip {
   /** Its ends: x, y (map px), its height there (px) */
@@ -58,6 +70,77 @@ export interface IslandSurface {
 }
 
 export type IslandPlatform = IslandStrip | IslandSurface;
+
+/** A deck along a curved line (tools/hub/decks.py) */
+export interface IslandDeck {
+  id: string;
+  /** How it is drawn (hub-decks.ts): planks on trestle bents, slabs on stone arches */
+  style: "trestle" | "stone";
+  /** Half its driven width (px), its guard rails' width beyond it */
+  half: number;
+  rim: number;
+  /** Its centre line's points: x, y (map px), its height there (px) */
+  line: [number, number, number][];
+  /** Its cross slope at each point (tan: the left of its way raised when positive) */
+  bank?: number[];
+  /** Its railed stretches: from point, to point, sides (1: left of its way, 2: right) */
+  rails: [number, number, number][];
+  /**
+   * Its piers: x, y on its line, the deck's height there, its left then right foot
+   * (x, y, the ground's height)
+   */
+  piers: number[][];
+}
+
+/**
+ * A deck's height on its axis, a share `t` of the way from its point `k` to the next:
+ * a smooth curve through its points (Catmull-Rom: no break of slope at a point, where
+ * a kart at speed would take off; decks.py deck_height: the same)
+ */
+export function deckHeight(
+  line: readonly (readonly number[])[],
+  k: number,
+  t: number
+): number {
+  const z0 = line[k][2];
+  const z1 = line[k + 1][2];
+  const before = line[Math.max(0, k - 1)][2];
+  const after = line[Math.min(line.length - 1, k + 2)][2];
+  const m0 = k > 0 ? (z1 - before) / 2 : z1 - z0;
+  const m1 = k + 2 < line.length ? (after - z0) / 2 : z1 - z0;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    (2 * t3 - 3 * t2 + 1) * z0 +
+    (t3 - 2 * t2 + t) * m0 +
+    (-2 * t3 + 3 * t2) * z1 +
+    (t3 - t2) * m1
+  );
+}
+
+/** A deck's line cut in spans of this many segments (each asked within its box) */
+export const DECK_SPAN = 8;
+/**
+ * px: a deck's end reaches this far beyond its last point, level (no gap at an
+ * abutment nor where it joins another deck, whatever their ends' angle)
+ */
+const DECK_END = 6;
+/** px: half a pier's thickness along the deck, its reach beyond its feet */
+export const PIER_HALF = 5;
+const PIER_REACH = 5;
+
+/** px: a point this far beyond a segment's mitre is still on it (no hairline gap) */
+const MITRE_EDGE = 1e-6;
+
+/** A deck readied: its segments' numbers */
+interface DeckFloor {
+  deck: IslandDeck;
+  /** Each segment's rails: bit 1 the left of its way, 2 the right */
+  rails: Uint8Array;
+  /** The line's way at each point (unit: its mitre is square to it) */
+  tx: Float64Array;
+  ty: Float64Array;
+}
 
 function isSurface(platform: IslandPlatform): platform is IslandSurface {
   return "heights" in platform;
@@ -231,9 +314,13 @@ export interface PlatformFloor {
   rim: boolean;
 }
 
-/** A platform readied: its box; a strip's axis */
+/** A platform readied: its box; a strip's axis; a deck's span (its segments) */
 interface Ready {
-  platform: IslandPlatform;
+  platform: IslandPlatform | null;
+  deck: DeckFloor | null;
+  /** A deck's span: its first segment, the one after its last */
+  from: number;
+  to: number;
   ux: number;
   uy: number;
   length: number;
@@ -279,13 +366,22 @@ export class PlatformSet {
   /** A platform's height at the point last asked, its rim there (`at`) */
   private rimmed = false;
 
-  constructor(readonly platforms: readonly IslandPlatform[]) {
+  /** The decks' piers: x0, y0, x1, y1 (its feet, map px), the deck's height there */
+  private readonly piers: number[] = [];
+
+  constructor(
+    readonly platforms: readonly IslandPlatform[],
+    readonly decks: readonly IslandDeck[] = []
+  ) {
     this.ready = platforms.map((platform) => {
       let ready: Ready;
       if (isSurface(platform)) {
         const rows = Math.ceil(platform.heights.length / platform.cols);
         ready = {
           platform,
+          deck: null,
+          from: 0,
+          to: 0,
           ux: 0,
           uy: 0,
           length: 0,
@@ -301,6 +397,9 @@ export class PlatformSet {
         const reach = platform.half + Math.max(0, ...(platform.rims ?? [0, 0]));
         ready = {
           platform,
+          deck: null,
+          from: 0,
+          to: 0,
           ux: dx / length,
           uy: dy / length,
           length,
@@ -310,12 +409,147 @@ export class PlatformSet {
           y1: Math.max(platform.a[1], platform.b[1]) + reach,
         };
       }
-      this.box[0] = Math.min(this.box[0], ready.x0);
-      this.box[1] = Math.min(this.box[1], ready.y0);
-      this.box[2] = Math.max(this.box[2], ready.x1);
-      this.box[3] = Math.max(this.box[3], ready.y1);
+      this.grow(ready);
       return ready;
     });
+    // (the decks after the props' platforms: these keep their indices)
+    for (const deck of decks) {
+      const segments = deck.line.length - 1;
+      const floor: DeckFloor = {
+        deck,
+        rails: new Uint8Array(segments),
+        tx: new Float64Array(segments + 1),
+        ty: new Float64Array(segments + 1),
+      };
+      for (const [from, to, sides] of deck.rails) {
+        floor.rails.fill(sides, from, Math.min(to, segments));
+      }
+      for (let k = 0; k <= segments; k++) {
+        const a = deck.line[Math.max(0, k - 1)];
+        const b = deck.line[Math.min(segments, k + 1)];
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        floor.tx[k] = (b[0] - a[0]) / length;
+        floor.ty[k] = (b[1] - a[1]) / length;
+      }
+      const reach = deck.half + deck.rim;
+      for (let from = 0; from < segments; from += DECK_SPAN) {
+        const to = Math.min(segments, from + DECK_SPAN);
+        const ready: Ready = {
+          platform: null,
+          deck: floor,
+          from,
+          to,
+          ux: 0,
+          uy: 0,
+          length: 1,
+          x0: Infinity,
+          y0: Infinity,
+          x1: -Infinity,
+          y1: -Infinity,
+        };
+        for (let k = from; k <= to; k++) {
+          ready.x0 = Math.min(ready.x0, deck.line[k][0] - reach);
+          ready.y0 = Math.min(ready.y0, deck.line[k][1] - reach);
+          ready.x1 = Math.max(ready.x1, deck.line[k][0] + reach);
+          ready.y1 = Math.max(ready.y1, deck.line[k][1] + reach);
+        }
+        this.grow(ready);
+        this.ready.push(ready);
+      }
+      for (const pier of deck.piers) {
+        this.piers.push(pier[3], pier[4], pier[6], pier[7], pier[2]);
+      }
+    }
+  }
+
+  private grow(ready: Ready) {
+    this.box[0] = Math.min(this.box[0], ready.x0);
+    this.box[1] = Math.min(this.box[1], ready.y0);
+    this.box[2] = Math.max(this.box[2], ready.x1);
+    this.box[3] = Math.max(this.box[3], ready.y1);
+  }
+
+  /**
+   * A deck's span's height at (x, y), NaN off it. Each segment's ground is the
+   * quadrilateral between the mitres at its two points (the lines across the deck
+   * there, square to the line's way at the point): they tile the deck without gap
+   * nor overlap whatever its curve, and the share along a segment (from one mitre to
+   * the next) is continuous from a segment to the next, on the inside of a hairpin
+   * as on its outside: no step in height. Across: within its half width (its rail's
+   * beyond: `rimmed`; an open side: off it). Its two ends: square, DECK_END beyond.
+   */
+  private onDeck(ready: Ready, x: number, y: number): number {
+    const { deck, rails, tx, ty } = ready.deck;
+    const line = deck.line;
+    const reach = deck.half + deck.rim;
+    const last = line.length - 2;
+    let best = Infinity;
+    let at = -1;
+    let share = 0;
+    for (let k = ready.from; k < ready.to; k++) {
+      const a = line[k];
+      const b = line[k + 1];
+      const from = (x - a[0]) * tx[k] + (y - a[1]) * ty[k];
+      const to = (b[0] - x) * tx[k + 1] + (b[1] - y) * ty[k + 1];
+      if (
+        from < (k === 0 ? -DECK_END : -MITRE_EDGE) ||
+        to < (k === last ? -DECK_END : -MITRE_EDGE)
+      ) {
+        continue;
+      }
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      // (across: from the segment's line, the left of its way positive)
+      const off = ((x - a[0]) * dy - (y - a[1]) * dx) / Math.hypot(dx, dy);
+      if (Math.abs(off) < Math.abs(best)) {
+        best = off;
+        at = k;
+        share = Math.max(0, Math.min(1, from / (from + to || 1)));
+      }
+    }
+    if (at < 0 || Math.abs(best) > reach) {
+      return Number.NaN;
+    }
+    if (Math.abs(best) > deck.half) {
+      if ((rails[at] & (best > 0 ? 1 : 2)) === 0) {
+        return Number.NaN;
+      }
+      this.rimmed = true;
+    }
+    const bank = deck.bank
+      ? deck.bank[at] + (deck.bank[at + 1] - deck.bank[at]) * share
+      : 0;
+    return deckHeight(line, at, share) + bank * best;
+  }
+
+  /**
+   * Is (x, y) in a deck's pier, for a kart at the height `level` under that deck (a
+   * trestle bent, a stone pier: a thin wall from foot to foot)
+   */
+  pier(x: number, y: number, level: number): boolean {
+    const piers = this.piers;
+    if (piers.length === 0 || Number.isNaN(level) || this.outside(x, y)) {
+      return false;
+    }
+    for (let k = 0; k < piers.length; k += 5) {
+      if (level > piers[k + 4] - PLATFORM_STEP) {
+        continue;
+      }
+      const dx = piers[k + 2] - piers[k];
+      const dy = piers[k + 3] - piers[k + 1];
+      const length = Math.hypot(dx, dy) || 1;
+      const ox = x - piers[k];
+      const oy = y - piers[k + 1];
+      const t = (ox * dx + oy * dy) / length;
+      if (
+        t >= -PIER_REACH &&
+        t <= length + PIER_REACH &&
+        Math.abs(oy * dx - ox * dy) / length <= PIER_HALF
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private outside(x: number, y: number): boolean {
@@ -330,6 +564,9 @@ export class PlatformSet {
       return Number.NaN;
     }
     const { platform } = ready;
+    if (platform === null) {
+      return this.onDeck(ready, x, y);
+    }
     if (isSurface(platform)) {
       return surfaceAt(platform, x, y);
     }
@@ -411,7 +648,11 @@ export class PlatformSet {
       return false;
     }
     for (const ready of this.ready) {
-      if (ready.length === 0 && this.at(ready, x, y) < ground) {
+      if (
+        ready.platform !== null &&
+        ready.length === 0 &&
+        this.at(ready, x, y) < ground
+      ) {
         return true;
       }
     }

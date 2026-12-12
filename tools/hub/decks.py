@@ -79,7 +79,8 @@ BATTER = 0.1
 #: ...a foot that may not stand where it falls: moved this far along the bent (px, out
 #: of the deck's axis when positive), the nearest first
 FOOT_MOVES = (0.0, -16.0, 16.0, -32.0, 32.0, -48.0, 48.0)
-#: The engine's rules (hub-platforms.ts PLATFORM_STEP, PLATFORM_HEADROOM)
+#: The engine's rules (hub-platforms.ts PLATFORM_STEP, PLATFORM_HEADROOM, DECK_END)
+DECK_END = 6.0
 PLATFORM_STEP = 6.0
 HEADROOM = 14.0
 #: The checks: an end's step onto the ground or another deck (px), the steepest grade,
@@ -120,7 +121,7 @@ DECKS = [
               (780, -0.05), (1100, -0.05), (1180, 0.0), (1420, 0.0), (1500, 0.04),
               (1640, 0.04), (1720, 0.0)],
      # (the future shortcut's two ends: no rail there, the kart may fall)
-     "open": [(560, 616, "left"), (1256, 1312, "left")]},
+     "open": [(502, 558, "left"), (1164, 1220, "left")]},
 ]
 
 
@@ -210,25 +211,41 @@ def radius_at(xy):
 
 def deck_at(deck, x, y):
     """An exported deck's height at (x, y), its offset across (px, its left positive) and
-    the point's index, if within its edge and rims; else None (hub-platforms.ts: the
-    nearest segment, the ends cut square)"""
+    the point's index, if within its edge and rims; else None (hub-platforms.ts
+    onDeck: each segment's ground between the mitres at its two points, the ends
+    square)"""
     line = np.asarray(deck["line"], float)
     a, b = line[:-1], line[1:]
+    tangent, _ = _frame(line[:, :2])
     d = b[:, :2] - a[:, :2]
     length = np.hypot(d[:, 0], d[:, 1])
-    raw = ((x - a[:, 0]) * d[:, 0] + (y - a[:, 1]) * d[:, 1]) / length ** 2
-    t = np.clip(raw, 0, 1)
-    px, py = a[:, 0] + d[:, 0] * t, a[:, 1] + d[:, 1] * t
-    dist = np.hypot(x - px, y - py)
-    k = int(np.argmin(dist))
-    if dist[k] > deck["half"] + deck.get("rim", RIM) or \
-            (k == 0 and raw[0] < 0) or (k == len(a) - 1 and raw[k] > 1):
+    start = (x - a[:, 0]) * tangent[:-1, 0] + (y - a[:, 1]) * tangent[:-1, 1]
+    end = (b[:, 0] - x) * tangent[1:, 0] + (b[:, 1] - y) * tangent[1:, 1]
+    edge = np.full(len(a), -1e-6)
+    low, high = edge.copy(), edge.copy()
+    low[0], high[-1] = -DECK_END, -DECK_END
+    off = ((x - a[:, 0]) * d[:, 1] - (y - a[:, 1]) * d[:, 0]) / length
+    inside = (start >= low) & (end >= high)
+    if not inside.any():
         return None
-    side = (y - a[k, 1]) * d[k, 0] - (x - a[k, 0]) * d[k, 1]
-    off = math.copysign(dist[k], -side)
+    k = int(np.argmin(np.where(inside, np.abs(off), np.inf)))
+    if abs(off[k]) > deck["half"] + deck.get("rim", RIM):
+        return None
+    t = min(1.0, max(0.0, start[k] / ((start[k] + end[k]) or 1.0)))
     bank = deck.get("bank")
-    tilt = 0.0 if not bank else bank[k] + (bank[k + 1] - bank[k]) * t[k]
-    return a[k, 2] + (b[k, 2] - a[k, 2]) * t[k] + tilt * off, off, k
+    tilt = 0.0 if not bank else bank[k] + (bank[k + 1] - bank[k]) * t
+    return deck_height(line[:, 2], k, t) + tilt * off[k], float(off[k]), k
+
+
+def deck_height(z, k, t):
+    """A deck's height on its axis, a share t of the way from its point k to the next:
+    a smooth curve through its points (hub-platforms.ts deckHeight: the same)"""
+    z0, z1 = z[k], z[k + 1]
+    m0 = (z1 - z[k - 1]) / 2 if k > 0 else z1 - z0
+    m1 = (z[k + 2] - z0) / 2 if k + 2 < len(z) else z1 - z0
+    t2, t3 = t * t, t * t * t
+    return (2 * t3 - 3 * t2 + 1) * z0 + (t3 - 2 * t2 + t) * m0 + \
+        (-2 * t3 + 3 * t2) * z1 + (t3 - t2) * m1
 
 
 def _across(xy, normal, half, n=5):
