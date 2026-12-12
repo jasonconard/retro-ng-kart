@@ -91,7 +91,7 @@ from road_surface import embank_roads, even_roads
 from signposts import SIGN_PLACES, place_signposts
 from shallows import wade_bits, wade_levels
 from river_jumps import lay_river_jumps
-from fords import lay_fords
+from fords import lay_fords, place_ford_marks
 
 #: the tremplins over the deep rivers laid (river_jumps.py); off until the player
 #: gives their spots and size
@@ -3331,6 +3331,10 @@ def export(data, out_dir, holes=()):
     # road, site, water and prop is where it stays: nothing else moves)
     props += place_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
                             sites, SEED + 2880)
+    # The fords' marks on their banks (fords.py place_ford_marks: stakes with a
+    # pennant, a cairn in the stony biomes; after the animals: they move nothing)
+    props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
+                              road_halves, CELL, SEED + 2890)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):

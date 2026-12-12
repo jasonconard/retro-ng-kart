@@ -6900,6 +6900,11 @@ const HEDGE_TOP = "#64a046";
 const FRUIT_RED = "#d8402e";
 const FRUIT_GOLD = "#e8b23a";
 const ROPE = "#d8cfb4";
+/** The fords' marks: their pennant (and the cairn's painted stone), their stones */
+const FORD_PENNANT = "#d8402f";
+const FORD_PENNANT_TIP = "#f4f1ea";
+const FORD_STONE = "#a9a59b";
+const FORD_STONE_DARK = "#85817a";
 const LINEN = ["#f4f1ea", "#7fb0d0", "#e8a0a0", "#f0d27a"];
 
 /**
@@ -6923,9 +6928,37 @@ function hedge(b: LowPolyBuilder) {
 /**
  * A garden's props, one per variant (the prop's 6th number, a bit each:
  * gardens.py's GARDEN_PROPS): a swing (1), a bench facing +y (2), a clothesline
- * along x (4), a fruit tree (8)
+ * along x (4), a fruit tree (8). And the fords' marks on the rivers' banks (fords.py
+ * FORD_MARKS; nothing stops the kart there, island.ts SOLID_VARIANTS): two stakes
+ * driven in the bank, a rope between them, a red and white pennant flying +x on the
+ * taller one (16); in the stony biomes a cairn of river stones, its top one painted
+ * red (32)
  */
 function gardenPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(16, 1, 0, () => {
+    b.prism([-2.3, 0, -1.5], [-2.5, 0.2, 6], 0.55, 0.42, 4, WOOD, WOOD_LIGHT);
+    b.prism([2.2, 0, -1.5], [2.4, -0.2, 10.2], 0.55, 0.4, 4, WOOD_DARK, WOOD);
+    b.prism([-2.45, 0.15, 5.2], [2.35, -0.15, 6.4], 0.14, 0.14, 3, ROPE);
+    // (the pennant: two steps, as a pixel art flag)
+    b.box([4.1, -0.2, 7.6], 3, 0.2, 2.2, 0, FORD_PENNANT);
+    b.box([6.4, -0.2, 8.1], 1.6, 0.2, 1.2, 0, FORD_PENNANT_TIP);
+    for (const [x, y, r] of [
+      [-3.3, 0.8, 0.9],
+      [1.2, -1.1, 0.75],
+      [3.3, 0.7, 0.6],
+    ]) {
+      b.blob([x, y, 0], r, r * 0.7, FORD_STONE, 0.2);
+    }
+  });
+  part(32, 1, 0, () => {
+    b.blob([0, 0, 0.6], 2.7, 1.5, FORD_STONE_DARK, 0.18);
+    b.blob([0.3, 0.2, 2.3], 2, 1.2, FORD_STONE, 0.18);
+    b.blob([-0.2, 0, 3.8], 1.45, 1, FORD_STONE_DARK, 0.15);
+    b.blob([0.1, 0.1, 5], 1, 0.8, FORD_STONE, 0.15);
+    b.blob([0, 0, 6], 0.7, 0.6, FORD_PENNANT, 0.1);
+    b.blob([2.9, -1.2, 0], 0.9, 0.6, FORD_STONE, 0.2);
+    b.blob([-2.6, 1.6, 0], 0.7, 0.5, FORD_STONE_DARK, 0.2);
+  });
   part(1, 1, 0, () => {
     // (an A frame at each end, a beam, two ropes, a seat)
     for (const x of [-7, 7]) {
@@ -16751,6 +16784,16 @@ const FAR_MODELS: Record<
         // (the fruit tree: its trunk, its crown)
         b.prism([0, 0, 0], [0, 0, 8], 1.3, 1, 4, BARK);
         b.blob([0, 0, 12.5], 7.5, 6, LEAF, 0.2);
+      });
+      part(16, 1, 0, () => {
+        // (a ford's mark: its taller stake, its pennant)
+        b.box([2.3, 0, -1.5], 0.9, 0.9, 11.7, 0, WOOD_DARK);
+        b.box([4.6, -0.2, 7.6], 4, 0.2, 2.2, 0, FORD_PENNANT);
+      });
+      part(32, 1, 0, () => {
+        // (its cairn: a cone of stones, its red top)
+        b.prism([0, 0, -0.5], [0, 0, 5.4], 2.6, 0.9, 4, FORD_STONE_DARK);
+        b.box([0, 0, 5.4], 1, 1, 1, 0, FORD_PENNANT);
       });
     },
   },

@@ -31,6 +31,15 @@ slope on both sides so that the kart drives in and out.
   SLOPE px per px away from it (and SIDE px per px beyond the band's half length: the
   cut's own sides, no wall); the plants and stones standing in the band taken away.
 
+- The marks (`place_ford_marks`, SEED + 2890): on each bank of each ford, a small
+  thing the kart knows it by as it comes (`gardenprop`'s variants: two stakes with a
+  pennant, MARK_STAKES; a cairn in the stony biomes, MARK_CAIRN), on the dry bank
+  MARK_BACK px behind the waterline, at the band's edge (MARK_ALONG px from its middle,
+  upstream if it can: the way through stays open), off the water, the roads and
+  trails, the circuits and every other prop. Nothing stops the kart on them
+  (island.ts SOLID_VARIANTS). Placed after everything else (the animals too): they
+  move nothing.
+
 island1_map.py's export calls lay_fords last of the relief (after the streams and
 every prop, before the heights and the shallows are written): only the ground and the
 plants in the bands change. island.json's `fords`: [x, y, the stream's way there
@@ -41,7 +50,9 @@ river's index].
 import math
 
 import numpy as np
+from PIL import Image, ImageDraw
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 from circuits import CIRCUITS, square_cells
 from river_jumps import NATURAL
@@ -77,6 +88,28 @@ MADE_CLEAR = 4
 #: The props a ford takes the place of: the plants and stones, the water's own (the
 #: lilies, the fish, the rapids' foam: a fall's is FALL_CLEAR away); any other: made
 REMOVABLE = NATURAL | {"lilypads", "fish", "foam", "glowtall"}
+#: The marks on the banks: their type, its variants (hub-props.ts gardenPropParts):
+#: the stakes and their pennant, the cairn; the biomes of the cairn (stone, no wood)
+MARK_TYPE = "gardenprop"
+MARK_STAKES, MARK_CAIRN = 16, 32
+MARK_CAIRN_BIOMES = {"rock", "snow", "volcano", "desert", "wasteland", "saltflat",
+                     "redcanyon", "crystalwaste", "forgevalley", "helcrater"}
+#: px behind the waterline; px from the ford's middle along the stream (the band's
+#: edge); each try further by MARK_STEP px, MARK_TRIES at most a side
+MARK_BACK = (18.0, 28.0)
+MARK_ALONG = (34.0, 44.0)
+MARK_STEP = 5.0
+MARK_TRIES = 6
+#: px from any water or lava; px beyond a road's or a trail's ribbon; px from another
+#: prop (but the MARK_SOFT ones: the grass, what flies); the ground's slope at most
+MARK_DRY = 14.0
+MARK_ROAD = 14.0
+MARK_APART = 14.0
+MARK_SOFT = {"grass", "flowers", "birds", "butterflies", "wisps", "mist"}
+MARK_SLOPE = 0.9
+#: Their size (%), their turn off the stream's way (degrees)
+MARK_SCALE = (105, 125)
+MARK_TURN = 14.0
 #: The heights' unit as exported
 HEIGHT_UNIT = 0.1
 #: The flags (island1_map.py A_*)
@@ -342,6 +375,97 @@ def lay_fords(fin, names, props, prop_types, lines_px, cell, seed):
     print("fords: %s (%d plants and stones taken away)" % (", ".join(
         "%d on river %d" % (len(pk), r) for r, pk in zip(FORD_RIVERS, places)), removed))
     return kept, level, fords
+
+
+def place_ford_marks(fin, names, props, prop_types, fords, roads, road_halves, cell,
+                     seed):
+    """[type, x, y, scale, rot, variant] for the fords' marks, one on each bank
+    (`props`: every other prop, read; `roads`: every ribbon the engine draws, map px,
+    and their half widths)"""
+    rng = np.random.default_rng(seed)
+    h = fin["h"]
+    rows, cols = h.shape
+    attrs = fin["attrs"]
+    water = (attrs & A_WATER) != 0
+    wet = water | ((attrs & A_LAVA) != 0)
+    dry = ndimage.distance_transform_edt(~wet) * cell
+    # (where none goes: the roads' and trails' ribbons, the bridges, the tunnels, the
+    # circuits)
+    img = Image.new("L", (cols, rows), 0)
+    draw = ImageDraw.Draw(img)
+    for pts, half in zip(roads, road_halves):
+        width = max(1, int(math.ceil(2 * (half + MARK_ROAD) / cell)) + 1)
+        draw.line([(x / cell, y / cell) for x, y in pts], fill=255, width=width,
+                  joint="curve")
+    off = np.asarray(img) > 0
+    off |= ndimage.binary_dilation((attrs & (A_ROAD | A_BRIDGE | A_TUNNEL)) != 0)
+    for spec in CIRCUITS:
+        off[square_cells(spec, cell)] = True
+    if "hole" in fin:
+        off |= fin["hole"]
+    gy, gx = np.gradient(h)
+    slope = np.hypot(gx, gy) / cell
+    soft = {k for k, t in enumerate(prop_types) if t in MARK_SOFT}
+    taken = [(q[1], q[2]) for q in props if q[0] not in soft]
+    tree = cKDTree(np.asarray(taken, float)) if taken else None
+    kind = prop_types.index(MARK_TYPE)
+    out, missing, cairns = [], [], 0
+
+    def free(x, y):
+        j, i = int(round(y / cell)), int(round(x / cell))
+        if not (0 <= j < rows and 0 <= i < cols):
+            return False
+        if wet[j, i] or off[j, i] or dry[j, i] < MARK_DRY or slope[j, i] > MARK_SLOPE:
+            return False
+        if tree is not None and tree.query_ball_point((x, y), MARK_APART):
+            return False
+        return all(math.hypot(x - o[1], y - o[2]) >= MARK_APART for o in out[-3:])
+
+    for fx, fy, way, _, _ in fords:
+        a = math.radians(way)
+        t = (math.cos(a), -math.sin(a))
+        n = (-t[1], t[0])
+        for sign in (-1.0, 1.0):
+            spot = None
+            # (upstream first, then downstream; each try a little further out; every
+            # try drawn, taken or not: a mark never moves another ford's)
+            for side in (-1.0, 1.0):
+                for k in range(MARK_TRIES):
+                    u = side * (rng.uniform(*MARK_ALONG) + MARK_STEP * k)
+                    back = rng.uniform(*MARK_BACK) + MARK_STEP * 0.5 * k
+                    if spot is not None:
+                        continue
+                    cx, cy = fx + t[0] * u, fy + t[1] * u
+                    # (the waterline there: across the stream to the land)
+                    for step in range(0, (MAX_HALF + 6) * 4):
+                        d = step * cell / 4.0
+                        x, y = cx + sign * n[0] * d, cy + sign * n[1] * d
+                        j, i = int(round(y / cell)), int(round(x / cell))
+                        if not (0 <= j < rows and 0 <= i < cols):
+                            break
+                        if not water[j, i]:
+                            x += sign * n[0] * back
+                            y += sign * n[1] * back
+                            if free(x, y):
+                                spot = (x, y)
+                            break
+            # (its size and turn drawn too, placed or not)
+            scale = rng.uniform(*MARK_SCALE)
+            rot = way + rng.uniform(-MARK_TURN, MARK_TURN)
+            if spot is None:
+                missing.append((fx, fy))
+                continue
+            j, i = int(round(spot[1] / cell)), int(round(spot[0] / cell))
+            cairn = names[int(fin["biome"][j, i])] in MARK_CAIRN_BIOMES
+            cairns += cairn
+            # (the stakes along the bank, their pennant flying down the stream)
+            out.append([kind, int(round(spot[0])), int(round(spot[1])),
+                        int(round(scale)), int(round(rot)) % 360,
+                        MARK_CAIRN if cairn else MARK_STAKES])
+    print("ford marks: %d on the banks of %d fords (%d cairns), %d banks without%s" % (
+        len(out), len(fords), cairns, len(missing),
+        ": " + ", ".join("(%d, %d)" % m for m in missing[:6]) if missing else ""))
+    return out
 
 
 def ford_faults(h, attrs, biome, names, rivers, fords, props, prop_types, cell,
