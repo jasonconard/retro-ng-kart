@@ -1072,14 +1072,17 @@ export const BIOME_WEATHERS: Record<
     ["cloudy", "R"],
     ["earthquake", "R"],
   ],
-  // (the salt flat: clear, mirages and heat haze, starry nights)
-  saltflat: [
+  // (Gorge rouage: a green canyon in the desert, clear days, its mornings' mist in
+  // the gorge, showers, rare storms)
+  gorge: [
     ["sunny", "C"],
-    ["mirage", "C"],
-    ["starry-night", "C"],
-    ["heatwave", "U"],
-    ["neutral", "U"],
-    ["cloudy", "R"],
+    ["neutral", "C"],
+    ["cloudy", "U"],
+    ["morning-mist", "U"],
+    ["spring-shower", "U"],
+    ["starry-night", "U"],
+    ["fireflies", "R"],
+    ["storm", "R"],
   ],
   // (the red canyon: clear skies, the wind's sand, rare storms)
   redcanyon: [

@@ -14,8 +14,9 @@ standing over the road in front of it:
 - gala (Soirée de Gala): a grand hotel, a portico of columns, a red carpet out to the
   road, searchlights sweeping the sky at night (its circuit: the palace's party).
 
-The races out of doors have no building here: illusions (a mountain road under the
-moon) and ninja-maze (pagodas among the cherry trees) keep their arch only; lava-works
+The races out of doors have no building here: ninja-maze (pagodas among the cherry
+trees) keeps its arch only (illusions, a mountain road under the moon, is no longer on
+the island: a race of the menu's alone); lava-works
 has its valley of forges dressed round its arch (forge_valley.py); the arenas laid so
 far are stamped from their own maps (circuits.py).
 

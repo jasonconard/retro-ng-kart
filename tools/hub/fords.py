@@ -92,7 +92,7 @@ REMOVABLE = NATURAL | {"lilypads", "fish", "foam", "glowtall"}
 #: the stakes and their pennant, the cairn; the biomes of the cairn (stone, no wood)
 MARK_TYPE = "gardenprop"
 MARK_STAKES, MARK_CAIRN = 16, 32
-MARK_CAIRN_BIOMES = {"rock", "snow", "volcano", "desert", "wasteland", "saltflat",
+MARK_CAIRN_BIOMES = {"rock", "snow", "volcano", "desert", "wasteland", "gorge",
                      "redcanyon", "crystalwaste", "forgevalley", "helcrater"}
 #: px behind the waterline; px from the ford's middle along the stream (the band's
 #: edge); each try further by MARK_STEP px, MARK_TRIES at most a side

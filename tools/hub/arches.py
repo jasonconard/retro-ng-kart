@@ -88,7 +88,7 @@ def passages(sites, roads, halves):
     width across: the pillars plus PASSAGE_SIDE)"""
     out = []
     for site in sites:
-        if site.get("entry") == "pad" or site["kind"] == "village":
+        if site.get("entry") == "pad" or site["kind"] in ("village", "place"):
             continue
         road = road_at(site, roads, halves)
         if road is None or road[1] > ROAD_HALF:
@@ -111,7 +111,7 @@ def pillars(sites, roads, halves):
     road's index, its half width)]"""
     out = []
     for site in sites:
-        if site.get("entry") == "pad" or site["kind"] == "village":
+        if site.get("entry") == "pad" or site["kind"] in ("village", "place"):
             continue
         found = road_at(site, roads, halves, index=True)
         if found is None:
@@ -176,7 +176,7 @@ def arch_faults(sites, roads, halves):
     start's arch too)"""
     faults = []
     for site in sites:
-        if site.get("entry") == "pad" or site["kind"] == "village":
+        if site.get("entry") == "pad" or site["kind"] in ("village", "place"):
             continue
         found = road_at(site, roads, halves, index=True)
         # (a tower's site, entered by its doors: its arch on its deck, its spur road

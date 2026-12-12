@@ -226,11 +226,13 @@ def _empty_group(spec):
             "traps": [], "conveyors": []}
 
 
-def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()):
+def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=(),
+                   more=()):
     """features.json in the island's folder; with the island's heights as laid (its
     points, `cell` px apart) and its own roads ([(points px, half px)]), Frost Peak's
     fenced walls and its banks too steep to climb (`walls`, `slopes`: frost_run.py
-    run_walls)"""
+    run_walls); `more`: groups that are no circuit's (Gorge rouage's cliffs,
+    gorge.py), added as they are"""
     groups = features(circuits)
     levels, level_cell = heights, cell
     if levels is None and any(climbing(spec) for spec in circuits):
@@ -278,6 +280,7 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
                                     "y": pit[1][1], "cell": PIT_CELL}
                     print("features: %s's gulf, %d cells" % (spec["id"],
                                                              int(pit[0].sum())))
+    groups += [g for g in more if g]
     with open(os.path.join(out_dir, "features.json"), "w", encoding="utf-8") as f:
         json.dump({"format": FORMAT, "circuits": groups}, f, ensure_ascii=False,
                   separators=(",", ":"))
@@ -365,13 +368,13 @@ def _check_walls(group, items, key="walls"):
     walls = group[key]
     x0, y0, x1, y1 = group["box"]
     mask = walls_mask(walls)
-    size = walls["cell"] * max(mask.shape)
+    high, wide = (walls["cell"] * n for n in mask.shape)
     problems = []
     # (a crater's slopes: round its square too, valhalla_crater.py OUT)
     out = 480 if key == "slopes" and walls["cell"] == 8 else 0
     x0, y0, x1, y1 = x0 - out, y0 - out, x1 + out, y1 + out
-    if walls["x"] < x0 or walls["y"] < y0 or walls["x"] + size > x1 or \
-            walls["y"] + size > y1:
+    if walls["x"] < x0 or walls["y"] < y0 or walls["x"] + wide > x1 or \
+            walls["y"] + high > y1:
         problems.append("%s %s: out of its square" % (group["id"], key))
     if any(sum(r) > walls["cols"] for r in walls["rows"]):
         problems.append("%s %s: a row longer than its columns" % (group["id"], key))

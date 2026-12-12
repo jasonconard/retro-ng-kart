@@ -96,7 +96,7 @@ CROCODILE_REACH = 2.0
 CALM_SLOPE = 1.5
 #: The flamingos: in the shallows (shallows.py's levels) of these biomes' fresh water,
 #: and of the sea by the beaches; this many cells from the bank at least
-FLAMINGOS = ({"saltflat": 0.8, "desert": 0.8, "beach": 0.8, "sakura": 0.7, "meadow": 0.7,
+FLAMINGOS = ({"desert": 0.8, "beach": 0.8, "sakura": 0.7, "meadow": 0.7,
               "forest": 0.5, "jungle": 0.4, "swamp": 0.45}, 210, (33, 38), (0, 1))
 #: ...and off the beaches: this many groups at most
 FLAMINGO_SEA = 2

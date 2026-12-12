@@ -20,7 +20,7 @@ far from the roads and the buildings).
 
 Nothing is added: a replaced tree keeps its place (it stood clear of the roads, the
 water and the sites), the fallen trunks checked along their length. The dressed sites
-(Lava Works' valley of forges, Route des illusions' garden, Dédale Ninja's village)
+(Lava Works' valley of forges, Dédale Ninja's village)
 and their surroundings are left as they are, as the other biomes (the swamp, the
 jungle, the sakura hills...).
 

@@ -50,7 +50,6 @@ const BIOME_DRIFT: Record<string, number> = {
   desert: 0.8,
   beach: 0.15,
   redcanyon: 0.55,
-  saltflat: 0.1,
   crystalwaste: 0.2,
 };
 /** The spores always in the air of a biome (the glowing mushroom forest) */

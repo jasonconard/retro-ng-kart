@@ -115,8 +115,8 @@ TRAIL_ARROWS = 1
 #: px: a site this far along the roads at most is shown whichever way it is reached;
 #: further, only if no choice is left on the way (no fork, a node of 3 roads or more,
 #: before its last PAST px: its own crossroads), else that branch gets no arrow (3 400:
-#: Route des illusions' access road, round its track's south-west corner, ~3 170 px
-#: from the trail start west of its garden, 16 507, 17 141)
+#: set for the trail start west of the desert's southern crossroads, 16 507, 17 141,
+#: ~3 170 px from the track that stood east of it; kept: the other posts' arrows)
 REACH = 3400.0
 PAST = 700.0
 #: px: a trail's end this close to a road's centreline starts there (a crossroads)

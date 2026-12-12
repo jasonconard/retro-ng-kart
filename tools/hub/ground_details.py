@@ -41,8 +41,10 @@ DETAILS = {
                 ("bones", 900, 0.12, (80, 110), (2,))],
     "desert": [("pebbles", 200, 0.3, (60, 120), (1,)),
                ("bones", 400, 0.3, (80, 115), (0, 1))],
-    "saltflat": [("pebbles", 380, 0.15, (60, 110), (4,)),
-                 ("bones", 1200, 0.15, (80, 110), (0,))],
+    # (the gorge's zone: the salt flat's draws kept, the others after it stay where
+    # they were; gorge.py then empties the zone)
+    "gorge": [("pebbles", 380, 0.15, (60, 110), (0,)),
+              ("bones", 1200, 0.15, (80, 110), (0,))],
     "redcanyon": [("pebbles", 190, 0.35, (70, 140), (5,)),
                   ("bones", 700, 0.15, (80, 110), (1,))],
     # (dark basalt grit and pale shards)
@@ -50,7 +52,7 @@ DETAILS = {
 }
 #: The biomes added later (desert_biomes.py): drawn after the rivers' banks, so the
 #: other small things keep their places
-LATE_DETAILS = ("saltflat", "redcanyon", "crystalwaste")
+LATE_DETAILS = ("gorge", "redcanyon", "crystalwaste")
 #: By the rivers and lakes (the sea's shore is the beach's), every land biome but
 #: these: (type, grid spacing px, keep probability, scales, hues)
 RIVER_DETAILS = [("pebbles", 56, 0.55, (60, 130), (3, 0))]

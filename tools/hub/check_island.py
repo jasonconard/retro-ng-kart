@@ -44,6 +44,7 @@ from shallows import narrow_water
 from circuits import CIRCUITS, _shell_inner, check_grids, map_size
 from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
 from footings import floating
+from gorge import check as check_gorge
 from frost_run import run_crossings
 from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, ribbon_gaps
 from signposts import APART, SIGN_PLACES, signed_sites
@@ -77,9 +78,8 @@ STREETS_SHORT_ALLOWED = 3
 PROPS_FLOATING_ALLOWED = 0
 #: The signposts' destinations (signposts.py): every site of each post (x, y px) still
 #: named by a post within APART px of it (a road moved: a post may move or gain an
-#: arrow, not lose one silently). Update it when a road changes on purpose; Route des
-#: illusions' access road round its track's corner had dropped its name at (16 507,
-#: 17 141)
+#: arrow, not lose one silently). Update it when a road changes on purpose (Gorge
+#: rouage's access road and its provisional ramp, in place of Route des illusions')
 SIGNPOST_SITES = (
     ((7433, 12644), ("tina", "gala", "village")),
     ((4333, 10456), ("rooftop-arena", "city")),
@@ -93,7 +93,7 @@ SIGNPOST_SITES = (
     ((24486, 8531), ("volcano-jungle", "lava-works")),
     ((16106, 14694), ("crater-arena", "alien-ship")),
     ((19085, 15976), ("alien-ship", "crater-arena", "orbital-station")),
-    ((17764, 17471), ("illusions", "crater-arena", "toxic-lab")),
+    ((17764, 17471), ("gorge", "crater-arena", "toxic-lab")),
     ((19096, 5616), ("ice-arena",)),
     ((11689, 3831), ("valhalla",)),
     ((4599, 5256), ("dojo-arena", "ninja-maze")),
@@ -101,7 +101,7 @@ SIGNPOST_SITES = (
     ((15336, 5784), ("frost-peak",)),
     ((24850, 16548), ("orbital-station", "alien-ship")),
     ((23722, 15936), ("orbital-station", "alien-ship")),
-    ((16507, 17141), ("illusions", "toxic-lab")),
+    ((16507, 17141), ("toxic-lab",)),
     ((17225, 15248), ("crater-arena", "alien-ship")),
     ((5205, 4433), ("ninja-maze", "dojo-arena")),
     ((11311, 5921), ("valhalla", "soup-forest")),
@@ -135,7 +135,7 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: on the forest's lake, viking_village.py: its hull checked there, all on the water)
 WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
-          "floatrock", "breakwater", "harbourship", "vikingvillage",
+          "breakwater", "harbourship", "vikingvillage",
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
           "helmist",
           # (the animals of the water and the ice: wildlife.py)
@@ -146,11 +146,7 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
 #: water (not the land, a road, a bridge), no other prop under it (`ship_aground`)
 SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: Variants (the props' 6th number, a bit each) that may stand on a road, their type
-#: kept off the roads otherwise: Route des illusions' own props laid with its track
-#: (circuits.py, illusion_garden.py), as in its race: its standing mirrors on its
-#: track's border facing it (`monolith` 2, ~42 px from its centreline, its ribbon 52)
-#: and its two fake walls, arches to nowhere across its road (`impossible` 2: driven
-#: under). (Its floating boxes, `floatrock`, hover over its mirror pools: WET_OK.)
+#: kept off the roads otherwise.
 #: Toit Néon's ramp's walls (`roofshell` 16) stand on its edge, their origin on the
 #: ramp 34 px from its centreline (circuits.py ROOF_RAMP_WALL).
 #: Frost Peak's firs standing on its piste, dodged as in its race (`snowpine` 1), and
@@ -165,7 +161,7 @@ WET_VARIANTS = {"valhallaprop": 64 | 128 | 256}
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
                     "valhallaprop": 1 | 2 | 4 | 8 | 16 | 128 | 256,
-                    "monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
+                    "roofshell": 16, "snowpine": 1,
                     "frostprop": 2, "roofprop": 6}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
@@ -990,6 +986,11 @@ def main():
             len(platform_wrong), "; ".join(platform_wrong[:6])))
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
+    problems += more
+    # Gorge rouage's relief (gorge.py): its plateau, its low level, its dry beds and
+    # their falls' steps, its west wall's face, its massif, nobody stuck in it
+    more, gorge_report = check_gorge(info, h, biomes, _features(base))
+    report["gorge"] = "; ".join("%s: %s" % kv for kv in gorge_report.items())
     problems += more
     # (each circuit's starting grid painted on its decal, on its road: circuits.py)
     report["starting grids"], more = check_grids(base, info)

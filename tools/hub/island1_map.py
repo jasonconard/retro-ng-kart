@@ -58,7 +58,9 @@ from landmarks_hills import hill_lights, place_hill_landmarks
 from forge_valley import dress_forge_valley
 from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
                           gala_light)
-from illusion_garden import dress_illusion_garden
+from gorge import (ACCESS as GORGE_ACCESS_PX, RAMP as GORGE_RAMP_PX,
+                   SITE as GORGE_SITE_PX, features as gorge_features, lay_gorge,
+                   paint_scree, settle_roads as settle_gorge)
 from harbour_fence import fence_harbour
 from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_harbour, \
     mast_light
@@ -210,8 +212,10 @@ BIOMES = {
     "swamp": (92, 112, 70),
     "wasteland": (170, 160, 130),
     "mushroom": (54, 62, 86),
-    # (cut out of the desert after its sites: desert_biomes.py, no seed)
-    "saltflat": (236, 234, 226),
+    # (cut out of the desert after its sites: desert_biomes.py, no seed; the gorge:
+    # the grass of its plateaus and terraces, its cliffs' rock the ground shader's,
+    # its relief gorge.py's)
+    "gorge": (124, 152, 84),
     "redcanyon": (166, 102, 82),
     # (cut out of the desert's east after the other sites: crystal_waste.py, no seed)
     "crystalwaste": (84, 76, 96),
@@ -264,8 +268,10 @@ SITES = [
     ("lava-works", "Lava Works", None, None),
     ("crater-arena", "Cratère", None, None),
     ("alien-ship", "Vaisseau alien", *ALIEN_PAD),
-    # (on its circuit's start: the circuit is laid into the island, circuits.py)
-    ("illusions", "Route des illusions", None, None),
+    # (Gorge rouage: no race yet, a place (`GORGE_SITE`, below): the end of its
+    # access road on its low terrace, gorge.py)
+    ("gorge", "Gorge rouage", GORGE_SITE_PX[0] / (W * CELL),
+     GORGE_SITE_PX[1] / (H * CELL)),
     ("toxic-lab", "Labo Toxique", 0.41, 0.87),
     ("orbital-station", "Station orbitale", 0.88, 0.81),
 ]
@@ -358,19 +364,16 @@ VALHALLA_CORNER = (0.41, 0.17)
 VALHALLA_ROAD = (11694 / (W * CELL), 4320 / (H * CELL))
 VALHALLA_BEND = (11380 / (W * CELL), 4322 / (H * CELL))
 VALHALLA_TRACK = (11085 / (W * CELL), 4336 / (H * CELL))
-# The salt flat's garden of illusions at the end of the desert's two roads (Route des
-# illusions' site before its track was laid into the island east of it: the garden still
-# dressed there, illusion_garden.py); its spur road from the garden's middle east, out
-# between two of its mirrors (map px), on between its monoliths, north of its lower
-# endless stair (map px), on south-east round the track's south-west corner (map px:
-# its start arch's west pillar stands on the corner's outer side, the road kept off
-# it, arches.py) up onto its southern straight, just before the corner and its start
-# (map px: on the track, short of its centreline)
-ILLUSIONS_GARDEN = (0.62, 0.85)
-ILLUSIONS_MIRRORS = (18186 / (W * CELL), 17508 / (H * CELL))
-ILLUSIONS_STAIR = (18800 / (W * CELL), 17700 / (H * CELL))
-ILLUSIONS_BEND = (19200 / (W * CELL), 18190 / (H * CELL))
-ILLUSIONS_TRACK = (19400 / (W * CELL), 18080 / (H * CELL))
+# The crossroads at the end of the desert's two roads, on the west foreland of Gorge
+# rouage (gorge.py: the canyon's plateau east of it; Route des illusions' garden stood
+# there before the gorge); its access road from the crossroads south-east round the
+# plateau's foot, in through the gorge's mouth to its low terrace (map px: gorge.py
+# ACCESS, the ground shaped under it), and the provisional ramp up onto its plateau
+# from the access road (gorge.py RAMP; the last of ROADS, below)
+GORGE_JUNCTION = (0.62, 0.85)
+GORGE_ACCESS = [GORGE_JUNCTION] + [(x / (W * CELL), y / (H * CELL))
+                                   for x, y in GORGE_ACCESS_PX]
+GORGE_RAMP = [(x / (W * CELL), y / (H * CELL)) for x, y in GORGE_RAMP_PX]
 # The road leaving Retro City for the sakura hills on the city's north-east edge (Toit
 # Néon's site before its arena was laid into the island east of it, raised on its
 # building: its neon block still dressed there round the arch it had on the road,
@@ -406,13 +409,13 @@ HARBOUR_STUB = (2800 / (W * CELL), 9522 / (H * CELL))
 FORMER_SITES = {"dojo-arena": DOJO_JUNCTION, "soup-forest": SOUP_JUNCTION,
                 "tina": TINA_JUNCTION, "frost-peak": FROST_PASS,
                 "ninja-maze": NINJA_JUNCTION, "lava-works": LAVA_VALLEY,
-                "valhalla": VALHALLA_CORNER, "illusions": ILLUSIONS_GARDEN,
+                "valhalla": VALHALLA_CORNER, "gorge": GORGE_JUNCTION,
                 "rooftop-arena": ROOFTOP_CORNER, "harbour": HARBOUR_PORT}
 # The sites moved onto their circuit whose former place is still the site for the
 # plateaus, the mountain's hamlets and refuges, the coast's and desert's sites, the
 # parapets and the half tunnels (in its turn among the sites: they all stay as they
 # were round it); no plateau at their start (a tilted circuit's own slope there)
-KEPT_PLACES = ("frost-peak", "lava-works", "valhalla", "illusions", "rooftop-arena",
+KEPT_PLACES = ("frost-peak", "lava-works", "valhalla", "gorge", "rooftop-arena",
                "harbour")
 #: Cells either side of a road kept where a circuit's ring is eased (`keep_roads`)
 KEPT_BANKS = 3
@@ -446,8 +449,8 @@ ROADS = [
     # South-east: the desert, the space centre
     # (skirting the alien crater: on from its junction below)
     [(0.56, 0.52), (0.56, 0.62), CRATER_JUNCTION, ALIEN_JUNCTION],
-    [CRATER_JUNCTION, (0.58, 0.80), ILLUSIONS_GARDEN],
-    ["toxic-lab", (0.50, 0.83), ILLUSIONS_GARDEN],
+    [CRATER_JUNCTION, (0.58, 0.80), GORGE_JUNCTION],
+    ["toxic-lab", (0.50, 0.83), GORGE_JUNCTION],
     # A trail through the glowing mushroom forest
     # (from the Forêt Potage's road west of the river: a road starting on the water
     # would make a bridge with no bank on that side)
@@ -478,25 +481,30 @@ ROADS += [
     [LAVA_ROAD, LAVA_BEND, LAVA_TRACK],
     # (to Valhalla's track, just before its start; last, as Cratère's)
     [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK],
-    # (to Route des illusions' track, through its garden; last, as Cratère's)
-    [ILLUSIONS_GARDEN, ILLUSIONS_MIRRORS, ILLUSIONS_STAIR, ILLUSIONS_BEND,
-     ILLUSIONS_TRACK],
+    # (Gorge rouage's access road, from the crossroads to its low terrace; last, as
+    # Cratère's: laid late, on the gorge's relief, LATE_ROADS)
+    GORGE_ACCESS,
 ]
 # The circuits laid after the props (place_props: the desert's ruins, oases, statues and
-# camps, the salt flat and the red canyon, the coast's sites draw their places in turn
+# camps, the gorge and the red canyon, the coast's sites draw their places in turn
 # over the whole desert and coast, from the free cells: a square or a road there before
 # them would move them all), and the roads at the end of ROADS laid with them (their
 # spur roads: no smoothed band in the relief, no profile in finalize; lay_late_roads)
 # (Toit Néon's too: the city's buildings are placed over the whole city; its spur road
 # appended after SITES_ON_ROAD, below)
-LATE_CIRCUITS = ("illusions", "rooftop-arena", "harbour")
+LATE_CIRCUITS = ("rooftop-arena", "harbour")
 #: Toit Néon's spur road ends this far (px) short of its tower's main door (its
 #: ribbon's corners off the tower's sheer foot)
 DOOR_GAP = 10
-LATE_ROADS = 3
+LATE_ROADS = 4
 # (the last of them laid after the late circuits, on the ground they eased round their
 # squares: Neon Harbour's spur road down to its quays, cut into the slope)
-LATE_ROADS_AFTER = 1
+# (and Gorge rouage's provisional ramp, the very last of ROADS: the other roads keep
+# their places in the list)
+LATE_ROADS_AFTER = 2
+#: The roads drawn straight through their points, no meander (the gorge's own: its
+#: relief is shaped along them, gorge.py)
+UNMEANDERED = (GORGE_ACCESS, GORGE_RAMP)
 
 # ---------------------------------------------------------------------------
 # Noise (computed once, from SEED)
@@ -737,7 +745,8 @@ def road_polylines():
     roads = []
     for road in ROADS:
         pts = [site_pos[p] if isinstance(p, str) else p for p in road]
-        line = meander(pts, 0.004, 0.025, SEED + 100 + len(roads))
+        line = meander(pts, 0 if any(road is r for r in UNMEANDERED) else 0.004, 0.025,
+                       SEED + 100 + len(roads))
         for pillar in PILLAR_DETOURS.get(len(roads), ()):
             line = _detour(line, np.array(pillar, dtype=float))
         roads.append(line)
@@ -819,6 +828,9 @@ ROADS.append([SITES_ON_ROAD["rooftop-arena"],
 # the late circuits, LATE_ROADS_AFTER)
 ROADS.append([HARBOUR_ROAD, HARBOUR_BANK, HARBOUR_SLOPE, HARBOUR_SHORE, HARBOUR_EDGE,
               HARBOUR_STUB])
+# (Gorge rouage's provisional ramp up onto its plateau, from its access road: after
+# the others, they keep their meanders' seeds; laid late, on the gorge's relief)
+ROADS.append(GORGE_RAMP)
 
 
 def dune_profile(phase):
@@ -1183,14 +1195,14 @@ BRIDGE_CLEARANCE = 10.0  # px above the water under the deck (spec: >= 8)
 GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
-          "mushroom": 0.88, "saltflat": 0.95, "redcanyon": 0.86,
+          "mushroom": 0.88, "gorge": 0.9, "redcanyon": 0.86,
           "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
                 "volcano": "Volcan", "desert": "Désert", "swamp": "Marais",
                 "wasteland": "Friche", "mushroom": "Forêt de champignons",
-                "saltflat": "Désert de sel", "redcanyon": "Canyon rouge",
+                "gorge": "Gorge rouage", "redcanyon": "Canyon rouge",
                 "crystalwaste": "Désert de cristaux",
                 "forgevalley": "Vallée des forges",
                 "helcrater": "Cratère du Valhalla"}
@@ -1234,7 +1246,7 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "lighthouse", "fishhut", "pier", "wreck",
               # (the alien ship crashed in its crater, its debris, alien_crash.py)
               "alienship", "aliendebris",
-              # (the salt flat and the red canyon, desert_biomes.py)
+              # (the red canyon, desert_biomes.py)
               "stonearch", "hoodoo",
               # (the wildlife, moved in the shader: fauna.py)
               "birds", "butterflies", "fish", "crabs",
@@ -1263,9 +1275,6 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "swamptree", "glowreed", "wisps",
               # (Lava Works' forges, crucibles and rails with their wagons, forge_valley.py)
               "forge", "crucible", "minecart",
-              # (Route des illusions' impossible shapes, polished stones and lanterns,
-              # floating rocks, illusion_garden.py)
-              "impossible", "monolith", "floatrock",
               # (Dédale Ninja's watchtowers; its training dummies, shuriken targets and
               # footbridge: variants, ninja_village.py)
               "watchtower", "ninjaprop",
@@ -1392,7 +1401,7 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
-                  "forge", "impossible", "castle", "soupprop",
+                  "forge", "castle", "soupprop",
                   "longhall", "frostpeak", "portcrane", "tinastand",
                   "rooftower", "orbitpad", "tourplace",
                   # (Dédale Ninja's keep on the top of its castle, LANDMARK_VARIANTS)
@@ -2302,7 +2311,7 @@ def place_props(data, fin, fall_props=()):
     sites = np.array([cell((x, y)) for _, _, x, y in kept_places()]) * CELL
     buildings += place_desert_sites(fin, names, taken, PROP_TYPES, CELL, sites,
                                     footprint_cells, HUB_PROP_SCALE, A_WATER, SEED + 2003)
-    # (the salt flat and the red canyon cut out of the desert around them: the sites
+    # (the gorge's zone and the red canyon cut out of the desert around them: the sites
     # keep their ground, the desert's plants keep out; their own random numbers)
     desert_zones = carve_desert_biomes(fin, names, taken, sites, CELL, SEED + 2008)
     buildings += place_desert_biome_props(fin, desert_zones, taken, PROP_TYPES, CELL, sites,
@@ -2830,8 +2839,22 @@ def export(data, out_dir, holes=()):
     # drawn in turn over the whole desert; the props on their ground removed)
     n_roads = len(data["roads"])
     ground_before = fin["h"].copy()
+    # Gorge rouage's relief over its zone (gorge.py; before its two late roads, laid on
+    # it: its access road and its provisional ramp; the zone's props removed, its own
+    # plants and rocks placed)
+    gorge_roads = [resample_px(data["roads"][ROADS.index(r)]) for r in UNMEANDERED]
+    props, gorge_mask = lay_gorge(
+        fin, CELL, names, props, PROP_TYPES,
+        [resample_px(r) for r in data["roads"][:n_roads - LATE_ROADS]], gorge_roads,
+        HUB_PROP_SCALE)
+    # (its crossroads recorded as the dressed site it was, Route des illusions'
+    # garden: the ground round it left as it is by the steps' rounding, soft_steps.py:
+    # the desert round the gorge stays as it was)
+    site_dressed(fin, "gorge")
     late_road = lay_late_roads(
         fin, data["roads"][n_roads - LATE_ROADS:n_roads - LATE_ROADS_AFTER])
+    # (the gorge's cliffs and its west wall as laid beside its access road)
+    settle_gorge(fin)
     # (Toit Néon's spur road to its tower's main door, the late road before Neon
     # Harbour's; its building's façades drawn by position, their own random numbers)
     late_props, late_roads, late_halves, late_mask = stamp_circuits(
@@ -2856,10 +2879,15 @@ def export(data, out_dir, holes=()):
     data["roads"][spur] = kept + [(end[0] / CELL / W, end[1] / CELL / H)]
     # (the last late roads on the ground the late circuits eased round their squares)
     late_road |= lay_late_roads(fin, data["roads"][n_roads - LATE_ROADS_AFTER:])
+    # (and beside its ramp: its cutting's sides)
+    print("gorge: %d points put back beside its roads" % settle_gorge(fin))
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
     props = clear_late_ground(fin, props, gone, ground_before, late_mask)
+    # (the gorge's relief a circuit's square to the modules after it: no trail, stream,
+    # landmark nor animal on it, its steps left as laid)
+    late_mask |= gorge_mask
     # (their lampposts in the city, on the ground as they left it)
     props += lay_lampposts(
         fin, names, data["roads"][n_roads - LATE_ROADS:],
@@ -2900,12 +2928,6 @@ def export(data, out_dir, holes=()):
         site_dressed(fin, "lava-works"),
         [resample_px(r) for r in data["roads"]], trails, footprint_cells,
         HUB_PROP_SCALE, A_LAVA, SEED + 2024)
-    # Route des illusions' garden at its site (last: every other site, road, trail and
-    # prop stays where it was; the garden's plants removed)
-    props = dress_illusion_garden(
-        fin, props, PROP_TYPES, CELL,
-        site_dressed(fin, "illusions"),
-        footprint_cells, HUB_PROP_SCALE, SEED + 2027)
     # Dédale Ninja's hidden village at its site (after the forge valley, last: every
     # other site, road, trail and prop stays where it was; the plants under its pieces
     # removed)
@@ -3236,7 +3258,7 @@ def export(data, out_dir, holes=()):
     road_styles = ["road"] * (len(data["roads"]) + len(circuit_roads)) + \
         ["trail"] * len(trails) + ["road"] * len(approaches)
     # The water and lava under their ribbons' edges where they run beside them (a
-    # circuit's lake or pools reaching under its track's edge: Valhalla's, Illusions';
+    # circuit's lake reaching under its track's edge: Valhalla's;
     # Volcano Jungle's lava stream along its track at (24 640, 10 070)) filled at the
     # road's height, or the ribbon's edge dives to it (road_surface.py; the plants of
     # the water on it removed)
@@ -3267,8 +3289,9 @@ def export(data, out_dir, holes=()):
         for sid in ON_THEIR_ROAD))
     sites = []
     for sid, label, x, y in SITES:
+        # (Gorge rouage: a place, no race yet: no arch)
         kind = "arena" if sid.endswith("-arena") else \
-            "village" if sid == "village" else "race"
+            "village" if sid == "village" else "place" if sid == "gorge" else "race"
         # (a site moved onto its circuit: its start, its arch's point on the road kept
         # for its dressing only)
         cx, cy = cell((x, y) if sid in FORMER_SITES else SITES_ON_ROAD.get(sid, (x, y)))
@@ -3344,6 +3367,9 @@ def export(data, out_dir, holes=()):
     # written: every other prop stays where it was)
     props, platforms = lay_platforms(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
                                      SEED + 2900)
+    # (the gorge's flanks' scree given back to the desert, once the wildlife is placed)
+    fin["biome"] = paint_scree(fin["biome"], fin, names)
+    biomes = fin["biome"].astype(np.uint8)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3489,9 +3515,13 @@ def export(data, out_dir, holes=()):
         json.dump(island, f, ensure_ascii=False, separators=(",", ":"))
     # (the laid circuits' traps and belts, on the island: features.json; Frost Peak's
     # banks too steep to drive walled as in its race, clear of the island's own roads)
-    write_features(out_dir, heights=fin["h"], cell=CELL, roads=list(zip(
+    feature_roads = list(zip(
         [resample_px(r) for r in data["roads"]] + trails + approaches,
-        [26] * len(data["roads"]) + [TRAIL_HALF] * len(trails) + [26] * len(approaches))))
+        [26] * len(data["roads"]) + [TRAIL_HALF] * len(trails) + [26] * len(approaches)))
+    # (and Gorge rouage's cliffs too steep to climb: no circuit, a group of its own)
+    write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
+                   more=[gorge_features(hq * HEIGHT_UNIT, biomes, names, CELL,
+                                        feature_roads)])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)

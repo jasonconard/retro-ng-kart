@@ -19,8 +19,7 @@ import numpy as np
 from scipy import ndimage
 
 #: The biomes without banks (and the land near the swamp: SWAMP_MARGIN cells)
-SKIP = ("sea", "beach", "city", "swamp", "mushroom", "snow", "volcano", "crystalwaste",
-        "saltflat")
+SKIP = ("sea", "beach", "city", "swamp", "mushroom", "snow", "volcano", "crystalwaste")
 SWAMP_MARGIN = 14
 #: Lava Works' site (map px, its own agent): no bank within this distance
 LAVA_WORKS_CLEAR = 2600
