@@ -13,6 +13,21 @@ sprays swaying in the engine's shader, MIST_PER_SHEET per veil, drawn with their
 generator so the falls and the foam keep their places). Stretches of medium slope get
 rapids: small foam patches scattered on the water. These types stand on the water
 (check_island.py's WET_OK) and stop nothing.
+
+The high falls (a player's request: « de vraies grandes chutes d'un seul jet »): a
+fall of PLUNGE_MIN px or more down a sheer face is one jet, not a staircase: `lay_fall`
+lays it where the water steps down (its lip: the last upper point of water on its
+axis, its foot: the first point of the lower pool): tall narrow veils (`plungefall`:
+the water slides over the lip on a tongue lying on the upper water, PLUNGE_LIP long,
+then falls all but straight down, PLUNGE_THROW out, against the face: a sheer face of
+the relief leans a cell (16 px) from its top to its foot, the veil stands just before
+its foot, never through it, the tongue covering the top of the face behind it), wide
+foam on the pool, a mist as big as the fall (PLUNGE_MIST: more patches, bigger, further
+out). The same call lays a low fall (under PLUNGE_MIN: the rivers' veil, settled as
+the others). Nothing here chooses where: the caller gives the lip and the way (Gorge
+rouage's five falls and its two sills, gorge.py); the rivers' own falls (place_falls)
+are as they were. `plunge_gaps` measures one for check_island.py (its top over its
+lip, its foot over its pool, how deep it goes through the relief).
 """
 
 import math
@@ -49,6 +64,29 @@ MIST_PER_SHEET = 1
 MIST_MIN = 1
 MIST_AHEAD = (6.0, 16.0)
 MIST_DROP = 16.0
+
+
+#: The high falls: one jet from this drop (px); their veil's model (hub-props.ts
+#: "plungefall"): width, height, how far its foot stands out of its top (the water's
+#: throw), its tongue over the lip (model units, upstream of its top)
+PLUNGE_MIN = 45.0
+PLUNGE_WIDTH = 12.0
+PLUNGE_HEIGHT = 20.0
+PLUNGE_THROW = 1.6
+PLUNGE_LIP = 8.0
+#: Their foot searched this far along their axis past the lip (px), where the ground
+#: falls no more than POOL_FLAT px over POOL_AHEAD px (the pool)
+PLUNGE_REACH = 96.0
+POOL_FLAT = 2.0
+#: Their foam: patches per veil, this far past the foot (px: from, to; times the
+#: fall's size, a share of PLUNGE_SIZE), their scale (%: from, to); their mist: its
+#: patches per veil, their scale (% of a patch for a fall of 40 px: the drop's share,
+#: at most), this far past the foot (px: from, to)
+PLUNGE_SIZE = 60.0
+PLUNGE_FOAM = (5, (14.0, 54.0), (110, 190))
+PLUNGE_MIST = (2, 40.0, 3.2, (14.0, 46.0))
+#: check_island.py: a high fall's veil through the relief at most this deep (px)
+PLUNGE_THROUGH = 4.0
 
 
 def facing(dx, dy):
@@ -218,6 +256,109 @@ def place_falls(fin, paths, cell, prop_types, seed, mist_seed=None):
     return props + mists, falls
 
 
+def lay_fall(h, water, cell, lip, way, prop_types, rng, mist_rng):
+    """A fall laid where the water steps down, on the relief as it is. `lip`: (x, y) px,
+    the last upper point of water on its axis; `way`: the unit way down (dx, dy).
+    A drop of PLUNGE_MIN px or more: one jet (`plungefall` veils across the lip's
+    water, their foot on the lower pool's first point, foam and a mist to its size);
+    less: the rivers' veil (`waterfall`, as place_falls lays them: settle_falls
+    settles it). Returns (props, (x, y, drop px, kind)), or ([], None) on no step"""
+    tx, ty = way
+    nx, ny = -ty, tx
+    upper = ground_at(h, cell, lip[0], lip[1])
+    foot = None
+    for d in np.arange(cell * 0.5, PLUNGE_REACH + 1, 2.0):
+        x, y = lip[0] + tx * d, lip[1] + ty * d
+        g = ground_at(h, cell, x, y)
+        if _wet(water, cell, x, y) and upper - g >= 8 and \
+                abs(g - ground_at(h, cell, x + tx * POOL_AHEAD, y + ty * POOL_AHEAD)) \
+                <= POOL_FLAT:
+            foot = (x, y, g)
+            break
+    if foot is None:
+        return [], None
+    fx, fy, lower = foot
+    drop = upper - lower
+    high = drop >= PLUNGE_MIN
+    # (the water's width at the lip: the veils across it, as wide)
+    left, right = _width(water, lip[0] / cell, lip[1] / cell, nx, ny)
+    width = (left + right + 1) * cell
+    mid = (left - right) / 2 * cell
+    rot = int(round(facing(tx, ty))) % 360
+    props = []
+    if high:
+        scale = (drop + 0.5) / (PLUNGE_HEIGHT * HUB_PROP_SCALE)
+        one = PLUNGE_WIDTH * HUB_PROP_SCALE * scale * 0.92
+        sheets = max(1, int(round(width / one)))
+        for t in range(sheets):
+            off = mid + (t - (sheets - 1) / 2) * one
+            props.append([prop_types.index("plungefall"), int(round(fx + nx * off)),
+                          int(round(fy + ny * off)), int(math.floor(scale * 100)), rot])
+        size = min(2.0, max(0.8, drop / PLUNGE_SIZE))
+        spread = max(width, sheets * one)
+        count, (a0, a1), (s0, s1) = PLUNGE_FOAM
+        for _ in range(count * sheets):
+            off = mid + rng.uniform(-0.5, 0.5) * spread
+            ahead = rng.uniform(a0, a1) * size
+            x, y = fx + tx * ahead + nx * off, fy + ty * ahead + ny * off
+            roll, turn = rng.uniform(s0, s1), rng.integers(360)
+            if _wet(water, cell, x, y) and abs(ground_at(h, cell, x, y) - lower) < 1:
+                props.append([prop_types.index("foam"), int(x), int(y),
+                              int(roll * min(1.4, size)), int(turn)])
+        per, unit, most, (m0, m1) = PLUNGE_MIST
+        for t in range(per * sheets):
+            off = mid + (t - (per * sheets - 1) / 2) * spread / (per * sheets) + \
+                mist_rng.uniform(-0.1, 0.1) * one
+            ahead = mist_rng.uniform(m0, m1)
+            roll, lean = mist_rng.uniform(85, 110), mist_rng.uniform(-20, 20)
+            x, y = fx + tx * ahead + nx * off, fy + ty * ahead + ny * off
+            if _wet(water, cell, x, y) and abs(ground_at(h, cell, x, y) - lower) < 1:
+                props.append([prop_types.index("mist"), int(x), int(y),
+                              int(roll * min(most, max(1.0, drop / unit))),
+                              int(rot + lean) % 360])
+        return props, (int(round(fx + nx * mid)), int(round(fy + ny * mid)),
+                       round(float(drop)), "plungefall")
+    # (a low fall: the rivers' veil, a few side by side, its foam, its mist)
+    scale = drop / (VEIL_HEIGHT * HUB_PROP_SCALE)
+    one = VEIL_WIDTH * HUB_PROP_SCALE * scale * 0.9
+    sheets = max(1, int(math.ceil(width / one)))
+    cx, cy = lip[0] + tx * FOOT, lip[1] + ty * FOOT
+    for t in range(sheets):
+        off = mid + (t - (sheets - 1) / 2) * one
+        props.append([prop_types.index("waterfall"), int(cx + nx * off),
+                      int(cy + ny * off), int(round(scale * 100)), rot])
+    for _ in range(max(3, sheets)):
+        off = mid + rng.uniform(-0.5, 0.5) * width * 0.8
+        ahead = FOOT + rng.uniform(4, 28) * min(2.0, scale)
+        roll, turn = rng.uniform(70, 120), rng.integers(360)
+        props.append([prop_types.index("foam"), int(lip[0] + tx * ahead + nx * off),
+                      int(lip[1] + ty * ahead + ny * off),
+                      int(roll * min(1.6, max(0.6, scale))), int(turn)])
+    return props, (int(cx + nx * mid), int(cy + ny * mid), round(float(drop)),
+                   "waterfall")
+
+
+def plunge_gaps(h, cell, x, y, scale_pct, rot):
+    """A high fall's veil on the relief: its top over the water at its lip (the
+    highest ground within a cell behind it, the face's top: its tongue lies on it and
+    goes on into whatever rock stands further back; px, > 0: in the air), its foot over the pool
+    POOL_AHEAD px beyond it, and how deep it goes through the relief at most (the
+    ground over its sheet, from its top down to its foot; px, <= 0: clear of it)"""
+    s = scale_pct / 100.0 * HUB_PROP_SCALE
+    tx, ty = veil_axis(rot)
+    foot = ground_at(h, cell, x, y)
+    top = foot - 0.5 + PLUNGE_HEIGHT * s
+    throw = PLUNGE_THROW * s
+    lip = max(ground_at(h, cell, x - tx * (throw + d), y - ty * (throw + d))
+              for d in np.arange(0.0, cell + 1, 4.0))
+    through = max(
+        ground_at(h, cell, x - tx * throw * (1 - math.sqrt(t)),
+                  y - ty * throw * (1 - math.sqrt(t))) - (top - (top - foot) * t)
+        for t in np.linspace(0.02, 0.98, 25))
+    return top - lip, foot - ground_at(h, cell, x + tx * POOL_AHEAD,
+                                       y + ty * POOL_AHEAD), through
+
+
 # --- The veils settled on the final relief (island1_map.py's export, once the heights
 # are written: the falls are placed early, and the relief changes after them; the
 # banks reshaped round the buildings, the steps rounded off, the roads embanked and
@@ -344,16 +485,18 @@ def _settle_veil(h, water, cell, p, ds):
     return q
 
 
-def fall_of(veils, x, y):
+def fall_of(veils, x, y, plunge=-1):
     """The veil whose fall a mist or foam patch at (x, y) belongs to: the nearest to
     its side among those it lies just downstream of (FOLLOW_ALONG, a veil's width +
-    FOLLOW_SIDE to the side); its index in `veils`, or None"""
+    FOLLOW_SIDE to the side); its index in `veils`, or None. `plunge`: the high
+    falls' veils' type (their own width)"""
     best, best_side = None, None
     for k, v in enumerate(veils):
         if abs(v[1] - x) > 200 or abs(v[2] - y) > 200:
             continue
         along, side = _frame(v, x, y)
-        width = VEIL_WIDTH * HUB_PROP_SCALE * v[3] / 100.0
+        width = (PLUNGE_WIDTH if v[0] == plunge else VEIL_WIDTH) * HUB_PROP_SCALE * \
+            v[3] / 100.0
         if FOLLOW_ALONG[0] <= along <= FOLLOW_ALONG[1] and \
                 abs(side) <= width + FOLLOW_SIDE and (
                     best is None or abs(side) < best_side):
@@ -462,13 +605,14 @@ def mist_gaps(h, water, cell, props, prop_types):
     (the nearest veil's when it follows none; None: no veil), px over its pool, on
     the water)"""
     veil = prop_types.index("waterfall") if "waterfall" in prop_types else -1
+    plunge = prop_types.index("plungefall") if "plungefall" in prop_types else -2
     mist = prop_types.index("mist") if "mist" in prop_types else -1
-    veils = [p for p in props if p[0] == veil]
+    veils = [p for p in props if p[0] in (veil, plunge)]
     out = []
     for p in props:
         if p[0] != mist:
             continue
-        k = fall_of(veils, p[1], p[2])
+        k = fall_of(veils, p[1], p[2], plunge)
         if k is None and veils:
             k = min((math.hypot(v[1] - p[1], v[2] - p[2]), n)
                     for n, v in enumerate(veils))[1]
