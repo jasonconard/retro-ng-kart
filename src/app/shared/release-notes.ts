@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.15",
+    date: "2026-12-12",
+    notes: [
+      "L'île : Valhalla est maintenant au fond d'un cratère. On y entre par un tunnel, et la course se joue sur place.",
+      "Valhalla : le circuit forme un 8 sur deux niveaux, avec des ponts de bois, deux tunnels qui se croisent et un virage sur la paroi du cratère.",
+      "Course de la Forêt Potage sur l'île : il y a des objets, l'aspiration et la musique du circuit.",
+      "Les adversaires freinent avant les virages et dérapent. Ils sont bien plus rapides en 200cc.",
+      "L'île : seize nouveaux animaux à découvrir, comme l'écureuil, les singes, le crocodile, le scorpion et les rennes.",
+    ],
+  },
+  {
     version: "0.1.14",
     date: "2026-12-11",
     notes: [
