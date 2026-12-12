@@ -267,7 +267,23 @@ def lay_fall(h, water, cell, lip, way, prop_types, rng, mist_rng):
     nx, ny = -ty, tx
     upper = ground_at(h, cell, lip[0], lip[1])
     foot = None
-    for d in np.arange(cell * 0.5, PLUNGE_REACH + 1, 2.0):
+    if abs(tx) + abs(ty) == 1:
+        # (straight along the points' rows or columns: the first point of water past
+        # the lip that the next one is level with, the pool; not a point of the face)
+        rows, cols = h.shape
+        i, j = int(round(lip[0] / cell)), int(round(lip[1] / cell))
+        for n in range(1, int(PLUNGE_REACH // cell) + 1):
+            u, v = i + int(tx) * n, j + int(ty) * n
+            if not (0 <= v < rows and 0 <= u < cols and 0 <= v + int(ty) < rows
+                    and 0 <= u + int(tx) < cols):
+                break
+            if water[v, u] and upper - h[v, u] >= 8 and \
+                    abs(h[v, u] - h[v + int(ty), u + int(tx)]) <= POOL_FLAT:
+                foot = (u * cell if tx else lip[0], v * cell if ty else lip[1],
+                        float(h[v, u]))
+                break
+    for d in np.arange(cell * 0.5, PLUNGE_REACH + 1, 2.0) if foot is None and \
+            abs(tx) + abs(ty) != 1 else ():
         x, y = lip[0] + tx * d, lip[1] + ty * d
         g = ground_at(h, cell, x, y)
         if _wet(water, cell, x, y) and upper - g >= 8 and \
@@ -283,17 +299,27 @@ def lay_fall(h, water, cell, lip, way, prop_types, rng, mist_rng):
     # (the water's width at the lip: the veils across it, as wide)
     left, right = _width(water, lip[0] / cell, lip[1] / cell, nx, ny)
     width = (left + right + 1) * cell
-    mid = (left - right) / 2 * cell
+    # (its middle: the water's points', not the lip's own place between two of them)
+    mid = (left - right) / 2 * cell + \
+        (round(lip[0] / cell) * cell - lip[0]) * nx + (round(lip[1] / cell) * cell - lip[1]) * ny
     rot = int(round(facing(tx, ty))) % 360
     props = []
     if high:
         scale = (drop + 0.5) / (PLUNGE_HEIGHT * HUB_PROP_SCALE)
         one = PLUNGE_WIDTH * HUB_PROP_SCALE * scale * 0.92
-        sheets = max(1, int(round(width / one)))
+        # (across all the lip's water and the half facets either side of it, drawn
+        # as water down the face: never seen beside the veils)
+        width += cell
+        sheets = max(1, int(math.ceil((width - 8) / (one / 0.92))))
+        # (side by side from one edge of the water to the other, closer where they
+        # are too many; none whose own foot is off the pool)
+        gap = (width - one / 0.92) / (sheets - 1) if sheets > 1 else 0.0
         for t in range(sheets):
-            off = mid + (t - (sheets - 1) / 2) * one
-            props.append([prop_types.index("plungefall"), int(round(fx + nx * off)),
-                          int(round(fy + ny * off)), int(math.floor(scale * 100)), rot])
+            off = mid + (t - (sheets - 1) / 2) * gap
+            x, y = fx + nx * off, fy + ny * off
+            if _wet(water, cell, x, y) and abs(ground_at(h, cell, x, y) - lower) < 1:
+                props.append([prop_types.index("plungefall"), int(round(x)),
+                              int(round(y)), int(math.floor(scale * 100)), rot])
         size = min(2.0, max(0.8, drop / PLUNGE_SIZE))
         spread = max(width, sheets * one)
         count, (a0, a1), (s0, s1) = PLUNGE_FOAM

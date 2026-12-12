@@ -161,7 +161,7 @@ TW = [(19372, 17431, 88), (19480, 17433, 86.6)]
 POOLS = [(19564, 16856, 50, 19562, 16740), (20370, 16856, 50, 20370, 16740),
          (19394, 17431, 44, 19280, 17431), (20748, 17540, 46, 20850, 17540),
          (20215, 17694, 50, 20215, 17600)]
-POOL_NECK = 36.0
+POOL_NECK = 44.0
 #: The river on from the zone's south edge to the sea (after RW's last point: x, y,
 #: level), its water this far under the ground it runs through at least (px)
 MOUTH = [(19445, 19200, 1.5), (19440, 19330, 0.5), (19436, 19500, 0.0)]
@@ -684,8 +684,12 @@ def lay_gorge(fin, cell, names, props, prop_types, roads, late_roads, scale_k,
     gone[win] = zone[win] | f["mouth"]
     kept = [p for p in props if not gone[min(rows - 1, max(0, int(round(p[2] / cell)))),
                                          min(cols - 1, max(0, int(round(p[1] / cell))))]]
-    own = plants(f, x, y, fin["h"][win], zone[win], road,
-                 _road_distance(late_roads, x, y), prop_types, cell)
+    # (its plants on the zone's own box, as before its river went on to the sea: the
+    # same draws, the same places)
+    n = window(zone, cell)[0].stop - win[0].start
+    own = plants({k: v[:n] if isinstance(v, np.ndarray) else v for k, v in f.items()},
+                 x[:n], y[:n], fin["h"][win][:n], zone[win][:n], road[:n],
+                 _road_distance(late_roads, x, y)[:n], prop_types, cell)
     wet, falls = waters(f, fin["h"], fin["water"], prop_types, cell)
     counts = {}
     for p in own + wet:

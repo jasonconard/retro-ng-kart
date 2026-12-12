@@ -1090,7 +1090,8 @@ def main():
     report["high falls"] = (
         "%d veils of %.0f to %.0f px, top %+.1f px off their lip, foot %+.1f px over "
         "their pool, %.1f px through the relief at most; %d without mist" % (
-            len(jets), min([j[2] for j in jets] + [0]), max([j[2] for j in jets] + [0]),
+            len(jets), min([j[2] for j in jets], default=0),
+            max([j[2] for j in jets], default=0),
             max([j[3] for j in jets] + [0], key=abs),
             max([j[4] for j in jets] + [0], key=abs),
             max([j[5] for j in jets] + [0]), len(bare)))
