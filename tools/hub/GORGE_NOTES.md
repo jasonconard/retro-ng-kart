@@ -28,9 +28,17 @@ the island before, `exp3`: the last export, `diff.py`: what changed off the zone
 
 ## Left
 
-- in the game: drive the ramp, fall into the gorge, the 9 captures (Chrome lost its
-  WebGL context once: few teleports per batch, 127.0.0.1 if localhost is blocked)
-- notebook photo src/assets/img/carnet/gorge-rouage.webp (640 x 360), illusions.webp
-  removed
-- README.md (section Île), docs/nuit/gorge-rouage/etape1-*.png (gorge.py --views)
-- ng build, final commit (races.json only of src/assets/hub/island1)
+Step 1 is finished (in the game: the ramp driven up in 16 s, a fall from the plateau
+onto the low terrace lands and drives out by the mouth, the wall not climbed).
+
+For the next steps:
+
+- step 2 (water): the beds are dry channels (gorge.py RW, RE_UP, TE, RE_LOW); the
+  west arm's bed stops at the zone's south edge, ~250 px short of the sea (the beach
+  and the desert there were left alone); the springs' ledges are at 205, not at the
+  rim (fill them to have falls of the full height)
+- steps 3 and 4: the gorge's rims move by up to ~40 px round the plan's lines (the
+  walls' unevenness), but never under the plan's abutments (ABUTMENT); the access
+  road ends 130 px from the wall's foot, the ramp and the road are provisional
+- step 5: the wall's top and foot are level over 2 columns either side only as far
+  as the access road's shoulder allows (the road's end at 19 400, 18 432)
