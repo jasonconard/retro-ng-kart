@@ -26,7 +26,24 @@ the island before, `exp3`: the last export, `diff.py`: what changed off the zone
 - full export + far_terrain + circuit_races + check_island OK; tsc, lint, tests OK
 - tools/hub/README.md
 
-## Left
+## Step 2 (water and high falls), in progress
+
+Throwaway files: /private/tmp/claude-501/s/642677966186/scratchpad/gorge2/ (`base`:
+the island before step 2, `dev.py`: the gorge alone, `diff.py`: what changed).
+
+Done (commit "wip ... etape 2"): waterfalls.py `lay_fall` / `plunge_gaps` (type
+`plungefall`, last of PROP_TYPES, a landmark too), check_island's `high falls`,
+gorge.py water (springs' clefts, pools, TW, the mouth to the sea, `waters`, `tints`,
+`river_sections`, the check's `water`), engine: the `plungefall` model, 3 water tints
+(`setWaterTints`), tests.
+
+Left: full export + far_terrain + circuit_races + check_island; `diff.py` (the 19 old
+veils unchanged); the game (5 falls, source, confluence, mouth, a fall into the deep
+pool, an old fall); etape2-*.png (`gorge.py --views DIR --step 2`); READMEs; lint,
+tests, build.
+
+## Left (after step 1)
+
 
 Step 1 is finished (in the game: the ramp driven up in 16 s, a fall from the plateau
 onto the low terrace lands and drives out by the mouth, the wall not climbed).

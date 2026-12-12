@@ -612,6 +612,40 @@ describe("hub props: the mist at the falls' foot", () => {
   });
 });
 
+describe("hub props: the high falls' veil (one jet)", () => {
+  it("falls all but straight from its tongue on the lip to its foot, as tools/hub/waterfalls.py reads it", () => {
+    const geometry = propModel("plungefall");
+    expect(geometry).toBeTruthy();
+    geometry?.computeBoundingBox();
+    const box = geometry!.boundingBox!;
+    // (waterfalls.py PLUNGE_WIDTH 12, PLUNGE_HEIGHT 20, PLUNGE_THROW 1.6, PLUNGE_LIP 8)
+    expect(box.max.x - box.min.x).toBeCloseTo(12, 5);
+    expect(box.min.z).toBeCloseTo(0, 5);
+    expect(box.max.z).toBeGreaterThanOrEqual(20);
+    expect(box.max.z).toBeLessThan(20.5);
+    expect(box.min.y).toBeCloseTo(-9.6, 5);
+    expect(box.max.y).toBeLessThan(0.5);
+    // (its sheet: never further out of its foot than its throw, but its tongue)
+    const position = geometry!.getAttribute("position");
+    for (let i = 0; i < position.count; i++) {
+      if (position.getZ(i) < 19.9) {
+        expect(position.getY(i)).toBeGreaterThan(-1.61);
+      }
+    }
+    // (the low falls' own material: their streaks, one shader for both)
+    const materials = new PropMaterials();
+    expect(materials.mesh("plungefall", 4)?.material).toBe(
+      materials.mesh("waterfall", 4)?.material
+    );
+    // (the low fall's veil as it was: 24 wide, 20 high, its lip 10 behind its foot)
+    const low = propModel("waterfall");
+    low?.computeBoundingBox();
+    expect(low!.boundingBox!.max.x - low!.boundingBox!.min.x).toBeCloseTo(24, 5);
+    expect(low!.boundingBox!.min.y).toBeCloseTo(-10, 5);
+    materials.dispose();
+  });
+});
+
 describe("hub props: the big solids' footings", () => {
   it("carries their base down under the ground (footings.py PLINTHS)", () => {
     for (const type of [
