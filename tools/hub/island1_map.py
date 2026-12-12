@@ -33,7 +33,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from boost_pads import place_boost_pads
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
-                      square_cells, start_px, stamp_circuits, track_px)
+                      rune_spots, square_cells, start_px, stamp_circuits, track_px)
 from circuit_features import circuit_features, flatten_zones, write_features
 from circuit_races import write_races
 from city_park import dress_city_park
@@ -3104,7 +3104,11 @@ def export(data, out_dir, holes=()):
         fin, props, PROP_TYPES, CELL, crater, track_px(crater),
         (circuit_features(crater) or {}).get("antiGravity", []), HUB_PROP_SCALE,
         SEED + 2810)
-    fin["glow_layers"].append(crater_light(crater_spots, CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # (its track's runes glowing faintly at night, where its decal has them)
+    crater_runes = rune_spots(crater, SEED + 2860)
+    print("Valhalla's runes: %d glowing squares" % len(crater_runes))
+    fin["glow_layers"].append(crater_light(crater_spots + crater_runes, CELL,
+                                           GLOW_EXPOSURE, GLOW_MAX))
     # The half tunnels along the cliffs' roads: the rock cut over the road, open on the
     # void by an arcade (after the tunnel: every other site, road, trail and prop stays
     # where it was; the plants and walls under them removed)

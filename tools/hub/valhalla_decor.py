@@ -112,7 +112,7 @@ SPIRITS = (9, (150, 200), (64, 120))
 SPIRIT_APART = 260
 #: The mist (`helmist`, 44 model units across): how many patches, scale range %, px
 #: from the centerline (range: the ledges, the lake under the cliffs), px between two
-MIST = (54, (230, 380), (74, 300))
+MIST = (54, (180, 300), (190, 360))
 MIST_APART = 120
 #: The ground level enough for a piece: its height within this of the track's there
 #: (px: on the ledge, not up the wall nor down the cliff), its slope under its foot

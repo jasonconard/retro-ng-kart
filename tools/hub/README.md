@@ -2700,6 +2700,19 @@ north-east corner, the grid. 4 263 px (the ring: 3 700). On the island: the high
   SAFE_CLEAR 24 px off the gulf, with its height: its floor where the tunnels cross);
   in a race, `HubRaceHost.isWater` says so too: back on the line before its next
   checkpoint, AI karts as well.
+- Last leftovers. A turquoise streak down the cliff under a bridge's end: the
+  track's decal (its border's rune blocks) drawn down the sheer facet between the
+  bank and the deck's points, which reach round the abutment's corners: the decal's
+  ground (`detour_road`'s second mask) stops DECK_TRIM 14 px before each deck and
+  DECK_BESIDE 22 px from any of its points; the planks DECK_ONTO 12 to 20 px onto
+  the bank cover the bare rock. Driving about, the last safe place is never taken on
+  a bridge (`hub.service.ts`, ATTR_BRIDGE): a fall from one puts the kart back on
+  the ground before it, or in the tunnel just left, at its height. The carved runes
+  glow faintly at night (`circuits.py` `rune_spots`: a spot of the glow map for each
+  16 px square of the decal holding RUNE_LIT pixels of the runes' colour, 78 today,
+  strength 0.3 for a brazier's 1.0, spread 0.8 cell; in the crater's own light box).
+  The mist lighter near the track (`valhalla_decor.py` MIST: 190 to 360 px from the
+  centreline, 180 to 300 %: 12 sheets for 28, on the lake).
 - `divider`: a low wall of rune blocks (`valhalla_decor.py`, solid) between the last
   ramp and the grid's straight, 45 px apart side by side there; a wall of the race's
   grounds too (`circuit_races.py` DIVIDER_HALF: no checkpoint's line drawn across).
