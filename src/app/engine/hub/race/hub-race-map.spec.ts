@@ -1,4 +1,9 @@
-import { RACE_MAP_PADDING, frameRaceMap, projectRaceMap } from "./hub-race-map";
+import {
+  RACE_MAP_PADDING,
+  drawRaceMapTrack,
+  frameRaceMap,
+  projectRaceMap,
+} from "./hub-race-map";
 
 describe("hub-race-map", () => {
   // A wide circuit far from the island's origin
@@ -30,6 +35,46 @@ describe("hub-race-map", () => {
     });
     expect(Math.max(...reaches)).toBeCloseTo(rim, 6);
     expect(reaches.every((r) => r <= rim + 1e-6)).toBe(true);
+  });
+
+  it("draws a stretch passing over another one again, across it", () => {
+    // (a figure of eight: east through (9400, 7200), then south through it)
+    const eight = [
+      ...Array.from({ length: 9 }, (_, i) => ({ x: 9000 + i * 100, y: 7200 })),
+      { x: 9800, y: 6800 },
+      ...Array.from({ length: 9 }, (_, i) => ({ x: 9400, y: 6800 + i * 100 })),
+      { x: 9000, y: 7600 },
+    ];
+    const strokes: { style: string; width: number; path: number[][] }[] = [];
+    let path: number[][] = [];
+    const ctx = {
+      fillRect: () => undefined,
+      beginPath: () => (path = []),
+      moveTo: (x: number, y: number) => path.push([x, y]),
+      lineTo: (x: number, y: number) => path.push([x, y]),
+      closePath: () => undefined,
+      stroke() {
+        strokes.push({ style: this.strokeStyle, width: this.lineWidth, path });
+      },
+      strokeStyle: "",
+      lineWidth: 0,
+    } as unknown as CanvasRenderingContext2D;
+    const frame = frameRaceMap(eight, 200);
+    drawRaceMapTrack(ctx, frame, eight, null);
+    expect(strokes.length).toBe(2);
+    strokes.length = 0;
+    drawRaceMapTrack(ctx, frame, eight, null, [[3, 5]]);
+    expect(strokes.length).toBe(4);
+    const [, , edges, over] = strokes;
+    // (its dark edges wider than the track, from its first point to its last; the
+    // track over them a little longer, through the crossing)
+    expect(edges.width).toBeGreaterThan(strokes[0].width);
+    expect(edges.style).toBe(strokes[0].style);
+    expect(edges.path[0]).toEqual(projectRaceMap(frame, 9300, 7200));
+    expect(edges.path.at(-1)).toEqual(projectRaceMap(frame, 9500, 7200));
+    expect(over.width).toBe(strokes[1].width);
+    expect(over.path.length).toBe(edges.path.length + 4);
+    expect(over.path).toContainEqual(projectRaceMap(frame, 9400, 7200));
   });
 
   it("holds with a line of one point or none", () => {

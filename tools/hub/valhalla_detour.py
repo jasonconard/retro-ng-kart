@@ -1,37 +1,46 @@
 """
-A player's request after racing Valhalla on the island: « Le tracé gagne en
-complexité : au lieu d'un cercle simple, la piste quitte l'anneau par un pont en bois
-qui mène au piton, traverse un tunnel dans le piton, et un second pont en bois ramène
-sur l'anneau du circuit. »
+A player's drawing after racing Valhalla on the island: « on avance, on a un virage
+antigravité, on passe un pont et un tunnel pour traverser le piton, au bout on tourne à
+gauche et ça descend plus bas, on tourne ensuite pour repasser un pont et un tunnel
+sous l'autre tunnel, ensuite on passe un pont qui nous remet proche de l'arrivée et on
+monte une pente pour se remettre au niveau du sol. J'ai agrandi la zone de gouffre :
+on pouvait se méprendre entre le chemin qui fait le tour du cratère et les ponts. »
 
 The island's own lap (circuits.py: its spec's `detour`, `_centerline`; its race on its
-map apart keeps its ring): straight from the ring's east side to its west corner, level
-all the way, over the lake on two wooden bridges and through the peak, under the hall,
-by a tunnel. The stretch of the ring it cuts short stays a road, off the race (its
-ribbon, its slabs, its low walls: circuits.py spare_line).
+map apart keeps its ring): a figure of eight on two levels. From the grid on the east
+side south to the banked corner on the crater's wall, west along the south side, then
+north across the lake: a wooden bridge, a tunnel through the peak under the hall, a
+second bridge (the high passage, level); left on the north side, down the north-west
+arc to the low level on the west side; east again: a bridge, a tunnel through the
+peak UNDER the first one, a bridge (the low passage, level); then left up the last
+ramp to the north side and round to the grid. The stretches of its race's ring the lap
+leaves (north-east, south-west) are no road any more: the lake, up to the wall's foot.
 
 In three steps:
 
-- the relief (with the crater: valhalla_crater.py `course`, `crater`): the lake
-  brought up to the track's edge at the bridges' two ends, the peak cut down to the
-  decks before each portal and shaped round them, the lake's points under the bridges
-  their decks (the island's bridges': both bits, the kart rolls on their height, the
-  engine draws the water under them);
-- its road (circuits.py detour_road, _detour_slabs, _track): the road's flag at its
-  ends, on its bridges and before its portals, the track's slabs on the ground there
-  (none on the planks), its ribbon from one portal's apron round the lap to the
-  other's (none over the peak);
-- `lay_detour` (right after the gate's tunnel, valhalla_gate.py lay_gate): the tube's
-  points and the portals' strips flagged (tunnels.py), kept by the softened steps and
-  the streams; its portals and sections the gate's (the underworld's look); the
-  bridges' spans (`valhallaprop` 128, hub-props.ts helBridgeSpan: planks, low railings
-  that stop the kart, posts down into the lake; 48 px each, drawn level, a little
-  onto the rock at both ends); the plants on its way removed.
+- the relief (with the crater: valhalla_crater.py `courses`, `crater`): the lake
+  brought up to the track's edge at the bridges' ends, the peak cut down to the decks
+  before each portal and shaped round them (the low passage's portals at the end of a
+  spur of rock out of the peak's foot), the lake's points under the bridges their
+  decks (the island's bridges': both bits, the kart rolls on their height, the engine
+  draws the water under them);
+- its road (circuits.py detour_road, _track): the road's flag along the lap on the
+  ground, on its bridges and before its portals, the track's slabs on the ground
+  there (none on the planks), its ribbons from each passage's last bridge round to
+  the next one's first (none over the peak);
+- `lay_detour` (right after the gate's tunnel, valhalla_gate.py lay_gate): each
+  passage's tube's points and portals' strips flagged (tunnels.py), kept by the
+  softened steps and the streams; its portals and sections the gate's (the
+  underworld's look); the bridges' spans (`valhallaprop` 128, hub-props.ts
+  helBridgeSpan: planks, low railings that stop the kart, posts down into the lake;
+  48 px each, drawn level, a little onto the rock at both ends); the plants on its
+  way removed.
 
-Its tunnel is `open` (island.json's `tunnels`, hub-tunnels.ts): nothing drives on the
-peak over it (the lake all round it), so any kart in its band is on its floor, the
-race's AI karts too (the other tunnels are entered by a portal, the player's kart
-alone).
+Its tunnels are `open` (island.json's `tunnels`, hub-tunnels.ts): nothing drives on
+the peak over them (the lake all round it), so a kart in a tunnel's band is on its
+floor, the race's AI karts too (the other tunnels are entered by a portal, the player's
+kart alone). They cross in the peak, one 88 px over the other: there a kart stays on
+the floor nearest its own height (the tunnel it came in by).
 
 No random numbers.
 """
@@ -40,32 +49,50 @@ import math
 
 import numpy as np
 
-from circuits import DECK_SPAN, detour_course, map_size, to_island
+from circuits import DECK_SPAN, detour_courses, map_size, to_island
 from tunnels import (A_PORTAL, A_TUNNEL, AIRBORNE, CLEAR, DRIVE_HALF, SECTION, STRIP,
                      TUBE_HALF, _height)
 from valhalla_crater import DECK_HALF
 from valhalla_gate import HEL, HEL_LIT
 
 #: The bridges' spans' variant (hub-props.ts valhallaPropParts; their places:
-#: circuits.py detour_course's `spans`, DECK_SPAN px each)
+#: circuits.py detour_courses' `spans`, DECK_SPAN px each)
 BRIDGE = 128
+#: No tube's section's middle this close to the two tunnels' crossing (px: each stands
+#: on its own tunnel's floor, the one whose axis it is nearest: hub-tunnels.ts
+#: tunnelFloorAt)
+CROSSING_CLEAR = 6.0
 
 
-def frame(spec):
-    """The detour on the island (px): its course (circuits.py detour_course) with its
-    `start`, `u` and `n` turned and moved as the circuit"""
-    way = dict(detour_course(spec))
+def frames(spec):
+    """The lap's passages on the island (px), in the lap's order: their courses
+    (circuits.py detour_courses) with their `start`, `u` and `n` turned and moved as
+    the circuit"""
+    out = []
     size = map_size(spec)
-    start = np.array(to_island(spec, *way["start"], size), float)
-    end = np.array(to_island(spec, *way["end"], size), float)
-    u = (end - start) / np.hypot(*(end - start))
-    way.update(start=start, end=end, u=u, n=np.array([-u[1], u[0]]))
-    return way
+    for found in detour_courses(spec):
+        way = dict(found)
+        start = np.array(to_island(spec, *way["start"], size), float)
+        end = np.array(to_island(spec, *way["end"], size), float)
+        u = (end - start) / np.hypot(*(end - start))
+        way.update(start=start, end=end, u=u, n=np.array([-u[1], u[0]]))
+        out.append(way)
+    return out
 
 
 def lay_detour(fin, cell, prop_types, props, spec):
-    """The detour's tunnel and bridges (see above): returns (props, the tunnels [it])"""
-    way = frame(spec)
+    """The lap's passages' tunnels and bridges (see above): returns (props, the
+    tunnels, in the lap's order)"""
+    ways = frames(spec)
+    tunnels = []
+    for k, way in enumerate(ways):
+        props, tunnel = _lay(fin, cell, prop_types, props, spec, way, ways[:k] + ways[k + 1:])
+        tunnels.append(tunnel)
+    return props, tunnels
+
+
+def _lay(fin, cell, prop_types, props, spec, way, others):
+    """A passage's tunnel and bridges: returns (props, its tunnel)"""
     start, u, n = way["start"], way["u"], way["n"]
     ta, tb, length = way["ta"], way["tb"], way["length"]
     rows, cols = fin["h"].shape
@@ -122,6 +149,16 @@ def lay_detour(fin, cell, prop_types, props, spec):
             HEL]]
     count = max(1, int(math.ceil((tb - ta) / SECTION)))
     step = (tb - ta) / count
+
+    def crossed(many):
+        """A section's middle on another passage's axis (the tunnels' crossing)"""
+        return any(abs(float((pa + (k + 0.5) * (tb - ta) / many * u - o["start"]) @ o["n"]))
+                   < CROSSING_CLEAR for k in range(many) for o in others)
+
+    if crossed(count):
+        count += 1
+        step = (tb - ta) / count
+        assert not crossed(count)
     for k in range(count):
         c = pa + (k + 0.5) * step * u
         new.append([section, int(round(c[0])), int(round(c[1])),
@@ -143,7 +180,7 @@ def lay_detour(fin, cell, prop_types, props, spec):
               "b": [int(round(pb[0])), int(round(pb[1])), round(floor, 1)],
               "half": DRIVE_HALF, "width": TUBE_HALF, "open": True}
     cover = fin["h"][win][tube] - floor
-    print("Valhalla's detour: (%d, %d) to (%d, %d), level at %.0f px; its bridges "
+    print("Valhalla's lap's passage: (%d, %d) to (%d, %d), level at %.0f px; its bridges "
           "(%d, %d) %d px and (%d, %d) %d px, %d + %d spans; its tunnel (%d, %d) to "
           "(%d, %d), %d px (the peak %.0f..%.0f px over it), %d sections; %d props "
           "removed" % (
@@ -154,4 +191,4 @@ def lay_detour(fin, cell, prop_types, props, spec):
               way["decks"][1][1] - way["decks"][1][0], *spans,
               pa[0], pa[1], pb[0], pb[1], tb - ta, cover.min(), cover.max(), count,
               removed))
-    return kept + new, [tunnel]
+    return kept + new, tunnel

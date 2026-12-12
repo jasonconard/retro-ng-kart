@@ -43,6 +43,11 @@ export interface HubRaceEntry {
   dome: number[];
   /** The dome's bounding box: x0, y0, x1, y1 */
   box: [number, number, number, number];
+  /**
+   * Where its line crosses itself on two levels: the stretches passing over another
+   * one, each [from, to] (the line's points' indexes); none: a line that never does
+   */
+  over?: [number, number][];
 }
 
 export interface HubRacesFile {
@@ -66,6 +71,8 @@ export interface HubRaceCourse {
   musicVolume: number;
   dome: Point[];
   box: [number, number, number, number];
+  /** The line's stretches passing over another one ([from, to], its points' indexes) */
+  over: [number, number][];
 }
 
 const pairs = (flat: number[]): Point[] => {
@@ -130,6 +137,13 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
     musicVolume: Number.isFinite(entry.musicVolume) ? entry.musicVolume : 0.5,
     dome,
     box: [...entry.box],
+    over: (entry.over ?? [])
+      .filter(
+        (range) =>
+          range?.length === 2 &&
+          range.every((i) => Number.isInteger(i) && i >= 0 && i < points.length)
+      )
+      .map(([from, to]) => [from, to]),
   };
 }
 

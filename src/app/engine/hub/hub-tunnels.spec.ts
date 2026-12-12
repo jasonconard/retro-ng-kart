@@ -126,6 +126,105 @@ describe("hub tunnels: the kart under the mountain", () => {
     expect(closed.sheltered(1400, 500)).toBe(true);
   });
 
+  describe("two open tunnels crossing, one over the other", () => {
+    /** The high one along x, the low one along y under it: they cross at (1400, 500) */
+    const HIGH: IslandTunnel = { ...TUNNEL, open: true };
+    const LOW: IslandTunnel = {
+      a: [1400, 100, 12],
+      b: [1400, 900, 12],
+      half: 30,
+      width: 48,
+      open: true,
+    };
+    const crossing = () => {
+      const island = fakeIsland();
+      island.info.tunnels = [HIGH, LOW];
+      return new TunnelTerrain(island);
+    };
+
+    it("drives a kart on the floor nearest its height: the tunnel it came in by", () => {
+      const terrain = crossing();
+      // (a kart come by the high tunnel: its floor, its walls; the low one nothing)
+      terrain.attend(100);
+      expect(terrain.heightAt(1400, 500)).toBe(100);
+      expect(terrain.ground(1400, 520)).toBe(1);
+      expect(terrain.ground(1400, 540)).toBe(0);
+      expect(terrain.ground(1440, 500)).toBe(1);
+      // (a kart come by the low one, under it: the low floor, the low tube's walls)
+      terrain.attend(12);
+      expect(terrain.heightAt(1400, 500)).toBe(12);
+      expect(terrain.ground(1400, 540)).toBe(1);
+      expect(terrain.ground(1440, 500)).toBe(0);
+      expect(terrain.sheltered(1400, 500)).toBe(true);
+      expect(terrain.isWater(1400, 500)).toBe(false);
+      // (a little off its floor, a hop: still its own, the other one 88 px away)
+      terrain.attend(30);
+      expect(terrain.heightAt(1400, 500)).toBe(12);
+      terrain.attend(80);
+      expect(terrain.heightAt(1400, 500)).toBe(100);
+    });
+
+    it("keeps each kart on its floor all the way through the crossing", () => {
+      const terrain = crossing();
+      // (the low tunnel driven south from its portal, its height told each step as
+      // the hub does: never lifted to the high floor)
+      let h = 12;
+      for (let y = 80; y <= 920; y += 4) {
+        terrain.follow(1400, y, h, false);
+        h = terrain.heightAt(1400, y);
+        if (y >= 100 && y <= 900) {
+          expect(h).toBe(12);
+        }
+      }
+      // (...and the high one driven east: never dropped to the low floor)
+      h = 100;
+      for (let x = 980; x <= 1820; x += 4) {
+        terrain.follow(x, 500, h, false);
+        h = terrain.heightAt(x, 500);
+        expect(h).toBe(100);
+      }
+    });
+
+    it("away from the crossing a band has one floor, whatever the height", () => {
+      const terrain = crossing();
+      terrain.attend(12);
+      expect(terrain.heightAt(1200, 500)).toBe(100);
+      terrain.attend(100);
+      expect(terrain.heightAt(1400, 300)).toBe(12);
+      // (no height told: the first tunnel's)
+      terrain.attend(Number.NaN);
+      expect(terrain.heightAt(1400, 500)).toBe(100);
+    });
+
+    it("puts a kart down on the tunnel it faces along (a respawn on the line)", () => {
+      const terrain = crossing();
+      // (heading east, (sin, cos) of 90: along the high tunnel)
+      terrain.attendAlong(1400, 500, 90);
+      expect(terrain.heightAt(1400, 500)).toBe(100);
+      terrain.attendAlong(1400, 500, 270);
+      expect(terrain.heightAt(1400, 500)).toBe(100);
+      // (heading south or north: along the low one)
+      terrain.attendAlong(1400, 500, 0);
+      expect(terrain.heightAt(1400, 500)).toBe(12);
+      terrain.attendAlong(1410, 510, 172);
+      expect(terrain.heightAt(1410, 510)).toBe(12);
+      // (out of every band: the island's ground there)
+      terrain.attendAlong(1400, 500, 0);
+      terrain.attendAlong(900, 700, 0);
+      expect(terrain.heightAt(1400, 500)).toBe(100);
+    });
+
+    it("stands each tube's props on its own floor at the crossing", () => {
+      const tunnels = [HIGH, LOW];
+      // (on the high tube's axis, in the low one's band, and the other way round)
+      expect(tunnelFloorAt(tunnels, 1424, 500)).toBe(100);
+      expect(tunnelFloorAt(tunnels, 1400, 476)).toBe(12);
+      expect(tunnelFloorAt([LOW, HIGH], 1424, 500)).toBe(100);
+      expect(tunnelFloorAt(tunnels, 1200, 500)).toBe(100);
+      expect(tunnelFloorAt(tunnels, 1400, 200)).toBe(12);
+    });
+  });
+
   it("stands the tunnel's props on its floor, the others on the ground", () => {
     const island = fakeIsland();
     const prop = (type: number, x: number): IslandProp => ({

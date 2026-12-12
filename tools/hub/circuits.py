@@ -61,7 +61,7 @@ from scipy.spatial import cKDTree
 
 from footings import facet_heights
 from forest_relief import dig_share, forest_hills
-from valhalla_crater import course, crater, lay_crater, on_ledges
+from valhalla_crater import crater, lay_crater, on_ledges
 from valhalla_gate import shape_gate
 from valhalla_slabs import slab_ground
 from frost_run import RUN_TYPES, flatten_turns, lay_run
@@ -553,36 +553,61 @@ CIRCUITS = [
         # top's radius, its foot's radius px), lone rocks in the lake (x, y, height
         # px, radius px); its lake, its cliffs and its wall drawn there
         "crater": {
-            # (its east corner and the stretch after it level: its banked corner and
-            # the way onto the first bridge; level round its west corner: the second
-            # bridge's end; both at its bridges' decks' height, `detour`)
-            "profile": [(150, 420, 0), (192, 192, 0), (330, 172, 0), (430, 158, 0),
-                        (640, 128, 30), (1088, 256, 64), (1011, 448, 64),
-                        (960, 576, 64), (1152, 896, 46), (832, 1152, 22),
-                        (576, 896, 42), (256, 1088, 10), (166, 774, 64),
-                        (128, 640, 64), (147, 506, 64)],
-            # (a sheer piton: the lap's tunnel bored through it, under the hall, its
-            # level top just over the portals' headwalls)
-            "peak": (570, 544, 128, 108, 140),
+            # (the island's own lap's, `detour`, along its figure of eight: its
+            # grid and its east corner level, the high level from there over the
+            # first bridges to the north side, down the north-west arc to the low
+            # level, level over the low bridges, up the last ramp to the grid)
+            "profile": [(205, 300, -2), (184, 250, 0), (192, 192, 0), (300, 176, 0),
+                        (640, 128, 38), (790, 171, 62), (840, 185, 64),
+                        (960, 220, 64), (1088, 256, 64), (960, 576, 64),
+                        (128, 640, 65.5), (143, 692, 65.5), (170, 790, 54),
+                        (226, 985, 20), (256, 1088, 16), (308, 1090, 16),
+                        (360, 1091, 12), (600, 1096, -24), (738, 945, -24),
+                        (476, 298, -25.3), (430, 302, -25.3)],
+            # (a sheer piton in the lake's middle: the lap's two tunnels bored through
+            # it, one over the other under the hall; its level top high over the upper
+            # one: the hall's stone footing, 87 px deep under it, clear of its vault)
+            "peak": (600, 604, 206, 108, 140),
             # (its lake's tint, sRGB: a spectral green, island.json's waterTints)
             "lake_tint": (64, 214, 146),
             # (its spur road bored under its wall: the tunnel of the underworld,
             # valhalla_gate.py; without it, the wall cut down along the road)
             "tunnel": True,
-            "stacks": [(760, 800, 60, 70), (420, 760, 38, 55), (806, 352, 46, 56)],
+            "stacks": [(860, 760, 60, 70), (420, 760, 38, 55), (806, 352, 46, 56)],
         },
         # (the crater's height: the island's ground where its spur road leaves the
         # road down to the Forêt Potage, island px: the gate through its wall level)
         "base_at": (11694, 4320),
-        # The island's own lap (a player's request; its race keeps its ring): it
-        # leaves the ring at `leave` (map px, on its centerline) by a wooden bridge
-        # to the peak, goes through it by a tunnel under the hall and comes back to
-        # the ring at `back` by a second bridge (valhalla_detour.py), level all the
-        # way (`floor` px over the circuit's 0: the ring's height at both ends, its
-        # `profile`); the ring's stretch it cuts short stays a road, off the race.
-        # `abutment`: the ground under it from each end before its bridge starts (px)
-        "detour": {"leave": (1011, 448), "back": (128, 640), "floor": 63,
-                   "abutment": (40, 40)},
+        # The island's own lap (a player's drawing; its race keeps its ring): a
+        # figure of eight on two levels (valhalla_detour.py). `lap`: its vertices (map
+        # px, a closed loop in the lap's direction; a third number: the corner there
+        # rounded by an arc of that radius, px); `passages`: its two straight ways
+        # across the lake and through the peak (a wooden bridge, a tunnel, a second
+        # bridge), each from one vertex (`leave`) to the next (`back`), level at
+        # `floor` px over the circuit's 0 (its lap's height at both ends, its
+        # `profile`), the ground under it `abutment` px from each end before its
+        # bridge starts: the high one from the south side to the north side, the low
+        # one from the west side to the east, under the first in the peak. The
+        # stretches of its race's ring the lap leaves (north-east, south-west) are
+        # the lake: no road round the crater but the lap
+        "detour": {
+            "lap": [(192, 192), (640, 128, 300), (1088, 256), (960, 576), (128, 640),
+                    (256, 1088), (800.4, 1100, 110), (737.9, 945.2), (476.4, 298),
+                    (171, 339, 60)],
+            # (a low wall of rune blocks between the last ramp and the grid's
+            # straight, side by side there: valhalla_decor.py; map px)
+            "divider": [(252, 255), (300, 249), (450, 228), (505, 222), (544, 221)],
+            # (a checkpoint of its own across the last ramp: map px)
+            "checkpoints": [((330, 255), (334, 385))],
+            "passages": [
+                # (`spur`: its portals at the end of a spur of rock out of the peak's
+                # foot, as high as their headwalls, this far from the peak's middle
+                # (px: from, to): the peak's top, far over its floor, left whole)
+                {"leave": (960, 576), "back": (128, 640), "floor": 64,
+                 "abutment": (40, 40), "spur": (96, 150)},
+                {"leave": (737.9, 945.2), "back": (476.4, 298), "floor": -24,
+                 "abutment": (40, 20), "spur": (96, 150)}],
+        },
         # Its anti-gravity corner, the island's own (its race's map has none), as
         # Forêt Potage's: its east corner (map px: the centerline's vertex), rounded
         # and banked on its outer side, on the crater's wall itself (`wall`: the rock
@@ -600,9 +625,9 @@ CIRCUITS = [
         # the dome's wall just behind its crater's crest, 320 px beyond its ring's
         # edge (the wall's foot 58 px, its face 160, its level top 30: a player's
         # request, all but out of sight from the track); its item boxes' rows at
-        # these shares of its lap: the start's straight, before the banked corner,
-        # on each bridge)
-        "island_race": {"margin": 320, "rows": (0.12, 0.22, 0.487, 0.686)},
+        # these shares of its lap: the start's straight, the high passage's north
+        # bridge, the way down the west side, the last ramp)
+        "island_race": {"margin": 320, "rows": (0.10, 0.42, 0.63, 0.905)},
         # (its slabs seen when it snows on the taiga: no cover of snow on its ground)
         "swept": True,
     },
@@ -746,68 +771,50 @@ ARCH_LEG = 14
 #: half (px, hub-markers.ts: road.half + 18)
 SITE_ARCH_OUT = 18
 
-def _detour_vertices(spec):
-    """A built circuit with a `detour`: (its island lap's vertices, those of the
-    stretch of its race's ring the lap cuts short, from `leave` to `back`), circuit
-    px"""
-    tools = os.path.join(ROOT, "tools")
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
-    from circuit_specs import SPECS, T
-    ring = np.array(next(s for s in SPECS if s["id"] == spec["id"])["centerline"],
-                    float) * T
-    n = len(ring)
-
-    def segment(p):
-        """The ring's segment a point is on (its first vertex's index)"""
-        best = (np.inf, 0)
-        for k in range(n):
-            a, b = ring[k], ring[(k + 1) % n]
-            t = np.clip(((p - a) @ (b - a)) / float((b - a) @ (b - a)), 0, 1)
-            d = float(np.hypot(*(a + t * (b - a) - p)))
-            if d < best[0] - 1e-6:
-                best = (d, k)
-        assert best[0] < 2.0, "%s: its detour's end off its ring" % spec["id"]
-        return best[1]
-
-    def clean(points):
-        out = [points[0]]
-        for p in points[1:]:
-            if np.hypot(*(p - out[-1])) > 1.0:
-                out.append(p)
-        if np.hypot(*(out[0] - out[-1])) <= 1.0:
-            out.pop()
-        return np.array(out)
-
-    leave = np.array(spec["detour"]["leave"], float)
-    back = np.array(spec["detour"]["back"], float)
-    i, j = segment(leave), segment(back)
-    assert i < j, "%s: its detour round its start" % spec["id"]
-    return (clean(list(ring[:i + 1]) + [leave, back] + list(ring[j + 1:])),
-            clean([leave] + list(ring[i + 1:j + 1]) + [back]))
+def _lap_vertices(spec):
+    """A circuit's own lap on the island (`detour`): its vertices (circuit px, a
+    closed loop in the lap's direction), its rounded corners their arcs' points
+    (~6 px apart, tangent to the two straights)"""
+    raw = [tuple(v) for v in spec["detour"]["lap"]]
+    n = len(raw)
+    out = []
+    for k, v in enumerate(raw):
+        p = np.array(v[:2], float)
+        if len(v) < 3:
+            out.append(p)
+            continue
+        a = np.array(raw[k - 1][:2], float)
+        b = np.array(raw[(k + 1) % n][:2], float)
+        t1, t2 = (p - a) / np.hypot(*(p - a)), (b - p) / np.hypot(*(b - p))
+        cross = float(t1[0] * t2[1] - t1[1] * t2[0])
+        theta = abs(math.atan2(cross, float(t1 @ t2)))
+        radius = float(v[2])
+        tangent = radius * math.tan(theta / 2)
+        assert tangent <= np.hypot(*(p - a)) + 1 and tangent <= np.hypot(*(b - p)) + 1, \
+            "%s: its lap's rounded corner %d longer than its straights" % (spec["id"], k)
+        side = 1.0 if cross > 0 else -1.0
+        p0 = p - t1 * tangent
+        centre = p0 + side * np.array([-t1[1], t1[0]]) * radius
+        a0 = math.atan2(p0[1] - centre[1], p0[0] - centre[0])
+        for t in np.linspace(0, 1, max(2, int(radius * theta / 6.0)) + 1):
+            ang = a0 + side * theta * t
+            out.append(centre + radius * np.array([math.cos(ang), math.sin(ang)]))
+    clean = [out[0]]
+    for q in out[1:]:
+        if np.hypot(*(q - clean[-1])) > 1.0:
+            clean.append(q)
+    if np.hypot(*(clean[0] - clean[-1])) <= 1.0:
+        clean.pop()
+    return np.array(clean)
 
 
 def _centerline(spec):
     """The circuit's centerline on the island (circuit px, a closed loop, ~3 px
-    apart): its race's, or the island's own lap (`detour`: Valhalla's, over its
-    bridges and through its peak)"""
+    apart): its race's, or the island's own lap (`detour`: Valhalla's figure of
+    eight, over its bridges and through its peak)"""
     if "detour" in spec:
-        return _densify_loop(_detour_vertices(spec)[0])
+        return _densify_loop(_lap_vertices(spec))
     return race_line(spec)
-
-
-def spare_line(spec):
-    """The stretch of its race's ring the island's lap cuts short (`detour`): an open
-    polyline ~3 px apart (circuit px), from where the lap leaves the ring to where it
-    comes back; None without one"""
-    if "detour" not in spec:
-        return None
-    pts = _detour_vertices(spec)[1]
-    out = []
-    for a, b in zip(pts[:-1], pts[1:]):
-        n = max(1, int(math.ceil(np.hypot(*(b - a)) / 3)))
-        out += [a + (b - a) * k / n for k in range(n)]
-    return np.array(out + [pts[-1]])
 
 
 def race_line(spec):
@@ -853,20 +860,11 @@ def track_px(spec):
     return np.stack([tx + spec["x0"], ty + spec["y0"]], axis=1)
 
 
-def ring_px(spec):
-    """The race's centerline in the island (px, a closed loop): the lap's, but a
-    circuit with an island lap of its own (`detour`: its ring, a road all round)"""
-    size = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + ".png")).size[0]
-    xy = race_line(spec)
-    tx, ty = turn(xy[:, 0], xy[:, 1], size, spec["turns"])
-    return np.stack([tx + spec["x0"], ty + spec["y0"]], axis=1)
-
-
-#: A circuit's own lap on the island (`detour`): its course sampled on a grid of this
-#: many px (where its bridges' decks are), its road's half on its bridges (px: between
-#: their railings) and in its tunnel (tunnels.py DRIVE_HALF), no road nor ground of its
-#: own from this far before its tunnel's first portal to as far past the other (px:
-#: tunnels.py RIBBON_STOP, the portals' aprons)
+#: A circuit's own lap on the island (`detour`): its passages' courses sampled on a
+#: grid of this many px (where their bridges' decks are), its road's half on its
+#: bridges (px: between their railings) and in its tunnels (tunnels.py DRIVE_HALF), no
+#: road nor ground of its own from this far before a tunnel's first portal to as far
+#: past the other (px: tunnels.py RIBBON_STOP, the portals' aprons)
 COURSE_STEP = 4
 DECK_LANE = 46
 BORE_LANE = 30
@@ -877,47 +875,52 @@ DECK_SPAN = 48
 DECK_ONTO = 8
 #: (its road's ribbon stops this far before a bridge's planks, px)
 DECK_RIBBON = 2
+#: (its map's own props this far off its island lap's road's edge at least, px)
+LAP_CLEAR = 14
 _COURSES = {}
 
 
-def detour_course(spec):
-    """The island's own lap's detour (valhalla_crater.py course; map px, before the
-    circuit is turned), with `decks`: its two bridges' decks along it (px from its
-    start: from, to) and `spans`: each bridge's spans (px from its start: its first
-    span's start, how many: end to end, a little onto the rock at both ends, none in
-    a portal's apron); None without one"""
+def detour_courses(spec):
+    """The island's own lap's passages (valhalla_crater.py courses; map px, before the
+    circuit is turned), in the lap's order, each with `decks`: its two bridges' decks
+    along it (px from its start: from, to) and `spans`: each bridge's spans (px from
+    its start: its first span's start, how many: end to end, a little onto the rock
+    at both ends, none in a portal's apron); [] without one"""
     if "detour" not in spec:
-        return None
+        return []
     if spec["id"] not in _COURSES:
-        line, zones = race_line(spec), island_zones(spec)
-        way = dict(course(spec, line, zones))
+        line, lap, zones = race_line(spec), _centerline(spec), island_zones(spec)
         size = map_size(spec)
         my, mx = np.mgrid[0:size:COURSE_STEP, 0:size:COURSE_STEP]
-        deck = crater(spec, line, mx, my, start_grid(spec)[0], zones)["deck"]
-        t = np.arange(0, way["length"], 2.0)
-        p = np.round((way["start"] + np.outer(t, way["u"])) / COURSE_STEP).astype(int)
-        on = deck[np.clip(p[:, 1], 0, deck.shape[0] - 1),
-                  np.clip(p[:, 0], 0, deck.shape[1] - 1)]
-        first, second = on & (t < way["ta"]), on & (t > way["tb"])
-        assert first.any() and second.any(), "%s: its detour without its two bridges" \
-            % spec["id"]
-        way["decks"] = [(float(t[m][0]), float(t[m][-1])) for m in (first, second)]
-        way["spans"] = []
-        for a, b in way["decks"]:
-            many = int(math.ceil((b - a + 2 * DECK_ONTO) / DECK_SPAN))
-            at = (a + b) / 2 - many * DECK_SPAN / 2
-            at = min(at, way["ta"] - BORE_STOP - many * DECK_SPAN) if b < way["ta"] \
-                else max(at, way["tb"] + BORE_STOP)
-            way["spans"].append((at, many))
-        _COURSES[spec["id"]] = way
+        field = crater(spec, line, mx, my, start_grid(spec)[0], zones, lap=lap)
+        ways = []
+        for k, found in enumerate(field["courses"]):
+            way = dict(found)
+            deck = field["decks"][k]
+            t = np.arange(0, way["length"], 2.0)
+            q = np.round((way["start"] + np.outer(t, way["u"])) / COURSE_STEP).astype(int)
+            on = deck[np.clip(q[:, 1], 0, deck.shape[0] - 1),
+                      np.clip(q[:, 0], 0, deck.shape[1] - 1)]
+            first, second = on & (t < way["ta"]), on & (t > way["tb"])
+            assert first.any() and second.any(), \
+                "%s: its passage %d without its two bridges" % (spec["id"], k)
+            way["decks"] = [(float(t[m][0]), float(t[m][-1])) for m in (first, second)]
+            way["spans"] = []
+            for a, b in way["decks"]:
+                many = int(math.ceil((b - a + 2 * DECK_ONTO) / DECK_SPAN))
+                at = (a + b) / 2 - many * DECK_SPAN / 2
+                at = min(at, way["ta"] - BORE_STOP - many * DECK_SPAN) \
+                    if b < way["ta"] else max(at, way["tb"] + BORE_STOP)
+                way["spans"].append((at, many))
+            ways.append(way)
+        _COURSES[spec["id"]] = ways
     return _COURSES[spec["id"]]
 
 
-def detour_field(spec, size):
-    """The detour over the circuit's map's pixels (map px, `size` a side): each
-    pixel's distance along it and across it (px, signed), and whether it is beside
-    it at all (between its two ends)"""
-    way = detour_course(spec)
+def detour_field(way, size):
+    """A passage over the circuit's map's pixels (map px, `size` a side): each pixel's
+    distance along it and across it (px, signed), and whether it is beside it at all
+    (between its two ends)"""
     yy, xx = np.mgrid[0:size, 0:size]
     t = (xx - way["start"][0]) * way["u"][0] + (yy - way["start"][1]) * way["u"][1]
     s = (xx - way["start"][0]) * way["n"][0] + (yy - way["start"][1]) * way["n"][1]
@@ -925,18 +928,35 @@ def detour_field(spec, size):
 
 
 def detour_road(spec, size):
-    """The pixels of the circuit's map (bool) on its island lap's detour's road: on the
-    ground at its two ends and before its portals, on its bridges (between their
-    railings); none in its tunnel (the peak over it), and the same without its bridges"""
-    way = detour_course(spec)
-    t, s, on = detour_field(spec, size)
-    bored = (t > way["ta"] - BORE_STOP) & (t < way["tb"] + BORE_STOP)
-    decked = np.zeros(t.shape, bool)
-    for a, b in way["decks"]:
-        decked |= (t >= a) & (t <= b)
-    half = np.where(decked, DECK_LANE, spec["road_half"])
-    road = on & ~bored & (np.abs(s) <= half)
-    return road, road & ~decked
+    """The pixels of the circuit's map (bool) on its island lap's road: within its
+    road's half of its lap on the ground (its stretches between its passages, their
+    two ends, the rock before their portals), on their bridges (between their
+    railings); none in their tunnels (the peak over them), and the same without the
+    bridges"""
+    yy, xx = np.mgrid[0:size, 0:size]
+    lap = _centerline(spec)
+    crossing = np.zeros(len(lap), bool)
+    road = np.zeros((size, size), bool)
+    decks = np.zeros((size, size), bool)
+    for way in detour_courses(spec):
+        r = lap - way["start"]
+        t = r[:, 0] * way["u"][0] + r[:, 1] * way["u"][1]
+        across = r[:, 0] * way["n"][0] + r[:, 1] * way["n"][1]
+        crossing |= (np.abs(across) < 2.0) & (t > 0) & (t < way["length"])
+        t, s, on = detour_field(way, size)
+        bored = (t > way["ta"] - BORE_STOP) & (t < way["tb"] + BORE_STOP)
+        decked = np.zeros(t.shape, bool)
+        for a, b in way["decks"]:
+            decked |= (t >= a) & (t <= b)
+        half = np.where(decked, DECK_LANE, spec["road_half"])
+        mine = on & ~bored & (np.abs(s) <= half)
+        road |= mine
+        decks |= mine & decked
+    d = cKDTree(lap[~crossing]).query(
+        np.stack([xx.ravel(), yy.ravel()], axis=1).astype(float),
+        distance_upper_bound=spec["road_half"] + 1)[0].reshape(size, size)
+    road |= d <= spec["road_half"]
+    return road, road & ~decks
 
 
 def lap_line(spec):
@@ -1610,24 +1630,22 @@ def decal_image(spec, roads=(), seed=0):
         # and lake beside them; its map's ground and void left out)
         size = image.shape[0]
         yy, xx = np.mgrid[0:size, 0:size]
-        d = cKDTree(race_line(spec)).query(
-            np.stack([xx.ravel(), yy.ravel()], axis=1).astype(float))[0]
-        d = d.reshape(size, size)
-        alpha = np.clip(spec["road_half"] + 2.5 - d, 0, 1) * 255
-        # (its slabs the island's own dark stone, along its race's ring: not its
-        # race's blue pixel art; the grid and its sections painted over it below)
-        albedo = slab_ground(race_line(spec), spec["road_half"], start_grid(spec),
-                             size, seed)
         if "detour" in spec:
-            # (its island lap's detour: the same stone along the lap on the ground at
-            # its ends and before its portals, none on its bridges' planks nor in
-            # its tunnel)
+            # (its island lap: the stone along the lap on the ground, up to its
+            # bridges' planks and its portals' aprons; none on the planks, in its
+            # tunnels nor where its race's ring is left: the lake there)
             _, land = detour_road(spec, size)
-            new = land & (d > spec["road_half"])
-            lap = slab_ground(_centerline(spec), spec["road_half"], start_grid(spec),
-                              size, seed)
-            albedo = np.where(new[..., None], lap, albedo)
-            alpha = np.where(new, 255.0, alpha)
+            d = ndimage.distance_transform_edt(~land)
+            alpha = np.clip(2.5 - d, 0, 1) * 255
+        else:
+            d = cKDTree(race_line(spec)).query(
+                np.stack([xx.ravel(), yy.ravel()], axis=1).astype(float))[0]
+            d = d.reshape(size, size)
+            alpha = np.clip(spec["road_half"] + 2.5 - d, 0, 1) * 255
+        # (its slabs the island's own dark stone, along its lap: not its race's blue
+        # pixel art; the grid and its sections painted over it below)
+        albedo = slab_ground(_centerline(spec), spec["road_half"], start_grid(spec),
+                             size, seed)
     if spec.get("arena"):
         # (an arena's ground drawn up to its rim's crest, or to its yard's square:
         # the island's beyond)
@@ -1781,31 +1799,37 @@ def stamp_circuits(fin, cell, names, prop_types, a_bits, ids=None, ramps=None,
                 r, lips = ribbon_on_floors(r, spec, castle()[0].SIZE, cell, half)
                 print("castle: %d points of its ribbon drawn in off a floor's lip"
                       % lips)
+            pieces = [r]
             if "detour" in spec:
-                # (no ribbon under its sections on a rock wall: their curled road's
+                # (its island lap's ribbons: one for each stretch on the ground,
+                # _track; none under its sections on a rock wall: their curled road's
                 # mesh and their paint are the road there, the rock under its edge)
                 size = map_size(spec)
+                pieces = list(r)
                 for zone in island_zones(spec):
                     if not zone.get("wall"):
                         continue
-                    pts = np.array(r, float)
-                    mx, my = unturn(pts[:, 0] - spec["x0"], pts[:, 1] - spec["y0"],
-                                    size, spec["turns"])
-                    dist, s, _ = zone_frame(zone, mx, my)
-                    under = (dist < 3) & (zone_wall_foot(zone, s) < half + ZONE_RIBBON)
-                    assert under.any() and not under[0] and not under[-1]
-                    k0, k1 = np.flatnonzero(under)[[0, -1]]
-                    roads.append(r[:k0])
-                    halves.append(half)
-                    r = r[k1 + 1:]
-            roads.append(r)
-            halves.append(half)
-            if "detour" in spec:
-                # (the stretch of its ring its island lap cuts short: a road still)
-                size = map_size(spec)
-                spare = spare_line(spec)
-                roads.append([[int(round(v)) for v in to_island(spec, x, y, size)]
-                              for x, y in list(spare[::5]) + [spare[-1]]])
+                    cut = 0
+                    for k, piece in enumerate(list(pieces)):
+                        pts = np.array(piece, float)
+                        mx, my = unturn(pts[:, 0] - spec["x0"], pts[:, 1] - spec["y0"],
+                                        size, spec["turns"])
+                        dist, s, _ = zone_frame(zone, mx, my)
+                        under = (dist < 3) & \
+                            (zone_wall_foot(zone, s) < half + ZONE_RIBBON)
+                        if not under.any():
+                            continue
+                        assert not under[:2].any() and not under[-2:].any()
+                        k0, k1 = np.flatnonzero(under)[[0, -1]]
+                        # (a sample short of it either side: the roads' evening,
+                        # road_surface.py, a band beyond the ribbon's edges, off
+                        # the rock)
+                        pieces[k:k + 1] = [piece[:k0 - 1], piece[k1 + 2:]]
+                        cut += 1
+                        break
+                    assert cut == 1
+            for piece in pieces:
+                roads.append(piece)
                 halves.append(half)
         if ramp is not None and "link" in spec:
             # (its link's ribbon: from the spur road's end on)
@@ -1869,9 +1893,9 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
     c_road = (grounds[..., 0] == 255) if spec.get("road_red") else \
         (grounds == 255).all(-1)
     if "detour" in spec:
-        # (the island's own lap's detour: road at its ends, on its bridges and before
-        # its portals)
-        c_road |= detour_road(spec, size)[0]
+        # (the island's own lap alone: road along it on the ground, on its bridges and
+        # before its portals; the rest of its race's ring no road, the lake there)
+        c_road = detour_road(spec, size)[0]
     if spec.get("anti_gravity"):
         # (the island's own anti-gravity sections: road, their rounded inner side too)
         z_road, z_apron = zone_road(spec, size)
@@ -2074,7 +2098,8 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
             spec, fin, before, cell, names, base, i0, j0, n, size, race_line(spec),
             start_grid(spec)[0], island_zones(spec),
             lambda x, y: unturn(x - spec["x0"], y - spec["y0"], size, turns), ramp,
-            shape_gate(spec, fin, cell, ramp) if bored else None)
+            shape_gate(spec, fin, cell, ramp) if bored else None,
+            _centerline(spec) if "detour" in spec else None)
         water = fin["water"][sl].copy()
     else:
         _ease(fin, i0, j0, n, fin.get("roads_kept") if spec.get("keep_roads") else None,
@@ -2096,6 +2121,11 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         # (its map's trees and runestones: those on its ledges only, none in the
         # lake, on a cliff or up the wall)
         props = on_ledges(props, crater_win, crater_field, cell)
+        if "detour" in spec:
+            # (none on its island lap's road, where its race's map had a ledge)
+            lap = cKDTree(track_px(spec))
+            props = [p for p in props
+                     if lap.query([p[1], p[2]])[0] > spec["road_half"] + LAP_CLEAR]
         # (none on its anti-gravity sections, nor on the ledge under their low edge)
         for zone in island_zones(spec):
             reach = zone["half"] + zone["curb"] + ZONE_APRON
@@ -2729,20 +2759,34 @@ def _track(spec, fin, cell, size, i0, j0, n, ii, jj, base, props, water, lava, r
     road_px = [[int(round(x)), int(round(y))] for x, y in track[::5]]
     road_px.append(road_px[0])
     if "detour" in spec:
-        # (its ribbon from its second bridge's end round to its first one's start:
-        # none under their planks (drawn over them, it hid them), none over the peak)
-        way = detour_course(spec)
-        (b0, _), (b1, many) = way["spans"]
-        pa, pb = (np.array(to_island(spec, *(way["start"] + t * way["u"]), size))
-                  for t in (b0 - DECK_RIBBON, b1 + many * DECK_SPAN + DECK_RIBBON))
-        axis = (pb - pa) / np.hypot(*(pb - pa))
-        along = (track - pa) @ axis
-        off = np.abs((track - pa) @ np.array([-axis[1], axis[0]]))
-        bored = (along > 0) & (along < np.hypot(*(pb - pa))) & (off < 4)
-        last = int(np.flatnonzero(bored)[-1])
-        kept = np.roll(track, -(last + 1), axis=0)[:len(track) - int(bored.sum())]
-        road_px = [[int(round(x)), int(round(y))] for x, y in
-                   [pb] + list(kept[::5]) + [pa]]
+        # (its ribbons: one for each stretch of its lap on the ground, from a bridge's
+        # end to the next one's start; none under the planks (drawn over them, it hid
+        # them), none over the peak)
+        on_ground = np.ones(len(track), bool)
+        for way in detour_courses(spec):
+            (b0, _), (b1, many) = way["spans"]
+            pa, pb = (np.array(to_island(spec, *(way["start"] + t * way["u"]), size))
+                      for t in (b0 - DECK_RIBBON, b1 + many * DECK_SPAN + DECK_RIBBON))
+            axis = (pb - pa) / np.hypot(*(pb - pa))
+            r = track - pa
+            along = r[:, 0] * axis[0] + r[:, 1] * axis[1]
+            off = np.abs(r[:, 1] * axis[0] - r[:, 0] * axis[1])
+            on_ground &= ~((along > 0) & (along < np.hypot(*(pb - pa))) & (off < 4))
+        # (from a stretch's first point round the loop)
+        first = int(np.flatnonzero(on_ground & ~np.roll(on_ground, 1))[0])
+        order = np.roll(np.arange(len(track)), -first)
+        road_px, run = [], []
+        for k in order:
+            if on_ground[k]:
+                run.append(track[k])
+            elif run:
+                road_px.append(run)
+                run = []
+        if run:
+            road_px.append(run)
+        road_px = [[[int(round(x)), int(round(y))] for x, y in
+                    list(run[:-1:5]) + [run[-1]]] for run in road_px]
+        assert len(road_px) == len(detour_courses(spec))
     _report(cid, base, i0, j0, n, props, water, lava, road)
     return props, road_px
 

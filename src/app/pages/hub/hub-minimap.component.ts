@@ -172,7 +172,8 @@ export class HubMinimapComponent implements OnDestroy {
           background,
           frame,
           line,
-          course.checkpoints.at(-1) ?? null
+          course.checkpoints.at(-1) ?? null,
+          course.over
         );
       }
       track = this.raceTrack = { id: course.id, image, frame };

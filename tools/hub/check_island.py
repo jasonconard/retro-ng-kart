@@ -288,7 +288,7 @@ def height_at(h, cell, x, y):
 #: (type, variant bit) -> their length (px at 100 %: model units * HUB_PROP_SCALE).
 #: Neon Harbour's, over the level of its deck (circuits.py HARBOUR_KIT)
 VARIANT_BRIDGES = {("harbourkit", 16): 226 * HUB_PROP_SCALE,
-                   # (Valhalla's lap's two wooden bridges' spans, valhalla_detour.py)
+                   # (Valhalla's lap's four wooden bridges' spans, valhalla_detour.py)
                    ("valhallaprop", 128): 32 * HUB_PROP_SCALE}
 
 

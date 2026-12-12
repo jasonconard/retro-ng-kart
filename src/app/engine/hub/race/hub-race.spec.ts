@@ -4,6 +4,7 @@ import { Driver } from "../../models/driver";
 import { DriverJson } from "../../models/gameData";
 import { MoveAction, Racer, RotateDirection } from "../../models/racer";
 import { Difficulty, GameMode, Rules } from "../../models/rules";
+import { bumpKarts } from "../../race/kart-bumps";
 import { createAi, gridPlaces, gridRacer } from "../../race/starting-grid";
 import { AudioService } from "../../services/audio.service";
 import { RacerService } from "../../services/racer.service";
@@ -17,6 +18,7 @@ import {
   HubRace,
   HubRaceHost,
   HubRaceNotice,
+  LEVELS_APART,
   OFFROAD_TICKS,
   wrongGate,
 } from "./hub-race";
@@ -85,6 +87,73 @@ function ringCourse(): HubRaceCourse {
       at((i / 24) * 2 * Math.PI, DOME)
     ),
     box: [CENTRE - DOME, CENTRE - DOME, CENTRE + DOME, CENTRE + DOME],
+    over: [],
+  };
+}
+
+/**
+ * A figure of eight on flat ground, as Valhalla's lap on the island: from its finish
+ * line at (250, 500) east through the crossing at (500, 500) (the high pass), three
+ * quarters of a circle round by the north-east, south through the crossing again (the
+ * low pass, under the first), three quarters of a circle round by the south-west back
+ * to the finish line; a point every 5 px or so, 6 checkpoints, none at the crossing
+ */
+const EIGHT_HIGH = 50;
+const EIGHT_LOW = 386;
+function eightCourse(): HubRaceCourse {
+  const points: { x: number; y: number }[] = [];
+  const arc = (cx: number, cy: number, from: number, to: number) => {
+    for (let k = 0; k < 236; k++) {
+      const angle = ((from + ((to - from) * k) / 236) * Math.PI) / 180;
+      points.push({
+        x: cx + 250 * Math.cos(angle),
+        y: cy + 250 * Math.sin(angle),
+      });
+    }
+  };
+  for (let k = 0; k < 100; k++) {
+    points.push({ x: 250 + k * 5, y: 500 });
+  }
+  arc(750, 250, 90, -180);
+  for (let k = 0; k < 100; k++) {
+    points.push({ x: 500, y: 250 + k * 5 });
+  }
+  arc(250, 750, 0, 270);
+  const count = points.length;
+  const indexes = [90, 218, 346, 426, 554, 0];
+  // (each gate across the line, half a step before its point)
+  const gates = indexes.map((index) => {
+    const from = points[(index - 1 + count) % count];
+    const to = points[index];
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const nx = (-(to.y - from.y) / length) * HALF;
+    const ny = ((to.x - from.x) / length) * HALF;
+    const mx = (from.x + to.x) / 2;
+    const my = (from.y + to.y) / 2;
+    return { a: { x: mx - nx, y: my - ny }, b: { x: mx + nx, y: my + ny } };
+  });
+  const start = { x: 236, y: 500, direction: 90 };
+  return {
+    id: "eight",
+    name: "Eight",
+    start,
+    grid: gridPlaces(start, 8),
+    checkpoints: gates,
+    racingLine: {
+      points,
+      clearance: points.map(() => HALF),
+      checkpointIndexes: indexes,
+      sealedCheckpoints: gates,
+    },
+    boxes: [],
+    music: null,
+    musicVolume: 0.4,
+    dome: Array.from({ length: 24 }, (_, i) => ({
+      x: CENTRE + Math.cos((i / 24) * 2 * Math.PI) * 800,
+      y: CENTRE + Math.sin((i / 24) * 2 * Math.PI) * 800,
+    })),
+    box: [CENTRE - 800, CENTRE - 800, CENTRE + 800, CENTRE + 800],
+    over: [[EIGHT_HIGH - 10, EIGHT_HIGH + 10]],
   };
 }
 
@@ -636,6 +705,109 @@ describe("HubRace", () => {
     input = {};
     run(race, 30);
     expect(race.carrying(player)).toBe(false);
+  });
+
+  describe("a lap crossing itself on two levels (a figure of eight)", () => {
+    const onEight = (course: HubRaceCourse) => (x: number, y: number) =>
+      course.racingLine.points.some((p) => Math.hypot(p.x - x, p.y - y) < HALF);
+
+    it("finds a kart's point of the line on its own stretch at the crossing", () => {
+      const course = eightCourse();
+      const race = start(
+        course,
+        { ...RULES, opponents: 1 },
+        FLAT,
+        onEight(course)
+      );
+      const [player, ai] = race.racers;
+      const points = course.racingLine.points;
+      expect(points[EIGHT_HIGH]).toEqual({ x: 500, y: 500 });
+      expect(points[EIGHT_LOW]).toEqual({ x: 500, y: 500 });
+      // (the player at the crossing on the low pass, its next checkpoint the one
+      // after it; swapped with the AI: the AI's point of the line is the low pass's)
+      const put = (checkpoint: number, heading: number) => {
+        player.x = player.prevX = 500;
+        player.y = player.prevY = 500;
+        player.rotation = player.heading = heading;
+        player.checkpoint = course.checkpoints[checkpoint];
+        player.nbCheckpoint = checkpoint - 1;
+        race.swap(player, ai);
+        expect([ai.x, ai.y]).toEqual([500, 500]);
+        return ai.ai.lineIndex;
+      };
+      expect(put(3, 0)).toBe(EIGHT_LOW);
+      // (...and on the high pass, its next checkpoint the first one: the high one's)
+      expect(put(0, 90)).toBe(EIGHT_HIGH);
+    });
+
+    it("two karts one over the other at the crossing don't bump", () => {
+      const course = eightCourse();
+      const race = start(
+        course,
+        { ...RULES, opponents: 1 },
+        FLAT,
+        onEight(course)
+      );
+      const [player, ai] = race.racers;
+      const pushed: Racer[] = [];
+      const bump = () =>
+        bumpKarts(
+          race.racers,
+          () => false,
+          (racer) => pushed.push(racer),
+          undefined,
+          (a, b) => Math.abs(a.h - b.h) > LEVELS_APART
+        );
+      for (const racer of race.racers) {
+        racer.x = racer.prevX = 500;
+        racer.y = racer.prevY = 500;
+        racer.hitHalfLength = 8;
+        racer.hitHalfWidth = 6;
+      }
+      ai.x = 503;
+      // (the player in the high tunnel, the AI in the low one 88 px under it)
+      player.h = 64;
+      ai.h = -24;
+      bump();
+      expect(pushed).toEqual([]);
+      // (on the same level: they do)
+      ai.h = 64;
+      bump();
+      expect(pushed.length).toBe(2);
+    });
+
+    it("is raced through its crossing: no kart sent back, none takes the other pass", () => {
+      const course = eightCourse();
+      const race = start(
+        course,
+        { ...RULES, opponents: 5, laps: 2 },
+        FLAT,
+        onEight(course)
+      );
+      const ais = race.racers.filter((racer) => racer.ai);
+      const count = course.racingLine.points.length;
+      let jumps = 0;
+      const last = new Map(ais.map((racer) => [racer, racer.ai.lineIndex]));
+      run(race, 60 * 400, () => {
+        for (const racer of ais) {
+          // (its point of the line moves on a little at a time: never from one
+          // pass of the crossing to the other, 336 points away)
+          const moved =
+            ((racer.ai.lineIndex - last.get(racer) + count * 1.5) % count) -
+            count / 2;
+          if (Math.abs(moved) > 60) {
+            jumps++;
+          }
+          last.set(racer, racer.ai.lineIndex);
+        }
+        return ais.every((racer) => racer.finishTime !== null);
+      });
+      for (const racer of ais) {
+        expect(racer.turn).toBeGreaterThanOrEqual(2);
+      }
+      expect(jumps).toBe(0);
+      expect(carried).toEqual([]);
+    });
   });
 
   it("the dome stops what is thrown: a shuriken is gone there, the hat turns back", () => {

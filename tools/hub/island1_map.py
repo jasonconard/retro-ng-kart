@@ -33,7 +33,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from boost_pads import place_boost_pads
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
-                      ring_px, square_cells, start_px, stamp_circuits, track_px)
+                      square_cells, start_px, stamp_circuits, track_px)
 from circuit_features import circuit_features, flatten_zones, write_features
 from circuit_races import write_races
 from city_park import dress_city_park
@@ -3095,13 +3095,13 @@ def export(data, out_dir, holes=()):
     # dragon posts, banners, runestones, dead trees, spirits; the braziers' light on
     # the ground at night one box of the glow map
     crater = next(c for c in CIRCUITS if c["id"] == "valhalla")
-    # Its island lap's detour (valhalla_detour.py; its ground and its bridges' decks
-    # shaped with the crater): its tunnel through the peak, its flags, portals and
-    # tube, its two wooden bridges' spans
+    # Its island lap's two passages (valhalla_detour.py; their ground and their
+    # bridges' decks shaped with the crater): their tunnels through the peak, one
+    # under the other, their flags, portals and tubes, their wooden bridges' spans
     props, detour_tunnels = lay_detour(fin, CELL, PROP_TYPES, props, crater)
     tunnels = tunnels + detour_tunnels
     props, crater_spots = dress_crater(
-        fin, props, PROP_TYPES, CELL, crater, ring_px(crater),
+        fin, props, PROP_TYPES, CELL, crater, track_px(crater),
         (circuit_features(crater) or {}).get("antiGravity", []), HUB_PROP_SCALE,
         SEED + 2810)
     fin["glow_layers"].append(crater_light(crater_spots, CELL, GLOW_EXPOSURE, GLOW_MAX))

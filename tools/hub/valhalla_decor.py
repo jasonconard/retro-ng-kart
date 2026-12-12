@@ -37,6 +37,14 @@ Nothing within SITE_KEEP px of the start (its arch), on the spur road or its
 forecourts (but the gate's own pieces beside them), on an anti-gravity section (its
 wall and ZONE_KEEP px), on another piece or on the circuit's own props.
 
+Along the island's own lap (circuits.py `detour`, valhalla_detour.py: a figure of
+eight on two levels): nothing laid from its points over its two passages (their
+bridges, their tunnels: the lake beside them, the peak's top over them) nor within
+DETOUR_KEEP px of them (the mist MIST_KEEP px further: off the tunnels' mouths); a
+pair of dragon posts at each bridge's end on the ground's side, a green glow before
+each of its four portals; a low wall of rune blocks (`divider`) between the last
+ramp and the grid's straight, side by side there: no way across.
+
 Random numbers: `np.random.default_rng(SEED + 2810)`. island1_map.py's export calls
 `dress_crater` right after `lay_gate`.
 """
@@ -49,7 +57,7 @@ from scipy.spatial import cKDTree
 
 from circuit_features import zone_distance, zone_reach
 from circuits import map_size, start_px, to_island
-from valhalla_detour import frame as detour_frame
+from valhalla_detour import frames as detour_frames
 from neon_rooftop import splash_light
 from soup_forest import facing
 from tina_ring import zone_spots
@@ -119,6 +127,9 @@ ZONE_KEEP = 26
 #: ends, its bridges; the walls along the ring's edge open there); a dragon post each
 #: side of each bridge's end on the ring's side: px before the deck, px from the axis
 DETOUR_KEEP = 78
+#: (its mist this much further from them: a sheet of it before a tunnel's mouth is a
+#: pale wall seen from inside)
+MIST_KEEP = 120
 BRIDGE_POST = (18, 62)
 #: The pieces' radius (model units): their foot, by variant
 FOOT = {BRAZIER: 2.6, POST: 1.8, BANNER: 1.2, TREE: 3.4, SPIRIT: 0.0}
@@ -184,14 +195,25 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         t = float(np.clip(r @ gate["u"], 0, gate["length"]))
         return float(np.hypot(*(r - t * gate["u"])))
 
-    detour = detour_frame(spec) if "detour" in spec else None
+    detours = detour_frames(spec) if "detour" in spec else []
 
     def detour_distance(p):
-        if detour is None:
-            return np.inf
-        r = np.asarray(p, float) - detour["start"]
-        t = float(np.clip(r @ detour["u"], 0, detour["length"]))
-        return float(np.hypot(*(r - t * detour["u"])))
+        best = np.inf
+        for detour in detours:
+            r = np.asarray(p, float) - detour["start"]
+            t = float(np.clip(r @ detour["u"], 0, detour["length"]))
+            best = min(best, float(np.hypot(*(r - t * detour["u"]))))
+        return best
+
+    # (the lap's points over its passages, between their abutments: their bridges and
+    # tunnels, no piece laid from them: the ground beside them the lake's, over them
+    # the peak's top)
+    on_way = np.zeros(n, bool)
+    for detour in detours:
+        r = track - detour["start"]
+        t = r[:, 0] * detour["u"][0] + r[:, 1] * detour["u"][1]
+        s = r[:, 0] * detour["n"][0] + r[:, 1] * detour["n"][1]
+        on_way |= (np.abs(s) < 3.0) & (t > detour["ends"][0]) & (t < detour["ends"][1])
 
     def allowed(p, clear=0.0, spur_keep=SPUR_KEEP):
         """Off the anti-gravity sections, the start, the spur road and the island
@@ -300,8 +322,8 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
             light(gate["start"] + t * u, GATE_LIGHT)
 
     # --- The island lap's bridges: a pair of dragon posts at each one's end on the
-    # ring's side, where the ground carries them
-    if detour is not None:
+    # lap's side, where the ground carries them; a green glow before each portal
+    for detour in detours:
         before, aside = BRIDGE_POST
         for t in (detour["decks"][0][0] - before, detour["decks"][1][1] + before):
             at = detour["start"] + t * detour["u"]
@@ -310,6 +332,8 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
                 if not wet(p) and steep(p) <= SLOPE and \
                         abs(height(p) - height(at)) <= LEVEL:
                     piece(POST, p, 150, facing(*(-s * detour["n"])), "post")
+        for t in (detour["ta"] - 30, detour["tb"] + 30):
+            light(detour["start"] + t * detour["u"], GATE_LIGHT)
 
     # --- The start: a pair of dragon posts just past its arch's reach
     first = int(tree.query(site)[1])
@@ -347,6 +371,27 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
             out.append([kind, int(round(mid[0])), int(round(mid[1])), WALL_SCALE,
                         int(round(rot)) % 360, WALL_PLAIN if bare else WALL])
             counts["wall"] = counts.get("wall", 0) + 1
+
+    # (between the last ramp and the grid's straight, side by side: no way across)
+    if "divider" in spec.get("detour", {}):
+        line = np.array([to_island(spec, x, y, size)
+                         for x, y in spec["detour"]["divider"]], float)
+        seg = np.hypot(*np.diff(line, axis=0).T)
+        arc = np.r_[0, np.cumsum(seg)]
+        count = int(arc[-1] // length)
+        for m in range(count):
+            a, b = (np.array([np.interp((arc[-1] - count * length) / 2 + (m + e) * length,
+                                        arc, line[:, 0]),
+                              np.interp((arc[-1] - count * length) / 2 + (m + e) * length,
+                                        arc, line[:, 1])]) for e in (0, 1))
+            mid = (a + b) / 2
+            if wet(mid) or tree.query(mid)[0] < half + 6 or on_kept(mid, length / 2):
+                continue
+            rot = math.degrees(math.atan2(-(b[1] - a[1]), b[0] - a[0]))
+            discs.append((mid[0], mid[1], length / 2 - 4))
+            out.append([kind, int(round(mid[0])), int(round(mid[1])), WALL_SCALE,
+                        int(round(rot)) % 360, WALL if m % WALL_BARE else WALL_PLAIN])
+            counts["divider"] = counts.get("divider", 0) + 1
 
     # (the corners: the sharpest point of each run of turning points)
     span = max(1, int(round(9.0 / step)))
@@ -405,8 +450,8 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         for slide in SLIDES:
             k = int(first + (m + 0.5) * n / braziers + slide / step) % n
             p = track[k] + side * right(k) * BRAZIER_OUT
-            if not allowed(p, 10) or tree.query(p)[0] < BRAZIER_OUT - 4 or \
-                    not level(p, k):
+            if on_way[k] or not allowed(p, 10) or \
+                    tree.query(p)[0] < BRAZIER_OUT - 4 or not level(p, k):
                 continue
             if piece(BRAZIER, p, scale, rng.uniform(0, 360), "brazier"):
                 light(p, BRAZIER_LIGHT)
@@ -417,7 +462,7 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
     for m in range(braziers):
         k = int(first + m * n / braziers) % n
         for side in (-1, 1):
-            if over_pit(k, side):
+            if on_way[k] or over_pit(k, side):
                 continue
             p = track[k] + side * right(k) * BANNER_OUT
             if allowed(p, 10) and tree.query(p)[0] >= BANNER_OUT - 4 and level(p, k):
@@ -427,7 +472,7 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         k = int(first + (m + 0.3 + 0.4 * rng.uniform()) * RUNE_EVERY / step) % n
         side = 1 if rng.uniform() < 0.5 else -1
         for s in (side, -side):
-            if over_pit(k, s):
+            if on_way[k] or over_pit(k, s):
                 continue
             d = rng.uniform(*RUNE_OUT)
             p = track[k] + s * right(k) * d
@@ -449,7 +494,7 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         d = rng.uniform(*out_range)
         scale = int(rng.uniform(*scales))
         p = track[k] + side * right(k) * d
-        if not allowed(p, 12) or wet(p) or steep(p) > SLOPE or \
+        if on_way[k] or not allowed(p, 12) or wet(p) or steep(p) > SLOPE or \
                 tree.query(p)[0] < min(d, out_range[0]) - 2 or \
                 abs(height(p) - track_h[k]) > 3 * LEVEL:
             continue
@@ -487,9 +532,10 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         side = 1 if rng.uniform() < 0.5 else -1
         d = rng.uniform(*out_range)
         p = track[k] + side * right(k) * d
-        if not (x0 <= p[0] <= x0 + size and y0 <= p[1] <= y0 + size) or \
+        if on_way[k] or not (x0 <= p[0] <= x0 + size and y0 <= p[1] <= y0 + size) or \
                 tree.query(p)[0] < min(d, out_range[0]) - 2 or \
-                height(p) > track_h[k] + LEVEL or detour_distance(p) < DETOUR_KEEP or \
+                height(p) > track_h[k] + LEVEL or \
+                detour_distance(p) < DETOUR_KEEP + MIST_KEEP or \
                 any(zone_distance(z, p[0], p[1]) < zone_reach(z) + 60 for z in zones) or \
                 any(math.hypot(p[0] - x, p[1] - y) < MIST_APART for x, y in mists):
             continue

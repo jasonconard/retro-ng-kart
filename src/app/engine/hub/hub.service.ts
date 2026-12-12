@@ -1255,6 +1255,8 @@ export class HubService {
     actions: Partial<Record<MoveAction, boolean>>
   ) {
     const rs = this.racerService;
+    // (where two tunnels cross, one over the other: this kart's floor)
+    this.terrain?.attend(racer.h);
     if (actions[MoveAction.go_backward]) {
       rs.move(racer, MoveAction.go_backward);
     }
@@ -1334,6 +1336,7 @@ export class HubService {
   }
 
   private updateHeight(racer: Racer, now: number) {
+    this.terrain?.attend(racer.h);
     const event = this.racerService.updateHeight(racer);
     if (event === "takeOff") {
       if (racer.jumpStart >= 0 && now - racer.jumpStart < TRICK_WINDOW) {
@@ -2292,9 +2295,16 @@ export class HubService {
     return {
       applyActions: (racer, actions) => this.applyActions(racer, actions),
       updateHeight: (racer, now) => this.updateHeight(racer, now),
-      resetHeight: (racer) => this.racerService.resetHeight(racer),
+      resetHeight: (racer) => {
+        // (put down on the racing line: in tunnels crossing, on the one it faces along)
+        this.terrain?.attendAlong(racer.x, racer.y, racer.rotation);
+        this.racerService.resetHeight(racer);
+      },
       cancelDrift: (racer) => this.racerService.cancelDrift(racer),
-      push: (racer, dx, dy) => this.racerService.push(racer, dx, dy),
+      push: (racer, dx, dy) => {
+        this.terrain?.attend(racer.h);
+        this.racerService.push(racer, dx, dy);
+      },
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
       playerActions: () => {
@@ -2308,6 +2318,7 @@ export class HubService {
       isRoad: (x, y) =>
         island.isRoad(x, y) || (this.terrain?.sheltered(x, y) ?? false),
       settle: (racer) => {
+        this.terrain?.attend(racer.h);
         // (an anti-gravity wall's top: slid back down, as the island's kart)
         this.features
           ?.antiGravity()
@@ -2382,6 +2393,8 @@ export class HubService {
     this.terrain.overlay = walls?.overlay ?? null;
     this.raceInput = null;
     race.tick(now);
+    // (the ground asked from here on: the player's, for its wake and the camera)
+    this.terrain.attend(player.h);
     this.defineDriverPic(this.raceInput ?? NO_ACTIONS, now);
     this.wading(player);
     // The circuit's traps and belts: on every kart

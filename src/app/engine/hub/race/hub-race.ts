@@ -86,6 +86,11 @@ export const MISSED_NEAR = 70;
 const VALIDATED_PAST = 2;
 /** Why a kart was carried back (the player's: shown on the HUD) this long (ms) */
 export const NOTICE_TIME = 2600;
+/**
+ * Two karts this far apart in height (px) are on two levels of the track, one over
+ * the other (Valhalla's two tunnels crossing in its peak): they don't bump
+ */
+export const LEVELS_APART = 40;
 
 /** Hit (a trap): spinning, no control; the race over: the kart let go */
 const SPIN_ACTIONS: Actions = {
@@ -311,7 +316,8 @@ export class HubRace {
       this.racers,
       (racer) => this.carries.has(racer),
       (racer, dx, dy) => this.push(racer, dx, dy),
-      (a, b) => this.items?.contact(a, b, now)
+      (a, b) => this.items?.contact(a, b, now),
+      (a, b) => Math.abs(a.h - b.h) > LEVELS_APART
     );
     this.items?.update(now);
     this.updateSlipstream(now);
@@ -444,6 +450,8 @@ export class HubRace {
       } else {
         this.playerLine = this.nearestIndex(racer);
       }
+      // (on the ground of its new place: on two levels, the one it now heads along)
+      this.host.resetHeight(racer);
     }
   }
 
@@ -518,16 +526,34 @@ export class HubRace {
       : -1;
   }
 
+  /**
+   * The line's point nearest the kart, on its way from the last checkpoint it
+   * validated to its next one (where the line crosses itself, one stretch over the
+   * other: its own stretch's); without its checkpoints, on the whole line
+   */
   private nearestIndex(racer: Racer): number {
-    let best = 0;
+    const points = this.course.racingLine.points;
+    const count = points.length;
+    const indexes = this.course.racingLine.checkpointIndexes;
+    const next = this.nextIndex(racer);
+    let start = 0;
+    let length = count;
+    if (indexes?.length && next >= 0) {
+      const n = indexes.length;
+      start = indexes[(next + n - 1) % n];
+      length = (indexes[next] - start + count) % count || count;
+    }
+    let best = start;
     let bestDist = Infinity;
-    this.course.racingLine.points.forEach((point, index) => {
+    for (let i = 0; i <= length; i++) {
+      const index = (start + i) % count;
+      const point = points[index];
       const dist = (point.x - racer.x) ** 2 + (point.y - racer.y) ** 2;
       if (dist < bestDist) {
         best = index;
         bestDist = dist;
       }
-    });
+    }
     return best;
   }
 
