@@ -1948,10 +1948,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   // ground (hub-tunnels.ts propGround) ----
   /** A portal (100 wide, 43 high), its front (+y) out of the mountain: see
    * tunnelPortal() */
-  tunnel: (b) => tunnelPortal(b),
+  tunnel: () => undefined,
   /** A section of the tube along y (32 long, 60 across, 31 high; stretched to fit
    * by its scale): see tunnelSection(), its lamps PARTS */
-  tunnelsection: (b) => tunnelSection(b),
+  tunnelsection: () => undefined,
   // ---- The half tunnels cut in the cliffs over the mountain roads (mountain_roads.py)
   /** A segment of its vault, a pillar and its arches or a head: PARTS, its variants
    * (cliffGalleryParts) */
@@ -2041,6 +2041,18 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * or white) or a gourd lantern on its gallows: PARTS, its variants
    * (potagePropParts) */
   potageprop: () => undefined,
+  /** Valhalla's crater's pieces (valhalla_decor.py): see valhallaPropParts, PARTS */
+  valhallaprop: () => undefined,
+  /**
+   * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
+   * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
+   * (`mistMaterial`). About 44 across, 5 high
+   */
+  helmist: (b) => {
+    for (const [x, y, r, h, z] of HEL_MIST_SHEETS) {
+      b.blob([x, y, z], r, h, z > 2.5 ? HEL_MIST_LIGHT : HEL_MIST, 0.3);
+    }
+  },
 };
 
 /**
@@ -11286,6 +11298,221 @@ function ghostTree(b: LowPolyBuilder) {
   }
 }
 
+// ---- Valhalla's crater (tools/hub/valhalla_decor.py) ----
+
+const HEL_MIST = "#bfeedb";
+const HEL_MIST_LIGHT = "#e2f6ee";
+/** The crater's mist's sheets: x, y, radius, height, z (model units) */
+const HEL_MIST_SHEETS: [number, number, number, number, number][] = [
+  [0, 0, 13, 2.2, 1.6],
+  [-11, 5, 9, 1.8, 2.2],
+  [10, -6, 10, 2, 1.8],
+  [4, 9, 8, 1.6, 3.2],
+  [-7, -9, 8.5, 1.7, 2.8],
+];
+const HEL_BLOCK = "#4c505d";
+const HEL_BLOCK_DARK = "#363941";
+const HEL_SNOW = "#e6edf4";
+const HEL_WOOD = "#332c2e";
+const HEL_WOOD_LIGHT = "#51464a";
+const HEL_BANNER = "#1f5148";
+const HEL_BANNER_DARK = "#163a34";
+const HEL_BANNER_MARK = "#a9e6cf";
+const FROST_BARK = "#4b474e";
+const FROST_BARK_DARK = "#37343a";
+const FROST_WHITE = "#e2ecf4";
+const SPIRIT_GLOW = "#8dffcc";
+const SPIRIT_CORE = "#dcfff0";
+
+/**
+ * A low wall's section along x (16 long): three blocks of dark stone, a cap of snow
+ * on each, runes glowing blue on both faces (`runes`). Within ±8 x ±1.9
+ * (island.ts SOLID_VARIANTS)
+ */
+function runeBlocks(b: LowPolyBuilder, runes: boolean) {
+  const blocks: [number, number, number, number][] = [
+    [-5.4, 5, 3.3, 5.2],
+    [0, 5.2, 3.6, 5.9],
+    [5.4, 5, 3.2, 4.9],
+  ];
+  for (const [k, [cx, length, thick, high]] of blocks.entries()) {
+    b.box(
+      [cx, 0, -3],
+      length,
+      thick,
+      high + 3,
+      0,
+      k % 2 ? HEL_BLOCK : HEL_BLOCK_DARK
+    );
+    b.box([cx, 0, high], length - 0.6, thick - 0.6, 0.5, 0, HEL_SNOW);
+    if (!runes) {
+      continue;
+    }
+    for (const side of [-1, 1]) {
+      const y = side * (thick / 2 + 0.05);
+      const x = cx - 0.4 + (k - 1) * 0.3;
+      runeStroke(b, y, [x - 1.1, 1.1], [x - 1.1, high - 1], 0.5);
+      runeStroke(b, y, [x - 1.1, high - 1], [x, high - 2.2], 0.45);
+      runeStroke(b, y, [x + 0.9, 1.1], [x + 0.9, high - 1], 0.5);
+      runeStroke(b, y, [x + 0.9, high * 0.55], [x + 1.9, high - 1.1], 0.45);
+      runeStroke(b, y, [x + 0.9, high * 0.55], [x + 1.9, 1.2], 0.45);
+    }
+  }
+}
+
+/** A brazier burning green: an iron bowl on three legs (radius 2.4) */
+function helBrazier(b: LowPolyBuilder) {
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + 0.3;
+    b.prism(
+      [Math.cos(a) * 2.1, Math.sin(a) * 2.1, -2],
+      [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 5.2],
+      0.25,
+      0.22,
+      4,
+      NORD_IRON
+    );
+  }
+  drum(b, 0, 0, 4.8, 6.6, 1, 2.3, 8, NORD_IRON);
+  drum(b, 0, 0, 6.3, 6.6, 2.1, 2.1, 8, HEL_EMBER, HEL_EMBER, true);
+  flame(b, 0, 0, 6.5, 1.5, 5.4, HEL_GLOW);
+  flame(b, 0.2, 0.1, 6.5, 0.8, 3.6, HEL_FLAME_CORE);
+  flame(b, -1, 0.6, 6.5, 0.6, 2.8, HEL_GLOW);
+  flame(b, 0.9, -0.7, 6.5, 0.55, 2.2, HEL_FLAME_CORE);
+}
+
+/** A post carved in a dragon's head, its snout toward its front (+y), runes down it */
+function dragonPost(b: LowPolyBuilder) {
+  b.prism([0, 0, -3], [0, 0, 6], 1.6, 1.4, 6, HEL_WOOD);
+  b.prism([0, 0, 6], [0, 0.3, 14.5], 1.4, 1.1, 6, HEL_WOOD_LIGHT);
+  b.prism([0, 0, 5.6], [0, 0, 6.6], 1.75, 1.75, 6, NORD_IRON);
+  vikingDragonHead(b, [0, 0.3, 14.5], 0, 1, 2.3, HEL_WOOD, HEL_GLOW);
+  for (const z of [8, 11]) {
+    runeStroke(b, 1.36, [-0.6, z], [0.6, z + 1.8], 0.4);
+    runeStroke(b, 1.36, [-0.6, z + 1.8], [0.6, z], 0.4);
+  }
+}
+
+/** A banner on its mast: a tattered dark green cloth from a crossbar, a pale mark */
+function helBanner(b: LowPolyBuilder) {
+  b.prism([0, 0, -3], [0, 0, 22], 0.5, 0.4, 5, HEL_WOOD);
+  b.prism([0, 0, 22], [0, 0, 24.4], 0.5, 0.02, 4, NORD_IRON);
+  b.prism([-3.6, 0, 20.4], [3.6, 0, 20.4], 0.3, 0.3, 4, HEL_WOOD_LIGHT);
+  const y = 0.45;
+  quad(
+    b,
+    [-3.1, y, 20.2],
+    [3.1, y, 20.2],
+    [3.1, y, 10],
+    [-3.1, y, 10],
+    HEL_BANNER,
+    false,
+    true
+  );
+  // (its tattered foot)
+  for (const [x0, x1, z] of [
+    [-3.1, -1.2, 6.6],
+    [-1.2, 0.9, 8],
+    [0.9, 3.1, 5.8],
+  ]) {
+    b.tri(
+      [x0, y, 10],
+      [x1, y, 10],
+      [(x0 + x1) / 2, y, z],
+      HEL_BANNER_DARK,
+      true
+    );
+  }
+  for (const face of [y + 0.06, y - 0.06]) {
+    runeStroke(b, face, [0, 12], [0, 18.6], 0.5, HEL_BANNER_MARK, false);
+    runeStroke(b, face, [0, 18.6], [-1.6, 16.6], 0.45, HEL_BANNER_MARK, false);
+    runeStroke(b, face, [0, 18.6], [1.6, 16.6], 0.45, HEL_BANNER_MARK, false);
+    runeStroke(
+      b,
+      face,
+      [-1.5, 13.2],
+      [1.5, 14.8],
+      0.45,
+      HEL_BANNER_MARK,
+      false
+    );
+  }
+}
+
+/** A dead tree white with frost, its roots out of the ground (radius 3) */
+function frostTree(b: LowPolyBuilder) {
+  b.prism([0, 0, -2], [0.5, 0.3, 10], 2.3, 1.3, 6, FROST_BARK);
+  b.prism([0.5, 0.3, 10], [-0.8, 1, 18.5], 1.3, 0.45, 5, FROST_BARK);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + 0.5;
+    b.prism(
+      [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 2.6],
+      [Math.cos(a) * 5.4, Math.sin(a) * 5.4, -1.6],
+      0.9,
+      0.3,
+      4,
+      FROST_BARK_DARK
+    );
+  }
+  const boughs: [Vec, Vec, number][] = [
+    [[0.3, 0.2, 7.5], [6.2, -1.6, 13.5], 0.6],
+    [[6.2, -1.6, 13.5], [9.4, -0.2, 17.6], 0.32],
+    [[6.2, -1.6, 13.5], [8.6, -3.6, 12.6], 0.26],
+    [[0.4, 0.3, 9.5], [-6.4, 2.2, 14.6], 0.6],
+    [[-6.4, 2.2, 14.6], [-8.8, 0.4, 19.4], 0.3],
+    [[-6.4, 2.2, 14.6], [-9.2, 4, 14], 0.26],
+    [[-0.2, 0.6, 14], [3.6, 4.2, 20.6], 0.4],
+    [[-0.5, 0.8, 16], [-3.8, -3.4, 21.4], 0.34],
+    [[0.3, 0.2, 5.4], [-3.6, -3.6, 9.4], 0.42],
+  ];
+  for (const [from, to, r] of boughs) {
+    b.prism(from, to, r, r * 0.4, 4, FROST_BARK_DARK);
+    // (the frost along its top)
+    b.prism(
+      [from[0], from[1], from[2] + r * 0.9],
+      [to[0], to[1], to[2] + r * 0.6],
+      r * 0.55,
+      r * 0.25,
+      3,
+      FROST_WHITE
+    );
+  }
+  b.blob([-0.8, 1, 18.6], 0.8, 0.6, FROST_WHITE, 0.2);
+  b.blob([0.4, 0.2, 10.4], 1.5, 0.7, FROST_WHITE, 0.2);
+}
+
+/**
+ * A fallen warrior's spirit, glowing, floating over the ground: a wisp widening up
+ * to its shoulders, its head and horned helmet, a round shield, a spear
+ */
+function warriorSpirit(b: LowPolyBuilder) {
+  drum(b, 0, 0, 4, 11.5, 0.25, 1.7, 5, SPIRIT_GLOW, SPIRIT_GLOW, true);
+  drum(b, 0, 0, 11.5, 14.4, 1.9, 1.3, 5, SPIRIT_GLOW, SPIRIT_CORE, true);
+  b.blob([0, 0, 15.6], 1.25, 1.3, SPIRIT_CORE, 0.1, true);
+  for (const x of [-1, 1]) {
+    flame(b, x * 1, 0, 16.2, 0.35, 1.9, SPIRIT_GLOW);
+  }
+  glowBox(b, [-2.4, 0.9, 9.6], 3, 0.4, 3.2, SPIRIT_CORE);
+  glowBox(b, [2.5, 0.4, 5], 0.3, 0.3, 14, SPIRIT_GLOW);
+  flame(b, 2.5, 0.4, 19, 0.5, 2, SPIRIT_CORE);
+}
+
+/**
+ * Valhalla's crater's pieces (valhalla_decor.py), one shown each: a low wall's
+ * section of rune blocks (1; bare: 2), a brazier burning green (4), a dragon post
+ * (8), a banner (16), a dead tree white with frost (32), a warrior's spirit (64);
+ * each within its solid (island.ts SOLID_VARIANTS)
+ */
+function valhallaPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => runeBlocks(b, true));
+  part(2, 1, 0, () => runeBlocks(b, false));
+  part(4, 1, 0, () => helBrazier(b));
+  part(8, 1, 0, () => dragonPost(b));
+  part(16, 1, 0, () => helBanner(b));
+  part(32, 1, 0, () => frostTree(b));
+  part(64, 1, 0, () => warriorSpirit(b));
+}
+
 // ---- Skjaldvik, the Viking village in the taiga (tools/hub/viking_village.py) ----
 
 const VIK_LOG = "#6b4a30";
@@ -15825,6 +16052,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   tourplace: tourPlaceParts,
   tourprop: tourPropParts,
   signpost: signpostParts,
+  tunnel: tunnelParts,
   tunnelsection: tunnelSectionParts,
   cliffgallery: cliffGalleryParts,
   galaprop: galaPropParts,
@@ -15843,6 +16071,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   vikingvillage: vikingVillageParts,
   vikingprop: vikingPropParts,
   potageprop: potagePropParts,
+  valhallaprop: valhallaPropParts,
 };
 
 /**
@@ -19401,7 +19630,8 @@ export class PropMaterials {
 
           break;
         }
-        case "mist": {
+        case "mist":
+        case "helmist": {
           this.mist ??= mistMaterial();
           material = this.mist;
 
@@ -19925,23 +20155,70 @@ function tunnelArch(y: number, grow = 0): Vec[] {
   });
 }
 
+/** A tunnel's colours */
+interface TunnelLook {
+  stone: string;
+  stoneDark: string;
+  stoneLight: string;
+  wall: string;
+  vault: string;
+  rib: string;
+  asphalt: string;
+  kerb: string;
+  line: string;
+  lamp: string;
+}
+
+/** The pass's masonry */
+const TUNNEL_LOOK: TunnelLook = {
+  stone: TUNNEL_STONE,
+  stoneDark: TUNNEL_STONE_DARK,
+  stoneLight: TUNNEL_STONE_LIGHT,
+  wall: TUNNEL_WALL,
+  vault: TUNNEL_VAULT,
+  rib: TUNNEL_RIB,
+  asphalt: TUNNEL_ASPHALT,
+  kerb: TUNNEL_KERB,
+  line: TUNNEL_LINE,
+  lamp: TUNNEL_LAMP,
+};
+
+/** The underworld's green fire (Valhalla's crater: its gate, its runes, its braziers) */
+export const HEL_GLOW = "#5dffb0";
+const HEL_FLAME_CORE = "#d6ffe6";
+const HEL_EMBER = "#1f7a52";
+const HEL_BONE = "#cfc8b4";
+/** The tunnel of the underworld: dark rock, its floor bare, its lights green */
+const HEL_LOOK: TunnelLook = {
+  stone: "#3a3c47",
+  stoneDark: "#25262e",
+  stoneLight: "#51545f",
+  wall: "#2c2d35",
+  vault: "#1c1d23",
+  rib: "#141519",
+  asphalt: "#26272e",
+  kerb: "#34363f",
+  line: "#2c2d35",
+  lamp: HEL_GLOW,
+};
+
 /**
  * A section of the tunnel's tube along y (32 long; the sections laid end to end,
  * stretched to fit): its floor (asphalt, its centre line dashed, a kerb along each
  * wall), its walls of stone, a vault of six facets and its outer shell, a rib round
  * it at one end. The kart drives on its floor between the walls (hub-tunnels.ts)
  */
-function tunnelSection(b: LowPolyBuilder) {
+function tunnelSection(b: LowPolyBuilder, look: TunnelLook) {
   const { inner, outer, spring, thick, facets } = TUNNEL;
   const half = 16;
-  b.box([0, 0, -4], outer * 2, half * 2, 4, 0, TUNNEL_ASPHALT);
+  b.box([0, 0, -4], outer * 2, half * 2, 4, 0, look.asphalt);
   for (const y of [-8, 8]) {
-    b.box([0, y, 0], 0.8, 8, 0.05, 0, TUNNEL_LINE);
+    b.box([0, y, 0], 0.8, 8, 0.05, 0, look.line);
   }
   for (const x of [-1, 1]) {
-    b.box([x * (inner - 3), 0, 0], 6, half * 2, 1, 0, TUNNEL_KERB);
-    b.box([x * (inner + 1.5), 0, 0], 3, half * 2, spring, 0, TUNNEL_WALL);
-    b.box([x * (inner - 0.05), 0, 2.5], 0.1, half * 2, 0.5, 0, TUNNEL_RIB);
+    b.box([x * (inner - 3), 0, 0], 6, half * 2, 1, 0, look.kerb);
+    b.box([x * (inner + 1.5), 0, 0], 3, half * 2, spring, 0, look.wall);
+    b.box([x * (inner - 0.05), 0, 2.5], 0.1, half * 2, 0.5, 0, look.rib);
   }
   // The vault (inside, its outer shell), a rib at its -y end
   const front = tunnelArch(half);
@@ -19955,7 +20232,7 @@ function tunnelSection(b: LowPolyBuilder) {
       back[i + 1],
       front[i + 1],
       front[i],
-      TUNNEL_VAULT,
+      look.vault,
       false,
       true
     );
@@ -19965,26 +20242,42 @@ function tunnelSection(b: LowPolyBuilder) {
       shellBack[i + 1],
       shellFront[i + 1],
       shellFront[i],
-      TUNNEL_STONE_DARK
+      look.stoneDark
     );
   }
   const rib = tunnelArch(-half + 1, -0.4);
   for (let i = 0; i < facets; i++) {
-    b.prism(rib[i], rib[i + 1], 0.9, 0.9, 4, TUNNEL_RIB);
+    b.prism(rib[i], rib[i + 1], 0.9, 0.9, 4, look.rib);
   }
 }
 
 /**
- * A tunnel's section's lamps (bit 1: every other section): one under the crown, one
- * on each wall, glowing
+ * A tunnel's section: the pass's masonry tube, or (bit 2) the tunnel of the underworld
+ * into Valhalla's crater (valhalla_gate.py: dark rock, no line on its floor); its
+ * lamps (bit 1: every other section of the pass's): one under the crown, one on each
+ * wall, glowing; the underworld's lights (bit 4: every other section of its own): a
+ * green rune glowing on each wall, a faint green ember under the crown
  */
 function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
+  const { inner, crown } = TUNNEL;
+  part(2, 0, 0, () => tunnelSection(b, TUNNEL_LOOK));
+  part(2, 1, 0, () => tunnelSection(b, HEL_LOOK));
   part(1, 1, 0, () => {
-    const { inner, crown } = TUNNEL;
-    b.box([0, 0, crown - 1.4], 1, 1, 1.4, 0, TUNNEL_RIB);
-    glowBox(b, [0, 0, crown - 2.6], 2.4, 7, 1.2, TUNNEL_LAMP);
+    const look = TUNNEL_LOOK;
+    b.box([0, 0, crown - 1.4], 1, 1, 1.4, 0, look.rib);
+    glowBox(b, [0, 0, crown - 2.6], 2.4, 7, 1.2, look.lamp);
     for (const x of [-1, 1]) {
-      glowBox(b, [x * (inner - 0.35), 0, 12], 0.7, 3.4, 1.6, TUNNEL_LAMP);
+      glowBox(b, [x * (inner - 0.35), 0, 12], 0.7, 3.4, 1.6, look.lamp);
+    }
+  });
+  part(4, 1, 0, () => {
+    glowBox(b, [0, 0, crown - 1.6], 1.2, 2.4, 0.6, HEL_LOOK.lamp);
+    for (const x of [-1, 1]) {
+      // (a rune on the wall: a stave and two strokes, glowing)
+      const at = x * (inner - 0.3);
+      glowBox(b, [at, 0, 7], 0.5, 0.7, 9, HEL_LOOK.lamp);
+      glowBox(b, [at, 2.2, 12.5], 0.5, 4, 0.7, HEL_LOOK.lamp);
+      glowBox(b, [at, -2.2, 9.5], 0.5, 4, 0.7, HEL_LOOK.lamp);
     }
   });
 }
@@ -19997,7 +20290,7 @@ function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
  * the approach and an apron of asphalt in front. The wings stop the kart
  * (SOLID_PROPS); the mouth lets it in
  */
-function tunnelPortal(b: LowPolyBuilder) {
+function tunnelPortal(b: LowPolyBuilder, look: TunnelLook) {
   const { inner, outer, spring, crown, facets } = TUNNEL;
   const wide = 50;
   const top = 40;
@@ -20011,7 +20304,7 @@ function tunnelPortal(b: LowPolyBuilder) {
       0.5 - back,
       top,
       0,
-      TUNNEL_STONE
+      look.stone
     );
     b.box(
       [(x * (inner + outer)) / 2, 0.25, 0],
@@ -20019,11 +20312,11 @@ function tunnelPortal(b: LowPolyBuilder) {
       0.5,
       spring,
       0,
-      TUNNEL_STONE
+      look.stone
     );
   }
   for (const y of [0.5, back]) {
-    const color = y > 0 ? TUNNEL_STONE : TUNNEL_STONE_DARK;
+    const color = y > 0 ? look.stone : look.stoneDark;
     const arch = tunnelArch(y);
     for (let i = 0; i < facets; i++) {
       quad(
@@ -20050,8 +20343,8 @@ function tunnelPortal(b: LowPolyBuilder) {
       );
     }
   }
-  b.box([0, back / 2, top], wide * 2, 1 - back, 3, 0, TUNNEL_STONE_DARK);
-  b.box([0, 1, top], wide * 2 + 2, 3, 3.6, 0, TUNNEL_STONE_LIGHT);
+  b.box([0, back / 2, top], wide * 2, 1 - back, 3, 0, look.stoneDark);
+  b.box([0, 1, top], wide * 2 + 2, 3, 3.6, 0, look.stoneLight);
   // The voussoirs round the mouth, the keystone
   const ring = tunnelArch(0.9, 1.6);
   for (let i = 0; i < facets; i++) {
@@ -20061,15 +20354,15 @@ function tunnelPortal(b: LowPolyBuilder) {
       1.7,
       1.7,
       4,
-      i % 2 ? TUNNEL_STONE_LIGHT : TUNNEL_STONE
+      i % 2 ? look.stoneLight : look.stone
     );
   }
-  b.box([0, 1, crown + 0.6], 4, 2.4, 5, 0, TUNNEL_STONE_LIGHT);
+  b.box([0, 1, crown + 0.6], 4, 2.4, 5, 0, look.stoneLight);
   // A plaque over the keystone, two lanterns either side of the mouth
-  b.box([0, 0.7, crown + 6.4], 16, 0.6, 3.2, 0, TUNNEL_RIB);
+  b.box([0, 0.7, crown + 6.4], 16, 0.6, 3.2, 0, look.rib);
   for (const x of [-1, 1]) {
-    b.box([x * (outer + 3), 1.1, spring + 4], 0.8, 1.2, 3, 0, TUNNEL_RIB);
-    glowBox(b, [x * (outer + 3), 2, spring + 1.6], 1.8, 1.8, 2.6, TUNNEL_LAMP);
+    b.box([x * (outer + 3), 1.1, spring + 4], 0.8, 1.2, 3, 0, look.rib);
+    glowBox(b, [x * (outer + 3), 2, spring + 1.6], 1.8, 1.8, 2.6, look.lamp);
   }
   // The wing walls along the approach, stepping down, their coping
   for (const x of [-1, 1]) {
@@ -20083,7 +20376,7 @@ function tunnelPortal(b: LowPolyBuilder) {
         9,
         z + 6,
         0,
-        TUNNEL_STONE
+        look.stone
       );
       b.box(
         [(x * (inner + wide)) / 2, y, z],
@@ -20091,15 +20384,93 @@ function tunnelPortal(b: LowPolyBuilder) {
         9.4,
         1.4,
         0,
-        TUNNEL_STONE_LIGHT
+        look.stoneLight
       );
     }
   }
   // The apron (over the strip of ground left out in front of the mouth), its kerbs
-  b.box([0, 9, -4], inner * 2, 18, 4, 0, TUNNEL_ASPHALT);
+  b.box([0, 9, -4], inner * 2, 18, 4, 0, look.asphalt);
   for (const x of [-1, 1]) {
-    b.box([x * (inner - 3), 9, 0], 6, 18, 1, 0, TUNNEL_KERB);
+    b.box([x * (inner - 3), 9, 0], 6, 18, 1, 0, look.kerb);
   }
+}
+
+/**
+ * The gate of the underworld (a portal's variant 2, over its dark stone): a dragon's
+ * head over the keystone, its jaws open on a green glow, horns on the cornice's ends,
+ * a skull on each wing wall, runes glowing green either side of the mouth, a brazier
+ * burning green on each wing wall's end. Within the portal's own walls
+ */
+function helGate(b: LowPolyBuilder) {
+  const { outer } = TUNNEL;
+  const look = HEL_LOOK;
+  const top = 43.6;
+  // The dragon's head: its neck out of the headwall, its skull, its jaws, its horns
+  b.prism([0, -4, top + 1], [0, 3, top + 7], 5, 4.4, 5, look.stone);
+  b.prism([0, 3, top + 7], [0, 15, top + 5.5], 5.2, 2.6, 5, look.stoneLight);
+  b.prism([0, 4, top + 3.6], [0, 13, top + 0.4], 3.4, 1.6, 4, look.stone);
+  glowBox(b, [0, 8, top + 2.9], 3.6, 6, 1.6, look.lamp);
+  for (const x of [-1, 1]) {
+    b.prism(
+      [x * 3, 2, top + 9],
+      [x * 8, -5, top + 19],
+      1.5,
+      0.2,
+      4,
+      look.stoneLight
+    );
+    glowBox(b, [x * 2.9, 7.4, top + 7.6], 1.3, 1.6, 1.1, look.lamp);
+    for (const y of [7, 10, 13]) {
+      b.prism(
+        [x * 1.8, y, top + 4.6],
+        [x * 1.8, y + 0.3, top + 2.8],
+        0.5,
+        0.05,
+        3,
+        HEL_BONE
+      );
+    }
+    // (the cornice's horns, the wing walls' skulls)
+    b.prism(
+      [x * 46, 0, top],
+      [x * 53, 2, top + 14],
+      2.4,
+      0.3,
+      4,
+      look.stoneLight
+    );
+    b.blob([x * 38.5, 6, 33.6], 2.6, 2.6, HEL_BONE, 0.2);
+    b.box([x * 38.5, 7.6, 31.4], 2.6, 1.4, 1.6, 0, HEL_BONE);
+    // (the runes either side of the mouth, on the headwall's face)
+    for (const [k, z] of [8, 17, 26].entries()) {
+      const at = x * (outer + 8);
+      runeStroke(b, 0.56, [at, z], [at, z + 6], 0.7, look.lamp);
+      runeStroke(
+        b,
+        0.56,
+        [at, z + (k % 2 ? 2 : 4)],
+        [at + x * 2.6, z + (k % 2 ? 4.6 : 1.4)],
+        0.6,
+        look.lamp
+      );
+      runeStroke(b, 0.56, [at, z + 6], [at - x * 2.2, z + 3.8], 0.6, look.lamp);
+    }
+    // (the braziers on the wing walls' ends)
+    drum(b, x * 38.5, 14, 19.4, 21.6, 2, 3.4, 6, look.rib);
+    drum(b, x * 38.5, 14, 21.3, 21.7, 3, 3, 6, HEL_EMBER, HEL_EMBER, true);
+    flame(b, x * 38.5, 14, 21.6, 2.2, 8, look.lamp);
+    flame(b, x * 38.5 + 0.4, 14.2, 21.6, 1.3, 5.4, HEL_FLAME_CORE);
+    flame(b, x * 38.5 - 1.4, 13.2, 21.6, 0.9, 3.6, look.lamp);
+  }
+}
+
+/** A tunnel's portal: the pass's masonry, or (bit 2) the gate of the underworld */
+function tunnelParts(b: LowPolyBuilder, part: PropPart) {
+  part(2, 0, 0, () => tunnelPortal(b, TUNNEL_LOOK));
+  part(2, 1, 0, () => {
+    tunnelPortal(b, HEL_LOOK);
+    helGate(b);
+  });
 }
 
 // ---- The half tunnels cut in the cliffs over the mountain roads (mountain_roads.py) ----

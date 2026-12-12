@@ -298,6 +298,20 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     cracks: 0.7,
     deep: 0.6,
   },
+  // Valhalla's crater: dark slate, cracked, frost in its hollows; its cliffs darker
+  // still, in thick layers
+  helcrater: {
+    dry: [1.1, 1.1, 1.16],
+    lush: [0.78, 0.8, 0.88],
+    patches: 0.8,
+    grain: 0.12,
+    specks: 0.06,
+    speck: [0.78, 0.86, 0.92],
+    rock: [0.17, 0.18, 0.23],
+    strata: 0.09,
+    cracks: 0.8,
+    deep: 0.6,
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],

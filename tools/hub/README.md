@@ -15,14 +15,14 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 19 biomes, 44 182 props, 72 % land.
+east. Today's export: 20 biomes, 44 438 props, 72 % land.
 
 ## Generation
 
 ### Random numbers
 
 Everything is deterministic from `SEED` (1987). Each step draws from its own generator,
-`SEED + n` (n from 100 to 2130, one per step, given in each section below), or by place
+`SEED + n` (n from 100 to 2810, one per step, given in each section below), or by place
 (`local_random.py`, see "Local random numbers"): adding or moving one thing leaves the
 others where they were.
 
@@ -76,7 +76,10 @@ placed where it was; most remove the plants under their own pieces.
    `dress_frost_peak`, `dress_harbour`, `dress_tina`, `dress_rooftop`, `dress_orbital`,
    `dress_urban_tour`; each light of its own added to the glow map as it is placed.
 10. `place_hill_landmarks` (`landmarks_hills.py`).
-11. `lay_tunnel` (`tunnels.py`) and `lay_half_tunnels` (`mountain_roads.py`).
+11. `lay_tunnel` (`tunnels.py`), `lay_gate` (`valhalla_gate.py`: Valhalla's crater's
+    tunnel, its ground shaped at step 2 with the crater, `valhalla_crater.py`) and
+    `dress_crater` (`valhalla_decor.py`), then `lay_half_tunnels`
+    (`mountain_roads.py`).
 11b. `lay_crystal_trails` (`crystal_trails.py`).
 12. `place_signposts` (`signposts.py`).
 13. `lay_quays` (`quays.py`), then `lay_promenade` (`promenade.py`).
@@ -1743,15 +1746,22 @@ Today (base px, props, the export's summary):
   (`buildings`, WET_OK in check_island); its lamps as `lamppost` 67 %. Start (26 112,
   8 480) at its north-west corner heading east; spur `[LAVA_ROAD, LAVA_BEND,
   LAVA_TRACK]` from the hairpin of the road up to the valley (24 452, 8 600). 34 props.
-- Valhalla (`valhalla`, `built` with its heightmap): x0 9 984, y0 4 160, 1 turn, taiga,
-  road half 50, base 85. South-west of its hall (VALHALLA_CORNER (0.41, 0.17),
-  FORMER_SITES and KEPT_PLACES). Its void, 4 px under the slabs, is the island's water
-  (`lake` (4, 0.7): rounded and made uneven by a noise, never grown; 932 points west of
-  the track), the slabs a causeway; `swept`. Sprites: its trees as `nordprop` 32
-  (65 %), its runestone lamps as `nordprop` 1 (78 %). Start (11 078, 4 400) at its
-  north-east corner heading south; spur `[VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK]`
-  from the road down to Forêt Potage (11 694, 4 320), 650 px (under the signposts'
-  PAST). 57 props.
+- Valhalla (`valhalla`, `built`): x0 9 984, y0 4 160, 1 turn, road half 50, its own
+  biome `helcrater`. South-west of its hall (VALHALLA_CORNER (0.41, 0.17),
+  FORMER_SITES and KEPT_PLACES). At the bottom of a crater (`crater`,
+  `valhalla_crater.py`, below: its relief, its lake, its wall, drawn for the island
+  only; the race keeps its map), set at the height of the island's road where its
+  spur leaves it (`base_at`: 90 px); its decal its track's slabs alone (the island's
+  rock, cliffs and lake beside them); `swept`. Sprites: its trees as `nordprop` 32
+  (65 %), its runestone lamps as `nordprop` 1 (78 %), those on its ledges only
+  (`on_ledges`: 7 of 57). Start (11 078, 4 400) at its north-east corner heading
+  south; spur `[VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK]` from the road down to
+  Forêt Potage (11 694, 4 320), bored under the wall (`valhalla_gate.py`). Its
+  anti-gravity corner, the island's own as Forêt Potage's (`anti_gravity`: its west
+  corner, map (832, 1 152), island (10 112, 4 992), an arc of 100 px between 50 px of
+  its straights, banked 82° up the crater's wall, its paint blue-green: `zone_neon`).
+  Raced on the island (`island_race`, margin 60: 733 line points, 10 checkpoints, a
+  dome of 37 sides).
 - Route des illusions (`illusions`, `built` with relief, late): x0 19 104, y0 16 960,
   3 turns, saltflat, road half 52, base 64. On the salt flat east of its garden
   (ILLUSIONS_GARDEN (0.62, 0.85), FORMER_SITES and KEPT_PLACES). Its road and fake
@@ -2032,7 +2042,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | soup-forest (Forêt Potage) | outdoor | laid (`built`), its kitchen (`soup_forest.py`) |
 | dojo-arena (Dojo Sakura) | arena | laid |
 | ninja-maze (Dédale Ninja) | outdoor | laid (`castle`: its castle in relief, its moat, walls, galleries, keep), its village (`ninja_village.py`) |
-| valhalla (Valhalla) | outdoor | laid (`built`, `lake`), its hall (`valhalla_hall.py`) |
+| valhalla (Valhalla) | outdoor | laid (`built`, `crater`: at the bottom of a crater, `valhalla_crater.py`, its tunnel `valhalla_gate.py`, dressed by `valhalla_decor.py`), its hall (`valhalla_hall.py`) |
 | frost-peak (Frost Peak) | outdoor | laid (`fit`, `run`: its relief, tunnels, chairlift), its station on the pass (`frost_pass.py`) |
 | ice-arena (Patinoire Glacier) | arena | laid |
 | volcano-jungle (Jungle Volcanique) | outdoor | laid (the volcano, its lava, its road) |
@@ -2048,7 +2058,9 @@ Each arch stands on its circuit's start line (or by its building, pad or dressin
 ### Races on the island (`circuit_races.py`, engine: `hub/race/`)
 
 A laid circuit may be raced where it lies, on the island's relief, under a dome, instead
-of on its map apart (first one: Forêt Potage). A circuit is raced on the island when
+of on its map apart (first one: Forêt Potage; then Valhalla, in its crater: the AIs
+lap along its cliffs and round its anti-gravity corner without being carried back, 3
+laps watched). A circuit is raced on the island when
 its `CIRCUITS` entry has `island_race` (`{"margin": px}`: the dome's wall that far
 beyond its road's edge, 72 by default); the others keep their map. `circuit_races.py`
 writes `races.json` beside `island.json` (format 1; the export calls it, or alone in
@@ -2305,7 +2317,8 @@ ON_ROAD_VARIANTS for its pumpkins and walls at the track's edge): giant leek lam
 every LAMP_EVERY 300 px along the lap, one side then the other, LAMP_OUT 98 px from
 the centerline, their lit bell toward the track; gourd lanterns on a gallows (64)
 between them on the other side and 4 round the pot; their light on the ground at night
-one box of the glow map (`light_layer`: the 20th light, check_island.py GLOW_LIGHTS),
+one box of the glow map (`light_layer`: the 20th light, check_island.py GLOW_LIGHTS;
+Valhalla's crater's the 21st),
 brighter than the other lights (LIGHT_MAX 1.0 for GLOW_MAX 0.55) and tight (LAMP_LIGHT:
 strength 1.1, spread 2.8 cells): a green-yellow pool ~65 px round under each bell, half
 as bright on the centerline, the track dark between two lamps;
@@ -2386,6 +2399,131 @@ Today: the hall (11 826, 3 032), the gate (11 826, 3 217), the ring (12 056, 3 5
 the longship (11 416, 3 752); relief -30 to +45 px; 36 plants removed; 2 `longhall`,
 77 `nordprop` (16 runestones, 9 braziers, 5 racks, 32 palisade sections, 1 gate, 14
 spectral trees).
+
+### Valhalla's crater (`valhalla_crater.py`)
+
+A player's idea: « Valhalla : dans un cratère, invisible de loin, accès par un tunnel
+des enfers ; dedans, du relief et de vrais précipices, une autre teinte d'eau, et
+l'anti-gravité pour rouler sur les parois du cratère. » `circuits.py`'s `_stamp` calls
+`lay_crater` in place of the square's blend (`_ease`) for a spec with `crater`: the
+square's points and those OUT (480) px round it (SEED + 2800: a noise read at each
+point's place, the same whatever the window). As Forêt Potage's relief
+(`forest_relief.py`, its `lap_profile`): level across the track, through each corner
+and on the starting grid.
+
+- `profile`: the track's height along its lap: hairpins from -18 to +82 px round the
+  peak (100 px of relief, 30 % at the steepest, on the straights).
+- The pit: inside the track's loop and its notches (the centerline's convex hull) the
+  ground falls over CLIFF (40) px beyond the road's shoulder (28 px, level) to a lake
+  LAKE (70) px under the circuit's 0: drops of 52 to 152 px, 944 water points
+  (only where the pit holds water: a hollow too narrow to reach the lake's level,
+  the foot of a notch's causeway against the hull's side, stays a ledge eased into
+  the track over LEDGE_EASE 140 px: a dry trench there trapped the kart). The
+  lake is the island's water: a kart driving off the edge falls in and is put back on
+  the track, as in the race's void. Its tint is its own: `lake_tint`, island.json's
+  `waterTints` (hub-water.ts: a spectral green inside the square, glowing a little at
+  night; one more uniform, no other shader).
+- `peak`: a rock peak in the loop's middle, its top level (112 px over the 0, 108 px
+  round: the hall's), its flanks uneven; `stacks`: three lone rocks in the lake.
+- The wall: outside the hull, a ledge (LEDGE 30 px beyond the shoulder), then the
+  rock rising WALL (160) px across to the crest, CREST (250) px over the 0 (uneven:
+  CREST_ROUGH 42 px, a ridged crown; its foot wandering WANDER 18 px), level over TOP
+  (30) px, falling back to the island's own ground over OUTER (240) px. The island's
+  roads keep their ground (ROAD_CLEAR 36 px, eased over ROAD_EASE 90 px: the road down
+  to Forêt Potage runs along its east foot). Up to 330 px over the island's ground:
+  from outside, a ring of rock with snow on top, nothing of the circuit over it; on
+  `far.bin` too (the highest point round each of its points).
+- Biomes: the crater's own inside up to the crest (`helcrater`, the island's 20th:
+  dark cracked slate, `hub-ground.ts` LOOKS, its weathers `hub-weather-catalog.ts`),
+  `rock` outside where the wall stands a third of the way up at least, `snow` over
+  SNOW_FROM (0.62) of its height (3 970 points), the island's own below.
+- Kept as laid: `fin["keep"]` (the softened steps, the streams), `fin["banks_kept"]`,
+  `fin["ring"]` (no half tunnel); no lone point more than DESPIKE (48) px off its
+  neighbours' median (check_island.py's spikes: 60). `natural_heights(fin)`: the
+  heights without it, for `landmarks_country.py`'s hilltops (the ruined castle at
+  (11 840, 5 984) is no longer the highest point within 976 px: it stays where it
+  was).
+- The hub's ground has no walls of its own (a kart climbs any slope):
+  `crater_slopes` writes the ground steeper than CLIMB (0.8 px per px) off the roads
+  to features.json's `slopes` (a mask of 8 px cells over the square and OUT px round
+  it: 27 600 cells), `hub-features.ts` stops a kart climbing them, as Frost Peak's
+  banks. Driving off a cliff is not climbing: the kart falls.
+
+`python tools/hub/valhalla_crater.py [out.png]` draws the relief alone in seconds. To
+see: (11 090, 4 470) rotation 0 (the start), (10 693, 5 122) rotation 180 (the high
+causeway, the hall), from outside (11 900, 4 900) rotation 270.
+
+### Valhalla's gate: the tunnel of the underworld (`valhalla_gate.py`)
+
+The only way in. The spur road no longer cuts the wall (without `crater.tunnel` it
+does: the wall cut down to the 0 along it, GATE_HALF 40 px flat, its sides at 1.3 px
+per px): it is bored under it, a tunnel as Frost Peak's pass's (`tunnels.py`, its
+constants and its flags; island.json's `tunnels` has two), straight and level at the
+circuit's 0. No random numbers. In three steps:
+
+- `shape_gate` (with the crater): the portals where the wall rises COVER (56) px over
+  the floor across the whole tube; a forecourt cut down to the floor out of each; the
+  ground over each portal capped at its headwall's top; the island's road flag
+  cleared under the wall.
+- `gate_roads` (right after the circuits are stamped): `data["roads"]`' spur becomes
+  the outer approach alone, straight from its junction to the outer portal's apron
+  (ROADS as it was: the relief round it and the other roads' meanders unchanged).
+- `lay_gate` (after `lay_tunnel`): the tube's points and the portals' strips flagged,
+  kept by the softened steps and the streams; the inner approach a road of
+  island.json (after the trails; not given to the signposts); the portals (`tunnel`,
+  variant 2) and the sections (`tunnelsection`, variant 2, every other one with 4).
+
+Today: (11 510, 4 324) to (11 202, 4 332), 308 px bored at 90 px, the wall 59 to
+250 px over it, forecourts of 184 and 117 px, 7 sections. In the engine `tunnel` and
+`tunnelsection` are drawn in variants (hub-props.ts `tunnelParts`,
+`tunnelSectionParts`, one model in two looks: `TunnelLook`): the pass's masonry, or
+(bit 2) the underworld's dark rock, a dragon's head over the mouth, horns, skulls,
+runes and braziers burning green (`helGate`); a section's bit 4: a green rune on each
+wall and an ember under the crown (dark inside, green glows). To see: (11 640, 4 321)
+rotation 271 (the outer portal).
+
+### Valhalla's crater dressed (`valhalla_decor.py`)
+
+`export` calls `dress_crater` right after `lay_gate` (SEED + 2810), with two new
+types, last of PROP_TYPES:
+
+- `valhallaprop` (hub-props.ts `valhallaPropParts`, 7 variants in one model;
+  SOLID_VARIANTS; check_island.py ON_ROAD_VARIANTS and WET_VARIANTS): 1 a low wall's
+  section of three stone blocks, runes glowing blue on both faces (16 model units,
+  solid), 2 the same, bare (one in WALL_BARE 3), 4 a brazier burning green, 8 a post
+  carved in a dragon's head, 16 a banner on its mast, 32 a dead tree white with
+  frost, its roots out, 64 a fallen warrior's spirit (glowing, floating: not solid);
+- `helmist`: low wide sheets of pale green mist, translucent, drawn with the falls'
+  mist's material (no new shader), lying on the ledges and on the lake under the
+  cliffs.
+
+The hall of the fallen's own hall (`longhall` 1, 165 %) stands on the peak's level
+top, its doors toward the start, two braziers and two dragon posts at its doors,
+banners at its corners, runestones (`nordprop` 1) and two dead trees round its rim. The low walls (WALL_OUT 60 px from
+the centerline) stand where the track's edge falls to the lake: round the outer side
+of the two notches' corners and WALL_LEAD (96) px of their straights, and in runs of
+WALL_RUN (4) sections every WALL_EVERY (300) px along the other edges over the pit;
+the inner side of the other corners is left open (a real drop). Braziers every
+BRAZIER_EVERY (290) px, one side then the other; dragon posts at the start, at the
+gate's two forecourts and on the ledge's side of each corner; banners and runestones
+along the ledge; dead trees on the ledges and the terraces; spirits over the lake.
+Nothing within SITE_KEEP (150) px of the start, on the spur road, nor on the
+anti-gravity section.
+
+Their light on the ground at night is one box of the glow map (`light_layer`, the
+21st light, check_island.py GLOW_LIGHTS; as Forêt Potage's lamps: LIGHT_MAX 1.0): a
+green pool under each brazier, a wider one before the hall's doors and before each
+portal, the anti-gravity section's neon (`tina_ring.py` `zone_spots`).
+
+In the game, over the crater's biome: an aurora every night, green, whatever the
+weather (`hub-weather.ts` BIOME_AURORA: the sky's own curtains, `hub-sky.ts`, nothing
+new drawn).
+
+Today: 1 hall, 32 wall sections, 14 braziers (17 lights with the hall's and the
+gate's two, and the anti-gravity section's 80 neon spots), 12 dragon posts, 17
+banners, 12 runestones, 46 dead trees, 6 spirits, 51 mist patches: 127
+`valhallaprop`, 51 `helmist`. To see: (10 693, 5 122) rotation 180, (10 900,
+4 330) rotation 200; at night `H.clock.force(23)`.
 
 ### Frost Peak's station on the pass (`frost_pass.py`)
 
@@ -2738,7 +2876,7 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   y += cos); `roads` (the island's, then the circuits' closed loops, the trails and the
   tunnel's approaches; int px), `roadHalves` (26 for a road, wider for a circuit, 13 for
   a trail), `roadStyles`, `trailColor`; `decals` and `decalPages`; `glow` (`image`
-  glow.png, `boxes`, `tiles`); `tunnels`; `rivers`; `propTypes`; `minimap`,
+  glow.png, `boxes`, `tiles`); `tunnels`; `waterTints` (the lakes of another tint: Valhalla's crater's, its box and colour); `rivers`; `propTypes`; `minimap`,
   `minimapScale` (32); `mapImage` (map.png), `mapImageScale` (16); `shore` (shore.png), `shoreStride`, `shoreScale`.
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
@@ -2764,7 +2902,7 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
 - `landmarks.json`: the props standing out on the horizon (LANDMARK_TYPES, LANDMARK_VARIANTS),
   `[type, x, y, scale, rot, hue, z, biome]` (z the ground's height px); the engine
   draws them beyond the props' range (`hub-landmarks.ts`). Today 336 (36 types).
-- `glow.png`: the night glow map (17 lights today), `shore.png`, `decals-<k>.png`.
+- `glow.png`: the night glow map (21 lights today), `shore.png`, `decals-<k>.png`.
 - `minimap.png`: 1 px per 32 map px (896 x 640): biomes, hillshade, water, roads.
 - `map.png`: the big map's (M) sharper image, 1 px per 16 map px (1792 x 1280, 256
   colours): the same drawing, its lines as wide on the map (`mapImage`, `mapImageScale`).

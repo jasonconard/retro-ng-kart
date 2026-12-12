@@ -166,6 +166,17 @@ export interface IslandInfo {
   fields?: IslandField[];
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
+  /**
+   * The lakes of another tint (hub-water.ts: the first only): their box (map px),
+   * their colour (sRGB 0..255)
+   */
+  waterTints?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    color: [number, number, number];
+  }[];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**
@@ -774,6 +785,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (Forêt Potage's circuit's pieces: their variants' own, SOLID_VARIANTS, its low
   // wall's section here)
   potageprop: [8, 1.6],
+  // (Valhalla's crater's pieces: their variants' own, SOLID_VARIANTS, its low wall's
+  // section of rune blocks here)
+  valhallaprop: [8, 1.9],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1056,6 +1070,18 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: [8, 1.6],
     32: [8, 1.6],
     64: 0.9,
+  },
+  // (Valhalla's crater: a low wall's section of rune blocks (runes, bare), a
+  // brazier's bowl, a dragon post, a banner's mast, a dead tree's trunk and roots, a
+  // spirit driven through)
+  valhallaprop: {
+    1: [8, 1.9],
+    2: [8, 1.9],
+    4: 2.4,
+    8: 1.7,
+    16: 0.8,
+    32: 3,
+    64: 0,
   },
 };
 /**

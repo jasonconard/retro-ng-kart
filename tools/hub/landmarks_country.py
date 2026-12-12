@@ -26,6 +26,8 @@ where it was; its own random numbers (SEED + 2033).
 import math
 
 import numpy as np
+
+from valhalla_crater import natural_heights
 from scipy import ndimage
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
@@ -227,7 +229,10 @@ def place_country_landmarks(fin, names, props, prop_types, cell, sites, trails,
     # ---- The ruined castle ----
     k = scale_k * CASTLE_SCALE / 100
     reach = CASTLE_REACH * k / cell  # cells
-    hs = ndimage.uniform_filter(h, 7)
+    # (the hills as they were before a crater's wall was raised on them: Valhalla's,
+    # valhalla_crater.py, is no hill of the countryside, and no hilltop lower than it
+    # within HILL cells would be one any more)
+    hs = ndimage.uniform_filter(natural_heights(fin), 7)
     top = (hs == ndimage.maximum_filter(hs, HILL)) & countryside & ~bad & \
         (hs - ndimage.minimum_filter(hs, LOW) > RISE) & (hs < TOO_HIGH) & \
         (way_px > CASTLE_WAY) & (water_px > CASTLE_WATER) & (site_px > CASTLE_SITE) & \

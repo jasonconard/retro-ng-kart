@@ -61,6 +61,8 @@ from scipy.spatial import cKDTree
 
 from footings import facet_heights
 from forest_relief import dig_share, forest_hills
+from valhalla_crater import lay_crater, on_ledges
+from valhalla_gate import shape_gate
 from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
 from ninja_castle import (CASTLE_TYPES, castle, lay_castle, off_spur, relief,
@@ -538,13 +540,43 @@ CIRCUITS = [
         # (the circuit's half and its edge's 4 px)
         "road_half": 50,
         "built": True,
-        "biome": "taiga",
+        # (its crater's dark rock, a biome of its own: its ground's look, its mist)
+        "biome": "helcrater",
         # (its spectral trees as the hall's (nordprop 32), its runestone lamps as its
         # runestones (nordprop 1): at its sprites' size, 24 and 14 px)
         "sprites": {"tree": ("nordprop", 65, 32), "lamp": ("nordprop", 78, 1)},
-        # (its void's water a lake: its region's straight sides rounded over 4 cells,
-        # made uneven by a noise of 0.7, the void's ground left round it)
-        "lake": (4, 0.7),
+        # Its crater (valhalla_crater.py; map px before it is turned): the track's
+        # height along its lap (level on its starting grid and at the gate, up its
+        # east side to the high causeway of its first notch, down and up again round
+        # the peak), the rock peak in the loop's middle (x, y, height px, its level
+        # top's radius, its foot's radius px), lone rocks in the lake (x, y, height
+        # px, radius px); its lake, its cliffs and its wall drawn there
+        "crater": {
+            "profile": [(150, 420, 0), (192, 192, 0), (330, 172, 0), (430, 158, 0),
+                        (640, 128, 30), (1088, 256, 66), (960, 576, 88),
+                        (1152, 896, 46), (832, 1152, 22), (576, 896, 42),
+                        (256, 1088, -4), (128, 640, -22)],
+            "peak": (570, 544, 112, 108, 214),
+            # (its lake's tint, sRGB: a spectral green, island.json's waterTints)
+            "lake_tint": (64, 214, 146),
+            # (its spur road bored under its wall: the tunnel of the underworld,
+            # valhalla_gate.py; without it, the wall cut down along the road)
+            "tunnel": True,
+            "stacks": [(760, 800, 60, 70), (420, 760, 38, 55), (790, 420, 46, 56)],
+        },
+        # (the crater's height: the island's ground where its spur road leaves the
+        # road down to the Forêt Potage, island px: the gate through its wall level)
+        "base_at": (11694, 4320),
+        # Its anti-gravity corner, the island's own (its race's map has none), as
+        # Forêt Potage's: its west corner (map px: the centerline's vertex), rounded
+        # and banked on its outer side, up the crater's wall (island_zones; painted
+        # on its decal, level, no prop on it), its paint the runes' blue-green
+        "anti_gravity": [{"corner": (832, 1152), "radius": 100, "lead": 50,
+                          "half": 46, "curb": 4, "angle": 82, "flat": 0.3}],
+        "zone_neon": (90, 250, 214),
+        # (raced on the island itself, in its crater, under a dome: circuit_races.py;
+        # the dome's wall 60 px beyond its road's edge: inside the crater's wall)
+        "island_race": {"margin": 60},
         # (its slabs seen when it snows on the taiga: no cover of snow on its ground)
         "swept": True,
     },
@@ -868,6 +900,9 @@ def _paint_zones(rgba, spec):
     tile = rgba[:ZONE_TILE, :ZONE_TILE].copy()
     yy, xx = np.mgrid[0:size, 0:size]
     ground = tile[yy % ZONE_TILE, xx % ZONE_TILE]
+    # (its neon: Circuit Tina's, or the circuit's own, `zone_neon`)
+    neon = spec.get("zone_neon", ZONE_NEON)
+    kerbs = [ZONE_KERB[0], neon]
     for zone in island_zones(spec):
         half, curb, flat = zone["half"], zone["curb"], zone["flat"]
         # (past its wall round its arc: the race's road left there, the forest's
@@ -884,15 +919,15 @@ def _paint_zones(rgba, spec):
         paint = shades[np.clip((noise[box] * len(shades)).astype(int), 0,
                                len(shades) - 1)]
         block = np.floor(s / ZONE_KERB_BLOCK).astype(int) % 2
-        paint[kerb] = np.array(ZONE_KERB, np.uint8)[block][kerb]
-        paint[road & (au > half - 4) & (au <= half - 2)] = ZONE_NEON
+        paint[kerb] = np.array(kerbs, np.uint8)[block][kerb]
+        paint[road & (au > half - 4) & (au <= half - 2)] = neon
         u0 = -half + flat * 2 * half
         paint[road & (np.abs(u - u0) < 1.2)] = ZONE_NEON_DIM
         mid = (u0 + half) / 2
         across = np.abs(u - mid)
         phase = s % ZONE_CHEVRON
         paint[road & (across < 16) &
-              (np.abs(phase - 30 + across * 0.6) < 2.5)] = ZONE_NEON
+              (np.abs(phase - 30 + across * 0.6) < 2.5)] = neon
         # (eased in at its ends: a dither of its pixels, 2 px blocks)
         ease = np.clip(np.minimum(s, length - s) / ZONE_PAINT_EASE, 0, 1)
         put = on & (dither[box] < ease * ease * (3 - 2 * ease))
@@ -1274,6 +1309,14 @@ def decal_image(spec, roads=()):
         x0, y0, x1, y1 = spec["deck"]["water"]
         reserved[y0:y1, x0:x1] = True
     alpha = np.where(reserved, 0, 255).astype(np.float64)
+    if "crater" in spec:
+        # (a crater: its track's slabs and their edge only, the island's rock, cliffs
+        # and lake beside them; its map's ground and void left out)
+        size = image.shape[0]
+        yy, xx = np.mgrid[0:size, 0:size]
+        d = cKDTree(_centerline(spec)).query(
+            np.stack([xx.ravel(), yy.ravel()], axis=1).astype(float))[0]
+        alpha = np.clip(spec["road_half"] + 2.5 - d.reshape(size, size), 0, 1) * 255
     if spec.get("arena"):
         # (an arena's ground drawn up to its rim's crest, or to its yard's square:
         # the island's beyond)
@@ -1557,6 +1600,11 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         # (a flat map's relief on the island, its track level across: forest_relief.py)
         h_rel = forest_hills(spec, _centerline(spec), cx, cy, start_grid(spec)[0],
                              island_zones(spec))
+    if "crater" in spec:
+        # (its relief, its lake and its wall laid below, with the points round its
+        # square: valhalla_crater.py lay_crater; its map's void no water here)
+        h_rel = np.zeros(h_rel.shape)
+        water = np.zeros(water.shape, bool)
 
     # The island's ground around the square: its median there is the circuit's 0
     ring = np.zeros((H, W), bool)
@@ -1565,6 +1613,10 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
     land = ring & ~fin["water"] & ~fin["lava"]
     # (a circuit at the sea: at its own height over the sea's)
     base = float(spec["base"]) if "base" in spec else float(np.median(fin["h"][land]))
+    if "base_at" in spec:
+        # (at the island's ground at a point of its own: its gate's road)
+        base = float(fin["h"][int(round(spec["base_at"][1] / cell)),
+                              int(round(spec["base_at"][0] / cell))])
 
     h = base + h_rel
     if spec.get("fit"):
@@ -1629,7 +1681,7 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
 
     # --- Into the island
     sl = (slice(j0, j0 + n), slice(i0, i0 + n))
-    before = fin["h"].copy() if arena else None
+    before = fin["h"].copy() if arena or "crater" in spec else None
     mask[sl] = True
     fin["h"][sl] = h
     fin["biome"][sl] = biome
@@ -1658,8 +1710,23 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
             fin["deck"] = np.zeros(fin["h"].shape, bool)
         fin["deck"][sl] |= deck
 
+    crater_field = None
     if arena:
         _rim(spec, fin, cell, size, base, h_rel, before)
+    elif "crater" in spec:
+        # (its crater: the square's points and those round it, its wall falling back
+        # to the island's ground; no blend of the square's border)
+        bored = spec["crater"].get("tunnel") and ramp is not None
+        if bored:
+            # (its spur road bored under the wall, valhalla_gate.py: straight from
+            # its junction to its end on the track)
+            ramp = [ramp[0], ramp[-1]]
+        crater_win, crater_field = lay_crater(
+            spec, fin, before, cell, names, base, i0, j0, n, size, _centerline(spec),
+            start_grid(spec)[0], island_zones(spec),
+            lambda x, y: unturn(x - spec["x0"], y - spec["y0"], size, turns), ramp,
+            shape_gate(spec, fin, cell, ramp) if bored else None)
+        water = fin["water"][sl].copy()
     else:
         _ease(fin, i0, j0, n, fin.get("roads_kept") if spec.get("keep_roads") else None,
               spec.get("blend", BLEND), spec.get("ramp"), cell, spec.get("smooth"))
@@ -1676,6 +1743,10 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
         _cut(spec, fin, cell, ramp, mask)
 
     props = _props(spec, meta, size, prop_types)
+    if crater_field is not None:
+        # (its map's trees and runestones: those on its ledges only, none in the
+        # lake, on a cliff or up the wall)
+        props = on_ledges(props, crater_win, crater_field, cell)
     if spec.get("run"):
         # (Frost Peak's tunnels, nets, banners, finish banner and chairlift, on its
         # relief as laid)

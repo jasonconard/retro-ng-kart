@@ -71,6 +71,8 @@ from potage_lights import dress_potage_lights, light_layer as potage_light
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
+from valhalla_decor import dress_crater, light_layer as crater_light
+from valhalla_gate import gate_roads, lay_gate
 from valhalla_hall import brazier_light, dress_valhalla
 from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
@@ -213,6 +215,9 @@ BIOMES = {
     # (Lava Works' valley of forges, dug at its site after everything else:
     # forge_valley.py, no seed)
     "forgevalley": (70, 56, 58),
+    # (Valhalla's crater: its dark rock, laid with its circuit, valhalla_crater.py, no
+    # seed)
+    "helcrater": (52, 56, 70),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1176,7 +1181,7 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
           "mushroom": 0.88, "saltflat": 0.95, "redcanyon": 0.86,
-          "crystalwaste": 0.9, "forgevalley": 0.9}
+          "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1184,7 +1189,8 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "wasteland": "Friche", "mushroom": "Forêt de champignons",
                 "saltflat": "Désert de sel", "redcanyon": "Canyon rouge",
                 "crystalwaste": "Désert de cristaux",
-                "forgevalley": "Vallée des forges"}
+                "forgevalley": "Vallée des forges",
+                "helcrater": "Cratère du Valhalla"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -1361,7 +1367,14 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "jumpramp", "landramp",
               # (Forêt Potage's circuit's own pieces: leek lamps, leeks, cabbages,
               # pumpkins, low log walls, gourd lanterns: variants, potage_lights.py)
-              "potageprop"]
+              "potageprop",
+              # (Valhalla's crater's own pieces: low walls of rune blocks, braziers
+              # burning green, dragon posts, banners, dead trees white with frost,
+              # spirits: variants, valhalla_decor.py)
+              "valhallaprop",
+              # (its mist lying on its ground and its lake: translucent sheets, as a
+              # fall's mist; valhalla_decor.py)
+              "helmist"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2783,8 +2796,18 @@ def export(data, out_dir, holes=()):
         {"frost-peak": resample_px(data["roads"][ROADS.index(
             [FROST_ROAD, FROST_BEND, FROST_TRACK])], 16),
          "ninja-maze": resample_px(data["roads"][ROADS.index(
-             [NINJA_ROAD, NINJA_STREET, NINJA_GATE])], 16)},
+             [NINJA_ROAD, NINJA_STREET, NINJA_GATE])], 16),
+         # (Valhalla's through its crater's wall: valhalla_crater.py)
+         "valhalla": resample_px(data["roads"][ROADS.index(
+             [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK])], 16)},
         SEED + 2069)
+    if "hel_gate" in fin:
+        # (Valhalla's spur road bored under its crater's wall, valhalla_gate.py: its
+        # road now the outer approach alone, up to the outer portal's apron; ROADS
+        # as it was: the relief round it, the other roads' meanders unchanged)
+        spur = ROADS.index([VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK])
+        data["roads"][spur] = [(x / CELL / W, y / CELL / H)
+                               for x, y in gate_roads(fin, None)]
     # The rivers' falls (their steep stretches terraced) and rapids, before the banks
     # are shaped again around the buildings
     fall_props, falls = place_falls(
@@ -3055,6 +3078,26 @@ def export(data, out_dir, holes=()):
     props, approaches, tunnels = lay_tunnel(
         fin, CELL, PROP_TYPES, props, [resample_px(r) for r in data["roads"]], A_ROAD,
         SEED + 2051)
+    # Valhalla's gate: the tunnel of the underworld under its crater's wall (its
+    # ground shaped with the crater, valhalla_gate.py): its flags, portals and tube,
+    # its inner approach a road more (after the signposts: no crossroads of the
+    # island's)
+    gate_approaches = []
+    if "hel_gate" in fin:
+        props, gate_approaches, gate_tunnels = lay_gate(fin, CELL, PROP_TYPES, props,
+                                                        A_ROAD)
+        tunnels = tunnels + gate_tunnels
+    # Valhalla's crater dressed (valhalla_decor.py; after its gate: every other site,
+    # road, trail and prop stays where it was): the hall on its peak, low walls of
+    # rune blocks where its track's edge falls to the lake, braziers burning green,
+    # dragon posts, banners, runestones, dead trees, spirits; the braziers' light on
+    # the ground at night one box of the glow map
+    crater = next(c for c in CIRCUITS if c["id"] == "valhalla")
+    props, crater_spots = dress_crater(
+        fin, props, PROP_TYPES, CELL, crater, track_px(crater),
+        (circuit_features(crater) or {}).get("antiGravity", []), HUB_PROP_SCALE,
+        SEED + 2810)
+    fin["glow_layers"].append(crater_light(crater_spots, CELL, GLOW_EXPOSURE, GLOW_MAX))
     # The half tunnels along the cliffs' roads: the rock cut over the road, open on the
     # void by an arcade (after the tunnel: every other site, road, trail and prop stays
     # where it was; the plants and walls under them removed)
@@ -3081,6 +3124,7 @@ def export(data, out_dir, holes=()):
         [resample_px(r) for r in data["roads"]] + [sum(approaches, [])],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
+    approaches = approaches + gate_approaches
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
     # trail, site and other prop stays where it was; Neon Harbour's port left alone
@@ -3380,6 +3424,11 @@ def export(data, out_dir, holes=()):
         # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
         # height, map px), the kart's lane's half width and the tube's (tunnels.py)
         "tunnels": tunnels,
+        # The lakes of another tint (hub-water.ts): Valhalla's crater's, a spectral
+        # green (its square: the only water there)
+        "waterTints": [{"x": c["x0"], "y": c["y0"], "width": map_size(c),
+                        "height": map_size(c), "color": list(c["crater"]["lake_tint"])}
+                       for c in CIRCUITS if "lake_tint" in c.get("crater", {})],
         # The boost pads: [x, y, their way (degrees, map px), the ground's height at
         # their back and front ends] (boost_pads.py, hub-boost.ts)
         "boostPads": boost_pads,

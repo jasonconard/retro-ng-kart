@@ -1109,6 +1109,16 @@ export const BIOME_WEATHERS: Record<
     ["neutral", "U"],
     ["blood-moon", "R"],
   ],
+  // (Valhalla's crater: cold mists, snow, auroras over its wall)
+  helcrater: [
+    ["fog", "C"],
+    ["aurora", "C"],
+    ["snow", "C"],
+    ["crystal-mist", "U"],
+    ["frost", "U"],
+    ["morning-mist", "U"],
+    ["magic-snow", "R"],
+  ],
   // (the glowing swamp: its mornings misty, its nights full of fireflies)
   swamp: [
     ["morning-mist", "C"],
