@@ -208,6 +208,20 @@ export class TunnelTerrain implements TerrainProvider {
     this.level = Number.isNaN(floor) ? this.island.heightAt(x, y) : floor;
   }
 
+  /**
+   * What `read` finds of the ground asked at the height `h` (a race's object, on its
+   * own level where open tunnels cross); the height attended is left as it was
+   */
+  at<T>(h: number, read: () => T): T {
+    const level = this.level;
+    this.level = h;
+    try {
+      return read();
+    } finally {
+      this.level = level;
+    }
+  }
+
   /** The kart at (x, y), `h` its height (px), on the ground or not */
   follow(x: number, y: number, h: number, airborne: boolean) {
     this.level = h;

@@ -13,12 +13,19 @@ export const DRAFT_TICKS = 70;
 export const DRAFT_BOOST = 1.3;
 export const DRAFT_BOOST_TIME = 1000;
 
-/** Is `racer` right behind another kart of `racers` (in its slipstream) */
-export function inSlipstream(racer: Racer, racers: readonly Racer[]): boolean {
+/**
+ * Is `racer` right behind another kart of `racers` (in its slipstream). `apart`: two
+ * karts that are not behind each other (the island's races: on two levels of a track)
+ */
+export function inSlipstream(
+  racer: Racer,
+  racers: readonly Racer[],
+  apart?: (a: Racer, b: Racer) => boolean
+): boolean {
   const fx = Math.sin(racer.angle);
   const fy = Math.cos(racer.angle);
   return racers.some((other) => {
-    if (other === racer || other.fallStart >= 0) {
+    if (other === racer || other.fallStart >= 0 || apart?.(racer, other)) {
       return false;
     }
     const dx = other.x - racer.x;
@@ -38,13 +45,14 @@ export function updateSlipstream(
   racers: readonly Racer[],
   topSpeed: (racer: Racer) => number,
   setBonus: (racer: Racer, amount: number, duration: number) => void,
-  boosted?: (racer: Racer) => void
+  boosted?: (racer: Racer) => void,
+  apart?: (a: Racer, b: Racer) => boolean
 ) {
   for (const racer of racers) {
     const behind =
       racer.speed > topSpeed(racer) * DRAFT_MIN_SPEED &&
       racer.fallStart < 0 &&
-      inSlipstream(racer, racers);
+      inSlipstream(racer, racers, apart);
     racer.draftTicks = behind
       ? racer.draftTicks + 1
       : Math.max(0, racer.draftTicks - 2);

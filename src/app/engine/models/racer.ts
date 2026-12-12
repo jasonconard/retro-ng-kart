@@ -187,6 +187,34 @@ export const DRIFT_PICS: Record<
   },
 };
 
+/** An AI drifting shows its drift (smoke, sparks) seen from behind within this angle */
+export const OPPONENT_DRIFT_VIEW = 50;
+
+/**
+ * An AI drifting, seen from behind (`relative`: its heading to the camera's, degrees):
+ * its drift's frame (smoke, then sparks: `fire`), as the player's, shaking with the
+ * physics `ticks`; null: its usual view. A frame of its sprite sheet: no particle, at
+ * no cost on a phone.
+ */
+export function opponentDriftPic(
+  racer: Racer,
+  relative: number,
+  now: number,
+  fire: DriftFire,
+  ticks: number
+): Vector2 | null {
+  const side = racer.driftDirection;
+  if (
+    racer.status !== RacerStatus.drifting ||
+    racer.spinUntil > now ||
+    Math.abs(relative) > OPPONENT_DRIFT_VIEW ||
+    (side !== RotateDirection.left && side !== RotateDirection.right)
+  ) {
+    return null;
+  }
+  return DRIFT_PICS[side][fire][Math.floor((ticks % 9) / 3)];
+}
+
 /**
  * The 32 views of the menu's turntable (rows 4 to 7, 8 per row), every 11.25°: 0 from
  * the front, 16 from behind; above 16 the kart turns left, below it turns right

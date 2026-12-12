@@ -37,6 +37,7 @@ import {
   TRICK_BOOST,
   TRICK_MIN_AIR_TICKS,
   TRICK_WINDOW,
+  opponentDriftPic,
   viewPic,
 } from "../models/racer";
 import { Difficulty, Rules } from "../models/rules";
@@ -127,6 +128,7 @@ import {
   HubRace,
   HubRaceHost,
   HubRaceHud,
+  LEVELS_APART,
   RACE_RESPAWN_DELAY,
 } from "./race/hub-race";
 import { HubDome } from "./race/hub-dome";
@@ -2188,6 +2190,7 @@ export class HubService {
           spots: course.boxes,
           surface: walls ? new SurfacePlacer(walls.rig.track) : null,
           relief: true,
+          levels: LEVELS_APART,
         });
         race.items = this.powers;
       }
@@ -2381,13 +2384,23 @@ export class HubService {
    * under them, its walls and the dome (nothing flies through), the race's standings
    */
   private powerHost(race: HubRace): PowerHost {
+    const heightAt = (x: number, y: number) =>
+      this.terrain?.heightAt(x, y) ?? 0;
+    const isWall = (x: number, y: number) =>
+      race.outside(x, y) ||
+      (!!this.terrain &&
+        this.terrain.ground(x, y) <= WALL &&
+        !this.terrain.isWater(x, y));
     return {
-      heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
-      isWall: (x, y) =>
-        race.outside(x, y) ||
-        (!!this.terrain &&
-          this.terrain.ground(x, y) <= WALL &&
-          !this.terrain.isWater(x, y)),
+      // (`level`: an object's own, where Valhalla's two tunnels cross: its floor)
+      heightAt: (x, y, level) =>
+        level === undefined || !this.terrain
+          ? heightAt(x, y)
+          : this.terrain.at(level, () => heightAt(x, y)),
+      isWall: (x, y, level) =>
+        level === undefined || !this.terrain
+          ? isWall(x, y)
+          : this.terrain.at(level, () => isWall(x, y)),
       barrier: (x, y) => race.outside(x, y),
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
@@ -2536,12 +2549,17 @@ export class HubService {
         racer.prevRotation +
         normalizeAngle(racer.rotation - racer.prevRotation) * alpha;
       const spin = racer.spinUntil > now ? (now / 2.2) % 360 : 0;
+      const relative = normalizeAngle(rotation - cameraRotation + spin);
+      // (drifting, seen from behind: its drift's smoke then sparks, as on the maps)
       this.racerService.updateRacerPic(
         racer,
-        viewPic(
-          normalizeAngle(rotation - cameraRotation + spin),
-          racer.driver.turntable
-        )
+        opponentDriftPic(
+          racer,
+          relative,
+          now,
+          this.racerService.getDriftingFire(racer, now),
+          this.ticks
+        ) ?? viewPic(relative, racer.driver.turntable)
       );
     }
     const hud = race.hud(now);

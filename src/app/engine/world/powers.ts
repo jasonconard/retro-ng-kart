@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   BoxGeometry,
+  BufferAttribute,
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
@@ -101,12 +102,23 @@ const OWNER_SAFE = 1200;
 const RELIEF_REACH = 5;
 const RELIEF_LIFT = 1.3;
 const UP = new Vector3(0, 0, 1);
+/**
+ * A ring (the shockwave's, the snatch's) on a relief: as wide as it grows, a plane
+ * tilted to the slope under its centre would sink into a bump or float over a dip, so
+ * its points are laid on the ground one by one, each tick of its short life
+ */
+const RING_SEGMENTS = 40;
+const RING_INNER = 0.8;
 
 /** What the game gives the objects: the world around them */
 export interface PowerHost {
-  heightAt(x: number, y: number): number;
-  /** A wall (or out of the map): the projectiles stop */
-  isWall(x: number, y: number): boolean;
+  /**
+   * The ground's height. `level` (a height: PowersOptions.levels): where the track has
+   * two grounds one over the other, the one nearest that height
+   */
+  heightAt(x: number, y: number, level?: number): number;
+  /** A wall (or out of the map): the projectiles stop (`level`: as heightAt's) */
+  isWall(x: number, y: number, level?: number): boolean;
   setBonus(racer: Racer, amount: number, duration: number): void;
   /** Moves a kart (not into a wall) */
   push(racer: Racer, dx: number, dy: number): void;
@@ -138,6 +150,14 @@ export interface PowersOptions {
    * tilted to its slope
    */
   relief?: boolean;
+  /**
+   * The track has levels, one over the other (Valhalla's two tunnels crossing in its
+   * peak, on the island): what is dropped or thrown keeps the level of the kart it
+   * came from, is drawn there, and only touches the karts of that level. The value:
+   * two grounds at a place further apart than this (px) are two levels. None: a flat
+   * map, one ground everywhere.
+   */
+  levels?: number;
 }
 
 interface Box {
@@ -149,22 +169,39 @@ interface Box {
 }
 
 type Thing =
-  | { kind: "oil"; x: number; y: number; owner: Racer; at: number; mesh: Mesh }
+  | {
+      kind: "oil";
+      x: number;
+      y: number;
+      level: number;
+      owner: Racer;
+      at: number;
+      mesh: Mesh;
+    }
   | {
       kind: "potion";
       x: number;
       y: number;
+      level: number;
       owner: Racer;
       at: number;
       sprite: Sprite;
     }
-  | { kind: "cloud"; x: number; y: number; at: number; sprite: Sprite }
+  | {
+      kind: "cloud";
+      x: number;
+      y: number;
+      level: number;
+      at: number;
+      sprite: Sprite;
+    }
   | {
       kind: "shuriken";
       x: number;
       y: number;
       vx: number;
       vy: number;
+      level: number;
       owner: Racer;
       ticks: number;
       sprite: Sprite;
@@ -177,6 +214,7 @@ type Thing =
       y: number;
       vx: number;
       vy: number;
+      level: number;
       owner: Racer;
       ticks: number;
       flight: number;
@@ -188,6 +226,7 @@ type Thing =
       y: number;
       vx: number;
       vy: number;
+      level: number;
       owner: Racer;
       ticks: number;
       sprite: Sprite;
@@ -197,6 +236,7 @@ type Thing =
       x: number;
       y: number;
       angle: number;
+      level: number;
       owner: Racer;
       at: number;
       hit: Set<Racer>;
@@ -208,6 +248,8 @@ type Thing =
       life: number;
       object: Sprite | Mesh;
       grow: number;
+      /** A ring laid on the relief point by point: its centre, its level */
+      drape?: { x: number; y: number; level: number };
     };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -219,19 +261,25 @@ function forward(racer: Racer) {
 
 /**
  * The nearest kart ahead of `racer` (in front of it: at most `cone` off its way,
- * cosine) closer than `range`; null: none
+ * cosine) closer than `range`; null: none. `reachable`: the karts that count (the
+ * ones on its level of the track).
  */
 export function nearestAhead(
   racer: Racer,
   racers: Racer[],
   range: number,
-  cone = 0
+  cone = 0,
+  reachable?: (other: Racer) => boolean
 ): Racer | null {
   const f = forward(racer);
   let best: Racer | null = null;
   let bestDist = range;
   for (const other of racers) {
-    if (other === racer || other.fallStart >= 0) {
+    if (
+      other === racer ||
+      other.fallStart >= 0 ||
+      (reachable && !reachable(other))
+    ) {
       continue;
     }
     const dx = other.x - racer.x;
@@ -263,6 +311,7 @@ export class Powers {
   private readonly boxRespawn: number;
   private readonly surface: SurfacePlacer | null;
   private readonly relief: boolean;
+  private readonly levels: number | null;
   private readonly normal = new Vector3();
   private readonly spin = new Quaternion();
 
@@ -279,6 +328,7 @@ export class Powers {
     this.boxRespawn = options.respawn ?? BOX_RESPAWN;
     this.surface = options.surface ?? null;
     this.relief = options.relief ?? false;
+    this.levels = options.levels ?? null;
     if (options.spots) {
       const material = this.spriteMaterial(IMG + "item-box.png");
       for (const spot of options.spots) {
@@ -446,10 +496,13 @@ export class Powers {
           lightning: [LIGHTNING_RANGE, LIGHTNING_CONE],
         };
         const [range, cone] = aims[racer.power] ?? [150, 0.6];
-        use ||= nearestAhead(racer, this.racers, range, cone) !== null;
+        use ||=
+          nearestAhead(racer, this.racers, range, cone, this.beside(racer)) !==
+          null;
         break;
       }
       case "trap": {
+        const beside = this.beside(racer);
         use ||= this.racers.some((other) => {
           const f = forward(racer);
           const dx = other.x - racer.x;
@@ -457,17 +510,20 @@ export class Powers {
           return (
             other !== racer &&
             Math.hypot(dx, dy) < 70 &&
-            dx * f.x + dy * f.y < 0
+            dx * f.x + dy * f.y < 0 &&
+            beside(other)
           );
         });
         break;
       }
       case "area": {
         const range = racer.power === "shockwave" ? SHOCK_RADIUS : 50;
+        const beside = this.beside(racer);
         use ||= this.racers.some(
           (other) =>
             other !== racer &&
-            Math.hypot(other.x - racer.x, other.y - racer.y) < range
+            Math.hypot(other.x - racer.x, other.y - racer.y) < range &&
+            beside(other)
         );
         break;
       }
@@ -496,6 +552,7 @@ export class Powers {
       this.host.sound("use");
     }
     const f = forward(racer);
+    const level = this.levelOf(racer);
     switch (power) {
       case "shockwave": {
         this.shockwave(racer, now);
@@ -506,7 +563,8 @@ export class Powers {
           racer,
           this.racers,
           LIGHTNING_RANGE,
-          LIGHTNING_CONE
+          LIGHTNING_CONE,
+          this.beside(racer)
         );
         if (!target) {
           // Nobody in sight: it strikes the road ahead
@@ -518,7 +576,8 @@ export class Powers {
             racer.y + f.y * reach,
             8,
             24,
-            350
+            350,
+            level
           );
         }
         if (target) {
@@ -529,7 +588,8 @@ export class Powers {
             target.y,
             8,
             24,
-            350
+            350,
+            this.levelOf(target)
           );
           this.hit(target, now, SPIN_HIT, racer);
         }
@@ -551,6 +611,7 @@ export class Powers {
           y: racer.y + f.y * 6,
           vx: f.x * speed,
           vy: f.y * speed,
+          level,
           owner: racer,
           ticks: 0,
           sprite: this.sprite(IMG + "magic-hat.png", 6, 6),
@@ -575,7 +636,8 @@ export class Powers {
           racer,
           racer.x - f.x * DROP_BEHIND,
           racer.y - f.y * DROP_BEHIND,
-          now
+          now,
+          level
         );
         break;
       }
@@ -592,6 +654,7 @@ export class Powers {
           y: racer.y + f.y * 6,
           vx: f.x * speed,
           vy: f.y * speed,
+          level,
           owner: racer,
           ticks: 0,
           sprite,
@@ -607,7 +670,16 @@ export class Powers {
         this.ring(racer, now, 0xff_8a_2a, SNATCH_RADIUS);
         const target = this.snatchTarget(racer, now);
         if (target) {
-          this.flash(now, IMG + "snatch.png", target.x, target.y, 7, 9, 600);
+          this.flash(
+            now,
+            IMG + "snatch.png",
+            target.x,
+            target.y,
+            7,
+            9,
+            600,
+            this.levelOf(target)
+          );
           racer.power = target.power;
           racer.powerUses = target.powerUses;
           racer.powerRollUntil = now;
@@ -665,13 +737,27 @@ export class Powers {
     }
   }
 
-  /** An expanding ring around the kart (an effect only) */
+  /**
+   * An expanding ring around the kart (an effect only): flat on a map, turned to an
+   * anti-gravity section's surface, laid on the ground point by point on a relief
+   */
   private ring(racer: Racer, now: number, color: number, radius: number) {
     const ring = new Mesh(
-      new RingGeometry(0.8, 1, 40),
+      new RingGeometry(RING_INNER, 1, RING_SEGMENTS),
       this.meshMaterial(color, 0.8)
     );
-    this.put(ring, racer.x, racer.y, 1, true);
+    const { x, y } = racer;
+    const level = this.levelOf(racer);
+    let drape: { x: number; y: number; level: number } | undefined;
+    if (this.relief && !this.surface?.poseAt(x, y)) {
+      drape = { x, y, level };
+      ring.position.set(x, -y, 0);
+      // (its points move: never culled by the sphere of its first shape)
+      ring.frustumCulled = false;
+      this.drape(ring, drape, radius * 0.2);
+    } else {
+      this.put(ring, x, y, 1, true, 0, level);
+    }
     this.scene.add(ring);
     this.things.push({
       kind: "flash",
@@ -679,7 +765,85 @@ export class Powers {
       life: 450,
       object: ring,
       grow: radius,
+      drape,
     });
+  }
+
+  /**
+   * A ring of radius `size` laid on the relief round its centre: each of its points
+   * on the ground under it (its level's), a little over it
+   */
+  private drape(
+    ring: Mesh,
+    centre: { x: number; y: number; level: number },
+    size: number
+  ) {
+    const position = ring.geometry.getAttribute("position") as BufferAttribute;
+    const row = RING_SEGMENTS + 1;
+    for (let i = 0; i < row; i++) {
+      const angle = (i / RING_SEGMENTS) * Math.PI * 2;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      for (let j = 0; j < 2; j++) {
+        const r = size * (j === 0 ? RING_INNER : 1);
+        // (world y is the map's -y)
+        position.setXYZ(
+          j * row + i,
+          cos * r,
+          sin * r,
+          this.ground(centre.x + cos * r, centre.y - sin * r, centre.level) +
+            RELIEF_LIFT
+        );
+      }
+    }
+    position.needsUpdate = true;
+  }
+
+  // ---- The track's levels ----
+
+  /** The level a kart is on (its height); NaN: a map without levels */
+  private levelOf(racer: Racer): number {
+    return this.levels === null ? Number.NaN : racer.h;
+  }
+
+  /** The ground at (x, y) for what is on `level` (NaN: the only ground) */
+  private ground(x: number, y: number, level: number): number {
+    return Number.isNaN(level)
+      ? this.host.heightAt(x, y)
+      : this.host.heightAt(x, y, level);
+  }
+
+  private isWall(x: number, y: number, level: number): boolean {
+    return Number.isNaN(level)
+      ? this.host.isWall(x, y)
+      : this.host.isWall(x, y, level);
+  }
+
+  /** The level of what has moved to (x, y) from `level`: its ground there */
+  private follow(x: number, y: number, level: number): number {
+    return Number.isNaN(level) ? level : this.host.heightAt(x, y, level);
+  }
+
+  /**
+   * Is the kart on `level`: the ground it is on is the one found where it is from
+   * that level (not the other tunnel's, over or under it)
+   */
+  private onLevel(racer: Racer, level: number): boolean {
+    if (this.levels === null || Number.isNaN(level) || Number.isNaN(racer.h)) {
+      return true;
+    }
+    return (
+      Math.abs(
+        this.host.heightAt(racer.x, racer.y, level) -
+          this.host.heightAt(racer.x, racer.y, racer.h)
+      ) <= this.levels
+    );
+  }
+
+  /** The karts on the level of `racer` (every kart on a map without levels) */
+  private beside(racer: Racer): (other: Racer) => boolean {
+    const level = this.levelOf(racer);
+    return (other) => this.onLevel(other, level);
   }
 
   /** The nearest kart in the snatch's ring holding an object (drawn), if any */
@@ -692,7 +856,8 @@ export class Powers {
         other !== racer &&
         other.power !== null &&
         now >= other.powerRollUntil &&
-        dist < bestDist
+        dist < bestDist &&
+        this.onLevel(other, this.levelOf(racer))
       ) {
         best = other;
         bestDist = dist;
@@ -718,6 +883,7 @@ export class Powers {
       y: racer.y + f.y * 6,
       vx: f.x * v,
       vy: f.y * v,
+      level: this.levelOf(racer),
       owner: racer,
       ticks: 0,
       flight,
@@ -726,10 +892,16 @@ export class Powers {
   }
 
   /** A potion on the road: it bursts into a cloud when a kart touches it */
-  private dropPotion(owner: Racer, x: number, y: number, now: number) {
+  private dropPotion(
+    owner: Racer,
+    x: number,
+    y: number,
+    now: number,
+    level: number
+  ) {
     const sprite = this.sprite(IMG + "potion.png", 5, 5);
-    this.place(sprite, x, y, 2.5);
-    this.things.push({ kind: "potion", x, y, owner, at: now, sprite });
+    this.place(sprite, x, y, 2.5, level);
+    this.things.push({ kind: "potion", x, y, level, owner, at: now, sprite });
   }
 
   private shockwave(racer: Racer, now: number) {
@@ -738,7 +910,12 @@ export class Powers {
       const dx = other.x - racer.x;
       const dy = other.y - racer.y;
       const dist = Math.hypot(dx, dy);
-      if (other === racer || dist > SHOCK_RADIUS || other.fallStart >= 0) {
+      if (
+        other === racer ||
+        dist > SHOCK_RADIUS ||
+        other.fallStart >= 0 ||
+        !this.onLevel(other, this.levelOf(racer))
+      ) {
         continue;
       }
       if (other.shieldUntil > now) {
@@ -762,6 +939,7 @@ export class Powers {
       x: racer.x + f.x * STAR_ZONE.ahead,
       y: racer.y + f.y * STAR_ZONE.ahead,
       angle: racer.angle,
+      level: this.levelOf(racer),
       owner: racer,
       at: now,
       hit: new Set(),
@@ -788,12 +966,13 @@ export class Powers {
     const material = this.planeMaterial(IMG + "oil-slick.png");
     const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
     mesh.rotation.z = Math.random() * Math.PI * 2;
-    this.put(mesh, x, y, 0.08, true, mesh.rotation.z);
+    const level = this.levelOf(racer);
+    this.put(mesh, x, y, 0.08, true, mesh.rotation.z, level);
     if (this.surface?.poseAt(x, y)) {
       this.addSheen(mesh);
     }
     this.scene.add(mesh);
-    this.things.push({ kind: "oil", x, y, owner: racer, at: now, mesh });
+    this.things.push({ kind: "oil", x, y, level, owner: racer, at: now, mesh });
   }
 
   /**
@@ -845,7 +1024,12 @@ export class Powers {
         if (now - thing.at > OIL_LIFE) {
           return false;
         }
-        for (const racer of this.touching(thing.x, thing.y, OIL_RADIUS)) {
+        for (const racer of this.touching(
+          thing.x,
+          thing.y,
+          OIL_RADIUS,
+          thing.level
+        )) {
           if (racer !== thing.owner || now - thing.at > OWNER_SAFE) {
             this.hit(racer, now, SPIN_SLIP, thing.owner);
           }
@@ -856,16 +1040,22 @@ export class Powers {
         if (now - thing.at > POTION_LIFE) {
           return false;
         }
-        const touched = this.touching(thing.x, thing.y, POTION_RADIUS).filter(
+        const touched = this.touching(
+          thing.x,
+          thing.y,
+          POTION_RADIUS,
+          thing.level
+        ).filter(
           (racer) => racer !== thing.owner || now - thing.at > OWNER_SAFE
         );
         if (touched.length > 0) {
           const sprite = this.sprite(IMG + "poison-cloud.png", 30, 24);
-          this.place(sprite, thing.x, thing.y, 8);
+          this.place(sprite, thing.x, thing.y, 8, thing.level);
           this.things.push({
             kind: "cloud",
             x: thing.x,
             y: thing.y,
+            level: thing.level,
             at: now,
             sprite,
           });
@@ -879,7 +1069,12 @@ export class Powers {
           return false;
         }
         thing.sprite.material.opacity = Math.min(1, (1 - age) * 3) * 0.85;
-        for (const racer of this.touching(thing.x, thing.y, CLOUD_RADIUS)) {
+        for (const racer of this.touching(
+          thing.x,
+          thing.y,
+          CLOUD_RADIUS,
+          thing.level
+        )) {
           if (racer.shieldUntil <= now) {
             racer.poisonUntil = now + POISON_TIME;
           }
@@ -891,11 +1086,16 @@ export class Powers {
         thing.x += thing.vx;
         thing.y += thing.vy;
         thing.sprite.material.rotation += 0.6;
-        this.place(thing.sprite, thing.x, thing.y, 4);
-        if (thing.ticks > SHURIKEN_LIFE || this.host.isWall(thing.x, thing.y)) {
+        if (
+          thing.ticks > SHURIKEN_LIFE ||
+          this.isWall(thing.x, thing.y, thing.level)
+        ) {
+          this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
           return false;
         }
-        const target = this.touching(thing.x, thing.y, 5).find(
+        thing.level = this.follow(thing.x, thing.y, thing.level);
+        this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+        const target = this.touching(thing.x, thing.y, 5, thing.level).find(
           (racer) => racer !== thing.owner
         );
         if (target) {
@@ -908,21 +1108,28 @@ export class Powers {
         thing.ticks++;
         const nx = thing.x + thing.vx;
         const ny = thing.y + thing.vy;
-        if (!this.host.isWall(nx, ny)) {
+        if (!this.isWall(nx, ny, thing.level)) {
           thing.x = nx;
           thing.y = ny;
+          thing.level = this.follow(nx, ny, thing.level);
         }
         // An arc, then where it lands: a rock explodes (hitting all, its thrower
         // too), a potion stays
         const t = thing.ticks / thing.flight;
-        this.place(thing.sprite, thing.x, thing.y, 3 + 14 * t * (1 - t));
+        this.place(
+          thing.sprite,
+          thing.x,
+          thing.y,
+          3 + 14 * t * (1 - t),
+          thing.level
+        );
         if (thing.ticks < thing.flight) {
           return true;
         }
         if (thing.payload === "rock") {
-          this.explode(thing.x, thing.y, now, thing.owner);
+          this.explode(thing.x, thing.y, now, thing.owner, thing.level);
         } else {
-          this.dropPotion(thing.owner, thing.x, thing.y, now);
+          this.dropPotion(thing.owner, thing.x, thing.y, now, thing.level);
         }
         return false;
       }
@@ -952,21 +1159,24 @@ export class Powers {
         thing.x += thing.vx;
         thing.y += thing.vy;
         thing.sprite.material.rotation += 0.35;
-        this.place(thing.sprite, thing.x, thing.y, 4);
-        const target = this.touching(thing.x, thing.y, 5).find(
+        thing.level = this.follow(thing.x, thing.y, thing.level);
+        this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+        const target = this.touching(thing.x, thing.y, 5, thing.level).find(
           (racer) => racer !== thing.owner && racer.safeUntil <= now
         );
         if (target) {
-          this.flash(
-            now,
-            IMG + "magic-hat.png",
-            thing.owner.x,
-            thing.owner.y,
-            7,
-            7,
-            500
-          );
-          this.flash(now, IMG + "magic-hat.png", target.x, target.y, 7, 7, 500);
+          for (const racer of [thing.owner, target]) {
+            this.flash(
+              now,
+              IMG + "magic-hat.png",
+              racer.x,
+              racer.y,
+              7,
+              7,
+              500,
+              this.levelOf(racer)
+            );
+          }
           this.host.swap(thing.owner, target);
           return false;
         }
@@ -996,7 +1206,8 @@ export class Powers {
             sprite,
             sprite.userData["x"],
             sprite.userData["y"],
-            lerp(30, 0, phase)
+            lerp(30, 0, phase),
+            thing.level
           );
           sprite.visible = !this.host.barrier?.(
             sprite.userData["x"],
@@ -1007,7 +1218,8 @@ export class Powers {
           if (
             racer !== thing.owner &&
             !thing.hit.has(racer) &&
-            this.inStars(thing, racer)
+            this.inStars(thing, racer) &&
+            this.onLevel(racer, thing.level)
           ) {
             thing.hit.add(racer);
             this.hit(racer, now, SPIN_SLIP, thing.owner);
@@ -1025,7 +1237,11 @@ export class Powers {
         material.opacity = 1 - age * age;
         if (thing.grow) {
           const size = thing.grow * (0.2 + 0.8 * age);
-          thing.object.scale.set(size, size, 1);
+          if (thing.drape) {
+            this.drape(thing.object as Mesh, thing.drape, size);
+          } else {
+            thing.object.scale.set(size, size, 1);
+          }
         }
         return true;
       }
@@ -1037,9 +1253,15 @@ export class Powers {
     this.flash(now, IMG + "explosion.png", x, y, 30, 30, 650);
   }
 
-  private explode(x: number, y: number, now: number, owner: Racer) {
-    this.flash(now, IMG + "explosion.png", x, y, 26, 26, 500);
-    for (const racer of this.touching(x, y, ROCK_BLAST)) {
+  private explode(
+    x: number,
+    y: number,
+    now: number,
+    owner: Racer,
+    level: number
+  ) {
+    this.flash(now, IMG + "explosion.png", x, y, 26, 26, 500, level);
+    for (const racer of this.touching(x, y, ROCK_BLAST, level)) {
       if (this.hit(racer, now, SPIN_HIT, owner)) {
         const dx = racer.x - x;
         const dy = racer.y - y;
@@ -1050,13 +1272,19 @@ export class Powers {
     }
   }
 
-  /** The karts (on the ground, not fallen) within `radius` */
-  private touching(x: number, y: number, radius: number): Racer[] {
+  /** The karts (on the ground, not fallen) within `radius`, on `level` */
+  private touching(
+    x: number,
+    y: number,
+    radius: number,
+    level: number
+  ): Racer[] {
     return this.racers.filter(
       (racer) =>
         racer.fallStart < 0 &&
         !racer.airborne &&
-        Math.hypot(racer.x - x, racer.y - y) < radius
+        Math.hypot(racer.x - x, racer.y - y) < radius &&
+        this.onLevel(racer, level)
     );
   }
 
@@ -1083,7 +1311,8 @@ export class Powers {
     }
     for (const [racer, bubble] of this.shields) {
       if (this.surface) {
-        const ground = this.host.heightAt(racer.x, racer.y);
+        const level = this.levelOf(racer);
+        const ground = this.ground(racer.x, racer.y, level);
         this.put(
           bubble,
           racer.x,
@@ -1091,6 +1320,7 @@ export class Powers {
           racer.h - ground + 3.5,
           false,
           0,
+          level,
           ground
         );
       } else {
@@ -1129,10 +1359,11 @@ export class Powers {
     y: number,
     width: number,
     height: number,
-    life: number
+    life: number,
+    level = Number.NaN
   ) {
     const sprite = this.sprite(url, width, height);
-    this.place(sprite, x, y, height / 2);
+    this.place(sprite, x, y, height / 2, level);
     this.things.push({ kind: "flash", at: now, life, object: sprite, grow: 0 });
   }
 
@@ -1146,14 +1377,21 @@ export class Powers {
     return sprite;
   }
 
-  private place(sprite: Sprite, x: number, y: number, z: number) {
-    this.put(sprite, x, y, z);
+  private place(
+    sprite: Sprite,
+    x: number,
+    y: number,
+    z: number,
+    level = Number.NaN
+  ) {
+    this.put(sprite, x, y, z, false, 0, level);
   }
 
   /**
    * An object `z` above the ground over the map position (x, y): on an anti-gravity
    * section, on its surface (`orient`: a mesh lying on the road turned to its normal,
-   * `spin` its own turn round it)
+   * `spin` its own turn round it); `level`: the ground it is on, on a track of
+   * several levels
    */
   private put(
     object: Sprite | Mesh,
@@ -1162,7 +1400,8 @@ export class Powers {
     z: number,
     orient = false,
     spin = 0,
-    ground = this.host.heightAt(x, y)
+    level = Number.NaN,
+    ground = this.ground(x, y, level)
   ) {
     if (this.surface?.place(object, x, y, ground, z, orient, spin)) {
       return;
@@ -1170,7 +1409,7 @@ export class Powers {
     object.position.set(x, -y, ground + z);
     if (orient && this.relief) {
       // (the slope: the heights a little each way; world y is the map's -y)
-      const at = (px: number, py: number) => this.host.heightAt(px, py);
+      const at = (px: number, py: number) => this.ground(px, py, level);
       const r = RELIEF_REACH;
       this.normal
         .set(
