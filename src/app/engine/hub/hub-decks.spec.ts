@@ -511,6 +511,15 @@ describe("hub decks: their drawing", () => {
     expect(open.position.length).toBeLessThan(position.length);
   });
 
+  it("meshes an iron deck as a trestle, its bents and rails darker", () => {
+    const wood = deckMesh(trestle);
+    const iron = deckMesh({ ...trestle, style: "iron" });
+    expect(iron.position).toEqual(wood.position);
+    expect(iron.color).not.toEqual(wood.color);
+    const sum = (color: number[]) => color.reduce((a, v) => a + v, 0);
+    expect(sum(iron.color)).toBeLessThan(sum(wood.color) * 0.9);
+  });
+
   it("meshes a stone deck: slabs, parapets, arches between its piers", () => {
     const deck: IslandDeck = { ...trestle, style: "stone" };
     const { position } = deckMesh(deck);

@@ -33,6 +33,9 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from boost_pads import place_boost_pads
 from platforms import lay_platforms
 from decks import lay_decks
+from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
+                         lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
+                         ribbon as gorge_ribbon)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
@@ -2673,6 +2676,33 @@ def lay_late_roads(fin, roads):
     return gone
 
 
+def lay_gorge_track(fin):
+    """Gorge rouage's track on the ground (gorge_track.py lay_bed: its bed in the
+    heights, its pieces), recorded as lay_late_roads records a late road: the road's
+    flags, its distance, its nearest point and its profile where it is the nearest
+    road. Returns the cells its props are removed from, its pieces as roads (px: their
+    ribbons) and their half widths"""
+    road, gone, laid = lay_gorge_bed(fin["h"], fin["attrs"], CELL)
+    road &= ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
+    fin["road"] |= road
+    fin["attrs"] |= np.where(road, A_ROAD, 0).astype(np.uint8)
+    roads, halves = [], []
+    for piece in laid:
+        path = piece["xy"][::4] / CELL
+        rdist, nearest = path_distance(path)
+        nearer = rdist < fin["road_dist"]
+        offset = len(fin["road_path"])
+        fin["road_dist"] = np.where(nearer, rdist, fin["road_dist"])
+        fin["road_x"] = np.where(nearer, path[nearest, 0], fin["road_x"])
+        fin["road_y"] = np.where(nearer, path[nearest, 1], fin["road_y"])
+        fin["road_i"] = np.where(nearer, offset + nearest, fin["road_i"])
+        fin["road_p"] = np.where(nearer, piece["z"][::4][nearest], fin["road_p"])
+        fin["road_path"] = np.concatenate([fin["road_path"], path])
+        roads.append(gorge_ribbon(piece))
+        halves.append(int(piece["half"]))
+    return gone, roads, halves
+
+
 #: px: the ground under a building moved more than this by the late circuits and roads
 #: (their squares eased into the island's, their roads' profiles): the building gone
 LATE_MOVED = 2.0
@@ -2887,6 +2917,11 @@ def export(data, out_dir, holes=()):
     late_road |= lay_late_roads(fin, data["roads"][n_roads - LATE_ROADS_AFTER:])
     # (and beside its ramp: its cutting's sides)
     print("gorge: %d points put back beside its roads" % settle_gorge(fin))
+    # Gorge rouage's track on the ground (gorge_track.py: step 4 of its project; the
+    # pieces between its decks and its tunnel, their bed, their road, their props
+    # removed), on the gorge's relief as laid
+    track_gone, track_roads, track_halves = lay_gorge_track(fin)
+    late_road |= track_gone
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
@@ -2900,8 +2935,8 @@ def export(data, out_dir, holes=()):
         np.array([cell((x, y)) for _, _, x, y in kept_places()]) * CELL)
     fin["circuit"] |= late_mask
     props += late_props
-    circuit_roads += late_roads
-    circuit_halves += late_halves
+    circuit_roads += late_roads + track_roads
+    circuit_halves += late_halves + track_halves
     # The bridges over the rivers and the lakes (after the props: they stay in place)
     props += lay_bridges(fin, CELL, names, PROP_TYPES, (A_WATER, A_BRIDGE), ROAD_HALF,
                          TRAIL_ROAD)
@@ -3137,6 +3172,12 @@ def export(data, out_dir, holes=()):
     # under the other, their flags, portals and tubes, their wooden bridges' spans
     props, detour_tunnels = lay_detour(fin, CELL, PROP_TYPES, props, crater)
     tunnels = tunnels + detour_tunnels
+    # Gorge rouage's tunnel through its massif (gorge_track.py: its flags, its two
+    # portals, the west one a gear round the mouth, its sections) and the low walls
+    # along its track where a fall is a long way back
+    props, gorge_tunnel = lay_gorge_tunnel(fin, CELL, PROP_TYPES, props)
+    tunnels = tunnels + [gorge_tunnel]
+    props += gorge_walls(PROP_TYPES)
     props, crater_spots = dress_crater(
         fin, props, PROP_TYPES, CELL, crater, track_px(crater),
         (circuit_features(crater) or {}).get("antiGravity", []), HUB_PROP_SCALE,
@@ -3442,7 +3483,7 @@ def export(data, out_dir, holes=()):
     # streets', packed into atlas pages (decal_atlas.py)
     decal_pages, decal_entries = write_atlas(
         [decal_image(c, [(resample_px(r), 26) for r in data["roads"]], SEED + 2860)
-         for c in CIRCUITS] + farm_decals(fin), out_dir)
+         for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + farm_decals(fin), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
     # their ground's height the exported one, boost_pads.py)
     pad_boxes = []

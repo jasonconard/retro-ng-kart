@@ -1108,6 +1108,50 @@ describe("hub props: Valhalla's hall of the fallen", () => {
     }
     expect(green).toBeGreaterThan(0);
   });
+
+  it("draws Gorge rouage's tunnel: a gear round the west mouth, setts on its floor", () => {
+    /** A part's vertices (its bit on): their reach, their top and lowest point */
+    const partOf = (type: string, bit: number) => {
+      const geometry = propModel(type);
+      const part = geometry?.getAttribute("hubPart");
+      const position = geometry?.getAttribute("position");
+      const box = { x: 0, y0: 99, y1: -99, z: 0, low: 99, count: 0 };
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        if (part?.getX(i) !== bit) {
+          continue;
+        }
+        expect(part.getY(i)).toBe(1);
+        box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+        box.y0 = Math.min(box.y0, position?.getY(i) ?? 0);
+        box.y1 = Math.max(box.y1, position?.getY(i) ?? 0);
+        box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+        box.low = Math.min(box.low, position?.getZ(i) ?? 0);
+        box.count++;
+      }
+      return box;
+    };
+    // The gear (bit 16): a crown round the mouth (27 wide, 28 high), standing on
+    // the ground, over the headwall's top (40), flat against it, within its wings
+    const gear = partOf("tunnel", 16);
+    expect(gear.count).toBeGreaterThan(300);
+    expect(gear.count).toBeLessThan(3000);
+    expect(gear.x).toBeGreaterThan(36);
+    expect(gear.x).toBeLessThan(50);
+    expect(gear.z).toBeGreaterThan(48);
+    expect(gear.z).toBeLessThan(56);
+    expect(gear.low).toBeGreaterThan(-6);
+    expect(gear.y0).toBeGreaterThan(-2);
+    expect(gear.y1).toBeLessThan(8);
+    // Its setts (bit 8): a thin cover on the apron and on a section's floor, between
+    // the kerbs, nothing in the kart's way
+    for (const type of ["tunnel", "tunnelsection"]) {
+      const setts = partOf(type, 8);
+      expect(setts.count, type).toBeGreaterThan(0);
+      expect(setts.x).toBeLessThan(22);
+      expect(setts.z).toBeLessThan(0.3);
+      expect(setts.low).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
 
 describe("hub props: Frost Peak's high-altitude station", () => {

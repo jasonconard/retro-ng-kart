@@ -17,6 +17,8 @@ import type { IslandDeck } from "./hub-platforms";
  *   where it has them, and a trestle bent at each pier: two leaning legs down to the
  *   ground under each of them (whatever the height: each foot at its own), a cap
  *   beam, girts and cross braces every TIER px;
+ * - `iron`: the same shapes, its bents, rails and beams of dark riveted iron under
+ *   a roadway of planks;
  * - `stone`: slabs, parapets, an arch between two piers (its spandrels and soffit)
  *   and the piers' shafts.
  *
@@ -73,6 +75,15 @@ const WOOD = {
   post: rgb("#6f4c2a"),
   beam: rgb("#77532f"),
   brace: rgb("#8b673d"),
+};
+/** Riveted iron under a wooden roadway (a trestle's shapes) */
+const IRON: typeof WOOD = {
+  planks: WOOD.planks,
+  under: rgb("#3b3a3c"),
+  rail: rgb("#55514d"),
+  post: rgb("#3f3c3a"),
+  beam: rgb("#4a4744"),
+  brace: rgb("#6a5a48"),
 };
 const STONE = {
   slabs: [rgb("#b3ada1"), rgb("#a59f93")],
@@ -227,7 +238,7 @@ class DeckBuilder {
 }
 
 /** A wooden deck on trestle bents */
-function trestle(deck: IslandDeck, b: DeckBuilder) {
+function trestle(deck: IslandDeck, b: DeckBuilder, look: typeof WOOD) {
   const wide = deck.half + deck.rim;
   const thick = THICK.trestle;
   const segments = deck.line.length - 1;
@@ -236,7 +247,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
     // (two planks a segment, across the deck)
     for (let half = 0; half < 2; half++) {
       const [t0, t1] = [half / 2, (half + 1) / 2];
-      const shade = WOOD.planks[(k * 7 + half * 3 + (k >> 2)) % 3];
+      const shade = look.planks[(k * 7 + half * 3 + (k >> 2)) % 3];
       b.quad(
         b.at(k, wide, 0, t0),
         b.at(k, wide, 0, t1),
@@ -250,7 +261,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
       b.at(k + 1, wide, -thick),
       b.at(k + 1, -wide, -thick),
       b.at(k, -wide, -thick),
-      WOOD.under
+      look.under
     );
     for (const side of [1, -1]) {
       b.quad(
@@ -258,7 +269,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, side * wide, 0),
         b.at(k + 1, side * wide, -thick),
         b.at(k, side * wide, -thick),
-        WOOD.beam
+        look.beam
       );
       if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
         continue;
@@ -271,14 +282,14 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, off, RAIL_HEIGHT),
         RAIL_POST,
         RAIL_POST,
-        WOOD.rail
+        look.rail
       );
       b.quad(
         b.at(k, off, RAIL_BOARD[0]),
         b.at(k + 1, off, RAIL_BOARD[0]),
         b.at(k + 1, off, RAIL_BOARD[1]),
         b.at(k, off, RAIL_BOARD[1]),
-        WOOD.rail
+        look.rail
       );
       const bit = side > 0 ? 1 : 2;
       const first = k === 0 || (rails[k - 1] & bit) === 0;
@@ -290,7 +301,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
             b.at(k + end, off, RAIL_HEIGHT + 1.5),
             RAIL_POST,
             RAIL_POST,
-            WOOD.post,
+            look.post,
             sub(b.at(k + end, off + 1, 0), b.at(k + end, off, 0))
           );
         }
@@ -303,7 +314,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
       b.at(k, -wide, 0),
       b.at(k, -wide, -thick),
       b.at(k, wide, -thick),
-      WOOD.beam
+      look.beam
     );
   }
   // The trestle bents
@@ -316,7 +327,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
       b.at(k, -wide - 2, under),
       CAP,
       CAP,
-      WOOD.beam,
+      look.beam,
       cross(across, [0, 0, 1])
     );
     const top = -thick - CAP;
@@ -332,7 +343,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
     ];
     const along = cross(across, [0, 0, 1]);
     for (const [head, foot] of legs) {
-      b.beam(head, foot, LEG, LEG, WOOD.beam, along);
+      b.beam(head, foot, LEG, LEG, look.beam, along);
     }
     // (its tiers: a girt and two cross braces each, down to the higher foot)
     const high = Math.min(legs[0][0][2], legs[1][0][2]);
@@ -348,7 +359,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         onLeg(legs[1], z1),
         GIRT,
         GIRT,
-        WOOD.beam,
+        look.beam,
         along
       );
       b.beam(
@@ -356,7 +367,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         onLeg(legs[1], z1),
         BRACE,
         BRACE,
-        WOOD.brace,
+        look.brace,
         along
       );
       b.beam(
@@ -364,7 +375,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         onLeg(legs[0], z1),
         BRACE,
         BRACE,
-        WOOD.brace,
+        look.brace,
         along
       );
     }
@@ -495,7 +506,7 @@ export function deckMesh(deck: IslandDeck): DeckMesh {
   if (deck.style === "stone") {
     stone(deck, builder);
   } else {
-    trestle(deck, builder);
+    trestle(deck, builder, deck.style === "iron" ? IRON : WOOD);
   }
   return builder.mesh;
 }

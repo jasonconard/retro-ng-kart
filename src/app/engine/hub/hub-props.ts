@@ -20170,8 +20170,9 @@ function tunnelSection(b: LowPolyBuilder, look: TunnelLook) {
 /**
  * A tunnel's section: the pass's masonry tube, or (bit 2) the tunnel of the underworld
  * into Valhalla's crater (valhalla_gate.py: dark rock, no line on its floor); its
- * lamps (bit 1: every other section of the pass's): one under the crown, one on each
- * wall, glowing; the underworld's lights (bit 4: every other section of its own): a
+ * lamps (bit 1: every other section of the pass's, of Gorge rouage's): one under the
+ * crown, one on each wall, glowing; Gorge rouage's floor (bit 8: setts, as its
+ * track's); the underworld's lights (bit 4: every other section of its own): a
  * green rune glowing on each wall, a faint green ember under the crown
  */
 function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
@@ -20184,6 +20185,13 @@ function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
     glowBox(b, [0, 0, crown - 2.6], 2.4, 7, 1.2, look.lamp);
     for (const x of [-1, 1]) {
       glowBox(b, [x * (inner - 0.35), 0, 12], 0.7, 3.4, 1.6, look.lamp);
+    }
+  });
+  // (Gorge rouage's: setts over the floor, a joint across them)
+  part(8, 1, 0, () => {
+    b.box([0, 0, 0], inner * 2 - 12, 32, 0.16, 0, GORGE_SETT);
+    for (const y of [-10.6, 0, 10.6]) {
+      b.box([0, y, 0], inner * 2 - 12, 0.7, 0.2, 0, GORGE_SETT_DARK);
     }
   });
   part(4, 1, 0, () => {
@@ -20380,13 +20388,82 @@ function helGate(b: LowPolyBuilder) {
   }
 }
 
-/** A tunnel's portal: the pass's masonry, or (bit 2) the gate of the underworld */
+/** Gorge rouage's setts (its track's decal, tools/hub/gorge_track.py), its brass */
+const GORGE_SETT = "#7b7062";
+const GORGE_SETT_DARK = "#5c544a";
+const GORGE_BRASS = "#b8903c";
+const GORGE_BRASS_DARK = "#8a6a2a";
+/**
+ * The gear round a portal's mouth (Gorge rouage's tunnel, its west portal: variant
+ * bit 16): a great toothed crown standing on the ground before the headwall, its
+ * rim of brass, its teeth of stone and brass in turn, an inner ring round the
+ * voussoirs; flat against the headwall (within the portal's own depth)
+ */
+const GEAR = { z: 11, rim: 34, tooth: 41, teeth: 18, y: 2.6 } as const;
+
+function gearCrown(b: LowPolyBuilder) {
+  const { z, rim, tooth, teeth, y } = GEAR;
+  const at = (angle: number, radius: number): Vec => [
+    Math.cos(angle) * radius,
+    y,
+    z + Math.sin(angle) * radius,
+  ];
+  // (from the ground on one side over the mouth to the ground on the other)
+  const from = -Math.asin(z / rim);
+  const span = Math.PI - 2 * from;
+  const steps = teeth * 2;
+  for (let k = 0; k < steps; k++) {
+    const a0 = from + (span * k) / steps;
+    const a1 = from + (span * (k + 1)) / steps;
+    b.prism(at(a0, rim), at(a1, rim), 3.2, 3.2, 4, GORGE_BRASS);
+    b.prism(
+      at(a0, rim - 4.4),
+      at(a1, rim - 4.4),
+      1.3,
+      1.3,
+      4,
+      GORGE_BRASS_DARK
+    );
+    if (k % 2 === 0) {
+      const mid = (a0 + a1) / 2;
+      b.prism(
+        at(mid, rim + 1.5),
+        at(mid, tooth),
+        3.6,
+        2.4,
+        4,
+        k % 4 === 0 ? TUNNEL_STONE_LIGHT : GORGE_BRASS
+      );
+    }
+  }
+  // (its hub's bolts either side of the keystone's plaque)
+  for (const x of [-1, 1]) {
+    b.prism(
+      [x * 12, y, 37.4],
+      [x * 12, y + 1.4, 37.4],
+      1.5,
+      1.5,
+      6,
+      GORGE_BRASS
+    );
+  }
+}
+
+/**
+ * A tunnel's portal: the pass's masonry, or (bit 2) the gate of the underworld; Gorge
+ * rouage's (bit 8: setts on its apron; bit 16: the gear round its mouth)
+ */
 function tunnelParts(b: LowPolyBuilder, part: PropPart) {
   part(2, 0, 0, () => tunnelPortal(b, TUNNEL_LOOK));
   part(2, 1, 0, () => {
     tunnelPortal(b, HEL_LOOK);
     helGate(b);
   });
+  part(8, 1, 0, () => {
+    b.box([0, 9, 0], TUNNEL.inner * 2 - 12, 18, 0.16, 0, GORGE_SETT);
+    b.box([0, 17.6, 0], TUNNEL.inner * 2 - 12, 0.8, 0.2, 0, GORGE_SETT_DARK);
+  });
+  part(16, 1, 0, () => gearCrown(b));
 }
 
 // ---- The half tunnels cut in the cliffs over the mountain roads (mountain_roads.py) ----
