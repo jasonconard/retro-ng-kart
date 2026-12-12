@@ -48,6 +48,25 @@ export interface HubRaceEntry {
    * one, each [from, to] (the line's points' indexes); none: a line that never does
    */
   over?: [number, number][];
+  /**
+   * Where its line goes through a seam (Gorge rouage's wall's top, hub-climb.ts):
+   * [the first point past it, the kart's move there: dx, dy]
+   */
+  seams?: number[][];
+  /**
+   * Its stretches on an anti-gravity sheet lying unfolded under driven ground (the
+   * same wall): the line's points `from`..`to` are on it, `h` its ground's height
+   * (a kart put back there is put on it, not on the ground over it), `seen` where
+   * they are drawn (x, y, x, y...: the mini-map's)
+   */
+  sheets?: { from: number; to: number; h: number; seen: number[] }[];
+  /**
+   * The height of the line's ground at each of its points (a deck's roadway, a
+   * tunnel's floor, a wall's sheet): a kart put back on the line is put on the
+   * ground at that height there, not on another one under or over it. None: the
+   * ground the kart faces along (the island's, a crossing's tunnel)
+   */
+  heights?: number[];
 }
 
 export interface HubRacesFile {
@@ -73,6 +92,38 @@ export interface HubRaceCourse {
   box: [number, number, number, number];
   /** The line's stretches passing over another one ([from, to], its points' indexes) */
   over: [number, number][];
+  /** The line's stretches on a sheet under driven ground, their ground's height */
+  sheets?: { from: number; to: number; h: number }[];
+  /**
+   * The line as it is seen (its sheets' points where they are drawn): the
+   * mini-map's; none: the line itself
+   */
+  mapLine?: Point[];
+  /** The height of the line's ground at each point (none: not known) */
+  heights?: number[];
+}
+
+/**
+ * The height of the ground a kart put on the line's point `index` stands on, where
+ * the line is on a sheet under driven ground; undefined elsewhere (the ground there)
+ */
+export function sheetLevel(
+  course: Pick<HubRaceCourse, "sheets">,
+  index: number
+): number | undefined {
+  return course.sheets?.find((s) => index >= s.from && index <= s.to)?.h;
+}
+
+/**
+ * The height of the ground a kart put on the line's point `index` stands on: the
+ * line's own there if the course tells it (`heights`), a sheet's; undefined: the
+ * ground the kart faces along
+ */
+export function lineLevel(
+  course: Pick<HubRaceCourse, "sheets" | "heights">,
+  index: number
+): number | undefined {
+  return course.heights?.[index] ?? sheetLevel(course, index);
 }
 
 const pairs = (flat: number[]): Point[] => {
@@ -118,6 +169,26 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
   ) {
     return null;
   }
+  const whole = (i: number) =>
+    Number.isInteger(i) && i >= 0 && i < points.length;
+  const seams = (entry.seams ?? [])
+    .filter((seam) => seam?.length === 3 && whole(seam[0]) && finite(seam))
+    .map(([index, dx, dy]) => ({ index, dx, dy }));
+  const sheets = (entry.sheets ?? []).filter(
+    (sheet) =>
+      whole(sheet?.from) &&
+      whole(sheet.to) &&
+      sheet.to >= sheet.from &&
+      Number.isFinite(sheet.h) &&
+      sheet.seen?.length === 2 * (sheet.to - sheet.from + 1) &&
+      finite(sheet.seen)
+  );
+  const mapLine = points.map((point) => ({ ...point }));
+  for (const sheet of sheets) {
+    pairs(sheet.seen).forEach((seen, k) => {
+      mapLine[sheet.from + k] = seen;
+    });
+  }
   return {
     id: entry.id,
     name: entry.name ?? entry.id,
@@ -129,7 +200,13 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
       clearance: [...entry.clearance],
       checkpointIndexes: [...indexes],
       sealedCheckpoints: gates,
+      ...(seams.length > 0 ? { seams } : {}),
     },
+    sheets: sheets.map(({ from, to, h }) => ({ from, to, h })),
+    mapLine,
+    ...(entry.heights?.length === points.length && finite(entry.heights)
+      ? { heights: [...entry.heights] }
+      : {}),
     boxes: (entry.boxes ?? [])
       .filter((box) => finite([box[0], box[1]]))
       .map(([x, y]) => ({ x, y })),

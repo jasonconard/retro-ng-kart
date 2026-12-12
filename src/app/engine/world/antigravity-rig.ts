@@ -37,7 +37,8 @@ export class AntiGravityRig {
     y: number,
     ground: number
   ): SurfacePose | null {
-    if (!this.track.pose(x, y, this.pose)) {
+    // (the ground's height: an `under` fold holds only the karts at its own)
+    if (!this.track.pose(x, y, this.pose, ground)) {
       obj.quaternion.identity();
       return null;
     }

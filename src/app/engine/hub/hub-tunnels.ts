@@ -152,9 +152,11 @@ export class TunnelTerrain implements TerrainProvider {
   inside = -1;
   /**
    * A ground of its own over the island's (Toit Néon's climbing lanes' corridors:
-   * their unfolded road at their height, hub-climb.ts): its height, NaN elsewhere
+   * their unfolded road at their height, hub-climb.ts): its height, NaN elsewhere.
+   * Told the height the ground is asked at (Gorge rouage's wall's sheet lies under
+   * its plateau: the ground of the karts at its own height only)
    */
-  overlay: ((x: number, y: number) => number) | null = null;
+  overlay: ((x: number, y: number, level?: number) => number) | null = null;
   /** The `open` tunnels: their floor for any kart in their band */
   private readonly open: readonly IslandTunnel[];
   /**
@@ -187,8 +189,11 @@ export class TunnelTerrain implements TerrainProvider {
     return floor && floor.h >= this.island.heightAt(x, y) ? floor : null;
   }
 
-  private overlaid(x: number, y: number): boolean {
-    return this.overlay !== null && !Number.isNaN(this.overlay(x, y));
+  /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */
+  overlaid(x: number, y: number): boolean {
+    return (
+      this.overlay !== null && !Number.isNaN(this.overlay(x, y, this.level))
+    );
   }
 
   get ledges(): boolean {
@@ -482,7 +487,7 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   heightAt(x: number, y: number): number {
-    const over = this.overlay?.(x, y) ?? Number.NaN;
+    const over = this.overlay?.(x, y, this.level) ?? Number.NaN;
     if (!Number.isNaN(over)) {
       return over;
     }

@@ -52,6 +52,19 @@ const CLIMBING = 0.2;
 const STEEP = 1;
 const IDLE_SPEED = 0.3;
 const IDLE_SLIDE = 0.8;
+/**
+ * A bordered lane (the gorge's wall): a kart stopped within LANE_BAND px of its
+ * border is turned along the lane (degrees a tick at most) and slid back toward its
+ * middle (map px a tick)
+ */
+const LANE_BAND = 8;
+const LANE_TURN = 15;
+/**
+ * Its engine's level kept after the hit, of what a wall's bounce leaves (less the
+ * squarer it hit the border)
+ */
+const LANE_KEEP = 1.8;
+const LANE_SLIDE = 0.8;
 /** Map px past a section's curbs still on it (world/antigravity.ts's MARGIN) */
 const WALL_MARGIN = 6;
 
@@ -242,10 +255,11 @@ export class HubAntiGravity {
     const pose = this.rig.placeKart(obj, x, y, ground);
     // (on a climbing lane: the camera following the kart up and down the wall at
     // once, kept out of the tower)
-    const climbing = this.climbs.any && this.climbs.inLane(x, y);
+    // (`ground`: the gorge's wall's sheet holds only the karts at its height)
+    const climbing = this.climbs.any && this.climbs.inLane(x, y, ground);
     this.rig.placeCamera(camera, target, x, y, ground, pose, delta, climbing);
     if (climbing) {
-      this.climbs.keepOut(x, y, camera.position);
+      this.climbs.keepOut(x, y, camera.position, ground);
     }
     if (pose && obj.visible) {
       this.view.glow(
@@ -275,27 +289,29 @@ export class HubAntiGravity {
   blocks(racer: Racer, x: number, y: number): boolean {
     return (
       (this.overTop(x, y) && !this.overTop(racer.x, racer.y)) ||
-      this.climbs.blocks(racer.x, racer.y, x, y)
+      this.climbs.blocks(racer.x, racer.y, x, y, racer.h)
     );
   }
 
   /**
    * The ground's height in a climbing lane's corridor and across a section on a rock
-   * wall, NaN elsewhere (null without any: the island's ground everywhere)
+   * wall, NaN elsewhere (null without any: the island's ground everywhere).
+   * `level`: the height the ground is asked at (the gorge's wall's sheet lies under
+   * the plateau: the ground of the karts at its own height only)
    */
-  get overlay(): ((x: number, y: number) => number) | null {
+  get overlay(): ((x: number, y: number, level?: number) => number) | null {
     if (this.walls.length > 0) {
       return this.ownGround;
     }
     return this.climbs.any ? this.climbHeight : null;
   }
 
-  private readonly climbHeight = (x: number, y: number) =>
-    this.climbs.heightAt(x, y);
+  private readonly climbHeight = (x: number, y: number, level?: number) =>
+    this.climbs.heightAt(x, y, level);
 
-  private readonly ownGround = (x: number, y: number) => {
+  private readonly ownGround = (x: number, y: number, level?: number) => {
     if (this.climbs.any) {
-      const lane = this.climbs.heightAt(x, y);
+      const lane = this.climbs.heightAt(x, y, level);
       if (!Number.isNaN(lane)) {
         return lane;
       }
@@ -311,22 +327,50 @@ export class HubAntiGravity {
 
   /**
    * The kart at (x, y) going (vx, vy) has just crossed a climbing lane's seam: its
-   * move, if so
+   * move, if so (`level`: the height of its ground)
    */
-  seam(x: number, y: number, vx: number, vy: number): ClimbJump | null {
-    return this.climbs.any ? this.climbs.seam(x, y, vx, vy) : null;
+  seam(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    level?: number
+  ): ClimbJump | null {
+    return this.climbs.any ? this.climbs.seam(x, y, vx, vy, level) : null;
+  }
+
+  /**
+   * (x, y) is on a bordered lane's sheet off its lane, for what is at the height
+   * `level` (the gorge's wall's borders: a race's objects stop there)
+   */
+  offLane(x: number, y: number, level?: number): boolean {
+    return (this.climbs.guide(x, y, level)?.margin ?? 0) < 0;
+  }
+
+  /**
+   * The kart at (x, y), its ground `level` high, is up a climbing lane's wall (past
+   * its foot's quarter pipe's start, short of its flat end): its headlights off (the
+   * island's ground is lit where the kart is on the map, not where it is drawn)
+   */
+  onWall(x: number, y: number, level?: number): boolean {
+    return (
+      this.climbs.any &&
+      this.climbs.inLane(x, y, level) &&
+      this.rig.track.pose(x, y, this.probe, level) &&
+      this.probe.angle > 0.05
+    );
   }
 
   /**
    * Where a map point in a climbing lane's corridor is drawn on the island (on the
    * ground at the tower's foot, up its façade, on its deck): the maps show the kart
-   * there. Null elsewhere (drawn where it is).
+   * there. Null elsewhere (drawn where it is). `level`: the height of its ground.
    */
-  drawnAt(x: number, y: number): [number, number] | null {
+  drawnAt(x: number, y: number, level?: number): [number, number] | null {
     if (
       !this.climbs.any ||
-      Number.isNaN(this.climbs.heightAt(x, y)) ||
-      !this.rig.track.pose(x, y, this.probe)
+      Number.isNaN(this.climbs.heightAt(x, y, level)) ||
+      !this.rig.track.pose(x, y, this.probe, level)
     ) {
       return null;
     }
@@ -346,9 +390,12 @@ export class HubAntiGravity {
    */
   settle(racer: Racer, free: (x: number, y: number) => boolean): boolean {
     const pose = this.probe;
+    if (this.climbs.any && this.guideAlong(racer, free)) {
+      return true;
+    }
     if (
       racer.airborne ||
-      !this.rig.track.pose(racer.x, racer.y, pose) ||
+      !this.rig.track.pose(racer.x, racer.y, pose, racer.h) ||
       pose.strength <= WALL_FROM ||
       !Number.isFinite(pose.over)
     ) {
@@ -395,6 +442,46 @@ export class HubAntiGravity {
     }
     racer.x = x;
     racer.y = y;
+    return true;
+  }
+
+  /**
+   * A kart stopped by a bordered lane's border (the gorge's wall): its nose turned
+   * along the lane (LANE_TURN degrees a tick at most, toward the lane's way nearest
+   * to it, up or down), and slid back toward the lane's middle (LANE_SLIDE px a
+   * tick, if free), going on its way slower instead of bouncing back: it drives on
+   * along the border as along a rail, never left facing it. True when
+   * it was.
+   */
+  private guideAlong(
+    racer: Racer,
+    free: (x: number, y: number) => boolean
+  ): boolean {
+    if (!racer.againstWall || racer.airborne) {
+      return false;
+    }
+    const guide = this.climbs.guide(racer.x, racer.y, racer.h);
+    if (!guide || Math.abs(guide.margin) > LANE_BAND) {
+      return false;
+    }
+    let along = (Math.atan2(guide.wayX, guide.wayY) * 180) / Math.PI;
+    if (Math.abs(normalizeAngle(along - racer.rotation)) > 90) {
+      along += 180;
+    }
+    const gap = normalizeAngle(along - racer.rotation);
+    const turn = Math.max(-LANE_TURN, Math.min(LANE_TURN, gap));
+    racer.rotation = (racer.rotation + turn + 360) % 360;
+    racer.heading = (racer.heading + turn + 360) % 360;
+    // (no bounce back off it: the border is a rail, the kart goes on its way slower;
+    // the hit has just turned its engine's level round, racer.service moveComputing)
+    racer.accelerationLevel *=
+      -LANE_KEEP * Math.max(0.3, Math.cos((gap * Math.PI) / 180));
+    const x = racer.x + guide.inX * LANE_SLIDE;
+    const y = racer.y + guide.inY * LANE_SLIDE;
+    if (free(x, y)) {
+      racer.x = x;
+      racer.y = y;
+    }
     return true;
   }
 

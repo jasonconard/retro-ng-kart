@@ -169,7 +169,8 @@ export class HubMinimapComponent implements OnDestroy {
     const { course, racers } = race;
     let track = this.raceTrack;
     if (track?.id !== course.id || track.image.width !== canvas.width) {
-      const line = course.racingLine.points;
+      // (as it is seen: up the gorge's wall on its face, not in its sheet)
+      const line = course.mapLine ?? course.racingLine.points;
       const frame = frameRaceMap(line, canvas.width);
       const image = document.createElement("canvas");
       image.width = canvas.width;
@@ -205,8 +206,9 @@ export class HubMinimapComponent implements OnDestroy {
         this.heads.set(id, head);
       }
       kart.head = head;
-      kart.x = racer.x;
-      kart.y = racer.y;
+      const seen = this.hub.raceSeen(racer);
+      kart.x = seen.x;
+      kart.y = seen.y;
       kart.color = racer.driver.mainColor || null;
       kart.player = !racer.ai;
     });

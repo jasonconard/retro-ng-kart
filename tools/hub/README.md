@@ -1265,15 +1265,85 @@ the decks, clockwise, the start heading west, 6 061 px without the wall:
 - **Low walls** (`parapet`, the mountain roads'): inside the bend at the wall's top
   (the rim is 80 px away) and before the lacets' head; everywhere else the track is
   open (a fall into the gorge drives out by the mouth).
-- **The wall is not laid**: the track stops at its foot and starts again at its top.
-  Until step 5 the way up is the island's access road out by the gorge's mouth, the
-  provisional ramp on the plateau's west flank (from (17 960, 17 760) to (18 900,
-  17 380)) and 3 stakes east to the cornice at (19 132, 17 380).
-- `check` (check_island.py's `gorge track`): the lap unbroken from the wall's top
-  round to its foot (each piece, deck and the tunnel ending where the next begins,
-  2 px apart at most in height), the road's flag along the pieces, no step over 2 px
-  nor grade over 16 %, the tunnel there. `python tools/hub/gorge_track.py [island
-  dir] [--views DIR]` draws etape4-dessus.png and etape4-profil.png.
+- **The wall** is step 5's (below): the pieces stop at its foot and start again at
+  its top. The island's access road out by the gorge's mouth, the provisional ramp on
+  the plateau's west flank (from (17 960, 17 760) to (18 900, 17 380)) and 3 stakes
+  east to the cornice at (19 132, 17 380) stay until step 7.
+- `check` (check_island.py's `gorge track`): the whole lap unbroken (each piece, deck,
+  the tunnel and the wall ending where the next begins, 2 px apart at most in height,
+  the wall's seam counted), the road's flag along the pieces, no step over 2 px nor
+  grade over 16 %, the tunnel there. `python tools/hub/gorge_track.py [island dir]
+  [--views DIR]` draws etape4-dessus.png and etape4-profil.png.
+
+**Step 5 (the wall, `gorge_wall.py`)**: the climb up the west wall's face, the lap's
+missing piece, anti-gravity as Toit Néon's tower's lanes (`facade_climb.py`,
+engine/hub/hub-climb.ts) with three differences.
+
+- **No hidden corridor.** The tower's sheets lie unfolded in a corridor of a meadow;
+  the plateau behind this wall is driven (the cornice). The wall's sheet lies unfolded
+  where it stands, UNDER the plateau: from the fold's edge at the wall's foot (EDGE_X
+  19 296, RADIUS px out from the foot's column) straight west at the terrace's height
+  (`base` 50). The fold is `under`: only a kart whose ground is within
+  FOLD_UNDER_LEVEL (24 px) of `base` is on it (AntiGravity.pose's `level`, HubClimbs'
+  `level`, TunnelTerrain's overlay told the height attended); the karts of the plateau
+  drive 220 px over it, told apart by their height as two tunnels crossing. So there
+  is no seam at the foot (the terrace's ground runs into the sheet: any kart driving
+  west on the track climbs, the whole track's width), one seam at the top (past the
+  sheet's end the kart is moved `top_shift` = 206.3 px east onto the plateau and put
+  on its ground, `ClimbJump.h`; a kart of the plateau driving east, forward, onto the
+  lane's flat end is moved into the sheet: down the wall, in a stroll only), and a
+  kart on the wall is never more than 206 px west of where it is seen (the chunks,
+  the weather, the maps, the wildlife as they are; `HubService.position(true)` and
+  `raceSeen` give where it is drawn).
+- **A bordered lane winding across the sheet** (`lane`: its centre line in the
+  sheet's frame, [t along the edge from its north end, d past the edge], a point every
+  STEP 6 px; `half` 52: the track's own width, no narrowing): in at ENTRY_Y 18 327,
+  a bend north of BEND 80 degrees (radius 102.7 px, solved from the sheet's size), a
+  straight of 172 px climbing across the face, the same bend back, out at EXIT_Y
+  17 987; 537 px. The sheet's points off the lane past the edge are walls
+  (HubClimbs.blocks; a kart past a border may only come back). A kart stopped by a
+  border is turned along the lane and goes on slower instead of bouncing back
+  (HubAntiGravity.settle, LANE_TURN, LANE_KEEP): a rail. Its neon lines run along its
+  two borders, and its chevrons are bright too, over the image's own (AntiGravityView.laneNeon:
+  lit at night as the borders, the sheet's image is dimmed by the hour).
+- **The whole face dressed**: the sheet is SHEET_Y 17 915..18 399 (484 px) by 310 px
+  (BEFORE 40 flat on the terrace, the pipe, 188 px straight up, the bend over the rim,
+  AFTER 32 flat on the plateau: the track's first WALL_STUB 24 px lie under it, the
+  lap's line goes on from there). Its image (`python tools/hub/gorge_wall.py` writes
+  src/assets/img/maps/gorge-wall.png: TEXELS 2 a px, 968 x 621, COLOURS 48, 36 KB):
+  riveted iron plates over the cliff, the lane's steel deck, blue neon borders,
+  chevrons along the lane's way, hazard stripes at its two ends; clear (alpha, the
+  sheet's material's alphaTest) off the lane on the two flat ends.
+
+`clear` (the export: the props under the sheet's foot and on the lane's flat ends
+removed), `fold` (features.json: the gorge's group's `antiGravity`), `line` (the lap's
+line where the physics has it, and the seam's move), `check` (through
+gorge_track.check: the cliff's foot and rim level, the lane inside the sheet, its
+bends' inner edge 40 px at least, no prop in its way, the line meeting the track's end
+and, past the seam, its start within 2 px), `views` (etape5-face.png: the face as
+laid; etape5-dessus.png: where it is seen and where the physics has it). `--write
+[island dir]` writes the fold into an exported features.json (no export); `--test`.
+Cost: a sheet of ~4 300 triangles, the neon borders and chevrons ~750, 3 draw calls, no
+shader, no prop type. Tests: hub-gorge-wall.spec.ts.
+
+**The AI karts on the wall** (for step 7; no race is declared): the lap's line exists
+unbroken where the physics drives it (`RacingLine.seams`: [the first point past the
+wall's top, the kart's move]; `seenFrom(line, index, from)`: a point as a kart at
+`from` has it, the seam between them taken out; ai-driver.ts aims through it,
+speed-plan.ts sees no bend there, respawn.ts heads up the lane); HubRace asks the hub
+to take every kart across the seam (`host.seam`, up only) and puts a kart back on the
+line on its own ground (`heights`: the line's ground's height at each point, the
+wall's sheet, a deck's roadway and not the island under it; `sheets`: the line's
+stretch on the wall; `lineLevel`), a deck counts as road (HubService's race host:
+no kart carried back « off the road » on a viaduct); the race's mini-map draws the line and the karts where they are seen
+(`mapLine`, `raceSeen`); the objects keep to their level (SurfacePlacer.poseAt's
+`level`: an object dropped on the wall is drawn on its face and hits the wall's karts
+only; a projectile stops at the lane's borders), bumps and slipstream too
+(LEVELS_APART). `python tools/hub/gorge_bench.py` writes the lap as laid in a race's
+shape (src/app/engine/hub/race/testing/gorge-bench.json: 1 088 points from the start
+line, 13 checkpoints, one across the lane on the wall, one just past its top; NOT in
+races.json); race/gorge-bench.spec.ts drives 7 AI karts from the stone bridge up the
+wall onto the cornice, then the whole lap, none stopped nor carried back.
 
 ### The crystal waste (`crystal_waste.py`)
 

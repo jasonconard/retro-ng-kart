@@ -21,6 +21,54 @@ export interface RacingLine {
    * past their ends over the drivable ground (see sealCheckpoints)
    */
   sealedCheckpoints?: Checkpoint[];
+  /**
+   * Where the line goes through a seam (the island's Gorge rouage: the top of its
+   * anti-gravity wall, hub-climb.ts): a kart driving past it is moved on the map,
+   * drawn where it was, so the line's points from the seam's on are that far from
+   * where the points before it lead. None: a line in one piece (every race's map)
+   */
+  seams?: LineSeam[];
+}
+
+/** A seam of a racing line */
+export interface LineSeam {
+  /** The first point past it */
+  index: number;
+  /** A kart's move across it (map px): from the points before it to those after */
+  dx: number;
+  dy: number;
+}
+
+/**
+ * The line's point `index` as a kart at its point `from` has it: the point itself,
+ * or, a seam lying between them (the shorter way round the loop), where the line
+ * would go on without the seam (ahead of it: before the kart is moved; behind it:
+ * after). A line without seams: its own point, nothing computed.
+ */
+export function seenFrom(line: RacingLine, index: number, from: number): Point {
+  const point = line.points[index];
+  const seams = line.seams;
+  if (!seams?.length || index === from) {
+    return point;
+  }
+  const count = line.points.length;
+  const ahead = (index - from + count) % count;
+  let x = point.x;
+  let y = point.y;
+  for (const seam of seams) {
+    if (ahead <= count / 2) {
+      // (ahead: a seam in ]from, index] is still to cross)
+      if ((seam.index - from - 1 + count) % count < ahead) {
+        x -= seam.dx;
+        y -= seam.dy;
+      }
+    } else if ((seam.index - index - 1 + count) % count < count - ahead) {
+      // (behind: a seam in ]index, from] was crossed since)
+      x += seam.dx;
+      y += seam.dy;
+    }
+  }
+  return x === point.x && y === point.y ? point : { x, y };
 }
 
 /** Ground under this value is a wall (same threshold as the karts' physics). */

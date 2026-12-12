@@ -1,6 +1,7 @@
 import {
   AntiGravitySection,
   AntiGravityFold,
+  FOLD_UNDER_LEVEL,
   foldSection,
   isFold,
 } from "../world/antigravity";
@@ -17,6 +18,15 @@ import {
  * the deck), drawn where it was; driving into the lane's flat start at the foot (or
  * its flat end on the deck), into the corridor. Its corridor's sides are walls; no
  * kart gets into it but by its seams.
+ *
+ * Gorge rouage's wall (tools/hub/gorge_wall.py) is one more, with two differences.
+ * Its sheet is `under`: it lies unfolded where it stands, from the wall's foot on
+ * under the plateau (no corridor elsewhere: the plateau is driven), at the low
+ * terrace's height; only a kart at that height is on it (`level`: the height of the
+ * ground it drives on, the karts of the plateau are 220 px higher), so the terrace
+ * goes on into it without a seam (any kart driving at the wall's foot climbs it) and
+ * its one seam is its top. And it has a `lane`: a bordered way winding across the
+ * sheet, the sheet's points off it are walls.
  */
 
 /**
@@ -32,6 +42,11 @@ export const CLIMB_SIDE = 16;
  */
 export const CLIMB_AIM = 40;
 export const CLIMB_AXIS = 20;
+/**
+ * An `under` lane's top (the gorge's wall, from the plateau down, in a stroll): the
+ * kart going its way down within this angle (degrees), anywhere across the lane
+ */
+export const UNDER_AIM = 75;
 
 /**
  * The chase camera kept this far (map px) out from the lane's wall (the façades either
@@ -65,13 +80,38 @@ interface Lane {
   bottomY: number;
   topX: number;
   topY: number;
+  /** Its sheet under driven ground: only the karts at its base's height on it */
+  under: boolean;
+  /**
+   * Its bordered lane's centre line in its frame (t, d pairs; from its flat start on
+   * to the room past its end), half its width; null: the whole corridor
+   */
+  line: Float64Array | null;
+  half: number;
 }
 
 /** A move on the map across a seam (map px): drawn where it was */
 export interface ClimbJump {
   dx: number;
   dy: number;
+  /** The height of the ground it is moved onto (an `under` lane's seam) */
+  h?: number;
 }
+
+/** Where a kart is on a bordered lane (HubClimbs.guide) */
+export interface LaneGuide {
+  /** The lane's way there, up it (map px, unit) */
+  wayX: number;
+  wayY: number;
+  /** The way back to its middle (map px, unit; 0 on it) */
+  inX: number;
+  inY: number;
+  /** How far inside its border (px; negative: past it) */
+  margin: number;
+}
+
+/** A lane's line's nearest point and its way there (HubClimbs.nearest) */
+const NEAR = new Float64Array(4);
 
 /** A fold with a shift: an island's climbing lane (not a race's fold) */
 export function isClimb(
@@ -119,6 +159,9 @@ export class HubClimbs {
     );
     const [sx, sy] = fold.shift ?? [0, 0];
     return {
+      under: fold.under === true,
+      line: HubClimbs.line(fold),
+      half: fold.lane?.half ?? length / 2,
       fold,
       ox: fold.from[0],
       oy: fold.from[1],
@@ -136,6 +179,22 @@ export class HubClimbs {
     };
   }
 
+  /** A fold's bordered lane's line, on past its end (the room its seam is in) */
+  private static line(fold: AntiGravityFold): Float64Array | null {
+    const points = fold.lane?.points ?? [];
+    if (points.length < 2) {
+      return null;
+    }
+    const line = new Float64Array(points.length * 2 + 2);
+    points.forEach(([t, d], k) => {
+      line[2 * k] = t;
+      line[2 * k + 1] = d;
+    });
+    line[points.length * 2] = points.at(-1)[0];
+    line[points.length * 2 + 1] = fold.depth + CLIMB_ROOM;
+    return line;
+  }
+
   /** A point in a lane's frame: along its edge (t), past it (d) */
   private static at(lane: Lane, x: number, y: number): [number, number] {
     const px = x - lane.ox;
@@ -143,14 +202,27 @@ export class HubClimbs {
     return [px * lane.ex + py * lane.ey, px * lane.nx + py * lane.ny];
   }
 
-  /** The lane whose corridor (and its room) holds (x, y), if any */
-  private zone(x: number, y: number): Lane | null {
+  /** A kart whose ground is `level` high is at an `under` lane's own height */
+  private static level(lane: Lane, level: number | undefined, top = false) {
+    const h = (lane.fold.base ?? 0) + (top ? (lane.fold.rise ?? 0) : 0);
+    return level !== undefined && Math.abs(level - h) <= FOLD_UNDER_LEVEL;
+  }
+
+  /**
+   * The lane whose corridor (and its room) holds (x, y), if any. An `under` lane:
+   * its sheet past its edge (before it, the island's own ground: the same place,
+   * the same height), for a kart at its height only (`level`)
+   */
+  private zone(x: number, y: number, level?: number): Lane | null {
     for (const lane of this.lanes) {
+      if (lane.under && !HubClimbs.level(lane, level)) {
+        continue;
+      }
       const [t, d] = HubClimbs.at(lane, x, y);
       if (
         t >= -CLIMB_SIDE &&
         t <= lane.length + CLIMB_SIDE &&
-        d >= -lane.before - CLIMB_ROOM &&
+        (lane.under ? d > 0 : d >= -lane.before - CLIMB_ROOM) &&
         d <= lane.fold.depth + CLIMB_ROOM
       ) {
         return lane;
@@ -159,14 +231,88 @@ export class HubClimbs {
     return null;
   }
 
-  /** The ground's height in a lane's corridor (its flat start's), NaN elsewhere */
-  heightAt(x: number, y: number): number {
-    return this.zone(x, y)?.fold.base ?? Number.NaN;
+  /**
+   * How far off a lane's bordered way the point (t, d) of its sheet is (px; 0 on
+   * it, and before its edge: the island's ground there, open)
+   */
+  private static off(lane: Lane, t: number, d: number): number {
+    if (!lane.line || d <= 0) {
+      return 0;
+    }
+    return Math.max(0, HubClimbs.nearest(lane.line, t, d, NEAR) - lane.half);
   }
 
-  /** (x, y) in a lane's corridor (or its room) */
-  inLane(x: number, y: number): boolean {
-    return this.zone(x, y) !== null;
+  /**
+   * The distance from (t, d) to a lane's line; `out`: the line's nearest point (0,
+   * 1) and its way there (2, 3: unit, up the lane)
+   */
+  private static nearest(
+    line: Float64Array,
+    t: number,
+    d: number,
+    out: Float64Array
+  ): number {
+    let best = Infinity;
+    for (let k = 0; k < line.length - 2; k += 2) {
+      const ax = line[k];
+      const ay = line[k + 1];
+      const dx = line[k + 2] - ax;
+      const dy = line[k + 3] - ay;
+      const length2 = dx * dx + dy * dy || 1;
+      const u = Math.min(
+        1,
+        Math.max(0, ((t - ax) * dx + (d - ay) * dy) / length2)
+      );
+      const px = ax + dx * u - t;
+      const py = ay + dy * u - d;
+      const dist = px * px + py * py;
+      if (dist < best) {
+        best = dist;
+        const length = Math.sqrt(length2);
+        out[0] = ax + dx * u;
+        out[1] = ay + dy * u;
+        out[2] = dx / length;
+        out[3] = dy / length;
+      }
+    }
+    return Math.sqrt(best);
+  }
+
+  /**
+   * A kart at (x, y) on a bordered lane's sheet (its ground `level` high): the
+   * lane's way there and the way back to its middle (map px, unit), how far from its
+   * border the kart is (px; negative: past it). Null elsewhere
+   */
+  guide(x: number, y: number, level?: number): LaneGuide | null {
+    const lane = this.zone(x, y, level);
+    if (!lane?.line) {
+      return null;
+    }
+    const [t, d] = HubClimbs.at(lane, x, y);
+    const dist = HubClimbs.nearest(lane.line, t, d, NEAR);
+    const toT = dist > 1e-6 ? (NEAR[0] - t) / dist : 0;
+    const toD = dist > 1e-6 ? (NEAR[1] - d) / dist : 0;
+    return {
+      wayX: lane.ex * NEAR[2] + lane.nx * NEAR[3],
+      wayY: lane.ey * NEAR[2] + lane.ny * NEAR[3],
+      inX: lane.ex * toT + lane.nx * toD,
+      inY: lane.ey * toT + lane.ny * toD,
+      margin: lane.half - dist,
+    };
+  }
+
+  /**
+   * The ground's height in a lane's corridor (its flat start's), NaN elsewhere.
+   * `level`: the height the ground is asked at (an `under` lane's sheet is the
+   * ground of the karts at its own height only)
+   */
+  heightAt(x: number, y: number, level?: number): number {
+    return this.zone(x, y, level)?.fold.base ?? Number.NaN;
+  }
+
+  /** (x, y) in a lane's corridor (or its room), for a kart whose ground is `level` */
+  inLane(x: number, y: number, level?: number): boolean {
+    return this.zone(x, y, level) !== null;
   }
 
   /**
@@ -181,9 +327,10 @@ export class HubClimbs {
   keepOut(
     x: number,
     y: number,
-    point: { x: number; y: number; z: number }
+    point: { x: number; y: number; z: number },
+    level?: number
   ): boolean {
-    const lane = this.zone(x, y);
+    const lane = this.zone(x, y, level);
     if (!lane) {
       return false;
     }
@@ -236,12 +383,44 @@ export class HubClimbs {
 
   /**
    * The kart (at `from`) can't go to (x, y): in a corridor, out through its sides;
-   * from outside, into one
+   * from outside, into one. A bordered lane (the gorge's wall, for a kart at its
+   * height: `level`): off the lane on its sheet, but back toward it from there
+   * (the terrace's ground runs into its sheet: no way in to close)
    */
-  blocks(fromX: number, fromY: number, x: number, y: number): boolean {
-    const lane = this.zone(fromX, fromY);
+  blocks(
+    fromX: number,
+    fromY: number,
+    x: number,
+    y: number,
+    level?: number
+  ): boolean {
+    for (const lined of this.lanes) {
+      if (!lined.line || (lined.under && !HubClimbs.level(lined, level))) {
+        continue;
+      }
+      const [t, d] = HubClimbs.at(lined, x, y);
+      if (
+        t < -CLIMB_SIDE ||
+        t > lined.length + CLIMB_SIDE ||
+        d <= 0 ||
+        d > lined.fold.depth + CLIMB_ROOM
+      ) {
+        continue;
+      }
+      const to = HubClimbs.off(lined, t, d);
+      if (to > 0) {
+        const [t0, d0] = HubClimbs.at(lined, fromX, fromY);
+        const from = HubClimbs.off(lined, t0, d0);
+        return !(from > 0 && to < from);
+      }
+    }
+    const lane = this.zone(fromX, fromY, level);
     if (!lane) {
-      return this.zone(x, y) !== null;
+      return this.zone(x, y, level) !== null && !this.zone(x, y, level)?.under;
+    }
+    if (lane.under) {
+      // (its borders above; its foot is the terrace's ground)
+      return false;
     }
     const out = (t: number) => Math.max(-t, t - lane.length, 0);
     const [t0] = HubClimbs.at(lane, fromX, fromY);
@@ -254,12 +433,35 @@ export class HubClimbs {
    * move on the map (null: none). Out of a lane past either end, onto the island where
    * it is drawn; on the island in a lane's flat start (at the tower's foot, up to the
    * wall) or its flat end (on the deck, from the parapet), into the lane: only going
-   * its way, near its middle (CLIMB_AIM, CLIMB_AXIS).
+   * its way, near its middle (CLIMB_AIM, CLIMB_AXIS). An `under` lane (`level`: the
+   * height of the kart's ground) has its top's seam only: out of its sheet past its
+   * end onto the plateau, and on the plateau on its flat end, going down it
+   * (UNDER_AIM, anywhere across it), into its sheet; `h`: its ground's height then.
    */
-  seam(x: number, y: number, vx: number, vy: number): ClimbJump | null {
+  seam(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    level?: number
+  ): ClimbJump | null {
     for (const lane of this.lanes) {
       const [t, d] = HubClimbs.at(lane, x, y);
       if (t < -CLIMB_SIDE || t > lane.length + CLIMB_SIDE) {
+        continue;
+      }
+      if (lane.under) {
+        if (
+          HubClimbs.level(lane, level) &&
+          d > lane.fold.depth &&
+          d <= lane.fold.depth + CLIMB_ROOM
+        ) {
+          return {
+            dx: lane.topX,
+            dy: lane.topY,
+            h: (lane.fold.base ?? 0) + (lane.fold.rise ?? 0),
+          };
+        }
         continue;
       }
       if (d < -lane.before && d >= -lane.before - CLIMB_ROOM) {
@@ -269,7 +471,7 @@ export class HubClimbs {
         return { dx: lane.topX, dy: lane.topY };
       }
     }
-    if (this.zone(x, y)) {
+    if (this.zone(x, y, level)) {
       return null;
     }
     const speed = Math.hypot(vx, vy);
@@ -280,6 +482,20 @@ export class HubClimbs {
     for (const lane of this.lanes) {
       // (its way up: cosine of the kart's way with it)
       const up = (vx * lane.nx + vy * lane.ny) / speed;
+      if (lane.under) {
+        const [ut, ud] = HubClimbs.at(lane, x - lane.topX, y - lane.topY);
+        const middle = lane.line ? lane.line.at(-2) : lane.length / 2;
+        if (
+          HubClimbs.level(lane, level, true) &&
+          -up >= Math.cos((UNDER_AIM * Math.PI) / 180) &&
+          Math.abs(ut - middle) <= lane.half &&
+          ud >= lane.top &&
+          ud <= lane.fold.depth
+        ) {
+          return { dx: -lane.topX, dy: -lane.topY, h: lane.fold.base ?? 0 };
+        }
+        continue;
+      }
       const [tb, db] = HubClimbs.at(lane, x - lane.bottomX, y - lane.bottomY);
       if (
         up >= aim &&

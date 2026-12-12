@@ -79,7 +79,26 @@ export interface AntiGravityFold {
   shift?: [number, number];
   /** The world height its sheet is drawn from (its flat start's: default 0) */
   base?: number;
+  /**
+   * Gorge rouage's wall (tools/hub/gorge_wall.py): its sheet lies unfolded where it
+   * stands, under ground that is driven too (the plateau over the cliff). Only a
+   * kart at its `base` height is on it (within FOLD_UNDER_LEVEL: `pose`'s `level`)
+   */
+  under?: boolean;
+  /**
+   * A bordered lane winding across its sheet (the same wall): its centre line in
+   * the sheet's frame (px along the edge from `from`, px past the edge), half its
+   * width. The sheet's points off it are walls (hub-climb.ts), its neon lines run
+   * along its two borders
+   */
+  lane?: { points: [number, number][]; half: number };
 }
+
+/**
+ * A kart is on an `under` fold's sheet within this of its base height (px): the
+ * karts driving on the ground over it are far higher (hub-climb.ts)
+ */
+export const FOLD_UNDER_LEVEL = 24;
 
 /** An anti-gravity section of either kind */
 export type AntiGravitySection = AntiGravityZone | AntiGravityFold;
@@ -346,10 +365,20 @@ export class AntiGravity {
 
   /**
    * Where the map position (x, y) is drawn: false off every zone (flat, as anywhere
-   * else). `out` filled otherwise.
+   * else). `out` filled otherwise. `level`: the height of the ground the kart is on
+   * (the island's: an `under` fold's sheet holds only the karts at its own height;
+   * none given, as in the races: any kart there).
    */
-  pose(x: number, y: number, out: SurfacePose): boolean {
+  pose(x: number, y: number, out: SurfacePose, level?: number): boolean {
     for (const track of this.foldTracks) {
+      const { fold } = track;
+      if (
+        fold.under &&
+        level !== undefined &&
+        !(Math.abs(level - (fold.base ?? 0)) <= FOLD_UNDER_LEVEL)
+      ) {
+        continue;
+      }
       if (this.poseOnFold(track, x, y, out)) {
         return true;
       }

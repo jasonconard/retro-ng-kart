@@ -219,3 +219,110 @@ For the next steps:
   and its pitch 5.6 to 6.6 all the way (the first ramp, the hairpin, the last ramp);
   under the first lacet between the legs of three bents without stopping; stopped
   against a leg where it is drawn; through the iron viaduct's bent.
+
+## Step 5 (the vertical wall and the AI karts on it)
+
+Branch: the worktree's (`worktree-agent-a1e0a4dc75c4fcafd`), on top of
+`ile/gorge-rouage`. Throwaway files: /private/tmp/claude-501/s/642677966186/scratchpad/gorge5/
+(`exp5`: an export; `patch_*.py`, `split.py`: how the engine was patched and part A's
+commit cut from part B's).
+
+The choice: NO hidden corridor. The wall's sheet lies unfolded where it stands, UNDER
+the plateau, from the fold's edge at the wall's foot (x 19 296) straight west at the
+terrace's height (50 px); only a kart whose ground is at that height is on it
+(`fold.under`, FOLD_UNDER_LEVEL 24 px: the karts of the plateau are 220 px higher, as
+two tunnels crossing). Why: the plateau behind the wall is driven (the cornice), a
+corridor far away would take the chunks, the weather, the maps and the wildlife with
+the kart; here the kart on the wall is at most 206 px west of where it is seen, north
+to south nothing moves. No seam at the foot (the terrace runs into the sheet: any kart
+on the track climbs, the whole width), ONE seam at the top (+206.3 px east, h 50 ->
+270), both ways in a stroll, up only in a race.
+
+Numbers (px): edge x 19 296, sheet y 17 915..18 399 (484) x 310.3 (BEFORE 40, pipe
+r 16 = 25.1, straight 188, bend 25.1, AFTER 32); lane 104 wide (the track's), 537 long,
+in at y 18 327, out at y 17 987, two bends of 80 degrees, radius 102.7 (inner edge
+50.7), a straight of 172 between them climbing at 10 degrees; the lap 6 530 with the
+wall (493 of it on the wall from WALL_FOOT). The line goes on 24 px along `high-west`
+(WALL_STUB: the lane's flat end lies over the track's first straight px).
+
+Done, part A (commit "feat(hub): le mur ouest de la gorge roulable en balade"):
+
+- tools/hub/gorge_wall.py: `fold` (features.json, the gorge's group's `antiGravity`:
+  `under`, `lane` {half, points [t, d]}), `clear` (props under the sheet's foot),
+  `texture` (src/assets/img/maps/gorge-wall.png, 968 x 621, 48 colours, 36 KB, alpha
+  off the lane on the flat ends), `line` (the lap's line and the seam), `check`,
+  `views` (etape5-face.png, etape5-dessus.png), `--write` (the fold into an exported
+  features.json without an export), `--test`
+- gorge_track.py: `lap(…, wall)`, `seam`, `check(…, groups, props)` (the whole lap,
+  the seam counted), WALL_STUB, the low wall at the top from 52 px (was 24: a kart out
+  along the lane's north border hit its end); island1_map.py, circuit_features.py,
+  check_island.py plugged
+- engine: antigravity.ts (`under`, `lane`, `pose(…, level)`), antigravity-rig.ts,
+  antigravity-view.ts (alpha test, neon along the lane's borders), hub-climb.ts
+  (levels, borders, the top's seam, `guide`), hub-antigravity.ts (`settle`'s rail:
+  a kart stopped by a border is turned along the lane, `onWall`), hub-tunnels.ts
+  (overlay by level), hub.service.ts (seam with a height, lights and trample off)
+- tests: hub-gorge-wall.spec.ts (13)
+
+Done, part B (commit "feat(race): …"):
+
+- racing-line.ts `seams`, `seenFrom` (ai-driver.ts, speed-plan.ts, respawn.ts read
+  the line through it), hub-race-data.ts (`seams`, `sheets`, `mapLine`, `sheetLevel`),
+  hub-race.ts (`host.seam`, `resetHeight(racer, level)`), hub.service.ts (`raceSeam`
+  up only, `raceSeen`, the sheet a road, objects stopped by the lane's borders),
+  antigravity-place.ts / powers.ts (surfaces by level), hub-minimap.component.ts
+- tools/hub/gorge_bench.py -> src/app/engine/hub/race/testing/gorge-bench.json (the
+  lap as a race's entry: 1 088 points, 13 checkpoints, one on the wall, one past its
+  top; NOT in races.json)
+- tests: race/gorge-bench.spec.ts (6: 7 AI karts bridge -> wall -> cornice, the whole
+  lap, a respawn on the sheet), powers.spec.ts (a slick on the wall)
+
+Left for step 7 (the race): declare it (circuit_races.py, arch, dome, music); a racing
+line better than the centre line (gorge_bench.py's); item boxes (Powers.addBox asks the
+surface without a level: a box on the cornice over the sheet would be drawn on the
+wall); the magnet carries a kart to a wall's point through the plateau's air (drawn at
+the map's place, then put on the sheet); the provisional ramp, road and stakes to
+remove.
+
+Added after the first trials in the game: the lane's chevrons are bright too (neon
+strips over the image's: lit at night); the bench's entry has `heights` (the line's
+ground's height at each point: `lineLevel`, a kart put back on a deck is put on the
+deck, it was put on the island under it and wedged there) and a clearance of 14 px by
+the lacets' two openings (the AI karts fell through them); a deck counts as road in a
+race (HubService's race host `isRoad`: every kart was carried back « off the road »
+after 3.5 s on the north-east viaduct and the lacets).
+
+Cost: the sheet ~4 150 triangles, its neon borders and chevrons ~830, 3 draw calls
+(sheet, sides, neon), no shader, no prop type; gorge-wall.png 36 KB; features.json
++2.6 KB; the bench's fixture 31 KB (tests only, not served).
+
+In the game (keys held by a script; port 4317, Chrome):
+
+- the grid -> the stone bridge -> the wall -> the cornice: 50cc 23.5 s, 150cc 17.1 s,
+  200cc flat out 14.5 s (2 touches of a border, turned along by it, never stopped),
+  200cc braking 13.5 s (no touch); one seam each (19 027 -> 19 232, h 50 -> 270)
+- 200cc flat out WITHOUT steering from the bridge: the borders alone take the kart up
+  to the plateau (3 starts, y 18 290 / 18 327 / 18 365)
+- down the wall at 150cc from the cornice: 9.2 s to the bridge; a U-turn in the
+  middle of the S and back down: 6.5 s; stopped 2.5 s in the foot's pipe, in the
+  middle of the S and in the top's bend: 0.00 px moved each time, driven on after
+- the WHOLE lap at 150cc: 66.9 s, no border touched, no fall, one seam
+- the bench's race (7 AI karts, 150cc, started by script: `H.races.push(course)`,
+  `H.startRace('gorge-bench', …)`): bridge -> wall -> cornice, 7 on the wall at once,
+  none carried back; the whole lap: 68.6 to 78.1 s, none carried back
+- captures: docs/nuit/gorge-rouage/etape5-jeu-*.jpg (main checkout)
+
+Places to start from (x, y, rotation): the track before the wall (19 380, 18 327,
+270); the grid (20 125, 18 327, 270); the low terrace, the wall seen whole (19 760,
+18 300, 285); beside the lane's foot, to watch karts climb (19 322, 18 283, 262); the
+plateau before the lane's flat end, drive on east to go down (19 200, 17 987, 90); the
+cornice north of the wall's top (19 132, 17 800, 0).
+
+Known faults: a kart's sprite on the wall seen from the terrace right in front is
+small and foreshortened (it stands out of the wall, toward the viewer); the first
+capture taken ON the stone bridge showed the deck's grey side filling the view (step
+8's « face traversable des ponts »); at 200cc a clumsy line touches the borders in the
+two bends (inner radius 51 px: brake, as in the lacets' hairpin); going down, only
+driving forward onto the flat end takes the kart into the wall (not backing onto it);
+a kart leaving a race started while on the wall comes back on the plateau over the
+sheet (HubReturn has no height).

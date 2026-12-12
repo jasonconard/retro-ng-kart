@@ -815,7 +815,7 @@ export class HubService {
       return null;
     }
     const at = drawn
-      ? this.features?.antiGravity()?.drawnAt(player.x, player.y)
+      ? this.features?.antiGravity()?.drawnAt(player.x, player.y, player.h)
       : null;
     return {
       x: at?.[0] ?? player.x,
@@ -1210,18 +1210,28 @@ export class HubService {
     this.onPlatform(player, platform);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
-    const jump = walls?.seam(
+    let jump = walls?.seam(
       player.x,
       player.y,
       Math.sin(player.angle) * player.speed,
-      Math.cos(player.angle) * player.speed
+      Math.cos(player.angle) * player.speed,
+      player.h
     );
+    if (jump?.h !== undefined && jump.h < player.h && player.speed <= 0) {
+      // (down the gorge's wall from its top: driving, not thrown back onto its end
+      // by a bump just out of it)
+      jump = null;
+    }
     if (walls && jump) {
       const h = player.h;
       player.x += jump.dx;
       player.prevX += jump.dx;
       player.y += jump.dy;
       player.prevY += jump.dy;
+      if (jump.h !== undefined) {
+        // (the gorge's wall's top: onto the plateau, or into its sheet under it)
+        terrain.attend(jump.h);
+      }
       this.racerService.resetHeight(player);
       const dz = player.h - h;
       this.cameraGround += dz;
@@ -1521,11 +1531,15 @@ export class HubService {
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.crops?.update(x, y, Math.sin(facing), Math.cos(facing));
+    // (up the gorge's wall the kart is on the map under the plateau: its grass
+    // is not the kart's)
+    const onWall =
+      this.features?.antiGravity()?.onWall(x, y, player.h) ?? false;
     this.trample?.advance(
       this.paused ? 0 : Math.min(0.1, delta / 1000),
       x,
       y,
-      !player.airborne
+      !player.airborne && !onWall
     );
     this.prefetch(x, y, now);
 
@@ -1809,7 +1823,10 @@ export class HubService {
       Math.sin(aim),
       width,
       local ? Math.min(1, Math.max(local.fog, local.rain, local.drizzle)) : 0,
-      fall.visible
+      // (up a climbing lane's wall: off, the ground they would light is where the
+      // kart is on the map, not where it is drawn)
+      fall.visible &&
+        !(this.features?.antiGravity()?.onWall(x, y, ground) ?? false)
     );
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
@@ -2401,17 +2418,71 @@ export class HubService {
     }
   }
 
+  /**
+   * A race's kart across a climbing lane's seam (the top of the gorge's wall): out
+   * of its sheet onto the plateau, moved on the map and drawn where it was. Up only:
+   * the wall is the track's way, a kart on the plateau is not taken back down it.
+   */
+  private raceSeam(racer: Racer): boolean {
+    const walls = this.features?.antiGravity() ?? null;
+    if (!walls || racer.airborne) {
+      return false;
+    }
+    const jump = walls.seam(
+      racer.x,
+      racer.y,
+      Math.sin(racer.angle) * racer.speed,
+      Math.cos(racer.angle) * racer.speed,
+      racer.h
+    );
+    if (!jump || (jump.h !== undefined && jump.h < racer.h)) {
+      return false;
+    }
+    const h = racer.h;
+    racer.x += jump.dx;
+    racer.prevX += jump.dx;
+    racer.y += jump.dy;
+    racer.prevY += jump.dy;
+    racer.lastDryX = racer.x;
+    racer.lastDryY = racer.y;
+    if (jump.h !== undefined) {
+      this.terrain?.attend(jump.h);
+    }
+    this.racerService.resetHeight(racer);
+    if (racer === this.player) {
+      const dz = racer.h - h;
+      this.cameraGround += dz;
+      walls.rebase(jump.dx, jump.dy, dz);
+    }
+    return true;
+  }
+
+  /**
+   * Where a race's kart is seen, for the mini-map (up the gorge's wall: on its
+   * face, not in its sheet under the plateau)
+   */
+  raceSeen(racer: Racer): { x: number; y: number } {
+    const at = this.features?.antiGravity()?.drawnAt(racer.x, racer.y, racer.h);
+    return at ? { x: at[0], y: at[1] } : racer;
+  }
+
   /** What the race needs of the hub: the karts' physics on the island */
   private raceHost(): HubRaceHost {
     const island = this.island;
     return {
       applyActions: (racer, actions) => this.applyActions(racer, actions),
       updateHeight: (racer, now) => this.updateHeight(racer, now),
-      resetHeight: (racer) => {
-        // (put down on the racing line: in tunnels crossing, on the one it faces along)
-        this.terrain?.attendAlong(racer.x, racer.y, racer.rotation);
+      resetHeight: (racer, level) => {
+        // (put down on the racing line: in tunnels crossing, on the one it faces
+        // along; on the gorge's wall's sheet under the plateau, at its height)
+        if (level === undefined) {
+          this.terrain?.attendAlong(racer.x, racer.y, racer.rotation);
+        } else {
+          this.terrain?.attend(level);
+        }
         this.racerService.resetHeight(racer);
       },
+      seam: (racer) => this.raceSeam(racer),
       cancelDrift: (racer) => this.racerService.cancelDrift(racer),
       push: (racer, dx, dy) => {
         this.terrain?.attend(racer.h);
@@ -2429,8 +2500,13 @@ export class HubService {
       isWater: (x, y) =>
         (this.terrain?.isWater(x, y) ?? false) || this.inPit(x, y),
       // (in a tunnel's tube: its floor a road, the peak over it none)
+      // (nor on a climbing lane's sheet: the track up the gorge's wall; nor on a
+      // deck or a platform: a roadway over the void, the gorge's viaducts and lacets)
       isRoad: (x, y) =>
-        island.isRoad(x, y) || (this.terrain?.sheltered(x, y) ?? false),
+        island.isRoad(x, y) ||
+        (this.terrain?.sheltered(x, y) ?? false) ||
+        (this.terrain?.overlaid(x, y) ?? false) ||
+        (this.terrain?.perchedAt(x, y) ?? false),
       settle: (racer) => {
         this.terrain?.attend(racer.h);
         // (an anti-gravity wall's top: slid back down, as the island's kart)
@@ -2461,6 +2537,9 @@ export class HubService {
       (!!this.terrain &&
         this.terrain.ground(x, y) <= WALL &&
         !this.terrain.isWater(x, y));
+    // (off the lane on the gorge's wall's sheet: its borders)
+    const offLane = (x: number, y: number, level: number) =>
+      this.features?.antiGravity()?.offLane(x, y, level) ?? false;
     return {
       // (`level`: an object's own, where Valhalla's two tunnels cross: its floor)
       heightAt: (x, y, level) =>
@@ -2470,7 +2549,7 @@ export class HubService {
       isWall: (x, y, level) =>
         level === undefined || !this.terrain
           ? isWall(x, y)
-          : this.terrain.at(level, () => isWall(x, y)),
+          : this.terrain.at(level, () => isWall(x, y)) || offLane(x, y, level),
       barrier: (x, y) => race.outside(x, y),
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),

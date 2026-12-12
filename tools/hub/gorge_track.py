@@ -68,6 +68,9 @@ FLOOR = 270.0
 #: The west wall's foot and top, where the track stops and starts again (px)
 WALL_FOOT = (19292.0, 18327.0)
 WALL_TOP = (19256.0, 17987.0)
+#: The track's first px at the wall's top under the wall's flat end (gorge_wall.py
+#: AFTER less the 8 px from the rim to WALL_TOP): the lap's line starts there
+WALL_STUB = 24.0
 #: The pieces on the ground, in the lap's order from the lacets' foot: their centre
 #: line's control points (x, y, a corner's radius), half their width if not HALF;
 #: `start`, `end`: their first or last point's height (px: the ground brought to it
@@ -129,7 +132,9 @@ GRID_SIDE = 22.0
 GRID_BOX = (11.0, 10.0, 10.0, 2.0)
 #: The low walls: (piece, from, to: px along it (negative: from its end), side: 1 the
 #: right of its way, -1 the left); a section's length (mountain_roads.py SECTION)
-WALLS = [("high-west", 24.0, 420.0, 1), ("high-east", 122.0, -4.0, 1)]
+#: (at the wall's top it starts past the wall's lane's end and its border's line: a
+#: kart coming out along the lane's north border has room to turn)
+WALLS = [("high-west", 52.0, 420.0, 1), ("high-east", 122.0, -4.0, 1)]
 WALL_SECTION = 30.0
 #: The decal: its texels a side (a multiple of 64: decal_atlas.py; a texel a px, as
 #: the circuits': a kart is 8 px wide, a sett must be about its size), drawn AA times
@@ -486,18 +491,25 @@ def decal(seed):
                    "smooth": True}
 
 
-def lap(info, h, cell):
+def lap(info, h, cell, wall=None):
     """The lap as laid on an exported island: [(name, kind, xy, z)] in its order (the
     ground's pieces: the ground's heights; the decks: their line; the tunnel: its
-    floor; the wall: its foot and its top)"""
+    floor; the wall: its foot and its top, or with its fold (`wall`: features.json's,
+    gorge_wall.py) its lane's line where the physics has it, in its unfolded sheet
+    under the plateau at the terrace's height; the lap goes on from its end moved by
+    the seam, `seam(wall)`, WALL_STUB px along the next piece)"""
     by_id = {p["id"]: p for p in pieces(spur=False)}
     decks = {d["id"]: d for d in info.get("decks", [])}
     out = []
     for name in LAP:
         if name in by_id:
-            xy = by_id[name]["xy"][::8]
-            if not np.allclose(xy[-1], by_id[name]["xy"][-1]):
-                xy = np.vstack([xy, by_id[name]["xy"][-1]])
+            full = by_id[name]["xy"]
+            if wall is not None and out and out[-1][1] == "wall":
+                # (the wall's flat end lies over the piece's first straight px)
+                full = full[by_id[name]["s"] >= WALL_STUB - 1e-6]
+            xy = full[::8]
+            if not np.allclose(xy[-1], full[-1]):
+                xy = np.vstack([xy, full[-1]])
             # (out of a portal the kart is on the tunnel's floor: hub-tunnels.ts
             # TUNNEL_APRON; the ground's facets there are the portal's, left out)
             z = np.array([height_at(h, cell, x, y) for x, y in xy])
@@ -513,6 +525,13 @@ def lap(info, h, cell):
         elif name == "tunnel":
             xy = np.array(TUNNEL)
             out.append((name, "tunnel", xy, np.array([FLOOR, FLOOR])))
+        elif name == "wall" and wall is not None:
+            from gorge_wall import line as wall_line
+            full = wall_line(wall)[0]
+            xy = full[::4]
+            if not np.allclose(xy[-1], full[-1]):
+                xy = np.vstack([xy, full[-1]])
+            out.append((name, "wall", xy, np.full(len(xy), float(wall["base"]))))
         elif name == "wall":
             xy = np.array([WALL_FOOT, WALL_TOP])
             out.append((name, "wall", xy,
@@ -520,15 +539,26 @@ def lap(info, h, cell):
     return out
 
 
-def check(info, h, attrs):
-    """An exported island's track: (problems, report). The lap unbroken from the
-    wall's top round to its foot (each piece, deck and the tunnel ending where the
-    next begins, JOINT_STEP px apart at most in height), the road's flag all along the
+def seam(wall):
+    """The move of a kart at the wall's sheet's end onto the plateau (px, height)"""
+    from gorge_wall import line as wall_line
+    dx, dy = wall_line(wall)[1]
+    return np.array([dx, dy]), float(wall["rise"])
+
+
+def check(info, h, attrs, groups=None, props=None):
+    """An exported island's track: (problems, report). The whole lap unbroken (each
+    piece, deck, the tunnel and the wall ending where the next begins, JOINT_STEP px
+    apart at most in height, the wall's seam counted), the road's flag all along the
     pieces, no step nor grade over the limits, the tunnel there with its portals'
-    approaches level"""
+    approaches level; the wall itself (gorge_wall.py check; `groups`: features.json's)"""
+    from gorge_wall import check as check_wall, group_fold
     cell = info["cell"]
     problems, report = [], {}
-    course = lap(info, h, cell)
+    wall = group_fold(groups)
+    more, wall_report = check_wall(wall, h, cell, props, info.get("propTypes"))
+    problems += more
+    course = lap(info, h, cell, wall)
     names = [c[0] for c in course]
     missing = [n for n in LAP if n not in names]
     if missing:
@@ -536,13 +566,15 @@ def check(info, h, attrs):
     length = 0.0
     worst_joint = 0.0
     for k, (name, kind, xy, z) in enumerate(course):
-        if kind == "wall":
+        if kind == "wall" and wall is None:
             continue
         length += float(_along(xy)[-1])
         nxt = course[(k + 1) % len(course)]
-        if nxt[1] != "wall":
-            gap = float(np.hypot(*(nxt[2][0] - xy[-1])))
-            step = abs(float(nxt[3][0] - z[-1]))
+        if nxt[1] != "wall" or wall is not None:
+            # (out of the wall's sheet: moved by its seam onto the plateau)
+            move, up = seam(wall) if kind == "wall" else (np.zeros(2), 0.0)
+            gap = float(np.hypot(*(nxt[2][0] - xy[-1] - move)))
+            step = abs(float(nxt[3][0] - z[-1] - up))
             worst_joint = max(worst_joint, step)
             if gap > 1.5 or step > JOINT_STEP:
                 problems.append("the gorge's track: %s ends %.1f px from %s, %.1f px "
@@ -566,10 +598,11 @@ def check(info, h, attrs):
                if abs(t["a"][0] - TUNNEL[0][0]) < 2 and abs(t["a"][1] - TUNNEL[0][1]) < 2]
     if len(tunnels) != 1 or not tunnels[0].get("open"):
         problems.append("the gorge's tunnel is not in island.json")
-    walls = np.hypot(WALL_TOP[0] - WALL_FOOT[0], WALL_TOP[1] - WALL_FOOT[1])
-    report["track"] = "%d px round (the wall's %d px left out), %d pieces on the " \
+    report["track"] = "%d px round (%s), %d pieces on the " \
         "ground, %d decks, a tunnel of %d px; joints %.1f px apart at most" % (
-            length, walls, sum(c[1] == "ground" for c in course),
+            length, "the wall's lane %d px in it, its seam counted" % wall_report["length"]
+            if wall is not None else "the wall left out",
+            sum(c[1] == "ground" for c in course),
             sum(c[1] == "deck" for c in course),
             np.hypot(TUNNEL[1][0] - TUNNEL[0][0], TUNNEL[1][1] - TUNNEL[0][1]),
             worst_joint)
@@ -692,8 +725,9 @@ def main():
         del argv[k:k + 2]
     base = argv[0] if argv else os.path.join(here, "..", "..", "src", "assets", "hub",
                                              "island1")
-    info, heights, attrs, _, _ = load(base)
-    problems, report = check(info, heights, attrs)
+    from check_island import _features
+    info, heights, attrs, _, props = load(base)
+    problems, report = check(info, heights, attrs, _features(base), props)
     for key, value in report.items():
         print("%s: %s" % (key, value))
     if out_dir:

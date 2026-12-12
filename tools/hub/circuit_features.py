@@ -334,7 +334,10 @@ def check(base, water, cell, heights=None, props=None, prop_types=None):
                 if water[j, i]:
                     problems.append("feature %s: in the water" % where)
         zones = [z for z in group.get("antiGravity", []) if "points" in z]
-        lanes = [z for z in group.get("antiGravity", []) if z.get("kind") == "fold"]
+        # (Toit Néon's climbing lanes; Gorge rouage's wall, a fold with a `lane`, is
+        # checked with its track: gorge_wall.py)
+        lanes = [z for z in group.get("antiGravity", [])
+                 if z.get("kind") == "fold" and "lane" not in z]
         for zone in zones:
             count += 1
             problems += _check_zone(group, zone, water, cell, heights, props,

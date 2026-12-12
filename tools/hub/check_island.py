@@ -1001,7 +1001,7 @@ def main():
             len(deck_wrong), "; ".join(deck_wrong[:6])))
     # Gorge rouage's track (gorge_track.py): its lap unbroken from the wall's top
     # round to its foot, its joints with its decks and its tunnel, its road, its grade
-    more, track_report = check_gorge_track(info, h, a)
+    more, track_report = check_gorge_track(info, h, a, _features(base), props)
     report["gorge track"] = track_report.get("track", "")
     problems += more
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
