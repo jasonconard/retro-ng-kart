@@ -100,6 +100,15 @@ import {
 } from "../models/challenge";
 import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
 import { PowerHost, Powers } from "../world/powers";
+import {
+  PowerKey,
+  poisonAi,
+  powerSound,
+  rankShare,
+  swapKarts,
+  topSpeed,
+} from "../race/kart-items";
+import { slipstreamGauge, updateSlipstream } from "../race/slipstream";
 import { buildLowPoly } from "../world/lowpoly";
 import { Volcano } from "../world/volcano";
 import { beltPush, Belts } from "../world/belts";
@@ -117,7 +126,6 @@ import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { PLAYER_SPRITE_BACK, bumpKarts } from "../race/kart-bumps";
 import { POWERS, POWER_IDS, PowerId } from "../models/power";
 import { Point } from "../models/point";
-import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "./driver.service";
 import {
   LIGHT_RAIN,
   QUALITY_PIXEL_RATIO,
@@ -153,17 +161,6 @@ const GO_DURATION = 800;
 const CAMERA_FOV = 100;
 const CAMERA_BOOST_FOV = 22;
 const CAMERA_BOOST_EASE = 120;
-/**
- * Slipstream: right behind another kart (map pixels: between NEAR and FAR ahead, less
- * than WIDE sideways) going fast, for DRAFT_TICKS: a boost
- */
-const DRAFT_NEAR = 10;
-const DRAFT_FAR = 70;
-const DRAFT_WIDE = 9;
-const DRAFT_MIN_SPEED = 0.6;
-const DRAFT_TICKS = 70;
-const DRAFT_BOOST = 1.3;
-const DRAFT_BOOST_TIME = 1000;
 /** AI pace by the gap to the player (checkpoints): far ahead, far behind */
 const PACE_GAP = 2;
 const PACE_AHEAD = 0.95;
@@ -363,7 +360,7 @@ export class GameService {
   /** The next power failure (ms) */
   private blackoutAt = 0;
   /** The object key was held at the last tick (one use per press) */
-  private powerHeld = false;
+  private readonly powerKey = new PowerKey();
   /** The challenge can't be won anymore: the race stops */
   private challengeFailed = false;
   /** The player's kart leaning into a turn: -1 (right) to 1 (left) */
@@ -478,7 +475,7 @@ export class GameService {
       this.slipstreamBoost.set(0);
       this.challengeFailed = false;
       this.playerLean = 0;
-      this.powerHeld = false;
+      this.powerKey.release();
       this.blackoutAt = 0;
       this.blackout.set(0);
       this.playerPower.set(null);
@@ -1052,14 +1049,14 @@ export class GameService {
       if (racer.ai) {
         const actions = spinning
           ? GameService.SPIN_ACTIONS
-          : this.poisonAi(racer, this.trapAi(racer, now), now);
+          : poisonAi(racer, this.trapAi(racer, now), now);
         this.applyActions(racer, actions);
         this.powers?.updateAi(racer, now);
       } else {
         const input = this.controlsService.getAction();
         const actions = spinning ? GameService.SPIN_ACTIONS : input;
         this.applyActions(racer, actions);
-        this.usePower(racer, input, now);
+        this.powerKey.press(this.powers, racer, input, now);
         this.defineDriverMaterial(actions, now);
         this.defineDriverSound();
       }
@@ -1108,15 +1105,15 @@ export class GameService {
 
   /** An AI's driving: along the racing line, or after a box or a kart (a battle) */
   private aiActions(racer: Racer, now: number): Actions {
-    const topSpeed = this.topSpeed(racer);
+    const top = topSpeed(racer);
     if (!this.race.rules.battle) {
-      return getAiActions(racer, this.line, topSpeed);
+      return getAiActions(racer, this.line, top);
     }
     // (each AI on its own tick: the paths are spread)
     const turn = this.race.racers.indexOf(racer) * 3;
     const custom = this.arenaMode?.aiTarget?.(racer, now) ?? null;
     if (custom) {
-      return this.driveTo(racer, custom, topSpeed, turn);
+      return this.driveTo(racer, custom, top, turn);
     }
     let goal = this.goals.get(racer) ?? null;
     const since = this.goalSince.get(racer) ?? now;
@@ -1150,7 +1147,7 @@ export class GameService {
     const target = goalPoint(goal);
     // Nothing in the way: straight to it, else along the way found
     if (clearPath(racer, target, (a, b) => this.aiPassable(a, b))) {
-      return driveTowards(racer, target, topSpeed, true);
+      return driveTowards(racer, target, top, true);
     }
     const path = this.paths.get(racer) ?? [];
     while (
@@ -1159,7 +1156,7 @@ export class GameService {
     ) {
       path.shift();
     }
-    return driveTowards(racer, path[0] ?? target, topSpeed, true);
+    return driveTowards(racer, path[0] ?? target, top, true);
   }
 
   /**
@@ -2107,38 +2104,10 @@ export class GameService {
     [MoveAction.no_turn]: true,
   };
 
-  /** The player's object key: one use per press */
-  private usePower(racer: Racer, input: Actions, now: number) {
-    const pressed = !!input[MoveAction.object];
-    if (pressed && !this.powerHeld) {
-      // (holding back: a potion is dropped behind instead of thrown ahead)
-      this.powers?.use(
-        racer,
-        now,
-        input[MoveAction.go_backward] ? "back" : "forward"
-      );
-    }
-    this.powerHeld = pressed;
-  }
-
   /** An AI's driving, careful before the traps (waits for a laser to stop...) */
   private trapAi(racer: Racer, now: number): Actions {
     const actions = this.aiActions(racer, now);
     return this.traps ? this.traps.aiActions(racer, actions) : actions;
-  }
-
-  /** A poisoned AI can't see well: it zigzags */
-  private poisonAi(racer: Racer, actions: Actions, now: number): Actions {
-    if (racer.poisonUntil <= now) {
-      return actions;
-    }
-    const left = Math.floor(now / 260) % 2 === 0;
-    return {
-      ...actions,
-      [MoveAction.turn_left]: left,
-      [MoveAction.turn_right]: !left,
-      [MoveAction.no_turn]: false,
-    };
   }
 
   /** The floor's traps: conveyor belts push the karts, toxic puddles poison them */
@@ -2187,9 +2156,7 @@ export class GameService {
           // (fewer hearts left: better objects)
           return 1 - racer.hearts / battle.hearts;
         }
-        const index = this.ranking.indexOf(racer);
-        const count = this.race.racers.length;
-        return index < 0 || count < 2 ? 0.5 : index / (count - 1);
+        return rankShare(this.ranking, racer);
       },
       swap: (a, b) => this.swapKarts(a, b),
       draw: this.race.rules.battle?.crazy
@@ -2197,55 +2164,22 @@ export class GameService {
         : undefined,
       onHit: (racer, now, by) => this.loseHeart(racer, now, by),
       sound: (kind) => {
-        if (kind !== "hit") {
-          this.audioService.playSound(
-            kind === "pickup" ? SoundKey.bonus : SoundKey.superbonus
-          );
+        const key = powerSound(kind);
+        if (key !== null) {
+          this.audioService.playSound(key);
         }
       },
     };
   }
 
-  /** Two karts swap their places: where they are, where they head, their progress */
+  /** Two karts swap their places (the magic hat): the AIs find their line again */
   private swapKarts(a: Racer, b: Racer) {
-    const keys = [
-      "x",
-      "y",
-      "prevX",
-      "prevY",
-      "rotation",
-      "prevRotation",
-      "heading",
-      "angle",
-      "nbCheckpoint",
-      "checkpoint",
-      "turn",
-      "lastDryX",
-      "lastDryY",
-      "h",
-      "prevH",
-      "vz",
-      "airborne",
-    ] as const;
-    for (const key of keys) {
-      const value = a[key];
-      (a as unknown as Record<string, unknown>)[key] = b[key];
-      (b as unknown as Record<string, unknown>)[key] = value;
-    }
+    swapKarts(a, b);
     for (const racer of [a, b]) {
       if (racer.ai && this.line) {
         racer.ai.lineIndex = nearestLineIndex(racer, this.line);
       }
     }
-  }
-
-  /** Speed of a kart at full throttle on the road (its pace for an AI) */
-  private topSpeed(racer: Racer): number {
-    return (
-      ((MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
-        (racer.ai?.pace ?? 1)) /
-      racer.difficulty
-    );
   }
 
   /**
@@ -2265,42 +2199,22 @@ export class GameService {
   }
 
   /**
-   * Slipstream: a kart going fast right behind another one fills its gauge; full, it
-   * gets a boost
+   * Slipstream (race/slipstream.ts): a kart going fast right behind another one fills
+   * its gauge; full, it gets a boost
    */
   private updateSlipstream() {
-    const racers = this.active;
-    for (const racer of racers) {
-      const fast = racer.speed > this.topSpeed(racer) * DRAFT_MIN_SPEED;
-      const fx = Math.sin(racer.angle);
-      const fy = Math.cos(racer.angle);
-      const behind =
-        fast &&
-        racer.fallStart < 0 &&
-        racers.some((other) => {
-          if (other === racer || other.fallStart >= 0) {
-            return false;
-          }
-          const dx = other.x - racer.x;
-          const dy = other.y - racer.y;
-          const ahead = dx * fx + dy * fy;
-          const side = Math.abs(dx * fy - dy * fx);
-          return ahead > DRAFT_NEAR && ahead < DRAFT_FAR && side < DRAFT_WIDE;
-        });
-      racer.draftTicks = behind
-        ? racer.draftTicks + 1
-        : Math.max(0, racer.draftTicks - 2);
-      if (racer.draftTicks >= DRAFT_TICKS) {
-        racer.draftTicks = 0;
-        this.racerService.setBonus(racer, DRAFT_BOOST, DRAFT_BOOST_TIME);
+    updateSlipstream(
+      this.active,
+      topSpeed,
+      (racer, amount, duration) =>
+        this.racerService.setBonus(racer, amount, duration),
+      (racer) => {
         if (!racer.ai) {
           this.slipstreamBoost.set(performance.now());
         }
       }
-    }
-    // (in 1/20ths: the signal notifies the HUD only when it changes)
-    const gauge = Math.round((this.race.player.draftTicks / DRAFT_TICKS) * 20);
-    this.slipstream.set(gauge / 20);
+    );
+    this.slipstream.set(slipstreamGauge(this.race.player));
   }
 
   private pushKart(racer: Racer, dx: number, dy: number) {

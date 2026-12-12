@@ -6,6 +6,7 @@ import {
   MeshBasicMaterial,
   NearestFilter,
   PlaneGeometry,
+  Quaternion,
   RingGeometry,
   Scene,
   SphereGeometry,
@@ -13,6 +14,7 @@ import {
   SpriteMaterial,
   Texture,
   TextureLoader,
+  Vector3,
 } from "three";
 import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
@@ -92,6 +94,14 @@ const STAR_ZONE = { across: 80, along: 55, ahead: 45, time: 2000 };
 const DROP_BEHIND = 9;
 const OWNER_SAFE = 1200;
 
+/**
+ * On a relief (the island's): what lies on the road (a slick, a ring) is tilted to
+ * the ground's slope, read this far each way (map pixels), and drawn this much over it
+ */
+const RELIEF_REACH = 5;
+const RELIEF_LIFT = 1.3;
+const UP = new Vector3(0, 0, 1);
+
 /** What the game gives the objects: the world around them */
 export interface PowerHost {
   heightAt(x: number, y: number): number;
@@ -109,6 +119,11 @@ export interface PowerHost {
   draw?(racer: Racer): PowerId;
   /** A kart was hit (it spins out) */
   onHit?(racer: Racer, now: number, by: Racer | null): void;
+  /**
+   * A barrier nothing flies through, that is no wall of the ground (a race's dome on
+   * the island): the hat turns back there, no star falls beyond
+   */
+  barrier?(x: number, y: number): boolean;
 }
 
 export interface PowersOptions {
@@ -118,6 +133,11 @@ export interface PowersOptions {
   respawn?: number;
   /** The circuit's anti-gravity sections: what lies on them drawn on their surface */
   surface?: SurfacePlacer | null;
+  /**
+   * The ground is a relief (the island's, not a flat map): what lies on the road is
+   * tilted to its slope
+   */
+  relief?: boolean;
 }
 
 interface Box {
@@ -242,6 +262,9 @@ export class Powers {
 
   private readonly boxRespawn: number;
   private readonly surface: SurfacePlacer | null;
+  private readonly relief: boolean;
+  private readonly normal = new Vector3();
+  private readonly spin = new Quaternion();
 
   /**
    * `racers`: the karts in play (an arena takes the ones knocked out off this list)
@@ -255,6 +278,7 @@ export class Powers {
   ) {
     this.boxRespawn = options.respawn ?? BOX_RESPAWN;
     this.surface = options.surface ?? null;
+    this.relief = options.relief ?? false;
     if (options.spots) {
       const material = this.spriteMaterial(IMG + "item-box.png");
       for (const spot of options.spots) {
@@ -262,6 +286,21 @@ export class Powers {
       }
     } else if (line) {
       this.placeBoxes(line);
+    }
+  }
+
+  /**
+   * A pause over (`waited` ms): what waits on the road, the boxes taken and the
+   * effects are as old as before it
+   */
+  shift(waited: number) {
+    for (const box of this.boxes) {
+      box.takenAt += waited;
+    }
+    for (const thing of this.things) {
+      if ("at" in thing) {
+        thing.at += waited;
+      }
     }
   }
 
@@ -901,6 +940,15 @@ export class Powers {
           thing.vx = (dx / dist) * speed;
           thing.vy = (dy / dist) * speed;
         }
+        // (a barrier ahead: it turns back at once)
+        if (
+          thing.ticks <= HAT_OUT_TICKS &&
+          this.host.barrier?.(thing.x + thing.vx, thing.y + thing.vy)
+        ) {
+          thing.ticks = HAT_OUT_TICKS;
+          thing.vx = 0;
+          thing.vy = 0;
+        }
         thing.x += thing.vx;
         thing.y += thing.vy;
         thing.sprite.material.rotation += 0.35;
@@ -949,6 +997,10 @@ export class Powers {
             sprite.userData["x"],
             sprite.userData["y"],
             lerp(30, 0, phase)
+          );
+          sprite.visible = !this.host.barrier?.(
+            sprite.userData["x"],
+            sprite.userData["y"]
           );
         }
         for (const racer of this.racers) {
@@ -1112,8 +1164,25 @@ export class Powers {
     spin = 0,
     ground = this.host.heightAt(x, y)
   ) {
-    if (!this.surface?.place(object, x, y, ground, z, orient, spin)) {
-      object.position.set(x, -y, ground + z);
+    if (this.surface?.place(object, x, y, ground, z, orient, spin)) {
+      return;
+    }
+    object.position.set(x, -y, ground + z);
+    if (orient && this.relief) {
+      // (the slope: the heights a little each way; world y is the map's -y)
+      const at = (px: number, py: number) => this.host.heightAt(px, py);
+      const r = RELIEF_REACH;
+      this.normal
+        .set(
+          (at(x - r, y) - at(x + r, y)) / (2 * r),
+          (at(x, y + r) - at(x, y - r)) / (2 * r),
+          1
+        )
+        .normalize();
+      object.quaternion
+        .setFromUnitVectors(UP, this.normal)
+        .multiply(this.spin.setFromAxisAngle(UP, spin));
+      object.position.addScaledVector(this.normal, RELIEF_LIFT);
     }
   }
 
@@ -1172,9 +1241,17 @@ export class Powers {
       alphaTest: 0.05,
       depthWrite: false,
       side: DoubleSide,
+      ...this.reliefOffset(),
     });
     this.materials.push(material);
     return material;
+  }
+
+  /** On a relief: what lies on the ground drawn over it (its low-poly faces) */
+  private reliefOffset() {
+    return this.relief
+      ? { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }
+      : {};
   }
 
   private meshMaterial(color: number, opacity: number): MeshBasicMaterial {
@@ -1185,6 +1262,7 @@ export class Powers {
       depthWrite: false,
       side: DoubleSide,
       blending: AdditiveBlending,
+      ...this.reliefOffset(),
     });
     this.materials.push(material);
     return material;

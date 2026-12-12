@@ -20,18 +20,17 @@ import { GameService } from "../services/game.service";
 import { ControlsService } from "../services/controls.service";
 import { RaceService } from "../services/race.service";
 import { Rules } from "../models/rules";
-import { POWERS, POWER_IDS } from "../models/power";
+import { POWERS } from "../models/power";
 import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
 import { GamepadService, PAD } from "../services/gamepad.service";
-import {
-  KeyCapComponent,
-  PadButtonComponent,
-} from "../../shared/pad-key/pad-key.component";
+import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
 import { ReplayAnimationDirective } from "../../shared/directives/replay-animation.directive";
+import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
+import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import {
   BUTTON_SCALE,
   SettingsService,
@@ -53,8 +52,9 @@ import {
     LapTimePipe,
     ReplayAnimationDirective,
     SpeedometerComponent,
-    KeyCapComponent,
     PadButtonComponent,
+    PowerSlotComponent,
+    RaceFxComponent,
   ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
@@ -83,6 +83,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly slipstream = this.gameService.slipstream;
   public readonly slipstreamBoost = this.gameService.slipstreamBoost;
   /** The object held (item boxes), drawn like a slot machine; the blurred view */
+  public readonly powerId = this.gameService.playerPower;
   public readonly power = computed(() => {
     const id = this.gameService.playerPower();
     return id ? POWERS[id] : null;
@@ -91,7 +92,6 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly powerRolling = this.gameService.playerPowerRolling;
   public readonly poisoned = this.gameService.poisoned;
   public readonly blackout = this.gameService.blackout;
-  public readonly powerIcons = POWER_IDS.map((id) => POWERS[id].icon);
   /** Item boxes in this race */
   public readonly hasItems = computed(() => !!this.race()?.rules.items);
   public readonly bestLapTime = computed(() => {

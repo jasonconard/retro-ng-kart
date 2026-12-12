@@ -7,7 +7,8 @@ import { Point } from "../../models/point";
  * circuit raced where it lies, under a dome, instead of on its map apart. Everything
  * its race needs comes from the file, in the island's frame (map px): its start and
  * starting grid, its checkpoints and the lines driven through (`gates`), its racing
- * line (the AI karts', the respawns'), its dome's outline. Nothing is computed here.
+ * line (the AI karts', the respawns'), its item boxes' places, its music, its dome's
+ * outline. Nothing is computed here.
  *
  * A circuit is raced on the island when it is in the file: the others keep their map
  * apart (the hub's page asks HubService.raceCourse).
@@ -33,6 +34,11 @@ export interface HubRaceEntry {
   clearance: number[];
   /** For each checkpoint, the index of the line's point on it */
   checkpointIndexes: number[];
+  /** Its item boxes, where its race on its map has them: [x, y] (none: an older file) */
+  boxes?: [number, number][];
+  /** Its race's music (its map's), its volume */
+  music?: string | null;
+  musicVolume?: number;
   /** Its dome's outline, a closed polygon: x, y, x, y... */
   dome: number[];
   /** The dome's bounding box: x0, y0, x1, y1 */
@@ -53,6 +59,11 @@ export interface HubRaceCourse {
   checkpoints: Checkpoint[];
   /** The AI karts' line; its `sealedCheckpoints` are the lines driven through */
   racingLine: RacingLine;
+  /** Its item boxes' places (none: a race without objects) */
+  boxes: Point[];
+  /** Its race's music (null: none), its volume */
+  music: string | null;
+  musicVolume: number;
   dome: Point[];
   box: [number, number, number, number];
 }
@@ -112,6 +123,11 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
       checkpointIndexes: [...indexes],
       sealedCheckpoints: gates,
     },
+    boxes: (entry.boxes ?? [])
+      .filter((box) => finite([box[0], box[1]]))
+      .map(([x, y]) => ({ x, y })),
+    music: entry.music || null,
+    musicVolume: Number.isFinite(entry.musicVolume) ? entry.musicVolume : 0.5,
     dome,
     box: [...entry.box],
   };

@@ -9,6 +9,9 @@ import { AudioService } from "../../services/audio.service";
 import { RacerService } from "../../services/racer.service";
 import { TerrainProvider } from "../../terrain/terrain-provider";
 import { CARRY_RELEASE } from "../../world/magnets";
+import { PowerHost, Powers } from "../../world/powers";
+import { DRAFT_BOOST, DRAFT_TICKS } from "../../race/slipstream";
+import { Scene } from "three";
 import {
   COUNTDOWN_DURATION,
   HubRace,
@@ -74,6 +77,10 @@ function ringCourse(): HubRaceCourse {
       checkpointIndexes: indexes,
       sealedCheckpoints: gates,
     },
+    // (a row of boxes across the line, a third of the lap on)
+    boxes: [-12, -4, 4, 12].map((offset) => at(2.1, RADIUS + offset)),
+    music: "assets/m4a/ring.m4a",
+    musicVolume: 0.4,
     dome: Array.from({ length: 24 }, (_, i) =>
       at((i / 24) * 2 * Math.PI, DOME)
     ),
@@ -141,6 +148,7 @@ describe("HubRace", () => {
   let now: number;
   let input: Actions;
   let carried: [Racer, HubRaceNotice][];
+  let bonuses: [Racer, number][];
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -160,6 +168,7 @@ describe("HubRace", () => {
     now = 10_000;
     input = {};
     carried = [];
+    bonuses = [];
   });
 
   afterEach(() => {
@@ -196,6 +205,10 @@ describe("HubRace", () => {
       resetHeight: (racer) => racerService.resetHeight(racer),
       cancelDrift: (racer) => racerService.cancelDrift(racer),
       push: (racer, dx, dy) => racerService.push(racer, dx, dy),
+      setBonus: (racer, amount, duration) => {
+        bonuses.push([racer, amount]);
+        racerService.setBonus(racer, amount, duration);
+      },
       playerActions: () => input,
       heightAt: (x, y) => terrain.heightAt(x, y),
       ground: (x, y) => terrain.ground(x, y),
@@ -487,6 +500,210 @@ describe("HubRace", () => {
     expect(race.startTime).toBe(startTime + 5000);
     now += 5000;
     expect(race.hud(now).countdown).toBe(3);
+  });
+
+  /** The race's objects, as HubService gives them (its powerHost) */
+  function withItems(race: HubRace): Powers {
+    const powerHost: PowerHost = {
+      heightAt: () => 0,
+      isWall: (x, y) => race.outside(x, y),
+      barrier: (x, y) => race.outside(x, y),
+      setBonus: (racer, amount, duration) =>
+        racerService.setBonus(racer, amount, duration),
+      push: (racer, dx, dy) => race.push(racer, dx, dy),
+      rankOf: (racer) => race.rankOf(racer),
+      swap: (a, b) => race.swap(a, b),
+      sound: () => undefined,
+    };
+    const powers = new Powers(new Scene(), race.racers, powerHost, null, {
+      spots: race.course.boxes,
+      relief: true,
+    });
+    race.items = powers;
+    return powers;
+  }
+
+  it("the item boxes: the AIs take them on their line and use their objects", () => {
+    const race = start(ringCourse());
+    const powers = withItems(race);
+    expect(race.hud(now).items).toBe(true);
+    expect(powers.availableBoxes(now)).toHaveLength(4);
+    const ais = race.racers.filter((racer) => racer.ai);
+    const held = new Set<Racer>();
+    const used = new Set<Racer>();
+    run(race, 60 * 90, () => {
+      for (const racer of ais) {
+        if (racer.power !== null) {
+          held.add(racer);
+        } else if (held.has(racer)) {
+          used.add(racer);
+        }
+      }
+      return used.size > 0;
+    });
+    expect(held.size).toBeGreaterThan(0);
+    expect(used.size).toBeGreaterThan(0);
+    // (nobody was thrown out of the dome by an object)
+    expect(race.racers.every((racer) => !race.outside(racer.x, racer.y))).toBe(
+      true
+    );
+  });
+
+  it("the player's object: taken at a box, shown on the HUD, used by its key once a press", () => {
+    const course = ringCourse();
+    const race = start(course, { ...RULES, opponents: 0 });
+    const player = race.player;
+    // (a box on its place of the grid: taken as the race starts)
+    course.boxes = [{ x: player.x, y: player.y }];
+    withItems(race);
+    run(race, Math.ceil(COUNTDOWN_DURATION / STEP) - 2);
+    expect(player.power).toBeNull();
+    run(race, 4);
+    expect(player.power).not.toBeNull();
+    expect(race.hud(now).power).toBe(player.power);
+    expect(race.hud(now).powerRolling).toBe(true);
+    // (still drawn: the key does nothing)
+    input = { [MoveAction.object]: true };
+    run(race, 2);
+    expect(player.power).not.toBeNull();
+    input = {};
+    run(race, 90);
+    expect(race.hud(now).powerRolling).toBe(false);
+    player.power = "shuriken";
+    player.powerUses = 3;
+    input = { [MoveAction.object]: true };
+    run(race, 5);
+    expect(player.powerUses).toBe(2);
+    expect(race.hud(now).powerUses).toBe(2);
+    input = {};
+    run(race, 1);
+    input = { [MoveAction.object]: true };
+    run(race, 1);
+    expect(player.powerUses).toBe(1);
+    // (a boost: the carrot)
+    input = {};
+    run(race, 1);
+    player.power = "carrot";
+    player.powerUses = 1;
+    input = { [MoveAction.object]: true };
+    run(race, 1);
+    expect(player.power).toBeNull();
+    expect(player.bonus).toBeGreaterThan(1);
+  });
+
+  it("an object hits: the kart spins without control, a poisoned AI zigzags", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 1 });
+    const powers = withItems(race);
+    run(race, Math.ceil(COUNTDOWN_DURATION / STEP) + 30);
+    const [player, ai] = race.racers;
+    expect(powers.hit(player, now, 800)).toBe(true);
+    input = { [MoveAction.go_forward]: true, [MoveAction.turn_left]: true };
+    const rotation = player.rotation;
+    run(race, 20);
+    expect(player.rotation).toBeCloseTo(rotation, 5);
+    expect(race.hud(now).poisoned).toBe(false);
+    player.poisonUntil = now + 500;
+    expect(race.hud(now).poisoned).toBe(true);
+    // (the AI: it turns one way then the other, not along its line)
+    ai.poisonUntil = now + 2000;
+    const turns = new Set<number>();
+    let last = ai.rotation;
+    for (let i = 0; i < 60; i++) {
+      run(race, 1);
+      turns.add(Math.sign(((ai.rotation - last + 540) % 360) - 180));
+      last = ai.rotation;
+    }
+    expect(turns.has(1) && turns.has(-1)).toBe(true);
+  });
+
+  it("the magic hat's swap: the two karts' places and progress, each on its line", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 1 });
+    withItems(race);
+    run(race, Math.ceil(COUNTDOWN_DURATION / STEP) + 60 * 6);
+    const [player, ai] = race.racers;
+    const before = {
+      player: [player.x, player.y, player.nbCheckpoint],
+      ai: [ai.x, ai.y, ai.nbCheckpoint],
+    };
+    expect(ai.nbCheckpoint).toBeGreaterThan(player.nbCheckpoint);
+    race.swap(player, ai);
+    expect([player.x, player.y, player.nbCheckpoint]).toEqual(before.ai);
+    expect([ai.x, ai.y, ai.nbCheckpoint]).toEqual(before.player);
+    const points = race.course.racingLine.points;
+    const near = points[ai.ai.lineIndex];
+    expect(Math.hypot(near.x - ai.x, near.y - ai.y)).toBeLessThan(60);
+    // (the player, now ahead, is not taken for having missed a checkpoint)
+    input = {};
+    run(race, 30);
+    expect(race.carrying(player)).toBe(false);
+  });
+
+  it("the dome stops what is thrown: a shuriken is gone there, the hat turns back", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 0 });
+    const powers = withItems(race);
+    run(race, Math.ceil(COUNTDOWN_DURATION / STEP) + 2);
+    const player = race.player;
+    // (off the road's outer edge, heading out: the dome 40 px ahead)
+    player.x = player.prevX = CENTRE + DOME - 40;
+    player.y = player.prevY = CENTRE;
+    player.rotation = player.heading = 90;
+    player.angle = Math.PI / 2;
+    const things = () =>
+      (
+        powers as unknown as {
+          things: { kind: string; x: number; y: number }[];
+        }
+      ).things;
+    player.power = "shuriken";
+    player.powerUses = 1;
+    powers.use(player, now);
+    expect(things().map((thing) => thing.kind)).toEqual(["shuriken"]);
+    let furthest = 0;
+    for (let i = 0; i < 40 && things().length > 0; i++) {
+      furthest = Math.max(furthest, things()[0].x);
+      now += STEP;
+      powers.update(now);
+    }
+    expect(things()).toHaveLength(0);
+    expect(furthest).toBeLessThan(CENTRE + DOME);
+    player.power = "magicHat";
+    player.powerUses = 1;
+    powers.use(player, now);
+    for (let i = 0; i < 120 && things().length > 0; i++) {
+      expect(race.outside(things()[0].x, things()[0].y)).toBe(false);
+      now += STEP;
+      powers.update(now);
+    }
+    expect(things()).toHaveLength(0);
+  });
+
+  it("the slipstream: right behind a kart going fast, the gauge fills, then a boost", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 1 });
+    run(race, Math.ceil(COUNTDOWN_DURATION / STEP) + 60 * 4);
+    const [player, ai] = race.racers;
+    expect(race.draft).toBe(0);
+    let gauge = 0;
+    for (let i = 0; i < DRAFT_TICKS + 20 && race.draftBoostAt === 0; i++) {
+      // (kept 25 px behind the AI, at its speed)
+      const angle = (ai.rotation * Math.PI) / 180;
+      player.x = ai.x - Math.sin(angle) * 25;
+      player.y = ai.y - Math.cos(angle) * 25;
+      player.rotation = player.heading = ai.rotation;
+      player.accelerationLevel = ai.accelerationLevel;
+      player.checkpoint = ai.checkpoint;
+      player.nbCheckpoint = ai.nbCheckpoint;
+      input = { [MoveAction.go_forward]: true };
+      run(race, 1);
+      gauge = Math.max(gauge, race.draft);
+    }
+    expect(gauge).toBeGreaterThan(0.8);
+    expect(race.draftBoostAt).toBe(now);
+    expect(
+      bonuses.some(
+        ([racer, amount]) => racer === player && amount === DRAFT_BOOST
+      )
+    ).toBe(true);
+    expect(player.draftTicks).toBe(0);
   });
 
   it("races.json: the circuits raced on the island hold together", async () => {

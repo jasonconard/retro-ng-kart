@@ -94,6 +94,8 @@ class FakeHub {
   /** A race run on the island itself (HubService.startRace): none by default */
   raceHud = signal<HubRaceHud | null>(null);
   raceResult = signal<RaceResult | null>(null);
+  raceSlipstream = signal(0);
+  raceSlipstreamBoost = signal(0);
   racing = () => this.raceHud() !== null;
   raceCourse = vi.fn<(id: string) => object | null>(() => null);
   startRace = vi.fn<(id: string, rules: Rules) => Promise<boolean>>(() => {
@@ -125,6 +127,11 @@ function raceHud(): HubRaceHud {
     lapTimes: [],
     notice: null,
     finished: false,
+    items: true,
+    power: null,
+    powerUses: 0,
+    powerRolling: false,
+    poisoned: false,
   };
 }
 
@@ -333,7 +340,7 @@ describe("HubPageComponent: the pause menu", () => {
       );
     });
 
-    it("races where it lies: the island's page stays, its own laps, no object", async () => {
+    it("races where it lies: the island's page stays, its own laps, its objects", async () => {
       const state = TestBed.inject(MenuStateService);
       state.difficultyId.set("cc150");
       fixture.componentInstance.enter(site as IslandSite);
@@ -346,7 +353,7 @@ describe("HubPageComponent: the pause menu", () => {
       expect(rules.difficulty).toBe(Difficulty.cc150);
       expect(rules.laps).toBe(state.raceRules().laps);
       expect(rules.opponents).toBe(7);
-      expect(rules.items).toBe(false);
+      expect(rules.items).toBe(true);
       // Its HUD: the lap and the position in the row, the countdown, the standings
       expect(element.querySelector(".race-lap").textContent).toContain(
         "Tour 1 / 3"
@@ -358,6 +365,43 @@ describe("HubPageComponent: the pause menu", () => {
       expect(
         element.querySelectorAll("app-hub-race-hud .standings li").length
       ).toBe(2);
+    });
+
+    it("shows the races' HUD of the object held, the poison and the slipstream", async () => {
+      fixture.componentInstance.enter(site as IslandSite);
+      await fixture.whenStable();
+      const slot = () => element.querySelector("app-power-slot.race-power");
+      expect(slot()).not.toBeNull();
+      expect(slot().classList.contains("full")).toBe(false);
+      expect(element.querySelector("app-race-fx .poison")).toBeNull();
+      expect(element.querySelector("app-race-fx .wind")).toBeNull();
+      hub.raceHud.set({
+        ...raceHud(),
+        countdown: null,
+        power: "shuriken",
+        powerUses: 3,
+        poisoned: true,
+      });
+      hub.raceSlipstream.set(0.5);
+      hub.raceSlipstreamBoost.set(1234);
+      await fixture.whenStable();
+      expect(slot().classList.contains("full")).toBe(true);
+      expect(slot().querySelector(".name").textContent).toContain("Shuriken");
+      expect(slot().querySelector(".uses").textContent).toContain("3");
+      expect(element.querySelector("app-race-fx .poison")).not.toBeNull();
+      expect(element.querySelector("app-race-fx .wind")).not.toBeNull();
+      expect(element.querySelector("app-race-fx .wind.burst")).not.toBeNull();
+      // (still drawn: the slot machine)
+      hub.raceHud.set({ ...raceHud(), power: "oil", powerRolling: true });
+      await fixture.whenStable();
+      expect(slot().querySelector(".reel")).not.toBeNull();
+      // (a race without objects: no slot; the island again: nothing left)
+      hub.raceHud.set({ ...raceHud(), items: false });
+      await fixture.whenStable();
+      expect(slot()).toBeNull();
+      hub.raceHud.set(null);
+      await fixture.whenStable();
+      expect(element.querySelector("app-race-fx")).toBeNull();
     });
 
     it("keeps the other circuits on their map apart", () => {

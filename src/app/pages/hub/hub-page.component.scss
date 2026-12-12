@@ -344,6 +344,27 @@
     height: 84px;
     font-size: 16px;
   }
+
+  // (a race's object: the races' button)
+  &.item {
+    border-color: rgba(255, 79, 160, 0.7);
+    font-size: 22px;
+
+    img {
+      width: 40px;
+      height: 40px;
+      image-rendering: pixelated;
+    }
+  }
+}
+
+// A race on the island: the object held (shared/power-slot), under the HUD's row
+.race-power {
+  position: absolute;
+  z-index: 19;
+  top: calc(var(--safe-top) + 78px);
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 // ---- A touch screen: the thumbs' zones kept free (the design « HUD tactile ») ----
@@ -479,6 +500,10 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
   .site {
     top: $under-bar;
     max-width: calc(100% - 2 * var(--map) - 64px);
+  }
+
+  .race-power {
+    top: $under-bar;
   }
 
   .play {

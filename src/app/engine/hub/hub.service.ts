@@ -99,7 +99,7 @@ import {
   HubFeaturesHost,
   loadFeatures,
 } from "./hub-features";
-import { spinKart } from "../traps/trap";
+import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Actions } from "../ai/ai-driver";
@@ -130,6 +130,9 @@ import {
   RACE_RESPAWN_DELAY,
 } from "./race/hub-race";
 import { HubDome } from "./race/hub-dome";
+import { PowerHost, Powers } from "../world/powers";
+import { SurfacePlacer } from "../world/antigravity-place";
+import { clearItems, powerSound } from "../race/kart-items";
 
 /**
  * The hub: a vast low-poly island the player drives across freely (no laps, no
@@ -296,6 +299,9 @@ export class HubService {
    */
   readonly raceHud = signal<HubRaceHud | null>(null);
   readonly raceResult = signal<RaceResult | null>(null);
+  /** The race's slipstream: the player's gauge (0..1), the time of its last boost */
+  readonly raceSlipstream = signal(0);
+  readonly raceSlipstreamBoost = signal(0);
   readonly error = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
@@ -419,6 +425,8 @@ export class HubService {
   /** The circuits raced on the island itself (races.json), the race run now */
   private races: HubRaceCourse[] = [];
   private race: HubRace | null = null;
+  /** The race's item boxes and their objects (null: none, no race) */
+  private powers: Powers | null = null;
   private raceStarting = false;
   /** Its dome (and the last one, sinking back), its magnet carrying the karts back */
   private dome: HubDome | null = null;
@@ -590,6 +598,7 @@ export class HubService {
         // (a race: every kart's clocks, its start, its dome)
         this.race.shift(this.pausedAt, waited);
         this.dome?.shift(waited);
+        this.powers?.shift(waited);
       } else {
         if (player.spinUntil > this.pausedAt) {
           player.spinUntil += waited;
@@ -602,6 +611,14 @@ export class HubService {
       this.pausedAt = -1;
     }
     this.paused = paused;
+    if (this.race) {
+      // (the race's music waits where it was, as the races' own pause)
+      if (paused) {
+        this.audio.pauseSound(SoundKey.stageMusic);
+      } else {
+        this.audio.resumeSound(SoundKey.stageMusic);
+      }
+    }
     if (paused && silent) {
       this.silent = true;
       this.audio.stopSound(SoundKey.engine);
@@ -1919,7 +1936,11 @@ export class HubService {
         !!this.terrain &&
         this.terrain.ground(x, y) <= WALL &&
         !this.terrain.isWater(x, y),
-      hit: (racer, now) => spinKart(racer, now),
+      // (a race with objects: a shield takes the hit)
+      hit: (racer, now) =>
+        this.powers
+          ? this.powers.hit(racer, now, HIT_SPIN)
+          : spinKart(racer, now),
       hopHeight: (racer, now) => this.racerService.getJumpHeight(racer, now),
       active: () => true,
       fall: (racer, now) =>
@@ -2089,6 +2110,7 @@ export class HubService {
       player.turn = 0;
       player.finishTime = null;
       player.difficulty = rules.difficulty;
+      clearItems(player);
       this.racerService.cancelDrift(player);
       if (this.terrain) {
         this.terrain.inside = -1;
@@ -2110,9 +2132,23 @@ export class HubService {
         this.chunks.update(player.x, player.y, LOAD_BUILD_BUDGET);
       }
       this.props.update(player.x, player.y, true);
-      const now = performance.now();
-      this.race = new HubRace(course, rules, racers, this.raceHost(), now);
+      // (launched while the game waits, a teleport's flash: from the pause's start,
+      // its clocks are moved on by the whole pause when it ends)
+      const now = this.raceClock(performance.now());
+      const race = new HubRace(course, rules, racers, this.raceHost(), now);
+      this.race = race;
       this.raceReturn = back;
+      if (rules.items && course.boxes.length > 0) {
+        // The circuit's item boxes where its race has them, on the island's relief
+        const walls = this.features?.antiGravity() ?? null;
+        this.powers = new Powers(scene, racers, this.powerHost(race), null, {
+          spots: course.boxes,
+          surface: walls ? new SurfacePlacer(walls.rig.track) : null,
+          relief: true,
+        });
+        race.items = this.powers;
+      }
+      this.startRaceMusic(course);
       this.oldDome?.dispose();
       this.oldDome = null;
       this.dome = new HubDome(
@@ -2206,10 +2242,17 @@ export class HubService {
     this.raceReturn = null;
     this.raceHud.set(null);
     this.raceResult.set(null);
+    this.raceSlipstream.set(0);
+    this.raceSlipstreamBoost.set(0);
+    // (the boxes, the objects and what they left on the road: gone with the race)
+    this.powers?.dispose();
+    this.powers = null;
     const player = this.player;
     if (!race) {
       return;
     }
+    // (its music stops: the island has none of its own, its sounds go on)
+    this.audio.stopSound(SoundKey.stageMusic);
     for (const racer of race.racers) {
       if (racer !== player && racer.design) {
         racer.design.obj.removeFromParent();
@@ -2233,6 +2276,9 @@ export class HubService {
       player.knockX = 0;
       player.knockY = 0;
       player.difficulty = this.difficulty;
+      player.spinUntil = -1;
+      player.safeUntil = -1;
+      clearItems(player);
       if (player.design) {
         player.design.obj.visible = true;
       }
@@ -2248,6 +2294,8 @@ export class HubService {
       resetHeight: (racer) => this.racerService.resetHeight(racer),
       cancelDrift: (racer) => this.racerService.cancelDrift(racer),
       push: (racer, dx, dy) => this.racerService.push(racer, dx, dy),
+      setBonus: (racer, amount, duration) =>
+        this.racerService.setBonus(racer, amount, duration),
       playerActions: () => {
         this.raceInput = this.controls.getAction();
         return this.raceInput;
@@ -2273,6 +2321,57 @@ export class HubService {
     };
   }
 
+  /**
+   * What the race's objects need of the hub (world/powers.ts): the island's relief
+   * under them, its walls and the dome (nothing flies through), the race's standings
+   */
+  private powerHost(race: HubRace): PowerHost {
+    return {
+      heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
+      isWall: (x, y) =>
+        race.outside(x, y) ||
+        (!!this.terrain &&
+          this.terrain.ground(x, y) <= WALL &&
+          !this.terrain.isWater(x, y)),
+      barrier: (x, y) => race.outside(x, y),
+      setBonus: (racer, amount, duration) =>
+        this.racerService.setBonus(racer, amount, duration),
+      push: (racer, dx, dy) => race.push(racer, dx, dy),
+      rankOf: (racer) => race.rankOf(racer),
+      swap: (a, b) => race.swap(a, b),
+      sound: (kind) => {
+        const key = powerSound(kind);
+        if (key !== null && !this.silent) {
+          this.audio.playSound(key);
+        }
+      },
+    };
+  }
+
+  /**
+   * The circuit's own music (its race's on its map), from the countdown to the
+   * player's finish or the race left; the settings' volumes are the audio service's
+   */
+  private startRaceMusic(course: HubRaceCourse) {
+    this.audio.stopSound(SoundKey.stageFailed);
+    this.audio.stopSound(SoundKey.stageSuccess);
+    if (!course.music) {
+      this.audio.stopSound(SoundKey.stageMusic);
+      return;
+    }
+    this.audio.setSound(SoundKey.stageMusic, {
+      url: course.music,
+      volume: course.musicVolume,
+      loop: true,
+    });
+    // (from its start, a race run again too)
+    this.audio.stopSound(SoundKey.stageMusic);
+    this.audio.playSound(SoundKey.stageMusic);
+    if (this.paused) {
+      this.audio.pauseSound(SoundKey.stageMusic);
+    }
+  }
+
   /** A physics step of the race: every kart, then the island's own things round them */
   private raceTick(race: HubRace, now: number) {
     const player = this.player;
@@ -2284,8 +2383,11 @@ export class HubService {
     this.wading(player);
     // The circuit's traps and belts: on every kart
     this.features?.tick(now, player, race.racers);
+    this.raceSlipstream.set(race.draft);
+    this.raceSlipstreamBoost.set(race.draftBoostAt);
     if (race.result && !this.raceResult()) {
       this.audio.stopSound(SoundKey.drift);
+      this.audio.stopSound(SoundKey.stageMusic);
       this.audio.playSound(SoundKey.stageSuccess);
       this.raceResult.set(race.result);
     }
@@ -2316,6 +2418,7 @@ export class HubService {
     }
     this.dome?.render(now);
     this.magnets?.render(now);
+    this.powers?.render(now);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;

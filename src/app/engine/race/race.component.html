@@ -102,29 +102,13 @@
 
     <!-- The object held: a slot machine while drawn, then its icon -->
     @if (hasItems()) {
-      <div class="hud-power" [class.full]="power()">
-        @if (powerRolling()) {
-          <div class="hud-power-reel">
-            @for (icon of powerIcons; track icon) {
-              <img [src]="icon" alt="" />
-            }
-            <img [src]="powerIcons[0]" alt="" />
-          </div>
-        } @else if (power(); as item) {
-          <img
-            class="hud-power-icon"
-            animate.enter="power-in"
-            [src]="item.icon"
-            [alt]="item.name"
-          />
-          @if (powerUses() > 1) {
-            <span class="hud-power-uses">×{{ powerUses() }}</span>
-          }
-          <span class="hud-power-name"
-            >{{ item.name }} <app-key-cap key="F"
-          /></span>
-        }
-      </div>
+      <app-power-slot
+        class="hud-power"
+        [power]="powerId()"
+        [uses]="powerUses()"
+        [rolling]="powerRolling()"
+        [keyHint]="!isTouchScreen"
+      />
     }
     @if (showFps()) {
       <div class="hud-fps" aria-hidden="true">{{ fps() }} FPS</div>
@@ -136,25 +120,12 @@
         [style.opacity]="blackout()"
       ></div>
     }
-    @if (poisoned()) {
-      <div class="hud-poison" aria-hidden="true"></div>
-    }
-
-    <!-- Slipstream: wind streaks on the edges, thicker as it charges, then a burst -->
-    @if (slipstream() > 0) {
-      <div
-        class="hud-wind"
-        aria-hidden="true"
-        [style.--draft]="slipstream()"
-      ></div>
-    }
-    @if (slipstreamBoost(); as boost) {
-      <div
-        class="hud-wind burst"
-        aria-hidden="true"
-        [kartReplayAnimation]="boost"
-      ></div>
-    }
+    <!-- Poisoned: a green fog; the slipstream: wind streaks, a burst at its boost -->
+    <app-race-fx
+      [poisoned]="poisoned()"
+      [slipstream]="slipstream()"
+      [slipstreamBoost]="slipstreamBoost()"
+    />
 
     @if (lapTimes().length > 0) {
       <ol class="hud-lap-times">

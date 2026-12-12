@@ -2064,17 +2064,24 @@ writes `races.json` beside `island.json` (format 1; the export calls it, or alon
   lap's direction: its centreline, `_centerline`, the island's own anti-gravity corners
   spliced in, `island_zones`, smoothed where the road leaves 24 px), `clearance` (each
   point's distance to the road's edge) and `checkpointIndexes`;
+- `boxes` (its item boxes where its race on its map has them: `item_boxes`, powers.ts
+  `placeBoxes` ported: 4 rows of 4 across the line at 12, 38, 63 and 86 % of the lap,
+  9 px apart, closer where the road is narrow), `music` and `musicVolume` (its map's);
 - `dome` (its outline: the track's reach on a grid of 8 px, the ground it encloses
   filled in, simplified within 9 px: 28 sides for Forêt Potage) and its `box`.
 
 In the engine (`src/app/engine/hub/race/`): `hub-race-data.ts` reads the file
 (`HubService.raceCourse(id)`: null means the map apart), `hub-race.ts` runs the race
-(the races' AI, respawns, bumps and grid on the island's terrain; a kart off the road
-3.5 s, out of the dome or missing a checkpoint is carried back by the magnet),
-`hub-dome.ts` draws the dome. `check_island.py` (`island races`): the file there and up
+(the races' AI, respawns, bumps, grid, objects and slipstream on the island's terrain;
+a kart off the road 3.5 s, out of the dome or missing a checkpoint is carried back by
+the magnet), `hub-dome.ts` draws the dome. The objects are the races' own
+(`world/powers.ts`, its `relief` option: slicks and rings tilted to the slope; its
+host's `barrier`: the dome stops what is thrown), built by `HubService.startRace` on
+`boxes` and gone with the race; the music is played from the countdown to the finish. `check_island.py` (`island races`): the file there and up
 to date, the line a closed loop on the island's road flags, never over the water, each
 checkpoint crossed at its index in lap order, each gate holding its checkpoint, the
-grid on the road before the finish line, the dome a simple outline 40 px beyond the
+16 item boxes on the road, on the line's rows, off the water and 20 px inside the dome,
+the grid on the road before the finish line, the dome a simple outline 40 px beyond the
 line at least. `circuit_races.py --test`: the same on each circuit's own map.
 
 Migrating a circuit:
@@ -2090,8 +2097,9 @@ Migrating a circuit:
    island does not have (Frost Peak's banks are in `features.json` `walls`: fine), its
    tunnels (the hub's tunnel floor follows the player's kart only: `TunnelTerrain`),
    water or void inside its square (the karts are put back on the line, but the dome's
-   outline is the track's reach only), late squares on a deck or a roof, item boxes,
-   slipstream, the race's music. Arenas are not races: not concerned.
+   outline is the track's reach only), late squares on a deck or a roof, an arena's
+   own item spots (`itemSpots`: only the rows across the line are written). Arenas are
+   not races: not concerned.
 
 ### The indoor races' buildings (`race_buildings.py`)
 

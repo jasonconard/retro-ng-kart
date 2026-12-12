@@ -57,6 +57,12 @@ function entry(): HubRaceEntry {
     line,
     clearance: line.filter((_, i) => i % 2 === 0).map(() => 20),
     checkpointIndexes: [10, 30, 51, 0],
+    boxes: [
+      [1030, 1990],
+      [1030, 2010],
+    ],
+    music: "assets/m4a/square.m4a",
+    musicVolume: 0.4,
     dome: [940, 1940, 1160, 1940, 1160, 2160, 940, 2160],
     box: [940, 1940, 1160, 2160],
   };
@@ -86,6 +92,24 @@ describe("races.json (hub-race-data)", () => {
     expect(course.racingLine.clearance.length).toBe(80);
     expect(course.racingLine.checkpointIndexes).toEqual([10, 30, 51, 0]);
     expect(course.dome.length).toBe(4);
+  });
+
+  it("reads its item boxes and its music; an older file has none", () => {
+    const race = decodeRace(entry());
+    expect(race.boxes).toEqual([
+      { x: 1030, y: 1990 },
+      { x: 1030, y: 2010 },
+    ]);
+    expect(race.music).toBe("assets/m4a/square.m4a");
+    expect(race.musicVolume).toBe(0.4);
+    const old = entry();
+    delete old.boxes;
+    delete old.music;
+    delete old.musicVolume;
+    const without = decodeRace(old);
+    expect(without.boxes).toEqual([]);
+    expect(without.music).toBeNull();
+    expect(without.musicVolume).toBe(0.5);
   });
 
   it("the grid is the races' own, turned with the circuit", () => {

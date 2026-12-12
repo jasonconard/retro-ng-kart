@@ -22,6 +22,10 @@ x0, y0; one map px an island px):
   arc: island_zones), smoothed where the road leaves room; `clearance`: each point's
   distance to its road's edge (px: the AI's offsets, ai-driver.ts);
   `checkpointIndexes`: for each checkpoint, the line's point on it;
+- `boxes`: its item boxes, where its race has them (powers.ts placeBoxes, ported:
+  item_boxes): rows of BOXES_PER_ROW across the racing line at BOX_ROWS shares of the
+  lap, as wide as the road leaves room; `music`, `musicVolume`: its race's music (its
+  map's);
 - `dome`: the closed outline (island px) of the wall raised round the circuit while it
   is raced (hub-dome.ts): its track's reach (its centreline, `margin` px beyond its
   road's edge), the ground it encloses included, simplified to a low polygon;
@@ -71,6 +75,14 @@ SEAL_CLEARANCE = 50
 SEAL_OWN_POINTS = 40
 WALL = 0.05
 GRID_PLACES = 8
+#: The item boxes (world/powers.ts placeBoxes: its BOX_ROWS, BOXES_PER_ROW,
+#: BOX_SPACING): rows across the racing line at these shares of a lap, this many
+#: boxes a row, this far apart at most (px), the row's ends BOX_EDGE px off the road's
+#: edge at least
+BOX_ROWS = (0.12, 0.38, 0.63, 0.86)
+BOXES_PER_ROW = 4
+BOX_SPACING = 9.0
+BOX_EDGE = 6.0
 
 
 def raced(circuits=CIRCUITS):
@@ -196,6 +208,24 @@ def racing_line(spec, ground=None):
     indexes.append(0)
     clearance = [room_at(p) for p in points]
     return points, clearance, indexes
+
+
+def item_boxes(points, clearance):
+    """world/powers.ts placeBoxes, ported: the item boxes' places (map px), rows across
+    the racing line (its points from the finish line, their clearance px)"""
+    n = len(points)
+    boxes = []
+    for share in BOX_ROWS:
+        index = int(math.floor(n * share))
+        p, q = points[index], points[(index + 3) % n]
+        length = math.hypot(q[0] - p[0], q[1] - p[1]) or 1.0
+        ax, ay = -(q[1] - p[1]) / length, (q[0] - p[0]) / length
+        room = max(0.0, clearance[index] - BOX_EDGE)
+        spacing = min(BOX_SPACING, 2 * room / (BOXES_PER_ROW - 1))
+        for k in range(BOXES_PER_ROW):
+            offset = (k - (BOXES_PER_ROW - 1) / 2) * spacing
+            boxes.append((p[0] + ax * offset, p[1] + ay * offset))
+    return boxes
 
 
 def seal(ground, checkpoint, points, own):
@@ -355,6 +385,9 @@ def race_data(spec):
         "line": [v for p in points for v in place(p)],
         "clearance": [round(c, 1) for c in clearance],
         "checkpointIndexes": indexes,
+        "boxes": [place(p) for p in item_boxes(points, clearance)],
+        "music": meta.get("music"),
+        "musicVolume": meta.get("musicVolume", 0.5),
         "dome": [v for p in outline for v in p],
         "box": [math.floor(min(xs)), math.floor(min(ys)),
                 math.ceil(max(xs)), math.ceil(max(ys))],
@@ -372,8 +405,9 @@ def write_races(out_dir, circuits=CIRCUITS):
         json.dump({"format": FORMAT, "circuits": groups}, f, ensure_ascii=False,
                   separators=(",", ":"))
     print("races: %s" % (", ".join(
-        "%s %d line points, %d checkpoints, a dome of %d sides" % (
-            g["id"], len(g["line"]) // 2, len(g["checkpoints"]), len(g["dome"]) // 2)
+        "%s %d line points, %d checkpoints, %d item boxes, a dome of %d sides" % (
+            g["id"], len(g["line"]) // 2, len(g["checkpoints"]), len(g["boxes"]),
+            len(g["dome"]) // 2)
         for g in groups) or "none"))
     return groups
 
@@ -394,7 +428,8 @@ def check(base, road, water, cell, circuits=CIRCUITS):
     exported (`road`, `water`: its points' flags, `cell` px apart): its racing line a
     closed loop of short steps, on the island's road, never over the water; its
     checkpoints crossed by the line in lap order, at their indexes; its gates
-    holding their checkpoints; its starting grid on the road, before the finish line,
+    holding their checkpoints; its item boxes in rows on the road, in the dome, off
+    the water; its starting grid on the road, before the finish line,
     heading for it; its dome a simple closed outline holding the line with room, the
     grid and the start. Returns (the report's line, problems)"""
     wanted = raced(circuits)
@@ -513,6 +548,21 @@ def check_race(group, road, water, cell):
         problems.append("%d points of its racing line out of its dome or within %d px "
                         "of it, first: (%d, %d)" % (len(tight), DOME_ROOM, tight[0][0],
                                                     tight[0][1]))
+    boxes = group.get("boxes", [])
+    if len(boxes) != len(BOX_ROWS) * BOXES_PER_ROW:
+        problems.append("%d item boxes" % len(boxes))
+    for k, (x, y) in enumerate(boxes):
+        if not inside(dome_pts, x, y) or to_dome((x, y)) < DOME_ROOM / 2:
+            problems.append("its item box %d out of its dome or against it" % (k + 1))
+        if not _road_near(road, cell, x, y, LINE_OFF_ROAD):
+            problems.append("its item box %d off the island's road" % (k + 1))
+        if water[min(water.shape[0] - 1, int(round(y / cell))),
+                 min(water.shape[1] - 1, int(round(x / cell)))]:
+            problems.append("its item box %d over the water" % (k + 1))
+        # (a row: on the racing line, within the road's half)
+        if float(np.hypot(line[:, 0] - x, line[:, 1] - y).min()) > \
+                BOX_SPACING * BOXES_PER_ROW / 2:
+            problems.append("its item box %d off its racing line" % (k + 1))
     start = group["start"]
     a = math.radians(start["direction"])
     way = (math.sin(a), math.cos(a))
@@ -564,6 +614,12 @@ def selftest():
     line = np.stack([np.full(60, 100.0), np.arange(60) * 3.0], axis=1)
     a, b = seal(ground, ((80.0, 90.0), (120.0, 90.0)), line, 30)
     assert a[0] == 80 - 20 - SEAL_OFFROAD and b[0] == 140 + 8, (a, b)
+    # (the boxes: rows across the line, narrower where the road is)
+    boxes = item_boxes(line, [30.0] * 30 + [10.0] * 30)
+    assert len(boxes) == len(BOX_ROWS) * BOXES_PER_ROW
+    assert [round(abs(x - 100), 1) for x, _ in boxes[:4]] == [13.5, 4.5, 4.5, 13.5]
+    assert all(y == 3.0 * int(60 * BOX_ROWS[0]) for _, y in boxes[:4])
+    assert [round(abs(x - 100), 1) for x, _ in boxes[-4:]] == [4.0, 1.3, 1.3, 4.0]
     for spec in raced():
         group = race_data(spec)
         size = map_size(spec)
@@ -584,7 +640,8 @@ def selftest():
         for key in ("checkpoints", "gates"):
             local[key] = [[v - (spec["x0"], spec["y0"])[k % 2] for k, v in enumerate(c)]
                           for c in local[key]]
-        local["grid"] = [[x - spec["x0"], y - spec["y0"]] for x, y in local["grid"]]
+        for key in ("grid", "boxes"):
+            local[key] = [[x - spec["x0"], y - spec["y0"]] for x, y in local[key]]
         local["start"] = dict(local["start"], x=local["start"]["x"] - spec["x0"],
                               y=local["start"]["y"] - spec["y0"])
         problems = check_race(local, road, np.zeros_like(road), 16)

@@ -18,9 +18,15 @@ import {
 import { Rules } from "../../models/rules";
 import { bumpKarts } from "../../race/kart-bumps";
 import {
-  MAX_SPEED_BASE,
-  MAX_SPEED_PER_STAT,
-} from "../../services/driver.service";
+  PowerKey,
+  RaceItems,
+  poisonAi,
+  rankShare,
+  swapKarts,
+  topSpeed,
+} from "../../race/kart-items";
+import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
+import { PowerId } from "../../models/power";
 import { CARRY_RELEASE, CarryPath, carryPose } from "../../world/magnets";
 import { HubRaceCourse, crosses, insidePolygon } from "./hub-race-data";
 
@@ -30,13 +36,19 @@ import { HubRaceCourse, crosses, insidePolygon } from "./hub-race-data";
  * island's relief and against its obstacles, under a dome nobody drives out of. The
  * hub hosts it (HubService): its loop, its terrain and its scene stay the island's;
  * this class is the race's rules, with the races' own parts (the AI's driving along the
- * racing line, the respawns, the karts' bumps, the starting grid), no drawing.
+ * racing line, the respawns, the karts' bumps, the starting grid, the item boxes'
+ * objects, the slipstream), no drawing.
  *
  * Every physics step (`tick`): the karts wait on the grid until the start, then each
  * drives (the player by its keys, the AIs along the course's line), falls in the water
  * and is put back, is carried back by the magnet when it leaves the road too long,
  * misses a checkpoint or gets out of the dome; they bump each other; the laps and the
  * standings are counted. When the player has done its laps, `result` is set.
+ *
+ * The objects (`items`: world/powers.ts, given by the hub once the race is made, when
+ * its rules have them): the player uses its own by its key, the AIs when it makes
+ * sense; a poisoned AI zigzags; two karts touching: a shield shocks. The slipstream
+ * (race/slipstream.ts): its boost, the player's gauge (`draft`, `draftBoostAt`).
  *
  * A missed checkpoint (the player's request): a kart that drives through a line that
  * is neither its next checkpoint's nor the last one it validated (it cut the track
@@ -104,6 +116,8 @@ export interface HubRaceHost {
   isRoad(x: number, y: number): boolean;
   /** After a kart's move: the island's own rules (an anti-gravity wall's top) */
   settle?(racer: Racer): void;
+  /** A kart's boost (the slipstream's) */
+  setBonus?(racer: Racer, amount: number, duration: number): void;
   /** A kart taken by the magnet (its view), a kart fallen in the water */
   carried?(racer: Racer, now: number, why: HubRaceNotice): void;
   splashed?(racer: Racer, now: number): void;
@@ -126,6 +140,12 @@ export interface HubRaceHud {
   /** Why the player has just been carried back, null otherwise */
   notice: HubRaceNotice | null;
   finished: boolean;
+  /** Item boxes in this race: the player's object, its uses, still drawn; poisoned */
+  items: boolean;
+  power: PowerId | null;
+  powerUses: number;
+  powerRolling: boolean;
+  poisoned: boolean;
 }
 
 interface Carry extends CarryPath {
@@ -193,6 +213,12 @@ export class HubRace {
   private noticeUntil = -1;
   private hudCache: HubRaceHud | null = null;
   private hudKey = "";
+  /** The item boxes and their objects (null: a race without) */
+  items: RaceItems | null = null;
+  private readonly powerKey = new PowerKey();
+  /** The player's slipstream gauge (0..1), the time of its last boost (0: none) */
+  draft = 0;
+  draftBoostAt = 0;
 
   constructor(
     readonly course: HubRaceCourse,
@@ -273,7 +299,7 @@ export class HubRace {
         continue;
       }
       const next = this.nextIndex(racer);
-      this.host.applyActions(racer, this.actions(racer, now));
+      this.drive(racer, now);
       this.host.settle?.(racer);
       this.host.updateHeight(racer, now);
       if (this.checkWater(racer, now)) {
@@ -284,8 +310,11 @@ export class HubRace {
     bumpKarts(
       this.racers,
       (racer) => this.carries.has(racer),
-      (racer, dx, dy) => this.push(racer, dx, dy)
+      (racer, dx, dy) => this.push(racer, dx, dy),
+      (a, b) => this.items?.contact(a, b, now)
     );
+    this.items?.update(now);
+    this.updateSlipstream(now);
     this.countLaps(now);
     if (this.ticks % STANDINGS_TICKS === 0) {
       this.updateRanking();
@@ -319,6 +348,9 @@ export class HubRace {
     const notice = now < this.noticeUntil ? this.notice : null;
     const finished = this.result !== null;
     const names = this.ranking.map((racer) => racer.name).join("|");
+    const player = this.player;
+    const rolling = player.powerRollUntil > now;
+    const poisoned = player.poisonUntil > now;
     const key = [
       lap,
       this.position,
@@ -327,6 +359,10 @@ export class HubRace {
       this.lapTimes.length,
       notice,
       finished,
+      player.power,
+      player.powerUses,
+      rolling,
+      poisoned,
       names,
     ].join(";");
     if (!this.hudCache || key !== this.hudKey) {
@@ -347,6 +383,11 @@ export class HubRace {
         lapTimes: [...this.lapTimes],
         notice,
         finished,
+        items: this.items !== null,
+        power: player.power,
+        powerUses: player.powerUses,
+        powerRolling: rolling,
+        poisoned,
       };
     }
     return this.hudCache;
@@ -354,30 +395,78 @@ export class HubRace {
 
   // ---- Driving ----
 
-  private actions(racer: Racer, now: number): Actions {
-    if (racer.spinUntil > now) {
-      return SPIN_ACTIONS;
-    }
+  /** A kart's step: its keys (hit: spinning, no control), its object */
+  private drive(racer: Racer, now: number) {
+    const spinning = racer.spinUntil > now;
     if (racer.ai) {
-      return getAiActions(
+      this.host.applyActions(
         racer,
-        this.course.racingLine,
-        HubRace.topSpeed(racer)
+        spinning
+          ? SPIN_ACTIONS
+          : poisonAi(
+              racer,
+              getAiActions(racer, this.course.racingLine, topSpeed(racer)),
+              now
+            )
       );
+      this.items?.updateAi(racer, now);
+      return;
     }
     // (its race over: the kart let go, it slows down)
-    return this.result ? SPIN_ACTIONS : this.host.playerActions();
+    if (this.result) {
+      this.host.applyActions(racer, SPIN_ACTIONS);
+      return;
+    }
+    const input = this.host.playerActions();
+    this.host.applyActions(racer, spinning ? SPIN_ACTIONS : input);
+    this.powerKey.press(this.items, racer, input, now);
   }
 
-  private static topSpeed(racer: Racer): number {
-    return (
-      ((MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
-        (racer.ai?.pace ?? 1)) /
-      racer.difficulty
+  // ---- The objects, the slipstream ----
+
+  /** A kart's place for the draw of its object: 0 the first .. 1 the last */
+  rankOf(racer: Racer): number {
+    return rankShare(this.ranking, racer);
+  }
+
+  /** Two karts swap their places (the magic hat): each finds its line again */
+  swap(a: Racer, b: Racer) {
+    if (this.carries.has(a) || this.carries.has(b)) {
+      return;
+    }
+    swapKarts(a, b);
+    for (const racer of [a, b]) {
+      this.offroad.set(racer, 0);
+      this.stalls.delete(racer);
+      this.wedged.delete(racer);
+      if (racer.ai) {
+        racer.ai.lineIndex = this.nearestIndex(racer);
+      } else {
+        this.playerLine = this.nearestIndex(racer);
+      }
+    }
+  }
+
+  private updateSlipstream(now: number) {
+    if (!this.host.setBonus) {
+      return;
+    }
+    updateSlipstream(
+      this.racers,
+      topSpeed,
+      (racer, amount, duration) =>
+        this.host.setBonus?.(racer, amount, duration),
+      (racer) => {
+        if (!racer.ai) {
+          this.draftBoostAt = now;
+        }
+      }
     );
+    this.draft = slipstreamGauge(this.player);
   }
 
-  private push(racer: Racer, dx: number, dy: number) {
+  /** A kart moved by a bump or an object (never into a wall) */
+  push(racer: Racer, dx: number, dy: number) {
     // (never through the dome)
     if (!this.outside(racer.x + dx, racer.y + dy)) {
       this.host.push(racer, dx, dy);
