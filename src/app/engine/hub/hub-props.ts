@@ -2041,6 +2041,8 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * or white) or a gourd lantern on its gallows: PARTS, its variants
    * (potagePropParts) */
   potageprop: () => undefined,
+  /** Valhalla's crater's pieces (valhalla_decor.py): see valhallaPropParts, PARTS */
+  valhallaprop: () => undefined,
 };
 
 /**
@@ -11286,6 +11288,203 @@ function ghostTree(b: LowPolyBuilder) {
   }
 }
 
+// ---- Valhalla's crater (tools/hub/valhalla_decor.py) ----
+
+const HEL_BLOCK = "#4c505d";
+const HEL_BLOCK_DARK = "#363941";
+const HEL_SNOW = "#e6edf4";
+const HEL_WOOD = "#332c2e";
+const HEL_WOOD_LIGHT = "#51464a";
+const HEL_BANNER = "#1f5148";
+const HEL_BANNER_DARK = "#163a34";
+const HEL_BANNER_MARK = "#a9e6cf";
+const FROST_BARK = "#4b474e";
+const FROST_BARK_DARK = "#37343a";
+const FROST_WHITE = "#e2ecf4";
+const SPIRIT_GLOW = "#8dffcc";
+const SPIRIT_CORE = "#dcfff0";
+
+/**
+ * A low wall's section along x (16 long): three blocks of dark stone, a cap of snow
+ * on each, runes glowing blue on both faces (`runes`). Within ±8 x ±1.8
+ * (island.ts SOLID_VARIANTS)
+ */
+function runeBlocks(b: LowPolyBuilder, runes: boolean) {
+  const blocks: [number, number, number, number][] = [
+    [-5.4, 5, 3.3, 5.2],
+    [0, 5.2, 3.6, 5.9],
+    [5.4, 5, 3.2, 4.9],
+  ];
+  for (const [k, [cx, length, thick, high]] of blocks.entries()) {
+    b.box(
+      [cx, 0, -3],
+      length,
+      thick,
+      high + 3,
+      0,
+      k % 2 ? HEL_BLOCK : HEL_BLOCK_DARK
+    );
+    b.box([cx, 0, high], length - 0.6, thick - 0.6, 0.5, 0, HEL_SNOW);
+    if (!runes) {
+      continue;
+    }
+    for (const side of [-1, 1]) {
+      const y = side * (thick / 2 + 0.05);
+      const x = cx - 0.4 + (k - 1) * 0.3;
+      runeStroke(b, y, [x - 1.1, 1.1], [x - 1.1, high - 1], 0.5);
+      runeStroke(b, y, [x - 1.1, high - 1], [x, high - 2.2], 0.45);
+      runeStroke(b, y, [x + 0.9, 1.1], [x + 0.9, high - 1], 0.5);
+      runeStroke(b, y, [x + 0.9, high * 0.55], [x + 1.9, high - 1.1], 0.45);
+      runeStroke(b, y, [x + 0.9, high * 0.55], [x + 1.9, 1.2], 0.45);
+    }
+  }
+}
+
+/** A brazier burning green: an iron bowl on three legs (radius 2.4) */
+function helBrazier(b: LowPolyBuilder) {
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + 0.3;
+    b.prism(
+      [Math.cos(a) * 2.1, Math.sin(a) * 2.1, -2],
+      [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 5.2],
+      0.25,
+      0.22,
+      4,
+      NORD_IRON
+    );
+  }
+  drum(b, 0, 0, 4.8, 6.6, 1, 2.3, 8, NORD_IRON);
+  drum(b, 0, 0, 6.3, 6.6, 2.1, 2.1, 8, HEL_EMBER, HEL_EMBER, true);
+  flame(b, 0, 0, 6.5, 1.5, 5.4, HEL_GLOW);
+  flame(b, 0.2, 0.1, 6.5, 0.8, 3.6, HEL_FLAME_CORE);
+  flame(b, -1, 0.6, 6.5, 0.6, 2.8, HEL_GLOW);
+  flame(b, 0.9, -0.7, 6.5, 0.55, 2.2, HEL_FLAME_CORE);
+}
+
+/** A post carved in a dragon's head, its snout toward its front (+y), runes down it */
+function dragonPost(b: LowPolyBuilder) {
+  b.prism([0, 0, -3], [0, 0, 6], 1.6, 1.4, 6, HEL_WOOD);
+  b.prism([0, 0, 6], [0, 0.3, 14.5], 1.4, 1.1, 6, HEL_WOOD_LIGHT);
+  b.prism([0, 0, 5.6], [0, 0, 6.6], 1.75, 1.75, 6, NORD_IRON);
+  vikingDragonHead(b, [0, 0.3, 14.5], 0, 1, 2.3, HEL_WOOD, HEL_GLOW);
+  for (const z of [8, 11]) {
+    runeStroke(b, 1.36, [-0.6, z], [0.6, z + 1.8], 0.4);
+    runeStroke(b, 1.36, [-0.6, z + 1.8], [0.6, z], 0.4);
+  }
+}
+
+/** A banner on its mast: a tattered dark green cloth from a crossbar, a pale mark */
+function helBanner(b: LowPolyBuilder) {
+  b.prism([0, 0, -3], [0, 0, 22], 0.5, 0.4, 5, HEL_WOOD);
+  b.prism([0, 0, 22], [0, 0, 24.4], 0.5, 0.02, 4, NORD_IRON);
+  b.prism([-3.6, 0, 20.4], [3.6, 0, 20.4], 0.3, 0.3, 4, HEL_WOOD_LIGHT);
+  const y = 0.45;
+  quad(
+    b,
+    [-3.1, y, 20.2],
+    [3.1, y, 20.2],
+    [3.1, y, 10],
+    [-3.1, y, 10],
+    HEL_BANNER,
+    false,
+    true
+  );
+  // (its tattered foot)
+  for (const [x0, x1, z] of [
+    [-3.1, -1.2, 6.6],
+    [-1.2, 0.9, 8],
+    [0.9, 3.1, 5.8],
+  ]) {
+    b.tri(
+      [x0, y, 10],
+      [x1, y, 10],
+      [(x0 + x1) / 2, y, z],
+      HEL_BANNER_DARK,
+      true
+    );
+  }
+  for (const face of [y + 0.06, y - 0.06]) {
+    runeStroke(b, face, [0, 12], [0, 18.6], 0.5, HEL_BANNER_MARK, false);
+    runeStroke(b, face, [0, 18.6], [-1.6, 16.6], 0.45, HEL_BANNER_MARK, false);
+    runeStroke(b, face, [0, 18.6], [1.6, 16.6], 0.45, HEL_BANNER_MARK, false);
+    runeStroke(b, face, [-1.5, 13.2], [1.5, 14.8], 0.45, HEL_BANNER_MARK, false);
+  }
+}
+
+/** A dead tree white with frost, its roots out of the ground (radius 3) */
+function frostTree(b: LowPolyBuilder) {
+  b.prism([0, 0, -2], [0.5, 0.3, 10], 2.3, 1.3, 6, FROST_BARK);
+  b.prism([0.5, 0.3, 10], [-0.8, 1, 18.5], 1.3, 0.45, 5, FROST_BARK);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + 0.5;
+    b.prism(
+      [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 2.6],
+      [Math.cos(a) * 5.4, Math.sin(a) * 5.4, -1.6],
+      0.9,
+      0.3,
+      4,
+      FROST_BARK_DARK
+    );
+  }
+  const boughs: [Vec, Vec, number][] = [
+    [[0.3, 0.2, 7.5], [6.2, -1.6, 13.5], 0.6],
+    [[6.2, -1.6, 13.5], [9.4, -0.2, 17.6], 0.32],
+    [[6.2, -1.6, 13.5], [8.6, -3.6, 12.6], 0.26],
+    [[0.4, 0.3, 9.5], [-6.4, 2.2, 14.6], 0.6],
+    [[-6.4, 2.2, 14.6], [-8.8, 0.4, 19.4], 0.3],
+    [[-6.4, 2.2, 14.6], [-9.2, 4, 14], 0.26],
+    [[-0.2, 0.6, 14], [3.6, 4.2, 20.6], 0.4],
+    [[-0.5, 0.8, 16], [-3.8, -3.4, 21.4], 0.34],
+    [[0.3, 0.2, 5.4], [-3.6, -3.6, 9.4], 0.42],
+  ];
+  for (const [from, to, r] of boughs) {
+    b.prism(from, to, r, r * 0.4, 4, FROST_BARK_DARK);
+    // (the frost along its top)
+    b.prism(
+      [from[0], from[1], from[2] + r * 0.9],
+      [to[0], to[1], to[2] + r * 0.6],
+      r * 0.55,
+      r * 0.25,
+      3,
+      FROST_WHITE
+    );
+  }
+  b.blob([-0.8, 1, 18.6], 0.8, 0.6, FROST_WHITE, 0.2);
+  b.blob([0.4, 0.2, 10.4], 1.5, 0.7, FROST_WHITE, 0.2);
+}
+
+/**
+ * A fallen warrior's spirit, glowing, floating over the ground: a wisp widening up
+ * to its shoulders, its head and horned helmet, a round shield, a spear
+ */
+function warriorSpirit(b: LowPolyBuilder) {
+  drum(b, 0, 0, 4, 11.5, 0.25, 1.7, 5, SPIRIT_GLOW, SPIRIT_GLOW, true);
+  drum(b, 0, 0, 11.5, 14.4, 1.9, 1.3, 5, SPIRIT_GLOW, SPIRIT_CORE, true);
+  b.blob([0, 0, 15.6], 1.25, 1.3, SPIRIT_CORE, 0.1, true);
+  for (const x of [-1, 1]) {
+    flame(b, x * 1, 0, 16.2, 0.35, 1.9, SPIRIT_GLOW);
+  }
+  glowBox(b, [-2.4, 0.9, 9.6], 3, 0.4, 3.2, SPIRIT_CORE);
+  glowBox(b, [2.5, 0.4, 5], 0.3, 0.3, 14, SPIRIT_GLOW);
+  flame(b, 2.5, 0.4, 19, 0.5, 2, SPIRIT_CORE);
+}
+
+/**
+ * Valhalla's crater's pieces (valhalla_decor.py), one shown each: a low wall's
+ * section of rune blocks (1; bare: 2), a brazier burning green (4), a dragon post
+ * (8), a banner (16), a dead tree white with frost (32), a warrior's spirit (64);
+ * each within its solid (island.ts SOLID_VARIANTS)
+ */
+function valhallaPropParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => runeBlocks(b, true));
+  part(2, 1, 0, () => runeBlocks(b, false));
+  part(4, 1, 0, () => helBrazier(b));
+  part(8, 1, 0, () => dragonPost(b));
+  part(16, 1, 0, () => helBanner(b));
+  part(32, 1, 0, () => frostTree(b));
+  part(64, 1, 0, () => warriorSpirit(b));
+}
+
 // ---- Skjaldvik, the Viking village in the taiga (tools/hub/viking_village.py) ----
 
 const VIK_LOG = "#6b4a30";
@@ -15844,6 +16043,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   vikingvillage: vikingVillageParts,
   vikingprop: vikingPropParts,
   potageprop: potagePropParts,
+  valhallaprop: valhallaPropParts,
 };
 
 /**

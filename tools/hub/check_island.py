@@ -152,7 +152,13 @@ SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: its snow poles marking its edges (`frostprop` 2, the pass's too).
 #: The parked cars on Neon Harbour's parking lot, all asphalt as in its race (`roofprop`
 #: 2, 4: Toit Néon's cars, circuits.py VARIANT_TYPES).
-ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32, "monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
+#: The variants over the water by design: Valhalla's crater's spirits, floating over
+#: its lake (`valhallaprop` 64, valhalla_decor.py)
+WET_VARIANTS = {"valhallaprop": 64}
+#: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
+#: posts and banners at its track's edge, valhalla_decor.py)
+ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32, "valhallaprop": 1 | 2 | 4 | 8 | 16,
+                    "monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
                     "frostprop": 2, "roofprop": 6}
 #: The region files' layouts read (island.json's "format", see island1_map.py)
 FORMATS = (1, 2)
@@ -172,7 +178,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers...); its
 #: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 20
+GLOW_LIGHTS = 21
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -668,7 +674,8 @@ def main():
             continue
         i = min(info["cols"] - 1, max(0, round(p[1] / cell)))
         j = min(info["rows"] - 1, max(0, round(p[2] / cell)))
-        if types[p[0]] in WET_OK:
+        if types[p[0]] in WET_OK or \
+                (len(p) > 5 and p[5] & WET_VARIANTS.get(types[p[0]], 0)):
             continue
         if water[j, i] or lava[j, i]:
             wet += 1

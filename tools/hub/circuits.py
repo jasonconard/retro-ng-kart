@@ -556,7 +556,7 @@ CIRCUITS = [
                         (640, 128, 30), (1088, 256, 66), (960, 576, 88),
                         (1152, 896, 46), (832, 1152, 8), (576, 896, 44),
                         (256, 1088, -4), (128, 640, -22)],
-            "peak": (570, 544, 112, 92, 205),
+            "peak": (570, 544, 112, 108, 214),
             # (its lake's tint, sRGB: a spectral green, island.json's waterTints)
             "lake_tint": (64, 214, 146),
             # (its spur road bored under its wall: the tunnel of the underworld,

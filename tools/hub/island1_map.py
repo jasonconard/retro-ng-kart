@@ -71,6 +71,7 @@ from potage_lights import dress_potage_lights, light_layer as potage_light
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
+from valhalla_decor import dress_crater, light_layer as crater_light
 from valhalla_gate import gate_roads, lay_gate
 from valhalla_hall import brazier_light, dress_valhalla
 from woodland import dress_woodland
@@ -1366,7 +1367,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "jumpramp", "landramp",
               # (Forêt Potage's circuit's own pieces: leek lamps, leeks, cabbages,
               # pumpkins, low log walls, gourd lanterns: variants, potage_lights.py)
-              "potageprop"]
+              "potageprop",
+              # (Valhalla's crater's own pieces: low walls of rune blocks, braziers
+              # burning green, dragon posts, banners, dead trees white with frost,
+              # spirits: variants, valhalla_decor.py)
+              "valhallaprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3079,6 +3084,17 @@ def export(data, out_dir, holes=()):
         props, gate_approaches, gate_tunnels = lay_gate(fin, CELL, PROP_TYPES, props,
                                                         A_ROAD)
         tunnels = tunnels + gate_tunnels
+    # Valhalla's crater dressed (valhalla_decor.py; after its gate: every other site,
+    # road, trail and prop stays where it was): the hall on its peak, low walls of
+    # rune blocks where its track's edge falls to the lake, braziers burning green,
+    # dragon posts, banners, runestones, dead trees, spirits; the braziers' light on
+    # the ground at night one box of the glow map
+    crater = next(c for c in CIRCUITS if c["id"] == "valhalla")
+    props, crater_spots = dress_crater(
+        fin, props, PROP_TYPES, CELL, crater, track_px(crater),
+        (circuit_features(crater) or {}).get("antiGravity", []), HUB_PROP_SCALE,
+        SEED + 2810)
+    fin["glow_layers"].append(crater_light(crater_spots, CELL, GLOW_EXPOSURE, GLOW_MAX))
     # The half tunnels along the cliffs' roads: the rock cut over the road, open on the
     # void by an arcade (after the tunnel: every other site, road, trail and prop stays
     # where it was; the plants and walls under them removed)
