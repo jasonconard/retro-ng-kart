@@ -157,11 +157,11 @@ SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: The variants over the water by design: Valhalla's crater's spirits, floating over
 #: its lake (`valhallaprop` 64, valhalla_decor.py), its lap's wooden bridges' spans
 #: (128, valhalla_detour.py)
-WET_VARIANTS = {"valhallaprop": 64 | 128}
+WET_VARIANTS = {"valhallaprop": 64 | 128 | 256}
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
-                    "valhallaprop": 1 | 2 | 4 | 8 | 16 | 128,
+                    "valhallaprop": 1 | 2 | 4 | 8 | 16 | 128 | 256,
                     "monolith": 2, "impossible": 2, "roofshell": 16, "snowpine": 1,
                     "frostprop": 2, "roofprop": 6}
 #: The region files' layouts read (island.json's "format", see island1_map.py)

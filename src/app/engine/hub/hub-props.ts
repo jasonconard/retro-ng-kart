@@ -11584,8 +11584,72 @@ function helBridgeSpan(b: LowPolyBuilder) {
   }
 }
 
+/**
+ * The rock footing under a portal of the crater's lap's tunnels (tools/hub/
+ * valhalla_detour.py; the model's +y out of the mountain, its origin on the deck
+ * `face` model units out of the portal's face, at the floor's height): its numbers
+ * (model units): the face's place, its half width, how far down it goes (into the
+ * lake under the high portals, 134 px over it)
+ */
+export const HEL_FOOT = { face: -16, half: 58, deep: 100 };
+const HEL_ROCK = ["#2b2e36", "#33363f", "#3c3f49", "#454853"];
+
+/**
+ * A portal's rock footing: the spur's end under the portal is no ground (its facets
+ * left out for the mouth, the deck before it the water under it), so the mass of
+ * rock under the floor is this: a core behind the face, buttresses leaning on it,
+ * fallen blocks and boulders down to the lake, uneven (no flat wall), nothing over
+ * the floor
+ */
+function helRockFoot(b: LowPolyBuilder) {
+  const { face, half, deep } = HEL_FOOT;
+  // (the core: under the portal's block and the tube's first stretch)
+  b.box([0, face - 14, -deep], half * 2, 32, deep - 0.6, 0, HEL_ROCK[0]);
+  // (buttresses: wide at the lake, leaning in under the floor; x, how far out of the
+  // face at their foot, their top under the floor, their radii, their sides)
+  const buttresses: [number, number, number, number, number, number][] = [
+    [-47, 9, -3, 17, 9, 5],
+    [-22, 15, -9, 20, 8, 6],
+    [6, 12, -5, 22, 10, 5],
+    [33, 16, -12, 19, 7, 6],
+    [52, 7, -2, 15, 8, 5],
+    [-60, -6, -1, 16, 9, 5],
+    [61, -8, -1, 17, 9, 6],
+  ];
+  buttresses.forEach(([x, out, top, r0, r1, sides], k) => {
+    b.prism(
+      [x * 1.08, face + out, -deep],
+      [x, face - 2, top],
+      r0,
+      r1,
+      sides,
+      HEL_ROCK[(k % 3) + 1],
+      HEL_ROCK[(k + 1) % 3]
+    );
+  });
+  // (fallen blocks and boulders on them, ledge after ledge down to the lake)
+  const blocks: [number, number, number, number, number][] = [
+    [-38, 14, -14, 9, 7],
+    [-8, 19, -22, 11, 8],
+    [24, 21, -19, 10, 9],
+    [48, 15, -26, 9, 7],
+    [-52, 12, -34, 12, 9],
+    [-20, 25, -40, 13, 10],
+    [12, 27, -47, 12, 9],
+    [40, 24, -56, 14, 10],
+    [-36, 26, -66, 15, 11],
+    [0, 30, -76, 16, 12],
+    [30, 29, -86, 15, 11],
+    [-56, 20, -84, 13, 10],
+  ];
+  blocks.forEach(([x, out, z, radius, height], k) => {
+    b.blob([x, face + out, z], radius, height, HEL_ROCK[(k + 2) % 4], 0.34);
+  });
+}
+
 function valhallaPropParts(b: LowPolyBuilder, part: PropPart) {
   part(128, 1, 0, () => helBridgeSpan(b));
+  part(256, 1, 0, () => helRockFoot(b));
   part(1, 1, 0, () => runeBlocks(b, true));
   part(2, 1, 0, () => runeBlocks(b, false));
   part(4, 1, 0, () => helBrazier(b));

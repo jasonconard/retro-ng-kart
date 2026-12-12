@@ -144,8 +144,24 @@ LEVELS_APART = 72.0
 #: A low passage's portals' spurs (its spec's `spur`: from, to, px from the peak's
 #: middle along the passage): their sides' slope (px per px, beyond the headwall's
 #: half), the rock's rise behind the headwall's strip (px per px: the peak's flank)
-SPUR_SIDE = 4.0
+SPUR_SIDE = 3.0
 SPUR_BEHIND = 5.0
+#: ...their sides uneven: bulging out by up to this (px; its features, px)
+SPUR_BULGE = 14.0
+SPUR_FEATURE = 38.0
+#: The scree at the peak's and the spurs' foot (a player's request: « plus rocailleux à
+#: la base, plutôt qu'un mur plat »): fallen rock standing out of the lake this far
+#: round them (px, uneven: its share either way, its features px), this high over the
+#: lake at their foot at most (px: under the low passage's decks), in ledges of this
+#: height (px); none within this of a passage's axis (px: its bridges, their posts).
+#: Its random numbers: the island's SEED + 2870
+TALUS = 62.0
+TALUS_UNEVEN = 0.45
+TALUS_FEATURE = 46.0
+TALUS_HIGH = 38.0
+TALUS_LEDGE = 9.0
+TALUS_CLEAR = 86.0
+TALUS_SEED = 1987 + 2870
 
 
 
@@ -395,11 +411,38 @@ def crater(spec, line, mx, my, grid, zones=(), calm=(), lap=None):
         # as high as their headwalls, the portal at its end: the peak's top, far over
         # it, left whole)
         r = np.abs(t_pt - float((np.array(c["peak"][:2], float) - way["start"]) @ way["u"]))
-        top = way["floor"] + HEAD - np.maximum(0.0, np.abs(s_pt) - HEAD_HALF) * SPUR_SIDE
+        bulge = SPUR_BULGE * np.clip(
+            0.5 + 0.5 * _noise(TALUS_SEED + 2, SPUR_FEATURE, mx, my), 0, 1)
+        top = way["floor"] + HEAD - \
+            np.maximum(0.0, np.abs(s_pt) - HEAD_HALF - bulge) * SPUR_SIDE
         spur = (r >= way["spur"][0]) & (r <= way["spur"][1]) & (top > h)
         h = np.where(spur, top, h)
         water &= ~spur
         rocky |= spur
+    if ways:
+        # The scree at the peak's foot and the spurs': ledges of fallen rock out of
+        # the lake, uneven, none under the passages (their decks, their posts)
+        px, py, _, _, foot = c["peak"]
+        off = np.hypot(mx - px, my - py) - foot
+        clear = np.ones(shape, bool)
+        for way, (t_pt, s_pt) in zip(ways, frames):
+            clear &= ~((np.abs(s_pt) <= TALUS_CLEAR) & (t_pt > 0) & (t_pt < way["length"]))
+            if way["spur"]:
+                r = np.abs(t_pt - float(
+                    (np.array(c["peak"][:2], float) - way["start"]) @ way["u"]))
+                side = np.abs(s_pt) - HEAD_HALF - SPUR_BULGE - \
+                    (way["floor"] + HEAD - LAKE) / SPUR_SIDE
+                off = np.minimum(off, np.maximum(side, r - way["spur"][1]))
+        reach = TALUS * (1 + TALUS_UNEVEN * np.clip(
+            _noise(TALUS_SEED, TALUS_FEATURE, mx, my), -1, 1))
+        share = np.clip(1 - off / reach, 0, 1)
+        rise = TALUS_HIGH * share * (0.75 + 0.25 * np.clip(
+            _noise(TALUS_SEED + 1, TALUS_FEATURE * 0.6, mx, my), -1, 1))
+        rise = np.round(rise / TALUS_LEDGE) * TALUS_LEDGE
+        scree = water & clear & (rise > 0)
+        h = np.where(scree, LAKE + rise, h)
+        water &= ~scree
+        rocky |= scree
     h = np.where(water, LAKE, h)
     deck = np.zeros(shape, bool)
     decks = []
