@@ -54,13 +54,15 @@ export function kartMass(racer: Racer): number {
  * The karts bump each other: pushed apart and knocked away by their weight (the
  * light one flies, the heavy one barely moves), slowed by the hit. `skip`: a kart out
  * of it (carried, falling); `push` moves a kart (never into a wall); `contact`: two
- * karts touching (the objects, the arena games).
+ * karts touching (the objects, the arena games); `apart`: two karts that can't touch
+ * (the island's races: one over the other, on two levels of a track).
  */
 export function bumpKarts(
   racers: readonly Racer[],
   skip: (racer: Racer) => boolean,
   push: (racer: Racer, dx: number, dy: number) => void,
-  contact?: (a: Racer, b: Racer) => void
+  contact?: (a: Racer, b: Racer) => void,
+  apart?: (a: Racer, b: Racer) => boolean
 ) {
   for (let i = 0; i < racers.length; i++) {
     for (let j = i + 1; j < racers.length; j++) {
@@ -69,6 +71,7 @@ export function bumpKarts(
       if (
         skip(a) ||
         skip(b) ||
+        apart?.(a, b) ||
         a.fallStart >= 0 ||
         b.fallStart >= 0 ||
         a.jumpStart >= 0 ||

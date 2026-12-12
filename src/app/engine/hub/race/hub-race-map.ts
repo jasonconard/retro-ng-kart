@@ -4,7 +4,10 @@ import { Point } from "../../models/point";
 /**
  * The mini-map of a race run on the island (the hub's round minimap, while the race
  * lasts): the circuit's outline framed to fill the disc, north up like the island's
- * maps and the races' own mini-map, its finish line, a dot per kart.
+ * maps and the races' own mini-map, its finish line, a dot per kart. Where the track
+ * crosses itself on two levels (Valhalla's figure of eight), the stretch passing over
+ * is drawn again with its dark edges, cutting the one under it: a bridge, not a
+ * crossroads.
  */
 
 /** A kart on the race's mini-map */
@@ -31,6 +34,11 @@ export const RACE_MAP_PADDING = 0.13;
 const PLAYER = "#ff4fa0";
 const OPPONENT = "#f5f2fa";
 const DARK = "#140c1e";
+const TRACK = "rgba(245, 242, 250, 0.85)";
+/** A stretch passing over another one: opaque (the one under it not seen through) */
+const TRACK_OVER = "#dcd9e2";
+/** ...its light drawn this many points of the line past its dark edges' ends */
+const OVER_PAD = 2;
 
 /**
  * The frame fitting the line in a disc `size` wide: its bounding box's centre at the
@@ -80,12 +88,16 @@ export function projectRaceMap(
   ];
 }
 
-/** The race's background, drawn once: the disc, the track's outline, its finish line */
+/**
+ * The race's background, drawn once: the disc, the track's outline, the stretches
+ * passing over another one (`over`: [from, to], the line's indexes), its finish line
+ */
 export function drawRaceMapTrack(
   ctx: CanvasRenderingContext2D,
   frame: HubRaceMapFrame,
   line: readonly Point[],
-  finish: Checkpoint | null
+  finish: Checkpoint | null,
+  over: readonly (readonly [number, number])[] = []
 ) {
   const s = frame.size;
   ctx.fillStyle = "#1b1530";
@@ -106,8 +118,36 @@ export function drawRaceMapTrack(
   ctx.strokeStyle = DARK;
   ctx.stroke();
   ctx.lineWidth = s * 0.045;
-  ctx.strokeStyle = "rgba(245, 242, 250, 0.85)";
+  ctx.strokeStyle = TRACK;
   ctx.stroke();
+  for (const [from, to] of over) {
+    // (over the other stretch: its dark edges across it, square ends; then the
+    // track again a little longer, joining its own ends without a notch)
+    const count = line.length;
+    const span = (to - from + count) % count;
+    const stretch = (pad: number) => {
+      ctx.beginPath();
+      for (let k = -pad; k <= span + pad; k++) {
+        const p = line[(from + k + count * 2) % count];
+        const [x, y] = projectRaceMap(frame, p.x, p.y);
+        if (k === -pad) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+    };
+    ctx.lineCap = "butt";
+    stretch(0);
+    ctx.lineWidth = s * 0.095;
+    ctx.strokeStyle = DARK;
+    ctx.stroke();
+    stretch(OVER_PAD);
+    ctx.lineWidth = s * 0.045;
+    ctx.strokeStyle = TRACK_OVER;
+    ctx.stroke();
+    ctx.lineCap = "round";
+  }
   if (finish) {
     // (a fixed length across the road, whatever the checkpoint's own)
     const [ax, ay] = projectRaceMap(frame, finish.a.x, finish.a.y);

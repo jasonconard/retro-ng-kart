@@ -29,7 +29,10 @@ x0, y0; one map px an island px):
 - `dome`: the closed outline (island px) of the wall raised round the circuit while it
   is raced (hub-dome.ts): its track's reach (its centreline, `margin` px beyond its
   road's edge), the ground it encloses included, simplified to a low polygon;
-- `box`: the dome's bounding box.
+- `box`: the dome's bounding box;
+- `over` (a lap crossing itself on two levels only: Valhalla's figure of eight): the
+  stretches of the line passing over another one, [from, to] (the line's points'
+  indexes): the mini-map draws them across the one under them.
 
 Migrating a circuit: see tools/hub/README.md (« Races on the island »).
 
@@ -48,7 +51,7 @@ from PIL import Image
 from scipy import ndimage
 
 from circuits import (ASSETS, BORE_LANE, BORE_STOP, CIRCUITS, _centerline,
-                      detour_course, detour_field, detour_road, island_zones,
+                      detour_courses, detour_field, detour_road, island_zones,
                       map_size, race_line, splice_zone, start_grid, to_island,
                       zone_road)
 
@@ -86,12 +89,18 @@ BOXES_PER_ROW = 4
 BOX_SPACING = 9.0
 BOX_EDGE = 6.0
 #: A circuit's own lap on the island (`detour`): the ground this far beyond its road's
-#: half beside its bridges and its tunnel a wall (px: the lake, the peak); its
+#: half beside its bridges and its tunnels a wall (px: the lake, the peak); its
 #: bridges' checkpoints this far beyond its road's half (px: tools/build_circuits.py's);
-#: its race's checkpoints kept: their middle this close to its lap (px)
+#: its race's checkpoints kept: their middle this close to its lap (px); its
+#: `divider` (a low wall between two stretches side by side) a wall this wide (px, half)
 DETOUR_WALL = 40
 CHECKPOINT_OUT = 22
 CHECKPOINT_ON = 8.0
+DIVIDER_HALF = 10.0
+#: Its two passages crossing, one over the other: the higher one's stretch of the
+#: racing line this far either side of the crossing (px: `over`, the mini-map draws it
+#: over the other)
+OVER_REACH = 55.0
 
 
 def raced(circuits=CIRCUITS):
@@ -110,18 +119,29 @@ def grounds(spec):
     image = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + "-grounds.png"))
     g = np.array(image.convert("RGB"))[..., 0].astype(float) / 255
     if "detour" in spec:
-        # (the island's own lap's detour: road on the ground at its ends, between its
-        # bridges' railings and in its tunnel's lane; the lake and the peak beside
-        # them walls)
-        way = detour_course(spec)
-        t, s, on = detour_field(spec, g.shape[0])
-        road, _ = detour_road(spec, g.shape[0])
-        beside = on & (t > way["decks"][0][0]) & (t < way["decks"][1][1]) & \
-            (np.abs(s) <= spec["road_half"] + DETOUR_WALL)
-        bored = on & (t > way["ta"] - BORE_STOP) & (t < way["tb"] + BORE_STOP) & \
-            (np.abs(s) <= BORE_LANE)
-        g = np.where(beside, 0.0, g)
-        g = np.where(road | bored, 1.0, g)
+        # (the island's own lap: road along it on the ground, between its bridges'
+        # railings and in its tunnels' lanes; the lake and the peak beside them
+        # walls; the road of its race's ring it leaves a wall too: the lake there)
+        size = g.shape[0]
+        road, _ = detour_road(spec, size)
+        g = np.where(g >= SEAL_ROAD, 0.0, g)
+        lanes = np.zeros(g.shape, bool)
+        for way in detour_courses(spec):
+            t, s, on = detour_field(way, size)
+            beside = on & (t > way["decks"][0][0]) & (t < way["decks"][1][1]) & \
+                (np.abs(s) <= spec["road_half"] + DETOUR_WALL)
+            g = np.where(beside, 0.0, g)
+            lanes |= on & (t > way["ta"] - BORE_STOP) & (t < way["tb"] + BORE_STOP) & \
+                (np.abs(s) <= BORE_LANE)
+        if "divider" in spec["detour"]:
+            pts = np.array(spec["detour"]["divider"], float)
+            arc = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+            fine = np.arange(0, arc[-1], 2.0)
+            near = np.ones(g.shape, bool)
+            near[np.round(np.interp(fine, arc, pts[:, 1])).astype(int),
+                 np.round(np.interp(fine, arc, pts[:, 0])).astype(int)] = False
+            g = np.where(ndimage.distance_transform_edt(near) <= DIVIDER_HALF, 0.0, g)
+        g = np.where(road | lanes, 1.0, g)
     if spec.get("anti_gravity"):
         road, apron = zone_road(spec, g.shape[0])
         g = np.where(apron & (g >= SEAL_ROAD), 0.6, g)
@@ -159,7 +179,9 @@ def centerline(spec):
 def checkpoints(spec):
     """The race's checkpoints on the island (map px, in lap order, the last one the
     finish line): its race's; with a lap of its own (`detour`): those of its race it
-    still drives through, and one across the middle of each of its bridges"""
+    still drives through, one across the middle of each of its bridges (a tunnel
+    between two of them: where the two tunnels cross in the peak, each kart's
+    stretch of the line is its own passage's), and its spec's own (`checkpoints`)"""
     meta = _meta(spec)
     cps = [((c["a"]["x"], c["a"]["y"]), (c["b"]["x"], c["b"]["y"]))
            for c in meta["checkpoints"]]
@@ -174,12 +196,14 @@ def checkpoints(spec):
         return int(np.argmin(d)), float(d.min())
 
     finish = index(cps[-1])[0]
-    way = detour_course(spec)
     reach = spec["road_half"] + CHECKPOINT_OUT
-    for a, b in way["decks"]:
-        mid = way["start"] + (a + b) / 2 * way["u"]
-        cps.append((tuple(np.round(mid - reach * way["n"])),
-                    tuple(np.round(mid + reach * way["n"]))))
+    for way in detour_courses(spec):
+        for a, b in way["decks"]:
+            mid = way["start"] + (a + b) / 2 * way["u"]
+            cps.append((tuple(np.round(mid - reach * way["n"])),
+                        tuple(np.round(mid + reach * way["n"]))))
+    for a, b in spec["detour"].get("checkpoints", ()):
+        cps.append((tuple(a), tuple(b)))
     kept = [cp for cp in cps if index(cp)[1] <= CHECKPOINT_ON]
     return sorted(kept, key=lambda cp: (index(cp)[0] - finish - 1) % n)
 
@@ -358,7 +382,7 @@ def dome(spec, line=None):
     reach = spec["road_half"] + float(options.get("margin", DOME_MARGIN))
     line = centerline(spec) if line is None else line
     if "detour" in spec:
-        # (round its race's ring too: the stretch its lap cuts short, its crater)
+        # (round its race's ring too: the stretches its lap leaves, its crater)
         line = np.concatenate([line, race_line(spec)])
     size = map_size(spec)
     pad = int(math.ceil(reach / DOME_CELL)) + 2
@@ -389,6 +413,37 @@ def inside(polygon, x, y):
     return hit
 
 
+def over_stretches(spec, points):
+    """Where a circuit's own lap crosses itself on two levels (`detour`: its passages
+    crossing in the peak): the racing line's stretches passing over another one,
+    [from, to] (its points' indexes); [] without"""
+    ways = detour_courses(spec)
+    out = []
+    for hi in ways:
+        for lo in ways:
+            if hi["floor"] <= lo["floor"]:
+                continue
+            # (where the two axes cross: along the higher one)
+            m = np.stack([hi["u"], -lo["u"]], axis=1)
+            if abs(np.linalg.det(m)) < 1e-6:
+                continue
+            t = float(np.linalg.solve(m, lo["start"] - hi["start"])[0])
+            r = points - hi["start"]
+            along = r[:, 0] * hi["u"][0] + r[:, 1] * hi["u"][1]
+            across = r[:, 0] * hi["n"][0] + r[:, 1] * hi["n"][1]
+            # (the line's points going its way: not the other passage's, across it)
+            way = np.roll(points, -1, axis=0) - np.roll(points, 1, axis=0)
+            going = (way[:, 0] * hi["u"][0] + way[:, 1] * hi["u"][1]) > \
+                0.9 * np.hypot(*way.T)
+            on = np.flatnonzero(going & (np.abs(across) < 8) &
+                                (np.abs(along - t) <= OVER_REACH))
+            if len(on) and 0 < t < hi["length"]:
+                assert on[-1] - on[0] == len(on) - 1, "%s: a stretch over another " \
+                    "one across its finish line" % spec["id"]
+                out.append([int(on[0]), int(on[-1])])
+    return out
+
+
 def turn_direction(direction, turns):
     """A kart's direction (degrees, heading (sin, cos)) on the island: the map turned
     `turns` quarter turns clockwise (its y down) takes 90 off each"""
@@ -412,7 +467,9 @@ def race_data(spec):
     outline = [place(p) for p in dome(spec)]
     xs, ys = [p[0] for p in outline], [p[1] for p in outline]
     start = meta["startPosition"]
+    over = over_stretches(spec, points)
     return {
+        **({"over": over} if over else {}),
         "id": spec["id"],
         "name": meta.get("name", spec["id"]),
         "start": {"x": place((start["x"], start["y"]))[0],

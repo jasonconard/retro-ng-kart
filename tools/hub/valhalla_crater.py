@@ -11,12 +11,14 @@ profile along the lap, level across the track and through its corners):
 
 - `profile`: the track's height along its lap, (x, y, height px) at points of its
   centerline (map px, before it is turned), smoothed, level through each corner and on
-  the starting grid (forest_relief.py lap_profile): hairpins going up and down round
-  the peak in the middle;
-- the pit: inside the track's loop and in its two notches (inside the convex hull of
-  its centerline) the ground falls CLIFF px beyond the road's SHOULDER to the crater's
-  floor, a lake LAKE px under the circuit's 0 (the island's water: a kart driving off
-  the edge falls in and is fished out, as in its race's void): real drops, 45 to 155 px;
+  the starting grid (forest_relief.py lap_profile): the island's own lap's two levels
+  (below), the way down from one to the other, the last ramp back up to the grid;
+- the pit: inside the convex hull of its race's ring (the crater's shape) the ground
+  falls CLIFF px beyond the road's SHOULDER to the crater's floor, a lake LAKE px
+  under the circuit's 0 (the island's water: a kart driving off the edge falls in and
+  is fished out, as in its race's void): real drops, 46 to 134 px; where the island's
+  lap leaves its race's ring (its north-east and south-west stretches: « maintenant
+  c'est un gouffre ») no ledge is left along the hull: the lake up to the wall's foot;
 - `peak`: (x, y, height px, its top's radius, its foot's radius px) the rock peak in
   the middle of the loop, its top level (the hall of the fallen's, valhalla_decor.py),
   its sides uneven, standing in the lake; `stacks`: (x, y, height px, radius px) lone
@@ -35,10 +37,14 @@ profile along the lap, level across the track and through its corners):
   player's request, « rouler en anti-gravité sur la paroi du cratère elle-même »):
   the rock rises from under its curled road's top edge (circuits.py zone_wall_foot),
   the crater's wall brought in to it round its corner;
-- the island's own lap (its spec's `detour`, `course`): the ground under its two
-  ends (abutments), the peak cut down to its bridges' decks before its tunnel's
-  portals and shaped round them (the gate's portals' numbers, tunnels.py), the lake
-  under its bridges their decks (the island's bridges': the water drawn under them).
+- the island's own lap (its spec's `detour`, `courses`; `lap`: its centerline, the
+  track on the island): a figure of eight on two levels, its two passages straight
+  across the lake and through the peak, one over the other: the ground under each
+  one's two ends (abutments), the peak cut down to its bridges' decks before its
+  tunnel's portals and shaped round them (the gate's portals' numbers, tunnels.py; the
+  low passage's portals at the end of a spur of rock out of the peak's foot, `spur`:
+  the peak's top, 150 px over its floor, left whole), the lake under its bridges
+  their decks (the island's bridges': the water drawn under them).
 
 Its random numbers: the island's SEED + 2800 (the wall's and the peak's unevenness: a
 noise read at each point's place on the map, the same whatever the window).
@@ -130,8 +136,17 @@ SHEER = 110.0
 SHEER_EASE = 50.0
 SHEER_SHOULDER = 8.0
 SHEER_ZONE = 100.0
-#: Its ring's height at its two ends this close to its floor's (px)
+#: Its lap's height at a passage's two ends this close to its floor's (px)
 FLOOR_OFF = 3.0
+#: Its two tunnels' floors this far apart at least, one over the other in the peak (px:
+#: the lower one's vault, ~47 px, and the rock between them)
+LEVELS_APART = 72.0
+#: A low passage's portals' spurs (its spec's `spur`: from, to, px from the peak's
+#: middle along the passage): their sides' slope (px per px, beyond the headwall's
+#: half), the rock's rise behind the headwall's strip (px per px: the peak's flank)
+SPUR_SIDE = 4.0
+SPUR_BEHIND = 5.0
+
 
 
 def _noise(seed, feature, mx, my):
@@ -146,9 +161,9 @@ def _noise(seed, feature, mx, my):
 
 
 def _hull(line, profile, mx, my):
-    """The track's convex hull: each point's signed distance to it (px: < 0 inside)
-    and the height of the hull's nearest point (the track's there; across a notch,
-    from one corner's height straight to the other's)"""
+    """The track's convex hull: each point's signed distance to it (px: < 0 inside),
+    the height of the hull's nearest point (the track's there; across a notch, from
+    one corner's height straight to the other's) and that nearest point (x, y)"""
     hull = ConvexHull(line)
     idx = hull.vertices
     verts = line[idx]
@@ -179,7 +194,7 @@ def _hull(line, profile, mx, my):
     d_line, at = cKDTree(line).query(foot)
     level = np.where(d_line < 6.0, profile[at], level)
     shape = np.shape(mx)
-    return np.where(inside, -best, best).reshape(shape), level.reshape(shape)
+    return np.where(inside, -best, best).reshape(shape), level.reshape(shape), foot
 
 
 def _rock(rock, rough, mx, my):
@@ -193,79 +208,104 @@ def _rock(rock, rough, mx, my):
     return 1 - _smoothstep((r - top) / (foot - top))
 
 
-def course(spec, line, zones=()):
-    """The island's own lap's detour off the race's ring (its spec's `detour`; map px,
-    before the circuit is turned), None without one: straight from `leave` to `back`,
-    its `start`, its unit way `u`, the unit across it `n`, its `length`; `ends` (px along
+def courses(spec, lap, profile):
+    """The island's own lap's passages across the lake (its spec's `detour`; map px,
+    before the circuit is turned; `lap`: its centerline, `profile`: its height along
+    it), in the lap's order: each straight from its `leave` to its `back`, its
+    `start`, its unit way `u`, the unit across it `n`, its `length`; `ends` (px along
     it): the ground under it up to the first, from the second on (its abutments);
     `ta`, `tb`: its tunnel's portals, where the peak stands COVER px over its floor
     across the whole tube; `floor`: its height, level all the way (its bridges' spans
-    are drawn level), the ring's at its two ends within FLOOR_OFF px"""
-    if "detour" not in spec:
-        return None
-    c, det = spec["crater"], spec["detour"]
-    line = np.asarray(line, float)
-    profile = lap_profile(c, line, zones)
-    start, end = np.array(det["leave"], float), np.array(det["back"], float)
-    tree = cKDTree(line)
-    floor = float(det["floor"])
-    for p in (start, end):
-        off = float(profile[tree.query(p)[1]]) - floor
-        assert abs(off) <= FLOOR_OFF, "%s: its ring %+.1f px off its detour's floor " \
-            "at (%d, %d)" % (spec["id"], off, p[0], p[1])
-    length = float(np.hypot(*(end - start)))
-    u = (end - start) / length
-    n = np.array([-u[1], u[0]])
-    # (the peak as it stands in the lake, over the tube's whole width)
-    t = np.arange(0, length + 1, 2.0)
-    cover = np.full(len(t), np.inf)
-    for s in np.linspace(-TUBE_HALF, TUBE_HALF, 9):
-        q = start + np.outer(t, u) + s * n
-        rough = _noise(SEED + 1, ROUGH_FEATURE, q[:, 0], q[:, 1])
-        w = _rock(c["peak"], rough, q[:, 0], q[:, 1])
-        rock = LAKE + (c["peak"][2] - LAKE) * w + ROUGH * 0.5 * rough * w * (1 - w) * 4
-        cover = np.minimum(cover, rock - floor)
-    # (a little more than the tunnel's own: the grid's points beside the samples)
-    deep = np.flatnonzero(cover >= COVER + 4)
-    assert len(deep) and (cover[deep[0]:deep[-1] + 1] >= COVER).all(), \
-        "%s: its peak too low over its detour's tunnel" % spec["id"]
-    ta, tb = float(t[deep[0]]), float(t[deep[-1]])
-    ends = (float(det["abutment"][0]), length - float(det["abutment"][1]))
-    assert ends[0] + 2 * MOUTH_LEVEL < ta and tb + 2 * MOUTH_LEVEL < ends[1], \
-        "%s: no room for its detour's bridges" % spec["id"]
-    return {"start": start, "end": end, "u": u, "n": n, "length": length,
-            "ends": ends, "ta": ta, "tb": tb, "floor": floor}
+    are drawn level), the lap's at its two ends within FLOOR_OFF px"""
+    c = spec["crater"]
+    tree = cKDTree(lap)
+    ways = []
+    for det in spec["detour"]["passages"]:
+        start, end = np.array(det["leave"], float), np.array(det["back"], float)
+        floor = float(det["floor"])
+        for p in (start, end):
+            near, at = tree.query(p)
+            off = float(profile[at]) - floor
+            assert near < 2.0 and abs(off) <= FLOOR_OFF, \
+                "%s: its lap %+.1f px off its passage's floor at (%d, %d)" % (
+                    spec["id"], off, p[0], p[1])
+        length = float(np.hypot(*(end - start)))
+        u = (end - start) / length
+        n = np.array([-u[1], u[0]])
+        # (the peak as it stands in the lake, over the tube's whole width)
+        t = np.arange(0, length + 1, 2.0)
+        cover = np.full(len(t), np.inf)
+        for s in np.linspace(-TUBE_HALF, TUBE_HALF, 9):
+            q = start + np.outer(t, u) + s * n
+            rough = _noise(SEED + 1, ROUGH_FEATURE, q[:, 0], q[:, 1])
+            w = _rock(c["peak"], rough, q[:, 0], q[:, 1])
+            rock = LAKE + (c["peak"][2] - LAKE) * w + ROUGH * 0.5 * rough * w * (1 - w) * 4
+            if "spur" in det:
+                r = np.abs(t - float((np.array(c["peak"][:2], float) - start) @ u))
+                rock = np.where((r >= det["spur"][0]) & (r <= det["spur"][1]),
+                                np.maximum(rock, floor + HEAD), rock)
+            cover = np.minimum(cover, rock - floor)
+        # (a little more than the tunnel's own: the grid's points beside the samples)
+        deep = np.flatnonzero(cover >= COVER + 4)
+        assert len(deep) and (cover[deep[0]:deep[-1] + 1] >= COVER).all(), \
+            "%s: its peak too low over its lap's tunnel" % spec["id"]
+        ta, tb = float(t[deep[0]]), float(t[deep[-1]])
+        ends = (float(det["abutment"][0]), length - float(det["abutment"][1]))
+        assert ends[0] + 2 * MOUTH_LEVEL < ta and tb + 2 * MOUTH_LEVEL < ends[1], \
+            "%s: no room for its lap's bridges" % spec["id"]
+        ways.append({"start": start, "end": end, "u": u, "n": n, "length": length,
+                     "ends": ends, "ta": ta, "tb": tb, "floor": floor,
+                     "spur": det.get("spur")})
+    # (two tunnels crossing in the peak: one clear under the other, its vault and the
+    # rock between them)
+    floors = sorted(w["floor"] for w in ways)
+    assert all(b - a >= LEVELS_APART for a, b in zip(floors[:-1], floors[1:])), \
+        "%s: its lap's tunnels too close, one over the other" % spec["id"]
+    return ways
 
 
-def crater(spec, line, mx, my, grid, zones=(), calm=()):
+def crater(spec, line, mx, my, grid, zones=(), calm=(), lap=None):
     """The crater's relief at map px points (`mx`, `my`: the circuit's map, before it
     is turned; beyond its sides too): a dict of `h` (px, relative to the circuit's
     0), `mix` (1: the crater's own ground, down to 0: the island's, beyond the wall's
     foot), `water` (the lake), `wall` (0..1: up the wall, 1 on its crest and beyond),
     `snow`, `track` (the distance to the track, px) and `sd` (to its hull). `line`:
-    the race's centerline (map px: its ring, all of it a road on the island), `grid`:
-    the starting grid's places, `zones`: the island's
+    the race's centerline (map px: its ring, the crater's shape: its hull, its
+    wall), `grid`: the starting grid's places, `zones`: the island's
     own anti-gravity sections, `calm`: polylines (map px) the wall stays even round;
-    with the island's own lap (`detour`): `deck` (its bridges' decks' points: no
-    water of the lake's there) and `lap` (the points along it left as shaped)"""
+    `lap`: the island's own lap's centerline (`detour`; map px, a closed loop: the
+    track on the island, the ring's stretches it leaves the lake up to the wall):
+    with it, `deck` (its bridges' decks' points: no water of the lake's there),
+    `decks` (each passage's), `lap` (the points along its passages left as shaped)
+    and `courses` (its passages)"""
     c = spec["crater"]
     half = spec["road_half"]
-    profile = lap_profile(c, line, zones)
-    way = course(spec, line, zones)
+    hull_line = np.asarray(line, float)
     shape = np.shape(mx)
     points = np.stack([np.ravel(mx), np.ravel(my)], axis=1).astype(float)
-    if way is not None:
-        # (the ground under its two ends: the ring's height there, level)
-        stubs = [(np.arange(0, way["ends"][0], 3.0), way["floor"]),
-                 (np.arange(way["ends"][1], way["length"], 3.0), way["floor"])]
-        line = np.concatenate([line] + [way["start"] + np.outer(t, way["u"])
-                                        for t, _ in stubs])
-        ring = profile
-        profile = np.concatenate([profile] + [np.full(len(t), z) for t, z in stubs])
+    ways = []
+    if lap is not None:
+        # (the track: the lap on the ground, not over its passages between their
+        # abutments: their bridges and tunnels)
+        lap = np.asarray(lap, float)
+        whole = lap_profile(c, lap, zones)
+        ways = courses(spec, lap, whole)
+        on_ground = np.ones(len(lap), bool)
+        for way in ways:
+            r = lap - way["start"]
+            t = r[:, 0] * way["u"][0] + r[:, 1] * way["u"][1]
+            across = r[:, 0] * way["n"][0] + r[:, 1] * way["n"][1]
+            on_ground &= ~((np.abs(across) < 2.0) & (t > way["ends"][0]) &
+                           (t < way["ends"][1]))
+        lap_line, lap_step = lap, _step(lap)
+        line, profile = lap[on_ground], whole[on_ground]
     else:
-        ring = profile
-    hull_line = line[:len(ring)]
+        lap_line, lap_step = hull_line, _step(hull_line)
+        line, profile = hull_line, lap_profile(c, hull_line, zones)
+        whole = profile
     tree = cKDTree(line)
+    # (the hull's own height: the track's nearest it)
+    ring = profile[tree.query(hull_line)[1]]
     d, at = tree.query(points)
     quiet = np.full(len(points), np.inf)
     for zone in zones:
@@ -280,7 +320,15 @@ def crater(spec, line, mx, my, grid, zones=(), calm=()):
         quiet = np.minimum(quiet, cKDTree(_zone_line({"points": poly})).query(points)[0])
     d, at, quiet = d.reshape(shape), at.reshape(shape), quiet.reshape(shape)
     lively = _smoothstep((quiet - CALM) / CALM)
-    sd, ledge = _hull(hull_line, ring, mx, my)
+    sd, ledge, foot = _hull(hull_line, ring, mx, my)
+
+    # The wall's foot beyond the ledge (the wall itself below)
+    wander = WANDER * _noise(SEED + 2, WANDER_FEATURE, mx, my) * lively
+    out = sd + wander - (half + SHOULDER + LEDGE)
+    for zone in zones:
+        # (the ledge under a section's curled road as wide as it)
+        dz = cKDTree(_zone_line(zone)).query(points)[0].reshape(shape)
+        out = np.minimum(out, dz - zone.get("ledge", half + SHOULDER + LEDGE))
 
     # The land: the track and its shoulder at the lap's height, eased beyond into the
     # hull's own height (the ledges: gently, driven over)
@@ -291,17 +339,31 @@ def crater(spec, line, mx, my, grid, zones=(), calm=()):
     # level (the foot of a notch's causeway against the hull's side) would be a dry
     # trench a kart falls into and never leaves, so it stays a ledge
     shoulder = SHOULDER
-    if way is not None:
-        # (its points in the detour's frame: along it, across it; the lake up to
+    frames = []
+    inner = _smoothstep(-sd / CLIFF)
+    if lap is not None:
+        # (its points in each passage's frame: along it, across it; the lake up to
         # the track's edge beside its bridges' ends)
-        t_pt = (mx - way["start"][0]) * way["u"][0] + (my - way["start"][1]) * way["u"][1]
-        s_pt = (mx - way["start"][0]) * way["n"][0] + (my - way["start"][1]) * way["n"][1]
-        sheer = (1 - _smoothstep((np.abs(s_pt) - SHEER) / SHEER_EASE)) * \
-            (1 - _smoothstep(np.maximum(-t_pt, t_pt - way["length"]) / SHEER_EASE))
+        sheer = np.zeros(shape)
+        for way in ways:
+            t_pt = (mx - way["start"][0]) * way["u"][0] + \
+                (my - way["start"][1]) * way["u"][1]
+            s_pt = (mx - way["start"][0]) * way["n"][0] + \
+                (my - way["start"][1]) * way["n"][1]
+            frames.append((t_pt, s_pt))
+            sheer = np.maximum(sheer, (1 - _smoothstep((np.abs(s_pt) - SHEER) / SHEER_EASE)) *
+                               (1 - _smoothstep(np.maximum(-t_pt, t_pt - way["length"])
+                                                / SHEER_EASE)))
         sheer = sheer * _smoothstep((quiet - SHEER_ZONE) / SHEER_EASE)
         shoulder = SHOULDER + (SHEER_SHOULDER - SHOULDER) * sheer
-    pit = _smoothstep((d - half - shoulder) / CLIFF) * _smoothstep(-sd / CLIFF)
-    water = pit > WET
+        # (the stretches of its race's ring the lap leaves: no ledge there, the lake
+        # up to the wall's foot: where the hull's nearest point is itself off the
+        # lap's shoulder; beside the lap, the ledge as it is)
+        off = tree.query(foot)[0].reshape(shape)
+        inner = np.maximum(inner, _smoothstep((off - half - SHOULDER) / CLIFF))
+    pit = _smoothstep((d - half - shoulder) / CLIFF) * inner
+    # (no water up the wall: its foot stands in the lake there)
+    water = (pit > WET) & (out <= 0)
     lab, _ = ndimage.label(water)
     water &= (np.bincount(lab.ravel()) >= POND)[lab] & (lab > 0)
     if water.any():
@@ -320,45 +382,67 @@ def crater(spec, line, mx, my, grid, zones=(), calm=()):
         height = rock[2]
         w = _rock(rock, rough, mx, my)
         assert not (w > 0).any() or d[w > 0].min() > half + SHOULDER + CLIFF * 0.5, \
-            "%s: a rock's foot on its track (%d)" % (spec["id"], k)
+            "%s: a rock's foot on its track (%d): %.0f px" % (
+                spec["id"], k, d[w > 0].min())
         # (its top level, its flanks a little rough)
         h = h + (height - h) * w + ROUGH * 0.5 * rough * w * (1 - w) * 4
         water &= w < 0.04
         rocky |= w >= 0.04
+    for way, (t_pt, s_pt) in zip(ways, frames):
+        if not way["spur"]:
+            continue
+        # (a low passage's portals: a spur of rock out of the peak's foot either side,
+        # as high as their headwalls, the portal at its end: the peak's top, far over
+        # it, left whole)
+        r = np.abs(t_pt - float((np.array(c["peak"][:2], float) - way["start"]) @ way["u"]))
+        top = way["floor"] + HEAD - np.maximum(0.0, np.abs(s_pt) - HEAD_HALF) * SPUR_SIDE
+        spur = (r >= way["spur"][0]) & (r <= way["spur"][1]) & (top > h)
+        h = np.where(spur, top, h)
+        water &= ~spur
+        rocky |= spur
     h = np.where(water, LAKE, h)
     deck = np.zeros(shape, bool)
-    lap = np.zeros(shape, bool)
-    if way is not None:
-        # The island's own lap: before each portal the peak cut down to the bridge's
-        # deck; the portals' faces (the ground over each capped at its headwall's
-        # top, rising behind its strip and beyond its sides); the decks' points at
-        # the deck's height (the lake's and the lower half of the fall to it: the
-        # water drawn under them; the others: the rock the bridge stands on at its
-        # ends, the peak's before its portals)
-        ta, tb, floor = way["ta"], way["tb"], way["floor"]
-        level = floor
-        over = (t_pt > way["ends"][0]) & (t_pt < way["ends"][1])
-        outside = over & ((t_pt <= ta + 2) | (t_pt >= tb - 2))
-        cap = level + np.maximum(0.0, np.abs(s_pt) - COURT_HALF) * SIDE
-        h = np.where(outside, np.minimum(h, cap), h)
-        for inward in (t_pt - ta, tb - t_pt):
-            top = floor + HEAD + (np.maximum(0, inward - STRIP[1]) +
-                                  np.maximum(0, np.abs(s_pt) - HEAD_HALF)) * SIDE
-            h = np.where((inward >= 0) & (h > top) & (t_pt >= ta) & (t_pt <= tb), top, h)
-        # (not the ring's own ground at its two ends: the road it leaves there)
-        strip = outside & (np.abs(s_pt) <= DECK_HALF) & (pit > 0.02)
-        deck = strip & (water | ((pit > 0.5) & ~rocky))
-        h = np.where(strip, level, h)
-        water = water & ~deck
-        lap = strip | ((t_pt >= ta) & (t_pt <= tb) & (np.abs(s_pt) <= TUBE_HALF + 16))
+    decks = []
+    shaped = np.zeros(shape, bool)
+    if ways:
+        # The island's own lap's passages: before each portal the peak cut down to the
+        # bridge's deck; the portals' faces (the ground over each capped at its
+        # headwall's top, rising behind its strip and beyond its sides); the decks'
+        # points at the deck's height (the lake's and the lower half of the fall to
+        # it: the water drawn under them; the others: the rock the bridge stands on
+        # at its ends, the peak's before its portals). Where two passages' strips
+        # meet round the peak, each point the nearer one's
+        nearest = np.argmin([np.where((t_pt > way["ends"][0]) & (t_pt < way["ends"][1]),
+                                      np.abs(s_pt), np.inf)
+                             for way, (t_pt, s_pt) in zip(ways, frames)], axis=0)
+        for k, (way, (t_pt, s_pt)) in enumerate(zip(ways, frames)):
+            ta, tb, floor = way["ta"], way["tb"], way["floor"]
+            over = (t_pt > way["ends"][0]) & (t_pt < way["ends"][1])
+            outside = over & ((t_pt <= ta + 2) | (t_pt >= tb - 2))
+            cap = floor + np.maximum(0.0, np.abs(s_pt) - COURT_HALF) * SIDE
+            h = np.where(outside, np.minimum(h, cap), h)
+            # (behind a spur's headwall: the peak's own sheer flank)
+            behind = SPUR_BEHIND if way["spur"] else SIDE
+            for inward in (t_pt - ta, tb - t_pt):
+                top = floor + HEAD + np.maximum(0, inward - STRIP[1]) * behind + \
+                    np.maximum(0, np.abs(s_pt) - HEAD_HALF) * SIDE
+                h = np.where((inward >= 0) & (h > top) & (t_pt >= ta) & (t_pt <= tb),
+                             top, h)
+        for k, (way, (t_pt, s_pt)) in enumerate(zip(ways, frames)):
+            ta, tb, floor = way["ta"], way["tb"], way["floor"]
+            over = (t_pt > way["ends"][0]) & (t_pt < way["ends"][1])
+            outside = over & ((t_pt <= ta + 2) | (t_pt >= tb - 2))
+            # (not the lap's own ground at its two ends: the road it leaves there)
+            strip = outside & (np.abs(s_pt) <= DECK_HALF) & (pit > 0.02) & (nearest == k)
+            mine = strip & (water | ((pit > 0.5) & ~rocky))
+            h = np.where(strip, floor, h)
+            water = water & ~mine
+            deck |= mine
+            decks.append(mine)
+            shaped |= strip | ((t_pt >= ta) & (t_pt <= tb) &
+                               (np.abs(s_pt) <= TUBE_HALF + 16))
 
     # The wall beyond the ledge, its crest, its fall to the island's ground
-    wander = WANDER * _noise(SEED + 2, WANDER_FEATURE, mx, my) * lively
-    out = sd + wander - (half + SHOULDER + LEDGE)
-    for zone in zones:
-        # (the ledge under a section's curled road as wide as it)
-        dz = cKDTree(_zone_line(zone)).query(points)[0].reshape(shape)
-        out = np.minimum(out, dz - zone.get("ledge", half + SHOULDER + LEDGE))
     hugged = np.zeros(shape, bool)
     for zone in zones:
         if not zone.get("wall"):
@@ -379,6 +463,7 @@ def crater(spec, line, mx, my, grid, zones=(), calm=()):
         # ZONE_WALL_SLOPE px per px, the rock right behind the road's top edge)
         face = np.where(hugged, 1 - (1 - s) ** (ZONE_WALL_SLOPE * WALL / np.maximum(
             crest - h, 1.0)), face)
+    water = water & (face <= 0)
     h = h + (crest - h) * face + ROUGH * rough * face * lively
     t = np.clip((out - WALL - TOP) / OUTER, 0, 1)
     mix = (1 - t) ** 1.5
@@ -391,15 +476,16 @@ def crater(spec, line, mx, my, grid, zones=(), calm=()):
         level = float(np.ptp(profile[g_at]))
     assert level <= GRID_LEVEL, "%s: its starting grid on a slope (%.1f px)" % (
         spec["id"], level)
-    grade = np.abs(np.diff(np.r_[ring, ring[:1]])) / _step(hull_line)
-    info = "hairpins %+.0f..%+.0f px along its lap (%.0f px of relief, steepest %.0f " \
-        "%%), its lake at %+.0f px (drops of %.0f to %.0f px), its peak %+.0f px, its " \
+    grade = np.abs(np.diff(np.r_[whole, whole[:1]])) / lap_step
+    info = "its lap %+.0f..%+.0f px (%.0f px of relief, steepest %.0f %%), its " \
+        "lake at %+.0f px (drops of %.0f to %.0f px), its peak %+.0f px, its " \
         "wall's crest %+.0f px, its starting grid level within %.1f px" % (
             profile.min(), profile.max(), np.ptp(profile), 100 * grade.max(), LAKE,
             profile.min() - LAKE, profile.max() - LAKE, c["peak"][2], CREST, level)
     return {"h": h, "mix": mix, "water": water, "wall": face, "snow": snow, "track": d,
             "sd": sd, "inner": out < WALL + TOP / 2, "info": info, "profile": profile,
-            "deck": deck, "lap": lap, "course": way}
+            "deck": deck, "decks": decks, "lap": shaped, "courses": ways,
+            "grade": grade, "lap_line": lap_line}
 
 
 def _polyline_distance(poly, x, y):
@@ -432,7 +518,7 @@ def despike(h, free, limit=DESPIKE):
 
 
 def lay_crater(spec, fin, before, cell, names, base, i0, j0, n, size, line, grid, zones,
-               to_map, spur=None, gate=None):
+               to_map, spur=None, gate=None, lap=None):
     """The crater laid into fin: the square's points (i0, j0, n a side) and those OUT
     px round it. `before`: the island's heights before the square was laid (the
     ground the wall falls back to, in the square's far corners too). `to_map(x, y)`: the map's point under an island px point; `spur`: its
@@ -452,7 +538,7 @@ def lay_crater(spec, fin, before, cell, names, base, i0, j0, n, size, line, grid
         sx, sy = to_map(np.array([p[0] for p in spur], float),
                         np.array([p[1] for p in spur], float))
         calm.append(np.stack([sx, sy], axis=1))
-    f = crater(spec, line, mx, my, grid, zones, calm)
+    f = crater(spec, line, mx, my, grid, zones, calm, lap)
     ground = before[win].copy()
     square = np.zeros(ground.shape, bool)
     square[j0 - win[0].start:j0 - win[0].start + n,
@@ -565,7 +651,7 @@ def crater_slopes(spec, heights, cell, roads):
     a cell) over its square and OUT px round it, and its corner (island px): the
     ground as laid (`heights`: the island's points) steeper than CLIMB, off its track
     and the island's roads (`roads`: [(points px, half px)], its spur road in)"""
-    from circuits import map_size, ring_px, track_px
+    from circuits import map_size, track_px
     size = map_size(spec)
     x0, y0 = spec["x0"] - OUT, spec["y0"] - OUT
     n = (size + 2 * OUT) // SLOPE_CELL
@@ -576,8 +662,7 @@ def crater_slopes(spec, heights, cell, roads):
     sy, sx = np.gradient(ground, SLOPE_CELL)
     steep = np.hypot(sx, sy) > CLIMB
     points = np.stack([(xx + x0).ravel(), (yy + y0).ravel()], axis=1)
-    lines = [(track_px(spec), spec["road_half"]),
-             (ring_px(spec), spec["road_half"])] + [
+    lines = [(track_px(spec), spec["road_half"])] + [
         (_zone_line({"points": pts}), half) for pts, half in roads
         if (np.abs(np.asarray(pts, float) - (x0 + n * SLOPE_CELL / 2,
                                              y0 + n * SLOPE_CELL / 2))
@@ -610,7 +695,8 @@ def main():
     line = race_line(spec)
     step = 4
     my, mx = np.mgrid[-OUT:size + OUT:step, -OUT:size + OUT:step]
-    f = crater(spec, line, mx, my, start_grid(spec)[0], island_zones(spec))
+    f = crater(spec, line, mx, my, start_grid(spec)[0], island_zones(spec),
+               lap=_centerline(spec) if "detour" in spec else None)
     h = f["h"] * f["mix"]
     gy, gx = np.gradient(h / step)
     shade = np.clip(0.62 + 0.5 * (-gx - gy) / np.sqrt(1 + gx * gx + gy * gy), 0, 1)
@@ -623,12 +709,15 @@ def main():
     rgb[f["deck"]] = (150, 110, 70)
     lap = np.round((_centerline(spec) + OUT) / step).astype(int)
     rgb[lap[:, 1], lap[:, 0]] = (255, 230, 120)
-    if f["course"]:
-        print("its detour: %d px, abutments to %d and from %d, its tunnel %d to %d "
+    for way in f["courses"]:
+        print("a passage: %d px, abutments to %d and from %d, its tunnel %d to %d "
               "(%d px), level at %.0f px" % (
-                  f["course"]["length"], *f["course"]["ends"], f["course"]["ta"],
-                  f["course"]["tb"], f["course"]["tb"] - f["course"]["ta"],
-                  f["course"]["floor"]))
+                  way["length"], *way["ends"], way["ta"], way["tb"],
+                  way["tb"] - way["ta"], way["floor"]))
+    if len(f["courses"]):
+        seg = np.hypot(*np.diff(np.r_[f["lap_line"], f["lap_line"][:1]], axis=0).T)
+        steep = np.flatnonzero(f["grade"] > 0.2)
+        print("its lap: %d px, %d points steeper than 20 %%" % (seg.sum(), len(steep)))
     out = sys.argv[1] if len(sys.argv) > 1 else "valhalla-crater.png"
     # (turned as on the island)
     Image.fromarray(np.rot90(rgb.clip(0, 255).astype(np.uint8), k=-spec["turns"])).save(out)

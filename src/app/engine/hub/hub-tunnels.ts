@@ -15,9 +15,19 @@ import type { Island, IslandProp } from "./island";
  * stand on the floor (propGround); the chunks drop the facets of the portals' strips
  * (ATTR_PORTAL: the slope that would fill the portals' mouths).
  *
- * An `open` tunnel (Valhalla's lap's, through its peak: tools/hub/valhalla_detour.py)
- * has nothing driven over it (a rock standing in a lake): any kart in its band is on
- * its floor, without having entered it (the AI karts of a race on the island too).
+ * An `open` tunnel (Valhalla's lap's two, through its peak: tools/hub/
+ * valhalla_detour.py) has nothing driven over it (a rock standing in a lake): any
+ * kart in its band is on its floor, without having entered it (the AI karts of a race
+ * on the island too).
+ *
+ * Two open tunnels may cross, one over the other (Valhalla's figure of eight: 88 px
+ * apart in the peak): two floors at the same (x, y). The terrain is asked by place
+ * only, so it is told whose ground it is being asked for (`attend`: the kart's
+ * height; the hub does it before each kart's step): where bands overlap, the floor
+ * nearest that height is the kart's — the tunnel it came in by, as it has been on
+ * its floor since its portal. A kart put down there (a respawn on the racing line) is
+ * on the tunnel it faces along (`attendAlong`). The tubes' props stand on the floor
+ * of the tunnel whose axis they are on.
  */
 export interface IslandTunnel {
   /** Its portals: x, y (map px), the floor's height there (px) */
@@ -83,23 +93,31 @@ export function tunnelFloor(tunnel: IslandTunnel, t: number, length: number) {
   return tunnel.a[2] + (tunnel.b[2] - tunnel.a[2]) * k;
 }
 
-/** The floor of a tunnel under (x, y) (its band, its aprons), else NaN */
+/**
+ * The floor of a tunnel under (x, y) (its band, its aprons), else NaN; where two
+ * tunnels cross, the one whose axis is the nearest (a tube's prop is on its own)
+ */
 export function tunnelFloorAt(
   tunnels: readonly IslandTunnel[] | undefined,
   x: number,
   y: number
 ): number {
+  let floor = Number.NaN;
+  let nearest = Infinity;
   for (const tunnel of tunnels ?? []) {
     const p = tunnelPoint(tunnel, x, y);
+    const off = Math.abs(p.s);
     if (
-      Math.abs(p.s) <= tunnel.width &&
+      off <= tunnel.width &&
+      off < nearest &&
       p.t >= -TUNNEL_APRON &&
       p.t <= p.length + TUNNEL_APRON
     ) {
-      return tunnelFloor(tunnel, p.t, p.length);
+      nearest = off;
+      floor = tunnelFloor(tunnel, p.t, p.length);
     }
   }
-  return Number.NaN;
+  return floor;
 }
 
 /** A prop's ground: the tunnels' own on their floor, the others on the island */
@@ -128,6 +146,11 @@ export class TunnelTerrain implements TerrainProvider {
   overlay: ((x: number, y: number) => number) | null = null;
   /** The `open` tunnels: their floor for any kart in their band */
   private readonly open: readonly IslandTunnel[];
+  /**
+   * The height the ground is asked at (px; NaN: none told): where open tunnels
+   * cross, the floor nearest it
+   */
+  private level = Number.NaN;
 
   constructor(private readonly island: Island) {
     this.open = (island.info.tunnels ?? []).filter((tunnel) => tunnel.open);
@@ -149,8 +172,45 @@ export class TunnelTerrain implements TerrainProvider {
     return this.island.info.tunnels ?? [];
   }
 
+  /**
+   * The ground is asked for a kart at this height from now on (px): where open
+   * tunnels cross, its floor is the nearest one (NaN: the first tunnel's)
+   */
+  attend(h: number) {
+    this.level = h;
+  }
+
+  /**
+   * The ground is asked for a kart just put down at (x, y) heading `rotation`
+   * (degrees, to (sin, cos)): in open tunnels crossing there, on the one it faces
+   * along; elsewhere, at the ground's own height
+   */
+  attendAlong(x: number, y: number, rotation: number) {
+    const angle = (rotation * Math.PI) / 180;
+    const wx = Math.sin(angle);
+    const wy = Math.cos(angle);
+    let best = -1;
+    let floor = Number.NaN;
+    for (const tunnel of this.open) {
+      const p = tunnelPoint(tunnel, x, y);
+      if (!TunnelTerrain.inBand(tunnel, p)) {
+        continue;
+      }
+      const along =
+        Math.abs(
+          wx * (tunnel.b[0] - tunnel.a[0]) + wy * (tunnel.b[1] - tunnel.a[1])
+        ) / p.length;
+      if (along > best) {
+        best = along;
+        floor = tunnelFloor(tunnel, p.t, p.length);
+      }
+    }
+    this.level = Number.isNaN(floor) ? this.island.heightAt(x, y) : floor;
+  }
+
   /** The kart at (x, y), `h` its height (px), on the ground or not */
   follow(x: number, y: number, h: number, airborne: boolean) {
+    this.level = h;
     const tunnels = this.tunnels;
     if (this.inside >= 0) {
       const tunnel = tunnels[this.inside];
@@ -219,13 +279,24 @@ export class TunnelTerrain implements TerrainProvider {
         return [tunnel, p];
       }
     }
+    // (the open tunnels: one alone, or of those crossing here the floor nearest
+    // the height asked at)
+    let found: [IslandTunnel, TunnelPoint] | null = null;
+    let apart = Infinity;
     for (const open of this.open) {
       const p = tunnelPoint(open, x, y);
-      if (TunnelTerrain.inBand(open, p)) {
-        return [open, p];
+      if (!TunnelTerrain.inBand(open, p)) {
+        continue;
+      }
+      const off = Number.isNaN(this.level)
+        ? 0
+        : Math.abs(tunnelFloor(open, p.t, p.length) - this.level);
+      if (!found || off < apart) {
+        found = [open, p];
+        apart = off;
       }
     }
-    return null;
+    return found;
   }
 
   private static inBand(tunnel: IslandTunnel, p: TunnelPoint): boolean {

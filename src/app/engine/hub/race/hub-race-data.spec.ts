@@ -94,6 +94,24 @@ describe("races.json (hub-race-data)", () => {
     expect(course.dome.length).toBe(4);
   });
 
+  it("reads the stretches of its line passing over another one, if any", () => {
+    expect(decodeRace(entry()).over).toEqual([]);
+    const eight = entry();
+    eight.over = [[12, 24]];
+    expect(decodeRace(eight).over).toEqual([[12, 24]]);
+    // (out of the line, or not a pair: left out, the race still read)
+    eight.over = [
+      [12, 24],
+      [70, 79],
+      [3] as unknown as [number, number],
+      [-1, 5],
+    ];
+    expect(decodeRace(eight).over).toEqual([
+      [12, 24],
+      [70, 79],
+    ]);
+  });
+
   it("reads its item boxes and its music; an older file has none", () => {
     const race = decodeRace(entry());
     expect(race.boxes).toEqual([
