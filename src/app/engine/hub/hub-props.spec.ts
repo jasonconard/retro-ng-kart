@@ -1044,7 +1044,7 @@ describe("hub props: Valhalla's hall of the fallen", () => {
     expect(SOLID_PROPS["nordprop"]).toEqual([1.8, 1.8, 11]);
   });
 
-  it("draws its crater's eight pieces as parts within their solids, runes and fires lit", () => {
+  it("draws its crater's nine pieces as parts within their solids, runes and fires lit", () => {
     const geometry = propModel("valhallaprop");
     const part = geometry?.getAttribute("hubPart");
     const bits = new Set<number>();
@@ -1052,10 +1052,10 @@ describe("hub props: Valhalla's hall of the fallen", () => {
       bits.add(part?.getX(i) ?? 0);
     }
     expect([...bits].sort((a, b) => a - b)).toEqual([
-      1, 2, 4, 8, 16, 32, 64, 128,
+      1, 2, 4, 8, 16, 32, 64, 128, 256,
     ]);
-    // (one model for the eight: light enough for a phone)
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(4000);
+    // (one model for the nine: light enough for a phone)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(5200);
     const solids = SOLID_VARIANTS["valhallaprop"];
     const wall = variant("valhallaprop", 1);
     expect(solids[1]).toEqual([8, 1.9]);
@@ -1094,6 +1094,15 @@ describe("hub props: Valhalla's hall of the fallen", () => {
       [0, HEL_BRIDGE.rail, HEL_BRIDGE.length / 2, 0.9],
       [0, -HEL_BRIDGE.rail, HEL_BRIDGE.length / 2, 0.9],
     ]);
+    // (a portal's rock footing: all of it under the floor (nothing on the deck nor
+    // in the mouth), down into the lake under the high portals (134 px: 90 units),
+    // as wide as the portal's block (50 either side), uneven; it stops nothing)
+    const foot = variant("valhallaprop", 256);
+    expect(foot.z).toBe(0);
+    expect(foot.low).toBeLessThanOrEqual(-90);
+    expect(foot.x).toBeGreaterThanOrEqual(50);
+    expect(foot.count).toBeLessThan(1400);
+    expect(solids[256]).toBe(0);
   });
 
   it("draws the tunnels in two looks: the pass's masonry, the underworld's gate", () => {

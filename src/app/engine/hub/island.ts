@@ -1088,6 +1088,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [0, 32.6, 16, 0.9],
       [0, -32.6, 16, 0.9],
     ],
+    // (a portal's rock footing, under its floor and its bridge: stops nothing)
+    256: 0,
   },
 };
 /**

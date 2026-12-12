@@ -58,6 +58,10 @@ from valhalla_gate import HEL, HEL_LIT
 #: The bridges' spans' variant (hub-props.ts valhallaPropParts; their places:
 #: circuits.py detour_courses' `spans`, DECK_SPAN px each)
 BRIDGE = 128
+#: A portal's rock footing's variant (hub-props.ts helRockFoot), its origin this far
+#: out of the portal's face (px: on the deck, level: HEL_FOOT.face model units)
+FOOTING = 256
+FOOT_OUT = 24
 #: No tube's section's middle this close to the two tunnels' crossing (px: each stands
 #: on its own tunnel's floor, the one whose axis it is nearest: hub-tunnels.ts
 #: tunnelFloorAt)
@@ -147,35 +151,48 @@ def _lay(fin, cell, prop_types, props, spec, way, others):
             HEL],
            [portal, int(round(pb[0])), int(round(pb[1])), 100, int(round(rot_in)) % 360,
             HEL]]
-    count = max(1, int(math.ceil((tb - ta) / SECTION)))
-    step = (tb - ta) / count
+    # The tube's sections at their own size (a prop's scale is its whole model's: a
+    # section drawn shorter was narrower and lower too, a slit of daylight between it
+    # and its portal's block), the first and the last flush with the portals' faces,
+    # the others evenly between them, a little into one another
+    count = max(2, int(math.ceil((tb - ta) / SECTION)))
+
+    def middles(many):
+        return [pa + (SECTION / 2 + k * (tb - ta - SECTION) / (many - 1)) * u
+                for k in range(many)]
 
     def crossed(many):
         """A section's middle on another passage's axis (the tunnels' crossing)"""
-        return any(abs(float((pa + (k + 0.5) * (tb - ta) / many * u - o["start"]) @ o["n"]))
-                   < CROSSING_CLEAR for k in range(many) for o in others)
+        return any(abs(float((c - o["start"]) @ o["n"])) < CROSSING_CLEAR
+                   for c in middles(many) for o in others)
 
     if crossed(count):
         count += 1
-        step = (tb - ta) / count
         assert not crossed(count)
-    for k in range(count):
-        c = pa + (k + 0.5) * step * u
-        new.append([section, int(round(c[0])), int(round(c[1])),
-                    int(round(100 * step / SECTION)), int(round(rot_in)) % 360,
-                    HEL | (HEL_LIT if k % 2 == 0 else 0)])
+    for k, c in enumerate(middles(count)):
+        new.append([section, int(round(c[0])), int(round(c[1])), 100,
+                    int(round(rot_in)) % 360, HEL | (HEL_LIT if k % 2 == 0 else 0)])
+    # Under each portal the spur's end is the lake's (the strip's facets left out, the
+    # deck before it drawn as the water under it): a rock footing there (`valhallaprop`
+    # FOOTING, hub-props.ts helRockFoot: the model's +y out of the mountain as the
+    # portal's, its origin FOOT_OUT px out of the face, on the deck: the floor's height)
+    for at, rot_p in ((ta - FOOT_OUT, rot_out), (tb + FOOT_OUT, rot_in)):
+        c = start + at * u
+        new.append([prop_types.index("valhallaprop"), int(round(c[0])), int(round(c[1])),
+                    100, int(round(rot_p)) % 360, FOOTING])
     # The bridges: spans end to end along the axis (the model's x), from a little
     # before each deck's first point to a little past its last (no span in a
     # portal's apron)
     span = prop_types.index("valhallaprop")
     rot = math.degrees(math.atan2(-u[1], u[0])) % 360
     spans = []
-    for first, many in way["spans"]:
+    for first, many, each in way["spans"]:
         spans.append(many)
         for k in range(many):
-            c = start + (first + (k + 0.5) * DECK_SPAN) * u
-            new.append([span, int(round(c[0])), int(round(c[1])), 100,
-                        int(round(rot)) % 360, BRIDGE])
+            c = start + (first + (k + 0.5) * each) * u
+            new.append([span, int(round(c[0])), int(round(c[1])),
+                        int(round(100 * each / DECK_SPAN)), int(round(rot)) % 360,
+                        BRIDGE])
     tunnel = {"a": [int(round(pa[0])), int(round(pa[1])), round(floor, 1)],
               "b": [int(round(pb[0])), int(round(pb[1])), round(floor, 1)],
               "half": DRIVE_HALF, "width": TUBE_HALF, "open": True}

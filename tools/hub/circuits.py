@@ -870,9 +870,13 @@ DECK_LANE = 46
 BORE_LANE = 30
 BORE_STOP = 26
 #: Its bridges' spans (valhalla_detour.py): a span's length (px: the model's 32 units
-#: drawn x1.5), a bridge drawn this far onto the rock at each end at least (px)
+#: drawn x1.5), a bridge's planks this far onto the ground at its end (px: from, to;
+#: its railings stop with them: no more, they stood out over the road), its spans
+#: drawn at most this much longer or shorter to fit (their scale, the whole model's)
 DECK_SPAN = 48
-DECK_ONTO = 8
+DECK_ONTO = (2, 14)
+DECK_APRON = 14
+DECK_FIT = 0.12
 #: (its road's ribbon stops this far before a bridge's planks, px)
 DECK_RIBBON = 2
 #: (its map's own props this far off its island lap's road's edge at least, px)
@@ -884,8 +888,9 @@ def detour_courses(spec):
     """The island's own lap's passages (valhalla_crater.py courses; map px, before the
     circuit is turned), in the lap's order, each with `decks`: its two bridges' decks
     along it (px from its start: from, to) and `spans`: each bridge's spans (px from
-    its start: its first span's start, how many: end to end, a little onto the rock
-    at both ends, none in a portal's apron); [] without one"""
+    its start: its first span's start, how many, each one's length px: end to end
+    from its portal's apron to its last planks DECK_ONTO px onto the ground, drawn
+    a little longer or shorter than DECK_SPAN to end there); [] without one"""
     if "detour" not in spec:
         return []
     if spec["id"] not in _COURSES:
@@ -907,11 +912,27 @@ def detour_courses(spec):
             way["decks"] = [(float(t[m][0]), float(t[m][-1])) for m in (first, second)]
             way["spans"] = []
             for a, b in way["decks"]:
-                many = int(math.ceil((b - a + 2 * DECK_ONTO) / DECK_SPAN))
-                at = (a + b) / 2 - many * DECK_SPAN / 2
-                at = min(at, way["ta"] - BORE_STOP - many * DECK_SPAN) \
-                    if b < way["ta"] else max(at, way["tb"] + BORE_STOP)
-                way["spans"].append((at, many))
+                # (its end at the portal: the apron's edge; its other end: on the
+                # ground, wherever its spans are nearest their own length)
+                # (...and, if that is not enough, DECK_APRON px onto the apron)
+                best = None
+                for into in np.arange(0, DECK_APRON + 0.5, 2.0):
+                    for onto in np.arange(DECK_ONTO[0], DECK_ONTO[1] + 0.5, 1.0):
+                        if b < way["ta"]:
+                            lo = a - onto
+                            hi = min(b + DECK_ONTO[0], way["ta"] - BORE_STOP + into)
+                        else:
+                            lo = max(a - DECK_ONTO[0], way["tb"] + BORE_STOP - into)
+                            hi = b + onto
+                        many = max(1, int(round((hi - lo) / DECK_SPAN)))
+                        each = (hi - lo) / many
+                        if best is None or \
+                                abs(each - DECK_SPAN) < abs(best[2] - DECK_SPAN) - 0.5:
+                            best = (lo, many, each)
+                assert abs(best[2] / DECK_SPAN - 1) <= DECK_FIT, \
+                    "%s: a bridge of %d px, its spans %.0f px each" % (
+                        spec["id"], b - a, best[2])
+                way["spans"].append(best)
             ways.append(way)
         _COURSES[spec["id"]] = ways
     return _COURSES[spec["id"]]
@@ -2764,9 +2785,9 @@ def _track(spec, fin, cell, size, i0, j0, n, ii, jj, base, props, water, lava, r
         # them), none over the peak)
         on_ground = np.ones(len(track), bool)
         for way in detour_courses(spec):
-            (b0, _), (b1, many) = way["spans"]
+            (b0, _, _), (b1, many, each) = way["spans"]
             pa, pb = (np.array(to_island(spec, *(way["start"] + t * way["u"]), size))
-                      for t in (b0 - DECK_RIBBON, b1 + many * DECK_SPAN + DECK_RIBBON))
+                      for t in (b0 - DECK_RIBBON, b1 + many * each + DECK_RIBBON))
             axis = (pb - pa) / np.hypot(*(pb - pa))
             r = track - pa
             along = r[:, 0] * axis[0] + r[:, 1] * axis[1]

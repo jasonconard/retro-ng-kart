@@ -2662,6 +2662,25 @@ north-east corner, the grid. 4 263 px (the ring: 3 700). On the island: the high
   axis they are nearest (`tunnelFloorAt`). Out of the portals the island's own
   ground (the bridge's width, the portal's wing walls); no named place of the
   notebook. In a race the tubes count as road (`HubRaceHost.isRoad`).
+- Finishes (the player's captures, `valhalla-pont-barriere.png`,
+  `valhalla-tunnel-jour.png`, `valhalla-piton-creux.png`). A prop's scale is its
+  whole model's, so: each bridge's spans are fitted to it (`detour_courses`: from
+  the portal's apron, DECK_APRON 14 px onto it at most, to DECK_ONTO 2 to 14 px
+  onto the ground; as many spans as end nearest their own 48 px, drawn within
+  DECK_FIT 12 % of it: today 2, 4, 2 and 2 spans at 98, 100, 100 and 90 %), their
+  railings and their solids ending with their planks (whole spans stood out up to
+  50 px over the road); the tubes' sections are drawn at 100 %, the first and the
+  last flush with the portals' faces, the others evenly between, a little into one
+  another (drawn shorter to fit they were narrower and lower: a slit of daylight
+  between tube and portal). Under each portal the spur's end is no ground (the
+  strip's facets left out for the mouth, the deck before it drawn as the water
+  under it): a rock footing there (`valhallaprop` 256, hub-props.ts `helRockFoot`:
+  a core, leaning buttresses, fallen blocks down into the lake; laid FOOT_OUT 24 px
+  out of the face, on the deck, with the portal's rotation; not solid). The peak's
+  and the spurs' foot stands in scree (`valhalla_crater.py` TALUS: ledges of 9 px
+  up to 38 px over the lake, 62 px round, uneven, SEED + 2870; none within 86 px
+  of a passage's axis: under the low decks at most), the spurs' sides bulge
+  unevenly (SPUR_BULGE). A kart fallen on the scree is off the road: carried back.
 - `divider`: a low wall of rune blocks (`valhalla_decor.py`, solid) between the last
   ramp and the grid's straight, 45 px apart side by side there; a wall of the race's
   grounds too (`circuit_races.py` DIVIDER_HALF: no checkpoint's line drawn across).
