@@ -58,6 +58,7 @@ export const CARNET_BIOMES: Record<string, string> = {
   crystalwaste: "Désert de cristaux",
   saltflat: "Désert de sel",
   forgevalley: "Vallée des forges",
+  helcrater: "Cratère du Valhalla",
   beach: "Plage",
 };
 

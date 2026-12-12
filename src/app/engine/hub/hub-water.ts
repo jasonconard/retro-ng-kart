@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   FrontSide,
@@ -10,6 +11,7 @@ import {
   Texture,
   TextureLoader,
   Vector2,
+  Vector4,
 } from "three";
 import { HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT } from "./hub-light";
 import { HUB_WIND } from "./hub-wind";
@@ -79,7 +81,19 @@ const WATER_UNIFORMS = {
   uShoreUnit: { value: 1 },
   /** Where the waves fade out (px from the camera) */
   uWaveFar: { value: 1500 },
+  /**
+   * A lake of another tint (island.json's `waterTints`, the first: Valhalla's
+   * crater's spectral green): its box (map px: x0, y0, x1, y1; all 0: none), its
+   * colour (linear, its shallows'; its open water darker), glowing a little at night
+   */
+  uWaterTintBox: { value: new Vector4(0, 0, 0, 0) },
+  uWaterTint: { value: new Color(0, 0, 0) },
 };
+/** A tinted lake's box eased in over this far inside its sides (px) */
+const TINT_EDGE = 24;
+/** Its open water: this share of its colour; its glow at night (a share of it) */
+const TINT_OPEN = 0.42;
+const TINT_GLOW = 0.3;
 
 const COMMON_GLSL = /* glsl */ `
 uniform float uWaterTime;
@@ -88,6 +102,8 @@ uniform vec2 uShoreScale;
 uniform vec2 uShoreOffset;
 uniform float uShoreUnit;
 uniform float uWaveFar;
+uniform vec4 uWaterTintBox;
+uniform vec3 uWaterTint;
 uniform vec2 uWindDir;
 uniform float uWindStrength;
 uniform float uWindPhase;
@@ -161,6 +177,11 @@ const FRAGMENT = /* glsl */ `
   float wDeep = smoothstep(${OPEN_BAND.toFixed(1)} - wAa * 4.0, ${OPEN_BAND.toFixed(1)} + wAa * 4.0, wD + wWob * 3.0);
   vec3 wCol = mix(${SHALLOW}, ${OPEN}, wShallow);
   wCol = mix(wCol, ${DEEP}, wDeep);
+  // (a lake of another tint: inside its box)
+  vec2 wMap = vec2(wP.x, -wP.y);
+  vec2 wBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(wMap - uWaterTintBox.xy, uWaterTintBox.zw - wMap));
+  float wTint = wBox.x * wBox.y;
+  wCol = mix(wCol, uWaterTint * mix(1.0, ${TINT_OPEN.toFixed(2)}, wShallow), wTint);
   // The shallows: lighter the shallower, the bed's pebbles through them, easing
   // into the deep water
   float wFordG = waterFord(wP + vec2(wWob, -wWob) * 0.35);
@@ -216,6 +237,7 @@ const FRAGMENT = /* glsl */ `
   vec3 wFoamCol = vec3(0.95, 0.98, 1.0) * max(wLight, vec3(0.25 + 0.15 * uNight));
   wOut = mix(wOut, wFoamCol, wAll);
   wOut += uSunColor * wGlint * 0.9;
+  wOut += uWaterTint * (${TINT_GLOW.toFixed(2)} * uNight * wTint) * (1.0 - wAll);
   diffuseColor.rgb = wOut;
 `;
 
@@ -373,6 +395,20 @@ export class HubWater {
     WATER_UNIFORMS.uShoreOffset.value.set(0.5 / width, 0.5 / height);
     WATER_UNIFORMS.uShoreUnit.value = info.cell / scale;
     WATER_UNIFORMS.uWaveFar.value = options.half * 0.95;
+    const tint = info.waterTints?.[0];
+    if (tint) {
+      WATER_UNIFORMS.uWaterTintBox.value.set(
+        tint.x,
+        tint.y,
+        tint.x + tint.width,
+        tint.y + tint.height
+      );
+      WATER_UNIFORMS.uWaterTint.value
+        .setRGB(tint.color[0] / 255, tint.color[1] / 255, tint.color[2] / 255)
+        .convertSRGBToLinear();
+    } else {
+      WATER_UNIFORMS.uWaterTintBox.value.set(0, 0, 0, 0);
+    }
 
     this.cell = options.cell;
     const cells = Math.ceil((options.half * 2) / options.cell);

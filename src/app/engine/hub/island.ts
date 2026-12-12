@@ -166,6 +166,17 @@ export interface IslandInfo {
   fields?: IslandField[];
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
+  /**
+   * The lakes of another tint (hub-water.ts: the first only): their box (map px),
+   * their colour (sRGB 0..255)
+   */
+  waterTints?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    color: [number, number, number];
+  }[];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**

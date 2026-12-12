@@ -112,7 +112,7 @@ ROOTS = {
 # A biome's roots (island.json's biome ids)
 BIOME_GROUP = {
     "meadow": "campagne", "wasteland": "marais", "forest": "bois", "mushroom": "bois",
-    "sakura": "sakura", "taiga": "nord", "rock": "montagne", "snow": "montagne",
+    "sakura": "sakura", "taiga": "nord", "helcrater": "nord", "rock": "montagne", "snow": "montagne",
     "jungle": "jungle", "volcano": "jungle", "forgevalley": "jungle",
     "desert": "desert", "saltflat": "desert", "redcanyon": "desert",
     "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "sea": "cote",

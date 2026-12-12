@@ -213,6 +213,9 @@ BIOMES = {
     # (Lava Works' valley of forges, dug at its site after everything else:
     # forge_valley.py, no seed)
     "forgevalley": (70, 56, 58),
+    # (Valhalla's crater: its dark rock, laid with its circuit, valhalla_crater.py, no
+    # seed)
+    "helcrater": (52, 56, 70),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1176,7 +1179,7 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
           "mushroom": 0.88, "saltflat": 0.95, "redcanyon": 0.86,
-          "crystalwaste": 0.9, "forgevalley": 0.9}
+          "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1184,7 +1187,8 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "wasteland": "Friche", "mushroom": "Forêt de champignons",
                 "saltflat": "Désert de sel", "redcanyon": "Canyon rouge",
                 "crystalwaste": "Désert de cristaux",
-                "forgevalley": "Vallée des forges"}
+                "forgevalley": "Vallée des forges",
+                "helcrater": "Cratère du Valhalla"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -2783,7 +2787,10 @@ def export(data, out_dir, holes=()):
         {"frost-peak": resample_px(data["roads"][ROADS.index(
             [FROST_ROAD, FROST_BEND, FROST_TRACK])], 16),
          "ninja-maze": resample_px(data["roads"][ROADS.index(
-             [NINJA_ROAD, NINJA_STREET, NINJA_GATE])], 16)},
+             [NINJA_ROAD, NINJA_STREET, NINJA_GATE])], 16),
+         # (Valhalla's through its crater's wall: valhalla_crater.py)
+         "valhalla": resample_px(data["roads"][ROADS.index(
+             [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK])], 16)},
         SEED + 2069)
     # The rivers' falls (their steep stretches terraced) and rapids, before the banks
     # are shaped again around the buildings
@@ -3380,6 +3387,11 @@ def export(data, out_dir, holes=()):
         # The tunnels: each its axis from portal to portal (a, b: x, y, its floor's
         # height, map px), the kart's lane's half width and the tube's (tunnels.py)
         "tunnels": tunnels,
+        # The lakes of another tint (hub-water.ts): Valhalla's crater's, a spectral
+        # green (its square: the only water there)
+        "waterTints": [{"x": c["x0"], "y": c["y0"], "width": map_size(c),
+                        "height": map_size(c), "color": list(c["crater"]["lake_tint"])}
+                       for c in CIRCUITS if "lake_tint" in c.get("crater", {})],
         # The boost pads: [x, y, their way (degrees, map px), the ground's height at
         # their back and front ends] (boost_pads.py, hub-boost.ts)
         "boostPads": boost_pads,

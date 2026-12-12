@@ -211,6 +211,15 @@ def features(circuits=CIRCUITS):
     return [f for f in (circuit_features(spec) for spec in circuits) if f]
 
 
+def _empty_group(spec):
+    """A circuit's group with no feature of its race's"""
+    size = map_size(spec)
+    meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
+    return {"id": spec["id"], "name": meta.get("name", spec["id"]),
+            "box": [spec["x0"], spec["y0"], spec["x0"] + size, spec["y0"] + size],
+            "traps": [], "conveyors": []}
+
+
 def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()):
     """features.json in the island's folder; with the island's heights as laid (its
     points, `cell` px apart) and its own roads ([(points px, half px)]), Frost Peak's
@@ -232,12 +241,7 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
             continue
         group = next((g for g in groups if g["id"] == spec["id"]), None)
         if group is None:
-            size = map_size(spec)
-            meta = json.load(open(os.path.join(ASSETS, "json", "maps",
-                                               spec["id"] + ".json")))
-            group = {"id": spec["id"], "name": meta.get("name", spec["id"]),
-                     "box": [spec["x0"], spec["y0"], spec["x0"] + size, spec["y0"] + size],
-                     "traps": [], "conveyors": []}
+            group = _empty_group(spec)
             groups.append(group)
         group["antiGravity"] = group.get("antiGravity", []) + lanes
     if heights is not None:
@@ -248,6 +252,18 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
                 walls, slopes = run_walls(spec, heights, cell, roads)
                 group["walls"] = encode_walls(spec, walls)
                 group["slopes"] = encode_walls(spec, slopes)
+            if "crater" in spec:
+                # (Valhalla's crater: its wall and cliffs too steep to climb, round
+                # its square too: valhalla_crater.py crater_slopes)
+                from valhalla_crater import SLOPE_CELL, crater_slopes
+                if group is None:
+                    group = _empty_group(spec)
+                    groups.append(group)
+                slopes, (sx, sy) = crater_slopes(spec, heights, cell, roads)
+                group["slopes"] = {**encode_walls(spec, slopes), "x": sx, "y": sy,
+                                   "cell": SLOPE_CELL}
+                print("features: %s's crater, %d cells too steep to climb" % (
+                    spec["id"], int(slopes.sum())))
     with open(os.path.join(out_dir, "features.json"), "w", encoding="utf-8") as f:
         json.dump({"format": FORMAT, "circuits": groups}, f, ensure_ascii=False,
                   separators=(",", ":"))
@@ -337,6 +353,9 @@ def _check_walls(group, items, key="walls"):
     mask = walls_mask(walls)
     size = walls["cell"] * max(mask.shape)
     problems = []
+    # (a crater's slopes: round its square too, valhalla_crater.py OUT)
+    out = 480 if key == "slopes" and walls["cell"] == 8 else 0
+    x0, y0, x1, y1 = x0 - out, y0 - out, x1 + out, y1 + out
     if walls["x"] < x0 or walls["y"] < y0 or walls["x"] + size > x1 or \
             walls["y"] + size > y1:
         problems.append("%s %s: out of its square" % (group["id"], key))
