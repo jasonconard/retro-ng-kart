@@ -1371,7 +1371,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (Valhalla's crater's own pieces: low walls of rune blocks, braziers
               # burning green, dragon posts, banners, dead trees white with frost,
               # spirits: variants, valhalla_decor.py)
-              "valhallaprop"]
+              "valhallaprop",
+              # (its mist lying on its ground and its lake: translucent sheets, as a
+              # fall's mist; valhalla_decor.py)
+              "helmist"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",

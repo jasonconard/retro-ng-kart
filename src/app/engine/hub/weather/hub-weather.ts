@@ -60,6 +60,12 @@ const BIOME_STARDUST: Record<string, number> = { crystalwaste: 0.35 };
 /** The embers always rising in a biome (Lava Works' valley of forges) */
 const BIOME_EMBERS: Record<string, number> = { forgevalley: 0.3 };
 
+/**
+ * The aurora always over a biome at night (Valhalla's crater,
+ * tools/hub/valhalla_crater.py: its own biome, inside its wall)
+ */
+const BIOME_AURORA: Record<string, number> = { helcrater: 1 };
+
 export interface BiomeWeatherNow {
   /** The weather of the slot, the next one, and how far the fade to it is (0..1) */
   weather: HubWeather;
@@ -174,12 +180,14 @@ export class HubWeatherState {
   private readonly spores: number[];
   private readonly stardust: number[];
   private readonly embers: number[];
+  private readonly aurora: number[];
 
   constructor(biomes: readonly string[], seed = 1) {
     this.drift = biomes.map((id) => BIOME_DRIFT[id] ?? 0);
     this.spores = biomes.map((id) => BIOME_SPORES[id] ?? 0);
     this.stardust = biomes.map((id) => BIOME_STARDUST[id] ?? 0);
     this.embers = biomes.map((id) => BIOME_EMBERS[id] ?? 0);
+    this.aurora = biomes.map((id) => BIOME_AURORA[id] ?? 0);
     this.schedule = new HubWeatherSchedule(biomes, seed);
     this.biomeParams = biomes.map(() => cloneParams(BASE_WEATHER));
     this.biomeNow = biomes.map((_, index) => this.schedule.at(index, 0));
@@ -204,6 +212,11 @@ export class HubWeatherState {
       params.spores = Math.max(params.spores, this.spores[b]);
       params.stardust = Math.max(params.stardust, this.stardust[b]);
       params.embers = Math.max(params.embers, this.embers[b]);
+      if (this.aurora[b] > params.aurora) {
+        // (its own: green, whatever the weather's)
+        params.aurora = this.aurora[b];
+        params.auroraRed = 0;
+      }
     }
 
     // Around the kart: the nearby biomes' weathers, weighted

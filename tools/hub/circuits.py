@@ -554,7 +554,7 @@ CIRCUITS = [
         "crater": {
             "profile": [(150, 420, 0), (192, 192, 0), (330, 172, 0), (430, 158, 0),
                         (640, 128, 30), (1088, 256, 66), (960, 576, 88),
-                        (1152, 896, 46), (832, 1152, 8), (576, 896, 44),
+                        (1152, 896, 46), (832, 1152, 22), (576, 896, 42),
                         (256, 1088, -4), (128, 640, -22)],
             "peak": (570, 544, 112, 108, 214),
             # (its lake's tint, sRGB: a spectral green, island.json's waterTints)
@@ -567,6 +567,13 @@ CIRCUITS = [
         # (the crater's height: the island's ground where its spur road leaves the
         # road down to the Forêt Potage, island px: the gate through its wall level)
         "base_at": (11694, 4320),
+        # Its anti-gravity corner, the island's own (its race's map has none), as
+        # Forêt Potage's: its west corner (map px: the centerline's vertex), rounded
+        # and banked on its outer side, up the crater's wall (island_zones; painted
+        # on its decal, level, no prop on it), its paint the runes' blue-green
+        "anti_gravity": [{"corner": (832, 1152), "radius": 100, "lead": 50,
+                          "half": 46, "curb": 4, "angle": 82, "flat": 0.3}],
+        "zone_neon": (90, 250, 214),
         # (its slabs seen when it snows on the taiga: no cover of snow on its ground)
         "swept": True,
     },
@@ -890,6 +897,9 @@ def _paint_zones(rgba, spec):
     tile = rgba[:ZONE_TILE, :ZONE_TILE].copy()
     yy, xx = np.mgrid[0:size, 0:size]
     ground = tile[yy % ZONE_TILE, xx % ZONE_TILE]
+    # (its neon: Circuit Tina's, or the circuit's own, `zone_neon`)
+    neon = spec.get("zone_neon", ZONE_NEON)
+    kerbs = [ZONE_KERB[0], neon]
     for zone in island_zones(spec):
         half, curb, flat = zone["half"], zone["curb"], zone["flat"]
         # (past its wall round its arc: the race's road left there, the forest's
@@ -906,15 +916,15 @@ def _paint_zones(rgba, spec):
         paint = shades[np.clip((noise[box] * len(shades)).astype(int), 0,
                                len(shades) - 1)]
         block = np.floor(s / ZONE_KERB_BLOCK).astype(int) % 2
-        paint[kerb] = np.array(ZONE_KERB, np.uint8)[block][kerb]
-        paint[road & (au > half - 4) & (au <= half - 2)] = ZONE_NEON
+        paint[kerb] = np.array(kerbs, np.uint8)[block][kerb]
+        paint[road & (au > half - 4) & (au <= half - 2)] = neon
         u0 = -half + flat * 2 * half
         paint[road & (np.abs(u - u0) < 1.2)] = ZONE_NEON_DIM
         mid = (u0 + half) / 2
         across = np.abs(u - mid)
         phase = s % ZONE_CHEVRON
         paint[road & (across < 16) &
-              (np.abs(phase - 30 + across * 0.6) < 2.5)] = ZONE_NEON
+              (np.abs(phase - 30 + across * 0.6) < 2.5)] = neon
         # (eased in at its ends: a dither of its pixels, 2 px blocks)
         ease = np.clip(np.minimum(s, length - s) / ZONE_PAINT_EASE, 0, 1)
         put = on & (dither[box] < ease * ease * (3 - 2 * ease))

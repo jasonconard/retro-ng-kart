@@ -51,6 +51,7 @@ from circuit_features import zone_distance, zone_reach
 from circuits import map_size, start_px, to_island
 from neon_rooftop import splash_light
 from soup_forest import facing
+from tina_ring import zone_spots
 from tunnels import _height
 from valhalla_hall import GREAT_HALL, RACK, RUNESTONE
 
@@ -100,6 +101,10 @@ TREES = (46, (110, 190), (84, 210))
 #: The spirits: how many, scale range %, px from the track's edge (range)
 SPIRITS = (9, (150, 200), (64, 120))
 SPIRIT_APART = 260
+#: The mist (`helmist`, 44 model units across): how many patches, scale range %, px
+#: from the centerline (range: the ledges, the lake under the cliffs), px between two
+MIST = (54, (230, 380), (74, 300))
+MIST_APART = 120
 #: The ground level enough for a piece: its height within this of the track's there
 #: (px: on the ledge, not up the wall nor down the cliff), its slope under its foot
 #: (px per px)
@@ -444,6 +449,30 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         counts["spirit"] = counts.get("spirit", 0) + 1
         placed += 1
 
+    # --- The mist lying on the ground and the lake (not up the wall, not on the peak)
+    wanted, scales, out_range = MIST
+    mist_type = prop_types.index("helmist")
+    mists = []
+    for _ in range(wanted * TRIES):
+        if len(mists) >= wanted:
+            break
+        k = int(rng.integers(n))
+        side = 1 if rng.uniform() < 0.5 else -1
+        d = rng.uniform(*out_range)
+        p = track[k] + side * right(k) * d
+        if not (x0 <= p[0] <= x0 + size and y0 <= p[1] <= y0 + size) or \
+                tree.query(p)[0] < min(d, out_range[0]) - 2 or \
+                height(p) > track_h[k] + LEVEL or \
+                any(zone_distance(z, p[0], p[1]) < zone_reach(z) + 60 for z in zones) or \
+                any(math.hypot(p[0] - x, p[1] - y) < MIST_APART for x, y in mists):
+            continue
+        mists.append((p[0], p[1]))
+        out.append([mist_type, int(round(p[0])), int(round(p[1])),
+                    int(rng.uniform(*scales)), int(rng.uniform(0, 360))])
+    counts["mist"] = len(mists)
+
+    # (its anti-gravity section's neon washing the ground beside it, as Circuit Tina's)
+    spots += zone_spots(zones)
     print("Valhalla's crater: %s; %d lights" % (
         ", ".join("%s %d" % kv for kv in sorted(counts.items())), len(spots)))
     return props + out, spots

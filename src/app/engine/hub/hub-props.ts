@@ -2043,6 +2043,16 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   potageprop: () => undefined,
   /** Valhalla's crater's pieces (valhalla_decor.py): see valhallaPropParts, PARTS */
   valhallaprop: () => undefined,
+  /**
+   * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
+   * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
+   * (`mistMaterial`). About 44 across, 5 high
+   */
+  helmist: (b) => {
+    for (const [x, y, r, h, z] of HEL_MIST_SHEETS) {
+      b.blob([x, y, z], r, h, z > 2.5 ? HEL_MIST_LIGHT : HEL_MIST, 0.3);
+    }
+  },
 };
 
 /**
@@ -11290,6 +11300,16 @@ function ghostTree(b: LowPolyBuilder) {
 
 // ---- Valhalla's crater (tools/hub/valhalla_decor.py) ----
 
+const HEL_MIST = "#bfeedb";
+const HEL_MIST_LIGHT = "#e2f6ee";
+/** The crater's mist's sheets: x, y, radius, height, z (model units) */
+const HEL_MIST_SHEETS: [number, number, number, number, number][] = [
+  [0, 0, 13, 2.2, 1.6],
+  [-11, 5, 9, 1.8, 2.2],
+  [10, -6, 10, 2, 1.8],
+  [4, 9, 8, 1.6, 3.2],
+  [-7, -9, 8.5, 1.7, 2.8],
+];
 const HEL_BLOCK = "#4c505d";
 const HEL_BLOCK_DARK = "#363941";
 const HEL_SNOW = "#e6edf4";
@@ -11407,7 +11427,15 @@ function helBanner(b: LowPolyBuilder) {
     runeStroke(b, face, [0, 12], [0, 18.6], 0.5, HEL_BANNER_MARK, false);
     runeStroke(b, face, [0, 18.6], [-1.6, 16.6], 0.45, HEL_BANNER_MARK, false);
     runeStroke(b, face, [0, 18.6], [1.6, 16.6], 0.45, HEL_BANNER_MARK, false);
-    runeStroke(b, face, [-1.5, 13.2], [1.5, 14.8], 0.45, HEL_BANNER_MARK, false);
+    runeStroke(
+      b,
+      face,
+      [-1.5, 13.2],
+      [1.5, 14.8],
+      0.45,
+      HEL_BANNER_MARK,
+      false
+    );
   }
 }
 
@@ -19602,7 +19630,8 @@ export class PropMaterials {
 
           break;
         }
-        case "mist": {
+        case "mist":
+        case "helmist": {
           this.mist ??= mistMaterial();
           material = this.mist;
 
@@ -20382,7 +20411,14 @@ function helGate(b: LowPolyBuilder) {
   b.prism([0, 4, top + 3.6], [0, 13, top + 0.4], 3.4, 1.6, 4, look.stone);
   glowBox(b, [0, 8, top + 2.9], 3.6, 6, 1.6, look.lamp);
   for (const x of [-1, 1]) {
-    b.prism([x * 3, 2, top + 9], [x * 8, -5, top + 19], 1.5, 0.2, 4, look.stoneLight);
+    b.prism(
+      [x * 3, 2, top + 9],
+      [x * 8, -5, top + 19],
+      1.5,
+      0.2,
+      4,
+      look.stoneLight
+    );
     glowBox(b, [x * 2.9, 7.4, top + 7.6], 1.3, 1.6, 1.1, look.lamp);
     for (const y of [7, 10, 13]) {
       b.prism(
@@ -20395,14 +20431,28 @@ function helGate(b: LowPolyBuilder) {
       );
     }
     // (the cornice's horns, the wing walls' skulls)
-    b.prism([x * 46, 0, top], [x * 53, 2, top + 14], 2.4, 0.3, 4, look.stoneLight);
+    b.prism(
+      [x * 46, 0, top],
+      [x * 53, 2, top + 14],
+      2.4,
+      0.3,
+      4,
+      look.stoneLight
+    );
     b.blob([x * 38.5, 6, 33.6], 2.6, 2.6, HEL_BONE, 0.2);
     b.box([x * 38.5, 7.6, 31.4], 2.6, 1.4, 1.6, 0, HEL_BONE);
     // (the runes either side of the mouth, on the headwall's face)
     for (const [k, z] of [8, 17, 26].entries()) {
       const at = x * (outer + 8);
       runeStroke(b, 0.56, [at, z], [at, z + 6], 0.7, look.lamp);
-      runeStroke(b, 0.56, [at, z + (k % 2 ? 2 : 4)], [at + x * 2.6, z + (k % 2 ? 4.6 : 1.4)], 0.6, look.lamp);
+      runeStroke(
+        b,
+        0.56,
+        [at, z + (k % 2 ? 2 : 4)],
+        [at + x * 2.6, z + (k % 2 ? 4.6 : 1.4)],
+        0.6,
+        look.lamp
+      );
       runeStroke(b, 0.56, [at, z + 6], [at - x * 2.2, z + 3.8], 0.6, look.lamp);
     }
     // (the braziers on the wing walls' ends)
