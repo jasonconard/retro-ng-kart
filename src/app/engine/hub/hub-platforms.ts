@@ -34,8 +34,9 @@ import { Belts, PERIOD } from "../world/belts";
  * its centre line (a point every 16 px: x, y, height), climbing or going down, banked
  * a little, over the void, the water or dry ground at any height, its guard rails
  * walls where it has them (`rails`), its open sides and nothing else letting the kart
- * fall onto what lies under it (the ground, the water, another deck). Its piers are
- * thin walls for a kart under it only (`pier`). Two decks, or two stretches of one,
+ * fall onto what lies under it (the ground, the water, another deck). Its piers stop
+ * a kart under it only, where they are drawn (`pier`, DECK_PIER: a bent's two legs,
+ * a stone pier's shaft). Two decks, or two stretches of one,
  * may lie one over the other: each kart is on the one it came by, as on any platform
  * (its height). Asked by the same PlatformSet (a deck's line cut in spans of
  * DECK_SPAN segments, each a platform of its own with its box). A deck's inner edge's
@@ -128,9 +129,21 @@ export const DECK_SPAN = 8;
  * abutment nor where it joins another deck, whatever their ends' angle)
  */
 const DECK_END = 6;
-/** px: half a pier's thickness along the deck, its reach beyond its feet */
-export const PIER_HALF = 5;
-const PIER_REACH = 5;
+/**
+ * A deck's piers as they are drawn (hub-decks.ts) and as they stop a kart under the
+ * deck (`pier`), the same: a bent's two legs (`leg` px a side) are two posts, a disc
+ * of `post` px round each foot (the leg and a kart's wheel), nothing between them
+ * (its girts and cross braces start `clear` px over its higher foot: over the
+ * kart); a stone pier's shaft is a wall from foot to foot, `shaft` px thick along
+ * the deck, `beyond` px past each foot
+ */
+export const DECK_PIER = {
+  leg: 6,
+  post: 6,
+  clear: 18,
+  shaft: 16,
+  beyond: 4,
+} as const;
 
 /** px: a point this far beyond a segment's mitre is still on it (no hairline gap) */
 const MITRE_EDGE = 1e-6;
@@ -369,8 +382,10 @@ export class PlatformSet {
   /** A platform's height at the point last asked, its rim there (`at`) */
   private rimmed = false;
 
-  /** The decks' piers: x0, y0, x1, y1 (its feet, map px), the deck's height there */
-  private readonly piers: number[] = [];
+  /** The bents' legs: x, y (a foot, map px), the deck's height over it */
+  private readonly posts: number[] = [];
+  /** The stone piers: x0, y0, x1, y1 (their feet, map px), the deck's height there */
+  private readonly shafts: number[] = [];
 
   constructor(
     readonly platforms: readonly IslandPlatform[],
@@ -460,7 +475,11 @@ export class PlatformSet {
         this.ready.push(ready);
       }
       for (const pier of deck.piers) {
-        this.piers.push(pier[3], pier[4], pier[6], pier[7], pier[2]);
+        if (deck.style === "stone") {
+          this.shafts.push(pier[3], pier[4], pier[6], pier[7], pier[2]);
+        } else {
+          this.posts.push(pier[3], pier[4], pier[2], pier[6], pier[7], pier[2]);
+        }
       }
     }
   }
@@ -526,28 +545,41 @@ export class PlatformSet {
   }
 
   /**
-   * Is (x, y) in a deck's pier, for a kart at the height `level` under that deck (a
-   * trestle bent, a stone pier: a thin wall from foot to foot)
+   * Is (x, y) in a deck's pier, for a kart at the height `level` under that deck: in
+   * one of a bent's two legs (the kart passes between them, under its braces), in a
+   * stone pier's shaft (DECK_PIER: what hub-decks.ts draws)
    */
   pier(x: number, y: number, level: number): boolean {
-    const piers = this.piers;
-    if (piers.length === 0 || Number.isNaN(level) || this.outside(x, y)) {
+    const { posts, shafts } = this;
+    if (
+      posts.length + shafts.length === 0 ||
+      Number.isNaN(level) ||
+      this.outside(x, y)
+    ) {
       return false;
     }
-    for (let k = 0; k < piers.length; k += 5) {
-      if (level > piers[k + 4] - PLATFORM_STEP) {
+    const reach = DECK_PIER.post * DECK_PIER.post;
+    for (let k = 0; k < posts.length; k += 3) {
+      const ox = x - posts[k];
+      const oy = y - posts[k + 1];
+      if (ox * ox + oy * oy <= reach && level <= posts[k + 2] - PLATFORM_STEP) {
+        return true;
+      }
+    }
+    for (let k = 0; k < shafts.length; k += 5) {
+      if (level > shafts[k + 4] - PLATFORM_STEP) {
         continue;
       }
-      const dx = piers[k + 2] - piers[k];
-      const dy = piers[k + 3] - piers[k + 1];
+      const dx = shafts[k + 2] - shafts[k];
+      const dy = shafts[k + 3] - shafts[k + 1];
       const length = Math.hypot(dx, dy) || 1;
-      const ox = x - piers[k];
-      const oy = y - piers[k + 1];
+      const ox = x - shafts[k];
+      const oy = y - shafts[k + 1];
       const t = (ox * dx + oy * dy) / length;
       if (
-        t >= -PIER_REACH &&
-        t <= length + PIER_REACH &&
-        Math.abs(oy * dx - ox * dy) / length <= PIER_HALF
+        t >= -DECK_PIER.beyond &&
+        t <= length + DECK_PIER.beyond &&
+        Math.abs(oy * dx - ox * dy) / length <= DECK_PIER.shaft / 2
       ) {
         return true;
       }

@@ -1818,7 +1818,12 @@ export class HubService {
     this.cameraGround +=
       (ground - this.cameraGround) *
       (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
-    const ahead = terrain.heightAt(
+    // (the ground ahead as the kart will come to it: up a deck's slope too, not the
+    // island under it, hub-tunnels.ts heightToward)
+    const ahead = terrain.heightToward(
+      x,
+      y,
+      ground,
       x + CAMERA_SLOPE_PROBE * cos * view,
       y - CAMERA_SLOPE_PROBE * sin * view
     );
@@ -1831,8 +1836,13 @@ export class HubService {
     camera.position.y = obj.position.y + CAMERA_BACK * sin * view;
     camera.position.z = Math.max(
       this.cameraGround + player.z,
-      terrain.heightAt(camera.position.x, -camera.position.y) +
-        CAMERA_GROUND_CLEARANCE
+      terrain.heightToward(
+        x,
+        y,
+        ground,
+        camera.position.x,
+        -camera.position.y
+      ) + CAMERA_GROUND_CLEARANCE
     );
     const target = this.lookTarget.set(
       obj.position.x + CAMERA_FOCUS * cos * view,

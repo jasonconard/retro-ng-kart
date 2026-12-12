@@ -7,6 +7,7 @@ import {
   Scene,
 } from "three";
 import { litByHub } from "./hub-light";
+import { DECK_PIER } from "./hub-platforms";
 import type { IslandDeck } from "./hub-platforms";
 
 /**
@@ -39,7 +40,7 @@ const RAIL_BOARD: [number, number] = [4.5, 8.5];
 /** px: a stone parapet's height */
 const PARAPET = 9;
 /** A trestle bent: its legs' and cap's section (px), its tiers' height */
-const LEG = 6;
+const LEG = DECK_PIER.leg;
 const CAP = 7;
 const GIRT = 4;
 const BRACE = 3;
@@ -49,7 +50,7 @@ const LEG_INSET = 8;
 /** px: a pier's foot sunk this far in the ground */
 const SUNK = 3;
 /** A stone pier's thickness along the deck (px); an arch's rise: this share of its span */
-const SHAFT = 16;
+const SHAFT = DECK_PIER.shaft;
 const ARCH_RISE = 0.45;
 
 /** A colour as it is drawn: its sRGB values, 0..1 (the hub's colours are not managed) */
@@ -347,7 +348,9 @@ function trestle(deck: IslandDeck, b: DeckBuilder, look: typeof WOOD) {
     }
     // (its tiers: a girt and two cross braces each, down to the higher foot)
     const high = Math.min(legs[0][0][2], legs[1][0][2]);
-    const low = Math.max(pier[5], pier[8]) + 14;
+    // (the lowest girt over a kart on the higher foot's ground: it drives between
+    // the two legs, the only things that stop it, hub-platforms.ts DECK_PIER)
+    const low = Math.max(pier[5], pier[8]) + DECK_PIER.clear;
     const tiers = Math.round((high - low) / TIER);
     const onLeg = ([head, foot]: [Vec3, Vec3], z: number): Vec3 =>
       mix(head, foot, Math.min(1, (head[2] - z) / (head[2] - foot[2] || 1)));
@@ -493,7 +496,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       mid,
       [mid[0], mid[1], pier[2] - thick - 1],
       SHAFT,
-      Math.hypot(pier[6] - pier[3], pier[7] - pier[4]) + 8,
+      Math.hypot(pier[6] - pier[3], pier[7] - pier[4]) + 2 * DECK_PIER.beyond,
       STONE.shaft,
       along
     );

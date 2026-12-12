@@ -68,6 +68,8 @@ export const TUNNEL_LEVEL = 14;
  * its mouth)
  */
 export const TUNNEL_MOUTH_REACH = 80;
+/** px: a way read ahead of a kart (`heightToward`) in steps this long at most */
+const PROBE_STEP = 8;
 /** px: the kart's lane just out of a portal (its mouth's wing walls beyond) */
 const MOUTH_HALF = 36;
 
@@ -249,6 +251,32 @@ export class TunnelTerrain implements TerrainProvider {
     } finally {
       this.level = level;
     }
+  }
+
+  /**
+   * The ground a kart at (x, y), `h` high, comes to going straight to (tx, ty): read
+   * step by step (PROBE_STEP px), each at the height of the one before, as the kart
+   * would climb or go down to it. Asked in one go at the kart's own height, a deck
+   * climbing more than PLATFORM_STEP px over that distance was not its ground there
+   * any more, the island far under it was (the hub's camera looking ahead up the
+   * lacets dived at the planks). The height attended is left as it was
+   */
+  heightToward(x: number, y: number, h: number, tx: number, ty: number) {
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.hypot(tx - x, ty - y) / PROBE_STEP)
+    );
+    return this.at(h, () => {
+      let level = h;
+      for (let k = 1; k <= steps; k++) {
+        this.level = level;
+        level = this.heightAt(
+          x + ((tx - x) * k) / steps,
+          y + ((ty - y) * k) / steps
+        );
+      }
+      return level;
+    });
   }
 
   /** The kart at (x, y), `h` its height (px), on the ground or not */

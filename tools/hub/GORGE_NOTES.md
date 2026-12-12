@@ -198,3 +198,24 @@ For the next steps:
   tunnel is `open` (AI karts on its floor), its lane 60 px wide; the decks are read
   through TunnelTerrain as before; the grid is painted as a race lays it (pole on the
   left, rows of 20 px) but nothing starts there yet
+
+## Fixes after the player's try of step 4 (engine only: no export needed)
+
+- The camera going UP a deck (the lacets from their foot: it dived at the planks):
+  hub.service.ts read the ground 46 px ahead of the kart (its pitch) and under the
+  camera in one go at the kart's height; a deck climbing more than PLATFORM_STEP
+  (6 px) over that distance was no ground of the kart's there, the island 100 px
+  under it was. Now `TunnelTerrain.heightToward`: read in steps of 8 px, each at the
+  height of the one before (as the kart climbs). Going down was right (the deck ahead
+  is lower: always found).
+- The bents' invisible walls: a pier stopped the kart along its whole line from foot
+  to foot. Now `DECK_PIER` (hub-platforms.ts), shared by the drawing (hub-decks.ts)
+  and the obstacle (`PlatformSet.pier`): a trestle's or an iron bent's two legs are
+  two posts (6 px round each foot), its lowest girt and braces 18 px over its higher
+  foot (the kart drives between the legs); a stone pier's shaft is a wall as wide and
+  as thick as drawn (16 px, 4 px past each foot). hub-decks.spec.ts compares the
+  obstacle's footprint to the drawing's at a kart's height.
+- In the game at 150cc: the lacets climbed in 22 s, the camera 7 px over the kart
+  and its pitch 5.6 to 6.6 all the way (the first ramp, the hairpin, the last ramp);
+  under the first lacet between the legs of three bents without stopping; stopped
+  against a leg where it is drawn; through the iron viaduct's bent.
