@@ -321,6 +321,22 @@ export class TunnelTerrain implements TerrainProvider {
     );
   }
 
+  /**
+   * In an `open` tunnel's band at (x, y), or within `reach` px out of one of its
+   * portals: a tunnel through a rock standing in the water, a bridge at each end (no
+   * ground to come back to after a fall)
+   */
+  openNear(x: number, y: number, reach: number): boolean {
+    return this.open.some((tunnel) => {
+      const p = tunnelPoint(tunnel, x, y);
+      return (
+        Math.abs(p.s) <= tunnel.width &&
+        p.t >= -reach &&
+        p.t <= p.length + reach
+      );
+    });
+  }
+
   /** Under a tunnel's vault at (x, y): in its tube (no rain there, a road) */
   sheltered(x: number, y: number): boolean {
     const at = this.within(x, y);

@@ -874,14 +874,18 @@ BORE_STOP = 26
 #: its railings stop with them: no more, they stood out over the road), its spans
 #: drawn at most this much longer or shorter to fit (their scale, the whole model's)
 DECK_SPAN = 48
-DECK_ONTO = (12, 20)
+DECK_ONTO = (20, 26)
 DECK_APRON = 14
 DECK_FIT = 0.12
-#: (the track's stone stops this far before a bridge's decks' ends, px: under them the
-#: ground is the fall to the lake, a sheer facet: the decal drawn down it, a slab's
-#: rune there was a turquoise streak down the cliff under the bridge's end)
-DECK_TRIM = 14
-DECK_BESIDE = 22
+DECK_RIBBON_ONTO = (12, 20)
+#: (the track's stone stops where the island's ground falls to a deck: the squares of
+#: its points (DECK_CELL px) with a deck's point at a corner hold the sheer facets
+#: from the ground down to the lake; the decal drawn down them, a
+#: slab's rune there, was a turquoise streak down the cliff under the bridge's end.
+#: DECK_EDGE px more: the decal's soft edge. The planks, DECK_ONTO px onto the ground,
+#: reach the stone over them)
+DECK_CELL = 16
+DECK_EDGE = 2
 #: (its road's ribbon stops this far before a bridge's planks, px)
 DECK_RIBBON = 2
 #: (its map's own props this far off its island lap's road's edge at least, px)
@@ -916,19 +920,20 @@ def detour_courses(spec):
             assert first.any() and second.any(), \
                 "%s: its passage %d without its two bridges" % (spec["id"], k)
             way["decks"] = [(float(t[m][0]), float(t[m][-1])) for m in (first, second)]
-            way["spans"] = []
-            for a, b in way["decks"]:
-                # (its end at the portal: the apron's edge; its other end: on the
-                # ground, wherever its spans are nearest their own length)
-                # (...and, if that is not enough, DECK_APRON px onto the apron)
+            def fit(a, b, reach):
+                """A bridge's spans (its first one's start, how many, each one's
+                length): its end at the portal the apron's edge, its other end
+                `reach` px (from, to) onto the ground, wherever its spans are
+                nearest their own length; if that is not enough, DECK_APRON px onto
+                the apron"""
                 best = None
                 for into in np.arange(0, DECK_APRON + 0.5, 2.0):
-                    for onto in np.arange(DECK_ONTO[0], DECK_ONTO[1] + 0.5, 1.0):
+                    for onto in np.arange(reach[0], reach[1] + 0.5, 1.0):
                         if b < way["ta"]:
                             lo = a - onto
-                            hi = min(b + DECK_ONTO[0], way["ta"] - BORE_STOP + into)
+                            hi = min(b + reach[0], way["ta"] - BORE_STOP + into)
                         else:
-                            lo = max(a - DECK_ONTO[0], way["tb"] + BORE_STOP - into)
+                            lo = max(a - reach[0], way["tb"] + BORE_STOP - into)
                             hi = b + onto
                         many = max(1, int(round((hi - lo) / DECK_SPAN)))
                         each = (hi - lo) / many
@@ -938,10 +943,26 @@ def detour_courses(spec):
                 assert abs(best[2] / DECK_SPAN - 1) <= DECK_FIT, \
                     "%s: a bridge of %d px, its spans %.0f px each" % (
                         spec["id"], b - a, best[2])
-                way["spans"].append(best)
+                return best
+
+            way["spans"] = [fit(a, b, DECK_ONTO) for a, b in way["decks"]]
+            # (its road's ribbon's ends: where they were before the planks reached
+            # further onto the ground, DECK_RIBBON_ONTO: the ribbon's points, a
+            # sample every few px from its start, as the roads' evening had them;
+            # its last px over the planks' ends)
+            (r0, _, _), (r1, many, each) = [fit(a, b, DECK_RIBBON_ONTO)
+                                            for a, b in way["decks"]]
+            way["ribbon"] = (r0 - DECK_RIBBON, r1 + many * each + DECK_RIBBON)
             ways.append(way)
         _COURSES[spec["id"]] = ways
-        _DECKS[spec["id"]] = field["deck"]
+        # (the decks' points as the island has them, DECK_CELL px apart from its
+        # square's corner: lay_crater's)
+        m = size // DECK_CELL + 1
+        jj, ii = np.mgrid[0:m, 0:m] * DECK_CELL
+        gx, gy = unturn(ii, jj, size, spec["turns"])
+        laid = crater(spec, line, gx, gy, start_grid(spec)[0], zones, lap=lap)["deck"]
+        some = laid[:-1, :-1] | laid[1:, :-1] | laid[:-1, 1:] | laid[1:, 1:]
+        _DECKS[spec["id"]] = some
     return _COURSES[spec["id"]]
 
 
@@ -966,7 +987,6 @@ def detour_road(spec, size):
     crossing = np.zeros(len(lap), bool)
     road = np.zeros((size, size), bool)
     decks = np.zeros((size, size), bool)
-    bare = np.zeros((size, size), bool)
     for way in detour_courses(spec):
         r = lap - way["start"]
         t = r[:, 0] * way["u"][0] + r[:, 1] * way["u"][1]
@@ -975,20 +995,19 @@ def detour_road(spec, size):
         t, s, on = detour_field(way, size)
         bored = (t > way["ta"] - BORE_STOP) & (t < way["tb"] + BORE_STOP)
         decked = np.zeros(t.shape, bool)
-        trimmed = np.zeros(t.shape, bool)
         for a, b in way["decks"]:
             decked |= (t >= a) & (t <= b)
-            trimmed |= (t >= a - DECK_TRIM) & (t <= b + DECK_TRIM)
         half = np.where(decked, DECK_LANE, spec["road_half"])
         mine = on & ~bored & (np.abs(s) <= half)
         road |= mine
         decks |= mine & decked
-        bare |= on & trimmed & (np.abs(s) <= spec["road_half"] + 4)
-    # (...and beside them: the decks' points reach round the abutments' corners, the
-    # island's facets from the ground down to them a cell wide)
-    near = ndimage.binary_dilation(_DECKS[spec["id"]],
-                                   iterations=int(math.ceil(DECK_BESIDE / COURSE_STEP)))
-    bare |= np.kron(near, np.ones((COURSE_STEP, COURSE_STEP), bool))[:size, :size]
+    # (no stone on the island's squares where the ground falls to a deck: each map
+    # pixel's square on the island)
+    ix, iy = turn(xx, yy, size, spec["turns"])
+    falls = _DECKS[spec["id"]]
+    bare = falls[np.clip(iy // DECK_CELL, 0, falls.shape[0] - 1),
+                 np.clip(ix // DECK_CELL, 0, falls.shape[1] - 1)]
+    bare = ndimage.binary_dilation(bare, iterations=DECK_EDGE)
     d = cKDTree(lap[~crossing]).query(
         np.stack([xx.ravel(), yy.ravel()], axis=1).astype(float),
         distance_upper_bound=spec["road_half"] + 1)[0].reshape(size, size)
@@ -2832,9 +2851,8 @@ def _track(spec, fin, cell, size, i0, j0, n, ii, jj, base, props, water, lava, r
         # them), none over the peak)
         on_ground = np.ones(len(track), bool)
         for way in detour_courses(spec):
-            (b0, _, _), (b1, many, each) = way["spans"]
             pa, pb = (np.array(to_island(spec, *(way["start"] + t * way["u"]), size))
-                      for t in (b0 - DECK_RIBBON, b1 + many * each + DECK_RIBBON))
+                      for t in way["ribbon"])
             axis = (pb - pa) / np.hypot(*(pb - pa))
             r = track - pa
             along = r[:, 0] * axis[0] + r[:, 1] * axis[1]

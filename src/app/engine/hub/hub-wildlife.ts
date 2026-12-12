@@ -33,6 +33,26 @@ export interface WildType {
   range?: number;
 }
 
+/**
+ * The sizes, one rule: the kart is drawn about 3.5 px high (a seated adult: 3.5 px a
+ * metre).
+ * The animals of the ground and the water get theirs from their prop's scale
+ * (wildlife.py); the ones living on a tree or a lily take their host's scale, so
+ * their model is drawn at this many world px per model unit whatever it is (`hubSize`
+ * in their motion: this over the instance's scale). A squirrel 1.4 px long and its
+ * tail, a monkey 2.5 px from head to feet, an owl 1.8 px high, a parrot 1.6, a frog
+ * 1 (bigger than life: seen from a kart)
+ */
+export const WILD_SIZES = {
+  squirrel: 0.42,
+  monkey: 0.4,
+  owl: 0.4,
+  parrot: 0.46,
+  frog: 0.42,
+} as const;
+/** A usual host's scale (a tree of 110 %): the tracks' sizes are worked out for it */
+const HOST_SCALE = 1.65;
+
 /** The marks of a model's parts (`hubWing` in the motions): what moves on its own */
 const BODY = 0;
 const LIMB = 1;
@@ -160,12 +180,14 @@ function monkey(b: LowPolyBuilder, part: Part, k: number) {
 /** The swinging one's branch (under the jungle tree's side leaves), its turn */
 const MONKEY_BRANCH = [7, 3, 21] as const;
 const MONKEY_TURN = 1.2;
+/** Its middle under its hands (model units of its tree) */
+const MONKEY_MIDDLE = (3.6 * WILD_SIZES.monkey) / HOST_SCALE;
 
 const monkeyClimb = (seed: number, t: number) => {
   const cycle = fract(t * 0.04 + seed);
   const up = smoothstep(0.05, 0.4, cycle) - smoothstep(0.55, 0.9, cycle);
   const z = 9 + 9 * up;
-  return { z, angle: seed * TAU + 2, radius: 3.7 - z / 26 };
+  return { z, angle: seed * TAU + 2, radius: 3.4 - z / 26 };
 };
 
 // ---- The crocodile: half under the water, gliding round, its jaws opening ----
@@ -729,7 +751,7 @@ export const WILDLIFE: Record<string, WildType> = {
       float hubA = hubSeed * 6.2831 + hubZ * 0.5;
       float hubFlip = 3.1416 * (smoothstep(0.37, 0.47, hubC) - smoothstep(0.87, 0.97, hubC));
       float hubGo = step(hubC, 0.35) + step(0.5, hubC) * step(hubC, 0.85);
-      vec3 hubB = transformed * 0.65;
+      vec3 hubB = transformed * hubSize;
       hubB.y += hubIs(3.0) * sin(hubT * 5.0 + hubSeed * 9.0) * 0.25 * hubB.z;
       hubB.x += hubGo * sin(hubT * 12.0) * 0.12;
       float hubCf = cos(hubFlip);
@@ -763,11 +785,12 @@ export const WILDLIFE: Record<string, WildType> = {
       float hubGo = step(0.05, hubC) * step(hubC, 0.4) + step(0.55, hubC) * step(hubC, 0.9);
       vec3 hubB = transformed;
       hubB.y += hubIs(3.0) * sin(hubT * 2.5 + hubK * 2.0) * 0.3 * (-hubB.z - 4.0);
-      hubB *= 0.6;
-      vec3 hubClimb = hubTurn(hubB + vec3(3.55 - hubZ / 26.0, 0.0, 0.0), hubSeed * 6.2831 + 2.0)
+      hubB *= hubSize;
+      vec3 hubClimb = hubTurn(hubB + vec3(3.0 - hubZ / 26.0 + 0.95 * hubSize, 0.0, 0.0),
+        hubSeed * 6.2831 + 2.0)
         + vec3(0.0, 0.0, hubZ + hubGo * abs(sin(hubT * 5.0)) * 0.35);
       float hubS = 0.55 * sin(hubT * 2.4 + hubSeed * 6.2831);
-      vec3 hubSwing = hubTurn(hubPitch(hubB + vec3(0.54, 0.0, 0.0), hubS), 1.2)
+      vec3 hubSwing = hubTurn(hubPitch(hubB + vec3(0.9 * hubSize, 0.0, 0.0), hubS), 1.2)
         + vec3(7.0, 3.0, 21.0);
       hubP = mix(hubClimb, hubSwing, step(0.5, hubK));`,
     // (brown, golden, grey)
@@ -886,17 +909,27 @@ export const WILDLIFE: Record<string, WildType> = {
     build: owl,
     motion: /* glsl */ `
       float hubShown = smoothstep(0.45, 0.75, uNight);
+      // (a white one: on a snowed fir, SWAY's snowpine bending 3 for the pine's 4)
+      #ifdef USE_INSTANCING_COLOR
+        float hubSnowed = step(1.2, instanceColor.b);
+      #else
+        float hubSnowed = 0.0;
+      #endif
       float hubC = fract(hubT * 0.05 + hubSeed * 7.0);
       float hubFly = smoothstep(0.78, 0.82, hubC) * (1.0 - smoothstep(0.95, 0.99, hubC));
       vec3 hubB = hubFlap(transformed, hubIs(1.0), mix(-1.3, sin(hubT * 9.0) * 0.7, hubFly));
-      hubB *= 0.7;
-      hubB = mix(hubB, hubTurn(transformed * 0.7, 1.3 * sin(hubT * 0.45 + hubSeed * 9.0)), hubIs(2.0));
+      hubB *= hubSize;
+      hubB = mix(hubB, hubTurn(transformed * hubSize, 1.3 * sin(hubT * 0.45 + hubSeed * 9.0)), hubIs(2.0));
       hubP = (hubTurn(hubB, hubSeed * 6.2831)
-        + vec3(0.0, 0.0, 27.4 + hubFly * (3.0 + 0.3 * sin(hubT * 9.0)))) * hubShown;`,
-    // (tawny, grey: the red at 1, its eyes' glow kept)
+        + vec3(0.0, 0.0, 27.4 + 0.4 * hubSnowed + hubFly * (3.0 + 0.3 * sin(hubT * 9.0))))
+        * hubShown;
+      hubRide = mix(1.0, 0.75, hubSnowed);`,
+    // (tawny, grey, the snowed firs' white one (its blue over 1.2: `hubSnowed`): the
+    // red at 1, its eyes' glow kept)
     tints: [
       [1, 0.82, 0.62],
       [1, 1, 1.02],
+      [1, 1.12, 1.3],
     ],
   },
   /**
@@ -911,10 +944,10 @@ export const WILDLIFE: Record<string, WildType> = {
       float hubL = hubT * 0.13 + hubSeed * 5.0;
       float hubS = clamp(fract(hubL) / 0.1, 0.0, 1.0);
       float hubHead = (floor(hubL) + smoothstep(0.0, 1.0, hubS)) * 2.4 + hubSeed * 6.2831;
-      vec3 hubB = transformed * 0.7;
+      vec3 hubB = transformed * hubSize;
       hubB.z *= 1.0 + 0.08 * sin(hubT * 3.0 + hubSeed * 6.0);
-      hubB.z -= hubIs(1.0) * sin(3.1416 * hubS) * 0.5;
-      hubP = hubTurn(hubB, hubHead) + vec3(-3.6, 3.4, 0.4 + 12.0 * hubS * (1.0 - hubS));`,
+      hubB.z -= hubIs(1.0) * sin(3.1416 * hubS) * 0.7 * hubSize;
+      hubP = hubTurn(hubB, hubHead) + vec3(-3.6, 3.4, 0.4 + 6.0 * hubS * (1.0 - hubS));`,
     // (green, a brown one)
     tints: [
       [1, 1, 1],
@@ -1061,7 +1094,7 @@ export const WILDLIFE: Record<string, WildType> = {
       float hubFly = smoothstep(0.0, 0.08, hubU) * (1.0 - smoothstep(0.92, 1.0, hubU));
       float hubTh = 6.2831 * smoothstep(0.0, 1.0, hubU);
       float hubBeta = hubSeed * 6.2831;
-      vec3 hubB = 0.7 * hubPitch(hubFlap(transformed, hubIs(1.0),
+      vec3 hubB = hubSize * hubPitch(hubFlap(transformed, hubIs(1.0),
         mix(-1.3, sin(hubT * 13.0) * 0.8, hubFly)), -0.9 * hubFly);
       vec3 hubC = vec3(10.0 * (1.0 - cos(hubTh)), 10.0 * sin(hubTh),
         36.0 + 4.0 * sin(3.1416 * hubU));
@@ -1132,25 +1165,33 @@ export const WILDLIFE: Record<string, WildType> = {
 export const WILD_TRACKS: Record<string, FaunaTrack> = {
   squirrel: {
     members: 1,
-    radius: 1.9,
+    radius: (1.9 * WILD_SIZES.squirrel) / HOST_SCALE + 0.5,
     at: (_k, seed, t, _night, out) => {
       const { z, angle } = squirrelClimb(seed, t);
-      const r = OAK_TRUNK(z) + 0.4;
+      const r = OAK_TRUNK(z) + 0.25;
       out.set(Math.cos(angle) * r, Math.sin(angle) * r, z);
       return true;
     },
   },
   monkey: {
     members: 2,
-    radius: 3,
+    radius: (4.6 * WILD_SIZES.monkey) / HOST_SCALE,
     at: (k, seed, t, _night, out) => {
       if (k === 0) {
         const { z, angle, radius } = monkeyClimb(seed, t);
-        out.set(Math.cos(angle) * radius, Math.sin(angle) * radius, z - 2.2);
+        out.set(
+          Math.cos(angle) * radius,
+          Math.sin(angle) * radius,
+          z - MONKEY_MIDDLE
+        );
       } else {
         const swing = 0.55 * Math.sin(t * 2.4 + seed * TAU);
         turn(
-          out.set(2.2 * Math.sin(swing), 0, -2.2 * Math.cos(swing)),
+          out.set(
+            MONKEY_MIDDLE * Math.sin(swing),
+            0,
+            -MONKEY_MIDDLE * Math.cos(swing)
+          ),
           MONKEY_TURN
         );
         out.x += MONKEY_BRANCH[0];
@@ -1199,18 +1240,22 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
   },
   owl: {
     members: 1,
-    radius: 2.1,
+    radius: (3.4 * WILD_SIZES.owl) / HOST_SCALE,
     at: (_k, seed, t, night, out) => {
-      out.set(0, 0, PINE_TOP + 1.5 + owlFlight(seed, t) * 3);
+      out.set(
+        0,
+        0,
+        PINE_TOP + (2.4 * WILD_SIZES.owl) / HOST_SCALE + owlFlight(seed, t) * 3
+      );
       return night > 0.6;
     },
   },
   frog: {
     members: 1,
-    radius: 1.7,
+    radius: (2.4 * WILD_SIZES.frog) / HOST_SCALE,
     at: (_k, seed, t, _night, out) => {
       const leap = frogLeap(seed, t);
-      out.set(-3.6, 3.4, 0.9 + 12 * leap * (1 - leap));
+      out.set(-3.6, 3.4, 0.6 + 6 * leap * (1 - leap));
       return true;
     },
   },
@@ -1263,14 +1308,14 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
   },
   parrot: {
     members: 1,
-    radius: 2.2,
+    radius: (3.2 * WILD_SIZES.parrot) / HOST_SCALE,
     at: (_k, seed, t, night, out) => {
       const { u, angle } = parrotLoop(seed, t);
       turn(
         out.set(
           10 * (1 - Math.cos(angle)),
           10 * Math.sin(angle),
-          JUNGLE_TOP + 1.1 + 4 * Math.sin(Math.PI * u)
+          JUNGLE_TOP + 0.7 + 4 * Math.sin(Math.PI * u)
         ),
         seed * TAU
       );
