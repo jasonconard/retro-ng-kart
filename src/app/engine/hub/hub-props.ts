@@ -11326,7 +11326,7 @@ const SPIRIT_CORE = "#dcfff0";
 
 /**
  * A low wall's section along x (16 long): three blocks of dark stone, a cap of snow
- * on each, runes glowing blue on both faces (`runes`). Within ±8 x ±1.8
+ * on each, runes glowing blue on both faces (`runes`). Within ±8 x ±1.9
  * (island.ts SOLID_VARIANTS)
  */
 function runeBlocks(b: LowPolyBuilder, runes: boolean) {

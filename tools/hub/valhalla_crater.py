@@ -57,6 +57,10 @@ SEED = 1987 + 2800
 LAKE = -70.0
 #: The fall from the track's shoulder to the pit (px across)
 CLIFF = 40.0
+#: The track's height eased into the ledge's own over this far beyond its shoulder (px:
+#: a slope a kart drives), a pond's least size (points)
+LEDGE_EASE = 140.0
+POND = 6
 #: Outside the hull: the ledge beyond the track's shoulder (px), the wall's face (px
 #: across), its crest (px over the circuit's 0), the crest's unevenness (px either
 #: way; its features, px), its level top (px across), its fall back to the island's
@@ -184,13 +188,24 @@ def crater(spec, line, mx, my, grid, zones=(), calm=()):
     lively = _smoothstep((quiet - CALM) / CALM)
     sd, ledge = _hull(line, profile, mx, my)
 
-    # The pit: the track and its shoulder at the lap's height, the hull's outside at
-    # its own, the rest the lake's floor
-    on_track = 1 - _smoothstep((d - half - SHOULDER) / CLIFF)
-    outside = (1 - _smoothstep(-sd / CLIFF)) * (1 - on_track)
-    pit = 1 - on_track - outside
-    h = on_track * profile[at] + outside * ledge + pit * LAKE
+    # The land: the track and its shoulder at the lap's height, eased beyond into the
+    # hull's own height (the ledges: gently, driven over)
+    near = 1 - _smoothstep((d - half - SHOULDER) / LEDGE_EASE)
+    land = ledge + (profile[at] - ledge) * near
+    # The pit: inside the hull, CLIFF px beyond the track's shoulder, the lake's
+    # floor; only where it holds water: a hollow too narrow to reach the lake's
+    # level (the foot of a notch's causeway against the hull's side) would be a dry
+    # trench a kart falls into and never leaves, so it stays a ledge
+    pit = _smoothstep((d - half - SHOULDER) / CLIFF) * _smoothstep(-sd / CLIFF)
     water = pit > WET
+    lab, _ = ndimage.label(water)
+    water &= (np.bincount(lab.ravel()) >= POND)[lab] & (lab > 0)
+    if water.any():
+        to_water = cKDTree(points[water.ravel()]).query(points)[0].reshape(shape)
+        pit = pit * (1 - _smoothstep((to_water - CLIFF * 1.2) / (CLIFF * 0.8)))
+    else:
+        pit = np.zeros(shape)
+    h = land * (1 - pit) + LAKE * pit
     # (the peak in the loop's middle and the lone rocks: uneven sides, standing in
     # the lake)
     rough = _noise(SEED + 1, ROUGH_FEATURE, mx, my)

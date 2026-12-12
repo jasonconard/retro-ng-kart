@@ -787,7 +787,7 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   potageprop: [8, 1.6],
   // (Valhalla's crater's pieces: their variants' own, SOLID_VARIANTS, its low wall's
   // section of rune blocks here)
-  valhallaprop: [8, 1.8],
+  valhallaprop: [8, 1.9],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1075,8 +1075,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // brazier's bowl, a dragon post, a banner's mast, a dead tree's trunk and roots, a
   // spirit driven through)
   valhallaprop: {
-    1: [8, 1.8],
-    2: [8, 1.8],
+    1: [8, 1.9],
+    2: [8, 1.9],
     4: 2.4,
     8: 1.7,
     16: 0.8,

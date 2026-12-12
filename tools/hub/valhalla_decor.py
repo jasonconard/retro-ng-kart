@@ -11,11 +11,11 @@ model units along its x, runes glowing blue on both faces: solid), 2 the same, b
 (one in WALL_BARE), 4 a brazier burning green, 8 a post carved in a dragon's head, 16
 a banner on its mast, 32 a dead tree white with frost, its roots out, 64 a fallen
 warrior's spirit (glowing, floating: not solid). The hall is the hall of the fallen's
-(`longhall` 1, bigger), the runestones and shield racks its own (`nordprop` 1, 4).
+(`longhall` 1, bigger), the runestones its own (`nordprop` 1).
 
 - the hall on the peak's level top (the spec's `crater.peak`), its doors toward the
   start; two braziers and two dragon posts at its doors, banners at its corners,
-  shield racks along its walls, a ring of runestones and two dead trees round its
+  a ring of runestones and two dead trees round its
   top's rim;
 - the low walls (WALL_OUT px from the centerline, solid) where the track's edge falls
   to the lake: round the outer side of the corners that have the pit outside (the two
@@ -53,7 +53,7 @@ from neon_rooftop import splash_light
 from soup_forest import facing
 from tina_ring import zone_spots
 from tunnels import _height
-from valhalla_hall import GREAT_HALL, RACK, RUNESTONE
+from valhalla_hall import GREAT_HALL, RUNESTONE
 
 #: The variants' bits (hub-props.ts valhallaPropParts)
 WALL, WALL_PLAIN, BRAZIER, POST, BANNER, TREE, SPIRIT = 1, 2, 4, 8, 16, 32, 64
@@ -117,7 +117,6 @@ ZONE_KEEP = 26
 #: The pieces' radius (model units): their foot, by variant
 FOOT = {BRAZIER: 2.6, POST: 1.8, BANNER: 1.2, TREE: 3.4, SPIRIT: 0.0}
 RUNE_FOOT = 3.0
-RACK_FOOT = 7.0
 TRIES = 80
 
 
@@ -228,7 +227,7 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         spots.append((float(p[0]), float(p[1]), tint, power, spread))
 
     # --- The hall on the peak, its doors toward the start; its doors' braziers and
-    # dragon posts, its corners' banners, its shield racks, its rim's runestones
+    # dragon posts, its corners' banners, its rim's runestones
     to_start = _unit(site - peak)
     across = np.array([-to_start[1], to_start[0]])
     k_hall = scale_k * HALL_SCALE / 100
@@ -249,8 +248,6 @@ def dress_crater(fin, props, prop_types, cell, spec, track, zones, scale_k, seed
         for e in (-1, 1):
             piece(BANNER, peak + s * across * (hx + 9) + e * to_start * (hy - 14), 150,
                   facing(*(s * across)), "banner")
-        lay(nord, RACK, peak + s * across * (hx + 7), 110, facing(*(s * across)),
-            RACK_FOOT * scale_k * 1.1, "rack")
     light(door + to_start * 8, HALL_LIGHT)
     ring = top - 12
     a0 = math.atan2(to_start[1], to_start[0])

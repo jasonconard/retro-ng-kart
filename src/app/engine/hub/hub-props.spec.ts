@@ -1042,6 +1042,66 @@ describe("hub props: Valhalla's hall of the fallen", () => {
     expect(SOLID_VARIANTS["nordprop"][16]).toEqual([1.8, 1.8, 11]);
     expect(SOLID_PROPS["nordprop"]).toEqual([1.8, 1.8, 11]);
   });
+
+  it("draws its crater's seven pieces as parts within their solids, runes and fires lit", () => {
+    const geometry = propModel("valhallaprop");
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32, 64]);
+    // (one model for the seven: light enough for a phone)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(4000);
+    const solids = SOLID_VARIANTS["valhallaprop"];
+    const wall = variant("valhallaprop", 1);
+    expect(solids[1]).toEqual([8, 1.9]);
+    expect(wall.x).toBeLessThanOrEqual(8);
+    expect(wall.y).toBeLessThanOrEqual(1.9);
+    // (low: the kart's camera sees over it; its runes glowing)
+    expect(wall.z).toBeLessThan(8);
+    expect(wall.bright).toBeGreaterThan(40);
+    const bare = variant("valhallaprop", 2);
+    expect(bare.x).toBeLessThanOrEqual(8);
+    expect(bare.bright).toBe(0);
+    const brazier = variant("valhallaprop", 4);
+    expect(brazier.x).toBeLessThanOrEqual(solids[4] as number);
+    expect(brazier.y).toBeLessThanOrEqual(solids[4] as number);
+    expect(brazier.bright).toBeGreaterThan(20);
+    const post = variant("valhallaprop", 8);
+    expect(post.x).toBeLessThanOrEqual(solids[8] as number);
+    expect(post.z).toBeGreaterThan(16);
+    const banner = variant("valhallaprop", 16);
+    expect(banner.z).toBeGreaterThan(22);
+    const tree = variant("valhallaprop", 32);
+    expect(tree.z).toBeGreaterThan(18);
+    // (a spirit: all glowing, floating over the ground, driven through)
+    const spirit = variant("valhallaprop", 64);
+    expect(spirit.bright).toBe(spirit.count);
+    expect(solids[64]).toBe(0);
+    expect(SOLID_PROPS["valhallaprop"]).toEqual(solids[1]);
+  });
+
+  it("draws the tunnels in two looks: the pass's masonry, the underworld's gate", () => {
+    for (const type of ["tunnel", "tunnelsection"]) {
+      const part = propModel(type)?.getAttribute("hubPart");
+      const looks = new Set<string>();
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        if (part?.getX(i) === 2) {
+          looks.add(`2:${part.getY(i)}`);
+        }
+      }
+      // (bit 2 off: the pass's, as before; on: Valhalla's crater's)
+      expect([...looks].sort(), type).toEqual(["2:0", "2:1"]);
+    }
+    // (a section's green lights: its bit 4)
+    const lights = propModel("tunnelsection")?.getAttribute("hubPart");
+    let green = 0;
+    for (let i = 0; i < (lights?.count ?? 0); i++) {
+      green += lights?.getX(i) === 4 ? 1 : 0;
+    }
+    expect(green).toBeGreaterThan(0);
+  });
 });
 
 describe("hub props: Frost Peak's high-altitude station", () => {
