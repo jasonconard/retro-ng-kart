@@ -74,8 +74,11 @@ export type IslandPlatform = IslandStrip | IslandSurface;
 /** A deck along a curved line (tools/hub/decks.py) */
 export interface IslandDeck {
   id: string;
-  /** How it is drawn (hub-decks.ts): planks on trestle bents, slabs on stone arches */
-  style: "trestle" | "stone";
+  /**
+   * How it is drawn (hub-decks.ts): planks on trestle bents (of wood, of iron), slabs
+   * on stone arches
+   */
+  style: "trestle" | "iron" | "stone";
   /** Half its driven width (px), its guard rails' width beyond it */
   half: number;
   rim: number;

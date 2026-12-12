@@ -36,6 +36,7 @@ from arches import arch_faults, in_arches
 from boost_pads import pad_faults
 from platforms import platform_faults
 from decks import deck_faults
+from gorge_track import check as check_gorge_track
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -998,6 +999,11 @@ def main():
     if deck_wrong:
         problems.append("%d decks' faults, first: %s" % (
             len(deck_wrong), "; ".join(deck_wrong[:6])))
+    # Gorge rouage's track (gorge_track.py): its lap unbroken from the wall's top
+    # round to its foot, its joints with its decks and its tunnel, its road, its grade
+    more, track_report = check_gorge_track(info, h, a)
+    report["gorge track"] = track_report.get("track", "")
+    problems += more
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
     problems += more

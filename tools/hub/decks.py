@@ -17,8 +17,9 @@ A deck is described here (DECKS), off line:
 - `half`: half its driven width (px); `bank`: its cross slope, (distance, tan) (the
   left of its way raised when positive: a right-hand bend's), 0 at its ends;
 - `style`: "trestle" (a deck of planks, wooden guard rails, tall cross-braced trestle
-  bents down to the real ground under each leg) or "stone" (slabs, parapets, piers and
-  arches);
+  bents down to the real ground under each leg), "iron" (the same, its bents and rails
+  of riveted iron) or "stone" (slabs, parapets, piers and arches);
+- `span`: its piers this far apart at most (px; SPAN if not given);
 - `open`: the stretches without a guard rail, (from, to, side: "left", "right" of its
   way, or "both"); railed everywhere else (the kart falls off an open side onto what
   lies under it);
@@ -79,6 +80,8 @@ SPAN = 96.0
 PIER_MIN = 10.0
 PIER_SLIDE = 32.0
 MAX_SPAN = 150.0
+#: The styles on leaning bents (the others: upright piers)
+BENTS = ("trestle", "iron")
 #: A trestle bent's legs: this far inside the deck's edge at its top, leaning out by
 #: BATTER px per px down; a stone pier's sides: this far inside, upright
 LEG_INSET = 8.0
@@ -136,20 +139,30 @@ DECKS = [
      "line": [(20190, 16960), (20600, 16960)],
      "profile": [(0, "ground"), (8, "ground"), (40, 270.9), (300, 272.9),
                  (330, 272.6), (-8, "ground"), (-1, "ground")], "ease": 40.0},
+    # Step 4 (gorge_track.py: the track's pieces on the ground end where these begin).
+    # The stone bridge over the river on the low terrace, its arches low over the
+    # water (28 px); the north-west viaduct over the west arm's head, iron and wood
+    {"id": "gorge-pont", "style": "stone", "half": 52.0, "span": 60.0,
+     "line": [(19680, 18327), (19430, 18327)],
+     "profile": [(0, "ground"), (8, "ground"), (40, 50.6), (-40, 50.6), (-8, "ground"),
+                 (-1, "ground")], "ease": 40.0},
+    {"id": "gorge-viaduc-no", "style": "iron", "half": 52.0, "span": 72.0,
+     "line": [(19440, 17001), (19680, 17001)],
+     "profile": [(0, "ground"), (8, "ground"), (-8, "ground"), (-1, "ground")],
+     "ease": 40.0},
 ]
 
-#: The provisional way to the decks, staked out on the plateau's grass (no road, no
-#: relief touched: the track is the next step's): from the west ramp's top round the
-#: gorge's two heads by the north to the viaduct, from its east end to the lacets'
-#: head. A stake with its pennant (fords.py's mark: `gardenprop`, variant 16) every
+#: The provisional way to the track, staked out on the plateau's grass (no road, no
+#: relief touched): from the west ramp's top east to the track's cornice (until the
+#: wall of step 5 is the way up). A stake with its pennant (fords.py's mark: `gardenprop`, variant 16) every
 #: WAY_STEP px, WAY_SIDE px to the right of the way; their scale
 WAYS = [
-    [(18900, 17380), (19000, 17200), (19000, 16860), (19090, 16690), (19500, 16650),
-     (19900, 16720), (20060, 16890), (20175, 16960)],
-    [(20615, 16960), (20672, 17040), (20675, 17140)],
+    # (step 4: the track is laid on the plateau; the stakes only lead from the ramp's
+    # top to its cornice)
+    [(18900, 17380), (19070, 17380)],
 ]
 WAY_TYPE, WAY_VARIANT = "gardenprop", 16
-WAY_STEP = 140.0
+WAY_STEP = 56.0
 WAY_SIDE = 58.0
 WAY_SCALE = (92, 108)
 
@@ -326,11 +339,11 @@ def _feet(deck, p, normal, top, h, attrs, cell, lower):
         for _ in range(4):
             q = p + normal * side * reach
             g = height_at(h, cell, q[0], q[1])
-            if deck["style"] != "trestle":
+            if deck["style"] not in BENTS:
                 break
             reach = deck["half"] - LEG_INSET + BATTER * max(0.0, top - g)
         best = None
-        for move in FOOT_MOVES if deck["style"] == "trestle" else (0.0,):
+        for move in FOOT_MOVES if deck["style"] in BENTS else (0.0,):
             q = p + normal * side * (reach + move)
             g = height_at(h, cell, q[0], q[1])
             cost = _foot_cost(q[0], q[1], g, top, attrs, cell, lower) + abs(move) / 16
@@ -360,7 +373,7 @@ def _piers(deck, xy, z, s, h, attrs, cell, lower, rng):
             end += 1
         # (the stretch over the void: s[k]..s[end], its bents evenly spaced)
         span = s[end] - s[k] + 2 * STEP
-        n = max(1, int(math.ceil(span / SPAN)) - 1)
+        n = max(1, int(math.ceil(span / deck.get("span", SPAN))) - 1)
         for m in range(n):
             want = s[k] - STEP + span * (m + 1) / (n + 1)
             best = None
