@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.16",
+    date: "2026-12-12",
+    notes: [
+      "Courses : si tu manques un checkpoint, un aimant te ramène au dernier checkpoint validé.",
+      "L'île : on peut rouler sur la soucoupe du désert et s'en servir de tremplin. Un grand tremplin à l'entrée du cratère permet de sauter jusqu'à elle.",
+      "L'île : les temples à degrés se grimpent jusqu'au sommet, et plusieurs murs invisibles autour des grands décors ont disparu.",
+      "Valhalla : on ne tombe plus quand on roule au bord des falaises. Après une chute d'un pont, on repart de la rive.",
+      "L'île : les animaux sont à la bonne taille. Il y a des rennes dans la neige, des flamants au bord des rivières et des hiboux blancs sur les sapins enneigés.",
+      "L'île : des piquets à fanion marquent les gués, et les rivières gardent leurs couleurs vues de loin.",
+    ],
+  },
+  {
     version: "0.1.15",
     date: "2026-12-12",
     notes: [
