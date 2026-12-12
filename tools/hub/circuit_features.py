@@ -46,7 +46,8 @@ import math
 import os
 import sys
 
-from circuits import ASSETS, CIRCUITS, island_zones, map_size, start_px, to_island
+from circuits import (ASSETS, CIRCUITS, island_zones, map_size, start_px, to_island,
+                      zone_frame, zone_wall_foot)
 from facade_climb import check as check_climbs, climbing, folds as climb_folds
 
 FORMAT = 1
@@ -175,7 +176,9 @@ def zone_distance(zone, x, y):
 
 
 def zone_cells(zone, cell, shape):
-    """The island's points (j, i arrays) under a section's road and wall"""
+    """The island's points (j, i arrays) under a section's road and wall; a section on
+    a rock wall (`wall`): those under its road's level part only (the rock rises
+    under its curled half: circuits.py zone_wall_foot)"""
     import numpy as np
     pts = np.asarray(zone["points"], float)
     reach = zone_reach(zone) + cell
@@ -185,6 +188,9 @@ def zone_cells(zone, cell, shape):
     j1 = min(shape[0] - 1, int((pts[:, 1].max() + reach) // cell) + 1)
     jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
     near = zone_distance(zone, ii * cell, jj * cell) <= reach
+    if zone.get("wall"):
+        _, s, u = zone_frame(zone, ii * cell, jj * cell)
+        near &= u < zone_wall_foot(zone, s) - 0.5
     return jj[near], ii[near]
 
 

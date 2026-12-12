@@ -47,8 +47,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from circuits import (ASSETS, CIRCUITS, _centerline, island_zones, map_size,
-                      start_grid, to_island, zone_road)
+from circuits import (ASSETS, BORE_LANE, BORE_STOP, CIRCUITS, _centerline,
+                      detour_course, detour_field, detour_road, island_zones,
+                      map_size, race_line, splice_zone, start_grid, to_island,
+                      zone_road)
 
 FORMAT = 1
 #: The racing line's points this far apart (px: racing-line.ts's cells, the AI's search
@@ -83,6 +85,13 @@ BOX_ROWS = (0.12, 0.38, 0.63, 0.86)
 BOXES_PER_ROW = 4
 BOX_SPACING = 9.0
 BOX_EDGE = 6.0
+#: A circuit's own lap on the island (`detour`): the ground this far beyond its road's
+#: half beside its bridges and its tunnel a wall (px: the lake, the peak); its
+#: bridges' checkpoints this far beyond its road's half (px: tools/build_circuits.py's);
+#: its race's checkpoints kept: their middle this close to its lap (px)
+DETOUR_WALL = 40
+CHECKPOINT_OUT = 22
+CHECKPOINT_ON = 8.0
 
 
 def raced(circuits=CIRCUITS):
@@ -100,6 +109,19 @@ def grounds(spec):
     inner side) and the race's road past their wall out (circuits.py zone_road)"""
     image = Image.open(os.path.join(ASSETS, "img", "maps", spec["id"] + "-grounds.png"))
     g = np.array(image.convert("RGB"))[..., 0].astype(float) / 255
+    if "detour" in spec:
+        # (the island's own lap's detour: road on the ground at its ends, between its
+        # bridges' railings and in its tunnel's lane; the lake and the peak beside
+        # them walls)
+        way = detour_course(spec)
+        t, s, on = detour_field(spec, g.shape[0])
+        road, _ = detour_road(spec, g.shape[0])
+        beside = on & (t > way["decks"][0][0]) & (t < way["decks"][1][1]) & \
+            (np.abs(s) <= spec["road_half"] + DETOUR_WALL)
+        bored = on & (t > way["ta"] - BORE_STOP) & (t < way["tb"] + BORE_STOP) & \
+            (np.abs(s) <= BORE_LANE)
+        g = np.where(beside, 0.0, g)
+        g = np.where(road | bored, 1.0, g)
     if spec.get("anti_gravity"):
         road, apron = zone_road(spec, g.shape[0])
         g = np.where(apron & (g >= SEAL_ROAD), 0.6, g)
@@ -117,26 +139,12 @@ def _resample(points, step):
     return np.stack([np.interp(s, arc, loop[:, 0]), np.interp(s, arc, loop[:, 1])], axis=1)
 
 
-def _splice(line, zone):
-    """The centreline with a section's own points in place of its stretch between the
-    section's two ends (a corner rounded on the island)"""
-    pts = np.asarray(zone["points"], float)
-    n = len(line)
-    a = int(np.argmin(np.hypot(*(line - pts[0]).T)))
-    b = int(np.argmin(np.hypot(*(line - pts[-1]).T)))
-    if (b - a) % n > n // 2:
-        # (the section drawn against the lap's direction)
-        a, b, pts = b, a, pts[::-1]
-    keep = [line[(b + k) % n] for k in range(1, (a - b) % n)]
-    return np.array(list(pts) + keep)
-
-
 def centerline(spec):
     """The track's centreline as driven on the island (map px, a closed loop in the
     lap's direction): its race's, the island's own sections spliced in"""
     line = np.asarray(_centerline(spec), float)
     for zone in island_zones(spec):
-        line = _splice(line, zone)
+        line = splice_zone(line, zone)
     meta = _meta(spec)
     # (in the lap's direction: at the start, along the karts' way)
     start = np.array([meta["startPosition"]["x"], meta["startPosition"]["y"]], float)
@@ -146,6 +154,34 @@ def centerline(spec):
     if way[0] * math.sin(a) + way[1] * math.cos(a) < 0:
         line = line[::-1]
     return line
+
+
+def checkpoints(spec):
+    """The race's checkpoints on the island (map px, in lap order, the last one the
+    finish line): its race's; with a lap of its own (`detour`): those of its race it
+    still drives through, and one across the middle of each of its bridges"""
+    meta = _meta(spec)
+    cps = [((c["a"]["x"], c["a"]["y"]), (c["b"]["x"], c["b"]["y"]))
+           for c in meta["checkpoints"]]
+    if "detour" not in spec:
+        return cps
+    line = centerline(spec)
+    n = len(line)
+
+    def index(cp):
+        mid = (np.array(cp[0], float) + np.array(cp[1], float)) / 2
+        d = np.hypot(*(line - mid).T)
+        return int(np.argmin(d)), float(d.min())
+
+    finish = index(cps[-1])[0]
+    way = detour_course(spec)
+    reach = spec["road_half"] + CHECKPOINT_OUT
+    for a, b in way["decks"]:
+        mid = way["start"] + (a + b) / 2 * way["u"]
+        cps.append((tuple(np.round(mid - reach * way["n"])),
+                    tuple(np.round(mid + reach * way["n"]))))
+    kept = [cp for cp in cps if index(cp)[1] <= CHECKPOINT_ON]
+    return sorted(kept, key=lambda cp: (index(cp)[0] - finish - 1) % n)
 
 
 def _cross(p, q, a, b):
@@ -193,8 +229,7 @@ def racing_line(spec, ground=None):
         # (smoothing cuts the corners: kept only where the road leaves room)
         ok = np.array([room_at(p) >= SMOOTH_ROOM for p in smooth])
         points = np.where(ok[:, None], smooth, points)
-    cps = [((c["a"]["x"], c["a"]["y"]), (c["b"]["x"], c["b"]["y"]))
-           for c in meta["checkpoints"]]
+    cps = checkpoints(spec)
     # (the line starts on the last checkpoint: the finish line)
     first = checkpoint_index(points, *cps[-1])
     assert first >= 0, "%s: its racing line misses its finish line" % spec["id"]
@@ -210,12 +245,15 @@ def racing_line(spec, ground=None):
     return points, clearance, indexes
 
 
-def item_boxes(points, clearance):
+def item_boxes(points, clearance, rows=BOX_ROWS):
     """world/powers.ts placeBoxes, ported: the item boxes' places (map px), rows across
-    the racing line (its points from the finish line, their clearance px)"""
+    the racing line (its points from the finish line, their clearance px) at `rows`
+    shares of the lap (the race's; a circuit's own, its `island_race`'s `rows`: none
+    on its banked corner nor in its tunnel)"""
     n = len(points)
     boxes = []
-    for share in BOX_ROWS:
+    assert len(rows) == len(BOX_ROWS)
+    for share in rows:
         index = int(math.floor(n * share))
         p, q = points[index], points[(index + 3) % n]
         length = math.hypot(q[0] - p[0], q[1] - p[1]) or 1.0
@@ -319,6 +357,9 @@ def dome(spec, line=None):
     options = spec["island_race"] if isinstance(spec["island_race"], dict) else {}
     reach = spec["road_half"] + float(options.get("margin", DOME_MARGIN))
     line = centerline(spec) if line is None else line
+    if "detour" in spec:
+        # (round its race's ring too: the stretch its lap cuts short, its crater)
+        line = np.concatenate([line, race_line(spec)])
     size = map_size(spec)
     pad = int(math.ceil(reach / DOME_CELL)) + 2
     n = size // DOME_CELL + 2 * pad
@@ -365,8 +406,7 @@ def race_data(spec):
         x, y = to_island(spec, float(p[0]), float(p[1]), size)
         return [round(x, 1), round(y, 1)]
 
-    cps = [((c["a"]["x"], c["a"]["y"]), (c["b"]["x"], c["b"]["y"]))
-           for c in meta["checkpoints"]]
+    cps = checkpoints(spec)
     gates = [seal(ground, cp, points, index) for cp, index in zip(cps, indexes)]
     places, _ = start_grid(spec)
     outline = [place(p) for p in dome(spec)]
@@ -385,7 +425,9 @@ def race_data(spec):
         "line": [v for p in points for v in place(p)],
         "clearance": [round(c, 1) for c in clearance],
         "checkpointIndexes": indexes,
-        "boxes": [place(p) for p in item_boxes(points, clearance)],
+        "boxes": [place(p) for p in item_boxes(
+            points, clearance, (spec["island_race"] if isinstance(
+                spec["island_race"], dict) else {}).get("rows", BOX_ROWS))],
         "music": meta.get("music"),
         "musicVolume": meta.get("musicVolume", 0.5),
         "dome": [v for p in outline for v in p],

@@ -34,6 +34,14 @@ export interface AntiGravityZone {
   ramp: number;
   /** Past the half: the curbs, curled with the road (map px) */
   curb?: number;
+  /**
+   * The island's (tools/hub/circuits.py island_zones, `wall`): the section lies on a
+   * rock wall, the ground rising under its curled half; the karts' ground all across
+   * it is its centreline's (hub-antigravity.ts)
+   */
+  wall?: boolean;
+  /** Its neon lines' color (its circuit's sections all drawn in the first one's) */
+  neon?: string;
 }
 
 /**

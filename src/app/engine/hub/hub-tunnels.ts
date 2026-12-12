@@ -14,6 +14,10 @@ import type { Island, IslandProp } from "./island";
  * on the mountain above it, the island as it is (TunnelTerrain). The tube's props
  * stand on the floor (propGround); the chunks drop the facets of the portals' strips
  * (ATTR_PORTAL: the slope that would fill the portals' mouths).
+ *
+ * An `open` tunnel (Valhalla's lap's, through its peak: tools/hub/valhalla_detour.py)
+ * has nothing driven over it (a rock standing in a lake): any kart in its band is on
+ * its floor, without having entered it (the AI karts of a race on the island too).
  */
 export interface IslandTunnel {
   /** Its portals: x, y (map px), the floor's height there (px) */
@@ -23,6 +27,8 @@ export interface IslandTunnel {
   half: number;
   /** Half the tube's band (px): its floor under the camera */
   width: number;
+  /** No ground driven over it: a kart in its band is on its floor, entered or not */
+  open?: boolean;
 }
 
 /** The tunnels' props, stood on the floor */
@@ -120,8 +126,12 @@ export class TunnelTerrain implements TerrainProvider {
    * their unfolded road at their height, hub-climb.ts): its height, NaN elsewhere
    */
   overlay: ((x: number, y: number) => number) | null = null;
+  /** The `open` tunnels: their floor for any kart in their band */
+  private readonly open: readonly IslandTunnel[];
 
-  constructor(private readonly island: Island) {}
+  constructor(private readonly island: Island) {
+    this.open = (island.info.tunnels ?? []).filter((tunnel) => tunnel.open);
+  }
 
   private overlaid(x: number, y: number): boolean {
     return this.overlay !== null && !Number.isNaN(this.overlay(x, y));
@@ -197,18 +207,39 @@ export class TunnelTerrain implements TerrainProvider {
     return this.inside >= 0 ? this.inside : undefined;
   }
 
-  /** The kart's point in the tunnel it is in, if within its band */
+  /**
+   * The kart's point in the tunnel it is in, if within its band; else its point in an
+   * `open` tunnel's band
+   */
   private within(x: number, y: number): [IslandTunnel, TunnelPoint] | null {
     const tunnel = this.inside >= 0 ? this.tunnels[this.inside] : undefined;
-    if (!tunnel) {
-      return null;
+    if (tunnel) {
+      const p = tunnelPoint(tunnel, x, y);
+      if (TunnelTerrain.inBand(tunnel, p)) {
+        return [tunnel, p];
+      }
     }
-    const p = tunnelPoint(tunnel, x, y);
-    return Math.abs(p.s) <= tunnel.width &&
+    for (const open of this.open) {
+      const p = tunnelPoint(open, x, y);
+      if (TunnelTerrain.inBand(open, p)) {
+        return [open, p];
+      }
+    }
+    return null;
+  }
+
+  private static inBand(tunnel: IslandTunnel, p: TunnelPoint): boolean {
+    return (
+      Math.abs(p.s) <= tunnel.width &&
       p.t >= -TUNNEL_APRON &&
       p.t <= p.length + TUNNEL_APRON
-      ? [tunnel, p]
-      : null;
+    );
+  }
+
+  /** Under a tunnel's vault at (x, y): in its tube (no rain there, a road) */
+  sheltered(x: number, y: number): boolean {
+    const at = this.within(x, y);
+    return at !== null && at[1].t >= 0 && at[1].t <= at[1].length;
   }
 
   ground(x: number, y: number): number {
@@ -222,6 +253,10 @@ export class TunnelTerrain implements TerrainProvider {
     const [tunnel, p] = at;
     // (in the tube: its lane, walls beyond; at its mouths, the lane up to the wings)
     const inTube = p.t >= 0 && p.t <= p.length;
+    if (!inTube && tunnel.open) {
+      // (out of an open tunnel's portal: the island's ground, its portal's wings)
+      return this.island.ground(x, y);
+    }
     const lane = inTube ? tunnel.half : MOUTH_HALF;
     return Math.abs(p.s) <= lane ? this.island.info.roadGround : 0;
   }

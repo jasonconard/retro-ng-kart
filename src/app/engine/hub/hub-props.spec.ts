@@ -7,6 +7,7 @@ import {
   HARBOUR_SHIP,
   harbourCranePoint,
   harbourShipPoint,
+  HEL_BRIDGE,
   NINJA_FACE,
   PropMaterials,
   propModel,
@@ -1043,15 +1044,17 @@ describe("hub props: Valhalla's hall of the fallen", () => {
     expect(SOLID_PROPS["nordprop"]).toEqual([1.8, 1.8, 11]);
   });
 
-  it("draws its crater's seven pieces as parts within their solids, runes and fires lit", () => {
+  it("draws its crater's eight pieces as parts within their solids, runes and fires lit", () => {
     const geometry = propModel("valhallaprop");
     const part = geometry?.getAttribute("hubPart");
     const bits = new Set<number>();
     for (let i = 0; i < (part?.count ?? 0); i++) {
       bits.add(part?.getX(i) ?? 0);
     }
-    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32, 64]);
-    // (one model for the seven: light enough for a phone)
+    expect([...bits].sort((a, b) => a - b)).toEqual([
+      1, 2, 4, 8, 16, 32, 64, 128,
+    ]);
+    // (one model for the eight: light enough for a phone)
     expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(4000);
     const solids = SOLID_VARIANTS["valhallaprop"];
     const wall = variant("valhallaprop", 1);
@@ -1080,6 +1083,17 @@ describe("hub props: Valhalla's hall of the fallen", () => {
     expect(spirit.bright).toBe(spirit.count);
     expect(solids[64]).toBe(0);
     expect(SOLID_PROPS["valhallaprop"]).toEqual(solids[1]);
+    // (a span of its wooden bridges: planks as wide as the track, two low railings
+    // that stop the kart, posts far down into the lake)
+    const span = variant("valhallaprop", 128);
+    expect(span.x).toBeCloseTo(HEL_BRIDGE.length / 2, 5);
+    expect(span.y).toBeGreaterThanOrEqual(HEL_BRIDGE.rail);
+    expect(span.y).toBeLessThanOrEqual(HEL_BRIDGE.half);
+    expect(span.z).toBeLessThan(7);
+    expect(solids[128]).toEqual([
+      [0, HEL_BRIDGE.rail, HEL_BRIDGE.length / 2, 0.9],
+      [0, -HEL_BRIDGE.rail, HEL_BRIDGE.length / 2, 0.9],
+    ]);
   });
 
   it("draws the tunnels in two looks: the pass's masonry, the underworld's gate", () => {

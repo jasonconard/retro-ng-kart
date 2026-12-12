@@ -101,6 +101,8 @@ export class AntiGravityView {
   private readonly z = new Vector3(0, 0, 1);
   /** The night's share (setNight) */
   private night = 0;
+  /** The neon lines' color: the sections' own (the first one's), or the cyan */
+  private readonly neonColor: string;
 
   constructor(
     private readonly scene: Object3D,
@@ -121,8 +123,9 @@ export class AntiGravityView {
       vertexColors: true,
       side: DoubleSide,
     });
+    this.neonColor = track.zones.find((zone) => zone.neon)?.neon ?? NEON_COLOR;
     this.neonMaterial = new MeshBasicMaterial({
-      color: NEON_COLOR,
+      color: this.neonColor,
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -260,7 +263,7 @@ export class AntiGravityView {
     }
     this.night = night;
     this.neonMaterial.color
-      .set(NEON_COLOR)
+      .set(this.neonColor)
       .multiplyScalar(1 + NEON_NIGHT_BOOST * night);
   }
 

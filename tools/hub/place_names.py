@@ -407,8 +407,11 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
         if best:
             add("pass", best[0], best[1])
 
-    # The tunnels
+    # The tunnels (not a circuit's lap's own, `open`: Valhalla's through its peak, a
+    # stretch of its track, valhalla_detour.py; the others' names and ids as they were)
     for tunnel in info.get("tunnels") or []:
+        if tunnel.get("open"):
+            continue
         add("tunnel", (tunnel["a"][0] + tunnel["b"][0]) / 2,
             (tunnel["a"][1] + tunnel["b"][1]) / 2)
 

@@ -1846,7 +1846,8 @@ export class HubService {
       lush > 0 && sky.night > 0 ? this.fireflyLights(x, y) : NO_LIGHTS
     );
     // (no rain nor snow in a tunnel)
-    this.particles.group.visible = this.terrain.inside < 0;
+    this.particles.group.visible =
+      this.terrain.inside < 0 && !this.terrain.sheltered(x, y);
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     const [near, far] = fogRange(local.fog);
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
@@ -2303,7 +2304,9 @@ export class HubService {
       heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
       ground: (x, y) => this.terrain?.ground(x, y) ?? 0,
       isWater: (x, y) => this.terrain?.isWater(x, y) ?? false,
-      isRoad: (x, y) => island.isRoad(x, y),
+      // (in a tunnel's tube: its floor a road, the peak over it none)
+      isRoad: (x, y) =>
+        island.isRoad(x, y) || (this.terrain?.sheltered(x, y) ?? false),
       settle: (racer) => {
         // (an anti-gravity wall's top: slid back down, as the island's kart)
         this.features

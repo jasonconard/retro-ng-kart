@@ -365,11 +365,15 @@ ZONE_GLOW = (10, 40, 0.35, 1.6)
 
 def zone_spots(zones):
     """The glow spots along the anti-gravity sections' edges (`zones`: their
-    centrelines on the island, circuit_features.py), as splash_light's"""
+    centrelines on the island, circuit_features.py), as splash_light's; in a
+    section's own color (its `neon`), along its low edge alone when it lies on a
+    rock wall (`wall`)"""
     out, step, power, spread = ZONE_GLOW
     spots = []
     for zone in zones:
         reach = zone["half"] + zone.get("curb", 0) + out
+        tint = tuple(int(zone["neon"][k:k + 2], 16) for k in (1, 3, 5)) \
+            if zone.get("neon") else ZONE_TINT
         pts = np.asarray(zone["points"], float)
         for a, b in zip(pts[:-1], pts[1:]):
             length = float(np.hypot(*(b - a)))
@@ -379,8 +383,11 @@ def zone_spots(zones):
             for t in np.arange(0, length, step) / length:
                 x, y = a + (b - a) * t
                 for side in (-1, 1):
+                    # ((nx, ny): the driving direction's left, the map's y down)
+                    if zone.get("wall") and side == -zone["side"]:
+                        continue
                     spots.append((x + side * nx * reach, y + side * ny * reach,
-                                  ZONE_TINT, power, spread))
+                                  tint, power, spread))
     return spots
 
 

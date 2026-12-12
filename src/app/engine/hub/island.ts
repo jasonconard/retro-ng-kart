@@ -1082,6 +1082,12 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: 0.8,
     32: 3,
     64: 0,
+    // (a span of its wooden bridges, hub-props.ts HEL_BRIDGE: its two low railings,
+    // the kart rolls on its planks between them)
+    128: [
+      [0, 32.6, 16, 0.9],
+      [0, -32.6, 16, 0.9],
+    ],
   },
 };
 /**
