@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GRAVITY, MAX_RISE, TAKE_OFF_GAP } from "../models/racer";
 import { HubDecks, deckMesh } from "./hub-decks";
 import {
+  DECK_PIER,
   DECK_SPAN,
   IslandDeck,
   IslandStrip,
@@ -294,10 +295,12 @@ describe("hub decks: a roadway along a curved line", () => {
     }
     expect(terrain.isWater(5120, 4960)).toBe(true);
     expect(terrain.wadeAt(5120, 4960)).toBe(0.3);
-    // Its bent: a thin wall from foot to foot, nowhere else
-    expect(terrain.ground(5120, 5000)).toBe(0);
+    // Its bent: its two legs stop the kart, nothing between them nor round them
     expect(terrain.ground(5072, 5003)).toBe(0);
     expect(terrain.ground(5168, 4997)).toBe(0);
+    expect(terrain.ground(5120, 5000)).toBe(0.7);
+    expect(terrain.ground(5090, 5000)).toBe(0.7);
+    expect(terrain.ground(5150, 5001)).toBe(0.7);
     expect(terrain.ground(5120, 5008)).toBe(0.7);
     expect(terrain.ground(5180, 5000)).toBe(0.7);
     // ...and nothing for the kart on the deck over it
@@ -562,6 +565,147 @@ describe("hub decks: their drawing", () => {
     expect(far.children.every((child) => child.visible)).toBe(true);
     decks.dispose();
     expect(scene.children.length + far.children.length).toBe(0);
+  });
+});
+
+describe("hub decks: their piers stop the kart where they are drawn", () => {
+  /** A level deck along x at y 1000, 90 px over a ground at 100, a pier at x 1100 */
+  const deck = (style: IslandDeck["style"]): IslandDeck => ({
+    id: style,
+    style,
+    half: 52,
+    rim: 8,
+    line: Array.from({ length: 14 }, (_, k) => [1000 + 16 * k, 1000, 190]),
+    rails: [[0, 13, 3]],
+    // (a bent's legs lean out: its feet 53 px from the axis; a stone pier's: 44)
+    piers:
+      style === "stone"
+        ? [[1100, 1000, 190, 1100, 956, 100, 1100, 1044, 100]]
+        : [[1100, 1000, 190, 1100, 947, 100, 1100, 1053, 100]],
+  });
+
+  /** The points (every px) round the pier where a kart on the ground is stopped */
+  function stopped(set: PlatformSet): [number, number][] {
+    const out: [number, number][] = [];
+    for (let x = 1040; x <= 1160; x++) {
+      for (let y = 920; y <= 1080; y++) {
+        if (set.pier(x, y, 100)) {
+          out.push([x, y]);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The drawn pier at a kart's height (0 to 8 px over the ground): its vertices' x, y */
+  function drawn(of: IslandDeck): [number, number][] {
+    const { position } = deckMesh(of);
+    const out: [number, number][] = [];
+    for (let k = 0; k < position.length; k += 9) {
+      // (a triangle with a vertex at the kart's height: its part down there, cut
+      // at 8 px over the ground along its edges)
+      const tri = [0, 3, 6].map((o) => position.slice(k + o, k + o + 3));
+      for (const a of tri) {
+        for (const b of tri) {
+          if (a[2] <= 108 && a !== b) {
+            const t = b[2] <= 108 ? 1 : (108 - a[2]) / (b[2] - a[2]);
+            out.push([a[0] + (b[0] - a[0]) * t, -(a[1] + (b[1] - a[1]) * t)]);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  const near = (points: [number, number][], x: number, y: number) =>
+    Math.min(...points.map(([px, py]) => Math.hypot(px - x, py - y)));
+
+  for (const style of ["trestle", "iron"] as const) {
+    it(`a ${style} bent: its two legs, the way between them free`, () => {
+      const set = new PlatformSet([], [deck(style)]);
+      const wall = stopped(set);
+      const seen = drawn(deck(style));
+      expect(wall.length).toBeGreaterThan(100);
+      expect(seen.length).toBeGreaterThan(8);
+      // The obstacle is within 3 px of what is drawn at the kart's height (a leg's
+      // side and a wheel), and all that is drawn there stops the kart
+      for (const [x, y] of wall) {
+        expect(near(seen, x, y), `stopped at ${x}, ${y}`).toBeLessThan(6.5);
+      }
+      for (const [x, y] of seen) {
+        expect(set.pier(x, y, 100), `drawn at ${x}, ${y}`).toBe(true);
+      }
+      // Between the legs (88 px of them), under the braces, and all round: free
+      for (let y = 956; y <= 1044; y++) {
+        expect(set.pier(1100, y, 100)).toBe(false);
+      }
+      expect(Math.max(...wall.map(([, y]) => Math.abs(y - 1000)))).toBeLessThan(
+        60
+      );
+      expect(
+        Math.min(...wall.map(([, y]) => Math.abs(y - 1000)))
+      ).toBeGreaterThan(46);
+      expect(Math.max(...wall.map(([x]) => Math.abs(x - 1100)))).toBeLessThan(
+        7
+      );
+      // (its lowest girt and braces: over the kart, DECK_PIER.clear)
+      const { position } = deckMesh(deck(style));
+      for (let k = 0; k < position.length; k += 3) {
+        if (
+          Math.abs(-position[k + 1] - 1000) < 40 &&
+          Math.abs(position[k] - 1100) < 30
+        ) {
+          expect(position[k + 2]).toBeGreaterThan(100 + DECK_PIER.clear - 3);
+        }
+      }
+    });
+  }
+
+  it("a stone pier: its shaft, as wide and as thick as it is drawn", () => {
+    const set = new PlatformSet([], [deck("stone")]);
+    const wall = stopped(set);
+    const seen = drawn(deck("stone"));
+    const box = (points: [number, number][]) => [
+      Math.min(...points.map((p) => p[0])),
+      Math.max(...points.map((p) => p[0])),
+      Math.min(...points.map((p) => p[1])),
+      Math.max(...points.map((p) => p[1])),
+    ];
+    const [w, d] = [box(wall), box(seen)];
+    for (let k = 0; k < 4; k++) {
+      expect(Math.abs(w[k] - d[k]), `side ${k}`).toBeLessThanOrEqual(1);
+    }
+    expect(d[1] - d[0]).toBeCloseTo(DECK_PIER.shaft, 0);
+    // (all of it full: a wall from foot to foot)
+    expect(wall.length).toBeGreaterThan((w[1] - w[0]) * (w[3] - w[2]));
+    // A kart on the deck over it is not stopped
+    expect(set.pier(1100, 1000, 190)).toBe(false);
+  });
+});
+
+describe("hub decks: the way read ahead of the kart (the camera's)", () => {
+  it("climbs a deck's slope step by step: its ground ahead, not the island's", () => {
+    const terrain = new TunnelTerrain(fakeIsland([HAIRPIN]));
+    // Going up the hairpin from its foot (17 % at most), 46 px ahead of the kart
+    for (let angle = 85; angle > -60; angle -= 5) {
+      const [x, y, z] = onHairpin(angle);
+      const [tx, ty, tz] = onHairpin(angle - (46 / 120) * (180 / Math.PI));
+      terrain.attend(z);
+      if (tz - z > PLATFORM_STEP) {
+        // (asked in one go at the kart's height: the gorge's floor under the deck)
+        expect(terrain.heightAt(tx, ty)).toBe(100);
+      }
+      expect(terrain.heightToward(x, y, z, tx, ty)).toBeCloseTo(tz, 0);
+      // ...and going down it; the height attended left as it was
+      expect(terrain.heightToward(tx, ty, tz, x, y)).toBeCloseTo(z, 0);
+      expect(terrain.heightAt(x, y)).toBeCloseTo(z, 0);
+    }
+    // Off the deck's open end, on the ground under it, on the island: as it was
+    terrain.attend(100);
+    expect(terrain.heightToward(5120, 4960, 100, 5160, 4960)).toBe(100);
+    expect(terrain.heightToward(4900, 4880, 200, 4950, 4880)).toBe(200);
+    // (a brink: the ground it falls to)
+    expect(terrain.heightToward(4990, 4700, 200, 5030, 4700)).toBe(100);
   });
 });
 
