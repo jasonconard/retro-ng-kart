@@ -162,6 +162,21 @@ TALUS_HIGH = 38.0
 TALUS_LEDGE = 9.0
 TALUS_CLEAR = 86.0
 TALUS_SEED = 1987 + 2870
+#: The gulf (features.json's `pit`, hub-features.ts: a kart there has fallen, it is
+#: put back on the track as one fallen in the water): the ground this share of the
+#: way down the fall to the lake (the fall is too steep to climb back from there on:
+#: `crater_slopes`' CLIMB; higher, 0.35, a kart stood on the fall under the last ramp,
+#: neither put back nor able to drive up), its mask's cell (px), the lap's road's
+#: edge this clear of it (px: checked)
+PIT_FALL = 0.04
+PIT_CELL = 8
+PIT_CLEAR = 4.0
+#: ...grown by PIT_GROW cells (the slivers of ground between it and the decks' edges,
+#: the decks' own sides beyond their railings: a kart that jumped them), never within
+#: PIT_LANE px of a passage's axis nor PIT_ROAD px of the road's edge
+PIT_GROW = 2
+PIT_LANE = 62.0
+PIT_ROAD = 12.0
 
 
 
@@ -525,7 +540,18 @@ def crater(spec, line, mx, my, grid, zones=(), calm=(), lap=None):
         "wall's crest %+.0f px, its starting grid level within %.1f px" % (
             profile.min(), profile.max(), np.ptp(profile), 100 * grade.max(), LAKE,
             profile.min() - LAKE, profile.max() - LAKE, c["peak"][2], CREST, level)
+    # The gulf (a player's bug: « j'ai réussi à me bloquer en bas du circuit »): where
+    # a kart has fallen off the lap and can't drive back to it: the fall to the lake
+    # from PIT_FALL of the way down, the lake, the scree, the lone rocks, the wall's
+    # foot standing in the lake; never the road, the passages (their decks, the rock
+    # before their portals, their tunnels' bands over the peak)
+    gulf = ((pit > PIT_FALL) | rocky | water) & (d > half) & ~shaped & ~deck
+    # (the passages' lanes: between the railings, in the tubes, with room)
+    lanes = np.zeros(shape, bool)
+    for way, (t_pt, s_pt) in zip(ways, frames):
+        lanes |= (np.abs(s_pt) <= PIT_LANE) & (t_pt > 0) & (t_pt < way["length"])
     return {"h": h, "mix": mix, "water": water, "wall": face, "snow": snow, "track": d,
+            "gulf": gulf, "lanes": lanes,
             "sd": sd, "inner": out < WALL + TOP / 2, "info": info, "profile": profile,
             "deck": deck, "decks": decks, "lap": shaped, "courses": ways,
             "grade": grade, "lap_line": lap_line}
@@ -725,6 +751,35 @@ def crater_slopes(spec, heights, cell, roads):
             steep |= climbed & (u > reach + SLOPE_CELL) & \
                 zone_rock(zone, xx + x0, yy + y0, reach + ZONE_APRON + half)
     return steep, (x0, y0)
+
+
+def crater_pit(spec):
+    """The crater's gulf for features.json (`pit`): a mask (bool, PIT_CELL px a cell)
+    over its square and its corner (island px): `crater`'s `gulf` at each cell's
+    middle. Without a lap of its own (`detour`): None"""
+    if "detour" not in spec:
+        return None
+    from circuits import _centerline, island_zones, map_size, race_line, start_grid, \
+        to_island, unturn
+    size = map_size(spec)
+    n = size // PIT_CELL
+    yy, xx = np.mgrid[0:n, 0:n] * PIT_CELL + PIT_CELL / 2
+    mx, my = unturn(xx, yy, size, spec["turns"])
+    places, _ = start_grid(spec)
+    lap = _centerline(spec)
+    f = crater(spec, race_line(spec), mx, my, places, island_zones(spec), lap=lap)
+    gulf = f["gulf"]
+    gulf = gulf | (ndimage.binary_dilation(gulf, iterations=PIT_GROW) & ~f["lanes"] &
+                   (f["track"] > spec["road_half"] + PIT_ROAD))
+    # (the lap's road and the grid clear of it: nobody driving is put back)
+    room = ndimage.distance_transform_edt(~gulf) * PIT_CELL
+    for x, y in list(lap[::4]) + list(places):
+        ix, iy = to_island(spec, x, y, size)
+        i, j = int((ix - spec["x0"]) // PIT_CELL), int((iy - spec["y0"]) // PIT_CELL)
+        assert room[min(n - 1, j), min(n - 1, i)] >= spec["road_half"] + PIT_CLEAR, \
+            "%s: its gulf %d px from its lap at (%d, %d)" % (
+                spec["id"], room[min(n - 1, j), min(n - 1, i)], ix, iy)
+    return gulf, (spec["x0"], spec["y0"])
 
 
 def main():

@@ -10,6 +10,8 @@ export interface HubReturn {
    * its floor, not on the mountain over it
    */
   tunnel?: number;
+  /** Its height there (px): where two tunnels cross, one over the other, its floor */
+  h?: number;
 }
 
 /**

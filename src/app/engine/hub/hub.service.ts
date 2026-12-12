@@ -246,6 +246,8 @@ const TRICK_SPIN_MS = 450;
 const RESPAWN_DELAY = 1600;
 /** The last dry place is noted every this many ticks */
 const SAFE_TICKS = 20;
+/** ...this far from a circuit's gulf at least (px) */
+const SAFE_CLEAR = 24;
 /** Wading through the shallows (island.ts wadeAt, hub-wade.ts): how fast the kart sinks to its depth (ms) */
 const WADE_SINK_SMOOTHING = 120;
 /** A site's name shows within this distance (map px) */
@@ -1150,8 +1152,11 @@ export class HubService {
         player.heading = this.safe.rotation;
         player.accelerationLevel = 0;
         player.speed = 0;
-        // (in a tunnel: on its floor again)
+        // (in a tunnel: on its floor again; where two cross: the one it was in)
         this.terrain?.place(this.safe.x, this.safe.y, this.safe.tunnel);
+        if (this.safe.h !== undefined) {
+          this.terrain?.attend(this.safe.h);
+        }
         this.racerService.resetHeight(player);
         player.respawned = true;
       }
@@ -1198,7 +1203,12 @@ export class HubService {
     this.defineDriverPic(actions, now);
 
     this.wading(player);
-    if (!player.airborne && terrain.isWater(player.x, player.y)) {
+    // (in the water, or at the bottom of a circuit's gulf, nothing to drive back up:
+    // Valhalla's crater's scree, its wall's foot)
+    if (
+      !player.airborne &&
+      (terrain.isWater(player.x, player.y) || this.inPit(player.x, player.y))
+    ) {
       player.fallStart = now;
       player.respawned = false;
       player.falls++;
@@ -1237,7 +1247,8 @@ export class HubService {
       this.ticks % SAFE_TICKS === 0 &&
       !player.airborne &&
       this.wade === 0 &&
-      terrain.ground(player.x, player.y) > 0.5
+      terrain.ground(player.x, player.y) > 0.5 &&
+      this.safeGround(player.prevX, player.prevY)
     ) {
       // (a little behind: not on the very edge of the water)
       this.safe = {
@@ -1245,8 +1256,36 @@ export class HubService {
         y: player.prevY,
         rotation: player.rotation,
         tunnel: terrain.tunnel,
+        h: player.h,
       };
     }
+  }
+
+  /**
+   * At the bottom of a circuit's gulf (features.json's `pit`); not in a tunnel's
+   * tube (its floor is the kart's ground, whatever lies over or under it)
+   */
+  private inPit(x: number, y: number): boolean {
+    return (
+      (this.features?.pitAt(x, y) ?? false) &&
+      !(this.terrain?.sheltered(x, y) ?? false)
+    );
+  }
+
+  /**
+   * A place to come back to after a fall: not within SAFE_CLEAR px of a gulf (the
+   * brink the kart has just left: put back there, it would slide in again)
+   */
+  private safeGround(x: number, y: number): boolean {
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      if (
+        this.inPit(x + Math.cos(a) * SAFE_CLEAR, y + Math.sin(a) * SAFE_CLEAR)
+      ) {
+        return false;
+      }
+    }
+    return !this.inPit(x, y);
   }
 
   /** The player's keys on the kart (as in the races) */
@@ -2313,7 +2352,9 @@ export class HubService {
       },
       heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
       ground: (x, y) => this.terrain?.ground(x, y) ?? 0,
-      isWater: (x, y) => this.terrain?.isWater(x, y) ?? false,
+      // (the bottom of a circuit's gulf as its water: the kart put back on the line)
+      isWater: (x, y) =>
+        (this.terrain?.isWater(x, y) ?? false) || this.inPit(x, y),
       // (in a tunnel's tube: its floor a road, the peak over it none)
       isRoad: (x, y) =>
         island.isRoad(x, y) || (this.terrain?.sheltered(x, y) ?? false),

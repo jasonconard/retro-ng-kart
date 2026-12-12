@@ -135,6 +135,13 @@ export interface HubCircuitFeatures {
    * up them only (`climbing`)
    */
   slopes?: HubWalls;
+  /**
+   * Its gulf (as `walls`), if it has one (Valhalla's crater: the fall to its lake,
+   * the lake, the scree and the rocks in it, its wall's foot): a kart there has
+   * fallen off the track and can't drive back to it: it is put back, as one fallen in
+   * the water (`pitAt`). Never the track, its bridges, its tunnels' bands
+   */
+  pit?: HubWalls;
 }
 
 export interface HubFeaturesFile {
@@ -203,6 +210,8 @@ interface Group {
   banks: HubWallMask | null;
   /** Its banks too steep to climb (unpacked while it is live) */
   slopes: HubWallMask | null;
+  /** Its gulf (unpacked while it is live) */
+  pit: HubWallMask | null;
   live: boolean;
   /** Physics ticks since it was built (its clock) */
   ticks: number;
@@ -225,9 +234,18 @@ export class HubFeatures {
       walls: null,
       banks: null,
       slopes: null,
+      pit: null,
       live: false,
       ticks: 0,
     }));
+  }
+
+  /**
+   * In a circuit's gulf (its `pit`): a kart on the ground there has fallen off the
+   * track, nothing to drive back up: put back as from the water (the hub, its races)
+   */
+  pitAt(x: number, y: number): boolean {
+    return this.groups.some((g) => g.pit !== null && wallAt(g.pit, x, y));
   }
 
   /** The circuits whose features are live now (tests, the console) */
@@ -360,6 +378,7 @@ export class HubFeatures {
     group.slopes = group.features.slopes
       ? unpackWalls(group.features.slopes)
       : null;
+    group.pit = group.features.pit ? unpackWalls(group.features.pit) : null;
     group.ticks = 0;
     group.live = true;
     const added = this.scene.children.filter((child) => !before.has(child));
@@ -377,6 +396,7 @@ export class HubFeatures {
     group.walls = null;
     group.banks = null;
     group.slopes = null;
+    group.pit = null;
     group.live = false;
   }
 }
