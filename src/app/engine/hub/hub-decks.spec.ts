@@ -72,7 +72,14 @@ const HAIRPIN = arc("hairpin", [5000, 5000, 120], [-90, 90], [200, 150], {
   piers: [[5120, 5000, 175, 5170, 5000, 100, 5070, 5000, 100]],
 });
 /** The same, its inner side (the right of its way) without a rail over its second half */
-const OPEN = { ...HAIRPIN, id: "open", rails: [[0, 12, 3], [12, 24, 1]] } as IslandDeck;
+const OPEN = {
+  ...HAIRPIN,
+  id: "open",
+  rails: [
+    [0, 12, 3],
+    [12, 24, 1],
+  ],
+} as IslandDeck;
 /**
  * A straight deck crossing over the hairpin's east point, 60 px over it: along x from
  * 5000 to 5300 at y 5000, level at 235; and one under it at 60 px, level at 115
@@ -105,7 +112,10 @@ function ground(x: number, y: number): number {
   return x < 5000 && x > 4700 && y >= 5000 && y < 5300 ? 150 : 100;
 }
 
-function fakeIsland(decks: IslandDeck[], platforms: IslandStrip[] = []): Island {
+function fakeIsland(
+  decks: IslandDeck[],
+  platforms: IslandStrip[] = []
+): Island {
   return {
     ledges: false,
     grip: 1,
@@ -260,7 +270,11 @@ describe("hub decks: a roadway along a curved line", () => {
     // (still falling: the floor is 60 px under it; it lands on it)
     expect(airborne).toBe(true);
     const last = path.at(-1);
-    const down = drive(terrain, Array.from({ length: 200 }, () => last), h);
+    const down = drive(
+      terrain,
+      Array.from({ length: 200 }, () => last),
+      h
+    );
     expect(down.h).toBe(100);
     // Its outer side there kept its rail
     const [x2, y2, z2] = onHairpin(45, 56);
@@ -364,7 +378,11 @@ describe("hub decks: a roadway along a curved line", () => {
     let h = 300;
     for (let angle = 0.5; angle < 449.5; angle += 0.4) {
       const a = (angle * Math.PI) / 180;
-      const floor = set.floor(7000 + 140 * Math.cos(a), 7000 + 140 * Math.sin(a), h);
+      const floor = set.floor(
+        7000 + 140 * Math.cos(a),
+        7000 + 140 * Math.sin(a),
+        h
+      );
       expect(floor).not.toBeNull();
       expect(Math.abs(floor.h - h)).toBeLessThan(0.5);
       h = floor.h;
@@ -460,9 +478,9 @@ describe("hub decks: their drawing", () => {
   function box(position: number[]) {
     const low = [Infinity, Infinity, Infinity];
     const high = [-Infinity, -Infinity, -Infinity];
-    for (let k = 0; k < position.length; k++) {
-      low[k % 3] = Math.min(low[k % 3], position[k]);
-      high[k % 3] = Math.max(high[k % 3], position[k]);
+    for (const [k, element] of position.entries()) {
+      low[k % 3] = Math.min(low[k % 3], element);
+      high[k % 3] = Math.max(high[k % 3], element);
     }
     return { low, high };
   }

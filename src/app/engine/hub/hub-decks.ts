@@ -1,6 +1,5 @@
 import {
   BufferGeometry,
-  Color,
   DoubleSide,
   Float32BufferAttribute,
   Mesh,
@@ -51,20 +50,36 @@ const SUNK = 3;
 const SHAFT = 16;
 const ARCH_RISE = 0.45;
 
+/** A colour as it is drawn: its sRGB values, 0..1 (the hub's colours are not managed) */
+interface Rgb {
+  r: number;
+  g: number;
+  b: number;
+}
+
+function rgb(hex: string): Rgb {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return {
+    r: ((value >> 16) & 255) / 255,
+    g: ((value >> 8) & 255) / 255,
+    b: (value & 255) / 255,
+  };
+}
+
 const WOOD = {
-  planks: [new Color("#b98a55"), new Color("#a87a48"), new Color("#c2945f")],
-  under: new Color("#6e4d2c"),
-  rail: new Color("#8a6238"),
-  post: new Color("#6f4c2a"),
-  beam: new Color("#77532f"),
-  brace: new Color("#8b673d"),
+  planks: [rgb("#b98a55"), rgb("#a87a48"), rgb("#c2945f")],
+  under: rgb("#6e4d2c"),
+  rail: rgb("#8a6238"),
+  post: rgb("#6f4c2a"),
+  beam: rgb("#77532f"),
+  brace: rgb("#8b673d"),
 };
 const STONE = {
-  slabs: [new Color("#b3ada1"), new Color("#a59f93")],
-  side: new Color("#8f897e"),
-  under: new Color("#6f6a62"),
-  parapet: new Color("#9c968a"),
-  shaft: new Color("#878176"),
+  slabs: [rgb("#b3ada1"), rgb("#a59f93")],
+  side: rgb("#8f897e"),
+  under: rgb("#6f6a62"),
+  parapet: rgb("#9c968a"),
+  shaft: rgb("#878176"),
 };
 
 /** A deck's triangles: positions (world: x, -y, z) and colours, three a vertex */
@@ -133,13 +148,15 @@ class DeckBuilder {
     const x = line[k][0] + (line[j][0] - line[k][0]) * t;
     const y = line[k][1] + (line[j][1] - line[k][1]) * t;
     const z = line[k][2] + (line[j][2] - line[k][2]) * t;
-    const nx = this.normals[k][0] + (this.normals[j][0] - this.normals[k][0]) * t;
-    const ny = this.normals[k][1] + (this.normals[j][1] - this.normals[k][1]) * t;
+    const nx =
+      this.normals[k][0] + (this.normals[j][0] - this.normals[k][0]) * t;
+    const ny =
+      this.normals[k][1] + (this.normals[j][1] - this.normals[k][1]) * t;
     const tilt = bank ? bank[k] + (bank[j] - bank[k]) * t : 0;
     return [x + nx * off, -(y + ny * off), z + tilt * off + dz];
   }
 
-  quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: Color) {
+  quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: Rgb) {
     for (const p of [a, b, c, a, c, d]) {
       this.mesh.position.push(p[0], p[1], p[2]);
       this.mesh.color.push(color.r, color.g, color.b);
@@ -150,7 +167,14 @@ class DeckBuilder {
    * A beam from p to q: `wide` across (along `across`, or level and square to it),
    * `high` the other way; its four sides
    */
-  beam(p: Vec3, q: Vec3, wide: number, high: number, color: Color, across?: Vec3) {
+  beam(
+    p: Vec3,
+    q: Vec3,
+    wide: number,
+    high: number,
+    color: Rgb,
+    across?: Vec3
+  ) {
     const dir = unit(sub(q, p));
     const side = unit(across ?? cross(dir, [0, 0, 1]));
     const up = unit(cross(side, dir));
@@ -297,8 +321,14 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
     );
     const top = -thick - CAP;
     const legs: [Vec3, Vec3][] = [
-      [b.at(k, deck.half - LEG_INSET, top), [pier[3], -pier[4], pier[5] - SUNK]],
-      [b.at(k, -(deck.half - LEG_INSET), top), [pier[6], -pier[7], pier[8] - SUNK]],
+      [
+        b.at(k, deck.half - LEG_INSET, top),
+        [pier[3], -pier[4], pier[5] - SUNK],
+      ],
+      [
+        b.at(k, -(deck.half - LEG_INSET), top),
+        [pier[6], -pier[7], pier[8] - SUNK],
+      ],
     ];
     const along = cross(across, [0, 0, 1]);
     for (const [head, foot] of legs) {
@@ -313,9 +343,30 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
     for (let n = 1; n <= tiers; n++) {
       const z0 = high - ((high - low) * (n - 1)) / tiers - 2;
       const z1 = high - ((high - low) * n) / tiers;
-      b.beam(onLeg(legs[0], z1), onLeg(legs[1], z1), GIRT, GIRT, WOOD.beam, along);
-      b.beam(onLeg(legs[0], z0), onLeg(legs[1], z1), BRACE, BRACE, WOOD.brace, along);
-      b.beam(onLeg(legs[1], z0), onLeg(legs[0], z1), BRACE, BRACE, WOOD.brace, along);
+      b.beam(
+        onLeg(legs[0], z1),
+        onLeg(legs[1], z1),
+        GIRT,
+        GIRT,
+        WOOD.beam,
+        along
+      );
+      b.beam(
+        onLeg(legs[0], z0),
+        onLeg(legs[1], z1),
+        BRACE,
+        BRACE,
+        WOOD.brace,
+        along
+      );
+      b.beam(
+        onLeg(legs[1], z0),
+        onLeg(legs[0], z1),
+        BRACE,
+        BRACE,
+        WOOD.brace,
+        along
+      );
     }
   }
 }
@@ -478,7 +529,10 @@ export class HubDecks {
     for (const deck of decks) {
       const { position, color } = deckMesh(deck);
       const geometry = new BufferGeometry();
-      geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+      geometry.setAttribute(
+        "position",
+        new Float32BufferAttribute(position, 3)
+      );
       geometry.setAttribute("color", new Float32BufferAttribute(color, 3));
       const middle = deck.line[deck.line.length >> 1];
       geometry.setAttribute(

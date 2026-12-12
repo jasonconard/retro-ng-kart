@@ -11,8 +11,8 @@ A deck is described here (DECKS), off line:
 - `line`: its centre line's control points (x, y, px), each inner one rounded by an arc
   of its `radius` (a hairpin: two right angles and their radius, a half circle);
 - `profile`: its long section, (distance along it px, height px) (a negative distance:
-  from its end), straight between them, eased over EASE px (no break of slope: a kart
-  does not take off where the grade changes);
+  from its end), straight between them, eased over EASE px or its own `ease` (no break
+  of slope: a kart does not take off where the grade changes);
 - `half`: half its driven width (px); `bank`: its cross slope, (distance, tan) (the
   left of its way raised when positive: a right-hand bend's), 0 at its ends;
 - `style`: "trestle" (a deck of planks, wooden guard rails, tall cross-braced trestle
@@ -42,8 +42,12 @@ standing on the ground, none in deep water nor on a road nor through another dec
 span over MAX_SPAN, the room under them where a road passes (ROAD_CLEAR) and between
 two decks one over the other (DECK_CLEAR), nothing standing through them.
 
+The provisional way to them is staked out (WAYS: a stake with a pennant every WAY_STEP
+px on the plateau's grass, from the west ramp's top to the viaduct and on to the
+lacets' head; no road, no relief touched).
+
 Its random numbers: `np.random.default_rng(seed)` (the island's SEED + 3100: the
-piers' places' ties).
+piers' places' ties, the stakes' scale and turn).
 
 `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported island's
 decks and draws them (etape3-dessus.png: the decks on the relief, their piers;
@@ -122,7 +126,28 @@ DECKS = [
               (1640, 0.04), (1720, 0.0)],
      # (the future shortcut's two ends: no rail there, the kart may fall)
      "open": [(502, 558, "left"), (1164, 1220, "left")]},
+    # (level over the east arm's head, 160 px over its torrent: in stone, the second
+    # style, to be looked at before the stone bridge of the next step)
+    {"id": "gorge-viaduc-ne", "style": "stone", "half": 52.0,
+     "line": [(20190, 16960), (20600, 16960)],
+     "profile": [(0, 270.6), (40, 270.8), (300, 272.9), (330, 272.6), (-8, 266.8),
+                 (-1, 266.8)], "ease": 40.0},
 ]
+
+#: The provisional way to the decks, staked out on the plateau's grass (no road, no
+#: relief touched: the track is the next step's): from the west ramp's top round the
+#: gorge's two heads by the north to the viaduct, from its east end to the lacets'
+#: head. A stake with its pennant (fords.py's mark: `gardenprop`, variant 16) every
+#: WAY_STEP px, WAY_SIDE px to the right of the way; their scale
+WAYS = [
+    [(18900, 17380), (19000, 17200), (19000, 16860), (19090, 16690), (19500, 16650),
+     (19900, 16720), (20060, 16890), (20175, 16960)],
+    [(20615, 16960), (20672, 17040), (20675, 17140)],
+]
+WAY_TYPE, WAY_VARIANT = "gardenprop", 16
+WAY_STEP = 140.0
+WAY_SIDE = 58.0
+WAY_SCALE = (92, 108)
 
 
 def _flag(attrs, cell, x, y):
@@ -186,7 +211,7 @@ def sample(deck):
     """A deck's points: x, y, z (px), its bank (tan) at each, the distance along"""
     xy = centre_line(deck["line"])
     s = _along(xy)
-    z = _eased(deck["profile"], s)
+    z = _eased(deck["profile"], s, deck.get("ease", EASE))
     bank = _eased(deck.get("bank", [(0, 0.0)]), s, 0)
     return xy, z, bank, s
 
@@ -402,7 +427,7 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
               "most, radius %d px at least, %d piers (%d feet in shallow water), up "
               "to %d px over the ground" % (
                   deck["id"], deck["style"], s[-1], len(s), z[0], z[-1],
-                  100 * grade.max(), radius.min() if len(radius) else 0,
+                  100 * grade.max(), min(99999, radius.min()) if len(radius) else 0,
                   len(laid["piers"]),
                   sum(bool(_flag(attrs, cell, p[k], p[k + 1]) & A_WATER)
                       for p in laid["piers"] for k in (3, 6)),
@@ -425,7 +450,45 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
                 removed[n] = True
     print("decks: %d decks, %d props removed under them" % (len(out),
                                                            int(removed.sum())))
-    return [p for p, r in zip(props, removed) if not r], out
+    return [p for p, r in zip(props, removed) if not r] + \
+        way_marks(prop_types, h, attrs, cell, out, rng), out
+
+
+def way_marks(prop_types, h, attrs, cell, decks, rng):
+    """The provisional ways' stakes (WAYS): [type, x, y, scale, turn, variant], on dry
+    even ground off the roads and the decks; the way itself checked (told when a
+    stretch of it is not driven: water, a step)"""
+    if decks is None or WAY_TYPE not in prop_types:
+        return []
+    kind = prop_types.index(WAY_TYPE)
+    marks = []
+    for way in WAYS:
+        xy = centre_line([(x, y, 120) for x, y in way])
+        s = _along(xy)
+        _, normal = _frame(xy)
+        ground = np.array([height_at(h, cell, x, y) for x, y in xy])
+        wet = [bool(_flag(attrs, cell, x, y) & (A_WATER | A_LAVA)) for x, y in xy]
+        if any(wet) or np.abs(np.diff(ground)).max() > 0.5 * STEP:
+            print("decks: the way from (%d, %d) is not driven all along (a step of "
+                  "%.1f px)" % (*way[0], np.abs(np.diff(ground)).max()))
+        for at in np.arange(WAY_STEP / 2, s[-1], WAY_STEP):
+            k = int(np.argmin(np.abs(s - at)))
+            # (the right of its way: the normal is its left)
+            x, y = xy[k] - normal[k] * WAY_SIDE
+            around = [height_at(h, cell, x + dx, y + dy)
+                      for dx in (-12, 0, 12) for dy in (-12, 0, 12)]
+            if _flag(attrs, cell, x, y) & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA) or \
+                    max(around) - min(around) > 8 or \
+                    any(_near(d, x, y, 12.0) is not None for d in decks):
+                continue
+            turn = math.degrees(math.atan2(normal[k][0], normal[k][1]))
+            marks.append([kind, int(round(x)), int(round(y)),
+                          int(rng.integers(WAY_SCALE[0], WAY_SCALE[1] + 1)),
+                          int(round(turn + rng.uniform(-12, 12))) % 360, WAY_VARIANT])
+    print("decks: %d stakes along the provisional ways (%d px)" % (
+        len(marks), sum(_along(centre_line([(x, y, 120) for x, y in w]))[-1]
+                        for w in WAYS)))
+    return marks
 
 
 def _near(deck, x, y, margin):

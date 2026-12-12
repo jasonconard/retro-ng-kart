@@ -32,6 +32,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from boost_pads import place_boost_pads
 from platforms import lay_platforms
+from decks import lay_decks
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
@@ -3372,6 +3373,11 @@ def export(data, out_dir, holes=()):
     # written: every other prop stays where it was)
     props, platforms = lay_platforms(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
                                      SEED + 2900)
+    # The decks along curved lines (decks.py: Gorge rouage's lacets on trestles, its
+    # north-east viaduct): their points, rails and piers on the heights as written;
+    # the plants and rocks that would stand through them removed, nothing else moves
+    props, decks = lay_decks(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
+                             SEED + 3100)
     # (the gorge's flanks' scree given back to the desert, once the wildlife is placed)
     fin["biome"] = paint_scree(fin["biome"], fin, names)
     biomes = fin["biome"].astype(np.uint8)
@@ -3504,6 +3510,10 @@ def export(data, out_dir, holes=()):
         # their driven width, their rims; surfaces, their heights on a grid
         # (platforms.py, hub-platforms.ts)
         "platforms": platforms,
+        # The decks along curved lines: their centre line's points (x, y, height),
+        # half their width, their rails' stretches, their piers' feet (decks.py,
+        # hub-platforms.ts, hub-decks.ts)
+        "decks": decks,
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the

@@ -66,3 +66,30 @@ For the next steps:
   road ends 130 px from the wall's foot, the ramp and the road are provisional
 - step 5: the wall's top and foot are level over 2 columns either side only as far
   as the access road's shoulder allows (the road's end at 19 400, 18 432)
+
+## Step 3 (curved decks): in progress
+
+Branch: the worktree's (`worktree-agent-a2754c0c9b7ed2c40`), on top of
+`ile/gorge-rouage`. Throwaway files: /private/tmp/claude-501/s/642677966186/scratchpad/gorge3/
+(`base`: the island before step 3, `dev.py`: the decks laid on an exported island and
+written into its island.json without an export, `--write`).
+
+Done:
+
+- tools/hub/decks.py: DECKS (control line with a radius at each corner, eased profile,
+  bank, style, open stretches), lay_decks (points every 16 px, rails, piers: each foot
+  on its own ground, moved off the deep water), deck_faults, way_marks (the staked
+  provisional way), views (etape3-dessus.png, etape3-profil.png); plugged into
+  island1_map.py (after lay_platforms, SEED + 3100) and check_island.py (`decks`)
+- engine: island.json's `decks` read by PlatformSet (hub-platforms.ts: spans of 8
+  segments, mitred quads, Catmull-Rom heights, rails as rims, `pier` walls under the
+  deck), TunnelTerrain (piers, `perchedAt`: no pit under a deck), hub-decks.ts (one
+  merged mesh a deck, `trestle` and `stone`, a twin in the far pass), hub.service.ts
+- tests: hub-decks.spec.ts (13)
+
+Numbers: lacets 1 781 px, 271.5 -> 50.6 px, 13.4 % at most, radius 113 px (inner edge
+61), 16 bents up to 143 px; north-east viaduct (stone) 410 px at y 16 960, 2 piers
+160 px. Driven in the game before the export: the lacets down at 50, 150 and 200cc
+(27 s, 20 s, 15 s braking in the bends), up at 150 and 200cc.
+
+Left: see the end of this section once finished.
