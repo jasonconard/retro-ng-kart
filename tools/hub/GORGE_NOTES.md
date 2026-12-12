@@ -131,28 +131,70 @@ For the next steps:
 - the far twin is drawn only beyond the near pass (3 008 px on a PC): the coarse far
   relief has no gorge fine enough to show the lacets' foot from afar
 
-## Step 4 (the track, driven in a stroll): in progress
+## Step 4 (the track, driven in a stroll): done
 
 Branch: the worktree's (`worktree-agent-a2754c0c9b7ed2c40`), on top of
 `ile/gorge-rouage` (step 3 merged). Throwaway files:
 /private/tmp/claude-501/s/642677966186/scratchpad/gorge4/ (`base`: the island before
 step 4; `dev.py`: the bed, the tunnel's flags and the decks tried on `base` without an
-export, `--decal` draws the decal, `--views` the views).
+export, `--decal` draws the decal, `--views` the views; `paste.py`: the decal drawn
+again into the exported atlas, a preview; `diff.py`: what changed since `base`).
+NEVER edit tools/hub/*.py while an export runs (it imports island1_map.py again at its
+end, place_names.py: the export fails on a module changed meanwhile).
 
-Done so far:
+Done:
 
 - tools/hub/gorge_track.py: PIECES (the track on the ground between the decks and the
-  tunnel), lay_bed (profile, bed, road flag), lay_tunnel (open, FLOOR 270, portals at
-  x 19 762 and 20 014 on y 17 001 (the massif spans the columns 19 776..20 000: a portal 2 px short of its face would leave a fin of rock, a height spike), the nose before the east one cut), low_walls
-  (parapets), decal (setts, kerbs, start line at x 20 119, 8 boxes), check, views;
-  plugged into island1_map.py (lay_gorge_track after the gorge's late roads;
-  lay_gorge_tunnel after Valhalla's passages; the decal with the circuits') and
-  check_island.py (`gorge track`)
-- decks.py: `gorge-pont` (stone, x 19 430..19 680 at y 18 327), `gorge-viaduc-no`
+  tunnel; options `start`, `end`, `flat`, `half`), SPUR (the access road's end joined
+  to the track), lay_bed (profile, bed, road flag; the bed 26 px under a deck's
+  abutment), ribbon (island.json's roads, stopped 26 px before a portal), lay_tunnel
+  (open, FLOOR 270, portals at x 19 762 and 20 014 on y 17 001: the massif spans the
+  columns 19 776..20 000, a portal further in leaves a fin of rock, a height spike;
+  the nose before the east one cut), low_walls (parapets), decal (setts of 12 px,
+  kerbs, start line at x 20 119, a race's grid of 8), check, views; plugged into
+  island1_map.py (lay_gorge_track after the gorge's late roads; lay_gorge_tunnel after
+  Valhalla's passages; the decal with the circuits') and check_island.py (`gorge track`)
+- gorge.py: its massif's check on the tunnel as laid (TUNNEL_LAID)
+- decks.py: `gorge-pont` (stone, x 19 430..19 680 at y 18 327, span 60), `gorge-viaduc-no`
   (style `iron`, x 19 440..19 680 at y 17 001), option `span`, WAYS cut down to the
-  ramp's top -> the cornice
-- engine: deck style `iron` (hub-decks.ts), tunnel variants 8 (setts) and 16 (the
-  gear round the mouth) in hub-props.ts; tests
+  ramp's top -> the cornice (3 stakes)
+- engine: deck style `iron` (hub-decks.ts), tunnel variants 8 (setts) and 16 (the gear
+  round the mouth) in hub-props.ts; tests (hub-decks.spec.ts, hub-props.spec.ts)
+- full export + far_terrain + circuit_races + check_island OK (spikes 0, road_kinks 0,
+  decks 0 wrong, gorge track joints 0.2 px); tsc, lint, 782 tests, build
 
-Numbers: the lap 6 061 px without the wall (341 px between its foot (19 292, 18 327)
-and its top (19 256, 17 987)).
+Numbers (px): the lap 6 061 without the wall (341 between its foot (19 292, 18 327)
+and its top (19 256, 17 987)): high-west 1 310, viaduc-no 240, high-mid-west 82,
+tunnel 252, high-mid-east 184, viaduc-ne 410, high-east 233, lacets 1 781, low-east
+1 180, pont 250, low-west 138. Levels: 270.0 at the wall's top, 270.5 at the
+north-west viaduct, 270.0 in the tunnel, 270.0..270.5 before the lacets, 50.0..50.2
+on the low terrace. Decks: 6 514 triangles for the four (lacets 4 940, viaduc-ne 540,
+pont 340, viaduc-no 694), a draw call each. The decal: 1 792 texels a side (the third
+atlas page grows from 1 792 x 1 024 to 3 840 x 1 536; +0.4 MB of PNG); DECAL_TEXELS
+1 344 with a size of 1 792 px works too (blurrier setts, a third less texture).
+
+In the game at 150cc (keys held by a script): the grid -> the stone bridge -> the
+wall's foot in 12 s; the wall's top -> the cornice -> the north-west viaduct -> the
+tunnel -> the north-east viaduct -> the lacets -> the great bend -> the grid in 51 s;
+never stopped, no fall.
+
+The way round until step 5: from the wall's foot back over the bridge or by the
+spur (19 386, 18 372) to the access road, out by the gorge's mouth, the ramp on the
+plateau's west flank up to (18 900, 17 380), 3 stakes east to the cornice at
+(19 132, 17 380).
+
+For the next steps:
+
+- step 5 (the wall): the track's ends are WALL_FOOT and WALL_TOP (a straight stub of
+  138 px at the foot heading west, the first 24 px at the top heading west before the
+  bend north); the wall's face is x 19 264..19 280; the low wall inside the top bend
+  starts 24 px from the rim; the gorge's check still wants the wall's top and foot
+  even (0.5 px) over 2 columns either side
+- step 6: the paddock's place south of the grid's straight is free (the low terrace
+  down to y 18 700); the machinery's terrace untouched; the lacets' open stretches
+  wait for the shortcut
+- step 7 (the race): no circuit declared, no arch, circuit_races.py untouched; the
+  lap's line is gorge_track.lap(info, h, cell) (pieces, decks, tunnel in order); the
+  tunnel is `open` (AI karts on its floor), its lane 60 px wide; the decks are read
+  through TunnelTerrain as before; the grid is painted as a race lays it (pole on the
+  left, rows of 20 px) but nothing starts there yet

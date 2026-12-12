@@ -129,7 +129,7 @@ GRID_SIDE = 22.0
 GRID_BOX = (11.0, 10.0, 10.0, 2.0)
 #: The low walls: (piece, from, to: px along it (negative: from its end), side: 1 the
 #: right of its way, -1 the left); a section's length (mountain_roads.py SECTION)
-WALLS = [("high-west", 24.0, 420.0, 1), ("high-east", 30.0, -4.0, 1)]
+WALLS = [("high-west", 24.0, 420.0, 1), ("high-east", 122.0, -4.0, 1)]
 WALL_SECTION = 30.0
 #: The decal: its texels a side (a multiple of 64: decal_atlas.py; a texel a px, as
 #: the circuits': a kart is 8 px wide, a sett must be about its size), drawn AA times
