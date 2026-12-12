@@ -22,7 +22,8 @@ east. Today's export: 20 biomes, 44 448 props, 72 % land.
 ### Random numbers
 
 Everything is deterministic from `SEED` (1987). Each step draws from its own generator,
-`SEED + n` (n from 100 to 2900, one per step, given in each section below), or by place
+`SEED + n` (n from 100 to 2900, one per step, given in each section below; 3000 to
+3090: Gorge rouage's, `gorge.py`), or by place
 (`local_random.py`, see "Local random numbers"): adding or moving one thing leaves the
 others where they were.
 
@@ -52,7 +53,7 @@ placed where it was; most remove the plants under their own pieces.
 1. `finalize`: the water surfaces, the roads' cut and fill (`ROAD_GRADE` 30 %), the
    bridges' cells, the lava, the banks (`shape_banks`), the frozen water; the flags.
 2. `stamp_circuits` (`circuits.py`): the circuits laid into the island, but the late
-   ones (`LATE_CIRCUITS`: illusions, rooftop-arena, harbour).
+   ones (`LATE_CIRCUITS`: rooftop-arena, harbour).
 3. `place_falls` (`waterfalls.py`): the rivers' falls and rapids.
 4. `place_props`: in its own order —
    `place_buildings` (the city's lots, the village and its hamlet, the farms with
@@ -65,12 +66,15 @@ placed where it was; most remove the plants under their own pieces.
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
    `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`,
    `place_dragon_bones`, `place_viking_village`.
-5. The late roads (`lay_late_roads`: the last `LATE_ROADS` of `ROADS`) and the late
-   circuits, then `clear_late_ground` and their lampposts.
+5. `lay_gorge` (`gorge.py`: Gorge rouage's relief over its zone, the zone's props
+   replaced by its own), the late roads (`lay_late_roads`: the last `LATE_ROADS` of
+   `ROADS`, the gorge's access road and its provisional ramp among them;
+   `settle_roads` after each batch) and the late circuits, then `clear_late_ground`
+   and their lampposts.
 6. `lay_bridges` (`bridges.py`).
 7. `lay_mountain_roads` (`mountain_roads.py`).
 8. `lay_trails` (`trails.py`).
-9. The dressed sites: `dress_forge_valley`, `dress_illusion_garden`,
+9. The dressed sites: `dress_forge_valley`,
    `dress_ninja_village`, then `dress_woodland` (`woodland.py`) and
    `place_country_landmarks`, then `dress_soup_forest`, `dress_potage_forest`, `dress_potage_lights`, `dress_valhalla`,
    `dress_frost_peak`, `dress_harbour`, `dress_tina`, `dress_rooftop`, `dress_orbital`,
@@ -196,8 +200,8 @@ the road. On the circuits' tracks and the trails there were 249 rows over 25° (
 at most), four causes: a ribbon wider than the flat its circuit cut, its edge on the
 bank or the cliff beside (Volcano Jungle (24 676, 10 050) 73°, its lava stream's bank;
 Dédale Ninja's corridors (6 225, 5 457) 37°); a trail's edge on its ridge's flank
-((12 650, 3 360) 59°); a circuit's lake or pools reaching under its track's edge
-(Valhalla (10 274, 5 196) 41°, Illusions all round at 15-20°); the inner side of a
+((12 650, 3 360) 59°); a circuit's lake reaching under its track's edge
+(Valhalla (10 274, 5 196) 41°); the inner side of a
 turn tighter than the ribbon's half width (Frost Peak's hairpins: (16 956, 5 671) 79°,
 its rows' points crossing, the triangles there folded over: no slope).
 
@@ -207,8 +211,8 @@ the lane next to them, on the rows bending over EVEN_CREASE only (Lava Works' la
 little under its track's edges, its ribbon unbent, as it is), never within
 EMBANK_CLEAR (48 px) beyond the ribbon of a row whose middle is wet, on a bridge, on
 lava or in the tunnel (a crossing): their water and lava flags cleared, the lily pads,
-reeds and fish on them removed. Today 366 points (Valhalla's lake's and Illusions'
-pools' rims, Volcano Jungle's lava stream's end, a few at the bridges' ends).
+reeds and fish on them removed (Valhalla's lake's rim, Volcano Jungle's lava
+stream's end, a few at the bridges' ends).
 
 `even_roads` (no random numbers) measures each ribbon's gap (`ribbon_gaps`: the most
 the ribbon, without its lift, is off the ground in its lane, at its rows and between
@@ -277,7 +281,7 @@ off the shore (RIVER_LILY_FAR on rivers); a few wet `pebbles` at the waterline. 
 the surface dropping less than CALM_DROP px across a 5x5 window. Never within
 WHITE_WATER_CLEAR cells of a fall or rapid, near roads, bridges, circuits or sites, in
 the SKIP biomes (sea, beach, city, swamp and SWAMP_MARGIN round it, mushroom, snow,
-volcano, saltflat, crystal waste) or within LAVA_WORKS_CLEAR px of Lava Works. Both are
+volcano, crystal waste) or within LAVA_WORKS_CLEAR px of Lava Works. Both are
 small things (DETAIL_TINTS, DETAIL_RANGE); trails go through the reeds (SOFT) and over
 the lilies (AIRBORNE); lilies are WET_OK. Today: 1 116 reeds, 303 lilies, 7 pebbles.
 
@@ -796,10 +800,11 @@ arrows): 12 at the roads' crossroads ((7 433, 12 644) by Circuit Tina; (4 333,
 10 456) by Toit Néon; (4 934, 7 073); (5 949, 3 584) by Dédale Ninja; (10 552, 7 300)
 and (10 229, 8 001) by Forêt Potage; (17 732, 5 095) the tunnel's west junction;
 (16 106, 10 692) the east road's fork; (24 486, 8 531) Lava Works' spur; (16 106,
-14 694) by Cratère; (19 085, 15 976) the alien crater's; (17 764, 17 471) by Route des
-illusions) and 11 at trail starts ((19 096, 5 616), (11 689, 3 831), (4 599, 5 256),
+14 694) by Cratère; (19 085, 15 976) the alien crater's; (17 828, 17 370) the desert's
+southern crossroads, west of Gorge rouage: « Gorge rouage » along its access road) and
+11 at trail starts ((19 096, 5 616), (11 689, 3 831), (4 599, 5 256),
 (5 939, 16 110), (15 336, 5 784), (24 850, 16 548), (23 722, 15 936), (16 507,
-17 141): Route des illusions, ~3 170 px round its track's corner, and Labo Toxique;
+17 141): Labo Toxique;
 (17 225, 15 248), (5 205, 4 433), (11 311, 5 921)). In the city 5: its central
 crossroads (3 829, 11 909), the sakura temple's trail start (4 852, 8 359), the south
 exit (4 822, 13 914), the east exit (4 759, 12 185: Circuit Tina) and the north exit
@@ -1031,18 +1036,20 @@ Today: oases at (16 696, 12 616), (21 528, 16 168), (23 512, 15 112), their
 caravanserais at (16 318, 12 790), (21 869, 15 873), (23 066, 15 074); 5 statues (3
 colossi, 2 heads), 1 camp (4 tents).
 
-### The salt flat and the red canyon (`desert_biomes.py`)
+### The gorge's zone and the red canyon (`desert_biomes.py`)
 
-Two biomes cut out of the desert (BIOMES `saltflat`, `redcanyon`: no seed).
+Two biomes cut out of the desert (BIOMES `gorge`, `redcanyon`: no seed).
 `place_props` calls `carve_desert_biomes` after `place_desert_sites`, then
 `place_desert_biome_props` (both SEED + 2008); the desert's plants then keep out.
-Each zone (SALTFLAT, REDCANYON: an ellipse in cells, its edge wobbling) takes desert
+Each zone (GORGE_ZONE, REDCANYON: an ellipse in cells, its edge wobbling) takes desert
 cells only. The relief eases in over EDGE_FADE cells and fades out near the water
 (PROTECT: the oases keep their ground), lava, bridges, circuits, roads (ROAD_FADE) and
 race sites (SITE_FADE):
 
-- the salt flat: the ground brought to its blur over SALT_BLUR cells (very flat); a
-  few white rocks and boulders (PROP_TINTS 1, boulders hue 5), pale pebbles, bones;
+- the gorge's zone (the salt flat it was: the same ellipse, the same draws, so every
+  prop placed after it stays where it was): the ground brought to its blur over
+  ZONE_BLUR cells (very flat), a few rocks (ZONE_PROPS); `gorge.py` then lays the canyon
+  on it and empties it of its props (below);
 - the red canyon: a floor (CANYON_FLOOR_BLUR) plus TERRACES on a smooth noise, minus
   winding GORGEs. Each step is a smoothstep (cliffs about 2 x CLIFF cells wide, at most
   ~45 px per cell). Places already there (SITE_GAP, SITE_CELLS) keep their ground; a
@@ -1051,14 +1058,106 @@ race sites (SITE_FADE):
   and boulders (tint 2), bushes, dead trees, red pebbles.
 
 `ground_details.py` draws their small things last (LATE_DETAILS). In the engine: LOOKS
-`saltflat` (polygon cracks, sky-blue puddles) and `redcanyon` (thin bands by height,
-red sandstone cliffs), both in `uGroundQ`; GRASS_BIOMES `redcanyon` (sparse dry
-tufts); BIOME_WEATHERS; BIOME_DRIFT (canyon 0.55, salt 0.1). Solids: `stonearch` (two
-legs, a kart passes under), `hoodoo`. `PROP_TINTS` (`hub-props.ts`): per-instance
-colours for `rock`, `boulder`, `hoodoo`, drawn at the full prop range.
+`redcanyon` (thin bands by height, red sandstone cliffs) and `gorge` (below), in
+`uGroundQ`; GRASS_BIOMES `redcanyon` (sparse dry tufts); BIOME_WEATHERS; BIOME_DRIFT
+(canyon 0.55). Solids: `stonearch` (two legs, a kart passes under), `hoodoo`.
+`PROP_TINTS` (`hub-props.ts`): per-instance colours for `rock`, `boulder`, `hoodoo`,
+drawn at the full prop range.
 
-Today: salt flat 44 664 cells (x 17 248 to 22 688, y 16 192 to 18 944 px, heights 7 to
-148 px), canyon 40 031 cells (heights 62 to 245 px), 8 arches, 58 hoodoos.
+Today: the gorge's zone 44 664 cells (x 17 248 to 22 688, y 16 192 to 18 944 px,
+heights 7 to 148 px before the gorge is laid), canyon 40 031 cells (heights 62 to
+245 px), 8 arches, 58 hoodoos.
+
+### Gorge rouage (`gorge.py`)
+
+A player's project, in eight steps (docs/nuit/gorge-rouage/releve.md, its plan
+trace.png): a canyon in relief in place of the salt flat (a plateau seen from afar,
+not a hole), cut by a gorge with rivers and great falls, which will hold the circuit
+« Cité rouage ». **Step 1 is laid: the relief and the biome, the canyon empty** (no
+water, no track, no bridge, no machinery yet). Route des illusions is no longer on the
+island: its track, its garden (`illusion_garden.py`), its site, its spur road, the
+props' types `impossible`, `monolith`, `floatrock` and their models are gone; the race
+stays in the menu, its map and its specs untouched.
+
+`export` calls `lay_gorge` after `place_props`, before the late roads (the zone's
+props removed: the salt flat's leftovers, 16 ruined pieces; its own plants and rocks
+placed), `settle_roads` after each batch of late roads (their shoulders never cut a
+cliff down by more than ROAD_CUT px, the west wall kept as laid), `paint_scree` once
+the wildlife is placed (the flanks' scree given back to the desert's biome), and
+`write_features(more=[features(...)])`. Its relief is a circuit's square to the modules
+after it (`fin["circuit"]`, `fin["keep"]`: no trail, stream, landmark nor animal on it,
+its steps left as laid; `made_relief`: the countryside's hilltops are looked for on
+the ground as it was); its crossroads is recorded as the dressed site the garden was
+(`site_dressed`: the desert round the zone is rounded off exactly as before). Off the
+zone the island is as it was: the same props (but two signposts' arrows), 100 points
+of ground moved (10 px at most) within 400 px of it.
+
+- Levels (px): PLATEAU 270 (the plateau and the track's high level), LOW_LEVEL 50,
+  SUMMIT 360 (the massif), MACHINE 120 (the machinery's terrace), SPRING 205 (the
+  springs' ledges).
+- The plateau: inside OUTLINE, its rim uneven (two noises, RIM_BIG, RIM_MID, and
+  ravines, RAVINE), never within EDGE_MIN px of the zone's edge, never thinner than
+  GORGE_GUARD round the gorge; low mesas on it (BUTTES). Outside, the flank: a first
+  cliff (CLIFF_1 of the drop), a bench (BENCH), a second cliff (CLIFF_2), scree at
+  TALUS px per px or steeper where the zone is narrow; in tiers of crops on two sides
+  (GRADINS, TIER); the mouth's own flank a gentle slope (MOUTH_SLOPE). Eased into the
+  island's ground at the zone's edge (EDGE_EASE) and along the two roads to the
+  crossroads (ROAD_KEEP): the west foreland keeps its ground.
+- The gorge, sheer: the west arm (W_ARM), the east arm (E_ARM) and the wide floor east
+  of the massif (UPPER: the void the future lacets will cross on trestles, left
+  empty), the low basin (LOW: the south terrace of the future grid and paddock, open
+  to the south, the mouth). Their walls uneven as one shape (WALL_MID, WALL_SMALL),
+  never under the plan's abutments (PLAN_GROUND, ABUTMENT). Their floors follow the
+  dry beds (RW, RE_UP, TE, RE_LOW: (x, y, level) where the water will be; a channel
+  BED_HALF wide, its banks BANK): 105 and 112 px at the head falls' foot, 86 under
+  the west cliff's fall, 110 under the east cliff's, 108 then 58 under the hairpin
+  (UPPER's south side: a sheer step of 50 px), 61 then 46 at the first sill (the
+  basin's north side), 45 at the confluence, 44 then 30 at the second sill, 22 under
+  the future stone bridge, down to the zone's south edge (step 2 takes it on to the
+  sea). The springs' ledges (SPRINGS, SPRING_REACH, SPRING_DEPTH) are cut 65 px under
+  the rim: the falls keep the plan's heights (100, 100, 120, 95 px) and the river its
+  levels, with the plateau 60 px higher than first drawn. LINK: a strip along the west
+  arm's east wall down to the basin, driven both ways.
+- The west wall: the basin's west side, a face between the columns x 19 264 (270 px)
+  and 19 280 (50 px), 220 px high, from y 17 888 to 18 432 (the plan's 17 927 to
+  18 387 and a margin); no unevenness within CALM px of it, its edge never rounded
+  (`despike` leaves it), the access road's shoulders never on it (`settle_roads`).
+- The massif (MASSIF, MASSIF_RIM: a butte, its sides sheer, a strata's ledge north
+  and south, 70 px of rock over the future tunnel's floor), its shoulders at the
+  plateau's level either side (the tunnel's portals), its south spur in benches (SPUR)
+  down to the machinery's terrace.
+- Ledges half-way up the gorge's walls (LEDGE, off the plan's high track:
+  LEDGE_CLEAR), rock pillars (PILLARS).
+- The provisional ways in: the access road (ACCESS; `GORGE_ACCESS`, ROADS 23, laid
+  late, UNMEANDERED) from the crossroads (17 777, 17 408) round the plateau's foot to
+  the mouth and the low terrace, its end the site `gorge` (« Gorge rouage », kind
+  `place`: a column of light, no arch, no race; `FORMER_SITES` and `KEPT_PLACES` keep
+  the crossroads' plateau and every clearance where the garden's site was); the ramp
+  (RAMP; `GORGE_RAMP`, the last of ROADS, laid after the late circuits) from the
+  access road up through a cutting in the west rim (RAMP_HALF, RAMP_SIDE) onto the
+  plateau, at 23 %. Both go away with the track (steps 4 and 5).
+- Plants and rocks (SEED + 3050 to 3090, existing types): oaks and birches in clumps,
+  bushes, red rocks and boulders at the cliffs' feet (tint 2), `croprow`s along the
+  tiers, flowers on the low terraces. Today 388.
+- features.json: a group `gorge` (no circuit: `write_features`' `more`), its box, its
+  `slopes` (the ground steeper than CLIMB, a cell of 8 px, off the roads: the cliffs
+  are not climbed, as Valhalla's crater's), a `pit` only if `trapped` finds a point
+  with no way out (from each point a kart goes to any neighbour not both steep and
+  higher by more than half the way): none, every floor drains down its dry bed to the
+  mouth, a kart fallen from the plateau drives out by the south.
+- In the engine: LOOKS `gorge` (grass on the level ground, an ochre red rock on the
+  steep facets, thick strata, `bands` -1: the red canyon's bands by height on the rock
+  alone), GRASS_BIOMES, BIOME_WEATHERS, the site's kind `place` (`island.ts`,
+  `hub-markers.ts`: a green column of light, no arch; « Lieu » on the HUD), the
+  notebook's page « Gorge rouage » (`gorge-rouage`; a save's page that is no more,
+  `illusions`, is left alone and never counted).
+
+`python tools/hub/gorge.py [island dir] [--views DIR [--before DIR]]` checks an
+exported island's gorge (`check`, also run by `check_island.py`: the plateau and the
+low level along the plan's track, the beds at their key points, the falls' steps, the
+wall's face even within 0.5 px, the massif over the tunnel, nobody stuck) and draws
+its top view (the plan's track over it) and the plan's two sections
+(docs/nuit/gorge-rouage/etape1-*.png).
 
 ### The crystal waste (`crystal_waste.py`)
 
@@ -1484,7 +1583,7 @@ font, GRID_DOT 2 px) upright for its driver. The checkered line is its map's own
 `check_island.py` (`check_grids`): every circuit's places on its road, painted on its
 decal in the atlas. Today 9 grids.
 
-Late circuits: LATE_CIRCUITS (Route des illusions, Toit Néon, Neon Harbour) are
+Late circuits: LATE_CIRCUITS (Toit Néon, Neon Harbour) are
 stamped after `place_props`, because the desert's, the coast's and the city's placers
 draw their places over the whole area (a square there first would move them all). The
 LATE_ROADS (the last three of ROADS) get no band in `generate`'s relief nor a profile
@@ -1806,20 +1905,6 @@ Today (base px, props, the export's summary):
   banked 82° on the crater's wall itself, `wall`; its paint the runes' pale blue:
   `zone_neon`, `zone_paint`). Raced on the island (`island_race`, margin 320: the dome
   just behind the crater's crest; 843 line points, 10 checkpoints, a dome of 35 sides).
-- Route des illusions (`illusions`, `built` with relief, late): x0 19 104, y0 16 960,
-  3 turns, saltflat, road half 52, base 64. On the salt flat east of its garden
-  (ILLUSIONS_GARDEN (0.62, 0.85), FORMER_SITES and KEPT_PLACES). Its road and fake
-  roads at 0, its void 4 px lower; `pools`: only the void its track encloses is water
-  (two mirror pools, 1 606 points), the rest the salt flat's ground. Start (19 296,
-  17 999) on its west side heading north; spur `[ILLUSIONS_GARDEN, ILLUSIONS_MIRRORS,
-  ILLUSIONS_STAIR, ILLUSIONS_BEND, ILLUSIONS_TRACK]` (1 911 px, 47..59 px) from the
-  garden's middle, round the track's south-west corner onto its southern straight
-  (off the start arch's west pillar).
-  Props (26): 16 mirrors as `monolith` 2, 8 floating boxes as `floatrock`
-  (`floating`), its two fake walls (circuit_specs.py `fake_walls`) as `impossible` 2
-  arches across the road (scale 330); the arches' legs and the site arch's pillars on
-  pads at the road's level (`arch_legs`, 26 px). ON_ROAD_VARIANTS in check_island lets
-  `monolith` 2 and `impossible` 2 stand on the road.
 - Toit Néon (`rooftop-arena`, arena, `roof`, `door`, late): x0 4 416, y0 9 760 (its
   map 1 280 px wide: the void round the tower and « La Façade »'s road down its south
   face, tools/rooftop_arena_map.py), `square` 768: only the map's middle 768 px are
@@ -2099,7 +2184,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | lava-works (Lava Works) | outdoor | laid (`built`), its valley of forges (`forge_valley.py`) |
 | crater-arena (Cratère) | arena | laid, a gate through its rim |
 | alien-ship (Vaisseau alien) | indoor | teleport pad on the crash crater's rim (`alien_crash.py`) |
-| illusions (Route des illusions) | outdoor | laid late (`built`, `pools`), its garden (`illusion_garden.py`) |
+| illusions (Route des illusions) | outdoor | not on the island any more (a race of the menu's alone): Gorge rouage stands where it was (`gorge.py`) |
 | toxic-lab (Labo Toxique) | indoor | building (`toxiclab`) |
 | orbital-station (Station orbitale) | in orbit | building (`launchbase`) and its space centre (`orbital_base.py`) |
 
@@ -2230,7 +2315,7 @@ its start on the deck, 4 777, 10 400, across the end of its spur road), Soirée 
 (8 864, 15 398; was 45 px off the road, a pillar on it), Retro City (3 662, 11 908;
 was 57 px off the road at the end of the roads north and south, a pillar on the north
 one: slid 48 px toward the harbour, off them) and Labo Toxique (11 734, 17 794; the site where
-the gala's road meets the road to the illusions, a pillar on the latter: slid 32 px
+the gala's road meets the road to Gorge rouage, a pillar on the latter: slid 32 px
 back up the gala's road). Everything else stays laid round the site's point in SITES.
 `check_island.py` lists
 what is left (`props_in_arches`, none allowed; today 0) and the arches against the
@@ -2243,10 +2328,7 @@ village (ROADS 7: the meanders ran it past the start, grazing the track's bend w
 it; its pillar on the grass, the road's ribbon not drawn there): `PILLAR_DETOURS` in
 island1_map.py pushes that road sideways after its meander, PILLAR_DETOUR (48) px off
 the pillar's axis, eased over DETOUR_REACH (420) px along it (45 px today, the rest of
-the road as it was); Route des illusions' spur road ran into the track's south-west
-corner along its arch's west pillar: it now bends south-east round the corner
-(`ILLUSIONS_BEND`, 19 200, 18 190) onto the southern straight just before the corner
-and the start (`ILLUSIONS_TRACK`, 19 400, 18 080), 88 px from the east pillar;
+the road as it was);
 Valhalla's spur road ended 40 px from its arch's east pillar: its bend and end 8 and
 14 px north (53 px).
 
@@ -2300,36 +2382,12 @@ far island cut halfway): before, a facet with two lava points of three was all l
 its third point up the bank, the edges drawn in teeth (the valley, the crater, Lava
 Works' lake).
 
-### Route des illusions' garden (`illusion_garden.py`)
-
-Route des illusions' track is laid on the salt flat east of the garden (see "Circuits
-laid into the island"); its former site (17 777, 17 408) is dressed after its map
-(gilded mirrors, a huge moon over purple mountains). `export` calls
-`dress_illusion_garden` after Lava Works' valley (SEED + 2027; plants within REACH px of
-CENTRE removed). In it:
-
-- relief: a belvedere (BELVEDERE), its top flat TOP px round, RISE px up, eased out to
-  FOOT px (EDGE_NOISE), only raising, faded out round the roads (ROAD_GAP); the ground
-  flattened under the stairs and arches;
-- props (each on a free disc, RADIUS, away from roads (ROAD_KEEP), the site
-  (SITE_KEEP), water and kept props): `impossible` (PARTS): 1 an endless stair (solid
-  [15, 15]) on the belvedere's top (STAIR_TOP) and on the flat (STAIRS); 2 an arch to
-  nowhere (driven under; solid its two legs) along an alley (ALLEY_FROM, ARCHES); 4 a
-  cube balanced on a corner (solid 7) at CUBES; a landmark. `monolith` (PARTS): 1 a
-  glowing monolith (MONOLITHS); 2 a gilded oval mirror in a ring facing the site
-  (MIRROR_RING, MIRRORS); 4 a moon lantern along the alley and round the rim.
-  `floatrock` (FAUNA: a big rock and two small ones circling it, no solid): round the
-  stair (STAIR_ROCKS) and over the garden (FLOAT_ROCKS, FLOAT_APART).
-
-Today: belvedere (18 496, 17 078) top 138 px; 1 stair, 4 arches, 3 cubes, 10 mirrors,
-8 monoliths, 13 lanterns, 16 floating rocks.
-
 ### Dédale Ninja's hidden village (`ninja_village.py`)
 
 Dédale Ninja's castle is laid into the island just south of here (see "Circuits laid into
 the island"); its former site (6 021, 3 686, on the sakura hills), the crossroads its
-spur road leaves from, is dressed. `export` calls `dress_ninja_village` after the
-illusion garden (SEED + 2026; plants and small things under its pieces removed). Its
+spur road leaves from, is dressed. `export` calls `dress_ninja_village` after Lava
+Works' valley (SEED + 2026; plants and small things under its pieces removed). Its
 frame: u along the road, v across it toward the lower side. In it:
 
 - relief: terraces flattened to their median (YARD, GARDEN) and a low butte (COMPOUND,
@@ -3155,7 +3213,7 @@ Engine side (`hub-props.ts`):
   hedges, crop rows, garden props, `woodland`, `nordprop`. The heavy landmarks use
   their own distance, LANDMARK_FAR_FROM (1200 px, `farModelFrom(type)`): `castle`,
   `tinastand`, `rooftower`, `tower2`, `tower`, `chalet`, `portcrane`, `longhall`,
-  `impossible`, `orbitpad`. Beyond the prop range (`hub-landmarks.ts`,
+  `orbitpad`. Beyond the prop range (`hub-landmarks.ts`,
   `hasFarModel(type)`) they are always in their poorer model. Adding one: an entry in
   FAR_MODELS (a model, its PARTS if any).
 - The far landmarks are culled one by one each frame (`cull`, `landmarkSphere`); their
@@ -3568,7 +3626,10 @@ slope on both sides, along 12 cells or more of dry ground: a square's side laid 
 relief; 58 today, all meant: the castle's and the forges' terraces, the quays, the
 raised arena, the sea's cliffs), floating props, the tunnel's
 floor and portals, the decals' atlas, props of an unknown type and missing files, and
-the city's streets (`check_streets.py`: problems are any street in the water or
+Gorge rouage's relief (`gorge.py` `check`: its plateau and its low level along the
+plan's track, its dry beds' levels, its falls' steps, its west wall's face even within
+0.5 px, its massif over the future tunnel, no point without a way out but in its
+`pit`), the city's streets (`check_streets.py`: problems are any street in the water or
 unjoined, any road unjoined, more than STREETS_SHORT_ALLOWED near misses), the roads'
 bumps (`road_bumps`, `road_surface.py` `ribbon_gaps`: each road's ribbon off the ground
 the kart rolls on in its lane; problems are any row over ROAD_BUMP 2.5 px, more than
