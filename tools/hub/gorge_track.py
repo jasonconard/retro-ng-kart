@@ -63,7 +63,7 @@ HALF = 52.0
 #: The circuit's square (gorge.py SQUARE): the decal's
 SQUARE = (19008, 16768, 1792)
 #: The tunnel's portals (px: its axis from west to east), its floor's height (px)
-TUNNEL = ((19778.0, 17001.0), (19998.0, 17001.0))
+TUNNEL = ((19762.0, 17001.0), (20014.0, 17001.0))
 FLOOR = 270.0
 #: The west wall's foot and top, where the track stops and starts again (px)
 WALL_FOOT = (19292.0, 18327.0)

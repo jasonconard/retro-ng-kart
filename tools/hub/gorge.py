@@ -275,7 +275,7 @@ PLAN = [(20119, 18327), (19689, 18327), (19402, 18327), (19280, 18327),
         (20621, 18273), (20477, 18327)]
 PLAN_HIGH = (4, 18)
 #: The tunnel through the massif as laid (gorge_track.py TUNNEL: its portals)
-TUNNEL_LAID = ((19778, 17001), (19998, 17001))
+TUNNEL_LAID = ((19762, 17001), (20014, 17001))
 #: ...its stretches on the plateau's ground (between its viaducts' abutments), the rock
 #: kept this far round them (px)
 PLAN_GROUND = ((4, 10), (11, 15), (16, 18))

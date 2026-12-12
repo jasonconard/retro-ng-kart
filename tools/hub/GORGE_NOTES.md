@@ -143,7 +143,7 @@ Done so far:
 
 - tools/hub/gorge_track.py: PIECES (the track on the ground between the decks and the
   tunnel), lay_bed (profile, bed, road flag), lay_tunnel (open, FLOOR 270, portals at
-  x 19 778 and 19 998 on y 17 001, the massif's nose before the east one cut), low_walls
+  x 19 762 and 20 014 on y 17 001 (the massif spans the columns 19 776..20 000: a portal 2 px short of its face would leave a fin of rock, a height spike), the nose before the east one cut), low_walls
   (parapets), decal (setts, kerbs, start line at x 20 119, 8 boxes), check, views;
   plugged into island1_map.py (lay_gorge_track after the gorge's late roads;
   lay_gorge_tunnel after Valhalla's passages; the decal with the circuits') and

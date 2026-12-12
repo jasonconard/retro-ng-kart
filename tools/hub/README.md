@@ -1254,11 +1254,11 @@ the decks, clockwise, the start heading west, 6 061 px without the wall:
   dark riveted iron under planks): 240 px from x 19 440 to 19 680 at y 17 001, at
   270 px, 169 px over the west arm's torrent, one bent (the gorge is 130 px wide
   there, not the plan's 251).
-- **The tunnel** (`lay_tunnel`, as Valhalla's lap's): 220 px from (19 778, 17 001) to
-  (19 998, 17 001), level at 270, under 76 to 94 px of the massif, between its two
-  sheer faces (the portals against the rock; the plan's 251 px was a little longer
-  than the massif is); `open` (nothing drives on the massif), its lane 60 px wide
-  (the track narrows from 104 at the mouths, as in Valhalla's); 5 sections at their
+- **The tunnel** (`lay_tunnel`, as Valhalla's lap's): 252 px from (19 762, 17 001) to
+  (20 014, 17 001), level at 270, under 70 to 94 px of the massif, between its two
+  sheer faces (the portals against the rock, as on the plan: the massif spans the
+  columns 19 776 to 20 000); `open` (nothing drives on the massif), its lane 60 px wide
+  (the track narrows from 104 at the mouths, as in Valhalla's); 6 sections at their
   own size, a lantern every other one, setts on the floor (`tunnelsection` variant
   8); the west portal a gear round the mouth (`tunnel` variant 8 | 16, hub-props.ts
   `gearCrown`: a toothed crown of brass and stone, 18 teeth), the east one plain (8).
