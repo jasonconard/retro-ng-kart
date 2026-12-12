@@ -805,7 +805,8 @@ px) become streets wherever a lot beside is built or a park:
   ribbon's line (its points every RIBBON_STEP px, `resample_px` as exported), not the
   cells': no stairs along them. The decal is `smooth`: `hub-decals.ts` reads it
   between its texels (its 4 texels mixed by their alpha), its edges across the texels
-  smooth lines (the other decals stay pixel art). Today: 6 stretches on 4 roads,
+  smooth lines (the other decals stay pixel art, but Valhalla's track's stone,
+  `valhalla_slabs.py`). Today: 6 stretches on 4 roads,
   8 643 px (the south road to Visite Urbaine from the central crossroads, the north-east
   one to Toit Néon, the east one from Circuit Tina, the north one);
 - a paved footpath from the door of PATH_SHARE of the buildings to the street in
@@ -1752,7 +1753,9 @@ Today (base px, props, the export's summary):
   `valhalla_crater.py`, below: its relief, its lake, its wall, drawn for the island
   only; the race keeps its map), set at the height of the island's road where its
   spur leaves it (`base_at`: 90 px); its decal its track's slabs alone (the island's
-  rock, cliffs and lake beside them); `swept`. Sprites: its trees as `nordprop` 32
+  rock, cliffs and lake beside them), the island's own dark stone and not its map's
+  blue pixel art (`valhalla_slabs.py`, "Valhalla's track's stone" below), read
+  `smooth`; `swept`. Sprites: its trees as `nordprop` 32
   (65 %), its runestone lamps as `nordprop` 1 (78 %), those on its ledges only
   (`on_ledges`: 7 of 57). Start (11 078, 4 400) at its north-east corner heading
   south; spur `[VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK]` from the road down to
@@ -2481,6 +2484,50 @@ Today: (11 510, 4 324) to (11 202, 4 332), 308 px bored at 90 px, the wall 59 to
 runes and braziers burning green (`helGate`); a section's bit 4: a green rune on each
 wall and an ember under the crown (dark inside, green glows). To see: (11 640, 4 321)
 rotation 271 (the outer portal).
+
+### Valhalla's track's stone (`valhalla_slabs.py`)
+
+The track kept its race's ground on the island (its map's blue rune slabs, pixel
+art); it now has dark stone of the island's own, after the crater's illustration
+(`docs/nuit/retours-2026-12-08/valhalla-reference.png`). The race is unchanged (its
+map `src/assets/img/maps/valhalla.png` is not written). `decal_image` (circuits.py)
+calls `slab_ground` for a `crater` circuit, in place of its map's colours; nothing is
+drawn at run time and no image is kept in the repository (the stone is drawn at each
+export, ~7 s).
+
+- It follows the track as the tool gives it, no place of its own: the centerline
+  (`_centerline`), the road's half (`road_half`: the decal's alpha, unchanged) and the
+  starting grid (`start_grid`). Its random numbers by position (`local_random.py`,
+  SEED + 2860, passed by `export` to `decal_image`): moving the track moves the border
+  and the line with it, the flagstones away from the change stay the same.
+- Flagstones: the cells of a jittered grid of sites (SLAB 30 px, Voronoi: polygons,
+  the island's low-poly look), 5 flat anthracite shades (53 to 92, a little cold, a
+  little paler than `helcrater`'s rock: no change to the biome), a slow noise over
+  them (WEAR), joints 2 px wide (JOINT_SHADE), a thin bevel inside them lit from the
+  north-west, a crack across 14 % of them.
+- Runes: 11 % of the flagstones whose site is 9 px inside the border at least carry
+  one glyph of 10 (GLYPHS: straight strokes, 15 px high, turned by eighths), a dark
+  groove, a blue-green core (RUNE, near the anti-gravity section's `zone_neon`), a
+  faint halo on its own flagstone.
+- Border: the road's last 8 px either side, paler dressed blocks 22 px long along the
+  track (along the arc round a corner's outer side), 13 % of them dark with three
+  small glyphs.
+- Start line: two rows of 6 px black and white squares across the road, 20 px ahead of
+  the grid's first row, between the borders (as `tools/build_circuits.py` draws the
+  race's, but across the grid's own way). The grid's white boxes are painted over the
+  stone by `decal_image` as before (`check_grids`).
+- The anti-gravity section (`_paint_zones`): its road a deep blue-green on this
+  track (`zone_road` in its spec, Circuit Tina's blue by default) and, on a `crater`
+  track, mixed in smoothly at its ends with a slow noise for its shades (no dither,
+  no 4 px blocks); its neon lines, chevrons and curbs as before.
+- Drawn 3 times finer than the decal (AA) and averaged down, a texel a map px as the
+  other circuits (1 280 texels a side, the same place in the atlas: no more texture
+  memory). The decal's entry is `smooth`: `hub-decals.ts` reads it between its texels
+  (the streets' way: 4 reads instead of 1, inside its square only), smooth lines
+  instead of the texels' stairs.
+
+`.venv/bin/python tools/hub/valhalla_slabs.py [out.png]` writes a preview of the
+track's ground on the crater's rock without the whole export.
 
 ### Valhalla's crater dressed (`valhalla_decor.py`)
 

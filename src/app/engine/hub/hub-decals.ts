@@ -27,7 +27,8 @@ import { IslandDecal, IslandDecalPage } from "./island";
  * so the facets' checkerboard does not drown the crops' rows; the circuits' grounds
  * and the rest of the island keep their facets. A `swept` decal (a circuit in the snow)
  * keeps the weather's cover off it (hubSwept, hub-light.ts: its track seen under snow).
- * A `smooth` decal (the city's streets: their edges along the island's slanting roads)
+ * A `smooth` decal (the city's streets: their edges along the island's slanting roads;
+ * Valhalla's track's dark stone, tools/hub/valhalla_slabs.py: its flagstones' joints)
  * is read between its texels, its 4 texels mixed by their alpha (decalRead): smooth
  * lines, not the texels' stairs; the others stay pixel art (the nearest texel).
  * A `lush` decal (Forêt Potage's circuit: tools/hub/circuits.py `lush`) has thick grass

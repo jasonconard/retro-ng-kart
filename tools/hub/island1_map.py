@@ -3371,7 +3371,7 @@ def export(data, out_dir, holes=()):
     # roads crossing a track's square drawn through it), the fields', the paths', the
     # streets', packed into atlas pages (decal_atlas.py)
     decal_pages, decal_entries = write_atlas(
-        [decal_image(c, [(resample_px(r), 26) for r in data["roads"]])
+        [decal_image(c, [(resample_px(r), 26) for r in data["roads"]], SEED + 2860)
          for c in CIRCUITS] + farm_decals(fin), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
     # their ground's height the exported one, boost_pads.py)

@@ -63,6 +63,7 @@ from footings import facet_heights
 from forest_relief import dig_share, forest_hills
 from valhalla_crater import lay_crater, on_ledges
 from valhalla_gate import shape_gate
+from valhalla_slabs import slab_ground
 from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
 from ninja_castle import (CASTLE_TYPES, castle, lay_castle, off_spur, relief,
@@ -574,6 +575,9 @@ CIRCUITS = [
         "anti_gravity": [{"corner": (832, 1152), "radius": 100, "lead": 50,
                           "half": 46, "curb": 4, "angle": 82, "flat": 0.3}],
         "zone_neon": (90, 250, 214),
+        # (its road there dark too, a deep blue-green: off its stone, not the blue of
+        # Circuit Tina's)
+        "zone_road": [(22, 38, 46), (25, 43, 51), (28, 48, 56), (31, 53, 61)],
         # (raced on the island itself, in its crater, under a dome: circuit_races.py;
         # the dome's wall 60 px beyond its road's edge: inside the crater's wall)
         "island_race": {"margin": 60},
@@ -887,7 +891,10 @@ def _paint_zones(rgba, spec):
     """The island's own anti-gravity sections painted on the circuit's ground (map px,
     before it is turned), as Circuit Tina's on its map: a blue road, neon edge lines,
     a dimmer line where the road curls, chevrons on its curled part, dark and neon
-    curbs; eased in from the track's own ground at its two ends"""
+    curbs; eased in from the track's own ground at its two ends (a dither of its
+    pixels; on a ground read between its texels, a crater's track's stone,
+    valhalla_slabs.py: a smooth mix, its road's shades a slow noise's, no blocks)"""
+    smooth = "crater" in spec
     size = rgba.shape[0]
     rng = np.random.default_rng(len(spec["id"]) * 983)
     # (chunky noise: 4 px blocks, as the map's own textures)
@@ -915,9 +922,14 @@ def _paint_zones(rgba, spec):
         au = np.abs(u)
         road = on & (au <= half)
         kerb = on & (au > half)
-        shades = np.array(ZONE_ROAD, np.uint8)
+        shades = np.array(spec.get("zone_road", ZONE_ROAD), np.uint8)
         paint = shades[np.clip((noise[box] * len(shades)).astype(int), 0,
                                len(shades) - 1)]
+        if smooth:
+            slow = ndimage.gaussian_filter(noise, 5)[box]
+            slow = np.clip((slow - slow.mean()) / (4 * slow.std() + 1e-9) + 0.5, 0, 1)
+            paint = np.round(shades[0] + (shades[-1].astype(float) - shades[0]) *
+                             slow[..., None]).astype(np.uint8)
         block = np.floor(s / ZONE_KERB_BLOCK).astype(int) % 2
         paint[kerb] = np.array(kerbs, np.uint8)[block][kerb]
         paint[road & (au > half - 4) & (au <= half - 2)] = neon
@@ -930,8 +942,14 @@ def _paint_zones(rgba, spec):
               (np.abs(phase - 30 + across * 0.6) < 2.5)] = neon
         # (eased in at its ends: a dither of its pixels, 2 px blocks)
         ease = np.clip(np.minimum(s, length - s) / ZONE_PAINT_EASE, 0, 1)
-        put = on & (dither[box] < ease * ease * (3 - 2 * ease))
+        ease = ease * ease * (3 - 2 * ease)
         view = rgba[box]
+        if smooth:
+            k = np.where(on, ease, 0)[..., None]
+            view[..., :3] = np.round(view[..., :3] * (1 - k) + paint * k)
+            view[..., 3] = np.maximum(view[..., 3], np.round(k[..., 0] * 255))
+            continue
+        put = on & (dither[box] < ease)
         view[put, :3] = paint[put]
         view[put, 3] = 255
     return rgba
@@ -1273,12 +1291,14 @@ DECAL_FADE = 64
 DECAL_ROAD_FADE = 4
 
 
-def decal_image(spec, roads=()):
+def decal_image(spec, roads=(), seed=0):
     """The circuit's own ground for the hub (its map, turned): the baked light of its
     faces taken out (the hub lights them by the hour; the props' blob shadows kept),
     its water and lava transparent (the island draws them), and a track's off its
     road over the island's roads crossing its square (`roads`: [(points px, half)],
-    their ribbons drawn up to its curbs). Returns its image (RGBA, packed into the
+    their ribbons drawn up to its curbs). A crater's track (Valhalla's) has the
+    island's own stone instead of its map's (valhalla_slabs.py, its random numbers
+    from `seed`), its decal read between its texels (`smooth`). Returns its image (RGBA, packed into the
     decals' atlas by decal_atlas.py) and its decal entry."""
     cid = spec["id"]
     meta = json.load(open(os.path.join(ASSETS, "json", "maps", cid + ".json")))
@@ -1314,9 +1334,13 @@ def decal_image(spec, roads=()):
         # and lake beside them; its map's ground and void left out)
         size = image.shape[0]
         yy, xx = np.mgrid[0:size, 0:size]
-        d = cKDTree(_centerline(spec)).query(
+        line = _centerline(spec)
+        d = cKDTree(line).query(
             np.stack([xx.ravel(), yy.ravel()], axis=1).astype(float))[0]
         alpha = np.clip(spec["road_half"] + 2.5 - d.reshape(size, size), 0, 1) * 255
+        # (its slabs the island's own dark stone, along its centerline: not its
+        # race's blue pixel art; the grid and its sections painted over it below)
+        albedo = slab_ground(line, spec["road_half"], start_grid(spec), size, seed)
     if spec.get("arena"):
         # (an arena's ground drawn up to its rim's crest, or to its yard's square:
         # the island's beyond)
@@ -1363,6 +1387,9 @@ def decal_image(spec, roads=()):
     if spec.get("lush"):
         # (thick grass on it and round it: hub-decals.ts hubDecalLush, hub-grass.ts)
         entry["lush"] = spec["lush"]
+    if "crater" in spec:
+        # (its stone's lines smooth, not the texels' stairs: hub-decals.ts)
+        entry["smooth"] = True
     return Image.fromarray(np.ascontiguousarray(rgba)), entry
 
 
