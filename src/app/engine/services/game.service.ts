@@ -55,7 +55,6 @@ import {
   RespawnPoint,
   Stall,
   lineProgress,
-  missedCheckpoint,
   respawnPoint,
   stalled,
 } from "../ai/respawn";
@@ -125,6 +124,7 @@ import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { PLAYER_SPRITE_BACK, bumpKarts } from "../race/kart-bumps";
+import { MissedCheckpoints } from "../race/missed-checkpoint";
 import { POWERS, POWER_IDS, PowerId } from "../models/power";
 import { Point } from "../models/point";
 import {
@@ -336,6 +336,12 @@ export class GameService {
   private threeCanvas: HTMLCanvasElement | null = null;
   private race: Race | null = null;
   private line: RacingLine | null = null;
+  /**
+   * A checkpoint missed (a kart cut the track across): carried back to the last one
+   * it validated (race/missed-checkpoint.ts, the island's races' rule too); null: no
+   * laps to lose (an arena, a challenge's zone, the sandbox)
+   */
+  private missedRule: MissedCheckpoints | null = null;
 
   private animation = 0;
   /** performance.now() when the karts can go (after the countdown) */
@@ -415,7 +421,13 @@ export class GameService {
   /** The karts a magnet is carrying back to the road */
   private readonly carries = new Map<
     Racer,
-    CarryPath & { start: number; rotationFrom: number; rotationTo: number }
+    CarryPath & {
+      start: number;
+      rotationFrom: number;
+      rotationTo: number;
+      /** Where it is put down (a checkpoint missed); null: back where it left */
+      target: RespawnPoint | null;
+    }
   >();
   /** Ticks each kart has been off the road */
   private readonly offroad = new Map<Racer, number>();
@@ -779,6 +791,14 @@ export class GameService {
         cliffs
       );
     }
+    const lapped =
+      !race.rules.battle &&
+      !race.rules.challenge?.zone &&
+      race.rules.laps !== null &&
+      !!circuit.racingLine?.checkpointIndexes?.length;
+    this.missedRule = lapped
+      ? new MissedCheckpoints(circuit.racingLine, circuit.checkpoints)
+      : null;
     if (!needed) {
       this.line = null;
       return;
@@ -1045,6 +1065,7 @@ export class GameService {
         }
         continue;
       }
+      const next = this.missedRule?.next(racer) ?? -1;
       // Hit: spins out, no control
       const spinning = racer.spinUntil > now;
       if (racer.ai) {
@@ -1065,7 +1086,7 @@ export class GameService {
       this.updateFloor(racer, now);
       this.checkWater(racer, now);
       if (!race.rules.battle) {
-        this.checkOffroad(racer, now);
+        this.checkOffroad(racer, now, next);
       }
     }
 
@@ -1789,8 +1810,19 @@ export class GameService {
 
   // ---- Off the road too long: a magnet carries the kart back onto it ----
 
-  private checkOffroad(racer: Racer, now: number) {
+  /**
+   * After a kart's move (`before`: its next checkpoint's index before it): a
+   * checkpoint missed, too long off the road, an AI lost: carried back
+   */
+  private checkOffroad(racer: Racer, now: number, before: number) {
     if (racer.fallStart >= 0 || racer.airborne || racer.finishTime !== null) {
+      return;
+    }
+    if (this.missedRule?.missed(racer, before)) {
+      this.offroad.set(racer, 0);
+      this.wedged.delete(racer);
+      // (to the last checkpoint it validated, not to where it is)
+      this.startCarry(racer, now, this.missedRule.respawn(racer));
       return;
     }
     const ground = this.racerService.getGround(racer.x, racer.y);
@@ -1801,25 +1833,10 @@ export class GameService {
       this.offroad.set(racer, 0);
       this.wedged.delete(racer);
       this.startCarry(racer, now);
-    } else if (
-      racer.ai &&
-      (this.isWedged(racer) || this.missed(racer) || this.isStalled(racer))
-    ) {
+    } else if (racer.ai && (this.isWedged(racer) || this.isStalled(racer))) {
       this.wedged.delete(racer);
       this.startCarry(racer, now);
     }
-  }
-
-  /**
-   * An AI well past its next checkpoint on the line (knocked off it, it cut across):
-   * carried back before it (the respawn), or the lap is lost
-   */
-  private missed(racer: Racer): boolean {
-    if (!this.line || !racer.checkpoint) {
-      return false;
-    }
-    const next = this.race.circuit.checkpoints.indexOf(racer.checkpoint);
-    return missedCheckpoint(this.line, racer.ai.lineIndex, next);
   }
 
   /** An AI no further along the line than STALL_TICKS ago (since put on the road) */
@@ -1853,10 +1870,15 @@ export class GameService {
     return spot.ticks >= STUCK_TICKS;
   }
 
-  private startCarry(racer: Racer, now: number) {
+  /** `to`: where it is put down (a checkpoint missed), else back where it left the road */
+  private startCarry(
+    racer: Racer,
+    now: number,
+    to: RespawnPoint | null = null
+  ) {
     racer.lastDryX = racer.x;
     racer.lastDryY = racer.y;
-    const target = this.respawnTarget(racer);
+    const target = to ?? this.respawnTarget(racer);
     const heightAt = (x: number, y: number) =>
       this.circuitService.heightAt(x, y);
     // (the highest ground on the way: the kart is carried over it)
@@ -1878,6 +1900,7 @@ export class GameService {
       start: now,
       rotationFrom: racer.rotation,
       rotationTo: target.rotation,
+      target: to,
     });
     racer.speed = 0;
     racer.accelerationLevel = 0;
@@ -1900,7 +1923,7 @@ export class GameService {
     if (t >= CARRY_RELEASE) {
       // Put down: exactly as fished out of the water (checkpoints, heading)
       this.carries.delete(racer);
-      this.respawn(racer);
+      this.respawn(racer, carry.target);
       return;
     }
     const pose = carryPose(carry, t);
@@ -1957,7 +1980,7 @@ export class GameService {
    * Back on the racing line, at the point closest to where the kart left the ground,
    * facing the way of the race.
    */
-  private respawn(racer: Racer) {
+  private respawn(racer: Racer, to: RespawnPoint | null = null) {
     racer.respawned = true;
     // (put back a little behind: its progress counted afresh)
     this.stalls.delete(racer);
@@ -1966,15 +1989,17 @@ export class GameService {
       this.respawnInZone(racer, zone);
       return;
     }
-    if (!this.line?.points.length) {
+    if (!to && !this.line?.points.length) {
       racer.x = racer.lastDryX;
       racer.y = racer.lastDryY;
       this.racerService.resetHeight(racer);
       this.savePrevious(racer);
       return;
     }
-    // (before its next checkpoint: the kart drives through it, none is skipped)
-    const point = this.respawnPoint(racer);
+    // (before its next checkpoint: the kart drives through it, none is skipped; a
+    // checkpoint missed: just past the last one it validated)
+    const point = to ?? this.respawnPoint(racer);
+    this.missedRule?.placed(racer, point.index);
     racer.x = point.x;
     racer.y = point.y;
     racer.lastDryX = point.x;
@@ -2177,6 +2202,7 @@ export class GameService {
   private swapKarts(a: Racer, b: Racer) {
     swapKarts(a, b);
     for (const racer of [a, b]) {
+      this.missedRule?.placed(racer);
       if (racer.ai && this.line) {
         racer.ai.lineIndex = nearestLineIndex(racer, this.line);
       }
@@ -2805,6 +2831,7 @@ export class GameService {
     this.offroad.clear();
     this.wedged.clear();
     this.stalls.clear();
+    this.missedRule = null;
     this.carryView = 0;
     this.cameraPitch = 0;
     if (this.scene) {
