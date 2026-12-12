@@ -11,7 +11,7 @@ import {
   PlatformSet,
 } from "./hub-platforms";
 import { TunnelTerrain } from "./hub-tunnels";
-import type { Island } from "./island";
+import { Island, IslandRegion } from "./island";
 
 /**
  * A long section's share at a share `u` of the way: level at both ends, its slope
@@ -35,7 +35,7 @@ function arc(
   [cx, cy, radius]: [number, number, number],
   [a0, a1]: [number, number],
   [z0, z1]: [number, number],
-  more: Partial<IslandDeck> = {}
+  more: Partial<IslandDeck> = {},
 ): IslandDeck {
   const length = (Math.abs(a1 - a0) * Math.PI * radius) / 180;
   const n = Math.ceil(length / 16);
@@ -114,7 +114,7 @@ function ground(x: number, y: number): number {
 
 function fakeIsland(
   decks: IslandDeck[],
-  platforms: IslandStrip[] = []
+  platforms: IslandStrip[] = [],
 ): Island {
   return {
     ledges: false,
@@ -273,7 +273,7 @@ describe("hub decks: a roadway along a curved line", () => {
     const down = drive(
       terrain,
       Array.from({ length: 200 }, () => last),
-      h
+      h,
     );
     expect(down.h).toBe(100);
     // Its outer side there kept its rail
@@ -354,7 +354,7 @@ describe("hub decks: a roadway along a curved line", () => {
     const fall = drive(
       terrain,
       Array.from({ length: 400 }, () => [fx, fy] as [number, number]),
-      230
+      230,
     );
     expect(fall.offs.length).toBe(1);
     expect(fall.h).toBeCloseTo(fz, 0);
@@ -381,7 +381,7 @@ describe("hub decks: a roadway along a curved line", () => {
       const floor = set.floor(
         7000 + 140 * Math.cos(a),
         7000 + 140 * Math.sin(a),
-        h
+        h,
       );
       expect(floor).not.toBeNull();
       expect(Math.abs(floor.h - h)).toBeLessThan(0.5);
@@ -553,5 +553,62 @@ describe("hub decks: their drawing", () => {
     expect(far.children.every((child) => child.visible)).toBe(true);
     decks.dispose();
     expect(scene.children.length + far.children.length).toBe(0);
+  });
+});
+
+describe("hub decks: the island under them", () => {
+  /** An island of 5 x 5 points at 40 px (one region), with these decks */
+  function island(decks: IslandDeck[]): Island {
+    const info = {
+      cell: 16,
+      cols: 5,
+      rows: 5,
+      region: 4,
+      regionCols: 1,
+      regionRows: 1,
+      heightUnit: 1,
+      roadGround: 1,
+      propTypes: [],
+      sites: [],
+      biomes: [{ id: "meadow", ground: 0.92 }],
+      decks,
+    };
+    const make = Island as unknown as new (
+      info: unknown,
+      base: string,
+    ) => Island;
+    const result = new make(info, "");
+    (result as unknown as { regions: Map<number, IslandRegion> }).regions.set(
+      0,
+      new IslandRegion(new Int16Array(25).fill(40), new Uint16Array(25)),
+    );
+    return result;
+  }
+
+  /** A deck along x at y 32, from the ground at x 8 up to 40 px over it at x 56 */
+  const ramp: IslandDeck = {
+    id: "ramp",
+    style: "trestle",
+    half: 8,
+    rim: 2,
+    line: [
+      [8, 32, 40],
+      [24, 32, 53],
+      [40, 32, 67],
+      [56, 32, 80],
+    ],
+    rails: [],
+    piers: [],
+  };
+
+  it("grows no grass through a deck lying low over the ground", () => {
+    const land = island([ramp]);
+    // (its abutment, a few px over the ground: a floor, as a flat prop's)
+    expect(land.floorAt(12, 32)).toBe(true);
+    expect(land.floorAt(20, 36)).toBe(true);
+    // (higher: the grass grows under it; beside it; on an island without decks)
+    expect(land.floorAt(44, 32)).toBe(false);
+    expect(land.floorAt(12, 48)).toBe(false);
+    expect(island([]).floorAt(12, 32)).toBe(false);
   });
 });

@@ -67,7 +67,7 @@ function rgb(hex: string): Rgb {
 }
 
 const WOOD = {
-  planks: [rgb("#b98a55"), rgb("#a87a48"), rgb("#c2945f")],
+  planks: [rgb("#bd8d56"), rgb("#9f7140"), rgb("#cda066")],
   under: rgb("#6e4d2c"),
   rail: rgb("#8a6238"),
   post: rgb("#6f4c2a"),
@@ -133,7 +133,7 @@ class DeckBuilder {
     for (let k = 1; k < line.length; k++) {
       this.along.push(
         this.along[k - 1] +
-          Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1])
+          Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]),
       );
     }
   }
@@ -173,7 +173,7 @@ class DeckBuilder {
     wide: number,
     high: number,
     color: Rgb,
-    across?: Vec3
+    across?: Vec3,
   ) {
     const dir = unit(sub(q, p));
     const side = unit(across ?? cross(dir, [0, 0, 1]));
@@ -197,7 +197,7 @@ class DeckBuilder {
         corner(p, s1, u1),
         corner(q, s1, u1),
         corner(q, s0, u0),
-        color
+        color,
       );
     }
   }
@@ -242,7 +242,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         b.at(k, wide, 0, t1),
         b.at(k, -wide, 0, t1),
         b.at(k, -wide, 0, t0),
-        shade
+        shade,
       );
     }
     b.quad(
@@ -250,7 +250,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
       b.at(k + 1, wide, -thick),
       b.at(k + 1, -wide, -thick),
       b.at(k, -wide, -thick),
-      WOOD.under
+      WOOD.under,
     );
     for (const side of [1, -1]) {
       b.quad(
@@ -258,7 +258,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, side * wide, 0),
         b.at(k + 1, side * wide, -thick),
         b.at(k, side * wide, -thick),
-        WOOD.beam
+        WOOD.beam,
       );
       if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
         continue;
@@ -271,14 +271,14 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, off, RAIL_HEIGHT),
         RAIL_POST,
         RAIL_POST,
-        WOOD.rail
+        WOOD.rail,
       );
       b.quad(
         b.at(k, off, RAIL_BOARD[0]),
         b.at(k + 1, off, RAIL_BOARD[0]),
         b.at(k + 1, off, RAIL_BOARD[1]),
         b.at(k, off, RAIL_BOARD[1]),
-        WOOD.rail
+        WOOD.rail,
       );
       const bit = side > 0 ? 1 : 2;
       const first = k === 0 || (rails[k - 1] & bit) === 0;
@@ -291,7 +291,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
             RAIL_POST,
             RAIL_POST,
             WOOD.post,
-            sub(b.at(k + end, off + 1, 0), b.at(k + end, off, 0))
+            sub(b.at(k + end, off + 1, 0), b.at(k + end, off, 0)),
           );
         }
       }
@@ -303,7 +303,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
       b.at(k, -wide, 0),
       b.at(k, -wide, -thick),
       b.at(k, wide, -thick),
-      WOOD.beam
+      WOOD.beam,
     );
   }
   // The trestle bents
@@ -317,7 +317,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
       CAP,
       CAP,
       WOOD.beam,
-      cross(across, [0, 0, 1])
+      cross(across, [0, 0, 1]),
     );
     const top = -thick - CAP;
     const legs: [Vec3, Vec3][] = [
@@ -349,7 +349,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         GIRT,
         GIRT,
         WOOD.beam,
-        along
+        along,
       );
       b.beam(
         onLeg(legs[0], z0),
@@ -357,7 +357,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         BRACE,
         BRACE,
         WOOD.brace,
-        along
+        along,
       );
       b.beam(
         onLeg(legs[1], z0),
@@ -365,7 +365,7 @@ function trestle(deck: IslandDeck, b: DeckBuilder) {
         BRACE,
         BRACE,
         WOOD.brace,
-        along
+        along,
       );
     }
   }
@@ -400,7 +400,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
     const span = to.s - from.s || 1;
     const rise = Math.min(
       span * ARCH_RISE,
-      Math.min(from.room, to.room) - thick - 8
+      Math.min(from.room, to.room) - thick - 8,
     );
     if (rise < 4) {
       return thick;
@@ -415,14 +415,14 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       b.at(k + 1, wide, 0),
       b.at(k + 1, -wide, 0),
       b.at(k, -wide, 0),
-      STONE.slabs[(k >> 1) % 2]
+      STONE.slabs[(k >> 1) % 2],
     );
     b.quad(
       b.at(k, wide, -d0),
       b.at(k + 1, wide, -d1),
       b.at(k + 1, -wide, -d1),
       b.at(k, -wide, -d0),
-      STONE.under
+      STONE.under,
     );
     for (const side of [1, -1]) {
       b.quad(
@@ -430,7 +430,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, side * wide, 0),
         b.at(k + 1, side * wide, -d1),
         b.at(k, side * wide, -d0),
-        STONE.side
+        STONE.side,
       );
       if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
         continue;
@@ -442,21 +442,21 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, inner, 0),
         b.at(k + 1, inner, PARAPET),
         b.at(k, inner, PARAPET),
-        STONE.parapet
+        STONE.parapet,
       );
       b.quad(
         b.at(k, inner, PARAPET),
         b.at(k + 1, inner, PARAPET),
         b.at(k + 1, outer, PARAPET),
         b.at(k, outer, PARAPET),
-        STONE.slabs[0]
+        STONE.slabs[0],
       );
       b.quad(
         b.at(k, outer, 0),
         b.at(k + 1, outer, 0),
         b.at(k + 1, outer, PARAPET),
         b.at(k, outer, PARAPET),
-        STONE.side
+        STONE.side,
       );
     }
   }
@@ -466,7 +466,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       b.at(k, -wide, PARAPET),
       b.at(k, -wide, -drop(k)),
       b.at(k, wide, -drop(k)),
-      STONE.side
+      STONE.side,
     );
   }
   for (const pier of deck.piers) {
@@ -484,7 +484,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       SHAFT,
       Math.hypot(pier[6] - pier[3], pier[7] - pier[4]) + 8,
       STONE.shaft,
-      along
+      along,
     );
   }
 }
@@ -512,7 +512,7 @@ interface Drawn {
 /** The island's decks in the scene: a mesh each, and its twin in the far pass */
 export class HubDecks {
   private readonly material = litByHub(
-    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
   );
   private readonly drawn: Drawn[] = [];
   /** The triangles of all of them (the cost, for the measures) */
@@ -523,7 +523,7 @@ export class HubDecks {
     private readonly farScene: Scene,
     decks: readonly IslandDeck[],
     /** A deck's biome (its weather's ground), from a point of its line (map px) */
-    biomeAt: (x: number, y: number) => number
+    biomeAt: (x: number, y: number) => number,
   ) {
     let triangles = 0;
     for (const deck of decks) {
@@ -531,7 +531,7 @@ export class HubDecks {
       const geometry = new BufferGeometry();
       geometry.setAttribute(
         "position",
-        new Float32BufferAttribute(position, 3)
+        new Float32BufferAttribute(position, 3),
       );
       geometry.setAttribute("color", new Float32BufferAttribute(color, 3));
       const middle = deck.line[deck.line.length >> 1];
@@ -539,10 +539,10 @@ export class HubDecks {
         "hubBiome",
         new Float32BufferAttribute(
           new Float32Array(position.length / 3).fill(
-            biomeAt(middle[0], middle[1])
+            biomeAt(middle[0], middle[1]),
           ),
-          1
-        )
+          1,
+        ),
       );
       geometry.computeBoundingSphere();
       const near = new Mesh(geometry, this.material);

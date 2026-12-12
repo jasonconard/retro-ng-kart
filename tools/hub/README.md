@@ -104,7 +104,9 @@ placed where it was; most remove the plants under their own pieces.
     `settle_falls` (`waterfalls.py`) on the heights as written: every fall's veil
     slid onto its pools (see "Waterfalls and rapids"). The animals (`place_wildlife`),
     then, last of the props, `lay_platforms` (`platforms.py`): the props driven onto,
-    the jumps of their own placed, their landings cleared (see "Props driven onto").
+    the jumps of their own placed, their landings cleared (see "Props driven onto"),
+    and `lay_decks` (`decks.py`): the decks along curved lines, their piers, the
+    provisional way's stakes (see "Decks along curved lines").
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
@@ -1098,8 +1100,9 @@ heights 7 to 148 px before the gorge is laid), canyon 40 031 cells (heights 62 t
 A player's project, in eight steps (docs/nuit/gorge-rouage/releve.md, its plan
 trace.png): a canyon in relief in place of the salt flat (a plateau seen from afar,
 not a hole), cut by a gorge with rivers and great falls, which will hold the circuit
-« Cité rouage ». **Steps 1 and 2 are laid: the relief and the biome, then the water
-and its five high falls** (no track, no bridge, no machinery yet). Route des illusions is no longer on the
+« Cité rouage ». **Steps 1 to 3 are laid: the relief and the biome, the water and its
+five high falls, then the curved decks** (the lacets on trestles and a stone viaduct to
+try them: see "Decks along curved lines"; no track on the ground, no machinery yet). Route des illusions is no longer on the
 island: its track, its garden (`illusion_garden.py`), its site, its spur road, the
 props' types `impossible`, `monolith`, `floatrock` and their models are gone; the race
 stays in the menu, its map and its specs untouched.
@@ -1214,6 +1217,14 @@ the sea; its five high falls) and draws it (docs/nuit/gorge-rouage/): step 1, it
 view (the plan's track over it) and the plan's two sections (etape1-*.png); step 2
 (the default), its top view with the water and the two rivers' long sections
 (etape2-*.png).
+
+**Step 3 (the curved decks)** is `decks.py`'s (see "Decks along curved lines"): the
+lacets of the plan on trestles, from the east plateau's rim down to the low terrace
+(1 781 px, 271 to 50 px, two bends and a hairpin over the tributary and the fall), and
+the north-east viaduct in stone; the way to them from the west ramp's top is staked
+out on the plateau (round the two heads by the north, over the viaduct, to the
+lacets' head at (20 675, 17 150)). Views: etape3-dessus.png (the decks on the relief),
+etape3-profil.png (their long sections), etape3-jeu-*.jpg (in the game).
 
 ### The crystal waste (`crystal_waste.py`)
 
@@ -3369,7 +3380,7 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   y += cos); `roads` (the island's, then the circuits' closed loops, the trails and the
   tunnel's approaches; int px), `roadHalves` (26 for a road, wider for a circuit, 13 for
   a trail), `roadStyles`, `trailColor`; `decals` and `decalPages`; `glow` (`image`
-  glow.png, `boxes`, `tiles`); `tunnels`; `platforms` (the props driven onto: see "Props driven onto"); `waterTints` (the lakes of another tint: Valhalla's crater's, its box and colour); `rivers`; `propTypes`; `minimap`,
+  glow.png, `boxes`, `tiles`); `tunnels`; `platforms` (the props driven onto: see "Props driven onto"); `decks` (the roadways along curved lines: see "Decks along curved lines"); `waterTints` (the lakes of another tint: Valhalla's crater's, its box and colour); `rivers`; `propTypes`; `minimap`,
   `minimapScale` (32); `mapImage` (map.png), `mapImageScale` (16); `shore` (shore.png), `shoreStride`, `shoreScale`.
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
@@ -3614,6 +3625,76 @@ lists them (18 today: 14 strips, 4 surfaces of 4 041 points).
   per tick (`simulate`, the engine's rules): no landing in water, lava, on a bridge
   or out of the island; nothing but animals in its corridor, nothing removable round
   the ship.
+
+### Decks along curved lines (`decks.py`, engine: `hub-platforms.ts`, `hub-decks.ts`)
+
+A deck is a roadway of its own along any curved line, climbing or going down, over the
+void, the water or dry ground at any height: a viaduct on trestles, hairpins on stilts,
+a stone bridge on arches. The relief has one height per point, a point every 16 px, so
+a deck is one more ground over it, like a platform; island.json's `decks` lists them.
+Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try it.
+
+- **Described off line** (`DECKS` in decks.py): `line`, its centre line's control
+  points, each inner one rounded by an arc of its own radius (a hairpin: two right
+  angles and their radius); `profile`, its long section as (distance, height) pairs
+  ("ground": the ground's height at that end), eased over 120 px so that the grade
+  never breaks (a kart takes off where the ground falls away faster in a tick than
+  0.07 px: racer.service.ts); `half` its driven width, `bank` its cross slope, `style`
+  (`trestle` or `stone`), `open` its stretches without a guard rail.
+- **Laid on the island as exported** (`lay_decks`, after `lay_platforms`, `SEED + 3100`):
+  a point every 16 px (x, y, height), the rails' stretches, and the piers: one every
+  96 px where the deck is 10 px over the ground, moved up to 32 px along the line and
+  each foot up to 48 px across it, off the roads and the deep water, out of the
+  shallow water when it can, never through a deck under it; each foot at its own
+  ground (a trestle's legs lean out 1 in 10). The plants and rocks under a deck less
+  than 150 px over the ground are removed, nothing else moves. The provisional way to
+  the decks is staked out on the plateau (`WAYS`: a `gardenprop` 16, the fords' stake
+  with its pennant, every 140 px; no road, no relief touched).
+- **The kart's ground** (hub-platforms.ts `PlatformSet`, hub-tunnels.ts
+  `TunnelTerrain`: the interface the tunnels and the platforms already have, so a
+  race's karts and objects use it as they do Valhalla's crossing tunnels, `attend`,
+  `at`): the deck's line is cut in spans of 8 segments, each with its box. A segment's
+  ground is the quadrilateral between the mitres at its two points: the segments tile
+  the deck without gap nor overlap whatever its curve, and the height is continuous on
+  the inside of a hairpin as on its outside (a smooth curve through the points'
+  heights along the line, plus the bank across). Its rails are walls (8 px beyond its
+  half width); an open side lets the kart fall onto what lies under it (the ground,
+  the water, another deck). Under a deck the island is as it is, but for its piers
+  (`pier`: a wall 10 px thick from foot to foot, for a kart under that deck only) and
+  the last px of an abutment too low to pass (PLATFORM_HEADROOM, as under any
+  platform). Two decks, or two turns of one, may lie one over the other: each kart is
+  on the one it came by (the highest it can step onto at its height).
+- **Its limits**: the inner edge's radius must stay over 40 px (centre line: half its
+  width + 40; checked), its grade under 16 % (checked; a road of the island takes 30 %
+  but a deck is driven at speed), two decks one over the other 40 px apart at least
+  (so that the kart under is never taken for the one above: PLATFORM_STEP is 6 px);
+  a deck ends on the ground or on another deck's end, 2 px off at most; the rails are
+  not jumped (a rim is a wall at any height the kart can reach by hopping).
+- **Drawn** by hub-decks.ts: one merged mesh a deck (vertex colours, the hub's light,
+  no texture, no shader of its own), so one draw call, and a twin of the same geometry
+  in the far pass while part of the deck is beyond the near one's reach (3 008 px on a
+  PC). `trestle`: planks, a hand rail, a board and posts, a bent at each pier (two
+  legs, a cap, girts and cross braces every 44 px down to the higher foot). `stone`:
+  slabs, parapets, an arch between two piers (its rise 0.45 of the span), the piers'
+  shafts. No shadow (the hub has none). The grass does not grow under a deck lying
+  less than 14 px over the ground (`Island.floorAt`).
+- **Laid** (Gorge rouage): `gorge-lacets`, the plan's descent from the east plateau's
+  rim (20 675, 17 150) to the low terrace (20 692, 18 094): 1 781 px, 271 to 50 px,
+  13.5 % at most (the plan's 10 % was for a wall of 160 px; it is 220), two bends of
+  124 and 130 px and a hairpin of 113 px (inner edge 61 px) over the tributary and the
+  fall under the hairpin, banked 4 to 5 %, 16 bents up to 143 px high, no foot in the
+  water, two stretches of 96 px without a rail on its inner side (the future
+  shortcut's ends: a kart falls there); `gorge-viaduc-ne`, the plan's north-east
+  viaduct in stone (to look at the second style), 410 px at y 16 960 (23 px north of
+  the plan: the rim there), 160 px over the east arm's torrent, 2 piers. 5 562
+  triangles (5 022 + 540), 2 draw calls, +5.4 KB in island.json, no new prop type.
+- `check_island.py` (`deck_faults`): the ends level with the ground (2 px on the axis,
+  6 across) or with the deck they join, the grade, the radius, the ground never more
+  than 1.5 px through a deck, the piers' feet on the ground, none on a road, in deep
+  water or through another deck, no stretch over 150 px without a pier, 40 px of room
+  over a road and over another deck, nothing standing through a deck.
+  `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported island's
+  decks alone and draws `etape3-dessus.png` and `etape3-profil.png`.
 
 ### Windows lit at night (no tool: the models)
 

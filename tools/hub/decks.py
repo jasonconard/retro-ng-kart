@@ -11,8 +11,9 @@ A deck is described here (DECKS), off line:
 - `line`: its centre line's control points (x, y, px), each inner one rounded by an arc
   of its `radius` (a hairpin: two right angles and their radius, a half circle);
 - `profile`: its long section, (distance along it px, height px) (a negative distance:
-  from its end), straight between them, eased over EASE px or its own `ease` (no break
-  of slope: a kart does not take off where the grade changes);
+  from its end; "ground": the ground's height at that end of the line, GROUND_LIFT px
+  over it: an abutment without a step), straight between them, eased over EASE px or
+  its own `ease` (no break of slope: a kart does not take off where the grade changes);
 - `half`: half its driven width (px); `bank`: its cross slope, (distance, tan) (the
   left of its way raised when positive: a right-hand bend's), 0 at its ends;
 - `style`: "trestle" (a deck of planks, wooden guard rails, tall cross-braced trestle
@@ -67,8 +68,10 @@ from boost_pads import height_at
 STEP = 16.0
 #: Its guard rails' width beyond its driven half (px: a wall for the kart)
 RIM = 8.0
-#: Its profile's breaks of slope eased over this (px along it)
+#: Its profile's breaks of slope eased over this (px along it); a "ground" height: this
+#: much over the ground (px)
 EASE = 120.0
+GROUND_LIFT = 0.2
 #: The trestle bents and the piers: one every SPAN px at most where the deck is
 #: PIER_MIN px over the ground, moved PIER_SLIDE px along it at most (every 8 px); no
 #: stretch over the void longer than MAX_SPAN px without one
@@ -120,18 +123,19 @@ DECKS = [
     {"id": "gorge-lacets", "style": "trestle", "half": 52.0,
      "line": [(20675, 17150), (20672, 17466, 124), (20148, 17486, 113),
               (20148, 17712, 113), (20690, 17736, 130), (20692, 18094)],
-     "profile": [(0, 271.5), (96, 271.5), (-40, 50.6), (-1, 50.6)],
+     "profile": [(0, "ground"), (8, "ground"), (48, 271.6), (96, 271.6), (-48, 50.5),
+                 (-8, "ground"), (-1, "ground")],
      "bank": [(0, 0.0), (160, 0.0), (240, 0.04), (400, 0.04), (480, 0.0), (700, 0.0),
               (780, -0.05), (1100, -0.05), (1180, 0.0), (1420, 0.0), (1500, 0.04),
               (1640, 0.04), (1720, 0.0)],
      # (the future shortcut's two ends: no rail there, the kart may fall)
-     "open": [(502, 558, "left"), (1164, 1220, "left")]},
+     "open": [(482, 578, "left"), (1144, 1240, "left")]},
     # (level over the east arm's head, 160 px over its torrent: in stone, the second
     # style, to be looked at before the stone bridge of the next step)
     {"id": "gorge-viaduc-ne", "style": "stone", "half": 52.0,
      "line": [(20190, 16960), (20600, 16960)],
-     "profile": [(0, 270.6), (40, 270.8), (300, 272.9), (330, 272.6), (-8, 266.8),
-                 (-1, 266.8)], "ease": 40.0},
+     "profile": [(0, "ground"), (8, "ground"), (40, 270.9), (300, 272.9),
+                 (330, 272.6), (-8, "ground"), (-1, "ground")], "ease": 40.0},
 ]
 
 #: The provisional way to the decks, staked out on the plateau's grass (no road, no
@@ -207,11 +211,20 @@ def _eased(points, s, ease=EASE):
     return np.interp(s, fine, raw)
 
 
-def sample(deck):
-    """A deck's points: x, y, z (px), its bank (tan) at each, the distance along"""
+def sample(deck, h, cell):
+    """A deck's points: x, y, z (px), its bank (tan) at each, the distance along
+    (`h`: the island's heights, for its profile's "ground" heights)"""
     xy = centre_line(deck["line"])
     s = _along(xy)
-    z = _eased(deck["profile"], s, deck.get("ease", EASE))
+    ends = [height_at(h, cell, *xy[0]) + GROUND_LIFT,
+            height_at(h, cell, *xy[-1]) + GROUND_LIFT]
+    profile = [(d, ends[0 if 0 <= d < s[-1] / 2 else 1] if v == "ground" else v)
+               for d, v in deck["profile"]]
+    z = _eased(profile, s, deck.get("ease", EASE))
+    # (the eased ends: exactly the ground's)
+    for k, d in ((0, 0), (-1, -1)):
+        if any(v == "ground" for dist, v in deck["profile"] if dist == d):
+            z[k] = ends[k]
     bank = _eased(deck.get("bank", [(0, 0.0)]), s, 0)
     return xy, z, bank, s
 
@@ -411,7 +424,7 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
     rng = np.random.default_rng(seed)
     out = []
     for deck in DECKS if decks is None else decks:
-        xy, z, bank, s = sample(deck)
+        xy, z, bank, s = sample(deck, h, cell)
         laid = {"id": deck["id"], "style": deck["style"], "half": deck["half"],
                 "rim": RIM,
                 "line": [[round(float(x), 1), round(float(y), 1), round(float(v), 1)]
