@@ -1,0 +1,1 @@
+import{An as fw}from"./main-6SXSODHF.js";var o=class r{transform(n){let t=Math.floor(n/10),a=Math.floor(t/6e3),i=Math.floor(t/100)%60,s=t%100;return a+`:`+String(i).padStart(2,`0`)+`.`+String(s).padStart(2,`0`)}static{this.ɵfac=function(t){return new(t||r)}}static{this.ɵpipe=fw({name:`lapTime`,type:r,pure:!0})}};export{o as t};
