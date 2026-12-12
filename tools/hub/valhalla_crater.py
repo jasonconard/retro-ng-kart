@@ -196,7 +196,10 @@ def crater(spec, line, mx, my, grid, zones=(), calm=()):
     rough = _noise(SEED + 1, ROUGH_FEATURE, mx, my)
     for k, (px, py, height, top, foot) in enumerate(
             [c["peak"]] + [(x, y, z, 0.0, r) for x, y, z, r in c.get("stacks", ())]):
-        r = np.hypot(mx - px, my - py) + (foot - top) * 0.16 * rough * (1 if top else 0.6)
+        # (its flanks uneven, its top's edge as drawn: the hall stands on it)
+        r = np.hypot(mx - px, my - py)
+        r = r + (foot - top) * 0.3 * rough * np.clip((r - top) / (foot - top), 0, 1) \
+            if top else r + foot * 0.1 * rough
         w = 1 - _smoothstep((r - top) / (foot - top))
         assert d[w > 0].min() > half + SHOULDER + CLIFF * 0.5, \
             "%s: a rock's foot on its track (%d)" % (spec["id"], k)
@@ -293,7 +296,8 @@ def lay_crater(spec, fin, before, cell, names, base, i0, j0, n, size, line, grid
     square[j0 - win[0].start:j0 - win[0].start + n,
            i0 - win[1].start:i0 - win[1].start + n] = True
     # The island's roads (but the spur): their ground kept
-    road = fin["road"][win].copy()
+    # (not the circuit's own track, flagged in its square already)
+    road = fin["road"][win] & ~square
     d_spur = np.full(ground.shape, np.inf)
     if spur is not None:
         d_spur, along = _polyline_distance(spur, x, y)
@@ -318,6 +322,10 @@ def lay_crater(spec, fin, before, cell, names, base, i0, j0, n, size, line, grid
     free = (mix > 0) & (f["track"] > spec["road_half"] + SHOULDER) & ~f["water"] & \
         (d_spur > GATE_HALF)
     h = despike(h, free)
+    on_track = square & (f["track"] <= spec["road_half"])
+    assert (mix[on_track] == 1).all() and \
+        np.abs(h - base - f["h"])[on_track].max() < 0.01, \
+        "%s: its track off its lap's profile" % spec["id"]
     changed = mix > 0
     fin["h"][win] = np.where(changed, h, ground)
     # (the crater's own dark rock inside, up to the crest; outside, the island's
