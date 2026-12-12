@@ -48,7 +48,8 @@ from gorge import check as check_gorge
 from frost_run import run_crossings
 from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, ribbon_gaps
 from signposts import APART, SIGN_PLACES, signed_sites
-from waterfalls import FOOT_GAP, MIST_GAP, MIST_NEAR, TOP_GAP, mist_gaps, veil_gaps
+from waterfalls import (FOOT_GAP, MIST_GAP, MIST_NEAR, PLUNGE_MIN, PLUNGE_THROUGH,
+                        TOP_GAP, mist_gaps, plunge_gaps, veil_gaps)
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -133,7 +134,7 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: breakwater at the foot of its quays, promenade.py; Neon Harbour's circuit's
 #: container ship, moored in the sea, SHIPS; Skjaldvik's drakkar moored at its pier
 #: on the forest's lake, viking_village.py: its hull checked there, all on the water)
-WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
+WET_OK = {"waterfall", "plungefall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
           "breakwater", "harbourship", "vikingvillage",
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
@@ -989,7 +990,7 @@ def main():
     problems += more
     # Gorge rouage's relief (gorge.py): its plateau, its low level, its dry beds and
     # their falls' steps, its west wall's face, its massif, nobody stuck in it
-    more, gorge_report = check_gorge(info, h, biomes, _features(base))
+    more, gorge_report = check_gorge(info, h, biomes, _features(base), a, props)
     report["gorge"] = "; ".join("%s: %s" % kv for kv in gorge_report.items())
     problems += more
     # (each circuit's starting grid painted on its decal, on its road: circuits.py)
@@ -1071,6 +1072,38 @@ def main():
                         "upstream or foot over %.0f px above its pool), first: %s" % (
                             len(off), TOP_GAP, FOOT_GAP, ", ".join(
                                 "(%d, %d) top %+.0f foot %+.0f" % g for g in off[:6])))
+    # The high falls (waterfalls.py lay_fall, `plungefall`): each one jet of
+    # PLUNGE_MIN px at least, its top at its lip's water, its foot on its pool, its
+    # sheet against the face (not through the relief), its mist on its pool
+    plunge = types.index("plungefall") if "plungefall" in types else -1
+    jets = [(p[1], p[2], p[3] / 100 * 30, *plunge_gaps(h, cell, *p[1:5]))
+            for p in props if p[0] == plunge]
+    wet = water & ~lava & ~bridge
+    mist_type = types.index("mist") if "mist" in types else -1
+    bare = [j for j in jets if not any(
+        p[0] == mist_type and np.hypot(p[1] - j[0], p[2] - j[1]) < MIST_NEAR + j[2] / 4
+        for p in props)]
+    bad = [j for j in jets if j[2] < PLUNGE_MIN - 1 or abs(j[3]) > TOP_GAP
+           or abs(j[4]) > FOOT_GAP or j[5] > PLUNGE_THROUGH
+           or not wet[min(h.shape[0] - 1, int(round(j[1] / cell))),
+                      min(h.shape[1] - 1, int(round(j[0] / cell)))]]
+    report["high falls"] = (
+        "%d veils of %.0f to %.0f px, top %+.1f px off their lip, foot %+.1f px over "
+        "their pool, %.1f px through the relief at most; %d without mist" % (
+            len(jets), min([j[2] for j in jets], default=0),
+            max([j[2] for j in jets], default=0),
+            max([j[3] for j in jets] + [0], key=abs),
+            max([j[4] for j in jets] + [0], key=abs),
+            max([j[5] for j in jets] + [0]), len(bare)))
+    if bad or bare:
+        problems.append("%d high falls off the relief (top over %.0f px off the lip, "
+                        "foot over %.0f px off the pool, over %.0f px through the "
+                        "relief, off the water or under %.0f px), %d without mist, "
+                        "first: %s" % (
+                            len(bad), TOP_GAP, FOOT_GAP, PLUNGE_THROUGH, PLUNGE_MIN,
+                            len(bare), ", ".join(
+                                "(%d, %d) %.0f px top %+.1f foot %+.1f through %.1f" % j
+                                for j in (bad + bare)[:6])))
     if not os.path.exists(os.path.join(base, "far.bin")):
         problems.append("missing far.bin (run tools/hub/far_terrain.py)")
 

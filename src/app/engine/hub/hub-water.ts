@@ -37,6 +37,9 @@ import { IslandInfo } from "./island";
  * the `hubShore` attribute, so the foam follows the drawn shore).
  */
 
+/** How many tinted waters' boxes the shaders read (a loop of that many) */
+export const WATER_TINTS = 3;
+
 /** Toon colors (linear): deep sea, open water, shallows, foam */
 const DEEP = "vec3(0.015, 0.13, 0.36)";
 const OPEN = "vec3(0.03, 0.27, 0.58)";
@@ -85,13 +88,38 @@ const WATER_UNIFORMS = {
   /** Where the waves fade out (px from the camera) */
   uWaveFar: { value: 1500 },
   /**
-   * A lake of another tint (island.json's `waterTints`, the first: Valhalla's
-   * crater's spectral green): its box (map px: x0, y0, x1, y1; all 0: none), its
-   * colour (linear, its shallows'; its open water darker), glowing a little at night
+   * The waters of another tint (island.json's `waterTints`, the first WATER_TINTS:
+   * Valhalla's crater's spectral green, Gorge rouage's torrent's clear blue green):
+   * their boxes (map px: x0, y0, x1, y1; all 0: none), their colours (linear, their
+   * shallows'; their open water darker; w: glowing a little at night, 0 or 1)
    */
-  uWaterTintBox: { value: new Vector4(0, 0, 0, 0) },
-  uWaterTint: { value: new Color(0, 0, 0) },
+  uWaterTintBox: {
+    value: Array.from({ length: WATER_TINTS }, () => new Vector4(0, 0, 0, 0)),
+  },
+  uWaterTint: {
+    value: Array.from({ length: WATER_TINTS }, () => new Vector4(0, 0, 0, 0)),
+  },
 };
+/** The tinted waters' boxes and colours for the shaders (island.json's waterTints) */
+export function setWaterTints(tints: NonNullable<IslandInfo["waterTints"]>) {
+  const color = new Color();
+  for (let k = 0; k < WATER_TINTS; k++) {
+    const tint = tints[k];
+    const box = WATER_UNIFORMS.uWaterTintBox.value[k];
+    const value = WATER_UNIFORMS.uWaterTint.value[k];
+    if (!tint) {
+      box.set(0, 0, 0, 0);
+      value.set(0, 0, 0, 0);
+      continue;
+    }
+    box.set(tint.x, tint.y, tint.x + tint.width, tint.y + tint.height);
+    color
+      .setRGB(tint.color[0] / 255, tint.color[1] / 255, tint.color[2] / 255)
+      .convertSRGBToLinear();
+    value.set(color.r, color.g, color.b, tint.glow ? 1 : 0);
+  }
+}
+
 /** A tinted lake's box eased in over this far inside its sides (px) */
 const TINT_EDGE = 24;
 /** Its open water: this share of its colour; its glow at night (a share of it) */
@@ -124,8 +152,8 @@ uniform sampler2D uShore;
 uniform vec2 uShoreScale;
 uniform vec2 uShoreOffset;
 uniform float uShoreUnit;
-uniform vec4 uWaterTintBox;
-uniform vec3 uWaterTint;
+uniform vec4 uWaterTintBox[${WATER_TINTS}];
+uniform vec4 uWaterTint[${WATER_TINTS}];
 vec3 hubFarWater(vec2 world) {
   vec2 fMap = vec2(world.x, -world.y);
   vec4 fShore = texture(uShore, fMap * uShoreScale + uShoreOffset);
@@ -133,8 +161,10 @@ vec3 hubFarWater(vec2 world) {
   float fShallow = smoothstep(${(SHALLOW_BAND - 10).toFixed(1)}, ${(SHALLOW_BAND + 10).toFixed(1)}, fD);
   vec3 fCol = mix(${SHALLOW}, ${OPEN}, fShallow);
   fCol = mix(fCol, ${DEEP}, smoothstep(${(OPEN_BAND - 40).toFixed(1)}, ${(OPEN_BAND + 40).toFixed(1)}, fD));
-  vec2 fBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(fMap - uWaterTintBox.xy, uWaterTintBox.zw - fMap));
-  fCol = mix(fCol, uWaterTint * mix(1.0, ${TINT_OPEN.toFixed(2)}, fShallow), fBox.x * fBox.y);
+  for (int k = 0; k < ${WATER_TINTS}; k++) {
+    vec2 fBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(fMap - uWaterTintBox[k].xy, uWaterTintBox[k].zw - fMap));
+    fCol = mix(fCol, uWaterTint[k].rgb * mix(1.0, ${TINT_OPEN.toFixed(2)}, fShallow), fBox.x * fBox.y);
+  }
   vec3 fFord = mix(${FORD_LIMIT}, ${FORD_EDGE}, smoothstep(${FORD_TONE[0].toFixed(2)}, ${FORD_TONE[1].toFixed(2)}, fShore.g));
   fCol = mix(fCol, fFord * ${FAR_PEBBLES.toFixed(3)}, smoothstep(${FORD_IN[0].toFixed(2)}, ${FORD_IN[1].toFixed(2)}, fShore.g));
   return fCol * ${FAR_GAIN.toFixed(2)};
@@ -149,8 +179,8 @@ uniform vec2 uShoreScale;
 uniform vec2 uShoreOffset;
 uniform float uShoreUnit;
 uniform float uWaveFar;
-uniform vec4 uWaterTintBox;
-uniform vec3 uWaterTint;
+uniform vec4 uWaterTintBox[${WATER_TINTS}];
+uniform vec4 uWaterTint[${WATER_TINTS}];
 uniform vec2 uWindDir;
 uniform float uWindStrength;
 uniform float uWindPhase;
@@ -226,9 +256,13 @@ const FRAGMENT = /* glsl */ `
   wCol = mix(wCol, ${DEEP}, wDeep);
   // (a lake of another tint: inside its box)
   vec2 wMap = vec2(wP.x, -wP.y);
-  vec2 wBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(wMap - uWaterTintBox.xy, uWaterTintBox.zw - wMap));
-  float wTint = wBox.x * wBox.y;
-  wCol = mix(wCol, uWaterTint * mix(1.0, ${TINT_OPEN.toFixed(2)}, wShallow), wTint);
+  vec3 wTintGlow = vec3(0.0);
+  for (int k = 0; k < ${WATER_TINTS}; k++) {
+    vec2 wBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(wMap - uWaterTintBox[k].xy, uWaterTintBox[k].zw - wMap));
+    float wTint = wBox.x * wBox.y;
+    wCol = mix(wCol, uWaterTint[k].rgb * mix(1.0, ${TINT_OPEN.toFixed(2)}, wShallow), wTint);
+    wTintGlow += uWaterTint[k].rgb * (uWaterTint[k].a * wTint);
+  }
   // The shallows: lighter the shallower, the bed's pebbles through them, easing
   // into the deep water
   float wFordG = waterFord(wP + vec2(wWob, -wWob) * 0.35);
@@ -284,7 +318,7 @@ const FRAGMENT = /* glsl */ `
   vec3 wFoamCol = vec3(0.95, 0.98, 1.0) * max(wLight, vec3(0.25 + 0.15 * uNight));
   wOut = mix(wOut, wFoamCol, wAll);
   wOut += uSunColor * wGlint * 0.9;
-  wOut += uWaterTint * (${TINT_GLOW.toFixed(2)} * uNight * wTint) * (1.0 - wAll);
+  wOut += wTintGlow * (${TINT_GLOW.toFixed(2)} * uNight) * (1.0 - wAll);
   diffuseColor.rgb = wOut;
 `;
 
@@ -442,20 +476,7 @@ export class HubWater {
     WATER_UNIFORMS.uShoreOffset.value.set(0.5 / width, 0.5 / height);
     WATER_UNIFORMS.uShoreUnit.value = info.cell / scale;
     WATER_UNIFORMS.uWaveFar.value = options.half * 0.95;
-    const tint = info.waterTints?.[0];
-    if (tint) {
-      WATER_UNIFORMS.uWaterTintBox.value.set(
-        tint.x,
-        tint.y,
-        tint.x + tint.width,
-        tint.y + tint.height
-      );
-      WATER_UNIFORMS.uWaterTint.value
-        .setRGB(tint.color[0] / 255, tint.color[1] / 255, tint.color[2] / 255)
-        .convertSRGBToLinear();
-    } else {
-      WATER_UNIFORMS.uWaterTintBox.value.set(0, 0, 0, 0);
-    }
+    setWaterTints(info.waterTints ?? []);
 
     this.cell = options.cell;
     const cells = Math.ceil((options.half * 2) / options.cell);

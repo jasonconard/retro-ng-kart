@@ -1535,6 +1535,49 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
       }
     }
   },
+  /**
+   * A high fall's veil, one jet (waterfalls.py lay_fall): the water slides over the
+   * lip on a tongue lying on the upper water (z 20, from y -9.6 to its top at
+   * y -1.6), then falls all but straight down to its foot (the origin, on the lower
+   * pool): against a sheer face of the relief (it leans a cell from its top to its
+   * foot: the veil stands before its foot, the tongue covers its top). 12 wide,
+   * scaled to the drop; the same streaks as the low falls' (`waterfallMaterial`), its
+   * foot white
+   */
+  plungefall: (b) => {
+    const rows = [0, 0.12, 0.32, 0.56, 0.8, 1];
+    const at = (c: number, r: number): Vec => {
+      const t = rows[r];
+      return [
+        -6 + c * 3,
+        -1.6 * (1 - Math.sqrt(t)) + ((c * 2 + r) % 3) * 0.12,
+        20 - 20 * t,
+      ];
+    };
+    for (let c = 0; c < 4; c++) {
+      // (the tongue over the lip, a little over the water it lies on)
+      quad(
+        b,
+        [-6 + c * 3, -9.6, 20.25],
+        [-3 + c * 3, -9.6, 20.25],
+        at(c + 1, 0),
+        at(c, 0),
+        FALL_LIP
+      );
+      for (let r = 0; r < rows.length - 1; r++) {
+        const foot = r >= rows.length - 2;
+        const body = foot ? FALL_LIGHT : FALL_WATER;
+        quad(
+          b,
+          at(c, r),
+          at(c + 1, r),
+          at(c + 1, r + 1),
+          at(c, r + 1),
+          r === 0 ? FALL_LIP : body
+        );
+      }
+    }
+  },
   /** Foam: white flattened blobs in a ring, just over the water */
   /**
    * A fall's mist at its foot: low wide sheets over the pool and two sprays rising by
@@ -19496,7 +19539,8 @@ export class PropMaterials {
       this.own.push(material);
     } else
       switch (type) {
-        case "waterfall": {
+        case "waterfall":
+        case "plungefall": {
           this.waterfall ??= waterfallMaterial();
           material = this.waterfall;
 

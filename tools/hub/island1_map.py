@@ -60,7 +60,8 @@ from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
                           gala_light)
 from gorge import (ACCESS as GORGE_ACCESS_PX, RAMP as GORGE_RAMP_PX,
                    SITE as GORGE_SITE_PX, features as gorge_features, lay_gorge,
-                   paint_scree, settle_roads as settle_gorge)
+                   paint_scree, settle_roads as settle_gorge,
+                   water_tints as gorge_tints)
 from harbour_fence import fence_harbour
 from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_harbour, \
     mast_light
@@ -1394,7 +1395,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "penguin",
               # (a jump of its own: the gangway that was on the alien ship, at the
               # crash crater's entrance; platforms.py LAUNCH_RAMPS)
-              "launchramp"]
+              "launchramp",
+              # (a high fall's veil, one jet: waterfalls.py lay_fall)
+              "plungefall"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1420,7 +1423,9 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "tunnel", "tunnelsection",
                   # (the dragon's skeleton: its skull, rib cage, spine, pelvis and
                   # wings, LANDMARK_VARIANTS)
-                  "dragonbone"]
+                  "dragonbone",
+                  # (the high falls' veils: Gorge rouage's, seen from the desert)
+                  "plungefall"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -2846,7 +2851,7 @@ def export(data, out_dir, holes=()):
     props, gorge_mask = lay_gorge(
         fin, CELL, names, props, PROP_TYPES,
         [resample_px(r) for r in data["roads"][:n_roads - LATE_ROADS]], gorge_roads,
-        HUB_PROP_SCALE)
+        HUB_PROP_SCALE, A_WATER)
     # (its crossroads recorded as the dressed site it was, Route des illusions'
     # garden: the ground round it left as it is by the steps' rounding, soft_steps.py:
     # the desert round the gorge stays as it was)
@@ -3485,9 +3490,13 @@ def export(data, out_dir, holes=()):
         "tunnels": tunnels,
         # The lakes of another tint (hub-water.ts): Valhalla's crater's, a spectral
         # green (its square: the only water there)
+        # (and Gorge rouage's torrent, a clear blue green: its water's boxes, gorge.py;
+        # `glow`: the crater's lake's light at night)
         "waterTints": [{"x": c["x0"], "y": c["y0"], "width": map_size(c),
-                        "height": map_size(c), "color": list(c["crater"]["lake_tint"])}
-                       for c in CIRCUITS if "lake_tint" in c.get("crater", {})],
+                        "height": map_size(c), "color": list(c["crater"]["lake_tint"]),
+                        "glow": True}
+                       for c in CIRCUITS if "lake_tint" in c.get("crater", {})] +
+        gorge_tints(fin),
         # The boost pads: [x, y, their way (degrees, map px), the ground's height at
         # their back and front ends] (boost_pads.py, hub-boost.ts)
         "boostPads": boost_pads,

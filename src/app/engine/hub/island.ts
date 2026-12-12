@@ -169,8 +169,9 @@ export interface IslandInfo {
   /** The tunnels: their axis from portal to portal, their floor (hub-tunnels.ts) */
   tunnels?: IslandTunnel[];
   /**
-   * The lakes of another tint (hub-water.ts: the first only): their box (map px),
-   * their colour (sRGB 0..255)
+   * The waters of another tint (hub-water.ts: the first WATER_TINTS of them): their
+   * box (map px), their colour (sRGB 0..255), `glow`: lit a little at night
+   * (Valhalla's crater's lake; not Gorge rouage's torrent)
    */
   waterTints?: {
     x: number;
@@ -178,6 +179,7 @@ export interface IslandInfo {
     width: number;
     height: number;
     color: [number, number, number];
+    glow?: boolean;
   }[];
   /** The props driven onto (hub-platforms.ts, tools/hub/platforms.py) */
   platforms?: IslandPlatform[];

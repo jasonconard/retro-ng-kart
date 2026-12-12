@@ -26,7 +26,31 @@ the island before, `exp3`: the last export, `diff.py`: what changed off the zone
 - full export + far_terrain + circuit_races + check_island OK; tsc, lint, tests OK
 - tools/hub/README.md
 
-## Left
+## Step 2 (water and high falls): done
+
+Throwaway files: /private/tmp/claude-501/s/642677966186/scratchpad/gorge2/ (`base`:
+the island before step 2, `exp2`: the last export, `dev.py`: the gorge alone,
+`diff.py`: what changed).
+
+- waterfalls.py `lay_fall` / `plunge_gaps` (type `plungefall`, last of PROP_TYPES, a
+  landmark too), check_island's `high falls`
+- gorge.py water: springs' clefts, pools, TW, the mouth to the sea at (19 439,
+  19 360), `waters`, `tints`, `river_sections`, the check's `water`
+- engine: the `plungefall` model, 3 water tints (`setWaterTints`), tests
+- falls laid: west head 98 px, east head 91, west cliff 115, east cliff 93 (its
+  spring moved to y 17 540), hairpin 51; sills 16 and 13; 9 high veils
+- off the gorge's box nothing changed (the rivers' 19 veils, 61 foams, 19 mists the
+  same); assets 27 172 KB -> 27 180 KB
+- in the game: the gorge's water is waded everywhere (pools too), the only deep
+  water is the sea (a kart is put back on the beach)
+
+For the next steps: the beds are 4 points wide (68 px) and waded, the stone bridge's
+place (19 546, 18 327) is plain river; the hairpin's fall is 2 veils at (20 216,
+17 664); a gamepad plugged into the machine drives the hub's menus during the
+browser checks (`navigator.getGamepads = () => []` before opening the hub).
+
+## Left (after step 1)
+
 
 Step 1 is finished (in the game: the ramp driven up in 16 s, a fall from the plateau
 onto the low terrace lands and drives out by the mouth, the wall not climbed).

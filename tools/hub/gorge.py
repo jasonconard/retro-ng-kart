@@ -4,10 +4,10 @@ visible de loin, pas un trou dans le sol, entaillé d'une gorge avec rivières e
 cascades ; il contiendra le circuit Cité rouage. »
 
 The gorge's relief on the island, in place of the salt flat (its zone: desert_biomes.py's
-`gorge`, the same ellipse cut out of the desert): the first of the project's eight steps,
-the canyon EMPTY (no water, no track, no bridge, no machinery: the next steps'), to be
-driven through and looked at. Everything is drawn here from the numbers below (island
-px; a point of the relief every 16 px):
+`gorge`, the same ellipse cut out of the desert): the first two of the project's eight
+steps, the canyon's relief then its water (no track, no bridge, no machinery: the next
+steps'), to be driven through and looked at. Everything is drawn here from the numbers
+below (island px; a point of the relief every 16 px):
 
 - the plateau: PLATEAU px high inside OUTLINE (its rim uneven: promontories, ravines),
   never nearer the zone's edge than EDGE_MIN; outside it the flank falls back to the
@@ -19,9 +19,9 @@ px; a point of the relief every 16 px):
   basin, the east arm (E_ARM) and the wide floor east of the massif (UPPER: the void the
   future lacets will cross on trestles, left empty), the low basin (LOW, LOW_LEVEL px:
   the south terrace of the future grid and paddock, open to the south: the gorge's
-  mouth); their floors follow the dry river beds (RW, RE_UP, TE, RE_LOW: their levels
-  where the water will be, a channel BED_HALF px wide, its banks), with sheer steps
-  where the great falls will be: the springs' ledges (SPRINGS, SPRING px: 65 px under
+  mouth); their floors follow the river beds (RW, RE_UP, TE, RE_LOW: their water's
+  levels, a channel BED_HALF px wide, its banks), with sheer steps where the great
+  falls are: the springs' ledges (SPRINGS, SPRING px: 65 px under
   the rim, the falls keep the heights and the river the levels of the plan), UPPER's
   south side (50 px), the two small sills of the confluence;
 - the west wall: the basin's west side, a face between the columns x = WALL_X - 8 and
@@ -31,26 +31,40 @@ px; a point of the relief every 16 px):
   the plateau's level, its shoulders left at it either side), its south spur stepping
   down in benches (SPUR) to the machinery's terrace (MACHINE px);
 - ledges half-way up the gorge's walls here and there, rock pillars (PILLARS);
+- the water (step 2): it springs in the gorge, out of a cleft in the cliff behind each
+  of the four ledges (CLEFT, BASIN), runs across the ledge and falls from its lip; the
+  beds are the island's fresh water (their points' height the surface; waded from
+  bank to bank, their pools too), a pool at each fall's foot (POOLS), the west
+  cliff's fall's own short bed (TW); the river goes on from the zone's south edge to
+  the sea through the desert's band and the beach (MOUTH: its bed cut, its water never
+  rising, level with the sea where it meets it); a fall wherever the water steps
+  down (`waters`, waterfalls.py lay_fall: the five high falls, one jet each, the
+  confluence's two sills), the rapids' foam, the banks' reeds; a clear blue green
+  tint (`tints`, island.json's waterTints);
 - the provisional way up onto the plateau (RAMP: a cutting through its west rim, its
   road laid by island1_map.py), the access road's end on the low terrace (ACCESS).
 
-Nobody is ever stuck: every floor drains down its dry bed to the mouth and the beach,
-a kart fallen from the plateau drives out by the south (`trapped` finds the points
+Nobody is ever stuck: every floor drains down its bed to the mouth and the beach,
+a kart fallen from the plateau drives out by the south (the gorge's water is
+shallow all the way, pools and all: waded; only the sea at its mouth is deep, where a
+kart is put back on the beach as anywhere on the island) (`trapped` finds the points
 with no way out and no fall: none; they would go into features.json's `pit`, as
 Valhalla's gulf); the cliffs are too steep to climb (features.json's `slopes`, as
 Valhalla's crater's: no invisible wall, the rock is there).
 
 Its random numbers: the island's SEED + 3000 to + 3090 (the rims' and the walls'
-unevenness, the flanks' shapes: noises read at each point's place; its plants and
-rocks: + 3050 to + 3090).
+unevenness, the flanks' shapes: noises read at each point's place; its falls' foam
+and mist, its rapids, its reeds: + 3020 to + 3023; its plants and rocks: + 3050 to
++ 3090).
 
 island1_map.py's export calls lay_gorge after the props (the gorge's zone emptied of
 them: the salt flat's leftovers, the ruins), before its two late roads; then
 paint_scree (the flanks' scree given back to the desert, once the wildlife is placed);
 circuit_features.write_features adds `features` (its `slopes`, its `pit` if any).
-`python tools/hub/gorge.py [island dir] [--views DIR]` checks an exported island's
-gorge and draws it (its top view with the plan's track over it, the plan's two
-sections).
+`python tools/hub/gorge.py [island dir] [--views DIR [--step N]]` checks an exported
+island's gorge and draws it (etapeN-dessus.png: its top view with the plan's track
+over it; etape1-coupes.png: the plan's two sections; from step 2, etapeN-coupes.png:
+the two rivers' long sections).
 """
 
 import json
@@ -119,7 +133,7 @@ RW = [(19564, 16850, 105), (19563, 17001, 103), (19535, 17250, 95),
       (19500, 18700, 11), (19470, 18900, 6), (19450, 19060, 3)]
 RE_UP = [(20370, 16850, 112), (20370, 16983, 111.5), (20350, 17120, 111),
          (20250, 17330, 110), (20215, 17500, 109), (20215, 17640, 108)]
-TE = [(20780, 17610, 110), (20500, 17612, 109.2), (20230, 17608, 108.3)]
+TE = [(20780, 17540, 110), (20500, 17545, 109.3), (20240, 17545, 108.7)]
 RE_LOW = [(20215, 17668, 58), (20140, 17770, 55.5), (20040, 17850, 53),
           (19900, 17965, 49.5), (19760, 18050, 46.5), (19653, 18094, 45)]
 BED_HALF = 34.0
@@ -137,9 +151,44 @@ FAN = (70.0, 280.0)
 LINK = (19660, 19745, 17790, 17905)
 #: The springs' ledges in the cliffs: (x, y) on the gorge's rim, their reach along it
 #: and their depth into the rock (px)
-SPRINGS = [(19562, 16800), (20370, 16800), (19340, 17431), (20790, 17610)]
+#: ...and the way their water goes (dx, dy)
+SPRINGS = [(19562, 16800, 0, 1), (20370, 16800, 0, 1), (19340, 17431, 1, 0),
+           (20790, 17540, -1, 0)]
 SPRING_REACH = 62.0
 SPRING_DEPTH = 52.0
+#: The water (step 2). A spring: its water comes out of a cleft in the cliff behind its
+#: ledge (CLEFT: its length, its half width, px; a small round basin at its end:
+#: BASIN, how far back, its radius), runs across the ledge (STREAM_HALF px either
+#: side of its axis, SPRING_WATER px under the ledge's rock) and falls from its lip
+CLEFT = (40.0, 22.0)
+BASIN = (30.0, 30.0)
+STREAM_HALF = 26.0
+SPRING_WATER = 2.0
+#: The west cliff's fall's own short bed, from its pool to the west arm's
+TW = [(19372, 17431, 88), (19480, 17433, 86.6)]
+#: The pools at the falls' feet: (x, y on a bed, radius px; x, y behind the fall's
+#: face: the pool reaches back to the face's foot, wherever the wall's unevenness
+#: puts it, POOL_NECK px either side of that line), at their bed's level there
+#: (waded as the beds, from bank to bank: shallows.py)
+POOLS = [(19564, 16856, 50, 19562, 16740), (20370, 16856, 50, 20370, 16740),
+         (19394, 17431, 44, 19280, 17431), (20748, 17540, 46, 20850, 17540),
+         (20215, 17694, 50, 20215, 17600)]
+POOL_NECK = 44.0
+#: The river on from the zone's south edge to the sea (after RW's last point: x, y,
+#: level), its water this far under the ground it runs through at least (px)
+MOUTH = [(19445, 19200, 1.5), (19440, 19330, 0.5), (19436, 19500, 0.0)]
+MOUTH_DEPTH = 3.0
+#: The torrent's tint (sRGB, hub-water.ts: island.json's waterTints): a clear blue
+#: green; its boxes' margin round the water (px)
+TINT = (64, 190, 172)
+TINT_MARGIN = 48
+#: The rapids: foam patches along the beds between these y (the confluence's sills),
+#: one every RAPID_STEP px or so, kept this often; the banks' reeds likewise
+RAPIDS = (17914, 18330)
+RAPID_STEP = 44.0
+RAPID_KEEP = 0.7
+REED_STEP = 60.0
+REED_KEEP = 0.5
 #: The massif: its centre, its radii (px: its cliff at MASSIF_RIM of them), its top's
 #: fall from its summit to its rim (px), the strata's ledge on its north and south
 #: sides (px over the plateau, out to this share of its radii)
@@ -326,7 +375,7 @@ def despike(h, free, limit=DESPIKE):
     return h
 
 
-def relief(x, y, ground, edge, road, cell=16):
+def relief(x, y, ground, edge, road, cell=16, sea=None):
     """The gorge's relief at island px points (`x`, `y`: a window of the island's
     points, `cell` px apart). `ground`: the island's heights there (px), `edge`: how far
     inside the gorge's zone each point is (px, 0 outside), `road`: its distance to the
@@ -334,7 +383,11 @@ def relief(x, y, ground, edge, road, cell=16):
     outline: the plateau, the gorge, the low basin), `void` (the gorge's floors),
     `region` (0 rock, 1 the west arm, 2 the east arm and the lacets' void, 3 the low
     basin), `scree` (the flank's scree, the desert's sand), `tiers` (the cultivated
-    terraces' treads), `cut` (the ramp's cutting), `bed` (the dry beds)"""
+    terraces' treads), `cut` (the ramp's cutting), `bed` (the beds), `water` (the
+    water's points: their height its surface), `mouth` (the points of the river's bed
+    beyond the outline, off the zone too), `springs` (each spring's line across its
+    ledge to its lip), `shore` (where the river meets the sea). `sea`: the sea's
+    points (none given: the ground at 0)"""
     x, y = np.asarray(x, float), np.asarray(y, float)
     shape = x.shape
     # No unevenness by the west wall
@@ -426,10 +479,28 @@ def relief(x, y, ground, edge, road, cell=16):
     foot = floor[vj, vi]
     h = np.where(ledge, np.round((foot + 0.5 * (h - foot)) / 10) * 10, h)
     spring = np.zeros(shape, bool)
-    for sx, sy in SPRINGS:
-        spring |= (np.hypot(x - sx, y - sy) < SPRING_REACH)
-    spring &= inside & ~void & (void_d <= SPRING_DEPTH)
+    source = np.zeros(shape, bool)
+    lines = []
+    for sx, sy, ux, uy in SPRINGS:
+        one = (np.hypot(x - sx, y - sy) < SPRING_REACH) & inside & ~void & \
+            (void_d <= SPRING_DEPTH)
+        spring |= one
+        # (its water: out of a cleft cut into the cliff behind the ledge, a basin at
+        # its end, across the ledge to its lip)
+        along, across = (x - sx) * ux + (y - sy) * uy, (y - sy) * ux - (x - sx) * uy
+        axis = one & (np.abs(across) < 10)
+        if not axis.any():
+            continue
+        lip, back = float(along[axis].max()), float(along[axis].min())
+        cleft = inside & ~void & (
+            ((np.abs(across) <= CLEFT[1]) & (along < back) & (along >= back - CLEFT[0]))
+            | (np.hypot(along - (back - BASIN[0]), across) < BASIN[1]))
+        spring |= cleft
+        source |= cleft | (one & (np.abs(across) <= STREAM_HALF))
+        lines.append([(sx + ux * (back - BASIN[0]), sy + uy * (back - BASIN[0])),
+                      (sx + ux * lip, sy + uy * lip)])
     h = np.where(spring, np.minimum(h, SPRING), h)
+    h = np.where(source, SPRING - SPRING_WATER, h)
 
     # --- The flank outside the rim, down to the island's ground
     out_d, (oj, oi) = ndimage.distance_transform_edt(~inside, return_indices=True)
@@ -467,13 +538,26 @@ def relief(x, y, ground, edge, road, cell=16):
     # --- The dry beds' channels: in the gorge and down the mouth, never into the rock
     bed = np.zeros(shape, bool)
     free = void | outside
+    d_tw, bed_tw = _level(TW, x, y)
     for d, lev, where in ((d_rw, np.where(region == 3, np.minimum(bed_rw, SILL), bed_rw),
                            free & (region != 2)),
-                          (d_up, bed_up, region == 2), (d_el, bed_el, region == 3)):
+                          (d_up, bed_up, region == 2), (d_el, bed_el, region == 3),
+                          (d_tw, bed_tw, region == 1)):
         t = _smoothstep((d - BED_HALF) / BANK)
         cut = lev + (h - lev) * t
         h = np.where(where & (d < BED_HALF + BANK), np.minimum(h, cut), h)
         bed |= where & (d < BED_HALF)
+    # (the pools at the falls' feet: level, up to the cliff's foot)
+    for px_, py_, radius, bx, by in POOLS:
+        d = np.hypot(x - px_, y - py_)
+        at = int(np.argmin(d))
+        d = np.minimum(d, next(iter(_segments([(px_, py_), (bx, by)], x, y)))[0]
+                       + radius - POOL_NECK)
+        lev, own = float(h.ravel()[at]), region == region.ravel()[at]
+        t = _smoothstep((d - radius) / BANK)
+        h = np.where(void & own & (d < radius + BANK),
+                     np.minimum(h, lev + (h - lev) * t), h)
+        bed |= void & own & (d < radius)
 
     # --- Eased into the island's ground at the zone's edge and along its roads
     w = _smoothstep(edge / EDGE_EASE) * \
@@ -492,20 +576,64 @@ def relief(x, y, ground, edge, road, cell=16):
     cut = d_ramp < RAMP_SIDE
     h = np.where(cut, target + (h - target) * t, h)
 
-    # --- No lone point on the sheer edges (but the wall's own face: straight)
+    # --- The river on from the plateau's outline to the sea: its bed cut into the
+    # ground it runs through (the zone's south edge, the desert, the beach), its water
+    # never rising on the way, level with the sea where it meets it
+    if sea is None:
+        sea = ground <= 0.05
+    k0 = next(k for k, p in enumerate(RW) if p[1] >= 18327)
+    nodes = np.asarray(RW[k0:] + MOUTH, float)
+    run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(nodes[:, :2], axis=0).T))])
+    s = np.arange(0, run[-1], 8.0)
+    px_, py_, prof = (np.interp(s, run, nodes[:, k]) for k in range(3))
+    ji = np.clip(np.round((py_ - y[0, 0]) / cell).astype(int), 0, shape[0] - 1)
+    ii = np.clip(np.round((px_ - x[0, 0]) / cell).astype(int), 0, shape[1] - 1)
+    level = prof.copy()
+    end = len(s)
+    for k in range(len(s)):
+        if sea[ji[k], ii[k]]:
+            end = k
+            break
+        if not inside[ji[k], ii[k]]:
+            under = MOUTH_DEPTH if edge[ji[k], ii[k]] <= 0 else 0.0
+            level[k] = max(0.0, min(level[k - 1] if k else prof[k], prof[k],
+                                    h[ji[k], ii[k]] - under))
+    level[end:] = 0.0
+    d_m, lev_m = _level([(px_[k], py_[k], level[k]) for k in range(0, min(end + 4, len(s)))],
+                        x, y)
+    reach = outside & ~sea & (d_m < BED_HALF + BANK)
+    t = _smoothstep((d_m - BED_HALF) / BANK)
+    h = np.where(reach, np.minimum(h, lev_m + (h - lev_m) * t), h)
+    mouth = outside & ~sea & (d_m < BED_HALF)
+    water = (bed & inside) | source | mouth
+    wet = h.copy()
+
+    # --- No lone point on the sheer edges (but the wall's own face: straight; nor the
+    # water: its surface as laid)
     face = (np.abs(x - WALL_X) < 40) & (y > WALL_Y[0] - 24) & (y < WALL_Y[1] + 24)
     h = despike(h, ~face & (np.abs(h - ground) > 0.5))
+    # (a point of water left lone in the rock, a cleft's end: rock again)
+    for _ in range(3):
+        lone = water & (np.abs(wet - ndimage.median_filter(
+            np.where(water, wet, h), 3, mode="nearest")) > DESPIKE)
+        water &= ~lone
+    h = np.where(water, wet, h)
     return {"h": h, "inside": inside, "void": void, "region": region, "scree": scree,
-            "calm": calm < 1,
+            "calm": calm < 1, "water": water, "mouth": reach, "springs": lines,
+            "shore": (float(px_[min(end, len(s) - 1)]), float(py_[min(end, len(s) - 1)])),
             "tiers": tiers, "cut": cut & (d_ramp < RAMP_HALF + 16), "bed": bed,
             "grade": (PLATEAU - h0) / (length - 2 * RAMP_ENDS)}
 
 
-def window(zone, cell, pad=6):
-    """The zone's box (slices of the island's points), `pad` cells round it"""
+def window(zone, cell, pad=6, south=None):
+    """The zone's box (slices of the island's points), `pad` cells round it; down to
+    `south` (y px: the river's mouth, off the zone)"""
     js, is_ = np.nonzero(zone)
     rows, cols = zone.shape
-    return (slice(max(0, js.min() - pad), min(rows, js.max() + pad + 1)),
+    last = js.max() + pad + 1
+    if south is not None:
+        last = max(last, int(south // cell) + pad + 1)
+    return (slice(max(0, js.min() - pad), min(rows, last)),
             slice(max(0, is_.min() - pad), min(cols, is_.max() + pad + 1)))
 
 
@@ -525,25 +653,32 @@ def _road_distance(roads, x, y):
     return best
 
 
-def lay_gorge(fin, cell, names, props, prop_types, roads, late_roads, scale_k):
-    """The gorge laid into fin: its relief over its zone (the cells of its biome), the
-    props there removed (the salt flat's, the ruins: all of them), its own plants and
-    rocks placed. `roads`: the island's roads laid before it (px polylines: their
-    ground kept), `late_roads`: its own two, laid after it (the access road, the
-    ramp: px polylines; its plants keep off them). Returns (the props, the points its
-    relief changed)"""
+def lay_gorge(fin, cell, names, props, prop_types, roads, late_roads, scale_k,
+              a_water):
+    """The gorge laid into fin: its relief over its zone (the cells of its biome), its
+    water (the island's fresh water: the flags' `a_water` bit, its points' height its
+    surface) and its river's bed on to the sea, the props there removed (the salt
+    flat's, the ruins: all of them), its own placed (plants and rocks, its falls,
+    their foam and mist, the rapids' foam, the banks' reeds). `roads`: the island's
+    roads laid before it (px polylines: their ground kept), `late_roads`: its own two,
+    laid after it (the access road, the ramp: px polylines; its plants keep off
+    them). Returns (the props, the points its relief changed)"""
     zone = fin["biome"] == names.index("gorge")
-    win = window(zone, cell)
+    win = window(zone, cell, south=MOUTH[-1][1])
     jj, ii = np.mgrid[win]
     x, y = ii * cell, jj * cell
     ground = fin["h"][win].copy()
     edge = ndimage.distance_transform_edt(zone)[win] * cell
     road = _road_distance(roads, x, y)
     fixed = (fin["water"] | fin["lava"] | fin["bridge"] | fin["sea"] | fin["circuit"])[win]
-    f = relief(x, y, ground, edge, road, cell)
-    changed = (np.abs(f["h"] - ground) > 0.05) & zone[win]
-    assert not (fixed & changed).any(), "the gorge over the island's water or a circuit"
+    f = relief(x, y, ground, edge, road, cell, fin["sea"][win])
+    changed = (np.abs(f["h"] - ground) > 0.05) & (zone[win] | f["mouth"])
+    assert not (fixed & (changed | f["water"])).any(), \
+        "the gorge over the island's water or a circuit"
+    assert (road[f["mouth"]] > 80).all(), "the gorge's river across a road"
     fin["h"][win] = np.where(changed, f["h"], ground)
+    fin["water"][win] |= f["water"]
+    fin["attrs"][win] |= np.where(f["water"], a_water, 0).astype(fin["attrs"].dtype)
     rows, cols = fin["h"].shape
     keep = np.zeros((rows, cols), bool)
     keep[win] = changed
@@ -554,23 +689,148 @@ def lay_gorge(fin, cell, names, props, prop_types, roads, late_roads, scale_k):
     fin["keep"] = fin["keep"] | keep if "keep" in fin else keep
     fin.setdefault("made_relief", []).append((win, changed, ground))
     fin["gorge"] = {"win": win, "scree": f["scree"] & zone[win],
-                    "h": fin["h"][win].copy(), "laid": changed, "calm": f["calm"]}
-    # The props: the zone emptied, then its own
-    kept = [p for p in props if not zone[min(rows - 1, max(0, int(round(p[2] / cell)))),
+                    "h": fin["h"][win].copy(), "laid": changed, "calm": f["calm"],
+                    "tints": tints(f["water"], f["inside"], x, y, f["shore"])}
+    # The props: the zone and the river's bed emptied, then its own
+    gone = np.zeros((rows, cols), bool)
+    gone[win] = zone[win] | f["mouth"]
+    kept = [p for p in props if not gone[min(rows - 1, max(0, int(round(p[2] / cell)))),
                                          min(cols - 1, max(0, int(round(p[1] / cell))))]]
-    own = plants(f, x, y, fin["h"][win], zone[win], road,
-                 _road_distance(late_roads, x, y), prop_types, cell)
+    # (its plants on the zone's own box, as before its river went on to the sea: the
+    # same draws, the same places)
+    n = window(zone, cell)[0].stop - win[0].start
+    own = plants({k: v[:n] if isinstance(v, np.ndarray) else v for k, v in f.items()},
+                 x[:n], y[:n], fin["h"][win][:n], zone[win][:n], road[:n],
+                 _road_distance(late_roads, x, y)[:n], prop_types, cell)
+    wet, falls = waters(f, fin["h"], fin["water"], prop_types, cell)
     counts = {}
-    for p in own:
+    for p in own + wet:
         counts[prop_types[p[0]]] = counts.get(prop_types[p[0]], 0) + 1
     hz = fin["h"][win]
     print("gorge: %d points laid (%d of plateau, %d of gorge floor), heights %.0f..%.0f "
           "px, the ramp at %.0f %%; %d props removed, %d placed (%s)" % (
               int(changed.sum()), int((f["inside"] & ~f["void"]).sum()),
               int(f["void"].sum()), hz[changed].min(), hz[changed].max(),
-              f["grade"] * 100, len(props) - len(kept), len(own),
+              f["grade"] * 100, len(props) - len(kept), len(own) + len(wet),
               ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
-    return kept + own, keep
+    print("gorge: %d points of water, its river into the sea at (%d, %d); falls: %s" % (
+        int(f["water"].sum()), f["shore"][0], f["shore"][1],
+        ", ".join("(%d, %d) %d px %s" % fall for fall in falls)))
+    return kept + own + wet, keep
+
+
+def tints(water, inside, x, y, shore):
+    """The torrent's tint's boxes for island.json's waterTints (hub-water.ts): the
+    gorge's water, and its river's from the plateau's outline to the shore (a narrow
+    box: the sea either side keeps its own colour)"""
+    out = []
+    for part, south in ((water & inside, None), (water & ~inside, shore[1])):
+        if not part.any():
+            continue
+        x0, x1 = x[part].min() - TINT_MARGIN, x[part].max() + TINT_MARGIN
+        y0, y1 = y[part].min() - TINT_MARGIN, y[part].max() + TINT_MARGIN
+        if south is not None:
+            # (the tint eased out over the box's last 24 px: at the shore)
+            y0, y1 = y0 + TINT_MARGIN - 24, south + 24
+        out.append({"x": int(x0), "y": int(y0), "width": int(x1 - x0),
+                    "height": int(y1 - y0), "color": list(TINT)})
+    return out
+
+
+def water_tints(fin):
+    """island.json's waterTints' entries for the gorge's water (lay_gorge's)"""
+    return fin["gorge"]["tints"] if "gorge" in fin else []
+
+
+def _walk(points, step=4.0):
+    """A polyline's points every `step` px"""
+    pts = np.asarray([p[:2] for p in points], float)
+    run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    at = np.arange(0, run[-1] + 0.01, step)
+    return np.stack([np.interp(at, run, pts[:, 0]), np.interp(at, run, pts[:, 1])], 1)
+
+
+def water_lines(springs):
+    """The water's lines from its springs down (px polylines): the west arm's to the
+    sea, the east arm's to the confluence, the two cliffs' falls' to their beds"""
+    tail = [p[:2] for p in RW] + [p[:2] for p in MOUTH]
+    return [springs[0] + tail, springs[1] + [p[:2] for p in RE_UP + RE_LOW],
+            springs[2] + [p[:2] for p in TW], springs[3] + [p[:2] for p in TE]]
+
+
+def waters(f, h, water, prop_types, cell):
+    """The water's props, on the island's heights as laid: a fall wherever the water
+    steps down along its lines (waterfalls.py lay_fall: the five high falls, one jet
+    each; the confluence's two sills, the rivers' low veil), their foam and mist; the
+    rapids' foam between the sills; reeds and wet pebbles on the low basin's banks
+    (banks.py's). [type, x, y, scale, rot(, hue)] and the falls (x, y, drop, kind)"""
+    from banks import PEBBLE_HUES, PEBBLE_SCALES, REED_HUES, REED_SCALES
+    from waterfalls import _wet, ground_at, lay_fall
+    rng, mist_rng = (np.random.default_rng(SEED + k) for k in (20, 21))
+    props, falls = [], []
+    lines = water_lines(f["springs"])
+    for line in lines:
+        pts = _walk(line)
+        g = np.array([ground_at(h, cell, px_, py_) for px_, py_ in pts])
+        k = 0
+        while k < len(pts) - 6:
+            if g[k] - g[k + 5] < 8:
+                k += 1
+                continue
+            way = pts[k + 5] - pts[k]
+            way = way / np.hypot(*way)
+            # (straight down the map's axes where the line is: the faces are)
+            if abs(way[0]) > 0.94 or abs(way[1]) > 0.94:
+                way = np.round(way)
+            placed, fall = lay_fall(h, water, cell, pts[k], way, prop_types, rng,
+                                    mist_rng)
+            props += placed
+            if fall:
+                falls.append(fall)
+            k += 24
+    # The rapids: foam between the sills, on the beds (level water under each patch)
+    rng = np.random.default_rng(SEED + 22)
+    foam = prop_types.index("foam")
+    for line in (RW, RE_LOW):
+        pts = _walk(line, RAPID_STEP)
+        for px_, py_ in pts:
+            ox, oy, roll, size, turn = (rng.uniform(-0.6, 0.6) * BED_HALF,
+                                        rng.uniform(-0.4, 0.4) * RAPID_STEP,
+                                        rng.uniform(), rng.uniform(35, 70),
+                                        rng.integers(360))
+            u, v = px_ + ox, py_ + oy
+            if not RAPIDS[0] < v < RAPIDS[1] or roll > RAPID_KEEP or \
+                    not _wet(water, cell, u, v):
+                continue
+            around = [ground_at(h, cell, u + dx, v + dy)
+                      for dx in (-8, 0, 8) for dy in (-8, 0, 8)]
+            if max(around) - min(around) < 2 and not any(
+                    np.hypot(p[1] - u, p[2] - v) < 40 for p in props):
+                props.append([foam, int(u), int(v), int(size), int(turn)])
+    # The banks' reeds and wet pebbles: the low basin's and the mouth's
+    rng = np.random.default_rng(SEED + 23)
+    reeds, pebbles = prop_types.index("reeds"), prop_types.index("pebbles")
+    for line in (RW + MOUTH, RE_LOW):
+        pts = _walk(line, REED_STEP)
+        way = np.gradient(pts, axis=0)
+        way /= np.hypot(*way.T)[:, None] + 1e-9
+        for (px_, py_), (tx, ty) in zip(pts, way):
+            side, out, roll, pick, u1, u2, turn = (
+                rng.choice((-1, 1)), rng.uniform(4, 14), rng.uniform(), rng.uniform(),
+                rng.uniform(), rng.integers(1 << 16), rng.integers(360))
+            u = px_ - ty * side * (BED_HALF + out)
+            v = py_ + tx * side * (BED_HALF + out)
+            if v < RAPIDS[0] or roll > REED_KEEP or _wet(water, cell, u, v) or \
+                    ground_at(h, cell, u, v) - ground_at(h, cell, px_, py_) > 8:
+                continue
+            if pick < 0.7:
+                scales, hues, kind = REED_SCALES, REED_HUES, reeds
+            else:
+                scales, hues, kind = PEBBLE_SCALES, PEBBLE_HUES, pebbles
+            props.append([kind, int(u), int(v),
+                          int(scales[0] + (scales[1] - scales[0]) * u1), int(turn),
+                          int(hues[u2 % len(hues)])])
+    return props, falls
 
 
 def settle_roads(fin):
@@ -594,7 +854,8 @@ def plants(f, x, y, h, zone, road, late_road, prop_types, cell):
     gy, gx = np.gradient(h, cell)
     slope = np.hypot(gx, gy)
     level = ndimage.maximum_filter(slope, 3) < 0.16
-    clear = zone & (road > 60) & (late_road > 60) & ~f["bed"] & ~f["cut"]
+    clear = zone & (road > 60) & (late_road > 60) & ~f["bed"] & ~f["cut"] & \
+        ~ndimage.binary_dilation(f["water"], iterations=1)
     out = []
 
     def scatter(seed, kinds, rule, where, hue=None, turn=None):
@@ -774,16 +1035,18 @@ CHECK_HALF = 40.0
 #: The beds' key points: (name, x, y, level px)
 BED_POINTS = (("west head's pool", 19564, 16864, 105), ("east head's pool", 20370, 16864, 112),
               ("west cliff fall's foot", 19505, 17431, 86),
-              ("east cliff fall's foot", 20752, 17610, 110),
+              ("east cliff fall's foot", 20752, 17540, 110),
               ("under the hairpin", 20212, 17700, 58), ("confluence", 19653, 18094, 45),
               ("under the stone bridge", 19546, 18327, 22))
 
 
-def check(info, heights, biomes, groups=()):
+def check(info, heights, biomes, groups=(), attrs=None, props=None):
     """An exported island's gorge checked: (problems, report). Its plateau's and its
     low level's heights along the plan's track, its beds' at their key points, the
     falls' steps, the west wall's face (level top, level foot, sheer, straight), the
-    massif over the future tunnel, no point without a way out but in its `pit`"""
+    massif over the future tunnel, no point without a way out but in its `pit`; with
+    the island's flags (`attrs`): its water at the beds' key points, never rising
+    along its lines, joined to the sea; with its props: its five high falls"""
     names = [b["id"] for b in info["biomes"]]
     cell = info["cell"]
     problems, report = [], {}
@@ -835,7 +1098,7 @@ def check(info, heights, biomes, groups=()):
     report["beds"] = ", ".join(beds)
     # The falls' steps: from the springs' ledges to the beds, the hairpin's
     falls = []
-    for (name, bx, by, level), (sx, sy), want in zip(
+    for (name, bx, by, level), (sx, sy, _, _), want in zip(
             BED_POINTS[:4], SPRINGS, (100, 100, 120, 95)):
         j, i = int(round(sy / cell)), int(round(sx / cell))
         patch = h[j - 4:j + 5, i - 4:i + 5]
@@ -850,6 +1113,53 @@ def check(info, heights, biomes, groups=()):
     if abs(step - 50) > 10:
         problems.append("gorge: the fall under the hairpin %.0f px (expected 50)" % step)
     report["falls"] = ", ".join(falls)
+    # The water: at the beds' key points, down its lines to the sea
+    if attrs is not None:
+        from waterfalls import ground_at
+        wet = (np.asarray(attrs) & 0x10) > 0
+        dry = [name for name, bx, by, _ in BED_POINTS
+               if not wet[int(round(by / cell)), int(round(bx / cell))]]
+        springs = [[(sx - ux * 56, sy - uy * 56), (sx - ux * 8, sy - uy * 8)]
+                   for sx, sy, ux, uy in SPRINGS]
+        rises, gaps = 0.0, 0
+        for line in water_lines(springs):
+            pts = _walk(line, 8.0)
+            on = np.array([wet[int(round(q[1] / cell)), int(round(q[0] / cell))]
+                           for q in pts])
+            lev = np.array([ground_at(h, cell, q[0], q[1]) for q in pts])
+            gaps += int((~on[2:]).sum())
+            rises = max(rises, float(np.max(lev[3:] - lev[2:-1], initial=0.0)))
+        sea = np.asarray(biomes) == names.index("sea")
+        gaps = 0
+        for line in water_lines(springs):
+            on = np.array([(wet | sea)[int(round(q[1] / cell)), int(round(q[0] / cell))]
+                           for q in _walk(line, 8.0)])
+            first, last = np.flatnonzero(on)[[0, -1]] if on.any() else (0, len(on) - 1)
+            gaps += int((~on[first:last + 1]).sum()) + (0 if on.any() else len(on))
+        lab, _ = ndimage.label(wet | sea, structure=np.ones((3, 3), bool))
+        here = lab[int(round(18094 / cell)), int(round(19653 / cell))]
+        joined = bool(here) and bool((sea & (lab == here)).any())
+        report["water"] = "%d points in its zone, %d points of its lines dry, rising " \
+            "%.1f px at most along them, %s the sea" % (
+                int((wet & zone).sum()), gaps, rises,
+                "joined to" if joined else "NOT joined to")
+        if dry or gaps or rises > 1.0 or not joined:
+            problems.append("gorge: its water (%s%s)" % (
+                report["water"], "; dry at: " + ", ".join(dry) if dry else ""))
+    if props is not None and "plungefall" in info.get("propTypes", ()):
+        jet = info["propTypes"].index("plungefall")
+        box = _box(zone, cell)
+        jets = [p for p in props if p[0] == jet and box[0] < p[1] < box[2]
+                and box[1] < p[2] < box[3]]
+        heights_ = sorted(round(p[3] / 100 * 30) for p in jets)
+        report["high falls"] = "%d veils (%s px)" % (len(jets), ", ".join(
+            "%d" % v for v in heights_))
+        wanted = [p[:2] for p in SPRINGS] + [(20215, 17650)]
+        missing = [w for w in wanted
+                   if not any(np.hypot(p[1] - w[0], p[2] - w[1]) < 90 for p in jets)]
+        if missing:
+            problems.append("gorge: no high fall at %s" % ", ".join(
+                "(%d, %d)" % w for w in missing))
     # The west wall
     i_top, i_foot = int(WALL_X // cell), int(WALL_X // cell) + 1
     j0, j1 = int(math.floor(WALL_Y[0] / cell)), int(math.ceil(WALL_Y[1] / cell))
@@ -916,7 +1226,72 @@ def _shade(h, cell):
     return np.clip(lit, 0, 1)
 
 
-def views(info, heights, biomes, out_dir, before=None):
+def river_sections(info, heights, attrs, out_dir, name):
+    """The two rivers' long sections (`name`.png): the ground and the water along the
+    west arm's line from its spring to the sea, and the east arm's to the confluence;
+    the falls named with their drop"""
+    from PIL import Image, ImageDraw, ImageFont
+    from waterfalls import ground_at
+    cell = info["cell"]
+    h = np.asarray(heights, float)
+    wet = (np.asarray(attrs) & 0x10) > 0
+    try:
+        font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 15)
+        small = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 13)
+    except OSError:
+        font = small = ImageFont.load_default()
+    springs = [[(sx - ux * 110, sy - uy * 110), (sx - ux * 8, sy - uy * 8)]
+               for sx, sy, ux, uy in SPRINGS]
+    lines = water_lines(springs)
+    wide, high, pad = 1100, 380, 60
+    out = Image.new("RGB", (wide, 2 * high), (250, 248, 242))
+    draw = ImageDraw.Draw(out)
+    for n, (title, line) in enumerate((
+            ("Rivière ouest : de sa source à la mer", lines[0]),
+            ("Rivière est : de sa source au confluent", lines[1]))):
+        pts = _walk(line, 4.0)
+        run = np.arange(len(pts)) * 4.0
+        lev = np.array([ground_at(h, cell, q[0], q[1]) for q in pts])
+        on = np.array([wet[int(round(q[1] / cell)), int(round(q[0] / cell))] for q in pts])
+        # (from its first water: its cleft)
+        first = int(np.argmax(on))
+        pts, lev, on, run = pts[first:], lev[first:], on[first:], run[:len(pts) - first]
+        v0, w, top, bottom = n * high, wide - 2 * pad, 50, high - 45
+        scale = (bottom - top) / 300.0
+
+        def to(si, zi):
+            return (pad + w * si / run[-1], v0 + bottom - zi * scale)
+
+        for level in range(0, 301, 50):
+            draw.line([to(0, level), to(run[-1], level)], fill=(215, 212, 204))
+            draw.text((pad - 34, v0 + bottom - level * scale - 7), "%d" % level,
+                      fill=(60, 60, 60), font=small)
+        draw.polygon([to(0, 0)] + [to(si, zi) for si, zi in zip(run, lev)] +
+                     [to(run[-1], 0)], fill=(190, 160, 128), outline=(96, 66, 44))
+        for k in range(len(pts) - 1):
+            if on[k] and on[k + 1]:
+                draw.line([to(run[k], lev[k]), to(run[k + 1], lev[k + 1])],
+                          fill=(40, 150, 210), width=4)
+        k = 0
+        while k < len(pts) - 8:
+            if lev[k] <= SPRING and lev[k] - lev[k + 6] >= 8:
+                foot = lev[min(len(lev) - 1, k + 12)]
+                draw.text((to(run[k], lev[k])[0] + 6, to(run[k], lev[k])[1] - 4),
+                          "chute %.0f px (%.0f → %.0f)" % (lev[k] - foot, lev[k], foot),
+                          fill=(20, 60, 120), font=small)
+                k += 30
+            else:
+                k += 1
+        for tick in range(0, int(run[-1]), 250):
+            draw.line([to(tick, 0), (to(tick, 0)[0], v0 + bottom + 5)], fill=(60, 60, 60))
+            draw.text((to(tick, 0)[0] - 12, v0 + bottom + 8), "%d" % tick,
+                      fill=(60, 60, 60), font=small)
+        draw.text((pad, v0 + 14), title + " (px le long de la rivière, vertical × %.1f ; "
+                  "en bleu : l'eau)" % (scale * run[-1] / w), fill=(20, 20, 20), font=font)
+    out.save(os.path.join(out_dir, name + ".png"))
+
+
+def views(info, heights, biomes, out_dir, before=None, attrs=None, step=1):
     """The gorge drawn from an exported island: etape1-dessus.png (its relief shaded,
     its contours every 25 px, the plan's track over it) and etape1-coupes.png (the
     plan's two sections: west-east at y = 18 100, north-south at x = 19 886; `before`:
@@ -939,6 +1314,10 @@ def views(info, heights, biomes, out_dir, before=None):
     rgb = rgb * (0.45 + 0.75 * _shade(z, k))[..., None]
     sea = z <= 0.5
     rgb[sea] = (62, 110, 170)
+    if attrs is not None:
+        wet = ndimage.map_coordinates((np.asarray(attrs) & 0x10) > 0, [gy, gx], order=0,
+                                      mode="nearest")
+        rgb[wet & ~sea] = (64, 170, 200)
     for level in range(25, 400, 25):
         line = (z >= level) ^ ndimage.binary_erosion(z >= level)
         rgb[line & ~steep] *= 0.72 if level % 100 else 0.5
@@ -967,8 +1346,9 @@ def views(info, heights, biomes, out_dir, before=None):
         draw.line([pt(*p) for p in PLAN[k0:k1 + 1]], fill=color, width=3)
     draw.line([pt(*PLAN[29]), pt(*PLAN[0])], fill=(255, 150, 20), width=3)
     draw.line([pt(WALL_X, WALL_Y[0]), pt(WALL_X, WALL_Y[1])], fill=(0, 220, 255), width=5)
-    for line in (RW, RE_UP, TE, RE_LOW):
-        draw.line([pt(*p[:2]) for p in line], fill=(70, 150, 255), width=2)
+    if attrs is None:
+        for line in (RW, RE_UP, TE, RE_LOW):
+            draw.line([pt(*p[:2]) for p in line], fill=(70, 150, 255), width=2)
     for road, color in ((ACCESS, (40, 40, 40)), (RAMP, (40, 40, 40))):
         draw.line([pt(*p) for p in road], fill=color, width=2)
     draw.line([pt(x0, 18100), pt(x1, 18100)], fill=(255, 255, 255), width=1)
@@ -989,10 +1369,14 @@ def views(info, heights, biomes, out_dir, before=None):
     for gyv in range(16000, y1, 1000):
         label(x0 + 8, gyv, "y %d" % gyv, f=small)
         draw.line([pt(x0, gyv), pt(x0 + 24, gyv)], fill=(255, 255, 255))
-    label(x0 + 40, y1 - 120, "Gorge rouage — étape 1 : le relief généré (courbes tous les "
-          "25 px, falaises en ocre), le tracé du plan en surimpression", f=font)
+    label(x0 + 40, y1 - 120, "Gorge rouage — étape %d : le relief généré (courbes tous "
+          "les 25 px, falaises en ocre%s), le tracé du plan en surimpression" % (
+              step, ", l'eau en bleu" if attrs is not None else ""), f=font)
     os.makedirs(out_dir, exist_ok=True)
-    img.save(os.path.join(out_dir, "etape1-dessus.png"))
+    img.save(os.path.join(out_dir, "etape%d-dessus.png" % step))
+    if step >= 2:
+        river_sections(info, heights, attrs, out_dir, "etape%d-coupes" % step)
+        return
 
     # The two sections
     wide, high, pad = 900, 420, 60
@@ -1046,20 +1430,22 @@ def main():
     from check_island import _features, load
     argv = sys.argv[1:]
     options = {}
-    for name in ("--views", "--before"):
+    for name in ("--views", "--before", "--step"):
         if name in argv:
             k = argv.index(name)
             options[name] = argv[k + 1]
             del argv[k:k + 2]
     base = argv[0] if argv else os.path.join(here, "..", "..", "src", "assets", "hub",
                                              "island1")
-    info, heights, _, biomes, _ = load(base)
-    problems, report = check(info, heights, biomes, _features(base))
+    info, heights, attrs, biomes, props = load(base)
+    problems, report = check(info, heights, biomes, _features(base), attrs, props)
     for key, value in report.items():
         print("%s: %s" % (key, value))
     if "--views" in options:
         before = load(options["--before"])[1] if "--before" in options else None
-        views(info, heights, biomes, options["--views"], before)
+        step = int(options.get("--step", 2))
+        views(info, heights, biomes, options["--views"], before,
+              attrs if step >= 2 else None, step)
         print("views: %s" % options["--views"])
     for problem in problems:
         print("PROBLEM: %s" % problem)
