@@ -20399,7 +20399,7 @@ const GORGE_BRASS_DARK = "#8a6a2a";
  * rim of brass, its teeth of stone and brass in turn, an inner ring round the
  * voussoirs; flat against the headwall (within the portal's own depth)
  */
-const GEAR = { z: 11, rim: 34, tooth: 41, teeth: 22, y: 2.6 } as const;
+const GEAR = { z: 11, rim: 34, tooth: 41, teeth: 18, y: 2.6 } as const;
 
 function gearCrown(b: LowPolyBuilder) {
   const { z, rim, tooth, teeth, y } = GEAR;
@@ -20416,7 +20416,14 @@ function gearCrown(b: LowPolyBuilder) {
     const a0 = from + (span * k) / steps;
     const a1 = from + (span * (k + 1)) / steps;
     b.prism(at(a0, rim), at(a1, rim), 3.2, 3.2, 4, GORGE_BRASS);
-    b.prism(at(a0, rim - 4.4), at(a1, rim - 4.4), 1.3, 1.3, 4, GORGE_BRASS_DARK);
+    b.prism(
+      at(a0, rim - 4.4),
+      at(a1, rim - 4.4),
+      1.3,
+      1.3,
+      4,
+      GORGE_BRASS_DARK
+    );
     if (k % 2 === 0) {
       const mid = (a0 + a1) / 2;
       b.prism(
@@ -20431,7 +20438,14 @@ function gearCrown(b: LowPolyBuilder) {
   }
   // (its hub's bolts either side of the keystone's plaque)
   for (const x of [-1, 1]) {
-    b.prism([x * 12, y, 37.4], [x * 12, y + 1.4, 37.4], 1.5, 1.5, 6, GORGE_BRASS);
+    b.prism(
+      [x * 12, y, 37.4],
+      [x * 12, y + 1.4, 37.4],
+      1.5,
+      1.5,
+      6,
+      GORGE_BRASS
+    );
   }
 }
 

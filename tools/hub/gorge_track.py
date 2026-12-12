@@ -55,8 +55,8 @@ from scipy.spatial import cKDTree
 
 from boost_pads import height_at
 from decks import _along, _frame, centre_line, radius_at
-from tunnels import (A_PORTAL, A_TUNNEL, AIRBORNE, CLEAR, DRIVE_HALF, SECTION, STRIP,
-                     TUBE_HALF)
+from tunnels import (A_PORTAL, A_TUNNEL, AIRBORNE, CLEAR, DRIVE_HALF, RIBBON_STOP,
+                     SECTION, STRIP, TUBE_HALF)
 
 #: Half the track's width (px)
 HALF = 52.0
@@ -194,6 +194,17 @@ def profile(piece, h, cell):
         level = z[0] + (z[-1] - z[0]) * s / s[-1]
         z = level + (FLOOR - level) * near
     return z
+
+
+def ribbon(piece):
+    """A piece's ribbon for island.json's roads: its points every 24 px (int px), its
+    two ends as they are, stopping RIBBON_STOP px before a portal's face (its apron:
+    the portal's model's)"""
+    xy = piece["xy"][_mouths(piece["xy"]) >= RIBBON_STOP]
+    pts = xy[::12]
+    if not np.allclose(pts[-1], xy[-1]):
+        pts = np.vstack([pts, xy[-1]])
+    return [[int(round(x)), int(round(y))] for x, y in pts]
 
 
 def lay_bed(h, attrs, cell):

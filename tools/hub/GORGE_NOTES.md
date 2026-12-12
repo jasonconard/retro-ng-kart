@@ -130,3 +130,29 @@ For the next steps:
   is not put back by the hub (a race must: its own rule)
 - the far twin is drawn only beyond the near pass (3 008 px on a PC): the coarse far
   relief has no gorge fine enough to show the lacets' foot from afar
+
+## Step 4 (the track, driven in a stroll): in progress
+
+Branch: the worktree's (`worktree-agent-a2754c0c9b7ed2c40`), on top of
+`ile/gorge-rouage` (step 3 merged). Throwaway files:
+/private/tmp/claude-501/s/642677966186/scratchpad/gorge4/ (`base`: the island before
+step 4; `dev.py`: the bed, the tunnel's flags and the decks tried on `base` without an
+export, `--decal` draws the decal, `--views` the views).
+
+Done so far:
+
+- tools/hub/gorge_track.py: PIECES (the track on the ground between the decks and the
+  tunnel), lay_bed (profile, bed, road flag), lay_tunnel (open, FLOOR 270, portals at
+  x 19 778 and 19 998 on y 17 001, the massif's nose before the east one cut), low_walls
+  (parapets), decal (setts, kerbs, start line at x 20 119, 8 boxes), check, views;
+  plugged into island1_map.py (lay_gorge_track after the gorge's late roads;
+  lay_gorge_tunnel after Valhalla's passages; the decal with the circuits') and
+  check_island.py (`gorge track`)
+- decks.py: `gorge-pont` (stone, x 19 430..19 680 at y 18 327), `gorge-viaduc-no`
+  (style `iron`, x 19 440..19 680 at y 17 001), option `span`, WAYS cut down to the
+  ramp's top -> the cornice
+- engine: deck style `iron` (hub-decks.ts), tunnel variants 8 (setts) and 16 (the
+  gear round the mouth) in hub-props.ts; tests
+
+Numbers: the lap 6 061 px without the wall (341 px between its foot (19 292, 18 327)
+and its top (19 256, 17 987)).

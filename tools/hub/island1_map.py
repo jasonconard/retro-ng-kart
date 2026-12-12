@@ -34,7 +34,8 @@ from boost_pads import place_boost_pads
 from platforms import lay_platforms
 from decks import lay_decks
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
-                         lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls)
+                         lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
+                         ribbon as gorge_ribbon)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
@@ -2697,11 +2698,7 @@ def lay_gorge_track(fin):
         fin["road_i"] = np.where(nearer, offset + nearest, fin["road_i"])
         fin["road_p"] = np.where(nearer, piece["z"][::4][nearest], fin["road_p"])
         fin["road_path"] = np.concatenate([fin["road_path"], path])
-        # (its ribbon: a point every 24 px, its two ends as they are)
-        pts = piece["xy"][::12]
-        if not np.allclose(pts[-1], piece["xy"][-1]):
-            pts = np.vstack([pts, piece["xy"][-1]])
-        roads.append([[int(round(x)), int(round(y))] for x, y in pts])
+        roads.append(gorge_ribbon(piece))
         halves.append(int(piece["half"]))
     return gone, roads, halves
 
