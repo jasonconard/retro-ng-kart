@@ -1,6 +1,7 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
 import { cutShare, shoreAt } from "./hub-shore";
-import type { IslandPlatform } from "./hub-platforms";
+import { PLATFORM_STEP, PlatformSet } from "./hub-platforms";
+import type { IslandDeck, IslandPlatform } from "./hub-platforms";
 import type { IslandTunnel } from "./hub-tunnels";
 
 /**
@@ -183,6 +184,8 @@ export interface IslandInfo {
   }[];
   /** The props driven onto (hub-platforms.ts, tools/hub/platforms.py) */
   platforms?: IslandPlatform[];
+  /** The decks along curved lines (hub-platforms.ts, hub-decks.ts, tools/hub/decks.py) */
+  decks?: IslandDeck[];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**
@@ -426,6 +429,9 @@ export interface IslandGlow {
 export function isDeck(attr: number): boolean {
   return (attr & ATTR_DECK) === ATTR_DECK;
 }
+
+/** px: no grass under a deck lying this low over the ground (its abutments) */
+const DECK_GRASS = 14;
 
 /** A wall of a walled prop: its centre (model x, y), half width, half depth */
 export type SolidBox = readonly [number, number, number, number];
@@ -1853,10 +1859,33 @@ export class Island implements TerrainProvider {
     return this.inBuckets("solids", this.solidReach, x, y);
   }
 
-  /** A flat prop's floor there (a track's section, a quay, a courtyard: FLOOR_PROPS) */
+  /**
+   * A flat prop's floor there (a track's section, a quay, a courtyard: FLOOR_PROPS),
+   * or a deck lying low over the ground (its abutments: no grass through its planks)
+   */
   floorAt(x: number, y: number): boolean {
     return (
-      this.floorReach > 0 && this.inBuckets("floors", this.floorReach, x, y)
+      (this.floorReach > 0 &&
+        this.inBuckets("floors", this.floorReach, x, y)) ||
+      this.underLowDeck(x, y)
+    );
+  }
+
+  /** The decks alone, asked by place (none on this island: null) */
+  private deckSet: PlatformSet | null | undefined;
+
+  /** Under a deck less than DECK_GRASS px over the ground at (x, y) */
+  private underLowDeck(x: number, y: number): boolean {
+    if (this.deckSet === undefined) {
+      const decks = this.info.decks ?? [];
+      this.deckSet = decks.length > 0 ? new PlatformSet([], decks) : null;
+    }
+    if (this.deckSet === null) {
+      return false;
+    }
+    const ground = this.heightAt(x, y);
+    return (
+      this.deckSet.over(x, y, ground - PLATFORM_STEP - 1) - ground < DECK_GRASS
     );
   }
 

@@ -35,6 +35,7 @@ from scipy import ndimage
 from arches import arch_faults, in_arches
 from boost_pads import pad_faults
 from platforms import platform_faults
+from decks import deck_faults
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -985,6 +986,18 @@ def main():
     if platform_wrong:
         problems.append("%d platforms wrong, first: %s" % (
             len(platform_wrong), "; ".join(platform_wrong[:6])))
+    # The decks along curved lines (decks.py): their ends level with the ground, their
+    # grade and radius, the ground never through them, their piers on the ground, off
+    # the roads and the deep water, the room under them, nothing standing through them
+    decks = info.get("decks", [])
+    deck_wrong = deck_faults(decks, h, a, props, types, cell)
+    report["decks"] = "%d decks, %d px, %d piers (%d wrong)" % (
+        len(decks), sum(sum(math.hypot(q[0] - p[0], q[1] - p[1])
+                            for p, q in zip(d["line"], d["line"][1:])) for d in decks),
+        sum(len(d["piers"]) for d in decks), len(deck_wrong))
+    if deck_wrong:
+        problems.append("%d decks' faults, first: %s" % (
+            len(deck_wrong), "; ".join(deck_wrong[:6])))
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
     problems += more

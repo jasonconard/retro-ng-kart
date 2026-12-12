@@ -34,7 +34,9 @@ import type { Island, IslandProp } from "./island";
  * a jump's ramp, a half tunnel's rock) are grounds of their own over the island's,
  * chosen by the same height: out of the tunnels, the kart is on the highest platform
  * it can step onto, else on the island (under a platform: stopped where it is too
- * low to pass).
+ * low to pass). The decks (island.json's `decks`: the roadways along a curved line,
+ * over the void) are platforms too: the same PlatformSet, the same rules (their
+ * piers walls for a kart under them).
  */
 export interface IslandTunnel {
   /** Its portals: x, y (map px), the floor's height there (px) */
@@ -166,7 +168,11 @@ export class TunnelTerrain implements TerrainProvider {
   constructor(private readonly island: Island) {
     this.open = (island.info.tunnels ?? []).filter((tunnel) => tunnel.open);
     const platforms = island.info.platforms ?? [];
-    this.platforms = platforms.length > 0 ? new PlatformSet(platforms) : null;
+    const decks = island.info.decks ?? [];
+    this.platforms =
+      platforms.length + decks.length > 0
+        ? new PlatformSet(platforms, decks)
+        : null;
   }
 
   /**
@@ -362,6 +368,14 @@ export class TunnelTerrain implements TerrainProvider {
     });
   }
 
+  /**
+   * On a platform or a deck at (x, y), at the height attended: over whatever the
+   * island has there (a gulf, the water)
+   */
+  perchedAt(x: number, y: number): boolean {
+    return this.perched(x, y) !== null;
+  }
+
   /** Under a tunnel's vault at (x, y): in its tube (no rain there, a road) */
   sheltered(x: number, y: number): boolean {
     const at = this.within(x, y);
@@ -400,6 +414,10 @@ export class TunnelTerrain implements TerrainProvider {
     const on = this.perched(x, y);
     if (on) {
       return on.rim ? 0 : this.island.info.roadGround;
+    }
+    // (under a deck: its piers)
+    if (platforms.pier(x, y, this.level)) {
+      return 0;
     }
     const height = this.island.heightAt(x, y);
     const over = platforms.over(x, y, this.level);
