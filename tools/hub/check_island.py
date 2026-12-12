@@ -978,12 +978,12 @@ def main():
     if pad_wrong:
         problems.append("%d boost pads wrong, first: %s" % (len(pad_wrong), ", ".join(
             "(%d, %d) %s" % (p[0], p[1], why) for p, why in pad_wrong[:6])))
-    # The props driven onto (platforms.py): their ramps' grade and feet, their jumps'
-    # landings at every speed, nothing in their corridors
+    # The props driven onto (platforms.py): their jumps' landings at every speed,
+    # nothing in their corridors nor round the ship
     platforms = info.get("platforms", [])
     platform_wrong = platform_faults(platforms, h, a, props, types, cell)
-    report["platforms"] = "%d strips, %d ramps' pieces, %d jumps (%d wrong)" % (
-        len(platforms), sum("draw" in p for p in platforms),
+    report["platforms"] = "%d strips, %d surfaces, %d jumps (%d wrong)" % (
+        sum("a" in p for p in platforms), sum("heights" in p for p in platforms),
         sum("launch" in p for p in platforms), len(platform_wrong))
     if platform_wrong:
         problems.append("%d platforms wrong, first: %s" % (
