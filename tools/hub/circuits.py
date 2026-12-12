@@ -574,6 +574,9 @@ CIRCUITS = [
         "anti_gravity": [{"corner": (832, 1152), "radius": 100, "lead": 50,
                           "half": 46, "curb": 4, "angle": 82, "flat": 0.3}],
         "zone_neon": (90, 250, 214),
+        # (raced on the island itself, in its crater, under a dome: circuit_races.py;
+        # the dome's wall 60 px beyond its road's edge: inside the crater's wall)
+        "island_race": {"margin": 60},
         # (its slabs seen when it snows on the taiga: no cover of snow on its ground)
         "swept": True,
     },
