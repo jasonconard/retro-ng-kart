@@ -250,6 +250,8 @@ const RESPAWN_DELAY = 1600;
 const SAFE_TICKS = 20;
 /** ...this far from a circuit's gulf at least (px) */
 const SAFE_CLEAR = 24;
+/** ...nor this far out of the portals of a tunnel through a rock in the water (px) */
+const SAFE_PORTAL = 60;
 /** Wading through the shallows (island.ts wadeAt, hub-wade.ts): how fast the kart sinks to its depth (ms) */
 const WADE_SINK_SMOOTHING = 120;
 /** A site's name shows within this distance (map px) */
@@ -1250,8 +1252,10 @@ export class HubService {
       !player.airborne &&
       this.wade === 0 &&
       terrain.ground(player.x, player.y) > 0.5 &&
-      // (not on a bridge: fallen off it, back on the ground before it)
+      // (not on a bridge: fallen off it, back on the ground before it; nor in a
+      // tunnel between two bridges, nor at its mouths: on the bank before them)
       (this.island.attrAt(player.prevX, player.prevY) & ATTR_BRIDGE) === 0 &&
+      !terrain.openNear(player.prevX, player.prevY, SAFE_PORTAL) &&
       this.safeGround(player.prevX, player.prevY)
     ) {
       // (a little behind: not on the very edge of the water)
