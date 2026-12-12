@@ -108,7 +108,7 @@ MARK_APART = 14.0
 MARK_SOFT = {"grass", "flowers", "birds", "butterflies", "wisps", "mist"}
 MARK_SLOPE = 0.9
 #: Their size (%), their turn off the stream's way (degrees)
-MARK_SCALE = (105, 125)
+MARK_SCALE = (60, 72)
 MARK_TURN = 14.0
 #: The heights' unit as exported
 HEIGHT_UNIT = 0.1
