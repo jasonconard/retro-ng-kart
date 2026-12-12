@@ -407,6 +407,16 @@ on what lies within a few cells of it).
   band is now a 14 px rim (46 before), so deep water is blue up to its banks and the
   light water is the one the kart can drive in. One texture read more than before,
   no new texture. The maps (minimap.png, map.png) draw it in `SHALLOW_COLOR`.
+- Seen from afar (`hub-far.ts`, the coarse island beyond the chunks): its rivers' and
+  lakes' facets take the water's own tones in the far ground's shader (`hub-water.ts`
+  `FAR_WATER`: the shore map read once, on the water's facets only: the shore's rim,
+  the open blue, the deep, a tinted lake's box, the shallows and the fords lighter;
+  no foam, no wobble), times FAR_GAIN (the water material's light over the ground's on
+  a flat facet). Before, they were all in the shallows' turquoise: a river turned from
+  turquoise to blue where the chunks begin (~3 000 px). The far ground is drawn on
+  both sides, as the chunks (its facets wind clockwise seen from above): with its
+  front faces alone, the land seen from a height was left out and the sea's plane
+  under it showed white (its foam) in its place.
 - `far_terrain.py` drops the bits from far.bin (no kart afar). An older region file has
   them all 0: all its water deep, as before.
 - The engine (`island.ts`): a point's depth share (land 0, levels 1/3, 2/3, 1, deep 2)
@@ -440,6 +450,18 @@ heights and the shallows are written).
   valid point between 400 and 780 px on (the least cut, the nearest to the target);
   none there: the first valid point further down.
 - island.json `fords`: [x, y, the stream's way (degrees), the water's width, river].
+- The marks (`place_ford_marks`, `SEED + 2890`, after everything else, the animals
+  too: they move nothing): on each bank a small thing the ford is known by, a variant
+  of `gardenprop` (no new type, no draw call more): two stakes, a rope and a red and
+  white pennant flying down the stream (16); in the stony biomes (MARK_CAIRN_BIOMES) a
+  cairn of river stones, its top one painted red (32). On the dry bank MARK_BACK (18
+  to 28) px behind the waterline, at the band's edge (MARK_ALONG 34 to 44 px from its
+  middle, upstream first, then downstream, each try a little further), MARK_DRY px
+  from any water, off the roads' and trails' ribbons (MARK_ROAD px beyond), the
+  bridges, the tunnels, the circuits' squares, MARK_APART px from any other prop.
+  The stakes stop nothing, the cairn hardly (its foot: `island.ts` SOLID_VARIANTS);
+  a poorer model afar (FAR_MODELS). Today: 102 marks (9 cairns), 2 banks without
+  (in a circuit's square).
 
 Today: 23 on the Grand fleuve (the first at (14 541, 5 378), then (13 194, 6 357),
 (12 125, 7 589)... down to (13 424, 19 309)), 20 on the Rivière de la jungle

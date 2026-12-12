@@ -36,7 +36,7 @@ slope on both sides so that the kart drives in and out.
   pennant, MARK_STAKES; a cairn in the stony biomes, MARK_CAIRN), on the dry bank
   MARK_BACK px behind the waterline, at the band's edge (MARK_ALONG px from its middle,
   upstream if it can: the way through stays open), off the water, the roads and
-  trails, the circuits and every other prop. Nothing stops the kart on them
+  trails, the circuits and every other prop. The stakes stop nothing, the cairn hardly
   (island.ts SOLID_VARIANTS). Placed after everything else (the animals too): they
   move nothing.
 

@@ -6931,33 +6931,33 @@ function hedge(b: LowPolyBuilder) {
  * along x (4), a fruit tree (8). And the fords' marks on the rivers' banks (fords.py
  * FORD_MARKS; nothing stops the kart there, island.ts SOLID_VARIANTS): two stakes
  * driven in the bank, a rope between them, a red and white pennant flying +x on the
- * taller one (16); in the stony biomes a cairn of river stones, its top one painted
- * red (32)
+ * taller one (16, 22 high: seen over the grass and the reeds); in the stony biomes a
+ * cairn of river stones, its top one painted red (32, its foot a small solid)
  */
 function gardenPropParts(b: LowPolyBuilder, part: PropPart) {
   part(16, 1, 0, () => {
-    b.prism([-2.3, 0, -1.5], [-2.5, 0.2, 6], 0.55, 0.42, 4, WOOD, WOOD_LIGHT);
-    b.prism([2.2, 0, -1.5], [2.4, -0.2, 10.2], 0.55, 0.4, 4, WOOD_DARK, WOOD);
-    b.prism([-2.45, 0.15, 5.2], [2.35, -0.15, 6.4], 0.14, 0.14, 3, ROPE);
+    b.prism([-5, 0, -3], [-5.4, 0.4, 13], 1.2, 0.9, 4, WOOD, WOOD_LIGHT);
+    b.prism([4.8, 0, -3], [5.2, -0.4, 22], 1.2, 0.85, 4, WOOD_DARK, WOOD);
+    b.prism([-5.3, 0.3, 11.2], [5.1, -0.3, 13.6], 0.3, 0.3, 3, ROPE);
     // (the pennant: two steps, as a pixel art flag)
-    b.box([4.1, -0.2, 7.6], 3, 0.2, 2.2, 0, FORD_PENNANT);
-    b.box([6.4, -0.2, 8.1], 1.6, 0.2, 1.2, 0, FORD_PENNANT_TIP);
+    b.box([9, -0.4, 16.2], 6.6, 0.4, 4.8, 0, FORD_PENNANT);
+    b.box([14, -0.4, 17.3], 3.4, 0.4, 2.6, 0, FORD_PENNANT_TIP);
     for (const [x, y, r] of [
-      [-3.3, 0.8, 0.9],
-      [1.2, -1.1, 0.75],
-      [3.3, 0.7, 0.6],
+      [-7.2, 1.8, 2],
+      [2.6, -2.4, 1.6],
+      [7.2, 1.6, 1.3],
     ]) {
       b.blob([x, y, 0], r, r * 0.7, FORD_STONE, 0.2);
     }
   });
   part(32, 1, 0, () => {
-    b.blob([0, 0, 0.6], 2.7, 1.5, FORD_STONE_DARK, 0.18);
-    b.blob([0.3, 0.2, 2.3], 2, 1.2, FORD_STONE, 0.18);
-    b.blob([-0.2, 0, 3.8], 1.45, 1, FORD_STONE_DARK, 0.15);
-    b.blob([0.1, 0.1, 5], 1, 0.8, FORD_STONE, 0.15);
-    b.blob([0, 0, 6], 0.7, 0.6, FORD_PENNANT, 0.1);
-    b.blob([2.9, -1.2, 0], 0.9, 0.6, FORD_STONE, 0.2);
-    b.blob([-2.6, 1.6, 0], 0.7, 0.5, FORD_STONE_DARK, 0.2);
+    b.blob([0, 0, 1.2], 5.6, 3.1, FORD_STONE_DARK, 0.18);
+    b.blob([0.6, 0.4, 4.8], 4.2, 2.5, FORD_STONE, 0.18);
+    b.blob([-0.4, 0, 8], 3, 2.1, FORD_STONE_DARK, 0.15);
+    b.blob([0.2, 0.2, 10.6], 2.1, 1.7, FORD_STONE, 0.15);
+    b.blob([0, 0, 12.8], 1.5, 1.3, FORD_PENNANT, 0.1);
+    b.blob([6, -2.5, 0], 1.9, 1.2, FORD_STONE, 0.2);
+    b.blob([-5.4, 3.3, 0], 1.5, 1, FORD_STONE_DARK, 0.2);
   });
   part(1, 1, 0, () => {
     // (an A frame at each end, a beam, two ropes, a seat)
@@ -16787,13 +16787,13 @@ const FAR_MODELS: Record<
       });
       part(16, 1, 0, () => {
         // (a ford's mark: its taller stake, its pennant)
-        b.box([2.3, 0, -1.5], 0.9, 0.9, 11.7, 0, WOOD_DARK);
-        b.box([4.6, -0.2, 7.6], 4, 0.2, 2.2, 0, FORD_PENNANT);
+        b.box([5, 0, -3], 1.9, 1.9, 25, 0, WOOD_DARK);
+        b.box([10, -0.4, 16.2], 8.6, 0.4, 4.8, 0, FORD_PENNANT);
       });
       part(32, 1, 0, () => {
         // (its cairn: a cone of stones, its red top)
-        b.prism([0, 0, -0.5], [0, 0, 5.4], 2.6, 0.9, 4, FORD_STONE_DARK);
-        b.box([0, 0, 5.4], 1, 1, 1, 0, FORD_PENNANT);
+        b.prism([0, 0, -1], [0, 0, 11.6], 5.6, 1.9, 4, FORD_STONE_DARK);
+        b.box([0, 0, 11.6], 2.2, 2.2, 2.2, 0, FORD_PENNANT);
       });
     },
   },

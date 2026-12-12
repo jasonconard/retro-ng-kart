@@ -242,7 +242,7 @@ describe("hub props: the poorer models afar", () => {
     const model = propModel("gardenprop")!;
     model.computeBoundingBox();
     expect(model.boundingBox!.max.z).toBeGreaterThan(10);
-    expect(model.boundingBox!.max.z).toBeLessThan(20);
+    expect(model.boundingBox!.max.z).toBeLessThan(26);
   });
 
   it("draws a prop in its poorer model beyond FAR_MODEL_FROM only", () => {
