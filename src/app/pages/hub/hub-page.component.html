@@ -104,6 +104,21 @@
 
   @if (hub.raceHud(); as race) {
     <app-hub-race-hud [hud]="race" [touch]="isTouchScreen" />
+    <!-- Its objects and its slipstream: the races' own HUD (shared) -->
+    @if (race.items) {
+      <app-power-slot
+        class="race-power"
+        [power]="race.power"
+        [uses]="race.powerUses"
+        [rolling]="race.powerRolling"
+        [keyHint]="!isTouchScreen"
+      />
+    }
+    <app-race-fx
+      [poisoned]="race.poisoned"
+      [slipstream]="hub.raceSlipstream()"
+      [slipstreamBoost]="hub.raceSlipstreamBoost()"
+    />
   }
 
   @if (showMinimap()) {
@@ -191,6 +206,23 @@
   @if (showTouch()) {
     <kart-stick></kart-stick>
     <div class="touch-buttons" [class.left]="buttonsLeft()">
+      @if (hub.raceHud()?.items) {
+        <!-- A race with objects: the races' object button -->
+        <button
+          class="touch-btn item"
+          type="button"
+          aria-label="Objet"
+          (touchstart)="touch($event, keys.obj, true)"
+          (touchend)="touch($event, keys.obj, false)"
+          (touchcancel)="touch($event, keys.obj, false)"
+        >
+          @if (racePower(); as item) {
+            <img [src]="item.icon" alt="" />
+          } @else {
+            ?
+          }
+        </button>
+      }
       <button
         class="touch-btn brake"
         type="button"

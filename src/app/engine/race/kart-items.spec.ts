@@ -1,0 +1,197 @@
+import { Actions } from "../ai/ai-driver";
+import { Driver } from "../models/driver";
+import { MoveAction, Racer } from "../models/racer";
+import { SoundKey } from "../models/sound";
+import {
+  PowerKey,
+  clearItems,
+  poisonAi,
+  powerSound,
+  rankShare,
+  swapKarts,
+  topSpeed,
+} from "./kart-items";
+import {
+  DRAFT_BOOST,
+  DRAFT_BOOST_TIME,
+  DRAFT_TICKS,
+  inSlipstream,
+  slipstreamGauge,
+  updateSlipstream,
+} from "./slipstream";
+
+function kart(x: number, y: number, angle = 0): Racer {
+  const racer = new Racer({
+    driver: { stats: { speed: 3, traction: 3, handling: 3 } } as Driver,
+    rotation: 0,
+    difficulty: 150,
+  });
+  racer.x = x;
+  racer.y = y;
+  racer.angle = angle;
+  racer.fallStart = -1;
+  return racer;
+}
+
+describe("the races' objects (kart-items)", () => {
+  it("the object key: one use per press, dropped behind when held back", () => {
+    const uses: string[] = [];
+    const items = {
+      use: (_racer: Racer, _now: number, aim: "forward" | "back" = "forward") =>
+        uses.push(aim),
+    };
+    const key = new PowerKey();
+    const racer = kart(0, 0);
+    const pressed: Actions = { [MoveAction.object]: true };
+    key.press(items, racer, pressed, 0);
+    key.press(items, racer, pressed, 16);
+    expect(uses).toEqual(["forward"]);
+    key.press(items, racer, {}, 32);
+    key.press(items, racer, { ...pressed, [MoveAction.go_backward]: true }, 48);
+    expect(uses).toEqual(["forward", "back"]);
+    // (a new race: the key as never pressed)
+    key.release();
+    key.press(items, racer, pressed, 64);
+    expect(uses).toHaveLength(3);
+    // (a race without objects: nothing to use)
+    key.release();
+    expect(() => key.press(null, racer, pressed, 80)).not.toThrow();
+  });
+
+  it("a poisoned AI zigzags, a healthy one keeps its line", () => {
+    const racer = kart(0, 0);
+    const actions: Actions = {
+      [MoveAction.go_forward]: true,
+      [MoveAction.no_turn]: true,
+    };
+    expect(poisonAi(racer, actions, 1000)).toBe(actions);
+    racer.poisonUntil = 5000;
+    const left = poisonAi(racer, actions, 0);
+    const right = poisonAi(racer, actions, 260);
+    expect(left[MoveAction.go_forward]).toBe(true);
+    expect(left[MoveAction.turn_left]).toBe(true);
+    expect(left[MoveAction.no_turn]).toBe(false);
+    expect(right[MoveAction.turn_right]).toBe(true);
+    expect(right[MoveAction.turn_left]).toBe(false);
+  });
+
+  it("two karts swapped: their places and their progress, not their objects", () => {
+    const a = kart(10, 20, 1);
+    const b = kart(300, 400, 2);
+    a.turn = 2;
+    a.nbCheckpoint = 17;
+    a.power = "oil";
+    b.turn = 1;
+    b.nbCheckpoint = 9;
+    swapKarts(a, b);
+    expect([a.x, a.y, a.angle, a.turn, a.nbCheckpoint]).toEqual([
+      300, 400, 2, 1, 9,
+    ]);
+    expect([b.x, b.y, b.angle, b.turn, b.nbCheckpoint]).toEqual([
+      10, 20, 1, 2, 17,
+    ]);
+    expect(a.power).toBe("oil");
+    expect(b.power).toBeNull();
+  });
+
+  it("a kart's place for the draw: 0 the first, 1 the last", () => {
+    const karts = [kart(0, 0), kart(0, 0), kart(0, 0)];
+    expect(rankShare(karts, karts[0])).toBe(0);
+    expect(rankShare(karts, karts[1])).toBe(0.5);
+    expect(rankShare(karts, karts[2])).toBe(1);
+    expect(rankShare([karts[0]], karts[0])).toBe(0.5);
+    expect(rankShare(karts, kart(0, 0))).toBe(0.5);
+  });
+
+  it("the sounds of an object taken and used; a kart let go holds nothing", () => {
+    expect(powerSound("pickup")).toBe(SoundKey.bonus);
+    expect(powerSound("use")).toBe(SoundKey.superbonus);
+    expect(powerSound("hit")).toBeNull();
+    const racer = kart(0, 0);
+    racer.power = "shuriken";
+    racer.powerUses = 2;
+    racer.powerRollUntil = 900;
+    racer.shieldUntil = 5000;
+    racer.poisonUntil = 5000;
+    racer.draftTicks = 30;
+    clearItems(racer);
+    expect([
+      racer.power,
+      racer.powerUses,
+      racer.powerRollUntil,
+      racer.shieldUntil,
+      racer.poisonUntil,
+      racer.draftTicks,
+    ]).toEqual([null, 0, -1, -1, -1, 0]);
+  });
+});
+
+describe("the slipstream", () => {
+  it("is right behind another kart: not beside it, not too close, not too far", () => {
+    // (heading +y: angle 0)
+    const me = kart(0, 0);
+    expect(inSlipstream(me, [me, kart(0, 40)])).toBe(true);
+    expect(inSlipstream(me, [me, kart(4, 40)])).toBe(true);
+    expect(inSlipstream(me, [me, kart(15, 40)])).toBe(false);
+    expect(inSlipstream(me, [me, kart(0, 5)])).toBe(false);
+    expect(inSlipstream(me, [me, kart(0, 90)])).toBe(false);
+    expect(inSlipstream(me, [me, kart(0, -40)])).toBe(false);
+    const fallen = kart(0, 40);
+    fallen.fallStart = 10;
+    expect(inSlipstream(me, [me, fallen])).toBe(false);
+    expect(inSlipstream(me, [me])).toBe(false);
+  });
+
+  it("fills the gauge of a kart going fast behind another, then boosts it", () => {
+    const me = kart(0, 0);
+    const ahead = kart(0, 40);
+    const racers = [me, ahead];
+    const top = topSpeed(me);
+    expect(top).toBeGreaterThan(0);
+    const bonuses: [Racer, number, number][] = [];
+    const boosted: Racer[] = [];
+    const step = () =>
+      updateSlipstream(
+        racers,
+        topSpeed,
+        (racer, amount, duration) => bonuses.push([racer, amount, duration]),
+        (racer) => boosted.push(racer)
+      );
+    // (too slow: nothing)
+    me.speed = top * 0.5;
+    step();
+    expect(me.draftTicks).toBe(0);
+    me.speed = top * 0.9;
+    for (let i = 0; i < DRAFT_TICKS - 1; i++) {
+      step();
+    }
+    expect(me.draftTicks).toBe(DRAFT_TICKS - 1);
+    expect(slipstreamGauge(me)).toBe(1);
+    expect(bonuses).toHaveLength(0);
+    step();
+    expect(bonuses).toEqual([[me, DRAFT_BOOST, DRAFT_BOOST_TIME]]);
+    expect(boosted).toEqual([me]);
+    expect(me.draftTicks).toBe(0);
+    expect(slipstreamGauge(me)).toBe(0);
+    expect(ahead.draftTicks).toBe(0);
+  });
+
+  it("empties twice as fast out of the slipstream", () => {
+    const me = kart(0, 0);
+    const ahead = kart(0, 40);
+    me.speed = topSpeed(me);
+    const step = () => updateSlipstream([me, ahead], topSpeed, () => undefined);
+    for (let i = 0; i < 20; i++) {
+      step();
+    }
+    expect(me.draftTicks).toBe(20);
+    expect(slipstreamGauge(me)).toBe(0.3);
+    ahead.x = 60;
+    step();
+    expect(me.draftTicks).toBe(18);
+    for (let i = 0; i < 20; i++) {
+      step();
+    }
+    expect(me.draftTicks).toBe(0);
+  });
+});

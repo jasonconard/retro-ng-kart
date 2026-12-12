@@ -117,11 +117,6 @@ $quit: 128px;
     top: $under;
   }
 
-  // (no F key)
-  .hud-power-name kbd {
-    display: none;
-  }
-
   // The speedometer: at the bottom between the thumbs, just right of the kart (toward
   // the buttons: the kart stays in view); the frames per second under the kart
   .hud-speedometer {

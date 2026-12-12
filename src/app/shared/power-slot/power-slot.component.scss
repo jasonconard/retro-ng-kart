@@ -1,0 +1,77 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 64px;
+  height: 64px;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-radius: 14px;
+  background: rgba(10, 6, 20, 0.6);
+  pointer-events: none;
+}
+
+:host(.full) {
+  border-color: #ff4fa0;
+  box-shadow: 0 0 14px rgba(255, 79, 160, 0.6);
+}
+
+img {
+  image-rendering: pixelated;
+}
+
+// The slot machine: the icons scroll fast (the last one = the first: no jump)
+.reel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+
+  img {
+    flex: none;
+    width: 58px;
+    height: 58px;
+    animation: power-reel 0.6s linear infinite;
+  }
+}
+
+@keyframes power-reel {
+  to {
+    transform: translateY(-1200%);
+  }
+}
+
+.icon {
+  width: 58px;
+  height: 58px;
+}
+
+.power-in {
+  animation: power-in 400ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+@keyframes power-in {
+  from {
+    transform: scale(0.3) rotate(-30deg);
+  }
+}
+
+.uses {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 2px 5px;
+  border-radius: 8px;
+  background: #ff4fa0;
+  color: white;
+  font-size: 14px;
+}
+
+.name {
+  position: absolute;
+  top: 70px;
+  color: white;
+  font-size: 13px;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.7);
+}

@@ -1,0 +1,24 @@
+@if (rolling()) {
+  <div class="reel">
+    @for (icon of icons; track icon) {
+      <img [src]="icon" alt="" />
+    }
+    <img [src]="icons[0]" alt="" />
+  </div>
+} @else if (info(); as item) {
+  <img
+    class="icon"
+    animate.enter="power-in"
+    [src]="item.icon"
+    [alt]="item.name"
+  />
+  @if (uses() > 1) {
+    <span class="uses">×{{ uses() }}</span>
+  }
+  <span class="name"
+    >{{ item.name }}
+    @if (keyHint()) {
+      <app-key-cap key="F" />
+    }
+  </span>
+}

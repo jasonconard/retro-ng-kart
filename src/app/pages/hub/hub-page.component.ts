@@ -31,6 +31,9 @@ import { AppVisibilityService } from "../../shared/services/app-visibility.servi
 import { HubPauseMenuComponent } from "./hub-pause-menu/hub-pause-menu.component";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { Driver } from "../../engine/models/driver";
+import { POWERS } from "../../engine/models/power";
+import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
+import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import { HubProfileChoice } from "../../engine/hub/hub-profile";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 
@@ -82,6 +85,8 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     HubRaceHudComponent,
     RaceResultComponent,
     TimePipe,
+    PowerSlotComponent,
+    RaceFxComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -112,6 +117,11 @@ export class HubPageComponent implements OnDestroy {
   /** The touch controls: on a touch screen, unless a pad is played with */
   readonly showTouch = computed(() => this.isTouchScreen && !this.pad.active());
   readonly keys = ControlsKey;
+  /** A race on the island: the object the kart holds, once drawn (the touch button's) */
+  readonly racePower = computed(() => {
+    const hud = this.hub.raceHud();
+    return hud?.power && !hud.powerRolling ? POWERS[hud.power] : null;
+  });
   readonly showFps = computed(() => this.settings().showFps);
   readonly showMinimap = computed(() => this.settings().showMinimap);
   readonly showSpeedometer = computed(() => this.settings().showSpeedometer);
@@ -448,12 +458,13 @@ export class HubPageComponent implements OnDestroy {
 
   /**
    * The circuit's race run on the island (HubService.startRace): its own number of
-   * laps, the cylinder class chosen in the pause menu, no object yet
+   * laps, the cylinder class chosen in the pause menu, its item boxes (the races'
+   * rules)
    */
   private launchOnIsland(site: IslandSite) {
     this.launching = true;
     this.state.circuitId.set(site.id);
-    const rules = { ...this.state.raceRules(), items: false };
+    const rules = this.state.raceRules();
     clearTimeout(this.teleportTimer);
     void this.hub.startRace(site.id, rules).then((started) => {
       this.launching = false;

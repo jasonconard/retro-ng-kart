@@ -1,0 +1,14 @@
+@if (poisoned()) {
+  <div class="poison" aria-hidden="true"></div>
+}
+
+@if (slipstream() > 0) {
+  <div class="wind" aria-hidden="true" [style.--draft]="slipstream()"></div>
+}
+@if (slipstreamBoost(); as boost) {
+  <div
+    class="wind burst"
+    aria-hidden="true"
+    [kartReplayAnimation]="boost"
+  ></div>
+}
