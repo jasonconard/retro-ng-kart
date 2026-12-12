@@ -13,10 +13,10 @@ const ACCELERATION_PER_STAT = 0.55;
 const ACCELERATION_FADE = 0.65;
 const BACK_RATE = 0.6;
 /** Speed lost per tick: braking, lifting off, both pedals (down to a share of the top) */
-const BRAKE = 5;
+export const BRAKE = 5;
 const COAST = 1.6;
 const BRAKE_TURN = 2.2;
-const BRAKE_TURN_SPEED = 0.72;
+export const BRAKE_TURN_SPEED = 0.72;
 const OVER_SPEED_DECAY = 2.5;
 
 @Injectable({

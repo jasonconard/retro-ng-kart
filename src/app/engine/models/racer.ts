@@ -28,6 +28,20 @@ export interface AiState {
    * far behind (the race stays close). Default 1.
    */
   pace?: number;
+  /**
+   * A drift: the side the jump key is held for (1 left, -1 right; 0 or none: no
+   * drift), the ticks since the hop
+   */
+  drift?: number;
+  driftTicks?: number;
+  /** The last corner (LineShape.corners) it chose to drift in or not */
+  corner?: number;
+  /** Its dice (drifting a corner or not), rolled from this */
+  seed?: number;
+  /** Ticks left to get away from a wall just hit head-on */
+  hitTicks?: number;
+  /** Ticks left to come back to the line after a wall (aiming close ahead on it) */
+  rejoinTicks?: number;
 }
 
 export const ROTATION_BASE_RATIO = 0.5;
