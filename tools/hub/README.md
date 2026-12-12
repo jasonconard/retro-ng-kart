@@ -2713,6 +2713,25 @@ north-east corner, the grid. 4 263 px (the ring: 3 700). On the island: the high
   strength 0.3 for a brazier's 1.0, spread 0.8 cell; in the crater's own light box).
   The mist lighter near the track (`valhalla_decor.py` MIST: 190 to 360 px from the
   centreline, 180 to 300 %: 12 sheets for 28, on the lake).
+- After 0.1.15 (a player's bug: put back while still on the cliff's top). The `pit`
+  mask was drawn from the crater's numbers alone, grown by two cells, while the
+  island's ground has a point every 16 px: the fall's top is where those points put
+  it. `crater_pit` now reads the island's heights as exported: but the lake's bottom
+  itself (water, scree, rocks, and the decks' sides beyond their railings, over the
+  void: `bottom`), a cell is in the gulf only where the ground is PIT_DROP 10 px
+  under the track at its middle and PIT_BRINK 6 px at its highest corner; the
+  track's height there the lowest within PIT_NEAR 60 px more than its nearest point
+  (on a slope the track further down is no higher). Swept along the racing line,
+  walking across both ways while the ground stays within 6 px of the track's height
+  (to the railings on a deck): 847 cells of the mask reached before, 5 after, all
+  beside a bridge's end. Driving
+  about, the last safe place is not taken in an `open` tunnel nor SAFE_PORTAL 60 px
+  out of its portals either (`TunnelTerrain.openNear`): a fall from a bridge behind
+  a tunnel puts the kart back on the bank before the passage's first bridge. The
+  track's stone and the planks meet at the eight bridges' ends: the decal stops by
+  the island's own squares with a deck's point at a corner (`detour_courses`'
+  `_DECKS`, DECK_CELL, DECK_EDGE: the sheer facets are all in them), in place of a
+  margin round the decks, and the planks reach DECK_ONTO 20 to 26 px onto the bank.
 - `divider`: a low wall of rune blocks (`valhalla_decor.py`, solid) between the last
   ramp and the grid's straight, 45 px apart side by side there; a wall of the race's
   grounds too (`circuit_races.py` DIVIDER_HALF: no checkpoint's line drawn across).

@@ -272,7 +272,7 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
                     spec["id"], int(slopes.sum())))
                 # (its gulf: a kart fallen off its lap is put back on it)
                 from valhalla_crater import PIT_CELL, crater_pit
-                pit = crater_pit(spec)
+                pit = crater_pit(spec, heights, cell)
                 if pit is not None:
                     group["pit"] = {**encode_walls(spec, pit[0]), "x": pit[1][0],
                                     "y": pit[1][1], "cell": PIT_CELL}
