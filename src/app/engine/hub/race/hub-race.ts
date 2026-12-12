@@ -1,9 +1,8 @@
-import { Actions, findLineIndex, getAiActions } from "../../ai/ai-driver";
+import { Actions, getAiActions } from "../../ai/ai-driver";
 import {
   RespawnPoint,
   Stall,
   lineProgress,
-  missedCheckpoint,
   respawnPoint,
   stalled,
 } from "../../ai/respawn";
@@ -26,10 +25,13 @@ import {
   swapKarts,
   topSpeed,
 } from "../../race/kart-items";
+import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
 import { PowerId } from "../../models/power";
 import { CARRY_RELEASE, CarryPath, carryPose } from "../../world/magnets";
-import { HubRaceCourse, crosses, insidePolygon } from "./hub-race-data";
+import { HubRaceCourse, insidePolygon } from "./hub-race-data";
+
+export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
 
 /**
  * A race run on the island itself (the player asked: « Courses directement sur l'île,
@@ -55,7 +57,8 @@ import { HubRaceCourse, crosses, insidePolygon } from "./hub-race-data";
  * is neither its next checkpoint's nor the last one it validated (it cut the track
  * across, or drives the wrong way), or that is well past its next checkpoint on the
  * racing line without having driven through it (it went round its end), is carried
- * back to the last checkpoint it validated, by the magnet, as a kart off the road.
+ * back to the last checkpoint it validated, by the magnet, as a kart off the road:
+ * the races' one rule, on their maps too (race/missed-checkpoint.ts).
  */
 
 /** The start: 3, 2, 1 (ms), then "GO !" shown this long */
@@ -77,14 +80,6 @@ const PACE_AHEAD = 0.95;
 const PACE_BEHIND = 1.04;
 /** Ground under this value is a wall */
 const WALL = 0.05;
-/**
- * The player well past its next checkpoint on the line only counts as having missed it
- * within this distance of the line (px): further, it is off the road (carried back by
- * that rule), its nearest point of the line means nothing
- */
-export const MISSED_NEAR = 70;
-/** Carried back to the last checkpoint validated: this many points of the line past it */
-const VALIDATED_PAST = 2;
 /** Why a kart was carried back (the player's: shown on the HUD) this long (ms) */
 export const NOTICE_TIME = 2600;
 /**
@@ -165,43 +160,11 @@ interface Carry extends CarryPath {
   target: RespawnPoint;
 }
 
-/**
- * The index of a line (`gates`) the step from (fromX, fromY) to (toX, toY) drives
- * through that is neither the kart's next checkpoint (`next`) nor the one before it
- * (the last one validated, crossed again backing up), -1 when none: the kart cut the
- * track across or drives the wrong way
- */
-export function wrongGate(
-  gates: readonly Checkpoint[],
-  next: number,
-  fromX: number,
-  fromY: number,
-  toX: number,
-  toY: number
-): number {
-  const count = gates.length;
-  if (count < 3 || next < 0 || (fromX === toX && fromY === toY)) {
-    return -1;
-  }
-  const previous = (next + count - 1) % count;
-  for (let i = 0; i < count; i++) {
-    if (
-      i !== next &&
-      i !== previous &&
-      crosses(fromX, fromY, toX, toY, gates[i].a, gates[i].b)
-    ) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 export class HubRace {
   readonly player: Racer;
   /** The player's race over: its result */
   result: RaceResult | null = null;
   startTime: number;
-  private readonly gates: Checkpoint[];
   private readonly laps: number;
   private ticks = 0;
   private ranking: Racer[];
@@ -216,8 +179,8 @@ export class HubRace {
     Racer,
     { x: number; y: number; ticks: number }
   >();
-  /** Each kart's point of the racing line (the AIs keep theirs in `ai.lineIndex`) */
-  private playerLine = 0;
+  /** A checkpoint missed: the races' rule (it follows the player along the line) */
+  private readonly rule: MissedCheckpoints;
   private notice: HubRaceNotice | null = null;
   private noticeUntil = -1;
   private hudCache: HubRaceHud | null = null;
@@ -238,7 +201,7 @@ export class HubRace {
     now: number
   ) {
     this.player = racers[0];
-    this.gates = course.racingLine.sealedCheckpoints ?? course.checkpoints;
+    this.rule = new MissedCheckpoints(course.racingLine, course.checkpoints);
     this.laps = rules.laps ?? 3;
     this.startTime = now + (rules.countdown ? COUNTDOWN_DURATION : 0);
     this.lapStart = this.startTime;
@@ -251,7 +214,7 @@ export class HubRace {
         racer.ai.lineIndex = this.nearestIndex(racer);
       }
     }
-    this.playerLine = this.nearestIndex(this.player);
+    this.rule.placed(this.player, this.nearestIndex(this.player));
   }
 
   /** Before the start: the karts wait on the grid */
@@ -453,7 +416,7 @@ export class HubRace {
       if (racer.ai) {
         racer.ai.lineIndex = this.nearestIndex(racer);
       } else {
-        this.playerLine = this.nearestIndex(racer);
+        this.rule.placed(racer, this.nearestIndex(racer));
       }
       // (on the ground of its new place: on two levels, the one it now heads along)
       this.host.resetHeight(racer);
@@ -579,7 +542,7 @@ export class HubRace {
     if (racer.finishTime !== null && !racer.ai) {
       return;
     }
-    if (this.missed(racer, before)) {
+    if (this.rule.missed(racer, before)) {
       this.startCarry(racer, now, "missed");
       return;
     }
@@ -591,35 +554,6 @@ export class HubRace {
     } else if (racer.ai && (this.isWedged(racer) || this.isStalled(racer))) {
       this.startCarry(racer, now, "offroad");
     }
-  }
-
-  /**
-   * Has the kart missed its next checkpoint: it has just driven through another line
-   * (not the last one it validated), or it is well past it on the racing line
-   */
-  private missed(racer: Racer, before: number): boolean {
-    const line = this.course.racingLine;
-    const next = this.nextIndex(racer);
-    if (next < 0) {
-      return false;
-    }
-    // (a checkpoint validated by this move: its lines are the new ones)
-    if (
-      next === before &&
-      wrongGate(this.gates, next, racer.prevX, racer.prevY, racer.x, racer.y) >=
-        0
-    ) {
-      return true;
-    }
-    if (racer.ai) {
-      return missedCheckpoint(line, racer.ai.lineIndex, next);
-    }
-    this.playerLine = findLineIndex(racer, line, this.playerLine);
-    const point = line.points[this.playerLine];
-    return (
-      Math.hypot(point.x - racer.x, point.y - racer.y) <= MISSED_NEAR &&
-      missedCheckpoint(line, this.playerLine, next)
-    );
   }
 
   /** An AI no further along the line than STALL_TICKS ago */
@@ -666,16 +600,7 @@ export class HubRace {
 
   /** The line's point just past the last checkpoint the kart validated */
   validatedRespawn(racer: Racer): RespawnPoint {
-    const line = this.course.racingLine;
-    const indexes = line.checkpointIndexes;
-    const next = this.nextIndex(racer);
-    if (next < 0 || !indexes?.length) {
-      return this.nearestRespawn(racer);
-    }
-    const count = indexes.length;
-    const previous = indexes[(next + count - 1) % count];
-    const at = line.points[(previous + VALIDATED_PAST) % line.points.length];
-    return respawnPoint(line, at, next);
+    return this.rule.respawn(racer) ?? this.nearestRespawn(racer);
   }
 
   private startCarry(racer: Racer, now: number, why: HubRaceNotice) {
@@ -764,7 +689,7 @@ export class HubRace {
       racer.ai.stuckTicks = 0;
       racer.ai.recoverTicks = 0;
     } else {
-      this.playerLine = point.index;
+      this.rule.placed(racer, point.index);
     }
     this.host.resetHeight(racer);
     HubRace.savePrevious(racer);

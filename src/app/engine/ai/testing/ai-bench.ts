@@ -23,10 +23,11 @@ import { beltPush } from "../../world/belts";
 import { CARRY_RELEASE } from "../../world/magnets";
 import { Actions, getAiActions, nearestLineIndex } from "../ai-driver";
 import { computeRacingLine } from "../racing-line";
+import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import {
+  RespawnPoint,
   Stall,
   lineProgress,
-  missedCheckpoint,
   respawnPoint,
   stalled,
 } from "../respawn";
@@ -420,6 +421,9 @@ export function benchRace(
   const carried = new Map<Racer, number>();
   const wedged = new Map<Racer, { x: number; y: number; ticks: number }>();
   const stalls = new Map<Racer, Stall>();
+  // GameService.missedRule: the races' rule, a checkpoint missed
+  const rule = new MissedCheckpoints(line, checkpoints);
+  const targets = new Map<Racer, RespawnPoint>();
   const finished = new Set<Racer>();
   const speedSum = new Map<Racer, number>();
   const sliding = new Set<Racer>();
@@ -444,11 +448,14 @@ export function benchRace(
   const respawn = (racer: Racer) => {
     racer.respawned = true;
     stalls.delete(racer);
-    const point = respawnPoint(
-      line,
-      { x: racer.lastDryX, y: racer.lastDryY },
-      checkpoints.indexOf(racer.checkpoint)
-    );
+    const point =
+      targets.get(racer) ??
+      respawnPoint(
+        line,
+        { x: racer.lastDryX, y: racer.lastDryY },
+        checkpoints.indexOf(racer.checkpoint)
+      );
+    targets.delete(racer);
     racer.x = point.x;
     racer.y = point.y;
     racer.lastDryX = point.x;
@@ -477,7 +484,7 @@ export function benchRace(
   };
 
   // GameService.checkWater, checkOffroad
-  const checkGround = (racer: Racer, now: number) => {
+  const checkGround = (racer: Racer, now: number, nextBefore: number) => {
     const report = reports.get(racer);
     if (racer.airborne) {
       return;
@@ -509,6 +516,11 @@ export function benchRace(
         report.offroads++;
       }
     }
+    if (rule.missed(racer, nextBefore)) {
+      targets.set(racer, rule.respawn(racer));
+      carry(racer, now, "missed");
+      return;
+    }
     if (ticks >= OFFROAD_TICKS) {
       carry(racer, now, "offroad");
       return;
@@ -532,9 +544,7 @@ export function benchRace(
       racer.nbCheckpoint,
       next
     );
-    if (missedCheckpoint(line, racer.ai.lineIndex, next)) {
-      carry(racer, now, "missed");
-    } else if ((spot?.ticks ?? 0) >= STUCK_TICKS) {
+    if ((spot?.ticks ?? 0) >= STUCK_TICKS) {
       carry(racer, now, "wedged");
     } else if (stalled(stalls.get(racer), progress)) {
       carry(racer, now, "stalled");
@@ -601,6 +611,9 @@ export function benchRace(
         }
         continue;
       }
+      const before = rule.next(racer);
+      racer.prevX = racer.x;
+      racer.prevY = racer.y;
       const actions = getAiActions(racer, line, topSpeed(racer));
       countKeys(report, racer, actions);
       options.trace?.(racer, actions, now - origin);
@@ -628,7 +641,7 @@ export function benchRace(
           racerService.push(racer, push[0], push[1]);
         }
       }
-      checkGround(racer, now);
+      checkGround(racer, now, before);
     }
     bumpKarts(racers, out, (racer, dx, dy) => racerService.push(racer, dx, dy));
     slipstream();
