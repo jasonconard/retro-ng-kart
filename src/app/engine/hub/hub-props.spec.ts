@@ -1,3 +1,4 @@
+import { WILDLIFE } from "./hub-wildlife";
 import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
 import {
@@ -267,6 +268,23 @@ describe("hub props: the wildlife", () => {
     crabs: [1, true],
     wisps: [5, false],
     floatrock: [3, false],
+    // (the animals in their biomes, hub-wildlife.ts)
+    squirrel: [1, true],
+    monkey: [2, true],
+    crocodile: [1, true],
+    scorpion: [1, true],
+    reindeer: [3, true],
+    fox: [1, true],
+    owl: [1, true],
+    frog: [1, true],
+    flamingo: [3, true],
+    turtle: [1, true],
+    lizard: [1, true],
+    ibex: [1, true],
+    hare: [1, true],
+    parrot: [1, true],
+    bat: [4, true],
+    penguin: [3, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -284,6 +302,17 @@ describe("hub props: the wildlife", () => {
       expect(most + 1, type).toBe(count);
       expect(wings > 0, type).toBe(beats);
     }
+  });
+
+  it("keeps the animals' models light (a few hundred triangles each)", () => {
+    let total = 0;
+    for (const type of Object.keys(WILDLIFE)) {
+      const triangles = propModel(type)!.getAttribute("position").count / 3;
+      expect(triangles, type).toBeLessThanOrEqual(420);
+      total += triangles;
+    }
+    expect(Object.keys(WILDLIFE).length).toBe(16);
+    expect(total).toBeLessThan(2600);
   });
 });
 

@@ -1,7 +1,7 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
  * to find on island n°1. The places (43, docs/carnet/contenu.md with its grouping: the
- * lighthouses one entry, the heads with the colossi...) and the wildlife (10 species
+ * lighthouses one entry, the heads with the colossi...) and the wildlife (26 species
  * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
@@ -613,7 +613,8 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
 // ---- The wildlife ----
 
 /** The wildlife's filter groups (the Faune tab's left column) */
-export type CarnetFaunaGroup = "campagne" | "cote" | "bois" | "prairie";
+export type CarnetFaunaGroup =
+  "campagne" | "cote" | "bois" | "prairie" | "jungle" | "montagne" | "desert";
 
 export const CARNET_FAUNA_GROUPS: readonly {
   id: CarnetFaunaGroup;
@@ -623,6 +624,9 @@ export const CARNET_FAUNA_GROUPS: readonly {
   { id: "cote", name: "Côte et lacs" },
   { id: "bois", name: "Forêts et marais" },
   { id: "prairie", name: "Prairie et sakura" },
+  { id: "jungle", name: "La jungle" },
+  { id: "montagne", name: "Montagnes et neiges" },
+  { id: "desert", name: "Désert et volcan" },
 ];
 
 /** A species' picto (carnet-picto.component.ts) */
@@ -636,7 +640,23 @@ export type CarnetPicto =
   | "butterfly"
   | "fish"
   | "crab"
-  | "wisp";
+  | "wisp"
+  | "squirrel"
+  | "fox"
+  | "owl"
+  | "crocodile"
+  | "frog"
+  | "turtle"
+  | "flamingo"
+  | "monkey"
+  | "parrot"
+  | "reindeer"
+  | "ibex"
+  | "hare"
+  | "penguin"
+  | "scorpion"
+  | "lizard"
+  | "bat";
 
 export interface CarnetVariant {
   name: string;
@@ -787,6 +807,190 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     ],
     hours: "day",
   },
+  // ---- The animals in their biomes (hub-wildlife.ts, tools/hub/wildlife.py) ----
+  {
+    id: "ecureuil",
+    name: "Écureuil",
+    group: "bois",
+    description:
+      "Il monte, il descend, il remonte. Il a oublié où il a rangé ses noisettes.",
+    where: "Chênes des forêts et des prés",
+    picto: "squirrel",
+    tint: "#2f4a3a",
+    variants: [],
+  },
+  {
+    id: "renard",
+    name: "Renard",
+    group: "bois",
+    description:
+      "Il trottine, renifle, repart. Il fait semblant de ne pas t'avoir vu.",
+    where: "Forêts, prairies, vergers",
+    picto: "fox",
+    tint: "#6a3a1f",
+    variants: [],
+  },
+  {
+    id: "hibou",
+    name: "Hibou",
+    group: "bois",
+    description:
+      "Perché tout en haut d'un sapin, il tourne la tête sans bouger le reste. Seulement la nuit.",
+    where: "Sapins, la nuit",
+    picto: "owl",
+    tint: "#2a3350",
+    variants: [],
+    hours: "night",
+  },
+  {
+    id: "crocodile",
+    name: "Crocodile",
+    group: "bois",
+    description:
+      "On dirait un tronc qui flotte. Les troncs ne bâillent pas comme ça.",
+    where: "Marais, rivières de la jungle",
+    picto: "crocodile",
+    tint: "#2f5a3a",
+    variants: [],
+  },
+  {
+    id: "grenouille",
+    name: "Grenouille",
+    group: "bois",
+    description:
+      "Un nénuphar, un saut sur place, et elle regarde ailleurs. Une vie bien remplie.",
+    where: "Nénuphars des étangs",
+    picto: "frog",
+    tint: "#3e7a3a",
+    variants: [],
+  },
+  {
+    id: "tortue",
+    name: "Tortue",
+    group: "cote",
+    description:
+      "Elle fait le tour de sa plage. Reviens demain, elle aura presque fini.",
+    where: "Plages",
+    picto: "turtle",
+    tint: "#a8823a",
+    variants: [],
+  },
+  {
+    id: "flamant",
+    name: "Flamants roses",
+    group: "cote",
+    description:
+      "Trois dans l'eau jusqu'aux genoux, dont un sur une patte. Question d'équilibre.",
+    where: "Lagunes des plages",
+    picto: "flamingo",
+    tint: "#a83a6a",
+    variants: [],
+  },
+  {
+    id: "singe",
+    name: "Singes",
+    group: "jungle",
+    description:
+      "L'un grimpe au tronc, l'autre se balance sous les feuilles. Aucun ne tient le volant.",
+    where: "Arbres de la jungle",
+    picto: "monkey",
+    tint: "#1f6a3a",
+    variants: [],
+  },
+  {
+    id: "perroquet",
+    name: "Perroquets",
+    group: "jungle",
+    description:
+      "Trois couleurs à trouver. Perchés à la cime, ils font un tour d'honneur de temps en temps.",
+    where: "Cimes de la jungle",
+    picto: "parrot",
+    tint: "#1f6a3a",
+    variants: [
+      { name: "Rouge", color: "#e8483a" },
+      { name: "Bleu", color: "#4a8cf0" },
+      { name: "Vert", color: "#5ad05a" },
+    ],
+    hours: "day",
+  },
+  {
+    id: "renne",
+    name: "Rennes",
+    group: "montagne",
+    description:
+      "Un petit troupeau qui broute. De temps en temps, l'un lève la tête pour vérifier que c'est toujours toi.",
+    where: "Taïga, neiges",
+    picto: "reindeer",
+    tint: "#3a5a6a",
+    variants: [],
+  },
+  {
+    id: "bouquetin",
+    name: "Bouquetin",
+    group: "montagne",
+    description:
+      "Planté sur son rocher, deux petits bonds, demi-tour. La montagne lui appartient.",
+    where: "Rochers des montagnes",
+    picto: "ibex",
+    tint: "#5a5048",
+    variants: [],
+  },
+  {
+    id: "lievre",
+    name: "Lièvre des neiges",
+    group: "montagne",
+    description:
+      "Blanc sur blanc. On le repère quand il détale, puis il s'assoit, oreilles dressées.",
+    where: "Neiges, taïga",
+    picto: "hare",
+    tint: "#4a6a8a",
+    variants: [],
+  },
+  {
+    id: "manchot",
+    name: "Manchots",
+    group: "montagne",
+    description:
+      "Ils se dandinent en file sur la glace. Zéro adhérence, zéro stress.",
+    where: "Lacs gelés",
+    picto: "penguin",
+    tint: "#3a6a8a",
+    variants: [],
+  },
+  {
+    id: "scorpion",
+    name: "Scorpion",
+    group: "desert",
+    description:
+      "Il marche de côté, la queue en l'air. Mieux vaut le doubler large.",
+    where: "Désert, canyon rouge",
+    picto: "scorpion",
+    tint: "#a8703a",
+    variants: [],
+  },
+  {
+    id: "lezard",
+    name: "Lézard",
+    group: "desert",
+    description:
+      "Immobile sur sa pierre, quelques pompes, puis il file. Meilleur départ de l'île.",
+    where: "Canyon, terres arides, volcan",
+    picto: "lizard",
+    tint: "#8a5a3a",
+    variants: [],
+  },
+  {
+    id: "chauve-souris",
+    name: "Chauves-souris",
+    group: "desert",
+    description:
+      "Elles sortent à la nuit tombée et volent n'importe comment. C'est voulu.",
+    where: "Volcan, terres arides, la nuit",
+    picto: "bat",
+    tint: "#4a3a5a",
+    variants: [],
+    hours: "night",
+  },
   {
     id: "feu-follet",
     name: "Feu follet",
@@ -830,4 +1034,21 @@ export const CARNET_FAUNA_PROPS: Record<
   fish: { species: ["poisson"], variants: 2 },
   crabs: { species: ["crabe"], variants: 3 },
   wisps: { species: ["feu-follet"], variants: 3 },
+  // (hub-wildlife.ts: their tints are looks of one species, but the parrots' colors)
+  squirrel: { species: ["ecureuil"], variants: 1 },
+  monkey: { species: ["singe"], variants: 1 },
+  crocodile: { species: ["crocodile"], variants: 1 },
+  scorpion: { species: ["scorpion"], variants: 1 },
+  reindeer: { species: ["renne"], variants: 1 },
+  fox: { species: ["renard"], variants: 1 },
+  owl: { species: ["hibou"], variants: 1 },
+  frog: { species: ["grenouille"], variants: 1 },
+  flamingo: { species: ["flamant"], variants: 1 },
+  turtle: { species: ["tortue"], variants: 1 },
+  lizard: { species: ["lezard"], variants: 1 },
+  ibex: { species: ["bouquetin"], variants: 1 },
+  hare: { species: ["lievre"], variants: 1 },
+  parrot: { species: ["perroquet"], variants: 3 },
+  bat: { species: ["chauve-souris"], variants: 1 },
+  penguin: { species: ["manchot"], variants: 1 },
 };

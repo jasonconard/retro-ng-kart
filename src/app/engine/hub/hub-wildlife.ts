@@ -1,0 +1,1297 @@
+import type { Vector3 } from "three";
+import type { LowPolyBuilder, Vec } from "../world/lowpoly";
+import type { FaunaTrack } from "./hub-fauna-track";
+
+/**
+ * The island's animals in their biomes (tools/hub/wildlife.py): a squirrel on an oak's
+ * trunk, monkeys and a parrot in a jungle tree, an owl on a pine, crocodiles, frogs,
+ * flamingos, penguins, scorpions, lizards, reindeer, a hare, an ibex, a fox, a turtle,
+ * bats. As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
+ * low-poly model per type, drawn as instances, moved entirely in its vertex shader;
+ * no solid, no AI.
+ *
+ * Each has its model (its parts marked: WILD_PART), its motion (GLSL, see FAUNA) and
+ * its track (the same motion here, for the notebook's mirror and pointer: KEEP IN
+ * STEP), side by side.
+ */
+
+/** A part of a creature's model (hub-props.ts FaunaPart): its member, its mark */
+type Part = (member: number, mark: number, draw: () => void) => void;
+
+/** A creature type (hub-props.ts FAUNA) */
+export interface WildType {
+  build: (b: LowPolyBuilder, part: Part) => void;
+  motion: string;
+  tints: readonly (readonly [number, number, number])[];
+  reach: number;
+  /**
+   * The tree it lives on (its prop at the tree's own place, scale and turn): swaying
+   * in the wind as the tree does at its height (SWAY)
+   */
+  rides?: string;
+  /** Drawn within this share of the props' range (a small one: nearer than the rest) */
+  range?: number;
+}
+
+/** The marks of a model's parts (`hubWing` in the motions): what moves on its own */
+const BODY = 0;
+const LIMB = 1;
+const HEAD = 2;
+const TAIL = 3;
+
+/**
+ * GLSL helpers of these motions (after FAUNA_GLSL's): a vertex's part (1 when its mark
+ * is `mark`), a turn about y (the nose, x, up by `a`) and about x
+ */
+export const WILD_GLSL = /* glsl */ `
+float hubIs(float mark) {
+  return 1.0 - step(0.5, abs(hubFauna.y - mark));
+}
+vec3 hubPitch(vec3 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+}
+vec3 hubRoll(vec3 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+}`;
+
+const TAU = 6.2831;
+const fract = (v: number) => v - Math.floor(v);
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const smoothstep = (a: number, b: number, v: number) => {
+  const t = clamp01((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+/** A point turned about z by `a` (into itself) */
+const turn = (out: Vector3, a: number) => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return out.set(out.x * c - out.y * s, out.x * s + out.y * c, out.z);
+};
+
+// ---- Their colors (pale where their tints color them) ----
+
+const FUR = "#d9d2c6";
+const FUR_DARK = "#8f857a";
+const FUR_PALE = "#f6f1e8";
+const DARK = "#2f2a28";
+const HORN = "#cdbf9f";
+const SCALE = "#7d9a5a";
+const SCALE_DARK = "#5c7644";
+const SCALE_PALE = "#d9d6a8";
+const TOOTH = "#f4f1e4";
+const SHELL = "#e6dcc6";
+const SHELL_DARK = "#a89c84";
+const PINK = "#f6a3b4";
+const PINK_DARK = "#e0718c";
+const BEAK = "#e8a33a";
+const FEATHER = "#eeeae2";
+const FEATHER_DARK = "#b9b2a6";
+const EYE = "#ffd84a";
+const BAT = "#5a5360";
+const BAT_WING = "#463f4c";
+const PENGUIN = "#2c3440";
+
+/** A flat quad (two triangles), seen from both sides */
+function quad(b: LowPolyBuilder, p: [Vec, Vec, Vec, Vec], color: string) {
+  b.tri(p[0], p[1], p[2], color, true);
+  b.tri(p[0], p[2], p[3], color, true);
+}
+
+// ---- The squirrel: up and down an oak's trunk ----
+
+/** A squirrel facing +x, its belly on z 0 (the bark): ~4.5 long with its tail */
+function squirrel(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 0.1], 2.4, 1.1, 1.1, 0, FUR);
+    b.box([1.55, 0, 0.5], 1.1, 0.95, 0.95, 0, FUR);
+    b.box([2.15, 0, 0.6], 0.3, 0.5, 0.45, 0, DARK);
+    for (const y of [-0.35, 0.35]) {
+      b.tri([1.2, y, 1.4], [1.7, y, 1.4], [1.4, y * 1.3, 2], FUR_DARK, true);
+    }
+    for (const x of [-0.8, 0.9]) {
+      for (const y of [-0.7, 0.7]) {
+        b.box([x, y, 0], 0.6, 0.4, 0.4, 0, FUR_DARK);
+      }
+    }
+  });
+  part(0, TAIL, () => {
+    b.prism([-1.1, 0, 0.8], [-1.9, 0, 2.2], 0.4, 0.75, 5, FUR);
+    b.prism([-1.9, 0, 2.2], [-1.3, 0, 3.3], 0.75, 0.3, 5, FUR_PALE);
+  });
+}
+
+/** Its trunk's radius at the height z (the oak: 2.4 at its foot, 1.6 at 16) */
+const OAK_TRUNK = (z: number) => (2.4 - 0.05 * z) * 0.92;
+
+const squirrelClimb = (seed: number, t: number) => {
+  const cycle = fract(t * 0.05 + seed);
+  const up = smoothstep(0, 0.35, cycle) - smoothstep(0.5, 0.85, cycle);
+  const z = 1.5 + 9 * up;
+  return { cycle, z, angle: seed * TAU + z * 0.5 };
+};
+
+// ---- The monkeys: one climbing a jungle tree's trunk, one swinging under its leaves
+
+/**
+ * A monkey hanging by its hands (at -0.9 along x, z 0), its back to +x: its arms up, its
+ * head between them, its body, legs and long tail under (~8 from hands to tail)
+ */
+function monkey(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    for (const y of [-1, 1]) {
+      b.prism([-0.9, 0.55 * y, 0], [0.2, 0.85 * y, -2.3], 0.24, 0.3, 4, FUR);
+      b.prism([0.2, 0.5 * y, -4.7], [-0.6, 0.9 * y, -6.3], 0.34, 0.24, 4, FUR);
+    }
+    b.blob([0.15, 0, -1.9], 0.9, 0.9, FUR, 0.08);
+    b.box([-0.5, 0, -2.4], 0.5, 1, 0.8, 0, FUR_PALE);
+    b.box([0.2, 0, -4.8], 1.3, 1.5, 2.5, 0, FUR);
+    b.box([-0.45, 0, -4.5], 0.3, 1, 1.6, 0, FUR_PALE);
+  });
+  part(k, TAIL, () => {
+    b.prism([0.8, 0, -4.6], [1.7, 0, -6.8], 0.24, 0.18, 4, FUR_DARK);
+    b.prism([1.7, 0, -6.8], [1.1, 0, -7.7], 0.18, 0.12, 4, FUR_DARK);
+  });
+}
+
+/** The swinging one's branch (under the jungle tree's side leaves), its turn */
+const MONKEY_BRANCH = [7, 3, 21] as const;
+const MONKEY_TURN = 1.2;
+
+const monkeyClimb = (seed: number, t: number) => {
+  const cycle = fract(t * 0.04 + seed);
+  const up = smoothstep(0.05, 0.4, cycle) - smoothstep(0.55, 0.9, cycle);
+  const z = 9 + 9 * up;
+  return { z, angle: seed * TAU + 2, radius: 3.7 - z / 26 };
+};
+
+// ---- The crocodile: half under the water, gliding round, its jaws opening ----
+
+/** A crocodile facing +x, the water at z 0: ~16 long */
+function crocodile(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([-1, 0, -0.8], 7, 2.6, 1.5, 0, SCALE);
+    for (const x of [-3.4, -1.8, -0.2, 1.4]) {
+      b.pyramid([x, 0, 0.7], 1.1, 0.55, 0.78, SCALE_DARK);
+    }
+    // (its lower jaw)
+    b.box([4.2, 0, -0.5], 4.2, 1.8, 0.7, 0, SCALE_PALE);
+  });
+  part(0, HEAD, () => {
+    b.box([4.4, 0, 0.2], 3.8, 1.7, 0.6, 0, SCALE);
+    for (const y of [-0.6, 0.6]) {
+      b.box([2.9, y, 0.8], 0.6, 0.5, 0.45, 0, SCALE_DARK);
+      for (const x of [3.6, 4.6, 5.6]) {
+        b.tri(
+          [x, y * 1.4, 0.2],
+          [x + 0.5, y * 1.4, 0.2],
+          [x + 0.25, y * 1.4, -0.25],
+          TOOTH,
+          true
+        );
+      }
+    }
+  });
+  part(0, TAIL, () => {
+    b.prism([-4.4, 0, -0.1], [-9.6, 0, -0.2], 1.05, 0.15, 4, SCALE_DARK);
+  });
+}
+
+// ---- The scorpion: stepping sideways, its tail up ----
+
+/** A scorpion facing +x: its claws ahead, six legs, its tail arched over its back */
+function scorpion(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 0.5], 2.8, 1.5, 0.8, 0, SHELL);
+    for (const y of [-1, 1]) {
+      b.prism([1.2, 0.6 * y, 0.9], [2.6, 1.5 * y, 0.8], 0.24, 0.22, 4, SHELL);
+      b.box([3.2, 1.6 * y, 0.45], 1.3, 0.75, 0.65, 0.3 * y, SHELL_DARK);
+    }
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      for (const x of [-0.9, 0, 0.9]) {
+        b.prism(
+          [x, 0.7 * y, 0.9],
+          [x * 1.3, 2.1 * y, 0],
+          0.16,
+          0.12,
+          3,
+          SHELL_DARK
+        );
+      }
+    }
+  });
+  part(0, HEAD, () => {
+    b.prism([-1.3, 0, 0.9], [-2.6, 0, 1.9], 0.36, 0.32, 4, SHELL);
+    b.prism([-2.6, 0, 1.9], [-2.4, 0, 3.3], 0.32, 0.27, 4, SHELL);
+    b.prism([-2.4, 0, 3.3], [-1.2, 0, 3.8], 0.27, 0.24, 4, SHELL);
+    b.prism([-1.2, 0, 3.8], [-0.5, 0, 3.2], 0.24, 0.03, 4, SHELL_DARK);
+  });
+}
+
+const scorpionStep = (seed: number, t: number) =>
+  smoothstep(-0.6, 0.6, Math.sin(t * 0.4 + seed * TAU)) * 6 - 3;
+
+// ---- The reindeer: a herd of three grazing, raising their heads ----
+
+/** A reindeer facing +x (~9.5 long, 12 high with its antlers), its hooves in the snow */
+function reindeer(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    for (const x of [-2.2, 2.2]) {
+      for (const y of [-0.8, 0.8]) {
+        b.prism([x, y, -1.3], [x, y, 3.4], 0.32, 0.4, 3, FUR_DARK);
+      }
+    }
+    b.box([0, 0, 3.2], 6.2, 2.4, 2.6, 0, FUR);
+    b.box([2.7, 0, 3], 1.3, 2, 2.3, 0, FUR_PALE);
+    b.box([-3.3, 0, 4.7], 0.5, 0.8, 0.9, 0, FUR_PALE);
+  });
+  part(k, HEAD, () => {
+    b.prism([2.8, 0, 5.2], [4.4, 0, 7.6], 0.85, 0.62, 5, FUR_PALE);
+    b.box([5.2, 0, 7.3], 2.2, 1.3, 1.2, 0, FUR);
+    b.box([6.4, 0, 7.35], 0.5, 1, 0.8, 0, DARK);
+    for (const y of [-1, 1]) {
+      b.prism([4.6, 0.5 * y, 8.4], [4, 1.6 * y, 10.6], 0.18, 0.14, 3, HORN);
+      b.prism([4.2, 1.3 * y, 10], [5.3, 1.8 * y, 11.2], 0.14, 0.06, 3, HORN);
+      b.prism([4, 1.6 * y, 10.6], [3.1, 2.2 * y, 12], 0.14, 0.06, 3, HORN);
+    }
+  });
+}
+
+/** Member k of the herd: where it stands (a row along x), the way it faces */
+const deerSpot = (k: number, seed: number) => ({
+  x: (k - 1) * 6,
+  y: (k === 1 ? 2.6 : -1.9) + Math.sin(seed * 40 + k) * 0.4,
+  heading:
+    (fract(seed * 7.3 + k * 0.37) > 0.5 ? 0 : Math.PI) +
+    (fract(seed * 13.1 + k * 0.71) - 0.5) * 0.7,
+});
+
+// ---- The fox: trotting round, slowing down to sniff ----
+
+/** A fox facing +x: ~9 long with its brush */
+function fox(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 1.4], 4.4, 1.5, 1.5, 0, "#e0843a");
+    b.box([1.8, 0, 1.25], 1, 1.3, 1.2, 0, FUR_PALE);
+    b.box([2.9, 0, 2.2], 1.5, 1.5, 1.3, 0, "#e0843a");
+    b.prism([3.5, 0, 2.7], [4.8, 0, 2.5], 0.48, 0.15, 4, FUR_PALE, DARK);
+    for (const y of [-0.5, 0.5]) {
+      b.tri([2.5, y, 3.5], [3.1, y, 3.5], [2.8, y * 1.2, 4.5], DARK, true);
+    }
+  });
+  part(0, LIMB, () => {
+    for (const x of [-1.6, 1.6]) {
+      for (const y of [-0.5, 0.5]) {
+        b.prism([x, y, -0.3], [x, y, 1.5], 0.22, 0.28, 4, DARK);
+      }
+    }
+  });
+  part(0, TAIL, () => {
+    b.prism([-2.1, 0, 2.3], [-4.2, 0, 2.8], 0.45, 0.85, 5, "#d6742e");
+    b.prism([-4.2, 0, 2.8], [-5.3, 0, 3], 0.85, 0.2, 5, FUR_PALE);
+  });
+}
+
+const foxPlace = (seed: number, t: number) => {
+  const dir = seed > 0.5 ? 1 : -1;
+  const u = t * 0.28 + seed * TAU;
+  return dir * (u + 0.85 * Math.sin(u));
+};
+
+// ---- The owl: on a pine's top at night, turning its head, a short flight ----
+
+/** The pine's top (its last tier's tip) */
+const PINE_TOP = 27.4;
+
+/** An owl facing +x, perched on the origin: ~4 high, its wings spread along y */
+function owl(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.blob([0, 0, 1.5], 1.15, 1.5, FEATHER, 0.08);
+    b.tri(
+      [-0.6, -0.5, 0.6],
+      [-0.6, 0.5, 0.6],
+      [-1.7, 0, -0.3],
+      FEATHER_DARK,
+      true
+    );
+  });
+  part(0, HEAD, () => {
+    b.blob([0.1, 0, 3.2], 1.05, 0.9, FEATHER, 0.06);
+    for (const y of [-1, 1]) {
+      // (its eyes: lit in the dark)
+      b.tri(
+        [1.02, 0.12 * y, 3.3],
+        [1.02, 0.72 * y, 3.3],
+        [0.95, 0.42 * y, 3.75],
+        EYE,
+        true,
+        true
+      );
+      b.tri(
+        [1.02, 0.12 * y, 3.3],
+        [1.02, 0.72 * y, 3.3],
+        [0.95, 0.42 * y, 2.9],
+        EYE,
+        true,
+        true
+      );
+      b.tri(
+        [0.2, 0.5 * y, 3.9],
+        [0.5, 0.95 * y, 3.8],
+        [0.3, 0.9 * y, 4.6],
+        FEATHER_DARK,
+        true
+      );
+    }
+    b.tri([1.1, -0.15, 3.1], [1.1, 0.15, 3.1], [1.35, 0, 2.75], BEAK, true);
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.7, 0.9 * y, 2.7],
+        [-0.8, 0.9 * y, 2.6],
+        [0, 2.1 * y, 2.65],
+        FEATHER_DARK,
+        true
+      );
+      b.tri(
+        [0, 2.1 * y, 2.65],
+        [-0.8, 0.9 * y, 2.6],
+        [-0.7, 2.9 * y, 2.6],
+        FEATHER,
+        true
+      );
+    }
+  });
+}
+
+const owlFlight = (seed: number, t: number) => {
+  const cycle = fract(t * 0.05 + seed * 7);
+  return smoothstep(0.78, 0.82, cycle) * (1 - smoothstep(0.95, 0.99, cycle));
+};
+
+// ---- The frog: on its water lily, leaping on the spot ----
+
+/** A frog facing +x, sitting on the origin: ~2.4 long */
+function frog(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.blob([0, 0, 0.7], 1.05, 0.7, "#8fc04a", 0.08);
+    b.box([0.85, 0, 0.55], 0.9, 1.25, 0.6, 0, "#8fc04a");
+    for (const y of [-0.45, 0.45]) {
+      b.box([0.95, y, 1.15], 0.4, 0.4, 0.38, 0, FUR_PALE);
+      b.box([1.1, y, 1.25], 0.14, 0.25, 0.22, 0, DARK);
+    }
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.prism(
+        [-0.6, 0.7 * y, 0.6],
+        [0.4, 1.35 * y, 0.05],
+        0.3,
+        0.2,
+        3,
+        "#6f9c38"
+      );
+    }
+  });
+}
+
+const frogLeap = (seed: number, t: number) =>
+  clamp01(fract(t * 0.13 + seed * 5) / 0.1);
+
+// ---- The flamingos: three wading, their necks dipping to the water ----
+
+/** A flamingo facing +x, the water at z 0 (its legs through it): ~9 high */
+function flamingo(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.prism([0, -0.35, -1.6], [0, -0.35, 3.3], 0.12, 0.14, 3, PINK_DARK);
+    b.blob([-0.2, 0, 4], 1.5, 1, PINK, 0.1);
+    b.tri([-1.2, -0.5, 4.4], [-1.2, 0.5, 4.4], [-2.6, 0, 3.6], PINK_DARK, true);
+  });
+  // (its other leg: one of them folds it up)
+  part(k, LIMB, () => {
+    b.prism([0, 0.35, -1.6], [0, 0.35, 3.3], 0.12, 0.14, 3, PINK_DARK);
+  });
+  part(k, HEAD, () => {
+    b.prism([1, 0, 4.3], [1.9, 0, 6.6], 0.32, 0.24, 4, PINK);
+    b.prism([1.9, 0, 6.6], [1.6, 0, 8.2], 0.24, 0.22, 4, PINK);
+    b.box([2, 0, 7.9], 1, 0.6, 0.6, 0, PINK);
+    b.prism([2.4, 0, 8.2], [3.2, 0, 7.5], 0.24, 0.08, 3, FUR_PALE, DARK);
+  });
+}
+
+/** Member k of the flock: where it stands (a ring), the way it faces */
+const flamingoSpot = (k: number, seed: number) => {
+  const a = k * 2.094 + seed * TAU;
+  return {
+    x: Math.cos(a) * 4.5,
+    y: Math.sin(a) * 4.5,
+    heading: seed * 12 + k * 2.3,
+  };
+};
+
+// ---- The turtle: crawling round slowly on the sand ----
+
+/** A turtle facing +x: its shell ~4.4 long, its head and flippers out */
+function turtle(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 0.25], 3.6, 3, 0.5, 0, "#d8cfa4");
+    b.blob([0, 0, 0.95], 2.1, 1.15, "#7fa35c", 0.1);
+    b.tri([-1.8, -0.3, 0.5], [-1.8, 0.3, 0.5], [-2.7, 0, 0.3], "#a9b584", true);
+  });
+  part(0, HEAD, () => {
+    b.box([2.5, 0, 0.55], 1.3, 0.9, 0.8, 0, "#a9b584");
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [1.2, 1.3 * y, 0.5],
+        [2.6, 2.9 * y, 0.15],
+        [0.9, 2.4 * y, 0.15],
+        "#a9b584",
+        true
+      );
+      b.tri(
+        [-1.3, 1.2 * y, 0.5],
+        [-2.4, 2.2 * y, 0.15],
+        [-1.6, 0.8 * y, 0.3],
+        "#a9b584",
+        true
+      );
+    }
+  });
+}
+
+// ---- The lizard: still on its stone, then a dash ----
+
+/** A lizard facing +x: ~6.5 long with its tail */
+function lizard(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 0.25], 2.6, 0.85, 0.6, 0, SHELL);
+    b.box([1.75, 0, 0.35], 1.1, 0.8, 0.55, 0, SHELL);
+    for (const x of [-0.6, 0.2, 1]) {
+      b.pyramid([x, 0, 0.85], 0.5, 0.35, 0.78, SHELL_DARK);
+    }
+  });
+  part(0, LIMB, () => {
+    for (const x of [-0.9, 0.9]) {
+      for (const y of [-1, 1]) {
+        b.prism(
+          [x, 0.4 * y, 0.45],
+          [x + 0.3, 1.35 * y, 0],
+          0.15,
+          0.12,
+          3,
+          SHELL_DARK
+        );
+      }
+    }
+  });
+  part(0, TAIL, () => {
+    b.prism([-1.3, 0, 0.5], [-4.3, 0, 0.2], 0.34, 0.05, 4, SHELL_DARK);
+  });
+}
+
+/** Its dashes along x: where from, where to, how far along (0..1) */
+const lizardDash = (seed: number, t: number) => {
+  const cycle = t * 0.15 + seed * 4;
+  const n = Math.floor(cycle);
+  return {
+    from: Math.sin((n - 1) * 2.4 + seed * TAU) * 4.5,
+    to: Math.sin(n * 2.4 + seed * TAU) * 4.5,
+    along: smoothstep(0, 0.07, cycle - n),
+  };
+};
+
+// ---- The ibex: on its rock, two hops and a half turn now and then ----
+
+/** An ibex facing +x (~6.5 long, 9 high): its long horns curving back */
+function ibex(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    for (const x of [-1.6, 1.6]) {
+      for (const y of [-0.6, 0.6]) {
+        b.prism([x, y, -1.2], [x, y, 2.6], 0.26, 0.34, 4, FUR_DARK);
+      }
+    }
+    b.box([0, 0, 2.4], 4.6, 1.9, 2.1, 0, FUR);
+    b.box([-2.5, 0, 3.8], 0.4, 0.6, 0.7, 0, FUR_DARK);
+  });
+  part(0, HEAD, () => {
+    b.prism([2, 0, 4], [3, 0, 5.8], 0.72, 0.56, 4, FUR);
+    b.box([3.5, 0, 5.5], 1.7, 1, 1, 0, FUR);
+    b.tri([3.7, 0, 5.5], [4.2, 0, 5.5], [3.9, 0, 4.5], FUR_DARK, true);
+    for (const y of [-1, 1]) {
+      b.prism([3.2, 0.35 * y, 6.5], [2.4, 0.6 * y, 8.5], 0.24, 0.2, 3, HORN);
+      b.prism([2.4, 0.6 * y, 8.5], [0.9, 0.8 * y, 9], 0.2, 0.05, 3, HORN);
+    }
+  });
+}
+
+const ibexHop = (seed: number, t: number) => {
+  const cycle = t * 0.09 + seed * 3;
+  const hop = clamp01(fract(cycle) / 0.12);
+  return {
+    hop: hop < 1 ? Math.abs(Math.sin(hop * TAU)) : 0,
+    heading: (Math.floor(cycle) + smoothstep(0, 1, hop)) * Math.PI,
+  };
+};
+
+// ---- The hare: bounding along the slope, then sitting up ----
+
+/** A hare facing +x: ~3.6 long, its ears up */
+function hare(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 0.5], 2.6, 1.2, 1.2, 0, FEATHER);
+    b.box([-0.7, 0, 0.6], 1.3, 1.4, 1.4, 0, FEATHER);
+    b.box([1.5, 0, 1.2], 1, 0.9, 0.9, 0, FEATHER);
+    b.box([-1.5, 0, 1.1], 0.5, 0.6, 0.6, 0, FUR_PALE);
+    for (const y of [-0.28, 0.28]) {
+      b.box([1.25, y, 2.1], 0.3, 0.25, 1.5, 0, FEATHER);
+      b.box([1.25, y, 3.6], 0.3, 0.25, 0.3, 0, DARK);
+    }
+  });
+  part(0, LIMB, () => {
+    for (const y of [-0.5, 0.5]) {
+      b.box([-0.8, y, 0], 1.5, 0.4, 0.4, 0, FEATHER_DARK);
+      b.box([1.1, y, 0], 0.4, 0.35, 0.6, 0, FEATHER_DARK);
+    }
+  });
+}
+
+/** Its runs along x (from one end to the other, then a rest), its hops */
+const hareRun = (seed: number, t: number) => {
+  const cycle = t * 0.07 + seed * 3;
+  const part = fract(cycle);
+  const way = Math.floor(cycle) % 2 === 0 ? 1 : -1;
+  const run = clamp01(part / 0.45);
+  return {
+    x: way * 6 * (2 * smoothstep(0, 1, run) - 1),
+    hop: Math.abs(Math.sin(t * 6)) * Math.sin(run * Math.PI),
+  };
+};
+
+// ---- The parrot: on a jungle tree's top, a loop round it now and then ----
+
+/** The jungle tree's top (its crown's highest facets) */
+const JUNGLE_TOP = 36;
+
+/** A parrot facing +x, perched on the origin: ~3.4 high, a long tail */
+function parrot(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.blob([-0.2, 0, 1.3], 0.85, 1.2, FEATHER, 0.06);
+    b.blob([0.3, 0, 2.7], 0.72, 0.66, FEATHER, 0.05);
+    b.box([0.85, 0, 2.55], 0.25, 0.6, 0.5, 0, FUR_PALE);
+    b.prism([0.85, 0, 2.75], [1.6, 0, 2.2], 0.34, 0.04, 3, DARK);
+    for (const y of [-0.3, 0.3]) {
+      b.tri(
+        [-0.5, 0, 1],
+        [-0.7, y * 2, 0.6],
+        [-3.4, y, -0.4],
+        FEATHER_DARK,
+        true
+      );
+    }
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.6, 0.7 * y, 2.1],
+        [-1, 0.7 * y, 1.9],
+        [-0.2, 2 * y, 2],
+        FEATHER_DARK,
+        true
+      );
+      b.tri(
+        [-0.2, 2 * y, 2],
+        [-1, 0.7 * y, 1.9],
+        [-0.9, 2.8 * y, 1.95],
+        "#f4e7a0",
+        true
+      );
+    }
+  });
+}
+
+/** Its loop: how far along (0..1, 1 perched), flying or not */
+const parrotLoop = (seed: number, t: number) => {
+  const u = clamp01(fract(t * 0.06 + seed * 3) / 0.3);
+  return { u, angle: TAU * smoothstep(0, 1, u) };
+};
+
+// ---- The bats: four fluttering over the wastes at night ----
+
+/** A bat facing +x: a small body, two scalloped wings (~5 across) */
+function bat(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.box([0, 0, -0.3], 1.3, 0.6, 0.6, 0, BAT);
+    for (const y of [-0.2, 0.2]) {
+      b.tri(
+        [0.5, y * 0.4, 0.3],
+        [0.75, y * 1.6, 0.3],
+        [0.65, y, 0.8],
+        BAT,
+        true
+      );
+    }
+  });
+  part(k, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.5, 0.3 * y, 0],
+        [-0.5, 0.3 * y, 0],
+        [0.3, 1.5 * y, 0],
+        BAT_WING,
+        true
+      );
+      b.tri(
+        [0.3, 1.5 * y, 0],
+        [-0.5, 0.3 * y, 0],
+        [-0.7, 1.4 * y, 0],
+        BAT_WING,
+        true
+      );
+      b.tri(
+        [0.3, 1.5 * y, 0],
+        [-0.2, 1.5 * y, 0],
+        [-0.1, 2.6 * y, 0],
+        BAT_WING,
+        true
+      );
+    }
+  });
+}
+
+const batPlace = (k: number, seed: number, t: number, out: Vector3) => {
+  const u = t * 1.1 + k * 2.1 + seed * TAU;
+  const v = t * 0.8 + k * 1.3 + seed * 3.7;
+  const w = t * 2.9 + k * 4.1;
+  return out.set(
+    Math.sin(u) * 13 + Math.sin(w) * 3,
+    Math.cos(v) * 13 + Math.cos(w * 1.3) * 3,
+    14 + 4 * Math.sin(t * 1.3 + k * 0.9) + 1.5 * Math.sin(w * 1.7)
+  );
+};
+
+// ---- The penguins: three waddling in a line on the ice ----
+
+/** A penguin facing +x, standing on the origin: ~4.7 high */
+function penguin(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.blob([0, 0, 1.95], 1.2, 1.9, PENGUIN, 0.06);
+    b.blob([0.4, 0, 1.75], 0.95, 1.5, FUR_PALE, 0.05);
+    b.box([0.05, 0, 3.6], 1.3, 1.2, 1.1, 0, PENGUIN);
+    b.prism([0.6, 0, 4.15], [1.5, 0, 3.95], 0.28, 0.05, 3, BEAK);
+    for (const y of [-0.5, 0.5]) {
+      b.box([0.45, y, 0], 0.9, 0.5, 0.2, 0, BEAK);
+    }
+  });
+  part(k, LIMB, () => {
+    for (const y of [-1, 1]) {
+      quad(
+        b,
+        [
+          [0.3, 1.1 * y, 3.1],
+          [-0.5, 1.1 * y, 3.1],
+          [-0.5, 1.25 * y, 1.2],
+          [0.3, 1.25 * y, 1.2],
+        ],
+        PENGUIN
+      );
+    }
+  });
+}
+
+const penguinAngle = (k: number, seed: number, t: number) =>
+  (seed > 0.5 ? 1 : -1) * (t * 0.1 - k * 0.55) + seed * TAU;
+
+/**
+ * The animals' types (taken in by hub-props.ts FAUNA): `hubP` from `transformed`,
+ * `hubK` the member, `hubSeed`, `hubT`, `uNight`; hubIs(mark) a vertex's part
+ */
+export const WILDLIFE: Record<string, WildType> = {
+  /**
+   * Up an oak's trunk, a pause under its leaves, down again head first, a pause at
+   * its foot: a slow spiral, its tail flicking
+   */
+  squirrel: {
+    reach: 16,
+    rides: "oak",
+    range: 0.35,
+    build: squirrel,
+    motion: /* glsl */ `
+      float hubC = fract(hubT * 0.05 + hubSeed);
+      float hubZ = 1.5 + 9.0 * (smoothstep(0.0, 0.35, hubC) - smoothstep(0.5, 0.85, hubC));
+      float hubA = hubSeed * 6.2831 + hubZ * 0.5;
+      float hubFlip = 3.1416 * (smoothstep(0.37, 0.47, hubC) - smoothstep(0.87, 0.97, hubC));
+      float hubGo = step(hubC, 0.35) + step(0.5, hubC) * step(hubC, 0.85);
+      vec3 hubB = transformed * 0.65;
+      hubB.y += hubIs(3.0) * sin(hubT * 5.0 + hubSeed * 9.0) * 0.25 * hubB.z;
+      hubB.x += hubGo * sin(hubT * 12.0) * 0.12;
+      float hubCf = cos(hubFlip);
+      float hubSf = sin(hubFlip);
+      // (on the bark: its length along the trunk, its back out of it)
+      hubP = hubTurn(vec3(hubB.z + (2.4 - 0.05 * hubZ) * 0.92,
+        hubB.x * hubSf + hubB.y * hubCf, hubB.x * hubCf - hubB.y * hubSf), hubA)
+        + vec3(0.0, 0.0, hubZ);`,
+    // (red, grey, dark)
+    tints: [
+      [1, 0.55, 0.3],
+      [0.72, 0.72, 0.76],
+      [0.6, 0.38, 0.26],
+    ],
+  },
+  /**
+   * Two in a jungle tree: one climbing its trunk hand over hand and down again, one
+   * hanging from a branch under its leaves, swinging; their tails swaying
+   */
+  monkey: {
+    reach: 32,
+    rides: "jungletree",
+    build: (b, part) => {
+      monkey(b, part, 0);
+      monkey(b, part, 1);
+    },
+    motion: /* glsl */ `
+      float hubC = fract(hubT * 0.04 + hubSeed);
+      float hubUp = smoothstep(0.05, 0.4, hubC) - smoothstep(0.55, 0.9, hubC);
+      float hubZ = 9.0 + 9.0 * hubUp;
+      float hubGo = step(0.05, hubC) * step(hubC, 0.4) + step(0.55, hubC) * step(hubC, 0.9);
+      vec3 hubB = transformed;
+      hubB.y += hubIs(3.0) * sin(hubT * 2.5 + hubK * 2.0) * 0.3 * (-hubB.z - 4.0);
+      hubB *= 0.6;
+      vec3 hubClimb = hubTurn(hubB + vec3(3.55 - hubZ / 26.0, 0.0, 0.0), hubSeed * 6.2831 + 2.0)
+        + vec3(0.0, 0.0, hubZ + hubGo * abs(sin(hubT * 5.0)) * 0.35);
+      float hubS = 0.55 * sin(hubT * 2.4 + hubSeed * 6.2831);
+      vec3 hubSwing = hubTurn(hubPitch(hubB + vec3(0.54, 0.0, 0.0), hubS), 1.2)
+        + vec3(7.0, 3.0, 21.0);
+      hubP = mix(hubClimb, hubSwing, step(0.5, hubK));`,
+    // (brown, golden, grey)
+    tints: [
+      [0.62, 0.42, 0.28],
+      [0.95, 0.7, 0.36],
+      [0.5, 0.5, 0.54],
+    ],
+  },
+  /**
+   * Half under the water, gliding slowly round, its tail sweeping; its jaws open wide
+   * now and then
+   */
+  crocodile: {
+    reach: 16,
+    build: crocodile,
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * hubT * 0.05 + hubSeed * 6.2831;
+      float hubJ = fract(hubT * 0.06 + hubSeed * 3.0);
+      float hubOpen = 0.6 * smoothstep(0.7, 0.8, hubJ) * (1.0 - smoothstep(0.93, 1.0, hubJ));
+      vec3 hubB = mix(transformed,
+        hubPitch(transformed - vec3(2.6, 0.0, 0.2), hubOpen) + vec3(2.6, 0.0, 0.2), hubIs(2.0));
+      hubB.y += hubIs(3.0) * sin(hubT * 1.4 + hubB.x * 0.5) * 0.2 * (-4.4 - hubB.x);
+      hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * 4.0, sin(hubA) * 4.0,
+        sin(hubT * 0.7 + hubSeed * 5.0) * 0.1);`,
+    // (green, a dark olive)
+    tints: [
+      [1, 1, 1],
+      [0.78, 0.8, 0.62],
+    ],
+  },
+  /**
+   * A slow step sideways and back (as the crabs), its legs scuttling, its tail swaying
+   * over its back and striking now and then
+   */
+  scorpion: {
+    reach: 9,
+    range: 0.35,
+    build: scorpion,
+    motion: /* glsl */ `
+      float hubStep = sin(hubT * 0.4 + hubSeed * 6.2831);
+      float hubMoving = 1.0 - abs(hubStep);
+      float hubJ = fract(hubT * 0.1 + hubSeed * 3.0);
+      float hubStrike = smoothstep(0.9, 0.94, hubJ) * (1.0 - smoothstep(0.95, 1.0, hubJ));
+      vec3 hubB = transformed * 0.7;
+      hubB.z += hubIs(1.0) * max(0.0, sin(hubT * 10.0 + hubB.x * 3.0)) * 0.3 * hubMoving;
+      hubB.x += hubIs(2.0) * (0.2 * sin(hubT * 1.3 + hubSeed * 9.0) + 0.9 * hubStrike)
+        * max(0.0, hubB.z - 0.9);
+      hubP = hubB + vec3(0.0, smoothstep(-0.6, 0.6, hubStep) * 6.0 - 3.0, 0.0);`,
+    // (black, sandy, rust)
+    tints: [
+      [0.3, 0.27, 0.26],
+      [0.95, 0.78, 0.46],
+      [0.78, 0.4, 0.24],
+    ],
+  },
+  /**
+   * A herd of three in a row along the slope: each grazing, its head down, then
+   * raising it and looking round, in its own time
+   */
+  reindeer: {
+    reach: 18,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        reindeer(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubG = sin(hubT * 0.22 + hubK * 2.1 + hubSeed * 6.2831);
+      float hubDown = smoothstep(-0.2, 0.5, hubG);
+      float hubLook = (1.0 - hubDown) * sin(hubT * 0.9 + hubK * 1.7) * 0.5;
+      float hubNod = -1.55 * hubDown + 0.07 * sin(hubT * 3.0 + hubK) * hubDown;
+      vec3 hubNeck = vec3(2.8, 0.0, 5.4);
+      vec3 hubB = mix(transformed,
+        hubTurn(hubPitch(transformed - hubNeck, hubNod), hubLook) + hubNeck, hubIs(2.0));
+      float hubHead = (fract(hubSeed * 7.3 + hubK * 0.37) > 0.5 ? 0.0 : 3.1416)
+        + (fract(hubSeed * 13.1 + hubK * 0.71) - 0.5) * 0.7;
+      float hubMid = 1.0 - step(0.5, abs(hubK - 1.0));
+      hubP = hubTurn(hubB, hubHead) + vec3((hubK - 1.0) * 6.0,
+        mix(-1.9, 2.6, hubMid) + sin(hubSeed * 40.0 + hubK) * 0.4, 0.0);`,
+    // (grey-brown, pale)
+    tints: [
+      [0.72, 0.62, 0.54],
+      [0.9, 0.86, 0.8],
+    ],
+  },
+  /**
+   * Trotting round a long loop along the slope, slowing down to sniff, off again; its
+   * legs swinging, its brush swaying
+   */
+  fox: {
+    reach: 15,
+    build: fox,
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubU = hubT * 0.28 + hubSeed * 6.2831;
+      float hubA = hubDir * (hubU + 0.85 * sin(hubU));
+      float hubPace = 0.5 + 0.46 * cos(hubU);
+      vec3 hubB = transformed;
+      hubB.x += hubIs(1.0) * sin(hubT * 9.0 + transformed.y * 3.0 + transformed.x)
+        * 0.45 * hubPace * (1.5 - transformed.z);
+      hubB.y += hubIs(3.0) * sin(hubT * 2.2 + hubSeed * 7.0) * 0.22 * (-2.1 - hubB.x);
+      hubB.z += abs(sin(hubT * 9.0)) * 0.14 * hubPace;
+      hubP = hubTurn(hubB, atan(hubDir * 3.0 * cos(hubA), -hubDir * 8.0 * sin(hubA)))
+        + vec3(cos(hubA) * 8.0, sin(hubA) * 3.0, 0.0);`,
+    tints: [[1, 1, 1]],
+  },
+  /**
+   * On a pine's top, at night only: turning its head from side to side, its eyes lit;
+   * a short flight over the top now and then, then perched again
+   */
+  owl: {
+    reach: 38,
+    rides: "pine",
+    build: owl,
+    motion: /* glsl */ `
+      float hubShown = smoothstep(0.45, 0.75, uNight);
+      float hubC = fract(hubT * 0.05 + hubSeed * 7.0);
+      float hubFly = smoothstep(0.78, 0.82, hubC) * (1.0 - smoothstep(0.95, 0.99, hubC));
+      vec3 hubB = hubFlap(transformed, hubIs(1.0), mix(-1.3, sin(hubT * 9.0) * 0.7, hubFly));
+      hubB *= 0.7;
+      hubB = mix(hubB, hubTurn(transformed * 0.7, 1.3 * sin(hubT * 0.45 + hubSeed * 9.0)), hubIs(2.0));
+      hubP = (hubTurn(hubB, hubSeed * 6.2831)
+        + vec3(0.0, 0.0, 27.4 + hubFly * (3.0 + 0.3 * sin(hubT * 9.0)))) * hubShown;`,
+    // (tawny, grey: the red at 1, its eyes' glow kept)
+    tints: [
+      [1, 0.82, 0.62],
+      [1, 1, 1.02],
+    ],
+  },
+  /**
+   * Sitting on a water lily (the lilies' leaf at -3.6, 3.4: no flower on it),
+   * breathing; a leap straight up now and then, landing turned another way
+   */
+  frog: {
+    reach: 10,
+    range: 0.35,
+    build: frog,
+    motion: /* glsl */ `
+      float hubL = hubT * 0.13 + hubSeed * 5.0;
+      float hubS = clamp(fract(hubL) / 0.1, 0.0, 1.0);
+      float hubHead = (floor(hubL) + smoothstep(0.0, 1.0, hubS)) * 2.4 + hubSeed * 6.2831;
+      vec3 hubB = transformed * 0.7;
+      hubB.z *= 1.0 + 0.08 * sin(hubT * 3.0 + hubSeed * 6.0);
+      hubB.z -= hubIs(1.0) * sin(3.1416 * hubS) * 0.5;
+      hubP = hubTurn(hubB, hubHead) + vec3(-3.6, 3.4, 0.4 + 12.0 * hubS * (1.0 - hubS));`,
+    // (green, a brown one)
+    tints: [
+      [1, 1, 1],
+      [0.92, 0.7, 0.5],
+    ],
+  },
+  /**
+   * Three wading in the shallows: each dipping its neck to the water and raising it,
+   * in its own time; one of them on one leg
+   */
+  flamingo: {
+    reach: 12,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        flamingo(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubG = sin(hubT * 0.3 + hubK * 2.3 + hubSeed * 6.2831);
+      float hubDown = smoothstep(0.1, 0.7, hubG);
+      vec3 hubNeck = vec3(1.0, 0.0, 4.3);
+      vec3 hubB = mix(transformed, hubPitch(transformed - hubNeck,
+        -2.3 * hubDown + 0.05 * sin(hubT * 4.0 + hubK) * hubDown) + hubNeck, hubIs(2.0));
+      float hubOne = hubIs(1.0) * (1.0 - step(0.5, abs(hubK - 1.0)));
+      hubB.z = mix(hubB.z, max(hubB.z, 2.9), hubOne);
+      float hubA = hubK * 2.094 + hubSeed * 6.2831;
+      hubP = hubTurn(hubB, hubSeed * 12.0 + hubK * 2.3)
+        + vec3(cos(hubA) * 4.5, sin(hubA) * 4.5, 0.0);`,
+    // (pink, a paler one)
+    tints: [
+      [1, 1, 1],
+      [1.05, 1.12, 1.1],
+    ],
+  },
+  /**
+   * Crawling slowly round on the sand, its flippers rowing in turn, its head
+   * stretching out and back
+   */
+  turtle: {
+    reach: 9,
+    range: 0.35,
+    build: turtle,
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * hubT * 0.045 + hubSeed * 6.2831;
+      vec3 hubB = transformed;
+      hubB.x += hubIs(1.0) * sin(hubT * 1.5 + sign(hubB.y) * 1.5708 + hubB.x) * 0.4
+        + hubIs(2.0) * 0.35 * sin(hubT * 0.4 + hubSeed * 4.0);
+      hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * 4.0, sin(hubA) * 4.0,
+        abs(sin(hubT * 1.5)) * 0.08);`,
+    // (green, a brown shell)
+    tints: [
+      [1, 1, 1],
+      [1.1, 0.82, 0.62],
+    ],
+  },
+  /**
+   * Still on its stone, doing push-ups; then a dash along the slope, wriggling, to
+   * another spot, still again
+   */
+  lizard: {
+    reach: 11,
+    range: 0.35,
+    build: lizard,
+    motion: /* glsl */ `
+      float hubL = hubT * 0.15 + hubSeed * 4.0;
+      float hubN = floor(hubL);
+      float hubF = hubL - hubN;
+      float hubU = smoothstep(0.0, 0.07, hubF);
+      float hubFrom = sin((hubN - 1.0) * 2.4 + hubSeed * 6.2831) * 4.5;
+      float hubTo = sin(hubN * 2.4 + hubSeed * 6.2831) * 4.5;
+      float hubDash = hubU * (1.0 - hubU) * 4.0;
+      vec3 hubB = transformed;
+      hubB.y += sin(hubT * 28.0 + hubB.x * 1.6) * 0.22 * hubDash
+        + hubIs(3.0) * sin(hubT * 1.1 + hubSeed * 7.0) * 0.12 * (-1.3 - hubB.x);
+      hubB.z += max(0.0, sin(hubT * 5.0)) * 0.3 * step(0.45, hubF) * step(hubF, 0.7)
+        * (1.0 - hubIs(1.0)) * smoothstep(-1.3, 1.7, hubB.x);
+      hubP = hubTurn(hubB, hubTo > hubFrom ? 0.0 : 3.1416)
+        + vec3(mix(hubFrom, hubTo, hubU), 0.0, 0.0);`,
+    // (sandy, green, rust)
+    tints: [
+      [0.98, 0.86, 0.6],
+      [0.6, 0.88, 0.5],
+      [0.9, 0.5, 0.34],
+    ],
+  },
+  /**
+   * Standing on its rock, looking round, lowering its horns; two hops and a half turn
+   * now and then
+   */
+  ibex: {
+    reach: 13,
+    build: ibex,
+    motion: /* glsl */ `
+      float hubL = hubT * 0.09 + hubSeed * 3.0;
+      float hubS = clamp(fract(hubL) / 0.12, 0.0, 1.0);
+      float hubHop = abs(sin(hubS * 6.2831)) * step(hubS, 0.999);
+      float hubLook = sin(hubT * 0.5 + hubSeed * 8.0);
+      vec3 hubNeck = vec3(2.0, 0.0, 4.2);
+      vec3 hubB = mix(transformed, hubTurn(hubPitch(transformed - hubNeck,
+        -0.6 * smoothstep(0.3, 0.9, hubLook)), 0.5 * sin(hubT * 0.7 + hubSeed * 5.0)) + hubNeck,
+        hubIs(2.0));
+      hubP = hubTurn(hubPitch(hubB, hubHop * 0.18),
+        (floor(hubL) + smoothstep(0.0, 1.0, hubS)) * 3.1416) + vec3(0.0, 0.0, hubHop * 2.2);`,
+    // (brown, grey)
+    tints: [
+      [0.74, 0.6, 0.46],
+      [0.8, 0.8, 0.8],
+    ],
+  },
+  /**
+   * Bounding along the slope from one end of its run to the other, then sitting up,
+   * its ears high, turning round, off again
+   */
+  hare: {
+    reach: 11,
+    range: 0.35,
+    build: hare,
+    motion: /* glsl */ `
+      float hubL = hubT * 0.07 + hubSeed * 3.0;
+      float hubF = fract(hubL);
+      float hubWay = mod(floor(hubL), 2.0) < 0.5 ? 1.0 : -1.0;
+      float hubRun = clamp(hubF / 0.45, 0.0, 1.0);
+      float hubMove = sin(hubRun * 3.1416);
+      float hubSit = smoothstep(0.5, 0.58, hubF) * (1.0 - smoothstep(0.8, 0.88, hubF));
+      vec3 hubB = hubPitch(transformed + vec3(1.0, 0.0, 0.0),
+        0.85 * hubSit + 0.25 * cos(hubT * 6.0) * hubMove) - vec3(1.0, 0.0, 0.0);
+      hubP = hubTurn(hubB, (hubWay > 0.0 ? 0.0 : 3.1416) + 3.1416 * smoothstep(0.88, 1.0, hubF))
+        + vec3(hubWay * 6.0 * (2.0 * smoothstep(0.0, 1.0, hubRun) - 1.0), 0.0,
+          abs(sin(hubT * 6.0)) * hubMove * 1.5);`,
+    tints: [[1, 1, 1]],
+  },
+  /**
+   * Perched on a jungle tree's top by day; a loop round it now and then, beating its
+   * wings, back onto its perch
+   */
+  parrot: {
+    reach: 50,
+    rides: "jungletree",
+    build: parrot,
+    motion: /* glsl */ `
+      float hubShown = 1.0 - smoothstep(0.4, 0.7, uNight);
+      float hubU = clamp(fract(hubT * 0.06 + hubSeed * 3.0) / 0.3, 0.0, 1.0);
+      float hubFly = smoothstep(0.0, 0.08, hubU) * (1.0 - smoothstep(0.92, 1.0, hubU));
+      float hubTh = 6.2831 * smoothstep(0.0, 1.0, hubU);
+      float hubBeta = hubSeed * 6.2831;
+      vec3 hubB = 0.7 * hubPitch(hubFlap(transformed, hubIs(1.0),
+        mix(-1.3, sin(hubT * 13.0) * 0.8, hubFly)), -0.9 * hubFly);
+      vec3 hubC = vec3(10.0 * (1.0 - cos(hubTh)), 10.0 * sin(hubTh),
+        36.0 + 4.0 * sin(3.1416 * hubU));
+      hubP = (hubTurn(hubB, hubBeta + hubTh + 1.5708) + hubTurn(hubC, hubBeta)) * hubShown;`,
+    // (red, blue, green)
+    tints: [
+      [1.1, 0.26, 0.2],
+      [0.26, 0.5, 1.15],
+      [0.36, 0.95, 0.34],
+    ],
+  },
+  /**
+   * Four fluttering in fast wandering loops over the wastes, at night only (folded
+   * away by day)
+   */
+  bat: {
+    reach: 34,
+    build: (b, part) => {
+      for (let k = 0; k < 4; k++) {
+        bat(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubShown = smoothstep(0.45, 0.75, uNight);
+      float hubU = hubT * 1.1 + hubK * 2.1 + hubSeed * 6.2831;
+      float hubV = hubT * 0.8 + hubK * 1.3 + hubSeed * 3.7;
+      float hubW = hubT * 2.9 + hubK * 4.1;
+      vec3 hubC = vec3(sin(hubU) * 13.0 + sin(hubW) * 3.0,
+        cos(hubV) * 13.0 + cos(hubW * 1.3) * 3.0,
+        14.0 + 4.0 * sin(hubT * 1.3 + hubK * 0.9) + 1.5 * sin(hubW * 1.7));
+      vec2 hubGo = vec2(cos(hubU) * 14.3 + cos(hubW) * 8.7,
+        -sin(hubV) * 10.4 - sin(hubW * 1.3) * 11.3);
+      hubP = (hubC + hubTurn(hubFlap(transformed, hubIs(1.0),
+        0.2 + 0.9 * sin(hubT * 20.0 + hubK * 2.0)), atan(hubGo.y, hubGo.x))) * hubShown;`,
+    // (grey, brown)
+    tints: [
+      [1, 1, 1],
+      [1.15, 0.9, 0.75],
+    ],
+  },
+  /**
+   * Three waddling round in a line on the ice, rocking from one foot to the other,
+   * their flippers out
+   */
+  penguin: {
+    reach: 11,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        penguin(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * (hubT * 0.1 - hubK * 0.55) + hubSeed * 6.2831;
+      float hubRock = sin(hubT * 5.0 + hubK * 2.0);
+      vec3 hubB = transformed;
+      hubB.y += hubIs(1.0) * sign(hubB.y) * (0.3 + 0.25 * hubRock) * (3.1 - hubB.z) * 0.35;
+      hubP = hubTurn(hubRoll(hubB, hubRock * 0.16), hubA + hubDir * 1.5708)
+        + vec3(cos(hubA) * 6.0, sin(hubA) * 6.0, 0.0);`,
+    tints: [[1, 1, 1]],
+  },
+};
+
+/**
+ * Where each one's body is (hub-fauna-track.ts FAUNA_TRACKS takes these in): the
+ * motions above, worked out for a member's middle
+ */
+export const WILD_TRACKS: Record<string, FaunaTrack> = {
+  squirrel: {
+    members: 1,
+    radius: 1.9,
+    at: (_k, seed, t, _night, out) => {
+      const { z, angle } = squirrelClimb(seed, t);
+      const r = OAK_TRUNK(z) + 0.4;
+      out.set(Math.cos(angle) * r, Math.sin(angle) * r, z);
+      return true;
+    },
+  },
+  monkey: {
+    members: 2,
+    radius: 3,
+    at: (k, seed, t, _night, out) => {
+      if (k === 0) {
+        const { z, angle, radius } = monkeyClimb(seed, t);
+        out.set(Math.cos(angle) * radius, Math.sin(angle) * radius, z - 2.2);
+      } else {
+        const swing = 0.55 * Math.sin(t * 2.4 + seed * TAU);
+        turn(
+          out.set(2.2 * Math.sin(swing), 0, -2.2 * Math.cos(swing)),
+          MONKEY_TURN
+        );
+        out.x += MONKEY_BRANCH[0];
+        out.y += MONKEY_BRANCH[1];
+        out.z += MONKEY_BRANCH[2];
+      }
+      return true;
+    },
+  },
+  crocodile: {
+    members: 1,
+    radius: 7.8,
+    at: (_k, seed, t, _night, out) => {
+      const a = (seed > 0.5 ? 1 : -1) * t * 0.05 + seed * TAU;
+      out.set(Math.cos(a) * 4, Math.sin(a) * 4, 0.3);
+      return true;
+    },
+  },
+  scorpion: {
+    members: 1,
+    radius: 2.6,
+    at: (_k, seed, t, _night, out) => {
+      out.set(0.4, scorpionStep(seed, t), 1.1);
+      return true;
+    },
+  },
+  reindeer: {
+    members: 3,
+    radius: 6.4,
+    at: (k, seed, _t, _night, out) => {
+      const spot = deerSpot(k, seed);
+      turn(out.set(1.2, 0, 5.2), spot.heading);
+      out.x += spot.x;
+      out.y += spot.y;
+      return true;
+    },
+  },
+  fox: {
+    members: 1,
+    radius: 4.6,
+    at: (_k, seed, t, _night, out) => {
+      const a = foxPlace(seed, t);
+      out.set(Math.cos(a) * 8, Math.sin(a) * 3, 2.2);
+      return true;
+    },
+  },
+  owl: {
+    members: 1,
+    radius: 2.1,
+    at: (_k, seed, t, night, out) => {
+      out.set(0, 0, PINE_TOP + 1.5 + owlFlight(seed, t) * 3);
+      return night > 0.6;
+    },
+  },
+  frog: {
+    members: 1,
+    radius: 1.7,
+    at: (_k, seed, t, _night, out) => {
+      const leap = frogLeap(seed, t);
+      out.set(-3.6, 3.4, 0.9 + 12 * leap * (1 - leap));
+      return true;
+    },
+  },
+  flamingo: {
+    members: 3,
+    radius: 5.2,
+    at: (k, seed, _t, _night, out) => {
+      const spot = flamingoSpot(k, seed);
+      turn(out.set(0.6, 0, 4.6), spot.heading);
+      out.x += spot.x;
+      out.y += spot.y;
+      return true;
+    },
+  },
+  turtle: {
+    members: 1,
+    radius: 3.6,
+    at: (_k, seed, t, _night, out) => {
+      const a = (seed > 0.5 ? 1 : -1) * t * 0.045 + seed * TAU;
+      out.set(Math.cos(a) * 4, Math.sin(a) * 4, 0.9);
+      return true;
+    },
+  },
+  lizard: {
+    members: 1,
+    radius: 3.4,
+    at: (_k, seed, t, _night, out) => {
+      const { from, to, along } = lizardDash(seed, t);
+      out.set(from + (to - from) * along, 0, 0.5);
+      return true;
+    },
+  },
+  ibex: {
+    members: 1,
+    radius: 5.4,
+    at: (_k, seed, t, _night, out) => {
+      const { hop, heading } = ibexHop(seed, t);
+      turn(out.set(0.6, 0, 4.4 + hop * 2.2), heading);
+      return true;
+    },
+  },
+  hare: {
+    members: 1,
+    radius: 3,
+    at: (_k, seed, t, _night, out) => {
+      const { x, hop } = hareRun(seed, t);
+      out.set(x, 0, 1.4 + hop * 1.5);
+      return true;
+    },
+  },
+  parrot: {
+    members: 1,
+    radius: 2.2,
+    at: (_k, seed, t, night, out) => {
+      const { u, angle } = parrotLoop(seed, t);
+      turn(
+        out.set(
+          10 * (1 - Math.cos(angle)),
+          10 * Math.sin(angle),
+          JUNGLE_TOP + 1.1 + 4 * Math.sin(Math.PI * u)
+        ),
+        seed * TAU
+      );
+      return night < 0.5;
+    },
+  },
+  bat: {
+    members: 4,
+    radius: 2.4,
+    at: (k, seed, t, night, out) => {
+      batPlace(k, seed, t, out);
+      return night > 0.6;
+    },
+  },
+  penguin: {
+    members: 3,
+    radius: 3.2,
+    at: (k, seed, t, _night, out) => {
+      const a = penguinAngle(k, seed, t);
+      out.set(Math.cos(a) * 6, Math.sin(a) * 6, 2.3);
+      return true;
+    },
+  },
+};

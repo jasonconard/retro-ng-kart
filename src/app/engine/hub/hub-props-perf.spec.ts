@@ -1,3 +1,4 @@
+import { WILDLIFE } from "./hub-wildlife";
 import {
   BufferGeometry,
   Group,
@@ -136,7 +137,14 @@ describe("hub props: what is sent to the GPU", () => {
 describe("hub props: the creatures' culling", () => {
   it("culls a creature's mesh by a sphere round its foot as wide as it roams", () => {
     const materials = new PropMaterials();
-    for (const type of ["birds", "butterflies", "fish", "crabs", "wisps"]) {
+    for (const type of [
+      "birds",
+      "butterflies",
+      "fish",
+      "crabs",
+      "wisps",
+      ...Object.keys(WILDLIFE),
+    ]) {
       const mesh = materials.mesh(type, 8)!;
       expect(mesh.frustumCulled, type).toBe(true);
       const sphere = mesh.geometry.boundingSphere!;

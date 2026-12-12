@@ -136,7 +136,9 @@ WET_OK = {"waterfall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wi
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
           "floatrock", "breakwater", "harbourship", "vikingvillage",
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
-          "helmist"}
+          "helmist",
+          # (the animals of the water and the ice: wildlife.py)
+          "crocodile", "frog", "flamingo", "penguin"}
 #: The ships moored in the sea (circuits.py HARBOUR_SHIP: Neon Harbour's, its race's
 #: model 3 times its size): type -> their footprint along their model's x (stern, bow)
 #: and either side (over the bridge's wings), model units at 100 %. All of it on the

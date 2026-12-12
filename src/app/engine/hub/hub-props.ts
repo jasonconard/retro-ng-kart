@@ -38,6 +38,7 @@ import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
+import { WILD_GLSL, WILDLIFE } from "./hub-wildlife";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 
@@ -102,7 +103,7 @@ export function propTypeRange(
     return range * DETAIL_RANGE;
   }
   if (FAUNA[type]) {
-    return range * FAUNA_RANGE;
+    return range * (FAUNA[type].range ?? FAUNA_RANGE);
   }
   if (height <= LOW_PROP_HEIGHT && !FLOOR_PROPS[type] && !SEEN_AFAR.has(type)) {
     return range * low;
@@ -19358,8 +19359,17 @@ const FAUNA: Record<
      * round up): its mesh culled by the sphere of this radius round each foot
      */
     reach: number;
+    /**
+     * The tree it lives on, its prop at the tree's own place, scale and turn: moved
+     * by the wind as the tree is at its height (SWAY)
+     */
+    rides?: string;
+    /** Drawn within this share of the props' range (FAUNA_RANGE when not given) */
+    range?: number;
   }
 > = {
+  // (the animals in their biomes: hub-wildlife.ts, wildlife.py)
+  ...WILDLIFE,
   /**
    * A flock of 3 to 5 birds circling the prop (its centre), 60 to 90 high, each its
    * radius and height, one behind the other, beating their wings and gliding; gone
@@ -19665,14 +19675,34 @@ const FAUNA_RANGE = 0.55;
  * (lighting, facets) and the screen position following
  */
 function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
+  // (on a tree: the tree's own sway, at the creature's height on it)
+  const tree = FAUNA[type]?.rides;
+  const sway = tree ? SWAY[tree] : undefined;
+  const ride = { uRideHeight: { value: 1 }, uRideBend: { value: 0 } };
+  if (tree && sway) {
+    const model = propModel(tree);
+    model?.computeBoundingBox();
+    ride.uRideHeight.value = Math.max(
+      1,
+      sway.height ?? model?.boundingBox?.max.z ?? 20
+    );
+    ride.uRideBend.value = sway.bend;
+    model?.dispose();
+  }
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: `-fauna-${type}`,
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND);
+        Object.assign(shader.uniforms, HUB_WIND, ride);
         shader.vertexShader = shader.vertexShader
-          .replace("void main() {", `${WIND_GLSL}${FAUNA_GLSL}\nvoid main() {`)
+          .replace(
+            "void main() {",
+            `${WIND_GLSL}${FAUNA_GLSL}${WILD_GLSL}
+            uniform float uRideHeight;
+            uniform float uRideBend;
+            void main() {`
+          )
           .replace(
             "// HUB_VERTEX",
             /* glsl */ `
@@ -19689,6 +19719,8 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
             vec3 hubP = transformed;
             ${motion}
             vHubWorld = (hubModel * vec4(hubP, 1.0)).xyz;
+            vHubWorld.xy += hubWindOffset(
+              hubFoot, clamp(hubP.z / uRideHeight, 0.0, 1.0), uRideBend);
             vHubFacet = vHubWorld;
             gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
             // HUB_VERTEX`
