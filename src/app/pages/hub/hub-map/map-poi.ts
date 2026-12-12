@@ -47,6 +47,7 @@ const SITE_KINDS: Record<IslandSite["kind"], PoiKind> = {
   race: "circuit",
   arena: "arena",
   village: "town",
+  place: "place",
 };
 
 /** The named places' kinds on the map */

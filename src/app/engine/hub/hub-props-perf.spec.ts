@@ -274,7 +274,6 @@ describe("hub props: the poorer models afar", () => {
       ["chalet", 180],
       ["portcrane", 580],
       ["longhall", 520],
-      ["impossible", 450],
       ["orbitpad", 980],
     ] as const) {
       expect(hasFarModel(type), type).toBe(true);

@@ -23,7 +23,8 @@ export interface IslandBiome {
 export interface IslandSite {
   id: string;
   name: string;
-  kind: "race" | "arena" | "village";
+  /** ("place": a place to go to with no race, Gorge rouage: no arch) */
+  kind: "race" | "arena" | "village" | "place";
   x: number;
   y: number;
   h: number;
@@ -748,10 +749,6 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   forge: [32, 22],
   crucible: 10,
   minecart: [4.2, 5],
-  // (Route des illusions' garden: its impossible shapes and polished stones, their
-  // variants' own, SOLID_VARIANTS; the floating rocks stop nothing)
-  impossible: [15, 15],
-  monolith: [6.5, 3],
   // (Dédale Ninja's watchtowers on their stilts and ladder; its small pieces: their
   // variants' own, SOLID_VARIANTS, the biggest here)
   watchtower: [7, 8],
@@ -887,10 +884,6 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (its wall's sections, stone lanterns, bamboo fences' sections; the sakura
   // temple's steps: the kart climbs them, FLOOR_PROPS)
   dojowall: { 1: [12, 2.2], 2: 3.4, 4: [8, 1], 8: 0 },
-  // (the garden's endless stair, arch to nowhere (its two legs), cube on its corner;
-  // its monolith, standing mirror, moon lantern)
-  impossible: { 1: [15, 15], 2: [3.25, 3.25, 14], 4: 7 },
-  monolith: { 1: [6.5, 3], 2: 2.2, 4: 1 },
   // (Lava Works' rails alone, without their wagon)
   minecart: { 1: 0 },
   // (Dédale Ninja's training dummies, shuriken targets, the pond's footbridge: its

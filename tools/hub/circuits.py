@@ -16,12 +16,7 @@ biome spilt round its square, a noisy edge; `swept`: no weather's cover (snow) o
 ground (its decal's `swept`); `sprites`:
 its own sprites' hub types (as SPRITE_TYPES, for this circuit only), `facing`: those
 of its sprites turned toward the track; `lake`: its water (a void's) rounded and
-made uneven into a lake, its ground left round it. A circuit with relief over a void
-(`pools`): only the void its track encloses is water, the void reaching its map's sides the
-island's ground at the void's own height (its heightmap: under the road); `floating`:
-its floating boxes as a hub type at their size; `fake_walls`: its fake walls
-(tools/circuit_specs.py, driven through in the race) as arches across its road, their
-legs on pads of ground at the road's level.
+made uneven into a lake, its ground left round it.
 
 A circuit drawn by its own script with no light baked into its map (`unlit`: Neon
 Harbour's tiles, tools/harbour_map.py, its centerline that script's `centerline`): its
@@ -632,35 +627,6 @@ CIRCUITS = [
         "swept": True,
     },
     {
-        # Route des illusions: its road over the starry void, on the salt flat east of
-        # its garden of illusions (its former site, at the end of the desert's two
-        # roads, where illusion_garden.py dresses it: the belvedere, the arches, the
-        # mirrors), three quarters turned (its start on its west side, heading north,
-        # the garden and the belvedere on the left); a spur road from the garden east
-        # through its monoliths to the track's south-west corner, just before its
-        # start (island1_map.py). Its relief kept, relative: its road at the flat's
-        # level, the void 4 px under it (its heightmap), the void the track encloses a
-        # mirror of water (`pools`: the void outside it the salt flat's ground)
-        "id": "illusions",
-        "x0": 19104, "y0": 16960, "turns": 3,
-        # (the circuit's half and its edge's 4 px)
-        "road_half": 52,
-        "built": True,
-        "biome": "saltflat",
-        "pools": True,
-        # (its mirrors along the track: the garden's standing mirrors (`monolith` 2),
-        # at its sprites' size (18 px), facing the track)
-        "sprites": {"lamp": ("monolith", 60, 2)},
-        "facing": {"lamp"},
-        # Its boxes: the floating ones as the garden's floating rocks (scale % a px of
-        # their side, its tints drawn at random), its fake walls across the track
-        # (tools/circuit_specs.py's fake_walls: driven through in the race) as the
-        # garden's arches to nowhere (`impossible` 2), their doorway's other sky over
-        # the whole road (scale %), their two legs on salt pads in the water (px)
-        "floating": ("floatrock", 2.2),
-        "fake_walls": ("impossible", 2, 330, 26),
-    },
-    {
         # Toit Néon: its rooftop car park on top of an immense tower on the hillside
         # east of the road leaving Retro City for the sakura hills, across that road from
         # its neon block (its former site, where neon_rooftop.py dresses its tower, its
@@ -765,11 +731,6 @@ CIRCUITS = [
     },
 ]
 
-#: The arch to nowhere's legs (`impossible` 2: model units off its middle, along its x)
-ARCH_LEG = 14
-#: The site's arch on a circuit's start line: its pillars this far out of the road's
-#: half (px, hub-markers.ts: road.half + 18)
-SITE_ARCH_OUT = 18
 
 def _lap_vertices(spec):
     """A circuit's own lap on the island (`detour`): its vertices (circuit px, a
@@ -1441,43 +1402,6 @@ def _circuit_module(cid):
     return importlib.import_module(spec.get("module", cid.replace("-", "_") + "_map"))
 
 
-def fake_walls(spec):
-    """A built circuit's fake walls (tools/circuit_specs.py's fake_walls, in tiles):
-    their middle (map px, before it is turned), their long side (px) and its rotation
-    (the map's: the model's x along it)"""
-    tools = os.path.join(ROOT, "tools")
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
-    from circuit_specs import SPECS, T
-    out = []
-    for fx, fy, fw, fh in next(s for s in SPECS if s["id"] == spec["id"]).get(
-            "fake_walls", []):
-        out.append(((fx + fw / 2) * T, (fy + fh / 2) * T, max(fw, fh) * T,
-                    90.0 if fh > fw else 0.0))
-    return out
-
-
-def arch_legs(spec):
-    """The legs of the arches standing for a circuit's fake walls (map px, before it is
-    turned)"""
-    if "fake_walls" not in spec:
-        return []
-    _, _, scale, _ = spec["fake_walls"]
-    reach = ARCH_LEG * HUB_PROP_SCALE * scale / 100
-    legs = []
-    for x, y, _, rot in fake_walls(spec):
-        dx, dy = (0, reach) if rot == 90 else (reach, 0)
-        legs += [(x - dx, y - dy), (x + dx, y + dy)]
-    # (and the site's arch on its start line: its two pillars across the road; the
-    # map's direction 0 north, 90 east)
-    meta = json.load(open(os.path.join(ASSETS, "json", "maps", spec["id"] + ".json")))
-    sx, sy = meta["startPosition"]["x"], meta["startPosition"]["y"]
-    a = math.radians(meta.get("direction", 0))
-    out = spec["road_half"] + SITE_ARCH_OUT
-    legs += [(sx + math.cos(a) * out * k, sy + math.sin(a) * out * k) for k in (-1, 1)]
-    return legs
-
-
 def turn(x, y, size, turns):
     """A circuit point (px) turned `turns` quarter turns clockwise (the map's y down)"""
     for _ in range(turns % 4):
@@ -1969,12 +1893,6 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
             or spec.get("water_all")]
     warm = [h for h in water_hex if h not in blue]
     c_water = palette(blue)
-    if spec.get("pools"):
-        # (only the void the track encloses: the void reaching the map's sides dry,
-        # the island's ground at its own relief)
-        lab, _ = ndimage.label(c_water)
-        edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
-        c_water &= ~np.isin(lab, edge[edge > 0])
     c_lava = palette(warm)
     # (its road white on its grounds, or full speed: its red, `road_red`)
     c_road = (grounds[..., 0] == 255) if spec.get("road_red") else \
@@ -2012,15 +1930,6 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
     water = share(c_water) > 0.5
     lava = share(c_lava) > 0.5
     road = share(c_road) > 0.35
-    legs = arch_legs(spec)
-    if legs:
-        # (the arches' legs on pads of the island's ground, at the road's level)
-        pad_r = spec["fake_walls"][3]
-        pad = np.zeros(h_rel.shape, bool)
-        for lx, ly in legs:
-            pad |= np.hypot(cx - lx, cy - ly) < pad_r
-        water &= ~pad
-        h_rel = np.where(pad, np.maximum(h_rel, 0), h_rel)
     deck = np.zeros(h_rel.shape, bool)
     if "deck" in spec:
         water, deck, h_rel = _deck(spec, cx, cy, water, rel, h_rel)
@@ -3089,25 +2998,6 @@ def _props(spec, meta, size, prop_types):
                                                              -(near[1] - y))))) % 360
             if variant is not None:
                 props[-1].append(variant)
-    if "floating" in spec or "fake_walls" in spec:
-        # (its fake walls as arches across the track, their doorway over the road; its
-        # other boxes, floating, as floating rocks at their size, their own random
-        # numbers)
-        walls = fake_walls(spec) if "fake_walls" in spec else []
-        at_walls = {(round(x), round(y)) for x, y, _, _ in walls}
-        rocks = np.random.default_rng(len(cid) * 991)
-        if "floating" in spec:
-            hub, per_px = spec["floating"]
-            for b in meta.get("buildings", []):
-                if (round(b["x"]), round(b["y"])) in at_walls:
-                    continue
-                put(hub, b["x"], b["y"], per_px * max(b["sizeX"], b["sizeY"]),
-                    rocks.integers(360))
-                props[-1].append(int(rocks.integers(3)))
-        for x, y, _, rot in walls:
-            hub, variant, scale, _ = spec["fake_walls"]
-            put(hub, x, y, scale, rot)
-            props[-1].append(variant)
     if "headings" in spec or "boxes" in spec or "deck" in spec:
         _port_props(spec, meta, put, unit, props)
     rng = np.random.default_rng(len(cid) * 977)

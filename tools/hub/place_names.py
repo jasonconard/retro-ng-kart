@@ -114,7 +114,7 @@ BIOME_GROUP = {
     "meadow": "campagne", "wasteland": "marais", "forest": "bois", "mushroom": "bois",
     "sakura": "sakura", "taiga": "nord", "helcrater": "nord", "rock": "montagne", "snow": "montagne",
     "jungle": "jungle", "volcano": "jungle", "forgevalley": "jungle",
-    "desert": "desert", "saltflat": "desert", "redcanyon": "desert",
+    "desert": "desert", "gorge": "desert", "redcanyon": "desert",
     "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "sea": "cote",
     "city": "ville",
 }
@@ -166,9 +166,13 @@ TYPES = {
 # The big areas' word, by biome (those not listed are not named as areas)
 AREAS = {
     "forest": "Bois", "taiga": "Forêt", "mushroom": "Sous-bois", "jungle": "Jungle",
-    "swamp": "Marais", "desert": "Erg", "saltflat": "Salines", "redcanyon": "Canyon",
+    "swamp": "Marais", "desert": "Erg", "gorge": "Gorge", "redcanyon": "Canyon",
     "crystalwaste": "Plaine", "sakura": "Collines", "wasteland": "Friches",
 }
+# The areas named by their site, by biome (Gorge rouage: its site's name on the map
+# and on the signposts): no place of their own; their root drawn all the same, their
+# number kept (the other places keep their names and their ids)
+AREA_SITES = ("gorge",)
 # An area this big at least (cells) is named
 AREA_MIN = 9000
 # The two ends of a line (a cable car's stations): one root for both, each end its word
@@ -225,7 +229,7 @@ FARM_HOUSES = 600
 VILLAGE_ALONE = 8
 # The oases: a desert pond of this size (cells)
 OASIS_CELLS = (40, 260)
-OASIS_BIOMES = ("desert", "redcanyon", "saltflat")
+OASIS_BIOMES = ("desert", "redcanyon", "gorge")
 # The passes: a mountain road's highest point at least this high (px), in these biomes
 PASS_HEIGHT = 380
 PASS_BIOMES = ("rock", "snow")
@@ -496,7 +500,8 @@ def name_places(places, seed=SEED + 2100):
         place["id"] = "%s-%d" % (kind, counts[kind])
         place["name"] = name
         place["rank"] = rank
-    return places
+    return [p for p in places
+            if not (p["type"] == "area" and p.get("biome") in AREA_SITES)]
 
 
 TS_HEAD = '''/**

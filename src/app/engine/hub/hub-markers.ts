@@ -28,6 +28,7 @@ export const SITE_COLORS: Record<IslandSite["kind"], string> = {
   race: "#ff4f9a",
   arena: "#45c8ff",
   village: "#ffc94a",
+  place: "#9be07a",
 };
 /** The column of light: its radius, its height (px) */
 const BEAM_RADIUS = 16;
@@ -108,7 +109,7 @@ export class HubMarkers {
       this.markers.push({ site, near, far });
       if (site.entry === "pad") {
         this.pad(site);
-      } else if (site.kind !== "village") {
+      } else if (site.kind !== "village" && site.kind !== "place") {
         this.arch(site);
       }
     }

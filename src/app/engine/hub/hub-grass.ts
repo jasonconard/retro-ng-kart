@@ -239,6 +239,14 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     tip: "#d8c486",
     patchy: 0.92,
   },
+  // (Gorge rouage's plateaus and terraces: a short green grass, a little dry)
+  gorge: {
+    density: 0.6,
+    height: 10,
+    foot: "#55803a",
+    tip: "#b4cf74",
+    patchy: 0.7,
+  },
   beach: {
     density: 0.06,
     height: 9,

@@ -2,9 +2,9 @@
 Two biomes cut out of the immense desert, after its ruins, oases, statues and camps
 are placed (they stay where they were, never under water nor on a cliff):
 
-- the salt flat (`saltflat`): a great white plain, flattened (its relief brought to
-  its own heavy blur, eased back at the edge), its crust cracked in polygons and a few
-  shallow mirror puddles (the ground's shader, hub-ground.ts), rare white rocks;
+- Gorge rouage's zone (`gorge`): the ground evened out (its relief brought to its own
+  heavy blur, eased back at the edge: the salt flat it was), on which gorge.py then
+  lays the canyon's plateau and its gorge (island1_map.py's export, after the props);
 - the red canyon (`redcanyon`): red plateaus in terraces cut by winding gorges (the
   relief sculpted over the old mesas), banded by height in the ground's shader, natural
   stone arches (`stonearch`), fairy chimneys (`hoodoo`) in clusters, red rocks, a few
@@ -15,8 +15,8 @@ Each zone is an ellipse with a noisy edge (its own smooth noise), only over the 
 at the zone's edge and near the roads, the water (an oasis' pond and its basin), the
 lava, the bridges, the circuits and the race sites. In the canyon the places already
 there (many taken cells together: a ruined site, a caravanserai, a statue, a camp)
-keep their ground too, and a lone ruined piece gets a level shelf; the salt flat
-levels them all.
+keep their ground too, and a lone ruined piece gets a level shelf; the gorge's zone
+levels them all (and gorge.py empties it).
 
 island1_map.py's place_props calls carve_desert_biomes right after the desert's sites
 (the biome and the heights changed in fin, the desert's plants then keep out of them:
@@ -30,10 +30,10 @@ import numpy as np
 from scipy import ndimage
 
 #: The zones: centre and radii (cells), the edge's noise (a share of the radius)
-SALTFLAT = {"center": (1235, 1105), "radius": (165, 88), "edge": 0.2}
+GORGE_ZONE = {"center": (1235, 1105), "radius": (165, 88), "edge": 0.2}
 REDCANYON = {"center": (1440, 848), "radius": (152, 100), "edge": 0.2}
-#: The salt flat's relief: brought to its blur over this many cells (very flat)
-SALT_BLUR = 40
+#: The gorge's zone's ground: brought to its blur over this many cells (very flat)
+ZONE_BLUR = 40
 #: The canyon: its floor (the ground's blur, cells), its plateaus' levels (the noise's
 #: thresholds, each step's height px), the cliffs' half width (cells: the distance to
 #: a level's contour, the noise over its slope, whatever the noise's slope)
@@ -54,9 +54,11 @@ EDGE_FADE = 24
 ROAD_FADE = (8, 28)
 SITE_FADE = (28, 52)
 #: The props: (type, grid spacing px, keep probability, (min, max scale), tint index)
-#: (tints: hub-props.ts PROP_TINTS: rock / boulder 1 white, 2 red; boulder 5 salt-crusted
-#: off-white, warmer than the snowy boulders' bluish white)
-SALT_PROPS = [("rock", 440, 0.14, (60, 140), 1), ("boulder", 800, 0.1, (70, 120), 5)]
+#: (tints: hub-props.ts PROP_TINTS: rock / boulder 1 white, 2 red)
+#: (the gorge's zone's: the salt flat's rare rocks' draws kept, the cells they take
+#: too: every prop placed after them stays where it was; gorge.py then empties the
+#: zone and places its own)
+ZONE_PROPS = [("rock", 440, 0.14, (60, 140), 2), ("boulder", 800, 0.1, (70, 120), 2)]
 CANYON_PROPS = [("rock", 240, 0.35, (60, 140), 2), ("boulder", 420, 0.3, (70, 140), 2),
                 ("bush", 300, 0.25, (60, 100), None),
                 ("deadtree", 520, 0.25, (80, 120), None)]
@@ -103,7 +105,7 @@ def zone_mask(rng, shape, zone, desert):
 
 
 def carve_desert_biomes(fin, names, taken, sites, cell, seed):
-    """The salt flat and the red canyon: their biome, their relief (fin changed in
+    """The gorge's zone and the red canyon: their biome, their relief (fin changed in
     place). Returns their masks {name: cells}"""
     rng = np.random.default_rng(seed)
     biome = fin["biome"]
@@ -127,13 +129,13 @@ def carve_desert_biomes(fin, names, taken, sites, cell, seed):
     lone = taken & ~places
     masks = {}
 
-    # --- The salt flat: the ground brought to its heavy blur (the places too: level)
-    salt, depth = zone_mask(rng, shape, SALTFLAT, desert)
+    # --- The gorge's zone: the ground brought to its heavy blur (the places too: level)
+    salt, depth = zone_mask(rng, shape, GORGE_ZONE, desert)
     w = depth * free
-    target = ndimage.gaussian_filter(h, SALT_BLUR)
+    target = ndimage.gaussian_filter(h, ZONE_BLUR)
     h += (target - h) * w
-    biome[salt] = names.index("saltflat")
-    masks["saltflat"] = salt
+    biome[salt] = names.index("gorge")
+    masks["gorge"] = salt
 
     # --- The red canyon: terraced plateaus over a smoothed floor, gorges through them
     canyon, depth = zone_mask(rng, shape, REDCANYON, desert & ~salt)
@@ -175,7 +177,7 @@ def carve_desert_biomes(fin, names, taken, sites, cell, seed):
 
 def place_desert_biome_props(fin, masks, taken, prop_types, cell, sites, site_clear,
                              scale_k, seed):
-    """[type, x, y, scale, rot(, tint)] for the salt flat's and the canyon's props
+    """[type, x, y, scale, rot(, tint)] for the gorge's zone's and the canyon's props
     (their cells marked in `taken`: the small things keep out)"""
     rng = np.random.default_rng(seed)
     h = fin["h"]
@@ -215,7 +217,7 @@ def place_desert_biome_props(fin, masks, taken, prop_types, cell, sites, site_cl
                     if roll < keep and ok_at(x1, y1, zone):
                         put(kind, x1, y1, s0 + (s1 - s0) * u, rot, tint)
 
-    salt, canyon = masks["saltflat"], masks["redcanyon"]
+    salt, canyon = masks["gorge"], masks["redcanyon"]
     # --- The canyon's arches: on flat ground, apart, both legs free
     js, is_ = np.nonzero(canyon & ~blocked & ~taken & (rough < ARCH_FLAT))
     arches = []
@@ -259,9 +261,9 @@ def place_desert_biome_props(fin, masks, taken, prop_types, cell, sites, site_cl
                 if ok_at(cx + dx, cy + dy, canyon):
                     put("hoodoo", cx + dx, cy + dy, s, r, t)
                     hoodoos += 1
-    # --- Rocks, bushes, dead trees; the salt flat's rare white rocks
+    # --- Rocks, bushes, dead trees; the gorge's zone's rare rocks
     scatter(canyon, CANYON_PROPS)
-    scatter(salt, SALT_PROPS)
+    scatter(salt, ZONE_PROPS)
 
     counts = {}
     for p in out:

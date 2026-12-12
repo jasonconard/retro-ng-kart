@@ -1,6 +1,6 @@
 """
 A third biome cut out of the immense desert, east of the red canyon, between it and the
-eastern coast (after the desert's sites, the salt flat, the canyon, the coast's and
+eastern coast (after the desert's sites, the gorge's zone, the canyon, the coast's and
 the mountain's sites: they stay where they were):
 
 - the crystal waste (`crystalwaste`, « Désert de cristaux »): a plateau of dark rock
@@ -12,7 +12,7 @@ the mountain's sites: they stay where they were):
   broken stumps of mineralised wood, rust, ochre or amethyst), dark rocks and shards.
 
 The zone is an ellipse with a noisy edge (desert_biomes.zone_mask), only over the
-desert left (the salt flat and the canyon keep their cells). The relief fades out at
+desert left (the gorge and the canyon keep their cells). The relief fades out at
 its edge and near the roads, the water, the lava, the bridges, the circuits, the race
 sites and every taken cell (the ruins, the statue, the lighthouse keep their ground).
 

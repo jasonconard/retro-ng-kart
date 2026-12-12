@@ -66,10 +66,6 @@ FOOTING_VARIANTS = {
     # (Dojo Sakura's and Dédale Ninja's halls, gate, bell pavilion, pagoda, torii)
     "dojohall": {1: (107, 38), 2: (77, 30), 4: (48, 24), 8: (24, 24), 16: (20, 20),
                  32: (28.7, 2.7)},
-    # (Route des illusions' endless stair, arch to nowhere, cube on its corner; its
-    # monolith)
-    "impossible": {1: (15, 15), 2: (17.25, 3.25), 4: (7, 7)},
-    "monolith": {1: (6.5, 3)},
     # (Forêt Potage's great soup pot on its hearth)
     "soupprop": {1: (24, 24)},
     # (Valhalla's great hall, its longship on its rollers)

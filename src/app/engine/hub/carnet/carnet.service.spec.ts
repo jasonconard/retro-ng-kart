@@ -227,6 +227,43 @@ describe("Carnet de l'île", () => {
     expect(again.places()["frost-peak"].at).toBeGreaterThan(0);
   });
 
+  it("leaves alone a saved page it no longer has (Route des illusions, off the island)", () => {
+    // (a save from before Gorge rouage: the place's page found and never opened, a
+    // place's name of the map, an animal that is no more)
+    const record = { at: 1, clock: "09:00", weather: "", fresh: true };
+    localStorage.setItem(
+      CARNET_STORAGE_KEY,
+      JSON.stringify({
+        places: {
+          illusions: { ...record, points: [0] },
+          "area-8": { ...record, points: [0, 3] },
+          tina: { ...record, points: [0] },
+        },
+        species: { licorne: { ...record, count: 1, variants: [7] } },
+      })
+    );
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: AudioService, useValue: SILENT }],
+    });
+    const again = TestBed.inject(CarnetService);
+    expect(again.placesFound()).toBe(1);
+    expect(again.speciesFound()).toBe(0);
+    // (nothing to open for them: no badge left on for ever)
+    expect(again.freshCount()).toBe(1);
+    expect(
+      Object.values(again.regionCounts()).reduce((n, r) => n + r.found, 0)
+    ).toBe(1);
+    // (the notebook goes on: a place found, the old pages kept as they were)
+    const p = place("gorge-rouage").points[0];
+    again.observe(p.x, p.y, MOMENT, []);
+    expect(again.placesFound()).toBe(2);
+    expect(CARNET_PLACES.some((c) => c.id === "illusions")).toBe(false);
+    again.markSeen("illusions");
+    expect(again.snapshot().places["illusions"].points).toEqual([0]);
+    again.clearToasts();
+  });
+
   it("counts the new pages until they are opened", () => {
     const a = place("village").points[0];
     carnet.observe(a.x, a.y, MOMENT, [

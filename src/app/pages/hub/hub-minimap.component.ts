@@ -8,6 +8,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { HubService } from "../../engine/hub/hub.service";
+import { IslandSite } from "../../engine/hub/island";
 import {
   HubRaceMapFrame,
   HubRaceMapKart,
@@ -20,10 +21,17 @@ import {
 const VIEW_RADIUS = 3200;
 /** Canvas size (CSS px) */
 const SIZE = 168;
+/** The sites' dots: the races' entrances pink, the village gold, a place green */
+const SITE_DOTS: Record<IslandSite["kind"], string> = {
+  race: "#ec3c78",
+  arena: "#ec3c78",
+  village: "#ffd640",
+  place: "#9be07a",
+};
 
 /**
  * The island's map around the kart (north up), scrolling with it: the races'
- * entrances (pink, the village gold) and the kart (an arrow its way). While a race is
+ * entrances (pink, the village gold, a place green) and the kart (an arrow its way). While a race is
  * run on the island: that race's mini-map instead (its track, a dot per kart).
  */
 @Component({
@@ -127,7 +135,7 @@ export class HubMinimapComponent implements OnDestroy {
       }
       ctx.beginPath();
       ctx.arc(sx, sy, w * 0.035, 0, Math.PI * 2);
-      ctx.fillStyle = site.kind === "village" ? "#ffd640" : "#ec3c78";
+      ctx.fillStyle = SITE_DOTS[site.kind];
       ctx.fill();
       ctx.lineWidth = w * 0.012;
       ctx.strokeStyle = "#140c1e";

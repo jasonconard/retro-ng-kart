@@ -564,15 +564,6 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     rank: 2,
   },
   {
-    id: "area-8",
-    type: "area",
-    name: "Salines de Tadmekka",
-    x: 20_272,
-    y: 17_568,
-    biome: "saltflat",
-    rank: 2,
-  },
-  {
     id: "area-9",
     type: "area",
     name: "Canyon d'Imzourène",

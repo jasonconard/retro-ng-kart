@@ -106,12 +106,18 @@ export class CarnetService {
   );
   readonly speciesTotal = CARNET_COUNTED_SPECIES.length;
 
-  /** Found, not opened yet: the pause's badge, the gold dot */
+  /**
+   * Found, not opened yet: the pause's badge, the gold dot. Of the notebook's own
+   * pages only: a page saved that it no longer has (a place taken off the island,
+   * Route des illusions) is left alone, never counted (it could not be opened)
+   */
   readonly freshPlaces = computed(
-    () => Object.values(this.state().places).filter((r) => r.fresh).length
+    () =>
+      CARNET_PLACES.filter((place) => this.state().places[place.id]?.fresh)
+        .length
   );
   readonly freshSpecies = computed(
-    () => Object.values(this.state().species).filter((r) => r.fresh).length
+    () => CARNET_SPECIES.filter((s) => this.state().species[s.id]?.fresh).length
   );
   readonly freshCount = computed(
     () => this.freshPlaces() + this.freshSpecies()
