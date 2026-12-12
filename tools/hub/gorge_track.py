@@ -96,13 +96,15 @@ LAP = ["low-east", "gorge-pont", "low-west", "wall", "high-west", "gorge-viaduc-
        "gorge-lacets"]
 #: The bed: a piece's profile is the ground along it smoothed over this (px), level
 #: at FLOOR within MOUTH px of a portal; the ground brought to it over the piece's
-#: width + BED px, eased out over EASE px more; a point further than CLIFF px from it
-#: (the gorge's void, a cliff) left alone
+#: width + BED px, eased out over EASE px more (and UNDER_DECK px beyond its ends,
+#: under a deck's abutment); a point further than CLIFF px from it (the gorge's void, a
+#: cliff) left alone
 SMOOTH = 40.0
 PIN = 140.0
 MOUTH = 64.0
 BED = 8.0
 EASE = 32.0
+UNDER_DECK = 26.0
 CLIFF = 14.0
 #: A portal's approach cut level (px out of its face, half across) whatever stands
 #: there (the massif's nose before the east portal)
@@ -247,13 +249,14 @@ def lay_bed(h, attrs, cell):
         target = z[k]
         now = h[j0:j1, i0:i1]
         wet = (attrs[j0:j1, i0:i1] & A_WATER) > 0
-        firm = (np.abs(now - target) < CLIFF) & ~wet & ~beyond
+        # (its bed a little under the deck beyond its end: the abutment's ground)
+        firm = (np.abs(now - target) < CLIFF) & ~wet & ~(beyond & (d > UNDER_DECK))
         share = np.clip((half + BED + EASE - d) / EASE, 0, 1)
         share = share * share * (3 - 2 * share)
         new = np.where(firm, now + (target - now) * share, now)
         moved = max(moved, float(np.abs(new - now).max()))
         h[j0:j1, i0:i1] = new
-        road[j0:j1, i0:i1] |= firm & (d <= half)
+        road[j0:j1, i0:i1] |= firm & ~beyond & (d <= half)
         gone[j0:j1, i0:i1] |= ~beyond & (d <= half + CLEAR_EDGE)
     # The portals' approaches: level whatever stands there
     (ax, ay), (bx, by) = TUNNEL
