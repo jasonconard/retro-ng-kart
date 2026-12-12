@@ -17,7 +17,7 @@ and to the decks (decks.py), clockwise on the map, the start heading west:
   roads, 52 px half) and its stone (`decal`: grey-brown setts in a jittered grid, a
   border of dressed stones, red and white kerbs in the bends, the start line's
   chequers and the grid's eight boxes; drawn here by position, no race map), one decal
-  of DECAL_TEXELS texels over the circuit's square, read `smooth`.
+  of DECAL_TEXELS texels over the circuit's square (a texel a px), read `smooth`.
 - On the decks (decks.py DECKS): the stone bridge `gorge-pont`, the north-west viaduct
   `gorge-viaduc-no` (iron and wood), `gorge-viaduc-ne` and `gorge-lacets` of step 3; a
   piece ends where a deck begins, at the ground's height (the decks' ends are the
@@ -70,8 +70,9 @@ WALL_FOOT = (19292.0, 18327.0)
 WALL_TOP = (19256.0, 17987.0)
 #: The pieces on the ground, in the lap's order from the lacets' foot: their centre
 #: line's control points (x, y, a corner's radius), half their width if not HALF;
-#: `end`: their last point's height (px: the ground brought to it over PIN px, a dip
-#: before a viaduct's abutment filled); `flat`: a straight grade between their ends
+#: `start`, `end`: their first or last point's height (px: the ground brought to it
+#: over PIN px, a dip at a viaduct's abutment filled); `flat`: a straight grade
+#: between their ends
 PIECES = [
     {"id": "low-east", "line": [(20692, 18094), (20692, 18327, 150), (19680, 18327)]},
     {"id": "low-west", "line": [(19430, 18327), WALL_FOOT]},
@@ -84,7 +85,7 @@ PIECES = [
     # (the bend before the lacets' head: tight, between the viaduct's end and the
     # head as laid at step 3, so wider)
     {"id": "high-east", "line": [(20600, 16960), (20675, 16960, 74), (20675, 17150)],
-     "half": 64.0},
+     "half": 64.0, "start": 270.0, "flat": True},
 ]
 #: The access road's end joined to the track on the river's west bank (gorge.py
 #: ACCESS ends at (19 400, 18 432)): a paved spur, its half width
@@ -113,32 +114,40 @@ CLEAR_EDGE = 20.0
 #: The variants (hub-props.ts tunnelParts, tunnelSectionParts): a lamp, the gorge's
 #: setts, the gear round the mouth
 LAMP, GORGE, GEAR = 1, 8, 16
-#: The start line (the lap's first piece, px along it from the lacets' foot: the
-#: plan's x 20 119) and the grid behind it: 8 boxes, GRID_STEP px apart, GRID_SIDE px
-#: either side of the axis
+#: The start line (its x on the low terrace's straight: the plan's) and the grid
+#: behind it, as a race lays its own (circuits.py start_grid, GRID_BOX: the first
+#: place the pole's, on the left; a row every GRID_ROW px, the right-hand place
+#: GRID_OFFSET px further back, GRID_SIDE px either side of the axis); a place's box:
+#: its half width, its front bar ahead of the kart, its sides' length, its lines (px)
 START = 20119.0
-GRID_STEP = 44.0
-GRID_SIDE = 24.0
+GRID_FIRST = 16.0
+GRID_ROW = 20.0
+GRID_OFFSET = 10.0
+GRID_SIDE = 22.0
+GRID_BOX = (11.0, 10.0, 10.0, 2.0)
 #: The low walls: (piece, from, to: px along it (negative: from its end), side: 1 the
 #: right of its way, -1 the left); a section's length (mountain_roads.py SECTION)
 WALLS = [("high-west", 24.0, 420.0, 1), ("high-east", 30.0, -4.0, 1)]
 WALL_SECTION = 30.0
-#: The decal: its texels a side (a multiple of 64: decal_atlas.py), drawn AA times
+#: The decal: its texels a side (a multiple of 64: decal_atlas.py; a texel a px, as
+#: the circuits': a kart is 8 px wide, a sett must be about its size), drawn AA times
 #: finer; the setts' grid (px), jitter, joint (px); the border's width and its blocks'
-#: length (px); a bend: where the line's radius is under KERB_RADIUS px, its kerbs'
-#: blocks KERB px long
-DECAL_TEXELS = 1344
-AA = 2
-SETT = 20.0
-SETT_JITTER = 0.38
-JOINT = 0.9
-BORDER = 7.0
-BLOCK = 18.0
+#: length (px); a bend: where the line's radius is under KERB_RADIUS px, its kerbs
+#: KERB_WIDE px wide, their blocks KERB px long; the start line's chequers (px)
+DECAL_TEXELS = 1792
+AA = 1
+SETT = 12.0
+SETT_JITTER = 0.26
+JOINT = 1.0
+BORDER = 4.0
+BLOCK = 10.0
 KERB_RADIUS = 400.0
-KERB = 22.0
-SETT_SHADES = [(128, 117, 102), (118, 108, 95), (139, 127, 110), (110, 101, 90),
-               (133, 124, 111)]
-JOINT_SHADE = (78, 71, 64)
+KERB_WIDE = 6.0
+KERB = 12.0
+CHEQUER = 4.0
+SETT_SHADES = [(134, 122, 106), (116, 106, 93), (150, 137, 118), (104, 95, 85),
+               (141, 131, 117)]
+JOINT_SHADE = (62, 56, 51)
 BORDER_SHADES = [(164, 155, 138), (152, 143, 127), (172, 164, 148)]
 KERB_SHADES = [(196, 56, 46), (236, 231, 220)]
 PAINT = (240, 236, 226)
@@ -167,7 +176,8 @@ def pieces(spur=True):
     for piece in PIECES + ([SPUR] if spur else []):
         xy, s = _dense(piece["line"])
         out.append({"id": piece["id"], "half": piece.get("half", HALF), "xy": xy,
-                    "s": s, "end": piece.get("end"), "flat": piece.get("flat", False)})
+                    "s": s, "start": piece.get("start"), "end": piece.get("end"),
+                    "flat": piece.get("flat", False)})
     return out
 
 
@@ -183,9 +193,10 @@ def profile(piece, h, cell):
     ground = np.array([height_at(h, cell, x, y) for x, y in xy])
     z = ndimage.gaussian_filter1d(ground, SMOOTH / 2.0, mode="nearest")
     s = piece["s"]
-    if piece.get("end") is not None:
-        share = np.clip(1 - (s[-1] - s) / PIN, 0, 1)
-        z = z + (piece["end"] - z) * share * share * (3 - 2 * share)
+    for key, along in (("start", s), ("end", s[-1] - s)):
+        if piece.get(key) is not None:
+            share = np.clip(1 - along / PIN, 0, 1)
+            z = z + (piece[key] - z) * share * share * (3 - 2 * share)
     near = np.clip(1.5 - _mouths(xy) / MOUTH, 0, 1)
     near = near * near * (3 - 2 * near)
     z = z + (FLOOR - z) * near
@@ -348,12 +359,13 @@ def low_walls(prop_types):
 
 
 def grid_boxes():
-    """The start line's place and the grid's 8 boxes on the first piece: (the line's
-    x, y, [(x, y)] the boxes' front middles), the karts heading west"""
+    """The start line's place and the grid's 8 places on the first piece: (the line's
+    x, y, [(x, y)] the karts' places), the karts heading west (the pole on the left:
+    the south side)"""
     y = PIECES[0]["line"][-1][1]
-    return (START, y), [(START + 36 + GRID_STEP * k, y + (GRID_SIDE if k % 2 else
-                                                         -GRID_SIDE))
-                        for k in range(8)]
+    return (START, y), [
+        (START + GRID_FIRST + (k // 2) * GRID_ROW + (k % 2) * GRID_OFFSET,
+         y + (GRID_SIDE if k % 2 == 0 else -GRID_SIDE)) for k in range(8)]
 
 
 def decal(seed):
@@ -431,26 +443,30 @@ def decal(seed):
     joint = np.clip(((second - first) / 2 - JOINT) / px + 0.5, 0, 1)
     rgb = rgb * joint[..., None] + np.array(JOINT_SHADE, float) * (1 - joint[..., None])
     # The border: dressed blocks along the edge; red and white kerbs in the bends
-    border = on & (inner <= BORDER)
+    border = on & (inner <= np.where(bend, KERB_WIDE, BORDER))
     block = np.floor(along / BLOCK).astype(int)
     kerb = np.floor(along / KERB).astype(int)
     stone = np.array(BORDER_SHADES, float)[block % len(BORDER_SHADES)]
     paint = np.array(KERB_SHADES, float)[kerb % 2]
     edge_rgb = np.where(bend[..., None], paint, stone)
     gap = np.where(bend, np.abs((along / KERB) % 1 - 0.5), np.abs((along / BLOCK) % 1 - 0.5))
-    lines = (gap > 0.5 - 0.6 / np.where(bend, KERB, BLOCK)) | \
-        (np.abs(inner - BORDER) < 0.6)
+    lines = ~bend & ((gap > 0.5 - 0.5 / BLOCK) | (np.abs(inner - BORDER) < 0.5))
     edge_rgb = np.where(lines[..., None], np.array(JOINT_SHADE, float), edge_rgb)
     rgb = np.where(border[..., None], edge_rgb, rgb)
     # The start line (two rows of chequers across the road) and the grid's boxes
     (lx, ly), boxes = grid_boxes()
     across = y - ly
-    line = on & (np.abs(x - lx) <= 8) & (np.abs(across) <= HALF - BORDER)
-    chequer = ((np.floor((x - lx + 8) / 8) + np.floor((across + 400) / 8)) % 2) > 0
+    line = on & (np.abs(x - lx) <= CHEQUER) & (np.abs(across) <= HALF - BORDER)
+    chequer = ((np.floor((x - lx + CHEQUER) / CHEQUER) +
+                np.floor((across + 400) / CHEQUER)) % 2) > 0
     rgb = np.where(line[..., None], np.where(chequer[..., None], 236.0, 28.0), rgb)
+    half, ahead, back, wide = GRID_BOX
     for bx, by in boxes:
-        front = (np.abs(x - bx) <= 1.6) & (np.abs(y - by) <= 15)
-        sides = (np.abs(np.abs(y - by) - 15) <= 1.6) & (x >= bx) & (x <= bx + 16)
+        # (a bar across ahead of the kart, to the west, its two sides going back)
+        inside = np.abs(y - by) <= half
+        front = inside & (x >= bx - ahead) & (x < bx - ahead + wide)
+        sides = inside & (np.abs(y - by) > half - wide) & (x >= bx - ahead) & \
+            (x < bx - ahead + back)
         rgb = np.where((on & (front | sides))[..., None], np.array(PAINT, float), rgb)
     alpha = np.where(on, np.clip(inner / px + 0.5, 0, 1), 0.0) * 255
     rgba = np.concatenate([rgb, alpha[..., None]], 2)
@@ -612,7 +628,7 @@ def views(info, heights, attrs, out_dir):
     (lx, ly), boxes = grid_boxes()
     draw.line([at(lx, ly - 46), at(lx, ly + 46)], fill="white", width=3)
     for bx, by in boxes:
-        draw.rectangle([at(bx, by - 8), at(bx + 12, by + 8)], outline="white")
+        draw.rectangle([at(bx - 10, by - 11), at(bx, by + 11)], outline="white")
     draw.text((12, img.height - 26), "Gorge rouage — étape 4 : le tracé posé (%d px "
               "hors mur) ; brun : piste au sol, orange : tabliers, noir : tunnel, "
               "cyan : le mur (étape 5)" % done, fill="white", font=font, stroke_width=2,

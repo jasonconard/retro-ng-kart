@@ -274,6 +274,8 @@ PLAN = [(20119, 18327), (19689, 18327), (19402, 18327), (19280, 18327),
         (20262, 17718), (20549, 17736), (20675, 17843), (20692, 18094),
         (20621, 18273), (20477, 18327)]
 PLAN_HIGH = (4, 18)
+#: The tunnel through the massif as laid (gorge_track.py TUNNEL: its portals)
+TUNNEL_LAID = ((19778, 17001), (19998, 17001))
 #: ...its stretches on the plateau's ground (between its viaducts' abutments), the rock
 #: kept this far round them (px)
 PLAN_GROUND = ((4, 10), (11, 15), (16, 18))
@@ -1171,12 +1173,13 @@ def check(info, heights, biomes, groups=(), attrs=None, props=None):
     if max(np.abs(top - PLATEAU).max(), np.abs(behind - PLATEAU).max()) > TOL_WALL or \
             max(np.abs(foot - LOW_LEVEL).max(), np.abs(before - LOW_LEVEL).max()) > TOL_WALL:
         problems.append("gorge: its west wall not even (%s)" % report["west wall"])
-    # The massif over the future tunnel (50 px of rock over its floor, tunnels.py)
-    tube = along([PLAN[12], PLAN[13]], 8.0)
+    # The massif over the tunnel (50 px of rock over its floor, tunnels.py; the tunnel
+    # as laid at step 4, between the massif's two faces: gorge_track.py TUNNEL)
+    tube = along([TUNNEL_LAID[0], TUNNEL_LAID[1]], 8.0)
     cover = min(at(px_, py_ + s) for px_, py_ in tube[2:-2] for s in (-30, 0, 30)) - PLATEAU
     peak = float(h[int(MASSIF[1] // cell) - 12:int(MASSIF[1] // cell) + 13,
                    int(MASSIF[0] // cell) - 12:int(MASSIF[0] // cell) + 13].max())
-    report["massif"] = "summit %.0f px, %.0f px of rock over the future tunnel" % (
+    report["massif"] = "summit %.0f px, %.0f px of rock over the tunnel" % (
         peak, cover)
     if abs(peak - SUMMIT) > 12 or cover < 50:
         problems.append("gorge: its massif (%s)" % report["massif"])
