@@ -71,6 +71,7 @@ from potage_lights import dress_potage_lights, light_layer as potage_light
 from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
+from valhalla_gate import gate_roads, lay_gate
 from valhalla_hall import brazier_light, dress_valhalla
 from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
@@ -2792,6 +2793,13 @@ def export(data, out_dir, holes=()):
          "valhalla": resample_px(data["roads"][ROADS.index(
              [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK])], 16)},
         SEED + 2069)
+    if "hel_gate" in fin:
+        # (Valhalla's spur road bored under its crater's wall, valhalla_gate.py: its
+        # road now the outer approach alone, up to the outer portal's apron; ROADS
+        # as it was: the relief round it, the other roads' meanders unchanged)
+        spur = ROADS.index([VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK])
+        data["roads"][spur] = [(x / CELL / W, y / CELL / H)
+                               for x, y in gate_roads(fin, None)]
     # The rivers' falls (their steep stretches terraced) and rapids, before the banks
     # are shaped again around the buildings
     fall_props, falls = place_falls(
@@ -3062,6 +3070,15 @@ def export(data, out_dir, holes=()):
     props, approaches, tunnels = lay_tunnel(
         fin, CELL, PROP_TYPES, props, [resample_px(r) for r in data["roads"]], A_ROAD,
         SEED + 2051)
+    # Valhalla's gate: the tunnel of the underworld under its crater's wall (its
+    # ground shaped with the crater, valhalla_gate.py): its flags, portals and tube,
+    # its inner approach a road more (after the signposts: no crossroads of the
+    # island's)
+    gate_approaches = []
+    if "hel_gate" in fin:
+        props, gate_approaches, gate_tunnels = lay_gate(fin, CELL, PROP_TYPES, props,
+                                                        A_ROAD)
+        tunnels = tunnels + gate_tunnels
     # The half tunnels along the cliffs' roads: the rock cut over the road, open on the
     # void by an arcade (after the tunnel: every other site, road, trail and prop stays
     # where it was; the plants and walls under them removed)
@@ -3088,6 +3105,7 @@ def export(data, out_dir, holes=()):
         [resample_px(r) for r in data["roads"]] + [sum(approaches, [])],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
+    approaches = approaches + gate_approaches
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
     # trail, site and other prop stays where it was; Neon Harbour's port left alone

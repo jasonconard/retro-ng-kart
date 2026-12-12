@@ -62,6 +62,7 @@ from scipy.spatial import cKDTree
 from footings import facet_heights
 from forest_relief import dig_share, forest_hills
 from valhalla_crater import lay_crater, on_ledges
+from valhalla_gate import shape_gate
 from frost_run import RUN_TYPES, flatten_turns, lay_run
 from local_random import local_uniform
 from ninja_castle import (CASTLE_TYPES, castle, lay_castle, off_spur, relief,
@@ -558,6 +559,9 @@ CIRCUITS = [
             "peak": (570, 544, 112, 92, 205),
             # (its lake's tint, sRGB: a spectral green, island.json's waterTints)
             "lake_tint": (64, 214, 146),
+            # (its spur road bored under its wall: the tunnel of the underworld,
+            # valhalla_gate.py; without it, the wall cut down along the road)
+            "tunnel": True,
             "stacks": [(760, 800, 60, 70), (420, 760, 38, 55), (790, 420, 46, 56)],
         },
         # (the crater's height: the island's ground where its spur road leaves the
@@ -1699,11 +1703,16 @@ def _stamp(spec, fin, cell, names, prop_types, mask, ramp=None, seed=0):
     elif "crater" in spec:
         # (its crater: the square's points and those round it, its wall falling back
         # to the island's ground; no blend of the square's border)
+        bored = spec["crater"].get("tunnel") and ramp is not None
+        if bored:
+            # (its spur road bored under the wall, valhalla_gate.py: straight from
+            # its junction to its end on the track)
+            ramp = [ramp[0], ramp[-1]]
         crater_win, crater_field = lay_crater(
             spec, fin, before, cell, names, base, i0, j0, n, size, _centerline(spec),
             start_grid(spec)[0], island_zones(spec),
             lambda x, y: unturn(x - spec["x0"], y - spec["y0"], size, turns), ramp,
-            None)
+            shape_gate(spec, fin, cell, ramp) if bored else None)
         water = fin["water"][sl].copy()
     else:
         _ease(fin, i0, j0, n, fin.get("roads_kept") if spec.get("keep_roads") else None,
