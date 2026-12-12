@@ -815,7 +815,7 @@ export class HubService {
       return null;
     }
     const at = drawn
-      ? this.features?.antiGravity()?.drawnAt(player.x, player.y)
+      ? this.features?.antiGravity()?.drawnAt(player.x, player.y, player.h)
       : null;
     return {
       x: at?.[0] ?? player.x,
@@ -1210,18 +1210,28 @@ export class HubService {
     this.onPlatform(player, platform);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
-    const jump = walls?.seam(
+    let jump = walls?.seam(
       player.x,
       player.y,
       Math.sin(player.angle) * player.speed,
-      Math.cos(player.angle) * player.speed
+      Math.cos(player.angle) * player.speed,
+      player.h
     );
+    if (jump?.h !== undefined && jump.h < player.h && player.speed <= 0) {
+      // (down the gorge's wall from its top: driving, not thrown back onto its end
+      // by a bump just out of it)
+      jump = null;
+    }
     if (walls && jump) {
       const h = player.h;
       player.x += jump.dx;
       player.prevX += jump.dx;
       player.y += jump.dy;
       player.prevY += jump.dy;
+      if (jump.h !== undefined) {
+        // (the gorge's wall's top: onto the plateau, or into its sheet under it)
+        terrain.attend(jump.h);
+      }
       this.racerService.resetHeight(player);
       const dz = player.h - h;
       this.cameraGround += dz;
@@ -1521,11 +1531,15 @@ export class HubService {
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.crops?.update(x, y, Math.sin(facing), Math.cos(facing));
+    // (up the gorge's wall the kart is on the map under the plateau: its grass
+    // is not the kart's)
+    const onWall =
+      this.features?.antiGravity()?.onWall(x, y, player.h) ?? false;
     this.trample?.advance(
       this.paused ? 0 : Math.min(0.1, delta / 1000),
       x,
       y,
-      !player.airborne
+      !player.airborne && !onWall
     );
     this.prefetch(x, y, now);
 
@@ -1809,7 +1823,10 @@ export class HubService {
       Math.sin(aim),
       width,
       local ? Math.min(1, Math.max(local.fog, local.rain, local.drizzle)) : 0,
-      fall.visible
+      // (up a climbing lane's wall: off, the ground they would light is where the
+      // kart is on the map, not where it is drawn)
+      fall.visible &&
+        !(this.features?.antiGravity()?.onWall(x, y, ground) ?? false)
     );
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
@@ -2400,7 +2417,6 @@ export class HubService {
       }
     }
   }
-
   /** What the race needs of the hub: the karts' physics on the island */
   private raceHost(): HubRaceHost {
     const island = this.island;

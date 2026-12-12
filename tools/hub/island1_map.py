@@ -53,6 +53,7 @@ from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
 from viking_village import pier_path, place_viking_village, village_light
 from facade_climb import lay_climbs
+from gorge_wall import clear as clear_gorge_wall, fold as gorge_wall_fold
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
 from frost_run import clear_run
@@ -3289,6 +3290,11 @@ def export(data, out_dir, holes=()):
     # every prop in their corridors or on their ends removed; their folds written to
     # features.json from these heights, facade_climb.py)
     props = lay_climbs(fin, props, PROP_TYPES, CELL, CIRCUITS)
+    # Gorge rouage's west wall (gorge_wall.py: step 5 of its project): the props under
+    # its sheet's foot and on its lane's two flat ends removed (its fold is written to
+    # features.json with the gorge's group, from the heights as exported)
+    props, wall_gone = clear_gorge_wall(props, PROP_TYPES)
+    print("gorge wall: %d props removed at its foot and on its lane's ends" % wall_gone)
     # The ground under the circuits' anti-gravity sections flat (their walls are meshes
     # of their own over it, hub-features.ts: no relief through them; Circuit Tina's
     # square is flat already, nothing changes)
@@ -3579,9 +3585,12 @@ def export(data, out_dir, holes=()):
         [resample_px(r) for r in data["roads"]] + trails + approaches,
         [26] * len(data["roads"]) + [TRAIL_HALF] * len(trails) + [26] * len(approaches)))
     # (and Gorge rouage's cliffs too steep to climb: no circuit, a group of its own)
+    gorge_group = gorge_features(hq * HEIGHT_UNIT, biomes, names, CELL, feature_roads)
+    if gorge_group:
+        # (its west wall: the anti-gravity sheet folded up its face, gorge_wall.py)
+        gorge_group["antiGravity"] = [gorge_wall_fold(hq * HEIGHT_UNIT, CELL)]
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
-                   more=[gorge_features(hq * HEIGHT_UNIT, biomes, names, CELL,
-                                        feature_roads)])
+                   more=[gorge_group])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)

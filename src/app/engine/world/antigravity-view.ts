@@ -55,6 +55,20 @@ const BACK_SIDE_SHADE = 0.7;
 const FOLD_COLUMN = 8;
 const FOLD_ROW = 12;
 const FOLD_ARC_ROWS = 8;
+/** A bordered lane's neon lines: a point this often along its borders (map px) */
+const LANE_NEON_STEP = 4;
+const LANE_NEON_WIDTH = 3;
+/**
+ * Its chevrons: one every this many px along it, half its width, how far back its
+ * arms lean (px along the lane a px across), its line's width, its arms' rows, the
+ * lane's ends left clear (their hazard stripes)
+ */
+const LANE_CHEVRON_STEP = 30;
+const LANE_CHEVRON_HALF = 30;
+const LANE_CHEVRON_SLANT = 0.8;
+const LANE_CHEVRON_WIDE = 5;
+const LANE_CHEVRON_ROWS = 4;
+const LANE_CHEVRON_END = 8;
 /** Its sides and lip (the gap between the sheet and the wall it stands out from) */
 const FOLD_SIDE_COLOR = [0.09, 0.08, 0.16];
 /** A kart's glow on the surface (world units): length behind, width; its color */
@@ -171,6 +185,8 @@ export class AntiGravityView {
     const material = new MeshBasicMaterial({
       side: DoubleSide,
       visible: false,
+      // (a bordered lane's image is clear off the lane on its flat ends)
+      alphaTest: sample.fold.lane ? 0.5 : 0,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
@@ -510,6 +526,14 @@ export class AntiGravityView {
     backGeometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
     backGeometry.computeBoundingSphere();
 
+    if (fold.lane && fold.lane.points.length >= 2) {
+      // (a bordered lane: its neon lines along its two borders instead)
+      return {
+        surface,
+        back: backGeometry,
+        neon: AntiGravityView.laneNeon(fold.lane, at),
+      };
+    }
     // The neon lines: down both sides, over the sheet (a strip each: rows of two)
     const neon: number[] = [];
     for (const t of [NEON_WIDTH / 2, length - NEON_WIDTH / 2]) {
@@ -526,6 +550,126 @@ export class AntiGravityView {
       rows.length
     );
     return { surface, back: backGeometry, neon: neonGeometry };
+  }
+
+  /**
+   * A bordered lane's neon lines: a strip along each of its borders, over the sheet
+   * (`at`: a point of the sheet, lifted off it), a point every LANE_NEON_STEP px
+   * (its pipes' curve followed), and its chevrons
+   */
+  private static laneNeon(
+    lane: { points: [number, number][]; half: number },
+    at: (t: number, d: number, lift: number) => number[]
+  ): BufferGeometry {
+    // (its line every LANE_NEON_STEP px)
+    const line: [number, number][] = [];
+    for (let k = 0; k < lane.points.length - 1; k++) {
+      const [at0, ad0] = lane.points[k];
+      const [bt, bd] = lane.points[k + 1];
+      const steps = Math.max(
+        1,
+        Math.ceil(Math.hypot(bt - at0, bd - ad0) / LANE_NEON_STEP)
+      );
+      for (let j = k === 0 ? 0 : 1; j <= steps; j++) {
+        line.push([
+          at0 + ((bt - at0) * j) / steps,
+          ad0 + ((bd - ad0) * j) / steps,
+        ]);
+      }
+    }
+    const neon: number[] = [];
+    const n = line.length;
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < n; k++) {
+        const a = line[Math.max(0, k - 1)];
+        const b = line[Math.min(n - 1, k + 1)];
+        const wl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        // (across the lane's way)
+        const ct = (-(b[1] - a[1]) / wl) * side;
+        const cd = ((b[0] - a[0]) / wl) * side;
+        for (const off of [lane.half - LANE_NEON_WIDTH - 1, lane.half - 1]) {
+          neon.push(
+            ...at(
+              line[k][0] + ct * off,
+              line[k][1] + cd * off,
+              NEON_LIFT + LIFT
+            )
+          );
+        }
+      }
+    }
+    const index: number[] = [];
+    /** A strip of `rows` rows of two points from the point `first` */
+    const strip = (first: number, rows: number) => {
+      for (let k = 0; k < rows - 1; k++) {
+        const p = first + 2 * k;
+        index.push(p, p + 2, p + 1, p + 1, p + 2, p + 3);
+      }
+    };
+    strip(0, n);
+    strip(2 * n, n);
+
+    // Its chevrons, bright too (lit at night as its borders: the sheet's image is
+    // dimmed by the hour): a V every LANE_CHEVRON_STEP px along it, its point up the
+    // lane, each arm a strip following the sheet (the image's own chevrons under them:
+    // tools/hub/gorge_wall.py CHEVRON_STEP, CHEVRON_HALF, CHEVRON_WIDE)
+    const along = [0];
+    for (let k = 1; k < n; k++) {
+      along.push(
+        along[k - 1] +
+          Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1])
+      );
+    }
+    const length = along[n - 1];
+    /** The lane's point `s` px along it, moved `u` px across and `w` px along */
+    const point = (s: number, u: number, w: number): number[] => {
+      let k = 1;
+      while (k < n - 1 && along[k] < s) {
+        k++;
+      }
+      const span = along[k] - along[k - 1] || 1;
+      const share = (s - along[k - 1]) / span;
+      const wt = (line[k][0] - line[k - 1][0]) / span;
+      const wd = (line[k][1] - line[k - 1][1]) / span;
+      return at(
+        line[k - 1][0] +
+          (line[k][0] - line[k - 1][0]) * share -
+          wd * u +
+          wt * w,
+        line[k - 1][1] +
+          (line[k][1] - line[k - 1][1]) * share +
+          wt * u +
+          wd * w,
+        NEON_LIFT + LIFT
+      );
+    };
+    const half = Math.min(LANE_CHEVRON_HALF, lane.half - LANE_NEON_WIDTH - 4);
+    for (
+      let s = LANE_CHEVRON_STEP + LANE_CHEVRON_WIDE / 2;
+      s < length - LANE_CHEVRON_END;
+      s += LANE_CHEVRON_STEP
+    ) {
+      if (s - LANE_CHEVRON_SLANT * half < LANE_CHEVRON_END) {
+        continue;
+      }
+      for (const side of [-1, 1]) {
+        const first = neon.length / 3;
+        for (let j = 0; j <= LANE_CHEVRON_ROWS; j++) {
+          const u = (half * j) / LANE_CHEVRON_ROWS;
+          const centre = s - LANE_CHEVRON_SLANT * u;
+          neon.push(
+            ...point(centre, side * u, -LANE_CHEVRON_WIDE / 2),
+            ...point(centre, side * u, LANE_CHEVRON_WIDE / 2)
+          );
+        }
+        strip(first, LANE_CHEVRON_ROWS + 1);
+      }
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(neon, 3));
+    geometry.setIndex(index);
+    geometry.computeBoundingSphere();
+    return geometry;
   }
 
   /**
