@@ -442,6 +442,48 @@ describe("HubRace", () => {
     expect(race.hud(now).finished).toBe(true);
   });
 
+  it("the race over: the poison's veil and the slipstream's wind end with it", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 0, laps: 1 });
+    run(race, COUNTDOWN_DURATION / STEP + 2);
+    const points = race.course.racingLine.points;
+    const player = race.player;
+    let index = race.course.racingLine.checkpointIndexes[6] + 8;
+    place(race, index);
+    for (let k = 0; k <= points.length + 30 && !race.result; k++) {
+      // (poisoned, shielded, an object in hand and a slipstream all the way)
+      player.poisonUntil = now + 3000;
+      player.shieldUntil = now + 3000;
+      player.power = "carrot";
+      player.powerUses = 1;
+      player.draftTicks = 30;
+      race.draftBoostAt = now;
+      if (k === 5) {
+        expect(race.hud(now).poisoned).toBe(true);
+      }
+      const next = points[(index + 1) % points.length];
+      racerService.manageCheckpoints(player, next.x, next.y);
+      index++;
+      place(race, index);
+      now += STEP;
+      race.tick(now);
+    }
+    expect(race.result).not.toBeNull();
+    const hud = race.hud(now);
+    expect(hud.finished).toBe(true);
+    expect(hud.poisoned).toBe(false);
+    expect(hud.power).toBeNull();
+    expect(player.poisonUntil).toBeLessThan(0);
+    expect(player.shieldUntil).toBeLessThan(0);
+    expect(race.draft).toBe(0);
+    expect(race.draftBoostAt).toBe(0);
+    // (a cloud still there on the road after the line: no veil behind the results)
+    player.poisonUntil = now + 3000;
+    player.draftTicks = 40;
+    run(race, 3);
+    expect(race.hud(now).poisoned).toBe(false);
+    expect(race.draft).toBe(0);
+  });
+
   it("a checkpoint missed: carried back to the last one validated", () => {
     const race = start(ringCourse(), { ...RULES, opponents: 0 });
     run(race, COUNTDOWN_DURATION / STEP + 2);

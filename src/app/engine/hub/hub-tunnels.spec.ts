@@ -185,6 +185,14 @@ describe("hub tunnels: the kart under the mountain", () => {
       }
     });
 
+    it("reads the ground at another height (an object's), the kart's left attended", () => {
+      const terrain = crossing();
+      terrain.attend(100);
+      expect(terrain.at(12, () => terrain.heightAt(1400, 500))).toBe(12);
+      expect(terrain.at(12, () => terrain.ground(1400, 540))).toBe(1);
+      expect(terrain.heightAt(1400, 500)).toBe(100);
+    });
+
     it("away from the crossing a band has one floor, whatever the height", () => {
       const terrain = crossing();
       terrain.attend(12);

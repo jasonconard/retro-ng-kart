@@ -1,4 +1,11 @@
-import { Mesh, MeshBasicMaterial, Scene, Vector3 } from "three";
+import {
+  BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
+  Scene,
+  Sprite,
+  Vector3,
+} from "three";
 import { Racer } from "../models/racer";
 import { Driver } from "../models/driver";
 import { POWERS, POWER_IDS, drawPower, powerWeights } from "../models/power";
@@ -101,6 +108,220 @@ describe("objects", () => {
     expect(laid.position.z).toBeGreaterThan(50.5);
     expect((laid.material as MeshBasicMaterial).polygonOffset).toBe(true);
     expect((flat.material as MeshBasicMaterial).polygonOffset).toBe(false);
+  });
+
+  it("on a relief: the shockwave's ring is laid on the ground point by point", () => {
+    // (a slope toward +x, a step up beyond x = 120)
+    const ground = (x: number) => x / 2 + (x > 120 ? 10 : 0);
+    const bumpy: PowerHost = { ...host, heightAt: (x) => ground(x) };
+    const a = kart(100, 40);
+    const scene = new Scene();
+    const powers = new Powers(scene, [a], bumpy, null, { relief: true });
+    a.power = "shockwave";
+    a.powerUses = 1;
+    powers.use(a, 1000);
+    const ring = scene.children.find(
+      (child): child is Mesh => child instanceof Mesh
+    );
+    const laid = () => {
+      const position = ring.geometry.getAttribute(
+        "position"
+      ) as BufferAttribute;
+      let reach = 0;
+      for (let i = 0; i < position.count; i++) {
+        // (the mesh at its centre, not turned: its points in the world)
+        const x = ring.position.x + position.getX(i);
+        expect(ring.position.z + position.getZ(i)).toBeCloseTo(
+          ground(x) + 1.3,
+          4
+        );
+        reach = Math.max(reach, Math.hypot(position.getX(i), position.getY(i)));
+      }
+      return reach;
+    };
+    expect(ring.position.x).toBe(100);
+    expect(ring.position.y).toBe(-40);
+    expect(new Vector3(0, 0, 1).applyQuaternion(ring.quaternion).z).toBe(1);
+    const small = laid();
+    // (it grows over the step: still on the ground all round)
+    powers.update(1400);
+    expect(laid()).toBeGreaterThan(Math.max(small * 3, 30));
+    powers.update(1500);
+    expect(scene.children).not.toContain(ring);
+    // (on a flat map: the plane it was, grown by its scale)
+    const flatScene = new Scene();
+    const flat = new Powers(flatScene, [a], bumpy, null);
+    a.power = "shockwave";
+    a.powerUses = 1;
+    flat.use(a, 2000);
+    flat.update(2400);
+    const plane = flatScene.children[0] as Mesh;
+    expect(plane.scale.x).toBeGreaterThan(30);
+    expect(
+      (plane.geometry.getAttribute("position") as BufferAttribute).getZ(0)
+    ).toBe(0);
+  });
+
+  describe("a track on two levels (two tunnels crossing, 88 px apart)", () => {
+    /** Two floors everywhere: the one nearest the height asked at (none: the low) */
+    const floors: PowerHost = {
+      ...host,
+      heightAt: (_x, _y, level) => ((level ?? 0) > 44 ? 88 : 0),
+    };
+    const LEVELS = { relief: true, levels: 40 };
+    const on = (racer: Racer, h: number) => {
+      racer.h = racer.prevH = h;
+      return racer;
+    };
+    const give = (racer: Racer, power: Racer["power"]) => {
+      racer.power = power;
+      racer.powerUses = 1;
+      racer.powerRollUntil = 0;
+    };
+    const things = (powers: Powers) =>
+      (
+        powers as unknown as {
+          things: { kind: string; level: number; x: number; y: number }[];
+        }
+      ).things;
+
+    it("a slick stays on the level it was dropped on: drawn there, hits there only", () => {
+      // (heading +y: the slick 14 px behind, at y = -14)
+      const owner = on(kart(0, 0), 88);
+      const under = on(kart(0, -14), 0);
+      const scene = new Scene();
+      const powers = new Powers(scene, [owner, under], floors, null, LEVELS);
+      give(owner, "oil");
+      powers.use(owner, 1000);
+      const slick = scene.children.find(
+        (child): child is Mesh => child instanceof Mesh
+      );
+      expect(slick.position.z).toBeGreaterThan(88);
+      expect(things(powers)[0].level).toBe(88);
+      // (the kart in the tunnel under it drives through: nothing)
+      powers.update(3000);
+      expect(under.spinUntil).toBeLessThan(0);
+      // (a kart on its level: it slips)
+      on(under, 88);
+      powers.update(3016);
+      expect(under.spinUntil).toBeGreaterThan(3016);
+    });
+
+    it("a potion's cloud poisons its level only", () => {
+      const owner = on(kart(0, 0), 0);
+      const above = on(kart(0, -9), 88);
+      const beside = on(kart(4, -9), 0);
+      const scene = new Scene();
+      const powers = new Powers(
+        scene,
+        [owner, above, beside],
+        floors,
+        null,
+        LEVELS
+      );
+      give(owner, "potion");
+      powers.use(owner, 1000, "back");
+      powers.update(1016);
+      expect(things(powers).map((thing) => thing.kind)).toEqual(["cloud"]);
+      // (the potion's sprite is gone with it: the cloud's is the only one left)
+      const cloud = scene.children.find(
+        (child): child is Sprite => child instanceof Sprite
+      );
+      expect(cloud.position.z).toBeLessThan(40);
+      powers.update(1032);
+      expect(beside.poisonUntil).toBeGreaterThan(1032);
+      expect(above.poisonUntil).toBeLessThan(0);
+    });
+
+    it("a shuriken flies under the kart of the other level, hits the next one on its own", () => {
+      const owner = on(kart(0, 0), 0);
+      const above = on(kart(0, 40), 88);
+      const ahead = on(kart(0, 90), 0);
+      const scene = new Scene();
+      const powers = new Powers(
+        scene,
+        [owner, above, ahead],
+        floors,
+        null,
+        LEVELS
+      );
+      give(owner, "shuriken");
+      powers.use(owner, 1000);
+      const sprite = scene.children.at(-1);
+      for (let i = 0; i < 60 && things(powers).length > 0; i++) {
+        expect(sprite.position.z).toBeLessThan(40);
+        powers.update(1000 + i * 16);
+      }
+      expect(above.spinUntil).toBeLessThan(0);
+      expect(ahead.spinUntil).toBeGreaterThan(1000);
+    });
+
+    it("the hat swaps with a kart of its level, not the one over it", () => {
+      const owner = on(kart(0, 0), 0);
+      const above = on(kart(0, 30), 88);
+      const ahead = on(kart(0, 70), 0);
+      const swapped: Racer[][] = [];
+      const powers = new Powers(
+        new Scene(),
+        [owner, above, ahead],
+        { ...floors, swap: (a, b) => swapped.push([a, b]) },
+        null,
+        LEVELS
+      );
+      give(owner, "magicHat");
+      powers.use(owner, 1000);
+      for (let i = 0; i < 60 && things(powers).length > 0; i++) {
+        powers.update(1000 + i * 16);
+      }
+      expect(swapped).toEqual([[owner, ahead]]);
+    });
+
+    it("the lightning, the shockwave, the snatch and the stars: its level's karts only", () => {
+      const owner = on(kart(0, 0), 0);
+      const above = on(kart(0, 20), 88);
+      const ahead = on(kart(0, 30), 0);
+      const powers = new Powers(
+        new Scene(),
+        [owner, above, ahead],
+        floors,
+        null,
+        LEVELS
+      );
+      give(owner, "lightning");
+      powers.use(owner, 1000);
+      expect(above.spinUntil).toBeLessThan(0);
+      expect(ahead.spinUntil).toBeGreaterThan(1000);
+      give(owner, "shockwave");
+      powers.use(owner, 1000);
+      expect(above.knockY).toBe(0);
+      expect(ahead.knockY).toBeGreaterThan(0);
+      give(above, "carrot");
+      give(ahead, "burger");
+      give(owner, "snatch");
+      powers.use(owner, 1000);
+      expect(owner.power).toBe("burger");
+      expect(above.power).toBe("carrot");
+      // (the stars fall 45 px ahead, on both places: the kart over them is spared)
+      ahead.spinUntil = ahead.safeUntil = -1;
+      above.y = 45;
+      ahead.y = 50;
+      give(owner, "shootingStar");
+      powers.use(owner, 9000);
+      powers.update(9016);
+      expect(above.spinUntil).toBeLessThan(0);
+      expect(ahead.spinUntil).toBeGreaterThan(9016);
+    });
+
+    it("a map without levels: everything touches as before", () => {
+      const owner = on(kart(0, 0), 88);
+      const under = on(kart(0, -14), 0);
+      const powers = new Powers(new Scene(), [owner, under], floors, null);
+      give(owner, "oil");
+      powers.use(owner, 1000);
+      expect(Number.isNaN(things(powers)[0].level)).toBe(true);
+      powers.update(3000);
+      expect(under.spinUntil).toBeGreaterThan(3000);
+    });
   });
 
   it("a barrier (a dome): the hat turns back before it, a shuriken ends on it", () => {

@@ -20,6 +20,7 @@ import { bumpKarts } from "../../race/kart-bumps";
 import {
   PowerKey,
   RaceItems,
+  clearItems,
   poisonAi,
   rankShare,
   swapKarts,
@@ -88,9 +89,12 @@ const VALIDATED_PAST = 2;
 export const NOTICE_TIME = 2600;
 /**
  * Two karts this far apart in height (px) are on two levels of the track, one over
- * the other (Valhalla's two tunnels crossing in its peak): they don't bump
+ * the other (Valhalla's two tunnels crossing in its peak): they don't bump, none is
+ * in the other's slipstream; the objects keep to their level too (world/powers.ts,
+ * its `levels`)
  */
 export const LEVELS_APART = 40;
+const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
 
 /** Hit (a trap): spinning, no control; the race over: the kart let go */
 const SPIN_ACTIONS: Actions = {
@@ -317,7 +321,7 @@ export class HubRace {
       (racer) => this.carries.has(racer),
       (racer, dx, dy) => this.push(racer, dx, dy),
       (a, b) => this.items?.contact(a, b, now),
-      (a, b) => Math.abs(a.h - b.h) > LEVELS_APART
+      levelsApart
     );
     this.items?.update(now);
     this.updateSlipstream(now);
@@ -356,7 +360,8 @@ export class HubRace {
     const names = this.ranking.map((racer) => racer.name).join("|");
     const player = this.player;
     const rolling = player.powerRollUntil > now;
-    const poisoned = player.poisonUntil > now;
+    // (its race over: no veil left behind the results)
+    const poisoned = !finished && player.poisonUntil > now;
     const key = [
       lap,
       this.position,
@@ -465,12 +470,14 @@ export class HubRace {
       (racer, amount, duration) =>
         this.host.setBonus?.(racer, amount, duration),
       (racer) => {
-        if (!racer.ai) {
+        if (!racer.ai && !this.result) {
           this.draftBoostAt = now;
         }
-      }
+      },
+      levelsApart
     );
-    this.draft = slipstreamGauge(this.player);
+    // (the player's race over: no wind on the results)
+    this.draft = this.result ? 0 : slipstreamGauge(this.player);
   }
 
   /** A kart moved by a bump or an object (never into a wall) */
@@ -831,7 +838,15 @@ export class HubRace {
     return racer.nbCheckpoint + Math.min(1, Math.max(0, 1 - left / segment));
   }
 
+  /**
+   * The player's race is over: the effects it was under end with it (the poison's
+   * veil, the slipstream's wind and burst: nothing left over the view behind the
+   * results), its object is let go
+   */
   private finish() {
+    clearItems(this.player);
+    this.draft = 0;
+    this.draftBoostAt = 0;
     this.updateRanking();
     const standings: Standing[] = this.ranking.map((racer, i) => ({
       position: i + 1,
