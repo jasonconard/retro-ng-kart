@@ -177,6 +177,8 @@ const STANDINGS_TICKS = 6;
  * (degrees: the diagonal view), and the lean gained / lost per tick (0..1)
  */
 const LEAN_ANGLE = 45;
+/** An AI drifting shows its drift (smoke, sparks) seen from behind within this angle */
+const OPPONENT_DRIFT_VIEW = 50;
 /** A toxic puddle poisons this long after leaving it (ms) */
 const POISON_ZONE_TIME = 1500;
 /** A power failure lasts this long (ms) */
@@ -2772,9 +2774,32 @@ export class GameService {
       );
       this.racerService.updateRacerPic(
         racer,
-        viewPic(relative, racer.driver.turntable)
+        this.driftPic(racer, relative, now) ??
+          viewPic(relative, racer.driver.turntable)
       );
     }
+  }
+
+  /**
+   * An AI drifting, seen from behind: its drift's frame (smoke, then sparks), as the
+   * player's; null: its usual view
+   */
+  private driftPic(
+    racer: Racer,
+    relative: number,
+    now: number
+  ): Vector2 | null {
+    const side = racer.driftDirection;
+    if (
+      racer.status !== RacerStatus.drifting ||
+      racer.spinUntil > now ||
+      Math.abs(relative) > OPPONENT_DRIFT_VIEW ||
+      (side !== RotateDirection.left && side !== RotateDirection.right)
+    ) {
+      return null;
+    }
+    const fire = this.racerService.getDriftingFire(racer, now);
+    return DRIFT_PICS[side][fire][Math.floor((this.ticks % 9) / 3)];
   }
 
   private renderItems(alpha: number, delta: number) {

@@ -7,6 +7,11 @@ export interface RacingLine {
   /** Distance to the nearest wall at each point (map pixels) */
   clearance: number[];
   /**
+   * Distance to the road's edge at each point (the nearest wall or slow ground: a
+   * lawn; map pixels), 0 off the road. Without it: the walls' (`clearance`)
+   */
+  roadClearance?: number[];
+  /**
    * For each checkpoint, the index of the line's point on it: from checkpoint i - 1's
    * point (included) to checkpoint i's (excluded), the way to checkpoint i
    */
@@ -29,6 +34,12 @@ export type CellBlocked = (x: number, y: number, size: number) => boolean;
 const CELL = 5;
 /** The more, the farther from the walls the line goes */
 const WALL_AVOIDANCE = 4;
+/**
+ * The slow grounds (a lawn, sand: under 1) cost their slowness to this power: the
+ * line keeps to the road rather than cutting across them (a kart off the road too
+ * long is carried back)
+ */
+const SLOW_GROUND_COST = 3;
 const SMOOTH_RADIUS = 4;
 const SMOOTH_PASSES = 3;
 const INT32_MAX = 2_147_483_647;
@@ -88,6 +99,9 @@ export function computeRacingLine(
   return {
     points,
     clearance: points.map((point) => grid.clearanceAt(point.x, point.y)),
+    roadClearance: points.map((point) =>
+      grid.roadClearanceAt(point.x, point.y)
+    ),
     checkpointIndexes,
     sealedCheckpoints: checkpoints.map((checkpoint, i) =>
       sealCheckpoint(mapGrounds, checkpoint, points, checkpointIndexes[i])
@@ -196,6 +210,8 @@ class Grid {
   private readonly ground: Float32Array;
   /** Distance to the nearest wall cell, in cells */
   private readonly clearance: Int32Array;
+  /** Distance to the nearest cell off the road (a wall, a slow ground), in cells */
+  private readonly roadClearance: Int32Array;
 
   constructor(mapGrounds: number[][], blocked?: CellBlocked) {
     this.width = Math.floor(mapGrounds.length / CELL);
@@ -203,8 +219,10 @@ class Grid {
     const size = this.width * this.height;
     this.ground = new Float32Array(size);
     this.clearance = new Int32Array(size).fill(INT32_MAX);
+    this.roadClearance = new Int32Array(size).fill(INT32_MAX);
 
     const queue: number[] = [];
+    const offRoad: number[] = [];
     for (let x = 0; x < this.width; x++) {
       for (let y = 0; y < this.height; y++) {
         const cell = x * this.height + y;
@@ -216,15 +234,23 @@ class Grid {
           this.clearance[cell] = 0;
           queue.push(cell);
         }
+        if (ground < SEAL_ROAD) {
+          this.roadClearance[cell] = 0;
+          offRoad.push(cell);
+        }
       }
     }
+    this.spread(queue, this.clearance);
+    this.spread(offRoad, this.roadClearance);
+  }
 
-    // Distance to the walls: breadth-first from every wall cell
+  /** Distances (in cells) from the cells of `queue`: breadth-first */
+  private spread(queue: number[], distances: Int32Array) {
     for (let head = 0; head < queue.length; head++) {
       const cell = queue[head];
       for (const next of this.neighbours4(cell)) {
-        if (this.clearance[next] > this.clearance[cell] + 1) {
-          this.clearance[next] = this.clearance[cell] + 1;
+        if (distances[next] > distances[cell] + 1) {
+          distances[next] = distances[cell] + 1;
           queue.push(next);
         }
       }
@@ -250,6 +276,10 @@ class Grid {
 
   clearanceAt(x: number, y: number): number {
     return this.clearance[this.cellAt(x, y)] * CELL;
+  }
+
+  roadClearanceAt(x: number, y: number): number {
+    return this.roadClearance[this.cellAt(x, y)] * CELL;
   }
 
   /** The drivable cell of a checkpoint line the farthest from the walls. */
@@ -306,7 +336,7 @@ class Grid {
           }
           const step =
             Math.hypot(dx, dy) *
-            (1 / ground) *
+            (1 / ground) ** SLOW_GROUND_COST *
             (1 + WALL_AVOIDANCE / this.clearance[next]);
           const nextCost = cost[cell] + step;
           if (nextCost < cost[next]) {

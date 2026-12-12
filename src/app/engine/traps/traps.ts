@@ -257,6 +257,7 @@ export class Traps implements TrapFx {
     if (
       !racer.ai ||
       racer.ai.recoverTicks > 0 ||
+      racer.ai.hitTicks > 0 ||
       (this.braveUntil.get(racer) ?? -Infinity) > t
     ) {
       return actions;
@@ -286,12 +287,15 @@ export class Traps implements TrapFx {
     }
     // (waiting: not stuck against a wall)
     racer.ai.stuckTicks = 0;
+    // (or already braking for a bend)
     const hard =
-      nearest < AI_BRAKE + racer.speed * AI_BRAKE_PER_SPEED &&
-      racer.speed > 0.4;
+      racer.speed > 0.4 &&
+      (nearest < AI_BRAKE + racer.speed * AI_BRAKE_PER_SPEED ||
+        !!actions[MoveAction.go_backward]);
     return {
       ...actions,
       [MoveAction.go_forward]: false,
+      [MoveAction.brake_turn]: false,
       [MoveAction.go_backward]: hard,
       [MoveAction.no_move]: !hard,
     };
