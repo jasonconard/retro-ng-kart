@@ -874,14 +874,20 @@ BORE_STOP = 26
 #: its railings stop with them: no more, they stood out over the road), its spans
 #: drawn at most this much longer or shorter to fit (their scale, the whole model's)
 DECK_SPAN = 48
-DECK_ONTO = (2, 14)
+DECK_ONTO = (12, 20)
 DECK_APRON = 14
 DECK_FIT = 0.12
+#: (the track's stone stops this far before a bridge's decks' ends, px: under them the
+#: ground is the fall to the lake, a sheer facet: the decal drawn down it, a slab's
+#: rune there was a turquoise streak down the cliff under the bridge's end)
+DECK_TRIM = 14
+DECK_BESIDE = 22
 #: (its road's ribbon stops this far before a bridge's planks, px)
 DECK_RIBBON = 2
 #: (its map's own props this far off its island lap's road's edge at least, px)
 LAP_CLEAR = 14
 _COURSES = {}
+_DECKS = {}
 
 
 def detour_courses(spec):
@@ -935,6 +941,7 @@ def detour_courses(spec):
                 way["spans"].append(best)
             ways.append(way)
         _COURSES[spec["id"]] = ways
+        _DECKS[spec["id"]] = field["deck"]
     return _COURSES[spec["id"]]
 
 
@@ -959,6 +966,7 @@ def detour_road(spec, size):
     crossing = np.zeros(len(lap), bool)
     road = np.zeros((size, size), bool)
     decks = np.zeros((size, size), bool)
+    bare = np.zeros((size, size), bool)
     for way in detour_courses(spec):
         r = lap - way["start"]
         t = r[:, 0] * way["u"][0] + r[:, 1] * way["u"][1]
@@ -967,17 +975,56 @@ def detour_road(spec, size):
         t, s, on = detour_field(way, size)
         bored = (t > way["ta"] - BORE_STOP) & (t < way["tb"] + BORE_STOP)
         decked = np.zeros(t.shape, bool)
+        trimmed = np.zeros(t.shape, bool)
         for a, b in way["decks"]:
             decked |= (t >= a) & (t <= b)
+            trimmed |= (t >= a - DECK_TRIM) & (t <= b + DECK_TRIM)
         half = np.where(decked, DECK_LANE, spec["road_half"])
         mine = on & ~bored & (np.abs(s) <= half)
         road |= mine
         decks |= mine & decked
+        bare |= on & trimmed & (np.abs(s) <= spec["road_half"] + 4)
+    # (...and beside them: the decks' points reach round the abutments' corners, the
+    # island's facets from the ground down to them a cell wide)
+    near = ndimage.binary_dilation(_DECKS[spec["id"]],
+                                   iterations=int(math.ceil(DECK_BESIDE / COURSE_STEP)))
+    bare |= np.kron(near, np.ones((COURSE_STEP, COURSE_STEP), bool))[:size, :size]
     d = cKDTree(lap[~crossing]).query(
         np.stack([xx.ravel(), yy.ravel()], axis=1).astype(float),
         distance_upper_bound=spec["road_half"] + 1)[0].reshape(size, size)
     road |= d <= spec["road_half"]
-    return road, road & ~decks
+    return road, road & ~decks & ~bare
+
+
+def rune_spots(spec, seed):
+    """The glow of the runes carved in a crater's track's stone (valhalla_slabs.py),
+    for the island's glow map (as neon_rooftop.py splash_light's spots: x, y island px,
+    sRGB colour, strength, spread in cells): one for each 16 px square of its decal
+    holding enough of the runes' own colour, on the ground only (its stone as its
+    decal has it: `seed` decal_image's)"""
+    from valhalla_slabs import RUNE
+    size = map_size(spec)
+    stone = slab_ground(_centerline(spec), spec["road_half"], start_grid(spec), size, seed)
+    _, land = detour_road(spec, size)
+    lit = (np.abs(stone - np.array(RUNE, float)).max(-1) < 48) & land
+    n = size // RUNE_CELL
+    count = lit[:n * RUNE_CELL, :n * RUNE_CELL].reshape(n, RUNE_CELL, n, RUNE_CELL) \
+        .sum((1, 3))
+    spots = []
+    for j, i in np.argwhere(count >= RUNE_LIT):
+        x, y = to_island(spec, (i + 0.5) * RUNE_CELL, (j + 0.5) * RUNE_CELL, size)
+        power = RUNE_GLOW[0] * min(1.0, count[j, i] / RUNE_FULL)
+        spots.append((float(x), float(y), RUNE, power, RUNE_GLOW[1]))
+    return spots
+
+
+#: rune_spots: its squares (px), the runes' pixels a square needs to glow, those for
+#: its full glow, the glow (strength before the exposure: the braziers' is 1.0; its
+#: spread in cells: a slab's width, not the road's)
+RUNE_CELL = 16
+RUNE_LIT = 6
+RUNE_FULL = 28
+RUNE_GLOW = (0.3, 0.8)
 
 
 def lap_line(spec):

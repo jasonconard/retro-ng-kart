@@ -53,7 +53,7 @@ import {
   RETRO_LINES,
   SettingsService,
 } from "../../shared/services/settings.service";
-import { Island, IslandSite, nearestFree } from "./island";
+import { ATTR_BRIDGE, Island, IslandSite, nearestFree } from "./island";
 import { Chunks } from "./chunks";
 import { disposeSignpostSites, HubProps, setSignpostSites } from "./hub-props";
 import { FarTerrain } from "./hub-far";
@@ -1250,6 +1250,8 @@ export class HubService {
       !player.airborne &&
       this.wade === 0 &&
       terrain.ground(player.x, player.y) > 0.5 &&
+      // (not on a bridge: fallen off it, back on the ground before it)
+      (this.island.attrAt(player.prevX, player.prevY) & ATTR_BRIDGE) === 0 &&
       this.safeGround(player.prevX, player.prevY)
     ) {
       // (a little behind: not on the very edge of the water)
