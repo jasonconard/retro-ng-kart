@@ -177,6 +177,15 @@ PIT_CLEAR = 4.0
 PIT_GROW = 2
 PIT_LANE = 62.0
 PIT_ROAD = 12.0
+#: ...and, but the lake's bottom itself (the water, the scree, the rocks), only where
+#: the island's ground as exported is this far under the track's height nearest it
+#: (px, at the cell's middle; PIT_BRINK px at its highest corner: a player's bug,
+#: « certains bords de falaise sont comptés comme une chute alors qu'on est encore en
+#: haut »: the island's points are 16 px apart, the fall's top is where they put it,
+#: not where the crater's numbers do)
+PIT_DROP = 10.0
+PIT_BRINK = 6.0
+PIT_NEAR = 60.0
 
 
 
@@ -550,8 +559,13 @@ def crater(spec, line, mx, my, grid, zones=(), calm=(), lap=None):
     lanes = np.zeros(shape, bool)
     for way, (t_pt, s_pt) in zip(ways, frames):
         lanes |= (np.abs(s_pt) <= PIT_LANE) & (t_pt > 0) & (t_pt < way["length"])
+    # (what is at the bottom whatever its height: the lake, the scree, the rocks; the
+    # track's height nearest each point: a kart fallen is under it)
+    # (...and the decks' sides beyond their railings: a kart that jumped them stands
+    # on the deck's own height, the lake drawn under it)
+    bottom = ((rocky | water) & (d > half) & ~shaped & ~deck) | (deck & ~lanes)
     return {"h": h, "mix": mix, "water": water, "wall": face, "snow": snow, "track": d,
-            "gulf": gulf, "lanes": lanes,
+            "gulf": gulf, "lanes": lanes, "bottom": bottom, "land": line,
             "sd": sd, "inner": out < WALL + TOP / 2, "info": info, "profile": profile,
             "deck": deck, "decks": decks, "lap": shaped, "courses": ways,
             "grade": grade, "lap_line": lap_line}
@@ -753,10 +767,12 @@ def crater_slopes(spec, heights, cell, roads):
     return steep, (x0, y0)
 
 
-def crater_pit(spec):
+def crater_pit(spec, heights, cell):
     """The crater's gulf for features.json (`pit`): a mask (bool, PIT_CELL px a cell)
     over its square and its corner (island px): `crater`'s `gulf` at each cell's
-    middle. Without a lap of its own (`detour`): None"""
+    middle, where the island's ground as laid (`heights`: its points, `cell` px
+    apart) has really fallen PIT_DROP px under the track's height, and the lake's
+    bottom. Without a lap of its own (`detour`): None"""
     if "detour" not in spec:
         return None
     from circuits import _centerline, island_zones, map_size, race_line, start_grid, \
@@ -771,6 +787,26 @@ def crater_pit(spec):
     gulf = f["gulf"]
     gulf = gulf | (ndimage.binary_dilation(gulf, iterations=PIT_GROW) & ~f["lanes"] &
                    (f["track"] > spec["road_half"] + PIT_ROAD))
+    # (the ground as exported: the highest of each cell's corners and middle)
+    base = float(heights[int(round(spec["base_at"][1] / cell)),
+                         int(round(spec["base_at"][0] / cell))])
+    top = np.full(gulf.shape, -np.inf)
+    for ox, oy in ((0, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+        gx = (xx + spec["x0"] + ox * PIT_CELL / 2) / cell
+        gy = (yy + spec["y0"] + oy * PIT_CELL / 2) / cell
+        at = ndimage.map_coordinates(np.asarray(heights, float), [gy, gx], order=1,
+                                     mode="nearest")
+        if (ox, oy) == (0, 0):
+            middle = at
+        top = np.maximum(top, at)
+    # (the track's height near each cell: the lowest within PIT_NEAR px more than its
+    # nearest point: on a slope, the track a little further down is no higher)
+    land, heights_along = f["land"][::4], f["profile"][::4]
+    dist, at = cKDTree(land).query(np.stack([mx.ravel(), my.ravel()], axis=1), k=24)
+    near = np.where(dist <= dist[:, :1] + PIT_NEAR, heights_along[at], np.inf)
+    level = near.min(axis=1).reshape(gulf.shape)
+    fallen = (middle <= base + level - PIT_DROP) & (top <= base + level - PIT_BRINK)
+    gulf = (gulf & fallen) | f["bottom"]
     # (the lap's road and the grid clear of it: nobody driving is put back)
     room = ndimage.distance_transform_edt(~gulf) * PIT_CELL
     for x, y in list(lap[::4]) + list(places):

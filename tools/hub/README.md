@@ -2713,6 +2713,25 @@ north-east corner, the grid. 4 263 px (the ring: 3 700). On the island: the high
   strength 0.3 for a brazier's 1.0, spread 0.8 cell; in the crater's own light box).
   The mist lighter near the track (`valhalla_decor.py` MIST: 190 to 360 px from the
   centreline, 180 to 300 %: 12 sheets for 28, on the lake).
+- After 0.1.15 (a player's bug: put back while still on the cliff's top). The `pit`
+  mask was drawn from the crater's numbers alone, grown by two cells, while the
+  island's ground has a point every 16 px: the fall's top is where those points put
+  it. `crater_pit` now reads the island's heights as exported: but the lake's bottom
+  itself (water, scree, rocks, and the decks' sides beyond their railings, over the
+  void: `bottom`), a cell is in the gulf only where the ground is PIT_DROP 10 px
+  under the track at its middle and PIT_BRINK 6 px at its highest corner; the
+  track's height there the lowest within PIT_NEAR 60 px more than its nearest point
+  (on a slope the track further down is no higher). Swept along the racing line,
+  walking across both ways while the ground stays within 6 px of the track's height
+  (to the railings on a deck): 847 cells of the mask reached before, 5 after, all
+  beside a bridge's end. Driving
+  about, the last safe place is not taken in an `open` tunnel nor SAFE_PORTAL 60 px
+  out of its portals either (`TunnelTerrain.openNear`): a fall from a bridge behind
+  a tunnel puts the kart back on the bank before the passage's first bridge. The
+  track's stone and the planks meet at the eight bridges' ends: the decal stops by
+  the island's own squares with a deck's point at a corner (`detour_courses`'
+  `_DECKS`, DECK_CELL, DECK_EDGE: the sheer facets are all in them), in place of a
+  margin round the decks, and the planks reach DECK_ONTO 20 to 26 px onto the bank.
 - `divider`: a low wall of rune blocks (`valhalla_decor.py`, solid) between the last
   ramp and the grid's straight, 45 px apart side by side there; a wall of the race's
   grounds too (`circuit_races.py` DIVIDER_HALF: no checkpoint's line drawn across).
@@ -3143,18 +3162,21 @@ whose model, motion and notebook track sit side by side in `hub-wildlife.ts`
   `hubWindOffset` at its height): `squirrel` (an oak's trunk, up and down in a
   spiral), `monkey` (a jungle tree: one climbing, one swinging under the leaves),
   `parrot` (a jungle tree's top, a loop round it now and then; by day; hue: red, blue,
-  green), `owl` (a pine's top, at night, its eyes lit);
+  green), `owl` (a pine's top, at night, its eyes lit; a white one, hue 2, on the
+  snowed firs);
 - on the water (WET_OK in check_island): `crocodile` (the swamp's ponds and the
   jungle's calm rivers, CROCODILE_REACH cells from the bank; half under, gliding
   round, jaws opening), `frog` (on a water lily: the prop at a `lilypads` prop's
-  place, the frog on its leaf without a flower), `flamingo` (three wading in the sea's
-  shallows off the beaches and the oases', necks dipping), `penguin` (three waddling
+  place, the frog on its leaf without a flower), `flamingo` (three wading in the calm
+  fresh shallows, necks dipping: ponds, marshes, lake shores, the rivers by their
+  fords, FLAMINGOS by biome; FLAMINGO_SEA groups at most off the beaches), `penguin` (three waddling
   in a line on the frozen lakes);
 - on the ground (WALKERS: biome -> keep probability, the steepest ground allowed;
   `along`: turned along the slope's contour, which their model's x follows, so a
   runner or a herd stays level at its prop's height): `scorpion` (desert, red canyon;
   sideways steps, tail up), `lizard` (red canyon, wasteland, volcano, crystal waste;
-  still, then a dash), `reindeer` (a herd of three in a row, taiga and snow; grazing,
+  still, then a dash), `reindeer` (a herd of three in a row, the taiga and, on a finer grid, the snow's
+  gentle ground, REINDEER_SNOW; grazing,
   heads up in turn), `hare` (snow, taiga; bounding along the slope, sitting up),
   `ibex` (rock; two hops and a half turn), `fox` (forest, meadow, sakura; trotting
   round a long loop), `turtle` (beaches, TURTLE_REACH cells from the sea);
@@ -3166,10 +3188,19 @@ the plants and stones, TRUNKS, kept off by TRUNK_CLEAR only, and the soft ones, 
 APART from another animal. A new species: its type at the end of PROP_TYPES, its
 placement here, its entry in `WILDLIFE` and `WILD_TRACKS` (`hub-wildlife.ts`), its
 species and picto in the notebook (`carnet-catalog.ts`, `carnet-picto.component.ts`).
-The small ones are drawn within 35 % of the prop range (`range` in FAUNA). Today 659
-(16.8 kB of props): squirrel 93, frog 68, owl 58, scorpion 51, lizard 50, bat 47,
-monkey 42, parrot 41, fox 38, reindeer 31, ibex 30, turtle 30, hare 25, flamingo 24,
-crocodile 20, penguin 11. Their 16 models: 2 113 triangles in all (399 at
+The small ones are drawn within 35 % of the prop range (`range` in FAUNA).
+
+Sizes, one rule: the kart is drawn about 3.5 px high (a seated adult, so 3.5 px a
+metre) and a prop's scale of 100 draws a model unit as 1.5 px. The scales in
+`wildlife.py` follow it (a reindeer's withers 1.3 karts high, scale 49 to 56; an
+ibex's 0.9; a fox's back half a kart; a flamingo 1.3; a penguin 0.8; a crocodile
+3.5 m long; the small ones a little bigger than life). The ones living on a tree or
+a lily take their host's scale, so their model is drawn at a fixed world size
+whatever it is (`WILD_SIZES` in `hub-wildlife.ts`, `hubSize` in their motion).
+
+Today 679 (17 kB of props): squirrel 93, frog 80, owl 60 (16 white), scorpion 57,
+lizard 55, monkey 42, parrot 41, turtle 39, bat 35, flamingo 35 (33 in fresh water),
+ibex 32, fox 30, crocodile 28, reindeer 23 (8 herds in the snow), hare 17, penguin 12. Their 16 models: 2 113 triangles in all (399 at
 most, the reindeer herd), one draw call each when one is near.
 
 ## Engine and runtime data

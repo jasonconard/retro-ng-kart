@@ -222,6 +222,19 @@ describe("hub tunnels: the kart under the mountain", () => {
       expect(terrain.heightAt(1400, 500)).toBe(100);
     });
 
+    it("knows its bands and their mouths: no place to come back to after a fall", () => {
+      const terrain = crossing();
+      expect(terrain.openNear(1400, 500, 60)).toBe(true);
+      expect(terrain.openNear(1200, 520, 60)).toBe(true);
+      // (out of a portal: within the reach only; beside the band: not)
+      expect(terrain.openNear(960, 500, 60)).toBe(true);
+      expect(terrain.openNear(930, 500, 60)).toBe(false);
+      expect(terrain.openNear(1200, 560, 60)).toBe(false);
+      // (a tunnel entered by a portal, a mountain's: the ground at both its ends)
+      const closed = new TunnelTerrain(fakeIsland());
+      expect(closed.openNear(1400, 500, 60)).toBe(false);
+    });
+
     it("stands each tube's props on its own floor at the crossing", () => {
       const tunnels = [HIGH, LOW];
       // (on the high tube's axis, in the low one's band, and the other way round)
