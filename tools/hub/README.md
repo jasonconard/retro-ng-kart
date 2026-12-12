@@ -1100,9 +1100,9 @@ heights 7 to 148 px before the gorge is laid), canyon 40 031 cells (heights 62 t
 A player's project, in eight steps (docs/nuit/gorge-rouage/releve.md, its plan
 trace.png): a canyon in relief in place of the salt flat (a plateau seen from afar,
 not a hole), cut by a gorge with rivers and great falls, which will hold the circuit
-« Cité rouage ». **Steps 1 to 3 are laid: the relief and the biome, the water and its
-five high falls, then the curved decks** (the lacets on trestles and a stone viaduct to
-try them: see "Decks along curved lines"; no track on the ground, no machinery yet). Route des illusions is no longer on the
+« Cité rouage ». **Steps 1 to 4 are laid: the relief and the biome, the water and its
+five high falls, the curved decks, then the whole track driven in a stroll** (all of it
+but the climb up the west wall, step 5; no machinery, no race yet). Route des illusions is no longer on the
 island: its track, its garden (`illusion_garden.py`), its site, its spur road, the
 props' types `impossible`, `monolith`, `floatrock` and their models are gone; the race
 stays in the menu, its map and its specs untouched.
@@ -1225,6 +1225,55 @@ the north-east viaduct in stone; the way to them from the west ramp's top is sta
 out on the plateau (round the two heads by the north, over the viaduct, to the
 lacets' head at (20 675, 17 150)). Views: etape3-dessus.png (the decks on the relief),
 etape3-profil.png (their long sections), etape3-jeu-*.jpg (in the game).
+
+**Step 4 (the track, `gorge_track.py`)**: the plan's lap fitted to the relief and to
+the decks, clockwise, the start heading west, 6 061 px without the wall:
+
+- **On the ground** (`PIECES`, six pieces between the decks and the tunnel, and the
+  access road's spur): the grid's straight and the great south-east bend (radius 150)
+  on the low terrace at 50 px, the stub from the stone bridge to the wall's foot
+  (19 292, 18 327); on the plateau, from the wall's top (19 256, 17 987) a bend of 100,
+  the west cornice north along x 19 132, the north-west bend of 150, the two short
+  pieces either side of the tunnel, and the bend of 74 px before the lacets' head
+  (tight: the north-east viaduct ends 87 px further east than on the plan; it is 128 px
+  wide there instead of 104). `lay_bed` (island1_map.py `lay_gorge_track`, after the
+  gorge's late roads) brings the ground to each piece's own smooth profile across its
+  width (a few px: the plateau's dip before the north-west viaduct filled by 5 px; the
+  massif's nose before the east portal cut down; a cliff's or the void's points never
+  touched), flags its road and records it as a late road; its pieces are roads of
+  island.json (their ribbons, 52 px half), stopped 26 px before a portal.
+- **Its stone** (`decal`, `SEED + 3200`): grey-brown setts in a jittered grid (rows
+  of 12 px: about a kart and a half), a border of dressed stones, red and white kerbs along the bends (where
+  the line's radius is under 400 px), the start line's chequers at x 20 119 and the
+  grid's eight boxes behind it (east of it: the karts head west, laid out as a race's grid); one decal of 1 792
+  texels over the circuit's 1 792 px square (a texel a px), `smooth` and `bare`, nothing over the
+  decks nor the tunnel.
+- **The stone bridge** `gorge-pont` (decks.py, `stone`): 250 px from x 19 680 to
+  19 430 at y 18 327, level at 50.6, 28 px over the river, 2 piers, parapets.
+  **The north-west viaduct** `gorge-viaduc-no` (style `iron`: a trestle's shapes in
+  dark riveted iron under planks): 240 px from x 19 440 to 19 680 at y 17 001, at
+  270 px, 169 px over the west arm's torrent, one bent (the gorge is 130 px wide
+  there, not the plan's 251).
+- **The tunnel** (`lay_tunnel`, as Valhalla's lap's): 220 px from (19 778, 17 001) to
+  (19 998, 17 001), level at 270, under 76 to 94 px of the massif, between its two
+  sheer faces (the portals against the rock; the plan's 251 px was a little longer
+  than the massif is); `open` (nothing drives on the massif), its lane 60 px wide
+  (the track narrows from 104 at the mouths, as in Valhalla's); 5 sections at their
+  own size, a lantern every other one, setts on the floor (`tunnelsection` variant
+  8); the west portal a gear round the mouth (`tunnel` variant 8 | 16, hub-props.ts
+  `gearCrown`: a toothed crown of brass and stone, 18 teeth), the east one plain (8).
+- **Low walls** (`parapet`, the mountain roads'): inside the bend at the wall's top
+  (the rim is 80 px away) and before the lacets' head; everywhere else the track is
+  open (a fall into the gorge drives out by the mouth).
+- **The wall is not laid**: the track stops at its foot and starts again at its top.
+  Until step 5 the way up is the island's access road out by the gorge's mouth, the
+  provisional ramp on the plateau's west flank (from (17 960, 17 760) to (18 900,
+  17 380)) and 3 stakes east to the cornice at (19 132, 17 380).
+- `check` (check_island.py's `gorge track`): the lap unbroken from the wall's top
+  round to its foot (each piece, deck and the tunnel ending where the next begins,
+  2 px apart at most in height), the road's flag along the pieces, no step over 2 px
+  nor grade over 16 %, the tunnel there. `python tools/hub/gorge_track.py [island
+  dir] [--views DIR]` draws etape4-dessus.png and etape4-profil.png.
 
 ### The crystal waste (`crystal_waste.py`)
 
@@ -3664,6 +3713,9 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   the last px of an abutment too low to pass (PLATFORM_HEADROOM, as under any
   platform). Two decks, or two turns of one, may lie one over the other: each kart is
   on the one it came by (the highest it can step onto at its height).
+- **Its styles**: `trestle`, `iron` (the same bents and rails in dark iron, planks on
+  top: Gorge rouage's north-west viaduct) and `stone`; `span` sets a deck's piers
+  closer than 96 px (the stone bridge's: 60).
 - **Its limits**: the inner edge's radius must stay over 40 px (centre line: half its
   width + 40; checked), its grade under 16 % (checked; a road of the island takes 30 %
   but a deck is driven at speed), two decks one over the other 40 px apart at least
