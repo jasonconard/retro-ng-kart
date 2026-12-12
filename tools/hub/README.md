@@ -2590,7 +2590,7 @@ its slabs, its low walls), dead ends none.
   fall to it within DECK_HALF (74) px of the axis are the bridges' decks (the island's
   bridges': both bits, the kart rolls on their height, the water drawn under them),
   the others there the rock the bridges stand on.
-- Its road (`detour_road`, `_detour_slabs`, `_track`): the road's flag at its ends, on
+- Its road (`detour_road`, `decal_image`, `_track`): the road's flag at its ends, on
   the bridges (between the railings) and before the portals; the track's slabs on the
   ground there (its map's 64 px tile and its edge's line, read on the ring), none on
   the planks nor in the tunnel; the lap's ribbon from the second bridge's end round to
