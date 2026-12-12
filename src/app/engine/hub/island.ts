@@ -315,7 +315,7 @@ export const ATTR_PORTAL = 0x02_00;
  */
 export function pointWords(
   flags: Uint8Array,
-  biomes: Uint8Array | null,
+  biomes: Uint8Array | null
 ): Uint16Array {
   const out = new Uint16Array(flags.length);
   for (const [k, f] of flags.entries()) {
@@ -337,7 +337,7 @@ export function pointWords(
 export function decodeRegion(
   bin: ArrayBuffer,
   side: number,
-  format = 1,
+  format = 1
 ): { heights: Int16Array; attrs: Uint16Array; shore: Int8Array | null } {
   const count = side * side;
   // (copied: the Int16 view must start on an even byte)
@@ -362,7 +362,7 @@ export function nearestFree(
   free: (x: number, y: number) => boolean,
   search: number,
   clearance: number,
-  step = 16,
+  step = 16
 ): { x: number; y: number } | null {
   const clear = (px: number, py: number) => {
     if (!free(px, py)) {
@@ -1237,7 +1237,7 @@ export const FLOOR_MARGIN = 4;
 /** A prop's floor (FLOOR_PROPS) for its type and variant: 0 (none) if it has none */
 export function floorShape(
   floors: Record<number, SolidShape> | undefined,
-  hue = 0,
+  hue = 0
 ): SolidShape {
   return floors?.[hue] ?? floors?.[0] ?? 0;
 }
@@ -1249,7 +1249,7 @@ export function floorShape(
 export function floorEntries(
   shape: SolidShape,
   prop: Pick<IslandProp, "x" | "y" | "scale" | "rotation">,
-  margin = FLOOR_MARGIN,
+  margin = FLOOR_MARGIN
 ): number[][] {
   return solidEntries(shape, prop).map((entry) => {
     const grown = [...entry];
@@ -1279,8 +1279,8 @@ function solidRadius(shape: SolidShape): number {
     return Math.max(
       0,
       ...shape.map(([x, y, hx, hy]) =>
-        Math.hypot(Math.abs(x) + hx, Math.abs(y) + hy),
-      ),
+        Math.hypot(Math.abs(x) + hx, Math.abs(y) + hy)
+      )
     );
   }
   return Math.hypot(shape[0] + (shape[2] ?? 0), shape[1]);
@@ -1296,7 +1296,7 @@ function isBoxes(shape: SolidShape): shape is readonly SolidBox[] {
  */
 export function solidEntries(
   shape: SolidShape,
-  prop: Pick<IslandProp, "x" | "y" | "scale" | "rotation">,
+  prop: Pick<IslandProp, "x" | "y" | "scale" | "rotation">
 ): number[][] {
   const k = prop.scale;
   if (typeof shape === "number") {
@@ -1337,7 +1337,7 @@ export class IslandRegion {
     /** The points' words (biome and flags, see ATTR_BIOME) */
     readonly attrs: Uint16Array,
     /** The smooth shore (0 on the waterline, > 0 in the water), if exported */
-    readonly shore: Int8Array | null = null,
+    readonly shore: Int8Array | null = null
   ) {}
 }
 
@@ -1372,7 +1372,7 @@ export class Island implements TerrainProvider {
 
   private constructor(
     readonly info: IslandInfo,
-    private readonly base: string,
+    private readonly base: string
   ) {
     this.side = info.region + 1;
     this.snowBiome = info.biomes.findIndex((biome) => biome.id === "snow");
@@ -1390,8 +1390,8 @@ export class Island implements TerrainProvider {
       (Math.max(
         0,
         ...this.floorTypes.flatMap((floors) =>
-          Object.values(floors ?? {}).map((shape) => solidRadius(shape)),
-        ),
+          Object.values(floors ?? {}).map((shape) => solidRadius(shape))
+        )
       ) *
         HUB_PROP_SCALE +
         FLOOR_MARGIN) *
@@ -1439,7 +1439,7 @@ export class Island implements TerrainProvider {
         () => {
           this.loading.delete(key);
           return null;
-        },
+        }
       );
       this.loading.set(key, pending);
     }
@@ -1457,7 +1457,7 @@ export class Island implements TerrainProvider {
     const { heights, attrs, shore } = decodeRegion(
       bin,
       this.side,
-      this.info.format,
+      this.info.format
     );
     const region = new IslandRegion(heights, attrs, shore);
     region.props = (props as number[][]).map(
@@ -1468,7 +1468,7 @@ export class Island implements TerrainProvider {
         y,
         scale: (scale / 100) * HUB_PROP_SCALE,
         rotation: (rot * Math.PI) / 180,
-      }),
+      })
     );
     for (const prop of region.props) {
       this.addSolid(region, prop);
@@ -1505,7 +1505,7 @@ export class Island implements TerrainProvider {
   private addEntry(
     buckets: Map<number, number[]>,
     entry: number[],
-    reach: number,
+    reach: number
   ) {
     const [x, y] = entry;
     for (
@@ -1562,7 +1562,7 @@ export class Island implements TerrainProvider {
     bits: number,
     x: number,
     y: number,
-    radius: number,
+    radius: number
   ): IslandProp[] {
     const size = this.info.region * this.info.cell;
     const found: IslandProp[] = [];
@@ -1667,7 +1667,7 @@ export class Island implements TerrainProvider {
    */
   private facetAt(
     x: number,
-    y: number,
+    y: number
   ): { z: number; wet: boolean; ice: boolean; depth: number } {
     const cell = this.info.cell;
     const gx = Math.max(0, Math.min(this.width, x)) / cell;
@@ -1894,7 +1894,7 @@ export class Island implements TerrainProvider {
     kind: "solids" | "floors",
     reach: number,
     x: number,
-    y: number,
+    y: number
   ): boolean {
     const size = this.info.region * this.info.cell;
     const key = this.bucket(x, y);
@@ -1902,12 +1902,12 @@ export class Island implements TerrainProvider {
     const rx0 = Math.max(0, Math.floor((x - reach) / size));
     const rx1 = Math.min(
       this.info.regionCols - 1,
-      Math.floor((x + reach) / size),
+      Math.floor((x + reach) / size)
     );
     const ry0 = Math.max(0, Math.floor((y - reach) / size));
     const ry1 = Math.min(
       this.info.regionRows - 1,
-      Math.floor((y + reach) / size),
+      Math.floor((y + reach) / size)
     );
     for (let ry = ry0; ry <= ry1; ry++) {
       for (let rx = rx0; rx <= rx1; rx++) {

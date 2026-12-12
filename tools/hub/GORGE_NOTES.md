@@ -67,29 +67,66 @@ For the next steps:
 - step 5: the wall's top and foot are level over 2 columns either side only as far
   as the access road's shoulder allows (the road's end at 19 400, 18 432)
 
-## Step 3 (curved decks): in progress
+## Step 3 (curved decks): done
 
 Branch: the worktree's (`worktree-agent-a2754c0c9b7ed2c40`), on top of
 `ile/gorge-rouage`. Throwaway files: /private/tmp/claude-501/s/642677966186/scratchpad/gorge3/
 (`base`: the island before step 3, `dev.py`: the decks laid on an exported island and
-written into its island.json without an export, `--write`).
+written into its island.json without an export (`--write`: 2 s instead of 10 min, to
+tune a deck), `diff.py`: what changed since `base`).
 
 Done:
 
 - tools/hub/decks.py: DECKS (control line with a radius at each corner, eased profile,
-  bank, style, open stretches), lay_decks (points every 16 px, rails, piers: each foot
-  on its own ground, moved off the deep water), deck_faults, way_marks (the staked
-  provisional way), views (etape3-dessus.png, etape3-profil.png); plugged into
-  island1_map.py (after lay_platforms, SEED + 3100) and check_island.py (`decks`)
+  "ground" ends, bank, style, open stretches), lay_decks (points every 16 px, rails,
+  piers: each foot on its own ground, moved off the deep water), deck_faults,
+  way_marks (the staked provisional way), views (etape3-dessus.png,
+  etape3-profil.png); plugged into island1_map.py (after lay_platforms, SEED + 3100)
+  and check_island.py (`decks`)
 - engine: island.json's `decks` read by PlatformSet (hub-platforms.ts: spans of 8
   segments, mitred quads, Catmull-Rom heights, rails as rims, `pier` walls under the
   deck), TunnelTerrain (piers, `perchedAt`: no pit under a deck), hub-decks.ts (one
-  merged mesh a deck, `trestle` and `stone`, a twin in the far pass), hub.service.ts
-- tests: hub-decks.spec.ts (13)
+  merged mesh a deck, `trestle` and `stone`, a twin in the far pass), hub.service.ts,
+  Island.floorAt (no grass under a low deck)
+- tests: hub-decks.spec.ts (14); full export + far_terrain + circuit_races +
+  check_island OK; off the decks nothing changed (island.json's `decks`, 8 props
+  removed under the lacets, 13 stakes added; races.json the same)
 
-Numbers: lacets 1 781 px, 271.5 -> 50.6 px, 13.4 % at most, radius 113 px (inner edge
-61), 16 bents up to 143 px; north-east viaduct (stone) 410 px at y 16 960, 2 piers
-160 px. Driven in the game before the export: the lacets down at 50, 150 and 200cc
-(27 s, 20 s, 15 s braking in the bends), up at 150 and 200cc.
+Numbers (px):
 
-Left: see the end of this section once finished.
+- `gorge-lacets` (trestle): 1 781 long, 271.0 -> 50.2, 13.5 % at most, bends of 124
+  and 130, hairpin 113 (inner edge 61), bank 4 to 5 %, 16 bents up to 143 high, open
+  stretches (no rail, inner side) at 482..578 and 1 144..1 240 along it (x ~20 415:
+  the future shortcut's ends); head (20 675, 17 150), foot (20 692, 18 094)
+- `gorge-viaduc-ne` (stone): 410 long at y 16 960 (the plan: 16 983), x 20 190 to
+  20 600, 271 -> 267, 2 piers 160 high
+- 5 480 triangles (4 940 + 540), 2 draw calls, 449 KB of GPU buffers, island.json + 5.4 KB
+- the staked way: (18 900, 17 380) -> (19 000, 16 860) -> (19 500, 16 650) ->
+  (20 175, 16 960), then (20 615, 16 960) -> (20 675, 17 140)
+
+In the game (150cc unless told): the lacets down at 50, 150 and 200cc (27 s, 20 s,
+15 s braking in the bends) and up at 50, 150 and 200cc (32 s, 23 s, 15 s), no fall,
+never stopped; flat out at 200cc the kart rubs the hairpin's outer rail (it holds);
+a fall through the open stretch of the first lacet (100 px down onto the gorge's
+floor, driven on); under the first lacet between two bents (no wall), into a bent
+(stopped); the stone viaduct crossed.
+
+For the next steps:
+
+- step 4 (the track): the decks carry no road decal nor racing line; a deck's ends
+  are level with the ground as it is (the track's ribbon must come to them at that
+  height: 271.0 at the lacets' head, 50.2 at their foot); the lacets' grade is 13.5 %
+  (the plan's 10 % was for a wall of 160 px): to soften it the line must be longer
+  (the hairpin is already against the machinery's terrace); the north-east viaduct
+  is in stone to show the style: `"style": "trestle"` puts it on trestles as on the
+  plan (its 2 piers then lean: check the feet); the plan's stone bridge and the
+  north-west viaduct are two more entries of DECKS; the stakes and the ramp are
+  provisional (WAYS)
+- step 6 (the shortcut): the planks are decks too (half 20, no rails); the lacets'
+  open stretches are where they leave and land
+- step 7 (the race): the AI karts and the objects read the same TunnelTerrain
+  (`attend`, `at`); circuit_races.py knows nothing of the decks yet (racing line,
+  checkpoints, `passages`, the minimap); a kart fallen from a deck onto dry ground
+  is not put back by the hub (a race must: its own rule)
+- the far twin is drawn only beyond the near pass (3 008 px on a PC): the coarse far
+  relief has no gorge fine enough to show the lacets' foot from afar

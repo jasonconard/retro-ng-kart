@@ -35,7 +35,7 @@ function arc(
   [cx, cy, radius]: [number, number, number],
   [a0, a1]: [number, number],
   [z0, z1]: [number, number],
-  more: Partial<IslandDeck> = {},
+  more: Partial<IslandDeck> = {}
 ): IslandDeck {
   const length = (Math.abs(a1 - a0) * Math.PI * radius) / 180;
   const n = Math.ceil(length / 16);
@@ -114,7 +114,7 @@ function ground(x: number, y: number): number {
 
 function fakeIsland(
   decks: IslandDeck[],
-  platforms: IslandStrip[] = [],
+  platforms: IslandStrip[] = []
 ): Island {
   return {
     ledges: false,
@@ -273,7 +273,7 @@ describe("hub decks: a roadway along a curved line", () => {
     const down = drive(
       terrain,
       Array.from({ length: 200 }, () => last),
-      h,
+      h
     );
     expect(down.h).toBe(100);
     // Its outer side there kept its rail
@@ -354,7 +354,7 @@ describe("hub decks: a roadway along a curved line", () => {
     const fall = drive(
       terrain,
       Array.from({ length: 400 }, () => [fx, fy] as [number, number]),
-      230,
+      230
     );
     expect(fall.offs.length).toBe(1);
     expect(fall.h).toBeCloseTo(fz, 0);
@@ -381,7 +381,7 @@ describe("hub decks: a roadway along a curved line", () => {
       const floor = set.floor(
         7000 + 140 * Math.cos(a),
         7000 + 140 * Math.sin(a),
-        h,
+        h
       );
       expect(floor).not.toBeNull();
       expect(Math.abs(floor.h - h)).toBeLessThan(0.5);
@@ -575,12 +575,12 @@ describe("hub decks: the island under them", () => {
     };
     const make = Island as unknown as new (
       info: unknown,
-      base: string,
+      base: string
     ) => Island;
     const result = new make(info, "");
     (result as unknown as { regions: Map<number, IslandRegion> }).regions.set(
       0,
-      new IslandRegion(new Int16Array(25).fill(40), new Uint16Array(25)),
+      new IslandRegion(new Int16Array(25).fill(40), new Uint16Array(25))
     );
     return result;
   }

@@ -3686,8 +3686,8 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   water, two stretches of 96 px without a rail on its inner side (the future
   shortcut's ends: a kart falls there); `gorge-viaduc-ne`, the plan's north-east
   viaduct in stone (to look at the second style), 410 px at y 16 960 (23 px north of
-  the plan: the rim there), 160 px over the east arm's torrent, 2 piers. 5 562
-  triangles (5 022 + 540), 2 draw calls, +5.4 KB in island.json, no new prop type.
+  the plan: the rim there), 160 px over the east arm's torrent, 2 piers. 5 480
+  triangles (4 940 + 540), 2 draw calls, +5.4 KB in island.json, no new prop type.
 - `check_island.py` (`deck_faults`): the ends level with the ground (2 px on the axis,
   6 across) or with the deck they join, the grade, the radius, the ground never more
   than 1.5 px through a deck, the piers' feet on the ground, none on a road, in deep
