@@ -1,4 +1,5 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
+import { PLATFORM_HEADROOM, PlatformFloor, PlatformSet } from "./hub-platforms";
 import type { Island, IslandProp } from "./island";
 
 /**
@@ -28,6 +29,11 @@ import type { Island, IslandProp } from "./island";
  * its floor since its portal. A kart put down there (a respawn on the racing line) is
  * on the tunnel it faces along (`attendAlong`). The tubes' props stand on the floor
  * of the tunnel whose axis they are on.
+ *
+ * The props driven onto (hub-platforms.ts, island.json's `platforms`: a ship's gangway, a
+ * half tunnel's roof) are grounds of their own over the island's, chosen by the same
+ * height: out of the tunnels, the kart is on the highest platform it can step onto, else
+ * on the island (under a platform: stopped where it is too low to pass).
  */
 export interface IslandTunnel {
   /** Its portals: x, y (map px), the floor's height there (px) */
@@ -151,9 +157,25 @@ export class TunnelTerrain implements TerrainProvider {
    * cross, the floor nearest it
    */
   private level = Number.NaN;
+  /** The props driven onto (hub-platforms.ts); null: none on this island */
+  readonly platforms: PlatformSet | null;
+  /** The platform the kart stands on (its index, `follow` each tick), -1: none */
+  platform = -1;
 
   constructor(private readonly island: Island) {
     this.open = (island.info.tunnels ?? []).filter((tunnel) => tunnel.open);
+    const platforms = island.info.platforms ?? [];
+    this.platforms = platforms.length > 0 ? new PlatformSet(platforms) : null;
+  }
+
+  /**
+   * The platform under the kart at (x, y), at the height attended: the highest it can
+   * step onto, if over the island's ground there (a ramp's foot sunk in it: the
+   * island); null: none
+   */
+  private perched(x: number, y: number): PlatformFloor | null {
+    const floor = this.platforms?.floor(x, y, this.level) ?? null;
+    return floor && floor.h >= this.island.heightAt(x, y) ? floor : null;
   }
 
   private overlaid(x: number, y: number): boolean {
@@ -226,6 +248,8 @@ export class TunnelTerrain implements TerrainProvider {
   follow(x: number, y: number, h: number, airborne: boolean) {
     this.level = h;
     const tunnels = this.tunnels;
+    const on = airborne || this.inside >= 0 ? null : this.perched(x, y);
+    this.platform = on && !on.rim ? on.platform : -1;
     if (this.inside >= 0) {
       const tunnel = tunnels[this.inside];
       const p = tunnel ? tunnelPoint(tunnel, x, y) : null;
@@ -349,7 +373,7 @@ export class TunnelTerrain implements TerrainProvider {
     }
     const at = this.within(x, y);
     if (!at) {
-      return this.island.ground(x, y);
+      return this.platformGround(x, y);
     }
     const [tunnel, p] = at;
     // (in the tube: its lane, walls beyond; at its mouths, the lane up to the wings)
@@ -362,22 +386,49 @@ export class TunnelTerrain implements TerrainProvider {
     return Math.abs(p.s) <= lane ? this.island.info.roadGround : 0;
   }
 
+  /**
+   * The ground out of the tunnels: a platform's lane (a road, whatever is under it), its
+   * rim (a wall); under a platform too low to pass, a wall; else the island's
+   */
+  private platformGround(x: number, y: number): number {
+    const platforms = this.platforms;
+    if (!platforms) {
+      return this.island.ground(x, y);
+    }
+    const on = this.perched(x, y);
+    if (on) {
+      return on.rim ? 0 : this.island.info.roadGround;
+    }
+    const over = platforms.over(x, y, this.level);
+    if (
+      over !== Infinity &&
+      over - Math.max(this.level, this.island.heightAt(x, y)) <
+        PLATFORM_HEADROOM
+    ) {
+      return 0;
+    }
+    return this.island.ground(x, y);
+  }
+
+  /** On a tunnel's floor, a climbing lane's or a platform's: not the island's ground */
+  private floored(x: number, y: number): boolean {
+    return (
+      this.within(x, y) !== null ||
+      this.overlaid(x, y) ||
+      this.perched(x, y) !== null
+    );
+  }
+
   gripAt(x: number, y: number): number {
-    return this.within(x, y) || this.overlaid(x, y)
-      ? 1
-      : this.island.gripAt(x, y);
+    return this.floored(x, y) ? 1 : this.island.gripAt(x, y);
   }
 
   isWater(x: number, y: number): boolean {
-    return this.within(x, y) || this.overlaid(x, y)
-      ? false
-      : this.island.isWater(x, y);
+    return this.floored(x, y) ? false : this.island.isWater(x, y);
   }
 
   wadeAt(x: number, y: number): number {
-    return this.within(x, y) || this.overlaid(x, y)
-      ? 0
-      : this.island.wadeAt(x, y);
+    return this.floored(x, y) ? 0 : this.island.wadeAt(x, y);
   }
 
   heightAt(x: number, y: number): number {
@@ -386,8 +437,11 @@ export class TunnelTerrain implements TerrainProvider {
       return over;
     }
     const at = this.within(x, y);
-    return at
-      ? tunnelFloor(at[0], at[1].t, at[1].length)
-      : this.island.heightAt(x, y);
+    if (at) {
+      return tunnelFloor(at[0], at[1].t, at[1].length);
+    }
+    const ground = this.island.heightAt(x, y);
+    const floor = this.platforms?.floor(x, y, this.level);
+    return floor && floor.h >= ground ? floor.h : ground;
   }
 }

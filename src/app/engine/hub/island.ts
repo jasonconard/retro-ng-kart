@@ -1,5 +1,6 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
 import { cutShare, shoreAt } from "./hub-shore";
+import type { IslandPlatform } from "./hub-platforms";
 import type { IslandTunnel } from "./hub-tunnels";
 
 /**
@@ -177,6 +178,8 @@ export interface IslandInfo {
     height: number;
     color: [number, number, number];
   }[];
+  /** The props driven onto and their ramps (hub-platforms.ts, tools/hub/platforms.py) */
+  platforms?: IslandPlatform[];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**
@@ -434,12 +437,13 @@ export const TUNNEL_WINGS: readonly SolidBox[] = [
 ];
 
 /**
- * A half tunnel's walls (model units, hub-props.ts CLIFF: the road along y): its back
- * wall's rock on the uphill side (-x, its face at -21.5), its arcade's pillars and low
- * wall on the downhill side (+x), a segment 24 long
+ * A half tunnel's walls (model units, hub-props.ts CLIFF: the road along y): its rock
+ * on the uphill side (-x: from its cut face at -21.5 back to its foot in the slope at
+ * -48, the whole of it), its arcade's pillars and low wall on the downhill side (+x),
+ * a segment 24 long
  */
 export const CLIFF_GALLERY_WALLS: readonly SolidBox[] = [
-  [-23.5, 0, 2, 12],
+  [-34.75, 0, 13.25, 12],
   [22.2, 0, 1.8, 12],
 ];
 
@@ -522,12 +526,64 @@ export type SolidShape =
 /** The caravanserai's walls (model units, hub-props.ts: half 30, wings 10 deep, towers
  * 5.5 wide at its corners, its gate on the front +y between x -6 and 6) */
 export const CARAVANSERAI_WALLS: readonly SolidBox[] = [
-  [0, -27.5, 35.5, 7.5],
-  [-27.5, 0, 7.5, 35.5],
-  [27.5, 0, 7.5, 35.5],
-  [-20.75, 27.5, 14.75, 7.5],
-  [20.75, 27.5, 14.75, 7.5],
+  // (its back, its sides, its front wings: the walls as drawn, half 30, 10 deep)
+  [0, -25.2, 30.4, 5.2],
+  [-25.2, 0, 5.2, 30.4],
+  [25.2, 0, 5.2, 30.4],
+  [-18.2, 25.2, 12.2, 5.2],
+  [18.2, 25.2, 12.2, 5.2],
+  // (its corner towers, its gate's piers proud of the front)
+  [-30, -30, 5, 5],
+  [30, -30, 5, 5],
+  [-30, 30, 5, 5],
+  [30, 30, 5, 5],
+  [-8, 29, 2.2, 3.2],
+  [8, 29, 2.2, 3.2],
   [0, 0, 4.6, 4.6],
+];
+
+/**
+ * The buried giant (model units, hub-props.ts buriedGiant): its head sunk in the sand
+ * (turned a little, its ears), its hand reaching out beside it, the piece fallen
+ * from its crown; the sand heaped round them is driven over
+ */
+export const COLOSSUS_HEAD: readonly SolidBox[] = [
+  [-11, 0, 15, 12.6],
+  [20, 3, 5.6, 4.4],
+  [-1.5, -17, 4.2, 3.8],
+];
+
+/**
+ * The crashed alien ship (model units, hub-props.ts alienShip: its nose down toward
+ * +y, its back raised): its hull where it is on the sand or too low to drive under
+ * (its sunk front and its bank of sand, its belly), not its raised back's rim (the
+ * kart drives under it)
+ */
+export const ALIEN_SHIP_HULL: readonly SolidBox[] = [
+  [0, 64, 34, 8],
+  [0, 46, 54, 10],
+  [0, 18, 69, 18],
+  [0, -10, 73, 10],
+  [0, -29, 56, 9],
+  [0, -44, 28, 6],
+];
+
+/**
+ * The dragon's skull (model units, hub-props.ts dragonSkull: along +y, its lower jaw
+ * on the ground narrowing to the snout) and its leg (dragonLeg: its ankle and its
+ * toes on the ground, not its thigh and its raised knee: the kart drives under them)
+ */
+export const DRAGON_SKULL: readonly SolidBox[] = [
+  [0, 5, 19.5, 6],
+  [0, 17, 23, 6],
+  [0, 36, 20.5, 13],
+  [0, 62, 16.5, 13],
+  [0, 87, 12.5, 12],
+];
+export const DRAGON_LEG: readonly SolidBox[] = [
+  [6, 62, 5, 6],
+  [4, 71, 9, 4],
+  [5, 79, 13, 4],
 ];
 
 /** The water mill's house and its race with the wheel in front (model units,
@@ -616,7 +672,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   ruinwall: [16, 2.5],
   ruinpillar: 3.8,
   obelisk: 5,
-  ruinsteps: [17, 13],
+  // (the stepped platform: the kart climbs its tiers, hub-platforms.ts; a wall from
+  // where its first step is too high)
+  ruinsteps: [18, 14],
   ruinblock: 3.5,
   // (the glowing mushrooms' stems)
   glowgiant: 4.5,
@@ -633,7 +691,7 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // towers, the basin; the gate's passage, 12 wide, and the courtyard left free)
   caravanserai: CARAVANSERAI_WALLS,
   colossus: [16, 20],
-  colossushead: [28, 18],
+  colossushead: COLOSSUS_HEAD,
   tent: [11, 7],
   // (the farms' haystacks and animals; their fences above)
   haystack: [7, 9.5],
@@ -643,7 +701,7 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   fishhut: [10, 9],
   wreck: [22, 7],
   // (the alien ship in its crater, its debris)
-  alienship: 74,
+  alienship: ALIEN_SHIP_HULL,
   aliendebris: 3.5,
   // (the red canyon's natural arches: their two legs; its fairy chimneys)
   stonearch: [6, 5, 25],
@@ -1023,7 +1081,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // feet either side of the cage (the kart between them, under the arches), its legs;
   // its spine, pelvis, tail and wings, low or high, stop nothing)
   dragonbone: {
-    1: [[0, 46, 24, 53]],
+    1: DRAGON_SKULL,
     2: [
       [-6, 59, 5, 5.5],
       [-6, -59, 5, 5.5],
@@ -1033,10 +1091,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: 0,
     32: 0,
     64: 0,
-    128: [
-      [2, 28, 6, 28],
-      [6, 72, 17, 16],
-    ],
+    128: DRAGON_LEG,
   },
   // (Skjaldvik, the Viking village, viking_village.py: a longhouse, the great hall,
   // the drakkar afloat, the gate's two posts (the kart drives between them); its pier
@@ -1046,7 +1101,11 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   vikingvillage: {
     1: [8.6, 19.4],
     2: [14.2, 30.4],
-    4: [7.6, 33],
+    4: [
+      [0, 0, 7.6, 22],
+      [0, 27, 4.6, 5],
+      [0, -27, 4.6, 5],
+    ],
     8: 0,
     16: [
       [-12, 0, 1.9, 1.9],

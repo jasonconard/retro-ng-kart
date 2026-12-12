@@ -31,6 +31,7 @@ from arches import ARCH_HALF, PILLAR_CLEAR, ROAD_HALF as ARCH_ROAD_HALF, clear_a
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
 from boost_pads import place_boost_pads
+from platforms import lay_platforms
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
@@ -3335,6 +3336,11 @@ def export(data, out_dir, holes=()):
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
                               road_halves, CELL, SEED + 2890)
+    # The props driven onto (platforms.py): their strips, the ramps up to them, their
+    # jumps' landings cleared (last of the props, on the heights as written: every
+    # other prop stays where it was)
+    props, platforms = lay_platforms(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
+                                     SEED + 2900)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3456,6 +3462,10 @@ def export(data, out_dir, holes=()):
         # The boost pads: [x, y, their way (degrees, map px), the ground's height at
         # their back and front ends] (boost_pads.py, hub-boost.ts)
         "boostPads": boost_pads,
+        # The props driven onto and the ramps up to them: strips from a to b (x, y,
+        # height, map px), half their driven width, their rims (platforms.py,
+        # hub-platforms.ts)
+        "platforms": platforms,
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the

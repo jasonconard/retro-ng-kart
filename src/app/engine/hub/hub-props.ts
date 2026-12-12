@@ -36,6 +36,7 @@ import {
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
+import { PLATFORM_PROPS, PlatformStrip } from "./hub-platforms";
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { WILD_GLSL, WILD_SIZES, WILDLIFE } from "./hub-wildlife";
@@ -1309,13 +1310,25 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.prism([0, 0, 2], [0, 0, 36], 3.6, 2.1, 4, RUIN, RUIN_LIGHT);
     b.pyramid([0, 0, 36], 2.9, 4, Math.PI / 4, RUIN_LIGHT);
   },
-  /** A temple's stepped platform, a few stones left on it */
+  /**
+   * A temple's stepped platform: its tiers low enough for the kart to climb, one
+   * after the other, up to its bare top (hub-platforms.ts PLATFORM_PROPS: a tier a
+   * strip along x)
+   */
   ruinsteps: (b) => {
-    b.box([0, 0, -6], 34, 26, 9, 0, RUIN_DARK);
-    b.box([0, 0, 3], 28, 20, 4, 0, RUIN);
-    b.box([0, 0, 7], 22, 14, 4, 0, RUIN_LIGHT);
-    b.box([-6, 2, 11], 4, 4, 3, 0.3, RUIN);
-    b.box([5, -3, 11], 5, 3, 2, -0.2, RUIN_DARK);
+    let foot = -6;
+    PLATFORM_PROPS["ruinsteps"][0].forEach((tier, k) => {
+      const top = tier.a[2];
+      b.box(
+        [0, 0, foot],
+        tier.b[0] - tier.a[0],
+        tier.half * 2,
+        top - foot,
+        0,
+        [RUIN_DARK, RUIN, RUIN_LIGHT, RUIN][k % 4]
+      );
+      foot = top;
+    });
   },
   /** Fallen blocks */
   ruinblock: (b) => {
@@ -7459,12 +7472,15 @@ function wreck(b: LowPolyBuilder) {
 }
 
 /**
- * Radius 80 (~74 on the ground, tilted), up to ~36 above the sand: the alien ship
+ * Radius 80 (~74 on the ground, tilted), up to ~36 above the sand (its gangway's lip
+ * ~60): the alien ship
  * crashed in its crater, a lens of hull plates nose down toward +y (its front sunk in
  * the sand, a bank of sand pushed up before it), its back raised: a glass cupola ringed
  * with glowing portholes, running lights around the rim (a few dead), three swept
  * vanes (one snapped), the engine ring glowing under the raised back, a plate torn
- * open on top (the ribs showing)
+ * open on top (the ribs showing); a gangway laid over it on its right (+x), from the
+ * sand beside the nose up to a lip over the raised back: the kart drives up it and
+ * jumps off (hub-platforms.ts PLATFORM_PROPS; its chevrons are the engine's)
  */
 function alienShip(b: LowPolyBuilder) {
   const tilt = 0.3;
@@ -7612,7 +7628,8 @@ function alienShip(b: LowPolyBuilder) {
   };
   for (const [i, snapped] of [
     [9.5, false],
-    [14.5, false],
+    // (clear of the gangway on that side)
+    [13.1, false],
     [4, true],
   ] as [number, boolean][]) {
     const tipR = snapped ? 64 : 78;
@@ -7638,8 +7655,51 @@ function alienShip(b: LowPolyBuilder) {
       b.blob(tip, 1.4, 1.4, ALIEN_LIGHT, 0.1, true);
     }
   }
-  // The bank of sand pushed up before the sunk front
-  for (let k = 0; k < 9; k++) {
+  // The gangway laid over the hull, from the sand beside the nose up over the raised
+  // back to its lip (PLATFORM_PROPS: the kart drives up it and jumps off): its
+  // plates between two rails studded with lights, its struts down to the hull, its
+  // lip braced back to the rim
+  const hullTop = (x: number, y: number) => {
+    // (the lens' top over a point of the ground, laid: 0 beyond its rim)
+    let z = 0;
+    for (let n = 0; n < 3; n++) {
+      const r = Math.hypot(x, (y - z * s) / c);
+      if (r > 80) {
+        return 0;
+      }
+      z = zTop(r);
+    }
+    return z * c - ((y - z * s) / c) * s + 5;
+  };
+  for (const strip of PLATFORM_PROPS["alienship"][0]) {
+    platformPlate(b, strip, ALIEN_TRIM, ALIEN_HULL_DARK, ALIEN_LIGHT);
+    const [ax, ay, az] = strip.a;
+    const [bx, by, bz] = strip.b;
+    for (const t of [0.12, 0.38, 0.64, 0.9]) {
+      for (const side of [-1, 1]) {
+        const x = ax + (bx - ax) * t + side * (strip.half - 1.5);
+        const y = ay + (by - ay) * t;
+        const z = az + (bz - az) * t - 1;
+        const foot = Math.max(hullTop(x, y), -4);
+        if (strip.launch && t > 0.5) {
+          // (over the void behind the raised back: braced to the hull's rim)
+          const back = -52;
+          b.prism(
+            [x, y, z],
+            [x * 0.94, back, hullTop(x * 0.94, back)],
+            0.8,
+            1,
+            4,
+            ALIEN_HULL_DARK
+          );
+        } else if (z - foot > 1.2) {
+          b.prism([x, y, foot - 0.5], [x, y, z], 0.9, 0.7, 4, ALIEN_HULL_DARK);
+        }
+      }
+    }
+  }
+  // The bank of sand pushed up before the sunk front (none where the gangway lands)
+  for (let k = 2; k < 9; k++) {
     const a = Math.PI * (0.22 + (0.56 * k) / 8);
     const r = 76 + (k % 3) * 4;
     b.blob(
@@ -7650,6 +7710,127 @@ function alienShip(b: LowPolyBuilder) {
       0.2
     );
   }
+}
+
+/**
+ * A platform's strip as its model draws it (PLATFORM_PROPS, model units): its plate
+ * from a to b (two-sided, its underside `under` below it), a rail along each rimmed
+ * side (as wide as the rim: where the kart is stopped), a glowing stud on the rails
+ * every `STUD` units (`lamp`: lit at night)
+ */
+function platformPlate(
+  b: LowPolyBuilder,
+  strip: PlatformStrip,
+  plate: string,
+  rail: string,
+  lamp: string
+) {
+  const STUD = 11;
+  const RAIL = 2.6;
+  const THICK = 1;
+  const [dx, dy] = [strip.b[0] - strip.a[0], strip.b[1] - strip.a[1]];
+  const length = Math.hypot(dx, dy) || 1;
+  // (to the left of a → b, seen from above)
+  const [nx, ny] = [-dy / length, dx / length];
+  const at = (t: number, side: number, dz: number): Vec => [
+    strip.a[0] + dx * t + nx * side,
+    strip.a[1] + dy * t + ny * side,
+    strip.a[2] + (strip.b[2] - strip.a[2]) * t + dz,
+  ];
+  const { half } = strip;
+  quad(
+    b,
+    at(0, half, 0),
+    at(0, -half, 0),
+    at(1, -half, 0),
+    at(1, half, 0),
+    plate,
+    false,
+    true
+  );
+  quad(
+    b,
+    at(0, half, -THICK),
+    at(1, half, -THICK),
+    at(1, -half, -THICK),
+    at(0, -half, -THICK),
+    rail,
+    false,
+    true
+  );
+  quad(
+    b,
+    at(0, half, -THICK),
+    at(0, -half, -THICK),
+    at(0, -half, 0),
+    at(0, half, 0),
+    rail,
+    false,
+    true
+  );
+  quad(
+    b,
+    at(1, -half, -THICK),
+    at(1, half, -THICK),
+    at(1, half, 0),
+    at(1, -half, 0),
+    rail,
+    false,
+    true
+  );
+  [1, -1].forEach((side, k) => {
+    const rim = strip.rims?.[k] ?? 0;
+    const [inner, outer] = [side * half, side * (half + Math.max(rim, 0.4))];
+    const top = rim > 0 ? RAIL : 0;
+    quad(
+      b,
+      at(0, outer, -THICK),
+      at(1, outer, -THICK),
+      at(1, outer, top),
+      at(0, outer, top),
+      rail,
+      false,
+      true
+    );
+    if (rim <= 0) {
+      return;
+    }
+    quad(
+      b,
+      at(0, inner, 0),
+      at(1, inner, 0),
+      at(1, inner, top),
+      at(0, inner, top),
+      rail,
+      false,
+      true
+    );
+    quad(
+      b,
+      at(0, inner, top),
+      at(1, inner, top),
+      at(1, outer, top),
+      at(0, outer, top),
+      plate,
+      false,
+      true
+    );
+    const studs = Math.max(2, Math.round(length / STUD));
+    for (let n = 0; n < studs; n++) {
+      const t = (n + 0.5) / studs;
+      const w = 1.6 / length;
+      quad(
+        b,
+        at(t - w, inner, top + 0.25),
+        at(t + w, inner, top + 0.25),
+        at(t + w, outer, top + 0.25),
+        at(t - w, outer, top + 0.25),
+        lamp,
+        true,
+        true
+      );
+    }
+  });
 }
 
 /**
@@ -20730,19 +20911,59 @@ const CLIFF_INSIDE: readonly [number, number][] = [
   [14, CLIFF.lip],
   [25, CLIFF.lip],
 ];
-/** The rock over it, from its lip back up the slope and down into it (x, z) */
-const CLIFF_OUTSIDE: readonly [number, number][] = [
-  [25, CLIFF.lip],
-  [25.6, 27],
-  [21, 30],
-  [12, 33.5],
-  [0, 38],
-  [-12, 42.5],
-  [-24, 45],
-  [-33, 41],
-  [-41, 30],
-  [-47, 14],
-  [-50, -8],
+/**
+ * The ledge cut on the vault, the kart drives on it (hub-platforms.ts PLATFORM_PROPS:
+ * its lane and its rims): its height, its downhill and uphill edges (x), its
+ * parapet's top over it
+ */
+const CLIFF_LEDGE = (() => {
+  const strip = PLATFORM_PROPS["cliffgallery"][1][0];
+  return {
+    z: strip.a[2],
+    low: strip.a[0] + strip.half,
+    high: strip.a[0] - strip.half,
+    parapet: 3.4,
+  };
+})();
+/**
+ * The rock over it (x, z): from its lip up its parapet, the ledge, the rock going on
+ * up behind it and down into the slope; `parapet` or not (a head's face: the ledge
+ * open at its end)
+ */
+function cliffOutside(parapet: boolean): [number, number][] {
+  const { z, low, high } = CLIFF_LEDGE;
+  const top = z + (parapet ? CLIFF_LEDGE.parapet : 0);
+  return [
+    [25, CLIFF.lip],
+    [25.6, 27],
+    [25.6, top],
+    [low, top],
+    [low, z],
+    [high, z],
+    [high - 0.6, z + 2.6],
+    [-17, 36],
+    [-24, 45],
+    [-33, 41],
+    [-41, 30],
+    [-47, 14],
+    [-50, -8],
+  ];
+}
+const CLIFF_OUTSIDE: readonly [number, number][] = cliffOutside(true);
+/** Its faces' colors in turn: the parapet, the ledge's paving, the rock */
+const CLIFF_OUTSIDE_COLORS = [
+  CLIFF_ROCK,
+  CLIFF_ROCK_LIGHT,
+  BRIDGE_STONE_LIGHT,
+  BRIDGE_STONE,
+  CLIFF_CUT,
+  CLIFF_ROCK_DARK,
+  CLIFF_ROCK,
+  CLIFF_ROCK_LIGHT,
+  CLIFF_ROCK_DARK,
+  CLIFF_ROCK,
+  CLIFF_ROCK_LIGHT,
+  CLIFF_ROCK_DARK,
 ];
 
 /**
@@ -20798,17 +21019,40 @@ function cliffProfile(
 function cliffVault(b: LowPolyBuilder) {
   const { back, half } = CLIFF;
   cliffProfile(b, CLIFF_INSIDE, half, [CLIFF_CUT, CLIFF_CUT_DARK]);
-  cliffProfile(b, CLIFF_OUTSIDE, half, [
-    CLIFF_ROCK,
-    CLIFF_ROCK_LIGHT,
-    CLIFF_ROCK_DARK,
-  ]);
+  cliffProfile(b, CLIFF_OUTSIDE, half, CLIFF_OUTSIDE_COLORS);
   // (the gutter at the back wall's foot, a damp band along it)
   b.box([back + 1.3, 0, 0], 2.6, half * 2, 0.5, 0, CLIFF_ROCK_DARK);
   b.box([back + 0.05, 0, 5.5], 0.1, half * 2, 0.8, 0, CLIFF_ROCK_DARK);
-  // (the rough rock on top)
-  b.blob([-6, -3, 38.5], 8, 3.5, CLIFF_ROCK, 0.3);
-  b.blob([-30, 4, 40], 8, 5, CLIFF_ROCK_DARK, 0.3);
+  // (the rock's foot under it, from the back wall into the slope: its solid, island.ts
+  // CLIFF_GALLERY_WALLS)
+  b.box(
+    [(back - 48.3) / 2, 0, -8],
+    47.7 + back,
+    half * 2,
+    12,
+    0,
+    CLIFF_ROCK_DARK
+  );
+  // (the ledge's boardwalk: planks across it, light and dark by turns (as long as the
+  // segments' step, 8: the same on two segments overlapping), a beam along each edge)
+  const { z, low, high } = CLIFF_LEDGE;
+  const plank = 4;
+  for (let y = -half; y < half; y += plank) {
+    quad(
+      b,
+      [high + 1, y, z + 0.15],
+      [low - 1, y, z + 0.15],
+      [low - 1, y + plank, z + 0.15],
+      [high + 1, y + plank, z + 0.15],
+      (y / plank) % 2 ? WOOD_LIGHT : WOOD_CUT
+    );
+  }
+  for (const x of [high + 0.6, low - 0.6]) {
+    b.box([x, 0, z], 1.2, half * 2, 0.5, 0, WOOD_DARK);
+  }
+  // (the rough rock on top, behind the ledge)
+  b.blob([-26, -2, 43], 6, 3.5, CLIFF_ROCK, 0.3);
+  b.blob([-31, 3, 40], 7, 5, CLIFF_ROCK_DARK, 0.3);
 }
 
 /** A lantern on the back wall, at y, its glass glowing (brighter at night) */
@@ -20932,8 +21176,20 @@ function cliffPillar(b: LowPolyBuilder) {
 function cliffHead(b: LowPolyBuilder, dir: number) {
   const { front, lip } = CLIFF;
   // (the rock's face: the profile's outline filled from a point inside the rock)
-  const outline = [...CLIFF_INSIDE, ...CLIFF_OUTSIDE.slice(1)];
+  // (the ledge open at its end: no parapet across it, its end on the face)
+  const outline = [...CLIFF_INSIDE, ...cliffOutside(false).slice(1)];
   const y = 0.4 * dir;
+  const { z: ledge, low, parapet } = CLIFF_LEDGE;
+  quad(
+    b,
+    [25.6, y, ledge],
+    [25.6, y, ledge + parapet],
+    [low, y, ledge + parapet],
+    [low, y, ledge],
+    BRIDGE_STONE,
+    false,
+    true
+  );
   for (let i = 0; i < outline.length; i++) {
     const [x0, z0] = outline[i];
     const [x1, z1] = outline[(i + 1) % outline.length];
@@ -20960,7 +21216,7 @@ function cliffHead(b: LowPolyBuilder, dir: number) {
   // (the half arch from the pier's face to the crown of the first bay, inside)
   cliffHalfArch(b, -4 * dir, -CLIFF.half * dir);
   // (the rough rock round its top)
-  b.blob([-14, 2 * dir, 42], 10, 5, CLIFF_ROCK, 0.3);
+  b.blob([-27, 2 * dir, 43], 8, 5, CLIFF_ROCK, 0.3);
   b.blob([-38, 0, 30], 8, 9, CLIFF_ROCK_DARK, 0.3);
   cliffLantern(b, -5 * dir);
 }

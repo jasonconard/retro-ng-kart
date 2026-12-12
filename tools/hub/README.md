@@ -22,7 +22,7 @@ east. Today's export: 20 biomes, 44 448 props, 72 % land.
 ### Random numbers
 
 Everything is deterministic from `SEED` (1987). Each step draws from its own generator,
-`SEED + n` (n from 100 to 2810, one per step, given in each section below), or by place
+`SEED + n` (n from 100 to 2900, one per step, given in each section below), or by place
 (`local_random.py`, see "Local random numbers"): adding or moving one thing leaves the
 others where they were.
 
@@ -98,7 +98,9 @@ placed where it was; most remove the plants under their own pieces.
     nothing in the sites' arches. The tremplins (`lay_river_jumps`, off:
     `RIVER_JUMPS`), the big rivers' fords (`lay_fords`, `fords.py`), then
     `settle_falls` (`waterfalls.py`) on the heights as written: every fall's veil
-    slid onto its pools (see "Waterfalls and rapids").
+    slid onto its pools (see "Waterfalls and rapids"). The animals (`place_wildlife`),
+    then, last of the props, `lay_platforms` (`platforms.py`): the props driven onto,
+    the ramps up to them, their jumps' landings cleared (see "Props driven onto").
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
@@ -600,7 +602,8 @@ no wall section under a gallery.
 Today: 29 parapets and 53 retaining walls, 3 galleries (39 segments) on the road up to
 Frost Peak, at (17 786, 5 193), (18 700, 5 463) and (18 960, 5 614).
 
-Half tunnels (`lay_half_tunnels`, after the Frost Peak tunnel, SEED + 2053): where a
+Half tunnels (their roof is driven on too: a ledge on the vault, ramps at its ends,
+see "Props driven onto") (`lay_half_tunnels`, after the Frost Peak tunnel, SEED + 2053): where a
 road runs along a cliff, the rock cut in an overhang over the road on the uphill side,
 open on the void by a stone arcade. Each road is sampled every 15 px against the ground
 3 to 5 cells beyond each edge: a stretch of 6, 5 or 4 bays of 36 px needs the uphill
@@ -1083,7 +1086,8 @@ giants), 152 petrified trunks (59 standing), 28 dark rocks; glow box 214 x 192.
 ### The alien ship's crash crater and its teleport pad (`alien_crash.py`)
 
 The race `alien-ship` is an interior, entered by a teleport pad (not laid into the
-island).
+island). The crashed ship itself is a super jump: a gangway over its hull, see "Props
+driven onto".
 
 - Relief (`generate`): the crater (ALIEN_CRATER), the dunes and mesas faded out of it
   (`crater_calm`), then the furrow the ship ploughed from FURROW_ANGLE (`carve_furrow`:
@@ -1675,10 +1679,17 @@ Today (base px, props, the export's summary):
   `blocked`, every 4 px of the square, 8 ways): every stop is a solid prop, a fenced
   wall or a climb. The props' side of it, for the whole island:
   `src/app/engine/hub/hub-solids.spec.ts` (each solid of SOLID_PROPS / SOLID_VARIANTS
-  against its model's faces under 10 units along its outline; Frost Peak's all seen;
-  11 others listed there as known, to fix one by one: the gala's palace, Valhalla's
-  second hall, Toit Néon's tower, the half tunnels, the dragon's skull and a leg,
-  the alien ship, a colossus' head, the caravanserai's gate, Skjaldvik 4).
+  against its model's faces under 10 units along its outline, the outline of all its
+  boxes together; Frost Peak's all seen; 3 others listed there as known, left with
+  their circuits until those are redone: the gala's palace, Valhalla's longship
+  beside its hall, Toit Néon's tower. Fixed on 2026-12-12 (the solid cut to what is
+  drawn): the caravanserai (its walls at their faces, its towers and gate piers: it
+  was 12 px too wide all round), the buried colossus' head (its head, its hand, its
+  fallen stone: not one box round them), the dragon's skull (five boxes narrowing to
+  the snout) and leg (its foot only: the kart drives under its raised knee),
+  Skjaldvik's drakkar (its pointed ends), the half tunnels (their whole rock, from
+  the cut face back into the slope, a foot drawn under it) and the alien ship (its
+  hull on the sand and its belly: the kart drives under its raised back).
 - Dédale Ninja (`ninja-maze`, `module` ninja_castle_map, `castle`): its Japanese
   castle in tiers (tools/ninja_castle_map.py, map 1 536 px, its precise heightmap) at
   x0 5 584, y0 4 224 (square x 5 584–7 120, y 4 224–5 760), turned half round (its
@@ -3243,7 +3254,7 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   y += cos); `roads` (the island's, then the circuits' closed loops, the trails and the
   tunnel's approaches; int px), `roadHalves` (26 for a road, wider for a circuit, 13 for
   a trail), `roadStyles`, `trailColor`; `decals` and `decalPages`; `glow` (`image`
-  glow.png, `boxes`, `tiles`); `tunnels`; `waterTints` (the lakes of another tint: Valhalla's crater's, its box and colour); `rivers`; `propTypes`; `minimap`,
+  glow.png, `boxes`, `tiles`); `tunnels`; `platforms` (the props driven onto and their ramps: see "Props driven onto"); `waterTints` (the lakes of another tint: Valhalla's crater's, its box and colour); `rivers`; `propTypes`; `minimap`,
   `minimapScale` (32); `mapImage` (map.png), `mapImageScale` (16); `shore` (shore.png), `shoreStride`, `shoreScale`.
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
@@ -3408,6 +3419,75 @@ apron), `caravanserai` (its courtyard and gate), `castle` 1 (the courtyard), `do
 grown by FLOOR_MARGIN (4 px), bucketed per region like the solids. `hub-grass.ts` grows
 no clump where `Island.floorAt` is true (checked when a grass tile is built). A new flat
 prop: add its floor there.
+
+### Props driven onto (`platforms.py`, engine: `hub-platforms.ts`)
+
+A player's idea: drive onto some props instead of being stopped by their solid. The
+relief is a height field (one height per point), so a prop's top is a ground of its
+own over the island's, as a tunnel's floor is one under it.
+
+- **A platform** is a straight strip from `a` to `b` (x, y, height: map px), `half`
+  its driven width, `rims` the width of its rim left and right of a → b (0: an open
+  side). island.json's `platforms` lists them all (70 today). Optional: `boost` (a
+  speed factor and its time, ms: given as the kart drives onto it; the engine draws
+  chevrons running a → b on it), `launch` (px per tick: the kart leaving its end b in
+  the air takes off with this vertical speed, whatever its engine class), `draw` and
+  `skirt` (a ramp no model draws: drawn by the engine from the same numbers, its
+  sides down to the ground).
+- **Described with the model**: `PLATFORM_PROPS` (hub-platforms.ts, drawn by the
+  models in hub-props.ts) and platforms.py's `PLATFORM_PROPS` hold the same strips in
+  the model's frame (model units), by type and variant (0: every variant);
+  hub-platforms.spec.ts reads the tool's JSON and compares. The tool turns each prop's
+  strips into map strips (its place, scale, turn; a sloped prop's grade and lift from
+  its hue, as PropPlacer draws it). A new prop to drive on: its strips in both, its
+  model drawn from them.
+- **The engine** (`TunnelTerrain`, hub-tunnels.ts: the ground asked at the kart's
+  height, `attend`, as for the crossing tunnels): of the island's ground and the
+  platforms at (x, y), the kart is on the highest it can step onto (PLATFORM_STEP,
+  6 px over it at most; a platform under the island's ground does not count: a ramp's
+  foot sunk in the sand). On a platform its lane is a road whatever is under it (the
+  prop's solid, water); its rims are walls; off an open side or end the ground is the
+  island's far below, so the kart takes off and falls. Under one, the island as it
+  is, but a platform less than PLATFORM_HEADROOM (14 px) over the ground is a wall (a
+  ramp's low end from the side). `H.teleport` puts the kart on the island's ground.
+  No shader, no per-frame cost: a box test per strip when the ground is asked.
+- **The alien ship: a super jump** (`alienship`, x 19 210, y 14 540, turned 112): a
+  gangway bolted on the hull's right side, from the sand beside the nose (its foot
+  sunk in it, about x 19 115, y 14 488) over the raised back to a lip 87 px up
+  (x 19 306, y 14 410), 39 px wide between two rails studded with lights, chevrons
+  running up it. One way (heading 112, east-north-east, along the furrow). A boost
+  (×1.5) at its foot and again at its knee, a launch of 1 px per tick at the lip. In
+  game (2026-12-12, keys held): 244 px at 50cc, 289 at 100cc, 327 at 150cc, 468 at
+  200cc (2.0 to 2.3 s in the air, 22 px over the lip), landing between x 19 534,
+  y 14 319 and x 19 743, y 14 234 on the bowl's sand, then rolling on up its slope.
+  The corridor (from the lip to the farthest landing of any speed up to 4.6 px per
+  tick and 180 px beyond, widening; the run-up before the foot) is cleared of the
+  crash's debris and rocks (7 removed); the two heaps of sand at the gangway's foot
+  and one vane of the ship moved out of its way.
+- **The half tunnels' roofs** (`cliffgallery` 1, 9): a ledge cut on the vault, a
+  boardwalk 48 px wide 45 px over the road, between a stone parapet over the arcade
+  and the rock going on up (both rims: walls). The road under it is driven as before.
+  `RAMPED` types get a ramp at each loose end of their run of strips (`lay_ramp`: a
+  straight ramp of planks to the ground beside it, the cheapest of every heading up
+  to 45 degrees off the run's axis and every length up to 320 px: short, gentle (42 %
+  at most), over the ground down to its foot, 22 px over a road at least, clear of the
+  prop's own rock (`BODIES`), of the water and of anything built; the plants under it
+  removed; cut in pieces of 32 px, their sides drawn down to the ground where it is
+  within 20 px). A run with no ramp at all gets one tried again up to 80 degrees. An
+  end with no ramp stays open: the kart drops onto the road (45 px). Today: the first
+  (x 16 761, y 4 649 to x 16 974, y 4 687) a ramp at each end (their feet x 16 598,
+  y 4 721 and x 17 036, y 4 792); the second (x 17 903, y 5 233 to x 18 079, y 5 270)
+  one at its upper end (foot x 18 144, y 5 354), its lower end open; the third
+  (x 18 447, y 5 341 to x 18 579, y 5 397) one at its upper end, square to it, from
+  the cliff above (foot x 18 456, y 5 264), its lower end open.
+- **The desert's stepped temples** (`ruinsteps`, x 14 952, y 13 688; x 21 128,
+  y 12 392; x 18 440, y 19 080): four tiers of 5.7 px each (under PLATFORM_STEP at
+  their scale, 130), a strip each: the kart climbs them from any side up to the bare
+  top (22 px) and drives off.
+- `check_island.py` (`platform_faults`): every strip in the island; a drawn ramp's
+  grade, its foot on the ground (2 px); every jump simulated at every speed from 0.2
+  to 4.6 px per tick (`simulate`, the engine's rules): no landing in water, lava, on
+  a bridge or out of the island; nothing but animals in its corridor.
 
 ### Windows lit at night (no tool: the models)
 
