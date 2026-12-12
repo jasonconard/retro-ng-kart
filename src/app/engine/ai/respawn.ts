@@ -1,5 +1,5 @@
 import { Point } from "../models/point";
-import { RacingLine } from "./racing-line";
+import { RacingLine, seenFrom } from "./racing-line";
 
 /** The kart faces the line's point this many points ahead */
 const HEADING_POINTS = 4;
@@ -62,7 +62,7 @@ export function respawnPoint(
     }
   }
   const point = points[best];
-  const ahead = points[(best + HEADING_POINTS) % count];
+  const ahead = seenFrom(line, (best + HEADING_POINTS) % count, best);
   return {
     index: best,
     x: point.x,

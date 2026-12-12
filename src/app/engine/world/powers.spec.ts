@@ -9,6 +9,10 @@ import {
 import { Racer } from "../models/racer";
 import { Driver } from "../models/driver";
 import { POWERS, POWER_IDS, drawPower, powerWeights } from "../models/power";
+import { HubClimbs } from "../hub/hub-climb";
+import { gorgeWall, WALL, wallPoint } from "../hub/testing/gorge-wall";
+import { AntiGravity } from "./antigravity";
+import { SurfacePlacer } from "./antigravity-place";
 import { PowerHost, Powers, nearestAhead } from "./powers";
 
 function kart(x: number, y: number, angle = 0): Racer {
@@ -310,6 +314,60 @@ describe("objects", () => {
       powers.update(9016);
       expect(above.spinUntil).toBeLessThan(0);
       expect(ahead.spinUntil).toBeGreaterThan(9016);
+    });
+
+    it("Gorge rouage's wall: a slick dropped on it stays on it, drawn on its face", () => {
+      // (its sheet under the plateau: the ground of what is at its height there,
+      // hub-climb.ts; the plateau's 220 px over it)
+      const fold = gorgeWall();
+      const climbs = new HubClimbs([fold]);
+      const wall: PowerHost = {
+        ...host,
+        heightAt: (x, y, level) => {
+          const sheet = climbs.heightAt(x, y, level);
+          return Number.isNaN(sheet) ? (x < 19_272 ? 270 : 50) : sheet;
+        },
+      };
+      // (halfway up the lane's last straight, heading up it: west)
+      const [x, y] = wallPoint(WALL.exit - WALL.north, 150);
+      const owner = on(kart(x, y, -Math.PI / 2), 50);
+      // (on the plateau right over the slick's place on the map; on the wall there)
+      const above = on(kart(x + 14, y), 270);
+      const scene = new Scene();
+      const powers = new Powers(scene, [owner, above], wall, null, {
+        ...LEVELS,
+        surface: new SurfacePlacer(new AntiGravity([fold])),
+      });
+      give(owner, "oil");
+      powers.use(owner, 1000);
+      const slick = scene.children.find(
+        (child): child is Mesh => child instanceof Mesh
+      );
+      expect(things(powers)[0].level).toBe(50);
+      // (on the face: east of the rim, between the terrace and the plateau)
+      expect(slick.position.x).toBeGreaterThan(19_279);
+      expect(slick.position.x).toBeLessThan(19_282);
+      expect(slick.position.z).toBeGreaterThan(150);
+      expect(slick.position.z).toBeLessThan(200);
+      powers.update(3000);
+      expect(above.spinUntil).toBeLessThan(0);
+      on(above, 50);
+      powers.update(3016);
+      expect(above.spinUntil).toBeGreaterThan(3016);
+      // (a slick dropped on the plateau over the sheet lies on the plateau)
+      const high = on(kart(x, y, -Math.PI / 2), 270);
+      const flat = new Scene();
+      const over = new Powers(flat, [high], wall, null, {
+        ...LEVELS,
+        surface: new SurfacePlacer(new AntiGravity([fold])),
+      });
+      give(high, "oil");
+      over.use(high, 1000);
+      const laid = flat.children.find(
+        (child): child is Mesh => child instanceof Mesh
+      );
+      expect(laid.position.x).toBeCloseTo(x + 14, 0);
+      expect(laid.position.z).toBeGreaterThan(270);
     });
 
     it("a map without levels: everything touches as before", () => {

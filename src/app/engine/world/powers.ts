@@ -749,7 +749,7 @@ export class Powers {
     const { x, y } = racer;
     const level = this.levelOf(racer);
     let drape: { x: number; y: number; level: number } | undefined;
-    if (this.relief && !this.surface?.poseAt(x, y)) {
+    if (this.relief && !this.surface?.poseAt(x, y, this.surfaceLevel(level))) {
       drape = { x, y, level };
       ring.position.set(x, -y, 0);
       // (its points move: never culled by the sphere of its first shape)
@@ -804,6 +804,14 @@ export class Powers {
   /** The level a kart is on (its height); NaN: a map without levels */
   private levelOf(racer: Racer): number {
     return this.levels === null ? Number.NaN : racer.h;
+  }
+
+  /**
+   * `level` for the surfaces (SurfacePlacer.poseAt): none on a map without levels
+   * (every section holds what is there, as before)
+   */
+  private surfaceLevel(level: number): number | undefined {
+    return Number.isNaN(level) ? undefined : level;
   }
 
   /** The ground at (x, y) for what is on `level` (NaN: the only ground) */
@@ -968,7 +976,7 @@ export class Powers {
     mesh.rotation.z = Math.random() * Math.PI * 2;
     const level = this.levelOf(racer);
     this.put(mesh, x, y, 0.08, true, mesh.rotation.z, level);
-    if (this.surface?.poseAt(x, y)) {
+    if (this.surface?.poseAt(x, y, this.surfaceLevel(level))) {
       this.addSheen(mesh);
     }
     this.scene.add(mesh);

@@ -189,7 +189,8 @@ export class TunnelTerrain implements TerrainProvider {
     return floor && floor.h >= this.island.heightAt(x, y) ? floor : null;
   }
 
-  private overlaid(x: number, y: number): boolean {
+  /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */
+  overlaid(x: number, y: number): boolean {
     return (
       this.overlay !== null && !Number.isNaN(this.overlay(x, y, this.level))
     );

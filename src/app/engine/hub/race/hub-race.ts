@@ -29,7 +29,7 @@ import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
 import { PowerId } from "../../models/power";
 import { CARRY_RELEASE, CarryPath, carryPose } from "../../world/magnets";
-import { HubRaceCourse, insidePolygon } from "./hub-race-data";
+import { HubRaceCourse, insidePolygon, lineLevel } from "./hub-race-data";
 
 export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
 
@@ -105,8 +105,17 @@ export interface HubRaceHost {
   applyActions(racer: Racer, actions: Actions): void;
   /** The kart's height for this tick (the ground, a jump, a fall) */
   updateHeight(racer: Racer, now: number): void;
-  /** The kart put on the ground where it is */
-  resetHeight(racer: Racer): void;
+  /**
+   * The kart put on the ground where it is; `level`: on the ground at that height
+   * there (the line's point is on a sheet under driven ground: Gorge rouage's wall)
+   */
+  resetHeight(racer: Racer, level?: number): void;
+  /**
+   * After a kart's move: across a seam of the island (the top of Gorge rouage's
+   * wall, hub-climb.ts), moved on the map and put on its ground there; true when it
+   * was
+   */
+  seam?(racer: Racer): boolean;
   cancelDrift(racer: Racer): void;
   /** The kart moved by a bump (never into a wall; the checkpoints it goes through count) */
   push(racer: Racer, dx: number, dy: number): void;
@@ -274,6 +283,8 @@ export class HubRace {
       this.drive(racer, now);
       this.host.settle?.(racer);
       this.host.updateHeight(racer, now);
+      // (out of the wall's sheet at its top: on the plateau, drawn where it was)
+      this.host.seam?.(racer);
       if (this.checkWater(racer, now)) {
         continue;
       }
@@ -418,8 +429,12 @@ export class HubRace {
       } else {
         this.rule.placed(racer, this.nearestIndex(racer));
       }
-      // (on the ground of its new place: on two levels, the one it now heads along)
-      this.host.resetHeight(racer);
+      // (on the ground of its new place: on two levels, the one it now heads along;
+      // on a sheet under driven ground, the sheet's)
+      this.host.resetHeight(
+        racer,
+        lineLevel(this.course, this.nearestIndex(racer))
+      );
     }
   }
 
@@ -691,7 +706,7 @@ export class HubRace {
     } else {
       this.rule.placed(racer, point.index);
     }
-    this.host.resetHeight(racer);
+    this.host.resetHeight(racer, lineLevel(this.course, point.index));
     HubRace.savePrevious(racer);
   }
 

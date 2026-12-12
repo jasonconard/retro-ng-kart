@@ -11,7 +11,7 @@ import {
 } from "../models/racer";
 import { Difficulty } from "../models/rules";
 import { BRAKE_TURN_SPEED } from "../services/driver.service";
-import { RacingLine } from "./racing-line";
+import { RacingLine, seenFrom } from "./racing-line";
 import { Point } from "../models/point";
 import {
   LineShape,
@@ -156,19 +156,29 @@ export function getAiActions(
   let clearance = widths[targetIndex];
   while (distance < lookahead) {
     const next = (targetIndex + 1) % count;
+    // (across a seam: the step as the line goes on, not the kart's move there)
+    const ahead = seenFrom(line, next, targetIndex);
     distance += Math.hypot(
-      points[next].x - points[targetIndex].x,
-      points[next].y - points[targetIndex].y
+      ahead.x - points[targetIndex].x,
+      ahead.y - points[targetIndex].y
     );
     targetIndex = next;
     clearance = Math.min(clearance, widths[targetIndex]);
   }
-  const target = offsetPoint(
+  let target = offsetPoint(
     line,
     targetIndex,
     rejoin ? 0 : ai.offset,
     clearance
   );
+  if (line.seams?.length) {
+    // (past a seam ahead: where the line leads from here, before the kart is moved)
+    const seen = seenFrom(line, targetIndex, ai.lineIndex);
+    target = {
+      x: target.x + seen.x - points[targetIndex].x,
+      y: target.y + seen.y - points[targetIndex].y,
+    };
+  }
   const targetAngle =
     (Math.atan2(target.x - racer.x, target.y - racer.y) * 180) / Math.PI;
   const diff = normalizeAngle(targetAngle - racer.rotation);
@@ -502,7 +512,7 @@ function offsetPoint(
   const points = line.points;
   const count = points.length;
   const point = points[index];
-  const next = points[(index + 1) % count];
+  const next = seenFrom(line, (index + 1) % count, index);
   const length = Math.hypot(next.x - point.x, next.y - point.y) || 1;
   // Only where the road is wide enough
   const room = Math.max(0, clearance - OFFSET_MIN_CLEARANCE);

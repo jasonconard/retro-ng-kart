@@ -340,6 +340,14 @@ export class HubAntiGravity {
   }
 
   /**
+   * (x, y) is on a bordered lane's sheet off its lane, for what is at the height
+   * `level` (the gorge's wall's borders: a race's objects stop there)
+   */
+  offLane(x: number, y: number, level?: number): boolean {
+    return (this.climbs.guide(x, y, level)?.margin ?? 0) < 0;
+  }
+
+  /**
    * The kart at (x, y), its ground `level` high, is up a climbing lane's wall (past
    * its foot's quarter pipe's start, short of its flat end): its headlights off (the
    * island's ground is lit where the kart is on the map, not where it is drawn)

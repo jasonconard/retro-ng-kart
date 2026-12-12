@@ -44,9 +44,13 @@ export class SurfacePlacer {
 
   constructor(readonly track: AntiGravity) {}
 
-  /** The pose at the map position (x, y), null off the sections */
-  poseAt(x: number, y: number): SurfacePose | null {
-    return this.track.pose(x, y, this.pose) ? this.pose : null;
+  /**
+   * The pose at the map position (x, y), null off the sections. `level`: the height
+   * of the ground what is placed there is on (the island's: a sheet lying under
+   * driven ground holds only what is at its own height, world/antigravity.ts)
+   */
+  poseAt(x: number, y: number, level?: number): SurfacePose | null {
+    return this.track.pose(x, y, this.pose, level) ? this.pose : null;
   }
 
   /**
@@ -55,7 +59,7 @@ export class SurfacePlacer {
    * `out` left as it was.
    */
   at(x: number, y: number, ground: number, height: number, out: Vector3) {
-    const pose = this.poseAt(x, y);
+    const pose = this.poseAt(x, y, ground);
     if (!pose) {
       return false;
     }
@@ -81,7 +85,7 @@ export class SurfacePlacer {
     orient = false,
     spin = 0
   ): boolean {
-    const pose = this.poseAt(x, y);
+    const pose = this.poseAt(x, y, ground);
     if (!pose) {
       if (orient) {
         obj.quaternion.setFromAxisAngle(Z, spin);

@@ -10,7 +10,7 @@ import {
   Racer,
 } from "../models/racer";
 import { BRAKE } from "../services/driver.service";
-import { RacingLine } from "./racing-line";
+import { RacingLine, seenFrom } from "./racing-line";
 
 /**
  * What the AIs know of the road ahead: the racing line's bends, and from them the
@@ -76,7 +76,8 @@ export function lineShape(line: RacingLine): LineShape {
   const steps = new Float32Array(count);
   let length = 0;
   for (let i = 0; i < count; i++) {
-    const next = points[(i + 1) % count];
+    // (across a seam: the step as the line goes on, not the kart's move there)
+    const next = seenFrom(line, (i + 1) % count, i);
     steps[i] = Math.hypot(next.x - points[i].x, next.y - points[i].y);
     length += steps[i];
   }
@@ -92,9 +93,9 @@ export function lineShape(line: RacingLine): LineShape {
       behind = (behind + count - 1) % count;
       d += steps[behind];
     }
-    const a = points[behind];
+    const a = seenFrom(line, behind, i);
     const b = points[i];
-    const c = points[ahead];
+    const c = seenFrom(line, ahead, i);
     // (the chords' angle over the way between their middles)
     const turn = angleBetween(b.x - a.x, b.y - a.y, c.x - b.x, c.y - b.y);
     const way =
