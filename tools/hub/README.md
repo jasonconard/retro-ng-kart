@@ -3143,18 +3143,21 @@ whose model, motion and notebook track sit side by side in `hub-wildlife.ts`
   `hubWindOffset` at its height): `squirrel` (an oak's trunk, up and down in a
   spiral), `monkey` (a jungle tree: one climbing, one swinging under the leaves),
   `parrot` (a jungle tree's top, a loop round it now and then; by day; hue: red, blue,
-  green), `owl` (a pine's top, at night, its eyes lit);
+  green), `owl` (a pine's top, at night, its eyes lit; a white one, hue 2, on the
+  snowed firs);
 - on the water (WET_OK in check_island): `crocodile` (the swamp's ponds and the
   jungle's calm rivers, CROCODILE_REACH cells from the bank; half under, gliding
   round, jaws opening), `frog` (on a water lily: the prop at a `lilypads` prop's
-  place, the frog on its leaf without a flower), `flamingo` (three wading in the sea's
-  shallows off the beaches and the oases', necks dipping), `penguin` (three waddling
+  place, the frog on its leaf without a flower), `flamingo` (three wading in the calm
+  fresh shallows, necks dipping: ponds, marshes, lake shores, the rivers by their
+  fords, FLAMINGOS by biome; FLAMINGO_SEA groups at most off the beaches), `penguin` (three waddling
   in a line on the frozen lakes);
 - on the ground (WALKERS: biome -> keep probability, the steepest ground allowed;
   `along`: turned along the slope's contour, which their model's x follows, so a
   runner or a herd stays level at its prop's height): `scorpion` (desert, red canyon;
   sideways steps, tail up), `lizard` (red canyon, wasteland, volcano, crystal waste;
-  still, then a dash), `reindeer` (a herd of three in a row, taiga and snow; grazing,
+  still, then a dash), `reindeer` (a herd of three in a row, the taiga and, on a finer grid, the snow's
+  gentle ground, REINDEER_SNOW; grazing,
   heads up in turn), `hare` (snow, taiga; bounding along the slope, sitting up),
   `ibex` (rock; two hops and a half turn), `fox` (forest, meadow, sakura; trotting
   round a long loop), `turtle` (beaches, TURTLE_REACH cells from the sea);
@@ -3166,10 +3169,19 @@ the plants and stones, TRUNKS, kept off by TRUNK_CLEAR only, and the soft ones, 
 APART from another animal. A new species: its type at the end of PROP_TYPES, its
 placement here, its entry in `WILDLIFE` and `WILD_TRACKS` (`hub-wildlife.ts`), its
 species and picto in the notebook (`carnet-catalog.ts`, `carnet-picto.component.ts`).
-The small ones are drawn within 35 % of the prop range (`range` in FAUNA). Today 659
-(16.8 kB of props): squirrel 93, frog 68, owl 58, scorpion 51, lizard 50, bat 47,
-monkey 42, parrot 41, fox 38, reindeer 31, ibex 30, turtle 30, hare 25, flamingo 24,
-crocodile 20, penguin 11. Their 16 models: 2 113 triangles in all (399 at
+The small ones are drawn within 35 % of the prop range (`range` in FAUNA).
+
+Sizes, one rule: the kart is drawn about 3.5 px high (a seated adult, so 3.5 px a
+metre) and a prop's scale of 100 draws a model unit as 1.5 px. The scales in
+`wildlife.py` follow it (a reindeer's withers 1.3 karts high, scale 49 to 56; an
+ibex's 0.9; a fox's back half a kart; a flamingo 1.3; a penguin 0.8; a crocodile
+3.5 m long; the small ones a little bigger than life). The ones living on a tree or
+a lily take their host's scale, so their model is drawn at a fixed world size
+whatever it is (`WILD_SIZES` in `hub-wildlife.ts`, `hubSize` in their motion).
+
+Today 679 (17 kB of props): squirrel 93, frog 80, owl 60 (16 white), scorpion 57,
+lizard 55, monkey 42, parrot 41, turtle 39, bat 35, flamingo 35 (33 in fresh water),
+ibex 32, fox 30, crocodile 28, reindeer 23 (8 herds in the snow), hare 17, penguin 12. Their 16 models: 2 113 triangles in all (399 at
 most, the reindeer herd), one draw call each when one is near.
 
 ## Engine and runtime data

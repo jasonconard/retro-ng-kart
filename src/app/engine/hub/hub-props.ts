@@ -38,7 +38,7 @@ import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
-import { WILD_GLSL, WILDLIFE } from "./hub-wildlife";
+import { WILD_GLSL, WILD_SIZES, WILDLIFE } from "./hub-wildlife";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 
@@ -19678,7 +19678,12 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
   // (on a tree: the tree's own sway, at the creature's height on it)
   const tree = FAUNA[type]?.rides;
   const sway = tree ? SWAY[tree] : undefined;
-  const ride = { uRideHeight: { value: 1 }, uRideBend: { value: 0 } };
+  const ride = {
+    uRideHeight: { value: 1 },
+    uRideBend: { value: 0 },
+    // (world px per model unit of the ones sized whatever their host's scale)
+    uWildSize: { value: (WILD_SIZES as Record<string, number>)[type] ?? 1 },
+  };
   if (tree && sway) {
     const model = propModel(tree);
     model?.computeBoundingBox();
@@ -19701,6 +19706,7 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
             `${WIND_GLSL}${FAUNA_GLSL}${WILD_GLSL}
             uniform float uRideHeight;
             uniform float uRideBend;
+            uniform float uWildSize;
             void main() {`
           )
           .replace(
@@ -19717,10 +19723,12 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
             float hubWing = hubFauna.y;
             float hubT = uWindPhase;
             vec3 hubP = transformed;
+            float hubSize = uWildSize / length(hubModel[0].xyz);
+            float hubRide = 1.0;
             ${motion}
             vHubWorld = (hubModel * vec4(hubP, 1.0)).xyz;
             vHubWorld.xy += hubWindOffset(
-              hubFoot, clamp(hubP.z / uRideHeight, 0.0, 1.0), uRideBend);
+              hubFoot, clamp(hubP.z / uRideHeight, 0.0, 1.0), uRideBend * hubRide);
             vHubFacet = vHubWorld;
             gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
             // HUB_VERTEX`

@@ -8,15 +8,16 @@ their vertex shader (hub-wildlife.ts, hub-props.ts FAUNA) and the notebook lists
   the trunk or the crown, swaying with it): `squirrel` (an oak's trunk, up and down),
   `monkey` (a jungle tree: one climbing, one swinging under its leaves), `parrot` (a
   jungle tree's top, a loop now and then; 6th number: red, blue, green), `owl` (a
-  pine's top, at night);
+  pine's top, at night; a white one, its 6th number 2, on the snowed firs);
 - on the water: `crocodile` (the swamp's ponds and the jungle's calm rivers, half
   under), `frog` (on a water lily: its prop at the lilies' own place), `flamingo` (three
-  wading in the shallows of the salt flat, the oases and the lagoons), `penguin` (three
+  wading in the calm fresh shallows: ponds, marshes, lake shores, the rivers by their
+  fords, the oases; a couple of groups off the beaches at most), `penguin` (three
   waddling on the glacier's frozen lake);
 - on the ground: `scorpion` (the desert, the red canyon), `lizard` (the red canyon,
   the wasteland, the volcano, the crystal waste), `reindeer` (a herd of three grazing,
-  the snow and the taiga), `hare` (the snow), `ibex` (the rock), `fox` (the forest, the
-  meadows, the orchards), `turtle` (the beaches);
+  the taiga and the snow's gentle ground), `hare` (the snow), `ibex` (the rock), `fox`
+  (the forest, the meadows, the orchards), `turtle` (the beaches);
 - in the air: `bat` (four over the volcano, the mushroom forest, the wastes, at night).
 
 island1_map.py's export calls place_wildlife once every road, site, water and prop is
@@ -24,6 +25,13 @@ where it stays (after the fords and the shallows): its own random numbers, nothi
 moved. Nothing on a road, a trail, a circuit's square, round a site, by anything built;
 the herds and the runners on gentle ground only (drawn at their prop's height).
 check_island.py lets the four of the water stand on it (WET_OK).
+
+Their sizes, one rule (hub-wildlife.ts WILD_SIZES has the tree dwellers'): the kart
+is drawn about 3.5 px high, a seated adult, so 3.5 px a metre; a prop's scale of 100
+draws a model unit as 1.5 px. A reindeer's withers 1.3 karts high, an ibex's 0.9, a
+flamingo 1.3, a penguin 0.8, a fox's back half a kart, a crocodile 3.5 m long, a
+turtle's shell 0.9 m; the small ones bigger than life to be seen (a hare 1.3 px high,
+a lizard 4 px long, a scorpion 1.3 px).
 """
 
 import numpy as np
@@ -53,46 +61,52 @@ RIDERS = {
     "squirrel": (("oak",), ("forest", "meadow"), 640, 0.5, (0, 1, 2)),
     "monkey": (("jungletree",), ("jungle",), 900, 0.6, (0, 1, 2)),
     "parrot": (("jungletree",), ("jungle",), 1000, 0.6, (0, 1, 2)),
-    "owl": (("pine",), ("taiga", "forest"), 850, 0.6, (0, 1)),
+    "owl": (("pine", "snowpine"), ("taiga", "forest", "snow", "rock"), 1100, 0.6, (0, 1)),
 }
 RIDER_SCALES = (85, 135)
+#: The owls of the snowed firs: white (their hue)
+SNOW_OWL = 2
 #: The frogs: on the water lilies (banks.py), a bucket of this size keeping one at most
 FROGS = (240, 0.75, (0, 1))
 #: On the ground: kind -> (biome -> keep probability, grid spacing px, the steepest
 #: ground (px per px), (min scale, max scale), hues, along). `along`: turned along the
 #: slope's contour line, their model's x (they run, or stand in a row, along it: level)
 WALKERS = {
-    "scorpion": ({"desert": 0.4, "redcanyon": 0.4}, 480, 0.2, (50, 70), (0, 1, 2),
+    "scorpion": ({"desert": 0.4, "redcanyon": 0.4}, 480, 0.2, (40, 48), (0, 1, 2),
                  False),
     "lizard": ({"redcanyon": 0.3, "wasteland": 0.35, "volcano": 0.3,
-                "crystalwaste": 0.35, "desert": 0.03}, 400, 0.45, (48, 66),
+                "crystalwaste": 0.35, "desert": 0.03}, 400, 0.45, (38, 46),
                (0, 1, 2), True),
-    "reindeer": ({"snow": 0.8, "taiga": 0.6}, 560, 0.5, (92, 112), (0, 1), True),
-    "hare": ({"snow": 0.6, "taiga": 0.1}, 420, 0.7, (60, 80), (0,), True),
-    "ibex": ({"rock": 0.5}, 700, 0.5, (90, 115), (0, 1), True),
-    "fox": ({"forest": 0.36, "meadow": 0.26, "sakura": 0.3}, 900, 0.2, (58, 72),
+    "reindeer": ({"taiga": 0.6}, 560, 0.5, (49, 56), (0, 1), True),
+    "hare": ({"snow": 0.6, "taiga": 0.1}, 420, 0.7, (34, 40), (0,), True),
+    "ibex": ({"rock": 0.5}, 700, 0.5, (44, 50), (0, 1), True),
+    "fox": ({"forest": 0.36, "meadow": 0.26, "sakura": 0.3}, 900, 0.2, (37, 43),
             (0,), True),
 }
+#: The reindeer of the snowed mountains: on their shelves and gentle slopes (a finer
+#: grid than the taiga's: the gentle ground is scarce up there)
+REINDEER_SNOW = (380, 0.85, 0.4, (49, 56), (0, 1))
 #: The turtles: on the beaches, this many cells from the sea at most
-TURTLES = (240, 0.5, 0.1, (62, 88), (0, 1))
+TURTLES = (240, 0.5, 0.1, (46, 54), (0, 1))
 TURTLE_REACH = 8
 #: The crocodiles: biome -> keep probability; in the still water (flatter than
 #: CALM_SLOPE px per cell) this many cells from the bank at least
-CROCODILES = ({"swamp": 0.6, "jungle": 0.3}, 300, (85, 112), (0, 1))
+CROCODILES = ({"swamp": 0.6, "jungle": 0.3}, 300, (48, 55), (0, 1))
 CROCODILE_REACH = 2.0
 CALM_SLOPE = 1.5
 #: The flamingos: in the shallows (shallows.py's levels) of these biomes' fresh water,
 #: and of the sea by the beaches; this many cells from the bank at least
-FLAMINGOS = ({"saltflat": 0.8, "desert": 0.8, "beach": 0.8, "sakura": 0.3}, 200,
-             (70, 86), (0, 1))
-FLAMINGO_SEA = 0.45
+FLAMINGOS = ({"saltflat": 0.8, "desert": 0.8, "beach": 0.8, "sakura": 0.7, "meadow": 0.7,
+              "forest": 0.5, "jungle": 0.4, "swamp": 0.45}, 210, (33, 38), (0, 1))
+#: ...and off the beaches: this many groups at most
+FLAMINGO_SEA = 2
 FLAMINGO_REACH = 1.0
 #: The penguins: on the ice, this many cells from its edge at least
-PENGUINS = (170, 0.6, (60, 76), (0,))
+PENGUINS = (170, 0.6, (37, 43), (0,))
 PENGUIN_REACH = 1.5
 #: The bats: biome -> keep probability
 BATS = ({"volcano": 0.4, "mushroom": 0.4, "crystalwaste": 0.5, "wasteland": 0.35,
-         "rock": 0.1}, 620, (55, 75), (0, 1))
+         "rock": 0.1}, 620, (32, 40), (0, 1))
 
 
 def _road_mask(shape, roads, halves, cell, clear):
@@ -156,6 +170,7 @@ def place_wildlife(fin, names, props, prop_types, cell, roads, road_halves, site
     placed = []  # (the animals of the ground and the water: APART from each other)
 
     def add(kind, x, y, scale, rot, hue, apart=True):
+        """(False: too near another animal)"""
         if apart:
             if placed and np.min(np.hypot(np.array(placed)[:, 0] - x,
                                           np.array(placed)[:, 1] - y)) < APART:
@@ -166,7 +181,8 @@ def place_wildlife(fin, names, props, prop_types, cell, roads, road_halves, site
         counts[kind] = counts.get(kind, 0) + 1
         return True
 
-    def scatter(kind, spacing, keep, where, scales, hues, apart=True, along=False):
+    def scatter(kind, spacing, keep, where, scales, hues, apart=True, along=False,
+                limit=None):
         """One at most per square of a jittered grid, where `where` holds (`keep`: a
         probability, or one per cell: an array)"""
         gx_, gy_ = np.meshgrid(np.arange(spacing / 2, W * cell, spacing),
@@ -187,8 +203,11 @@ def place_wildlife(fin, names, props, prop_types, cell, roads, road_halves, site
             turn = np.degrees(np.arctan2(-gx[j, i], -gy[j, i])) + 180 * (rot % 2)
             rot = np.where(np.hypot(gx[j, i], gy[j, i]) > 1e-6, np.round(turn) % 360, rot)
         for k in np.nonzero(ok)[0]:
-            add(kind, x[k], y[k], scales[0] + (scales[1] - scales[0]) * u[k], rot[k],
-                hues[hue[k] % len(hues)], apart)
+            if limit is not None and limit <= 0:
+                break
+            if add(kind, x[k], y[k], scales[0] + (scales[1] - scales[0]) * u[k], rot[k],
+                   hues[hue[k] % len(hues)], apart) and limit is not None:
+                limit -= 1
 
     def keep_map(by_biome):
         keep = np.zeros((H, W))
@@ -227,8 +246,11 @@ def place_wildlife(fin, names, props, prop_types, cell, roads, road_halves, site
     used = set()
     for kind, (types, biomes, spacing, keep, hues) in RIDERS.items():
         where = ~off & np.any([is_biome[b] for b in biomes if b in is_biome], axis=0)
+        snowed = prop_types.index("snowpine") if "snowpine" in prop_types else -1
         for p in hosts(types, spacing, keep, where, used, RIDER_SCALES):
-            add(kind, p[1], p[2], p[3], p[4], hues[rng.integers(len(hues))], apart=False)
+            hue = hues[rng.integers(len(hues))]
+            add(kind, p[1], p[2], p[3], p[4],
+                SNOW_OWL if kind == "owl" and p[0] == snowed else hue, apart=False)
 
     # --- The frogs on their water lilies
     spacing, keep, hues = FROGS
@@ -243,15 +265,15 @@ def place_wildlife(fin, names, props, prop_types, cell, roads, road_halves, site
             fresh & calm & ~off & (from_bank >= CROCODILE_REACH), scales, hues)
     by_biome, spacing, scales, hues = FLAMINGOS
     shallow = fin["wade"] > 0 if fin.get("wade") is not None else water
-    keep = keep_map(by_biome)
-    if "beach" in is_biome:
-        # (the sea's shallows off the beaches)
-        lagoon = sea & ~frozen & ndimage.binary_dilation(is_biome["beach"], iterations=4)
-        keep[lagoon] = FLAMINGO_SEA
     wading = water & ~frozen & ~fin["bridge"] & ~fin["lava"]
-    scatter("flamingo", spacing, keep,
-            wading & shallow & calm & ~off &
-            (ndimage.distance_transform_edt(wading) >= FLAMINGO_REACH), scales, hues)
+    wading &= shallow & calm & ~off & \
+        (ndimage.distance_transform_edt(wading) >= FLAMINGO_REACH)
+    scatter("flamingo", spacing, keep_map(by_biome), wading & ~sea, scales, hues)
+    if "beach" in is_biome:
+        # (the sea's shallows off the beaches: a couple of groups)
+        lagoon = sea & ndimage.binary_dilation(is_biome["beach"], iterations=4)
+        scatter("flamingo", 3 * spacing, 0.5, wading & lagoon, scales, hues,
+                limit=FLAMINGO_SEA)
     spacing, keep, scales, hues = PENGUINS
     scatter("penguin", spacing, keep,
             frozen & ~off & (ndimage.distance_transform_edt(frozen) >= PENGUIN_REACH),
@@ -261,6 +283,10 @@ def place_wildlife(fin, names, props, prop_types, cell, roads, road_halves, site
     for kind, (by_biome, spacing, steep, scales, hues, along) in WALKERS.items():
         scatter(kind, spacing, keep_map(by_biome), land & (slope < steep), scales, hues,
                 along=along)
+    if "snow" in is_biome:
+        spacing, keep, steep, scales, hues = REINDEER_SNOW
+        scatter("reindeer", spacing, keep, land & is_biome["snow"] & (slope < steep),
+                scales, hues, along=True)
     if "beach" in is_biome:
         spacing, keep, steep, scales, hues = TURTLES
         near_sea = ndimage.distance_transform_edt(~sea) <= TURTLE_REACH
