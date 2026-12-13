@@ -38,6 +38,7 @@ from platforms import platform_faults
 from decks import deck_faults
 from gorge_track import check as check_gorge_track
 from gorge_works import check as check_gorge_works
+from gorge_machines import check as check_gorge_machines
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -166,6 +167,9 @@ WET_VARIANTS = {"valhallaprop": 64 | 128 | 256,
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
+                    # (Gorge rouage's pipes' gantries over its track, their valve's
+                    # steam: gorge_machines.py GANTRY, S_GANTRY)
+                    "gorgeworks": 4096, "gorgesteam": 128,
                     "valhallaprop": 1 | 2 | 4 | 8 | 16 | 128 | 256,
                     "roofshell": 16, "snowpine": 1,
                     "frostprop": 2, "roofprop": 6}
@@ -1013,6 +1017,12 @@ def main():
     # lacets, carried by their wheel
     more, works_report = check_gorge_works(info, h, a, props)
     report["gorge works"] = works_report.get("works", "")
+    problems += more
+    # Its enriched decor (gorge_machines.py): nothing drawn on the track, its decks,
+    # the wall's sheet nor in the water; its gantries' pipes high over the road; the
+    # pieces with no solid over the kart; its great gears out of their rock
+    more, machines_report = check_gorge_machines(info, h, a, props)
+    report["gorge machines"] = machines_report.get("machines", "")
     problems += more
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
