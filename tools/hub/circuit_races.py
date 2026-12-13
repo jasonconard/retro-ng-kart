@@ -34,6 +34,9 @@ x0, y0; one map px an island px):
   stretches of the line passing over another one, [from, to] (the line's points'
   indexes): the mini-map draws them across the one under them.
 
+One race has no map apart: Gorge rouage's « Cité rouage » (gorge_race.py: its entry
+made from the lap as laid on the exported island, added to races.json here).
+
 Migrating a circuit: see tools/hub/README.md (« Races on the island »).
 
 usage: .venv/bin/python tools/hub/circuit_races.py [island dir]   (races.json alone,
@@ -497,9 +500,20 @@ def races(circuits=CIRCUITS):
     return [race_data(spec) for spec in raced(circuits)]
 
 
+def island_only(base):
+    """The races with no map apart, made from the island as exported in `base`
+    (gorge_race.py: « Cité rouage »; none while its wall is not exported)"""
+    from gorge_race import race_data as gorge_race
+    try:
+        return [gorge_race(base)]
+    except (AssertionError, OSError) as error:
+        print("races: Cité rouage not written (%s)" % error)
+        return []
+
+
 def write_races(out_dir, circuits=CIRCUITS):
     """races.json in the island's folder"""
-    groups = races(circuits)
+    groups = races(circuits) + (island_only(out_dir) if circuits is CIRCUITS else [])
     with open(os.path.join(out_dir, "races.json"), "w", encoding="utf-8") as f:
         json.dump({"format": FORMAT, "circuits": groups}, f, ensure_ascii=False,
                   separators=(",", ":"))
@@ -552,7 +566,11 @@ def check(base, road, water, cell, circuits=CIRCUITS):
             problems.append("%s: races.json out of date (run tools/hub/"
                             "circuit_races.py)" % cid)
         problems += ["%s: %s" % (cid, p) for p in check_race(group, road, water, cell)]
-    extra = sorted(set(groups) - {spec["id"] for spec in wanted})
+    # (the race with no map apart: its own check, gorge_race.py)
+    from gorge_race import ID as GORGE_RACE, check as check_gorge_race
+    more, _ = check_gorge_race(base) if circuits is CIRCUITS else ([], "")
+    problems += more
+    extra = sorted(set(groups) - {spec["id"] for spec in wanted} - {GORGE_RACE})
     if extra:
         problems.append("races.json: %s not raced on the island" % ", ".join(extra))
     return "%d (%s)" % (len(groups), ", ".join(

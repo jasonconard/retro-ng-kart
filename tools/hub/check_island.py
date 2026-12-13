@@ -83,7 +83,7 @@ PROPS_FLOATING_ALLOWED = 0
 #: The signposts' destinations (signposts.py): every site of each post (x, y px) still
 #: named by a post within APART px of it (a road moved: a post may move or gain an
 #: arrow, not lose one silently). Update it when a road changes on purpose (Gorge
-#: rouage's access road and its provisional ramp, in place of Route des illusions')
+#: rouage's access road, in place of Route des illusions')
 SIGNPOST_SITES = (
     ((7433, 12644), ("tina", "gala", "village")),
     ((4333, 10456), ("rooftop-arena", "city")),
@@ -768,7 +768,8 @@ def main():
     report["straight_steps"] = "%d, longest: %s" % (len(steps), ", ".join(
         "%s=%d %d..%d (%.1f px)" % f for f in steps[:4]))
     # (the signposts: no destination lost, SIGNPOST_SITES)
-    signed = signed_sites(props, types, [site["id"] for site in info["sites"]] +
+    signed = signed_sites(props, types, [site["id"] for site in info["sites"]
+                                         if not site.get("unsigned")] +
                           [sid for sid, _, _ in SIGN_PLACES])
     lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids
             if not any(sid in named and np.hypot(x - u, y - v) < APART

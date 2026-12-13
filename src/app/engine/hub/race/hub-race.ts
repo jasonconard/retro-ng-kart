@@ -29,7 +29,12 @@ import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
 import { PowerId } from "../../models/power";
 import { CARRY_RELEASE, CarryPath, carryPose } from "../../world/magnets";
-import { HubRaceCourse, insidePolygon, lineLevel } from "./hub-race-data";
+import {
+  HubRaceCourse,
+  insidePolygon,
+  lineLevel,
+  sheetLevel,
+} from "./hub-race-data";
 
 export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
 
@@ -59,6 +64,13 @@ export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
  * racing line without having driven through it (it went round its end), is carried
  * back to the last checkpoint it validated, by the magnet, as a kart off the road:
  * the races' one rule, on their maps too (race/missed-checkpoint.ts).
+ *
+ * A track on levels (Gorge rouage's « Cité rouage »: lacets on trestles over the
+ * gorge's floor, a wall's sheet under the plateau): its checkpoints have a height, a
+ * kart drives through those of its level only; its line too, a kart is followed
+ * among its level's points. A fall costs there (`fallsToCheckpoint`): a kart put
+ * back from a ground well off the line's (FALL_DROP) goes to the last checkpoint it
+ * validated, by the same rule's respawn; merely off the road, to the nearest point.
  */
 
 /** The start: 3, 2, 1 (ms), then "GO !" shown this long */
@@ -89,6 +101,11 @@ export const NOTICE_TIME = 2600;
  * its `levels`)
  */
 export const LEVELS_APART = 40;
+/**
+ * On a course whose falls cost (`fallsToCheckpoint`): a kart put back from a ground
+ * this far (px) under or over the line's there has fallen off the track
+ */
+export const FALL_DROP = 12;
 const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
 
 /** Hit (a trap): spinning, no control; the race over: the kart let go */
@@ -494,7 +511,7 @@ export class HubRace {
   private updateFall(racer: Racer, now: number) {
     const t = now - racer.fallStart;
     if (!racer.respawned && t >= FALL_SINK_TIME + FALL_RESPAWN_PAUSE) {
-      this.respawn(racer, this.nearestRespawn(racer));
+      this.respawn(racer, this.backPoint(racer));
     }
     if (t >= RACE_RESPAWN_DELAY) {
       racer.fallStart = -1;
@@ -618,18 +635,47 @@ export class HubRace {
     return this.rule.respawn(racer) ?? this.nearestRespawn(racer);
   }
 
+  /**
+   * Where a kart fallen or carried back off the road is put: the line's nearest
+   * point before its next checkpoint. On a course whose falls cost (Gorge rouage),
+   * a kart FALLEN, on a ground more than FALL_DROP px off the line's there (the
+   * gorge's floor under the lacets, the water under the shortcut's planks), is put
+   * back at the last checkpoint it validated; so is one that would be put on a
+   * sheet under driven ground (the wall: the magnet carries on the map)
+   */
+  private backPoint(racer: Racer): RespawnPoint {
+    const nearest = this.nearestRespawn(racer);
+    if (!this.course.fallsToCheckpoint) {
+      return nearest;
+    }
+    const level = lineLevel(this.course, nearest.index);
+    const fallen =
+      level !== undefined &&
+      !Number.isNaN(racer.h) &&
+      Math.abs(racer.h - level) > FALL_DROP;
+    return fallen || sheetLevel(this.course, nearest.index) !== undefined
+      ? this.validatedRespawn(racer)
+      : nearest;
+  }
+
   private startCarry(racer: Racer, now: number, why: HubRaceNotice) {
     this.offroad.set(racer, 0);
     this.wedged.delete(racer);
     racer.lastDryX = racer.x;
     racer.lastDryY = racer.y;
     const target =
-      why === "missed"
-        ? this.validatedRespawn(racer)
-        : this.nearestRespawn(racer);
+      why === "missed" ? this.validatedRespawn(racer) : this.backPoint(racer);
     const heightAt = (x: number, y: number) => this.host.heightAt(x, y);
+    // (from the kart's own ground to the line's: a deck's roadway, not the ground
+    // under it; the island's where the course does not tell)
+    const level = lineLevel(this.course, target.index);
+    const fromZ =
+      level === undefined || Number.isNaN(racer.h)
+        ? heightAt(racer.x, racer.y)
+        : racer.h;
+    const toZ = level ?? heightAt(target.x, target.y);
     // (the highest ground on the way: the kart is carried over it)
-    let top = -Infinity;
+    let top = level === undefined ? -Infinity : Math.max(fromZ, toZ);
     for (let i = 0; i <= 12; i++) {
       const t = i / 12;
       top = Math.max(
@@ -641,8 +687,8 @@ export class HubRace {
       );
     }
     this.carries.set(racer, {
-      from: { x: racer.x, y: racer.y, z: heightAt(racer.x, racer.y) },
-      to: { x: target.x, y: target.y, z: heightAt(target.x, target.y) },
+      from: { x: racer.x, y: racer.y, z: fromZ },
+      to: { x: target.x, y: target.y, z: toZ },
       top,
       start: now,
       rotationFrom: racer.rotation,

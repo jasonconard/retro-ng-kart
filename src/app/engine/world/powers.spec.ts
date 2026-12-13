@@ -370,6 +370,38 @@ describe("objects", () => {
       expect(laid.position.z).toBeGreaterThan(270);
     });
 
+    it("an item box with a level stands on its level's ground, taken by its karts only", () => {
+      // (Gorge rouage's boxes on a viaduct: not for the kart in the gorge under it)
+      const spots = [{ x: 0, y: 0, level: 88 }];
+      const under = on(kart(0, 0), 0);
+      const scene = new Scene();
+      const low = new Powers(scene, [under], floors, null, {
+        ...LEVELS,
+        spots,
+      });
+      low.update(1000);
+      expect(under.power).toBeNull();
+      expect(low.availableBoxes(1000)).toHaveLength(1);
+      const box = scene.children.find(
+        (child): child is Sprite => child instanceof Sprite
+      );
+      expect(box.position.z).toBeGreaterThan(88);
+      const over = on(kart(0, 0), 88);
+      const high = new Powers(new Scene(), [over], floors, null, {
+        ...LEVELS,
+        spots,
+      });
+      high.update(1000);
+      expect(over.power).not.toBeNull();
+      // (a box without a level, the other races': any kart's, as before)
+      const any = new Powers(new Scene(), [under], floors, null, {
+        ...LEVELS,
+        spots: [{ x: 0, y: 0 }],
+      });
+      any.update(1000);
+      expect(under.power).not.toBeNull();
+    });
+
     it("a map without levels: everything touches as before", () => {
       const owner = on(kart(0, 0), 88);
       const under = on(kart(0, -14), 0);

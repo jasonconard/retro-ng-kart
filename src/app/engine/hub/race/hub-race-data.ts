@@ -36,6 +36,23 @@ export interface HubRaceEntry {
   checkpointIndexes: number[];
   /** Its item boxes, where its race on its map has them: [x, y] (none: an older file) */
   boxes?: [number, number][];
+  /**
+   * Each checkpoint's height (px), on a track with levels one over the other (Gorge
+   * rouage: its lacets over the gorge's floor, its wall's sheet under its plateau):
+   * a kart drives through the lines of its own level only (models/checkpoint.ts).
+   * None: every line for every kart
+   */
+  levels?: number[];
+  /** Each item box's height (px), on such a track: taken by the karts of its level */
+  boxLevels?: number[];
+  /**
+   * "checkpoint": a kart fallen off the track (put back from a ground well under or
+   * over the line's: hub-race.ts FALL_DROP) is carried back to the last checkpoint
+   * it validated, not to the line's nearest point (Gorge rouage: a fall from its
+   * lacets or its shortcut's planks costs more than the shortcut gains). None: the
+   * nearest point, always
+   */
+  falls?: "checkpoint";
   /** Its race's music (its map's), its volume */
   music?: string | null;
   musicVolume?: number;
@@ -83,8 +100,10 @@ export interface HubRaceCourse {
   checkpoints: Checkpoint[];
   /** The AI karts' line; its `sealedCheckpoints` are the lines driven through */
   racingLine: RacingLine;
-  /** Its item boxes' places (none: a race without objects) */
-  boxes: Point[];
+  /** Its item boxes' places (none: a race without objects); `level`: their height */
+  boxes: (Point & { level?: number })[];
+  /** A kart fallen off the track is carried back to the last checkpoint it validated */
+  fallsToCheckpoint?: boolean;
   /** Its race's music (null: none), its volume */
   music: string | null;
   musicVolume: number;
@@ -145,8 +164,16 @@ const gate = ([ax, ay, bx, by]: number[]): Checkpoint => ({
  */
 export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
   const points = pairs(entry?.line ?? []);
-  const checkpoints = (entry?.checkpoints ?? []).map(gate);
-  const gates = (entry?.gates ?? []).map(gate);
+  // (a track with levels: each line's height, its gate's too)
+  const levels =
+    entry?.levels?.length === entry?.checkpoints?.length &&
+    entry.levels.every(Number.isFinite)
+      ? entry.levels
+      : null;
+  const levelled = (line: number[], k: number): Checkpoint =>
+    levels ? { ...gate(line), h: levels[k] } : gate(line);
+  const checkpoints = (entry?.checkpoints ?? []).map(levelled);
+  const gates = (entry?.gates ?? []).map(levelled);
   const dome = pairs(entry?.dome ?? []);
   const indexes = entry?.checkpointIndexes ?? [];
   const finite = (values: number[]) => values.every(Number.isFinite);
@@ -183,6 +210,10 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
       sheet.seen?.length === 2 * (sheet.to - sheet.from + 1) &&
       finite(sheet.seen)
   );
+  const heights =
+    entry.heights?.length === points.length && finite(entry.heights)
+      ? [...entry.heights]
+      : null;
   const mapLine = points.map((point) => ({ ...point }));
   for (const sheet of sheets) {
     pairs(sheet.seen).forEach((seen, k) => {
@@ -201,15 +232,18 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
       checkpointIndexes: [...indexes],
       sealedCheckpoints: gates,
       ...(seams.length > 0 ? { seams } : {}),
+      ...(heights ? { heights } : {}),
     },
     sheets: sheets.map(({ from, to, h }) => ({ from, to, h })),
     mapLine,
-    ...(entry.heights?.length === points.length && finite(entry.heights)
-      ? { heights: [...entry.heights] }
-      : {}),
+    ...(heights ? { heights } : {}),
     boxes: (entry.boxes ?? [])
-      .filter((box) => finite([box[0], box[1]]))
-      .map(([x, y]) => ({ x, y })),
+      .map(([x, y], k) => {
+        const level = entry.boxLevels?.[k];
+        return Number.isFinite(level) ? { x, y, level } : { x, y };
+      })
+      .filter((box) => finite([box.x, box.y])),
+    ...(entry.falls === "checkpoint" ? { fallsToCheckpoint: true } : {}),
     music: entry.music || null,
     musicVolume: Number.isFinite(entry.musicVolume) ? entry.musicVolume : 0.5,
     dome,

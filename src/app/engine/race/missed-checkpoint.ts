@@ -1,7 +1,7 @@
 import { RacingLine } from "../ai/racing-line";
 import { RespawnPoint, missedCheckpoint, respawnPoint } from "../ai/respawn";
 import { crosses } from "../hub/race/hub-race-data";
-import { Checkpoint } from "../models/checkpoint";
+import { CHECKPOINT_LEVELS, Checkpoint, onLevel } from "../models/checkpoint";
 import { Racer } from "../models/racer";
 
 /**
@@ -44,7 +44,8 @@ const TRACK_WINDOW = 40;
  * The index of a line (`gates`) the step from (fromX, fromY) to (toX, toY) drives
  * through that is neither the kart's next checkpoint (`next`) nor the one before it
  * (the last one validated, crossed again backing up), -1 when none: the kart cut the
- * track across or drives the wrong way
+ * track across or drives the wrong way. `h`: the kart's height, on a track with
+ * levels (a line of another level, over or under the kart, is not driven through)
  */
 export function wrongGate(
   gates: readonly Checkpoint[],
@@ -52,7 +53,8 @@ export function wrongGate(
   fromX: number,
   fromY: number,
   toX: number,
-  toY: number
+  toY: number,
+  h = Number.NaN
 ): number {
   const count = gates.length;
   if (count < 3 || next < 0 || (fromX === toX && fromY === toY)) {
@@ -63,6 +65,7 @@ export function wrongGate(
     if (
       i !== next &&
       i !== previous &&
+      onLevel(gates[i], h) &&
       crosses(fromX, fromY, toX, toY, gates[i].a, gates[i].b)
     ) {
       return i;
@@ -112,7 +115,8 @@ export class MissedCheckpoints {
         racer.prevX,
         racer.prevY,
         racer.x,
-        racer.y
+        racer.y,
+        racer.h
       ) >= 0
     ) {
       return true;
@@ -197,10 +201,16 @@ export class MissedCheckpoints {
   private nearest(racer: Racer, from: number, length: number): number {
     const points = this.line.points;
     const count = points.length;
+    // (a line with levels: the points of the kart's own, not a stretch lying over
+    // or under it on the map)
+    const heights = Number.isNaN(racer.h) ? undefined : this.line.heights;
     let best = ((from % count) + count) % count;
     let bestDist = Infinity;
     for (let i = 0; i < length; i++) {
       const index = (((from + i) % count) + count) % count;
+      if (heights && Math.abs(heights[index] - racer.h) > CHECKPOINT_LEVELS) {
+        continue;
+      }
       const point = points[index];
       const dist = (point.x - racer.x) ** 2 + (point.y - racer.y) ** 2;
       if (dist < bestDist) {

@@ -486,8 +486,8 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "desert",
     biome: "gorge",
     description:
-      "Un plateau vert planté dans le désert, fendu par une gorge aux falaises rouges. On y entre par le sud.",
-    points: [p(19_344, 18_416), p(19_900, 18_200), p(18_900, 17_380)],
+      "Un plateau vert planté dans le désert, fendu par une gorge aux falaises rouges. On y entre par le sud ; au fond, l'arche de la course Cité rouage et son mur à grimper.",
+    points: [p(19_344, 18_416), p(20_119, 18_327), p(19_132, 17_500)],
     radius: L,
   },
   {

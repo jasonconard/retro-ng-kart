@@ -68,7 +68,7 @@ placed where it was; most remove the plants under their own pieces.
    `place_dragon_bones`, `place_viking_village`.
 5. `lay_gorge` (`gorge.py`: Gorge rouage's relief over its zone, the zone's props
    replaced by its own), the late roads (`lay_late_roads`: the last `LATE_ROADS` of
-   `ROADS`, the gorge's access road and its provisional ramp among them;
+   `ROADS`, the gorge's access road among them (its provisional ramp is gone);
    `settle_roads` after each batch) and the late circuits, then `clear_late_ground`
    and their lampposts.
 6. `lay_bridges` (`bridges.py`).
@@ -105,8 +105,8 @@ placed where it was; most remove the plants under their own pieces.
     slid onto its pools (see "Waterfalls and rapids"). The animals (`place_wildlife`),
     then, last of the props, `lay_platforms` (`platforms.py`): the props driven onto,
     the jumps of their own placed, their landings cleared (see "Props driven onto"),
-    and `lay_decks` (`decks.py`): the decks along curved lines, their piers, the
-    provisional way's stakes (see "Decks along curved lines").
+    and `lay_decks` (`decks.py`): the decks along curved lines, their piers
+    (see "Decks along curved lines").
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
@@ -1156,14 +1156,15 @@ of ground moved (10 px at most) within 400 px of it.
   down to the machinery's terrace.
 - Ledges half-way up the gorge's walls (LEDGE, off the plan's high track:
   LEDGE_CLEAR), rock pillars (PILLARS).
-- The provisional ways in: the access road (ACCESS; `GORGE_ACCESS`, ROADS 23, laid
+- The way in: the access road (ACCESS; `GORGE_ACCESS`, ROADS 23, laid
   late, UNMEANDERED) from the crossroads (17 777, 17 408) round the plateau's foot to
   the mouth and the low terrace, its end the site `gorge` (« Gorge rouage », kind
-  `place`: a column of light, no arch, no race; `FORMER_SITES` and `KEPT_PLACES` keep
-  the crossroads' plateau and every clearance where the garden's site was); the ramp
-  (RAMP; `GORGE_RAMP`, the last of ROADS, laid after the late circuits) from the
-  access road up through a cutting in the west rim (RAMP_HALF, RAMP_SIDE) onto the
-  plateau, at 23 %. Both go away with the track (steps 4 and 5).
+  `place`: a column of light, no arch; `FORMER_SITES` and `KEPT_PLACES` keep
+  the crossroads' plateau and every clearance where the garden's site was). The
+  provisional ramp of steps 1 to 6 (RAMP: a cutting through the west rim, a road, the
+  last of ROADS) is gone with step 7 (`RAMP = []`: no cutting, no road; LATE_ROADS 3):
+  the way up onto the plateau is the track's own, its west wall (both ways in a
+  stroll) or its lacets.
 - **The water (step 2)**: it springs in the gorge, on its four ledges (no river
   from outside). A spring: a cleft cut into the cliff behind its ledge (CLEFT, a small
   round basin at its end, BASIN), its water across the ledge (STREAM_HALF either side
@@ -1262,13 +1263,15 @@ the decks, clockwise, the start heading west, 6 061 px without the wall:
   own size, a lantern every other one, setts on the floor (`tunnelsection` variant
   8); the west portal a gear round the mouth (`tunnel` variant 8 | 16, hub-props.ts
   `gearCrown`: a toothed crown of brass and stone, 18 teeth), the east one plain (8).
-- **Low walls** (`parapet`, the mountain roads'): inside the bend at the wall's top
-  (the rim is 80 px away) and before the lacets' head; everywhere else the track is
-  open (a fall into the gorge drives out by the mouth).
+- **Low walls** (`parapet`, the mountain roads'; WALLS): inside the bend at the
+  wall's top (the rim is 80 px away) and before the lacets' head; since step 7 (the
+  race) the OUTER side of the bend before the lacets' head and of the cornice's north
+  bend on to the north-west viaduct too (an AI kart running wide there drove back to
+  its line across the plateau, over the cliff beside the deck's first px); everywhere
+  else the track is open (a fall into the gorge drives out by the mouth in a stroll;
+  in a race the kart is carried back).
 - **The wall** is step 5's (below): the pieces stop at its foot and start again at
-  its top. The island's access road out by the gorge's mouth, the provisional ramp on
-  the plateau's west flank (from (17 960, 17 760) to (18 900, 17 380)) and 3 stakes
-  east to the cornice at (19 132, 17 380) stay until step 7.
+  its top.
 - `check` (check_island.py's `gorge track`): the whole lap unbroken (each piece, deck,
   the tunnel and the wall ending where the next begins, 2 px apart at most in height,
   the wall's seam counted), the road's flag along the pieces, no step over 2 px nor
@@ -1326,7 +1329,7 @@ laid; etape5-dessus.png: where it is seen and where the physics has it). `--writ
 Cost: a sheet of ~4 300 triangles, the neon borders and chevrons ~750, 3 draw calls, no
 shader, no prop type. Tests: hub-gorge-wall.spec.ts.
 
-**The AI karts on the wall** (for step 7; no race is declared): the lap's line exists
+**The AI karts on the wall** (step 5; the race is step 7's, below): the lap's line exists
 unbroken where the physics drives it (`RacingLine.seams`: [the first point past the
 wall's top, the kart's move]; `seenFrom(line, index, from)`: a point as a kart at
 `from` has it, the seam between them taken out; ai-driver.ts aims through it,
@@ -1339,11 +1342,70 @@ no kart carried back « off the road » on a viaduct); the race's mini-map draws
 (`mapLine`, `raceSeen`); the objects keep to their level (SurfacePlacer.poseAt's
 `level`: an object dropped on the wall is drawn on its face and hits the wall's karts
 only; a projectile stops at the lane's borders), bumps and slipstream too
-(LEVELS_APART). `python tools/hub/gorge_bench.py` writes the lap as laid in a race's
-shape (src/app/engine/hub/race/testing/gorge-bench.json: 1 088 points from the start
-line, 13 checkpoints, one across the lane on the wall, one just past its top; NOT in
-races.json); race/gorge-bench.spec.ts drives 7 AI karts from the stone bridge up the
-wall onto the cornice, then the whole lap, none stopped nor carried back.
+(LEVELS_APART).
+
+**Step 7 (the race « Cité rouage », `gorge_race.py`)**: the lap is raced on the island
+as Forêt Potage and Valhalla are, but it has NO map apart and no entry in the menus:
+its races.json entry is made from the island as exported (`race_data(base)`, added by
+circuit_races.py `write_races`, checked by its `check` through check_island.py's
+`island races`); its site (`site`: id `gear-city`, kind `race`, `unsigned`: no
+signpost points to it, the arrows' names follow SITES) is the last of island.json's
+sites: its arch stands over the start line (20 119, 18 327), the race is launched
+there (hub-page: a race of the island alone is playable when races.json has it; 3
+laps; music: the races' `pixel-speedster.m4a`). `python tools/hub/gorge_race.py`
+prints the entry's numbers (`--view out.png` draws the line, the checkpoints, the
+boxes and the dome; `--write` puts the site into an exported island.json);
+`python tools/hub/gorge_bench.py` writes the same entry beside the tests
+(src/app/engine/hub/race/testing/gorge-bench.json).
+
+- **The racing line** (not the axis): each point moved across the track, K1999's way
+  (the curvature evened out; SPACINGS, PASSES), within the track's width less EDGE
+  (26 px); in a bend never OUTSIDE (4 px) to the outer side of the axis, on a deck's
+  bend DECK_INSIDE (10 px) inside it (the AI karts brake for 0.62 of the line's bend,
+  speed-plan.ts: on a line going out to the outer edge they ran wide, into the west
+  hairpin's outer rail at 200cc); by the lacets' two openings OPEN_BIAS px to the
+  railed side; dead on the axis from 70 px before the wall's top to 14 px past it.
+  6 282 px for an axis of 6 530, up to 34 px off it, 1 047 points; its first point
+  half a step past the start line.
+- **Levels**: `heights` (the line's ground at each point: RacingLine.heights too: a
+  kart is looked for among the points of its own level, ai-driver.ts findLineIndex,
+  missed-checkpoint.ts), `levels` (each checkpoint's height: a line is driven through
+  by a kart within 40 px of it only, models/checkpoint.ts `onLevel`; a kart fallen
+  under a deck validates nothing, drives through no wrong line), `boxLevels`.
+- **Checkpoints** (MARKS, 15): the stone bridge, the wall's foot (30 px before the
+  fold) and its top (2 points past the seam; none on the sheet), the cornice (2), the
+  north-west viaduct, the tunnel's east mouth, the north-east viaduct's end, the
+  lacets' first bend, THE HAIRPIN'S, the lower lacet east of the planks' landing, the
+  east hairpin, the lacets' foot, the great bend, the start line. `gates`: the same
+  lines, drawn on SEAL (110 px) past both ends on open ground (the cornice's, the
+  great bend's, the start line's).
+- **The shortcut is valid**: the hairpin's checkpoint (HAIRPIN_GATE) is ONE line, y
+  17 560 from x 20 080 to 20 416, across the hairpin (173.6 px high there) and the
+  planks (193.2): its level 183.7, the terrace under the planks at 109.
+- **A fall costs** (`falls: "checkpoint"`, hub-race.ts `backPoint`, FALL_DROP 12 px): a
+  kart put back from a ground more than 12 px off the line's there (the gorge's
+  floor, the terrace and the water under the planks), or onto the wall's sheet, goes
+  to the last checkpoint it validated; a kart off the road on the line's own level
+  (the plateau's grass) to the nearest point, as in the other races. The magnet's
+  path starts at the kart's height and ends at the line's (`lineLevel`), over the
+  plateau.
+- **Item boxes** (ROWS, 4 rows of 4, each with its level): past the start line, past
+  the cornice's north bend, between the north-west viaduct and the tunnel, on the
+  lacets' last ramp. An AI kart uses a boost 1 to 4 s after its box: the first rows,
+  on the cornice and the north-east viaduct, sent boosted karts wide at the bends
+  after them.
+- **The dome**: the line's reach and DOME (240 px), the wall's sheet under the
+  plateau in it (40 sides).
+- **Fixes it needed**: gorge.py `clear_abutments` (the gorge's `slopes` left open
+  where the ground comes up to a deck's roadway: the cliff's edge under the
+  north-west viaduct's east end stopped a kart 18 px off the axis; 265 cells);
+  HubService's race host `push` by steps of 4 px (a knock longer than a rail is
+  wide); gorge_track.py `low_walls` (a negative start: from the piece's end).
+- Tests: race/gorge-bench.spec.ts (18: the entry, the 7 AI karts up the wall and
+  round the lap at 50, 100, 150 and 200cc, the checkpoints by level, the shortcut
+  valid, the falls), missed-checkpoint.spec.ts, hub-race-data.spec.ts, powers.spec.ts.
+  The flat benches (ai-bench.spec.ts, hub-race.spec.ts) leave out a race whose line
+  has a seam.
 
 **Step 6 (machinery, stands, shortcut, `gorge_works.py`)**: laid after the decks
 (`lay_gorge_works`, the island's SEED + 3400), checked by `check_island.py` (`gorge
@@ -2419,6 +2481,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | crater-arena (Cratère) | arena | laid, a gate through its rim |
 | alien-ship (Vaisseau alien) | indoor | teleport pad on the crash crater's rim (`alien_crash.py`) |
 | illusions (Route des illusions) | outdoor | not on the island any more (a race of the menu's alone): Gorge rouage stands where it was (`gorge.py`) |
+| gear-city (Cité rouage) | island only | no map apart, no entry in the menus: Gorge rouage's own lap, raced where it lies (`gorge_race.py`) |
 | toxic-lab (Labo Toxique) | indoor | building (`toxiclab`) |
 | orbital-station (Station orbitale) | in orbit | building (`launchbase`) and its space centre (`orbital_base.py`) |
 
@@ -3814,9 +3877,9 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   each foot up to 48 px across it, off the roads and the deep water, out of the
   shallow water when it can, never through a deck under it; each foot at its own
   ground (a trestle's legs lean out 1 in 10). The plants and rocks under a deck less
-  than 150 px over the ground are removed, nothing else moves. The provisional way to
-  the decks is staked out on the plateau (`WAYS`: a `gardenprop` 16, the fords' stake
-  with its pennant, every 140 px; no road, no relief touched).
+  than 150 px over the ground are removed, nothing else moves. (`WAYS`: a
+  provisional way staked out on the plateau, a `gardenprop` 16 every WAY_STEP px; none
+  since step 7 of Gorge rouage.)
 - **The kart's ground** (hub-platforms.ts `PlatformSet`, hub-tunnels.ts
   `TunnelTerrain`: the interface the tunnels and the platforms already have, so a
   race's karts and objects use it as they do Valhalla's crossing tunnels, `attend`,

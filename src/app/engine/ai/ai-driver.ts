@@ -36,6 +36,11 @@ const RECOVER_TICKS = 40;
 /** Points of the line searched around the current one to follow the kart */
 const SEARCH_WINDOW = 40;
 /**
+ * On a line with levels (`heights`): a point further than this (px) from the kart's
+ * height is on another level of the track
+ */
+const LINE_LEVELS = 40;
+/**
  * The offset only applies where the road is wider than this (map pixels), all the way
  * to the point aimed at: aiming ahead cuts the corners, the offset must not take the
  * kart over a wall's (a void's) tip on the inside of a turn
@@ -482,11 +487,19 @@ export function findLineIndex(
 ): number {
   const points = line.points;
   const count = points.length;
+  // (a line with levels, the island's Gorge rouage: the points of the kart's own
+  // level only. Its stretch past the wall's top lies on the plateau over the
+  // wall's sheet, its lacets over the gorge's floor: by the map alone a kart knocked
+  // aside was nearer to the stretch over or under it than to its own)
+  const heights = Number.isNaN(racer.h) ? undefined : line.heights;
   const nearest = (from: number, length: number) => {
-    let best = from;
+    let best = -1;
     let bestDist = Infinity;
     for (let i = 0; i < length; i++) {
       const index = (from + i + count) % count;
+      if (heights && Math.abs(heights[index] - racer.h) > LINE_LEVELS) {
+        continue;
+      }
       const dist =
         (points[index].x - racer.x) ** 2 + (points[index].y - racer.y) ** 2;
       if (dist < bestDist) {
@@ -498,8 +511,13 @@ export function findLineIndex(
   };
 
   const local = nearest(previous - 5, SEARCH_WINDOW);
+  if (local.dist <= 60 * 60) {
+    return local.index;
+  }
   // Lost (pushed away, wrong way): search the whole line
-  return local.dist > 60 * 60 ? nearest(0, count).index : local.index;
+  const whole = nearest(0, count);
+  // (no point of its level, a kart fallen under a deck: where it was)
+  return whole.index < 0 ? ((previous % count) + count) % count : whole.index;
 }
 
 /** The line's point shifted aside by `offset`, as far as the road (`clearance`) allows */

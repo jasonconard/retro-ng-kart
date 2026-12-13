@@ -400,3 +400,94 @@ glow.png); the big wheels are not landmarks (they appear with the props, ~1 000 
 the propellers' and the wheels' solids are their feet only; the pipes' risers end in
 the rock at their own height (30 units), whatever the cliff's; the wheel under the
 planks is seen edge on from the lacets; the west arm's wheel is far from any road.
+
+## Step 7 (the race « Cité rouage »): done
+
+Branch: the worktree's (`worktree-agent-a050a0acfb1a930ae`), on top of
+`ile/gorge-rouage` (436f77e). Throwaway files:
+/private/tmp/claude-501/s/642677966186/scratchpad/g7/ (`abut.py`: the gorge's slopes
+of an exported features.json with the decks' abutments cleared, no export).
+
+The choices:
+
+- NO map apart: the race is made from the island as exported (gorge_race.py
+  `race_data`), added to races.json by circuit_races.py; its id `gear-city`, its site
+  the last of island.json's sites (`unsigned`: the signposts' arrows' names follow
+  SITES, then SIGN_PLACES: a site more among them shifted Skjaldvik's), its arch over
+  the start line (20 119, 18 327). hub-page.component.ts: a race of the island alone
+  is playable when races.json has it (3 laps, the menus' circuit left alone).
+- The racing line: K1999 within the track less 26 px, but never outside the axis in
+  a bend, 10 px inside it on a deck's bend, on the railed side by the lacets'
+  openings, on the axis through the wall's seam. The AI karts brake for 0.62 of the
+  line's bend (speed-plan.ts BEND_DRIVEN: they are meant to cut inside the line): on
+  a full K1999 line (out to the outer edge at a bend's exit) they ran wide, hit the
+  west hairpin's outer rail at 200cc, backed off it and drove out through the lower
+  opening.
+- Levels, in the common engine, all opt-in (nothing changes for a race without):
+  `Checkpoint.h` (models/checkpoint.ts `onLevel`, 40 px: RacerService
+  manageCheckpoints, missed-checkpoint.ts wrongGate), `RacingLine.heights`
+  (ai-driver.ts findLineIndex and MissedCheckpoints' own search keep to the points
+  of the kart's level), Powers' `spots[].level`.
+- The shortcut: ONE checkpoint line across the hairpin and the planks (y 17 560, x
+  20 080..20 416). A kart off the planks' side in the air still validates it if it
+  crosses that line over the planks' 40 px; it is then put back on the hairpin.
+- A fall: `falls: "checkpoint"`, HubRace `backPoint`: a kart put back from a ground
+  more than FALL_DROP (12 px) off the line's there, or onto the wall's sheet, goes to
+  the last checkpoint validated; else the nearest point (the plateau's grass). No
+  rule apart from missed-checkpoint.ts's respawn (`MissedCheckpoints.respawn`).
+- No AI kart takes the shortcut (one racing line; the planks are 40 px wide at 57 %).
+- The provisional ramp, its road and its stakes are gone (gorge.py `RAMP = []`,
+  island1_map.py LATE_ROADS 3, decks.py `WAYS = []`): the wall is driven both ways in
+  a stroll (10.7 s up, 10.6 s down, forward key only), the lacets too.
+
+Traps met:
+
+- features.json's `slopes` stop a kart « climbing » onto the island's ground where it
+  comes up over a deck's roadway (the abutments: the ground 0.7 px over the
+  north-west viaduct's east end, a cliff's edge beside it): `clear_abutments`.
+- A row of item boxes 150 to 400 px before a bend sends the AI karts' boosts into it.
+- A parapet along a straight traps a kart that ran wide before it on its wrong side:
+  it must start at the bend.
+- `low_walls` took a negative start as 0 (walls stacked at the piece's start).
+- The race's `start` is the grid's front (GRID_FIRST px behind the start line), as
+  every race's (gridPlaces); the line's first point half a step past the start line
+  (a point ON a checkpoint's line is driven through by no step).
+- Driving by script: `H.tick(now)` called in a loop with `performance.now` moved on
+  16.67 ms a call runs the real race 100 times faster (the page's own loop goes on
+  after); `H.controls.getAction = () => actions` drives the player (MoveAction: 1
+  forward, 3 left, 4 right, 5 straight, 0 lift, 8 both pedals).
+
+In the game (Chrome, port 4312, final export; the hub's own physics stepped by
+script, 60 ticks a second of race, see above):
+
+- 7 AI karts, 3 laps, the player left on the grid (the AI karts far ahead ease off
+  5 %): without objects none carried back at 50, 100, 150 and 200cc (84 laps; laps
+  92..107 s, 77..88 s, 66..78 s, 42..49 s; no wall touched but one kart in the
+  tunnel or the west hairpin at 200cc in some runs); with objects about one kart
+  carried back every 20 to 40 laps (poisoned karts wander off the plateau's open
+  bends, a knock).
+- The player's kart on the racing line, keys by script: a lap in 50.3 s at 150cc,
+  the 15 checkpoints validated, no touch; a race of 3 laps launched from the arch
+  (« Jouer »), finished first, the results, « Retour à l'île »: back at the arch.
+- The planks: the hairpin's checkpoint validated on them (h 193..204), then the
+  lower lacet's: no kart carried back.
+- Falls at 150cc: off the upper lacet's opening beside the planks: 3.5 s on the
+  terrace, the magnet, back on the lacets' first bend: ~10.5 s lost; off the planks
+  past their checkpoint or through the lower opening: back on the hairpin; off the
+  cornice into the west arm: carried over the plateau back to the cornice's
+  checkpoint.
+- Captures: docs/nuit/gorge-rouage/etape7-*.jpg (main checkout).
+
+For step 8 (finishing), met on the way:
+
+- an AI kart on the wall seen from its foot is a speck (small, foreshortened);
+- from the stone bridge the deck's grey side fills the view;
+- a kart carried by the magnet FROM the wall's sheet is drawn at the map's place,
+  under the plateau (the target is never on the sheet any more);
+- a poisoned AI kart has no wall to keep it on the plateau's bends (the top of the
+  wall, the cornice): it is carried back, as on any open ground;
+- the race's arch (hub-markers.ts) stands 16 px before the grid's pole: fine in a
+  race, its pink column is in the view on the grid;
+- HubReturn has no height (a race left while on the wall: step 5's note);
+- the item boxes on the lacets' last ramp (13 % grade) are sprites: fine; a cube on
+  the wall never happens (no row there).

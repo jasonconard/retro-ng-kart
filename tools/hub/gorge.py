@@ -41,8 +41,10 @@ below (island px; a point of the relief every 16 px):
   down (`waters`, waterfalls.py lay_fall: the five high falls, one jet each, the
   confluence's two sills), the rapids' foam, the banks' reeds; a clear blue green
   tint (`tints`, island.json's waterTints);
-- the provisional way up onto the plateau (RAMP: a cutting through its west rim, its
-  road laid by island1_map.py), the access road's end on the low terrace (ACCESS).
+- the access road's end on the low terrace (ACCESS). The way up onto the plateau is
+  the track's own: its west wall (gorge_wall.py, both ways in a stroll) or its lacets
+  (decks.py); the provisional ramp of the first steps (a cutting through the west
+  rim) is gone with step 7.
 
 Nobody is ever stuck: every floor drains down its bed to the mouth and the beach,
 a kart fallen from the plateau drives out by the south (the gorge's water is
@@ -232,12 +234,12 @@ PILLARS = [(19455, 17560, 178, 30), (19625, 17330, 160, 26), (19392, 18580, 96, 
            (20270, 18590, 104, 30), (21520, 18560, 176, 44), (18330, 18330, 150, 36)]
 #: The access road from the crossroads (island1_map.py GORGE_JUNCTION: 17 777, 17 408)
 #: round the plateau's foot to the mouth and the low terrace, its end the gorge's
-#: site; the provisional ramp from it up through the west rim onto the plateau
+#: site (RAMP: the provisional ramp of steps 1 to 6 from it up through the west rim
+#: onto the plateau, none since step 7: no cutting, no road)
 ACCESS = [(17960, 17760), (18180, 18150), (18560, 18540), (19000, 18650),
           (19300, 18600), (19400, 18432)]
 SITE = ACCESS[-1]
-RAMP = [(17960, 17760), (18150, 17640), (18420, 17520), (18700, 17420),
-        (18900, 17380)]
+RAMP = []
 #: The ramp's cutting: its floor's half width, its sides eased out to this (px); level
 #: over this far at its two ends (px)
 RAMP_HALF = 40.0
@@ -568,15 +570,19 @@ def relief(x, y, ground, edge, road, cell=16, sea=None):
 
     # --- The provisional ramp: a cutting through the west rim, its floor at an even
     # grade from the access road's level to the plateau's
-    d_ramp, s_ramp = _distance(RAMP, x, y)
-    length = float(np.hypot(*np.diff(np.asarray(RAMP, float), axis=0).T).sum())
-    foot_j = int(np.argmin(np.hypot(x - RAMP[0][0], y - RAMP[0][1])))
-    h0 = float(h.ravel()[foot_j])
-    grade = np.clip((s_ramp - RAMP_ENDS) / (length - 2 * RAMP_ENDS), 0, 1)
-    target = h0 + (PLATEAU - h0) * grade
-    t = _smoothstep((d_ramp - RAMP_HALF) / (RAMP_SIDE - RAMP_HALF))
-    cut = d_ramp < RAMP_SIDE
-    h = np.where(cut, target + (h - target) * t, h)
+    cut = np.zeros(np.shape(h), bool)
+    ramp_grade = 0.0
+    if RAMP:
+        d_ramp, s_ramp = _distance(RAMP, x, y)
+        length = float(np.hypot(*np.diff(np.asarray(RAMP, float), axis=0).T).sum())
+        foot_j = int(np.argmin(np.hypot(x - RAMP[0][0], y - RAMP[0][1])))
+        h0 = float(h.ravel()[foot_j])
+        grade = np.clip((s_ramp - RAMP_ENDS) / (length - 2 * RAMP_ENDS), 0, 1)
+        target = h0 + (PLATEAU - h0) * grade
+        t = _smoothstep((d_ramp - RAMP_HALF) / (RAMP_SIDE - RAMP_HALF))
+        h = np.where(d_ramp < RAMP_SIDE, target + (h - target) * t, h)
+        cut = d_ramp < RAMP_HALF + 16
+        ramp_grade = (PLATEAU - h0) / (length - 2 * RAMP_ENDS)
 
     # --- The river on from the plateau's outline to the sea: its bed cut into the
     # ground it runs through (the zone's south edge, the desert, the beach), its water
@@ -623,8 +629,7 @@ def relief(x, y, ground, edge, road, cell=16, sea=None):
     return {"h": h, "inside": inside, "void": void, "region": region, "scree": scree,
             "calm": calm < 1, "water": water, "mouth": reach, "springs": lines,
             "shore": (float(px_[min(end, len(s) - 1)]), float(py_[min(end, len(s) - 1)])),
-            "tiers": tiers, "cut": cut & (d_ramp < RAMP_HALF + 16), "bed": bed,
-            "grade": (PLATEAU - h0) / (length - 2 * RAMP_ENDS)}
+            "tiers": tiers, "cut": cut, "bed": bed, "grade": ramp_grade}
 
 
 def window(zone, cell, pad=6, south=None):
@@ -662,9 +667,8 @@ def lay_gorge(fin, cell, names, props, prop_types, roads, late_roads, scale_k,
     surface) and its river's bed on to the sea, the props there removed (the salt
     flat's, the ruins: all of them), its own placed (plants and rocks, its falls,
     their foam and mist, the rapids' foam, the banks' reeds). `roads`: the island's
-    roads laid before it (px polylines: their ground kept), `late_roads`: its own two,
-    laid after it (the access road, the ramp: px polylines; its plants keep off
-    them). Returns (the props, the points its relief changed)"""
+    roads laid before it (px polylines: their ground kept), `late_roads`: its own,
+    laid after it (the access road: px polylines; its plants keep off them). Returns (the props, the points its relief changed)"""
     zone = fin["biome"] == names.index("gorge")
     win = window(zone, cell, south=MOUTH[-1][1])
     jj, ii = np.mgrid[win]
@@ -956,6 +960,45 @@ def steep_mask(heights, cell, box, roads):
     return steep
 
 
+#: A deck's abutment: under its roadway and ABUT_SIDE px beside it, the cells where the
+#: ground comes up to within ABUT px under the deck (px)
+ABUT = 4.0
+ABUT_SIDE = 8.0
+
+
+def clear_abutments(steep, heights, cell, box, decks):
+    """`steep` (steep_mask's) without the cells at the decks' abutments (`decks`:
+    island.json's): where the ground comes up to a deck's roadway a kart on the deck
+    rides the ground itself (hub-tunnels.ts: the higher of the two), and the cliff's
+    edge there, steeper than CLIMB, stopped it dead (the north-west viaduct's east end,
+    18 px off its axis: step 7's opponents, on their racing line). Returns (the mask,
+    the cells cleared)"""
+    from scipy.spatial import cKDTree
+    x0, y0, x1, y1 = box
+    yy, xx = np.mgrid[0:(y1 - y0) // SLOPE_CELL, 0:(x1 - x0) // SLOPE_CELL] * SLOPE_CELL \
+        + SLOPE_CELL / 2
+    ground = ndimage.map_coordinates(np.asarray(heights, float),
+                                     [(yy + y0) / cell, (xx + x0) / cell], order=1,
+                                     mode="nearest")
+    # (the highest ground within a point of the relief: the rim itself is a facet
+    # from the plateau's last point down to the gorge's first)
+    ground = ndimage.maximum_filter(ground, size=2 * (cell // SLOPE_CELL) + 1)
+    points = np.stack([(xx + x0).ravel(), (yy + y0).ravel()], axis=1)
+    out = steep.copy()
+    for deck in decks or ():
+        line = np.asarray(deck["line"], float)
+        at = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))])
+        s = np.arange(0, at[-1] + 2.0, 4.0)
+        dense = np.stack([np.interp(s, at, line[:, 0]), np.interp(s, at, line[:, 1])], 1)
+        z = np.interp(s, at, line[:, 2])
+        reach = deck["half"] + ABUT_SIDE
+        d, k = cKDTree(dense).query(points, distance_upper_bound=reach)
+        near = d < reach
+        level = np.where(near, z[np.minimum(k, len(z) - 1)], np.inf).reshape(steep.shape)
+        out &= ~(ground >= level - ABUT)
+    return out, int(steep.sum() - out.sum())
+
+
 def trapped(heights, zone, cell):
     """The zone's points a kart can neither drive out of nor fall from (bool): from
     each point it goes to a neighbour unless that one is on ground steeper than CLIMB
@@ -991,15 +1034,19 @@ def encode(mask, x0, y0, cell):
             "rows": rows}
 
 
-def features(heights, biomes, names, cell, roads):
+def features(heights, biomes, names, cell, roads, decks=()):
     """The gorge's group for features.json: its box, its `slopes` (the cliffs too steep
-    to climb), its `pit` if a point has no way out (none as laid). `heights`,
-    `biomes`: the island's points as exported; `roads`: [(points px, half px)]"""
+    to climb; none at its decks' abutments: `decks`, island.json's), its `pit` if a
+    point has no way out (none as laid). `heights`, `biomes`: the island's points as
+    exported; `roads`: [(points px, half px)]"""
     zone = _zone(biomes, names)
     if not zone.any():
         return None
     box = _box(zone, cell)
     steep = steep_mask(heights, cell, box, roads)
+    steep, cleared = clear_abutments(steep, heights, cell, box, decks)
+    print("features: the gorge, %d steep cells left open at its decks' abutments" %
+          cleared)
     group = {"id": "gorge", "name": "Gorge rouage", "box": list(box), "traps": [],
              "conveyors": [], "slopes": encode(steep, box[0], box[1], SLOPE_CELL)}
     win = window(zone, cell, 8)
@@ -1352,7 +1399,8 @@ def views(info, heights, biomes, out_dir, before=None, attrs=None, step=1):
     if attrs is None:
         for line in (RW, RE_UP, TE, RE_LOW):
             draw.line([pt(*p[:2]) for p in line], fill=(70, 150, 255), width=2)
-    for road, color in ((ACCESS, (40, 40, 40)), (RAMP, (40, 40, 40))):
+    for road, color in ((ACCESS, (40, 40, 40)),) + (
+            ((RAMP, (40, 40, 40)),) if RAMP else ()):
         draw.line([pt(*p) for p in road], fill=color, width=2)
     draw.line([pt(x0, 18100), pt(x1, 18100)], fill=(255, 255, 255), width=1)
     draw.line([pt(19886, y0), pt(19886, y1)], fill=(255, 255, 255), width=1)
@@ -1361,7 +1409,7 @@ def views(info, heights, biomes, out_dir, before=None, attrs=None, step=1):
             (19700, 16620, "plateau nord"), (19800, 16960, "massif"),
             (19830, 17640, "terrasse machinerie"), (20330, 17380, "vide des lacets"),
             (19900, 18230, "terrasse du niveau bas"), (19285, 18120, "mur"),
-            (18480, 17560, "rampe provisoire"), (18300, 18420, "route d'accès"),
+            (18300, 18420, "route d'accès"),
             (19480, 18640, "bouche")):
         label(px_, py_, "%s %.0f" % (text, z[int((py_ - y0) / k), int((px_ - x0) / k)]))
     label(x0 + 40, 18100 - 70, "coupe O–E (y 18 100)")

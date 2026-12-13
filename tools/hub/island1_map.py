@@ -55,6 +55,7 @@ from dragon_bones import place_dragon_bones
 from viking_village import pier_path, place_viking_village, village_light
 from facade_climb import lay_climbs
 from gorge_wall import clear as clear_gorge_wall, fold as gorge_wall_fold
+from gorge_race import site as gorge_race_site
 from footings import lay_footings
 from frost_pass import dress_frost_peak, station_light
 from frost_run import clear_run
@@ -380,6 +381,7 @@ VALHALLA_TRACK = (11085 / (W * CELL), 4336 / (H * CELL))
 GORGE_JUNCTION = (0.62, 0.85)
 GORGE_ACCESS = [GORGE_JUNCTION] + [(x / (W * CELL), y / (H * CELL))
                                    for x, y in GORGE_ACCESS_PX]
+# (its provisional ramp, steps 1 to 6 of its project: none since its race, step 7)
 GORGE_RAMP = [(x / (W * CELL), y / (H * CELL)) for x, y in GORGE_RAMP_PX]
 # The road leaving Retro City for the sakura hills on the city's north-east edge (Toit
 # Néon's site before its arena was laid into the island east of it, raised on its
@@ -503,15 +505,15 @@ LATE_CIRCUITS = ("rooftop-arena", "harbour")
 #: Toit Néon's spur road ends this far (px) short of its tower's main door (its
 #: ribbon's corners off the tower's sheer foot)
 DOOR_GAP = 10
-LATE_ROADS = 4
+LATE_ROADS = 3 + bool(GORGE_RAMP)
 # (the last of them laid after the late circuits, on the ground they eased round their
 # squares: Neon Harbour's spur road down to its quays, cut into the slope)
 # (and Gorge rouage's provisional ramp, the very last of ROADS: the other roads keep
 # their places in the list)
-LATE_ROADS_AFTER = 2
+LATE_ROADS_AFTER = 1 + bool(GORGE_RAMP)
 #: The roads drawn straight through their points, no meander (the gorge's own: its
 #: relief is shaped along them, gorge.py)
-UNMEANDERED = (GORGE_ACCESS, GORGE_RAMP)
+UNMEANDERED = (GORGE_ACCESS,) + ((GORGE_RAMP,) if GORGE_RAMP else ())
 
 # ---------------------------------------------------------------------------
 # Noise (computed once, from SEED)
@@ -837,7 +839,8 @@ ROADS.append([HARBOUR_ROAD, HARBOUR_BANK, HARBOUR_SLOPE, HARBOUR_SHORE, HARBOUR_
               HARBOUR_STUB])
 # (Gorge rouage's provisional ramp up onto its plateau, from its access road: after
 # the others, they keep their meanders' seeds; laid late, on the gorge's relief)
-ROADS.append(GORGE_RAMP)
+if GORGE_RAMP:
+    ROADS.append(GORGE_RAMP)
 
 
 def dune_profile(phase):
@@ -3362,6 +3365,10 @@ def export(data, out_dir, holes=()):
                       # Néon's tower, circuits.py ROOF_SPIRE, hub-doors.ts)
                       **({"doors": fin["doors"][sid]} if sid in fin.get("doors", {})
                          else {})})
+    # (Gorge rouage's race, « Cité rouage »: its arch over its start line; a race of
+    # the island alone, not one of SITES: no road is drawn to it, nothing is dressed
+    # round it, the last of the sites: the signposts' indexes hold; gorge_race.py)
+    sites.append(gorge_race_site(fin["h"], CELL))
     # Frost Peak's and Patinoire Glacier's snow thinned out into the rock, their snowed
     # firs round them (once every road, trail and site is laid: every other prop stays
     # where it was; the arches and the run cleared after it)
@@ -3594,7 +3601,8 @@ def export(data, out_dir, holes=()):
         [resample_px(r) for r in data["roads"]] + trails + approaches,
         [26] * len(data["roads"]) + [TRAIL_HALF] * len(trails) + [26] * len(approaches)))
     # (and Gorge rouage's cliffs too steep to climb: no circuit, a group of its own)
-    gorge_group = gorge_features(hq * HEIGHT_UNIT, biomes, names, CELL, feature_roads)
+    gorge_group = gorge_features(hq * HEIGHT_UNIT, biomes, names, CELL, feature_roads,
+                                 decks)
     if gorge_group:
         # (its west wall: the anti-gravity sheet folded up its face, gorge_wall.py)
         gorge_group["antiGravity"] = [gorge_wall_fold(hq * HEIGHT_UNIT, CELL)]

@@ -30,8 +30,8 @@ and to the decks (decks.py), clockwise on the map, the start heading west:
   (`tunnel`, variant GORGE | GEAR), the east one plain (GORGE); its sections at their
   own size (`tunnelsection`, GORGE: setts on the floor), a lantern every other one.
 - The wall is not laid: the track stops at its foot (WALL_FOOT) and starts again at
-  its top (WALL_TOP). Until step 5 the way up is the provisional ramp on the plateau's
-  west flank and the stakes from its top to the cornice (decks.py WAYS).
+  its top (WALL_TOP). The way up is the wall (gorge_wall.py, step 5) or the lacets;
+  the provisional ramp on the plateau's west flank and its stakes are gone (step 7).
 - Low stone walls (the mountain roads' `parapet`) where a fall would be a long way
   back: inside the bend at the wall's top, and before the lacets' head.
 
@@ -137,7 +137,12 @@ GRID_BOX = (11.0, 10.0, 10.0, 2.0)
 #: of its end (y 17 921 at most) and drives on over the plateau; from 52 px its end
 #: stood at (19 230, 17 936), in the way of a kart out along the lane's north border,
 #: stopped dead against it)
-WALLS = [("high-west", 112.0, 420.0, 1), ("high-east", 122.0, -4.0, 1)]
+#: (step 7, the race: the OUTER side of the bend before the lacets' head too, and of
+#: the cornice's north bend on to the north-west viaduct: an AI kart running wide
+#: there (a boost taken on the cornice) drove back to its line across the plateau,
+#: straight over the cliff beside the deck's first px; the wall takes the kart round)
+WALLS = [("high-west", 112.0, 420.0, 1), ("high-east", 122.0, -4.0, 1),
+         ("high-east", 8.0, -4.0, -1), ("high-west", -410.0, -4.0, -1)]
 #: ...the band a kart out of the wall straight west drives through, clear of them:
 #: from x, to x, from y, to y (px: the lane's width and a margin, west of the rim)
 WALL_EXIT = (19150.0, 19264.0, 17927.0, 18047.0)
@@ -361,6 +366,7 @@ def low_walls(prop_types):
         piece = by_id[name]
         xy, s = piece["xy"], piece["s"]
         end = end if end > 0 else s[-1] + end
+        start = start if start >= 0 else s[-1] + start
         tangent, normal = _frame(xy)
         for at in np.arange(start + WALL_SECTION / 2, end, WALL_SECTION):
             k = int(np.argmin(np.abs(s - at)))

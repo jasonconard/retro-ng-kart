@@ -26,6 +26,11 @@ export interface IslandSite {
   name: string;
   /** ("place": a place to go to with no race, Gorge rouage: no arch) */
   kind: "race" | "arena" | "village" | "place";
+  /**
+   * Not one of the signposts' destinations (their arrows' names follow the other
+   * sites' order): Gorge rouage's race, « Cité rouage », tools/hub/gorge_race.py
+   */
+  unsigned?: boolean;
   x: number;
   y: number;
   h: number;
