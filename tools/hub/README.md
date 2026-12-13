@@ -493,8 +493,13 @@ heights and the shallows are written).
   from any water, off the roads' and trails' ribbons (MARK_ROAD px beyond), the
   bridges, the tunnels, the circuits' squares, MARK_APART px from any other prop.
   The stakes stop nothing, the cairn hardly (its foot: `island.ts` SOLID_VARIANTS);
-  a poorer model afar (FAR_MODELS). Today: 102 marks (9 cairns), 2 banks without
-  (in a circuit's square).
+  a poorer model afar (FAR_MODELS). A bank with no room so (a road along it: its
+  ribbon's margin over the whole bank) is tried again nearer the road and the water
+  (NEAR_ROAD 3 px beyond the ribbon, NEAR_DRY 8 px from the water, NEAR_BACK 8 to
+  20 px behind the waterline, further along the stream; no number drawn: every other
+  mark stays). Today: 104 marks (9 cairns), no bank without (the jungle river's
+  fords at (23 199, 10 551) and (23 505, 10 976), their south-west bank along a road,
+  had none before).
 
 Today: 23 on the Grand fleuve (the first at (14 541, 5 378), then (13 194, 6 357),
 (12 125, 7 589)... down to (13 424, 19 309)), 20 on the Rivière de la jungle
@@ -1466,8 +1471,10 @@ works`). `python tools/hub/gorge_works.py [island dir]` checks an exported islan
   the parapets at `lantern_points` (every LANTERN_EVERY segments or so; the engine's
   `lanternPoints` is the same list).
 - **Lights**: gorge_works.py `light` is one more box of the glow map (the lanterns
-  of SMALL and decks.py `lantern_spots`; from constants: the glow map is made
-  before the works and the decks are laid). check_island.py GLOW_LIGHTS is 22.
+  of SMALL and decks.py `lantern_spots`, the enriched decor's gantries and boilers,
+  gorge_machines.py `light_spots`, and since 0.1.17 the places' ten lanterns,
+  gorge_places.py `light_spots`; from constants: the glow map is made before the
+  works and the decks are laid). check_island.py GLOW_LIGHTS is 22.
 - **Landmarks**: `gorgeworks` in LANDMARK_TYPES, its variants 1 | 2 | 4 | 8 (wheels,
   propellers, tower, gear block).
 - **Tunnel**: its sections carry SOOT (bit 16: a dark lining, hub-props.ts
@@ -2162,9 +2169,11 @@ Today (base px, props, the export's summary):
   wall or a climb. The props' side of it, for the whole island:
   `src/app/engine/hub/hub-solids.spec.ts` (each solid of SOLID_PROPS / SOLID_VARIANTS
   against its model's faces under 10 units along its outline, the outline of all its
-  boxes together; Frost Peak's all seen; 3 others listed there as known, left with
-  their circuits until those are redone: the gala's palace, Valhalla's longship
-  beside its hall, Toit Néon's tower. Fixed on 2026-12-12 (the solid cut to what is
+  boxes together; Frost Peak's all seen; 2 others listed there as known, left with
+  their circuits until those are redone: the gala's palace, Toit Néon's tower.
+  Valhalla's longship fixed after 0.1.17 (`LONGSHIP_HULL`: five boxes narrowing to
+  its stem and stern, 8 x 12 amidships, not one box of 10 x 34 whose corners stood
+  in the air). Fixed on 2026-12-12 (the solid cut to what is
   drawn): the caravanserai (its walls at their faces, its towers and gate piers: it
   was 12 px too wide all round), the buried colossus' head (its head, its hand, its
   fallen stone: not one box round them), the dragon's skull (five boxes narrowing to
@@ -2891,7 +2900,8 @@ under its pieces removed). Pieces placed in the map's axes, px from the site:
   TRAIL_GAP of a trail, the water or a circuit;
 - `longhall` (PARTS, SOLID_VARIANTS, a landmark): 1 the great hall, half 17 x 37
   (tarred planks on a plinth, shields, dragon-headed bargeboards, doors open on the
-  fire, glowing at night), north of the site; 2 the longship on rollers, half 10 x 34,
+  fire, glowing at night), north of the site; 2 the longship on rollers, its room
+  half 10 x 34 (valhalla_hall.py SHIP_HALF), its solid its hull (`LONGSHIP_HULL`),
   beached between the roads;
 - `nordprop` (one variant each): 1 runestones (RUNE_GLOW), 2 braziers, 4 shield racks,
   8 palisade sections (24 units, SECTION px), 16 the gate (driven through, solid
@@ -3208,6 +3218,19 @@ north-east corner, the grid. 4 263 px (the ring: 3 700). On the island: the high
   the island's own squares with a deck's point at a corner (`detour_courses`'
   `_DECKS`, DECK_CELL, DECK_EDGE: the sheer facets are all in them), in place of a
   margin round the decks, and the planks reach DECK_ONTO 20 to 26 px onto the bank.
+- After 0.1.17. A strip of bare rock showed between the stone and the planks at the
+  bridges' bank ends (1 to 18 px: the squares stand out of the deck as the island's
+  grid has them): the planks now reach past the last of those squares across the
+  lane (`bank_reach`: DECK_SEAL 42 px each side of the axis, PLANKS_OVER 2 px more),
+  33 to 45 px onto the bank, their spans still within DECK_FIT; the line, the decks
+  and the stone unchanged. In free driving, a fall from a bridge behind a tunnel put
+  the kart back on the bank before the passage's first bridge: the last safe place
+  on a passage (a bridge, an `open` tunnel, SAFE_PORTAL round its portals) is now
+  its axis abreast of the kart (hub-tunnels.ts `passageAxis`, PASSAGE_REACH 240 px
+  past the portals, PASSAGE_HALF 40 px off it), facing along it the kart's way, at
+  the kart's height: back in the tunnel or on the deck it fell from. In a race the
+  fall already put it back on its level (checked again: the high bridge at 154 px,
+  the low one at 66 px).
 - `divider`: a low wall of rune blocks (`valhalla_decor.py`, solid) between the last
   ramp and the grid's straight, 45 px apart side by side there; a wall of the race's
   grounds too (`circuit_races.py` DIVIDER_HALF: no checkpoint's line drawn across).
@@ -3797,7 +3820,11 @@ width, height}]); each decal keeps its rectangle there (`page`, `rect`: x, y, wi
 height texels), with its map place, size and fade. The images are copied byte for byte.
 
 - Pages: ATLAS_MAX 4096 texels a side at most (every WebGL 2 phone takes it), cut down
-  to what they hold (no square nor power of two needed). Packing: biggest first, each
+  to what they hold (no square nor power of two needed). On the phone profile
+  (hub-profile.ts `decalScale` 0.5) the game draws each page at half its size on a
+  canvas before uploading it, its rectangles and sizes halved with it (a quarter of
+  the graphics memory: Gorge rouage's setts 1 792² -> 896² texels); the other profiles
+  load them whole. Packing: biggest first, each
   at the lowest place along the page's skyline, then leftmost, on an ATLAS_ALIGN (64)
   grid; a new page when full.
 - No bleeding: each image starts on the 64 grid, padded to a multiple of 64 by its last

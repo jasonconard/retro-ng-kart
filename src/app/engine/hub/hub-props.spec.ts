@@ -30,6 +30,7 @@ import {
   FLOOR_PROPS,
   HUB_PROP_SCALE,
   LIFT_ZERO,
+  LONGSHIP_HULL,
   propSlope,
   propVariant,
   SLOPE_CODES,
@@ -977,8 +978,13 @@ describe("hub props: Valhalla's hall of the fallen", () => {
     expect(hall.bright).toBeGreaterThan(20);
   });
 
-  it("builds the longship on its rollers within its solid, its sail high", () => {
-    expect(SOLID_VARIANTS["longhall"][2]).toEqual([10, 34]);
+  it("builds the longship on its rollers within its room, its sail high", () => {
+    // (its solid its hull's boxes, island.ts LONGSHIP_HULL, within half 10 x 34)
+    expect(SOLID_VARIANTS["longhall"][2]).toBe(LONGSHIP_HULL);
+    for (const [x, y, hx, hy] of LONGSHIP_HULL) {
+      expect(Math.abs(x) + hx).toBeLessThanOrEqual(10);
+      expect(Math.abs(y) + hy).toBeLessThanOrEqual(34);
+    }
     const ship = variant("longhall", 2);
     expect(ship.x).toBeLessThanOrEqual(10);
     expect(ship.y).toBeLessThanOrEqual(34);
