@@ -9,6 +9,7 @@ import { decalSurface } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
+import { HubLamps } from "./hub-lamps";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
@@ -233,6 +234,8 @@ const LAND_STEP = 32;
 /** The kart's shaking camera in an earthquake (px) */
 const QUAKE_SHAKE = 7;
 
+/** The kart's sprite's middle over its foot (px: the mine's lanterns light it there) */
+const KART_MIDDLE = 3.5;
 /** The kart's sprite is never darker than this (night) */
 const MIN_KART_LIGHT = 0.32;
 
@@ -358,6 +361,8 @@ export class HubService {
   private sky: HubSky | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
+  /** The player's kart's own: in the mine, by its lanterns (hub-lamps.ts) */
+  private readonly playerLight = new Color();
   /** Where the chase camera looks (the kart, ahead of it) */
   private readonly lookTarget = new Vector3();
   private profile: HubProfile = HUB_PROFILES.desktop;
@@ -373,6 +378,8 @@ export class HubService {
   private lightsAt = [Number.NaN, Number.NaN, 0];
   /** What the kart stirs wading (spray, foam ring), its sprite's waterline */
   private wake: WadeWake | null = null;
+  /** The mine's lanterns' real lights near the kart (hub-lamps.ts) */
+  private lamps: HubLamps | null = null;
   private wadeLine: WadeLine | null = null;
   /** The shallows' depth share under the kart (0: out of them), how deep it is drawn */
   private wade = 0;
@@ -893,6 +900,8 @@ export class HubService {
     this.wake?.dispose();
     this.wake = null;
     setHubHeadlights(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+    this.lamps?.dispose();
+    this.lamps = null;
     this.wadeLine = null;
     this.wade = 0;
     this.sink = 0;
@@ -1054,6 +1063,7 @@ export class HubService {
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
+    this.lamps = new HubLamps(island, profile.localLights);
     this.props = new HubProps(
       island,
       scene,
@@ -1876,6 +1886,7 @@ export class HubService {
       fall.visible &&
         !(this.features?.antiGravity()?.onWall(x, y, ground) ?? false)
     );
+    this.lamps?.update(Math.min(0.1, delta / 1000), x, y, ground);
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
@@ -2042,10 +2053,16 @@ export class HubService {
       .add(sky.moon.clone().multiplyScalar(Math.max(0, sky.moonDir.z) * 0.7));
     const design = this.player?.design;
     if (design) {
+      // (in the mine: out of the sun, by its lanterns' light)
+      const at = design.obj?.position;
+      const own = this.playerLight.copy(light);
+      if (at) {
+        this.lamps?.tint(own, at.x, at.y, at.z + KART_MIDDLE);
+      }
       design.material.color.setRGB(
-        Math.min(1, Math.max(MIN_KART_LIGHT, light.r * 1.05)),
-        Math.min(1, Math.max(MIN_KART_LIGHT, light.g * 1.05)),
-        Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
+        Math.min(1, Math.max(MIN_KART_LIGHT, own.r * 1.05)),
+        Math.min(1, Math.max(MIN_KART_LIGHT, own.g * 1.05)),
+        Math.min(1, Math.max(MIN_KART_LIGHT, own.b * 1.05))
       );
     }
   }

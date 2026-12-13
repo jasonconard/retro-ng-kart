@@ -1,0 +1,326 @@
+import { Color } from "three";
+import {
+  HUB_LIGHT,
+  HUB_LOCAL_LIGHTS,
+  LOCAL_LIGHT_COLOR,
+  LOCAL_LIGHT_FALL,
+  UNDER_AMBIENT,
+} from "./hub-light";
+import { GORGE_MINE } from "./hub-props";
+import { IslandTunnel, propGround } from "./hub-tunnels";
+import type { Island } from "./island";
+
+/** The lanterns' type (Gorge rouage's mine, tools/hub/gorge_mine.py) */
+const LAMP_TYPE = "gorgemine";
+/** A light's reach (px): nothing lit beyond */
+export const LAMP_REACH = 140;
+/** A light's strength (its color times this at the lantern) */
+export const LAMP_STRENGTH = 1.7;
+/** px: a light hangs this far in front of its lantern (off the wall it hangs on) */
+const LAMP_OUT = 6;
+/** The lanterns looked up within this distance of the kart (map px) */
+const LOOK_REACH = 420;
+/** ... again when the kart moved this far, or after this long (s: the regions load) */
+const LOOK_STEP = 24;
+const LOOK_EVERY = 0.5;
+/** A light fades in or out in this long (s): no jump as they pass from one to another */
+const FADE = 0.45;
+/** The lights and the shade come on this close to the underground (map px) */
+const NEAR = 180;
+/** ... and fade in or out in this long (s) */
+const ON_FADE = 0.6;
+/** The underground's box: past its galleries' walls (px), its soft edge inward */
+const UNDER_PAST = 24;
+const UNDER_SOFT = 24;
+/** Its floor's and top's heights over the galleries' floor (px: under the rock) */
+const UNDER_LOW = -6;
+const UNDER_HIGH = 20;
+/** The kart (a sprite facing the camera): the share of a light's incidence it gets */
+const KART_INCIDENCE = 0.75;
+
+interface LampSlot {
+  /** The lantern's key (its world place, rounded), "" free */
+  key: string;
+  x: number;
+  y: number;
+  z: number;
+  /** 0..1: its fade */
+  w: number;
+}
+
+/**
+ * The mine's lanterns lighting it for real: a small pool of lights (the profile's
+ * `localLights`, at most HUB_LOCAL_LIGHTS: the shaders' fixed count, no recompiling)
+ * hung on the lanterns nearest the kart, passed from one to the next as it drives
+ * (each fading out, the next fading in), on only while the kart is in the mine or at
+ * its mouth (hub-light.ts HUB_LOCAL_GLSL: their light on every lit facet, the walls,
+ * the floor, its rails, the wagons; the kart's sprite tinted here). Under the rock
+ * the sun and the moon are kept out (the galleries' box, uUnderBox): the lanterns
+ * make the light there. Elsewhere on the island nothing is computed.
+ */
+export class HubLamps {
+  private readonly slots: LampSlot[];
+  private readonly type: number;
+  /** The galleries' box (map px), their floor; null: no mine */
+  private readonly box: [number, number, number, number] | null = null;
+  private readonly floor: number = 0;
+  private readonly top: number = 0;
+  private lamps: { key: string; x: number; y: number; z: number }[] = [];
+  private lookAt: [number, number, number] = [Infinity, Infinity, -Infinity];
+  private time = 0;
+  private on = 0;
+
+  constructor(
+    private readonly island: Island,
+    count: number
+  ) {
+    this.type = island.info.propTypes.indexOf(LAMP_TYPE);
+    this.slots = Array.from(
+      { length: Math.max(0, Math.min(HUB_LOCAL_LIGHTS, count)) },
+      () => ({ key: "", x: 0, y: 0, z: 0, w: 0 })
+    );
+    const galleries = (island.info.tunnels ?? []).filter(
+      (t) => t.roof !== undefined
+    );
+    if (galleries.length > 0 && this.type >= 0) {
+      this.box = underBox(galleries);
+      this.floor = Math.min(...galleries.map((t) => Math.min(t.a[2], t.b[2])));
+      this.top =
+        Math.max(
+          ...galleries.map((t) => Math.max(t.a[2], t.b[2]) + (t.roof ?? 0))
+        ) + UNDER_HIGH;
+      const [x0, y0, x1, y1] = this.box;
+      // (world: y = -map y)
+      HUB_LIGHT.uUnderBox.value.set(x0, -y1, x1, -y0);
+      HUB_LIGHT.uUnderZ.value.set(this.floor + UNDER_LOW, this.top, UNDER_SOFT);
+    }
+    HUB_LIGHT.uLocalOn.value.set(0, LAMP_REACH, this.top, 0);
+  }
+
+  /** The lights in use (the profile's count) */
+  get count(): number {
+    return this.slots.length;
+  }
+
+  /** 0..1: how much the lights and the shade are on */
+  get level(): number {
+    return this.on;
+  }
+
+  /** The lights in use now: their world place and strength */
+  lights(): { x: number; y: number; z: number; w: number }[] {
+    return this.slots
+      .filter((s) => s.key !== "" && s.w > 0)
+      .map((s) => ({ x: s.x, y: s.y, z: s.z, w: s.w * this.on }));
+  }
+
+  /** Each frame: the kart at map (x, y), its ground `h`; dt in s */
+  update(dt: number, x: number, y: number, h: number) {
+    const box = this.box;
+    const uniforms = HUB_LIGHT;
+    if (!box || this.slots.length === 0) {
+      uniforms.uLocalOn.value.x = 0;
+      uniforms.uLocalOn.value.w = 0;
+      return;
+    }
+    this.time += dt;
+    const [x0, y0, x1, y1] = box;
+    const near =
+      x >= x0 - NEAR &&
+      x <= x1 + NEAR &&
+      y >= y0 - NEAR &&
+      y <= y1 + NEAR &&
+      h <= this.top;
+    this.on = step(this.on, near ? 1 : 0, dt / ON_FADE);
+    if (this.on <= 0) {
+      for (const slot of this.slots) {
+        slot.key = "";
+        slot.w = 0;
+      }
+      uniforms.uLocalOn.value.x = 0;
+      uniforms.uLocalOn.value.w = 0;
+      return;
+    }
+    const [lx, ly, lt] = this.lookAt;
+    if (
+      Math.hypot(x - lx, y - ly) >= LOOK_STEP ||
+      this.time - lt >= LOOK_EVERY
+    ) {
+      this.lookAt = [x, y, this.time];
+      this.lamps = this.lanterns(x, y);
+    }
+    // (the nearest lanterns wanted, the others let go)
+    const wx = x;
+    const wy = -y;
+    const wanted = this.lamps
+      .map((lamp) => ({ lamp, d: Math.hypot(lamp.x - wx, lamp.y - wy) }))
+      .filter((e) => e.d < LAMP_REACH + LOOK_STEP * 2)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, this.slots.length)
+      .map((e) => e.lamp);
+    const keys = new Set(wanted.map((lamp) => lamp.key));
+    const rate = dt / FADE;
+    for (const slot of this.slots) {
+      if (slot.key === "") {
+        continue;
+      }
+      slot.w = step(slot.w, keys.has(slot.key) ? 1 : 0, rate);
+      if (slot.w <= 0 && !keys.has(slot.key)) {
+        slot.key = "";
+      }
+    }
+    for (const lamp of wanted) {
+      if (this.slots.some((s) => s.key === lamp.key)) {
+        continue;
+      }
+      const free = this.slots.find((s) => s.key === "");
+      if (!free) {
+        break;
+      }
+      Object.assign(free, lamp, { w: 0 });
+    }
+    const values = uniforms.uLocalLights.value;
+    this.slots.forEach((slot, i) => {
+      values[i].set(
+        slot.x,
+        slot.y,
+        slot.z,
+        slot.key === "" ? 0 : slot.w * this.on * LAMP_STRENGTH
+      );
+    });
+    uniforms.uLocalOn.value.set(
+      this.slots.length,
+      LAMP_REACH,
+      this.top,
+      this.on
+    );
+  }
+
+  /**
+   * The kart's sprite's color (its light as a facet facing the sky's, `out`) in the
+   * mine: out of the sun, lit by the lanterns near it (world x, y, z of its middle)
+   */
+  tint(out: Color, x: number, y: number, z: number): Color {
+    if (this.on <= 0 || !this.box) {
+      return out;
+    }
+    const [x0, y0, x1, y1] = this.box;
+    const my = -y;
+    const inside =
+      soft(x - x0) *
+      soft(x1 - x) *
+      soft(my - y0) *
+      soft(y1 - my) *
+      (z >= this.floor + UNDER_LOW && z <= this.top ? 1 : 0);
+    out.multiplyScalar(1 - this.on * inside * (1 - UNDER_AMBIENT));
+    let sum = 0;
+    for (const slot of this.slots) {
+      if (slot.key === "" || slot.w <= 0) {
+        continue;
+      }
+      const d = Math.hypot(slot.x - x, slot.y - y, slot.z - z);
+      const k = Math.max(1 - d / LAMP_REACH, 0);
+      sum +=
+        ((slot.w * this.on * LAMP_STRENGTH * k * k) /
+          (1 + d * d * LOCAL_LIGHT_FALL)) *
+        KART_INCIDENCE;
+    }
+    return out.setRGB(
+      out.r + LOCAL_LIGHT_COLOR[0] * sum,
+      out.g + LOCAL_LIGHT_COLOR[1] * sum,
+      out.b + LOCAL_LIGHT_COLOR[2] * sum
+    );
+  }
+
+  /** Off (the hub left) */
+  dispose() {
+    HUB_LIGHT.uLocalOn.value.set(0, 1, 0, 0);
+    HUB_LIGHT.uUnderZ.value.set(0, 0, 0);
+    for (const value of HUB_LIGHT.uLocalLights.value) {
+      value.set(0, 0, 0, 0);
+    }
+  }
+
+  /** The lanterns of the regions loaded near map (x, y): their lights' world places */
+  private lanterns(x: number, y: number) {
+    const island = this.island;
+    const bits = GORGE_MINE.lanterns.reduce((all, [bit]) => all | bit, 0);
+    const out: { key: string; x: number; y: number; z: number }[] = [];
+    for (const prop of island.propsNear(this.type, bits, x, y, LOOK_REACH)) {
+      const variant = prop.hue ?? 0;
+      const cos = Math.cos(prop.rotation);
+      const sin = Math.sin(prop.rotation);
+      const ground = propGround(island, prop) - 0.5;
+      for (const [bit, mx, my, mz] of GORGE_MINE.lanterns) {
+        if ((variant & bit) === 0) {
+          continue;
+        }
+        // (hung LAMP_OUT px off its wall, toward the gallery's middle: x to 0; the
+        // mouth's out in front of its face, +y)
+        const off = LAMP_OUT / prop.scale;
+        const lx =
+          bit === GORGE_MINE.bits.mouth ? mx : mx - Math.sign(mx) * off;
+        const ly = bit === GORGE_MINE.bits.mouth ? my + off : my;
+        const s = prop.scale;
+        const wx = prop.x + s * (lx * cos - ly * sin);
+        const wy = -prop.y + s * (lx * sin + ly * cos);
+        const wz = ground + s * mz;
+        out.push({
+          key: `${Math.round(wx)},${Math.round(wy)},${Math.round(wz)}`,
+          x: wx,
+          y: wy,
+          z: wz,
+        });
+      }
+    }
+    return out;
+  }
+}
+
+/** A value stepped toward its target by at most `rate` */
+function step(value: number, target: number, rate: number): number {
+  return value < target
+    ? Math.min(target, value + rate)
+    : Math.max(target, value - rate);
+}
+
+/** The soft edge's ramp (px inside the box's edge) */
+function soft(inside: number): number {
+  const t = Math.min(1, Math.max(0, inside / UNDER_SOFT));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * The galleries' box (map px: x0, y0, x1, y1): their bands, past their shut ends and
+ * their sides by UNDER_PAST (the walls), not past an open end (the mouth: the bank
+ * in front of it in the sun)
+ */
+export function underBox(
+  galleries: IslandTunnel[]
+): [number, number, number, number] {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const t of galleries) {
+    const dx = t.b[0] - t.a[0];
+    const dy = t.b[1] - t.a[1];
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+    const across = t.width + UNDER_PAST;
+    const [shutA, shutB] = t.shut ?? [true, true];
+    const ends: [number, number, number][] = [
+      [t.a[0], t.a[1], shutA ? -UNDER_PAST : 0],
+      [t.b[0], t.b[1], shutB ? UNDER_PAST : 0],
+    ];
+    for (const [ex, ey, past] of ends) {
+      for (const side of [-1, 1]) {
+        const px = ex + ux * past - uy * across * side;
+        const py = ey + uy * past + ux * across * side;
+        x0 = Math.min(x0, px);
+        y0 = Math.min(y0, py);
+        x1 = Math.max(x1, px);
+        y1 = Math.max(y1, py);
+      }
+    }
+  }
+  return [x0, y0, x1, y1];
+}

@@ -67,6 +67,12 @@ export interface HubProfile {
    * page at 1, ~4 MB of ~21 MB at 0.5)
    */
   decalScale: number;
+  /**
+   * The mine's lanterns lighting it for real (hub-lamps.ts): the lights in use near the
+   * kart in it (at most HUB_LOCAL_LIGHTS, the shaders' fixed count; 0: their light
+   * painted only by their glowing lanterns)
+   */
+  localLights: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -94,6 +100,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     wakePoints: 24,
     tramplePoints: 0,
     decalScale: 0.5,
+    localLights: 3,
   },
   tablet: {
     id: "tablet",
@@ -119,6 +126,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     wakePoints: 40,
     tramplePoints: 4,
     decalScale: 1,
+    localLights: 4,
   },
   desktop: {
     id: "desktop",
@@ -144,6 +152,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     wakePoints: 56,
     tramplePoints: 7,
     decalScale: 1,
+    localLights: 6,
   },
   ultra: {
     id: "ultra",
@@ -169,6 +178,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     wakePoints: 64,
     tramplePoints: 7,
     decalScale: 1,
+    localLights: 6,
   },
 };
 
