@@ -73,6 +73,11 @@ export interface HubProfile {
    * painted only by their glowing lanterns)
    */
   localLights: number;
+  /**
+   * Gorge rouage's pixel-art grain on a few props (hub-materials.ts: one texture read
+   * more per fragment of their marked faces; false: their plain colors)
+   */
+  materialGrain: boolean;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -101,6 +106,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     tramplePoints: 0,
     decalScale: 0.5,
     localLights: 3,
+    materialGrain: true,
   },
   tablet: {
     id: "tablet",
@@ -127,6 +133,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     tramplePoints: 4,
     decalScale: 1,
     localLights: 4,
+    materialGrain: true,
   },
   desktop: {
     id: "desktop",
@@ -153,6 +160,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     tramplePoints: 7,
     decalScale: 1,
     localLights: 6,
+    materialGrain: true,
   },
   ultra: {
     id: "ultra",
@@ -179,6 +187,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     tramplePoints: 7,
     decalScale: 1,
     localLights: 6,
+    materialGrain: true,
   },
 };
 
