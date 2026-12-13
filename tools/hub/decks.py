@@ -168,11 +168,9 @@ GRADES = {"gorge-raccourci": 0.75}
 #: relief touched): from the west ramp's top east to the track's cornice (until the
 #: wall of step 5 is the way up). A stake with its pennant (fords.py's mark: `gardenprop`, variant 16) every
 #: WAY_STEP px, WAY_SIDE px to the right of the way; their scale
-WAYS = [
-    # (step 4: the track is laid on the plateau; the stakes only lead from the ramp's
-    # top to its cornice)
-    [(18900, 17380), (19070, 17380)],
-]
+# (step 7: none left. The ramp is gone, the way up is the track's own: its wall, its
+# lacets)
+WAYS = []
 WAY_TYPE, WAY_VARIANT = "gardenprop", 16
 WAY_STEP = 56.0
 WAY_SIDE = 58.0
