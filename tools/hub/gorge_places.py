@@ -211,8 +211,11 @@ CLIMB = 0.8
 REACH = 2600
 SHEET_MARGIN = 12.0
 
-#: The animals (wildlife.py's way): kind -> (grid px, keep, (scale from, to), hues)
-MARMOTS = (520, 0.6, (40, 46), (0, 1))
+#: The animals (wildlife.py's way): kind -> (grid px, keep, (scale from, to), hues).
+#: The marmots bigger than life to be seen from the kart on the wide plateaus (a
+#: marmot ~5.4 model units long: ~4.6 px at 57 %, about a fox's body; standing up on
+#: its watch, about the kart's height; at 40-46 % they were lost in the grass)
+MARMOTS = (520, 0.6, (54, 60), (0, 1))
 DIPPERS = (260, 0.7, (44, 50), (0,))
 FALCONS = (900, 0.55, (46, 52), (0, 1))
 #: ...where: the marmots on the plateaus' gentle grass (px per px; this high at least,
@@ -248,6 +251,15 @@ def to_map(x, y, turn, scale, u, v):
     side, front = _frame(turn)
     k = DRAWN * scale / 100.0
     return (x + (side[0] * u + front[0] * v) * k, y + (side[1] * u + front[1] * v) * k)
+
+
+def light_spots():
+    """The places' lanterns warming the ground at night: (x, y map px: the lamp under
+    its arm, hub-props.ts houseLantern), scale % each (gorge_works.py light)"""
+    return [to_map(x, y, turn, scale, 0.0, 2.4) + (scale,)
+            for place in PLACES
+            for name, variant, x, y, turn, scale in place["pieces"]
+            if (name, variant) == (HOUSE, LANTERN)]
 
 
 def pieces(prop_types):

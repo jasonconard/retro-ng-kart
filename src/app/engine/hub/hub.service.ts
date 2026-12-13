@@ -469,7 +469,12 @@ export class HubService {
       this.applyProfile();
       this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
       // (before the ground's materials: their shader paints the circuits' ground)
-      setHubDecals(ISLAND, island.info.decals, island.info.decalPages);
+      setHubDecals(
+        ISLAND,
+        island.info.decals,
+        island.info.decalPages,
+        this.profile.decalScale
+      );
       setHubGlow(ISLAND, island.info.glow);
       // (the sites' names on the signposts' arrows)
       // (but a site no signpost points to, Gorge rouage's race: not one of the
