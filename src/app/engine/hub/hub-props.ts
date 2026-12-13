@@ -23063,7 +23063,8 @@ export const GORGE_MINE = {
   /**
    * The air shaft (its segment, `shaft`): the hole in the roof (half), its top over
    * the floor, the foot of the daylight falling down it; the daylight's real light
-   * (hub-lamps.ts: a cold light under the hole, by day, a faint one by moonlight)
+   * (hub-lamps.ts: a cold light under the hole, by day, a faint one by moonlight);
+   * its timber set's y (toward its way in: off the hole and the lift's run)
    */
   /**
    * The ground the mouth lays in front of its face (half wide, out): over the island's
@@ -23081,7 +23082,7 @@ export const GORGE_MINE = {
    * it, its edges in the relief)
    */
   lining: { side: 48, top: 50, cheek: [25.3, 33], out: 8.4, low: 14, lid: 20 },
-  shaft: { hole: 6, top: 48, foot: [2, -2.5], light: [1, -1, 20] },
+  shaft: { hole: 6, top: 48, foot: [2, -2.5], light: [1, -1, 20], set: 10 },
   /**
    * The mine's life, moved on the hub's clock in the vertex shader (mineMaterial; each
    * cycle a divisor of its wrap, each piece at its own moment):
@@ -23405,8 +23406,11 @@ function mineVeins(
   }
 }
 
-/** A segment of gallery (32 long): its walls, floor, rails, roof, timber set */
-function mineSegment(b: LowPolyBuilder, roof = true) {
+/**
+ * A segment of gallery (32 long): its walls, floor, rails, roof, timber set (across it
+ * at `set`: its middle, but the shaft's off its hole, the lift's run)
+ */
+function mineSegment(b: LowPolyBuilder, roof = true, set = 0) {
   const { wall, seg } = GORGE_MINE;
   mineWall(b, -1, -seg, seg);
   mineWall(b, 1, -seg, seg);
@@ -23414,7 +23418,7 @@ function mineSegment(b: LowPolyBuilder, roof = true) {
   if (roof) {
     mineRoof(b, wall, -seg, seg, GORGE_MINE.roof);
   }
-  mineSet(b, 0, wall, GORGE_MINE.roof);
+  mineSet(b, set, wall, GORGE_MINE.roof);
 }
 
 /**
@@ -23424,8 +23428,10 @@ function mineSegment(b: LowPolyBuilder, roof = true) {
  */
 function mineShaft(b: LowPolyBuilder) {
   const { wall, seg, roof } = GORGE_MINE;
-  const { hole, top } = GORGE_MINE.shaft;
-  mineSegment(b, false);
+  const { hole, top, set } = GORGE_MINE.shaft;
+  // (its timber set toward its way in, off the hole: the lift's cage comes down the
+  // hole to under the roof, a cap across it would cut through it)
+  mineSegment(b, false, set);
   // (the roof round the hole)
   mineRoof(b, wall, -seg, -hole, roof);
   mineRoof(b, wall, hole, seg, roof);
