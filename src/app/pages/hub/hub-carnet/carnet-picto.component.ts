@@ -135,6 +135,22 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M24 6c5 0 8 4 8 9c4 5 5 12 4 18c-1 5-5 9-12 9s-11-4-12-9c-1-6 0-13 4-18c0-5 3-9 8-9zM18 18c-2 6-2 14 1 20M30 18c2 6 2 14-1 20M12 22l-5 10M36 22l5 10M18 42l-3 2h6M30 42l3 2h-6M22 14l2 3l2-3",
     fill: "M20 10a1.1 1.1 0 1 0 0.1 0zM28 10a1.1 1.1 0 1 0 0.1 0z",
   },
+  // (Gorge rouage's: a marmot standing up, a dipper on its stone, a falcon gliding)
+  marmot: {
+    lines:
+      "M18 12a6 5 0 1 0 12 0a6 5 0 1 0-12 0zM19 8l-1-3M29 8l1-3M22 15h4M17 20c-2 6-2 14 1 19h12c3-5 3-13 1-19c-2-2-5-3-7-3s-5 1-7 3zM19 24l3 3M29 24l-3 3M18 39l-3 2M30 39l3 2M30 37c5 0 8 2 9 5",
+    fill: "M21 11a1.1 1.1 0 1 0 0.1 0zM27 11a1.1 1.1 0 1 0 0.1 0z",
+  },
+  dipper: {
+    lines:
+      "M12 26c0-6 5-10 11-10c4 0 7 2 8 5l6 1l-6 2c0 6-5 10-11 10c-5 0-8-4-8-8zM12 24l-5-7M26 24c2 2 2 5 0 7M20 34v4M25 34v4M10 39c4-3 24-3 28 0c-4 4-24 4-28 0z",
+    fill: "M28 20a1.1 1.1 0 1 0 0.1 0z",
+  },
+  falcon: {
+    lines:
+      "M24 10c2 0 3 2 3 4v14l3 8h-12l3-8v-14c0-2 1-4 3-4zM21 18c-6-1-13 1-18 6c6-1 12 0 18 3M27 18c6-1 13 1 18 6c-6-1-12 0-18 3M23 9l1-2l1 2M20 36l-2 4M28 36l2 4",
+    fill: "M22.6 12a0.9 0.9 0 1 0 0.1 0zM25.4 12a0.9 0.9 0 1 0 0.1 0z",
+  },
 };
 
 /** An animal's picto (the notebook's Faune tab): white lines, a few filled bits */

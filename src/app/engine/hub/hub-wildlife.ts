@@ -731,6 +731,165 @@ function penguin(b: LowPolyBuilder, part: Part, k: number) {
 const penguinAngle = (k: number, seed: number, t: number) =>
   (seed > 0.5 ? 1 : -1) * (t * 0.1 - k * 0.55) + seed * TAU;
 
+// ---- Gorge rouage's animals (tools/hub/gorge_places.py) ----
+
+const MARMOT = "#a07a52";
+const MARMOT_DARK = "#6e5236";
+const MARMOT_PALE = "#dcc6a2";
+const EARTH = "#7a5a3e";
+const DIPPER = "#4a3a30";
+const STONE = "#8c857a";
+const FALCON = "#c8743e";
+const FALCON_DARK = "#7a4024";
+const FALCON_PALE = "#f0dcb4";
+
+/**
+ * A marmot on all fours facing +x (~5.4 long with its tail, its hips at x -1.4): the
+ * first of the pair stands up on them (pitched up round MARMOT_HIP), the second runs
+ */
+function marmot(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.blob([0, 0, 1.2], 1.75, 1.15, MARMOT, 0.12);
+    b.box([0.6, 0, 0.2], 1.6, 1.4, 1.1, 0, MARMOT_PALE);
+    for (const x of [-1.1, 1.1]) {
+      for (const y of [-0.7, 0.7]) {
+        b.box([x, y, 0], 0.55, 0.45, 0.6, 0, MARMOT_DARK);
+      }
+    }
+  });
+  part(k, HEAD, () => {
+    b.blob([2.1, 0, 1.7], 0.85, 0.75, MARMOT, 0.1);
+    b.box([2.85, 0, 1.4], 0.5, 0.7, 0.5, 0, MARMOT_PALE);
+    b.box([3.15, 0, 1.75], 0.2, 0.3, 0.25, 0, DARK);
+    for (const y of [-0.45, 0.45]) {
+      b.box([1.9, y, 2.3], 0.3, 0.25, 0.3, 0, MARMOT_DARK);
+      b.box([2.55, y * 0.75, 1.95], 0.12, 0.2, 0.2, 0, DARK);
+    }
+  });
+  part(k, TAIL, () => {
+    b.prism([-1.6, 0, 1], [-2.6, 0, 0.5], 0.4, 0.25, 4, MARMOT_DARK);
+  });
+}
+
+/** Its burrow's mound (a third member, still): earth round a dark hole */
+function burrow(b: LowPolyBuilder, part: Part) {
+  part(2, BODY, () => {
+    b.blob([0, 0, -0.7], 2.6, 1.2, EARTH, 0.3);
+    b.box([0.2, 0, 0.45], 1.6, 1.6, 0.06, 0, DARK);
+  });
+}
+
+/** Numbers written for GLSL (floats) */
+const glslList = (values: readonly number[]) =>
+  values.map((v) => v.toFixed(2)).join(", ");
+
+/** The sentinel's hips (pitched up round them), its place by the burrow */
+const MARMOT_HIP = [-1.4, 0, 0.3] as const;
+const MARMOT_WATCH = [-2.4, 2.6] as const;
+/** The forager's grazing spot (along x from the burrow) */
+const MARMOT_FIELD = 7;
+
+/** The forager's cycle: where along x (0: the burrow), how far down in it */
+const marmotRun = (seed: number, t: number) => {
+  const c = fract(t * 0.05 + seed * 3);
+  const home = smoothstep(0.42, 0.5, c) * (1 - smoothstep(0.88, 0.96, c));
+  const down =
+    smoothstep(0.5, 0.54, c) * (1 - smoothstep(0.62, 0.68, c)) * 4.2 +
+    smoothstep(0.62, 0.68, c) * (1 - smoothstep(0.8, 0.85, c)) * 1.6;
+  return { c, x: MARMOT_FIELD * (1 - home), down, out: down < 3 };
+};
+
+/** A dipper facing +x, perched on its stone (a second member, still): ~3.6 long */
+function dipper(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.blob([0, 0, 1.3], 1.15, 0.95, DIPPER, 0.08);
+    b.blob([1.15, 0, 1.95], 0.6, 0.55, DIPPER, 0.06);
+    b.box([0.95, 0, 1.15], 0.5, 0.9, 0.9, 0, FUR_PALE);
+    b.prism([1.6, 0, 1.95], [2.2, 0, 1.85], 0.18, 0.03, 3, DARK);
+    b.box([1.45, 0.3, 2.1], 0.12, 0.12, 0.12, 0, FUR_PALE);
+    b.box([1.45, -0.3, 2.1], 0.12, 0.12, 0.12, 0, FUR_PALE);
+    b.tri([-0.9, 0, 1.5], [-1.9, -0.35, 1.9], [-1.9, 0.35, 1.9], DIPPER, true);
+    for (const y of [-0.3, 0.3]) {
+      b.prism([0, y, 0.6], [0.1, y, -0.1], 0.08, 0.08, 3, DARK);
+    }
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.6, 0.5 * y, 1.6],
+        [-0.8, 0.5 * y, 1.5],
+        [-0.3, 2.2 * y, 1.6],
+        FUR_DARK,
+        true
+      );
+    }
+  });
+  part(1, BODY, () => {
+    b.blob([0, 0, -0.7], 1.7, 0.75, STONE, 0.25);
+  });
+}
+
+/** Its flight along the bank and back (0..1 of it: flying, else perched, bobbing) */
+const dipperFlight = (seed: number, t: number) =>
+  clamp01((fract(t * 0.07 + seed * 5) - 0.7) / 0.18);
+
+/**
+ * A falcon facing +x, its long pointed wings spread along y (~13 across), its tail
+ * fanned
+ */
+function falcon(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.prism([-1.8, 0, 0], [1.6, 0, 0.1], 0.75, 0.6, 5, FALCON);
+    b.blob([2, 0, 0.3], 0.6, 0.55, FALCON_DARK, 0.06);
+    b.prism([2.5, 0, 0.25], [3, 0, -0.1], 0.2, 0.03, 3, DARK);
+    b.box([1.2, 0, -0.65], 1.2, 0.8, 0.4, 0, FALCON_PALE);
+    b.box([2.3, 0.4, 0.45], 0.12, 0.12, 0.12, 0, EYE);
+    b.box([2.3, -0.4, 0.45], 0.12, 0.12, 0.12, 0, EYE);
+  });
+  part(0, TAIL, () => {
+    b.tri([-1.6, 0, 0.1], [-4.4, -1.4, 0], [-4.4, 1.4, 0], FALCON_DARK, true);
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [1, 0.5 * y, 0.2],
+        [-1, 0.5 * y, 0.1],
+        [0.2, 3.8 * y, 0.4],
+        FALCON,
+        true
+      );
+      b.tri(
+        [0.2, 3.8 * y, 0.4],
+        [-1, 0.5 * y, 0.1],
+        [-1.6, 4 * y, 0.3],
+        FALCON_DARK,
+        true
+      );
+      b.tri(
+        [0.2, 3.8 * y, 0.4],
+        [-1.6, 4 * y, 0.3],
+        [-1.4, 6.8 * y, 0.5],
+        FALCON_PALE,
+        true
+      );
+    }
+  });
+}
+
+/** Its circle: radius, height over its rim (model units), its turn's speed (rad/s) */
+const FALCON_RING = { radius: 46, z: 70, speed: 0.34 } as const;
+
+const falconPlace = (seed: number, t: number, out: Vector3) => {
+  const dir = seed > 0.5 ? 1 : -1;
+  const a = dir * t * FALCON_RING.speed + seed * TAU;
+  const r = FALCON_RING.radius + 6 * Math.sin(t * 0.13 + seed * 9);
+  return out.set(
+    Math.cos(a) * r,
+    Math.sin(a) * r,
+    FALCON_RING.z + 6 * Math.sin(t * 0.21 + seed * 4)
+  );
+};
+
 /**
  * The animals' types (taken in by hub-props.ts FAUNA): `hubP` from `transformed`,
  * `hubK` the member, `hubSeed`, `hubT`, `uNight`; hubIs(mark) a vertex's part
@@ -1156,6 +1315,112 @@ export const WILDLIFE: Record<string, WildType> = {
         + vec3(cos(hubA) * 6.0, sin(hubA) * 6.0, 0.0);`,
     tints: [[1, 1, 1]],
   },
+  /**
+   * Gorge rouage's (gorge_places.py). A pair by their burrow on the plateaus' grass:
+   * one standing up on its hips, looking round, a whistle (its head jerking up) now
+   * and then, down on all fours a while; the other grazing out in the grass, running
+   * home, gone down the hole, peeking out, off grazing again
+   */
+  marmot: {
+    reach: 11,
+    range: 0.4,
+    build: (b, part) => {
+      for (let k = 0; k < 2; k++) {
+        marmot(b, part, k);
+      }
+      burrow(b, part);
+    },
+    motion: /* glsl */ `
+      vec3 hubB = transformed;
+      vec3 hubNeck = vec3(1.6, 0.0, 1.6);
+      if (hubK > 1.5) {
+        hubP = hubB;
+      } else if (hubK < 0.5) {
+        float hubW = fract(hubT * 0.045 + hubSeed * 7.0);
+        float hubUp = smoothstep(0.0, 0.08, hubW) * (1.0 - smoothstep(0.66, 0.74, hubW));
+        float hubCall = step(0.88, fract(hubT * 0.5 + hubSeed)) * hubUp;
+        hubB = mix(hubB, hubTurn(hubPitch(hubB - hubNeck, 0.4 * hubCall),
+          0.9 * sin(hubT * 0.8 + hubSeed * 5.0) * hubUp) + hubNeck, hubIs(2.0));
+        vec3 hubHip = vec3(${glslList(MARMOT_HIP)});
+        hubB = hubPitch(hubB - hubHip, 1.3 * hubUp) + hubHip;
+        hubP = hubTurn(hubTurn(hubB, 2.0) + vec3(${glslList(MARMOT_WATCH)}, 0.0),
+          hubSeed * 6.2831);
+      } else {
+        float hubC = fract(hubT * 0.05 + hubSeed * 3.0);
+        float hubHome = smoothstep(0.42, 0.5, hubC) * (1.0 - smoothstep(0.88, 0.96, hubC));
+        float hubDown = smoothstep(0.5, 0.54, hubC) * (1.0 - smoothstep(0.62, 0.68, hubC)) * 4.2
+          + smoothstep(0.62, 0.68, hubC) * (1.0 - smoothstep(0.8, 0.85, hubC)) * 1.6;
+        float hubRun = smoothstep(0.42, 0.43, hubC) * (1.0 - smoothstep(0.49, 0.5, hubC))
+          + smoothstep(0.88, 0.89, hubC) * (1.0 - smoothstep(0.95, 0.96, hubC));
+        float hubGraze = 1.0 - smoothstep(0.38, 0.42, hubC) + smoothstep(0.96, 0.98, hubC);
+        float hubBack = step(0.4, hubC) * step(hubC, 0.56);
+        hubB = mix(hubB, hubPitch(hubB - hubNeck, -0.6 * hubGraze
+          * (0.6 + 0.4 * sin(hubT * 3.0 + hubSeed * 4.0))) + hubNeck, hubIs(2.0));
+        hubB.y += hubIs(3.0) * sin(hubT * 2.0) * 0.2;
+        hubB.z += abs(sin(hubT * 14.0)) * 0.6 * hubRun;
+        hubP = hubTurn(hubTurn(hubB, hubBack * 3.1416)
+          + vec3(${MARMOT_FIELD.toFixed(1)} * (1.0 - hubHome), 0.0, -hubDown),
+          hubSeed * 6.2831);
+      }`,
+    // (brown, grey)
+    tints: [
+      [1, 1, 1],
+      [0.86, 0.86, 0.9],
+    ],
+  },
+  /**
+   * On its stone at the torrent's edge, bobbing on its legs as it watches the water;
+   * now and then a quick flight low along the bank, its wings whirring, and back
+   */
+  dipper: {
+    reach: 16,
+    range: 0.4,
+    build: dipper,
+    motion: /* glsl */ `
+      vec3 hubB = transformed;
+      if (hubK > 0.5) {
+        hubP = hubB;
+      } else {
+        float hubF = clamp((fract(hubT * 0.07 + hubSeed * 5.0) - 0.7) / 0.18, 0.0, 1.0);
+        float hubFly = smoothstep(0.0, 0.06, hubF) * (1.0 - smoothstep(0.94, 1.0, hubF));
+        float hubBob = (1.0 - hubFly) * max(0.0, sin(hubT * 7.0))
+          * step(0.3, sin(hubT * 0.9 + hubSeed * 6.0));
+        hubB = hubFlap(hubB, hubIs(1.0), mix(-1.3, sin(hubT * 24.0) * 0.9, hubFly));
+        hubB = hubPitch(hubB, -0.25 * hubBob);
+        hubB.z -= hubBob * 0.3 * step(0.7, transformed.z);
+        float hubOut = sin(3.1416 * hubF);
+        hubP = hubTurn(hubB, step(0.5, hubF) * 3.1416)
+          + vec3(13.0 * hubOut, 0.0, 2.4 * hubOut);
+      }`,
+    tints: [[1, 1, 1]],
+  },
+  /**
+   * A copper falcon gliding in wide circles high over the gorge's rims, banking
+   * into its turn, its circle breathing; a few beats of its wings now and then; gone
+   * to roost at night
+   */
+  falcon: {
+    reach: 96,
+    range: 0.9,
+    build: falcon,
+    motion: /* glsl */ `
+      float hubShown = 1.0 - smoothstep(0.55, 0.85, uNight);
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * hubT * ${FALCON_RING.speed.toFixed(2)} + hubSeed * 6.2831;
+      float hubR = ${FALCON_RING.radius.toFixed(1)} + 6.0 * sin(hubT * 0.13 + hubSeed * 9.0);
+      float hubBeat = smoothstep(0.75, 0.9, sin(hubT * 0.4 + hubSeed * 11.0));
+      vec3 hubB = hubRoll(hubFlap(transformed, hubIs(1.0),
+        mix(0.08 * sin(hubT * 1.3), sin(hubT * 11.0) * 0.6, hubBeat)), -hubDir * 0.42);
+      hubB.y += hubIs(3.0) * sin(hubT * 2.0) * 0.12 * (-1.6 - hubB.x);
+      hubP = (hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * hubR,
+        sin(hubA) * hubR, ${FALCON_RING.z.toFixed(1)} + 6.0 * sin(hubT * 0.21 + hubSeed * 4.0)))
+        * hubShown;`,
+    // (copper, bronze)
+    tints: [
+      [1, 1, 1],
+      [0.84, 0.74, 0.66],
+    ],
+  },
 };
 
 /**
@@ -1337,6 +1602,37 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
       const a = penguinAngle(k, seed, t);
       out.set(Math.cos(a) * 6, Math.sin(a) * 6, 2.3);
       return true;
+    },
+  },
+  marmot: {
+    members: 2,
+    radius: 3,
+    at: (k, seed, t, _night, out) => {
+      if (k === 0) {
+        out.set(MARMOT_WATCH[0], MARMOT_WATCH[1], 2.2);
+        turn(out, seed * TAU);
+        return true;
+      }
+      const run = marmotRun(seed, t);
+      turn(out.set(run.x, 0, 1.2 - run.down), seed * TAU);
+      return run.out;
+    },
+  },
+  dipper: {
+    members: 1,
+    radius: 2.2,
+    at: (_k, seed, t, _night, out) => {
+      const up = Math.sin(Math.PI * dipperFlight(seed, t));
+      out.set(13 * up, 0, 1.3 + 2.4 * up);
+      return true;
+    },
+  },
+  falcon: {
+    members: 1,
+    radius: 7,
+    at: (_k, seed, t, night, out) => {
+      falconPlace(seed, t, out);
+      return night < 0.6;
     },
   },
 };

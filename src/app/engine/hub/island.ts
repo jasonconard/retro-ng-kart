@@ -31,6 +31,11 @@ export interface IslandSite {
    * sites' order): Gorge rouage's race, « Cité rouage », tools/hub/gorge_race.py
    */
   unsigned?: boolean;
+  /**
+   * No column of light over it: a place found by driving round (Gorge rouage's
+   * hamlet, spring, lookout, foundry and mill, tools/hub/gorge_places.py)
+   */
+  quiet?: boolean;
   x: number;
   y: number;
   h: number;
@@ -865,6 +870,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // biggest here)
   gorgeworks: [26, 9.5],
   gorgeprop: [12, 2.6],
+  // (its places' pieces, gorge_places.py: their variants' own, SOLID_VARIANTS, the
+  // foundry's hall's box here)
+  gorgehouse: [13, 9.4],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -928,6 +936,44 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     1024: 2.4,
     2048: [[-1.75, 0, 11.75, 4.5]],
     4096: [[0, 0.5, 11, 3.5]],
+  },
+  // (Gorge rouage's places, hub-props.ts GORGE_HOUSE: a tower-house's and a cottage's
+  // stone base; a footbridge's two trestles (the kart drives under its deck); a
+  // garden's wall and bed; the lookout's bench, spyglass and lantern post (its
+  // flagstones driven over); the spring-house's basin; the foundry's broken walls,
+  // its chimney and furnace (driven into by its open front); a wagon's tub; a heap
+  // of scrap; a lantern's post; a railing)
+  gorgehouse: {
+    1: [5.5, 5.5],
+    2: [5, 5],
+    4: [
+      [-11, 0, 0.6, 2.8],
+      [11, 0, 0.6, 2.8],
+    ],
+    8: [[0, 0.5, 10.4, 2.7]],
+    16: [
+      [0, -2.4, 4, 1.2],
+      [5, 3, 1, 1],
+      [-9, 3, 0.6, 0.6],
+    ],
+    32: 6.2,
+    64: [
+      [-8.7, -8.4, 4.5, 0.6],
+      [0, -8.4, 4.2, 0.6],
+      [8.7, -8.4, 4.5, 0.6],
+      [-12.4, -3.4, 0.6, 5.5],
+      [-12.4, 5.2, 0.6, 3.2],
+      [12.4, -4.6, 0.6, 4.3],
+      [12.4, 3.8, 0.6, 4.1],
+      [-9.4, 8.4, 2.6, 0.6],
+      [10.2, 8.4, 1.6, 0.6],
+      [8.4, -6.2, 2.9, 2.9],
+      [-5, -5.4, 3, 2.2],
+    ],
+    128: [3.9, 4.9],
+    256: 5,
+    512: 0.6,
+    1024: [12, 0.4],
   },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road

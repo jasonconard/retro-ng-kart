@@ -96,6 +96,10 @@ export class HubMarkers {
     this.disposables.push(beam);
 
     for (const site of island.info.sites) {
+      // (a quiet place: no column, found by driving round)
+      if (site.quiet) {
+        continue;
+      }
       const material = this.beamMaterial(site.kind);
       const near = new Mesh(beam, material);
       const far = new Mesh(beam, material);

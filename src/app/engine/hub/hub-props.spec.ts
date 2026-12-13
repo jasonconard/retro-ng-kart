@@ -3,6 +3,7 @@ import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
 import {
   DRAGON_BONE,
+  GORGE_HOUSE,
   GORGE_PROP,
   GORGE_STEAM,
   GORGE_WORKS,
@@ -288,6 +289,10 @@ describe("hub props: the wildlife", () => {
     parrot: [1, true],
     bat: [4, true],
     penguin: [3, true],
+    // (Gorge rouage's: a pair and their burrow, a dipper and its stone, a falcon)
+    marmot: [3, true],
+    dipper: [2, true],
+    falcon: [1, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -314,8 +319,8 @@ describe("hub props: the wildlife", () => {
       expect(triangles, type).toBeLessThanOrEqual(420);
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(16);
-    expect(total).toBeLessThan(2600);
+    expect(Object.keys(WILDLIFE).length).toBe(19);
+    expect(total).toBeLessThan(3000);
   });
 });
 
@@ -3191,5 +3196,57 @@ describe("hub props: Gorge rouage's enriched decor", () => {
     expect(materials.mesh("gorgesteam", 4)?.material).toBe(material);
     expect(SOLID_PROPS["gorgesteam"]).toBeUndefined();
     materials.dispose();
+  });
+});
+
+describe("hub props: Gorge rouage's places", () => {
+  /** A piece's vertices (its bit): their extent, how many glow or light at night */
+  function piece(bit: number) {
+    const geometry = propModel("gorgehouse");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, count: 0, bright: 0, lit: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.count++;
+      const red = color?.getX(i) ?? 0;
+      box.bright += red > 1.5 && red < LAMP - 0.5 ? 1 : 0;
+      box.lit += red > LAMP - 0.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("draws the eleven pieces in one light model, each with its solid", () => {
+    const geometry = propModel("gorgehouse");
+    expect(geometry).toBeTruthy();
+    // (one draw call for the ~50 pieces)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(6000);
+    const solids = SOLID_VARIANTS["gorgehouse"];
+    for (const bit of Object.values(GORGE_HOUSE.bits)) {
+      expect(piece(bit).count, String(bit)).toBeGreaterThan(0);
+      expect(solids[bit], String(bit)).toBeDefined();
+    }
+    // (a tower-house: tall, within its footprint)
+    const tower = piece(GORGE_HOUSE.bits.tower);
+    expect(tower.z).toBeGreaterThan(GORGE_HOUSE.tower.roof);
+    expect(tower.x).toBeLessThanOrEqual(8.7);
+    // (the foundry within its hall's box)
+    const foundry = piece(GORGE_HOUSE.bits.foundry);
+    const [hx, hy] = SOLID_PROPS["gorgehouse"] as [number, number];
+    expect(foundry.x).toBeLessThanOrEqual(hx + 0.6);
+    expect(foundry.y).toBeLessThanOrEqual(hy + 0.6);
+  });
+
+  it("glows its lanterns, lights its houses' windows at night", () => {
+    expect(piece(GORGE_HOUSE.bits.lantern).bright).toBeGreaterThan(0);
+    expect(piece(GORGE_HOUSE.bits.tower).lit).toBeGreaterThan(50);
+    expect(piece(GORGE_HOUSE.bits.cottage).lit).toBeGreaterThan(10);
+    expect(piece(GORGE_HOUSE.bits.foundry).lit).toBe(0);
   });
 });
