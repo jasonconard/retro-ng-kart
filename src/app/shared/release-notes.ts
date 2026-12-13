@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.17",
+    date: "2026-12-13",
+    notes: [
+      "L'île : le désert de sel laisse place à la Gorge rouage, un canyon steampunk sur un haut plateau, avec ses torrents et cinq grandes cascades.",
+      "L'île : nouvelle course « Cité rouage », avec des lacets sur tréteaux au-dessus du vide, un tunnel et un mur vertical à gravir.",
+      "Cité rouage : un raccourci étroit et sans rambarde coupe les lacets, mais une chute coûte cher.",
+      "La gorge est pleine de machines : engrenages géants, tuyaux, pistons et cheminées qui crachent de la vapeur.",
+      "À découvrir dans la gorge : cinq nouveaux lieux, dont le hameau des Tourelles, et trois animaux pour le carnet : la marmotte, le cincle et le faucon cuivré.",
+      "Courses de l'île : après une chute, le kart revient au dernier point de passage validé.",
+    ],
+  },
+  {
     version: "0.1.16",
     date: "2026-12-12",
     notes: [
