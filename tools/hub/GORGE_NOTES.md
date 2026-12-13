@@ -1032,3 +1032,63 @@ to look for it); the rooms' and the trunk's end's ceilings steady over small mov
 Captures (main checkout): docs/nuit/gorge-rouage/mine4-<n>-avant-*.jpg,
 mine4-<n>-apres-*.jpg (1-5 the mouth, 6 the vein room, 7 the wagon room, 8 the trunk's
 end, 9 the kart against the cheeks, 10 the way out seen from the vein room).
+
+### La vie dans la mine (bats, a rolling wagon, drips, the lift): done
+
+The position, the plan, the galleries and the race are unchanged (races.json,
+gorge-bench.json identical); no new type; nothing solid added.
+
+- **Bats** (gorge_mine.py COLONIES, `colony`, `SEED + 4500`): 3 `bat` props (the
+  island's species: the same model and notebook entry), hue CAVE_BAT 2 (grey, the
+  trunk's end: x 20 060) or 3 (brown, the vein room's two bays between its beams: y
+  17 162 and 17 184), scale 58-64 (a bat ~5 px across): 12 bats. propGround puts a cave
+  bat on its gallery's floor (hub-tunnels.ts, `isCaveBat`); the fauna meshes carry
+  the hue (`hubHue`). In the shader (hub-wildlife.ts CAVE_BAT_MOTION): hung head down
+  at their roost (CAVE_ROOST) under the roof (CAVE_BATS: 33 / 45 px), wings folded;
+  scared, they fly fast wandering loops within their box (the trunk's ±22 x ±14 px,
+  11-27 px high; the room's ±16 x ±26, 12-37: under the beams, off the walls) and
+  back to the roost after CAVE_FLIGHT 7 s, one after the other. hub-mine-bats.ts
+  (MineBats, only while HubLamps is on or a cloud is out) finds the colonies near the
+  kart (every 0.5 s / 24 px) and tells the shader each one's take-off (uCaveBats: 4
+  slots, the hub's clock): a kart within SCARE_REACH 50 px and under the roof; held
+  flying while it stays. Out at any hour for the notebook (faunaAround), its mirror on
+  their roost (caveBatTrack). No solid: the kart drives through the cloud.
+- **Rolling wagon** (`rolling`, bit 2 097 152): the wagon room's east siding (its
+  static wagon replaced, its piece now 3 px north: the run's middle). The trunk is too
+  narrow for a track off the lane (lane 26 px + a kart 4, walls 33), so the siding:
+  its wagon at 46 px and more from the room's middle, the lane plus a kart 44. ±8.5
+  units (12.75 px) along it, a round trip every 48 s, resting 0.4 of each half,
+  smoothstep (slows to a stop); wheels turned by -travel / r, a pale bar on each to
+  show it. No sound: the game's only squeal (drift.wav) is the kart's own loop (one
+  instance, it would cut the kart's drift).
+- **Drips** (`drips`, bit 8 388 608: the trunk's middle segment, the shaft gallery's
+  second, the wagon gallery's): 2 per piece, a drop (8 triangles) swelling under the
+  roof then falling, a ripple (a thin ring) spreading on its puddle; cycles 2.4 / 4 s,
+  30 % of them skipped (a hash of the cycle). The puddles: 0.13 over the floor, pale
+  (#55646c: the lanterns' light on them), their color stirred ±22 % in the vertex
+  shader (a glint). Off the sleepers (4.4) and the heaps' gravel.
+- **Lift** (`lift`, bit 4 194 304, the shaft's piece): a timber cage 7.8 x 8.4 x 7
+  slung by four chains from a hook, its cable up to a pulley (axle along y) under a
+  beam across the shaft's top, the cable's other fall up out of it. Its floor 24 px
+  over the gallery's at its lowest (a kart's camera ~21 px), up 18 units in 40 s
+  cycles (rests 0.3), the pulley turned by rise / r; the cable's points under its cut
+  move with the cage. In the daylight's ray, off the ladder.
+- **Shader** (hub-props.ts `mineMaterial`, `hubMine` per vertex: motion, two numbers,
+  a phase): the gorgemine meshes moved from partMaterial to it. Every cycle divides
+  TIME_WRAP (3 600 s); each piece at its own moment (a hash of its foot).
+- **Check**: gorge_mine.check counts 3 colonies in the bands, one rolling wagon, one
+  lift, 3 dripping pieces; the flush faces spec (hub-props.spec.ts) 0 pairs (the cage,
+  slats, spokes kept 0.15 units apart), the joints 24 at 0.00 px. New specs: the life
+  parts (out of the lane, the cage over the camera, the puddles off the rails), the
+  bits' match with gorge_mine.py, hub-mine-bats.spec.ts.
+- **Cost**: the model 11 766 vertices (was 10 092: +558 triangles per piece, 23 pieces
+  drawn whole); the bats 3 instances of the bat model; no new draw call for the mine
+  (the bat type's mesh: one call where it is near). Measured in Chrome (desktop,
+  120 Hz, 150cc): 120-123 fps in the mine (vsync-bound), 82-89 calls, 551-580 k
+  triangles; CPU: MineBats.update 0.002-0.006 ms a frame, HubLamps 0.008-0.015.
+
+Seen in the game (Chrome, port 4323, noon, positions set by script; the kart driven
+by the arrow keys under the trunk's colony): the bats hung, flying in the gallery
+and the room, back on their roost 7 s after; the wagon moved between two captures;
+a drop falling, the ripples, the puddles; the cage coming down under the roof then up
+out of sight. Captures (main checkout): docs/nuit/gorge-rouage/vie-*.jpg.
