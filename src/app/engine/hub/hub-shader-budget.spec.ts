@@ -32,6 +32,9 @@ function resolve(source: string): string {
   );
 }
 
+/** The uniform vectors a matrix takes (one per row) */
+const MATRIX_ROWS: Record<string, number> = { mat3: 3, mat4: 4 };
+
 /** The uniform vectors and texture units a shader's own declarations take */
 function cost(source: string): { vectors: number; samplers: number } {
   let vectors = 0;
@@ -43,7 +46,7 @@ function cost(source: string): { vectors: number; samplers: number } {
     if (m[1].startsWith("sampler")) {
       samplers += size;
     } else {
-      vectors += size * (m[1] === "mat4" ? 4 : (m[1] === "mat3" ? 3 : 1));
+      vectors += size * (MATRIX_ROWS[m[1]] ?? 1);
     }
   }
   return { vectors, samplers };
