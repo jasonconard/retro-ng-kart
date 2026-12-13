@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.18",
+    date: "2026-12-13",
+    notes: [
+      "Gorge rouage : un tunnel en pente mène au plateau par l'arrière, depuis une nouvelle route du désert.",
+      "Gorge rouage : la mine de la Veine rousse s'ouvre au bord de l'eau, avec ses galeries, ses filons de cuivre, ses wagonnets et ses lanternes qui éclairent vraiment.",
+      "La carte de l'île montre la hauteur du kart, avec un bouton pour copier ses coordonnées.",
+      "La nuit, les lanternes des lieux de la gorge éclairent le sol, et la vapeur des machines se voit mieux.",
+      "Valhalla : après une chute d'un pont, le kart repart au bon niveau.",
+      "Frost Peak et Retro City : on n'est plus ramené en arrière à tort en serrant un virage.",
+    ],
+  },
+  {
     version: "0.1.17",
     date: "2026-12-13",
     notes: [
