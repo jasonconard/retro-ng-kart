@@ -847,6 +847,11 @@ DECK_RIBBON_ONTO = (12, 20)
 #: reach the stone over them)
 DECK_CELL = 16
 DECK_EDGE = 2
+#: (the planks reach onto the bank past the last of those squares across the lane,
+#: DECK_SEAL px each side of the axis, PLANKS_OVER px more: the squares stand out of
+#: the deck as the island's grid has them, up to ~14 px further than DECK_ONTO took)
+DECK_SEAL = 42
+PLANKS_OVER = 2
 #: (its road's ribbon stops this far before a bridge's planks, px)
 DECK_RIBBON = 2
 #: (its map's own props this far off its island lap's road's edge at least, px)
@@ -869,6 +874,41 @@ def detour_courses(spec):
         size = map_size(spec)
         my, mx = np.mgrid[0:size:COURSE_STEP, 0:size:COURSE_STEP]
         field = crater(spec, line, mx, my, start_grid(spec)[0], zones, lap=lap)
+        # (the decks' points as the island has them, DECK_CELL px apart from its
+        # square's corner: lay_crater's; the squares with one at a corner)
+        m = size // DECK_CELL + 1
+        jj, ii = np.mgrid[0:m, 0:m] * DECK_CELL
+        gx, gy = unturn(ii, jj, size, spec["turns"])
+        laid = crater(spec, line, gx, gy, start_grid(spec)[0], zones, lap=lap)["deck"]
+        some = laid[:-1, :-1] | laid[1:, :-1] | laid[:-1, 1:] | laid[1:, 1:]
+
+        def bare_at(x, y):
+            """No stone at the circuit's point (x, y): an island square with a deck's
+            point at a corner there, DECK_EDGE px round it (detour_road)"""
+            for dx in (-DECK_EDGE, 0, DECK_EDGE):
+                for dy in (-DECK_EDGE, 0, DECK_EDGE):
+                    ix, iy = turn(int(round(x + dx)), int(round(y + dy)), size,
+                                  spec["turns"])
+                    j = min(max(iy // DECK_CELL, 0), some.shape[0] - 1)
+                    i = min(max(ix // DECK_CELL, 0), some.shape[1] - 1)
+                    if some[j, i]:
+                        return True
+            return False
+
+        def bank_reach(way, end, out):
+            """How far (px) the planks must reach onto the bank from a deck's end
+            `end` (px along the passage) outward (`out`: -1 back, 1 on) for the
+            track's stone to meet them across the lane (DECK_SEAL px each side of the
+            axis): past the last square of the stone stopped, PLANKS_OVER px more"""
+            far = 0.0
+            for side in np.arange(-DECK_SEAL, DECK_SEAL + 0.5, 2.0):
+                for d in np.arange(0.0, 60.0, 1.0):
+                    p = way["start"] + way["u"] * (end + out * d) + way["n"] * side
+                    if not bare_at(p[0], p[1]):
+                        far = max(far, d)
+                        break
+            return far + PLANKS_OVER
+
         ways = []
         for k, found in enumerate(field["courses"]):
             way = dict(found)
@@ -906,7 +946,15 @@ def detour_courses(spec):
                         spec["id"], b - a, best[2])
                 return best
 
-            way["spans"] = [fit(a, b, DECK_ONTO) for a, b in way["decks"]]
+            # (onto the bank: DECK_ONTO, or as far as the track's stone stops short
+            # of the deck there: no strip of bare rock between the stone and the
+            # planks)
+            def onto(a, b):
+                need = bank_reach(way, a, -1) if b < way["ta"] else \
+                    bank_reach(way, b, 1)
+                return (max(DECK_ONTO[0], need), max(DECK_ONTO[1], need + 4))
+
+            way["spans"] = [fit(a, b, onto(a, b)) for a, b in way["decks"]]
             # (its road's ribbon's ends: where they were before the planks reached
             # further onto the ground, DECK_RIBBON_ONTO: the ribbon's points, a
             # sample every few px from its start, as the roads' evening had them;
@@ -916,13 +964,6 @@ def detour_courses(spec):
             way["ribbon"] = (r0 - DECK_RIBBON, r1 + many * each + DECK_RIBBON)
             ways.append(way)
         _COURSES[spec["id"]] = ways
-        # (the decks' points as the island has them, DECK_CELL px apart from its
-        # square's corner: lay_crater's)
-        m = size // DECK_CELL + 1
-        jj, ii = np.mgrid[0:m, 0:m] * DECK_CELL
-        gx, gy = unturn(ii, jj, size, spec["turns"])
-        laid = crater(spec, line, gx, gy, start_grid(spec)[0], zones, lap=lap)["deck"]
-        some = laid[:-1, :-1] | laid[1:, :-1] | laid[:-1, 1:] | laid[1:, 1:]
         _DECKS[spec["id"]] = some
     return _COURSES[spec["id"]]
 
