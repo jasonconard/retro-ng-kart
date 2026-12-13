@@ -1137,3 +1137,48 @@ colony (h 270) nothing found; driven east in the trunk under the colony: the tak
 the notebook's « Chauves-souris » 0.87 s later, the mirror in the gallery on the cloud.
 Captures (main checkout): docs/nuit/gorge-rouage/vie-fix-*.jpg (1-4 the lift, 5-7 the
 discovery and its mirror, 8 the rock over the mine).
+
+## Matières pixel art, essai (step 2 of the player's textures): done
+
+Only the engine and one image; the island, its export, the race and the mine's
+galleries are unchanged (no .py of the island touched, no new type, no new face).
+
+- **The motifs**: six of the sixteen PixelLab 32 x 32 tiles (docs/nuit/gorge-rouage/
+  textures/, the ones repeating without a visible seam): wood t1, brass t3, verdigris
+  copper t8, riveted iron t9, brick t12, streaked rock t14, copied to
+  tools/hub/textures/src/ and packed by tools/hub/gorge_textures.py in
+  src/assets/hub/textures/gorge-materials.png (their grain only: luminance / mean).
+- **The engine** (hub-materials.ts): a `DataArrayTexture` (R8, 6 layers, RepeatWrapping,
+  NearestFilter up close, LinearMipmapLinearFilter afar: no atlas seams, no moiré);
+  `withMaterialGrain` chains onto a parts material (worksMaterial, mineMaterial, a new
+  houseMaterial for `gorgehouse`): the vertex shader keeps the vertex's place in its
+  model after its motion (`hubGrainP`, before `float hubBit =`) scaled to world px; the
+  fragment (HUB_ALBEDO) picks the face's main axis from the derivatives, reads one texel
+  with textureGrad (the derivatives out of the branch) and multiplies the albedo by
+  mix(1, 2 × texel, 0.7 × fade), the fade by the texels a screen pixel spans (0.8 to
+  2.5). Not on a glowing face (the builder never marks them, the shader skips them),
+  nothing read on an unmarked one. `hubMaterial` (a float per vertex) only on the
+  models that have some; the grained types get zeros otherwise.
+- **The pieces**: by color (MINE_GRAIN: MINE_TIMBER(_DARK), MINE_PLANK, MINE_SLEEPER
+  wood, MINE_TUB and MINE_IRON iron; WORKS_GRAIN on worksGearBlock, worksTrain, the
+  pipe and riser bits: brass, copper, iron, wood; FOUNDRY_GRAIN: WORKS_BRICK brick,
+  WORKS_IRON iron). Rock (t14) is in the image but on nothing yet.
+- **Cost** (Chrome, M-series Mac, the mine's trunk at noon, GPU timer queries over 4 s
+  each, on / off twice): 2.39-2.44 ms vs 2.45-2.46 ms per render, the noise; 97 draw
+  calls, 573 k triangles either way (no new mesh). Kept on in every profile (phone
+  included: one texture read on the marked faces only); `materialGrain: false` in a
+  profile turns it off (no image loaded, the branch skipped).
+- **Spec**: hub-materials.spec.ts (which models carry which materials, none on the
+  steam, never on a glowing face).
+- **To extend**: give a `materialOf` table (or `b.material = ...`) to the other
+  builders (the stack, the boiler, the tower-houses' stone, the wheel, the stands), the
+  rock (t14) to the gorge's boulders and the mine's walls (they are `gorgemine` already:
+  add MINE_ROCK to MINE_GRAIN), and `withMaterialGrain` to any other material drawing
+  parts. Not yet good: the wood's grain runs across the vertical posts (the projection
+  keeps the motif's rows horizontal on every wall); the iron is so dark the rivets hardly
+  show; the motifs' scale (0.6 px a texel) is one for all.
+
+Captures (main checkout, 0.5 scale): docs/nuit/gorge-rouage/texture-*.jpg (avant / apres:
+engrenages-pres, engrenages-moyen, mine-entree, mine-galerie, mine-wagonnets, mine-nuit,
+fonderie-pres, fonderie-moyen; mine-galerie-telephone with the phone profile).
+
