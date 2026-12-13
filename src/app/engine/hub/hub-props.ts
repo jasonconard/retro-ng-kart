@@ -2101,7 +2101,8 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its paddle wheels, propellers, tower, gear block and stands: PARTS, its variants
    * (gorgeWorksParts), their wheels, blades and gears turning (worksMaterial) */
   gorgeworks: () => undefined,
-  /** Its pipe runs, risers, lanterns, paddock tents, stores and pennant lines: PARTS,
+  /** Its pipe runs, risers, lanterns, paddock tents, stores, pennant lines and a
+   * bend's chevron boards: PARTS,
    * its variants (gorgePropParts) */
   gorgeprop: () => undefined,
   /**
@@ -20214,7 +20215,7 @@ function tunnelSection(b: LowPolyBuilder, look: TunnelLook) {
  * into Valhalla's crater (valhalla_gate.py: dark rock, no line on its floor); its
  * lamps (bit 1: every other section of the pass's, of Gorge rouage's): one under the
  * crown, one on each wall, glowing; Gorge rouage's floor (bit 8: setts, as its
- * track's); the underworld's lights (bit 4: every other section of its own): a
+ * track's) and its dark lining (bit 16: sooty brick); the underworld's lights (bit 4: every other section of its own): a
  * green rune glowing on each wall, a faint green ember under the crown
  */
 function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
@@ -20229,11 +20230,50 @@ function tunnelSectionParts(b: LowPolyBuilder, part: PropPart) {
       glowBox(b, [x * (inner - 0.35), 0, 12], 0.7, 3.4, 1.6, look.lamp);
     }
   });
-  // (Gorge rouage's: setts over the floor, a joint across them)
+  // (Gorge rouage's: setts over the floor, a joint across them; in the tube's
+  // shade)
   part(8, 1, 0, () => {
-    b.box([0, 0, 0], inner * 2 - 12, 32, 0.16, 0, GORGE_SETT);
+    b.box([0, 0, 0], inner * 2 - 12, 32, 0.16, 0, GORGE_SOOT.sett);
     for (const y of [-10.6, 0, 10.6]) {
-      b.box([0, y, 0], inner * 2 - 12, 0.7, 0.2, 0, GORGE_SETT_DARK);
+      b.box([0, y, 0], inner * 2 - 12, 0.7, 0.2, 0, GORGE_SOOT.joint);
+    }
+  });
+  // (Gorge rouage's lining, bit 16: sooty brick over the walls and the vault, the
+  // kerbs dark, a brass rib: a dark tube at noon, its lanterns the only light)
+  part(16, 1, 0, () => {
+    const half = 16;
+    const { spring, facets } = TUNNEL;
+    const front = tunnelArch(half, -0.3);
+    const back = tunnelArch(-half, -0.3);
+    for (let i = 0; i < facets; i++) {
+      quad(
+        b,
+        back[i],
+        back[i + 1],
+        front[i + 1],
+        front[i],
+        GORGE_SOOT.vault,
+        false,
+        true
+      );
+    }
+    for (const x of [-1, 1]) {
+      const at = x * (inner - 0.3);
+      quad(
+        b,
+        [at, -half, 1.02],
+        [at, half, 1.02],
+        [at, half, spring],
+        [at, -half, spring],
+        GORGE_SOOT.wall,
+        false,
+        true
+      );
+      b.box([x * (inner - 3), 0, 1], 6.1, half * 2, 0.04, 0, GORGE_SOOT.kerb);
+    }
+    const rib = tunnelArch(half - 1, -0.7);
+    for (let i = 0; i < facets; i++) {
+      b.prism(rib[i], rib[i + 1], 0.7, 0.7, 4, GORGE_SOOT.rib);
     }
   });
   part(4, 1, 0, () => {
@@ -20433,7 +20473,23 @@ function helGate(b: LowPolyBuilder) {
 /** Gorge rouage's setts (its track's decal, tools/hub/gorge_track.py), its brass */
 const GORGE_SETT = "#7b7062";
 const GORGE_SETT_DARK = "#5c544a";
+/**
+ * Gorge rouage's tunnel's inside (a section's bits 8 and 16): its setts in the
+ * tube's shade, its lining of sooty brick, its kerbs, a rib of dull brass. Dark at
+ * noon, as Valhalla's tunnels (the hub has no shadow: a tube is as dark as it is
+ * painted)
+ */
+const GORGE_SOOT = {
+  sett: "#4d463e",
+  joint: "#38322c",
+  wall: "#3b332e",
+  vault: "#272220",
+  kerb: "#463e37",
+  rib: "#7d5f28",
+} as const;
 const GORGE_BRASS = "#b8903c";
+/** A chevron board's red (the track's kerbs') */
+const GORGE_CHEVRON = "#c4382e";
 const GORGE_BRASS_DARK = "#8a6a2a";
 /**
  * The gear round a portal's mouth (Gorge rouage's tunnel, its west portal: variant
@@ -20955,8 +21011,18 @@ export const GORGE_WORKS = {
  * The small pieces' bits (`gorgeprop`); a pipe run's section's length (along x)
  */
 export const GORGE_PROP = {
-  bits: { pipe: 1, riser: 2, lantern: 4, tent: 8, stores: 16, pennants: 32 },
+  bits: {
+    pipe: 1,
+    riser: 2,
+    lantern: 4,
+    tent: 8,
+    stores: 16,
+    pennants: 32,
+    chevrons: 64,
+  },
   pipe: 24,
+  /** A bend's chevron board: its posts' half span (along x), its board's bottom, top */
+  chevrons: { half: 9, bottom: 5.5, top: 12.5 },
 } as const;
 
 /**
@@ -21605,6 +21671,51 @@ function gorgePropParts(b: LowPolyBuilder, part: PropPart) {
       GORGE_BRASS,
       GORGE_BRASS_DARK
     );
+  });
+  // A bend's chevron board along x, on two iron posts: a cream
+  // board in a brass frame, three red chevrons pointing +x (the bend's way) on both
+  // faces: the tight bend before the lacets read from the viaduct
+  part(bits.chevrons, 1, 0, () => {
+    const { half, bottom, top } = GORGE_PROP.chevrons;
+    for (const x of [-half, half]) {
+      b.prism([x, 0, -2], [x, 0, top + 0.6], 0.5, 0.5, 4, WORKS_IRON);
+    }
+    for (const z of [bottom - 0.5, top]) {
+      b.box([0, 0, z], half * 2, 0.7, 0.5, 0, GORGE_BRASS);
+    }
+    quad(
+      b,
+      [-half, 0, bottom],
+      [half, 0, bottom],
+      [half, 0, top],
+      [-half, 0, top],
+      WORKS_CANVAS,
+      false,
+      true
+    );
+    const cells = 3;
+    const cell = (half * 2) / cells;
+    const mid = (bottom + top) / 2;
+    const reach = (top - bottom) / 2 - 0.5;
+    const bar = cell * 0.34;
+    for (const y of [-0.12, 0.12]) {
+      for (let k = 0; k < cells; k++) {
+        const tip = -half + (k + 0.8) * cell;
+        const back = -half + (k + 0.2) * cell;
+        for (const sign of [-1, 1]) {
+          quad(
+            b,
+            [back, y, mid + sign * reach],
+            [back + bar, y, mid + sign * reach],
+            [tip, y, mid],
+            [tip - bar, y, mid],
+            GORGE_CHEVRON,
+            false,
+            true
+          );
+        }
+      }
+    }
   });
   // A line of pennants between two poles (along x)
   part(bits.pennants, 1, 0, () => {

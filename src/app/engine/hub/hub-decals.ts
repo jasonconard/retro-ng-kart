@@ -30,7 +30,9 @@ import { IslandDecal, IslandDecalPage } from "./island";
  * A `smooth` decal (the city's streets: their edges along the island's slanting roads;
  * Valhalla's track's dark stone, tools/hub/valhalla_slabs.py: its flagstones' joints)
  * is read between its texels, its 4 texels mixed by their alpha (decalRead): smooth
- * lines, not the texels' stairs; the others stay pixel art (the nearest texel).
+ * lines, not the texels' stairs; the others stay pixel art (the nearest texel). A
+ * `crisp` smooth decal (Gorge rouage's setts) keeps that mix to its texels' edges up
+ * close: sharp joints under the kart, the same smooth lines from afar.
  * A `lush` decal (Forêt Potage's circuit: tools/hub/circuits.py `lush`) has thick grass
  * all over its square and LUSH_REACH px round it (hubDecalLush, for hub-grass.ts: the
  * least share of the clumps kept, whatever the biome's clearings; for hub.service.ts:
@@ -89,6 +91,8 @@ let soft: boolean[] = [];
 let swept: boolean[] = [];
 /** The `smooth` decals (by index: compiled in) */
 let smooth: boolean[] = [];
+/** The `crisp` ones among them (by index: compiled in) */
+let crisp: boolean[] = [];
 
 /**
  * A bare decal's alpha on the CPU: a texel every MASK_PX map px (the paths are ~13 px
@@ -219,6 +223,7 @@ export function setHubDecals(
   soft = kept.map((decal) => !!decal.soft);
   swept = kept.map((decal) => !!decal.swept);
   smooth = kept.map((decal) => !!decal.smooth);
+  crisp = kept.map((decal) => !!decal.smooth && !!decal.crisp);
   lushBoxes.length = 0;
   for (const decal of kept) {
     if (decal.lush) {
@@ -277,6 +282,7 @@ export function disposeHubDecals() {
   soft = [];
   swept = [];
   smooth = [];
+  crisp = [];
   masks.length = 0;
   lushBoxes.length = 0;
   masksVersion++;
@@ -289,7 +295,7 @@ export function disposeHubDecals() {
 export function hubDecalsKey(): string {
   const bits = (flags: boolean[]) => flags.map((s) => (s ? 1 : 0)).join("");
   return count
-    ? `-decals${count}-${pageCount}-${pages.join(".")}-${bits(soft)}-${bits(swept)}-${bits(smooth)}`
+    ? `-decals${count}-${pageCount}-${pages.join(".")}-${bits(soft)}-${bits(swept)}-${bits(smooth)}-${bits(crisp)}`
     : "";
 }
 
@@ -303,8 +309,13 @@ function decalRead(k: number): string {
   if (!smooth[k]) {
     return `vec4 dC = textureGrad(uDecalPages[${p}], (dCell.xy + dPx) / dPage, dGx, dGy);`;
   }
+  // (`crisp`: the mix kept to the texels' edges up close: over two screen px, a
+  // quarter of a texel at least; seen from afar, a texel a screen px: as smooth)
+  const sharpen = crisp[k]
+    ? "\n      dF = clamp((dF - 0.5) / clamp(2.0 * dTex, 0.25, 1.0) + 0.5, 0.0, 1.0);"
+    : "";
   return `vec2 dQ = dPx - 0.5;
-      vec2 dF = fract(dQ);
+      vec2 dF = fract(dQ);${sharpen}
       vec2 dB = floor(dQ) + 0.5;
       vec4 dC = vec4(0.0);
       for (int dJ = 0; dJ < 2; dJ++) {

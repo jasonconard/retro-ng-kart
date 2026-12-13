@@ -683,6 +683,8 @@ def lay_gorge(fin, cell, names, props, prop_types, roads, late_roads, scale_k,
         "the gorge over the island's water or a circuit"
     assert (road[f["mouth"]] > 80).all(), "the gorge's river across a road"
     fin["h"][win] = np.where(changed, f["h"], ground)
+    print("gorge: %d points of a ledge's stream beside its fall dried (its rock)" %
+          trim_lips(fin["h"][win], f["water"], x, y))
     fin["water"][win] |= f["water"]
     fin["attrs"][win] |= np.where(f["water"], a_water, 0).astype(fin["attrs"].dtype)
     rows, cols = fin["h"].shape
@@ -723,6 +725,40 @@ def lay_gorge(fin, cell, names, props, prop_types, roads, late_roads, scale_k,
         int(f["water"].sum()), f["shore"][0], f["shore"][1],
         ", ".join("(%d, %d) %d px %s" % fall for fall in falls)))
     return kept + own + wet, keep
+
+
+def trim_lips(h, water, x, y):
+    """A spring's stream is as wide as STREAM_HALF across its ledge, but the ledge's
+    lip is the cliff's own line, uneven. At the stream's edge (the ledge's dry rock
+    on one side ACROSS the stream), a lone point of its water off the fall's line
+    was drawn as a sliver of water down the face beside the veils (a turquoise band
+    beside the two cliffs' falls): either standing out past the lip (the pool's
+    water next to it on its other side: the west cliff's), or a lip's point set back
+    behind it (the stream's water next to it on its other side going on a point
+    further before it falls: the east cliff's). Such a point is the ledge's rock
+    again, dry: the fall's lip is one line, the veils cover all of it. `h`, `water`
+    (changed in place): the zone's window; returns the points dried"""
+    dry = np.zeros(h.shape, bool)
+
+    def beside(a, dj, di):
+        return np.roll(a, (-dj, -di), axis=(0, 1))
+
+    for sx, sy, ux, uy in SPRINGS:
+        ledge = water & (np.hypot(x - sx, y - sy) < SPRING_REACH + 48) & \
+            (np.abs(h - (SPRING - SPRING_WATER)) < 1)
+        # (a lip's point: the pool's water next to it down the stream's way)
+        ahead = (int(uy), int(ux))
+        lip = ledge & beside(water, *ahead) & (beside(h, *ahead) < h - 40)
+        for side in (1, -1):
+            # (the neighbours across the stream: the way turned a quarter)
+            dj, di = int(ux) * side, -int(uy) * side
+            rock = ~beside(water, -dj, -di)
+            pool = beside(water, dj, di) & (beside(h, dj, di) < h - 40)
+            runs_on = beside(ledge, dj, di) & ~beside(lip, dj, di)
+            dry |= ledge & rock & (pool | (lip & runs_on))
+    h[dry] = SPRING
+    water[dry] = False
+    return int(dry.sum())
 
 
 def tints(water, inside, x, y, shore):

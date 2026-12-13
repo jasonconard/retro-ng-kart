@@ -33,7 +33,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from boost_pads import place_boost_pads
 from platforms import lay_platforms
 from decks import lay_decks
-from gorge_works import lay as lay_gorge_works
+from gorge_works import lay as lay_gorge_works, light as gorge_light
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -1438,12 +1438,18 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   # wings, LANDMARK_VARIANTS)
                   "dragonbone",
                   # (the high falls' veils: Gorge rouage's, seen from the desert)
-                  "plungefall"]
+                  "plungefall",
+                  # (Gorge rouage's great wheels, propellers, tower and gear block:
+                  # the canyon read from its rims and from the desert,
+                  # LANDMARK_VARIANTS)
+                  "gorgeworks"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
                      "roofspire": 1, "harbourkit": 16,
-                     "dragonbone": 1 | 2 | 4 | 8 | 64}
+                     "dragonbone": 1 | 2 | 4 | 8 | 64,
+                     # (not its stands: gorge_works.py WHEEL, PROPELLER, TOWER, GEARS)
+                     "gorgeworks": 1 | 2 | 4 | 8}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2393,6 +2399,12 @@ def place_props(data, fin, fall_props=()):
     # braziers and Visite Urbaine's squares added below them once placed: export)
     fin["glow_layers"] = [(glow_light, glow_box), (crystal_light, crystal_box),
                           (swamp_light, swamp_box)]
+    # (Gorge rouage's lanterns warming the ground round them at night: the
+    # machinery's, the paddock's, the stands', the stone decks' parapets'; a box of
+    # its own, the last: below the others)
+    if not fin.get("gorge_lit"):
+        fin["glow_layers"].append(gorge_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+        fin["gorge_lit"] = True
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     local = np.random.default_rng(SEED + 500)
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
@@ -3343,6 +3355,12 @@ def export(data, out_dir, holes=()):
     print("roads evened: %d points moved (up to %.1f px), their ribbons' worst gap "
           "%.1f px, now %.1f; rows bending over their limit %d, now %d" % (
               moved, most, before, after, bent, unbent))
+    # (Gorge rouage's lanterns warming the ground round them at night: the
+    # machinery's, the paddock's, the stands', the stone decks' parapets'; a box of
+    # its own, the last: below the others)
+    if not fin.get("gorge_lit"):
+        fin["glow_layers"].append(gorge_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+        fin["gorge_lit"] = True
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     print("arches on their road: %s" % ", ".join(

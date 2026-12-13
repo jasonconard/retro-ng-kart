@@ -15,7 +15,8 @@ solids: island.ts SOLID_VARIANTS), their pieces variants (the props' 6th number)
   meshing), 16 a wooden stand under its striped canvas roof;
 - `gorgeprop`, the small ones: 1 a pipe run's section on its trestles (36 px along
   its x), 2 a riser up the rock behind it, 4 an amber lantern on its post, 8 the
-  paddock's tent, 16 stores (barrels, crates, a spare gear), 32 a line of pennants.
+  paddock's tent, 16 stores (barrels, crates, a spare gear), 32 a line of pennants,
+  64 a bend's chevron board (step 8: outside the tight bend before the lacets).
 
 A prop's turn: 0 its front (+y of its model) to the north, 90 to the west (as a
 tunnel's portals', gorge_track.py lay_tunnel). The pipes
@@ -44,6 +45,8 @@ from decks import deck_at
 TYPES = ("gorgeworks", "gorgeprop")
 WHEEL, PROPELLER, TOWER, GEARS, STAND, HEAD = 1, 2, 4, 8, 16, 32
 PIPE, RISER, LANTERN, TENT, STORES, PENNANTS = 1, 2, 4, 8, 16, 32
+#: (step 8) a bend's chevron board, its chevrons pointing along its model's +x
+CHEVRONS = 64
 #: The props drawn 1.5 times their model's units (island1_map.py HUB_PROP_SCALE)
 DRAWN = 1.5
 #: The island's flags (island1_map.py A_*)
@@ -101,6 +104,12 @@ SMALL = [
     (LANTERN, 19930, 18402, 0, 110), (LANTERN, 20334, 18402, 0, 110),
     (LANTERN, 20408, 18404, 0, 110), (LANTERN, 20484, 18404, 0, 110),
     (PENNANTS, 20055, 18398, 180, 110), (PENNANTS, 20195, 18398, 180, 110),
+    # (the tight bend between the north-east viaduct and the lacets' head, radius
+    # 74: three chevron boards on the plateau outside it, 38 px beyond the track's
+    # edge (round (20 601, 17 034), 176 px from it, at -62, -38 and -14 degrees from
+    # the east), each along the bend's way there: read from the viaduct)
+    (CHEVRONS, 20684, 16879, 332, 150), (CHEVRONS, 20740, 16926, 308, 150),
+    (CHEVRONS, 20772, 16991, 284, 150),
 ]
 #: The pieces' footprints (model units: half along the model's x, half along its y),
 #: as the engine's solids (island.ts SOLID_VARIANTS; the tent whole)
@@ -109,7 +118,8 @@ FOOT = {("gorgeworks", WHEEL): (18.0, 7.6), ("gorgeworks", WHEEL | HEAD): (13.4,
         ("gorgeworks", GEARS): (17.0, 5.5), ("gorgeworks", STAND): (26.0, 9.5),
         ("gorgeprop", PIPE): (12.0, 2.6), ("gorgeprop", RISER): (2.5, 2.5),
         ("gorgeprop", LANTERN): (1.1, 1.1), ("gorgeprop", TENT): (10.0, 7.0),
-        ("gorgeprop", STORES): (5.4, 4.2), ("gorgeprop", PENNANTS): (12.6, 0.6)}
+        ("gorgeprop", STORES): (5.4, 4.2), ("gorgeprop", PENNANTS): (12.6, 0.6),
+        ("gorgeprop", CHEVRONS): (9.6, 0.6)}
 #: The plants and stones removed under a piece and this far round it (px)
 NATURAL = ("bush", "flowers", "boulder", "rock", "birch", "oak", "pebbles", "reeds",
            "grass", "fern", "deadwood", "cactus", "deadtree")
@@ -189,6 +199,31 @@ def pieces(prop_types, h, cell, decks, seed):
             scale = int(rng.integers(scale[0], scale[1] + 1))
         out.append([small, x, y, scale, turn, variant])
     return out
+
+
+#: The lanterns' light on the island's glow map (the terrace's, the paddock's and
+#: the stands': SMALL's; the stone decks' own, decks.py lantern_spots): an amber
+#: splash each (sRGB, strength before the exposure, spread in cells at scale 100);
+#: the box's margin (cells)
+LIGHT_TINT = (255, 184, 92)
+LIGHT_POWER = 0.6
+LIGHT_SPREAD = 1.7
+LIGHT_PAD = 7
+
+
+def light(cell, exposure, strongest):
+    """The light Gorge rouage's lanterns cast round them at night (linear RGB, a pixel
+    per cell, as island1_map.py's glow maps) and its box (cells: x, y, width, height):
+    the machinery's, the paddock's and the stands' (SMALL: their places are told
+    here, the glow map is made before the pieces are laid), the stone bridge's and
+    the north-east viaduct's on their parapets (decks.py)"""
+    from decks import LANTERN_POWER, LANTERN_SPREAD, LANTERN_TINT, lantern_spots
+    from neon_rooftop import splash_light
+    spots = [(x, y, LIGHT_TINT, LIGHT_POWER, LIGHT_SPREAD * scale / 100)
+             for variant, x, y, _, scale in SMALL if variant == LANTERN]
+    spots += [(x, y, LANTERN_TINT, LANTERN_POWER, LANTERN_SPREAD)
+              for x, y in lantern_spots()]
+    return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
 
 
 def lay(props, prop_types, h, attrs, cell, decks, seed):

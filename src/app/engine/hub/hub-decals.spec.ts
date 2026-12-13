@@ -119,7 +119,27 @@ describe("the ground's decals", () => {
     expect(code.match(/dC \+= vec4\(dS\.rgb \* dS\.a, dS\.a\)/g)?.length).toBe(
       1
     );
-    expect(hubDecalsKey()).toMatch(/-01$/);
+    expect(hubDecalsKey()).toMatch(/-01-00$/);
+    expect(code).not.toContain("dF = clamp(");
+  });
+
+  it("keep a crisp smooth one sharp up close (Gorge rouage's setts)", () => {
+    setHubDecals(
+      "",
+      [
+        { ...decal(0, 0), smooth: true },
+        { ...decal(0, 1), smooth: true, crisp: true },
+        // (crisp alone: nothing, a nearest read is sharp already)
+        { ...decal(0, 2), crisp: true },
+      ],
+      [{ image: PIXEL, width: 4096, height: 4096 }]
+    );
+    const code = patched();
+    // (the mix kept to the texels' edges, by the texels a screen px: once)
+    expect(
+      code.match(/dF = clamp\(\(dF - 0\.5\) \/ clamp\(2\.0 \* dTex/g)?.length
+    ).toBe(1);
+    expect(hubDecalsKey()).toMatch(/-110-010$/);
   });
 
   it("draw nothing without pages", () => {

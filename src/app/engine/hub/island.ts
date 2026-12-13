@@ -81,6 +81,12 @@ export interface IslandDecal {
    */
   smooth?: boolean;
   /**
+   * A `smooth` decal kept sharp up close (Gorge rouage's setts: a kart is a few
+   * texels wide, their joints mixed over a whole texel were a blur): its texels
+   * mixed over a quarter of a texel at least, two screen px at most
+   */
+  crisp?: boolean;
+  /**
    * Swept: no weather's cover (snow, sand) on it (a circuit in the snow: its track
    * seen whatever the weather)
    */
@@ -872,7 +878,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // wheel under it); a propeller's mast's four feet; the tower's base; the gear block's
   // plinth; a stand. Its small pieces: a pipe run's section on its trestles, a riser,
   // a lantern's post, the paddock tent's four posts and its workbench (driven
-  // through beside it), the stores, a pennant line's two poles)
+  // through beside it), the stores, a pennant line's two poles, a chevron board's)
   gorgeworks: {
     1: [18, 7.6],
     33: [13.4, 7.6],
@@ -894,6 +900,11 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     ],
     16: [5.4, 4.2],
     32: [0.6, 0.6, 12],
+    // (a chevron board: its two posts)
+    64: [
+      [-9, 0, 0.6, 0.6],
+      [9, 0, 0.6, 0.6],
+    ],
   },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road
