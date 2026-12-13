@@ -716,3 +716,34 @@ thumbnail, the dippers' flight not watched.
 Left: the new lanterns have no ground glow (the glow box would grow); the marmots
 are small from the kart's height; the Source's spring-house is on the plateau's edge
 above the spring's water (205 px), not down at it.
+
+## Petits restes (after 0.1.17): done
+
+- **Lanterns**: the gantries' lanterns and the boilers' fires were already in the glow
+  map (gorge_machines.py `light_spots`, checked on the exported glow.png: 150-160 of
+  255 under each); the places' ten lanterns (Les Tourelles 5, the Source 2, the
+  Belvédère 2, the Moulin 1; the foundry has none) now too: gorge_places.py
+  `light_spots` (the lamp under its arm, model (0, 2.4)), added to gorge_works.py
+  `light` (same tint, power, spread x scale). Still ONE box (GLOW_LIGHTS 22), grown
+  from 1 824 x 1 760 px to 3 680 x 2 048 (17 7xx..21 5xx): a box costs nothing in the
+  game (only lit tiles are stored): 370 lit tiles, the glow image 646 -> 680 x 646.
+- **Steam at night**: steamMaterial adds, times uNight, a pale grey-blue (STEAM_NIGHT
+  0.11, 0.13, 0.19: a little over the night sky's horizon) and 0.6 more of the glow
+  map under the puff (the lanterns' amber round them). Two lines of GLSL, no texture.
+- **Marmots**: MARMOTS scale 40-46 -> 54-60 % (~4.6 px long, standing about the
+  kart's height); same places (the scale is drawn after the place).
+- **Setts on a phone**: hub-profile.ts `decalScale` (phone 0.5, others 1);
+  hub-decals.ts draws each page on a canvas at that share before it is uploaded, its
+  rectangles and page sizes scaled the same (the shader, the masks and the
+  anti-gravity surfaces read them so): pages 4 096 x 3 840 -> 2 048 x 1 920 (the
+  gorge's setts 1 792² -> 896² texels, ~17 -> ~4 MB; ~175 -> ~44 MB for the three
+  pages). Every decal halves on a phone, not the gorge's alone (a page is one
+  texture). Nothing changes on the other profiles.
+
+Seen in the game (Chrome, port 4316, the export of this branch): Les Tourelles and the
+Belvédère at 23:00 (their lanterns' pools), the steam over the stacks at 23:00
+(grey-blue against the sky, not glowing), the marmots near the foundry (21 591,
+18 106) from 55 px at noon (one standing, one on all fours, readable), the setts on
+the phone profile (the three pages loaded as canvases of 2 048 x 1 920, 1 984 x 2 048,
+1 920 x 768). By script: the glow map's values under the ten lanterns (142-155 of
+255). Captures: docs/nuit/petits-restes/1-*, 2-*, 3-*, 4-* (main checkout).

@@ -129,12 +129,13 @@ let masksVersion = 0;
 /** A bare decal's alpha, read from its page's loaded image (none without a canvas) */
 function readMask(
   decal: IslandDecal,
-  page: CanvasImageSource & { width: number }
+  page: CanvasImageSource & { width: number },
+  share = 1
 ) {
   if (typeof document === "undefined") {
     return;
   }
-  const [cx, cy, cw, ch] = decal.rect;
+  const [cx, cy, cw, ch] = decal.rect.map((v) => v * share);
   const res = Math.max(
     1,
     Math.min(
@@ -205,15 +206,48 @@ export function hubDecalsVersion(): number {
 }
 
 /**
+ * A page's image at `share` of its texels a side (the profile's `decalScale`): drawn
+ * smaller on a canvas (a texel the average of the ones it covers; every decal at a
+ * multiple of 64 texels on its page: at 0.5, of 32, the mipmaps still kept apart to
+ * level 5); the image as it is at 1 or without a canvas
+ */
+function scaledPage(
+  image: HTMLImageElement,
+  share: number
+): HTMLImageElement | HTMLCanvasElement {
+  if (share >= 1 || typeof document === "undefined") {
+    return image;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * share));
+  canvas.height = Math.max(1, Math.round(image.height * share));
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return image;
+  }
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/**
  * The island's decals: set before the ground's materials are made (their count and
  * pages are in their shader); their pages load in the background (nothing drawn until
- * then)
+ * then), at `scale` of their texels a side (the profile's `decalScale`: half on a
+ * phone; their rectangles and sizes the same share, the shader reads them so)
  */
 export function setHubDecals(
   base: string,
   decals: IslandDecal[] = [],
-  decalPages: IslandDecalPage[] = []
+  decalPages: IslandDecalPage[] = [],
+  scale = 1
 ) {
+  // (a share that keeps the rectangles whole: 1, 0.5, 0.25)
+  const share =
+    scale >= 1
+      ? 1
+      : 2 ** -Math.min(2, Math.max(1, Math.round(-Math.log2(scale))));
   pageCount = Math.min(MAX_DECAL_PAGES, decalPages.length);
   const kept = decals
     .filter((decal) => decal.page >= 0 && decal.page < pageCount)
@@ -243,12 +277,23 @@ export function setHubDecals(
       decal.size,
       decal.fade
     );
-    HUB_DECALS.uDecalCells.value[k].set(...decal.rect);
+    const [cx, cy, cw, ch] = decal.rect;
+    HUB_DECALS.uDecalCells.value[k].set(
+      cx * share,
+      cy * share,
+      cw * share,
+      ch * share
+    );
   });
   const loader = new TextureLoader();
   decalPages.slice(0, pageCount).forEach((page, p) => {
-    HUB_DECALS.uDecalPageSizes.value[p].set(page.width, page.height);
+    HUB_DECALS.uDecalPageSizes.value[p].set(
+      page.width * share,
+      page.height * share
+    );
     loader.load(`${base}${page.image}`, (texture) => {
+      // (smaller on a phone: its graphics memory)
+      (texture as Texture).image = scaledPage(texture.image, share);
       // (the colours as painted, the circuits' and the fields': the hub draws
       // without colour management, as its props' colours, so an image decoded from
       // sRGB would come out darker and more saturated than its circuit's map)
@@ -261,7 +306,11 @@ export function setHubDecals(
       texture.needsUpdate = true;
       for (const decal of kept) {
         if (decal.bare && decal.page === p) {
-          readMask(decal, texture.image as HTMLImageElement);
+          readMask(
+            decal,
+            texture.image as HTMLImageElement | HTMLCanvasElement,
+            share
+          );
         }
       }
       HUB_DECALS.uDecalPages.value[p] = texture;

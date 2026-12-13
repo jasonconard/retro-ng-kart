@@ -402,6 +402,34 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   /**
+   * The point of an `open` tunnel's axis, drawn on `reach` px past its portals (a
+   * passage through a rock in the water: Valhalla's, a straight bridge out of each
+   * portal along it), abreast of (x, y) if (x, y) is within `half` px of it, and the
+   * axis' way (a unit vector, portal a to b); null elsewhere
+   */
+  passageAxis(
+    x: number,
+    y: number,
+    reach: number,
+    half: number
+  ): { x: number; y: number; ux: number; uy: number } | null {
+    for (const tunnel of this.open) {
+      const p = tunnelPoint(tunnel, x, y);
+      if (Math.abs(p.s) <= half && p.t >= -reach && p.t <= p.length + reach) {
+        const ux = (tunnel.b[0] - tunnel.a[0]) / p.length;
+        const uy = (tunnel.b[1] - tunnel.a[1]) / p.length;
+        return {
+          x: tunnel.a[0] + ux * p.t,
+          y: tunnel.a[1] + uy * p.t,
+          ux,
+          uy,
+        };
+      }
+    }
+    return null;
+  }
+
+  /**
    * On a platform or a deck at (x, y), at the height attended: over whatever the
    * island has there (a gulf, the water)
    */

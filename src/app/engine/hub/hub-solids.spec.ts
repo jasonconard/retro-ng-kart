@@ -167,9 +167,8 @@ function solids(): [string, number | null, SolidShape][] {
  */
 const KNOWN: Record<string, number> = {
   // (the circuits' buildings, left as they are with their circuits: Soirée de Gala's
-  // palace, Valhalla's longship beside its hall, Toit Néon's tower in Retro City)
+  // palace, Toit Néon's tower in Retro City)
   galapalace: 0.6,
-  "longhall 2": 0.59,
   "rooftower 1": 0.51,
 };
 

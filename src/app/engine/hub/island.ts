@@ -548,6 +548,21 @@ export type SolidShape =
   | readonly [number, number, number]
   | readonly SolidBox[];
 
+/**
+ * Valhalla's longship on its rollers (`longhall` 2, model units: hub-props.ts
+ * longship, along y): its hull narrowing to the stem and the stern (7 wide amidships,
+ * ~3.4 at y ±24, a point at ±30), the rollers' ends and the props beside it (x ±8
+ * to ±9.6) within reach of its middle box; its curled stem and stern stand high over
+ * the kart. Before, one box of half 10 x 34 (the hull's corners empty)
+ */
+export const LONGSHIP_HULL: readonly SolidBox[] = [
+  [0, 0, 8, 12],
+  [0, 17, 6, 5],
+  [0, -17, 6, 5],
+  [0, 25.5, 3.2, 3.5],
+  [0, -25.5, 3.2, 3.5],
+];
+
 /** The caravanserai's walls (model units, hub-props.ts: half 30, wings 10 deep, towers
  * 5.5 wide at its corners, its gate on the front +y between x -6 and 6) */
 export const CARAVANSERAI_WALLS: readonly SolidBox[] = [
@@ -1031,7 +1046,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (Valhalla's great hall, its longship on its rollers and props; its runestones,
   // braziers, shield racks, palisade's sections, the gate's two posts (the kart drives
   // between them), spectral trees' trunks)
-  longhall: { 1: [17, 37], 2: [10, 34] },
+  longhall: { 1: [17, 37], 2: LONGSHIP_HULL },
   nordprop: {
     1: 3,
     2: 2.4,

@@ -107,6 +107,15 @@ MARK_ROAD = 14.0
 MARK_APART = 14.0
 MARK_SOFT = {"grass", "flowers", "birds", "butterflies", "wisps", "mist"}
 MARK_SLOPE = 0.9
+#: A bank with no room for its mark so (a road along it, its ribbon's margin over the
+#: whole bank: the jungle river's two fords at (23 199, 10 551) and (23 505, 10 976)):
+#: tried again nearer the road and the water (px beyond the ribbon, px from the water;
+#: px behind the waterline, from the nearest out), further along the stream (this many
+#: more steps); no random number more, nothing else moved
+NEAR_ROAD = 3.0
+NEAR_DRY = 8.0
+NEAR_BACK = (8.0, 12.0, 16.0, 20.0)
+NEAR_TRIES = 12
 #: Their size (%), their turn off the stream's way (degrees)
 MARK_SCALE = (60, 72)
 MARK_TURN = 14.0
@@ -397,12 +406,20 @@ def place_ford_marks(fin, names, props, prop_types, fords, roads, road_halves, c
         width = max(1, int(math.ceil(2 * (half + MARK_ROAD) / cell)) + 1)
         draw.line([(x / cell, y / cell) for x, y in pts], fill=255, width=width,
                   joint="curve")
-    off = np.asarray(img) > 0
-    off |= ndimage.binary_dilation((attrs & (A_ROAD | A_BRIDGE | A_TUNNEL)) != 0)
+    # (and nearer the ribbons, for a bank with no room otherwise: NEAR_ROAD)
+    near = Image.new("L", (cols, rows), 0)
+    draw_near = ImageDraw.Draw(near)
+    for pts, half in zip(roads, road_halves):
+        width = max(1, int(math.ceil(2 * (half + NEAR_ROAD) / cell)) + 1)
+        draw_near.line([(x / cell, y / cell) for x, y in pts], fill=255, width=width,
+                       joint="curve")
+    made = ndimage.binary_dilation((attrs & (A_ROAD | A_BRIDGE | A_TUNNEL)) != 0)
     for spec in CIRCUITS:
-        off[square_cells(spec, cell)] = True
+        made[square_cells(spec, cell)] = True
     if "hole" in fin:
-        off |= fin["hole"]
+        made |= fin["hole"]
+    off = (np.asarray(img) > 0) | made
+    off_near = (np.asarray(near) > 0) | made
     gy, gx = np.gradient(h)
     slope = np.hypot(gx, gy) / cell
     soft = {k for k, t in enumerate(prop_types) if t in MARK_SOFT}
@@ -411,15 +428,33 @@ def place_ford_marks(fin, names, props, prop_types, fords, roads, road_halves, c
     kind = prop_types.index(MARK_TYPE)
     out, missing, cairns = [], [], 0
 
-    def free(x, y):
+    def free(x, y, closer=False):
         j, i = int(round(y / cell)), int(round(x / cell))
         if not (0 <= j < rows and 0 <= i < cols):
             return False
-        if wet[j, i] or off[j, i] or dry[j, i] < MARK_DRY or slope[j, i] > MARK_SLOPE:
+        if wet[j, i] or (off_near if closer else off)[j, i] or \
+                dry[j, i] < (NEAR_DRY if closer else MARK_DRY) or slope[j, i] > MARK_SLOPE:
             return False
         if tree is not None and tree.query_ball_point((x, y), MARK_APART):
             return False
         return all(math.hypot(x - o[1], y - o[2]) >= MARK_APART for o in out[-3:])
+
+    def on_bank(fx, fy, t, n, sign, u, back, closer=False):
+        """The point `back` px behind the waterline across the stream from the ford's
+        axis `u` px along it, on the bank `sign`, if free there; else None"""
+        cx, cy = fx + t[0] * u, fy + t[1] * u
+        # (the waterline there: across the stream to the land)
+        for step in range(0, (MAX_HALF + 6) * 4):
+            d = step * cell / 4.0
+            x, y = cx + sign * n[0] * d, cy + sign * n[1] * d
+            j, i = int(round(y / cell)), int(round(x / cell))
+            if not (0 <= j < rows and 0 <= i < cols):
+                return None
+            if not water[j, i]:
+                x += sign * n[0] * back
+                y += sign * n[1] * back
+                return (x, y) if free(x, y, closer) else None
+        return None
 
     for fx, fy, way, _, _ in fords:
         a = math.radians(way)
@@ -433,25 +468,19 @@ def place_ford_marks(fin, names, props, prop_types, fords, roads, road_halves, c
                 for k in range(MARK_TRIES):
                     u = side * (rng.uniform(*MARK_ALONG) + MARK_STEP * k)
                     back = rng.uniform(*MARK_BACK) + MARK_STEP * 0.5 * k
-                    if spot is not None:
-                        continue
-                    cx, cy = fx + t[0] * u, fy + t[1] * u
-                    # (the waterline there: across the stream to the land)
-                    for step in range(0, (MAX_HALF + 6) * 4):
-                        d = step * cell / 4.0
-                        x, y = cx + sign * n[0] * d, cy + sign * n[1] * d
-                        j, i = int(round(y / cell)), int(round(x / cell))
-                        if not (0 <= j < rows and 0 <= i < cols):
-                            break
-                        if not water[j, i]:
-                            x += sign * n[0] * back
-                            y += sign * n[1] * back
-                            if free(x, y):
-                                spot = (x, y)
-                            break
+                    if spot is None:
+                        spot = on_bank(fx, fy, t, n, sign, u, back)
             # (its size and turn drawn too, placed or not)
             scale = rng.uniform(*MARK_SCALE)
             rot = way + rng.uniform(-MARK_TURN, MARK_TURN)
+            # (no room: a road along the bank; tried again nearer it and the water,
+            # further along the stream, no number drawn)
+            for k in range(MARK_TRIES + NEAR_TRIES):
+                for side in (-1.0, 1.0):
+                    for back in NEAR_BACK:
+                        if spot is None:
+                            u = side * (MARK_ALONG[0] + MARK_STEP * k)
+                            spot = on_bank(fx, fy, t, n, sign, u, back, closer=True)
             if spot is None:
                 missing.append((fx, fy))
                 continue

@@ -254,6 +254,13 @@ const SAFE_TICKS = 20;
 const SAFE_CLEAR = 24;
 /** ...nor this far out of the portals of a tunnel through a rock in the water (px) */
 const SAFE_PORTAL = 60;
+/**
+ * ...but on a passage through a rock in the water (Valhalla's: an `open` tunnel, a
+ * straight bridge out of each portal, up to ~210 px long): within this many px of its
+ * axis, this far past its portals, the axis abreast of the kart (px)
+ */
+const PASSAGE_REACH = 240;
+const PASSAGE_HALF = 40;
 /** Wading through the shallows (island.ts wadeAt, hub-wade.ts): how fast the kart sinks to its depth (ms) */
 const WADE_SINK_SMOOTHING = 120;
 /** A site's name shows within this distance (map px) */
@@ -469,7 +476,12 @@ export class HubService {
       this.applyProfile();
       this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
       // (before the ground's materials: their shader paints the circuits' ground)
-      setHubDecals(ISLAND, island.info.decals, island.info.decalPages);
+      setHubDecals(
+        ISLAND,
+        island.info.decals,
+        island.info.decalPages,
+        this.profile.decalScale
+      );
       setHubGlow(ISLAND, island.info.glow);
       // (the sites' names on the signposts' arrows)
       // (but a site no signpost points to, Gorge rouage's race: not one of the
@@ -1285,15 +1297,42 @@ export class HubService {
       this.racerService.setBonus(player, PAD_BOOST.boost, PAD_BOOST.time);
       this.audio.playSound(SoundKey.superbonus);
     }
-    if (
+    const noted =
       this.ticks % SAFE_TICKS === 0 &&
       !player.airborne &&
       this.wade === 0 &&
-      terrain.ground(player.x, player.y) > 0.5 &&
+      terrain.ground(player.x, player.y) > 0.5;
+    // (on a bridge, in a tunnel between two bridges or at its mouths: on a passage
+    // through a rock in the water, Valhalla's, its axis abreast of the kart, at its
+    // height: put back on its own level, in the tunnel or on the deck it fell from,
+    // not on the bank before the passage)
+    const aside =
+      noted &&
+      ((this.island.attrAt(player.prevX, player.prevY) & ATTR_BRIDGE) !== 0 ||
+        terrain.openNear(player.prevX, player.prevY, SAFE_PORTAL));
+    const axis = aside
+      ? terrain.passageAxis(
+          player.prevX,
+          player.prevY,
+          PASSAGE_REACH,
+          PASSAGE_HALF
+        )
+      : null;
+    if (axis && this.safeGround(axis.x, axis.y)) {
+      const way = (Math.atan2(axis.ux, axis.uy) * 180) / Math.PI;
+      const turn = ((((player.rotation - way) % 360) + 540) % 360) - 180;
+      this.safe = {
+        x: axis.x,
+        y: axis.y,
+        rotation: (way + (Math.abs(turn) > 90 ? 180 : 0) + 360) % 360,
+        tunnel: terrain.tunnel,
+        h: player.h,
+      };
+    } else if (
+      noted &&
       // (not on a bridge: fallen off it, back on the ground before it; nor in a
       // tunnel between two bridges, nor at its mouths: on the bank before them)
-      (this.island.attrAt(player.prevX, player.prevY) & ATTR_BRIDGE) === 0 &&
-      !terrain.openNear(player.prevX, player.prevY, SAFE_PORTAL) &&
+      !aside &&
       this.safeGround(player.prevX, player.prevY)
     ) {
       // (a little behind: not on the very edge of the water)

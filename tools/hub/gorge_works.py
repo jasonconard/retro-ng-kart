@@ -216,7 +216,8 @@ def light(cell, exposure, strongest):
     per cell, as island1_map.py's glow maps) and its box (cells: x, y, width, height):
     the machinery's, the paddock's and the stands' (SMALL: their places are told
     here, the glow map is made before the pieces are laid), the stone bridge's and
-    the north-east viaduct's on their parapets (decks.py)"""
+    the north-east viaduct's on their parapets (decks.py), the enriched decor's
+    (gorge_machines.py) and the places' (gorge_places.py)"""
     from decks import LANTERN_POWER, LANTERN_SPREAD, LANTERN_TINT, lantern_spots
     from neon_rooftop import splash_light
     spots = [(x, y, LIGHT_TINT, LIGHT_POWER, LIGHT_SPREAD * scale / 100)
@@ -227,6 +228,11 @@ def light(cell, exposure, strongest):
     # gorge_machines.py)
     from gorge_machines import light_spots
     spots += [(x, y, LIGHT_TINT, LIGHT_POWER, LIGHT_SPREAD) for x, y in light_spots()]
+    # (the places' lanterns: Les Tourelles' lane, the Source's, the Belvédère's, the
+    # Moulin's; gorge_places.py)
+    from gorge_places import light_spots as place_spots
+    spots += [(x, y, LIGHT_TINT, LIGHT_POWER, LIGHT_SPREAD * scale / 100)
+              for x, y, scale in place_spots()]
     return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
 
 

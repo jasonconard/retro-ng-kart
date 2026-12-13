@@ -62,7 +62,8 @@ YARD = (-340, 270, 115, 55, 0, 100)
 #: px: the most the ground is raised or lowered (softly)
 MAX_RELIEF = 30
 #: The hall: its place (px from the site), its scale; its half extents and the
-#: longship's (model units, island.ts SOLID_VARIANTS)
+#: longship's (model units: the room they take; island.ts SOLID_VARIANTS the hall's
+#: solid, the longship's hull within its box: LONGSHIP_HULL)
 HALL = ((70, -450), 150)
 HALL_HALF = (17, 37)
 SHIP = ((-340, 270), 130)

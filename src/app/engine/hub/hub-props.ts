@@ -22976,6 +22976,14 @@ export const STEAM_KINDS = [
 ] as const;
 /** The steam's opacity (one pass, no depth written: the puffs seen through) */
 const STEAM_OPACITY = 0.42;
+/**
+ * At night (× uNight): what the steam adds to its light, the moon's scattered (a
+ * grey-blue a little paler than the night's sky: time-of-day.ts NIGHT, its horizon
+ * 0.08, 0.11, 0.22), and this much more of the lanterns' glow round it (the glow map,
+ * hub-light.ts): it reads against the dark rock without shining as a lamp
+ */
+const STEAM_NIGHT = [0.11, 0.13, 0.19] as const;
+const STEAM_LANTERNS = 0.6;
 
 /**
  * Gorge rouage's steam (gorgesteam): its variant parts (as partMaterial), its puffs
@@ -23038,10 +23046,20 @@ function steamMaterial(): MeshBasicMaterial {
             float hubBit =`
           );
         // (soft: its facets' light evened out, no snow nor frost on it)
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "// HUB_ALBEDO",
-          "hubSoft = 1.0;\n        hubSwept = 1.0;\n        // HUB_ALBEDO"
-        );
+        // (at night: the moonlight it scatters, a little paler than the night's
+        // sky, and the lanterns' light round it more, as a mist does; no glow of
+        // its own)
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "// HUB_ALBEDO",
+            "hubSoft = 1.0;\n        hubSwept = 1.0;\n        // HUB_ALBEDO"
+          )
+          .replace(
+            "hubNormal) * (1.0 - hubGlow);",
+            `hubNormal) * (1.0 - hubGlow);
+        diffuseColor.rgb += uNight * (vec3(${STEAM_NIGHT.map((v) => v.toFixed(3)).join(", ")})
+          + ${STEAM_LANTERNS.toFixed(2)} * hubGlowAt(vHubWorld, uNight));`
+          );
       },
     }
   );

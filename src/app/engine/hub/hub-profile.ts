@@ -60,6 +60,13 @@ export interface HubProfile {
    * the blades only pushed aside around the kart)
    */
   tramplePoints: number;
+  /**
+   * The ground's decals' pages (the circuits', the fields', Gorge rouage's setts:
+   * hub-decals.ts) loaded at this share of their texels a side: 0.5, a quarter of
+   * their graphics memory (the gorge's setts, 1 792 texels a side: ~17 MB of a ~84 MB
+   * page at 1, ~4 MB of ~21 MB at 0.5)
+   */
+  decalScale: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -86,6 +93,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     mirrorEvery: 3,
     wakePoints: 24,
     tramplePoints: 0,
+    decalScale: 0.5,
   },
   tablet: {
     id: "tablet",
@@ -110,6 +118,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     mirrorEvery: 2,
     wakePoints: 40,
     tramplePoints: 4,
+    decalScale: 1,
   },
   desktop: {
     id: "desktop",
@@ -134,6 +143,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     mirrorEvery: 1,
     wakePoints: 56,
     tramplePoints: 7,
+    decalScale: 1,
   },
   ultra: {
     id: "ultra",
@@ -158,6 +168,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     mirrorEvery: 1,
     wakePoints: 64,
     tramplePoints: 7,
+    decalScale: 1,
   },
 };
 
