@@ -108,6 +108,8 @@ const STONE = {
 };
 /** px: a stone deck's soffit this far over the ground where a kart drives under it */
 const UNDER_CLEAR = 20;
+/** px: the slabs' edge lifted this much at most over a ground a hair above them */
+const SLAB_LIFT = 1.5;
 /** A lantern every this many segments or so (decks.py LANTERN_EVERY) */
 const LANTERN_EVERY = 6;
 /** px: a parapet's lantern's post, its glass */
@@ -482,12 +484,25 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       ? Math.max(thick, room + SUNK)
       : Math.max(thick, Math.min(arch(k), room - UNDER_CLEAR));
   };
+  /**
+   * The slabs' edge lifted over the ground where it stands a hair over the roadway
+   * (an abutment on a plateau a pixel higher on one side: the grass showed through
+   * the slabs there); SLAB_LIFT px at most, nothing a kart feels
+   */
+  const lift = (k: number, side: number): number => {
+    const ground = deck.ground?.[k]?.[side > 0 ? 0 : 1];
+    if (ground === undefined) {
+      return 0;
+    }
+    const over = ground + 0.4 - b.at(k, side * wide, 0)[2];
+    return over > 0 && over <= SLAB_LIFT ? over : 0;
+  };
   for (let k = 0; k < segments; k++) {
     b.quad(
-      b.at(k, wide, 0),
-      b.at(k + 1, wide, 0),
-      b.at(k + 1, -wide, 0),
-      b.at(k, -wide, 0),
+      b.at(k, wide, lift(k, 1)),
+      b.at(k + 1, wide, lift(k + 1, 1)),
+      b.at(k + 1, -wide, lift(k + 1, -1)),
+      b.at(k, -wide, lift(k, -1)),
       STONE.slabs[(k >> 1) % 2]
     );
     b.quad(
