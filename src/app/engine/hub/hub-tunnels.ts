@@ -32,6 +32,13 @@ import type { Island, IslandProp } from "./island";
  * on the tunnel it faces along (`attendAlong`). The tubes' props stand on the floor
  * of the tunnel whose axis they are on.
  *
+ * A mine's galleries (Gorge rouage's, tools/hub/gorge_mine.py) are `open` tunnels
+ * under ground that is driven (the rock's tiers over them): each has a `roof`, a kart
+ * higher than its floor by more is not in it (the karts on the rock drive on as if
+ * it were not there). They branch: where their bands overlap (a junction, a room off
+ * a gallery) the kart is on a lane if it is on any of theirs at that floor
+ * (`galleryGround`); their ends are `shut` (the rock: a wall) but the mouth's.
+ *
  * The props driven onto (hub-platforms.ts, island.json's `platforms`: a ship's hull,
  * a jump's ramp, a half tunnel's rock) are grounds of their own over the island's,
  * chosen by the same height: out of the tunnels, the kart is on the highest platform
@@ -50,10 +57,17 @@ export interface IslandTunnel {
   width: number;
   /** No ground driven over it: a kart in its band is on its floor, entered or not */
   open?: boolean;
+  /**
+   * (open) A mine's gallery under driven ground: a kart higher than its floor by
+   * more than this (px) is not in it, on the rock over it
+   */
+  roof?: number;
+  /** (a gallery) Its ends [a, b] shut by the rock (a wall), else open (its mouth) */
+  shut?: [boolean, boolean];
 }
 
-/** The tunnels' props, stood on the floor */
-export const TUNNEL_PROPS = new Set(["tunnel", "tunnelsection"]);
+/** The tunnels' props, stood on the floor (a mine's pieces on its galleries') */
+export const TUNNEL_PROPS = new Set(["tunnel", "tunnelsection", "gorgemine"]);
 /**
  * px along the axis: the kart enters on its lane this far out of a portal (the
  * approach level with the floor there), leaves this far out (beyond: the island)
@@ -234,7 +248,8 @@ export class TunnelTerrain implements TerrainProvider {
     let floor = Number.NaN;
     for (const tunnel of this.open) {
       const p = tunnelPoint(tunnel, x, y);
-      if (!TunnelTerrain.inBand(tunnel, p)) {
+      // (not a mine's gallery: under the rock a kart is put down on)
+      if (tunnel.roof !== undefined || !TunnelTerrain.inBand(tunnel, p)) {
         continue;
       }
       const along =
@@ -313,6 +328,10 @@ export class TunnelTerrain implements TerrainProvider {
       return;
     }
     tunnels.forEach((tunnel, k) => {
+      // (a mine's galleries are open: no entering)
+      if (tunnel.roof !== undefined) {
+        return;
+      }
       const p = tunnelPoint(tunnel, x, y);
       const out = p.t < 0 ? -p.t : p.t - p.length;
       if (
@@ -371,9 +390,12 @@ export class TunnelTerrain implements TerrainProvider {
       if (!TunnelTerrain.inBand(open, p)) {
         continue;
       }
-      const off = Number.isNaN(this.level)
-        ? 0
-        : Math.abs(tunnelFloor(open, p.t, p.length) - this.level);
+      const floor = tunnelFloor(open, p.t, p.length);
+      // (a mine's gallery: not for a kart on the rock over it)
+      if (open.roof !== undefined && this.level > floor + open.roof) {
+        continue;
+      }
+      const off = Number.isNaN(this.level) ? 0 : Math.abs(floor - this.level);
       if (!found || off < apart) {
         found = [open, p];
         apart = off;
@@ -399,6 +421,7 @@ export class TunnelTerrain implements TerrainProvider {
     return this.open.some((tunnel) => {
       const p = tunnelPoint(tunnel, x, y);
       return (
+        tunnel.roof === undefined &&
         Math.abs(p.s) <= tunnel.width &&
         p.t >= -reach &&
         p.t <= p.length + reach
@@ -420,7 +443,12 @@ export class TunnelTerrain implements TerrainProvider {
   ): { x: number; y: number; ux: number; uy: number } | null {
     for (const tunnel of this.open) {
       const p = tunnelPoint(tunnel, x, y);
-      if (Math.abs(p.s) <= half && p.t >= -reach && p.t <= p.length + reach) {
+      if (
+        tunnel.roof === undefined &&
+        Math.abs(p.s) <= half &&
+        p.t >= -reach &&
+        p.t <= p.length + reach
+      ) {
         const ux = (tunnel.b[0] - tunnel.a[0]) / p.length;
         const uy = (tunnel.b[1] - tunnel.a[1]) / p.length;
         return {
@@ -457,6 +485,9 @@ export class TunnelTerrain implements TerrainProvider {
       return this.platformGround(x, y);
     }
     const [tunnel, p] = at;
+    if (tunnel.roof !== undefined) {
+      return this.galleryGround(x, y, tunnel, p);
+    }
     // (in the tube: its lane, walls beyond; at its mouths, the lane up to the wings)
     const inTube = p.t >= 0 && p.t <= p.length;
     if (!inTube && tunnel.open) {
@@ -465,6 +496,37 @@ export class TunnelTerrain implements TerrainProvider {
     }
     const lane = inTube ? tunnel.half : MOUTH_HALF;
     return Math.abs(p.s) <= lane ? this.island.info.roadGround : 0;
+  }
+
+  /**
+   * The ground in a mine's gallery (`roof`): a road on the lane of any gallery there
+   * at its floor (a junction, a room off a gallery), out of its open end the island's
+   * (its mouth's bank), else the rock (a wall)
+   */
+  private galleryGround(
+    x: number,
+    y: number,
+    tunnel: IslandTunnel,
+    p: TunnelPoint
+  ): number {
+    const floor = tunnelFloor(tunnel, p.t, p.length);
+    for (const gallery of this.open) {
+      if (gallery.roof === undefined) {
+        continue;
+      }
+      const q = tunnelPoint(gallery, x, y);
+      if (
+        Math.abs(q.s) <= gallery.half &&
+        q.t >= 0 &&
+        q.t <= q.length &&
+        Math.abs(tunnelFloor(gallery, q.t, q.length) - floor) <= TUNNEL_LEVEL
+      ) {
+        return this.island.info.roadGround;
+      }
+    }
+    const shut = tunnel.shut ?? [false, false];
+    const out = (p.t < 0 && !shut[0]) || (p.t > p.length && !shut[1]);
+    return out ? this.island.ground(x, y) : 0;
   }
 
   /**

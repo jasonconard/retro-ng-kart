@@ -333,3 +333,126 @@ describe("hub tunnels: the models", () => {
     }
   });
 });
+
+/**
+ * A mine (tools/hub/gorge_mine.py): a trunk east from its mouth at x 1000 (floor 100,
+ * the bank there), a branch north from x 1200 (the trunk's lane half 26), a room at
+ * its end; the rock over it at 220 (a tier driven over), the bank at 100 west of 1000
+ */
+const GALLERIES: IslandTunnel[] = [
+  {
+    a: [1000, 500, 100],
+    b: [1400, 500, 100],
+    half: 26,
+    width: 40,
+    open: true,
+    roof: 40,
+    shut: [false, true],
+  },
+  {
+    a: [1200, 500, 100],
+    b: [1200, 400, 100],
+    half: 26,
+    width: 40,
+    open: true,
+    roof: 40,
+    shut: [true, true],
+  },
+  {
+    a: [1200, 405, 100],
+    b: [1200, 340, 100],
+    half: 40,
+    width: 72,
+    open: true,
+    roof: 40,
+    shut: [true, true],
+  },
+];
+
+function mineIsland(): Island {
+  const rock = (x: number) => (x > 1000 ? 220 : 100);
+  return {
+    ledges: false,
+    grip: 0.8,
+    info: {
+      tunnels: GALLERIES,
+      propTypes: ["pine", "gorgemine"],
+      roadGround: 1,
+    },
+    heightAt: (x: number) => rock(x),
+    ground: () => 0.7,
+    isWater: () => false,
+    gripAt: () => 1,
+    wadeAt: () => 0,
+  } as unknown as Island;
+}
+
+describe("hub tunnels: a mine's galleries under driven rock", () => {
+  it("drives a kart at their floor in them, one on the rock over them on the rock", () => {
+    const terrain = new TunnelTerrain(mineIsland());
+    terrain.attend(100);
+    expect(terrain.heightAt(1100, 500)).toBe(100);
+    expect(terrain.ground(1100, 500)).toBe(1);
+    expect(terrain.sheltered(1100, 500)).toBe(true);
+    // (on the tier over the trunk, the branch, the room)
+    terrain.attend(220);
+    for (const [x, y] of [
+      [1100, 500],
+      [1200, 450],
+      [1200, 370],
+    ]) {
+      expect(terrain.heightAt(x, y), `${x}, ${y}`).toBe(220);
+      expect(terrain.ground(x, y), `${x}, ${y}`).toBe(0.7);
+    }
+    // (a kart on the rock never enters them)
+    terrain.follow(1100, 500, 220, false);
+    expect(terrain.inside).toBe(-1);
+  });
+
+  it("walls a gallery's sides but where a branch or a room opens off it", () => {
+    const terrain = new TunnelTerrain(mineIsland());
+    terrain.attend(100);
+    // (the trunk's north wall, its gap on the branch's lane)
+    expect(terrain.ground(1100, 470)).toBe(0);
+    expect(terrain.ground(1200, 470)).toBe(1);
+    expect(terrain.ground(1200, 440)).toBe(1);
+    expect(terrain.ground(1240, 470)).toBe(0);
+    // (the branch's walls, the room wider than it)
+    expect(terrain.ground(1235, 440)).toBe(0);
+    expect(terrain.ground(1235, 380)).toBe(1);
+    expect(terrain.heightAt(1235, 440)).toBe(100);
+    // (the shut ends: the trunk's far end, the room's back)
+    expect(terrain.ground(1400, 500)).toBe(1);
+    expect(terrain.ground(1405, 500)).toBe(0);
+    expect(terrain.ground(1200, 335)).toBe(0);
+    // (the camera behind a kart at a shut end: still the floor)
+    expect(terrain.heightAt(1410, 500)).toBe(100);
+  });
+
+  it("opens its mouth onto the island's bank", () => {
+    const terrain = new TunnelTerrain(mineIsland());
+    terrain.attend(100);
+    expect(terrain.ground(990, 500)).toBe(0.7);
+    expect(terrain.heightAt(990, 500)).toBe(100);
+    expect(terrain.ground(1005, 530)).toBe(0);
+  });
+
+  it("is no passage through a rock in the water, no respawn's floor", () => {
+    const terrain = new TunnelTerrain(mineIsland());
+    expect(terrain.openNear(1100, 500, 60)).toBe(false);
+    expect(terrain.passageAxis(1100, 500, 240, 40)).toBeNull();
+    terrain.attendAlong(1100, 500, 90);
+    expect(terrain.heightAt(1100, 500)).toBe(220);
+  });
+
+  it("stands its pieces on their floor", () => {
+    const prop: IslandProp = {
+      type: 1,
+      x: 1200,
+      y: 370,
+      scale: 1,
+      rotation: 0,
+    };
+    expect(propGround(mineIsland(), prop)).toBe(100);
+  });
+});

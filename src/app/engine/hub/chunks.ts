@@ -257,7 +257,9 @@ export class Chunks {
     const size = CHUNK * info.cell;
     const reach = TUNNEL_MOUTH_REACH;
     for (const tunnel of info.tunnels ?? []) {
-      for (const [x, y] of [tunnel.a, tunnel.b]) {
+      // (a mine's gallery: its shut ends are in the rock, no portal)
+      const ends = [tunnel.a, tunnel.b].filter((_, k) => !tunnel.shut?.[k]);
+      for (const [x, y] of ends) {
         for (const dy of [-reach, reach]) {
           for (const dx of [-reach, reach]) {
             this.portalChunks.add(

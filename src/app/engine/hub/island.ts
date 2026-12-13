@@ -990,6 +990,12 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     512: 0.6,
     1024: [12, 0.4],
   },
+  // (Gorge rouage's mine, gorge_mine.py: none in it (a solid has no height: the karts
+  // on the rock over its rooms would hit it), but the loaded wagon outside on the
+  // bank, hub-props.ts GORGE_MINE: cart | ore | outside)
+  gorgemine: {
+    45_056: [4.4, 6.2],
+  },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road
   // driven through (inner face at 66, outer 70, their length hub-props.ts

@@ -38,6 +38,7 @@ from gorge_machines import lay as lay_gorge_machines
 from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
+from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -1431,7 +1432,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # scrap, lanterns, railings: variants, gorge_places.py)
               "gorgehouse",
               # (its animals, moved in the shader: gorge_places.py)
-              "marmot", "dipper", "falcon"]
+              "marmot", "dipper", "falcon",
+              # (its copper mine's pieces: galleries, junctions, rooms, the mouth,
+              # wagons, tools: variants, standing on its galleries' floor;
+              # gorge_mine.py)
+              "gorgemine"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3252,6 +3257,13 @@ def export(data, out_dir, holes=()):
         fin, CELL, PROP_TYPES, props, A_ROAD, SEED + 4000, own=gorge_mask)
     tunnels = tunnels + [back_tunnel]
     back_approaches = [resample_px(back_road)] + back_approaches
+    # Its copper mine (gorge_mine.py): its galleries under the rock between the two
+    # arms, open under a roof, their mouth on the west arm's east bank, the bank there
+    # at their floor, the face's strip; its pieces (after the back way: the last of
+    # the tunnels, the others keep their indexes)
+    props, mine_tunnels = lay_gorge_mine(fin, CELL, PROP_TYPES, props, SEED + 4100,
+                                         own=gorge_mask)
+    tunnels = tunnels + mine_tunnels
     props += gorge_walls(PROP_TYPES)
     props, crater_spots = dress_crater(
         fin, props, PROP_TYPES, CELL, crater, track_px(crater),
@@ -3628,7 +3640,8 @@ def export(data, out_dir, holes=()):
         "bridgeColor": list(BRIDGE_COLOR), "lavaColor": list(LAVA_COLOR),
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         # (Gorge rouage's places last: `unsigned`, `quiet`, nothing else read them)
-        "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL),
+        "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) +
+        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)],
         # (the places named on the signposts that are not sites: after the sites)
         "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
