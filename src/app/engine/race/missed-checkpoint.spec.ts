@@ -360,14 +360,14 @@ describe("a missed checkpoint: the races' rule", () => {
   /**
    * A lap of `line` driven as a kart without an AI, `aside` of the road's width off
    * the line (-1..1), from the grid; returns where it was taken for having missed a
-   * checkpoint. (Half the way to the road's edge: right on the inside edge of Frost
-   * Peak's hairpin, a kart passes round its checkpoint's end — the cut the rule is
-   * for.)
+   * checkpoint. `past`: the points driven on past the finish line (more on the inside
+   * of a tight turn just after it, where the points off the line bunch up).
    */
   function lap(
     line: RacingLine,
     checkpoints: Checkpoint[],
-    aside: number
+    aside: number,
+    past = 8
   ): string[] {
     const gates = line.sealedCheckpoints ?? checkpoints;
     const rule = new MissedCheckpoints(line, checkpoints);
@@ -394,7 +394,7 @@ describe("a missed checkpoint: the races' rule", () => {
     racer.x = racer.prevX = start.x;
     racer.y = racer.prevY = start.y;
     const problems: string[] = [];
-    for (let i = -7; i <= count + 8; i++) {
+    for (let i = -7; i <= count + past; i++) {
       const { x, y } = at(i);
       if (move(rule, gates, checkpoints, racer, x, y)) {
         problems.push(`point ${i} (${Math.round(x)}, ${Math.round(y)})`);
@@ -468,6 +468,39 @@ describe("a missed checkpoint: the races' rule", () => {
     }
     expect(problems).toEqual([]);
   }, 120_000);
+
+  it("Frost Peak's west hairpin (checkpoint 4) and Retro City's corner (checkpoint 1): driven in order anywhere across the road, their lines over one stretch only", async () => {
+    const problems: string[] = [];
+    for (const [id, gate] of [
+      ["frost-peak", 4],
+      ["city", 1],
+    ] as const) {
+      const circuit = await loadCircuit(id);
+      const line = computeRacingLine(circuit.mapGrounds, circuit.checkpoints);
+      // (up to the inside edge of the hairpin, of the corner: round the old lines' end)
+      for (const aside of [-0.95, -0.85, -0.7, -0.5, 0, 0.5, 0.7, 0.85, 0.95]) {
+        problems.push(
+          ...lap(line, circuit.checkpoints, aside, 20).map(
+            (problem) => `${id} (${aside}): ${problem}`
+          )
+        );
+      }
+      // (its line drawn on past its ends, as the races validate it: over its own
+      // stretch of the lap, not the leg before the hairpin nor the path after the corner)
+      const sealed = line.sealedCheckpoints?.[gate];
+      const points = line.points;
+      const over = points.filter((p, i) => {
+        const q = points[(i + 1) % points.length];
+        return !!sealed && crosses(p.x, p.y, q.x, q.y, sealed.a, sealed.b);
+      }).length;
+      if (over !== 1) {
+        problems.push(
+          `${id}: checkpoint ${gate} over ${over} stretches of the lap`
+        );
+      }
+    }
+    expect(problems).toEqual([]);
+  }, 60_000);
 
   it("the island's races (Valhalla's two levels): a lap misses nothing, a checkpoint skipped is told", async () => {
     const { fs } = await node();
