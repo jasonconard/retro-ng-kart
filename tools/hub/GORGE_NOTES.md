@@ -968,3 +968,67 @@ Seen in the game (Chrome, port 4321, positions set by script, before / after the
 view): docs/nuit/gorge-rouage/mine3-<n>-avant.jpg, mine3-<n>-apres.jpg (main
 checkout): 1 the mouth (out, and in), 2 the wagon room's way in at night, 3 the vein
 room's, 4 the shaft by day and at night, 5 the first switch.
+
+### La bouche fermée, les poutres sans scintillement (retours du joueur, 3rd round): done
+
+The position, the plan, the galleries, the pieces' places, the relief and the race are
+unchanged (the export gives the same island, races.json and gorge-bench.json
+identical); no new type.
+
+- **The mouth open at its sides** (retour-mine-6/7): the island's facets of the
+  portal's strip are left out only where their three points are flagged (chunks.ts),
+  so the hole runs from 12 px out of the face to 20 px in, 42 px north and 38 px south
+  of the axis (the grid's points, 16 px). Its rims beside the way in are the cliff's
+  steep facets rising from the bank's points (at the floor, 12 px out) to those behind
+  the face (174 px): in front of the face (t -12..-0.6) they stood out of it with
+  nothing under them, and nothing closed the hole's top over the face's (75 px): from
+  the forecourt, hugging the frame, the sky, the bank and the cliff's back were seen
+  under them and over the face. The mouth now lines the hole (GORGE_MINE.lining /
+  gorge_mine.LINING, model units): a cheek of rock either side of the way in (25.3 to
+  33 out, from the face to 8.4 in front of it, its top sloping from the face's top 50
+  to 14 at its front; flat on its side toward the way in: the lanterns hang by it), a
+  lid of rock over the face's top back to 20 behind it, the face 48 wide (was 44: its
+  sides and the lid's now 6.9 px inside the relief). The mouth's two lanterns 24.1 out
+  (was 24.4), the fallen rocks at the cheeks' foot.
+- **Check** (gorge_mine.py `lining`, in check_island.py's "gorge mine"): the facets as
+  chunks.ts draws them (two per cell, left out when their three points are A_PORTAL);
+  every point of the edges between one left out and one drawn must be within the
+  lining: in front of the face within a cheek and under its top, or on the floor
+  under the apron; behind it under the lid; and the ground over the face's and the
+  lid's sides and the lid's back edge over the lid. Now 0 points out, the edges 6.9 px
+  in the relief (without the cheeks and the lid: 77 points out). hub-props.spec.ts
+  checks LINING and APRON against the model.
+- **The beams flickering** (retour-mine-8/9: the rooms; also the sets' caps, the
+  junctions'): `box` draws no bottom face and the props' materials are two-sided, so a
+  beam seen from below showed its top from inside, flush with the roof over it (the
+  rooms' beams: exactly; the caps: 0.05 under it): the depth buffer could not tell
+  them apart. mineBeam draws the underside; the beams go 0.5 up into the roof, the
+  posts up into the beams, the posts thinner than the caps along them. The same check
+  found more faces flush over each other, all fixed: a junction's floor going 0.4 under
+  its walls over a branch's or a room's floor (now every floor's edges slope down under
+  the walls), the switches' rails and sleepers 0.04 over the trunk's (now 1 and 0.45),
+  the wagons' rails in the rooms on the sidings' (only the wagon outside has its own:
+  `outside` bit), a wagon's bands on its tub, the mouth's rails' sleepers crossing the
+  apron (they follow it now), the posts' faces in the lintel, the board's arrow and
+  glow on their boards, the lanterns' sides on their posts (0.6 off them now: the
+  lights moved with them, GORGE_MINE.lanterns), gravel and taluses' feet 0.05 over the
+  floor, the hole in the cave-in's roof 0.1 under it, the shaft's ladder in its top.
+- **Check** (hub-props.spec.ts, "never lays two faces flush over each other"): the 20
+  pieces read from the exported regions, each drawing its variant's parts, turned and
+  scaled as PropPlacer does (map px); any two triangles within 2° of parallel, nearer
+  than MINE_FLUSH (0.15 px) to one plane and over each other by more than MINE_OVERLAP
+  (0.02 px²) fail it. Before: 277 pairs; now 0. (The camera's near is 1 px, its far
+  ~3 900 px; no polygonOffset on the props: none needed now.)
+- **Capture 9's red striped wall**: not a hole. From the vein room's way in, down the
+  trunk, the mouth's opening 250 px away shows the gorge's far cliff (its stripes, a red
+  tree): the way out.
+- **Cost**: the model 10 092 vertices (was 9 558: the lining, the beams' undersides,
+  the floors' edges); the spec's bound 11 000.
+
+Seen in the game (Chrome, port 4322, dawn 6 h, positions and the camera set by script;
+also the kart driven by the arrow keys into both cheeks and along the face): no sky or
+cliff seen through round the mouth from in or out, near or high (the sky drawn magenta
+to look for it); the rooms' and the trunk's end's ceilings steady over small moves.
+Captures (main checkout): docs/nuit/gorge-rouage/mine4-<n>-avant-*.jpg,
+mine4-<n>-apres-*.jpg (1-5 the mouth, 6 the vein room, 7 the wagon room, 8 the trunk's
+end, 9 the kart against the cheeks, 10 the way out seen from the vein room).
