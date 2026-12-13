@@ -12,11 +12,17 @@ room or a clear dead end, the trunk's rails and lanterns leading back to the mou
     timbers) -> three junctions:
       - south: « le puits », a gallery (171 px) ending under an air shaft, a ray of
         daylight down to the floor;
-      - north: « la salle du filon », a room (72 x 120 px) whose walls are streaked
-        with copper veins (glowing orange and verdigris), a loaded wagon, picks;
+      - north: « la salle du filon », a room (72 x 120 px) whose walls hold small
+        clusters of copper ore (dull nuggets, a little verdigris), a loaded wagon,
+        picks;
       - south: « la salle des wagonnets », a short gallery then a room with three
         wagons on their sidings;
-    -> the trunk's end, the working face (a vein on each wall)
+    -> the trunk's end, the working face (ore on each wall), fallen in, in part
+
+Rubble here and there (RUBBLE): heaps at the walls' feet, blocks in the junctions'
+corners, rock fallen in the rooms' back corners, the trunk's end caved in at its
+corners; their high parts (over 2 px) all off the lanes (RUBBLE_CLEAR), only their
+low gravel reaches them: nothing stops the kart (no solid in the mine).
 
 The galleries are `open` tunnels (hub-tunnels.ts): a kart in their band is on their
 floor (FLOOR, level everywhere), but only within ROOF px of it (`roof`): the karts on
@@ -32,16 +38,18 @@ mouth); the bank in front brought to the floor (APPROACH); no water touched.
 The pieces: `gorgemine`, the only new prop type (hub-props.ts gorgeMineParts), a bit
 of its 6th number each (BITS), all standing on the galleries' floor (hub-tunnels.ts
 TUNNEL_PROPS): segments of gallery (rough rock walls, a flat roof of planks on its
-timber set, rails, a lantern and its pool of light on the floor, veins), junctions
+timber set, rails, a lantern, ore, rubble), junctions
 (the trunk's walls open on a side, the rails' switch, a board « sortie » with an
 arrow to the mouth), rooms, the mouth, wagons (loaded with ore or empty), tools; no
 solid but the wagon outside on the bank (SOLID_VARIANTS: the galleries' walls are
 their lanes' edges; a solid has no height, the karts on the rock over a room would
-hit it). The lanterns light their pools in the model (glowing faces on the floor), not
-the glow map (one map for every height: it would light the plateau over the mine).
+hit it). The lanterns are real lights in the game (hub-lamps.ts: a few lights hung
+on those nearest the kart in the mine, GORGE_MINE.lanterns), not the glow map (one
+map for every height: it would light the plateau over the mine).
 
 island1_map.py's export calls `lay` right after Gorge rouage's back way (the last of
-the tunnels: the others keep their indexes; its random numbers SEED + 4100 to 4190),
+the tunnels: the others keep their indexes; its random numbers SEED + 4100 to 4190,
+the rubble's and the more ore's SEED + 4200),
 `site` with the gorge's places' sites; gorge_places.py keeps its animals off the mine
 (`footprint`); check_island.py calls `check`. `python tools/hub/gorge_mine.py [island
 dir]` checks an exported island.
@@ -88,8 +96,32 @@ GALLERIES = [
 #: under the air shaft; a junction (its gap on its left), its board's arrow to its
 #: front / back; a room, its veins; the mouth; a wagon, its ore, tools; the wagon
 #: outside: its solid)
+#: (the rubble: a heap at a segment's left / right wall's foot, blocks in a junction's
+#: corners, a room's rubble, a gallery's end fallen in)
 SEG, LAMP, END, VEIN_L, VEIN_R, SHAFT, JUNCTION, ARROW_FWD, ARROW_BACK, ROOM, \
-    ROOM_VEINS, MOUTH_BIT, CART, ORE, TOOLS, OUTSIDE = (1 << k for k in range(16))
+    ROOM_VEINS, MOUTH_BIT, CART, ORE, TOOLS, OUTSIDE, HEAP_L, HEAP_R, BLOCKS, \
+    ROOM_RUBBLE, CAVE_IN = (1 << k for k in range(21))
+#: The rubble's high parts (over 2 px, model units: hub-props.ts GORGE_MINE.rubble):
+#: capsules (bit, x0, y0, x1, y1, radius) in their piece's frame; their low gravel only
+#: reaches a lane
+RUBBLE = [
+    (HEAP_L, -20.7, -14, -20.7, -3, 2),
+    (HEAP_R, 20.7, 3, 20.7, 14, 2),
+    (BLOCKS, 20.4, -24, 20.4, -24, 1.7),
+    (BLOCKS, 20.4, 22.5, 20.4, 22.5, 1.7),
+    (BLOCKS, -20.4, -25.6, -20.4, -25.6, 1.7),
+    (BLOCKS, -20.4, 25.8, -20.4, 25.8, 1.7),
+    (ROOM_RUBBLE, -44, -24, -44, -24, 9.5),
+    (ROOM_RUBBLE, 44, -24, 44, -24, 9.5),
+    (ROOM_RUBBLE, -41.5, 20, -41.5, 20, 2.3),
+    (ROOM_RUBBLE, 41.5, -8, 41.5, -8, 2.3),
+    (CAVE_IN, -22, -16, -22, -16, 4.5),
+    (CAVE_IN, 22, -16, 22, -16, 4.5),
+    (CAVE_IN, -20.7, -14, -20.7, -5, 2),
+    (CAVE_IN, 20.7, -14, 20.7, -5, 2),
+]
+#: px: the rubble's high parts this far at least off every lane (a kart's side on it)
+RUBBLE_CLEAR = 1.5
 #: The pieces (model units drawn 1.5 px at scale 100: hub-props.ts GORGE_MINE): a
 #: gallery's walls 22 out, a segment 32 long, a junction 56, a room 48 (its walls 44
 #: out), the mouth's hood 16 deep
@@ -142,6 +174,10 @@ def pieces(prop_types, seed):
     model's +x is then its front turned a quarter clockwise on the map"""
     kind = prop_types.index("gorgemine")
     rng = np.random.default_rng(seed)
+    # (the rubble's and the more ore's choices: their own numbers, SEED + 4200, the
+    # others' kept)
+    more = np.random.default_rng(seed + 100)
+    heap = lambda: (HEAP_L, HEAP_R)[int(more.integers(0, 2))]  # noqa: E731
     out = []
 
     def put(x, y, front, variant):
@@ -156,22 +192,26 @@ def pieces(prop_types, seed):
     t = HOOD
     # (a junction's gap on its model's left (-x): south for a front to the west, north
     # for a front to the east (its board's arrow then to its back, the mouth))
-    trunk = [("seg", LAMP), ("south", 0), ("seg", 0), ("north", 0), ("south", 0),
-             ("seg", LAMP | END | VEIN_L | VEIN_R)]
+    # (its end fallen in, in part; a heap by the mouth's first segment, off its lantern's
+    # wall; blocks in the corners of two of its three junctions)
+    trunk = [("seg", LAMP | HEAP_R), ("south", 0), ("seg", 0), ("north", 0), ("south", 0),
+             ("seg", LAMP | END | VEIN_L | VEIN_R | CAVE_IN)]
+    bare = int(more.integers(0, 3))
     junctions = []
     for k, (what, bits) in enumerate(trunk):
         length = SEG_LEN if what == "seg" else JUNCTION_LEN
         c = at(t + length / 2)
+        blocks = BLOCKS if len(junctions) != bare else 0
         if what == "seg":
-            # (a vein now and then on its walls, never at the mouth)
+            # (ore now and then on its walls, never at the mouth; a heap)
             if k == 2:
-                bits |= (VEIN_L, VEIN_R)[int(rng.integers(0, 2))]
+                bits |= (VEIN_L, VEIN_R)[int(rng.integers(0, 2))] | heap()
             put(*c, west, SEG | bits)
         elif what == "south":
-            put(*c, west, JUNCTION | ARROW_FWD)
+            put(*c, west, JUNCTION | ARROW_FWD | blocks)
             junctions.append(c)
         else:
-            put(*c, u, JUNCTION | ARROW_BACK)
+            put(*c, u, JUNCTION | ARROW_BACK | blocks)
             junctions.append(c)
         t += length
     # The branches: their front toward the trunk (north for the south ones)
@@ -179,21 +219,23 @@ def pieces(prop_types, seed):
     s1, north, s2 = junctions
     # (« le puits », south: two segments, the third under the shaft)
     south = np.array([0.0, 1.0])
-    for k, bits in enumerate((SEG | LAMP, SEG | (VEIN_R if rng.integers(0, 2) else VEIN_L),
-                              SHAFT | END)):
+    # (ore on the first's right wall (its lantern on its left), a heap on each)
+    for k, bits in enumerate((SEG | LAMP | VEIN_R | HEAP_R,
+                              SEG | (VEIN_R if rng.integers(0, 2) else VEIN_L) | heap(),
+                              SHAFT | END | HEAP_L)):
         c = s1 + south * (wall + SEG_LEN * (k + 0.5))
         put(*c, -south, bits)
     # (« la salle du filon », north: the room on the trunk's wall)
     up = np.array([0.0, -1.0])
     room = north + up * (wall + ROOM_LEN / 2)
-    put(*room, -up, ROOM | ROOM_VEINS)
+    put(*room, -up, ROOM | ROOM_VEINS | ROOM_RUBBLE)
     put(room[0] - 52, room[1] + 8, -up, CART | ORE)
     put(room[0] + 50, room[1] + 14, -up, TOOLS)
     # (« la salle des wagonnets », south: a segment, the room)
     c = s2 + south * (wall + SEG_LEN / 2)
-    put(*c, -south, SEG | LAMP)
+    put(*c, -south, SEG | LAMP | VEIN_R | HEAP_L)
     room = s2 + south * (wall + SEG_LEN + ROOM_LEN / 2)
-    put(*room, -south, ROOM)
+    put(*room, -south, ROOM | ROOM_RUBBLE)
     put(room[0] - 52, room[1] - 14, -south, CART | ORE)
     put(room[0] - 52, room[1] + 16, -south, CART)
     put(room[0] + 52, room[1] + 6, -south, CART | ORE)
@@ -201,6 +243,44 @@ def pieces(prop_types, seed):
     # The wagon outside, on its rails beside the mouth's (on the bank, south)
     put(MOUTH[0] - 36, MOUTH[1] + 36, west, CART | ORE | OUTSIDE)
     return out
+
+
+def rubble(props, kind):
+    """The rubble's high parts of the mine's pieces (map px): [(x0, y0, x1, y1, radius)]
+    (RUBBLE in each piece's frame, turned and scaled as hub-props.ts places it)"""
+    out = []
+    for p in props:
+        if p[0] != kind:
+            continue
+        r = math.radians(p[4])
+        c, s = math.cos(r), math.sin(r)
+        k = DRAWN * p[3] / 100
+
+        def place(mx, my):
+            # (the scene's y up: the map's down)
+            return p[1] + k * (mx * c - my * s), p[2] - k * (mx * s + my * c)
+
+        for bit, x0, y0, x1, y1, radius in RUBBLE:
+            if int(p[5]) & bit:
+                out.append((*place(x0, y0), *place(x1, y1), radius * k))
+    return out
+
+
+def rubble_clearance(capsules):
+    """px: the least room between the rubble's high parts and the galleries' lanes
+    (negative: on one)"""
+    least = math.inf
+    for x0, y0, x1, y1, radius in capsules:
+        steps = max(1, int(math.hypot(x1 - x0, y1 - y0)))
+        for i in range(steps + 1):
+            q = np.array([x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps])
+            for _, a, b, lane, _, shut in GALLERIES:
+                a, u, n, length = _frame(a, b)
+                t, s = float((q - a) @ u), float((q - a) @ n)
+                lo = 0.0 if shut[0] else -APPROACH
+                d = math.hypot(max(0.0, lo - t, t - length), max(0.0, abs(s) - lane))
+                least = min(least, d - radius)
+    return least
 
 
 def footprint(shape, cell, margin=0.0):
@@ -410,6 +490,12 @@ def check(info, h, attrs, props, types, cell):
     if len(mine_props) < 20 or off:
         problems.append("gorge mine: %d pieces, %d off its floor" % (len(mine_props),
                                                                       len(off)))
+    # (the rubble off the lanes: its high parts RUBBLE_CLEAR px off them at least)
+    heaps = rubble(mine_props, kind)
+    clear = rubble_clearance(heaps) if heaps else math.inf
+    if not heaps or clear < RUBBLE_CLEAR:
+        problems.append("gorge mine: %d heaps of rubble, %.1f px off the lanes" % (
+            len(heaps), clear))
     animals = [p for p in props if 0 <= p[0] < len(types) and
                types[p[0]] in ("marmot", "dipper", "falcon") and
                own[min(rows - 1, int(round(p[2] / cell))),
@@ -421,8 +507,10 @@ def check(info, h, attrs, props, types, cell):
         problems.append("gorge mine: its site missing")
     length = sum(math.hypot(t["b"][0] - t["a"][0], t["b"][1] - t["a"][1]) for t in mine)
     report = {"mine": "%d galleries, %d px, floor %.0f px, rock %.0f px over them at "
-                      "least, the bank %.1f px off the floor, %d pieces" % (
-                          len(mine), length, FLOOR, cover, level, len(mine_props))}
+                      "least, the bank %.1f px off the floor, %d pieces, %d heaps of rubble "
+                      "%.1f px off the lanes" % (
+                          len(mine), length, FLOOR, cover, level, len(mine_props),
+                          len(heaps), clear)}
     return problems, report
 
 

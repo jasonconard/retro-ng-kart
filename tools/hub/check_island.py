@@ -1049,7 +1049,8 @@ def main():
     # Its copper mine (gorge_mine.py): its galleries level under the rock (COVER px of
     # it over them at least), its footprint off the track, the decks, the wall's
     # sheet, the roads, the water and the other tunnels, its mouth's bank at its floor,
-    # its pieces on its floor, no animal in it
+    # its pieces on its floor, its rubble's high parts off the lanes (RUBBLE_CLEAR), no
+    # animal in it
     more, mine_report = check_gorge_mine(info, h, a, props, types, cell)
     report["gorge mine"] = mine_report.get("mine", "")
     problems += more

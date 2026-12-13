@@ -22899,19 +22899,23 @@ function gorgeHouseParts(b: LowPolyBuilder, part: PropPart) {
 const MINE_ROCK = ["#5b4c3f", "#4f4236", "#66564a"] as const;
 const MINE_ROCK_DARK = "#3f342b";
 const MINE_FLOOR = "#3c3329";
+/** The rubble's gravel, a hole in the roof */
+const MINE_GRAVEL = ["#5e5144", "#6b5d4f"] as const;
+const MINE_HOLE = "#1a1410";
 const MINE_TIMBER = "#6e4c2c";
 const MINE_TIMBER_DARK = "#4c341f";
 const MINE_PLANK = ["#3e2d1f", "#46331f"] as const;
 const MINE_RAIL = "#77716a";
 const MINE_SLEEPER = "#3a2a1c";
-/** A lantern's pool of light on the floor (glowing: lit by day and night) */
-const MINE_POOL = "#7c5c30";
-const MINE_POOL_EDGE = "#5c4426";
-/** The copper veins (glowing a little, as the crystals), the ore */
-const MINE_COPPER = "#e07a3c";
-const MINE_COPPER_DARK = "#9a4f27";
-const MINE_VERDIGRIS = "#3fae8e";
+/** The copper ore (dull, set in the rock), its verdigris */
+const MINE_COPPER = "#c46d34";
+const MINE_COPPER_DARK = "#8a4724";
+const MINE_VERDIGRIS = "#4f8c76";
 const MINE_ORE = "#8a4a2a";
+/** A wagon's tub (rusty iron) */
+const MINE_TUB = "#8f4c28";
+/** A nugget's tip: the faint sheen of the copper */
+const MINE_COPPER_SHEEN = "#e3a06a";
 /** The air shaft's daylight (not glowing: dark at night) */
 const MINE_SKY = "#dfe9ee";
 const MINE_BEAM = "#efe3bb";
@@ -22942,6 +22946,11 @@ export const GORGE_MINE = {
     ore: 8192,
     tools: 16_384,
     outside: 32_768,
+    heapLeft: 65_536,
+    heapRight: 131_072,
+    blocks: 262_144,
+    roomRubble: 524_288,
+    caveIn: 1_048_576,
   },
   wall: 22,
   roof: 22,
@@ -22949,6 +22958,47 @@ export const GORGE_MINE = {
   junction: 28,
   room: { wall: 44, roof: 30, half: 24 },
   hood: 16,
+  /**
+   * A wagon (at the kart's scale): its tub's width and length, its rim's height (the
+   * gauge of its rails the galleries': ±3)
+   */
+  cart: { tub: [7, 9], rim: 5.1 },
+  /**
+   * The rubble's high parts (over 2 px: an obstacle's height, model units): capsules
+   * [bit, x0, y0, x1, y1, radius], all off the galleries' lanes (gorge_mine.py RUBBLE,
+   * its check): the heaps at a segment's wall's foot, the blocks in a junction's
+   * corners, a room's corners, the cave-in at a gallery's end (its corners, its walls'
+   * feet); their low gravel only reaches the lanes
+   */
+  rubble: [
+    [65_536, -20.7, -14, -20.7, -3, 2],
+    [131_072, 20.7, 3, 20.7, 14, 2],
+    [262_144, 20.4, -24, 20.4, -24, 1.7],
+    [262_144, 20.4, 22.5, 20.4, 22.5, 1.7],
+    [262_144, -20.4, -25.6, -20.4, -25.6, 1.7],
+    [262_144, -20.4, 25.8, -20.4, 25.8, 1.7],
+    [524_288, -44, -24, -44, -24, 9.5],
+    [524_288, 44, -24, 44, -24, 9.5],
+    [524_288, -41.5, 20, -41.5, 20, 2.3],
+    [524_288, 41.5, -8, 41.5, -8, 2.3],
+    [1_048_576, -22, -16, -22, -16, 4.5],
+    [1_048_576, 22, -16, 22, -16, 4.5],
+    [1_048_576, -20.7, -14, -20.7, -5, 2],
+    [1_048_576, 20.7, -14, 20.7, -5, 2],
+  ],
+  /**
+   * The lanterns (model units: the glowing lamp of each, by the bit drawing it), the
+   * mine's real lights hang there (hub-lamps.ts): a segment's on its left wall, a
+   * junction's on its right one, a room's two, the mouth's two on its frame
+   */
+  lanterns: [
+    [2, -19.8, 0, 14.4],
+    [64, 19.4, -6, 14.4],
+    [512, -39.2, 7, 14.4],
+    [512, 39.2, 7, 14.4],
+    [2048, -24.4, 3.4, 12],
+    [2048, 24.4, 3.4, 12],
+  ],
 } as const;
 
 /** A deterministic 0..1 of a point (the rock's roughness, the same for every piece) */
@@ -23100,36 +23150,60 @@ function mineSet(b: LowPolyBuilder, y: number, half: number, top: number) {
 }
 
 /**
- * An amber lantern on a post's side at (x, y), its pool of light on the floor
- * (glowing faces, the glow map is one for every height: it would light the rock's
- * tiers over the mine)
+ * An amber lantern on a post's side at (x, y), facing `inward` (its glowing lamp: its
+ * light on the walls and the floor is a real one, hub-lamps.ts, GORGE_MINE.lanterns)
  */
 function mineLamp(b: LowPolyBuilder, x: number, y: number, inward: number) {
   b.box([x, y, 17.2], 1.2 * Math.abs(inward) + 0.4, 0.5, 0.5, 0, MINE_IRON);
   worksLantern(b, [x + inward * 1.2, y, 14.4]);
-  const cx = x + inward * 9.5;
-  for (const [r, z, color] of [
-    [9, 0.06, MINE_POOL_EDGE],
-    [5.2, 0.12, MINE_POOL],
-  ] as const) {
-    for (let k = 0; k < 8; k++) {
-      const a0 = (k / 8) * Math.PI * 2;
-      const a1 = ((k + 1) / 8) * Math.PI * 2;
-      b.tri(
-        [cx, y, z],
-        [cx + Math.cos(a0) * r, y + Math.sin(a0) * r, z],
-        [cx + Math.cos(a1) * r, y + Math.sin(a1) * r, z],
-        color,
-        true,
-        true
-      );
+}
+
+/**
+ * A small cluster of copper ore set in the rock (a wall's plane through `o`, facing
+ * `n` (unit, into the gallery), `u` along it): a dark boss of rock half in the wall,
+ * a few short nuggets and crystals of copper standing out of it (dull, their tips a
+ * little lighter: a faint sheen), one of verdigris now and then; not glowing (lit by
+ * the lanterns as the rock)
+ */
+function mineCluster(b: LowPolyBuilder, o: Vec, n: Vec, u: Vec, seed: number) {
+  const h = (k: number) => mineHash(seed, k, 3.7);
+  const at = (along: number, up: number, out: number): Vec => [
+    o[0] + u[0] * along + n[0] * out,
+    o[1] + u[1] * along + n[1] * out,
+    o[2] + up + n[2] * out,
+  ];
+  b.blob(at(0, 0, -0.6), 1.6 + 0.4 * h(1), 1.3 + 0.3 * h(2), MINE_ROCK[1], 0.3);
+  const nuggets = 4 + Math.floor(h(3) * 2.99);
+  for (let k = 0; k < nuggets; k++) {
+    const a = (k / nuggets) * Math.PI * 2 + h(4 + k) * 1.2;
+    const r = 0.3 + 0.6 * h(9 + k);
+    const base = at(Math.cos(a) * r, Math.sin(a) * r * 0.9, 0.4);
+    const lean = 0.5 + 0.5 * h(14 + k);
+    const tip = at(
+      Math.cos(a) * (r + lean),
+      Math.sin(a) * (r + lean) * 0.9,
+      1 + 0.5 * h(19 + k)
+    );
+    const green = k === 1 && h(24) > 0.45;
+    let color: string = k % 2 ? MINE_COPPER_DARK : MINE_COPPER;
+    if (green) {
+      color = MINE_VERDIGRIS;
     }
+    b.prism(
+      base,
+      tip,
+      0.55 + 0.3 * h(25 + k),
+      0.12,
+      4,
+      color,
+      green ? MINE_VERDIGRIS : MINE_COPPER_SHEEN
+    );
   }
 }
 
 /**
- * Copper veins on a wall at x = side * at (facing the gallery), over y0..y1: zigzag
- * streaks of copper and verdigris, glowing a little, a few nuggets
+ * Copper ore on a wall at x = side * at (facing the gallery), over y0..y1: a cluster
+ * every 16 or so, at a height of its own (mineCluster)
  */
 function mineVeins(
   b: LowPolyBuilder,
@@ -23140,54 +23214,16 @@ function mineVeins(
   zTop: number,
   seed: number
 ) {
-  const x = side * (at - 1.4);
-  const streaks = Math.max(1, Math.round((y1 - y0) / 14));
-  for (let k = 0; k < streaks; k++) {
-    const h = (n: number) => mineHash(seed, k, n);
-    const ya = y0 + ((y1 - y0) * (k + 0.1 + 0.2 * h(1))) / streaks;
-    const yb = y0 + ((y1 - y0) * (k + 0.9 - 0.2 * h(2))) / streaks;
-    const pts: [number, number][] = [
-      [ya, 2 + h(3) * zTop * 0.3],
-      [(2 * ya + yb) / 3, zTop * (0.35 + 0.3 * h(4))],
-      [(ya + 2 * yb) / 3, zTop * (0.25 + 0.3 * h(5))],
-      [yb, zTop * (0.6 + 0.3 * h(6))],
-    ];
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [ua, za] = pts[i];
-      const [ub, zb] = pts[i + 1];
-      const w = 0.7 + 0.5 * h(7 + i);
-      quad(
-        b,
-        [x, ua, za - w],
-        [x, ub, zb - w],
-        [x, ub, zb + w],
-        [x, ua, za + w],
-        i === 1 ? MINE_VERDIGRIS : MINE_COPPER,
-        true,
-        true
-      );
-    }
-    // (a nugget standing out, a dull patch of ore under the streak)
-    const [ny, nz] = pts[1 + (k % 2)];
-    const xn = x - side * 0.4;
-    b.tri(
-      [xn, ny - 1, nz - 0.8],
-      [xn, ny + 1, nz - 0.6],
-      [xn, ny, nz + 1.1],
-      MINE_COPPER,
-      true,
-      true
-    );
-    const ym = (ya + yb) / 2;
-    quad(
+  const count = Math.max(1, Math.round((y1 - y0) / 16));
+  for (let k = 0; k < count; k++) {
+    const y = y0 + ((y1 - y0) * (k + 0.3 + 0.4 * mineHash(seed, k, 1))) / count;
+    const z = 3.5 + (zTop - 7) * mineHash(seed, k, 2);
+    mineCluster(
       b,
-      [x, ym - 3, 1],
-      [x, ym + 3, 1.6],
-      [x, ym + 2, 4],
-      [x, ym - 2.4, 3.4],
-      MINE_COPPER_DARK,
-      false,
-      true
+      [side * (at - 0.6), y, z],
+      [-side, 0, 0],
+      [0, 1, 0],
+      seed * 7 + k
     );
   }
 }
@@ -23451,36 +23487,16 @@ function mineRoom(b: LowPolyBuilder) {
   }
 }
 
-/** The filon's room: its walls streaked with veins, the back wall the richest */
+/** The filon's room: more ore on its walls, the back wall the richest */
 function mineRoomVeins(b: LowPolyBuilder) {
   const { wall, roof, half } = GORGE_MINE.room;
-  mineVeins(b, -1, wall - 1.2, -half + 2, half - 6, roof - 4, 11);
-  mineVeins(b, 1, wall - 1.2, -half + 2, half - 6, roof - 4, 23);
-  // (the back wall's: turned onto its plane, y = -half)
-  for (let k = 0; k < 5; k++) {
-    const h = (n: number) => mineHash(37, k, n);
-    const x0 = -wall + 8 + k * 16 + h(1) * 4;
-    const z0 = 3 + h(2) * 8;
-    const z1 = z0 + 8 + h(3) * 10;
-    const yb = -half + 2.6;
-    quad(
-      b,
-      [x0 - 1, yb, z0],
-      [x0 + 1.2, yb, z0],
-      [x0 + 5 + h(4) * 3, yb, z1],
-      [x0 + 3 + h(4) * 3, yb, z1],
-      k % 2 ? MINE_VERDIGRIS : MINE_COPPER,
-      true,
-      true
-    );
-    b.tri(
-      [x0 + 1, yb + 0.4, z0 + 3],
-      [x0 + 3.2, yb + 0.4, z0 + 3.6],
-      [x0 + 2, yb + 0.4, z0 + 5.4],
-      MINE_COPPER,
-      true,
-      true
-    );
+  mineVeins(b, -1, wall - 1.2, -half + 2, half - 8, roof - 4, 11);
+  mineVeins(b, 1, wall - 1.2, -half + 2, half - 8, roof - 4, 23);
+  // (the back wall's, y = -half, facing +y)
+  for (let k = 0; k < 4; k++) {
+    const x = -wall + 10 + k * 22 + mineHash(37, k, 1) * 6;
+    const z = 4 + mineHash(37, k, 2) * 14;
+    mineCluster(b, [x, -half + 1.8, z], [0, 1, 0], [1, 0, 0], 40 + k);
   }
 }
 
@@ -23592,27 +23608,44 @@ function mineMouth(b: LowPolyBuilder) {
 }
 
 /**
- * A mine wagon on its rails (along y): its tub of riveted iron, banded, on four
- * wheels; (ore) heaped with copper ore, its bright grains and verdigris
+ * A mine wagon on its rails (along y), at the kart's scale (its rim ~7.7 px high, the
+ * kart and its driver ~7.5): its tub of riveted iron, banded, on four small wheels on
+ * the rails (their gauge the galleries'); (ore) heaped with copper ore
  */
 function mineCart(b: LowPolyBuilder) {
+  const { tub, rim } = GORGE_MINE.cart;
   mineRails(b, 0, -12, 12);
-  for (const y of [-3.2, 3.2]) {
-    b.prism([-3.6, y, 1.6], [3.6, y, 1.6], 1.4, 1.4, 6, MINE_IRON);
+  for (const y of [-2.7, 2.7]) {
+    b.prism([-3.5, y, 1.15], [3.5, y, 1.15], 0.95, 0.95, 6, MINE_IRON);
   }
-  b.box([0, 0, 2.4], 7, 9.6, 1, 0, MINE_IRON);
-  b.box([0, 0, 3.4], 7.8, 10.4, 4.6, 0, MINE_COPPER_DARK);
-  b.box([0, 0, 7.9], 8.2, 10.8, 0.6, 0, MINE_IRON);
-  for (const y of [-3, 3]) {
-    b.box([0, y, 3.4], 8.1, 0.6, 4.6, 0, MINE_IRON);
+  b.box([0, 0, 1.6], tub[0] - 0.8, tub[1] - 1, 0.6, 0, MINE_IRON);
+  b.box([0, 0, 2.2], tub[0], tub[1], rim - 2.6, 0, MINE_TUB);
+  b.box([0, 0, rim - 0.4], tub[0] + 0.4, tub[1] + 0.4, 0.4, 0, MINE_IRON);
+  for (const y of [-2.4, 2.4]) {
+    b.box([0, y, 2.2], tub[0] + 0.15, 0.5, rim - 2.6, 0, MINE_IRON);
   }
 }
 
+/** Its load: a low heap of ore over the rim, a few dull nuggets of copper in it */
 function mineOre(b: LowPolyBuilder) {
-  b.blob([0.3, 0.6, 8.6], 3.6, 1.8, MINE_ORE, 0.35);
-  b.blob([-1.2, -2.4, 8.5], 2.4, 1.4, MINE_COPPER_DARK, 0.35);
-  glowBox(b, [1.2, -1.4, 9.4], 1.1, 1.1, 0.9, MINE_COPPER);
-  glowBox(b, [-1.6, 1.8, 9.2], 0.9, 0.9, 0.9, MINE_VERDIGRIS);
+  const { rim } = GORGE_MINE.cart;
+  b.blob([0.2, 0.4, rim - 0.3], 3, 0.95, MINE_ORE, 0.35);
+  b.blob([-1, -2.2, rim - 0.4], 2, 0.8, MINE_ROCK_DARK, 0.35);
+  for (const [x, y, k] of [
+    [1.2, -1.4, 0],
+    [-1.3, 1.6, 1],
+    [0.9, 2.4, 2],
+  ]) {
+    b.prism(
+      [x, y, rim + 0.2],
+      [x + 0.3, y - 0.2, rim + 1.1],
+      0.45,
+      0.1,
+      4,
+      k === 1 ? MINE_VERDIGRIS : MINE_COPPER,
+      k === 1 ? MINE_VERDIGRIS : MINE_COPPER_SHEEN
+    );
+  }
 }
 
 /** Tools by a wall: a crate, a barrel, two picks and a shovel leaning on them */
@@ -23639,6 +23672,205 @@ function mineTools(b: LowPolyBuilder) {
   b.box([3.1, -2.9, 0], 2, 0.3, 2.6, 0.2, MINE_IRON);
 }
 
+/**
+ * A talus of rocks and gravel at the foot of a gallery's wall (x = side * wall), from
+ * y0 to y1: up to `high` against the wall, down to nothing 5.3 out (its part over 2 px
+ * within 3.3 of the wall: off the lane), tapering at its ends; a few stones on it, a
+ * little gravel strewn beyond
+ */
+function mineTalus(
+  b: LowPolyBuilder,
+  side: number,
+  y0: number,
+  y1: number,
+  high: number,
+  seed: number
+) {
+  const { wall } = GORGE_MINE;
+  const rows: [number, number][] = [
+    [0, 1],
+    [1.6, 0.55],
+    [3.3, 0.19],
+    [5.3, 0],
+  ];
+  const cells = Math.max(2, Math.round((y1 - y0) / 2.5));
+  const at = (i: number, j: number): Vec => {
+    const t = i / cells;
+    const taper = Math.pow(Math.sin(Math.PI * t), 0.6);
+    const [d, k] = rows[j];
+    const jitter =
+      j === 0 || j === rows.length - 1 ? 1 : 0.85 + 0.3 * mineHash(seed, i, j);
+    return [
+      side * (wall - d),
+      y0 + (y1 - y0) * t,
+      0.05 + high * k * taper * jitter,
+    ];
+  };
+  for (let i = 0; i < cells; i++) {
+    for (let j = 0; j + 1 < rows.length; j++) {
+      quad(
+        b,
+        at(i, j),
+        at(i + 1, j),
+        at(i + 1, j + 1),
+        at(i, j + 1),
+        j === 0
+          ? MINE_ROCK[(i + seed) % MINE_ROCK.length]
+          : MINE_GRAVEL[(i + j) % 2]
+      );
+    }
+  }
+  for (let k = 0; k < Math.max(1, Math.floor(cells / 2)); k++) {
+    const t =
+      (k + 0.5 + 0.4 * (mineHash(seed, k, 9) - 0.5)) /
+      Math.floor(cells / 2 || 1);
+    const y = y0 + (y1 - y0) * Math.min(0.85, Math.max(0.15, t));
+    const r = 0.9 + 0.3 * mineHash(seed, k, 10);
+    b.blob([side * 21, y, high * 0.6], r, r * 0.8, MINE_ROCK[k % 3], 0.25);
+  }
+  mineGravel(b, side * (wall - 7), (y0 + y1) / 2, y1 - y0, seed);
+}
+
+/** A little gravel strewn on the floor round (x, y) over `spread` along y (flat) */
+function mineGravel(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  spread: number,
+  seed: number
+) {
+  for (let k = 0; k < 4; k++) {
+    const gx = x + (mineHash(seed, k, 21) - 0.5) * 3;
+    const gy = y + (mineHash(seed, k, 22) - 0.5) * spread * 0.8;
+    const r = 0.5 + 0.4 * mineHash(seed, k, 23);
+    b.tri(
+      [gx - r, gy - r * 0.6, 0.06],
+      [gx + r, gy - r * 0.3, 0.06],
+      [gx, gy + r, 0.3],
+      MINE_GRAVEL[k % 2]
+    );
+  }
+}
+
+/**
+ * A pile of fallen rock in a corner (its foot at (x, y)): a rough cone, `high` at its
+ * top, down to nothing `reach` out (steep: half its height at 0.4 × reach)
+ */
+function mineCone(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  reach: number,
+  high: number,
+  seed: number
+) {
+  const sides = 7;
+  const top: Vec = [x, y, high];
+  const ring = (r: number, z: number, n: number): Vec[] =>
+    Array.from({ length: sides }, (_, k) => {
+      const a = (k / sides) * Math.PI * 2 + mineHash(seed, k, n) * 0.4;
+      const rr = r * (0.92 + 0.08 * mineHash(seed, k, n + 1));
+      return [x + Math.cos(a) * rr, y + Math.sin(a) * rr, z];
+    });
+  const mid = ring(reach * 0.4, high * 0.5, 1);
+  const foot = ring(reach, 0.05, 3);
+  for (let k = 0; k < sides; k++) {
+    const l = (k + 1) % sides;
+    b.tri(top, mid[k], mid[l], MINE_ROCK[k % MINE_ROCK.length]);
+    quad(b, mid[k], foot[k], foot[l], mid[l], MINE_GRAVEL[k % 2]);
+  }
+}
+
+/** Fallen blocks of rock: [x, y, radius] each, on the floor */
+function mineBlocks(b: LowPolyBuilder, blocks: readonly (readonly number[])[]) {
+  blocks.forEach(([x, y, r], k) => {
+    b.blob(
+      [x, y, r * 0.55],
+      r,
+      r * 0.75,
+      MINE_ROCK[k % MINE_ROCK.length],
+      0.22
+    );
+  });
+}
+
+/** The blocks fallen in a junction's corners (by its walls' feet) */
+function mineJunctionBlocks(b: LowPolyBuilder) {
+  mineBlocks(b, [
+    [20.4, -24, 1.25],
+    [20.4, 22.5, 1.1],
+    [-20.4, -25.6, 1.2],
+    [-20.4, 25.8, 1.1],
+  ]);
+  mineGravel(b, 15.5, -20, 6, 61);
+  mineGravel(b, -15.5, 22, 5, 62);
+}
+
+/** A room's rubble: the rock fallen in its back corners, blocks by its walls */
+function mineRoomRubble(b: LowPolyBuilder) {
+  const { wall, half } = GORGE_MINE.room;
+  for (const x of [-1, 1]) {
+    mineCone(b, x * wall, -half, 10, 11, 70 + x);
+    mineBlocks(b, [
+      [x * (wall - 6.5), -half + 2.4, 1.6],
+      [x * (wall - 3), -half + 7, 1.3],
+    ]);
+  }
+  mineBlocks(b, [
+    [-41.5, 20, 1.7],
+    [41.5, -8, 1.6],
+  ]);
+  mineGravel(b, -24, -18, 8, 73);
+  mineGravel(b, 25, -16, 8, 74);
+}
+
+/**
+ * A gallery's end fallen in, in part (its end wall at y = -seg): the rock heaped in
+ * its two corners up to the roof's half, taluses along its walls' feet, a cap of its
+ * timber set broken and leaning in a corner, the roof open over a corner (a dark hole,
+ * rocks hanging in it, over the kart's head), gravel across its foot
+ */
+function mineCaveIn(b: LowPolyBuilder) {
+  const { wall, seg, roof } = GORGE_MINE;
+  for (const x of [-1, 1]) {
+    mineCone(b, x * wall, -seg, 5, 14, 80 + x);
+    mineTalus(b, x, -seg + 1, -seg + 11.5, 6, 82 + x);
+    b.blob([x * 20.6, -seg + 1.6, 5.5], 1.2, 1, MINE_ROCK_DARK, 0.2);
+  }
+  // (gravel across the end wall's foot: low, the kart's nose over it)
+  for (let k = 0; k < 6; k++) {
+    const x = -wall + 3 + k * 7.6;
+    quad(
+      b,
+      [x - 3.5, -seg, 0.05],
+      [x + 3.5, -seg, 0.05],
+      [x + 3, -seg + 2.6, 0.05],
+      [x - 3, -seg + 2.6, 0.05 + 0.9 * mineHash(85, k, 1)],
+      MINE_GRAVEL[k % 2]
+    );
+  }
+  // (the broken cap, leaning in the left corner along the wall)
+  b.prism(
+    [-20.6, -4.5, 0.6],
+    [-20.9, -14.2, 11],
+    0.75,
+    0.75,
+    4,
+    MINE_TIMBER_DARK
+  );
+  // (the hole in the roof over the right corner, rocks hanging in it)
+  quad(
+    b,
+    [6, -seg, roof - 0.1],
+    [wall, -seg, roof - 0.1],
+    [wall, -seg + 8, roof - 0.1],
+    [8, -seg + 6, roof - 0.1],
+    MINE_HOLE
+  );
+  b.blob([13, -seg + 3, roof - 1.4], 2.2, 1.3, MINE_ROCK[1], 0.3);
+  b.blob([18, -seg + 4.5, roof - 1.6], 1.8, 1.2, MINE_ROCK[2], 0.3);
+}
+
 function gorgeMineParts(b: LowPolyBuilder, part: PropPart) {
   const { bits, wall, seg, roof } = GORGE_MINE;
   part(bits.seg, 1, 0, () => mineSegment(b));
@@ -23660,6 +23892,11 @@ function gorgeMineParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.cart, 1, 0, () => mineCart(b));
   part(bits.ore, 1, 0, () => mineOre(b));
   part(bits.tools, 1, 0, () => mineTools(b));
+  part(bits.heapLeft, 1, 0, () => mineTalus(b, -1, -14, -3, 5, 91));
+  part(bits.heapRight, 1, 0, () => mineTalus(b, 1, 3, 14, 4.6, 92));
+  part(bits.blocks, 1, 0, () => mineJunctionBlocks(b));
+  part(bits.roomRubble, 1, 0, () => mineRoomRubble(b));
+  part(bits.caveIn, 1, 0, () => mineCaveIn(b));
 }
 
 /**
