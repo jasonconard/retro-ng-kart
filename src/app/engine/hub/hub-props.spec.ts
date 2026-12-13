@@ -3265,7 +3265,15 @@ describe("hub props: Gorge rouage's copper mine", () => {
     const part = geometry?.getAttribute("hubPart");
     const position = geometry?.getAttribute("position");
     const color = geometry?.getAttribute("color");
-    const box = { x: 0, y: 0, z: 0, count: 0, bright: 0, inLane: 0 };
+    const box = {
+      x: 0,
+      y: 0,
+      z: 0,
+      count: 0,
+      bright: 0,
+      inLane: 0,
+      points: [] as [number, number, number][],
+    };
     for (let i = 0; i < (part?.count ?? 0); i++) {
       if (part?.getX(i) !== bit) {
         continue;
@@ -3276,6 +3284,7 @@ describe("hub props: Gorge rouage's copper mine", () => {
       box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
       box.z = Math.max(box.z, z);
       box.count++;
+      box.points.push([x, position?.getY(i) ?? 0, z]);
       box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
       // (over a gallery's lane (gorge_mine.py LANE: 26 px, 17.3 units, a kart 4 px
       // more) up to a kart's camera (14 units, 21 px): nothing but the floor and its
@@ -3289,7 +3298,7 @@ describe("hub props: Gorge rouage's copper mine", () => {
     const geometry = propModel("gorgemine");
     expect(geometry).toBeTruthy();
     // (the whole model runs for each of its ~20 pieces)
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(6000);
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(10_000);
     for (const bit of Object.values(GORGE_MINE.bits)) {
       if (bit !== GORGE_MINE.bits.outside) {
         expect(piece(bit).count, String(bit)).toBeGreaterThan(0);
@@ -3318,27 +3327,116 @@ describe("hub props: Gorge rouage's copper mine", () => {
     expect(piece(bits.shaft).z).toBeGreaterThan(GORGE_MINE.roof + 20);
   });
 
-  it("glows its lanterns, their pools, its veins and its ore", () => {
+  it("glows its lanterns only: their light is real, its ore dull", () => {
     const { bits } = GORGE_MINE;
+    for (const bit of [bits.lamp, bits.junction, bits.mouth, bits.room]) {
+      expect(piece(bit).bright, String(bit)).toBeGreaterThan(0);
+    }
+    // (no pool of light painted on the floor: nothing glowing low)
+    const geometry = propModel("gorgemine");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    let pools = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      pools +=
+        (color?.getX(i) ?? 0) > 1.5 && (position?.getZ(i) ?? 0) < 1 ? 1 : 0;
+    }
+    expect(pools).toBe(0);
     for (const bit of [
-      bits.lamp,
       bits.veinLeft,
       bits.veinRight,
       bits.roomVeins,
       bits.ore,
-      bits.mouth,
-      bits.room,
+      bits.shaft,
+      bits.heapLeft,
+      bits.caveIn,
     ]) {
-      expect(piece(bit).bright, String(bit)).toBeGreaterThan(0);
+      expect(piece(bit).bright, String(bit)).toBe(0);
     }
-    // (the daylight down the shaft does not glow: dark at night)
-    expect(piece(bits.shaft).bright).toBe(0);
+  });
+
+  it("hangs its real lights on its glowing lanterns", () => {
+    const geometry = propModel("gorgemine");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    for (const [bit, x, y, z] of GORGE_MINE.lanterns) {
+      let near = 0;
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        if (
+          part?.getX(i) === bit &&
+          (color?.getX(i) ?? 0) > 1.5 &&
+          Math.hypot(
+            (position?.getX(i) ?? 0) - x,
+            (position?.getY(i) ?? 0) - y,
+            (position?.getZ(i) ?? 0) - z - 1
+          ) < 2
+        ) {
+          near++;
+        }
+      }
+      expect(near, `${bit} ${x} ${y}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps its ore small, set in the walls", () => {
+    const { bits, wall } = GORGE_MINE;
+    for (const bit of [bits.veinLeft, bits.veinRight]) {
+      const ore = piece(bit);
+      expect(ore.count, String(bit)).toBeGreaterThan(0);
+      // (out of the wall by 3 units (4.5 px) at most)
+      expect(
+        Math.min(...ore.points.map((p) => Math.abs(p[0])))
+      ).toBeGreaterThan(wall - 3);
+    }
+  });
+
+  it("puts its rubble's high parts off the lanes (GORGE_MINE.rubble)", () => {
+    for (const bit of new Set(GORGE_MINE.rubble.map(([b]) => b))) {
+      const capsules = GORGE_MINE.rubble.filter(([b]) => b === bit);
+      const rubble = piece(bit);
+      expect(rubble.count, String(bit)).toBeGreaterThan(0);
+      // (over 2 px (1.33 units), up to the kart's camera: within its capsules)
+      const out = rubble.points.filter(([x, y, z]) => {
+        if (z <= 1.34 || z >= 14) {
+          return false;
+        }
+        return !capsules.some(([, x0, y0, x1, y1, r]) => {
+          const dx = x1 - x0;
+          const dy = y1 - y0;
+          const t =
+            dx || dy
+              ? Math.min(
+                  1,
+                  Math.max(
+                    0,
+                    ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)
+                  )
+                )
+              : 0;
+          return Math.hypot(x - x0 - t * dx, y - y0 - t * dy) <= r;
+        });
+      });
+      expect(out.length, `${bit}: ${JSON.stringify(out.slice(0, 3))}`).toBe(0);
+    }
+  });
+
+  it("draws its wagons at the kart's scale (~7.5 px high), on the rails' gauge", () => {
+    const { bits, cart } = GORGE_MINE;
+    // (model units, 1.5 px: the rim ~7.7 px, its load ~9 px at most)
+    expect(piece(bits.cart).z).toBeLessThanOrEqual(cart.rim + 0.01);
+    expect(piece(bits.cart).z * 1.5).toBeLessThan(8);
+    expect(piece(bits.ore).z * 1.5).toBeLessThan(9.5);
   });
 
   it("stops the kart at the wagon outside only", () => {
     const { cart, ore, outside } = GORGE_MINE.bits;
     const solids = SOLID_VARIANTS["gorgemine"];
     expect(Object.keys(solids)).toEqual([String(cart | ore | outside)]);
+    // (its tub and rim, a little more)
+    const [sx, sy] = solids[cart | ore | outside] as [number, number];
+    expect(sx).toBeCloseTo((GORGE_MINE.cart.tub[0] + 0.4) / 2 + 0.2, 1);
+    expect(sy).toBeCloseTo((GORGE_MINE.cart.tub[1] + 0.4) / 2 + 0.3, 1);
     expect(SOLID_PROPS["gorgemine"]).toBeUndefined();
   });
 });

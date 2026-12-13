@@ -104,6 +104,13 @@ export function hubHasBiomeGlsl(biome: string): string {
   return `step(${biome}, ${(biomeSlots - 1.5).toFixed(1)})`;
 }
 
+/**
+ * The local lights in the shaders (hub-lamps.ts: the mine's lanterns near the kart): a
+ * fixed count, so the shaders never recompile as they come and go (the unused ones
+ * off)
+ */
+export const HUB_LOCAL_LIGHTS = 6;
+
 export const HUB_LIGHT = {
   uSunDir: { value: new Vector3(0, -0.5, 0.8).normalize() },
   uSunColor: { value: new Color(0.62, 0.6, 0.54) },
@@ -123,6 +130,26 @@ export const HUB_LIGHT = {
   uHeadDir: { value: new Vector3() },
   /** From the middle to a lamp (xy, world), the weather's boost (z: 1, more in fog) */
   uHeadSide: { value: new Vector3(0, 0, 1) },
+  /**
+   * The local lights (hub-lamps.ts): their place (world) and strength (w, 0: off),
+   * the first uLocalOn.x of them in use
+   */
+  uLocalLights: {
+    value: Array.from({ length: HUB_LOCAL_LIGHTS }, () => new Vector4()),
+  },
+  /**
+   * x: the local lights in use (0: none, nothing computed: the island elsewhere pays
+   * one test per fragment), y: their reach (px), z: the height over which they light
+   * nothing (the rock over the mine), w: 0..1, the underground's shade (uUnderBox)
+   */
+  uLocalOn: { value: new Vector4(0, 1, 0, 0) },
+  /**
+   * The underground (the mine's galleries, world): its box (x0, y0, x1, y1), the
+   * sun's and the moon's light kept out of it (by uLocalOn.w), its soft edge inward
+   */
+  uUnderBox: { value: new Vector4() },
+  /** Its floor's and top's heights, its soft edge (px) */
+  uUnderZ: { value: new Vector3() },
 };
 
 /** Sizes the biome slots to the island's biomes (the same count: kept) */
@@ -256,6 +283,51 @@ vec3 hubHeadlit(vec3 albedo, vec3 world, vec3 normal) {
   return lamp * mix(albedo, vec3(grey), wash);
 }`;
 
+/** The local lights' color: a lantern's warm amber */
+export const LOCAL_LIGHT_COLOR = [1, 0.6, 0.27] as const;
+/** How fast a local light falls with the distance (1 / (1 + k d²), times its reach's) */
+export const LOCAL_LIGHT_FALL = 0.000_18;
+/** In the underground: the sun's and the moon's light kept, the ambient's */
+export const UNDER_SUN = 0.12;
+export const UNDER_AMBIENT = 0.42;
+/** Out of the underground: the share of the local lights' by day (all of it at night) */
+export const LOCAL_DAY = 0.2;
+
+/**
+ * The local lights in a shader (hub-lamps.ts: the mine's lanterns near the kart, real
+ * lights: on the walls, the floor, the rails, the wagons facing them, fading with the
+ * distance): `float hubUnder(vec3 world)`, 0..1 in the underground (its sun and moon
+ * kept out); `vec3 hubLocalLight(vec3 world, vec3 normal)`, their light. Nothing
+ * computed when none is in use (uLocalOn.x 0: a uniform's test)
+ */
+export const HUB_LOCAL_GLSL = /* glsl */ `
+uniform vec4 uLocalLights[${HUB_LOCAL_LIGHTS}];
+uniform vec4 uLocalOn;
+uniform vec4 uUnderBox;
+uniform vec3 uUnderZ;
+float hubUnder(vec3 world) {
+  vec2 lo = smoothstep(uUnderBox.xy, uUnderBox.xy + uUnderZ.z, world.xy);
+  vec2 hi = 1.0 - smoothstep(uUnderBox.zw - uUnderZ.z, uUnderBox.zw, world.xy);
+  return uLocalOn.w * lo.x * lo.y * hi.x * hi.y
+    * step(uUnderZ.x, world.z) * step(world.z, uUnderZ.y);
+}
+vec3 hubLocalLight(vec3 world, vec3 normal) {
+  float sum = 0.0;
+  for (int i = 0; i < ${HUB_LOCAL_LIGHTS}; i++) {
+    if (float(i) >= uLocalOn.x) {
+      break;
+    }
+    vec4 lamp = uLocalLights[i];
+    vec3 to = lamp.xyz - world;
+    float d = length(to);
+    float k = max(1.0 - d / uLocalOn.y, 0.0);
+    float incidence = 0.3 + 0.7 * max(dot(normal, to / max(d, 1.0)), 0.0);
+    sum += lamp.w * k * k / (1.0 + d * d * ${LOCAL_LIGHT_FALL.toFixed(5)}) * incidence;
+  }
+  return vec3(${LOCAL_LIGHT_COLOR.map((c) => c.toFixed(2)).join(", ")}) * sum
+    * step(world.z, uLocalOn.z);
+}`;
+
 /** The island's glow map (its image, its tiles' index) */
 export function setHubGlow(base: string, glow?: IslandGlow) {
   disposeHubGlow();
@@ -378,6 +450,7 @@ export function litByHub<T extends MeshBasicMaterial>(
         uniform float uNight;
         ${HUB_GLOW_GLSL}
         ${HUB_HEADLIGHT_GLSL}
+        ${HUB_LOCAL_GLSL}
         float hubCoverHash(vec2 p) {
           return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
         }
@@ -425,10 +498,18 @@ export function litByHub<T extends MeshBasicMaterial>(
           hubCover.rgb * hubDetail,
           hubCovered * hubUp * hubDry * (1.0 - hubSwept)
         );
-        vec3 hubLight = uAmbient
-          + uSunColor * max(dot(hubNormal, uSunDir), 0.0)
-          + uMoonColor * max(dot(hubNormal, uMoonDir), 0.0)
-          + hubGlowAt(vHubWorld, uNight);
+        vec3 hubSky = uSunColor * max(dot(hubNormal, uSunDir), 0.0)
+          + uMoonColor * max(dot(hubNormal, uMoonDir), 0.0);
+        vec3 hubLight = uAmbient + hubSky + hubGlowAt(vHubWorld, uNight);
+        // (the mine's lanterns near the kart, its underground out of the sun)
+        if (uLocalOn.w > 0.0) {
+          float hubUnderAt = hubUnder(vHubWorld);
+          hubLight -= hubUnderAt * (uAmbient * ${(1 - UNDER_AMBIENT).toFixed(2)}
+            + hubSky * ${(1 - UNDER_SUN).toFixed(2)});
+          // (out of it, in the sun, the lanterns hardly show: their light by night)
+          hubLight += hubLocalLight(vHubWorld, hubNormal)
+            * mix(${LOCAL_DAY.toFixed(2)} + ${(1 - LOCAL_DAY).toFixed(2)} * uNight, 1.0, hubUnderAt);
+        }
         // (the kart's headlights: on the color washed out, not on the glowing parts)
         diffuseColor.rgb = diffuseColor.rgb
             * mix(hubLight, vec3(1.0 + 0.25 * uNight), hubGlow)

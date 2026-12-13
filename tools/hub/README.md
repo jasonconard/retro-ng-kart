@@ -1567,12 +1567,16 @@ biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.jso
   ends: a 414 px trunk east, the air shaft (south), the vein room (north), the wagon
   room (south); 841 px. The engine's `galleryGround` joins their lanes (a branch
   opens the trunk's wall) and walls the rest; they are no passage nor respawn floor.
-  One prop type `gorgemine` (16 variant bits: segments, junctions, rooms, mouth,
-  wagons, ore, tools; 1 689 triangles, 20 pieces), its lantern pools baked into the
-  model (no glow light); only the wagon outside is solid. Wildlife keeps out of its
+  One prop type `gorgemine` (21 variant bits: segments, junctions, rooms, mouth,
+  wagons at the kart's scale, small ore clusters, tools, rubble; 3 056 triangles, 20
+  pieces); its lanterns are real lights in the game (hub-lamps.ts: a fixed pool of 6
+  shader lights, the profile's 3-6 in use, on the lanterns nearest the kart, faded;
+  the sun kept out under the rock); only the wagon outside is solid. The rubble's
+  high parts (`RUBBLE`, `SEED + 4200`) stay >= 1.5 px off every lane. Wildlife keeps out of its
   footprint. Site `gorge-mine`, carnet `veine-rousse`. Checked by `gorge_mine.check`
   ("gorge mine": rock >= 60 px over it, the bank at its floor, its footprint off the
-  track, decks, wall sheet, roads, tunnels and water, no animal).
+  track, decks, wall sheet, roads, tunnels and water, the rubble off the lanes, no
+  animal).
 
 ### The crystal waste (`crystal_waste.py`)
 
