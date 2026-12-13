@@ -125,6 +125,12 @@ NET_FOOT_REACH = 8.0
 #: The cliff hairpin's apex checkpoint: its reach past the centreline (px), back over
 #: the tongue between its legs
 APEX_REACH = 80
+#: The lacets' west hairpin (round the middle tongue): its checkpoint along its axis,
+#: from in the tongue's tip (its rock, x 882 on) out over the snow past the outer edge
+#: (map px). The step's line across the road there, slanted, stopped short of the tip:
+#: a kart cutting round it in the snow went by its end, and drawn on past it (the
+#: engine's sealed line) it reached over the leg before, validated there.
+LACET_GATE = ((892, 502), (650, 500))
 #: Snowballs rolling down (the engine's `snowball` traps, traps/trap.ts): from the
 #: track's samples (its kind, how many samples into it), one every `period` ms give or
 #: take `jitter`, shifted by `phase`; along the road at first, then down the relief
@@ -1353,6 +1359,8 @@ def checkpoints(t):
     course = np.unwrap(np.arctan2(*(np.roll(xy, -1, axis=0) - xy)[:, ::-1].T))
     apex = cliff[int(np.argmin(np.abs(course[cliff] - (course[cliff[0]] + course[cliff[-1]]) / 2)))]
     out = [((arc[apex] - s0) % total, across(xy, apex, HALF + APEX_REACH))]
+    (lx0, ly0), (lx1, ly1) = LACET_GATE
+    lacet = int(np.argmin(np.hypot(xy[:, 0] - (lx0 + lx1) / 2, xy[:, 1] - (ly0 + ly1) / 2)))
     step = 230
     k = 1
     while k * step < total - 120:
@@ -1363,6 +1371,10 @@ def checkpoints(t):
         if bx - 20 <= x < bx + bw + 20 and by - 20 <= y < by + bh + 20:
             continue
         if abs(arc[i] - arc[apex]) < 120:
+            continue
+        if abs(arc[i] - arc[lacet]) < step / 2:
+            out.append(((arc[lacet] - s0) % total,
+                        {"a": {"x": lx0, "y": ly0}, "b": {"x": lx1, "y": ly1}}))
             continue
         w = t["half"][int(y), int(x)]
         # (longer out of the walkway's top: the karts it sped up running wide on the
