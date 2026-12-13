@@ -301,6 +301,38 @@ def lay(fin, cell, prop_types, props, a_road, seed, own=None):
     return kept + new_props, approaches, tunnel, route, [float(v) for v in foot + top * up]
 
 
+#: A dirt path on the east plateau from the high approach's head (its end on the
+#: plateau, ~(21 019, 17 370)) west to the Belvédère des Lacets, then north-west along
+#: the rim (60 px off it at least) to the lacets' head, ending at the track's east edge
+#: south of its parapet (the gap a kart takes onto the track: px points). A trail's
+#: ribbon (trails.py TRAIL_HALF, style "trail"), exported after the approaches (no
+#: road's index moves); the ground not cut (the plateau is even there); the plants and
+#: stones on it removed
+PLATEAU_PATH = [(21019.0, 17370.0), (20960.0, 17392.0), (20900.0, 17392.0),
+                (20872.0, 17360.0), (20856.0, 17300.0), (20830.0, 17245.0),
+                (20795.0, 17196.0), (20760.0, 17160.0)]
+#: px: a plant or stone this close to the path's line removed (its half and a margin)
+PATH_CLEAR = 22.0
+
+
+def plateau_path(props, prop_types):
+    """The path on the plateau (PLATEAU_PATH): (props: the plants and stones on it
+    removed; its points, px, every 16 px or so)"""
+    from gorge_works import NATURAL
+    pts = np.asarray(PLATEAU_PATH, float)
+    seg = np.hypot(*np.diff(pts, axis=0).T)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    u = np.append(np.arange(0, s[-1], 16.0), s[-1])
+    line = np.c_[np.interp(u, s, pts[:, 0]), np.interp(u, s, pts[:, 1])]
+    natural = {prop_types.index(t) for t in NATURAL if t in prop_types}
+    tree = cKDTree(line)
+    kept = [p for p in props if p[0] not in natural or
+            tree.query([p[1], p[2]])[0] > PATH_CLEAR]
+    print("gorge plateau path: %d px, %d plants and stones removed" % (
+        s[-1], len(props) - len(kept)))
+    return kept, [[int(round(x)), int(round(y))] for x, y in line]
+
+
 #: The tunnel's footprint for any later tunnel to keep off: its axis (px, from FOOT
 #: up), its portals along it (px), the band (px half: the portals' strips' width)
 TUNNEL_BAND = {"foot": FOOT, "toward": TOWARD, "from": LOW - STRIP[0], "to": HIGH + STRIP[0],

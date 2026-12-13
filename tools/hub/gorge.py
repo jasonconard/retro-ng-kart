@@ -212,6 +212,10 @@ LEDGE = 48.0
 LEDGE_FEATURE = 260.0
 LEDGE_OVER = 0.22
 LEDGE_CLEAR = 150.0
+#: ...and none in these boxes (x0, y0, x1, y1 px): the east cliff's under the
+#: Belvédère des Lacets (a notch 80 px under the rim a kart fell into from the plateau
+#: and never drove out of: the cliff sheer there, as beside it)
+NO_LEDGE = [(20770, 17230, 20870, 17350)]
 #: The flank outside the rim: its first cliff (a share of the drop: least, more by a
 #: noise), the bench under it (px wide: least, more; its slope px per px), the second
 #: cliff (as the first), the scree (px per px at least)
@@ -479,7 +483,8 @@ def relief(x, y, ground, edge, road, cell=16, sea=None):
     void_d = void_d * cell
     d_high, _ = _distance(PLAN[PLAN_HIGH[0]:PLAN_HIGH[1] + 1], x, y)
     ledge = inside & ~void & (void_d <= LEDGE) & (calm >= 1) & ~massif & ~strata & \
-        ~in_spur & (d_high > LEDGE_CLEAR) & (_noise(6, LEDGE_FEATURE, x, y) > LEDGE_OVER)
+        ~in_spur & (d_high > LEDGE_CLEAR) & (_noise(6, LEDGE_FEATURE, x, y) > LEDGE_OVER) & \
+        ~_in_boxes(NO_LEDGE, x, y)
     foot = floor[vj, vi]
     h = np.where(ledge, np.round((foot + 0.5 * (h - foot)) / 10) * 10, h)
     spring = np.zeros(shape, bool)
