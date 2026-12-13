@@ -1455,6 +1455,35 @@ works`). `python tools/hub/gorge_works.py [island dir]` checks an exported islan
   straight west along the lane's north border ran into its end at (19 230, 17 936)
   and stayed there. The track's check refuses a wall's end in the way out.
 
+**Step 8 (finishing)**: no new prop type.
+
+- **Stone decks** (decks.py, hub-decks.ts): island.json's `ground` (stone decks only:
+  the ground under the deck's two edges at each point, `_edges_ground`). The engine
+  draws a stone deck's side down to the ground where a kart cannot drive under it
+  (under 14 px of room, the engine's headroom) and keeps its soffit 20 px over the
+  ground where it can; nothing is drawn across the roadway at its ends. Its dress:
+  a brass string course, keystones, collars and medallions at the piers, lanterns on
+  the parapets at `lantern_points` (every LANTERN_EVERY segments or so; the engine's
+  `lanternPoints` is the same list).
+- **Lights**: gorge_works.py `light` is one more box of the glow map (the lanterns
+  of SMALL and decks.py `lantern_spots`; from constants: the glow map is made
+  before the works and the decks are laid). check_island.py GLOW_LIGHTS is 22.
+- **Landmarks**: `gorgeworks` in LANDMARK_TYPES, its variants 1 | 2 | 4 | 8 (wheels,
+  propellers, tower, gear block).
+- **Tunnel**: its sections carry SOOT (bit 16: a dark lining, hub-props.ts
+  `tunnelSectionParts`); the portals' bit 16 is still the gear.
+- **Decal**: `"crisp": True` (hub-decals.ts: a smooth decal kept sharp up close).
+- **Chevron boards**: `gorgeprop` variant 64 (CHEVRONS), three outside the bend
+  before the lacets' head (SMALL), their chevrons along the bend's way.
+- **Water**: gorge.py `trim_lips` (called by `lay_gorge`): a lone point of a ledge's
+  stream at its edge, off the fall's line, is dried (the ledge's rock): no sliver of
+  water down the face beside the veils. 3 points today.
+- **Racing line** (gorge_race.py): TUBE_NEAR (the tunnel's room told 72 px before
+  and past it), DECK_INSIDE 12.
+
+Left: the shortcut's checkpoint rule, deep pools, the decals' weight on phones (see
+GORGE_NOTES.md, step 8).
+
 ### The crystal waste (`crystal_waste.py`)
 
 A third biome cut out of the desert (BIOMES `crystalwaste`, « Désert de cristaux »:
