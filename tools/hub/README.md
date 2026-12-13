@@ -1548,6 +1548,16 @@ biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.jso
   nor in the water; at most 12 px of unevenness under one; animals' feet out of the
   water, their reach off the track, decks and sheet, in the gorge's biome; each place
   a site in the biome, reached by driving (steps of 0.8 cell at most) from a road.
+- **Back way in** (`gorge_back.py`, `SEED + 4000`, after `lay_gorge_tunnel`): a road
+  (BACK_ROAD, laid by `lay_late_roads`, exported as an approach: not one of ROADS) from
+  the desert road at (21 720, 15 509), round the Oasis de Saffraya, to the east flank's
+  foot (21 077, 16 470); one straight axis at 14 %: a cutting, a 422 px tunnel (low
+  portal (21 061, 16 709, 178), gear portal high (21 035, 17 130, 237), 9 sections,
+  rock >= 60 px over it, raised in the gorge's own zone only), a cutting up to the
+  plateau (21 019, 17 370). The engine extrapolates a tunnel's floor past its portals
+  (`tunnelFloor`); the portals and sections lean on the grade (SLOPED_PROPS). A
+  signpost at the crossroads (`place_signposts(road_places=...)`: the dead end makes
+  no fork and is named only there). Checked by `gorge_back.check` ("gorge back way").
 
 ### The crystal waste (`crystal_waste.py`)
 

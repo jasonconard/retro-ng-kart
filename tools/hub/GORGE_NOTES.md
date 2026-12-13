@@ -747,3 +747,54 @@ Belvédère at 23:00 (their lanterns' pools), the steam over the stacks at 23:00
 the phone profile (the three pages loaded as canvases of 2 048 x 1 920, 1 984 x 2 048,
 1 920 x 768). By script: the glow map's values under the ten lanterns (142-155 of
 255). Captures: docs/nuit/petits-restes/1-*, 2-*, 3-*, 4-* (main checkout).
+
+## Accès arrière (the back way in): done
+
+`gorge_back.py`, called by island1_map.py's export right after `lay_gorge_tunnel`
+(its random numbers `SEED + 4000`; nothing else moves: not one of ROADS).
+
+- **Road**: BACK_ROAD, from the desert road at JUNCTION (21 720, 15 509) south, east
+  then south of the Oasis de Saffraya (its pond 21 4xx-21 6xx, 16 060-16 290: ~90 px
+  kept), west along the flank's foot to FOOT (21 077, 16 470, z ~145), arriving along
+  the tunnel's axis. Laid by `lay_late_roads` (the island's road generator: profile
+  smoothed, 30 % envelope, no water) at the tunnel's step, its props removed, exported
+  among the approaches (a ribbon, not a ROADS entry: no other road's index, site,
+  trail or landmark moves). 1 523 px, 26 % at most, 83..144 px high.
+- **Tunnel**: one straight axis FOOT -> TOWARD (21 020, 17 370) at GRADE 14 %: the
+  low cutting FOOT..LOW (240 px), the tube LOW..HIGH (422 px: low portal (21 061,
+  16 709, 178.2), high portal (21 035, 17 130, 237.3)), the high cutting HIGH..head
+  (the head (21 019, 17 370) on the plateau at ~270, 902 px up the axis). The rock
+  raised to floor + COVER 60 over the tube (274 points, up to 40 px: the gorge's own
+  zone shaped, `own=gorge_mask`, never the track, a deck, a road nor water), the
+  cuttings cut (191 points, down to 37 px) and relaxed, the faces capped, the flags
+  road / tunnel / portal set, keep set. Props: the gear portal (GORGE | GEAR) high,
+  the plain gorge portal (GORGE) low, 9 sections (GORGE | SOOT, LAMP every other one),
+  all sheared on the grade (SLOPED_PROPS tunnel / tunnelsection 32).
+- **Engine**: `tunnelFloor` no longer clamps the floor to the portals: it extrapolates
+  the line (the approaches on the same grade enter on it); tests in
+  hub-tunnels.spec.ts (a tunnel on a grade, its leaning portals and sections).
+- **Signposts**: `place_signposts(road_places=...)`: the back way's top is a node of
+  the site `gorge`; its dead end makes no fork (`_spurs`), and the place is named only
+  at its own crossroads (the posts further keep their arrows): the post at (21 728,
+  15 445): « Gorge rouage » 2 420 px, Vaisseau alien 3 125, Station orbitale 3 687.
+  No oasis arrow: the oases are never on posts (one arrow per branch).
+- **Carnet**: a new place « Tunnel d'Ouarzim » (`tunnel-3`), appended; nothing else
+  moves in island-places.ts.
+- **Race**: `gear-city` unchanged (races.json, gorge-bench.json identical). The head
+  is ~290 px from the lacets' lower parts: at the race dome's edge, normal.
+- **Footprint**: TUNNEL_BAND (gorge_back.py); clear of the other tunnels and of the
+  future mine at (19 620, 17 242) (~1 400 px west).
+- **Check** (check_island.py "gorge back way", `gorge_back.check`): grade <= 15 %,
+  rock >= 50 px over the floor, the approaches on the line (2.3 px), 2 portals, no
+  other tunnel's band crossing; the road's ends, grade <= 32 % over 48 px, no water.
+- **Fauna**: gorge_places.py's scatter skips a point whose stored (whole px) foot
+  rounds into a cell outside its mask (a dipper had landed in the water).
+
+Seen in the game (Chrome, port 4318, 150cc, noon): crossroads -> road -> low mouth ->
+tunnel -> high mouth -> plateau in ~30 s, then ~7 s to the lacets' head (the track's
+high level); back plateau -> foot ~19 s, foot -> crossroads ~17 s. Heights logged
+every second follow the line (178.8 at the low portal, 238.1 at the high one, 270.9
+on the plateau); no fall, no block on the route, the camera inside the tube. Note: the
+plateau has an old notch (190 px) at (20 830, 17 290) beside the Belvédère, and the
+track's parapet blocks a straight line from the track to the head: go by the gap at
+the lacets' head. Captures: docs/nuit/gorge-rouage/acces-*.jpg (main checkout).
