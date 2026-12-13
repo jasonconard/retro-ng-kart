@@ -10,7 +10,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { FaunaSpot } from "./carnet/carnet-detect";
-import { WILD_TRACKS } from "./hub-wildlife";
+import { WILD_TRACKS, caveBatTrack, isCaveBat } from "./hub-wildlife";
 
 /**
  * Where an animal really is, now. The creatures are moved by their vertex shaders
@@ -278,7 +278,10 @@ export class FaunaTracker {
   /** Follows the animal of `spot`, its prop's foot at the height `footZ`, its seed */
   watch(spot: FaunaSpot, footZ: number, seed: number) {
     this.spot = spot;
-    this.track = FAUNA_TRACKS[spot.prop] ?? DEFAULT_TRACK;
+    // (the mine's bats: hung at their roost, out at any hour)
+    this.track = isCaveBat(spot.prop, spot.hue)
+      ? caveBatTrack(spot.hue ?? 0, spot.scale)
+      : (FAUNA_TRACKS[spot.prop] ?? DEFAULT_TRACK);
     this.seed = seed;
     this.footZ = footZ;
     this.member = -1;

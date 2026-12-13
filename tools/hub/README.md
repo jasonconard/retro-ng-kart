@@ -1577,6 +1577,19 @@ biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.jso
   ("gorge mine": rock >= 60 px over it, the bank at its floor, its footprint off the
   track, decks, wall sheet, roads, tunnels and water, the rubble off the lanes, no
   animal).
+  Its life (no new type, nothing solid, all on the hub's clock in the vertex shader:
+  hub-props.ts `mineMaterial`, `GORGE_MINE.life`): `ROLLING` a wagon of ore rolling
+  to and fro on the wagon room's east siding (off the lane: 46 px out and more, the
+  lane's edge plus a kart 44), slowing and resting at each end, its wheels turning;
+  `LIFT` the air shaft's cage on its cable, up and down in the daylight (its floor
+  24 px over the gallery's, over a kart's camera), its pulley turning; `DRIPS` on
+  three segments, drops falling from the roof into pale puddles (a glint), a ripple
+  spreading, some cycles skipped. `COLONIES` (`SEED + 4500`): 3 `bat` props (12 bats,
+  the island's species, hue `CAVE_BAT` 2-3) hung head down under the trunk's end's
+  roof and the vein room's; a kart within 50 px under them scares them off in a cloud
+  (hub-mine-bats.ts tells the shader the moment; it flies them within their gallery's
+  box and back to their roost after 7 s). The model 11 766 vertices (was 10 092);
+  the check counts the colonies and the life bits.
 
 ### The crystal waste (`crystal_waste.py`)
 
