@@ -36,6 +36,7 @@ from decks import lay_decks
 from gorge_works import lay as lay_gorge_works, light as gorge_light
 from gorge_machines import lay as lay_gorge_machines
 from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
+from gorge_back import BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -385,6 +386,12 @@ GORGE_ACCESS = [GORGE_JUNCTION] + [(x / (W * CELL), y / (H * CELL))
                                    for x, y in GORGE_ACCESS_PX]
 # (its provisional ramp, steps 1 to 6 of its project: none since its race, step 7)
 GORGE_RAMP = [(x / (W * CELL), y / (H * CELL)) for x, y in GORGE_RAMP_PX]
+# (its back way in: a road from the desert road north of it, past the oasis of
+# Saffraya, south to the foot of its east plateau's flank, where the tunnel up through
+# the plateau begins: gorge_back.py BACK_ROAD; drawn through its points without a
+# meander, laid with its tunnel, after every other road, site, trail and landmark, so
+# that none of them moves: not one of ROADS)
+GORGE_BACK = [(x / (W * CELL), y / (H * CELL)) for x, y in GORGE_BACK_PX]
 # The road leaving Retro City for the sakura hills on the city's north-east edge (Toit
 # Néon's site before its arena was laid into the island east of it, raised on its
 # building: its neon block still dressed there round the arch it had on the road,
@@ -2576,6 +2583,15 @@ def _axis_distance(tunnel, x, y):
     return float(np.hypot(*((x, y) - (a + k * ab))))
 
 
+def _axis_floor(tunnel, x, y):
+    """A tunnel's floor (px) abreast of a point, along its grade (island.json's
+    "tunnels": a level one's, its portals')"""
+    a, b = np.array(tunnel["a"][:2], float), np.array(tunnel["b"][:2], float)
+    ab = b - a
+    k = np.dot((x, y) - a, ab) / max(1e-9, np.dot(ab, ab))
+    return round(float(tunnel["a"][2] + (tunnel["b"][2] - tunnel["a"][2]) * k), 1)
+
+
 def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
             scale=32):
     names = data["names"]
@@ -3217,6 +3233,24 @@ def export(data, out_dir, holes=()):
     # along its track where a fall is a long way back
     props, gorge_tunnel = lay_gorge_tunnel(fin, CELL, PROP_TYPES, props)
     tunnels = tunnels + [gorge_tunnel]
+    # Its back way in (gorge_back.py): the tunnel climbing from the end of the road
+    # from the desert (laid with the late roads) up through the east plateau's flank,
+    # its approaches cut, the rock over its tube raised where too thin, its portals and
+    # sections leaning with its grade (the last of the tunnels: the others keep their
+    # indexes)
+    # (its road from the desert road first, by the island's road generator as the late
+    # roads are laid: a profile never steeper than ROAD_GRADE, cut and filled, its
+    # props removed; a ribbon among the approaches, not one of ROADS: no other road's
+    # index, site, trail nor landmark moves)
+    back_road = catmull_rom(GORGE_BACK)
+    back_gone = lay_late_roads(fin, [back_road])
+    props = [p for p in props if PROP_TYPES[p[0]] in ("birds", "butterflies") or
+             not back_gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
+                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
+    props, back_approaches, back_tunnel, back_route, back_head = lay_gorge_back(
+        fin, CELL, PROP_TYPES, props, A_ROAD, SEED + 4000, own=gorge_mask)
+    tunnels = tunnels + [back_tunnel]
+    back_approaches = [resample_px(back_road)] + back_approaches
     props += gorge_walls(PROP_TYPES)
     props, crater_spots = dress_crater(
         fin, props, PROP_TYPES, CELL, crater, track_px(crater),
@@ -3248,12 +3282,16 @@ def export(data, out_dir, holes=()):
     # every site is dressed, the last trail laid and the tunnel bored, its approaches
     # and tube one road more: every other site, road, trail and prop stays where it
     # was; the plants under their posts removed)
+    # (Gorge rouage's back way: its tunnel and approaches one road more, its head on
+    # the plateau leading to the gorge's site: an arrow « Gorge rouage » up it)
     props = place_signposts(
         fin, names, props, PROP_TYPES, CELL,
-        [resample_px(r) for r in data["roads"]] + [sum(approaches, [])],
+        [resample_px(r) for r in data["roads"]] + [sum(approaches, []),
+                                                    back_approaches[0], back_route],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
-        FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049)
-    approaches = approaches + gate_approaches
+        FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049,
+        road_places=[([s for s, _, _, _ in SITES].index("gorge"), back_head)])
+    approaches = approaches + gate_approaches + back_approaches
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
     # trail, site and other prop stays where it was; Neon Harbour's port left alone
@@ -3526,8 +3564,10 @@ def export(data, out_dir, holes=()):
             i = min(W - 1, int(round(p[1] / CELL)))
             ground, biome = round(float(hq[j, i]) * HEIGHT_UNIT, 1), int(biomes[j, i])
             if PROP_TYPES[p[0]] in ("tunnel", "tunnelsection") and tunnels:
-                # (on the floor of the tunnel whose axis is nearest; its tube, no biome)
-                ground = min(tunnels, key=lambda t: _axis_distance(t, p[1], p[2]))["a"][2]
+                # (on the floor of the tunnel whose axis is nearest, at its point along
+                # it: Gorge rouage's back way climbs; its tube, no biome)
+                ground = _axis_floor(min(tunnels, key=lambda t: _axis_distance(
+                    t, p[1], p[2])), p[1], p[2])
                 biome = NO_BIOME if PROP_TYPES[p[0]] == "tunnelsection" else biome
             landmarks.append([*p[:5], p[5] if len(p) > 5 else 0, ground, biome])
     with open(os.path.join(out_dir, "landmarks.json"), "w") as f:

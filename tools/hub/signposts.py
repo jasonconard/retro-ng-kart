@@ -13,7 +13,10 @@ lit at night.
   a node of its own on the road), its edges the stretches of road between two nodes
   (their length along the road). A road's end on neither leads to the site within
   END_SITE of it (the spur roads to the gates of the arenas laid into the island),
-  else nowhere (no arrow that way). The roads: the island's and the tunnel's (its two
+  else nowhere (no arrow that way). A road's place (`road_places`: Gorge rouage's
+  back way's top, gorge_back.py) is a site's node of its own; its dead end up to the
+  first crossroads makes no fork, and it is named only at that crossroads (the posts
+  further keep their arrows). The roads: the island's and the tunnel's (its two
   approaches and its tube, one road), not the circuits'; the trails all end on
   their landmark (no site: no arrow up a trail), but those ending by a named place
   (SIGN_PLACES: Skjaldvik's gate) get an arrow up them to it (its name after the
@@ -309,18 +312,36 @@ def _graph(roads, nodes):
     return adj, along
 
 
-def _forks(adj):
-    """The nodes where the way divides: 3 roads or more (the trails not counted)"""
-    return {n for n, edges in adj.items() if len({m for m, _, _ in edges}) >= 3}
+def _forks(adj, spurs=frozenset()):
+    """The nodes where the way divides: 3 roads or more (the trails not counted, nor
+    the `spurs`' nodes: a dead end to a road's place, Gorge rouage's back way)"""
+    return {n for n, edges in adj.items()
+            if len({m for m, _, _ in edges if m not in spurs}) >= 3}
+
+
+def _spurs(adj, starts):
+    """The nodes of the dead ends from `starts` (the road places' nodes) back to the
+    first node of 3 roads or more (not included)"""
+    out = set()
+    for n in starts:
+        todo = [n]
+        while todo:
+            k = todo.pop()
+            if k in out or len({m for m, _, _ in adj[k]}) >= 3:
+                continue
+            out.add(k)
+            todo += [m for m, _, _ in adj[k]]
+    return frozenset(out)
 
 
 def _nearest_sites(adj, nodes, start, length, banned, forks, skip=frozenset(),
-                   through=False):
+                   through=False, hidden=frozenset()):
     """The sites reached from `start` (already `length` px away), never through
     `banned`, by the shortest way: {site: px}, those within REACH or with no fork on
     the way before their last PAST px; the sites in `skip` passed through as
     crossroads (the city's own, for its signposts); `through`: the way goes on past
-    every site (else it stops at the first one)"""
+    every site (else it stops at the first one); `hidden`: nodes named by no arrow
+    (a road's place seen from beyond its own crossroads)"""
     best = {start: (length, length if start in forks else None)}
     heap = [(length, start)]
     sites = {}
@@ -330,7 +351,8 @@ def _nearest_sites(adj, nodes, start, length, banned, forks, skip=frozenset(),
             continue
         # (the first fork on the way, px)
         fork = best[n][1]
-        if nodes[n]["site"] is not None and nodes[n]["site"] not in skip:
+        if nodes[n]["site"] is not None and nodes[n]["site"] not in skip and \
+                n not in hidden:
             if d <= REACH or fork is None or d - fork <= PAST:
                 sites.setdefault(nodes[n]["site"], d)
             # (the way goes on past a site: the arrow names the first one)
@@ -344,12 +366,12 @@ def _nearest_sites(adj, nodes, start, length, banned, forks, skip=frozenset(),
     return sites
 
 
-def _destinations(adj, nodes, n, forks, skip=frozenset()):
+def _destinations(adj, nodes, n, forks, skip=frozenset(), hidden=frozenset()):
     """A crossroads' arrows: [(site, px, direction)], the nearest first, a site once
     (none of `skip`'s)"""
     options = []
     for m, length, direction in adj[n]:
-        reach = _nearest_sites(adj, nodes, m, length, n, forks, skip)
+        reach = _nearest_sites(adj, nodes, m, length, n, forks, skip, hidden=hidden)
         options.append((direction, sorted(reach.items(), key=lambda kv: kv[1])))
     # (the shortest ways first: a site taken by a branch is not shown by another)
     taken = {}
@@ -417,14 +439,16 @@ def signed_sites(props, prop_types, site_ids):
 
 
 def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
-                    footprints, scale_k, seed):
+                    footprints, scale_k, seed, road_places=()):
     """Signposts at the island's crossroads (see above). `roads`: the island's roads
     and the tunnel's (px polylines, not the circuits' nor the trails); `sites`: [(id,
     px)] in the island's sites' order; `trails`: px polylines; `footprints`: the
     buildings' half extents (model units); `scale_k`: the props drawn this much bigger;
     fin["street_cells"]: the city's streets and sidewalks (city_streets.py), kept
-    clear. Returns the props (the plants under the posts removed, the signposts
-    added)"""
+    clear; `road_places`: [(a site's index, px)], a road's point leading to that site
+    though far from it (Gorge rouage's back way's head on its plateau: a node of the
+    roads naming it). Returns the props (the plants under the posts removed, the
+    signposts added)"""
     rows, cols = fin["h"].shape
     city = names.index("city")
     hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"] | \
@@ -434,11 +458,21 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
     site_px = [(sid, np.asarray(p, float)) for sid, p in sites]
     trail_dense = [_densify(t) for t in trails if len(t) > 1]
     nodes = _nodes(_meetings(dense), site_px)
+    first_place = len(nodes)
+    nodes += [{"p": np.asarray(p, float), "all": [np.asarray(p, float)], "site": k}
+              for k, p in road_places]
     _trail_nodes(nodes, dense, trail_dense,
                  [(len(sites) + k, np.asarray(p, float))
                   for k, (_, _, p) in enumerate(SIGN_PLACES)])
     adj, along = _graph(dense, nodes)
-    forks = _forks(adj)
+    # (the dead ends up to the road places make no fork: the far arrows of the posts
+    # beyond their crossroads stay)
+    places = frozenset(range(first_place, first_place + len(road_places)))
+    spurs = _spurs(adj, places)
+    forks = _forks(adj, spurs)
+    # (a road's place named only at the crossroads its dead end leaves: the posts
+    # further keep their arrows)
+    roots = {m for k in spurs for m, _, _ in adj[k] if m not in spurs}
     all_road = np.concatenate([p for p, _ in dense])
     trail_pts = [p for p, _ in trail_dense]
     trail_all = np.concatenate(trail_pts) if trail_pts else np.zeros((0, 2))
@@ -547,7 +581,8 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
         j0, i0 = int(round(c0[1] / cell)), int(round(c0[0] / cell))
         if fin["bridge"][max(0, j0 - 4):j0 + 5, max(0, i0 - 4):i0 + 5].any():
             continue
-        arrows = _destinations(adj, nodes, n, forks, city_sites if urban else frozenset())
+        arrows = _destinations(adj, nodes, n, forks, city_sites if urban else frozenset(),
+                               frozenset() if n in roots else places)
         # (a trail to a named place: its arrow first, the others the nearest after it)
         ups = node.get("places", [])
         if ups:
@@ -599,7 +634,8 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
         pts, s = dense[r]
         if any(np.hypot(*(pts[k] - q)) < EXIT_APART for q in posts):
             continue
-        reach = _nearest_sites(adj, nodes, m, length, back, forks, city_sites, True)
+        reach = _nearest_sites(adj, nodes, m, length, back, forks, city_sites, True,
+                               hidden=places)
         arrows = sorted(reach.items(), key=lambda kv: kv[1])[:EXIT_ARROWS]
         # (none where a site's arch is in sight: it shows the way)
         if not arrows or arrows[0][1] < EXIT_NEAR:
