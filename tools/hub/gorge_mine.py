@@ -122,6 +122,26 @@ RUBBLE = [
 ]
 #: px: the rubble's high parts this far at least off every lane (a kart's side on it)
 RUBBLE_CLEAR = 1.5
+#: The openings of the pieces' shells (model units, hub-props.ts GORGE_MINE.ports): (bit,
+#: x, y, nx, ny), the middle of the opening on the floor and its way out, `WALL` either
+#: side, up to the roof: a segment's two ends (its -y one shut by END), the shaft's way
+#: in, a junction's two ends and its branch, a room's way in (its front wall's opening,
+#: flush with its floor's edge), the mouth's way in (its front: the open air). Each
+#: meets another piece's, facing it: the check measures the gap between them
+PORTS = [
+    (SEG, 0, 16, 0, 1),
+    (SEG, 0, -16, 0, -1),
+    (SHAFT, 0, 16, 0, 1),
+    (JUNCTION, 0, 28, 0, 1),
+    (JUNCTION, 0, -28, 0, -1),
+    (JUNCTION, -22, 0, -1, 0),
+    (ROOM, 0, 24, 0, 1),
+    (MOUTH_BIT, 0, -16, 0, -1),
+]
+#: px: the most gap between two pieces' openings meeting (their walls, floor and roof
+#: continuous: no slit seen through); px within which two openings are a joint
+JOINT_GAP = 0.05
+JOINT_NEAR = 6.0
 #: The pieces (model units drawn 1.5 px at scale 100: hub-props.ts GORGE_MINE): a
 #: gallery's walls 22 out, a segment 32 long, a junction 56, a room 48 (its walls 44
 #: out), the mouth's hood 16 deep
@@ -264,6 +284,47 @@ def rubble(props, kind):
             if int(p[5]) & bit:
                 out.append((*place(x0, y0), *place(x1, y1), radius * k))
     return out
+
+
+def ports(props, kind):
+    """The openings of the mine's pieces (map px): [(piece, x, y, nx, ny)] (PORTS in
+    each piece's frame, turned and scaled as hub-props.ts places it; a segment's far
+    end shut by END left out)"""
+    out = []
+    for k, p in enumerate(props):
+        if p[0] != kind:
+            continue
+        r = math.radians(p[4])
+        c, s = math.cos(r), math.sin(r)
+        scale = DRAWN * p[3] / 100
+        for bit, mx, my, nx, ny in PORTS:
+            if not int(p[5]) & bit:
+                continue
+            if bit == SEG and my < 0 and int(p[5]) & END:
+                continue
+            # (the scene's y up: the map's down)
+            out.append((k, p[1] + scale * (mx * c - my * s), p[2] - scale * (mx * s + my * c),
+                        nx * c - ny * s, -(nx * s + ny * c)))
+    return out
+
+
+def joints(props, kind):
+    """The joints between the mine's pieces: (gaps (px, one per opening: to the
+    nearest other piece's opening facing it), openings with none within JOINT_NEAR px
+    (but the mouth's way in... none: the mouth's front is not an opening))"""
+    openings = ports(props, kind)
+    gaps, alone = [], []
+    for k, x, y, nx, ny in openings:
+        best = math.inf
+        for k2, x2, y2, nx2, ny2 in openings:
+            if k2 == k or nx * nx2 + ny * ny2 > -0.99:
+                continue
+            best = min(best, math.hypot(x2 - x, y2 - y))
+        if best > JOINT_NEAR:
+            alone.append((round(x), round(y)))
+        else:
+            gaps.append(best)
+    return gaps, alone
 
 
 def rubble_clearance(capsules):
@@ -496,6 +557,12 @@ def check(info, h, attrs, props, types, cell):
     if not heaps or clear < RUBBLE_CLEAR:
         problems.append("gorge mine: %d heaps of rubble, %.1f px off the lanes" % (
             len(heaps), clear))
+    # (the joints: every opening of a piece meets another's, no gap between them)
+    gaps, alone = joints(mine_props, kind)
+    gap = max(gaps) if gaps else math.inf
+    if alone or not gaps or gap > JOINT_GAP:
+        problems.append("gorge mine: %d joints, the widest %.2f px, %d openings alone %s" % (
+            len(gaps), gap, len(alone), alone[:4]))
     animals = [p for p in props if 0 <= p[0] < len(types) and
                types[p[0]] in ("marmot", "dipper", "falcon") and
                own[min(rows - 1, int(round(p[2] / cell))),
@@ -508,9 +575,9 @@ def check(info, h, attrs, props, types, cell):
     length = sum(math.hypot(t["b"][0] - t["a"][0], t["b"][1] - t["a"][1]) for t in mine)
     report = {"mine": "%d galleries, %d px, floor %.0f px, rock %.0f px over them at "
                       "least, the bank %.1f px off the floor, %d pieces, %d heaps of rubble "
-                      "%.1f px off the lanes" % (
+                      "%.1f px off the lanes, %d joints (the widest %.2f px)" % (
                           len(mine), length, FLOOR, cover, level, len(mine_props),
-                          len(heaps), clear)}
+                          len(heaps), clear, len(gaps), gap)}
     return problems, report
 
 
