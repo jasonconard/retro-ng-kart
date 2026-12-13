@@ -886,6 +886,21 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     4: 9.6,
     8: [17, 5.5],
     16: [26, 9.5],
+    // (the enriched decor, gorge_machines.py: a great gear's train against the rock,
+    // high over the kart, stops nothing; on its iron frame, its plinth; a stack's
+    // plinth; a beam engine's bed; a pipes' gantry's two towers, either side of the
+    // track)
+    64: 0,
+    192: 0,
+    320: 0,
+    448: 0,
+    960: [[0, -4, 17, 7]],
+    1024: 7.5,
+    2048: [[0, -1.9, 18, 8]],
+    4096: [
+      [-47.6, 0, 3.6, 3],
+      [47.6, 0, 3.6, 3],
+    ],
   },
   gorgeprop: {
     1: [12, 2.6],
@@ -905,6 +920,14 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [-9, 0, 0.6, 0.6],
       [9, 0, 0.6, 0.6],
     ],
+    // (a pipe hung on the rock: over the kart; a pipe down a cliff: its valve box; a
+    // valve, a vent; a boiler with its firebox; a horizontal engine with its flywheel)
+    128: 0,
+    256: [[0, 2.6, 2.5, 2.5]],
+    512: 1.6,
+    1024: 2.4,
+    2048: [[-1.75, 0, 11.75, 4.5]],
+    4096: [[0, 0.5, 11, 3.5]],
   },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road

@@ -2105,6 +2105,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * bend's chevron boards: PARTS,
    * its variants (gorgePropParts) */
   gorgeprop: () => undefined,
+  /** Its steam: puffs rising from its stacks, vents and valves, translucent, moved on
+   * the hub's clock in the shader (steamMaterial): PARTS, its variants (gorgeSteamParts) */
+  gorgesteam: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -16188,6 +16191,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   valhallaprop: valhallaPropParts,
   gorgeworks: gorgeWorksParts,
   gorgeprop: gorgePropParts,
+  gorgesteam: gorgeSteamParts,
 };
 
 /**
@@ -18733,6 +18737,7 @@ export function propModel(
   labelMarks = [];
   uvMarks = [];
   turnMarks = [];
+  puffMarks = [];
   build?.(builder, [0, 0, 0]);
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
@@ -18824,6 +18829,18 @@ export function propModel(
       }
     }
     mesh.geometry.setAttribute("hubTurn", new BufferAttribute(turn, 3));
+  }
+  // (the steam's puffs: each vertex's puff's centre, its kind + phase, 0 elsewhere)
+  const puffs = puffMarks;
+  puffMarks = [];
+  if (puffs.length > 0) {
+    const puff = new Float32Array(builder.vertexCount * 4);
+    for (const [from, to, x, y, z, kind] of puffs) {
+      for (let i = from; i < to; i++) {
+        puff.set([x, y, z, kind], i * 4);
+      }
+    }
+    mesh.geometry.setAttribute("hubPuff", new BufferAttribute(puff, 4));
   }
   if (fauna) {
     mesh.geometry.setAttribute(
@@ -19507,6 +19524,7 @@ export class PropMaterials {
   private signpost: MeshBasicMaterial | null = null;
   private box: MeshBasicMaterial | null = null;
   private works: MeshBasicMaterial | null = null;
+  private steam: MeshBasicMaterial | null = null;
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
@@ -19556,9 +19574,16 @@ export class PropMaterials {
 
           break;
         }
-        case "gorgeworks": {
+        case "gorgeworks":
+        case "gorgeprop": {
           this.works ??= worksMaterial();
           material = this.works;
+
+          break;
+        }
+        case "gorgesteam": {
+          this.steam ??= steamMaterial();
+          material = this.steam;
 
           break;
         }
@@ -19691,6 +19716,7 @@ export class PropMaterials {
       this.signpost,
       this.box,
       this.works,
+      this.steam,
       ...this.own,
     ]) {
       material?.dispose();
@@ -20997,7 +21023,24 @@ const WORKS_CROWD = ["#c8553d", "#e8c15a", "#4f7cac", "#e6e0d0", "#6a994e"];
  * one turn in s: meshing, a tooth every 2π px of pitch circle)
  */
 export const GORGE_WORKS = {
-  bits: { wheel: 1, propeller: 2, tower: 4, gears: 8, stand: 16, head: 32 },
+  bits: {
+    wheel: 1,
+    propeller: 2,
+    tower: 4,
+    gears: 8,
+    stand: 16,
+    head: 32,
+    // (the enriched decor: a great gear flat against the rock, its pinion and its
+    // idler meshing with it, the iron frame carrying it off the rock, a tall stack, a
+    // beam engine, a pipes' gantry over the track)
+    cliff: 64,
+    pinion: 128,
+    idler: 256,
+    frame: 512,
+    stack: 1024,
+    engine: 2048,
+    gantry: 4096,
+  },
   wheel: { z: 21, radius: 24, half: 4, feet: 13, turn: 18 },
   head: 58,
   propeller: { z: 40, radius: 17 },
@@ -21006,6 +21049,25 @@ export const GORGE_WORKS = {
     { x: 11.8, z: 10.2, r: 8, teeth: 8, turn: -16 },
     { x: 14.2, z: 24, r: 6, teeth: 6, turn: 12 },
   ],
+  /**
+   * The great gear's train against the rock (its face in the model's x–z plane, front
+   * +y, the rock behind -y): the great gear (centre x, z, pitch radius, teeth, a turn
+   * in s), its pinion meshing at its upper right, its idler at its upper left (the
+   * same pitch, turning the other way); their faces from y 0.6 to 2.6
+   */
+  train: [
+    { x: 0, z: 36, r: 22, teeth: 10, turn: 20 },
+    { x: 27.03, z: 54.93, r: 11, teeth: 5, turn: -10 },
+    { x: -31.9, z: 50.88, r: 13.2, teeth: 6, turn: -12 },
+  ],
+  /** The stack's mouth (its plume's start, gorgesteam) */
+  stackTop: 88,
+  /** The beam engine: a stroke's period (s, a divisor of the hub's clock's wrap), its
+   * beam's pivot (x, z) and swing (rad either way), its boiler's stack's mouth */
+  engine: { period: 3, pivot: [0, 30], swing: 0.3, stack: [-16, -6.5, 34] },
+  /** The gantry: its towers' axes at ± `half` along x, its girder's underside, its
+   * lowest pipe's underside (over the track), its valve's mouth */
+  gantry: { half: 47, girder: 50, under: 45.4, valve: 55 },
 } as const;
 /**
  * The small pieces' bits (`gorgeprop`); a pipe run's section's length (along x)
@@ -21019,8 +21081,28 @@ export const GORGE_PROP = {
     stores: 16,
     pennants: 32,
     chevrons: 64,
+    // (the enriched decor: a pipe hung on the rock, a pipe down a cliff, a valve and
+    // its gauge, a steam vent, a boiler, a horizontal steam engine)
+    wallpipe: 128,
+    drop: 256,
+    gauge: 512,
+    vent: 1024,
+    boiler: 2048,
+    piston: 4096,
   },
   pipe: 24,
+  /** A pipe hung on the rock: its axis' height (over a kart: no obstacle), its
+   * length (along x) */
+  wallpipe: { z: 20, length: 72 },
+  /** A pipe down a cliff: its top (scaled to the cliff), its foot's valve box's side
+   * jet's mouth (y, z) */
+  drop: { top: 100, jet: [4.2, 7] },
+  /** The gauge's safety valve's mouth, the vent's mouth, the boiler's dome's valve and
+   * stack's mouths (x, z), the horizontal engine's stroke's period (s) */
+  gaugeTop: 15,
+  ventTop: 10.4,
+  boiler: { dome: [2, 13.8], stack: [7, 24] },
+  piston: { period: 2 },
   /** A bend's chevron board: its posts' half span (along x), its board's bottom, top */
   chevrons: { half: 9, bottom: 5.5, top: 12.5 },
 } as const;
@@ -21541,6 +21623,10 @@ function gorgeWorksParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.tower, 1, 0, () => worksTower(b));
   worksGearBlock(b, part);
   part(bits.stand, 1, 0, () => worksStand(b));
+  worksTrain(b, part);
+  part(bits.stack, 1, 0, () => worksStack(b));
+  worksEngine(b, part);
+  worksGantry(b, part);
 }
 
 /** A lantern: an amber box glowing under its cap, at c */
@@ -21717,6 +21803,13 @@ function gorgePropParts(b: LowPolyBuilder, part: PropPart) {
       }
     }
   });
+  // The enriched decor's small pieces (gorge_machines.py)
+  part(bits.wallpipe, 1, 0, () => worksWallPipe(b));
+  worksDrop(b, part);
+  worksValve(b, part);
+  part(bits.vent, 1, 0, () => worksVent(b));
+  part(bits.boiler, 1, 0, () => worksBoiler(b));
+  worksPiston(b, part);
   // A line of pennants between two poles (along x)
   part(bits.pennants, 1, 0, () => {
     for (const x of [-12, 12]) {
@@ -21739,6 +21832,696 @@ function gorgePropParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
+// ---- Gorge rouage's enriched decor (tools/hub/gorge_machines.py) ----
+
+const WORKS_BRICK = "#8c4a34";
+const WORKS_SOOT = "#231e1c";
+const WORKS_GAUGE = "#ece6d2";
+const WORKS_STEAM = "#f4f4f0";
+const WORKS_STEAM_SHADE = "#dcdcd8";
+
+/**
+ * Motions of the machinery's parts on the hub's clock besides turning (worksMaterial,
+ * hubTurn's third number): ROCK + ω a swing of the angle ± its rad round the axis
+ * (x, z) (a beam, a gauge's needle); SLIDE_Z + ω, SLIDE_X + ω a slide of hubTurn's
+ * first number (px of the model) along z or x, its second its phase (a piston rod)
+ */
+const ROCK = 200;
+const SLIDE_Z = 300;
+const SLIDE_X = 400;
+/** A rocking part's swing (rad either way: worksMaterial) */
+const ROCK_SWING = 0.3;
+
+/** A part swinging (`rock`), sliding or turning: its vertices' motion (turnMarks) */
+function moving(
+  b: LowPolyBuilder,
+  a: number,
+  c: number,
+  mode: number,
+  draw: () => void
+) {
+  const from = b.vertexCount;
+  draw();
+  turnMarks.push([from, b.vertexCount, a, c, mode]);
+}
+
+/**
+ * A gear of the great train in the model's x–z plane (its face from y 0.6 to 2.6, the
+ * rock behind): its toothed outline (four points a tooth), its face (a ring and its
+ * spokes, or whole), its rim, its brass boss; a tooth along `phase` (rad)
+ */
+function trainGear(
+  b: LowPolyBuilder,
+  x: number,
+  z: number,
+  r: number,
+  teeth: number,
+  phase: number,
+  spokes: number,
+  color: string,
+  dark: string
+) {
+  const [y0, y1] = [0.6, 2.6];
+  const step = (Math.PI * 2) / teeth;
+  const depth = 0.16 * r * step;
+  const outline: [number, number, number][] = [];
+  for (let k = 0; k < teeth; k++) {
+    const a = phase + k * step;
+    for (const [da, radius] of [
+      [-0.32, r - depth],
+      [-0.14, r + depth],
+      [0.14, r + depth],
+      [0.32, r - depth],
+    ]) {
+      outline.push([
+        x + Math.cos(a + da * step) * radius,
+        z + Math.sin(a + da * step) * radius,
+        a + da * step,
+      ]);
+    }
+  }
+  const inner = spokes > 0 ? r * 0.62 : 0;
+  const count = outline.length;
+  for (let k = 0; k < count; k++) {
+    const [ax, az, aa] = outline[k];
+    const [cx, cz, ca] = outline[(k + 1) % count];
+    if (inner > 0) {
+      quad(
+        b,
+        [ax, y1, az],
+        [cx, y1, cz],
+        [x + Math.cos(ca) * inner, y1, z + Math.sin(ca) * inner],
+        [x + Math.cos(aa) * inner, y1, z + Math.sin(aa) * inner],
+        color,
+        false,
+        true
+      );
+    } else {
+      b.tri([x, y1, z], [cx, y1, cz], [ax, y1, az], color, true);
+    }
+    quad(
+      b,
+      [ax, y0, az],
+      [cx, y0, cz],
+      [cx, y1, cz],
+      [ax, y1, az],
+      dark,
+      false,
+      true
+    );
+  }
+  for (let k = 0; k < spokes; k++) {
+    const a = phase + ((k + 0.5) * Math.PI * 2) / spokes;
+    worksBeam(
+      b,
+      [x, 1.6, z],
+      [x + Math.cos(a) * inner, 1.6, z + Math.sin(a) * inner],
+      0.07 * r,
+      dark
+    );
+  }
+  b.prism([x, y0, z], [x, y1 + 0.9, z], r * 0.2, r * 0.15, 6, GORGE_BRASS);
+}
+
+/**
+ * The great gear's train (GORGE_WORKS.train): the great gear (`cliff`) on its iron
+ * bearing block set in the rock, its pinion and its idler (their own bits), each
+ * meshing with it and turning on the hub's clock
+ */
+function worksTrain(b: LowPolyBuilder, part: PropPart) {
+  const { bits, train } = GORGE_WORKS;
+  const [big, ...small] = train;
+  const own = [bits.cliff, bits.pinion, bits.idler];
+  train.forEach((gear, k) => {
+    part(own[k], 1, 0, () => {
+      const wide = k === 0 ? 9 : 5;
+      b.box([gear.x, -6, gear.z - wide / 2], wide, 12, wide, 0, WORKS_IRON);
+      b.prism(
+        [gear.x, -0.4, gear.z],
+        [gear.x, 0.8, gear.z],
+        gear.r * 0.24,
+        gear.r * 0.24,
+        6,
+        WORKS_IRON_LIGHT
+      );
+    });
+  });
+  // (the great gear's tooth towards its pinion; the others' gaps where they touch it)
+  const first = Math.atan2(small[0].z - big.z, small[0].x - big.x);
+  const bigStep = (Math.PI * 2) / big.teeth;
+  train.forEach((gear, k) => {
+    let phase = first;
+    if (k > 0) {
+      const way = Math.atan2(gear.z - big.z, gear.x - big.x);
+      const before = (way - first) / bigStep;
+      phase = way + Math.PI - ((Math.PI * 2) / gear.teeth) * (0.5 - before);
+    }
+    part(own[k], 1, 0, () =>
+      turning(b, gear.x, gear.z, (Math.PI * 2) / gear.turn, () =>
+        trainGear(
+          b,
+          gear.x,
+          gear.z,
+          gear.r,
+          gear.teeth,
+          phase,
+          k === 0 ? 5 : 0,
+          k === 1 ? WORKS_COPPER : GORGE_BRASS,
+          k === 1 ? WORKS_COPPER_DARK : GORGE_BRASS_DARK
+        )
+      )
+    );
+  });
+  // The iron frame carrying the great gear off the rock: its stone plinth, two legs
+  // and a strut behind up to its bearing
+  part(bits.frame, 1, 0, () => {
+    b.box([0, -4, -4], 34, 14, 6, 0, TUNNEL_STONE_DARK);
+    for (const sx of [-1, 1]) {
+      worksBeam(b, [sx * 15, -3, 2], [0, -3, big.z + 1], 1.2, WORKS_IRON);
+    }
+    worksBeam(b, [-8.6, -3, 17], [8.6, -3, 17], 0.8, WORKS_IRON_LIGHT);
+    worksBeam(b, [0, -10, 2], [0, -4, big.z + 1], 1, WORKS_IRON);
+  });
+}
+
+/** A flywheel in the x–z plane at y (1.2 thick): its rim, spokes, boss */
+function flywheel(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  sides: number,
+  spokes: number,
+  color: string,
+  boss: string
+) {
+  const at = (k: number, radius: number, dy: number): Vec => {
+    const a = (k / sides) * Math.PI * 2;
+    return [x + Math.cos(a) * radius, y + dy, z + Math.sin(a) * radius];
+  };
+  for (let k = 0; k < sides; k++) {
+    quad(
+      b,
+      at(k, r * 0.8, 0.6),
+      at(k + 1, r * 0.8, 0.6),
+      at(k + 1, r, 0.6),
+      at(k, r, 0.6),
+      color,
+      false,
+      true
+    );
+    quad(
+      b,
+      at(k, r, -0.6),
+      at(k + 1, r, -0.6),
+      at(k + 1, r, 0.6),
+      at(k, r, 0.6),
+      color,
+      false,
+      true
+    );
+  }
+  for (let k = 0; k < spokes; k++) {
+    const a = (k / spokes) * Math.PI * 2;
+    worksBeam(
+      b,
+      [x, y, z],
+      [x + Math.cos(a) * r * 0.82, y, z + Math.sin(a) * r * 0.82],
+      0.09 * r,
+      color
+    );
+  }
+  b.prism([x, y - 0.8, z], [x, y + 1, z], r * 0.16, r * 0.16, 6, boss);
+}
+
+/** The tall stack: a stone plinth, a brick shaft banded in brass, an iron crown */
+function worksStack(b: LowPolyBuilder) {
+  const top = GORGE_WORKS.stackTop;
+  column(b, -4, 8, 7.5, 7, 8, TUNNEL_STONE, TUNNEL_STONE_LIGHT);
+  column(b, 8, top - 4, 4.8, 3.6, 8, WORKS_BRICK);
+  for (const z of [26, 50, 74]) {
+    const r = 4.8 - (1.2 * (z - 8)) / (top - 12);
+    column(b, z, z + 1.6, r + 0.5, r + 0.45, 8, GORGE_BRASS);
+  }
+  column(b, top - 4, top, 4, 5, 8, WORKS_IRON, WORKS_SOOT);
+  const face = 7 * Math.cos(Math.PI / 8) + 0.1;
+  quad(
+    b,
+    [-1.6, face, -1],
+    [1.6, face, -1],
+    [1.6, face, 4.6],
+    [-1.6, face, 4.6],
+    WORKS_WOOD_DARK
+  );
+  worksGlow(b, [0, face + 0.5, 5.2], 1.2, 1.2, 1.5);
+}
+
+/**
+ * The beam engine: a stone bed, its upright cylinder, the beam rocking on its
+ * A-frames, the piston rod and the connecting rod going up and down with it, the
+ * flywheel turning, the boiler behind and its stack
+ */
+function worksEngine(b: LowPolyBuilder, part: PropPart) {
+  const bit = GORGE_WORKS.bits.engine;
+  const { period, pivot, swing, stack } = GORGE_WORKS.engine;
+  const w = (Math.PI * 2) / period;
+  const [px, pz] = pivot;
+  part(bit, 1, 0, () => {
+    b.box([0, -1.5, -4], 36, 15, 7, 0, TUNNEL_STONE_DARK);
+    b.prism(
+      [-11, 0, 3],
+      [-11, 0, 19],
+      3.6,
+      3.6,
+      8,
+      WORKS_IRON_LIGHT,
+      WORKS_IRON
+    );
+    b.prism([-11, 0, 9], [-11, 0, 10.2], 3.9, 3.9, 8, GORGE_BRASS);
+    for (const y of [-2.6, 2.6]) {
+      for (const x of [-6, 6]) {
+        worksBeam(b, [x, y, 3], [px, y * 0.5, pz - 1], 0.8, WORKS_WOOD_DARK);
+      }
+    }
+    b.box([px, 0, pz - 2.6], 2.4, 4, 1.4, 0, WORKS_IRON);
+    b.prism(
+      [-17, -6.5, 7],
+      [5, -6.5, 7],
+      3.4,
+      3.4,
+      8,
+      WORKS_COPPER,
+      WORKS_COPPER_DARK
+    );
+    b.prism(
+      [stack[0], stack[1], 9],
+      [stack[0], stack[1], stack[2]],
+      1.3,
+      1.1,
+      6,
+      WORKS_IRON_LIGHT
+    );
+    worksGlow(b, [5.5, -6.5, 4.6], 0.3, 3, 3);
+    b.box([10, 3, 3], 3, 2, 8, 0, WORKS_IRON);
+  });
+  part(bit, 1, 0, () =>
+    moving(b, px, pz, ROCK + w, () => {
+      b.box([px, 0, pz - 1.2], 34, 1.8, 2.4, 0, WORKS_WOOD);
+      for (const x of [-16.5, 16.5]) {
+        b.box([x, 0, pz - 1.5], 1.6, 2.4, 3, 0, GORGE_BRASS_DARK);
+      }
+    })
+  );
+  // (the rods hang from the beam's ends 11 from its pivot: they follow its swing)
+  part(bit, 1, 0, () =>
+    moving(b, -11 * swing, 0, SLIDE_Z + w, () =>
+      b.prism([-11, 0, 19], [-11, 0, pz - 1.2], 0.6, 0.6, 4, WORKS_IRON_LIGHT)
+    )
+  );
+  part(bit, 1, 0, () =>
+    moving(b, 11 * swing, 0, SLIDE_Z + w, () =>
+      b.prism([11, 1.6, pz - 1.2], [10.4, 3.4, 13], 0.5, 0.5, 4, WORKS_IRON)
+    )
+  );
+  part(bit, 1, 0, () =>
+    turning(b, 10, 11, w, () =>
+      flywheel(b, 10, 4.6, 11, 7.6, 12, 4, WORKS_IRON, GORGE_BRASS)
+    )
+  );
+}
+
+/**
+ * The pipes' gantry over the track (its towers either side of it, at ± half along
+ * x): two lattice towers, an iron girder, a brass main and a copper line under it
+ * going down the towers, a valve on top, gauges facing both ways, two lanterns
+ */
+function worksGantry(b: LowPolyBuilder, part: PropPart) {
+  const bit = GORGE_WORKS.bits.gantry;
+  const { half, girder, under, valve } = GORGE_WORKS.gantry;
+  part(bit, 1, 0, () => {
+    for (const sx of [-1, 1]) {
+      const x = sx * half;
+      for (const dx of [-2.4, 2.4]) {
+        for (const dy of [-2.4, 2.4]) {
+          worksBeam(
+            b,
+            [x + dx, dy, -2],
+            [x + dx * 0.6, dy * 0.6, girder],
+            0.55,
+            WORKS_IRON
+          );
+        }
+      }
+      for (const dy of [-2.3, 2.3]) {
+        worksBeam(
+          b,
+          [x - 2.3, dy, 2],
+          [x + 1.7, dy * 0.75, girder * 0.5],
+          0.35,
+          WORKS_IRON_LIGHT
+        );
+        worksBeam(
+          b,
+          [x + 2, dy * 0.8, girder * 0.5],
+          [x - 1.5, dy * 0.6, girder - 1],
+          0.35,
+          WORKS_IRON_LIGHT
+        );
+      }
+      b.prism(
+        [sx * (half + 2), -1, under + 1.6],
+        [sx * (half + 2), -1, -2],
+        1.6,
+        1.6,
+        6,
+        GORGE_BRASS
+      );
+      b.prism(
+        [sx * (half + 2), 1.4, under + 3.4],
+        [sx * (half + 2), 1.4, -2],
+        1,
+        1,
+        6,
+        WORKS_COPPER
+      );
+      worksBeam(
+        b,
+        [x - sx * 1.5, 0, girder - 4],
+        [x - sx * 4, 0, girder - 4],
+        0.3,
+        WORKS_IRON
+      );
+      worksLantern(b, [x - sx * 4, 0, girder - 7]);
+    }
+    b.box([0, 0, girder], half * 2 + 8, 3.4, 2.6, 0, WORKS_IRON_LIGHT);
+    for (const y of [-1.75, 1.75]) {
+      quad(
+        b,
+        [-12, y, girder + 0.4],
+        [12, y, girder + 0.4],
+        [12, y, girder + 2.2],
+        [-12, y, girder + 2.2],
+        GORGE_BRASS,
+        false,
+        true
+      );
+    }
+    b.prism(
+      [-half - 2, -1, under + 1.6],
+      [half + 2, -1, under + 1.6],
+      1.6,
+      1.6,
+      6,
+      GORGE_BRASS
+    );
+    b.prism(
+      [-half - 2, 1.4, under + 3.4],
+      [half + 2, 1.4, under + 3.4],
+      1,
+      1,
+      6,
+      WORKS_COPPER
+    );
+    b.prism([0, 0, girder + 2.6], [0, 0, valve], 1, 0.6, 6, GORGE_BRASS);
+    disc(b, [0, 0, girder + 4], 0, 1, 2, 8, GORGE_CHEVRON);
+    for (const y of [-2.9, 2.9]) {
+      disc(b, [0, y, under + 3.4], 0, 1, 2.1, 10, WORKS_IRON);
+      disc(b, [0, y * 1.04, under + 3.4], 0, 1, 1.8, 10, WORKS_GAUGE);
+    }
+  });
+  part(bit, 1, 0, () =>
+    moving(b, 0, under + 3.4, ROCK + Math.PI, () => {
+      for (const y of [-3.1, 3.1]) {
+        b.tri(
+          [-0.25, y, under + 3.4],
+          [0.25, y, under + 3.4],
+          [0, y, under + 5],
+          WORKS_SOOT,
+          true,
+          true
+        );
+      }
+    })
+  );
+}
+
+/** A pipe hung on the rock along x, its brackets into the rock behind (-y) */
+function worksWallPipe(b: LowPolyBuilder) {
+  const { z, length } = GORGE_PROP.wallpipe;
+  const half = length / 2;
+  b.prism([-half, 1.6, z], [half, 1.6, z], 1.8, 1.8, 6, GORGE_BRASS);
+  b.prism(
+    [-half, 3.2, z + 2.8],
+    [half, 3.2, z + 2.8],
+    0.7,
+    0.7,
+    4,
+    WORKS_COPPER
+  );
+  for (const x of [-half / 3, half / 3]) {
+    b.prism(
+      [x - 0.6, 1.6, z],
+      [x + 0.6, 1.6, z],
+      2.4,
+      2.4,
+      6,
+      GORGE_BRASS_DARK
+    );
+  }
+  for (const x of [-half + 3, 0, half - 3]) {
+    worksBeam(b, [x, 3.4, z + 2.8], [x, -5, z + 0.5], 0.5, WORKS_IRON);
+  }
+}
+
+/** A gauge's face at c facing +y and its needle swinging (the hub's clock) */
+function worksGauge(
+  b: LowPolyBuilder,
+  part: PropPart,
+  bit: number,
+  c: Vec,
+  r: number
+) {
+  part(bit, 1, 0, () => {
+    disc(b, c, 0, 1, r * 1.18, 10, WORKS_IRON);
+    disc(b, [c[0], c[1] + 0.1, c[2]], 0, 1, r, 10, WORKS_GAUGE);
+  });
+  part(bit, 1, 0, () =>
+    moving(b, c[0], c[2], ROCK + Math.PI, () =>
+      b.tri(
+        [c[0] - 0.2, c[1] + 0.2, c[2]],
+        [c[0] + 0.2, c[1] + 0.2, c[2]],
+        [c[0], c[1] + 0.2, c[2] + r * 0.85],
+        WORKS_SOOT,
+        true,
+        true
+      )
+    )
+  );
+}
+
+/** A pipe down a cliff (scaled to it): its brackets, its elbow into the rock at the
+ * top, its valve box at its foot (a red handwheel, a gauge, a steam cock) */
+function worksDrop(b: LowPolyBuilder, part: PropPart) {
+  const bit = GORGE_PROP.bits.drop;
+  const { top, jet } = GORGE_PROP.drop;
+  part(bit, 1, 0, () => {
+    b.prism([0, 1.8, 5], [0, 1.8, top], 1.8, 1.8, 6, GORGE_BRASS);
+    for (const z of [30, 60, 90]) {
+      worksBeam(b, [0, 1.8, z], [0, -6, z], 0.6, WORKS_IRON);
+    }
+    b.prism([0, 1.8, top - 0.6], [0, -8, top + 2], 1.8, 1.8, 6, GORGE_BRASS);
+    b.box([0, 2.6, -1], 5, 5, 7, 0, WORKS_IRON);
+    disc(b, [0, 5.2, 3.2], 0, 1, 1.9, 8, GORGE_CHEVRON);
+    b.prism([0, 3, 5.6], [0, jet[0], jet[1]], 0.5, 0.4, 4, GORGE_BRASS_DARK);
+  });
+  worksGauge(b, part, bit, [0, 3.7, 11], 1.6);
+}
+
+/** A valve on its standpipe: a red handwheel, a gauge, a safety valve on top */
+function worksValve(b: LowPolyBuilder, part: PropPart) {
+  const bit = GORGE_PROP.bits.gauge;
+  const top = GORGE_PROP.gaugeTop;
+  part(bit, 1, 0, () => {
+    b.prism([0, 0, -2], [0, 0, 13], 1.2, 1.2, 6, GORGE_BRASS);
+    b.prism([-3.4, 0, 8], [3.4, 0, 8], 1, 1, 6, GORGE_BRASS_DARK);
+    disc(b, [3.6, 0, 8], 1, 0, 2.2, 8, GORGE_CHEVRON);
+    b.prism([0, 0, 13], [0, 0, top], 0.9, 0.5, 6, GORGE_BRASS);
+  });
+  worksGauge(b, part, bit, [0, 1.4, 11], 2.2);
+}
+
+/** A boiler on its brick cradle: its firebox's door glowing, its dome and safety
+ * valve, its stack */
+function worksBoiler(b: LowPolyBuilder) {
+  const { dome, stack } = GORGE_PROP.boiler;
+  b.box([0, 0, -2], 20, 7, 4, 0, WORKS_BRICK);
+  b.prism(
+    [-9, 0, 6.4],
+    [9, 0, 6.4],
+    4.2,
+    4.2,
+    8,
+    WORKS_COPPER,
+    WORKS_COPPER_DARK
+  );
+  for (const x of [-4, 4]) {
+    b.prism([x, 0, 6.4], [x + 0.6, 0, 6.4], 4.5, 4.5, 8, GORGE_BRASS_DARK);
+  }
+  b.prism([dome[0], 0, 10], [dome[0], 0, 12.6], 1.8, 1.2, 6, GORGE_BRASS);
+  b.prism(
+    [dome[0], 0, 12.6],
+    [dome[0], 0, dome[1]],
+    0.5,
+    0.3,
+    4,
+    GORGE_BRASS_DARK
+  );
+  b.prism(
+    [stack[0], 0, 9],
+    [stack[0], 0, stack[1]],
+    1.1,
+    0.9,
+    6,
+    WORKS_IRON_LIGHT,
+    WORKS_SOOT
+  );
+  b.box([-11.5, 0, -2], 4, 7, 12, 0, WORKS_BRICK);
+  worksGlow(b, [-13.6, 0, 1.2], 0.2, 3, 3);
+}
+
+/** A horizontal steam engine: its bed, cylinder, the rod and crosshead sliding, the
+ * flywheel turning with them */
+function worksPiston(b: LowPolyBuilder, part: PropPart) {
+  const bit = GORGE_PROP.bits.piston;
+  const w = (Math.PI * 2) / GORGE_PROP.piston.period;
+  part(bit, 1, 0, () => {
+    b.box([0, 0, -1], 22, 6, 4, 0, WORKS_IRON_LIGHT);
+    b.prism([-10, 0, 6], [-3, 0, 6], 2.6, 2.6, 8, WORKS_IRON, GORGE_BRASS);
+    b.box([-6.5, 0, 3], 4, 3, 1, 0, WORKS_IRON);
+    b.box([2, 0, 4.6], 8, 2.6, 0.5, 0, GORGE_BRASS_DARK);
+    b.box([5.5, 0.8, 3], 2.4, 2, 3.5, 0, WORKS_IRON);
+  });
+  part(bit, 1, 0, () =>
+    moving(b, 2.5, Math.PI / 2, SLIDE_X + w, () => {
+      b.prism([-3, 0, 6], [3, 0, 6], 0.45, 0.45, 4, WORKS_IRON_LIGHT);
+      b.box([3, 0, 5.1], 1.6, 1.8, 1.8, 0, GORGE_BRASS);
+    })
+  );
+  part(bit, 1, 0, () =>
+    turning(b, 5.5, 6.5, w, () =>
+      flywheel(b, 5.5, 3.2, 6.5, 5.4, 10, 3, WORKS_IRON, GORGE_BRASS)
+    )
+  );
+}
+
+/** A steam vent: a short iron pipe on its block, its sooty mouth */
+function worksVent(b: LowPolyBuilder) {
+  const top = GORGE_PROP.ventTop;
+  b.box([0, 0, -2], 4.4, 4.4, 3, 0, TUNNEL_STONE_DARK);
+  b.prism([0, 0, 1], [0, 0, top - 2], 1.5, 1.5, 6, WORKS_IRON_LIGHT);
+  b.prism([0, 0, 4], [0, 0, 5], 1.9, 1.9, 6, GORGE_BRASS);
+  b.prism([0, 0, top - 2], [0, 0, top], 1.5, 2.4, 6, WORKS_IRON, WORKS_SOOT);
+}
+
+/**
+ * The steam's variants (gorgesteam: placed as the piece it rises from, its place,
+ * turn and scale): each its mouth (model units of that piece) and its kind
+ * (steamMaterial: 0 a plume rising high and wide, 1 a jet puffing up a moment now and
+ * then, 2 a low steady vent, 3 a jet blown out along +y now and then), its puffs and
+ * their size
+ */
+export const GORGE_STEAM = {
+  bits: {
+    stack: 1,
+    tower: 2,
+    block: 4,
+    gauge: 8,
+    vent: 16,
+    boiler: 32,
+    engine: 64,
+    gantry: 128,
+    drop: 256,
+  },
+  kinds: { plume: 0, jet: 1, vent: 2, side: 3 },
+} as const;
+
+/** The steam's puffs of the model being built: [first vertex, end, centre, 1 + its
+ * kind + its phase] */
+let puffMarks: [number, number, number, number, number, number][] = [];
+
+/** `count` puffs of steam at the mouth c (`kind`, each its phase), radius r */
+function puffs(
+  b: LowPolyBuilder,
+  c: Vec,
+  kind: number,
+  count: number,
+  r: number
+) {
+  for (let k = 0; k < count; k++) {
+    const from = b.vertexCount;
+    b.blob(
+      c,
+      r * (0.85 + (0.3 * ((k * 7) % 5)) / 4),
+      r * 0.8,
+      k % 2 ? WORKS_STEAM : WORKS_STEAM_SHADE,
+      0.25
+    );
+    puffMarks.push([
+      from,
+      b.vertexCount,
+      c[0],
+      c[1],
+      c[2],
+      1 + kind + k / count,
+    ]);
+  }
+}
+
+function gorgeSteamParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits, kinds } = GORGE_STEAM;
+  const { stackTop, engine, gantry } = GORGE_WORKS;
+  const { boiler } = GORGE_PROP;
+  part(bits.stack, 1, 0, () =>
+    puffs(b, [0, 0, stackTop + 1], kinds.plume, 6, 4.2)
+  );
+  part(bits.tower, 1, 0, () => puffs(b, [-6.2, -5.2, 65], kinds.plume, 4, 3));
+  part(bits.block, 1, 0, () =>
+    puffs(b, [-12, -2.4, 36.4], kinds.plume, 3, 2.2)
+  );
+  part(bits.gauge, 1, 0, () =>
+    puffs(b, [0, 0, GORGE_PROP.gaugeTop + 0.4], kinds.jet, 4, 1.6)
+  );
+  part(bits.vent, 1, 0, () =>
+    puffs(b, [0, 0, GORGE_PROP.ventTop + 0.4], kinds.vent, 3, 2.4)
+  );
+  part(bits.boiler, 1, 0, () => {
+    puffs(b, [boiler.dome[0], 0, boiler.dome[1] + 0.3], kinds.jet, 3, 1.5);
+    puffs(b, [boiler.stack[0], 0, boiler.stack[1] + 0.4], kinds.plume, 3, 1.8);
+  });
+  part(bits.engine, 1, 0, () =>
+    puffs(
+      b,
+      [engine.stack[0], engine.stack[1], engine.stack[2] + 0.4],
+      kinds.plume,
+      4,
+      2.2
+    )
+  );
+  part(bits.gantry, 1, 0, () =>
+    puffs(b, [0, 0, gantry.valve + 0.4], kinds.jet, 4, 2)
+  );
+  part(bits.drop, 1, 0, () =>
+    puffs(
+      b,
+      [0, GORGE_PROP.drop.jet[0] + 0.4, GORGE_PROP.drop.jet[1]],
+      kinds.side,
+      4,
+      1.5
+    )
+  );
+}
+
 /**
  * The machinery's material: its variant parts (as partMaterial), its turning parts
  * (`hubTurn`: the axis' x and z, along the model's y, and its speed, see turnMarks)
@@ -21756,17 +22539,141 @@ function worksMaterial(): MeshBasicMaterial {
           .replace("void main() {", "attribute vec3 hubTurn;\nvoid main() {")
           .replace(
             "float hubBit =",
-            /* glsl */ `float hubTurnAngle = hubTurn.z > 50.0
-              ? (hubTurn.z - 100.0) * uWindPhase
-                + hubWindHash(floor(hubModel[3].xy)) * 6.2831
-              : hubTurn.z * uHubTime;
-            vec2 hubTurnArm = transformed.xz - hubTurn.xy;
-            float hubTurnCos = cos(hubTurnAngle);
-            float hubTurnSin = sin(hubTurnAngle);
-            transformed.x = hubTurn.x + hubTurnArm.x * hubTurnCos - hubTurnArm.y * hubTurnSin;
-            transformed.z = hubTurn.y + hubTurnArm.x * hubTurnSin + hubTurnArm.y * hubTurnCos;
+            /* glsl */ `float hubTurnMode = hubTurn.z;
+            if (hubTurnMode > ${SLIDE_Z.toFixed(1)}) {
+              // (a slide along z or x, on the hub's clock)
+              float hubSlideX = step(${SLIDE_X.toFixed(1)}, hubTurnMode);
+              float hubSlide = hubTurn.x * sin((hubTurnMode - mix(
+                ${SLIDE_Z.toFixed(1)}, ${SLIDE_X.toFixed(1)}, hubSlideX)) * uHubTime
+                + hubTurn.y);
+              transformed.xz += vec2(hubSlideX, 1.0 - hubSlideX) * hubSlide;
+            } else {
+              float hubTurnAngle = hubTurnMode > ${ROCK.toFixed(1)}
+                ? ${ROCK_SWING.toFixed(2)} * sin((hubTurnMode - ${ROCK.toFixed(1)}) * uHubTime)
+                : hubTurnMode > 50.0
+                ? (hubTurnMode - 100.0) * uWindPhase
+                  + hubWindHash(floor(hubModel[3].xy)) * 6.2831
+                : hubTurnMode * uHubTime;
+              vec2 hubTurnArm = transformed.xz - hubTurn.xy;
+              float hubTurnCos = cos(hubTurnAngle);
+              float hubTurnSin = sin(hubTurnAngle);
+              transformed.x = hubTurn.x + hubTurnArm.x * hubTurnCos - hubTurnArm.y * hubTurnSin;
+              transformed.z = hubTurn.y + hubTurnArm.x * hubTurnSin + hubTurnArm.y * hubTurnCos;
+            }
             float hubBit =`
           );
+      },
+    }
+  );
+}
+
+/**
+ * The steam's puffs' kinds (GORGE_STEAM.kinds, steamMaterial): a puff's life (s, a
+ * divisor of the hub's clock's wrap), its rise, out along +y, drift downwind (model
+ * units), its size at its birth and at its end; its valve's cycle (s, a divisor of
+ * the wrap; 0: always open) and the share of it open
+ */
+export const STEAM_KINDS = [
+  { life: 6, rise: 50, out: 0, drift: 10, from: 1, to: 3.4, cycle: 0, open: 1 },
+  {
+    life: 1.5,
+    rise: 20,
+    out: 0,
+    drift: 5,
+    from: 0.5,
+    to: 2.3,
+    cycle: 9,
+    open: 0.3,
+  },
+  {
+    life: 4,
+    rise: 11,
+    out: 0,
+    drift: 6,
+    from: 0.9,
+    to: 2.5,
+    cycle: 0,
+    open: 1,
+  },
+  {
+    life: 1.2,
+    rise: 7,
+    out: 12,
+    drift: 4,
+    from: 0.4,
+    to: 2.1,
+    cycle: 8,
+    open: 0.35,
+  },
+] as const;
+/** The steam's opacity (one pass, no depth written: the puffs seen through) */
+const STEAM_OPACITY = 0.42;
+
+/**
+ * Gorge rouage's steam (gorgesteam): its variant parts (as partMaterial), its puffs
+ * (`hubPuff`: their mouth, their kind + phase) born at their mouth, rising (out along
+ * +y first for a side jet), drifting downwind, growing then shrinking away, on the
+ * hub's clock; a jet's puffs born only while its valve is open (its cycle, each prop
+ * at its own moment). Translucent, as a fall's mist
+ */
+function steamMaterial(): MeshBasicMaterial {
+  const glsl = (v: number) => v.toFixed(3);
+  type Key = Exclude<keyof (typeof STEAM_KINDS)[number], never>;
+  const pick = (key: Key) =>
+    STEAM_KINDS.map((kind, k) =>
+      k < STEAM_KINDS.length - 1
+        ? `hubKind < ${k}.5 ? ${glsl(kind[key])} :`
+        : glsl(kind[key])
+    ).join(" ");
+  const wrap = (key: Key) => `(${pick(key)})`;
+  return litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      // (in one pass: as the mist)
+      forceSinglePass: true,
+      transparent: true,
+      opacity: STEAM_OPACITY,
+      depthWrite: false,
+    }),
+    {
+      key: "-steam",
+      patch: (shader) => {
+        patchParts(shader);
+        shader.vertexShader = shader.vertexShader
+          .replace("void main() {", "attribute vec4 hubPuff;\nvoid main() {")
+          .replace(
+            "float hubBit =",
+            /* glsl */ `if (hubPuff.w > 0.5) {
+              float hubKind = floor(hubPuff.w + 0.001) - 1.0;
+              float hubSeed = hubWindHash(floor(hubModel[3].xy));
+              float hubLife = ${wrap("life")};
+              float hubCycle = ${wrap("cycle")};
+              float hubT = fract(uHubTime / hubLife + fract(hubPuff.w) + hubSeed);
+              float hubBorn = uHubTime - hubT * hubLife;
+              float hubOpen = hubCycle > 0.0
+                ? step(fract(hubBorn / max(hubCycle, 1.0) + hubSeed * 3.7), ${wrap("open")})
+                : 1.0;
+              float hubSize = mix(${wrap("from")}, ${wrap("to")}, hubT)
+                * smoothstep(0.0, 0.15, hubT) * (1.0 - smoothstep(0.55, 1.0, hubT))
+                * hubOpen;
+              float hubEase = 1.0 - (1.0 - hubT) * (1.0 - hubT);
+              vec2 hubDown = (vec3(uWindDir, 0.0) * mat3(hubModel)).xy;
+              hubDown /= max(length(hubDown), 1e-4);
+              vec3 hubMove = vec3(hubDown * ${wrap("drift")} * hubT * hubT
+                * (0.4 + uWindStrength), 0.0);
+              hubMove.y += ${wrap("out")} * hubEase;
+              hubMove.z += ${wrap("rise")} * mix(hubEase, hubT * hubT,
+                step(${(STEAM_KINDS.length - 1.5).toFixed(1)}, hubKind));
+              transformed = hubPuff.xyz + (transformed - hubPuff.xyz) * hubSize + hubMove;
+            }
+            float hubBit =`
+          );
+        // (soft: its facets' light evened out, no snow nor frost on it)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "// HUB_ALBEDO",
+          "hubSoft = 1.0;\n        hubSwept = 1.0;\n        // HUB_ALBEDO"
+        );
       },
     }
   );

@@ -4,6 +4,7 @@ import { LAMP, LAMP_IDS } from "./hub-light";
 import {
   DRAGON_BONE,
   GORGE_PROP,
+  GORGE_STEAM,
   GORGE_WORKS,
   HARBOUR_BOX,
   HARBOUR_CRANE,
@@ -18,6 +19,7 @@ import {
   SIGNPOST_KM,
   SIGNPOST_SITE,
   SPLIT_VARIANTS,
+  STEAM_KINDS,
   variantSlot,
   variantSlots,
   VIKING_PROP,
@@ -2883,9 +2885,11 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
     for (let i = 0; i < (part?.count ?? 0); i++) {
       bits.add(part?.getX(i) ?? 0);
     }
-    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
-    // (one draw call for the ten of them near: light enough for a phone)
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(7000);
+    expect([...bits].sort((a, b) => a - b)).toEqual([
+      1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096,
+    ]);
+    // (one draw call for the ~27 of them near: light enough for a phone)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(9600);
     expect(geometry?.getAttribute("hubTurn")).toBeDefined();
     const { bits: bit, wheel, head, propeller } = GORGE_WORKS;
     // The paddle wheel: turning round its axle; its frames stand still
@@ -2966,9 +2970,13 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
     for (let i = 0; i < (part?.count ?? 0); i++) {
       bits.add(part?.getX(i) ?? 0);
     }
-    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32, 64]);
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(2600);
-    expect(geometry?.getAttribute("hubTurn")).toBeUndefined();
+    expect([...bits].sort((a, b) => a - b)).toEqual([
+      1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096,
+    ]);
+    // (one draw call for the ~65 of them near)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(4600);
+    // (its gauges' needles, its engine's flywheel and crosshead moving)
+    expect(geometry?.getAttribute("hubTurn")).toBeDefined();
     const solids = SOLID_VARIANTS["gorgeprop"];
     const pipe = variant("gorgeprop", GORGE_PROP.bits.pipe);
     expect(pipe.x).toBeCloseTo(GORGE_PROP.pipe / 2, 5);
@@ -3003,8 +3011,185 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
     const again = materials.mesh("gorgeworks", 4);
     const small = materials.mesh("gorgeprop", 4);
     expect(works?.material).toBe(again?.material);
-    expect(works?.material).not.toBe(small?.material);
+    // (the small pieces move too: the same material, a draw call each type)
+    expect(works?.material).toBe(small?.material);
     expect(works?.geometry.getAttribute("hubHue")).toBeDefined();
+    materials.dispose();
+  });
+});
+
+describe("hub props: Gorge rouage's enriched decor", () => {
+  /** The vertices of a type's model shown by `variant` (PART_VERTEX's rule), its
+   * parts only */
+  function shown(type: string, variant: number): number[] {
+    const part = propModel(type)?.getAttribute("hubPart");
+    const out: number[] = [];
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      const mask = part?.getX(i) ?? 0;
+      const want = part?.getY(i) ?? 0;
+      const bit = mask > 0 ? Math.floor(variant / mask) % 2 : want;
+      if (bit === want && mask > 0) {
+        out.push(i);
+      }
+    }
+    return out;
+  }
+
+  function extent(type: string, variant: number) {
+    const position = propModel(type)?.getAttribute("position");
+    const box = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 };
+    for (const i of shown(type, variant)) {
+      const x = position?.getX(i) ?? 0;
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+      box.z0 = Math.min(box.z0, z);
+      box.z1 = Math.max(box.z1, z);
+    }
+    return box;
+  }
+
+  it("meshes the great gear's train: on their pitch circles, the same pitch, opposite ways", () => {
+    const [big, pinion, idler] = GORGE_WORKS.train;
+    for (const small of [pinion, idler]) {
+      expect(Math.hypot(small.x - big.x, small.z - big.z)).toBeCloseTo(
+        big.r + small.r,
+        1
+      );
+      expect(big.r / big.turn).toBeCloseTo(-small.r / small.turn, 6);
+      expect(big.teeth / big.r).toBeCloseTo(small.teeth / small.r, 6);
+    }
+  });
+
+  it("moves its parts on the hub's clock with no jump at its wrap", () => {
+    for (const type of ["gorgeworks", "gorgeprop"]) {
+      const turn = propModel(type)?.getAttribute("hubTurn");
+      const modes = new Set<number>();
+      for (let i = 0; i < (turn?.count ?? 0); i++) {
+        modes.add(turn?.getZ(i) ?? 0);
+      }
+      for (const mode of modes) {
+        if (mode === 0 || (mode > 50 && mode < 200)) {
+          continue;
+        }
+        // (a turn, a swing or a slide: ω, whole periods in the wrap)
+        const w = mode > 200 ? mode - Math.floor(mode / 100) * 100 : mode;
+        const periods = (3600 * Math.abs(w)) / (Math.PI * 2);
+        // (an offset ω in single precision: a hundredth of a turn at most)
+        expect(periods).toBeCloseTo(Math.round(periods), 1);
+      }
+      // (the beam engine's beam and the gauges' needles swing, its rods and the
+      // horizontal engine's crosshead slide)
+      expect([...modes].some((mode) => mode > 200 && mode < 300)).toBe(true);
+      expect([...modes].some((mode) => mode > 300)).toBe(true);
+    }
+  });
+
+  it("hangs its gears and pipes over the kart, against the rock, with no solid", () => {
+    const { bits } = GORGE_WORKS;
+    const solids = SOLID_VARIANTS["gorgeworks"];
+    for (const variant of [
+      bits.cliff,
+      bits.cliff | bits.pinion,
+      bits.cliff | bits.idler,
+      bits.cliff | bits.pinion | bits.idler,
+    ]) {
+      expect(solids[variant]).toBe(0);
+      const box = extent("gorgeworks", variant);
+      // (over a kart at 100 %: 14 px of headroom, drawn 1.5 times)
+      expect(box.z0 * HUB_PROP_SCALE).toBeGreaterThan(16);
+      expect(box.y1).toBeLessThanOrEqual(3.6);
+    }
+    expect(SOLID_VARIANTS["gorgeprop"][GORGE_PROP.bits.wallpipe]).toBe(0);
+    const pipe = extent("gorgeprop", GORGE_PROP.bits.wallpipe);
+    expect(pipe.z0 * HUB_PROP_SCALE).toBeGreaterThan(26);
+    expect(pipe.x1).toBeCloseTo(GORGE_PROP.wallpipe.length / 2, 1);
+  });
+
+  it("raises the gantry's pipes high over the track, its towers off it within their solids", () => {
+    const { under } = GORGE_WORKS.gantry;
+    const position = propModel("gorgeworks")?.getAttribute("position");
+    let lowest = 1e9;
+    let inner = 1e9;
+    for (const i of shown("gorgeworks", GORGE_WORKS.bits.gantry)) {
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const z = position?.getZ(i) ?? 0;
+      // (over the road: the track's half, 52 px; its lanterns hang off it)
+      if (x * HUB_PROP_SCALE < 56) {
+        lowest = Math.min(lowest, z);
+      } else if (z < 10) {
+        inner = Math.min(inner, x);
+      }
+    }
+    expect(lowest).toBeGreaterThanOrEqual(under - 0.01);
+    // (68 px over the road at 100 %; the track's half, 52 px, clear of the towers)
+    expect(under * HUB_PROP_SCALE).toBeGreaterThan(60);
+    expect(inner * HUB_PROP_SCALE).toBeGreaterThan(52 + 10);
+    const towers = SOLID_VARIANTS["gorgeworks"][
+      GORGE_WORKS.bits.gantry
+    ] as SolidBox[];
+    expect(towers.length).toBe(2);
+    for (const [x, , hx] of towers) {
+      expect(Math.abs(x) - hx).toBeLessThanOrEqual(inner + 0.01);
+    }
+  });
+
+  it("stops the kart at its pieces on the ground as drawn", () => {
+    const works = SOLID_VARIANTS["gorgeworks"];
+    const small = SOLID_VARIANTS["gorgeprop"];
+    const { bits } = GORGE_WORKS;
+    const engine = extent("gorgeworks", bits.engine);
+    const [, , ex, ey] = (works[bits.engine] as SolidBox[])[0];
+    expect(engine.x1).toBeLessThanOrEqual(ex + 0.5);
+    expect(engine.y1 - engine.y0).toBeLessThanOrEqual(2 * ey + 0.5);
+    expect(works[bits.stack]).toBeGreaterThanOrEqual(
+      extent("gorgeworks", bits.stack).x1 - 0.1
+    );
+    for (const bit of [GORGE_PROP.bits.boiler, GORGE_PROP.bits.piston]) {
+      const box = extent("gorgeprop", bit);
+      const [cx, cy, hx, hy] = (small[bit] as SolidBox[])[0];
+      expect(box.x0).toBeGreaterThanOrEqual(cx - hx - 0.5);
+      expect(box.x1).toBeLessThanOrEqual(cx + hx + 0.5);
+      expect(box.y1).toBeLessThanOrEqual(cy + hy + 0.6);
+    }
+    expect(small[GORGE_PROP.bits.vent]).toBe(2.4);
+  });
+
+  it("puffs its steam from its mouths, translucent, in its own material", () => {
+    const geometry = propModel("gorgesteam");
+    const puff = geometry?.getAttribute("hubPuff");
+    expect(puff).toBeDefined();
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+      // (every vertex a puff's: its kind + 1 and its phase)
+      expect(puff?.getW(i) ?? 0).toBeGreaterThan(0.5);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual(
+      Object.values(GORGE_STEAM.bits).sort((a, b) => a - b)
+    );
+    // (a stack's plume from its mouth)
+    const stack = extent("gorgesteam", GORGE_STEAM.bits.stack);
+    expect((stack.z0 + stack.z1) / 2).toBeCloseTo(GORGE_WORKS.stackTop + 1, 0);
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(2400);
+    for (const kind of STEAM_KINDS) {
+      for (const period of [kind.life, kind.cycle]) {
+        if (period > 0) {
+          expect(3600 / period).toBeCloseTo(Math.round(3600 / period), 6);
+        }
+      }
+    }
+    const materials = new PropMaterials();
+    const steam = materials.mesh("gorgesteam", 4);
+    const material = steam?.material as MeshBasicMaterial;
+    expect(material.transparent).toBe(true);
+    expect(material.depthWrite).toBe(false);
+    expect(materials.mesh("gorgesteam", 4)?.material).toBe(material);
+    expect(SOLID_PROPS["gorgesteam"]).toBeUndefined();
     materials.dispose();
   });
 });
