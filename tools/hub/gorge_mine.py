@@ -19,6 +19,13 @@ room or a clear dead end, the trunk's rails and lanterns leading back to the mou
         wagons on their sidings;
     -> the trunk's end, the working face (ore on each wall), fallen in, in part
 
+Its life (no new type, nothing solid, moved by the engine on the hub's clock): a wagon
+rolling to and fro on the wagon room's east siding (ROLLING, off the lane), the air
+shaft's lift (LIFT: a cage on its cable over the kart's camera, its pulley), drops
+falling from three segments' roofs into puddles (DRIPS), and its bats (COLONIES: `bat`
+props, the island's species, hung under the trunk's end's roof and the vein room's,
+flying off when a kart comes near; their random numbers SEED + 4500).
+
 Rubble here and there (RUBBLE): heaps at the walls' feet, blocks in the junctions'
 corners, rock fallen in the rooms' back corners, the trunk's end caved in at its
 corners; their high parts (over 2 px) all off the lanes (RUBBLE_CLEAR), only their
@@ -98,9 +105,12 @@ GALLERIES = [
 #: outside: its solid)
 #: (the rubble: a heap at a segment's left / right wall's foot, blocks in a junction's
 #: corners, a room's rubble, a gallery's end fallen in)
+#: (its life, moved on the hub's clock by the engine (hub-props.ts mineMaterial): a
+#: wagon rolling to and fro on a siding with its load, the air shaft's lift (its cage
+#: on its cable, its pulley), drops falling from the roof into puddles)
 SEG, LAMP, END, VEIN_L, VEIN_R, SHAFT, JUNCTION, ARROW_FWD, ARROW_BACK, ROOM, \
     ROOM_VEINS, MOUTH_BIT, CART, ORE, TOOLS, OUTSIDE, HEAP_L, HEAP_R, BLOCKS, \
-    ROOM_RUBBLE, CAVE_IN = (1 << k for k in range(21))
+    ROOM_RUBBLE, CAVE_IN, ROLLING, LIFT, DRIPS = (1 << k for k in range(24))
 #: The rubble's high parts (over 2 px, model units: hub-props.ts GORGE_MINE.rubble):
 #: capsules (bit, x0, y0, x1, y1, radius) in their piece's frame; their low gravel only
 #: reaches a lane
@@ -240,7 +250,8 @@ def pieces(prop_types, seed):
         if what == "seg":
             # (ore now and then on its walls, never at the mouth; a heap)
             if k == 2:
-                bits |= (VEIN_L, VEIN_R)[int(rng.integers(0, 2))] | heap()
+                # (drops falling from its roof into two puddles)
+                bits |= (VEIN_L, VEIN_R)[int(rng.integers(0, 2))] | heap() | DRIPS
             put(*c, west, SEG | bits)
         elif what == "south":
             put(*c, west, JUNCTION | ARROW_FWD | blocks)
@@ -256,8 +267,9 @@ def pieces(prop_types, seed):
     south = np.array([0.0, 1.0])
     # (ore on the first's right wall (its lantern on its left), a heap on each)
     for k, bits in enumerate((SEG | LAMP | VEIN_R | HEAP_R,
-                              SEG | (VEIN_R if rng.integers(0, 2) else VEIN_L) | heap(),
-                              SHAFT | END | HEAP_L)):
+                              SEG | (VEIN_R if rng.integers(0, 2) else VEIN_L) | heap()
+                              | DRIPS,
+                              SHAFT | END | HEAP_L | LIFT)):
         c = s1 + south * (wall + SEG_LEN * (k + 0.5))
         put(*c, -south, bits)
     # (« la salle du filon », north: the room on the trunk's wall)
@@ -268,15 +280,51 @@ def pieces(prop_types, seed):
     put(room[0] + 50, room[1] + 14, -up, TOOLS)
     # (« la salle des wagonnets », south: a segment, the room)
     c = s2 + south * (wall + SEG_LEN / 2)
-    put(*c, -south, SEG | LAMP | VEIN_R | HEAP_L)
+    put(*c, -south, SEG | LAMP | VEIN_R | HEAP_L | DRIPS)
     room = s2 + south * (wall + SEG_LEN + ROOM_LEN / 2)
     put(*room, -south, ROOM | ROOM_RUBBLE)
     put(room[0] - 52, room[1] - 14, -south, CART | ORE)
     put(room[0] - 52, room[1] + 16, -south, CART)
-    put(room[0] + 52, room[1] + 6, -south, CART | ORE)
+    # (the one on the east siding rolling to and fro on it, off the lane: ROLLING)
+    put(room[0] + 52, room[1] + 3, -south, ROLLING)
     put(room[0] + 50, room[1] - 22, -south, TOOLS)
     # The wagon outside, on its rails beside the mouth's (on the bank, south)
     put(MOUTH[0] - 36, MOUTH[1] + 36, west, CART | ORE | OUTSIDE)
+    return out
+
+
+#: The bats' colonies (wildlife.py's `bat`, the same species in the notebook: four
+#: to a prop, hung head down from the roof, flying off in a cloud when a kart comes
+#: within ~50 px, back to their roost after a few seconds, hub-mine-bats.ts): their
+#: hue CAVE_BAT (grey, under a gallery's roof) or CAVE_BAT + 1 (brown, a room's), its
+#: roof's height and the box they fly in (hub-wildlife.ts CAVE_BATS); (x, y, hue,
+#: turn): the trunk's end (along it), the vein room's two bays between its beams
+CAVE_BAT = 2
+COLONIES = [
+    (20060.0, 17242.0, CAVE_BAT, 0),
+    (19922.0, 17162.5, CAVE_BAT + 1, 90),
+    (19922.0, 17183.5, CAVE_BAT + 1, 90),
+]
+#: px: a colony's foot moved by up to this across its gallery (its random numbers);
+#: their props' scale (a bat 4.5 to 5 px across: seen hung in the dark)
+COLONY_JITTER = 4.0
+COLONY_SCALES = (58, 64)
+
+
+def colony(prop_types, seed):
+    """The mine's bats: [type, x, y, scale, turn, hue] (map px), their own random
+    numbers (SEED + 4500)"""
+    if "bat" not in prop_types:
+        return []
+    kind = prop_types.index("bat")
+    rng = np.random.default_rng(seed)
+    out = []
+    for x, y, hue, turn in COLONIES:
+        jitter = float(rng.uniform(-COLONY_JITTER, COLONY_JITTER))
+        # (across its gallery: y for the trunk's, x for the room's)
+        dx, dy = (0.0, jitter) if turn == 0 else (jitter, 0.0)
+        scale = int(rng.integers(COLONY_SCALES[0], COLONY_SCALES[1] + 1))
+        out.append([kind, int(round(x + dx)), int(round(y + dy)), scale, turn, hue])
     return out
 
 
@@ -463,6 +511,8 @@ def lay(fin, cell, prop_types, props, seed, own=None):
             abs(ss) <= max(CORE, half) + CLEAR
 
     kept = [p for p in props if prop_types[p[0]] in AIRBORNE or not cleared(p[1], p[2])]
+    # (its bats: their own random numbers, SEED + 4500)
+    new_props += colony(prop_types, seed + 400)
     galleries = tunnels()
     length = sum(math.hypot(g["b"][0] - g["a"][0], g["b"][1] - g["a"][1])
                  for g in galleries)
@@ -661,12 +711,25 @@ def check(info, h, attrs, props, types, cell):
         problems.append("gorge mine: %d points of the rims round the mouth out of its "
                         "lining (the first at t, s, z %s), its edges %.1f px in the "
                         "relief" % (misses, worst, over))
-    animals = [p for p in props if 0 <= p[0] < len(types) and
-               types[p[0]] in ("marmot", "dipper", "falcon") and
-               own[min(rows - 1, int(round(p[2] / cell))),
-                   min(cols - 1, int(round(p[1] / cell)))]]
+    def inside(p):
+        return own[min(rows - 1, int(round(p[2] / cell))),
+                   min(cols - 1, int(round(p[1] / cell)))]
+
+    # (no animal of the outside in it; its own bats: COLONIES, in its bands)
+    bats = [p for p in props if 0 <= p[0] < len(types) and types[p[0]] == "bat" and
+            int(p[5]) >= CAVE_BAT]
+    animals = [p for p in props if 0 <= p[0] < len(types) and inside(p) and
+               (types[p[0]] in ("marmot", "dipper", "falcon") or
+                (types[p[0]] == "bat" and int(p[5]) < CAVE_BAT))]
     if animals:
         problems.append("gorge mine: %d animals in it" % len(animals))
+    if len(bats) != len(COLONIES) or any(not in_band(p[1], p[2]) for p in bats):
+        problems.append("gorge mine: %d colonies of bats (%d wanted), %d off its floor" % (
+            len(bats), len(COLONIES), sum(not in_band(p[1], p[2]) for p in bats)))
+    life = {bit: sum(1 for p in mine_props if int(p[5]) & bit)
+            for bit in (ROLLING, LIFT, DRIPS)}
+    if life[ROLLING] != 1 or life[LIFT] != 1 or life[DRIPS] < 3:
+        problems.append("gorge mine: its life (rolling wagon, lift, drips) %s" % life)
     sites = [s for s in info.get("sites", []) if s.get("id") == SITE_ID]
     if len(sites) != 1:
         problems.append("gorge mine: its site missing")
@@ -675,9 +738,11 @@ def check(info, h, attrs, props, types, cell):
                       "least, the bank %.1f px off the floor, %d pieces, %d heaps of rubble "
                       "%.1f px off the lanes, %d joints (the widest %.2f px), the "
                       "rims round the mouth in its lining (%d out), its edges %.1f px "
-                      "in the relief" % (
+                      "in the relief; %d colonies of bats (%d), a rolling wagon, a "
+                      "lift, %d pieces dripping" % (
                           len(mine), length, FLOOR, cover, level, len(mine_props),
-                          len(heaps), clear, len(gaps), gap, misses, over)}
+                          len(heaps), clear, len(gaps), gap, misses, over, len(bats),
+                          4 * len(bats), life[DRIPS])}
     return problems, report
 
 

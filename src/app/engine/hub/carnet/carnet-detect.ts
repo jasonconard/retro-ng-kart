@@ -1,3 +1,4 @@
+import { isCaveBat } from "../hub-wildlife";
 import type { Island, IslandProp, IslandRegion } from "../island";
 import {
   CARNET_FAUNA_PROPS,
@@ -72,6 +73,8 @@ export interface FaunaSpot {
   scale: number;
   /** Its prop's turn (radians, about the vertical) */
   rotation?: number;
+  /** Its prop's hue (the mine's bats: hub-wildlife.ts isCaveBat) */
+  hue?: number;
 }
 
 /** An animal near the kart: its species, its variant, which one it is */
@@ -120,6 +123,8 @@ export function propSighting(
       prop: type,
       scale: prop.scale,
       rotation: prop.rotation,
+      // (the mine's bats: their hue, their roost)
+      ...(isCaveBat(type, prop.hue) ? { hue: prop.hue } : {}),
     },
   };
 }
@@ -175,7 +180,12 @@ export function faunaAround(
           continue;
         }
         const sighting = propSighting(types[prop.type], prop);
-        if (sighting && speciesShown(sighting.species, night)) {
+        // (the mine's bats: out at any hour, hung in the dark)
+        if (
+          sighting &&
+          (speciesShown(sighting.species, night) ||
+            isCaveBat(types[prop.type], prop.hue))
+        ) {
           seen.push(sighting);
         }
       }

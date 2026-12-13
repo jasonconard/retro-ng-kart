@@ -1,5 +1,6 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
 import { PLATFORM_HEADROOM, PlatformFloor, PlatformSet } from "./hub-platforms";
+import { isCaveBat } from "./hub-wildlife";
 import type { Island, IslandProp } from "./island";
 
 /**
@@ -150,10 +151,17 @@ export function tunnelFloorAt(
   return floor;
 }
 
-/** A prop's ground: the tunnels' own on their floor, the others on the island */
+/**
+ * A prop's ground: the tunnels' own on their floor (and the mine's bats: their roost
+ * over it, hub-wildlife.ts isCaveBat), the others on the island
+ */
 export function propGround(island: Island, prop: IslandProp): number {
   const tunnels = island.info.tunnels;
-  if (tunnels?.length && TUNNEL_PROPS.has(island.info.propTypes[prop.type])) {
+  const type = island.info.propTypes[prop.type];
+  if (
+    tunnels?.length &&
+    (TUNNEL_PROPS.has(type) || isCaveBat(type, prop.hue))
+  ) {
     const floor = tunnelFloorAt(tunnels, prop.x, prop.y);
     if (!Number.isNaN(floor)) {
       return floor;

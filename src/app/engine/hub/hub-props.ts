@@ -45,7 +45,8 @@ import {
 } from "./hub-platforms";
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
-import { WILD_GLSL, WILD_SIZES, WILDLIFE } from "./hub-wildlife";
+import { CAVE_BAT_SCARE } from "./hub-mine-bats";
+import { CAVE_SLOTS, WILD_GLSL, WILD_SIZES, WILDLIFE } from "./hub-wildlife";
 import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
 import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 
@@ -18747,6 +18748,7 @@ export function propModel(
   uvMarks = [];
   turnMarks = [];
   puffMarks = [];
+  mineMarks = [];
   build?.(builder, [0, 0, 0]);
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
@@ -18838,6 +18840,22 @@ export function propModel(
       }
     }
     mesh.geometry.setAttribute("hubTurn", new BufferAttribute(turn, 3));
+  }
+  // (the mine's moving parts: each vertex's motion and its numbers, 0 elsewhere; the
+  // first marked wins; a cable's points over its cut left still)
+  const mines = mineMarks;
+  mineMarks = [];
+  if (mines.length > 0) {
+    const mine = new Float32Array(builder.vertexCount * 4);
+    const position = mesh.geometry.getAttribute("position");
+    for (const [from, to, motion, a, c, w, cut] of mines) {
+      for (let i = from; i < to; i++) {
+        if (mine[i * 4] === 0 && position.getZ(i) < cut) {
+          mine.set([motion, a, c, w], i * 4);
+        }
+      }
+    }
+    mesh.geometry.setAttribute("hubMine", new BufferAttribute(mine, 4));
   }
   // (the steam's puffs: each vertex's puff's centre, its kind + phase, 0 elsewhere)
   const puffs = puffMarks;
@@ -19477,11 +19495,21 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
     {
       key: `-fauna-${type}`,
       patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, ride);
+        // (the hub's clock, the mine's bats scared: CAVE_BATS)
+        Object.assign(
+          shader.uniforms,
+          HUB_WIND,
+          ride,
+          HUB_TIME,
+          CAVE_BAT_SCARE
+        );
         shader.vertexShader = shader.vertexShader
           .replace(
             "void main() {",
             `${WIND_GLSL}${FAUNA_GLSL}${WILD_GLSL}
+            attribute float hubHue;
+            uniform float uHubTime;
+            uniform vec4 uCaveBats[${CAVE_SLOTS}];
             uniform float uRideHeight;
             uniform float uRideBend;
             uniform float uWildSize;
@@ -19534,6 +19562,7 @@ export class PropMaterials {
   private box: MeshBasicMaterial | null = null;
   private works: MeshBasicMaterial | null = null;
   private steam: MeshBasicMaterial | null = null;
+  private mine: MeshBasicMaterial | null = null;
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
@@ -19596,6 +19625,12 @@ export class PropMaterials {
 
           break;
         }
+        case "gorgemine": {
+          this.mine ??= mineMaterial();
+          material = this.mine;
+
+          break;
+        }
         default:
           if (sway) {
             geometry.computeBoundingBox();
@@ -19639,6 +19674,11 @@ export class PropMaterials {
           if (FAUNA[type]) {
             material = faunaMaterial(type, FAUNA[type].motion);
             this.own.push(material);
+            // (each instance's hue: the mine's bats, CAVE_BAT_HUE)
+            geometry.setAttribute(
+              "hubHue",
+              new InstancedBufferAttribute(new Float32Array(capacity), 1)
+            );
           } else if (sway) {
             geometry.computeBoundingBox();
             material = swayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
@@ -19726,6 +19766,7 @@ export class PropMaterials {
       this.box,
       this.works,
       this.steam,
+      this.mine,
       ...this.own,
     ]) {
       material?.dispose();
@@ -22948,6 +22989,9 @@ export const GORGE_MINE = {
     blocks: 262_144,
     roomRubble: 524_288,
     caveIn: 1_048_576,
+    rolling: 2_097_152,
+    lift: 4_194_304,
+    drips: 8_388_608,
   },
   wall: 22,
   roof: 22,
@@ -23038,6 +23082,41 @@ export const GORGE_MINE = {
    */
   lining: { side: 48, top: 50, cheek: [25.3, 33], out: 8.4, low: 14, lid: 20 },
   shaft: { hole: 6, top: 48, foot: [2, -2.5], light: [1, -1, 20] },
+  /**
+   * The mine's life, moved on the hub's clock in the vertex shader (mineMaterial; each
+   * cycle a divisor of its wrap, each piece at its own moment):
+   * - `rolling`, a wagon and its load on a room's siding (off the lane): its piece the
+   *   middle of its run, `travel` either way along y, a round trip every `cycle` s,
+   *   resting at each end (`rest`: the share of a half), slowing into it; its wheels
+   *   (their radius) turning as it rolls;
+   * - `lift`, the air shaft's cage on its cable: its floor `low` over the gallery's
+   *   (over a kart's camera), up `rise` and down every `cycle` s, resting at the top
+   *   and the bottom; its size (x, y, high), its middle (x, y: the cable's foot); the
+   *   pulley at the shaft's top (x, z: its axle along y), its radius, turning as the
+   *   cable runs;
+   * - `drips`, a segment's drops falling from its roof into a puddle: [x, y, its
+   *   cycle's index] each; the cycles (s); a share of the drops left out at random
+   *   (`skip`: intermittent)
+   */
+  life: {
+    wagon: { travel: 8.5, cycle: 48, rest: 0.4, wheel: 0.95 },
+    lift: {
+      low: 16,
+      rise: 18,
+      cycle: 40,
+      rest: 0.3,
+      cage: [7.8, 8.4, 7],
+      middle: [-1.1, 0],
+      pulley: [-0.2, 44.6],
+      r: 0.9,
+    },
+    drips: [
+      [-9, 7, 0],
+      [8.5, -9, 2],
+    ],
+    dripCycles: [2.4, 3, 4],
+    skip: 0.3,
+  },
 } as const;
 
 /** A deterministic 0..1 of a point (the rock's roughness, the same for every piece) */
@@ -23965,10 +24044,15 @@ function mineMouth(b: LowPolyBuilder) {
  * kart and its driver ~7.5): its tub of riveted iron, banded, on four small wheels on
  * the rails (their gauge the galleries'); (ore) heaped with copper ore
  */
-function mineCart(b: LowPolyBuilder) {
+function mineCart(
+  b: LowPolyBuilder,
+  wheels: (y: number, draw: () => void) => void = (_y, draw) => draw()
+) {
   const { tub, rim } = GORGE_MINE.cart;
   for (const y of [-2.7, 2.7]) {
-    b.prism([-3.5, y, 1.15], [3.5, y, 1.15], 0.95, 0.95, 6, MINE_IRON);
+    wheels(y, () =>
+      b.prism([-3.5, y, 1.15], [3.5, y, 1.15], 0.95, 0.95, 6, MINE_IRON)
+    );
   }
   b.box([0, 0, 1.6], tub[0] - 0.8, tub[1] - 1, 0.6, 0, MINE_IRON);
   b.box([0, 0, 2.2], tub[0], tub[1], rim - 2.6, 0, MINE_TUB);
@@ -24228,6 +24312,232 @@ function mineCaveIn(b: LowPolyBuilder) {
   b.blob([18, -seg + 4.5, roof - 1.6], 1.8, 1.2, MINE_ROCK[2], 0.3);
 }
 
+// ---- The mine's life (GORGE_MINE.life, mineMaterial) ----
+
+const MINE_PUDDLE = "#55646c";
+const MINE_RIPPLE = "#9db3bd";
+const MINE_DROP = "#cfe4ee";
+const MINE_CABLE = "#24201d";
+
+/**
+ * The motions of the mine's moving parts (`hubMine`'s first number, mineMaterial): the
+ * rolling wagon's body and its wheels (turning round their axle: y, z), the lift's
+ * cage, its pulley (turning round its axle: x, z), its cable (its points under the
+ * cut: with the cage), a drop, its ripple, a puddle (glinting)
+ */
+const MINE_WAGON = 1;
+const MINE_WHEEL = 2;
+const MINE_CAGE = 3;
+const MINE_PULLEY = 4;
+const MINE_CABLE_FOOT = 5;
+const MINE_DROP_FALL = 6;
+const MINE_RIPPLE_RING = 7;
+const MINE_PUDDLE_GLINT = 8;
+
+/**
+ * The mine's moving parts of the model being built: [first vertex, end, motion, its
+ * two numbers (an axle, a drop's place), its fourth (a drop's cycle's index + its
+ * phase), a cut (z: a cable's points under it move, the others stay)]. The first
+ * marked wins (a wheel in its wagon)
+ */
+let mineMarks: [number, number, number, number, number, number, number][] = [];
+
+function mineMoving(
+  b: LowPolyBuilder,
+  motion: number,
+  draw: () => void,
+  a = 0,
+  c = 0,
+  w = 0,
+  cut = Infinity
+) {
+  const from = b.vertexCount;
+  draw();
+  mineMarks.push([from, b.vertexCount, motion, a, c, w, cut]);
+}
+
+/**
+ * A wagon of ore rolling to and fro on its siding (`rolling`: its piece the middle of
+ * its run), its wheels turning, a pale bar on each wheel's outer face to show it
+ */
+function mineRollingCart(b: LowPolyBuilder) {
+  const from = b.vertexCount;
+  mineCart(b, (y, draw) =>
+    mineMoving(
+      b,
+      MINE_WHEEL,
+      () => {
+        draw();
+        // (0.17 off the wheel's face, 0.2 thick: no face flush with another)
+        b.box([3.77, y, 0.35], 0.2, 0.35, 1.6, 0, MINE_RAIL);
+        b.box([-3.77, y, 0.35], 0.2, 0.35, 1.6, 0, MINE_RAIL);
+      },
+      y,
+      1.15
+    )
+  );
+  mineOre(b);
+  mineMarks.push([from, b.vertexCount, MINE_WAGON, 0, 0, 0, Infinity]);
+}
+
+/**
+ * The air shaft's lift (`lift`): a timber cage (its floor, four posts, a frame on top,
+ * slats on three sides, open toward the trunk), slung from a hook by four chains, on
+ * a cable up to a pulley under a beam across the shaft's top; the cable's other fall
+ * going on up out of the shaft. Drawn at its lowest
+ */
+function mineLift(b: LowPolyBuilder) {
+  const { low, cage, middle, pulley, r } = GORGE_MINE.life.lift;
+  const [sx, sy, high] = cage;
+  const [mx, my] = middle;
+  const [px, pz] = pulley;
+  const top = low + high;
+  const hook = top + 1.6;
+  mineMoving(b, MINE_CAGE, () => {
+    b.box([mx, my, low], sx, sy, 0.5, 0, MINE_TIMBER_DARK);
+    // (each part's faces 0.15 at least off the others' parallel to them: none
+    // flush, MINE_FLUSH)
+    const cx = sx / 2 - 0.45;
+    const cy = sy / 2 - 0.45;
+    for (const [x, y] of [
+      [-cx, -cy],
+      [cx, -cy],
+      [cx, cy],
+      [-cx, cy],
+    ]) {
+      b.box([mx + x, my + y, low + 0.5], 0.6, 0.6, high - 0.65, 0, MINE_TIMBER);
+      // (its chain to the hook)
+      b.prism(
+        [mx + x, my + y, top - 0.2],
+        [mx, my, hook],
+        0.1,
+        0.1,
+        3,
+        MINE_IRON
+      );
+    }
+    // (its frame on top, its slats: the back (-x) and both sides, the sides' a
+    // little higher than the back's)
+    for (const y of [-cy, cy]) {
+      b.box([mx, my + y, top - 0.5], sx - 0.9, 0.3, 0.5, 0, MINE_TIMBER);
+    }
+    for (const x of [-cx, cx]) {
+      b.box([mx + x, my, top - 0.8], 0.3, sy - 0.9, 0.5, 0, MINE_TIMBER);
+    }
+    for (const z of [low + 2.2, low + 4.4]) {
+      b.box([mx - cx, my, z], 0.3, sy - 0.9, 0.7, 0, MINE_PLANK[1]);
+      for (const y of [-cy, cy]) {
+        b.box([mx, my + y, z + 0.25], sx - 0.9, 0.3, 0.7, 0, MINE_PLANK[0]);
+      }
+    }
+    b.blob([mx, my, hook], 0.35, 0.35, MINE_IRON, 0.1);
+  });
+  // (the cable: its foot on the hook, with the cage; its head on the pulley's side)
+  mineMoving(
+    b,
+    MINE_CABLE_FOOT,
+    () => b.prism([mx, my, hook], [px - r, my, pz], 0.12, 0.12, 4, MINE_CABLE),
+    0,
+    0,
+    0,
+    hook + 1
+  );
+  b.prism(
+    [px + r, my, pz],
+    [px + r, my, GORGE_MINE.shaft.top + 2],
+    0.12,
+    0.12,
+    4,
+    MINE_CABLE
+  );
+  // (the pulley, its axle along y: two halves (each its cap), a pale spoke across)
+  mineMoving(
+    b,
+    MINE_PULLEY,
+    () => {
+      b.prism([px, 0, pz], [px, 0.4, pz], r, r, 8, MINE_IRON);
+      b.prism([px, 0, pz], [px, -0.4, pz], r, r, 8, MINE_IRON);
+      // (0.15 off its sides)
+      for (const y of [-0.65, 0.65]) {
+        b.box([px, y, pz - r * 0.8], 0.3, 0.2, r * 1.6, 0, MINE_RAIL);
+      }
+    },
+    px,
+    pz
+  );
+  // (its beam across the shaft, its ends in the rock)
+  b.box([px, 0, pz + r + 0.3], 0.9, 13.2, 0.9, 0, MINE_TIMBER_DARK);
+}
+
+/**
+ * A segment's drips (`drips`): over each puddle (GORGE_MINE.life.drips) a drop
+ * swelling under the roof, falling, a ripple spreading on the puddle where it lands;
+ * the puddle a little pale (wet: the lanterns' light on it), glinting
+ */
+function mineDrips(b: LowPolyBuilder) {
+  const { roof } = GORGE_MINE;
+  GORGE_MINE.life.drips.forEach(([x, y, cycle], k) => {
+    // (a puddle: 0.13 over the floor, not flush with it)
+    mineMoving(b, MINE_PUDDLE_GLINT, () => {
+      const sides = 8;
+      const ring: Vec[] = Array.from({ length: sides }, (_, i) => {
+        const a = (i / sides) * Math.PI * 2;
+        const f = 0.8 + 0.35 * mineHash(x, y, i);
+        return [x + Math.cos(a) * 2.6 * f, y + Math.sin(a) * 2 * f, 0.13];
+      });
+      for (let i = 0; i < sides; i++) {
+        b.tri([x, y, 0.13], ring[i], ring[(i + 1) % sides], MINE_PUDDLE);
+      }
+    });
+    // (its cycle's index and a phase of its own)
+    const phase = 0.37 * (k + 1) + 0.11 * Math.abs(x);
+    const w = cycle + (phase - Math.floor(phase)) * 0.98;
+    // (its ripple: a thin ring, 0.13 over the puddle)
+    mineMoving(
+      b,
+      MINE_RIPPLE_RING,
+      () => {
+        const sides = 10;
+        const at = (a: number, r: number): Vec => [
+          x + Math.cos(a) * r,
+          y + Math.sin(a) * r * 0.8,
+          0.26,
+        ];
+        for (let i = 0; i < sides; i++) {
+          const a0 = (i / sides) * Math.PI * 2;
+          const a1 = ((i + 1) / sides) * Math.PI * 2;
+          quad(b, at(a0, 1.7), at(a1, 1.7), at(a1, 2), at(a0, 2), MINE_RIPPLE);
+        }
+      },
+      x,
+      y,
+      w
+    );
+    // (the drop: a small spindle under the roof)
+    mineMoving(
+      b,
+      MINE_DROP_FALL,
+      () => {
+        const z = roof - 0.7;
+        const top: Vec = [x, y, z + 0.55];
+        const foot: Vec = [x, y, z - 0.65];
+        const side: Vec[] = [0, 1, 2, 3].map((i) => {
+          const a = (i / 4) * Math.PI * 2 + 0.4;
+          return [x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3, z - 0.15];
+        });
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4;
+          b.tri(top, side[i], side[j], MINE_DROP);
+          b.tri(foot, side[j], side[i], MINE_DROP);
+        }
+      },
+      x,
+      y,
+      w
+    );
+  });
+}
+
 function gorgeMineParts(b: LowPolyBuilder, part: PropPart) {
   const { bits, wall, seg, roof } = GORGE_MINE;
   part(bits.seg, 1, 0, () => mineSegment(b));
@@ -24257,6 +24567,9 @@ function gorgeMineParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.blocks, 1, 0, () => mineJunctionBlocks(b));
   part(bits.roomRubble, 1, 0, () => mineRoomRubble(b));
   part(bits.caveIn, 1, 0, () => mineCaveIn(b));
+  part(bits.rolling, 1, 0, () => mineRollingCart(b));
+  part(bits.lift, 1, 0, () => mineLift(b));
+  part(bits.drips, 1, 0, () => mineDrips(b));
 }
 
 /**
@@ -24296,6 +24609,102 @@ function worksMaterial(): MeshBasicMaterial {
               float hubTurnSin = sin(hubTurnAngle);
               transformed.x = hubTurn.x + hubTurnArm.x * hubTurnCos - hubTurnArm.y * hubTurnSin;
               transformed.z = hubTurn.y + hubTurnArm.x * hubTurnSin + hubTurnArm.y * hubTurnCos;
+            }
+            float hubBit =`
+          );
+      },
+    }
+  );
+}
+
+/**
+ * The mine's material (gorgemine): its variant parts (as partMaterial), its life
+ * (`hubMine`, GORGE_MINE.life) moved on the hub's clock before anything else, each
+ * piece at its own moment (a hash of its foot): the wagon rolling on its siding, its
+ * wheels turning; the lift's cage up and down the shaft, its cable's foot with it, its
+ * pulley turning; the drops swelling, falling, their ripples spreading (some cycles
+ * left out); the puddles glinting. No loop, no texture: a few lines per vertex
+ */
+function mineMaterial(): MeshBasicMaterial {
+  const { wagon, lift, dripCycles, skip } = GORGE_MINE.life;
+  const glsl = (v: number) => v.toFixed(3);
+  const roof = GORGE_MINE.roof;
+  const [c0, c1, c2] = dripCycles;
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-part-mine",
+      patch: (shader) => {
+        patchParts(shader);
+        shader.vertexShader = shader.vertexShader
+          .replace("void main() {", "attribute vec4 hubMine;\nvoid main() {")
+          .replace(
+            "float hubBit =",
+            /* glsl */ `float hubMineMode = hubMine.x;
+            if (hubMineMode > 0.5) {
+              float hubMineSeed = hubWindHash(floor(hubModel[3].xy));
+              if (hubMineMode < ${MINE_WHEEL + 0.5}) {
+                // (the wagon: to and fro, resting at each end, slowing into it)
+                float hubS = fract(uHubTime / ${glsl(wagon.cycle)} + hubMineSeed);
+                float hubRest = ${glsl(wagon.rest * 0.5)};
+                float hubGo = smoothstep(hubRest, 0.5, hubS)
+                  - smoothstep(0.5 + hubRest, 1.0, hubS);
+                float hubAlong = ${glsl(wagon.travel)} * (2.0 * hubGo - 1.0);
+                if (hubMineMode > ${MINE_WAGON + 0.5}) {
+                  // (a wheel: turned round its axle (y, z) as it rolls)
+                  float hubA = -hubAlong / ${glsl(wagon.wheel)};
+                  vec2 hubArm = transformed.yz - hubMine.yz;
+                  transformed.yz = hubMine.yz + vec2(
+                    hubArm.x * cos(hubA) - hubArm.y * sin(hubA),
+                    hubArm.x * sin(hubA) + hubArm.y * cos(hubA));
+                }
+                transformed.y += hubAlong;
+              } else if (hubMineMode < ${MINE_CABLE_FOOT + 0.5}) {
+                // (the lift: up, a rest at the top, down, a rest at the bottom)
+                float hubS = fract(uHubTime / ${glsl(lift.cycle)} + hubMineSeed);
+                float hubRest = ${glsl(lift.rest * 0.5)};
+                float hubUp = ${glsl(lift.rise)} * (smoothstep(hubRest, 0.5, hubS)
+                  - smoothstep(0.5 + hubRest, 1.0, hubS));
+                if (hubMineMode > ${MINE_CAGE + 0.5} && hubMineMode < ${MINE_PULLEY + 0.5}) {
+                  // (the pulley: turned round its axle (x, z) as the cable runs)
+                  float hubA = hubUp / ${glsl(lift.r)};
+                  vec2 hubArm = transformed.xz - hubMine.yz;
+                  transformed.xz = hubMine.yz + vec2(
+                    hubArm.x * cos(hubA) - hubArm.y * sin(hubA),
+                    hubArm.x * sin(hubA) + hubArm.y * cos(hubA));
+                } else {
+                  transformed.z += hubUp;
+                }
+              } else if (hubMineMode < ${MINE_RIPPLE_RING + 0.5}) {
+                // (a drop and its ripple: its cycle, its phase; some cycles skipped)
+                float hubCycle = hubMine.w < 1.0 ? ${glsl(c0)}
+                  : hubMine.w < 2.0 ? ${glsl(c1)} : ${glsl(c2)};
+                float hubN = uHubTime / hubCycle + fract(hubMine.w) + hubMineSeed * 7.0;
+                float hubT = fract(hubN);
+                float hubOn = step(${glsl(skip)},
+                  fract(sin(floor(hubN) * 12.9898 + hubMineSeed * 78.233) * 43758.5453));
+                if (hubMineMode < ${MINE_DROP_FALL + 0.5}) {
+                  // (swelling under the roof, then falling: gone as it lands)
+                  vec3 hubC = vec3(hubMine.yz, ${glsl(roof - 0.7)});
+                  float hubGrow = mix(0.35, 1.0, smoothstep(0.0, 0.55, hubT))
+                    * hubOn * step(hubT, 0.72);
+                  float hubFall = clamp((hubT - 0.55) / 0.17, 0.0, 1.0);
+                  transformed = hubC + (transformed - hubC) * hubGrow;
+                  transformed.z -= hubFall * hubFall * ${glsl(roof - 0.95)};
+                } else {
+                  // (the ripple: spreading from where it landed, then gone)
+                  float hubK = clamp((hubT - 0.72) / 0.28, 0.0, 1.0);
+                  float hubSize = mix(0.15, 1.0, sqrt(hubK)) * hubOn
+                    * step(0.72, hubT) * (1.0 - step(0.98, hubT));
+                  transformed.xy = hubMine.yz + (transformed.xy - hubMine.yz) * hubSize;
+                }
+              } else {
+                // (a puddle: its glint, the light on the water stirring)
+                #ifdef USE_COLOR
+                  vColor.rgb *= 1.0 + 0.22 * sin(uHubTime * 1.9
+                    + transformed.x * 1.3 + transformed.y * 0.9 + hubMineSeed * 6.2831);
+                #endif
+              }
             }
             float hubBit =`
           );

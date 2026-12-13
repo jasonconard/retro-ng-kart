@@ -688,6 +688,105 @@ function bat(b: LowPolyBuilder, part: Part, k: number) {
   });
 }
 
+/**
+ * The mine's bats (Gorge rouage's « Mine de la Veine rousse », tools/hub/gorge_mine.py
+ * COLONIES): the same species, their prop's hue CAVE_BAT_HUE or more (its tint the
+ * hue's parity, as the others'). Four to a prop, hung head down from the roof at
+ * their roost (CAVE_ROOST, px from the prop's foot along its x and y); scared off by a
+ * kart coming near (hub-mine-bats.ts: the moment, uCaveBats), they fly in a cloud
+ * within their box, then back to their roost after CAVE_FLIGHT s. Per hue (from
+ * CAVE_BAT_HUE): the roof over the foot, the box's half (along x, across y) and its
+ * floor and top over the foot (px): the trunk's end (a gallery), the vein room
+ */
+export const CAVE_BAT_HUE = 2;
+export const CAVE_BATS = [
+  { roof: 33, box: [22, 14], low: 11, high: 27 },
+  { roof: 45, box: [16, 26], low: 12, high: 37 },
+] as const;
+/** s: a colony's flight, from its taking off to its last member hung again */
+export const CAVE_FLIGHT = 7;
+/** px: the roost of each of the four (along x, across y) */
+export const CAVE_ROOST = [
+  [-6.5, -2.5],
+  [-1.5, 3],
+  [3, -3.5],
+  [7, 2],
+] as const;
+/** The colonies scared at once at most (the uniform's slots) */
+export const CAVE_SLOTS = 4;
+
+/** Is a prop of this type and hue one of the mine's bats */
+export const isCaveBat = (type: string, hue: number | undefined) =>
+  type === "bat" && (hue ?? 0) >= CAVE_BAT_HUE;
+
+const glsl = (v: number) => v.toFixed(3);
+const caveBat = (hue: number) =>
+  CAVE_BATS[Math.min(CAVE_BATS.length - 1, Math.max(0, hue - CAVE_BAT_HUE))];
+
+/**
+ * A mine's bat hung at its roost (model units, its prop's `scale` px each): for the
+ * notebook's mirror (hub-fauna-track.ts), hung (the cloud not followed)
+ */
+export function caveBatTrack(hue: number, scale: number): FaunaTrack {
+  const { roof } = caveBat(hue);
+  const s = scale || 1;
+  return {
+    members: 4,
+    radius: 2.4,
+    at: (k, _seed, _t, _night, out) => {
+      const [x, y] = CAVE_ROOST[k % CAVE_ROOST.length];
+      out.set(x / s, y / s, roof / s - 0.7);
+      return true;
+    },
+  };
+}
+
+/** A mine's bat (GLSL: hubHue over CAVE_BAT_HUE): hung, or flying when scared */
+const CAVE_BAT_MOTION = /* glsl */ `
+      float hubPx = max(length(hubModel[0].xyz), 1e-3);
+      float hubRoom = step(${glsl(CAVE_BAT_HUE + 0.5)}, hubHue);
+      float hubRoof = mix(${glsl(CAVE_BATS[0].roof)}, ${glsl(CAVE_BATS[1].roof)}, hubRoom);
+      vec2 hubBox = mix(vec2(${CAVE_BATS[0].box.map(glsl).join(", ")}),
+        vec2(${CAVE_BATS[1].box.map(glsl).join(", ")}), hubRoom);
+      vec2 hubSpan = mix(vec2(${glsl(CAVE_BATS[0].low)}, ${glsl(CAVE_BATS[0].high)}),
+        vec2(${glsl(CAVE_BATS[1].low)}, ${glsl(CAVE_BATS[1].high)}), hubRoom);
+      int hubI = int(hubK + 0.5);
+      vec2 hubRoost = vec2(
+        vec4(${CAVE_ROOST.map(([x]) => glsl(x)).join(", ")})[hubI],
+        vec4(${CAVE_ROOST.map(([, y]) => glsl(y)).join(", ")})[hubI]);
+      // (scared: how long since, its colony's slot found by its foot; none: hung)
+      float hubE = 1.0e4;
+      for (int i = 0; i < ${CAVE_SLOTS}; i++) {
+        vec4 hubC = uCaveBats[i];
+        if (hubC.w > 0.5 && distance(hubC.xy, hubFoot.xy) < 1.5) {
+          hubE = mod(uHubTime - hubC.z + 3600.0, 3600.0);
+        }
+      }
+      hubE -= hubK * 0.18;
+      float hubF = smoothstep(0.0, 0.6, hubE)
+        * (1.0 - smoothstep(${glsl(CAVE_FLIGHT - 1.8)}, ${glsl(CAVE_FLIGHT)}, hubE));
+      // (its flight: fast wandering loops within the box, never out of it)
+      float hubU = uHubTime * 2.3 + hubK * 1.9 + hubSeed * 6.2831;
+      float hubV = uHubTime * 1.7 + hubK * 2.7 + hubSeed * 3.1;
+      float hubW = uHubTime * 5.3 + hubK * 4.1;
+      vec3 hubFly = vec3(
+        (0.78 * sin(hubU) + 0.22 * sin(hubW)) * hubBox.x,
+        (0.78 * cos(hubV) + 0.22 * cos(hubW * 1.3)) * hubBox.y,
+        mix(hubSpan.x, hubSpan.y, 0.5 + 0.5 * (0.7 * sin(uHubTime * 1.9 + hubK * 1.3)
+          + 0.3 * sin(hubW * 1.7))));
+      vec2 hubGo = vec2(
+        (1.79 * cos(hubU) + 1.17 * cos(hubW)) * hubBox.x,
+        -(1.33 * sin(hubV) + 1.52 * sin(hubW * 1.3)) * hubBox.y);
+      vec3 hubHang = vec3(hubRoost, hubRoof - 0.7 * hubPx);
+      vec3 hubAt = mix(hubHang, hubFly, hubF) / hubPx;
+      // (hung: its wings folded along it, head down, its feet at the roof)
+      vec3 hubFolded = transformed;
+      hubFolded.y *= mix(1.0, 0.4, hubIs(1.0));
+      hubFolded = hubPitch(hubFolded, -1.5708);
+      vec3 hubFlying = hubTurn(hubFlap(transformed, hubIs(1.0),
+        0.2 + 0.9 * sin(uHubTime * 22.0 + hubK * 2.0)), atan(hubGo.y, hubGo.x));
+      hubP = hubAt + mix(hubFolded, hubFlying, smoothstep(0.05, 0.4, hubF));`;
+
 const batPlace = (k: number, seed: number, t: number, out: Vector3) => {
   const u = t * 1.1 + k * 2.1 + seed * TAU;
   const v = t * 0.8 + k * 1.3 + seed * 3.7;
@@ -1270,13 +1369,18 @@ export const WILDLIFE: Record<string, WildType> = {
    * away by day)
    */
   bat: {
-    reach: 34,
+    // (the mine's flying up to its rooms' roof: CAVE_BATS)
+    reach: 72,
     build: (b, part) => {
       for (let k = 0; k < 4; k++) {
         bat(b, part, k);
       }
     },
+    // (in the mine: CAVE_BAT_MOTION, out by day too)
     motion: /* glsl */ `
+      if (hubHue > ${glsl(CAVE_BAT_HUE - 0.5)}) {
+        ${CAVE_BAT_MOTION}
+      } else {
       float hubShown = smoothstep(0.45, 0.75, uNight);
       float hubU = hubT * 1.1 + hubK * 2.1 + hubSeed * 6.2831;
       float hubV = hubT * 0.8 + hubK * 1.3 + hubSeed * 3.7;
@@ -1287,7 +1391,8 @@ export const WILDLIFE: Record<string, WildType> = {
       vec2 hubGo = vec2(cos(hubU) * 14.3 + cos(hubW) * 8.7,
         -sin(hubV) * 10.4 - sin(hubW * 1.3) * 11.3);
       hubP = (hubC + hubTurn(hubFlap(transformed, hubIs(1.0),
-        0.2 + 0.9 * sin(hubT * 20.0 + hubK * 2.0)), atan(hubGo.y, hubGo.x))) * hubShown;`,
+        0.2 + 0.9 * sin(hubT * 20.0 + hubK * 2.0)), atan(hubGo.y, hubGo.x))) * hubShown;
+      }`,
     // (grey, brown)
     tints: [
       [1, 1, 1],

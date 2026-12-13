@@ -3298,7 +3298,7 @@ describe("hub props: Gorge rouage's copper mine", () => {
     const geometry = propModel("gorgemine");
     expect(geometry).toBeTruthy();
     // (the whole model runs for each of its ~20 pieces)
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(11_000);
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(12_500);
     for (const bit of Object.values(GORGE_MINE.bits)) {
       if (bit !== GORGE_MINE.bits.outside) {
         expect(piece(bit).count, String(bit)).toBeGreaterThan(0);
@@ -3501,6 +3501,87 @@ describe("hub props: Gorge rouage's copper mine", () => {
     expect(sx).toBeCloseTo((GORGE_MINE.cart.tub[0] + 0.4) / 2 + 0.2, 1);
     expect(sy).toBeCloseTo((GORGE_MINE.cart.tub[1] + 0.4) / 2 + 0.3, 1);
     expect(SOLID_PROPS["gorgemine"]).toBeUndefined();
+  });
+
+  it("moves its life on the hub's clock, out of the kart's way (GORGE_MINE.life)", () => {
+    const { bits, life, wall, roof, shaft } = GORGE_MINE;
+    const geometry = propModel("gorgemine");
+    const part = geometry?.getAttribute("hubPart");
+    const mine = geometry?.getAttribute("hubMine");
+    const position = geometry?.getAttribute("position");
+    expect(mine).toBeTruthy();
+    /** A bit's vertices: [x, y, z, motion] */
+    const of = (bit: number) => {
+      const out: [number, number, number, number][] = [];
+      for (let i = 0; i < (part?.count ?? 0); i++) {
+        if (part?.getX(i) === bit) {
+          out.push([
+            position?.getX(i) ?? 0,
+            position?.getY(i) ?? 0,
+            position?.getZ(i) ?? 0,
+            mine?.getX(i) ?? 0,
+          ]);
+        }
+      }
+      return out;
+    };
+    // (the rolling wagon: all of it moving, its wheels turning (2); within its
+    // siding's run in the room: its piece the run's middle)
+    const wagon = of(bits.rolling);
+    expect(wagon.length).toBeGreaterThan(100);
+    expect(wagon.every(([, , , m]) => m === 1 || m === 2)).toBe(true);
+    expect(wagon.filter(([, , , m]) => m === 2).length).toBeGreaterThan(40);
+    const reach = Math.max(...wagon.map(([, y]) => Math.abs(y)));
+    expect(reach + life.wagon.travel).toBeLessThan(GORGE_MINE.room.half);
+    // (the lift: its cage over a kart's camera (14 units) at its lowest, within the
+    // shaft's hole (off its ladder); the cable's foot moving, its head still; the
+    // pulley turning)
+    const lift = of(bits.lift);
+    const cage = lift.filter(([, , , m]) => m === 3);
+    expect(Math.min(...cage.map(([, , z]) => z))).toBeGreaterThanOrEqual(15.9);
+    expect(Math.min(...cage.map(([x]) => x))).toBeGreaterThan(-shaft.hole);
+    expect(Math.max(...cage.map(([x]) => x))).toBeLessThan(shaft.hole - 1.2);
+    expect(Math.max(...cage.map(([, y]) => Math.abs(y)))).toBeLessThan(
+      shaft.hole
+    );
+    expect(Math.max(...cage.map(([, , z]) => z)) + life.lift.rise).toBeLessThan(
+      life.lift.pulley[1] - life.lift.r
+    );
+    expect(lift.filter(([, , , m]) => m === 4).length).toBeGreaterThan(20);
+    const cable = lift.filter(([, , , m]) => m === 5);
+    expect(cable.length).toBeGreaterThan(0);
+    expect(Math.max(...cable.map(([, , z]) => z))).toBeLessThan(roof + 10);
+    // (the drips: drops under the roof, ripples and puddles on the floor, off the
+    // rails' sleepers (4.4 out) and the walls' foot)
+    const drips = of(bits.drips);
+    const drops = drips.filter(([, , , m]) => m === 6);
+    expect(drops.length).toBe(life.drips.length * 24);
+    expect(Math.min(...drops.map(([, , z]) => z))).toBeGreaterThan(roof - 2);
+    expect(Math.max(...drops.map(([, , z]) => z))).toBeLessThan(roof);
+    const floor = drips.filter(([, , , m]) => m === 7 || m === 8);
+    expect(Math.min(...floor.map(([x]) => Math.abs(x)))).toBeGreaterThan(4.6);
+    expect(Math.max(...floor.map(([x]) => Math.abs(x)))).toBeLessThan(wall - 8);
+    expect(Math.max(...floor.map(([, , z]) => z))).toBeLessThan(0.3);
+  });
+
+  it("keeps gorge_mine.py's life bits (ROLLING, LIFT, DRIPS) as its own", async () => {
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      readFileSync(path: string, encoding: string): string;
+    };
+    const source = fs.readFileSync("tools/hub/gorge_mine.py", "utf8");
+    expect(source).toContain(
+      "ROOM_RUBBLE, CAVE_IN, ROLLING, LIFT, DRIPS = (1 << k"
+    );
+    const { caveIn, rolling, lift, drips } = GORGE_MINE.bits;
+    expect([rolling, lift, drips]).toEqual([
+      caveIn * 2,
+      caveIn * 4,
+      caveIn * 8,
+    ]);
+    // (a variant's number exact in the shaders' floats)
+    expect(
+      Object.values(GORGE_MINE.bits).reduce((a, b) => a + b, 0)
+    ).toBeLessThan(2 ** 24);
   });
   it("lines its mouth as gorge_mine.py checks it against the relief (LINING)", async () => {
     const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {

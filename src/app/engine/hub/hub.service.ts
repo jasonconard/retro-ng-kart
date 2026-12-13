@@ -10,6 +10,7 @@ import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
 import { HubLamps } from "./hub-lamps";
+import { MineBats } from "./hub-mine-bats";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
@@ -86,7 +87,8 @@ import {
   WadeWake,
   wadeSprite,
 } from "./hub-wade";
-import { TunnelTerrain } from "./hub-tunnels";
+import { TunnelTerrain, tunnelFloorAt } from "./hub-tunnels";
+import { isCaveBat } from "./hub-wildlife";
 import {
   FOG_CLEAR,
   WeatherEvents,
@@ -380,6 +382,8 @@ export class HubService {
   private wake: WadeWake | null = null;
   /** The mine's lanterns' real lights near the kart (hub-lamps.ts) */
   private lamps: HubLamps | null = null;
+  /** The mine's bats taking off as the kart comes near (hub-mine-bats.ts) */
+  private mineBats: MineBats | null = null;
   private wadeLine: WadeLine | null = null;
   /** The shallows' depth share under the kart (0: out of them), how deep it is drawn */
   private wade = 0;
@@ -902,6 +906,8 @@ export class HubService {
     setHubHeadlights(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
     this.lamps?.dispose();
     this.lamps = null;
+    this.mineBats?.dispose();
+    this.mineBats = null;
     this.wadeLine = null;
     this.wade = 0;
     this.sink = 0;
@@ -1064,6 +1070,7 @@ export class HubService {
     scene.add(this.particles.group);
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
+    this.mineBats = new MineBats(island);
     scene.add(this.lamps.ray);
     this.props = new HubProps(
       island,
@@ -1734,8 +1741,10 @@ export class HubService {
         this.faunaSeeds ??= new FaunaSeedReader();
         tracker.watch(
           at,
-          // (its prop's foot: hub-props.ts PropPlacer)
-          this.island.heightAt(at.x, at.y) - 0.5,
+          // (its prop's foot: hub-props.ts PropPlacer; the mine's bats on its floor)
+          (isCaveBat(at.prop, at.hue)
+            ? tunnelFloorAt(this.island.info.tunnels, at.x, at.y)
+            : this.island.heightAt(at.x, at.y)) - 0.5,
           this.faunaSeeds.read(renderer, at.x, -at.y)
         );
       } else {
@@ -1888,6 +1897,13 @@ export class HubService {
         !(this.features?.antiGravity()?.onWall(x, y, ground) ?? false)
     );
     this.lamps?.update(Math.min(0.1, delta / 1000), x, y, ground);
+    this.mineBats?.update(
+      Math.min(0.1, delta / 1000),
+      x,
+      y,
+      ground,
+      (this.lamps?.level ?? 0) > 0
+    );
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
