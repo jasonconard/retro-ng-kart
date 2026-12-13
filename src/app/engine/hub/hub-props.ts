@@ -23870,6 +23870,16 @@ function mineMouth(b: LowPolyBuilder) {
     [-ax, ay, 0.36],
     MINE_FLOOR
   );
+  // (its back edge going on down under the hood's floor, sloping: no hairline of
+  // light between the two floors at the face, and never flat under it)
+  quad(
+    b,
+    [-ax, -1, -0.4],
+    [ax, -1, -0.4],
+    [ax, 0, 0.04],
+    [-ax, 0, 0.04],
+    MINE_FLOOR
+  );
   // (under the reveal, beside the hood's floor)
   for (const [x0, x1] of [
     [-open - 0.2, -wall],
