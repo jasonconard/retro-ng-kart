@@ -1312,6 +1312,10 @@ export const SLOPED_PROPS: Record<string, number> = {
   // (the dragon's skeleton: each piece on the rough ground along its y, its rib
   // cage's feet on theirs, dragon_bones.py)
   dragonbone: 256,
+  // (a tunnel's portals and sections on a grade: Gorge rouage's back way,
+  // gorge_back.py; the level tunnels' hue under the span, as before)
+  tunnel: 32,
+  tunnelsection: 32,
 };
 /** A sloped prop's grade code for a level road, its codes, its lift code for none */
 export const SLOPE_ZERO = 64;

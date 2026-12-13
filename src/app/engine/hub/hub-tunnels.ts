@@ -6,7 +6,9 @@ import type { Island, IslandProp } from "./island";
  * The island's tunnels (tools/hub/tunnels.py): the relief is a height field, one
  * height per point, so a tunnel is a floor of its own under the ground (as a bridge's
  * deck is a height of its own over the water). Each is a straight axis from portal to
- * portal, its floor's height at both ends (island.json's `tunnels`).
+ * portal, its floor's height at both ends (island.json's `tunnels`): level, or on a
+ * grade (Gorge rouage's back way, its approaches on the same grade: the floor read on
+ * along it out of its portals, `tunnelFloor`).
  *
  * The kart enters a tunnel by driving into a portal from its approach (on its lane,
  * at the floor's height): from then on, until it leaves by either portal, the ground
@@ -98,10 +100,13 @@ export function tunnelPoint(
   };
 }
 
-/** The floor's height at a point of the axis (px, clamped to the portals) */
+/**
+ * The floor's height at a point of the axis (px), on along its grade out of its
+ * portals (a level tunnel's: its portals' height; Gorge rouage's back way climbs from
+ * portal to portal, its approaches on the same grade: tools/hub/gorge_back.py)
+ */
 export function tunnelFloor(tunnel: IslandTunnel, t: number, length: number) {
-  const k = Math.max(0, Math.min(1, t / length));
-  return tunnel.a[2] + (tunnel.b[2] - tunnel.a[2]) * k;
+  return tunnel.a[2] + ((tunnel.b[2] - tunnel.a[2]) * t) / length;
 }
 
 /**
