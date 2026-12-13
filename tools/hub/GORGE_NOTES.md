@@ -798,3 +798,69 @@ on the plateau); no fall, no block on the route, the camera inside the tube. Not
 plateau has an old notch (190 px) at (20 830, 17 290) beside the Belvédère, and the
 track's parapet blocks a straight line from the track to the head: go by the gap at
 the lacets' head. Captures: docs/nuit/gorge-rouage/acces-*.jpg (main checkout).
+
+## Petits restes du plateau (Task 1): done
+
+- **Notch**: the east cliff under the Belvédère des Lacets had a half-way ledge at
+  190 px (gorge.py's ledges) a kart fell into from the plateau and never drove out
+  of. `NO_LEDGE` (gorge.py) leaves no ledge in (20 770..20 870, 17 230..17 350): the
+  cliff sheer there as beside it. In game: the old notch points read 270..272.
+- **Plateau path**: `gorge_back.plateau_path` (PLATEAU_PATH, a trail 398 px, its
+  natural props cleared 22 px round) from the back way's head (21 019, 17 370) west to
+  the Belvédère, then north-west to the lacets' head (20 760, 17 160). A late path
+  (island1_map.py `late_paths`, after the approaches, style trail). Off the track.
+  Driven in game at 150cc: 6.5 s, heights 270..277.
+
+## La Mine de la Veine rousse (the copper mine): done
+
+`gorge_mine.py`, called by island1_map.py's export right after the back way
+(`SEED + 4100`; its galleries appended last to the tunnels: no index moves). Site
+`gorge-mine` (quiet, unsigned), carnet `veine-rousse`.
+
+- **Mouth**: on the west arm's east bank at ENTRY (19 620, 17 242), the galleries'
+  floor FLOOR 102 (the bank there ~100, the water at ~95 west of x 19 584). The
+  approach (APPROACH 60 px) flattened to the floor, the face capped over the mouth
+  (HEAD 72 / HEAD_HALF 52), the strip flagged portal, the bands tunnel; nothing in
+  the water. The mouth piece: rock face, timber frame and hood, two lanterns, a board
+  with crossed picks, rails out onto the bank; a loaded wagon outside (the one solid).
+- **Galleries** (engine tunnels, `open` with `roof` 40 and `shut` ends):
+
+  | name | a -> b | lane / band | what |
+  | --- | --- | --- | --- |
+  | tronc | (19 676, 17 242) -> (20 090, 17 242) | 26 / 40 | 414 px east, 3 junctions, veins at its end |
+  | filon-acces | (19 922, 17 242) -> (19 922, 17 198) | 26 / 40 | north from the 2nd junction |
+  | filon | (19 922, 17 203) -> (19 922, 17 143) | 40 / 72 | vein room: glowing veins, a loaded wagon, tools |
+  | puits | (19 790, 17 242) -> (19 790, 17 413) | 26 / 40 | south from the 1st junction: the air shaft (daylight down it) |
+  | wagons-acces | (20 006, 17 242) -> (20 006, 17 334) | 26 / 40 | south from the 3rd junction |
+  | wagons | (20 006, 17 329) -> (20 006, 17 389) | 40 / 72 | wagon room: 3 wagons on sidings, tools |
+
+  841 px in all. Rock over them 68 px at least (the puits and wagons rooms under the
+  222 tier; the trunk 117, the vein room 169).
+- **Engine** (hub-tunnels.ts): a `roof` tunnel is a floor only for a kart (or a read)
+  within `roof` of it: a kart on the rock or the track above never enters it. Its
+  ground is `galleryGround`: the floor inside any roofed gallery's lane (the junctions'
+  union: a branch opens the trunk's wall), the island out of a non-`shut` end, a wall
+  elsewhere. `follow`/`attendAlong`/`openNear`/`passageAxis` skip them (no passage, no
+  respawn floor). chunks.ts cuts no portal facets at a shut end.
+- **Model**: one new type `gorgemine` (TUNNEL_PROPS: stands on the floor), 16 bits
+  (hub-props.ts GORGE_MINE: seg, lamp, end, veins, shaft, junction, arrows, room,
+  room veins, mouth, cart, ore, tools, outside). 5 067 vertices (1 689 triangles), 20
+  instances: ~34 k triangles, in 1-2 draw calls (the chunks it spans). The lantern
+  pools are glowing floor faces in the model (the glow map is 2D: it would light the
+  plateau above): no GLOW_LIGHTS, no glow box. Solid: only the wagon outside
+  (SOLID_VARIANTS 45 056).
+- **Fauna**: gorge_places.wildlife keeps out of the mine's footprint (+ MARGIN 48).
+- **Check** (check_island.py "gorge mine", `gorge_mine.check`): 6 galleries, level,
+  open; rock >= COVER 60 over them; the bank within 3 px of the floor; the footprint
+  (+ margin) off the roads, the decks, the wall's sheet, the other tunnels and the
+  water; its pieces on the bands; no animal; the site. The generic tunnel check
+  skips shut ends and expects the mouth piece as the portal.
+- **Race**: `gear-city` unchanged (races.json, gorge-bench.json identical).
+
+Seen in the game (Chrome, port 4319, 150cc): bank -> mouth -> trunk -> shaft -> vein
+room -> wagon room -> trunk's end -> out by an autopilot in 45 s (a player ~35 s),
+floor 101..102 all along, no block; a kart teleported over the galleries stays on the
+rock (171..302), one driven across the trunk on the rock follows it (271 -> 198). The
+carnet logs the place on arrival; the « Lieu » panel shows the name. Not seen: the
+big map (M) (the site is the same kind as the five other places). Captures:
+docs/nuit/gorge-rouage/mine-*.jpg (main checkout).

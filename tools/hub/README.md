@@ -1558,6 +1558,21 @@ biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.jso
   (`tunnelFloor`); the portals and sections lean on the grade (SLOPED_PROPS). A
   signpost at the crossroads (`place_signposts(road_places=...)`: the dead end makes
   no fork and is named only there). Checked by `gorge_back.check` ("gorge back way").
+  Its `plateau_path` (a late trail, after the approaches) runs from the back way's
+  head to the Belvédère des Lacets and the lacets' head; gorge.py's `NO_LEDGE` keeps
+  the east cliff sheer under the Belvédère (no notch to fall into).
+- **Copper mine** (`gorge_mine.py`, `SEED + 4100`, after the back way): « Mine de la
+  Veine rousse », its mouth on the west arm's bank (19 620, 17 242), floor 102. Six
+  `open` tunnels with a `roof` (40 px: only a kart that low uses them) and `shut`
+  ends: a 414 px trunk east, the air shaft (south), the vein room (north), the wagon
+  room (south); 841 px. The engine's `galleryGround` joins their lanes (a branch
+  opens the trunk's wall) and walls the rest; they are no passage nor respawn floor.
+  One prop type `gorgemine` (16 variant bits: segments, junctions, rooms, mouth,
+  wagons, ore, tools; 1 689 triangles, 20 pieces), its lantern pools baked into the
+  model (no glow light); only the wagon outside is solid. Wildlife keeps out of its
+  footprint. Site `gorge-mine`, carnet `veine-rousse`. Checked by `gorge_mine.check`
+  ("gorge mine": rock >= 60 px over it, the bank at its floor, its footprint off the
+  track, decks, wall sheet, roads, tunnels and water, no animal).
 
 ### The crystal waste (`crystal_waste.py`)
 
