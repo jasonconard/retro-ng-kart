@@ -32,6 +32,7 @@ import { HubPauseMenuComponent } from "./hub-pause-menu/hub-pause-menu.component
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { Driver } from "../../engine/models/driver";
 import { POWERS } from "../../engine/models/power";
+import { RACE_RULES } from "../../engine/models/rules";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import { HubProfileChoice } from "../../engine/hub/hub-profile";
@@ -138,7 +139,7 @@ export class HubPageComponent implements OnDestroy {
   /** The race whose entrance the kart is at, if it can be played */
   readonly entrance = computed(() => {
     const site = this.freeSite();
-    return site && HubPageComponent.playable(site) ? site : null;
+    return site && this.playable(site) ? site : null;
   });
   private launching = false;
   /** A teleport pad's flash on screen (its race about to start) */
@@ -318,7 +319,7 @@ export class HubPageComponent implements OnDestroy {
   /** The kart on a teleport pad: the screen flashes, the kart waits, its race starts */
   private teleport(site: IslandSite) {
     if (
-      !HubPageComponent.playable(site) ||
+      !this.playable(site) ||
       this.launching ||
       this.teleporting() ||
       this.mapOpen()
@@ -333,13 +334,18 @@ export class HubPageComponent implements OnDestroy {
     );
   }
 
-  private static playable(site: IslandSite): boolean {
+  private playable(site: IslandSite): boolean {
     if (site.kind === "arena") {
       return ARENAS.some((arena) => arena.id === site.id && arena.available);
     }
+    // (a race of the island alone, with no map apart nor entry in the menus: Gorge
+    // rouage's « Cité rouage »)
     return (
       site.kind === "race" &&
-      CIRCUITS.some((circuit) => circuit.id === site.id && circuit.available)
+      (CIRCUITS.some(
+        (circuit) => circuit.id === site.id && circuit.available
+      ) ||
+        this.hub.raceCourse(site.id) !== null)
     );
   }
 
@@ -463,8 +469,15 @@ export class HubPageComponent implements OnDestroy {
    */
   private launchOnIsland(site: IslandSite) {
     this.launching = true;
-    this.state.circuitId.set(site.id);
-    const rules = this.state.raceRules();
+    // (a race of the island alone: the menus' circuit left as it is, the races'
+    // number of laps)
+    const listed = CIRCUITS.some((circuit) => circuit.id === site.id);
+    if (listed) {
+      this.state.circuitId.set(site.id);
+    }
+    const rules = listed
+      ? this.state.raceRules()
+      : { ...this.state.raceRules(), laps: RACE_RULES.laps };
     clearTimeout(this.teleportTimer);
     void this.hub.startRace(site.id, rules).then((started) => {
       this.launching = false;

@@ -955,6 +955,11 @@ describe("HubRace", () => {
           Math.hypot(place.x - grid[i].x, place.y - grid[i].y)
         ).toBeLessThan(0.2);
       });
+      // (a race on levels, its line through a seam, Gorge rouage's: raced on its
+      // own bench, with its wall and its heights: gorge-bench.spec.ts)
+      if (course.racingLine.seams?.length) {
+        continue;
+      }
       // 8 karts race 2 laps of it on flat ground: none misses a checkpoint
       const road = (x: number, y: number) =>
         points.some((p) => Math.hypot(p.x - x, p.y - y) < 40);

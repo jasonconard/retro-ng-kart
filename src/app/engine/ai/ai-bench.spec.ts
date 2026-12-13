@@ -210,7 +210,12 @@ describe("the AIs' bench", () => {
     } catch {
       return [];
     }
-    return file.circuits.map((entry) => decodeRace(entry));
+    // (but a race on levels, its line through a seam: Gorge rouage's, driven on
+    // its own bench with its wall, hub/race/gorge-bench.spec.ts; this one's ground
+    // is flat)
+    return file.circuits
+      .map((entry) => decodeRace(entry))
+      .filter((course) => !course.racingLine.seams?.length);
   };
 
   const runIsland = async (difficulty: Difficulty, laps: number) => {
