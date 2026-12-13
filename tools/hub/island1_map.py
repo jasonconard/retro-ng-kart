@@ -34,6 +34,7 @@ from boost_pads import place_boost_pads
 from platforms import lay_platforms
 from decks import lay_decks
 from gorge_works import lay as lay_gorge_works, light as gorge_light
+from gorge_machines import lay as lay_gorge_machines
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -1409,8 +1410,13 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "plungefall",
               # (Gorge rouage's machinery: its paddle wheels, propellers, tower, gear
               # block and stands; its pipes, lanterns, paddock's tents, stores and
-              # pennants: variants, gorge_works.py)
-              "gorgeworks", "gorgeprop"]
+              # pennants: variants, gorge_works.py; its enriched decor's gears,
+              # stacks, engines, gantries, pipes, boilers, valves and vents: their
+              # variants too, gorge_machines.py)
+              "gorgeworks", "gorgeprop",
+              # (its steam: puffs rising from its stacks, vents and valves,
+              # translucent, moved in the shader; gorge_machines.py)
+              "gorgesteam"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1441,15 +1447,21 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "plungefall",
                   # (Gorge rouage's great wheels, propellers, tower and gear block:
                   # the canyon read from its rims and from the desert,
-                  # LANDMARK_VARIANTS)
-                  "gorgeworks"]
+                  # LANDMARK_VARIANTS; its great gears on the cliffs and its stacks,
+                  # gorge_machines.py)
+                  "gorgeworks",
+                  # (its stacks' plumes, over them)
+                  "gorgesteam"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
                      "roofspire": 1, "harbourkit": 16,
                      "dragonbone": 1 | 2 | 4 | 8 | 64,
-                     # (not its stands: gorge_works.py WHEEL, PROPELLER, TOWER, GEARS)
-                     "gorgeworks": 1 | 2 | 4 | 8}
+                     # (not its stands: gorge_works.py WHEEL, PROPELLER, TOWER, GEARS;
+                     # gorge_machines.py CLIFF, STACK)
+                     "gorgeworks": 1 | 2 | 4 | 8 | 64 | 1024,
+                     # (the stacks' plumes: gorge_machines.py S_STACK)
+                     "gorgesteam": 1}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -3459,6 +3471,12 @@ def export(data, out_dir, holes=()):
     # project), the wheel carrying the shortcut's planks under them: after the decks
     props = lay_gorge_works(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL, decks,
                             SEED + 3400)
+    # Its enriched decor (gorge_machines.py): the great gears on its cliffs, its pipes,
+    # gantries, stacks, engines, boilers, valves and vents and their steam, off the
+    # track, its decks and the wall's sheet: after the works (their tower and gear
+    # block steam too)
+    props = lay_gorge_machines(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
+                               SEED + 3700)
     # (the gorge's flanks' scree given back to the desert, once the wildlife is placed)
     fin["biome"] = paint_scree(fin["biome"], fin, names)
     biomes = fin["biome"].astype(np.uint8)

@@ -1484,6 +1484,33 @@ works`). `python tools/hub/gorge_works.py [island dir]` checks an exported islan
 Left: the shortcut's checkpoint rule, deep pools, the decals' weight on phones (see
 GORGE_NOTES.md, step 8).
 
+**Enriched decor (`gorge_machines.py`)**: laid after the works (`lay_gorge_machines`,
+SEED + 3700), checked by check_island.py (`gorge machines`); `python
+tools/hub/gorge_machines.py DIR [--write]` re-lays them on an exported island.
+
+- **Pieces** (74): `gorgeworks` variants CLIFF 64 (a great gear half set in the
+  rock) + PINION 128 / IDLER 256 (its meshing train), FRAME 512, STACK 1024, ENGINE
+  2048 (beam engine), GANTRY 4096 (pipes over the track); `gorgeprop` WALLPIPE 128,
+  DROP 256, GAUGE 512, VENT 1024, BOILER 2048, PISTON 4096. Placed from constants
+  (CLIFF_PIECES, DROPS, WALL_RUNS, GROUND_WORKS, GROUND_PROPS, GAUGES, VENTS); a gear
+  is walked onto its rock (`_foot`).
+- **Steam**: `gorgesteam`, the last of PROP_TYPES: low-poly puffs baked at each
+  mouth (`hubPuff`: the mouth and 1 + kind + phase) and moved by hub-props.ts
+  `steamMaterial` (rise, drift with the wind, grow, fade; STEAM_KINDS: plume, jet,
+  vent, side jet; every period divides TIME_WRAP). Its variant bits follow the host
+  (`STEAM_OF`); the step-6 tower and gear block get theirs too.
+- **Motion**: `worksMaterial` serves both gorgeworks and gorgeprop; hubTurn.z
+  ROCK 200+ω (swing), SLIDE_Z 300+ω / SLIDE_X 400+ω (slide, hubTurn.x amplitude, .y
+  phase) besides turns and wind.
+- **Check**: every piece there; no drawn box on the road, the bridges, the decks,
+  the wall's sheet nor in the water; even ground under solids; pieces with no solid
+  18 px over the ground or more; the gantries' lowest pipe 40 px or more over the
+  road under them (68 today); the gears' faces half out of the rock at least, rock
+  behind; steam on a host. check_island.py also lets the gantries and their valve's
+  steam over the road (ON_ROAD_VARIANTS).
+- **Landmarks**: `gorgeworks` 64 | 1024, `gorgesteam` 1. **Lights**: `light_spots`
+  (gantry lanterns, boiler fires) in gorge_works.py `light`'s box.
+
 ### The crystal waste (`crystal_waste.py`)
 
 A third biome cut out of the desert (BIOMES `crystalwaste`, « Désert de cristaux »:

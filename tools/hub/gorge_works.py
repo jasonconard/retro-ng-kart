@@ -223,6 +223,10 @@ def light(cell, exposure, strongest):
              for variant, x, y, _, scale in SMALL if variant == LANTERN]
     spots += [(x, y, LANTERN_TINT, LANTERN_POWER, LANTERN_SPREAD)
               for x, y in lantern_spots()]
+    # (the enriched decor's: its gantries' lanterns, its boilers' fires,
+    # gorge_machines.py)
+    from gorge_machines import light_spots
+    spots += [(x, y, LIGHT_TINT, LIGHT_POWER, LIGHT_SPREAD) for x, y in light_spots()]
     return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
 
 
@@ -265,8 +269,14 @@ def check(info, h, attrs, props):
         return ["the gorge's works: no %s among the island's prop types" %
                 " nor ".join(TYPES)], report
     decks = info.get("decks", [])
-    mine = [p for p in props if types[p[0]] in TYPES]
     want = pieces(types, h, cell, decks, 0)
+    # (its own pieces: the enriched decor's variants and pipe run apart,
+    # gorge_machines.py)
+    ours = {(p[0], p[1], p[2], p[5]) for p in want}
+    mine = [p for p in props if types[p[0]] in TYPES and (
+        (p[0], p[1], p[2], p[5]) in ours or not (
+            (types[p[0]] == TYPES[0] and p[5] >= 64) or
+            (types[p[0]] == TYPES[1] and (p[5] >= 128 or p[5] == PIPE))))]
     if sorted((p[0], p[1], p[2], p[5]) for p in mine) != \
             sorted((p[0], p[1], p[2], p[5]) for p in want):
         problems.append("the gorge's works: %d pieces on the island, %d wanted (or "
