@@ -3564,6 +3564,77 @@ describe("hub props: Gorge rouage's copper mine", () => {
     expect(Math.max(...floor.map(([, , z]) => z))).toBeLessThan(0.3);
   });
 
+  it("runs its lift's cage clear of its shaft, its beams and its cable (all its course)", () => {
+    // The shaft's piece as the island lays it (gorge_mine.py: SHAFT | END | HEAP_L |
+    // LIFT): every face standing still (not the cage, its cable's foot, the pulley)
+    // must stay out of the box the cage sweeps from its lowest to its highest (its
+    // floor, posts, chains and hook), 0.15 units round it (no beam, rung, wall or
+    // cable through it, anywhere on its run)
+    const { bits, life } = GORGE_MINE;
+    const variant = bits.shaft | bits.end | bits.heapLeft | bits.lift;
+    const geometry = propModel("gorgemine");
+    const part = geometry?.getAttribute("hubPart");
+    const mine = geometry?.getAttribute("hubMine");
+    const position = geometry?.getAttribute("position");
+    const { low, rise, cage, middle } = life.lift;
+    const margin = 0.15;
+    const lo = [
+      middle[0] - cage[0] / 2 - margin,
+      middle[1] - cage[1] / 2 - margin,
+      low - margin,
+    ];
+    const hi = [
+      middle[0] + cage[0] / 2 + margin,
+      middle[1] + cage[1] / 2 + margin,
+      low + cage[2] + 1.6 + 0.35 + rise + margin,
+    ];
+    let moving = 0;
+    const through: string[] = [];
+    for (let i = 0; i + 2 < (position?.count ?? 0); i += 3) {
+      const bit = part?.getX(i) ?? 0;
+      if (bit !== 0 && (variant & bit) === 0) {
+        continue;
+      }
+      if ((mine?.getX(i) ?? 0) !== 0) {
+        moving++;
+        continue;
+      }
+      let poly: number[][] = [i, i + 1, i + 2].map((j) => [
+        position?.getX(j) ?? 0,
+        position?.getY(j) ?? 0,
+        position?.getZ(j) ?? 0,
+      ]);
+      // (the triangle clipped by the box's six planes: anything left is in it)
+      for (let axis = 0; axis < 3 && poly.length > 0; axis++) {
+        for (const [bound, sign] of [
+          [lo[axis], 1],
+          [hi[axis], -1],
+        ]) {
+          const inside = (p: number[]) => sign * (p[axis] - bound) > 0;
+          const out: number[][] = [];
+          poly.forEach((p, k) => {
+            const q = poly[(k + 1) % poly.length];
+            if (inside(p)) {
+              out.push(p);
+            }
+            if (inside(p) !== inside(q)) {
+              const t = (bound - p[axis]) / (q[axis] - p[axis]);
+              out.push(p.map((v, a) => v + (q[a] - v) * t));
+            }
+          });
+          poly = out;
+        }
+      }
+      if (poly.length >= 3) {
+        through.push(
+          `${bit} ${JSON.stringify(poly[0].map((v) => +v.toFixed(2)))}`
+        );
+      }
+    }
+    expect(moving).toBeGreaterThan(100);
+    expect(through.length, through.slice(0, 6).join("\n")).toBe(0);
+  });
+
   it("keeps gorge_mine.py's life bits (ROLLING, LIFT, DRIPS) as its own", async () => {
     const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
       readFileSync(path: string, encoding: string): string;

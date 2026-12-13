@@ -23,6 +23,12 @@ export const CAVE_BAT_SCARE = {
 export const SCARE_REACH = 50;
 /** s: while the kart stays near, the cloud keeps flying (its clock held here) */
 const HOLD = 1;
+/**
+ * s: the notebook finds a colony only flying this long (all four off their roost,
+ * CAVE_BAT_MOTION: one after the other 0.18 s apart, out in 0.6 s), its cloud framed
+ * by the discovery's mirror; less than HOLD (held there while the kart stays)
+ */
+export const SEEN_FLYING = 0.8;
 /** The colonies looked up within this distance of the kart (map px) */
 const LOOK_REACH = 420;
 /** ... again when the kart moved this far, or after this long (s: the regions load) */
@@ -57,6 +63,8 @@ export class MineBats {
   private readonly flying = new Map<string, number>();
   private lookAt: [number, number, number] = [Infinity, Infinity, -Infinity];
   private time = 0;
+  /** The kart's ground at the last update (px) */
+  private kartH = -Infinity;
 
   constructor(private readonly island: Island) {
     this.type = island.info.propTypes.indexOf("bat");
@@ -77,6 +85,7 @@ export class MineBats {
       return;
     }
     this.time += dt;
+    this.kartH = h;
     const now = HUB_TIME.uHubTime.value;
     if (near) {
       const [lx, ly, lt] = this.lookAt;
@@ -127,9 +136,41 @@ export class MineBats {
     }
   }
 
+  /**
+   * The colony at map (x, y) (its prop's foot) flying now: the hub's clock and how
+   * long it has been flying (s), null if hung (the discovery's mirror on its cloud)
+   */
+  flight(x: number, y: number): readonly [number, number] | null {
+    const at = this.flying.get(`${x},${y}`);
+    if (at === undefined) {
+      return null;
+    }
+    const now = HUB_TIME.uHubTime.value;
+    return [now, elapsed(now, at)];
+  }
+
+  /**
+   * Is the colony at map (x, y) to be found by the notebook: flying (SEEN_FLYING s at
+   * least: in a cloud, not hung) and the kart in its gallery (under its roof, not on
+   * the rock over the mine)
+   */
+  seenFlying(x: number, y: number): boolean {
+    const flight = this.flight(x, y);
+    const colony = this.colonies.find((c) => c.x === x && c.y === y);
+    return (
+      !!flight &&
+      !!colony &&
+      flight[1] >= SEEN_FLYING &&
+      flight[1] < CAVE_FLIGHT - 1.8 &&
+      this.kartH <= colony.floor + colony.roof &&
+      this.kartH >= colony.floor - 10
+    );
+  }
+
   /** Off (the hub left) */
   dispose() {
     this.flying.clear();
+    this.kartH = -Infinity;
     this.clear();
   }
 

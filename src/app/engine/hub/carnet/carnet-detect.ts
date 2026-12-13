@@ -143,6 +143,7 @@ export function faunaAround(
   x: number,
   y: number,
   night: number,
+  caveBatSeen: (prop: IslandProp) => boolean = () => false,
   radius = FAUNA_RADIUS
 ): FaunaSighting[] {
   const types = island.info.propTypes;
@@ -180,12 +181,12 @@ export function faunaAround(
           continue;
         }
         const sighting = propSighting(types[prop.type], prop);
-        // (the mine's bats: out at any hour, hung in the dark)
-        if (
-          sighting &&
-          (speciesShown(sighting.species, night) ||
-            isCaveBat(types[prop.type], prop.hue))
-        ) {
+        // (the mine's bats: out at any hour, but found only flying, the kart in
+        // their gallery: `caveBatSeen`, hub-mine-bats.ts seenFlying)
+        const shown = isCaveBat(types[prop.type], prop.hue)
+          ? caveBatSeen(prop)
+          : sighting && speciesShown(sighting.species, night);
+        if (sighting && shown) {
           seen.push(sighting);
         }
       }

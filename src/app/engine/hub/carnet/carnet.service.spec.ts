@@ -205,6 +205,25 @@ describe("Carnet de l'île", () => {
       const seen = faunaAround(island, 100, 100, 0);
       expect(seen.map((s) => s.species)).toEqual(["mouton"]);
     });
+
+    it("finds the mine's bats only when told they fly (hub-mine-bats.ts)", () => {
+      const props = [
+        { type: 0, x: 150, y: 150, scale: 0.6, rotation: 0, hue: 2 },
+        { type: 0, x: 170, y: 150, scale: 0.6, rotation: 0, hue: 1 },
+      ];
+      const island = {
+        info: { propTypes: ["bat"], region: 64, cell: 16 },
+        region: (rx: number, ry: number) =>
+          rx === 0 && ry === 0 ? { props } : undefined,
+      } as unknown as Island;
+      // (by night: the island's bat out, the mine's hung in the dark not)
+      expect(faunaAround(island, 100, 100, 1).map((s) => s.at?.x)).toEqual([
+        170,
+      ]);
+      expect(
+        faunaAround(island, 100, 100, 0, (p) => p.x === 150).map((s) => s.at?.x)
+      ).toEqual([150]);
+    });
   });
 
   it("keeps the notebook in the browser, reloads it", () => {

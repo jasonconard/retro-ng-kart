@@ -58,6 +58,29 @@ export function mirrorView(
     target.y + Math.sin(angle) * flat,
     target.z + distance * Math.sin(MIRROR_RISE)
   );
+  const hall = focus.hall;
+  if (hall) {
+    // (the mine's bats: in their gallery, never over the rock (the island's ground
+    // there) nor through a wall: the place kept within its box)
+    const dx = position.x - hall.x;
+    const dy = position.y - hall.y;
+    const along = clamp(
+      dx * hall.cos + dy * hall.sin,
+      hall.along[0],
+      hall.along[1]
+    );
+    const across = clamp(
+      -dx * hall.sin + dy * hall.cos,
+      -hall.across,
+      hall.across
+    );
+    position.set(
+      hall.x + along * hall.cos - across * hall.sin,
+      hall.y + along * hall.sin + across * hall.cos,
+      clamp(position.z, hall.z[0], hall.z[1])
+    );
+    return position.distanceTo(target);
+  }
   position.z = Math.max(
     position.z,
     groundAt(position.x, -position.y) +
@@ -65,6 +88,9 @@ export function mirrorView(
   );
   return distance;
 }
+
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(hi, v));
 
 /** The mirror's opacity at `now` (fading in from `start`, out before `end`) */
 export function mirrorAlpha(now: number, start: number, end: number): number {

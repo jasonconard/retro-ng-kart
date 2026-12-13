@@ -26,6 +26,23 @@ export interface FaunaFocus {
   y: number;
   z: number;
   radius: number;
+  /** Where the mirror's camera may stand (the mine's bats: their gallery), else anywhere */
+  hall?: FaunaHall | null;
+}
+
+/**
+ * A box the mirror's camera stays in (world): round a foot (x, y), turned (cos, sin:
+ * its `along` axis), from along[0] to along[1] along it, `across` either side, its
+ * height from z[0] to z[1]
+ */
+export interface FaunaHall {
+  x: number;
+  y: number;
+  cos: number;
+  sin: number;
+  along: readonly [number, number];
+  across: number;
+  z: readonly [number, number];
 }
 
 const TAU = 6.2831;
@@ -50,6 +67,17 @@ export interface FaunaTrack {
    * the kart kept as long as it is out
    */
   rank?: (k: number, seed: number, t: number) => number;
+  /**
+   * A cloud (the mine's bats): its middle watched, not one member; the radius framed
+   * round it at most (px)
+   */
+  cloud?: number;
+  /** Where the mirror's camera may stand (px from the prop's foot, turned with it) */
+  hall?: {
+    along: readonly [number, number];
+    across: number;
+    z: readonly [number, number];
+  };
   at: (
     k: number,
     seed: number,
@@ -270,17 +298,26 @@ export class FaunaTracker {
   private footZ = 0;
   private member = -1;
   private readonly point = new Vector3();
+  private readonly middle = new Vector3();
 
   get active(): boolean {
     return this.spot !== null;
   }
 
-  /** Follows the animal of `spot`, its prop's foot at the height `footZ`, its seed */
-  watch(spot: FaunaSpot, footZ: number, seed: number) {
+  /**
+   * Follows the animal of `spot`, its prop's foot at the height `footZ`, its seed (the
+   * mine's bats: their `flight`, the hub's clock and how long they have been flying)
+   */
+  watch(
+    spot: FaunaSpot,
+    footZ: number,
+    seed: number,
+    flight?: () => readonly [now: number, since: number] | null
+  ) {
     this.spot = spot;
-    // (the mine's bats: hung at their roost, out at any hour)
+    // (the mine's bats: their cloud, out at any hour)
     this.track = isCaveBat(spot.prop, spot.hue)
-      ? caveBatTrack(spot.hue ?? 0, spot.scale)
+      ? caveBatTrack(spot.hue ?? 0, spot.scale, flight)
       : (FAUNA_TRACKS[spot.prop] ?? DEFAULT_TRACK);
     this.seed = seed;
     this.footZ = footZ;
@@ -323,6 +360,12 @@ export class FaunaTracker {
     }
     const track = this.track;
     const point = this.point;
+    const focus = this.focus;
+    if (track.cloud) {
+      this.watchCloud(spot, track, t, night);
+      return;
+    }
+    focus.hall = null;
     let shown = this.member >= 0 && this.place(this.member, t, night, point);
     if (!shown || track.rank) {
       let best = -1;
@@ -345,11 +388,55 @@ export class FaunaTracker {
       this.member = Math.max(0, best);
       shown = this.place(this.member, t, night, point);
     }
-    const focus = this.focus;
     focus.x = point.x;
     focus.y = point.y;
     focus.z = point.z;
     focus.radius = track.radius * (spot.scale || 1);
+  }
+
+  /**
+   * A cloud: its members' middle, the radius holding them (CAVE_CLOUD at most: a
+   * short view), the box its camera stays in (its gallery)
+   */
+  private watchCloud(
+    spot: FaunaSpot,
+    track: FaunaTrack,
+    t: number,
+    night: number
+  ) {
+    const focus = this.focus;
+    const point = this.point;
+    const middle = this.middle.set(0, 0, 0);
+    for (let k = 0; k < track.members; k++) {
+      this.place(k, t, night, point);
+      middle.add(point);
+    }
+    middle.divideScalar(track.members);
+    let spread = 0;
+    for (let k = 0; k < track.members; k++) {
+      this.place(k, t, night, point);
+      spread = Math.max(spread, point.distanceTo(middle));
+    }
+    const scale = spot.scale || 1;
+    focus.x = middle.x;
+    focus.y = middle.y;
+    focus.z = middle.z;
+    focus.radius = Math.min(
+      track.cloud ?? Infinity,
+      spread + track.radius * scale
+    );
+    const hall = track.hall;
+    focus.hall = hall
+      ? {
+          x: spot.x,
+          y: -spot.y,
+          cos: Math.cos(spot.rotation ?? 0),
+          sin: Math.sin(spot.rotation ?? 0),
+          along: hall.along,
+          across: hall.across,
+          z: [this.footZ + hall.z[0], this.footZ + hall.z[1]],
+        }
+      : null;
   }
 }
 

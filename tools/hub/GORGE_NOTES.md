@@ -1092,3 +1092,48 @@ by the arrow keys under the trunk's colony): the bats hung, flying in the galler
 and the room, back on their roost 7 s after; the wagon moved between two captures;
 a drop falling, the ripples, the puddles; the cage coming down under the roof then up
 out of sight. Captures (main checkout): docs/nuit/gorge-rouage/vie-*.jpg.
+
+### La cage et la poutre, la découverte des chauves-souris (retours du joueur): done
+
+The position, the plan, the galleries, the pieces' places and the race are unchanged
+(the export gives the same island; races.json, gorge-bench.json identical); no new type.
+
+- **The lift through a beam**: the shaft's segment drew its timber set at its middle
+  (y 0), right under the hole: its cap (z 20.1-22.5 units, across the gallery) cut
+  through the cage at every height of its run (its floor 16 to 34, its top 23 to 41).
+  The set now stands toward the shaft's way in (GORGE_MINE.shaft.set: y 10, map
+  ~(19 790, 17 380)), off the hole (±6) and the cage (±4.2): the cage comes down the
+  hole into an open gallery. The cage itself unchanged (its floor 24 px over the
+  gallery's at its lowest, over a kart's camera).
+- **Check** (hub-props.spec.ts, "runs its lift's cage clear..."): the shaft piece's
+  variant (SHAFT | END | HEAP_L | LIFT), every face standing still clipped by the box the
+  cage sweeps from its lowest to its highest (floor, posts, chains, hook, 0.15 units
+  round): 0 faces in it (the beams, the lining, the ladder, the roof, the pulley and
+  the cable's still fall). With the set back at y 0: fails (the cap).
+- **The bats' discovery**: the notebook found the mine's bats hung, from anywhere
+  within FAUNA_RADIUS (220 px), the rock over the mine included, and the mirror aimed at
+  a hung bat from its usual orbit, lifted over the island's ground (the rock: the
+  camera in it or over it). Now (only the mine's bats: `isCaveBat`; the island's bats
+  and every other species unchanged):
+  - found only flying: faunaAround takes `caveBatSeen` (hub.service: MineBats
+    `seenFlying`): the colony scared, flying SEEN_FLYING 0.8 s at least (all four off
+    the roost) and not yet coming back (CAVE_FLIGHT - 1.8), the kart's ground in its
+    gallery (from its floor - 10 to under its roof): never from the rock over it;
+  - the mirror on the cloud: caveBatTrack follows the flight (CAVE_BAT_MOTION's places,
+    the hub's clock and the colony's take-off: MineBats `flight`), the tracker watches
+    the cloud's middle (FaunaTrack `cloud`: the 4 bats' mean, the radius holding them,
+    CAVE_CLOUD 9 px at most: a camera ~25 px away), its camera kept in a box of the
+    gallery (CAVE_BATS `hall`, px from the colony's foot: the trunk's end -64..12 along,
+    ±24 across, 8-26 over the floor; the vein room ±22, ±40, 10-36), never lifted over
+    the island's ground (hub-mirror.ts mirrorView, `focus.hall`).
+- **Specs**: hub-mine-bats.spec.ts (found only flying, not from the rock, not coming
+  back; the cloud's middle in its box, the camera in the hall for every turn, under
+  40 px), carnet.service.spec.ts (faunaAround: the mine's bats only when told).
+
+Seen in the game (Chrome, port 4324, noon, positions set by script, the kart driven by
+the arrow keys): the cage from its lowest (under the roof) to out of sight up the
+shaft, past no beam (the set now in front of the hole); on the rock over the trunk's
+colony (h 270) nothing found; driven east in the trunk under the colony: the take-off,
+the notebook's « Chauves-souris » 0.87 s later, the mirror in the gallery on the cloud.
+Captures (main checkout): docs/nuit/gorge-rouage/vie-fix-*.jpg (1-4 the lift, 5-7 the
+discovery and its mirror, 8 the rock over the mine).
