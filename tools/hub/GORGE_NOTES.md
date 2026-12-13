@@ -864,3 +864,52 @@ rock (171..302), one driven across the trunk on the rock follows it (271 -> 198)
 carnet logs the place on arrival; the « Lieu » panel shows the name. Not seen: the
 big map (M) (the site is the same kind as the five other places). Captures:
 docs/nuit/gorge-rouage/mine-*.jpg (main checkout).
+
+### Retouches (retours du joueur): done
+
+The position, the plan, the galleries and the race are unchanged.
+
+- **Real lights** (hub-lamps.ts): the shaders have no three.js lights (MeshBasicMaterial
+  lit by `litByHub`): a three.js PointLight would light nothing. So the lanterns are
+  local lights in the hub's shared shader, as the kart's headlights: `uLocalLights`,
+  a FIXED array of HUB_LOCAL_LIGHTS = 6 (never a recompile), the first `uLocalOn.x`
+  in use: the profile's `localLights` (phone 3, tablet 4, desktop and ultra 6).
+  HubLamps hangs them on the lanterns nearest the kart (GORGE_MINE.lanterns, looked up
+  every 0.5 s / 24 px in the regions loaded), each fading in or out over 0.45 s as the
+  kart drives (no jump). Amber (1, 0.6, 0.27), reach 140 px, falling with the distance
+  (k² / (1 + 0.00018 d²)), the facet's incidence; nothing over the rock (z cut). On
+  only within 180 px of the galleries' box and under its top (h <= floor + roof + 20):
+  a kart on the rock or anywhere else pays one uniform test per fragment. Under the
+  rock (the galleries' box, `uUnderBox`, soft 24 px inward, not past the mouth) the sun
+  and moon are kept out (12 %) and the ambient lowered (42 %): the lanterns make the
+  light by day as by night; out of it (the mouth's two lanterns on the bank and the
+  cliffs) their light is 20 % by day, all of it at night. The kart's sprite is tinted
+  the same way (`tint`). The painted pools are gone.
+- **Rubble** (bits 16..20 of `gorgemine`, no new instance: drawn in the pieces' own
+  frames): heaps at a segment's wall's foot (left / right), blocks in two of the three
+  junctions' corners, rock fallen in both rooms' back corners and blocks by their
+  walls, the trunk's end caved in at its corners (piles up to 21 px, taluses, a broken
+  cap, a hole in the roof with rocks hanging over the kart's head). Their parts over
+  2 px are within the capsules GORGE_MINE.rubble / gorge_mine.RUBBLE, all >= 1.5 px off
+  every lane (check: 26 capsules, 2.0 px); only low gravel reaches a lane. No solid in
+  the mine (nothing to stop the kart). `SEED + 4200` for the choices.
+- **Ore**: no glowing streaks: small clusters (a rock boss half in the wall, 4-6 dull
+  copper nuggets with a lighter tip, one of verdigris now and then), 2 per segment
+  wall, 6 + 4 in the vein room. More walls with ore (the shaft's first segment, the
+  wagons' gallery).
+- **Wagons** at the kart's scale (its sprite 7.5 px): tub 7 x 9 units (10.5 x 13.5 px),
+  rim 5.1 units (7.7 px, was ~13), its load ~9 px; the rails' gauge unchanged (±3). The
+  wagon outside's solid [3.9, 5] (was [4.4, 6.2]). The Fonderie froide's wagons are
+  another model (gorgehouse `wagon` on minecart rails): not touched.
+- **Cost**: the model 9 168 vertices (was 5 067), 20 instances: +27 k triangles drawn
+  wherever the mine is in range (the hidden parts degenerate), the same draw calls.
+  Measured (desktop, Chrome, 120 Hz screen): in the mine 121 fps / 81 calls, on the
+  gorge's track 121 fps / 90 calls, before and after (vsync-bound both); triangles
+  522 k -> 549 k.
+
+Seen in the game (Chrome, port 4320, 150cc): the whole mine driven by a scripted
+autopilot (waypoints, the heading set each frame), along its lanes' middles and their
+edges, into the rooms' and the caved-in end's corners: never stuck, floor 100-102.
+The lights followed the kart (logged: slots fading 0..1, the kart's tint changing by
+0.07 at most per 50 ms). Captures (main checkout): docs/nuit/gorge-rouage/
+mine2-avant-*.jpg, mine2-apres-*.jpg.
