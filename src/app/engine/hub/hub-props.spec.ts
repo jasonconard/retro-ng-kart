@@ -3320,11 +3320,74 @@ describe("hub props: Gorge rouage's copper mine", () => {
     ]) {
       expect(piece(bit).inLane, String(bit)).toBe(0);
     }
-    expect(piece(bits.seg).x).toBeLessThanOrEqual(wall + 0.1);
-    expect(piece(bits.junction).x).toBeLessThanOrEqual(wall + 0.1);
+    // (the floor a little under the walls)
+    expect(piece(bits.seg).x).toBeLessThanOrEqual(wall + 0.5);
+    expect(piece(bits.junction).x).toBeLessThanOrEqual(wall + 0.5);
     expect(piece(bits.room).x).toBeLessThanOrEqual(room.wall + 0.1);
     // (the shaft's ray of daylight is light only: in the lane, no wall)
     expect(piece(bits.shaft).z).toBeGreaterThan(GORGE_MINE.roof + 20);
+  });
+
+  it("closes its shells up to their openings (GORGE_MINE.ports): no slit at a joint", () => {
+    const { wall, roof } = GORGE_MINE;
+    for (const [bit, x, y, nx, ny] of GORGE_MINE.ports) {
+      const { points } = piece(bit);
+      // (the opening's four corners: its walls' edges there, on the floor, under the
+      // roof)
+      for (const side of [-1, 1]) {
+        for (const z of [0, roof]) {
+          const cx = x - ny * side * wall;
+          const cy = y + nx * side * wall;
+          const near = points.some(
+            ([px, py, pz]) =>
+              Math.abs(px - cx) < 0.05 &&
+              Math.abs(py - cy) < 0.05 &&
+              Math.abs(pz - z) < 0.05
+          );
+          expect(near, `${bit} ${cx} ${cy} ${z}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("curves its switches' rails end to end into the branch", () => {
+    const { bits, wall, points } = GORGE_MINE;
+    const rails = piece(bits.junction).points.filter(
+      ([, , z]) => Math.abs(z - 0.84) < 0.01
+    );
+    // (each rail's head: its pieces' corners, two per joint between them)
+    expect(rails.length).toBeGreaterThanOrEqual(2 * points * 4);
+    // (from the trunk's rails at y = wall to the branch's at x = -wall)
+    for (const [ex, ey] of [
+      [-3, wall],
+      [3, wall],
+      [-wall, 3],
+      [-wall, -3],
+    ]) {
+      expect(
+        rails.some(([x, y]) => Math.hypot(x - ex, y - ey) < 0.35),
+        `${ex} ${ey}`
+      ).toBe(true);
+    }
+    // (on the quarter circles round (-wall, wall), 3 either side of the track's)
+    for (const [x, y] of rails) {
+      const r = Math.hypot(x + wall, y - wall);
+      expect(
+        Math.min(Math.abs(r - wall + 3), Math.abs(r - wall - 3))
+      ).toBeLessThan(0.31);
+    }
+  });
+
+  it("lays ground in front of its mouth, over the portal's strip", () => {
+    const { bits, apron } = GORGE_MINE;
+    const ground = piece(bits.mouth).points.filter(
+      ([, y, z]) => y > 0 && z < 0.5
+    );
+    expect(
+      Math.max(...ground.map(([x]) => Math.abs(x)))
+    ).toBeGreaterThanOrEqual(apron[0]);
+    // (gorge_mine.py STRIP: 12 px out of the face, 1.5 px a unit)
+    expect(Math.max(...ground.map(([, y]) => y)) * 1.5).toBeGreaterThan(12);
   });
 
   it("glows its lanterns only: their light is real, its ore dull", () => {
