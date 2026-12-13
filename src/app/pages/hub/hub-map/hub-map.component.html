@@ -157,6 +157,17 @@
       <div class="chip kart-at ctl">
         <b>Kart</b><span>x {{ coord(k.x) }}</span
         ><span>y {{ coord(k.y) }}</span>
+        @if (kartZ() !== null) {
+          <span>z {{ coord(kartZ() ?? 0) }}</span>
+        }
+        <button
+          type="button"
+          class="copy"
+          aria-label="Copier les coordonnées du kart"
+          (click)="copyKart()"
+        >
+          {{ copied() ? "Copié" : "Copier" }}
+        </button>
       </div>
     }
     <div class="chip cursor-at ctl" aria-live="off">

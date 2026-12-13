@@ -159,6 +159,29 @@ export class HubMapComponent {
   readonly nearest = signal<{ x: number; y: number } | null>(null);
   readonly busy = signal(false);
   readonly kartAt = signal(this.hub.position(true));
+  /** The kart's height (z, px), shown beside its x and y */
+  readonly kartZ = signal(this.hub.height());
+  /** The kart's coordinates just copied (the button says so for a moment) */
+  readonly copied = signal(false);
+
+  /** Copies the kart's « x, y, z » to the clipboard, to hand on a place */
+  async copyKart() {
+    const k = this.kartAt();
+    if (!k) {
+      return;
+    }
+    const z = this.kartZ();
+    const text = [k.x, k.y, ...(z === null ? [] : [z])]
+      .map((v) => Math.round(v))
+      .join(", ");
+    try {
+      await navigator.clipboard.writeText(`(${text})`);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 1500);
+    } catch {
+      this.copied.set(false);
+    }
+  }
   readonly focus = this.maps.focus;
 
   /**

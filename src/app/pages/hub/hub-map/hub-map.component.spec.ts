@@ -24,6 +24,7 @@ class FakeHub {
   islandInfo = () => this.info;
   islandAsset = (name: string) => name;
   position = vi.fn(() => ({ x: 14_000, y: 10_000, rotation: 0 }));
+  height = vi.fn(() => 120);
   landAt = vi.fn<(x: number, y: number) => Promise<Spot>>((x, y) =>
     Promise.resolve({ x, y })
   );

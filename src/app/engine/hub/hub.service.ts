@@ -825,6 +825,11 @@ export class HubService {
    * `drawn`: where it is drawn, for the maps (climbing Toit Néon's tower: on its
    * façade, not in its lane's corridor in the meadow, hub-climb.ts)
    */
+  /** The kart's height (px, the ground or deck it is on), for the map's readout */
+  height(): number | null {
+    return this.player ? this.player.h : null;
+  }
+
   position(drawn = false): HubReturn | null {
     const player = this.player;
     if (!player) {

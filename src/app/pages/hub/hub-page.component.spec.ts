@@ -87,6 +87,7 @@ class FakeHub {
   cycleWeather = vi.fn();
   setDriver = vi.fn<(driver: Driver) => Promise<void>>(() => Promise.resolve());
   position = vi.fn(() => ({ x: 10, y: 20, rotation: 90 }));
+  height = vi.fn(() => 50);
   islandInfo = () => null;
   islandAsset = (name: string) => name;
   setDifficulty = vi.fn();
