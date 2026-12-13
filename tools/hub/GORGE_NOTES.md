@@ -606,3 +606,69 @@ Traps met:
   after an export: fetch them with `cache: "reload"` before reloading;
 - Difficulty is not the cylinder class: cc50 180, cc100 150, cc150 130, cc200 80.
 
+
+## Décor enrichi (machinery on the cliffs, pipes, steam): done
+
+`tools/hub/gorge_machines.py`, laid by island1_map.py after the works
+(`lay_gorge_machines`, SEED + 3700), checked by check_island.py (`gorge machines`);
+`python tools/hub/gorge_machines.py DIR [--write]` re-lays them on an exported copy
+in 2 s. Nothing on the race: races.json and gorge-bench.json are unchanged by the
+export; no new piece on the track, the decks, the wall's sheet or in the water.
+
+Pieces (74): 17 `gorgeworks`, 27 `gorgeprop`, 30 `gorgesteam`.
+
+- **Great gears on the cliffs** (`gorgeworks` CLIFF 64 + PINION 128 / IDLER 256,
+  FRAME 512 for a free-standing frame): a big toothed wheel half set in the rock,
+  with its meshing pinion and idler (same pitch, pitch circles touching, opposite
+  turns, whole turns in TIME_WRAP), bearing blocks.
+  8 of them: west cliff (19 352, 17 740) and wall corner (19 300, 18 462), east
+  cliff (20 775, 17 360 / 17 900 / 18 235), the massif (19 870, 17 845), the tunnel
+  (19 770, 17 128), a framed one on the plateau (20 900, 17 140). No solid (they hang
+  18 px or more over the ground, flat against the rock: checked 92–100 % of their face
+  out of the rock, rock behind).
+- **Pipes**: `gorgeprop` WALLPIPE 128 (72-unit brass/copper runs on brackets, 27 px
+  up, along the west and east cliffs and the cornice), DROP 256 (a pipe down the
+  cliff with a valve and a side steam jet), GAUGE 512 (a dial on a stand, its needle
+  rocking), VENT 1024 (a floor vent).
+- **Gantries** (`gorgeworks` GANTRY 4096): lattice towers off the road, a girder and
+  two mains over it, valve, gauges, two lanterns; the lowest pipe 68 px over the
+  road (check: ≥ 40), towers 62+ px from the axis (track half 52). Three: start
+  straight east of the bridge (19 840, 18 327), before the tunnel (19 714, 17 001),
+  cornice (19 132, 17 620).
+- **Stacks** (STACK 1024, a brick chimney 88 units high), 4; **beam engines**
+  (ENGINE 2048: rocking beam ROCK, rods SLIDE_Z, flywheel), 2; **boilers**
+  (`gorgeprop` BOILER 2048, firebox lit at night), 3; **horizontal engines**
+  (PISTON 4096: crosshead SLIDE_X, flywheel), 3.
+- **Steam** (`gorgesteam`, the one new type): puffs (low-poly blobs) baked at each
+  mouth, `hubPuff` = mouth + kind + phase; the vertex shader (steamMaterial) moves
+  each puff along its life: born at the mouth, rises (ease-out), drifts downwind
+  (the hub's wind), grows then shrinks to nothing; translucent (0.42), no depth
+  write, soft shading. Kinds (STEAM_KINDS): plume (6 s, stacks, tower, block, engine,
+  boiler stack), jet (1.5 s, opens 30 % of a 9 s cycle: gauges, gantry valve, boiler
+  dome), vent (4 s), side jet (1.2 s, 35 % of 8 s: the drops). Every period divides
+  TIME_WRAP. No particles, no texture.
+- **Moving**: `worksMaterial` (now shared by gorgeworks AND gorgeprop) reads
+  hubTurn.z: < 50 turn, 50–200 wind, ROCK 200+ω swing ±0.3 rad, SLIDE_Z 300+ω /
+  SLIDE_X 400+ω slide (hubTurn.x amplitude, .y phase).
+- **Solids** (island.ts SOLID_VARIANTS): stack 7.5, engine, gantry towers, boiler,
+  piston, drop foot, gauge, vent at their drawn size; cliff gears and wall pipes 0.
+- **Landmarks**: `gorgeworks` 64 | 1024 (great gears, stacks) and `gorgesteam` 1 (the
+  stacks' plumes). **Lights**: gantry lanterns and boiler fires in gorge_works.py
+  `light` (same glow box: GLOW_LIGHTS still 22).
+
+Cost: one new type (steam: +1 draw call where steam is in view); gorgeworks' model
+1 735 -> 3 117 triangles, gorgeprop 778 -> 1 484, gorgesteam < 800 (every instance
+runs the whole model: triangles = model × instances). Measured in the game
+(renderer.info, base export vs this one, same spots): +37 % (grid) to +50 %
+(cornice) triangles, +1 to +2 draw calls; 116–129 fps after on the dev machine
+(not measured before, not a phone). Data: +5.2 KB (props +2.1, landmarks +0.6, glow +2.5).
+
+Seen in the game (Chrome, port 4314): every section of the lap driven in a race of
+3 laps at 150cc (the player on the racing line by script): 3:23.23 (laps 70.1, 65.4,
+67.7 s), no carry, no fall, one wall hit at the tunnel's west portal (not a new
+piece); the gears turning (two captures 3 s apart), the plumes and jets moving; noon
+and night. Captures docs/nuit/gorge-rouage/deco-*.jpg (main checkout). By script:
+the placement check, the gantries' clearance, the gears out of the rock.
+
+Left: the steam is lit like the props at night (grey puffs, not glowing); no steam
+over the lacets' hairpin (no host there, only gears on the cliffs).
