@@ -89,6 +89,24 @@ const LAMP_VERTEX = /* glsl */ `
  */
 let biomeSlots = 16;
 
+/**
+ * The wetness per biome slot, packed four to a vector (a float array takes a whole
+ * uniform vector per slot: the ground's shader went over the 256 vectors of many
+ * Android phones' GPUs, and drew nothing): `uniform vec4 uHubWet[...]` and
+ * `float hubWetAt(int b)`
+ */
+export function hubWetGlsl(slots: number): string {
+  return `uniform vec4 uHubWet[${Math.ceil(slots / 4)}];
+float hubWetAt(int b) {
+  return uHubWet[b / 4][b - (b / 4) * 4];
+}`;
+}
+
+/** The wetness's values: four slots to a vector */
+function wetValues(slots: number): Float32Array {
+  return new Float32Array(Math.ceil(slots / 4) * 4);
+}
+
 /** The biome slots in the shaders now (the island's biomes + 1) */
 export function hubBiomeSlots(): number {
   return biomeSlots;
@@ -123,7 +141,7 @@ export const HUB_LIGHT = {
   uHubCover: {
     value: Array.from({ length: biomeSlots }, () => new Vector4(1, 1, 1, 0)),
   },
-  uHubWet: { value: new Float32Array(biomeSlots) },
+  uHubWet: { value: wetValues(biomeSlots) },
   /** The kart's headlights (hub-headlights.ts): the middle of its front (world) */
   uHeadPos: { value: new Vector3() },
   /** Their heading (xy, unit) and strength (z, 0: off) */
@@ -163,7 +181,7 @@ export function setHubBiomeCount(count: number) {
     { length: slots },
     () => new Vector4(1, 1, 1, 0)
   );
-  HUB_LIGHT.uHubWet.value = new Float32Array(slots);
+  HUB_LIGHT.uHubWet.value = wetValues(slots);
 }
 
 /**
@@ -455,7 +473,7 @@ export function litByHub<T extends MeshBasicMaterial>(
         flat varying vec3 vHubFacet;
         flat varying float vHubBiome;
         uniform vec4 uHubCover[${biomeSlots}];
-        uniform float uHubWet[${biomeSlots}];
+        ${hubWetGlsl(biomeSlots)}
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
         uniform vec3 uMoonDir;
@@ -500,7 +518,7 @@ export function litByHub<T extends MeshBasicMaterial>(
         hubNormal = normalize(mix(hubNormal, vec3(0.0, 0.0, 1.0), hubSoft * ${SOFT_UP.toFixed(2)}));
         int hubB = ${hubBiomeSlotGlsl("hubBiomeAt")};
         float hubDry = 1.0 - hubGlow;
-        diffuseColor.rgb *= 1.0 - 0.32 * uHubWet[hubB] * hubDry;
+        diffuseColor.rgb *= 1.0 - 0.32 * hubWetAt(hubB) * hubDry;
         vec4 hubCover = uHubCover[hubB];
         float hubUp = smoothstep(0.3, 0.85, hubNormal.z);
         // (in soft patches growing with the cover, the ground's texture showing through)

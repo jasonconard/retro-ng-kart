@@ -21,7 +21,13 @@ import {
   ATTR_WATER,
   IslandField,
 } from "./island";
-import { HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT, hubBiomeSlots } from "./hub-light";
+import {
+  HUB_GLOW,
+  HUB_GLOW_GLSL,
+  HUB_LIGHT,
+  hubBiomeSlots,
+  hubWetGlsl,
+} from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
@@ -313,7 +319,7 @@ uniform vec3 uCropTop[${kinds}];
 uniform vec3 uCropEar[${kinds}];
 uniform vec3 uCropGround[${kinds}];
 uniform vec4 uHubCover[${slots}];
-uniform float uHubWet[${slots}];
+${hubWetGlsl(slots)}
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uMoonDir;
@@ -369,7 +375,7 @@ const VERTEX_BODY = /* glsl */ `
     ? mix(uCropFoot[cK], uCropTop[cK], aPart.y)
     : uCropEar[cK] * (0.9 + 0.2 * aPart.y);
   cAlbedo *= (0.88 + 0.24 * iShape.z) * (1.0 + 0.07 * aPart.z);
-  float cWet = uHubWet[cB];
+  float cWet = hubWetAt(cB);
   cAlbedo *= 1.0 - 0.3 * cWet;
   cAlbedo = mix(cAlbedo, cCover.rgb, clamp(cCover.a * (0.2 + 0.9 * cUp), 0.0, 1.0));
   // (far away, the field's rows: they melt into them)

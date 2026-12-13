@@ -28,6 +28,7 @@ import {
   HUB_HEADLIGHT_GLSL,
   HUB_LIGHT,
   hubBiomeSlots,
+  hubWetGlsl,
   setHubBiomeCount,
 } from "./hub-light";
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
@@ -395,7 +396,7 @@ uniform vec3 uGrassTip[${slots}];
 uniform vec3 uGrassGround[${slots}];
 uniform vec4 uGrassSpeck[${slots}];
 uniform vec4 uHubCover[${slots}];
-uniform float uHubWet[${slots}];
+${hubWetGlsl(slots)}
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uMoonDir;
@@ -452,7 +453,7 @@ const VERTEX_BODY = /* glsl */ `
   vec4 gSpeck = uGrassSpeck[gB];
   gAlbedo = mix(gAlbedo, gSpeck.rgb,
     step(1.0 - gSpeck.a, iShape.z) * step(0.001, gSpeck.a) * (0.35 + 0.65 * gFlex));
-  float gWet = uHubWet[gB];
+  float gWet = hubWetAt(gB);
   gAlbedo *= 1.0 - 0.3 * gWet;
   // (the cover on the tips first)
   gAlbedo = mix(gAlbedo, gCover.rgb, clamp(gCover.a * (0.3 + 0.9 * gFlex), 0.0, 1.0));
