@@ -1688,7 +1688,13 @@ export class HubService {
           x,
           y,
           { clock: formatHour(this.clock.hour()), weather: this.weatherName() },
-          faunaAround(island, x, y, this.skyState.night)
+          faunaAround(
+            island,
+            x,
+            y,
+            this.skyState.night,
+            (bat) => this.mineBats?.seenFlying(bat.x, bat.y) ?? false
+          )
         );
       }
     }
@@ -1745,7 +1751,9 @@ export class HubService {
           (isCaveBat(at.prop, at.hue)
             ? tunnelFloorAt(this.island.info.tunnels, at.x, at.y)
             : this.island.heightAt(at.x, at.y)) - 0.5,
-          this.faunaSeeds.read(renderer, at.x, -at.y)
+          this.faunaSeeds.read(renderer, at.x, -at.y),
+          // (the mine's bats: their cloud followed in its flight)
+          () => this.mineBats?.flight(at.x, at.y) ?? null
         );
       } else {
         tracker.stop();

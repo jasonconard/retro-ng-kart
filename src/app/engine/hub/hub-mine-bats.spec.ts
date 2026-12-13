@@ -1,5 +1,12 @@
 import { Vector3 } from "three";
-import { CAVE_BAT_SCARE, MineBats, SCARE_REACH } from "./hub-mine-bats";
+import { FaunaTracker } from "./hub-fauna-track";
+import {
+  CAVE_BAT_SCARE,
+  MineBats,
+  SCARE_REACH,
+  SEEN_FLYING,
+} from "./hub-mine-bats";
+import { mirrorView } from "./hub-mirror";
 import { propGround } from "./hub-tunnels";
 import {
   CAVE_BAT_HUE,
@@ -102,6 +109,87 @@ describe("hub: the mine's bats", () => {
     bats.update(0.016, 1200, 500, 100, false);
     expect(bats.scared).toEqual([]);
     expect(slots.every((s) => s.w === 0)).toBe(true);
+  });
+
+  it("are found by the notebook only flying, the kart under them in the gallery", () => {
+    const { island, colony } = mine();
+    const bats = new MineBats(island);
+    at(10);
+    // (hung: not found, however near)
+    bats.update(0.016, 1100, 500, 100, true);
+    expect(bats.seenFlying(colony.x, colony.y)).toBe(false);
+    expect(bats.flight(colony.x, colony.y)).toBeNull();
+    // (just off: not yet, still leaving their roost)
+    bats.update(0.016, 1190, 500, 100, true);
+    expect(bats.seenFlying(colony.x, colony.y)).toBe(false);
+    // (in a cloud: found)
+    at(10 + SEEN_FLYING + 0.05);
+    bats.update(0.016, 1190, 500, 100, true);
+    expect(bats.flight(colony.x, colony.y)?.[1]).toBeCloseTo(
+      SEEN_FLYING + 0.05
+    );
+    expect(bats.seenFlying(colony.x, colony.y)).toBe(true);
+    // (the kart on the rock over them, the cloud still out: not from there)
+    bats.update(0.016, 1190, 500, 200, true);
+    expect(bats.seenFlying(colony.x, colony.y)).toBe(false);
+    // (coming back to their roost: no more)
+    at(10 + CAVE_FLIGHT - 1);
+    bats.update(0.016, 1050, 500, 100, true);
+    expect(bats.seenFlying(colony.x, colony.y)).toBe(false);
+    bats.dispose();
+  });
+
+  it("show their cloud in the mirror, from within the gallery", () => {
+    const { island, colony } = mine();
+    const bats = new MineBats(island);
+    at(20);
+    bats.update(0.016, 1170, 500, 100, true);
+    at(22.5);
+    bats.update(0.016, 1170, 500, 100, true);
+    const tracker = new FaunaTracker();
+    const spot = {
+      x: colony.x,
+      y: colony.y,
+      prop: "bat",
+      scale: colony.scale,
+      rotation: 0,
+      hue: CAVE_BAT_HUE,
+    };
+    tracker.watch(spot, 100, 0.3, () => bats.flight(colony.x, colony.y));
+    tracker.update(0, 0, 1170, -500, 100);
+    const { focus } = tracker;
+    const [kind] = CAVE_BATS;
+    // (the cloud's middle, in its box, under the roof: not one bat, not the roost)
+    expect(Math.abs(focus.x - colony.x)).toBeLessThan(kind.box[0]);
+    expect(Math.abs(focus.y + colony.y)).toBeLessThan(kind.box[1]);
+    expect(focus.z).toBeGreaterThan(100 + kind.low - 1);
+    expect(focus.z).toBeLessThan(100 + kind.high + 1);
+    expect(focus.radius).toBeLessThanOrEqual(12);
+    expect(focus.hall).toBeTruthy();
+    // (the camera near, in the gallery, never lifted over the rock (200) whatever
+    // its turn round the cloud)
+    const position = new Vector3();
+    const target = new Vector3();
+    for (let a = 0; a < 6.3; a += 0.3) {
+      mirrorView(focus, a, () => 200, position, target);
+      expect(position.z).toBeGreaterThanOrEqual(100 + kind.hall.z[0] - 1e-6);
+      expect(position.z).toBeLessThanOrEqual(100 + kind.hall.z[1] + 1e-6);
+      expect(Math.abs(position.y + colony.y)).toBeLessThanOrEqual(
+        kind.hall.across + 1e-6
+      );
+      expect(position.x - colony.x).toBeGreaterThanOrEqual(
+        kind.hall.along[0] - 1e-6
+      );
+      expect(position.x - colony.x).toBeLessThanOrEqual(
+        kind.hall.along[1] + 1e-6
+      );
+      expect(position.distanceTo(target)).toBeLessThan(40);
+    }
+    // (hung, no flight: at the roost, under the roof)
+    tracker.watch(spot, 100, 0.3, () => null);
+    tracker.update(0, 0, 1170, -500, 100);
+    expect(tracker.focus.z).toBeGreaterThan(100 + kind.roof - 2);
+    bats.dispose();
   });
 
   it("wraps with the hub's clock", () => {

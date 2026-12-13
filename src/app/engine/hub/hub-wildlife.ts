@@ -700,9 +700,29 @@ function bat(b: LowPolyBuilder, part: Part, k: number) {
  */
 export const CAVE_BAT_HUE = 2;
 export const CAVE_BATS = [
-  { roof: 33, box: [22, 14], low: 11, high: 27 },
-  { roof: 45, box: [16, 26], low: 12, high: 37 },
+  {
+    roof: 33,
+    box: [22, 14],
+    low: 11,
+    high: 27,
+    hall: { along: [-64, 12], across: 24, z: [8, 26] },
+  },
+  {
+    roof: 45,
+    box: [16, 26],
+    low: 12,
+    high: 37,
+    hall: { along: [-22, 22], across: 40, z: [10, 36] },
+  },
 ] as const;
+/**
+ * The discovery's mirror on a cloud (hub-mirror.ts): the cloud's radius it frames at
+ * most (px: a short view, the gallery is narrow). Per hue, CAVE_BATS' `hall`: where
+ * its camera may stand (px from the colony's foot, along x and across y as the box,
+ * and over its floor): in the gallery or the room, off its walls, their lanterns and
+ * timber, under the beams, on the kart's side (the trunk's end is caved in)
+ */
+export const CAVE_CLOUD = 9;
 /** s: a colony's flight, from its taking off to its last member hung again */
 export const CAVE_FLIGHT = 7;
 /** px: the roost of each of the four (along x, across y) */
@@ -724,18 +744,57 @@ const caveBat = (hue: number) =>
   CAVE_BATS[Math.min(CAVE_BATS.length - 1, Math.max(0, hue - CAVE_BAT_HUE))];
 
 /**
- * A mine's bat hung at its roost (model units, its prop's `scale` px each): for the
- * notebook's mirror (hub-fauna-track.ts), hung (the cloud not followed)
+ * A mine's bats (model units, its prop's `scale` px each), for the notebook's mirror
+ * (hub-fauna-track.ts): hung at their roost, or flying when `flight` tells the hub's
+ * clock and the colony's flight so far (s; null: hung): CAVE_BAT_MOTION's own places
+ * (KEEP IN STEP), the mirror framing the cloud (its middle) from within its gallery
  */
-export function caveBatTrack(hue: number, scale: number): FaunaTrack {
-  const { roof } = caveBat(hue);
+export function caveBatTrack(
+  hue: number,
+  scale: number,
+  flight?: () => readonly [now: number, since: number] | null
+): FaunaTrack {
+  const { roof, box, low, high, hall } = caveBat(hue);
   const s = scale || 1;
+  const smooth = (a: number, b: number, v: number) => {
+    const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
   return {
     members: 4,
     radius: 2.4,
-    at: (k, _seed, _t, _night, out) => {
+    cloud: CAVE_CLOUD,
+    hall,
+    at: (k, seed, _t, _night, out) => {
       const [x, y] = CAVE_ROOST[k % CAVE_ROOST.length];
-      out.set(x / s, y / s, roof / s - 0.7);
+      const hang = [x, y, roof - 0.7 * s];
+      const now = flight?.() ?? null;
+      if (!now) {
+        out.set(hang[0] / s, hang[1] / s, hang[2] / s);
+        return true;
+      }
+      const [time, since] = now;
+      const e = since - k * 0.18;
+      const f =
+        smooth(0, 0.6, e) * (1 - smooth(CAVE_FLIGHT - 1.8, CAVE_FLIGHT, e));
+      const u = time * 2.3 + k * 1.9 + seed * 6.2831;
+      const v = time * 1.7 + k * 2.7 + seed * 3.1;
+      const w = time * 5.3 + k * 4.1;
+      const fly = [
+        (0.78 * Math.sin(u) + 0.22 * Math.sin(w)) * box[0],
+        (0.78 * Math.cos(v) + 0.22 * Math.cos(w * 1.3)) * box[1],
+        low +
+          (high - low) *
+            (0.5 +
+              0.5 *
+                (0.7 * Math.sin(time * 1.9 + k * 1.3) +
+                  0.3 * Math.sin(w * 1.7))),
+      ];
+      out.set(
+        (hang[0] + (fly[0] - hang[0]) * f) / s,
+        (hang[1] + (fly[1] - hang[1]) * f) / s,
+        (hang[2] + (fly[2] - hang[2]) * f) / s
+      );
       return true;
     },
   };
