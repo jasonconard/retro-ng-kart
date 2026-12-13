@@ -7,7 +7,13 @@ import {
   tunnelFloorAt,
 } from "./hub-tunnels";
 import { propModel } from "./hub-props";
-import type { Island, IslandProp } from "./island";
+import {
+  SLOPED_PROPS,
+  propSlope,
+  propVariant,
+  type Island,
+  type IslandProp,
+} from "./island";
 
 /** A tunnel along x from 1000 to 1800 at y 500, its floor at 100; a mountain of 400 */
 const TUNNEL: IslandTunnel = {
@@ -124,6 +130,39 @@ describe("hub tunnels: the kart under the mountain", () => {
     expect(closed.sheltered(1400, 500)).toBe(false);
     closed.follow(950, 500, 100, false);
     expect(closed.sheltered(1400, 500)).toBe(true);
+  });
+
+  it("climbs a tunnel on a grade, its floor read on along it out of its portals", () => {
+    // (Gorge rouage's back way: 100 at portal a, 212 at b, 14 %)
+    const island = fakeIsland();
+    const climb: IslandTunnel = { ...TUNNEL, b: [1800, 500, 212] };
+    island.info.tunnels = [climb];
+    const terrain = new TunnelTerrain(island);
+    // (on its approach below portal a, on the grade: entered there)
+    terrain.follow(950, 500, 93, false);
+    expect(terrain.inside).toBe(0);
+    expect(terrain.heightAt(980, 500)).toBeCloseTo(97.2, 5);
+    expect(terrain.heightAt(1400, 500)).toBeCloseTo(156, 5);
+    expect(terrain.heightAt(1800, 500)).toBeCloseTo(212, 5);
+    expect(terrain.heightAt(1830, 500)).toBeCloseTo(216.2, 5);
+    expect(tunnelFloorAt([climb], 1400, 520)).toBeCloseTo(156, 5);
+    // (its props on the floor under them)
+    const section: IslandProp = {
+      type: 2,
+      x: 1600,
+      y: 500,
+      scale: 1,
+      rotation: 0,
+    };
+    expect(propGround(island, section)).toBeCloseTo(184, 5);
+    // (entered at the top too, out of portal b on the grade)
+    const down = new TunnelTerrain(island);
+    down.follow(1880, 500, 223.2, false);
+    expect(down.inside).toBe(0);
+    // (a kart on the mountain over portal b: not in it)
+    const over = new TunnelTerrain(island);
+    over.follow(1880, 500, 400, false);
+    expect(over.inside).toBe(-1);
   });
 
   describe("two open tunnels crossing, one over the other", () => {
@@ -267,6 +306,17 @@ describe("hub tunnels: the models", () => {
     for (const type of ["tunnel", "tunnelsection"]) {
       const geometry = propModel(type);
       expect(geometry?.getAttribute("position").count, type).toBeGreaterThan(0);
+    }
+  });
+
+  it("leans a climbing tunnel's portals and sections with its grade", () => {
+    // (gorge_back.py slope_hue: the variant under 32, the grade over it, no lift)
+    const hue = (8 | 16) + 32 * (64 + 14 + 128 * 32);
+    for (const type of ["tunnel", "tunnelsection"]) {
+      expect(propVariant(hue, SLOPED_PROPS[type] ?? 0), type).toBe(24);
+      expect(propSlope(hue, SLOPED_PROPS[type] ?? 0), type).toEqual([0.14, 0]);
+      // (the level tunnels' hue: no lean)
+      expect(propSlope(24, SLOPED_PROPS[type] ?? 0), type).toEqual([0, 0]);
     }
   });
 

@@ -374,6 +374,11 @@ def wildlife(heights, attrs, biomes, names, props, prop_types, decks, cell, seed
         y = j * cell + rng.uniform(-cell / 2, cell / 2, len(j))
         mine = []
         for k in order:
+            # (its foot as stored, whole px, in a cell of `where`: not jittered over a
+            # cell's edge into the water or onto the road)
+            jj, ii = int(round(int(y[k]) / cell)), int(round(int(x[k]) / cell))
+            if not where[min(jj, where.shape[0] - 1), min(ii, where.shape[1] - 1)]:
+                continue
             here = np.array([x[k], y[k]])
             if mine and np.min(np.hypot(*(np.array(mine) - here).T)) < spacing:
                 continue

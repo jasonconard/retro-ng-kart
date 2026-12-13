@@ -843,6 +843,15 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     rank: 3,
   },
   {
+    id: "tunnel-3",
+    type: "tunnel",
+    name: "Tunnel d'Ouarzim",
+    x: 21_048,
+    y: 16_920,
+    biome: "gorge",
+    rank: 3,
+  },
+  {
     id: "vikingvillage-1",
     type: "vikingvillage",
     name: "Skjaldvik",

@@ -40,6 +40,7 @@ from gorge_track import check as check_gorge_track
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
+from gorge_back import check as check_gorge_back
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -833,7 +834,8 @@ def main():
                                     "(%d, %d) %.0f px" % (i * cell, j * cell, h[j, i] - f)
                                     for j, i, f in list(zip(jj[low], ii[low],
                                                             floor[low]))[:6])))
-        # (its mouths: the approach's ground out of each portal at the floor's height)
+        # (its mouths: the approach's ground out of each portal at the floor's height,
+        # on along its grade: Gorge rouage's back way climbs, gorge_back.py)
         for (px, py, pz), sign in (((ax, ay, az), -1), ((bx, by, bz), 1)):
             along = np.arange(MOUTH_ALONG[0], MOUTH_ALONG[1] + 1, 4.0) * sign
             across = np.linspace(-MOUTH_ACROSS, MOUTH_ACROSS, 5)
@@ -841,7 +843,7 @@ def main():
             x = px + tt * ux - ss * uy
             y = py + tt * uy + ss * ux
             ground = ndimage.map_coordinates(h, [y.ravel() / cell, x.ravel() / cell], order=1)
-            off = np.abs(ground - pz).max()
+            off = np.abs(ground - (pz + (bz - az) / length * tt.ravel())).max()
             if off > MOUTH_LEVEL:
                 problems.append("the tunnel's mouth at (%d, %d): its approach %.1f px off "
                                 "its floor (%.0f px)" % (px, py, off, pz))
@@ -1029,6 +1031,12 @@ def main():
     # decks, the wall's sheet, nor in the water; each place reached driving from a road
     more, places_report = check_gorge_places(info, h, a, biomes, props)
     report["gorge places"] = places_report.get("places", "")
+    problems += more
+    # Its back way in (gorge_back.py): the tunnel climbing up through the east
+    # plateau's flank, its grade, the rock over it, its approaches on its line; the
+    # road from the desert road, its grade, joined at both ends; no tunnel across it
+    more, back_report = check_gorge_back(info, h, a, props, types, cell)
+    report["gorge back way"] = back_report.get("back way", "")
     problems += more
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
