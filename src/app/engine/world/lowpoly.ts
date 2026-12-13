@@ -114,6 +114,16 @@ export class LowPolyBuilder {
    * the glow's threshold (1.5)
    */
   gain = 1;
+  /**
+   * (hub) The pixel-art material of the faces being built (hub-materials.ts MATERIAL:
+   * a grain over their colors; 0, none: the glowing faces never), or picked by their
+   * color (`materialOf`, over it): the `hubMaterial` attribute, only on a model that
+   * has some
+   */
+  material = 0;
+  materialOf: Readonly<Record<string, number>> | null = null;
+  /** Each vertex's material, from the first face that had one (null: none yet) */
+  private materials: number[] | null = null;
 
   constructor(
     /** Height of the ground (the physics' relief) at a map position */
@@ -259,6 +269,12 @@ export class LowPolyBuilder {
       new Float32BufferAttribute(this.positions, 3)
     );
     geometry.setAttribute("color", new Float32BufferAttribute(this.colors, 3));
+    if (this.materials) {
+      geometry.setAttribute(
+        "hubMaterial",
+        new Float32BufferAttribute(this.materials, 1)
+      );
+    }
     geometry.computeBoundingSphere();
     const material = new MeshBasicMaterial({
       vertexColors: true,
@@ -883,6 +899,11 @@ export class LowPolyBuilder {
       (this.albedo && bright ? 2 : 0);
     const g = Math.min(top, this.color.g * shade * gain);
     const bl = Math.min(top, this.color.b * shade * gain);
+    const material = bright ? 0 : (this.materialOf?.[color] ?? this.material);
+    if (material !== 0 && !this.materials) {
+      this.materials = Array.from<number>({ length: this.vertexCount }).fill(0);
+    }
+    this.materials?.push(material, material, material);
     this.positions.push(...a, ...b, ...c);
     this.colors.push(r, g, bl, r, g, bl, r, g, bl);
   }

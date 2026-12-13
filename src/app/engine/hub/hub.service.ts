@@ -78,6 +78,7 @@ import {
   HubProfile,
   hubProfile,
 } from "./hub-profile";
+import { disposeHubMaterials, setHubMaterials } from "./hub-materials";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
 import { HubParticles } from "./weather/hub-particles";
 import {
@@ -494,6 +495,7 @@ export class HubService {
         this.profile.decalScale
       );
       setHubGlow(ISLAND, island.info.glow);
+      setHubMaterials(this.profile.materialGrain);
       // (the sites' names on the signposts' arrows)
       // (but a site no signpost points to, Gorge rouage's race: not one of the
       // generator's SITES, whose order the arrows' names follow)
@@ -939,6 +941,7 @@ export class HubService {
     this.island = null;
     disposeHubDecals();
     disposeHubGlow();
+    disposeHubMaterials();
     disposeSignpostSites();
   }
 
