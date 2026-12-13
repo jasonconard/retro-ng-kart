@@ -22916,9 +22916,6 @@ const MINE_ORE = "#8a4a2a";
 const MINE_TUB = "#8f4c28";
 /** A nugget's tip: the faint sheen of the copper */
 const MINE_COPPER_SHEEN = "#e3a06a";
-/** The air shaft's daylight (not glowing: dark at night) */
-const MINE_SKY = "#dfe9ee";
-const MINE_BEAM = "#efe3bb";
 const MINE_SIGN = "#2e2118";
 const MINE_IRON = "#2f2b28";
 
@@ -22956,6 +22953,8 @@ export const GORGE_MINE = {
   roof: 22,
   seg: 16,
   junction: 28,
+  /** A switch's rails: pieces along their quarter turn (mineSwitch) */
+  points: 16,
   room: { wall: 44, roof: 30, half: 24 },
   hood: 16,
   /**
@@ -22999,6 +22998,35 @@ export const GORGE_MINE = {
     [2048, -24.4, 3.4, 12],
     [2048, 24.4, 3.4, 12],
   ],
+  /**
+   * The openings of the pieces' shells (model units: the middle of the opening on the
+   * floor, its way out; `wall` either side, up to `roof`): [bit, x, y, nx, ny]. Each
+   * meets another piece's (gorge_mine.py PORTS, its check: the gap between them): a
+   * segment's two ends (the -y one shut by `end`), the shaft's way in, a junction's
+   * two ends and its branch, a room's way in (its front wall's opening, flush with its
+   * floor's edge), the mouth's way in (its front: the open air)
+   */
+  ports: [
+    [1, 0, 16, 0, 1],
+    [1, 0, -16, 0, -1],
+    [32, 0, 16, 0, 1],
+    [64, 0, 28, 0, 1],
+    [64, 0, -28, 0, -1],
+    [64, -22, 0, -1, 0],
+    [512, 0, 24, 0, 1],
+    [2048, 0, -16, 0, -1],
+  ],
+  /**
+   * The air shaft (its segment, `shaft`): the hole in the roof (half), its top over
+   * the floor, the foot of the daylight falling down it; the daylight's real light
+   * (hub-lamps.ts: a cold light under the hole, by day, a faint one by moonlight)
+   */
+  /**
+   * The ground the mouth lays in front of its face (half wide, out): over the island's
+   * facets left out there (gorge_mine.py STRIP: 12 px out, 42 px either side)
+   */
+  apron: [31, 9],
+  shaft: { hole: 6, top: 48, foot: [2, -2.5], light: [1, -1, 20] },
 } as const;
 
 /** A deterministic 0..1 of a point (the rock's roughness, the same for every piece) */
@@ -23065,12 +23093,14 @@ function mineWall(b: LowPolyBuilder, side: number, y0: number, y1: number) {
 
 /** A floor of beaten earth from y0 to y1, `half` wide, its two rails and sleepers */
 function mineFloor(b: LowPolyBuilder, half: number, y0: number, y1: number) {
+  // (a little under the walls: no hairline between their feet and its edge)
+  const under = half + 0.4;
   quad(
     b,
-    [-half, y0, 0],
-    [half, y0, 0],
-    [half, y1, 0],
-    [-half, y1, 0],
+    [-under, y0, 0],
+    [under, y0, 0],
+    [under, y1, 0],
+    [-under, y1, 0],
     MINE_FLOOR
   );
   mineRails(b, 0, y0, y1);
@@ -23242,13 +23272,13 @@ function mineSegment(b: LowPolyBuilder, roof = true) {
 
 /**
  * The segment under the air shaft: its roof open on a shaft lined with planks, up to
- * the daylight; a ray of it down to the floor (pale: dark at night), a ladder
+ * its top (dark: the daylight, its ray down to the floor and the dust in it are drawn
+ * over it by hub-lamps.ts, by the hour, with a real light under the hole), a ladder
  */
 function mineShaft(b: LowPolyBuilder) {
   const { wall, seg, roof } = GORGE_MINE;
+  const { hole, top } = GORGE_MINE.shaft;
   mineSegment(b, false);
-  const hole = 6;
-  const top = roof + 26;
   // (the roof round the hole)
   mineRoof(b, wall, -seg, -hole, roof);
   mineRoof(b, wall, hole, seg, roof);
@@ -23262,7 +23292,7 @@ function mineShaft(b: LowPolyBuilder) {
       MINE_PLANK[0]
     );
   }
-  // (the shaft's lining, the sky at its top)
+  // (the shaft's lining, its top)
   const corners: [number, number][] = [
     [-hole, -hole],
     [hole, -hole],
@@ -23287,32 +23317,7 @@ function mineShaft(b: LowPolyBuilder) {
     [hole, -hole, top],
     [hole, hole, top],
     [-hole, hole, top],
-    MINE_SKY
-  );
-  // (the ray: two thin crossed sheets leaning from the hole to the floor, its spot)
-  const foot: Vec = [2.5, -3, 0];
-  for (const [dx, dy] of [
-    [1, 0],
-    [0, 1],
-  ]) {
-    quad(
-      b,
-      [-dx * 4.5, -dy * 4.5, roof],
-      [dx * 4.5, dy * 4.5, roof],
-      [foot[0] + dx * 5.5, foot[1] + dy * 5.5, 0.3],
-      [foot[0] - dx * 5.5, foot[1] - dy * 5.5, 0.3],
-      MINE_BEAM,
-      false,
-      true
-    );
-  }
-  quad(
-    b,
-    [foot[0] - 6, foot[1] - 6, 0.15],
-    [foot[0] + 6, foot[1] - 6, 0.15],
-    [foot[0] + 6, foot[1] + 6, 0.15],
-    [foot[0] - 6, foot[1] + 6, 0.15],
-    MINE_BEAM
+    MINE_HOLE
   );
   // (a ladder up one side of the shaft)
   for (const y of [-2.2, 2.2]) {
@@ -23373,30 +23378,83 @@ function mineJunction(b: LowPolyBuilder) {
     b.box([wall - 1.3, y, 0], 2.2, 2.2, roof - 1.8, 0, MINE_TIMBER);
     b.box([0, y, roof - 1.9], wall * 2 - 0.4, 2.4, 1.85, 0, MINE_TIMBER);
   }
-  // (the switch: a pair of rails curving from the trunk's into the branch)
-  const curve: [number, number][] = [
-    [0, 12],
-    [-5, 5],
-    [-12, 0.6],
-    [-wall, 0],
-  ];
-  for (const r of [-3, 3]) {
-    for (let k = 0; k + 1 < curve.length; k++) {
-      const [x0, y0] = curve[k];
-      const [x1, y1] = curve[k + 1];
-      b.prism(
-        [x0 + r * 0.3, y0 + r, 0.5],
-        [x1, y1 + r, 0.5],
-        0.35,
-        0.35,
-        4,
-        MINE_RAIL
-      );
-    }
-  }
+  mineSwitch(b);
   // (the lantern and the board on the right wall, facing the branch)
   mineLamp(b, wall - 1.4, -6, -1);
   b.box([wall - 0.9, 6, 10], 0.6, 10, 4.2, 0, MINE_SIGN);
+}
+
+/**
+ * The switch of a junction (GORGE_MINE.points): a pair of rails leaving the trunk's
+ * track at y = wall and curving a quarter turn into the branch (its rails on the
+ * branch's at x = -wall), a circle round (-wall, wall), each rail cut in `points`
+ * short pieces end to end (its head and its inner side, as mineRails'), its blade
+ * tapering from nothing where it leaves the trunk's rail; its sleepers across the
+ * curve every 6 along it, a lever by the trunk's track
+ */
+function mineSwitch(b: LowPolyBuilder) {
+  const { wall, points } = GORGE_MINE;
+  const at = (radius: number, t: number, z: number): Vec => {
+    const a = (-t * Math.PI) / 2;
+    return [-wall + radius * Math.cos(a), wall + radius * Math.sin(a), z];
+  };
+  for (const r of [-3, 3]) {
+    const rail = wall + r;
+    // (its inner side: toward the track's middle)
+    const inside = -Math.sign(r);
+    for (let k = 0; k < points; k++) {
+      const t0 = k / points;
+      const t1 = (k + 1) / points;
+      // (the blade: from nothing to the rail's width over its first pieces)
+      const w0 = 0.3 * Math.min(1, k / 3);
+      const w1 = 0.3 * Math.min(1, (k + 1) / 3);
+      const z = 0.84;
+      quad(
+        b,
+        at(rail - w0, t0, z),
+        at(rail + w0, t0, z),
+        at(rail + w1, t1, z),
+        at(rail - w1, t1, z),
+        MINE_RAIL
+      );
+      quad(
+        b,
+        at(rail + inside * w0, t0, 0.2),
+        at(rail + inside * w1, t1, 0.2),
+        at(rail + inside * w1, t1, z),
+        at(rail + inside * w0, t0, z),
+        MINE_IRON
+      );
+    }
+  }
+  const length = (wall * Math.PI) / 2;
+  for (let s = 3; s < length - 1; s += 6) {
+    const t = s / length;
+    const a = (-t * Math.PI) / 2;
+    // (along the curve, across it)
+    const along: Vec = [-Math.sin(a) * 0.7, Math.cos(a) * 0.7, 0];
+    const p0 = at(wall - 4.4, t, 0.24);
+    const p1 = at(wall + 4.4, t, 0.24);
+    quad(
+      b,
+      [p0[0] - along[0], p0[1] - along[1], 0.24],
+      [p1[0] - along[0], p1[1] - along[1], 0.24],
+      [p1[0] + along[0], p1[1] + along[1], 0.24],
+      [p0[0] + along[0], p0[1] + along[1], 0.24],
+      MINE_SLEEPER
+    );
+  }
+  // (the lever by the right wall, off the lane)
+  b.box([wall - 2, 15, 0], 1.6, 2.4, 1.6, 0, MINE_TIMBER_DARK);
+  b.prism(
+    [wall - 2, 15, 1.5],
+    [wall - 2.4, 16.6, 5.2],
+    0.25,
+    0.25,
+    4,
+    MINE_IRON
+  );
+  b.blob([wall - 2.4, 16.6, 5.4], 0.5, 0.5, MINE_COPPER_DARK, 0.1);
 }
 
 /** The board's arrow (on the junction's right wall), toward its front (+1) or back */
@@ -23465,6 +23523,26 @@ function mineRoom(b: LowPolyBuilder) {
       MINE_ROCK_DARK
     );
   }
+  // (its opening's reveal, from the wall back to its floor's edge (y = half): the
+  // gallery's walls and roof, or the trunk's, meet it there, no slit between them)
+  for (const x of [-inner, inner]) {
+    quad(
+      b,
+      [x, y, 0],
+      [x, half, 0],
+      [x, half, low],
+      [x, y, low],
+      MINE_ROCK_DARK
+    );
+  }
+  quad(
+    b,
+    [-inner, y, low],
+    [inner, y, low],
+    [inner, half, low],
+    [-inner, half, low],
+    MINE_ROCK_DARK
+  );
   quad(
     b,
     [-wall, -half, 0],
@@ -23561,6 +23639,50 @@ function mineMouth(b: LowPolyBuilder) {
   ]) {
     b.blob([x, y, 0.6], r, r * 0.7, MINE_ROCK[1], 0.35);
   }
+  // (behind the reveal's top, over the hood's roof: shut, the rock's inside unseen)
+  quad(
+    b,
+    [-wall, -2, roof],
+    [wall, -2, roof],
+    [wall, -2, roof + 4],
+    [-wall, -2, roof + 4],
+    MINE_ROCK_DARK
+  );
+  // (the ground in front of the face: the island's facets of the portal's strip are
+  // left out there (gorge_mine.py STRIP: 12 px out of the face), its edge sunk under
+  // theirs beyond; rising from the hood's floor to the bank's (the props stand
+  // 0.5 px low))
+  const [ax, ay] = GORGE_MINE.apron;
+  quad(
+    b,
+    [-ax, 0, 0.04],
+    [ax, 0, 0.04],
+    [ax, ay, 0.36],
+    [-ax, ay, 0.36],
+    MINE_FLOOR
+  );
+  // (under the reveal, beside the hood's floor)
+  for (const [x0, x1] of [
+    [-open - 0.2, -wall],
+    [wall, open + 0.2],
+  ]) {
+    quad(
+      b,
+      [x0, -2, 0.04],
+      [x1, -2, 0.04],
+      [x1, 0, 0.04],
+      [x0, 0, 0.04],
+      MINE_FLOOR
+    );
+  }
+  quad(
+    b,
+    [-ax, ay, 0.36],
+    [ax, ay, 0.36],
+    [ax, ay + 2, -0.6],
+    [-ax, ay + 2, -0.6],
+    MINE_FLOOR
+  );
   // (the hood)
   mineWall(b, -1, -hood, -2);
   mineWall(b, 1, -hood, -2);

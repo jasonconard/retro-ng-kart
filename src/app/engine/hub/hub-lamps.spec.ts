@@ -1,5 +1,5 @@
 import { HUB_LIGHT, HUB_LOCAL_LIGHTS } from "./hub-light";
-import { HubLamps, LAMP_REACH, underBox } from "./hub-lamps";
+import { HubLamps, LAMP_REACH, SHAFT_MOON, underBox } from "./hub-lamps";
 import { GORGE_MINE } from "./hub-props";
 import type { IslandTunnel } from "./hub-tunnels";
 import type { Island, IslandProp } from "./island";
@@ -15,8 +15,8 @@ const TRUNK: IslandTunnel = {
   shut: [false, true],
 };
 
-function mineIsland(): Island {
-  const props: IslandProp[] = Array.from({ length: 10 }, (_, k) => ({
+function mineIsland(more: IslandProp[] = []): Island {
+  const lanterns: IslandProp[] = Array.from({ length: 10 }, (_, k) => ({
     type: 1,
     x: 1030 + k * 60,
     y: 500,
@@ -25,6 +25,7 @@ function mineIsland(): Island {
     rotation: Math.PI / 2,
     hue: GORGE_MINE.bits.seg | GORGE_MINE.bits.lamp,
   }));
+  const props = [...lanterns, ...more];
   return {
     info: { tunnels: [TRUNK], propTypes: ["pine", "gorgemine"] },
     heightAt: () => 220,
@@ -91,6 +92,62 @@ describe("hub lamps: the mine's lanterns' real lights", () => {
     const after = lamps.lights().map((l) => Math.round(l.x));
     expect(after).not.toEqual(before);
     expect(after.every((x) => Math.abs(x - 1200) < LAMP_REACH)).toBe(true);
+  });
+
+  it("lets the daylight down the air shaft by day, a faint glow by moonlight", () => {
+    const { shaft, end } = GORGE_MINE.bits;
+    const lamps = new HubLamps(
+      mineIsland([
+        {
+          type: 1,
+          x: 1250,
+          y: 500,
+          scale: 1.5,
+          rotation: Math.PI / 2,
+          hue: shaft | end,
+        },
+      ]),
+      6
+    );
+    const sun = HUB_LIGHT.uSunColor.value.clone();
+    const night = HUB_LIGHT.uNight.value;
+    try {
+      HUB_LIGHT.uSunColor.value.setRGB(0.62, 0.6, 0.54);
+      HUB_LIGHT.uNight.value = 0;
+      run(lamps, 1260, 500, 100);
+      const day = lamps.lights().find((l) => l.day);
+      expect(day).toBeTruthy();
+      expect(day?.w).toBeGreaterThan(0.9);
+      // (under the hole, over the floor: a cold light, negative in the shaders)
+      expect(Math.abs((day?.x ?? 0) - 1250)).toBeLessThan(5);
+      expect(day?.z).toBeGreaterThan(120);
+      const slots = HUB_LIGHT.uLocalLights.value.slice(
+        0,
+        HUB_LIGHT.uLocalOn.value.x
+      );
+      expect(slots.some((v) => v.w < 0)).toBe(true);
+      expect(lamps.ray.visible).toBe(true);
+      expect(lamps.ray.material.uniforms["uStrength"].value).toBeGreaterThan(
+        0.9
+      );
+      expect(lamps.ray.position.x).toBe(1250);
+      // (at night: the moon's faint glow only)
+      HUB_LIGHT.uSunColor.value.setRGB(0, 0, 0);
+      HUB_LIGHT.uNight.value = 1;
+      run(lamps, 1260, 500, 100);
+      const moon = lamps.lights().find((l) => l.day);
+      expect(moon?.w ?? 0).toBeLessThanOrEqual(SHAFT_MOON + 1e-6);
+      expect(
+        lamps.ray.material.uniforms["uStrength"].value
+      ).toBeLessThanOrEqual(SHAFT_MOON + 1e-6);
+      // (away: no ray)
+      run(lamps, 3000, 500, 100);
+      expect(lamps.ray.visible).toBe(false);
+    } finally {
+      HUB_LIGHT.uSunColor.value.copy(sun);
+      HUB_LIGHT.uNight.value = night;
+      lamps.dispose();
+    }
   });
 
   it("is off away from the mine and on the rock over it", () => {

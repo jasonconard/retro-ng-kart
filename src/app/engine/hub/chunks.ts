@@ -32,6 +32,7 @@ import {
   ATTR_LAVA,
   ATTR_PORTAL,
   ATTR_ROAD,
+  ATTR_TUNNEL,
   ATTR_WATER,
   Island,
   NO_BIOME,
@@ -50,6 +51,12 @@ import {
 export const CHUNK = 64;
 /** The skirts go down this far under a chunk's edges (map px) */
 const SKIRT = 60;
+/**
+ * ... over a tunnel's tube (ATTR_TUNNEL): no lower than this, the rock over it at
+ * least 60 px thick (Gorge rouage's mine: a chunk's edge crosses its air shaft's
+ * gallery, its skirt hung in it under the roof)
+ */
+export const TUNNEL_SKIRT = 20;
 /**
  * The roads near the kart are smooth ribbons laid on the ground (their cells drawn as
  * the biome under them), far away the cells are painted: the levels of detail up to
@@ -1547,8 +1554,20 @@ export class Chunks {
       }
       const top0: Xyz = [a0 * len, -b0 * len, hs[p0]];
       const top1: Xyz = [a1 * len, -b1 * len, hs[p1]];
+      // (over a tunnel: short, out of its gallery)
+      const depth =
+        ((as[p0] | as[p1]) & ATTR_TUNNEL) === 0 ? SKIRT : TUNNEL_SKIRT;
       if (w0 === w1) {
-        this.skirt(positions, colors, top0, top1, as[p0], at(p0), at(p1));
+        this.skirt(
+          positions,
+          colors,
+          top0,
+          top1,
+          as[p0],
+          at(p0),
+          at(p1),
+          depth
+        );
         continue;
       }
       // A shore on the edge: the land's wall up to the waterline, the water's beyond
@@ -1576,21 +1595,22 @@ export class Chunks {
     t1: Xyz,
     attr: number,
     shore0: [number, number],
-    shore1: [number, number]
+    shore1: [number, number],
+    depth = SKIRT
   ) {
     const quad = [
       ...t0,
       ...t1,
       t1[0],
       t1[1],
-      t1[2] - SKIRT,
+      t1[2] - depth,
       ...t0,
       t1[0],
       t1[1],
-      t1[2] - SKIRT,
+      t1[2] - depth,
       t0[0],
       t0[1],
-      t0[2] - SKIRT,
+      t0[2] - depth,
     ];
     const biome = attr & ATTR_BIOME;
     const water = (attr & ATTR_WATER) !== 0;

@@ -285,6 +285,11 @@ vec3 hubHeadlit(vec3 albedo, vec3 world, vec3 normal) {
 
 /** The local lights' color: a lantern's warm amber */
 export const LOCAL_LIGHT_COLOR = [1, 0.6, 0.27] as const;
+/**
+ * A daylight's (a local light of negative strength: the mine's air shaft, hub-lamps.ts):
+ * the sky's cold light
+ */
+export const DAYLIGHT_COLOR = [0.62, 0.78, 1] as const;
 /** How fast a local light falls with the distance (1 / (1 + k d²), times its reach's) */
 export const LOCAL_LIGHT_FALL = 0.000_18;
 /** In the underground: the sun's and the moon's light kept, the ambient's */
@@ -313,6 +318,7 @@ float hubUnder(vec3 world) {
 }
 vec3 hubLocalLight(vec3 world, vec3 normal) {
   float sum = 0.0;
+  float day = 0.0;
   for (int i = 0; i < ${HUB_LOCAL_LIGHTS}; i++) {
     if (float(i) >= uLocalOn.x) {
       break;
@@ -322,9 +328,17 @@ vec3 hubLocalLight(vec3 world, vec3 normal) {
     float d = length(to);
     float k = max(1.0 - d / uLocalOn.y, 0.0);
     float incidence = 0.3 + 0.7 * max(dot(normal, to / max(d, 1.0)), 0.0);
-    sum += lamp.w * k * k / (1.0 + d * d * ${LOCAL_LIGHT_FALL.toFixed(5)}) * incidence;
+    float light = abs(lamp.w) * k * k
+      / (1.0 + d * d * ${LOCAL_LIGHT_FALL.toFixed(5)}) * incidence;
+    // (a daylight: negative)
+    if (lamp.w < 0.0) {
+      day += light;
+    } else {
+      sum += light;
+    }
   }
-  return vec3(${LOCAL_LIGHT_COLOR.map((c) => c.toFixed(2)).join(", ")}) * sum
+  return (vec3(${LOCAL_LIGHT_COLOR.map((c) => c.toFixed(2)).join(", ")}) * sum
+    + vec3(${DAYLIGHT_COLOR.map((c) => c.toFixed(2)).join(", ")}) * day)
     * step(world.z, uLocalOn.z);
 }`;
 

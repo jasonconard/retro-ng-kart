@@ -913,3 +913,58 @@ edges, into the rooms' and the caved-in end's corners: never stuck, floor 100-10
 The lights followed the kart (logged: slots fading 0..1, the kart's tint changing by
 0.07 at most per 50 ms). Captures (main checkout): docs/nuit/gorge-rouage/
 mine2-avant-*.jpg, mine2-apres-*.jpg.
+
+### Cinq défauts (retours du joueur, 2nd round): done
+
+The position, the plan, the galleries, the pieces' places and the race are unchanged
+(races.json, gorge-bench.json identical); no new type.
+
+- **Floor seen through at the mouth**: the island's facets of the portal's strip
+  (STRIP: vertices flagged A_PORTAL at 12 px out of the face to 20 px in, cell 16 px)
+  are left out by chunks.ts, but the mouth piece laid no ground out of its face: a
+  12 px band of nothing between the bank and the hood's floor (the sky, the water seen
+  under it). The mouth now lays an apron (GORGE_MINE.apron: ±31 x 9 units, rising
+  from the hood's floor to the bank's level, the props standing 0.5 px low, its edge
+  sunk under the bank's facets), the ground under the reveal beside the hood's floor,
+  a back wall behind the reveal's top over the hood's roof; every gallery floor goes
+  0.4 under its walls (no hairline at their feet).
+- **Slits at the rooms' ways in** (the wagon room's, seen turning round at the far
+  end; the vein room's): a room's front wall stood at half - 0.5 (0.75 px inside the
+  room) while the gallery's walls and roof (or the trunk's) stopped at its floor's
+  edge: a 0.75 px slit up both sides and across the top. The room now closes its
+  opening with a reveal (jambs and soffit) back to its floor's edge. Every other joint
+  (segments, junctions and their branches, the mouth's hood, the shut ends) was exact.
+- **The shaft's daylight**: the two crossed opaque cream sheets and the painted spot
+  are gone. hub-shaft-ray.ts draws (one mesh, ~110 triangles, added light, no depth
+  written, one draw call, only when near) the sky at the shaft's top, a soft 10-sided
+  cone from the hole to the floor (fading down and toward its edges as seen), its pool
+  on the floor, 22 dust motes drifting down it; and HubLamps hangs a real cold light
+  (DAYLIGHT_COLOR, a local light of negative strength in the shared shader) under the
+  hole, on the floor and walls round its foot. Both follow the sun's light (its
+  luminance / 0.55: dimmer at the twilights and in a storm); at night only a moonlight
+  glow of 6 %. The shaft's top in the model is dark (the sky drawn over it).
+  Also found there: the chunk edge at map y 17 408 crosses the shaft's segment, and
+  the chunks' skirts (60 px) hung from the rock (170 px) into the gallery as a banded
+  panel; over a tunnel's tube (ATTR_TUNNEL) a skirt is now TUNNEL_SKIRT (20 px) deep.
+- **Switches**: the curve was three 4-sided prisms offset along y (crossing,
+  overlapping « sausages »). mineSwitch: a quarter circle round (-wall, wall) from the
+  trunk's track to the branch's, each rail 16 pieces end to end (head and inner side as
+  mineRails'), the blade tapering from nothing at the points, sleepers every 6 along
+  the curve, a lever by the wall. The only curves of the mine (the rooms' sidings and
+  the other rails are straight).
+- **Check** (gorge_mine.py PORTS / `joints`, in check_island.py's "gorge mine"): the
+  openings of every piece (a segment's ends, a junction's ends and branch, a room's
+  way in, the mouth's, the shaft's) turned onto the map; each must meet another
+  piece's facing it within JOINT_NEAR, the widest gap <= JOINT_GAP (0.05 px). Now: 24
+  joints, the widest 0.00 px (with the old room front: 0.75 px). hub-props.spec.ts
+  checks that the model's shells reach those openings (GORGE_MINE.ports, their four
+  corners), the switch's rails on their circles end to end, the apron over the strip.
+- **Cost**: the model 9 558 vertices (was 9 168: switches, apron, reveals, the beam
+  sheets gone), +2.6 k triangles drawn for its 20 instances; the ray 294 vertices (98
+  triangles) and one draw call, only near the shaft by day; the shader adds a sign
+  test per local light. Not measured in fps (the change is small).
+
+Seen in the game (Chrome, port 4321, positions set by script, before / after the same
+view): docs/nuit/gorge-rouage/mine3-<n>-avant.jpg, mine3-<n>-apres.jpg (main
+checkout): 1 the mouth (out, and in), 2 the wagon room's way in at night, 3 the vein
+room's, 4 the shaft by day and at night, 5 the first switch.

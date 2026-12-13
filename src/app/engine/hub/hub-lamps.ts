@@ -1,5 +1,6 @@
-import { Color } from "three";
+import { BufferGeometry, Color, Mesh, ShaderMaterial } from "three";
 import {
+  DAYLIGHT_COLOR,
   HUB_LIGHT,
   HUB_LOCAL_LIGHTS,
   LOCAL_LIGHT_COLOR,
@@ -8,6 +9,7 @@ import {
   UNDER_AMBIENT,
 } from "./hub-light";
 import { GORGE_MINE } from "./hub-props";
+import { shaftRay } from "./hub-shaft-ray";
 import { IslandTunnel, propGround } from "./hub-tunnels";
 import type { Island } from "./island";
 
@@ -38,6 +40,14 @@ const UNDER_LOW = -6;
 const UNDER_HIGH = 20;
 /** The kart (a sprite facing the camera): the share of a light's incidence it gets */
 const KART_INCIDENCE = 0.75;
+/**
+ * The daylight down the air shaft: its strength at noon (its light the sky's,
+ * DAYLIGHT_COLOR), the sun's light (luminance) that is a full day, the moonlight's
+ * share at night (a faint glow)
+ */
+export const SHAFT_STRENGTH = 1.8;
+const FULL_SUN = 0.55;
+export const SHAFT_MOON = 0.06;
 
 interface LampSlot {
   /** The lantern's key (its world place, rounded), "" free */
@@ -47,6 +57,8 @@ interface LampSlot {
   z: number;
   /** 0..1: its fade */
   w: number;
+  /** The daylight down the shaft (not a lantern) */
+  day: boolean;
 }
 
 /**
@@ -66,10 +78,16 @@ export class HubLamps {
   private readonly box: [number, number, number, number] | null = null;
   private readonly floor: number = 0;
   private readonly top: number = 0;
-  private lamps: { key: string; x: number; y: number; z: number }[] = [];
+  private lamps: Lamp[] = [];
+  /** The daylight's ray down the shaft (hub.service adds it to the scene) */
+  readonly ray: Mesh<BufferGeometry, ShaderMaterial> = shaftRay();
+  /** 0..1: the daylight now (the sun's, a little moonlight) */
+  private daylight = 0;
   private lookAt: [number, number, number] = [Infinity, Infinity, -Infinity];
   private time = 0;
   private on = 0;
+  /** A shaft among the pieces near the kart (its ray placed on it) */
+  private shaft = false;
 
   constructor(
     private readonly island: Island,
@@ -78,7 +96,7 @@ export class HubLamps {
     this.type = island.info.propTypes.indexOf(LAMP_TYPE);
     this.slots = Array.from(
       { length: Math.max(0, Math.min(HUB_LOCAL_LIGHTS, count)) },
-      () => ({ key: "", x: 0, y: 0, z: 0, w: 0 })
+      () => ({ key: "", x: 0, y: 0, z: 0, w: 0, day: false })
     );
     const galleries = (island.info.tunnels ?? []).filter(
       (t) => t.roof !== undefined
@@ -108,11 +126,17 @@ export class HubLamps {
     return this.on;
   }
 
-  /** The lights in use now: their world place and strength */
-  lights(): { x: number; y: number; z: number; w: number }[] {
+  /** The lights in use now: their world place and strength (a daylight's: `day`) */
+  lights(): { x: number; y: number; z: number; w: number; day: boolean }[] {
     return this.slots
       .filter((s) => s.key !== "" && s.w > 0)
-      .map((s) => ({ x: s.x, y: s.y, z: s.z, w: s.w * this.on }));
+      .map((s) => ({
+        x: s.x,
+        y: s.y,
+        z: s.z,
+        w: s.w * this.on * (s.day ? this.daylight : 1),
+        day: s.day,
+      }));
   }
 
   /** Each frame: the kart at map (x, y), its ground `h`; dt in s */
@@ -122,9 +146,11 @@ export class HubLamps {
     if (!box || this.slots.length === 0) {
       uniforms.uLocalOn.value.x = 0;
       uniforms.uLocalOn.value.w = 0;
+      this.ray.visible = false;
       return;
     }
     this.time += dt;
+    this.daylight = daylight();
     const [x0, y0, x1, y1] = box;
     const near =
       x >= x0 - NEAR &&
@@ -140,6 +166,7 @@ export class HubLamps {
       }
       uniforms.uLocalOn.value.x = 0;
       uniforms.uLocalOn.value.w = 0;
+      this.ray.visible = false;
       return;
     }
     const [lx, ly, lt] = this.lookAt;
@@ -182,13 +209,21 @@ export class HubLamps {
     }
     const values = uniforms.uLocalLights.value;
     this.slots.forEach((slot, i) => {
+      // (the daylight: negative, the sky's color, by the hour)
+      const strength = slot.day
+        ? -this.daylight * SHAFT_STRENGTH
+        : LAMP_STRENGTH;
       values[i].set(
         slot.x,
         slot.y,
         slot.z,
-        slot.key === "" ? 0 : slot.w * this.on * LAMP_STRENGTH
+        slot.key === "" ? 0 : slot.w * this.on * strength
       );
     });
+    const ray = this.ray;
+    ray.material.uniforms["uStrength"].value = this.on * this.daylight;
+    ray.material.uniforms["uTime"].value = this.time % 3600;
+    ray.visible = this.on > 0 && this.daylight > 0.005 && this.shaft;
     uniforms.uLocalOn.value.set(
       this.slots.length,
       LAMP_REACH,
@@ -215,26 +250,38 @@ export class HubLamps {
       (z >= this.floor + UNDER_LOW && z <= this.top ? 1 : 0);
     out.multiplyScalar(1 - this.on * inside * (1 - UNDER_AMBIENT));
     let sum = 0;
+    let day = 0;
     for (const slot of this.slots) {
       if (slot.key === "" || slot.w <= 0) {
         continue;
       }
       const d = Math.hypot(slot.x - x, slot.y - y, slot.z - z);
       const k = Math.max(1 - d / LAMP_REACH, 0);
-      sum +=
-        ((slot.w * this.on * LAMP_STRENGTH * k * k) /
+      const light =
+        ((slot.w *
+          this.on *
+          (slot.day ? this.daylight * SHAFT_STRENGTH : LAMP_STRENGTH) *
+          k *
+          k) /
           (1 + d * d * LOCAL_LIGHT_FALL)) *
         KART_INCIDENCE;
+      if (slot.day) {
+        day += light;
+      } else {
+        sum += light;
+      }
     }
     // (out of the rock, in the sun, the lanterns hardly show: as in the shader)
     const under = this.on * inside;
-    sum *=
+    const share =
       under +
       (1 - under) * (LOCAL_DAY + (1 - LOCAL_DAY) * HUB_LIGHT.uNight.value);
+    sum *= share;
+    day *= share;
     return out.setRGB(
-      out.r + LOCAL_LIGHT_COLOR[0] * sum,
-      out.g + LOCAL_LIGHT_COLOR[1] * sum,
-      out.b + LOCAL_LIGHT_COLOR[2] * sum
+      out.r + LOCAL_LIGHT_COLOR[0] * sum + DAYLIGHT_COLOR[0] * day,
+      out.g + LOCAL_LIGHT_COLOR[1] * sum + DAYLIGHT_COLOR[1] * day,
+      out.b + LOCAL_LIGHT_COLOR[2] * sum + DAYLIGHT_COLOR[2] * day
     );
   }
 
@@ -245,18 +292,46 @@ export class HubLamps {
     for (const value of HUB_LIGHT.uLocalLights.value) {
       value.set(0, 0, 0, 0);
     }
+    this.ray.removeFromParent();
+    this.ray.geometry.dispose();
+    this.ray.material.dispose();
   }
 
   /** The lanterns of the regions loaded near map (x, y): their lights' world places */
   private lanterns(x: number, y: number) {
     const island = this.island;
-    const bits = GORGE_MINE.lanterns.reduce((all, [bit]) => all | bit, 0);
-    const out: { key: string; x: number; y: number; z: number }[] = [];
+    const shaftBit = GORGE_MINE.bits.shaft;
+    const bits = GORGE_MINE.lanterns.reduce(
+      (all, [bit]) => all | bit,
+      shaftBit
+    );
+    const out: Lamp[] = [];
+    this.shaft = false;
     for (const prop of island.propsNear(this.type, bits, x, y, LOOK_REACH)) {
       const variant = prop.hue ?? 0;
       const cos = Math.cos(prop.rotation);
       const sin = Math.sin(prop.rotation);
       const ground = propGround(island, prop) - 0.5;
+      if ((variant & shaftBit) !== 0) {
+        // (the air shaft: its daylight under the hole, its ray placed on it)
+        const [mx, my, mz] = GORGE_MINE.shaft.light;
+        const s = prop.scale;
+        const wx = prop.x + s * (mx * cos - my * sin);
+        const wy = -prop.y + s * (mx * sin + my * cos);
+        const wz = ground + s * mz;
+        out.push({
+          key: `day ${Math.round(wx)},${Math.round(wy)}`,
+          x: wx,
+          y: wy,
+          z: wz,
+          day: true,
+        });
+        this.ray.position.set(prop.x, -prop.y, ground);
+        this.ray.rotation.set(0, 0, prop.rotation);
+        this.ray.scale.setScalar(s);
+        this.ray.updateMatrix();
+        this.shaft = true;
+      }
       for (const [bit, mx, my, mz] of GORGE_MINE.lanterns) {
         if ((variant & bit) === 0) {
           continue;
@@ -276,11 +351,34 @@ export class HubLamps {
           x: wx,
           y: wy,
           z: wz,
+          day: false,
         });
       }
     }
     return out;
   }
+}
+
+/** A light hung in the mine: its key (its place), world place, a daylight? */
+interface Lamp {
+  key: string;
+  x: number;
+  y: number;
+  z: number;
+  day: boolean;
+}
+
+/**
+ * 0..1: the daylight down the shaft now: the sun's light (its luminance: low at the
+ * twilights, in a storm), a faint glow of the moon at night
+ */
+export function daylight(): number {
+  const sun = HUB_LIGHT.uSunColor.value;
+  const lum = 0.299 * sun.r + 0.587 * sun.g + 0.114 * sun.b;
+  return Math.min(
+    1,
+    Math.max(lum / FULL_SUN, SHAFT_MOON * HUB_LIGHT.uNight.value)
+  );
 }
 
 /** A value stepped toward its target by at most `rate` */
