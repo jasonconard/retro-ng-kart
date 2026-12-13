@@ -4,6 +4,7 @@ import { LAMP, LAMP_IDS } from "./hub-light";
 import {
   DRAGON_BONE,
   GORGE_HOUSE,
+  GORGE_MINE,
   GORGE_PROP,
   GORGE_STEAM,
   GORGE_WORKS,
@@ -3254,5 +3255,90 @@ describe("hub props: Gorge rouage's places", () => {
     expect(piece(GORGE_HOUSE.bits.tower).lit).toBeGreaterThan(50);
     expect(piece(GORGE_HOUSE.bits.cottage).lit).toBeGreaterThan(10);
     expect(piece(GORGE_HOUSE.bits.foundry).lit).toBe(0);
+  });
+});
+
+describe("hub props: Gorge rouage's copper mine", () => {
+  /** A piece's vertices (its bit): their extent, how many glow, over the lane */
+  function piece(bit: number) {
+    const geometry = propModel("gorgemine");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y: 0, z: 0, count: 0, bright: 0, inLane: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      const x = position?.getX(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      box.x = Math.max(box.x, Math.abs(x));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, z);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+      // (over a gallery's lane (gorge_mine.py LANE: 26 px, 17.3 units, a kart 4 px
+      // more) up to a kart's camera (14 units, 21 px): nothing but the floor and its
+      // rails; the timber sets' braces and caps over it)
+      box.inLane += Math.abs(x) < 19 && z > 1.2 && z < 14 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("draws its pieces in one light model", () => {
+    const geometry = propModel("gorgemine");
+    expect(geometry).toBeTruthy();
+    // (the whole model runs for each of its ~20 pieces)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(6000);
+    for (const bit of Object.values(GORGE_MINE.bits)) {
+      if (bit !== GORGE_MINE.bits.outside) {
+        expect(piece(bit).count, String(bit)).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("keeps the galleries' lanes clear, within their walls", () => {
+    const { bits, wall, room } = GORGE_MINE;
+    for (const bit of [
+      bits.seg,
+      bits.lamp,
+      bits.veinLeft,
+      bits.veinRight,
+      bits.junction,
+      bits.arrowFront,
+      bits.arrowBack,
+      bits.mouth,
+    ]) {
+      expect(piece(bit).inLane, String(bit)).toBe(0);
+    }
+    expect(piece(bits.seg).x).toBeLessThanOrEqual(wall + 0.1);
+    expect(piece(bits.junction).x).toBeLessThanOrEqual(wall + 0.1);
+    expect(piece(bits.room).x).toBeLessThanOrEqual(room.wall + 0.1);
+    // (the shaft's ray of daylight is light only: in the lane, no wall)
+    expect(piece(bits.shaft).z).toBeGreaterThan(GORGE_MINE.roof + 20);
+  });
+
+  it("glows its lanterns, their pools, its veins and its ore", () => {
+    const { bits } = GORGE_MINE;
+    for (const bit of [
+      bits.lamp,
+      bits.veinLeft,
+      bits.veinRight,
+      bits.roomVeins,
+      bits.ore,
+      bits.mouth,
+      bits.room,
+    ]) {
+      expect(piece(bit).bright, String(bit)).toBeGreaterThan(0);
+    }
+    // (the daylight down the shaft does not glow: dark at night)
+    expect(piece(bits.shaft).bright).toBe(0);
+  });
+
+  it("stops the kart at the wagon outside only", () => {
+    const { cart, ore, outside } = GORGE_MINE.bits;
+    const solids = SOLID_VARIANTS["gorgemine"];
+    expect(Object.keys(solids)).toEqual([String(cart | ore | outside)]);
+    expect(SOLID_PROPS["gorgemine"]).toBeUndefined();
   });
 });

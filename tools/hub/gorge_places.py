@@ -346,6 +346,9 @@ def wildlife(heights, attrs, biomes, names, props, prop_types, decks, cell, seed
     from_road = ndimage.distance_transform_edt(~road) * cell
     from_water = ndimage.distance_transform_edt(~water) * cell
     decked = _deck_mask(shape, cell, decks, 0) | _sheet_mask(shape, cell, SHEET_MARGIN)
+    # (none in the mine nor over it: gorge_mine.py's footprint and a margin)
+    from gorge_mine import MARGIN, footprint
+    mined = footprint(shape, cell, MARGIN)
     from_deck = ndimage.distance_transform_edt(~decked) * cell
     soft = {prop_types.index(t) for t in TRUNKS if t in prop_types}
     built = np.zeros(shape, bool)
@@ -396,14 +399,14 @@ def wildlife(heights, attrs, biomes, names, props, prop_types, decks, cell, seed
                         int(hues[turns.integers(len(hues))])])
 
     # --- The marmots: on the gentle grass, off everything
-    where = gorge & ~water & (heights >= PLATEAUS) & (slope < GENTLE) & \
+    where = gorge & ~water & ~mined & (heights >= PLATEAUS) & (slope < GENTLE) & \
         (from_road > ROAD_CLEAR) & (from_deck > ROAD_CLEAR) & \
         (from_built > BUILT_CLEAR) & (from_water > WET_CLEAR)
     scatter("marmot", MARMOTS, where)
     # --- The dippers: on the torrent's bank, along it (their model's x along the
     # water's edge: across the distance's gradient)
     wy, wx = np.gradient(from_water)
-    bank = gorge & ~water & (from_water >= BANK[0]) & (from_water <= BANK[1]) & \
+    bank = gorge & ~water & ~mined & (from_water >= BANK[0]) & (from_water <= BANK[1]) & \
         (slope < DIPPER_STEEP) & (from_road > DIPPER_ROAD) & (from_deck > DIPPER_ROAD) & \
         (from_built > 40)
 
@@ -413,7 +416,8 @@ def wildlife(heights, attrs, biomes, names, props, prop_types, decks, cell, seed
 
     scatter("dipper", DIPPERS, bank, along_bank)
     # --- The falcons: on the rims, their circles over the void
-    where = gorge & ~water & rim & (from_road > FALCON_CLEAR) & (from_deck > FALCON_CLEAR)
+    where = gorge & ~water & ~mined & rim & (from_road > FALCON_CLEAR) & \
+        (from_deck > FALCON_CLEAR)
     scatter("falcon", FALCONS, where)
     count = {k: sum(1 for q in out if prop_types[q[0]] == k) for k in FAUNA}
     print("gorge wildlife: %s" % ", ".join("%s %d" % kv for kv in count.items()))

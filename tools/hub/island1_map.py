@@ -36,7 +36,9 @@ from decks import lay_decks
 from gorge_works import lay as lay_gorge_works, light as gorge_light
 from gorge_machines import lay as lay_gorge_machines
 from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
-from gorge_back import BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back
+from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
+                        plateau_path as gorge_plateau_path)
+from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -1430,7 +1432,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # scrap, lanterns, railings: variants, gorge_places.py)
               "gorgehouse",
               # (its animals, moved in the shader: gorge_places.py)
-              "marmot", "dipper", "falcon"]
+              "marmot", "dipper", "falcon",
+              # (its copper mine's pieces: galleries, junctions, rooms, the mouth,
+              # wagons, tools: variants, standing on its galleries' floor;
+              # gorge_mine.py)
+              "gorgemine"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3251,6 +3257,13 @@ def export(data, out_dir, holes=()):
         fin, CELL, PROP_TYPES, props, A_ROAD, SEED + 4000, own=gorge_mask)
     tunnels = tunnels + [back_tunnel]
     back_approaches = [resample_px(back_road)] + back_approaches
+    # Its copper mine (gorge_mine.py): its galleries under the rock between the two
+    # arms, open under a roof, their mouth on the west arm's east bank, the bank there
+    # at their floor, the face's strip; its pieces (after the back way: the last of
+    # the tunnels, the others keep their indexes)
+    props, mine_tunnels = lay_gorge_mine(fin, CELL, PROP_TYPES, props, SEED + 4100,
+                                         own=gorge_mask)
+    tunnels = tunnels + mine_tunnels
     props += gorge_walls(PROP_TYPES)
     props, crater_spots = dress_crater(
         fin, props, PROP_TYPES, CELL, crater, track_px(crater),
@@ -3378,15 +3391,21 @@ def export(data, out_dir, holes=()):
     flattened = flatten_zones(fin["h"], CELL)
     if flattened:
         print("anti-gravity sections: %d ground points flattened" % flattened)
+    # (Gorge rouage's path on the east plateau from its back way's head to the
+    # Belvédère and the lacets' head, gorge_back.py: a trail's ribbon after the
+    # approaches, no other road's index moves)
+    props, plateau_path = gorge_plateau_path(props, PROP_TYPES)
+    late_paths = [plateau_path]
     # Every road the engine knows (its ribbons, chunks.ts): the island's, the circuits'
-    # tracks, the trails, the tunnel's approaches
+    # tracks, the trails, the tunnel's approaches, the late paths
     all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
-        approaches
+        approaches + late_paths
     # (each road's half width, map px: the circuits' are wider; its style)
     road_halves = [26] * len(data["roads"]) + circuit_halves + \
-        [TRAIL_HALF] * len(trails) + [26] * len(approaches)
+        [TRAIL_HALF] * len(trails) + [26] * len(approaches) + \
+        [TRAIL_HALF] * len(late_paths)
     road_styles = ["road"] * (len(data["roads"]) + len(circuit_roads)) + \
-        ["trail"] * len(trails) + ["road"] * len(approaches)
+        ["trail"] * len(trails) + ["road"] * len(approaches) + ["trail"] * len(late_paths)
     # The water and lava under their ribbons' edges where they run beside them (a
     # circuit's lake reaching under its track's edge: Valhalla's;
     # Volcano Jungle's lava stream along its track at (24 640, 10 070)) filled at the
@@ -3575,9 +3594,10 @@ def export(data, out_dir, holes=()):
 
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
-    minimap(data, fin, circuit_roads, trails, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
+    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
     # The big map's (M) sharper image: a pixel per cell, 256 colours (~1 MB)
-    minimap(data, fin, circuit_roads, trails, approaches, tunnels, scale=MAP_IMAGE_SCALE).quantize(
+    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels,
+            scale=MAP_IMAGE_SCALE).quantize(
         colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
     ).save(os.path.join(out_dir, "map.png"), optimize=True)
     shore_map(fin).save(os.path.join(out_dir, "shore.png"))
@@ -3620,7 +3640,8 @@ def export(data, out_dir, holes=()):
         "bridgeColor": list(BRIDGE_COLOR), "lavaColor": list(LAVA_COLOR),
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         # (Gorge rouage's places last: `unsigned`, `quiet`, nothing else read them)
-        "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL),
+        "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) +
+        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)],
         # (the places named on the signposts that are not sites: after the sites)
         "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
@@ -3688,8 +3709,9 @@ def export(data, out_dir, holes=()):
     # (the laid circuits' traps and belts, on the island: features.json; Frost Peak's
     # banks too steep to drive walled as in its race, clear of the island's own roads)
     feature_roads = list(zip(
-        [resample_px(r) for r in data["roads"]] + trails + approaches,
-        [26] * len(data["roads"]) + [TRAIL_HALF] * len(trails) + [26] * len(approaches)))
+        [resample_px(r) for r in data["roads"]] + trails + approaches + late_paths,
+        [26] * len(data["roads"]) + [TRAIL_HALF] * len(trails) + [26] * len(approaches) +
+        [TRAIL_HALF] * len(late_paths)))
     # (and Gorge rouage's cliffs too steep to climb: no circuit, a group of its own)
     gorge_group = gorge_features(hq * HEIGHT_UNIT, biomes, names, CELL, feature_roads,
                                  decks)

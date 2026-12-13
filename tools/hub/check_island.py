@@ -6,7 +6,7 @@ float (footings.py), plants and stones through a circuit's solid pieces
 (frost_run.py), a wall of a circuit with nothing to see (Frost Peak's walls and banks,
 tools/check_frost_walls.py), props in a site's arch, its passage or through a pillar, an arch
 off its road's centreline or a pillar on another road (arches.py), props of an
-unknown type, biomes out of the island's list, missing files, a tunnel's tube under too
+unknown type, biomes out of the island's list, missing files, Gorge rouage's mine (gorge_mine.py), a tunnel's tube under too
 little ground or its mouths off its floor (tunnels.py), the city's streets running
 into the water, joined to no road or stopping short of one (check_streets.py), a
 signpost's destination lost (signposts.py, SIGNPOST_SITES), a road's ribbon off the
@@ -41,6 +41,7 @@ from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
 from gorge_back import check as check_gorge_back
+from gorge_mine import check as check_gorge_mine
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -835,8 +836,11 @@ def main():
                                     for j, i, f in list(zip(jj[low], ii[low],
                                                             floor[low]))[:6])))
         # (its mouths: the approach's ground out of each portal at the floor's height,
-        # on along its grade: Gorge rouage's back way climbs, gorge_back.py)
-        for (px, py, pz), sign in (((ax, ay, az), -1), ((bx, by, bz), 1)):
+        # on along its grade: Gorge rouage's back way climbs, gorge_back.py; not a
+        # mine's gallery's shut ends, in the rock: gorge_mine.py)
+        shut = tunnel.get("shut", [False, False])
+        for (px, py, pz), sign in [end for end, closed in zip(
+                (((ax, ay, az), -1), ((bx, by, bz), 1)), shut) if not closed]:
             along = np.arange(MOUTH_ALONG[0], MOUTH_ALONG[1] + 1, 4.0) * sign
             across = np.linspace(-MOUTH_ACROSS, MOUTH_ACROSS, 5)
             tt, ss = np.meshgrid(along, across)
@@ -847,9 +851,13 @@ def main():
             if off > MOUTH_LEVEL:
                 problems.append("the tunnel's mouth at (%d, %d): its approach %.1f px off "
                                 "its floor (%.0f px)" % (px, py, off, pz))
-        if sum(1 for p in props if 0 <= p[0] < len(types) and types[p[0]] == "tunnel" and
-               min(np.hypot(p[1] - ax, p[2] - ay), np.hypot(p[1] - bx, p[2] - by)) < 2) != 2:
-            problems.append("the tunnel (%d, %d)-(%d, %d) without its two portals" % (
+        # (a portal at each open end: a mine's mouth is its own piece, gorge_mine.py)
+        portal = "gorgemine" if tunnel.get("roof") is not None else "tunnel"
+        ends = [e for e, closed in zip(((ax, ay), (bx, by)), shut) if not closed]
+        if sum(1 for p in props if 0 <= p[0] < len(types) and types[p[0]] == portal and
+               min((np.hypot(p[1] - x, p[2] - y) for x, y in ends), default=9) < 2) != \
+                len(ends):
+            problems.append("the tunnel (%d, %d)-(%d, %d) without its portals" % (
                 ax, ay, bx, by))
     if (~on_tube).any():
         problems.append("%d tunnel points off every tunnel" % (~on_tube).sum())
@@ -1037,6 +1045,13 @@ def main():
     # road from the desert road, its grade, joined at both ends; no tunnel across it
     more, back_report = check_gorge_back(info, h, a, props, types, cell)
     report["gorge back way"] = back_report.get("back way", "")
+    problems += more
+    # Its copper mine (gorge_mine.py): its galleries level under the rock (COVER px of
+    # it over them at least), its footprint off the track, the decks, the wall's
+    # sheet, the roads, the water and the other tunnels, its mouth's bank at its floor,
+    # its pieces on its floor, no animal in it
+    more, mine_report = check_gorge_mine(info, h, a, props, types, cell)
+    report["gorge mine"] = mine_report.get("mine", "")
     problems += more
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)

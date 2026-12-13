@@ -1,7 +1,7 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (48, docs/carnet/contenu.md with its grouping: the
- * lighthouses one entry, the heads with the colossi...; Gorge rouage's five places) and
+ * to find on island n°1. The places (49, docs/carnet/contenu.md with its grouping: the
+ * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places) and
  * the wildlife (29 species and a curiosity, the wisps, out of the total). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -540,6 +540,17 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Des éoliennes aux pales de toile sur une butte du plateau, et la cabane de leur gardien à leurs pieds.",
     points: [p(21_360, 17_470)],
+    radius: S,
+  },
+  {
+    // (its copper mine, tools/hub/gorge_mine.py: the mouth on the west arm's bank)
+    id: "veine-rousse",
+    name: "Mine de la Veine rousse",
+    region: "desert",
+    biome: "gorge",
+    description:
+      "Au bord de l'eau, une bouche boisée et ses lanternes. Les rails filent sous la roche jusqu'aux salles où le cuivre luit dans les parois. Les wagonnets sont encore pleins.",
+    points: [p(19_620, 17_242)],
     radius: S,
   },
   {

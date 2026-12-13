@@ -94,7 +94,7 @@ describe("HubPauseMenuComponent", () => {
     const opened = vi.fn();
     menu.carnet.subscribe(opened);
     expect(element.querySelector("[data-item=carnet]").textContent).toContain(
-      "0/48"
+      "0/49"
     );
     await click("[data-item=carnet]");
     expect(opened).toHaveBeenCalledTimes(1);
