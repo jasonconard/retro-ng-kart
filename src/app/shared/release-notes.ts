@@ -15,6 +15,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.19",
+    date: "2026-12-14",
+    notes: [
+      "Sur Android, le sol de l'île s'affiche à nouveau.",
+      "Gorge rouage : la mine de la Veine rousse prend vie, avec ses chauves-souris qui s'envolent au passage du kart, un wagonnet qui roule tout seul, des gouttes qui tombent dans les flaques et un monte-charge dans le puits.",
+      "Les chauves-souris de la mine se découvrent quand elles volent.",
+    ],
+  },
+  {
     version: "0.1.18",
     date: "2026-12-13",
     notes: [
