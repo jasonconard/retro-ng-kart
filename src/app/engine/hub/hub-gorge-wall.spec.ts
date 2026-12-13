@@ -1,4 +1,4 @@
-import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
+import { Object3D, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { Driver } from "../models/driver";
 import { Racer } from "../models/racer";
@@ -252,6 +252,83 @@ describe("HubAntiGravity: the gorge's wall", () => {
     // (its ground for the terrain: by the height asked at)
     expect(walls.overlay!(x, y, LOW)).toBe(LOW);
     expect(walls.overlay!(x, y, HIGH)).toBeNaN();
+    walls.dispose();
+  });
+
+  it("gives the magnet a kart's place on the wall's face, not under the plateau", () => {
+    const walls = new HubAntiGravity(new Scene(), [gorgeWall()], () => 0, null);
+    const [x, y] = wallPoint(200, 120);
+    const place = walls.drawnPlace(x, y, LOW)!;
+    // (on the face, 16 px in from the fold's edge and a little out of it, east; up
+    // the wall: over the terrace, under the plateau)
+    expect(place.x).toBeGreaterThan(19_280);
+    expect(place.x).toBeLessThan(19_280 + 12);
+    expect(place.y).toBeCloseTo(y, 6);
+    expect(place.z).toBeGreaterThan(LOW + 60);
+    expect(place.z).toBeLessThan(HIGH - 60);
+    // (the plateau's kart over the sheet, the terrace's before the pipe: where
+    // they are)
+    expect(walls.drawnPlace(x, y, HIGH)).toBeNull();
+    const [fx, fy] = wallPoint(WALL.entry - WALL.north, -10);
+    expect(walls.drawnPlace(fx, fy, LOW)).toBeNull();
+    walls.dispose();
+  });
+
+  it("lays a race's kart against the wall for an eye off it: nose up the lane", () => {
+    const walls = new HubAntiGravity(new Scene(), [gorgeWall()], () => 0, null);
+    const [x, y] = wallPoint(200, 120);
+    const kart = new Object3D();
+    const plane = new Object3D();
+    kart.add(plane);
+    const place = () => {
+      kart.position.set(x, -y, LOW + 4);
+      plane.rotation.set(Math.PI / 2, 0, 0);
+      walls.rig.placeKart(kart, x, y, LOW);
+      kart.updateMatrixWorld(true);
+    };
+    /** The plane's axes in the world: its picture's up, its face */
+    const axes = () => {
+      kart.updateMatrixWorld(true);
+      const turn = plane.getWorldQuaternion(new Quaternion());
+      return {
+        up: new Vector3(0, 1, 0).applyQuaternion(turn),
+        face: new Vector3(0, 0, 1).applyQuaternion(turn),
+      };
+    };
+    const camera = new PerspectiveCamera();
+    // An eye on the terrace in front of the wall, upright; the kart heading west
+    // on the map (270): up the wall where it is drawn
+    place();
+    camera.position.set(19_480, -y, LOW + 20);
+    camera.up.set(0, 0, 1);
+    expect(walls.seenOnWall(plane, kart, camera, x, y, LOW, 270)).toBe(true);
+    let seen = axes();
+    expect(seen.up.z).toBeGreaterThan(0.99);
+    expect(seen.face.x).toBeGreaterThan(0.9);
+    // Heading north on the map (180): along the wall, to the world's +y
+    place();
+    expect(walls.seenOnWall(plane, kart, camera, x, y, LOW, 180)).toBe(true);
+    seen = axes();
+    expect(seen.up.y).toBeGreaterThan(0.99);
+    expect(seen.face.x).toBeGreaterThan(0.9);
+    // An eye at the wall's foot far to the side: the plane turned toward it round
+    // the kart's way, still leaning on the wall (never edge on, never off it)
+    place();
+    camera.position.set(19_290, -(y + 300), LOW + 100);
+    expect(walls.seenOnWall(plane, kart, camera, x, y, LOW, 270)).toBe(true);
+    seen = axes();
+    expect(seen.up.z).toBeGreaterThan(0.99);
+    expect(seen.face.x).toBeGreaterThan(0.3);
+    expect(seen.face.y).toBeLessThan(-0.5);
+    // The player's own camera on the wall (its up the wall's normal), a kart of
+    // the plateau, a kart on the terrace before the pipe: left to the caller
+    place();
+    camera.up.set(1, 0, 0);
+    expect(walls.seenOnWall(plane, kart, camera, x, y, LOW, 270)).toBe(false);
+    camera.up.set(0, 0, 1);
+    expect(walls.seenOnWall(plane, kart, camera, x, y, HIGH, 270)).toBe(false);
+    const [fx, fy] = wallPoint(WALL.entry - WALL.north, -10);
+    expect(walls.seenOnWall(plane, kart, camera, fx, fy, LOW, 270)).toBe(false);
     walls.dispose();
   });
 

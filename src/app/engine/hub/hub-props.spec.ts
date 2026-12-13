@@ -2959,14 +2959,14 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
     expect(SOLID_PROPS["gorgeworks"]).toEqual(solids[bits.stand]);
   });
 
-  it("draws the six small pieces in one model, the lanterns glowing", () => {
+  it("draws the seven small pieces in one model, the lanterns glowing", () => {
     const geometry = propModel("gorgeprop");
     const part = geometry?.getAttribute("hubPart");
     const bits = new Set<number>();
     for (let i = 0; i < (part?.count ?? 0); i++) {
       bits.add(part?.getX(i) ?? 0);
     }
-    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32, 64]);
     expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(2600);
     expect(geometry?.getAttribute("hubTurn")).toBeUndefined();
     const solids = SOLID_VARIANTS["gorgeprop"];
@@ -2983,6 +2983,17 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
     expect((solids[GORGE_PROP.bits.tent] as SolidBox[]).length).toBe(5);
     const riser = variant("gorgeprop", GORGE_PROP.bits.riser);
     expect(riser.z).toBeGreaterThan(30);
+    // (a bend's chevron board: over a kart, between its two posts, its solids)
+    const board = variant("gorgeprop", GORGE_PROP.bits.chevrons);
+    expect(board.count).toBeGreaterThan(40);
+    expect(board.count).toBeLessThan(400);
+    expect(board.z).toBeGreaterThan(12);
+    expect(board.x).toBeLessThanOrEqual(GORGE_PROP.chevrons.half + 1.1);
+    expect(board.y).toBeLessThan(1.2);
+    expect(board.bright).toBe(0);
+    expect(
+      (solids[GORGE_PROP.bits.chevrons] as SolidBox[]).map((box) => box[0])
+    ).toEqual([-GORGE_PROP.chevrons.half, GORGE_PROP.chevrons.half]);
     expect(SOLID_PROPS["gorgeprop"]).toEqual(solids[GORGE_PROP.bits.pipe]);
   });
 

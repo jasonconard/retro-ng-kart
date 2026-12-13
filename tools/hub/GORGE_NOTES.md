@@ -491,3 +491,118 @@ For step 8 (finishing), met on the way:
 - HubReturn has no height (a race left while on the wall: step 5's note);
 - the item boxes on the lacets' last ramp (13 % grade) are sprites: fine; a cube on
   the wall never happens (no row there).
+
+## Step 8 (finishing): done
+
+Branch: the worktree's (`worktree-agent-a3db76f8c77e0e911`), on top of
+`ile/gorge-rouage` (b21f77a). Throwaway files:
+/private/tmp/claude-501/s/642677966186/scratchpad/g8/ (`grid.py`: the relief's
+heights printed; `inject.py`: the stone decks' `ground`, the decal's `crisp` and the
+sections' soot bit written into an exported island, to look at the engine before an
+export; `shots.py`: the captures copied to docs/nuit/gorge-rouage/etape8-*.jpg).
+
+Done (the task's 14 points):
+
+1. Stone decks, what is seen is what stops (hub-decks.ts `stone`): no face across the
+   roadway at a deck's two ends (it went up to the parapets' top all across: the
+   grey wall driven through); with the ground under its two edges (decks.py
+   `_edges_ground`, island.json's `ground`, stone decks only) its side comes down to
+   the ground where a kart cannot pass (under PLATFORM_HEADROOM 14 px) and its soffit
+   stays 20 px over the ground where it can (the stone bridge: a flat lintel over the
+   river, no haunch drawn through the kart's way; the high viaduct keeps its
+   arches).
+2. Headlights (hub-light.ts `hubHeadlight`): nothing on a ceiling (a facet over the
+   lamps whose normal, facing the eye, looks down). COMMON to the island: Valhalla's
+   and the pass's tunnels' vaults are no longer lit by the lamps either (their floor
+   and walls are, as before).
+3. AI karts on the wall (hub-antigravity.ts `seenOnWall`, hub.service.ts renderRace):
+   seen by a camera that is not on the wall, a kart's plane is laid against the wall,
+   its picture's up the kart's way, turned toward the eye round that way (1.1 rad at
+   most), its back view: true size, nose up the lane. Bordered lanes only (the
+   gorge's wall: `climbs.guide`), Toit Néon's façade and Circuit Tina's sections as
+   before. A kart is 7.5 px wide on a lane of 104: small from the terrace, as any kart
+   300 px away, but no longer edge on.
+4. The magnet from the wall (`drawnPlace`, HubRaceHost `drawn`, hub-race.ts
+   startCarry): the carry starts where the kart is drawn (the wall's face, 8 px out
+   of it), not from the sheet under the plateau.
+5. LEFT: a kart leaving the planks in the air past their line still validates it.
+   A rule « not while airborne » would refuse the karts that fly over the chute's
+   head (every kart from 100cc on) and carry them back as having missed it; the
+   planks' own share of the line cannot be told from the hairpin's without a second
+   line per checkpoint. No gain today (the kart is put back on the hairpin).
+6. gorge_race.py: the line held to the tunnel's own room (4 px) from 72 px before
+   its mouth to 72 px past it (TUBE_NEAR), DECK_INSIDE 12 (was 10). In the game, 5
+   races of 3 laps at 200cc without objects: no touch at the west hairpin nor in the
+   tunnel (3 ticks against the wall's lane's top border in 2 of them); before: none
+   in 3 races either (the fault is rare: not measured as better, measured as not
+   worse); 50, 100, 150cc: 3 laps each, none carried back, no touch.
+7. The tight bend before the lacets (radius 74, the track unchanged): three chevron
+   boards outside it (`gorgeprop` variant 64, gorge_works.py SMALL), read from the
+   viaduct. The camera at the wall's foot: NOT reproduced (150cc, forward key only,
+   a capture every 0.5 s through the pipe and up the S: the kart in view all the
+   way); left as it is.
+8. Tunnel: a lining of sooty brick, dark kerbs, a brass rib (`tunnelsection` bit 16,
+   gorge_track.py SOOT), its setts in the shade: dark at noon, its lanterns the only
+   light. No shadow in the hub: a tube is as dark as it is painted.
+9. Setts: the decal is `crisp` (hub-decals.ts: a `smooth` decal whose mix is kept to
+   its texels' edges up close, a quarter of a texel at least, two screen px at
+   most; one clamp more in the shader). A kart is 5 px wide and the decal a texel a
+   px: sharper joints, not finer ones. Weight: the gorge's decal is 1 792 x 1 792
+   texels in page 0 (4 096 x 3 840, 5.0 MB of PNG; ~17 MB of GPU memory for its
+   share with the mipmaps, ~84 MB for the page). It does NOT follow hub-profile.ts
+   (no profile reads the decals' size: the three pages are loaded whole on every
+   device). Left: a page halved on the mobile profiles.
+10. Stone decks' dress, no prop type: a brass string course, a keystone at each
+    arch's crown, a brass collar and a medallion at each pier, amber lanterns on the
+    parapets (glowing vertices: lit at night), every 6 segments or so.
+11. Lanterns light the ground: gorge_works.py `light` (the terrace's, the paddock's
+    and the stands' lanterns, the stone decks' parapets': decks.py `lantern_spots`),
+    one more box in the glow map (22 lights: check_island.py GLOW_LIGHTS).
+12. `gorgeworks` among LANDMARK_TYPES (its wheels, propellers, tower and gear block:
+    LANDMARK_VARIANTS 1 | 2 | 4 | 8, not its stands): drawn beyond the props' range
+    (1 700 px on a phone, 2 600 on a PC) in their own model (1 735 triangles, no
+    poorer one needed). HONEST: from outside the canyon they are hidden by the
+    plateau (270 px, the tower's top at ~280); the gain is from the beach and the
+    rims on the small profiles.
+13. Water: gorge.py `trim_lips`: a lone point of a ledge's stream at its edge, off
+    the fall's line (standing out past the lip: the west cliff's turquoise band; set
+    back behind it: the east cliff's), is the ledge's dry rock again (3 points).
+    Deep pools: LEFT. A pool under a great fall would be deep water under the
+    north-west viaduct, the north-east one or the lacets' hairpin, where a kart
+    fallen from the track lands and drives back: every one is on a way back.
+14. Met on the way: the grass through the north-east viaduct's slabs at its west
+    abutment (the plateau 0.7 px over the roadway on its north side): the slabs' edge
+    lifted over it (hub-decks.ts SLAB_LIFT, 1.5 px at most). The east cliff's fall's
+    band (13).
+
+Cost: no prop type, no draw call near the track but the lanterns' glow (none: the
+glow map is one texture); stone decks +828 triangles (viaduc-ne 540 -> 1 000, pont
+340 -> 708, counted in the game); a few dozen triangles more in the models of
+`tunnelsection` (its lining) and `gorgeprop` (the board; not counted); island.json
++0.7 KB, glow.png +5.9 KB (646 x 646, as before), landmarks.json +0.3 KB; one draw
+call in the far pass while a `gorgeworks` landmark is in view beyond the props.
+
+Checked in the game (Chrome, port 4313, the last export): 1, 2 (under the stone
+bridge, on its deck, under the lacets, under the planks, at night), 3 and 4 (a race
+at 150cc watched from (19 400, 18 290); the carry forced by script on three karts up
+the wall), 7 (chevrons), 8 (noon and night), 9, 10, 11 (night), 13, 14: looked at,
+captures docs/nuit/gorge-rouage/etape8-*.jpg (main checkout). By script (the hub's
+own physics stepped 60 ticks a second of race): 6 and the races at the four
+cylinder classes; a race of 3 laps at 150cc with objects launched from the grid,
+the player driven along the racing line by script: first in 2:33.78 (laps 53.1,
+50.4, 50.3 s), the results, « Retour à l'île »: back at the arch. By tests: the
+decks' ends, sides and lanterns, `seenOnWall`, `drawnPlace`, the carry from where
+the kart is drawn, the crisp decal's shader, the chevron board. 12: the landmarks
+placed (6 of them 3 000 px east), not seen (behind the plateau).
+
+Traps met:
+
+- the export's glow map is made before the decks and the works are laid: a light
+  from them must come from their constants (and island1_map.py runs that line
+  twice: `gorge_lit`);
+- a water point lowered to the pool beside a ledge is a height spike for
+  check_island.py (the median of its 3 x 3): dry it instead;
+- the dev server's page keeps glow.png and the regions from the browser's cache
+  after an export: fetch them with `cache: "reload"` before reloading;
+- Difficulty is not the cylinder class: cc50 180, cc100 150, cc150 130, cc200 80.
+

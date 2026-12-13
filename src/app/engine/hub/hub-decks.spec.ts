@@ -1,7 +1,7 @@
 import { Mesh, Scene } from "three";
 import { describe, expect, it } from "vitest";
 import { GRAVITY, MAX_RISE, TAKE_OFF_GAP } from "../models/racer";
-import { HubDecks, deckMesh } from "./hub-decks";
+import { HubDecks, deckMesh, lanternPoints } from "./hub-decks";
 import {
   DECK_PIER,
   DECK_SPAN,
@@ -544,7 +544,87 @@ describe("hub decks: their drawing", () => {
     };
     expect(under(-22.5)).toBeLessThan(10);
     expect(under(-37.5)).toBeGreaterThan(under(-22.5) + 8);
-    expect(position.length / 9).toBeLessThan(30 * (deck.line.length - 1));
+    // (its dress counted: the string courses, the keystones, the lanterns)
+    expect(position.length / 9).toBeLessThan(42 * (deck.line.length - 1));
+  });
+
+  it("draws nothing across a stone deck's roadway at its ends: no wall driven through", () => {
+    // (the deck along x from 5000 to 5304 at y 5000, level at 235, 30 px half wide,
+    // its parapets 6 px beyond: 9 px high. Its ends' faces went up to the parapets'
+    // top all across: a grey wall seen from the track, driven through)
+    const { position } = deckMesh(OVER);
+    let parapets = 0;
+    for (let k = 0; k < position.length; k += 3) {
+      const [x, y, z] = [position[k], -position[k + 1], position[k + 2]];
+      if (Math.abs(y - 5000) < 29.5 && (x < 5008 || x > 5296)) {
+        expect(z).toBeLessThanOrEqual(235.01);
+      }
+      parapets += Math.abs(y - 5000) > 29.9 && z > 243.9 && x < 5001 ? 1 : 0;
+    }
+    // (the parapets' own ends are drawn)
+    expect(parapets).toBeGreaterThan(0);
+  });
+
+  it("draws a stone deck's side down to the ground where no kart passes under it", () => {
+    // (the ground under its edges: at the roadway's height at both ends, an
+    // abutment; 8 px under it over the next 32 px, no room for a kart: a wall; then
+    // 135 px under it, the void: an arch over the kart)
+    const level = (x: number) => {
+      if (x < 5010 || x > 5294) {
+        return 235;
+      }
+      return x < 5050 || x > 5254 ? 227 : 100;
+    };
+    const deck: IslandDeck = {
+      ...OVER,
+      ground: OVER.line.map(([x]) => [level(x), level(x)]),
+    };
+    const { position } = deckMesh(deck);
+    /** The lowest point drawn on the deck's side at x (its outer face, y 4964) */
+    const under = (x: number) => {
+      let lowest = Infinity;
+      for (let k = 0; k < position.length; k += 3) {
+        if (
+          Math.abs(position[k] - x) < 0.5 &&
+          Math.abs(-position[k + 1] - 4964) < 0.5
+        ) {
+          lowest = Math.min(lowest, position[k + 2]);
+        }
+      }
+      return lowest;
+    };
+    // (no room: its side comes down into the ground)
+    expect(under(5016)).toBeLessThan(227);
+    expect(under(5032)).toBeLessThan(227);
+    expect(under(5016)).toBeGreaterThan(220);
+    // (over the void: an arch, well over a kart on the ground under it)
+    expect(under(5080)).toBeGreaterThan(100 + 60);
+    expect(under(5224)).toBeGreaterThan(100 + 60);
+    // (without the ground: as before, the arch alone)
+    const bare = deckMesh(OVER).position;
+    expect(bare.length).toBe(position.length);
+  });
+
+  it("dresses a stone deck: lanterns on its parapets, glowing, at decks.py's points", () => {
+    expect(lanternPoints(16)).toEqual([1, 6, 10, 15]);
+    expect(lanternPoints(26)).toEqual([1, 7, 13, 19, 25]);
+    expect(lanternPoints(3)).toEqual([]);
+    const { position, color } = deckMesh(OVER);
+    const segments = OVER.line.length - 1;
+    const lit = new Set<number>();
+    for (let k = 0; k < position.length; k += 3) {
+      if (color[k] > 1.5) {
+        // (a glowing vertex: over a parapet, at a lantern's point)
+        expect(position[k + 2]).toBeGreaterThan(235 + 9);
+        expect(Math.abs(Math.abs(-position[k + 1] - 5000) - 33)).toBeLessThan(
+          2
+        );
+        lit.add(Math.round((position[k] - 5000) / 16));
+      }
+    }
+    expect([...lit].sort((a, b) => a - b)).toEqual(lanternPoints(segments));
+    // (a wooden deck: none)
+    expect(deckMesh(trestle).color.some((v) => v > 1.5)).toBe(false);
   });
 
   it("draws each deck in one call, its twin in the far pass from afar only", () => {

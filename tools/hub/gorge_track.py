@@ -119,6 +119,9 @@ CLEAR_EDGE = 20.0
 #: The variants (hub-props.ts tunnelParts, tunnelSectionParts): a lamp, the gorge's
 #: setts, the gear round the mouth
 LAMP, GORGE, GEAR = 1, 8, 16
+#: ...a section's dark lining (sooty brick: the tube dark at noon; a section's bit,
+#: the gear's on a portal)
+SOOT = 16
 #: The start line (its x on the low terrace's straight: the plan's) and the grid
 #: behind it, as a race lays its own (circuits.py start_grid, GRID_BOX: the first
 #: place the pole's, on the left; a row every GRID_ROW px, the right-hand place
@@ -344,7 +347,8 @@ def lay_tunnel(fin, cell, prop_types, props):
     for k in range(count):
         c = pa + (SECTION / 2 + k * (bored - SECTION) / (count - 1)) * u
         new.append([section, int(round(c[0])), int(round(c[1])), 100,
-                    int(round(rot_in)) % 360, GORGE | (LAMP if k % 2 == 0 else 0)])
+                    int(round(rot_in)) % 360,
+                    GORGE | SOOT | (LAMP if k % 2 == 0 else 0)])
     cover = fin["h"][win][tube] - FLOOR
     print("gorge track: the tunnel (%d, %d) to (%d, %d), %d px at %.0f px (the massif "
           "%.0f..%.0f px over it), %d sections, %d props removed" % (
@@ -499,8 +503,9 @@ def decal(seed):
                        a).sum(axis=(1, 3)) / weight
     out[..., 3] = a.mean(axis=(1, 3))
     image = Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8), "RGBA")
+    # (`crisp`: read between its texels, but sharp up close: hub-decals.ts)
     return image, {"x": x0, "y": y0, "size": size, "fade": 0, "bare": True,
-                   "smooth": True}
+                   "smooth": True, "crisp": True}
 
 
 def lap(info, h, cell, wall=None):

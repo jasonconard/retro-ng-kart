@@ -35,7 +35,9 @@ island.json's `decks`:
 
     {"id", "style", "half", "rim", "line": [[x, y, z], ...], "bank": [tan, ...] (if
      any), "rails": [[from point, to point, sides (1: left, 2: right, 3: both)], ...],
-     "piers": [[x, y, top, left foot x, y, z, right foot x, y, z], ...]}
+     "piers": [[x, y, top, left foot x, y, z, right foot x, y, z], ...],
+     "ground": [[left, right], ...] (a stone deck's: the ground under its two edges
+     at each point, px)}
 
 deck_faults (check_island.py) checks an exported island's decks: their ends level with
 the ground (END_STEP px) or with the deck they join, their grade (MAX_GRADE), their
@@ -408,6 +410,55 @@ def _piers(deck, xy, z, s, h, attrs, cell, lower, rng):
     return piers
 
 
+def _edges_ground(xy, wide, h, cell):
+    """The ground under a deck's two edges at each point: [[left of its way, right]]
+    (px). A stone deck's (hub-decks.ts): where a kart cannot drive under it (less
+    than HEADROOM px between the ground and its roadway) its side is drawn as a wall
+    down to the ground, elsewhere its soffit is drawn over the kart: what is seen is
+    what stops"""
+    _, normal = _frame(xy)
+    return [[round(float(height_at(h, cell, *(p + n * wide * side))), 1)
+             for side in (1, -1)] for p, n in zip(xy, normal)]
+
+
+#: A stone deck's lanterns on its parapets (hub-decks.ts LANTERN_EVERY: the same
+#: points): at its second and its last but one points, and between them every
+#: LANTERN_EVERY segments or so; their light on the island's glow map (an amber
+#: splash each: sRGB, strength before the exposure, spread in cells; the box's
+#: margin, cells)
+LANTERN_EVERY = 6
+LANTERN_TINT = (255, 184, 92)
+LANTERN_POWER = 0.55
+LANTERN_SPREAD = 1.7
+LANTERN_PAD = 6
+
+
+def lantern_points(segments):
+    """The points of a deck of `segments` segments that carry a lantern on each
+    parapet (hub-decks.ts lanternPoints: the same)"""
+    if segments < 4:
+        return []
+    n = max(1, int(math.ceil((segments - 2) / LANTERN_EVERY)))
+    return sorted({int(math.floor(1 + i * (segments - 2) / n + 0.5))
+                   for i in range(n + 1)})
+
+
+def lantern_spots(decks=None):
+    """The stone decks' lanterns' places (map px), from their control lines alone (no
+    relief needed: the glow map is made before the decks are laid)"""
+    out = []
+    for deck in DECKS if decks is None else decks:
+        if deck["style"] != "stone":
+            continue
+        xy = centre_line(deck["line"])
+        _, normal = _frame(xy)
+        off = deck["half"] + deck.get("rim", RIM) / 2
+        for k in lantern_points(len(xy) - 1):
+            for side in (1, -1):
+                out.append(tuple(float(v) for v in xy[k] + normal[k] * off * side))
+    return out
+
+
 def _rails(deck, s):
     """The deck's railed stretches: [[from point, to point, sides]] (1: the left of
     its way, 2: the right, 3: both), the open ones left out"""
@@ -461,6 +512,8 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
         laid["piers"] = _piers(deck, xy, z, s, h, attrs, cell, out, rng)
+        if deck["style"] == "stone":
+            laid["ground"] = _edges_ground(xy, deck["half"] + laid["rim"], h, cell)
         out.append(laid)
         grade = np.abs(np.diff(z) / np.diff(s))
         radius = radius_at(xy)
