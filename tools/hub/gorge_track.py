@@ -132,9 +132,15 @@ GRID_SIDE = 22.0
 GRID_BOX = (11.0, 10.0, 10.0, 2.0)
 #: The low walls: (piece, from, to: px along it (negative: from its end), side: 1 the
 #: right of its way, -1 the left); a section's length (mountain_roads.py SECTION)
-#: (at the wall's top it starts past the wall's lane's end and its border's line: a
-#: kart coming out along the lane's north border has room to turn)
-WALLS = [("high-west", 52.0, 420.0, 1), ("high-east", 122.0, -4.0, 1)]
+#: (at the wall's top it starts well round the bend, 112 px along: a kart coming out
+#: of the wall straight west, anywhere across its lane (y 17 935..18 039), passes south
+#: of its end (y 17 921 at most) and drives on over the plateau; from 52 px its end
+#: stood at (19 230, 17 936), in the way of a kart out along the lane's north border,
+#: stopped dead against it)
+WALLS = [("high-west", 112.0, 420.0, 1), ("high-east", 122.0, -4.0, 1)]
+#: ...the band a kart out of the wall straight west drives through, clear of them:
+#: from x, to x, from y, to y (px: the lane's width and a margin, west of the rim)
+WALL_EXIT = (19150.0, 19264.0, 17927.0, 18047.0)
 WALL_SECTION = 30.0
 #: The decal: its texels a side (a multiple of 64: decal_atlas.py; a texel a px, as
 #: the circuits': a kart is 8 px wide, a sett must be about its size), drawn AA times
@@ -594,6 +600,20 @@ def check(info, h, attrs, groups=None, props=None):
         if off:
             problems.append("the gorge's track: %s off the road at %d points, first "
                             "(%d, %d)" % (name, len(off), off[0][0], off[0][1]))
+    # (out of the wall straight west: no low wall's section in the way)
+    if props is not None and "parapet" in info.get("propTypes", []):
+        kind = info["propTypes"].index("parapet")
+        x0, x1, y0, y1 = WALL_EXIT
+        for p in props:
+            if p[0] != kind:
+                continue
+            a = math.radians(p[4])
+            for along in (-WALL_SECTION / 2, 0.0, WALL_SECTION / 2):
+                x, y = p[1] - math.sin(a) * along, p[2] - math.cos(a) * along
+                if x0 <= x <= x1 and y0 <= y <= y1:
+                    problems.append("the gorge's track: a low wall's end at (%d, %d) "
+                                    "in the way out of the wall" % (x, y))
+                    break
     tunnels = [t for t in info.get("tunnels", [])
                if abs(t["a"][0] - TUNNEL[0][0]) < 2 and abs(t["a"][1] - TUNNEL[0][1]) < 2]
     if len(tunnels) != 1 or not tunnels[0].get("open"):

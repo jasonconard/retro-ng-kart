@@ -2068,6 +2068,8 @@ export class HubService {
         !!this.terrain &&
         this.terrain.ground(x, y) <= WALL &&
         !this.terrain.isWater(x, y),
+      // (on a deck: the cliffs under it are not in the way)
+      perched: (x, y) => this.terrain?.perchedAt(x, y) ?? false,
       // (a race with objects: a shield takes the hit)
       hit: (racer, now) =>
         this.powers

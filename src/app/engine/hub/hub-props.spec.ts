@@ -3,6 +3,8 @@ import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
 import { LAMP, LAMP_IDS } from "./hub-light";
 import {
   DRAGON_BONE,
+  GORGE_PROP,
+  GORGE_WORKS,
   HARBOUR_BOX,
   HARBOUR_CRANE,
   HARBOUR_SHIP,
@@ -2848,5 +2850,150 @@ describe("hub props: Skjaldvik, the Viking village", () => {
     const small = propModel("vikingprop")?.getAttribute("position").count ?? 0;
     expect(village).toBeLessThan(10_000);
     expect(small).toBeLessThan(3200);
+  });
+});
+
+describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
+  function variant(type: string, bit: number) {
+    const geometry = propModel(type);
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const turn = geometry?.getAttribute("hubTurn");
+    const box = { x: 0, y: 0, z: 0, count: 0, bright: 0, turning: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      expect(part.getY(i)).toBe(1);
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y = Math.max(box.y, Math.abs(position?.getY(i) ?? 0));
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.count++;
+      box.bright += (color?.getX(i) ?? 0) > 1.5 ? 1 : 0;
+      box.turning += (turn?.getZ(i) ?? 0) === 0 ? 0 : 1;
+    }
+    return box;
+  }
+
+  it("draws the six big pieces in one model, their wheels, blades and gears turning", () => {
+    const geometry = propModel("gorgeworks");
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
+    // (one draw call for the ten of them near: light enough for a phone)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(7000);
+    expect(geometry?.getAttribute("hubTurn")).toBeDefined();
+    const { bits: bit, wheel, head, propeller } = GORGE_WORKS;
+    // The paddle wheel: turning round its axle; its frames stand still
+    const paddles = variant("gorgeworks", bit.wheel);
+    expect(paddles.turning).toBeGreaterThan(200);
+    expect(paddles.turning).toBeLessThan(paddles.count);
+    expect(paddles.x).toBeGreaterThan(wheel.radius);
+    expect(paddles.x).toBeLessThanOrEqual(wheel.radius + 2);
+    expect(paddles.z).toBeGreaterThan(wheel.z + wheel.radius);
+    expect(paddles.z).toBeLessThanOrEqual(wheel.z + wheel.radius + 2);
+    // (its head frame: the cap the shortcut's planks lie on, nothing turning)
+    const frame = variant("gorgeworks", bit.head);
+    expect(frame.z).toBeGreaterThan(head + 12);
+    expect(frame.bright).toBeGreaterThan(0);
+    expect(frame.turning).toBe(0);
+    const blades = variant("gorgeworks", bit.propeller);
+    expect(blades.turning).toBeGreaterThan(40);
+    expect(blades.z).toBeGreaterThan(propeller.z + propeller.radius - 5);
+    const tower = variant("gorgeworks", bit.tower);
+    expect(tower.z).toBeGreaterThan(60);
+    expect(tower.turning).toBe(0);
+    expect(tower.bright).toBeGreaterThan(0);
+    const stand = variant("gorgeworks", bit.stand);
+    expect(stand.turning).toBe(0);
+    expect(stand.x).toBeLessThanOrEqual(27);
+    // The turning parts: on the hub's clock (a turn a divisor of its wrap: no
+    // jump) or by the wind (the propeller: over 50)
+    const turn = geometry?.getAttribute("hubTurn");
+    const speeds = new Set<number>();
+    for (let i = 0; i < (turn?.count ?? 0); i++) {
+      speeds.add(turn?.getZ(i) ?? 0);
+    }
+    for (const speed of speeds) {
+      if (speed !== 0 && speed < 50) {
+        const turns = (3600 * Math.abs(speed)) / (Math.PI * 2);
+        expect(turns).toBeCloseTo(Math.round(turns), 2);
+      }
+    }
+    expect([...speeds].some((speed) => speed > 100)).toBe(true);
+  });
+
+  it("meshes its three gears: touching on their pitch circles, turning opposite ways", () => {
+    const [a, b, c] = GORGE_WORKS.gears;
+    for (const [one, two] of [
+      [a, b],
+      [b, c],
+    ]) {
+      expect(Math.hypot(two.x - one.x, two.z - one.z)).toBeCloseTo(
+        one.r + two.r,
+        1
+      );
+      // (the same speed where they touch, opposite ways; the same pitch)
+      expect(one.r / one.turn).toBeCloseTo(-two.r / two.turn, 6);
+      expect(one.teeth / one.r).toBeCloseTo(two.teeth / two.r, 6);
+    }
+  });
+
+  it("keeps each piece within its solid, the wheel under the planks within their width", () => {
+    const solids = SOLID_VARIANTS["gorgeworks"];
+    const { bits } = GORGE_WORKS;
+    expect(solids[bits.wheel]).toEqual([18, 7.6]);
+    // (a solid has no height: under the shortcut's planks, 40 px wide, it must not
+    // reach past them, or a kart leaving them by their side stops in the air)
+    const under = solids[bits.wheel | bits.head] as [number, number];
+    expect(under[0] * HUB_PROP_SCALE).toBeLessThanOrEqual(20.5);
+    expect(solids[bits.tower]).toBe(9.6);
+    const stand = variant("gorgeworks", bits.stand);
+    const [wide, deep] = solids[bits.stand] as [number, number];
+    expect(stand.x).toBeLessThanOrEqual(wide + 1);
+    expect(stand.y).toBeLessThanOrEqual(deep + 0.2);
+    expect(SOLID_PROPS["gorgeworks"]).toEqual(solids[bits.stand]);
+  });
+
+  it("draws the six small pieces in one model, the lanterns glowing", () => {
+    const geometry = propModel("gorgeprop");
+    const part = geometry?.getAttribute("hubPart");
+    const bits = new Set<number>();
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      bits.add(part?.getX(i) ?? 0);
+    }
+    expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8, 16, 32]);
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(2600);
+    expect(geometry?.getAttribute("hubTurn")).toBeUndefined();
+    const solids = SOLID_VARIANTS["gorgeprop"];
+    const pipe = variant("gorgeprop", GORGE_PROP.bits.pipe);
+    expect(pipe.x).toBeCloseTo(GORGE_PROP.pipe / 2, 5);
+    expect(solids[GORGE_PROP.bits.pipe]).toEqual([GORGE_PROP.pipe / 2, 2.6]);
+    expect(pipe.y).toBeLessThanOrEqual(2.7);
+    const lantern = variant("gorgeprop", GORGE_PROP.bits.lantern);
+    expect(lantern.bright).toBeGreaterThan(20);
+    expect(lantern.z).toBeGreaterThan(10);
+    const tent = variant("gorgeprop", GORGE_PROP.bits.tent);
+    expect(tent.bright).toBeGreaterThan(0);
+    // (the tent: its four posts and its workbench stop the kart, not its roof)
+    expect((solids[GORGE_PROP.bits.tent] as SolidBox[]).length).toBe(5);
+    const riser = variant("gorgeprop", GORGE_PROP.bits.riser);
+    expect(riser.z).toBeGreaterThan(30);
+    expect(SOLID_PROPS["gorgeprop"]).toEqual(solids[GORGE_PROP.bits.pipe]);
+  });
+
+  it("draws the machinery with its own material, shared by its meshes", () => {
+    const materials = new PropMaterials();
+    const works = materials.mesh("gorgeworks", 4);
+    const again = materials.mesh("gorgeworks", 4);
+    const small = materials.mesh("gorgeprop", 4);
+    expect(works?.material).toBe(again?.material);
+    expect(works?.material).not.toBe(small?.material);
+    expect(works?.geometry.getAttribute("hubHue")).toBeDefined();
+    materials.dispose();
   });
 });

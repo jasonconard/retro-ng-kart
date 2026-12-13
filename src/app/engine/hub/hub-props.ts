@@ -2097,6 +2097,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   potageprop: () => undefined,
   /** Valhalla's crater's pieces (valhalla_decor.py): see valhallaPropParts, PARTS */
   valhallaprop: () => undefined,
+  // ---- Gorge rouage's machinery, stands and paddock (gorge_works.py) ----
+  /** Its paddle wheels, propellers, tower, gear block and stands: PARTS, its variants
+   * (gorgeWorksParts), their wheels, blades and gears turning (worksMaterial) */
+  gorgeworks: () => undefined,
+  /** Its pipe runs, risers, lanterns, paddock tents, stores and pennant lines: PARTS,
+   * its variants (gorgePropParts) */
+  gorgeprop: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -16178,6 +16185,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   vikingprop: vikingPropParts,
   potageprop: potagePropParts,
   valhallaprop: valhallaPropParts,
+  gorgeworks: gorgeWorksParts,
+  gorgeprop: gorgePropParts,
 };
 
 /**
@@ -18722,6 +18731,7 @@ export function propModel(
   lampMarks = [];
   labelMarks = [];
   uvMarks = [];
+  turnMarks = [];
   build?.(builder, [0, 0, 0]);
   // (the creatures: each vertex's member and wing mark)
   const members: number[] = [];
@@ -18801,6 +18811,18 @@ export function propModel(
     const marks = new Float32Array(builder.vertexCount);
     marks.fill(1, fixed);
     mesh.geometry.setAttribute("hubSpin", new BufferAttribute(marks, 1));
+  }
+  // (the machinery's turning parts: each vertex's axis and speed, 0 elsewhere)
+  const turns = turnMarks;
+  turnMarks = [];
+  if (turns.length > 0) {
+    const turn = new Float32Array(builder.vertexCount * 3);
+    for (const [from, to, x, z, speed] of turns) {
+      for (let i = from; i < to; i++) {
+        turn.set([x, z, speed], i * 3);
+      }
+    }
+    mesh.geometry.setAttribute("hubTurn", new BufferAttribute(turn, 3));
   }
   if (fauna) {
     mesh.geometry.setAttribute(
@@ -19483,6 +19505,7 @@ export class PropMaterials {
   private signal: MeshBasicMaterial | null = null;
   private signpost: MeshBasicMaterial | null = null;
   private box: MeshBasicMaterial | null = null;
+  private works: MeshBasicMaterial | null = null;
 
   /**
    * A prop type's mesh drawing at most `capacity` instances (none drawn yet), its
@@ -19519,19 +19542,37 @@ export class PropMaterials {
         "hubHue",
         new InstancedBufferAttribute(new Float32Array(capacity), 1)
       );
-      if (type === "signpost") {
-        this.signpost ??= signpostMaterial();
-        material = this.signpost;
-      } else if (type === "harbourbox") {
-        this.box ??= harbourBoxMaterial();
-        material = this.box;
-      } else if (sway) {
-        geometry.computeBoundingBox();
-        material = partSwayMaterial(geometry.boundingBox?.max.z ?? 20, sway);
-        this.own.push(material);
-      } else {
-        this.part ??= partMaterial();
-        material = this.part;
+      switch (type) {
+        case "signpost": {
+          this.signpost ??= signpostMaterial();
+          material = this.signpost;
+
+          break;
+        }
+        case "harbourbox": {
+          this.box ??= harbourBoxMaterial();
+          material = this.box;
+
+          break;
+        }
+        case "gorgeworks": {
+          this.works ??= worksMaterial();
+          material = this.works;
+
+          break;
+        }
+        default:
+          if (sway) {
+            geometry.computeBoundingBox();
+            material = partSwayMaterial(
+              geometry.boundingBox?.max.z ?? 20,
+              sway
+            );
+            this.own.push(material);
+          } else {
+            this.part ??= partMaterial();
+            material = this.part;
+          }
       }
     } else if (SPINNING[type]) {
       const { height, upright, current, turn, day } = SPINNING[type];
@@ -19648,6 +19689,7 @@ export class PropMaterials {
       this.signal,
       this.signpost,
       this.box,
+      this.works,
       ...this.own,
     ]) {
       material?.dispose();
@@ -20872,4 +20914,749 @@ function galaPropParts(b: LowPolyBuilder, part: PropPart) {
     }
     b.blob([0, 0, 7], 0.8, 0.6, LEAF, 0.2);
   });
+}
+
+// ---- Gorge rouage's machinery, stands and paddock (tools/hub/gorge_works.py) ----
+
+const WORKS_WOOD = "#7d5632";
+const WORKS_WOOD_DARK = "#54381f";
+const WORKS_WOOD_LIGHT = "#a2733f";
+const WORKS_CANVAS = "#e6d8b2";
+const WORKS_CANVAS_SHADE = "#cdbd92";
+const WORKS_CANVAS_RED = "#a84a30";
+const WORKS_IRON = "#3d3b3c";
+const WORKS_IRON_LIGHT = "#5a5552";
+const WORKS_COPPER = "#b0633a";
+const WORKS_COPPER_DARK = "#7e452a";
+const WORKS_AMBER = "#ffb040";
+const WORKS_CROWD = ["#c8553d", "#e8c15a", "#4f7cac", "#e6e0d0", "#6a994e"];
+
+/**
+ * The machinery's big pieces (`gorgeworks`, model units, a map px each 1.5 at scale
+ * 100): the variants' bits; the paddle wheel (its axle's height, its radius, half its
+ * width along the model's y, its frames' feet along x; `head`: the frame over it
+ * carrying the shortcut's planks, its cap's top (two lantern posts go on up either
+ * side of the planks)); the propeller (its hub's height, its
+ * blades' radius); the gear block's three gears (centre x, z, pitch radius, teeth,
+ * one turn in s: meshing, a tooth every 2π px of pitch circle)
+ */
+export const GORGE_WORKS = {
+  bits: { wheel: 1, propeller: 2, tower: 4, gears: 8, stand: 16, head: 32 },
+  wheel: { z: 21, radius: 24, half: 4, feet: 13, turn: 18 },
+  head: 58,
+  propeller: { z: 40, radius: 17 },
+  gears: [
+    { x: -7, z: 17, r: 12, teeth: 12, turn: 24 },
+    { x: 11.8, z: 10.2, r: 8, teeth: 8, turn: -16 },
+    { x: 14.2, z: 24, r: 6, teeth: 6, turn: 12 },
+  ],
+} as const;
+/**
+ * The small pieces' bits (`gorgeprop`); a pipe run's section's length (along x)
+ */
+export const GORGE_PROP = {
+  bits: { pipe: 1, riser: 2, lantern: 4, tent: 8, stores: 16, pennants: 32 },
+  pipe: 24,
+} as const;
+
+/**
+ * The machinery's turning parts of the model being built: [first vertex, end, the
+ * axis' x and z (along the model's y), its speed] (worksMaterial: rad per s of the
+ * hub's clock, a turn a divisor of its wrap; over 50: 100 + rad per unit of the wind's
+ * phase, each prop at its own angle)
+ */
+let turnMarks: [number, number, number, number, number][] = [];
+
+function turning(
+  b: LowPolyBuilder,
+  x: number,
+  z: number,
+  speed: number,
+  draw: () => void
+) {
+  const from = b.vertexCount;
+  draw();
+  turnMarks.push([from, b.vertexCount, x, z, speed]);
+}
+
+/** A lantern's amber glass standing on o (sx by sy, sz high): glowing, day and night */
+function worksGlow(
+  b: LowPolyBuilder,
+  o: Vec,
+  sx: number,
+  sy: number,
+  sz: number
+) {
+  const [x0, x1] = [o[0] - sx / 2, o[0] + sx / 2];
+  const [y0, y1] = [o[1] - sy / 2, o[1] + sy / 2];
+  const [z0, z1] = [o[2], o[2] + sz];
+  const ring: [number, number][] = [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ];
+  for (let k = 0; k < 4; k++) {
+    const [ax, ay] = ring[k];
+    const [cx, cy] = ring[(k + 1) % 4];
+    quad(
+      b,
+      [ax, ay, z0],
+      [cx, cy, z0],
+      [cx, cy, z1],
+      [ax, ay, z1],
+      WORKS_AMBER,
+      true
+    );
+  }
+  quad(
+    b,
+    [x0, y0, z1],
+    [x1, y0, z1],
+    [x1, y1, z1],
+    [x0, y1, z1],
+    WORKS_AMBER,
+    true
+  );
+}
+
+/** A timber or a pipe from p to q, square (4 sides) */
+function worksBeam(
+  b: LowPolyBuilder,
+  p: Vec,
+  q: Vec,
+  r: number,
+  color: string
+) {
+  b.prism(p, q, r, r, 4, color);
+}
+
+/** The paddle wheel: two rims, their spokes, the paddles between them, the hub */
+function worksWheel(b: LowPolyBuilder) {
+  const { z, radius, half } = GORGE_WORKS.wheel;
+  const sides = 12;
+  const at = (k: number, r: number, y: number): Vec => {
+    const a = (k / sides) * Math.PI * 2;
+    return [Math.cos(a) * r, y, z + Math.sin(a) * r];
+  };
+  for (const y of [-half + 0.8, half - 0.8]) {
+    for (let k = 0; k < sides; k++) {
+      quad(
+        b,
+        at(k, radius - 5, y),
+        at(k + 1, radius - 5, y),
+        at(k + 1, radius, y),
+        at(k, radius, y),
+        k % 2 ? WORKS_WOOD : WORKS_WOOD_LIGHT,
+        false,
+        true
+      );
+      if (k % 2 === 0) {
+        quad(
+          b,
+          at(k - 0.2, 2, y),
+          at(k + 0.2, 2, y),
+          at(k + 0.07, radius - 4.8, y),
+          at(k - 0.07, radius - 4.8, y),
+          WORKS_WOOD_DARK,
+          false,
+          true
+        );
+      }
+    }
+  }
+  for (let k = 0; k < sides; k++) {
+    quad(
+      b,
+      at(k + 0.5, radius - 6, -half),
+      at(k + 0.5, radius - 6, half),
+      at(k + 0.5, radius + 2, half),
+      at(k + 0.5, radius + 2, -half),
+      k % 3 ? WORKS_WOOD_LIGHT : GORGE_BRASS,
+      false,
+      true
+    );
+  }
+  b.prism([0, -half - 1.4, z], [0, half + 1.4, z], 2.4, 2.4, 6, GORGE_BRASS);
+}
+
+/** The wheel's two A-frames and its axle's bearings */
+function worksWheelFrame(b: LowPolyBuilder) {
+  const { z, half, feet } = GORGE_WORKS.wheel;
+  for (const y of [-half - 2.5, half + 2.5]) {
+    for (const x of [-feet, feet]) {
+      worksBeam(b, [x, y, -5], [0, y, z + 2], 1.1, WORKS_WOOD_DARK);
+    }
+    worksBeam(b, [-feet * 0.62, y, 8], [feet * 0.62, y, 8], 0.8, WORKS_WOOD);
+    b.box([0, y, z - 1.6], 4, 1.6, 3.2, 0, WORKS_IRON);
+  }
+}
+
+/** The frame over the wheel carrying the shortcut's planks: posts, a cap, braces */
+function worksWheelHead(b: LowPolyBuilder) {
+  const { z, half } = GORGE_WORKS.wheel;
+  const top = GORGE_WORKS.head;
+  for (const y of [-half - 2.5, half + 2.5]) {
+    worksBeam(b, [0, y, z + 2], [0, y, top - 2], 1.1, WORKS_WOOD_DARK);
+    for (const x of [-10, 10]) {
+      worksBeam(b, [0, y, top - 16], [x, y * 0.4, top - 2.4], 0.7, WORKS_WOOD);
+    }
+  }
+  b.box([0, 0, top - 4], 2, half * 2 + 7, 2, 0, WORKS_WOOD_DARK);
+  b.box([0, 0, top - 2], 33, 2.4, 2, 0, WORKS_WOOD);
+  // (two lantern posts either side of the planks, standing over them: the shortcut's
+  // gate, seen from the lacets; just off the planks' edges)
+  for (const x of [-15.4, 15.4]) {
+    worksBeam(b, [x, 0, top - 2], [x, 0, top + 30], 0.7, WORKS_WOOD_DARK);
+    worksGlow(b, [x, 0, top + 30], 2.2, 2.2, 2.8);
+    b.pyramid([x, 0, top + 32.8], 3.2, 1.4, 0, WORKS_IRON);
+  }
+  worksGlow(b, [0, 0, top - 5.6], 1.6, 1.6, 1.6);
+}
+
+/** The propeller's mast: four leaning legs, two girts, the nacelle, its tail vane */
+function worksMast(b: LowPolyBuilder) {
+  const z = GORGE_WORKS.propeller.z;
+  for (const [sx, sy] of [
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+    [-1, 1],
+  ]) {
+    worksBeam(
+      b,
+      [sx * 5, sy * 5, -2],
+      [sx * 1.4, sy * 1.4, z - 2],
+      0.8,
+      WORKS_WOOD_DARK
+    );
+  }
+  for (const [level, colour] of [
+    [11, WORKS_WOOD],
+    [24, WORKS_WOOD_LIGHT],
+  ] as const) {
+    const r = 5 - (3.6 * (level + 2)) / z;
+    for (const s of [-1, 1]) {
+      worksBeam(b, [-r, s * r, level], [r, s * r, level], 0.5, colour);
+      worksBeam(b, [s * r, -r, level], [s * r, r, level], 0.5, colour);
+    }
+  }
+  b.box([0, 0.5, z - 2.2], 3.6, 8, 4.4, 0, GORGE_BRASS_DARK);
+  b.box([0, 0.5, z + 2.2], 4.2, 8.6, 0.6, 0, WORKS_COPPER);
+  // (the tail vane, behind)
+  b.tri(
+    [0, -3.5, z],
+    [0, -12, z + 4.5],
+    [0, -12, z - 4.5],
+    WORKS_CANVAS_RED,
+    true
+  );
+  worksGlow(b, [0, 2.6, z - 4.4], 1.4, 1.4, 1.4);
+}
+
+/** The propeller: a brass hub, four blades of canvas on their spars, facing +y */
+function worksPropeller(b: LowPolyBuilder) {
+  const { z, radius } = GORGE_WORKS.propeller;
+  b.prism([0, 4.5, z], [0, 7.6, z], 1.5, 0.9, 6, GORGE_BRASS);
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + (k * Math.PI) / 2;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const at = (along: number, across: number, y: number): Vec => [
+      c * along - s * across,
+      y,
+      z + s * along + c * across,
+    ];
+    quad(
+      b,
+      at(0, -0.4, 6.4),
+      at(radius, -0.4, 6.4),
+      at(radius, 0.4, 6.4),
+      at(0, 0.4, 6.4),
+      WORKS_WOOD_DARK,
+      false,
+      true
+    );
+    // (the canvas: wider at its tip, twisted a little off the spar)
+    quad(
+      b,
+      at(3.4, 0.4, 6.3),
+      at(radius, 0.4, 6.3),
+      at(radius, 5.6, 5.4),
+      at(4, 2.4, 5.9),
+      k % 2 ? WORKS_CANVAS : WORKS_CANVAS_SHADE,
+      false,
+      true
+    );
+  }
+}
+
+/** The tower: a stone base, a brass tank, a copper roof, its stack, lit windows */
+function worksTower(b: LowPolyBuilder) {
+  column(b, -4, 18, 9.4, 8.2, 8, TUNNEL_STONE, TUNNEL_STONE_DARK);
+  column(b, 18, 19.4, 10.4, 10.4, 8, WORKS_WOOD_DARK, WORKS_WOOD);
+  column(b, 19.4, 40, 7.4, 7.4, 8, GORGE_BRASS);
+  for (const z of [24, 34]) {
+    column(b, z, z + 1.2, 7.8, 7.8, 8, GORGE_BRASS_DARK);
+  }
+  column(b, 40, 41.4, 8.6, 8.6, 8, WORKS_COPPER_DARK);
+  column(b, 41.4, 52, 8.2, 0.6, 8, WORKS_COPPER);
+  b.prism([0, 0, 52], [0, 0, 57], 0.5, 0.2, 4, WORKS_IRON);
+  // (the stack beside it, its dark cap)
+  b.prism([-6.2, -5.2, 19], [-6.2, -5.2, 62], 2.1, 1.7, 6, WORKS_IRON_LIGHT);
+  b.prism([-6.2, -5.2, 62], [-6.2, -5.2, 64.5], 2.5, 2.5, 6, WORKS_IRON);
+  // (the door, the windows lit at night, the lantern over the door)
+  const face = 9.4 * Math.cos(Math.PI / 8) - 0.3;
+  quad(
+    b,
+    [-2.2, face, -1],
+    [2.2, face, -1],
+    [2.2, face - 0.3, 7.5],
+    [-2.2, face - 0.3, 7.5],
+    WORKS_WOOD_DARK
+  );
+  worksGlow(b, [0, face + 0.4, 8.6], 1.5, 1.5, 1.7);
+  const tank = 7.4 * Math.cos(Math.PI / 8) + 0.2;
+  for (const [k, z] of [
+    [0, 27],
+    [1, 36],
+  ]) {
+    lamp(b, k, () =>
+      quad(
+        b,
+        [-1.5, tank, z],
+        [1.5, tank, z],
+        [1.5, tank, z + 4],
+        [-1.5, tank, z + 4],
+        WINDOW_DARK
+      )
+    );
+    lamp(b, k + 2, () =>
+      quad(
+        b,
+        [tank, 1.5, z],
+        [tank, -1.5, z],
+        [tank, -1.5, z + 4],
+        [tank, 1.5, z + 4],
+        WINDOW_DARK
+      )
+    );
+    lamp(b, k + 4, () =>
+      quad(
+        b,
+        [-tank, -1.5, z],
+        [-tank, 1.5, z],
+        [-tank, 1.5, z + 4],
+        [-tank, -1.5, z + 4],
+        WINDOW_DARK
+      )
+    );
+  }
+  // (a pipe down its side into the ground)
+  worksBeam(b, [6.4, -4.6, 30], [9.6, -6.6, 30], 0.9, WORKS_COPPER);
+  worksBeam(b, [9.6, -6.6, 30.6], [9.6, -6.6, -3], 0.9, WORKS_COPPER);
+}
+
+/**
+ * A gear in the model's x–z plane: its toothed outline (four points a tooth), both
+ * faces, its rim, its brass boss; a tooth pointing along `phase` (rad)
+ */
+function worksGear(
+  b: LowPolyBuilder,
+  x: number,
+  z: number,
+  r: number,
+  teeth: number,
+  phase: number,
+  y0: number,
+  y1: number,
+  color: string,
+  dark: string
+) {
+  const outline: [number, number][] = [];
+  const step = (Math.PI * 2) / teeth;
+  for (let k = 0; k < teeth; k++) {
+    const a = phase + k * step;
+    for (const [da, radius] of [
+      [-0.3, r - 1.2],
+      [-0.17, r + 1.2],
+      [0.17, r + 1.2],
+      [0.3, r - 1.2],
+    ]) {
+      outline.push([
+        x + Math.cos(a + da * step) * radius,
+        z + Math.sin(a + da * step) * radius,
+      ]);
+    }
+  }
+  const count = outline.length;
+  for (let k = 0; k < count; k++) {
+    const [ax, az] = outline[k];
+    const [cx, cz] = outline[(k + 1) % count];
+    b.tri([x, y1, z], [ax, y1, az], [cx, y1, cz], color, true);
+    b.tri([x, y0, z], [cx, y0, cz], [ax, y0, az], dark, true);
+    quad(
+      b,
+      [ax, y0, az],
+      [cx, y0, cz],
+      [cx, y1, cz],
+      [ax, y1, az],
+      dark,
+      false,
+      true
+    );
+  }
+  // (its boss and a ring of four bolts, turning with it)
+  b.prism([x, y1, z], [x, y1 + 1, z], r * 0.3, r * 0.22, 6, GORGE_BRASS);
+  for (let k = 0; k < 4; k++) {
+    const a = phase + (k + 0.5) * (Math.PI / 2);
+    b.box(
+      [x + Math.cos(a) * r * 0.6, y1, z + Math.sin(a) * r * 0.6 - 0.5],
+      1,
+      0.6,
+      1,
+      0,
+      GORGE_BRASS_DARK
+    );
+  }
+}
+
+/** The gear block: a stone plinth, an iron housing and its boiler, three great gears */
+function worksGearBlock(b: LowPolyBuilder, part: PropPart) {
+  const bit = GORGE_WORKS.bits.gears;
+  part(bit, 1, 0, () => {
+    b.box([0, 0, -4], 34, 11, 7, 0, TUNNEL_STONE_DARK);
+    b.box([0, -2.4, 3], 31, 5, 17, 0, WORKS_IRON);
+    b.box([0, -2.4, 20], 32, 5.6, 1, 0, WORKS_IRON_LIGHT);
+    // (the timber frame holding the top gear's axle)
+    worksBeam(b, [5.5, -1, 20], [14.2, -1, 33], 0.9, WORKS_WOOD_DARK);
+    worksBeam(b, [16.5, -1, 20], [14.2, -1, 33], 0.9, WORKS_WOOD_DARK);
+    // (the boiler lying on the housing, its stack, its gauge lit at night)
+    b.prism([-15, -2.4, 24], [-1, -2.4, 24], 3.4, 3.4, 8, WORKS_COPPER);
+    b.prism([-12, -2.4, 26], [-12, -2.4, 36], 1.2, 1, 6, WORKS_IRON_LIGHT);
+    lamp(b, 1, () =>
+      quad(
+        b,
+        [-9, 0.2, 5.5],
+        [-5, 0.2, 5.5],
+        [-5, 0.2, 8.5],
+        [-9, 0.2, 8.5],
+        WINDOW_DARK
+      )
+    );
+    worksGlow(b, [15.4, 0.6, 3], 1.4, 1.4, 1.6);
+    // (the axles)
+    for (const gear of GORGE_WORKS.gears) {
+      b.prism(
+        [gear.x, -0.2, gear.z],
+        [gear.x, 0.9, gear.z],
+        1.3,
+        1.3,
+        6,
+        WORKS_IRON_LIGHT
+      );
+    }
+  });
+  // (each gear meshing with the one before: a tooth of the first towards the second,
+  // a gap of the second there, and so on)
+  const gears = GORGE_WORKS.gears;
+  let phase = Math.atan2(gears[1].z - gears[0].z, gears[1].x - gears[0].x);
+  gears.forEach((gear, k) => {
+    if (k > 0) {
+      // (where they touch, this one's teeth half a pitch from the other's, its
+      // pattern running the other way round)
+      const from = gears[k - 1];
+      const way = Math.atan2(gear.z - from.z, gear.x - from.x);
+      const before = (way - phase) / ((Math.PI * 2) / from.teeth);
+      phase = way + Math.PI - ((Math.PI * 2) / gear.teeth) * (0.5 - before);
+    }
+    const spin = phase;
+    part(bit, 1, 0, () =>
+      turning(b, gear.x, gear.z, (Math.PI * 2) / gear.turn, () =>
+        worksGear(
+          b,
+          gear.x,
+          gear.z,
+          gear.r,
+          gear.teeth,
+          spin,
+          1,
+          3,
+          k === 1 ? WORKS_COPPER : GORGE_BRASS,
+          k === 1 ? WORKS_COPPER_DARK : GORGE_BRASS_DARK
+        )
+      )
+    );
+  });
+}
+
+/** A wooden stand facing +y: four tiers, its crowd, a striped canvas roof on posts */
+function worksStand(b: LowPolyBuilder) {
+  const half = 26;
+  for (let k = 0; k < 4; k++) {
+    b.box(
+      [0, 6.5 - k * 4, -1],
+      half * 2,
+      4,
+      3 + k * 2.6,
+      0,
+      k % 2 ? WORKS_WOOD : WORKS_WOOD_LIGHT
+    );
+    // (its crowd: a row of small upright boards of many colours)
+    const z = 2 + k * 2.6;
+    for (let n = 0; n < 15; n++) {
+      if ((n * 7 + k * 5) % 6 === 0) {
+        continue;
+      }
+      const x = -half + 3 + n * 3.3 + (k % 2) * 0.9;
+      const y = 6.2 - k * 4;
+      const tall = 2.1 + ((n * 3 + k) % 3) * 0.3;
+      quad(
+        b,
+        [x - 0.8, y, z],
+        [x + 0.8, y, z],
+        [x + 0.6, y, z + tall],
+        [x - 0.6, y, z + tall],
+        WORKS_CROWD[(n * 3 + k * 2) % WORKS_CROWD.length],
+        false,
+        true
+      );
+    }
+  }
+  b.box([0, -8.5, -1], half * 2, 1, 15, 0, WORKS_WOOD_DARK);
+  for (const x of [-half + 0.6, 0, half - 0.6]) {
+    worksBeam(b, [x, 8.2, -1], [x, 8.2, 15.4], 0.6, WORKS_WOOD_DARK);
+  }
+  for (const x of [-half, half - 0.6]) {
+    b.box([x + 0.3, -1, -1], 0.6, 16, 7, 0, WORKS_WOOD_DARK);
+  }
+  const stripes = 8;
+  for (let k = 0; k < stripes; k++) {
+    const x0 = -half - 1 + ((half * 2 + 2) * k) / stripes;
+    const x1 = -half - 1 + ((half * 2 + 2) * (k + 1)) / stripes;
+    const tint = k % 2 ? WORKS_CANVAS : WORKS_CANVAS_RED;
+    quad(
+      b,
+      [x0, -9.4, 18.4],
+      [x1, -9.4, 18.4],
+      [x1, 9.6, 15.2],
+      [x0, 9.6, 15.2],
+      tint,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, 9.6, 15.2],
+      [x1, 9.6, 15.2],
+      [x1, 9.6, 13.8],
+      [x0, 9.6, 13.8],
+      tint,
+      false,
+      true
+    );
+  }
+  for (const x of [-half + 0.6, half - 0.6]) {
+    worksGlow(b, [x, 9, 11.4], 1.3, 1.3, 1.5);
+  }
+}
+
+function gorgeWorksParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits, wheel, propeller } = GORGE_WORKS;
+  // (the wheel under the shortcut wears both bits: its frame's head too)
+  part(bits.wheel, 1, 0, () => worksWheelFrame(b));
+  part(bits.wheel, 1, 0, () =>
+    turning(b, 0, wheel.z, (Math.PI * 2) / wheel.turn, () => worksWheel(b))
+  );
+  part(bits.head, 1, 0, () => worksWheelHead(b));
+  part(bits.propeller, 1, 0, () => worksMast(b));
+  part(bits.propeller, 1, 0, () =>
+    turning(b, 0, propeller.z, 100 + SPIN_SPEED, () => worksPropeller(b))
+  );
+  part(bits.tower, 1, 0, () => worksTower(b));
+  worksGearBlock(b, part);
+  part(bits.stand, 1, 0, () => worksStand(b));
+}
+
+/** A lantern: an amber box glowing under its cap, at c */
+function worksLantern(b: LowPolyBuilder, c: Vec) {
+  worksGlow(b, c, 1.5, 1.5, 1.9);
+  b.pyramid([c[0], c[1], c[2] + 1.9], 2.3, 1.1, 0, WORKS_IRON);
+  b.box([c[0], c[1], c[2] - 0.3], 1.9, 1.9, 0.3, 0, WORKS_IRON);
+}
+
+function gorgePropParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits, pipe } = GORGE_PROP;
+  // A pipe run's section along x: a brass main and a copper line on two iron trestles
+  part(bits.pipe, 1, 0, () => {
+    b.prism([-pipe / 2, 0, 8.4], [pipe / 2, 0, 8.4], 1.8, 1.8, 6, GORGE_BRASS);
+    b.prism(
+      [-pipe / 2, 1.5, 11.4],
+      [pipe / 2, 1.5, 11.4],
+      0.7,
+      0.7,
+      4,
+      WORKS_COPPER
+    );
+    for (const x of [-pipe / 2 + 0.5, pipe / 2 - 0.5]) {
+      b.prism(
+        [x - 0.5, 0, 8.4],
+        [x + 0.5, 0, 8.4],
+        2.4,
+        2.4,
+        6,
+        GORGE_BRASS_DARK
+      );
+    }
+    for (const x of [-7, 7]) {
+      for (const y of [-2.2, 2.2]) {
+        worksBeam(b, [x, y, -2], [x, 0, 7], 0.45, WORKS_IRON);
+      }
+    }
+  });
+  // A riser up the rock behind it (-y): its valve's wheel, its elbow into the cliff
+  part(bits.riser, 1, 0, () => {
+    b.prism([0, 0, -2], [0, 0, 30], 1.8, 1.8, 6, GORGE_BRASS);
+    b.prism([0, 0, 29.4], [0, -9, 32], 1.8, 1.8, 6, GORGE_BRASS);
+    for (const z of [0, 14, 28]) {
+      b.prism([0, 0, z], [0, 0, z + 1], 2.4, 2.4, 6, GORGE_BRASS_DARK);
+    }
+    b.prism([0, 1.8, 9], [0, 3.4, 9], 0.5, 0.5, 4, WORKS_IRON);
+    disc(b, [0, 3.4, 9], 0, 1, 2.6, 8, WORKS_COPPER);
+    worksBeam(b, [0, -1, 20], [0, -8, 20], 0.5, WORKS_IRON);
+  });
+  // A lantern on its iron post, an arm towards +y
+  part(bits.lantern, 1, 0, () => {
+    b.prism([0, 0, -2], [0, 0, 11], 0.55, 0.4, 5, WORKS_IRON);
+    worksBeam(b, [0, 0, 10.6], [0, 2.4, 10.6], 0.3, WORKS_IRON);
+    worksLantern(b, [0, 2.4, 7.8]);
+    b.prism([0, 0, -1], [0, 0, 0.8], 1.1, 0.8, 5, WORKS_IRON_LIGHT);
+  });
+  // The paddock's tent: four posts, a striped canvas roof (its ridge along x), a
+  // workbench under it, a lantern hung from the ridge
+  part(bits.tent, 1, 0, () => {
+    for (const x of [-9, 9]) {
+      for (const y of [-6, 6]) {
+        worksBeam(b, [x, y, -1], [x, y, 8.4], 0.5, WORKS_WOOD_DARK);
+      }
+    }
+    const stripes = 6;
+    for (let k = 0; k < stripes; k++) {
+      const x0 = -10 + (20 * k) / stripes;
+      const x1 = -10 + (20 * (k + 1)) / stripes;
+      const tint = k % 2 ? WORKS_CANVAS_RED : WORKS_CANVAS;
+      for (const side of [-1, 1]) {
+        quad(
+          b,
+          [x0, 0, 12.4],
+          [x1, 0, 12.4],
+          [x1, side * 7, 8.2],
+          [x0, side * 7, 8.2],
+          tint,
+          false,
+          true
+        );
+      }
+    }
+    for (const x of [-10, 10]) {
+      b.tri([x, -7, 8.2], [x, 7, 8.2], [x, 0, 12.4], WORKS_CANVAS_SHADE, true);
+    }
+    b.box([0, -3.4, -1], 10, 3, 4.4, 0, WORKS_WOOD);
+    b.box([0, -3.4, 3.4], 11, 3.6, 0.5, 0, WORKS_WOOD_LIGHT);
+    b.box([-3, -3.4, 3.9], 2.4, 1.6, 1.4, 0, WORKS_IRON);
+    b.prism([2.5, -3.4, 3.9], [2.5, -3.4, 4.5], 1.5, 1.5, 8, GORGE_BRASS);
+    worksLantern(b, [0, 0, 9.4]);
+  });
+  // The stores: three barrels, two crates, a spare gear leaning on them
+  part(bits.stores, 1, 0, () => {
+    for (const [x, y, tall] of [
+      [-3.6, 1.2, 4.6],
+      [-0.8, 2.4, 4.6],
+      [-2.2, -1.6, 4.2],
+    ]) {
+      b.prism(
+        [x, y, -1],
+        [x, y, tall],
+        1.6,
+        1.6,
+        8,
+        WORKS_WOOD,
+        WORKS_WOOD_LIGHT
+      );
+      b.prism(
+        [x, y, tall * 0.5],
+        [x, y, tall * 0.5 + 0.5],
+        1.75,
+        1.75,
+        8,
+        WORKS_IRON
+      );
+    }
+    b.box([3, -0.6, -1], 4.2, 4.2, 4.6, 0.2, WORKS_WOOD_LIGHT);
+    b.box([3.2, -0.4, 3.6], 3, 3, 2.8, -0.3, WORKS_WOOD);
+    worksGear(
+      b,
+      0.6,
+      3.2,
+      2.9,
+      8,
+      0.2,
+      -3.9,
+      -3.3,
+      GORGE_BRASS,
+      GORGE_BRASS_DARK
+    );
+  });
+  // A line of pennants between two poles (along x)
+  part(bits.pennants, 1, 0, () => {
+    for (const x of [-12, 12]) {
+      b.prism([x, 0, -2], [x, 0, 13], 0.45, 0.3, 5, WORKS_WOOD_DARK);
+    }
+    const count = 8;
+    for (let k = 0; k < count; k++) {
+      const x0 = -12 + (24 * k) / count;
+      const x1 = -12 + (24 * (k + 1)) / count;
+      const sag = (t: number) => 12.6 - 2.2 * (1 - (2 * t - 1) ** 2);
+      const [z0, z1] = [sag(k / count), sag((k + 1) / count)];
+      b.tri(
+        [x0 + 0.3, 0, z0],
+        [x1 - 0.3, 0, z1],
+        [(x0 + x1) / 2, 0, Math.min(z0, z1) - 2.6],
+        [WORKS_CANVAS_RED, WORKS_CANVAS, GORGE_BRASS][k % 3],
+        true
+      );
+    }
+  });
+}
+
+/**
+ * The machinery's material: its variant parts (as partMaterial), its turning parts
+ * (`hubTurn`: the axis' x and z, along the model's y, and its speed, see turnMarks)
+ * turned in the vertex shader before anything else, on the hub's clock (the wheels,
+ * the gears: steady, meshing) or by the wind (the propellers, each at its own angle)
+ */
+function worksMaterial(): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    {
+      key: "-part-turn",
+      patch: (shader) => {
+        patchParts(shader);
+        shader.vertexShader = shader.vertexShader
+          .replace("void main() {", "attribute vec3 hubTurn;\nvoid main() {")
+          .replace(
+            "float hubBit =",
+            /* glsl */ `float hubTurnAngle = hubTurn.z > 50.0
+              ? (hubTurn.z - 100.0) * uWindPhase
+                + hubWindHash(floor(hubModel[3].xy)) * 6.2831
+              : hubTurn.z * uHubTime;
+            vec2 hubTurnArm = transformed.xz - hubTurn.xy;
+            float hubTurnCos = cos(hubTurnAngle);
+            float hubTurnSin = sin(hubTurnAngle);
+            transformed.x = hubTurn.x + hubTurnArm.x * hubTurnCos - hubTurnArm.y * hubTurnSin;
+            transformed.z = hubTurn.y + hubTurnArm.x * hubTurnSin + hubTurnArm.y * hubTurnCos;
+            float hubBit =`
+          );
+      },
+    }
+  );
 }
