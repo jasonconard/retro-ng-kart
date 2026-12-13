@@ -6,8 +6,8 @@ import {
   MeshBasicMaterial,
   Scene,
 } from "three";
-import { litByHub } from "./hub-light";
-import { DECK_PIER } from "./hub-platforms";
+import { GLOW, litByHub } from "./hub-light";
+import { DECK_PIER, PLATFORM_HEADROOM } from "./hub-platforms";
 import type { IslandDeck } from "./hub-platforms";
 
 /**
@@ -21,7 +21,9 @@ import type { IslandDeck } from "./hub-platforms";
  * - `iron`: the same shapes, its bents, rails and beams of dark riveted iron under
  *   a roadway of planks;
  * - `stone`: slabs, parapets, an arch between two piers (its spandrels and soffit)
- *   and the piers' shafts.
+ *   and the piers' shafts; brass string courses, keystones, lanterns on the
+ *   parapets. Nothing drawn where a kart drives: no face across the roadway at its
+ *   ends, no haunch through the way under it (`ground`).
  *
  * One merged geometry a deck (vertex colours, the hub's light: no texture, no shader
  * of its own), so one draw call a deck; a second mesh of the same geometry in the
@@ -86,13 +88,30 @@ const IRON: typeof WOOD = {
   beam: rgb("#4a4744"),
   brace: rgb("#6a5a48"),
 };
+/** A glowing colour: lit at night (hub-light.ts GLOW, decoded by the shader) */
+function glowing(hex: string): Rgb {
+  const color = rgb(hex);
+  return { r: color.r + GLOW, g: color.g, b: color.b };
+}
+
 const STONE = {
   slabs: [rgb("#b3ada1"), rgb("#a59f93")],
   side: rgb("#8f897e"),
   under: rgb("#6f6a62"),
   parapet: rgb("#9c968a"),
   shaft: rgb("#878176"),
+  // (the gorge's dress: brass, dark keystones, iron lantern posts, amber glass)
+  brass: rgb("#b08a3a"),
+  keystone: rgb("#6b5a45"),
+  iron: rgb("#3a3836"),
+  lamp: glowing("#ffc978"),
 };
+/** px: a stone deck's soffit this far over the ground where a kart drives under it */
+const UNDER_CLEAR = 20;
+/** A lantern every this many segments or so (decks.py LANTERN_EVERY) */
+const LANTERN_EVERY = 6;
+/** px: a parapet's lantern's post, its glass */
+const LANTERN = { post: 7, glass: 3.6 };
 
 /** A deck's triangles: positions (world: x, -y, z) and colours, three a vertex */
 export interface DeckMesh {
@@ -385,7 +404,34 @@ function trestle(deck: IslandDeck, b: DeckBuilder, look: typeof WOOD) {
   }
 }
 
-/** A stone deck on piers and arches */
+/**
+ * The points of a deck of `segments` segments that carry a lantern on each parapet:
+ * its second and its last but one, and between them every LANTERN_EVERY segments
+ * or so (decks.py lantern_points: the same, their light on the glow map)
+ */
+export function lanternPoints(segments: number): number[] {
+  if (segments < 4) {
+    return [];
+  }
+  const n = Math.max(1, Math.ceil((segments - 2) / LANTERN_EVERY));
+  const points = new Set<number>();
+  for (let i = 0; i <= n; i++) {
+    points.add(Math.floor(1 + (i * (segments - 2)) / n + 0.5));
+  }
+  return [...points].sort((a, b) => a - b);
+}
+
+/**
+ * A stone deck on piers and arches. With the ground under its two edges
+ * (`deck.ground`), what is drawn under its roadway is what a kart meets there
+ * (hub-tunnels.ts: under PLATFORM_HEADROOM px between the ground and the roadway,
+ * a wall): its sides come down to the ground where a kart cannot pass, and its
+ * soffit stays UNDER_CLEAR px over the ground where it can (no haunch of an arch
+ * drawn through the kart's way: a low bridge is a flat lintel, a high viaduct keeps
+ * its arches). Dressed in the gorge's brass: a string course under the parapets, a
+ * keystone at each arch's crown, a collar and a medallion at each pier, amber
+ * lanterns on the parapets (glowing: lit at night).
+ */
 function stone(deck: IslandDeck, b: DeckBuilder) {
   const wide = deck.half + deck.rim;
   const thick = THICK.stone;
@@ -404,7 +450,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
     { s: b.along[segments], room: supports.at(-1)?.room ?? 0 },
   ];
   /** The arch's underside at a point: this far under the roadway (px) */
-  const drop = (k: number): number => {
+  const arch = (k: number): number => {
     const s = b.along[k];
     let n = 0;
     while (n + 2 < stations.length && stations[n + 1].s <= s) {
@@ -422,8 +468,21 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
     const u = (2 * (s - from.s)) / span - 1;
     return thick + rise * (1 - Math.sqrt(Math.max(0, 1 - u * u)));
   };
+  /**
+   * The underside under an edge (`side` 1: the left of its way): the arch's, but
+   * down to the ground where a kart cannot pass, and over a kart where it can
+   */
+  const drop = (k: number, side: number): number => {
+    const ground = deck.ground?.[k]?.[side > 0 ? 0 : 1];
+    if (ground === undefined) {
+      return arch(k);
+    }
+    const room = b.at(k, side * wide, 0)[2] - ground;
+    return room < PLATFORM_HEADROOM
+      ? Math.max(thick, room + SUNK)
+      : Math.max(thick, Math.min(arch(k), room - UNDER_CLEAR));
+  };
   for (let k = 0; k < segments; k++) {
-    const [d0, d1] = [drop(k), drop(k + 1)];
     b.quad(
       b.at(k, wide, 0),
       b.at(k + 1, wide, 0),
@@ -432,19 +491,28 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       STONE.slabs[(k >> 1) % 2]
     );
     b.quad(
-      b.at(k, wide, -d0),
-      b.at(k + 1, wide, -d1),
-      b.at(k + 1, -wide, -d1),
-      b.at(k, -wide, -d0),
+      b.at(k, wide, -drop(k, 1)),
+      b.at(k + 1, wide, -drop(k + 1, 1)),
+      b.at(k + 1, -wide, -drop(k + 1, -1)),
+      b.at(k, -wide, -drop(k, -1)),
       STONE.under
     );
     for (const side of [1, -1]) {
       b.quad(
         b.at(k, side * wide, 0),
         b.at(k + 1, side * wide, 0),
-        b.at(k + 1, side * wide, -d1),
-        b.at(k, side * wide, -d0),
+        b.at(k + 1, side * wide, -drop(k + 1, side)),
+        b.at(k, side * wide, -drop(k, side)),
         STONE.side
+      );
+      // (the string course: a band of brass along the side, under the parapet)
+      const proud = side * (wide + 0.4);
+      b.quad(
+        b.at(k, proud, -1),
+        b.at(k + 1, proud, -1),
+        b.at(k + 1, proud, -2.6),
+        b.at(k, proud, -2.6),
+        STONE.brass
       );
       if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
         continue;
@@ -474,14 +542,53 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       );
     }
   }
+  // Its two ends: the deck's section under the roadway, and each parapet's own end.
+  // Nothing across the roadway (what is drawn there would be a wall driven through)
   for (const k of [0, segments]) {
     b.quad(
-      b.at(k, wide, PARAPET),
-      b.at(k, -wide, PARAPET),
-      b.at(k, -wide, -drop(k)),
-      b.at(k, wide, -drop(k)),
+      b.at(k, wide, 0),
+      b.at(k, -wide, 0),
+      b.at(k, -wide, -drop(k, -1)),
+      b.at(k, wide, -drop(k, 1)),
       STONE.side
     );
+    const sides = rails[Math.min(k, segments - 1)];
+    for (const side of [1, -1]) {
+      if ((sides & (side > 0 ? 1 : 2)) === 0) {
+        continue;
+      }
+      b.quad(
+        b.at(k, side * deck.half, 0),
+        b.at(k, side * wide, 0),
+        b.at(k, side * wide, PARAPET),
+        b.at(k, side * deck.half, PARAPET),
+        STONE.side
+      );
+    }
+  }
+  /** The deck's way at a point (world, unit, level) */
+  const way = (k: number): Vec3 =>
+    unit(
+      sub(b.at(Math.min(segments, k + 1), 0, 0), b.at(Math.max(0, k - 1), 0, 0))
+    );
+  // A keystone at each arch's crown, proud of both sides
+  for (let n = 0; n + 1 < stations.length; n++) {
+    const middle = (stations[n].s + stations[n + 1].s) / 2;
+    let k = 0;
+    while (k < segments && b.along[k] < middle) {
+      k++;
+    }
+    for (const side of [1, -1]) {
+      const proud = side * (wide + 0.9);
+      b.beam(
+        b.at(k, proud, 1.5),
+        b.at(k, proud, -Math.min(drop(k, side), thick + 2) - 1),
+        7,
+        1.8,
+        STONE.keystone,
+        way(k)
+      );
+    }
   }
   for (const pier of deck.piers) {
     const k = b.nearest(pier[0], pier[1]);
@@ -492,14 +599,83 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       -(pier[4] + pier[7]) / 2,
       Math.min(pier[5], pier[8]) - SUNK,
     ];
-    b.beam(
-      mid,
-      [mid[0], mid[1], pier[2] - thick - 1],
-      SHAFT,
-      Math.hypot(pier[6] - pier[3], pier[7] - pier[4]) + 2 * DECK_PIER.beyond,
-      STONE.shaft,
-      along
-    );
+    const length =
+      Math.hypot(pier[6] - pier[3], pier[7] - pier[4]) + 2 * DECK_PIER.beyond;
+    const top = pier[2] - thick - 1;
+    b.beam(mid, [mid[0], mid[1], top], SHAFT, length, STONE.shaft, along);
+    // (a collar of brass under the deck; a medallion on each side over the pier)
+    if (top - mid[2] > 14) {
+      b.beam(
+        [mid[0], mid[1], top - 5],
+        [mid[0], mid[1], top - 2.5],
+        SHAFT + 1.6,
+        length + 1.6,
+        STONE.brass,
+        along
+      );
+    }
+    for (const side of [1, -1]) {
+      const ring = Array.from({ length: 8 }, (_, n): Vec3 => {
+        const a = ((n + 0.5) / 8) * Math.PI * 2;
+        const at = b.at(k, side * (wide + 0.6), 3.4 + Math.sin(a) * 4.2);
+        const w = way(k);
+        return [
+          at[0] + w[0] * Math.cos(a) * 4.2,
+          at[1] + w[1] * Math.cos(a) * 4.2,
+          at[2],
+        ];
+      });
+      b.quad(ring[0], ring[1], ring[2], ring[3], STONE.brass);
+      b.quad(ring[0], ring[3], ring[4], ring[7], STONE.brass);
+      b.quad(ring[4], ring[5], ring[6], ring[7], STONE.brass);
+    }
+  }
+  // The lanterns on the parapets: an iron post, an amber glass (glowing), a cap
+  for (const k of lanternPoints(segments)) {
+    for (const side of [1, -1]) {
+      if ((rails[Math.min(k, segments - 1)] & (side > 0 ? 1 : 2)) === 0) {
+        continue;
+      }
+      const off = side * (deck.half + deck.rim / 2);
+      const w = way(k);
+      b.beam(
+        b.at(k, off, PARAPET),
+        b.at(k, off, PARAPET + LANTERN.post),
+        1.3,
+        1.3,
+        STONE.iron,
+        w
+      );
+      b.beam(
+        b.at(k, off, PARAPET + LANTERN.post),
+        b.at(k, off, PARAPET + LANTERN.post + LANTERN.glass),
+        3.2,
+        3.2,
+        STONE.lamp,
+        w
+      );
+      const lid = PARAPET + LANTERN.post + LANTERN.glass;
+      b.beam(
+        b.at(k, off, lid),
+        b.at(k, off, lid + 1.4),
+        4.4,
+        4.4,
+        STONE.brass,
+        w
+      );
+      // (the cap's top: seen from the kart's camera, over it)
+      const corner = (across: number, ahead: number): Vec3 => {
+        const at = b.at(k, off + across * 2.2, lid + 1.4);
+        return [at[0] + w[0] * ahead * 2.2, at[1] + w[1] * ahead * 2.2, at[2]];
+      };
+      b.quad(
+        corner(-1, -1),
+        corner(1, -1),
+        corner(1, 1),
+        corner(-1, 1),
+        STONE.brass
+      );
+    }
   }
 }
 

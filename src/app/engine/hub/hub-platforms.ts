@@ -94,6 +94,12 @@ export interface IslandDeck {
    * (x, y, the ground's height)
    */
   piers: number[][];
+  /**
+   * A stone deck's: the ground under its two edges at each point (px: the left of
+   * its way, the right). Where a kart cannot drive under it, its side is drawn down
+   * to the ground (hub-decks.ts)
+   */
+  ground?: [number, number][];
 }
 
 /**

@@ -230,7 +230,10 @@ vec3 hubHeadlight(vec3 world, vec3 normal) {
   float ahead = dot(to.xy, uHeadDir.xy);
   float reach = smoothstep(-0.5, 3.0, ahead)
     * (1.0 - smoothstep(150.0, 220.0, length(to.xy)))
-    * (1.0 - smoothstep(30.0, 70.0, abs(to.z)));
+    * (1.0 - smoothstep(30.0, 70.0, abs(to.z)))
+    // (not on a ceiling: the underside of a deck, of a vault, over the lamps. The
+    // facet's normal faces the eye: looking down, the facet is seen from below)
+    * (1.0 - smoothstep(0.25, 0.6, -normal.z) * step(0.0, to.z));
   if (reach <= 0.0) {
     return vec3(0.0);
   }
