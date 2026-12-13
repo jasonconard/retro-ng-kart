@@ -1064,6 +1064,7 @@ export class HubService {
     scene.add(this.particles.group);
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
+    scene.add(this.lamps.ray);
     this.props = new HubProps(
       island,
       scene,
