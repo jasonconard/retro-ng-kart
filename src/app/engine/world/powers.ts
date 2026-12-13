@@ -139,8 +139,13 @@ export interface PowerHost {
 }
 
 export interface PowersOptions {
-  /** Where the boxes are (else: rows across the racing line) */
-  spots?: Point[];
+  /**
+   * Where the boxes are (else: rows across the racing line). `level`: a box's height
+   * on a track with levels (`levels`): it stands on the ground of that level there
+   * (a deck's roadway, not the gorge under it), and is taken by the karts of that
+   * level only
+   */
+  spots?: (Point & { level?: number })[];
   /** Time before a box taken comes back (ms) */
   respawn?: number;
   /** The circuit's anti-gravity sections: what lies on them drawn on their surface */
@@ -163,6 +168,8 @@ export interface PowersOptions {
 interface Box {
   x: number;
   y: number;
+  /** Its ground's height, on a track with levels (NaN: the only ground) */
+  h: number;
   takenAt: number;
   /** A sprite (facing the camera), a cube on an anti-gravity section */
   sprite: Sprite | Mesh;
@@ -332,7 +339,7 @@ export class Powers {
     if (options.spots) {
       const material = this.spriteMaterial(IMG + "item-box.png");
       for (const spot of options.spots) {
-        this.addBox(material, spot.x, spot.y);
+        this.addBox(material, spot.x, spot.y, spot.level);
       }
     } else if (line) {
       this.placeBoxes(line);
@@ -359,9 +366,18 @@ export class Powers {
     return this.boxes.filter((box) => now - box.takenAt >= this.boxRespawn);
   }
 
-  private addBox(shared: SpriteMaterial, x: number, y: number) {
+  private addBox(
+    shared: SpriteMaterial,
+    x: number,
+    y: number,
+    spotLevel?: number
+  ) {
+    // (a track with levels: the box on its own level's ground)
+    const level =
+      this.levels === null || spotLevel === undefined ? Number.NaN : spotLevel;
+    const h = Number.isNaN(level) ? Number.NaN : this.ground(x, y, level);
     // (on an anti-gravity section: a cube standing on it, turned to its normal)
-    if (this.surface?.poseAt(x, y)) {
+    if (this.surface?.poseAt(x, y, this.surfaceLevel(level))) {
       this.boxGeometry ??= new BoxGeometry(
         SURFACE_BOX,
         SURFACE_BOX,
@@ -376,14 +392,14 @@ export class Powers {
       const cube = new Mesh(this.boxGeometry, material);
       this.putCube(cube, x, y, 0);
       this.scene.add(cube);
-      this.boxes.push({ x, y, takenAt: -Infinity, sprite: cube });
+      this.boxes.push({ x, y, h, takenAt: -Infinity, sprite: cube });
       return;
     }
     const sprite = new Sprite(shared);
     sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
-    this.put(sprite, x, y, BOX_SIZE / 2 + 1);
+    this.put(sprite, x, y, BOX_SIZE / 2 + 1, false, 0, level);
     this.scene.add(sprite);
-    this.boxes.push({ x, y, takenAt: -Infinity, sprite });
+    this.boxes.push({ x, y, h, takenAt: -Infinity, sprite });
   }
 
   /** A box's cube on its section: its centre over the surface, spun round its normal */
@@ -440,7 +456,11 @@ export class Powers {
       for (const racer of this.racers) {
         if (
           racer.fallStart < 0 &&
-          Math.hypot(racer.x - box.x, racer.y - box.y) < BOX_PICKUP
+          Math.hypot(racer.x - box.x, racer.y - box.y) < BOX_PICKUP &&
+          // (a track with levels: not the box of the deck over or under the kart)
+          (Number.isNaN(box.h) ||
+            Number.isNaN(racer.h) ||
+            Math.abs(racer.h - box.h) <= this.levels)
         ) {
           box.takenAt = now;
           if (racer.power === null && racer.powerRollUntil < now) {

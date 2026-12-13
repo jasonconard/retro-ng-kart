@@ -28,6 +28,13 @@ export interface RacingLine {
    * where the points before it lead. None: a line in one piece (every race's map)
    */
   seams?: LineSeam[];
+  /**
+   * The height of the line's ground at each point (px), on a track with levels one
+   * over the other (the same island's race: its lacets over the gorge's floor, its
+   * wall's sheet under its plateau): a kart is looked for among the points of its
+   * own level (ai-driver.ts findLineIndex). None: a line on one level
+   */
+  heights?: number[];
 }
 
 /** A seam of a racing line */

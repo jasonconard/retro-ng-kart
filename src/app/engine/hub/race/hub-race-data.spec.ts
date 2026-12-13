@@ -130,6 +130,37 @@ describe("races.json (hub-race-data)", () => {
     expect(without.musicVolume).toBe(0.5);
   });
 
+  it("reads a track's levels: its checkpoints', its boxes', its line's, its falls' rule", () => {
+    // (Gorge rouage's race, tools/hub/gorge_race.py; the other races have none)
+    const plain = decodeRace(entry());
+    expect(plain.checkpoints.every((c) => c.h === undefined)).toBe(true);
+    expect(plain.boxes.every((box) => box.level === undefined)).toBe(true);
+    expect(plain.racingLine.heights).toBeUndefined();
+    expect(plain.fallsToCheckpoint).toBeUndefined();
+    const count = entry().line.length / 2;
+    const levelled = decodeRace({
+      ...entry(),
+      levels: [50, 270, 270, 50],
+      boxLevels: [50, 270],
+      heights: Array.from({ length: count }, (_, i) => (i < 40 ? 50 : 270)),
+      falls: "checkpoint",
+    });
+    expect(levelled.checkpoints.map((c) => c.h)).toEqual([50, 270, 270, 50]);
+    expect(levelled.racingLine.sealedCheckpoints.map((c) => c.h)).toEqual([
+      50, 270, 270, 50,
+    ]);
+    expect(levelled.boxes).toEqual([
+      { x: 1030, y: 1990, level: 50 },
+      { x: 1030, y: 2010, level: 270 },
+    ]);
+    expect(levelled.racingLine.heights).toHaveLength(count);
+    expect(levelled.heights).toEqual(levelled.racingLine.heights);
+    expect(levelled.fallsToCheckpoint).toBe(true);
+    // (levels that do not match the checkpoints: none read)
+    const short = decodeRace({ ...entry(), levels: [50, 270] });
+    expect(short.checkpoints.every((c) => c.h === undefined)).toBe(true);
+  });
+
   it("the grid is the races' own, turned with the circuit", () => {
     // (a kart heads (sin, cos) of its direction: 180 heads -y, the pole on its left)
     const course = decodeRace(entry());

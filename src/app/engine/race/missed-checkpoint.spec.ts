@@ -197,6 +197,56 @@ describe("a missed checkpoint: the races' rule", () => {
     expect(racer.checkpoint).toBe(checkpoints[3]);
   });
 
+  it("a track with levels: a line of another level is not driven through, a kart is followed on its own", () => {
+    const { line, checkpoints } = ring();
+    // (the ring on two levels: its second half 100 px over its first; the 6th
+    // checkpoint up there, the others' lines for every kart as before)
+    const gates = checkpoints.map((gate, i) =>
+      i === 5 ? { ...gate, h: 100 } : { ...gate }
+    );
+    const heights = line.points.map((_, i) => (i < POINTS / 2 ? 0 : 100));
+    const rule = new MissedCheckpoints({ ...line, heights }, gates);
+    const at = (angle: number) => ({
+      x: CENTRE + Math.cos(angle) * RADIUS,
+      y: CENTRE + Math.sin(angle) * RADIUS,
+    });
+    const sixth = (6 / GATES) * Math.PI * 2;
+    const from = at(sixth - 0.03);
+    const to = at(sixth + 0.03);
+    // (under it, on the low level: not driven through, whatever the kart's next one)
+    expect(wrongGate(gates, 2, from.x, from.y, to.x, to.y, 0)).toBe(-1);
+    expect(wrongGate(gates, 2, from.x, from.y, to.x, to.y, 100)).toBe(5);
+    expect(wrongGate(gates, 2, from.x, from.y, to.x, to.y, 130)).toBe(5);
+    expect(wrongGate(gates, 2, from.x, from.y, to.x, to.y, 141)).toBe(-1);
+    // (a kart without a height, a map: every line, as before)
+    expect(wrongGate(gates, 2, from.x, from.y, to.x, to.y)).toBe(5);
+    // (a kart on the low level under the high half, its next checkpoint the 3rd:
+    // the points over it are not its own, nothing missed however far it drives)
+    const racer = kart(gates, 2);
+    racer.h = 0;
+    const start = at(0.3);
+    racer.x = racer.prevX = start.x;
+    racer.y = racer.prevY = start.y;
+    rule.placed(racer, Math.round((0.3 / (Math.PI * 2)) * POINTS));
+    let missed = false;
+    for (let angle = 0.3; angle < 0.7; angle += 0.02) {
+      const point = at(angle);
+      missed ||= move(rule, gates, gates, racer, point.x, point.y);
+    }
+    expect(missed).toBe(false);
+    // (put under the high half's line, well past its next checkpoint by the map:
+    // no point of its level there, it is not followed onto the level over it)
+    const under = at(sixth);
+    racer.x = racer.prevX = under.x - 1;
+    racer.y = racer.prevY = under.y;
+    rule.placed(racer);
+    expect(move(rule, gates, gates, racer, under.x, under.y)).toBe(false);
+    // (the same kart up there: well past its 3rd checkpoint, missed)
+    racer.h = 100;
+    rule.placed(racer);
+    expect(move(rule, gates, gates, racer, under.x + 1, under.y)).toBe(true);
+  });
+
   it("two lines touching, both driven through by one move: the next one validated, not missed", () => {
     const { line, checkpoints } = ring();
     // (the 3rd checkpoint's line drawn from before the 2nd one's, across it: a fan)

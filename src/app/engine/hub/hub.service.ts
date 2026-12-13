@@ -267,6 +267,8 @@ const SPIN_ACTIONS: Actions = {
 };
 /** The belts' arrows at night: never darker than this share */
 const MIN_BELT_LIGHT = 0.35;
+/** A race's kart pushed (a bump, a blast): moved by steps of this at most (px) */
+const PUSH_STEP = 4;
 /** A race on the island: its ground loaded this far beyond its dome's box (px) */
 const RACE_GROUND_MARGIN = 700;
 /** No key held (the karts waiting on the grid, carried, fallen) */
@@ -470,8 +472,10 @@ export class HubService {
       setHubDecals(ISLAND, island.info.decals, island.info.decalPages);
       setHubGlow(ISLAND, island.info.glow);
       // (the sites' names on the signposts' arrows)
+      // (but a site no signpost points to, Gorge rouage's race: not one of the
+      // generator's SITES, whose order the arrows' names follow)
       setSignpostSites([
-        ...island.info.sites,
+        ...island.info.sites.filter((site) => !site.unsigned),
         ...(island.info.signNames ?? []).map((name) => ({
           name,
           kind: "village" as const,
@@ -2488,7 +2492,12 @@ export class HubService {
       cancelDrift: (racer) => this.racerService.cancelDrift(racer),
       push: (racer, dx, dy) => {
         this.terrain?.attend(racer.h);
-        this.racerService.push(racer, dx, dy);
+        // (in short steps: a blast's knock and a bump's in the same tick may be
+        // longer than a deck's rail is wide, and took the kart through it)
+        const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / PUSH_STEP));
+        for (let k = 0; k < steps; k++) {
+          this.racerService.push(racer, dx / steps, dy / steps);
+        }
       },
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
