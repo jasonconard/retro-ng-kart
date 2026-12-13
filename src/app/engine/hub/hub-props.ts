@@ -2108,6 +2108,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its steam: puffs rising from its stacks, vents and valves, translucent, moved on
    * the hub's clock in the shader (steamMaterial): PARTS, its variants (gorgeSteamParts) */
   gorgesteam: () => undefined,
+  /** Its places' pieces (gorge_places.py): tower-houses, cottages, footbridges,
+   * gardens, the lookout, the spring-house, the ruined foundry, rusty wagons and
+   * scrap, lanterns, railings: PARTS, its variants (gorgeHouseParts) */
+  gorgehouse: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -16192,6 +16196,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   gorgeworks: gorgeWorksParts,
   gorgeprop: gorgePropParts,
   gorgesteam: gorgeSteamParts,
+  gorgehouse: gorgeHouseParts,
 };
 
 /**
@@ -22520,6 +22525,369 @@ function gorgeSteamParts(b: LowPolyBuilder, part: PropPart) {
       1.5
     )
   );
+}
+
+// ---- Gorge rouage's places (tools/hub/gorge_places.py) ----
+
+const HOUSE_STONE = "#a9825e";
+const HOUSE_STONE_DARK = "#7f5d42";
+const HOUSE_PLASTER = "#e9dcc0";
+const HOUSE_TIMBER = "#5b3b24";
+const HOUSE_TIMBER_LIGHT = "#8a6038";
+const HOUSE_ROOF = "#45596a";
+const HOUSE_ROOF_GREEN = "#4f8f7a";
+const HOUSE_GLASS = "#3c4a5a";
+const HOUSE_SOIL = "#5a4030";
+const HOUSE_GREENS = ["#5fa040", "#7cb84a", "#4f8a36"];
+const HOUSE_FLOWER = "#d9543a";
+const HOUSE_WATER = "#4fc4b4";
+const HOUSE_RUST = "#8a4a2a";
+const HOUSE_RUST_DARK = "#5e3320";
+
+/**
+ * The places' pieces (`gorgehouse`, model units, a map px each 1.5 at scale 100): the
+ * variants' bits; a tower-house's two storeys over its stone base (their tops), its
+ * roof's tip; the footbridge's deck (its top: level with the first tier at 100 %)
+ */
+export const GORGE_HOUSE = {
+  bits: {
+    tower: 1,
+    cottage: 2,
+    walkway: 4,
+    garden: 8,
+    lookout: 16,
+    spring: 32,
+    foundry: 64,
+    wagon: 128,
+    scrap: 256,
+    lantern: 512,
+    rail: 1024,
+  },
+  tower: { base: 12, top: 28, roof: 46 },
+  walkway: { deck: 18.2, half: 16 },
+} as const;
+
+/** A rusty cog standing on its edge (its face in the x–z plane), cheaper than a works'
+ * gear: no bolts */
+function rustCog(
+  b: LowPolyBuilder,
+  x: number,
+  z: number,
+  r: number,
+  teeth: number,
+  y0: number,
+  y1: number
+) {
+  const outline: [number, number][] = [];
+  const step = (Math.PI * 2) / teeth;
+  for (let k = 0; k < teeth; k++) {
+    for (const [da, radius] of [
+      [-0.3, r - 1],
+      [-0.15, r + 1],
+      [0.15, r + 1],
+      [0.3, r - 1],
+    ]) {
+      outline.push([
+        x + Math.cos((k + da) * step + 0.3) * radius,
+        z + Math.sin((k + da) * step + 0.3) * radius,
+      ]);
+    }
+  }
+  const count = outline.length;
+  for (let k = 0; k < count; k++) {
+    const [ax, az] = outline[k];
+    const [cx, cz] = outline[(k + 1) % count];
+    b.tri([x, y1, z], [ax, y1, az], [cx, y1, cz], HOUSE_RUST, true);
+    quad(
+      b,
+      [ax, y0, az],
+      [cx, y0, cz],
+      [cx, y1, cz],
+      [ax, y1, az],
+      HOUSE_RUST_DARK,
+      false,
+      true
+    );
+  }
+  b.box([x, y1 - 0.2, z - r * 0.3], r * 0.5, 0.8, r * 0.6, 0, HOUSE_RUST_DARK);
+}
+
+/** A tower-house: a stone base, two timbered storeys, a pointed roof, a balcony */
+function houseTower(b: LowPolyBuilder) {
+  const { base, top, roof } = GORGE_HOUSE.tower;
+  const half = 6.2;
+  b.box([0, 0, -2], 11, 11, base + 2, 0, HOUSE_STONE);
+  b.box([0, 0, base - 0.8], 11.8, 11.8, 0.8, 0, HOUSE_STONE_DARK);
+  panel(b, 5.5, 5.5, "front", -2, 3, -1, 6, HOUSE_TIMBER, false, 0.3);
+  lampPanel(b, 0, 5.5, 5.5, "front", 2.4, 1.8, 6, 9, HOUSE_GLASS, 0.3);
+  b.box([0, 0, base], half * 2, half * 2, top - base, 0, HOUSE_PLASTER);
+  for (const [x, y] of [
+    [-half, -half],
+    [half, -half],
+    [half, half],
+    [-half, half],
+  ]) {
+    b.box([x, y, base], 0.9, 0.9, top - base, 0, HOUSE_TIMBER);
+  }
+  b.box([0, 0, 19.6], half * 2 + 0.3, half * 2 + 0.3, 0.7, 0, HOUSE_TIMBER);
+  b.box(
+    [0, 0, top - 0.6],
+    half * 2 + 0.5,
+    half * 2 + 0.5,
+    0.8,
+    0,
+    HOUSE_TIMBER
+  );
+  // (its windows, lit at night one by one)
+  let id = 1;
+  for (const side of SIDES) {
+    const across = side === "front" || side === "back" ? [-2.6, 2.6] : [0];
+    for (const [z0, z1] of [
+      [14, 18],
+      [21.4, 25.6],
+    ]) {
+      for (const u of across) {
+        lampPanel(b, id++, half, half, side, u, 2, z0, z1, HOUSE_GLASS, 0.3);
+      }
+    }
+  }
+  // (its roof: eight slopes to a brass tip)
+  drum(b, 0, 0, top, roof, 9, 0.25, 8, HOUSE_ROOF);
+  b.prism([0, 0, roof - 0.5], [0, 0, roof + 4], 0.45, 0.1, 4, GORGE_BRASS);
+  // (a balcony on its front, a lantern under it; a copper pipe down its side)
+  b.box([0, half + 1.2, 19.4], 6.4, 2.4, 0.6, 0, HOUSE_TIMBER_LIGHT);
+  b.box([0, half + 2.3, 21.6], 6.4, 0.3, 0.3, 0, HOUSE_TIMBER);
+  for (const x of [-3, 3]) {
+    b.box([x, half + 2.3, 19.9], 0.3, 0.3, 1.8, 0, HOUSE_TIMBER);
+  }
+  worksLantern(b, [2.6, half + 1.4, 15.4]);
+  b.prism(
+    [half + 0.4, -3, top],
+    [half + 0.4, -3, -1],
+    0.35,
+    0.35,
+    4,
+    WORKS_COPPER
+  );
+}
+
+/** A cottage: a stone base, one timbered storey, a square pointed roof, its stack */
+function houseCottage(b: LowPolyBuilder) {
+  b.box([0, 0, -2], 10, 10, 11, 0, HOUSE_STONE);
+  panel(b, 5, 5, "front", 1.6, 3, -1, 5.6, HOUSE_TIMBER, false, 0.3);
+  b.box([0, 0, 9], 10.6, 10.6, 8, 0, HOUSE_PLASTER);
+  b.box([0, 0, 16.4], 11, 11, 0.7, 0, HOUSE_TIMBER);
+  SIDES.forEach((side, k) => {
+    lampPanel(b, k, 5.3, 5.3, side, -1.6, 2, 11, 15, HOUSE_GLASS, 0.3);
+  });
+  b.pyramid([0, 0, 17], 14, 13, 0, HOUSE_ROOF_GREEN);
+  b.prism([-3, -3, 14], [-3, -3, 31], 0.7, 0.7, 6, WORKS_COPPER);
+  b.prism([-3, -3, 31], [-3, -3, 32.4], 1.2, 0.4, 6, WORKS_IRON);
+}
+
+/** A footbridge along x: its deck on two trestles, rope rails, posts */
+function houseWalkway(b: LowPolyBuilder) {
+  const { deck, half } = GORGE_HOUSE.walkway;
+  b.box([0, 0, deck - 0.8], half * 2, 3.4, 0.8, 0, HOUSE_TIMBER_LIGHT);
+  for (const y of [-1.6, 1.6]) {
+    b.prism(
+      [-half, y, deck + 2.4],
+      [half, y, deck + 2.4],
+      0.18,
+      0.18,
+      4,
+      GORGE_BRASS
+    );
+    for (let x = -half; x <= half; x += 8) {
+      b.box([x, y, deck], 0.4, 0.4, 2.6, 0, HOUSE_TIMBER);
+    }
+  }
+  for (const x of [-11, 11]) {
+    for (const y of [-1.6, 1.6]) {
+      worksBeam(b, [x, y * 1.5, -2], [x, y, deck - 0.8], 0.4, HOUSE_TIMBER);
+    }
+    b.box([x, 0, deck - 3], 0.6, 4.6, 0.6, 0, HOUSE_TIMBER);
+  }
+}
+
+/** A kitchen garden along x: its dry-stone wall at the front, its rows, a trellis */
+function houseGarden(b: LowPolyBuilder) {
+  b.box([0, 2.6, -1.5], 20.8, 1.2, 3.6, 0, HOUSE_STONE_DARK);
+  b.box([0, 0.4, -1.5], 20, 4.2, 3.2, 0, HOUSE_SOIL);
+  for (let row = 0; row < 3; row++) {
+    for (let k = 0; k < 7; k++) {
+      const x = -8.6 + k * 2.8 + (row % 2) * 1.2;
+      const y = -1 + row * 1.4;
+      const color = HOUSE_GREENS[(k + row) % HOUSE_GREENS.length];
+      b.tri([x - 0.8, y, 1.7], [x + 0.8, y, 1.7], [x, y, 3.3], color, true);
+      b.tri([x, y - 0.8, 1.7], [x, y + 0.8, 1.7], [x, y, 3.1], color, true);
+    }
+  }
+  for (const x of [-9.6, 9.6]) {
+    b.box([x, -1.6, 1.6], 0.4, 0.4, 5, 0, HOUSE_TIMBER);
+  }
+  b.box([0, -1.6, 6.4], 19.6, 0.4, 0.4, 0, HOUSE_TIMBER);
+  for (let k = 0; k < 5; k++) {
+    const x = -8 + k * 4;
+    b.tri(
+      [x - 0.7, -1.6, 6],
+      [x + 0.7, -1.6, 6],
+      [x, -1.6, 7.4],
+      HOUSE_FLOWER,
+      true
+    );
+  }
+}
+
+/** A lookout facing +y: its flagstones, a bench, a brass spyglass, a lantern */
+function houseLookout(b: LowPolyBuilder) {
+  b.box([0, 0.5, -1.2], 22, 11, 1.6, 0, HOUSE_STONE);
+  b.box([0, -2.2, 1.6], 8, 2, 0.6, 0, HOUSE_TIMBER_LIGHT);
+  b.box([0, -3.1, 2.2], 8, 0.4, 2.6, 0, HOUSE_TIMBER_LIGHT);
+  for (const x of [-3.4, 3.4]) {
+    b.box([x, -2.4, 0], 0.6, 2.2, 1.6, 0, WORKS_IRON);
+  }
+  for (const [dx, dy] of [
+    [-1, -0.8],
+    [1, -0.8],
+    [0, 1.1],
+  ]) {
+    b.prism([5 + dx, 3 + dy, 0], [5, 3, 5.4], 0.15, 0.15, 3, WORKS_IRON);
+  }
+  b.prism([5, 1.8, 5.6], [5, 5.6, 6.8], 0.4, 0.62, 6, GORGE_BRASS);
+  b.prism([5, 5.6, 6.8], [5, 6, 6.9], 0.7, 0.7, 6, GORGE_BRASS_DARK);
+  b.prism([-9, 3, -1], [-9, 3, 8], 0.5, 0.35, 5, WORKS_IRON);
+  worksLantern(b, [-9, 3, 8.2]);
+}
+
+/** The spring-house: a stone basin, a brass pump and spout, a verdigris dome */
+function houseSpring(b: LowPolyBuilder) {
+  drum(b, 0, 0, -1.5, 2, 6, 6, 10, HOUSE_STONE, HOUSE_STONE_DARK);
+  drum(b, 0, 0, 1.9, 2.1, 5.2, 5.2, 10, HOUSE_WATER);
+  b.prism([0, 0, 2], [0, 0, 7], 0.9, 0.7, 6, GORGE_BRASS);
+  b.prism([0, 0, 6.2], [0, 2.4, 5.4], 0.35, 0.3, 4, GORGE_BRASS);
+  b.prism([0, 2.5, 5.3], [0, 3, 2.1], 0.15, 0.35, 4, HOUSE_WATER);
+  disc(b, [1.1, 0, 4.6], 1, 0, 1.3, 8, WORKS_COPPER);
+  disc(b, [-0.95, 0, 6], -1, 0, 0.7, 8, WORKS_GAUGE);
+  for (const [x, y] of [
+    [-4.4, -4.4],
+    [4.4, -4.4],
+    [4.4, 4.4],
+    [-4.4, 4.4],
+  ]) {
+    worksBeam(b, [x, y, 1.5], [x, y, 11.2], 0.35, WORKS_IRON);
+  }
+  b.box([0, 0, 11.2], 9.8, 9.8, 0.7, 0, GORGE_BRASS_DARK);
+  drum(b, 0, 0, 11.9, 15.6, 6.8, 1.4, 8, HOUSE_ROOF_GREEN);
+  b.prism([0, 0, 15.4], [0, 0, 18], 0.5, 0.1, 4, GORGE_BRASS);
+}
+
+/** The foundry hall, ruined: broken brick walls open at the front (+y), its cold
+ * chimney, three trusses left of its roof, its furnace, a rusty cog */
+function houseFoundry(b: LowPolyBuilder) {
+  const wall = (x: number, y: number, sx: number, sy: number, tall: number) =>
+    b.box([x, y, -1.5], sx, sy, tall + 1.5, 0, WORKS_BRICK);
+  wall(-8.7, -8.4, 9, 1.2, 14);
+  wall(0, -8.4, 8.4, 1.2, 10.5);
+  wall(8.7, -8.4, 9, 1.2, 13);
+  wall(-12.4, -3.4, 1.2, 11, 14);
+  wall(-12.4, 5.2, 1.2, 6.4, 8);
+  wall(12.4, -4.6, 1.2, 8.6, 13);
+  wall(12.4, 3.8, 1.2, 8.2, 6);
+  wall(-9.4, 8.4, 5.2, 1.2, 4.5);
+  wall(10.2, 8.4, 3.2, 1.2, 2.4);
+  // (its window holes, dark, either face of the back wall)
+  for (const x of [-8.7, 8.7]) {
+    for (const y of [-9.05, -7.75]) {
+      quad(
+        b,
+        [x - 1.6, y, 6],
+        [x + 1.6, y, 6],
+        [x + 1.6, y, 10],
+        [x - 1.6, y, 10],
+        WORKS_SOOT,
+        false,
+        true
+      );
+    }
+  }
+  drum(b, 8.4, -6.2, -1, 40, 2.9, 2.2, 8, WORKS_BRICK);
+  drum(b, 8.4, -6.2, 40, 43, 2.5, 2.5, 8, WORKS_SOOT, WORKS_SOOT);
+  // (three trusses left, one broken)
+  for (const [y, from, to] of [
+    [-5, -12.4, 12.4],
+    [0, -12.4, 12.4],
+    [5, -12.4, 1],
+  ] as const) {
+    worksBeam(b, [from, y, 13], [to, y, 13], 0.45, WORKS_IRON);
+    worksBeam(b, [-12.4, y, 13], [Math.min(0, to), y, 18], 0.45, WORKS_IRON);
+    if (to > 0) {
+      worksBeam(b, [0, y, 18], [12.4, y, 13], 0.45, WORKS_IRON);
+    }
+  }
+  b.box([-5, -5.4, -1], 6, 4.4, 7.4, 0, WORKS_BRICK);
+  panel(b, 3, 2.2, "front", 0, 2.6, 0.4, 3.6, WORKS_SOOT, false, 0.2);
+  rustCog(b, 3, 3.6, 4.2, 7, -7.4, -6.6);
+  b.box([-2, 3, -1], 3, 3, 1.4, 0.4, HOUSE_RUST_DARK);
+}
+
+/** A rusty wagon, empty, on a rail's sleepers (minecartRails' height) */
+function houseWagon(b: LowPolyBuilder) {
+  for (const y of [-2.8, 2.8]) {
+    b.prism([-3.4, y, 5.4], [3.4, y, 5.4], 1.4, 1.4, 6, WORKS_IRON);
+  }
+  b.box([0, 0, 5.4], 7.4, 9.4, 1, 0.06, HOUSE_RUST_DARK);
+  b.box([0, 0, 6.4], 7.8, 9.8, 4.4, 0.06, HOUSE_RUST);
+  b.box([0, 0, 10.8], 8.1, 10.1, 0.5, 0.06, HOUSE_RUST_DARK);
+  quad(
+    b,
+    [-3.4, -4.4, 11.35],
+    [3.4, -4.4, 11.35],
+    [3.4, 4.4, 11.35],
+    [-3.4, 4.4, 11.35],
+    WORKS_SOOT
+  );
+}
+
+/** A heap of scrap: two rusty cogs half sunk, a broken pipe, plates */
+function houseScrap(b: LowPolyBuilder) {
+  b.blob([0, 0, -0.4], 5.2, 1.6, HOUSE_RUST_DARK, 0.3);
+  rustCog(b, -1.6, 1.6, 3.4, 6, -0.6, 0.4);
+  rustCog(b, 2.2, 0.8, 2.4, 5, 1.2, 2);
+  b.prism([-4, -2.4, 0.6], [3.4, -3.6, 2.2], 0.6, 0.6, 6, WORKS_COPPER_DARK);
+  b.box([2.4, -1.4, 0], 3, 2.4, 0.4, 0.5, WORKS_IRON_LIGHT);
+}
+
+/** An amber lantern on its iron post (as the paddock's) */
+function houseLantern(b: LowPolyBuilder) {
+  b.prism([0, 0, -2], [0, 0, 11], 0.55, 0.4, 5, WORKS_IRON);
+  b.prism([0, 0, -1], [0, 0, 0.8], 1.1, 0.8, 5, GORGE_BRASS_DARK);
+  worksBeam(b, [0, 0, 10.6], [0, 2.4, 10.6], 0.3, WORKS_IRON);
+  worksLantern(b, [0, 2.4, 7.8]);
+}
+
+/** A brass railing along x (24 long): its rail, a lower bar, seven posts */
+function houseRail(b: LowPolyBuilder) {
+  b.prism([-12, 0, 5.4], [12, 0, 5.4], 0.35, 0.35, 4, GORGE_BRASS);
+  b.prism([-12, 0, 2.6], [12, 0, 2.6], 0.2, 0.2, 4, WORKS_IRON);
+  for (let x = -12; x <= 12; x += 4) {
+    b.prism([x, 0, -1.5], [x, 0, 5.6], 0.3, 0.3, 4, WORKS_IRON);
+  }
+}
+
+function gorgeHouseParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits } = GORGE_HOUSE;
+  part(bits.tower, 1, 0, () => houseTower(b));
+  part(bits.cottage, 1, 0, () => houseCottage(b));
+  part(bits.walkway, 1, 0, () => houseWalkway(b));
+  part(bits.garden, 1, 0, () => houseGarden(b));
+  part(bits.lookout, 1, 0, () => houseLookout(b));
+  part(bits.spring, 1, 0, () => houseSpring(b));
+  part(bits.foundry, 1, 0, () => houseFoundry(b));
+  part(bits.wagon, 1, 0, () => houseWagon(b));
+  part(bits.scrap, 1, 0, () => houseScrap(b));
+  part(bits.lantern, 1, 0, () => houseLantern(b));
+  part(bits.rail, 1, 0, () => houseRail(b));
 }
 
 /**

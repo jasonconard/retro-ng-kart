@@ -1,8 +1,9 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (43, docs/carnet/contenu.md with its grouping: the
- * lighthouses one entry, the heads with the colossi...) and the wildlife (26 species
- * and a curiosity, the wisps, out of the total). Coordinates in map px (28 672 × 20 480).
+ * to find on island n°1. The places (48, docs/carnet/contenu.md with its grouping: the
+ * lighthouses one entry, the heads with the colossi...; Gorge rouage's five places) and
+ * the wildlife (29 species and a curiosity, the wisps, out of the total). Coordinates
+ * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
  */
@@ -490,6 +491,57 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(19_344, 18_416), p(20_119, 18_327), p(19_132, 17_500)],
     radius: L,
   },
+  // (Gorge rouage's places, tools/hub/gorge_places.py: their sites in island.json)
+  {
+    id: "tourelles",
+    name: "Les Tourelles",
+    region: "desert",
+    biome: "gorge",
+    description:
+      "Des maisons-tours aux toits pointus adossées à la falaise, des passerelles, des potagers en terrasses. La nuit, les fenêtres s'allument une à une.",
+    points: [p(17_960, 17_150)],
+    radius: M,
+  },
+  {
+    id: "source-laiton",
+    name: "Source de Laiton",
+    region: "desert",
+    biome: "gorge",
+    description:
+      "Tout en haut de la gorge, l'eau sort de la roche. Quelqu'un lui a construit une fontaine en laiton, avec sa pompe et son manomètre.",
+    points: [p(19_570, 16_650)],
+    radius: S,
+  },
+  {
+    id: "belvedere-lacets",
+    name: "Belvédère des Lacets",
+    region: "desert",
+    biome: "gorge",
+    description:
+      "Un banc, une longue-vue et toute la gorge à tes pieds : les lacets, l'épingle, les planches et la cascade juste en dessous.",
+    points: [p(20_850, 17_408)],
+    radius: S,
+  },
+  {
+    id: "fonderie-froide",
+    name: "Fonderie froide",
+    region: "desert",
+    biome: "gorge",
+    description:
+      "Les murs tiennent encore, la cheminée ne fume plus. Des wagonnets rouillés attendent sur leurs rails depuis longtemps.",
+    points: [p(21_420, 18_010)],
+    radius: S,
+  },
+  {
+    id: "moulin-toile",
+    name: "Moulin à toile",
+    region: "desert",
+    biome: "gorge",
+    description:
+      "Des éoliennes aux pales de toile sur une butte du plateau, et la cabane de leur gardien à leurs pieds.",
+    points: [p(21_360, 17_470)],
+    radius: S,
+  },
   {
     id: "cristaux",
     name: "Désert de cristaux",
@@ -614,7 +666,14 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
 
 /** The wildlife's filter groups (the Faune tab's left column) */
 export type CarnetFaunaGroup =
-  "campagne" | "cote" | "bois" | "prairie" | "jungle" | "montagne" | "desert";
+  | "campagne"
+  | "cote"
+  | "bois"
+  | "prairie"
+  | "jungle"
+  | "montagne"
+  | "desert"
+  | "gorge";
 
 export const CARNET_FAUNA_GROUPS: readonly {
   id: CarnetFaunaGroup;
@@ -627,6 +686,7 @@ export const CARNET_FAUNA_GROUPS: readonly {
   { id: "jungle", name: "La jungle" },
   { id: "montagne", name: "Montagnes et neiges" },
   { id: "desert", name: "Désert et volcan" },
+  { id: "gorge", name: "Gorge rouage" },
 ];
 
 /** A species' picto (carnet-picto.component.ts) */
@@ -656,7 +716,10 @@ export type CarnetPicto =
   | "penguin"
   | "scorpion"
   | "lizard"
-  | "bat";
+  | "bat"
+  | "marmot"
+  | "dipper"
+  | "falcon";
 
 export interface CarnetVariant {
   name: string;
@@ -991,6 +1054,41 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     variants: [],
     hours: "night",
   },
+  // ---- Gorge rouage's animals (hub-wildlife.ts, tools/hub/gorge_places.py) ----
+  {
+    id: "marmotte",
+    name: "Marmotte des plateaux",
+    group: "gorge",
+    description:
+      "L'une fait le guet debout et siffle, l'autre broute puis file dans le terrier. Klaxonne, pour voir.",
+    where: "Herbe des plateaux de la gorge",
+    picto: "marmot",
+    tint: "#6a5a3a",
+    variants: [],
+  },
+  {
+    id: "cincle",
+    name: "Cincle des cascades",
+    group: "gorge",
+    description:
+      "Posé sur sa pierre au bord du torrent, il fait des révérences. Puis il file au ras de l'eau et revient.",
+    where: "Berges des torrents de la gorge",
+    picto: "dipper",
+    tint: "#2b5e6a",
+    variants: [],
+  },
+  {
+    id: "faucon-cuivre",
+    name: "Faucon cuivré",
+    group: "gorge",
+    description:
+      "Des plumes couleur cuivre, de grands cercles au-dessus des falaises. Il a l'air de surveiller la course.",
+    where: "Au-dessus des falaises de la gorge",
+    picto: "falcon",
+    tint: "#8a4a2a",
+    variants: [],
+    hours: "day",
+  },
   {
     id: "feu-follet",
     name: "Feu follet",
@@ -1051,4 +1149,7 @@ export const CARNET_FAUNA_PROPS: Record<
   parrot: { species: ["perroquet"], variants: 3 },
   bat: { species: ["chauve-souris"], variants: 1 },
   penguin: { species: ["manchot"], variants: 1 },
+  marmot: { species: ["marmotte"], variants: 1 },
+  dipper: { species: ["cincle"], variants: 1 },
+  falcon: { species: ["faucon-cuivre"], variants: 1 },
 };
