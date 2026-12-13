@@ -35,6 +35,7 @@ from platforms import lay_platforms
 from decks import lay_decks
 from gorge_works import lay as lay_gorge_works, light as gorge_light
 from gorge_machines import lay as lay_gorge_machines
+from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -1416,7 +1417,13 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "gorgeworks", "gorgeprop",
               # (its steam: puffs rising from its stacks, vents and valves,
               # translucent, moved in the shader; gorge_machines.py)
-              "gorgesteam"]
+              "gorgesteam",
+              # (its places' pieces: tower-houses, cottages, footbridges, gardens,
+              # the lookout, the spring-house, the ruined foundry, rusty wagons and
+              # scrap, lanterns, railings: variants, gorge_places.py)
+              "gorgehouse",
+              # (its animals, moved in the shader: gorge_places.py)
+              "marmot", "dipper", "falcon"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3480,6 +3487,12 @@ def export(data, out_dir, holes=()):
     # (the gorge's flanks' scree given back to the desert, once the wildlife is placed)
     fin["biome"] = paint_scree(fin["biome"], fin, names)
     biomes = fin["biome"].astype(np.uint8)
+    # Its places and its animals (gorge_places.py: the hamlet, the spring, the
+    # lookout, the foundry and the mill off the lap; marmots, dippers and falcons on
+    # the biome as exported, off the track, its decks and the wall's sheet): last of
+    # the props, nothing else moves (their sites added to island.json's last)
+    props = lay_gorge_places(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names,
+                             decks, CELL, SEED + 3800)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3566,7 +3579,8 @@ def export(data, out_dir, holes=()):
         "roadColor": list(ROAD_COLOR), "roadGround": 1.0,
         "bridgeColor": list(BRIDGE_COLOR), "lavaColor": list(LAVA_COLOR),
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
-        "sites": sites,
+        # (Gorge rouage's places last: `unsigned`, `quiet`, nothing else read them)
+        "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL),
         # (the places named on the signposts that are not sites: after the sites)
         "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},

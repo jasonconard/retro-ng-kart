@@ -39,6 +39,7 @@ from decks import deck_faults
 from gorge_track import check as check_gorge_track
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
+from gorge_places import check as check_gorge_places
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -1023,6 +1024,11 @@ def main():
     # pieces with no solid over the kart; its great gears out of their rock
     more, machines_report = check_gorge_machines(info, h, a, props)
     report["gorge machines"] = machines_report.get("machines", "")
+    problems += more
+    # Its places and animals (gorge_places.py): no piece nor animal on the track, its
+    # decks, the wall's sheet, nor in the water; each place reached driving from a road
+    more, places_report = check_gorge_places(info, h, a, biomes, props)
+    report["gorge places"] = places_report.get("places", "")
     problems += more
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)

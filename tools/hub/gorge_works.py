@@ -273,7 +273,10 @@ def check(info, h, attrs, props):
     # (its own pieces: the enriched decor's variants and pipe run apart,
     # gorge_machines.py)
     ours = {(p[0], p[1], p[2], p[5]) for p in want}
-    mine = [p for p in props if types[p[0]] in TYPES and (
+    # (and the places' propellers apart, gorge_places.py)
+    from gorge_places import is_mine as the_places
+    mine = [p for p in props if types[p[0]] in TYPES and not (
+        "gorgehouse" in types and the_places(p, types)) and (
         (p[0], p[1], p[2], p[5]) in ours or not (
             (types[p[0]] == TYPES[0] and p[5] >= 64) or
             (types[p[0]] == TYPES[1] and (p[5] >= 128 or p[5] == PIPE))))]
