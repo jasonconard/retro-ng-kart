@@ -672,3 +672,47 @@ the placement check, the gantries' clearance, the gears out of the rock.
 
 Left: the steam is lit like the props at night (grey puffs, not glowing); no steam
 over the lacets' hairpin (no host there, only gears on the cliffs).
+
+## Lieux et faune (places and wildlife): done
+
+`tools/hub/gorge_places.py`, laid by island1_map.py last of the props
+(`lay_gorge_places`, SEED + 3800), its sites appended last to island.json
+(`unsigned`, `quiet`: no beam); checked by check_island.py (`gorge places`);
+`python tools/hub/gorge_places.py DIR [--write]` re-lays them on an exported copy.
+races.json, gorge-bench.json and island-places.ts are unchanged by the export.
+
+| Place | Site (x, y) | Seen | How to get there | Viewpoint (x, y, kart cap) |
+| --- | --- | --- | --- | --- |
+| Les Tourelles | 17 960, 17 150 | 5 tower-houses (2 on the first tiers), 2 cottages, 2 footbridges, 3 gardens, 5 lanterns, a canvas turbine, crates, barrels | the access road's crossroads (17 777, 17 408), north along the lowland | 17 790, 17 060, 75 |
+| Source de Laiton | 19 570, 16 650 | the brass spring-house (pump, gauge, green dome), railings, 2 lanterns, a garden | the north plateau from the lacets' top, west to the cleft's head | 19 420, 16 700, 120 |
+| Belvédère des Lacets | 20 850, 17 408 | flagstones, bench, spyglass, 3 railings, 2 lanterns over the hairpin | the east plateau, to the rim | 20 870, 17 330, 20 |
+| Fonderie froide | 21 420, 18 010 | the ruined hall, its cold chimney (43 units), furnace, rusty cog, 2 wagons on rails, scrap | the east plateau, south | 21 300, 18 130, 140 |
+| Moulin à toile | 21 360, 17 470 | 2 canvas turbines on the butte, 1 at its foot, the keeper's cottage, lantern, garden | the east plateau, north-east (the butte is not climbable) | 21 220, 17 560, 125 |
+
+The check found the five reached from the roads (17 536, 17 152), (19 104, 17 056)
+and (20 608, 16 976); 10.6 px of unevenness at most under a piece.
+
+Wildlife (hub-wildlife.ts; carnet group `gorge`): `marmot` « Marmotte des plateaux »
+(7 pairs with their burrow on the plateaus' grass), `dipper` « Cincle des cascades »
+(7, on a stone by the torrents), `falcon` « Faucon cuivré » (3, circling over the
+rims, by day). None on the track, the decks or the wall's sheet; no foot in the water.
+
+Cost: one new decor type (`gorgehouse`: 11 variants, 5 031 vertices = 1 677 triangles
+per instance, 38 instances), 3 species types (350, 114 and 77 triangles); +1 draw
+call where the places are in view, +1 per species in view. Data: +2.5 KB (props
++1.7, island.json sites +0.7, landmarks +0.1: the 4 new canvas turbines are
+landmarks like every `gorgeworks` propeller). Carnet photos: 5 webp (~9–12 KB each,
+cropped from the game's captures).
+
+Seen in the game (Chrome, port 4315): the « Lieu » panel at each of the five, and
+each place's carnet entry (« Nouvelle découverte »); the hamlet by day and at night
+(windows lit); the three species added to the carnet by driving near them (marmot
+near the foundry, dipper in the gorge, falcon over the south-east rim), their
+thumbnails and the Faune tab (« Gorge rouage 3/3 »). Captures:
+docs/nuit/gorge-rouage/lieux-*.jpg, faune-*.jpg. Only by script: the reach of each
+place by driving (flood fill), the falcon's flight seen only in its carnet
+thumbnail, the dippers' flight not watched.
+
+Left: the new lanterns have no ground glow (the glow box would grow); the marmots
+are small from the kart's height; the Source's spring-house is on the plateau's edge
+above the spring's water (205 px), not down at it.

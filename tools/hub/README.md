@@ -1511,6 +1511,37 @@ tools/hub/gorge_machines.py DIR [--write]` re-lays them on an exported island.
 - **Landmarks**: `gorgeworks` 64 | 1024, `gorgesteam` 1. **Lights**: `light_spots`
   (gantry lanterns, boiler fires) in gorge_works.py `light`'s box.
 
+**Places and wildlife (`gorge_places.py`)**: laid last of the props, after the scree's
+biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.json's
+`sites` (`gorge_place_sites`: kind `place`, `unsigned` so no signpost index moves,
+`quiet`: no column of light, hub-markers.ts skips them); checked by check_island.py
+(`gorge places`); `python tools/hub/gorge_places.py DIR [--write]` re-lays them.
+
+- **Places** (5, PLACES: id, name, site, a viewpoint, its pieces): « Les Tourelles »
+  (17 960, 17 150; the west lowland at the foot of the terraced flank), « Source de
+  Laiton » (19 570, 16 650; the head of the west arm's spring cleft), « Belvédère des
+  Lacets » (20 850, 17 408; the east rim over the hairpin), « Fonderie froide »
+  (21 420, 18 010; the south-east plateau), « Moulin à toile » (21 360, 17 470; the
+  north-east butte and its foot). None on the lap: reached by driving off it.
+- **Pieces** (52): one new type, `gorgehouse` (the last decor type of PROP_TYPES,
+  variants: TOWER 1 tower-house with windows lit at night, COTTAGE 2, WALKWAY 4
+  footbridge, GARDEN 8 kitchen garden, LOOKOUT 16 bench and spyglass, SPRING 32 the
+  spring-house, FOUNDRY 64 the ruined hall and cold chimney, WAGON 128 rusty wagon,
+  SCRAP 256, LANTERN 512 amber lantern, RAIL 1024 brass railing; solids per bit,
+  island.ts SOLID_VARIANTS); reused: `gorgeworks` PROPELLER 2 (canvas-blade
+  turbines), `minecart` 1 (rails), `crate`, `barrel`. gorge_works.py's check leaves
+  the places' propellers out (`is_mine`).
+- **Wildlife** (hub-wildlife.ts, one instanced draw call per species, KEEP IN STEP
+  with WILD_TRACKS): `marmot` (a pair by their burrow on the plateaus' grass, height
+  230 px or more: one standing guard, the other grazing then diving into the hole),
+  `dipper` (on a stone 10–28 px from the torrents, bobbing, a low flight along the
+  bank), `falcon` (circling high over the rims, banking, day only). 7, 7 and 3 today.
+  Carnet: group `gorge`, species `marmotte`, `cincle`, `faucon-cuivre`.
+- **Check**: every piece there; no drawn box on the road, a deck, the wall's sheet
+  nor in the water; at most 12 px of unevenness under one; animals' feet out of the
+  water, their reach off the track, decks and sheet, in the gorge's biome; each place
+  a site in the biome, reached by driving (steps of 0.8 cell at most) from a road.
+
 ### The crystal waste (`crystal_waste.py`)
 
 A third biome cut out of the desert (BIOMES `crystalwaste`, « Désert de cristaux »:
