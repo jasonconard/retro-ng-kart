@@ -245,7 +245,9 @@ export function setHubDecals(
 ) {
   // (a share that keeps the rectangles whole: 1, 0.5, 0.25)
   const share =
-    scale >= 1 ? 1 : 2 ** -Math.min(2, Math.max(1, Math.round(-Math.log2(scale))));
+    scale >= 1
+      ? 1
+      : 2 ** -Math.min(2, Math.max(1, Math.round(-Math.log2(scale))));
   pageCount = Math.min(MAX_DECAL_PAGES, decalPages.length);
   const kept = decals
     .filter((decal) => decal.page >= 0 && decal.page < pageCount)
