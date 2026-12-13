@@ -3298,7 +3298,7 @@ describe("hub props: Gorge rouage's copper mine", () => {
     const geometry = propModel("gorgemine");
     expect(geometry).toBeTruthy();
     // (the whole model runs for each of its ~20 pieces)
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(10_000);
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(11_000);
     for (const bit of Object.values(GORGE_MINE.bits)) {
       if (bit !== GORGE_MINE.bits.outside) {
         expect(piece(bit).count, String(bit)).toBeGreaterThan(0);
@@ -3353,7 +3353,7 @@ describe("hub props: Gorge rouage's copper mine", () => {
   it("curves its switches' rails end to end into the branch", () => {
     const { bits, wall, points } = GORGE_MINE;
     const rails = piece(bits.junction).points.filter(
-      ([, , z]) => Math.abs(z - 0.84) < 0.01
+      ([, , z]) => Math.abs(z - 1) < 0.01
     );
     // (each rail's head: its pieces' corners, two per joint between them)
     expect(rails.length).toBeGreaterThanOrEqual(2 * points * 4);
@@ -3502,4 +3502,261 @@ describe("hub props: Gorge rouage's copper mine", () => {
     expect(sy).toBeCloseTo((GORGE_MINE.cart.tub[1] + 0.4) / 2 + 0.3, 1);
     expect(SOLID_PROPS["gorgemine"]).toBeUndefined();
   });
+  it("lines its mouth as gorge_mine.py checks it against the relief (LINING)", async () => {
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      readFileSync(path: string, encoding: string): string;
+    };
+    const source = fs.readFileSync("tools/hub/gorge_mine.py", "utf8");
+    const { side, top, cheek, out, low, lid } = GORGE_MINE.lining;
+    expect(source).toContain(
+      `LINING = dict(side=${side.toFixed(1)}, top=${top.toFixed(1)}, ` +
+        `cheek=(${cheek[0]}, ${cheek[1].toFixed(1)}), out=${out}, ` +
+        `low=${low.toFixed(1)}, lid=${lid.toFixed(1)})`
+    );
+    expect(source).toContain(
+      `APRON = (${GORGE_MINE.apron[0].toFixed(1)}, ${GORGE_MINE.apron[1].toFixed(1)})`
+    );
+    // (the cheeks and the lid drawn: rock out to the cheeks' outer side in front of
+    // the face, up to the lid behind it)
+    const mouth = propModel("gorgemine");
+    const position = mouth?.getAttribute("position");
+    const part = mouth?.getAttribute("hubPart");
+    let cheeks = 0;
+    let lidPoints = 0;
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      if (part?.getX(i) !== GORGE_MINE.bits.mouth) {
+        continue;
+      }
+      const x = Math.abs(position?.getX(i) ?? 0);
+      const y = position?.getY(i) ?? 0;
+      const z = position?.getZ(i) ?? 0;
+      cheeks +=
+        Math.abs(x - cheek[1]) < 0.01 && Math.abs(y - out) < 0.01 ? 1 : 0;
+      lidPoints += Math.abs(y + lid) < 0.01 && Math.abs(z - top) < 0.01 ? 1 : 0;
+    }
+    expect(cheeks).toBeGreaterThanOrEqual(4);
+    expect(lidPoints).toBeGreaterThanOrEqual(2);
+  });
+
+  it("never lays two faces flush over each other, posed as on the island (no flicker)", async () => {
+    // The mine's pieces as the island lays them (its exported regions), each drawing
+    // the parts of its variant, turned and scaled as PropPlacer does (map px): no two
+    // faces nearly in one plane (MINE_FLUSH) and over each other (more than
+    // MINE_OVERLAP px²), where the depth buffer cannot tell which is in front (the
+    // beams' tops against the roofs, a floor over another, a rail on a rail)
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      readFileSync(path: string, encoding: string): string;
+      readdirSync(path: string): string[];
+    };
+    const dir = "src/assets/hub/island1";
+    const info = JSON.parse(fs.readFileSync(`${dir}/island.json`, "utf8")) as {
+      propTypes: string[];
+    };
+    const kind = info.propTypes.indexOf("gorgemine");
+    const pieces: number[][] = [];
+    for (const name of fs.readdirSync(dir)) {
+      if (name.endsWith(".props.json")) {
+        const props = JSON.parse(
+          fs.readFileSync(`${dir}/${name}`, "utf8")
+        ) as number[][];
+        pieces.push(...props.filter((p) => p[0] === kind));
+      }
+    }
+    expect(pieces.length).toBeGreaterThanOrEqual(20);
+    const geometry = propModel("gorgemine");
+    const position = geometry?.getAttribute("position");
+    const part = geometry?.getAttribute("hubPart");
+    const tris = mineFlushTriangles(pieces, position, part);
+    const flush = flushPairs(tris);
+    expect(
+      flush.length,
+      flush
+        .slice(0, 6)
+        .map((f) => JSON.stringify(f))
+        .join("\n")
+    ).toBe(0);
+  });
 });
+
+/** px: two faces nearer than this to one plane are flush; px²: over each other */
+const MINE_FLUSH = 0.15;
+const MINE_OVERLAP = 0.02;
+
+interface FlushTriangle {
+  p: [Vector3, Vector3, Vector3];
+  n: Vector3;
+  d: number;
+  piece: number;
+  bit: number;
+}
+
+/** The mine's pieces' triangles, posed (map px, the scene's y up) */
+function mineFlushTriangles(
+  pieces: number[][],
+  position:
+    | {
+        count: number;
+        getX(i: number): number;
+        getY(i: number): number;
+        getZ(i: number): number;
+      }
+    | undefined,
+  part: { getX(i: number): number } | undefined
+): FlushTriangle[] {
+  const out: FlushTriangle[] = [];
+  if (!position || !part) {
+    return out;
+  }
+  pieces.forEach((p, k) => {
+    const variant = p[5] ?? 0;
+    const turn = (p[4] * Math.PI) / 180;
+    const scale = (1.5 * p[3]) / 100;
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    const at = (i: number) => {
+      const x = position.getX(i);
+      const y = position.getY(i);
+      return new Vector3(
+        p[1] + scale * (x * c - y * s),
+        -p[2] + scale * (x * s + y * c),
+        scale * position.getZ(i)
+      );
+    };
+    for (let i = 0; i + 2 < position.count; i += 3) {
+      const bit = part.getX(i);
+      if (bit !== 0 && (variant & bit) === 0) {
+        continue;
+      }
+      const tri: [Vector3, Vector3, Vector3] = [at(i), at(i + 1), at(i + 2)];
+      const n = new Vector3()
+        .subVectors(tri[1], tri[0])
+        .cross(new Vector3().subVectors(tri[2], tri[0]));
+      // (a degenerate one: nothing drawn)
+      if (n.length() < 1e-4) {
+        continue;
+      }
+      n.normalize();
+      // (one way for both sides: its largest part positive)
+      const big = [n.x, n.y, n.z].reduce(
+        (a, b) => (Math.abs(b) > Math.abs(a) ? b : a),
+        0
+      );
+      if (big < 0) {
+        n.negate();
+      }
+      out.push({ p: tri, n, d: n.dot(tri[0]), piece: k, bit });
+    }
+  });
+  return out;
+}
+
+/** The pairs of triangles flush (MINE_FLUSH) and over each other (MINE_OVERLAP) */
+function flushPairs(tris: FlushTriangle[]) {
+  const groups = new Map<string, FlushTriangle[]>();
+  const key = (n: Vector3) =>
+    `${Math.round(n.x * 20)},${Math.round(n.y * 20)},${Math.round(n.z * 20)}`;
+  for (const t of tris) {
+    const k = key(t.n);
+    const list = groups.get(k) ?? [];
+    list.push(t);
+    groups.set(k, list);
+  }
+  const out: {
+    a: [number, number];
+    b: [number, number];
+    at: number[];
+    gap: number;
+    area: number;
+  }[] = [];
+  const seen = new Set<string>();
+  for (const [k, list] of groups) {
+    const [kx, ky, kz] = k.split(",").map(Number);
+    // (the neighbouring directions too: nearly parallel faces across a bin's edge)
+    const others: FlushTriangle[] = [];
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const near = groups.get(`${kx + dx},${ky + dy},${kz + dz}`);
+          if (near && `${kx + dx},${ky + dy},${kz + dz}` >= k) {
+            others.push(...near);
+          }
+        }
+      }
+    }
+    for (const a of list) {
+      for (const b of others) {
+        if (a === b || Math.abs(a.n.dot(b.n)) < 0.9994) {
+          continue;
+        }
+        const gap = Math.max(
+          ...b.p.map((q) => Math.abs(a.n.dot(q) - a.d)),
+          ...a.p.map((q) => Math.abs(b.n.dot(q) - b.d))
+        );
+        if (gap > MINE_FLUSH) {
+          continue;
+        }
+        const area = overlapArea(a, b);
+        if (area <= MINE_OVERLAP) {
+          continue;
+        }
+        const id = [tris.indexOf(a), tris.indexOf(b)].sort().join(" ");
+        if (seen.has(id)) {
+          continue;
+        }
+        seen.add(id);
+        out.push({
+          a: [a.piece, a.bit],
+          b: [b.piece, b.bit],
+          at: a.p[0].toArray().map((v) => Math.round(v * 10) / 10),
+          gap: Math.round(gap * 1000) / 1000,
+          area: Math.round(area * 100) / 100,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** px²: the area two nearly coplanar triangles share, seen along the first's normal */
+function overlapArea(a: FlushTriangle, b: FlushTriangle): number {
+  const u = new Vector3().subVectors(a.p[1], a.p[0]).normalize();
+  const v = new Vector3().crossVectors(a.n, u);
+  const flat = (q: Vector3): [number, number] => [
+    u.dot(q) - u.dot(a.p[0]),
+    v.dot(q) - v.dot(a.p[0]),
+  ];
+  let poly = b.p.map(flat);
+  const clip = a.p.map(flat);
+  // (the first one counter-clockwise)
+  const cross = (o: number[], p: number[], q: number[]) =>
+    (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  if (cross(clip[0], clip[1], clip[2]) < 0) {
+    clip.reverse();
+  }
+  for (let e = 0; e < 3 && poly.length > 0; e++) {
+    const c0 = clip[e];
+    const c1 = clip[(e + 1) % 3];
+    const next: [number, number][] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % poly.length];
+      const sp = cross(c0, c1, p);
+      const sq = cross(c0, c1, q);
+      if (sp >= 0) {
+        next.push(p);
+      }
+      if (sp >= 0 !== sq >= 0) {
+        const t = sp / (sp - sq);
+        next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+    poly = next;
+  }
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  return Math.abs(area) / 2;
+}

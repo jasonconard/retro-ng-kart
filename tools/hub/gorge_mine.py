@@ -148,6 +148,21 @@ JOINT_NEAR = 6.0
 DRAWN = 1.5
 WALL = 22 * DRAWN
 SEG_LEN, JUNCTION_LEN, ROOM_LEN, HOOD = 32 * DRAWN, 56 * DRAWN, 48 * DRAWN, 16 * DRAWN
+#: The mouth's lining (model units, hub-props.ts GORGE_MINE.lining): its face at FACE
+#: out of the trunk's face line, out to `side` either side, up to `top`; a cheek either
+#: side of the way in from `cheek[0]` to `cheek[1]` out, from the face to `out` in front
+#: of it, its top sloping from `top` to `low` there; a lid over the face's top back to
+#: `lid` behind it. The island's facets left out round the face (STRIP) must have their
+#: rims within it (`lining`): in front of the face within a cheek, under its top (or on
+#: the floor, under the apron: APRON); behind it under the lid; the lid's and the face's
+#: edges in the relief (its ground over `top` there): no sky, no cliff's back seen
+#: between the mouth and the cliff
+LINING = dict(side=48.0, top=50.0, cheek=(25.3, 33.0), out=8.4, low=14.0, lid=20.0)
+FACE = 0.4
+#: The apron in front of the face (model units, GORGE_MINE.apron: half wide, out)
+APRON = (31.0, 9.0)
+#: px: a rim on the floor within this of it (under the apron)
+RIM_FLOOR = 1.0
 #: The mouth's face: its strip of left-out facets (px along the trunk: before, after
 #: the face; half), the ground over it at most HEAD px over the floor within HEAD_HALF
 #: px of the axis, rising SIDE px per px beyond (behind it, beside it)
@@ -458,6 +473,82 @@ def lay(fin, cell, prop_types, props, seed, own=None):
     return kept + new_props, galleries
 
 
+def _triangles(attrs, win):
+    """The island's facets in `win` (rows, cols slices) as chunks.ts draws them: two per
+    cell ((i, j), (i+1, j), (i+1, j+1)) and ((i, j), (i+1, j+1), (i, j+1)), each with its
+    three points (j, i) and whether it is left out (its three points A_PORTAL)"""
+    out = []
+    for j in range(win[0].start, win[0].stop - 1):
+        for i in range(win[1].start, win[1].stop - 1):
+            for tri in (((j, i), (j, i + 1), (j + 1, i + 1)),
+                        ((j, i), (j + 1, i + 1), (j + 1, i))):
+                out.append((tri, all(int(attrs[q]) & A_PORTAL for q in tri)))
+    return out
+
+
+def lining(h, attrs, cell):
+    """The mouth's lining against the relief (px): (the rims' points out of it, the
+    worst of them (t, s, z over the floor), the least ground over the lid's and the
+    face's edges (px over `top`)). t: into the rock from the trunk's face line, s across
+    it; the rims: the edges between a facet left out and one drawn"""
+    a, u, n, _ = _frame(MOUTH, (MOUTH[0] + 1, MOUTH[1]))
+    rows, cols = h.shape
+    pad = 8
+    j0, i0 = int(a[1] // cell), int(a[0] // cell)
+    win = (slice(max(0, j0 - pad), min(rows, j0 + pad)),
+           slice(max(0, i0 - pad), min(cols, i0 + pad)))
+    tris = _triangles(attrs, win)
+    edges = {}
+    for tri, out in tris:
+        for k in range(3):
+            e = tuple(sorted((tri[k], tri[(k + 1) % 3])))
+            edges.setdefault(e, set()).add(out)
+    rims = [e for e, kinds in edges.items() if len(kinds) == 2]
+    side, top = LINING["side"] * DRAWN, LINING["top"] * DRAWN
+    inner, outer = (c * DRAWN for c in LINING["cheek"])
+    face, out, low = -FACE * DRAWN, -LINING["out"] * DRAWN, LINING["low"] * DRAWN
+    lid = LINING["lid"] * DRAWN
+    ax, ay = APRON[0] * DRAWN, -APRON[1] * DRAWN
+
+    def lined(t, s, z):
+        if z <= RIM_FLOOR and ay <= t <= face and abs(s) <= ax:
+            return True
+        if t <= face:
+            cap = low + (top - low) * (t - out) / (face - out)
+            return out <= t and inner - 0.05 <= abs(s) <= outer and z <= cap
+        return t <= lid and abs(s) <= side and z <= top
+
+    misses, worst = 0, None
+    for p, q in rims:
+        for f in np.linspace(0, 1, 9):
+            x = (p[1] + (q[1] - p[1]) * f) * cell
+            y = (p[0] + (q[0] - p[0]) * f) * cell
+            z = h[p] + (h[q] - h[p]) * f - FLOOR
+            r = np.array([x, y]) - a
+            t, s = float(r @ u), float(r @ n)
+            if not lined(t, s, z):
+                misses += 1
+                worst = worst or (round(t, 1), round(s, 1), round(z, 1))
+
+    def ground(x, y):
+        # (the drawn facet's height at (x, y), as chunks.ts and Island.heightAt)
+        fi, fj = x / cell, y / cell
+        i, j = int(fi), int(fj)
+        di, dj = fi - i, fj - j
+        if di >= dj:
+            return h[j, i] + (h[j, i + 1] - h[j, i]) * di + (h[j + 1, i + 1] - h[j, i + 1]) * dj
+        return h[j, i] + (h[j + 1, i + 1] - h[j + 1, i]) * di + (h[j + 1, i] - h[j, i]) * dj
+
+    # (the lid's back edge, the lid's and the face's sides: in the relief)
+    edge = []
+    for t in np.arange(face, lid + 0.01, 2.0):
+        edge += [(t, -side), (t, side)]
+    for s in np.arange(-side, side + 0.01, 2.0):
+        edge.append((lid, s))
+    over = min(ground(*(a + t * u + s * n)) - FLOOR - top for t, s in edge)
+    return misses, worst, over
+
+
 def site(heights, cell):
     """island.json's site of the mine (after the gorge's places: `unsigned`, `quiet`)"""
     from boost_pads import height_at
@@ -563,6 +654,13 @@ def check(info, h, attrs, props, types, cell):
     if alone or not gaps or gap > JOINT_GAP:
         problems.append("gorge mine: %d joints, the widest %.2f px, %d openings alone %s" % (
             len(gaps), gap, len(alone), alone[:4]))
+    # (the mouth's lining: the rims of the facets left out within it, its edges in the
+    # relief)
+    misses, worst, over = lining(h, attrs, cell)
+    if misses or over < 0:
+        problems.append("gorge mine: %d points of the rims round the mouth out of its "
+                        "lining (the first at t, s, z %s), its edges %.1f px in the "
+                        "relief" % (misses, worst, over))
     animals = [p for p in props if 0 <= p[0] < len(types) and
                types[p[0]] in ("marmot", "dipper", "falcon") and
                own[min(rows - 1, int(round(p[2] / cell))),
@@ -575,9 +673,11 @@ def check(info, h, attrs, props, types, cell):
     length = sum(math.hypot(t["b"][0] - t["a"][0], t["b"][1] - t["a"][1]) for t in mine)
     report = {"mine": "%d galleries, %d px, floor %.0f px, rock %.0f px over them at "
                       "least, the bank %.1f px off the floor, %d pieces, %d heaps of rubble "
-                      "%.1f px off the lanes, %d joints (the widest %.2f px)" % (
+                      "%.1f px off the lanes, %d joints (the widest %.2f px), the "
+                      "rims round the mouth in its lining (%d out), its edges %.1f px "
+                      "in the relief" % (
                           len(mine), length, FLOOR, cover, level, len(mine_props),
-                          len(heaps), clear, len(gaps), gap)}
+                          len(heaps), clear, len(gaps), gap, misses, over)}
     return problems, report
 
 

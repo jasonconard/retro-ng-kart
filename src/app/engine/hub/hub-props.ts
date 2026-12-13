@@ -22991,12 +22991,12 @@ export const GORGE_MINE = {
    * junction's on its right one, a room's two, the mouth's two on its frame
    */
   lanterns: [
-    [2, -19.8, 0, 14.4],
-    [64, 19.4, -6, 14.4],
-    [512, -39.2, 7, 14.4],
-    [512, 39.2, 7, 14.4],
-    [2048, -24.4, 3.4, 12],
-    [2048, 24.4, 3.4, 12],
+    [2, -19.8, 0.6, 14.4],
+    [64, 19.4, -5.4, 14.4],
+    [512, -39.2, 7.6, 14.4],
+    [512, 39.2, 7.6, 14.4],
+    [2048, -24.1, 3.4, 12],
+    [2048, 24.1, 3.4, 12],
   ],
   /**
    * The openings of the pieces' shells (model units: the middle of the opening on the
@@ -23026,6 +23026,17 @@ export const GORGE_MINE = {
    * facets left out there (gorge_mine.py STRIP: 12 px out, 42 px either side)
    */
   apron: [31, 9],
+  /**
+   * The mouth's lining, closing the island's facets left out round its face
+   * (gorge_mine.py LINING, its check against the exported relief): its face out to
+   * `side` either side, up to `top`; a cheek of rock either side of the way in (from
+   * `cheek[0]` to `cheek[1]` out, from the face to `out` in front of it, its top
+   * sloping from `top` at the face to `low` at its front: the rims of the facets left
+   * out in front of the face within it, under its top); a lid of rock over the face's
+   * top back to `lid` behind it (the rims of the facets left out behind the face under
+   * it, its edges in the relief)
+   */
+  lining: { side: 48, top: 50, cheek: [25.3, 33], out: 8.4, low: 14, lid: 20 },
   shaft: { hole: 6, top: 48, foot: [2, -2.5], light: [1, -1, 20] },
 } as const;
 
@@ -23093,51 +23104,105 @@ function mineWall(b: LowPolyBuilder, side: number, y0: number, y1: number) {
 
 /** A floor of beaten earth from y0 to y1, `half` wide, its two rails and sleepers */
 function mineFloor(b: LowPolyBuilder, half: number, y0: number, y1: number) {
-  // (a little under the walls: no hairline between their feet and its edge)
-  const under = half + 0.4;
   quad(
     b,
-    [-under, y0, 0],
-    [under, y0, 0],
-    [under, y1, 0],
-    [-under, y1, 0],
+    [-half, y0, 0],
+    [half, y0, 0],
+    [half, y1, 0],
+    [-half, y1, 0],
     MINE_FLOOR
   );
+  // (its edges going on a little under the walls, sloping down: no hairline between
+  // their feet and the floor, and never flat over another floor (a branch's, a room's,
+  // the junction's gap): no two faces fighting there)
+  for (const x of [-1, 1]) {
+    quad(
+      b,
+      [x * half, y0, 0],
+      [x * (half + 0.4), y0, -0.4],
+      [x * (half + 0.4), y1, -0.4],
+      [x * half, y1, 0],
+      MINE_FLOOR
+    );
+  }
   mineRails(b, 0, y0, y1);
 }
 
-/** Two rails along y at x, from y0 to y1, on sleepers every 6 */
-function mineRails(b: LowPolyBuilder, x: number, y0: number, y1: number) {
+/**
+ * A beam (a box on its bottom face at o: sx across, sy along, sz high), its underside
+ * drawn: the materials are two-sided, a box without its bottom would show its top
+ * from inside, against the roof over it (fighting it: the beams flickering)
+ */
+function mineBeam(
+  b: LowPolyBuilder,
+  o: Vec,
+  sx: number,
+  sy: number,
+  sz: number,
+  color: string
+) {
+  b.box(o, sx, sy, sz, 0, color);
+  const x = sx / 2;
+  const y = sy / 2;
+  quad(
+    b,
+    [o[0] - x, o[1] - y, o[2]],
+    [o[0] + x, o[1] - y, o[2]],
+    [o[0] + x, o[1] + y, o[2]],
+    [o[0] - x, o[1] + y, o[2]],
+    color
+  );
+}
+
+/**
+ * Two rails along y at x, from y0 to y1, on sleepers every 6; on a ground `lift(y)`
+ * high (bent at `bends`: the mouth's rails over its apron, rising to the bank)
+ */
+function mineRails(
+  b: LowPolyBuilder,
+  x: number,
+  y0: number,
+  y1: number,
+  lift: (y: number) => number = () => 0,
+  bends: readonly number[] = []
+) {
   for (let y = y0 + 3; y < y1 - 1; y += 6) {
+    const z0 = lift(y - 0.7) + 0.2;
+    const z1 = lift(y + 0.7) + 0.2;
     quad(
       b,
-      [x - 4.4, y - 0.7, 0.2],
-      [x + 4.4, y - 0.7, 0.2],
-      [x + 4.4, y + 0.7, 0.2],
-      [x - 4.4, y + 0.7, 0.2],
+      [x - 4.4, y - 0.7, z0],
+      [x + 4.4, y - 0.7, z0],
+      [x + 4.4, y + 0.7, z1],
+      [x - 4.4, y + 0.7, z1],
       MINE_SLEEPER
     );
   }
   // (each rail its head and its inner side)
+  const ys = [y0, ...bends.filter((y) => y > y0 && y < y1), y1];
   for (const r of [-3, 3]) {
     const xr = x + r;
-    quad(
-      b,
-      [xr - 0.3, y0, 0.8],
-      [xr + 0.3, y0, 0.8],
-      [xr + 0.3, y1, 0.8],
-      [xr - 0.3, y1, 0.8],
-      MINE_RAIL
-    );
     const xi = xr - Math.sign(r) * 0.3;
-    quad(
-      b,
-      [xi, y0, 0.2],
-      [xi, y1, 0.2],
-      [xi, y1, 0.8],
-      [xi, y0, 0.8],
-      MINE_IRON
-    );
+    for (let k = 0; k + 1 < ys.length; k++) {
+      const [ya, yb] = [ys[k], ys[k + 1]];
+      const [za, zb] = [lift(ya), lift(yb)];
+      quad(
+        b,
+        [xr - 0.3, ya, za + 0.8],
+        [xr + 0.3, ya, za + 0.8],
+        [xr + 0.3, yb, zb + 0.8],
+        [xr - 0.3, yb, zb + 0.8],
+        MINE_RAIL
+      );
+      quad(
+        b,
+        [xi, ya, za + 0.2],
+        [xi, yb, zb + 0.2],
+        [xi, yb, zb + 0.8],
+        [xi, ya, za + 0.8],
+        MINE_IRON
+      );
+    }
   }
 }
 
@@ -23165,8 +23230,10 @@ function mineRoof(
 
 /** A timber set across a gallery at y: two posts, its cap under the roof */
 function mineSet(b: LowPolyBuilder, y: number, half: number, top: number) {
+  // (the posts up into the cap, the cap up into the roof: no face of one flush with
+  // another's)
   for (const x of [-1, 1]) {
-    b.box([x * (half - 1.1), y, 0], 2, 2, top - 1.8, 0, MINE_TIMBER);
+    b.box([x * (half - 1.1), y, 0], 2, 2, top - 1, 0, MINE_TIMBER);
     b.prism(
       [x * (half - 1.1), y, top - 6],
       [x * (half - 5), y, top - 1.9],
@@ -23176,7 +23243,7 @@ function mineSet(b: LowPolyBuilder, y: number, half: number, top: number) {
       MINE_TIMBER_DARK
     );
   }
-  b.box([0, y, top - 1.9], half * 2 - 0.4, 2.4, 1.85, 0, MINE_TIMBER);
+  mineBeam(b, [0, y, top - 1.9], half * 2 - 0.8, 2.4, 2.4, MINE_TIMBER);
 }
 
 /**
@@ -23185,7 +23252,8 @@ function mineSet(b: LowPolyBuilder, y: number, half: number, top: number) {
  */
 function mineLamp(b: LowPolyBuilder, x: number, y: number, inward: number) {
   b.box([x, y, 17.2], 1.2 * Math.abs(inward) + 0.4, 0.5, 0.5, 0, MINE_IRON);
-  worksLantern(b, [x + inward * 1.2, y, 14.4]);
+  // (a little off the post's middle: its sides not flush with the post's)
+  worksLantern(b, [x + inward * 1.2, y + 0.6, 14.4]);
 }
 
 /**
@@ -23323,7 +23391,7 @@ function mineShaft(b: LowPolyBuilder) {
   for (const y of [-2.2, 2.2]) {
     b.prism(
       [hole - 0.6, y, roof - 6],
-      [hole - 0.6, y, top],
+      [hole - 0.6, y, top - 0.5],
       0.3,
       0.3,
       4,
@@ -23374,9 +23442,10 @@ function mineJunction(b: LowPolyBuilder) {
   mineFloor(b, wall, -junction, junction);
   mineRoof(b, wall, -junction, junction, roof);
   for (const y of [-wall - 1.3, wall + 1.3]) {
-    b.box([-wall + 1.3, y, 0], 2.4, 2.4, roof - 1.8, 0, MINE_TIMBER);
-    b.box([wall - 1.3, y, 0], 2.2, 2.2, roof - 1.8, 0, MINE_TIMBER);
-    b.box([0, y, roof - 1.9], wall * 2 - 0.4, 2.4, 1.85, 0, MINE_TIMBER);
+    // (thinner than the cap along it: their faces not flush with its)
+    b.box([-wall + 1.3, y, 0], 2.8, 2, roof - 1, 0, MINE_TIMBER);
+    b.box([wall - 1.3, y, 0], 1.8, 2, roof - 1, 0, MINE_TIMBER);
+    mineBeam(b, [0, y, roof - 1.9], wall * 2 - 0.4, 2.4, 2.4, MINE_TIMBER);
   }
   mineSwitch(b);
   // (the lantern and the board on the right wall, facing the branch)
@@ -23408,7 +23477,9 @@ function mineSwitch(b: LowPolyBuilder) {
       // (the blade: from nothing to the rail's width over its first pieces)
       const w0 = 0.3 * Math.min(1, k / 3);
       const w1 = 0.3 * Math.min(1, (k + 1) / 3);
-      const z = 0.84;
+      // (a little over the trunk's rails (0.8) where it leaves them along them, its
+      // inner side from the sleepers': no face flush with theirs)
+      const z = 1;
       quad(
         b,
         at(rail - w0, t0, z),
@@ -23419,8 +23490,8 @@ function mineSwitch(b: LowPolyBuilder) {
       );
       quad(
         b,
-        at(rail + inside * w0, t0, 0.2),
-        at(rail + inside * w1, t1, 0.2),
+        at(rail + inside * w0, t0, 0.45),
+        at(rail + inside * w1, t1, 0.45),
         at(rail + inside * w1, t1, z),
         at(rail + inside * w0, t0, z),
         MINE_IRON
@@ -23433,14 +23504,15 @@ function mineSwitch(b: LowPolyBuilder) {
     const a = (-t * Math.PI) / 2;
     // (along the curve, across it)
     const along: Vec = [-Math.sin(a) * 0.7, Math.cos(a) * 0.7, 0];
-    const p0 = at(wall - 4.4, t, 0.24);
-    const p1 = at(wall + 4.4, t, 0.24);
+    // (over the trunk's sleepers (0.2) where they cross them)
+    const p0 = at(wall - 4.4, t, 0.45);
+    const p1 = at(wall + 4.4, t, 0.45);
     quad(
       b,
-      [p0[0] - along[0], p0[1] - along[1], 0.24],
-      [p1[0] - along[0], p1[1] - along[1], 0.24],
-      [p1[0] + along[0], p1[1] + along[1], 0.24],
-      [p0[0] + along[0], p0[1] + along[1], 0.24],
+      [p0[0] - along[0], p0[1] - along[1], 0.45],
+      [p1[0] - along[0], p1[1] - along[1], 0.45],
+      [p1[0] + along[0], p1[1] + along[1], 0.45],
+      [p0[0] + along[0], p0[1] + along[1], 0.45],
       MINE_SLEEPER
     );
   }
@@ -23459,7 +23531,8 @@ function mineSwitch(b: LowPolyBuilder) {
 
 /** The board's arrow (on the junction's right wall), toward its front (+1) or back */
 function mineArrow(b: LowPolyBuilder, way: number) {
-  const x = GORGE_MINE.wall - 1.25;
+  // (0.25 off the board's face (wall - 1.2): not flush with it)
+  const x = GORGE_MINE.wall - 1.45;
   const pts: Vec[] = [
     [x, 6 - way * 3.6, 11.4],
     [x, 6 + way * 1.2, 11.4],
@@ -23552,10 +23625,12 @@ function mineRoom(b: LowPolyBuilder) {
     MINE_FLOOR
   );
   mineRoof(b, wall, -half, half, roof);
+  // (the beams up into the roof, the posts up into the beams: their tops were flush
+  // with the roof, seen from inside the open box, fighting it)
   for (const yb of [-14, 0, 14]) {
-    b.box([0, yb, roof - 2], wall * 2 - 1, 2.4, 2, 0, MINE_TIMBER);
+    mineBeam(b, [0, yb, roof - 2.2], wall * 2 - 1, 2.4, 2.7, MINE_TIMBER);
     for (const x of [-1, 1]) {
-      b.box([x * (wall - 2), yb, 0], 2.4, 2.4, roof - 2, 0, MINE_TIMBER_DARK);
+      b.box([x * (wall - 2), yb, 0], 2.4, 2, roof - 1.2, 0, MINE_TIMBER_DARK);
     }
   }
   mineRails(b, 0, -half, half);
@@ -23579,16 +23654,149 @@ function mineRoomVeins(b: LowPolyBuilder) {
 }
 
 /**
+ * A rough sheet of rock between four corners (a, b, c, d, round it): nu x nv cells,
+ * its inner points pushed along `inward` by up to `depth`, its outline kept (mineFace
+ * for any four-sided outline: a cheek's sloping top)
+ */
+function mineSheet(
+  b: LowPolyBuilder,
+  corners: readonly [Vec, Vec, Vec, Vec],
+  nu: number,
+  nv: number,
+  inward: Vec,
+  depth: number
+) {
+  const [p0, p1, p2, p3] = corners;
+  const at = (i: number, j: number): Vec => {
+    const u = i / nu;
+    const v = j / nv;
+    const edge = i === 0 || j === 0 || i === nu || j === nv;
+    const k = edge
+      ? 0
+      : depth *
+        (0.35 + 0.65 * mineHash(p0[0] + i * 3.1, p0[1] + j * 1.7, p0[2]));
+    const out: Vec = [0, 0, 0];
+    for (let n = 0; n < 3; n++) {
+      out[n] =
+        p0[n] * (1 - u) * (1 - v) +
+        p1[n] * u * (1 - v) +
+        p2[n] * u * v +
+        p3[n] * (1 - u) * v +
+        inward[n] * k;
+    }
+    return out;
+  };
+  for (let i = 0; i < nu; i++) {
+    for (let j = 0; j < nv; j++) {
+      quad(
+        b,
+        at(i, j),
+        at(i + 1, j),
+        at(i + 1, j + 1),
+        at(i, j + 1),
+        MINE_ROCK[(i + 2 * j) % MINE_ROCK.length]
+      );
+    }
+  }
+}
+
+/**
+ * The mouth's lining (GORGE_MINE.lining): the island's facets round the face are left
+ * out (gorge_mine.py STRIP) and the relief's rims there, the cliff rising steeply from
+ * the bank's points in front of the face to those behind it, stood out of it beside
+ * the way in with nothing under them, nor over the face's top: the sky and the cliff's
+ * back were seen there. A cheek of rock either side of the way in, from the face out
+ * past the rims' foot, its top over them; a lid of rock over the face's top, back into
+ * the relief
+ */
+function mineLining(b: LowPolyBuilder, face: number) {
+  const { side, top, cheek, out, low, lid } = GORGE_MINE.lining;
+  const [inner, outer] = cheek;
+  for (const x of [-1, 1]) {
+    const xi = x * inner;
+    const xo = x * outer;
+    // (its side toward the way in, its front, its top, its outer side)
+    mineSheet(
+      b,
+      [
+        [xi, face, 0],
+        [xi, out, 0],
+        [xi, out, low],
+        [xi, face, top],
+      ],
+      3,
+      3,
+      [-x, 0, 0],
+      // (flat: the lanterns hang by it, none of their faces flush with a bump of it)
+      0
+    );
+    mineSheet(
+      b,
+      [
+        [xi, out, 0],
+        [xo, out, 0],
+        [xo, out, low],
+        [xi, out, low],
+      ],
+      2,
+      2,
+      [0, 1, 0],
+      1.2
+    );
+    mineSheet(
+      b,
+      [
+        [xi, face, top],
+        [xi, out, low],
+        [xo, out, low],
+        [xo, face, top],
+      ],
+      3,
+      2,
+      [0, 0.6, 0.8],
+      1.2
+    );
+    mineSheet(
+      b,
+      [
+        [xo, face, 0],
+        [xo, face, top],
+        [xo, out, low],
+        [xo, out, 0],
+      ],
+      3,
+      3,
+      [x, 0, 0],
+      1.2
+    );
+  }
+  // (the lid, its back edge in the relief)
+  mineSheet(
+    b,
+    [
+      [-side, face, top],
+      [side, face, top],
+      [side, -lid, top],
+      [-side, -lid, top],
+    ],
+    4,
+    3,
+    [0, 0, 1],
+    1.5
+  );
+}
+
+/**
  * The mouth, its face at y = 0 (out of the rock along +y, the trunk going in along
  * -y): the rough rock round the opening (it hides the facets left out, gorge_mine.py
- * STRIP), the hood's walls, floor and roof, two timber frames, their braces, two
+ * STRIP), its lining (mineLining: the cheeks beside the way in, the lid over the
+ * face), the hood's walls, floor and roof, two timber frames, their braces, two
  * lanterns on the posts, the mine's board over the lintel (two crossed picks of
  * copper), the rails going out onto the bank
  */
 function mineMouth(b: LowPolyBuilder) {
   const { wall, roof, hood } = GORGE_MINE;
-  const side = 44;
-  const top = 50;
+  const { side, top } = GORGE_MINE.lining;
   const open = wall + 1.5;
   const face = 0.4;
   for (const x of [-1, 1]) {
@@ -23632,10 +23840,11 @@ function mineMouth(b: LowPolyBuilder) {
     [-wall, -2, roof + 4],
     MINE_ROCK_DARK
   );
-  // (the rocks fallen at the face's foot)
+  mineLining(b, face);
+  // (the rocks fallen at the cheeks' foot, off the lane)
   for (const [x, y, r] of [
-    [-34, 3, 3.4],
-    [33, 3, 2.8],
+    [-23.6, 7.2, 1.5],
+    [23.8, 6.4, 1.2],
   ]) {
     b.blob([x, y, 0.6], r, r * 0.7, MINE_ROCK[1], 0.35);
   }
@@ -23691,7 +23900,8 @@ function mineMouth(b: LowPolyBuilder) {
   mineSet(b, -9, wall, roof);
   // (the frame at the face: its posts, lintel, braces)
   for (const x of [-1, 1]) {
-    b.box([x * (wall + 0.2), 1.6, 0], 2.8, 2.8, roof + 2.2, 0, MINE_TIMBER);
+    // (up into the lintel)
+    b.box([x * (wall + 0.2), 1.6, 0], 2.8, 2.8, roof + 3, 0, MINE_TIMBER);
     b.prism(
       [x * (wall + 0.2), 2.8, roof - 5],
       [x * (wall - 4), 2.8, roof + 0.6],
@@ -23700,10 +23910,11 @@ function mineMouth(b: LowPolyBuilder) {
       4,
       MINE_TIMBER_DARK
     );
-    worksLantern(b, [x * (wall + 2.4), 3.4, 12]);
+    worksLantern(b, [x * (wall + 2.1), 3.4, 12]);
     b.box([x * (wall + 1.8), 2.6, 15.2], 1.6, 1.4, 0.5, 0, MINE_IRON);
   }
-  b.box([0, 1.6, roof + 2.2], (wall + 4) * 2, 3, 2.6, 0, MINE_TIMBER);
+  // (deeper than the posts going up into it: their faces not flush with its)
+  mineBeam(b, [0, 1.6, roof + 2.2], (wall + 4) * 2, 3.6, 2.6, MINE_TIMBER);
   // (the board over the lintel, its crossed picks)
   b.box([0, 1.8, roof + 5], 22, 1, 6.4, 0, MINE_SIGN);
   for (const x of [-1, 1]) {
@@ -23724,9 +23935,19 @@ function mineMouth(b: LowPolyBuilder) {
       MINE_COPPER_DARK
     );
   }
-  glowBox(b, [0, 2.4, roof + 6.2], 1.6, 0.4, 1.6, MINE_COPPER);
-  // (the rails out onto the bank)
-  mineRails(b, 0, 0, 30);
+  // (0.2 out of the board's face)
+  glowBox(b, [0, 2.7, roof + 6.2], 1.6, 0.4, 1.6, MINE_COPPER);
+  // (the rails out onto the bank, on the apron rising to it: their sleepers over it,
+  // never flush with it)
+  const [, rise] = GORGE_MINE.apron;
+  mineRails(
+    b,
+    0,
+    0,
+    30,
+    (y) => 0.04 + (0.32 * Math.min(Math.max(y, 0), rise)) / rise,
+    [rise]
+  );
 }
 
 /**
@@ -23736,15 +23957,15 @@ function mineMouth(b: LowPolyBuilder) {
  */
 function mineCart(b: LowPolyBuilder) {
   const { tub, rim } = GORGE_MINE.cart;
-  mineRails(b, 0, -12, 12);
   for (const y of [-2.7, 2.7]) {
     b.prism([-3.5, y, 1.15], [3.5, y, 1.15], 0.95, 0.95, 6, MINE_IRON);
   }
   b.box([0, 0, 1.6], tub[0] - 0.8, tub[1] - 1, 0.6, 0, MINE_IRON);
   b.box([0, 0, 2.2], tub[0], tub[1], rim - 2.6, 0, MINE_TUB);
   b.box([0, 0, rim - 0.4], tub[0] + 0.4, tub[1] + 0.4, 0.4, 0, MINE_IRON);
+  // (its bands 0.2 out of its sides, under its top: no face flush with the tub's)
   for (const y of [-2.4, 2.4]) {
-    b.box([0, y, 2.2], tub[0] + 0.15, 0.5, rim - 2.6, 0, MINE_IRON);
+    b.box([0, y, 2.2], tub[0] + 0.4, 0.5, rim - 2.8, 0, MINE_IRON);
   }
 }
 
@@ -23822,10 +24043,12 @@ function mineTalus(
     const [d, k] = rows[j];
     const jitter =
       j === 0 || j === rows.length - 1 ? 1 : 0.85 + 0.3 * mineHash(seed, i, j);
+    // (its foot sunk under the floor, its ends over it: never flat on it)
+    const foot = j === rows.length - 1 ? -0.3 : 0.25;
     return [
       side * (wall - d),
       y0 + (y1 - y0) * t,
-      0.05 + high * k * taper * jitter,
+      foot + high * k * taper * jitter,
     ];
   };
   for (let i = 0; i < cells; i++) {
@@ -23865,10 +24088,12 @@ function mineGravel(
     const gx = x + (mineHash(seed, k, 21) - 0.5) * 3;
     const gy = y + (mineHash(seed, k, 22) - 0.5) * spread * 0.8;
     const r = 0.5 + 0.4 * mineHash(seed, k, 23);
+    // (each a little over the one before: none flush with another, nor the floor)
+    const z = 0.15 + 0.15 * k;
     b.tri(
-      [gx - r, gy - r * 0.6, 0.06],
-      [gx + r, gy - r * 0.3, 0.06],
-      [gx, gy + r, 0.3],
+      [gx - r, gy - r * 0.6, z],
+      [gx + r, gy - r * 0.3, z],
+      [gx, gy + r, z + 0.24],
       MINE_GRAVEL[k % 2]
     );
   }
@@ -23964,10 +24189,10 @@ function mineCaveIn(b: LowPolyBuilder) {
     const x = -wall + 3 + k * 7.6;
     quad(
       b,
-      [x - 3.5, -seg, 0.05],
-      [x + 3.5, -seg, 0.05],
-      [x + 3, -seg + 2.6, 0.05],
-      [x - 3, -seg + 2.6, 0.05 + 0.9 * mineHash(85, k, 1)],
+      [x - 3.5, -seg, 0.4],
+      [x + 3.5, -seg, 0.4],
+      [x + 3, -seg + 2.6, 0.4],
+      [x - 3, -seg + 2.6, 0.4 + 0.9 * mineHash(85, k, 1)],
       MINE_GRAVEL[k % 2]
     );
   }
@@ -23983,10 +24208,10 @@ function mineCaveIn(b: LowPolyBuilder) {
   // (the hole in the roof over the right corner, rocks hanging in it)
   quad(
     b,
-    [6, -seg, roof - 0.1],
-    [wall, -seg, roof - 0.1],
-    [wall, -seg + 8, roof - 0.1],
-    [8, -seg + 6, roof - 0.1],
+    [6, -seg, roof - 0.45],
+    [wall, -seg, roof - 0.45],
+    [wall, -seg + 8, roof - 0.45],
+    [8, -seg + 6, roof - 0.45],
     MINE_HOLE
   );
   b.blob([13, -seg + 3, roof - 1.4], 2.2, 1.3, MINE_ROCK[1], 0.3);
@@ -24012,6 +24237,9 @@ function gorgeMineParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.roomVeins, 1, 0, () => mineRoomVeins(b));
   part(bits.mouth, 1, 0, () => mineMouth(b));
   part(bits.cart, 1, 0, () => mineCart(b));
+  // (the wagon outside on its own rails; those in the rooms on the rooms' sidings: no
+  // rails of theirs over them)
+  part(bits.outside, 1, 0, () => mineRails(b, 0, -12, 12));
   part(bits.ore, 1, 0, () => mineOre(b));
   part(bits.tools, 1, 0, () => mineTools(b));
   part(bits.heapLeft, 1, 0, () => mineTalus(b, -1, -14, -3, 5, 91));
