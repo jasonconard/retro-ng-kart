@@ -163,6 +163,12 @@ export interface HubFeaturesHost extends TrapHost {
    * near a circuit with anti-gravity walls)
    */
   warm?(objects: Object3D[]): void;
+  /**
+   * The kart asked about is on a platform or a deck at (x, y) (hub-tunnels.ts
+   * perchedAt): over the island's ground, whose steep banks are not in its way (a
+   * steep deck over a cliff: Gorge rouage's shortcut)
+   */
+  perched?(x: number, y: number): boolean;
 }
 
 /** Distance from (x, y) to the box (0 inside) */
@@ -336,6 +342,7 @@ export class HubFeatures {
         (g.banks !== null && wallAt(g.banks, x, y)) ||
         (g.slopes !== null &&
           wallAt(g.slopes, x, y) &&
+          !(this.host.perched?.(x, y) ?? false) &&
           climbing(racer, x, y, (px, py) => this.host.heightAt(px, py))) ||
         (g.traps?.blocks(racer, x, y) ?? false) ||
         (g.walls?.blocks(racer, x, y) ?? false)

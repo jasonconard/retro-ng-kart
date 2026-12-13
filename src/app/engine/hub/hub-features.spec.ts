@@ -309,6 +309,20 @@ describe("hub features: a circuit's banks too steep to climb", () => {
     features.dispose();
   });
 
+  it("never stops a kart on a deck over it, however steep the deck", () => {
+    const features = new HubFeatures(
+      new Scene(),
+      [{ ...circuit(), traps: [], conveyors: [], slopes }],
+      { ...bank, perched: (x) => x >= 1004 },
+      600
+    );
+    features.tick(17, kart(1100, 1100));
+    // (the deck from x 1004: the same climb, driven; before it, the bank)
+    expect(features.blocks(kart(1004, 1005), 1006, 1005)).toBe(false);
+    expect(features.blocks(kart(998, 1005), 1001, 1005)).toBe(true);
+    features.dispose();
+  });
+
   it("stops a kart in the air only where the ground is higher than it", () => {
     const features = live();
     const flying = kart(998, 1005);

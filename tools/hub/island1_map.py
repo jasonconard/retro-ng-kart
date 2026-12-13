@@ -33,6 +33,7 @@ from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
 from boost_pads import place_boost_pads
 from platforms import lay_platforms
 from decks import lay_decks
+from gorge_works import lay as lay_gorge_works
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -1402,7 +1403,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # crash crater's entrance; platforms.py LAUNCH_RAMPS)
               "launchramp",
               # (a high fall's veil, one jet: waterfalls.py lay_fall)
-              "plungefall"]
+              "plungefall",
+              # (Gorge rouage's machinery: its paddle wheels, propellers, tower, gear
+              # block and stands; its pipes, lanterns, paddock's tents, stores and
+              # pennants: variants, gorge_works.py)
+              "gorgeworks", "gorgeprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3425,6 +3430,10 @@ def export(data, out_dir, holes=()):
     # the plants and rocks that would stand through them removed, nothing else moves
     props, decks = lay_decks(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
                              SEED + 3100)
+    # Gorge rouage's machinery, stands and paddock (gorge_works.py: step 6 of its
+    # project), the wheel carrying the shortcut's planks under them: after the decks
+    props = lay_gorge_works(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL, decks,
+                            SEED + 3400)
     # (the gorge's flanks' scree given back to the desert, once the wildlife is placed)
     fin["biome"] = paint_scree(fin["biome"], fin, names)
     biomes = fin["biome"].astype(np.uint8)

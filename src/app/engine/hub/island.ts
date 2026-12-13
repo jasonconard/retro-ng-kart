@@ -850,12 +850,46 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (Valhalla's crater's pieces: their variants' own, SOLID_VARIANTS, its low wall's
   // section of rune blocks here)
   valhallaprop: [8, 1.9],
+  // (Gorge rouage's machinery and paddock: their variants' own, SOLID_VARIANTS, the
+  // biggest here)
+  gorgeworks: [26, 9.5],
+  gorgeprop: [12, 2.6],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
  * differently: by type, the variant's own solid (as SOLID_PROPS), by its hue
  */
 export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
+  // (Gorge rouage's machinery, hub-props.ts GORGE_WORKS: a paddle wheel between its
+  // two frames (the one under its head carrying the shortcut's planks: its frames'
+  // feet only, within the planks' width over it, a solid has no height: a kart
+  // leaving the planks by their side must fall, not stop in the air against the
+  // wheel under it); a propeller's mast's four feet; the tower's base; the gear block's
+  // plinth; a stand. Its small pieces: a pipe run's section on its trestles, a riser,
+  // a lantern's post, the paddock tent's four posts and its workbench (driven
+  // through beside it), the stores, a pennant line's two poles)
+  gorgeworks: {
+    1: [18, 7.6],
+    33: [13.4, 7.6],
+    2: [5.8, 5.8],
+    4: 9.6,
+    8: [17, 5.5],
+    16: [26, 9.5],
+  },
+  gorgeprop: {
+    1: [12, 2.6],
+    2: 2.5,
+    4: 1.1,
+    8: [
+      [-9, -6, 0.6, 0.6],
+      [9, -6, 0.6, 0.6],
+      [-9, 6, 0.6, 0.6],
+      [9, 6, 0.6, 0.6],
+      [0, -3.4, 5.5, 1.8],
+    ],
+    16: [5.4, 4.2],
+    32: [0.6, 0.6, 12],
+  },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road
   // driven through (inner face at 66, outer 70, their length hub-props.ts

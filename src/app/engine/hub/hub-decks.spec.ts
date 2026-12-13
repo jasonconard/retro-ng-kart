@@ -765,3 +765,92 @@ describe("hub decks: the island under them", () => {
     expect(island([]).floorAt(12, 32)).toBe(false);
   });
 });
+
+describe("hub decks: a steep narrow plank from a deck's open side down to another's", () => {
+  // (Gorge rouage's shortcut: two lanes along x, 250 px apart, 90 px one over the
+  // other, each open towards the other; a plank 40 px wide between their edges, no
+  // rail, as wide as it is drawn)
+  const lane = (id: string, y: number, z: number, rail: number): IslandDeck => {
+    const line: [number, number, number][] = [];
+    for (let x = 5000; x <= 5304; x += 16) {
+      line.push([x, y, z]);
+    }
+    return {
+      id,
+      style: "trestle",
+      half: 52,
+      rim: 8,
+      line,
+      rails: [[0, line.length - 1, rail]],
+      piers: [],
+    };
+  };
+  // (heading +x: the left of its way is the north, the smaller y)
+  const UP = lane("up", 6000, 200, 1);
+  const DOWN = lane("down", 6250, 110, 2);
+  const heights = [200, 198, 188, 174, 158, 142, 126, 114, 111, 110];
+  const PLANK: IslandDeck = {
+    id: "plank",
+    style: "trestle",
+    half: 20,
+    rim: 0,
+    line: heights.map((z, k) => [5152, 6051 + (148 * k) / 9, z]),
+    rails: [],
+    piers: [],
+  };
+  const terrain = () => new TunnelTerrain(fakeIsland([UP, DOWN, PLANK]));
+
+  it("is driven down from the upper deck onto the lower one, never a wall", () => {
+    const path: [number, number][] = [];
+    for (let y = 6030; y <= 6230; y += 1.5) {
+      path.push([5152, y]);
+    }
+    const { log, h } = drive(terrain(), path, 200);
+    expect(log.every((at) => at.ground > 0.5)).toBe(true);
+    const last = path.at(-1) as [number, number];
+    const settled = drive(
+      terrain(),
+      Array.from({ length: 300 }, () => last),
+      h
+    );
+    expect(settled.h).toBe(110);
+    // (it flew part of the way: the plank falls away faster than a free fall, and
+    // never came down under the lower deck)
+    expect(Math.min(...log.map((at) => at.h))).toBeGreaterThanOrEqual(110);
+  });
+
+  it("is driven up from the lower deck onto the upper one, never a wall", () => {
+    const path: [number, number][] = [];
+    for (let y = 6230; y >= 6030; y -= 1.2) {
+      path.push([5152, y]);
+    }
+    const { log, h, offs } = drive(terrain(), path, 110);
+    expect(log.every((at) => at.ground > 0.5)).toBe(true);
+    expect(offs.length).toBe(0);
+    expect(h).toBe(200);
+  });
+
+  it("lets a kart fall from its side at its edge, 20 px from its axis", () => {
+    const set = terrain();
+    const y = 6051 + (148 * 4.5) / 9;
+    set.attend(150);
+    expect(set.perchedAt(5152 + 19, y)).toBe(true);
+    expect(set.perchedAt(5152 + 21, y)).toBe(false);
+    expect(set.perchedAt(5152 - 21, y)).toBe(false);
+    // (off it: the island's ground far under, no wall in the air)
+    expect(set.ground(5152 + 21, y)).toBe(0.7);
+    expect(set.heightAt(5152 + 21, y)).toBe(100);
+  });
+
+  it("is drawn as wide as it is driven: no plank beyond its edge", () => {
+    const { position } = deckMesh(PLANK);
+    let low = Infinity;
+    let high = -Infinity;
+    for (let k = 0; k < position.length; k += 3) {
+      low = Math.min(low, position[k]);
+      high = Math.max(high, position[k]);
+    }
+    expect(low).toBeCloseTo(5132, 3);
+    expect(high).toBeCloseTo(5172, 3);
+  });
+});

@@ -326,3 +326,77 @@ two bends (inner radius 51 px: brake, as in the lacets' hairpin); going down, on
 driving forward onto the flat end takes the kart into the wall (not backing onto it);
 a kart leaving a race started while on the wall comes back on the plateau over the
 sheet (HubReturn has no height).
+
+## Step 6 (a fix, the shortcut, the machinery, the stands)
+
+Branch: the worktree's (`worktree-agent-a996f39a47a40d2e6`), on top of
+`ile/gorge-rouage` (427e2ec). Throwaway files:
+/private/tmp/claude-501/s/642677966186/scratchpad/gorge6/ (`base`: the island before;
+`grid.py x0 x1 y0 y1 [step]`: the relief's heights printed, `~` water, `=` road).
+
+The fix (commit "fix(hub): …"): gorge_track.py WALLS, the low wall at the wall's top
+from 112 px (was 52), WALL_EXIT and its check. In the game: out of the wall without
+steering from y 18 290 / 18 327 / 18 365, at 150cc and 200cc: over the plateau at
+y 17 936, 0 tick stopped.
+
+The shortcut (decks.py `gorge-raccourci`, GRADES, `rim`, the profile's `"deck"`):
+
+- (20 392, 17 526.6) -> (20 392, 17 673.9), 147 px, half 20, no rail, 210.2 -> 126.0,
+  57 % on average, 63 % at most; one bent at (20 392, 17 600), legs at x 20 374 and
+  20 410; the wheel at (20 392, 17 553), scale ~95 %
+- why so steep: the lacets' edges are 143 px apart and 84 px one over the other
+  where they are open (x 20 361..20 463); 23 % would take ~390 px of planks, as long
+  as the hairpin; moving both ends west lowers the drop by 0.27 px a px and the gain
+  as fast; a dogleg makes a kart in the air miss the planks. A straight chute keeps
+  the gain and catches a kart at any speed
+- measured in the game (keys held by a script, from x 20 463 on the upper lacet to
+  x 20 473 on the lower one): 100cc 8.45 s by the hairpin, 4.70 s by the planks;
+  150cc 7.33 s by the hairpin, 4.11 to 4.37 s by the planks braking on their lower
+  third, 5.3 s flat out (the far rail hit), 6.4 s when the entry is missed (the
+  lacet's rail's end hit first). Up the planks: 4.6 s at 100cc, 4.0 s at 150cc
+- the entry: the kart turns in ~70 px at 100cc, ~80 at 150cc; from the lacet's
+  north side (y ~17 445), start turning at x ~20 462 (100cc) or ~20 496 (150cc)
+- a fall: at 150cc a kart leaving the planks' side half way still lands on the
+  lower lacet; at 50cc, off the east side: the tributary's terrace (110 px) in 3 s,
+  off its cliff onto the low terrace in 6.4 s, on the start straight at (20 545,
+  18 281) in 17.7 s, never stopped; off the west side at 100cc: the same terrace
+  and cliff (my script then drove it into a trestle's leg at (20 334, 17 669))
+
+The machinery (gorge_works.py; hub-props.ts gorgeWorksParts, gorgePropParts,
+worksMaterial; island.ts SOLID_VARIANTS): 10 big pieces and 33 small ones, see
+tools/hub/README.md. Model: 1 735 + 778 triangles; near the terrace about 3 200 +
+4 000 triangles shown (17 350 + 25 700 through the vertex shader, the hidden variants
+folded), 2 draw calls; the shortcut's deck ~130 triangles, 1 call.
+
+Traps met:
+
+- a prop's turn: 0 its front to the NORTH, 90 to the west (not the kart's rotation)
+- raw `npx prettier --write` reformats the whole file against the linter's own
+  options: `npx ng lint --fix` only
+- the browser's tab pauses the hub when it loses the focus: the driving scripts
+  call the page's `resume()` (`ng.getComponent(…)`), and `H.teleport` puts the kart
+  on the island's ground, off the water: onto a deck, set `player.x`, `y`,
+  `terrain.attend(h)`, `racerService.resetHeight(player)`
+- a solid has no height: nothing solid wider than a deck under it, or a kart
+  leaving the deck stops in the air
+- features.json's `slopes` stopped a kart climbing a deck steeper than 50 % over a
+  cliff (fixed: `perched`)
+
+For step 7 (the race):
+
+- a fall from the shortcut costs nothing in a stroll (the low terrace leads to the
+  start straight): the race must make it cost (the kart carried back off the road
+  after 3.5 s does; a checkpoint across the lower lacet east of x 20 480 and one on
+  the great bend keep a fallen kart from cutting to the straight)
+- the racing line may take the planks or not: the AI karts keep 14 px off the
+  lacets' two openings today (gorge_bench.py) and never take them; a line through
+  them needs the entry above and a brake before the lower lacet's far rail
+- item boxes: none on the planks (40 px)
+- the stands' crowd and the paddock are props: the arch, the dome and the grid's
+  karts come with the race
+
+For step 8 (finishing): the lanterns glow but light no ground (no entry in
+glow.png); the big wheels are not landmarks (they appear with the props, ~1 000 px);
+the propellers' and the wheels' solids are their feet only; the pipes' risers end in
+the rock at their own height (30 units), whatever the cliff's; the wheel under the
+planks is seen edge on from the lacets; the west arm's wheel is far from any road.

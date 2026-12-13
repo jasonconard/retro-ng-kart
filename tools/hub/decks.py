@@ -150,7 +150,19 @@ DECKS = [
      "line": [(19440, 17001), (19680, 17001)],
      "profile": [(0, "ground"), (8, "ground"), (-8, "ground"), (-1, "ground")],
      "ease": 40.0},
+    # Step 6: the shortcut across the lacets' first hairpin, from the upper lacet's
+    # open stretch straight down to the lower one's, over the tributary: three planks'
+    # length of narrow deck (40 px wide, the track 104), no rail anywhere, as wide as
+    # drawn (`rim` 0). The lacets are 143 px apart there, edge to edge, and 85 px one
+    # over the other (the plan's 23 % was for a wall of 160 px, from centre line to
+    # centre line): a chute, driven down slowly or flown over at speed (GRADES)
+    {"id": "gorge-raccourci", "style": "trestle", "half": 20.0, "rim": 0.0,
+     "line": [(20392, 17526.6), (20392, 17673.9)],
+     "profile": [(0, "deck"), (6, "deck"), (-6, "deck"), (-1, "deck")], "ease": 36.0,
+     "open": [(0, 99999, "both")]},
 ]
+#: The decks steeper than MAX_GRADE: their own steepest grade (the shortcut's chute)
+GRADES = {"gorge-raccourci": 0.75}
 
 #: The provisional way to the track, staked out on the plateau's grass (no road, no
 #: relief touched): from the west ramp's top east to the track's cornice (until the
@@ -224,20 +236,25 @@ def _eased(points, s, ease=EASE):
     return np.interp(s, fine, raw)
 
 
-def sample(deck, h, cell):
+def sample(deck, h, cell, laid=()):
     """A deck's points: x, y, z (px), its bank (tan) at each, the distance along
-    (`h`: the island's heights, for its profile's "ground" heights)"""
+    (`h`: the island's heights, for its profile's "ground" heights; `laid`: the decks
+    laid before it, for its "deck" heights: the deck's it ends on, at that end)"""
     xy = centre_line(deck["line"])
     s = _along(xy)
     ends = [height_at(h, cell, *xy[0]) + GROUND_LIFT,
             height_at(h, cell, *xy[-1]) + GROUND_LIFT]
-    profile = [(d, ends[0 if 0 <= d < s[-1] / 2 else 1] if v == "ground" else v)
-               for d, v in deck["profile"]]
+    on = [next((at[0] for at in (deck_at(d, *xy[k]) for d in laid) if at is not None),
+               ends[n]) for n, k in enumerate((0, -1))]
+    named = {"ground": ends, "deck": on}
+    profile = [(d, named[v][0 if 0 <= d < s[-1] / 2 else 1] if isinstance(v, str)
+                else v) for d, v in deck["profile"]]
     z = _eased(profile, s, deck.get("ease", EASE))
-    # (the eased ends: exactly the ground's)
+    # (the eased ends: exactly the ground's, the deck's)
     for k, d in ((0, 0), (-1, -1)):
-        if any(v == "ground" for dist, v in deck["profile"] if dist == d):
-            z[k] = ends[k]
+        for dist, v in deck["profile"]:
+            if dist == d and isinstance(v, str):
+                z[k] = named[v][k]
     bank = _eased(deck.get("bank", [(0, 0.0)]), s, 0)
     return xy, z, bank, s
 
@@ -437,9 +454,9 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
     rng = np.random.default_rng(seed)
     out = []
     for deck in DECKS if decks is None else decks:
-        xy, z, bank, s = sample(deck, h, cell)
+        xy, z, bank, s = sample(deck, h, cell, out)
         laid = {"id": deck["id"], "style": deck["style"], "half": deck["half"],
-                "rim": RIM,
+                "rim": deck.get("rim", RIM),
                 "line": [[round(float(x), 1), round(float(y), 1), round(float(v), 1)]
                          for (x, y), v in zip(xy, z)]}
         if np.abs(bank).max() > 0:
@@ -555,6 +572,15 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
                     faults.append("%s: its end at (%d, %d) does not meet the deck it "
                                   "joins" % (name, xy[k, 0], xy[k, 1]))
                 continue
+            # (on another deck's roadway, level with it: the shortcut's ends)
+            on = [at for at in (deck_at(o, *xy[k]) for o in decks if o is not deck)
+                  if at is not None]
+            if on:
+                if min(abs(at[0] - z[k]) for at in on) > END_STEP:
+                    faults.append("%s: its end at (%d, %d) is %.1f px off the deck it "
+                                  "lies on" % (name, xy[k, 0], xy[k, 1],
+                                               min((z[k] - at[0] for at in on), key=abs)))
+                continue
             # (the ground just beyond its end, across its width)
             beyond = xy[k] + out * 4.0
             normal = np.array([out[1], -out[0]])
@@ -568,7 +594,7 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
                                   z[k] - height_at(h, cell, *beyond),
                                   max(steps, key=abs)))
         grade = np.abs(np.diff(z) / np.diff(s))
-        if grade.max() > MAX_GRADE:
+        if grade.max() > GRADES.get(name, MAX_GRADE):
             faults.append("%s: a grade of %.1f %% at %d px" % (
                 name, 100 * grade.max(), s[int(grade.argmax())]))
         radius = radius_at(xy)

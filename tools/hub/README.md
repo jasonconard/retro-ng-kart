@@ -1345,6 +1345,54 @@ line, 13 checkpoints, one across the lane on the wall, one just past its top; NO
 races.json); race/gorge-bench.spec.ts drives 7 AI karts from the stone bridge up the
 wall onto the cornice, then the whole lap, none stopped nor carried back.
 
+**Step 6 (machinery, stands, shortcut, `gorge_works.py`)**: laid after the decks
+(`lay_gorge_works`, the island's SEED + 3400), checked by `check_island.py` (`gorge
+works`). `python tools/hub/gorge_works.py [island dir]` checks an exported island;
+`--write` lays the decks and the pieces again on it without an export (2 s).
+
+- The shortcut (`gorge-raccourci` in decks.py DECKS): a deck 40 px wide (`half` 20),
+  no rail, drawn as wide as it is driven (`rim` 0: a deck's own rim, RIM if not
+  given), straight from the upper lacet's open stretch (20 392, 17 526.6) down to the
+  lower one's (20 392, 17 673.9), 147 px, 210.2 -> 126.0 px: 57 % on average, 63 % at
+  most (GRADES: a deck's own steepest grade over MAX_GRADE). The plan's 23 % was for a
+  wall of 160 px, from centre line to centre line: the lacets are 143 px apart edge to
+  edge and 84 px one over the other. Its ends are level with the lacets' planks
+  (a profile's `"deck"` height: the deck laid before it at that end, as `"ground"`
+  is the island's; deck_faults: an end lying on another deck's roadway, END_STEP).
+  A chute: rolled down slowly, flown over from 100cc on, driven up too. One trestle
+  bent at its middle, and the wheel under its head.
+- Engine: a kart perched on a deck is not stopped by the island's `slopes` under it
+  (HubFeaturesHost `perched`, hub-features.ts `blocks`): the planks climb more than
+  SLOPE_CLIMB over the tributary's cliff, a kart going up them was stopped dead.
+- `gorgeworks` (hub-props.ts gorgeWorksParts, 1 735 triangles the whole model; its
+  own material, worksMaterial: the variant parts and the turning ones, `hubTurn` =
+  the axis' x and z along the model's y, its speed: rad per s of the hub's clock, a
+  turn a divisor of its wrap; over 50, 100 + rad per unit of the wind's phase):
+  1 a paddle wheel between two frames, turning in 18 s (in the river's east arm at
+  (20 080, 17 800) and its west arm at (19 536, 17 560)); 1 + 32 the same under its
+  head frame, its cap under the shortcut's planks (`head_wheel`: at SHORTCUT_AT px
+  along them, scaled so that HEAD_TOP meets their underside; two lantern posts go on
+  up either side of the planks, the shortcut's gate seen from the lacets); 2 a
+  propeller with canvas blades on a timber mast, turned by the wind; 4 the tower;
+  8 the gear block, three gears meshing (GORGE_WORKS.gears: pitch radii 12, 8, 6,
+  turns of 24, 16 and 12 s); 16 a wooden stand under a striped canvas roof.
+- `gorgeprop` (gorgePropParts, 778 triangles, the shared part material): 1 a pipe
+  run's section (36 px), 2 a riser up the rock, 4 an amber lantern, 8 the paddock's
+  tent, 16 stores, 32 a line of pennants.
+- A prop's turn: 0 its front (+y of its model) to the NORTH, 90 to the west (as a
+  tunnel's portals). A solid (island.ts SOLID_VARIANTS) has no height: the wheel
+  under the planks keeps its solid within their width (a kart leaving the planks by
+  their side stopped in the air against it), and the check says so.
+- The check: every piece where it is wanted, off the roads and the decks, on dry
+  even ground (the wheels alone in the water, WET_VARIANTS), the risers against
+  their rock, no two pieces one in the other; the shortcut's ends on the lacets'
+  planks (PLANK_STEP) where their rail is open, no rail of its own, VOID px over the
+  ground at its middle, the head frame's cap under it (HEAD_OFF).
+- The fix that came with it (gorge_track.py WALLS, WALL_EXIT): the low wall at the
+  west wall's top starts 112 px round the bend (was 52); a kart out of the wall
+  straight west along the lane's north border ran into its end at (19 230, 17 936)
+  and stayed there. The track's check refuses a wall's end in the way out.
+
 ### The crystal waste (`crystal_waste.py`)
 
 A third biome cut out of the desert (BIOMES `crystalwaste`, « Désert de cristaux »:

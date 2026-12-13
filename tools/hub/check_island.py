@@ -37,6 +37,7 @@ from boost_pads import pad_faults
 from platforms import platform_faults
 from decks import deck_faults
 from gorge_track import check as check_gorge_track
+from gorge_works import check as check_gorge_works
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
@@ -159,7 +160,9 @@ SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
 #: The variants over the water by design: Valhalla's crater's spirits, floating over
 #: its lake (`valhallaprop` 64, valhalla_decor.py), its lap's wooden bridges' spans
 #: (128, valhalla_detour.py)
-WET_VARIANTS = {"valhallaprop": 64 | 128 | 256}
+WET_VARIANTS = {"valhallaprop": 64 | 128 | 256,
+                # (Gorge rouage's paddle wheels, in its river: gorge_works.py)
+                "gorgeworks": 1 | 32}
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
@@ -1003,6 +1006,12 @@ def main():
     # round to its foot, its joints with its decks and its tunnel, its road, its grade
     more, track_report = check_gorge_track(info, h, a, _features(base), props)
     report["gorge track"] = track_report.get("track", "")
+    problems += more
+    # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
+    # dry ground off the track (the wheels in the water), its planks level with the
+    # lacets, carried by their wheel
+    more, works_report = check_gorge_works(info, h, a, props)
+    report["gorge works"] = works_report.get("works", "")
     problems += more
     # The circuits' traps and belts (circuit_features.py): in their squares, on land
     report["features"], more = check_features(base, water, cell)
