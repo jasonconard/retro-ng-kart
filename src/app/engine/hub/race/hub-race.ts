@@ -133,6 +133,12 @@ export interface HubRaceHost {
    * was
    */
   seam?(racer: Racer): boolean;
+  /**
+   * Where a kart is DRAWN when it is not where the physics has it (up Gorge
+   * rouage's wall: on its face, its sheet lying under the plateau): its map point,
+   * its height. The magnet carries it from there. Null: where it is
+   */
+  drawn?(racer: Racer): { x: number; y: number; z: number } | null;
   cancelDrift(racer: Racer): void;
   /** The kart moved by a bump (never into a wall; the checkpoints it goes through count) */
   push(racer: Racer, dx: number, dy: number): void;
@@ -669,10 +675,18 @@ export class HubRace {
     // (from the kart's own ground to the line's: a deck's roadway, not the ground
     // under it; the island's where the course does not tell)
     const level = lineLevel(this.course, target.index);
-    const fromZ =
-      level === undefined || Number.isNaN(racer.h)
-        ? heightAt(racer.x, racer.y)
-        : racer.h;
+    // (taken from where it is drawn: off the face of the gorge's wall, not from
+    // its sheet under the plateau, where it would be carried through the rock)
+    const seen = this.host.drawn?.(racer) ?? null;
+    const from = seen ?? {
+      x: racer.x,
+      y: racer.y,
+      z:
+        level === undefined || Number.isNaN(racer.h)
+          ? heightAt(racer.x, racer.y)
+          : racer.h,
+    };
+    const fromZ = from.z;
     const toZ = level ?? heightAt(target.x, target.y);
     // (the highest ground on the way: the kart is carried over it)
     let top = level === undefined ? -Infinity : Math.max(fromZ, toZ);
@@ -681,13 +695,13 @@ export class HubRace {
       top = Math.max(
         top,
         heightAt(
-          racer.x + (target.x - racer.x) * t,
-          racer.y + (target.y - racer.y) * t
+          from.x + (target.x - from.x) * t,
+          from.y + (target.y - from.y) * t
         )
       );
     }
     this.carries.set(racer, {
-      from: { x: racer.x, y: racer.y, z: fromZ },
+      from,
       to: { x: target.x, y: target.y, z: toZ },
       top,
       start: now,

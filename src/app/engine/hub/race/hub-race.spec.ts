@@ -555,6 +555,28 @@ describe("HubRace", () => {
     expect(player.nbCheckpoint).toBe(-1);
   });
 
+  it("carried from where it is DRAWN: off a wall's face, not from under the plateau", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 0 });
+    run(race, COUNTDOWN_DURATION / STEP + 2);
+    const player = race.player;
+    player.x = player.prevX = CENTRE + 20;
+    player.y = player.prevY = CENTRE - 60;
+    // (the hub: up Gorge rouage's wall the kart is drawn 150 px east of its place
+    // in the wall's sheet, 120 px higher)
+    const seen = { x: CENTRE + 170, y: CENTRE - 60, z: 120 };
+    (race as unknown as { host: HubRaceHost }).host.drawn = (racer) =>
+      racer === player ? seen : null;
+    run(race, OFFROAD_TICKS + 5, () => carried.length > 0);
+    expect(carried).toEqual([[player, "offroad"]]);
+    run(race, 1);
+    // (held by the magnet where it was seen, then carried from there)
+    expect(player.x).toBeCloseTo(seen.x, 6);
+    expect(player.y).toBeCloseTo(seen.y, 6);
+    expect(player.h).toBeCloseTo(seen.z, 6);
+    run(race, CARRY_RELEASE / STEP + 2);
+    expect(onRing(player.x, player.y)).toBe(true);
+  });
+
   it("the dome: nobody drives out, a kart outside is carried back", () => {
     const race = start(ringCourse(), { ...RULES, opponents: 0 });
     const player = race.player;

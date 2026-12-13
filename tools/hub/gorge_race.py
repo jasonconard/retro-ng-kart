@@ -75,7 +75,13 @@ OUTSIDE = 4.0
 #: ...in a deck's bend (its rails; the lacets' hairpins) it keeps this far INSIDE the
 #: axis (px): at 200cc four karts of seven still rubbed the west hairpin's outer rail
 #: every lap with the line let out to the axis there
-DECK_INSIDE = 10.0
+DECK_INSIDE = 12.0
+#: (step 8: 12, was 10: a kart now and then still rubbed the west hairpin's outer
+#: rail at 200cc.) The tunnel's lane is 60 px wide, the track 104: the line is held
+#: to the tunnel's own room from TUBE_NEAR px before its mouth to as far past it, a
+#: kart comes in straight (it came in from the track's edge, turning in the mouth:
+#: at 200cc one rubbed the tube's wall now and then)
+TUBE_NEAR = 72.0
 #: Dead on the axis from SEAM_NEAR px before the wall's top to SEAM_PAST px past it
 #: (its seam is crossed straight; past it the line cuts the bend's inside at once: the
 #: plateau outside that bend is open, a kart running wide there is off the road)
@@ -331,6 +337,13 @@ def racing_line(base):
     past = at > ax["top"]
     open_side = _open_sides(ax["info"], centre, ax["move"], past)
     limit = np.maximum(half - EDGE, OPEN_LANE)
+    # (the tunnel's narrow lane told TUBE_NEAR px before and past it)
+    narrow = half < float(np.median(half)) - 1
+    near = int(round(TUBE_NEAR / (total / n)))
+    tube = narrow.copy()
+    for k in range(1, near + 1):
+        tube |= np.roll(narrow, k) | np.roll(narrow, -k)
+    limit = np.where(tube, limit[narrow].min() if narrow.any() else limit, limit)
     limit = np.where((at > ax["top"] - SEAM_NEAR) & (at < ax["top"] + SEAM_PAST),
                      SEAM_LANE, limit)
     low, high = -limit, limit.copy()

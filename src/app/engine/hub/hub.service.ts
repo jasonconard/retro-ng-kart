@@ -2525,6 +2525,11 @@ export class HubService {
           ?.antiGravity()
           ?.settle(racer, (x, y) => !this.racerService.blocked(racer, x, y));
       },
+      // (up the gorge's wall: on its face, where it is drawn; the magnet takes it
+      // from there, not from its sheet under the plateau)
+      drawn: (racer) =>
+        this.features?.antiGravity()?.drawnPlace(racer.x, racer.y, racer.h) ??
+        null,
       carried: (racer, now) => {
         if (racer.design?.obj) {
           this.magnets?.start(racer.design.obj, now);
@@ -2703,11 +2708,31 @@ export class HubService {
       if (racer.tint !== null) {
         material.color.multiply(this.tintColor.setHex(racer.tint));
       }
-      racer.design.plane.rotation.y = facing;
       // Its view by its angle to the camera (side, front...)
       const rotation =
         racer.prevRotation +
         normalizeAngle(racer.rotation - racer.prevRotation) * alpha;
+      // (up the gorge's wall, seen from off it: laid against the wall, nose up the
+      // lane, its back view; hub-antigravity.ts seenOnWall)
+      if (
+        this.camera &&
+        walls?.seenOnWall(
+          racer.design.plane,
+          obj,
+          this.camera,
+          x,
+          y,
+          ground,
+          rotation
+        )
+      ) {
+        this.racerService.updateRacerPic(
+          racer,
+          viewPic(0, racer.driver.turntable)
+        );
+        continue;
+      }
+      racer.design.plane.rotation.set(Math.PI / 2, facing, 0);
       const spin = racer.spinUntil > now ? (now / 2.2) % 360 : 0;
       const relative = normalizeAngle(rotation - cameraRotation + spin);
       // (drifting, seen from behind: its drift's smoke then sparks, as on the maps)

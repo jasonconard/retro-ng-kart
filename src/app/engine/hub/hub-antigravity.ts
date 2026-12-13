@@ -1,4 +1,12 @@
-import { Camera, Color, Object3D, Texture, Vector3 } from "three";
+import {
+  Camera,
+  Color,
+  Matrix4,
+  Object3D,
+  Quaternion,
+  Texture,
+  Vector3,
+} from "three";
 import {
   AntiGravity,
   AntiGravitySection,
@@ -65,6 +73,17 @@ const LANE_TURN = 15;
  */
 const LANE_KEEP = 1.8;
 const LANE_SLIDE = 0.8;
+/**
+ * A race's kart up a bordered lane's wall (the gorge's), seen by a camera that is
+ * not on the wall with it: from this angle of the wall on (radians), while the
+ * camera's up is this far from the wall's normal (their cosine under this)
+ */
+const SEEN_FROM = 0.6;
+const SEEN_UP = 0.75;
+/** ...its sprite turned toward the eye round its way by this much at most (radians) */
+const SEEN_LEAN = 1.1;
+/** A kart carried off a wall by the race's magnet starts this far out of its face (px) */
+const CARRY_OUT = 8;
 /** Map px past a section's curbs still on it (world/antigravity.ts's MARGIN) */
 const WALL_MARGIN = 6;
 
@@ -375,6 +394,94 @@ export class HubAntiGravity {
       return null;
     }
     return [x + this.probe.shiftX, y + this.probe.shiftY];
+  }
+
+  /**
+   * Where a kart up a climbing lane's wall is drawn, for what takes it from there
+   * through the air (a race's magnet): the map point and the height of its place on
+   * the wall's face, a little out of it. Null off a wall (it is where it is drawn)
+   */
+  drawnPlace(
+    x: number,
+    y: number,
+    level?: number
+  ): { x: number; y: number; z: number } | null {
+    if (!this.onWall(x, y, level)) {
+      return null;
+    }
+    const pose = this.probe;
+    return {
+      x: x + pose.shiftX + pose.nx * CARRY_OUT,
+      y: y + pose.shiftY - pose.ny * CARRY_OUT,
+      z: (level ?? 0) + pose.lift + pose.nz * CARRY_OUT,
+    };
+  }
+
+  private readonly seenWay = new Vector3();
+  private readonly seenEye = new Vector3();
+  private readonly seenOut = new Vector3();
+  private readonly seenSide = new Vector3();
+  private readonly seenTurn = new Quaternion();
+  private readonly seenBasis = new Matrix4();
+
+  /**
+   * A race's kart up a bordered lane's wall (the gorge's: laid on it by
+   * `rig.placeKart`, its object turned to the wall's normal), seen by a camera that
+   * is not on the wall with it (from the terrace, from the wall's foot): its sprite
+   * stood on the wall as a kart on the ground was seen from over its head, a speck.
+   * Its plane is laid against the wall instead, its picture's up the kart's way up
+   * the lane, and turned round that way toward the eye (SEEN_LEAN at most): a kart
+   * of its true size climbing the wall, nose first, whatever the eye's place. True
+   * when it did (the caller shows the kart's back view); false elsewhere: the
+   * plane is the caller's, as on the ground (the player on the wall too: the
+   * camera's up is the wall's normal, the sprite stands as on any road).
+   */
+  seenOnWall(
+    plane: Object3D,
+    obj: Object3D,
+    camera: Camera,
+    /** The kart's map place, its ground's height, its rotation (degrees) */
+    x: number,
+    y: number,
+    level: number,
+    rotation: number
+  ): boolean {
+    const pose = this.rig.pose;
+    if (
+      !this.climbs.any ||
+      this.climbs.guide(x, y, level) === null ||
+      !this.rig.track.pose(x, y, pose, level) ||
+      pose.angle < SEEN_FROM ||
+      camera.up.x * pose.nx + camera.up.y * pose.ny + camera.up.z * pose.nz >
+        SEEN_UP
+    ) {
+      return false;
+    }
+    // (in the object's own frame: the flat world's, turned onto the wall. The
+    // kart's way: rotation 0 is the map's south, the world's -y)
+    const turn = (rotation * Math.PI) / 180;
+    const way = this.seenWay.set(Math.sin(turn), -Math.cos(turn), 0);
+    const eye = this.seenEye
+      .copy(camera.position)
+      .sub(obj.position)
+      .applyQuaternion(this.seenTurn.copy(obj.quaternion).invert());
+    // (the eye's side round the way; the plane's normal from the wall's toward it)
+    eye.addScaledVector(way, -eye.dot(way));
+    const out = this.seenOut.set(0, 0, 1);
+    const flat = eye.z;
+    eye.z = 0;
+    const aside = eye.length();
+    if (aside > 1e-3) {
+      const lean = Math.min(SEEN_LEAN, Math.atan2(aside, Math.max(flat, 0)));
+      out
+        .set(0, 0, Math.cos(lean))
+        .addScaledVector(eye, Math.sin(lean) / aside);
+    }
+    const side = this.seenSide.crossVectors(way, out);
+    plane.quaternion.setFromRotationMatrix(
+      this.seenBasis.makeBasis(side, way, out)
+    );
+    return true;
   }
 
   /** The kart moved across a seam (map px, its ground's height): the camera kept */
