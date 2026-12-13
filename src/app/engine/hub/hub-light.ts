@@ -290,6 +290,8 @@ export const LOCAL_LIGHT_FALL = 0.000_18;
 /** In the underground: the sun's and the moon's light kept, the ambient's */
 export const UNDER_SUN = 0.12;
 export const UNDER_AMBIENT = 0.42;
+/** Out of the underground: the share of the local lights' by day (all of it at night) */
+export const LOCAL_DAY = 0.2;
 
 /**
  * The local lights in a shader (hub-lamps.ts: the mine's lanterns near the kart, real
@@ -504,7 +506,9 @@ export function litByHub<T extends MeshBasicMaterial>(
           float hubUnderAt = hubUnder(vHubWorld);
           hubLight -= hubUnderAt * (uAmbient * ${(1 - UNDER_AMBIENT).toFixed(2)}
             + hubSky * ${(1 - UNDER_SUN).toFixed(2)});
-          hubLight += hubLocalLight(vHubWorld, hubNormal);
+          // (out of it, in the sun, the lanterns hardly show: their light by night)
+          hubLight += hubLocalLight(vHubWorld, hubNormal)
+            * mix(${LOCAL_DAY.toFixed(2)} + ${(1 - LOCAL_DAY).toFixed(2)} * uNight, 1.0, hubUnderAt);
         }
         // (the kart's headlights: on the color washed out, not on the glowing parts)
         diffuseColor.rgb = diffuseColor.rgb

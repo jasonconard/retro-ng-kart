@@ -3,6 +3,7 @@ import {
   HUB_LIGHT,
   HUB_LOCAL_LIGHTS,
   LOCAL_LIGHT_COLOR,
+  LOCAL_DAY,
   LOCAL_LIGHT_FALL,
   UNDER_AMBIENT,
 } from "./hub-light";
@@ -225,6 +226,11 @@ export class HubLamps {
           (1 + d * d * LOCAL_LIGHT_FALL)) *
         KART_INCIDENCE;
     }
+    // (out of the rock, in the sun, the lanterns hardly show: as in the shader)
+    const under = this.on * inside;
+    sum *=
+      under +
+      (1 - under) * (LOCAL_DAY + (1 - LOCAL_DAY) * HUB_LIGHT.uNight.value);
     return out.setRGB(
       out.r + LOCAL_LIGHT_COLOR[0] * sum,
       out.g + LOCAL_LIGHT_COLOR[1] * sum,
