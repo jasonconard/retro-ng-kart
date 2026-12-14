@@ -16,6 +16,7 @@ import {
   harbourShipPoint,
   HEL_BRIDGE,
   LOOSE_VARIANTS,
+  MARS_BASE,
   NIGHT_LIT,
   NINJA_FACE,
   PropMaterials,
@@ -298,6 +299,9 @@ describe("hub props: the wildlife", () => {
     marmot: [3, true],
     dipper: [2, true],
     falcon: [1, true],
+    // (the south-west's Mars: a little robot, a jerboa)
+    marsbot: [1, true],
+    jerboa: [1, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -324,7 +328,7 @@ describe("hub props: the wildlife", () => {
       expect(triangles, type).toBeLessThanOrEqual(420);
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(19);
+    expect(Object.keys(WILDLIFE).length).toBe(21);
     expect(total).toBeLessThan(3000);
   });
 });
@@ -4001,3 +4005,61 @@ function overlapArea(a: FlushTriangle, b: FlushTriangle): number {
   }
   return Math.abs(area) / 2;
 }
+
+describe("hub props: the south-west's Mars base", () => {
+  /** A piece's vertices (its bit): their extent, how many glow, light at night */
+  function piece(bit: number) {
+    const geometry = propModel("marsbase");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    const color = geometry?.getAttribute("color");
+    const box = { x: 0, y0: 0, y1: 0, z: 0, count: 0, bright: 0, lit: 0 };
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== bit) {
+        continue;
+      }
+      box.x = Math.max(box.x, Math.abs(position?.getX(i) ?? 0));
+      box.y0 = Math.min(box.y0, position?.getY(i) ?? 0);
+      box.y1 = Math.max(box.y1, position?.getY(i) ?? 0);
+      box.z = Math.max(box.z, position?.getZ(i) ?? 0);
+      box.count++;
+      const red = color?.getX(i) ?? 0;
+      box.bright += red > 1.5 && red < LAMP - 0.5 ? 1 : 0;
+      box.lit += red > LAMP - 0.5 ? 1 : 0;
+    }
+    return box;
+  }
+
+  it("draws the eleven pieces in one light model, each with its solid", () => {
+    const geometry = propModel("marsbase");
+    expect(geometry).toBeTruthy();
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(9000);
+    const solids = SOLID_VARIANTS["marsbase"];
+    for (const bit of Object.values(MARS_BASE.bits)) {
+      expect(piece(bit).count, String(bit)).toBeGreaterThan(0);
+      expect(solids[bit], String(bit)).toBeDefined();
+    }
+    // (a dome within its round wall and its airlock; the pad a floor, no solid)
+    const dome = piece(MARS_BASE.bits.dome);
+    expect(dome.x).toBeLessThanOrEqual(MARS_BASE.dome.radius + 0.5);
+    expect(dome.y1).toBeLessThanOrEqual(18);
+    expect(solids[MARS_BASE.bits.pad]).toBe(0);
+    expect(FLOOR_PROPS["marsbase"][MARS_BASE.bits.pad]).toBeGreaterThan(0);
+    expect(piece(MARS_BASE.bits.pad).z).toBeLessThan(1.5);
+    // (the tall ones: the dish over its tower, the rocket)
+    expect(piece(MARS_BASE.bits.dish).z).toBeGreaterThan(45);
+    expect(piece(MARS_BASE.bits.rocket).z).toBeGreaterThan(
+      MARS_BASE.rocket.top
+    );
+  });
+
+  it("lights its windows at night, glows its lights and the meteorite", () => {
+    expect(piece(MARS_BASE.bits.dome).lit).toBeGreaterThan(20);
+    expect(piece(MARS_BASE.bits.greenhouse).lit).toBeGreaterThan(50);
+    expect(piece(MARS_BASE.bits.meteor).bright).toBeGreaterThan(10);
+    expect(piece(MARS_BASE.bits.mast).bright).toBeGreaterThan(0);
+    expect(
+      piece(MARS_BASE.bits.rover).lit + piece(MARS_BASE.bits.rover).bright
+    ).toBe(0);
+  });
+});

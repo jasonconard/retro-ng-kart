@@ -157,6 +157,17 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M10 18a15 8 0 1 0 30 0a15 8 0 1 0-30 0zM19 10.6v14.8M30 10.8v14.4M11 15l-6-5v6M11 21l-6 5v-6M5 13v10M20 26l1 6M30 26l-1 6M18 32h14l-2 5h-10z",
     fill: "M21 33.5h2v2h-2zM25 33.5h2v2h-2z",
   },
+  // (the south-west's Mars: a little robot on its six wheels, a jerboa sitting up)
+  marsbot: {
+    lines:
+      "M12 26h24v7h-24zM10 24h28M30 24v-8M26 10h9v6h-9zM15 37a3 3 0 1 0 0.1 0zM24 37a3 3 0 1 0 0.1 0zM33 37a3 3 0 1 0 0.1 0zM15 24l-3-12",
+    fill: "M28.5 12.2h1.6v1.6h-1.6zM31.5 12.2h1.6v1.6h-1.6zM11.4 11a1 1 0 1 0 0.1 0z",
+  },
+  jerboa: {
+    lines:
+      "M22 20a6 7 0 1 0 0.1 0zM24 14a4 4 0 1 0 0.1 0zM22 11l-2-8l4 6M26 11l2-8l-1 7M19 33l-2 8h6M26 33l1 8h6M17 30c-6 2-10 6-12 12M5 42l-2 3",
+    fill: "M24.5 13a0.9 0.9 0 1 0 0.1 0z",
+  },
 };
 
 /** An animal's picto (the notebook's Faune tab): white lines, a few filled bits */

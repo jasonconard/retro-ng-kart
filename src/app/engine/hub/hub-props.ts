@@ -2121,6 +2121,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its copper mine's pieces (gorge_mine.py): galleries' segments, junctions, rooms,
    * the mouth, wagons, tools: PARTS, its variants (gorgeMineParts) */
   gorgemine: () => undefined,
+  /** The Mars of the south-west's wasteland (mars_base.py): habitat domes, tubes,
+   * greenhouses, the giant dish, the sunken rover, the landing module, the rocket,
+   * pads, solar panels, the meteorite, light masts: PARTS, its variants
+   * (marsBaseParts) */
+  marsbase: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -16207,6 +16212,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   gorgesteam: gorgeSteamParts,
   gorgehouse: gorgeHouseParts,
   gorgemine: gorgeMineParts,
+  marsbase: marsBaseParts,
 };
 
 /**
@@ -25549,4 +25555,681 @@ function steamMaterial(): MeshBasicMaterial {
       },
     }
   );
+}
+
+// ---- The Mars of the south-west's wasteland (tools/hub/mars_base.py) ----
+
+const MARS_WHITE = "#ece6dc";
+const MARS_PANEL = "#d2c8b8";
+const MARS_ORANGE = "#e2793a";
+const MARS_ORANGE_DARK = "#b4552a";
+const MARS_STEEL = "#8d96a3";
+const MARS_STEEL_DARK = "#59616d";
+const MARS_GLASS = "#4f7488";
+const MARS_GREENHOUSE = "#a6dccd";
+const MARS_PLANTS = ["#5fae4a", "#7cc35a", "#4e9a3e"] as const;
+const MARS_GROW = "#ff70d4";
+const MARS_SOLAR = "#2c3f74";
+const MARS_SOLAR_LINE = "#7f98cf";
+const MARS_FOIL = "#e0b84a";
+const MARS_FOIL_DARK = "#b88f2e";
+const MARS_SAND = "#c0663e";
+const MARS_SAND_DARK = "#9c4f30";
+const MARS_ROCK = "#3e3437";
+const MARS_ROCK_DARK = "#2a2326";
+const MARS_EMBER = "#ff8a2a";
+const MARS_PAD = "#8c8782";
+const MARS_PAD_DARK = "#6f6a66";
+const MARS_PAD_MARK = "#f0e8d8";
+const MARS_LIGHT = "#fff2c4";
+
+/**
+ * The Mars base's pieces (`marsbase`, model units, a map px each 1.5 at scale 100):
+ * the variants' bits; a dome's radius and height, a tube's half length and radius (its
+ * axis' height), a greenhouse's half length and radius, a pad's radius and top, the
+ * rocket's height
+ */
+export const MARS_BASE = {
+  bits: {
+    dome: 1,
+    tube: 2,
+    greenhouse: 4,
+    dish: 8,
+    rover: 16,
+    lander: 32,
+    rocket: 64,
+    pad: 128,
+    solar: 256,
+    meteor: 512,
+    mast: 1024,
+  },
+  dome: { radius: 14, height: 11 },
+  tube: { half: 20, radius: 2.8, axis: 3.4 },
+  greenhouse: { half: 15, radius: 7 },
+  pad: { radius: 22, top: 0.6 },
+  rocket: { top: 37 },
+} as const;
+
+/** A point turned about z by `a` (radians) */
+function marsTurn(p: Vec, a: number): Vec {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
+}
+
+/** A red light blinking at night on top of a piece (steady by day) */
+function marsBeacon(b: LowPolyBuilder, at: Vec, r = 0.7) {
+  b.blob(at, r, r, LAMP_RED, 0.05, true);
+}
+
+/**
+ * A habitat dome: its steel footing, a squashed dome of white and pale panels, an
+ * orange band, a ring of windows lit at night, its airlock facing +y, a mast on top
+ */
+function marsDome(b: LowPolyBuilder) {
+  const { radius: r, height } = MARS_BASE.dome;
+  drum(b, 0, 0, -1.5, 1.2, r + 0.4, r + 0.4, 12, MARS_STEEL_DARK);
+  drum(b, 0, 0, 1.2, 4.2, r, r - 0.6, 12, MARS_WHITE);
+  drum(b, 0, 0, 4.2, 4.9, r - 0.6, r - 0.9, 12, MARS_ORANGE);
+  const bands = 4;
+  for (let k = 0; k < bands; k++) {
+    const a0 = (k / bands) * (Math.PI / 2);
+    const a1 = ((k + 1) / bands) * (Math.PI / 2);
+    drum(
+      b,
+      0,
+      0,
+      4.9 + Math.sin(a0) * (height - 4.9),
+      4.9 + Math.sin(a1) * (height - 4.9),
+      Math.cos(a0) * (r - 0.9),
+      Math.max(0.01, Math.cos(a1) * (r - 0.9)),
+      12,
+      k % 2 ? MARS_PANEL : MARS_WHITE
+    );
+  }
+  // (its windows round its wall, each lit at its own moment)
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2 + 0.31;
+    if (Math.abs(Math.sin(a) - 1) < 0.2) {
+      continue;
+    }
+    const w = 0.12;
+    const at = (da: number, z: number): Vec => [
+      Math.cos(a + da) * (r - 0.1),
+      Math.sin(a + da) * (r - 0.1),
+      z,
+    ];
+    lamp(b, k + 1, () =>
+      quad(b, at(-w, 2.1), at(w, 2.1), at(w, 3.7), at(-w, 3.7), MARS_GLASS)
+    );
+  }
+  // (the airlock: a short white box out of its wall, its orange door, a lamp over it)
+  b.box([0, r + 0.6, -1], 6, 5.4, 7, 0, MARS_WHITE);
+  b.box([0, r + 0.6, 5.9], 6.6, 6, 0.7, 0, MARS_STEEL);
+  panel(b, 3, 3.3, "front", 0, 3.4, 0, 5, MARS_ORANGE, false, r + 0.05);
+  lamp(b, 11, () =>
+    panel(b, 3, 3.3, "front", 0, 1.6, 3.2, 4.4, MARS_GLASS, false, r + 0.1)
+  );
+  b.blob([0, r + 3.4, 5.4], 0.5, 0.4, MARS_LIGHT, 0.05, true);
+  // (its mast and dish on top)
+  b.prism(
+    [2, -2, height - 0.8],
+    [2, -2, height + 5],
+    0.35,
+    0.25,
+    4,
+    MARS_STEEL
+  );
+  disc(b, [-2.4, 1.4, height + 0.6], 0.6, 0.8, 1.8, 8, MARS_WHITE);
+}
+
+/** A pressurised tube along x: white, its steel ribs, little feet, lit portholes */
+function marsTube(b: LowPolyBuilder) {
+  const { half, radius, axis } = MARS_BASE.tube;
+  b.prism([-half, 0, axis], [half, 0, axis], radius, radius, 8, MARS_WHITE);
+  for (let x = -half + 2; x <= half - 2; x += 6) {
+    b.prism(
+      [x - 0.4, 0, axis],
+      [x + 0.4, 0, axis],
+      radius + 0.3,
+      radius + 0.3,
+      8,
+      MARS_STEEL
+    );
+  }
+  for (let x = -half + 5; x < half; x += 10) {
+    b.box([x, 0, -1.2], 1.6, 3.4, 2.2, 0, MARS_STEEL_DARK);
+  }
+  let id = 1;
+  for (const x of [-11, 1, 13]) {
+    for (const y of [-1, 1]) {
+      lamp(b, id++, () =>
+        quad(
+          b,
+          [x - 1, y * (radius + 0.05), axis - 0.5],
+          [x + 1, y * (radius + 0.05), axis - 0.5],
+          [x + 1, y * (radius + 0.05), axis + 0.7],
+          [x - 1, y * (radius + 0.05), axis + 0.7],
+          MARS_GLASS,
+          false,
+          true
+        )
+      );
+    }
+  }
+}
+
+/**
+ * A greenhouse along x: a glass vault on its footing (its panes lit at night), the
+ * plants seen through its lowest row, its steel arches, a pink grow light along its
+ * ridge, its white ends and door
+ */
+function marsGreenhouse(b: LowPolyBuilder) {
+  const { half, radius } = MARS_BASE.greenhouse;
+  b.box(
+    [0, 0, -1.5],
+    half * 2 + 0.6,
+    radius * 2 + 0.6,
+    2.3,
+    0,
+    MARS_STEEL_DARK
+  );
+  const steps = 6;
+  const at = (x: number, k: number): Vec => {
+    const a = (k / steps) * Math.PI;
+    return [x, Math.cos(a) * radius, 0.8 + Math.sin(a) * radius];
+  };
+  const sections = [-half, -half / 3, half / 3, half];
+  let id = 1;
+  for (let s = 0; s + 1 < sections.length; s++) {
+    const [x0, x1] = [sections[s], sections[s + 1]];
+    for (let k = 0; k < steps; k++) {
+      const low = k === 0 || k === steps - 1;
+      if (low) {
+        quad(
+          b,
+          at(x0, k),
+          at(x1, k),
+          at(x1, k + 1),
+          at(x0, k + 1),
+          MARS_PLANTS[(s + k) % MARS_PLANTS.length],
+          false,
+          true
+        );
+      } else {
+        lamp(b, id++, () =>
+          quad(
+            b,
+            at(x0, k),
+            at(x1, k),
+            at(x1, k + 1),
+            at(x0, k + 1),
+            MARS_GREENHOUSE,
+            false,
+            true
+          )
+        );
+      }
+    }
+  }
+  // (its arches)
+  for (const x of sections) {
+    for (let k = 0; k < steps; k++) {
+      b.prism(at(x, k), at(x, k + 1), 0.3, 0.3, 4, MARS_STEEL);
+    }
+  }
+  b.prism(
+    [-half, 0, 0.8 + radius],
+    [half, 0, 0.8 + radius],
+    0.35,
+    0.35,
+    4,
+    MARS_STEEL
+  );
+  // (its grow light along the ridge)
+  quad(
+    b,
+    [-half + 1, -0.5, 0.95 + radius],
+    [half - 1, -0.5, 0.95 + radius],
+    [half - 1, 0.5, 0.95 + radius],
+    [-half + 1, 0.5, 0.95 + radius],
+    MARS_GROW,
+    true
+  );
+  // (its ends: white fans, a door at -x)
+  for (const x of [-half, half]) {
+    for (let k = 0; k < steps; k++) {
+      b.tri([x, 0, 0.8], at(x, k), at(x, k + 1), MARS_WHITE, true);
+    }
+  }
+  quad(
+    b,
+    [-half - 0.1, -1.6, 0.8],
+    [-half - 0.1, 1.6, 0.8],
+    [-half - 0.1, 1.6, 5.4],
+    [-half - 0.1, -1.6, 5.4],
+    MARS_ORANGE,
+    false,
+    true
+  );
+}
+
+/**
+ * The giant dish: a lattice tower on four legs (the kart drives between them), its
+ * platform, its turntable, a great white dish looking up the sky toward +y, its feed
+ * on three struts, a red light blinking on it
+ */
+function marsDish(b: LowPolyBuilder) {
+  const top = 26;
+  const legs: [number, number][] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  const leg = (k: number, t: number): Vec => {
+    const [sx, sy] = legs[k % 4];
+    const w = 7 - 4.5 * t;
+    return [sx * w, sy * w, t * top];
+  };
+  for (let k = 0; k < 4; k++) {
+    b.prism(leg(k, 0), leg(k, 1), 0.7, 0.5, 4, MARS_STEEL);
+    b.box(
+      [legs[k][0] * 7, legs[k][1] * 7, -1.5],
+      2.4,
+      2.4,
+      2,
+      0,
+      MARS_PAD_DARK
+    );
+    // (the cross braces of its face to the next leg, three storeys)
+    for (const [t0, t1] of [
+      [0.04, 0.36],
+      [0.36, 0.68],
+      [0.68, 1],
+    ]) {
+      b.prism(leg(k, t0), leg(k + 1, t1), 0.22, 0.22, 3, MARS_STEEL_DARK);
+      b.prism(leg(k + 1, t0), leg(k, t1), 0.22, 0.22, 3, MARS_STEEL_DARK);
+      b.prism(leg(k, t1), leg(k + 1, t1), 0.25, 0.25, 3, MARS_STEEL);
+    }
+  }
+  b.box([0, 0, top], 7.4, 7.4, 1.2, 0, MARS_STEEL_DARK);
+  drum(b, 0, 0, top + 1.2, top + 3, 3.4, 3, 10, MARS_WHITE);
+  for (const side of [-1, 1]) {
+    b.prism(
+      [side * 3.2, 0, top + 3],
+      [side * 3.2, 0, top + 9],
+      0.8,
+      0.6,
+      4,
+      MARS_PANEL
+    );
+  }
+  b.prism(
+    [-3.6, 0, top + 8.6],
+    [3.6, 0, top + 8.6],
+    1.2,
+    1.2,
+    6,
+    MARS_STEEL_DARK
+  );
+  // (the dish: its face tilted up toward +y)
+  const c: Vec = [0, 1.5, top + 10];
+  const n = [0, 0.57, 0.82];
+  const v = [0, 0.82, -0.57];
+  const radius = 20;
+  const sides = 18;
+  const rim = (k: number, r: number, lift: number): Vec => {
+    const a = (k / sides) * Math.PI * 2;
+    return [
+      c[0] + Math.cos(a) * r + n[0] * lift,
+      c[1] + Math.sin(a) * v[1] * r + n[1] * lift,
+      c[2] + Math.sin(a) * v[2] * r + n[2] * lift,
+    ];
+  };
+  const back: Vec = [c[0] - n[0] * 2, c[1] - n[1] * 2, c[2] - n[2] * 2];
+  for (let k = 0; k < sides; k++) {
+    b.tri(
+      c,
+      rim(k, radius * 0.5, 1.4),
+      rim(k + 1, radius * 0.5, 1.4),
+      MARS_PANEL,
+      true
+    );
+    quad(
+      b,
+      rim(k, radius * 0.5, 1.4),
+      rim(k, radius, 5),
+      rim(k + 1, radius, 5),
+      rim(k + 1, radius * 0.5, 1.4),
+      k % 2 ? MARS_WHITE : MARS_PANEL,
+      false,
+      true
+    );
+    b.tri(
+      back,
+      rim(k + 1, radius - 0.6, 4.4),
+      rim(k, radius - 0.6, 4.4),
+      MARS_STEEL
+    );
+  }
+  const focus: Vec = [c[0] + n[0] * 15, c[1] + n[1] * 15, c[2] + n[2] * 15];
+  for (const k of [sides / 4, (sides * 7) / 12, (sides * 11) / 12]) {
+    b.prism(rim(k, radius - 0.4, 5), focus, 0.3, 0.3, 3, MARS_STEEL_DARK);
+  }
+  b.prism(
+    [focus[0] - n[0] * 1.5, focus[1] - n[1] * 1.5, focus[2] - n[2] * 1.5],
+    focus,
+    1.6,
+    1,
+    6,
+    MARS_WHITE
+  );
+}
+
+/** The dish's red light, on its feed (blinking at night) */
+function marsDishLight(b: LowPolyBuilder) {
+  const c: Vec = [0, 1.5, 36];
+  marsBeacon(b, [c[0], c[1] + 0.57 * 16, c[2] + 0.82 * 16], 0.9);
+}
+
+/**
+ * The rover abandoned half sunk in the red sand: its body sunk and dusted, six wheels
+ * (those on its +y side under the drift), its mast and camera, a solar wing broken,
+ * the drift piled against it
+ */
+function marsRover(b: LowPolyBuilder) {
+  b.box([0, 0, -1.6], 12, 7, 4.4, 0, MARS_WHITE);
+  b.box([0, 0, 2.8], 12.6, 7.6, 0.6, 0, MARS_STEEL);
+  quad(
+    b,
+    [-6, -3.8, 3.42],
+    [1, -3.8, 3.42],
+    [1, 3.8, 3.42],
+    [-6, 3.8, 3.42],
+    MARS_SAND
+  );
+  for (const x of [-4.6, 0, 4.6]) {
+    for (const y of [-1, 1]) {
+      const z = y > 0 ? -0.6 : 0.4;
+      b.prism([x, y * 3.8, z], [x, y * 5.4, z], 2, 2, 8, MARS_STEEL_DARK);
+      b.prism([x, y * 5.4, z], [x, y * 5.6, z], 1, 1, 8, MARS_STEEL);
+    }
+  }
+  // (its mast, its camera head looking down, dead)
+  b.prism([4, -2, 3.4], [4, -2, 9], 0.4, 0.3, 4, MARS_STEEL);
+  b.box([4.6, -2, 8.6], 2.6, 1.6, 1.4, 0.3, MARS_WHITE);
+  b.box([5.9, -1.6, 8.8], 0.3, 0.9, 0.7, 0.3, MARS_ROCK_DARK);
+  disc(b, [-3.6, -2, 5], 0.4, -0.6, 1.6, 8, MARS_PANEL);
+  b.prism([-3.6, -2, 3.4], [-3.6, -2, 4.6], 0.2, 0.2, 3, MARS_STEEL);
+  // (its solar wings: one flat, one broken, hanging to the ground)
+  quad(
+    b,
+    [-6, -3.8, 3.5],
+    [3, -3.8, 3.5],
+    [3, -7.8, 3.3],
+    [-6, -7.8, 3.3],
+    MARS_SOLAR,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-6, 3.8, 3.4],
+    [-1, 3.8, 3.4],
+    [-0.5, 6.4, 0.4],
+    [-6.5, 6.6, 0.2],
+    MARS_SOLAR,
+    false,
+    true
+  );
+  b.prism([-6, -5.8, 3.56], [3, -5.8, 3.56], 0.1, 0.1, 3, MARS_SOLAR_LINE);
+  // (the drift against its side and nose)
+  b.blob([1, 5.4, -0.4], 7, 2.8, MARS_SAND, 0.2);
+  b.blob([-5.6, 4, -0.6], 4.4, 2.2, MARS_SAND_DARK, 0.2);
+  b.blob([6.6, 1.6, -0.6], 3.6, 2, MARS_SAND, 0.2);
+}
+
+/**
+ * The landing module on four splayed legs: its gold foil body, its white cabin with
+ * lit windows, its hatch, a small dish, its engine's bell under it, a ladder
+ */
+function marsLander(b: LowPolyBuilder) {
+  for (const [sx, sy] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    b.prism(
+      [sx * 3, sy * 3, 6],
+      [sx * 7.2, sy * 7.2, 0.4],
+      0.35,
+      0.3,
+      4,
+      MARS_STEEL
+    );
+    b.prism(
+      [sx * 3.4, sy * 3.4, 4],
+      [sx * 6, sy * 6, 2.2],
+      0.2,
+      0.2,
+      3,
+      MARS_STEEL
+    );
+    drum(b, sx * 7.2, sy * 7.2, -0.4, 0.5, 1.4, 1.1, 6, MARS_STEEL_DARK);
+  }
+  b.prism([0, 0, 4.2], [0, 0, 2.4], 1, 2, 8, MARS_STEEL_DARK);
+  drum(b, 0, 0, 4, 9, 4.6, 4.6, 8, MARS_FOIL, MARS_FOIL_DARK);
+  drum(b, 0, 0, 6.2, 6.8, 4.75, 4.75, 8, MARS_FOIL_DARK);
+  drum(b, 0, 0, 9, 13, 4, 3, 8, MARS_WHITE);
+  let id = 1;
+  for (const side of SIDES) {
+    lamp(b, id++, () =>
+      panel(b, 3.2, 3.2, side, 0, 1.6, 10.4, 11.8, MARS_GLASS, false, 0.5)
+    );
+  }
+  drum(b, 0, 0, 13, 14, 1.4, 1.2, 8, MARS_STEEL);
+  b.prism([2, -1, 13], [2, -1, 16.4], 0.15, 0.15, 3, MARS_STEEL);
+  disc(b, [-1.8, 1.4, 14.4], 0.5, 0.7, 1.5, 8, MARS_WHITE);
+  // (the ladder down its front leg)
+  for (let z = 1; z < 6; z += 1.2) {
+    b.box(
+      [4 + (6 - z) * 0.5, 4 + (6 - z) * 0.5, z],
+      1.6,
+      0.3,
+      0.25,
+      -Math.PI / 4,
+      MARS_STEEL_DARK
+    );
+  }
+}
+
+/**
+ * The rocket standing on its pad: its white body and orange bands, its nose cone,
+ * three fins, its engine's bell on a stand, a lit porthole
+ */
+function marsRocket(b: LowPolyBuilder) {
+  for (const a of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
+    const p = marsTurn([4, 0, 0], a);
+    b.box([p[0], p[1], -0.5], 1.4, 1.4, 3, a, MARS_STEEL_DARK);
+  }
+  b.prism([0, 0, 0.8], [0, 0, 3.2], 1.8, 2.6, 8, MARS_STEEL_DARK);
+  b.prism([0, 0, 3], [0, 0, 30], 3.4, 3.4, 10, MARS_WHITE);
+  for (const [z0, z1] of [
+    [9, 11.4],
+    [22, 23.2],
+  ]) {
+    b.prism([0, 0, z0], [0, 0, z1], 3.5, 3.5, 10, MARS_ORANGE);
+  }
+  b.prism([0, 0, 30], [0, 0, MARS_BASE.rocket.top], 3.4, 0.2, 10, MARS_ORANGE);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + 0.3;
+    const p0 = marsTurn([3.2, 0, 12], a);
+    const p1 = marsTurn([3.2, 0, 3], a);
+    const p2 = marsTurn([7, 0, 1.2], a);
+    const p3 = marsTurn([7, 0, 6], a);
+    quad(b, p0, p1, p2, p3, MARS_ORANGE_DARK, false, true);
+  }
+  lamp(b, 1, () => {
+    const p = marsTurn([3.45, 0, 26], Math.PI / 2);
+    disc(b, p, 0, 1, 0.9, 8, MARS_GLASS);
+  });
+}
+
+/** A landing pad: an octagonal slab, its painted ring and cross, its edge lights */
+function marsPad(b: LowPolyBuilder) {
+  const { radius: r, top } = MARS_BASE.pad;
+  drum(b, 0, 0, -1.5, top, r, r, 8, MARS_PAD_DARK, MARS_PAD);
+  const z = top + 0.05;
+  for (let k = 0; k < 16; k++) {
+    const a0 = (k / 16) * Math.PI * 2;
+    const a1 = ((k + 1) / 16) * Math.PI * 2;
+    quad(
+      b,
+      [Math.cos(a0) * 15, Math.sin(a0) * 15, z],
+      [Math.cos(a1) * 15, Math.sin(a1) * 15, z],
+      [Math.cos(a1) * 17, Math.sin(a1) * 17, z],
+      [Math.cos(a0) * 17, Math.sin(a0) * 17, z],
+      MARS_PAD_MARK
+    );
+  }
+  quad(
+    b,
+    [-9, -1.2, z],
+    [9, -1.2, z],
+    [9, 1.2, z],
+    [-9, 1.2, z],
+    MARS_PAD_MARK
+  );
+  quad(
+    b,
+    [-1.2, -9, z],
+    [1.2, -9, z],
+    [1.2, 9, z],
+    [-1.2, 9, z],
+    MARS_PAD_MARK
+  );
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+    b.blob(
+      [Math.cos(a) * (r - 1.6), Math.sin(a) * (r - 1.6), top + 0.3],
+      0.5,
+      0.35,
+      MARS_LIGHT,
+      0.05,
+      true
+    );
+  }
+}
+
+/** A row of solar panels along x: three panels tilted toward -y on their posts */
+function marsSolar(b: LowPolyBuilder) {
+  for (const x of [-8.4, 0, 8.4]) {
+    for (const px of [x - 3, x + 3]) {
+      b.prism([px, 0.6, -1], [px, 0.6, 3.4], 0.25, 0.25, 4, MARS_STEEL);
+    }
+    const [x0, x1] = [x - 4, x + 4];
+    quad(
+      b,
+      [x0, -2.6, 2],
+      [x1, -2.6, 2],
+      [x1, 2.6, 4.6],
+      [x0, 2.6, 4.6],
+      MARS_SOLAR,
+      false,
+      true
+    );
+    for (const t of [0.33, 0.66]) {
+      const y = -2.6 + 5.2 * t;
+      const zz = 2.05 + 2.6 * t;
+      b.prism([x0, y, zz], [x1, y, zz], 0.08, 0.08, 3, MARS_SOLAR_LINE);
+    }
+    b.prism([x, -2.6, 2.05], [x, 2.6, 4.65], 0.08, 0.08, 3, MARS_SOLAR_LINE);
+  }
+  b.prism([-12.4, 0.6, 3.2], [12.4, 0.6, 3.2], 0.3, 0.3, 4, MARS_STEEL_DARK);
+}
+
+/**
+ * The meteorite half sunk in its crater: a dark rough stone, its cracks glowing
+ * orange (lit day and night), embers round it
+ */
+function marsMeteor(b: LowPolyBuilder) {
+  b.blob([0, 0, 1.4], 5.4, 4, MARS_ROCK, 0.24);
+  b.blob([2.8, -1.6, 0.6], 3, 2.4, MARS_ROCK_DARK, 0.26);
+  const cracks: [number, number, number, number][] = [
+    [0.2, 4.6, 1.2, 0.9],
+    [2.1, 4.1, 1.8, 0.7],
+    [3.9, 4.4, 2.6, 0.8],
+    [5.2, 3.6, 3.4, 0.6],
+  ];
+  for (const [a, r, z, w] of cracks) {
+    const p: Vec = [Math.cos(a) * r, Math.sin(a) * r, z];
+    const q: Vec = [
+      Math.cos(a + 0.5) * (r - 0.6),
+      Math.sin(a + 0.5) * (r - 0.6),
+      z + 1.6,
+    ];
+    b.tri(p, q, [p[0], p[1], p[2] + w], MARS_EMBER, true, true);
+    b.tri(
+      [0, 0, 5.6],
+      q,
+      [q[0] * 0.6, q[1] * 0.6, 5.2],
+      MARS_EMBER,
+      true,
+      true
+    );
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.1 + 0.4;
+    const d = 6.4 + (k % 3) * 1.3;
+    b.blob(
+      [Math.cos(a) * d, Math.sin(a) * d, 0.1],
+      0.5,
+      0.3,
+      MARS_EMBER,
+      0.2,
+      true
+    );
+  }
+}
+
+/** A light mast: its pole, a floodlight lit day and night, its red light on top */
+function marsMast(b: LowPolyBuilder) {
+  b.box([0, 0, -1.2], 1.8, 1.8, 1.6, 0, MARS_STEEL_DARK);
+  b.prism([0, 0, 0], [0, 0, 16], 0.45, 0.3, 5, MARS_STEEL);
+  b.box([0, 0.5, 14.2], 2.4, 1.4, 1.4, 0, MARS_STEEL_DARK);
+  quad(
+    b,
+    [-1.1, 1.25, 14.3],
+    [1.1, 1.25, 14.3],
+    [1.1, 1.25, 15.5],
+    [-1.1, 1.25, 15.5],
+    MARS_LIGHT,
+    true,
+    true
+  );
+}
+
+function marsBaseParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits } = MARS_BASE;
+  part(bits.dome, 1, 0, () => marsDome(b));
+  part(bits.dome, 1, BLINK, () =>
+    marsBeacon(b, [2, -2, MARS_BASE.dome.height + 5.4])
+  );
+  part(bits.tube, 1, 0, () => marsTube(b));
+  part(bits.greenhouse, 1, 0, () => marsGreenhouse(b));
+  part(bits.dish, 1, 0, () => marsDish(b));
+  part(bits.dish, 1, BLINK, () => marsDishLight(b));
+  part(bits.rover, 1, 0, () => marsRover(b));
+  part(bits.lander, 1, 0, () => marsLander(b));
+  part(bits.rocket, 1, 0, () => marsRocket(b));
+  part(bits.rocket, 1, BLINK, () =>
+    marsBeacon(b, [0, 0, MARS_BASE.rocket.top + 0.4])
+  );
+  part(bits.pad, 1, 0, () => marsPad(b));
+  part(bits.solar, 1, 0, () => marsSolar(b));
+  part(bits.meteor, 1, 0, () => marsMeteor(b));
+  part(bits.mast, 1, 0, () => marsMast(b));
+  part(bits.mast, 1, BLINK, () => marsBeacon(b, [0, 0, 16.6], 0.6));
 }

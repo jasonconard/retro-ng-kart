@@ -65,7 +65,8 @@ placed where it was; most remove the plants under their own pieces.
    `place_swamp_glow`, the plants (`PROP_RULES`), the lampposts (`lay_lampposts`),
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
    `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`,
-   `place_dragon_bones`, `place_viking_village`.
+   `place_dragon_bones`, `place_viking_village`, `place_mars_base` (`mars_base.py`:
+   the south-west's Mars, its craters dug and the ground flattened under its pieces).
 5. `lay_gorge` (`gorge.py`: Gorge rouage's relief over its zone, the zone's props
    replaced by its own), the late roads (`lay_late_roads`: the last `LATE_ROADS` of
    `ROADS`, the gorge's access road among them (its provisional ramp is gone);
@@ -106,7 +107,9 @@ placed where it was; most remove the plants under their own pieces.
     then, last of the props, `lay_platforms` (`platforms.py`): the props driven onto,
     the jumps of their own placed, their landings cleared (see "Props driven onto"),
     and `lay_decks` (`decks.py`): the decks along curved lines, their piers
-    (see "Decks along curved lines").
+    (see "Decks along curved lines"). After Gorge rouage's works, places and sky,
+    `lay_mars_fauna` (`mars_base.py`): the wasteland's robots, jerboas, scorpions and
+    lizards.
 18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
@@ -3724,6 +3727,53 @@ spread 1.8 cells; the last box on the glow map).
 
 Today: 104 hedge sections, 36 yew cones, 20 lanterns, 11 statues, 6 orange trees, 6
 urns, 2 pools, the fountain; 7 plants removed.
+
+### The south-west's Mars (`mars_base.py`)
+
+A player found the biome `wasteland` (the dry reddish land south of Usine de robots,
+x 2 600–8 600, y 15 400–18 700: 160 props, 1 to 8 per 512 px tile) rather empty. It
+gets a Mars outpost, original, in the island's low-poly toon way: five places (sites
+of kind `place`, `unsigned`, `quiet`, appended last to island.json's; their notebook
+pages, carnet-catalog.ts, region `sud`):
+
+- « Base Tharsis » (5 250, 16 900): three habitat domes joined by pressurised tubes
+  (each tube scaled to the gap between its domes' walls, `_tubes`), two greenhouses
+  (their panes lit at night, a pink grow light along the ridge), five rows of solar
+  panels, four light masts, crates and barrels by the big dome's airlock;
+- « Aire d'atterrissage » (5 900, 17 330): two landing pads (floors: FLOOR_PROPS, no
+  solid, no grass through them), a rocket standing on one, a landing module on the
+  other, two masts;
+- « La Grande Oreille » (6 650, 17 250), on the wasteland's highest ground: the giant
+  dish on its lattice tower (the kart drives between its legs), its red light;
+- « Rover ensablé » (3 760, 16 560): the six-wheeled rover half sunk in a drift;
+- « Cratère de l'Étoile filante » (4 700, 17 650): a crater dug into the relief
+  (`CRATER`: 125 px radius, 24 px deep, its rim raised), the meteorite in its middle,
+  its cracks glowing (`bright`).
+
+The pieces: `marsbase`, the one new decor type (PARTS, `marsBaseParts` in
+hub-props.ts; SOLID_VARIANTS; the dish and the rocket landmarks, LANDMARK_VARIANTS 8 |
+64): 1 dome, 2 tube, 4 greenhouse, 8 dish, 16 rover, 32 landing module, 64 rocket, 128
+pad, 256 solar row, 512 meteorite, 1024 light mast (its red light blinking at night,
+BLINK, as the domes', the dish's and the rocket's). Each place's pieces stand on one
+level (the median under them, `FLAT_RINGS` blending it in; the crater left as dug); the
+natural props under them removed (NATURAL, CLEAR). The trail to the lookout over the
+sea (`trails.py`, laid after) is kept clear (TRAIL: its route as it was).
+
+The relief and the decor: 9 small craters (`SMALL_CRATERS`, SEED + 5200) off the
+roads, the water, the sea, the trail and the pieces; the natural decor (SEED + 5201)
+from existing types in the emptiest 512 px tiles first: 7 clusters of fairy chimneys
+(`hoodoo`), red sandstone rocks and boulders (hue 2, PROP_TINTS), pebbles; a few on the
+craters' rims. The wildlife (`lay_fauna`, in the export after Gorge rouage's sky,
+SEED + 5202, + 5203 their turns): `marsbot` (9, a little explorer robot driving its
+loop, slowing to scan with its head, eyes and antenna lit; half near the places),
+`jerboa` (12, bursts of hops, a rest sitting up), and 8 scorpions and 6 lizards more
+(wildlife.py's types). check_island.py calls `check` (`mars base`): every piece there,
+none on a road or in the water, even ground under them (1.3 px at most today), each
+place reached driving from a road, each species there.
+
+Today: 35 pieces (29 `marsbase`, 6 crates and barrels), 10 craters, 114 decor
+props, 35 animals; the wasteland 160 props before, 340 after; only the regions r1–r4 x
+7–9 changed.
 
 ## Small things and wildlife
 
