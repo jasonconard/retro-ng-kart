@@ -76,17 +76,70 @@ const GRIP_BASE = 0.7;
 const GRIP_PER_TRACTION = 0.1;
 /** Slopes: the height difference is read this far ahead (map pixels) */
 const SLOPE_PROBE = 4;
-/** Speed change per unit of slope (height / distance): slower uphill, faster down */
+/** Downhill: speed change per unit of slope (height / distance), faster down */
 const SLOPE_EFFECT = 0.8;
-const SLOPE_MIN_FACTOR = 0.6;
 const SLOPE_MAX_FACTOR = 1.4;
 /**
- * Ledges (circuits with cliffs): steeper than this going up stops the kart as a wall;
- * in the air, ground higher than the kart (plus this) too
+ * Uphill, the kart's top speed drops with the slope (CLIMB_DRAG: its progress over
+ * the map its cosine, times 1 - CLIMB_DRAG × its sine: 84% at 15°, 65% at 30°, 46%
+ * at 45°, 28% at 60°)
  */
-const LEDGE_SLOPE = 1;
-const LEDGE_AIR = 0.5;
-const LEDGE_PROBE = 3;
+const CLIMB_DRAG = 0.5;
+/**
+ * Steeper than SLOPE_FREE (height / distance: ~20°), the slope pulls the kart back
+ * as its weight would: its speed level loses SLOPE_PULL per tick per unit of slope
+ * past it. The engine's push is 1.6 to 4.9 a tick from a stop (its acceleration
+ * stat), a third of it at top speed: 45° is climbed at a crawl, past ~50° only on
+ * a run-up's momentum (or by the quickest karts, barely), and a kart standing there
+ * rolls back down
+ */
+export const SLOPE_PULL = 3.95;
+export const SLOPE_FREE = 0.37;
+/**
+ * Across a slope steeper than SLOPE_FREE, the kart slides down it sideways (map px a
+ * tick per unit of slope past it, its share across the kart's way): no climbing a
+ * steep slope by taking it at a slant
+ */
+export const SLOPE_SLIDE = 0.8;
+/** The slope's gradient read over this many map px either side */
+const GRADIENT_SPAN = 2;
+/**
+ * A face steeper than this (degrees) is a wall: the kart hits it, whatever the
+ * terrain; under it, the slope is only hard to climb (SLOPE_PULL)
+ */
+export const WALL_SLOPE = 70;
+const WALL_GRADE = Math.tan((WALL_SLOPE * Math.PI) / 180);
+/**
+ * In the water (the island's depth shares, TerrainProvider.waterDepth): the kart
+ * sinks toward its depth SINK_RATE a tick (a share), up again RISE_RATE; going fast
+ * it sinks slower (planing), down to 1 / (1 + SINK_SPEED_EASE) at its top speed; over
+ * DROWN_SHARE the water closes over it (the deep water's 2: it sinks there, only
+ * slower the faster it goes)
+ */
+export const DROWN_SHARE = 1.6;
+const SINK_RATE = 0.02;
+const RISE_RATE = 0.06;
+const SINK_SPEED_EASE = 3;
+const SINK_TOP_LEVEL = 200;
+/** A prop's top the kart stands on: up to this much over it (map px, its bumps) */
+const SOLID_STEP = 1;
+/** In the air: a steep face higher than the kart (plus this) stops it too */
+const CLIFF_AIR = 0.5;
+/**
+ * A face's slope read at least this far ahead (map px): over CLIFF_SPAN px at a
+ * time (the relief's own unevenness under it), every CLIFF_STEP px
+ */
+const CLIFF_PROBE = 3;
+const CLIFF_SPAN = 4;
+const CLIFF_STEP = 1;
+/** A face lower than this (map px) is not a wall: a kerb, a bump */
+const CLIFF_MIN_RISE = 2;
+/**
+ * A steep face stops a kart going up it at all: its way rising at least this share
+ * of the face's own slope (~80° off straight up it); closer to along it, it drives
+ * along its foot
+ */
+const CLIFF_FACING = 0.17;
 
 export interface FallView {
   /** Height offset of the kart (sinking: negative, dropped back: positive) */
@@ -153,28 +206,45 @@ export class RacerService {
    * is not blocked: the karts fall in.
    */
   public blocked(racer: Racer, x: number, y: number): boolean {
-    if (this.getGround(x, y) <= WALL && !this.isWater(x, y)) {
+    if (
+      this.getGround(x, y) <= WALL &&
+      !this.isWater(x, y) &&
+      !this.clears(racer, x, y)
+    ) {
       return true;
     }
     if (this.obstacle?.(racer, x, y)) {
       return true;
     }
-    return this.isLedge(racer, x, y);
+    return this.isCliff(racer, x, y);
   }
 
-  /** A cliff up from where the kart is (circuits with ledges or steep banks) */
-  public isLedge(racer: Racer, x: number, y: number): boolean {
-    const circuit = this.circuitService.currentCircuit;
-    const ledges = this.terrain
-      ? this.terrain.ledges
-      : (circuit?.ledges ?? circuit?.banks);
-    if (!ledges) {
+  /**
+   * The kart in the air over a wall it clears (a prop lower than it: the hub's
+   * terrain alone knows), or on the ground in one already (landed in a prop jumped
+   * onto: it drives out of it)
+   */
+  private clears(racer: Racer, x: number, y: number): boolean {
+    const terrain = this.terrain;
+    if (!terrain?.passOver) {
       return false;
     }
-    const next = this.heightAt(x, y);
     if (racer.airborne && !Number.isNaN(racer.h)) {
-      return next > racer.h + LEDGE_AIR;
+      return terrain.passOver(x, y, racer.h);
     }
+    return (
+      this.getGround(racer.x, racer.y) <= WALL &&
+      terrain.passOver(racer.x, racer.y, Infinity) &&
+      terrain.passOver(x, y, Infinity)
+    );
+  }
+
+  /**
+   * A face up from where the kart is steeper than WALL_SLOPE (any terrain): a wall.
+   * Down it, or along it, the kart drives on; in the air, it hits such a face higher
+   * than itself (a gentler one: it lands on it)
+   */
+  public isCliff(racer: Racer, x: number, y: number): boolean {
     const dx = x - racer.x;
     const dy = y - racer.y;
     const dist = Math.hypot(dx, dy);
@@ -183,13 +253,48 @@ export class RacerService {
     }
     // (read a bit ahead: the relief's cells have gentle corners at a cliff's foot,
     // pushing on there would climb it little by little)
-    const probe = Math.max(dist, LEDGE_PROBE);
-    const here = this.heightAt(racer.x, racer.y);
+    const probe = Math.max(dist, CLIFF_PROBE);
+    const next = this.heightAt(x, y);
     const ahead = this.heightAt(
       racer.x + (dx / dist) * probe,
       racer.y + (dy / dist) * probe
     );
-    return (Math.max(next, ahead) - here) / probe > LEDGE_SLOPE;
+    const top = Math.max(next, ahead);
+    const here = this.heightAt(racer.x, racer.y);
+    if (racer.airborne && !Number.isNaN(racer.h)) {
+      if (top <= racer.h + CLIFF_AIR) {
+        return false;
+      }
+    } else if (top - here < CLIFF_MIN_RISE) {
+      return false;
+    }
+    // (its steepest CLIFF_SPAN on the way: a narrow cliff read over the whole probe
+    // would look gentler than it is)
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const steps = Math.ceil(probe / CLIFF_STEP);
+    const run = probe / steps;
+    for (let k = 0; k < steps; k++) {
+      const x0 = racer.x + ux * run * k;
+      const y0 = racer.y + uy * run * k;
+      const rise =
+        this.heightAt(x0 + ux * CLIFF_SPAN, y0 + uy * CLIFF_SPAN) -
+        (k === 0 ? here : this.heightAt(x0, y0));
+      if (rise <= 0) {
+        continue;
+      }
+      // (the face's own slope, not the one along the kart's way: taken at a slant,
+      // a cliff is no gentler)
+      const [gx, gy] = this.gradientAt(
+        x0 + (ux * CLIFF_SPAN) / 2,
+        y0 + (uy * CLIFF_SPAN) / 2
+      );
+      const steep = Math.max(Math.hypot(gx, gy), rise / CLIFF_SPAN);
+      if (steep > WALL_GRADE && rise / CLIFF_SPAN > CLIFF_FACING * steep) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public move(racer: Racer, moveAction: MoveAction) {
@@ -199,11 +304,80 @@ export class RacerService {
       return;
     }
     racer.ground = this.getGround(racer.x, racer.y);
-    racer.accelerationLevel = this.driverService.getCarCurrentAccelerationLevel(
-      moveAction,
-      racer
+    // (landed in a prop jumped over: driven out of it on the ground under it)
+    if (racer.ground <= WALL && this.terrain?.groundUnderProps) {
+      racer.ground = this.terrain.groundUnderProps(racer.x, racer.y);
+    }
+    racer.accelerationLevel = this.slopePull(
+      racer,
+      this.driverService.getCarCurrentAccelerationLevel(moveAction, racer)
     );
     this.moveComputing(racer);
+    this.slopeSlide(racer);
+  }
+
+  /**
+   * One tick in the water (or out of it): the kart sinks toward the water's depth
+   * there (slower the faster it goes), comes up as it gets shallower. True when the
+   * water has closed over it (it drowns). In the air: up out of it.
+   */
+  public sink(racer: Racer): boolean {
+    const depth =
+      racer.airborne || racer.jumpStart >= 0
+        ? 0
+        : (this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0);
+    if (depth > racer.sunk) {
+      const fast = Math.min(
+        1,
+        Math.abs(racer.accelerationLevel) / SINK_TOP_LEVEL
+      );
+      racer.sunk = Math.min(
+        depth,
+        racer.sunk + SINK_RATE / (1 + SINK_SPEED_EASE * fast)
+      );
+    } else {
+      racer.sunk = Math.max(depth, racer.sunk - RISE_RATE);
+    }
+    return racer.sunk >= DROWN_SHARE;
+  }
+
+  /** The ground's slope at (x, y): its gradient (height / distance, x and y) */
+  public gradientAt(x: number, y: number): [number, number] {
+    const span = GRADIENT_SPAN;
+    return [
+      (this.heightAt(x + span, y) - this.heightAt(x - span, y)) / (2 * span),
+      (this.heightAt(x, y + span) - this.heightAt(x, y - span)) / (2 * span),
+    ];
+  }
+
+  /**
+   * Across a steep slope, the kart slides down it sideways (SLOPE_SLIDE): the share
+   * of the slope across its way. Not in the air, nor jumping, nor into a wall.
+   */
+  public slopeSlide(racer: Racer) {
+    if (racer.airborne || racer.jumpStart >= 0 || racer.fallStart >= 0) {
+      return;
+    }
+    const [gx, gy] = this.gradientAt(racer.x, racer.y);
+    const steep = Math.min(Math.hypot(gx, gy), WALL_GRADE);
+    const past = steep - SLOPE_FREE;
+    if (past <= 0) {
+      return;
+    }
+    const angle = MathUtils.degToRad(racer.rotation);
+    const wx = Math.sin(angle);
+    const wy = Math.cos(angle);
+    const along = gx * wx + gy * wy;
+    // (across its way, down the slope)
+    const sx = -(gx - along * wx);
+    const sy = -(gy - along * wy);
+    const k = (SLOPE_SLIDE * past) / Math.hypot(gx, gy);
+    const x = racer.x + sx * k;
+    const y = racer.y + sy * k;
+    if (!this.blocked(racer, x, y)) {
+      racer.x = x;
+      racer.y = y;
+    }
   }
 
   public moveComputing(racer: Racer) {
@@ -249,7 +423,7 @@ export class RacerService {
    * the ground falls away faster than a free fall. Returns what happened.
    */
   public updateHeight(racer: Racer): "takeOff" | "landing" | null {
-    const ground = this.heightAt(racer.x, racer.y);
+    const ground = this.floorAt(racer);
     racer.prevH = Number.isNaN(racer.h) ? ground : racer.h;
     if (Number.isNaN(racer.h)) {
       racer.h = ground;
@@ -282,6 +456,24 @@ export class RacerService {
     return null;
   }
 
+  /**
+   * The ground under the kart: the relief, or a prop's top it came down onto (a low
+   * wall jumped onto: it stands on it, drives along it, falls off its edge)
+   */
+  private floorAt(racer: Racer): number {
+    const ground = this.heightAt(racer.x, racer.y);
+    const top = this.terrain?.solidTop?.(racer.x, racer.y) ?? -Infinity;
+    if (
+      top > ground &&
+      top !== Infinity &&
+      !Number.isNaN(racer.h) &&
+      top <= racer.h + SOLID_STEP
+    ) {
+      return top;
+    }
+    return ground;
+  }
+
   /** Back on the ground at once (put back on the road, fished out...) */
   public resetHeight(racer: Racer) {
     racer.h = this.heightAt(racer.x, racer.y);
@@ -292,8 +484,48 @@ export class RacerService {
   }
 
   /**
-   * Speed factor of the slope the kart drives on (1 on flat ground): < 1 uphill, > 1
-   * downhill, in the way it moves (forward or backward). Not while jumping.
+   * The slope ahead of the kart, the way it faces (height / distance: > 0 uphill)
+   */
+  public gradeAhead(racer: Racer): number {
+    const angle = MathUtils.degToRad(racer.rotation);
+    const here = this.heightAt(racer.x, racer.y);
+    const ahead = this.heightAt(
+      racer.x + Math.sin(angle) * SLOPE_PROBE,
+      racer.y + Math.cos(angle) * SLOPE_PROBE
+    );
+    return (ahead - here) / SLOPE_PROBE;
+  }
+
+  /**
+   * The kart's speed level `level` pulled back by the slope it stands on past
+   * SLOPE_FREE (its weight): uphill it loses speed (more the steeper, SLOPE_PULL),
+   * reversing up one too; stopped on a steep one, it rolls back down. Not in the
+   * air, nor jumping.
+   */
+  public slopePull(racer: Racer, level: number): number {
+    if (racer.airborne || racer.jumpStart >= 0) {
+      return level;
+    }
+    const grade = this.gradeAhead(racer);
+    const pull =
+      SLOPE_PULL *
+      Math.max(0, Math.min(Math.abs(grade), WALL_GRADE) - SLOPE_FREE);
+    if (!pull) {
+      return level;
+    }
+    if (grade > 0 && level >= 0) {
+      return level - pull;
+    }
+    if (grade < 0 && level <= 0) {
+      return level + pull;
+    }
+    return level;
+  }
+
+  /**
+   * Speed factor of the slope the kart drives on (1 on flat ground), in the way it
+   * moves (forward or backward): uphill, slower the steeper (CLIMB_DRAG); downhill, a
+   * little faster. Not while jumping.
    */
   public getSlopeFactor(racer: Racer): number {
     if (!racer.speed || racer.jumpStart >= 0 || racer.airborne) {
@@ -305,11 +537,15 @@ export class RacerService {
       racer.x + Math.sin(racer.angle) * way,
       racer.y + Math.cos(racer.angle) * way
     );
-    const slope = (ahead - here) / SLOPE_PROBE;
-    return Math.min(
-      SLOPE_MAX_FACTOR,
-      Math.max(SLOPE_MIN_FACTOR, 1 - slope * SLOPE_EFFECT)
-    );
+    let slope = (ahead - here) / SLOPE_PROBE;
+    if (slope > 0) {
+      // (going up at all: the slope's own steepness, not the one along its way)
+      const [gx, gy] = this.gradientAt(racer.x, racer.y);
+      slope = Math.max(slope, Math.hypot(gx, gy));
+      const length = Math.hypot(1, slope);
+      return (1 - (CLIMB_DRAG * slope) / length) / length;
+    }
+    return Math.min(SLOPE_MAX_FACTOR, 1 - slope * SLOPE_EFFECT);
   }
 
   /**
@@ -365,7 +601,7 @@ export class RacerService {
   public push(racer: Racer, dx: number, dy: number) {
     const x = racer.x + dx;
     const y = racer.y + dy;
-    if (this.getGround(x, y) > WALL && !this.isLedge(racer, x, y)) {
+    if (this.getGround(x, y) > WALL && !this.isCliff(racer, x, y)) {
       this.manageCheckpoints(racer, x, y);
       racer.x = x;
       racer.y = y;

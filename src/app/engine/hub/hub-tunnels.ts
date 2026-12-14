@@ -484,6 +484,33 @@ export class TunnelTerrain implements TerrainProvider {
     return at !== null && at[1].t >= 0 && at[1].t <= at[1].length;
   }
 
+  /**
+   * A kart at height `h` over (x, y) clears what stands there (the island's props'
+   * solids lower than it), not in a tunnel nor on a platform
+   */
+  passOver(x: number, y: number, h: number): boolean {
+    return (
+      !this.overlaid(x, y) &&
+      !this.within(x, y) &&
+      this.platformGround(x, y) === this.island.ground(x, y) &&
+      this.island.passOver(x, y, h)
+    );
+  }
+
+  /** The island's props' solids' top at (x, y), not in a tunnel nor on a platform */
+  solidTop(x: number, y: number): number {
+    return this.passOver(x, y, Infinity)
+      ? this.island.solidTop(x, y)
+      : -Infinity;
+  }
+
+  /** The ground's speed factor at (x, y) under the island's props' solids */
+  groundUnderProps(x: number, y: number): number {
+    return this.passOver(x, y, Infinity)
+      ? this.island.groundUnderProps(x, y)
+      : this.ground(x, y);
+  }
+
   ground(x: number, y: number): number {
     if (this.overlaid(x, y)) {
       return this.island.info.roadGround;
@@ -587,6 +614,10 @@ export class TunnelTerrain implements TerrainProvider {
 
   wadeAt(x: number, y: number): number {
     return this.floored(x, y) ? 0 : this.island.wadeAt(x, y);
+  }
+
+  waterDepth(x: number, y: number): number {
+    return this.floored(x, y) ? 0 : this.island.waterDepth(x, y);
   }
 
   heightAt(x: number, y: number): number {

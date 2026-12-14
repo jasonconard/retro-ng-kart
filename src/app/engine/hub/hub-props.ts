@@ -20154,6 +20154,50 @@ export class HubProps {
     this.fauna = island.info.propTypes.map(
       (type) => !!FAUNA[type] || type === "tunnelsection"
     );
+    // (the karts jump over the solids lower than them, Island.solidTop)
+    island.solidHeight = (type, hue, box) => this.modelHeight(type, hue, box);
+  }
+
+  /** The models' heights (model units) by slot and footprint, measured once */
+  private readonly heights = new Map<string, number | undefined>();
+
+  /**
+   * A prop's model's height (model units) over a footprint of it (model units: x,
+   * y, half width, half depth; 0: a circle of radius the half width), by its type and
+   * hue: its variant's own mesh's, else its type's (all its variants: the tallest);
+   * the model's highest point over it (a gallery's low wall: not its roof; a round
+   * one, a trunk: the whole model's, its crown); none: no model
+   */
+  modelHeight(
+    type: number,
+    hue: number,
+    box: readonly [number, number, number, number] = [0, 0, Infinity, Infinity]
+  ): number | undefined {
+    const name = this.island.info.propTypes[type];
+    const slot = variantSlot(this.variants, { type, hue }, name, type);
+    const key = `${slot}:${box.join(",")}`;
+    if (!this.heights.has(key)) {
+      const position = this.meshes[slot]?.geometry.getAttribute("position");
+      let top = -Infinity;
+      if (position) {
+        const [bx, by, hx, hy] = box;
+        // (its edges' vertices too: a wall's faces stand on the footprint's sides)
+        const margin = 0.5;
+        for (let i = 0; i < position.count; i++) {
+          const dx = position.getX(i) - bx;
+          const dy = position.getY(i) - by;
+          // (a round solid: a trunk, a post... its whole model over it, its crown)
+          const inside =
+            hy === 0 ||
+            (Math.abs(dx) <= hx + margin && Math.abs(dy) <= hy + margin);
+          if (inside) {
+            top = Math.max(top, position.getZ(i));
+          }
+        }
+      }
+      this.heights.set(key, top > 0 ? top : undefined);
+    }
+    return this.heights.get(key);
   }
 
   /**
@@ -20320,6 +20364,7 @@ export class HubProps {
   }
 
   dispose() {
+    this.island.solidHeight = null;
     for (const mesh of this.meshes) {
       mesh?.geometry.dispose();
       mesh?.removeFromParent();

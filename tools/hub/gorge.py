@@ -1088,8 +1088,10 @@ def features(heights, biomes, names, cell, roads, decks=()):
     steep, cleared = clear_abutments(steep, heights, cell, box, decks)
     print("features: the gorge, %d steep cells left open at its decks' abutments" %
           cleared)
+    # (no `slopes` mask: the physics' slopes are hard to climb, a wall over 70°,
+    # racer.service.ts; `steep` still tells where a kart could be stuck)
     group = {"id": "gorge", "name": "Gorge rouage", "box": list(box), "traps": [],
-             "conveyors": [], "slopes": encode(steep, box[0], box[1], SLOPE_CELL)}
+             "conveyors": []}
     win = window(zone, cell, 8)
     stuck = trapped(np.asarray(heights, float)[win], zone[win], cell)
     if stuck.any():
@@ -1275,8 +1277,6 @@ def check(info, heights, biomes, groups=(), attrs=None, props=None):
     win = window(zone, cell, 8)
     stuck = trapped(h[win], zone[win], cell)
     group = next((g for g in groups if g.get("id") == "gorge"), None)
-    if group is None or "slopes" not in group:
-        problems.append("gorge: no slopes in features.json")
     if stuck.any():
         pit = _unpack(group["pit"]) if group and "pit" in group else None
         js, is_ = np.nonzero(stuck)

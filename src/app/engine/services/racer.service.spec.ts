@@ -1,5 +1,11 @@
 import { TestBed } from "@angular/core/testing";
-import { RacerService } from "./racer.service";
+import {
+  DROWN_SHARE,
+  RacerService,
+  SLOPE_FREE,
+  SLOPE_PULL,
+  WALL_SLOPE,
+} from "./racer.service";
 import { CircuitService } from "./circuit.service";
 import { Circuit } from "../models/circuit";
 import {
@@ -7,6 +13,7 @@ import {
   DRIFT_RED_TIME,
   DriftFire,
   FALL_DROP_HEIGHT,
+  MoveAction,
   FALL_SINK_TIME,
   Racer,
   RacerStatus,
@@ -81,10 +88,119 @@ describe("RacerService", () => {
     });
   });
 
-  describe("ledges", () => {
-    it("drives off a cliff but never up it", () => {
-      circuitService.currentCircuit = { ledges: true } as Circuit;
-      // A mesa 20 high for y < 0, its cliff 2 px wide
+  describe("water", () => {
+    const pond = (depth: number) => {
+      service.terrain = {
+        ground: () => 1,
+        isWater: () => depth > 1.5,
+        heightAt: () => 0,
+        waterDepth: () => depth,
+      };
+      const kart = racer(3);
+      kart.x = 5;
+      kart.y = 5;
+      return kart;
+    };
+    const ticks = (kart: ReturnType<typeof racer>, n: number) => {
+      let drowned = false;
+      for (let i = 0; i < n && !drowned; i++) {
+        drowned = service.sink(kart);
+      }
+      return drowned;
+    };
+
+    it("wades the shallows, drowns once the deep water closes over it", () => {
+      const shallow = pond(1);
+      expect(ticks(shallow, 600)).toBe(false);
+      expect(shallow.sunk).toBeCloseTo(1);
+      const deep = pond(2);
+      expect(ticks(deep, 10)).toBe(false);
+      expect(ticks(deep, 600)).toBe(true);
+      expect(deep.sunk).toBeGreaterThanOrEqual(DROWN_SHARE);
+      service.terrain = null;
+    });
+
+    it("sinks slower going fast, comes up out of it", () => {
+      const slow = pond(2);
+      const fast = pond(2);
+      fast.accelerationLevel = 200;
+      ticks(slow, 30);
+      ticks(fast, 30);
+      expect(fast.sunk).toBeLessThan(slow.sunk / 2);
+      // (back in the shallows: up to their depth)
+      service.terrain.waterDepth = () => 0.3;
+      ticks(slow, 60);
+      expect(slow.sunk).toBeCloseTo(0.3);
+      service.terrain = null;
+    });
+  });
+
+  describe("standing on a prop", () => {
+    it("lands on a low wall's top, falls off its edge", () => {
+      const wall = (x: number) => x >= 10 && x <= 12;
+      service.terrain = {
+        ground: (x: number) => (wall(x) ? 0 : 1),
+        isWater: () => false,
+        heightAt: () => 0,
+        solidTop: (x: number) => (wall(x) ? 5 : -Infinity),
+      };
+      const kart = racer(3);
+      kart.x = 11;
+      kart.y = 0;
+      kart.h = 7;
+      kart.airborne = true;
+      kart.vz = -3;
+      expect(service.updateHeight(kart)).toBe("landing");
+      expect(kart.h).toBe(5);
+      // (driving along it: on it)
+      expect(service.updateHeight(kart)).toBeNull();
+      expect(kart.h).toBe(5);
+      // (off its edge: down)
+      kart.x = 14;
+      service.updateHeight(kart);
+      expect(kart.h).toBeLessThan(5);
+      service.terrain = null;
+    });
+  });
+
+  describe("jumping over a prop", () => {
+    it("clears a prop lower than the kart in the air, not on the ground", () => {
+      // (a low wall at x 10..12, 5 px high, on flat ground; the island's terrain)
+      const wall = (x: number) => x >= 10 && x <= 12;
+      service.terrain = {
+        ground: (x: number) => (wall(x) ? 0 : 1),
+        isWater: () => false,
+        heightAt: () => 0,
+        passOver: (x: number, _y: number, h: number) =>
+          wall(x) && (h === Infinity || h > 5),
+      };
+      const kart = racer(3);
+      kart.x = 8;
+      kart.y = 0;
+      kart.h = 0;
+      expect(service.blocked(kart, 10, 0)).toBe(true);
+      kart.airborne = true;
+      kart.h = 3;
+      expect(service.blocked(kart, 10, 0)).toBe(true);
+      kart.h = 8;
+      expect(service.blocked(kart, 10, 0)).toBe(false);
+      // (landed in it: drives out of it)
+      kart.airborne = false;
+      kart.h = 0;
+      kart.x = 11;
+      expect(service.blocked(kart, 13, 0)).toBe(false);
+      service.terrain.groundUnderProps = () => 1;
+      kart.accelerationLevel = 50;
+      service.move(kart, MoveAction.go_forward);
+      expect(kart.ground).toBe(1);
+      service.terrain = null;
+    });
+  });
+
+  describe("cliffs", () => {
+    it("drives off a cliff but never up it, on any circuit", () => {
+      circuitService.currentCircuit = {} as Circuit;
+      // A mesa 20 high for y < 0, its cliff 2 px wide (84°)
       vi.spyOn(circuitService, "heightAt").mockImplementation(
         (_x: number, y: number) => Math.min(20, Math.max(0, -y * 10))
       );
@@ -93,45 +209,123 @@ describe("RacerService", () => {
       kart.y = 3;
       kart.h = 0;
       // Up the cliff: stopped, even slowly; along the foot: free
-      expect(service.isLedge(kart, 10, -1)).toBe(true);
-      expect(service.isLedge(kart, 10, 0.5)).toBe(false);
+      expect(service.isCliff(kart, 10, -1)).toBe(true);
+      expect(service.isCliff(kart, 10, 0.5)).toBe(false);
       kart.y = 0.2;
-      expect(service.isLedge(kart, 10, -0.1)).toBe(true);
-      expect(service.isLedge(kart, 14, 0.2)).toBe(false);
+      expect(service.isCliff(kart, 10, -0.1)).toBe(true);
+      expect(service.isCliff(kart, 14, 0.2)).toBe(false);
       // From the top: off the edge
       kart.y = -3;
       kart.h = 20;
-      expect(service.isLedge(kart, 10, 1)).toBe(false);
+      expect(service.isCliff(kart, 10, 1)).toBe(false);
       // In the air, into the cliff's face
       kart.y = 1;
       kart.h = 5;
       kart.airborne = true;
-      expect(service.isLedge(kart, 10, -1)).toBe(true);
+      expect(service.isCliff(kart, 10, -1)).toBe(true);
     });
 
-    it("stops a kart climbing a steep bank, not one going down it (banks)", () => {
-      circuitService.currentCircuit = { banks: true } as Circuit;
-      // (a bank rising 1.3 px per px toward -y)
-      vi.spyOn(circuitService, "heightAt").mockImplementation(
-        (_x: number, y: number) => -1.3 * y
-      );
-      const kart = racer(3);
-      kart.x = 10;
-      kart.y = 3;
-      expect(service.isLedge(kart, 10, 1)).toBe(true);
-      expect(service.isLedge(kart, 10, 5)).toBe(false);
-      expect(service.isLedge(kart, 12, 3)).toBe(false);
-    });
-
-    it("is off on the other circuits", () => {
+    it("lets a kart up a slope under WALL_SLOPE, however steep", () => {
       circuitService.currentCircuit = {} as Circuit;
+      const slope = { grade: Math.tan((65 * Math.PI) / 180) };
       vi.spyOn(circuitService, "heightAt").mockImplementation(
-        (_x: number, y: number) => -y * 10
+        (_x: number, y: number) => -slope.grade * y
       );
       const kart = racer(3);
       kart.x = 10;
       kart.y = 3;
-      expect(service.isLedge(kart, 10, -1)).toBe(false);
+      expect(service.isCliff(kart, 10, 1)).toBe(false);
+      slope.grade = Math.tan(((WALL_SLOPE + 3) * Math.PI) / 180);
+      expect(service.isCliff(kart, 10, 1)).toBe(true);
+      // (down it, along it: free)
+      expect(service.isCliff(kart, 10, 5)).toBe(false);
+      expect(service.isCliff(kart, 12, 3)).toBe(false);
+      // (at a slant up it, nearly along it: still a wall; along its foot: free)
+      const slant = (deg: number) => {
+        const r = (deg * Math.PI) / 180;
+        return service.isCliff(kart, 10 + 2 * Math.sin(r), 3 - 2 * Math.cos(r));
+      };
+      expect(slant(60)).toBe(true);
+      expect(slant(75)).toBe(true);
+      expect(slant(90)).toBe(false);
+      // In the air, onto a gentle slope: it lands on it
+      slope.grade = 0.5;
+      kart.airborne = true;
+      kart.h = 0;
+      expect(service.isCliff(kart, 10, 1)).toBe(false);
+    });
+  });
+
+  describe("slanting up a slope", () => {
+    // (the ground rising `grade` px per px toward +y; the kart facing +x: across it)
+    const across = (grade: number) => {
+      vi.spyOn(circuitService, "heightAt").mockImplementation(
+        (_x: number, y: number) => y * grade
+      );
+      vi.spyOn(circuitService, "getGroundValue").mockReturnValue(1);
+      circuitService.currentCircuit = {} as Circuit;
+      const kart = racer(3);
+      kart.x = 50;
+      kart.y = 50;
+      kart.rotation = 90;
+      service.slopeSlide(kart);
+      return kart;
+    };
+
+    it("slides a kart across a steep slope down it, not on a gentle one", () => {
+      expect(across(0.2).y).toBe(50);
+      const steep = across(1);
+      expect(steep.y).toBeLessThan(50);
+      expect(steep.x).toBeCloseTo(50);
+      expect(50 - across(1.5).y).toBeGreaterThan(50 - steep.y);
+    });
+
+    it("slows a kart going up at a slant as much as straight up", () => {
+      vi.spyOn(circuitService, "heightAt").mockImplementation(
+        (_x: number, y: number) => y * 1
+      );
+      const kart = racer(3);
+      kart.x = 50;
+      kart.y = 50;
+      kart.speed = 2;
+      kart.angle = 0;
+      const straight = service.getSlopeFactor(kart);
+      kart.angle = (80 * Math.PI) / 180;
+      expect(service.getSlopeFactor(kart)).toBeCloseTo(straight);
+    });
+  });
+
+  describe("climbing", () => {
+    // (heading +y: rotation 0; the ground rising `grade` px per px toward +y)
+    const climb = (grade: number, level: number) => {
+      vi.spyOn(circuitService, "heightAt").mockImplementation(
+        (_x: number, y: number) => y * grade
+      );
+      const kart = racer(3);
+      kart.x = 50;
+      kart.y = 50;
+      kart.rotation = 0;
+      return service.slopePull(kart, level);
+    };
+
+    it("pulls a kart back the more, the steeper the slope", () => {
+      expect(climb(0, 100)).toBe(100);
+      // (a gentle slope: only its top speed lower, getSlopeFactor)
+      expect(climb(0.2, 100)).toBe(100);
+      const steep = 100 - climb(0.7, 100);
+      const steeper = 100 - climb(1.2, 100);
+      expect(steep).toBeGreaterThan(0);
+      expect(steeper).toBeGreaterThan(steep * 2);
+      expect(steeper).toBeCloseTo(SLOPE_PULL * (1.2 - SLOPE_FREE));
+      // (downhill: no pull, the slope factor speeds it up)
+      expect(climb(-1, 100)).toBe(100);
+    });
+
+    it("holds a kart stopped on a gentle slope, rolls it down a steep one", () => {
+      expect(climb(0.3, 0)).toBe(0);
+      expect(climb(0.8, 0)).toBeLessThan(0);
+      // (reversing up a slope: pulled back down it too)
+      expect(climb(-0.8, -10)).toBeGreaterThan(-10);
     });
   });
 
@@ -151,7 +345,9 @@ describe("RacerService", () => {
 
       expect(service.getSlopeFactor(kart)).toBe(1);
       heights.slope = 0.25;
-      expect(service.getSlopeFactor(kart)).toBeLessThan(1);
+      expect(service.getSlopeFactor(kart)).toBeLessThan(0.9);
+      heights.slope = 1;
+      expect(service.getSlopeFactor(kart)).toBeLessThan(0.5);
       heights.slope = -0.25;
       expect(service.getSlopeFactor(kart)).toBeGreaterThan(1);
 

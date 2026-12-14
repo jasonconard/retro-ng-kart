@@ -230,8 +230,8 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
                    more=()):
     """features.json in the island's folder; with the island's heights as laid (its
     points, `cell` px apart) and its own roads ([(points px, half px)]), Frost Peak's
-    fenced walls and its banks too steep to climb (`walls`, `slopes`: frost_run.py
-    run_walls); `more`: groups that are no circuit's (Gorge rouage's cliffs,
+    fenced walls (`walls`: frost_run.py run_walls; no slope masks: the physics'
+    slopes are hard to climb, a wall over 70°, racer.service.ts); `more`: groups that are no circuit's (Gorge rouage's cliffs,
     gorge.py), added as they are"""
     groups = features(circuits)
     levels, level_cell = heights, cell
@@ -257,21 +257,15 @@ def write_features(out_dir, circuits=CIRCUITS, heights=None, cell=None, roads=()
         for spec in circuits:
             group = next((g for g in groups if g["id"] == spec["id"]), None)
             if spec.get("run") and group is not None:
-                walls, slopes = run_walls(spec, heights, cell, roads)
+                # (its banks are the physics' slopes now: hard to climb, a wall
+                # over 70°, racer.service.ts; only its fenced walls here)
+                walls, _slopes = run_walls(spec, heights, cell, roads)
                 group["walls"] = encode_walls(spec, walls)
-                group["slopes"] = encode_walls(spec, slopes)
             if "crater" in spec:
-                # (Valhalla's crater: its wall and cliffs too steep to climb, round
-                # its square too: valhalla_crater.py crater_slopes)
-                from valhalla_crater import SLOPE_CELL, crater_slopes
+                # (Valhalla's crater: its cliffs are the physics' slopes now)
                 if group is None:
                     group = _empty_group(spec)
                     groups.append(group)
-                slopes, (sx, sy) = crater_slopes(spec, heights, cell, roads)
-                group["slopes"] = {**encode_walls(spec, slopes), "x": sx, "y": sy,
-                                   "cell": SLOPE_CELL}
-                print("features: %s's crater, %d cells too steep to climb" % (
-                    spec["id"], int(slopes.sum())))
                 # (its gulf: a kart fallen off its lap is put back on it)
                 from valhalla_crater import PIT_CELL, crater_pit
                 pit = crater_pit(spec, heights, cell)

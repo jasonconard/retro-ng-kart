@@ -310,6 +310,12 @@ export class Racer {
   fallStart: number;
   /** Fished out: put back on the road (the fall's second half) */
   respawned: boolean;
+  /**
+   * How deep it has sunk into the water (the island's depth shares: 0 dry, the
+   * shallows' limit 1; it sinks to the water's depth, slower the faster it goes,
+   * RacerService.sink): over DROWN_SHARE, the water closes over it
+   */
+  sunk: number;
   /** Last position on the ground (not in the water), map pixels */
   lastDryX: number;
   lastDryY: number;
@@ -421,6 +427,7 @@ export class Racer {
     this.jumpStart = o.jumpStart ?? -1;
     this.fallStart = o.fallStart ?? -1;
     this.respawned = o.respawned ?? false;
+    this.sunk = o.sunk ?? 0;
     this.lastDryX = o.lastDryX ?? this.x;
     this.lastDryY = o.lastDryY ?? this.y;
     this.rotateDirection = o.rotateDirection;

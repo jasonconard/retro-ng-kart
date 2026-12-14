@@ -47,7 +47,7 @@ import { Difficulty, Rules } from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
 import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
-import { RacerService } from "../services/racer.service";
+import { DROWN_SHARE, RacerService } from "../services/racer.service";
 import { ControlsService } from "../services/controls.service";
 import { ControlsType } from "../enums/controls";
 import { AudioService } from "../services/audio.service";
@@ -322,6 +322,15 @@ const PASSAGE_REACH = 240;
 const PASSAGE_HALF = 40;
 /** Wading through the shallows (island.ts wadeAt, hub-wade.ts): how fast the kart sinks to its depth (ms) */
 const WADE_SINK_SMOOTHING = 120;
+/**
+ * Drowned: fished out onto the nearest shore (HubService.shoreNear), searched in
+ * rings SHORE_STEP px apart up to SHORE_REACH px, put SHORE_INLAND px past its edge; a
+ * shore within SHORE_RISE px of the water's height (not a cliff over it) taken first
+ */
+const SHORE_STEP = 8;
+const SHORE_REACH = 480;
+const SHORE_INLAND = 14;
+const SHORE_RISE = 40;
 /** A site's name shows within this distance (map px) */
 const SITE_RANGE = 420;
 /** Ground under this value is a wall (the races' WALL) */
@@ -1350,6 +1359,7 @@ export class HubService {
           this.terrain?.attend(this.safe.h);
         }
         this.racerService.resetHeight(player);
+        player.sunk = 0;
         player.respawned = true;
       }
       if (t > RESPAWN_DELAY) {
@@ -1413,13 +1423,22 @@ export class HubService {
     }
     this.defineDriverPic(actions, now);
 
+    // (sinking into the water, slower the faster it goes: drowned once it closes
+    // over the kart, fished out onto the nearest shore)
+    const drowned = this.racerService.sink(player);
     this.wading(player);
-    // (in the water, or at the bottom of a circuit's gulf, nothing to drive back up:
-    // Valhalla's crater's scree, its wall's foot)
+    // (drowned, in the lava, or at the bottom of a circuit's gulf, nothing to drive
+    // back up: Valhalla's crater's scree, its wall's foot)
+    const lava =
+      terrain.isWater(player.x, player.y) &&
+      terrain.waterDepth(player.x, player.y) === 0;
     if (
       !player.airborne &&
-      (terrain.isWater(player.x, player.y) || this.inPit(player.x, player.y))
+      (drowned || lava || this.inPit(player.x, player.y))
     ) {
+      if (drowned) {
+        this.safe = this.shoreNear(player.x, player.y) ?? this.safe;
+      }
       player.fallStart = now;
       player.respawned = false;
       player.falls++;
@@ -1516,6 +1535,59 @@ export class HubService {
   }
 
   /**
+   * The shore nearest a kart drowned at (x, y): the nearest dry ground (not the
+   * water, a wall, a prop, a gulf's brink) a little inland, the kart facing away from
+   * the water; the closest in height to the water among the nearest (not up a cliff
+   * over it when a beach is as near). Null: none within SHORE_REACH px.
+   */
+  private shoreNear(x: number, y: number): HubReturn | null {
+    const island = this.island;
+    if (!island) {
+      return null;
+    }
+    const level = island.heightAt(x, y);
+    const dry = (px: number, py: number) =>
+      island.inside(px, py) &&
+      !island.isWet(px, py) &&
+      island.ground(px, py) > WALL &&
+      !(this.terrain?.perchedAt(px, py) ?? false) &&
+      this.safeGround(px, py);
+    let best: HubReturn | null = null;
+    let bestRise = Infinity;
+    for (let r = SHORE_STEP; r <= SHORE_REACH; r += SHORE_STEP) {
+      const count = Math.max(12, Math.round((2 * Math.PI * r) / SHORE_STEP));
+      for (let k = 0; k < count; k++) {
+        const a = (2 * Math.PI * k) / count;
+        const ux = Math.sin(a);
+        const uy = Math.cos(a);
+        const px = x + ux * r;
+        const py = y + uy * r;
+        // (a little inland: not on the very edge of the water)
+        const ix = px + ux * SHORE_INLAND;
+        const iy = py + uy * SHORE_INLAND;
+        if (!dry(px, py) || !dry(ix, iy)) {
+          continue;
+        }
+        const rise = Math.abs(island.heightAt(ix, iy) - level);
+        if (rise < bestRise) {
+          bestRise = rise;
+          best = {
+            x: ix,
+            y: iy,
+            rotation: ((Math.atan2(ux, uy) * 180) / Math.PI + 360) % 360,
+            h: island.heightAt(ix, iy),
+          };
+        }
+      }
+      // (the nearest ring with a shore low enough: no farther)
+      if (best && bestRise <= SHORE_RISE) {
+        return best;
+      }
+    }
+    return best;
+  }
+
+  /**
    * A place to come back to after a fall: not within SAFE_CLEAR px of a gulf (the
    * brink the kart has just left: put back there, it would slide in again)
    */
@@ -1584,7 +1656,7 @@ export class HubService {
   private wading(player: Racer) {
     const depth = player.airborne
       ? 0
-      : (this.terrain?.wadeAt(player.x, player.y) ?? 0);
+      : (this.terrain?.waterDepth(player.x, player.y) ?? 0);
     const entered = depth > 0 && this.wade === 0;
     this.wade = depth;
     this.wake?.tick(
@@ -2042,11 +2114,13 @@ export class HubService {
       : player.prevH + (player.h - player.prevH) * alpha;
     // (in the shallows: down to its depth, its wheels under the waterline)
     const tall = player.design.geometry?.parameters.height ?? 0;
+    // (down to how deep it has sunk: deeper in the deep water, until it closes over)
     const sunk =
-      this.wade > 0
+      player.sunk > 0.01
         ? tall *
           (WADE_VIEW_SINK[0] +
-            (WADE_VIEW_SINK[1] - WADE_VIEW_SINK[0]) * Math.min(1, this.wade))
+            (WADE_VIEW_SINK[1] - WADE_VIEW_SINK[0]) *
+              Math.min(DROWN_SHARE, player.sunk))
         : 0;
     this.sink +=
       (sunk - this.sink) * (1 - Math.exp(-delta / WADE_SINK_SMOOTHING));
@@ -2514,8 +2588,6 @@ export class HubService {
         !!this.terrain &&
         this.terrain.ground(x, y) <= WALL &&
         !this.terrain.isWater(x, y),
-      // (on a deck: the cliffs under it are not in the way)
-      perched: (x, y) => this.terrain?.perchedAt(x, y) ?? false,
       // (a race with objects: a shield takes the hit)
       // (a race together: each kart's traps on its own player's side)
       hit: (racer, now) => {
@@ -2572,7 +2644,7 @@ export class HubService {
         const y = racer.y + dy;
         if (
           this.racerService.getGround(x, y) > WALL &&
-          !this.racerService.isLedge(racer, x, y)
+          !this.racerService.isCliff(racer, x, y)
         ) {
           racer.x = x;
           racer.y = y;
@@ -3163,9 +3235,13 @@ export class HubService {
       },
       heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
       ground: (x, y) => this.terrain?.ground(x, y) ?? 0,
-      // (the bottom of a circuit's gulf as its water: the kart put back on the line)
+      // (the lava, the bottom of a circuit's gulf: the kart put back on the line at
+      // once; the water: once sunk under, `sink`)
       isWater: (x, y) =>
-        (this.terrain?.isWater(x, y) ?? false) || this.inPit(x, y),
+        ((this.terrain?.isWater(x, y) ?? false) &&
+          this.terrain.waterDepth(x, y) === 0) ||
+        this.inPit(x, y),
+      sink: (racer) => this.racerService.sink(racer),
       // (in a tunnel's tube: its floor a road, the peak over it none)
       // (nor on a climbing lane's sheet: the track up the gorge's wall; nor on a
       // deck or a platform: a roadway over the void, the gorge's viaducts and lacets)

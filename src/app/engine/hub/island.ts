@@ -281,6 +281,11 @@ const DEEP_SHARE = 2;
 export const WADE_GROUND: readonly [number, number] = [0.85, 0.62];
 /** The grip in the shallows (the kart sliding a little): on the edge, at the limit */
 export const WADE_GRIP: readonly [number, number] = [0.9, 0.6];
+/**
+ * The ground in the deep water (its speed share): the kart still drives on, slower,
+ * while it sinks (RacerService.sink)
+ */
+export const DEEP_GROUND = 0.45;
 /** How far the kart sinks into the shallows at their limit (px: their bed) */
 export const WADE_SINK = 2.6;
 
@@ -1416,6 +1421,13 @@ const BUCKET = 64;
 /** A solid's numbers in the buckets: x, y, then a radius and 0, or half width, half
  * depth and the rotation's cos and sin (a footprint) */
 const SOLID_STRIDE = 6;
+/**
+ * A solid's prop's numbers (IslandRegion.solidProps): its type, hue, scale, its
+ * footprint in its model's units (solidBoxes)
+ */
+const SOLID_PROP_STRIDE = 7;
+/** Ground under this value is a wall (as the karts' physics) */
+const SOLID_WALL = 0.05;
 
 /** The farthest a shape reaches from its prop's centre (model units) */
 function solidRadius(shape: SolidShape): number {
@@ -1469,12 +1481,33 @@ export function solidEntries(
   return (gap > 0 ? [1, -1] : [0]).map((side) => box(side * gap, 0, hx, hy));
 }
 
+/**
+ * A prop's solid's footprints in its model's units (as solidEntries, in the same
+ * order): x, y, half width, half depth (0: a circle, its radius as the half width)
+ */
+export function solidBoxes(shape: SolidShape): number[][] {
+  if (typeof shape === "number") {
+    return shape > 0 ? [[0, 0, shape, 0]] : [];
+  }
+  if (isBoxes(shape)) {
+    return shape.map(([bx, by, hx, hy]) => [bx, by, hx, hy]);
+  }
+  const [hx, hy, gap = 0] = shape as readonly number[];
+  return (gap > 0 ? [1, -1] : [0]).map((side) => [side * gap, 0, hx, hy]);
+}
+
 export class IslandRegion {
   /**
    * Solid props by bucket (every bucket each one covers, the island's bucket keys:
    * the buckets past the region's sides too), SOLID_STRIDE numbers each
    */
   readonly solids = new Map<number, number[]>();
+  /**
+   * Each solid's prop (as `solids`, in the same order): its type, hue, scale and
+   * footprint in its model's units (SOLID_PROP_STRIDE numbers each), for its height
+   * (Island.solidTop)
+   */
+  readonly solidProps = new Map<number, number[]>();
   /** The flat props' floors (FLOOR_PROPS) by bucket, as the solids */
   readonly floors = new Map<number, number[]>();
   props: IslandProp[] = [];
@@ -1630,10 +1663,17 @@ export class Island implements TerrainProvider {
       this.solidVariants[prop.type]?.[
         propVariant(prop.hue ?? 0, this.slopeSpans[prop.type])
       ] ?? this.solidShape[prop.type];
-    for (const entry of solidEntries(shape, prop)) {
+    const boxes = solidBoxes(shape);
+    solidEntries(shape, prop).forEach((entry, k) => {
       const reach = entry[3] === 0 ? entry[2] : Math.hypot(entry[2], entry[3]);
       this.addEntry(region.solids, entry, reach);
-    }
+      this.addEntry(
+        region.solidProps,
+        [prop.type, prop.hue ?? 0, prop.scale, ...boxes[k]],
+        reach,
+        entry
+      );
+    });
   }
 
   /** A flat prop's floor (FLOOR_PROPS) in every bucket it covers, once at loading */
@@ -1652,9 +1692,10 @@ export class Island implements TerrainProvider {
   private addEntry(
     buckets: Map<number, number[]>,
     entry: number[],
-    reach: number
+    reach: number,
+    at = entry
   ) {
-    const [x, y] = entry;
+    const [x, y] = at;
     for (
       let by = Math.floor((y - reach) / BUCKET);
       by <= Math.floor((y + reach) / BUCKET);
@@ -1906,6 +1947,18 @@ export class Island implements TerrainProvider {
     return (facet.wet && !facet.ice) || this.isWater(x, y);
   }
 
+  /**
+   * In liquid water, shallow or deep (not the ice, nor the lava): its depth share
+   * (> 0, up to DEEP_SHARE), else 0
+   */
+  waterDepth(x: number, y: number): number {
+    if (!this.inside(x, y) || this.attrAt(x, y) & ATTR_LAVA) {
+      return 0;
+    }
+    const facet = this.facetAt(x, y);
+    return facet.wet && !facet.ice ? Math.max(facet.depth, 0.01) : 0;
+  }
+
   /** The ground's own grip (0..1, 1 dry): the ice's, the shallows' */
   gripAt(x: number, y: number): number {
     if (this.isIce(x, y)) {
@@ -1955,9 +2008,11 @@ export class Island implements TerrainProvider {
       return 0;
     }
     if (facet.wet && !facet.ice) {
-      return wadeable(facet.depth) && !(solids && this.solidAt(x, y))
-        ? wadeGround(facet.depth)
-        : 0;
+      if (solids && this.solidAt(x, y)) {
+        return 0;
+      }
+      // (the deep water: driven on, slower, the kart sinking in it)
+      return wadeable(facet.depth) ? wadeGround(facet.depth) : DEEP_GROUND;
     }
     if (facet.ice) {
       return solids && this.solidAt(x, y) ? 0 : this.info.roadGround;
@@ -2004,6 +2059,86 @@ export class Island implements TerrainProvider {
   /** A tree trunk, a rock... there */
   solidAt(x: number, y: number): boolean {
     return this.inBuckets("solids", this.solidReach, x, y);
+  }
+
+  /**
+   * A prop's model's height (model units) over a footprint of it (model units: x,
+   * y, half width, half depth; 0: a circle) by its type and hue, the hub's props'
+   * own (HubProps.modelHeight); none: the solids as high as the sky
+   */
+  solidHeight:
+    | ((
+        type: number,
+        hue: number,
+        box: readonly [number, number, number, number]
+      ) => number | undefined)
+    | null = null;
+
+  /**
+   * The highest top (map px) of the props' solids at (x, y): the ground at the solid
+   * plus its model's height; -Infinity: none there, Infinity: a height unknown
+   */
+  solidTop(x: number, y: number): number {
+    const reach = this.solidReach;
+    const size = this.info.region * this.info.cell;
+    const key = this.bucket(x, y);
+    const rx0 = Math.max(0, Math.floor((x - reach) / size));
+    const rx1 = Math.min(
+      this.info.regionCols - 1,
+      Math.floor((x + reach) / size)
+    );
+    const ry0 = Math.max(0, Math.floor((y - reach) / size));
+    const ry1 = Math.min(
+      this.info.regionRows - 1,
+      Math.floor((y + reach) / size)
+    );
+    let top = -Infinity;
+    for (let ry = ry0; ry <= ry1; ry++) {
+      for (let rx = rx0; rx <= rx1; rx++) {
+        const region = this.regions.get(this.key(rx, ry));
+        const list = region?.solids.get(key);
+        if (!list) {
+          continue;
+        }
+        const props = region.solidProps.get(key) ?? [];
+        for (let k = 0; k < list.length; k += SOLID_STRIDE) {
+          if (!Island.insideSolid(list, x, y, k)) {
+            continue;
+          }
+          const n = (k / SOLID_STRIDE) * SOLID_PROP_STRIDE;
+          const height = this.solidHeight?.(props[n], props[n + 1], [
+            props[n + 3],
+            props[n + 4],
+            props[n + 5],
+            props[n + 6],
+          ]);
+          if (height === undefined || props.length <= n) {
+            return Infinity;
+          }
+          top = Math.max(
+            top,
+            this.heightAt(list[k], list[k + 1]) + height * props[n + 2]
+          );
+        }
+      }
+    }
+    return top;
+  }
+
+  /**
+   * A kart at height `h` over (x, y) clears what stands there: only props' solids,
+   * all lower than it, on ground it could drive (h Infinity: whatever their height)
+   */
+  /** The ground's speed factor at (x, y) under the props' solids */
+  groundUnderProps(x: number, y: number): number {
+    return this.ground(x, y, false);
+  }
+
+  passOver(x: number, y: number, h: number): boolean {
+    return (
+      this.ground(x, y, false) > SOLID_WALL &&
+      (h === Infinity || h > this.solidTop(x, y))
+    );
   }
 
   /**
@@ -2073,8 +2208,12 @@ export class Island implements TerrainProvider {
   }
 
   /** Is (x, y) (map px) inside one of the solids of a bucket */
-  static insideSolid(list: number[], x: number, y: number): boolean {
-    for (let k = 0; k < list.length; k += SOLID_STRIDE) {
+  static insideSolid(list: number[], x: number, y: number, only = -1): boolean {
+    for (
+      let k = Math.max(0, only);
+      k < (only < 0 ? list.length : only + 1);
+      k += SOLID_STRIDE
+    ) {
       const ox = x - list[k];
       const oy = y - list[k + 1];
       const hy = list[k + 3];

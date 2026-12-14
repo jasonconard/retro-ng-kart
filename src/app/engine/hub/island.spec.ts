@@ -5,6 +5,7 @@ import {
   ATTR_ROAD,
   ATTR_WADE,
   ATTR_WATER,
+  DEEP_GROUND,
   CARAVANSERAI_WALLS,
   CASTLE_WALLS,
   FLOOR_MARGIN,
@@ -22,6 +23,7 @@ import {
   nearestFree,
   pointDepth,
   pointWords,
+  solidBoxes,
   solidEntries,
   wadeGrip,
   wadeGround,
@@ -41,6 +43,34 @@ describe("island bridges", () => {
 });
 
 describe("island solids", () => {
+  it("keeps each footprint in its model's units, in its entries' order", () => {
+    const shape = [
+      [0, 0, 8, 12],
+      [0, 17, 6, 5],
+    ] as const;
+    const prop = { x: 100, y: 100, scale: 2, rotation: 0 };
+    const entries = solidEntries(shape, prop);
+    const boxes = solidBoxes(shape);
+    expect(boxes).toEqual([
+      [0, 0, 8, 12],
+      [0, 17, 6, 5],
+    ]);
+    // (the second footprint's entry: its box at the prop's scale)
+    expect(entries[1][2]).toBe(boxes[1][2] * 2);
+    // (a pair either side, a circle)
+    expect(solidBoxes([3, 4, 10])).toEqual([
+      [10, 0, 3, 4],
+      [-10, 0, 3, 4],
+    ]);
+    expect(solidBoxes(5)).toEqual([[0, 0, 5, 0]]);
+  });
+
+  it("tells only the solid asked about (`only`)", () => {
+    const list = [100, 100, 10, 0, 0, 0, 200, 200, 10, 0, 0, 0];
+    expect(Island.insideSolid(list, 200, 200, 0)).toBe(false);
+    expect(Island.insideSolid(list, 200, 200, 6)).toBe(true);
+  });
+
   it("stops the kart on a trunk (a circle)", () => {
     const list = [100, 100, 10, 0, 0, 0];
     expect(Island.insideSolid(list, 105, 105)).toBe(true);
@@ -342,11 +372,13 @@ describe("island ice (the snow biome's frozen water)", () => {
     expect(ICE_GRIP).toBeLessThan(0.5);
   });
 
-  it("falls in the liquid water, its grip left alone", () => {
+  it("sinks in the liquid water, its grip left alone", () => {
     const lake = island(() => ATTR_WATER | MEADOW);
     expect(lake.isWater(16, 16)).toBe(true);
     expect(lake.isIce(16, 16)).toBe(false);
-    expect(lake.ground(16, 16)).toBe(0);
+    // (driven on, slower, while the kart sinks: RacerService.sink)
+    expect(lake.ground(16, 16)).toBe(DEEP_GROUND);
+    expect(lake.waterDepth(16, 16)).toBeGreaterThan(1.5);
     expect(lake.gripAt(16, 16)).toBe(1);
   });
 
@@ -456,11 +488,12 @@ describe("island shallows (the water the kart wades through)", () => {
     expect(wadeGround(1.4)).toBe(wadeGround(1));
   });
 
-  it("still lets the kart fall into the deep water (and every water of an old file)", () => {
+  it("lets the kart sink in the deep water (and every water of an old file)", () => {
     const deep = island(() => wade(0));
     expect(deep.isWater(16, 16)).toBe(true);
     expect(deep.wadeAt(16, 16)).toBe(0);
-    expect(deep.ground(16, 16)).toBe(0);
+    expect(deep.ground(16, 16)).toBe(DEEP_GROUND);
+    expect(deep.waterDepth(16, 16)).toBe(2);
     expect(deep.gripAt(16, 16)).toBe(1);
   });
 

@@ -147,7 +147,13 @@ export interface HubRaceHost {
   heightAt(x: number, y: number): number;
   /** The ground's speed factor (<= 0.05: a wall) */
   ground(x: number, y: number): number;
+  /** Where a kart falls at once (the lava, a gulf's bottom; not the water) */
   isWater(x: number, y: number): boolean;
+  /**
+   * One tick of a kart in the water (RacerService.sink): true when it has sunk under
+   * (it falls in); none: the water is `isWater`'s
+   */
+  sink?(racer: Racer): boolean;
   /** On one of the island's roads (the circuit's track) */
   isRoad(x: number, y: number): boolean;
   /** After a kart's move: the island's own rules (an anti-gravity wall's top) */
@@ -647,10 +653,12 @@ export class HubRace {
 
   /** In the water (not flying over it): falls in; else the dry ground remembered */
   private checkWater(racer: Racer, now: number): boolean {
+    // (sinking into the water, slower the faster it goes; up out of it in the air)
+    const drowned = this.host.sink?.(racer) ?? false;
     if (racer.jumpStart >= 0 || racer.airborne) {
       return false;
     }
-    if (this.host.isWater(racer.x, racer.y)) {
+    if (drowned || this.host.isWater(racer.x, racer.y)) {
       this.startFall(racer, now);
       this.host.splashed?.(racer, now);
       return true;
@@ -907,6 +915,7 @@ export class HubRace {
     racer.speed = 0;
     racer.knockX = 0;
     racer.knockY = 0;
+    racer.sunk = 0;
     if (racer.ai) {
       racer.ai.lineIndex = point.index;
       racer.ai.stuckTicks = 0;

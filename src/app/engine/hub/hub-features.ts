@@ -87,31 +87,6 @@ export function wallAt(mask: HubWallMask, x: number, y: number): boolean {
   );
 }
 
-/**
- * A bank too steep to drive (a circuit's `slopes` mask) stops a kart climbing it only:
- * the ground there rising more than this share of the step (px per px) from where the
- * kart is. Down it, or along it, the kart drives on (stopped on a brink, it saw
- * nothing in its way: an invisible wall); in the air, the ground there higher than the
- * kart (plus SLOPE_AIR px)
- */
-export const SLOPE_CLIMB = 0.5;
-const SLOPE_AIR = 0.5;
-
-/** Is the kart climbing from where it is to (x, y), the ground's height `heightAt` */
-export function climbing(
-  racer: Racer,
-  x: number,
-  y: number,
-  heightAt: (x: number, y: number) => number
-): boolean {
-  const there = heightAt(x, y);
-  if (racer.airborne && !Number.isNaN(racer.h)) {
-    return there > racer.h + SLOPE_AIR;
-  }
-  const dist = Math.hypot(x - racer.x, y - racer.y);
-  return there - heightAt(racer.x, racer.y) > SLOPE_CLIMB * dist;
-}
-
 /** A laid circuit's traps and belts (island px) */
 export interface HubCircuitFeatures {
   id: string;
@@ -130,11 +105,6 @@ export interface HubCircuitFeatures {
    * lacets and its tunnels' cuttings, behind their nets), if it has any
    */
   walls?: HubWalls;
-  /**
-   * Its banks too steep to climb (as `walls`), if it has any: they stop a kart going
-   * up them only (`climbing`)
-   */
-  slopes?: HubWalls;
   /**
    * Its gulf (as `walls`), if it has one (Valhalla's crater: the fall to its lake,
    * the lake, the scree and the rocks in it, its wall's foot): a kart there has
@@ -163,12 +133,6 @@ export interface HubFeaturesHost extends TrapHost {
    * near a circuit with anti-gravity walls)
    */
   warm?(objects: Object3D[]): void;
-  /**
-   * The kart asked about is on a platform or a deck at (x, y) (hub-tunnels.ts
-   * perchedAt): over the island's ground, whose steep banks are not in its way (a
-   * steep deck over a cliff: Gorge rouage's shortcut)
-   */
-  perched?(x: number, y: number): boolean;
 }
 
 /** Distance from (x, y) to the box (0 inside) */
@@ -214,8 +178,6 @@ interface Group {
   walls: HubAntiGravity | null;
   /** Its walls (unpacked while it is live) */
   banks: HubWallMask | null;
-  /** Its banks too steep to climb (unpacked while it is live) */
-  slopes: HubWallMask | null;
   /** Its gulf (unpacked while it is live) */
   pit: HubWallMask | null;
   live: boolean;
@@ -239,7 +201,6 @@ export class HubFeatures {
       belts: null,
       walls: null,
       banks: null,
-      slopes: null,
       pit: null,
       live: false,
       ticks: 0,
@@ -340,10 +301,6 @@ export class HubFeatures {
     return this.groups.some(
       (g) =>
         (g.banks !== null && wallAt(g.banks, x, y)) ||
-        (g.slopes !== null &&
-          wallAt(g.slopes, x, y) &&
-          !(this.host.perched?.(x, y) ?? false) &&
-          climbing(racer, x, y, (px, py) => this.host.heightAt(px, py))) ||
         (g.traps?.blocks(racer, x, y) ?? false) ||
         (g.walls?.blocks(racer, x, y) ?? false)
     );
@@ -382,9 +339,6 @@ export class HubFeatures {
     group.banks = group.features.walls
       ? unpackWalls(group.features.walls)
       : null;
-    group.slopes = group.features.slopes
-      ? unpackWalls(group.features.slopes)
-      : null;
     group.pit = group.features.pit ? unpackWalls(group.features.pit) : null;
     group.ticks = 0;
     group.live = true;
@@ -402,7 +356,6 @@ export class HubFeatures {
     group.belts = null;
     group.walls = null;
     group.banks = null;
-    group.slopes = null;
     group.pit = null;
     group.live = false;
   }
