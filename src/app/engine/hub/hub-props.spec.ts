@@ -8,12 +8,15 @@ import {
   GORGE_PROP,
   GORGE_STEAM,
   GORGE_WORKS,
+  HAND,
   HARBOUR_BOX,
   HARBOUR_CRANE,
   HARBOUR_SHIP,
   harbourCranePoint,
   harbourShipPoint,
   HEL_BRIDGE,
+  LOOSE_VARIANTS,
+  NIGHT_LIT,
   NINJA_FACE,
   PropMaterials,
   propModel,
@@ -2869,7 +2872,9 @@ describe("hub props: Skjaldvik, the Viking village", () => {
 
 describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
   function variant(type: string, bit: number) {
-    const geometry = propModel(type);
+    // (a piece drawn in its own mesh: its model's)
+    const own = SPLIT_VARIANTS[type]?.includes(bit) ? bit : undefined;
+    const geometry = propModel(type, false, own);
     const part = geometry?.getAttribute("hubPart");
     const position = geometry?.getAttribute("position");
     const color = geometry?.getAttribute("color");
@@ -2897,11 +2902,12 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
     for (let i = 0; i < (part?.count ?? 0); i++) {
       bits.add(part?.getX(i) ?? 0);
     }
+    // (the tower and the airship in their own meshes: LOOSE_VARIANTS)
     expect([...bits].sort((a, b) => a - b)).toEqual([
-      1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096,
+      1, 2, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096,
     ]);
-    // (one draw call for the ~27 of them near: light enough for a phone)
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(9600);
+    // (one draw call for the ~40 of them near: light enough for a phone)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(8800);
     expect(geometry?.getAttribute("hubTurn")).toBeDefined();
     const { bits: bit, wheel, head, propeller } = GORGE_WORKS;
     // The paddle wheel: turning round its axle; its frames stand still
@@ -2922,7 +2928,8 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
     expect(blades.z).toBeGreaterThan(propeller.z + propeller.radius - 5);
     const tower = variant("gorgeworks", bit.tower);
     expect(tower.z).toBeGreaterThan(60);
-    expect(tower.turning).toBe(0);
+    // (its clock's hands and dials, nothing else)
+    expect(tower.turning).toBeGreaterThan(0);
     expect(tower.bright).toBeGreaterThan(0);
     const stand = variant("gorgeworks", bit.stand);
     expect(stand.turning).toBe(0);
@@ -2941,6 +2948,87 @@ describe("hub props: Gorge rouage's machinery, stands and paddock", () => {
       }
     }
     expect([...speeds].some((speed) => speed > 100)).toBe(true);
+  });
+
+  it("turns its clock's hands on the island's hour, its four dials lit at night", () => {
+    const { clock, bits } = GORGE_WORKS;
+    const geometry = propModel("gorgeworks", false, bits.tower);
+    const position = geometry?.getAttribute("position");
+    const turn = geometry?.getAttribute("hubTurn");
+    const hands = new Map<number, number>();
+    let dial = 0;
+    for (let i = 0; i < (turn?.count ?? 0); i++) {
+      const mode = turn?.getZ(i) ?? 0;
+      if (mode === NIGHT_LIT) {
+        dial++;
+        // (on one of its four faces)
+        const out = Math.max(
+          Math.abs(position?.getX(i) ?? 0),
+          Math.abs(position?.getY(i) ?? 0)
+        );
+        expect(out).toBeGreaterThan(clock.half);
+        expect(out).toBeLessThan(clock.half + 0.2);
+      }
+      if (mode >= HAND) {
+        hands.set(mode, Math.max(hands.get(mode) ?? 0, position?.getZ(i) ?? 0));
+        // (round the axis across its face at the dial's centre)
+        expect(turn?.getX(i)).toBe(0);
+        expect(turn?.getY(i)).toBeCloseTo(clock.z, 4);
+      }
+    }
+    expect(dial).toBeGreaterThan(0);
+    // (an hour's and a minute's hand on each face, at rest at 12: up, the minutes'
+    // longer, both within the dial)
+    expect([...hands.keys()].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 8 }, (_, k) => HAND + k)
+    );
+    for (let face = 0; face < 4; face++) {
+      const hour = (hands.get(HAND + face * 2) ?? 0) - clock.z;
+      const minute = (hands.get(HAND + face * 2 + 1) ?? 0) - clock.z;
+      expect(hour).toBeGreaterThan(3);
+      expect(minute).toBeGreaterThan(hour);
+      expect(minute).toBeLessThan(clock.radius);
+    }
+    // (its stack's mouth over its roof, the steam's)
+    expect(clock.stack).toBeGreaterThan(clock.top + 9);
+  });
+
+  it("flies its airship round its loop in its own mesh, its propellers turning", () => {
+    const { bits, airship } = GORGE_WORKS;
+    const ship = propModel("gorgeworks", false, bits.airship);
+    const part = ship?.getAttribute("hubPart");
+    const turn = ship?.getAttribute("hubTurn");
+    // (all of it the airship's, ~2 200 vertices)
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      expect(part?.getX(i)).toBe(bits.airship);
+    }
+    expect(part?.count ?? 0).toBeLessThan(2600);
+    const modes = new Set<number>();
+    for (let i = 0; i < (turn?.count ?? 0); i++) {
+      modes.add(turn?.getZ(i) ?? 0);
+    }
+    // (its three propellers, whole turns in the hub's clock's wrap; its portholes)
+    const has = (mode: number) =>
+      [...modes].some((m) => Math.abs(m - mode) < 1e-4);
+    expect(has(airship.spin)).toBe(true);
+    expect(has(-airship.spin)).toBe(true);
+    expect(has(NIGHT_LIT)).toBe(true);
+    expect((3600 * airship.spin) / (Math.PI * 2)).toBeCloseTo(3600, 6);
+    for (const period of [airship.period, airship.sway[1], airship.pitch[1]]) {
+      expect(3600 / period).toBe(Math.round(3600 / period));
+    }
+    // (left out of the other pieces' model; its sphere round its whole loop)
+    expect(LOOSE_VARIANTS["gorgeworks"][bits.airship]).not.toBeNull();
+    const materials = new PropMaterials();
+    const mesh = materials.mesh("gorgeworks", 1, false, bits.airship);
+    const sphere = mesh?.geometry.boundingSphere;
+    expect(sphere?.center.z).toBe(airship.z);
+    expect(sphere?.radius ?? 0).toBeGreaterThan(
+      Math.max(airship.a, airship.b) + 37.5
+    );
+    materials.dispose();
+    // (it stops nothing)
+    expect(SOLID_VARIANTS["gorgeworks"][bits.airship]).toBe(0);
   });
 
   it("meshes its three gears: touching on their pitch circles, turning opposite ways", () => {
@@ -3084,7 +3172,8 @@ describe("hub props: Gorge rouage's enriched decor", () => {
         modes.add(turn?.getZ(i) ?? 0);
       }
       for (const mode of modes) {
-        if (mode === 0 || (mode > 50 && mode < 200)) {
+        // (a clock's hands and dials: by the island's hour, not the hub's clock)
+        if (mode === 0 || (mode > 50 && mode < 200) || mode >= NIGHT_LIT) {
           continue;
         }
         // (a turn, a swing or a slide: ω, whole periods in the wrap)

@@ -50,6 +50,8 @@ TYPES = ("gorgeworks", "gorgeprop", "gorgesteam")
 WORKS, PROP, STEAM = TYPES
 # gorgeworks
 CLIFF, PINION, IDLER, FRAME, STACK, ENGINE, GANTRY = 64, 128, 256, 512, 1024, 2048, 4096
+#: (gorge_sky.py's airship: a `gorgeworks` variant too, not this decor's)
+AIRSHIP = 8192
 TRAIN = CLIFF | PINION | IDLER
 # gorgeprop
 WALLPIPE, DROP, GAUGE, VENT, BOILER, PISTON = 128, 256, 512, 1024, 2048, 4096
@@ -380,9 +382,10 @@ def check(info, h, attrs, props, features=None):
     want = pieces(types, h, cell, 0, old)
     key = lambda p: (p[0], p[1], p[2], p[5])  # noqa: E731
     wanted = sorted(key(p) for p in want)
-    # (this decor's pieces: the variants of its own, gorge_works.py's 6 bits apart)
+    # (this decor's pieces: the variants of its own, gorge_works.py's 6 bits and
+    # gorge_sky.py's airship apart)
     mine = [p for p in props if (types[p[0]] == STEAM) or (
-        types[p[0]] == WORKS and p[5] >= 64) or (
+        types[p[0]] == WORKS and 64 <= p[5] < AIRSHIP) or (
         types[p[0]] == PROP and p[5] >= 128) or (
         types[p[0]] == PROP and p[5] == PIPE and (p[0], p[1], p[2], p[5]) in set(wanted))]
     if sorted(key(p) for p in mine) != wanted:
@@ -488,7 +491,7 @@ def main():
         mine = {types.index(t) for t in TYPES}
         steam_t = types.index(STEAM)
         props = [p for p in props if not (p[0] == steam_t or (
-            p[0] in mine and types[p[0]] == WORKS and p[5] >= 64) or (
+            p[0] in mine and types[p[0]] == WORKS and 64 <= p[5] < AIRSHIP) or (
             p[0] in mine and types[p[0]] == PROP and p[5] >= 128))]
         wanted = {(q[1], q[2]) for q in hosts(types, heights, info["cell"], 0)
                   if q[5] == PIPE}

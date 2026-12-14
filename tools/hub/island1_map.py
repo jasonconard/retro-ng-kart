@@ -36,6 +36,7 @@ from decks import lay_decks
 from gorge_works import lay as lay_gorge_works, light as gorge_light
 from gorge_machines import lay as lay_gorge_machines
 from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
+from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
 from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
@@ -1468,7 +1469,7 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   # (Gorge rouage's great wheels, propellers, tower and gear block:
                   # the canyon read from its rims and from the desert,
                   # LANDMARK_VARIANTS; its great gears on the cliffs and its stacks,
-                  # gorge_machines.py)
+                  # gorge_machines.py; its airship, gorge_sky.py)
                   "gorgeworks",
                   # (its stacks' plumes, over them)
                   "gorgesteam"]
@@ -1478,8 +1479,8 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "roofspire": 1, "harbourkit": 16,
                      "dragonbone": 1 | 2 | 4 | 8 | 64,
                      # (not its stands: gorge_works.py WHEEL, PROPELLER, TOWER, GEARS;
-                     # gorge_machines.py CLIFF, STACK)
-                     "gorgeworks": 1 | 2 | 4 | 8 | 64 | 1024,
+                     # gorge_machines.py CLIFF, STACK; gorge_sky.py AIRSHIP)
+                     "gorgeworks": 1 | 2 | 4 | 8 | 64 | 1024 | 8192,
                      # (the stacks' plumes: gorge_machines.py S_STACK)
                      "gorgesteam": 1}
 # The buildings' footprints: half width (model x), half depth (model y), model units
@@ -3550,6 +3551,9 @@ def export(data, out_dir, holes=()):
     # the props, nothing else moves (their sites added to island.json's last)
     props = lay_gorge_places(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names,
                              decks, CELL, SEED + 3800)
+    # Its sky (gorge_sky.py): the airship going round the canyon high over its rims,
+    # moved in the shader, its foot the loop's centre on the machinery's terrace
+    props = lay_gorge_sky(props, PROP_TYPES)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):

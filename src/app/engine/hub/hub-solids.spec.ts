@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { propModel } from "./hub-props";
+import { propModel, SPLIT_VARIANTS } from "./hub-props";
 import {
   HUB_PROP_SCALE,
   SOLID_PROPS,
@@ -31,7 +31,12 @@ const INSIDE = 0.01;
 
 /** The model's faces under LOW, as points (model x, y) every STEP at most */
 function lowPoints(type: string, variant: number | null): [number, number][] {
-  const geometry = propModel(type);
+  // (a variant drawn in its own mesh: its own model, SPLIT_VARIANTS)
+  const own =
+    variant !== null && SPLIT_VARIANTS[type]?.includes(variant)
+      ? variant
+      : undefined;
+  const geometry = propModel(type, false, own);
   const position = geometry?.getAttribute("position");
   if (!geometry || !position) {
     return [];

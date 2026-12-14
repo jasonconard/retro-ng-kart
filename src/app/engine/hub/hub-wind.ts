@@ -22,17 +22,21 @@ export const HUB_WIND = {
 
 /**
  * The hub's own clock (s, wrapped every TIME_WRAP s), for the animations that do not
- * follow the wind (the traffic lights' cycle): advanced by the hub's service each frame
+ * follow the wind (the traffic lights' cycle): advanced by the hub's service each frame.
+ * `uHubHour`: the island's hour (0..24, the one shown at the top of the screen,
+ * forced or not: Gorge rouage's clock's hands), set by the hub's service each frame
  */
 export const HUB_TIME = {
   uHubTime: { value: 0 },
+  uHubHour: { value: 9 },
 };
 /** HUB_TIME wraps after this long (s: a multiple of the animations' periods) */
 const TIME_WRAP = 3600;
 
-/** Advances HUB_TIME (s) */
-export function advanceHubTime(dt: number) {
+/** Advances HUB_TIME (s), the island's hour (0..24) set */
+export function advanceHubTime(dt: number, hour: number) {
   HUB_TIME.uHubTime.value = (HUB_TIME.uHubTime.value + dt) % TIME_WRAP;
+  HUB_TIME.uHubHour.value = hour;
 }
 
 /**

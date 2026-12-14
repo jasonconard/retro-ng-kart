@@ -1548,6 +1548,34 @@ biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.jso
   nor in the water; at most 12 px of unevenness under one; animals' feet out of the
   water, their reach off the track, decks and sheet, in the gorge's biome; each place
   a site in the biome, reached by driving (steps of 0.8 cell at most) from a road.
+**Sky and clock (`gorge_sky.py`, the player's step 3, part 1)**: laid after the
+places (`lay_gorge_sky`, no random numbers); checked by check_island.py (`gorge sky`);
+`python tools/hub/gorge_sky.py DIR [--write]` re-lays the airship (its region's props
+and landmarks.json) in 2 s.
+
+- **The airship**: one `gorgeworks` piece, AIRSHIP 8192, its foot the centre of its
+  loop on the machinery's terrace (19 784, 17 656), turn 0, scale 150. Its model
+  (hub-props.ts worksAirship: canvas spindle with brass bands, red fins, wooden gondola
+  on cables, portholes lit at night, a bow lantern and a riding light, three
+  propellers turning) is drawn in its own mesh (SPLIT_VARIANTS) and left out of the
+  other pieces' model (LOOSE_VARIANTS, which also gives its sphere: the whole loop).
+  worksMaterial moves it round an ellipse of 1 764 x 1 404 px (GORGE_WORKS.airship a,
+  b in model units: gorge_sky.py mirrors them), its envelope's axis 491 px high, nose
+  along the way, leaning into the turn, swaying and pitching; a lap in 240 s of the
+  hub's clock (~21 px/s). No CPU work a frame; no solid (SOLID_VARIANTS 8192: 0); a
+  landmark (LANDMARK_VARIANTS gorgeworks | 8192). Check: one airship at its foot, its
+  gondola >= 60 px over the ground under and round every point of the loop (87 today,
+  over the massif's top). gorge_machines.py leaves it out of its own pieces.
+- **The clock** (engine only, no piece laid): the machinery's tower (gorge_works.py
+  TOWER, (19 930, 17 548)) carries a belfry shaft and a stone clock stage with four
+  dials (worksClock, GORGE_WORKS.clock), seen from the start straight over the gear
+  block; its stack goes up through the copper roof (the steam's mouth moved with it).
+  The hands turn in worksMaterial on `uHubHour` (HUB_TIME, set each frame from the
+  island's hour shown at the top: forced or not), hubTurn modes HAND + 2 x face +
+  minute; the dials (and the airship's portholes) NIGHT_LIT: a warm glow fading in
+  with the night. The tower is drawn in its own mesh too (LOOSE_VARIANTS: its ~2 200
+  vertices out of the ~40 other pieces' vertex shader).
+
 - **Back way in** (`gorge_back.py`, `SEED + 4000`, after `lay_gorge_tunnel`): a road
   (BACK_ROAD, laid by `lay_late_roads`, exported as an approach: not one of ROADS) from
   the desert road at (21 720, 15 509), round the Oasis de Saffraya, to the east flank's

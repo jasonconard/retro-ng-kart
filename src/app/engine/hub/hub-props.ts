@@ -35,7 +35,7 @@ import {
   SLOPED_PROPS,
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
-import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
+import { GLOW, LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
@@ -18882,9 +18882,35 @@ export function propModel(
       new BufferAttribute(new Float32Array(members), 2)
     );
   }
+  if (parts && variant === undefined && LOOSE_VARIANTS[type]) {
+    return withoutVariants(
+      mesh.geometry,
+      marks,
+      Object.keys(LOOSE_VARIANTS[type]).map(Number)
+    );
+  }
   return parts && variant !== undefined
     ? variantModel(mesh.geometry, marks, variant)
     : mesh.geometry;
+}
+
+/**
+ * A type's model without the parts of its variants drawn only in their own mesh
+ * (LOOSE_VARIANTS: those marked with one of their bits, wanted)
+ */
+function withoutVariants(
+  geometry: BufferGeometry,
+  marks: readonly number[],
+  loose: readonly number[]
+): BufferGeometry {
+  const count = geometry.getAttribute("position").count;
+  const kept: number[] = [];
+  for (let i = 0; i < count; i++) {
+    if (!(loose.includes(marks[i * 3] ?? 0) && marks[i * 3 + 1] === 1)) {
+      kept.push(i);
+    }
+  }
+  return keepVertices(geometry, kept);
 }
 
 /**
@@ -18907,6 +18933,14 @@ function variantModel(
       kept.push(i);
     }
   }
+  return keepVertices(geometry, kept);
+}
+
+/** A model of the vertices `kept` only (the old one disposed) */
+function keepVertices(
+  geometry: BufferGeometry,
+  kept: readonly number[]
+): BufferGeometry {
   const model = new BufferGeometry();
   for (const [name, attribute] of Object.entries(geometry.attributes)) {
     const size = attribute.itemSize;
@@ -19425,6 +19459,92 @@ export function propSlot(
 }
 
 /**
+ * The machinery's big pieces (`gorgeworks`, model units, a map px each 1.5 at scale
+ * 100): the variants' bits; the paddle wheel (its axle's height, its radius, half its
+ * width along the model's y, its frames' feet along x; `head`: the frame over it
+ * carrying the shortcut's planks, its cap's top (two lantern posts go on up either
+ * side of the planks)); the propeller (its hub's height, its
+ * blades' radius); the gear block's three gears (centre x, z, pitch radius, teeth,
+ * one turn in s: meshing, a tooth every 2π px of pitch circle)
+ */
+export const GORGE_WORKS = {
+  bits: {
+    wheel: 1,
+    propeller: 2,
+    tower: 4,
+    gears: 8,
+    stand: 16,
+    head: 32,
+    // (the enriched decor: a great gear flat against the rock, its pinion and its
+    // idler meshing with it, the iron frame carrying it off the rock, a tall stack, a
+    // beam engine, a pipes' gantry over the track)
+    cliff: 64,
+    pinion: 128,
+    idler: 256,
+    frame: 512,
+    stack: 1024,
+    engine: 2048,
+    gantry: 4096,
+    // (the airship going round the canyon high over its rims: drawn in its own
+    // mesh, SPLIT_VARIANTS, its foot the loop's centre, gorge_sky.py)
+    airship: 8192,
+  },
+  wheel: { z: 21, radius: 24, half: 4, feet: 13, turn: 18 },
+  head: 58,
+  propeller: { z: 40, radius: 17 },
+  gears: [
+    { x: -7, z: 17, r: 12, teeth: 12, turn: 24 },
+    { x: 11.8, z: 10.2, r: 8, teeth: 8, turn: -16 },
+    { x: 14.2, z: 24, r: 6, teeth: 6, turn: 12 },
+  ],
+  /**
+   * The great gear's train against the rock (its face in the model's x–z plane, front
+   * +y, the rock behind -y): the great gear (centre x, z, pitch radius, teeth, a turn
+   * in s), its pinion meshing at its upper right, its idler at its upper left (the
+   * same pitch, turning the other way); their faces from y 0.6 to 2.6
+   */
+  train: [
+    { x: 0, z: 36, r: 22, teeth: 10, turn: 20 },
+    { x: 27.03, z: 54.93, r: 11, teeth: 5, turn: -10 },
+    { x: -31.9, z: 50.88, r: 13.2, teeth: 6, turn: -12 },
+  ],
+  /** The stack's mouth (its plume's start, gorgesteam) */
+  stackTop: 88,
+  /** The beam engine: a stroke's period (s, a divisor of the hub's clock's wrap), its
+   * beam's pivot (x, z) and swing (rad either way), its boiler's stack's mouth */
+  engine: { period: 3, pivot: [0, 30], swing: 0.3, stack: [-16, -6.5, 34] },
+  /** The gantry: its towers' axes at ± `half` along x, its girder's underside, its
+   * lowest pipe's underside (over the track), its valve's mouth */
+  gantry: { half: 47, girder: 50, under: 45.4, valve: 55 },
+  /**
+   * The tower's clock (worksTower): its stage high over the brass tank on its belfry
+   * shaft (half its side, its floor and its top: seen from the start straight over
+   * the gear block), its four dials' centre's height and radius (a face on each side,
+   * ±x and ±y), its stack's mouth (the steam's, GORGE_STEAM.bits.tower) going up
+   * through the stage's roof
+   */
+  clock: { half: 11, floor: 58, top: 78, z: 68, radius: 8, stack: 97 },
+  /**
+   * The airship (worksAirship, its nose along +y, its envelope's axis at z 0): its
+   * loop round its foot (an ellipse: half its span along x (east) and along y (north),
+   * its height over the foot, model units: scale 150 % at its place, gorge_sky.py
+   * mirrors them), a lap's period (s, a divisor of the hub's clock's wrap), its lean
+   * into the turn and its slow sway and pitch (rad, their periods in s), its
+   * propellers' speed (rad per s of the hub's clock: a turn a second)
+   */
+  airship: {
+    a: 392,
+    b: 312,
+    z: 166,
+    period: 240,
+    lean: 0.06,
+    sway: [0.025, 20],
+    pitch: [0.03, 30],
+    spin: Math.PI * 2,
+  },
+} as const;
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -19434,6 +19554,30 @@ export function propSlot(
  */
 export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   dragonbone: Object.values(DRAGON_BONE.bits),
+  // (Gorge rouage's airship going round the whole canyon, its own sphere; its tower
+  // and its clock, one of it: ~2 200 vertices each only they show, LOOSE_VARIANTS)
+  gorgeworks: [GORGE_WORKS.bits.airship, GORGE_WORKS.bits.tower],
+};
+
+/**
+ * Of the variants drawn in their own mesh (SPLIT_VARIANTS), those whose parts are
+ * left out of their type's mesh (none of its other pieces folds them away in its
+ * vertex shader, each instance), and how far their model's sphere reaches round its
+ * foot if not as the others': [its centre's height, its radius] (model units: Gorge
+ * rouage's airship going round its loop, GORGE_WORKS.airship, its own length and lean
+ * beyond); null: as the others'
+ */
+export const LOOSE_VARIANTS: Record<
+  string,
+  Record<number, [number, number] | null>
+> = {
+  gorgeworks: {
+    [GORGE_WORKS.bits.airship]: [
+      GORGE_WORKS.airship.z,
+      Math.max(GORGE_WORKS.airship.a, GORGE_WORKS.airship.b) + 48,
+    ],
+    [GORGE_WORKS.bits.tower]: null,
+  },
 };
 
 /**
@@ -19737,6 +19881,13 @@ export class PropMaterials {
       sphere.center.set(0, 0, 0);
     } else if (sphere) {
       sphere.radius *= SPINNING[type] ? SPIN_BOUNDS : MOVED_BOUNDS;
+    }
+    // (a piece going round a loop in the shader: its sphere round the whole loop)
+    const loose =
+      variant === undefined ? undefined : LOOSE_VARIANTS[type]?.[variant];
+    if (sphere && loose) {
+      sphere.center.set(0, 0, loose[0]);
+      sphere.radius = loose[1];
     }
     return mesh;
   }
@@ -21091,62 +21242,6 @@ const WORKS_AMBER = "#ffb040";
 const WORKS_CROWD = ["#c8553d", "#e8c15a", "#4f7cac", "#e6e0d0", "#6a994e"];
 
 /**
- * The machinery's big pieces (`gorgeworks`, model units, a map px each 1.5 at scale
- * 100): the variants' bits; the paddle wheel (its axle's height, its radius, half its
- * width along the model's y, its frames' feet along x; `head`: the frame over it
- * carrying the shortcut's planks, its cap's top (two lantern posts go on up either
- * side of the planks)); the propeller (its hub's height, its
- * blades' radius); the gear block's three gears (centre x, z, pitch radius, teeth,
- * one turn in s: meshing, a tooth every 2π px of pitch circle)
- */
-export const GORGE_WORKS = {
-  bits: {
-    wheel: 1,
-    propeller: 2,
-    tower: 4,
-    gears: 8,
-    stand: 16,
-    head: 32,
-    // (the enriched decor: a great gear flat against the rock, its pinion and its
-    // idler meshing with it, the iron frame carrying it off the rock, a tall stack, a
-    // beam engine, a pipes' gantry over the track)
-    cliff: 64,
-    pinion: 128,
-    idler: 256,
-    frame: 512,
-    stack: 1024,
-    engine: 2048,
-    gantry: 4096,
-  },
-  wheel: { z: 21, radius: 24, half: 4, feet: 13, turn: 18 },
-  head: 58,
-  propeller: { z: 40, radius: 17 },
-  gears: [
-    { x: -7, z: 17, r: 12, teeth: 12, turn: 24 },
-    { x: 11.8, z: 10.2, r: 8, teeth: 8, turn: -16 },
-    { x: 14.2, z: 24, r: 6, teeth: 6, turn: 12 },
-  ],
-  /**
-   * The great gear's train against the rock (its face in the model's x–z plane, front
-   * +y, the rock behind -y): the great gear (centre x, z, pitch radius, teeth, a turn
-   * in s), its pinion meshing at its upper right, its idler at its upper left (the
-   * same pitch, turning the other way); their faces from y 0.6 to 2.6
-   */
-  train: [
-    { x: 0, z: 36, r: 22, teeth: 10, turn: 20 },
-    { x: 27.03, z: 54.93, r: 11, teeth: 5, turn: -10 },
-    { x: -31.9, z: 50.88, r: 13.2, teeth: 6, turn: -12 },
-  ],
-  /** The stack's mouth (its plume's start, gorgesteam) */
-  stackTop: 88,
-  /** The beam engine: a stroke's period (s, a divisor of the hub's clock's wrap), its
-   * beam's pivot (x, z) and swing (rad either way), its boiler's stack's mouth */
-  engine: { period: 3, pivot: [0, 30], swing: 0.3, stack: [-16, -6.5, 34] },
-  /** The gantry: its towers' axes at ± `half` along x, its girder's underside, its
-   * lowest pipe's underside (over the track), its valve's mouth */
-  gantry: { half: 47, girder: 50, under: 45.4, valve: 55 },
-} as const;
-/**
  * The small pieces' bits (`gorgeprop`); a pipe run's section's length (along x)
  */
 export const GORGE_PROP = {
@@ -21415,20 +21510,34 @@ function worksPropeller(b: LowPolyBuilder) {
   }
 }
 
-/** The tower: a stone base, a brass tank, a copper roof, its stack, lit windows */
+/**
+ * The tower: a stone base, a brass tank, its clock's stage over it (worksClock), its
+ * stack going up through the stage's copper roof, lit windows
+ */
 function worksTower(b: LowPolyBuilder) {
+  const { clock } = GORGE_WORKS;
   column(b, -4, 18, 9.4, 8.2, 8, TUNNEL_STONE, TUNNEL_STONE_DARK);
   column(b, 18, 19.4, 10.4, 10.4, 8, WORKS_WOOD_DARK, WORKS_WOOD);
   column(b, 19.4, 40, 7.4, 7.4, 8, GORGE_BRASS);
   for (const z of [24, 34]) {
     column(b, z, z + 1.2, 7.8, 7.8, 8, GORGE_BRASS_DARK);
   }
-  column(b, 40, 41.4, 8.6, 8.6, 8, WORKS_COPPER_DARK);
-  column(b, 41.4, 52, 8.2, 0.6, 8, WORKS_COPPER);
-  b.prism([0, 0, 52], [0, 0, 57], 0.5, 0.2, 4, WORKS_IRON);
-  // (the stack beside it, its dark cap)
-  b.prism([-6.2, -5.2, 19], [-6.2, -5.2, 62], 2.1, 1.7, 6, WORKS_IRON_LIGHT);
-  b.prism([-6.2, -5.2, 62], [-6.2, -5.2, 64.5], 2.5, 2.5, 6, WORKS_IRON);
+  column(b, 39.4, 41.4, 8.6, 8.6, 8, WORKS_COPPER_DARK);
+  // (the belfry's shaft up to the clock: stone, a brass band half way)
+  column(b, 41.4, clock.floor, 6, 5.6, 8, TUNNEL_STONE, TUNNEL_STONE_DARK);
+  column(b, 49, 50.2, 6.3, 6.3, 8, GORGE_BRASS_DARK);
+  worksClock(b);
+  // (the stack beside it, up through the stage, its dark cap)
+  const top = clock.stack - 2.5;
+  b.prism([-6.2, -5.2, 19], [-6.2, -5.2, top], 2.1, 1.7, 6, WORKS_IRON_LIGHT);
+  b.prism(
+    [-6.2, -5.2, top],
+    [-6.2, -5.2, clock.stack],
+    2.5,
+    2.5,
+    6,
+    WORKS_IRON
+  );
   // (the door, the windows lit at night, the lantern over the door)
   const face = 9.4 * Math.cos(Math.PI / 8) - 0.3;
   quad(
@@ -21479,6 +21588,343 @@ function worksTower(b: LowPolyBuilder) {
   // (a pipe down its side into the ground)
   worksBeam(b, [6.4, -4.6, 30], [9.6, -6.6, 30], 0.9, WORKS_COPPER);
   worksBeam(b, [9.6, -6.6, 30.6], [9.6, -6.6, -3], 0.9, WORKS_COPPER);
+}
+
+/**
+ * `n` propeller blades round (cx, y, cz), in the model's x–z plane (their axis along
+ * y), out to r, a little twisted
+ */
+function worksBlades(
+  b: LowPolyBuilder,
+  cx: number,
+  y: number,
+  cz: number,
+  r: number,
+  n: number,
+  color: string
+) {
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + 0.4;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const at = (along: number, across: number, dy: number): Vec => [
+      cx + c * along - s * across,
+      y + dy,
+      cz + s * along + c * across,
+    ];
+    quad(
+      b,
+      at(0.4, -0.35, 0),
+      at(r, -0.7, -0.3),
+      at(r, 0.7, 0.3),
+      at(0.4, 0.35, 0),
+      color,
+      false,
+      true
+    );
+  }
+}
+
+/**
+ * The airship (GORGE_WORKS.airship), its nose along +y, its envelope's axis at z 0:
+ * a spindle of pale and ochre canvas gores ringed with brass, a brass nose, four red
+ * canvas fins at its tail and a pusher propeller; under it its wooden gondola on its
+ * cables, brass portholes on its sides lit softly at night (NIGHT_LIT), an amber
+ * lantern at its bow, two propellers on brass outriggers. Its propellers turn
+ * (turning); the whole of it goes round its loop in the shader (worksMaterial)
+ */
+function worksAirship(b: LowPolyBuilder) {
+  const { spin } = GORGE_WORKS.airship;
+  // The envelope: stations from the nose (+y) to the tail, gores round it
+  const stations: [number, number][] = [
+    [34, 1.2],
+    [30, 5.6],
+    [24, 8.4],
+    [16, 9.8],
+    [6, 10.2],
+    [-6, 10],
+    [-16, 9],
+    [-24, 7],
+    [-30, 4.6],
+    [-34, 1.4],
+  ];
+  const sides = 10;
+  const ring = (y: number, r: number, k: number): Vec => {
+    const a = (k / sides) * Math.PI * 2;
+    return [Math.cos(a) * r, y, Math.sin(a) * r];
+  };
+  for (let i = 0; i + 1 < stations.length; i++) {
+    const [y0, r0] = stations[i];
+    const [y1, r1] = stations[i + 1];
+    for (let k = 0; k < sides; k++) {
+      quad(
+        b,
+        ring(y0, r0, k),
+        ring(y0, r0, k + 1),
+        ring(y1, r1, k + 1),
+        ring(y1, r1, k),
+        k % 2 ? WORKS_CANVAS : WORKS_CANVAS_SHADE
+      );
+    }
+  }
+  // (its brass bands round it)
+  for (const i of [2, 4, 6]) {
+    const [y, r] = stations[i];
+    for (let k = 0; k < sides; k++) {
+      quad(
+        b,
+        ring(y + 0.5, r + 0.2, k),
+        ring(y + 0.5, r + 0.2, k + 1),
+        ring(y - 0.5, r + 0.2, k + 1),
+        ring(y - 0.5, r + 0.2, k),
+        GORGE_BRASS
+      );
+    }
+  }
+  // (its nose, its tail closed)
+  for (let k = 0; k < sides; k++) {
+    b.tri(ring(34, 1.2, k), ring(34, 1.2, k + 1), [0, 36, 0], GORGE_BRASS);
+    b.tri(ring(-34, 1.4, k + 1), ring(-34, 1.4, k), [0, -34.6, 0], GORGE_BRASS);
+  }
+  // The four fins at its tail, their spars
+  for (const [c, s] of [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ]) {
+    const at = (y: number, out: number): Vec => [c * out, y, s * out];
+    quad(
+      b,
+      at(-31, 4),
+      at(-21, 7.6),
+      at(-27, 13.2),
+      at(-33.4, 12.4),
+      WORKS_CANVAS_RED,
+      false,
+      true
+    );
+    worksBeam(b, at(-21, 7.6), at(-27, 13.2), 0.25, GORGE_BRASS_DARK);
+    worksBeam(b, at(-27, 13.2), at(-33.4, 12.4), 0.25, GORGE_BRASS_DARK);
+  }
+  // (the pusher propeller behind its tail)
+  b.prism([0, -34.4, 0], [0, -37.4, 0], 0.7, 0.5, 6, GORGE_BRASS_DARK);
+  turning(b, 0, 0, spin, () =>
+    worksBlades(b, 0, -37, 0, 5, 4, WORKS_WOOD_DARK)
+  );
+  // The gondola: a wooden cabin, its floor, its brass rail
+  b.box([0, 1, -17.2], 6.4, 20, 4.8, 0, WORKS_WOOD);
+  quad(
+    b,
+    [-3.2, -9, -17.2],
+    [3.2, -9, -17.2],
+    [3.2, 11, -17.2],
+    [-3.2, 11, -17.2],
+    WORKS_WOOD_DARK
+  );
+  b.box([0, 1, -12.6], 7, 20.6, 0.6, 0, GORGE_BRASS);
+  b.box([0, 1, -17.6], 6.8, 20.4, 0.6, 0, GORGE_BRASS_DARK);
+  // (its cables up to the envelope)
+  for (const [x, y] of [
+    [-2.8, -7],
+    [2.8, -7],
+    [-2.8, 9],
+    [2.8, 9],
+  ]) {
+    worksBeam(b, [x, y, -12.2], [x * 1.5, y * 1.15, -8.6], 0.16, WORKS_IRON);
+  }
+  // (its portholes on both sides, lit softly at night)
+  for (const side of [1, -1]) {
+    for (const y of [-5.5, -1, 3.5, 8]) {
+      const c: Vec = [side * 3.25, y, -14.8];
+      worksRing(b, c, side, 0, 1.15, 1.6, 8, GORGE_BRASS);
+      moving(b, 0, 0, NIGHT_LIT, () =>
+        disc(b, [c[0] + side * 0.02, c[1], c[2]], side, 0, 1.15, 8, WINDOW_DARK)
+      );
+    }
+    // (an outrigger aft, its propeller)
+    const hub: Vec = [side * 10.4, -7, -13.4];
+    worksBeam(b, [side * 3.2, -5, -15], hub, 0.35, GORGE_BRASS);
+    worksBeam(b, [side * 3.2, -9, -13], hub, 0.3, GORGE_BRASS_DARK);
+    b.prism(
+      [hub[0], -5.6, hub[2]],
+      [hub[0], -9.2, hub[2]],
+      0.8,
+      0.6,
+      6,
+      GORGE_BRASS
+    );
+    turning(b, hub[0], hub[2], side * spin, () =>
+      worksBlades(b, hub[0], -9, hub[2], 3.8, 3, WORKS_WOOD_DARK)
+    );
+  }
+  // (its lantern at the bow)
+  worksBeam(b, [0, 11, -14], [0, 12.6, -14], 0.2, WORKS_IRON);
+  worksGlow(b, [0, 12.6, -16.6], 1.7, 1.7, 2);
+  b.pyramid([0, 12.6, -14.6], 2.4, 0.9, 0, WORKS_IRON);
+  // (and a riding light at the top fin's tip)
+  worksGlow(b, [0, -30, 13.3], 1.1, 1.1, 1.2);
+}
+
+/** The clock's dial, cream: lit softly at night (NIGHT_LIT), never grained */
+const WORKS_DIAL = "#f1e8cc";
+
+/**
+ * A flat ring at c, its face turned along (nx, ny) (a unit vector in the ground's
+ * plane), from radius r0 to r1, `sides` quads round
+ */
+function worksRing(
+  b: LowPolyBuilder,
+  c: Vec,
+  nx: number,
+  ny: number,
+  r0: number,
+  r1: number,
+  sides: number,
+  color: string
+) {
+  const at = (k: number, r: number): Vec => {
+    const a = (k / sides) * Math.PI * 2;
+    return [
+      c[0] - ny * Math.cos(a) * r,
+      c[1] + nx * Math.cos(a) * r,
+      c[2] + Math.sin(a) * r,
+    ];
+  };
+  for (let k = 0; k < sides; k++) {
+    quad(
+      b,
+      at(k, r0),
+      at(k + 1, r0),
+      at(k + 1, r1),
+      at(k, r1),
+      color,
+      false,
+      true
+    );
+  }
+}
+
+/**
+ * The tower's clock (GORGE_WORKS.clock): a square stone stage over the tank, its brass
+ * bands, corners and brackets, its copper roof and finial; on each of its four sides a
+ * dial in a brass frame, twelve brass marks (longer at 12, 3, 6 and 9), the hour and
+ * the minute hands turned in the shader by the island's hour (worksMaterial: HAND +
+ * 2 × the face + 1 for the minutes), the dial lit softly at night (NIGHT_LIT)
+ */
+function worksClock(b: LowPolyBuilder) {
+  const { half, floor, top, z, radius } = GORGE_WORKS.clock;
+  const corner = half * Math.SQRT2;
+  column(
+    b,
+    floor,
+    top,
+    corner,
+    corner,
+    4,
+    TUNNEL_STONE_LIGHT,
+    WORKS_COPPER_DARK
+  );
+  // (its floor under the overhang, seen from below)
+  quad(
+    b,
+    [-half, -half, floor],
+    [-half, half, floor],
+    [half, half, floor],
+    [half, -half, floor],
+    TUNNEL_STONE_DARK
+  );
+  column(b, floor, floor + 1, corner + 0.6, corner + 0.6, 4, GORGE_BRASS_DARK);
+  column(b, top - 1, top, corner + 0.8, corner + 0.8, 4, GORGE_BRASS);
+  for (const [sx, sy] of [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ]) {
+    b.prism(
+      [sx * (half + 0.1), sy * (half + 0.1), floor + 1],
+      [sx * (half + 0.1), sy * (half + 0.1), top - 1],
+      0.9,
+      0.9,
+      4,
+      GORGE_BRASS_DARK
+    );
+  }
+  // (its roof, its finial)
+  b.pyramid([0, 0, top], (half + 1) * 2, 9.5, 0, WORKS_COPPER);
+  b.prism([0, 0, top + 9], [0, 0, top + 14], 0.5, 0.2, 4, WORKS_IRON);
+  b.blob([0, 0, top + 10.4], 0.9, 0.9, GORGE_BRASS, 0.05);
+  const faces: [number, number][] = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ];
+  faces.forEach(([nx, ny], face) => {
+    // (a bracket under the overhang, the shaft to the stage's floor)
+    worksBeam(
+      b,
+      [nx * 5.4, ny * 5.4, floor - 7],
+      [nx * (half - 0.6), ny * (half - 0.6), floor],
+      0.5,
+      GORGE_BRASS_DARK
+    );
+    // (u: across the face, as disc's; off: out of the wall)
+    const at = (u: number, v: number, off: number): Vec => [
+      nx * (half + off) - ny * u,
+      ny * (half + off) + nx * u,
+      z + v,
+    ];
+    worksRing(b, at(0, 0, 0.12), nx, ny, radius, radius + 1.1, 16, GORGE_BRASS);
+    moving(b, 0, 0, NIGHT_LIT, () =>
+      disc(b, at(0, 0, 0.06), nx, ny, radius, 16, WORKS_DIAL)
+    );
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const long = k % 3 === 0;
+      const [r0, r1, w] = (long ? [0.7, 0.94, 0.06] : [0.81, 0.94, 0.035]).map(
+        (k) => k * radius
+      );
+      const [cu, cv] = [Math.sin(a), Math.cos(a)];
+      quad(
+        b,
+        at(cu * r0 - cv * w, cv * r0 + cu * w, 0.16),
+        at(cu * r0 + cv * w, cv * r0 - cu * w, 0.16),
+        at(cu * r1 + cv * w, cv * r1 - cu * w, 0.16),
+        at(cu * r1 - cv * w, cv * r1 + cu * w, 0.16),
+        GORGE_BRASS_DARK,
+        false,
+        true
+      );
+    }
+    // (the hands at rest pointing up, at 12: the hour's short and wide, the
+    // minutes' long and thin, over it; their axis across the face at its centre)
+    for (const [minute, length, w, off] of [
+      [0, 0.58 * radius, 0.08 * radius, 0.24],
+      [1, 0.87 * radius, 0.05 * radius, 0.32],
+    ]) {
+      moving(b, 0, z, HAND + face * 2 + minute, () => {
+        quad(
+          b,
+          at(-w, -1.3, off),
+          at(w, -1.3, off),
+          at(w * 0.6, length, off),
+          at(-w * 0.6, length, off),
+          WORKS_IRON,
+          false,
+          true
+        );
+        b.tri(
+          at(-w * 1.3, length - 1.1, off),
+          at(w * 1.3, length - 1.1, off),
+          at(0, length + 0.6, off),
+          WORKS_IRON,
+          true
+        );
+      });
+    }
+    disc(b, at(0, 0, 0.4), nx, ny, 0.7, 6, GORGE_BRASS);
+  });
 }
 
 /**
@@ -21723,6 +22169,7 @@ function gorgeWorksBits(b: LowPolyBuilder, part: PropPart) {
   part(bits.stack, 1, 0, () => worksStack(b));
   worksEngine(b, part);
   worksGantry(b, part);
+  part(bits.airship, 1, 0, () => worksAirship(b));
 }
 
 /** A lantern: an amber box glowing under its cap, at c */
@@ -21972,6 +22419,15 @@ const WORKS_GRAIN: Readonly<Record<string, number>> = {
 const ROCK = 200;
 const SLIDE_Z = 300;
 const SLIDE_X = 400;
+/**
+ * (worksMaterial, hubTurn's third number) NIGHT_LIT: a face lit softly at night (the
+ * clock's dials), not moved; HAND + 2 × face + minute: a clock's hand turned by the
+ * island's hour (uHubHour) round the axis across its face at (hubTurn.x, hubTurn.y):
+ * along x and z for the faces ±y (0, 1), along y and z for the faces ±x (2, 3); its
+ * hours' (0: two turns a day) or its minutes' (1: a turn an hour)
+ */
+export const NIGHT_LIT = 480;
+export const HAND = 500;
 /** A rocking part's swing (rad either way: worksMaterial) */
 const ROCK_SWING = 0.3;
 
@@ -22608,7 +23064,9 @@ function gorgeSteamParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.stack, 1, 0, () =>
     puffs(b, [0, 0, stackTop + 1], kinds.plume, 6, 4.2)
   );
-  part(bits.tower, 1, 0, () => puffs(b, [-6.2, -5.2, 65], kinds.plume, 4, 3));
+  part(bits.tower, 1, 0, () =>
+    puffs(b, [-6.2, -5.2, GORGE_WORKS.clock.stack + 0.5], kinds.plume, 4, 3)
+  );
   part(bits.block, 1, 0, () =>
     puffs(b, [-12, -2.4, 36.4], kinds.plume, 3, 2.2)
   );
@@ -24733,18 +25191,47 @@ function gorgeMineBits(b: LowPolyBuilder, part: PropPart) {
  * the gears: steady, meshing) or by the wind (the propellers, each at its own angle)
  */
 function worksMaterial(): MeshBasicMaterial {
+  const ship = GORGE_WORKS.airship;
+  // (the loop's numbers precise enough that the hub's clock's wrap jumps nothing)
+  const glsl = (v: number) => v.toFixed(6);
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     withMaterialGrain({
       key: "-part-turn",
       patch: (shader) => {
         patchParts(shader);
+        shader.uniforms["uHubHour"] = HUB_TIME.uHubHour;
         shader.vertexShader = shader.vertexShader
-          .replace("void main() {", "attribute vec3 hubTurn;\nvoid main() {")
+          .replace(
+            "void main() {",
+            "attribute vec3 hubTurn;\nuniform float uHubHour;\nvoid main() {"
+          )
           .replace(
             "float hubBit =",
             /* glsl */ `float hubTurnMode = hubTurn.z;
-            if (hubTurnMode > ${SLIDE_Z.toFixed(1)}) {
+            if (hubTurnMode > ${(HAND - 0.5).toFixed(1)}) {
+              // (a clock's hand: the island's hour, clockwise as its face is seen)
+              float hubK = hubTurnMode - ${HAND.toFixed(1)};
+              float hubFace = floor(hubK * 0.5 + 0.01);
+              float hubHand = 6.2831853 * mix(uHubHour / 12.0, fract(uHubHour),
+                step(0.5, hubK - 2.0 * hubFace));
+              hubHand *= abs(hubFace - 1.5) < 1.0 ? -1.0 : 1.0;
+              float hubOnX = step(1.5, hubFace);
+              vec2 hubArm = vec2(mix(transformed.x, transformed.y, hubOnX),
+                transformed.z) - hubTurn.xy;
+              vec2 hubNow = hubTurn.xy + vec2(
+                hubArm.x * cos(hubHand) - hubArm.y * sin(hubHand),
+                hubArm.x * sin(hubHand) + hubArm.y * cos(hubHand));
+              transformed = vec3(mix(hubNow.x, transformed.x, hubOnX),
+                mix(transformed.y, hubNow.x, hubOnX), hubNow.y);
+            } else if (hubTurnMode > ${(NIGHT_LIT - 0.5).toFixed(1)}) {
+              // (lit softly as the night falls: a warm glow, never darkened)
+              float hubLit = smoothstep(0.1, 0.7, uNight);
+              if (hubLit > 0.0) {
+                vColor.rgb = vec3(${GLOW.toFixed(1)}, 0.0, 0.0)
+                  + mix(vColor.rgb * 0.3, vec3(1.0, 0.84, 0.56), hubLit);
+              }
+            } else if (hubTurnMode > ${SLIDE_Z.toFixed(1)}) {
               // (a slide along z or x, on the hub's clock)
               float hubSlideX = step(${SLIDE_X.toFixed(1)}, hubTurnMode);
               float hubSlide = hubTurn.x * sin((hubTurnMode - mix(
@@ -24763,6 +25250,27 @@ function worksMaterial(): MeshBasicMaterial {
               float hubTurnSin = sin(hubTurnAngle);
               transformed.x = hubTurn.x + hubTurnArm.x * hubTurnCos - hubTurnArm.y * hubTurnSin;
               transformed.z = hubTurn.y + hubTurnArm.x * hubTurnSin + hubTurnArm.y * hubTurnCos;
+            }
+            if (abs(hubPart.x - ${GORGE_WORKS.bits.airship.toFixed(1)}) < 0.5) {
+              // (the airship round its loop: leaning into the turn, swaying and
+              // pitching a little, its nose along the way)
+              float hubLap = uHubTime * ${glsl((Math.PI * 2) / ship.period)};
+              vec2 hubAt = vec2(${glsl(ship.a)} * cos(hubLap), ${glsl(ship.b)} * sin(hubLap));
+              vec2 hubWay = vec2(${glsl(-ship.a)} * sin(hubLap), ${glsl(ship.b)} * cos(hubLap));
+              float hubHead = atan(hubWay.y, hubWay.x) - 1.5707963;
+              float hubLean = ${glsl(ship.lean)} + ${glsl(ship.sway[0])}
+                * sin(uHubTime * ${glsl((Math.PI * 2) / ship.sway[1])});
+              float hubPitch = ${glsl(ship.pitch[0])}
+                * sin(uHubTime * ${glsl((Math.PI * 2) / ship.pitch[1])});
+              vec3 hubQ = transformed;
+              hubQ.xz = vec2(hubQ.x * cos(hubLean) - hubQ.z * sin(hubLean),
+                hubQ.x * sin(hubLean) + hubQ.z * cos(hubLean));
+              hubQ.yz = vec2(hubQ.y * cos(hubPitch) - hubQ.z * sin(hubPitch),
+                hubQ.y * sin(hubPitch) + hubQ.z * cos(hubPitch));
+              transformed = vec3(
+                hubQ.x * cos(hubHead) - hubQ.y * sin(hubHead) + hubAt.x,
+                hubQ.x * sin(hubHead) + hubQ.y * cos(hubHead) + hubAt.y,
+                hubQ.z + ${glsl(ship.z)});
             }
             float hubBit =`
           );
