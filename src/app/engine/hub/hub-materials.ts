@@ -13,9 +13,9 @@ import {
 import { GRAIN_ALONG } from "../world/lowpoly";
 
 /**
- * Pixel-art materials on a few props' faces (an essay, Gorge rouage's: the mine's
- * timbers and wagons, the great gears and their iron, the foundry's bricks): a grain
- * of wood, brass, verdigris copper, riveted iron, brick or rock over their own colors.
+ * Pixel-art materials on Gorge rouage's decor (its machinery, places and mine: the
+ * hub-props.ts tables WORKS_GRAIN, HOUSE_GRAIN, MINE_GRAIN): a grain of wood, brass,
+ * verdigris copper, riveted iron, brick or rock over their own colors.
  *
  * No texture coordinates: a face marked with a material (`hubMaterial`, a vertex
  * attribute: the LowPolyBuilder's `material` or `materialOf` when it was built; 0
@@ -51,6 +51,13 @@ const LAYERS = 6;
 export const GRAIN_PX = 0.6;
 /** How much the motif shows (0: the plain color, 1: its full contrast) */
 export const GRAIN_STRENGTH = 0.7;
+/**
+ * The streaked rock's texel this many times larger, its motif this much of the
+ * others' strength: wide soft strata (at the wood's scale and contrast, a mine's rock
+ * walls read as planks)
+ */
+export const GRAIN_ROCK_SCALE = 2;
+export const GRAIN_ROCK_STRENGTH = 0.6;
 /**
  * On the dark colors, the motif's swing added as well (linear light, at most): its
  * relief on a near-black iron, faded out over GRAIN_DARK_UNDER (linear luminance)
@@ -209,12 +216,17 @@ function patchMaterialGrain(shader: WebGLProgramParametersWithUniforms) {
           hubGrainDu = hubGrainDu.yx;
           hubGrainDv = hubGrainDv.yx;
         }
-        hubGrainUv *= uHubGrain.x;
-        hubGrainDu *= uHubGrain.x;
-        hubGrainDv *= uHubGrain.x;
+        // (the rock's strata wider and softer: at the wood's scale and contrast they
+        // read as planks on a mine's walls)
+        float hubGrainRock = step(${(MATERIAL.rock - 1.5).toFixed(1)}, hubGrainLayer);
+        float hubGrainScale = uHubGrain.x * mix(1.0, ${(1 / GRAIN_ROCK_SCALE).toFixed(3)}, hubGrainRock);
+        hubGrainUv *= hubGrainScale;
+        hubGrainDu *= hubGrainScale;
+        hubGrainDv *= hubGrainScale;
         // (the texels a screen pixel spans: faded out as they crowd, no shimmer)
         float hubGrainFoot = max(length(hubGrainDu), length(hubGrainDv)) * ${SIDE.toFixed(1)};
-        float hubGrainK = uHubGrain.y * (1.0 - smoothstep(0.8, 2.5, hubGrainFoot));
+        float hubGrainK = uHubGrain.y * (1.0 - smoothstep(0.8, 2.5, hubGrainFoot))
+          * mix(1.0, ${GRAIN_ROCK_STRENGTH.toFixed(2)}, hubGrainRock);
         if (hubGrainK > 0.0) {
           float hubGrainF = textureGrad(uHubMaterials,
             vec3(hubGrainUv, hubGrainLayer), hubGrainDu, hubGrainDv).r * 2.0;

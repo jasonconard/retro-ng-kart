@@ -1,4 +1,10 @@
-import { MeshBasicMaterial, ShaderChunk, ShaderLib } from "three";
+import {
+  Color,
+  LinearSRGBColorSpace,
+  MeshBasicMaterial,
+  ShaderChunk,
+  ShaderLib,
+} from "three";
 import type { WebGLProgramParametersWithUniforms } from "three";
 import { describe, expect, it } from "vitest";
 import { GRAIN_ALONG, LowPolyBuilder } from "../world/lowpoly";
@@ -11,6 +17,33 @@ function materials(type: string): Set<number> {
   return new Set(
     attribute ? [...attribute.array].map((m) => m % GRAIN_ALONG) : []
   );
+}
+
+/**
+ * Those of the colors found on a model's faces marked with a material (a face's color
+ * is its own times its jitter, ±3 %, and its gain: matched by its proportions)
+ */
+function markedColors(type: string, colors: readonly string[]): string[] {
+  const geometry = propModel(type);
+  const color = geometry?.getAttribute("color");
+  const marks = geometry?.getAttribute("hubMaterial");
+  const found = new Set<string>();
+  for (const hex of colors) {
+    const c = new Color().setStyle(hex, LinearSRGBColorSpace);
+    for (let i = 0; i < (color?.count ?? 0); i++) {
+      const k = [
+        (color?.getX(i) ?? 0) / c.r,
+        (color?.getY(i) ?? 0) / c.g,
+        (color?.getZ(i) ?? 0) / c.b,
+      ];
+      const like =
+        Math.max(...k) - Math.min(...k) < 0.01 && k[0] > 0.95 && k[0] < 1.45;
+      if (like && (marks?.getX(i) ?? 0) !== 0) {
+        found.add(hex);
+      }
+    }
+  }
+  return [...found];
 }
 
 /** A three.js shader with its includes written out */
@@ -65,15 +98,43 @@ const WOOD = "#8a5a2b";
 const IRON = "#333333";
 
 describe("the pixel-art materials (Gorge rouage's essay)", () => {
-  it("mark the mine's timbers and wagons, the gears, the foundry's bricks", () => {
+  it("mark all of Gorge rouage's decor in its own materials", () => {
+    // (the mine: timbers, iron, its rock and its ore)
     expect(materials("gorgemine")).toEqual(
-      new Set([MATERIAL.none, MATERIAL.wood, MATERIAL.iron])
+      new Set([
+        MATERIAL.none,
+        MATERIAL.wood,
+        MATERIAL.iron,
+        MATERIAL.rock,
+        MATERIAL.copper,
+      ])
     );
-    const works = materials("gorgeworks");
-    for (const m of [MATERIAL.brass, MATERIAL.copper, MATERIAL.iron]) {
-      expect(works.has(m)).toBe(true);
+    // (the machinery and its props: brass, copper, iron, wood, bricks and stone)
+    const metals = [MATERIAL.brass, MATERIAL.copper, MATERIAL.iron];
+    for (const type of ["gorgeworks", "gorgeprop"]) {
+      expect(materials(type), type).toEqual(
+        new Set([MATERIAL.none, ...metals, MATERIAL.wood, MATERIAL.brick])
+      );
     }
-    expect(materials("gorgehouse").has(MATERIAL.brick)).toBe(true);
+    // (the places: the tower-houses' stone in courses, no rock)
+    expect(materials("gorgehouse")).toEqual(
+      new Set([MATERIAL.none, ...metals, MATERIAL.wood, MATERIAL.brick])
+    );
+  });
+
+  // (the glass, the plaster, the canvas, the crowds, the boards, the gauges, the
+  // steam, the water and the greens: their colors in no table)
+  it("leave the glass, the plaster, the fabrics and the boards plain", () => {
+    for (const [type, plain] of [
+      ["gorgehouse", ["#3c4a5a", "#e9dcc0", "#4fc4b4", "#5fa040"]],
+      ["gorgeworks", ["#e6d8b2", "#a84a30", "#c4382e", "#ece6d2", "#231e1c"]],
+      ["gorgemine", ["#2e2118", "#1a1410", "#e3a06a", "#55646c"]],
+    ] as const) {
+      expect(markedColors(type, plain), type).toEqual([]);
+    }
+    // (the match finding the marked ones: the brass, the tower-houses' stone)
+    expect(markedColors("gorgeworks", ["#b8903c"])).toEqual(["#b8903c"]);
+    expect(markedColors("gorgehouse", ["#a9825e"])).toEqual(["#a9825e"]);
   });
 
   it("leave the other props without the attribute", () => {

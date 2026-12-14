@@ -21686,34 +21686,25 @@ function worksStand(b: LowPolyBuilder) {
 }
 
 /**
- * The machinery's pixel-art grain by color (hub-materials.ts), on the essay's pieces
- * only: the gear block, the great gear's train and its frame, the pipe runs and risers
- * (brass, verdigris copper, riveted iron, their timbers)
+ * Draws a model's parts with a pixel-art grain by color (hub-materials.ts: WORKS_GRAIN,
+ * HOUSE_GRAIN, MINE_GRAIN), the colors left out of the table plain
  */
-const WORKS_GRAIN: Readonly<Record<string, number>> = {
-  [GORGE_BRASS]: MATERIAL.brass,
-  [GORGE_BRASS_DARK]: MATERIAL.brass,
-  [WORKS_COPPER]: MATERIAL.copper,
-  [WORKS_COPPER_DARK]: MATERIAL.copper,
-  [WORKS_IRON]: MATERIAL.iron,
-  [WORKS_IRON_LIGHT]: MATERIAL.iron,
-  [WORKS_WOOD]: MATERIAL.wood,
-  [WORKS_WOOD_DARK]: MATERIAL.wood,
-  [WORKS_WOOD_LIGHT]: MATERIAL.wood,
-};
-
-/** Draws with a pixel-art grain by color (WORKS_GRAIN, FOUNDRY_GRAIN) */
 function grained(
   b: LowPolyBuilder,
   grain: Readonly<Record<string, number>>,
   draw: () => void
 ) {
+  const before = b.materialOf;
   b.materialOf = grain;
   draw();
-  b.materialOf = null;
+  b.materialOf = before;
 }
 
 function gorgeWorksParts(b: LowPolyBuilder, part: PropPart) {
+  grained(b, WORKS_GRAIN, () => gorgeWorksBits(b, part));
+}
+
+function gorgeWorksBits(b: LowPolyBuilder, part: PropPart) {
   const { bits, wheel, propeller } = GORGE_WORKS;
   // (the wheel under the shortcut wears both bits: its frame's head too)
   part(bits.wheel, 1, 0, () => worksWheelFrame(b));
@@ -21726,9 +21717,9 @@ function gorgeWorksParts(b: LowPolyBuilder, part: PropPart) {
     turning(b, 0, propeller.z, 100 + SPIN_SPEED, () => worksPropeller(b))
   );
   part(bits.tower, 1, 0, () => worksTower(b));
-  grained(b, WORKS_GRAIN, () => worksGearBlock(b, part));
+  worksGearBlock(b, part);
   part(bits.stand, 1, 0, () => worksStand(b));
-  grained(b, WORKS_GRAIN, () => worksTrain(b, part));
+  worksTrain(b, part);
   part(bits.stack, 1, 0, () => worksStack(b));
   worksEngine(b, part);
   worksGantry(b, part);
@@ -21742,56 +21733,49 @@ function worksLantern(b: LowPolyBuilder, c: Vec) {
 }
 
 function gorgePropParts(b: LowPolyBuilder, part: PropPart) {
+  grained(b, WORKS_GRAIN, () => gorgePropBits(b, part));
+}
+
+function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   const { bits, pipe } = GORGE_PROP;
   // A pipe run's section along x: a brass main and a copper line on two iron trestles
-  part(bits.pipe, 1, 0, () =>
-    grained(b, WORKS_GRAIN, () => {
+  part(bits.pipe, 1, 0, () => {
+    b.prism([-pipe / 2, 0, 8.4], [pipe / 2, 0, 8.4], 1.8, 1.8, 6, GORGE_BRASS);
+    b.prism(
+      [-pipe / 2, 1.5, 11.4],
+      [pipe / 2, 1.5, 11.4],
+      0.7,
+      0.7,
+      4,
+      WORKS_COPPER
+    );
+    for (const x of [-pipe / 2 + 0.5, pipe / 2 - 0.5]) {
       b.prism(
-        [-pipe / 2, 0, 8.4],
-        [pipe / 2, 0, 8.4],
-        1.8,
-        1.8,
+        [x - 0.5, 0, 8.4],
+        [x + 0.5, 0, 8.4],
+        2.4,
+        2.4,
         6,
-        GORGE_BRASS
+        GORGE_BRASS_DARK
       );
-      b.prism(
-        [-pipe / 2, 1.5, 11.4],
-        [pipe / 2, 1.5, 11.4],
-        0.7,
-        0.7,
-        4,
-        WORKS_COPPER
-      );
-      for (const x of [-pipe / 2 + 0.5, pipe / 2 - 0.5]) {
-        b.prism(
-          [x - 0.5, 0, 8.4],
-          [x + 0.5, 0, 8.4],
-          2.4,
-          2.4,
-          6,
-          GORGE_BRASS_DARK
-        );
+    }
+    for (const x of [-7, 7]) {
+      for (const y of [-2.2, 2.2]) {
+        worksBeam(b, [x, y, -2], [x, 0, 7], 0.45, WORKS_IRON);
       }
-      for (const x of [-7, 7]) {
-        for (const y of [-2.2, 2.2]) {
-          worksBeam(b, [x, y, -2], [x, 0, 7], 0.45, WORKS_IRON);
-        }
-      }
-    })
-  );
+    }
+  });
   // A riser up the rock behind it (-y): its valve's wheel, its elbow into the cliff
-  part(bits.riser, 1, 0, () =>
-    grained(b, WORKS_GRAIN, () => {
-      b.prism([0, 0, -2], [0, 0, 30], 1.8, 1.8, 6, GORGE_BRASS);
-      b.prism([0, 0, 29.4], [0, -9, 32], 1.8, 1.8, 6, GORGE_BRASS);
-      for (const z of [0, 14, 28]) {
-        b.prism([0, 0, z], [0, 0, z + 1], 2.4, 2.4, 6, GORGE_BRASS_DARK);
-      }
-      b.prism([0, 1.8, 9], [0, 3.4, 9], 0.5, 0.5, 4, WORKS_IRON);
-      disc(b, [0, 3.4, 9], 0, 1, 2.6, 8, WORKS_COPPER);
-      worksBeam(b, [0, -1, 20], [0, -8, 20], 0.5, WORKS_IRON);
-    })
-  );
+  part(bits.riser, 1, 0, () => {
+    b.prism([0, 0, -2], [0, 0, 30], 1.8, 1.8, 6, GORGE_BRASS);
+    b.prism([0, 0, 29.4], [0, -9, 32], 1.8, 1.8, 6, GORGE_BRASS);
+    for (const z of [0, 14, 28]) {
+      b.prism([0, 0, z], [0, 0, z + 1], 2.4, 2.4, 6, GORGE_BRASS_DARK);
+    }
+    b.prism([0, 1.8, 9], [0, 3.4, 9], 0.5, 0.5, 4, WORKS_IRON);
+    disc(b, [0, 3.4, 9], 0, 1, 2.6, 8, WORKS_COPPER);
+    worksBeam(b, [0, -1, 20], [0, -8, 20], 0.5, WORKS_IRON);
+  });
   // A lantern on its iron post, an arm towards +y
   part(bits.lantern, 1, 0, () => {
     b.prism([0, 0, -2], [0, 0, 11], 0.55, 0.4, 5, WORKS_IRON);
@@ -21955,6 +21939,29 @@ const WORKS_SOOT = "#231e1c";
 const WORKS_GAUGE = "#ece6d2";
 const WORKS_STEAM = "#f4f4f0";
 const WORKS_STEAM_SHADE = "#dcdcd8";
+
+/**
+ * The machinery's pixel-art grain by color (hub-materials.ts), on all its pieces
+ * (gorgeworks, gorgeprop): brass, verdigris copper, riveted iron, timbers (their grain
+ * along them), the stacks' bricks, the stone beds and plinths (the brick's courses:
+ * dressed stone). Never the canvas, the crowds, the chevron boards, the gauges' faces,
+ * the windows, the soot, the steam, nor what glows (not in the table)
+ */
+const WORKS_GRAIN: Readonly<Record<string, number>> = {
+  [TUNNEL_STONE]: MATERIAL.brick,
+  [TUNNEL_STONE_DARK]: MATERIAL.brick,
+  [TUNNEL_STONE_LIGHT]: MATERIAL.brick,
+  [GORGE_BRASS]: MATERIAL.brass,
+  [GORGE_BRASS_DARK]: MATERIAL.brass,
+  [WORKS_COPPER]: MATERIAL.copper,
+  [WORKS_COPPER_DARK]: MATERIAL.copper,
+  [WORKS_IRON]: MATERIAL.iron,
+  [WORKS_IRON_LIGHT]: MATERIAL.iron,
+  [WORKS_WOOD]: MATERIAL.wood,
+  [WORKS_WOOD_DARK]: MATERIAL.wood,
+  [WORKS_WOOD_LIGHT]: MATERIAL.wood,
+  [WORKS_BRICK]: MATERIAL.brick,
+};
 
 /**
  * Motions of the machinery's parts on the hub's clock besides turning (worksMaterial,
@@ -22986,15 +22993,36 @@ function houseRail(b: LowPolyBuilder) {
   }
 }
 
-/** The ruined foundry's pixel-art grain by color (hub-materials.ts): its bricks, its trusses */
-const FOUNDRY_GRAIN: Readonly<Record<string, number>> = {
+/**
+ * The places' pixel-art grain by color (hub-materials.ts), on all of them: the
+ * tower-houses' stone (the brick's courses: dressed stone; the streaked rock read as
+ * planks there), the bricks, the timbers (their grain along
+ * them), the brass, the copper (and the green domes and roofs: verdigris), the iron
+ * (the rusty wagons and cogs, the slate-blue roofs' sheet). Never the plaster, the
+ * glass, the soil, the greens, the flowers, the water, the soot, the gauges, nor what
+ * glows (not in the table)
+ */
+const HOUSE_GRAIN: Readonly<Record<string, number>> = {
+  [HOUSE_STONE]: MATERIAL.brick,
+  [HOUSE_STONE_DARK]: MATERIAL.brick,
   [WORKS_BRICK]: MATERIAL.brick,
+  [HOUSE_TIMBER]: MATERIAL.wood,
+  [HOUSE_TIMBER_LIGHT]: MATERIAL.wood,
+  [GORGE_BRASS]: MATERIAL.brass,
+  [GORGE_BRASS_DARK]: MATERIAL.brass,
+  [WORKS_COPPER]: MATERIAL.copper,
+  [WORKS_COPPER_DARK]: MATERIAL.copper,
+  [HOUSE_ROOF_GREEN]: MATERIAL.copper,
   [WORKS_IRON]: MATERIAL.iron,
+  [WORKS_IRON_LIGHT]: MATERIAL.iron,
+  [HOUSE_RUST]: MATERIAL.iron,
+  [HOUSE_RUST_DARK]: MATERIAL.iron,
+  [HOUSE_ROOF]: MATERIAL.iron,
 };
 
 /**
- * The places' material (gorgehouse): its variant parts (as partMaterial), the
- * foundry's grain (FOUNDRY_GRAIN)
+ * The places' material (gorgehouse): its variant parts (as partMaterial), their grain
+ * (HOUSE_GRAIN)
  */
 function houseMaterial(): MeshBasicMaterial {
   return litByHub(
@@ -23004,6 +23032,10 @@ function houseMaterial(): MeshBasicMaterial {
 }
 
 function gorgeHouseParts(b: LowPolyBuilder, part: PropPart) {
+  grained(b, HOUSE_GRAIN, () => gorgeHouseBits(b, part));
+}
+
+function gorgeHouseBits(b: LowPolyBuilder, part: PropPart) {
   const { bits } = GORGE_HOUSE;
   part(bits.tower, 1, 0, () => houseTower(b));
   part(bits.cottage, 1, 0, () => houseCottage(b));
@@ -23011,9 +23043,7 @@ function gorgeHouseParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.garden, 1, 0, () => houseGarden(b));
   part(bits.lookout, 1, 0, () => houseLookout(b));
   part(bits.spring, 1, 0, () => houseSpring(b));
-  part(bits.foundry, 1, 0, () =>
-    grained(b, FOUNDRY_GRAIN, () => houseFoundry(b))
-  );
+  part(bits.foundry, 1, 0, () => houseFoundry(b));
   part(bits.wagon, 1, 0, () => houseWagon(b));
   part(bits.scrap, 1, 0, () => houseScrap(b));
   part(bits.lantern, 1, 0, () => houseLantern(b));
@@ -24630,8 +24660,11 @@ function mineDrips(b: LowPolyBuilder) {
 }
 
 /**
- * The mine's pixel-art grain by color (hub-materials.ts): its timber sets, planks and
- * sleepers (wood), its wagons' tubs and iron
+ * The mine's pixel-art grain by color (hub-materials.ts): its timber sets, planks,
+ * sleepers and the lift's cage (wood), its wagons' tubs, rails, pulley and iron
+ * (riveted iron), its walls, roofs, floor, rubble and talus (the streaked rock), its
+ * ore (verdigris copper). Never the sign boards, the arrows, the holes, the cable, the
+ * puddles, the drops, the ore's sheen, nor what glows (not in the table)
  */
 const MINE_GRAIN: Readonly<Record<string, number>> = {
   [MINE_TIMBER]: MATERIAL.wood,
@@ -24641,12 +24674,22 @@ const MINE_GRAIN: Readonly<Record<string, number>> = {
   [MINE_SLEEPER]: MATERIAL.wood,
   [MINE_TUB]: MATERIAL.iron,
   [MINE_IRON]: MATERIAL.iron,
+  [MINE_RAIL]: MATERIAL.iron,
+  [MINE_ROCK[0]]: MATERIAL.rock,
+  [MINE_ROCK[1]]: MATERIAL.rock,
+  [MINE_ROCK[2]]: MATERIAL.rock,
+  [MINE_ROCK_DARK]: MATERIAL.rock,
+  [MINE_FLOOR]: MATERIAL.rock,
+  [MINE_GRAVEL[0]]: MATERIAL.rock,
+  [MINE_GRAVEL[1]]: MATERIAL.rock,
+  [MINE_COPPER]: MATERIAL.copper,
+  [MINE_COPPER_DARK]: MATERIAL.copper,
+  [MINE_VERDIGRIS]: MATERIAL.copper,
+  [MINE_ORE]: MATERIAL.copper,
 };
 
 function gorgeMineParts(b: LowPolyBuilder, part: PropPart) {
-  b.materialOf = MINE_GRAIN;
-  gorgeMineBits(b, part);
-  b.materialOf = null;
+  grained(b, MINE_GRAIN, () => gorgeMineBits(b, part));
 }
 
 function gorgeMineBits(b: LowPolyBuilder, part: PropPart) {
