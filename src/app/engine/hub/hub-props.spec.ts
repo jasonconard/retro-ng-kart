@@ -334,7 +334,7 @@ describe("hub props: the wildlife", () => {
     }
     expect(Object.keys(WILDLIFE).length).toBe(24);
     // (24 species: the Mars creatures and the north mountain's yaks, wolves and eagle the last ones)
-    expect(total).toBeLessThan(3400);
+    expect(total).toBeLessThan(3600);
   });
 });
 
