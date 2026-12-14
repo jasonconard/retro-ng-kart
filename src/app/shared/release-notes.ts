@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.22",
+    date: "2026-12-14",
+    notes: [
+      "Nouveau : jouer à plusieurs sur l'île, jusqu'à 4 joueurs, depuis le menu pause.",
+      "L'hôte partage un code, un lien ou un QR code ; ses amis arrivent sur l'île là où ils étaient.",
+      "On voit les karts des autres joueurs rouler, avec leur pseudo au-dessus.",
+      "L'heure et la météo sont celles de l'hôte pour tout le monde.",
+    ],
+  },
+  {
     version: "0.1.21",
     date: "2026-12-14",
     notes: [
