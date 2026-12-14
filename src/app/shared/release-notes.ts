@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.24",
+    date: "2026-12-14",
+    notes: [
+      "Jouer à plusieurs : quand l'hôte entre dans un circuit de l'île, ses amis sont invités à la course.",
+      "Un invité peut aussi proposer un circuit à l'hôte.",
+      "L'hôte règle la course pour tous, et des pilotes complètent la grille jusqu'à 8.",
+      "Si un ami décroche pendant la course, un pilote prend le volant jusqu'à son retour.",
+      "Nouveau : des émoticônes rapides à envoyer aux autres joueurs.",
+      "Les autres joueurs apparaissent sur la carte et la mini-carte, et l'on peut les rejoindre.",
+    ],
+  },
+  {
     version: "0.1.23",
     date: "2026-12-14",
     notes: [
