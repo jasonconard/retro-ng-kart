@@ -113,7 +113,8 @@ import { playTrapSound } from "../traps/trap-sounds";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService, CarnetToast } from "./carnet/carnet.service";
-import { HubMirror } from "./hub-mirror";
+import { HubMirror, mirrorAngle } from "./hub-mirror";
+import { placeFocus } from "./hub-place-view";
 import {
   FaunaFocus,
   FaunaSeedReader,
@@ -410,6 +411,12 @@ export class HubService {
   /** The animal found followed as it moves (the mirror's aim, the triangle's) */
   private readonly faunaTracker = new FaunaTracker();
   private faunaSeeds: FaunaSeedReader | null = null;
+  /**
+   * A place's discovery: the mirror's aim at it (hub-place-view.ts), the triangle's
+   * (its point found: its mouth, not inside its tunnel)
+   */
+  private placeView: FaunaFocus | null = null;
+  private readonly placeAim: FaunaFocus = { x: 0, y: 0, z: 0, radius: 1 };
   private readonly pointerRight = new Vector3();
   private readonly pointerForward = new Vector3();
   private readonly pointerAt = new Vector3();
@@ -877,6 +884,7 @@ export class HubService {
     this.mirror = null;
     this.mirrorToast = null;
     this.faunaTracker.stop();
+    this.placeView = null;
     this.faunaSeeds?.dispose();
     this.faunaSeeds = null;
     if (this.animation) {
@@ -1759,7 +1767,9 @@ export class HubService {
   /**
    * An animal just found, as long as its toast shows: the animal itself followed
    * (hub-fauna-track.ts), the triangle by the kart turned to it, the toast's rear-view
-   * mirror on it (aimed from the kart's side), drawn into its frame
+   * mirror on it (aimed from the kart's side), drawn into its frame. A place found the
+   * same way (hub-place-view.ts: its landmark framed by its size, over the relief, from
+   * its clearest side; inside its tunnel at a tunnel's mouth)
    */
   private renderDiscovery(x: number, y: number, delta: number, now: number) {
     const tracker = this.faunaTracker;
@@ -1783,28 +1793,53 @@ export class HubService {
           // (the mine's bats: their cloud followed in its flight)
           () => this.mineBats?.flight(at.x, at.y) ?? null
         );
+        this.placeView = null;
+      } else if (toast?.place) {
+        // (a place: its view worked out once, it does not move)
+        const place = toast.place;
+        tracker.stop();
+        this.placeView = placeFocus(
+          place,
+          this.island.info.sites,
+          this.island.info.tunnels ?? [],
+          (gx, gy) => this.island.heightAt(gx, gy)
+        );
+        this.placeAim.x = place.x;
+        this.placeAim.y = -place.y;
       } else {
         tracker.stop();
+        this.placeView = null;
         mirror?.stop();
       }
     }
-    if (!tracker.active || !toast) {
+    const placeView = this.placeView;
+    if ((!tracker.active && !placeView) || !toast) {
       return;
     }
-    const focus = tracker.focus;
-    tracker.update(
-      HUB_WIND.uWindPhase.value,
-      HUB_LIGHT.uNight.value,
-      x,
-      -y,
-      kart?.z ?? 0
-    );
+    const focus = placeView ?? tracker.focus;
+    const groundAt = (gx: number, gy: number) =>
+      this.terrain?.heightAt(gx, gy) ?? 0;
+    const blocked = (gx: number, gy: number) => this.island.solidAt(gx, gy);
+    if (!placeView) {
+      tracker.update(
+        HUB_WIND.uWindPhase.value,
+        HUB_LIGHT.uNight.value,
+        x,
+        -y,
+        kart?.z ?? 0
+      );
+    }
     if (fresh) {
-      // (world y = -map y)
-      mirror?.watch(now, toast.time, Math.atan2(-y - focus.y, x - focus.x));
+      // (world y = -map y; a place's: its clearest side, the kart's if it can)
+      const side = focus.side ?? Math.atan2(-y - focus.y, x - focus.x);
+      mirror?.watch(
+        now,
+        toast.time,
+        placeView ? mirrorAngle(placeView, side, groundAt, blocked) : side
+      );
     }
     const canvas = renderer.domElement.getBoundingClientRect();
-    this.aimPointer(focus, canvas);
+    this.aimPointer(placeView ? this.placeAim : focus, canvas);
     if (!mirror?.active) {
       return;
     }
@@ -1820,7 +1855,8 @@ export class HubService {
       delta,
       // (the device falling behind: the last image kept)
       this.fps >= MIRROR_MIN_FPS,
-      (gx, gy) => this.terrain?.heightAt(gx, gy) ?? 0
+      groundAt,
+      blocked
     );
   }
 

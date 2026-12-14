@@ -5,9 +5,15 @@ import {
   CARNET_REGIONS,
   CARNET_SPECIES,
   CarnetPicto,
+  CarnetPlace,
   CarnetRegionId,
 } from "./carnet-catalog";
-import { FaunaSighting, FaunaSpot, PlaceGrid } from "./carnet-detect";
+import {
+  FaunaSighting,
+  FaunaSpot,
+  PlaceGrid,
+  PlaceSpot,
+} from "./carnet-detect";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 
 export const CARNET_STORAGE_KEY = "retro-ng-kart.carnet.v1";
@@ -15,6 +21,8 @@ export const CARNET_STORAGE_KEY = "retro-ng-kart.carnet.v1";
 export const TOAST_TIME = 3000;
 /** An animal's toast: longer (its rear-view mirror watched a while) */
 export const ANIMAL_TOAST_TIME = 6500;
+/** A place's: as long (its mirror on it too, hub-place-view.ts) */
+export const PLACE_TOAST_TIME = ANIMAL_TOAST_TIME;
 
 /** When and how a place or a species was found */
 interface Found {
@@ -44,7 +52,7 @@ export interface CarnetSave {
   species: Record<string, SpeciesRecord>;
 }
 
-/** What is told when something is found (top centre, 3 s; an animal 6.5 s) */
+/** What is told when something is found (top centre, 6.5 s: its mirror watched) */
 export interface CarnetToast {
   kind: "place" | "species";
   /** « Nouvelle découverte ! », « Nouvel animal ! »... */
@@ -59,6 +67,8 @@ export interface CarnetToast {
   regionDone?: boolean;
   /** An animal's: where it is (the rear-view mirror aims at it) */
   at?: FaunaSpot;
+  /** A place's: its point found (the rear-view mirror aims at it) */
+  place?: PlaceSpot;
   /** Its time on screen (ms) */
   time: number;
 }
@@ -74,6 +84,12 @@ export type CarnetTab = "places" | "fauna";
 /** A place's thumbnail */
 export function placeThumb(id: string): string {
   return `assets/img/carnet/${id}.webp`;
+}
+
+/** A place's point found: where the mirror looks */
+function placeSpot(place: CarnetPlace, point: number): PlaceSpot {
+  const { x, y } = place.points[point];
+  return { id: place.id, point, x, y, radius: place.radius };
 }
 
 function emptySave(): CarnetSave {
@@ -149,13 +165,13 @@ export class CarnetService {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
-   * The animals' rear-view mirror: on (the hub's profile draws it), and where on the
+   * The animals' and places' rear-view mirror: on (the hub's profile draws it), and where on the
    * screen it goes (the toast's frame, set by it; the hub draws into its box)
    */
   readonly mirror = signal(false);
   mirrorSlot: HTMLElement | null = null;
   /**
-   * An animal's toast: the triangle by the kart pointing at it (its element, set by
+   * An animal's toast, a place's: the triangle by the kart pointing at it (its element, set by
    * carnet-pointer.component.ts; the hub moves and turns it each frame)
    */
   pointerSlot: HTMLElement | null = null;
@@ -205,7 +221,8 @@ export class CarnetService {
           thumb: placeThumb(place.id),
           count: `${found.length} / ${CARNET_PLACES.length}`,
           regionDone,
-          time: TOAST_TIME,
+          place: placeSpot(place, hit.point),
+          time: PLACE_TOAST_TIME,
         });
       } else if (!record.points.includes(hit.point)) {
         places = {
@@ -223,7 +240,8 @@ export class CarnetService {
             name: `${place.name} · ${place.points[hit.point].name ?? ""}`,
             thumb: placeThumb(place.id),
             count: `${record.points.length + 1} / ${place.points.length}`,
-            time: TOAST_TIME,
+            place: placeSpot(place, hit.point),
+            time: PLACE_TOAST_TIME,
           });
         }
       }

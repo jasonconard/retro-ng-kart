@@ -10,16 +10,16 @@ import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { TOAST_OUT } from "./carnet-toast.component";
 
 /**
- * An animal's discovery: a small triangle by the kart pointing where the animal is, as
- * long as its toast shows (the hub puts it on its ring round the kart and turns it each
- * frame: hub.service.ts aimPointer). Never the focus, nothing to press.
+ * An animal's or a place's discovery: a small triangle by the kart pointing where it
+ * is, as long as its toast shows (the hub puts it on its ring round the kart and turns
+ * it each frame: hub.service.ts aimPointer). Never the focus, nothing to press.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-carnet-pointer",
   template: `
     @if (carnet.toast(); as toast) {
-      @if (toast.at) {
+      @if (toast.at || toast.place) {
         @for (t of [toast]; track t) {
           <i
             #pointer

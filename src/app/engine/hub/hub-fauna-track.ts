@@ -29,6 +29,20 @@ export interface FaunaFocus {
   radius: number;
   /** Where the mirror's camera may stand (the mine's bats: their gallery), else anywhere */
   hall?: FaunaHall | null;
+  /** Its camera's height over it (radians up from the level), else an animal's */
+  rise?: number;
+  /**
+   * Its camera kept in sight of it: lifted over the relief between them, never in a
+   * building's footprint (a place found: a wide view over the land, hub-place-view.ts)
+   */
+  sight?: boolean;
+  /** Its camera's side first (world angle round it), else the kart's */
+  side?: number;
+  /**
+   * Its camera standing there, not turning round it (world: a tunnel's inside, a
+   * place found at its mouth), moving slowly towards it
+   */
+  eye?: { x: number; y: number; z: number } | null;
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   ANIMAL_TOAST_TIME,
   CARNET_STORAGE_KEY,
   CarnetService,
+  PLACE_TOAST_TIME,
   TOAST_TIME,
 } from "./carnet.service";
 import {
@@ -67,7 +68,7 @@ describe("Carnet de l'île", () => {
       expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 4 });
     });
 
-    it("tells it once in a toast (3 s), the next ones queued", () => {
+    it("tells it once in a toast (its view watched), the next ones queued", () => {
       const a = place("village").points[0];
       const b = place("tina").points[0];
       carnet.observe(a.x, a.y, MOMENT);
@@ -75,10 +76,10 @@ describe("Carnet de l'île", () => {
       carnet.observe(b.x, b.y, MOMENT);
       expect(carnet.toast()?.name).toBe("Village du hub");
       expect(carnet.toast()?.count).toBe("1 / 49");
-      vi.advanceTimersByTime(TOAST_TIME);
+      vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
       expect(carnet.toast()?.count).toBe("2 / 49");
-      vi.advanceTimersByTime(TOAST_TIME);
+      vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
     });
 
@@ -88,7 +89,7 @@ describe("Carnet de l'île", () => {
       carnet.observe(second.x, second.y, MOMENT);
       expect(carnet.places()["phares"].points).toEqual([1]);
       carnet.markSeen("phares");
-      vi.advanceTimersByTime(TOAST_TIME);
+      vi.advanceTimersByTime(PLACE_TOAST_TIME);
       carnet.observe(first.x, first.y, MOMENT);
       expect(carnet.places()["phares"].points).toEqual([1, 0]);
       expect(carnet.places()["phares"].fresh).toBe(true);
@@ -101,7 +102,7 @@ describe("Carnet de l'île", () => {
         carnet.observe(p.points[0].x, p.points[0].y, MOMENT);
       }
       expect(carnet.regionCounts().volcan).toEqual({ found: 2, total: 2 });
-      vi.advanceTimersByTime(TOAST_TIME);
+      vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()?.regionDone).toBe(true);
     });
   });

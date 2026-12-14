@@ -14,9 +14,9 @@ export const TOAST_OUT = 450;
 
 /**
  * « Nouvelle découverte ! » (C04): top centre, in place of the place's banner, far from
- * the thumbs; 3 s (an animal 6.5 s), no button, never the focus. Slides down, a bar
- * runs out, fades away. An animal's: its rear-view mirror at its left, a live view of
- * it (the hub draws it into the glass's box, transparent here: hub-mirror.ts).
+ * the thumbs; 6.5 s, no button, never the focus. Slides down, a bar runs out, fades
+ * away. Its rear-view mirror at its left, a live view of the animal or the place (the
+ * hub draws it into the glass's box, transparent here: hub-mirror.ts, hub-place-view.ts).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,9 +29,9 @@ export const TOAST_OUT = 450;
           class="toast"
           role="status"
           aria-live="polite"
-          [class.with-mirror]="t.at && carnet.mirror()"
+          [class.with-mirror]="(t.at || t.place) && carnet.mirror()"
           [style.animation-delay]="'0s, ' + (t.time - out) + 'ms'">
-          @if (t.at && carnet.mirror()) {
+          @if ((t.at || t.place) && carnet.mirror()) {
             <span class="mirror">
               <i
                 #glass
@@ -44,7 +44,7 @@ export const TOAST_OUT = 450;
             </span>
           }
           <span class="card">
-            @if (t.thumb) {
+            @if (t.thumb && !(t.place && carnet.mirror())) {
               <img
                 class="pic"
                 [src]="t.thumb"
