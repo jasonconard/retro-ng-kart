@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.26",
+    date: "2026-12-14",
+    notes: [
+      "Nouveau garage en 3D : chaque pilote a son portrait, et l'on choisit son véhicule (kart, drakkar ou carotte), ses roues, son accessoire et ses effets.",
+      "L'île : ton kart, ceux des autres joueurs et ceux des adversaires en course sont maintenant en 3D, avec la fumée, les flammes et les étincelles des dérapages.",
+      "L'île : plus une pente est raide, plus elle est dure à grimper, et seules les vraies falaises arrêtent le kart.",
+      "L'île : on peut sauter par-dessus les murets et les décors bas, et retomber dessus.",
+      "L'île : dans l'eau, le kart s'enfonce peu à peu, et moins vite s'il roule vite.",
+      "Quand l'eau recouvre le kart, un aimant le sort de l'eau et le pose sur la rive la plus proche, ou sur la piste en course.",
+    ],
+  },
+  {
     version: "0.1.25",
     date: "2026-12-14",
     notes: [
