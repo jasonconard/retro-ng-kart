@@ -1997,6 +1997,13 @@ rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales
   one mesh per variant (SPLIT_VARIANTS): each piece's height its own (the kart lands
   on the hermitage's roof, jumps over a wall). Solids: island.ts SOLID_VARIANTS (the
   flags none).
+- Seen from afar and lit at night: the hermitage's hall and belfry and the
+  watchtower are landmarks (island1_map.py LANDMARK_VARIANTS `alpinesite`: 1 | 2 |
+  8, landmarks.json, drawn beyond the props' range); the watchtower keeps a watch
+  fire in an iron brazier on its lookout's floor (`bright`). `light` (export, after
+  Gorge rouage's lanterns: a box of its own on the glow map, below the others): the
+  lanterns' warm amber splash on the ground round them (LANTERN_LIGHT), the
+  watchtower's fire a wider, softer one (FIRE_LIGHT), from the pieces as laid.
 - `wildlife` (export, right after wildlife.py's animals: nothing else moves), in the
   band BAND only, wildlife.py's rules (off the roads and paths, the circuits, the
   sites and the places, anything built, APART from every animal): `yak` (a pair
@@ -3824,6 +3831,12 @@ loop, slowing to scan with its head, eyes and antenna lit; half near the places)
 (wildlife.py's types). check_island.py calls `check` (`mars base`): every piece there,
 none on a road or in the water, even ground under them (1.3 px at most today), each
 place reached driving from a road, each species there.
+
+Their light at night (`light`, export, after Gorge rouage's lanterns: a box of its
+own on the glow map, below the others; no new uniform, the ground's shader reads the
+glow map as for every other light): the greenhouses' pale green-white splash, the
+masts' cold white-blue, the meteorite's red-orange (LIGHTS: colour, strength, spread
+per variant).
 
 Today: 35 pieces (29 `marsbase`, 6 crates and barrels), 10 craters, 114 decor
 props, 35 animals; the wasteland 160 props before, 340 after; only the regions r1–r4 x

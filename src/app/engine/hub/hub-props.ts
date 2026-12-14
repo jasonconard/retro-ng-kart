@@ -25395,7 +25395,8 @@ function alpineFlags(b: LowPolyBuilder) {
 
 /**
  * The watchtower: a stone shaft, its door and arrow slits, a timber lookout on top
- * (its posts, rails and a pyramid roof), a pennant on a mast
+ * (its posts, rails and a pyramid roof), its watch fire lit in a brazier, a pennant
+ * on a mast
  */
 function alpineWatchtower(b: LowPolyBuilder) {
   b.box([0, 0, -4], 12, 12, 24, 0, ALP_STONE);
@@ -25417,6 +25418,13 @@ function alpineWatchtower(b: LowPolyBuilder) {
     b.box([0, s * 6.8, 24], 14, 0.4, 0.6, 0, ALP_WOOD_DARK);
     b.box([s * 6.8, 0, 24], 0.4, 14, 0.6, 0, ALP_WOOD_DARK);
   }
+  // (its watch fire in an iron brazier on the lookout's floor, lit (bright): seen
+  // from afar at night between the posts, its light on the ground round the tower,
+  // alpine_north.py FIRE_LIGHT)
+  b.prism([0, 0, 22.2], [0, 0, 23.6], 0.5, 0.5, 4, ALP_RAIL);
+  b.box([0, 0, 23.6], 4.2, 4.2, 0.6, 0, ALP_RAIL);
+  flame(b, 0, 0, 24.2, 2.2, 4, ALP_FLAME);
+  flame(b, 1, -0.7, 24.2, 1.3, 2.8, ALP_FLAME);
   b.pyramid([0, 0, 28.4], 17, 6.5, 0, ALP_ROOF_DARK);
   b.prism([0, 0, 34], [0, 0, 39], 0.2, 0.15, 4, ALP_WOOD_DARK);
   b.tri([0, 0, 39], [0, 0, 37], [3.6, 0, 38.2], ALP_MAROON, true);

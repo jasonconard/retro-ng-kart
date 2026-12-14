@@ -289,6 +289,29 @@ def drawn(p, types):
             for u in np.linspace(x0, x1, 5) for v in np.linspace(y0, y1, 4)]
 
 
+#: Their light on the island's glow map (a box of its own round them all): the
+#: lanterns' warm amber splash (sRGB, strength before the exposure, spread in cells
+#: at scale 100), the watchtower's fire in its lookout (hub-props.ts alpineWatchtower:
+#: high up, a wider, softer one); the box's margin (cells)
+LANTERN_LIGHT = ((255, 184, 92), 0.6, 1.7)
+FIRE_LIGHT = ((255, 150, 70), 0.55, 3.2)
+LIGHT_PAD = 8
+
+
+def light(props, prop_types, cell, exposure, strongest):
+    """The light the places' lanterns and the watchtower's fire cast round them at
+    night (linear RGB, a pixel per cell, as island1_map.py's glow maps) and its box
+    (cells: x, y, width, height); (None, None) without one"""
+    from neon_rooftop import splash_light
+    if SITE not in prop_types:
+        return None, None
+    kind = prop_types.index(SITE)
+    lit = {LANTERN: LANTERN_LIGHT, WATCHTOWER: FIRE_LIGHT}
+    spots = [(p[1], p[2], lit[p[5]][0], lit[p[5]][1], lit[p[5]][2] * p[3] / 100)
+             for p in props if p[0] == kind and len(p) > 5 and p[5] in lit]
+    return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
+
+
 def sites(heights, cell):
     """island.json's sites of the places (after the island's own: `unsigned`, the
     signposts' indexes hold; `quiet`: no column of light, hub-markers.ts)"""

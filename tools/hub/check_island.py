@@ -195,9 +195,10 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: the crystals, the swamp, Forêt Potage (its fire, its anti-gravity corner, its lamps), Frost Peak,
 #: Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
-#: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers...); its
+#: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
+#: base's, the north mountain's...); its
 #: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 22
+GLOW_LIGHTS = 24
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255

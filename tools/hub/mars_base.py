@@ -329,6 +329,29 @@ def light_spots():
             if name == BASE and variant in (GREENHOUSE, MAST)]
 
 
+#: Their light on the island's glow map (a box of its own round them all): per kind,
+#: the splash's sRGB colour, its strength before the exposure, its spread (cells at
+#: scale 100): the greenhouses' grow lights a pale green-white, the masts' lamps a
+#: cold white-blue, the meteorite's cracks a red-orange; the box's margin (cells)
+LIGHTS = {GREENHOUSE: ((196, 255, 222), 0.9, 2.4),
+          MAST: ((206, 226, 255), 0.45, 1.5),
+          METEOR: ((255, 104, 40), 1.1, 2.2)}
+LIGHT_PAD = 7
+
+
+def light(cell, exposure, strongest):
+    """The light the places cast round them at night (linear RGB, a pixel per cell, as
+    island1_map.py's glow maps) and its box (cells: x, y, width, height): the
+    greenhouses, the masts, the meteorite (PLACES: their places are fixed)"""
+    from neon_rooftop import splash_light
+    spots = [(x, y, LIGHTS[variant][0], LIGHTS[variant][1],
+              LIGHTS[variant][2] * scale / 100)
+             for place in PLACES
+             for name, variant, x, y, turn, scale in place["pieces"]
+             if name == BASE and variant in LIGHTS]
+    return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
+
+
 def sites(heights, cell):
     """island.json's sites of the places (after the island's own: `unsigned`, the
     signposts' indexes hold; `quiet`: no column of light, hub-markers.ts)"""

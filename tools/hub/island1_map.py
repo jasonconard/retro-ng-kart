@@ -27,8 +27,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
-from alpine_north import (lay as lay_alpine_north, sites as alpine_sites,
-                          wildlife as alpine_wildlife)
+from alpine_north import (lay as lay_alpine_north, light as alpine_light,
+                          sites as alpine_sites, wildlife as alpine_wildlife)
 from arches import ARCH_HALF, PILLAR_CLEAR, ROAD_HALF as ARCH_ROAD_HALF, clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
@@ -38,8 +38,8 @@ from decks import lay_decks
 from gorge_works import lay as lay_gorge_works, light as gorge_light
 from gorge_machines import lay as lay_gorge_machines
 from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
-from mars_base import (lay_fauna as lay_mars_fauna, place_mars_base,
-                       sites as mars_sites)
+from mars_base import (lay_fauna as lay_mars_fauna, light as mars_light,
+                       place_mars_base, sites as mars_sites)
 from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
@@ -1491,7 +1491,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   # (its stacks' plumes, over them)
                   "gorgesteam",
                   # (the Mars base's giant dish and its rocket, LANDMARK_VARIANTS)
-                  "marsbase"]
+                  "marsbase",
+                  # (the north mountain's hermitage and its belfry, its watchtower,
+                  # LANDMARK_VARIANTS)
+                  "alpinesite"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1503,7 +1506,9 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      # (the stacks' plumes: gorge_machines.py S_STACK)
                      "gorgesteam": 1,
                      # (mars_base.py DISH, ROCKET)
-                     "marsbase": 8 | 64}
+                     "marsbase": 8 | 64,
+                     # (alpine_north.py HERMITAGE, BELFRY, WATCHTOWER)
+                     "alpinesite": 1 | 2 | 8}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -3471,6 +3476,14 @@ def export(data, out_dir, holes=()):
     if not fin.get("gorge_lit"):
         fin["glow_layers"].append(gorge_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
         fin["gorge_lit"] = True
+    # (the Mars base's greenhouses and masts and its meteorite, the north mountain's
+    # lanterns and its watchtower's fire, warming the ground round them at night: a
+    # box of their own each, below the others; mars_base.py, alpine_north.py)
+    if not fin.get("far_places_lit"):
+        fin["glow_layers"].append(mars_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+        fin["glow_layers"].append(alpine_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                               GLOW_MAX))
+        fin["far_places_lit"] = True
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
     print("arches on their road: %s" % ", ".join(
