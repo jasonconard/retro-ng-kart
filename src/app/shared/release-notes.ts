@@ -15,6 +15,13 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.23",
+    date: "2026-12-14",
+    notes: [
+      "Jouer à plusieurs : la partie fonctionne aussi entre appareils sur des réseaux différents, en 4G comme en Wi-Fi.",
+    ],
+  },
+  {
     version: "0.1.22",
     date: "2026-12-14",
     notes: [
