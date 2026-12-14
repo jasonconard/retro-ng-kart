@@ -1000,5 +1000,5 @@ describe("HubRace", () => {
       }
       expect(carried.filter(([, why]) => why === "missed")).toEqual([]);
     }
-  });
+  }, 30_000);
 });

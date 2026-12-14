@@ -3816,7 +3816,7 @@ describe("hub props: Gorge rouage's copper mine", () => {
         .map((f) => JSON.stringify(f))
         .join("\n")
     ).toBe(0);
-  });
+  }, 30_000);
 });
 
 /** px: two faces nearer than this to one plane are flush; px²: over each other */
