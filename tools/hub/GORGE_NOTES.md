@@ -1243,3 +1243,49 @@ bricks and brass bands, the beam engine's timbers along their length, its rivete
 cylinder; the stands' boards (the crowd and the bunting plain); the tower-houses'
 stone courses and slate roofs; the mine's soft strata; the foundry's rusty riveted
 wagons; afar the grain fades out (no shimmer seen on stills; not judged in motion).
+
+## Dirigeable et horloge (the player's step 3, part 1): done
+
+Branch: the worktree's (`worktree-agent-a0f1cc05457834edc`), on top of `ile/gorge-vie`
+(4359063). Throwaway files: /private/tmp/claude-501/s/642677966186/scratchpad/airship/
+(`h.py`: the heights round the gorge and a free spot for the foot; `before/`: the
+branch before, served on another port for the "before" measures).
+
+- **The airship** (tools/hub/gorge_sky.py, one `gorgeworks` piece AIRSHIP 8192 at the
+  loop's centre (19 784, 17 656), scale 150, turn 0): hub-props.ts worksAirship
+  (~2 200 vertices), moved round its ellipse in worksMaterial (GORGE_WORKS.airship: a
+  392, b 312, z 166 model units = 1 764 x 1 404 px, envelope 491 px high; a lap 240 s;
+  lean 0.06 + sway, pitch; propellers 2π rad/s). Its own mesh (SPLIT_VARIANTS) and
+  left out of the other pieces' model (LOOSE_VARIANTS, new: also its sphere, centred
+  at z 166, radius the loop + 48). No solid, a landmark. gorge_machines.py's filters
+  now stop at AIRSHIP (`64 <= variant < 8192`). The check: gondola >= 60 px over the
+  ground within its half length of the loop (87 px, over the massif at (19 982,
+  16 971)).
+- **The clock** (engine only): the tower (gorge_works.py TOWER) now ends in a stone
+  belfry shaft (41.4 -> 58) and a clock stage (half 11, 58 -> 78, copper pyramid,
+  finial), four dials radius 8 at z 68 (GORGE_WORKS.clock), brass frames and 12 brass
+  marks, the hands at rest at 12 marked hubTurn = (0, z, HAND + 2 x face + minute)
+  (faces +y, -y, +x, -x); worksMaterial turns them by `uHubHour` (HUB_TIME, set by
+  advanceHubTime from the clock's hour, forced or not), clockwise as each face is
+  seen (sign + for +y and -x). Dials and portholes NIGHT_LIT (480): a warm glow fading
+  in with uNight (no lamp() lottery: they are always lit). The stack runs up through
+  the roof to 97 (the tower's steam puffs moved there). The first stage on the tank
+  (z 41..59) was hidden from the start straight by the gear block: raised.
+  The tower is drawn in its own mesh too (LOOSE_VARIANTS null sphere): the main
+  `gorgeworks` model went from ~9 350 to ~8 630 vertices (spec < 8 800).
+- **Cost** (Chrome, M-series Mac, noon, 1160 x 819, mean per frame over 4 s, the branch
+  before vs after, the weather not the same): machinery view (20 390, 18 190, cap 180)
+  148 -> 152 calls, 717 921 -> 710 402 triangles, 8.1 -> 8.0 ms; cornice (19 150,
+  17 700, cap 100) 133 -> 134 calls, 656 904 -> 648 075 triangles, 8.0 -> 8.0 ms (the
+  frame rate is the screen's). +1 call for the airship's mesh, +1 for the tower's.
+- **Seen in the game** (port 4328): the airship from the mouth (19 750, 18 800) and
+  from the west plateau (18 400, 17 600) moving between captures 3-4 s apart, its tail
+  propeller's blades turned between two zooms; at night its portholes and lantern lit;
+  the clock from the start straight (19 930, 18 200, cap 180) at 9:00 (hour hand at 9)
+  and 15:30 (minute hand down, hour between 3 and 4), the east face from (20 760,
+  17 640) at 15:30 (right too), lit at 21:45. Captures
+  docs/nuit/gorge-rouage/etape3-dirigeable-*.jpg, etape3-horloge-*.jpg,
+  etape3-nuit-depart-21h45.jpg (main checkout).
+- Left: the clock is hidden from the plateaus (its stage under their rim) and from
+  just south of the gear block; the airship's position cannot be told by the player
+  (no carnet entry); a forced hour (`H.clock.force`) freezes the airship like the rest.
