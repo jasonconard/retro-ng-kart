@@ -40,6 +40,7 @@ from gorge_machines import lay as lay_gorge_machines
 from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
 from mars_base import (lay_fauna as lay_mars_fauna, place_mars_base,
                        sites as mars_sites)
+from mars_ground import paint_mars_ground
 from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
@@ -2419,6 +2420,10 @@ def place_props(data, fin, fall_props=()):
         fin, crystal_zone, crystal_depth, taken, PROP_TYPES, CELL, sites, SITE_CLEAR,
         GLOW_TINTS, SEED + 2019)
     buildings += crystal_props
+    # (the Mars of the south-west's red ground cut out of the wasteland, its light
+    # dunes: before the plants, the wasteland's keep out, their draws unchanged;
+    # mars_ground.py, its own random numbers)
+    paint_mars_ground(fin, names, taken, CELL, SEED + 5300)
     # (the indoor races' buildings at their sites, their doors facing the road: no
     # random numbers; after the other sites: they stay where they were, the plants
     # keep out)

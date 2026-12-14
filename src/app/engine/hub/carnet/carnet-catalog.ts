@@ -678,12 +678,12 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: L,
   },
   // (the Mars of the south-west's wasteland, tools/hub/mars_base.py: their sites in
-  // island.json)
+  // island.json, on its red ground: the red canyon's biome, mars_ground.py)
   {
     id: "base-tharsis",
     name: "Base Tharsis",
     region: "sud",
-    biome: "wasteland",
+    biome: "redcanyon",
     description:
       "Des dômes blancs reliés par des tubes, des serres qui s'allument la nuit et une fusée prête à partir. Ici, on s'entraîne pour Mars.",
     points: [p(5250, 16_900), p(5900, 17_330, "Aire d'atterrissage")],
@@ -693,7 +693,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     id: "grande-oreille",
     name: "La Grande Oreille",
     region: "sud",
-    biome: "wasteland",
+    biome: "redcanyon",
     description:
       "Une antenne géante tournée vers le ciel, sur sa tour en treillis. Elle écoute les étoiles… et la radio des karts.",
     points: [p(6650, 17_250)],
@@ -703,7 +703,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     id: "rover-ensable",
     name: "Rover ensablé",
     region: "sud",
-    biome: "wasteland",
+    biome: "redcanyon",
     description:
       "Six roues, une caméra qui regarde ses pieds, du sable jusqu'aux essieux. Il a fini sa mission depuis longtemps.",
     points: [p(3760, 16_560)],
@@ -713,7 +713,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     id: "cratere-etoile",
     name: "Cratère de l'Étoile filante",
     region: "sud",
-    biome: "wasteland",
+    biome: "redcanyon",
     description:
       "Une pierre tombée du ciel au fond de son cratère. Ses fissures rougeoient encore, de jour comme de nuit.",
     points: [p(4700, 17_650)],

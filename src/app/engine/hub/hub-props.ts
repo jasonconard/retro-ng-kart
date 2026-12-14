@@ -589,6 +589,9 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     [0.72, 0.66, 0.88],
     // (the black slag heaps of Lava Works' valley of forges)
     [0.3, 0.28, 0.3],
+    // (a dusty rust: the Mars of the south-west's, matching its red ground,
+    // mars_base.py)
+    [1.25, 0.72, 0.56],
   ],
   boulder: [
     [1, 1, 1],
@@ -598,6 +601,8 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     [2.9, 0.95, 0.6],
     [0.7, 0.64, 0.86],
     [0.3, 0.28, 0.3],
+    // (the Mars of the south-west's dusty rust, mars_base.py)
+    [1.3, 0.76, 0.6],
   ],
   petrified: [
     [1.45, 0.82, 0.6],

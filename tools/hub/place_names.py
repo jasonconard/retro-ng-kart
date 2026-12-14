@@ -175,6 +175,12 @@ AREAS = {
 AREA_SITES = ("gorge",)
 # An area this big at least (cells) is named
 AREA_MIN = 9000
+# The areas with a name of their own: biome, window (map px: x0, x1, y0, y1) its
+# deepest point in, its name, the biome its root is drawn from all the same (the Mars
+# of the south-west's red ground, mars_ground.py, the red canyon's biome cut out of the
+# wasteland: « Plaine de Tharsis », a root drawn from the wasteland's list in the
+# former wasteland area's turn, about where it stood: the others keep their names)
+OWN_AREAS = [("redcanyon", (2000, 9400, 14600, 19400), "Plaine de Tharsis", "wasteland")]
 # The two ends of a line (a cable car's stations): one root for both, each end its word
 # ("Gare basse de …", "Gare du sommet de …"), the lower one first
 ENDS = {"cablecar": ("basse", "du sommet")}
@@ -389,7 +395,13 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
                 break
             inside = ndimage.distance_transform_edt(lab == k + 1)
             j, i = np.unravel_index(np.argmax(inside), inside.shape)
-            if word:
+            own = next((o for o in OWN_AREAS if o[0] == b and
+                        o[1][0] <= i * cell < o[1][1] and o[1][2] <= j * cell < o[1][3]),
+                       None)
+            if word and own:
+                add("area", i * cell, j * cell, biome=b, area=word, own=own[2],
+                    root_biome=own[3])
+            elif word:
                 add("area", i * cell, j * cell, biome=b, area=word)
             else:
                 add("volcano", i * cell, j * cell, biome=b)
@@ -490,9 +502,11 @@ def name_places(places, seed=SEED + 2100):
                 template = template.replace(" {end}", "") if place["end"] is None \
                     else template.replace("{end}", ENDS[kind][place["end"]])
             else:
-                root = root_for(kind, place["biome"])
+                root = root_for(kind, place.get("root_biome") or place["biome"])
             name = template.replace("{de}", de(root)).replace("{root}", capital(root)) \
                 .replace("{area}", place.get("area", ""))
+            # (an area with a name of its own, OWN_AREAS: its root drawn all the same)
+            name = place.get("own") or name
         name = capital(name)
         assert name not in seen, name
         seen.add(name)
