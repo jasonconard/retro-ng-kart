@@ -1,0 +1,307 @@
+import { TestBed } from "@angular/core/testing";
+import { Scene } from "three";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { Driver } from "../../models/driver";
+import { DriverJson } from "../../models/gameData";
+import { MoveAction, Racer, RotateDirection } from "../../models/racer";
+import { Difficulty, GameMode, Rules } from "../../models/rules";
+import { createAi, gridRacer } from "../../race/starting-grid";
+import { AudioService } from "../../services/audio.service";
+import { RacerService } from "../../services/racer.service";
+import {
+  HubCircuitFeatures,
+  HubFeatures,
+  HubFeaturesHost,
+  loadFeatures,
+} from "../hub-features";
+import { TunnelTerrain } from "../hub-tunnels";
+import { Island } from "../island";
+import { HubRace, HubRaceHost, HubRaceNotice } from "./hub-race";
+import { HubRaceCourse, loadRaces } from "./hub-race-data";
+
+/**
+ * The circuits raced on the island, driven on the island as exported (its regions,
+ * its props' solids, its circuits' walls, banks and anti-gravity walls: the hub's
+ * terrain, TunnelTerrain, HubFeatures; their traps left out, a bench of the line and
+ * the ground): seven opponents, two laps, every one home, the magnet bringing back a
+ * few at most. Read from src/assets/hub/island1 (skipped when its race is not there).
+ */
+
+interface NodeFs {
+  readFileSync(path: string, encoding?: string): string | Uint8Array;
+  existsSync(path: string): boolean;
+}
+const nodeFs = async () =>
+  (await import(/* @vite-ignore */ "node:fs" as string)) as NodeFs;
+
+const BASE = "src/assets/hub/island1/";
+/** Ground under this value is a wall (the races' WALL) */
+const WALL = 0.05;
+const STEP = 1000 / 60;
+const RULES: Rules = {
+  mode: GameMode.race,
+  laps: 2,
+  difficulty: Difficulty.cc150,
+  opponents: 7,
+  countdown: false,
+};
+/** The ground loaded round the dome's box this much further (px) */
+const AROUND = 300;
+
+/** The difficulties benched */
+const DIFFICULTIES: readonly (readonly [string, Difficulty])[] = [
+  ["150cc", Difficulty.cc150],
+  ["200cc", Difficulty.cc200],
+];
+/** Carried back by the magnet this many times at most, over a race */
+const CARRIED_MOST = 2;
+/**
+ * The circuits benched: its id, its two laps' most ticks at 150cc and 200cc (today:
+ * 7 049 and 4 582 ticks for Circuit Tina, 6 874 and 6 147 for Frost Peak, 5 979 and
+ * 4 230 for Dédale Ninja; one kart carried back, off the road in Frost Peak's hairpin
+ * over the gorge at 200cc)
+ */
+const BENCHED: readonly [string, number, number][] = [
+  ["tina", 8500, 5800],
+  ["frost-peak", 8300, 6600],
+  ["ninja-maze", 7300, 5300],
+];
+
+/** fetch, as the game's, on the files on the disk */
+function diskFetch(fs: NodeFs) {
+  return async (url: string) => {
+    const ok = fs.existsSync(url);
+    return {
+      ok,
+      json: async () =>
+        ok ? JSON.parse(fs.readFileSync(url, "utf8") as string) : [],
+      arrayBuffer: async () => {
+        const bytes = fs.readFileSync(url) as Uint8Array;
+        return bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength
+        );
+      },
+    };
+  };
+}
+
+describe("The races on the island: seven opponents round two laps", () => {
+  let fs: NodeFs;
+  let present = false;
+  let island: Island;
+  let courses: HubRaceCourse[];
+  let features: HubCircuitFeatures[];
+  let drivers: Driver[];
+
+  beforeAll(async () => {
+    fs = await nodeFs();
+    present = fs.existsSync(`${BASE}races.json`);
+    if (!present) {
+      return;
+    }
+    // (the island's files read from the disk, as the game fetches them)
+    vi.stubGlobal("fetch", diskFetch(fs));
+    island = await Island.load(BASE);
+    courses = await loadRaces(`${BASE}races.json`);
+    features = await loadFeatures(`${BASE}features.json`);
+    vi.unstubAllGlobals();
+    const data = JSON.parse(
+      fs.readFileSync("src/assets/json/gamedata.json", "utf8") as string
+    ) as { drivers: DriverJson[] };
+    drivers = data.drivers.map((driver) => Driver.fromJson(driver));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  for (const [id, ...most] of BENCHED) {
+    for (const [k, [name, difficulty]] of DIFFICULTIES.entries()) {
+      it(`${id} at ${name}: every one home, hardly ever carried back`, async () => {
+        // (the island's files not exported yet with its race: check_island.py's)
+        const course = present ? courses.find((c) => c.id === id) : undefined;
+        if (!course) {
+          return;
+        }
+        const result = await bench(course, difficulty, most[k]);
+        expect(result.home).toBe(7);
+        expect(
+          result.carried.length,
+          result.carried.map(([r, why]) => `${r.driver.id}: ${why}`).join(", ")
+        ).toBeLessThanOrEqual(CARRIED_MOST);
+        expect(result.ticks).toBeLessThan(most[k]);
+      }, 20_000);
+    }
+  }
+
+  /** The race run: its ticks, the opponents home, the karts carried back */
+  async function bench(
+    course: HubRaceCourse,
+    difficulty: Difficulty,
+    most: number
+  ) {
+    const [x0, y0, x1, y1] = course.box;
+    // (regions read as the game does: fetch from the disk)
+    vi.stubGlobal("fetch", diskFetch(fs));
+    await island.ensureAround(
+      (x0 + x1) / 2,
+      (y0 + y1) / 2,
+      Math.hypot(x1 - x0, y1 - y0) / 2 + AROUND
+    );
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AudioService,
+          useValue: { playSound: () => undefined, stopSound: () => undefined },
+        },
+      ],
+    });
+    const racerService = TestBed.inject(RacerService);
+    const terrain = new TunnelTerrain(island);
+    racerService.terrain = terrain;
+    const scene = new Scene();
+    // (the traps left out: their spins and trapdoors are the race's luck)
+    const hubFeatures = new HubFeatures(
+      scene,
+      features.map((f) => ({ ...f, traps: [] })),
+      {
+        heightAt: (x: number, y: number) => terrain.heightAt(x, y),
+        isWall: (x: number, y: number) =>
+          terrain.ground(x, y) <= WALL && !terrain.isWater(x, y),
+        ready: () => true,
+        push: (racer: Racer, dx: number, dy: number) => {
+          if (racerService.getGround(racer.x + dx, racer.y + dy) > WALL) {
+            racer.x += dx;
+            racer.y += dy;
+          }
+        },
+      } as unknown as HubFeaturesHost,
+      2000
+    );
+    const opponents = drivers
+      .slice(1, 8)
+      .map((driver, i) =>
+        gridRacer(
+          course.checkpoints,
+          difficulty,
+          driver,
+          course.grid[i],
+          course.start.direction,
+          { ai: createAi(i, 7) }
+        )
+      );
+    const player = gridRacer(
+      course.checkpoints,
+      difficulty,
+      drivers[0],
+      course.grid[7],
+      course.start.direction,
+      {}
+    );
+    const racers = [player, ...opponents];
+    racerService.course = {
+      checkpoints: course.checkpoints,
+      racingLine: course.racingLine,
+    };
+    let now = 10_000;
+    hubFeatures.tick(now, player, racers);
+    terrain.overlay = hubFeatures.antiGravity()?.overlay ?? null;
+    for (const racer of racers) {
+      racerService.resetHeight(racer);
+    }
+    const carried: [Racer, HubRaceNotice][] = [];
+    const host: HubRaceHost = {
+      applyActions: (racer, actions) => {
+        terrain.attend(racer.h);
+        for (const action of [MoveAction.go_backward, MoveAction.go_forward]) {
+          if (actions[action]) {
+            racerService.move(racer, action);
+          }
+        }
+        racer.braking = !!actions[MoveAction.brake_turn];
+        if (racer.braking) {
+          racerService.move(racer, MoveAction.brake_turn);
+        }
+        if (actions[MoveAction.no_move]) {
+          racerService.move(racer, MoveAction.no_move);
+          racerService.cancelDrift(racer);
+        }
+        if (actions[MoveAction.turn_left]) {
+          racerService.rotate(racer, RotateDirection.left);
+        }
+        if (actions[MoveAction.turn_right]) {
+          racerService.rotate(racer, RotateDirection.right);
+        }
+        if (actions[MoveAction.no_turn]) {
+          racerService.rotate(racer, RotateDirection.front);
+        }
+        racerService.driftTurbo(racer);
+      },
+      updateHeight: (racer) => {
+        terrain.attend(racer.h);
+        racerService.updateHeight(racer);
+      },
+      resetHeight: (racer, level) => {
+        if (level === undefined) {
+          terrain.attendAlong(racer.x, racer.y, racer.rotation);
+        } else {
+          terrain.attend(level);
+        }
+        racerService.resetHeight(racer);
+      },
+      cancelDrift: (racer) => racerService.cancelDrift(racer),
+      push: (racer, dx, dy) => {
+        terrain.attend(racer.h);
+        racerService.push(racer, dx, dy);
+      },
+      setBonus: (racer, amount, duration) =>
+        racerService.setBonus(racer, amount, duration),
+      playerActions: () => ({}),
+      heightAt: (x, y) => terrain.heightAt(x, y),
+      ground: (x, y) => terrain.ground(x, y),
+      isWater: (x, y) =>
+        (terrain.isWater(x, y) && terrain.waterDepth(x, y) === 0) ||
+        hubFeatures.pitAt(x, y),
+      sink: (racer) => racerService.sink(racer),
+      isRoad: (x, y) =>
+        island.isRoad(x, y) ||
+        terrain.sheltered(x, y) ||
+        terrain.overlaid(x, y) ||
+        terrain.perchedAt(x, y),
+      settle: (racer) => {
+        terrain.attend(racer.h);
+        hubFeatures
+          .antiGravity()
+          ?.settle(racer, (x, y) => !racerService.blocked(racer, x, y));
+      },
+      drawn: (racer) =>
+        hubFeatures.antiGravity()?.drawnPlace(racer.x, racer.y, racer.h) ??
+        null,
+      carried: (racer, _now, why) => carried.push([racer, why]),
+    };
+    const race = new HubRace(
+      course,
+      { ...RULES, difficulty },
+      racers,
+      host,
+      now
+    );
+    racerService.obstacle = (racer, x, y) =>
+      hubFeatures.blocks(racer, x, y) || race.blocks(racer, x, y);
+    let ticks = 0;
+    while (ticks < most && opponents.some((r) => r.finishTime === null)) {
+      now += STEP;
+      race.tick(now);
+      terrain.attend(player.h);
+      hubFeatures.tick(now, player, racers);
+      ticks++;
+    }
+    racerService.terrain = null;
+    racerService.obstacle = null;
+    racerService.course = null;
+    hubFeatures.dispose();
+    const home = opponents.filter((r) => r.finishTime !== null).length;
+    return { ticks, home, carried };
+  }
+});
