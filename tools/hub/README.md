@@ -1575,6 +1575,28 @@ and landmarks.json) in 2 s.
   minute; the dials (and the airship's portholes) NIGHT_LIT: a warm glow fading in
   with the night. The tower is drawn in its own mesh too (LOOSE_VARIANTS: its ~2 200
   vertices out of the ~40 other pieces' vertex shader).
+- **The morning mist** (engine only, the player's step 3, part 2: hub-mist.ts, nothing
+  exported): low sheets over the gorge's floor at dawn. Built at run time the first
+  time it is wanted from the island's points in GORGE_MIST.box (the gorge's 9 regions
+  loaded): on a 32 px grid, the floor (lowest ground within 192 px, smoothed 96), the
+  rock (highest point within 32 px: each sheet fades out over 4..34 px of air above it,
+  before it would cut a cliff) and the zone (the `gorge` biome's points, tunnels and
+  portals left out, shrunk then smoothed twice over 128 px; none over a floor above
+  150..215 px: the plateaus, not the 120 px terrace). Only the cells where mist can be
+  are laid (~11 000 vertices a sheet). One mesh, one draw: the profile's
+  `mistSheets` (phone 3, tablet 4, desktop 5, ultra 6; each sheet more opaque when
+  fewer) stacked from floor + lift to floor + lift + thick; a 64-texel tiling noise
+  texture drifting down the canyon tears its edges; faded near the camera (30..240
+  px: the kart and the road stay clear) and into the scene's fog; coloured by the sky
+  (its horizon, the ambient, the sun brighter toward it: pink and amber at dawn).
+  `gorgeMistAt(hour, weather)`: thick 5..7 h (in from 3:30), rising (lift 0 -> 95 px,
+  thick 72 -> 132) and thinning to nothing by 10 h (11:12 in full rain or fog), a
+  thin layer at dusk (18:36..22:24); denser in fog, rain and clouds, lighter under a
+  clear sky and in the wind. The mesh is hidden (no draw) the rest of the day, away
+  from the gorge's box (1 500 px) and under the rock (the mine's shade), and with the
+  weather set to "off". Cost (6 h on the floor, Chrome, M-series Mac, 1160 x 819):
+  +1 draw call, +107 000 triangles (desktop) / +64 000 (phone), near pass GPU time
+  3.5-3.7 ms with or without (within the noise).
 
 - **Back way in** (`gorge_back.py`, `SEED + 4000`, after `lay_gorge_tunnel`): a road
   (BACK_ROAD, laid by `lay_late_roads`, exported as an approach: not one of ROADS) from
