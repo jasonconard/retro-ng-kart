@@ -3,6 +3,13 @@ import { version } from "../../../../package.json";
 import { HubClockService } from "../hub/hub-clock.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { KartBuffer } from "./kart-buffer";
+import {
+  EMOTE_COOLDOWN,
+  EMOTE_IDS,
+  EMOTE_TIME,
+  Emote,
+  emoteOf,
+} from "./emotes";
 import { joinLink } from "./multi-code";
 import { KART_KEEP_ALIVE, KART_RATE, NAME_KEY, NAME_MAX } from "./multi-config";
 import {
@@ -45,8 +52,30 @@ export interface JoinState {
   hostName: string;
 }
 
-/** The players' colours, by their place in the list (the host's first) */
+/** The players' colours, by their colour's place (the host's first: kept while playing) */
 export const PLAYER_COLORS = ["#ffc83d", "#ff4fa0", "#6fa8ff", "#4be38b"];
+/** The messages' colours: bad news, good news */
+const BAD = "#ff6b6b";
+const GOOD = "#4be38b";
+
+/** An emote shown: which, since when (performance.now, ms) */
+export interface EmoteShown {
+  emote: Emote;
+  at: number;
+}
+
+/** Another player where it is on the island (the maps' dots) */
+export interface PlayerSpot {
+  id: string;
+  name: string;
+  host: boolean;
+  color: string;
+  /** Its driver's id (its head on the map) */
+  driver: string;
+  x: number;
+  y: number;
+  rotation: number;
+}
 /** A toast's time on screen (ms), the toasts shown at most */
 const TOAST_TIME = 4000;
 const TOASTS_MAX = 3;
@@ -59,8 +88,11 @@ const CLOCK_SNAP = 0.02;
  * The online party, for the whole app: create one (the host) or join one (a guest),
  * the players, their karts' states (KartBuffer, drawn by the hub), the short
  * messages, the pseudo kept on the device. The host's clock and weather are the
- * guests' (HubClockService.follow), theirs found again when the party ends. Nothing
- * of this runs, nor PeerJS is loaded, until a party is created or joined.
+ * guests' (HubClockService.follow), theirs found again when the party ends. The
+ * quick emotes (sent, shown over the karts), the host lost and tried again (its
+ * banner's countdown), the app back from the background (the party found again at
+ * once). Nothing of this runs, nor PeerJS is loaded, until a party is created or
+ * joined.
  */
 @Injectable({ providedIn: "root" })
 export class MultiService {
@@ -77,8 +109,23 @@ export class MultiService {
   readonly code = signal("");
   /** Everybody, the host first */
   readonly players = signal<readonly RemotePlayer[]>([]);
-  /** The other players, the hub's karts follow it */
-  readonly others = computed(() => this.players().filter((p) => !p.me));
+  /**
+   * The other players, the hub's karts follow it (the host shown offline while it
+   * is tried again)
+   */
+  readonly others = computed(() => {
+    const offline = this.reconnectUntil() !== null;
+    return this.players()
+      .filter((p) => !p.me)
+      .map((p) => (offline && p.host ? { ...p, offline: true } : p));
+  });
+  /**
+   * The host lost (a guest): tried again until then (performance.now, ms), the
+   * party ended after; null: all well
+   */
+  readonly reconnectUntil = signal<number | null>(null);
+  /** This player's last emote (its reminder over its kart, the button's wait) */
+  readonly myEmote = signal<EmoteShown | null>(null);
   /** The host's name (a guest's party) */
   readonly hostName = signal("");
   /** A party being created */
@@ -99,16 +146,85 @@ export class MultiService {
   private sentAt = -Infinity;
   private lastSent: KartState | null = null;
   private presence: Presence = "island";
+  /** The others' emotes shown (their id) */
+  private readonly emotes = new Map<string, EmoteShown>();
+  /** This player's key in a party it joined (its place found again if lost) */
+  private key = "";
+  private readonly onVisible = () => {
+    if (document.visibilityState === "visible") {
+      this.host?.wake();
+      this.guest?.wake();
+    }
+  };
 
   /** The party's link */
   readonly link = computed(() =>
     this.code() ? joinLink(this.code(), location.href) : ""
   );
 
-  /** A player's colour (its dot, its label) */
+  /** A player's colour (its dot, its label): kept while it plays */
   colorOf(id: string): string {
-    const index = this.players().findIndex((player) => player.id === id);
-    return PLAYER_COLORS[Math.max(0, index) % PLAYER_COLORS.length];
+    const player = this.players().find((p) => p.id === id);
+    return PLAYER_COLORS[(player?.color ?? 0) % PLAYER_COLORS.length];
+  }
+
+  /** Another player's emote over its kart now, if any */
+  emoteOf(id: string, now = performance.now()): EmoteShown | null {
+    const shown = this.emotes.get(id);
+    if (shown && now - shown.at > EMOTE_TIME) {
+      this.emotes.delete(id);
+      return null;
+    }
+    return shown ?? null;
+  }
+
+  /** An emote can be sent now (none sent a moment ago, the island in a party) */
+  canEmote(now = performance.now()): boolean {
+    const mine = this.myEmote();
+    return (
+      this.active() &&
+      this.reconnectUntil() === null &&
+      (!mine || now - mine.at >= EMOTE_COOLDOWN)
+    );
+  }
+
+  /** An emote to everybody (not too often): true when sent */
+  sendEmote(id: string): boolean {
+    const emote = emoteOf(id);
+    const now = performance.now();
+    if (!emote || !EMOTE_IDS.has(id) || !this.canEmote(now)) {
+      return false;
+    }
+    this.host?.sendEmote(id);
+    this.guest?.sendEmote(id);
+    this.myEmote.set({ emote, at: now });
+    return true;
+  }
+
+  /**
+   * The other players on the island where they are drawn now (the minimap's and
+   * the map's dots): not in a race, not away
+   */
+  spots(now = performance.now()): PlayerSpot[] {
+    const spots: PlayerSpot[] = [];
+    const at = { x: 0, y: 0, z: 0, rotation: 0, speed: 0, turn: 0, flags: 0 };
+    for (const player of this.others()) {
+      const buffer = this.buffers.get(player.id);
+      if (player.presence !== "island" || !buffer?.sample(now, at)) {
+        continue;
+      }
+      spots.push({
+        id: player.id,
+        name: player.name,
+        host: player.host,
+        color: this.colorOf(player.id),
+        driver: player.look.driver,
+        x: at.x,
+        y: at.y,
+        rotation: at.rotation,
+      });
+    }
+    return spots;
   }
 
   /** A remote kart's states, as they came */
@@ -183,11 +299,12 @@ export class MultiService {
       hostName: "",
     };
     this.joining.set(state);
+    this.key = MultiService.drawKey();
     try {
       const { session, world } = await GuestSession.join(
         this.transport,
         code,
-        { name: this.name(), look: this.look(), version },
+        { name: this.name(), look: this.look(), version, key: this.key },
         this.listener(),
         {},
         (step) => this.joining.set({ ...state, step })
@@ -221,7 +338,7 @@ export class MultiService {
     }
   }
 
-  /** The host closes its party, a guest leaves it */
+  /** The host closes its party, a guest leaves it (even while its host is lost) */
   quit() {
     if (this.host) {
       this.host.close();
@@ -293,6 +410,7 @@ export class MultiService {
     this.guest?.setPresence(this.presence);
     clearInterval(this.timer);
     this.timer = window.setInterval(() => this.tick(), TICK_EVERY);
+    document.addEventListener("visibilitychange", this.onVisible);
   }
 
   private tick() {
@@ -328,8 +446,10 @@ export class MultiService {
         }
         buffer.push(state, performance.now());
       },
+      emote: (id, emote) => this.emoted(id, emote),
       world: (world) => this.followWorld(world),
       notice: (notice) => this.noticed(notice),
+      reconnecting: (until) => this.reconnecting(until),
       ended: (end) => this.ended(end),
     };
   }
@@ -342,11 +462,42 @@ export class MultiService {
     this.clock.follow(hours, world.weather);
   }
 
+  /** Another player's emote: over its kart a moment, and in a message */
+  private emoted(id: string, key: string) {
+    const emote = emoteOf(key);
+    const player = this.players().find((p) => p.id === id);
+    if (!emote || !player) {
+      return;
+    }
+    this.emotes.set(id, { emote, at: performance.now() });
+    this.toast(
+      `${player.name} : ${emote.icon} ${emote.label}`,
+      this.colorOf(id)
+    );
+  }
+
+  /** The host lost (a guest): its banner's countdown; back: the party goes on */
+  private reconnecting(until: number | null) {
+    const was = this.reconnectUntil();
+    this.reconnectUntil.set(until);
+    if (until === null && was !== null) {
+      // (the karts' states start again: the old ones dropped)
+      for (const buffer of this.buffers.values()) {
+        buffer.clear();
+      }
+      this.toast(`${this.hostName()} est de retour · la partie reprend`, GOOD);
+    }
+  }
+
   private noticed(notice: MultiNotice) {
     const player = this.players().find((p) => p.name === notice.name);
     const color = player ? this.colorOf(player.id) : PLAYER_COLORS[2];
     if (notice.kind === "joined") {
       this.toast(`${notice.name} a rejoint la partie`, color);
+      return;
+    }
+    if (notice.kind === "back") {
+      this.toast(`${notice.name} est revenu : il reprend sa place`, color);
       return;
     }
     const text = {
@@ -359,8 +510,13 @@ export class MultiService {
 
   private ended(end: SessionEnd) {
     const host = this.hostName();
+    const waited = this.reconnectUntil() !== null;
     clearInterval(this.timer);
     this.timer = 0;
+    document.removeEventListener("visibilitychange", this.onVisible);
+    this.reconnectUntil.set(null);
+    this.emotes.clear();
+    this.myEmote.set(null);
     this.host = null;
     this.guest = null;
     this.buffers.clear();
@@ -372,7 +528,7 @@ export class MultiService {
     this.joining.set(null);
     this.clock.release();
     this.lastEnd.set(end);
-    const bad = "#ff6b6b";
+    const bad = BAD;
     switch (end) {
       case "host-closed": {
         this.toast(`${host} a fermé la partie · tu continues en solo`, bad);
@@ -380,7 +536,9 @@ export class MultiService {
       }
       case "host-lost": {
         this.toast(
-          `Partie terminée : ${host} ne répond plus · tu continues en solo`,
+          waited
+            ? `Partie terminée : ${host} n'est pas revenu · tu continues en solo`
+            : `Partie terminée : ${host} ne répond plus · tu continues en solo`,
           bad
         );
         break;
@@ -415,6 +573,13 @@ export class MultiService {
       () => this.toasts.update((list) => list.filter((t) => t.id !== id)),
       TOAST_TIME
     );
+  }
+
+  /** A guest's key: drawn once per party joined */
+  private static drawKey(): string {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    return [...bytes].map((b) => (b % 36).toString(36)).join("");
   }
 
   private static loadName(): string {

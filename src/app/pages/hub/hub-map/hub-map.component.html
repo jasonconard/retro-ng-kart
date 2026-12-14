@@ -101,6 +101,20 @@
         ></span>
       }
 
+      @for (p of playersShown(); track p.spot.id) {
+        <span
+          class="player"
+          [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
+          ><i [style.border-color]="p.spot.color"
+            ><img
+              [src]="'assets/players/' + p.spot.driver + '/head.png'"
+              alt="" /></i
+          ><span class="name" [style.border-color]="p.spot.color"
+            >{{ p.spot.host ? "♛ " : "" }}{{ p.spot.name }}</span
+          ></span
+        >
+      }
+
       @if (kartScreen(); as k) {
         <span
           class="kart"
@@ -151,6 +165,32 @@
         }
       }
     </aside>
+
+    <!-- An online party: the players, « Y aller » near one of them -->
+    @if (players().length > 0) {
+      <aside class="players ctl" aria-label="Joueurs">
+        <span class="eyebrow">Joueurs</span>
+        @for (spot of players(); track spot.id) {
+          <div class="who">
+            <i [style.background]="spot.color"></i>
+            <b>{{ spot.name }}</b>
+            <button
+              type="button"
+              data-sfx="confirm"
+              [disabled]="busy()"
+              [attr.aria-label]="'Aller près de ' + spot.name"
+              (click)="goTo(spot)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 11l18-8-8 18-2-8z" />
+              </svg>
+              Y aller
+            </button>
+          </div>
+        }
+        <span class="note">« Y aller » te téléporte près de lui.</span>
+      </aside>
+    }
 
     <!-- The coordinates: the kart's always, the pointer's (or the aimed point's) live -->
     @if (kartAt(); as k) {

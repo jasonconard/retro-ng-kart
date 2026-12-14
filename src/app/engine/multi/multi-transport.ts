@@ -34,6 +34,8 @@ export interface MultiEndpoint {
   onLink(handler: (link: MultiLink) => void): void;
   /** Lost the server, after it opened (the links may stay) */
   onError(handler: (error: EndpointError) => void): void;
+  /** The app shown again: the server found again at once if it was lost */
+  wake?(): void;
   destroy(): void;
 }
 

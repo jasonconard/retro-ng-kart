@@ -177,6 +177,16 @@ class PeerEndpoint implements MultiEndpoint {
     this.errorHandler = handler;
   }
 
+  wake() {
+    if (!this.peer.destroyed && this.peer.disconnected) {
+      try {
+        this.peer.reconnect();
+      } catch {
+        // (already reconnecting)
+      }
+    }
+  }
+
   destroy() {
     this.peer.destroy();
     this.links.clear();

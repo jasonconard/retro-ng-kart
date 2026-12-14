@@ -53,6 +53,24 @@ export const LOST_AFTER = 20_000;
 /** Connecting (to the server, then to the host) gives up after this long (ms) */
 export const CONNECT_TIMEOUT = 15_000;
 
+/**
+ * A guest hears nothing from its host for this long (its pings come every 2 s), or
+ * its link is cut without a « close »: the host is lost. The guest then tries to
+ * reach it again (the same code) for RECONNECT_WINDOW, a try every RECONNECT_EVERY
+ * (each given RECONNECT_TRY at most), before its party ends (ms)
+ */
+export const HOST_SILENT = 6000;
+export const RECONNECT_WINDOW = 30_000;
+export const RECONNECT_EVERY = 2500;
+export const RECONNECT_TRY = 8000;
+/** A guest lost: its place (its id, its colour) kept this long for its return (ms) */
+export const RETURN_WINDOW = 30_000;
+/**
+ * The party's timers stopped this long (the app in the background, a phone's
+ * screen locked): nobody counted lost for that time, everyone given its chance (ms)
+ */
+export const FROZEN_GAP = 4000;
+
 /** The remote karts drawn this far in the past (ms): smooth between two states */
 export const INTERP_DELAY = 120;
 /** ...and carried on at most this long past the last state heard (ms) */

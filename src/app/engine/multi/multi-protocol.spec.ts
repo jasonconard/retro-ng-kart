@@ -24,6 +24,16 @@ describe("online protocol", () => {
         version: "0.1.21",
         name: "Test1",
         look: LOOK,
+        key: "k1",
+      },
+      {
+        t: "hello",
+        protocol: PROTOCOL,
+        version: "0.1.21",
+        name: "Test2",
+        look: LOOK,
+        key: "k2",
+        rejoin: "p1",
       },
       {
         t: "welcome",
@@ -35,6 +45,7 @@ describe("online protocol", () => {
             look: LOOK,
             host: true,
             presence: "island",
+            color: 0,
           },
           {
             id: "p1",
@@ -42,6 +53,7 @@ describe("online protocol", () => {
             look: LOOK,
             host: false,
             presence: "race",
+            color: 3,
           },
         ],
         world: { hours: 1234.5, weather: null },
@@ -55,8 +67,22 @@ describe("online protocol", () => {
           look: LOOK,
           host: false,
           presence: "away",
+          color: 1,
         },
       },
+      {
+        t: "join",
+        player: {
+          id: "p3",
+          name: "Test3",
+          look: LOOK,
+          host: false,
+          presence: "island",
+          color: 2,
+        },
+        back: true,
+      },
+      { t: "emote", id: "p1", e: "gg" },
       { t: "leave", id: "p2", reason: "lost" },
       { t: "kart", id: "h", s: [1000, 1, 2, 3, 90, 1.5, -10, 1] },
       { t: "presence", id: "p1", presence: "away" },
@@ -81,7 +107,10 @@ describe("online protocol", () => {
       '{"t":"nope"}',
       '{"t":"kart","id":"h","s":[1,2,3]}',
       '{"t":"kart","id":"h","s":[1,2,3,4,5,6,7,"x"]}',
-      '{"t":"hello","protocol":1,"version":"x","name":"","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}',
+      `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"","key":"k","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}`,
+      `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"Test1","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}`,
+      '{"t":"emote","id":"p1","e":"insult"}',
+      '{"t":"join","player":{"id":"p1","name":"Test2","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"},"host":false,"presence":"island","color":4}}',
       '{"t":"leave","id":"p1","reason":"bored"}',
       '{"t":"world","world":{"hours":-1,"weather":null}}',
       "x".repeat(9000),
@@ -89,6 +118,13 @@ describe("online protocol", () => {
       expect(decode(text)).toBeNull();
     }
     expect(decode(42)).toBeNull();
+  });
+
+  it("still reads an older protocol's hello, to refuse it with its reason", () => {
+    const old = decode(
+      '{"t":"hello","protocol":1,"version":"0.1.22","name":"Test2","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}'
+    );
+    expect(old).toMatchObject({ t: "hello", protocol: 1, version: "0.1.22" });
   });
 
   it("keeps the pseudos short and clean", () => {

@@ -150,11 +150,13 @@
   <app-carnet-pointer />
 
   @if (multi.active()) {
-    <!-- The online party: its players' dots, their number, its code -->
+    <!-- The online party: its players' dots, their number, its code (its host
+      lost: offline) -->
     <button
       class="party-chip"
       type="button"
       data-sfx="confirm"
+      [class.offline]="multi.reconnectUntil() !== null"
       [attr.aria-label]="
         'Partie en ligne, ' +
         multi.players().length +
@@ -168,10 +170,20 @@
           <i [style.background]="multi.colorOf(player.id)"></i>
         }
       </span>
-      {{ multi.players().length }}
-      {{ multi.players().length > 1 ? "joueurs" : "joueur" }} ·
+      @if (multi.reconnectUntil() !== null) {
+        Hors ligne ·
+      } @else {
+        {{ multi.players().length }}
+        {{ multi.players().length > 1 ? "joueurs" : "joueur" }} ·
+      }
       <b>{{ multi.code() }}</b>
     </button>
+    @if (multi.reconnectUntil() !== null && !pauseOpen()) {
+      <app-hub-host-lost />
+    }
+    @if (canEmote() && !pauseOpen() && !mapOpen()) {
+      <app-hub-emotes [keys]="!isTouchScreen && !padActive()" />
+    }
   }
   @if (multi.toasts().length > 0) {
     <div class="multi-toasts" role="status" aria-live="polite">
@@ -258,6 +270,24 @@
           } @else {
             ?
           }
+        </button>
+      }
+      @if (canEmote()) {
+        <!-- An online party: the emotes (a tap opens, or slide and let go) -->
+        <button
+          class="touch-btn emote-btn"
+          type="button"
+          data-sfx="none"
+          aria-label="Émoticônes"
+          (pointerdown)="emotes($event, 'press')"
+          (pointermove)="emotes($event, 'drag')"
+          (pointerup)="emotes($event, 'release')"
+          (pointercancel)="emotes($event, 'release')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" />
+          </svg>
         </button>
       }
       <button

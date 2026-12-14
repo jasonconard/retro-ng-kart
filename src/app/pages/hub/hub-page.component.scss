@@ -339,6 +339,22 @@
     background: rgba(255, 255, 255, 0.3);
   }
 
+  // (an online party's emotes: small, by FREIN)
+  &.emote-btn {
+    width: 48px;
+    height: 48px;
+    border-color: rgba(255, 200, 61, 0.75);
+
+    svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: #ffc83d;
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+  }
+
   &.jump {
     width: 84px;
     height: 84px;
@@ -617,6 +633,14 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
   &:focus-visible {
     outline: 3px solid #ffc83d;
     outline-offset: 2px;
+  }
+}
+
+.party-chip.offline {
+  color: #ffb3b3;
+
+  .party-dots i {
+    opacity: 0.45;
   }
 }
 

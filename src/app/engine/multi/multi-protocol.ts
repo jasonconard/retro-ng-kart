@@ -1,4 +1,5 @@
-import { NAME_MAX } from "./multi-config";
+import { MAX_PLAYERS, NAME_MAX } from "./multi-config";
+import { EMOTE_IDS } from "./emotes";
 
 /**
  * The online game's messages: JSON, one object per message, its type in `t`. The
@@ -8,10 +9,14 @@ import { NAME_MAX } from "./multi-config";
  * A guest says hello; the host answers welcome (the players, its clock and weather)
  * or reject. Then each kart's state goes to the host ~15 times a second, the host
  * relays it to the others with its own; the host tells who arrives and leaves, its
- * clock and weather, and pings each guest.
+ * clock and weather, and pings each guest. The quick emotes go the same way (the
+ * host relays them). A guest lost comes back with its key (`rejoin`: its former id):
+ * its place, its colour kept.
+ *
+ * 2: the players' colours (`color`), the emotes, the guest's key and its return.
  */
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -31,6 +36,8 @@ export interface PlayerInfo {
   look: KartLook;
   host: boolean;
   presence: Presence;
+  /** Its colour's place (0..MAX_PLAYERS-1, the host's 0): kept while it plays */
+  color: number;
 }
 
 /** The host's island: its clock (hours gone by) and its forced weather (or null) */
@@ -73,6 +80,10 @@ export type MultiMessage =
       version: string;
       name: string;
       look: KartLook;
+      /** The guest's key (drawn once per party): known again when it comes back */
+      key: string;
+      /** Coming back: its former id */
+      rejoin?: string;
     }
   | {
       t: "welcome";
@@ -81,12 +92,13 @@ export type MultiMessage =
       world: WorldSync;
     }
   | { t: "reject"; reason: RejectReason; version: string; host: string }
-  | { t: "join"; player: PlayerInfo }
+  | { t: "join"; player: PlayerInfo; back?: boolean }
   | { t: "leave"; id: string; reason: LeaveReason }
   | { t: "kart"; id: string; s: KartState }
   | { t: "presence"; id: string; presence: Presence }
   | { t: "look"; id: string; look: KartLook }
   | { t: "world"; world: WorldSync }
+  | { t: "emote"; id: string; e: string }
   | { t: "ping"; at: number }
   | { t: "pong"; at: number }
   | { t: "bye" }
@@ -128,6 +140,15 @@ function isId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 16;
 }
 
+function isColor(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value < MAX_PLAYERS
+  );
+}
+
 function shortText(value: unknown, max = 32): value is string {
   return typeof value === "string" && value.length <= max;
 }
@@ -160,7 +181,12 @@ function readPlayer(value: unknown): PlayerInfo | null {
   }
   const look = readLook(player.look);
   const name = cleanName(player.name);
-  if (!look || !name || !PRESENCES.has(player.presence)) {
+  if (
+    !look ||
+    !name ||
+    !PRESENCES.has(player.presence) ||
+    !isColor(player.color)
+  ) {
     return null;
   }
   return {
@@ -169,6 +195,7 @@ function readPlayer(value: unknown): PlayerInfo | null {
     look,
     host: player.host === true,
     presence: player.presence,
+    color: player.color,
   };
 }
 
@@ -211,21 +238,37 @@ export function decode(text: unknown): MultiMessage | null {
     case "hello": {
       const look = readLook(data["look"]);
       const name = cleanName(data["name"]);
-      if (
-        !isNumber(data["protocol"]) ||
-        !shortText(data["version"]) ||
-        !look ||
-        !name
-      ) {
+      if (!isNumber(data["protocol"]) || !shortText(data["version"])) {
         return null;
       }
-      return {
+      // (another protocol: only its version read, to refuse it with its reason)
+      if (data["protocol"] !== PROTOCOL) {
+        return {
+          t: "hello",
+          protocol: data["protocol"],
+          version: data["version"],
+          name: name || "?",
+          look: look ?? { driver: "?", livery: "", gadget: "", tyres: "" },
+          key: "",
+        };
+      }
+      const key = data["key"];
+      const rejoin = data["rejoin"];
+      if (!look || !name || !isId(key)) {
+        return null;
+      }
+      const hello: MultiMessage = {
         t: "hello",
         protocol: data["protocol"],
         version: data["version"],
         name,
         look,
+        key,
       };
+      if (isId(rejoin)) {
+        hello.rejoin = rejoin;
+      }
+      return hello;
     }
     case "welcome": {
       const world = readWorld(data["world"]);
@@ -257,7 +300,12 @@ export function decode(text: unknown): MultiMessage | null {
     }
     case "join": {
       const player = readPlayer(data["player"]);
-      return player ? { t: "join", player } : null;
+      if (!player) {
+        return null;
+      }
+      return data["back"] === true
+        ? { t: "join", player, back: true }
+        : { t: "join", player };
     }
     case "leave": {
       const reason = data["reason"] as LeaveReason;
@@ -284,6 +332,12 @@ export function decode(text: unknown): MultiMessage | null {
     case "world": {
       const world = readWorld(data["world"]);
       return world ? { t: "world", world } : null;
+    }
+    case "emote": {
+      const e = data["e"];
+      return isId(data["id"]) && typeof e === "string" && EMOTE_IDS.has(e)
+        ? { t: "emote", id: data["id"], e }
+        : null;
     }
     case "ping":
     case "pong": {
