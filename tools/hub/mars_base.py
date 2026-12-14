@@ -40,7 +40,13 @@ The wildlife (wildlife.py's way, laid in the export as exported: lay_fauna): `ma
 (a little six-wheeled explorer robot driving its loop, stopping to scan round, its
 eyes and its antenna's light lit), `jerboa` (a desert jerboa hopping in bursts, sitting
 up to look round); the wasteland's scorpions and lizards made more numerous (existing
-types). On the biome `wasteland` only, off the roads, the water and the pieces.
+types). On the wasteland and its red ground (mars_ground.py mars_land: the wasteland
+as it was) only, off the roads, the water and the pieces.
+
+The ground: most of the wasteland given to the red canyon's biome (mars_ground.py,
+before the pieces: their ground flattened, the craters dug over its dunes); the rocks
+and boulders a dusty rust (their hue 5, MARS) or grey, the pebbles the canyon's rust
+ones (hue 5), matching it.
 
 Its random numbers: `np.random.default_rng(SEED + 5200 + n)` (the island's SEED; n: 0
 the small craters, 1 the natural decor, 2 the animals, 3 their turns and scales).
@@ -58,6 +64,8 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+from mars_ground import FACTORY, mars_land, red_ground
+
 BASE = "marsbase"
 FAUNA = ("marsbot", "jerboa")
 #: marsbase's variants
@@ -65,8 +73,9 @@ DOME, TUBE, GREENHOUSE, DISH, ROVER, LANDER, ROCKET, PAD, SOLAR, METEOR, MAST = 
     1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024
 #: The props drawn 1.5 times their model's units (island1_map.py HUB_PROP_SCALE)
 DRAWN = 1.5
-#: Red sandstone: the rocks' and the boulders' hue (hub-props.ts PROP_TINTS)
-RED = 2
+#: Dusty rust: the rocks' and the boulders' hue (hub-props.ts PROP_TINTS), matching
+#: the red ground (mars_ground.py); the pebbles' rust (DETAIL_TINTS: the red canyon's)
+MARS = 5
 
 #: The pieces' drawn boxes (model units: x0, x1, y0, y1) by (type, variant); their
 #: solids are island.ts SOLID_VARIANTS' (marsbase)
@@ -188,9 +197,9 @@ FLAT_RINGS = ((40.0, 0.35), (22.0, 0.65))
 #: many, scales, hues); the fairy chimneys in clusters (how many, 2..5 each within
 #: HOODOO_CLUSTER px), px off the pieces, between two decor props
 DECOR = {
-    "rock": (46, (60, 130), (RED,)),
-    "boulder": (16, (50, 90), (RED,)),
-    "pebbles": (34, (60, 110), (0,)),
+    "rock": (46, (60, 130), (MARS, MARS, 0)),
+    "boulder": (16, (50, 90), (MARS, MARS, 0)),
+    "pebbles": (34, (60, 110), (MARS,)),
 }
 HOODOO_CLUSTERS = (7, (70, 135), (0, 1, 2))
 HOODOO_CLUSTER = 60
@@ -229,6 +238,9 @@ A_WATER, A_ROAD, A_BRIDGE = 0x10, 0x20, 0x40
 UNEVEN = 6.0
 CLIMB = 0.8
 REACH = 2600
+#: The red ground: this many cells at least (mars_ground.py); the plants never on it
+RED_MIN = 15000
+GREEN = ("bush", "oak", "birch", "pine", "flowers", "fern", "grass")
 
 
 def _frame(turn):
@@ -412,7 +424,7 @@ def place_mars_base(fin, names, props, prop_types, cell, seed):
     road_px = fin["road_dist"] * cell
     from_water = ndimage.distance_transform_edt(~(fin["water"] | fin["lava"])) * cell
     from_sea = ndimage.distance_transform_edt(~fin["sea"]) * cell
-    waste = fin["biome"] == names.index("wasteland")
+    waste = mars_land(fin["biome"], names, cell)
     new = pieces(prop_types)
     # --- The meteorite's crater, then the small ones (their own random numbers)
     cx, cy, cr, cd = CRATER
@@ -493,7 +505,7 @@ def _decor(fin, names, props, prop_types, cell, craters, road_px, from_water,
            from_sea, rng):
     """The red rocks, boulders, pebbles and fairy chimneys over the wasteland, the
     emptiest of its tiles first: [type, x, y, scale, rot, hue]"""
-    waste = fin["biome"] == names.index("wasteland")
+    waste = mars_land(fin["biome"], names, cell)
     rows, cols = waste.shape
     gy, gx = np.gradient(fin["h"])
     steep = np.hypot(gx, gy) / cell
@@ -583,7 +595,7 @@ def lay_fauna(props, prop_types, heights, attrs, biomes, names, cell, seed):
     turns = np.random.default_rng(seed + 1)
     shape = heights.shape
     rows, cols = shape
-    waste = biomes == names.index("wasteland")
+    waste = mars_land(biomes, names, cell)
     water = (attrs & A_WATER) > 0
     road = (attrs & (A_ROAD | A_BRIDGE)) > 0
     from_road = ndimage.distance_transform_edt(~road) * cell
@@ -670,8 +682,10 @@ def _reached(heights, attrs, cell, x, y):
 def check(info, h, attrs, biomes, props):
     """An exported island's Mars places and animals: (problems, report). Every piece
     there; no piece nor animal on a road or in the water; the pieces on even ground
-    (the meteorite apart: in its crater); every place a site, in the wasteland,
-    reached by driving from a road; each species there"""
+    (the meteorite apart: in its crater); every place a site, on the red ground
+    (mars_ground.py), reached by driving from a road; each species there, on the
+    wasteland or its red ground; the red ground big enough, no green plant on it, the
+    robot factory left on the wasteland"""
     cell = info["cell"]
     types = info["propTypes"]
     names = [b["id"] for b in info["biomes"]]
@@ -688,7 +702,8 @@ def check(info, h, attrs, biomes, props):
         problems.append("the Mars base: %d pieces on the island, %d wanted" % (
             len(found), len(want)))
     rows, cols = np.asarray(attrs).shape
-    waste = names.index("wasteland")
+    waste = mars_land(biomes, names, cell)
+    red = red_ground(biomes, names, cell)
 
     def bad_spot(x, y):
         j = min(rows - 1, max(0, int(round(y / cell))))
@@ -728,8 +743,8 @@ def check(info, h, attrs, biomes, props):
             problems.append("%s: %s" % (what, fault))
         j = min(rows - 1, int(round(p[2] / cell)))
         i = min(cols - 1, int(round(p[1] / cell)))
-        if biomes[j, i] != waste:
-            problems.append("%s: off the wasteland" % what)
+        if not waste[j, i]:
+            problems.append("%s: off the wasteland and its red ground" % what)
     for kind, n in count.items():
         if not n:
             problems.append("the Mars wildlife: no %s" % kind)
@@ -742,8 +757,8 @@ def check(info, h, attrs, biomes, props):
             problems.append("the place %s: no site" % place["id"])
             continue
         j, i = int(round(site["y"] / cell)), int(round(site["x"] / cell))
-        if biomes[j, i] != waste:
-            problems.append("the place %s: off the wasteland" % place["id"])
+        if not red[j, i]:
+            problems.append("the place %s: off the red ground" % place["id"])
         fault = bad_spot(site["x"], site["y"])
         if fault:
             problems.append("the place %s: its site %s" % (place["id"], fault))
@@ -753,6 +768,26 @@ def check(info, h, attrs, biomes, props):
                             place["id"])
         else:
             reached.append("%s (%d, %d)" % (place["id"], road[0], road[1]))
+    # The red ground: big enough, no green plant on it, the factory off it
+    if red.sum() < RED_MIN:
+        problems.append("the Mars red ground: %d cells, %d wanted at least" % (
+            red.sum(), RED_MIN))
+    green = {types.index(t) for t in GREEN if t in types}
+    greens = 0
+    for p in props:
+        if p[0] in green:
+            j = min(rows - 1, max(0, int(round(p[2] / cell))))
+            i = min(cols - 1, max(0, int(round(p[1] / cell))))
+            greens += bool(red[j, i])
+    if greens:
+        problems.append("the Mars red ground: %d green plants on it" % greens)
+    fj, fi = int(round(FACTORY[1] / cell)), int(round(FACTORY[0] / cell))
+    if red[fj, fi]:
+        problems.append("the robot factory: on the Mars red ground")
+    js, is_ = np.nonzero(red)
+    report["ground"] = "the red ground %d cells, x %d..%d, y %d..%d px" % (
+        red.sum(), is_.min() * cell, is_.max() * cell, js.min() * cell,
+        js.max() * cell) if len(js) else "no red ground"
     report["places"] = "%d places, %d pieces (the ground %.1f px uneven at most under " \
         "one), reached from the roads at %s; animals: %s" % (
             len(PLACES), len(found), max(uneven) if uneven else 0, ", ".join(reached),

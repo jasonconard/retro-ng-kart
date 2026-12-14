@@ -1045,9 +1045,11 @@ def main():
     report["gorge places"] = places_report.get("places", "")
     problems += more
     # The Mars of the south-west (mars_base.py): no piece nor animal on a road or in the
-    # water, the pieces on even ground, each place reached driving from a road
+    # water, the pieces on even ground, each place reached driving from a road and on
+    # the red ground (mars_ground.py), no green plant on it, the robot factory off it
     more, mars_report = check_mars_base(info, h, a, biomes, props)
     report["mars base"] = mars_report.get("places", "")
+    report["mars ground"] = mars_report.get("ground", "")
     problems += more
     # The north mountain's places and animals (alpine_north.py): each place a site, its
     # pieces on level ground off the roads and the water, a path reaching it; each

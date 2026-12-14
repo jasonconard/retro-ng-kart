@@ -61,7 +61,9 @@ placed where it was; most remove the plants under their own pieces.
    building), `place_crash` (`alien_crash.py`), `place_ruins`, `place_desert_sites`,
    `carve_desert_biomes` / `place_desert_biome_props`, `place_glow_forest`,
    `place_coast_sites`, `place_mountain_sites`, `carve_crystal_waste` /
-   `place_crystal_waste_props`, `place_race_buildings`, the banks shaped again,
+   `place_crystal_waste_props`, `paint_mars_ground` (`mars_ground.py`: the
+   wasteland's south-west given to the red canyon's biome, its light dunes),
+   `place_race_buildings`, the banks shaped again,
    `place_swamp_glow`, the plants (`PROP_RULES`), the lampposts (`lay_lampposts`),
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
    `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`,
@@ -3823,7 +3825,7 @@ sea (`trails.py`, laid after) is kept clear (TRAIL: its route as it was).
 The relief and the decor: 9 small craters (`SMALL_CRATERS`, SEED + 5200) off the
 roads, the water, the sea, the trail and the pieces; the natural decor (SEED + 5201)
 from existing types in the emptiest 512 px tiles first: 7 clusters of fairy chimneys
-(`hoodoo`), red sandstone rocks and boulders (hue 2, PROP_TINTS), pebbles; a few on the
+(`hoodoo`), dusty rust or grey rocks and boulders (hue 5 or 0, PROP_TINTS), rust pebbles; a few on the
 craters' rims. The wildlife (`lay_fauna`, in the export after Gorge rouage's sky,
 SEED + 5202, + 5203 their turns): `marsbot` (9, a little explorer robot driving its
 loop, slowing to scan with its head, eyes and antenna lit; half near the places),
@@ -3841,6 +3843,36 @@ per variant).
 Today: 35 pieces (29 `marsbase`, 6 crates and barrels), 10 craters, 114 decor
 props, 35 animals; the wasteland 160 props before, 340 after; only the regions r1–r4 x
 7–9 changed.
+
+### The south-west's Mars' red ground (`mars_ground.py`)
+
+The wasteland's beige-olive ground and its grass tufts looked nothing like Mars. Its
+south-west (around the outpost) is given to the existing red canyon biome
+(`redcanyon`): no new biome, no new ground uniform. What the biome brings: the
+canyon's red-orange dusty ground and sand ripples (hub-ground.ts), its sparse dry
+tufts (hub-grass.ts), rust pebbles and bones (ground_details.py), the desert's skies
+and blowing sand (hub-weather-catalog.ts, hub-weather.ts), scorpions and lizards
+(wildlife.py), no PROP_RULES plants (no bush, no dead tree); not the canyon's terraces
+(desert_biomes.py works on its own mask, in the desert's east).
+
+The zone (`mars_zone`, SEED + 5300 for the edge's noise): the wasteland's cells more
+than `MARGIN` (190 px, noisy) from the other land biomes (a beige wasteland band left
+against the meadows, the city and the swamp; none against the beach), west of `EAST`
+(x 7 300, noisy), off a noisy disc of 430 px round « Usine de robots » (the factory
+keeps its wasteland and its road's end); the largest piece, holes filled. Light dunes
+(SEED + 5301): asymmetric ripples ~5 px high, 330 px apart, faded within 160 px of the
+zone's edge and near roads, water, bridges, circuits and taken cells. It runs after the
+crystal waste and before the plants and mars_base.py (whose pieces flatten and craters
+dig over the dunes). mars_base.py places its decor and animals on `mars_land` (the
+wasteland plus the red ground: the wasteland as it was, so its draws are unchanged);
+its rocks and boulders are now a dusty rust (hue 5, PROP_TINTS) or grey, its pebbles the
+canyon's rust (hue 5). place_names.py names the red area « Plaine de Tharsis »
+(`OWN_AREAS`: its root still drawn from the wasteland's list in the old « Friches »'
+turn, so every other name stays). check_island.py (`mars base`, `mars ground`): every
+place on the red ground, at least 15 000 cells, no green plant on it, the factory off it.
+
+Today: 27 152 cells, x 2 640–7 312, y 15 696–18 688; the leftover wasteland band 7 673
+cells (too small to be named an area).
 
 ## Small things and wildlife
 
