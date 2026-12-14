@@ -8,6 +8,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { HubService } from "../../engine/hub/hub.service";
+import { MultiService } from "../../engine/multi/multi.service";
 import { IslandSite } from "../../engine/hub/island";
 import {
   HubRaceMapFrame,
@@ -31,8 +32,10 @@ const SITE_DOTS: Record<IslandSite["kind"], string> = {
 
 /**
  * The island's map around the kart (north up), scrolling with it: the races'
- * entrances (pink, the village gold, a place green) and the kart (an arrow its way). While a race is
- * run on the island: that race's mini-map instead (its track, a dot per kart).
+ * entrances (pink, the village gold, a place green) and the kart (an arrow its way);
+ * an online party's other players, a dot of their colour (on the rim when farther).
+ * While a race is run on the island: that race's mini-map instead (its track, a dot
+ * per kart).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +61,7 @@ const SITE_DOTS: Record<IslandSite["kind"], string> = {
 })
 export class HubMinimapComponent implements OnDestroy {
   private hub = inject(HubService);
+  private multi = inject(MultiService);
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
   private image: HTMLImageElement | null = null;
@@ -140,6 +144,28 @@ export class HubMinimapComponent implements OnDestroy {
       ctx.lineWidth = w * 0.012;
       ctx.strokeStyle = "#140c1e";
       ctx.stroke();
+    }
+    // An online party's players: their colour's dot (farther: on the rim, smaller)
+    if (this.multi.active()) {
+      const c = w / 2;
+      for (const spot of this.multi.spots()) {
+        let [sx, sy] = toCanvas(spot.x, spot.y);
+        const dx = sx - c;
+        const dy = sy - c;
+        const far = Math.hypot(dx, dy) > c * 0.86;
+        if (far) {
+          const k = (c * 0.86) / Math.hypot(dx, dy);
+          sx = c + dx * k;
+          sy = c + dy * k;
+        }
+        ctx.beginPath();
+        ctx.arc(sx, sy, w * (far ? 0.035 : 0.05), 0, Math.PI * 2);
+        ctx.fillStyle = spot.color;
+        ctx.fill();
+        ctx.lineWidth = w * 0.014;
+        ctx.strokeStyle = "#140c1e";
+        ctx.stroke();
+      }
     }
     // The kart: an arrow its way (rotation 0: south, 90: east)
     const angle = (at.rotation * Math.PI) / 180;

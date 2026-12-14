@@ -18,6 +18,7 @@ import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { HubMapService } from "./hub-map.service";
+import { MultiService, PlayerSpot } from "../../../engine/multi/multi.service";
 import {
   MAX_ZOOM,
   MapView,
@@ -59,6 +60,10 @@ const PAN_STEP = 0.15;
 /** The pad: its stick's pan (frames per second at full tilt), its triggers' zoom (×/s) */
 const PAD_PAN = 0.9;
 const PAD_ZOOM = 1.8;
+/** The other players' places read again this often (ms) */
+const PLAYERS_EVERY = 120;
+/** « Y aller »: the kart put this far behind the player (map px) */
+const BEHIND = 14;
 /** The arrows' pan (the map moves the other way: the view goes the arrow's way) */
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [1, 0],
@@ -86,7 +91,9 @@ export type TargetState = "checking" | "land" | "water";
  * on it, or A over it, zooms in until they part). A tap aims at
  * a point (its coordinates, its name if a point of interest): the kart goes there only
  * with the panel's button (A, Enter); in the water, the nearest ground is offered. The
- * kart's coordinates always shown, the pointer's (or the aimed point's) live.
+ * kart's coordinates always shown, the pointer's (or the aimed point's) live. An
+ * online party: the other players (their head, their colour, their pseudo), and
+ * their list, « Y aller » taking the kart near one of them (MP11).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,6 +111,7 @@ export type TargetState = "checking" | "land" | "water";
 })
 export class HubMapComponent {
   readonly hub = inject(HubService);
+  readonly multi = inject(MultiService);
   private readonly maps = inject(HubMapService);
   private readonly pad = inject(GamepadService);
   readonly touch = inject(ControlsService).isTouchDevice;
@@ -183,6 +191,35 @@ export class HubMapComponent {
     }
   }
   readonly focus = this.maps.focus;
+  /** An online party's other players on the island, where they are */
+  readonly players = signal<readonly PlayerSpot[]>([]);
+  readonly playersShown = computed(() =>
+    this.players().map((spot) => {
+      const [sx, sy] = this.at(spot.x, spot.y);
+      return { spot, sx, sy };
+    })
+  );
+  private playersAt = -Infinity;
+
+  /** « Y aller »: the kart taken just behind a player */
+  async goTo(spot: PlayerSpot) {
+    if (this.busy()) {
+      return;
+    }
+    const angle = (spot.rotation * Math.PI) / 180;
+    const x = spot.x - Math.sin(angle) * BEHIND;
+    const y = spot.y - Math.cos(angle) * BEHIND;
+    this.busy.set(true);
+    let at = await this.hub.teleport(x, y);
+    if (!at) {
+      const near = await this.hub.nearestLand(x, y);
+      at = near ? await this.hub.teleport(near.x, near.y) : null;
+    }
+    this.busy.set(false);
+    if (at) {
+      this.closed.emit(true);
+    }
+  }
 
   /**
    * The points shown, where on screen, named or not: by rank and zoom, the lesser
@@ -625,6 +662,12 @@ export class HubMapComponent {
     this.loopFrame = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, Math.max(0, (now - this.lastTick) / 1000));
     this.lastTick = now;
+    if (now - this.playersAt >= PLAYERS_EVERY) {
+      this.playersAt = now;
+      if (this.multi.active() || this.players().length > 0) {
+        this.players.set(this.multi.active() ? this.multi.spots() : []);
+      }
+    }
     const kart = this.hub.position(true);
     const was = this.kartAt();
     if (

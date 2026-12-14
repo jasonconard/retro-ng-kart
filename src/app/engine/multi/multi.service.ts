@@ -70,6 +70,8 @@ export interface PlayerSpot {
   name: string;
   host: boolean;
   color: string;
+  /** Its driver's id (its head on the map) */
+  driver: string;
   x: number;
   y: number;
   rotation: number;
@@ -216,6 +218,7 @@ export class MultiService {
         name: player.name,
         host: player.host,
         color: this.colorOf(player.id),
+        driver: player.look.driver,
         x: at.x,
         y: at.y,
         rotation: at.rotation,

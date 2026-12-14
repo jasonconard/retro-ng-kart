@@ -330,6 +330,110 @@ canvas {
   }
 }
 
+// An online party's players: their head in their colour, their pseudo under it
+.player {
+  z-index: 2;
+
+  i {
+    position: absolute;
+    overflow: hidden;
+    width: 34px;
+    height: 34px;
+    margin: -17px 0 0 -17px;
+    border: 3px solid;
+    border-radius: 50%;
+    background: #140c1e;
+    box-shadow: 0 2px 0 rgba(10, 10, 18, 0.6);
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    object-fit: cover;
+  }
+
+  .name {
+    top: 20px;
+    left: 0;
+    border: 1px solid;
+    transform: translateX(-50%);
+  }
+}
+
+.players {
+  position: absolute;
+  z-index: 1;
+  top: 56px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 200px;
+  padding: 12px 14px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $panel;
+
+  .eyebrow {
+    color: $accent;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .who {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+
+    i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    b {
+      flex: 1;
+      font-size: 14px;
+    }
+  }
+
+  button {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 5px 12px;
+    border: 1px solid $accent;
+    border-radius: 999px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+
+    svg {
+      width: 13px;
+      height: 13px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linejoin: round;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+
+  .note {
+    color: $muted;
+    font-size: 11px;
+  }
+}
+
 .crosshair {
   left: 50% !important;
   top: 50% !important;
@@ -713,6 +817,17 @@ canvas {
   .kart-at {
     top: calc(var(--safe-top) + 16px);
     right: max(12px, var(--safe-right));
+  }
+
+  .players {
+    top: calc(var(--safe-top) + 60px);
+    right: max(12px, var(--safe-right));
+    min-width: 170px;
+    padding: 8px 12px;
+
+    .note {
+      display: none;
+    }
   }
 
   .zoom {
