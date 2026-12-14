@@ -44,7 +44,7 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 49 places in 9 regions and 29 species (and a curiosity)", () => {
+  it("has 49 places in 9 regions and 29 species (and two curiosities)", () => {
     expect(carnet.placesTotal).toBe(49);
     expect(Object.keys(carnet.regionCounts()).length).toBe(9);
     expect(carnet.speciesTotal).toBe(29);

@@ -61,6 +61,7 @@ import { Chunks } from "./chunks";
 import { disposeSignpostSites, HubProps, setSignpostSites } from "./hub-props";
 import { FarTerrain } from "./hub-far";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
+import { HubAirship } from "./hub-airship";
 import { HubSky } from "./hub-sky";
 import { HubClockService } from "./hub-clock.service";
 import {
@@ -386,6 +387,8 @@ export class HubService {
   private lamps: HubLamps | null = null;
   /** The mine's bats taking off as the kart comes near (hub-mine-bats.ts) */
   private mineBats: MineBats | null = null;
+  /** Gorge rouage's airship, seen by the notebook (hub-airship.ts) */
+  private airship: HubAirship | null = null;
   /** Gorge rouage's morning mist (hub-mist.ts) */
   private mist: GorgeMist | null = null;
   private wadeLine: WadeLine | null = null;
@@ -913,6 +916,7 @@ export class HubService {
     this.lamps = null;
     this.mineBats?.dispose();
     this.mineBats = null;
+    this.airship = null;
     this.mist?.dispose();
     this.mist = null;
     this.wadeLine = null;
@@ -1079,6 +1083,7 @@ export class HubService {
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
     this.mineBats = new MineBats(island);
+    this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
     scene.add(this.lamps.ray);
     this.mist = new GorgeMist(
       island,
@@ -1697,17 +1702,27 @@ export class HubService {
       // The notebook: the places and the animals near the kart (not while it waits,
       // nor in a race)
       if (!this.paused && !this.race) {
+        const animals = faunaAround(
+          island,
+          x,
+          y,
+          this.skyState.night,
+          (bat) => this.mineBats?.seenFlying(bat.x, bat.y) ?? false
+        );
+        // (Gorge rouage's airship: seen from the kart's camera, out of the tunnels)
+        const airship = this.airship?.sighting(
+          camera,
+          (gx, gy) => island.heightAt(gx, gy),
+          (this.terrain?.inside ?? -1) >= 0
+        );
+        if (airship) {
+          animals.push(airship);
+        }
         this.carnet.observe(
           x,
           y,
           { clock: formatHour(this.clock.hour()), weather: this.weatherName() },
-          faunaAround(
-            island,
-            x,
-            y,
-            this.skyState.night,
-            (bat) => this.mineBats?.seenFlying(bat.x, bat.y) ?? false
-          )
+          animals
         );
       }
     }

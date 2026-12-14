@@ -2,7 +2,8 @@
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
  * to find on island n°1. The places (49, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places) and
- * the wildlife (29 species and a curiosity, the wisps, out of the total). Coordinates
+ * the wildlife (29 species and two curiosities out of the total: the wisps, Gorge
+ * rouage's airship). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
@@ -730,7 +731,8 @@ export type CarnetPicto =
   | "bat"
   | "marmot"
   | "dipper"
-  | "falcon";
+  | "falcon"
+  | "airship";
 
 export interface CarnetVariant {
   name: string;
@@ -1099,6 +1101,20 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     tint: "#8a4a2a",
     variants: [],
     hours: "day",
+  },
+  {
+    // (not an animal: its airship going round the canyon, found when the kart sees
+    // it, hub-airship.ts; tools/hub/gorge_sky.py)
+    id: "dirigeable",
+    name: "Dirigeable",
+    group: "gorge",
+    description:
+      "Pas vraiment un animal. Une toile cerclée de laiton, des hélices qui tournent, et un tour de la gorge toutes les quatre minutes. La nuit, sa nacelle s'allume.",
+    where: "Très haut au-dessus de la gorge",
+    picto: "airship",
+    tint: "#7a4a2a",
+    variants: [],
+    curiosity: true,
   },
   {
     id: "feu-follet",
