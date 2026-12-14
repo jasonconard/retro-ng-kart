@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.20",
+    date: "2026-12-14",
+    notes: [
+      "L'île : le décor de Gorge rouage a des matières en pixel art, comme le bois, le laiton, le cuivre, la brique et la pierre.",
+      "L'île : un dirigeable fait le tour de Gorge rouage, très haut dans le ciel, et s'allume la nuit.",
+      "L'île : une horloge géante sur la tour de la machinerie donne l'heure du jeu.",
+      "L'île : à l'aube, une brume couvre le fond de Gorge rouage puis se dissipe dans la matinée.",
+    ],
+  },
+  {
     version: "0.1.19",
     date: "2026-12-14",
     notes: [
