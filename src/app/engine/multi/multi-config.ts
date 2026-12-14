@@ -13,6 +13,25 @@ export const PEER_SERVER = {
 } as const;
 
 /**
+ * The relay's credentials (TURN, Cloudflare): asked to our Worker
+ * (tools/turn-worker/worker.js) before a party opens. Two players who can't reach
+ * each other straight (4G, most boxes) talk through the relay.
+ * Empty: no relay, only the straight links (STUN).
+ */
+export const ICE_ENDPOINT =
+  "https://retro-ng-kart-turn.conard-jason.workers.dev/";
+
+/** No answer from the Worker: the straight links only */
+export const FALLBACK_ICE: RTCIceServer[] = [
+  { urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] },
+];
+
+/** The Worker's credentials kept this long, then asked again (ms; they last 6 h) */
+export const ICE_KEEP = 4 * 60 * 60 * 1000;
+/** ...and awaited at most this long (ms) */
+export const ICE_TIMEOUT = 5000;
+
+/**
  * The host's PeerJS id is this prefix and the party's code (the cloud server is
  * shared by every PeerJS app: the prefix keeps the game's codes apart)
  */

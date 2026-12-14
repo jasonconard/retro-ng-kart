@@ -1,4 +1,5 @@
 import type { DataConnection, Peer, PeerError } from "peerjs";
+import { IceServers } from "./ice-servers";
 import { CONNECT_TIMEOUT, PEER_SERVER } from "./multi-config";
 import {
   EndpointError,
@@ -16,10 +17,16 @@ import {
  * first party created or joined (never in the game's first download).
  */
 export class PeerTransport implements MultiTransport {
+  constructor(private readonly ice = new IceServers()) {}
+
   async open(id: string | null): Promise<MultiEndpoint> {
-    const { Peer } = await import("peerjs");
+    const [{ Peer }, iceServers] = await Promise.all([
+      import("peerjs"),
+      this.ice.get(),
+    ]);
     return new Promise<MultiEndpoint>((resolve, reject) => {
-      const options = { ...PEER_SERVER, debug: 0 };
+      // (our own servers: PeerJS's default relay is gone)
+      const options = { ...PEER_SERVER, debug: 0, config: { iceServers } };
       const peer = id ? new Peer(id, options) : new Peer(options);
       let settled = false;
       const timer = setTimeout(() => fail("network"), CONNECT_TIMEOUT);
