@@ -49,6 +49,9 @@ import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.com
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { RaceResultComponent } from "../race/race-result/race-result.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
+import { HubMultiComponent } from "./hub-multi/hub-multi.component";
+import { MultiService } from "../../engine/multi/multi.service";
+import { LONG_PAUSE } from "../../engine/multi/multi-config";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -88,6 +91,7 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     TimePipe,
     PowerSlotComponent,
     RaceFxComponent,
+    HubMultiComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -107,6 +111,8 @@ export class HubPageComponent implements OnDestroy {
   private visibility = inject(AppVisibilityService);
   /** The island's notebook: its toasts, its badge on the pause button */
   readonly carnet = inject(CarnetService);
+  /** An online party: its chip in the HUD, its messages, its screens */
+  readonly multi = inject(MultiService);
 
   private readonly screen =
     viewChild.required<ElementRef<HTMLElement>>("screen");
@@ -160,8 +166,19 @@ export class HubPageComponent implements OnDestroy {
   /** An arena's entrance: its game chosen over the frozen island (the arena) */
   readonly arenaChoice = signal<IslandSite | null>(null);
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
+  /** « Jouer à plusieurs » open (from the pause; the game still paused) */
+  readonly multiOpen = signal(false);
+  /** A code to join at once (a link opened), given to its screen */
+  readonly multiCode = signal<string | null>(null);
+  private readonly multiView = viewChild(HubMultiComponent);
+  /** The pause menu's line « Jouer à plusieurs »: its party's state, if any */
+  readonly online = computed(() =>
+    this.multi.active() ? `En ligne · ${this.multi.players().length}` : null
+  );
+  /** A long pause: shown away to the others of an online party */
+  private presenceTimer = 0;
   /** The pause menu's line focused when it shows again (back from the notebook) */
-  readonly pauseFrom = signal<"carnet" | null>(null);
+  readonly pauseFrom = signal<"carnet" | "multi" | null>(null);
   /** What the pause may change, as it was when it opened */
   private beforePause: { driver: Driver; profile: HubProfileChoice } | null =
     null;
@@ -212,6 +229,8 @@ export class HubPageComponent implements OnDestroy {
     if (this.pauseOpen()) {
       if (this.carnetOpen()) {
         this.carnetView()?.onKey(event);
+      } else if (this.multiOpen()) {
+        this.multiView()?.onKey(event);
       } else {
         this.pauseMenu()?.onKey(event);
       }
@@ -231,14 +250,21 @@ export class HubPageComponent implements OnDestroy {
    * next / previous weather forced everywhere (back to the island's after the last)
    */
   clockKey(event: KeyboardEvent) {
-    if (event.key === "[" || event.key === "PageDown") {
+    // (an online party's guest: the host's clock and weather, not its own)
+    const guest = this.multi.role() === "guest";
+    if (event.code === "KeyM" && !event.repeat) {
+      this.toggleMap();
+    } else if (guest) {
+      return;
+    } else if (event.key === "[" || event.key === "PageDown") {
       this.hub.clock.shift(-1);
+      this.multi.worldChanged();
     } else if (event.key === "]" || event.key === "PageUp") {
       this.hub.clock.shift(1);
-    } else if (event.code === "KeyM" && !event.repeat) {
-      this.toggleMap();
+      this.multi.worldChanged();
     } else if (event.code === "KeyN") {
       this.hub.cycleWeather(event.shiftKey ? -1 : 1);
+      this.multi.worldChanged();
     }
   }
 
@@ -289,6 +315,28 @@ export class HubPageComponent implements OnDestroy {
       hides.unsubscribe();
       this.pad.setOverlay("hub", false);
     });
+    // An online party: in a race on the island, or a long pause, the others don't
+    // see the kart (its presence)
+    effect(() => {
+      const racing = !!this.hub.raceHud();
+      const paused = this.pauseOpen();
+      untracked(() => this.presence(racing, paused));
+    });
+    // A party's link opened (…/#/rejoindre/CODE): its screen, once the island is there
+    effect(() => {
+      const code = this.multi.pendingCode();
+      if (code && !this.hub.loading() && !this.hub.error()) {
+        untracked(() => {
+          this.multi.pendingCode.set(null);
+          if (this.multi.active()) {
+            return;
+          }
+          this.openPause(false);
+          this.multiCode.set(code);
+          this.multiOpen.set(true);
+        });
+      }
+    });
     // The cylinder class (the pause menu's): the island's kart at its speed at once
     effect(() => this.hub.setDifficulty(this.state.difficulty().value));
     // Onto a teleport pad: a flash, then its race
@@ -312,6 +360,11 @@ export class HubPageComponent implements OnDestroy {
 
   ngOnDestroy() {
     clearTimeout(this.teleportTimer);
+    clearTimeout(this.presenceTimer);
+    // (off to a race or an arena: away from the island meanwhile)
+    if (this.multi.active()) {
+      this.multi.setPresence("race");
+    }
     this.maps.close();
     this.hub.stop();
   }
@@ -511,6 +564,48 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
+  // ---- Online (from the pause) ----
+
+  /** « Jouer à plusieurs »: its screen over the pause */
+  openMulti() {
+    this.multiCode.set(null);
+    this.multiOpen.set(true);
+  }
+
+  /** Back from it: the pause menu, its line focused */
+  closeMulti() {
+    this.multiOpen.set(false);
+    this.multiCode.set(null);
+    this.pauseFrom.set("multi");
+  }
+
+  /** The party's chip in the HUD: its screen */
+  showParty() {
+    this.openPause();
+    if (this.pauseOpen()) {
+      this.openMulti();
+    }
+  }
+
+  /**
+   * This kart's presence for the others: on the island, in a race on it, away after
+   * a long pause
+   */
+  private presence(racing: boolean, paused: boolean) {
+    clearTimeout(this.presenceTimer);
+    if (racing) {
+      this.multi.setPresence("race");
+      return;
+    }
+    this.multi.setPresence("island");
+    if (paused) {
+      this.presenceTimer = window.setTimeout(
+        () => this.multi.setPresence("away"),
+        LONG_PAUSE
+      );
+    }
+  }
+
   // ---- The notebook (from the pause) ----
 
   openCarnet() {
@@ -617,6 +712,8 @@ export class HubPageComponent implements OnDestroy {
     }
     this.pauseOpen.set(false);
     this.carnetOpen.set(false);
+    this.multiOpen.set(false);
+    this.multiCode.set(null);
     this.maps.close();
     this.pauseFrom.set(null);
     const before = this.beforePause;
@@ -625,6 +722,7 @@ export class HubPageComponent implements OnDestroy {
     const driverChanged = !!before && before.driver !== prepared;
     if (driverChanged) {
       this.state.commitDriver();
+      this.multi.lookChanged();
     }
     if (before && before.profile !== this.settings().hubProfile) {
       const at = this.hub.position();
@@ -641,6 +739,11 @@ export class HubPageComponent implements OnDestroy {
   quitToTitle() {
     this.pauseOpen.set(false);
     this.carnetOpen.set(false);
+    this.multiOpen.set(false);
+    // (the island left: the online party with it)
+    if (this.multi.active()) {
+      this.multi.quit();
+    }
     this.router.navigate(["/"]);
   }
 

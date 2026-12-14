@@ -304,6 +304,21 @@ button {
   }
 }
 
+// « Jouer à plusieurs »: new, or its party's state (.on)
+.new-badge {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: $gold;
+  color: $bg;
+  font: 8px $font-pixel;
+  text-transform: uppercase;
+
+  &.on {
+    background: $ok;
+  }
+}
+
 .hero {
   position: relative;
   display: flex;

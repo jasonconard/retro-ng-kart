@@ -587,3 +587,116 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
     }
   }
 }
+
+// ---- An online party: its chip (under the pause button), its messages ----
+
+.party-chip {
+  position: absolute;
+  z-index: 20;
+  top: calc(var(--safe-top) + 68px);
+  right: max(12px, var(--safe-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(10, 6, 20, 0.6);
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  b {
+    font-family: "Press Start 2P", monospace;
+    font-size: 10px;
+  }
+
+  &:focus-visible {
+    outline: 3px solid #ffc83d;
+    outline-offset: 2px;
+  }
+}
+
+.party-dots {
+  display: inline-flex;
+  gap: 4px;
+
+  i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }
+}
+
+.multi-toasts {
+  position: absolute;
+  z-index: 21;
+  top: calc(var(--safe-top) + 76px);
+  left: max(16px, var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.multi-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, 70vw);
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(10, 10, 18, 0.85);
+  color: #f5f2fa;
+  font-size: 14px;
+  font-weight: 600;
+  animation: toast-in 0.2s ease-out;
+
+  i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+.hub.touch {
+  .party-chip {
+    top: calc(max(8px, var(--safe-top)) + var(--bar) + 8px);
+    min-height: 32px;
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+
+  .multi-toasts {
+    top: calc(max(8px, var(--safe-top)) + var(--bar) + var(--map) + 18px);
+    left: max(12px, var(--safe-left));
+  }
+
+  .multi-toast {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  &.buttons-left .multi-toasts {
+    left: auto;
+    right: max(12px, var(--safe-right));
+    align-items: flex-end;
+  }
+
+  &.buttons-left .party-chip {
+    top: calc(max(8px, var(--safe-top)) + var(--bar) + var(--map) + 18px);
+  }
+}

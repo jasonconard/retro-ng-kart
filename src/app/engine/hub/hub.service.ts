@@ -133,6 +133,12 @@ import {
   pickOpponents,
 } from "../race/starting-grid";
 import { HubRaceCourse, loadRaces } from "./race/hub-race-data";
+import { MultiService } from "../multi/multi.service";
+import { KART_FLAGS, KartLook } from "../multi/multi-protocol";
+import { RemotePlayer } from "../multi/multi-session";
+import { HubRemoteKarts } from "./hub-remote-karts";
+import { KartBuffer, KartSample } from "../multi/kart-buffer";
+import { LIVERIES } from "../../menu/catalog";
 import {
   HubRace,
   HubRaceHost,
@@ -317,6 +323,8 @@ export class HubService {
   readonly clock = inject(HubClockService);
   private carnet = inject(CarnetService);
   private drivers = inject(DriverService);
+  /** An online party: the other players' karts, this one's sent to them */
+  private multi = inject(MultiService);
 
   readonly loading = signal(true);
   /**
@@ -482,6 +490,9 @@ export class HubService {
   private raceInput: Actions | null = null;
   /** Where the kart was when the race was launched: put back there after it */
   private raceReturn: HubReturn | null = null;
+  /** An online party's other karts (hub-remote-karts.ts), the players they follow */
+  private remotes: HubRemoteKarts | null = null;
+  private remotesOf: readonly RemotePlayer[] | null = null;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
@@ -950,6 +961,9 @@ export class HubService {
     }
     this.racerService.disposeRacerGeometries();
     this.player = null;
+    this.remotes?.dispose();
+    this.remotes = null;
+    this.remotesOf = null;
     this.renderer?.dispose();
     this.renderer?.domElement.remove();
     this.renderer = null;
@@ -1273,6 +1287,13 @@ export class HubService {
     terrain.follow(player.x, player.y, player.h, player.airborne);
     this.updateHeight(player, now);
     this.onPlatform(player, platform);
+    // (an online party: the other karts push it away softly)
+    this.remotes?.push(player, player.h, (dx, dy) => {
+      if (!this.racerService.blocked(player, player.x + dx, player.y + dy)) {
+        player.x += dx;
+        player.y += dy;
+      }
+    });
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     let jump = walls?.seam(
@@ -1636,10 +1657,18 @@ export class HubService {
     this.prefetch(x, y, now);
 
     this.renderPlayer(x, y, alpha, delta, now);
+    this.publishKart(now);
     const camera = this.camera;
     // (paused: the clock, the weather and the sea stand still)
     const live = this.paused ? 0 : delta;
-    this.updateSky(live, camera.position, x, y);
+    // (an online party: the island's clock goes on in the pause, as everybody's)
+    this.updateSky(
+      live,
+      camera.position,
+      x,
+      y,
+      this.multi.active() ? delta : live
+    );
     const arrow = windOnScreen(
       this.wind.angle,
       this.player.rotation,
@@ -1676,6 +1705,7 @@ export class HubService {
     this.boostPads?.render(now, beltLight);
     this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
+    this.renderRemotes(now);
     const renderer = this.renderer;
     renderer.clear();
     renderer.render(this.farScene, farCamera);
@@ -2076,13 +2106,26 @@ export class HubService {
     return this.lights;
   }
 
-  private updateSky(delta: number, camera: Vector3, x: number, y: number) {
+  private updateSky(
+    delta: number,
+    camera: Vector3,
+    x: number,
+    y: number,
+    clockDelta = delta
+  ) {
     const dt = Math.min(0.1, delta / 1000);
-    this.clock.advance(delta);
+    this.clock.advance(clockDelta);
     const hour = this.clock.hour();
     const sky = skyAt(hour, this.skyState);
     const day = daylightAt(hour);
     const weather = this.weather;
+    // (the weather forced: the N key's, an online host's)
+    const forced = this.clock.weather();
+    if (weather.schedule.forced !== forced) {
+      weather.schedule.forced = forced;
+      weather.snap();
+      this.hudAt = 0;
+    }
     weather.update(dt, this.clock.total(), x, y, this.island);
     const local = weather.local;
     this.events.update(dt, local.lightning, local.quake);
@@ -2187,8 +2230,100 @@ export class HubService {
     if (index === -1 && step < 0) {
       schedule.forced = ids.at(-1);
     }
+    // (kept by the clock: the island built again keeps it, an online host gives it)
+    this.clock.weather.set(schedule.forced);
     this.weather.snap();
     this.hudAt = 0;
+  }
+
+  /**
+   * An online party: this kart's state to the others (where its sprite is drawn, its
+   * foot's height, its view's turn, drifting, hidden), not in a race on the island
+   */
+  private publishKart(now: number) {
+    const player = this.player;
+    const obj = player?.design?.obj;
+    if (!obj || this.race || !this.multi.active()) {
+      return;
+    }
+    let flags = 0;
+    if (player.status === RacerStatus.drifting) {
+      if (player.driftDirection === RotateDirection.left) {
+        flags |= KART_FLAGS.driftLeft;
+      } else if (player.driftDirection === RotateDirection.right) {
+        flags |= KART_FLAGS.driftRight;
+      }
+    }
+    if (!obj.visible) {
+      flags |= KART_FLAGS.hidden;
+    }
+    this.multi.publish(
+      now,
+      obj.position.x,
+      -obj.position.y,
+      obj.position.z - player.zBeforeJump,
+      player.rotation,
+      player.speed,
+      this.viewTurn,
+      flags
+    );
+  }
+
+  /** An online party's other karts drawn (none in a race on the island) */
+  private renderRemotes(now: number) {
+    const multi = this.multi;
+    if (!multi.active() || !this.scene || !this.camera) {
+      if (this.remotes) {
+        this.remotes.dispose();
+        this.remotes = null;
+        this.remotesOf = null;
+      }
+      return;
+    }
+    if (!this.remotes) {
+      this.remotes = new HubRemoteKarts(
+        this.scene,
+        this.racerService,
+        (look) => this.lookDriver(look),
+        (id) => multi.buffer(id),
+        (id) => multi.colorOf(id)
+      );
+    }
+    const others = multi.others();
+    if (others !== this.remotesOf) {
+      this.remotesOf = others;
+      this.remotes.sync(others);
+    }
+    const cameraRotation =
+      this.player.rotation + (this.controls.lookingBack ? 180 : 0);
+    this.remotes.render(
+      now,
+      cameraRotation,
+      this.camera,
+      this.kartLight,
+      this.ticks,
+      !!this.race
+    );
+  }
+
+  /** Where another player of an online party is: its biome's name ("" unknown) */
+  biomeOfPlayer(buffer: KartBuffer): string {
+    const island = this.island;
+    const at = {} as KartSample;
+    if (!island || !buffer.sample(performance.now(), at)) {
+      return "";
+    }
+    return island.inside(at.x, at.y) ? island.biomeAt(at.x, at.y).name : "";
+  }
+
+  /** Another player's driver as it looks (its livery; its stats don't matter here) */
+  private lookDriver(look: KartLook): Driver {
+    const drivers = this.drivers.drivers();
+    const base =
+      drivers.find((driver) => driver.id === look.driver) ?? drivers[0];
+    const filter =
+      LIVERIES.find((livery) => livery.id === look.livery)?.filter ?? "none";
+    return new Driver({ ...base, livery: filter === "none" ? null : filter });
   }
 
   /** What the circuits' traps and belts need from the hub */

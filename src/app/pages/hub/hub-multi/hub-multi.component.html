@@ -1,0 +1,739 @@
+<div
+  class="multi"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="multi-title"
+  [class]="'view-' + view()"
+>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  @switch (view()) {
+    @case ("choice") {
+      <!-- MP01b: the pseudo, then create or join -->
+      <section class="choice">
+        <h2 id="multi-title" class="title">Jouer à plusieurs</h2>
+        <p class="lead">
+          Jusqu'à 4 joueurs sur la même île. Chacun garde son pilote, son kart
+          et son carnet.
+        </p>
+        <label class="name-field" [class.wanted]="nameWanted()">
+          <span class="label">Ton pseudo</span>
+          <span class="name-box">
+            <input
+              class="name-input"
+              type="text"
+              data-nav
+              autocomplete="nickname"
+              enterkeyhint="done"
+              spellcheck="false"
+              placeholder="Ton pseudo"
+              [attr.maxlength]="nameMax"
+              [value]="multi.name()"
+              (input)="setName($any($event.target).value)"
+            />
+            <span class="count">{{ multi.name().length }} / {{ nameMax }}</span>
+          </span>
+          <span class="hint">
+            @if (nameWanted()) {
+              Choisis d'abord un pseudo : il s'affiche au-dessus de ton kart.
+            } @else {
+              Affiché au-dessus de ton kart. Gardé sur cet appareil.
+            }
+          </span>
+        </label>
+        <div class="cards">
+          <button
+            class="card create"
+            type="button"
+            data-nav
+            data-first
+            data-sfx="confirm"
+            [disabled]="multi.creating()"
+            (click)="create()"
+          >
+            <span class="card-top">
+              <span class="card-icon"><app-multi-icon name="radio" /></span>
+              <span class="card-index">1</span>
+            </span>
+            <b>{{ multi.creating() ? "Ouverture…" : "Créer une partie" }}</b>
+            <span class="card-text"
+              >Tu es l'hôte : ton île, ton heure, ta météo. Tu reçois un code à
+              partager.</span
+            >
+            <span class="card-note"
+              ><app-multi-icon name="map-pin" />Les invités arrivent là où ils
+              étaient.</span
+            >
+          </button>
+          <button
+            class="card"
+            type="button"
+            data-nav
+            data-sfx="confirm"
+            (click)="openJoin()"
+          >
+            <span class="card-top">
+              <span class="card-icon dark"
+                ><app-multi-icon name="log-in"
+              /></span>
+              <span class="card-index">2</span>
+            </span>
+            <b>Rejoindre une partie</b>
+            <span class="card-text"
+              >Entre le code d'un ami, ou scanne son QR code avec l'appareil
+              photo du téléphone.</span
+            >
+            <span class="card-note"
+              ><app-multi-icon name="map-pin" />Tu restes là où tu es sur
+              l'île.</span
+            >
+          </button>
+        </div>
+        <div class="keys" aria-hidden="true">
+          <span class="key-hint"><app-key-cap key="← →" />Choisir</span>
+          <span class="key-hint"><app-key-cap key="↵" />Valider</span>
+          <span class="key-hint"
+            ><app-key-cap key="Échap" />Retour à la pause</span
+          >
+        </div>
+        <button
+          class="round-btn close"
+          type="button"
+          aria-label="Retour à la pause"
+          data-sfx="back"
+          (click)="back()"
+        >
+          <app-multi-icon name="arrow-left" />
+        </button>
+      </section>
+      @if (createFailed()) {
+        <div class="error-layer">
+          <div class="error-card bad" role="alertdialog" aria-labelledby="err">
+            <span class="err-icon"><app-multi-icon name="unlink" /></span>
+            <h3 id="err">Connexion impossible</h3>
+            <p>
+              Le serveur de rencontre ne répond pas. Vérifie ta connexion à
+              Internet, puis réessaie.
+            </p>
+            <div class="err-actions">
+              <button
+                class="btn primary"
+                type="button"
+                data-nav
+                (click)="create()"
+              >
+                Réessayer
+              </button>
+              <button
+                class="btn"
+                type="button"
+                data-nav
+                (click)="createFailed.set(false)"
+              >
+                Retour
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    }
+
+    @case ("host") {
+      <!-- MP02: the host's party -->
+      <section class="party">
+        <div class="party-main">
+          <div class="eyebrow-row">
+            <span class="online-pill"><i></i>En ligne</span>
+            <span class="where"
+              >Tu es l'hôte · Île n°1 · {{ hud().biome }} ·
+              {{ hud().clock }}</span
+            >
+          </div>
+          <h2 id="multi-title" class="title">Ta partie est ouverte</h2>
+          <p class="lead wide">
+            Donne ce code à tes amis. Ils arrivent sur ton île là où ils
+            étaient, avec ton heure et ta météo.
+          </p>
+          <div class="code-card">
+            <div class="code-side">
+              <span class="label">Code de la partie</span>
+              <div class="code-boxes host" aria-label="Code de la partie">
+                @for (k of boxes; track k) {
+                  <span class="box">{{ multi.code()[k] }}</span>
+                }
+              </div>
+              <span class="link-line"
+                ><app-multi-icon name="link" />{{ shortLink() }}</span
+              >
+              <div class="code-actions">
+                <button
+                  class="pill-btn"
+                  type="button"
+                  data-nav
+                  data-first
+                  (click)="copyLink()"
+                >
+                  <app-multi-icon [name]="copied() ? 'check' : 'copy'" />{{
+                    copied() ? "Lien copié" : "Copier le lien"
+                  }}
+                </button>
+                @if (canShare) {
+                  <button
+                    class="pill-btn"
+                    type="button"
+                    data-nav
+                    (click)="share()"
+                  >
+                    <app-multi-icon name="share" />Partager
+                  </button>
+                }
+              </div>
+            </div>
+            @if (qr(); as code) {
+              <figure class="qr">
+                <svg
+                  [attr.viewBox]="'0 0 ' + code.size + ' ' + code.size"
+                  shape-rendering="crispEdges"
+                  role="img"
+                  aria-label="QR code du lien de la partie"
+                >
+                  <rect [attr.width]="code.size" [attr.height]="code.size" />
+                  <path [attr.d]="code.path" />
+                </svg>
+                <figcaption>Scanne pour rejoindre</figcaption>
+              </figure>
+            }
+          </div>
+          <div class="info-card">
+            <div class="info-row">
+              <app-multi-icon name="sun" />
+              <b>Heure et météo</b>
+              <span class="spacer"></span>
+              <span
+                >Les tiennes · {{ hud().clock }}
+                @if (hud().weather) {
+                  · {{ hud().weather }}
+                }
+              </span>
+            </div>
+            <p class="info-note">
+              Les courses à plusieurs viendront bientôt : pour l'instant, on
+              roule ensemble sur l'île.
+            </p>
+          </div>
+        </div>
+
+        <div class="party-side">
+          <div class="players-head">
+            <h3>Joueurs</h3>
+            <span class="tally"
+              >{{ multi.players().length }} / {{ maxPlayers }}</span
+            >
+          </div>
+          <ul class="players">
+            @for (line of lines(); track line.player.id) {
+              <li class="player" [class.me]="line.player.me">
+                <app-driver-cell class="avatar" [driver]="line.driver" />
+                <span class="who">
+                  <b
+                    ><i class="dot" [style.background]="line.color"></i
+                    >{{ line.player.name }}
+                    @if (line.player.host) {
+                      <span class="host-badge">Hôte</span>
+                    }
+                  </b>
+                  <span class="sub">{{ line.sub }}</span>
+                </span>
+                <span class="spacer"></span>
+                @if (line.player.me) {
+                  <span class="state">C'est toi</span>
+                } @else {
+                  <span
+                    class="state"
+                    [class.ok]="line.player.presence === 'island'"
+                    ><i></i
+                    >{{
+                      line.player.ping === null ? "…" : line.player.ping + " ms"
+                    }}</span
+                  >
+                  <button
+                    class="round-btn small kick"
+                    type="button"
+                    data-nav
+                    data-sfx="back"
+                    [attr.aria-label]="'Retirer ' + line.player.name"
+                    (click)="kick(line.player.id)"
+                  >
+                    <app-multi-icon name="x" />
+                  </button>
+                }
+              </li>
+            }
+            @for (slot of freeSlots(); track slot) {
+              <li class="player free">
+                <span class="avatar empty"
+                  ><app-multi-icon name="user-plus"
+                /></span>
+                <span class="sub">Place libre · en attente d'un ami</span>
+              </li>
+            }
+          </ul>
+          <p class="side-note">
+            <app-multi-icon name="info" />La partie reste ouverte pendant que tu
+            roules. Le × retire un joueur.
+          </p>
+        </div>
+
+        <div class="party-actions">
+          <button
+            class="cta"
+            type="button"
+            data-nav
+            data-sfx="confirm"
+            (click)="ride.emit()"
+          >
+            <app-multi-icon name="play" />Rouler sur l'île
+          </button>
+          <button
+            class="cta danger-ghost"
+            type="button"
+            data-nav
+            data-sfx="back"
+            (click)="closeParty()"
+          >
+            <app-multi-icon name="power" />Fermer la partie
+          </button>
+          <span class="spacer"></span>
+          <span class="keys" aria-hidden="true">
+            <span class="key-hint"
+              ><app-key-cap key="Échap" />Retour à la pause</span
+            >
+          </span>
+        </div>
+      </section>
+    }
+
+    @case ("join") {
+      <!-- MP03: joining a friend's party -->
+      <section class="party join">
+        <div class="party-main">
+          <div class="eyebrow-row">
+            <span class="guest-pill"
+              ><app-multi-icon name="log-in" />Invité</span
+            >
+            <span class="where"
+              >{{ multi.name() || "Sans pseudo" }} · {{ me().name }} ·
+              {{ hud().biome }}</span
+            >
+          </div>
+          <h2 id="multi-title" class="title">
+            {{
+              multi.role() === "guest"
+                ? "Tu es dans la partie"
+                : "Rejoindre une partie"
+            }}
+          </h2>
+          @if (multi.role() === "none") {
+            <p class="lead">Tape le code que ton ami voit sur son écran.</p>
+          }
+          @if (nameWanted() || (!multi.name() && multi.role() === "none")) {
+            <label class="name-field inline" [class.wanted]="nameWanted()">
+              <span class="label">Ton pseudo</span>
+              <span class="name-box">
+                <input
+                  class="name-input"
+                  type="text"
+                  data-nav
+                  autocomplete="nickname"
+                  enterkeyhint="done"
+                  spellcheck="false"
+                  placeholder="Ton pseudo"
+                  [attr.maxlength]="nameMax"
+                  [value]="multi.name()"
+                  (input)="setName($any($event.target).value)"
+                  (keydown.enter)="connect()"
+                />
+                <span class="count"
+                  >{{ multi.name().length }} / {{ nameMax }}</span
+                >
+              </span>
+            </label>
+          }
+          <div class="code-card entry">
+            <div class="code-side">
+              <span class="label">Code de la partie</span>
+              <div
+                class="code-boxes"
+                [class.ok]="multi.role() === 'guest' || connecting()"
+                [class.bad]="error() === 'unavailable'"
+              >
+                @for (k of boxes; track k) {
+                  <span
+                    class="box"
+                    [class.cursor]="
+                      k === typed().length && multi.role() === 'none'
+                    "
+                    >{{ typed()[k] }}</span
+                  >
+                }
+                <input
+                  class="code-input"
+                  type="text"
+                  data-nav
+                  data-first
+                  aria-label="Code de la partie (6 caractères)"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  enterkeyhint="go"
+                  [disabled]="multi.role() === 'guest' || connecting()"
+                  [value]="typed()"
+                  (input)="onCode($event)"
+                  (keydown.enter)="connect()"
+                />
+              </div>
+              @if (multi.role() === "none") {
+                <div class="code-actions">
+                  <span class="or">ou</span>
+                  <button
+                    class="pill-btn dark"
+                    type="button"
+                    data-nav
+                    [disabled]="connecting()"
+                    (click)="pasteLink()"
+                  >
+                    <app-multi-icon name="paste" />Coller un lien
+                  </button>
+                  <button
+                    class="pill-btn dark"
+                    type="button"
+                    data-nav
+                    [attr.aria-expanded]="qrHelp()"
+                    (click)="qrHelp.set(!qrHelp())"
+                  >
+                    <app-multi-icon name="camera" />Un QR code ?
+                  </button>
+                </div>
+                @if (qrHelp()) {
+                  <p class="qr-help">
+                    Scanne le QR code de ton ami avec l'appareil photo de ton
+                    téléphone ou de ta tablette : le lien ouvre le jeu et
+                    rejoint sa partie.
+                  </p>
+                }
+              }
+            </div>
+          </div>
+          @if (stepIndex() >= 0) {
+            <ol class="steps">
+              @for (step of steps; track step.id; let i = $index) {
+                <li
+                  [class.done]="i < stepIndex()"
+                  [class.now]="i === stepIndex()"
+                >
+                  <span class="step-icon">
+                    @if (i < stepIndex()) {
+                      <app-multi-icon name="check" />
+                    } @else if (i === stepIndex()) {
+                      <app-multi-icon class="spin" name="loader" />
+                    }
+                  </span>
+                  {{
+                    step.id === "welcome" && multi.hostName()
+                      ? "Connexion à " + multi.hostName() + ", l'hôte"
+                      : step.text
+                  }}
+                </li>
+              }
+            </ol>
+          }
+        </div>
+
+        <aside class="party-side preview">
+          <span class="label">La partie</span>
+          @if (multi.role() === "guest") {
+            @for (line of lines(); track line.player.id) {
+              @if (line.player.host) {
+                <div class="preview-head">
+                  <app-driver-cell class="avatar big" [driver]="line.driver" />
+                  <span class="who">
+                    <b>Partie de {{ line.player.name }}</b>
+                    <span class="sub"
+                      >{{ multi.players().length }} joueurs sur
+                      {{ maxPlayers }}</span
+                    >
+                  </span>
+                </div>
+              }
+            }
+            <ul class="players compact">
+              @for (line of lines(); track line.player.id) {
+                <li class="player" [class.me]="line.player.me">
+                  <i class="dot" [style.background]="line.color"></i>
+                  <b>{{ line.player.name }}</b>
+                  @if (line.player.host) {
+                    <span class="host-badge">Hôte</span>
+                  }
+                  <span class="spacer"></span>
+                  <span class="sub">{{
+                    line.player.me ? "C'est toi" : line.sub
+                  }}</span>
+                </li>
+              }
+            </ul>
+            <div class="info-row">
+              <app-multi-icon name="sun" /><b>Heure et météo</b
+              ><span class="spacer"></span
+              ><span>{{ hud().clock }}, celles de {{ multi.hostName() }}</span>
+            </div>
+            <div class="info-row">
+              <app-multi-icon name="check" /><b>Version</b
+              ><span class="spacer"></span
+              ><span>{{ multi.version }}, comme toi</span>
+            </div>
+            <p class="note">
+              Ton heure et ta météo sont celles de {{ multi.hostName() }}. Les
+              tiennes reviennent quand tu quittes la partie.
+            </p>
+          } @else {
+            <p class="placeholder">
+              Le code a 6 caractères, lettres et chiffres, sans O, 0, I ni 1.
+            </p>
+            <p class="note">
+              En arrivant, ton heure et ta météo deviennent celles de l'hôte.
+              Les tiennes reviennent quand tu quittes la partie.
+            </p>
+          }
+        </aside>
+
+        <div class="party-actions">
+          @if (multi.role() === "guest") {
+            <button
+              class="cta"
+              type="button"
+              data-nav
+              data-first
+              data-sfx="confirm"
+              (click)="ride.emit()"
+            >
+              <app-multi-icon name="play" />Rouler sur l'île
+            </button>
+            <button
+              class="cta danger-ghost"
+              type="button"
+              data-nav
+              data-sfx="back"
+              (click)="leaveParty()"
+            >
+              <app-multi-icon name="log-out" />Quitter la partie
+            </button>
+          } @else {
+            <button
+              class="cta"
+              type="button"
+              data-nav
+              data-sfx="confirm"
+              [disabled]="typed().length < boxes.length || connecting()"
+              (click)="connect()"
+            >
+              @if (connecting()) {
+                <app-multi-icon class="spin" name="loader" />Connexion…
+              } @else {
+                <app-multi-icon name="log-in" />Rejoindre
+              }
+            </button>
+            <button
+              class="cta ghost"
+              type="button"
+              data-nav
+              data-sfx="back"
+              (click)="back()"
+            >
+              {{ connecting() ? "Annuler" : "Retour" }}
+            </button>
+          }
+          <span class="spacer"></span>
+          <span class="keys" aria-hidden="true">
+            <span class="key-hint"><app-key-cap key="Échap" />Retour</span>
+          </span>
+        </div>
+      </section>
+
+      @if (error(); as failure) {
+        <!-- MP04: the errors -->
+        <div class="error-layer">
+          @switch (failure) {
+            @case ("unavailable") {
+              <div
+                class="error-card bad"
+                role="alertdialog"
+                aria-labelledby="err"
+              >
+                <span class="err-icon"><app-multi-icon name="circle-x" /></span>
+                <h3 id="err">Code introuvable</h3>
+                <p>
+                  Aucune partie ouverte avec ce code. Vérifie les lettres, ou
+                  demande à ton ami si sa partie est toujours ouverte.
+                </p>
+                <div class="code-boxes small bad">
+                  @for (k of boxes; track k) {
+                    <span class="box">{{ typed()[k] }}</span>
+                  }
+                </div>
+                <div class="err-actions">
+                  <button
+                    class="btn primary"
+                    type="button"
+                    data-nav
+                    (click)="fixCode()"
+                  >
+                    Corriger le code
+                  </button>
+                </div>
+              </div>
+            }
+            @case ("full") {
+              <div
+                class="error-card warn"
+                role="alertdialog"
+                aria-labelledby="err"
+              >
+                <span class="err-icon"><app-multi-icon name="users" /></span>
+                <h3 id="err">Partie complète</h3>
+                <p>
+                  La partie de {{ join()?.hostName || "ton ami" }} a déjà
+                  {{ maxPlayers }} joueurs. Une place se libère quand quelqu'un
+                  part.
+                </p>
+                <div class="full-row">
+                  @for (k of [0, 1, 2, 3]; track k) {
+                    <span class="seat"></span>
+                  }
+                  <b>{{ maxPlayers }} / {{ maxPlayers }}</b>
+                </div>
+                <div class="err-actions">
+                  <button
+                    class="btn primary"
+                    type="button"
+                    data-nav
+                    (click)="retry()"
+                  >
+                    Réessayer
+                  </button>
+                  <button
+                    class="btn"
+                    type="button"
+                    data-nav
+                    (click)="dismissError()"
+                  >
+                    Retour
+                  </button>
+                </div>
+              </div>
+            }
+            @case ("version") {
+              <div
+                class="error-card info"
+                role="alertdialog"
+                aria-labelledby="err"
+              >
+                <span class="err-icon"><app-multi-icon name="refresh" /></span>
+                <h3 id="err">Mets le jeu à jour</h3>
+                <p>
+                  {{ join()?.hostName || "Ton ami" }} joue avec une version plus
+                  {{ hostNewer() ? "récente" : "ancienne" }}. Les deux jeux
+                  doivent avoir la même version pour rouler ensemble.
+                </p>
+                <div class="versions">
+                  <span class="ver"
+                    >Toi <b>{{ multi.version }}</b></span
+                  >
+                  <span aria-hidden="true">{{ hostNewer() ? "←" : "→" }}</span>
+                  <span class="ver"
+                    >{{ join()?.hostName || "Hôte" }}
+                    <b>{{ join()?.hostVersion }}</b></span
+                  >
+                </div>
+                <p class="small">
+                  @if (hostNewer()) {
+                    Si la mise à jour ne vient pas tout de suite, ferme et
+                    rouvre le jeu.
+                  } @else {
+                    C'est toi le plus récent : c'est
+                    {{ join()?.hostName || "ton ami" }} qui doit mettre à jour.
+                  }
+                </p>
+                <div class="err-actions">
+                  @if (hostNewer()) {
+                    <button
+                      class="btn primary"
+                      type="button"
+                      data-nav
+                      (click)="updateGame()"
+                    >
+                      Mettre à jour et redémarrer
+                    </button>
+                  }
+                  <button
+                    class="btn"
+                    type="button"
+                    data-nav
+                    (click)="dismissError()"
+                  >
+                    Plus tard
+                  </button>
+                </div>
+              </div>
+            }
+            @default {
+              <div
+                class="error-card bad"
+                role="alertdialog"
+                aria-labelledby="err"
+              >
+                <span class="err-icon"><app-multi-icon name="unlink" /></span>
+                <h3 id="err">Connexion impossible</h3>
+                <p>
+                  @if (failure === "network") {
+                    Le serveur de rencontre ne répond pas. Vérifie ta connexion
+                    à Internet.
+                  } @else {
+                    Le réseau bloque la connexion entre vos appareils. Essaie en
+                    Wi-Fi, ou demande à ton ami de relancer sa partie.
+                  }
+                </p>
+                <div class="link-row" aria-hidden="true">
+                  <span class="device"><app-multi-icon name="phone" />Toi</span>
+                  <i></i><app-multi-icon class="broken" name="unlink" /><i></i>
+                  <span class="device"
+                    ><app-multi-icon name="phone" />{{
+                      join()?.hostName || "Hôte"
+                    }}</span
+                  >
+                </div>
+                <div class="err-actions">
+                  <button
+                    class="btn primary"
+                    type="button"
+                    data-nav
+                    (click)="retry()"
+                  >
+                    Réessayer
+                  </button>
+                  <button
+                    class="btn"
+                    type="button"
+                    data-nav
+                    (click)="dismissError()"
+                  >
+                    Retour
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      }
+    }
+  }
+</div>

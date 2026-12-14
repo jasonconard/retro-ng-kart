@@ -1,0 +1,329 @@
+import { NAME_MAX } from "./multi-config";
+
+/**
+ * The online game's messages: JSON, one object per message, its type in `t`. The
+ * protocol's number changes with any change of these messages; the game's version
+ * must be the same on both sides anyway (refused otherwise, an update offered).
+ *
+ * A guest says hello; the host answers welcome (the players, its clock and weather)
+ * or reject. Then each kart's state goes to the host ~15 times a second, the host
+ * relays it to the others with its own; the host tells who arrives and leaves, its
+ * clock and weather, and pings each guest.
+ */
+
+export const PROTOCOL = 1;
+
+/** What a player looks like: the driver and the garage's parts (ids) */
+export interface KartLook {
+  driver: string;
+  livery: string;
+  gadget: string;
+  tyres: string;
+}
+
+/** Where a player is: on the island, in a race, away (a long pause) */
+export type Presence = "island" | "race" | "away";
+
+export interface PlayerInfo {
+  /** Given by the host ("h" for itself) */
+  id: string;
+  name: string;
+  look: KartLook;
+  host: boolean;
+  presence: Presence;
+}
+
+/** The host's island: its clock (hours gone by) and its forced weather (or null) */
+export interface WorldSync {
+  hours: number;
+  weather: string | null;
+}
+
+/**
+ * A kart's state, compact: its time (the sender's ms), x, y (map px), z (its foot
+ * over the ground's level: jumps, tunnels), rotation (deg), speed, the sprite's
+ * turn (deg: leaning, spinning, a trick), flags (KART_FLAGS)
+ */
+export type KartState = [
+  t: number,
+  x: number,
+  y: number,
+  z: number,
+  rotation: number,
+  speed: number,
+  turn: number,
+  flags: number,
+];
+
+export const KART_FLAGS = {
+  /** Drifting to the left, to the right */
+  driftLeft: 1,
+  driftRight: 2,
+  /** Not drawn (fallen in the water, blinking) */
+  hidden: 4,
+} as const;
+
+export type RejectReason = "full" | "version" | "closed" | "kicked";
+export type LeaveReason = "left" | "kicked" | "lost";
+
+export type MultiMessage =
+  | {
+      t: "hello";
+      protocol: number;
+      version: string;
+      name: string;
+      look: KartLook;
+    }
+  | {
+      t: "welcome";
+      you: string;
+      players: PlayerInfo[];
+      world: WorldSync;
+    }
+  | { t: "reject"; reason: RejectReason; version: string; host: string }
+  | { t: "join"; player: PlayerInfo }
+  | { t: "leave"; id: string; reason: LeaveReason }
+  | { t: "kart"; id: string; s: KartState }
+  | { t: "presence"; id: string; presence: Presence }
+  | { t: "look"; id: string; look: KartLook }
+  | { t: "world"; world: WorldSync }
+  | { t: "ping"; at: number }
+  | { t: "pong"; at: number }
+  | { t: "bye" }
+  | { t: "close" };
+
+export type MessageType = MultiMessage["t"];
+
+/** The message as sent */
+export function encode(message: MultiMessage): string {
+  return JSON.stringify(message);
+}
+
+/** A pseudo as shown: trimmed, no control characters, NAME_MAX characters at most */
+export function cleanName(name: unknown): string {
+  if (typeof name !== "string") {
+    return "";
+  }
+  // (the characters, not the UTF-16 units: an emoji is one)
+  return [
+    ...name
+      // eslint-disable-next-line no-control-regex
+      .replaceAll(/[\u0000-\u001F\u007F]/g, "")
+      .trim(),
+  ]
+    .slice(0, NAME_MAX)
+    .join("")
+    .trim();
+}
+
+const PRESENCES = new Set<Presence>(["island", "race", "away"]);
+const REJECTS = new Set<RejectReason>(["full", "version", "closed", "kicked"]);
+const LEAVES = new Set<LeaveReason>(["left", "kicked", "lost"]);
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 16;
+}
+
+function shortText(value: unknown, max = 32): value is string {
+  return typeof value === "string" && value.length <= max;
+}
+
+function readLook(value: unknown): KartLook | null {
+  const look = value as Partial<KartLook> | null;
+  if (
+    !look ||
+    typeof look !== "object" ||
+    !shortText(look.driver) ||
+    !look.driver ||
+    !shortText(look.livery) ||
+    !shortText(look.gadget) ||
+    !shortText(look.tyres)
+  ) {
+    return null;
+  }
+  return {
+    driver: look.driver,
+    livery: look.livery,
+    gadget: look.gadget,
+    tyres: look.tyres,
+  };
+}
+
+function readPlayer(value: unknown): PlayerInfo | null {
+  const player = value as Partial<PlayerInfo> | null;
+  if (!player || typeof player !== "object" || !isId(player.id)) {
+    return null;
+  }
+  const look = readLook(player.look);
+  const name = cleanName(player.name);
+  if (!look || !name || !PRESENCES.has(player.presence)) {
+    return null;
+  }
+  return {
+    id: player.id,
+    name,
+    look,
+    host: player.host === true,
+    presence: player.presence,
+  };
+}
+
+function readWorld(value: unknown): WorldSync | null {
+  const world = value as Partial<WorldSync> | null;
+  if (
+    !world ||
+    typeof world !== "object" ||
+    !isNumber(world.hours) ||
+    world.hours < 0 ||
+    !(world.weather === null || shortText(world.weather))
+  ) {
+    return null;
+  }
+  return { hours: world.hours, weather: world.weather };
+}
+
+function readKart(value: unknown): KartState | null {
+  if (!Array.isArray(value) || value.length !== 8 || !value.every(isNumber)) {
+    return null;
+  }
+  return value as KartState;
+}
+
+/** A message received, checked (its fields, their types): null when not one of ours */
+export function decode(text: unknown): MultiMessage | null {
+  if (typeof text !== "string" || text.length > 8192) {
+    return null;
+  }
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== "object") {
+    return null;
+  }
+  switch (data["t"]) {
+    case "hello": {
+      const look = readLook(data["look"]);
+      const name = cleanName(data["name"]);
+      if (
+        !isNumber(data["protocol"]) ||
+        !shortText(data["version"]) ||
+        !look ||
+        !name
+      ) {
+        return null;
+      }
+      return {
+        t: "hello",
+        protocol: data["protocol"],
+        version: data["version"],
+        name,
+        look,
+      };
+    }
+    case "welcome": {
+      const world = readWorld(data["world"]);
+      const list = data["players"];
+      if (!isId(data["you"]) || !world || !Array.isArray(list)) {
+        return null;
+      }
+      const players = list.map(readPlayer);
+      if (players.includes(null)) {
+        return null;
+      }
+      return { t: "welcome", you: data["you"], players, world };
+    }
+    case "reject": {
+      const reason = data["reason"] as RejectReason;
+      if (
+        !REJECTS.has(reason) ||
+        !shortText(data["version"]) ||
+        typeof data["host"] !== "string"
+      ) {
+        return null;
+      }
+      return {
+        t: "reject",
+        reason,
+        version: data["version"],
+        host: cleanName(data["host"]),
+      };
+    }
+    case "join": {
+      const player = readPlayer(data["player"]);
+      return player ? { t: "join", player } : null;
+    }
+    case "leave": {
+      const reason = data["reason"] as LeaveReason;
+      return isId(data["id"]) && LEAVES.has(reason)
+        ? { t: "leave", id: data["id"], reason }
+        : null;
+    }
+    case "kart": {
+      const s = readKart(data["s"]);
+      return isId(data["id"]) && s ? { t: "kart", id: data["id"], s } : null;
+    }
+    case "presence": {
+      const presence = data["presence"] as Presence;
+      return isId(data["id"]) && PRESENCES.has(presence)
+        ? { t: "presence", id: data["id"], presence }
+        : null;
+    }
+    case "look": {
+      const look = readLook(data["look"]);
+      return isId(data["id"]) && look
+        ? { t: "look", id: data["id"], look }
+        : null;
+    }
+    case "world": {
+      const world = readWorld(data["world"]);
+      return world ? { t: "world", world } : null;
+    }
+    case "ping":
+    case "pong": {
+      return isNumber(data["at"]) ? { t: data["t"], at: data["at"] } : null;
+    }
+    case "bye":
+    case "close": {
+      return { t: data["t"] };
+    }
+    default: {
+      return null;
+    }
+  }
+}
+
+/** Rounds to some decimals (the states sent: short) */
+function round(value: number, decimals: number): number {
+  const scale = 10 ** decimals;
+  return Math.round(value * scale) / scale;
+}
+
+/** A kart's state, rounded to what is worth sending */
+export function packKart(
+  t: number,
+  x: number,
+  y: number,
+  z: number,
+  rotation: number,
+  speed: number,
+  turn: number,
+  flags: number
+): KartState {
+  return [
+    Math.round(t),
+    round(x, 1),
+    round(y, 1),
+    round(z, 1),
+    round(((rotation % 360) + 360) % 360, 1),
+    round(speed, 2),
+    round(turn, 0),
+    flags,
+  ];
+}

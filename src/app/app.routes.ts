@@ -107,6 +107,14 @@ export const routes: Routes = [
       import("./pages/hub/hub-page.component").then((m) => m.HubPageComponent),
   },
   {
+    // A party's link (its QR code): the island, joining the party
+    path: "rejoindre/:code",
+    loadComponent: () =>
+      import("./pages/hub/join-link.component").then(
+        (m) => m.JoinLinkComponent
+      ),
+  },
+  {
     path: "parametres",
     loadComponent: () =>
       import("./pages/settings/settings.component").then(

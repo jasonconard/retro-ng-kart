@@ -11,7 +11,9 @@ const SAVE_EVERY = 5000;
 /**
  * The island's clock: the hour (0..24) goes on while the hub is played, a day in 24
  * minutes, and is kept in the browser between two visits. Something may force an hour
- * (a race at night, a story...): the clock stays there until released.
+ * (a race at night, a story...): the clock stays there until released. A guest of an
+ * online party follows its host's clock (and weather) instead of its own, found again
+ * as it was when the party ends (`follow`, `release`).
  */
 @Injectable({ providedIn: "root" })
 export class HubClockService {
@@ -21,15 +23,54 @@ export class HubClockService {
   readonly hour = signal(HubClockService.wrap(this.running));
   /** The forced hour, or null */
   readonly forced = signal<number | null>(null);
+  /** A weather forced everywhere (the N key's test, an online host's), or null */
+  readonly weather = signal<string | null>(null);
+  /** Following an online host: this player's own clock and weather, kept aside */
+  private own: { running: number; weather: string | null } | null = null;
   private savedAt = 0;
+
+  /** Following another player's clock (an online party's guest) */
+  get following(): boolean {
+    return this.own !== null;
+  }
+
+  /**
+   * The host's clock and weather taken (a guest): its own kept aside, not saved
+   * meanwhile
+   */
+  follow(hours: number, weather: string | null) {
+    if (!this.own) {
+      this.save();
+      this.own = { running: this.running, weather: this.weather() };
+    }
+    this.running = Math.max(0, hours);
+    this.hour.set(this.forced() ?? HubClockService.wrap(this.running));
+    this.weather.set(weather);
+  }
+
+  /** Back to this player's own clock and weather (the party over) */
+  release() {
+    const own = this.own;
+    if (!own) {
+      return;
+    }
+    this.own = null;
+    this.running = own.running;
+    this.hour.set(this.forced() ?? HubClockService.wrap(this.running));
+    this.weather.set(own.weather);
+  }
 
   /** The hours gone by since the first visit (never forced) */
   total(): number {
     return this.running;
   }
 
+  /** When the time last went on (performance.now): an online party fills the gaps */
+  advancedAt = 0;
+
   /** The time goes on (real ms) */
   advance(delta: number) {
+    this.advancedAt = performance.now();
     this.running += (delta / DAY_LENGTH) * 24;
     this.hour.set(this.forced() ?? HubClockService.wrap(this.running));
     const now = performance.now();
@@ -53,6 +94,10 @@ export class HubClockService {
 
   save() {
     this.savedAt = performance.now();
+    // (another player's clock: never kept as this one's)
+    if (this.own) {
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, String(this.running));
     } catch {

@@ -152,7 +152,7 @@ export class HubPauseMenuComponent implements OnDestroy {
   /** Where the kart waits ("Île n°1 · Prairie · 09:00") */
   readonly place = input("");
   /** The line to focus at first (back from the notebook) */
-  readonly from = input<"carnet" | null>(null);
+  readonly from = input<"carnet" | "multi" | null>(null);
   /**
    * A race is run on the island (hub-race.ts): « Retour à l'île » gives it up
    * (`leaveRace`), the island as before
@@ -163,6 +163,10 @@ export class HubPauseMenuComponent implements OnDestroy {
   readonly quit = output<void>();
   /** The island's notebook opened (shown by the hub's page) */
   readonly carnet = output<void>();
+  /** « Jouer à plusieurs » opened (shown by the hub's page) */
+  readonly multi = output<void>();
+  /** An online party's state on its line ("En ligne · 2"), null: none */
+  readonly online = input<string | null>(null);
   readonly book = inject(CarnetService);
 
   readonly items = PAUSE_ITEMS;
@@ -175,7 +179,7 @@ export class HubPauseMenuComponent implements OnDestroy {
 
   readonly view = signal<PauseView>("main");
   /** The screen left by Escape (its line focused again) */
-  private cameFrom: PauseView | "carnet" | null = null;
+  private cameFrom: PauseView | "carnet" | "multi" | null = null;
   private shown = false;
   readonly tab = signal<PauseTab>("driver");
   readonly settings = this.settingsService.settings;
