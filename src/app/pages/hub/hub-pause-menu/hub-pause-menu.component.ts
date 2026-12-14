@@ -158,6 +158,8 @@ export class HubPauseMenuComponent implements OnDestroy {
    * (`leaveRace`), the island as before
    */
   readonly racing = input(false);
+  /** A race run together: it goes on for the others meanwhile */
+  readonly together = input(false);
   readonly leaveRace = output<void>();
   readonly resumed = output<void>();
   readonly quit = output<void>();

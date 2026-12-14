@@ -104,6 +104,10 @@ class FakeHub {
     return Promise.resolve(true);
   });
   retryRace = vi.fn(() => Promise.resolve(true));
+  /** A race run together (an online party): none */
+  onlineRacing = () => false;
+  raceSolo = vi.fn();
+  pickAis = vi.fn(() => []);
   endRace = vi.fn(() => {
     this.raceHud.set(null);
     this.raceResult.set(null);
@@ -133,6 +137,7 @@ function raceHud(): HubRaceHud {
     powerUses: 0,
     powerRolling: false,
     poisoned: false,
+    waiting: false,
   };
 }
 

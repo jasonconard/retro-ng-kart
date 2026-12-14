@@ -1,0 +1,198 @@
+@if (lobby(); as lobby) {
+  <div class="lobby" role="dialog" aria-labelledby="lobby-title">
+    <div class="backdrop"></div>
+    <div class="panel">
+      <section class="side">
+        <p class="top">
+          <span class="badge">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+            </svg>
+            Course à plusieurs
+          </span>
+          <span class="where">Entrée de {{ lobby.name }}</span>
+        </p>
+        <h2 id="lobby-title">{{ lobby.name }}</h2>
+        <p class="lead">
+          Tes amis ont reçu l'invitation. Règle la course pendant qu'ils
+          répondent.
+        </p>
+
+        <div class="settings">
+          <div class="row">
+            <span>Cylindrée</span>
+            <div class="seg" role="group" aria-label="Cylindrée">
+              @for (info of classes; track info.id) {
+                <button
+                  type="button"
+                  data-nav
+                  data-sfx="move"
+                  [class.on]="lobby.settings.cc === info.value"
+                  [attr.aria-pressed]="lobby.settings.cc === info.value"
+                  (click)="set('cc', info.value)"
+                >
+                  {{ info.label }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="row">
+            <span>Tours</span>
+            <div class="seg" role="group" aria-label="Tours">
+              @for (count of laps; track count) {
+                <button
+                  type="button"
+                  data-nav
+                  data-sfx="move"
+                  [class.on]="lobby.settings.laps === count"
+                  [attr.aria-pressed]="lobby.settings.laps === count"
+                  (click)="set('laps', count)"
+                >
+                  {{ count }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="row">
+            <span>Objets <small>· bientôt en ligne</small></span>
+            <div class="seg" role="group" aria-label="Objets">
+              <button type="button" disabled title="Bientôt en ligne">
+                Oui
+              </button>
+              <button type="button" class="on" aria-pressed="true" disabled>
+                Non
+              </button>
+            </div>
+          </div>
+          <div class="row">
+            <span>IA</span>
+            <div class="seg" role="group" aria-label="IA">
+              <button
+                type="button"
+                data-nav
+                data-sfx="move"
+                [class.on]="lobby.settings.ai"
+                [attr.aria-pressed]="lobby.settings.ai"
+                (click)="set('ai', true)"
+              >
+                Compléter à {{ lobby.places }}
+              </button>
+              <button
+                type="button"
+                data-nav
+                data-sfx="move"
+                [class.on]="!lobby.settings.ai"
+                [attr.aria-pressed]="!lobby.settings.ai"
+                (click)="set('ai', false)"
+              >
+                Aucune
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="timer" role="timer">
+          <p>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2.5 2M9 2h6" />
+            </svg>
+            Départ dans <b>{{ left() }} s</b>
+          </p>
+          <i class="bar"
+            ><i [style.transform]="'scaleX(' + share() + ')'"></i
+          ></i>
+          <small
+            >Si tout le monde répond avant, le départ est donné tout de
+            suite.</small
+          >
+        </div>
+
+        <div class="actions">
+          <button
+            class="go"
+            type="button"
+            data-nav
+            data-sfx="confirm"
+            (click)="multi.startNow()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+            </svg>
+            Partir maintenant
+          </button>
+          <button
+            class="cancel"
+            type="button"
+            data-nav
+            data-sfx="back"
+            (click)="multi.cancelLobby()"
+          >
+            Annuler la course
+          </button>
+        </div>
+      </section>
+
+      <section class="grid" aria-labelledby="grid-title">
+        <p class="grid-top">
+          <b id="grid-title">Grille de départ</b>
+          <span>{{ lobby.places }} places</span>
+        </p>
+        <ol>
+          @for (row of lobby.rows; track row.id) {
+            <li [class.out]="row.status === 'no'">
+              <span class="n">{{ $index + 1 }}</span>
+              <img
+                [src]="'assets/players/' + row.driver + '/head.png'"
+                alt=""
+              />
+              <span class="who">
+                <b>{{ row.name }}</b>
+                <small>{{ sub(row.status) }}</small>
+              </span>
+              <span class="state">
+                <i
+                  [style.background]="
+                    row.status === 'yes'
+                      ? '#4be38b'
+                      : row.status === 'no'
+                        ? '#8a8696'
+                        : row.color
+                  "
+                ></i>
+                @switch (row.status) {
+                  @case ("host") {
+                    Prêt
+                  }
+                  @case ("yes") {
+                    Prêt·e
+                  }
+                  @case ("no") {
+                    Non
+                  }
+                  @default {
+                    {{ left() }} s
+                  }
+                }
+              </span>
+            </li>
+          }
+          @if (ais() > 0) {
+            <li class="ai">
+              <span class="n">{{ coming() + 1 }}–{{ lobby.places }}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="8" width="16" height="12" rx="3" />
+                <path d="M12 4v4M9 14h.01M15 14h.01" />
+              </svg>
+              <span class="who">{{ ais() }} IA, calculées sur ta console</span>
+            </li>
+          }
+        </ol>
+        <p class="foot">
+          Départ automatique dans {{ left() }} s. Ceux qui ne répondent pas
+          restent sur l'île.
+        </p>
+      </section>
+    </div>
+  </div>
+}

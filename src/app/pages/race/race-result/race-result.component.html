@@ -44,8 +44,10 @@
         Pilote
       </button>
     }
-    <button class="retro-btn primary" type="button" (click)="retry.emit()">
-      Rejouer
-    </button>
+    @if (retryable()) {
+      <button class="retro-btn primary" type="button" (click)="retry.emit()">
+        Rejouer
+      </button>
+    }
   </div>
 </div>

@@ -16,7 +16,7 @@ import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
   styleUrls: ["./race-result.component.scss"],
   imports: [LapTimePipe],
   host: {
-    "(document:keydown.enter)": "retry.emit()",
+    "(document:keydown.enter)": "enter()",
   },
 })
 export class RaceResultComponent {
@@ -26,10 +26,21 @@ export class RaceResultComponent {
    * change of driver (the island's pause menu has it)
    */
   readonly island = input(false);
+  /** « Rejouer » offered (not after a race of the island run together) */
+  readonly retryable = input(true);
 
   readonly retry = output<void>();
   readonly changeDriver = output<void>();
   readonly menu = output<void>();
+
+  /** Enter: « Rejouer », or back when it is not offered */
+  enter() {
+    if (this.retryable()) {
+      this.retry.emit();
+    } else {
+      this.menu.emit();
+    }
+  }
 
   readonly bestLap = computed(() => {
     const times = this.result().lapTimes;

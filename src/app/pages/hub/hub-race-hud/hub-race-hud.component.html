@@ -22,6 +22,10 @@
   <div class="notice" role="status">{{ text }}</div>
 }
 
+@if (hud().waiting) {
+  <div class="waiting" role="status">En attente des autres joueurs…</div>
+}
+
 @if (hud().countdown !== null) {
   <div class="countdown" [class.go]="hud().countdown === 0">
     <span class="pop" [kartReplayAnimation]="hud().countdown">

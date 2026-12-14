@@ -184,6 +184,20 @@
     @if (canEmote() && !pauseOpen() && !mapOpen()) {
       <app-hub-emotes [keys]="!isTouchScreen && !padActive()" />
     }
+    @if (
+      (multi.invitation() || multi.proposal()) &&
+      !pauseOpen() &&
+      !lobbyOpen() &&
+      !hub.raceHud() &&
+      multi.reconnectUntil() === null
+    ) {
+      <!-- A race called: an invitation (MP05), a proposal to the host (MP07) -->
+      <app-hub-race-call
+        [courseName]="proposalName()"
+        [keys]="!isTouchScreen && !padActive()"
+        (take)="takeProposal()"
+      />
+    }
   }
   @if (multi.toasts().length > 0) {
     <div class="multi-toasts" role="status" aria-live="polite">
@@ -217,9 +231,10 @@
       @if (entrance() && !showTouch()) {
         <button class="go" type="button" data-sfx="confirm" (click)="enter()">
           @if (padActive()) {
-            <app-pad-button glyph="A" /> jouer
+            <app-pad-button glyph="A" />
+            {{ proposing() ? "proposer" : "jouer" }}
           } @else {
-            Entrée : jouer
+            Entrée : {{ proposing() ? "proposer à l'hôte" : "jouer" }}
           }
         </button>
       }
@@ -230,13 +245,15 @@
         class="play"
         type="button"
         data-sfx="confirm"
-        [attr.aria-label]="'Jouer : ' + site.name"
+        [attr.aria-label]="
+          (proposing() ? 'Proposer : ' : 'Jouer : ') + site.name
+        "
         (click)="enter()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 4l13 8-13 8z" />
         </svg>
-        Jouer
+        {{ proposing() ? "Proposer" : "Jouer" }}
       </button>
     }
   }
@@ -318,6 +335,7 @@
       [place]="place()"
       [from]="pauseFrom()"
       [racing]="!!hub.raceHud()"
+      [together]="hub.onlineRacing()"
       [online]="online()"
       (carnet)="openCarnet()"
       (multi)="openMulti()"
@@ -342,10 +360,20 @@
       <app-race-result
         [result]="result"
         [island]="true"
+        [retryable]="!hub.onlineRacing()"
         (retry)="retryRace()"
         (menu)="leaveRace()"
       />
+      @if (stillRacing(); as names) {
+        <p class="still-racing" role="status">
+          {{ names }} roule encore : « Retour à l'île » termine la course pour
+          tout le monde.
+        </p>
+      }
     </div>
+  }
+  @if (lobbyOpen()) {
+    <app-hub-race-lobby />
   }
   @if (arenaChoice(); as arena) {
     <app-hub-arena-choice

@@ -54,6 +54,10 @@ import { MultiService } from "../../engine/multi/multi.service";
 import { LONG_PAUSE } from "../../engine/multi/multi-config";
 import { HubEmotesComponent } from "./hub-emotes/hub-emotes.component";
 import { HubHostLostComponent } from "./hub-host-lost/hub-host-lost.component";
+import { HubRaceCallComponent } from "./hub-race-call/hub-race-call.component";
+import { HubRaceLobbyComponent } from "./hub-race-lobby/hub-race-lobby.component";
+import { RaceSetup } from "../../engine/multi/multi-protocol";
+import { GameMode, Rules } from "../../engine/models/rules";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -98,6 +102,8 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     HubMultiComponent,
     HubEmotesComponent,
     HubHostLostComponent,
+    HubRaceCallComponent,
+    HubRaceLobbyComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -189,6 +195,46 @@ export class HubPageComponent implements OnDestroy {
   readonly online = computed(() =>
     this.multi.active() ? `En ligne · ${this.multi.players().length}` : null
   );
+  // ---- The races together (an online party) ----
+
+  /** The host's lobby open (MP06): the island frozen under it */
+  readonly lobbyOpen = computed(() => this.multi.lobby() !== null);
+  private readonly lobbyView = viewChild(HubRaceLobbyComponent);
+  private readonly callView = viewChild(HubRaceCallComponent);
+  /** A race called (an invitation unanswered, a proposal): Enter / A says yes */
+  readonly calling = computed(
+    () =>
+      this.multi.invitation()?.mine === null ||
+      (this.multi.proposal() !== null && !this.multi.invitation())
+  );
+  /** The proposal's circuit's name */
+  readonly proposalName = computed(() => {
+    const proposal = this.multi.proposal();
+    return proposal ? (this.hub.raceCourse(proposal.course)?.name ?? "") : "";
+  });
+  /** A guest at a circuit raced on the island: it proposes it to the host */
+  readonly proposing = computed(() => {
+    const site = this.entrance();
+    return (
+      this.multi.role() === "guest" &&
+      site?.kind === "race" &&
+      this.hub.raceCourse(site.id) !== null
+    );
+  });
+  /** The race run together: its results' note on the host (the others still racing) */
+  readonly stillRacing = computed(() => {
+    if (!this.hub.raceResult() || this.multi.role() !== "host") {
+      return null;
+    }
+    const ids = this.multi.racingGuests();
+    const names = this.multi
+      .others()
+      .filter((p) => ids.includes(p.id) && p.presence === "race")
+      .map((p) => p.name);
+    return names.length > 0 ? names.join(", ") : null;
+  });
+  private togetherStarting = false;
+
   /** A long pause: shown away to the others of an online party */
   private presenceTimer = 0;
   /** The pause menu's line focused when it shows again (back from the notebook) */
@@ -225,6 +271,11 @@ export class HubPageComponent implements OnDestroy {
 
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
+    // (the host's lobby: its keys)
+    if (this.lobbyOpen()) {
+      this.lobbyView()?.onKey(event);
+      return;
+    }
     // (a race's results: their own keys, Escape back to the island)
     if (this.hub.raceResult()) {
       if (event.key === "Escape") {
@@ -256,6 +307,9 @@ export class HubPageComponent implements OnDestroy {
     }
     if (event.key === "Escape") {
       this.back();
+    } else if (event.key === "Enter" && this.calling()) {
+      // (a race called: yes)
+      this.callView()?.yes();
     } else if (event.key === "Enter") {
       this.enter();
     } else {
@@ -295,6 +349,7 @@ export class HubPageComponent implements OnDestroy {
         this.mapOpen() ||
         this.teleporting() ||
         !!this.arenaChoice() ||
+        this.lobbyOpen() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
     });
@@ -355,6 +410,35 @@ export class HubPageComponent implements OnDestroy {
         });
       }
     });
+    // A race together: started when the host gives its grid, left when it is over
+    // (the party still on: back to the island; the party over: finished alone)
+    effect(() => {
+      const setup = this.multi.raceSetup();
+      untracked(() => {
+        if (setup && !this.hub.onlineRacing()) {
+          void this.startTogether(setup);
+        } else if (!setup && this.hub.onlineRacing()) {
+          if (this.multi.active()) {
+            this.hub.endRace();
+            if (this.pauseOpen()) {
+              this.resume();
+            }
+          } else {
+            this.hub.raceSolo();
+          }
+        }
+      });
+    });
+    // The host's lobby closed (called off): the island drives again
+    effect(() => {
+      const open = this.lobbyOpen();
+      untracked(() => {
+        if (!open && this.lobbyWas && !this.multi.raceSetup()) {
+          this.hub.setPaused(this.pauseOpen() || this.mapOpen(), true);
+        }
+        this.lobbyWas = open;
+      });
+    });
     // The cylinder class (the pause menu's): the island's kart at its speed at once
     effect(() => this.hub.setDifficulty(this.state.difficulty().value));
     // Onto a teleport pad: a flash, then its race
@@ -387,8 +471,14 @@ export class HubPageComponent implements OnDestroy {
     this.hub.stop();
   }
 
+  private lobbyWas = false;
+
   /** The kart on a teleport pad: the screen flashes, the kart waits, its race starts */
   private teleport(site: IslandSite) {
+    // (a guest of an online party: its race proposed to the host)
+    if (this.propose(site)) {
+      return;
+    }
     if (
       !this.playable(site) ||
       this.launching ||
@@ -450,6 +540,8 @@ export class HubPageComponent implements OnDestroy {
     } else if (button === PAD.RS && !this.pauseOpen()) {
       // (an online party: the emotes' wheel, the cross then picks, A sends)
       this.emotesView()?.toggle();
+    } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
+      this.callView()?.yes();
     } else if (button === PAD.A && driving && this.entrance()) {
       this.enter();
     }
@@ -473,7 +565,26 @@ export class HubPageComponent implements OnDestroy {
       this.openArena(site);
       return;
     }
+    if (this.propose(site)) {
+      return;
+    }
     this.launch(site);
+  }
+
+  /**
+   * A guest of an online party at a circuit raced on the island: proposed to the
+   * host (MP07), true; otherwise false
+   */
+  private propose(site: IslandSite): boolean {
+    if (
+      this.multi.role() !== "guest" ||
+      site.kind !== "race" ||
+      !this.hub.raceCourse(site.id)
+    ) {
+      return false;
+    }
+    this.multi.propose(site.id, site.name);
+    return true;
   }
 
   /** An arena's game chosen over the frozen island (its game, its settings) */
@@ -542,6 +653,12 @@ export class HubPageComponent implements OnDestroy {
    * rules)
    */
   private launchOnIsland(site: IslandSite) {
+    // (an online party's host: its friends invited, its lobby first)
+    if (this.openLobby(site.id)) {
+      clearTimeout(this.teleportTimer);
+      this.teleporting.set(false);
+      return;
+    }
     this.launching = true;
     // (a race of the island alone: the menus' circuit left as it is, the races'
     // number of laps)
@@ -565,6 +682,91 @@ export class HubPageComponent implements OnDestroy {
     });
   }
 
+  /**
+   * The host enters a circuit raced on the island (or takes a proposal): its friends
+   * on the island invited, its lobby over the frozen island. False: nobody to invite
+   */
+  private openLobby(id: string): boolean {
+    const course = this.hub.raceCourse(id);
+    if (this.multi.role() !== "host" || !course) {
+      return false;
+    }
+    const listed = CIRCUITS.find((circuit) => circuit.id === id);
+    const opened = this.multi.openLobby(
+      id,
+      course.name,
+      {
+        cc: this.state.difficulty().value,
+        laps: listed?.laps ?? RACE_RULES.laps ?? 3,
+        items: false,
+        ai: true,
+      },
+      course.grid.length,
+      (count, players) => this.hub.pickAis(count, players)
+    );
+    if (opened) {
+      this.hub.setPaused(true, true);
+    }
+    return opened;
+  }
+
+  /** « On y va tous »: the guest's proposal taken, as if the host entered there */
+  takeProposal() {
+    const proposal = this.multi.takeProposal();
+    if (proposal && !this.hub.racing() && !this.openLobby(proposal.course)) {
+      this.sfx.play("back");
+    }
+  }
+
+  /**
+   * A race together starts (the host's grid): every screen over the island closed,
+   * the kart taken to its place on the grid, ready when its karts are there
+   */
+  private async startTogether(setup: RaceSetup) {
+    if (this.togetherStarting) {
+      return;
+    }
+    this.togetherStarting = true;
+    clearTimeout(this.teleportTimer);
+    this.teleporting.set(false);
+    this.arenaChoice.set(null);
+    if (this.mapOpen()) {
+      this.maps.close();
+    }
+    if (this.pauseOpen()) {
+      this.resume();
+    }
+    if (this.hub.racing()) {
+      this.hub.endRace();
+    }
+    this.hub.setPaused(false);
+    const rules: Rules = {
+      ...RACE_RULES,
+      mode: GameMode.race,
+      difficulty: setup.settings.cc,
+      laps: setup.settings.laps,
+      items: false,
+      opponents: setup.grid.length - 1,
+    };
+    const started = await this.hub.startRace(setup.course, rules, {
+      setup,
+      me: this.multi.myId(),
+      host: this.multi.role() === "host",
+    });
+    this.togetherStarting = false;
+    if (!started) {
+      this.multi.leaveRace();
+      this.sfx.play("back");
+    } else if (this.multi.raceSetup() === setup) {
+      this.multi.raceReady();
+    } else if (this.multi.active()) {
+      // (called off meanwhile)
+      this.hub.endRace();
+    } else {
+      this.hub.raceSolo();
+    }
+  }
+
   /** The results' « Rejouer »: the same race again, from its grid */
   retryRace() {
     if (this.launching) {
@@ -580,6 +782,8 @@ export class HubPageComponent implements OnDestroy {
    */
   leaveRace() {
     this.hub.endRace();
+    // (a race together: the others told; the host's leaving ends it for all)
+    this.multi.leaveRace();
     if (this.pauseOpen()) {
       this.resume();
     }

@@ -1,0 +1,411 @@
+@use "../../../../styles/menu" as *;
+
+// The host's lobby (MP06): over the frozen island, the settings on the left, the
+// starting grid on the right (one column on a phone)
+
+:host {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  color: $text;
+  font-family: $font-body;
+  text-shadow: none;
+}
+
+.lobby {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: calc(var(--safe-top, 0px) + 24px) max(20px, var(--safe-right, 0px))
+    max(20px, var(--safe-bottom, 0px)) max(20px, var(--safe-left, 0px));
+  animation: lobby-in 0.18s ease-out;
+}
+
+@keyframes lobby-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 18, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 32px 48px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 3px solid $gold;
+    outline-offset: 3px;
+  }
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: $gold;
+  color: #1a1408;
+  font-family: $font-pixel;
+  font-size: 10px;
+  text-transform: uppercase;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.where {
+  color: $muted;
+  font-size: 14px;
+}
+
+h2 {
+  margin: 14px 0 4px;
+  font-family: $font-display;
+  font-size: clamp(34px, 6vw, 64px);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.lead {
+  margin: 0 0 22px;
+  color: $muted;
+  font-size: 16px;
+}
+
+.settings {
+  padding: 6px 22px;
+  border: 1px solid $line;
+  border-radius: 22px;
+  background: $surface;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 0;
+
+  & + .row {
+    border-top: 1px solid $line;
+  }
+
+  > span {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  small {
+    color: $muted;
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: $surface-2;
+
+  button {
+    min-width: 44px;
+    min-height: 40px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 15px;
+    font-weight: 700;
+
+    &.on {
+      background: $accent;
+      color: #1a0a14;
+    }
+
+    &:disabled:not(.on) {
+      opacity: 0.4;
+    }
+
+    &:disabled.on {
+      background: $line;
+      color: $text;
+    }
+  }
+}
+
+.timer {
+  margin-top: 18px;
+  padding: 18px 22px;
+  border: 1px solid rgba(255, 200, 61, 0.35);
+  border-radius: 22px;
+  background: rgba(255, 200, 61, 0.07);
+
+  p {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  svg {
+    width: 22px;
+    height: 22px;
+    color: $gold;
+  }
+
+  b {
+    margin-left: auto;
+    color: $gold;
+    font-family: $font-pixel;
+    font-size: 18px;
+  }
+
+  small {
+    color: #c9bf9f;
+    font-size: 13px;
+  }
+}
+
+.bar {
+  display: block;
+  overflow: hidden;
+  height: 8px;
+  margin: 12px 0 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+
+  i {
+    display: block;
+    height: 100%;
+    background: $gold;
+    transform-origin: left;
+    transition: transform 0.25s linear;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 22px;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 10px 26px;
+    border-radius: 999px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .go {
+    border: none;
+    background: $accent;
+    color: #1a0a14;
+  }
+
+  .cancel {
+    border: 1px solid $line;
+    background: transparent;
+  }
+}
+
+.grid-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 14px;
+
+  b {
+    font-family: $font-display;
+    font-size: 30px;
+  }
+
+  span {
+    color: $accent;
+    font-family: $font-pixel;
+    font-size: 12px;
+  }
+}
+
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border: 1px solid $line;
+  border-radius: 18px;
+  background: $surface;
+
+  &.out {
+    opacity: 0.5;
+  }
+
+  img {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    background: $surface-2;
+    image-rendering: pixelated;
+    object-fit: contain;
+  }
+
+  &.ai {
+    border-style: dashed;
+    background: transparent;
+    color: $muted;
+
+    svg {
+      width: 26px;
+      height: 26px;
+    }
+  }
+}
+
+.n {
+  min-width: 26px;
+  color: $muted;
+  font-family: $font-pixel;
+  font-size: 12px;
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  b {
+    overflow: hidden;
+    font-family: $font-display;
+    font-size: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: $muted;
+    font-size: 13px;
+  }
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+}
+
+.foot {
+  margin: 18px 0 0;
+  color: $muted;
+  font-size: 13px;
+}
+
+// Phones: one column, the grid under the settings
+@media (max-width: 860px) {
+  .panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media #{$landscape} {
+  .lobby {
+    padding-top: calc(var(--safe-top, 0px) + 12px);
+  }
+
+  h2 {
+    margin-top: 6px;
+    font-size: 28px;
+  }
+
+  .lead {
+    margin-bottom: 10px;
+  }
+
+  .row {
+    padding: 8px 0;
+  }
+
+  .timer {
+    margin-top: 10px;
+    padding: 10px 16px;
+  }
+
+  .actions {
+    margin-top: 12px;
+
+    button {
+      min-height: 44px;
+    }
+  }
+}

@@ -40,6 +40,20 @@
   }
 }
 
+// (a race together: the karts loaded, the others awaited)
+.waiting {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border: 2px solid rgba(255, 200, 61, 0.8);
+  border-radius: 999px;
+  background: rgba(10, 6, 20, 0.6);
+  font-size: 18px;
+  white-space: nowrap;
+}
+
 .notice {
   position: absolute;
   top: 24%;

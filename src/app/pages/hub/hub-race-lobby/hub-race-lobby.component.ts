@@ -1,0 +1,107 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from "@angular/core";
+import { DIFFICULTIES } from "../../../menu/catalog";
+import { INVITE_WINDOW } from "../../../engine/multi/multi-race";
+import { MultiService } from "../../../engine/multi/multi.service";
+import { RaceSettings } from "../../../engine/multi/multi-protocol";
+
+/** The countdown's refresh (ms) */
+const EVERY = 250;
+/** The laps offered */
+const LAPS = [1, 3, 5];
+
+/**
+ * The host's lobby (MP06), over the frozen island while its friends answer the
+ * invitation: the race's settings for everybody (cylinder class, laps, objects, the
+ * AIs to fill the grid or none), the starting grid (the players, their answers, the
+ * AIs the host's console runs), the start's countdown (at once when everybody
+ * answered). « Partir maintenant » (Enter), « Annuler la course » (Escape).
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-hub-race-lobby",
+  templateUrl: "./hub-race-lobby.component.html",
+  styleUrl: "./hub-race-lobby.component.scss",
+})
+export class HubRaceLobbyComponent {
+  readonly multi = inject(MultiService);
+  private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly now = signal(performance.now());
+  readonly classes = DIFFICULTIES;
+  readonly laps = LAPS;
+
+  readonly lobby = this.multi.lobby;
+  readonly left = computed(() => {
+    const lobby = this.lobby();
+    return lobby
+      ? Math.max(0, Math.ceil((lobby.deadline - this.now()) / 1000))
+      : 0;
+  });
+  readonly share = computed(() => {
+    const lobby = this.lobby();
+    return lobby
+      ? Math.min(1, Math.max(0, (lobby.deadline - this.now()) / INVITE_WINDOW))
+      : 0;
+  });
+  /** The players who may come (not those staying on the island) */
+  readonly coming = computed(
+    () => this.lobby()?.rows.filter((row) => row.status !== "no").length ?? 1
+  );
+  /** The AIs filling the grid (at most: those who answer late stay on the island) */
+  readonly ais = computed(() => {
+    const lobby = this.lobby();
+    return lobby?.settings.ai ? Math.max(0, lobby.places - this.coming()) : 0;
+  });
+
+  constructor() {
+    const timer = window.setInterval(
+      () => this.now.set(performance.now()),
+      EVERY
+    );
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    afterNextRender(() =>
+      this.element.nativeElement.querySelector<HTMLElement>(".go")?.focus()
+    );
+  }
+
+  /** A setting changed: for everybody (the invitation sent again) */
+  set<K extends keyof RaceSettings>(key: K, value: RaceSettings[K]) {
+    const lobby = this.lobby();
+    if (lobby && lobby.settings[key] !== value) {
+      this.multi.setLobbySettings({ ...lobby.settings, [key]: value });
+    }
+  }
+
+  /** What a player's line says under its name */
+  sub(status: string): string {
+    return (
+      {
+        host: "Toi · hôte",
+        yes: "A accepté",
+        no: "Reste sur l'île",
+        wait: "Répond…",
+      }[status] ?? ""
+    );
+  }
+
+  onKey(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.multi.cancelLobby();
+    } else if (
+      event.key === "Enter" &&
+      !(event.target instanceof HTMLButtonElement)
+    ) {
+      event.preventDefault();
+      this.multi.startNow();
+    }
+  }
+}

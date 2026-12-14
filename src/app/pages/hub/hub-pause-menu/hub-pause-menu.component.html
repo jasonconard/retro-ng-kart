@@ -18,7 +18,11 @@
             }
           </div>
           <h2 id="pause-title" class="title">
-            {{ racing() ? "La course attend" : "Le jeu attend" }}
+            @if (together()) {
+              La course continue
+            } @else {
+              {{ racing() ? "La course attend" : "Le jeu attend" }}
+            }
           </h2>
 
           <nav class="items" aria-label="Menu pause">
