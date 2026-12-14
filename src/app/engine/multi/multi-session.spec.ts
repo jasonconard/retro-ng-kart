@@ -1,5 +1,11 @@
 import { peerIdOf } from "./multi-code";
-import { LOST_AFTER, MAX_PLAYERS } from "./multi-config";
+import {
+  HOST_SILENT,
+  LOST_AFTER,
+  MAX_PLAYERS,
+  RECONNECT_WINDOW,
+  RETURN_WINDOW,
+} from "./multi-config";
 import { KartLook, KartState, WorldSync } from "./multi-protocol";
 import {
   GuestSession,
@@ -29,6 +35,8 @@ class Recorder implements SessionListener {
   worlds: WorldSync[] = [];
   notices: MultiNotice[] = [];
   ends: SessionEnd[] = [];
+  emotes: [string, string][] = [];
+  waits: (number | null)[] = [];
   players(players: readonly RemotePlayer[]) {
     this.list = players;
   }
@@ -40,6 +48,12 @@ class Recorder implements SessionListener {
   }
   notice(notice: MultiNotice) {
     this.notices.push(notice);
+  }
+  emote(id: string, emote: string) {
+    this.emotes.push([id, emote]);
+  }
+  reconnecting(until: number | null) {
+    this.waits.push(until);
   }
   ended(end: SessionEnd) {
     this.ends.push(end);
@@ -73,13 +87,14 @@ async function join(
   code: string,
   name: string,
   version = "1.0.0",
-  steps: JoinStep[] = []
+  steps: JoinStep[] = [],
+  key = `key-${name}`
 ): Promise<{ session: GuestSession; events: Recorder; world: WorldSync }> {
   const events = new Recorder();
   const joining = GuestSession.join(
     network.transport(),
     code,
-    { name, look: LOOK, version },
+    { name, look: LOOK, version, key },
     events,
     { now, schedule },
     (step) => steps.push(step),
@@ -104,6 +119,34 @@ async function joinError(
     return error as JoinError;
   }
   throw new Error("joined");
+}
+
+/** Lets the endpoints open and the messages go, a few rounds */
+async function settle(network: MemoryNetwork) {
+  for (let k = 0; k < 6; k++) {
+    await Promise.resolve();
+    network.flush();
+  }
+}
+
+/** Time goes by, the sessions' timers ticking as the app does (every 250 ms) */
+async function advance(
+  network: MemoryNetwork,
+  ms: number,
+  sessions: { tick(): void }[]
+) {
+  for (let gone = 0; gone < ms; gone += 250) {
+    time += 250;
+    for (const session of sessions) {
+      session.tick();
+    }
+    await settle(network);
+  }
+}
+
+/** A session's own endpoint, on the fake network (to cut its links) */
+function endpointOf(session: GuestSession | HostSession): MemoryEndpoint {
+  return (session as unknown as { endpoint: MemoryEndpoint }).endpoint;
 }
 
 describe("online sessions (on a fake network)", () => {
@@ -228,15 +271,13 @@ describe("online sessions (on a fake network)", () => {
       reason: "kicked",
     });
 
-    // (Test4 silent: lost after a while)
-    (network as unknown as { find(id: string): MemoryEndpoint })
-      .find(peerIdOf("AAAAAA"))
-      .cutAll();
-    time += LOST_AFTER + 1;
-    h.tick();
-    c.session.tick();
-    network.flush();
+    // (Test4 silent: lost after a while; the host gone too for Test4, for good)
+    endpointOf(h).cutAll();
+    network.down = true;
+    await advance(network, LOST_AFTER + 500, [h, c.session]);
     expect(he.notices.at(-1)).toMatchObject({ name: "Test4", reason: "lost" });
+    expect(c.events.waits.length).toBe(1);
+    await advance(network, RECONNECT_WINDOW, [h, c.session]);
     expect(c.events.ends).toEqual(["host-lost"]);
     expect(h.count).toBe(1);
   });
@@ -250,5 +291,180 @@ describe("online sessions (on a fake network)", () => {
     expect(he.ends).toEqual(["closed"]);
     expect(a.events.ends).toEqual(["host-closed"]);
     expect(network.has(peerIdOf("AAAAAA"))).toBe(false);
+  });
+
+  it("plays at four: a colour each, kept, the same list everywhere", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const guests = [];
+    for (let k = 2; k <= 4; k++) {
+      guests.push(await join(network, "AAAAAA", `Test${k}`));
+    }
+    network.flush();
+    const colours = (list: readonly RemotePlayer[]) =>
+      Object.fromEntries(list.map((p) => [p.name, p.color]));
+    const all = { Test1: 0, Test2: 1, Test3: 2, Test4: 3 };
+    expect(colours(he.list)).toEqual(all);
+    for (const guest of guests) {
+      expect(colours(guest.events.list)).toEqual(all);
+      expect(guest.events.list.length).toBe(4);
+      expect(guest.events.list.filter((p) => p.me).map((p) => p.name)).toEqual([
+        guest.session.players().find((p) => p.me).name,
+      ]);
+    }
+    // Test2 leaves, Test5 comes: Test2's colour, the others' unchanged
+    guests[0].session.leave();
+    network.flush();
+    const late = await join(network, "AAAAAA", "Test5");
+    network.flush();
+    const now = { Test1: 0, Test3: 2, Test4: 3, Test5: 1 };
+    expect(colours(he.list)).toEqual(now);
+    expect(colours(guests[2].events.list)).toEqual(now);
+    expect(colours(late.events.list)).toEqual(now);
+    // The host sends one away: gone everywhere
+    h.kick(guests[1].session.id);
+    network.flush();
+    expect(guests[1].events.ends).toEqual(["kicked"]);
+    expect(he.list.map((p) => p.name)).toEqual(["Test1", "Test4", "Test5"]);
+    expect(guests[2].events.list.map((p) => p.name)).toEqual([
+      "Test1",
+      "Test4",
+      "Test5",
+    ]);
+    // ...and refused if it tries again
+    const again = await join(
+      network,
+      "AAAAAA",
+      "Test3",
+      "1.0.0",
+      [],
+      "key-Test3"
+    ).catch((error: JoinError) => error);
+    expect((again as JoinError).reason).toBe("kicked");
+  });
+
+  it("relays the emotes to the others, not too often", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    const b = await join(network, "AAAAAA", "Test3");
+    a.session.sendEmote("hi");
+    a.session.sendEmote("gg");
+    network.flush();
+    expect(he.emotes).toEqual([[a.session.id, "hi"]]);
+    expect(b.events.emotes).toEqual([[a.session.id, "hi"]]);
+    expect(a.events.emotes).toEqual([]);
+    time += 1100;
+    a.session.sendEmote("gg");
+    h.sendEmote("fire");
+    network.flush();
+    // (the host's straight away, the guest's through the host)
+    expect(b.events.emotes).toEqual([
+      [a.session.id, "hi"],
+      [HOST_ID, "fire"],
+      [a.session.id, "gg"],
+    ]);
+    expect(a.events.emotes).toEqual([[HOST_ID, "fire"]]);
+  });
+
+  it("finds its host again after a cut, unnoticed by the others", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    const b = await join(network, "AAAAAA", "Test3");
+    const id = a.session.id;
+    endpointOf(a.session).cutAll();
+    await advance(network, HOST_SILENT + 1000, [h, a.session, b.session]);
+    // (lost, tried again at once: back on a new link, its place its own)
+    expect(a.events.waits.length).toBe(2);
+    expect(a.events.waits.at(-1)).toBeNull();
+    expect(a.session.reconnecting).toBe(false);
+    expect(a.session.id).toBe(id);
+    expect(a.events.ends).toEqual([]);
+    expect(he.notices.filter((n) => n.kind === "left")).toEqual([]);
+    expect(h.count).toBe(3);
+    a.session.sendKart([9, 1, 1, 0, 0, 0, 0, 0]);
+    network.flush();
+    expect(b.events.karts.at(-1)).toEqual([id, [9, 1, 1, 0, 0, 0, 0, 0]]);
+    expect(a.events.worlds.length).toBeGreaterThan(0);
+  });
+
+  it("waits for a lost host, goes on if it comes back, ends if not", async () => {
+    const network = new MemoryNetwork();
+    const { session: h } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    // The host unreachable a while (its links cut, the server down), then back
+    endpointOf(h).cutAll();
+    network.down = true;
+    await advance(network, HOST_SILENT + 500, [h, a.session]);
+    const until = a.events.waits.at(-1);
+    expect(until).toBeGreaterThan(time);
+    expect(until - time).toBeLessThanOrEqual(RECONNECT_WINDOW);
+    await advance(network, 10_000, [h, a.session]);
+    expect(a.session.reconnecting).toBe(true);
+    network.down = false;
+    await advance(network, 3000, [h, a.session]);
+    expect(a.session.reconnecting).toBe(false);
+    expect(a.events.waits.at(-1)).toBeNull();
+    expect(a.events.ends).toEqual([]);
+    expect(h.count).toBe(2);
+
+    // Gone for good this time
+    endpointOf(h).cutAll();
+    network.down = true;
+    await advance(network, HOST_SILENT + RECONNECT_WINDOW + 1000, [
+      h,
+      a.session,
+    ]);
+    expect(a.events.ends).toEqual(["host-lost"]);
+  });
+
+  it("keeps a lost guest's place and colour for its return", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    const b = await join(network, "AAAAAA", "Test3");
+    const c = await join(network, "AAAAAA", "Test4");
+    const id = b.session.id;
+    // Test3 gone without a word (the page closed): lost for the others
+    endpointOf(b.session).cutAll();
+    b.session.leave();
+    await advance(network, LOST_AFTER + 500, [h, a.session, c.session]);
+    expect(he.notices.at(-1)).toMatchObject({ name: "Test3", reason: "lost" });
+    expect(a.events.list.map((p) => p.name)).not.toContain("Test3");
+    // A newcomer meanwhile: refused, its place is kept
+    const full = await join(network, "AAAAAA", "Test9").catch(
+      (error: JoinError) => error
+    );
+    expect((full as JoinError).reason).toBe("full");
+    // Back (another key: the page reloaded; the same pseudo): its id, its colour
+    const back = await join(network, "AAAAAA", "Test3", "1.0.0", [], "new");
+    network.flush();
+    expect(back.session.id).toBe(id);
+    expect(back.session.players().find((p) => p.me).color).toBe(2);
+    expect(a.events.notices.at(-1)).toEqual({ kind: "back", name: "Test3" });
+    expect(he.notices.at(-1)).toEqual({ kind: "back", name: "Test3" });
+    expect(a.events.list.find((p) => p.name === "Test3").color).toBe(2);
+
+    // Too late: a new place (Test4 lost, back after the window)
+    endpointOf(c.session).cutAll();
+    c.session.leave();
+    await advance(network, LOST_AFTER + RETURN_WINDOW + 1000, [h, a.session]);
+    const late = await join(network, "AAAAAA", "Test4");
+    expect(late.session.id).not.toBe(c.session.id);
+    expect(he.notices.at(-1)).toEqual({ kind: "joined", name: "Test4" });
+  });
+
+  it("counts nobody lost while its timers were stopped (the app hidden)", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    time += LOST_AFTER * 3;
+    h.tick();
+    a.session.tick();
+    network.flush();
+    expect(he.notices.filter((n) => n.kind === "left")).toEqual([]);
+    expect(a.events.waits).toEqual([]);
+    expect(h.count).toBe(2);
   });
 });
