@@ -158,7 +158,7 @@ import { HubDome } from "./race/hub-dome";
 import { HubKart3d, HubKartLights, SPRITE_BACK } from "./hub-kart3d";
 import { Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
-import { kart3dLookOf } from "../../menu/menu-state.service";
+import { DEFAULT_EFFECTS, kart3dLookOf } from "../../menu/menu-state.service";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { clearItems, powerSound } from "../race/kart-items";
@@ -264,6 +264,38 @@ const KART_MIDDLE = 3.5;
 const MIN_KART_LIGHT = 0.32;
 
 const PLAYER_SPRITE_BACK = SPRITE_BACK;
+/** A drifting 3D kart's turn into the bend (deg): the player's lean × its share */
+const DRIFT_TURN = 45 * 0.65;
+/** The vehicles the AIs drive: one per driver, always the same */
+const AI_VEHICLES = ["kart", "drakkar", "carotte"];
+const AI_WHEELS = ["classique", "slick", "tout-terrain"];
+
+/** The drift's side of a 3D kart: -1 left, 1 right, 0 straight */
+function driftSideOf(direction: RotateDirection): number {
+  if (direction === RotateDirection.left) {
+    return -1;
+  }
+  return direction === RotateDirection.right ? 1 : 0;
+}
+
+/**
+ * An AI's 3D look: mostly karts, now and then a drakkar or a carrot, its wheels
+ * from its name (the same driver: the same look each race), its default effects
+ */
+function aiLook(driver: string): Kart3dLook {
+  let hash = 0;
+  for (const c of driver) {
+    hash = (hash * 31 + c.codePointAt(0)) >>> 0;
+  }
+  const vehicle = hash % 5 < 3 ? 0 : 1 + (hash % 2);
+  return {
+    driver,
+    vehicle: AI_VEHICLES[vehicle],
+    wheel: AI_WHEELS[(hash >> 3) % AI_WHEELS.length],
+    accessory: null,
+    effects: DEFAULT_EFFECTS,
+  };
+}
 const CAMERA_GROUND_SMOOTHING = 90;
 const CAMERA_SLOPE_PROBE = 46;
 const CAMERA_SLOPE_LOOK = 0.9;
@@ -466,8 +498,12 @@ export class HubService {
   private readonly kart3d = new HubKart3d();
   /** The 3D karts' lights (the island lights its own materials without any) */
   private kartLights: HubKartLights | null = null;
+  /** A race's other karts in 3D (the AIs, the others' in a race together) */
+  private readonly raceKarts = new Map<Racer, HubKart3d>();
   /** The 3D karts' drift smoke and sparks (the player's and the others') */
   private driftFx: DriftFx | null = null;
+  /** This frame's step (s), for the 3D karts' animations */
+  private frameDt = 0;
   private look: Kart3dLook | null = null;
   /** The angle the sprite shows the kart turned by (deg, + left): the headlights aim there */
   private viewTurn = 0;
@@ -996,6 +1032,10 @@ export class HubService {
     this.farScene = null;
     this.farCamera = null;
     this.kart3d.dispose();
+    for (const kart of this.raceKarts.values()) {
+      kart.dispose();
+    }
+    this.raceKarts.clear();
     this.kartLights?.dispose();
     this.kartLights = null;
     this.driftFx?.dispose();
@@ -2064,6 +2104,7 @@ export class HubService {
     this.kartLights.update(obj.position);
     this.driftFx ??= new DriftFx(this.scene, new Vector3(0, 0, 1));
     const dt = Math.min(0.1, delta / 1000);
+    this.frameDt = dt;
     this.driftFx.update(dt);
     let driftSide = 0;
     if (drifting) {
@@ -2603,6 +2644,8 @@ export class HubService {
       );
       let opponents: Racer[];
       let online: HubOnlineRace | null = null;
+      /** Each opponent's 3D look (the AIs': their own, see aiLook) */
+      const looks3d = new Map<Racer, Kart3dLook>();
       let place = course.grid[0];
       if (together) {
         // A race together: the grid as the host made it, each kart its own place
@@ -2636,6 +2679,7 @@ export class HubService {
             }
           );
           online.ids.set(racer, slot.id);
+          looks3d.set(racer, kart3dLookOf(slot.look));
           opponents.push(racer);
         });
       } else {
@@ -2679,6 +2723,11 @@ export class HubService {
       const back = this.position();
       for (const design of designs) {
         scene.add(design.obj);
+      }
+      for (const racer of opponents) {
+        const kart = new HubKart3d();
+        this.raceKarts.set(racer, kart);
+        void kart.show(racer, looks3d.get(racer) ?? aiLook(racer.driver.id));
       }
       // The player's kart on its place (alone: the grid's last), its race not begun
       player.x = player.prevX = place.x;
@@ -2934,6 +2983,8 @@ export class HubService {
     }
     race.drop(racer);
     this.online?.forget(racer);
+    this.raceKarts.get(racer)?.dispose();
+    this.raceKarts.delete(racer);
     if (racer.design) {
       racer.design.obj.removeFromParent();
       racer.design.material.map?.dispose();
@@ -2990,6 +3041,10 @@ export class HubService {
     }
     // (its music stops: the island has none of its own, its sounds go on)
     this.audio.stopSound(SoundKey.stageMusic);
+    for (const kart of this.raceKarts.values()) {
+      kart.dispose();
+    }
+    this.raceKarts.clear();
     for (const racer of race.racers) {
       if (racer !== player && racer.design) {
         racer.design.obj.removeFromParent();
@@ -3333,6 +3388,17 @@ export class HubService {
       if (!obj.visible) {
         continue;
       }
+      this.updateRaceKart(
+        racer,
+        racer.prevRotation +
+          normalizeAngle(racer.rotation - racer.prevRotation) * alpha,
+        racer.spinUntil > now ? (now / 2.2) % 360 : 0,
+        racer.status === RacerStatus.drifting
+          ? driftSideOf(racer.driftDirection)
+          : 0,
+        this.racerService.getDriftingFire(racer, now),
+        racer.bonus > 1
+      );
       const material = racer.design.material;
       material.color.setRGB(
         Math.min(1, Math.max(MIN_KART_LIGHT, light.r * 1.05)),
@@ -3390,6 +3456,32 @@ export class HubService {
   private readonly tintColor = new Color();
 
   /**
+   * A race's other kart in 3D, this frame: `rotation` its heading (deg), `spin` a
+   * spin's turn (deg), `drift` its side (-1 left, 1 right, 0 none) and fire
+   */
+  private updateRaceKart(
+    racer: Racer,
+    rotation: number,
+    spin: number,
+    drift: number,
+    fire: DriftFire,
+    boost: boolean
+  ) {
+    const kart = this.raceKarts.get(racer);
+    if (!kart) {
+      return;
+    }
+    // (drifting: turned into the turn as the player's is, a lean as the sprite's)
+    const turn = spin || (drift ? -drift * DRIFT_TURN : 0);
+    kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
+      boost,
+      drift,
+      fire,
+      fx: this.driftFx ?? undefined,
+    });
+  }
+
+  /**
    * A race together's kart driven elsewhere (another player's, the host's AI on a
    * guest's side): where its states put it now, its view by its angle to the
    * camera's (its spin, its drift as they tell)
@@ -3429,6 +3521,17 @@ export class HubService {
       racer,
       opponentDriftPic(racer, relative, now, DriftFire.none, this.ticks) ??
         viewPic(relative, racer.driver.turntable)
+    );
+    racer.speed = at.speed;
+    this.updateRaceKart(
+      racer,
+      at.rotation,
+      Math.abs(at.turn) > 60 ? at.turn : 0,
+      racer.status === RacerStatus.drifting
+        ? driftSideOf(racer.driftDirection)
+        : 0,
+      DriftFire.none,
+      (at.flags & KART_FLAGS.boost) !== 0
     );
   }
 
