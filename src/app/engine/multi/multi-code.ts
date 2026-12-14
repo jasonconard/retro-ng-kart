@@ -58,7 +58,7 @@ export function joinLink(code: string, base: string): string {
  */
 export function codeFromText(text: string): string | null {
   const trimmed = text.trim();
-  const link = /rejoindre\/([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(trimmed);
+  const link = /rejoindre\/([\dA-Za-z]{6})(?![\dA-Za-z])/.exec(trimmed);
   if (link) {
     const code = link[1].toUpperCase();
     return isCode(code) ? code : null;

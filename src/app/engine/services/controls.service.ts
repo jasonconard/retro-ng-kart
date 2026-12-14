@@ -57,6 +57,10 @@ export class ControlsService {
 
   constructor() {
     document.addEventListener("keydown", (e) => {
+      // (typing in a text field, a pseudo, a code: letters, not the kart's keys)
+      if (ControlsService.typing(e)) {
+        return;
+      }
       this.keydownSubject.next(e.code);
       const key: ControlsKey = this.getKeyFromKeyboardEvent(e);
       if (key !== null) {
@@ -75,6 +79,18 @@ export class ControlsService {
         this.down[key] = false;
       }
     });
+  }
+
+  /** A key typed into a text field (not a checkbox, not a button) */
+  static typing(e: KeyboardEvent): boolean {
+    const target = e.target as HTMLElement | null;
+    if (target instanceof HTMLTextAreaElement || target?.isContentEditable) {
+      return true;
+    }
+    return (
+      target instanceof HTMLInputElement &&
+      !["checkbox", "radio", "button", "range", "submit"].includes(target.type)
+    );
   }
 
   getKeyFromKeyboardEvent(e: KeyboardEvent): ControlsKey {

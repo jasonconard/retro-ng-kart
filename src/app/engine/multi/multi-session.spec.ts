@@ -116,13 +116,11 @@ describe("online sessions (on a fake network)", () => {
     const { session: h, events: he } = await host(network);
     expect(network.has(peerIdOf("AAAAAA"))).toBe(true);
     const steps: JoinStep[] = [];
-    const { session: g, events: ge, world } = await join(
-      network,
-      "AAAAAA",
-      "Test2",
-      "1.0.0",
-      steps
-    );
+    const {
+      session: g,
+      events: ge,
+      world,
+    } = await join(network, "AAAAAA", "Test2", "1.0.0", steps);
     expect(steps).toEqual(["server", "host", "welcome"]);
     expect(world).toEqual({ hours: 33.5, weather: "rain" });
     expect(g.hostName).toBe("Test1");

@@ -57,12 +57,7 @@ export type MultiNotice =
 
 /** Why a party ended for this player */
 export type SessionEnd =
-  | "closed"
-  | "left"
-  | "host-closed"
-  | "host-lost"
-  | "kicked"
-  | "network";
+  "closed" | "left" | "host-closed" | "host-lost" | "kicked" | "network";
 
 /** Why joining failed */
 export type JoinFailure =
@@ -325,10 +320,7 @@ export class HostSession {
     hello: Extract<MultiMessage, { t: "hello" }>
   ): string | null {
     let refused: RejectReason | null = null;
-    if (
-      hello.protocol !== PROTOCOL ||
-      hello.version !== this.local.version
-    ) {
+    if (hello.protocol !== PROTOCOL || hello.version !== this.local.version) {
       refused = "version";
     } else if (this.count >= MAX_PLAYERS) {
       refused = "full";
@@ -507,7 +499,10 @@ export class GuestSession {
         endpoint.destroy();
         reject(error);
       };
-      const cancel = timeout(() => fail(new JoinError("failed")), CONNECT_TIMEOUT);
+      const cancel = timeout(
+        () => fail(new JoinError("failed")),
+        CONNECT_TIMEOUT
+      );
       link.listen({
         open: () => {
           step("welcome");
@@ -562,7 +557,9 @@ export class GuestSession {
           if (session) {
             session.lost();
           } else {
-            fail(new JoinError(end === "unavailable" ? "unavailable" : "failed"));
+            fail(
+              new JoinError(end === "unavailable" ? "unavailable" : "failed")
+            );
           }
         },
       });

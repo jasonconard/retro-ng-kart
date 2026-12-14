@@ -1,0 +1,326 @@
+import {
+  CanvasTexture,
+  Color,
+  LinearFilter,
+  PerspectiveCamera,
+  Scene,
+  Sprite,
+  SpriteMaterial,
+} from "three";
+import { firstValueFrom } from "rxjs";
+import { Driver } from "../models/driver";
+import {
+  DriftFire,
+  Racer,
+  RacerStatus,
+  RotateDirection,
+} from "../models/racer";
+import { opponentDriftPic, viewPic } from "../models/racer";
+import { Difficulty } from "../models/rules";
+import { gridRacer } from "../race/starting-grid";
+import { RacerService } from "../services/racer.service";
+import { normalizeAngle } from "../ai/ai-driver";
+import { KartBuffer, KartSample } from "../multi/kart-buffer";
+import { KART_FLAGS, KartLook } from "../multi/multi-protocol";
+import { RemotePlayer } from "../multi/multi-session";
+
+/**
+ * The other players' karts on the island (an online party): their driver's sprite
+ * with their livery, as the race's opponents are drawn, where their states say
+ * (KartBuffer: a little in the past, smooth), their pseudo over them (a crown for the
+ * host). Hidden while they race or pause long. Each one pushes the player's kart
+ * away softly (`push`, computed here only: the other does the same on its side).
+ * 3 sprites and 3 labels at most: a few draw calls.
+ */
+
+/** The label's canvas (px) and its height in the scene near the camera (world units) */
+const LABEL_W = 256;
+const LABEL_H = 64;
+const LABEL_HEIGHT = 1.9;
+/** ...never smaller on screen than at this distance, nor drawn beyond that one */
+const LABEL_NEAR = 50;
+const LABEL_FAR = 1600;
+/** Over the kart's foot (world units) */
+const LABEL_LIFT = 5;
+/** The kart's sprite is never darker than this (night) */
+const MIN_KART_LIGHT = 0.32;
+/** The soft bump: two karts closer than this (px) are pushed apart... */
+const BUMP_RADIUS = 4.2;
+/** ...by this share of the overlap each step, when within this height (px) */
+const BUMP_PUSH = 0.35;
+const BUMP_HEIGHT = 6;
+/** ...and slowed by this factor driving into the other */
+const BUMP_SLOW = 0.96;
+
+interface RemoteKart {
+  player: RemotePlayer;
+  racer: Racer;
+  /** Its look as loaded (a new one: loaded again) */
+  lookKey: string;
+  loaded: boolean;
+  label: Sprite;
+  labelKey: string;
+  /** Where it is drawn now (valid: shown) */
+  at: KartSample;
+  shown: boolean;
+}
+
+function lookKey(look: KartLook): string {
+  return `${look.driver}/${look.livery}`;
+}
+
+/** The label: a dark pill, the pseudo (a crown first for the host), its colour's edge */
+function drawLabel(
+  name: string,
+  host: boolean,
+  color: string
+): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = LABEL_W;
+  canvas.height = LABEL_H;
+  const g = canvas.getContext("2d");
+  if (!g) {
+    return canvas;
+  }
+  const text = host ? `♛ ${name}` : name;
+  g.font = "700 30px 'Space Grotesk', system-ui, sans-serif";
+  const width = Math.min(LABEL_W - 8, g.measureText(text).width + 36);
+  const x = (LABEL_W - width) / 2;
+  g.beginPath();
+  g.roundRect(x, 8, width, LABEL_H - 16, 22);
+  g.fillStyle = "rgba(10, 10, 18, 0.82)";
+  g.fill();
+  g.lineWidth = 3;
+  g.strokeStyle = color;
+  g.stroke();
+  g.fillStyle = host ? "#ffc83d" : "#f5f2fa";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, LABEL_W / 2, LABEL_H / 2 + 1, LABEL_W - 40);
+  return canvas;
+}
+
+export class HubRemoteKarts {
+  private readonly karts = new Map<string, RemoteKart>();
+  private readonly color = new Color();
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly racers: RacerService,
+    /** A player's driver as it looks (its livery) */
+    private readonly driverOf: (look: KartLook) => Driver,
+    /** A player's states */
+    private readonly buffer: (id: string) => KartBuffer | undefined,
+    private readonly colorOf: (id: string) => string
+  ) {}
+
+  /** The players now: karts added, changed (driver, livery) or removed */
+  sync(players: readonly RemotePlayer[]) {
+    for (const [id, kart] of this.karts) {
+      if (!players.some((player) => player.id === id)) {
+        this.remove(kart);
+        this.karts.delete(id);
+      }
+    }
+    for (const player of players) {
+      const kart = this.karts.get(player.id);
+      if (!kart) {
+        this.add(player);
+        continue;
+      }
+      kart.player = player;
+      if (kart.lookKey !== lookKey(player.look)) {
+        this.remove(kart);
+        this.karts.delete(player.id);
+        this.add(player);
+        continue;
+      }
+      const labelKey = `${player.name}/${player.host}/${this.colorOf(player.id)}`;
+      if (kart.labelKey !== labelKey) {
+        this.paintLabel(kart);
+      }
+    }
+  }
+
+  /**
+   * Every kart where it is now: its sprite turned to the camera (its view by its
+   * angle to the camera's), lit as the player's, its label over it
+   */
+  render(
+    now: number,
+    cameraRotation: number,
+    camera: PerspectiveCamera,
+    light: Color,
+    ticks: number,
+    hidden: boolean
+  ) {
+    const facing = ((cameraRotation - 180) * Math.PI) / 180;
+    this.color.setRGB(
+      Math.min(1, Math.max(MIN_KART_LIGHT, light.r * 1.05)),
+      Math.min(1, Math.max(MIN_KART_LIGHT, light.g * 1.05)),
+      Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
+    );
+    for (const kart of this.karts.values()) {
+      const obj = kart.racer.design?.obj;
+      const buffer = this.buffer(kart.player.id);
+      const present =
+        !hidden &&
+        kart.loaded &&
+        !!obj &&
+        kart.player.presence === "island" &&
+        !!buffer?.sample(now, kart.at) &&
+        (kart.at.flags & KART_FLAGS.hidden) === 0;
+      kart.shown = present;
+      if (obj) {
+        obj.visible = present;
+      }
+      kart.label.visible = false;
+      if (!present) {
+        continue;
+      }
+      const { racer, at } = kart;
+      racer.x = racer.prevX = at.x;
+      racer.y = racer.prevY = at.y;
+      racer.rotation = racer.prevRotation = at.rotation;
+      obj.position.set(at.x, -at.y, at.z + racer.zBeforeJump);
+      obj.quaternion.identity();
+      racer.design.material.color.copy(this.color);
+      racer.design.plane.rotation.set(Math.PI / 2, facing, 0);
+      const drift = at.flags & (KART_FLAGS.driftLeft | KART_FLAGS.driftRight);
+      racer.status = drift ? RacerStatus.drifting : RacerStatus.normal;
+      if (at.flags & KART_FLAGS.driftLeft) {
+        racer.driftDirection = RotateDirection.left;
+      } else if (at.flags & KART_FLAGS.driftRight) {
+        racer.driftDirection = RotateDirection.right;
+      } else {
+        racer.driftDirection = RotateDirection.front;
+      }
+      const relative = normalizeAngle(at.rotation + at.turn - cameraRotation);
+      this.racers.updateRacerPic(
+        racer,
+        opponentDriftPic(racer, relative, now, DriftFire.none, ticks) ??
+          viewPic(relative, racer.driver.turntable)
+      );
+      // The label: over the kart, never too small, not drawn far away
+      const distance = camera.position.distanceTo(obj.position);
+      if (distance < LABEL_FAR) {
+        const label = kart.label;
+        const height = LABEL_HEIGHT * Math.max(1, distance / LABEL_NEAR);
+        label.scale.set((height * LABEL_W) / LABEL_H, height, 1);
+        label.position.set(
+          obj.position.x,
+          obj.position.y,
+          obj.position.z + LABEL_LIFT + height * 0.65
+        );
+        label.visible = true;
+      }
+    }
+  }
+
+  /**
+   * The player's kart pushed out of the others softly (each step of the physics):
+   * `move` moves it (never into a wall)
+   */
+  push(player: Racer, height: number, move: (dx: number, dy: number) => void) {
+    for (const kart of this.karts.values()) {
+      if (!kart.shown) {
+        continue;
+      }
+      const at = kart.at;
+      const dx = player.x - at.x;
+      const dy = player.y - at.y;
+      const distance = Math.hypot(dx, dy);
+      if (
+        distance >= BUMP_RADIUS ||
+        Math.abs(height - at.z) > BUMP_HEIGHT ||
+        distance < 1e-3
+      ) {
+        continue;
+      }
+      const overlap = (BUMP_RADIUS - distance) * BUMP_PUSH;
+      const nx = dx / distance;
+      const ny = dy / distance;
+      move(nx * overlap, ny * overlap);
+      // (driving into it: slowed a little)
+      const ahead = Math.sin(player.angle) * -nx + Math.cos(player.angle) * -ny;
+      if (ahead > 0 && player.speed > 0) {
+        player.speed *= BUMP_SLOW;
+        player.accelerationLevel *= BUMP_SLOW;
+      }
+    }
+  }
+
+  dispose() {
+    for (const kart of this.karts.values()) {
+      this.remove(kart);
+    }
+    this.karts.clear();
+  }
+
+  private add(player: RemotePlayer) {
+    const driver = this.driverOf(player.look);
+    const racer = gridRacer([], Difficulty.cc100, driver, { x: 0, y: 0 }, 0, {
+      name: player.name,
+      ai: null,
+      tint: null,
+    });
+    const material = new SpriteMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    });
+    const label = new Sprite(material);
+    label.visible = false;
+    label.renderOrder = 10;
+    this.scene.add(label);
+    const kart: RemoteKart = {
+      player,
+      racer,
+      lookKey: lookKey(player.look),
+      loaded: false,
+      label,
+      labelKey: "",
+      at: { x: 0, y: 0, z: 0, rotation: 0, speed: 0, turn: 0, flags: 0 },
+      shown: false,
+    };
+    this.paintLabel(kart);
+    this.karts.set(player.id, kart);
+    void firstValueFrom(this.racers.loadDesignElement(racer)).then(
+      (design) => {
+        if (this.karts.get(player.id) !== kart) {
+          design.material.dispose();
+          return;
+        }
+        design.obj.visible = false;
+        this.scene.add(design.obj);
+        kart.loaded = true;
+      },
+      () => undefined
+    );
+  }
+
+  private paintLabel(kart: RemoteKart) {
+    const { player } = kart;
+    const color = this.colorOf(player.id);
+    kart.labelKey = `${player.name}/${player.host}/${color}`;
+    const material = kart.label.material;
+    material.map?.dispose();
+    const texture = new CanvasTexture(
+      drawLabel(player.name, player.host, color)
+    );
+    texture.minFilter = LinearFilter;
+    material.map = texture;
+    material.needsUpdate = true;
+  }
+
+  private remove(kart: RemoteKart) {
+    const design = kart.racer.design;
+    if (design) {
+      design.obj.removeFromParent();
+      design.material.dispose();
+    }
+    kart.label.removeFromParent();
+    kart.label.material.map?.dispose();
+    kart.label.material.dispose();
+  }
+}

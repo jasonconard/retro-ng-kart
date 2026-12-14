@@ -163,9 +163,7 @@ class PeerEndpoint implements MultiEndpoint {
   }
 
   onLink(handler: (link: MultiLink) => void) {
-    this.peer.on("connection", (connection) =>
-      handler(this.track(connection))
-    );
+    this.peer.on("connection", (connection) => handler(this.track(connection)));
   }
 
   onError(handler: (error: EndpointError) => void) {

@@ -18,19 +18,24 @@ export interface QrCode {
  * Level M, by version (index 0: version 1): ECC codewords per block, then the
  * blocks' groups (count, data codewords each)
  */
-const LEVEL_M: readonly (readonly [number, number, number, number?, number?])[] =
-  [
-    [10, 1, 16],
-    [16, 1, 28],
-    [26, 1, 44],
-    [18, 2, 32],
-    [24, 2, 43],
-    [16, 4, 27],
-    [18, 4, 31],
-    [22, 2, 38, 2, 39],
-    [22, 3, 36, 2, 37],
-    [26, 4, 43, 1, 44],
-  ];
+const LEVEL_M: readonly (readonly [
+  number,
+  number,
+  number,
+  number?,
+  number?,
+])[] = [
+  [10, 1, 16],
+  [16, 1, 28],
+  [26, 1, 44],
+  [18, 2, 32],
+  [24, 2, 43],
+  [16, 4, 27],
+  [18, 4, 31],
+  [22, 2, 38, 2, 39],
+  [22, 3, 36, 2, 37],
+  [26, 4, 43, 1, 44],
+];
 
 /** The alignment patterns' centers, by version */
 const ALIGNMENT: readonly (readonly number[])[] = [
@@ -105,11 +110,14 @@ function generator(degree: number): Uint8Array {
 }
 
 /** The ECC codewords of a block */
-export function reedSolomon(data: ArrayLike<number>, degree: number): Uint8Array {
+export function reedSolomon(
+  data: Iterable<number>,
+  degree: number
+): Uint8Array {
   const gen = generator(degree);
   const result = new Uint8Array(degree);
-  for (let i = 0; i < data.length; i++) {
-    const factor = data[i] ^ result[0];
+  for (const datum of data) {
+    const factor = datum ^ result[0];
     result.copyWithin(0, 1);
     result[degree - 1] = 0;
     for (let j = 0; j < degree; j++) {

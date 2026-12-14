@@ -43,7 +43,10 @@ export class KartBuffer {
     if (Number.isNaN(this.offset) || gap < this.offset) {
       this.offset = gap;
     } else {
-      this.offset += Math.min(gap - this.offset, (now - this.relaxedAt) * OFFSET_RELAX);
+      this.offset += Math.min(
+        gap - this.offset,
+        (now - this.relaxedAt) * OFFSET_RELAX
+      );
     }
     this.relaxedAt = now;
     const last = this.states.at(-1);
