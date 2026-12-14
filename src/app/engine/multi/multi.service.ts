@@ -14,6 +14,7 @@ import { joinLink } from "./multi-code";
 import { KART_KEEP_ALIVE, KART_RATE, NAME_KEY, NAME_MAX } from "./multi-config";
 import {
   AiKart,
+  ItemMessage,
   KartLook,
   KartState,
   Presence,
@@ -242,6 +243,8 @@ export class MultiService {
   /** The karts' progress in the race (their id) */
   private readonly progress = new Map<string, RaceProgress>();
   private aisAt = -Infinity;
+  /** The objects' messages come, for the race's next step (their sender's id) */
+  private items: [string, ItemMessage][] = [];
   private lastRace: RaceProgress | null = null;
   private readonly onVisible = () => {
     if (document.visibilityState === "visible") {
@@ -612,6 +615,32 @@ export class MultiService {
   }
 
   /**
+   * An object's message in the race together: a guest's to its host; the host's
+   * to the guests racing (but `except`, the one it comes from)
+   */
+  sendItem(message: ItemMessage, except?: string) {
+    const setup = this.raceSetup();
+    if (!setup) {
+      return;
+    }
+    if (this.host) {
+      const to = this.racingGuests(setup).filter((id) => id !== except);
+      if (to.length > 0) {
+        this.host.sendRace(message, to);
+      }
+    } else {
+      this.guest?.sendRace(message);
+    }
+  }
+
+  /** The objects' messages come since the last call (their sender's id), in order */
+  takeItems(): [string, ItemMessage][] {
+    const items = this.items;
+    this.items = [];
+    return items;
+  }
+
+  /**
    * This player leaves the race run together (its results read, the pause's
    * « Retour à l'île »): the host's leaving ends it for everybody
    */
@@ -717,6 +746,15 @@ export class MultiService {
       }
       case "answer": {
         this.answered(from, message.yes);
+        break;
+      }
+      case "use":
+      case "used":
+      case "fx": {
+        // (kept for the race's next step; a race never read: not piled up)
+        if (this.raceSetup() && this.items.length < 256) {
+          this.items.push([from, message]);
+        }
         break;
       }
       case "propose": {
@@ -927,6 +965,7 @@ export class MultiService {
     this.goAt = null;
     this.lobby.set(null);
     this.progress.clear();
+    this.items = [];
     this.raceGoAt.set(null);
     this.raceSetup.set(null);
   }
