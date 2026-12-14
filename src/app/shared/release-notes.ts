@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.25",
+    date: "2026-12-14",
+    notes: [
+      "Jouer à plusieurs : les objets sont de la partie dans les courses de l'île.",
+      "L'hôte voit plus vite quand un ami décroche, et un pilote prend aussitôt son kart.",
+      "La proposition de course indique à quelle distance se trouve le circuit.",
+      "La liste des joueurs est dans le même ordre pour tout le monde.",
+    ],
+  },
+  {
     version: "0.1.24",
     date: "2026-12-14",
     notes: [
