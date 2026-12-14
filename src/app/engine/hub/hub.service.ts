@@ -2346,6 +2346,19 @@ export class HubService {
     return island.inside(at.x, at.y) ? island.biomeAt(at.x, at.y).name : "";
   }
 
+  /**
+   * How far the player's kart is from a site's entrance (map px, as the crow
+   * flies; null: no such site, no island)
+   */
+  distanceToSite(id: string): number | null {
+    const site = this.island?.info.sites.find((s) => s.id === id);
+    const player = this.player;
+    if (!site || !player) {
+      return null;
+    }
+    return Math.hypot(site.x - player.x, site.y - player.y);
+  }
+
   /** Another player's driver as it looks (its livery; its stats don't matter here) */
   private lookDriver(look: KartLook): Driver {
     const drivers = this.drivers.drivers();

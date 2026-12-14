@@ -70,7 +70,12 @@
     <div class="titles">
       <span class="eyebrow">Proposition de {{ offer.name }}</span>
       <b id="race-call-title">{{ courseName() }}</b>
-      <span class="sub">{{ offer.name }} est à l'entrée du circuit</span>
+      <span class="sub"
+        >{{ offer.name }} est à l'entrée du circuit
+        @if (distance()) {
+          · {{ distance() }}
+        }
+      </span>
     </div>
     <span class="ring" aria-hidden="true">
       <svg viewBox="0 0 60 60">

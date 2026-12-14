@@ -188,6 +188,25 @@ describe("online sessions (on a fake network)", () => {
     expect(h.count).toBe(2);
   });
 
+  it("lists the players in the host's order on every side, this one where it came", async () => {
+    const network = new MemoryNetwork();
+    const { events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    const b = await join(network, "AAAAAA", "Test3");
+    const c = await join(network, "AAAAAA", "Test4");
+    await settle(network);
+    const order = ["Test1", "Test2", "Test3", "Test4"];
+    expect(he.list.map((p) => p.name)).toEqual(order);
+    for (const [guest, name] of [
+      [a, "Test2"],
+      [b, "Test3"],
+      [c, "Test4"],
+    ] as const) {
+      expect(guest.events.list.map((p) => p.name)).toEqual(order);
+      expect(guest.events.list.find((p) => p.me)?.name).toBe(name);
+    }
+  });
+
   it("relays the karts through the host, under the sender's id", async () => {
     const network = new MemoryNetwork();
     const { session: h, events: he } = await host(network);
