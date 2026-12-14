@@ -77,6 +77,18 @@ export interface FaunaSpot {
   hue?: number;
 }
 
+/**
+ * A place found: its id, which of its points (map px), the radius it is found within
+ * (its size: the discovery's mirror frames it, hub-place-view.ts)
+ */
+export interface PlaceSpot {
+  id: string;
+  point: number;
+  x: number;
+  y: number;
+  radius: number;
+}
+
 /** An animal near the kart: its species, its variant, which one it is */
 export interface FaunaSighting {
   species: string;

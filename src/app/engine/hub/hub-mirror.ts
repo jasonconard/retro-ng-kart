@@ -34,6 +34,23 @@ const MIRROR_MARGIN = 1.15;
 /** Its camera's height over the animal (radians up from the level) */
 const MIRROR_RISE = 0.3;
 
+/** A place's view: the relief between kept this far under its line of sight (px) */
+const SIGHT_MARGIN = 4;
+/**
+ * ...checked at this many points along it, from this share of the way on (its aim's
+ * own ground, near it, not counted)
+ */
+const SIGHT_STEPS = 12;
+const SIGHT_FROM = 0.25;
+/** A camera standing in a tunnel: this share of the way to its aim gone by its end */
+const EYE_TRAVEL = 0.18;
+/** ...its near plane no further than this (px: the walls close by) */
+const EYE_NEAR = 2;
+/** A place's view's first angle: so many tried round it */
+const SIGHT_ANGLES = 16;
+/** A solid (a tree, a house) under its line of sight by less than this hides it (px) */
+const OCCLUDER = 45;
+
 /** The camera's distance for a sphere of `radius` to fill the image, its margin kept */
 export function mirrorDistance(radius: number): number {
   return (radius * MIRROR_MARGIN) / Math.sin((MIRROR_FOV * Math.PI) / 360);
@@ -48,15 +65,29 @@ export function mirrorView(
   angle: number,
   groundAt: (x: number, y: number) => number,
   position: Vector3,
-  target: Vector3
+  target: Vector3,
+  /** The share of its time gone (0..1: a camera standing in a tunnel moves on) */
+  travel = 0
 ): number {
   const distance = mirrorDistance(focus.radius);
   target.set(focus.x, focus.y, focus.z);
-  const flat = distance * Math.cos(MIRROR_RISE);
+  const eye = focus.eye;
+  if (eye) {
+    // (a tunnel's inside: standing in it, gliding a little towards its aim)
+    const k = EYE_TRAVEL * Math.max(0, Math.min(1, travel));
+    position.set(
+      eye.x + (target.x - eye.x) * k,
+      eye.y + (target.y - eye.y) * k,
+      eye.z + (target.z - eye.z) * k
+    );
+    return position.distanceTo(target);
+  }
+  const rise = focus.rise ?? MIRROR_RISE;
+  const flat = distance * Math.cos(rise);
   position.set(
     target.x + Math.cos(angle) * flat,
     target.y + Math.sin(angle) * flat,
-    target.z + distance * Math.sin(MIRROR_RISE)
+    target.z + distance * Math.sin(rise)
   );
   const hall = focus.hall;
   if (hall) {
@@ -86,7 +117,77 @@ export function mirrorView(
     groundAt(position.x, -position.y) +
       Math.min(CLEARANCE, distance * CLEARANCE_SHARE)
   );
-  return distance;
+  if (!focus.sight) {
+    return distance;
+  }
+  // (a place's view: lifted until no hill, no cliff hides it)
+  let z = position.z;
+  for (let k = 1; k < SIGHT_STEPS; k++) {
+    const s = k / SIGHT_STEPS;
+    if (s < SIGHT_FROM) {
+      continue;
+    }
+    const ground =
+      groundAt(
+        target.x + (position.x - target.x) * s,
+        -(target.y + (position.y - target.y) * s)
+      ) + SIGHT_MARGIN;
+    if (target.z + (z - target.z) * s < ground) {
+      z = target.z + (ground - target.z) / s;
+    }
+  }
+  position.z = z;
+  return position.distanceTo(target);
+}
+
+/**
+ * A place's view's first angle round it (world): the kart's side (`preferred`) unless
+ * the relief there lifts the camera much higher, or it stands in a building's
+ * footprint (`blocked`, map px)
+ */
+export function mirrorAngle(
+  focus: FaunaFocus,
+  preferred: number,
+  groundAt: (x: number, y: number) => number,
+  blocked: (x: number, y: number) => boolean = () => false
+): number {
+  if (!focus.sight || focus.eye) {
+    return preferred;
+  }
+  const position = new Vector3();
+  const target = new Vector3();
+  const height =
+    mirrorDistance(focus.radius) * Math.sin(focus.rise ?? MIRROR_RISE);
+  let best = preferred;
+  let bestCost = Infinity;
+  for (let k = 0; k < SIGHT_ANGLES; k++) {
+    const turn = (k / SIGHT_ANGLES) * Math.PI * 2;
+    const angle = preferred + turn;
+    const distance = mirrorView(focus, angle, groundAt, position, target);
+    // (lifted: a share of its height over the aim; away from the kart's side: a little)
+    const lift = (position.z - target.z - height) / Math.max(1, distance);
+    const away = Math.min(turn, Math.PI * 2 - turn) / Math.PI;
+    // (a trunk, a wall low under its line of sight: a tree's crown, a house between)
+    let hidden = 0;
+    for (let s = 0.15; s < 0.95; s += 0.1) {
+      const x = target.x + (position.x - target.x) * s;
+      const y = -(target.y + (position.y - target.y) * s);
+      const z = target.z + (position.z - target.z) * s;
+      if (z - groundAt(x, y) < OCCLUDER && blocked(x, y)) {
+        hidden++;
+      }
+    }
+    const cost =
+      Math.max(0, lift) +
+      away * 0.25 +
+      hidden * 0.4 +
+      (blocked(position.x, -position.y) ? 4 : 0);
+    if (cost < bestCost - 1e-6) {
+      bestCost = cost;
+      best = angle;
+    }
+  }
+  return best;
 }
 
 const clamp = (v: number, lo: number, hi: number) =>
@@ -105,7 +206,9 @@ export function mirrorAlpha(now: number, start: number, end: number): number {
  * the hub's own renderer (no second WebGL context). Its near scene drawn into a small
  * target (160 × 100) every `every` frames, by a camera turning slowly round the animal
  * itself (hub-fauna-track.ts: the one bird, not its flock's centre), near enough for it
- * to fill the image whatever its size, following it as it moves;
+ * to fill the image whatever its size, following it as it moves; a place found
+ * (hub-place-view.ts) the same way, higher and further by its size, kept in sight of
+ * it over the relief, or from inside its tunnel;
  * the image put each frame into the toast's frame (its box on the canvas: one quad,
  * its corners rounded, faded in and out).
  */
@@ -132,6 +235,8 @@ export class HubMirror {
   private start = 0;
   private end = 0;
   private angle = 0;
+  /** Its last image's angle */
+  private drawnAngle = 0;
   private frames = 0;
   /** An image drawn for this animal (else nothing shown yet) */
   private drawn = false;
@@ -190,6 +295,7 @@ export class HubMirror {
     this.start = now;
     this.end = now + time;
     this.angle = angle;
+    this.drawnAngle = angle;
     this.frames = 0;
     this.drawn = false;
   }
@@ -214,7 +320,9 @@ export class HubMirror {
     now: number,
     delta: number,
     fresh: boolean,
-    groundAt: (x: number, y: number) => number
+    groundAt: (x: number, y: number) => number,
+    /** A building's footprint at (x, y) (map px): a place's camera not turned into it */
+    blocked?: (x: number, y: number) => boolean
   ) {
     if (!this.watching) {
       return;
@@ -230,15 +338,38 @@ export class HubMirror {
     this.angle += (ORBIT_SPEED * Math.min(delta, 100)) / 1000;
     const camera = this.camera;
     if (!this.drawn || (fresh && this.frames % this.every === 0)) {
-      const distance = mirrorView(
+      const travel = (now - this.start) / (this.end - this.start);
+      let distance = mirrorView(
         focus,
         this.angle,
         groundAt,
         camera.position,
-        this.look
+        this.look,
+        travel
       );
-      // (a crab a few px away, a cow further: its near plane with it)
-      const near = Math.max(0.05, distance * 0.1);
+      // (a place's camera turning into a building: held where it was)
+      if (
+        this.drawn &&
+        focus.sight &&
+        blocked?.(camera.position.x, -camera.position.y)
+      ) {
+        this.angle = this.drawnAngle;
+        distance = mirrorView(
+          focus,
+          this.angle,
+          groundAt,
+          camera.position,
+          this.look,
+          travel
+        );
+      }
+      this.drawnAngle = this.angle;
+      // (a crab a few px away, a cow further: its near plane with it; in a tunnel,
+      // its walls close by)
+      const near = Math.max(
+        0.05,
+        focus.eye ? Math.min(EYE_NEAR, distance * 0.1) : distance * 0.1
+      );
       if (camera.near !== near) {
         camera.near = near;
         camera.updateProjectionMatrix();

@@ -1,0 +1,161 @@
+import type { PlaceSpot } from "./carnet/carnet-detect";
+import type { FaunaFocus } from "./hub-fauna-track";
+import type { IslandSite } from "./island";
+import { type IslandTunnel, tunnelFloor, tunnelPoint } from "./hub-tunnels";
+
+/**
+ * A place found (the notebook's toast): where the discovery's rear-view mirror looks
+ * (hub-mirror.ts), as for an animal. Its point (carnet-catalog.ts: the place's
+ * building, its landmark, its race's arch: the island's own spots) is the aim; how much
+ * of it to frame by the place's size (its radius found within: 160, 220, 300 px), a few
+ * places tuned by hand (PLACE_VIEWS: a tall one, a deck up a tower). A point at a
+ * tunnel's mouth (the ice rink's vault, the mine's gallery) looked at from inside it.
+ */
+
+/** The share of a place's radius (found within it) framed round its aim */
+const VIEW_SHARE = 0.3;
+/** Its aim this share of the radius framed over its ground (a building's middle) */
+const LIFT_SHARE = 0.3;
+/** Its camera higher over it than over an animal (radians up from the level) */
+export const PLACE_RISE = 0.42;
+/** A site at its point (its race's arch, its deck): its height read there (px) */
+const SITE_REACH = 60;
+/** A point this near a tunnel's open mouth (px): seen from inside it */
+const MOUTH_REACH = 120;
+/** The camera this far into the tunnel (px along it), its aim further on, over its floor */
+const TUNNEL_EYE = 36;
+const TUNNEL_AIM = 220;
+const TUNNEL_EYE_Z = 15;
+const TUNNEL_AIM_Z = 10;
+
+/** A place framed by hand: its view's radius, its aim's lift (px), per point its aim */
+interface PlaceViewTune {
+  radius?: number;
+  /** Its camera's height over it (radians), else PLACE_RISE */
+  rise?: number;
+  lift?: number;
+  /** Per point (its index): its aim moved (map px, `z`: its ground's height) */
+  points?: Record<number, { x?: number; y?: number; z?: number }>;
+  /** The camera's side of it, first (else the kart's): a way in seen from outside */
+  side?: keyof typeof SIDES;
+}
+
+/** The sides of a place (as on the map: north up), their angle in the world (x, -y) */
+const SIDES = {
+  n: Math.PI / 2,
+  s: -Math.PI / 2,
+  e: 0,
+  w: Math.PI,
+} as const;
+
+/**
+ * The places framed by hand (else by their size): the tall ones (their whole height
+ * in the image), the wide ones, an aim elsewhere than the point (the deck of Toit
+ * Néon's tower seen from the street)
+ */
+export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
+  // (the deck at the tower's top, its second point the street under it)
+  "toit-neon": { radius: 70, lift: 10, points: { 1: { x: 4777, y: 10_400 } } },
+  phares: { radius: 75, lift: 55 },
+  colosses: { radius: 95, lift: 60 },
+  // (its race's pad, south: the ship itself aimed at)
+  "vaisseau-alien": {
+    radius: 110,
+    lift: 30,
+    points: { 1: { x: 19_210, y: 14_540 } },
+  },
+  telepherique: { radius: 60, lift: 18 },
+  "squelette-dragon": { radius: 80, lift: 18 },
+  "oeuf-dinosaure": { radius: 40 },
+  "source-laiton": { radius: 32, lift: 8 },
+  // (its bench seen with the planks and the falls behind it)
+  "belvedere-lacets": { radius: 55, lift: 10, side: "n" },
+  // (its houses round its well: seen low, not from the sky)
+  village: { radius: 120, lift: 6, rise: 0.3 },
+  // (its way in, from the south: the gorge opening behind it)
+  "gorge-rouage": { radius: 105, lift: 20, side: "s" },
+};
+
+/** The open mouths of the tunnels near (x, y): the nearest one, its tunnel */
+function mouthNear(
+  tunnels: readonly IslandTunnel[],
+  x: number,
+  y: number
+): { tunnel: IslandTunnel; end: 0 | 1 } | null {
+  let best: { tunnel: IslandTunnel; end: 0 | 1 } | null = null;
+  let nearest = MOUTH_REACH;
+  for (const tunnel of tunnels) {
+    for (const end of [0, 1] as const) {
+      // (a shut end: the rock, a gallery's room; only a mouth)
+      if (tunnel.shut?.[end]) {
+        continue;
+      }
+      const [px, py] = end === 0 ? tunnel.a : tunnel.b;
+      const d = Math.hypot(px - x, py - y);
+      if (d < nearest) {
+        nearest = d;
+        best = { tunnel, end };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * The mirror's aim at a place found (world: x, -y, z up): its point's (or its tuned
+ * one), its ground (a site there: its height, a deck's, an arena's; else the island's),
+ * the radius framed; a tunnel's mouth: the camera inside it (`eye`), looking in
+ */
+export function placeFocus(
+  spot: PlaceSpot,
+  sites: readonly IslandSite[],
+  tunnels: readonly IslandTunnel[],
+  groundAt: (x: number, y: number) => number
+): FaunaFocus {
+  const tune = PLACE_VIEWS[spot.id] ?? {};
+  const moved = tune.points?.[spot.point];
+  const x = moved?.x ?? spot.x;
+  const y = moved?.y ?? spot.y;
+
+  const mouth = moved ? null : mouthNear(tunnels, x, y);
+  if (mouth) {
+    const { tunnel, end } = mouth;
+    const length = tunnelPoint(tunnel, tunnel.b[0], tunnel.b[1]).t;
+    const dx = (tunnel.b[0] - tunnel.a[0]) / length;
+    const dy = (tunnel.b[1] - tunnel.a[1]) / length;
+    // (along the axis from its mouth, inwards)
+    const at = (t: number) => {
+      const along = end === 0 ? t : length - t;
+      const floor = tunnelFloor(tunnel, Math.min(length, along), length);
+      return {
+        x: tunnel.a[0] + dx * along,
+        y: tunnel.a[1] + dy * along,
+        floor,
+      };
+    };
+    const eye = at(Math.min(TUNNEL_EYE, length / 4));
+    const aim = at(Math.min(TUNNEL_AIM, length / 2));
+    return {
+      x: aim.x,
+      y: -aim.y,
+      z: aim.floor + TUNNEL_AIM_Z,
+      radius: tunnel.width,
+      eye: { x: eye.x, y: -eye.y, z: eye.floor + TUNNEL_EYE_Z },
+    };
+  }
+
+  const radius = tune.radius ?? spot.radius * VIEW_SHARE;
+  const site = sites.find(
+    (s) => Math.hypot(s.x - x, s.y - y) <= SITE_REACH && s.h > 0
+  );
+  const ground = moved?.z ?? Math.max(groundAt(x, y), site?.h ?? -Infinity, 0);
+  return {
+    x,
+    y: -y,
+    z: ground + (tune.lift ?? radius * LIFT_SHARE),
+    radius,
+    rise: tune.rise ?? PLACE_RISE,
+    sight: true,
+    side: tune.side === undefined ? undefined : SIDES[tune.side],
+  };
+}
