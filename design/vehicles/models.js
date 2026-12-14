@@ -56,7 +56,7 @@ export const WHEELS = [
 
 export const ACCESSORIES = [
   { id: "aucun", label: "Aucun", deltas: [0, 0, 0, 0, 0, 0], note: "" },
-  { id: "aileron", label: "Aileron", deltas: [0, 0, 0, 1, 0, 0], note: "Dérapages plus stables" },
+  { id: "aileron", label: "Aileron", deltas: [-1, 0, 0, 1, 0, 0], note: "Dérapages plus stables, un peu moins de pointe" },
   { id: "echappement", label: "Échappement", deltas: [0, 1, 0, 0, 0, 0], note: "Reprend plus vite" },
   { id: "pare-choc", label: "Pare-choc", deltas: [0, 0, 1, -1, 0, 0], note: "Pousse les autres, tourne un peu moins" },
   { id: "antenne", label: "Antenne", deltas: [0, 0, 0, 0, 0, 1], note: "Un peu plus de chance aux boîtes" },

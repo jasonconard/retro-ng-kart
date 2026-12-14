@@ -167,6 +167,12 @@ for (let i = 0; i < 9; i++) {
   world.add(d);
   dashes.push(d);
 }
+// ?studio: no scenery, a flat key-green backdrop, to capture the vehicle and cut it out
+if (new URLSearchParams(location.search).has("studio")) {
+  for (const o of world.children) o.visible = false; // the grass, the road, its dashes
+  scene.fog = null;
+  renderer.setClearColor(0x00ff00, 1);
+}
 const radial = (inner, outer) => {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 128;

@@ -1,6 +1,6 @@
 """
 Punk Fox (medium): an orange fox, white chest and muzzle, a black leather jacket
-open in front (popped collar, studs on the shoulders, a chain), purple jeans,
+open in front (popped collar edged in red, spikes on the shoulders, a chain), purple jeans,
 brown boots, dark paws; a black mohawk, dark sunglasses, big pointed ears; a bushy
 tail out to the side of the seat, white at its tip (it sways).
 """
@@ -12,7 +12,7 @@ col = fresh(NAME)
 M = palette(ID, {
     "fur": "#e8782a", "white": "#fbf4ea", "jacket": "#24222a", "steel": "#c9d1da", "jeans": "#4a3a78",
     "boot": "#3a2418", "paw": "#2a2228", "mohawk": "#1e1c24", "shades": "#141218", "nose": "#1a1418",
-    "eye": "#1c1420", "inner": "#3a2a2a", "mouth": "#5a2a2a",
+    "eye": "#1c1420", "inner": "#3a2a2a", "mouth": "#5a2a2a", "red": "#d42a2a",
 })
 M["skin"] = M["fur"]
 V, E, J = humanoid(w=1.06, h=1.06, belly=0.95, chest=1.05)
@@ -42,11 +42,26 @@ def zone(x, y, z):
 cuts(body, ys=(0.07, 0.2, 0.58), zs=(0.27, 0.3),
      planes=[((0.055, 0, 0.2), (1, 0, -VN)), ((-0.055, 0, 0.2), (1, 0, VN))])
 paint(body, {k: M[k] for k in ("fur", "white", "jacket", "jeans", "boot", "paw")}, zone)
-# the popped collar, studs on the shoulders, a chain at the hip
+# the popped collar edged with a red band, spikes on the shoulders, a chain at the hip
+def collar_box(bm):
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0.2), plane_no=(0, 0, 1))
+
+
 for s in (-1, 1):
-    mesh_obj("collar", lambda bm: bmesh.ops.create_cube(bm, size=1), M["jacket"], col, loc=g(s * 0.1, 0.62, -0.02), rot=(-0.3, s * 0.2, s * 0.5), scale=(0.1, 0.02, 0.09))["bone"] = "chest"
-    for i in range(3):
-        mesh_obj("stud", cyl(0.012, 0.0, 0.02, 6), M["steel"], col, loc=g(s * (0.17 + i * 0.03), 0.56 - i * 0.01, 0.02), rot=(0, s * 0.9, 0))["bone"] = "chest"
+    c = mesh_obj("collar", collar_box, M["jacket"], col, loc=g(s * 0.1, 0.62, -0.02), rot=(-0.3, s * 0.2, s * 0.5), scale=(0.12, 0.024, 0.12))
+    c.data.materials.append(M["red"])
+    top = max(v.co.z for v in c.data.vertices)
+    for p in c.data.polygons:
+        if p.center.z > top * 0.4:
+            p.material_index = 1
+    c["bone"] = "chest"
+    for i, (dx, dy, dz) in enumerate(((0.15, 0.585, -0.03), (0.19, 0.575, 0.0), (0.225, 0.555, 0.03), (0.185, 0.58, -0.06))):
+        out = Vector((s * 0.55, 0, 0.85)).normalized()  # pointing up and out
+        sp = mesh_obj("spike", cyl(0.026, 0.0, 0.095, 6), M["steel"], col, loc=g(s * dx, dy, dz))
+        sp.rotation_mode = "QUATERNION"
+        sp.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(out)
+        sp["bone"] = "chest"
 for i in range(7):
     a = i / 6
     mesh_obj("link", torus(0.012, 0.004, 8, 4), M["steel"], col, loc=g(0.12 + a * 0.08, 0.17 - math.sin(a * math.pi) * 0.04, 0.12 - a * 0.1), rot=(0, (i % 2) * math.pi / 2, 0.6))["bone"] = "spine"

@@ -1,8 +1,8 @@
 """
 Rex Rumble (heavy): a green dinosaur in an orange racing suit with white bands,
 green clawed hands, dark boots, a pale throat; a long snout full of teeth, big
-eyes, brow ridges; an open orange helmet striped white and green, its dark visor
-raised; a thick tail out behind the seat, curling to the side (it sways).
+eyes, brow ridges; a full orange helmet striped white, a dark peak jutting out over
+the eyes; a thick tail out behind the seat, curling to the side (it sways).
 """
 import math
 from mathutils import Vector
@@ -76,26 +76,31 @@ for s in (-1, 1):
         k = 0.866 * 0.93  # the rim, half way down the snout, a hair inside
         pos = (s * 0.095 * k * math.sin(th), -r * 1.12 - 0.145 * k * math.cos(th), -0.045 - 0.031 - 0.012)
         hp("tooth", cyl(0.011, 0.0, 0.03, 5), M["tooth"], pos, rot=(math.pi, 0, 0))
-# the helmet: an open shell, striped, the dark visor raised on the brow
-helm = hair_cap(col, HC, r, M["helmet"], front=-0.25, top=0.5, low=-0.15, thick=0.025, scale=(1.1, 1.08, 1.06), off=(0, 0.03, 0.03))
+# the helmet: a full rounded shell down to the jaw, open over the face, two white
+# stripes over the top, a dark peak jutting out over the eyes
+HS, HO, TOP = (1.12, 1.1, 1.08), (0, 0.03, 0.03), 0.42
+helm = hair_cap(col, HC, r, M["helmet"], front=-0.3, top=TOP, low=-0.45, thick=0.025, scale=HS, off=HO)
 helm.name = "helmet"
-cuts(helm, xs=(-0.06, -0.035, -0.015, 0.015, 0.035, 0.06))
+cuts(helm, xs=(-0.042, -0.014, 0.014, 0.042))
 helm.data.materials.append(M["white"])
-helm.data.materials.append(M["green"])
 for p in helm.data.polygons:
-    x = abs(p.center.x)
-    if x < 0.015:
-        p.material_index = 2
-    elif 0.035 < x < 0.06:
+    if 0.014 < abs(p.center.x) < 0.042 and p.center.z > 0:
         p.material_index = 1
 
 
-def visor(bm):
-    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=r * 1.2)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (f.calc_center_median().normalized().y < -0.3 and 0.45 < f.calc_center_median().normalized().z < 0.78)], context="FACES")
+def peak(bm):
+    """A curved brim round the helmet's front edge, drooping a little"""
+    R0, R1, n = 0.195, 0.28, 12
+    rows = []
+    for R, dz in ((R0, 0.0), (R1, -0.025)):
+        rows.append([bm.verts.new((math.sin(a) * R * (1.02 if R == R0 else 0.9), -math.cos(a) * R, dz))
+                     for a in (math.radians(-62 + 124 * i / n) for i in range(n + 1))])
+    for i in range(n):
+        bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
 
 
-vz = hp("visor", visor, M["visor"], (0, 0.02, 0.03), rot=(-0.2, 0, 0), scale=(1.1, 1.08, 1.06))
-vz.modifiers.new("thick", "SOLIDIFY").thickness = 0.012
+ez = TOP * r * 1.06 * HS[2] + HO[2]  # the height of the helmet's front edge
+vz = hp("visor", peak, M["visor"], (0, HO[1], ez - 0.004))
+vz.modifiers.new("thick", "SOLIDIFY").thickness = 0.016
 
 finish(NAME, col, body, J, extra=chain_bones(spine, parent="spine"))

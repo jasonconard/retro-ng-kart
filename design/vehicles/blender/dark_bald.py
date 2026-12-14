@@ -1,7 +1,7 @@
 """
-Dark Bald (medium): black carbon armour, a dark chest plate with red lights, a belt
-with a red gem, a high collar, pauldrons with a light each, a black cape lined in
-crimson; a pale, shiny bald head, stern brows, red eyes, a smirk.
+Dark Bald (medium): black carbon armour, a dark chest plate, a belt
+with a red gem, a high collar, pauldrons, a black cape lined in
+crimson; a pale, shiny bald head with a crown of white hair round the back, stern brows, red eyes, a smirk.
 """
 import math
 from mathutils import Vector
@@ -11,7 +11,7 @@ col = fresh(NAME)
 M = palette(ID, {
     "armor": "#24242c", "plate": "#3e3e4c", "light": "#ff3a30", "glove": "#121216", "boot": "#121216",
     "cape": "#1a1418", "lining": "#9a1428", "shine": "#c8c6cc", "red": "#c81818", "eye": "#1c1420",
-    "white": "#ffffff", "mouth": "#6a3a44", "line": "#8a8692",
+    "white": "#ffffff", "mouth": "#6a3a44", "line": "#8a8692", "hair": "#ffffff",
 }, metals=("plate", "shine"))
 M["skin"] = M["shine"]  # the bald head shines (a third light step)
 V, E, J = humanoid(w=1.12, h=1.08, belly=0.95, chest=1.12)
@@ -35,9 +35,7 @@ def zone(x, y, z):
 
 cuts(body, xs=(-0.13, 0.13), ys=(0.06, 0.17, 0.22, 0.32, 0.52, 0.6), zs=(0.29,))
 paint(body, {k: M[k] for k in ("armor", "plate", "glove", "boot", "shine")}, zone)
-# the chest lights, the belt's gem
-for i, x in enumerate((-0.06, 0, 0.06)):
-    mesh_obj("lamp", sphere(0.018, 8, 6), M["light"], col, loc=g(x, 0.45 - abs(x) * 0.6, 0.2))["bone"] = "chest"
+# the belt's gem
 mesh_obj("gem", sphere(0.026, 8, 6), M["red"], col, loc=g(0, 0.195, 0.2), scale=(1, 0.6, 1.2))["bone"] = "spine"
 # the high collar, open in front
 def collar(bm):
@@ -47,7 +45,7 @@ c = mesh_obj("collar", collar, M["armor"], col, loc=g(0, 0.6, 0.0))
 c.data.materials.append(M["lining"])
 c.modifiers.new("thick", "SOLIDIFY").thickness = 0.015
 c["bone"] = "chest"
-# pauldrons, a light each
+# pauldrons
 for s in (-1, 1):
     def dome(bm):
         bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=0.1)
@@ -55,7 +53,6 @@ for s in (-1, 1):
     p = mesh_obj("pauldron", dome, M["plate"], col, loc=g(s * 0.24, 0.53, 0.0), rot=(0, s * 0.45, 0), scale=(1.1, 1.0, 0.75))
     p.modifiers.new("thick", "SOLIDIFY").thickness = 0.015
     p["bone"] = "chest"
-    mesh_obj("plamp", sphere(0.016, 8, 6), M["light"], col, loc=g(s * 0.27, 0.6, 0.06))["bone"] = "chest"
 
 # the cape, from the shoulders back over the seat, flying a little
 spine = [g(0, 0.56, -0.14), g(0, 0.4, -0.3), g(0, 0.32, -0.48), g(0, 0.32, -0.66), g(0, 0.36, -0.82)]
@@ -68,6 +65,13 @@ HC = g(0, 0.85, 0.03)
 head, hp = human_head(col, HC, r, M["shine"])
 toon_face(hp, r, M, M["armor"], eye=0.95, nose=1.1, brow_tilt=-0.4, pupil=M["red"])
 face_line(head, col, [(-0.035, -0.075), (-0.005, -0.08), (0.025, -0.074), (0.045, -0.062)], M["mouth"], r=0.006)  # a smirk
+# a crown of white tufts round the back and over the ears; the top stays bald
+for i in range(11):
+    ph = math.radians(-120 + 240 * i / 10)  # from one temple round the back to the other
+    zz = -0.01 - 0.035 * math.cos(ph / 2)  # lower at the nape
+    d = Vector((math.sin(ph), math.cos(ph), 0))
+    pos = d * r * 0.97 + Vector((0, 0, zz))
+    hp("tuft", sphere(0.05, 8, 5), M["hair"], tuple(pos), rot=(0, 0, -ph), scale=(1.25, 0.5, 0.85 if i % 2 else 1.05))
 # old age: a furrowed forehead, frown lines, bags, crow's feet, deep folds, hollow cheeks
 for zz, rx in ((0.108, 0.075), (0.13, 0.068), (0.152, 0.056)):
     face_line(head, col, arc(0, zz - 0.014, rx, 0.014, 25, 155, 9), M["line"], r=0.0038)
