@@ -55,7 +55,8 @@ describe("HubCarnetComponent", () => {
     view.onKey(key("Tab"));
     await fixture.whenStable();
     expect(view.tab()).toBe("fauna");
-    expect(element.querySelectorAll(".card").length).toBe(30);
+    // (29 species, the wisps and the gorge's airship)
+    expect(element.querySelectorAll(".card").length).toBe(31);
     view.onKey(key("Tab"));
     await fixture.whenStable();
     expect(view.tab()).toBe("places");

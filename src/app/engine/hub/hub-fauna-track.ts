@@ -10,6 +10,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { FaunaSpot } from "./carnet/carnet-detect";
+import { AIRSHIP_TRACK, isAirship } from "./hub-airship";
 import { WILD_TRACKS, caveBatTrack, isCaveBat } from "./hub-wildlife";
 
 /**
@@ -315,10 +316,15 @@ export class FaunaTracker {
     flight?: () => readonly [now: number, since: number] | null
   ) {
     this.spot = spot;
-    // (the mine's bats: their cloud, out at any hour)
-    this.track = isCaveBat(spot.prop, spot.hue)
-      ? caveBatTrack(spot.hue ?? 0, spot.scale, flight)
-      : (FAUNA_TRACKS[spot.prop] ?? DEFAULT_TRACK);
+    // (the mine's bats: their cloud, out at any hour; Gorge rouage's airship round
+    // its loop on the hub's clock, hub-airship.ts)
+    if (isCaveBat(spot.prop, spot.hue)) {
+      this.track = caveBatTrack(spot.hue ?? 0, spot.scale, flight);
+    } else if (isAirship(spot.prop, spot.hue)) {
+      this.track = AIRSHIP_TRACK;
+    } else {
+      this.track = FAUNA_TRACKS[spot.prop] ?? DEFAULT_TRACK;
+    }
     this.seed = seed;
     this.footZ = footZ;
     this.member = -1;

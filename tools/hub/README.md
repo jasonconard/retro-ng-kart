@@ -1566,6 +1566,14 @@ and landmarks.json) in 2 s.
   landmark (LANDMARK_VARIANTS gorgeworks | 8192). Check: one airship at its foot, its
   gondola >= 60 px over the ground under and round every point of the loop (87 today,
   over the massif's top). gorge_machines.py leaves it out of its own pieces.
+  The notebook (engine only, nothing exported: hub-airship.ts) finds it from its
+  landmark in landmarks.json (gorgeworks, hue & 8192): a curiosity of the gorge's
+  wildlife group (carnet-catalog.ts `dirigeable`), seen when the chase camera has it
+  within 1 200 px, its centre within 80 % of the frame, no ground over the line between
+  them (16 samples) two checks in a row, never from a tunnel. Its position now is
+  worked out on the CPU from GORGE_WORKS.airship and the hub's clock (KEEP IN STEP with
+  worksMaterial); the discovery's mirror follows it (AIRSHIP_TRACK). Moving the loop
+  (gorge_sky.py FOOT, or A, B, Z, PERIOD with hub-props.ts) needs nothing more there.
 - **The clock** (engine only, no piece laid): the machinery's tower (gorge_works.py
   TOWER, (19 930, 17 548)) carries a belfry shaft and a stone clock stage with four
   dials (worksClock, GORGE_WORKS.clock), seen from the start straight over the gear

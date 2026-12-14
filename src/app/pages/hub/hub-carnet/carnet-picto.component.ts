@@ -151,6 +151,12 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M24 10c2 0 3 2 3 4v14l3 8h-12l3-8v-14c0-2 1-4 3-4zM21 18c-6-1-13 1-18 6c6-1 12 0 18 3M27 18c6-1 13 1 18 6c-6-1-12 0-18 3M23 9l1-2l1 2M20 36l-2 4M28 36l2 4",
     fill: "M22.6 12a0.9 0.9 0 1 0 0.1 0zM25.4 12a0.9 0.9 0 1 0 0.1 0z",
   },
+  // (Gorge rouage's airship: its envelope and bands, its fins, its gondola hung under)
+  airship: {
+    lines:
+      "M10 18a15 8 0 1 0 30 0a15 8 0 1 0-30 0zM19 10.6v14.8M30 10.8v14.4M11 15l-6-5v6M11 21l-6 5v-6M5 13v10M20 26l1 6M30 26l-1 6M18 32h14l-2 5h-10z",
+    fill: "M21 33.5h2v2h-2zM25 33.5h2v2h-2z",
+  },
 };
 
 /** An animal's picto (the notebook's Faune tab): white lines, a few filled bits */
