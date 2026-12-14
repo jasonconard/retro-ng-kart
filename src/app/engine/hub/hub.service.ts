@@ -155,6 +155,8 @@ import {
   RACE_RESPAWN_DELAY,
 } from "./race/hub-race";
 import { HubDome } from "./race/hub-dome";
+import { HubKart3d } from "./hub-kart3d";
+import { Kart3dLook } from "../kart3d/kart3d";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { clearItems, powerSound } from "../race/kart-items";
@@ -458,6 +460,9 @@ export class HubService {
   private accumulator = 0;
   private ticks = 0;
   private lean = 0;
+  /** The player's kart in 3D (the garage's look), over its sprite */
+  private readonly kart3d = new HubKart3d();
+  private look: Kart3dLook | null = null;
   /** The angle the sprite shows the kart turned by (deg, + left): the headlights aim there */
   private viewTurn = 0;
   private cameraGround = 0;
@@ -607,6 +612,9 @@ export class HubService {
           next: (design) => {
             this.wadeLine = wadeSprite(design.material);
             this.scene?.add(design.obj);
+            if (this.look) {
+              void this.kart3d.show(this.player, this.look);
+            }
             resolve();
           },
           error: reject,
@@ -650,6 +658,14 @@ export class HubService {
     // (a race on the island: every kart keeps its class until it ends)
     if (this.player && !this.race) {
       this.player.difficulty = difficulty;
+    }
+  }
+
+  /** The garage's look of the player's kart, shown in 3D (kept for the next start) */
+  setLook(look: Kart3dLook) {
+    this.look = look;
+    if (this.player?.design && this.running) {
+      void this.kart3d.show(this.player, look);
     }
   }
 
@@ -746,6 +762,10 @@ export class HubService {
     }
     this.wadeLine = wadeSprite(design.material);
     this.scene.add(design.obj);
+    // (its hitbox, so its size, may have changed: built again)
+    if (this.look) {
+      void this.kart3d.show(player, this.look);
+    }
     if (old && old !== design) {
       old.obj.removeFromParent();
       old.material.dispose();
@@ -969,6 +989,7 @@ export class HubService {
     this.farTerrain = null;
     this.farScene = null;
     this.farCamera = null;
+    this.kart3d.dispose();
     if (this.player?.design) {
       this.player.design.material.dispose();
       this.player.design.obj.removeFromParent();
@@ -2025,6 +2046,18 @@ export class HubService {
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
+    // The 3D kart: turned less than the sprite's view when steering (it shows the
+    // wheels' turn), as much when drifting, spinning or in a trick
+    const steerTurn = this.lean * LEAN_ANGLE;
+    const drifting = player.status === RacerStatus.drifting;
+    this.kart3d.update(
+      player,
+      Math.min(0.1, delta / 1000),
+      angle,
+      PLAYER_SPRITE_BACK,
+      this.viewTurn - steerTurn * (drifting ? 0.35 : 0.8),
+      this.lean
+    );
 
     this.cameraGround +=
       (ground - this.cameraGround) *

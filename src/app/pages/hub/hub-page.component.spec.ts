@@ -91,6 +91,7 @@ class FakeHub {
   islandInfo = () => null;
   islandAsset = (name: string) => name;
   setDifficulty = vi.fn();
+  setLook = vi.fn();
   kart = () => null;
   /** A race run on the island itself (HubService.startRace): none by default */
   raceHud = signal<HubRaceHud | null>(null);
