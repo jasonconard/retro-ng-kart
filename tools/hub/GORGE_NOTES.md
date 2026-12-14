@@ -1289,3 +1289,42 @@ branch before, served on another port for the "before" measures).
 - Left: the clock is hidden from the plateaus (its stage under their rim) and from
   just south of the gear block; the airship's position cannot be told by the player
   (no carnet entry); a forced hour (`H.clock.force`) freezes the airship like the rest.
+
+## Brume du matin (the player's step 3, part 2): done
+
+Branch: the worktree's (`worktree-agent-a580bf89a3e8c2ee8`), on top of `ile/gorge-vie`
+(d6d625b). Engine only: no .py, no export (src/assets/hub/island1/ unchanged).
+
+- **hub-mist.ts** (`GorgeMist`, GORGE_MIST, `gorgeMistAt`, `gorgeMistField`,
+  `gorgeMistGeometry`; spec hub-mist.spec.ts): built from the island's points the
+  first time it is wanted (the gorge's box, 9 regions), not from exported data. Per
+  32 px grid point: floor (min within 192 px, blurred 96), rock (max within 32 px),
+  zone (the `gorge` biome, minus tunnels/portals, smoothed; 0 over a floor above
+  150..215). The sheets stand at floor + lift + thick x (k + 0.5) / n: they follow the
+  river's fall (105 at the heads, 22 at the mouth), fade over 4..34 px of air above the
+  rock (no cut line on the cliffs), near the camera (30..240 px), into the fog.
+- **Hours** (`gorgeMistAt`): from 3:30, full 5..7:36, gone by 10 (11:12 at full
+  wet); lift 0 -> 95 px and thick 72 -> 132 from 6:24; dusk 18:36..22:24 thin (6 px
+  over the floor, 46 thick, 0.38 of the strength). Strength x (0.8 + 0.25 clouds +
+  0.5 wet - 0.35 wind) x 2.2, at most 3 (sunny dawn 1.76, rainy 2.8).
+- **Profile**: `mistSheets` 3 / 4 / 5 / 6 (phone / tablet / desktop / ultra), each
+  sheet's alpha 1 - 0.15^(5 / n); 0 with the weather setting "off".
+- **Cost** (Chrome, M-series Mac, 1160 x 819, 6 h, mean over 4 s, on/off alternated
+  twice, GPU timer queries on the near pass): track (19 760, 18 327, cap 90) 83 -> 84
+  calls, 489 869 -> 597 169 triangles, 3.4-3.5 -> 3.4-3.6 ms; floor (19 930, 18 200,
+  cap 180) 102 -> 103 calls, 598 348 -> 705 648 triangles, 3.6-3.7 ms both; frame
+  8.3 ms both (the screen's). Phone profile (×1.25): 65 -> 66 calls, +64 380
+  triangles, 4.4-5.0 ms both (noise). Hidden the rest of the day: no draw.
+- **Seen in the game** (port 4330): the floor (19 930, 18 200, cap 180) at 5:30
+  (a bluish veil under the stars), 7:00 (pink, the far canyon veiled), 8:30 (lifted,
+  white wisps against the upper cliffs), 10:00 (none); on the track (19 760, 18 327,
+  cap 90) at 7:00 (road and kart clear); in the rain at 6:30 (dense); from the east
+  rim (20 850, 17 950, cap 270: the kart's camera pitches down over the drop) at 7:00
+  (the canyon full of pink mist); the biome's west edge from the desert (16 950,
+  17 408, cap 90): a soft band, no edge; the phone profile at 7:00; the dusk layer
+  at 20:18 (faint). Captures docs/nuit/gorge-rouage/etape3-brume-*.jpg (main
+  checkout). By script: the field's numbers, the hours, the cost.
+- Left: the plateaus give no good view down into the canyon (the kart's camera stays
+  level until the very rim); the mist ignores props (a deck or a gear crossing a
+  sheet is cut by it, softened only by the noise and the sheets' low alpha); the
+  sheets' streaks show at grazing angles from inside the mist.

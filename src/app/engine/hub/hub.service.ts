@@ -10,6 +10,7 @@ import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
 import { HubLamps } from "./hub-lamps";
+import { GorgeMist } from "./hub-mist";
 import { MineBats } from "./hub-mine-bats";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
@@ -385,6 +386,8 @@ export class HubService {
   private lamps: HubLamps | null = null;
   /** The mine's bats taking off as the kart comes near (hub-mine-bats.ts) */
   private mineBats: MineBats | null = null;
+  /** Gorge rouage's morning mist (hub-mist.ts) */
+  private mist: GorgeMist | null = null;
   private wadeLine: WadeLine | null = null;
   /** The shallows' depth share under the kart (0: out of them), how deep it is drawn */
   private wade = 0;
@@ -910,6 +913,8 @@ export class HubService {
     this.lamps = null;
     this.mineBats?.dispose();
     this.mineBats = null;
+    this.mist?.dispose();
+    this.mist = null;
     this.wadeLine = null;
     this.wade = 0;
     this.sink = 0;
@@ -1075,6 +1080,11 @@ export class HubService {
     this.lamps = new HubLamps(island, profile.localLights);
     this.mineBats = new MineBats(island);
     scene.add(this.lamps.ray);
+    this.mist = new GorgeMist(
+      island,
+      weatherLevel === "off" ? 0 : profile.mistSheets
+    );
+    scene.add(this.mist.mesh);
     this.props = new HubProps(
       island,
       scene,
@@ -2074,6 +2084,15 @@ export class HubService {
       fog.far = far;
     }
     (this.farScene.background as Color).copy(sky.skyHorizon);
+    // (under the rock: the mine's shade on)
+    this.mist?.update(
+      hour,
+      local,
+      sky,
+      camera,
+      this.scene.fog as Fog,
+      HUB_LIGHT.uLocalOn.value.w > 0.5
+    );
     // The kart (a sprite): as bright as a facet facing the sky
     const light = this.kartLight
       .copy(sky.ambient)
