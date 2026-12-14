@@ -1198,3 +1198,48 @@ fonderie-pres, fonderie-moyen; mine-galerie-telephone with the phone profile).
 After the fix: docs/nuit/gorge-rouage/grain-fix-*.jpg (engrenages-t0/t5 5 s apart, the
 plates turning with the gears; wagonnet-roule-t0/t3; monte-charge-t0/t5; mine-poteau).
 
+
+## Matières pixel art sur tout le décor de la gorge (the essay extended): done
+
+Only the engine; no .py of the island, no new type, face, draw call, material or
+motif; the ground's shaders untouched (hub-shader-budget.spec.ts passes).
+
+- **The tables** (hub-props.ts, by color, each model drawn inside `grained`, which now
+  restores the table it found): WORKS_GRAIN for `gorgeworks` *and* `gorgeprop` (brass,
+  copper, iron, wood, WORKS_BRICK brick, TUNNEL_STONE(_DARK/_LIGHT) brick: the stone
+  beds and plinths in courses); HOUSE_GRAIN for `gorgehouse` (HOUSE_STONE(_DARK)
+  brick: the tower-houses' stone in courses, HOUSE_TIMBER(_LIGHT) wood, brass, copper
+  and HOUSE_ROOF_GREEN copper (the green domes and roofs), iron, HOUSE_RUST(_DARK) and
+  HOUSE_ROOF iron (rusty wagons and cogs, slate-blue roofs' sheet), WORKS_BRICK);
+  MINE_GRAIN for `gorgemine` (as before, plus MINE_RAIL iron (rails, the pulley's
+  spoke), MINE_ROCK, MINE_ROCK_DARK, MINE_FLOOR, MINE_GRAVEL rock, MINE_COPPER(_DARK),
+  MINE_VERDIGRIS, MINE_ORE copper). FOUNDRY_GRAIN is gone (in HOUSE_GRAIN).
+- **Left plain** (in no table): glass (HOUSE_GLASS), lanterns and all that glows
+  (never marked anyway), water, drops, puddles, steam, canvas and crowds, chevron
+  boards, gauges, the mine's sign boards and arrows, holes, cable, the ore's sheen,
+  plaster, soot, soil, greens and flowers. Spec'd (hub-materials.spec.ts: which
+  materials each model carries, and those colors unmarked).
+- **The rock (t14)**: at the wood's scale and contrast the mine's walls and floor read
+  as planks (as the tower-houses' stone did: their stone is in brick courses instead).
+  The shader now draws the rock's texel 2x larger (GRAIN_ROCK_SCALE) at 0.6 of the
+  strength (GRAIN_ROCK_STRENGTH): wide soft strata, like the gorge's banded cliffs. A
+  step and a mix more per marked fragment, no read more.
+- **Cost** (Chrome, M-series Mac, GPU timer queries over 2 x 4 s, noon, 1160 x 819):
+  the mine's gallery (19 735, 17 242, cap 90): 2.19 / 2.11 ms per render before,
+  1.95 / 2.05 after (the noise), 87 calls, 569 982 triangles both; the cornice's wide
+  view (19 150, 17 700, cap 100): 2.06 / 2.25 before, 2.04 / 2.01 after, 103 calls both
+  (583 600 vs 590 641 triangles: the weather had changed between the runs, the
+  particles; the models' triangles are unchanged). ~8 ms a frame both.
+- **Where to look** (x, y, cap; cap 0 = south): machinery (the beam engine, the stack)
+  20 390, 18 190, 180; Les Tourelles 17 935, 17 135, 80; the stands 20 060, 18 345, 20;
+  the mine's gallery 19 735, 17 242, 90 (teleport to 19 600, 17 242 then move the kart
+  in: the teleport lands on the rock over the galleries); the cold foundry 21 330,
+  18 110, 140; the wide view from the cornice 19 150, 17 700, 100.
+
+Captures (main checkout, 0.5 scale): docs/nuit/gorge-rouage/grain-gorge-*-avant.jpg and
+-apres.jpg (machinerie, tourelles, tribunes, mine, fonderie, large), and
+grain-gorge-tourelles-telephone.jpg (phone profile). Seen in the game: the stack's
+bricks and brass bands, the beam engine's timbers along their length, its riveted
+cylinder; the stands' boards (the crowd and the bunting plain); the tower-houses'
+stone courses and slate roofs; the mine's soft strata; the foundry's rusty riveted
+wagons; afar the grain fades out (no shimmer seen on stills; not judged in motion).

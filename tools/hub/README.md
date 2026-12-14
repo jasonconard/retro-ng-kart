@@ -1590,7 +1590,7 @@ biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.jso
   (hub-mine-bats.ts tells the shader the moment; it flies them within their gallery's
   box and back to their roost after 7 s). The model 11 766 vertices (was 10 092);
   the check counts the colonies and the life bits.
-- **Pixel-art materials (an essay)** (`gorge_textures.py`, no random numbers, not part
+- **Pixel-art materials** (`gorge_textures.py`, no random numbers, not part
   of the export): six 32 x 32 motifs made with PixelLab, kept in
   `tools/hub/textures/src/` (wood, brass, copper, iron, brick, rock), packed in
   `src/assets/hub/textures/gorge-materials.png` (32 x 192, grey: each texel its motif's
@@ -1601,13 +1601,19 @@ biome (`lay_gorge_places`, SEED + 3800); their sites appended last to island.jso
   and multiplies the marked faces' colors by it (strength 0.7, faded out as a texel gets
   under ~a screen pixel), projected along each face's main axis from its place in its
   model (no texture coordinates; turning with a gear, rolling with a wagon), 0.6 world px
-  a texel. The faces are marked when the models are built (LowPolyBuilder `material`
-  or `materialOf`, by color: hub-props.ts MINE_GRAIN, WORKS_GRAIN, FOUNDRY_GRAIN): the
-  mine's timbers, planks, sleepers and wagons; the gear block, the great gear's train
-  and its frame, the pipe runs and risers (`gorgeworks`, `gorgeprop`); the cold
-  foundry's bricks and trusses (`gorgehouse`). Nothing else changes (no texture read
-  elsewhere, the ground's shaders untouched); the profile's `materialGrain` can turn it
-  off.
+  a texel (the rock's 1.2, at 0.6 of the strength: wide soft strata). The faces are
+  marked when the models are built, by color: a table per model (hub-props.ts
+  WORKS_GRAIN for `gorgeworks` and `gorgeprop`, HOUSE_GRAIN for `gorgehouse`,
+  MINE_GRAIN for `gorgemine`, each model drawn inside `grained`), the colors left out
+  of a table plain (glass, lanterns and all that glows, water, steam, canvas, crowds,
+  boards and arrows, gauges, plaster, soot, greens). All of Gorge rouage's decor of
+  those four types: the machinery's brass, copper, iron, timbers (their grain along
+  them), stacks' bricks and stone beds (brick courses); the places' tower-house stone
+  (brick courses), timbers, brass, green domes and roofs (copper), slate roofs, rusty
+  wagons and cogs (iron), bricks; the mine's timbers, lift, wagons, rails, pulley, its
+  rock walls, roofs, floor, rubble and talus (rock), its ore (copper). Nothing else
+  changes (no texture read elsewhere, the ground's shaders untouched, no new draw call);
+  the profile's `materialGrain` can turn it off.
 
 ### The crystal waste (`crystal_waste.py`)
 
