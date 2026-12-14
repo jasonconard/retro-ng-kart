@@ -45,11 +45,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 53 places in 9 regions and 31 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(53);
+  it("has 58 places in 9 regions and 34 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(58);
     expect(Object.keys(carnet.regionCounts()).length).toBe(9);
-    expect(carnet.speciesTotal).toBe(31);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(53);
+    expect(carnet.speciesTotal).toBe(34);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(58);
   });
 
   describe("places", () => {
@@ -75,10 +75,10 @@ describe("Carnet de l'île", () => {
       carnet.observe(a.x, a.y, MOMENT);
       carnet.observe(b.x, b.y, MOMENT);
       expect(carnet.toast()?.name).toBe("Village du hub");
-      expect(carnet.toast()?.count).toBe("1 / 53");
+      expect(carnet.toast()?.count).toBe("1 / 58");
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 53");
+      expect(carnet.toast()?.count).toBe("2 / 58");
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
     });
@@ -117,7 +117,7 @@ describe("Carnet de l'île", () => {
       expect(carnet.species()["mouton"].ids).toEqual(["a", "b"]);
       expect(carnet.speciesFound()).toBe(1);
       expect(carnet.toast()?.eyebrow).toBe("Nouvel animal !");
-      expect(carnet.toast()?.count).toBe("1 / 31");
+      expect(carnet.toast()?.count).toBe("1 / 34");
     });
 
     it("collects a collection's colors (3 / 5 butterflies)", () => {

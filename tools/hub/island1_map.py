@@ -27,6 +27,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
+from alpine_north import (lay as lay_alpine_north, sites as alpine_sites,
+                          wildlife as alpine_wildlife)
 from arches import ARCH_HALF, PILLAR_CLEAR, ROAD_HALF as ARCH_ROAD_HALF, clear_arches
 from alien_crash import (PAD_FLAT, carve_furrow, crash_layout, crater_calm,
                          place_crash)
@@ -1445,7 +1447,14 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # meteorite and light masts: variants, mars_base.py)
               "marsbase",
               # (its creatures, moved in the shader: mars_base.py)
-              "marsbot", "jerboa"]
+              "marsbot", "jerboa",
+              # (the north mountain's places' pieces: the hermitage and its belfry,
+              # prayer flags, the watchtower, the mine's mouth, a shed, wagons, the
+              # shepherd's hut, dry-stone walls, cairns, lanterns: variants,
+              # alpine_north.py)
+              "alpinesite",
+              # (its animals, moved in the shader: alpine_north.py)
+              "yak", "wolf", "eagle"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3321,6 +3330,14 @@ def export(data, out_dir, holes=()):
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049,
         road_places=[([s for s, _, _, _ in SITES].index("gorge"), back_head)])
+    # The north mountain's places (alpine_north.py): the hermitage, the refuge, the
+    # watchtower, the mine and the sheepfold on their platforms, a path each to the
+    # nearest road or path (after the crossroads' signposts: every other site, road,
+    # trail, post and prop stays where it was, no post at their paths' ends; the
+    # plants under them and along the paths removed)
+    props, alpine_paths = lay_alpine_north(fin, names, props, PROP_TYPES, CELL,
+                                           SEED + 5100)
+    trails = trails + alpine_paths
     approaches = approaches + gate_approaches + back_approaches
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
@@ -3534,6 +3551,11 @@ def export(data, out_dir, holes=()):
     # road, site, water and prop is where it stays: nothing else moves)
     props += place_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
                             sites, SEED + 2880)
+    # The north mountain's yaks, wolves and eagles, and more ibex, hares and reindeer in
+    # its empty corners (alpine_north.py: its own random numbers, after the others:
+    # nothing else moves)
+    props += alpine_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
+                             sites + alpine_sites(fin["h"], CELL), SEED + 5101)
     # The fords' marks on their banks (fords.py place_ford_marks: stakes with a
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
@@ -3663,11 +3685,13 @@ def export(data, out_dir, holes=()):
         "roadColor": list(ROAD_COLOR), "roadGround": 1.0,
         "bridgeColor": list(BRIDGE_COLOR), "lavaColor": list(LAVA_COLOR),
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
-        # (Gorge rouage's places last: `unsigned`, `quiet`, nothing else read them)
+        # (Gorge rouage's places last, the north mountain's after them: `unsigned`,
+        # `quiet`, nothing else read them)
         "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) +
         [gorge_mine_site(hq * HEIGHT_UNIT, CELL)] +
         # (the Mars places' too, mars_base.py)
-        mars_sites(hq * HEIGHT_UNIT, CELL),
+        mars_sites(hq * HEIGHT_UNIT, CELL) +
+        alpine_sites(hq * HEIGHT_UNIT, CELL),
         # (the places named on the signposts that are not sites: after the sites)
         "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},

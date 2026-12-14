@@ -302,6 +302,10 @@ describe("hub props: the wildlife", () => {
     // (the south-west's Mars: a little robot, a jerboa)
     marsbot: [1, true],
     jerboa: [1, true],
+    // (the north mountain's: a pair of yaks, a pair of wolves, an eagle)
+    yak: [2, true],
+    wolf: [2, true],
+    eagle: [1, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -328,8 +332,9 @@ describe("hub props: the wildlife", () => {
       expect(triangles, type).toBeLessThanOrEqual(420);
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(21);
-    expect(total).toBeLessThan(3000);
+    expect(Object.keys(WILDLIFE).length).toBe(24);
+    // (24 species: the Mars creatures and the north mountain's yaks, wolves and eagle the last ones)
+    expect(total).toBeLessThan(3400);
   });
 });
 
