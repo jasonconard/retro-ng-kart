@@ -316,12 +316,7 @@ export class HubRace {
       return;
     }
     this.remotes.delete(racer);
-    const checkpoints = this.course.checkpoints;
-    const count = checkpoints.length;
-    const crossed = Math.floor(remote.progress);
-    racer.nbCheckpoint = crossed;
-    racer.checkpoint = checkpoints[((crossed % count) + count) % count];
-    racer.turn = Math.floor(crossed / count);
+    this.setCrossed(racer, Math.floor(remote.progress));
     racer.finishTime = remote.finish;
     racer.ai = ai;
     racer.fallStart = -1;
@@ -332,6 +327,33 @@ export class HubRace {
     ai.lineIndex = this.nearestIndex(racer);
     this.host.resetHeight(racer, lineLevel(this.course, ai.lineIndex));
     HubRace.savePrevious(racer);
+  }
+
+  /** A kart's checkpoints crossed: its next one, its laps */
+  private setCrossed(racer: Racer, crossed: number) {
+    const checkpoints = this.course.checkpoints;
+    const count = checkpoints.length;
+    racer.nbCheckpoint = crossed;
+    racer.checkpoint = checkpoints[((crossed % count) + count) % count];
+    racer.turn = Math.floor(crossed / count);
+  }
+
+  /**
+   * A race together: the player's kart put where the host's swap (the magic hat)
+   * took it: its place, its way, its progress there
+   */
+  placeAt(racer: Racer, [x, y, h, rotation, crossed]: readonly number[]) {
+    if (this.carries.has(racer) || this.remotes.has(racer)) {
+      return;
+    }
+    racer.x = racer.prevX = racer.lastDryX = x;
+    racer.y = racer.prevY = racer.lastDryY = y;
+    racer.h = racer.prevH = h;
+    racer.rotation = racer.prevRotation = rotation;
+    racer.heading = rotation;
+    racer.angle = (rotation * Math.PI) / 180;
+    this.setCrossed(racer, crossed);
+    this.replaced(racer);
   }
 
   /** A kart driven elsewhere again (the guest back: its own kart, its progress) */
@@ -432,7 +454,12 @@ export class HubRace {
 
   /** A kart falls (a trapdoor, the water): put back on the road after a while */
   startFall(racer: Racer, now: number) {
-    if (racer.fallStart >= 0 || this.carries.has(racer)) {
+    // (a kart driven elsewhere falls on its own side)
+    if (
+      racer.fallStart >= 0 ||
+      this.carries.has(racer) ||
+      this.remotes.has(racer)
+    ) {
       return;
     }
     racer.fallStart = now;
@@ -549,23 +576,36 @@ export class HubRace {
     if (this.carries.has(a) || this.carries.has(b)) {
       return;
     }
+    // (a kart driven elsewhere: its checkpoints as the network says, the other
+    // takes them)
+    for (const racer of [a, b]) {
+      const remote = this.remotes.get(racer);
+      if (remote) {
+        this.setCrossed(racer, Math.max(-1, Math.floor(remote.progress)));
+      }
+    }
     swapKarts(a, b);
     for (const racer of [a, b]) {
-      this.offroad.set(racer, 0);
-      this.stalls.delete(racer);
-      this.wedged.delete(racer);
-      if (racer.ai) {
-        racer.ai.lineIndex = this.nearestIndex(racer);
-      } else {
-        this.rule.placed(racer, this.nearestIndex(racer));
-      }
-      // (on the ground of its new place: on two levels, the one it now heads along;
-      // on a sheet under driven ground, the sheet's)
-      this.host.resetHeight(
-        racer,
-        lineLevel(this.course, this.nearestIndex(racer))
-      );
+      this.replaced(racer);
     }
+  }
+
+  /** A kart put elsewhere at once (a swap): it finds its line, its ground again */
+  private replaced(racer: Racer) {
+    this.offroad.set(racer, 0);
+    this.stalls.delete(racer);
+    this.wedged.delete(racer);
+    if (racer.ai) {
+      racer.ai.lineIndex = this.nearestIndex(racer);
+    } else {
+      this.rule.placed(racer, this.nearestIndex(racer));
+    }
+    // (on the ground of its new place: on two levels, the one it now heads along;
+    // on a sheet under driven ground, the sheet's)
+    this.host.resetHeight(
+      racer,
+      lineLevel(this.course, this.nearestIndex(racer))
+    );
   }
 
   private updateSlipstream(now: number) {

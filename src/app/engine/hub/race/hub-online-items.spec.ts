@@ -1,0 +1,266 @@
+import { Mesh, Scene } from "three";
+import { Driver } from "../../models/driver";
+import { Racer } from "../../models/racer";
+import { ItemMessage, decode, encode } from "../../multi/multi-protocol";
+import { PowerHost } from "../../world/powers";
+import { OnlineItemsLink, OnlinePowers, ROLL_TIME } from "./hub-online-items";
+
+/**
+ * The objects of a race together, a host and a guest side by side: their messages
+ * go from one to the other (through the protocol's encode / decode) when `flush`ed
+ */
+
+function kart(x: number, y: number): Racer {
+  const racer = new Racer({
+    driver: { stats: { traction: 3, handling: 3 } } as Driver,
+    rotation: 0,
+  });
+  racer.x = x;
+  racer.y = y;
+  racer.angle = 0;
+  racer.fallStart = -1;
+  racer.accelerationLevel = 200;
+  return racer;
+}
+
+interface Side {
+  powers: OnlinePowers;
+  /** The karts by id: h (the host's), g (the guest's), a1 (the host's AI) */
+  karts: Map<string, Racer>;
+  scene: Scene;
+  sounds: string[];
+  out: [ItemMessage, string | undefined][];
+}
+
+function side(host: boolean, remotes: string[], me: string): Side {
+  const karts = new Map<string, Racer>([
+    ["h", kart(0, 0)],
+    ["g", kart(0, 40)],
+    ["a1", kart(30, 0)],
+  ]);
+  const racers = [...karts.values()];
+  const ids = new Map([...karts].map(([id, racer]) => [racer, id]));
+  const sounds: string[] = [];
+  const out: [ItemMessage, string | undefined][] = [];
+  const scene = new Scene();
+  const powerHost: PowerHost = {
+    heightAt: () => 0,
+    isWall: () => false,
+    setBonus: () => undefined,
+    push: () => undefined,
+    rankOf: () => 0.5,
+    swap: () => undefined,
+    sound: (kind) => sounds.push(kind),
+    draw: () => "lightning",
+  };
+  const link: OnlineItemsLink = {
+    host,
+    me: karts.get(me) as Racer,
+    idOf: (racer) => ids.get(racer),
+    racerOf: (id) => karts.get(id),
+    remote: (racer) => remotes.includes(ids.get(racer) ?? ""),
+    send: (message, except) => out.push([message, except]),
+  };
+  const powers = new OnlinePowers(scene, racers, powerHost, link, {
+    spots: [{ x: 200, y: 200 }],
+  });
+  return { powers, karts, scene, sounds, out };
+}
+
+/** The messages each side sent, to the other (as the network would carry them) */
+function flush(host: Side, guest: Side, now: number) {
+  for (let k = 0; k < 4; k++) {
+    for (const [message] of host.out.splice(0)) {
+      guest.powers.receive("h", decode(encode(message)) as ItemMessage, now);
+    }
+    for (const [message] of guest.out.splice(0)) {
+      host.powers.receive("g", decode(encode(message)) as ItemMessage, now);
+    }
+  }
+}
+
+function pair() {
+  return {
+    host: side(true, ["g"], "h"),
+    guest: side(false, ["h", "a1"], "g"),
+  };
+}
+
+describe("the objects of a race together (host and guest)", () => {
+  it("draws the guest's object on the host: the guest's reel turns at once, the host fills it", () => {
+    const { host, guest } = pair();
+    // (the guest drives through the box, on both screens)
+    for (const s of [host, guest]) {
+      const g = s.karts.get("g") as Racer;
+      g.x = 200;
+      g.y = 200;
+    }
+    guest.powers.update(1000);
+    const mine = guest.karts.get("g") as Racer;
+    expect(mine.power).toBeNull();
+    expect(mine.powerRollUntil).toBe(1000 + ROLL_TIME);
+    expect(guest.sounds).toEqual(["pickup"]);
+    host.powers.update(1100);
+    expect(host.karts.get("g")?.power).toBe("lightning");
+    // (the host heard no pickup of its own)
+    expect(host.sounds).toEqual([]);
+    flush(host, guest, 1150);
+    expect(mine.power).toBe("lightning");
+    expect(mine.powerUses).toBe(1);
+    expect(mine.powerRollUntil).toBe(1000 + ROLL_TIME);
+  });
+
+  it("lets the host judge a guest's lightning: the kart ahead spins on the host only", () => {
+    const { host, guest } = pair();
+    const mine = guest.karts.get("g") as Racer;
+    const copy = host.karts.get("g") as Racer;
+    for (const g of [mine, copy]) {
+      g.power = "lightning";
+      g.powerUses = 1;
+    }
+    // (the host's kart ahead of the guest's, which heads +y)
+    for (const s of [host, guest]) {
+      const h = s.karts.get("h") as Racer;
+      h.x = 0;
+      h.y = 100;
+    }
+    guest.powers.use(mine, 2000);
+    expect(mine.power).toBeNull();
+    // (on the guest's screen: nobody hit by what it plays)
+    expect(guest.karts.get("h")?.spinUntil).toBeLessThan(2000);
+    expect(guest.out[0][0]).toEqual({
+      t: "use",
+      a: 0,
+      s: [0, 40, 0, 0, 0],
+    });
+    flush(host, guest, 2050);
+    expect(host.karts.get("h")?.spinUntil).toBeGreaterThan(2050);
+    expect(copy.power).toBeNull();
+    // (its use told to the others, not back to it)
+    const used = host.out.find(([m]) => m.t === "used");
+    expect(used).toBeUndefined();
+  });
+
+  it("tells a guest its kart was hit: it spins on its own side", () => {
+    const { host, guest } = pair();
+    const ai = host.karts.get("a1") as Racer;
+    ai.x = 0;
+    ai.y = 0;
+    ai.power = "lightning";
+    ai.powerUses = 1;
+    host.powers.use(ai, 3000);
+    expect(host.out.map(([m]) => m.t)).toEqual(["fx", "used"]);
+    flush(host, guest, 3020);
+    const mine = guest.karts.get("g") as Racer;
+    expect(mine.spinUntil).toBeGreaterThan(3020);
+    expect(mine.safeUntil).toBeGreaterThan(mine.spinUntil);
+    expect(mine.accelerationLevel).toBe(50);
+  });
+
+  it("refuses a guest's use the host sees no object for, and puts it right", () => {
+    const { host, guest } = pair();
+    const mine = guest.karts.get("g") as Racer;
+    mine.power = "carrot";
+    mine.powerUses = 1;
+    guest.powers.use(mine, 1000);
+    flush(host, guest, 1010);
+    expect(host.out).toEqual([]);
+    expect(mine.power).toBeNull();
+    // (the host gave it nothing: the guest told so)
+    mine.power = "carrot";
+    mine.powerUses = 1;
+    guest.out.length = 0;
+    host.powers.receive("g", { t: "use", a: 0, s: [0, 40, 0, 0, 0] }, 1100);
+    expect(host.out[0][0]).toEqual({
+      t: "fx",
+      id: "g",
+      fx: { item: [null, 0, 0] },
+    });
+  });
+
+  it("plays the others' objects on a guest's screen, touching nobody there", () => {
+    const { host, guest } = pair();
+    const h = host.karts.get("h") as Racer;
+    h.power = "oil";
+    h.powerUses = 1;
+    host.powers.use(h, 1000);
+    flush(host, guest, 1000);
+    // (the slick lies on the guest's road too)
+    const slicks = (scene: Scene) =>
+      scene.children.filter((child) => child instanceof Mesh);
+    expect(slicks(guest.scene)).toHaveLength(1);
+    expect(guest.karts.get("h")?.power).toBeNull();
+    // (the guest drives over it: its own side does not spin it)
+    const mine = guest.karts.get("g") as Racer;
+    mine.x = 0;
+    mine.y = -14;
+    guest.powers.update(2600);
+    expect(mine.spinUntil).toBeLessThan(2600);
+    expect(guest.sounds).toEqual([]);
+  });
+
+  it("tells everybody a shield is gone (its bubble)", () => {
+    const { host, guest } = pair();
+    const h = host.karts.get("h") as Racer;
+    h.power = "shield";
+    h.powerUses = 1;
+    host.powers.use(h, 1000);
+    flush(host, guest, 1000);
+    const seen = guest.karts.get("h") as Racer;
+    expect(seen.shieldUntil).toBeGreaterThan(1000);
+    // (an AI's lightning on the host's kart: the shield takes it)
+    const ai = host.karts.get("a1") as Racer;
+    ai.x = 0;
+    ai.y = -30;
+    ai.power = "lightning";
+    ai.powerUses = 1;
+    host.powers.use(ai, 1500);
+    expect(h.spinUntil).toBeLessThan(1500);
+    flush(host, guest, 1500);
+    expect(seen.shieldUntil).toBe(-1);
+  });
+
+  it("lets a trap hit a kart on its own player's side only", () => {
+    const { host, guest } = pair();
+    expect(host.powers.trapHit(host.karts.get("g") as Racer, 1000, 900)).toBe(
+      false
+    );
+    expect(guest.powers.trapHit(guest.karts.get("g") as Racer, 1000, 900)).toBe(
+      true
+    );
+    expect(host.powers.trapHit(host.karts.get("a1") as Racer, 1000, 900)).toBe(
+      true
+    );
+    // (nothing for the guests: an AI's spin is seen in its state)
+    expect(host.out).toEqual([]);
+  });
+
+  it("decodes the objects' messages, refuses the wrong ones", () => {
+    const messages: ItemMessage[] = [
+      { t: "use", a: 1, s: [1, 2, 3, 0.5, 2] },
+      { t: "used", id: "p1", p: "shuriken", a: 0, s: [1, 2, 3, 0.5, 2] },
+      {
+        t: "fx",
+        id: "a2",
+        fx: {
+          spin: 1100,
+          poison: 3000,
+          knock: [1, -2],
+          unshield: true,
+          item: ["oil", 1, 1],
+          place: [1, 2, 3, 90, 7, 1],
+        },
+      },
+      { t: "fx", id: "p1", fx: { item: [null, 0, 0] } },
+    ];
+    for (const message of messages) {
+      expect(decode(encode(message))).toEqual(message);
+    }
+    expect(
+      decode('{"t":"used","id":"p1","p":"banana","a":0,"s":[1,2,3,4,5]}')
+    ).toBeNull();
+    expect(decode('{"t":"use","a":2,"s":[1,2,3,4,5]}')).toBeNull();
+    expect(decode('{"t":"fx","id":"p1","fx":{"spin":-1}}')).toBeNull();
+    expect(decode('{"t":"fx","id":"p1","fx":{"item":["oil",1]}}')).toBeNull();
+  });
+});

@@ -700,7 +700,8 @@ export class HubPageComponent implements OnDestroy {
       {
         cc: this.state.difficulty().value,
         laps: listed?.laps ?? RACE_RULES.laps ?? 3,
-        items: false,
+        // (the objects: yes by default, as alone)
+        items: true,
         ai: true,
       },
       course.grid.length,
@@ -747,7 +748,7 @@ export class HubPageComponent implements OnDestroy {
       mode: GameMode.race,
       difficulty: setup.settings.cc,
       laps: setup.settings.laps,
-      items: false,
+      items: setup.settings.items,
       opponents: setup.grid.length - 1,
     };
     const started = await this.hub.startRace(setup.course, rules, {
