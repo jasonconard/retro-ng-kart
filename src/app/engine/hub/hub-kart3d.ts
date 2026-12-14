@@ -1,13 +1,17 @@
-import { AmbientLight, DirectionalLight, Group, Object3D } from "three";
+import {
+  AmbientLight,
+  DirectionalLight,
+  Group,
+  Object3D,
+  Scene,
+  Vector3,
+} from "three";
 import { HUB_LIGHT } from "./hub-light";
 import { Kart3d, Kart3dLook } from "../kart3d/kart3d";
+import { DriftFx } from "../kart3d/drift-fx";
 import { Racer } from "../models/racer";
 
-/**
- * The island lights its own materials in their shaders (hub-light.ts), with no
- * three.js light: the kart's toon materials get lights of their own, following the
- * hour's sun, moon and ambient (these factors: three's light units)
- */
+/** The karts' lights: factors of the island's light (three's light units) */
 const AMBIENT_GAIN = 2.2;
 const SUN_GAIN = 3.4;
 const MOON_GAIN = 3;
@@ -23,11 +27,15 @@ const WHEEL_LINE = 0.3;
 /** A touch larger than the hitbox: as big on screen as the sprite was */
 const SIZE = 1.1;
 
+/** The kart's sprite is drawn this far behind its foot (map px, as the hub draws it) */
+export const SPRITE_BACK = 2;
+
 /** Game ticks per second: the racer's speed is per tick */
 const TICKS_PER_SECOND = 60;
 
 /**
- * The player's kart on the island in 3D (the garage's look) in place of its sprite.
+ * A kart on the island in 3D (the garage's look: the player's, or another
+ * player's online) in place of its sprite.
  * A child of the sprite's object (design.obj), so that everything that moves it
  * (jumps, falls, the anti-gravity walls) moves it too; the sprite's plane is
  * hidden. Sized from the kart's hitbox (what the collisions use), its wheels on the
@@ -42,19 +50,9 @@ export class HubKart3d {
   private building = 0;
   private scale = 1;
 
-  private readonly ambient = new AmbientLight("#ffffff", 0);
-  private readonly sun = new DirectionalLight("#ffffff", 0);
-  private readonly moon = new DirectionalLight("#ffffff", 0);
-  private readonly lights = new Group();
-
   constructor() {
     this.upright.rotation.x = Math.PI / 2;
     this.root.add(this.upright);
-    // the lights with the kart (their targets at its foot), turned back from its
-    // heading each frame so that they keep the world's directions
-    this.lights.add(this.ambient, this.sun, this.moon);
-    this.lights.add(this.sun.target, this.moon.target);
-    this.root.add(this.lights);
   }
 
   /** Builds the look for this racer (a newer call wins); false: kept the sprite */
@@ -93,7 +91,8 @@ export class HubKart3d {
   /**
    * One frame: `angle` the heading (rad, scene), `back` how far the sprite is drawn
    * behind the kart's foot, `turn` the extra turn shown (deg, + left: drifting,
-   * spinning, a trick), `lean` -1…1 (+ left)
+   * spinning, a trick), `lean` -1…1 (+ left); `more`: a boost shown (trails), the
+   * drift (-1 left, 1 right) and its fire (0…2), the scene's drift effects
    */
   update(
     racer: Racer,
@@ -101,7 +100,8 @@ export class HubKart3d {
     angle: number,
     back: number,
     turn: number,
-    lean: number
+    lean: number,
+    more: { boost?: boolean; drift?: number; fire?: number; fx?: DriftFx } = {}
   ) {
     if (!this.kart) {
       return;
@@ -114,28 +114,17 @@ export class HubKart3d {
       racer.driver.stats.width * WHEEL_LINE - racer.zBeforeJump
     );
     this.root.rotation.set(0, 0, angle + Math.PI / 2 + (turn * Math.PI) / 180);
-    this.light();
-    this.kart.update(dt, {
-      speed: (Math.abs(racer.speed) * TICKS_PER_SECOND) / this.scale,
-      steer: -lean,
-      // (the bonus: a speed factor, 1 when none)
-      boost: racer.bonus > 1 ? 1 : 0,
-    });
-  }
-
-  /** The hour's light on the kart (the island's, hub-light.ts) */
-  private light() {
-    const L = HUB_LIGHT;
-    // (the lights' group undoes the root's heading: world directions)
-    this.lights.rotation.z = -this.root.rotation.z;
-    this.ambient.color.copy(L.uAmbient.value);
-    this.ambient.intensity = AMBIENT_GAIN;
-    this.sun.color.copy(L.uSunColor.value);
-    this.sun.intensity = SUN_GAIN;
-    this.sun.position.copy(L.uSunDir.value).multiplyScalar(LIGHT_REACH);
-    this.moon.color.copy(L.uMoonColor.value);
-    this.moon.intensity = MOON_GAIN;
-    this.moon.position.copy(L.uMoonDir.value).multiplyScalar(LIGHT_REACH);
+    this.kart.update(
+      dt,
+      {
+        speed: (Math.abs(racer.speed) * TICKS_PER_SECOND) / this.scale,
+        steer: -lean,
+        boost: (more.boost ?? racer.bonus > 1) ? 1 : 0,
+        drift: more.drift ?? 0,
+        fire: more.fire ?? 0,
+      },
+      more.fx
+    );
   }
 
   /** Back to the sprite */
@@ -150,5 +139,42 @@ export class HubKart3d {
   dispose() {
     this.building++;
     this.clear();
+  }
+}
+
+/**
+ * The island lights its own materials in their shaders (hub-light.ts), with no
+ * three.js light: the 3D karts' toon materials get these, shared by all of them,
+ * following the hour's sun, moon and ambient. Kept over the player's kart (the
+ * directional lights aim at it; the others near it get the same directions).
+ */
+export class HubKartLights {
+  private readonly group = new Group();
+  private readonly ambient = new AmbientLight("#ffffff", 0);
+  private readonly sun = new DirectionalLight("#ffffff", 0);
+  private readonly moon = new DirectionalLight("#ffffff", 0);
+
+  constructor(scene: Scene) {
+    this.group.add(this.ambient, this.sun, this.moon);
+    this.group.add(this.sun.target, this.moon.target);
+    scene.add(this.group);
+  }
+
+  /** The hour's light (the island's, hub-light.ts), around `at` (scene) */
+  update(at: Vector3) {
+    const L = HUB_LIGHT;
+    this.group.position.copy(at);
+    this.ambient.color.copy(L.uAmbient.value);
+    this.ambient.intensity = AMBIENT_GAIN;
+    this.sun.color.copy(L.uSunColor.value);
+    this.sun.intensity = SUN_GAIN;
+    this.sun.position.copy(L.uSunDir.value).multiplyScalar(LIGHT_REACH);
+    this.moon.color.copy(L.uMoonColor.value);
+    this.moon.intensity = MOON_GAIN;
+    this.moon.position.copy(L.uMoonDir.value).multiplyScalar(LIGHT_REACH);
+  }
+
+  dispose() {
+    this.group.removeFromParent();
   }
 }

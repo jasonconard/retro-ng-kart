@@ -11,6 +11,7 @@ import {
 } from "../engine/models/rules";
 import { STATS_MAX } from "../engine/kart.constants";
 import { Kart3dLook } from "../engine/kart3d/kart3d";
+import type { KartLook } from "../engine/multi/multi-protocol";
 import { ProgressService } from "./progress.service";
 import {
   ARENAS,
@@ -66,6 +67,42 @@ const DEFAULT_LOADOUT: Loadout = {
   tyres: "standard",
   effects: DEFAULT_EFFECTS,
 };
+
+const EFFECT_ORDER: EffectId[] = ["flame", "neon", "trail"];
+
+/** The effects as the network sends them: "1#3db8ff,0#ff4fa0,1#ffc83d" */
+export function encodeEffects(effects: Effects): string {
+  return EFFECT_ORDER.map(
+    (id) => `${effects[id].on ? 1 : 0}${effects[id].color}`
+  ).join(",");
+}
+
+/** The effects from the network (the defaults where unreadable) */
+export function decodeEffects(text: string | undefined): Effects {
+  const parts = (text ?? "").split(",");
+  const out = { ...DEFAULT_EFFECTS };
+  EFFECT_ORDER.forEach((id, i) => {
+    const m = /^([01])(#[\da-f]{6})$/i.exec(parts[i] ?? "");
+    if (m) {
+      out[id] = { on: m[1] === "1", color: m[2] };
+    }
+  });
+  return out;
+}
+
+/** Another player's kart in 3D, from its look as the network sends it */
+export function kart3dLookOf(look: KartLook): Kart3dLook {
+  const part = (parts: GaragePart[], id: string) =>
+    parts.find((p) => p.id === id);
+  return {
+    driver: look.driver,
+    vehicle: part(VEHICLES, look.vehicle)?.model ?? VEHICLES[0].model,
+    wheel: part(TYRES, look.tyres)?.model ?? "classique",
+    accessory:
+      part([...KART_GADGETS, ...COMBAT_GADGETS], look.gadget)?.model ?? null,
+    effects: decodeEffects(look.effects),
+  };
+}
 
 /** Sum of the deltas of several parts */
 export function sumDeltas(parts: GaragePart[]): StatDeltas {

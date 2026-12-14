@@ -37,6 +37,7 @@ import {
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { GABARIT_SCALE, pilotLook } from "./kart3d-looks";
+import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
 
 const MODELS = "assets/models/";
 const EMBLEMS = "assets/img/emblems/";
@@ -570,7 +571,24 @@ export interface Kart3dState {
   steer: number;
   /** 0…1: a boost (longer flames, trails) */
   boost: number;
+  /** Drifting: to the left (-1) or right (1), 0: not */
+  drift?: number;
+  /** The drift's mini-turbo: 0 none, 1 blue, 2 orange (flames, sparks) */
+  fire?: number;
 }
+
+/**
+ * The puffs and sparks keep this share of the kart's speed as they leave it (the
+ * drag slows them after): a trail behind it, not a cloud left far back at speed
+ */
+const PUFF_CARRY = 0.9;
+const SPARK_CARRY = 0.8;
+/** The puffs a little bigger than in the garage: seen from the chase camera */
+const PUFF_SIZE = 1.6;
+
+/** Smoke puffs and sparks: one every this many seconds per rear wheel */
+const PUFF_EVERY = 0.11;
+const SPARK_EVERY = 0.03;
 
 /** A pilot in its vehicle, ready to put in a scene: `group`, then `update` each frame */
 export class Kart3d {
@@ -584,8 +602,16 @@ export class Kart3d {
     private readonly flag: Object3D | null,
     private readonly flames: Group[],
     private readonly neon: Mesh,
-    private readonly trails: Mesh[]
+    private readonly trails: Mesh[],
+    private readonly driftFlames: Group[]
   ) {}
+
+  private puffClock = 0;
+  private sparkClock = 0;
+  private readonly at = new Vector3();
+  private readonly dir = new Vector3();
+  private readonly out = new Vector3();
+  private readonly back = new Vector3();
 
   /** Loads what the look needs (cached) and builds it; null if the vehicle is missing */
   static async create(look: Kart3dLook): Promise<Kart3d | null> {
@@ -684,7 +710,25 @@ export class Kart3d {
         group.add(m);
         return m;
       });
-    const kart = new Kart3d(look, v, rig, flag, flames, neon, trails);
+    // drift flames: three tongues behind each rear wheel, on the ground
+    const driftFlames = v.wheels
+      .filter((w) => !w.front)
+      .map((w) => {
+        const g = driftFlame();
+        g.position.set(w.pivot.position.x * 1.04, 0, w.pivot.position.z - 0.12);
+        v.root.add(g);
+        return g;
+      });
+    const kart = new Kart3d(
+      look,
+      v,
+      rig,
+      flag,
+      flames,
+      neon,
+      trails,
+      driftFlames
+    );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
     kart.update(0, { speed: 0, steer: 0, boost: 0 });
@@ -698,15 +742,24 @@ export class Kart3d {
   }
 
   /** One frame: wheels, steering, pilot, flag, effects */
-  update(dt: number, s: Kart3dState) {
+  update(dt: number, s: Kart3dState, fx?: DriftFx) {
     this.time += dt;
     const t = this.time;
     const v = this.vehicle;
+    const drift = s.drift ?? 0;
     for (const w of v.wheels) {
       w.wheel.rotation.x += (s.speed * dt) / w.r;
       if (w.front) {
-        w.pivot.rotation.y = -s.steer * 0.42;
+        // drifting: the front wheels counter-steer
+        w.pivot.rotation.y = drift ? drift * 0.3 : -s.steer * 0.42;
       }
+    }
+    // drifting: the body rolls out of the turn
+    v.body.rotation.z = drift ? -drift * 0.1 : 0;
+    const fire = drift ? (s.fire ?? 0) : 0;
+    this.driftFlames.forEach((g, i) => setDriftFlame(g, fire, t, i));
+    if (fx) {
+      this.emitDrift(fx, dt, drift, fire, s.speed);
     }
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
@@ -744,6 +797,79 @@ export class Kart3d {
     }
   }
 
+  /** Smoke from the rear wheels while drifting, sparks once its mini-turbo is hot */
+  private emitDrift(
+    fx: DriftFx,
+    dt: number,
+    drift: number,
+    fire: number,
+    speed: number
+  ) {
+    this.puffClock += dt;
+    this.sparkClock += dt;
+    if (!drift) {
+      return;
+    }
+    const puff = this.puffClock > PUFF_EVERY;
+    const spark = fire > 0 && this.sparkClock > SPARK_EVERY;
+    if (!puff && !spark) {
+      return;
+    }
+    if (puff) {
+      this.puffClock = 0;
+    }
+    if (spark) {
+      this.sparkClock = 0;
+    }
+    const root = this.vehicle.root;
+    root.updateWorldMatrix(true, false);
+    // (world units per metre: the kart's size in the scene)
+    const sc = root.getWorldScale(this.dir).x;
+    const up = fx.up;
+    this.back.set(0, 0, -1).transformDirection(root.matrixWorld);
+    const away = Math.min(2, 0.4 + speed * 0.12);
+    // (the kart's own velocity, world units/s: ahead, opposite to back)
+    const ahead = speed * sc;
+    for (const w of this.vehicle.wheels) {
+      if (w.front) {
+        continue;
+      }
+      w.pivot.getWorldPosition(this.at);
+      this.out
+        .set(Math.sign(w.pivot.position.x) || 1, 0, 0)
+        .transformDirection(root.matrixWorld);
+      if (puff) {
+        const pos = this.at.clone().addScaledVector(up, -w.r * sc * 0.6);
+        const vel = new Vector3()
+          .addScaledVector(this.out, (0.3 + Math.random() * 0.5) * sc)
+          .addScaledVector(up, (0.35 + Math.random() * 0.4) * sc)
+          .addScaledVector(this.back, (away + Math.random()) * sc)
+          .addScaledVector(this.back, -ahead * PUFF_CARRY);
+        fx.puff(
+          pos,
+          vel,
+          0.8 + Math.random() * 0.4,
+          (0.34 + Math.random() * 0.26) * sc * PUFF_SIZE
+        );
+      }
+      if (spark) {
+        const pos = this.at.clone().addScaledVector(up, -w.r * sc * 0.75);
+        const vel = new Vector3()
+          .addScaledVector(this.out, (Math.random() - 0.5) * 2.4 * sc)
+          .addScaledVector(up, (1.2 + Math.random() * 1.6) * sc)
+          .addScaledVector(this.back, (1 + Math.random() * 2) * sc)
+          .addScaledVector(this.back, -ahead * SPARK_CARRY);
+        fx.spark(
+          pos,
+          vel,
+          0.35 + Math.random() * 0.2,
+          (0.11 + Math.random() * 0.07) * sc,
+          fire
+        );
+      }
+    }
+  }
+
   /**
    * Frees its materials and the effects' geometries (the models' geometries are
    * shared with the cached .glb: kept)
@@ -753,6 +879,7 @@ export class Kart3d {
       ...this.flames.flatMap((f) => f.children),
       this.neon,
       ...this.trails,
+      ...this.driftFlames.flatMap((g) => g.children[0].children),
     ]) {
       (m as Mesh).geometry?.dispose();
     }

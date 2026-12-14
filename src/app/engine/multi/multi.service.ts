@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { version } from "../../../../package.json";
 import { HubClockService } from "../hub/hub-clock.service";
-import { MenuStateService } from "../../menu/menu-state.service";
+import { MenuStateService, encodeEffects } from "../../menu/menu-state.service";
 import { KartBuffer } from "./kart-buffer";
 import {
   EMOTE_COOLDOWN,
@@ -355,6 +355,7 @@ export class MultiService {
       vehicle: this.menu.vehicle().id,
       gadget: this.menu.gadget().id,
       tyres: this.menu.tyres().id,
+      effects: encodeEffects(this.menu.effects()),
     };
   }
 

@@ -5,8 +5,12 @@ import { KART_GADGETS, TYRES } from "./catalog";
 import {
   DIFFICULTY_STORAGE_KEY,
   MenuStateService,
+  DEFAULT_EFFECTS,
   STAT_LIMIT,
   applyDeltas,
+  decodeEffects,
+  encodeEffects,
+  kart3dLookOf,
   isLocked,
   sumDeltas,
 } from "./menu-state.service";
@@ -76,5 +80,52 @@ describe("MenuStateService: the cylinder class kept", () => {
   it("ignores an unknown saved class", () => {
     localStorage.setItem(DIFFICULTY_STORAGE_KEY, "cc999");
     expect(TestBed.inject(MenuStateService).difficultyId()).toBe("cc100");
+  });
+});
+
+describe("the 3D look online", () => {
+  it("sends the effects in a short text and reads them back", () => {
+    const effects = {
+      flame: { on: true, color: "#3db8ff" },
+      neon: { on: false, color: "#ff4fa0" },
+      trail: { on: true, color: "#e8333a" },
+    };
+    const text = encodeEffects(effects);
+    expect(text).toBe("1#3db8ff,0#ff4fa0,1#e8333a");
+    expect(text.length).toBeLessThanOrEqual(40);
+    expect(decodeEffects(text)).toEqual(effects);
+  });
+
+  it("keeps the defaults for effects it can't read", () => {
+    expect(decodeEffects(undefined)).toEqual(DEFAULT_EFFECTS);
+    expect(decodeEffects("x,1#zzzzzz")).toEqual(DEFAULT_EFFECTS);
+  });
+
+  it("turns a player's look into its models", () => {
+    const look = kart3dLookOf({
+      driver: "loki",
+      vehicle: "carotte",
+      gadget: "wing",
+      tyres: "offroad",
+    });
+    expect(look).toEqual({
+      driver: "loki",
+      vehicle: "carotte",
+      wheel: "tout-terrain",
+      accessory: "aileron",
+      effects: DEFAULT_EFFECTS,
+    });
+    // (unknown parts: the kart, classic wheels, nothing mounted)
+    const odd = kart3dLookOf({
+      driver: "loki",
+      vehicle: "?",
+      gadget: "?",
+      tyres: "?",
+    });
+    expect([odd.vehicle, odd.wheel, odd.accessory]).toEqual([
+      "kart",
+      "classique",
+      null,
+    ]);
   });
 });

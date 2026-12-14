@@ -35,7 +35,8 @@ import { POWER_IDS, PowerId } from "../models/power";
  * 2: the players' colours (`color`), the emotes, the guest's key and its return.
  * 3: the races together (invite, answer, propose, race, ready, go, ais, race-end).
  * 4: the objects in the races together (use, used, fx).
- * 5: the look's vehicle (the 3D garage) in place of the livery.
+ * 5: the look's vehicle (the 3D garage) in place of the livery, its effects, the
+ *    boost flag.
  */
 
 export const PROTOCOL = 5;
@@ -46,6 +47,8 @@ export interface KartLook {
   vehicle: string;
   gadget: string;
   tyres: string;
+  /** Its effects (flame, neon, trails): "1#3db8ff,0#ff4fa0,1#ffc83d" (on, colour) */
+  effects?: string;
 }
 
 /** Where a player is: on the island, in a race, away (a long pause) */
@@ -90,6 +93,8 @@ export const KART_FLAGS = {
   driftRight: 2,
   /** Not drawn (fallen in the water, blinking) */
   hidden: 4,
+  /** In a boost (its trails shown) */
+  boost: 8,
 } as const;
 
 /**
@@ -312,6 +317,10 @@ function readLook(value: unknown): KartLook | null {
     vehicle: look.vehicle,
     gadget: look.gadget,
     tyres: look.tyres,
+    // (optional: the defaults when missing or too long)
+    ...(look.effects && shortText(look.effects, 40)
+      ? { effects: look.effects }
+      : {}),
   };
 }
 

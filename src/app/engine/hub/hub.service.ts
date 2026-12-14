@@ -155,8 +155,10 @@ import {
   RACE_RESPAWN_DELAY,
 } from "./race/hub-race";
 import { HubDome } from "./race/hub-dome";
-import { HubKart3d } from "./hub-kart3d";
+import { HubKart3d, HubKartLights, SPRITE_BACK } from "./hub-kart3d";
 import { Kart3dLook } from "../kart3d/kart3d";
+import { DriftFx } from "../kart3d/drift-fx";
+import { kart3dLookOf } from "../../menu/menu-state.service";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { clearItems, powerSound } from "../race/kart-items";
@@ -261,7 +263,7 @@ const KART_MIDDLE = 3.5;
 /** The kart's sprite is never darker than this (night) */
 const MIN_KART_LIGHT = 0.32;
 
-const PLAYER_SPRITE_BACK = 2;
+const PLAYER_SPRITE_BACK = SPRITE_BACK;
 const CAMERA_GROUND_SMOOTHING = 90;
 const CAMERA_SLOPE_PROBE = 46;
 const CAMERA_SLOPE_LOOK = 0.9;
@@ -462,6 +464,10 @@ export class HubService {
   private lean = 0;
   /** The player's kart in 3D (the garage's look), over its sprite */
   private readonly kart3d = new HubKart3d();
+  /** The 3D karts' lights (the island lights its own materials without any) */
+  private kartLights: HubKartLights | null = null;
+  /** The 3D karts' drift smoke and sparks (the player's and the others') */
+  private driftFx: DriftFx | null = null;
   private look: Kart3dLook | null = null;
   /** The angle the sprite shows the kart turned by (deg, + left): the headlights aim there */
   private viewTurn = 0;
@@ -990,6 +996,10 @@ export class HubService {
     this.farScene = null;
     this.farCamera = null;
     this.kart3d.dispose();
+    this.kartLights?.dispose();
+    this.kartLights = null;
+    this.driftFx?.dispose();
+    this.driftFx = null;
     if (this.player?.design) {
       this.player.design.material.dispose();
       this.player.design.obj.removeFromParent();
@@ -2050,13 +2060,31 @@ export class HubService {
     // wheels' turn), as much when drifting, spinning or in a trick
     const steerTurn = this.lean * LEAN_ANGLE;
     const drifting = player.status === RacerStatus.drifting;
+    this.kartLights ??= new HubKartLights(this.scene);
+    this.kartLights.update(obj.position);
+    this.driftFx ??= new DriftFx(this.scene, new Vector3(0, 0, 1));
+    const dt = Math.min(0.1, delta / 1000);
+    this.driftFx.update(dt);
+    let driftSide = 0;
+    if (drifting) {
+      if (player.driftDirection === RotateDirection.left) {
+        driftSide = -1;
+      } else if (player.driftDirection === RotateDirection.right) {
+        driftSide = 1;
+      }
+    }
     this.kart3d.update(
       player,
-      Math.min(0.1, delta / 1000),
+      dt,
       angle,
       PLAYER_SPRITE_BACK,
       this.viewTurn - steerTurn * (drifting ? 0.35 : 0.8),
-      this.lean
+      this.lean,
+      {
+        drift: driftSide,
+        fire: driftSide ? this.racerService.getDriftingFire(player, now) : 0,
+        fx: this.driftFx,
+      }
     );
 
     this.cameraGround +=
@@ -2308,6 +2336,9 @@ export class HubService {
     if (!obj.visible) {
       flags |= KART_FLAGS.hidden;
     }
+    if (player.bonus > 1) {
+      flags |= KART_FLAGS.boost;
+    }
     this.multi.publish(
       now,
       obj.position.x,
@@ -2341,7 +2372,9 @@ export class HubService {
         (look) => this.lookDriver(look),
         (id) => multi.buffer(id),
         (id) => multi.colorOf(id),
-        (id, at) => multi.emoteOf(id, at)
+        (id, at) => multi.emoteOf(id, at),
+        kart3dLookOf,
+        () => this.driftFx
       );
     }
     const others = multi.others();

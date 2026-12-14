@@ -11,6 +11,7 @@ import {
 const LOOK = {
   driver: "loki",
   vehicle: "kart",
+  effects: "1#3db8ff,0#ff4fa0,1#ffc83d",
   gadget: "none",
   tyres: "standard",
 };

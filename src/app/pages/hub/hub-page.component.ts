@@ -444,7 +444,11 @@ export class HubPageComponent implements OnDestroy {
     // The cylinder class (the pause menu's): the island's kart at its speed at once
     effect(() => this.hub.setDifficulty(this.state.difficulty().value));
     // The garage's look: the island's kart in 3D (vehicle, wheels, accessory, effects)
-    effect(() => this.hub.setLook(this.state.kartLook()));
+    // (online: the others see it too, at once)
+    effect(() => {
+      this.hub.setLook(this.state.kartLook());
+      untracked(() => this.multi.lookChanged());
+    });
     // Onto a teleport pad: a flash, then its race
     effect(() => {
       const pad = this.hub.padEntered();

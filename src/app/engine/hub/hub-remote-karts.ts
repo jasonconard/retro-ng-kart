@@ -26,6 +26,15 @@ import { KART_FLAGS, KartLook } from "../multi/multi-protocol";
 import { RemotePlayer } from "../multi/multi-session";
 import { EMOTE_TIME, Emote } from "../multi/emotes";
 import { EmoteShown } from "../multi/multi.service";
+import { Kart3dLook } from "../kart3d/kart3d";
+import { DriftFx } from "../kart3d/drift-fx";
+import { DRIFT_BLUE_TIME, DRIFT_RED_TIME } from "../models/racer";
+import { HubKart3d, SPRITE_BACK } from "./hub-kart3d";
+
+/** The sprite's view turn when leaning fully (deg, as the hub draws the player's) */
+const LEAN_ANGLE = 45;
+/** Above this view turn (deg): a spin or a trick, shown whole */
+const SPIN_TURN = 60;
 
 /**
  * The other players' karts on the island (an online party): their driver's sprite
@@ -73,13 +82,17 @@ interface RemoteKart {
   labelKey: string;
   /** Its emote's bubble (its material: the emote's, shared) */
   bubble: Sprite;
+  /** Its kart in 3D (its garage's look) over the sprite */
+  kart3d: HubKart3d;
+  /** Since when it drifts (ms; -1: not): its fire, as the races time it */
+  driftSince: number;
   /** Where it is drawn now (valid: shown) */
   at: KartSample;
   shown: boolean;
 }
 
 function lookKey(look: KartLook): string {
-  return `${look.driver}/${look.vehicle}`;
+  return `${look.driver}/${look.vehicle}/${look.tyres}/${look.gadget}/${look.effects ?? ""}`;
 }
 
 /** The label: a dark pill, the pseudo (a crown first for the host), its colour's edge */
@@ -160,6 +173,8 @@ export class HubRemoteKarts {
   /** This player's own bubble */
   private readonly own: Sprite;
   private readonly spot = new Vector3();
+  /** The last frame drawn (the 3D karts' animation step) */
+  private lastNow = 0;
 
   constructor(
     private readonly scene: Scene,
@@ -170,7 +185,11 @@ export class HubRemoteKarts {
     private readonly buffer: (id: string) => KartBuffer | undefined,
     private readonly colorOf: (id: string) => string,
     /** A player's emote now (null: none) */
-    private readonly emoteOf: (id: string, now: number) => EmoteShown | null
+    private readonly emoteOf: (id: string, now: number) => EmoteShown | null,
+    /** A player's kart in 3D from its look (none: its sprite) */
+    private readonly lookOf?: (look: KartLook) => Kart3dLook,
+    /** The scene's drift smoke and sparks (none yet: no smoke) */
+    private readonly driftFx?: () => DriftFx | null
   ) {
     this.own = new Sprite();
     this.own.visible = false;
@@ -224,6 +243,8 @@ export class HubRemoteKarts {
       Math.min(1, Math.max(MIN_KART_LIGHT, light.g * 1.05)),
       Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
     );
+    const dt = Math.min(0.1, Math.max(0, now - this.lastNow) / 1000);
+    this.lastNow = now;
     for (const kart of this.karts.values()) {
       const obj = kart.racer.design?.obj;
       const buffer = this.buffer(kart.player.id);
@@ -265,6 +286,46 @@ export class HubRemoteKarts {
         racer,
         opponentDriftPic(racer, relative, now, DriftFire.none, ticks) ??
           viewPic(relative, racer.driver.turntable)
+      );
+      // Its 3D kart: turned as the player's own is (less than the sprite's view
+      // when steering, a spin or a trick whole), its wheels at its speed
+      racer.speed = at.speed;
+      const lean = Math.max(-1, Math.min(1, at.turn / LEAN_ANGLE));
+      const turn =
+        Math.abs(at.turn) > SPIN_TURN
+          ? at.turn
+          : at.turn * (drift ? 0.65 : 0.2);
+      let side = 0;
+      if (at.flags & KART_FLAGS.driftLeft) {
+        side = -1;
+      } else if (at.flags & KART_FLAGS.driftRight) {
+        side = 1;
+      }
+      if (!side) {
+        kart.driftSince = -1;
+      } else if (kart.driftSince < 0) {
+        kart.driftSince = now;
+      }
+      const drifted = side ? now - kart.driftSince : 0;
+      let fire = 0;
+      if (drifted > DRIFT_RED_TIME) {
+        fire = 2;
+      } else if (drifted > DRIFT_BLUE_TIME) {
+        fire = 1;
+      }
+      kart.kart3d.update(
+        racer,
+        dt,
+        ((at.rotation - 90) * Math.PI) / 180,
+        SPRITE_BACK,
+        turn,
+        lean,
+        {
+          boost: (at.flags & KART_FLAGS.boost) !== 0,
+          drift: side,
+          fire,
+          fx: this.driftFx?.() ?? undefined,
+        }
       );
       // The label: over the kart, never too small, not drawn far away
       const distance = camera.position.distanceTo(obj.position);
@@ -434,6 +495,8 @@ export class HubRemoteKarts {
       bubble,
       at: { x: 0, y: 0, z: 0, rotation: 0, speed: 0, turn: 0, flags: 0 },
       shown: false,
+      kart3d: new HubKart3d(),
+      driftSince: -1,
     };
     this.paintLabel(kart);
     this.karts.set(player.id, kart);
@@ -446,6 +509,9 @@ export class HubRemoteKarts {
         design.obj.visible = false;
         this.scene.add(design.obj);
         kart.loaded = true;
+        if (this.lookOf) {
+          void kart.kart3d.show(racer, this.lookOf(player.look));
+        }
       },
       () => undefined
     );
@@ -466,6 +532,7 @@ export class HubRemoteKarts {
   }
 
   private remove(kart: RemoteKart) {
+    kart.kart3d.dispose();
     const design = kart.racer.design;
     if (design) {
       design.obj.removeFromParent();
