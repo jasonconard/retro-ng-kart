@@ -62,6 +62,42 @@
                 </span>
               </button>
             }
+            @if (!racing()) {
+              <!-- An online party: create one, join one, or its screen -->
+              <button
+                class="item multi"
+                type="button"
+                data-nav
+                data-item="multi"
+                data-sfx="confirm"
+                aria-haspopup="dialog"
+                (click)="multi.emit()"
+              >
+                <span class="line">
+                  <app-icon
+                    class="item-icon"
+                    name="users"
+                    style="color: #ffc83d"
+                  />
+                  <span class="item-label">Jouer à plusieurs</span>
+                  @if (online(); as status) {
+                    <span class="new-badge on">{{ status }}</span>
+                  } @else {
+                    <span class="new-badge">Nouveau</span>
+                  }
+                  <span class="spacer"></span>
+                  <span class="item-index">02</span>
+                  <app-icon class="chevron" name="chevron-right" />
+                </span>
+                <span class="under">
+                  @if (online()) {
+                    La partie en ligne : son code, ses joueurs.
+                  } @else {
+                    Inviter jusqu'à 3 amis sur ton île, ou rejoindre la leur.
+                  }
+                </span>
+              </button>
+            }
             <button
               class="item carnet"
               type="button"
@@ -83,7 +119,7 @@
                 }
                 <span class="spacer"></span>
                 <app-carnet-tally class="item-value" />
-                <span class="item-index">0{{ racing() ? 3 : 2 }}</span>
+                <span class="item-index">03</span>
                 <app-icon class="chevron" name="chevron-right" />
               </span>
             </button>
@@ -105,7 +141,7 @@
                   @if (values()[item.id]; as value) {
                     <span class="item-value">{{ value }}</span>
                   }
-                  <span class="item-index">0{{ i + (racing() ? 4 : 3) }}</span>
+                  <span class="item-index">0{{ i + 4 }}</span>
                   <app-icon class="chevron" name="chevron-right" />
                 </span>
               </button>
@@ -143,6 +179,9 @@
         <span class="confirm-icon"><app-icon name="house" /></span>
         <h2 id="pause-title">Retour au titre ?</h2>
         <p>Tu quittes l'île : le kart repartira du village.</p>
+        @if (online()) {
+          <p>Tu quittes aussi la partie en ligne.</p>
+        }
         <div class="confirm-actions">
           <button
             class="btn ghost selected"

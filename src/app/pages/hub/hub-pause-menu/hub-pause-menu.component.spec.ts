@@ -65,12 +65,13 @@ describe("HubPauseMenuComponent", () => {
     await fixture.whenStable();
   };
 
-  it("shows its six lines, Reprendre first, the kart's place", () => {
+  it("shows its seven lines, Reprendre first, the kart's place", () => {
     const labels = [...element.querySelectorAll(".item .item-label")].map(
       (label) => label.textContent.trim()
     );
     expect(labels).toEqual([
       "Reprendre",
+      "Jouer à plusieurs",
       "Carnet de l'île",
       "Pilote et accessoires",
       "Cylindrée",
@@ -90,7 +91,19 @@ describe("HubPauseMenuComponent", () => {
     expect(resumed).toHaveBeenCalledTimes(2);
   });
 
-  it("opens the island's notebook from its second line", async () => {
+  it("opens « Jouer à plusieurs », its party's state on its line", async () => {
+    const opened = vi.fn();
+    menu.multi.subscribe(opened);
+    await click("[data-item=multi]");
+    expect(opened).toHaveBeenCalledTimes(1);
+    fixture.componentRef.setInput("online", "En ligne · 2");
+    fixture.detectChanges();
+    expect(element.querySelector("[data-item=multi]").textContent).toContain(
+      "En ligne · 2"
+    );
+  });
+
+  it("opens the island's notebook from its third line", async () => {
     const opened = vi.fn();
     menu.carnet.subscribe(opened);
     expect(element.querySelector("[data-item=carnet]").textContent).toContain(

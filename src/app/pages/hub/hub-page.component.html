@@ -149,6 +149,40 @@
   <app-carnet-toast />
   <app-carnet-pointer />
 
+  @if (multi.active()) {
+    <!-- The online party: its players' dots, their number, its code -->
+    <button
+      class="party-chip"
+      type="button"
+      data-sfx="confirm"
+      [attr.aria-label]="
+        'Partie en ligne, ' +
+        multi.players().length +
+        ' joueurs, code ' +
+        multi.code()
+      "
+      (click)="showParty()"
+    >
+      <span class="party-dots" aria-hidden="true">
+        @for (player of multi.players(); track player.id) {
+          <i [style.background]="multi.colorOf(player.id)"></i>
+        }
+      </span>
+      {{ multi.players().length }}
+      {{ multi.players().length > 1 ? "joueurs" : "joueur" }} ·
+      <b>{{ multi.code() }}</b>
+    </button>
+  }
+  @if (multi.toasts().length > 0) {
+    <div class="multi-toasts" role="status" aria-live="polite">
+      @for (toast of multi.toasts(); track toast.id) {
+        <div class="multi-toast">
+          <i [style.background]="toast.color"></i>{{ toast.text }}
+        </div>
+      }
+    </div>
+  }
+
   @if (freeSite(); as site) {
     <div class="site" [class.hidden]="!!carnet.toast()">
       <span class="eyebrow">
@@ -249,15 +283,24 @@
     </div>
   }
 
-  @if (pauseOpen() && !carnetOpen() && !mapOpen()) {
+  @if (pauseOpen() && !carnetOpen() && !multiOpen() && !mapOpen()) {
     <app-hub-pause-menu
       [place]="place()"
       [from]="pauseFrom()"
       [racing]="!!hub.raceHud()"
+      [online]="online()"
       (carnet)="openCarnet()"
+      (multi)="openMulti()"
       (resumed)="resume()"
       (leaveRace)="leaveRace()"
       (quit)="quitToTitle()"
+    />
+  }
+  @if (multiOpen()) {
+    <app-hub-multi
+      [joinCode]="multiCode()"
+      (closed)="closeMulti()"
+      (ride)="resume()"
     />
   }
   @if (carnetOpen()) {

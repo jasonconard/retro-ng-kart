@@ -1,0 +1,1258 @@
+@use "../../../../styles/menu" as *;
+
+// « Jouer à plusieurs » (design/retro-ng-kart.pen, « Multijoueur en ligne »): over the
+// frozen game as the pause menu, its colours and its big targets (phones, iPads).
+
+:host {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  color: $text;
+  font-family: $font-body;
+  text-shadow: none;
+}
+
+.multi {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 16px) max(16px, var(--safe-right))
+    max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+  animation: multi-in 0.18s ease-out;
+}
+
+@keyframes multi-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 10, 18, 0.8);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+[data-nav]:focus-visible,
+.round-btn:focus-visible {
+  outline: 3px solid $gold;
+  outline-offset: 3px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.label {
+  color: $muted;
+  font-family: $font-pixel;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  font-family: $font-display;
+  font-size: 40px;
+  font-weight: 800;
+}
+
+.lead {
+  max-width: 560px;
+  margin: 0;
+  color: $muted;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.key-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: $muted;
+  font-size: 14px;
+}
+
+.round-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1.5px solid $line;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 20px;
+
+  &.small {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  &:hover {
+    border-color: $accent;
+  }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// ---- The choice (MP01b) ----
+
+.choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 1084px;
+  text-align: center;
+
+  .close {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .keys {
+    align-self: flex-start;
+    padding-top: 24px;
+  }
+}
+
+.name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(420px, 100%);
+  text-align: left;
+
+  .hint {
+    color: $muted;
+    font-size: 12px;
+  }
+
+  &.wanted .hint {
+    color: $gold;
+  }
+
+  &.inline {
+    width: min(360px, 100%);
+  }
+}
+
+.name-box {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 16px;
+  border: 2px solid $line;
+  border-radius: 14px;
+  background: $surface;
+
+  &:focus-within {
+    border-color: $accent;
+  }
+
+  .wanted & {
+    border-color: $gold;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-size: 18px;
+    font-weight: 700;
+
+    &::placeholder {
+      color: #5e5b74;
+    }
+  }
+
+  .count {
+    color: $muted;
+    font-size: 12px;
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+  padding-top: 10px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 220px;
+  padding: 26px 28px;
+  border: 1.5px solid $line;
+  border-radius: 24px;
+  background: rgba(20, 20, 31, 0.92);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+
+  &:hover,
+  &:focus {
+    border-color: $accent;
+    background: rgba(255, 79, 160, 0.1);
+  }
+
+  b {
+    font-family: $font-display;
+    font-size: 26px;
+    font-weight: 800;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .card-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: $accent;
+    color: $bg;
+    font-size: 26px;
+
+    &.dark {
+      background: $surface-2;
+      color: $text;
+    }
+  }
+
+  .card-index {
+    color: #5e5b74;
+    font-family: $font-pixel;
+    font-size: 10px;
+  }
+
+  .card-text {
+    color: $muted;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .card-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    font-size: 13px;
+
+    app-multi-icon {
+      color: $gold;
+    }
+  }
+}
+
+// ---- The host's and the guest's screens (MP02, MP03) ----
+
+.party {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 456px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 24px 48px;
+  width: 100%;
+  max-width: 1180px;
+  height: 100%;
+  max-height: 820px;
+  padding: 40px 48px 32px;
+}
+
+.party-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.where {
+  color: $muted;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.online-pill,
+.guest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: $font-pixel;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.online-pill {
+  background: $ok;
+  color: $bg;
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: $bg;
+  }
+}
+
+.guest-pill {
+  border: 1px solid $line;
+  background: $surface;
+}
+
+.code-card,
+.info-card {
+  display: flex;
+  gap: 24px;
+  padding: 22px 24px;
+  border: 1px solid $line;
+  border-radius: 22px;
+  background: rgba(20, 20, 31, 0.9);
+}
+
+.code-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.code-boxes {
+  position: relative;
+  display: flex;
+  gap: 10px;
+
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 60px;
+    border: 2px solid $line;
+    border-radius: 10px;
+    background: $surface-2;
+    font-family: $font-pixel;
+    font-size: 20px;
+  }
+
+  &.host .box {
+    border-color: $accent;
+  }
+
+  &.ok .box {
+    border-color: $ok;
+  }
+
+  &.bad .box {
+    border-color: $bad;
+  }
+
+  .box.cursor {
+    border-color: $accent;
+    box-shadow: 0 0 0 3px rgba(255, 79, 160, 0.25);
+  }
+
+  &.small .box {
+    width: 40px;
+    height: 46px;
+    font-size: 15px;
+  }
+
+  // The typing: one input over the six boxes, unseen
+  .code-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    opacity: 0;
+    font-size: 16px;
+    cursor: text;
+  }
+
+  &:has(.code-input:focus) .box.cursor {
+    animation: blink 1s steps(2) infinite;
+  }
+}
+
+@keyframes blink {
+  50% {
+    box-shadow: none;
+  }
+}
+
+.link-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: $muted;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  .or {
+    color: $muted;
+    font-size: 13px;
+  }
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid $accent;
+  border-radius: 999px;
+  background: rgba(255, 79, 160, 0.1);
+  font-size: 14px;
+  font-weight: 700;
+
+  &.dark {
+    border: 1px solid $line;
+    background: $surface;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+.qr-help {
+  margin: 0;
+  color: $muted;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.qr {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+
+  svg {
+    width: 150px;
+    height: 150px;
+    border-radius: 6px;
+
+    rect {
+      fill: white;
+    }
+
+    path {
+      fill: #0a0a12;
+    }
+  }
+
+  figcaption {
+    color: $muted;
+    font-size: 12px;
+  }
+}
+
+.info-card {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid $line;
+  font-size: 14px;
+
+  app-multi-icon {
+    color: $gold;
+    font-size: 18px;
+  }
+
+  > span:last-child {
+    color: $muted;
+  }
+}
+
+.info-note,
+.side-note,
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: $muted;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.party-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.players-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+
+  h3 {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  .tally {
+    color: $accent;
+    font-family: $font-pixel;
+    font-size: 12px;
+  }
+}
+
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 10px 14px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: rgba(20, 20, 31, 0.9);
+
+  &.me {
+    border-color: rgba(255, 79, 160, 0.5);
+    background: rgba(255, 79, 160, 0.1);
+  }
+
+  &.free {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .who {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+
+    b {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: $font-display;
+      font-size: 18px;
+    }
+  }
+
+  .sub {
+    overflow: hidden;
+    color: $muted;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: $muted;
+    font-size: 12px;
+    white-space: nowrap;
+
+    i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: $gold;
+    }
+
+    &.ok i {
+      background: $ok;
+    }
+  }
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: $surface-2;
+  --sprite-scale: 0.5;
+
+  &.big {
+    width: 64px;
+    height: 64px;
+    --sprite-scale: 0.62;
+  }
+
+  &.empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: $muted;
+    font-size: 20px;
+  }
+}
+
+.host-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: $gold;
+  color: $bg;
+  font-family: $font-pixel;
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.party-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 14px;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: $accent;
+  color: $bg;
+  font-family: $font-display;
+  font-size: 16px;
+  font-weight: 800;
+
+  &:disabled {
+    opacity: 0.45;
+  }
+
+  &.ghost {
+    border: 1.5px solid $line;
+    background: transparent;
+    color: $text;
+  }
+
+  &.danger-ghost {
+    border: 2px solid $bad;
+    background: rgba(255, 107, 107, 0.08);
+    color: $bad;
+  }
+}
+
+// The guest: the steps, the preview
+.steps {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #5e5b74;
+    font-size: 15px;
+
+    &.done {
+      color: $text;
+
+      .step-icon {
+        border-color: $ok;
+        color: $ok;
+      }
+    }
+
+    &.now {
+      color: $text;
+      font-weight: 700;
+
+      .step-icon {
+        border-color: $gold;
+        color: $gold;
+      }
+    }
+  }
+
+  .step-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px dashed #5e5b74;
+    border-radius: 50%;
+    font-size: 13px;
+  }
+}
+
+.preview {
+  align-self: start;
+  padding: 22px 24px;
+  border: 1px solid $line;
+  border-radius: 24px;
+  background: rgba(20, 20, 31, 0.9);
+
+  .preview-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 6px;
+
+    .who {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+
+      b {
+        font-family: $font-display;
+        font-size: 22px;
+      }
+
+      .sub {
+        color: $muted;
+        font-size: 13px;
+      }
+    }
+  }
+
+  .players.compact .player {
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+
+  .placeholder {
+    margin: 0;
+    color: $muted;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .note {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 200, 61, 0.1);
+    color: #f1dfae;
+  }
+}
+
+// ---- The errors (MP04) ----
+
+.error-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 10, 18, 0.6);
+}
+
+.error-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(520px, 100%);
+  padding: 28px;
+  border: 1px solid rgba(255, 107, 107, 0.35);
+  border-radius: 24px;
+  background: $surface;
+  animation: multi-in 0.2s ease-out;
+
+  &.warn {
+    border-color: rgba(255, 200, 61, 0.35);
+
+    .err-icon {
+      background: rgba(255, 200, 61, 0.14);
+      color: $gold;
+    }
+  }
+
+  &.info {
+    border-color: rgba(111, 168, 255, 0.35);
+
+    .err-icon {
+      background: rgba(111, 168, 255, 0.14);
+      color: #6fa8ff;
+    }
+  }
+
+  h3 {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 26px;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 0;
+    color: $muted;
+    font-size: 15px;
+    line-height: 1.5;
+
+    &.small {
+      font-size: 12px;
+    }
+  }
+
+  .err-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(255, 107, 107, 0.14);
+    color: $bad;
+    font-size: 22px;
+  }
+}
+
+.err-actions {
+  display: flex;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border: 1.5px solid $line;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 700;
+
+  &.primary {
+    border: 0;
+    background: $accent;
+    color: $bg;
+  }
+}
+
+.full-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .seat {
+    width: 44px;
+    height: 44px;
+    border: 1.5px solid rgba(255, 200, 61, 0.4);
+    border-radius: 10px;
+    background: rgba(255, 200, 61, 0.12);
+  }
+
+  b {
+    color: $gold;
+    font-family: $font-pixel;
+    font-size: 12px;
+  }
+}
+
+.versions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: $muted;
+
+  .ver {
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: $surface-2;
+    color: $text;
+    font-size: 14px;
+
+    b {
+      margin-left: 6px;
+      color: #6fa8ff;
+      font-family: $font-pixel;
+      font-size: 11px;
+    }
+  }
+}
+
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  .device {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: $surface-2;
+    font-size: 14px;
+  }
+
+  i {
+    width: 28px;
+    height: 2px;
+    background: $bad;
+  }
+
+  .broken {
+    color: $bad;
+  }
+}
+
+// ---- Touch screens: no keyboard hints ----
+
+@media (hover: none) and (pointer: coarse) {
+  .keys {
+    display: none !important;
+  }
+}
+
+// ---- Phones in landscape (short screens: L-MP02, L-MP03) ----
+
+@media #{$landscape} {
+  .multi {
+    padding: calc(var(--safe-top) + 8px) max(12px, var(--safe-right))
+      max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  .lead {
+    font-size: 12px;
+  }
+
+  .choice {
+    gap: 8px;
+
+    .lead {
+      display: none;
+    }
+
+    .keys {
+      display: none;
+    }
+  }
+
+  .name-field .hint {
+    display: none;
+  }
+
+  .name-box {
+    height: 44px;
+  }
+
+  .cards {
+    gap: 12px;
+    padding-top: 4px;
+  }
+
+  .card {
+    gap: 6px;
+    min-height: 0;
+    padding: 14px 18px;
+    border-radius: 18px;
+
+    b {
+      font-size: 18px;
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      font-size: 20px;
+    }
+
+    .card-text {
+      font-size: 12px;
+    }
+
+    .card-note {
+      display: none;
+    }
+  }
+
+  .party {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    gap: 8px 20px;
+    max-height: none;
+    padding: 0 4px;
+  }
+
+  .party-main {
+    gap: 8px;
+  }
+
+  .party.join .lead,
+  .where {
+    display: none;
+  }
+
+  .party:not(.join) .lead {
+    display: none;
+  }
+
+  .code-card,
+  .info-card {
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+
+  .code-side {
+    gap: 8px;
+  }
+
+  .code-boxes {
+    gap: 6px;
+
+    .box {
+      width: 38px;
+      height: 44px;
+      font-size: 15px;
+    }
+  }
+
+  .link-line {
+    display: none;
+  }
+
+  .pill-btn {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .qr svg {
+    width: 110px;
+    height: 110px;
+  }
+
+  .qr figcaption {
+    display: none;
+  }
+
+  .info-card {
+    padding: 4px 14px;
+
+    .info-note {
+      display: none;
+    }
+  }
+
+  .info-row {
+    padding: 6px 0;
+    border: 0;
+    font-size: 12px;
+  }
+
+  .players-head h3 {
+    font-size: 17px;
+  }
+
+  .players {
+    gap: 6px;
+  }
+
+  .player {
+    gap: 10px;
+    min-height: 50px;
+    padding: 4px 10px;
+    border-radius: 12px;
+
+    .who b {
+      font-size: 15px;
+    }
+
+    .sub {
+      font-size: 11px;
+    }
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    --sprite-scale: 0.38;
+  }
+
+  .side-note,
+  .preview .note,
+  .preview .info-row {
+    display: none;
+  }
+
+  .preview {
+    padding: 12px 14px;
+  }
+
+  .steps {
+    gap: 4px;
+
+    li {
+      font-size: 12px;
+    }
+  }
+
+  .party-actions {
+    gap: 10px;
+  }
+
+  .cta {
+    height: 46px;
+    padding: 0 20px;
+    font-size: 14px;
+  }
+
+  .error-card {
+    gap: 8px;
+    padding: 16px 20px;
+
+    h3 {
+      font-size: 19px;
+    }
+
+    p {
+      font-size: 13px;
+    }
+
+    .err-icon {
+      display: none;
+    }
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+}
+
+// ---- Phones in portrait (the island prefers landscape, still usable) ----
+
+@media #{$portrait} {
+  .cards,
+  .party {
+    grid-template-columns: 1fr;
+  }
+
+  .party {
+    height: auto;
+    max-height: 100%;
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .code-card {
+    flex-direction: column;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+}
