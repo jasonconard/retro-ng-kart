@@ -48,8 +48,12 @@ export const KART_KEEP_ALIVE = 1000;
 export const WORLD_EVERY = 2000;
 /** The host pings every guest this often (ms) */
 export const PING_EVERY = 2000;
-/** Nothing heard from a player (or from the host) for this long: lost (ms) */
-export const LOST_AFTER = 20_000;
+/**
+ * Nothing heard from a guest for this long (its kart comes every second at least,
+ * its pong every 2 s): lost on the host's side, at once told to the others (an AI
+ * takes its kart in a race); close to HOST_SILENT, so both sides see it (ms)
+ */
+export const LOST_AFTER = 8000;
 /** Connecting (to the server, then to the host) gives up after this long (ms) */
 export const CONNECT_TIMEOUT = 15_000;
 
@@ -64,7 +68,7 @@ export const RECONNECT_WINDOW = 30_000;
 export const RECONNECT_EVERY = 2500;
 export const RECONNECT_TRY = 8000;
 /** A guest lost: its place (its id, its colour) kept this long for its return (ms) */
-export const RETURN_WINDOW = 30_000;
+export const RETURN_WINDOW = 45_000;
 /**
  * The party's timers stopped this long (the app in the background, a phone's
  * screen locked): nobody counted lost for that time, everyone given its chance (ms)
