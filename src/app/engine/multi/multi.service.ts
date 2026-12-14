@@ -13,15 +13,33 @@ import {
 import { joinLink } from "./multi-code";
 import { KART_KEEP_ALIVE, KART_RATE, NAME_KEY, NAME_MAX } from "./multi-config";
 import {
+  AiKart,
   KartLook,
   KartState,
   Presence,
+  RaceAnswer,
+  RaceMessage,
+  RaceOffer,
+  RaceProgress,
+  RaceSettings,
+  RaceSetup,
   WorldSync,
   cleanName,
   packKart,
 } from "./multi-protocol";
 import {
+  GridPlayer,
+  PROPOSAL_WINDOW,
+  RACE_RATE,
+  RaceLobby,
+  START_LEAD,
+  StartGate,
+  buildGrid,
+  startIn,
+} from "./multi-race";
+import {
   GuestSession,
+  HOST_ID,
   HostSession,
   JoinError,
   JoinFailure,
@@ -76,6 +94,53 @@ export interface PlayerSpot {
   y: number;
   rotation: number;
 }
+/** An invitation to a race, as a guest sees it (MP05) */
+export interface Invitation {
+  offer: RaceOffer;
+  /** The start, on this player's clock (performance.now, ms) */
+  deadline: number;
+  /** Its answer (null: none yet) */
+  mine: RaceAnswer | null;
+}
+
+/** A player on the host's lobby (MP06): its answer */
+export interface LobbyRow {
+  id: string;
+  name: string;
+  driver: string;
+  color: string;
+  /** host: the host itself; yes / no: its answer; wait: none yet */
+  status: "host" | "yes" | "no" | "wait";
+}
+
+/** The host's lobby (MP06): the race, its settings, its players' answers */
+export interface LobbyView {
+  course: string;
+  name: string;
+  settings: RaceSettings;
+  /** The start (performance.now, ms) */
+  deadline: number;
+  rows: LobbyRow[];
+  /** The grid's places */
+  places: number;
+}
+
+/** A guest's proposal, as the host sees it (MP07) */
+export interface Proposal {
+  from: string;
+  name: string;
+  driver: string;
+  course: string;
+  /** Its answer awaited until then (performance.now, ms) */
+  until: number;
+}
+
+/** The AIs for a race's grid: drawn by the island (its drivers), the players' drivers left out */
+export type AiPicker = (
+  count: number,
+  players: readonly string[]
+) => { name: string; look: KartLook }[];
+
 /** A toast's time on screen (ms), the toasts shown at most */
 const TOAST_TIME = 4000;
 const TOASTS_MAX = 3;
@@ -138,6 +203,23 @@ export class MultiService {
   /** A code to join, from a link (…/#/rejoindre/CODE): the hub opens it */
   readonly pendingCode = signal<string | null>(null);
 
+  // ---- The races together ----
+
+  /** A guest's invitation to a race (MP05), null: none */
+  readonly invitation = signal<Invitation | null>(null);
+  /** The host's lobby (MP06), null: none */
+  readonly lobby = signal<LobbyView | null>(null);
+  /** A guest's proposal to the host (MP07), null: none */
+  readonly proposal = signal<Proposal | null>(null);
+  /**
+   * The race run together now (from its grid to its end): the hub's page starts it,
+   * ends it when it goes back to null (the party still on: back to the island; the
+   * party over: the player finishes it alone)
+   */
+  readonly raceSetup = signal<RaceSetup | null>(null);
+  /** Its start, on this player's clock (performance.now, ms), once given */
+  readonly raceGoAt = signal<number | null>(null);
+
   private host: HostSession | null = null;
   private guest: GuestSession | null = null;
   private readonly buffers = new Map<string, KartBuffer>();
@@ -150,6 +232,17 @@ export class MultiService {
   private readonly emotes = new Map<string, EmoteShown>();
   /** This player's key in a party it joined (its place found again if lost) */
   private key = "";
+  /** The host's invitation running, its start's gate, its AIs' choice */
+  private raceLobby: RaceLobby | null = null;
+  private gate: StartGate | null = null;
+  private pickAis: AiPicker | null = null;
+  private places = 8;
+  /** The host's start given (performance.now, ms) */
+  private goAt: number | null = null;
+  /** The karts' progress in the race (their id) */
+  private readonly progress = new Map<string, RaceProgress>();
+  private aisAt = -Infinity;
+  private lastRace: RaceProgress | null = null;
   private readonly onVisible = () => {
     if (document.visibilityState === "visible") {
       this.host?.wake();
@@ -230,6 +323,16 @@ export class MultiService {
   /** A remote kart's states, as they came */
   buffer(id: string): KartBuffer | undefined {
     return this.buffers.get(id);
+  }
+
+  /** This player's id in its party ("h": the host) */
+  myId(): string {
+    return this.guest?.id ?? HOST_ID;
+  }
+
+  /** A kart's progress in the race run together (its id), null: not heard */
+  progressOf(id: string): RaceProgress | null {
+    return this.progress.get(id) ?? null;
   }
 
   setName(name: string) {
@@ -382,7 +485,8 @@ export class MultiService {
     rotation: number,
     speed: number,
     turn: number,
-    flags: number
+    flags: number,
+    race?: RaceProgress
   ) {
     const session = this.host ?? this.guest;
     if (!session || now - this.sentAt < 1000 / KART_RATE - 4) {
@@ -390,16 +494,450 @@ export class MultiService {
     }
     const state = packKart(now, x, y, z, rotation, speed, turn, flags);
     const last = this.lastSent;
+    const progress: RaceProgress | undefined = race
+      ? [Math.round(race[0] * 1000) / 1000, Math.round(race[1])]
+      : undefined;
+    const lastRace = this.lastRace;
     if (
       last &&
       now - this.sentAt < KART_KEEP_ALIVE &&
-      state.every((value, index) => index === 0 || value === last[index])
+      state.every((value, index) => index === 0 || value === last[index]) &&
+      progress?.[0] === lastRace?.[0] &&
+      progress?.[1] === lastRace?.[1]
     ) {
       return;
     }
     this.sentAt = now;
     this.lastSent = state;
-    session.sendKart(state);
+    this.lastRace = progress ?? null;
+    session.sendKart(state, progress);
+  }
+
+  // ---- The races together: the host ----
+
+  /**
+   * The host enters a circuit raced on the island: the others on the island invited
+   * (MP05), its lobby open (MP06). False when nobody can come (the race alone).
+   */
+  openLobby(
+    course: string,
+    name: string,
+    settings: RaceSettings,
+    places: number,
+    pickAis: AiPicker
+  ): boolean {
+    if (!this.host || this.raceLobby || this.raceSetup()) {
+      return false;
+    }
+    const invited = this.others()
+      .filter((player) => player.presence !== "race")
+      .map((player) => player.id);
+    if (invited.length === 0) {
+      return false;
+    }
+    this.proposal.set(null);
+    this.pickAis = pickAis;
+    this.places = places;
+    this.raceLobby = new RaceLobby(
+      course,
+      name,
+      settings,
+      invited,
+      performance.now()
+    );
+    this.lobbyChanged();
+    return true;
+  }
+
+  /** The host's settings for the race (its lobby) */
+  setLobbySettings(settings: RaceSettings) {
+    if (this.raceLobby) {
+      this.raceLobby.settings = settings;
+      this.lobbyChanged();
+    }
+  }
+
+  /** « Partir maintenant »: the race starts with those who said yes */
+  startNow() {
+    if (this.raceLobby) {
+      this.launchRace();
+    }
+  }
+
+  /** « Annuler la course »: the invitation called off */
+  cancelLobby() {
+    if (!this.raceLobby) {
+      return;
+    }
+    this.raceLobby = null;
+    this.lobby.set(null);
+    this.host?.sendRace({ t: "uninvite" });
+  }
+
+  /** « Pas maintenant »: a guest's proposal declined */
+  declineProposal() {
+    const proposal = this.proposal();
+    if (proposal) {
+      this.proposal.set(null);
+      this.host?.sendRace({ t: "declined" }, [proposal.from]);
+    }
+  }
+
+  /** « On y va tous »: the proposal taken (the host's page opens its lobby) */
+  takeProposal(): Proposal | null {
+    const proposal = this.proposal();
+    this.proposal.set(null);
+    return proposal;
+  }
+
+  /** This player's race loaded (its karts on the grid): ready to start */
+  raceReady() {
+    if (this.host) {
+      this.gate?.readyHost();
+      this.tickRace(performance.now());
+    } else {
+      this.guest?.sendRace({ t: "ready" });
+    }
+  }
+
+  /** The host's AIs (and the karts of the guests lost it drives): to the others racing */
+  publishAis(now: number, karts: AiKart[]) {
+    const host = this.host;
+    const setup = this.raceSetup();
+    if (!host || !setup || now - this.aisAt < 1000 / RACE_RATE - 4) {
+      return;
+    }
+    this.aisAt = now;
+    host.sendRace({ t: "ais", k: karts }, this.racingGuests(setup));
+  }
+
+  /**
+   * This player leaves the race run together (its results read, the pause's
+   * « Retour à l'île »): the host's leaving ends it for everybody
+   */
+  leaveRace() {
+    const setup = this.raceSetup();
+    if (!setup) {
+      return;
+    }
+    this.host?.sendRace({ t: "race-end" }, this.racingGuests(setup));
+    this.clearRace();
+  }
+
+  /** The race run together: its guests (the host's view), for « X roule encore » */
+  racingGuests(setup = this.raceSetup()): string[] {
+    return (setup?.grid ?? [])
+      .filter((slot) => !slot.ai && slot.id !== HOST_ID)
+      .map((slot) => slot.id);
+  }
+
+  // ---- The races together: a guest ----
+
+  /** « Je viens » / « Rester sur l'île » */
+  answer(yes: boolean) {
+    const invitation = this.invitation();
+    if (!invitation || !this.guest) {
+      return;
+    }
+    this.guest.sendRace({ t: "answer", yes });
+    this.invitation.set(yes ? { ...invitation, mine: "yes" } : null);
+  }
+
+  /** A guest at a circuit's entrance proposes it to the host (MP07) */
+  propose(course: string, name: string) {
+    if (!this.guest || this.reconnectUntil() !== null) {
+      return;
+    }
+    this.guest.sendRace({ t: "propose", course });
+    this.toast(
+      `Proposition envoyée à ${this.hostName()} : ${name}`,
+      PLAYER_COLORS[0]
+    );
+  }
+
+  // ---- The races together: their messages ----
+
+  private raced(from: string, message: RaceMessage) {
+    const now = performance.now();
+    switch (message.t) {
+      case "invite": {
+        // (the race already on for this player: nothing to answer)
+        if (this.raceSetup()) {
+          break;
+        }
+        const was = this.invitation();
+        this.invitation.set({
+          offer: message.offer,
+          deadline: now + message.offer.left,
+          mine: was?.offer.course === message.offer.course ? was.mine : null,
+        });
+        break;
+      }
+      case "uninvite": {
+        const was = this.invitation();
+        this.invitation.set(null);
+        if (was?.mine === "yes" && !this.raceSetup()) {
+          this.toast(`${this.hostName()} a annulé la course`, BAD);
+        }
+        break;
+      }
+      case "declined": {
+        this.toast(`${this.hostName()} ne peut pas maintenant`, BAD);
+        break;
+      }
+      case "race": {
+        this.invitation.set(null);
+        this.progress.clear();
+        this.raceGoAt.set(null);
+        this.raceSetup.set(message.setup);
+        break;
+      }
+      case "go": {
+        if (this.raceSetup()) {
+          this.raceGoAt.set(now + message.in);
+        }
+        break;
+      }
+      case "ais": {
+        for (const kart of message.k) {
+          this.pushKart(kart.id, kart.s, now);
+          this.progress.set(kart.id, kart.r);
+        }
+        break;
+      }
+      case "race-end": {
+        if (this.raceSetup()) {
+          this.toast(
+            `${this.hostName()} a clos la course · retour sur l'île`,
+            PLAYER_COLORS[0]
+          );
+          this.clearRace();
+        }
+        break;
+      }
+      case "answer": {
+        this.answered(from, message.yes);
+        break;
+      }
+      case "propose": {
+        this.proposed(from, message.course);
+        break;
+      }
+      case "ready": {
+        this.readied(from, now);
+        break;
+      }
+    }
+  }
+
+  private answered(from: string, yes: boolean) {
+    const lobby = this.raceLobby;
+    if (!lobby?.answer(from, yes)) {
+      return;
+    }
+    if (!yes) {
+      const player = this.players().find((p) => p.id === from);
+      if (player) {
+        this.toast(`${player.name} reste sur l'île`, "#8a8696");
+      }
+    }
+    this.lobbyChanged();
+  }
+
+  private proposed(from: string, course: string) {
+    const player = this.players().find((p) => p.id === from);
+    if (!player || !this.host) {
+      return;
+    }
+    // (busy: a race already offered or run, a proposal already shown)
+    if (this.raceLobby || this.raceSetup() || this.proposal()) {
+      this.host.sendRace({ t: "declined" }, [from]);
+      return;
+    }
+    this.proposal.set({
+      from,
+      name: player.name,
+      driver: player.look.driver,
+      course,
+      until: performance.now() + PROPOSAL_WINDOW,
+    });
+  }
+
+  private readied(from: string, now: number) {
+    if (this.gate) {
+      this.gate.ready(from);
+      this.tickRace(now);
+      return;
+    }
+    // (loaded after the start was given: the time left)
+    const host = this.host;
+    if (host && this.goAt !== null && this.raceSetup()) {
+      host.sendRace(
+        {
+          t: "go",
+          in: startIn(Math.max(0, this.goAt - now), host.pingOf(from)),
+        },
+        [from]
+      );
+    }
+  }
+
+  /** The invitation's time up, or everybody answered: off with those coming */
+  private launchRace() {
+    const lobby = this.raceLobby;
+    const host = this.host;
+    if (!lobby || !host) {
+      return;
+    }
+    this.raceLobby = null;
+    this.lobby.set(null);
+    const others = this.others();
+    const coming = lobby
+      .coming()
+      .filter((id) => others.some((p) => p.id === id));
+    const players: GridPlayer[] = [
+      { id: HOST_ID, name: this.name() || "Hôte", look: this.look() },
+      ...coming.map((id) => {
+        const player = others.find((p) => p.id === id);
+        return {
+          id,
+          name: player?.name ?? "?",
+          look: player?.look ?? this.look(),
+        };
+      }),
+    ];
+    const free = Math.max(0, this.places - players.length);
+    const ais =
+      lobby.settings.ai && free > 0
+        ? (this.pickAis?.(
+            free,
+            players.map((p) => p.look.driver)
+          ) ?? [])
+        : [];
+    const setup: RaceSetup = {
+      course: lobby.course,
+      settings: { ...lobby.settings },
+      grid: buildGrid(players, lobby.settings, this.places, ais),
+    };
+    // (the others: their invitation closed, they stay on the island)
+    const left = lobby.guests.filter((id) => !coming.includes(id));
+    if (left.length > 0) {
+      host.sendRace({ t: "uninvite" }, left);
+    }
+    host.sendRace({ t: "race", setup }, coming);
+    this.progress.clear();
+    this.gate = new StartGate(coming, performance.now());
+    this.goAt = null;
+    this.raceGoAt.set(null);
+    this.raceSetup.set(setup);
+  }
+
+  /** The host's lobby and start, a guest's invitation's time, each tick of the party */
+  private tickRace(now: number) {
+    const others = this.others();
+    const lobby = this.raceLobby;
+    if (lobby) {
+      // (the guests gone meanwhile: not waited for)
+      for (const id of lobby.guests) {
+        if (!others.some((p) => p.id === id)) {
+          lobby.drop(id);
+          this.lobbyChanged();
+        }
+      }
+      if (lobby.due(now)) {
+        this.launchRace();
+      }
+    }
+    const proposal = this.proposal();
+    if (proposal && now > proposal.until) {
+      this.declineProposal();
+    }
+    const invitation = this.invitation();
+    if (invitation?.mine === null && now > invitation.deadline + 1000) {
+      this.invitation.set(null);
+    }
+    const gate = this.gate;
+    const setup = this.raceSetup();
+    const host = this.host;
+    if (!gate || !setup || !host) {
+      return;
+    }
+    for (const id of this.racingGuests(setup)) {
+      if (!others.some((p) => p.id === id)) {
+        gate.drop(id);
+      }
+    }
+    if (gate.open(now)) {
+      this.gate = null;
+      this.goAt = now + START_LEAD;
+      for (const id of this.racingGuests(setup)) {
+        host.sendRace({ t: "go", in: startIn(START_LEAD, host.pingOf(id)) }, [
+          id,
+        ]);
+      }
+      this.raceGoAt.set(this.goAt);
+    }
+  }
+
+  /** The lobby's view (MP06) told, the invitation sent again */
+  private lobbyChanged() {
+    const lobby = this.raceLobby;
+    if (!lobby) {
+      this.lobby.set(null);
+      return;
+    }
+    const others = this.others();
+    const rows: LobbyRow[] = [
+      {
+        id: HOST_ID,
+        name: this.name() || "Hôte",
+        driver: this.look().driver,
+        color: this.colorOf(HOST_ID),
+        status: "host",
+      },
+      ...lobby.guests.map((id): LobbyRow => {
+        const player = others.find((p) => p.id === id);
+        return {
+          id,
+          name: player?.name ?? "?",
+          driver: player?.look.driver ?? "",
+          color: this.colorOf(id),
+          status: lobby.answerOf(id) ?? "wait",
+        };
+      }),
+    ];
+    this.lobby.set({
+      course: lobby.course,
+      name: lobby.name,
+      settings: { ...lobby.settings },
+      deadline: lobby.deadline,
+      rows,
+      places: this.places,
+    });
+    this.host?.sendRace(
+      { t: "invite", offer: lobby.offer(performance.now()) },
+      lobby.guests
+    );
+  }
+
+  /** The race run together over (or never begun) */
+  private clearRace() {
+    this.raceLobby = null;
+    this.gate = null;
+    this.goAt = null;
+    this.lobby.set(null);
+    this.progress.clear();
+    this.raceGoAt.set(null);
+    this.raceSetup.set(null);
+  }
+
+  private pushKart(id: string, state: KartState, now: number) {
+    let buffer = this.buffers.get(id);
+    if (!buffer) {
+      buffer = new KartBuffer();
+      this.buffers.set(id, buffer);
+    }
+    buffer.push(state, now);
   }
 
   // ---- The party running ----
@@ -425,27 +963,35 @@ export class MultiService {
     }
     this.host?.tick();
     this.guest?.tick();
+    this.tickRace(now);
   }
 
   private listener(): SessionListener {
     return {
       players: (players) => {
         this.players.set(players);
-        // (the karts gone: their states with them)
+        // (the karts gone: their states with them; not those of the race run
+        // together: its AIs, its players lost an AI drives)
+        const grid = this.raceSetup()?.grid ?? [];
         for (const id of this.buffers.keys()) {
-          if (!players.some((player) => player.id === id)) {
+          if (
+            !players.some((player) => player.id === id) &&
+            !grid.some((slot) => slot.id === id)
+          ) {
             this.buffers.delete(id);
           }
         }
-      },
-      kart: (id, state) => {
-        let buffer = this.buffers.get(id);
-        if (!buffer) {
-          buffer = new KartBuffer();
-          this.buffers.set(id, buffer);
+        if (this.raceLobby) {
+          this.lobbyChanged();
         }
-        buffer.push(state, performance.now());
       },
+      kart: (id, state, race) => {
+        this.pushKart(id, state, performance.now());
+        if (race) {
+          this.progress.set(id, race);
+        }
+      },
+      race: (from, message) => this.raced(from, message),
       emote: (id, emote) => this.emoted(id, emote),
       world: (world) => this.followWorld(world),
       notice: (notice) => this.noticed(notice),
@@ -492,12 +1038,28 @@ export class MultiService {
   private noticed(notice: MultiNotice) {
     const player = this.players().find((p) => p.name === notice.name);
     const color = player ? this.colorOf(player.id) : PLAYER_COLORS[2];
+    // (a player of the race run together: an AI drives its kart meanwhile)
+    const racing = this.raceSetup()?.grid.some(
+      (slot) => !slot.ai && slot.name === notice.name
+    );
     if (notice.kind === "joined") {
       this.toast(`${notice.name} a rejoint la partie`, color);
       return;
     }
     if (notice.kind === "back") {
-      this.toast(`${notice.name} est revenu : il reprend sa place`, color);
+      this.toast(
+        racing
+          ? `${notice.name} est revenu : il reprend son kart`
+          : `${notice.name} est revenu : il reprend sa place`,
+        racing ? GOOD : color
+      );
+      return;
+    }
+    if (notice.reason === "lost" && racing) {
+      this.toast(
+        `${notice.name} ne répond plus : une IA conduit son kart`,
+        BAD
+      );
       return;
     }
     const text = {
@@ -524,8 +1086,13 @@ export class MultiService {
     this.role.set("none");
     this.code.set("");
     this.lastSent = null;
+    this.lastRace = null;
     this.sentAt = -Infinity;
     this.joining.set(null);
+    // (a race together: the player finishes it alone; an invitation: gone)
+    this.invitation.set(null);
+    this.proposal.set(null);
+    this.clearRace();
     this.clock.release();
     this.lastEnd.set(end);
     const bad = BAD;
