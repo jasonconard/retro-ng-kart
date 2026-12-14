@@ -10,6 +10,7 @@ import {
   Vector2,
   WebGLProgramParametersWithUniforms,
 } from "three";
+import { GRAIN_ALONG } from "../world/lowpoly";
 
 /**
  * Pixel-art materials on a few props' faces (an essay, Gorge rouage's: the mine's
@@ -19,11 +20,13 @@ import {
  * No texture coordinates: a face marked with a material (`hubMaterial`, a vertex
  * attribute: the LowPolyBuilder's `material` or `materialOf` when it was built; 0
  * none) is projected along its normal's main axis (a one-sample triplanar), from its
- * place in its model (turning with a gear, rolling with a wagon), scaled to world px
- * (GRAIN_PX world px a texel). The motifs (tools/hub/gorge_textures.py: 32 x 32, a
+ * place at rest in its model (so turning with a gear, rolling with a wagon), scaled to
+ * world px (GRAIN_PX world px a texel); the wood's along the face's length (GRAIN_ALONG:
+ * a post's grain up it, a beam's along it). The motifs (tools/hub/gorge_textures.py: 32 x 32, a
  * layer each of one texture array, repeating, mipmapped) are their luminance over its
  * mean: the face's color times a factor round 1 (mixed toward 1 by the strength), its
- * colors kept. Crisp up close (nearest), smooth afar (the mipmaps: their mean is 1,
+ * colors kept, and on the darkest colors a little added too (GRAIN_DARK: a wagon's
+ * near-black iron would keep no rivet otherwise). Crisp up close (nearest), smooth afar (the mipmaps: their mean is 1,
  * the plain color), faded out as a texel gets under ~a screen pixel (no shimmer). The
  * glowing parts keep their light. One texture read more per fragment of a marked face,
  * none elsewhere (nor on the ground)
@@ -48,6 +51,16 @@ const LAYERS = 6;
 export const GRAIN_PX = 0.6;
 /** How much the motif shows (0: the plain color, 1: its full contrast) */
 export const GRAIN_STRENGTH = 0.7;
+/**
+ * On the dark colors, the motif's swing added as well (linear light, at most): its
+ * relief on a near-black iron, faded out over GRAIN_DARK_UNDER (linear luminance)
+ */
+export const GRAIN_DARK = 0.12;
+export const GRAIN_DARK_UNDER = 0.12;
+/** The materials whose motif runs along the face's length (the LowPolyBuilder's) */
+export const GRAIN_ALONG_MATERIALS: ReadonlySet<number> = new Set([
+  MATERIAL.wood,
+]);
 
 /** Until the image is loaded: one grey texel, a factor of 1 (no grain) */
 function plain(): DataArrayTexture {
@@ -119,8 +132,9 @@ export function disposeHubMaterials() {
 }
 
 /**
- * The grain on a prop material drawing variant parts (PART_VERTEX's: its `hubModel`,
- * and `float hubBit =` after the parts' own motions): chained after its own patch
+ * The grain on a prop material drawing variant parts (PART_VERTEX's: its `hubModel`
+ * and `// HUB_VERTEX`): chained after its own patch, the motions of its parts
+ * whatever they are (read from the model at rest)
  */
 export function withMaterialGrain(extra: {
   key: string;
@@ -148,17 +162,14 @@ function patchMaterialGrain(shader: WebGLProgramParametersWithUniforms) {
       varying vec3 vHubGrain;
       void main() {`
     )
-    // (its place in its model once moved: the motif turning with a gear, rolling
-    // with a wagon; in world px: the instance's scale)
-    .replace(
-      "float hubBit =",
-      `vec3 hubGrainP = transformed;
-      float hubBit =`
-    )
+    // (its place at rest in its model, `position`, never the moved one: the motif
+    // stuck to the face, turning with a gear, rolling with a wagon, whatever moved
+    // it before. The moved place would draw the motif where the face is, still on
+    // the screen while the part turns under it. In world px: the instance's scale)
     .replace(
       "// HUB_VERTEX",
       `vHubMaterial = hubMaterial;
-      vHubGrain = hubGrainP * length(hubModel[0].xyz);
+      vHubGrain = position * length(hubModel[0].xyz);
       // HUB_VERTEX`
     );
   shader.fragmentShader = shader.fragmentShader
@@ -176,6 +187,9 @@ function patchMaterialGrain(shader: WebGLProgramParametersWithUniforms) {
       vec3 hubGrainDx = dFdx(vHubGrain);
       vec3 hubGrainDy = dFdy(vHubGrain);
       if (vHubMaterial > 0.5 && hubGlow < 0.5 && uHubGrain.y > 0.0) {
+        // (its layer; its motif turned a quarter, along the face's length)
+        float hubGrainAlong = step(${(GRAIN_ALONG - 0.5).toFixed(1)}, vHubMaterial);
+        float hubGrainLayer = vHubMaterial - ${GRAIN_ALONG.toFixed(1)} * hubGrainAlong - 1.0;
         // (projected along the facet's main axis: its normal in the model)
         vec3 hubGrainN = abs(cross(hubGrainDx, hubGrainDy));
         vec2 hubGrainUv = vHubGrain.xz;
@@ -190,6 +204,11 @@ function patchMaterialGrain(shader: WebGLProgramParametersWithUniforms) {
           hubGrainDu = hubGrainDx.yz;
           hubGrainDv = hubGrainDy.yz;
         }
+        if (hubGrainAlong > 0.5) {
+          hubGrainUv = hubGrainUv.yx;
+          hubGrainDu = hubGrainDu.yx;
+          hubGrainDv = hubGrainDv.yx;
+        }
         hubGrainUv *= uHubGrain.x;
         hubGrainDu *= uHubGrain.x;
         hubGrainDv *= uHubGrain.x;
@@ -198,8 +217,12 @@ function patchMaterialGrain(shader: WebGLProgramParametersWithUniforms) {
         float hubGrainK = uHubGrain.y * (1.0 - smoothstep(0.8, 2.5, hubGrainFoot));
         if (hubGrainK > 0.0) {
           float hubGrainF = textureGrad(uHubMaterials,
-            vec3(hubGrainUv, vHubMaterial - 1.0), hubGrainDu, hubGrainDv).r * 2.0;
-          diffuseColor.rgb *= mix(1.0, hubGrainF, hubGrainK);
+            vec3(hubGrainUv, hubGrainLayer), hubGrainDu, hubGrainDv).r * 2.0;
+          // (on the darkest colors, its swing added too: their relief kept)
+          float hubGrainDark = 1.0 - smoothstep(0.0, ${GRAIN_DARK_UNDER.toFixed(3)},
+            dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+          diffuseColor.rgb = max(diffuseColor.rgb * mix(1.0, hubGrainF, hubGrainK)
+            + (hubGrainF - 1.0) * hubGrainK * hubGrainDark * ${GRAIN_DARK.toFixed(3)}, 0.0);
         }
       }
       // HUB_ALBEDO`

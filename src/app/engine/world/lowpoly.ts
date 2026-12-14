@@ -83,6 +83,12 @@ export type PropBuilder = (
 export const SUN = new Vector3(-0.45, -0.55, 0.7).normalize();
 export const AMBIENT = 0.55;
 export const DIFFUSE = 0.6;
+/**
+ * (hub) Added to a face's pixel-art material (its `hubMaterial`) when its motif runs
+ * across the projection (LowPolyBuilder.grainAlong): over any material's number
+ */
+export const GRAIN_ALONG = 8;
+const NO_MATERIALS: ReadonlySet<number> = new Set();
 
 const WOOD = "#8a5a2b";
 const WOOD_DARK = "#5e3a1c";
@@ -122,6 +128,12 @@ export class LowPolyBuilder {
    */
   material = 0;
   materialOf: Readonly<Record<string, number>> | null = null;
+  /**
+   * (hub) The materials whose motif runs along a face's length (the wood's grain up a
+   * post, along a beam): their faces longer across the shader's projection marked
+   * + GRAIN_ALONG, the motif turned a quarter there (hub-materials.ts)
+   */
+  grainAlong: ReadonlySet<number> = NO_MATERIALS;
   /** Each vertex's material, from the first face that had one (null: none yet) */
   private materials: number[] | null = null;
 
@@ -899,7 +911,10 @@ export class LowPolyBuilder {
       (this.albedo && bright ? 2 : 0);
     const g = Math.min(top, this.color.g * shade * gain);
     const bl = Math.min(top, this.color.b * shade * gain);
-    const material = bright ? 0 : (this.materialOf?.[color] ?? this.material);
+    let material = bright ? 0 : (this.materialOf?.[color] ?? this.material);
+    if (this.grainAlong.has(material) && grainAcross(a, b, c, normal)) {
+      material += GRAIN_ALONG;
+    }
     if (material !== 0 && !this.materials) {
       this.materials = Array.from<number>({ length: this.vertexCount }).fill(0);
     }
@@ -907,6 +922,24 @@ export class LowPolyBuilder {
     this.positions.push(...a, ...b, ...c);
     this.colors.push(r, g, bl, r, g, bl, r, g, bl);
   }
+}
+
+/**
+ * Whether a face is longer along the second axis of its grain's projection (the
+ * shader's: along its normal's main axis, z: (x, y), x: (y, z), y: (x, z)) than along
+ * the first, its motif to be turned a quarter to run along it
+ */
+function grainAcross(a: Vec, b: Vec, c: Vec, normal: Vector3): boolean {
+  const n = [Math.abs(normal.x), Math.abs(normal.y), Math.abs(normal.z)];
+  let axes: [number, number] = [0, 2];
+  if (n[2] >= Math.max(n[0], n[1])) {
+    axes = [0, 1];
+  } else if (n[0] >= n[1]) {
+    axes = [1, 2];
+  }
+  const extent = (k: number) =>
+    Math.max(a[k], b[k], c[k]) - Math.min(a[k], b[k], c[k]);
+  return extent(axes[1]) > extent(axes[0]);
 }
 
 /** All the props of a circuit in one mesh */

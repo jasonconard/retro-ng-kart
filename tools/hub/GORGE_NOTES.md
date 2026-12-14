@@ -1151,8 +1151,8 @@ galleries are unchanged (no .py of the island touched, no new type, no new face)
 - **The engine** (hub-materials.ts): a `DataArrayTexture` (R8, 6 layers, RepeatWrapping,
   NearestFilter up close, LinearMipmapLinearFilter afar: no atlas seams, no moiré);
   `withMaterialGrain` chains onto a parts material (worksMaterial, mineMaterial, a new
-  houseMaterial for `gorgehouse`): the vertex shader keeps the vertex's place in its
-  model after its motion (`hubGrainP`, before `float hubBit =`) scaled to world px; the
+  houseMaterial for `gorgehouse`): the vertex shader keeps the vertex's place at rest in
+  its model (`position`, see the fix below) scaled to world px; the
   fragment (HUB_ALBEDO) picks the face's main axis from the derivatives, reads one texel
   with textureGrad (the derivatives out of the branch) and multiplies the albedo by
   mix(1, 2 × texel, 0.7 × fade), the fade by the texels a screen pixel spans (0.8 to
@@ -1169,16 +1169,32 @@ galleries are unchanged (no .py of the island touched, no new type, no new face)
   included: one texture read on the marked faces only); `materialGrain: false` in a
   profile turns it off (no image loaded, the branch skipped).
 - **Spec**: hub-materials.spec.ts (which models carry which materials, none on the
-  steam, never on a glowing face).
+  steam, never on a glowing face; the grain read from the model at rest in every
+  grained material's vertex shader; the wood's grain along posts and beams).
 - **To extend**: give a `materialOf` table (or `b.material = ...`) to the other
   builders (the stack, the boiler, the tower-houses' stone, the wheel, the stands), the
   rock (t14) to the gorge's boulders and the mine's walls (they are `gorgemine` already:
   add MINE_ROCK to MINE_GRAIN), and `withMaterialGrain` to any other material drawing
-  parts. Not yet good: the wood's grain runs across the vertical posts (the projection
-  keeps the motif's rows horizontal on every wall); the iron is so dark the rivets hardly
-  show; the motifs' scale (0.6 px a texel) is one for all.
+  parts. Still one scale for all the motifs (0.6 px a texel).
+- **Fix: the grain stood still on the turning gears.** The vertex shader read the grain
+  from the place *after* the motion (`transformed` once turned): a motif computed from
+  where the face now is is fixed in the model's frame, so it stayed put on the screen
+  while the teeth turned through it (same on the wagon, the lift's cage, the pistons).
+  The attributes were right (`hubTurn` on every brass vertex: zeroing it stops the
+  gears). Now `vHubGrain = position * scale` (the rest pose, no ordering against the
+  motions' text left), any motion carrying it; spec'd on the four materials' assembled
+  shaders.
+- **Wood along its length**: LowPolyBuilder.grainAlong (the hub's props: wood) adds
+  GRAIN_ALONG (8) to a face's material when it is longer along its projection's second
+  axis; the shader turns the motif a quarter there: the posts' grain up them, the beams'
+  along them (bricks and plates as drawn).
+- **Dark colors**: under a linear luminance of 0.12, the motif's swing is also *added*
+  (at most 0.12 × (texel - 1) × strength): the wagons' near-black iron keeps its rivets,
+  the mean unchanged.
 
 Captures (main checkout, 0.5 scale): docs/nuit/gorge-rouage/texture-*.jpg (avant / apres:
 engrenages-pres, engrenages-moyen, mine-entree, mine-galerie, mine-wagonnets, mine-nuit,
 fonderie-pres, fonderie-moyen; mine-galerie-telephone with the phone profile).
+After the fix: docs/nuit/gorge-rouage/grain-fix-*.jpg (engrenages-t0/t5 5 s apart, the
+plates turning with the gears; wagonnet-roule-t0/t3; monte-charge-t0/t5; mine-poteau).
 

@@ -36,7 +36,11 @@ import {
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
-import { MATERIAL, withMaterialGrain } from "./hub-materials";
+import {
+  GRAIN_ALONG_MATERIALS,
+  MATERIAL,
+  withMaterialGrain,
+} from "./hub-materials";
 import {
   PLATFORM_PROPS,
   PlatformLens,
@@ -18744,6 +18748,8 @@ export function propModel(
   const builder = new LowPolyBuilder(() => 0, type.length * 31);
   // (lit by the hour in the hub's shader)
   builder.albedo = true;
+  // (the wood's grain along its posts and beams: hub-materials.ts)
+  builder.grainAlong = GRAIN_ALONG_MATERIALS;
   lampMarks = [];
   labelMarks = [];
   uvMarks = [];
