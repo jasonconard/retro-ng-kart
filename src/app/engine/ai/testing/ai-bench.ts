@@ -78,7 +78,7 @@ export interface BenchOptions {
 export interface BenchEvent {
   kind: "wall" | "fall" | "carry";
   /** A carry: off the road too long, past a checkpoint missed, wedged, stalled */
-  why?: "offroad" | "missed" | "wedged" | "stalled";
+  why?: "offroad" | "missed" | "wedged" | "stalled" | "water";
   x: number;
   y: number;
   index: number;

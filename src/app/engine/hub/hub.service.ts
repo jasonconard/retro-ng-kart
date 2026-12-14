@@ -125,7 +125,7 @@ import { faunaAround } from "./carnet/carnet-detect";
 import { HubDoors } from "./hub-doors";
 import { DriverService } from "../services/driver.service";
 import { RaceResult } from "../models/raceResult";
-import { Magnets } from "../world/magnets";
+import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import {
   createAi,
   gridRacer,
@@ -550,6 +550,14 @@ export class HubService {
   private dome: HubDome | null = null;
   private oldDome: HubDome | null = null;
   private magnets: Magnets | null = null;
+  /**
+   * Drowned on the island (no race): the magnet carrying the kart out of the water
+   * onto the nearest shore, its way (its start: performance.now ms), its magnets
+   */
+  private shoreCarry:
+    | (CarryPath & { start: number; rotationFrom: number; rotationTo: number })
+    | null = null;
+  private shoreMagnets: Magnets | null = null;
   /** The player's keys of this step of the race (its sprite's view) */
   private raceInput: Actions | null = null;
   /** Where the kart was when the race was launched: put back there after it */
@@ -851,6 +859,7 @@ export class HubService {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
+    this.shoreCarry = null;
     // (out of any tunnel: on the ground there, entered again by a portal)
     // (and under any platform: on the island's ground)
     if (this.terrain) {
@@ -1047,6 +1056,9 @@ export class HubService {
     this.raceKarts.clear();
     this.kartLights?.dispose();
     this.kartLights = null;
+    this.shoreMagnets?.dispose();
+    this.shoreMagnets = null;
+    this.shoreCarry = null;
     this.driftFx?.dispose();
     this.driftFx = null;
     if (this.player?.design) {
@@ -1343,7 +1355,13 @@ export class HubService {
     player.prevY = player.y;
     player.prevRotation = player.rotation;
 
-    // Fallen in the water: fished out after a while, on the last dry place
+    // Drowned: carried by the magnet onto the nearest shore
+    const carry = this.shoreCarry;
+    if (carry) {
+      this.carryAshore(player, carry, now);
+      return;
+    }
+    // Fallen in (the lava, a gulf): fished out after a while, on the last dry place
     if (player.fallStart >= 0) {
       const t = now - player.fallStart;
       if (!player.respawned && t > RESPAWN_DELAY - FALL_DROP_TIME) {
@@ -1436,8 +1454,10 @@ export class HubService {
       !player.airborne &&
       (drowned || lava || this.inPit(player.x, player.y))
     ) {
-      if (drowned) {
-        this.safe = this.shoreNear(player.x, player.y) ?? this.safe;
+      const shore = drowned ? this.shoreNear(player.x, player.y) : null;
+      if (shore) {
+        this.startShoreCarry(player, shore, now);
+        return;
       }
       player.fallStart = now;
       player.respawned = false;
@@ -1532,6 +1552,79 @@ export class HubService {
       !(this.terrain?.sheltered(x, y) ?? false) &&
       !(this.terrain?.perchedAt(x, y) ?? false)
     );
+  }
+
+  /**
+   * Drowned on the island: the magnet comes down, takes the kart out of the water
+   * and carries it over to `shore` (world/magnets.ts, as in the races)
+   */
+  private startShoreCarry(player: Racer, shore: HubReturn, now: number) {
+    const island = this.island;
+    const from = { x: player.x, y: player.y, z: player.h };
+    const to = { x: shore.x, y: shore.y, z: shore.h ?? player.h };
+    let top = Math.max(from.z, to.z);
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      top = Math.max(
+        top,
+        island?.heightAt(
+          from.x + (to.x - from.x) * t,
+          from.y + (to.y - from.y) * t
+        ) ?? top
+      );
+    }
+    this.shoreCarry = {
+      from,
+      to,
+      top,
+      start: now,
+      rotationFrom: player.rotation,
+      rotationTo: shore.rotation,
+    };
+    this.safe = shore;
+    player.falls++;
+    player.sunk = 0;
+    player.speed = 0;
+    player.accelerationLevel = 0;
+    this.racerService.cancelDrift(player);
+    this.feltFall = -2;
+    this.controls.gamepad.rumble("hit");
+    if (this.scene && player.design?.obj) {
+      this.shoreMagnets ??= new Magnets(this.scene);
+      this.shoreMagnets.start(player.design.obj, now);
+    }
+  }
+
+  /** One tick in the magnet's hold, put down on the shore at its end */
+  private carryAshore(
+    player: Racer,
+    carry: NonNullable<HubService["shoreCarry"]>,
+    now: number
+  ) {
+    const t = now - carry.start;
+    player.speed = 0;
+    player.accelerationLevel = 0;
+    player.vz = 0;
+    if (t >= CARRY_RELEASE) {
+      this.shoreCarry = null;
+      player.x = player.prevX = carry.to.x;
+      player.y = player.prevY = carry.to.y;
+      player.rotation = player.prevRotation = carry.rotationTo;
+      player.heading = carry.rotationTo;
+      this.terrain?.place(carry.to.x, carry.to.y, undefined);
+      this.racerService.resetHeight(player);
+      return;
+    }
+    const pose = carryPose(carry, t);
+    player.prevH = Number.isNaN(player.h) ? pose.z : player.h;
+    player.x = pose.x;
+    player.y = pose.y;
+    player.h = pose.z;
+    player.airborne = true;
+    const turn =
+      ((((carry.rotationTo - carry.rotationFrom) % 360) + 540) % 360) - 180;
+    player.rotation = (carry.rotationFrom + turn * pose.progress + 360) % 360;
+    player.heading = player.rotation;
   }
 
   /**
@@ -1864,6 +1957,9 @@ export class HubService {
     this.boostPads?.render(now, beltLight);
     this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
+    if (!this.race) {
+      this.shoreMagnets?.render(now);
+    }
     this.renderRemotes(now);
     const renderer = this.renderer;
     renderer.clear();

@@ -114,7 +114,7 @@ const SPIN_ACTIONS: Actions = {
   [MoveAction.no_turn]: true,
 };
 
-export type HubRaceNotice = "missed" | "offroad" | "dome";
+export type HubRaceNotice = "missed" | "offroad" | "dome" | "water";
 
 /** What the race needs from the hub: the karts' physics on the island */
 export interface HubRaceHost {
@@ -658,7 +658,13 @@ export class HubRace {
     if (racer.jumpStart >= 0 || racer.airborne) {
       return false;
     }
-    if (drowned || this.host.isWater(racer.x, racer.y)) {
+    // (drowned: the magnet takes it out of the water, back onto the road)
+    if (drowned) {
+      this.startCarry(racer, now, "water");
+      this.host.splashed?.(racer, now);
+      return true;
+    }
+    if (this.host.isWater(racer.x, racer.y)) {
       this.startFall(racer, now);
       this.host.splashed?.(racer, now);
       return true;
@@ -868,6 +874,8 @@ export class HubRace {
     racer.speed = 0;
     racer.accelerationLevel = 0;
     racer.trick = false;
+    // (out of the water as it is lifted)
+    racer.sunk = 0;
     this.host.cancelDrift(racer);
     if (!racer.ai) {
       this.notice = why;

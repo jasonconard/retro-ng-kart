@@ -12,6 +12,7 @@ const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   missed: "Checkpoint manqué !",
   offroad: "Hors-piste : retour sur la piste",
   dome: "Hors du dôme : retour sur la piste",
+  water: "À l'eau : retour sur la piste",
 };
 
 /**
