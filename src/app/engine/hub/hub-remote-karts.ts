@@ -29,7 +29,7 @@ import { EmoteShown } from "../multi/multi.service";
 
 /**
  * The other players' karts on the island (an online party): their driver's sprite
- * with their livery, as the race's opponents are drawn, where their states say
+ * as the race's opponents are drawn, where their states say
  * (KartBuffer: a little in the past, smooth), their pseudo over them (a crown for the
  * host; « hors ligne » while the host is tried again), their emote a moment in a
  * bubble over it (this player's own over its kart too). Hidden while they race or
@@ -79,7 +79,7 @@ interface RemoteKart {
 }
 
 function lookKey(look: KartLook): string {
-  return `${look.driver}/${look.livery}`;
+  return `${look.driver}/${look.vehicle}`;
 }
 
 /** The label: a dark pill, the pseudo (a crown first for the host), its colour's edge */
@@ -164,7 +164,7 @@ export class HubRemoteKarts {
   constructor(
     private readonly scene: Scene,
     private readonly racers: RacerService,
-    /** A player's driver as it looks (its livery) */
+    /** A player's driver as it looks */
     private readonly driverOf: (look: KartLook) => Driver,
     /** A player's states */
     private readonly buffer: (id: string) => KartBuffer | undefined,
@@ -178,7 +178,7 @@ export class HubRemoteKarts {
     this.scene.add(this.own);
   }
 
-  /** The players now: karts added, changed (driver, livery) or removed */
+  /** The players now: karts added, changed (driver, vehicle) or removed */
   sync(players: readonly RemotePlayer[]) {
     for (const [id, kart] of this.karts) {
       if (!players.some((player) => player.id === id)) {

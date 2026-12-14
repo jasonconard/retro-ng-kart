@@ -146,7 +146,6 @@ import { OnlineItemsLink, OnlinePowers } from "./race/hub-online-items";
 import { RemotePlayer } from "../multi/multi-session";
 import { HubRemoteKarts } from "./hub-remote-karts";
 import { KartBuffer, KartSample } from "../multi/kart-buffer";
-import { LIVERIES } from "../../menu/catalog";
 import {
   HubRace,
   HubRaceHost,
@@ -2360,14 +2359,12 @@ export class HubService {
     return Math.hypot(site.x - player.x, site.y - player.y);
   }
 
-  /** Another player's driver as it looks (its livery; its stats don't matter here) */
+  /** Another player's driver as it looks (its stats don't matter here) */
   private lookDriver(look: KartLook): Driver {
     const drivers = this.drivers.drivers();
     const base =
       drivers.find((driver) => driver.id === look.driver) ?? drivers[0];
-    const filter =
-      LIVERIES.find((livery) => livery.id === look.livery)?.filter ?? "none";
-    return new Driver({ ...base, livery: filter === "none" ? null : filter });
+    return new Driver({ ...base });
   }
 
   /** What the circuits' traps and belts need from the hub */
@@ -2898,7 +2895,7 @@ export class HubService {
     const looks = opponentLooks(first, drivers);
     return drivers.map((driver, i) => ({
       name: looks[i].name,
-      look: { driver: driver.id, livery: "", gadget: "", tyres: "" },
+      look: { driver: driver.id, vehicle: "", gadget: "", tyres: "" },
     }));
   }
 

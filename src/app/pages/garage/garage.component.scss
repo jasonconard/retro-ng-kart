@@ -134,7 +134,6 @@
 }
 
 .showroom {
-  --sprite-scale: 3.2;
   flex: 1;
   align-self: stretch;
   min-height: 160px;
@@ -144,27 +143,55 @@
     background: radial-gradient(closest-side, rgba($accent, 0.45), transparent);
   }
 
-  .turntable {
+  .showroom-3d {
     position: absolute;
-    // The kart's shadow, under its wheels (32px below the cell's center)
-    top: calc(50% + 30px * var(--sprite-scale));
-    width: calc(100px * var(--sprite-scale));
-    max-width: 70%;
-    height: calc(18px * var(--sprite-scale));
-    transform: translateY(-50%);
+    inset: 0;
+  }
+}
+
+// The pilot: its manga portrait, its name, its size
+.pilot-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 999px;
+  background: rgba($bg, 0.72);
+  pointer-events: none;
+
+  img {
+    width: 40px;
+    height: 40px;
+    border: 2px solid $accent;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
+    image-rendering: pixelated;
+    object-fit: cover;
   }
 
-  app-driver-cell {
-    transition: filter 0.2s;
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  b {
+    font-family: $font-display;
+    font-size: 15px;
+  }
+
+  small {
+    color: $muted;
+    font-size: 11px;
   }
 }
 
 .gadget-pin {
   position: absolute;
-  right: 14%;
-  bottom: 30%;
+  right: 6%;
+  bottom: 18%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -174,18 +201,7 @@
   color: $bg;
   font-size: 12px;
   font-weight: 700;
-}
-
-.livery-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.livery-name {
-  min-width: 80px;
-  font-size: 13px;
-  font-weight: 600;
+  pointer-events: none;
 }
 
 .compare {
@@ -221,6 +237,175 @@
   margin: 0 -24px -24px;
   padding: 12px 24px 24px;
   overflow: hidden auto;
+}
+
+// The accessories: one line each, their deltas on the right
+.option-list.compact {
+  gap: 6px;
+
+  .option-card {
+    gap: 12px;
+    padding: 8px 12px 8px 8px;
+
+    .opt-icon {
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+    }
+
+    .opt-text {
+      gap: 2px;
+    }
+
+    .opt-name {
+      font-size: 14px;
+    }
+
+    .opt-desc {
+      font-size: 11px;
+    }
+
+    .deltas {
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .opt-check {
+      display: none;
+    }
+  }
+}
+
+.option-card .deltas {
+  flex: none;
+}
+
+// The vehicles: the pilot in each, still pictures
+.previews {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.preview {
+  aspect-ratio: 6 / 5;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $surface;
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  &.selected {
+    border: 2px solid $accent;
+  }
+}
+
+// The effects: a switch and the colours
+.fx-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $surface;
+
+  .fx-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .opt-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: $surface-2;
+    color: $muted;
+    font-size: 18px;
+  }
+
+  .opt-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .opt-name {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .opt-desc {
+    color: $muted;
+    font-size: 11px;
+  }
+
+  .fx-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+  }
+
+  &.off .fx-colors {
+    opacity: 0.4;
+  }
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: $surface-2;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  i {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: $muted;
+    transition:
+      transform 0.15s,
+      background 0.15s;
+  }
+
+  &[aria-checked="true"] {
+    background: $accent;
+
+    i {
+      background: $bg;
+      transform: translateX(18px);
+    }
+  }
 }
 
 .talent-note {
@@ -308,18 +493,12 @@
   }
 
   .showroom {
-    --sprite-scale: 1.6;
     flex: none;
-    height: 180px;
+    height: 200px;
   }
 
-  .livery-name {
+  .pilot-badge small {
     display: none;
-  }
-
-  .swatch {
-    width: 36px;
-    height: 36px;
   }
 }
 
@@ -341,8 +520,7 @@
   .options-title,
   .compare,
   .tab-key,
-  .tab-value,
-  .livery-name {
+  .tab-value {
     display: none;
   }
 
@@ -391,14 +569,25 @@
   }
 
   .showroom {
-    --sprite-scale: 1.4;
     min-height: 0;
   }
 
-  .swatch {
-    width: 30px;
-    height: 30px;
-    padding: 3px;
+  .pilot-badge {
+    top: 8px;
+    left: 8px;
+
+    img {
+      width: 30px;
+      height: 30px;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  .previews {
+    display: none;
   }
 }
 

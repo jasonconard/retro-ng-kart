@@ -19,7 +19,7 @@ import { MenuStateService } from "../../../menu/menu-state.service";
 import {
   DIFFICULTIES,
   GaragePart,
-  LIVERIES,
+  VEHICLES,
   STATS,
   TYRES,
 } from "../../../menu/catalog";
@@ -42,7 +42,7 @@ import {
 } from "../hub-carnet/carnet-fresh.component";
 
 export type PauseView = "main" | "driver" | "cc" | "settings" | "quit";
-export type PauseTab = "driver" | "livery" | "gadget" | "tyres";
+export type PauseTab = "driver" | "vehicle" | "gadget" | "tyres";
 
 interface PauseItem {
   id: Exclude<PauseView, "main">;
@@ -57,8 +57,6 @@ export interface PauseOption {
   icon: string;
   locked: boolean;
   selected: boolean;
-  /** A livery: its swatch's colors */
-  colors?: [string, string];
   driver?: Driver;
 }
 
@@ -72,9 +70,9 @@ export const PAUSE_ITEMS: PauseItem[] = [
 
 export const PAUSE_TABS: { id: PauseTab; label: string }[] = [
   { id: "driver", label: "Pilote" },
-  { id: "livery", label: "Livrée" },
-  { id: "gadget", label: "Gadget" },
-  { id: "tyres", label: "Pneus" },
+  { id: "vehicle", label: "Véhicule" },
+  { id: "gadget", label: "Accessoire" },
+  { id: "tyres", label: "Roues" },
 ];
 
 /** The settings of the pause: the same lines (and storage) as the Paramètres page */
@@ -215,21 +213,8 @@ export class HubPauseMenuComponent implements OnDestroy {
           driver,
         }));
       }
-      case "livery": {
-        const current = this.state.livery().id;
-        return LIVERIES.map((livery) => {
-          const locked = this.state.isLocked(livery);
-          return {
-            id: livery.id,
-            name: livery.name,
-            sub: locked ? (livery.unlock ?? "") : "Repeint ton kart",
-            icon: locked ? "lock" : "brush",
-            locked,
-            selected: livery.id === current,
-            colors: livery.colors ?? [this.state.driver().mainColor, "#C9C2B0"],
-          };
-        });
-      }
+      case "vehicle":
+        return this.parts(VEHICLES, this.state.vehicle().id);
       case "gadget":
         return this.parts(this.state.gadgets(), this.state.gadget().id);
       default:
@@ -384,8 +369,8 @@ export class HubPauseMenuComponent implements OnDestroy {
           this.state.selectDriver(option.driver);
         }
         break;
-      case "livery":
-        this.state.setLoadout({ livery: option.id });
+      case "vehicle":
+        this.state.setLoadout({ vehicle: option.id });
         break;
       case "gadget":
         this.state.setLoadout({ gadget: option.id });

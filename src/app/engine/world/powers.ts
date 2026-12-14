@@ -466,7 +466,12 @@ export class Powers {
           if (racer.power === null && racer.powerRollUntil < now) {
             racer.powerRollUntil = now + ROLL_TIME;
             racer.power =
-              this.host.draw?.(racer) ?? drawPower(this.host.rankOf(racer));
+              this.host.draw?.(racer) ??
+              drawPower(
+                this.host.rankOf(racer),
+                Math.random(),
+                racer.driver?.stats?.luck
+              );
             racer.powerUses = POWERS[racer.power].uses;
             // The AIs wait a bit (and the right moment) to use it
             racer.powerUseAt = now + ROLL_TIME + 600 + Math.random() * 2500;

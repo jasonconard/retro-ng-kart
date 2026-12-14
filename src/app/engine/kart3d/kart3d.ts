@@ -1,0 +1,772 @@
+/**
+ * The 3D vehicles and pilots modelled in Blender (design/vehicles/blender), exported
+ * as .glb (assets/models) and shown in toon shading: a pilot in its vehicle, on its
+ * wheels, with its accessory and its effects (exhaust flame, neon, boost trails).
+ *
+ * Ported from the configurator (design/vehicles/glb-pilots.js, glb-vehicles.js).
+ * Units: 1 = about a metre; y up, the vehicle faces +z, the ground at y = 0.
+ *
+ * Pilots: one skinned mesh (bones root, spine, chest, head, upperarm/forearm/hand
+ * .L/.R, cape_1…4, ear.L/R). Vehicles: materials named *_paint, *_stripe, *_pin,
+ * *_accent take the pilot's livery, *_emblem its emblem, the wheels' *_rim a steel;
+ * empties for the mounts (m_seat, m_steer, m_wing, m_exhaust_R/L, m_bumper,
+ * m_antenna) and the wheels (w_front_R/L, w_rear_R/L).
+ */
+import {
+  AdditiveBlending,
+  Bone,
+  CanvasTexture,
+  Color,
+  ConeGeometry,
+  DataTexture,
+  Euler,
+  Group,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  NearestFilter,
+  Object3D,
+  PlaneGeometry,
+  Quaternion,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector3,
+} from "three";
+import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+import { GABARIT_SCALE, pilotLook } from "./kart3d-looks";
+
+const MODELS = "assets/models/";
+const EMBLEMS = "assets/img/emblems/";
+
+/** Wheels: their radius (the body rises with bigger ones) */
+const WHEEL_RADIUS: Record<string, number> = {
+  slick: 0.2,
+  classique: 0.22,
+  "tout-terrain": 0.27,
+};
+const BASE_WHEEL_R = 0.22;
+/** The accessories' mount points (the exhaust: one on each exhaust mount) */
+const ACC_MOUNT: Record<string, string> = {
+  aileron: "wing",
+  "pare-choc": "bumper",
+  antenne: "antenna",
+};
+/** A touch smaller than modelled, to sit in the vehicles */
+const PILOT_SCALE = 0.88;
+const PILOT_METALS = /steel|gold|shine/;
+const VEHICLE_METALS = /steel|chrome|engine|rim|hub/;
+const STEEL = "#9aa3ae";
+
+/** What a kart looks like: the driver, the vehicle and its parts (model ids) */
+export interface Kart3dLook {
+  driver: string;
+  vehicle: string;
+  /** Wheel model (classique, slick, tout-terrain) */
+  wheel: string;
+  /** Accessory model (aileron, echappement, pare-choc, antenne), null: none */
+  accessory: string | null;
+  effects: {
+    flame: { on: boolean; color: string };
+    neon: { on: boolean; color: string };
+    trail: { on: boolean; color: string };
+  };
+}
+
+// ---- loading (each file once) ----
+
+const loader = new GLTFLoader();
+const gltfs = new Map<string, Promise<GLTF | null>>();
+const emblems = new Map<string, Promise<Texture | null>>();
+
+function loadModel(name: string): Promise<GLTF | null> {
+  if (!gltfs.has(name)) {
+    gltfs.set(
+      name,
+      loader.loadAsync(MODELS + name + ".glb").catch(() => null)
+    );
+  }
+  return gltfs.get(name);
+}
+
+function loadEmblem(id: string): Promise<Texture | null> {
+  if (!emblems.has(id)) {
+    emblems.set(
+      id,
+      new TextureLoader()
+        .loadAsync(EMBLEMS + id + ".png")
+        .then((t) => {
+          t.magFilter = NearestFilter;
+          t.colorSpace = SRGBColorSpace;
+          return t;
+        })
+        .catch(() => null)
+    );
+  }
+  return emblems.get(id);
+}
+
+// ---- toon shading ----
+
+let RAMPS: { cloth: DataTexture; metal: DataTexture } | null = null;
+
+/** Light ramps: two flat steps for cloth and skin, a third, bright one for metals */
+function ramps() {
+  const make = (levels: number[]) => {
+    const t = new DataTexture(
+      new Uint8Array(levels.flatMap((v) => [v, v, v, 255])),
+      levels.length,
+      1
+    );
+    t.minFilter = t.magFilter = NearestFilter;
+    t.needsUpdate = true;
+    return t;
+  };
+  RAMPS ??= { cloth: make([120, 255]), metal: make([110, 230, 255, 255]) };
+  return RAMPS;
+}
+
+type Paint = Partial<
+  Record<"paint" | "stripe" | "pin" | "accent" | "rim", string>
+>;
+
+/** Toon materials for a cloned vehicle part; `paint` maps a material's role to a colour */
+function toonify(model: Object3D, paint: Paint, emblem: Texture | null) {
+  const r = ramps();
+  model.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) {
+      return;
+    }
+    mesh.castShadow = true;
+    const src = mesh.material as MeshToonMaterial;
+    const role = (src.name.match(/_(paint|stripe|pin|accent|emblem|rim)$/) ??
+      [])[1];
+    if (role === "emblem") {
+      if (!emblem) {
+        mesh.visible = false;
+        return;
+      }
+      mesh.material = new MeshToonMaterial({
+        map: emblem,
+        gradientMap: r.cloth,
+        alphaTest: 0.5,
+      });
+      return;
+    }
+    mesh.material = new MeshToonMaterial({
+      name: src.name,
+      color: role && paint[role] ? new Color(paint[role]) : src.color,
+      gradientMap: VEHICLE_METALS.test(src.name) ? r.metal : r.cloth,
+    });
+  });
+}
+
+/** Blender's names are unique across its scene ("body.001"), three.js drops the dot */
+function find(model: Object3D, n: string): Object3D | null {
+  let hit: Object3D | null = null;
+  const re = new RegExp(`^${n}\\.?\\d{3}$`);
+  model.traverse((o) => {
+    if (!hit && (o.name === n || re.test(o.name))) {
+      hit = o;
+    }
+  });
+  return hit;
+}
+
+// ---- the vehicle ----
+
+interface Mounts {
+  seat: Vector3;
+  steer: Vector3;
+  wing: Vector3;
+  bumper: Vector3;
+  antenna: Vector3;
+  exhaust: Vector3[];
+  wheels: { x: number; z: number; front: boolean }[];
+}
+
+interface Vehicle {
+  root: Group;
+  body: Group;
+  steer: Object3D;
+  wheels: { pivot: Group; wheel: Group; front: boolean; r: number }[];
+  mounts: Mounts;
+  foot: { w: number; l: number; h: number };
+  lift: number;
+}
+
+function buildVehicle(
+  gltf: GLTF,
+  wheelGltf: GLTF,
+  wheel: string,
+  colors: [string, string, string],
+  accent: string,
+  emblem: Texture | null,
+  accessory: string | null
+): Vehicle {
+  const r = WHEEL_RADIUS[wheel] ?? BASE_WHEEL_R;
+  const lift = r - BASE_WHEEL_R;
+  const root = new Group();
+  const body = new Group();
+  body.position.y = lift;
+  root.add(body);
+  const model = gltf.scene.clone(true);
+  const [paint, stripe, pin] = colors;
+  toonify(model, { paint, stripe, pin, accent }, emblem);
+  body.add(model);
+
+  const at = (n: string) => find(model, n)?.position.clone() ?? new Vector3();
+  const mounts: Mounts = {
+    seat: at("m_seat"),
+    steer: at("m_steer"),
+    wing: at("m_wing"),
+    bumper: at("m_bumper"),
+    antenna: at("m_antenna"),
+    exhaust: [at("m_exhaust_R"), at("m_exhaust_L")],
+    wheels: ["w_front_R", "w_front_L", "w_rear_R", "w_rear_L"].map((n) => {
+      const p = at(n);
+      return { x: p.x, z: p.z, front: n.includes("front") };
+    }),
+  };
+  const ex = find(model, "body")?.userData ?? {};
+  const foot = { w: ex.foot_w ?? 1.4, l: ex.foot_l ?? 1.9, h: ex.foot_h ?? 1 };
+
+  // the stock exhausts give way to the accessory's bigger ones
+  const stock = find(model, "exhaust_stock");
+  if (stock) {
+    stock.visible = accessory !== "echappement";
+  }
+  // the planks over the wheels (the drakkar) rise with bigger wheels
+  const cover = find(model, "wheel_cover");
+  if (cover) {
+    cover.position.y += lift;
+  }
+  // the steering wheel: turned about its own z
+  const steer = find(model, "steer") ?? new Object3D();
+  steer.userData["base"] = steer.rotation.x;
+
+  // the wheels; the front ones in a pivot that steers; the outer side out
+  const wheels: Vehicle["wheels"] = [];
+  for (const wm of mounts.wheels) {
+    const pivot = new Group();
+    pivot.position.set(wm.x, r, wm.z);
+    const w = new Group();
+    const m = wheelGltf.scene.clone(true);
+    toonify(m, { rim: STEEL }, null);
+    if (wm.x < 0) {
+      m.scale.x = -1;
+    }
+    w.add(m);
+    pivot.add(w);
+    root.add(pivot);
+    wheels.push({ pivot, wheel: w, front: wm.front, r });
+  }
+  for (const v of [
+    mounts.seat,
+    mounts.steer,
+    mounts.wing,
+    mounts.bumper,
+    mounts.antenna,
+    ...mounts.exhaust,
+  ]) {
+    v.y += lift;
+  }
+  return { root, body, steer, wheels, mounts, foot, lift };
+}
+
+/** The accessory on its mounts; the exhausts' tips when it moves them */
+function buildAccessory(
+  gltf: GLTF,
+  id: string,
+  mounts: Mounts,
+  color: string
+): { group: Group; exhaust: Vector3[] | null; flag: Object3D | null } {
+  const group = new Group();
+  const place = (p: Vector3) => {
+    const m = gltf.scene.clone(true);
+    toonify(m, { accent: color }, null);
+    m.position.copy(p);
+    group.add(m);
+    return m;
+  };
+  if (id === "echappement") {
+    const exhaust = mounts.exhaust.map((e) =>
+      e.clone().add(find(place(e), "tip")?.position ?? new Vector3())
+    );
+    return { group, exhaust, flag: null };
+  }
+  const m = place(mounts[ACC_MOUNT[id]] ?? mounts.wing);
+  const flag = find(m, "flag");
+  if (flag) {
+    flag.position.add(m.position);
+    group.add(flag);
+  }
+  return { group, exhaust: null, flag };
+}
+
+// ---- the pilot ----
+
+interface PilotRig {
+  root: Group;
+  spine: Bone;
+  head: Bone;
+  arms: { upper: Bone; fore: Bone; hand: Bone; side: number }[];
+  cape: Bone[];
+  ears: Bone[];
+  rest: Map<Bone, Quaternion>;
+  steer: Vector3;
+}
+
+/** The bone named n (three.js drops the dots of Blender's names) */
+function bone(root: Object3D, n: string): Bone | null {
+  return (root.getObjectByName(n) ??
+    root.getObjectByName(n.replace(/\./g, ""))) as Bone | null;
+}
+
+/** A pilot sitting at the origin (the seat), hands for the wheel at `steer` */
+function buildPilot(gltf: GLTF, steer: Vector3): PilotRig {
+  const r = ramps();
+  const root = new Group();
+  const model = SkeletonUtils.clone(gltf.scene);
+  model.scale.setScalar(PILOT_SCALE);
+  root.add(model);
+  model.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) {
+      return;
+    }
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    const toon = (m: Material) => {
+      const src = m as MeshToonMaterial;
+      const glass = src.transparent || src.opacity < 1;
+      return new MeshToonMaterial({
+        name: src.name,
+        color: src.color,
+        gradientMap: PILOT_METALS.test(src.name) ? r.metal : r.cloth,
+        transparent: glass,
+        opacity: src.opacity,
+        depthWrite: !glass,
+      });
+    };
+    mesh.material = Array.isArray(mesh.material)
+      ? mesh.material.map(toon)
+      : toon(mesh.material);
+  });
+  const all: Bone[] = [];
+  model.traverse((o) => {
+    if ((o as Bone).isBone) {
+      all.push(o as Bone);
+    }
+  });
+  const rig: PilotRig = {
+    root,
+    spine: bone(model, "spine"),
+    head: bone(model, "head"),
+    arms: (["L", "R"] as const).map((s) => ({
+      upper: bone(model, "upperarm." + s),
+      fore: bone(model, "forearm." + s),
+      hand: bone(model, "hand." + s),
+      side: s === "L" ? 1 : -1,
+    })),
+    cape: [1, 2, 3, 4].map((i) => bone(model, "cape_" + i)).filter(Boolean),
+    ears: ["L", "R"].map((s) => bone(model, "ear." + s)).filter(Boolean),
+    rest: new Map(all.map((b) => [b, b.quaternion.clone()])),
+    steer: steer.clone(),
+  };
+  root.updateMatrixWorld(true);
+  return rig;
+}
+
+/** Turns a bone by q, a rotation given in world space, about its own pivot */
+function turnWorld(b: Object3D, q: Quaternion) {
+  const pw = b.parent.getWorldQuaternion(new Quaternion());
+  const local = pw.clone().invert().multiply(q).multiply(pw);
+  b.quaternion.premultiply(local);
+  b.updateMatrixWorld(true);
+}
+
+/** A rotation by an Euler given in the pilot's axes, as a world rotation */
+function pilotEuler(root: Object3D, x: number, y: number, z: number) {
+  const rq = root.getWorldQuaternion(new Quaternion());
+  const e = new Quaternion().setFromEuler(new Euler(x, y, z, "YXZ"));
+  return rq.clone().multiply(e).multiply(rq.clone().invert());
+}
+
+/** Two-bone IK: the hand of `arm` onto `target` (world), the elbow kept on its side */
+function reach(arm: PilotRig["arms"][number], target: Vector3) {
+  const { upper, fore, hand } = arm;
+  if (!upper || !fore || !hand) {
+    return;
+  }
+  const S = upper.getWorldPosition(new Vector3());
+  const E = fore.getWorldPosition(new Vector3());
+  const W = hand.getWorldPosition(new Vector3());
+  const a = S.distanceTo(E);
+  const b = E.distanceTo(W);
+  const toT = target.clone().sub(S);
+  const d = Math.min(
+    Math.max(toT.length(), Math.abs(a - b) + 1e-3),
+    a + b - 1e-3
+  );
+  const n = toT.normalize();
+  const pole = E.clone().sub(S);
+  pole.sub(n.clone().multiplyScalar(pole.dot(n)));
+  if (pole.lengthSq() < 1e-8) {
+    pole.set(0, -1, 0);
+  }
+  pole.normalize();
+  const cosA = (a * a + d * d - b * b) / (2 * a * d);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  const E2 = S.clone()
+    .add(n.clone().multiplyScalar(a * cosA))
+    .add(pole.multiplyScalar(a * sinA));
+  turnWorld(
+    upper,
+    new Quaternion().setFromUnitVectors(
+      E.clone().sub(S).normalize(),
+      E2.clone().sub(S).normalize()
+    )
+  );
+  const E3 = fore.getWorldPosition(new Vector3());
+  const W3 = hand.getWorldPosition(new Vector3());
+  const T2 = S.clone().add(n.clone().multiplyScalar(d));
+  turnWorld(
+    fore,
+    new Quaternion().setFromUnitVectors(
+      W3.sub(E3).normalize(),
+      T2.sub(E3).normalize()
+    )
+  );
+}
+
+export interface PilotPose {
+  /** Torso and head Eulers [x, y, z] in the pilot's axes */
+  torso: [number, number, number];
+  head: [number, number, number];
+  /** 0…1: arms up (victory) */
+  armsUp: number;
+  /** Time (s): waves, flapping */
+  time: number;
+  /** Speed (m/s): the cape lifts with it */
+  speed: number;
+  /** The steering wheel's turn: the hands follow its rim */
+  wheel: number;
+}
+
+function posePilot(p: PilotRig, o: PilotPose) {
+  for (const [b, q] of p.rest) {
+    b.quaternion.copy(q);
+  }
+  const root = p.root;
+  root.updateMatrixWorld(true);
+  if (p.spine) {
+    turnWorld(p.spine, pilotEuler(root, ...o.torso));
+  }
+  if (p.head) {
+    turnWorld(p.head, pilotEuler(root, ...o.head));
+  }
+  for (const arm of p.arms) {
+    const ang = o.wheel * 0.9;
+    const local = new Vector3(
+      arm.side * 0.15 * Math.cos(ang),
+      0.02 - arm.side * 0.15 * Math.sin(ang) * 0.5,
+      0.02
+    ).add(p.steer);
+    reach(arm, root.localToWorld(local));
+    if (o.armsUp > 0 && arm.upper && arm.fore) {
+      turnWorld(
+        arm.upper,
+        pilotEuler(root, -2.4 * o.armsUp, 0, arm.side * 0.4 * o.armsUp)
+      );
+      turnWorld(
+        arm.fore,
+        pilotEuler(root, 0.6 * o.armsUp * Math.sin(o.time * 24), 0, 0)
+      );
+    }
+  }
+  p.ears.forEach((b, i) =>
+    turnWorld(
+      b,
+      pilotEuler(
+        root,
+        -0.15 - Math.min(0.5, o.speed * 0.03) + Math.sin(o.time * 7 + i) * 0.08,
+        0,
+        0
+      )
+    )
+  );
+  const lift = Math.min(1, o.speed / 14);
+  p.cape.forEach((b, i) => {
+    const flap =
+      Math.sin(o.time * (6 + lift * 8) - i * 0.9) *
+      (0.06 + 0.16 * lift) *
+      (0.6 + i * 0.3);
+    const roll = Math.sin(o.time * 4.3 - i * 1.3) * 0.08 * (0.5 + lift);
+    turnWorld(
+      b,
+      pilotEuler(root, -(i === 0 ? 0.55 : 0.3) * (1 - lift) + flap, 0, roll)
+    );
+  });
+}
+
+// ---- the effects' textures ----
+
+let FX: { glow: Texture; shadow: Texture; trail: Texture } | null = null;
+
+function fxTextures() {
+  if (FX) {
+    return FX;
+  }
+  const radial = (inner: string, outer: string) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 128;
+    const x = cv.getContext("2d");
+    const gr = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, inner);
+    gr.addColorStop(1, outer);
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 128, 128);
+    const t = new CanvasTexture(cv);
+    t.colorSpace = SRGBColorSpace;
+    return t;
+  };
+  const cv = document.createElement("canvas");
+  cv.width = 8;
+  cv.height = 128;
+  const x = cv.getContext("2d");
+  const gr = x.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 8, 128);
+  FX = {
+    glow: radial("rgba(255,255,255,1)", "rgba(255,255,255,0)"),
+    shadow: radial("rgba(0,0,0,.45)", "rgba(0,0,0,0)"),
+    trail: new CanvasTexture(cv),
+  };
+  return FX;
+}
+
+const additive = (color: string, opacity = 1, map: Texture | null = null) =>
+  new MeshBasicMaterial({
+    color,
+    map,
+    transparent: true,
+    opacity,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  });
+
+// ---- the whole kart ----
+
+export interface Kart3dState {
+  /** Speed (m/s): the wheels turn, the flames burn, the cape lifts */
+  speed: number;
+  /** -1…1, right positive */
+  steer: number;
+  /** 0…1: a boost (longer flames, trails) */
+  boost: number;
+}
+
+/** A pilot in its vehicle, ready to put in a scene: `group`, then `update` each frame */
+export class Kart3d {
+  readonly group = new Group();
+  private time = 0;
+
+  private constructor(
+    private readonly look: Kart3dLook,
+    private readonly vehicle: Vehicle,
+    private readonly pilot: PilotRig | null,
+    private readonly flag: Object3D | null,
+    private readonly flames: Group[],
+    private readonly neon: Mesh,
+    private readonly trails: Mesh[]
+  ) {}
+
+  /** Loads what the look needs (cached) and builds it; null if the vehicle is missing */
+  static async create(look: Kart3dLook): Promise<Kart3d | null> {
+    const [veh, wheel, acc, pilot, emblem] = await Promise.all([
+      loadModel(look.vehicle),
+      loadModel("wheel-" + look.wheel),
+      look.accessory ? loadModel("acc-" + look.accessory) : null,
+      loadModel(look.driver),
+      loadEmblem(look.driver),
+    ]);
+    const wheelGltf = wheel ?? (await loadModel("wheel-classique"));
+    if (!veh || !wheelGltf) {
+      return null;
+    }
+    const pl = pilotLook(look.driver);
+    const v = buildVehicle(
+      veh,
+      wheelGltf,
+      wheel ? look.wheel : "classique",
+      pl.livery,
+      pl.color,
+      emblem,
+      acc ? look.accessory : null
+    );
+    let rig: PilotRig | null = null;
+    if (pilot) {
+      rig = buildPilot(pilot, v.mounts.steer.clone().sub(v.mounts.seat));
+      rig.root.position.copy(v.mounts.seat);
+      v.body.add(rig.root);
+    }
+    let exhausts = v.mounts.exhaust;
+    let flag: Object3D | null = null;
+    if (acc) {
+      const a = buildAccessory(acc, look.accessory, v.mounts, pl.color);
+      v.body.add(a.group);
+      exhausts = a.exhaust ?? exhausts;
+      flag = a.flag;
+    }
+    const fx = fxTextures();
+    const e = look.effects;
+    // flames at the exhausts
+    const flames = exhausts.map((p) => {
+      const f = new Group();
+      f.position.copy(p);
+      const outer = new Mesh(
+        new ConeGeometry(0.06, 0.32, 7),
+        additive(e.flame.color, 0.9)
+      );
+      const inner = new Mesh(
+        new ConeGeometry(0.03, 0.18, 6),
+        additive("#ffffff", 0.9)
+      );
+      for (const m of [outer, inner]) {
+        m.rotation.x = -Math.PI / 2;
+        m.position.z = -0.15;
+        f.add(m);
+      }
+      inner.position.z = -0.08;
+      f.visible = e.flame.on;
+      v.body.add(f);
+      return f;
+    });
+    const group = new Group();
+    group.add(v.root);
+    // neon under, the soft shadow, the trails behind the rear wheels
+    const foot = v.foot;
+    const neon = new Mesh(
+      new PlaneGeometry(foot.w * 1.25, foot.l * 1.1),
+      additive(e.neon.color, 0.85, fx.glow)
+    );
+    neon.rotation.x = -Math.PI / 2;
+    neon.position.y = 0.012;
+    neon.visible = e.neon.on;
+    group.add(neon);
+    const shadow = new Mesh(
+      new PlaneGeometry(foot.w * 1.1, foot.l * 1.05),
+      new MeshBasicMaterial({
+        map: fx.shadow,
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.01;
+    group.add(shadow);
+    const trails = v.wheels
+      .filter((w) => !w.front)
+      .map((w) => {
+        const m = new Mesh(
+          new PlaneGeometry(0.13, 2.6),
+          additive(e.trail.color, 0.9, fx.trail)
+        );
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(w.pivot.position.x, 0.03, w.pivot.position.z - 1.35);
+        m.visible = false;
+        group.add(m);
+        return m;
+      });
+    const kart = new Kart3d(look, v, rig, flag, flames, neon, trails);
+    kart.group.add(group);
+    group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
+    kart.update(0, { speed: 0, steer: 0, boost: 0 });
+    return kart;
+  }
+
+  /** Its footprint (scaled): width and length */
+  get footprint() {
+    const s = GABARIT_SCALE[pilotLook(this.look.driver).gabarit];
+    return { w: this.vehicle.foot.w * s, l: this.vehicle.foot.l * s };
+  }
+
+  /** One frame: wheels, steering, pilot, flag, effects */
+  update(dt: number, s: Kart3dState) {
+    this.time += dt;
+    const t = this.time;
+    const v = this.vehicle;
+    for (const w of v.wheels) {
+      w.wheel.rotation.x += (s.speed * dt) / w.r;
+      if (w.front) {
+        w.pivot.rotation.y = -s.steer * 0.42;
+      }
+    }
+    v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
+    v.body.rotation.x = -s.boost * 0.05;
+    v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);
+    if (this.pilot) {
+      posePilot(this.pilot, {
+        torso: [-s.boost * 0.12, 0, s.steer * 0.18],
+        // idle: a look around now and then
+        head: [0, -s.steer * 0.3 + (s.speed ? 0 : Math.sin(t * 0.7) * 0.25), 0],
+        armsUp: 0,
+        time: t,
+        speed: s.speed,
+        wheel: s.steer * 1.3,
+      });
+    }
+    if (this.flag) {
+      this.flag.rotation.y = Math.sin(t * 9) * 0.45 + s.speed * 0.03;
+    }
+    const e = this.look.effects;
+    this.flames.forEach((f, i) => {
+      // standing still: a small pilot flame, so it shows in the garage
+      const k =
+        (0.7 + Math.sin(t * 40 + i * 2) * 0.15 + Math.random() * 0.15) *
+        (1 + s.boost * 1.2) *
+        (s.speed > 0 || s.boost > 0 ? 1 : 0.7);
+      f.visible = e.flame.on;
+      f.scale.set(1, 1, k);
+    });
+    this.neon.visible = e.neon.on;
+    (this.neon.material as MeshBasicMaterial).opacity =
+      0.7 + Math.sin(t * 3) * 0.15;
+    for (const m of this.trails) {
+      m.visible = e.trail.on && s.boost > 0.05;
+      (m.material as MeshBasicMaterial).opacity = 0.9 * s.boost;
+    }
+  }
+
+  /**
+   * Frees its materials and the effects' geometries (the models' geometries are
+   * shared with the cached .glb: kept)
+   */
+  dispose() {
+    for (const m of [
+      ...this.flames.flatMap((f) => f.children),
+      this.neon,
+      ...this.trails,
+    ]) {
+      (m as Mesh).geometry?.dispose();
+    }
+    this.group.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) {
+        return;
+      }
+      const mats = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
+      for (const m of mats) {
+        m?.dispose();
+      }
+    });
+  }
+}

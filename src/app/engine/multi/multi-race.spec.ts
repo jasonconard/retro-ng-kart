@@ -10,7 +10,7 @@ import { KartLook, RaceSettings } from "./multi-protocol";
 
 const LOOK: KartLook = {
   driver: "loki",
-  livery: "original",
+  vehicle: "kart",
   gadget: "none",
   tyres: "standard",
 };

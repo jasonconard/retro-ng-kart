@@ -165,9 +165,22 @@ export function powerWeights(rank: number): Record<PowerId, number> {
   ) as Record<PowerId, number>;
 }
 
-/** An object drawn at random with these chances (`random` in [0, 1)) */
-export function drawPower(rank: number, random = Math.random()): PowerId {
-  const weights = powerWeights(rank);
+/** Average luck: no shift of the draw */
+export const LUCK_NEUTRAL = 3;
+/** How far one point of luck moves the draw towards the back's objects */
+const LUCK_SHIFT = 0.06;
+
+/**
+ * An object drawn at random with these chances (`random` in [0, 1)). Luck above
+ * average draws as if a little further back (more boosts and attacks), below as
+ * if a little further ahead.
+ */
+export function drawPower(
+  rank: number,
+  random = Math.random(),
+  luck = LUCK_NEUTRAL
+): PowerId {
+  const weights = powerWeights(rank + (luck - LUCK_NEUTRAL) * LUCK_SHIFT);
   const total = POWER_IDS.reduce((sum, id) => sum + weights[id], 0);
   let left = random * total;
   for (const id of POWER_IDS) {

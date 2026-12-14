@@ -35,14 +35,15 @@ import { POWER_IDS, PowerId } from "../models/power";
  * 2: the players' colours (`color`), the emotes, the guest's key and its return.
  * 3: the races together (invite, answer, propose, race, ready, go, ais, race-end).
  * 4: the objects in the races together (use, used, fx).
+ * 5: the look's vehicle (the 3D garage) in place of the livery.
  */
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
   driver: string;
-  livery: string;
+  vehicle: string;
   gadget: string;
   tyres: string;
 }
@@ -300,7 +301,7 @@ function readLook(value: unknown): KartLook | null {
     typeof look !== "object" ||
     !shortText(look.driver) ||
     !look.driver ||
-    !shortText(look.livery) ||
+    !shortText(look.vehicle) ||
     !shortText(look.gadget) ||
     !shortText(look.tyres)
   ) {
@@ -308,7 +309,7 @@ function readLook(value: unknown): KartLook | null {
   }
   return {
     driver: look.driver,
-    livery: look.livery,
+    vehicle: look.vehicle,
     gadget: look.gadget,
     tyres: look.tyres,
   };
@@ -570,7 +571,7 @@ export function decode(text: unknown): MultiMessage | null {
           protocol: data["protocol"],
           version: data["version"],
           name: name || "?",
-          look: look ?? { driver: "?", livery: "", gadget: "", tyres: "" },
+          look: look ?? { driver: "?", vehicle: "", gadget: "", tyres: "" },
           key: "",
         };
       }

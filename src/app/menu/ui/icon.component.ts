@@ -86,6 +86,15 @@ import {
   LucideSun,
   LucideCircleQuestionMark,
   LucideFlower2,
+  LucideCar,
+  LucideSailboat,
+  LucideCarrot,
+  LucideFlameKindling,
+  LucideRadioTower,
+  LucideRocket,
+  LucideLightbulb,
+  LucidePalette,
+  LucideRotateCw,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -170,6 +179,15 @@ const ICONS: Record<string, LucideIcon> = {
   sun: LucideSun,
   "circle-help": LucideCircleQuestionMark,
   "flower-2": LucideFlower2,
+  car: LucideCar,
+  sailboat: LucideSailboat,
+  carrot: LucideCarrot,
+  "flame-kindling": LucideFlameKindling,
+  "radio-tower": LucideRadioTower,
+  rocket: LucideRocket,
+  lightbulb: LucideLightbulb,
+  palette: LucidePalette,
+  "rotate-cw": LucideRotateCw,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

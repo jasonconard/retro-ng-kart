@@ -929,48 +929,92 @@ export interface GaragePart {
   unlock?: string;
   /** What unlocks it (ProgressService.isUnlocked), default: never yet */
   unlockKey?: string;
+  /** Its 3D model (assets/models), none: not seen on the vehicle */
+  model?: string;
 }
 
-export interface Livery {
-  id: string;
-  name: string;
-  /** The two colors of the swatch, null: the driver's own */
-  colors: [string, string] | null;
-  /** CSS filter chain: the garage's preview, and the kart in the race (engine/livery) */
-  filter: string;
-  unlock?: string;
-  unlockKey?: string;
-}
-
-export const LIVERIES: Livery[] = [
-  { id: "original", name: "D'origine", colors: null, filter: "none" },
+/** The vehicles: each one modelled in 3D (assets/models/<id>.glb), the same stats */
+export const VEHICLES: GaragePart[] = [
   {
-    id: "neon",
-    name: "Néon",
-    colors: ["#FF4FA0", "#2A1640"],
-    filter: "hue-rotate(290deg) saturate(1.5)",
+    id: "kart",
+    name: "Kart",
+    icon: "car",
+    description: "Châssis tubulaire, pontons aux couleurs du pilote",
+    deltas: {},
+    model: "kart",
   },
   {
-    id: "glacier",
-    name: "Glacier",
-    colors: ["#7FD3FF", "#F5F2FA"],
-    filter: "hue-rotate(170deg) saturate(1.2) brightness(1.1)",
+    id: "drakkar",
+    name: "Drakkar",
+    icon: "sailboat",
+    description: "Tête de dragon, boucliers sur les flancs",
+    deltas: {},
+    model: "drakkar",
   },
   {
-    id: "ember",
-    name: "Brasier",
-    colors: ["#FF7A1A", "#2B0E08"],
-    filter: "hue-rotate(-25deg) saturate(1.8)",
-  },
-  {
-    id: "gold",
-    name: "Or",
-    colors: ["#FFC83D", "#6B4A00"],
-    filter: "sepia(0.8) saturate(2.4) brightness(1.1)",
-    unlock: "Réussis tous les défis de Retro City",
-    unlockKey: "world:city",
+    id: "carotte",
+    name: "Carotte",
+    icon: "carrot",
+    description: "Une carotte sur roues, fanes au vent",
+    deltas: {},
+    model: "carotte",
   },
 ];
+
+/** Colours of the effects (exhaust flame, neon under the vehicle, boost trails) */
+export const EFFECT_COLORS = [
+  "#ff4fa0",
+  "#ffc83d",
+  "#4be38b",
+  "#3db8ff",
+  "#9b6bff",
+  "#ff6a2a",
+  "#ffffff",
+  "#e8333a",
+];
+
+export type EffectId = "flame" | "neon" | "trail";
+
+export interface EffectInfo {
+  id: EffectId;
+  name: string;
+  icon: string;
+  description: string;
+}
+
+/** The vehicle's effects: purely visual, each on or off, in a colour */
+export const EFFECTS: EffectInfo[] = [
+  {
+    id: "flame",
+    name: "Flamme d'échappement",
+    icon: "flame",
+    description: "Au boost et en accélérant",
+  },
+  {
+    id: "neon",
+    name: "Néon sous le véhicule",
+    icon: "lightbulb",
+    description: "Une lueur sous le châssis",
+  },
+  {
+    id: "trail",
+    name: "Traînées de boost",
+    icon: "sparkles",
+    description: "Derrière les roues arrière",
+  },
+];
+
+/** French names of the effect colours (the tab's summary) */
+export const EFFECT_COLOR_NAMES: Record<string, string> = {
+  "#ff4fa0": "rose",
+  "#ffc83d": "jaune",
+  "#4be38b": "verte",
+  "#3db8ff": "bleue",
+  "#9b6bff": "violette",
+  "#ff6a2a": "orange",
+  "#ffffff": "blanche",
+  "#e8333a": "rouge",
+};
 
 export const NO_PART: GaragePart = {
   id: "none",
@@ -980,7 +1024,7 @@ export const NO_PART: GaragePart = {
   deltas: {},
 };
 
-/** Rear gadgets (race and sandbox) */
+/** Accessories (race and sandbox): seen on the vehicle when modelled */
 export const KART_GADGETS: GaragePart[] = [
   NO_PART,
   {
@@ -989,11 +1033,36 @@ export const KART_GADGETS: GaragePart[] = [
     icon: "wind",
     description: "Tient mieux en dérapage",
     deltas: { handling: 1, speed: -1 },
+    model: "aileron",
+  },
+  {
+    id: "echappement",
+    name: "Échappement",
+    icon: "flame-kindling",
+    description: "Reprend plus vite",
+    deltas: { acceleration: 1 },
+    model: "echappement",
+  },
+  {
+    id: "pare-choc",
+    name: "Pare-choc",
+    icon: "shield",
+    description: "Pousse les autres, tourne un peu moins",
+    deltas: { weight: 1, handling: -1 },
+    model: "pare-choc",
+  },
+  {
+    id: "antenne",
+    name: "Antenne",
+    icon: "radio-tower",
+    description: "Plus de chance aux boîtes",
+    deltas: { luck: 1 },
+    model: "antenne",
   },
   {
     id: "jet",
     name: "Réacteur",
-    icon: "flame",
+    icon: "rocket",
     description: "Mini-turbos plus longs",
     deltas: { acceleration: 1, traction: -1 },
   },
@@ -1049,20 +1118,23 @@ export const COMBAT_GADGETS: GaragePart[] = [
   },
 ];
 
+/** The wheels (their tyres), each with its 3D model */
 export const TYRES: GaragePart[] = [
   {
     id: "standard",
-    name: "Standard",
+    name: "Classique",
     icon: "circle-dot",
-    description: "Polyvalents, sans surprise",
+    description: "Polyvalentes, sans surprise",
     deltas: {},
+    model: "classique",
   },
   {
     id: "slicks",
-    name: "Slicks",
+    name: "Slick",
     icon: "gauge",
     description: "Rapides sur le sec",
     deltas: { speed: 1, traction: -1 },
+    model: "slick",
   },
   {
     id: "rain",
@@ -1070,6 +1142,7 @@ export const TYRES: GaragePart[] = [
     icon: "rain",
     description: "Accrochent sur le mouillé",
     deltas: { traction: 1, speed: -1 },
+    model: "classique",
   },
   {
     id: "offroad",
@@ -1077,6 +1150,7 @@ export const TYRES: GaragePart[] = [
     icon: "mountain",
     description: "À l'aise hors piste",
     deltas: { handling: 1, acceleration: -1 },
+    model: "tout-terrain",
   },
 ];
 
@@ -1127,14 +1201,15 @@ export const TALENTS: Record<string, { name: string; description: string }> = {
 };
 
 export interface GarageTab {
-  id: "livery" | "gadget" | "tyres" | "talent";
+  id: "vehicle" | "tyres" | "gadget" | "custom" | "talent";
   label: string;
   icon: string;
 }
 
 export const GARAGE_TABS: GarageTab[] = [
-  { id: "livery", label: "Livrée", icon: "brush" },
-  { id: "gadget", label: "Gadget", icon: "wind" },
-  { id: "tyres", label: "Pneus", icon: "circle-dot" },
+  { id: "vehicle", label: "Véhicule", icon: "car" },
+  { id: "tyres", label: "Roues", icon: "circle-dot" },
+  { id: "gadget", label: "Accessoire", icon: "wind" },
+  { id: "custom", label: "Personnalisation", icon: "palette" },
   { id: "talent", label: "Talent", icon: "sparkles" },
 ];

@@ -31,14 +31,14 @@
             ', transparent)'
           "
         ></div>
-        <div class="stage-floor"></div>
-        <!-- Keyed on the driver: the kart lands on each change -->
+        <!-- Keyed on the driver: the portrait comes in on each change -->
         @for (driver of [selected()]; track driver.id) {
-          <app-driver-cell
+          <img
+            class="portrait-big"
             animate.enter="kart-in"
-            [driver]="driver"
-            [selected]="true"
-          ></app-driver-cell>
+            [src]="portrait(driver)"
+            [alt]="driver.name"
+          />
         }
       </div>
 
@@ -77,10 +77,7 @@
             [class.selected]="driver.id === selected().id"
             (click)="select(driver)"
           >
-            <app-driver-cell
-              [driver]="driver"
-              [selected]="driver.id === selected().id"
-            ></app-driver-cell>
+            <img class="tile-portrait" [src]="portrait(driver)" alt="" />
             <span class="tile-name">
               <i [style.background]="driver.mainColor"></i>{{ driver.name }}
             </span>

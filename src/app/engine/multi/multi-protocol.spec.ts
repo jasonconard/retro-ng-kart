@@ -10,7 +10,7 @@ import {
 
 const LOOK = {
   driver: "loki",
-  livery: "original",
+  vehicle: "kart",
   gadget: "none",
   tyres: "standard",
 };
@@ -145,8 +145,8 @@ describe("online protocol", () => {
       '{"t":"nope"}',
       '{"t":"kart","id":"h","s":[1,2,3]}',
       '{"t":"kart","id":"h","s":[1,2,3,4,5,6,7,"x"]}',
-      `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"","key":"k","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}`,
-      `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"Test1","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}`,
+      `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"","key":"k","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"}}`,
+      `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"Test1","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"}}`,
       '{"t":"emote","id":"p1","e":"insult"}',
       '{"t":"answer","yes":"oui"}',
       '{"t":"go"}',
@@ -154,7 +154,7 @@ describe("online protocol", () => {
       '{"t":"invite","offer":{"course":"x","name":"X","settings":{"cc":80,"laps":30,"items":true,"ai":true},"left":1,"answers":{}}}',
       '{"t":"race","setup":{"course":"x","settings":{"cc":80,"laps":3,"items":true,"ai":true},"grid":[]}}',
       '{"t":"ais","k":[{"id":"a1","s":[1,2,3,4,5,6,7,8],"r":[1]}]}',
-      '{"t":"join","player":{"id":"p1","name":"Test2","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"},"host":false,"presence":"island","color":4}}',
+      '{"t":"join","player":{"id":"p1","name":"Test2","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"},"host":false,"presence":"island","color":4}}',
       '{"t":"leave","id":"p1","reason":"bored"}',
       '{"t":"world","world":{"hours":-1,"weather":null}}',
       "x".repeat(9000),
@@ -166,7 +166,7 @@ describe("online protocol", () => {
 
   it("still reads an older protocol's hello, to refuse it with its reason", () => {
     const old = decode(
-      '{"t":"hello","protocol":1,"version":"0.1.22","name":"Test2","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}'
+      '{"t":"hello","protocol":1,"version":"0.1.22","name":"Test2","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"}}'
     );
     expect(old).toMatchObject({ t: "hello", protocol: 1, version: "0.1.22" });
   });

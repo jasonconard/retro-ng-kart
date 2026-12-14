@@ -352,7 +352,7 @@ export class MultiService {
   look(): KartLook {
     return {
       driver: this.menu.driver().id,
-      livery: this.menu.livery().id,
+      vehicle: this.menu.vehicle().id,
       gadget: this.menu.gadget().id,
       tyres: this.menu.tyres().id,
     };

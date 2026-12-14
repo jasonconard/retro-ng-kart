@@ -29,7 +29,7 @@ import type { MemoryEndpoint } from "./testing/memory-transport";
 
 const LOOK: KartLook = {
   driver: "loki",
-  livery: "original",
+  vehicle: "kart",
   gadget: "none",
   tyres: "standard",
 };

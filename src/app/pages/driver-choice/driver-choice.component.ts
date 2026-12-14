@@ -17,17 +17,18 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { StatBarsComponent } from "../../menu/ui/stat-bars.component";
 import { IconComponent } from "../../menu/ui/icon.component";
-import { DriverCellComponent } from "./driver-cell/driver-cell.component";
+import {
+  GABARIT_LABEL,
+  pilotLook,
+  portraitUrl,
+} from "../../engine/kart3d/kart3d-looks";
 
-/** Weight class shown next to the name */
+const GABARIT_ICON = { leger: "wind", moyen: "sparkles", lourd: "anchor" };
+
+/** Size class shown next to the name (its vehicle's size in 3D) */
 export function weightClass(driver: Driver): { icon: string; label: string } {
-  const weight = driver.stats.weight;
-  if (weight >= 5) {
-    return { icon: "anchor", label: "Lourd" };
-  }
-  return weight <= 2
-    ? { icon: "wind", label: "Léger" }
-    : { icon: "sparkles", label: "Équilibré" };
+  const gabarit = pilotLook(driver.id).gabarit;
+  return { icon: GABARIT_ICON[gabarit], label: GABARIT_LABEL[gabarit] };
 }
 
 /** Step 1 of the race, sandbox and arena, last step of a challenge: the driver. */
@@ -36,12 +37,7 @@ export function weightClass(driver: Driver): { icon: string; label: string } {
   selector: "app-driver-choice",
   templateUrl: "./driver-choice.component.html",
   styleUrls: ["./driver-choice.component.scss"],
-  imports: [
-    MenuScreenComponent,
-    StatBarsComponent,
-    IconComponent,
-    DriverCellComponent,
-  ],
+  imports: [MenuScreenComponent, StatBarsComponent, IconComponent],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },
@@ -65,6 +61,9 @@ export class DriverChoiceComponent {
   });
 
   private readonly roster = viewChild<ElementRef<HTMLElement>>("roster");
+
+  /** A driver's manga portrait */
+  readonly portrait = (driver: Driver) => portraitUrl(driver.id);
 
   readonly drivers = inject(DriverService).drivers;
   readonly selected = this.state.driver;

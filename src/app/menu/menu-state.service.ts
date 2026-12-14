@@ -10,6 +10,7 @@ import {
   Rules,
 } from "../engine/models/rules";
 import { STATS_MAX } from "../engine/kart.constants";
+import { Kart3dLook } from "../engine/kart3d/kart3d";
 import { ProgressService } from "./progress.service";
 import {
   ARENAS,
@@ -24,30 +25,46 @@ import {
   DIFFICULTIES,
   GaragePart,
   KART_GADGETS,
-  LIVERIES,
-  Livery,
+  EffectId,
   NO_PART,
   SANDBOX_SETTINGS,
   STATS,
   Setting,
   StatDeltas,
   TYRES,
+  VEHICLES,
   WORLDS,
 } from "./catalog";
 
 /** Highest stat shown and applied (the gauges go from 1 to STATS_MAX - 1) */
 export const STAT_LIMIT = STATS_MAX - 1;
 
-export interface Loadout {
-  livery: string;
-  gadget: string;
-  tyres: string;
+/** An effect of the vehicle: shown or not, its colour */
+export interface EffectChoice {
+  on: boolean;
+  color: string;
 }
 
+export type Effects = Record<EffectId, EffectChoice>;
+
+export interface Loadout {
+  vehicle: string;
+  gadget: string;
+  tyres: string;
+  effects: Effects;
+}
+
+export const DEFAULT_EFFECTS: Effects = {
+  flame: { on: true, color: "#3db8ff" },
+  neon: { on: false, color: "#ff4fa0" },
+  trail: { on: true, color: "#ffc83d" },
+};
+
 const DEFAULT_LOADOUT: Loadout = {
-  livery: "original",
+  vehicle: VEHICLES[0].id,
   gadget: NO_PART.id,
   tyres: "standard",
+  effects: DEFAULT_EFFECTS,
 };
 
 /** Sum of the deltas of several parts */
@@ -79,7 +96,7 @@ export function applyDeltas(
 }
 
 /**
- * Is the part (or livery) locked? Everything is free in the sandbox, the rest is won
+ * Is the part locked? Everything is free in the sandbox, the rest is won
  * in the challenges.
  */
 export function isLocked(
@@ -153,20 +170,20 @@ export class MenuStateService {
   readonly tyres = computed(
     () => TYRES.find((part) => part.id === this.loadout().tyres) ?? TYRES[0]
   );
-  readonly livery = computed<Livery>(
+  readonly vehicle = computed(
     () =>
-      LIVERIES.find((livery) => livery.id === this.loadout().livery) ??
-      LIVERIES[0]
+      VEHICLES.find((part) => part.id === this.loadout().vehicle) ?? VEHICLES[0]
   );
+  readonly effects = computed(() => this.loadout().effects);
   readonly deltas = computed(() => sumDeltas([this.gadget(), this.tyres()]));
+  /** The chosen driver in its vehicle, as the 3D garage shows it */
+  readonly kartLook = computed(() => this.lookWith({}));
   /** The chosen driver with the garage's parts */
   readonly preparedDriver = computed(() => {
     const driver = this.driver();
-    const filter = this.livery().filter;
     return new Driver({
       ...driver,
       stats: applyDeltas(driver.stats, this.deltas()),
-      livery: filter === "none" ? null : filter,
     });
   });
   readonly difficulty = computed(
@@ -223,6 +240,28 @@ export class MenuStateService {
       this.mode(),
       !!item.unlockKey && this.progress.isUnlocked(item.unlockKey)
     );
+  }
+
+  /** The 3D look of the chosen driver with the loadout, changed by `change` */
+  lookWith(change: Partial<Loadout>): Kart3dLook {
+    const loadout = { ...this.loadout(), ...change };
+    const part = (parts: GaragePart[], id: string) =>
+      parts.find((p) => p.id === id);
+    return {
+      driver: this.driver().id,
+      vehicle: part(VEHICLES, loadout.vehicle)?.model ?? VEHICLES[0].model,
+      wheel: part(TYRES, loadout.tyres)?.model ?? "classique",
+      accessory: part(this.gadgets(), loadout.gadget)?.model ?? null,
+      effects: loadout.effects,
+    };
+  }
+
+  /** One effect switched on or off, or recoloured */
+  setEffect(id: EffectId, change: Partial<EffectChoice>) {
+    const effects = this.effects();
+    this.setLoadout({
+      effects: { ...effects, [id]: { ...effects[id], ...change } },
+    });
   }
 
   setLoadout(change: Partial<Loadout>) {

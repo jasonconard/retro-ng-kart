@@ -27,7 +27,6 @@ import {
   CUPS,
   DIFFICULTIES,
   KART_GADGETS,
-  LIVERIES,
   TYRES,
   WORLDS,
 } from "../../menu/catalog";
@@ -111,12 +110,9 @@ export class SettingsComponent implements OnDestroy {
   readonly parts = computed(() => {
     // (the progress read: recomputed when it changes)
     this.progress.totalStars();
-    const locked = [
-      ...LIVERIES,
-      ...KART_GADGETS,
-      ...COMBAT_GADGETS,
-      ...TYRES,
-    ].filter((part) => part.unlock);
+    const locked = [...KART_GADGETS, ...COMBAT_GADGETS, ...TYRES].filter(
+      (part) => part.unlock
+    );
     return {
       value: locked.filter(
         (part) => part.unlockKey && this.progress.isUnlocked(part.unlockKey)

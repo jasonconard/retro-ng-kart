@@ -12,8 +12,6 @@ export class Driver {
   /** Views all around (360°) in the sprite sheet, 0: none (only the back) */
   turntable: number;
   stats: DriverStats;
-  /** Livery chosen in the garage: CSS filter chain recoloring the kart, null: none */
-  livery: string | null;
 
   constructor(o: Partial<Driver>) {
     this.id = o.id;
@@ -23,7 +21,6 @@ export class Driver {
     this.mainBackground = o.mainBackground;
     this.turntable = o.turntable ?? 0;
     this.stats = o.stats;
-    this.livery = o.livery ?? null;
   }
 
   public static fromJson(jsonDriver: DriverJson) {

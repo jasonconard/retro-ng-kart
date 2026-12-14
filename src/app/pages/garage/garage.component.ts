@@ -6,25 +6,36 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from "@angular/core";
 import { Router } from "@angular/router";
 import { GameMode } from "../../engine/models/rules";
 import {
+  GABARIT_LABEL,
+  pilotLook,
+  portraitUrl,
+} from "../../engine/kart3d/kart3d-looks";
+import {
+  EFFECTS,
+  EFFECT_COLORS,
+  EffectId,
   GARAGE_TABS,
   GarageTab,
   GaragePart,
-  LIVERIES,
-  Livery,
   STATS,
   TALENTS,
   TYRES,
+  VEHICLES,
   modeInfo,
 } from "../../menu/catalog";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { StatBarsComponent } from "../../menu/ui/stat-bars.component";
 import { IconComponent } from "../../menu/ui/icon.component";
-import { DriverCellComponent } from "../driver-choice/driver-cell/driver-cell.component";
+import {
+  KartShowroomComponent,
+  kartSnapshot,
+} from "../../menu/ui/kart-showroom.component";
 
 export interface GarageOption {
   id: string;
@@ -34,8 +45,6 @@ export interface GarageOption {
   deltas: { label: string; minus: boolean }[];
   locked: boolean;
   selected: boolean;
-  /** Livery: the colors of its swatch */
-  colors?: [string, string];
 }
 
 /** "+1 Maniab.", "−1 Vitesse" */
@@ -49,7 +58,7 @@ export function deltaLabels(part: GaragePart) {
   });
 }
 
-/** Step 2: livery, gadget, tyres and talent of the kart. */
+/** Step 2: vehicle, wheels, accessory, effects and talent, seen in 3D. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-garage",
@@ -59,7 +68,7 @@ export function deltaLabels(part: GaragePart) {
     MenuScreenComponent,
     StatBarsComponent,
     IconComponent,
-    DriverCellComponent,
+    KartShowroomComponent,
   ],
   host: {
     "(document:keydown)": "onKeydown($event)",
@@ -68,52 +77,64 @@ export function deltaLabels(part: GaragePart) {
 export class GarageComponent {
   private router = inject(Router);
   readonly state = inject(MenuStateService);
+  private readonly showroom = viewChild(KartShowroomComponent);
 
   /** Route parameter */
   readonly mode = input<GameMode>(GameMode.race);
 
   readonly tabs = GARAGE_TABS;
-  readonly tab = signal<GarageTab["id"]>("gadget");
+  readonly effects = EFFECTS;
+  readonly colors = EFFECT_COLORS;
+  readonly tab = signal<GarageTab["id"]>("vehicle");
   readonly info = computed(() => modeInfo(this.mode()));
   readonly driver = this.state.driver;
+  readonly portrait = computed(() => portraitUrl(this.driver().id));
+  readonly gabarit = computed(
+    () => GABARIT_LABEL[pilotLook(this.driver().id).gabarit]
+  );
   readonly talent = computed(() => TALENTS[this.driver().id]);
   readonly isArena = computed(() => this.mode() === GameMode.arena);
   readonly keys = [
-    { key: "1–4", label: "Onglet" },
+    { key: "1–5", label: "Onglet" },
     { key: "↑ ↓", label: "Choisir" },
-    { key: "↵", label: "Valider" },
+    { key: "Q E", label: "Tourner" },
     { key: "Échap", label: "Changer de pilote" },
   ];
 
-  readonly liveries = computed(() =>
-    LIVERIES.map((livery) => ({
-      livery,
-      colors: this.colors(livery),
-      locked: this.state.isLocked(livery),
-      selected: livery.id === this.state.livery().id,
-    }))
+  /** The three vehicles, each with a still picture of the pilot in it */
+  readonly previews = signal<Record<string, string>>({});
+
+  readonly gadgetLabel = computed(() =>
+    this.isArena() ? "Gadget de combat" : "Accessoire"
   );
+
+  /** The effects switched on, for the tab's line */
+  readonly effectsText = computed(() => {
+    const on = EFFECTS.filter((e) => this.state.effects()[e.id].on);
+    return on.length > 0
+      ? on.map((e) => e.name.split(" ")[0]).join(" · ")
+      : "Aucun effet";
+  });
 
   /** Value shown under each tab */
   readonly tabValues = computed<Record<GarageTab["id"], string>>(() => ({
-    livery: this.state.livery().name,
-    gadget: this.state.gadget().name,
+    vehicle: this.state.vehicle().name,
     tyres: this.state.tyres().name,
+    gadget: this.state.gadget().name,
+    custom: this.effectsText(),
     talent: this.talent()?.name ?? "—",
   }));
 
-  readonly gadgetLabel = computed(() =>
-    this.isArena() ? "Gadget de combat" : "Gadget arrière"
-  );
-
   readonly tabTitle = computed(() => {
     switch (this.tab()) {
-      case "livery":
-        return "Livrée";
+      case "vehicle":
+        return "Véhicule";
+      case "tyres":
+        return "Roues";
       case "gadget":
         return this.gadgetLabel();
-      case "tyres":
-        return "Pneus";
+      case "custom":
+        return "Personnalisation";
       default:
         return "Talent";
     }
@@ -121,17 +142,8 @@ export class GarageComponent {
 
   readonly options = computed<GarageOption[]>(() => {
     switch (this.tab()) {
-      case "livery":
-        return this.liveries().map(({ livery, colors, locked, selected }) => ({
-          id: livery.id,
-          name: livery.name,
-          icon: "brush",
-          description: locked ? livery.unlock : "Repeint ton kart",
-          deltas: [],
-          locked,
-          selected,
-          colors,
-        }));
+      case "vehicle":
+        return this.partOptions(VEHICLES, this.state.vehicle().id);
       case "gadget":
         return this.partOptions(this.state.gadgets(), this.state.gadget().id);
       case "tyres":
@@ -143,6 +155,20 @@ export class GarageComponent {
 
   constructor() {
     effect(() => this.state.mode.set(this.mode()));
+    // the previews follow the driver and its parts (each one drawn once, cached)
+    effect(() => {
+      const looks = VEHICLES.map(
+        (v) => [v.id, this.state.lookWith({ vehicle: v.id })] as const
+      );
+      void Promise.all(
+        looks.map(async ([id, look]) => [id, await kartSnapshot(look)] as const)
+      ).then((pairs) => {
+        const driver = this.driver().id;
+        if (looks[0][1].driver === driver) {
+          this.previews.set(Object.fromEntries(pairs));
+        }
+      });
+    });
   }
 
   choose(option: GarageOption) {
@@ -150,8 +176,8 @@ export class GarageComponent {
       return;
     }
     switch (this.tab()) {
-      case "livery":
-        this.state.setLoadout({ livery: option.id });
+      case "vehicle":
+        this.state.setLoadout({ vehicle: option.id });
         break;
       case "gadget":
         this.state.setLoadout({ gadget: option.id });
@@ -162,12 +188,12 @@ export class GarageComponent {
     }
   }
 
-  chooseLivery(id: string) {
-    this.tab.set("livery");
-    const option = this.options().find((o) => o.id === id);
-    if (option) {
-      this.choose(option);
-    }
+  toggleEffect(id: EffectId) {
+    this.state.setEffect(id, { on: !this.state.effects()[id].on });
+  }
+
+  colorEffect(id: EffectId, color: string) {
+    this.state.setEffect(id, { on: true, color });
   }
 
   confirm() {
@@ -187,50 +213,48 @@ export class GarageComponent {
     const tabIndex = Number(event.key) - 1;
     if (this.tabs[tabIndex]) {
       this.tab.set(this.tabs[tabIndex].id);
-    } else
-      switch (event.key) {
-        case "ArrowUp":
-        case "ArrowDown": {
-          event.preventDefault();
-          const options = this.options().filter((option) => !option.locked);
-          const index = options.findIndex((option) => option.selected);
-          const step = event.key === "ArrowUp" ? -1 : 1;
-          const next =
-            options[(index + step + options.length) % options.length];
-          if (next) {
-            this.choose(next);
-          }
-
-          break;
+      return;
+    }
+    switch (event.key) {
+      case "q":
+      case "Q":
+        this.showroom()?.turn(-1);
+        break;
+      case "e":
+      case "E":
+        this.showroom()?.turn(1);
+        break;
+      case "ArrowUp":
+      case "ArrowDown": {
+        event.preventDefault();
+        const options = this.options().filter((option) => !option.locked);
+        const index = options.findIndex((option) => option.selected);
+        const step = event.key === "ArrowUp" ? -1 : 1;
+        const next = options[(index + step + options.length) % options.length];
+        if (next) {
+          this.choose(next);
         }
-        case "ArrowLeft":
-        case "ArrowRight": {
-          event.preventDefault();
-          const index = this.tabs.findIndex((tab) => tab.id === this.tab());
-          const step = event.key === "ArrowLeft" ? -1 : 1;
-          this.tab.set(
-            this.tabs[(index + step + this.tabs.length) % this.tabs.length].id
-          );
-
-          break;
-        }
-        case "Enter": {
-          event.preventDefault();
-          this.confirm();
-
-          break;
-        }
-        case "Escape": {
-          this.back();
-
-          break;
-        }
-        // No default
+        break;
       }
-  }
-
-  private colors(livery: Livery): [string, string] {
-    return livery.colors ?? [this.driver().mainColor, "#C9C2B0"];
+      case "ArrowLeft":
+      case "ArrowRight": {
+        event.preventDefault();
+        const index = this.tabs.findIndex((tab) => tab.id === this.tab());
+        const step = event.key === "ArrowLeft" ? -1 : 1;
+        this.tab.set(
+          this.tabs[(index + step + this.tabs.length) % this.tabs.length].id
+        );
+        break;
+      }
+      case "Enter":
+        event.preventDefault();
+        this.confirm();
+        break;
+      case "Escape":
+        this.back();
+        break;
+      // No default
+    }
   }
 
   private partOptions(parts: GaragePart[], selectedId: string): GarageOption[] {
