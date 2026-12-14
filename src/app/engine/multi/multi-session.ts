@@ -21,6 +21,8 @@ import {
   PROTOCOL,
   PlayerInfo,
   Presence,
+  RaceMessage,
+  RaceProgress,
   RejectReason,
   WorldSync,
   decode,
@@ -96,7 +98,10 @@ export class JoinError extends Error {
 export interface SessionListener {
   /** The players changed (arrived, left, their presence, their look, their ping) */
   players(players: readonly RemotePlayer[]): void;
-  kart(id: string, state: KartState): void;
+  /** A kart's state (in a race: its progress too) */
+  kart(id: string, state: KartState, race?: RaceProgress): void;
+  /** A race's message (from: the sender's id: the host's, or a guest's) */
+  race?(from: string, message: RaceMessage): void;
   /** A player's emote (another one's: never this player's own) */
   emote?(id: string, emote: string): void;
   /** The host's clock and weather (a guest) */
@@ -259,9 +264,28 @@ export class HostSession {
     ];
   }
 
-  /** The host's kart: to every guest */
-  sendKart(state: KartState) {
-    this.broadcast({ t: "kart", id: HOST_ID, s: state });
+  /** The host's kart: to every guest (in a race: its progress too) */
+  sendKart(state: KartState, race?: RaceProgress) {
+    this.broadcast(
+      race
+        ? { t: "kart", id: HOST_ID, s: state, r: race }
+        : { t: "kart", id: HOST_ID, s: state }
+    );
+  }
+
+  /** A race's message: to these guests (all of them by default) */
+  sendRace(message: RaceMessage, to?: readonly string[]) {
+    const text = encode(message);
+    for (const [id, guest] of this.guests) {
+      if (!to || to.includes(id)) {
+        guest.link.send(text);
+      }
+    }
+  }
+
+  /** A guest's round trip (ms; null: not measured yet, or no such guest) */
+  pingOf(id: string): number | null {
+    return this.guests.get(id)?.ping ?? null;
   }
 
   /** The host's emote: to every guest */
@@ -440,7 +464,8 @@ export class HostSession {
       name: hello.name,
       look: hello.look,
       host: false,
-      presence: "island",
+      // (back in the middle of a race: still in it until it says otherwise)
+      presence: kept?.info.presence === "race" ? "race" : "island",
       color: kept?.info.color ?? this.freeColor(),
     };
     this.broadcast(
@@ -508,8 +533,19 @@ export class HostSession {
     switch (message.t) {
       case "kart": {
         // (its own id, whatever it says)
-        this.listener.kart(id, message.s);
-        this.broadcast({ t: "kart", id, s: message.s }, id);
+        this.listener.kart(id, message.s, message.r);
+        this.broadcast(
+          message.r
+            ? { t: "kart", id, s: message.s, r: message.r }
+            : { t: "kart", id, s: message.s },
+          id
+        );
+        break;
+      }
+      case "answer":
+      case "propose":
+      case "ready": {
+        this.listener.race?.(id, message);
         break;
       }
       case "emote": {
@@ -824,8 +860,17 @@ export class GuestSession {
     ];
   }
 
-  sendKart(state: KartState) {
-    this.send({ t: "kart", id: this.id, s: state });
+  sendKart(state: KartState, race?: RaceProgress) {
+    this.send(
+      race
+        ? { t: "kart", id: this.id, s: state, r: race }
+        : { t: "kart", id: this.id, s: state }
+    );
+  }
+
+  /** A race's message to the host (an answer, a proposal, ready) */
+  sendRace(message: RaceMessage) {
+    this.send(message);
   }
 
   sendEmote(emote: string) {
@@ -1021,8 +1066,18 @@ export class GuestSession {
     switch (message.t) {
       case "kart": {
         if (this.others.has(message.id)) {
-          this.listener.kart(message.id, message.s);
+          this.listener.kart(message.id, message.s, message.r);
         }
+        break;
+      }
+      case "invite":
+      case "uninvite":
+      case "declined":
+      case "race":
+      case "go":
+      case "ais":
+      case "race-end": {
+        this.listener.race?.(HOST_ID, message);
         break;
       }
       case "emote": {

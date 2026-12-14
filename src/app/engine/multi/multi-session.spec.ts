@@ -6,7 +6,13 @@ import {
   RECONNECT_WINDOW,
   RETURN_WINDOW,
 } from "./multi-config";
-import { KartLook, KartState, WorldSync } from "./multi-protocol";
+import {
+  KartLook,
+  KartState,
+  RaceMessage,
+  RaceProgress,
+  WorldSync,
+} from "./multi-protocol";
 import {
   GuestSession,
   HOST_ID,
@@ -37,11 +43,17 @@ class Recorder implements SessionListener {
   ends: SessionEnd[] = [];
   emotes: [string, string][] = [];
   waits: (number | null)[] = [];
+  races: [string, RaceMessage][] = [];
+  progress: [string, RaceProgress | undefined][] = [];
+  race(from: string, message: RaceMessage) {
+    this.races.push([from, message]);
+  }
   players(players: readonly RemotePlayer[]) {
     this.list = players;
   }
-  kart(id: string, state: KartState) {
+  kart(id: string, state: KartState, race?: RaceProgress) {
     this.karts.push([id, state]);
+    this.progress.push([id, race]);
   }
   world(world: WorldSync) {
     this.worlds.push(world);
@@ -466,5 +478,50 @@ describe("online sessions (on a fake network)", () => {
     expect(he.notices.filter((n) => n.kind === "left")).toEqual([]);
     expect(a.events.waits).toEqual([]);
     expect(h.count).toBe(2);
+  });
+
+  it("routes the races' messages: invitations out, answers in, karts with their progress", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    const b = await join(network, "AAAAAA", "Test3");
+    const offer = {
+      course: "soup-forest",
+      name: "Forêt Potage",
+      settings: { cc: 130, laps: 3, items: false, ai: true },
+      left: 20_000,
+      answers: {},
+    };
+    h.sendRace({ t: "invite", offer });
+    h.sendRace({ t: "go", in: 3000 }, [b.session.id]);
+    network.flush();
+    expect(a.events.races).toEqual([[HOST_ID, { t: "invite", offer }]]);
+    expect(b.events.races.map(([, m]) => m.t)).toEqual(["invite", "go"]);
+    a.session.sendRace({ t: "answer", yes: true });
+    b.session.sendRace({ t: "propose", course: "valhalla" });
+    network.flush();
+    expect(he.races).toEqual([
+      [a.session.id, { t: "answer", yes: true }],
+      [b.session.id, { t: "propose", course: "valhalla" }],
+    ]);
+    // (a race's kart: its progress relayed with it)
+    a.session.sendKart([5, 1, 2, 0, 90, 1, 0, 0], [4.5, -1]);
+    network.flush();
+    expect(he.progress).toEqual([[a.session.id, [4.5, -1]]]);
+    expect(b.events.progress).toEqual([[a.session.id, [4.5, -1]]]);
+  });
+
+  it("keeps a guest lost in a race in it when it comes back", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    a.session.setPresence("race");
+    network.flush();
+    endpointOf(a.session).cutAll();
+    a.session.leave();
+    await advance(network, LOST_AFTER + 500, [h]);
+    expect(he.list.map((p) => p.name)).not.toContain("Test2");
+    await join(network, "AAAAAA", "Test2", "1.0.0", [], "key-Test2");
+    expect(he.list.find((p) => p.name === "Test2").presence).toBe("race");
   });
 });

@@ -13,10 +13,20 @@ import { EMOTE_IDS } from "./emotes";
  * host relays them). A guest lost comes back with its key (`rejoin`: its former id):
  * its place, its colour kept.
  *
+ * The races of the island together (3): the host entering a circuit invites the
+ * others (`invite`, sent again when its settings or the answers change; `uninvite`:
+ * called off), each answers (`answer`); a guest at a circuit's entrance may propose
+ * it (`propose`; `declined`: not now). The start: the grid to everyone coming
+ * (`race`), each says it is `ready` (its karts loaded), the host gives the start
+ * (`go`: in that many ms, its round trip's half taken off). In the race each kart's
+ * state carries its progress (`r`), the host's AIs go in one message (`ais`);
+ * `race-end`: the host left the race, everyone back on the island.
+ *
  * 2: the players' colours (`color`), the emotes, the guest's key and its return.
+ * 3: the races together (invite, answer, propose, race, ready, go, ais, race-end).
  */
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -70,6 +80,54 @@ export const KART_FLAGS = {
   hidden: 4,
 } as const;
 
+/**
+ * A race's settings, the host's for everyone: the cylinder class (Difficulty's
+ * value), the laps, item boxes, AIs to fill the grid (or none)
+ */
+export interface RaceSettings {
+  cc: number;
+  laps: number;
+  items: boolean;
+  ai: boolean;
+}
+
+/** An answer to an invitation */
+export type RaceAnswer = "yes" | "no";
+
+/** A race offered (`left`: ms before the start, the answers given so far) */
+export interface RaceOffer {
+  course: string;
+  name: string;
+  settings: RaceSettings;
+  left: number;
+  answers: Record<string, RaceAnswer>;
+}
+
+/** A place on the grid (in its order): a player (its id) or an AI ("a1"...) */
+export interface GridSlot {
+  id: string;
+  name: string;
+  look: KartLook;
+  ai: boolean;
+}
+
+/** A race starting: its circuit, its settings, its grid */
+export interface RaceSetup {
+  course: string;
+  settings: RaceSettings;
+  grid: GridSlot[];
+}
+
+/** A kart's race: its progress (checkpoints crossed and the way to the next), its finish (ms, -1: not yet) */
+export type RaceProgress = [progress: number, finish: number];
+
+/** An AI's kart (the host's), its race */
+export interface AiKart {
+  id: string;
+  s: KartState;
+  r: RaceProgress;
+}
+
 export type RejectReason = "full" | "version" | "closed" | "kicked";
 export type LeaveReason = "left" | "kicked" | "lost";
 
@@ -94,7 +152,7 @@ export type MultiMessage =
   | { t: "reject"; reason: RejectReason; version: string; host: string }
   | { t: "join"; player: PlayerInfo; back?: boolean }
   | { t: "leave"; id: string; reason: LeaveReason }
-  | { t: "kart"; id: string; s: KartState }
+  | { t: "kart"; id: string; s: KartState; r?: RaceProgress }
   | { t: "presence"; id: string; presence: Presence }
   | { t: "look"; id: string; look: KartLook }
   | { t: "world"; world: WorldSync }
@@ -102,7 +160,35 @@ export type MultiMessage =
   | { t: "ping"; at: number }
   | { t: "pong"; at: number }
   | { t: "bye" }
-  | { t: "close" };
+  | { t: "close" }
+  | { t: "invite"; offer: RaceOffer }
+  | { t: "uninvite" }
+  | { t: "answer"; yes: boolean }
+  | { t: "propose"; course: string }
+  | { t: "declined" }
+  | { t: "race"; setup: RaceSetup }
+  | { t: "ready" }
+  | { t: "go"; in: number }
+  | { t: "ais"; k: AiKart[] }
+  | { t: "race-end" };
+
+/** The races' messages (between the session and the game's race) */
+export type RaceMessage = Extract<
+  MultiMessage,
+  {
+    t:
+      | "invite"
+      | "uninvite"
+      | "answer"
+      | "propose"
+      | "declined"
+      | "race"
+      | "ready"
+      | "go"
+      | "ais"
+      | "race-end";
+  }
+>;
 
 export type MessageType = MultiMessage["t"];
 
@@ -220,6 +306,115 @@ function readKart(value: unknown): KartState | null {
   return value as KartState;
 }
 
+/** The cylinder classes (Difficulty's values: engine/models/rules.ts) */
+const CLASSES = new Set([180, 150, 130, 80]);
+/** The laps a race may have, the karts on a grid at most */
+const LAPS_MAX = 9;
+const GRID_MAX = 12;
+
+function readSettings(value: unknown): RaceSettings | null {
+  const s = value as Partial<RaceSettings> | null;
+  if (
+    !s ||
+    typeof s !== "object" ||
+    !CLASSES.has(s.cc as number) ||
+    !Number.isInteger(s.laps) ||
+    (s.laps as number) < 1 ||
+    (s.laps as number) > LAPS_MAX ||
+    typeof s.items !== "boolean" ||
+    typeof s.ai !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    cc: s.cc as number,
+    laps: s.laps as number,
+    items: s.items,
+    ai: s.ai,
+  };
+}
+
+function readProgress(value: unknown): RaceProgress | null {
+  return Array.isArray(value) && value.length === 2 && value.every(isNumber)
+    ? (value as RaceProgress)
+    : null;
+}
+
+function readOffer(value: unknown): RaceOffer | null {
+  const o = value as Partial<RaceOffer> | null;
+  const settings = readSettings(o?.settings);
+  if (
+    !o ||
+    typeof o !== "object" ||
+    !settings ||
+    !isId(o.course) ||
+    !shortText(o.name, 48) ||
+    !isNumber(o.left) ||
+    !o.answers ||
+    typeof o.answers !== "object"
+  ) {
+    return null;
+  }
+  const answers: Record<string, RaceAnswer> = {};
+  for (const [id, answer] of Object.entries(o.answers)) {
+    if (!isId(id) || (answer !== "yes" && answer !== "no")) {
+      return null;
+    }
+    answers[id] = answer;
+  }
+  return {
+    course: o.course,
+    name: o.name,
+    settings,
+    left: Math.max(0, o.left),
+    answers,
+  };
+}
+
+function readSetup(value: unknown): RaceSetup | null {
+  const setup = value as Partial<RaceSetup> | null;
+  const settings = readSettings(setup?.settings);
+  if (
+    !setup ||
+    typeof setup !== "object" ||
+    !settings ||
+    !isId(setup.course) ||
+    !Array.isArray(setup.grid) ||
+    setup.grid.length === 0 ||
+    setup.grid.length > GRID_MAX
+  ) {
+    return null;
+  }
+  const grid: GridSlot[] = [];
+  for (const item of setup.grid as unknown[]) {
+    const slot = item as Partial<GridSlot> | null;
+    const look = readLook(slot?.look);
+    const name = cleanName(slot?.name);
+    if (!slot || !isId(slot.id) || !look || !name) {
+      return null;
+    }
+    grid.push({ id: slot.id, name, look, ai: slot.ai === true });
+  }
+  return { course: setup.course, settings, grid };
+}
+
+function readAis(value: unknown): AiKart[] | null {
+  if (!Array.isArray(value) || value.length > GRID_MAX) {
+    return null;
+  }
+  const karts: AiKart[] = [];
+  for (const item of value as unknown[]) {
+    const kart = item as Partial<AiKart> | null;
+    const s = readKart(kart?.s);
+    const r = readProgress(kart?.r);
+    if (!kart || !isId(kart.id) || !s || !r) {
+      return null;
+    }
+    karts.push({ id: kart.id, s, r });
+  }
+  return karts;
+}
+
 /** A message received, checked (its fields, their types): null when not one of ours */
 export function decode(text: unknown): MultiMessage | null {
   if (typeof text !== "string" || text.length > 8192) {
@@ -315,7 +510,44 @@ export function decode(text: unknown): MultiMessage | null {
     }
     case "kart": {
       const s = readKart(data["s"]);
-      return isId(data["id"]) && s ? { t: "kart", id: data["id"], s } : null;
+      if (!isId(data["id"]) || !s) {
+        return null;
+      }
+      const r = readProgress(data["r"]);
+      return r
+        ? { t: "kart", id: data["id"], s, r }
+        : { t: "kart", id: data["id"], s };
+    }
+    case "invite": {
+      const offer = readOffer(data["offer"]);
+      return offer ? { t: "invite", offer } : null;
+    }
+    case "answer": {
+      return typeof data["yes"] === "boolean"
+        ? { t: "answer", yes: data["yes"] }
+        : null;
+    }
+    case "propose": {
+      return isId(data["course"])
+        ? { t: "propose", course: data["course"] }
+        : null;
+    }
+    case "race": {
+      const setup = readSetup(data["setup"]);
+      return setup ? { t: "race", setup } : null;
+    }
+    case "go": {
+      return isNumber(data["in"]) ? { t: "go", in: data["in"] } : null;
+    }
+    case "ais": {
+      const k = readAis(data["k"]);
+      return k ? { t: "ais", k } : null;
+    }
+    case "uninvite":
+    case "declined":
+    case "ready":
+    case "race-end": {
+      return { t: data["t"] };
     }
     case "presence": {
       const presence = data["presence"] as Presence;

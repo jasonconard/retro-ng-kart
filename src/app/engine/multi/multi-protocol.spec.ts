@@ -92,6 +92,44 @@ describe("online protocol", () => {
       { t: "pong", at: 12 },
       { t: "bye" },
       { t: "close" },
+      {
+        t: "kart",
+        id: "p1",
+        s: [1000, 1, 2, 3, 90, 1.5, -10, 1],
+        r: [7.25, -1],
+      },
+      {
+        t: "invite",
+        offer: {
+          course: "soup-forest",
+          name: "Forêt Potage",
+          settings: { cc: 130, laps: 3, items: false, ai: true },
+          left: 12_000,
+          answers: { p1: "yes", p2: "no" },
+        },
+      },
+      { t: "uninvite" },
+      { t: "answer", yes: true },
+      { t: "propose", course: "valhalla" },
+      { t: "declined" },
+      {
+        t: "race",
+        setup: {
+          course: "soup-forest",
+          settings: { cc: 80, laps: 1, items: true, ai: false },
+          grid: [
+            { id: "h", name: "Test1", look: LOOK, ai: false },
+            { id: "a1", name: "Loki", look: LOOK, ai: true },
+          ],
+        },
+      },
+      { t: "ready" },
+      { t: "go", in: 2950 },
+      {
+        t: "ais",
+        k: [{ id: "a1", s: [5, 1, 2, 3, 4, 5, 6, 0], r: [3.5, 61_000] }],
+      },
+      { t: "race-end" },
     ];
     for (const message of messages) {
       expect(decode(encode(message))).toEqual(message);
@@ -110,6 +148,12 @@ describe("online protocol", () => {
       `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"","key":"k","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}`,
       `{"t":"hello","protocol":${PROTOCOL},"version":"x","name":"Test1","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"}}`,
       '{"t":"emote","id":"p1","e":"insult"}',
+      '{"t":"answer","yes":"oui"}',
+      '{"t":"go"}',
+      '{"t":"invite","offer":{"course":"x","name":"X","settings":{"cc":99,"laps":3,"items":true,"ai":true},"left":1,"answers":{}}}',
+      '{"t":"invite","offer":{"course":"x","name":"X","settings":{"cc":80,"laps":30,"items":true,"ai":true},"left":1,"answers":{}}}',
+      '{"t":"race","setup":{"course":"x","settings":{"cc":80,"laps":3,"items":true,"ai":true},"grid":[]}}',
+      '{"t":"ais","k":[{"id":"a1","s":[1,2,3,4,5,6,7,8],"r":[1]}]}',
       '{"t":"join","player":{"id":"p1","name":"Test2","look":{"driver":"a","livery":"b","gadget":"c","tyres":"d"},"host":false,"presence":"island","color":4}}',
       '{"t":"leave","id":"p1","reason":"bored"}',
       '{"t":"world","world":{"hours":-1,"weather":null}}',
