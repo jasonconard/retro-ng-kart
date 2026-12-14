@@ -1048,6 +1048,121 @@ const falconPlace = (seed: number, t: number, out: Vector3) => {
   );
 };
 
+// ---- The Mars of the south-west's creatures (tools/hub/mars_base.py) ----
+
+const ROBOT = "#e8e4dc";
+const ROBOT_DARK = "#6d737c";
+const ROBOT_ORANGE = "#e2793a";
+const ROBOT_SOLAR = "#2c3f74";
+const ROBOT_EYE = "#7ff4ff";
+const ROBOT_TIP = "#ff6a3a";
+const JERBOA = "#e2bd8a";
+const JERBOA_PALE = "#f6e8cc";
+const JERBOA_DARK = "#8a6a48";
+
+/**
+ * A little explorer robot facing +x (~4.4 long): its body on six wheels, its solar
+ * deck, its camera head on its mast (its eyes lit), a whip antenna at the back, its
+ * tip lit
+ */
+function marsbot(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 0.9], 3.2, 2, 1.1, 0, ROBOT);
+    b.box([0, 0, 2], 3.6, 2.6, 0.2, 0, ROBOT_SOLAR);
+    b.box([1.65, 0, 1], 0.2, 1.4, 0.7, 0, ROBOT_ORANGE);
+    for (const x of [-1.25, 0, 1.25]) {
+      for (const y of [-1, 1]) {
+        b.prism(
+          [x, y * 1.05, 0.55],
+          [x, y * 1.5, 0.55],
+          0.55,
+          0.55,
+          6,
+          ROBOT_DARK
+        );
+      }
+    }
+  });
+  part(0, HEAD, () => {
+    b.prism([1.1, 0, 2.1], [1.1, 0, 3.6], 0.18, 0.15, 4, ROBOT_DARK);
+    b.box([1.25, 0, 3.6], 1, 1.4, 0.7, 0, ROBOT);
+    for (const y of [-1, 1]) {
+      b.tri(
+        [1.76, y * 0.15, 3.75],
+        [1.76, y * 0.55, 3.75],
+        [1.76, y * 0.35, 4.15],
+        ROBOT_EYE,
+        true,
+        true
+      );
+    }
+  });
+  part(0, TAIL, () => {
+    b.prism([-1.3, 0.7, 2.2], [-1.6, 0.8, 4.4], 0.06, 0.04, 3, ROBOT_DARK);
+    b.blob([-1.6, 0.8, 4.5], 0.16, 0.16, ROBOT_TIP, 0.05, true);
+  });
+}
+
+/** Its loop: the angle round it (driving slower and slower to a near stop, then off) */
+const MARSBOT_LOOP = [10, 5] as const;
+const marsbotPlace = (seed: number, t: number) => {
+  const dir = seed > 0.5 ? 1 : -1;
+  const u = t * 0.12 + seed * TAU;
+  return dir * (u + 0.95 * Math.sin(u));
+};
+
+/**
+ * A jerboa facing +x (~2.4 long, its tail 3 more): its round body, its big ears, its
+ * long hind legs, its long tail and its tuft
+ */
+function jerboa(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.blob([0, 0, 1.5], 0.95, 0.85, JERBOA, 0.1);
+    b.box([0.3, 0, 0.8], 0.8, 0.9, 0.5, 0, JERBOA_PALE);
+  });
+  part(0, HEAD, () => {
+    b.blob([1, 0, 2.1], 0.55, 0.5, JERBOA, 0.08);
+    b.box([1.5, 0, 2], 0.2, 0.3, 0.2, 0, JERBOA_DARK);
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.85, y * 0.2, 2.45],
+        [0.65, y * 0.45, 2.4],
+        [0.65, y * 0.5, 3.5],
+        JERBOA_PALE,
+        true
+      );
+      b.box([1.3, y * 0.3, 2.25], 0.12, 0.12, 0.14, 0, DARK);
+    }
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.prism(
+        [-0.2, y * 0.45, 1.2],
+        [0.05, y * 0.5, 0.1],
+        0.18,
+        0.1,
+        3,
+        JERBOA
+      );
+      b.box([0.3, y * 0.5, 0], 0.8, 0.25, 0.15, 0, JERBOA_DARK);
+    }
+  });
+  part(0, TAIL, () => {
+    b.prism([-0.8, 0, 1.3], [-3.4, 0, 1.7], 0.12, 0.06, 3, JERBOA_DARK);
+    b.blob([-3.6, 0, 1.75], 0.35, 0.3, FUR_PALE, 0.1);
+  });
+}
+
+/** Its bursts of hops: out along x (0..JERBOA_RUN), a rest sitting up, back, a rest */
+const JERBOA_RUN = 8;
+const jerboaHop = (seed: number, t: number) => {
+  const c = fract(t * 0.08 + seed * 3);
+  const x =
+    JERBOA_RUN * smoothstep(0, 0.25, c) * (1 - smoothstep(0.5, 0.75, c));
+  const moving = (c < 0.25 ? 1 : 0) + (c > 0.5 && c < 0.75 ? 1 : 0);
+  return { x, z: Math.abs(Math.sin(t * 9)) * 1.2 * moving };
+};
+
 /**
  * The animals' types (taken in by hub-props.ts FAUNA): `hubP` from `transformed`,
  * `hubK` the member, `hubSeed`, `hubT`, `uNight`; hubIs(mark) a vertex's part
@@ -1585,6 +1700,67 @@ export const WILDLIFE: Record<string, WildType> = {
       [0.84, 0.74, 0.66],
     ],
   },
+  /**
+   * The Mars of the south-west's (mars_base.py). A little explorer robot driving its
+   * loop over the red sand, slowing to a near stop to scan round with its head, off
+   * again; its wheels bumping, its whip antenna swaying; its eyes and its antenna's
+   * tip lit
+   */
+  marsbot: {
+    reach: 14,
+    range: 0.45,
+    build: marsbot,
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubU = hubT * 0.12 + hubSeed * 6.2831;
+      float hubA = hubDir * (hubU + 0.95 * sin(hubU));
+      float hubPace = 1.0 + 0.95 * cos(hubU);
+      vec3 hubB = transformed;
+      vec3 hubNeck = vec3(1.1, 0.0, 2.1);
+      hubB = mix(hubB, hubTurn(hubB - hubNeck, (1.0 - smoothstep(0.0, 0.6, hubPace))
+        * 1.2 * sin(hubT * 1.4 + hubSeed * 5.0)) + hubNeck, hubIs(2.0));
+      hubB.y += hubIs(3.0) * sin(hubT * 3.0 + hubSeed * 7.0) * 0.12 * hubB.z;
+      hubB.z += abs(sin(hubT * 8.0 + hubSeed * 3.0)) * 0.08 * min(hubPace, 1.0);
+      hubP = hubTurn(hubB, atan(hubDir * ${MARSBOT_LOOP[1].toFixed(1)} * cos(hubA),
+        -hubDir * ${MARSBOT_LOOP[0].toFixed(1)} * sin(hubA)))
+        + vec3(cos(hubA) * ${MARSBOT_LOOP[0].toFixed(1)}, sin(hubA) * ${MARSBOT_LOOP[1].toFixed(1)}, 0.0);`,
+    // (white, dusted rusty)
+    tints: [
+      [1, 1, 1],
+      [1, 0.86, 0.72],
+    ],
+  },
+  /**
+   * A jerboa: a burst of hops out over the sand, a rest sitting up on its long legs
+   * looking round, its ears turning; hops back, another rest
+   */
+  jerboa: {
+    reach: 13,
+    range: 0.35,
+    build: jerboa,
+    motion: /* glsl */ `
+      float hubC = fract(hubT * 0.08 + hubSeed * 3.0);
+      float hubX = ${JERBOA_RUN.toFixed(1)} * smoothstep(0.0, 0.25, hubC)
+        * (1.0 - smoothstep(0.5, 0.75, hubC));
+      float hubMoving = 1.0 - step(0.25, hubC) + step(0.5, hubC) * (1.0 - step(0.75, hubC));
+      float hubHop = abs(sin(hubT * 9.0));
+      vec3 hubB = transformed;
+      vec3 hubHip = vec3(-0.2, 0.0, 1.0);
+      float hubUp = (1.0 - hubMoving) * 0.55;
+      hubB = mix(hubB, hubTurn(hubB - vec3(0.8, 0.0, 2.0), (1.0 - hubMoving)
+        * 0.8 * sin(hubT * 1.1 + hubSeed * 4.0)) + vec3(0.8, 0.0, 2.0), hubIs(2.0));
+      hubB.x += hubIs(1.0) * (hubHop - 0.5) * 0.5 * hubMoving * (1.2 - transformed.z);
+      hubB.z += hubIs(3.0) * hubHop * 0.25 * hubMoving * (-0.8 - transformed.x) * 0.3;
+      hubB = mix(hubB, hubPitch(hubB - hubHip, hubUp) + hubHip, 1.0 - hubIs(1.0));
+      float hubBack = step(0.5, hubC);
+      hubP = hubTurn(hubB, hubBack * 3.1416)
+        + vec3(hubX, 0.0, hubHop * 1.2 * hubMoving);`,
+    // (sandy, reddish)
+    tints: [
+      [1, 1, 1],
+      [1.04, 0.84, 0.72],
+    ],
+  },
 };
 
 /**
@@ -1797,6 +1973,28 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     at: (_k, seed, t, night, out) => {
       falconPlace(seed, t, out);
       return night < 0.6;
+    },
+  },
+  marsbot: {
+    members: 1,
+    radius: 2.6,
+    at: (_k, seed, t, _night, out) => {
+      const a = marsbotPlace(seed, t);
+      out.set(
+        Math.cos(a) * MARSBOT_LOOP[0],
+        Math.sin(a) * MARSBOT_LOOP[1],
+        1.6
+      );
+      return true;
+    },
+  },
+  jerboa: {
+    members: 1,
+    radius: 1.6,
+    at: (_k, seed, t, _night, out) => {
+      const { x, z } = jerboaHop(seed, t);
+      out.set(x, 0, 1.5 + z);
+      return true;
     },
   },
 };

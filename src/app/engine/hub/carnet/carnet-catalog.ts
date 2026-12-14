@@ -1,9 +1,9 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (49, docs/carnet/contenu.md with its grouping: the
- * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places) and
- * the wildlife (29 species and two curiosities out of the total: the wisps, Gorge
- * rouage's airship). Coordinates
+ * to find on island n°1. The places (53, docs/carnet/contenu.md with its grouping: the
+ * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places; the
+ * south-west's Mars four) and the wildlife (31 species and two curiosities out of the
+ * total: the wisps, Gorge rouage's airship). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
@@ -625,6 +625,48 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [at("area", 10_856, 17_229), at("area", 9133, 15_691)],
     radius: L,
   },
+  // (the Mars of the south-west's wasteland, tools/hub/mars_base.py: their sites in
+  // island.json)
+  {
+    id: "base-tharsis",
+    name: "Base Tharsis",
+    region: "sud",
+    biome: "wasteland",
+    description:
+      "Des dômes blancs reliés par des tubes, des serres qui s'allument la nuit et une fusée prête à partir. Ici, on s'entraîne pour Mars.",
+    points: [p(5250, 16_900), p(5900, 17_330, "Aire d'atterrissage")],
+    radius: M,
+  },
+  {
+    id: "grande-oreille",
+    name: "La Grande Oreille",
+    region: "sud",
+    biome: "wasteland",
+    description:
+      "Une antenne géante tournée vers le ciel, sur sa tour en treillis. Elle écoute les étoiles… et la radio des karts.",
+    points: [p(6650, 17_250)],
+    radius: S,
+  },
+  {
+    id: "rover-ensable",
+    name: "Rover ensablé",
+    region: "sud",
+    biome: "wasteland",
+    description:
+      "Six roues, une caméra qui regarde ses pieds, du sable jusqu'aux essieux. Il a fini sa mission depuis longtemps.",
+    points: [p(3760, 16_560)],
+    radius: S,
+  },
+  {
+    id: "cratere-etoile",
+    name: "Cratère de l'Étoile filante",
+    region: "sud",
+    biome: "wasteland",
+    description:
+      "Une pierre tombée du ciel au fond de son cratère. Ses fissures rougeoient encore, de jour comme de nuit.",
+    points: [p(4700, 17_650)],
+    radius: S,
+  },
   // ---- Le littoral ----
   {
     id: "phares",
@@ -732,7 +774,9 @@ export type CarnetPicto =
   | "marmot"
   | "dipper"
   | "falcon"
-  | "airship";
+  | "airship"
+  | "marsbot"
+  | "jerboa";
 
 export interface CarnetVariant {
   name: string;
@@ -1039,7 +1083,7 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     group: "desert",
     description:
       "Il marche de côté, la queue en l'air. Mieux vaut le doubler large.",
-    where: "Désert, canyon rouge",
+    where: "Désert, canyon rouge, terres rouges du sud-ouest",
     picto: "scorpion",
     tint: "#a8703a",
     variants: [],
@@ -1066,6 +1110,29 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     tint: "#4a3a5a",
     variants: [],
     hours: "night",
+  },
+  // (the Mars of the south-west's, hub-wildlife.ts, tools/hub/mars_base.py)
+  {
+    id: "robot-explorateur",
+    name: "Petit robot explorateur",
+    group: "desert",
+    description:
+      "Il roule tout doucement, s'arrête, tourne la tête, prend une photo. Il cherche de l'eau. Il n'en trouvera pas.",
+    where: "Terres rouges du sud-ouest, autour de la base",
+    picto: "marsbot",
+    tint: "#d8d2c4",
+    variants: [],
+  },
+  {
+    id: "gerboise",
+    name: "Gerboise",
+    group: "desert",
+    description:
+      "Des oreilles immenses, une queue à pompon et des bonds de kangourou. Puis elle s'assoit et te regarde.",
+    where: "Terres rouges du sud-ouest",
+    picto: "jerboa",
+    tint: "#c89a62",
+    variants: [],
   },
   // ---- Gorge rouage's animals (hub-wildlife.ts, tools/hub/gorge_places.py) ----
   {
@@ -1179,4 +1246,6 @@ export const CARNET_FAUNA_PROPS: Record<
   marmot: { species: ["marmotte"], variants: 1 },
   dipper: { species: ["cincle"], variants: 1 },
   falcon: { species: ["faucon-cuivre"], variants: 1 },
+  marsbot: { species: ["robot-explorateur"], variants: 1 },
+  jerboa: { species: ["gerboise"], variants: 1 },
 };

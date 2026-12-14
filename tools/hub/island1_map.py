@@ -36,6 +36,8 @@ from decks import lay_decks
 from gorge_works import lay as lay_gorge_works, light as gorge_light
 from gorge_machines import lay as lay_gorge_machines
 from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
+from mars_base import (lay_fauna as lay_mars_fauna, place_mars_base,
+                       sites as mars_sites)
 from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
@@ -1437,7 +1439,13 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (its copper mine's pieces: galleries, junctions, rooms, the mouth,
               # wagons, tools: variants, standing on its galleries' floor;
               # gorge_mine.py)
-              "gorgemine"]
+              "gorgemine",
+              # (the Mars of the south-west's wasteland: its domes, tubes, greenhouses,
+              # giant dish, sunken rover, landing module, rocket, pads, solar panels,
+              # meteorite and light masts: variants, mars_base.py)
+              "marsbase",
+              # (its creatures, moved in the shader: mars_base.py)
+              "marsbot", "jerboa"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1472,7 +1480,9 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   # gorge_machines.py; its airship, gorge_sky.py)
                   "gorgeworks",
                   # (its stacks' plumes, over them)
-                  "gorgesteam"]
+                  "gorgesteam",
+                  # (the Mars base's giant dish and its rocket, LANDMARK_VARIANTS)
+                  "marsbase"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1482,7 +1492,9 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      # gorge_machines.py CLIFF, STACK; gorge_sky.py AIRSHIP)
                      "gorgeworks": 1 | 2 | 4 | 8 | 64 | 1024 | 8192,
                      # (the stacks' plumes: gorge_machines.py S_STACK)
-                     "gorgesteam": 1}
+                     "gorgesteam": 1,
+                     # (mars_base.py DISH, ROCKET)
+                     "marsbase": 8 | 64}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -2579,7 +2591,11 @@ def place_props(data, fin, fall_props=()):
                               SEED + 2645)
     # Skjaldvik, the Viking village by the forest's lake (its own random numbers, after
     # all: the props in its way taken away)
-    return place_viking_village(fin, names, props, PROP_TYPES, CELL, SEED + 2670)
+    props = place_viking_village(fin, names, props, PROP_TYPES, CELL, SEED + 2670)
+    # The Mars of the south-west's wasteland: its outpost, its sights, its craters dug
+    # and its red rocks (mars_base.py: its own random numbers, after all: the props in
+    # its way taken away, the ground flattened under its pieces)
+    return place_mars_base(fin, names, props, PROP_TYPES, CELL, SEED + 5200)
 
 
 def _axis_distance(tunnel, x, y):
@@ -3554,6 +3570,10 @@ def export(data, out_dir, holes=()):
     # Its sky (gorge_sky.py): the airship going round the canyon high over its rims,
     # moved in the shader, its foot the loop's centre on the machinery's terrace
     props = lay_gorge_sky(props, PROP_TYPES)
+    # The wasteland's robots, jerboas, scorpions and lizards (mars_base.py: on the
+    # biome as exported, off the roads, the water and the pieces; nothing else moves)
+    props = lay_mars_fauna(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names,
+                           CELL, SEED + 5202)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3645,7 +3665,9 @@ def export(data, out_dir, holes=()):
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         # (Gorge rouage's places last: `unsigned`, `quiet`, nothing else read them)
         "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) +
-        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)],
+        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)] +
+        # (the Mars places' too, mars_base.py)
+        mars_sites(hq * HEIGHT_UNIT, CELL),
         # (the places named on the signposts that are not sites: after the sites)
         "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},

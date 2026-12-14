@@ -40,6 +40,7 @@ from gorge_track import check as check_gorge_track
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
+from mars_base import check as check_mars_base
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
 from gorge_mine import check as check_gorge_mine
@@ -1040,6 +1041,11 @@ def main():
     # decks, the wall's sheet, nor in the water; each place reached driving from a road
     more, places_report = check_gorge_places(info, h, a, biomes, props)
     report["gorge places"] = places_report.get("places", "")
+    problems += more
+    # The Mars of the south-west (mars_base.py): no piece nor animal on a road or in the
+    # water, the pieces on even ground, each place reached driving from a road
+    more, mars_report = check_mars_base(info, h, a, biomes, props)
+    report["mars base"] = mars_report.get("places", "")
     problems += more
     # Its sky (gorge_sky.py): the airship laid once, its gondola high over the ground
     # all round its loop

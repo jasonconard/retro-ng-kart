@@ -893,6 +893,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (its places' pieces, gorge_places.py: their variants' own, SOLID_VARIANTS, the
   // foundry's hall's box here)
   gorgehouse: [13, 9.4],
+  // (the Mars base's pieces, mars_base.py: their variants' own, SOLID_VARIANTS, a
+  // dome with its airlock's reach here)
+  marsbase: [14.4, 17.4],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1301,6 +1304,34 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     // (a portal's rock footing, under its floor and its bridge: stops nothing)
     256: 0,
   },
+  // (the Mars base, mars_base.py, hub-props.ts MARS_BASE: a dome (its round wall in
+  // three boxes) and its airlock; a tube; a greenhouse; the giant dish's four legs
+  // (the kart drives between them); the sunken rover and its drift; the landing
+  // module's body; the rocket; a landing pad stops nothing (a floor, FLOOR_PROPS); a
+  // row of solar panels; the meteorite; a light mast's pole)
+  marsbase: {
+    1: [
+      [0, 0, 14, 6],
+      [0, 0, 6, 14],
+      [0, 0, 10.4, 10.4],
+      [0, 15.2, 3, 2.4],
+    ],
+    2: [20, 2.8],
+    4: [15.3, 7.3],
+    8: [
+      [-7, -7, 1.2, 1.2],
+      [7, -7, 1.2, 1.2],
+      [7, 7, 1.2, 1.2],
+      [-7, 7, 1.2, 1.2],
+    ],
+    16: [6.4, 4.4],
+    32: 4.6,
+    64: 3.6,
+    128: 0,
+    256: [12.4, 2.6],
+    512: 5,
+    1024: 0.6,
+  },
 };
 /**
  * The props laid along a sloping road, leaning with it (mountain_roads.py): by type,
@@ -1382,6 +1413,8 @@ export const FLOOR_PROPS: Record<string, Record<number, SolidShape>> = {
   forge: { 0: [34, 23] },
   // (Visite Urbaine's squares' paving)
   tourplace: { 16: [29.5, 29.5] },
+  // (the Mars base's landing pads, hub-props.ts MARS_BASE.pad)
+  marsbase: { 128: 21 },
 };
 /** The floors reach this much further than drawn (map px): the blades lean out */
 export const FLOOR_MARGIN = 4;
