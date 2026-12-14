@@ -142,6 +142,7 @@ import {
   packKart,
 } from "../multi/multi-protocol";
 import { HubOnlineRace } from "./race/hub-online-race";
+import { OnlineItemsLink, OnlinePowers } from "./race/hub-online-items";
 import { RemotePlayer } from "../multi/multi-session";
 import { HubRemoteKarts } from "./hub-remote-karts";
 import { KartBuffer, KartSample } from "../multi/kart-buffer";
@@ -155,7 +156,7 @@ import {
   RACE_RESPAWN_DELAY,
 } from "./race/hub-race";
 import { HubDome } from "./race/hub-dome";
-import { PowerHost, Powers } from "../world/powers";
+import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { clearItems, powerSound } from "../race/kart-items";
 
@@ -2346,6 +2347,19 @@ export class HubService {
     return island.inside(at.x, at.y) ? island.biomeAt(at.x, at.y).name : "";
   }
 
+  /**
+   * How far the player's kart is from a site's entrance (map px, as the crow
+   * flies; null: no such site, no island)
+   */
+  distanceToSite(id: string): number | null {
+    const site = this.island?.info.sites.find((s) => s.id === id);
+    const player = this.player;
+    if (!site || !player) {
+      return null;
+    }
+    return Math.hypot(site.x - player.x, site.y - player.y);
+  }
+
   /** Another player's driver as it looks (its livery; its stats don't matter here) */
   private lookDriver(look: KartLook): Driver {
     const drivers = this.drivers.drivers();
@@ -2399,10 +2413,15 @@ export class HubService {
       // (on a deck: the cliffs under it are not in the way)
       perched: (x, y) => this.terrain?.perchedAt(x, y) ?? false,
       // (a race with objects: a shield takes the hit)
-      hit: (racer, now) =>
-        this.powers
+      // (a race together: each kart's traps on its own player's side)
+      hit: (racer, now) => {
+        if (this.powers instanceof OnlinePowers) {
+          return this.powers.trapHit(racer, now, HIT_SPIN);
+        }
+        return this.powers
           ? this.powers.hit(racer, now, HIT_SPIN)
-          : spinKart(racer, now),
+          : spinKart(racer, now);
+      },
       hopHeight: (racer, now) => this.racerService.getJumpHeight(racer, now),
       active: () => true,
       fall: (racer, now) =>
@@ -2654,16 +2673,25 @@ export class HubService {
         }
         race.waitStart();
       }
-      // (a race together: no objects yet)
-      if (rules.items && !online && course.boxes.length > 0) {
+      if (rules.items && course.boxes.length > 0) {
         // The circuit's item boxes where its race has them, on the island's relief
         const walls = this.features?.antiGravity() ?? null;
-        this.powers = new Powers(scene, racers, this.powerHost(race), null, {
+        const options: PowersOptions = {
           spots: course.boxes,
           surface: walls ? new SurfacePlacer(walls.rig.track) : null,
           relief: true,
           levels: LEVELS_APART,
-        });
+        };
+        // (a race together: the host decides, hub/race/hub-online-items.ts)
+        this.powers = online
+          ? new OnlinePowers(
+              scene,
+              racers,
+              this.powerHost(race),
+              this.itemsLink(race, online, player),
+              options
+            )
+          : new Powers(scene, racers, this.powerHost(race), null, options);
         race.items = this.powers;
       }
       this.startRaceMusic(course);
@@ -2748,10 +2776,34 @@ export class HubService {
     return started;
   }
 
+  /** What a race together's objects need: whose kart is which, the network */
+  private itemsLink(
+    race: HubRace,
+    online: HubOnlineRace,
+    me: Racer
+  ): OnlineItemsLink {
+    return {
+      host: online.host,
+      me,
+      idOf: (racer) => online.ids.get(racer),
+      racerOf: (id) => online.racerOf(id),
+      remote: (racer) => race.remotes.has(racer),
+      send: (message, except) => this.multi.sendItem(message, except),
+      place: (racer, place) => race.placeAt(racer, place),
+    };
+  }
+
   /** A race together's step: the others' karts followed, the host's AIs sent */
   private onlineTick(online: HubOnlineRace, race: HubRace, now: number) {
     online.follow(race, now);
-    for (const racer of online.watch(race)) {
+    const powers = this.powers;
+    const back = (racer: Racer) => {
+      // (a guest back: its object as the host knows it)
+      if (powers instanceof OnlinePowers) {
+        powers.resync(racer, now);
+      }
+    };
+    for (const racer of online.watch(race, back)) {
       this.dropRacer(racer);
     }
     if (online.host && this.ticks % 4 === 0) {
@@ -3057,7 +3109,17 @@ export class HubService {
         this.racerService.setBonus(racer, amount, duration),
       push: (racer, dx, dy) => race.push(racer, dx, dy),
       rankOf: (racer) => race.rankOf(racer),
-      swap: (a, b) => race.swap(a, b),
+      swap: (a, b) => {
+        // (a race together: the host's swaps only, told to the guests swapped)
+        if (this.online && !this.online.host) {
+          return;
+        }
+        race.swap(a, b);
+        if (this.powers instanceof OnlinePowers) {
+          this.powers.swapped(a);
+          this.powers.swapped(b);
+        }
+      },
       sound: (kind) => {
         const key = powerSound(kind);
         if (key !== null && !this.silent) {
@@ -3102,6 +3164,15 @@ export class HubService {
     const goAt = this.multi.raceGoAt();
     if (online && race.waiting && goAt !== null) {
       race.go(goAt);
+    }
+    // (the objects' news since the last step: the host's word, a guest's use)
+    if (online) {
+      const powers = this.powers;
+      for (const [from, message] of this.multi.takeItems()) {
+        if (powers instanceof OnlinePowers) {
+          powers.receive(from, message, now);
+        }
+      }
     }
     race.tick(now);
     if (online) {

@@ -16,6 +16,7 @@ import {
 } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
+import { distanceText } from "../../../shared/speedometer/speedometer";
 
 /** The countdown's refresh (ms) */
 const EVERY = 250;
@@ -59,6 +60,11 @@ export class HubRaceCallComponent {
   readonly multi = inject(MultiService);
   /** The proposal's circuit's name (the host's island knows it) */
   readonly courseName = input("");
+  /**
+   * How far this player is from a circuit's entrance (map px; null: unknown): the
+   * proposal's « à 3,4 km de toi »
+   */
+  readonly distanceOf = input<(course: string) => number | null>(() => null);
   /** The keys shown (a keyboard) */
   readonly keys = input(false);
   /** « On y va tous »: the host's lobby opened for the proposal */
@@ -87,6 +93,14 @@ export class HubRaceCallComponent {
     const window = invitation ? INVITE_WINDOW : PROPOSAL_WINDOW;
     const until = invitation?.deadline ?? this.proposal()?.until ?? this.now();
     return Math.min(1, Math.max(0, (until - this.now()) / window));
+  });
+
+  /** The proposal's circuit, how far from this player (« à 3,4 km de toi »), as it drives */
+  readonly distance = computed(() => {
+    const proposal = this.proposal();
+    this.now();
+    const px = proposal ? this.distanceOf()(proposal.course) : null;
+    return px === null ? "" : `à ${distanceText(px)} de toi`;
   });
 
   readonly line = computed(() => {

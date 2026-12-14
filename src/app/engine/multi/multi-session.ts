@@ -544,7 +544,8 @@ export class HostSession {
       }
       case "answer":
       case "propose":
-      case "ready": {
+      case "ready":
+      case "use": {
         this.listener.race?.(id, message);
         break;
       }
@@ -765,6 +766,11 @@ interface Reconnect {
 
 export class GuestSession {
   private readonly others = new Map<string, PlayerInfo>();
+  /**
+   * Everybody's ids in the host's order (the host first, then the guests by their
+   * arrival, this player where it arrived): the same list on every screen
+   */
+  private order: string[] = [];
   private endpoint!: MultiEndpoint;
   private link!: MultiLink;
   private route: Route | null = null;
@@ -851,13 +857,20 @@ export class GuestSession {
       ping: null,
       me: false,
     }));
-    const me = { ...this.me, ping: null, me: true };
-    // (the host first, then the players by their arrival)
-    return [
-      ...list.filter((player) => player.host),
-      me,
-      ...list.filter((player) => !player.host),
-    ];
+    const me: RemotePlayer = { ...this.me, ping: null, me: true };
+    // (the host's order: the host first, then the players by their arrival, this
+    // one among them where it came; one not in it yet, after)
+    const rank = (player: RemotePlayer) => {
+      const index = this.order.indexOf(player.id);
+      if (player.host) {
+        return -1;
+      }
+      return index < 0 ? this.order.length : index;
+    };
+    return [...list, me]
+      .map((player, i) => ({ player, i }))
+      .sort((a, b) => rank(a.player) - rank(b.player) || a.i - b.i)
+      .map(({ player }) => player);
   }
 
   sendKart(state: KartState, race?: RaceProgress) {
@@ -1038,6 +1051,7 @@ export class GuestSession {
       this.me = { ...this.me, color: me.color, host: false };
     }
     this.others.clear();
+    this.order = welcome.players.map((player) => player.id);
     for (const player of welcome.players) {
       if (player.id !== this.id) {
         this.others.set(player.id, player);
@@ -1076,7 +1090,9 @@ export class GuestSession {
       case "race":
       case "go":
       case "ais":
-      case "race-end": {
+      case "race-end":
+      case "used":
+      case "fx": {
         this.listener.race?.(HOST_ID, message);
         break;
       }
@@ -1088,6 +1104,11 @@ export class GuestSession {
       }
       case "join": {
         if (message.player.id !== this.id) {
+          // (back: at the end, as the host has it again)
+          this.order = [
+            ...this.order.filter((id) => id !== message.player.id),
+            message.player.id,
+          ];
           this.others.set(message.player.id, message.player);
           this.listener.notice({
             kind: message.back ? "back" : "joined",
@@ -1105,6 +1126,7 @@ export class GuestSession {
         const player = this.others.get(message.id);
         if (player) {
           this.others.delete(message.id);
+          this.order = this.order.filter((id) => id !== message.id);
           this.listener.notice({
             kind: "left",
             name: player.name,

@@ -1,5 +1,6 @@
 import { MAX_PLAYERS, NAME_MAX } from "./multi-config";
 import { EMOTE_IDS } from "./emotes";
+import { POWER_IDS, PowerId } from "../models/power";
 
 /**
  * The online game's messages: JSON, one object per message, its type in `t`. The
@@ -22,11 +23,21 @@ import { EMOTE_IDS } from "./emotes";
  * state carries its progress (`r`), the host's AIs go in one message (`ais`);
  * `race-end`: the host left the race, everyone back on the island.
  *
+ * The objects (4), the host deciding: it runs the boxes, draws each kart's object
+ * (by its rank, as alone) and judges what touches whom. A guest using its object
+ * says so (`use`: where it is, where it heads), the host checks it has one and
+ * tells the others (`used`: each plays it on its side, what it throws seen by all);
+ * what befalls a guest's kart (spinning, poisoned, pushed, its shield gone, its
+ * object drawn or stolen, its place swapped) goes to everyone in `fx`, applied by
+ * the kart's own player (a shield gone: by all, its bubble). Nothing waits for an
+ * answer: a message lost is an object lost, nothing more.
+ *
  * 2: the players' colours (`color`), the emotes, the guest's key and its return.
  * 3: the races together (invite, answer, propose, race, ready, go, ais, race-end).
+ * 4: the objects in the races together (use, used, fx).
  */
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -128,6 +139,40 @@ export interface AiKart {
   r: RaceProgress;
 }
 
+/** Where a kart uses its object: x, y (map px), its height, its way (rad), its speed */
+export type UseState = [
+  x: number,
+  y: number,
+  h: number,
+  angle: number,
+  speed: number,
+];
+
+/** An object used ahead (0) or dropped behind (1: a potion held back) */
+export type UseAim = 0 | 1;
+
+/**
+ * What befalls a kart (the host's judgement): spinning (ms), poisoned (ms), pushed
+ * (px), its shield gone, its object now (the object or null, its uses, drawn from a
+ * box: 1, its reel turning), its place after a swap (x, y, h, rotation, checkpoints
+ * crossed, laps)
+ */
+export interface KartFx {
+  spin?: number;
+  poison?: number;
+  knock?: [number, number];
+  unshield?: true;
+  item?: [power: PowerId | null, uses: number, roll: 0 | 1];
+  place?: [
+    x: number,
+    y: number,
+    h: number,
+    rotation: number,
+    checkpoints: number,
+    laps: number,
+  ];
+}
+
 export type RejectReason = "full" | "version" | "closed" | "kicked";
 export type LeaveReason = "left" | "kicked" | "lost";
 
@@ -170,7 +215,10 @@ export type MultiMessage =
   | { t: "ready" }
   | { t: "go"; in: number }
   | { t: "ais"; k: AiKart[] }
-  | { t: "race-end" };
+  | { t: "race-end" }
+  | { t: "use"; a: UseAim; s: UseState }
+  | { t: "used"; id: string; p: PowerId; a: UseAim; s: UseState }
+  | { t: "fx"; id: string; fx: KartFx };
 
 /** The races' messages (between the session and the game's race) */
 export type RaceMessage = Extract<
@@ -186,9 +234,15 @@ export type RaceMessage = Extract<
       | "ready"
       | "go"
       | "ais"
-      | "race-end";
+      | "race-end"
+      | "use"
+      | "used"
+      | "fx";
   }
 >;
+
+/** The objects' messages (the race together's objects: hub/race/hub-online-items.ts) */
+export type ItemMessage = Extract<MultiMessage, { t: "use" | "used" | "fx" }>;
 
 export type MessageType = MultiMessage["t"];
 
@@ -415,6 +469,79 @@ function readAis(value: unknown): AiKart[] | null {
   return karts;
 }
 
+const POWER_SET = new Set<string>(POWER_IDS);
+
+function isPower(value: unknown): value is PowerId {
+  return typeof value === "string" && POWER_SET.has(value);
+}
+
+function readUse(value: unknown): UseState | null {
+  return Array.isArray(value) && value.length === 5 && value.every(isNumber)
+    ? (value as UseState)
+    : null;
+}
+
+function readAim(value: unknown): UseAim | null {
+  return value === 0 || value === 1 ? value : null;
+}
+
+function isNumbers(value: unknown, length: number): boolean {
+  return (
+    Array.isArray(value) && value.length === length && value.every(isNumber)
+  );
+}
+
+function readFx(value: unknown): KartFx | null {
+  const fx = value as Record<string, unknown> | null;
+  if (!fx || typeof fx !== "object") {
+    return null;
+  }
+  const out: KartFx = {};
+  if (fx["spin"] !== undefined) {
+    if (!isNumber(fx["spin"]) || fx["spin"] < 0 || fx["spin"] > 10_000) {
+      return null;
+    }
+    out.spin = fx["spin"];
+  }
+  if (fx["poison"] !== undefined) {
+    if (!isNumber(fx["poison"]) || fx["poison"] < 0 || fx["poison"] > 10_000) {
+      return null;
+    }
+    out.poison = fx["poison"];
+  }
+  if (fx["knock"] !== undefined) {
+    if (!isNumbers(fx["knock"], 2)) {
+      return null;
+    }
+    out.knock = fx["knock"] as [number, number];
+  }
+  if (fx["unshield"] === true) {
+    out.unshield = true;
+  }
+  if (fx["item"] !== undefined) {
+    const item = fx["item"] as unknown[];
+    if (
+      !Array.isArray(item) ||
+      item.length !== 3 ||
+      !(item[0] === null || isPower(item[0])) ||
+      !Number.isInteger(item[1]) ||
+      (item[1] as number) < 0 ||
+      (item[1] as number) > 9 ||
+      (item[2] !== 0 && item[2] !== 1)
+    ) {
+      return null;
+    }
+    out.item = item as KartFx["item"];
+  }
+  if (fx["place"] !== undefined) {
+    if (!isNumbers(fx["place"], 6)) {
+      return null;
+    }
+    out.place = fx["place"] as KartFx["place"];
+  }
+  return out;
+}
+
 /** A message received, checked (its fields, their types): null when not one of ours */
 export function decode(text: unknown): MultiMessage | null {
   if (typeof text !== "string" || text.length > 8192) {
@@ -542,6 +669,22 @@ export function decode(text: unknown): MultiMessage | null {
     case "ais": {
       const k = readAis(data["k"]);
       return k ? { t: "ais", k } : null;
+    }
+    case "use": {
+      const s = readUse(data["s"]);
+      const a = readAim(data["a"]);
+      return s && a !== null ? { t: "use", a, s } : null;
+    }
+    case "used": {
+      const s = readUse(data["s"]);
+      const a = readAim(data["a"]);
+      return isId(data["id"]) && isPower(data["p"]) && s && a !== null
+        ? { t: "used", id: data["id"], p: data["p"], a, s }
+        : null;
+    }
+    case "fx": {
+      const fx = readFx(data["fx"]);
+      return isId(data["id"]) && fx ? { t: "fx", id: data["id"], fx } : null;
     }
     case "uninvite":
     case "declined":

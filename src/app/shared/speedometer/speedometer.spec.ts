@@ -6,6 +6,7 @@ import {
   dialArc,
   dialScale,
   dialTicks,
+  distanceText,
   needleAngle,
   toKmh,
 } from "./speedometer";
@@ -13,6 +14,14 @@ import { Racer } from "../../engine/models/racer";
 import { Difficulty } from "../../engine/models/rules";
 
 describe("speedometer: the numbers", () => {
+  it("reads a distance on the map on the same scale (1 px = 1/3 m)", () => {
+    expect(distanceText(10_200)).toBe("3,4 km");
+    expect(distanceText(1950)).toBe("650 m");
+    expect(distanceText(3)).toBe("10 m");
+    expect(distanceText(2990)).toBe("1,0 km");
+    expect(distanceText(36_000)).toBe("12 km");
+  });
+
   it("converts the speed: 1 px per tick is 72 km/h (1 px = 1/3 m)", () => {
     expect(KMH_PER_SPEED).toBe(72);
     expect(toKmh(1)).toBe(72);

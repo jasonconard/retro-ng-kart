@@ -54,12 +54,26 @@
             </div>
           </div>
           <div class="row">
-            <span>Objets <small>· bientôt en ligne</small></span>
+            <span>Objets</span>
             <div class="seg" role="group" aria-label="Objets">
-              <button type="button" disabled title="Bientôt en ligne">
+              <button
+                type="button"
+                data-nav
+                data-sfx="move"
+                [class.on]="lobby.settings.items"
+                [attr.aria-pressed]="lobby.settings.items"
+                (click)="set('items', true)"
+              >
                 Oui
               </button>
-              <button type="button" class="on" aria-pressed="true" disabled>
+              <button
+                type="button"
+                data-nav
+                data-sfx="move"
+                [class.on]="!lobby.settings.items"
+                [attr.aria-pressed]="!lobby.settings.items"
+                (click)="set('items', false)"
+              >
                 Non
               </button>
             </div>

@@ -13,8 +13,24 @@ import { DIFFICULTIES } from "../../menu/catalog";
  * more).
  */
 
+/** One map pixel in metres (the speedometer's scale) */
+export const METRES_PER_PX = 1 / 3;
 /** km/h for a speed of 1 map px per tick (1 px = 1/3 m, 60 ticks a second) */
 export const KMH_PER_SPEED = 72;
+
+/**
+ * A distance on the map (px) as the player reads it, on the speedometer's scale:
+ * « 650 m » (by 10 m) under a kilometre, « 3,4 km » after
+ */
+export function distanceText(px: number): string {
+  const metres = Math.max(0, px) * METRES_PER_PX;
+  if (metres < 995) {
+    return `${Math.max(10, Math.round(metres / 10) * 10)} m`;
+  }
+  const km = metres / 1000;
+  const text = km < 9.95 ? km.toFixed(1) : String(Math.round(km));
+  return `${text.replace(".", ",")} km`;
+}
 /** The dial goes on past the top speed (the boosts), in steps of 10 km/h */
 export const DIAL_OVER_TOP = 1.2;
 /** The red zone starts near the top speed (a share of it) */

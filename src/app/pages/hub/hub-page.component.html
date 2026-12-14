@@ -194,6 +194,7 @@
       <!-- A race called: an invitation (MP05), a proposal to the host (MP07) -->
       <app-hub-race-call
         [courseName]="proposalName()"
+        [distanceOf]="distanceToSite"
         [keys]="!isTouchScreen && !padActive()"
         (take)="takeProposal()"
       />

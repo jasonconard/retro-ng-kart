@@ -50,6 +50,16 @@ export class HubOnlineRace {
     private readonly party: OnlineParty
   ) {}
 
+  /** The kart of an id on the grid (none: gone) */
+  racerOf(id: string): Racer | undefined {
+    for (const [racer, other] of this.ids) {
+      if (other === id) {
+        return racer;
+      }
+    }
+    return undefined;
+  }
+
   /** Is the kart a player's (not an AI) */
   human(racer: Racer): boolean {
     const id = this.ids.get(racer);
@@ -102,9 +112,9 @@ export class HubOnlineRace {
   /**
    * The players followed (every few steps): a player back on the island leaves the
    * race (its kart to drop); on the host, a guest lost has its kart driven by an
-   * AI, given back when it drives again
+   * AI, given back when it drives again (`back`: told)
    */
-  watch(race: HubRace): Racer[] {
+  watch(race: HubRace, back?: (racer: Racer) => void): Racer[] {
     if (++this.ticks % WATCH_TICKS !== 0) {
       return [];
     }
@@ -130,6 +140,7 @@ export class HubOnlineRace {
         race.takeOver(racer, createAi(1, 2));
       } else if (player && racer.ai && buffer && !buffer.empty) {
         race.giveBack(racer);
+        back?.(racer);
       }
     }
     return gone;
