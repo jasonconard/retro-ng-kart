@@ -388,7 +388,8 @@ function race(
  * The race circuits, the races (seeds) run on each: a few, and the one that showed a
  * rare fault before it was mended (Neon Harbour 61: an AI turning out of the lot along
  * its checkpoint, carried back again and again; Dédale Ninja 14: an AI rocking in a
- * side pocket past the parapet, never wedged)
+ * side pocket past the parapet, never wedged; and 29: a kart knocked into the moat,
+ * since the court's lanterns, hit no more, carry none back in the first ones)
  */
 const RACES: [string, number[]][] = [
   ["city", [1, 2, 3, 4, 5, 6]],
@@ -401,7 +402,7 @@ const RACES: [string, number[]][] = [
   ["illusions", [1, 2, 3, 4, 5, 6]],
   ["gala", [1, 2, 3, 4, 5, 6]],
   ["soup-forest", [1, 2, 3, 4, 5, 6]],
-  ["ninja-maze", [1, 2, 3, 4, 5, 14]],
+  ["ninja-maze", [1, 2, 3, 4, 5, 14, 29]],
   ["volcano-jungle", [1, 2, 3, 4, 5, 6]],
   ["valhalla", [1, 2, 3, 4, 5, 6]],
   ["robot-factory", [1, 2, 3, 4, 5, 6]],
