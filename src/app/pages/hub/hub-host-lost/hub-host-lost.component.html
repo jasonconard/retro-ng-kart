@@ -1,0 +1,24 @@
+<section class="banner" role="alert" aria-live="assertive">
+  <span class="icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24">
+      <path
+        d="M2 8.8a15 15 0 0 1 4.2-2.6M9.5 5.2A15 15 0 0 1 22 8.8M5 12.5a10 10 0 0 1 4-2.3M14.8 10.4A10 10 0 0 1 19 12.5M8.5 16a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"
+      />
+    </svg>
+  </span>
+  <div class="titles">
+    <b>{{ multi.hostName() }} ne répond plus</b>
+    <span>On attend son retour. Tu peux continuer à rouler.</span>
+  </div>
+  <span class="count" aria-hidden="true">{{ left() }} s</span>
+  <i class="bar" aria-hidden="true"
+    ><i [style.transform]="'scaleX(' + share() + ')'"></i
+  ></i>
+  <p class="note">
+    Sans nouvelles dans {{ left() }} s, la partie se termine : tu restes sur
+    l'île, en solo, avec ton heure et ta météo.
+  </p>
+  <button type="button" data-sfx="back" (click)="multi.quit()">
+    Quitter la partie maintenant
+  </button>
+</section>

@@ -1,0 +1,145 @@
+// The host lost (MP09): a dark card with a red edge, high in the middle
+
+:host {
+  position: absolute;
+  z-index: 22;
+  top: calc(var(--safe-top, 0px) + 76px);
+  left: 50%;
+  width: min(520px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+
+.banner {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 18px 20px;
+  border: 2px solid #ff6b6b;
+  border-radius: 18px;
+  background: rgba(20, 17, 29, 0.94);
+  color: #f5f2fa;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(255, 107, 107, 0.14);
+
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: #ff6b6b;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  b {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+
+  span {
+    color: #a9a4b8;
+    font-size: 13px;
+  }
+}
+
+.count {
+  color: #ff6b6b;
+  font-family: "Press Start 2P", monospace;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.bar {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+
+  i {
+    display: block;
+    height: 100%;
+    background: #ff6b6b;
+    transform-origin: left;
+    transition: transform 0.25s linear;
+  }
+}
+
+.note {
+  grid-column: 1 / -1;
+  margin: 10px 0 4px;
+  color: #8a8696;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+button {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: white;
+    outline: none;
+  }
+}
+
+// (a phone in landscape: the short version)
+@media (max-height: 500px) {
+  :host {
+    top: calc(var(--safe-top, 0px) + 52px);
+  }
+
+  .banner {
+    padding: 10px 14px;
+  }
+
+  .icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .titles b {
+    font-size: 16px;
+  }
+
+  .note {
+    display: none;
+  }
+
+  .bar {
+    margin-top: 6px;
+  }
+
+  button {
+    min-height: 32px;
+    margin-top: 6px;
+    padding: 4px 14px;
+  }
+}

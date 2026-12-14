@@ -6,6 +6,7 @@ import {
   Scene,
   Sprite,
   SpriteMaterial,
+  Vector3,
 } from "three";
 import { firstValueFrom } from "rxjs";
 import { Driver } from "../models/driver";
@@ -23,14 +24,18 @@ import { normalizeAngle } from "../ai/ai-driver";
 import { KartBuffer, KartSample } from "../multi/kart-buffer";
 import { KART_FLAGS, KartLook } from "../multi/multi-protocol";
 import { RemotePlayer } from "../multi/multi-session";
+import { EMOTE_TIME, Emote } from "../multi/emotes";
+import { EmoteShown } from "../multi/multi.service";
 
 /**
  * The other players' karts on the island (an online party): their driver's sprite
  * with their livery, as the race's opponents are drawn, where their states say
  * (KartBuffer: a little in the past, smooth), their pseudo over them (a crown for the
- * host). Hidden while they race or pause long. Each one pushes the player's kart
- * away softly (`push`, computed here only: the other does the same on its side).
- * 3 sprites and 3 labels at most: a few draw calls.
+ * host; « hors ligne » while the host is tried again), their emote a moment in a
+ * bubble over it (this player's own over its kart too). Hidden while they race or
+ * pause long. Each one pushes the player's kart away softly (`push`, computed here
+ * only: the other does the same on its side). 3 sprites, 3 labels and 4 bubbles at
+ * most: a few draw calls; the bubbles' textures made once per emote.
  */
 
 /** The label's canvas (px) and its height in the scene near the camera (world units) */
@@ -42,6 +47,12 @@ const LABEL_NEAR = 50;
 const LABEL_FAR = 1600;
 /** Over the kart's foot (world units) */
 const LABEL_LIFT = 5;
+/** The emote's bubble: its canvas (px), its height near the camera (world units) */
+const BUBBLE_PX = 128;
+const BUBBLE_HEIGHT = 2.6;
+/** ...its pop (ms) as it shows, its fading at the end (ms) */
+const BUBBLE_POP = 180;
+const BUBBLE_FADE = 300;
 /** The kart's sprite is never darker than this (night) */
 const MIN_KART_LIGHT = 0.32;
 /** The soft bump: two karts closer than this (px) are pushed apart... */
@@ -60,6 +71,8 @@ interface RemoteKart {
   loaded: boolean;
   label: Sprite;
   labelKey: string;
+  /** Its emote's bubble (its material: the emote's, shared) */
+  bubble: Sprite;
   /** Where it is drawn now (valid: shown) */
   at: KartSample;
   shown: boolean;
@@ -73,7 +86,8 @@ function lookKey(look: KartLook): string {
 function drawLabel(
   name: string,
   host: boolean,
-  color: string
+  color: string,
+  offline = false
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = LABEL_W;
@@ -82,27 +96,70 @@ function drawLabel(
   if (!g) {
     return canvas;
   }
-  const text = host ? `♛ ${name}` : name;
-  g.font = "700 30px 'Space Grotesk', system-ui, sans-serif";
+  const shown = host ? `♛ ${name}` : name;
+  const text = offline ? `${name} · hors ligne` : shown;
+  g.font = `700 ${offline ? 24 : 30}px 'Space Grotesk', system-ui, sans-serif`;
   const width = Math.min(LABEL_W - 8, g.measureText(text).width + 36);
   const x = (LABEL_W - width) / 2;
+  g.globalAlpha = offline ? 0.7 : 1;
   g.beginPath();
   g.roundRect(x, 8, width, LABEL_H - 16, 22);
   g.fillStyle = "rgba(10, 10, 18, 0.82)";
   g.fill();
   g.lineWidth = 3;
-  g.strokeStyle = color;
+  g.strokeStyle = offline ? "#8a8696" : color;
   g.stroke();
-  g.fillStyle = host ? "#ffc83d" : "#f5f2fa";
+  const ink = host ? "#ffc83d" : "#f5f2fa";
+  g.fillStyle = offline ? "#c9c5d3" : ink;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(text, LABEL_W / 2, LABEL_H / 2 + 1, LABEL_W - 40);
   return canvas;
 }
 
+/** An emote's bubble: a white disc, its emoji (the system's) */
+function drawBubble(emote: Emote): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = BUBBLE_PX;
+  canvas.height = BUBBLE_PX;
+  const g = canvas.getContext("2d");
+  if (!g) {
+    return canvas;
+  }
+  const c = BUBBLE_PX / 2;
+  g.beginPath();
+  g.arc(c, c, c - 6, 0, Math.PI * 2);
+  g.fillStyle = "#fbfaff";
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = "rgba(20, 12, 30, 0.35)";
+  g.stroke();
+  g.font =
+    "64px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(emote.icon, c, c + 4);
+  return canvas;
+}
+
+/** A bubble's size at `age` (ms): a pop, then still, then shrinking away */
+function bubbleScale(age: number): number {
+  if (age < BUBBLE_POP) {
+    const k = age / BUBBLE_POP;
+    return 0.4 + 0.75 * k - 0.15 * k * k;
+  }
+  const left = EMOTE_TIME - age;
+  return left < BUBBLE_FADE ? Math.max(0, left / BUBBLE_FADE) : 1;
+}
+
 export class HubRemoteKarts {
   private readonly karts = new Map<string, RemoteKart>();
   private readonly color = new Color();
+  /** The bubbles' materials, one per emote (made at its first showing) */
+  private readonly bubbles = new Map<string, SpriteMaterial>();
+  /** This player's own bubble */
+  private readonly own: Sprite;
+  private readonly spot = new Vector3();
 
   constructor(
     private readonly scene: Scene,
@@ -111,8 +168,15 @@ export class HubRemoteKarts {
     private readonly driverOf: (look: KartLook) => Driver,
     /** A player's states */
     private readonly buffer: (id: string) => KartBuffer | undefined,
-    private readonly colorOf: (id: string) => string
-  ) {}
+    private readonly colorOf: (id: string) => string,
+    /** A player's emote now (null: none) */
+    private readonly emoteOf: (id: string, now: number) => EmoteShown | null
+  ) {
+    this.own = new Sprite();
+    this.own.visible = false;
+    this.own.renderOrder = 11;
+    this.scene.add(this.own);
+  }
 
   /** The players now: karts added, changed (driver, livery) or removed */
   sync(players: readonly RemotePlayer[]) {
@@ -135,7 +199,7 @@ export class HubRemoteKarts {
         this.add(player);
         continue;
       }
-      const labelKey = `${player.name}/${player.host}/${this.colorOf(player.id)}`;
+      const labelKey = HubRemoteKarts.labelKey(player, this.colorOf(player.id));
       if (kart.labelKey !== labelKey) {
         this.paintLabel(kart);
       }
@@ -175,6 +239,7 @@ export class HubRemoteKarts {
         obj.visible = present;
       }
       kart.label.visible = false;
+      kart.bubble.visible = false;
       if (!present) {
         continue;
       }
@@ -213,8 +278,84 @@ export class HubRemoteKarts {
           obj.position.z + LABEL_LIFT + height * 0.65
         );
         label.visible = true;
+        // Its emote: a bubble over the label
+        const shown = this.emoteOf(kart.player.id, now);
+        if (shown) {
+          this.placeBubble(
+            kart.bubble,
+            shown,
+            now,
+            label.position,
+            distance,
+            height * 0.65
+          );
+        }
       }
     }
+  }
+
+  /**
+   * This player's own emote over its kart (its reminder): `at` its sprite's place,
+   * null without one
+   */
+  renderOwn(
+    at: Vector3 | null,
+    shown: EmoteShown | null,
+    now: number,
+    camera: PerspectiveCamera
+  ) {
+    this.own.visible = false;
+    if (!at || !shown || now - shown.at > EMOTE_TIME) {
+      return;
+    }
+    const distance = camera.position.distanceTo(at);
+    this.spot.set(at.x, at.y, at.z + LABEL_LIFT * 0.6);
+    this.placeBubble(this.own, shown, now, this.spot, distance, 0);
+    this.own.scale.multiplyScalar(0.8);
+  }
+
+  /** A bubble over a point (its emote's texture), popping in, shrinking away */
+  private placeBubble(
+    bubble: Sprite,
+    shown: EmoteShown,
+    now: number,
+    over: Vector3,
+    distance: number,
+    lift: number
+  ) {
+    const scale = bubbleScale(now - shown.at);
+    if (scale <= 0) {
+      return;
+    }
+    bubble.material = this.bubbleMaterial(shown.emote);
+    const height =
+      BUBBLE_HEIGHT *
+      Math.max(1, distance / LABEL_NEAR) *
+      Math.max(0.05, scale);
+    bubble.scale.set(height, height, 1);
+    bubble.position.set(over.x, over.y, over.z + lift + height * 0.75);
+    bubble.visible = true;
+  }
+
+  private bubbleMaterial(emote: Emote): SpriteMaterial {
+    let material = this.bubbles.get(emote.id);
+    if (!material) {
+      const texture = new CanvasTexture(drawBubble(emote));
+      texture.minFilter = LinearFilter;
+      material = new SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      });
+      this.bubbles.set(emote.id, material);
+    }
+    return material;
+  }
+
+  private static labelKey(player: RemotePlayer, color: string): string {
+    return `${player.name}/${player.host}/${color}/${!!player.offline}`;
   }
 
   /**
@@ -255,6 +396,12 @@ export class HubRemoteKarts {
       this.remove(kart);
     }
     this.karts.clear();
+    this.own.removeFromParent();
+    for (const material of this.bubbles.values()) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    this.bubbles.clear();
   }
 
   private add(player: RemotePlayer) {
@@ -273,6 +420,10 @@ export class HubRemoteKarts {
     label.visible = false;
     label.renderOrder = 10;
     this.scene.add(label);
+    const bubble = new Sprite();
+    bubble.visible = false;
+    bubble.renderOrder = 11;
+    this.scene.add(bubble);
     const kart: RemoteKart = {
       player,
       racer,
@@ -280,6 +431,7 @@ export class HubRemoteKarts {
       loaded: false,
       label,
       labelKey: "",
+      bubble,
       at: { x: 0, y: 0, z: 0, rotation: 0, speed: 0, turn: 0, flags: 0 },
       shown: false,
     };
@@ -302,11 +454,11 @@ export class HubRemoteKarts {
   private paintLabel(kart: RemoteKart) {
     const { player } = kart;
     const color = this.colorOf(player.id);
-    kart.labelKey = `${player.name}/${player.host}/${color}`;
+    kart.labelKey = HubRemoteKarts.labelKey(player, color);
     const material = kart.label.material;
     material.map?.dispose();
     const texture = new CanvasTexture(
-      drawLabel(player.name, player.host, color)
+      drawLabel(player.name, player.host, color, player.offline)
     );
     texture.minFilter = LinearFilter;
     material.map = texture;
@@ -322,5 +474,7 @@ export class HubRemoteKarts {
     kart.label.removeFromParent();
     kart.label.material.map?.dispose();
     kart.label.material.dispose();
+    // (its material: the emote's, shared, kept)
+    kart.bubble.removeFromParent();
   }
 }

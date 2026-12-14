@@ -52,6 +52,8 @@ import { TimePipe } from "../../shared/pipes/time.pipe";
 import { HubMultiComponent } from "./hub-multi/hub-multi.component";
 import { MultiService } from "../../engine/multi/multi.service";
 import { LONG_PAUSE } from "../../engine/multi/multi-config";
+import { HubEmotesComponent } from "./hub-emotes/hub-emotes.component";
+import { HubHostLostComponent } from "./hub-host-lost/hub-host-lost.component";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
@@ -68,7 +70,9 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
  * its game (HubArenaChoiceComponent, over the frozen island); driving onto a teleport pad (the alien
  * ship's) launches its race after a flash; Escape (or the Pause button) opens the pause
  * menu over the frozen game. [ / ] (or Page down / up) move the island's clock by an
- * hour, N forces the next weather.
+ * hour, N forces the next weather. An online party: T opens the emotes' wheel, 1 to
+ * 6 send one (the pad: its right stick pressed; a touch screen: the button near
+ * FREIN); its host lost, a guest's banner counts down.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,6 +96,8 @@ const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
     PowerSlotComponent,
     RaceFxComponent,
     HubMultiComponent,
+    HubEmotesComponent,
+    HubHostLostComponent,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -171,6 +177,14 @@ export class HubPageComponent implements OnDestroy {
   /** A code to join at once (a link opened), given to its screen */
   readonly multiCode = signal<string | null>(null);
   private readonly multiView = viewChild(HubMultiComponent);
+  /** The emotes' wheel: an online party on the island (not in a race on it) */
+  private readonly emotesView = viewChild(HubEmotesComponent);
+  readonly canEmote = computed(
+    () =>
+      this.multi.active() &&
+      !this.hub.raceHud() &&
+      this.multi.reconnectUntil() === null
+  );
   /** The pause menu's line « Jouer à plusieurs »: its party's state, if any */
   readonly online = computed(() =>
     this.multi.active() ? `En ligne · ${this.multi.players().length}` : null
@@ -234,6 +248,10 @@ export class HubPageComponent implements OnDestroy {
       } else {
         this.pauseMenu()?.onKey(event);
       }
+      return;
+    }
+    // (an online party: T and 1 to 6, the emotes; the wheel open, its keys)
+    if (this.emotesView()?.onKey(event)) {
       return;
     }
     if (event.key === "Escape") {
@@ -429,6 +447,9 @@ export class HubPageComponent implements OnDestroy {
       }
     } else if (button === PAD.SELECT && !this.pauseOpen()) {
       this.toggleMap();
+    } else if (button === PAD.RS && !this.pauseOpen()) {
+      // (an online party: the emotes' wheel, the cross then picks, A sends)
+      this.emotesView()?.toggle();
     } else if (button === PAD.A && driving && this.entrance()) {
       this.enter();
     }
@@ -745,6 +766,21 @@ export class HubPageComponent implements OnDestroy {
       this.multi.quit();
     }
     this.router.navigate(["/"]);
+  }
+
+  /** The touch button of the emotes: to their wheel */
+  emotes(event: PointerEvent, what: "press" | "drag" | "release") {
+    const view = this.emotesView();
+    if (!view) {
+      return;
+    }
+    if (what === "press") {
+      view.press(event);
+    } else if (what === "drag") {
+      view.drag(event);
+    } else {
+      view.release();
+    }
   }
 
   touch(event: Event, key: ControlsKey, pressed: boolean) {

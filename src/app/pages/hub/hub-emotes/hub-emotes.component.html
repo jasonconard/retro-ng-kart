@@ -1,0 +1,44 @@
+@if (open()) {
+  <div
+    class="wheel"
+    role="menu"
+    aria-label="Émoticônes"
+    [style.left.px]="at().x"
+    [style.top.px]="at().y"
+  >
+    <i class="halo" aria-hidden="true"></i>
+    @for (emote of emotes; track emote.id) {
+      <button
+        class="emote"
+        type="button"
+        role="menuitem"
+        data-sfx="none"
+        [attr.data-emote]="emote.id"
+        [class.hot]="hot() === emote.id"
+        [disabled]="cooling()"
+        [style.transform]="'translate(' + emote.x + 'px,' + emote.y + 'px)'"
+        [attr.aria-label]="emote.label"
+        (click)="send(emote.id)"
+      >
+        <span class="disc" aria-hidden="true">{{ emote.icon }}</span>
+        <span class="label">
+          @if (keys()) {
+            <b>{{ emote.key }}</b>
+          }
+          {{ emote.label }}</span
+        >
+      </button>
+    }
+    <button
+      class="shut"
+      type="button"
+      data-sfx="back"
+      aria-label="Fermer les émoticônes"
+      (click)="close()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M7 7l10 10M17 7L7 17" />
+      </svg>
+    </button>
+  </div>
+}

@@ -1,0 +1,138 @@
+// The emotes' wheel (MP08): six discs round a close button, on a soft dark halo
+
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.wheel {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  animation: wheel-in 0.14s ease-out;
+}
+
+.halo {
+  position: absolute;
+  top: -150px;
+  left: -150px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(10, 6, 20, 0.62) 0%,
+    rgba(10, 6, 20, 0.45) 55%,
+    rgba(10, 6, 20, 0) 72%
+  );
+}
+
+.emote,
+.shut {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: white;
+  font: inherit;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.emote {
+  top: -28px;
+  left: -28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 56px;
+  cursor: pointer;
+
+  .disc {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    border-radius: 50%;
+    background: #1c1828;
+    font-size: 28px;
+    line-height: 1;
+    transition:
+      transform 0.1s,
+      background 0.1s;
+  }
+
+  .label {
+    margin-top: 6px;
+    color: #f5f2fa;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+
+    b {
+      margin-right: 2px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.18);
+      font-size: 10px;
+    }
+  }
+
+  &.hot .disc,
+  &:hover .disc,
+  &:focus-visible .disc {
+    transform: scale(1.12);
+    border-color: white;
+    background: #ff4fa0;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+}
+
+.shut {
+  top: -22px;
+  left: -22px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: #14111d;
+  cursor: pointer;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: #c9c5d3;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+}
+
+@keyframes wheel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel {
+    animation: none;
+  }
+}

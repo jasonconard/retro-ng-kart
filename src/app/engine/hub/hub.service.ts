@@ -2286,7 +2286,8 @@ export class HubService {
         this.racerService,
         (look) => this.lookDriver(look),
         (id) => multi.buffer(id),
-        (id) => multi.colorOf(id)
+        (id) => multi.colorOf(id),
+        (id, at) => multi.emoteOf(id, at)
       );
     }
     const others = multi.others();
@@ -2303,6 +2304,14 @@ export class HubService {
       this.kartLight,
       this.ticks,
       !!this.race
+    );
+    // (this player's emote over its own kart: its reminder)
+    const obj = this.player?.design?.obj;
+    this.remotes.renderOwn(
+      obj?.visible && !this.race ? obj.position : null,
+      multi.myEmote(),
+      now,
+      this.camera
     );
   }
 
