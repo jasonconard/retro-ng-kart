@@ -134,7 +134,14 @@ import {
 } from "../race/starting-grid";
 import { HubRaceCourse, loadRaces } from "./race/hub-race-data";
 import { MultiService } from "../multi/multi.service";
-import { KART_FLAGS, KartLook } from "../multi/multi-protocol";
+import {
+  KART_FLAGS,
+  KartLook,
+  KartState,
+  RaceSetup,
+  packKart,
+} from "../multi/multi-protocol";
+import { HubOnlineRace } from "./race/hub-online-race";
 import { RemotePlayer } from "../multi/multi-session";
 import { HubRemoteKarts } from "./hub-remote-karts";
 import { KartBuffer, KartSample } from "../multi/kart-buffer";
@@ -143,6 +150,7 @@ import {
   HubRace,
   HubRaceHost,
   HubRaceHud,
+  COUNTDOWN_DURATION,
   LEVELS_APART,
   RACE_RESPAWN_DELAY,
 } from "./race/hub-race";
@@ -493,6 +501,8 @@ export class HubService {
   /** An online party's other karts (hub-remote-karts.ts), the players they follow */
   private remotes: HubRemoteKarts | null = null;
   private remotesOf: readonly RemotePlayer[] | null = null;
+  /** The race run now together (an online party), null: alone, or none */
+  private online: HubOnlineRace | null = null;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
@@ -664,7 +674,11 @@ export class HubService {
    */
   setPaused(paused: boolean, silent = false) {
     const player = this.player;
-    if (paused && !this.paused) {
+    // (a race together goes on for the others: the kart rolls on without its keys,
+    // nothing waits)
+    if (this.online) {
+      this.pausedAt = -1;
+    } else if (paused && !this.paused) {
       this.pausedAt = performance.now();
     } else if (!paused && this.paused && player && this.pausedAt >= 0) {
       // (a spin-out, its blinking after, wait with the pause)
@@ -686,7 +700,7 @@ export class HubService {
       this.pausedAt = -1;
     }
     this.paused = paused;
-    if (this.race) {
+    if (this.race && !this.online) {
       // (the race's music waits where it was, as the races' own pause)
       if (paused) {
         this.audio.pauseSound(SoundKey.stageMusic);
@@ -1215,7 +1229,9 @@ export class HubService {
       this.fps = this.fps * 0.95 + (1000 / delta) * 0.05;
     }
     // (paused: the map open; the scene still drawn, the kart waiting)
-    this.accumulator = this.paused ? 0 : this.accumulator + delta;
+    // (a race together: it goes on, the kart without its keys)
+    this.accumulator =
+      this.paused && !this.online ? 0 : this.accumulator + delta;
     while (this.accumulator >= PHYSICS_STEP) {
       this.tick(now);
       this.accumulator -= PHYSICS_STEP;
@@ -2243,7 +2259,9 @@ export class HubService {
   private publishKart(now: number) {
     const player = this.player;
     const obj = player?.design?.obj;
-    if (!obj || this.race || !this.multi.active()) {
+    const race = this.race;
+    // (a race alone: nobody sees it; a race together: its progress with it)
+    if (!obj || (race && !this.online) || !this.multi.active()) {
       return;
     }
     let flags = 0;
@@ -2265,7 +2283,10 @@ export class HubService {
       player.rotation,
       player.speed,
       this.viewTurn,
-      flags
+      flags,
+      race && this.online
+        ? [race.progressOf(player), player.finishTime ?? -1]
+        : undefined
     );
   }
 
@@ -2479,7 +2500,11 @@ export class HubService {
    * player's kart on its last place), its dome raised, the countdown. False when it
    * could not start (no such race, one already run).
    */
-  async startRace(id: string, rules: Rules): Promise<boolean> {
+  async startRace(
+    id: string,
+    rules: Rules,
+    together: { setup: RaceSetup; me: string; host: boolean } | null = null
+  ): Promise<boolean> {
     const course = this.raceCourse(id);
     const island = this.island;
     const player = this.player;
@@ -2494,28 +2519,68 @@ export class HubService {
         (y0 + y1) / 2,
         Math.hypot(x1 - x0, y1 - y0) / 2 + RACE_GROUND_MARGIN
       );
-      const count = Math.max(
-        0,
-        Math.min(rules.opponents, course.grid.length - 1)
-      );
-      const all = this.drivers.drivers();
-      const drivers = rules.opponentIds
-        ? rules.opponentIds
-            .map((driverId) => all.find((driver) => driver.id === driverId))
-            .filter((driver) => !!driver)
-            .slice(0, count)
-        : pickOpponents(all, player.driver, count);
-      const looks = opponentLooks(player.driver, drivers);
-      const opponents = drivers.map((driver, i) =>
-        gridRacer(
-          course.checkpoints,
-          rules.difficulty,
-          driver,
-          course.grid[i],
-          course.start.direction,
-          { ...looks[i], ai: createAi(i, drivers.length, rules.aiSkill) }
-        )
-      );
+      let opponents: Racer[];
+      let online: HubOnlineRace | null = null;
+      let place = course.grid[0];
+      if (together) {
+        // A race together: the grid as the host made it, each kart its own place
+        online = new HubOnlineRace(
+          together.setup,
+          together.me,
+          together.host,
+          this.multi
+        );
+        opponents = [];
+        const grid = together.setup.grid.slice(0, course.grid.length);
+        grid.forEach((slot, i) => {
+          if (slot.id === together.me) {
+            place = course.grid[i];
+            online.ids.set(player, slot.id);
+            // (its pseudo on the standings, as the others see it)
+            player.name = slot.name;
+            return;
+          }
+          const racer = gridRacer(
+            course.checkpoints,
+            rules.difficulty,
+            this.lookDriver(slot.look),
+            course.grid[i],
+            course.start.direction,
+            {
+              name: slot.name,
+              tint: null,
+              // (the AIs: the host's own; the others' karts: driven elsewhere)
+              ai: together.host && slot.ai ? createAi(i, grid.length) : null,
+            }
+          );
+          online.ids.set(racer, slot.id);
+          opponents.push(racer);
+        });
+      } else {
+        const count = Math.max(
+          0,
+          Math.min(rules.opponents, course.grid.length - 1)
+        );
+        const all = this.drivers.drivers();
+        const drivers = rules.opponentIds
+          ? rules.opponentIds
+              .map((driverId) => all.find((driver) => driver.id === driverId))
+              .filter((driver) => !!driver)
+              .slice(0, count)
+          : pickOpponents(all, player.driver, count);
+        const looks = opponentLooks(player.driver, drivers);
+        opponents = drivers.map((driver, i) =>
+          gridRacer(
+            course.checkpoints,
+            rules.difficulty,
+            driver,
+            course.grid[i],
+            course.start.direction,
+            { ...looks[i], ai: createAi(i, drivers.length, rules.aiSkill) }
+          )
+        );
+        place = course.grid[opponents.length];
+      }
       const designs = await Promise.all(
         opponents.map((racer) =>
           firstValueFrom(this.racerService.loadDesignElement(racer))
@@ -2533,8 +2598,7 @@ export class HubService {
       for (const design of designs) {
         scene.add(design.obj);
       }
-      // The player's kart on the grid's last place, its race not begun
-      const place = course.grid[opponents.length];
+      // The player's kart on its place (alone: the grid's last), its race not begun
       player.x = player.prevX = place.x;
       player.y = player.prevY = place.y;
       player.rotation = player.prevRotation = course.start.direction;
@@ -2579,7 +2643,19 @@ export class HubService {
       const race = new HubRace(course, rules, racers, this.raceHost(), now);
       this.race = race;
       this.raceReturn = back;
-      if (rules.items && course.boxes.length > 0) {
+      this.online = online;
+      if (online) {
+        // (the karts driven elsewhere: their states the network's; the start: the
+        // host's, once everybody is there)
+        for (const racer of opponents) {
+          if (!racer.ai) {
+            race.remotes.set(racer, { progress: -1, finish: null });
+          }
+        }
+        race.waitStart();
+      }
+      // (a race together: no objects yet)
+      if (rules.items && !online && course.boxes.length > 0) {
         // The circuit's item boxes where its race has them, on the island's relief
         const walls = this.features?.antiGravity() ?? null;
         this.powers = new Powers(scene, racers, this.powerHost(race), null, {
@@ -2657,7 +2733,8 @@ export class HubService {
   /** The race run again from its grid (the results' « Rejouer ») */
   async retryRace(): Promise<boolean> {
     const race = this.race;
-    if (!race) {
+    // (a race together: run once)
+    if (!race || this.online) {
       return false;
     }
     const { course, rules } = race;
@@ -2671,10 +2748,113 @@ export class HubService {
     return started;
   }
 
+  /** A race together's step: the others' karts followed, the host's AIs sent */
+  private onlineTick(online: HubOnlineRace, race: HubRace, now: number) {
+    online.follow(race, now);
+    for (const racer of online.watch(race)) {
+      this.dropRacer(racer);
+    }
+    if (online.host && this.ticks % 4 === 0) {
+      this.multi.publishAis(
+        now,
+        online.aiKarts(race, (racer) => this.kartState(racer, now))
+      );
+    }
+  }
+
+  /** An AI's kart as the others draw it (the host's): where its sprite is */
+  private kartState(racer: Racer, now: number): KartState {
+    const obj = racer.design?.obj;
+    let flags = 0;
+    if (racer.status === RacerStatus.drifting) {
+      flags |=
+        racer.driftDirection === RotateDirection.left
+          ? KART_FLAGS.driftLeft
+          : KART_FLAGS.driftRight;
+    }
+    if (obj && !obj.visible) {
+      flags |= KART_FLAGS.hidden;
+    }
+    return packKart(
+      now,
+      racer.x,
+      racer.y,
+      obj ? obj.position.z - racer.zBeforeJump : racer.h,
+      racer.rotation,
+      racer.speed,
+      racer.spinUntil > now ? (now / 2.2) % 360 : 0,
+      flags
+    );
+  }
+
+  /** A race run together now */
+  onlineRacing(): boolean {
+    return this.online !== null;
+  }
+
+  /**
+   * The party over in the middle of a race together: the player finishes it alone
+   * (the karts driven elsewhere gone; not started yet: its countdown now)
+   */
+  raceSolo() {
+    const race = this.race;
+    const online = this.online;
+    if (!race || !online) {
+      return;
+    }
+    for (const racer of race.remotes.keys()) {
+      this.dropRacer(racer);
+    }
+    this.online = null;
+    if (race.waiting) {
+      race.go(performance.now() + COUNTDOWN_DURATION);
+    }
+  }
+
+  /** A kart out of the race (its player back on the island, the party over) */
+  private dropRacer(racer: Racer) {
+    const race = this.race;
+    if (!race || racer === this.player) {
+      return;
+    }
+    race.drop(racer);
+    this.online?.forget(racer);
+    if (racer.design) {
+      racer.design.obj.removeFromParent();
+      racer.design.material.map?.dispose();
+      racer.design.material.dispose();
+      racer.design = null;
+    }
+  }
+
+  /**
+   * The AIs filling a race together's grid (the host's): drivers other than the
+   * players', their looks (a driver used again numbered)
+   */
+  pickAis(
+    count: number,
+    players: readonly string[]
+  ): { name: string; look: KartLook }[] {
+    const all = this.drivers.drivers();
+    const others = all.filter((driver) => !players.includes(driver.id));
+    const first = all.find((driver) => players.includes(driver.id)) ?? all[0];
+    const drivers = pickOpponents(
+      others.length > 0 ? others : all,
+      first,
+      count
+    );
+    const looks = opponentLooks(first, drivers);
+    return drivers.map((driver, i) => ({
+      name: looks[i].name,
+      look: { driver: driver.id, livery: "", gadget: "", tyres: "" },
+    }));
+  }
+
   /** The race's karts, its magnet, its dome and its checkpoints let go */
   private clearRace() {
     const race = this.race;
     this.race = null;
+    this.online = null;
     this.racerService.course = null;
     this.magnets?.dispose();
     this.magnets = null;
@@ -2704,7 +2884,9 @@ export class HubService {
       }
     }
     if (player) {
-      // (the island driven freely: no laps, no fall left over)
+      // (the island driven freely: no laps, no fall left over; its driver's name
+      // again after a race together)
+      player.name = player.driver.name;
       player.checkpoint = null;
       player.nbCheckpoint = 0;
       player.turn = 0;
@@ -2805,7 +2987,8 @@ export class HubService {
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
       playerActions: () => {
-        this.raceInput = this.controls.getAction();
+        // (a race together in the pause: it goes on, the kart without its keys)
+        this.raceInput = this.paused ? NO_ACTIONS : this.controls.getAction();
         return this.raceInput;
       },
       heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
@@ -2914,7 +3097,16 @@ export class HubService {
     const walls = this.features?.antiGravity() ?? null;
     this.terrain.overlay = walls?.overlay ?? null;
     this.raceInput = null;
+    const online = this.online;
+    // (a race together: its start the host's, once given)
+    const goAt = this.multi.raceGoAt();
+    if (online && race.waiting && goAt !== null) {
+      race.go(goAt);
+    }
     race.tick(now);
+    if (online) {
+      this.onlineTick(online, race, now);
+    }
     // (the ground asked from here on: the player's, for its wake and the camera)
     this.terrain.attend(player.h);
     this.defineDriverPic(this.raceInput ?? NO_ACTIONS, now);
@@ -2969,6 +3161,11 @@ export class HubService {
     for (const racer of race.racers) {
       const obj = racer.design?.obj;
       if (racer === player || !obj) {
+        continue;
+      }
+      // (a race together: a kart driven elsewhere, drawn where its states say now)
+      if (race.remotes.has(racer)) {
+        this.renderRemoteRacer(racer, obj, frame, cameraRotation, facing);
         continue;
       }
       const x = racer.prevX + (racer.x - racer.prevX) * alpha;
@@ -3057,6 +3254,49 @@ export class HubService {
   }
 
   private readonly tintColor = new Color();
+
+  /**
+   * A race together's kart driven elsewhere (another player's, the host's AI on a
+   * guest's side): where its states put it now, its view by its angle to the
+   * camera's (its spin, its drift as they tell)
+   */
+  private renderRemoteRacer(
+    racer: Racer,
+    obj: Object3D,
+    now: number,
+    cameraRotation: number,
+    facing: number
+  ) {
+    const at = this.online?.sample(racer, now) ?? null;
+    obj.visible = !!at && (at.flags & KART_FLAGS.hidden) === 0;
+    if (!at || !obj.visible || !racer.design) {
+      return;
+    }
+    obj.position.set(at.x, -at.y, at.z + racer.zBeforeJump);
+    obj.quaternion.identity();
+    const light = this.kartLight;
+    racer.design.material.color.setRGB(
+      Math.min(1, Math.max(MIN_KART_LIGHT, light.r * 1.05)),
+      Math.min(1, Math.max(MIN_KART_LIGHT, light.g * 1.05)),
+      Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
+    );
+    racer.design.plane.rotation.set(Math.PI / 2, facing, 0);
+    const drift = at.flags & (KART_FLAGS.driftLeft | KART_FLAGS.driftRight);
+    racer.status = drift ? RacerStatus.drifting : RacerStatus.normal;
+    if (at.flags & KART_FLAGS.driftLeft) {
+      racer.driftDirection = RotateDirection.left;
+    } else if (at.flags & KART_FLAGS.driftRight) {
+      racer.driftDirection = RotateDirection.right;
+    } else {
+      racer.driftDirection = RotateDirection.front;
+    }
+    const relative = normalizeAngle(at.rotation + at.turn - cameraRotation);
+    this.racerService.updateRacerPic(
+      racer,
+      opponentDriftPic(racer, relative, now, DriftFire.none, this.ticks) ??
+        viewPic(relative, racer.driver.turntable)
+    );
+  }
 
   private kartSound() {
     const player = this.player;

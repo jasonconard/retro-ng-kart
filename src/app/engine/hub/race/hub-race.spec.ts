@@ -403,6 +403,47 @@ describe("HubRace", () => {
     expect(race.racers.some((racer) => racer.speed > 0)).toBe(true);
   });
 
+  it("a race together: waits for the start, ranks the karts driven elsewhere by their progress", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 2 });
+    const [, remote, ai] = race.racers;
+    race.remotes.set(remote, { progress: -1, finish: null });
+    race.waitStart();
+    const before = [remote.x, remote.y];
+    run(race, 400);
+    expect(race.hud(now).waiting).toBe(true);
+    expect(race.hud(now).countdown).toBeNull();
+    expect(ai.speed).toBe(0);
+    race.go(now + COUNTDOWN_DURATION);
+    expect(race.hud(now).countdown).toBe(3);
+    run(race, COUNTDOWN_DURATION / STEP + 60);
+    // (the AI drives, the remote kart is where the network puts it)
+    expect(ai.speed).toBeGreaterThan(0);
+    expect([remote.x, remote.y]).toEqual(before);
+    race.remotes.set(remote, { progress: 30, finish: 50_000 });
+    run(race, 12);
+    expect(race.hud(now).standings[0]).toEqual({
+      name: remote.name,
+      isPlayer: false,
+    });
+    expect(remote.finishTime).toBe(50_000);
+    // A guest lost: the AI drives its kart from its progress; back: its own again
+    race.remotes.set(remote, { progress: 9.5, finish: null });
+    race.takeOver(remote, createAi(1, 2));
+    expect(race.remotes.has(remote)).toBe(false);
+    expect(remote.nbCheckpoint).toBe(9);
+    expect(remote.turn).toBe(1);
+    expect(remote.checkpoint).toBe(race.course.checkpoints[1]);
+    run(race, 30);
+    expect(remote.speed).toBeGreaterThan(0);
+    race.giveBack(remote);
+    expect(race.remotes.get(remote)?.progress).toBeGreaterThanOrEqual(9);
+    expect(remote.ai).toBeNull();
+    // Gone back to the island: out of the race
+    race.drop(remote);
+    expect(race.racers).not.toContain(remote);
+    expect(race.hud(now).count).toBe(2);
+  });
+
   it("the AIs race their laps along the line, none carried back", () => {
     const race = start(ringCourse(), { ...RULES, laps: 2 });
     const ais = race.racers.filter((racer) => racer.ai);

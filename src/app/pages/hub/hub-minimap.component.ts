@@ -236,7 +236,7 @@ export class HubMinimapComponent implements OnDestroy {
       kart.x = seen.x;
       kart.y = seen.y;
       kart.color = racer.driver.mainColor || null;
-      kart.player = !racer.ai;
+      kart.player = i === 0;
     });
     drawRaceMapKarts(ctx, track.frame, karts);
   }

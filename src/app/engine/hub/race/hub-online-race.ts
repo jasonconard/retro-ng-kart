@@ -1,0 +1,166 @@
+import { Racer } from "../../models/racer";
+import { createAi } from "../../race/starting-grid";
+import { KartSample } from "../../multi/kart-buffer";
+import {
+  AiKart,
+  KartState,
+  RaceProgress,
+  RaceSetup,
+} from "../../multi/multi-protocol";
+import { RemotePlayer } from "../../multi/multi-session";
+import { HubRace } from "./hub-race";
+
+/**
+ * A race of the island run together (an online party), the hub's side of it: which
+ * kart is whose (the grid's ids), the karts driven elsewhere placed where their
+ * states say (KartBuffer: a little in the past, smooth) with their progress; on the
+ * host, its AIs' states for the others, the kart of a guest lost driven by an AI
+ * until it is back; anyone gone back to the island out of the race.
+ */
+
+/** What the online race needs of the party (MultiService) */
+export interface OnlineParty {
+  buffer(id: string):
+    | {
+        sample(now: number, out: KartSample): boolean;
+        clear(): void;
+        readonly empty: boolean;
+      }
+    | undefined;
+  progressOf(id: string): RaceProgress | null;
+  players(): readonly RemotePlayer[];
+}
+
+/** The players are checked this often (physics steps) */
+const WATCH_TICKS = 15;
+
+export class HubOnlineRace {
+  /** Each kart's id on the grid (the player's own too) */
+  readonly ids = new Map<Racer, string>();
+  /** Where each kart driven elsewhere is drawn now */
+  private readonly views = new Map<Racer, KartSample>();
+  private ticks = 0;
+
+  constructor(
+    readonly setup: RaceSetup,
+    /** This player's id */
+    readonly me: string,
+    /** This player hosts the party: the AIs are its own */
+    readonly host: boolean,
+    private readonly party: OnlineParty
+  ) {}
+
+  /** Is the kart a player's (not an AI) */
+  human(racer: Racer): boolean {
+    const id = this.ids.get(racer);
+    return !!id && this.setup.grid.some((slot) => slot.id === id && !slot.ai);
+  }
+
+  /**
+   * Each step, after the race's: the karts driven elsewhere where their states put
+   * them (their last place before as the previous one: the drawing goes smoothly
+   * from one to the other), their progress
+   */
+  follow(race: HubRace, now: number) {
+    for (const [racer, remote] of race.remotes) {
+      const id = this.ids.get(racer);
+      if (!id) {
+        continue;
+      }
+      const at = this.sample(racer, now);
+      if (at) {
+        racer.prevX = racer.x;
+        racer.prevY = racer.y;
+        racer.prevRotation = racer.rotation;
+        racer.prevH = racer.h;
+        racer.x = at.x;
+        racer.y = at.y;
+        racer.h = at.z;
+        racer.rotation = at.rotation;
+        racer.speed = at.speed;
+      }
+      const progress = this.party.progressOf(id);
+      if (progress) {
+        remote.progress = progress[0];
+        remote.finish = progress[1] >= 0 ? progress[1] : null;
+      }
+    }
+  }
+
+  /** A kart driven elsewhere as drawn at `now`, null: nothing heard yet */
+  sample(racer: Racer, now: number): KartSample | null {
+    const id = this.ids.get(racer);
+    const buffer = id ? this.party.buffer(id) : undefined;
+    let view = this.views.get(racer);
+    if (!view) {
+      view = { x: 0, y: 0, z: 0, rotation: 0, speed: 0, turn: 0, flags: 0 };
+      this.views.set(racer, view);
+    }
+    return buffer?.sample(now, view) ? view : null;
+  }
+
+  /**
+   * The players followed (every few steps): a player back on the island leaves the
+   * race (its kart to drop); on the host, a guest lost has its kart driven by an
+   * AI, given back when it drives again
+   */
+  watch(race: HubRace): Racer[] {
+    if (++this.ticks % WATCH_TICKS !== 0) {
+      return [];
+    }
+    const players = this.party.players();
+    const gone: Racer[] = [];
+    for (const racer of race.racers) {
+      const id = this.ids.get(racer);
+      if (racer === race.player || !id || !this.human(racer)) {
+        continue;
+      }
+      const player = players.find((p) => p.id === id);
+      if (player && player.presence !== "race") {
+        gone.push(racer);
+        continue;
+      }
+      if (!this.host) {
+        continue;
+      }
+      const buffer = this.party.buffer(id);
+      if (!player && race.remotes.has(racer)) {
+        // (lost: the host's AI drives its kart, its old states dropped)
+        buffer?.clear();
+        race.takeOver(racer, createAi(1, 2));
+      } else if (player && racer.ai && buffer && !buffer.empty) {
+        race.giveBack(racer);
+      }
+    }
+    return gone;
+  }
+
+  /**
+   * The host's AIs (and the karts it drives for the guests lost) as the others get
+   * them: `state` packs a kart's state as drawn
+   */
+  aiKarts(race: HubRace, state: (racer: Racer) => KartState): AiKart[] {
+    const karts: AiKart[] = [];
+    for (const racer of race.racers) {
+      const id = this.ids.get(racer);
+      if (!id || !racer.ai || race.remotes.has(racer)) {
+        continue;
+      }
+      karts.push({
+        id,
+        s: state(racer),
+        r: [
+          Math.round(race.progressOf(racer) * 1000) / 1000,
+          racer.finishTime === null ? -1 : Math.round(racer.finishTime),
+        ],
+      });
+    }
+    return karts;
+  }
+
+  /** A kart out of the race: forgotten */
+  forget(racer: Racer) {
+    this.ids.delete(racer);
+    this.views.delete(racer);
+  }
+}

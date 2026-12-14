@@ -182,6 +182,19 @@ export interface HubRaceHud {
   powerUses: number;
   powerRolling: boolean;
   poisoned: boolean;
+  /** A race together: the karts loaded, the others awaited (no countdown yet) */
+  waiting: boolean;
+}
+
+/**
+ * A kart of a race together driven elsewhere (another player's, the host's AIs on a
+ * guest's side): its state comes from the network, its progress with it
+ */
+export interface RemoteRace {
+  /** Checkpoints crossed and the way to the next (HubRace.progressOf) */
+  progress: number;
+  /** Its finish (ms after the start), null: still racing */
+  finish: number | null;
 }
 
 interface Carry extends CarryPath {
@@ -223,6 +236,11 @@ export class HubRace {
   /** The player's slipstream gauge (0..1), the time of its last boost (0: none) */
   draft = 0;
   draftBoostAt = 0;
+  /**
+   * A race together: the karts driven elsewhere (their state set by the hub each
+   * step, their progress from the network), none in a race alone
+   */
+  readonly remotes = new Map<Racer, RemoteRace>();
 
   constructor(
     readonly course: HubRaceCourse,
@@ -247,6 +265,86 @@ export class HubRace {
       }
     }
     this.rule.placed(this.player, this.nearestIndex(this.player));
+  }
+
+  /**
+   * A race together: the karts wait on the grid until the start is given (`go`),
+   * its countdown then
+   */
+  waitStart() {
+    this.startTime = Infinity;
+    this.lapStart = Infinity;
+  }
+
+  /** The start given: at `at` (the 3, 2, 1 before it) */
+  go(at: number) {
+    this.startTime = at;
+    this.lapStart = at;
+  }
+
+  /** Waiting for the start to be given */
+  get waiting(): boolean {
+    return !Number.isFinite(this.startTime);
+  }
+
+  /**
+   * A kart of the race leaves it (a player gone back to the island, the party over):
+   * no longer drawn, ranked nor bumped
+   */
+  drop(racer: Racer) {
+    const index = this.racers.indexOf(racer);
+    if (index <= 0) {
+      return;
+    }
+    this.racers.splice(index, 1);
+    this.ranking = this.ranking.filter((other) => other !== racer);
+    this.remotes.delete(racer);
+    this.carries.delete(racer);
+    this.offroad.delete(racer);
+    this.stalls.delete(racer);
+    this.wedged.delete(racer);
+    this.position = this.ranking.indexOf(this.player) + 1;
+  }
+
+  /**
+   * A remote kart driven here from now on (a guest lost: the host's AI takes its
+   * kart where it was, at its progress)
+   */
+  takeOver(racer: Racer, ai: NonNullable<Racer["ai"]>) {
+    const remote = this.remotes.get(racer);
+    if (!remote) {
+      return;
+    }
+    this.remotes.delete(racer);
+    const checkpoints = this.course.checkpoints;
+    const count = checkpoints.length;
+    const crossed = Math.floor(remote.progress);
+    racer.nbCheckpoint = crossed;
+    racer.checkpoint = checkpoints[((crossed % count) + count) % count];
+    racer.turn = Math.floor(crossed / count);
+    racer.finishTime = remote.finish;
+    racer.ai = ai;
+    racer.fallStart = -1;
+    racer.speed = 0;
+    racer.accelerationLevel = 0;
+    racer.lastDryX = racer.x;
+    racer.lastDryY = racer.y;
+    ai.lineIndex = this.nearestIndex(racer);
+    this.host.resetHeight(racer, lineLevel(this.course, ai.lineIndex));
+    HubRace.savePrevious(racer);
+  }
+
+  /** A kart driven elsewhere again (the guest back: its own kart, its progress) */
+  giveBack(racer: Racer) {
+    if (this.remotes.has(racer) || racer === this.player) {
+      return;
+    }
+    this.remotes.set(racer, {
+      progress: this.progressOf(racer),
+      finish: racer.finishTime,
+    });
+    racer.ai = null;
+    this.carries.delete(racer);
   }
 
   /** Before the start: the karts wait on the grid */
@@ -294,6 +392,10 @@ export class HubRace {
       return;
     }
     for (const racer of this.racers) {
+      // (driven elsewhere: its state is the network's)
+      if (this.remotes.has(racer)) {
+        continue;
+      }
       if (this.carries.has(racer)) {
         this.updateCarry(racer, now);
         continue;
@@ -345,7 +447,10 @@ export class HubRace {
   /** The HUD now (the same object while nothing it shows has changed) */
   hud(now: number): HubRaceHud {
     let countdown: number | null = null;
-    if (now < this.startTime) {
+    const waiting = this.waiting;
+    if (waiting) {
+      countdown = null;
+    } else if (now < this.startTime) {
       countdown = Math.ceil((this.startTime - now) / 1000);
     } else if (now < this.startTime + GO_DURATION) {
       countdown = 0;
@@ -371,6 +476,7 @@ export class HubRace {
       player.powerUses,
       rolling,
       poisoned,
+      waiting,
       names,
     ].join(";");
     if (!this.hudCache || key !== this.hudKey) {
@@ -384,7 +490,7 @@ export class HubRace {
         count: this.racers.length,
         standings: this.ranking.map((racer) => ({
           name: racer.name,
-          isPlayer: !racer.ai,
+          isPlayer: racer === player,
         })),
         countdown,
         time,
@@ -396,6 +502,7 @@ export class HubRace {
         powerUses: player.powerUses,
         powerRolling: rolling,
         poisoned,
+        waiting,
       };
     }
     return this.hudCache;
@@ -471,7 +578,7 @@ export class HubRace {
       (racer, amount, duration) =>
         this.host.setBonus?.(racer, amount, duration),
       (racer) => {
-        if (!racer.ai && !this.result) {
+        if (racer === this.player && !this.result) {
           this.draftBoostAt = now;
         }
       },
@@ -483,8 +590,9 @@ export class HubRace {
 
   /** A kart moved by a bump or an object (never into a wall) */
   push(racer: Racer, dx: number, dy: number) {
-    // (never through the dome)
-    if (!this.outside(racer.x + dx, racer.y + dy)) {
+    // (never through the dome; a kart driven elsewhere: pushed on its own side, the
+    // bump soft, each player's own)
+    if (!this.remotes.has(racer) && !this.outside(racer.x + dx, racer.y + dy)) {
       this.host.push(racer, dx, dy);
     }
   }
@@ -780,7 +888,10 @@ export class HubRace {
       this.lapStart = now;
     }
     for (const racer of this.racers) {
-      if (racer.finishTime === null && racer.turn >= this.laps) {
+      const remote = this.remotes.get(racer);
+      if (remote) {
+        racer.finishTime = remote.finish;
+      } else if (racer.finishTime === null && racer.turn >= this.laps) {
         racer.finishTime = now - this.startTime;
       }
     }
@@ -795,7 +906,7 @@ export class HubRace {
    */
   private updateRanking() {
     const progress = new Map(
-      this.racers.map((racer) => [racer, this.progress(racer)])
+      this.racers.map((racer) => [racer, this.progressOf(racer)])
     );
     this.ranking = [...this.racers].sort((a, b) => {
       if (a.finishTime !== null || b.finishTime !== null) {
@@ -818,7 +929,15 @@ export class HubRace {
     this.position = this.ranking.indexOf(this.player) + 1;
   }
 
-  private progress(racer: Racer): number {
+  /**
+   * How far a kart is: the checkpoints it crossed and its way to the next one (a
+   * kart driven elsewhere: as the network says)
+   */
+  progressOf(racer: Racer): number {
+    const remote = this.remotes.get(racer);
+    if (remote) {
+      return remote.progress;
+    }
     const checkpoints = this.course.checkpoints;
     const count = checkpoints.length;
     const next = racer.checkpoint;
@@ -835,7 +954,10 @@ export class HubRace {
     const from = middle(previous);
     const segment = Math.hypot(to.x - from.x, to.y - from.y) || 1;
     const left = Math.hypot(to.x - racer.x, to.y - racer.y);
-    return racer.nbCheckpoint + Math.min(1, Math.max(0, 1 - left / segment));
+    // (never a whole one more: its floor is the checkpoints crossed)
+    return (
+      racer.nbCheckpoint + Math.min(0.999, Math.max(0, 1 - left / segment))
+    );
   }
 
   /**
@@ -852,7 +974,7 @@ export class HubRace {
       position: i + 1,
       name: racer.name,
       driverId: racer.driver.id,
-      isPlayer: !racer.ai,
+      isPlayer: racer === this.player,
       time: racer.finishTime,
     }));
     this.result = {
