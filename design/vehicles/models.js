@@ -25,18 +25,18 @@ export const GABARITS = {
  * ones built, their livery's colours (base, wide stripe, thin stripe) and skin
  */
 export const PILOTS = [
-  { id: "tooney", name: "Tooney", gabarit: "leger", color: "#F07AA8", stats: [4, 5, 1, 5, 3, 4], built: true, livery: ["#f5862a", "#fff6e6", "#3faa3a"], skin: "#f4e6cf" },
-  { id: "nonna-nitro", name: "Nonna Nitro", gabarit: "leger", color: "#8040C0", stats: [3, 5, 2, 5, 4, 5] },
-  { id: "ninja-drift", name: "Ninja Drift", gabarit: "leger", color: "#303050", stats: [4, 4, 2, 6, 2, 3] },
-  { id: "turbo-tina", name: "Turbo Tina", gabarit: "leger", color: "#E02020", stats: [5, 5, 2, 4, 3, 3] },
-  { id: "dark-bald", name: "Dark Bald", gabarit: "moyen", color: "#6A0A1E", stats: [2, 5, 2, 5, 5, 3] },
-  { id: "hat-trick", name: "Hat Trick", gabarit: "moyen", color: "#C8A020", stats: [4, 4, 3, 3, 3, 2] },
-  { id: "luna-star", name: "Luna Star", gabarit: "moyen", color: "#20C0C0", stats: [6, 2, 3, 3, 3, 3] },
-  { id: "punk-fox", name: "Punk Fox", gabarit: "moyen", color: "#FF8000", stats: [5, 4, 3, 4, 3, 3] },
-  { id: "loki", name: "Loki", gabarit: "lourd", color: "#8A5A2B", stats: [6, 1, 5, 3, 3, 2], built: true, livery: ["#6e4420", "#efe6cf", "#c8302a"], skin: "#e7b48e" },
-  { id: "captain-bolt", name: "Captain Bolt", gabarit: "lourd", color: "#2080E0", stats: [6, 2, 6, 2, 4, 1] },
-  { id: "rex-rumble", name: "Rex Rumble", gabarit: "lourd", color: "#40B020", stats: [5, 2, 6, 2, 4, 2] },
-  { id: "chef-pepper", name: "Chef Pepper", gabarit: "lourd", color: "#E06020", stats: [4, 3, 5, 3, 5, 4] },
+  { id: "tooney", name: "Tooney", gabarit: "leger", color: "#F07AA8", stats: [4, 5, 1, 5, 3, 4], built: true, livery: ["#f5862a", "#fff6e6", "#3faa3a"], skin: "#f4e6cf", face: [10, 22, 44, 40, 16] },
+  { id: "nonna-nitro", name: "Nonna Nitro", gabarit: "leger", color: "#8040C0", stats: [3, 5, 2, 5, 4, 5], built: true, livery: ["#7a3cb0", "#f2c8e0", "#f6f0e4"], skin: "#fcd5c0", face: [14, 16, 36, 42, 18] },
+  { id: "ninja-drift", name: "Ninja Drift", gabarit: "leger", color: "#303050", stats: [4, 4, 2, 6, 2, 3], built: true, livery: ["#1e2236", "#d42a2a", "#c9d1da"], skin: "#141832", face: [8, 10, 48, 48, 14] },
+  { id: "turbo-tina", name: "Turbo Tina", gabarit: "leger", color: "#E02020", stats: [5, 5, 2, 4, 3, 3], built: true, livery: ["#d42424", "#fff6ec", "#1f2a44"], skin: "#f6cfb0", face: [12, 12, 40, 44, 20] },
+  { id: "dark-bald", name: "Dark Bald", gabarit: "moyen", color: "#6A0A1E", stats: [2, 5, 2, 5, 5, 3], built: true, livery: ["#1a1a20", "#8a0f22", "#ff3030"], skin: "#c2c0c4", face: [12, 14, 40, 46, 16] },
+  { id: "hat-trick", name: "Hat Trick", gabarit: "moyen", color: "#C8A020", stats: [4, 4, 3, 3, 3, 2], built: true, livery: ["#3a2050", "#d8b030", "#f0e6d0"], skin: "#f0cdb4", face: [16, 8, 32, 44, 14] },
+  { id: "luna-star", name: "Luna Star", gabarit: "moyen", color: "#20C0C0", stats: [6, 2, 3, 3, 3, 3], built: true, livery: ["#f4f4f0", "#f08a24", "#20b0b0"], skin: "#f7d8c4", face: [14, 16, 36, 40, 18] },
+  { id: "punk-fox", name: "Punk Fox", gabarit: "moyen", color: "#FF8000", stats: [5, 4, 3, 4, 3, 3], built: true, livery: ["#1e1c24", "#ff8000", "#b04cff"], skin: "#e8782a", face: [8, 22, 48, 40, 22] },
+  { id: "loki", name: "Loki", gabarit: "lourd", color: "#8A5A2B", stats: [6, 1, 5, 3, 3, 2], built: true, livery: ["#6e4420", "#efe6cf", "#c8302a"], skin: "#e7b48e", face: [8, 6, 48, 58, 30] },
+  { id: "captain-bolt", name: "Captain Bolt", gabarit: "lourd", color: "#2080E0", stats: [6, 2, 6, 2, 4, 1], built: true, livery: ["#2070d0", "#f6c62a", "#c9d1da"] },
+  { id: "rex-rumble", name: "Rex Rumble", gabarit: "lourd", color: "#40B020", stats: [5, 2, 6, 2, 4, 2], built: true, livery: ["#f07a1a", "#4aa830", "#fff6ec"], skin: "#7fb84a", face: [8, 6, 48, 40, 14] },
+  { id: "chef-pepper", name: "Chef Pepper", gabarit: "lourd", color: "#E06020", stats: [4, 3, 5, 3, 5, 4], built: true, livery: ["#f2f0ea", "#e06020", "#1e1c24"], skin: "#e8b48a", face: [8, 14, 48, 46, 26] },
 ];
 
 export const STAT_NAMES = ["Vitesse", "Accélération", "Poids", "Maniabilité", "Adhérence", "Chance"];
@@ -265,16 +265,30 @@ function faceTexture(T, face, skin, crop, top = 16) {
   x.fillRect(0, 0, 256, 128);
   if (face) {
     const [k, kx] = canvas(64, 64);
+    kx.drawImage(face, 0, 0, 64, 64);
+    const corner = kx.getImageData(0, 0, 1, 1).data;
+    kx.clearRect(0, 0, 64, 64);
     kx.drawImage(face, crop[0], crop[1], crop[2], crop[3], 0, 0, 64, 64);
     const img = kx.getImageData(0, 0, 64, 64);
     const d = img.data;
-    const bg = [d[0], d[1], d[2]];
+    const bg = [corner[0], corner[1], corner[2]];
     const s = new T.Color(skin);
     const sk = [Math.round(s.r * 255), Math.round(s.g * 255), Math.round(s.b * 255)];
-    for (let i = 0; i < d.length; i += 4) {
-      const near = Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) < 40;
-      if (near || d[i + 3] < 128) [d[i], d[i + 1], d[i + 2], d[i + 3]] = [...sk, 255];
+    // flood the background in from the border: a pale face near its colour stays
+    const near = (i) => d[i + 3] < 128 || Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) < 40;
+    const seen = new Uint8Array(64 * 64), stack = [];
+    for (let k = 0; k < 64; k++) stack.push(k, 63 * 64 + k, k * 64, k * 64 + 63);
+    while (stack.length) {
+      const q = stack.pop();
+      if (seen[q] || !near(q * 4)) continue;
+      seen[q] = 1;
+      const qx = q % 64, qy = (q / 64) | 0;
+      if (qx > 0) stack.push(q - 1);
+      if (qx < 63) stack.push(q + 1);
+      if (qy > 0) stack.push(q - 64);
+      if (qy < 63) stack.push(q + 64);
     }
+    for (let q = 0; q < 64 * 64; q++) if (seen[q] || d[q * 4 + 3] < 128) [d[q * 4], d[q * 4 + 1], d[q * 4 + 2], d[q * 4 + 3]] = [...sk, 255];
     kx.putImageData(img, 0, 0);
     // the sphere's front is at u = 0.25: the face spans about a quarter of its width
     x.drawImage(k, 24, top, 80, 96);
@@ -538,6 +552,27 @@ const PAINT = {
   grip(px, R, [base, dark, light]) {
     for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) px(x, y, (x + y * 2) % 10 < 2 ? dark : (x + y * 2) % 10 === 2 ? light : base);
   },
+  check(px, R, [a, b]) {
+    for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) px(x, y, (Math.floor(x / 4) + Math.floor(y / 4)) % 2 ? a : b);
+  },
+  dots(px, R, [base, dark, dot]) {
+    PAINT.plain(px, R, [base, dark, base]);
+    for (let y = 2; y < CELLS; y += 8) for (let x = (y % 16 < 8 ? 2 : 6); x < CELLS; x += 8) px(x, y, dot), px(x + 1, y, dot), px(x, y + 1, dot), px(x + 1, y + 1, dot);
+  },
+  pleats(px, R, [base, dark, light]) {
+    PAINT.plain(px, R, [base, base, light]);
+    for (let x = 0; x < CELLS; x += 6) for (let y = 0; y < CELLS; y++) px(x, y, dark), px(x + 1, y, light);
+  },
+  helmet(px, R, [base, stripe, edge, star]) {
+    // racing stripes over the crown (the front of a sphere is at u = 0.25), a star
+    PAINT.plain(px, R, [base, base, base]);
+    for (let y = 0; y < CELLS; y++) {
+      for (const x of [8, 9, 10, 11, 12, 20, 21, 22, 23, 24]) px(x, y, stripe);
+      px(13, y, edge), px(19, y, edge);
+    }
+    for (const [dx, dy] of [[0, -3], [-1, -1], [0, -1], [1, -1], [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0], [-1, 1], [0, 1], [1, 1], [-2, 2], [2, 2], [-2, 3], [2, 3]]) px(16 + dx, 40 + dy, star);
+    for (let x = 0; x < CELLS; x++) px(x, CELLS - 1, edge), px(x, CELLS - 2, edge);
+  },
   carbon(px, R, [base, dark, light]) {
     for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) px(x, y, (Math.floor(x / 4) + Math.floor(y / 4)) % 2 ? ((x + y) % 4 < 2 ? light : base) : dark);
   },
@@ -601,6 +636,123 @@ const TOONEY_TILES = [
   ["metal", ["#b7c0ca", "#6e7884", "#eef3f8"]],
   ["glass", ["#6cc8ec", "#2f7fb0", "#e8fbff"]],
   ["glove", ["#ffffff", "#d6d6e2", "#ffffff"]],
+];
+
+/** Turbo Tina, Chef Pepper, Hat Trick, Punk Fox: their atlases */
+const TINA = { suit: 0, white: 1, helmet: 2, hair: 3, skin: 4, glove: 5, visor: 6, boot: 7, tie: 8 };
+const TINA_TILES = [
+  ["weave", ["#d42424", "#b31c1c", "#ee4a40"]],
+  ["glove", ["#fbf8f2", "#d8d4cc", "#ffffff"]],
+  ["helmet", ["#fbf8f2", "#d42424", "#1f2a44", "#f6c33a"]],
+  ["hair", ["#8a5230", "#5e3418", "#b07446"]],
+  ["plain", ["#f6cfb0", "#e8b898", "#ffe2cc"]],
+  ["leather", ["#2a2a32", "#18181e", "#45454f", "#d42424"]],
+  ["glass", ["#6cc8ec", "#2f7fb0", "#e8fbff"]],
+  ["leather", ["#1f2a44", "#141c30", "#34436a", "#fbf8f2"]],
+  ["knit", ["#f6c33a", "#d49a1a", "#ffffff"]],
+];
+const CHEF = { jacket: 0, toque: 1, check: 2, scarf: 3, skin: 4, button: 5, wood: 6, shoe: 7 };
+const CHEF_TILES = [
+  ["glove", ["#fbfaf6", "#d6d4ce", "#ffffff"]],
+  ["pleats", ["#fbfaf6", "#d8d6d0", "#ffffff"]],
+  ["check", ["#26242c", "#f2f0ea"]],
+  ["dots", ["#d8352a", "#b02418", "#fff6ec"]],
+  ["plain", ["#e8b48a", "#d29a74", "#f6c8a2"]],
+  ["plain", ["#2a2830", "#18171d", "#4a4852"]],
+  ["planks", ["#c48c52", "#9a6a38", "#deaa70"]],
+  ["leather", ["#2a2830", "#18171d", "#45434d", "#6a6870"]],
+];
+const HAT = { coat: 0, shirt: 1, silk: 2, band: 3, hair: 4, skin: 5, glove: 6, trousers: 7, shoe: 8, gold: 9 };
+const HAT_TILES = [
+  ["weave", ["#5a2a7a", "#46205e", "#7a44a0"]],
+  ["glove", ["#fbfaf6", "#d6d4ce", "#ffffff"]],
+  ["chrome", ["#26242c", "#121116", "#5a5866"]],
+  ["plain", ["#7a3aa8", "#5a2a7a", "#9a5ac8"]],
+  ["hair", ["#c4622a", "#8a3a16", "#ee9a50"]],
+  ["plain", ["#f0cdb4", "#dcb498", "#fbe0cc"]],
+  ["glove", ["#ffffff", "#d6d6e2", "#ffffff"]],
+  ["weave", ["#2a2833", "#1e1c26", "#3c3a48"]],
+  ["leather", ["#1a1920", "#0e0e12", "#3a3842", "#3a3842"]],
+  ["plain", ["#e0b030", "#a87e1c", "#ffe27a"]],
+];
+const FOX = { fur: 0, white: 1, jacket: 2, stud: 3, jeans: 4, mohawk: 5, boot: 6, paw: 7 };
+const FOX_TILES = [
+  ["fur", ["#e8782a", "#c85e1a", "#f6a050"]],
+  ["fur", ["#fbf4ea", "#e8dccb", "#ffffff"]],
+  ["leather", ["#24222a", "#141318", "#46444e", "#8a8894"]],
+  ["metal", ["#c9d1da", "#7d8794", "#ffffff"]],
+  ["weave", ["#4a3a78", "#3a2c60", "#6a58a0"]],
+  ["hair", ["#1e1c24", "#0e0e12", "#4a4852"]],
+  ["leather", ["#3a2418", "#24160e", "#5a3a28", "#8a8894"]],
+  ["plain", ["#2a2228", "#1a1418", "#4a3a40"]],
+];
+
+/** Nonna Nitro, Ninja Drift, Dark Bald, Luna Star, Captain Bolt, Rex Rumble */
+const NONNA = { cardigan: 0, blouse: 1, skirt: 2, hair: 3, skin: 4, shoe: 5, gold: 6, glass: 7, pearl: 8, needle: 9 };
+const NONNA_TILES = [
+  ["knit", ["#7a3cb0", "#5a2a88", "#a070d0"]],
+  ["glove", ["#fbf6ee", "#ddd4c8", "#ffffff"]],
+  ["weave", ["#6a6470", "#55505a", "#827c88"]],
+  ["hair", ["#cfcfd6", "#9a9aa6", "#f2f2f6"]],
+  ["plain", ["#fcd5c0", "#ecbca4", "#ffe4d4"]],
+  ["leather", ["#6a3a22", "#4a2614", "#8a5432", "#c9a070"]],
+  ["plain", ["#d8b040", "#a8841c", "#ffe080"]],
+  ["glass", ["#cfeefb", "#8ec4dc", "#ffffff"]],
+  ["plain", ["#f6f0e4", "#d8d0c0", "#ffffff"]],
+  ["plain", ["#f07ab0", "#c85a90", "#ffa0cc"]],
+];
+const NINJA = { gi: 0, red: 1, wraps: 2, glove: 3, steel: 4, wood: 5, hood: 6 };
+const NINJA_TILES = [
+  ["weave", ["#1e2236", "#141828", "#2c3250"]],
+  ["knit", ["#d42a2a", "#a81c1c", "#f05a4a"]],
+  ["wraps", ["#2c3250", "#141828", "#3a4266"]],
+  ["leather", ["#14161e", "#0a0b10", "#2a2c36", "#3a3c48"]],
+  ["metal", ["#c9d1da", "#7d8794", "#ffffff"]],
+  ["planks", ["#5a2a1a", "#3a1a10", "#7a3a24"]],
+  ["fur", ["#1a1e30", "#121526", "#262b44"]],
+];
+const BALD = { armor: 0, plate: 1, light: 2, cape: 3, lining: 4, skin: 5, boot: 6 };
+const BALD_TILES = [
+  ["carbon", ["#1a1a20", "#101014", "#2c2c34"]],
+  ["metal", ["#2a2a32", "#16161c", "#5a5a66"]],
+  ["glass", ["#ff3030", "#b01010", "#ffb0a0"]],
+  ["weave", ["#1a1418", "#100c10", "#2a2026"]],
+  ["weave", ["#8a0f22", "#6a0a18", "#b02034"]],
+  ["plain", ["#c2c0c4", "#a8a6aa", "#dcdadf"]],
+  ["leather", ["#121216", "#08080a", "#2a2a30", "#3a3a40"]],
+];
+const LUNA = { suit: 0, band: 1, pack: 2, hair: 3, visor: 4, boot: 5, star: 6, teal: 7 };
+const LUNA_TILES = [
+  ["glove", ["#f4f4f0", "#d4d4d0", "#ffffff"]],
+  ["plain", ["#f08a24", "#c86a14", "#ffaa50"]],
+  ["metal", ["#d8dce2", "#9aa2ac", "#ffffff"]],
+  ["hair", ["#b48ad8", "#8a62b4", "#d8b8f2"]],
+  ["glass", ["#9ad8ee", "#5aa8c8", "#ffffff"]],
+  ["leather", ["#5a5e68", "#3a3e46", "#7a7e88", "#f08a24"]],
+  ["plain", ["#f6c33a", "#d49a1a", "#fff0a0"]],
+  ["plain", ["#20b0b0", "#108888", "#50d8d8"]],
+];
+const BOLT = { body: 0, joint: 1, visor: 2, panel: 3, light: 4, chrome: 5, dark: 6 };
+const BOLT_TILES = [
+  ["metal", ["#2070d0", "#1652a0", "#50a0f0"]],
+  ["metal", ["#8a94a2", "#5a6270", "#c0c8d2"]],
+  ["glass", ["#f6c62a", "#c8960e", "#fff6b0"]],
+  ["carbon", ["#1c2a40", "#121c2c", "#2c3e5a"]],
+  ["glass", ["#40f0a0", "#18b070", "#c0ffe0"]],
+  ["chrome", ["#c9d1da", "#7d8794", "#ffffff"]],
+  ["plain", ["#1a2232", "#10161f", "#2a3448"]],
+];
+const REX = { suit: 0, white: 1, helmet: 2, visor: 3, scales: 4, belly: 5, tooth: 6, boot: 7, dark: 8 };
+const REX_TILES = [
+  ["weave", ["#f07a1a", "#c85e10", "#ffa050"]],
+  ["glove", ["#fff6ec", "#ddd4c8", "#ffffff"]],
+  ["helmet", ["#f07a1a", "#fff6ec", "#1e1c24", "#4aa830"]],
+  ["glass", ["#3a4a5a", "#1e2a36", "#8aa8c0"]],
+  ["fur", ["#5a9a34", "#3e7422", "#7ec04e"]],
+  ["plain", ["#d8d890", "#b8b870", "#f0f0b0"]],
+  ["plain", ["#fbfaf2", "#d8d6cc", "#ffffff"]],
+  ["leather", ["#2a2830", "#18171d", "#45434d", "#f07a1a"]],
+  ["plain", ["#1e2a14", "#121a0c", "#2e3e20"]],
 ];
 
 /**
@@ -676,8 +828,7 @@ export function materials(T, images = {}) {
   const livery = {}, face = {};
   for (const p of PILOTS.filter((p) => p.built)) {
     livery[p.id] = tex(liveryAtlas(T, p.livery, images["embleme-" + p.id]));
-    const crop = p.id === "tooney" ? [10, 22, 44, 40] : [8, 6, 48, 58];
-    face[p.id] = tex(faceTexture(T, images["visage-" + p.id], p.skin, crop, p.id === "loki" ? 30 : 16));
+    if (p.face) face[p.id] = tex(faceTexture(T, images["visage-" + p.id], p.skin, p.face.slice(0, 4), p.face[4]));
   }
   let carrot = null;
   if (images["peau-carotte"]) {
@@ -686,7 +837,20 @@ export function materials(T, images = {}) {
     carrot = tex(t);
   }
   const atlas = (tiles, seed) => new T.MeshLambertMaterial({ map: drawAtlas(T, tiles, seed), vertexColors: true, flatShading: true, side: T.DoubleSide, alphaTest: 0.5 });
-  const pilot = { loki: atlas(LOKI_TILES, 7), tooney: atlas(TOONEY_TILES, 11) };
+  const pilot = {
+    loki: atlas(LOKI_TILES, 7),
+    tooney: atlas(TOONEY_TILES, 11),
+    "turbo-tina": atlas(TINA_TILES, 13),
+    "chef-pepper": atlas(CHEF_TILES, 17),
+    "hat-trick": atlas(HAT_TILES, 19),
+    "punk-fox": atlas(FOX_TILES, 23),
+    "nonna-nitro": atlas(NONNA_TILES, 29),
+    "ninja-drift": atlas(NINJA_TILES, 31),
+    "dark-bald": atlas(BALD_TILES, 37),
+    "luna-star": atlas(LUNA_TILES, 41),
+    "captain-bolt": atlas(BOLT_TILES, 43),
+    "rex-rumble": atlas(REX_TILES, 47),
+  };
   const gear = atlas(GEAR_TILES, 3);
   return { flat, livery, face, carrot, pilot, gear };
 }
@@ -1158,6 +1322,8 @@ export function buildPilot(T, mats, id, steer, detail) {
     head.add(H.mesh(mat));
     arms.forEach((g, i) => g.add(A[i].mesh(mat)));
     reach = 0.42;
+  } else if (PILOT_BUILDERS[id]) {
+    reach = PILOT_BUILDERS[id]({ T, mats, detail, root, torso, head, arms, ears, faceMesh });
   } else {
     // Tooney: textured pieces on one atlas, like Loki
     const K = TOONEY, mat = mats.pilot.tooney;
@@ -1241,6 +1407,482 @@ export function buildPilot(T, mats, id, steer, detail) {
   });
   return { root, torso, head, arms, ears, scarf: root.userData.scarf ?? null };
 }
+
+/* ------------------------------------------------- the other pilots' kits -- */
+
+/** Shared pieces for the pilots: a lathe body, legs, arms (along +z), a head */
+function pilotKit(T, detail) {
+  const sg = (n) => Math.max(3, Math.round(n * detail));
+  const lathe = (pts, start = Math.PI, len = Math.PI * 2) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), sg(14), start, len);
+  /** legs: thighs forward, shins down to the pedals, shoes */
+  const legs = (P, o) => {
+    for (const s of [-1, 1]) {
+      const x = s * (o.x ?? 0.12);
+      P.add(new T.CylinderGeometry(o.r, o.r * 0.92, 0.3, sg(9), 1, true), o.thigh, M(T, x, 0.07, 0.15, Math.PI / 2, 0, 0));
+      P.add(new T.SphereGeometry(o.r, sg(9), sg(5)), o.thigh, M(T, x, 0.07, 0.3));
+      P.add(new T.CylinderGeometry(o.r * 0.88, o.r * 0.8, 0.19, sg(9), 1, true), o.shin ?? o.thigh, M(T, x * 1.03, 0.035, 0.38, -1.16, 0, 0));
+      if (o.cuff != null) P.add(new T.TorusGeometry(o.r * 0.85, o.r * 0.32, 4, sg(9)), o.cuff, M(T, x * 1.05, 0.0, 0.46, 0.41, 0, 0));
+      P.add(new T.CapsuleGeometry(o.r * 0.8, 0.1, 2, sg(8)), o.shoe, M(T, x * 1.05, -0.02, 0.53, Math.PI / 2, 0, 0, 1.05, 1, 0.85));
+    }
+  };
+  /** an arm along +z: sleeve, forearm, cuff, hand and thumb; returns its reach */
+  const arm = (P, s, o) => {
+    const { r, len, hand } = o;
+    P.add(new T.SphereGeometry(r * 1.05, sg(8), sg(5)), o.sleeve);
+    P.add(new T.CylinderGeometry(r * 0.92, r, len * 0.5, sg(8), 1, true), o.sleeve, M(T, 0, 0, len * 0.25, Math.PI / 2, 0, 0));
+    P.add(new T.CylinderGeometry(r * 0.85, r * 0.92, len * 0.42, sg(8), 1, false), o.fore ?? o.sleeve, M(T, 0, 0, len * 0.71, Math.PI / 2, 0, 0));
+    if (o.cuff != null) P.add(new T.TorusGeometry(r * 0.88, r * 0.3, 4, sg(8)), o.cuff, M(T, 0, 0, len * 0.88));
+    P.add(new T.SphereGeometry(hand, sg(8), sg(6)), o.palm, M(T, 0, 0, len + hand * 0.4, 0, 0, 0, 1, 0.8, 1.15));
+    P.add(new T.CapsuleGeometry(hand * 0.35, hand * 0.6, 2, 5), o.palm, M(T, -s * hand * 0.8, hand * 0.45, len + hand * 0.2, 0.6, 0, 0));
+    return len + hand * 0.4;
+  };
+  /** a front band of a lathe body (a shirt front, a stripe) */
+  const front = (pts, half) => lathe(pts, -half, half * 2);
+  return { sg, lathe, legs, arm, front };
+}
+
+/** Inside a helmet's face opening? (an ellipse of angles a × b, lowered by off) */
+function inHole(d, { a, b, off }) {
+  if (d.z <= 0) return false;
+  const x = Math.asin(Math.max(-1, Math.min(1, d.x))) / a, y = (Math.asin(Math.max(-1, Math.min(1, d.y))) - off) / b;
+  return x * x + y * y < 1;
+}
+
+/** A helmet shell: a sphere down to the neck, the face opening cut out */
+function helmetShell(T, r, ws, hs, hole) {
+  const g = new T.SphereGeometry(r, ws, hs, 0, Math.PI * 2, 0, Math.PI * 0.8).toNonIndexed();
+  const p = g.attributes.position.array, uv = g.attributes.uv.array;
+  const pos = [], uvs = [], d = new T.Vector3();
+  for (let i = 0; i < p.length; i += 9) {
+    d.set((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3).normalize();
+    if (inHole(d, hole)) continue;
+    pos.push(...p.slice(i, i + 9));
+    uvs.push(...uv.slice((i / 3) * 2, (i / 3) * 2 + 6));
+  }
+  g.dispose();
+  const out = new T.BufferGeometry();
+  out.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  out.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+  return out;
+}
+
+/** The rounded rim along a helmet's face opening */
+function helmetRim(T, r, { a, b, off }, n) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const x = Math.sin(a * Math.cos(t)), y = Math.sin(off + b * Math.sin(t));
+    const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
+    pts.push([x * r, y * r, z * r]);
+  }
+  return tube(T, pts, pts.map(() => 0.014), 5, new T.Vector3(0, 0, 1));
+}
+
+/** Puts the textured pieces in their groups, the arms at their shoulders */
+function finishPilot(c, mat, L, B, H, A, shoulders) {
+  c.root.add(L.mesh(mat));
+  c.torso.add(B.mesh(mat));
+  c.head.add(H.mesh(mat));
+  c.arms.forEach((g, i) => {
+    g.add(A[i].mesh(mat));
+    g.position.set((i ? 1 : -1) * shoulders[0], shoulders[1], shoulders[2] ?? 0.02);
+  });
+}
+
+const PILOT_BUILDERS = {
+  /** Turbo Tina: a red and white racing suit, an open striped helmet, pigtails */
+  "turbo-tina"(c) {
+    const { T, detail } = c, K = TINA, mat = c.mats.pilot["turbo-tina"];
+    const { sg, lathe, legs, arm, front } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.072, x: 0.1, thigh: K.suit, cuff: K.white, shoe: K.boot });
+    const body = [[0.15, 0.08], [0.19, 0.18], [0.205, 0.3], [0.2, 0.42], [0.175, 0.5], [0.12, 0.56], [0.05, 0.6]];
+    B.add(lathe(body), K.suit, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    // a white stripe down the front, white side panels, a black belt, a collar
+    B.add(front(body.map(([r, y]) => [r * 1.02, y]), 0.22), K.white, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    for (const s of [-1, 1]) B.add(lathe(body.slice(1, 5).map(([r, y]) => [r * 1.015, y]), s > 0 ? Math.PI * 0.42 : Math.PI * 1.42, Math.PI * 0.16), K.white, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    B.add(new T.CylinderGeometry(0.2, 0.198, 0.05, sg(14), 1, true), K.glove, M(T, 0, 0.17, 0, 0, Math.PI, 0, 1, 1, 0.8));
+    B.add(new T.TorusGeometry(0.075, 0.025, 4, sg(12)), K.white, M(T, 0, 0.59, 0, Math.PI / 2, 0, 0));
+    // the head: the face a texture; the helmet open in front, striped, a visor up
+    c.head.add(c.faceMesh(0.135, 1.05));
+    // a real shell around the head: the striped outside, the padded inside, a
+    // rounded rim around the face opening
+    const hole = { a: 0.78, b: 0.7, off: -0.17 };
+    H.add(helmetShell(T, 0.165, sg(18), sg(12), hole), K.helmet);
+    H.add(helmetShell(T, 0.152, sg(18), sg(12), hole), K.glove);
+    H.add(helmetRim(T, 0.159, hole, sg(20)), K.white);
+    // the visor, raised: a strip of the shell over the brow
+    H.add(new T.SphereGeometry(0.172, sg(12), 2, Math.PI / 2 - 0.75, 1.5, Math.PI * 0.14, Math.PI * 0.13), K.visor);
+    // pigtails out of the back, red ties
+    for (const s of [-1, 1]) {
+      H.add(tube(T, [[s * 0.1, -0.02, -0.11], [s * 0.15, -0.07, -0.15], [s * 0.17, -0.14, -0.15], [s * 0.16, -0.2, -0.12]], [0.034, 0.036, 0.03, 0.012], sg(6)), K.hair);
+      H.add(new T.TorusGeometry(0.03, 0.012, 3, sg(6)), K.tie, M(T, s * 0.13, -0.05, -0.13, 0.9, 0, 0));
+    }
+    c.head.position.set(0, 0.76, 0.02);
+    // black racing gloves
+    const o = { r: 0.058, len: 0.31, hand: 0.05, sleeve: K.suit, cuff: K.white, palm: K.glove };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.21, 0.5]);
+    return reach;
+  },
+
+  /** Chef Pepper: a tall toque, a white double-breasted jacket, a red neckerchief,
+   * checked trousers, a wooden spoon at the belt */
+  "chef-pepper"(c) {
+    const { T, detail } = c, K = CHEF, mat = c.mats.pilot["chef-pepper"];
+    const { sg, lathe, legs, arm } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.09, x: 0.14, thigh: K.check, shoe: K.shoe });
+    const body = [[0.22, 0.08], [0.3, 0.18], [0.33, 0.3], [0.31, 0.42], [0.26, 0.52], [0.18, 0.6], [0.08, 0.65], [0.05, 0.66]];
+    B.add(lathe(body), K.jacket, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.85));
+    // two rows of buttons, a stand-up collar, the neckerchief and its knot
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const y = 0.26 + i * 0.1, r = [0.33, 0.31, 0.27][i] * 0.85;
+      B.add(new T.SphereGeometry(0.018, 6, 4), K.button, M(T, s * 0.08, y, Math.sqrt(Math.max(0, r * r - 0.0064)) + 0.005));
+    }
+    B.add(new T.CylinderGeometry(0.1, 0.13, 0.06, sg(12), 1, true), K.jacket, M(T, 0, 0.66, 0));
+    B.add(new T.TorusGeometry(0.11, 0.03, 4, sg(12)), K.scarf, M(T, 0, 0.63, 0.01, Math.PI / 2, 0, 0));
+    B.add(new T.ConeGeometry(0.06, 0.1, 4), K.scarf, M(T, 0, 0.57, 0.13, 0.25, Math.PI / 4, Math.PI));
+    // the wooden spoon tucked at the belt
+    B.add(new T.CylinderGeometry(0.012, 0.014, 0.26, 5), K.wood, M(T, 0.29, 0.3, -0.06, 0.25, 0, -0.35));
+    B.add(new T.SphereGeometry(0.045, sg(7), 4), K.wood, M(T, 0.34, 0.43, -0.03, 0.25, 0, -0.35, 1, 1.3, 0.45));
+    // the head: the face (and moustache) a texture; the toque, puffed on top
+    c.head.add(c.faceMesh(0.16, 1.02));
+    H.add(new T.CylinderGeometry(0.155, 0.15, 0.12, sg(12), 1, true), K.toque, M(T, 0, 0.16, 0));
+    H.add(new T.SphereGeometry(0.19, sg(12), sg(6), 0, Math.PI * 2, 0, Math.PI * 0.55), K.toque, M(T, 0, 0.23, 0, 0, 0, 0, 1, 0.9, 1));
+    if (detail >= 1) for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      H.add(new T.IcosahedronGeometry(0.075, 1), K.toque, M(T, Math.cos(a) * 0.12, 0.3, Math.sin(a) * 0.12));
+    }
+    c.head.position.set(0, 0.83, 0.03);
+    // rolled-up sleeves, bare forearms
+    const o = { r: 0.075, len: 0.4, hand: 0.06, sleeve: K.jacket, fore: K.skin, cuff: K.jacket, palm: K.skin };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.3, 0.55]);
+    return reach;
+  },
+
+  /** Hat Trick: a silk top hat, a purple tailcoat over a white shirt and cravat,
+   * white gloves, ginger hair; a wand in the pocket */
+  "hat-trick"(c) {
+    const { T, detail } = c, K = HAT, mat = c.mats.pilot["hat-trick"];
+    const { sg, lathe, legs, arm, front } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.075, x: 0.11, thigh: K.trousers, shoe: K.shoe });
+    const body = [[0.17, 0.08], [0.22, 0.18], [0.24, 0.3], [0.245, 0.42], [0.22, 0.52], [0.16, 0.6], [0.07, 0.65], [0.04, 0.66]];
+    B.add(lathe(body), K.coat, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    // the shirt front in the coat's opening, its lapels, gold buttons, the cravat
+    B.add(front(body.slice(3).map(([r, y]) => [r * 1.02, y]), 0.42), K.shirt, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    for (const s of [-1, 1]) {
+      B.add(new T.BoxGeometry(0.07, 0.24, 0.015), K.coat, M(T, s * 0.085, 0.5, 0.192, -0.2, s * 0.35, s * 0.32), "#c8b0d8");
+      B.add(new T.SphereGeometry(0.016, 6, 4), K.gold, M(T, s * 0.1, 0.3, 0.19));
+    }
+    B.add(new T.SphereGeometry(0.035, sg(7), 5), K.shirt, M(T, 0, 0.6, 0.11));
+    B.add(new T.ConeGeometry(0.035, 0.09, 5), K.shirt, M(T, 0, 0.54, 0.13, 0.25, 0, Math.PI));
+    // coat tails draped behind on the seat
+    for (const s of [-1, 1]) B.add(new T.BoxGeometry(0.12, 0.22, 0.02), K.coat, M(T, s * 0.07, 0.1, -0.2, 0.35, 0, s * 0.08), "#c8b0d8");
+    // the wand in the breast pocket
+    B.add(new T.CylinderGeometry(0.008, 0.008, 0.16, 5), K.silk, M(T, -0.14, 0.52, 0.17, 0.1, 0, 0.25));
+    B.add(new T.CylinderGeometry(0.009, 0.009, 0.03, 5), K.shirt, M(T, -0.16, 0.59, 0.18, 0.1, 0, 0.25));
+    // the head: the face (monocle, moustache) a texture; ginger hair at the back; the hat, jaunty
+    c.head.add(c.faceMesh(0.145, 1.08));
+    H.add(new T.SphereGeometry(0.15, sg(10), sg(5), Math.PI * 1.05, Math.PI * 0.9, Math.PI * 0.25, Math.PI * 0.5), K.hair, M(T, 0, 0, 0, 0, 0, 0, 1, 1.08, 1));
+    const hat = M(T, 0.02, 0.115, 0, -0.05, 0, -0.14);
+    const hatPart = (geom, tile, m) => H.add(geom.applyMatrix4(m), tile, hat);
+    hatPart(new T.CylinderGeometry(0.22, 0.22, 0.018, sg(14)), K.silk, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.88));
+    hatPart(new T.CylinderGeometry(0.135, 0.125, 0.24, sg(12)), K.silk, M(T, 0, 0.13, 0));
+    hatPart(new T.CylinderGeometry(0.128, 0.127, 0.045, sg(12), 1, true), K.band, M(T, 0, 0.035, 0, 0, 0, 0, 1.01, 1, 1.01));
+    c.head.position.set(0, 0.8, 0.02);
+    const o = { r: 0.062, len: 0.34, hand: 0.052, sleeve: K.coat, cuff: K.shirt, palm: K.glove };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.24, 0.54]);
+    return reach;
+  },
+
+  /** Punk Fox: a black studded leather jacket over white fur, purple jeans, a black
+   * mohawk, big ears, a muzzle, a fluffy tail */
+  "punk-fox"(c) {
+    const { T, detail } = c, K = FOX, mat = c.mats.pilot["punk-fox"];
+    const { sg, lathe, legs, arm } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.075, x: 0.11, thigh: K.jeans, cuff: K.jeans, shoe: K.boot });
+    const body = [[0.16, 0.08], [0.21, 0.18], [0.23, 0.3], [0.235, 0.42], [0.21, 0.52], [0.15, 0.6], [0.07, 0.65], [0.04, 0.66]];
+    B.add(lathe(body), K.white, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    // the jacket, open in front; popped collar, studs on the shoulders, a chain
+    B.add(lathe(body.slice(0, 6).map(([r, y]) => [r * 1.07, y]), 0.42, Math.PI * 2 - 0.84), K.jacket, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    for (const s of [-1, 1]) {
+      B.add(new T.BoxGeometry(0.1, 0.1, 0.015), K.jacket, M(T, s * 0.1, 0.62, 0.1, -0.5, s * 0.5, 0));
+      if (detail >= 1) for (let i = 0; i < 3; i++) B.add(new T.ConeGeometry(0.014, 0.04, 4), K.stud, M(T, s * (0.17 + i * 0.03), 0.6 - i * 0.01, -0.02 + i * 0.02, 0, 0, -s * 0.5));
+    }
+    B.add(new T.TorusGeometry(0.06, 0.008, 3, sg(8), Math.PI), K.stud, M(T, 0.18, 0.2, 0.12, 0, -0.5, Math.PI));
+    // the tail, out to the side of the seat, white at its tip
+    const tail = [[0.12, 0.15, -0.18], [0.26, 0.18, -0.26], [0.38, 0.28, -0.3], [0.44, 0.42, -0.28], [0.44, 0.52, -0.22]];
+    B.add(tube(T, tail, [0.06, 0.09, 0.1, 0.09, 0.05], sg(8), new T.Vector3(0, 0, 1)), K.fur);
+    B.add(new T.SphereGeometry(0.065, sg(8), sg(6)), K.white, M(T, 0.44, 0.53, -0.21, 0, 0, 0, 1, 1.3, 1));
+    // the head: the face (sunglasses) a texture; a muzzle and its nose; big ears; the mohawk
+    c.head.add(c.faceMesh(0.15, 1.0));
+    H.add(new T.SphereGeometry(0.07, sg(9), sg(6)), K.white, M(T, 0, -0.06, 0.12, 0, 0, 0, 1, 0.75, 1.15));
+    H.add(new T.SphereGeometry(0.022, 6, 4), K.paw, M(T, 0, -0.04, 0.2));
+    for (const s of [-1, 1]) {
+      const ear = new T.Group();
+      ear.position.set(s * 0.09, 0.1, -0.01);
+      ear.rotation.z = -s * 0.3;
+      const E = new TexParts(T, detail);
+      E.add(new T.ConeGeometry(0.07, 0.17, 4), K.fur, M(T, 0, 0.08, 0, 0, Math.PI / 4, 0, 1, 1, 0.45));
+      E.add(new T.ConeGeometry(0.045, 0.12, 4), K.white, M(T, 0, 0.07, 0.014, 0, Math.PI / 4, 0, 1, 1, 0.3));
+      ear.add(E.mesh(mat));
+      c.head.add(ear);
+      c.ears.push(ear);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = 0.25 - i * 0.32;
+      H.add(new T.ConeGeometry(0.045, 0.2 - Math.abs(i - 1.5) * 0.025, 4), K.mohawk, M(T, 0, Math.cos(a) * 0.16, Math.sin(a) * 0.16, a, 0, 0, 0.6, 1, 1));
+    }
+    c.head.position.set(0, 0.8, 0.02);
+    const o = { r: 0.064, len: 0.34, hand: 0.05, sleeve: K.jacket, cuff: K.stud, palm: K.paw };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.24, 0.54]);
+    return reach;
+  },
+  /** Nonna Nitro: a purple cardigan over a white blouse, pearls, a grey bun pinned
+   * with knitting needles, round gold glasses */
+  "nonna-nitro"(c) {
+    const { T, detail } = c, K = NONNA, mat = c.mats.pilot["nonna-nitro"];
+    const { sg, lathe, legs, arm, front } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.07, x: 0.1, thigh: K.skirt, shin: K.skin, shoe: K.shoe });
+    // the skirt over the thighs
+    L.add(new T.CylinderGeometry(0.15, 0.2, 0.12, sg(12), 1, true), K.skirt, M(T, 0, 0.1, 0.12, Math.PI / 2 - 0.2, 0, 0, 1, 1, 0.7));
+    const body = [[0.15, 0.08], [0.19, 0.18], [0.2, 0.3], [0.195, 0.42], [0.17, 0.5], [0.12, 0.56], [0.05, 0.6]];
+    B.add(lathe(body), K.blouse, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.82));
+    B.add(lathe(body.slice(0, 6).map(([r, y]) => [r * 1.06, y]), 0.36, Math.PI * 2 - 0.72), K.cardigan, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.82));
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) B.add(new T.SphereGeometry(0.012, 5, 3), K.pearl, M(T, s * 0.06, 0.2 + i * 0.08, 0.17));
+    // the pearl necklace and a little collar
+    const n = detail >= 1 ? 14 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (0.15 + (0.7 * i) / (n - 1));
+      B.add(new T.SphereGeometry(0.016, 5, 3), K.pearl, M(T, Math.cos(a) * 0.1, 0.55 - Math.sin(a) * 0.05, Math.sin(a) * 0.085 + 0.01));
+    }
+    B.add(new T.TorusGeometry(0.07, 0.022, 4, sg(12)), K.blouse, M(T, 0, 0.59, 0, Math.PI / 2, 0, 0));
+    // the head: the face a texture; grey hair at the back, a bun, the needles, glasses
+    c.head.add(c.faceMesh(0.135, 1.05));
+    H.add(helmetShell(T, 0.142, sg(14), sg(10), { a: 0.95, b: 0.75, off: -0.3 }), K.hair);
+    H.add(new T.SphereGeometry(0.075, sg(9), sg(6)), K.hair, M(T, 0, 0.12, -0.07));
+    H.add(new T.TorusGeometry(0.06, 0.02, 4, sg(10)), K.hair, M(T, 0, 0.09, -0.06, 0.9, 0, 0));
+    for (const s of [-1, 1]) H.add(new T.CylinderGeometry(0.006, 0.006, 0.22, 4), K.needle, M(T, 0, 0.13, -0.07, 0.3, 0, s * 1.1));
+    for (const s of [-1, 1]) {
+      H.add(new T.TorusGeometry(0.034, 0.006, 3, sg(10)), K.gold, M(T, s * 0.048, 0.02, 0.128, 0, s * 0.3, 0));
+      H.add(new T.CircleGeometry(0.032, sg(10)), K.glass, M(T, s * 0.048, 0.02, 0.126, 0, s * 0.3, 0));
+      H.add(new T.CylinderGeometry(0.004, 0.004, 0.11, 3), K.gold, M(T, s * 0.12, 0.025, 0.07, Math.PI / 2, 0, 0));
+    }
+    H.add(new T.CylinderGeometry(0.004, 0.004, 0.03, 3), K.gold, M(T, 0, 0.025, 0.135, 0, 0, Math.PI / 2));
+    c.head.position.set(0, 0.74, 0.02);
+    const o = { r: 0.056, len: 0.3, hand: 0.048, sleeve: K.cardigan, cuff: K.blouse, palm: K.skin };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.2, 0.49]);
+    return reach;
+  },
+
+  /** Ninja Drift: a navy gi, a hood over the masked face, a red headband with long
+   * tails, a red scarf, wrapped forearms, a sword on the back */
+  "ninja-drift"(c) {
+    const { T, detail } = c, K = NINJA, mat = c.mats.pilot["ninja-drift"];
+    const { sg, lathe, legs, arm } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.072, x: 0.1, thigh: K.gi, shin: K.wraps, shoe: K.glove });
+    const body = [[0.15, 0.08], [0.19, 0.18], [0.205, 0.3], [0.2, 0.42], [0.175, 0.5], [0.12, 0.56], [0.05, 0.6]];
+    B.add(lathe(body), K.gi, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    // the crossed front of the gi, the red sash, the scarf and its tail
+    for (const s of [-1, 1]) B.add(new T.BoxGeometry(0.035, 0.36, 0.012), K.hood, M(T, s * 0.04, 0.4, 0.162, -0.12, 0, s * 0.42));
+    B.add(new T.CylinderGeometry(0.205, 0.2, 0.06, sg(14), 1, true), K.red, M(T, 0, 0.19, 0, 0, 0, 0, 1, 1, 0.8));
+    B.add(new T.BoxGeometry(0.06, 0.1, 0.02), K.red, M(T, 0.1, 0.13, 0.15, 0, 0, 0.3));
+    B.add(new T.TorusGeometry(0.085, 0.032, 4, sg(12)), K.red, M(T, 0, 0.58, 0, Math.PI / 2, 0, 0));
+    B.add(tube(T, [[0.06, 0.57, -0.06], [0.1, 0.55, -0.16], [0.12, 0.5, -0.26], [0.1, 0.44, -0.33]], [0.035, 0.03, 0.026, 0.02], sg(5)), K.red);
+    // the sword across the back: sheath, guard, wrapped grip
+    const sword = M(T, 0, 0.36, -0.2, 0, 0, 0.75);
+    const sw = (g, tile, m) => B.add(g.applyMatrix4(m), tile, sword);
+    sw(new T.BoxGeometry(0.035, 0.5, 0.02), K.wood, M(T, 0, -0.05, 0));
+    sw(new T.CylinderGeometry(0.035, 0.035, 0.01, sg(8)), K.steel, M(T, 0, 0.21, 0));
+    sw(new T.CylinderGeometry(0.014, 0.014, 0.13, 5), K.wraps, M(T, 0, 0.28, 0));
+    // the head: the masked face a texture; the hood around it, the headband and its tails
+    c.head.add(c.faceMesh(0.14, 1.05));
+    H.add(helmetShell(T, 0.152, sg(16), sg(10), { a: 0.75, b: 0.62, off: -0.05 }), K.hood);
+    H.add(new T.CylinderGeometry(0.157, 0.155, 0.04, sg(16), 1, true), K.red, M(T, 0, 0.07, 0, -0.08, 0, 0));
+    H.add(new T.SphereGeometry(0.025, 5, 4), K.red, M(T, 0, 0.07, -0.16));
+    for (const s of [-1, 1]) H.add(tube(T, [[0, 0.07, -0.16], [s * 0.05, 0.03, -0.25], [s * 0.08, -0.04, -0.34], [s * 0.1, -0.12, -0.38]], [0.022, 0.02, 0.018, 0.012], 4), K.red);
+    c.head.position.set(0, 0.76, 0.02);
+    const o = { r: 0.058, len: 0.31, hand: 0.05, sleeve: K.gi, fore: K.wraps, palm: K.glove };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.21, 0.5]);
+    return reach;
+  },
+
+  /** Dark Bald: black armour with red lights, big pauldrons, a high collar, a cape
+   * with a crimson lining; the pale bald head */
+  "dark-bald"(c) {
+    const { T, detail } = c, K = BALD, mat = c.mats.pilot["dark-bald"];
+    const { sg, lathe, legs, arm } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.078, x: 0.11, thigh: K.armor, cuff: K.plate, shoe: K.boot });
+    const body = [[0.17, 0.08], [0.22, 0.18], [0.245, 0.3], [0.25, 0.42], [0.23, 0.52], [0.17, 0.6], [0.08, 0.65], [0.05, 0.66]];
+    B.add(lathe(body), K.armor, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    // the chest plate with its lights, the belt and its red gem
+    B.add(lathe(body.slice(2, 6).map(([r, y]) => [r * 1.04, y]), -0.7, 1.4), K.plate, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    for (let i = 0; i < 3; i++) B.add(new T.BoxGeometry(0.03, 0.02, 0.012), K.light, M(T, -0.05 + i * 0.05, 0.44, 0.205));
+    B.add(new T.BoxGeometry(0.1, 0.012, 0.012), K.light, M(T, 0, 0.36, 0.208));
+    B.add(new T.CylinderGeometry(0.25, 0.246, 0.05, sg(14), 1, true), K.plate, M(T, 0, 0.18, 0, 0, 0, 0, 1, 1, 0.8));
+    B.add(new T.OctahedronGeometry(0.03), K.light, M(T, 0, 0.18, 0.205, 0, 0, 0, 1, 1, 0.5));
+    // the high collar, the pauldrons with a light each
+    B.add(new T.CylinderGeometry(0.13, 0.11, 0.1, sg(12), 1, true, Math.PI * 0.75, Math.PI * 1.5), K.plate, M(T, 0, 0.67, -0.01));
+    for (const s of [-1, 1]) {
+      B.add(new T.SphereGeometry(0.1, sg(10), sg(5), 0, Math.PI * 2, 0, Math.PI * 0.5), K.plate, M(T, s * 0.24, 0.58, 0.02, 0, 0, -s * 0.35, 1, 0.75, 1));
+      B.add(new T.SphereGeometry(0.014, 5, 3), K.light, M(T, s * 0.27, 0.64, 0.08));
+    }
+    // the cape: from the shoulders down the seat back, its lining inside
+    for (const [tile, z, sh] of [[K.cape, -0.22, 1], [K.lining, -0.21, 0.97]]) {
+      B.add(new T.CylinderGeometry(0.21 * sh, 0.3 * sh, 0.6, sg(10), 1, true, Math.PI * 0.6, Math.PI * 0.8), tile, M(T, 0, 0.34, z + 0.18, -0.12, 0, 0, 1, 1, 0.55));
+    }
+    // the head: bald, pale; the face a texture
+    c.head.add(c.faceMesh(0.15, 1.1));
+    H.add(new T.SphereGeometry(0.152, sg(12), sg(6), Math.PI * 0.75, Math.PI * 1.5, 0, Math.PI * 0.62), K.skin, M(T, 0, 0, 0, 0, 0, 0, 1, 1.1, 1));
+    c.head.position.set(0, 0.82, 0.03);
+    const o = { r: 0.064, len: 0.34, hand: 0.052, sleeve: K.armor, cuff: K.plate, palm: K.boot };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.24, 0.54]);
+    return reach;
+  },
+
+  /** Luna Star: a white and orange space suit, a backpack, lavender hair in a bob,
+   * a glass bubble helmet over it all */
+  "luna-star"(c) {
+    const { T, detail } = c, K = LUNA, mat = c.mats.pilot["luna-star"];
+    const { sg, lathe, legs, arm } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.08, x: 0.11, thigh: K.suit, cuff: K.band, shoe: K.boot });
+    const body = [[0.17, 0.08], [0.22, 0.18], [0.24, 0.3], [0.245, 0.42], [0.22, 0.52], [0.16, 0.6], [0.07, 0.65], [0.05, 0.66]];
+    B.add(lathe(body), K.suit, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.82));
+    // orange bands, the chest unit with its buttons, a star badge
+    for (const y of [0.2, 0.46]) B.add(new T.CylinderGeometry(0.248, 0.248, 0.035, sg(14), 1, true), K.band, M(T, 0, y, 0, 0, 0, 0, 1, 1, 0.82));
+    B.add(new T.BoxGeometry(0.14, 0.09, 0.04), K.pack, M(T, 0, 0.34, 0.2));
+    for (let i = 0; i < 3; i++) B.add(new T.BoxGeometry(0.022, 0.022, 0.01), [K.band, K.teal, K.star][i], M(T, -0.035 + i * 0.035, 0.34, 0.222));
+    B.add(new T.CylinderGeometry(0.035, 0.035, 0.012, 5), K.star, M(T, -0.13, 0.5, 0.16, Math.PI / 2, 0, 0));
+    // the life-support backpack and its hoses
+    B.add(new T.BoxGeometry(0.3, 0.32, 0.12), K.pack, M(T, 0, 0.42, -0.25));
+    B.add(new T.BoxGeometry(0.2, 0.05, 0.13), K.band, M(T, 0, 0.5, -0.25));
+    for (const s of [-1, 1]) B.add(tube(T, [[s * 0.12, 0.3, -0.2], [s * 0.2, 0.36, -0.08], [s * 0.15, 0.56, 0.05]], [0.018, 0.018, 0.018], 5), K.teal);
+    // the neck ring
+    B.add(new T.TorusGeometry(0.15, 0.03, 5, sg(16)), K.pack, M(T, 0, 0.66, 0, Math.PI / 2, 0, 0));
+    // the head: the face a texture, the bob, then the glass bubble
+    c.head.add(c.faceMesh(0.135, 1.05));
+    H.add(helmetShell(T, 0.145, sg(14), sg(10), { a: 0.85, b: 0.62, off: -0.22 }), K.hair);
+    H.add(new T.SphereGeometry(0.146, sg(12), 3, Math.PI * 0.28, Math.PI * 0.44, Math.PI * 0.18, Math.PI * 0.14), K.hair);
+    const bubble = new T.Mesh(new T.SphereGeometry(0.235, sg(16), sg(12)), new T.MeshLambertMaterial({ color: "#cfefff", transparent: true, opacity: 0.22, depthWrite: false }));
+    bubble.position.set(0, 0.0, 0.01);
+    bubble.renderOrder = 2;
+    c.head.add(bubble);
+    // a little antenna on the ring
+    B.add(new T.CylinderGeometry(0.006, 0.006, 0.16, 4), K.pack, M(T, 0.15, 0.78, -0.08, 0, 0, -0.15));
+    B.add(new T.SphereGeometry(0.018, 6, 4), K.band, M(T, 0.16, 0.86, -0.08));
+    c.head.position.set(0, 0.8, 0.02);
+    const o = { r: 0.068, len: 0.34, hand: 0.055, sleeve: K.suit, cuff: K.band, palm: K.suit };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.25, 0.54]);
+    return reach;
+  },
+
+  /** Captain Bolt: a blue robot; a round head with a yellow visor band, an antenna,
+   * a chest panel with lights, jointed grey arms */
+  "captain-bolt"(c) {
+    const { T, detail } = c, K = BOLT, mat = c.mats.pilot["captain-bolt"];
+    const { sg, lathe, legs, arm } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.09, x: 0.14, thigh: K.body, shin: K.joint, cuff: K.joint, shoe: K.body });
+    const body = [[0.2, 0.08], [0.28, 0.16], [0.32, 0.28], [0.33, 0.42], [0.31, 0.54], [0.22, 0.62], [0.1, 0.66], [0.06, 0.67]];
+    B.add(lathe(body), K.body, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.8));
+    // the chest panel and its lights, a lightning badge
+    B.add(new T.BoxGeometry(0.24, 0.18, 0.03), K.panel, M(T, 0, 0.4, 0.255));
+    for (let i = 0; i < 4; i++) B.add(new T.BoxGeometry(0.03, 0.03, 0.012), i % 2 ? K.light : K.visor, M(T, -0.075 + i * 0.05, 0.44, 0.272));
+    B.add(new T.BoxGeometry(0.16, 0.02, 0.012), K.light, M(T, 0, 0.37, 0.272));
+    B.add(new T.TorusGeometry(0.33, 0.025, 4, sg(18)), K.joint, M(T, 0, 0.2, 0, Math.PI / 2, 0, 0, 1, 0.8, 1));
+    // shoulder joints, the neck
+    for (const s of [-1, 1]) B.add(new T.SphereGeometry(0.09, sg(9), sg(6)), K.joint, M(T, s * 0.3, 0.55, 0.02));
+    B.add(new T.CylinderGeometry(0.06, 0.08, 0.1, sg(10)), K.joint, M(T, 0, 0.7, 0));
+    // the head: a rounded drum, the visor band, ear bolts, the antenna
+    H.add(new T.SphereGeometry(0.17, sg(14), sg(9)), K.body, M(T, 0, 0, 0, 0, 0, 0, 1, 0.92, 1));
+    H.add(new T.SphereGeometry(0.176, sg(14), 3, Math.PI / 2 - 1.3, 2.6, Math.PI * 0.4, Math.PI * 0.2), K.visor, M(T, 0, 0, 0, 0, 0, 0, 1, 0.92, 1));
+    H.add(new T.BoxGeometry(0.1, 0.012, 0.012), K.dark, M(T, 0, -0.07, 0.15));
+    for (const s of [-1, 1]) {
+      H.add(new T.CylinderGeometry(0.05, 0.05, 0.04, sg(8)), K.joint, M(T, s * 0.17, 0, 0, 0, 0, Math.PI / 2));
+      H.add(new T.CylinderGeometry(0.025, 0.025, 0.03, 6), K.chrome, M(T, s * 0.195, 0, 0, 0, 0, Math.PI / 2));
+    }
+    H.add(new T.CylinderGeometry(0.008, 0.01, 0.16, 5), K.chrome, M(T, 0.04, 0.22, -0.02, 0, 0, -0.12));
+    H.add(new T.SphereGeometry(0.028, 6, 4), K.light, M(T, 0.05, 0.31, -0.02));
+    c.head.position.set(0, 0.88, 0.03);
+    const o = { r: 0.07, len: 0.4, hand: 0.065, sleeve: K.body, fore: K.joint, cuff: K.joint, palm: K.joint };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.32, 0.55]);
+    return reach;
+  },
+
+  /** Rex Rumble: a crocodile in an orange racing suit, an open orange helmet with
+   * its visor up, a long toothy snout, a thick scaly tail */
+  "rex-rumble"(c) {
+    const { T, detail } = c, K = REX, mat = c.mats.pilot["rex-rumble"];
+    const { sg, lathe, legs, arm, front } = pilotKit(T, detail);
+    const [L, B, H] = [new TexParts(T, detail), new TexParts(T, detail), new TexParts(T, detail)];
+    const A = [new TexParts(T, detail), new TexParts(T, detail)];
+    legs(L, { r: 0.09, x: 0.14, thigh: K.suit, cuff: K.white, shoe: K.boot });
+    const body = [[0.21, 0.08], [0.29, 0.18], [0.32, 0.3], [0.31, 0.42], [0.27, 0.52], [0.19, 0.6], [0.09, 0.65], [0.05, 0.66]];
+    B.add(lathe(body), K.suit, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.82));
+    B.add(front(body.map(([r, y]) => [r * 1.02, y]), 0.18), K.white, M(T, 0, 0, 0, 0, 0, 0, 1, 1, 0.82));
+    B.add(new T.CylinderGeometry(0.31, 0.3, 0.05, sg(14), 1, true), K.dark, M(T, 0, 0.18, 0, 0, 0, 0, 1, 1, 0.82));
+    B.add(new T.TorusGeometry(0.1, 0.03, 4, sg(12)), K.white, M(T, 0, 0.64, 0, Math.PI / 2, 0, 0));
+    // the tail, out behind the seat and curling to the side
+    const tail = [[0, 0.12, -0.24], [0.1, 0.1, -0.4], [0.26, 0.12, -0.5], [0.42, 0.2, -0.52], [0.52, 0.3, -0.46]];
+    B.add(tube(T, tail, [0.13, 0.11, 0.08, 0.05, 0.015], sg(8), new T.Vector3(0, 0, 1)), K.scales);
+    if (detail >= 1) for (let i = 1; i < 4; i++) {
+      const [x, y, z] = tail[i];
+      B.add(new T.ConeGeometry(0.025, 0.05, 4), K.dark, M(T, x, y + [0.11, 0.08, 0.05][i - 1], z));
+    }
+    // the head: the eyes a texture; the snout and its teeth; the helmet
+    c.head.add(c.faceMesh(0.16, 1.0));
+    H.add(new T.BoxGeometry(0.17, 0.07, 0.24), K.scales, M(T, 0, -0.085, 0.2, 0, 0, 0));
+    H.add(new T.BoxGeometry(0.15, 0.04, 0.22), K.belly, M(T, 0, -0.14, 0.19));
+    for (const s of [-1, 1]) {
+      H.add(new T.SphereGeometry(0.015, 5, 3), K.dark, M(T, s * 0.035, -0.045, 0.31));
+      if (detail >= 1) for (let i = 0; i < 4; i++) H.add(new T.ConeGeometry(0.01, 0.03, 4), K.tooth, M(T, s * 0.08, -0.13, 0.12 + i * 0.055, Math.PI, 0, 0));
+    }
+    const hole = { a: 0.85, b: 0.72, off: -0.2 };
+    H.add(helmetShell(T, 0.178, sg(18), sg(12), hole), K.helmet);
+    H.add(helmetShell(T, 0.166, sg(18), sg(12), hole), K.dark);
+    H.add(helmetRim(T, 0.172, hole, sg(20)), K.white);
+    H.add(new T.SphereGeometry(0.186, sg(12), 2, Math.PI / 2 - 0.8, 1.6, Math.PI * 0.14, Math.PI * 0.13), K.visor);
+    c.head.position.set(0, 0.84, 0.02);
+    const o = { r: 0.075, len: 0.4, hand: 0.06, sleeve: K.suit, cuff: K.white, palm: K.scales };
+    const reach = arm(A[0], -1, o);
+    arm(A[1], 1, o);
+    finishPilot(c, mat, L, B, H, A, [0.3, 0.55]);
+    return reach;
+  },
+};
 
 /** Triangles in a group */
 export function triangles(obj) {

@@ -59,3 +59,6 @@ Thumbs.db
 /.venv/
 # The hub generator's previews (regenerated)
 /tools/hub/out/
+
+# Blender backups
+*.blend1
