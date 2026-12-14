@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.21",
+    date: "2026-12-14",
+    notes: [
+      "Le carnet : quand on découvre un lieu, une vue s'ouvre sur lui, comme pour les animaux.",
+      "Le carnet : le dirigeable de Gorge rouage est une nouvelle curiosité à découvrir.",
+      "Frost Peak : les pilotes passent mieux l'épingle est.",
+      "Dédale Ninja : les pilotes ne heurtent plus les lanternes de la cour.",
+    ],
+  },
+  {
     version: "0.1.20",
     date: "2026-12-14",
     notes: [
