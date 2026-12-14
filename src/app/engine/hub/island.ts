@@ -924,6 +924,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [-47.6, 0, 3.6, 3],
       [47.6, 0, 3.6, 3],
     ],
+    // (the airship, high over the canyon: its foot stops nothing, gorge_sky.py)
+    8192: 0,
   },
   gorgeprop: {
     1: [12, 2.6],

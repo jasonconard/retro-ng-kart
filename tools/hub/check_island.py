@@ -40,6 +40,7 @@ from gorge_track import check as check_gorge_track
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
+from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
 from gorge_mine import check as check_gorge_mine
 from bridges import BRIDGE_TYPES
@@ -1039,6 +1040,11 @@ def main():
     # decks, the wall's sheet, nor in the water; each place reached driving from a road
     more, places_report = check_gorge_places(info, h, a, biomes, props)
     report["gorge places"] = places_report.get("places", "")
+    problems += more
+    # Its sky (gorge_sky.py): the airship laid once, its gondola high over the ground
+    # all round its loop
+    more, sky_report = check_gorge_sky(info, h, props)
+    report["gorge sky"] = sky_report.get("sky", "")
     problems += more
     # Its back way in (gorge_back.py): the tunnel climbing up through the east
     # plateau's flank, its grade, the rock over it, its approaches on its line; the

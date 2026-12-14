@@ -2048,7 +2048,7 @@ export class HubService {
       bloodMoon: local.bloodMoon,
     });
     this.wind.update(dt, local.wind, this.clock.total());
-    advanceHubTime(dt);
+    advanceHubTime(dt, hour);
     const lush = hubDecalLush(x, y);
     this.particles.update(
       dt,
