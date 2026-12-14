@@ -453,6 +453,48 @@ def turn_direction(direction, turns):
     return (direction - 90 * turns) % 360
 
 
+#: The line as written, rounded to this (px), a point nudged that much at a time
+ROUNDING = 0.1
+
+
+def keep_sides(line, crossings, indexes, reach=2):
+    """The line as written (island px, rounded to ROUNDING) crossing each of its lines
+    (`crossings`: its checkpoints', its gates', [ax, ay, bx, by]) between the same two
+    points as on its map (`indexes`: the point just past each): its points within
+    `reach` of the crossing kept strictly on their side, a point the rounding put on
+    the line or past it nudged back off it (Circuit Tina's 10th checkpoint: a point
+    0.02 px short of it on its map, past it rounded; Dédale Ninja's 18th: a point on
+    it, crossed twice). The line, its points [x, y], changed in place"""
+    n = len(line)
+
+    def side(a, b, p):
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
+    for (ax, ay, bx, by), index in zip(crossings, indexes):
+        a, b = (ax, ay), (bx, by)
+        # (the side before the line, after it: the points well away from it)
+        before = side(a, b, line[(index - reach - 2) % n]) > 0
+        # (a step off the line toward its positive side, on the rounding's axis)
+        nx, ny = -(by - ay), bx - ax
+        sign = 1 if side(a, b, (a[0] + nx, a[1] + ny)) > 0 else -1
+        if abs(nx) >= abs(ny):
+            step = (ROUNDING * sign * (1 if nx > 0 else -1), 0.0)
+        else:
+            step = (0.0, ROUNDING * sign * (1 if ny > 0 else -1))
+        for k in range(-reach, reach):
+            p = line[(index + k) % n]
+            # (wanted: on its positive side)
+            wanted = before if k < 0 else not before
+            for _ in range(5):
+                d = side(a, b, p)
+                if d != 0 and (d > 0) == wanted:
+                    break
+                to = 1 if wanted else -1
+                p[0] = round(p[0] + to * step[0], 1)
+                p[1] = round(p[1] + to * step[1], 1)
+    return line
+
+
 def race_data(spec):
     """A circuit's race on the island (races.json's entry, island px)"""
     meta = _meta(spec)
@@ -471,6 +513,9 @@ def race_data(spec):
     xs, ys = [p[0] for p in outline], [p[1] for p in outline]
     start = meta["startPosition"]
     over = over_stretches(spec, points)
+    cp_lines = [place(a) + place(b) for a, b in cps]
+    gate_lines = [place(a) + place(b) for a, b in gates]
+    line = keep_sides([place(p) for p in points], cp_lines + gate_lines, indexes * 2)
     return {
         **({"over": over} if over else {}),
         "id": spec["id"],
@@ -480,9 +525,9 @@ def race_data(spec):
                   "direction": round(turn_direction(meta.get("direction", 0),
                                                     spec["turns"]), 1)},
         "grid": [place(p) for p in places[:GRID_PLACES]],
-        "checkpoints": [place(a) + place(b) for a, b in cps],
-        "gates": [place(a) + place(b) for a, b in gates],
-        "line": [v for p in points for v in place(p)],
+        "checkpoints": cp_lines,
+        "gates": gate_lines,
+        "line": [v for p in line for v in p],
         "clearance": [round(c, 1) for c in clearance],
         "checkpointIndexes": indexes,
         "boxes": [place(p) for p in item_boxes(

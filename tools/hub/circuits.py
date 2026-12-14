@@ -388,6 +388,9 @@ CIRCUITS = [
         # the venue's covered grandstand and pits there)
         "buildings": ("tinastand", 1, 76),
         "skip_facades": ("stand", "pits"),
+        # (raced on the island, under a dome: circuit_races.py; its curled walls the
+        # island's own, features.json)
+        "island_race": {"margin": 72},
     },
     {
         # Frost Peak: its mountain run on the slope below the pass (its former site,
@@ -445,6 +448,9 @@ CIRCUITS = [
         # piste, dodged as in its race)
         "marks": {"snowpine": 1},
         "run": True,
+        # (raced on the island, under a dome: circuit_races.py; its banks features.json
+        # `walls`, its tunnels open cuttings under their vaults)
+        "island_race": {"margin": 72},
     },
     {
         # Dédale Ninja: its Japanese castle in relief (tools/ninja_castle_map.py: a stone
@@ -488,6 +494,9 @@ CIRCUITS = [
         # lawns painted on its map)
         "bare": True,
         "castle": True,
+        # (raced on the island, under a dome: circuit_races.py; its floors the island's
+        # terraces)
+        "island_race": {"margin": 72},
     },
     {
         # Lava Works: its causeway over a lava lake in the lowland at the volcano's

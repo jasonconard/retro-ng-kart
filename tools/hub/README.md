@@ -2726,7 +2726,11 @@ the line after a swap, `HubRace.nearestIndex`), its grounds its lap's road alone
 the road of its race's ring it leaves are walls), its dome round its race's whole
 ring too, and `over`: the stretches of its line passing over another one (the
 mini-map draws them across it, `hub-race-map.ts`; absent for a line that never
-crosses itself). `circuit_races.py`
+crosses itself). Also raced there: Circuit Tina (its three
+curled walls the island's own, `features.json`; start 6 828, 11 998), Frost Peak (its
+banks in `features.json` `walls`, its tunnels open cuttings under their vaults, no
+portal; start 16 332, 5 535) and Dédale Ninja (its floors terraces of the island's
+relief; start 6 442, 4 457), each with the default margin. `circuit_races.py`
 writes `races.json` beside `island.json` (format 1; the export calls it, or alone in
 2 s: `.venv/bin/python tools/hub/circuit_races.py`), everything in the island's frame
 (`to_island`), nothing computed at run time:
@@ -2739,7 +2743,11 @@ writes `races.json` beside `island.json` (format 1; the export calls it, or alon
 - `line` (the AI karts' racing line, a point every 5 px from the finish line in the
   lap's direction: its centreline, `_centerline`, the island's own anti-gravity corners
   spliced in, `island_zones`, smoothed where the road leaves 24 px), `clearance` (each
-  point's distance to the road's edge) and `checkpointIndexes`;
+  point's distance to the road's edge) and `checkpointIndexes` (the line as written,
+  rounded to 0.1 px, crosses each checkpoint and gate between the same two points as
+  on its map: `keep_sides` nudges a point the rounding put on the line or past it
+  back by 0.1 px; Circuit Tina's 10th checkpoint had a point 0.02 px short of it,
+  Dédale Ninja's 18th a point on it, Frost Peak's 10th one too: one point each);
 - `boxes` (its item boxes where its race on its map has them: `item_boxes`, powers.ts
   `placeBoxes` ported: 4 rows of 4 across the line at 12, 38, 63 and 86 % of the lap,
   9 px apart, closer where the road is narrow), `music` and `musicVolume` (its map's);
@@ -2769,6 +2777,11 @@ Migrating a circuit:
    `check_island.py`.
 3. Look at its line and dome over its map, then race it in the game: the AIs lap
    without being carried back, the dome closes its entrances, its results come up.
+   Headless: add it to `BENCHED` in `src/app/engine/hub/race/island-races-bench.spec.ts`
+   (the exported island read from the disk through a stubbed `fetch`: its regions,
+   props' solids, `features.json`'s walls, banks and anti-gravity walls, the traps
+   left out; 7 AIs, 2 laps at 150 and 200cc, 2 carried back at most: today one, at
+   200cc in Frost Peak's hairpin over the gorge (off the road); under 1 s each).
 4. What this first slice does not handle yet: a circuit whose race needs walls the
    island does not have (Frost Peak's banks are in `features.json` `walls`: fine), its
    tunnels entered by a portal (the hub's tunnel floor follows the player's kart

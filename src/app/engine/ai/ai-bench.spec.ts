@@ -280,7 +280,9 @@ describe("the AIs' bench", () => {
         const row = benchRow(reports, 2);
         expect(reports.every((report) => report.finished)).toBe(true);
         expect(row.carries).toBe(0);
-        expect(row.brakeShare).toBeGreaterThan(0.01);
+        // (they slow down for the corners: the brake, or braking as they turn, on
+        // Circuit Tina's wide road)
+        expect(row.brakeShare + row.bothShare).toBeGreaterThan(0.01);
       }
     },
     60_000
