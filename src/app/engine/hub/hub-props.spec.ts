@@ -298,6 +298,10 @@ describe("hub props: the wildlife", () => {
     marmot: [3, true],
     dipper: [2, true],
     falcon: [1, true],
+    // (the north mountain's: a pair of yaks, a pair of wolves, an eagle)
+    yak: [2, true],
+    wolf: [2, true],
+    eagle: [1, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -324,8 +328,9 @@ describe("hub props: the wildlife", () => {
       expect(triangles, type).toBeLessThanOrEqual(420);
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(19);
-    expect(total).toBeLessThan(3000);
+    expect(Object.keys(WILDLIFE).length).toBe(22);
+    // (22 species: the north mountain's yaks, wolves and eagle the last ~500)
+    expect(total).toBeLessThan(3200);
   });
 });
 

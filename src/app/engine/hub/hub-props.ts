@@ -2121,6 +2121,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** Its copper mine's pieces (gorge_mine.py): galleries' segments, junctions, rooms,
    * the mouth, wagons, tools: PARTS, its variants (gorgeMineParts) */
   gorgemine: () => undefined,
+  /** The north mountain's places' pieces (alpine_north.py): the hermitage and its
+   * belfry, prayer flags, the watchtower, the mine's mouth, a shed, a wagon, the
+   * shepherd's hut, a dry-stone wall, a cairn, a lantern: PARTS, its variants, one
+   * mesh each (alpineSiteParts, SPLIT_VARIANTS) */
+  alpinesite: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -16207,6 +16212,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   gorgesteam: gorgeSteamParts,
   gorgehouse: gorgeHouseParts,
   gorgemine: gorgeMineParts,
+  alpinesite: alpineSiteParts,
 };
 
 /**
@@ -19545,6 +19551,31 @@ export const GORGE_WORKS = {
 } as const;
 
 /**
+ * The north mountain's pieces (model units, a map px each 1.5 at scale 100): the
+ * variants' bits (alpine_north.py), one mesh each (SPLIT_VARIANTS); the hermitage's
+ * hall (its half width and depth, its walls' height), a prayer-flag line's half
+ * length (its poles at x ±flags), a dry-stone wall's half length (along x)
+ */
+export const ALPINE_SITE = {
+  bits: {
+    hermitage: 1,
+    belfry: 2,
+    flags: 4,
+    watchtower: 8,
+    mine: 16,
+    shed: 32,
+    wagon: 64,
+    fold: 128,
+    wall: 256,
+    cairn: 512,
+    lantern: 1024,
+  },
+  hall: { w: 12, d: 8, wall: 10 },
+  flags: 12,
+  wall: 9,
+};
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -19557,6 +19588,10 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (Gorge rouage's airship going round the whole canyon, its own sphere; its tower
   // and its clock, one of it: ~2 200 vertices each only they show, LOOSE_VARIANTS)
   gorgeworks: [GORGE_WORKS.bits.airship, GORGE_WORKS.bits.tower],
+  // (the north mountain's places: a few pieces each of very different heights, one
+  // mesh each so that each one's height is its own: the kart jumps over a low wall,
+  // not over the hermitage; alpine_north.py)
+  alpinesite: Object.values(ALPINE_SITE.bits),
 };
 
 /**
@@ -25227,6 +25262,324 @@ function gorgeMineBits(b: LowPolyBuilder, part: PropPart) {
   part(bits.rolling, 1, 0, () => mineRollingCart(b));
   part(bits.lift, 1, 0, () => mineLift(b));
   part(bits.drips, 1, 0, () => mineDrips(b));
+}
+
+// ---- The north mountain's places (tools/hub/alpine_north.py) ----
+
+const ALP_WHITE = "#ece6d8";
+const ALP_WHITE_DARK = "#cfc6b4";
+const ALP_MAROON = "#8a3a2c";
+const ALP_ROOF = "#4a4f5c";
+const ALP_ROOF_DARK = "#373b46";
+const ALP_GOLD = "#e0b44a";
+const ALP_STONE = "#8d8a84";
+const ALP_STONE_DARK = "#6a6761";
+const ALP_STONE_PALE = "#aaa69c";
+const ALP_WOOD = "#8a6440";
+const ALP_WOOD_DARK = "#5a3e26";
+const ALP_ROCK = "#7c7770";
+const ALP_SPOIL = "#9a8c78";
+const ALP_RUST = "#9a5a32";
+const ALP_RAIL = "#4c4a48";
+const ALP_HOLE = "#1c1a1a";
+const ALP_FLAME = "#ffcf6a";
+/** The prayer flags' cloths, in turn */
+const ALP_FLAGS = ["#3f7fd0", "#f4f1e8", "#d8463a", "#4fa05a", "#e8c040"];
+
+/** A gabled roof over x from -l to l: its eaves at ±w (z0), its ridge at z1 */
+function alpineGable(
+  b: LowPolyBuilder,
+  w: number,
+  l: number,
+  z0: number,
+  z1: number,
+  color: string,
+  gable: string
+) {
+  const profile: [number, number][] = [
+    [-w, z0],
+    [0, z1],
+    [w, z0],
+  ];
+  roof(b, profile, l, color);
+  ends(b, profile, l - 0.6, gable);
+  b.prism([-l, 0, z1 + 0.1], [l, 0, z1 + 0.1], 0.35, 0.35, 4, ALP_ROOF_DARK);
+}
+
+/**
+ * The hermitage's hall: a stone plinth, whitewashed walls under a maroon band, a
+ * hipped roof in two tiers, the upper chapel's own with its gilded finial, a porch on
+ * its front (+y), small dark windows
+ */
+function alpineHermitage(b: LowPolyBuilder) {
+  const { w, d, wall } = ALPINE_SITE.hall;
+  b.box([0, 0, -4], 2 * w + 6, 2 * d + 6, 6, 0, ALP_STONE_DARK);
+  b.box([0, 0, 2], 2 * w, 2 * d, wall, 0, ALP_WHITE);
+  b.box([0, 0, wall + 1], 2 * w + 0.6, 2 * d + 0.6, 1.4, 0, ALP_MAROON);
+  b.box([0, 0, wall + 2.4], 2 * w + 3, 2 * d + 3, 0.7, 0, ALP_ROOF_DARK);
+  alpineGable(
+    b,
+    d + 1.5,
+    w + 1.5,
+    wall + 3.1,
+    wall + 7,
+    ALP_ROOF,
+    ALP_WHITE_DARK
+  );
+  // (the upper chapel at the back, its own roof, the finial)
+  b.box([0, -2.5, wall + 3], 10, 7, 7, 0, ALP_WHITE);
+  b.box([0, -2.5, wall + 9.4], 10.6, 7.6, 1.2, 0, ALP_MAROON);
+  b.pyramid([0, -2.5, wall + 10.6], 12.5, 5, 0, ALP_ROOF);
+  b.prism([0, -2.5, wall + 15], [0, -2.5, wall + 19], 0.8, 0.15, 6, ALP_GOLD);
+  b.blob([0, -2.5, wall + 16], 1, 1, ALP_GOLD, 0.05);
+  // (the porch: two maroon posts, its little roof, the door)
+  for (const x of [-4, 4]) {
+    b.prism([x, d + 3.4, 2], [x, d + 3.4, 8.4], 0.5, 0.5, 4, ALP_MAROON);
+  }
+  b.box([0, d + 1.8, 8.4], 10.6, 4.4, 0.8, 0, ALP_ROOF_DARK);
+  b.box([0, d + 0.1, 2], 4, 0.4, 5.6, 0, ALP_WOOD_DARK);
+  // (its windows: dark, framed maroon)
+  for (const x of [-8.5, 8.5]) {
+    b.box([x, d + 0.05, 5], 2.4, 0.4, 2.8, 0, ALP_MAROON);
+    b.box([x, d + 0.2, 5.4], 1.6, 0.4, 2, 0, ALP_HOLE);
+  }
+  for (const y of [-4, 3]) {
+    for (const s of [-1, 1]) {
+      b.box([s * (w + 0.05), y, 5], 0.4, 2.4, 2.8, 0, ALP_MAROON);
+    }
+  }
+}
+
+/** Its belfry: a stone tower, its open bell chamber, the bell, a pointed roof */
+function alpineBelfry(b: LowPolyBuilder) {
+  b.box([0, 0, -4], 7, 7, 22, 0, ALP_STONE);
+  b.box([0, 0, 17.4], 7.6, 7.6, 0.8, 0, ALP_STONE_DARK);
+  for (const x of [-3, 3]) {
+    for (const y of [-3, 3]) {
+      b.prism([x, y, 18], [x, y, 23.4], 0.55, 0.55, 4, ALP_MAROON);
+    }
+  }
+  drum(b, 0, 0, 19.2, 22.4, 1.9, 1.1, 6, ALP_GOLD);
+  b.box([0, 0, 23.4], 8.4, 8.4, 0.8, 0, ALP_ROOF_DARK);
+  b.pyramid([0, 0, 24.2], 8.4, 6, 0, ALP_ROOF);
+  b.prism([0, 0, 30], [0, 0, 32], 0.4, 0.1, 4, ALP_GOLD);
+}
+
+/** A prayer-flag line between its two poles (along x), sagging, its cloths hanging */
+function alpineFlags(b: LowPolyBuilder) {
+  const half = ALPINE_SITE.flags;
+  for (const x of [-half, half]) {
+    b.prism([x, 0, -1], [x, 0, 11.5], 0.3, 0.22, 4, ALP_WOOD_DARK);
+  }
+  const n = 11;
+  const z = (x: number) => 10.8 - 3 * (1 - (x / half) ** 2);
+  for (let k = 0; k < n; k++) {
+    const x0 = -half + ((k + 0.5) * 2 * half) / (n + 1);
+    const x1 = x0 + (1.6 * half) / (n + 1);
+    const mid = (x0 + x1) / 2;
+    b.tri(
+      [x0, 0, z(x0)],
+      [x1, 0, z(x1)],
+      [mid, 0.2, z(mid) - 2.4],
+      ALP_FLAGS[k % ALP_FLAGS.length],
+      true
+    );
+  }
+}
+
+/**
+ * The watchtower: a stone shaft, its door and arrow slits, a timber lookout on top
+ * (its posts, rails and a pyramid roof), a pennant on a mast
+ */
+function alpineWatchtower(b: LowPolyBuilder) {
+  b.box([0, 0, -4], 12, 12, 24, 0, ALP_STONE);
+  b.box([0, 0, -4], 13, 13, 5, 0, ALP_STONE_DARK);
+  b.box([0, 0, 20], 13, 13, 1.2, 0, ALP_STONE_DARK);
+  b.box([0, 6.05, 1], 3.2, 0.4, 5.4, 0, ALP_WOOD_DARK);
+  for (const z of [9, 15]) {
+    b.box([0, 6.05, z], 0.8, 0.4, 2.6, 0, ALP_HOLE);
+    b.box([6.05, 0, z + 2], 0.4, 0.8, 2.6, 0, ALP_HOLE);
+    b.box([-6.05, 0, z + 2], 0.4, 0.8, 2.6, 0, ALP_HOLE);
+  }
+  b.box([0, 0, 21.2], 15, 15, 1, 0, ALP_WOOD);
+  for (const x of [-6.8, 6.8]) {
+    for (const y of [-6.8, 6.8]) {
+      b.prism([x, y, 22], [x, y, 28.4], 0.5, 0.5, 4, ALP_WOOD_DARK);
+    }
+  }
+  for (const s of [-1, 1]) {
+    b.box([0, s * 6.8, 24], 14, 0.4, 0.6, 0, ALP_WOOD_DARK);
+    b.box([s * 6.8, 0, 24], 0.4, 14, 0.6, 0, ALP_WOOD_DARK);
+  }
+  b.pyramid([0, 0, 28.4], 17, 6.5, 0, ALP_ROOF_DARK);
+  b.prism([0, 0, 34], [0, 0, 39], 0.2, 0.15, 4, ALP_WOOD_DARK);
+  b.tri([0, 0, 39], [0, 0, 37], [3.6, 0, 38.2], ALP_MAROON, true);
+}
+
+/**
+ * The abandoned mine's mouth: a mound of rock behind (-y), its timbered portal on
+ * the front boarded up with crossed planks, a plank hood over it, the rails coming
+ * out, a spoil heap at its side
+ */
+function alpineMine(b: LowPolyBuilder) {
+  b.blob([0, -6, 0], 12.5, 11, ALP_ROCK, 0.22);
+  b.blob([-7, -2, -1], 6, 6, ALP_STONE_DARK, 0.3);
+  b.blob([9, 1, -1.5], 4.6, 3.4, ALP_SPOIL, 0.3);
+  b.box([0, 4.4, -1], 8, 2.6, 10.4, 0, ALP_ROCK);
+  b.box([0, 5.75, 0], 6.4, 0.2, 7.6, 0, ALP_HOLE);
+  for (const x of [-3.9, 3.9]) {
+    b.prism([x, 6.2, -1], [x, 6.2, 8.4], 0.55, 0.55, 4, ALP_WOOD_DARK);
+  }
+  b.box([0, 6.2, 8], 9.6, 1.2, 1.2, 0, ALP_WOOD_DARK);
+  b.prism([-3.2, 6.6, 0.8], [3.2, 6.6, 6.8], 0.3, 0.3, 4, ALP_WOOD);
+  b.prism([3.2, 6.6, 0.8], [-3.2, 6.6, 6.8], 0.3, 0.3, 4, ALP_WOOD);
+  quad(
+    b,
+    [-5.4, 5.4, 10.4],
+    [5.4, 5.4, 10.4],
+    [5.4, 9, 8.6],
+    [-5.4, 9, 8.6],
+    ALP_WOOD,
+    false,
+    true
+  );
+  for (const x of [-1.6, 1.6]) {
+    b.box([x, 7.6, 0], 0.4, 3.6, 0.4, 0, ALP_RAIL);
+  }
+}
+
+/** A plank shed: its walls, a lean-to roof of rusty iron, its door on the front */
+function alpineShed(b: LowPolyBuilder) {
+  b.box([0, 0, -2], 12, 8, 9, 0, ALP_WOOD);
+  for (const x of [-6, 0, 6]) {
+    b.box([x, 0, -2], 0.6, 8.3, 9, 0, ALP_WOOD_DARK);
+  }
+  roof(
+    b,
+    [
+      [-5.2, 9.8],
+      [5.2, 7.2],
+    ],
+    7.2,
+    ALP_RUST
+  );
+  for (const x of [-6, 6]) {
+    b.tri([x, -4, 7], [x, 4, 7], [x, -4, 9.5], ALP_WOOD_DARK, true);
+    b.tri([x, 4, 7], [x, 4, 7.5], [x, -4, 9.5], ALP_WOOD_DARK, true);
+  }
+  b.box([2.5, 4.05, -0.5], 3, 0.4, 5.6, 0, ALP_WOOD_DARK);
+}
+
+/** A rusty wagon on its rails (along y): sleepers, two rails, its tub full of ore */
+function alpineWagon(b: LowPolyBuilder) {
+  for (let y = -8; y <= 8; y += 4) {
+    b.box([0, y, -0.4], 4.4, 0.9, 0.5, 0, ALP_WOOD_DARK);
+  }
+  for (const x of [-1.6, 1.6]) {
+    b.box([x, 0, 0], 0.4, 18, 0.4, 0, ALP_RAIL);
+  }
+  for (const x of [-1.9, 1.9]) {
+    for (const y of [-0.8, 2.8]) {
+      b.box([x, y, 0.3], 0.5, 1.2, 1.2, 0, ALP_RAIL);
+    }
+  }
+  b.box([0, 1, 1.2], 4.4, 6, 3, 0, ALP_RUST);
+  b.box([0, 1, 4.1], 4.8, 6.4, 0.4, 0, ALP_RAIL);
+  b.blob([0, 1, 4.2], 1.9, 1, ALP_STONE_DARK, 0.3);
+}
+
+/** The shepherd's hut: dry-stone walls, a slate gable roof, its door, a chimney */
+function alpineFold(b: LowPolyBuilder) {
+  b.box([0, 0, -3], 18, 12, 10, 0, ALP_STONE);
+  b.box([0, 0, -3], 18.6, 12.6, 3, 0, ALP_STONE_DARK);
+  for (const [x, z] of [
+    [-6, 2],
+    [3, 4.5],
+    [7, 1],
+    [-2, 5.5],
+  ]) {
+    b.box([x, 6.05, z], 2.6, 0.3, 1, 0, ALP_STONE_PALE);
+  }
+  alpineGable(b, 7.2, 10, 6.6, 11.4, ALP_ROOF_DARK, ALP_STONE);
+  b.box([-2, 6.1, -1], 3, 0.4, 6, 0, ALP_WOOD_DARK);
+  b.box([4.5, 6.1, 2.6], 2, 0.4, 1.8, 0, ALP_HOLE);
+  b.box([6, -2, 8], 2, 2, 6, 0, ALP_STONE_DARK);
+}
+
+/** A dry-stone wall's section (along x): stones in two courses, a capping row */
+function alpineWall(b: LowPolyBuilder) {
+  const half = ALPINE_SITE.wall;
+  const colors = [ALP_STONE, ALP_STONE_DARK, ALP_STONE_PALE];
+  for (let k = 0; k < 6; k++) {
+    const x = -half + (k + 0.5) * ((2 * half) / 6);
+    b.box(
+      [x, 0, -1],
+      3.1,
+      2.2,
+      2.4 + (k % 2) * 0.3,
+      0.05 * (k - 2),
+      colors[k % 3]
+    );
+    b.box(
+      [x + 1.4, 0, 1.6],
+      2.8,
+      1.9,
+      1.6,
+      -0.06 * (k - 3),
+      colors[(k + 1) % 3]
+    );
+  }
+}
+
+/** A cairn: stones piled up, smaller and smaller */
+function alpineCairn(b: LowPolyBuilder) {
+  let z = 0.2;
+  for (const [r, h] of [
+    [1.6, 0.9],
+    [1.3, 0.8],
+    [1, 0.7],
+    [0.75, 0.6],
+    [0.5, 0.5],
+  ]) {
+    b.blob([0, 0, z], r, h, z > 2 ? ALP_STONE_PALE : ALP_STONE, 0.2);
+    z += h * 1.5;
+  }
+}
+
+/** A lantern on its post, its flame lit (bright) */
+function alpineLantern(b: LowPolyBuilder) {
+  b.prism([0, 0, -1], [0, 0, 7.4], 0.3, 0.25, 4, ALP_WOOD_DARK);
+  b.box([0, 0, 7.4], 1.4, 1.4, 0.3, 0, ALP_RAIL);
+  for (const x of [-0.6, 0.6]) {
+    for (const y of [-0.6, 0.6]) {
+      b.box([x, y, 7.7], 0.15, 0.15, 1.8, 0, ALP_RAIL);
+    }
+  }
+  flame(b, 0, 0, 7.7, 0.45, 1.5, ALP_FLAME);
+  b.pyramid([0, 0, 9.5], 1.8, 1, 0, ALP_ROOF_DARK);
+}
+
+/**
+ * The north mountain's places (tools/hub/alpine_north.py), one piece per variant (the
+ * prop's 6th number, a bit each, ALPINE_SITE.bits), each within its solid (island.ts
+ * SOLID_VARIANTS): the hermitage's hall (1) and belfry (2), a prayer-flag line (4: the
+ * kart drives under it), the watchtower (8), the mine's mouth in its rock (16), a shed
+ * (32), a wagon on its rails (64), the shepherd's hut (128), a dry-stone wall's
+ * section (256), a cairn (512), a lantern on its post (1024)
+ */
+function alpineSiteParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = ALPINE_SITE.bits;
+  part(bits.hermitage, 1, 0, () => alpineHermitage(b));
+  part(bits.belfry, 1, 0, () => alpineBelfry(b));
+  part(bits.flags, 1, 0, () => alpineFlags(b));
+  part(bits.watchtower, 1, 0, () => alpineWatchtower(b));
+  part(bits.mine, 1, 0, () => alpineMine(b));
+  part(bits.shed, 1, 0, () => alpineShed(b));
+  part(bits.wagon, 1, 0, () => alpineWagon(b));
+  part(bits.fold, 1, 0, () => alpineFold(b));
+  part(bits.wall, 1, 0, () => alpineWall(b));
+  part(bits.cairn, 1, 0, () => alpineCairn(b));
+  part(bits.lantern, 1, 0, () => alpineLantern(b));
 }
 
 /**

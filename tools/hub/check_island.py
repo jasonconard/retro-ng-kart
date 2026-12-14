@@ -40,6 +40,7 @@ from gorge_track import check as check_gorge_track
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
+from alpine_north import check as check_alpine_north
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
 from gorge_mine import check as check_gorge_mine
@@ -1040,6 +1041,12 @@ def main():
     # decks, the wall's sheet, nor in the water; each place reached driving from a road
     more, places_report = check_gorge_places(info, h, a, biomes, props)
     report["gorge places"] = places_report.get("places", "")
+    problems += more
+    # The north mountain's places and animals (alpine_north.py): each place a site, its
+    # pieces on level ground off the roads and the water, a path reaching it; each
+    # species there
+    more, north_report = check_alpine_north(info, h, a, biomes, props)
+    report["north mountain"] = north_report.get("north", "")
     problems += more
     # Its sky (gorge_sky.py): the airship laid once, its gondola high over the ground
     # all round its loop

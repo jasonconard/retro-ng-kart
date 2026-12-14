@@ -1959,6 +1959,60 @@ Today: hamlets at (8 696, 3 576), (17 688, 5 416), (19 848, 4 888); refuges at
 (16 088, 2 984), (14 008, 3 096); the cable car from (18 392, 9 208) to (18 148,
 7 983), 2 pylons.
 
+### The north mountain peopled (`alpine_north.py`)
+
+The massif north of Frost Peak (x 13 000-24 000, y < 5 500: rock, snow, taiga) was
+nearly empty (fewer than 8 props in most 512 px squares, no road inside it). Five
+named places and three species, its own random numbers (SEED + 5100: the scattered
+rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales):
+
+- `lay` (export, right after the crossroads' signposts: no post at the paths' ends,
+  every other site, road, trail and prop stays where it was): each place (PLACES: its
+  point, its platform's radius, its pieces in its own frame, its front down the slope
+  as it was) on a platform (`_platform`: a disc set at its ground's median, a ring as
+  wide eased into the relief, never the water, a road nor a circuit); the plants and
+  stones under its pieces removed, 5 to 9 rocks and pines (snowed in the snow) round
+  it; then its path (`_path`: trails.py's shortest path, but up to PATH_GRADE = 0.62
+  per cell, a mountain path the kart climbs) to the nearest road or path laid before
+  it (the refuge's could join the hermitage's, the mine's the tower's), the ground
+  eased under it and the plants along it removed: one trail more each in
+  island.json's roads.
+- The places: « Ermitage des Nuées » (17 952, 3 792: hall, belfry, prayer flags,
+  lanterns, cairns, on the snowed cliff over Frost Peak's road), « Refuge du Grand
+  Névé » (16 080, 2 976: the island's stone `chalet` 3, flags, a lantern, cairns),
+  « Tour de guet des Cimes » (20 656, 3 776: the watchtower, flags, a cairn, a low
+  wall), « Mine du Filon gris » (22 144, 3 040: the boarded mouth in its rock, its
+  spoil heap, two wagons on the rails out of it, a shed, crates, barrels, logs),
+  « Bergerie des Estives » (13 840, 2 080: the shepherd's hut, its dry-stone fold, four
+  sheep: `livestock` 0). Their sites appended last to island.json's (`kind: place`,
+  `unsigned`, `quiet`, after Gorge rouage's), their notebook pages in
+  `carnet-catalog.ts` (region montagne).
+- One new type, `alpinesite` (`hub-props.ts` `alpineSiteParts`, ALPINE_SITE.bits): 1
+  the hermitage's hall, 2 its belfry, 4 a prayer-flag line, 8 the watchtower, 16 the
+  mine's mouth, 32 a shed, 64 a wagon on its rails, 128 the shepherd's hut, 256 a
+  dry-stone wall's section, 512 a cairn, 1024 a lantern (its flame `bright`). Drawn
+  one mesh per variant (SPLIT_VARIANTS): each piece's height its own (the kart lands
+  on the hermitage's roof, jumps over a wall). Solids: island.ts SOLID_VARIANTS (the
+  flags none).
+- `wildlife` (export, right after wildlife.py's animals: nothing else moves), in the
+  band BAND only, wildlife.py's rules (off the roads and paths, the circuits, the
+  sites and the places, anything built, APART from every animal): `yak` (a pair
+  grazing on the high gentle snow and rock), `wolf` (two trotting round a loop, their
+  heads raised to howl at night), `eagle` (a golden eagle soaring in wide circles,
+  ~70 px over its foot, by day); and DENSER: more ibex, hares and reindeer where
+  fewer than EMPTY props stand within EMPTY_REACH px. Their models, motions and
+  tracks in `hub-wildlife.ts`, their notebook species (« Yack des cimes », « Loup des
+  neiges », « Aigle royal ») and pictos.
+- `check` (check_island.py, « north mountain »): each place a site, its pieces there,
+  off the roads and the water, on level ground (14 px at most), a path's ribbon
+  reaching its platform; each species there.
+
+Today (the band x 12 500-24 600, y 900-5 600): 2 172 props before, 2 301 after; 31
+`alpinesite` pieces, the refuge's chalet, 4 sheep; paths of 1 421, 2 130, 4 038,
+1 966 and 2 833 px (20 trails on the island before, 25 now); yak 11, wolf 6, eagle 8;
+ibex 19 -> 49, hares 17 -> 25, reindeer 9 -> 17. The three new models: ~500
+triangles (the wildlife's 22: < 3 200, hub-props.spec.ts).
+
 ### The woods' variety (`woodland.py`)
 
 The generic woods (meadow, forest, taiga, the low mountain's pines) repeated a few

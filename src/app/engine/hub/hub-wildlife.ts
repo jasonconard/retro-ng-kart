@@ -6,7 +6,8 @@ import type { FaunaTrack } from "./hub-fauna-track";
  * The island's animals in their biomes (tools/hub/wildlife.py): a squirrel on an oak's
  * trunk, monkeys and a parrot in a jungle tree, an owl on a pine, crocodiles, frogs,
  * flamingos, penguins, scorpions, lizards, reindeer, a hare, an ibex, a fox, a turtle,
- * bats. As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
+ * bats; Gorge rouage's marmots, dipper and falcon; the north mountain's yaks, wolves
+ * and golden eagle (tools/hub/alpine_north.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
  * low-poly model per type, drawn as instances, moved entirely in its vertex shader;
  * no solid, no AI.
  *
@@ -1048,6 +1049,153 @@ const falconPlace = (seed: number, t: number, out: Vector3) => {
   );
 };
 
+// ---- The north mountain's (tools/hub/alpine_north.py) ----
+
+const YAK = "#5a4434";
+const YAK_DARK = "#3b2c22";
+const YAK_PALE = "#d9ccb6";
+const WOLF = "#a3a3a8";
+const WOLF_DARK = "#616066";
+const EAGLE = "#6e4c30";
+const EAGLE_DARK = "#43301f";
+const EAGLE_GOLD = "#d0a456";
+
+/**
+ * A yak facing +x (~9 long, its withers ~7 high): its shaggy body, the long fringe of
+ * hair down its flanks, its hump, its head held low, horns curving out and up
+ */
+function yak(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    for (const x of [-2.2, 2.1]) {
+      for (const y of [-0.9, 0.9]) {
+        b.prism([x, y, -1.3], [x, y, 2], 0.42, 0.5, 3, YAK_DARK);
+      }
+    }
+    b.box([0, 0, 2.6], 6.4, 2.9, 3.4, 0, YAK);
+    b.box([0, 0, 1.2], 6, 3.4, 1.8, 0, YAK_DARK);
+    b.box([1.5, 0, 5.6], 2.6, 2.5, 1.4, 0, YAK);
+  });
+  part(k, HEAD, () => {
+    b.box([3.9, 0, 3.4], 1.9, 1.7, 1.9, 0, YAK);
+    b.box([4.9, 0, 3.3], 0.9, 1.3, 1.1, 0, YAK_PALE);
+    for (const y of [-1, 1]) {
+      b.prism([3.8, 0.7 * y, 5.1], [3.6, 2 * y, 5.5], 0.26, 0.2, 3, HORN);
+      b.prism([3.6, 2 * y, 5.5], [4, 2.3 * y, 6.6], 0.2, 0.06, 3, HORN);
+    }
+  });
+  part(k, TAIL, () => {
+    b.prism([-3.2, 0, 4], [-3.8, 0, 1.4], 0.25, 0.55, 4, YAK_DARK);
+  });
+}
+
+/** Member k of the pair: where it stands, the way it faces */
+const yakSpot = (k: number, seed: number) => ({
+  x: (k - 0.5) * 9,
+  y: (k === 1 ? 2.2 : -2.2) + Math.sin(seed * 31 + k) * 0.5,
+  heading:
+    (fract(seed * 5.1 + k * 0.43) > 0.5 ? 0 : Math.PI) +
+    (fract(seed * 11.3 + k * 0.67) - 0.5) * 0.6,
+});
+
+/** A wolf facing +x (~8.5 long with its tail, its back ~3.2 high) */
+function wolf(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.box([0, 0, 1.9], 4.4, 1.5, 1.5, 0, WOLF);
+    b.box([1.8, 0, 1.7], 1.5, 1.7, 2, 0, FUR_PALE);
+    b.box([-0.4, 0, 3.3], 3.2, 1.2, 0.3, 0, WOLF_DARK);
+  });
+  part(k, HEAD, () => {
+    b.box([3, 0, 3.1], 1.5, 1.3, 1.3, 0, WOLF);
+    b.prism([3.6, 0, 3.4], [4.9, 0, 3.2], 0.5, 0.22, 4, FUR_PALE, DARK);
+    for (const y of [-0.4, 0.4]) {
+      b.tri([2.6, y, 4.3], [3.2, y, 4.3], [2.8, y * 1.2, 5.3], WOLF_DARK, true);
+    }
+  });
+  part(k, LIMB, () => {
+    for (const x of [-1.5, 1.6]) {
+      for (const y of [-0.45, 0.45]) {
+        b.prism([x, y, -0.3], [x, y, 1.6], 0.22, 0.28, 3, WOLF_DARK);
+      }
+    }
+  });
+  part(k, TAIL, () => {
+    b.prism([-2.1, 0, 2.6], [-4, 0, 1.6], 0.4, 0.62, 4, WOLF);
+    b.prism([-4, 0, 1.6], [-4.7, 0, 1.3], 0.62, 0.15, 4, WOLF_DARK);
+  });
+}
+
+/** The pair's loop (model units) and how far behind the second trots (radians) */
+const WOLF_LOOP = { radius: 10, speed: 0.16, gap: 0.5 } as const;
+
+/** Member k's angle on the loop: slowing down now and then to sniff */
+const wolfAngle = (k: number, seed: number, t: number) => {
+  const dir = seed > 0.5 ? 1 : -1;
+  const u = t * WOLF_LOOP.speed + seed * TAU;
+  return dir * (u + 0.6 * Math.sin(u) - k * WOLF_LOOP.gap);
+};
+
+/**
+ * A golden eagle facing +x, its broad wings spread along y (~19 across), their
+ * fingered tips, its tail fanned, its golden nape
+ */
+function eagle(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.prism([-2.4, 0, 0], [2, 0, 0.1], 1, 0.75, 5, EAGLE);
+    b.blob([2.5, 0, 0.35], 0.8, 0.7, EAGLE_GOLD, 0.06);
+    b.prism([3.1, 0, 0.3], [3.8, 0, -0.2], 0.28, 0.04, 3, BEAK);
+    b.box([2.9, 0.5, 0.55], 0.14, 0.14, 0.14, 0, DARK);
+    b.box([2.9, -0.5, 0.55], 0.14, 0.14, 0.14, 0, DARK);
+  });
+  part(0, TAIL, () => {
+    b.tri([-2.2, 0, 0.1], [-5.6, -1.8, 0], [-5.6, 1.8, 0], EAGLE_DARK, true);
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [1.4, 0.7 * y, 0.2],
+        [-1.6, 0.7 * y, 0.1],
+        [0.6, 5 * y, 0.5],
+        EAGLE,
+        true
+      );
+      b.tri(
+        [0.6, 5 * y, 0.5],
+        [-1.6, 0.7 * y, 0.1],
+        [-2, 5.4 * y, 0.4],
+        EAGLE_DARK,
+        true
+      );
+      for (const [x, w] of [
+        [0.2, 8.6],
+        [-0.8, 9.4],
+        [-1.8, 9],
+      ]) {
+        b.tri(
+          [x + 0.6, 5 * y, 0.5],
+          [x - 0.5, 5.2 * y, 0.45],
+          [x, w * y, 0.7],
+          EAGLE_DARK,
+          true
+        );
+      }
+    }
+  });
+}
+
+/** Its circle: radius, height over its foot (model units), its turn's speed (rad/s) */
+const EAGLE_RING = { radius: 60, z: 95, speed: 0.2 } as const;
+
+const eaglePlace = (seed: number, t: number, out: Vector3) => {
+  const dir = seed > 0.5 ? 1 : -1;
+  const a = dir * t * EAGLE_RING.speed + seed * TAU;
+  const r = EAGLE_RING.radius + 8 * Math.sin(t * 0.09 + seed * 9);
+  return out.set(
+    Math.cos(a) * r,
+    Math.sin(a) * r,
+    EAGLE_RING.z + 8 * Math.sin(t * 0.15 + seed * 4)
+  );
+};
+
 /**
  * The animals' types (taken in by hub-props.ts FAUNA): `hubP` from `transformed`,
  * `hubK` the member, `hubSeed`, `hubT`, `uNight`; hubIs(mark) a vertex's part
@@ -1584,6 +1732,92 @@ export const WILDLIFE: Record<string, WildType> = {
       [1, 1, 1],
       [0.84, 0.74, 0.66],
     ],
+  } /**
+   * The north mountain's (alpine_north.py). A pair grazing side by side on the high
+   * pasture, each its head down a while, then raising it and looking round, its
+   * tail swishing
+   */,
+  yak: {
+    reach: 16,
+    build: (b, part) => {
+      for (let k = 0; k < 2; k++) {
+        yak(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubG = sin(hubT * 0.18 + hubK * 2.6 + hubSeed * 6.2831);
+      float hubDown = smoothstep(-0.3, 0.4, hubG);
+      float hubLook = (1.0 - hubDown) * sin(hubT * 0.7 + hubK * 1.9) * 0.45;
+      float hubNod = -0.75 * hubDown + 0.06 * sin(hubT * 2.6 + hubK) * hubDown;
+      vec3 hubNeck = vec3(3.0, 0.0, 4.4);
+      vec3 hubB = mix(transformed,
+        hubTurn(hubPitch(transformed - hubNeck, hubNod), hubLook) + hubNeck, hubIs(2.0));
+      hubB.y += hubIs(3.0) * sin(hubT * 1.7 + hubK * 3.0) * 0.3 * (4.0 - hubB.z);
+      float hubHead = (fract(hubSeed * 5.1 + hubK * 0.43) > 0.5 ? 0.0 : 3.1416)
+        + (fract(hubSeed * 11.3 + hubK * 0.67) - 0.5) * 0.6;
+      hubP = hubTurn(hubB, hubHead) + vec3((hubK - 0.5) * 9.0,
+        mix(-2.2, 2.2, step(0.5, hubK)) + sin(hubSeed * 31.0 + hubK) * 0.5, 0.0);`,
+    // (dark brown, paler)
+    tints: [
+      [1, 1, 1],
+      [1.45, 1.38, 1.3],
+    ],
+  },
+  /**
+   * Two trotting one behind the other round a wide loop over the snow, slowing down
+   * to sniff, off again; at night, on their slow stretch, raising their heads to howl
+   */
+  wolf: {
+    reach: 16,
+    build: (b, part) => {
+      for (let k = 0; k < 2; k++) {
+        wolf(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubU = hubT * ${WOLF_LOOP.speed.toFixed(2)} + hubSeed * 6.2831;
+      float hubA = hubDir * (hubU + 0.6 * sin(hubU) - hubK * ${WOLF_LOOP.gap.toFixed(2)});
+      float hubPace = 0.4 + 0.6 * (1.0 + 0.6 * cos(hubU)) / 1.6;
+      float hubHowl = smoothstep(0.5, 0.8, uNight) * smoothstep(0.7, 0.95, -cos(hubU));
+      vec3 hubNeck = vec3(2.4, 0.0, 3.0);
+      vec3 hubB = mix(transformed, hubPitch(transformed - hubNeck, 0.8 * hubHowl) + hubNeck,
+        hubIs(2.0));
+      hubB.x += hubIs(1.0) * sin(hubT * 9.0 + transformed.y * 3.0 + transformed.x)
+        * 0.5 * hubPace * (1.6 - transformed.z) * (1.0 - hubHowl);
+      hubB.y += hubIs(3.0) * sin(hubT * 2.4 + hubK * 2.0) * 0.18 * (-2.1 - hubB.x);
+      hubB.z += abs(sin(hubT * 9.0 + hubK)) * 0.16 * hubPace * (1.0 - hubHowl);
+      float hubR = ${WOLF_LOOP.radius.toFixed(1)};
+      hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * hubR,
+        sin(hubA) * hubR, 0.0);`,
+    // (grey, white)
+    tints: [
+      [1, 1, 1],
+      [1.3, 1.3, 1.32],
+    ],
+  },
+  /**
+   * A golden eagle soaring in wide slow circles high over the peaks, banking into its
+   * turn, its fingered wingtips bending; a few slow beats now and then; gone to its
+   * eyrie at night
+   */
+  eagle: {
+    reach: 132,
+    range: 0.9,
+    build: eagle,
+    motion: /* glsl */ `
+      float hubShown = 1.0 - smoothstep(0.55, 0.85, uNight);
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * hubT * ${EAGLE_RING.speed.toFixed(2)} + hubSeed * 6.2831;
+      float hubR = ${EAGLE_RING.radius.toFixed(1)} + 8.0 * sin(hubT * 0.09 + hubSeed * 9.0);
+      float hubBeat = smoothstep(0.8, 0.95, sin(hubT * 0.3 + hubSeed * 11.0));
+      vec3 hubB = hubRoll(hubFlap(transformed, hubIs(1.0),
+        mix(0.06 + 0.05 * sin(hubT * 0.9), sin(hubT * 6.0) * 0.5, hubBeat)), -hubDir * 0.35);
+      hubB.y += hubIs(3.0) * sin(hubT * 1.5) * 0.1 * (-2.2 - hubB.x);
+      hubP = (hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * hubR,
+        sin(hubA) * hubR, ${EAGLE_RING.z.toFixed(1)} + 8.0 * sin(hubT * 0.15 + hubSeed * 4.0)))
+        * hubShown;`,
+    tints: [[1, 1, 1]],
   },
 };
 
@@ -1796,6 +2030,38 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     radius: 7,
     at: (_k, seed, t, night, out) => {
       falconPlace(seed, t, out);
+      return night < 0.6;
+    },
+  },
+  yak: {
+    members: 2,
+    radius: 6,
+    at: (k, seed, _t, _night, out) => {
+      const spot = yakSpot(k, seed);
+      turn(out.set(1, 0, 3.8), spot.heading);
+      out.x += spot.x;
+      out.y += spot.y;
+      return true;
+    },
+  },
+  wolf: {
+    members: 2,
+    radius: 4.4,
+    at: (k, seed, t, _night, out) => {
+      const a = wolfAngle(k, seed, t);
+      out.set(
+        Math.cos(a) * WOLF_LOOP.radius,
+        Math.sin(a) * WOLF_LOOP.radius,
+        2.2
+      );
+      return true;
+    },
+  },
+  eagle: {
+    members: 1,
+    radius: 9,
+    at: (_k, seed, t, night, out) => {
+      eaglePlace(seed, t, out);
       return night < 0.6;
     },
   },

@@ -1,9 +1,9 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (49, docs/carnet/contenu.md with its grouping: the
- * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places) and
- * the wildlife (29 species and two curiosities out of the total: the wisps, Gorge
- * rouage's airship). Coordinates
+ * to find on island n°1. The places (54, docs/carnet/contenu.md with its grouping: the
+ * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places, the
+ * north mountain's five) and the wildlife (32 species and two curiosities out of the
+ * total: the wisps, Gorge rouage's airship). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
@@ -381,6 +381,58 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(21_441, 4235)],
     radius: M,
   },
+  // (the north mountain's places, tools/hub/alpine_north.py: their sites in
+  // island.json)
+  {
+    id: "ermitage-nuees",
+    name: "Ermitage des Nuées",
+    region: "montagne",
+    biome: "snow",
+    description:
+      "Accroché à la falaise au-dessus de la route du col : des murs blanchis, des toits en gradins, un clocher et des guirlandes de fanions qui claquent au vent. On y monte par un sentier raide.",
+    points: [p(17_952, 3792)],
+    radius: M,
+  },
+  {
+    id: "refuge-grand-neve",
+    name: "Refuge du Grand Névé",
+    region: "montagne",
+    biome: "snow",
+    description:
+      "Un refuge de pierre perdu au milieu des neiges, son toit blanc, ses fanions et sa lanterne. Le bois est rentré, le tonneau est plein : on peut attendre la fin de la tempête.",
+    points: [p(16_080, 2976)],
+    radius: S,
+  },
+  {
+    id: "tour-guet-cimes",
+    name: "Tour de guet des Cimes",
+    region: "montagne",
+    biome: "snow",
+    description:
+      "Une tour de pierre et sa guérite en bois sur une crête enneigée. D'en haut, on voit le squelette du dragon et toute la côte nord.",
+    points: [p(20_656, 3776)],
+    radius: S,
+  },
+  {
+    id: "mine-filon-gris",
+    name: "Mine du Filon gris",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Une entrée boisée condamnée par des planches, des wagonnets rouillés sur leurs rails et une cabane vide. Le filon, lui, a disparu depuis longtemps.",
+    points: [p(22_144, 3040)],
+    radius: S,
+  },
+  {
+    id: "bergerie-estives",
+    name: "Bergerie des Estives",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Une cabane de berger en pierre sèche et son enclos, quelques moutons qui ne lèvent même pas la tête quand tu passes.",
+    points: [p(13_840, 2080)],
+    radius: M,
+  },
   // ---- Jungle et volcan ----
   {
     id: "jungle-volcanique",
@@ -732,6 +784,9 @@ export type CarnetPicto =
   | "marmot"
   | "dipper"
   | "falcon"
+  | "yak"
+  | "wolf"
+  | "eagle"
   | "airship";
 
 export interface CarnetVariant {
@@ -1022,6 +1077,41 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     tint: "#4a6a8a",
     variants: [],
   },
+  // (the north mountain's, hub-wildlife.ts, tools/hub/alpine_north.py)
+  {
+    id: "yack",
+    name: "Yack des cimes",
+    group: "montagne",
+    description:
+      "Deux grosses boules de poils qui broutent côte à côte sur les alpages. Ils relèvent la tête, te regardent, et se remettent à brouter.",
+    where: "Alpages enneigés, en altitude",
+    picto: "yak",
+    tint: "#5a4434",
+    variants: [],
+  },
+  {
+    id: "loup",
+    name: "Loup des neiges",
+    group: "montagne",
+    description:
+      "Ils trottent à deux, l'un derrière l'autre, et s'arrêtent pour flairer. La nuit, il paraît qu'ils hurlent.",
+    where: "Neiges et taïga du nord",
+    picto: "wolf",
+    tint: "#4a5868",
+    variants: [],
+  },
+  {
+    id: "aigle",
+    name: "Aigle royal",
+    group: "montagne",
+    description:
+      "De très grands cercles, très haut, presque sans battre des ailes. Il voit ton kart bien avant que tu le voies.",
+    where: "Au-dessus des sommets du nord",
+    picto: "eagle",
+    tint: "#6e4c30",
+    variants: [],
+    hours: "day",
+  },
   {
     id: "manchot",
     name: "Manchots",
@@ -1179,4 +1269,7 @@ export const CARNET_FAUNA_PROPS: Record<
   marmot: { species: ["marmotte"], variants: 1 },
   dipper: { species: ["cincle"], variants: 1 },
   falcon: { species: ["faucon-cuivre"], variants: 1 },
+  yak: { species: ["yack"], variants: 1 },
+  wolf: { species: ["loup"], variants: 1 },
+  eagle: { species: ["aigle"], variants: 1 },
 };

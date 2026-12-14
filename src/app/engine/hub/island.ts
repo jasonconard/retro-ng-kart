@@ -893,6 +893,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (its places' pieces, gorge_places.py: their variants' own, SOLID_VARIANTS, the
   // foundry's hall's box here)
   gorgehouse: [13, 9.4],
+  // (the north mountain's places' pieces, alpine_north.py: their variants' own,
+  // SOLID_VARIANTS, the hermitage's plinth here)
+  alpinesite: [15, 11],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1003,6 +1006,24 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // its rim, 0.2 more)
   gorgemine: {
     45_056: [3.9, 5],
+  },
+  // (the north mountain's places, alpine_north.py, hub-props.ts ALPINE_SITE: the
+  // hermitage on its plinth, its belfry, the prayer flags (the kart under their
+  // line, through their thin poles), the watchtower, the mine's rock and boarded
+  // mouth, a shed, a wagon's tub (its rails driven over), the shepherd's hut, a
+  // dry-stone wall's section, a cairn, a lantern's post)
+  alpinesite: {
+    1: [15, 11],
+    2: [3.8, 3.8],
+    4: 0,
+    8: [6.5, 6.5],
+    16: [[0, -5, 11, 10]],
+    32: [6, 4],
+    64: [[0, 1, 2.4, 3.2]],
+    128: [9.3, 6.3],
+    256: [9, 1.2],
+    512: 1.6,
+    1024: 0.4,
   },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road

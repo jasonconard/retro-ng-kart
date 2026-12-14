@@ -151,6 +151,23 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M24 10c2 0 3 2 3 4v14l3 8h-12l3-8v-14c0-2 1-4 3-4zM21 18c-6-1-13 1-18 6c6-1 12 0 18 3M27 18c6-1 13 1 18 6c-6-1-12 0-18 3M23 9l1-2l1 2M20 36l-2 4M28 36l2 4",
     fill: "M22.6 12a0.9 0.9 0 1 0 0.1 0zM25.4 12a0.9 0.9 0 1 0 0.1 0z",
   },
+  // (the north mountain's: a yak's shaggy head and horns, a wolf howling, an eagle
+  // soaring)
+  yak: {
+    lines:
+      "M17 18c0-3 3-5 7-5s7 2 7 5v8c0 4-3 7-7 7s-7-3-7-7zM17 18c-4 0-8-2-10-6c3 0 6 1 8 3M31 18c4 0 8-2 10-6c-3 0-6 1-8 3M16 24c-2 4-2 10 0 15M32 24c2 4 2 10 0 15M20 39v3M24 38v4M28 39v3M21 29h6",
+    fill: "M20.5 21a1.2 1.2 0 1 0 0.1 0zM27.5 21a1.2 1.2 0 1 0 0.1 0z",
+  },
+  wolf: {
+    lines:
+      "M28 8l3 6l4 1l-2 5l-5 3l-4 9l2 10h-4l-2-8l-6 2l-2 6h-4l2-8c-3-3-4-7-3-11l-4 1c1-3 3-4 6-4c4-2 8-2 11-1l3-5zM31 14l3-3M10 22c-3 2-4 6-3 9",
+    fill: "M30 13a1 1 0 1 0 0.1 0z",
+  },
+  eagle: {
+    lines:
+      "M24 13c2 0 3 2 3 4v9l3 7h-12l3-7v-9c0-2 1-4 3-4zM21 19c-6-2-13-1-19 4l4 0l-2 3l5-1l-1 3c4-3 9-4 13-3M27 19c6-2 13-1 19 4l-4 0l2 3l-5-1l1 3c-4-3-9-4-13-3M23 12l1-2l2 1M20 33l-1 5l3-2l2 3l2-3l3 2l-1-5",
+    fill: "M22.6 15a0.9 0.9 0 1 0 0.1 0zM25.4 15a0.9 0.9 0 1 0 0.1 0z",
+  },
   // (Gorge rouage's airship: its envelope and bands, its fins, its gondola hung under)
   airship: {
     lines:
