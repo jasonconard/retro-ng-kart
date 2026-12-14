@@ -64,6 +64,10 @@ HEIGHT_SCALE = 220.0
 HALF = 30
 CURB = 5
 SHOULDER = 8
+#: The court's lanterns: this far out of the curb (px). At 3, as the ramparts' (their
+#: walls close by), their feet stood on the shoulder by the road: the AIs running wide
+#: out of the turn into the court (checkpoint 16, 200cc) hit them, off into the grass
+COURT_LANTERN_OUT = 12
 #: Low-poly ground: the faces' size (map pixels), as the mesh
 FACET = 8
 #: The covered parts: their ceiling above the floor
@@ -683,10 +687,11 @@ def decor(t):
                        "tops": [round(float(hs[i]), 1) for i in cid[2:-2:5]]})
 
     # Lanterns: along the east rampart (inner side), the court, the west rampart
-    for name, every, lateral in (("rampart", 40, 1), ("wall3", 30, -1), ("court", 50, 0)):
+    for name, every, lateral, out in (("rampart", 40, 1, 3), ("wall3", 30, -1, 3),
+                                      ("court", 50, 0, COURT_LANTERN_OUT)):
         for k, i in enumerate(runs_of(tr, (name,))[6::every]):
             sgn = lateral or (1 if k % 2 else -1)
-            p = offset(xy, i, sgn * (at(half, *xy[i]) + CURB + 3))
+            p = offset(xy, i, sgn * (at(half, *xy[i]) + CURB + out))
             if free(*p, 10):
                 lamps.append((round(p[0]), round(p[1])))
                 taken.append(p)

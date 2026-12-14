@@ -131,6 +131,19 @@ APEX_REACH = 80
 #: a kart cutting round it in the snow went by its end, and drawn on past it (the
 #: engine's sealed line) it reached over the leg before, validated there.
 LACET_GATE = ((892, 502), (650, 500))
+#: The lacets' east hairpin (round the lower tongue): the same, from in the tongue's tip
+#: (x 1094 on) out past the outer edge (x 1196). Its step's line, slanted, ended on
+#: the road of the leg before: drawn on past its end, it ran along that leg, an AI
+#: hugging the tongue went by it (a checkpoint missed in 200cc)
+LACET_EAST_GATE = ((1092, 645), (1218, 645))
+#: That tongue's bank (its ridge, its nets) stops 60 px short of the tip: a boulder
+#: there (x, y, scale; its foot a wall 16 px across) stops the line drawn on into the
+#: tongue's snow, as the west tip's rock does (else a lap cut across the tip through it)
+TIP_BOULDER = (1070, 645, 1.0)
+#: A piste pole on the inner edge of a turn is left out when this many of the track's
+#: samples run round it at its own distance (+ 6 px): at a hairpin's tip, cut by the
+#: AIs' line (the east hairpin's: hit, wedged there in 150cc); 22 at most elsewhere
+POLE_TIP_SAMPLES = 30
 #: Snowballs rolling down (the engine's `snowball` traps, traps/trap.ts): from the
 #: track's samples (its kind, how many samples into it), one every `period` ms give or
 #: take `jitter`, shifted by `phase`; along the road at first, then down the relief
@@ -910,8 +923,10 @@ def decor(t):
         for sgn in ((s,) if kinds[i] == "hairpin" else (-1, 1)):
             if kinds[i] != "hairpin" and i % 54:
                 continue
-            p = offset(xy, i, sgn * (at(half, *xy[i]) + CURB + 4))
-            if dry(*p):
+            w = at(half, *xy[i]) + CURB + 4
+            p = offset(xy, i, sgn * w)
+            tip = (np.hypot(*(xy - p).T) < w + 6).sum() > POLE_TIP_SAMPLES
+            if dry(*p) and not tip:
                 models.append({"type": "frost-pole", "x": round(p[0]), "y": round(p[1])})
     # Slalom flags in the forest's edges
     for k, i in enumerate(range(0, len(xy), 40)):
@@ -936,6 +951,10 @@ def decor(t):
                  "ice-snowman": 6, "banner": 4, "frost-pole": 4}
         models = [m for m in models if m["type"] not in reach
                   or tree.query((m["x"], m["y"]))[0] > reach[m["type"]] * m.get("scale", 1)]
+
+    # A boulder in the east hairpin's tongue tip (TIP_BOULDER)
+    bx_, by_, scale = TIP_BOULDER
+    models.append({"type": "ice-boulder", "x": bx_, "y": by_, "scale": scale})
 
     # Nothing solid on the road (but the lone firs)
     sizes ={"ice-pine": 4, "ice-cabin": 20, "ice-boulder": 10, "spire": 12, "rock": 6,
@@ -1359,8 +1378,9 @@ def checkpoints(t):
     course = np.unwrap(np.arctan2(*(np.roll(xy, -1, axis=0) - xy)[:, ::-1].T))
     apex = cliff[int(np.argmin(np.abs(course[cliff] - (course[cliff[0]] + course[cliff[-1]]) / 2)))]
     out = [((arc[apex] - s0) % total, across(xy, apex, HALF + APEX_REACH))]
-    (lx0, ly0), (lx1, ly1) = LACET_GATE
-    lacet = int(np.argmin(np.hypot(xy[:, 0] - (lx0 + lx1) / 2, xy[:, 1] - (ly0 + ly1) / 2)))
+    gates = [(int(np.argmin(np.hypot(xy[:, 0] - (x0 + x1) / 2, xy[:, 1] - (y0 + y1) / 2))),
+              {"a": {"x": x0, "y": y0}, "b": {"x": x1, "y": y1}})
+             for (x0, y0), (x1, y1) in (LACET_GATE, LACET_EAST_GATE)]
     step = 230
     k = 1
     while k * step < total - 120:
@@ -1372,9 +1392,9 @@ def checkpoints(t):
             continue
         if abs(arc[i] - arc[apex]) < 120:
             continue
-        if abs(arc[i] - arc[lacet]) < step / 2:
-            out.append(((arc[lacet] - s0) % total,
-                        {"a": {"x": lx0, "y": ly0}, "b": {"x": lx1, "y": ly1}}))
+        gate = next((g for g in gates if abs(arc[i] - arc[g[0]]) < step / 2), None)
+        if gate:
+            out.append(((arc[gate[0]] - s0) % total, gate[1]))
             continue
         w = t["half"][int(y), int(x)]
         # (longer out of the walkway's top: the karts it sped up running wide on the

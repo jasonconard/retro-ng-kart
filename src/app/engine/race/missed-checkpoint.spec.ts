@@ -469,11 +469,11 @@ describe("a missed checkpoint: the races' rule", () => {
     expect(problems).toEqual([]);
   }, 120_000);
 
-  it("Frost Peak's west hairpin (checkpoint 4) and Retro City's corner (checkpoint 1): driven in order anywhere across the road, their lines over one stretch only", async () => {
+  it("Frost Peak's hairpins (checkpoints 4 and 6) and Retro City's corner (checkpoint 1): driven in order anywhere across the road, their lines over one stretch only", async () => {
     const problems: string[] = [];
-    for (const [id, gate] of [
-      ["frost-peak", 4],
-      ["city", 1],
+    for (const [id, gates] of [
+      ["frost-peak", [4, 6]],
+      ["city", [1]],
     ] as const) {
       const circuit = await loadCircuit(id);
       const line = computeRacingLine(circuit.mapGrounds, circuit.checkpoints);
@@ -486,17 +486,21 @@ describe("a missed checkpoint: the races' rule", () => {
         );
       }
       // (its line drawn on past its ends, as the races validate it: over its own
-      // stretch of the lap, not the leg before the hairpin nor the path after the corner)
-      const sealed = line.sealedCheckpoints?.[gate];
-      const points = line.points;
-      const over = points.filter((p, i) => {
-        const q = points[(i + 1) % points.length];
-        return !!sealed && crosses(p.x, p.y, q.x, q.y, sealed.a, sealed.b);
-      }).length;
-      if (over !== 1) {
-        problems.push(
-          `${id}: checkpoint ${gate} over ${over} stretches of the lap`
-        );
+      // stretch of the lap, not the leg before the hairpin nor the path after the corner;
+      // Frost Peak's 6th, slanted, ran along the leg before: an AI hugging the tongue
+      // went by it)
+      for (const gate of gates) {
+        const sealed = line.sealedCheckpoints?.[gate];
+        const points = line.points;
+        const over = points.filter((p, i) => {
+          const q = points[(i + 1) % points.length];
+          return !!sealed && crosses(p.x, p.y, q.x, q.y, sealed.a, sealed.b);
+        }).length;
+        if (over !== 1) {
+          problems.push(
+            `${id}: checkpoint ${gate} over ${over} stretches of the lap`
+          );
+        }
       }
     }
     expect(problems).toEqual([]);
