@@ -78,6 +78,11 @@ export interface HubProfile {
    * more per fragment of their marked faces; false: their plain colors)
    */
   materialGrain: boolean;
+  /**
+   * Gorge rouage's morning mist (hub-mist.ts): its sheets (one draw, each sheet as much
+   * blending more over the canyon; 0: none)
+   */
+  mistSheets: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -107,6 +112,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     decalScale: 0.5,
     localLights: 3,
     materialGrain: true,
+    mistSheets: 3,
   },
   tablet: {
     id: "tablet",
@@ -134,6 +140,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     decalScale: 1,
     localLights: 4,
     materialGrain: true,
+    mistSheets: 4,
   },
   desktop: {
     id: "desktop",
@@ -161,6 +168,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     decalScale: 1,
     localLights: 6,
     materialGrain: true,
+    mistSheets: 5,
   },
   ultra: {
     id: "ultra",
@@ -188,6 +196,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     decalScale: 1,
     localLights: 6,
     materialGrain: true,
+    mistSheets: 6,
   },
 };
 
