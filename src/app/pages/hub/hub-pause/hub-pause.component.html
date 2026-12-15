@@ -47,6 +47,7 @@
       <app-hub-carnet
         [embedded]="true"
         (closed)="resume()"
+        (travelled)="resume()"
         (showOnMap)="showOnMap($event)"
       />
     }

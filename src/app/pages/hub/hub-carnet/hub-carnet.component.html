@@ -16,6 +16,8 @@
       (step)="step($event)"
       (goTo)="goTo($event)"
       (showOnMap)="showOnMap.emit($event)"
+      (travelled)="travelled.emit()"
+      [turn]="turn()"
     />
   } @else {
     <section class="sheet">

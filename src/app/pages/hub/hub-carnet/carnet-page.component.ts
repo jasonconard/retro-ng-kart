@@ -5,6 +5,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from "@angular/core";
 import {
   CARNET_BIOMES,
@@ -16,7 +17,9 @@ import {
 } from "../../../engine/hub/carnet/carnet.service";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
+import { HubService } from "../../../engine/hub/hub.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import { distanceText } from "../../../shared/speedometer/speedometer";
 import {
   KeyCapComponent,
   PadButtonComponent,
@@ -38,8 +41,9 @@ export interface CarnetMapTarget {
 
 /**
  * A page of the notebook (« Fiche détaillée »): a place's picture, its text, when it
- * was found, its region's progress and its neighbours, the island's map with it (and
- * « Voir sur la carte »); an animal's picto, how many were seen, its colors.
+ * was found, its region's progress and its neighbours, the island's map with it,
+ * « Voir sur la carte » and « Voyage rapide »; an animal's picto, how many were seen,
+ * its colors. Another page slides in from the side it comes from (a carousel).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,13 +59,18 @@ export interface CarnetMapTarget {
 })
 export class CarnetPageComponent {
   private carnet = inject(CarnetService);
+  private hub = inject(HubService);
   readonly padActive = inject(GamepadService).active;
   readonly touch = inject(ControlsService).isTouchDevice;
 
   readonly entry = input.required<CarnetEntry>();
   /** The pages found in the grid's order (previous / next) */
   readonly siblings = input<CarnetEntry[]>([]);
+  /** The way the pages turned: 1 the next (it comes from the right), -1 the previous */
+  readonly turn = input<1 | -1>(1);
   readonly back = output<void>();
+  /** The kart taken to the place (« Voyage rapide »): the pause closes */
+  readonly travelled = output<void>();
   readonly step = output<number>();
   readonly goTo = output<string>();
   readonly showOnMap = output<CarnetMapTarget>();
@@ -152,6 +161,33 @@ export class CarnetPageComponent {
       y: (p.points[0].y / ISLAND_HEIGHT) * 100,
     }));
   });
+
+  /** The eyebrow's « Lieu 04 / 68 » */
+  readonly placesTotal = CARNET_PLACES.length;
+  readonly busy = signal(false);
+
+  /** The place's distance from the kart (« 2,2 km »), "" when not known */
+  distance(): string {
+    const point = this.entry().place?.points[0];
+    const at = this.hub.position();
+    return point && at
+      ? distanceText(Math.hypot(at.x - point.x, at.y - point.y))
+      : "";
+  }
+
+  /** « Voyage rapide »: the kart put down at the place, the pause closed */
+  async travel() {
+    const point = this.entry().place?.points[0];
+    if (!point || this.busy() || this.hub.racing()) {
+      return;
+    }
+    this.busy.set(true);
+    const there = await this.hub.teleport(point.x, point.y);
+    this.busy.set(false);
+    if (there) {
+      this.travelled.emit();
+    }
+  }
 
   readonly colorsSeen = computed(
     () => this.entry().variants.filter((v) => v.seen).length

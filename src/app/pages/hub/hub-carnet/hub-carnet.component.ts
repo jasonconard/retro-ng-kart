@@ -110,6 +110,10 @@ export class HubCarnetComponent implements OnDestroy {
 
   /** Back to the pause menu */
   readonly closed = output<void>();
+  /** The kart taken to a place from its page (the pause closes) */
+  readonly travelled = output<void>();
+  /** The way the pages turn (the page's carousel): 1 next, -1 previous */
+  readonly turn = signal<1 | -1>(1);
   /** Inside the pause's Carnet tab: no backdrop, no way back of its own */
   readonly embedded = input(false);
   /** A place shown on the island's map */
@@ -348,8 +352,15 @@ export class HubCarnetComponent implements OnDestroy {
     this.carnet.markSeen(entry.id);
   }
 
-  /** Another page (the previous, the next, a neighbour) */
-  goTo(id: string) {
+  /** Another page (the previous, the next, a neighbour): it slides in from the side
+   * of its place in the list */
+  goTo(id: string, turn?: 1 | -1) {
+    if (turn === undefined) {
+      const list = this.siblings();
+      const from = list.findIndex((entry) => entry.id === this.openId());
+      turn = list.findIndex((entry) => entry.id === id) < from ? -1 : 1;
+    }
+    this.turn.set(turn);
     this.focusId = id;
     this.openId.set(id);
     this.carnet.markSeen(id);
@@ -393,6 +404,14 @@ export class HubCarnetComponent implements OnDestroy {
         }
         return;
       }
+      case "v":
+      case "V":
+        if (this.openId() && !event.repeat) {
+          event.preventDefault();
+          void this.page()?.travel();
+          return;
+        }
+        return;
       case "f":
       case "F":
         if (!event.repeat) {
@@ -425,7 +444,7 @@ export class HubCarnetComponent implements OnDestroy {
     }
     const index = list.findIndex((entry) => entry.id === this.openId());
     const next = list[(index + delta + list.length) % list.length];
-    this.goTo(next.id);
+    this.goTo(next.id, delta < 0 ? -1 : 1);
   }
 
   // ---- Focus ----
