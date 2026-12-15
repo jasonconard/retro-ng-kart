@@ -220,12 +220,12 @@ button.prompt {
   }
   // (under the bar on the right, clear of the site's pill in the middle)
   .tracked {
-    top: calc(max(8px, var(--safe-top)) + var(--bar, 48px) + 8px);
+    top: calc(max(8px, var(--safe-top)) + var(--bar, 48px) - 2px);
     padding: 4px 12px 4px 8px;
 
     // (upright: the site's pill beside the map has that row, the chip under it)
     @media (orientation: portrait) {
-      top: calc(max(8px, var(--safe-top)) + var(--bar, 48px) + 70px);
+      top: calc(max(8px, var(--safe-top)) + var(--bar, 48px) + 60px);
     }
   }
   .prompt {
