@@ -8,9 +8,9 @@ export const MAX_SPEED_BASE = 200;
 export const MAX_SPEED_PER_STAT = 3.2;
 const BACK_SPEED_RATIO = 0.3;
 /** Speed gained per tick: base + per point of the acceleration stat, fading near the top */
-const ACCELERATION_BASE = 1.6;
-const ACCELERATION_PER_STAT = 0.55;
-const ACCELERATION_FADE = 0.65;
+export const ACCELERATION_BASE = 1.6;
+export const ACCELERATION_PER_STAT = 0.55;
+export const ACCELERATION_FADE = 0.65;
 const BACK_RATE = 0.6;
 /** Speed lost per tick: braking, lifting off, both pedals (down to a share of the top) */
 export const BRAKE = 5;

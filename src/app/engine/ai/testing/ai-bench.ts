@@ -1,3 +1,4 @@
+import { Scene } from "three";
 import { Circuit } from "../../models/circuit";
 import { Driver } from "../../models/driver";
 import {
@@ -19,6 +20,8 @@ import {
   MAX_SPEED_PER_STAT,
 } from "../../services/driver.service";
 import { RacerService } from "../../services/racer.service";
+import { spinKart } from "../../traps/trap";
+import { Traps } from "../../traps/traps";
 import { beltPush } from "../../world/belts";
 import { CARRY_RELEASE } from "../../world/magnets";
 import { Actions, getAiActions, nearestLineIndex } from "../ai-driver";
@@ -37,8 +40,10 @@ import {
  * step, measured kart by kart (lap times, walls hit, trips off the road, falls,
  * carries back, speed). The game's loop (GameService.updatePhysics) as far as the
  * driving goes: the AIs' keys, the physics, the bumps between karts, the slipstream,
- * the belts, the water, the magnet. Not the objects, the traps nor the moving
- * obstacles. See ai-bench.spec.ts (and the README) to run it.
+ * the belts, the water, the magnet; the circuit's traps when asked (`traps`: its
+ * blades, flames, trapdoors... on the race's clock, the AIs careful before them, as
+ * GameService.trapAi). Not the objects nor the moving obstacles. See ai-bench.spec.ts
+ * (and the README) to run it.
  */
 
 export const BENCH_STEP = 1000 / 60;
@@ -70,6 +75,8 @@ export interface BenchOptions {
   advance: (ms: number) => void;
   /** Skill of all the AIs (Rules.aiSkill), default: from 1 down to 0.88 by the grid */
   aiSkill?: number;
+  /** The circuit's traps live (spinning out the karts, their trapdoors open) */
+  traps?: boolean;
   /** Called for each kart at each tick with its keys (to follow one closely) */
   trace?: (racer: Racer, actions: Actions, time: number) => void;
 }
@@ -99,8 +106,10 @@ export interface KartReport {
   /** Trips off the road (onto the slow ground), ticks spent there */
   offroads: number;
   offroadTicks: number;
-  /** Falls (the water, the void), carries back by the magnet */
+  /** Falls (the water, the void, a trapdoor), carries back by the magnet */
   falls: number;
+  /** Touched by the traps (spun out, fallen through a trapdoor) */
+  trapHits: number;
   carries: number;
   /** Mean speed while driving (map px per tick), share of its top speed */
   meanSpeed: number;
@@ -172,6 +181,7 @@ function emptyReport(racer: Racer): KartReport {
     offroads: 0,
     offroadTicks: 0,
     falls: 0,
+    trapHits: 0,
     carries: 0,
     meanSpeed: 0,
     speedShare: 0,
@@ -219,6 +229,12 @@ function closeReport(report: KartReport, racer: Racer, speedSum: number) {
     clearTimeout(racer.bonusTimeout);
   }
 }
+
+/** A kart hit spins out: it lifts off, no steering (GameService's) */
+const SPIN_ACTIONS: Actions = {
+  [MoveAction.no_move]: true,
+  [MoveAction.no_turn]: true,
+};
 
 /** The island's flat ground, a road this wide (map px) each side of the line */
 const ISLAND_ROAD = 40;
@@ -583,6 +599,45 @@ export function benchRace(
     }
   };
 
+  // GameService's traps: on the race's clock, spinning out (HIT_SPIN), a trapdoor's
+  // fall put back past it
+  const startFall = (racer: Racer, now: number) => {
+    if (racer.fallStart >= 0) {
+      return;
+    }
+    reports.get(racer).falls++;
+    note(racer, "fall");
+    racer.fallStart = now;
+    racer.respawned = false;
+    racer.accelerationLevel = 0;
+    racer.speed = 0;
+    racerService.cancelDrift(racer);
+  };
+  const traps =
+    options.traps && circuit.traps?.length
+      ? new Traps(new Scene(), circuit.traps, {
+          heightAt: (x, y) => circuitService.heightAt(x, y),
+          isWall: (x, y) =>
+            racerService.getGround(x, y) <= WALL &&
+            !circuitService.isWater(x, y),
+          hit: (racer, now) => {
+            const hit = spinKart(racer, now);
+            reports.get(racer).trapHits += hit ? 1 : 0;
+            return hit;
+          },
+          hopHeight: (racer, now) => racerService.getJumpHeight(racer, now),
+          active: (racer) => !carried.has(racer),
+          fall: (racer, now) => {
+            reports.get(racer).trapHits++;
+            startFall(racer, now);
+          },
+          sound: () => undefined,
+        })
+      : null;
+  racerService.obstacle = traps
+    ? (racer, x, y) => traps.blocks(racer, x, y)
+    : null;
+
   const maxTicks = options.laps * MAX_LAP_SECONDS * 60;
   for (let tick = 0; tick < maxTicks && finished.size < racers.length; tick++) {
     options.advance(BENCH_STEP);
@@ -614,7 +669,11 @@ export function benchRace(
       const before = rule.next(racer);
       racer.prevX = racer.x;
       racer.prevY = racer.y;
-      const actions = getAiActions(racer, line, topSpeed(racer));
+      const keys = getAiActions(racer, line, topSpeed(racer));
+      const actions =
+        racer.spinUntil > now
+          ? SPIN_ACTIONS
+          : (traps?.aiActions(racer, keys) ?? keys);
       countKeys(report, racer, actions);
       options.trace?.(racer, actions, now - origin);
       const wasDrifting = sliding.has(racer);
@@ -644,6 +703,7 @@ export function benchRace(
       checkGround(racer, now, before);
     }
     bumpKarts(racers, out, (racer, dx, dy) => racerService.push(racer, dx, dy));
+    traps?.tick(now, now - origin, racers, racers[0]);
     slipstream();
     // A lap from the finish line to the finish line (the grid is behind it); a kart
     // may be pushed over it by another one
@@ -671,6 +731,8 @@ export function benchRace(
   for (const racer of racers) {
     closeReport(reports.get(racer), racer, speedSum.get(racer) ?? 0);
   }
+  traps?.dispose();
+  racerService.obstacle = null;
   return [...reports.values()];
 }
 
