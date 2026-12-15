@@ -26864,12 +26864,15 @@ function openObservatory(b: LowPolyBuilder) {
   );
 }
 
+/** The volcano observatory's mast's top, under its beacon (model z) */
+const OPEN_MAST_TOP = 30;
+
 /**
  * The observatory's mast: a lattice of three steel legs and their braces, a sensor box
- * and its small panel halfway, a red beacon on top (lit: bright, seen from afar)
+ * and its small panel halfway, its beacon's cap on top (the beacon: openMastBeacon)
  */
 function openMast(b: LowPolyBuilder) {
-  const top = 30;
+  const top = OPEN_MAST_TOP;
   const leg = (k: number, z: number): Vec => {
     const a = (k / 3) * Math.PI * 2 + 0.3;
     const r = 1.1 - (z / top) * 0.6;
@@ -26893,7 +26896,11 @@ function openMast(b: LowPolyBuilder) {
     true
   );
   b.box([0, 0, top], 1, 1, 0.4, 0, OP_DARK);
-  b.blob([0, 0, top + 1.1], 0.7, 0.7, OP_BEACON, 0.05, true);
+}
+
+/** The mast's beacon, on its top (blinking at night, steady by day: BLINK) */
+function openMastBeacon(b: LowPolyBuilder) {
+  b.blob([0, 0, OPEN_MAST_TOP + 1.1], 0.7, 0.7, OP_BEACON, 0.05, true);
 }
 
 /**
@@ -26902,7 +26909,8 @@ function openMast(b: LowPolyBuilder) {
  * SOLID_VARIANTS): the roadside diner (1), its pumps under their canopy (2), its neon
  * sign (4), its water tower (8), a car planted nose down (16), the guinguette's
  * pavilion (32), a string of bulbs (64), a bistro table (128), a rowboat (256), a row
- * of hives (512), the honey hut (1024), the volcano observatory (2048), its mast (4096)
+ * of hives (512), the honey hut (1024), the volcano observatory (2048), its mast (4096),
+ * its beacon blinking at night (BLINK)
  */
 function openSiteParts(b: LowPolyBuilder, part: PropPart) {
   const bits = OPEN_SITE.bits;
@@ -26919,6 +26927,7 @@ function openSiteParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.honey, 1, 0, () => openHoney(b));
   part(bits.observatory, 1, 0, () => openObservatory(b));
   part(bits.mast, 1, 0, () => openMast(b));
+  part(bits.mast, 1, BLINK, () => openMastBeacon(b));
 }
 
 /**
