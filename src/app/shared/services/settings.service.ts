@@ -41,6 +41,8 @@ export interface Settings {
   showFps: boolean;
   /** The mini-map in a corner (the track, the arena, the karts) */
   showMinimap: boolean;
+  /** The island's mini-map: north up, or turning with the kart (its way up) */
+  minimapTurn: "north" | "kart";
   /** The speedometer in the bottom right corner (the island, the races) */
   showSpeedometer: boolean;
   cameraShake: boolean;
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   retroPixels: false,
   showFps: false,
   showMinimap: true,
+  minimapTurn: "north",
   showSpeedometer: true,
   cameraShake: true,
   speedEffect: true,
@@ -209,6 +212,9 @@ export class SettingsService {
     }
     if (result.hubProfile !== "auto" && !(result.hubProfile in HUB_PROFILES)) {
       result.hubProfile = DEFAULT_SETTINGS.hubProfile;
+    }
+    if (result.minimapTurn !== "north" && result.minimapTurn !== "kart") {
+      result.minimapTurn = DEFAULT_SETTINGS.minimapTurn;
     }
     if (!HUB_VIEWS.includes(result.hubView)) {
       result.hubView = DEFAULT_SETTINGS.hubView;

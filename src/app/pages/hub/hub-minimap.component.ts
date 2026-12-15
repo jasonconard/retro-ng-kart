@@ -10,6 +10,7 @@ import {
 import { HubService } from "../../engine/hub/hub.service";
 import { MultiService } from "../../engine/multi/multi.service";
 import { IslandSite } from "../../engine/hub/island";
+import { SettingsService } from "../../shared/services/settings.service";
 import {
   HubRaceMapFrame,
   HubRaceMapKart,
@@ -32,7 +33,8 @@ const SITE_DOTS: Record<IslandSite["kind"], string> = {
 };
 
 /**
- * The island's map around the kart (north up), scrolling with it: the races'
+ * The island's map around the kart, scrolling with it, north up or turning with the
+ * kart (the setting minimapTurn: its way up), the north's « N » on the rim: the races'
  * entrances (pink, the village gold, a place green) and the kart (an arrow its way);
  * an online party's other players, a dot of their colour (on the rim when farther).
  * While a race is run on the island: that race's mini-map instead (its track, a dot
@@ -63,6 +65,7 @@ const SITE_DOTS: Record<IslandSite["kind"], string> = {
 export class HubMinimapComponent implements OnDestroy {
   private hub = inject(HubService);
   private multi = inject(MultiService);
+  private settings = inject(SettingsService).settings;
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
   private image: HTMLImageElement | null = null;
@@ -111,22 +114,36 @@ export class HubMinimapComponent implements OnDestroy {
       this.image.src = this.hub.islandAsset(info.minimap);
     }
     const w = canvas.width;
+    const c = w / 2;
     const scale = w / (VIEW_RADIUS * 2);
+    const heading = (at.rotation * Math.PI) / 180;
+    // (turning with the kart: the map turned about the kart, its way up — the
+    // rotation 0 is south, so heading − π)
+    const turn = this.settings().minimapTurn === "kart" ? heading - Math.PI : 0;
     ctx.fillStyle = "#2a5f99";
     ctx.fillRect(0, 0, w, w);
+    ctx.save();
+    if (turn) {
+      ctx.translate(c, c);
+      ctx.rotate(turn);
+      ctx.translate(-c, -c);
+    }
+    // (turned: the square drawn wider, its corners never bare)
+    const reach = turn ? VIEW_RADIUS * Math.SQRT2 : VIEW_RADIUS;
+    const pad = (reach - VIEW_RADIUS) * scale;
     if (this.image.complete && this.image.naturalWidth > 0) {
       const s = info.minimapScale;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
         this.image,
-        (at.x - VIEW_RADIUS) / s,
-        (at.y - VIEW_RADIUS) / s,
-        (VIEW_RADIUS * 2) / s,
-        (VIEW_RADIUS * 2) / s,
-        0,
-        0,
-        w,
-        w
+        (at.x - reach) / s,
+        (at.y - reach) / s,
+        (reach * 2) / s,
+        (reach * 2) / s,
+        -pad,
+        -pad,
+        w + pad * 2,
+        w + pad * 2
       );
     }
     const toCanvas = (x: number, y: number): [number, number] => [
@@ -135,7 +152,7 @@ export class HubMinimapComponent implements OnDestroy {
     ];
     for (const site of info.sites) {
       const [sx, sy] = toCanvas(site.x, site.y);
-      if (sx < -10 || sy < -10 || sx > w + 10 || sy > w + 10) {
+      if (Math.hypot(sx - c, sy - c) > c + 10) {
         continue;
       }
       ctx.beginPath();
@@ -148,7 +165,6 @@ export class HubMinimapComponent implements OnDestroy {
     }
     // An online party's players: their colour's dot (farther: on the rim, smaller)
     if (this.multi.active()) {
-      const c = w / 2;
       for (const spot of this.multi.spots()) {
         let [sx, sy] = toCanvas(spot.x, spot.y);
         const dx = sx - c;
@@ -168,11 +184,12 @@ export class HubMinimapComponent implements OnDestroy {
         ctx.stroke();
       }
     }
-    // The kart: an arrow its way (rotation 0: south, 90: east)
-    const angle = (at.rotation * Math.PI) / 180;
+    ctx.restore();
+    this.drawNorth(ctx, w, turn);
+    // The kart: an arrow its way (rotation 0: south, 90: east; turned: up)
+    const angle = turn ? Math.PI : heading;
     const dx = Math.sin(angle);
     const dy = Math.cos(angle);
-    const c = w / 2;
     const r = w * 0.06;
     ctx.beginPath();
     ctx.moveTo(c + dx * r * 1.4, c + dy * r * 1.4);
@@ -186,6 +203,28 @@ export class HubMinimapComponent implements OnDestroy {
     ctx.strokeStyle = "#ff4fa0";
     ctx.stroke();
   };
+
+  /** The north: an « N » in a dark round on the rim, where the north is */
+  private drawNorth(ctx: CanvasRenderingContext2D, w: number, turn: number) {
+    const c = w / 2;
+    const rim = c * 0.8;
+    // (north, (0, −1) on the map, turned as the map is)
+    const x = c + Math.sin(turn) * rim;
+    const y = c - Math.cos(turn) * rim;
+    const r = w * 0.075;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#08121d";
+    ctx.fill();
+    ctx.lineWidth = w * 0.014;
+    ctx.strokeStyle = "#ffc83d";
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 ${Math.round(r * 1.25)}px "Exo 2", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("N", x, y + r * 0.06);
+  }
 
   /** A race on the island: its track (drawn once), its karts where they are */
   private drawRace(

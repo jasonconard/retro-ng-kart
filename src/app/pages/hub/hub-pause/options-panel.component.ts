@@ -82,6 +82,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   retroPixels: "Retro pixels",
   showFps: "Frames per second",
   showMinimap: "Minimap",
+  minimapTurn: "Minimap orientation",
   showSpeedometer: "Speedometer",
   cameraShake: "Camera shake",
   speedEffect: "Speed effect",
@@ -107,6 +108,8 @@ const EN_CHOICES: Record<string, string> = {
   Petits: "Small",
   Moyens: "Medium",
   Grands: "Large",
+  "Nord en haut": "North up",
+  "Tourne avec le kart": "Turns with the kart",
 };
 
 const byKey = (key: SettingRow["key"]) =>

@@ -166,6 +166,17 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       group: "Confort",
     },
     {
+      key: "minimapTurn",
+      kind: "choice",
+      icon: "compass",
+      name: "Orientation de la mini-map",
+      sub: "Sur l'île : le nord en haut, ou la carte qui tourne avec le kart",
+      options: [
+        { value: "north", label: "Nord en haut" },
+        { value: "kart", label: "Tourne avec le kart" },
+      ],
+    },
+    {
       key: "showSpeedometer",
       kind: "toggle",
       icon: "gauge",

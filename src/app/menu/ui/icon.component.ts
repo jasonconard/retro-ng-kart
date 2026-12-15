@@ -7,6 +7,7 @@ import {
 import {
   LucideAnchor,
   LucideMedal,
+  LucideCompass,
   LucideTimerOff,
   LucideBiohazard,
   LucideBomb,
@@ -106,6 +107,7 @@ const ICONS: Record<string, LucideIcon> = {
   "volume-2": LucideVolume2,
   languages: LucideLanguages,
   medal: LucideMedal,
+  compass: LucideCompass,
   "timer-off": LucideTimerOff,
   music: LucideMusic,
   "volume-x": LucideVolumeX,
