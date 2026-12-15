@@ -4,6 +4,7 @@ import { SettingsService } from "./shared/services/settings.service";
 import { MenuMusicService } from "./shared/services/menu-music.service";
 import { MenuSfxService } from "./shared/services/menu-sfx.service";
 import { AppVisibilityService } from "./shared/services/app-visibility.service";
+import { I18nService } from "./shared/i18n/i18n.service";
 import { UpdatePromptComponent } from "./shared/update-prompt/update-prompt.component";
 
 @Component({
@@ -17,6 +18,8 @@ export class AppComponent {
   constructor() {
     // The settings applied from the start (the sound's volumes)
     inject(SettingsService);
+    // The language chosen (the page's lang follows)
+    inject(I18nService);
     // The menus' music, following the screens
     inject(MenuMusicService);
     // The menus' sound effects (cursor, confirm, back)

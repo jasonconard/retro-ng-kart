@@ -1,94 +1,88 @@
 import { TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { signal } from "@angular/core";
 import { TitleComponent } from "./title.component";
 import { MenuStateService } from "../../menu/menu-state.service";
-import { Driver } from "../../engine/models/driver";
 import {
   AppUpdateService,
   UpdateState,
 } from "../../shared/services/app-update.service";
+import { SettingsService } from "../../shared/services/settings.service";
+import { GameMode } from "../../engine/models/rules";
+import { AudioService } from "../../engine/services/audio.service";
 
 describe("TitleComponent", () => {
-  it("shows the six modes, each leading to its first menu", async () => {
-    const driver = new Driver({
-      id: "test",
-      name: "Test",
-      sprite: { url: "sprite.png", mat: null },
-      mainColor: "#fff",
-    });
+  afterEach(() => vi.useRealTimers());
+
+  async function create(known: boolean, update?: object) {
+    const state = { known: signal(known), mode: signal(GameMode.race) };
     await TestBed.configureTestingModule({
       imports: [TitleComponent],
       providers: [
         provideRouter([]),
-        { provide: MenuStateService, useValue: { driver: signal(driver) } },
+        { provide: MenuStateService, useValue: state },
+        { provide: AudioService, useValue: { setVolumes: vi.fn() } },
+        ...(update ? [{ provide: AppUpdateService, useValue: update }] : []),
       ],
     }).compileComponents();
-
+    TestBed.inject(SettingsService).update({ language: "fr" });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
     const fixture = TestBed.createComponent(TitleComponent);
     await fixture.whenStable();
-    const entries: HTMLAnchorElement[] = [
-      ...fixture.nativeElement.querySelectorAll(".mode-card"),
-    ];
+    return { fixture, navigate, state };
+  }
 
-    expect(
-      entries.map((a) => a.querySelector(".mode-label").textContent)
-    ).toEqual(["Course", "Coupe", "Sandbox", "Défi", "Arène", "Île"]);
-    expect(entries.map((a) => a.getAttribute("href"))).toEqual([
-      "/pilote/race",
-      "/pilote/cup",
-      "/pilote/sandbox",
-      "/defis",
-      "/arene/mode",
-      "/pilote/hub",
-    ]);
-    // (no update: nothing shown)
+  it("shows Press Start; the first time it leads to the garage", async () => {
+    const { fixture, navigate } = await create(false);
+    const start = fixture.nativeElement.querySelector(".press-start");
+    expect(start.textContent).toContain("Press Start");
     expect(fixture.nativeElement.querySelector(".title-update")).toBeNull();
+
+    vi.useFakeTimers();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    vi.runAllTimers();
+    expect(navigate).toHaveBeenCalledWith(["/pilote", GameMode.hub]);
   });
 
-  it("shows a new version's download, then its restart once put off", async () => {
+  it("takes a known player straight to the island", async () => {
+    const { fixture, navigate, state } = await create(true);
+    vi.useFakeTimers();
+    fixture.nativeElement.querySelector(".title-screen").click();
+    vi.runAllTimers();
+    expect(navigate).toHaveBeenCalledWith(["/hub"]);
+    expect(state.mode()).toBe(GameMode.hub);
+  });
+
+  it("puts a new version in Press Start's place until it is installed", async () => {
     const update = {
       state: signal<UpdateState>("downloading"),
+      next: signal("0.2.0"),
       putOff: signal(false),
       restart: vi.fn(),
     };
-    await TestBed.configureTestingModule({
-      imports: [TitleComponent],
-      providers: [
-        provideRouter([]),
-        { provide: MenuStateService, useValue: { driver: signal(driver()) } },
-        { provide: AppUpdateService, useValue: update },
-      ],
-    }).compileComponents();
-    const fixture = TestBed.createComponent(TitleComponent);
-    await fixture.whenStable();
-    const chip = () =>
+    const { fixture, navigate } = await create(false, update);
+    const card = () =>
       fixture.nativeElement.querySelector(".title-update") as HTMLElement;
 
-    expect(chip().textContent).toContain(
-      "Nouvelle version en cours de téléchargement"
-    );
-    expect(chip().querySelector(".update-bar")).not.toBeNull();
+    expect(card().textContent).toContain("Mise à jour en cours");
+    expect(card().textContent).toContain("0.2.0");
+    expect(fixture.nativeElement.querySelector(".press-start")).toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+    await new Promise((done) => setTimeout(done, 350));
+    expect(navigate).not.toHaveBeenCalled();
 
-    // Ready: the offer on the screen (the update prompt), nothing here
     update.state.set("ready");
     await fixture.whenStable();
-    expect(chip()).toBeNull();
-
-    // "Plus tard": the restart here
-    update.putOff.set(true);
-    await fixture.whenStable();
-    expect(chip().textContent).toContain("Nouvelle version prête");
-    chip().click();
+    expect(card().textContent).toContain("Nouvelle version prête");
+    card().querySelector<HTMLButtonElement>(".update-install")!.click();
     expect(update.restart).toHaveBeenCalled();
   });
-});
 
-function driver() {
-  return new Driver({
-    id: "test",
-    name: "Test",
-    sprite: { url: "sprite.png", mat: null },
-    mainColor: "#fff",
+  it("speaks English when chosen", async () => {
+    const { fixture } = await create(false);
+    TestBed.inject(SettingsService).update({ language: "en" });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain("Tap the screen");
   });
-}
+});

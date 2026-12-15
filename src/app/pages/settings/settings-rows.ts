@@ -86,6 +86,18 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
   ],
   display: [
     {
+      key: "language",
+      kind: "choice",
+      icon: "languages",
+      name: "Langue · Language",
+      sub: "Textes et menus du jeu",
+      group: "Langue",
+      options: [
+        { value: "fr", label: "Français" },
+        { value: "en", label: "English" },
+      ],
+    },
+    {
       key: "fullscreen",
       kind: "toggle",
       icon: "maximize",

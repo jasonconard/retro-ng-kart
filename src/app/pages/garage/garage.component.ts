@@ -209,6 +209,9 @@ export class GarageComponent {
       [GameMode.cup]: ["/coupes"],
       [GameMode.hub]: ["/hub"],
     };
+    if (this.mode() === GameMode.hub) {
+      this.state.rememberPlayer();
+    }
     this.router.navigate(next[this.mode()] ?? ["/circuit", this.mode()]);
   }
 

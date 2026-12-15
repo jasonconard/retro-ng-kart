@@ -12,9 +12,19 @@ const STORAGE_KEY = "retro-ng-kart.settings.v1";
 export type Quality = "low" | "normal" | "high";
 export type WeatherLevel = "normal" | "light" | "off";
 export type ButtonSize = "small" | "medium" | "large";
+export type Language = "fr" | "en";
+export const LANGUAGES: Language[] = ["fr", "en"];
+
+/** The browser's language when it is one of the game's (else French) */
+export function browserLanguage(): Language {
+  const lang = (typeof navigator !== "undefined" && navigator.language) || "fr";
+  return lang.toLowerCase().startsWith("en") ? "en" : "fr";
+}
 
 /** The player's settings, kept in the browser */
 export interface Settings {
+  /** The game's texts (Roam Riders and its slogan stay in English) */
+  language: Language;
   /** Volumes, 0 to 10 */
   masterVolume: number;
   musicVolume: number;
@@ -54,6 +64,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: browserLanguage(),
   masterVolume: 10,
   musicVolume: 8,
   effectsVolume: 8,
@@ -190,6 +201,9 @@ export class SettingsService {
       10,
       Math.max(1, Math.round(result.stickSensitivity))
     );
+    if (!LANGUAGES.includes(result.language)) {
+      result.language = DEFAULT_SETTINGS.language;
+    }
     if (!(result.quality in QUALITY_PIXEL_RATIO)) {
       result.quality = DEFAULT_SETTINGS.quality;
     }

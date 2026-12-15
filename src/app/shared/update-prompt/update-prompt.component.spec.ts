@@ -24,6 +24,7 @@ describe("UpdatePromptComponent", () => {
         provideRouter([
           { path: "", component: EmptyComponent },
           { path: "course", component: EmptyComponent },
+          { path: "parametres", component: EmptyComponent },
         ]),
         {
           provide: SwUpdate,
@@ -51,7 +52,12 @@ describe("UpdatePromptComponent", () => {
     fixture.detectChanges();
     expect(dialog()).toBeNull();
 
+    // (the title screen shows it in Press Start's place)
     await router.navigateByUrl("/");
+    await fixture.whenStable();
+    expect(dialog()).toBeNull();
+
+    await router.navigateByUrl("/parametres");
     await fixture.whenStable();
     expect(dialog().textContent).toContain("9.9.9");
 

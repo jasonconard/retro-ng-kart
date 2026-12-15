@@ -160,6 +160,62 @@ function loadDifficultyId(): string {
   return "cc100";
 }
 
+/** The player: the driver and the loadouts chosen, kept in the browser */
+export const PLAYER_STORAGE_KEY = "retro-ng-kart.player.v1";
+
+interface SavedPlayer {
+  /** The driver's id */
+  driver?: string;
+  /** The garage passed once (the title screen then goes straight to the island) */
+  known?: boolean;
+  loadouts?: Partial<Record<GameMode, Loadout>>;
+}
+
+/** The player kept in the browser ({} when none or unreadable) */
+function loadPlayer(): SavedPlayer {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(PLAYER_STORAGE_KEY) ?? "null"
+    );
+    return saved && typeof saved === "object" ? (saved as SavedPlayer) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** A saved loadout, its unknown parts replaced by the defaults */
+function cleanLoadout(saved: unknown): Loadout | null {
+  if (!saved || typeof saved !== "object") {
+    return null;
+  }
+  const value = saved as Partial<Loadout>;
+  const known = (list: GaragePart[], id: unknown, fallback: string) =>
+    typeof id === "string" && list.some((part) => part.id === id)
+      ? id
+      : fallback;
+  const effects = { ...DEFAULT_EFFECTS };
+  for (const id of EFFECT_ORDER) {
+    const effect = value.effects?.[id];
+    if (
+      effect &&
+      typeof effect.on === "boolean" &&
+      typeof effect.color === "string"
+    ) {
+      effects[id] = { on: effect.on, color: effect.color };
+    }
+  }
+  return {
+    vehicle: known(VEHICLES, value.vehicle, DEFAULT_LOADOUT.vehicle),
+    gadget: known(
+      [NO_PART, ...KART_GADGETS, ...COMBAT_GADGETS],
+      value.gadget,
+      DEFAULT_LOADOUT.gadget
+    ),
+    tyres: known(TYRES, value.tyres, DEFAULT_LOADOUT.tyres),
+    effects,
+  };
+}
+
 /**
  * Choices made in the menus, kept while the app runs; the cylinder class is also kept
  * in the browser (as the settings), for the island and the races started from it.
@@ -169,12 +225,24 @@ export class MenuStateService {
   private driverService = inject(DriverService);
   private progress = inject(ProgressService);
 
+  private readonly saved = loadPlayer();
   readonly mode = signal<GameMode>(GameMode.race);
   readonly driver = signal<Driver>(
-    this.findDriver(this.driverService.currentDriver?.id)
+    this.findDriver(this.saved.driver ?? this.driverService.currentDriver?.id)
   );
   /** One loadout per mode */
-  private readonly loadouts = signal<Partial<Record<GameMode, Loadout>>>({});
+  private readonly loadouts = signal<Partial<Record<GameMode, Loadout>>>(
+    Object.fromEntries(
+      Object.entries(this.saved.loadouts ?? {})
+        .map(([mode, loadout]) => [mode, cleanLoadout(loadout)])
+        .filter(([, loadout]) => loadout)
+    )
+  );
+  /** The player passed the garage once: the title screen goes to the island */
+  readonly known = signal(
+    !!this.saved.known &&
+      this.driverService.drivers().some((d) => d.id === this.saved.driver)
+  );
   readonly circuitId = signal(CIRCUITS[0].id);
   readonly arenaId = signal(ARENAS[0].id);
   readonly arenaGame = signal<ArenaGame>("battle");
@@ -268,6 +336,18 @@ export class MenuStateService {
         // (private browsing: kept for the session)
       }
     });
+    effect(() => {
+      const player: SavedPlayer = {
+        driver: this.driver()?.id,
+        known: this.known(),
+        loadouts: this.loadouts(),
+      };
+      try {
+        localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify(player));
+      } catch {
+        // (private browsing: kept for the session)
+      }
+    });
   }
 
   /** Locked for the current mode (see isLocked) */
@@ -316,6 +396,11 @@ export class MenuStateService {
   /** The driver (with its parts) used by the next race */
   commitDriver() {
     this.driverService.selectDriver(this.preparedDriver());
+  }
+
+  /** The garage passed: the next launches go straight to the island */
+  rememberPlayer() {
+    this.known.set(true);
   }
 
   /** The original driver (without the parts) from its id */

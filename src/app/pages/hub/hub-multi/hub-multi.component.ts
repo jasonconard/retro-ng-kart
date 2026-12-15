@@ -262,7 +262,7 @@ export class HubMultiComponent implements OnDestroy {
   async share() {
     try {
       await navigator.share({
-        title: "Retro NG Kart",
+        title: "Roam Riders",
         text: `Rejoins ma partie sur l'île : code ${this.multi.code()}`,
         url: this.multi.link(),
       });

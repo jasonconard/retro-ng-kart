@@ -11,7 +11,7 @@ import { AppUpdateService } from "../services/app-update.service";
 
 /** The screens where the offer waits (a race, a fight, the island: never mid-drive) */
 const BUSY =
-  /^\/(course|sandbox|hub|arene\/combat|coupes\/[^/]+|defis(?:\/[^/]+){2})$/;
+  /^\/(|course|sandbox|hub|arene\/combat|coupes\/[^/]+|defis(?:\/[^/]+){2})$/;
 
 /**
  * Offers the new version of the game, once downloaded (AppUpdateService), on a menu

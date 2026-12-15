@@ -66,6 +66,7 @@ import {
   LucideMove,
   LucideMonitor,
   LucideGamepad2,
+  LucideLanguages,
   LucideDatabase,
   LucideKeyboard,
   LucideHardDriveDownload,
@@ -101,6 +102,7 @@ import {
 /** The icons of the menus, by the names used in the catalog and templates */
 const ICONS: Record<string, LucideIcon> = {
   "volume-2": LucideVolume2,
+  languages: LucideLanguages,
   music: LucideMusic,
   "volume-x": LucideVolumeX,
   maximize: LucideMaximize,

@@ -1,0 +1,100 @@
+// Roam Riders: the "neon garage" style of the new interface (see design/roam-riders.pen,
+// page « 1 · Charte »). Dark bevelled panels, cyan lines, gold accents, Exo 2.
+
+$rr-bg: #08121d;
+$rr-bg-2: #0e1c2c;
+$rr-panel: #132a40;
+$rr-panel-2: #1a3754;
+$rr-line: #2a5277;
+$rr-line-2: #2f6a94;
+$rr-cyan: #35d6ff;
+$rr-cyan-dim: #1c7fa6;
+$rr-gold: #ffc83d;
+$rr-gold-2: #ff9f1c;
+$rr-text: #eaf6ff;
+$rr-text-2: #9cb9d1;
+$rr-text-3: #5f7f9c;
+$rr-ink: #1b1206;
+$rr-red: #ff4f5e;
+$rr-green: #4be38b;
+
+$rr-font: "Exo 2", "Space Grotesk", sans-serif;
+
+$rr-gold-grad: linear-gradient(180deg, #ffe27a 0%, $rr-gold 45%, $rr-gold-2 100%);
+$rr-panel-grad: linear-gradient(
+  180deg,
+  rgba(26, 55, 84, 0.95) 0%,
+  rgba(13, 29, 46, 0.95) 100%
+);
+
+/** The display face: heavy, italic */
+@mixin rr-display($size) {
+  font-family: $rr-font;
+  font-size: $size;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.01em;
+}
+
+/** Small caps line above a title ("COLLINES SAKURA") */
+@mixin rr-eyebrow($color: $rr-cyan) {
+  font-family: $rr-font;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: $color;
+}
+
+/** Gold text (titles) */
+@mixin rr-gold-text {
+  background: $rr-gold-grad;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/** A dark bevelled panel with its cyan line */
+@mixin rr-panel {
+  background: $rr-panel-grad;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 16px 4px 16px;
+}
+
+/** The gold main button */
+@mixin rr-button-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  min-height: 48px;
+  border: 2px solid #fff1b8;
+  border-radius: 4px 12px 4px 12px;
+  background: $rr-gold-grad;
+  color: $rr-ink;
+  font-family: $rr-font;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/** The dark secondary button */
+@mixin rr-button-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  min-height: 44px;
+  border: 1.5px solid $rr-line;
+  border-radius: 4px 12px 4px 12px;
+  background: #0b1826;
+  color: $rr-text;
+  font-family: $rr-font;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  cursor: pointer;
+}

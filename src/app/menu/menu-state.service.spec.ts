@@ -4,6 +4,7 @@ import { Difficulty, GameMode } from "../engine/models/rules";
 import { KART_GADGETS, TYRES } from "./catalog";
 import {
   DIFFICULTY_STORAGE_KEY,
+  PLAYER_STORAGE_KEY,
   MenuStateService,
   DEFAULT_EFFECTS,
   STAT_LIMIT,
@@ -127,5 +128,34 @@ describe("the 3D look online", () => {
       "classique",
       null,
     ]);
+  });
+});
+
+describe("MenuStateService: the player kept", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("is unknown until the garage is passed, then remembered with its loadout", () => {
+    const state = TestBed.inject(MenuStateService);
+    expect(state.known()).toBe(false);
+    state.mode.set(GameMode.hub);
+    state.setLoadout({ tyres: "slicks" });
+    state.rememberPlayer();
+    TestBed.tick();
+
+    TestBed.resetTestingModule();
+    const again = TestBed.inject(MenuStateService);
+    again.mode.set(GameMode.hub);
+    expect(again.loadout().tyres).toBe("slicks");
+    expect(again.known()).toBe(again.driver() !== undefined);
+  });
+
+  it("ignores unknown saved parts", () => {
+    localStorage.setItem(
+      PLAYER_STORAGE_KEY,
+      JSON.stringify({ loadouts: { hub: { tyres: "nope", vehicle: 3 } } })
+    );
+    const state = TestBed.inject(MenuStateService);
+    state.mode.set(GameMode.hub);
+    expect(state.loadout().tyres).toBe("standard");
   });
 });

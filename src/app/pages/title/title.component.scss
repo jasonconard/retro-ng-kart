@@ -1,392 +1,194 @@
-@use "../../../styles/menu" as *;
+@use "../../../styles/rr" as *;
+
+:host {
+  display: block;
+  height: 100%;
+}
 
 .title-screen {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(380px, 520px) 1fr;
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas:
-    "logo hero"
-    "modes hero"
-    "foot foot";
-  gap: 28px 40px;
   height: 100%;
-  // (the safe areas: the status bar, the notch, the home bar)
-  padding: max(48px, calc(var(--safe-top) + 12px))
-    max(72px, calc(var(--safe-right) + 16px))
-    max(28px, calc(var(--safe-bottom) + 8px))
-    max(72px, calc(var(--safe-left) + 16px));
   overflow: hidden;
-  background: $bg;
-  font-family: $font-body;
+  background: $rr-bg;
+  color: $rr-text;
+  font-family: $rr-font;
+  cursor: pointer;
+  transition: opacity 0.28s ease;
+
+  &.leaving {
+    opacity: 0;
+  }
 }
 
-.title-sky {
+/** The illustration: the fox on the island (its kart kept in view when cropped) */
+.title-art {
+  position: absolute;
+  inset: 0;
+  background: url("/assets/img/roam/title.webp") 56% 70% / cover no-repeat;
+  animation: drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.07) translateX(-0.6%);
+  }
+}
+
+.title-shade {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba($bg, 0.96) 0%, rgba($bg, 0.8) 40%, rgba($bg, 0) 80%),
-    linear-gradient(180deg, rgba($bg, 0) 55%, $bg 100%),
-    url("../../../assets/img/menu/skyline.jpg") center / cover;
+    linear-gradient(180deg, rgba(8, 18, 29, 0.35) 0%, transparent 28%),
+    linear-gradient(0deg, rgba(8, 18, 29, 0.85) 0%, transparent 34%);
 }
 
-.title-menu {
-  display: contents;
-}
-
-.logo {
-  position: relative;
-  grid-area: logo;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.title-logo {
+  position: absolute;
+  top: calc(var(--safe-top) + 5vh);
+  left: 50%;
   margin: 0;
+  transform: translateX(-56%);
+  font-size: clamp(40px, 7.4vw, 120px);
+
+  app-rr-logo {
+    font-size: inherit;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.title-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(max(var(--safe-bottom), 16px) + 6vh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.press-start {
+  @include rr-display(clamp(34px, 5.6vw, 92px));
+  padding: 0 0.3em;
+  border: 0;
+  background: none;
+  color: #f2f8ff;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-
-  .logo-top {
-    color: $accent;
-    font-family: $font-pixel;
-    font-size: 22px;
-    letter-spacing: 10px;
-  }
-
-  .logo-main {
-    color: $text;
-    font-family: $font-display;
-    font-size: 64px;
-    font-weight: 900;
-    letter-spacing: -2px;
-    line-height: 1;
-  }
-
-  .logo-kart {
-    background: linear-gradient(90deg, $accent, $gold);
-    background-clip: text;
-    color: transparent;
-  }
-}
-
-.modes {
-  position: relative;
-  grid-area: modes;
-  display: flex;
-  flex-direction: column;
-  max-width: 460px;
-}
-
-// A row of the starting grid: the line above it (and below the last one)
-.mode-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 12px 0;
-  border-top: 1px solid $line;
-  color: #9e9ab5;
-  text-decoration: none;
+  text-shadow:
+    0 0 0.25em rgba(53, 214, 255, 0.85),
+    0 0.05em 0 $rr-ink;
   cursor: pointer;
-  transition: color 0.15s;
+  animation: blink 1.6s ease-in-out infinite;
+}
 
-  &:last-child {
-    border-bottom: 1px solid $line;
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
   }
-
-  // A small checkered flag, on the chosen row
-  .mode-flag {
-    flex: none;
-    width: 15px;
-    height: 20px;
-    margin-top: 6px;
-    background: repeating-conic-gradient($text 0 25%, $bg 0 50%) 0 0 / 10px 10px;
-    visibility: hidden;
+  50% {
+    opacity: 0.45;
   }
+}
 
-  .mode-text {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-  }
+.start-hints {
+  display: flex;
+  gap: 28px;
+  font-size: clamp(13px, 1.3vw, 20px);
+  font-weight: 600;
+  color: $rr-text-2;
 
-  .mode-label {
-    font-family: $font-display;
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.2;
-    transition: font-size 0.15s;
-  }
-
-  .mode-under {
-    display: none;
+  span {
+    display: inline-flex;
     align-items: center;
-    gap: 14px;
+    gap: 8px;
   }
-
-  .mode-bar {
-    flex: none;
-    width: 36px;
-    height: 3px;
-    background: $accent;
-  }
-
-  .mode-description {
-    color: $muted;
-    font-size: 15px;
-  }
-
-  .mode-index {
-    margin-top: 8px;
-    color: #5e5b74;
-    font-family: $font-pixel;
-    font-size: 11px;
-  }
-
-  &:hover,
-  &:focus-visible,
-  &:focus {
-    padding: 16px 0 14px;
-    color: $text;
-    outline: none;
-
-    .mode-flag {
-      visibility: visible;
-    }
-
-    .mode-label {
-      font-size: 34px;
-      font-weight: 800;
-    }
-
-    .mode-under {
-      display: flex;
-    }
-
-    .mode-index {
-      margin-top: 14px;
-      color: $accent;
-    }
-  }
-}
-
-.title-hero {
-  position: relative;
-  grid-area: hero;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-}
-
-.title-glow {
-  position: absolute;
-  width: 520px;
-  height: 420px;
-  max-width: 100%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba($accent, 0.35), rgba($accent, 0));
-}
-
-.title-driver {
-  --sprite-scale: 4;
-  width: 380px;
-  height: 340px;
-}
-
-.title-badge {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  border: 1px solid $line;
-  border-radius: 999px;
-  background: rgba($surface, 0.8);
-  color: $text;
-  font-size: 13px;
-  font-weight: 600;
-
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-  }
-}
-
-.title-foot {
-  position: relative;
-  grid-area: foot;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.credits {
-  margin: 0 230px 0 0;
-  color: $muted;
-  font-size: 12px;
-}
-
-// The settings: a round button, bottom right (on the footer's line)
-.title-settings {
-  position: absolute;
-  z-index: 5;
-  right: max(72px, calc(var(--safe-right) + 16px));
-  bottom: max(28px, calc(var(--safe-bottom) + 8px));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1.5px solid $line;
-  border-radius: 999px;
-  background: rgba($surface, 0.8);
-  color: $muted;
-  transition:
-    color 0.15s,
-    border-color 0.15s,
-    transform 0.3s;
-
   app-icon {
-    width: 18px;
-    height: 18px;
-  }
-
-  &:hover,
-  &:focus-visible {
-    border-color: $accent;
-    color: $text;
-    transform: rotate(60deg);
-    outline: none;
+    width: 1.2em;
+    height: 1.2em;
   }
 }
 
-// Install the game (PWA): a pill left of the settings
-.title-install {
-  position: absolute;
-  z-index: 5;
-  right: max(124px, calc(var(--safe-right) + 68px));
-  bottom: max(28px, calc(var(--safe-bottom) + 8px));
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border: 1.5px solid rgba($accent, 0.6);
-  border-radius: 999px;
-  background: rgba($accent, 0.12);
-  color: $text;
-  font-family: $font-body;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-  animation: install-in 500ms 600ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
-
-  app-icon {
-    width: 16px;
-    height: 16px;
-    color: $accent;
-  }
-
-  &:hover,
-  &:focus-visible {
-    border-color: $accent;
-    background: rgba($accent, 0.22);
-    outline: none;
-  }
-}
-
-@keyframes install-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
-// A new version: a small chip, top right (the download's bar, or the restart)
+/** A new version in place of Press Start */
 .title-update {
-  position: absolute;
-  z-index: 5;
-  top: calc(var(--safe-top) + 20px);
-  right: calc(var(--safe-right) + 72px);
+  @include rr-panel;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 300px;
-  padding: 8px 14px;
-  border: 1px solid $line;
-  border-radius: 12px;
-  background: rgba($surface, 0.85);
-  color: $muted;
-  font-family: $font-body;
-  font-size: 12px;
-  line-height: 1.3;
-  animation: install-in 400ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  align-items: center;
+  gap: 16px;
+  width: min(640px, calc(100vw - 32px));
+  padding: 16px 18px;
+  cursor: default;
 
   &.ready {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    border-color: rgba($gold, 0.6);
-    border-radius: 999px;
-    background: rgba($gold, 0.1);
-    color: $text;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      border-color 0.15s;
-
-    app-icon {
-      flex: none;
-      width: 14px;
-      height: 14px;
-      color: $gold;
-    }
-
-    &:hover,
-    &:focus-visible {
-      border-color: $gold;
-      background: rgba($gold, 0.2);
-      outline: none;
-    }
+    border-color: $rr-gold;
   }
 }
 
-// (a short label on phones)
-.update-label.short {
-  display: none;
+.update-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(53, 214, 255, 0.14);
+  color: $rr-cyan;
+
+  .ready & {
+    background: rgba(255, 200, 61, 0.16);
+    color: $rr-gold;
+  }
+  app-icon {
+    width: 24px;
+    height: 24px;
+  }
 }
 
-// The download's bar: no percentage known, a striped block running along (pixel steps)
+.update-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+  color: $rr-text-2;
+
+  b {
+    @include rr-display(20px);
+    color: $rr-text;
+  }
+}
+
 .update-bar {
   position: relative;
-  display: block;
   height: 6px;
+  margin-top: 6px;
   overflow: hidden;
-  border: 1px solid $line;
-  background: $bg;
+  border-radius: 3px;
+  background: #24405c;
 
   i {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
+    inset: 0 auto 0 0;
     width: 40%;
-    background: repeating-linear-gradient(
-      90deg,
-      $accent 0 4px,
-      $gold 4px 8px
-    );
-    animation: update-run 1.4s steps(20) infinite;
+    border-radius: 3px;
+    background: $rr-gold-grad;
+    animation: loading 1.3s ease-in-out infinite;
   }
 }
 
-@keyframes update-run {
+@keyframes loading {
   from {
     transform: translateX(-100%);
   }
@@ -395,407 +197,130 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .update-bar i {
-    animation-duration: 4s;
+.update-install {
+  @include rr-button-gold;
+  flex: none;
+  font-size: 15px;
+
+  app-icon {
+    width: 18px;
+    height: 18px;
   }
 }
 
-// (phones: portrait, top left above the logo; landscape, bottom left under the
-// driver)
-@media #{$portrait} {
-  .title-update {
-    top: calc(var(--safe-top) + 10px);
-    right: auto;
-    left: calc(var(--safe-left) + 16px);
-    max-width: calc(100% - 180px);
-    padding: 6px 10px;
-    font-size: 11px;
-    white-space: nowrap;
-
-    .update-label.long {
-      display: none;
-    }
-
-    .update-label.short {
-      display: inline;
-    }
-  }
+.credits {
+  position: absolute;
+  right: max(var(--safe-right), 16px);
+  bottom: max(var(--safe-bottom), 10px);
+  margin: 0;
+  font-size: 11px;
+  color: rgba(234, 246, 255, 0.45);
 }
 
-@media #{$landscape} {
-  .title-update {
-    top: auto;
-    right: auto;
-    bottom: calc(var(--safe-bottom) + 12px);
-    left: calc(var(--safe-left) + 48px);
-    max-width: 260px;
-    padding: 6px 10px;
-    font-size: 11px;
+.title-install {
+  position: absolute;
+  top: calc(var(--safe-top) + 16px);
+  right: max(var(--safe-right), 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  border-radius: 19px;
+  background: rgba(8, 18, 29, 0.7);
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
   }
 }
 
 .install-backdrop {
-  position: fixed;
-  z-index: 50;
+  position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(var(--safe-top) + 16px) max(16px, var(--safe-right))
-    max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
-  background: rgba($bg, 0.75);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 18, 29, 0.75);
+  cursor: default;
 }
 
 .install-help {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  max-width: 360px;
-  padding: 24px;
-  border: 1px solid $line;
-  border-radius: 24px;
-  background: $surface;
+  @include rr-panel;
+  width: min(420px, 100%);
+  padding: 22px;
   text-align: center;
 
   img {
-    width: 72px;
-    height: 72px;
-    border-radius: 16px;
+    width: 64px;
+    border-radius: 14px;
   }
-
   h3 {
-    margin: 0;
-    font-family: $font-display;
-    font-size: 20px;
+    @include rr-display(22px);
+    margin: 10px 0;
   }
-
   ol {
-    margin: 0;
+    margin: 0 0 16px;
     padding-left: 20px;
-    color: $muted;
-    font-size: 14px;
-    line-height: 1.7;
     text-align: left;
-
-    b {
-      color: $text;
-    }
+    line-height: 1.7;
+    color: $rr-text-2;
   }
 }
 
-// (phones: top right, next to the full screen button; the install: a round button)
-@media #{$portrait}, #{$landscape} {
-  .title-settings {
-    top: calc(var(--safe-top) + 10px);
-    right: max(58px, calc(var(--safe-right) + 12px));
-    bottom: auto;
-  }
+.install-ok {
+  @include rr-button-gold;
+  font-size: 15px;
+}
 
-  .title-install {
-    top: calc(var(--safe-top) + 10px);
-    right: max(106px, calc(var(--safe-right) + 60px));
-    bottom: auto;
+// ---- Phones held upright: a taller crop, the logo smaller, the hints on two lines ----
+@media (orientation: portrait) {
+  .title-art {
+    background-position: 58% 60%;
+  }
+  .title-logo {
+    top: calc(var(--safe-top) + 7vh);
+    transform: translateX(-50%);
+    font-size: clamp(34px, 11vw, 80px);
+  }
+  .press-start {
+    font-size: clamp(30px, 10vw, 72px);
+  }
+  .start-hints {
+    flex-wrap: wrap;
     justify-content: center;
-    width: 40px;
-    padding: 0;
-
-    span {
-      display: none;
-    }
+    gap: 8px 18px;
+    font-size: 12px;
   }
 }
 
-// ---- Phone, portrait: logo, driver, then the modes as big cards ----
-@media #{$portrait} {
-  .title-screen {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(120px, 1fr) auto auto;
-    grid-template-areas: "logo" "hero" "modes" "foot";
-    gap: 12px;
-    padding: calc(var(--safe-top) + 56px) max(16px, var(--safe-right))
-      max(20px, var(--safe-bottom)) max(16px, var(--safe-left));
+// ---- Phones held sideways: little height ----
+@media (orientation: landscape) and (max-height: 500px) {
+  .title-logo {
+    top: calc(var(--safe-top) + 3vh);
+    font-size: clamp(28px, 6vw, 56px);
   }
-
-  .title-sky {
-    background:
-      linear-gradient(180deg, rgba($bg, 0.6) 0%, rgba($bg, 0) 25%, $bg 62%),
-      url("../../../assets/img/menu/skyline.jpg") 40% 0 / auto 62% no-repeat;
+  .title-bottom {
+    bottom: calc(max(var(--safe-bottom), 8px) + 3vh);
+    gap: 6px;
   }
-
-  .logo {
-    .logo-top {
-      font-size: 14px;
-      letter-spacing: 6px;
-    }
-
-    .logo-main {
-      font-size: 40px;
-    }
+  .press-start {
+    font-size: clamp(26px, 6vw, 48px);
   }
-
-  .title-driver {
-    --sprite-scale: 2.6;
-    width: 240px;
-    height: 200px;
-  }
-
-  .title-badge {
-    display: none;
-  }
-
-  .modes {
-    max-width: none;
-  }
-
-  .title-foot .keys {
-    display: none;
+  .start-hints {
+    font-size: 12px;
   }
 }
 
-// ---- Touch screens (portrait and landscape): the same grid, smaller; the first
-// row flagged (no hover)
-@media #{$portrait}, #{$landscape} {
-  .mode-card {
-    padding: 10px 0;
-
-    .mode-label,
-    &:focus .mode-label,
-    &:hover .mode-label {
-      font-size: 18px;
-    }
-
-    .mode-under,
-    &:focus .mode-under,
-    &:hover .mode-under {
-      display: flex;
-    }
-
-    .mode-bar {
-      display: none;
-    }
-
-    .mode-description {
-      font-size: 12px;
-    }
-
-    &:hover,
-    &:focus {
-      padding: 10px 0;
-    }
-
-    &:first-child {
-      color: $text;
-
-      .mode-flag {
-        visibility: visible;
-      }
-
-      .mode-bar {
-        display: block;
-        width: 20px;
-      }
-
-      .mode-index {
-        color: $accent;
-      }
-    }
-  }
-}
-
-// ---- Phone, landscape: logo and driver on the left, the modes on the right ----
-@media #{$landscape} {
-  .title-screen {
-    grid-template-columns: 1fr minmax(280px, 340px);
-    grid-template-rows: auto 1fr;
-    grid-template-areas: "logo modes" "hero modes";
-    gap: 8px 24px;
-    padding: calc(var(--safe-top) + 16px) max(48px, var(--safe-right))
-      max(16px, var(--safe-bottom)) max(48px, var(--safe-left));
-  }
-
-  .title-sky {
-    background:
-      linear-gradient(90deg, rgba($bg, 0) 0%, rgba($bg, 0.85) 55%, $bg 100%),
-      url("../../../assets/img/menu/skyline.jpg") center / cover;
-  }
-
-  .logo {
-    .logo-top {
-      font-size: 12px;
-      letter-spacing: 5px;
-    }
-
-    .logo-main {
-      font-size: 34px;
-    }
-  }
-
-  .modes {
-    align-self: center;
-  }
-
-  // (short screen: only the flagged row tells what it is)
-  .mode-card:not(:first-child) .mode-under {
-    display: none;
-  }
-
-  .title-driver {
-    --sprite-scale: 2.2;
-    width: 220px;
-    height: 180px;
-  }
-
-  .title-badge,
-  .title-foot {
-    display: none;
-  }
-}
-
-// ---- Motion ----
-
-$spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
-
-// The city: slow zoom (the rain falls over it, app-rain)
-.title-sky {
-  animation: sky-zoom 30s ease-in-out infinite alternate;
-}
-
-@keyframes sky-zoom {
-  to {
-    transform: scale(1.08);
-  }
-}
-
-// The logo: "RETRO" flickers like a neon, "NG KART" drops and bounces
-.logo {
-  .logo-top {
-    animation: neon 4s 0.8s infinite;
-    text-shadow: 0 0 12px rgba($accent, 0.8);
-  }
-
-  .logo-main {
-    animation: logo-drop 700ms 100ms $spring both;
-  }
-
-  .logo-kart {
-    background: linear-gradient(90deg, $accent, $gold, $accent) 0 0 / 200% 100%;
-    background-clip: text;
-    animation: shimmer 4s linear infinite;
-  }
-}
-
-@keyframes neon {
-  0%,
-  18%,
-  22%,
-  25%,
-  53%,
-  57%,
-  100% {
-    opacity: 1;
-  }
-  20%,
-  24%,
-  55% {
-    opacity: 0.25;
-  }
-}
-
-@keyframes logo-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-60px) scale(1.2);
-  }
-}
-
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
-
-// The modes come in from the left, one after the other
-.mode-card {
-  animation: mode-in 500ms $spring both;
-
-  @for $i from 1 through 5 {
-    &:nth-child(#{$i}) {
-      animation-delay: #{250 + $i * 80}ms;
-    }
-  }
-
-  // The chosen row's flag waves in
-  &:hover .mode-flag,
-  &:focus .mode-flag {
-    animation: flag-in 300ms $spring;
-  }
-}
-
-@keyframes flag-in {
-  from {
-    transform: scale(0.4) rotate(-20deg);
-  }
-}
-
-@keyframes mode-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50px);
-  }
-}
-
-// The driver floats in the glow, which breathes
-.title-hero {
-  animation: hero-in 800ms 300ms $spring both;
-}
-
-@keyframes hero-in {
-  from {
-    opacity: 0;
-    transform: translateX(80px) scale(0.8);
-  }
-}
-
-.title-driver {
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes float {
-  50% {
-    transform: translateY(-12px);
-  }
-}
-
-.title-glow {
-  animation: glow 3s ease-in-out infinite;
-}
-
-@keyframes glow {
-  50% {
-    opacity: 0.65;
-    transform: scale(1.1);
-  }
-}
-
-.title-badge {
-  animation: badge-in 500ms 900ms $spring both;
-}
-
-@keyframes badge-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.8);
-  }
-}
-
-.title-foot {
-  animation: foot-in 500ms 700ms ease-out both;
-}
-
-@keyframes foot-in {
-  from {
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .title-art,
+  .press-start {
+    animation: none;
   }
 }

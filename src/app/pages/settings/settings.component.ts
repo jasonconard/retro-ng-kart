@@ -312,7 +312,7 @@ export class SettingsComponent implements OnDestroy {
       }
       this.notice.set("Sauvegarde chargée.");
     } catch {
-      this.notice.set("Ce fichier n'est pas une sauvegarde Retro NG Kart.");
+      this.notice.set("Ce fichier n'est pas une sauvegarde Roam Riders.");
     }
   }
 

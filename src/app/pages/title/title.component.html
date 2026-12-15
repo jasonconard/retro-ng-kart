@@ -1,104 +1,84 @@
-<div class="title-screen">
-  <div class="title-sky"><app-rain /></div>
+<div class="title-screen" [class.leaving]="leaving()" (click)="start()">
+  <div class="title-art" aria-hidden="true"></div>
+  <div class="title-shade" aria-hidden="true"></div>
 
-  <div class="title-hero">
-    <div class="title-glow"></div>
-    <app-driver-cell
-      class="title-driver"
-      [driver]="driver()"
-      [selected]="true"
-    ></app-driver-cell>
-    <span class="title-badge">
-      <span class="dot" [style.background]="driver().mainColor"></span>
-      {{ driver().name }} · ton pilote
-    </span>
+  <h1 class="title-logo">
+    <app-rr-logo />
+    <span class="sr-only">Roam Riders — Race Your Own Way</span>
+  </h1>
+
+  <div class="title-bottom">
+    @if (updating()) {
+      <!-- A new version: Press Start comes back once it is installed -->
+      <div
+        class="title-update"
+        [class.ready]="update.state() === 'ready'"
+        role="status"
+        (click)="$event.stopPropagation()"
+      >
+        <span class="update-icon">
+          <app-icon
+            [name]="update.state() === 'ready' ? 'check' : 'download'"
+          />
+        </span>
+        <span class="update-text">
+          <b>{{
+            (update.state() === "ready"
+              ? "title.updateReady"
+              : "title.updating"
+            ) | t
+          }}</b>
+          <span>{{ updateText() }}</span>
+          @if (update.state() === "downloading") {
+            <span class="update-bar" aria-hidden="true"><i></i></span>
+          }
+        </span>
+        @if (update.state() === "ready") {
+          <button
+            class="update-install"
+            type="button"
+            data-sfx="confirm"
+            (click)="update.restart()"
+          >
+            <app-icon name="rotate-ccw" />{{ "title.updateInstall" | t }}
+          </button>
+        }
+      </div>
+    } @else {
+      <button
+        class="press-start"
+        type="button"
+        (click)="$event.stopPropagation(); start()"
+      >
+        {{ "title.pressStart" | t }}
+      </button>
+      <div class="start-hints" aria-hidden="true">
+        <span><app-icon name="gamepad-2" />{{ "title.anyKey" | t }}</span>
+        <span><app-icon name="keyboard" />{{ "title.enter" | t }}</span>
+        <span><app-icon name="hand" />{{ "title.tap" | t }}</span>
+      </div>
+    }
   </div>
 
-  <div class="title-menu">
-    <h1 class="logo">
-      <span class="logo-top">Retro</span>
-      <span class="logo-main">NG <span class="logo-kart">Kart</span></span>
-    </h1>
-
-    <nav class="modes">
-      @for (mode of modes; track mode.mode) {
-        <!-- A starting grid: rows between thin lines, the chosen one flagged -->
-        <a #menuButton class="mode-card" [routerLink]="mode.link">
-          <span class="mode-flag" aria-hidden="true"></span>
-          <span class="mode-text">
-            <span class="mode-label">{{ mode.label }}</span>
-            <span class="mode-under">
-              <i class="mode-bar" aria-hidden="true"></i>
-              <span class="mode-description">{{ mode.description }}</span>
-            </span>
-          </span>
-          <span class="mode-index">{{ mode.index }}</span>
-        </a>
-      }
-    </nav>
-  </div>
-
-  <footer class="title-foot">
-    <div class="keys">
-      <span class="key-hint"><app-key-cap key="↑ ↓" /> Choisir</span>
-      <span class="key-hint"><app-key-cap key="↵" /> Valider</span>
-    </div>
-    <p class="credits">Musique : « Lap of Leisure », générée avec Suno</p>
-  </footer>
-
-  <!-- The settings (a round button: bottom right, top right on phones) -->
-  <a
-    class="title-settings"
-    routerLink="/parametres"
-    title="Paramètres"
-    aria-label="Paramètres"
-  >
-    <app-icon name="settings" />
-  </a>
+  <p class="credits">{{ "title.credits" | t }}</p>
 
   <!-- Install the game (PWA): the browser's dialog, or how to on an iPhone -->
   @if (pwa.available()) {
     <button
       class="title-install"
       type="button"
-      title="Installer le jeu"
-      (click)="install()"
+      [title]="'title.install' | t"
+      (click)="install($event)"
     >
-      <app-icon name="download" /><span>Installer le jeu</span>
+      <app-icon name="download" /><span>{{ "title.install" | t }}</span>
     </button>
-  }
-  <!-- A new version: downloading (no percentage known: a bar going on and on),
-       then ready, once its offer put off ("Plus tard") -->
-  @switch (update.state()) {
-    @case ("downloading") {
-      <div class="title-update" role="status">
-        <span class="update-label long">
-          Nouvelle version en cours de téléchargement…
-        </span>
-        <span class="update-label short">Mise à jour en cours…</span>
-        <span class="update-bar" aria-hidden="true"><i></i></span>
-      </div>
-    }
-    @case ("ready") {
-      @if (update.putOff()) {
-        <button
-          class="title-update ready"
-          type="button"
-          data-sfx="confirm"
-          (click)="update.restart()"
-        >
-          <app-icon name="rotate-ccw" />
-          <span class="update-label long">
-            Nouvelle version prête — redémarrer
-          </span>
-          <span class="update-label short">Redémarrer : nouvelle version</span>
-        </button>
-      }
-    }
   }
 
   @if (iosHelp()) {
-    <div class="install-backdrop" (click)="iosHelp.set(false)">
+    <div
+      class="install-backdrop"
+      (click)="$event.stopPropagation(); iosHelp.set(false)"
+    >
       <div
         class="install-help"
         role="dialog"
@@ -106,14 +86,14 @@
         (click)="$event.stopPropagation()"
       >
         <img src="assets/icons/icon-192x192.png" alt="" />
-        <h3 id="install-title">Installer Retro NG Kart</h3>
+        <h3 id="install-title">{{ "title.installTitle" | t }}</h3>
         <ol>
-          <li>Touche <b>Partager</b> en bas de Safari</li>
-          <li>Choisis <b>Sur l'écran d'accueil</b></li>
-          <li>Touche <b>Ajouter</b> : le jeu s'ouvre en plein écran</li>
+          <li [innerHTML]="'title.installStep1' | t"></li>
+          <li [innerHTML]="'title.installStep2' | t"></li>
+          <li [innerHTML]="'title.installStep3' | t"></li>
         </ol>
-        <button class="btn-primary" type="button" (click)="iosHelp.set(false)">
-          Compris
+        <button class="install-ok" type="button" (click)="iosHelp.set(false)">
+          {{ "title.installOk" | t }}
         </button>
       </div>
     </div>
