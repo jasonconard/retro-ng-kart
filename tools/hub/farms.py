@@ -6,13 +6,17 @@ a road and a windmill behind it; place_farms then gives each one:
 - its yard: haystacks between the barn and the windmill, a fenced paddock behind (the
   circuits' fence, a gate toward the barn) with a few animals in it (sheep, cows, pigs:
   one model, `livestock`, its variant the prop's 6th number), a vegetable garden by
-  the house (rows of `croprow` on dark soil);
+  the house (rows of `croprow` on dark soil; by draws of their own, a row of tomato
+  stakes, pumpkins, a scarecrow: `potager`'s variants, POTAGER);
 - its fields around: rectangular plots in a patchwork aligned on the barn (grass
   verges between them), each with its crop drawn in rows on the ground (golden wheat,
   pale yellow rapeseed, greyish mauve lavender, mid-brown ploughed earth, tender green
   cabbages: a soft toon palette, the rows only a little lighter than their furrows),
   the cabbage plots planted with low `croprow`s along some of their rows (seen up
-  close only: the small things' range). They are painted by ground decals
+  close only: the small things' range). A share of the wheat, rapeseed and ploughed
+  plots turned to tall crops by draws of their own (TALL_CROPS: maize, a green maze
+  taller than the kart, more often the far and the large plots; sunflowers, their
+  heads all turned east), grown in relief as the others (hub-crops.ts); They are painted by ground decals
   (hub-decals.ts, as the circuits' ground): one image per group of nearby farms,
   transparent outside the plots, so the meadow's ground and relief stay as they are.
   The paddocks are painted too (grazed grass). The decals are `bare`: no wild grass
@@ -61,6 +65,27 @@ CROPS = [
     ("ploughed", 1.5, (152, 118, 86), (134, 102, 74), 6, 10),
     ("greens", 2.0, (140, 184, 98), (124, 160, 88), 7, 12),
 ]
+#: The tall crops a share of the plots is turned to (by draws of their own, the
+#: others' kept): (name, row colour, furrow colour, row px, period px), the crops
+#: they may replace, the share turned (maize: on a plot at least TALL_FAR px from the
+#: barn or TALL_LARGE px² large, less elsewhere)
+TALL_CROPS = [
+    ("maize", (122, 158, 74), (128, 108, 74), 7, 16),
+    ("sunflower", (204, 184, 76), (122, 146, 72), 7, 16),
+]
+TALL_FROM = ("wheat", "rapeseed", "ploughed")
+MAIZE_SHARE = (0.24, 0.1)
+SUNFLOWER_SHARE = 0.16
+TALL_FAR = 320
+TALL_LARGE = 26000
+#: The vegetable gardens' own pieces (`potager`'s variants, a bit each: hub-props.ts):
+#: tomato stakes along x (16 long, as a croprow), pumpkins, a scarecrow facing +y;
+#: the share of the farm gardens given each (their back row of stakes, the front
+#: row's last head pumpkins, a scarecrow between the rows)
+POTAGER = {"tomatoes": 1, "pumpkins": 2, "scarecrow": 4}
+FARM_TOMATOES = 0.5
+FARM_PUMPKINS = 0.45
+FARM_SCARECROW = 0.4
 #: The rows painted on the decal: their contrast (a share of the crop's row-to-furrow
 #: difference, round the field's mean: seen up close, the rows a gentle ribbing, not
 #: stripes), each texel's grain (+/- share of its colour)
@@ -120,7 +145,7 @@ class Frame:
 
 
 def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
-                prop_types, cell, n_decals, seed):
+                prop_types, cell, n_decals, seed, own_seed):
     """The farms around each barn (`barns`: (x, y, rot, windmill (x, y) or None);
     `try_place(kind, x, y, rot, scale, allowed biomes, road clear, max slope)`: the
     village's buildings' placement, flattening the ground; `n_decals`: the decals left
@@ -128,15 +153,18 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
     fields' decals [(RGBA image, x px, y px, side px)] and the cells the yards and the
     fields take (to mark in `taken` later), and the sown plots [crop, origin x, y,
     along the rows x, y, across them x, y, a0, a1 (along), b0, b1 (across), the rows'
-    period, a row's width (px)] (island.json's "fields": hub-crops.ts)"""
+    period, a row's width (px)] (island.json's "fields": hub-crops.ts). `own_seed`: the
+    tall crops' and the gardens' pieces' draws (the others as they were)"""
     H, W = taken.shape
     mine = np.zeros_like(taken)
     rng = np.random.default_rng(seed)
+    tall_rng = np.random.default_rng(own_seed)
     meadow = names.index("meadow")
     biome = fin["biome"]
     road_px = fin["road_dist"] * cell
     props = []
-    counts = {"house": 0, "haystack": 0, "livestock": 0, "fence": 0, "croprow": 0}
+    counts = {"house": 0, "haystack": 0, "livestock": 0, "fence": 0, "croprow": 0,
+              "potager": 0}
 
     def cells_in(points):
         """The cells (j, i) whose centre is inside a convex quad (map px, in order)"""
@@ -205,12 +233,28 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
                 garden = q
                 mine[jj, ii] = True
                 owner[jj, ii] = len(farms)
+                # (its back row tomato stakes, its front row's last head pumpkins, a
+                # scarecrow between the rows: draws of their own)
+                tomatoes = tall_rng.uniform() < FARM_TOMATOES
+                pumpkins = tall_rng.uniform() < FARM_PUMPKINS
+                scarecrow = tall_rng.uniform() < FARM_SCARECROW
+                row_rot = math.degrees(math.atan2(-f.side[1], f.side[0]))
                 for k, dv in enumerate((-16, 0, 16)):
                     for du in (-26, 0, 26):
                         cx, cy = f.at(gu + du, gv + dv)
-                        put("croprow", cx, cy, 70 + rng.uniform(0, 12),
-                            math.degrees(math.atan2(-f.side[1], f.side[0])),
-                            (k + rng.integers(2)) % 4)
+                        scale = 70 + rng.uniform(0, 12)
+                        variant = (k + rng.integers(2)) % 4
+                        if tomatoes and k == 2:
+                            put("potager", cx, cy, scale, row_rot, POTAGER["tomatoes"])
+                        elif pumpkins and k == 0 and du == 26:
+                            put("potager", cx, cy, scale, row_rot + 180,
+                                POTAGER["pumpkins"])
+                        else:
+                            put("croprow", cx, cy, scale, row_rot, variant)
+                if scarecrow:
+                    cx, cy = f.at(gu + tall_rng.uniform(-14, 14), gv + 8)
+                    put("potager", cx, cy, tall_rng.uniform(80, 95),
+                        (f.rot + 180 + tall_rng.uniform(-30, 30)) % 360, POTAGER["scarecrow"])
         # Haystacks between the barn and the windmill
         for u, v in HAYSTACK_SPOTS[:rng.integers(2, 5)]:
             u, v = u + rng.uniform(-8, 8), v + rng.uniform(-8, 8)
@@ -299,9 +343,20 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
                 if sowable.mean() < PLOT_FREE:
                     continue
                 owner[cj[sowable], ci[sowable]] = n
-                plots.append((n, q, CROPS[crop][2:], (u1 - u0) >= (v1 - v0), f))
-                sown_plots.append((n, CROPS[crop][0], f, u0, u1, v0, v1,
-                                   (u1 - u0) >= (v1 - v0), CROPS[crop][4:]))
+                # (a share turned to a tall crop: draws of their own, the others' kept)
+                sort = CROPS[crop]
+                turn = tall_rng.uniform()
+                if sort[0] in TALL_FROM:
+                    maize = MAIZE_SHARE[0] if math.hypot(cu, cv) > TALL_FAR or \
+                        (u1 - u0) * (v1 - v0) > TALL_LARGE else MAIZE_SHARE[1]
+                    if turn < maize:
+                        sort = (TALL_CROPS[0][0], 0) + TALL_CROPS[0][1:]
+                    elif turn < maize + SUNFLOWER_SHARE:
+                        sort = (TALL_CROPS[1][0], 0) + TALL_CROPS[1][1:]
+                counts[sort[0]] = counts.get(sort[0], 0) + 1
+                plots.append((n, q, sort[2:], (u1 - u0) >= (v1 - v0), f))
+                sown_plots.append((n, sort[0], f, u0, u1, v0, v1,
+                                   (u1 - u0) >= (v1 - v0), sort[4:]))
                 if CROPS[crop][0] == "greens":
                     rows.append((n, f, u0, u1, v0, v1, (u1 - u0) >= (v1 - v0)))
             u += w
@@ -419,7 +474,7 @@ def place_farms(barns, fin, names, taken, blocked, try_place, sites, site_clear,
     for x, y, scale, rot, kind in planted:
         put("croprow", x, y, scale, rot, kind)
     # The fields' plots for the crops in relief (hub-crops.ts: wheat's ears, rapeseed,
-    # lavender grown along their painted rows, near the kart), in the order sown: a
+    # lavender, maize, sunflowers grown along their painted rows, near the kart), in the order sown: a
     # point within two plots is the first one's (the decal paints its owner's)
     fields = []
     for n, crop, f, u0, u1, v0, v1, along_u, (row_px, period) in sown_plots:

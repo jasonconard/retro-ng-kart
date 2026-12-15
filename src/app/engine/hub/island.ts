@@ -905,6 +905,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the open lands' places' pieces, open_lands.py: their variants' own,
   // SOLID_VARIANTS, the diner here)
   opensite: [12, 6.5],
+  // (the vegetable gardens' own pieces, farms.py: their variants' own, SOLID_VARIANTS,
+  // the scarecrow's post here)
+  potager: 0.8,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1160,6 +1163,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (the fords' marks on the banks: the stakes stop nothing, the cairn hardly: its
   // foot; the garden's own pieces, SOLID_PROPS')
   gardenprop: { 1: 1.5, 2: 1.5, 4: 1.5, 8: 1.5, 16: 0, 32: 3.4 },
+  // (the vegetable gardens' tomato stakes and pumpkins driven through, their
+  // scarecrow's post)
+  potager: { 1: 0, 2: 0, 4: 0.8 },
   // (the woods' birch clump, autumn tree, dead tree, fallen trunk along x, stump)
   woodland: { 1: 3, 2: 3, 4: 2.6, 8: [14, 3], 16: 3.2 },
   // (the ruined castle's curtain wall (its breach open into the courtyard), its keep

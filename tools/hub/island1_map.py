@@ -1476,7 +1476,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # hut, the volcano observatory and its mast: variants, open_lands.py)
               "opensite",
               # (the guinguette lake's ducks, moved in the shader: open_lands.py)
-              "duck"]
+              "duck",
+              # (the vegetable gardens' own pieces by the farms and the houses: tomato
+              # stakes, pumpkins, a scarecrow: variants, farms.py POTAGER, gardens.py)
+              "potager"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2070,14 +2073,14 @@ def place_buildings(data, fin):
     # own random numbers; the fields' decals exported with the circuits')
     farm_props, fin["farm_decals"], fin["farm_taken"], fin["farm_fields"] = place_farms(
         barns, fin, names, taken, blocked, try_place, site_pts, SITE_CLEAR, PROP_TYPES,
-        CELL, FIELD_DECALS, SEED + 2006)
+        CELL, FIELD_DECALS, SEED + 2006, SEED + 6300)
     # The village's and the hamlet's houses given a garden and a path to the road
     # (gardens.py: its own random numbers; the cells taken marked with the farms')
     homes = [p for p in out[village_from:village_to] if PROP_TYPES[p[0]] in HOUSES]
     garden_props, fin["garden_decals"], garden_taken = place_gardens(
         homes, (vx, vy, VILLAGE_SQUARE), fin, names, taken, blocked, fin["farm_taken"], PROP_TYPES, CELL,
         FOOTPRINTS, HUB_PROP_SCALE, footprint_cells,
-        GARDEN_DECALS + FIELD_DECALS - len(fin["farm_decals"]), SEED + 2017)
+        GARDEN_DECALS + FIELD_DECALS - len(fin["farm_decals"]), SEED + 2017, SEED + 6301)
     fin["farm_taken"] |= garden_taken
     out += farm_props + garden_props
 

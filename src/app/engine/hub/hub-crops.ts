@@ -9,6 +9,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
+  Vector2,
   Vector3,
   Vector4,
 } from "three";
@@ -38,8 +39,12 @@ import { GrassIsland, generator, hash2 } from "./hub-grass";
  * fields' decals (tools/hub/farms.py: island.json's "fields"), near the kart only (the
  * decal alone further away). One kind of tuft, its variants by crop: golden wheat in
  * ears, rapeseed's yellow flowers on tall green stems, lavender's mauve spikes in round
- * bushes (the ploughed earth stays bare, the greens have their `croprow`s). Bending
- * with the wind and away from the kart, which drives through them; lit as the grass.
+ * bushes (the ploughed earth stays bare, the greens have their `croprow`s). And the
+ * tall crops, in a mesh of their own (`tall`: a stalk or two per tuft, their leaves, a
+ * head of a disc and petals): maize, taller than the kart (a green maze, its tassels
+ * over the camera), sunflowers, their heads all turned east (a fixed side, their backs
+ * green). Bending with the wind and away from the kart, which drives through them (the
+ * maize laid down along its trail); lit as the grass.
  *
  * Built per field (its tufts drawn from a hash of its index and row: the same ones when
  * coming back) and cached; one draw for all of them (an instanced geometry, a few
@@ -52,6 +57,8 @@ import { GrassIsland, generator, hash2 } from "./hub-grass";
  */
 
 export interface HubCropsOptions {
+  /** The tall crops (maize, sunflowers: their own mesh), the others if not */
+  tall?: boolean;
   /** Crops drawn within this distance of their center (map px) */
   radius: number;
   /** 0..: the tufts along a row, a share of the full count (the phones fewer) */
@@ -88,6 +95,9 @@ interface CropKind {
   ear: string;
   /** The field's painted rows (farms.py CROPS): the far tufts melt into them */
   ground: [number, number, number];
+  /** A tall crop (its own mesh, tallGeometry): its leaves' length (px), its heads'
+   * heart (as written), turned east (a fixed side, not the tuft's) */
+  tall?: { leaf: number; heart: string; east: boolean };
 }
 
 /** The crops grown in relief, by their farms.py name (the others: none) */
@@ -128,14 +138,51 @@ const CROP_KINDS: Record<string, CropKind> = {
     ear: "#9a72c8",
     ground: [168, 150, 180],
   },
+  maize: {
+    height: 13,
+    step: 4.4,
+    spread: 1.4,
+    head: 0.55,
+    stem: 0.32,
+    headShare: 0.13,
+    foot: "#4f7e2c",
+    top: "#86b444",
+    ear: "#dcc278",
+    ground: [122, 158, 74],
+    tall: { leaf: 3.6, heart: "#c4a95c", east: false },
+  },
+  sunflower: {
+    height: 10,
+    step: 4.6,
+    spread: 1.1,
+    head: 1.55,
+    stem: 0.26,
+    headShare: 0.3,
+    foot: "#4a7a2c",
+    top: "#7ca43e",
+    ear: "#f4c42c",
+    ground: [204, 184, 76],
+    tall: { leaf: 2.3, heart: "#6a3e1c", east: true },
+  },
 };
-const KIND_NAMES = Object.keys(CROP_KINDS);
+/** The crops of the low mesh, of the tall one */
+const LOW_NAMES = Object.keys(CROP_KINDS).filter((k) => !CROP_KINDS[k].tall);
+const TALL_NAMES = Object.keys(CROP_KINDS).filter((k) => CROP_KINDS[k].tall);
 
 /** Floats per tuft: x, y (world), z, angle | height, rank, tint, kind | nx, ny, biome, - */
 export const CROP_STRIDE = 12;
 /** Stalks per tuft, triangles per stalk (a stem, a diamond head) */
 const STALKS = 5;
 export const CROP_TUFT_TRIANGLES = STALKS * 3;
+/**
+ * A tall tuft's stalks, its leaves per stalk; triangles per stalk: a stem, 2 per leaf,
+ * the head's disc (4) and petals (HEAD_PETALS)
+ */
+const TALL_STALKS = 2;
+const TALL_LEAVES = 3;
+const HEAD_PETALS = 6;
+export const CROP_TALL_TRIANGLES =
+  TALL_STALKS * (1 + TALL_LEAVES * 2 + 4 + HEAD_PETALS);
 /** The fields in range are listed again when the center has moved this far (map px) */
 const REFRESH = 40;
 /** The center goes this share of the radius ahead of the kart (in its direction) */
@@ -182,7 +229,11 @@ interface Field {
   before: Field[];
 }
 
-function readField(entry: IslandField, index: number): Field {
+function readField(
+  entry: IslandField,
+  index: number,
+  names: readonly string[]
+): Field {
   const [crop, ox, oy, ax, ay, bx, by, a0, a1, b0, b1, period, row] = entry;
   const xs: number[] = [];
   const ys: number[] = [];
@@ -194,7 +245,7 @@ function readField(entry: IslandField, index: number): Field {
   }
   return {
     index,
-    kind: KIND_NAMES.indexOf(crop),
+    kind: names.indexOf(crop),
     ox,
     oy,
     ax,
@@ -301,6 +352,108 @@ function tuftGeometry(): InstancedBufferGeometry {
   return geometry;
 }
 
+/**
+ * A tall tuft (maize, sunflowers): TALL_STALKS stalks, nearly upright, each a stem (a
+ * triangle up to its head), TALL_LEAVES leaves (2 triangles each, out of the stem and
+ * drooping: aPart.x 2, aPart.y their height's share of the stalk's, aSide.z how far
+ * out, a share of the crop's leaf), its head: a disc (a hexagon, aPart.x 1.25: the
+ * crop's heart) ringed by petals (aPart.x 1: its ear; aSide.z across, aPart.y along
+ * the head as tuftGeometry's)
+ */
+function tallGeometry(): InstancedBufferGeometry {
+  const feet: number[] = [];
+  const sides: number[] = [];
+  const parts: number[] = [];
+  const index: number[] = [];
+  const random = generator(311);
+  const vertex = (
+    foot: number[],
+    face: number[],
+    side: number,
+    part: number,
+    along: number,
+    shade: number
+  ) => {
+    feet.push(...foot);
+    sides.push(face[0], face[1], side);
+    parts.push(part, along, shade);
+    return feet.length / 4 - 1;
+  };
+  for (let k = 0; k < TALL_STALKS; k++) {
+    const around = (k / TALL_STALKS) * Math.PI * 2 + random() * 1.2;
+    const r = k === 0 ? 0.15 : 0.6 + random() * 0.4;
+    const lean = 0.02 + random() * 0.05;
+    const foot = [
+      Math.cos(around) * r,
+      Math.sin(around) * r,
+      Math.cos(around) * lean,
+      Math.sin(around) * lean,
+    ];
+    const turn = random() * Math.PI;
+    const face = [Math.cos(turn), Math.sin(turn)];
+    const shade = random() * 2 - 1;
+    index.push(
+      vertex(foot, face, -1, 0, 0, shade),
+      vertex(foot, face, 1, 0, 0, shade),
+      vertex(foot, face, 0, 0, 1, shade)
+    );
+    // (the leaves, round the stem, each out of it and drooping at its tip)
+    for (let n = 0; n < TALL_LEAVES; n++) {
+      const at = 0.22 + (n / TALL_LEAVES) * 0.5 + random() * 0.06;
+      const out = around + n * 2.3 + random() * 0.8;
+      const dir = [Math.cos(out), Math.sin(out)];
+      const l = 0.8 + random() * 0.2;
+      const b0 = vertex(foot, dir, 0, 2, at - 0.03, shade);
+      const b1 = vertex(foot, dir, 0, 2, at + 0.04, shade);
+      const m = vertex(foot, dir, 0.5 * l, 2, at + 0.04, shade);
+      const tip = vertex(foot, dir, l, 2, at - 0.06, shade);
+      index.push(b0, b1, m, b0, m, tip);
+    }
+    // (the head: its disc, its petals round it)
+    const disc: number[] = [];
+    const ring: [number, number][] = [];
+    for (let n = 0; n < HEAD_PETALS; n++) {
+      const t = (n / HEAD_PETALS) * Math.PI * 2;
+      ring.push([Math.cos(t) * 0.5, 0.5 + Math.sin(t) * 0.25]);
+      disc.push(vertex(foot, face, ring[n][0], 1.25, ring[n][1], shade));
+    }
+    for (let n = 1; n + 1 < HEAD_PETALS; n++) {
+      index.push(disc[0], disc[n], disc[n + 1]);
+    }
+    for (let n = 0; n < HEAD_PETALS; n++) {
+      const [ax, ay] = ring[n];
+      const [bx, by] = ring[(n + 1) % HEAD_PETALS];
+      const t = ((n + 0.5) / HEAD_PETALS) * Math.PI * 2;
+      index.push(
+        vertex(foot, face, ax, 1, ay, shade),
+        vertex(foot, face, bx, 1, by, shade),
+        vertex(foot, face, Math.cos(t), 1, 0.5 + Math.sin(t) * 0.5, shade)
+      );
+    }
+  }
+  const geometry = new InstancedBufferGeometry();
+  geometry.setIndex(index);
+  const count = feet.length / 4;
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(count * 3), 3)
+  );
+  geometry.setAttribute(
+    "aFoot",
+    new BufferAttribute(new Float32Array(feet), 4)
+  );
+  geometry.setAttribute(
+    "aSide",
+    new BufferAttribute(new Float32Array(sides), 3)
+  );
+  geometry.setAttribute(
+    "aPart",
+    new BufferAttribute(new Float32Array(parts), 3)
+  );
+  geometry.instanceCount = 0;
+  return geometry;
+}
+
 // ---- The shader ----
 
 const vertexHead = (slots: number, kinds: number) => /* glsl */ `
@@ -318,6 +471,8 @@ uniform vec3 uCropFoot[${kinds}];
 uniform vec3 uCropTop[${kinds}];
 uniform vec3 uCropEar[${kinds}];
 uniform vec3 uCropGround[${kinds}];
+uniform vec3 uCropHeart[${kinds}];
+uniform vec2 uCropTall[${kinds}];
 uniform vec4 uHubCover[${slots}];
 ${hubWetGlsl(slots)}
 uniform vec3 uSunDir;
@@ -344,19 +499,27 @@ const VERTEX_BODY = /* glsl */ `
   vec4 cShape = uCropShape[cK];
   vec4 cCover = uHubCover[cB];
   float cHeight = iShape.x * cScale * (1.0 - 0.4 * cCover.a);
-  // (the share of the stalk's height: its stem up to the head, the head above)
+  vec2 cTall = uCropTall[cK];
+  // (the share of the stalk's height: its stem up to the head, the head above; a
+  // leaf's its own)
+  bool cIsHead = aPart.x > 0.5 && aPart.x < 1.5;
+  bool cIsLeaf = aPart.x > 1.5;
   float cHead = 1.0 - cShape.z;
-  float cUp = aPart.x < 0.5 ? aPart.y * cHead : cHead + aPart.y * cShape.z;
-  float cWidth = (aPart.x < 0.5 ? cShape.w * (1.0 - 0.7 * aPart.y) : cShape.y)
+  float cUp = cIsLeaf ? aPart.y
+    : (cIsHead ? cHead + aPart.y * cShape.z : aPart.y * cHead);
+  float cWidth = (cIsHead ? cShape.y
+    : (cIsLeaf ? cTall.x : cShape.w * (1.0 - 0.7 * aPart.y)))
     * cScale * (1.0 + 0.5 * smoothstep(0.3, 1.0, cT));
+  // (the heads turned east: across them along the world's y, whatever the tuft's turn)
+  bool cEast = cIsHead && cTall.y > 0.5;
   vec2 cLocal = aFoot.xy * cShape.x * cScale + aFoot.zw * cHeight * cUp * cUp
-    + aSide.xy * aSide.z * cWidth;
+    + (cEast ? vec2(0.0) : aSide.xy * aSide.z * cWidth);
   float cZ = cUp * cHeight;
   float cC = cos(iPos.w);
   float cS = sin(iPos.w);
   vec3 cWorld = vec3(
     iPos.x + cC * cLocal.x - cS * cLocal.y,
-    iPos.y + cS * cLocal.x + cC * cLocal.y,
+    iPos.y + cS * cLocal.x + cC * cLocal.y + (cEast ? aSide.z * cWidth : 0.0),
     iPos.z);
   // The wind (the tuft's foot for its gusts), the kart pushing the stalks aside
   vec2 cBend = hubWindOffset(iPos.xyz, cUp, cHeight * 0.55);
@@ -371,9 +534,14 @@ const VERTEX_BODY = /* glsl */ `
 
   // The color: the stem darker at the foot, the head its own; a tint per tuft, a
   // shade per stalk
-  vec3 cAlbedo = aPart.x < 0.5
-    ? mix(uCropFoot[cK], uCropTop[cK], aPart.y)
-    : uCropEar[cK] * (0.9 + 0.2 * aPart.y);
+  // (a head's disc its heart, its back green when turned away from the camera)
+  vec3 cAlbedo = cIsHead
+    ? (aPart.x > 1.1 ? uCropHeart[cK] : uCropEar[cK] * (0.9 + 0.2 * aPart.y))
+    : mix(uCropFoot[cK], uCropTop[cK], cIsLeaf ? cUp : aPart.y)
+      * (cIsLeaf ? 1.08 : 1.0);
+  if (cEast && cameraPosition.x < cWorld.x) {
+    cAlbedo = uCropFoot[cK] * 1.1;
+  }
   cAlbedo *= (0.88 + 0.24 * iShape.z) * (1.0 + 0.07 * aPart.z);
   float cWet = hubWetAt(cB);
   cAlbedo *= 1.0 - 0.3 * cWet;
@@ -404,9 +572,14 @@ export class HubCrops {
     uCropTop: { value: [] as Vector3[] },
     uCropEar: { value: [] as Vector3[] },
     uCropGround: { value: [] as Vector3[] },
+    uCropHeart: { value: [] as Vector3[] },
+    uCropTall: { value: [] as Vector2[] },
   };
-  /** The fields with a crop in relief */
+  /** The fields with a crop in relief (this mesh's), their crops' names */
   private readonly fields: Field[];
+  private readonly names: readonly string[];
+  /** Triangles per tuft */
+  private readonly triangles: number;
   private options: Required<HubCropsOptions>;
   /** Built fields (rank-sorted tufts), most recently used last */
   private readonly cache = new Map<number, Float32Array>();
@@ -427,8 +600,12 @@ export class HubCrops {
     parent: Object3D,
     options: HubCropsOptions
   ) {
-    this.options = { budget: 1.5, ...options };
-    const all = (island.info.fields ?? []).map(readField);
+    this.options = { budget: 1.5, tall: false, ...options };
+    const tall = this.options.tall;
+    const names = (this.names = tall ? TALL_NAMES : LOW_NAMES);
+    const all = (island.info.fields ?? []).map((entry, index) =>
+      readField(entry, index, names)
+    );
     // (a point of two plots is the first one's: each field the earlier ones it overlaps)
     for (const [k, field] of all.entries()) {
       field.before = all
@@ -448,7 +625,7 @@ export class HubCrops {
       color.set(hex);
       list.push(new Vector3(color.r, color.g, color.b));
     };
-    for (const name of KIND_NAMES) {
+    for (const name of names) {
       const kind = CROP_KINDS[name];
       this.uniforms.uCropShape.value.push(
         // (spread, head, head share, stem)
@@ -460,11 +637,16 @@ export class HubCrops {
       this.uniforms.uCropGround.value.push(
         new Vector3(...kind.ground.map((c) => c / 255))
       );
+      push(this.uniforms.uCropHeart.value, kind.tall?.heart ?? kind.ear);
+      this.uniforms.uCropTall.value.push(
+        new Vector2(kind.tall?.leaf ?? 0, kind.tall?.east ? 1 : 0)
+      );
     }
     const slots = hubBiomeSlots();
-    const kinds = KIND_NAMES.length;
+    const kinds = names.length;
+    this.triangles = tall ? CROP_TALL_TRIANGLES : CROP_TUFT_TRIANGLES;
 
-    this.geometry = tuftGeometry();
+    this.geometry = tall ? tallGeometry() : tuftGeometry();
     this.buffer = this.allocate(1024);
     this.material = new MeshBasicMaterial({ side: DoubleSide });
     this.material.onBeforeCompile = (shader) => {
@@ -491,12 +673,13 @@ export class HubCrops {
           diffuseColor.rgb *= vCropColor;`
         );
     };
-    this.material.customProgramCacheKey = () => `hub-crops${slots}`;
+    this.material.customProgramCacheKey = () =>
+      `hub-crops${slots}-${tall ? "tall" : "low"}`;
     this.mesh = new Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.visible = false;
-    this.mesh.name = "hub-crops";
+    this.mesh.name = tall ? "hub-crops-tall" : "hub-crops";
     parent.add(this.mesh);
   }
 
@@ -565,7 +748,7 @@ export class HubCrops {
       fields: this.wanted.length - this.missing,
       pending: this.missing,
       instances: this.count,
-      triangles: this.count * CROP_TUFT_TRIANGLES,
+      triangles: this.count * this.triangles,
     };
   }
 
@@ -667,8 +850,12 @@ export class HubCrops {
         return null;
       }
     }
-    const kind = CROP_KINDS[KIND_NAMES[field.kind]];
-    const step = kind.step / Math.max(0.05, this.options.density);
+    const kind = CROP_KINDS[this.names[field.kind]];
+    // (the tall crops thinned less on the phones: a maze, not a few stalks)
+    const density = this.options.tall
+      ? Math.sqrt(this.options.density)
+      : this.options.density;
+    const step = kind.step / Math.max(0.05, density);
     const blocked =
       ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE | ATTR_PORTAL;
     const out: number[] = [];

@@ -434,6 +434,8 @@ export class HubService {
   private grass: HubGrass | null = null;
   /** The farms' crops in relief around the kart (hub-crops.ts) */
   private crops: HubCrops | null = null;
+  /** The tall crops (maize, sunflowers: their own mesh, hub-crops.ts) */
+  private tallCrops: HubCrops | null = null;
   /** The kart's trail laying the grass, the crops, the small plants down */
   private trample: TrampleTrail | null = null;
   private sky: HubSky | null = null;
@@ -1033,6 +1035,8 @@ export class HubService {
     this.grass = null;
     this.crops?.dispose();
     this.crops = null;
+    this.tallCrops?.dispose();
+    this.tallCrops = null;
     this.trample = null;
     this.particles?.dispose();
     this.particles = null;
@@ -1264,6 +1268,11 @@ export class HubService {
     this.crops = new HubCrops(island, scene, {
       radius: profile.cropRadius,
       density: profile.cropDensity,
+    });
+    this.tallCrops = new HubCrops(island, scene, {
+      radius: profile.cropRadius,
+      density: profile.cropDensity,
+      tall: true,
     });
     this.markers = new HubMarkers(island, scene, farScene);
 
@@ -1912,6 +1921,7 @@ export class HubService {
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.crops?.update(x, y, Math.sin(facing), Math.cos(facing));
+    this.tallCrops?.update(x, y, Math.sin(facing), Math.cos(facing));
     // (up the gorge's wall the kart is on the map under the plateau: its grass
     // is not the kart's)
     const onWall =
