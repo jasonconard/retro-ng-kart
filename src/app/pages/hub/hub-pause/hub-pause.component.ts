@@ -22,6 +22,8 @@ import { HubCarnetComponent } from "../hub-carnet/hub-carnet.component";
 import { CarnetMapTarget } from "../hub-carnet/carnet-page.component";
 import { HubMultiComponent } from "../hub-multi/hub-multi.component";
 import { OptionsPanelComponent } from "./options-panel.component";
+import { ChallengesPanelComponent } from "./challenges-panel.component";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 
 export type PauseTabId =
   "map" | "challenges" | "carnet" | "garage" | "online" | "options";
@@ -56,6 +58,7 @@ export const PAUSE_TABS: { id: PauseTabId; icon: string; label: TextKey }[] = [
     HubCarnetComponent,
     HubMultiComponent,
     OptionsPanelComponent,
+    ChallengesPanelComponent,
   ],
   host: { role: "dialog", "aria-modal": "true", "aria-label": "Pause" },
 })
@@ -79,16 +82,12 @@ export class HubPauseComponent implements OnDestroy {
   private readonly multiView = viewChild(HubMultiComponent);
   private readonly garage = viewChild(GarageBoardComponent);
   private readonly options = viewChild(OptionsPanelComponent);
+  private readonly challengesView = viewChild(ChallengesPanelComponent);
+  readonly challenges = inject(ChallengeService);
 
   /** The online tab's badge: the party's size */
   readonly partySize = computed(() =>
     this.multi.active() ? this.multi.players().length + 1 : 0
-  );
-  readonly explored = computed(() =>
-    Math.round(
-      (100 * (this.carnet.placesFound() + this.carnet.speciesFound())) /
-        Math.max(1, this.carnet.placesTotal + this.carnet.speciesTotal)
-    )
   );
 
   constructor() {
@@ -148,6 +147,11 @@ export class HubPauseComponent implements OnDestroy {
         return;
       case "garage":
         if (!this.garage()?.onKey(event) && event.key === "Escape") {
+          this.resume();
+        }
+        return;
+      case "challenges":
+        if (!this.challengesView()?.onKey(event) && event.key === "Escape") {
           this.resume();
         }
         return;

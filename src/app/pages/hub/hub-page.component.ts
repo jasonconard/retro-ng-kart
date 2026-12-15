@@ -30,6 +30,9 @@ import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
+import { ChallengeHudComponent } from "./challenge-hud/challenge-hud.component";
+import { ChallengeResultComponent } from "./challenge-result/challenge-result.component";
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { Driver } from "../../engine/models/driver";
 import { POWERS } from "../../engine/models/power";
@@ -95,6 +98,8 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
     HubMapComponent,
     HubPauseComponent,
     RacePauseComponent,
+    ChallengeHudComponent,
+    ChallengeResultComponent,
     SpeedometerComponent,
     PadButtonComponent,
     CarnetPointerComponent,
@@ -188,12 +193,13 @@ export class HubPageComponent implements OnDestroy {
   private viewLabelTimer = 0;
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
-  /** The island explored: the notebook's places and animals found, in % */
-  readonly explored = computed(() =>
-    Math.round(
-      (100 * (this.carnet.placesFound() + this.carnet.speciesFound())) /
-        Math.max(1, this.carnet.placesTotal + this.carnet.speciesTotal)
-    )
+  readonly challenges = inject(ChallengeService);
+  private readonly resultView = viewChild(ChallengeResultComponent);
+  /** The island's progress: the notebook and the challenges' medals, in % */
+  readonly explored = this.challenges.islandPercent;
+  /** A race on the island or a challenge run: the reduced pause */
+  readonly shortPause = computed(
+    () => !!this.hub.raceHud() || !!this.challenges.run()
   );
   /** The pause menu open: the game frozen under it */
   readonly pauseOpen = signal(false);
@@ -320,8 +326,12 @@ export class HubPageComponent implements OnDestroy {
       this.mapView()?.onKey(event);
       return;
     }
+    if (this.challenges.result() && !this.pauseOpen()) {
+      this.resultView()?.onKey(event);
+      return;
+    }
     if (this.pauseOpen()) {
-      if (this.hub.raceHud()) {
+      if (this.shortPause()) {
         this.racePauseView()?.onKey(event);
       } else {
         this.pauseView()?.onKey(event);
@@ -338,7 +348,7 @@ export class HubPageComponent implements OnDestroy {
       // (a race called: yes)
       this.callView()?.yes();
     } else if (event.key === "Enter") {
-      this.enter();
+      this.startHere();
     } else {
       this.clockKey(event);
     }
@@ -371,6 +381,11 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    // The challenges: their clock while the island shows, stopped under the pause
+    this.challenges.attach();
+    effect(() =>
+      this.challenges.frozen.set(this.pauseOpen() || this.mapOpen())
+    );
     // A menu over the island (the pause, the map, a teleport's flash): the pad
     // navigates it instead of driving
     effect(() => {
@@ -496,6 +511,7 @@ export class HubPageComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.challenges.detach();
     clearTimeout(this.teleportTimer);
     clearTimeout(this.presenceTimer);
     clearTimeout(this.viewLabelTimer);
@@ -581,8 +597,12 @@ export class HubPageComponent implements OnDestroy {
       this.emotesView()?.toggle();
     } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
       this.callView()?.yes();
-    } else if (button === PAD.A && driving && this.entrance()) {
-      this.enter();
+    } else if (
+      button === PAD.A &&
+      driving &&
+      (this.entrance() || this.challenges.nearby())
+    ) {
+      this.startHere();
     }
   }
 
@@ -621,6 +641,31 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     this.launch(site);
+  }
+
+  /** Enter, the pad's A: a race's entrance, else the challenge whose start it is */
+  startHere() {
+    if (this.entrance()) {
+      this.enter();
+      return;
+    }
+    const challenge = this.challenges.nearby();
+    if (challenge && !this.hub.racing() && !this.challenges.run()) {
+      this.challenges.begin(challenge);
+    }
+  }
+
+  /** The challenge's pause: « Recommencer » from its start */
+  retryChallenge() {
+    this.pauseOpen.set(false);
+    this.maps.close();
+    void this.challenges.retry();
+  }
+
+  /** The challenge's pause: « Abandonner », the kart left where it is */
+  giveUpChallenge() {
+    this.challenges.cancel();
+    this.resume();
   }
 
   /**
@@ -1000,7 +1045,12 @@ export class HubPageComponent implements OnDestroy {
     if (driverChanged) {
       void this.hub.setDriver(prepared);
     }
-    this.hub.setPaused(false);
+    // (a challenge's countdown: the kart waits on)
+    if (this.challenges.run()?.countdown) {
+      this.hub.setPaused(true, true);
+    } else {
+      this.hub.setPaused(false);
+    }
   }
 
   /** Back to the title screen (confirmed in the pause menu) */

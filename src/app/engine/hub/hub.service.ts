@@ -391,7 +391,7 @@ const SEA_DROP_SMOOTHING = 80;
 /** ...the waves calmed around it (hub-water.ts WAVE_CALM) this fast (ms) */
 const SEA_CALM_SMOOTHING = 400;
 /** A site's name shows within this distance (map px) */
-const SITE_RANGE = 420;
+export const SITE_RANGE = 420;
 /** Ground under this value is a wall (the races' WALL) */
 const WALL = 0.05;
 /** Hit (a trap): spinning, no control (the races' SPIN_ACTIONS) */
@@ -1111,6 +1111,24 @@ export class HubService implements HubDebugHost {
    * `drawn`: where it is drawn, for the maps (climbing Toit Néon's tower: on its
    * façade, not in its lane's corridor in the meadow, hub-climb.ts)
    */
+  /**
+   * The way to a map point (px) as seen on the screen: radians, 0 straight ahead (up
+   * the screen), positive to the right; null without the kart (a challenge's arrow)
+   */
+  bearingTo(x: number, y: number): number | null {
+    const obj = this.player?.design?.obj;
+    if (!obj || !this.camera) {
+      return null;
+    }
+    const m = this.camera.matrixWorld.elements;
+    return faunaBearing(
+      x - obj.position.x,
+      -y - obj.position.y,
+      this.pointerRight.set(m[0], m[1], m[2]),
+      this.pointerForward.set(-m[8], -m[9], -m[10])
+    );
+  }
+
   /** The kart's height (px, the ground or deck it is on), for the map's readout */
   height(): number | null {
     return this.player ? this.player.h : null;

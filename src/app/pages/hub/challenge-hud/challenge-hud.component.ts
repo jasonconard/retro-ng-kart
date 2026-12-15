@@ -1,0 +1,127 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from "@angular/core";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import {
+  formatValue,
+  medalOf,
+} from "../../../engine/hub/challenges/challenge-catalog";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
+import { distanceText } from "../../../shared/speedometer/speedometer";
+import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
+
+/**
+ * A challenge on the island (design « 6 · Défi en cours »): its run's panel at the top
+ * (the clock, the next medal, the way to a time trial's finish), its countdown; out of
+ * a run the start the kart is on (« Entrée : lancer », a button on a touch screen), the
+ * challenge followed (its arrow, its distance) and a notebook's medal's coins.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-challenge-hud",
+  templateUrl: "./challenge-hud.component.html",
+  styleUrls: ["./challenge-hud.component.scss"],
+  imports: [TranslatePipe, PadButtonComponent],
+  host: { "[class.touch]": "touch()" },
+})
+export class ChallengeHudComponent {
+  readonly challenges = inject(ChallengeService);
+  private readonly i18n = inject(I18nService);
+
+  readonly touch = input(false);
+  readonly pad = input(false);
+  /** The start's prompt hidden (a race's entrance there, a dialog) */
+  readonly quiet = input(false);
+  readonly started = output<void>();
+
+  readonly distance = distanceText;
+
+  readonly name = computed(() => {
+    const run = this.challenges.run();
+    const challenge = run?.challenge ?? this.challenges.nearby();
+    if (!challenge) {
+      return "";
+    }
+    return this.i18n.language() === "en" ? challenge.nameEn : challenge.name;
+  });
+
+  /** The run's big figure */
+  readonly figure = computed(() => {
+    const run = this.challenges.run();
+    if (!run) {
+      return "";
+    }
+    const challenge = run.challenge;
+    return formatValue(
+      challenge,
+      challenge.kind === "trial" ? run.elapsed : run.value,
+      this.i18n.language()
+    );
+  });
+
+  /** The next medal to aim at (the best one still reachable) */
+  readonly target = computed(() => {
+    const run = this.challenges.run();
+    if (!run) {
+      return null;
+    }
+    const challenge = run.challenge;
+    const now = challenge.kind === "trial" ? null : run.value;
+    const won = challenge.kind === "trial" ? 0 : medalOf(challenge, now);
+    // (a time trial: the best medal its clock still allows)
+    const medal =
+      challenge.kind === "trial"
+        ? ([3, 2, 1].find((m) => run.elapsed <= challenge.medals[m - 1]) ?? 0)
+        : Math.min(3, won + 1);
+    if (medal === 0) {
+      return null;
+    }
+    return {
+      medal,
+      label: `ch.medal.${medal}` as TextKey,
+      goal: formatValue(
+        challenge,
+        challenge.medals[medal - 1],
+        this.i18n.language()
+      ),
+      done: challenge.kind !== "trial" && won >= 3,
+    };
+  });
+
+  /** 3, 2, 1 */
+  readonly count = computed(() =>
+    Math.ceil(this.challenges.run()?.countdown ?? 0)
+  );
+
+  readonly timeLeft = computed(() => {
+    const run = this.challenges.run();
+    return run && run.challenge.kind !== "trial"
+      ? Math.max(0, Math.ceil(run.challenge.window - run.elapsed))
+      : null;
+  });
+
+  readonly trackedName = computed(() => {
+    const tracked = this.challenges.tracked();
+    if (!tracked) {
+      return "";
+    }
+    return this.i18n.language() === "en" ? tracked.nameEn : tracked.name;
+  });
+
+  start() {
+    const challenge = this.challenges.nearby();
+    if (challenge) {
+      this.challenges.begin(challenge);
+      this.started.emit();
+    }
+  }
+}

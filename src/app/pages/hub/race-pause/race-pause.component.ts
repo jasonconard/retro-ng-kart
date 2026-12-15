@@ -34,6 +34,9 @@ export class RacePauseComponent implements OnDestroy {
 
   /** "Course · Volcan · Tour 2 / 3" */
   readonly place = input("");
+  /** Its title, its note (a challenge's: its own) */
+  readonly heading = input<TextKey>("race.pause");
+  readonly note = input<TextKey | null>(null);
   /** A race run together: no restart, it goes on for the others */
   readonly together = input(false);
   readonly resumed = output<void>();

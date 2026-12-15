@@ -276,6 +276,19 @@
     }
   }
 
+  @if (!hub.raceHud() && !hub.loading()) {
+    <app-challenge-hud
+      [touch]="showTouch()"
+      [pad]="padActive()"
+      [quiet]="!!entrance() || pauseOpen() || mapOpen() || !!arenaChoice()"
+    />
+  }
+  @if (challenges.result(); as result) {
+    @if (!pauseOpen()) {
+      <app-challenge-result [result]="result" />
+    }
+  }
+
   @if (teleporting()) {
     <div class="teleport" aria-hidden="true"></div>
   }
@@ -356,6 +369,16 @@
         (resumed)="resume()"
         (restart)="resume(); retryRace()"
         (giveUp)="leaveRace()"
+        (quit)="quitToTitle()"
+      />
+    } @else if (challenges.run(); as run) {
+      <app-race-pause
+        heading="ch.pause"
+        note="ch.giveUpSub"
+        [place]="run.challenge.name"
+        (resumed)="resume()"
+        (restart)="retryChallenge()"
+        (giveUp)="giveUpChallenge()"
         (quit)="quitToTitle()"
       />
     } @else {

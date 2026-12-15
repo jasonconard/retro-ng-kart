@@ -6,6 +6,8 @@ import {
 } from "@angular/core";
 import {
   LucideAnchor,
+  LucideMedal,
+  LucideTimerOff,
   LucideBiohazard,
   LucideBomb,
   LucideArrowLeft,
@@ -103,6 +105,8 @@ import {
 const ICONS: Record<string, LucideIcon> = {
   "volume-2": LucideVolume2,
   languages: LucideLanguages,
+  medal: LucideMedal,
+  "timer-off": LucideTimerOff,
   music: LucideMusic,
   "volume-x": LucideVolumeX,
   maximize: LucideMaximize,

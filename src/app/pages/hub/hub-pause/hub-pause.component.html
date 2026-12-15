@@ -41,28 +41,7 @@
       <app-hub-map [embedded]="true" (closed)="mapClosed()" />
     }
     @case ("challenges") {
-      <section class="soon">
-        <div class="soon-card">
-          <app-icon name="target" />
-          <h2>{{ "pause.challengesSoon" | t }}</h2>
-          <p>{{ "pause.challengesSoonSub" | t }}</p>
-        </div>
-        <div class="figures">
-          <span
-            ><b>{{ explored() }} %</b>{{ "pause.progress" | t }}</span
-          >
-          <span>{{
-            "pause.progressLine"
-              | t
-                : {
-                    places: carnet.placesFound(),
-                    placesTotal: carnet.placesTotal,
-                    species: carnet.speciesFound(),
-                    speciesTotal: carnet.speciesTotal,
-                  }
-          }}</span>
-        </div>
-      </section>
+      <app-challenges-panel (travelled)="resume()" />
     }
     @case ("carnet") {
       <app-hub-carnet

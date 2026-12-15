@@ -1,3 +1,4 @@
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -83,6 +84,7 @@ function usable(parts: GaragePart[], locked: (p: GaragePart) => boolean) {
   imports: [IconComponent, KartShowroomComponent, TranslatePipe],
 })
 export class GarageBoardComponent {
+  private readonly challenges = inject(ChallengeService);
   readonly state = inject(MenuStateService);
   private readonly i18n = inject(I18nService);
   private readonly showroom = viewChild(KartShowroomComponent);
@@ -96,7 +98,11 @@ export class GarageBoardComponent {
   readonly driver = this.state.driver;
   readonly difficulties = DIFFICULTIES;
   readonly effects = EFFECTS;
-  readonly colors = EFFECT_COLORS;
+  /** The effects' colours: the garage's, then the cosmetics bought with the coins */
+  readonly colors = computed(() => [
+    ...EFFECT_COLORS,
+    ...this.challenges.extraColors(),
+  ]);
   readonly stats = STATS;
   readonly notches = Array.from({ length: STAT_LIMIT }, (_, i) => i);
 

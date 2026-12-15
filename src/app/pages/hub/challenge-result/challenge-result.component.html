@@ -1,0 +1,38 @@
+<div class="backdrop" aria-hidden="true"></div>
+<section class="card">
+  <span class="eyebrow"
+    >{{ (result().medal > 0 ? "ch.success" : "ch.failed") | t }} ·
+    {{ name() }}</span
+  >
+  <div class="medal" [class]="'medal m' + result().medal">
+    <app-icon [name]="result().medal > 0 ? 'medal' : 'timer-off'" />
+  </div>
+  <h2>{{ title() | t }}</h2>
+  <div class="figures">
+    <div>
+      <small>{{ label() | t }}</small>
+      <b>{{ value() }}</b>
+    </div>
+    <div>
+      <small>{{ "ch.recordLabel" | t }}</small>
+      <b [class.new]="result().record">{{
+        result().record ? ("ch.newRecord" | t) : record()
+      }}</b>
+    </div>
+    <div>
+      <small>{{ "ch.coinsLabel" | t }}</small>
+      <b class="coins">+{{ result().coins }}</b>
+    </div>
+  </div>
+  <p class="next">
+    <i [class]="'m' + (result().next?.medal ?? 3)"></i>{{ next() }}
+  </p>
+  <div class="actions">
+    <button type="button" class="btn gold" (click)="retry()">
+      <app-icon name="rotate-ccw" />{{ "ch.retry" | t }}
+    </button>
+    <button type="button" class="btn" data-sfx="back" (click)="close()">
+      <app-icon name="map" />{{ "ch.continue" | t }}
+    </button>
+  </div>
+</section>

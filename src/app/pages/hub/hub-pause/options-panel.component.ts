@@ -7,6 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import { version } from "../../../../../package.json";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { ROWS, SettingRow } from "../../settings/settings-rows";
@@ -174,12 +175,7 @@ export class OptionsPanelComponent {
   private readonly lineCount = computed(
     () => this.rows().length + (this.section() === "general" ? 1 : 0)
   );
-  readonly islandPercent = computed(() =>
-    Math.round(
-      (100 * (this.carnet.placesFound() + this.carnet.speciesFound())) /
-        Math.max(1, this.carnet.placesTotal + this.carnet.speciesTotal)
-    )
-  );
+  readonly islandPercent = inject(ChallengeService).islandPercent;
 
   rowName(row: SettingRow): string {
     return this.i18n.language() === "en"

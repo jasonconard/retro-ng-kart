@@ -3,6 +3,7 @@ import { ProgressService } from "../../menu/progress.service";
 import { CupProgressService } from "../../menu/cup-progress.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { SettingsService } from "./settings.service";
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 
 /** The save file's mark (kept: the files exported before Roam Riders still load) */
 const SAVE_APP = "retro-ng-kart";
@@ -22,6 +23,7 @@ export class SaveService {
   private readonly cups = inject(CupProgressService);
   private readonly carnet = inject(CarnetService);
   private readonly settings = inject(SettingsService);
+  private readonly challenges = inject(ChallengeService);
 
   /** The save downloaded as a file */
   exportSave() {
@@ -32,6 +34,7 @@ export class SaveService {
       progress: this.progress.snapshot(),
       cups: this.cups.snapshot(),
       carnet: this.carnet.snapshot(),
+      challenges: this.challenges.snapshot(),
       settings: this.settings.value,
     };
     const blob = new Blob([JSON.stringify(save, null, 2)], {
@@ -57,6 +60,9 @@ export class SaveService {
       if (save.carnet) {
         this.carnet.import(save.carnet);
       }
+      if (save.challenges) {
+        this.challenges.import(save.challenges);
+      }
       if (save.settings) {
         this.settings.import(save.settings);
       }
@@ -69,6 +75,7 @@ export class SaveService {
   reset(target: ResetTarget) {
     if (target === "challenges" || target === "all") {
       this.progress.reset();
+      this.challenges.reset();
     }
     if (target === "cups" || target === "all") {
       this.cups.reset();

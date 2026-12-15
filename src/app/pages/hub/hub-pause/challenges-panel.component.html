@@ -1,0 +1,138 @@
+<div class="challenges">
+  <nav class="regions">
+    <h3 class="eyebrow">{{ "ch.regions" | t }}</h3>
+    <button
+      type="button"
+      class="region"
+      [class.on]="region() === 'all'"
+      (click)="selectRegion('all')"
+    >
+      <span>{{ "ch.all" | t }}</span><small>{{ regionDone()["all"] }}</small>
+    </button>
+    @for (r of regions; track r.id) {
+      <button
+        type="button"
+        class="region"
+        [class.on]="region() === r.id"
+        (click)="selectRegion(r.id)"
+      >
+        <span>{{ r.name }}</span><small>{{ regionDone()[r.id] }}</small>
+      </button>
+    }
+    <h3 class="eyebrow">{{ "ch.medals" | t }}</h3>
+    <div class="medal-counts">
+      <span><i class="m3"></i>{{ challenges.medalCounts().gold }}</span>
+      <span><i class="m2"></i>{{ challenges.medalCounts().silver }}</span>
+      <span><i class="m1"></i>{{ challenges.medalCounts().bronze }}</span>
+    </div>
+  </nav>
+
+  <section class="list">
+    @for (c of list(); track c.id) {
+      <button
+        type="button"
+        class="item"
+        [class.on]="selected()?.id === c.id"
+        [class.carnet]="c.kind === 'carnet'"
+        (click)="selectedId.set(c.id)"
+        (dblclick)="travel(c)"
+      >
+        <span class="kind-icon"><app-icon [name]="icons[c.kind]" /></span>
+        <span class="item-text">
+          <small>{{ kindLabel(c) | t }}</small>
+          <b>{{ name(c) }}</b>
+          <em>{{ record(c) }}</em>
+        </span>
+        <span class="dots">
+          @for (m of [1, 2, 3]; track m) {
+            <i [class]="challenges.medals()[c.id] >= m ? 'm' + m : ''"></i>
+          }
+        </span>
+        @if (challenges.tracked()?.id === c.id) {
+          <app-icon class="followed" name="flag" />
+        }
+      </button>
+    }
+
+    <div class="shop">
+      <div class="shop-head">
+        <app-icon name="coins" />
+        <b>{{ "ch.coins" | t: { n: challenges.coins() } }}</b>
+        <small>{{ "ch.spend" | t }}</small>
+      </div>
+      <div class="shop-items">
+        @for (item of cosmetics; track item.id) {
+          <button
+            type="button"
+            class="cosmetic"
+            [class.owned]="challenges.owned().includes(item.id)"
+            [disabled]="
+              challenges.owned().includes(item.id) ||
+              challenges.coins() < item.price
+            "
+            (click)="challenges.buy(item.id)"
+          >
+            <i [style.background]="item.color"></i>
+            <span>
+              <b>{{ item.name }}</b>
+              <small>{{
+                challenges.owned().includes(item.id)
+                  ? ("ch.owned" | t)
+                  : ("ch.coins" | t: { n: item.price })
+              }}</small>
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (selected(); as c) {
+    <section class="detail">
+      <span class="eyebrow">{{ kindLabel(c) | t }}</span>
+      <h2>{{ name(c) }}</h2>
+      <p>{{ description(c) }}</p>
+      <div class="medals">
+        @for (m of [0, 1, 2]; track m) {
+          <div class="medal" [class.won]="challenges.medals()[c.id] > m">
+            <i [class]="'m' + (m + 1)"></i>
+            <small>{{ medalKeys[m] | t }}</small>
+            <b>{{ goal(c, m) }}</b>
+            <em>{{
+              "ch.coinsShort" | t: { n: coinsOf[m + 1] - coinsOf[m] }
+            }}</em>
+          </div>
+        }
+      </div>
+      <p class="record">{{ record(c) }}</p>
+      <div class="actions">
+        @if (c.start) {
+          <button
+            type="button"
+            class="btn gold"
+            [disabled]="busy()"
+            (click)="travel(c)"
+          >
+            <app-icon name="map-pin" />
+            {{ "ch.travel" | t }}
+            @if (distance(c); as d) {
+              · {{ d }}
+            }
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [class.on]="challenges.tracked()?.id === c.id"
+            (click)="follow(c)"
+          >
+            <app-icon name="flag" />
+            {{
+              (challenges.tracked()?.id === c.id ? "ch.following" : "ch.follow")
+                | t
+            }}
+          </button>
+        }
+      </div>
+    </section>
+  }
+</div>

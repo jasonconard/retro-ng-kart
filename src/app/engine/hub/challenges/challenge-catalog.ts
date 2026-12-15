@@ -1,0 +1,257 @@
+import {
+  CARNET_PLACES,
+  CARNET_REGIONS,
+  CarnetPlace,
+  CarnetRegionId,
+} from "../carnet/carnet-catalog";
+
+/**
+ * The island's challenges (Roam Riders): set at its places, each with a bronze, a
+ * silver and a gold medal.
+ *
+ * - trial: a time trial from a place to another, the way of one's choosing
+ * - drift: as much drifting as can be done in its time
+ * - jump: the longest jump in its time
+ * - carnet: the region's places found in the notebook (no run: kept up to date)
+ */
+export type ChallengeKind = "trial" | "drift" | "jump" | "carnet";
+
+export interface ChallengePoint {
+  x: number;
+  y: number;
+  name: string;
+}
+
+export interface Challenge {
+  id: string;
+  kind: ChallengeKind;
+  region: CarnetRegionId;
+  name: string;
+  nameEn: string;
+  /** Where it starts (none for the notebook's) */
+  start: ChallengePoint | null;
+  /** A time trial's finish, reached within `finishRadius` */
+  finish: ChallengePoint | null;
+  finishRadius: number;
+  /** A drift's or a jump's time (s) */
+  window: number;
+  /**
+   * The medals: bronze, silver, gold. A time trial: times (s), lower is better; a
+   * drift: seconds drifted; a jump: metres; the notebook: places found
+   */
+  medals: readonly [number, number, number];
+  /** Lower is better (a time trial) */
+  lower: boolean;
+}
+
+/** The kart's average speed off a road, for a time trial's medals (map px per s) */
+const TRIAL_SPEED = 80;
+/** A time trial's medals: the ideal time this many times */
+const TRIAL_MEDALS = [2.2, 1.75, 1.45] as const;
+/** A time trial's two places this far apart (map px), about */
+const TRIAL_DISTANCE = 3000;
+const TRIAL_MIN = 1400;
+const TRIAL_MAX = 5200;
+/** A drift's and a jump's time (s), their medals (s drifted, m flown) */
+const DRIFT_WINDOW = 40;
+const DRIFT_MEDALS = [6, 12, 18] as const;
+const JUMP_WINDOW = 60;
+const JUMP_MEDALS = [6, 12, 20] as const;
+
+/** A medal's coins (all of them: bronze, then silver, then gold) */
+export const MEDAL_COINS = [0, 20, 40, 80] as const;
+
+const pointOf = (place: CarnetPlace): ChallengePoint => ({
+  x: place.points[0].x,
+  y: place.points[0].y,
+  name: place.name,
+});
+
+const gap = (a: ChallengePoint, b: ChallengePoint) =>
+  Math.hypot(a.x - b.x, a.y - b.y);
+
+const round = (seconds: number) => Math.round(seconds * 2) / 2;
+
+/** The challenges of a region: a time trial, a drift, a jump, its notebook */
+function regionChallenges(
+  region: CarnetRegionId,
+  short: string,
+  name: string
+): Challenge[] {
+  const places = CARNET_PLACES.filter(
+    (place) => place.region === region && !place.stamps
+  ).sort((a, b) => a.id.localeCompare(b.id));
+  const list: Challenge[] = [];
+  const base = {
+    region,
+    finish: null,
+    finishRadius: 0,
+    window: 0,
+    lower: false,
+  };
+  // The time trial: from its first place to the one nearest the right distance
+  const from = places[0];
+  const to = from
+    ? places
+        .slice(1)
+        .filter((place) => {
+          const d = gap(pointOf(from), pointOf(place));
+          return d >= TRIAL_MIN && d <= TRIAL_MAX;
+        })
+        .sort(
+          (a, b) =>
+            Math.abs(gap(pointOf(from), pointOf(a)) - TRIAL_DISTANCE) -
+            Math.abs(gap(pointOf(from), pointOf(b)) - TRIAL_DISTANCE)
+        )[0]
+    : undefined;
+  if (from && to) {
+    const start = pointOf(from);
+    const finish = pointOf(to);
+    const ideal = gap(start, finish) / TRIAL_SPEED;
+    list.push({
+      ...base,
+      id: `trial-${region}`,
+      kind: "trial",
+      name: `${from.name} → ${to.name}`,
+      nameEn: `${from.name} → ${to.name}`,
+      start,
+      finish,
+      finishRadius: Math.max(140, to.radius * 0.8),
+      medals: [
+        round(ideal * TRIAL_MEDALS[0]),
+        round(ideal * TRIAL_MEDALS[1]),
+        round(ideal * TRIAL_MEDALS[2]),
+      ],
+      lower: true,
+    });
+  }
+  const drift = places[1] ?? places[0];
+  if (drift) {
+    list.push({
+      ...base,
+      id: `drift-${region}`,
+      kind: "drift",
+      name: `Drift de ${drift.name}`,
+      nameEn: `${drift.name} drift`,
+      start: pointOf(drift),
+      window: DRIFT_WINDOW,
+      medals: DRIFT_MEDALS,
+    });
+  }
+  const jump = places[2] ?? places.at(-1);
+  if (jump) {
+    list.push({
+      ...base,
+      id: `jump-${region}`,
+      kind: "jump",
+      name: `Saut de ${jump.name}`,
+      nameEn: `${jump.name} jump`,
+      start: pointOf(jump),
+      window: JUMP_WINDOW,
+      medals: JUMP_MEDALS,
+    });
+  }
+  const total = CARNET_PLACES.filter((place) => place.region === region).length;
+  if (total > 0) {
+    list.push({
+      ...base,
+      id: `carnet-${region}`,
+      kind: "carnet",
+      name: `Carnet : ${name}`,
+      nameEn: `Notebook: ${short}`,
+      start: null,
+      medals: [
+        Math.max(1, Math.round(total / 3)),
+        Math.max(1, Math.round((2 * total) / 3)),
+        total,
+      ],
+    });
+  }
+  return list;
+}
+
+export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
+  (region) => regionChallenges(region.id, region.short, region.name)
+);
+
+/** The medal won with this value: 0 none, 1 bronze, 2 silver, 3 gold */
+export function medalOf(challenge: Challenge, value: number | null): number {
+  if (value === null) {
+    return 0;
+  }
+  let medal = 0;
+  challenge.medals.forEach((goal, i) => {
+    if (challenge.lower ? value <= goal : value >= goal) {
+      medal = i + 1;
+    }
+  });
+  return medal;
+}
+
+/** The cosmetics bought with the coins: colours for the garage's effects */
+export interface Cosmetic {
+  id: string;
+  name: string;
+  nameEn: string;
+  color: string;
+  price: number;
+}
+
+export const COSMETICS: readonly Cosmetic[] = [
+  {
+    id: "cyan-neon",
+    name: "Cyan néon",
+    nameEn: "Neon cyan",
+    color: "#35d6ff",
+    price: 300,
+  },
+  {
+    id: "fluo-pink",
+    name: "Rose fluo",
+    nameEn: "Fluo pink",
+    color: "#ff2bd6",
+    price: 500,
+  },
+  {
+    id: "lime",
+    name: "Citron vert",
+    nameEn: "Lime",
+    color: "#b6ff3b",
+    price: 800,
+  },
+  {
+    id: "pure-gold",
+    name: "Or pur",
+    nameEn: "Pure gold",
+    color: "#ffe066",
+    price: 1500,
+  },
+];
+
+/** « 0:48.2 » */
+export function formatTime(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  const minutes = Math.floor(tenths / 600);
+  const rest = (tenths % 600) / 10;
+  return `${minutes}:${rest < 10 ? "0" : ""}${rest.toFixed(1)}`;
+}
+
+/** A challenge's value as read: a time, seconds drifted, metres, places found */
+export function formatValue(
+  challenge: Challenge,
+  value: number,
+  language: "fr" | "en" = "fr"
+): string {
+  const decimal = (n: number) =>
+    language === "fr" ? n.toFixed(1).replace(".", ",") : n.toFixed(1);
+  switch (challenge.kind) {
+    case "trial":
+      return formatTime(value);
+    case "drift":
+      return `${decimal(value)} s`;
+    case "jump":
+      return `${decimal(value)} m`;
+    default:
+      return `${value}/${challenge.medals[2]}`;
+  }
+}

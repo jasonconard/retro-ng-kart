@@ -1,0 +1,82 @@
+@if (challenges.run(); as run) {
+  <section class="panel" role="status">
+    <span class="eyebrow">{{ name() }}</span>
+    <div class="row">
+      <b class="figure">{{ figure() }}</b>
+      @if (target(); as t) {
+        <span class="target" [class]="'target m' + t.medal">
+          <i></i>{{ "ch.target" | t: { medal: (t.label | t), goal: t.goal } }}
+        </span>
+      }
+    </div>
+    @if (run.challenge.kind === "trial") {
+      <span class="sub">
+        <svg
+          class="arrow"
+          viewBox="-10 -10 20 20"
+          aria-hidden="true"
+          [style.transform]="'rotate(' + (run.bearing ?? 0) + 'rad)'"
+        >
+          <path d="M0 -8 L6 6 L0 3 L-6 6 Z" />
+        </svg>
+        {{ "ch.toFinish" | t: { d: distance(run.distance) } }}
+      </span>
+    } @else if (timeLeft() !== null) {
+      <span class="sub">{{ "ch.timeLeft" | t: { s: timeLeft() } }}</span>
+    }
+  </section>
+  @if (run.countdown > 0) {
+    <div class="countdown" aria-live="assertive">
+      <span>{{ count() }}</span>
+    </div>
+  }
+} @else {
+  @if (challenges.nearby(); as challenge) {
+    @if (!quiet()) {
+      @if (touch() && !pad()) {
+        <button
+          type="button"
+          class="prompt"
+          data-sfx="confirm"
+          (click)="start()"
+        >
+          <span class="eyebrow">{{ "ch.prompt" | t }}</span>
+          <b>{{ name() }}</b>
+          <span class="go">{{ "ch.startTouch" | t }}</span>
+        </button>
+      } @else {
+        <div class="prompt">
+          <span class="eyebrow">{{ "ch.prompt" | t }}</span>
+          <b>{{ name() }}</b>
+          <button type="button" class="go" data-sfx="confirm" (click)="start()">
+            @if (pad()) {
+              <app-pad-button glyph="A" /> {{ "ch.startPad" | t }}
+            } @else {
+              {{ "ch.start" | t }}
+            }
+          </button>
+        </div>
+      }
+    }
+  } @else if (challenges.trackedAim(); as aim) {
+    <div class="tracked">
+      <svg
+        class="arrow"
+        viewBox="-10 -10 20 20"
+        aria-hidden="true"
+        [style.transform]="'rotate(' + (aim.bearing ?? 0) + 'rad)'"
+      >
+        <path d="M0 -8 L6 6 L0 3 L-6 6 Z" />
+      </svg>
+      <span>
+        <b>{{ trackedName() }}</b>
+        <small>{{ distance(aim.distance) }}</small>
+      </span>
+    </div>
+  }
+}
+@if (challenges.reward(); as reward) {
+  <div class="reward" role="status">
+    {{ "ch.reward" | t: { name: reward.name, n: reward.coins } }}
+  </div>
+}
