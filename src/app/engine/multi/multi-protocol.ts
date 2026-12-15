@@ -32,14 +32,21 @@ import { POWER_IDS, PowerId } from "../models/power";
  * the kart's own player (a shield gone: by all, its bubble). Nothing waits for an
  * answer: a message lost is an object lost, nothing more.
  *
+ * A circuit's volcano (6): the host draws its eruptions and tells the guests racing
+ * (`erupt`: when, on the race's clock, in ms after the start every side has from
+ * `go`; where its bombs fall), a little before they start; each side plays them as
+ * they come. A bomb landing on a kart is judged by the kart's own side (as the
+ * circuit's traps: the host for itself and its AIs).
+ *
  * 2: the players' colours (`color`), the emotes, the guest's key and its return.
  * 3: the races together (invite, answer, propose, race, ready, go, ais, race-end).
  * 4: the objects in the races together (use, used, fx).
  * 5: the look's vehicle (the 3D garage) in place of the livery, its effects, the
  *    boost flag.
+ * 6: the volcano's eruptions in the races together (erupt).
  */
 
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -179,6 +186,9 @@ export interface KartFx {
   ];
 }
 
+/** A volcano's bombs at most in one eruption (as sent) */
+export const ERUPT_BOMBS_MAX = 16;
+
 export type RejectReason = "full" | "version" | "closed" | "kicked";
 export type LeaveReason = "left" | "kicked" | "lost";
 
@@ -224,7 +234,14 @@ export type MultiMessage =
   | { t: "race-end" }
   | { t: "use"; a: UseAim; s: UseState }
   | { t: "used"; id: string; p: PowerId; a: UseAim; s: UseState }
-  | { t: "fx"; id: string; fx: KartFx };
+  | { t: "fx"; id: string; fx: KartFx }
+  | {
+      t: "erupt";
+      /** Its start, on the race's clock: ms after the start */
+      at: number;
+      /** Where its bombs fall, one after the other (map px) */
+      b: [number, number][];
+    };
 
 /** The races' messages (between the session and the game's race) */
 export type RaceMessage = Extract<
@@ -243,12 +260,16 @@ export type RaceMessage = Extract<
       | "race-end"
       | "use"
       | "used"
-      | "fx";
+      | "fx"
+      | "erupt";
   }
 >;
 
 /** The objects' messages (the race together's objects: hub/race/hub-online-items.ts) */
 export type ItemMessage = Extract<MultiMessage, { t: "use" | "used" | "fx" }>;
+
+/** A volcano's eruption (the race together's volcano: hub/race/hub-online-volcano.ts) */
+export type EruptMessage = Extract<MultiMessage, { t: "erupt" }>;
 
 export type MessageType = MultiMessage["t"];
 
@@ -552,6 +573,15 @@ function readFx(value: unknown): KartFx | null {
   return out;
 }
 
+function readBombs(value: unknown): [number, number][] | null {
+  if (!Array.isArray(value) || value.length > ERUPT_BOMBS_MAX) {
+    return null;
+  }
+  return value.every((bomb) => isNumbers(bomb, 2))
+    ? (value as [number, number][])
+    : null;
+}
+
 /** A message received, checked (its fields, their types): null when not one of ours */
 export function decode(text: unknown): MultiMessage | null {
   if (typeof text !== "string" || text.length > 8192) {
@@ -695,6 +725,12 @@ export function decode(text: unknown): MultiMessage | null {
     case "fx": {
       const fx = readFx(data["fx"]);
       return isId(data["id"]) && fx ? { t: "fx", id: data["id"], fx } : null;
+    }
+    case "erupt": {
+      const b = readBombs(data["b"]);
+      return isNumber(data["at"]) && data["at"] >= 0 && b
+        ? { t: "erupt", at: data["at"], b }
+        : null;
     }
     case "uninvite":
     case "declined":
