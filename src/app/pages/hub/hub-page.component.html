@@ -11,7 +11,22 @@
   <div class="hud">
     <!-- (a touch screen: one compact bar; a computer: a chip each) -->
     <div class="info">
-      @if (hub.raceHud(); as race) {
+      @if (hub.raceHud()?.battle; as battle) {
+        <!-- A battle in an arena of the island: its hearts, its time left -->
+        <div class="place">
+          <span class="eyebrow">Bataille</span>
+          <b>{{ hub.raceHud()?.name }}</b>
+        </div>
+        <span class="clock battle-hearts" aria-label="Cœurs">{{
+          battle.hearts > 0 ? "♥".repeat(battle.hearts) : "K.O."
+        }}</span>
+        @if (battle.timeLeft !== null) {
+          <span class="clock race-time">{{ battle.timeLeft | time }}</span>
+        }
+        <span class="clock race-rank"
+          ><b>{{ battle.left }}</b> en jeu</span
+        >
+      } @else if (hub.raceHud(); as race) {
         <!-- A race run on the island: its lap, its time, the kart's position -->
         <div class="place">
           <span class="eyebrow">Course</span>

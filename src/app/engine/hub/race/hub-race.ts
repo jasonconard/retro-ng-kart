@@ -195,6 +195,25 @@ export interface HubRaceHud {
   poisoned: boolean;
   /** A race together: the karts loaded, the others awaited (no countdown yet) */
   waiting: boolean;
+  /** A battle in an arena of the island (hub-battle.ts): its hearts, its time left */
+  battle?: HubBattleHud;
+}
+
+/** A battle's HUD (hub-battle.ts) */
+export interface HubBattleHud {
+  /** The player's hearts left (0: knocked out) */
+  hearts: number;
+  /** Seconds left (null: no time limit) */
+  timeLeft: number | null;
+  /** The karts still in play */
+  left: number;
+  /** Every kart by hearts left, then the ones out (the last out first) */
+  standings: {
+    name: string;
+    isPlayer: boolean;
+    hearts: number;
+    out: boolean;
+  }[];
 }
 
 /**
@@ -222,23 +241,23 @@ export class HubRace {
   result: RaceResult | null = null;
   startTime: number;
   private readonly laps: number;
-  private ticks = 0;
+  protected ticks = 0;
   private ranking: Racer[];
   private lapTimes: number[] = [];
   private lapStart: number;
   private lastTurn = 0;
   private position: number;
-  private readonly carries = new Map<Racer, Carry>();
-  private readonly offroad = new Map<Racer, number>();
+  protected readonly carries = new Map<Racer, Carry>();
+  protected readonly offroad = new Map<Racer, number>();
   private readonly stalls = new Map<Racer, Stall>();
-  private readonly wedged = new Map<
+  protected readonly wedged = new Map<
     Racer,
     { x: number; y: number; ticks: number }
   >();
   /** A checkpoint missed: the races' rule (it follows the player along the line) */
   private readonly rule: MissedCheckpoints;
-  private notice: HubRaceNotice | null = null;
-  private noticeUntil = -1;
+  protected notice: HubRaceNotice | null = null;
+  protected noticeUntil = -1;
   private hudCache: HubRaceHud | null = null;
   private hudKey = "";
   /** The item boxes and their objects (null: a race without) */
@@ -258,7 +277,7 @@ export class HubRace {
     readonly rules: Rules,
     /** Every kart, the player first */
     readonly racers: Racer[],
-    private readonly host: HubRaceHost,
+    protected readonly host: HubRaceHost,
     now: number
   ) {
     this.player = racers[0];
@@ -611,7 +630,7 @@ export class HubRace {
    * An AI's keys: its line, careful before the circuit's traps (as the races': one
    * wedged waiting there carried back, the races' isWedged)
    */
-  private aiActions(racer: Racer): Actions {
+  protected aiActions(racer: Racer): Actions {
     const actions = getAiActions(
       racer,
       this.course.racingLine,
@@ -621,7 +640,7 @@ export class HubRace {
   }
 
   /** A kart's step: its keys (hit: spinning, no control), its object */
-  private drive(racer: Racer, now: number) {
+  protected drive(racer: Racer, now: number) {
     const spinning = racer.spinUntil > now;
     if (racer.ai) {
       this.host.applyActions(
@@ -714,7 +733,7 @@ export class HubRace {
     }
   }
 
-  private static savePrevious(racer: Racer) {
+  protected static savePrevious(racer: Racer) {
     racer.prevX = racer.x;
     racer.prevY = racer.y;
     racer.prevRotation = racer.rotation;
@@ -723,7 +742,7 @@ export class HubRace {
   // ---- The water ----
 
   /** In the water (not flying over it): falls in; else the dry ground remembered */
-  private checkWater(racer: Racer, now: number): boolean {
+  protected checkWater(racer: Racer, now: number): boolean {
     // (sinking into the water, slower the faster it goes; up out of it in the air)
     const drowned = this.host.sink?.(racer) ?? false;
     if (racer.jumpStart >= 0 || racer.airborne) {
@@ -747,7 +766,7 @@ export class HubRace {
     return false;
   }
 
-  private updateFall(racer: Racer, now: number) {
+  protected updateFall(racer: Racer, now: number) {
     const t = now - racer.fallStart;
     if (!racer.respawned && t >= FALL_SINK_TIME + FALL_RESPAWN_PAUSE) {
       this.respawn(racer, this.backPoint(racer));
@@ -846,7 +865,7 @@ export class HubRace {
   }
 
   /** An AI still about the place it was STUCK_TICKS ago */
-  private isWedged(racer: Racer): boolean {
+  protected isWedged(racer: Racer): boolean {
     const spot = this.wedged.get(racer);
     if (
       !spot ||
@@ -897,7 +916,7 @@ export class HubRace {
       : nearest;
   }
 
-  private startCarry(racer: Racer, now: number, why: HubRaceNotice) {
+  protected startCarry(racer: Racer, now: number, why: HubRaceNotice) {
     this.offroad.set(racer, 0);
     this.wedged.delete(racer);
     racer.lastDryX = racer.x;
@@ -955,7 +974,7 @@ export class HubRace {
     this.host.carried?.(racer, now, why);
   }
 
-  private updateCarry(racer: Racer, now: number) {
+  protected updateCarry(racer: Racer, now: number) {
     const carry = this.carries.get(racer);
     const t = now - carry.start;
     if (t >= CARRY_RELEASE) {

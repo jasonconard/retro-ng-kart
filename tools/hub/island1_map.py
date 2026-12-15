@@ -57,6 +57,7 @@ from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
 from circuit_features import circuit_features, flatten_zones, write_features
 from circuit_races import write_races
+from arena_battles import write_arenas
 from city_park import dress_city_park
 from city_streets import DECAL_FADE as STREET_FADE, lay_city_streets
 from decal_atlas import write_atlas
@@ -3869,6 +3870,8 @@ def export(data, out_dir, holes=()):
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)
+    # (the arenas' battles played on the island itself: arenas.json, arena_battles.py)
+    write_arenas(out_dir)
     # The places' names (the big map's and the notebook's: island-places.ts), read back
     # from what was just written (place_names.py, its own random numbers: SEED + 2100);
     # only for the game's own island, not an export elsewhere

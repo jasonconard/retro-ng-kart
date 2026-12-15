@@ -147,6 +147,12 @@
   }
 }
 
+// A battle in an arena of the island: the player's hearts in the row
+.battle-hearts {
+  color: #ff4d5e;
+  letter-spacing: 0.1em;
+}
+
 .race-result {
   position: absolute;
   z-index: 40;

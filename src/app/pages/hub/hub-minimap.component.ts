@@ -192,7 +192,9 @@ export class HubMinimapComponent implements OnDestroy {
     canvas: HTMLCanvasElement,
     race: NonNullable<ReturnType<HubService["raceMap"]>>
   ) {
-    const { course, racers } = race;
+    const { course } = race;
+    // (a battle: the karts knocked out have left the arena)
+    const racers = race.racers.filter((racer) => racer.outAt < 0);
     let track = this.raceTrack;
     if (track?.id !== course.id || track.image.width !== canvas.width) {
       // (as it is seen: up the gorge's wall on its face, not in its sheet)
@@ -236,7 +238,7 @@ export class HubMinimapComponent implements OnDestroy {
       kart.x = seen.x;
       kart.y = seen.y;
       kart.color = racer.driver.mainColor || null;
-      kart.player = i === 0;
+      kart.player = racer === race.racers[0];
     });
     drawRaceMapKarts(ctx, track.frame, karts);
   }

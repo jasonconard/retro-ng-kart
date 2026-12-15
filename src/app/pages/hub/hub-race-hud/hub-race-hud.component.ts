@@ -15,6 +15,13 @@ const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   water: "À l'eau : retour sur la piste",
 };
 
+const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
+  missed: "Retour dans l'arène",
+  offroad: "Coincé : retour dans l'arène",
+  dome: "Hors du dôme : retour dans l'arène",
+  water: "À l'eau : retour dans l'arène",
+};
+
 /**
  * A race run on the island (engine/hub/race/hub-race.ts): what the island's own HUD
  * row does not show (its lap, time and position are in that row, hub-page): the
@@ -35,7 +42,12 @@ export class HubRaceHudComponent {
   readonly touch = input(false);
 
   readonly notice = computed(() => {
-    const notice = this.hud().notice;
+    const hud = this.hud();
+    const notice = hud.notice;
+    // (a battle: back into the arena, not onto a track)
+    if (notice && hud.battle) {
+      return BATTLE_NOTICES[notice];
+    }
     return notice ? NOTICES[notice] : null;
   });
   readonly bestLap = computed(() => {

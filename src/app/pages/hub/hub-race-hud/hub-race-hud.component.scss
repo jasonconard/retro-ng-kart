@@ -27,6 +27,15 @@
   .player {
     color: var(--color-accent);
   }
+
+  // (a battle: the hearts left, the knocked out faded)
+  .hearts {
+    color: #ff4d5e;
+  }
+
+  .out {
+    opacity: 0.5;
+  }
 }
 
 .lap-times {

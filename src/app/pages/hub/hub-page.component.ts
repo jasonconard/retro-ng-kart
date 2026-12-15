@@ -649,6 +649,16 @@ export class HubPageComponent implements OnDestroy {
       this.launchOnIsland(site);
       return;
     }
+    // An arena's Bataille played on the island itself: there too (its other games,
+    // the other arenas: their map apart)
+    if (
+      arena &&
+      this.state.arenaGame() === "battle" &&
+      this.hub.arenaCourse(site.id)
+    ) {
+      this.battleOnIsland(site);
+      return;
+    }
     this.launching = true;
     this.hubState.returnTo.set(this.hub.position());
     if (arena) {
@@ -699,6 +709,28 @@ export class HubPageComponent implements OnDestroy {
         this.teleporting.set(false);
         this.hub.setPaused(false);
       }
+      if (!started) {
+        this.sfx.play("back");
+      }
+    });
+  }
+
+  /**
+   * The arena's Bataille played on the island (HubService.startBattle): the arena
+   * menu's settings (its hearts, its time, its rivals, its objects), alone
+   */
+  private battleOnIsland(site: IslandSite) {
+    this.launching = true;
+    this.state.arenaId.set(site.id);
+    const rules = this.state.arenaRules();
+    this.arenaChoice.set(null);
+    clearTimeout(this.teleportTimer);
+    void this.hub.startBattle(site.id, rules).then((started) => {
+      this.launching = false;
+      if (this.teleporting()) {
+        this.teleporting.set(false);
+      }
+      this.hub.setPaused(false);
       if (!started) {
         this.sfx.play("back");
       }

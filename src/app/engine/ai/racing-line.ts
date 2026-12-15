@@ -87,6 +87,7 @@ const WALL = 0.05;
 export type CellBlocked = (x: number, y: number, size: number) => boolean;
 /** Size of a path-finding cell (map pixels) */
 const CELL = 5;
+export const NAV_CELL = CELL;
 /** The more, the farther from the walls the line goes */
 const WALL_AVOIDANCE = 4;
 /**
@@ -223,8 +224,22 @@ export function sealCheckpoint(
 export class NavGrid {
   private readonly grid: Grid;
 
-  constructor(mapGrounds: number[][], blocked?: CellBlocked) {
-    this.grid = new Grid(mapGrounds, blocked);
+  constructor(mapGrounds: number[][], blocked?: CellBlocked, grid?: Grid) {
+    this.grid = grid ?? new Grid(mapGrounds, blocked);
+  }
+
+  /**
+   * From a grid already made (an arena on the island: arenas.json, written by
+   * tools/hub/arena_battles.py): `cols` x `rows` cells of NAV_CELL px, each one's
+   * ground (0: a wall) given by `ground(column, row)`; its paths in the grid's own
+   * frame (its corner at 0, 0)
+   */
+  static fromCells(
+    cols: number,
+    rows: number,
+    ground: (column: number, row: number) => number
+  ): NavGrid {
+    return new NavGrid([], undefined, new Grid(cols, rows, ground));
   }
 
   /** The points of the way (every few pixels), `to` last */
@@ -268,9 +283,24 @@ class Grid {
   /** Distance to the nearest cell off the road (a wall, a slow ground), in cells */
   private readonly roadClearance: Int32Array;
 
-  constructor(mapGrounds: number[][], blocked?: CellBlocked) {
-    this.width = Math.floor(mapGrounds.length / CELL);
-    this.height = Math.floor((mapGrounds[0]?.length ?? 0) / CELL);
+  constructor(mapGrounds: number[][], blocked?: CellBlocked);
+  constructor(
+    cols: number,
+    rows: number,
+    ground: (column: number, row: number) => number
+  );
+  constructor(
+    source: number[][] | number,
+    second?: CellBlocked | number,
+    third?: (column: number, row: number) => number
+  ) {
+    const cells = typeof source === "number";
+    this.width = cells ? source : Math.floor(source.length / CELL);
+    this.height = cells
+      ? (second as number)
+      : Math.floor((source[0]?.length ?? 0) / CELL);
+    const blocked = cells ? undefined : (second as CellBlocked | undefined);
+    const mapGrounds = cells ? [] : source;
     const size = this.width * this.height;
     this.ground = new Float32Array(size);
     this.clearance = new Int32Array(size).fill(INT32_MAX);
@@ -281,9 +311,13 @@ class Grid {
     for (let x = 0; x < this.width; x++) {
       for (let y = 0; y < this.height; y++) {
         const cell = x * this.height + y;
-        const ground = blocked?.(x * CELL, y * CELL, CELL)
-          ? 0
-          : (mapGrounds[x * CELL + (CELL >> 1)][y * CELL + (CELL >> 1)] ?? 0);
+        let ground = 0;
+        if (cells) {
+          ground = third(x, y);
+        } else if (!blocked?.(x * CELL, y * CELL, CELL)) {
+          ground =
+            mapGrounds[x * CELL + (CELL >> 1)][y * CELL + (CELL >> 1)] ?? 0;
+        }
         this.ground[cell] = ground;
         if (ground <= WALL) {
           this.clearance[cell] = 0;

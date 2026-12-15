@@ -50,6 +50,7 @@ from gorge_mine import check as check_gorge_mine
 from bridges import BRIDGE_TYPES
 from circuit_features import check as check_features
 from circuit_races import check as check_races
+from arena_battles import check as check_arenas
 from river_jumps import check_pairs as check_jumps
 from fords import FORD_RIVERS, ford_faults
 from shallows import narrow_water
@@ -1129,6 +1130,9 @@ def main():
     # them, its floor a road)
     report["island races"], more = check_races(base, road | bridge | ((a & 0x03) > 0),
                                                water, cell)
+    problems += more
+    # The arenas' battles played on the island itself (arena_battles.py, arenas.json)
+    report["island battles"], more = check_arenas(base)
     problems += more
     # The tremplins over the deep rivers (river_jumps.py): each pair in line, the jump
     # passing at 100cc's full speed, falling in slow (the shallows' bits 2..3: wadeable)
