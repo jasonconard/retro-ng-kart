@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.28",
+    date: "2026-12-15",
+    notes: [
+      "L'île : la touche V change l'angle de vue, avec une vue proche, une vue pilote et une vue cinéma.",
+      "À la manette, on change de vue en enfonçant le stick gauche, et sur mobile avec le bouton appareil photo.",
+      "L'île : le kart s'enfonce dans la mer comme dans les rivières, et l'aimant le ramène sur la côte.",
+      "Une fois le kart trop enfoncé dans l'eau, on ne peut plus sauter.",
+    ],
+  },
+  {
     version: "0.1.27",
     date: "2026-12-15",
     notes: [
