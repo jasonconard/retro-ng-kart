@@ -408,12 +408,13 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
 .hub.touch {
   --bar: 48px;
   --map: 140px;
-  --speedometer-size: 112px;
+  // (the speedometer's size here: it sets its own, see .speedometer below)
+  --touch-speedometer: 112px;
 
   @media (max-height: 520px) {
     --bar: 40px;
     --map: 100px;
-    --speedometer-size: 80px;
+    --touch-speedometer: 80px;
   }
 
   @media (max-height: 380px) {
@@ -568,16 +569,71 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
     }
   }
 
-  // (just right of the kart, toward the buttons: the kart stays in view)
+  // (just right of the kart, toward the buttons, never under them: the kart stays in
+  // view; --touch-row: the buttons' row, before its scale)
   .speedometer {
+    --speedometer-size: var(--touch-speedometer);
+    --beside-buttons: calc(
+      100% - max(16px, var(--safe-right)) - var(--touch-row, 160px) *
+        var(--touch-scale, 1) - 16px - var(--speedometer-size)
+    );
+
     right: auto;
     bottom: $bottom;
-    left: calc(50% + var(--speedometer-size) * 0.6);
+    left: min(
+      calc(50% + var(--speedometer-size) * 0.6),
+      var(--beside-buttons)
+    );
   }
 
   &.buttons-left .speedometer {
-    right: calc(50% + var(--speedometer-size) * 0.6);
+    --beside-buttons: calc(
+      100% - max(16px, var(--safe-left)) - var(--touch-row, 160px) *
+        var(--touch-scale, 1) - 16px - var(--speedometer-size)
+    );
+
+    right: min(
+      calc(50% + var(--speedometer-size) * 0.6),
+      var(--beside-buttons)
+    );
     left: auto;
+  }
+
+  // A phone held upright: no room beside the buttons. The speedometer over them
+  // (« Jouer », out of a race, over it), a race's object under the map (the middle
+  // of the top: the standings')
+  @media (orientation: portrait) {
+    .speedometer,
+    &.buttons-left .speedometer {
+      right: max(16px, var(--safe-right));
+      bottom: calc(
+        max(16px, var(--safe-bottom)) + 84px * var(--touch-scale, 1) + 12px
+      );
+      left: auto;
+    }
+
+    &.buttons-left .speedometer {
+      right: auto;
+      left: max(16px, var(--safe-left));
+    }
+
+    .play {
+      bottom: calc(
+        max(16px, var(--safe-bottom)) + 84px * var(--touch-scale, 1) + 24px +
+          var(--touch-speedometer)
+      );
+    }
+
+    .race-power {
+      top: calc(#{$under-bar} + var(--map) + 12px);
+      left: $left;
+      transform: none;
+    }
+
+    &.buttons-left .race-power {
+      right: $right;
+      left: auto;
+    }
   }
 
   .touch-buttons {

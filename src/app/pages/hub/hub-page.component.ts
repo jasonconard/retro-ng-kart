@@ -64,6 +64,11 @@ const TELEPORT_FLASH = 650;
 
 /** Sizes of the touch buttons (the settings) */
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
+/**
+ * The touch buttons' row (px, before its scale; the stylesheet's sizes): FREIN and
+ * SAUT with their gap, a race's object, an online party's emotes, each with its gap
+ */
+export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
 
 /**
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
@@ -149,6 +154,16 @@ export class HubPageComponent implements OnDestroy {
   readonly buttonsLeft = computed(() => this.settings().stickSide === "right");
   readonly buttonScale = computed(
     () => BUTTON_SCALE[this.settings().buttonSize] ?? 1
+  );
+  /**
+   * The touch buttons' row, its width before its scale (px): FREIN and SAUT, a race's
+   * object, an online party's emotes (the speedometer kept clear of it)
+   */
+  readonly touchRow = computed(
+    () =>
+      TOUCH_ROW.base +
+      (this.hub.raceHud()?.items ? TOUCH_ROW.item : 0) +
+      (this.canEmote() ? TOUCH_ROW.emote : 0)
   );
   /** The site near the kart, shown under the HUD's row (none in a race) */
   readonly freeSite = computed(() =>

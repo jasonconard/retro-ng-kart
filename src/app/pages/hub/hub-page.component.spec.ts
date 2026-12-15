@@ -1,7 +1,7 @@
 import { TestBed, ComponentFixture } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
-import { HubPageComponent } from "./hub-page.component";
+import { HubPageComponent, TOUCH_ROW } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
 import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
 import { Driver } from "../../engine/models/driver";
@@ -655,6 +655,26 @@ describe("HubPageComponent: a game pad", () => {
     gamepad().otherInput(performance.now() + 5000);
     await fixture.whenStable();
     expect(element.querySelector(".touch-buttons")).not.toBeNull();
+  });
+
+  it("a race with objects: the object button in the touch row, the speedometer kept clear of it", async () => {
+    const row = () =>
+      element
+        .querySelector<HTMLElement>(".hub")
+        .style.getPropertyValue("--touch-row");
+    expect(element.querySelector(".touch-btn.item")).toBeNull();
+    expect(row()).toBe(`${TOUCH_ROW.base}px`);
+    hub.raceHud.set({ ...raceHud(), countdown: null });
+    await fixture.whenStable();
+    const item = element.querySelector(".touch-btn.item");
+    expect(item).not.toBeNull();
+    expect(item.getAttribute("aria-label")).toBe("Objet");
+    expect(row()).toBe(`${TOUCH_ROW.base + TOUCH_ROW.item}px`);
+    // (the island again: FREIN and SAUT only)
+    hub.raceHud.set(null);
+    await fixture.whenStable();
+    expect(element.querySelector(".touch-btn.item")).toBeNull();
+    expect(row()).toBe(`${TOUCH_ROW.base}px`);
   });
 
   it("opens the pause with Start, goes back with B, resumes with Start", async () => {
