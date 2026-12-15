@@ -39,11 +39,14 @@ const VALUE_EVERY = 100;
   host: {
     role: "img",
     "[attr.aria-label]": "'Compteur de vitesse, ' + scale().cc",
+    "[class.neon]": "neon()",
   },
 })
 export class SpeedometerComponent implements OnDestroy {
   /** The kart to follow (null: none yet, the needle at rest) */
   readonly kart = input.required<() => Racer | null>();
+  /** Roam Riders' gauge (the island): an arc, the speed big, no dial nor needle */
+  readonly neon = input(false);
 
   /** The top speed and the class shown: the dial's graduations follow them */
   private readonly top = signal({ topKmh: 100, cc: "" });

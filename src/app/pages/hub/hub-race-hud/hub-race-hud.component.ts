@@ -7,6 +7,7 @@ import {
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
 import { ReplayAnimationDirective } from "../../../shared/directives/replay-animation.directive";
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
+import { TimePipe } from "../../../shared/pipes/time.pipe";
 
 const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   missed: "Checkpoint manqué !",
@@ -33,7 +34,7 @@ const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   selector: "app-hub-race-hud",
   templateUrl: "./hub-race-hud.component.html",
   styleUrls: ["./hub-race-hud.component.scss"],
-  imports: [ReplayAnimationDirective, LapTimePipe],
+  imports: [ReplayAnimationDirective, LapTimePipe, TimePipe],
   host: { "[class.touch]": "touch()" },
 })
 export class HubRaceHudComponent {

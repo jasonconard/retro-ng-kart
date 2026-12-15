@@ -1,9 +1,39 @@
+<!-- Top centre: the lap and the time (a battle: its time left) -->
+<div class="lap">
+  <span class="race-name">{{ hud().name }}</span>
+  @if (hud().battle; as battle) {
+    <b>{{
+      battle.timeLeft !== null ? (battle.timeLeft | time) : "Bataille"
+    }}</b>
+  } @else {
+    <b>Tour {{ hud().lap }}/{{ hud().laps }}</b>
+    <span class="time">{{ hud().time | time }}</span>
+  }
+</div>
+
+<!-- Right: the position, big (a battle: the hearts, the karts left) -->
+@if (hud().battle; as battle) {
+  <div class="rank battle">
+    <b class="hearts">{{
+      battle.hearts > 0 ? "♥".repeat(battle.hearts) : "K.O."
+    }}</b>
+    <span>{{ battle.left }} en jeu</span>
+  </div>
+} @else if (hud().count > 1) {
+  <div class="rank" aria-label="Position">
+    <b
+      >{{ hud().position }}<sup>{{ hud().position === 1 ? "er" : "e" }}</sup></b
+    >
+    <span>sur {{ hud().count }}</span>
+  </div>
+}
+
 @if (hud().battle; as battle) {
   <!-- A battle: every kart's hearts left, the knocked out at the end -->
   <ol class="standings" aria-label="Cœurs">
     @for (standing of battle.standings; track standing.name) {
       <li [class.player]="standing.isPlayer" [class.out]="standing.out">
-        {{ standing.name }}
+        <i>{{ $index + 1 }}</i>{{ standing.name }}
         <span class="hearts">{{
           standing.out ? "K.O." : "♥".repeat(standing.hearts)
         }}</span>
@@ -14,7 +44,7 @@
   <ol class="standings" aria-label="Classement">
     @for (standing of hud().standings; track standing.name) {
       <li [class.player]="standing.isPlayer">
-        {{ $index + 1 }}. {{ standing.name }}
+        <i>{{ $index + 1 }}</i>{{ standing.name }}
       </li>
     }
   </ol>

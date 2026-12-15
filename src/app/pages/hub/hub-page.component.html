@@ -22,84 +22,62 @@
   <div class="hud">
     <!-- (a touch screen: one compact bar; a computer: a chip each) -->
     <div class="info">
-      @if (hub.raceHud()?.battle; as battle) {
-        <!-- A battle in an arena of the island: its hearts, its time left -->
+      @if (!hub.raceHud()) {
+        <!-- Free ride: where the kart is, big; the hour, the weather, the island
+          explored (a race: its own HUD, app-hub-race-hud) -->
         <div class="place">
-          <span class="eyebrow">Bataille</span>
-          <b>{{ hub.raceHud()?.name }}</b>
+          <span class="eyebrow">{{
+            hub.hud().site ? hub.hud().biome : "Île n°1"
+          }}</span>
+          <b>{{ hub.hud().site?.name ?? hub.hud().biome }}</b>
         </div>
-        <span class="clock battle-hearts" aria-label="Cœurs">{{
-          battle.hearts > 0 ? "♥".repeat(battle.hearts) : "K.O."
-        }}</span>
-        @if (battle.timeLeft !== null) {
-          <span class="clock race-time">{{ battle.timeLeft | time }}</span>
-        }
-        <span class="clock race-rank"
-          ><b>{{ battle.left }}</b> en jeu</span
-        >
-      } @else if (hub.raceHud(); as race) {
-        <!-- A race run on the island: its lap, its time, the kart's position -->
-        <div class="place">
-          <span class="eyebrow">Course</span>
-          <b>{{ race.name }}</b>
-        </div>
-        <span class="clock race-lap"
-          >Tour {{ race.lap }} / {{ race.laps }}</span
-        >
-        <span class="clock race-time">{{ race.time | time }}</span>
-        @if (race.count > 1) {
-          <span class="clock race-rank"
-            ><b>{{ race.position }}</b
-            ><sup>{{ race.position === 1 ? "er" : "e" }}</sup> /
-            {{ race.count }}</span
-          >
-        }
-      } @else {
-        <div class="place">
-          <span class="eyebrow">Île n°1</span>
-          <b>{{ hub.hud().biome }}</b>
-        </div>
-        <span
-          class="clock"
-          title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
-          >{{ hub.hud().clock }}</span
-        >
-        @if (hub.hud().weather) {
+        <span class="status">
           <span
-            class="clock weather"
-            title="N / Maj+N : météo suivante / précédente (test)"
-            ><span class="weather-icon" aria-hidden="true">{{
-              hub.hud().weatherIcon
-            }}</span
-            ><span class="weather-word">{{ hub.hud().weather }} · </span
-            >{{ hub.hud().temperature }}°</span
+            class="clock"
+            title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
+            >{{ hub.hud().clock }}</span
           >
-          <span
-            class="clock wind"
-            [title]="
-              'Vent : ' +
-              hub.hud().wind.word +
-              ', ' +
-              hub.hud().wind.kmh +
-              ' km/h'
-            "
-          >
-            <svg
-              class="wind-arrow"
-              viewBox="-10 -10 20 20"
-              aria-hidden="true"
-              [style.transform]="'rotate(' + hub.windArrow() + 'deg)'"
+          @if (hub.hud().weather) {
+            <span
+              class="weather"
+              title="N / Maj+N : météo suivante / précédente (test)"
+              ><span class="weather-icon" aria-hidden="true">{{
+                hub.hud().weatherIcon
+              }}</span
+              ><span class="weather-word">{{ hub.hud().weather }} · </span
+              >{{ hub.hud().temperature }}°</span
             >
-              <path d="M0 -8 L5.5 1 L1.8 0 L1.8 8 L-1.8 8 L-1.8 0 L-5.5 1 Z" />
-            </svg>
-            <span class="wind-bars" aria-hidden="true">
-              @for (bar of windBars; track bar) {
-                <i [class.on]="bar <= hub.hud().wind.bars"></i>
-              }
+            <span
+              class="wind"
+              [title]="
+                'Vent : ' +
+                hub.hud().wind.word +
+                ', ' +
+                hub.hud().wind.kmh +
+                ' km/h'
+              "
+            >
+              <svg
+                class="wind-arrow"
+                viewBox="-10 -10 20 20"
+                aria-hidden="true"
+                [style.transform]="'rotate(' + hub.windArrow() + 'deg)'"
+              >
+                <path
+                  d="M0 -8 L5.5 1 L1.8 0 L1.8 8 L-1.8 8 L-1.8 0 L-5.5 1 Z"
+                />
+              </svg>
+              <span class="wind-bars" aria-hidden="true">
+                @for (bar of windBars; track bar) {
+                  <i [class.on]="bar <= hub.hud().wind.bars"></i>
+                }
+              </span>
             </span>
-            {{ hub.hud().wind.kmh }} km/h
-          </span>
-        }
+          }
+          <span class="explored" title="Île explorée (carnet)"
+            >{{ explored() }} %</span
+          >
+        </span>
       }
       @if (showFps()) {
         <span class="fps"
@@ -135,9 +113,9 @@
       @if (carnet.freshCount() > 0) {
         <i class="fresh-dot" title="Du nouveau dans le carnet"></i>
       }
-      <span class="pause-label"
-        >Pause{{ isTouchScreen || padActive() ? "" : " (Échap)" }}</span
-      >
+      <span class="pause-label">{{
+        isTouchScreen || padActive() ? "Pause" : "Échap"
+      }}</span>
       @if (padActive()) {
         <app-pad-button glyph="Start" />
       }
@@ -178,7 +156,7 @@
   }
 
   @if (showSpeedometer()) {
-    <app-speedometer class="speedometer" [kart]="kart" />
+    <app-speedometer class="speedometer" [kart]="kart" [neon]="true" />
   }
 
   @if (mapOpen()) {

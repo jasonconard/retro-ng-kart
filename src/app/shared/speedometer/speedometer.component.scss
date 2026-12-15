@@ -48,8 +48,14 @@ svg {
 .ticks,
 .red-ticks,
 .red-zone,
-.speed-arc {
+.speed-arc,
+.track {
   fill: none;
+}
+
+// (the neon gauge's groove, under its arc)
+.track {
+  display: none;
 }
 
 .ticks {
@@ -122,4 +128,62 @@ svg {
 .cc {
   fill: #ff4fa0;
   font-size: 13px;
+}
+
+// ---- Roam Riders (the island): a gold-to-cyan arc, the speed big in Exo 2 ----
+
+:host(.neon) {
+  .dial {
+    --glow: #ffc83d;
+    --digits: #eaf6ff;
+    --unit: #9cb9d1;
+
+    filter: drop-shadow(0 3px 4px rgba(8, 18, 29, 0.6));
+
+    &.boost {
+      --glow: #35d6ff;
+      --digits: #35d6ff;
+    }
+  }
+  .face,
+  .needle,
+  .hub,
+  .ticks,
+  .red-zone,
+  .red-ticks,
+  .cc-chip {
+    display: none;
+  }
+  .track {
+    display: inline;
+    stroke: rgba(8, 18, 29, 0.6);
+    stroke-width: 11;
+  }
+  .speed-arc {
+    stroke-width: 9;
+  }
+  svg {
+    font-family: "Exo 2", system-ui, sans-serif;
+  }
+  .value {
+    font-size: 40px;
+    font-style: italic;
+    font-weight: 900;
+    stroke: rgba(8, 18, 29, 0.6);
+    stroke-width: 4px;
+    transform: translateY(-14px);
+  }
+  .unit {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    transform: translateY(-8px);
+  }
+  .cc {
+    fill: #9cb9d1;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    transform: translateY(-14px);
+  }
 }

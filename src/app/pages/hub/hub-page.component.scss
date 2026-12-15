@@ -1,3 +1,5 @@
+@use "../../../styles/rr" as *;
+
 :host {
   display: block;
   position: fixed;
@@ -906,5 +908,357 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
 
   &.buttons-left .party-chip {
     top: calc(max(8px, var(--safe-top)) + var(--bar) + var(--map) + 18px);
+  }
+}
+
+// =====================================================================================
+// Roam Riders (design/roam-riders.pen, « 5 · HUD »): the place big at the top left,
+// one status pill at the top right (hour, weather, wind, island explored) by a square
+// pause button, the gauge at the bottom left, the round map ringed in gold at the
+// bottom right, the nearby site's prompt in a pill at the bottom centre. A touch
+// screen keeps its thumbs' layout (above), in the same look.
+// =====================================================================================
+
+.hub {
+  font-family: $rr-font;
+}
+
+.hud {
+  align-items: flex-start;
+  text-shadow: 0 2px 6px rgba(8, 18, 29, 0.65);
+}
+
+.place {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+
+  .eyebrow {
+    @include rr-eyebrow;
+    opacity: 1;
+  }
+  b {
+    @include rr-display(40px);
+    line-height: 1.05;
+  }
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  padding: 8px 16px;
+  border: 1px solid rgba(47, 106, 148, 0.6);
+  border-radius: 999px;
+  background: rgba(8, 18, 29, 0.66);
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: none;
+  white-space: nowrap;
+
+  .clock {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+  .explored {
+    color: $rr-gold;
+    font-weight: 900;
+  }
+}
+
+.fps {
+  background: rgba(8, 18, 29, 0.66);
+  color: $rr-green;
+}
+
+.back,
+.view-btn {
+  flex: none;
+  justify-content: center;
+  min-width: 46px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid $rr-line-2;
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.72);
+  text-shadow: none;
+}
+
+.back {
+  margin-left: 0;
+}
+
+.pause-label {
+  color: $rr-text-2;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.fresh-dot {
+  border-color: $rr-bg;
+  background: $rr-gold;
+}
+
+// (no place in a race: the pause alone on the right)
+.info:not(:has(.status)) + .back,
+.info:not(:has(.status)) + .view-btn {
+  margin-left: auto;
+}
+
+.minimap {
+  left: auto;
+  right: max(20px, var(--safe-right));
+  bottom: max(20px, var(--safe-bottom));
+  width: 200px;
+  height: 200px;
+  border: 4px solid $rr-gold;
+  box-shadow:
+    0 0 0 2px rgba(8, 18, 29, 0.6),
+    0 6px 16px rgba(8, 18, 29, 0.5);
+  cursor: pointer;
+}
+
+.speedometer {
+  --speedometer-size: 160px;
+
+  right: auto;
+  left: max(20px, var(--safe-left));
+  bottom: max(12px, var(--safe-bottom));
+}
+
+.site {
+  top: auto;
+  bottom: max(28px, var(--safe-bottom));
+  gap: 4px 12px;
+  padding: 6px 8px 6px 18px;
+  border: 2px solid #8b5cf6;
+  background: rgba(8, 18, 29, 0.8);
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.35);
+  text-shadow: none;
+
+  .eyebrow {
+    @include rr-eyebrow;
+  }
+  b {
+    font-size: 17px;
+    font-weight: 800;
+  }
+  .go {
+    @include rr-button-gold;
+    min-height: 34px;
+    padding: 4px 14px;
+    font-size: 13px;
+  }
+}
+
+.race-power {
+  top: calc(var(--safe-top) + 14px);
+  left: max(20px, var(--safe-left));
+  transform: none;
+}
+
+.party-chip {
+  top: calc(var(--safe-top) + 84px);
+  right: auto;
+  left: max(12px, var(--safe-left));
+  border: 1px solid $rr-line;
+  background: rgba(8, 18, 29, 0.72);
+  font-weight: 700;
+
+  b {
+    font-family: $rr-font;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: $rr-gold;
+  }
+}
+
+.multi-toasts {
+  top: calc(var(--safe-top) + 130px);
+}
+
+.multi-toast {
+  border-color: $rr-line;
+  background: rgba(8, 18, 29, 0.88);
+}
+
+.loading {
+  background: $rr-bg;
+  font-weight: 800;
+}
+
+// (a smaller computer window: the place and the map smaller)
+@media (max-width: 1100px), (max-height: 700px) {
+  .place b {
+    font-size: 30px;
+  }
+  .minimap {
+    width: 160px;
+    height: 160px;
+  }
+  .speedometer {
+    --speedometer-size: 130px;
+  }
+}
+
+// ---- The touch buttons: dark rounds, the jump a gold ring ----
+
+.touch-btn {
+  border: 2px solid rgba(156, 185, 209, 0.45);
+  background: rgba(8, 18, 29, 0.62);
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+
+  &:active {
+    background: rgba(53, 214, 255, 0.3);
+  }
+  &.jump {
+    border: 4px solid $rr-gold;
+    background:
+      radial-gradient(circle, rgba(255, 200, 61, 0.18), transparent 70%),
+      rgba(8, 18, 29, 0.7);
+    box-shadow: 0 0 18px rgba(255, 200, 61, 0.35);
+    color: $rr-gold;
+    font-size: 15px;
+
+    &:active {
+      background: $rr-gold-grad;
+      color: $rr-ink;
+    }
+  }
+  &.emote-btn {
+    border-color: rgba(156, 185, 209, 0.45);
+
+    svg {
+      stroke: $rr-text;
+    }
+  }
+  &.item {
+    border: 3px solid $rr-gold;
+    border-radius: 16px;
+  }
+}
+
+.hub.touch {
+  .info {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+
+    > * + * {
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+  .place {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+
+    b {
+      font-size: 22px;
+    }
+  }
+  .status {
+    margin-left: 12px;
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+  .back,
+  .view-btn {
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0;
+  }
+  .view-btn + .back {
+    margin-left: 0;
+  }
+  .minimap {
+    top: $under-bar;
+    bottom: auto;
+    left: $left;
+    right: auto;
+    width: var(--map);
+    height: var(--map);
+    border-width: 3px;
+  }
+  &.buttons-left .minimap {
+    left: auto;
+    right: $right;
+  }
+  .race-power {
+    top: $under-bar;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .site {
+    top: $under-bar;
+    bottom: auto;
+  }
+  .play {
+    border: 2px solid #8b5cf6;
+    background: rgba(8, 18, 29, 0.85);
+    box-shadow: 0 0 18px rgba(139, 92, 246, 0.45);
+    font-family: $rr-font;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    text-shadow: none;
+
+    svg {
+      fill: $rr-gold;
+    }
+  }
+  .party-chip {
+    left: auto;
+    right: $right;
+  }
+
+  // A phone: the place and its pill shortest, the status out (the pause has it all)
+  @media (max-height: 520px), (max-width: 520px) {
+    .status {
+      display: none;
+    }
+    .place b {
+      font-size: 18px;
+    }
+  }
+
+  .pause-label {
+    display: none;
+  }
+
+  @media (orientation: portrait) {
+    .race-power {
+      left: $left;
+      transform: none;
+    }
+
+    // (the site's pill beside the map, on the other side of it)
+    .site {
+      left: calc(#{$left} + var(--map) + 12px);
+      max-width: calc(100% - var(--map) - 24px - #{$left});
+      transform: none;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      padding: 6px 14px;
+      border-radius: 14px;
+
+      b {
+        font-size: 15px;
+      }
+    }
+    &.buttons-left .site {
+      left: $left;
+    }
   }
 }

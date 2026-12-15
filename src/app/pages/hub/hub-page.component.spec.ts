@@ -403,11 +403,13 @@ describe("HubPageComponent: the pause menu", () => {
       expect(rules.laps).toBe(state.raceRules().laps);
       expect(rules.opponents).toBe(7);
       expect(rules.items).toBe(true);
-      // Its HUD: the lap and the position in the row, the countdown, the standings
-      expect(element.querySelector(".race-lap").textContent).toContain(
-        "Tour 1 / 3"
-      );
-      expect(element.querySelector(".race-rank").textContent).toContain("8");
+      // Its HUD: the lap at the top, the position big, the countdown, the standings
+      expect(
+        element.querySelector("app-hub-race-hud .lap").textContent
+      ).toContain("Tour 1/3");
+      expect(
+        element.querySelector("app-hub-race-hud .rank").textContent
+      ).toContain("8");
       expect(
         element.querySelector("app-hub-race-hud .countdown").textContent
       ).toContain("3");
@@ -630,10 +632,12 @@ describe("HubPageComponent: the pause menu", () => {
       expect(panel()).toBeNull();
       expect(hub.setPaused).toHaveBeenLastCalledWith(false);
       // Its HUD: the hearts, the time left, the karts in play, each one's hearts
-      expect(element.querySelector(".battle-hearts").textContent).toContain(
-        "♥♥♥"
-      );
-      expect(element.querySelector(".race-time").textContent).toContain("3");
+      expect(
+        element.querySelector("app-hub-race-hud .rank.battle").textContent
+      ).toContain("♥♥♥");
+      expect(
+        element.querySelector("app-hub-race-hud .lap").textContent
+      ).toContain("3");
       expect(
         element.querySelectorAll("app-hub-race-hud .standings li").length
       ).toBe(2);

@@ -48,7 +48,6 @@ import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { RaceResultComponent } from "../race/race-result/race-result.component";
-import { TimePipe } from "../../shared/pipes/time.pipe";
 import { MultiService } from "../../engine/multi/multi.service";
 import { LONG_PAUSE } from "../../engine/multi/multi-config";
 import { HubEmotesComponent } from "./hub-emotes/hub-emotes.component";
@@ -103,7 +102,6 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
     HubArenaChoiceComponent,
     HubRaceHudComponent,
     RaceResultComponent,
-    TimePipe,
     PowerSlotComponent,
     RaceFxComponent,
     HubEmotesComponent,
@@ -190,6 +188,13 @@ export class HubPageComponent implements OnDestroy {
   private viewLabelTimer = 0;
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
+  /** The island explored: the notebook's places and animals found, in % */
+  readonly explored = computed(() =>
+    Math.round(
+      (100 * (this.carnet.placesFound() + this.carnet.speciesFound())) /
+        Math.max(1, this.carnet.placesTotal + this.carnet.speciesTotal)
+    )
+  );
   /** The pause menu open: the game frozen under it */
   readonly pauseOpen = signal(false);
   private readonly pauseView = viewChild(HubPauseComponent);
