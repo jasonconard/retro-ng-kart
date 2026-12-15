@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.29",
+    date: "2026-12-15",
+    notes: [
+      "Le jeu utilise WebGPU quand l'appareil le permet, sinon il continue de marcher comme avant.",
+      "L'île se charge plus vite, et le jeu est plus fluide.",
+      "Le jeu est un peu plus léger à télécharger.",
+      "Paramètres et menu pause : le réglage « Moteur de rendu » permet de revenir au mode de secours en cas de souci.",
+    ],
+  },
+  {
     version: "0.1.28",
     date: "2026-12-15",
     notes: [
