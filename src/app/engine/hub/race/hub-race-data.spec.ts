@@ -130,6 +130,37 @@ describe("races.json (hub-race-data)", () => {
     expect(without.musicVolume).toBe(0.5);
   });
 
+  it("reads its volcano's eruptions, if any; a broken one is left out", () => {
+    // (Jungle Volcanique's, tools/hub/circuit_races.py eruptions)
+    expect(decodeRace(entry()).volcano).toBeUndefined();
+    const volcanic = entry();
+    volcanic.volcano = {
+      x: 1050,
+      y: 2050,
+      craterRadius: 30,
+      rise: 29.5,
+      every: [6500, 11_000],
+      bombs: 4,
+      targets: [1030, 2000, 1100, 2040],
+    };
+    expect(decodeRace(volcanic).volcano).toEqual({
+      x: 1050,
+      y: 2050,
+      craterRadius: 30,
+      rise: 29.5,
+      every: [6500, 11_000],
+      bombs: 4,
+      targets: [
+        [1030, 2000],
+        [1100, 2040],
+      ],
+    });
+    volcanic.volcano.targets = [];
+    const broken = decodeRace(volcanic);
+    expect(broken).not.toBeNull();
+    expect(broken.volcano).toBeUndefined();
+  });
+
   it("reads a track's levels: its checkpoints', its boxes', its line's, its falls' rule", () => {
     // (Gorge rouage's race, tools/hub/gorge_race.py; the other races have none)
     const plain = decodeRace(entry());

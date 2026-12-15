@@ -1,6 +1,7 @@
 import { RacingLine } from "../../ai/racing-line";
 import { Checkpoint } from "../../models/checkpoint";
 import { Point } from "../../models/point";
+import { CircuitVolcano } from "../../world/volcano";
 
 /**
  * The races run on the island itself (races.json, tools/hub/circuit_races.py): a laid
@@ -84,6 +85,21 @@ export interface HubRaceEntry {
    * ground the kart faces along (the island's, a crossing's tunnel)
    */
   heights?: number[];
+  /**
+   * Its volcano's eruptions (world/volcano.ts: Jungle Volcanique's): its crater's
+   * middle, its lava lake's radius, its rim's height over the lake (`rise`: the lake
+   * the island's own lava), their rhythm (ms), the bombs of one, where they may fall
+   * (x, y, x, y...). None: a circuit without
+   */
+  volcano?: {
+    x: number;
+    y: number;
+    craterRadius: number;
+    rise: number;
+    every: [number, number];
+    bombs: number;
+    targets: number[];
+  };
 }
 
 export interface HubRacesFile {
@@ -120,7 +136,18 @@ export interface HubRaceCourse {
   mapLine?: Point[];
   /** The height of the line's ground at each point (none: not known) */
   heights?: number[];
+  /** Its volcano's eruptions (none: a circuit without) */
+  volcano?: HubRaceVolcano;
 }
+
+/**
+ * A race's volcano (world/volcano.ts's CircuitVolcano, its heights left to the
+ * island's: its lake at the island's ground in its crater, its rim `rise` over it)
+ */
+export type HubRaceVolcano = Omit<
+  CircuitVolcano,
+  "lavaHeight" | "rimHeight"
+> & { rise: number };
 
 /**
  * The height of the ground a kart put on the line's point `index` stands on, where
@@ -214,6 +241,7 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
     entry.heights?.length === points.length && finite(entry.heights)
       ? [...entry.heights]
       : null;
+  const volcano = decodeVolcano(entry.volcano);
   const mapLine = points.map((point) => ({ ...point }));
   for (const sheet of sheets) {
     pairs(sheet.seen).forEach((seen, k) => {
@@ -237,6 +265,7 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
     sheets: sheets.map(({ from, to, h }) => ({ from, to, h })),
     mapLine,
     ...(heights ? { heights } : {}),
+    ...(volcano ? { volcano } : {}),
     boxes: (entry.boxes ?? [])
       .map(([x, y], k) => {
         const level = entry.boxLevels?.[k];
@@ -255,6 +284,33 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
           range.every((i) => Number.isInteger(i) && i >= 0 && i < points.length)
       )
       .map(([from, to]) => [from, to]),
+  };
+}
+
+/** A race's volcano read from its entry; null: none, or one that does not hold */
+function decodeVolcano(entry: HubRaceEntry["volcano"]): HubRaceVolcano | null {
+  if (!entry) {
+    return null;
+  }
+  const { x, y, craterRadius, rise, every, bombs, targets } = entry;
+  const numbers = [x, y, craterRadius, rise, bombs, ...(every ?? [])];
+  if (
+    !numbers.every(Number.isFinite) ||
+    every?.length !== 2 ||
+    !Array.isArray(targets) ||
+    targets.length < 2 ||
+    !targets.every(Number.isFinite)
+  ) {
+    return null;
+  }
+  return {
+    x,
+    y,
+    craterRadius,
+    rise,
+    every: [every[0], every[1]],
+    bombs,
+    targets: pairs(targets).map(({ x: tx, y: ty }) => [tx, ty]),
   };
 }
 

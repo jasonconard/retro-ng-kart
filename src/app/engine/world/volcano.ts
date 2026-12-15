@@ -10,6 +10,7 @@ import {
   RepeatWrapping,
   RingGeometry,
   Scene,
+  Vector3,
 } from "three";
 import { Racer } from "../models/racer";
 import { LowPolyBuilder } from "./lowpoly";
@@ -42,6 +43,18 @@ export interface VolcanoHost {
   hit(racer: Racer, now: number): void;
 }
 
+/**
+ * How the volcano is drawn where it stands: its own lava lake or not (the island's
+ * crater has its own lava: hub/race), the bombs' marks laid on a relief (tilted to
+ * the slope under them, drawn over its low-poly faces), the smoke and fire puffs at
+ * most at once (a phone's budget)
+ */
+export interface VolcanoOptions {
+  lake?: boolean;
+  relief?: boolean;
+  puffs?: number;
+}
+
 const BOMB_FLIGHT = 2600;
 const BOMB_STAGGER = 260;
 const BOMB_APEX = 150;
@@ -59,6 +72,10 @@ const SMOKE_LIFE = 5200;
 const TRAIL_LIFE = 700;
 const DEBRIS = 7;
 const RUMBLE_TIME = 1400;
+/** On a relief: the slope measured this far each way (px), the mark lifted off it */
+const RELIEF_REACH = 6;
+const RELIEF_LIFT = 1;
+const UP = new Vector3(0, 0, 1);
 const LAVA_PALETTE = ["#7a1606", "#b8300a", "#e85a10", "#ff9a26", "#ffd25a"];
 
 interface Bomb {
@@ -87,8 +104,10 @@ interface Puff {
 }
 
 export class Volcano {
-  private readonly lava: Mesh;
-  private readonly lavaTexture: CanvasTexture;
+  private readonly lava: Mesh | null = null;
+  private readonly lavaTexture: CanvasTexture | null = null;
+  private readonly relief: boolean;
+  private readonly maxPuffs: number;
   private readonly bombGeometry: BufferGeometry;
   private readonly puffGeometry: BufferGeometry;
   private readonly fireGeometry: BufferGeometry;
@@ -104,16 +123,21 @@ export class Volcano {
   constructor(
     private readonly scene: Scene,
     private readonly config: CircuitVolcano,
-    private readonly host: VolcanoHost
+    private readonly host: VolcanoHost,
+    options: VolcanoOptions = {}
   ) {
-    // The lava lake: a low-poly disc, its texture flowing
-    this.lavaTexture = Volcano.lavaTexture();
-    this.lava = new Mesh(
-      new CircleGeometry(config.craterRadius, 14),
-      new MeshBasicMaterial({ map: this.lavaTexture })
-    );
-    this.lava.position.set(config.x, -config.y, config.lavaHeight);
-    this.scene.add(this.lava);
+    this.relief = options.relief ?? false;
+    this.maxPuffs = options.puffs ?? SMOKE_PUFFS * 10;
+    if (options.lake ?? true) {
+      // The lava lake: a low-poly disc, its texture flowing
+      this.lavaTexture = Volcano.lavaTexture();
+      this.lava = new Mesh(
+        new CircleGeometry(config.craterRadius, 14),
+        new MeshBasicMaterial({ map: this.lavaTexture })
+      );
+      this.lava.position.set(config.x, -config.y, config.lavaHeight);
+      this.scene.add(this.lava);
+    }
 
     // A bomb: a dark rock, burning through
     const bomb = new LowPolyBuilder(() => 0, 3);
@@ -147,7 +171,7 @@ export class Volcano {
 
   /** Every frame: the lava flows, the smoke rises, the bombs fly */
   render(now: number) {
-    this.lavaTexture.offset.set((now / 9000) % 1, (now / 13_000) % 1);
+    this.lavaTexture?.offset.set((now / 9000) % 1, (now / 13_000) % 1);
 
     // Smoke out of the crater, more during an eruption
     const every = now < this.rumbleUntil ? SMOKE_EVERY / 3 : SMOKE_EVERY;
@@ -165,10 +189,7 @@ export class Volcano {
         continue;
       }
       if (bomb.landed) {
-        this.scene.remove(bomb.mesh, bomb.marker);
-        (bomb.mesh.material as MeshBasicMaterial).dispose();
-        (bomb.marker.material as MeshBasicMaterial).dispose();
-        bomb.marker.geometry.dispose();
+        this.removeBomb(bomb);
         this.bombs.splice(i, 1);
         continue;
       }
@@ -229,6 +250,23 @@ export class Volcano {
     }
   }
 
+  /** The game paused `waited` ms: every clock moved on by it */
+  shift(waited: number) {
+    if (this.nextEruption >= 0) {
+      this.nextEruption += waited;
+    }
+    this.lastSmoke += waited;
+    this.rumbleUntil += waited;
+    this.impactAt += waited;
+    for (const bomb of this.bombs) {
+      bomb.launch += waited;
+      bomb.trailAt += waited;
+    }
+    for (const puff of this.puffs) {
+      puff.born += waited;
+    }
+  }
+
   /** Camera shake (world units): the rumble of an eruption, a bomb landing close */
   shake(now: number, x: number, y: number): number {
     let amount = 0;
@@ -246,22 +284,37 @@ export class Volcano {
 
   dispose() {
     for (const bomb of this.bombs) {
-      this.scene.remove(bomb.mesh, bomb.marker);
+      this.removeBomb(bomb);
     }
+    this.bombs.length = 0;
     for (const puff of this.puffs) {
       this.scene.remove(puff.mesh);
       puff.material.dispose();
     }
-    this.scene.remove(this.lava);
-    this.lava.geometry.dispose();
-    (this.lava.material as MeshBasicMaterial).dispose();
-    this.lavaTexture.dispose();
+    if (this.lava) {
+      this.scene.remove(this.lava);
+      this.lava.geometry.dispose();
+      (this.lava.material as MeshBasicMaterial).dispose();
+    }
+    this.lavaTexture?.dispose();
     this.bombGeometry.dispose();
     this.puffGeometry.dispose();
     this.fireGeometry.dispose();
   }
 
   // ----
+
+  /** A bomb taken off the scene, its marks' materials let go (its shadow's too) */
+  private removeBomb(bomb: Bomb) {
+    this.scene.remove(bomb.mesh, bomb.marker);
+    (bomb.mesh.material as MeshBasicMaterial).dispose();
+    bomb.marker.traverse((mark) => {
+      if (mark instanceof Mesh) {
+        (mark.material as MeshBasicMaterial).dispose();
+        mark.geometry.dispose();
+      }
+    });
+  }
 
   private delay(): number {
     const [from, to] = this.config.every;
@@ -328,9 +381,22 @@ export class Volcano {
         transparent: true,
         opacity: 0.6,
         depthWrite: false,
+        ...this.reliefOffset(),
       })
     );
     marker.position.set(x, -y, ground + 1.6);
+    if (this.relief) {
+      // (tilted to the slope under it; world y is the map's -y)
+      const r = RELIEF_REACH;
+      const at = (px: number, py: number) => this.host.heightAt(px, py);
+      const normal = new Vector3(
+        (at(x - r, y) - at(x + r, y)) / (2 * r),
+        (at(x, y + r) - at(x, y - r)) / (2 * r),
+        1
+      ).normalize();
+      marker.quaternion.setFromUnitVectors(UP, normal);
+      marker.position.set(x, -y, ground).addScaledVector(normal, RELIEF_LIFT);
+    }
     marker.visible = false;
     const shadow = new Mesh(
       new CircleGeometry(MARKER_RADIUS * 0.8, 14),
@@ -339,6 +405,7 @@ export class Volcano {
         transparent: true,
         opacity: 0.45,
         depthWrite: false,
+        ...this.reliefOffset(),
       })
     );
     marker.add(shadow);
@@ -427,7 +494,7 @@ export class Volcano {
     life: number,
     fire: boolean
   ) {
-    if (this.puffs.length > SMOKE_PUFFS * 10) {
+    if (this.puffs.length > this.maxPuffs) {
       return;
     }
     const material = new MeshBasicMaterial({
@@ -457,6 +524,13 @@ export class Volcano {
       size,
       grow,
     });
+  }
+
+  /** On a relief: the marks drawn over its low-poly faces */
+  private reliefOffset() {
+    return this.relief
+      ? { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }
+      : {};
   }
 
   /** Lava, pixel art: blobs of its colors, tiling */

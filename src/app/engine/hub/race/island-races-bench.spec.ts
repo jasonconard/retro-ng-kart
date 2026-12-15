@@ -8,6 +8,8 @@ import { Difficulty, GameMode, Rules } from "../../models/rules";
 import { createAi, gridRacer } from "../../race/starting-grid";
 import { AudioService } from "../../services/audio.service";
 import { RacerService } from "../../services/racer.service";
+import { spinKart } from "../../traps/trap";
+import { Volcano } from "../../world/volcano";
 import {
   HubCircuitFeatures,
   HubFeatures,
@@ -23,8 +25,9 @@ import { HubRaceCourse, loadRaces } from "./hub-race-data";
  * The circuits raced on the island, driven on the island as exported (its regions,
  * its props' solids, its circuits' walls, banks and anti-gravity walls: the hub's
  * terrain, TunnelTerrain, HubFeatures; their traps left out, a bench of the line and
- * the ground): seven opponents, two laps, every one home, the magnet bringing back a
- * few at most. Read from src/assets/hub/island1 (skipped when its race is not there).
+ * the ground; a volcano's bombs, Jungle Volcanique's, falling as in the game, their
+ * luck drawn from a seed): seven opponents, two laps, every one home, the magnet
+ * bringing back a few at most. Read from src/assets/hub/island1 (skipped when its race is not there).
  */
 
 interface NodeFs {
@@ -58,7 +61,8 @@ const CARRIED_MOST = 2;
 /**
  * The circuits benched: its id, its two laps' most ticks at 150cc and 200cc (today:
  * 7 049 and 4 582 ticks for Circuit Tina, 6 767 and 5 213 for Frost Peak, 5 979 and
- * 4 230 for Dédale Ninja, 6 821 and 4 411 for Jungle Volcanique; none carried back:
+ * 4 230 for Dédale Ninja, 6 821 and 4 411 for Jungle Volcanique, under its bombs;
+ * none carried back:
  * Frost Peak's line hugs the inside of its hairpins, circuit_races.py `hug`)
  */
 const BENCHED: readonly [string, number, number][] = [
@@ -67,6 +71,15 @@ const BENCHED: readonly [string, number, number][] = [
   ["ninja-maze", 7300, 5300],
   ["volcano-jungle", 8200, 5400],
 ];
+
+/** A volcano's luck, the same at every run: a seeded draw in [0, 1) */
+function seeded(seed: number) {
+  let state = seed;
+  return () => {
+    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return state / 2_147_483_648;
+  };
+}
 
 /** fetch, as the game's, on the files on the disk */
 function diskFetch(fs: NodeFs) {
@@ -130,6 +143,10 @@ describe("The races on the island: seven opponents round two laps", () => {
           result.carried.map(([r, why]) => `${r.driver.id}: ${why}`).join(", ")
         ).toBeLessThanOrEqual(CARRIED_MOST);
         expect(result.ticks).toBeLessThan(most[k]);
+        if (course.volcano) {
+          // (its bombs fell on some: today 1 and 3 karts spun out, their seed's)
+          expect(result.spins).toBeGreaterThan(0);
+        }
       }, 20_000);
     }
   }
@@ -290,19 +307,43 @@ describe("The races on the island: seven opponents round two laps", () => {
     );
     racerService.obstacle = (racer, x, y) =>
       hubFeatures.blocks(racer, x, y) || race.blocks(racer, x, y);
+    // (its volcano erupting, its bombs spinning out the karts they land next to;
+    // its crater's lava the island's: HubService.raceVolcano)
+    let volcano: Volcano | null = null;
+    let spins = 0;
+    if (course.volcano) {
+      vi.spyOn(Math, "random").mockImplementation(seeded(3));
+      const { rise, ...config } = course.volcano;
+      const lavaHeight = terrain.heightAt(config.x, config.y);
+      volcano = new Volcano(
+        scene,
+        { ...config, lavaHeight, rimHeight: lavaHeight + rise },
+        {
+          heightAt: (x, y) => terrain.heightAt(x, y),
+          hit: (racer, at) => {
+            spins++;
+            spinKart(racer, at);
+          },
+        },
+        { lake: false, relief: true }
+      );
+    }
     let ticks = 0;
     while (ticks < most && opponents.some((r) => r.finishTime === null)) {
       now += STEP;
       race.tick(now);
       terrain.attend(player.h);
       hubFeatures.tick(now, player, racers);
+      volcano?.tick(now, racers, player);
       ticks++;
     }
+    volcano?.dispose();
+    vi.restoreAllMocks();
     racerService.terrain = null;
     racerService.obstacle = null;
     racerService.course = null;
     hubFeatures.dispose();
     const home = opponents.filter((r) => r.finishTime !== null).length;
-    return { ticks, home, carried };
+    return { ticks, home, carried, spins };
   }
 });
