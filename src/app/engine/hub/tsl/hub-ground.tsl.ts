@@ -130,7 +130,13 @@ interface GroundNodes {
   slots: number;
   noise: (uv: Node) => V4;
   /** A slot's vector of a field (`uGround`: the arrays gathered, by slot) */
-  field: <T extends Node>(name: GroundField, slot: I) => T;
+  field: (name: GroundField, slot: I) => V4;
+  /**
+   * A slot's color (a vec3 field, read as its rgb): the gathered vec4 kept would make
+   * the ground's color a vec4 (its w then counted by a dot: the cover's detail too
+   * bright, the snow white-washed)
+   */
+  color: (name: GroundField, slot: I) => V3;
 }
 
 let ground: GroundNodes | null = null;
@@ -155,11 +161,16 @@ function groundNodes(): GroundNodes {
     ground = {
       slots,
       noise: (uv) => noise(uv) as unknown as V4,
-      field: <T extends Node>(name: GroundField, slot: I) =>
-        at<T>(
+      field: (name: GroundField, slot: I) =>
+        at<V4>(
           gathered,
           slot.mul(stride).add(GROUND_FIELDS.indexOf(name)) as unknown as I
         ),
+      color: (name: GroundField, slot: I) =>
+        at<V4>(
+          gathered,
+          slot.mul(stride).add(GROUND_FIELDS.indexOf(name)) as unknown as I
+        ).xyz as unknown as V3,
     };
   }
   return ground;
@@ -266,24 +277,22 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
         )
       );
       If(gEdge.greaterThan(0.5), () => {
-        const own = g.field<V3>("uGroundBase", slot(biome));
-        const other = g.field<V3>("uGroundBase", slot(gMixB));
+        const own = g.color("uGroundBase", slot(biome));
+        const other = g.color("uGroundBase", slot(gMixB));
         gBase.mulAssign(other.div(max(own, vec3(0.01))));
         biomeAt.assign(gMixB);
       });
     });
   }
   const gB = slot(biomeAt).toVar() as unknown as I;
-  const gPar = g.field<V4>("uGroundP", gB).toVar() as unknown as V4;
+  const gPar = g.field("uGroundP", gB).toVar() as unknown as V4;
   // Dry / light and lush / dark patches (large, broken by the mid scale)
   const gDry = smoothstep(0.42, 0.72, gL.x.mul(0.65).add(gM.x.mul(0.35)));
   const gLush = smoothstep(0.45, 0.75, gL.w.mul(0.6).add(gL.y.mul(0.4)));
   const gCol = gBase
-    .mul(mix(vec3(1), g.field<V3>("uGroundDry", gB), gDry.mul(gPar.x)))
+    .mul(mix(vec3(1), g.color("uGroundDry", gB), gDry.mul(gPar.x)))
     .toVar() as unknown as V3;
-  gCol.mulAssign(
-    mix(vec3(1), g.field<V3>("uGroundLush", gB), gLush.mul(gPar.x))
-  );
+  gCol.mulAssign(mix(vec3(1), g.color("uGroundLush", gB), gLush.mul(gPar.x)));
   // The grain (mid and fine brightness)
   const gGrain = gM.x
     .sub(0.5)
@@ -298,7 +307,7 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
       float(1).sub(gPar.w).add(0.05),
       gF.z
     ).mul(step(0.001, gPar.w));
-    gCol.assign(mix(gCol, g.field<V3>("uGroundSpeck", gB), gSpeck.mul(0.8)));
+    gCol.assign(mix(gCol, g.color("uGroundSpeck", gB), gSpeck.mul(0.8)));
     // Ripples and dunes on the sands (faded when the pixel is wider than them)
     const gRip = sin(
       dot(gP, vec2(0.085, 0.055)).add(gM.x.mul(9)).add(gL.y.mul(14))
@@ -366,14 +375,14 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
     gRockAmt.mulAssign(float(1).sub(vHubBank));
     gCol.mulAssign(float(1).sub(vHubBank.mul(0.1)));
   }
-  const gRk = g.field<V4>("uGroundRock", gB).toVar() as unknown as V4;
+  const gRk = g.field("uGroundRock", gB).toVar() as unknown as V4;
   const gStrata = sin(world.z.mul(0.09).add(gL.y.mul(8)).add(gM.x.mul(3)));
   const gStrataFine = sin(world.z.mul(0.43).add(gM.y.mul(5)).add(gF.x.mul(2)));
   const gRock = gRk.xyz
     .mul(float(1).add(gStrata.mul(gRk.w)).add(gStrataFine.mul(gRk.w).mul(0.5)))
     .mul(gM.z.mul(0.2).add(0.84).add(gF.y.mul(0.16)));
   gCol.assign(mix(gCol, gRock, gRockAmt));
-  const gQ = g.field<V4>("uGroundQ", gB).toVar() as unknown as V4;
+  const gQ = g.field("uGroundQ", gB).toVar() as unknown as V4;
   // The red canyon's layers: thin bands by height, crisp, evened out where a pixel
   // spans a band (no shimmer far away)
   const gZb = world.z

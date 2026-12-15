@@ -183,6 +183,26 @@ describe("the island's ground in TSL (step 4)", () => {
     });
   }
 
+  for (const backend of BACKENDS) {
+    it(`keeps the ground's color a vec3 in ${backend} (the detail kept under the snow)`, () => {
+      // (a biome's color read from the gathered vec4 array as a vec4 made the color a
+      // vec4: its w counted by the detail's dot, the snow white-washed)
+      for (const mode of ["terrain", "far"] as const) {
+        const { fragment } = compileMaterial(
+          groundMaterial(mode),
+          chunkBox(),
+          backend
+        );
+        const vec3 = backend === "glsl" ? "vec3" : "vec3<f32>";
+        const luma = `${vec3}( 0.3, 0.5, 0.2 )`;
+        expect(fragment.split(`, ${luma} )`).length - 1, mode).toBe(2);
+        expect(fragment, mode).not.toMatch(
+          /vec4(<f32>)?\( vec3(<f32>)?\( 0\.3, 0\.5, 0\.2 \), 1\.0 \)/
+        );
+      }
+    });
+  }
+
   it("reads no texture by implicit derivatives inside a branch (WGSL's uniformity)", () => {
     for (const mode of ["terrain", "far"] as const) {
       const { fragment } = compileMaterial(
