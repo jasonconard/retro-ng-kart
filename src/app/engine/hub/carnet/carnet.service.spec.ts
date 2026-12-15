@@ -45,11 +45,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 58 places in 9 regions and 34 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(58);
+  it("has 62 places in 9 regions and 35 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(62);
     expect(Object.keys(carnet.regionCounts()).length).toBe(9);
-    expect(carnet.speciesTotal).toBe(34);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(58);
+    expect(carnet.speciesTotal).toBe(35);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(62);
   });
 
   describe("places", () => {
@@ -65,7 +65,7 @@ describe("Carnet de l'île", () => {
       expect(record.clock).toBe("09:00");
       expect(record.weather).toBe("Beau temps");
       expect(carnet.placesFound()).toBe(1);
-      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 4 });
+      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 6 });
     });
 
     it("tells it once in a toast (its view watched), the next ones queued", () => {
@@ -75,10 +75,10 @@ describe("Carnet de l'île", () => {
       carnet.observe(a.x, a.y, MOMENT);
       carnet.observe(b.x, b.y, MOMENT);
       expect(carnet.toast()?.name).toBe("Village du hub");
-      expect(carnet.toast()?.count).toBe("1 / 58");
+      expect(carnet.toast()?.count).toBe("1 / 62");
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 58");
+      expect(carnet.toast()?.count).toBe("2 / 62");
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
     });
@@ -117,7 +117,7 @@ describe("Carnet de l'île", () => {
       expect(carnet.species()["mouton"].ids).toEqual(["a", "b"]);
       expect(carnet.speciesFound()).toBe(1);
       expect(carnet.toast()?.eyebrow).toBe("Nouvel animal !");
-      expect(carnet.toast()?.count).toBe("1 / 34");
+      expect(carnet.toast()?.count).toBe("1 / 35");
     });
 
     it("collects a collection's colors (3 / 5 butterflies)", () => {

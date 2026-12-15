@@ -899,6 +899,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the north mountain's places' pieces, alpine_north.py: their variants' own,
   // SOLID_VARIANTS, the hermitage's plinth here)
   alpinesite: [15, 11],
+  // (the north-west heights' places' pieces, highlands_west.py: their variants' own,
+  // SOLID_VARIANTS, the shrine's base here)
+  highsite: [9, 7],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1027,6 +1030,28 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     256: [9, 1.2],
     512: 1.6,
     1024: 0.4,
+  },
+  // (the north-west heights' places, highlands_west.py, hub-props.ts HIGH_SITE: the
+  // fox shrine's base and its steps, its fountain, a fox on its pedestal, the wishes'
+  // rack, a hot spring's pool in its ring of stones, the bathhouse, the sawmill's
+  // floor, a log pile, the woodcutter's stump and sawhorse, the semaphore's footing)
+  highsite: {
+    1: [
+      [0, 0, 9, 7],
+      [0, 8.4, 3.2, 2.2],
+    ],
+    2: [3.8, 2.6],
+    4: 1.7,
+    8: [4.3, 0.6],
+    16: [10.5, 8.5],
+    32: [7.5, 5],
+    64: [12, 5.5],
+    128: [6.4, 3],
+    256: [
+      [-1.6, 0, 1.6, 1.6],
+      [2.6, 0, 2.2, 1.1],
+    ],
+    512: [3.5, 3.5],
   },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road

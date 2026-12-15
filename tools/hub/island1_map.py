@@ -45,6 +45,8 @@ from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
 from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
+from highlands_west import (lay as lay_highlands_west, sites as highlands_sites,
+                            wildlife as highlands_wildlife)
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -76,6 +78,8 @@ from landmarks_hills import hill_lights, place_hill_landmarks
 from forge_valley import dress_forge_valley
 from gala_gardens import (DECAL_FADE as GALA_FADE, dress_gala_gardens,
                           gala_light)
+from highlands_west import (lay as lay_highlands_west, sites as highlands_sites,
+                            wildlife as highlands_wildlife)
 from gorge import (ACCESS as GORGE_ACCESS_PX, RAMP as GORGE_RAMP_PX,
                    SITE as GORGE_SITE_PX, features as gorge_features, lay_gorge,
                    paint_scree, settle_roads as settle_gorge,
@@ -1455,7 +1459,14 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # alpine_north.py)
               "alpinesite",
               # (its animals, moved in the shader: alpine_north.py)
-              "yak", "wolf", "eagle"]
+              "yak", "wolf", "eagle",
+              # (the north-west heights' places' pieces: the fox shrine, its
+              # fountain, foxes and wishes' rack, the hot springs' pools and
+              # bathhouse, the sawmill, log piles, the woodcutter's stump, the
+              # semaphore: variants, highlands_west.py)
+              "highsite",
+              # (its hot springs' snow macaques, moved in the shader)
+              "macaque"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3348,6 +3359,14 @@ def export(data, out_dir, holes=()):
     props, alpine_paths = lay_alpine_north(fin, names, props, PROP_TYPES, CELL,
                                            SEED + 5100)
     trails = trails + alpine_paths
+    # The north-west heights' places (highlands_west.py): the fox shrine, the
+    # semaphore, the sawmill and the hot springs on their platforms, a path each to the
+    # nearest road or path (after the north mountain's: the same way, nothing else
+    # moves; the plants under them and along the paths removed); cherry groves in the
+    # sakura hills' emptiest squares
+    props, highlands_paths = lay_highlands_west(fin, names, props, PROP_TYPES, CELL,
+                                                SEED + 5500, trails=trails)
+    trails = trails + highlands_paths
     approaches = approaches + gate_approaches + back_approaches
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
@@ -3574,6 +3593,12 @@ def export(data, out_dir, holes=()):
     # nothing else moves)
     props += alpine_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
                              sites + alpine_sites(fin["h"], CELL), SEED + 5101)
+    # The north-west heights' foxes, reindeer, hares, ibex, wolves, yaks, eagle and owls
+    # in its empty corners (highlands_west.py: its own random numbers, after the
+    # others: nothing else moves)
+    props += highlands_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads,
+                                road_halves, sites + alpine_sites(fin["h"], CELL) +
+                                highlands_sites(fin["h"], CELL), SEED + 5501)
     # The fords' marks on their banks (fords.py place_ford_marks: stakes with a
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
@@ -3709,7 +3734,8 @@ def export(data, out_dir, holes=()):
         [gorge_mine_site(hq * HEIGHT_UNIT, CELL)] +
         # (the Mars places' too, mars_base.py)
         mars_sites(hq * HEIGHT_UNIT, CELL) +
-        alpine_sites(hq * HEIGHT_UNIT, CELL),
+        alpine_sites(hq * HEIGHT_UNIT, CELL) +
+        highlands_sites(hq * HEIGHT_UNIT, CELL),
         # (the places named on the signposts that are not sites: after the sites)
         "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},

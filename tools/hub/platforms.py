@@ -126,7 +126,7 @@ IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
            "lilypads", "glowreed", "birds", "butterflies", "fish", "crabs", "wisps",
            "squirrel", "monkey", "crocodile", "scorpion", "reindeer", "fox", "owl",
            "frog", "flamingo", "turtle", "lizard", "ibex", "hare", "parrot", "bat",
-           "penguin", "yak", "wolf", "eagle")
+           "penguin", "yak", "wolf", "eagle", "macaque")
 #: The props a jump's corridor or a ship's surroundings may take the place of
 REMOVABLE = CLEARED + ("aliendebris", "bush", "log", "hoodoo", "basalt", "crystal",
                        "petrified", "ruinblock", "ruinbroken", "ruincolumn",

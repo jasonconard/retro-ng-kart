@@ -306,6 +306,8 @@ describe("hub props: the wildlife", () => {
     yak: [2, true],
     wolf: [2, true],
     eagle: [1, true],
+    // (the north-west heights' hot springs: three macaques round a pool)
+    macaque: [3, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -332,9 +334,10 @@ describe("hub props: the wildlife", () => {
       expect(triangles, type).toBeLessThanOrEqual(420);
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(24);
-    // (24 species: the Mars creatures and the north mountain's yaks, wolves and eagle the last ones)
-    expect(total).toBeLessThan(3600);
+    expect(Object.keys(WILDLIFE).length).toBe(25);
+    // (25 species: the Mars creatures, the north mountain's yaks, wolves and eagle and
+    // the north-west heights' macaques the last ones, ~170 for their three)
+    expect(total).toBeLessThan(3700);
   });
 });
 

@@ -7,7 +7,8 @@ import type { FaunaTrack } from "./hub-fauna-track";
  * trunk, monkeys and a parrot in a jungle tree, an owl on a pine, crocodiles, frogs,
  * flamingos, penguins, scorpions, lizards, reindeer, a hare, an ibex, a fox, a turtle,
  * bats; Gorge rouage's marmots, dipper and falcon; the north mountain's yaks, wolves
- * and golden eagle (tools/hub/alpine_north.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
+ * and golden eagle (tools/hub/alpine_north.py); the north-west heights' snow
+ * macaques at their hot springs (tools/hub/highlands_west.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
  * low-poly model per type, drawn as instances, moved entirely in its vertex shader;
  * no solid, no AI.
  *
@@ -1315,6 +1316,52 @@ const jerboaHop = (seed: number, t: number) => {
  * The animals' types (taken in by hub-props.ts FAUNA): `hubP` from `transformed`,
  * `hubK` the member, `hubSeed`, `hubT`, `uNight`; hubIs(mark) a vertex's part
  */
+// ---- The north-west heights' (tools/hub/highlands_west.py) ----
+
+const MACAQUE = "#a8998a";
+const MACAQUE_FACE = "#e98c86";
+
+/**
+ * A snow macaque sitting, facing +x (~4.4 high): its thick grey-brown coat, its red
+ * face, its arms (LIMB) hanging to its knees (a few boxes: ~50 triangles)
+ */
+function macaque(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.box([0.2, 0, 0.2], 2.4, 2.2, 2.7, 0, MACAQUE);
+  });
+  part(k, HEAD, () => {
+    b.box([0.4, 0, 2.8], 1.7, 1.7, 1.5, 0, MACAQUE);
+    b.box([1.2, 0, 2.95], 0.5, 1.1, 1, 0, MACAQUE_FACE);
+  });
+  part(k, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.prism([0.6, 1.05 * y, 2.4], [1.5, 0.8 * y, 1.1], 0.3, 0.26, 3, MACAQUE);
+    }
+  });
+}
+
+/**
+ * Member k of the group round a hot spring's pool (the pool's middle the prop's
+ * place, its stones' ring 19 units off along x: highlands_west.py MACAQUE_RING): the
+ * first bathing to its chin in the water, the two others on the stones, the third
+ * grooming the second's back
+ */
+const MACAQUE_RING = 19;
+const macaqueSpot = (k: number, seed: number, t: number) =>
+  k === 0
+    ? {
+        x: 4,
+        y: -2.5,
+        z: -1.4 + 0.15 * Math.sin(t * 1.1 + seed * 5),
+        heading: fract(seed * 3.7) * TAU,
+      }
+    : {
+        x: MACAQUE_RING + (k === 2 ? 2.6 : 0),
+        y: k === 2 ? 0.3 : 0,
+        z: k === 2 ? 2.8 : 2.6,
+        heading: Math.PI,
+      };
+
 export const WILDLIFE: Record<string, WildType> = {
   /**
    * Up an oak's trunk, a pause under its leaves, down again head first, a pause at
@@ -1995,6 +2042,40 @@ export const WILDLIFE: Record<string, WildType> = {
         * hubShown;`,
     tints: [[1, 1, 1]],
   },
+  /**
+   * The north-west heights' hot springs (highlands_west.py): three snow macaques round
+   * a pool, one bathing to its chin and bobbing, two sitting on its stones, one
+   * grooming the other's back; each now and then turning its head
+   */
+  macaque: {
+    reach: 26,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        macaque(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubLook = sin(hubT * 0.45 + hubK * 2.1 + hubSeed * 6.2831) * 0.7;
+      vec3 hubNeck = vec3(0.4, 0.0, 2.9);
+      vec3 hubB = mix(transformed,
+        hubTurn(transformed - hubNeck, hubLook) + hubNeck, hubIs(2.0));
+      float hubGroom = step(1.5, hubK);
+      vec3 hubShoulder = vec3(0.6, 0.0, 2.4);
+      hubB = mix(hubB, hubPitch(hubB - hubShoulder,
+        -0.6 * hubGroom * (0.5 + 0.5 * sin(hubT * 3.2 + hubSeed * 9.0))) + hubShoulder,
+        hubIs(1.0));
+      float hubBath = 1.0 - step(0.5, hubK);
+      vec3 hubAt = mix(
+        vec3(${MACAQUE_RING.toFixed(1)} + 2.6 * hubGroom, 0.3 * hubGroom, 2.6 + 0.2 * hubGroom),
+        vec3(4.0, -2.5, -1.4 + 0.15 * sin(hubT * 1.1 + hubSeed * 5.0)), hubBath);
+      float hubHead = mix(3.1416, fract(hubSeed * 3.7) * 6.2831, hubBath);
+      hubP = hubTurn(hubB, hubHead) + hubAt;`,
+    // (grey-brown, paler)
+    tints: [
+      [1, 1, 1],
+      [1.08, 1.06, 1.04],
+    ],
+  },
 };
 
 /**
@@ -2261,6 +2342,18 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     at: (_k, seed, t, night, out) => {
       eaglePlace(seed, t, out);
       return night < 0.6;
+    },
+  },
+  macaque: {
+    members: 3,
+    radius: 2.2,
+    at: (k, seed, t, _night, out) => {
+      const spot = macaqueSpot(k, seed, t);
+      turn(out.set(0.3, 0, 1.8), spot.heading);
+      out.x += spot.x;
+      out.y += spot.y;
+      out.z += spot.z;
+      return true;
     },
   },
 };

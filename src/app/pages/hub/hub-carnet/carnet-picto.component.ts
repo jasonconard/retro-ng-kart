@@ -168,6 +168,13 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M24 13c2 0 3 2 3 4v9l3 7h-12l3-7v-9c0-2 1-4 3-4zM21 19c-6-2-13-1-19 4l4 0l-2 3l5-1l-1 3c4-3 9-4 13-3M27 19c6-2 13-1 19 4l-4 0l2 3l-5-1l1 3c-4-3-9-4-13-3M23 12l1-2l2 1M20 33l-1 5l3-2l2 3l2-3l3 2l-1-5",
     fill: "M22.6 15a0.9 0.9 0 1 0 0.1 0zM25.4 15a0.9 0.9 0 1 0 0.1 0z",
   },
+  // (the north-west heights' snow macaque: its round furry head, its face, sitting
+  // in the steaming water)
+  macaque: {
+    lines:
+      "M24 8c7 0 11 5 11 11s-4 11-11 11s-11-5-11-11s4-11 11-11zM19 15c2-2 8-2 10 0c2 3 1 9-5 10c-6-1-7-7-5-10zM13 19c-2 0-3 1-3 3s1 3 3 3M35 19c2 0 3 1 3 3s-1 3-3 3M15 29c-3 2-5 6-5 9M33 29c3 2 5 6 5 9M6 38c4-2 8 2 12 0s8-2 12 0s8 2 12 0M18 3c0 2-1 3 0 4M24 2c0 2-1 3 0 4M30 3c0 2-1 3 0 4",
+    fill: "M21.4 18a1 1 0 1 0 0.1 0zM26.6 18a1 1 0 1 0 0.1 0z",
+  },
   // (Gorge rouage's airship: its envelope and bands, its fins, its gondola hung under)
   airship: {
     lines:

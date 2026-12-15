@@ -115,8 +115,8 @@ IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
            "lilypads", "glowreed", "birds", "butterflies", "fish", "crabs", "wisps",
            "squirrel", "monkey", "crocodile", "scorpion", "reindeer", "fox", "owl",
            "frog", "flamingo", "turtle", "lizard", "ibex", "hare", "parrot", "bat",
-           "penguin", "yak", "wolf", "eagle", "waterfall", "foam", "mist", "plungefall",
-           "rapids")
+           "penguin", "yak", "wolf", "eagle", "macaque", "waterfall", "foam", "mist",
+           "plungefall", "rapids")
 #: The island's flags (island1_map.py A_*; bits 2..3: the shallows' level, 0: deep)
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 A_WADE = 0x0c

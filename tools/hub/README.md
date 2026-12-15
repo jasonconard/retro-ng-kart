@@ -2025,6 +2025,64 @@ Today (the band x 12 500-24 600, y 900-5 600): 2 172 props before, 2 301 after; 
 ibex 19 -> 49, hares 17 -> 25, reindeer 9 -> 17. The three new models: ~500
 triangles (the wildlife's 22: < 3 200, hub-props.spec.ts).
 
+### The north-west heights peopled (`highlands_west.py`)
+
+The western half of the north's mountain band (x 4 000-13 000, y < 5 500: the sakura
+hills' northern slopes, the taiga, the rock and snow above Valhalla's crater; its
+eastern half: `alpine_north.py`). Measured first: props per 512 px square (the grass,
+flowers and pebbles not counted), off the circuits, roads, water and the crater: the
+sakura hills north of the road had 8-15, the rock and snow west of x 13 000 1-7. Four
+places, a new species, sakura groves, more animals; its own random numbers (SEED +
+5500: the scattered trees and rocks; + 5501, + 5502, + 5503: the animals' grids, their
+turns and scales, the owls' pines; + 5504: the groves):
+
+- `lay` (export, right after `alpine_north.py`'s: every other site, road, trail, post
+  and prop stays where it was): each place (PLACES) on a platform (`alpine_north.py`'s
+  `_platform`), its path first (`_path`, joining the nearest road or a path laid
+  before it: the hot springs' joins the sheepfold's), then the place turned to face
+  where its path comes in, its pieces laid in its own frame, the plants under and
+  round them removed, 8 to 12 trees, rocks or stumps by biome round it
+  (SCATTER_KINDS); the shrine's path lined with torii (`dojohall` 32, one every
+  TORII_EVERY px along the path as drawn, their feet TORII_CLEAR px off its edge).
+  Then `groves`: in each 512 px square of the band mostly sakura with fewer than
+  GROVE_EMPTY props, a grove of 3 to 6 cherry trees and a rock or two (never on a
+  road, a path, steep ground, near a site or a building).
+- The places: « Sanctuaire du Renard blanc » (6 950, 2 500: the shrine's hall, two
+  white foxes, the fountain, the wishes' rack, Dojo Sakura's stone lanterns, ten
+  torii), « Sémaphore de la Crête » (7 728, 3 264: the semaphore, the keeper's
+  `chalet` 2, a cairn and a lantern of `alpinesite`), « Scierie des Grands Pins »
+  (10 000, 2 450: the sawmill, two log piles, the woodcutter's stump and sawhorse, the
+  log `chalet` 0, crates, barrel, logs), « Sources chaudes des Macaques » (12 530,
+  2 880: two pools, the bathhouse, bamboo fences, stone lanterns, Valhalla's
+  `helmist` lying on the pools as steam; the waterfalls' `mist` is checked against
+  their veils). Sites appended last (`kind: place`, `unsigned`, `quiet`), notebook
+  pages in `carnet-catalog.ts` (regions sakura, nord, montagne).
+- One new type, `highsite` (`hub-props.ts` `highSiteParts`, HIGH_SITE.bits): 1 the
+  shrine's hall, 2 its fountain, 4 a white fox on its pedestal, 8 the wishes' rack, 16
+  a hot spring's pool (its water `bright`: glowing a little at night, never under the
+  snow), 32 the bathhouse (its lantern `bright`), 64 the sawmill, 128 a log pile, 256
+  the woodcutter's stump and sawhorse, 512 the semaphore. One mesh per variant
+  (SPLIT_VARIANTS); solids in island.ts SOLID_VARIANTS.
+- `wildlife` (export, after `alpine_north.py`'s): `macaque` laid with the pools in
+  `lay` (a group of three at each pool's middle, its turn, MACAQUE_SCALE of its scale:
+  one bathing to its chin, two on the stones, one grooming the other;
+  `hub-wildlife.ts`, notebook « Macaques des neiges »); then, in BAND only, off the
+  roads, paths, circuits, sites and buildings, APART from every animal, where fewer
+  than EMPTY things stand within EMPTY_REACH px: foxes (sakura), reindeer (taiga,
+  snow), hares, ibex, wolves, yaks on the high rock and snow, an eagle over the peaks
+  if room is left, owls on the taiga's pines.
+- `check` (check_island.py, « north-west heights »): each place a site with its
+  pieces, off the roads and water, on level ground (12 px at most), a path reaching
+  it; one macaques' group per pool; 3 torii at least by the shrine.
+
+Today (the band x 3 800-13 000, y < 5 600): 5 056 props before, 5 300 after (3 881 ->
+4 127 without the grass, flowers and pebbles); 13 `highsite` pieces, 10 torii, 2
+macaques' groups; paths of 615, 267, 570 and 32 px (25 trails -> 29); sakura trees
+514 -> 644; animals in the band: foxes 2 -> 10, owls 13 -> 22, hares 7 -> 12,
+reindeer 21 -> 18 (wildlife.py's own reshuffled by the new props: its draws follow
+the props before it), yaks 0 -> 2, ibex 0 -> 1. The macaques' model ~170 triangles
+for three (the wildlife's 25: < 3 700, hub-props.spec.ts).
+
 ### The woods' variety (`woodland.py`)
 
 The generic woods (meadow, forest, taiga, the low mountain's pines) repeated a few
