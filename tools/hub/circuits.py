@@ -536,6 +536,9 @@ CIRCUITS = [
         # variant, the forge's 68 model units matched to the box's long side, its
         # furnace facing the track
         "buildings": ("forge", None, 68),
+        # (raced on the island, under a dome: circuit_races.py; its lava the island's,
+        # a kart falling in fished out)
+        "island_race": {"margin": 72},
     },
     {
         # Valhalla: its track of rune slabs in the taiga's valley south-west of the hall
@@ -746,6 +749,12 @@ CIRCUITS = [
         # px); its floodlights as the port's masts, facing the track)
         "sprites": {"lamp": ("lamppost", 67), "light": ("portprop", 120, 16)},
         "facing": {"light"},
+        # (raced on the island, under a dome: circuit_races.py; its containers the road
+        # goes through open, their walls solid; its sea, canal and channel the island's
+        # water, a kart falling in fished out; its line hugs the inside of the bend out
+        # of its car park, `hug`: at 200cc a kart sped up out of it before it was round,
+        # ran wide onto the quay past its 5th checkpoint's end, carried back)
+        "island_race": {"margin": 72, "hug": [((563, 1234), 130, 30)]},
     },
 ]
 
