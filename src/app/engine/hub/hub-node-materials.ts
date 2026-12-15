@@ -26,8 +26,9 @@ import type { HubGroundMode } from "./hub-ground";
  * The node renderer on the island is a debug mode for now (`?hubRenderer=nodes`, or
  * `hubDebug.nodes()`): litByHub's light is translated (step 3: hubLit below, its
  * plain users and those with a node extension), the ground's look and the decals too
- * (step 4: `ground`), the grass and the crops (step 6); the materials not yet
- * translated (the water, the props with their own patch...) are drawn by three's
+ * (step 4: `ground`), the water, the wake and the mist (step 5: `water`, `wake`,
+ * `mist`), the grass and the crops (step 6); the materials not yet translated (the
+ * props with their own patch...) are drawn by three's
  * own conversion, their vertex colors raw, the remaining ShaderMaterials hidden
  * (`hideUntranslated`).
  */
@@ -199,6 +200,24 @@ export interface HubLitExtra {
   albedo?: (albedo: HubLitAlbedoIn) => HubLitAlbedoOut;
 }
 
+/** hub-water.ts waterMaterial's variants (its GLSL's defines and hole) */
+export interface WaterNodeOptions {
+  /** The sea's grid: its waves rolling (WATER_WAVES) */
+  waves: boolean;
+  /** The plane beyond: nothing drawn in this square round its center (px) */
+  hole?: { center: Vector2; half: IUniform<number> };
+  /** The chunks' facets: their `hubShore` attribute (WATER_VERTEX_SHORE) */
+  vertexShore: boolean;
+}
+
+/** The wake's uniforms (hub-wake.ts WakeRibbon) */
+export interface WakeUniforms extends Record<string, IUniform> {
+  uTime: IUniform<number>;
+}
+
+/** The mist's uniforms (hub-mist.ts gorgeMistUniforms) */
+export type MistUniforms = Record<string, IUniform>;
+
 /** The TSL twins of the island's isolated materials (hub/tsl/hub-materials.tsl.ts) */
 export interface HubNodeMaterials {
   /**
@@ -248,6 +267,15 @@ export interface HubNodeMaterials {
   grain(): HubLitExtra;
   /** Extensions chained (hub/tsl/hub-lit.tsl.ts chainHubLit) */
   chain(...extras: (HubLitExtra | undefined)[]): HubLitExtra;
+  /**
+   * hub-water.ts: the water's look (bands, shallows, foam, waves, light) set on its
+   * basic material (hub/tsl/hub-water.tsl.ts)
+   */
+  water(material: MeshBasicMaterial, options: WaterNodeOptions): void;
+  /** hub-wake.ts: the wake's ribbon behind the kart in the shallows */
+  wake(uniforms: WakeUniforms): HubShaderMaterial<WakeUniforms>;
+  /** hub-mist.ts: Gorge rouage's mist sheets, `sheet` a sheet's alpha at full mist */
+  mist(uniforms: MistUniforms, sheet: number): HubShaderMaterial<MistUniforms>;
 }
 
 let installed: HubNodeMaterials | null = null;
@@ -299,8 +327,8 @@ export function hubRendererFlag(
 }
 
 /**
- * The node renderer's island: the ShaderMaterials not yet translated (the mist, the
- * wake) hidden (a node renderer can't draw them: a white default instead, an error
+ * The node renderer's island: the ShaderMaterials not yet translated (none of the
+ * island's own since step 5: the mist and the wake have their twins) hidden (a node renderer can't draw them: a white default instead, an error
  * each build). Their objects kept as they are (their code still sets their uniforms)
  */
 export function hideUntranslated(root: Object3D): number {

@@ -645,7 +645,7 @@ export function decalsLit(): HubLitExtra {
 }
 
 /** The shore map until loaded (hub-water.ts: linear) */
-const SHORE_EMPTY = placeholder(
+export const SHORE_EMPTY = placeholder(
   new DataTexture(new Uint8Array(4), 1, 1),
   LinearFilter,
   LinearFilter

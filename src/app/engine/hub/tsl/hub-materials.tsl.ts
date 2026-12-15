@@ -67,6 +67,8 @@ import { hubWindHash } from "./hub-functions.tsl";
 import { cropsMaterial, grassMaterial } from "./hub-grass.tsl";
 import { farWaterLit, grainLit, groundLit } from "./hub-ground.tsl";
 import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
+// (a cycle, harmless: functions only, hoisted, called once both are loaded)
+import { mistMaterial, wakeMaterial, waterNodes } from "./hub-water.tsl";
 
 /*
  * The TSL twins of the island's isolated materials (step 2 of the WebGPU migration),
@@ -109,7 +111,7 @@ export function uniformOf<T extends Node = Node>(
 }
 
 /** A bare node material (the twin of a ShaderMaterial), its uniforms kept on it */
-function shaderTwin<U extends Record<string, IUniform>>(
+export function shaderTwin<U extends Record<string, IUniform>>(
   uniforms: U,
   vertex: Node | null,
   fragment: Node,
@@ -476,4 +478,7 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   farWater: farWaterLit,
   grain: grainLit,
   chain: chainHubLit,
+  water: waterNodes,
+  wake: wakeMaterial,
+  mist: mistMaterial,
 };
