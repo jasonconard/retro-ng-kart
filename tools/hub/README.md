@@ -2099,6 +2099,70 @@ reindeer 21 -> 18 (wildlife.py's own reshuffled by the new props: its draws foll
 the props before it), yaks 0 -> 2, ibex 0 -> 1. The macaques' model ~170 triangles
 for three (the wildlife's 25: < 3 700, hub-props.spec.ts).
 
+### The emptiest lands peopled (`open_lands.py`)
+
+A player's wish (« encore quelques animaux et bâtiments »). Measured first: the props
+standing out (not the grass, flowers, pebbles, ferns, reeds, bushes, crop rows nor
+the animals) per 512 px square over the whole island, off the sea, the roads, the
+circuits' squares, 700 px round every race's and arena's site and the lands already
+peopled (the north's mountain band, the south-west's Mars, Gorge rouage, Retro City),
+smoothed over 3 x 3 squares, the land squares within 700 px of a road or a path
+ranked (/tmp/emptyzones/density.png when run by hand). The three emptiest holes, each
+of another biome (~1.5-2 props a square): the south desert (x 14 600-16 900, y
+16 000-18 400, on the road from the glowing swamp to Gorge rouage; the alien crash's
+desert ranked first but its crater fills it), the meadow round the lake between
+Circuit Tina and the Soirée de Gala (x 6 900-9 300, y 12 900-15 000) and the
+volcano's south-east shoulder (x 22 800-25 000, y 5 300-7 600, round the crater
+trail). Five places, one new species, more animals; its own random numbers (SEED +
+6000: the scattered trees, rocks and cacti; + 6001, + 6002, + 6003: the animals' grids,
+their turns and scales, the ducks):
+
+- `lay` (export, right after `highlands_west.py`'s: every other site, road, trail,
+  post and prop stays where it was): each place (PLACES) on a platform
+  (`alpine_north.py`'s `_platform`), its path (`_path`, to the nearest road or a path
+  laid before it), then the place turned to face where its path comes in, or toward
+  its `to` point (the diner square to the road, the guinguette to its lake), its
+  pieces laid in its own frame, the plants under and round them removed, 6 to 10
+  trees, rocks or cacti by land round it (SCATTER_KINDS).
+- The places: « Relais du Mirage » (16 050, 17 320: the diner, its pumps under their
+  canopy, the neon sign, the water tower, crates, barrels, cacti; its platform's edge
+  ~60 px off the road's, its ground eased up to it), « Les Voitures plantées »
+  (15 600, 17 728: six cars planted nose down in a row), « Guinguette du Lac » (7 968,
+  13 856: the pavilion, three strings of bulbs, three bistro tables, the rowboat, a
+  lantern of `alpinesite`), « Rucher des Prés » (8 560, 14 420: the honey hut, three
+  rows of hives, flowers), « Observatoire du Volcan » (24 320, 6 448: the hut on its
+  steel legs, its mast). Sites appended last (`kind: place`, `unsigned`, `quiet`),
+  notebook pages in `carnet-catalog.ts` (regions desert, campagne, volcan).
+- One new type, `opensite` (`hub-props.ts` `openSiteParts`, OPEN_SITE.bits): 1 the
+  diner (its windows and roof letters `bright`), 2 the pumps under their canopy (the
+  kart under it, round the island), 4 the neon sign (`bright`), 8 the water tower (the
+  kart between its legs), 16 a car planted nose down (~58°, tagged), 32 the
+  guinguette's pavilion (the kart on its dance floor, round its posts and bar), 64 a
+  string of bulbs (`bright`, no solid), 128 a bistro table, 256 a rowboat, 512 a row
+  of hives, 1024 the honey hut, 2048 the observatory (its window `bright`), 4096 its
+  mast (its beacon `bright`). One mesh per variant (SPLIT_VARIANTS); solids in
+  island.ts SOLID_VARIANTS.
+- `light` (with the far places' lights, one box per land): LIGHTS by variant, the
+  posts' lanterns as `alpine_north.py`'s (`splash_light`): 27 glow lights now.
+- `wildlife` (export, after `highlands_west.py`'s): in each land's box and biome,
+  off the roads, paths, circuits, sites (SITE_CLEAR) and buildings, APART from every
+  animal, where fewer than EMPTY props stand out within EMPTY_REACH px (DENSER):
+  scorpions and lizards (desert), foxes (meadow), lizards (volcano); then FLYING:
+  butterflies round the lake, bats over the volcano; and `duck` (new: a mallard and
+  two ducklings swimming rounds, `hub-wildlife.ts`, notebook « Canard colvert ») on the
+  meadow's calm fresh water DUCK_BANK px from the bank, DUCK_MOST groups. No jerboas:
+  `mars_base.py`'s check keeps them to the red ground.
+- `check` (check_island.py, « open lands »): each place a site with its pieces, off
+  the roads and water, on level ground (10 px at most, but the loose pieces), a path
+  reaching it; ducks on the water.
+
+Today: 24 `opensite` pieces, 30 trees, rocks and cacti round them; paths of 135, 726,
+304, 583 and 393 px; props standing out in the three lands 48 -> 79 (desert), 80 ->
+104 (meadow), 59 -> 70 (volcano); animals 4 -> 26, 15 -> 19 (and 25 butterflies'
+swarms), 9 -> 24; 4 ducks' families. wildlife.py's own reshuffled elsewhere (its draws
+follow the props before it). The ducks' model ~280 triangles for three (the
+wildlife's 26: < 4 000, hub-props.spec.ts).
+
 ### The woods' variety (`woodland.py`)
 
 The generic woods (meadow, forest, taiga, the low mountain's pines) repeated a few

@@ -2141,6 +2141,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * sawmill, log piles, the woodcutter's stump, the semaphore: PARTS, its variants,
    * one mesh each (highSiteParts, SPLIT_VARIANTS) */
   highsite: () => undefined,
+  /** The open lands' places' pieces (open_lands.py): the roadside diner, its pumps,
+   * neon sign and water tower, a planted car, the guinguette's pavilion, a string of
+   * bulbs, a bistro table, a rowboat, a row of hives, the honey hut, the volcano
+   * observatory and its mast: PARTS, its variants, one mesh each (openSiteParts,
+   * SPLIT_VARIANTS) */
+  opensite: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -16230,6 +16236,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   marsbase: marsBaseParts,
   alpinesite: alpineSiteParts,
   highsite: highSiteParts,
+  opensite: openSiteParts,
 };
 
 /**
@@ -19647,6 +19654,28 @@ export const HIGH_SITE = {
 };
 
 /**
+ * The open lands' pieces (model units, a map px each 1.5 at scale 100): the variants'
+ * bits (open_lands.py), one mesh each (SPLIT_VARIANTS)
+ */
+export const OPEN_SITE = {
+  bits: {
+    diner: 1,
+    pumps: 2,
+    sign: 4,
+    tank: 8,
+    car: 16,
+    pavilion: 32,
+    bulbs: 64,
+    table: 128,
+    boat: 256,
+    hives: 512,
+    honey: 1024,
+    observatory: 2048,
+    mast: 4096,
+  },
+};
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -19666,6 +19695,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (the north-west heights' places: the same, the kart jumps over a log pile, not
   // over the shrine; highlands_west.py)
   highsite: Object.values(HIGH_SITE.bits),
+  // (the open lands' places: the same, the kart drives under the canopy and over the
+  // dance floor, not over the diner; open_lands.py)
+  opensite: Object.values(OPEN_SITE.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [GORGE_STEAM.bits.pool, GORGE_STEAM.bits.terrace],
@@ -26236,6 +26268,657 @@ function highSiteParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.chopping, 1, 0, () => highChopping(b));
   part(bits.semaphore, 1, 0, () => highSemaphore(b));
   part(bits.terrace, 1, 0, () => highTerrace(b));
+}
+
+// ---- The open lands' places (tools/hub/open_lands.py) ----
+
+const OP_CREAM = "#f2ead8";
+const OP_RED = "#d8443a";
+const OP_RED_DARK = "#a52f28";
+const OP_CHROME = "#c9ced4";
+const OP_CHROME_DARK = "#8a9098";
+const OP_CONCRETE = "#b9b2a4";
+const OP_DARK = "#2a2a30";
+const OP_GLASS = "#3a4a5a";
+const OP_WINDOW = "#ffe2a0";
+const OP_NEON_PINK = "#ff5cbe";
+const OP_NEON_CYAN = "#5cf0ff";
+const OP_NEON_YELLOW = "#ffe45c";
+const OP_SIGN = "#23305a";
+const OP_STEEL = "#7d838a";
+const OP_TANK = "#b8c0c6";
+const OP_PAINT = "#6aa6c8";
+const OP_TYRE = "#232326";
+/** The planted cars' tags, in turn */
+const OP_TAGS = [
+  "#ff5cbe",
+  "#5cf0ff",
+  "#ffe45c",
+  "#7be05a",
+  "#ff9a3a",
+  "#f4f1ea",
+];
+const OP_WOOD = "#b48a58";
+const OP_WOOD_DARK = "#6c4b2e";
+const OP_PLANK = "#c9a06a";
+const OP_STRIPE = "#f4efe4";
+const OP_BULB = "#ffc46e";
+const OP_BULB_PINK = "#ffb0c8";
+const OP_BOAT = "#3f78b0";
+const OP_HIVES = ["#f2c84a", "#7fb6e0", "#f4f1ea"];
+const OP_HONEY = "#e8a52a";
+const OP_ROOF_TILE = "#b5523a";
+const OP_ORANGE = "#e8742e";
+const OP_WHITE = "#eeeeea";
+const OP_SOLAR = "#2c3f74";
+const OP_BEACON = "#ff3a2e";
+
+/**
+ * A box from its six bounds moved by `at` (a point's own transform: the planted cars'
+ * tilt), each face drawn both ways (a tilted box's winding not worked out)
+ */
+function openBox(
+  b: LowPolyBuilder,
+  [x0, x1, y0, y1, z0, z1]: readonly number[],
+  color: string,
+  at: (p: Vec) => Vec,
+  bright = false
+) {
+  const c = (x: number, y: number, z: number) => at([x, y, z]);
+  const faces: [Vec, Vec, Vec, Vec][] = [
+    [c(x0, y0, z1), c(x1, y0, z1), c(x1, y1, z1), c(x0, y1, z1)],
+    [c(x0, y0, z0), c(x1, y0, z0), c(x1, y0, z1), c(x0, y0, z1)],
+    [c(x1, y1, z0), c(x0, y1, z0), c(x0, y1, z1), c(x1, y1, z1)],
+    [c(x1, y0, z0), c(x1, y1, z0), c(x1, y1, z1), c(x1, y0, z1)],
+    [c(x0, y1, z0), c(x0, y0, z0), c(x0, y0, z1), c(x0, y1, z1)],
+    [c(x0, y0, z0), c(x0, y1, z0), c(x1, y1, z0), c(x1, y0, z0)],
+  ];
+  for (const [p0, p1, p2, p3] of faces) {
+    quad(b, p0, p1, p2, p3, color, bright, true);
+  }
+}
+
+/**
+ * The roadside diner: a cream body on a chrome plinth, a red band round it, its long
+ * row of big windows on the front (+y, lit at night: bright) under a striped awning,
+ * its glass door, a flat roof with a red sign board and its neon letters (lit), an air
+ * unit
+ */
+function openDiner(b: LowPolyBuilder) {
+  b.box([0, 0, -2], 24, 12.4, 2.6, 0, OP_CHROME_DARK);
+  b.box([0, 0, 0.6], 23, 11, 7, 0, OP_CREAM);
+  b.box([0, 0, 2], 23.4, 11.4, 1, 0, OP_RED);
+  b.box([0, 0, 7.4], 24, 12, 0.9, 0, OP_CHROME);
+  b.box([0, 0, 8.3], 23.2, 11.2, 0.4, 0, OP_RED_DARK);
+  // (its windows on the front, lit, their frames between them)
+  portBox(b, [-10.6, 6, 5.5, 5.75, 3.2, 6.4], OP_WINDOW, true);
+  for (let x = -10.6; x <= 6.1; x += 3.3) {
+    b.box([x, 5.75, 3.1], 0.4, 0.3, 3.4, 0, OP_CHROME);
+  }
+  // (and on its sides)
+  for (const s of [-1, 1]) {
+    portBox(
+      b,
+      [s * 11.55 - 0.1, s * 11.55 + 0.1, -3, 3, 3.2, 6.4],
+      OP_WINDOW,
+      true
+    );
+  }
+  // (the door: glass in a chrome frame, two steps)
+  b.box([8.6, 5.6, 0.6], 3, 0.4, 5.8, 0, OP_CHROME);
+  portBox(b, [7.5, 9.7, 5.8, 6, 0.9, 6], OP_GLASS);
+  b.box([8.6, 6.6, -0.6], 4, 1.8, 1.2, 0, OP_CONCRETE);
+  // (the striped awning over the windows)
+  for (let k = 0; k < 8; k++) {
+    const x0 = -11 + k * 2.2;
+    quad(
+      b,
+      [x0, 5.6, 7.2],
+      [x0 + 2.2, 5.6, 7.2],
+      [x0 + 2.2, 7.6, 6.2],
+      [x0, 7.6, 6.2],
+      k % 2 ? OP_STRIPE : OP_RED,
+      false,
+      true
+    );
+  }
+  // (the sign board on the roof, its neon letters lit)
+  for (const x of [-5, 5]) {
+    b.prism([x, -1, 8.6], [x, -1, 10], 0.25, 0.25, 4, OP_STEEL);
+  }
+  b.box([0, -1, 10], 14, 0.8, 3.4, 0, OP_RED);
+  for (let k = 0; k < 5; k++) {
+    const x = -5.6 + k * 2.4;
+    portBox(
+      b,
+      [x, x + 1.4, -0.62, -0.5, 10.6, 12.8],
+      k % 2 ? OP_NEON_CYAN : OP_NEON_YELLOW,
+      true
+    );
+  }
+  // (an air unit at the back)
+  b.box([-7, -3.5, 8.7], 3.4, 2.6, 1.8, 0, OP_CHROME_DARK);
+}
+
+/**
+ * The filling station's pumps: a concrete island, two red pumps on it (their lit
+ * displays, a hose each), under a white canopy on four posts (its red edge, its lights
+ * underneath lit): the kart drives under it, round the island
+ */
+function openPumps(b: LowPolyBuilder) {
+  b.box([0, 0, -0.6], 13, 3.4, 1.2, 0, OP_CONCRETE);
+  for (const x of [-3.6, 3.6]) {
+    b.box([x, 0, 0.6], 2.2, 1.5, 4.4, 0, OP_RED);
+    b.box([x, 0, 5], 2.4, 1.7, 0.5, 0, OP_CREAM);
+    for (const s of [-1, 1]) {
+      portBox(
+        b,
+        [x - 0.7, x + 0.7, s * 0.76 - 0.04, s * 0.76 + 0.04, 3.3, 4.4],
+        OP_NEON_YELLOW,
+        true
+      );
+    }
+    b.prism([x + 1.1, 0.5, 3.6], [x + 1.6, 0.9, 1.4], 0.12, 0.12, 4, OP_DARK);
+  }
+  for (const x of [-7.6, 7.6]) {
+    for (const y of [-4.6, 4.6]) {
+      b.prism([x, y, -0.6], [x, y, 10], 0.45, 0.45, 6, OP_CHROME);
+    }
+  }
+  b.box([0, 0, 10], 18, 12, 1.3, 0, OP_WHITE);
+  b.box([0, 0, 10.3], 18.3, 12.3, 0.7, 0, OP_RED);
+  for (const x of [-4.5, 4.5]) {
+    for (const y of [-3, 3]) {
+      portBox(
+        b,
+        [x - 1.6, x + 1.6, y - 0.8, y + 0.8, 9.9, 10],
+        OP_WINDOW,
+        true
+      );
+    }
+  }
+}
+
+/**
+ * The tall neon sign by the road: its steel pole, a dark blue board framed in pink neon,
+ * a cyan arrow pointing down at the station and a yellow star on top (lit: bright,
+ * seen from afar at night)
+ */
+function openSign(b: LowPolyBuilder) {
+  b.prism([0, 0, -1], [0, 0, 19], 0.6, 0.45, 6, OP_STEEL);
+  b.box([0, 0, 19], 11, 1, 7.4, 0, OP_SIGN);
+  for (const s of [-1, 1]) {
+    const y = s * 0.55;
+    portBox(b, [-5.5, 5.5, y - 0.05, y + 0.05, 19, 19.4], OP_NEON_PINK, true);
+    portBox(b, [-5.5, 5.5, y - 0.05, y + 0.05, 26, 26.4], OP_NEON_PINK, true);
+    portBox(b, [-5.5, -5.1, y - 0.05, y + 0.05, 19, 26.4], OP_NEON_PINK, true);
+    portBox(b, [5.1, 5.5, y - 0.05, y + 0.05, 19, 26.4], OP_NEON_PINK, true);
+    // (the arrow, its shaft and its head toward the pumps: +x, open_lands.py)
+    portBox(b, [-2.6, 3, y - 0.06, y + 0.06, 22.2, 23.2], OP_NEON_CYAN, true);
+    b.tri(
+      [4.6, y, 22.7],
+      [2.8, y, 24.4],
+      [2.8, y, 21],
+      OP_NEON_CYAN,
+      true,
+      true
+    );
+  }
+  // (the star on top, its five points)
+  const points: Vec[] = [];
+  for (let k = 0; k < 10; k++) {
+    const a = Math.PI / 2 + (k * Math.PI) / 5;
+    const r = k % 2 ? 1.3 : 3.2;
+    points.push([Math.cos(a) * r, 0, 30.2 + Math.sin(a) * r]);
+  }
+  for (let k = 0; k < 10; k++) {
+    b.tri(
+      [0, 0, 30.2],
+      points[k],
+      points[(k + 1) % 10],
+      OP_NEON_YELLOW,
+      true,
+      true
+    );
+  }
+  b.prism([0, 0, 26.4], [0, 0, 27.4], 0.3, 0.3, 4, OP_STEEL);
+}
+
+/** The water tower: four steel legs braced, a silver tank, its cone roof, a ladder */
+function openTank(b: LowPolyBuilder) {
+  for (const x of [-3.6, 3.6]) {
+    for (const y of [-3.6, 3.6]) {
+      b.prism([x, y, -1], [x * 0.72, y * 0.72, 16], 0.35, 0.3, 4, OP_STEEL);
+    }
+  }
+  for (const z of [5, 11]) {
+    const k = 1 - (z / 17) * 0.28;
+    for (const s of [-1, 1]) {
+      b.box([0, s * 3.6 * k, z], 7.2 * k, 0.25, 0.25, 0, OP_STEEL);
+      b.box([s * 3.6 * k, 0, z], 0.25, 7.2 * k, 0.25, 0, OP_STEEL);
+    }
+  }
+  drum(b, 0, 0, 16, 16.8, 4.4, 4.4, 10, OP_CHROME_DARK);
+  drum(b, 0, 0, 16.8, 23.4, 4.2, 4.2, 10, OP_TANK);
+  drum(b, 0, 0, 20.2, 21.2, 4.3, 4.3, 10, OP_RED);
+  drum(b, 0, 0, 23.4, 26.4, 4.5, 0.4, 10, OP_CHROME_DARK);
+  for (const x of [-0.6, 0.6]) {
+    b.box([x, 4.4, 4], 0.15, 0.15, 19.4, 0, OP_DARK);
+  }
+}
+
+/**
+ * A car planted nose down in the sand (its rear wheels to the sky, leaning ~58°): an
+ * old long body with its tail fins and chrome bumper, its cabin, its tyres, tags of
+ * every colour all over it
+ */
+function openCar(b: LowPolyBuilder) {
+  const a = (58 * Math.PI) / 180;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  // (built lying along y, its nose at -5; turned up about its nose, sunk 2.2 deep,
+  // centred over its foot)
+  const at = ([x, y, z]: Vec): Vec => [
+    x,
+    (y + 5) * ca - z * sa - 2.4,
+    (y + 5) * sa + z * ca - 2.2,
+  ];
+  openBox(b, [-1.9, 1.9, -5, 5, 0.6, 1.9], OP_PAINT, at);
+  openBox(b, [-1.6, 1.6, -1.2, 2.4, 1.9, 3.1], OP_GLASS, at);
+  openBox(b, [-1.65, 1.65, -0.9, 2.1, 3.1, 3.3], OP_PAINT, at);
+  for (const s of [-1, 1]) {
+    openBox(b, [s * 1.7 - 0.15, s * 1.7 + 0.15, 3, 5, 1.9, 2.9], OP_PAINT, at);
+    for (const y of [-3.3, 3.3]) {
+      openBox(
+        b,
+        [s * 1.95 - 0.35, s * 1.95 + 0.35, y - 0.7, y + 0.7, 0, 1.4],
+        OP_TYRE,
+        at
+      );
+    }
+    openBox(b, [s * 1.3 - 0.4, s * 1.3 + 0.4, 5, 5.1, 1.2, 1.6], OP_BEACON, at);
+  }
+  openBox(b, [-2, 2, 5, 5.3, 0.6, 1.1], OP_CHROME, at);
+  // (its tags: patches of paint on its sides, its roof and its boot)
+  let k = 0;
+  for (const s of [-1, 1]) {
+    for (const [y, z, l, h] of [
+      [-3.8, 1.2, 1.8, 0.6],
+      [-1.4, 0.8, 2.2, 0.8],
+      [1, 1.3, 1.6, 0.5],
+      [3.4, 1, 1.4, 0.7],
+    ]) {
+      const x = s * 1.92;
+      openBox(
+        b,
+        [x - 0.04, x + 0.04, y - l / 2, y + l / 2, z - h / 2, z + h / 2],
+        OP_TAGS[k++ % OP_TAGS.length],
+        at
+      );
+    }
+  }
+  for (const [x, y, w, l] of [
+    [-0.6, 0.4, 1.4, 1.6],
+    [0.7, 1.4, 1, 1],
+    [0.2, 4.1, 2.4, 1.2],
+    [-0.9, -3.6, 1.6, 1.4],
+  ]) {
+    const z = y > 2.4 || y < -1.2 ? 1.92 : 3.32;
+    openBox(
+      b,
+      [x - w / 2, x + w / 2, y - l / 2, y + l / 2, z, z + 0.05],
+      OP_TAGS[k++ % OP_TAGS.length],
+      at
+    );
+  }
+  // (the sand heaped round where it went in)
+  b.blob([0, -2.2, -0.6], 3, 1.2, "#e2c48c", 0.25);
+}
+
+/**
+ * The guinguette's pavilion: a plank dance floor, timber posts, a gabled roof striped
+ * red and white along x, pennants along its front eave and bulbs under it (lit), the
+ * bar at its back with its bottles; open on its front (+y): the kart rolls onto the
+ * floor
+ */
+function openPavilion(b: LowPolyBuilder) {
+  b.box([0, 0, -1.2], 24, 18, 1.8, 0, OP_WOOD_DARK);
+  for (let y = -8; y <= 8; y += 2) {
+    b.box([0, y, 0.6], 23.6, 0.12, 0.02, 0, OP_WOOD);
+  }
+  for (const x of [-11, 0, 11]) {
+    for (const y of [-8, 8]) {
+      if (x === 0 && y === 8) {
+        continue;
+      }
+      b.prism([x, y, 0.6], [x, y, 9], 0.5, 0.45, 6, OP_WOOD);
+    }
+  }
+  // (the bar: its counter, its top, the shelf of bottles behind)
+  b.box([0, -6.4, 0.6], 13, 2.2, 3.6, 0, OP_WOOD_DARK);
+  b.box([0, -6.4, 4.2], 13.6, 2.6, 0.4, 0, OP_PLANK);
+  b.box([0, -8.3, 0.6], 13, 0.8, 6, 0, OP_WOOD);
+  for (let k = 0; k < 9; k++) {
+    b.box(
+      [-5.6 + k * 1.4, -7.8, 4.4],
+      0.5,
+      0.5,
+      1.2,
+      0,
+      OP_TAGS[k % OP_TAGS.length]
+    );
+  }
+  // (the roof: its slopes striped along x, its gables)
+  const eave = 9;
+  const ridge = 13.4;
+  const half = 10.4;
+  for (let k = 0; k < 10; k++) {
+    const x0 = -12.5 + k * 2.5;
+    const x1 = x0 + 2.5;
+    const color = k % 2 ? OP_STRIPE : OP_RED;
+    quad(
+      b,
+      [x0, -half, eave],
+      [x1, -half, eave],
+      [x1, 0, ridge],
+      [x0, 0, ridge],
+      color,
+      false,
+      true
+    );
+    quad(
+      b,
+      [x0, half, eave],
+      [x0, 0, ridge],
+      [x1, 0, ridge],
+      [x1, half, eave],
+      color,
+      false,
+      true
+    );
+  }
+  for (const x of [-12.5, 12.5]) {
+    b.tri(
+      [x, -half + 1, eave],
+      [x, half - 1, eave],
+      [x, 0, ridge - 0.4],
+      OP_CREAM,
+      true
+    );
+  }
+  b.box([0, 0, 9], 25, 0.6, 0.6, 0, OP_WOOD_DARK);
+  for (const y of [-8, 8]) {
+    b.box([0, y, 8.6], 23, 0.5, 0.5, 0, OP_WOOD_DARK);
+  }
+  // (the pennants and the bulbs along its front)
+  for (let k = 0; k < 12; k++) {
+    const x = -11 + k * 2;
+    b.tri(
+      [x - 0.8, half - 0.2, eave - 0.1],
+      [x + 0.8, half - 0.2, eave - 0.1],
+      [x, half - 0.1, eave - 1.6],
+      OP_TAGS[k % OP_TAGS.length],
+      true
+    );
+    portBox(
+      b,
+      [x + 0.7, x + 1.3, 8.2, 8.8, 7.6, 8.2],
+      k % 3 ? OP_BULB : OP_BULB_PINK,
+      true
+    );
+  }
+}
+
+/**
+ * A string of bulbs between two poles (along x), sagging, its bulbs lit (bright): the
+ * kart drives under it
+ */
+function openBulbs(b: LowPolyBuilder) {
+  const half = 12;
+  for (const x of [-half, half]) {
+    b.prism([x, 0, -1], [x, 0, 10.6], 0.3, 0.24, 4, OP_WOOD_DARK);
+  }
+  const z = (x: number) => 10 - 2.6 * (1 - (x / half) ** 2);
+  const n = 12;
+  for (let k = 0; k < n; k++) {
+    const x0 = -half + (k * 2 * half) / n;
+    const x1 = x0 + (2 * half) / n;
+    b.prism([x0, 0, z(x0)], [x1, 0, z(x1)], 0.06, 0.06, 3, OP_DARK);
+    const mid = (x0 + x1) / 2;
+    portBox(
+      b,
+      [mid - 0.35, mid + 0.35, -0.35, 0.35, z(mid) - 1, z(mid) - 0.3],
+      k % 3 === 1 ? OP_BULB_PINK : OP_BULB,
+      true
+    );
+  }
+}
+
+/** A bistro table under its parasol: round top, two chairs, the parasol's stripes */
+function openTable(b: LowPolyBuilder) {
+  b.prism([0, 0, -0.5], [0, 0, 3], 0.2, 0.2, 4, OP_DARK);
+  drum(b, 0, 0, 3, 3.3, 1.6, 1.6, 8, OP_WHITE);
+  for (const s of [-1, 1]) {
+    b.box([s * 2.4, 0, -0.4], 1.4, 1.4, 2.2, 0, OP_WOOD_DARK);
+    b.box([s * 3, 0, 1.8], 0.3, 1.4, 2, 0, OP_WOOD_DARK);
+  }
+  b.prism([0, 0, 3.3], [0, 0, 7.6], 0.12, 0.12, 4, OP_WOOD);
+  const n = 8;
+  for (let k = 0; k < n; k++) {
+    const a0 = (k / n) * Math.PI * 2;
+    const a1 = ((k + 1) / n) * Math.PI * 2;
+    b.tri(
+      [Math.cos(a0) * 2.8, Math.sin(a0) * 2.8, 6.4],
+      [Math.cos(a1) * 2.8, Math.sin(a1) * 2.8, 6.4],
+      [0, 0, 7.6],
+      k % 2 ? OP_STRIPE : OP_RED,
+      true
+    );
+  }
+}
+
+/** A rowboat pulled up on the bank (along y, its bow at -y): blue hull, its seats, oars */
+function openBoat(b: LowPolyBuilder) {
+  b.box([0, 0.2, -0.3], 2.4, 9, 0.8, 0, OP_WOOD_DARK);
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [s * 1.2, -4.5, 0.4],
+      [s * 1.2, 4.6, 0.4],
+      [s * 2, 4.6, 1.9],
+      [s * 2, -4, 1.9],
+      OP_BOAT,
+      false,
+      true
+    );
+    b.tri([s * 1.2, -4.5, 0.4], [s * 2, -4, 1.9], [0, -6, 1.9], OP_BOAT, true);
+    b.box([s * 2, 0.3, 1.9], 0.3, 8.6, 0.3, 0, OP_STRIPE);
+  }
+  quad(
+    b,
+    [-1.2, 4.6, 0.4],
+    [1.2, 4.6, 0.4],
+    [2, 4.6, 1.9],
+    [-2, 4.6, 1.9],
+    OP_BOAT,
+    false,
+    true
+  );
+  b.tri([-1.2, -4.5, 0.4], [1.2, -4.5, 0.4], [0, -6, 1.9], OP_BOAT, true);
+  for (const y of [-2, 1.4, 3.8]) {
+    b.box([0, y, 1.2], 3.4, 0.8, 0.25, 0, OP_PLANK);
+  }
+  for (const s of [-1, 1]) {
+    b.prism([s * 0.6, -3.6, 1.6], [s * 0.9, 3.4, 1.6], 0.1, 0.1, 4, OP_WOOD);
+    b.box([s * 0.9, 3.6, 1.5], 0.5, 1.4, 0.15, 0, OP_WOOD);
+  }
+}
+
+/** A row of three beehives on their bench: painted boxes, their lids, their doors */
+function openHives(b: LowPolyBuilder) {
+  for (const y of [-0.9, 0.9]) {
+    b.box([0, y, -0.6], 15, 0.5, 1.6, 0, OP_WOOD_DARK);
+  }
+  for (let k = 0; k < 3; k++) {
+    const x = -5 + k * 5;
+    const color = OP_HIVES[k];
+    b.box([x, 0, 1], 3, 3, 1.2, 0, color);
+    b.box([x, 0, 2.3], 3, 3, 1.2, 0, color);
+    b.box([x, 0, 2.2], 3.1, 3.1, 0.12, 0, OP_WOOD_DARK);
+    b.box([x, 0, 3.5], 3.6, 3.6, 0.5, 0, OP_WHITE);
+    b.box([x, 0, 4], 3.2, 3.2, 0.3, 0, OP_CHROME_DARK);
+    b.box([x, 1.52, 1.1], 1.4, 0.1, 0.3, 0, OP_DARK);
+  }
+}
+
+/**
+ * The beekeeper's honey hut: plank walls, a red tiled gable roof, its door and window,
+ * a honey pot sign on its bracket, jars of honey on a little table by the door
+ */
+function openHoney(b: LowPolyBuilder) {
+  b.box([0, 0, -1], 11.4, 8.4, 1.4, 0, OP_CONCRETE);
+  b.box([0, 0, 0.4], 11, 8, 6.4, 0, OP_PLANK);
+  for (let x = -4.5; x <= 4.6; x += 1.5) {
+    b.box([x, 4.02, 0.4], 0.15, 0.1, 6.4, 0, OP_WOOD);
+  }
+  roof(
+    b,
+    [
+      [-5.3, 6.4],
+      [0, 9.6],
+      [5.3, 6.4],
+    ],
+    6.4,
+    OP_ROOF_TILE
+  );
+  ends(
+    b,
+    [
+      [-4.1, 6.8],
+      [0, 9.2],
+      [4.1, 6.8],
+    ],
+    5.5,
+    OP_PLANK
+  );
+  b.box([-2, 4.1, 0.4], 2.4, 0.3, 4.6, 0, OP_WOOD_DARK);
+  b.box([2.6, 4.1, 2.8], 2, 0.3, 1.8, 0, OP_GLASS);
+  // (the sign: a golden pot on a board hung from its bracket)
+  b.box([5.9, 4.4, 5.4], 1.8, 0.2, 0.2, 0, OP_DARK);
+  b.box([6.6, 4.4, 3.4], 1.6, 0.2, 1.8, 0, OP_WOOD);
+  b.blob([6.6, 4.6, 4.2], 0.7, 0.6, OP_HONEY, 0.1);
+  // (the jars' table)
+  b.box([2.6, 5.4, -0.4], 3, 1.4, 2.6, 0, OP_WOOD_DARK);
+  for (let k = 0; k < 4; k++) {
+    b.box([1.6 + k * 0.7, 5.4, 2.2], 0.5, 0.5, 0.7, 0, OP_HONEY);
+  }
+}
+
+/**
+ * The volcanologists' observatory: a steel platform on four legs, its orange and white
+ * hut, its windows (lit at night), a railing, the steps down to its front (+y), the
+ * instruments on its roof: a small dish, an anemometer, a solar panel
+ */
+function openObservatory(b: LowPolyBuilder) {
+  for (const x of [-7, 7]) {
+    for (const y of [-5, 5]) {
+      b.prism([x, y, -2], [x, y, 3.2], 0.4, 0.4, 4, OP_STEEL);
+    }
+  }
+  b.box([0, 0, 3.2], 16, 12, 0.7, 0, OP_STEEL);
+  b.box([-1, -1.4, 3.9], 12, 7.6, 5.8, 0, OP_WHITE);
+  b.box([-1, -1.4, 6], 12.2, 7.8, 1.2, 0, OP_ORANGE);
+  b.box([-1, -1.4, 9.7], 12.8, 8.4, 0.6, 0, OP_ORANGE);
+  portBox(b, [-5.6, 1.4, 2.42, 2.55, 5, 7], OP_WINDOW, true);
+  b.box([3.4, 2.5, 3.9], 2, 0.2, 4.4, 0, OP_DARK);
+  // (its railing round the platform's front)
+  for (const x of [-7.6, 7.6]) {
+    b.box([x, 0, 3.9], 0.2, 11.6, 0.2, 0, OP_ORANGE);
+    b.box([x, 0, 5.8], 0.2, 11.6, 0.2, 0, OP_ORANGE);
+  }
+  b.box([-2.4, 5.8, 5.8], 10.6, 0.2, 0.2, 0, OP_ORANGE);
+  // (the steps down)
+  for (let k = 0; k < 4; k++) {
+    b.box([5.6, 6.4 + k * 1.1, 2.4 - k * 0.8], 2.4, 1.1, 0.3, 0, OP_STEEL);
+  }
+  // (its instruments)
+  b.prism([-5, -3, 10.3], [-5, -3, 11.4], 0.2, 0.2, 4, OP_STEEL);
+  drum(b, -5, -3, 11.4, 12, 1.6, 1.9, 8, OP_WHITE);
+  b.prism([2.6, -3.6, 10.3], [2.6, -3.6, 14.4], 0.12, 0.12, 4, OP_STEEL);
+  for (const [dx, dy] of [
+    [1, 0],
+    [-0.5, 0.87],
+    [-0.5, -0.87],
+  ]) {
+    b.box([2.6 + dx * 0.9, -3.6 + dy * 0.9, 14.2], 0.5, 0.5, 0.4, 0, OP_DARK);
+  }
+  quad(
+    b,
+    [0, 0, 10.4],
+    [4, 0, 10.4],
+    [4, 2.2, 12.2],
+    [0, 2.2, 12.2],
+    OP_SOLAR,
+    false,
+    true
+  );
+}
+
+/**
+ * The observatory's mast: a lattice of three steel legs and their braces, a sensor box
+ * and its small panel halfway, a red beacon on top (lit: bright, seen from afar)
+ */
+function openMast(b: LowPolyBuilder) {
+  const top = 30;
+  const leg = (k: number, z: number): Vec => {
+    const a = (k / 3) * Math.PI * 2 + 0.3;
+    const r = 1.1 - (z / top) * 0.6;
+    return [Math.cos(a) * r, Math.sin(a) * r, z];
+  };
+  for (let k = 0; k < 3; k++) {
+    b.prism(leg(k, -1), leg(k, top), 0.14, 0.1, 4, OP_STEEL);
+    for (let z = 0; z < top - 2; z += 3) {
+      b.prism(leg(k, z), leg((k + 1) % 3, z + 3), 0.06, 0.06, 3, OP_STEEL);
+    }
+  }
+  b.box([0.9, 0, 12], 1.4, 1, 1.6, 0, OP_WHITE);
+  quad(
+    b,
+    [-0.6, 0.6, 16],
+    [-0.6, 2.8, 16],
+    [-1.8, 2.8, 17.6],
+    [-1.8, 0.6, 17.6],
+    OP_SOLAR,
+    false,
+    true
+  );
+  b.box([0, 0, top], 1, 1, 0.4, 0, OP_DARK);
+  b.blob([0, 0, top + 1.1], 0.7, 0.7, OP_BEACON, 0.05, true);
+}
+
+/**
+ * The open lands' places (tools/hub/open_lands.py), one piece per variant (the prop's
+ * 6th number, a bit each, OPEN_SITE.bits), each within its solid (island.ts
+ * SOLID_VARIANTS): the roadside diner (1), its pumps under their canopy (2), its neon
+ * sign (4), its water tower (8), a car planted nose down (16), the guinguette's
+ * pavilion (32), a string of bulbs (64), a bistro table (128), a rowboat (256), a row
+ * of hives (512), the honey hut (1024), the volcano observatory (2048), its mast (4096)
+ */
+function openSiteParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = OPEN_SITE.bits;
+  part(bits.diner, 1, 0, () => openDiner(b));
+  part(bits.pumps, 1, 0, () => openPumps(b));
+  part(bits.sign, 1, 0, () => openSign(b));
+  part(bits.tank, 1, 0, () => openTank(b));
+  part(bits.car, 1, 0, () => openCar(b));
+  part(bits.pavilion, 1, 0, () => openPavilion(b));
+  part(bits.bulbs, 1, 0, () => openBulbs(b));
+  part(bits.table, 1, 0, () => openTable(b));
+  part(bits.boat, 1, 0, () => openBoat(b));
+  part(bits.hives, 1, 0, () => openHives(b));
+  part(bits.honey, 1, 0, () => openHoney(b));
+  part(bits.observatory, 1, 0, () => openObservatory(b));
+  part(bits.mast, 1, 0, () => openMast(b));
 }
 
 /**

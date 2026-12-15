@@ -192,6 +192,12 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M22 20a6 7 0 1 0 0.1 0zM24 14a4 4 0 1 0 0.1 0zM22 11l-2-8l4 6M26 11l2-8l-1 7M19 33l-2 8h6M26 33l1 8h6M17 30c-6 2-10 6-12 12M5 42l-2 3",
     fill: "M24.5 13a0.9 0.9 0 1 0 0.1 0z",
   },
+  // (the open lands' guinguette lake: a mallard floating on the ripples)
+  duck: {
+    lines:
+      "M8 30c0-5 6-8 14-8h8c0-6 3-10 8-10s7 3 7 6l4 1l-4 2c-1 3-3 5-6 6c1 2 2 3 2 5c0 4-7 7-16 7s-17-3-17-9zM14 27c4 2 9 2 13 0M5 41c4-2 8-2 12 0s8 2 12 0s8-2 12 0",
+    fill: "M38.5 16a1.2 1.2 0 1 0 0.1 0z",
+  },
 };
 
 /** An animal's picto (the notebook's Faune tab): white lines, a few filled bits */

@@ -43,6 +43,7 @@ from gorge_places import check as check_gorge_places
 from mars_base import check as check_mars_base
 from alpine_north import check as check_alpine_north
 from highlands_west import check as check_highlands_west
+from open_lands import check as check_open_lands
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
 from gorge_mine import check as check_gorge_mine
@@ -197,9 +198,9 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
-#: base's, the north mountain's...); its
+#: base's, the north mountain's, the open lands' three (open_lands.py)...); its
 #: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 24
+GLOW_LIGHTS = 27
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1063,6 +1064,11 @@ def main():
     # the hot springs' pools, the torii along the shrine's path
     more, west_report = check_highlands_west(info, h, a, biomes, props)
     report["north-west heights"] = west_report.get("north-west", "")
+    problems += more
+    # The open lands' places (open_lands.py): each place a site, its pieces on level
+    # ground off the roads and the water, a path reaching it; the ducks on the lake
+    more, open_report = check_open_lands(info, h, a, biomes, props)
+    report["open lands"] = open_report.get("open lands", "")
     problems += more
     # Its sky (gorge_sky.py): the airship laid once, its gondola high over the ground
     # all round its loop
