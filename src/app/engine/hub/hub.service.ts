@@ -5,7 +5,7 @@ import {
   hubDecalLush,
   setHubDecals,
 } from "./hub-decals";
-import { decalSurface } from "./hub-antigravity";
+import { decalSurface, HubAntiGravity } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
@@ -16,7 +16,7 @@ import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
 import { advanceHubTime, HUB_WIND, HubWind } from "./hub-wind";
-import { Injectable, inject, signal } from "@angular/core";
+import { Injectable, computed, inject, signal } from "@angular/core";
 import {
   Color,
   ColorManagement,
@@ -178,6 +178,19 @@ import {
 } from "./race/hub-race";
 import { HubDome } from "./race/hub-dome";
 import { HubKart3d, HubKartLights, SPRITE_BACK } from "./hub-kart3d";
+import {
+  CLOSE_BACK,
+  CLOSE_HEIGHT,
+  EYE_AHEAD,
+  EYE_LOOK_DOWN,
+  EYE_SHARE,
+  HUB_VIEW_LABELS,
+  HubCinema,
+  HubView,
+  hubViewFov,
+  hubViewOf,
+  nextHubView,
+} from "./hub-camera";
 import { Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { DEFAULT_EFFECTS, kart3dLookOf } from "../../menu/menu-state.service";
@@ -324,6 +337,8 @@ const CAMERA_SLOPE_PROBE = 46;
 const CAMERA_SLOPE_LOOK = 0.9;
 const CAMERA_SLOPE_SMOOTHING = 180;
 const CAMERA_GROUND_CLEARANCE = 3;
+/** The cinema camera this far over the water's level (its waves: px) */
+const CINEMA_WATER = 5;
 const LEAN_ANGLE = 45;
 const LEAN_IN = 0.09;
 const LEAN_OUT = 0.14;
@@ -415,6 +430,10 @@ export class HubService {
   readonly error = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
+  /** The island's view (hub-camera.ts; V cycles through them, kept in the settings) */
+  readonly view = computed<HubView>(() =>
+    hubViewOf(this.settings.settings().hubView)
+  );
   /**
    * The teleport pad the kart has just driven onto (its race to start: the hub's page
    * launches it), null off the pads
@@ -547,6 +566,13 @@ export class HubService {
   private viewTurn = 0;
   private cameraGround = 0;
   private cameraPitch = 0;
+  /** The cinema view's shots */
+  private readonly cinema = new HubCinema();
+  /**
+   * The camera's heading as a kart's rotation (deg): the player's, but the cinema
+   * view's own shots (the other karts' sprites turned to it); NaN: the player's
+   */
+  private cameraYaw = Number.NaN;
   /** Where the kart is put back after a fall (in a tunnel: on its floor) */
   private safe: HubReturn = { x: 0, y: 0, rotation: 0 };
   private fps = 0;
@@ -1910,6 +1936,42 @@ export class HubService {
     this.racerService.updateRacerPic(player, pic);
   }
 
+  /**
+   * The next view (V, the pad's left stick, the touch button): kept in the settings;
+   * its name (to show a moment)
+   */
+  cycleView(): string {
+    const view = nextHubView(this.view());
+    this.settings.update({ hubView: view });
+    this.cinema.reset();
+    return HUB_VIEW_LABELS[view];
+  }
+
+  /**
+   * The height the cinema camera stays over at the scene's (x, y): the relief, the
+   * props' solids, the decks and platforms (their highest floor), the water's surface
+   */
+  private readonly cinemaGround = (sx: number, sy: number): number => {
+    const island = this.island;
+    const terrain = this.terrain;
+    if (!island || !terrain) {
+      return Number.NaN;
+    }
+    const x = sx;
+    const y = -sy;
+    let top = island.heightAt(x, y);
+    if (island.waterDepth(x, y) > 0 || island.isWater(x, y)) {
+      top = Math.max(top, SEA_LEVEL) + CINEMA_WATER;
+    }
+    // (a solid of unknown height: Infinity, the camera kept away)
+    top = Math.max(top, island.solidTop(x, y));
+    // (the decks, the platforms, the climbing lanes: their highest floor there)
+    return Math.max(
+      top,
+      terrain.at(Number.MAX_SAFE_INTEGER, () => terrain.heightAt(x, y))
+    );
+  };
+
   // ---- Rendering ----
 
   private render(alpha: number, delta: number, now: number) {
@@ -2369,26 +2431,60 @@ export class HubService {
       (pitch - this.cameraPitch) *
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
     const camera = this.camera;
-    camera.position.x = obj.position.x + CAMERA_BACK * cos * view;
-    camera.position.y = obj.position.y + CAMERA_BACK * sin * view;
-    camera.position.z = Math.max(
-      this.cameraGround + player.z,
-      terrain.heightToward(
-        x,
-        y,
-        ground,
-        camera.position.x,
-        -camera.position.y
-      ) + CAMERA_GROUND_CLEARANCE
-    );
-    const target = this.lookTarget.set(
-      obj.position.x + CAMERA_FOCUS * cos * view,
-      obj.position.y + CAMERA_FOCUS * sin * view,
-      this.cameraGround + player.z - CAMERA_HEIGHT + this.cameraPitch
+    const target = this.lookTarget;
+    const walls = this.features?.antiGravity() ?? null;
+    const mode = this.view();
+    // (the pilot's view: the kart hidden, the camera in its helmet; NaN: a sprite)
+    const eye =
+      mode === "first" ? this.kart3d.heightOver(player, EYE_SHARE) : Number.NaN;
+    this.kart3d.hidden = mode === "first";
+    this.cameraYaw = Number.NaN;
+    if (mode === "first") {
+      // The pilot's eyes: over the kart's foot, a touch ahead
+      const fx = obj.position.x + PLAYER_SPRITE_BACK * cos;
+      const fy = obj.position.y + PLAYER_SPRITE_BACK * sin;
+      camera.position.set(
+        fx + EYE_AHEAD * cos * view,
+        fy + EYE_AHEAD * sin * view,
+        obj.position.z +
+          (Number.isNaN(eye) ? player.driver.stats.width * 0.9 : eye)
+      );
+      target.set(
+        fx + CAMERA_FOCUS * cos * view,
+        fy + CAMERA_FOCUS * sin * view,
+        camera.position.z - EYE_LOOK_DOWN + this.cameraPitch
+      );
+    } else if (
+      mode !== "cinema" ||
+      !this.cinemaShot(x, y, obj, angle, back, walls, delta, now)
+    ) {
+      // The chase camera behind the kart (the close view: nearer, lower)
+      const close = mode === "close";
+      const behind = close ? CLOSE_BACK : CAMERA_BACK;
+      const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
+      camera.position.x = obj.position.x + behind * cos * view;
+      camera.position.y = obj.position.y + behind * sin * view;
+      camera.position.z = Math.max(
+        this.cameraGround + player.z - lower,
+        terrain.heightToward(
+          x,
+          y,
+          ground,
+          camera.position.x,
+          -camera.position.y
+        ) + CAMERA_GROUND_CLEARANCE
+      );
+      target.set(
+        obj.position.x + CAMERA_FOCUS * cos * view,
+        obj.position.y + CAMERA_FOCUS * sin * view,
+        this.cameraGround + player.z - CAMERA_HEIGHT - lower + this.cameraPitch
+      );
+    }
+    this.cameraFov(
+      mode === "cinema" && Number.isNaN(this.cameraYaw) ? "chase" : mode
     );
     // Circuit Tina's anti-gravity sections (near them): the kart on the wall, the
-    // camera rolling with it, as in the race
-    const walls = this.features?.antiGravity() ?? null;
+    // camera rolling with it, as in the race (the cinema's shots: off them)
     if (walls) {
       const entered = walls.place(
         obj,
@@ -2410,6 +2506,70 @@ export class HubService {
     camera.lookAt(target);
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
       obj.position.x += 0.1;
+    }
+  }
+
+  /**
+   * The cinema view's shot this frame (hub-camera.ts) on the camera and its target;
+   * false: none frames the kart (looking back, up an anti-gravity wall, in a tunnel:
+   * the chase camera then)
+   */
+  private cinemaShot(
+    x: number,
+    y: number,
+    obj: Object3D,
+    angle: number,
+    back: boolean,
+    walls: HubAntiGravity | null,
+    delta: number,
+    now: number
+  ): boolean {
+    const terrain = this.terrain;
+    const player = this.player;
+    if (
+      back ||
+      terrain.inside >= 0 ||
+      terrain.sheltered(x, y) ||
+      (walls &&
+        (walls.rig.cameraRoll > 0.01 ||
+          walls.onWall(x, y, player.h) ||
+          walls.climbs.inLane(x, y, player.h)))
+    ) {
+      this.cinema.reset();
+      return false;
+    }
+    const foot = PLAYER_SPRITE_BACK;
+    const framed = this.cinema.update(
+      {
+        x: obj.position.x + foot * Math.cos(angle),
+        y: obj.position.y + foot * Math.sin(angle),
+        z: obj.position.z,
+        heading: angle,
+        speed: Math.abs(player.speed) * 60,
+      },
+      now,
+      this.paused ? 0 : delta,
+      this.cinemaGround
+    );
+    if (!framed) {
+      return false;
+    }
+    const camera = this.camera;
+    camera.position.copy(this.cinema.position);
+    this.lookTarget.copy(this.cinema.target);
+    const dx = this.lookTarget.x - camera.position.x;
+    const dy = this.lookTarget.y - camera.position.y;
+    // (scene heading (cos, sin) = the rotation - 90°)
+    this.cameraYaw = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+    return true;
+  }
+
+  /** The camera's field of view for this view (its projection redone on a change) */
+  private cameraFov(mode: HubView) {
+    const fov = hubViewFov(mode, this.camera.aspect);
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
     }
   }
 
@@ -2656,8 +2816,9 @@ export class HubService {
       this.remotesOf = others;
       this.remotes.sync(others);
     }
-    const cameraRotation =
-      this.player.rotation + (this.controls.lookingBack ? 180 : 0);
+    const cameraRotation = Number.isNaN(this.cameraYaw)
+      ? this.player.rotation + (this.controls.lookingBack ? 180 : 0)
+      : this.cameraYaw;
     this.remotes.render(
       now,
       cameraRotation,
@@ -3767,10 +3928,11 @@ export class HubService {
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
-    const cameraRotation =
-      player.prevRotation +
-      normalizeAngle(player.rotation - player.prevRotation) * alpha +
-      (back ? 180 : 0);
+    const cameraRotation = Number.isNaN(this.cameraYaw)
+      ? player.prevRotation +
+        normalizeAngle(player.rotation - player.prevRotation) * alpha +
+        (back ? 180 : 0)
+      : this.cameraYaw;
     const facing = degToRad(cameraRotation - 180);
     const light = this.kartLight;
     for (const racer of race.racers) {

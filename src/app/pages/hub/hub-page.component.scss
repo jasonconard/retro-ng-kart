@@ -139,6 +139,91 @@
   position: relative;
 }
 
+// The views' button (a touch screen): small, round, just before the pause
+.view-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(10, 6, 20, 0.45);
+  color: white;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+
+  + .back {
+    margin-left: 0;
+  }
+}
+
+// The cinema view's black bars: under the HUD, over the island
+.letterbox {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  pointer-events: none;
+
+  i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 11%;
+    background: #000;
+  }
+
+  i:first-child {
+    top: 0;
+  }
+
+  i:last-child {
+    bottom: 0;
+  }
+}
+
+// A view just chosen: its name a moment, high in the middle
+.view-label {
+  position: absolute;
+  z-index: 25;
+  top: 26%;
+  left: 50%;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(10, 6, 20, 0.6);
+  color: white;
+  font-size: 16px;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 0 rgba(10, 6, 20, 0.6);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: view-label 1.4s ease-out forwards;
+}
+
+@keyframes view-label {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 // A race run on the island: its position in the row, its results over the island
 .race-rank {
   b {

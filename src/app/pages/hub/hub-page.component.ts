@@ -61,6 +61,8 @@ import { GameMode, Rules } from "../../engine/models/rules";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
+/** A view's name shown this long once chosen (ms) */
+const VIEW_LABEL_TIME = 1400;
 
 /** Sizes of the touch buttons (the settings) */
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
@@ -79,7 +81,8 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
  * its game (HubArenaChoiceComponent, over the frozen island); driving onto a teleport pad (the alien
  * ship's) launches its race after a flash; Escape (or the Pause button) opens the pause
  * menu over the frozen game. [ / ] (or Page down / up) move the island's clock by an
- * hour, N forces the next weather. An online party: T opens the emotes' wheel, 1 to
+ * hour, N forces the next weather, V changes the view (the pad's left stick
+ * pressed, a touch screen's button by the pause: hub-camera.ts). An online party: T opens the emotes' wheel, 1 to
  * 6 send one (the pad: its right stick pressed; a touch screen: the button near
  * FREIN); its host lost, a guest's banner counts down.
  */
@@ -182,6 +185,11 @@ export class HubPageComponent implements OnDestroy {
   private readonly maps = inject(HubMapService);
   readonly mapOpen = this.maps.isOpen;
   private readonly mapView = viewChild(HubMapComponent);
+  /** The cinema view: black bars above and below */
+  readonly letterbox = computed(() => this.hub.view() === "cinema");
+  /** The view just chosen: its name, a moment */
+  readonly viewLabel = signal<string | null>(null);
+  private viewLabelTimer = 0;
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
   /** The pause menu open: the game frozen under it */
@@ -339,13 +347,16 @@ export class HubPageComponent implements OnDestroy {
 
   /**
    * [ / ] or Page down / up: an hour less / more (to see the light); N / Shift+N: the
-   * next / previous weather forced everywhere (back to the island's after the last)
+   * next / previous weather forced everywhere (back to the island's after the last);
+   * M the map, V the next view (a guest too)
    */
   clockKey(event: KeyboardEvent) {
     // (an online party's guest: the host's clock and weather, not its own)
     const guest = this.multi.role() === "guest";
     if (event.code === "KeyM" && !event.repeat) {
       this.toggleMap();
+    } else if (event.code === "KeyV" && !event.repeat) {
+      this.cycleView();
     } else if (guest) {
       return;
     } else if (event.key === "[" || event.key === "PageDown") {
@@ -489,6 +500,7 @@ export class HubPageComponent implements OnDestroy {
   ngOnDestroy() {
     clearTimeout(this.teleportTimer);
     clearTimeout(this.presenceTimer);
+    clearTimeout(this.viewLabelTimer);
     // (off to a race or an arena: away from the island meanwhile)
     if (this.multi.active()) {
       this.multi.setPresence("race");
@@ -563,6 +575,9 @@ export class HubPageComponent implements OnDestroy {
       }
     } else if (button === PAD.SELECT && !this.pauseOpen()) {
       this.toggleMap();
+    } else if (button === PAD.LS && driving && !this.pauseOpen()) {
+      // (the left stick pressed: the next view, as V)
+      this.cycleView();
     } else if (button === PAD.RS && !this.pauseOpen()) {
       // (an online party: the emotes' wheel, the cross then picks, A sends)
       this.emotesView()?.toggle();
@@ -571,6 +586,19 @@ export class HubPageComponent implements OnDestroy {
     } else if (button === PAD.A && driving && this.entrance()) {
       this.enter();
     }
+  }
+
+  /** The next view (V, the pad's left stick, the touch button), its name a moment */
+  cycleView() {
+    if (this.hub.loading() || this.hub.error()) {
+      return;
+    }
+    this.viewLabel.set(this.hub.cycleView());
+    clearTimeout(this.viewLabelTimer);
+    this.viewLabelTimer = window.setTimeout(
+      () => this.viewLabel.set(null),
+      VIEW_LABEL_TIME
+    );
   }
 
   /**

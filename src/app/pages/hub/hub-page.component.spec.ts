@@ -18,6 +18,11 @@ import { IslandSite } from "../../engine/hub/island";
 import { of } from "rxjs";
 import { ControlsService } from "../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
+import {
+  HUB_VIEW_LABELS,
+  HubView,
+  nextHubView,
+} from "../../engine/hub/hub-camera";
 
 /** Two drivers for the menus */
 function testDrivers(): Driver[] {
@@ -85,6 +90,12 @@ class FakeHub {
   stop = vi.fn();
   resize = vi.fn();
   cycleWeather = vi.fn();
+  /** The island's views (HubService.cycleView: kept in the settings) */
+  view = signal<HubView>("chase");
+  cycleView = vi.fn(() => {
+    this.view.set(nextHubView(this.view()));
+    return HUB_VIEW_LABELS[this.view()];
+  });
   setDriver = vi.fn<(driver: Driver) => Promise<void>>(() => Promise.resolve());
   position = vi.fn(() => ({ x: 10, y: 20, rotation: 90 }));
   height = vi.fn(() => 50);
@@ -629,6 +640,30 @@ describe("HubPageComponent: the pause menu", () => {
     });
   });
 
+  it("changes the view with V: its name a moment, the cinema's black bars", async () => {
+    const key = (code: string) =>
+      document.dispatchEvent(new KeyboardEvent("keydown", { code }));
+    key("KeyV");
+    await fixture.whenStable();
+    expect(hub.cycleView).toHaveBeenCalledTimes(1);
+    expect(element.querySelector(".view-label")?.textContent).toContain(
+      "Vue proche"
+    );
+    expect(element.querySelector(".letterbox")).toBeNull();
+    key("KeyV");
+    key("KeyV");
+    await fixture.whenStable();
+    expect(hub.view()).toBe("cinema");
+    expect(element.querySelector(".view-label")?.textContent).toContain(
+      "Vue cinéma"
+    );
+    expect(element.querySelector(".letterbox")).not.toBeNull();
+    // (the pause open: V is not the views')
+    escape();
+    key("KeyV");
+    expect(hub.cycleView).toHaveBeenCalledTimes(3);
+  });
+
   it("shows the speedometer, hidden by its setting", async () => {
     expect(element.querySelector("app-speedometer")).not.toBeNull();
     TestBed.inject(SettingsService).update({ showSpeedometer: false });
@@ -749,6 +784,19 @@ describe("HubPageComponent: a game pad", () => {
     await tap(PAD.START);
     expect(page.pauseOpen()).toBe(false);
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("changes the view with the left stick pressed, or the touch button", async () => {
+    await tap(PAD.LS);
+    expect(hub.cycleView).toHaveBeenCalledTimes(1);
+    expect(hub.view()).toBe("close");
+    // (a touch: the touch controls back, the views' button by the pause)
+    gamepad().otherInput(performance.now() + 5000);
+    await fixture.whenStable();
+    const button = element.querySelector<HTMLElement>(".view-btn");
+    expect(button?.getAttribute("aria-label")).toBe("Changer de vue");
+    button.click();
+    expect(hub.view()).toBe("first");
   });
 
   it("opens the map with Select, closes it with B", async () => {

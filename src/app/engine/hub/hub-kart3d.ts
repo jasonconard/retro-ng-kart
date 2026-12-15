@@ -1,5 +1,6 @@
 import {
   AmbientLight,
+  Box3,
   DirectionalLight,
   Group,
   Object3D,
@@ -49,6 +50,8 @@ export class HubKart3d {
   private host: Object3D | null = null;
   private building = 0;
   private scale = 1;
+  /** The model's top over its wheels' line (px, scene; 0: no model) */
+  private top = 0;
 
   constructor() {
     this.upright.rotation.x = Math.PI / 2;
@@ -70,6 +73,11 @@ export class HubKart3d {
     this.scale = (SIZE * racer.hitHalfLength * 2) / Math.max(0.5, metres);
     kart.group.scale.multiplyScalar(this.scale);
     this.upright.add(kart.group);
+    // (its height, measured once: the root alone, unturned, out of the scene)
+    this.root.position.set(0, 0, 0);
+    this.root.rotation.set(0, 0, 0);
+    this.root.updateMatrixWorld(true);
+    this.top = Math.max(0, new Box3().setFromObject(this.upright).max.z);
     this.attach(racer);
     return true;
   }
@@ -127,6 +135,26 @@ export class HubKart3d {
     );
   }
 
+  /** Hidden (the pilot's view: the camera in its helmet), or shown again */
+  set hidden(hidden: boolean) {
+    this.root.visible = !hidden;
+  }
+
+  /**
+   * The height (px) over the kart's object (design.obj) of a point `share` of the way
+   * up its model (the pilot's eyes); NaN: no model (the sprite)
+   */
+  heightOver(racer: Racer, share: number): number {
+    if (!this.kart || this.top <= 0) {
+      return Number.NaN;
+    }
+    return (
+      racer.driver.stats.width * WHEEL_LINE -
+      racer.zBeforeJump +
+      this.top * share
+    );
+  }
+
   /** Back to the sprite */
   clear() {
     this.upright.remove(...this.upright.children);
@@ -134,6 +162,7 @@ export class HubKart3d {
     this.host = null;
     this.kart?.dispose();
     this.kart = null;
+    this.top = 0;
   }
 
   dispose() {

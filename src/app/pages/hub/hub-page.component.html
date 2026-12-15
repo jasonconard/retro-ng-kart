@@ -7,6 +7,13 @@
   [style.--touch-row.px]="touchRow()"
 >
   <div class="hub-screen" #screen></div>
+  @if (letterbox()) {
+    <!-- The cinema view: black bars above and below -->
+    <div class="letterbox" aria-hidden="true"><i></i><i></i></div>
+  }
+  @if (viewLabel(); as label) {
+    <div class="view-label" role="status">{{ label }}</div>
+  }
 
   <div class="hud">
     <!-- (a touch screen: one compact bar; a computer: a chip each) -->
@@ -96,6 +103,21 @@
         >
       }
     </div>
+    @if (showTouch()) {
+      <!-- The views (V on a keyboard, the pad's left stick): a small button by the pause -->
+      <button
+        class="view-btn"
+        type="button"
+        data-sfx="none"
+        aria-label="Changer de vue"
+        (click)="cycleView()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+          <circle cx="12" cy="13" r="3.5" />
+        </svg>
+      </button>
+    }
     <button
       class="back"
       type="button"
