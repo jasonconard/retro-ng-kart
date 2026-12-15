@@ -129,6 +129,38 @@ TRAIL_MEET = 40.0
 #: before its gate, trails.py; island.json's signNames, after the sites)
 SIGN_PLACES = (("skjaldvik", "Skjaldvik", (13080, 5305)),)
 PLACE_REACH = 150.0
+#: The places whose way is signed after the crossroads' signposts (sign_late_places:
+#: their paths laid after them, alpine_north.py, highlands_west.py, open_lands.py;
+#: the Mars of the south-west's along the lookout's trail, mars_base.py, its five
+#: places one name, the plain's): (id, name, px), their names after SIGN_PLACES' in
+#: island.json's signNames (the sites' ids: those places' own, else the area's)
+LATE_PLACES = (
+    ("plaine-tharsis", "Plaine de Tharsis", (5250, 16820)),
+    ("alpine-ermitage", "Ermitage des Nuées", (17952, 3792)),
+    ("alpine-refuge", "Refuge du Grand Névé", (16080, 2976)),
+    ("alpine-tour", "Tour de guet des Cimes", (20656, 3776)),
+    ("alpine-mine", "Mine du Filon gris", (22144, 3040)),
+    ("alpine-bergerie", "Bergerie des Estives", (13840, 2080)),
+    ("hw-sanctuaire", "Sanctuaire du Renard blanc", (6950, 2500)),
+    ("hw-semaphore", "Sémaphore de la Crête", (7728, 3264)),
+    ("hw-scierie", "Scierie des Grands Pins", (10000, 2450)),
+    ("hw-onsen", "Sources chaudes des Macaques", (12530, 2880)),
+    ("open-relais", "Relais du Mirage", (16050, 17320)),
+    ("open-voitures", "Les Voitures plantées", (15600, 17728)),
+    ("open-guinguette", "Guinguette du Lac", (7968, 13856)),
+    ("open-rucher", "Rucher des Prés", (8560, 14420)),
+    ("open-observatoire", "Observatoire du Volcan", (24320, 6448)),
+)
+#: px: a late place's way: the trail passing this close to it (its path's end at its
+#: platform's edge; Base Tharsis ~140 px off the lookout's trail); its trails followed
+#: from one to the next (an end this close to another's points, TRAIL_MEET) down to a
+#: road, this far along at most
+LATE_NEAR = 260.0
+LATE_REACH = 6000.0
+#: px: a trail's start this close to a standing post (its crossroads': the post up to
+#: POST_FROM's last try off its centre) gets its arrows on that post, else a post of
+#: its own; no new post this close to another
+LATE_JOIN = 220.0
 #: px: two signposts at least this far apart
 APART = 400.0
 #: The post's variant, the arrows' (from the top down); the city's (a metal post, its
@@ -671,3 +703,184 @@ def place_signposts(fin, names, props, prop_types, cell, roads, sites, trails,
         sum(counts.values()), ", ".join("%d × %s" % (v, k) for k, v in sorted(counts.items())),
         len(removed)))
     return [p for q, p in enumerate(props) if q not in removed] + out
+
+
+def _late_ways(place, trails, all_road):
+    """A late place's ways down to the roads: [(px where its trail leaves a road, px
+    along the trails to the place, direction into the trail (unit))], following its
+    trail (the one passing nearest it, within LATE_NEAR) and the trails it joins"""
+    best = None
+    for t, (pts, s) in enumerate(trails):
+        d = np.hypot(pts[:, 0] - place[0], pts[:, 1] - place[1])
+        k = int(d.argmin())
+        if d[k] < LATE_NEAR and (best is None or d[k] < best[0]):
+            best = (d[k], t, k)
+    if best is None:
+        return []
+    ways = {}
+    todo = [(best[1], best[2], best[0])]
+    seen = set()
+    while todo:
+        t, k, dist = todo.pop()
+        if t in seen or dist > LATE_REACH:
+            continue
+        seen.add(t)
+        pts, s = trails[t]
+        for end in (0, len(pts) - 1):
+            run = dist + abs(s[k] - s[end])
+            q = pts[end]
+            if np.min(np.hypot(all_road[:, 0] - q[0], all_road[:, 1] - q[1])) < TRAIL_MEET:
+                # (into the trail from its start on the road, toward the place)
+                a = min(AIM, s[-1] / 2)
+                a = a if end == 0 else s[-1] - a
+                v = np.array([np.interp(a, s, pts[:, 0]), np.interp(a, s, pts[:, 1])]) - q
+                key = (int(q[0]) // 16, int(q[1]) // 16)
+                if run <= LATE_REACH and (key not in ways or run < ways[key][1]):
+                    ways[key] = (q, run, v / max(np.hypot(*v), 1e-9))
+                continue
+            # (its end on another trail: on along that one)
+            for u, (other, _) in enumerate(trails):
+                if u in seen:
+                    continue
+                d = np.hypot(other[:, 0] - q[0], other[:, 1] - q[1])
+                j = int(d.argmin())
+                if d[j] < TRAIL_MEET:
+                    todo.append((u, j, run))
+    return list(ways.values())
+
+
+def sign_late_places(fin, names, props, prop_types, cell, roads, trails, sites,
+                     footprints, scale_k, site_count, seed):
+    """The late places (LATE_PLACES) named where their trails leave the roads: an arrow
+    up the trail each, on the post standing there (LATE_JOIN; its free levels, the
+    nearest places first) or on a post of their own at the trail's start (the widest
+    corner between the road and the trail, as place_signposts'), never more arrows
+    than LEVELS. `roads`: as place_signposts'; `trails`: every trail and path (px
+    polylines); `sites`: every site's px (no post on one); `site_count`: the signed
+    sites (the names' atlas: theirs, SIGN_PLACES', then these). Returns the props (the
+    plants under the new posts removed, the posts and arrows added)"""
+    rows, cols = fin["h"].shape
+    city = names.index("city")
+    kind = prop_types.index("signpost")
+    hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"] | \
+        fin["sea"]
+    dense = [_densify(r) for r in roads]
+    all_road = np.concatenate([p for p, _ in dense])
+    trail_dense = [_densify(t) for t in trails if len(t) > 1]
+    trail_all = np.concatenate([p for p, _ in trail_dense])
+    site_px = np.asarray(sites, float)
+    plants = {prop_types.index(t) for t in PLANTS if t in prop_types}
+    xy = np.array([[p[1], p[2]] for p in props], float)
+    # (the posts standing: out of the city, their levels taken, their arrows' ways)
+    posts = {}
+    for p in props:
+        if p[0] != kind:
+            continue
+        variant = p[5] if len(p) > 5 else 0
+        level = variant % SITE_SHIFT
+        if level in CITY_LEVELS or level == CITY_POST:
+            continue
+        post = posts.setdefault((p[1], p[2]), {"scale": p[3], "levels": {}})
+        if level != POST:
+            post["levels"][level] = p[4]
+    # (each trail start: its places' arrows, the nearest first)
+    starts = []
+    for k, (_, _, place) in enumerate(LATE_PLACES):
+        for q, run, v in _late_ways(place, trail_dense, all_road):
+            for start in starts:
+                if np.hypot(*(start["p"] - q)) < MERGE:
+                    break
+            else:
+                start = {"p": q, "arrows": []}
+                starts.append(start)
+            start["arrows"].append((site_count + len(SIGN_PLACES) + k, run, v))
+
+    def spot_free(c):
+        j, i = int(round(c[1] / cell)), int(round(c[0] / cell))
+        if not (HARD_KEEP <= j < rows - HARD_KEEP and HARD_KEEP <= i < cols - HARD_KEEP):
+            return False
+        if hard[j - HARD_KEEP:j + HARD_KEEP + 1, i - HARD_KEEP:i + HARD_KEEP + 1].any() or \
+                fin["biome"][j, i] == city:
+            return False
+        if len(site_px) and np.min(np.hypot(site_px[:, 0] - c[0],
+                                            site_px[:, 1] - c[1])) < SITE_POST_KEEP:
+            return False
+        if np.min(np.hypot(all_road[:, 0] - c[0], all_road[:, 1] - c[1])) < ROAD_KEEP or \
+                np.min(np.hypot(trail_all[:, 0] - c[0], trail_all[:, 1] - c[1])) < TRAIL_KEEP:
+            return False
+        for q in np.flatnonzero((np.abs(xy[:, 0] - c[0]) < 200) &
+                                (np.abs(xy[:, 1] - c[1]) < 200)):
+            p = props[q]
+            if p[0] in plants:
+                continue
+            r = math.hypot(*footprints[prop_types[p[0]]]) * scale_k * p[3] / 100 + \
+                PROP_KEEP[0] if prop_types[p[0]] in footprints else PROP_KEEP[1]
+            if math.hypot(p[1] - c[0], p[2] - c[1]) < r:
+                return False
+        return True
+
+    out, removed, report = [], set(), []
+    for start in starts:
+        q = start["p"]
+        arrows = sorted(start["arrows"], key=lambda a: a[1])
+        near = [(math.hypot(x - q[0], y - q[1]), (x, y)) for x, y in posts]
+        joined = min(near) if near else None
+        if joined is not None and joined[0] < LATE_JOIN:
+            # (on the post standing there: its free levels, from the top down)
+            x, y = joined[1]
+            post = posts[(x, y)]
+            free = [level for level in LEVELS if level not in post["levels"]]
+            scale, where = post["scale"], "on the post %d, %d" % (x, y)
+        else:
+            # (a post of its own: the widest corner between the road both ways and the
+            # trails, on its bisector)
+            d = np.hypot(all_road[:, 0] - q[0], all_road[:, 1] - q[1])
+            k = int(d.argmin())
+            a, b = all_road[max(0, k - 4)], all_road[min(len(all_road) - 1, k + 4)]
+            along = math.atan2(b[1] - a[1], b[0] - a[0])
+            angles = sorted([along, along + math.pi] +
+                            [math.atan2(v[1], v[0]) for _, _, v in arrows])
+            angles = [math.atan2(math.sin(t), math.cos(t)) for t in angles]
+            angles.sort()
+            gaps = sorted(((angles[(n + 1) % len(angles)] - t) % (2 * math.pi),
+                           t + ((angles[(n + 1) % len(angles)] - t) % (2 * math.pi)) / 2)
+                          for n, t in enumerate(angles))[::-1]
+            spot = None
+            for _, mid in gaps:
+                for r in np.arange(POST_FROM[0], POST_FROM[1] + 0.1, POST_FROM[2]):
+                    c = q + r * np.array([math.cos(mid), math.sin(mid)])
+                    if spot_free(c) and all(math.hypot(c[0] - u, c[1] - w) >= LATE_JOIN
+                                            for u, w in posts):
+                        spot = c
+                        break
+                if spot is not None:
+                    break
+            if spot is None:
+                report.append("no room at %d, %d" % tuple(q))
+                continue
+            x, y = int(round(spot[0])), int(round(spot[1]))
+            rng = local_rng(seed, x, y)
+            scale = int(rng.integers(SCALE[0], SCALE[1] + 1))
+            out.append([kind, x, y, scale, int(rng.integers(-TURN, TURN + 1)) % 360, POST])
+            posts[(x, y)] = {"scale": scale, "levels": {}}
+            free = list(LEVELS)
+            for n in np.flatnonzero(np.hypot(xy[:, 0] - x, xy[:, 1] - y) < CLEAR):
+                if props[n][0] in plants:
+                    removed.add(int(n))
+            where = "a post at %d, %d" % (x, y)
+        # (the nearest places on the free levels; those left out named nowhere here)
+        shown = arrows[:len(free)]
+        for level, (site, d, v) in zip(free, shown):
+            rot = int(round(math.degrees(math.atan2(-v[0], -v[1])))) % 360
+            km = int(round(d / KM)) if d > KM_FROM else 0
+            out.append([kind, x, y, scale, rot,
+                        level + SITE_SHIFT * site + KM_SHIFT * (km if km <= KM_MAX else 0)])
+            posts[(x, y)]["levels"][level] = rot
+        report.append("%s (trail at %d, %d): %s%s" % (
+            where, q[0], q[1], ", ".join("%s %.0f px" % (
+                LATE_PLACES[s - site_count - len(SIGN_PLACES)][0], d) for s, d, _ in shown),
+            "; left out: %s" % ", ".join(LATE_PLACES[s - site_count - len(SIGN_PLACES)][0]
+                                         for s, _, _ in arrows[len(free):])
+            if len(arrows) > len(free) else ""))
+    print("late places' signs: %s; %d plants removed" % ("; ".join(report), len(removed)))
+    return [p for n, p in enumerate(props) if n not in removed] + out
