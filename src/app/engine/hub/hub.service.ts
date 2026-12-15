@@ -140,6 +140,7 @@ import {
   KartLook,
   KartState,
   RaceSetup,
+  ResumeMessage,
   packKart,
 } from "../multi/multi-protocol";
 import { HubOnlineRace } from "./race/hub-online-race";
@@ -3115,8 +3116,10 @@ export class HubService {
   private onlineTick(online: HubOnlineRace, race: HubRace, now: number) {
     online.follow(race, now);
     const powers = this.powers;
-    const back = (racer: Racer) => {
-      // (a guest back: its object as the host knows it)
+    const back = (racer: Racer, resume: ResumeMessage) => {
+      // (a guest back: its kart where the AI left it, its object as the host
+      // knows it)
+      this.multi.sendResume(resume);
       if (powers instanceof OnlinePowers) {
         powers.resync(racer, now);
       }
@@ -3542,6 +3545,11 @@ export class HubService {
     const goAt = this.multi.raceGoAt();
     if (online && race.waiting && goAt !== null) {
       race.go(goAt);
+    }
+    // (a guest back: its kart where the host's AI left it)
+    const resume = online && !online.host ? this.multi.takeResume() : null;
+    if (online && resume) {
+      online.resume(race, resume, now);
     }
     // (the objects' news since the last step: the host's word, a guest's use)
     if (online) {

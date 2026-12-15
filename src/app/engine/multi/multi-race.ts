@@ -12,7 +12,8 @@ import {
  * (RaceLobby: 20 s, the start as soon as everybody answered), the grid (the
  * players first, the host's AIs after them to fill it, or none), the start's gate
  * (StartGate: everyone's karts loaded, or a while waited), the start's time sent to
- * each guest (its round trip's half taken off: the same moment for all).
+ * each guest (its round trip's half taken off: the same moment for all), a guest
+ * back in a race waiting for its kart from the host's AI (RESUME_WAIT).
  */
 
 /** An invitation is answered within this (ms), then those silent stay on the island */
@@ -25,6 +26,12 @@ export const READY_WAIT = 10_000;
 export const START_LEAD = 3000;
 /** The race's states (the AIs', the karts') sent this often (Hz) */
 export const RACE_RATE = 15;
+/**
+ * A guest back in a race waits this long at most for its kart as the host's AI
+ * left it (`resume`) before sending its states again (ms: the host never saw it
+ * lost, its kart still its own)
+ */
+export const RESUME_WAIT = 2000;
 
 /** A player as the grid needs it */
 export interface GridPlayer {

@@ -38,12 +38,19 @@ import { POWER_IDS, PowerId } from "../models/power";
  * they come. A bomb landing on a kart is judged by the kart's own side (as the
  * circuit's traps: the host for itself and its AIs).
  *
+ * A guest lost in a race, back (6): the host's AI drove its kart meanwhile; the
+ * host lets it go and tells every guest racing where it left it (`resume`: its
+ * place, its way, its speed, its progress), the guest's kart put there (its
+ * object comes in an `fx`), the others' views of it waiting there for its states.
+ * Back in a race, a guest sends no state until then (a while at most).
+ *
  * 2: the players' colours (`color`), the emotes, the guest's key and its return.
  * 3: the races together (invite, answer, propose, race, ready, go, ais, race-end).
  * 4: the objects in the races together (use, used, fx).
  * 5: the look's vehicle (the 3D garage) in place of the livery, its effects, the
  *    boost flag.
- * 6: the volcano's eruptions in the races together (erupt).
+ * 6: the volcano's eruptions in the races together (erupt); a guest back takes
+ *    its kart where the host's AI left it (resume).
  */
 
 export const PROTOCOL = 6;
@@ -152,6 +159,14 @@ export interface AiKart {
   r: RaceProgress;
 }
 
+/** A guest's kart where the host's AI leaves it: x, y (map px), rotation (deg), speed */
+export type ResumeState = [
+  x: number,
+  y: number,
+  rotation: number,
+  speed: number,
+];
+
 /** Where a kart uses its object: x, y (map px), its height, its way (rad), its speed */
 export type UseState = [
   x: number,
@@ -235,6 +250,7 @@ export type MultiMessage =
   | { t: "use"; a: UseAim; s: UseState }
   | { t: "used"; id: string; p: PowerId; a: UseAim; s: UseState }
   | { t: "fx"; id: string; fx: KartFx }
+  | { t: "resume"; id: string; s: ResumeState; r: RaceProgress }
   | {
       t: "erupt";
       /** Its start, on the race's clock: ms after the start */
@@ -261,12 +277,16 @@ export type RaceMessage = Extract<
       | "use"
       | "used"
       | "fx"
-      | "erupt";
+      | "erupt"
+      | "resume";
   }
 >;
 
 /** The objects' messages (the race together's objects: hub/race/hub-online-items.ts) */
 export type ItemMessage = Extract<MultiMessage, { t: "use" | "used" | "fx" }>;
+
+/** A guest's kart given back by the host's AI (hub/race/hub-online-race.ts) */
+export type ResumeMessage = Extract<MultiMessage, { t: "resume" }>;
 
 /** A volcano's eruption (the race together's volcano: hub/race/hub-online-volcano.ts) */
 export type EruptMessage = Extract<MultiMessage, { t: "erupt" }>;
@@ -730,6 +750,13 @@ export function decode(text: unknown): MultiMessage | null {
       const b = readBombs(data["b"]);
       return isNumber(data["at"]) && data["at"] >= 0 && b
         ? { t: "erupt", at: data["at"], b }
+        : null;
+    }
+    case "resume": {
+      const s = data["s"];
+      const r = readProgress(data["r"]);
+      return isId(data["id"]) && isNumbers(s, 4) && r
+        ? { t: "resume", id: data["id"], s: s as ResumeState, r }
         : null;
     }
     case "uninvite":

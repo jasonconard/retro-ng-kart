@@ -1093,7 +1093,8 @@ export class GuestSession {
       case "race-end":
       case "used":
       case "fx":
-      case "erupt": {
+      case "erupt":
+      case "resume": {
         this.listener.race?.(HOST_ID, message);
         break;
       }

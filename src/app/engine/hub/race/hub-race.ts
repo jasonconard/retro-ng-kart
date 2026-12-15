@@ -362,6 +362,65 @@ export class HubRace {
     this.replaced(racer);
   }
 
+  /**
+   * A race together, a guest back: its kart put where the host's AI left it (its
+   * place, its way, its speed, its checkpoints crossed, its laps, its finish), out
+   * of the magnet's hold or a fall; the laps the AI drove counted (their time shared
+   * out). Its race already over here: nothing changes
+   */
+  resume(
+    racer: Racer,
+    [x, y, rotation, speed]: readonly number[],
+    [progress, finish]: readonly number[],
+    now: number
+  ) {
+    if (this.remotes.has(racer) || (racer === this.player && this.result)) {
+      return;
+    }
+    this.carries.delete(racer);
+    racer.fallStart = -1;
+    racer.x = racer.prevX = racer.lastDryX = x;
+    racer.y = racer.prevY = racer.lastDryY = y;
+    racer.rotation = racer.prevRotation = rotation;
+    racer.heading = rotation;
+    racer.angle = (rotation * Math.PI) / 180;
+    racer.speed = racer.accelerationLevel = speed;
+    this.setCrossed(racer, Math.floor(progress));
+    racer.finishTime = finish >= 0 ? finish : null;
+    if (racer === this.player) {
+      this.lapsResumed(progress, now);
+    }
+    this.replaced(racer);
+    racer.prevH = racer.h;
+  }
+
+  /**
+   * The player's laps after a resume: those the AI drove timed by an even share of
+   * the time since the lap's start (the current lap's part counted); fewer: forgotten
+   */
+  private lapsResumed(progress: number, now: number) {
+    const turn = this.player.turn;
+    const gained = turn - this.lastTurn;
+    if (gained < 0) {
+      this.lapTimes = this.lapTimes.slice(0, Math.max(0, turn));
+      this.lastTurn = turn;
+      return;
+    }
+    if (gained === 0 || !Number.isFinite(this.lapStart)) {
+      this.lastTurn = turn;
+      return;
+    }
+    const count = this.course.checkpoints.length;
+    const share = Math.max(0, progress / count - turn);
+    const each = Math.max(0, now - this.lapStart) / (gained + share);
+    this.lapTimes = [
+      ...this.lapTimes,
+      ...Array.from({ length: gained }, () => each),
+    ];
+    this.lapStart = now - share * each;
+    this.lastTurn = turn;
+  }
+
   /** A kart driven elsewhere again (the guest back: its own kart, its progress) */
   giveBack(racer: Racer) {
     if (this.remotes.has(racer) || racer === this.player) {

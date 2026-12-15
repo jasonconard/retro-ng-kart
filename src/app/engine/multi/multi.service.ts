@@ -25,6 +25,7 @@ import {
   RaceProgress,
   RaceSettings,
   RaceSetup,
+  ResumeMessage,
   WorldSync,
   cleanName,
   packKart,
@@ -33,6 +34,7 @@ import {
   GridPlayer,
   PROPOSAL_WINDOW,
   RACE_RATE,
+  RESUME_WAIT,
   RaceLobby,
   START_LEAD,
   StartGate,
@@ -249,6 +251,12 @@ export class MultiService {
   /** The host's eruptions come (a guest), for the race's next step */
   private eruptions: EruptMessage[] = [];
   private lastRace: RaceProgress | null = null;
+  /**
+   * A guest back in a race: its kart as the host's AI left it (for the race's next
+   * step), and until when it waits for it before sending its states again
+   */
+  private resume: ResumeMessage | null = null;
+  private resumeWait = -Infinity;
   private readonly onVisible = () => {
     if (document.visibilityState === "visible") {
       this.host?.wake();
@@ -496,7 +504,13 @@ export class MultiService {
     race?: RaceProgress
   ) {
     const session = this.host ?? this.guest;
-    if (!session || now - this.sentAt < 1000 / KART_RATE - 4) {
+    // (a guest back in a race: nothing sent until its kart is where the host's AI
+    // left it, or waited enough)
+    if (
+      !session ||
+      now - this.sentAt < 1000 / KART_RATE - 4 ||
+      now < this.resumeWait
+    ) {
       return;
     }
     const state = packKart(now, x, y, z, rotation, speed, turn, flags);
@@ -616,6 +630,34 @@ export class MultiService {
     }
     this.aisAt = now;
     host.sendRace({ t: "ais", k: karts }, this.racingGuests(setup));
+  }
+
+  /**
+   * The host: a guest's kart given back by its AI, where it left it, to the guests
+   * racing (the guest takes it there, the others wait there for its states); its
+   * progress the host's until the guest's own come
+   */
+  sendResume(message: ResumeMessage) {
+    const host = this.host;
+    const setup = this.raceSetup();
+    if (!host || !setup) {
+      return;
+    }
+    this.progress.set(message.id, message.r);
+    host.sendRace(message, this.racingGuests(setup));
+  }
+
+  /**
+   * A guest back in a race: its kart as the host's AI left it, once (null: none
+   * came); its states sent again from then on
+   */
+  takeResume(): ResumeMessage | null {
+    const resume = this.resume;
+    if (resume) {
+      this.resume = null;
+      this.resumeWait = -Infinity;
+    }
+    return resume;
   }
 
   /**
@@ -774,6 +816,22 @@ export class MultiService {
         // (kept for the race's next step; a race never read: not piled up)
         if (this.raceSetup() && this.items.length < 256) {
           this.items.push([from, message]);
+        }
+        break;
+      }
+      case "resume": {
+        // (the host's only: this player's kart for its race's next step; another's:
+        // drawn where the AI left it until its own states come)
+        if (this.host || !this.raceSetup()) {
+          break;
+        }
+        if (message.id === this.myId()) {
+          // (still nothing sent until the race's step took it)
+          this.resume = message;
+          this.resumeWait = Math.max(this.resumeWait, now + 500);
+        } else {
+          this.buffers.get(message.id)?.clear();
+          this.progress.set(message.id, message.r);
         }
         break;
       }
@@ -994,6 +1052,8 @@ export class MultiService {
     this.progress.clear();
     this.items = [];
     this.eruptions = [];
+    this.resume = null;
+    this.resumeWait = -Infinity;
     this.raceGoAt.set(null);
     this.raceSetup.set(null);
   }
@@ -1097,6 +1157,12 @@ export class MultiService {
       // (the karts' states start again: the old ones dropped)
       for (const buffer of this.buffers.values()) {
         buffer.clear();
+      }
+      // (in a race: the host's AI may have driven this kart meanwhile, its place
+      // awaited before sending any state)
+      if (this.raceSetup()) {
+        this.resume = null;
+        this.resumeWait = performance.now() + RESUME_WAIT;
       }
       this.toast(`${this.hostName()} est de retour · la partie reprend`, GOOD);
     }
