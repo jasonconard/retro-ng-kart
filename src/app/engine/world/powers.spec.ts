@@ -166,6 +166,49 @@ describe("objects", () => {
     ).toBe(0);
   });
 
+  it("on a relief: the snatch's ring is laid on the ground too; flat on a map", () => {
+    // (a slope toward +y, a dip below y = 20)
+    const ground = (y: number) => -y / 3 - (y < 20 ? 6 : 0);
+    const bumpy: PowerHost = { ...host, heightAt: (_x, y) => ground(y) };
+    const a = kart(60, 30);
+    const scene = new Scene();
+    const powers = new Powers(scene, [a], bumpy, null, { relief: true });
+    a.power = "snatch";
+    a.powerUses = 1;
+    powers.use(a, 1000);
+    powers.update(1300);
+    const ring = scene.children.find(
+      (child): child is Mesh => child instanceof Mesh
+    );
+    const position = ring.geometry.getAttribute("position") as BufferAttribute;
+    let reach = 0;
+    for (let i = 0; i < position.count; i++) {
+      // (world y is the map's -y)
+      const y = -(ring.position.y + position.getY(i));
+      expect(ring.position.z + position.getZ(i)).toBeCloseTo(
+        ground(y) + 1.3,
+        4
+      );
+      reach = Math.max(reach, Math.hypot(position.getX(i), position.getY(i)));
+    }
+    // (grown past the dip's edge: its points on both sides of it)
+    expect(reach).toBeGreaterThan(10);
+    // (on a flat map: a plane, grown by its scale)
+    const flatScene = new Scene();
+    const flat = new Powers(flatScene, [a], bumpy, null);
+    a.power = "snatch";
+    a.powerUses = 1;
+    flat.use(a, 2000);
+    flat.update(2300);
+    const plane = flatScene.children.find(
+      (child): child is Mesh => child instanceof Mesh
+    );
+    expect(plane.scale.x).toBeGreaterThan(10);
+    expect(
+      (plane.geometry.getAttribute("position") as BufferAttribute).getZ(0)
+    ).toBe(0);
+  });
+
   describe("a track on two levels (two tunnels crossing, 88 px apart)", () => {
     /** Two floors everywhere: the one nearest the height asked at (none: the low) */
     const floors: PowerHost = {
