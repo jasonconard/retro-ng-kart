@@ -41,6 +41,7 @@ from gorge_places import lay as lay_gorge_places, sites as gorge_place_sites
 from mars_base import (lay_fauna as lay_mars_fauna, light as mars_light,
                        place_mars_base, sites as mars_sites)
 from mars_ground import paint_mars_ground
+from mars_relief import place_mars_relief
 from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
@@ -1485,7 +1486,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the poorest biomes' animals, moved in the shader: the city's
               # pigeons, the forge valley's fire salamanders, the mushroom forest's
               # giant snails; biome_fauna.py)
-              "pigeon", "salamander", "snail"]
+              "pigeon", "salamander", "snail",
+              # (Tharsis' dust devils wandering round their loops, translucent,
+              # moved in the shader: mars_relief.py)
+              "dustdevil"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -2645,7 +2649,10 @@ def place_props(data, fin, fall_props=()):
     # The Mars of the south-west's wasteland: its outpost, its sights, its craters dug
     # and its red rocks (mars_base.py: its own random numbers, after all: the props in
     # its way taken away, the ground flattened under its pieces)
-    return place_mars_base(fin, names, props, PROP_TYPES, CELL, SEED + 5200)
+    props = place_mars_base(fin, names, props, PROP_TYPES, CELL, SEED + 5200)
+    # Tharsis' relief between its places: mesas and buttes, their scree and chimneys,
+    # fresh craters, dust devils (mars_relief.py: its own random numbers, after all)
+    return place_mars_relief(fin, names, props, PROP_TYPES, CELL, SEED + 6600)
 
 
 def _axis_distance(tunnel, x, y):

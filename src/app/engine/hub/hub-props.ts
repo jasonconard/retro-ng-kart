@@ -366,6 +366,29 @@ const MIST = "#eef6fb";
 const MIST_SPRAY = "#f8fcff";
 const MIST_OPACITY = 0.22;
 /**
+ * Tharsis' dust devils (tools/hub/mars_relief.py): a twisting column of red dust,
+ * translucent (DUST_DEVIL.opacity, fading out up the column), turning, swaying and
+ * wandering round its loop in the shader (dustDevilMaterial). Model units: its foot
+ * (under its prop's ground: the ground along its loop a little lower), its height, its
+ * loop's half axes (along its x, its y: mars_relief.py DEVIL_LOOP, KEEP IN STEP), a
+ * lap's period (s), its turn (rad/s) and its twist (rad per unit up), its life's
+ * period (s: falling away and rising again)
+ */
+export const DUST_DEVIL = {
+  foot: -5,
+  height: 46,
+  loop: [60, 34],
+  period: 85,
+  spin: 2.4,
+  twist: 0.08,
+  life: 41,
+  opacity: 0.55,
+  sides: 7,
+} as const;
+const DUST = "#c97a52";
+const DUST_LIGHT = "#e3a47c";
+const DUST_SKIRT = "#b8693f";
+/**
  * The mist's sheets: x, y, radius, height, z (model units): low and thin over the
  * pool (thicker or higher, the overlapping sheets and sprays read as a white cloud
  * hiding the foot of the fall)
@@ -2184,7 +2207,41 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
       b.blob([x, y, z], r, h, z > 2.5 ? HEL_MIST_LIGHT : HEL_MIST, 0.3);
     }
   },
+  /**
+   * Tharsis' dust devil (mars_relief.py): a funnel of red dust widening up from a
+   * narrow foot, its rings turned a little more each up (a twist, its streaks
+   * lighter and darker in turn), a low cloud of dust round its foot; translucent,
+   * turning and wandering in the shader (`dustDevilMaterial`). ~24 across at its top,
+   * 46 high
+   */
+  dustdevil: (b) => dustDevil(b),
 };
+
+/** Tharsis' dust devil's model (see MODELS' dustdevil) */
+function dustDevil(b: LowPolyBuilder) {
+  const { foot, height, sides } = DUST_DEVIL;
+  const rings = [foot, 1, 7, 14, 22, 31, 39, height];
+  const ring = (k: number): Vec[] => {
+    const z = rings[k];
+    const t = (z - foot) / (height - foot);
+    const r = 1.3 + 11 * t ** 1.6;
+    return Array.from({ length: sides }, (_, i) => {
+      const a = ((i + k * 0.45) / sides) * Math.PI * 2;
+      return [Math.cos(a) * r, Math.sin(a) * r, z] as Vec;
+    });
+  };
+  for (let k = 0; k + 1 < rings.length; k++) {
+    const lo = ring(k);
+    const hi = ring(k + 1);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      const color = i % 2 === 0 ? DUST : DUST_LIGHT;
+      b.tri(lo[i], lo[j], hi[j], color);
+      b.tri(lo[i], hi[j], hi[i], color);
+    }
+  }
+  b.blob([0, 0, 0.4], 6.5, 2.4, DUST_SKIRT, 0.3);
+}
 
 /**
  * The tremplins' size (model units, a map px at their scale): river_jumps.py RAMP_LEN,
@@ -19165,6 +19222,75 @@ function mistMaterial(): MeshBasicMaterial {
   );
 }
 
+/**
+ * Tharsis' dust devils: translucent (as the mist: no depth written), each turning on
+ * its axis, twisted up its height, breathing, its top swaying, wandering round its
+ * loop (an ellipse round its prop, DUST_DEVIL.loop: mars_relief.py checked it whole)
+ * and now and then falling away (lower, fainter) and rising again, on the hub's clock
+ * (HUB_TIME); each its own phase and way round from where it stands. Faded out up its
+ * column, soft (its facets' light evened out), no snow nor frost on it
+ */
+function dustDevilMaterial(): MeshBasicMaterial {
+  const glsl = (v: number) => v.toFixed(4);
+  const { foot, height, loop, period, spin, twist, life } = DUST_DEVIL;
+  return litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      // (in one pass: as the mist)
+      forceSinglePass: true,
+      transparent: true,
+      opacity: DUST_DEVIL.opacity,
+      depthWrite: false,
+    }),
+    {
+      key: "-dustdevil",
+      patch: (shader) => {
+        Object.assign(shader.uniforms, HUB_TIME);
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "void main() {",
+            "uniform float uHubTime;\nvarying vec2 vDust;\nvoid main() {"
+          )
+          .replace(
+            "#include <begin_vertex>",
+            /* glsl */ `#include <begin_vertex>
+            float hubSeed = 0.37;
+            #ifdef USE_INSTANCING
+              hubSeed = fract(sin(dot(floor(instanceMatrix[3].xy),
+                vec2(12.9898, 78.233))) * 43758.5453);
+            #endif
+            float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+            float hubUp = clamp((position.z - ${glsl(foot)}) / ${glsl(height - foot)}, 0.0, 1.0);
+            float hubLife = 0.5 + 0.5 * sin(uHubTime * ${glsl((Math.PI * 2) / life)}
+              + hubSeed * 6.2831);
+            float hubGrow = smoothstep(0.0, 0.3, hubLife);
+            float hubA = hubDir * uHubTime * ${glsl(spin)} + position.z * ${glsl(twist)};
+            vec2 hubXY = mat2(cos(hubA), sin(hubA), -sin(hubA), cos(hubA)) * transformed.xy;
+            hubXY *= 1.0 + 0.12 * sin(uHubTime * 1.7 + position.z * 0.25 + hubSeed * 9.0);
+            hubXY += vec2(sin(uHubTime * 0.61 + hubSeed * 7.0 + position.z * 0.07),
+              cos(uHubTime * 0.47 + hubSeed * 5.0 + position.z * 0.05)) * hubUp * hubUp * 6.0;
+            float hubW = hubDir * uHubTime * ${glsl((Math.PI * 2) / period)} + hubSeed * 6.2831;
+            hubXY += vec2(cos(hubW) * ${glsl(loop[0])}, sin(hubW) * ${glsl(loop[1])})
+              + vec2(sin(hubW * 3.0 + hubSeed * 4.0), cos(hubW * 2.0)) * 2.5;
+            transformed = vec3(hubXY, transformed.z * mix(0.4, 1.0, hubGrow));
+            vDust = vec2(hubUp, hubGrow);`
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace("void main() {", "varying vec2 vDust;\nvoid main() {")
+          .replace(
+            "// HUB_ALBEDO",
+            `diffuseColor.a *= mix(1.0, 0.35, vDust.x) * (1.0 - smoothstep(0.72, 1.0, vDust.x))
+          * mix(0.25, 1.0, vDust.y);
+        hubSoft = 1.0;
+        hubSwept = 1.0;
+        // HUB_ALBEDO`
+          );
+      },
+    }
+  );
+}
+
 /** A traffic light's heads show red, then green, this long each (s) */
 const SIGNAL_HALF = 6;
 
@@ -19985,6 +20111,7 @@ export class PropMaterials {
   private part: MeshBasicMaterial | null = null;
   private waterfall: MeshBasicMaterial | null = null;
   private mist: MeshBasicMaterial | null = null;
+  private dust: MeshBasicMaterial | null = null;
   private signal: MeshBasicMaterial | null = null;
   private signpost: MeshBasicMaterial | null = null;
   private box: MeshBasicMaterial | null = null;
@@ -20109,6 +20236,12 @@ export class PropMaterials {
 
           break;
         }
+        case "dustdevil": {
+          this.dust ??= dustDevilMaterial();
+          material = this.dust;
+
+          break;
+        }
         case "trafficlight": {
           this.signal ??= signalMaterial();
           material = this.signal;
@@ -20153,6 +20286,11 @@ export class PropMaterials {
         FAUNA[type].reach
       );
       sphere.center.set(0, 0, 0);
+    } else if (sphere && type === "dustdevil") {
+      // (round its whole loop, its sway, its full height)
+      const { loop, height } = DUST_DEVIL;
+      sphere.center.set(0, 0, height / 2);
+      sphere.radius = Math.hypot(loop[0] + 22, height / 2 + 4);
     } else if (sphere) {
       sphere.radius *= SPINNING[type] ? SPIN_BOUNDS : MOVED_BOUNDS;
     }

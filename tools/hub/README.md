@@ -68,7 +68,9 @@ placed where it was; most remove the plants under their own pieces.
    the city's parks, the grass tufts and flowers (`GROUND_COVER`), `lay_city_streets`,
    `place_details`, `place_banks`, `place_fauna`, `place_dino_egg`,
    `place_dragon_bones`, `place_viking_village`, `place_mars_base` (`mars_base.py`:
-   the south-west's Mars, its craters dug and the ground flattened under its pieces).
+   the south-west's Mars, its craters dug and the ground flattened under its pieces),
+   `place_mars_relief` (`mars_relief.py`: Tharsis' mesas, buttes, fresh craters,
+   scree and dust devils).
 5. `lay_gorge` (`gorge.py`: Gorge rouage's relief over its zone, the zone's props
    replaced by its own), the late roads (`lay_late_roads`: the last `LATE_ROADS` of
    `ROADS`, the gorge's access road among them (its provisional ramp is gone);
@@ -2238,15 +2240,20 @@ grids, + 6501: turns, scales and hues, + 6502: the benches chosen), after every 
 animal (`wildlife` in the export, after `open_lands.py`'s): nothing else moves.
 
 - `pigeon` (new, notebook « Pigeons des bancs », new fauna group « La ville »): three
-  pecking round a point PIGEONS px in front of one of Retro City's benches
-  (`streetprop` variant 1, its front +y), a few steps each; every 25 s or so the three
+  pecking round a point beside one of Retro City's benches (`streetprop` variant 1),
+  PIGEON_SIDE px along its x on its own line (the street's benches face the
+  carriageway: in front, the flock stood on the curb), on the side with more room
+  from the other furniture (PIGEON_FURNITURE, PIGEON_ROOM px at least), a few steps
+  each; every 25 s or so the three
   fly a round of 6 units over the bench and land (`hubFlap` on their wings, folded on
   the ground by a squeeze across). One bench per 300 px square kept so often,
   PIGEON_MOST flocks; the island's roads through the city kept off PIGEON_ROAD_CLEAR
   only (the city's streets are decals: the pigeons on their sidewalks). These three
   low ones lifted by their motion (`SINK` in `hub-wildlife.ts`): a prop stands half a
   px into the ground, which buried a flat salamander.
-- `salamander` (new, « Salamandre de feu »): black, yellow spots; slow rounds on an
+- `salamander` (new, « Salamandre de feu »): black, yellow and orange spots on its
+  back, tail and head and an orange line along each flank, all `bright` (it was lost
+  on the forge valley's dark cinders); slow rounds on an
   ellipse (5 × 3 units) at an uneven pace (`marsbot`'s), wriggling, legs stepping, its
   head turning when it stops. SALAMANDERS: in the forge valley (keep 0.9 within 160
   px of the lava, 0.45 elsewhere) and by the volcano's lava (0.6), LAVA_CLEAR px off it.
@@ -2268,7 +2275,7 @@ Today: 40 pigeons' flocks, 24 salamanders (22 in the forge valley, 2 on the volc
 29 snails, 26 jerboas in the desert, 4 bats over the forge valley. After: the city 25
 animals a km² (3 species), the forge valley 71 (3), the mushroom forest 59 (4), the
 desert 23 (6). Their models: 111
-triangles for the three pigeons, 67 the salamander, 94 the snail (the wildlife's 29:
+triangles for the three pigeons, 74 the salamander, 94 the snail (the wildlife's 29:
 4 151, < 4 200 in hub-props.spec.ts, raised from 4 000 for them).
 
 ### The woods' variety (`woodland.py`)
@@ -4185,6 +4192,40 @@ masts' cold white-blue, the meteorite's red-orange, the command dome's warm whit
 Today: 39 pieces (32 `marsbase`, 7 crates and barrels), 10 craters, 114 decor
 props, 35 animals; the wasteland 160 props before, 340 after; only the regions r1–r4 x
 7–9 changed.
+
+### Tharsis' relief and dust devils (`mars_relief.py`)
+
+The red ground between the outpost's places was still empty. `place_mars_relief`
+(place_props, right after `place_mars_base`; no new place nor site):
+
+- hills raised in the heights (SEED + 6600): HILLS' mesas (2, top radius 95–140 px,
+  34–46 px high, stretched 1.2–1.6) and buttes (4 wanted, 46–70 px, 42–58 px high), a
+  noisy outline (3 lobes), a CLIFF of 22 px down to CLIFF_FOOT of the height, a
+  concave talus TALUS × the height wide eased into the ground's own; each on its level
+  (the median round its foot), only where the ground under it is even (HILL_UNEVEN)
+  and HILL_CLEAR off the roads, the trail, the water, the sea, the pieces, the sites,
+  the craters (mars_base.py now leaves its own in `fin["mars_craters"]`) and each
+  other. Their striped flanks are the red canyon's bands by height and its strata on
+  steep facets (hub-ground.ts): nothing new in the ground's shader. Their ground down
+  to KEEP_TALUS of the talus goes into `fin["keep"]`: soft_steps.py rounded the cliffs
+  into humps otherwise;
+- CRATERS fresh small craters (SEED + 6601: 5, radius 36–62 px), mars_base.py's `_dig`;
+- the natural props on a hill's cliff or top or in a fresh crater taken away; at each
+  hill's foot (SEED + 6602) SCREE (rocks, boulders, pebbles, hue 5) in 1–2 fans down
+  the talus, a cluster of CHIMNEYS (`hoodoo`, their overhanging caprocks the mushroom
+  rocks); EJECTA round the craters' rims;
+- DEVILS dust devils (SEED + 6603: `dustdevil`, the only new type; hub-props.ts
+  `dustDevil`, 118 triangles, `dustDevilMaterial`: translucent, turning, twisted,
+  swaying, falling away now and then, wandering round an ellipse of DEVIL_LOOP model
+  units (= DUST_DEVIL.loop, KEEP IN STEP) round its prop; its bounding sphere round
+  the whole loop). Each loop checked whole (DEVIL_POINTS): on the red ground, off the
+  roads, the water, the sea, the pieces and the hills, the ground along it within
+  DEVIL_GROUND of its centre's (the foot neither floating nor buried).
+
+`check` (check_island.py, « tharsis »): 4 to 8 dust devils, each loop on the red ground,
+off the roads and the water. Today: 2 mesas, 3 buttes, 5 fresh craters, 114 scree,
+chimney and ejecta props, 6 dust devils (708 triangles in all); the red ground 340
+props before, 460 after.
 
 ### The south-west's Mars' red ground (`mars_ground.py`)
 

@@ -8,7 +8,8 @@ notebook lists them (carnet-catalog.ts).
 
 - `pigeon`: three pigeons pecking round a bench of Retro City (the city's streets'
   and its park's benches: `streetprop`'s variant 1, city_streets.py, city_park.py),
-  in front of it; now and then the three fly off together, a round over the bench,
+  beside it on its line (the street's benches face the carriageway: the flock kept on
+  the sidewalk, off the curb), on its side freer of the other furniture; now and then the three fly off together, a round over the bench,
   and land again (the city: 2 animals a km², 2 species, before them);
 - `salamander`: a fire salamander, black and yellow, crawling slow rounds on the
   cinders by the lava of the forge valley (forge_valley.py's canals and pools) and,
@@ -63,11 +64,18 @@ SITE_CLEAR = 170.0  # px round a site
 TRACK_REACH = 3  # cells round a circuit's square
 APART = 70.0  # px between two animals on the ground
 
-#: The pigeons: by the city's benches (streetprop's variant BENCH), this far in front
-#: of the bench (px at its scale 100: its front +y), one bench at most per grid square
-#: of this size kept so often, PIGEON_MOST flocks at most; (scale from, to), hues
+#: The pigeons: by the city's benches (streetprop's variant BENCH), beside the bench
+#: on its own line (px at its scale 100: this far along its x, on the side kept freer
+#: of the other furniture; this far in front, its front +y: the street's benches face
+#: the carriageway, the flock kept on the sidewalk, city_streets.py FURNITURE), one
+#: bench at most per grid square of this size kept so often, PIGEON_MOST flocks at
+#: most; (scale from, to), hues
 BENCH = 1
-PIGEONS = (7.0, 300, 0.55, (56, 62), (0, 1, 2))
+PIGEON_SIDE = 10.0
+PIGEONS = (0.0, 300, 0.55, (56, 62), (0, 1, 2))
+#: The furniture a flock keeps off (px from its spot), its side chosen by
+PIGEON_FURNITURE = ("streetprop", "busstop", "lamppost", "trafficlight", "birch")
+PIGEON_ROOM = 8.0
 PIGEON_MOST = 40
 #: Their road clearance: the city's own streets are the carriageways' decals (no road:
 #: the pigeons on their sidewalks), the island's roads through it kept off this far
@@ -180,16 +188,28 @@ def wildlife(fin, names, props, prop_types, cell, roads, road_halves, sites, see
         street = prop_types.index("streetprop")
         city_ground = is_biome["city"] & ~wet & ~off_tracks & ~_road_mask(
             (rows, cols), roads, road_halves, cell, PIGEON_ROAD_CLEAR)
+        furniture = {prop_types.index(t) for t in PIGEON_FURNITURE if t in prop_types}
+        stand = np.array([(p[1], p[2]) for p in props if p[0] in furniture], float)
         spots = []
         for p in props:
             if p[0] != street or len(p) < 6 or not p[5] & BENCH:
                 continue
-            # (its front +y: (-sin, -cos) of its turn in the map)
+            # (its front +y: (-sin, -cos) of its turn in the map, its x (cos, -sin))
             r = math.radians(p[4])
             d = ahead * p[3] / 100
-            x, y = p[1] - math.sin(r) * d, p[2] - math.cos(r) * d
-            if city_ground[at(x, y)]:
-                spots.append((x, y, p[4]))
+            sd = PIGEON_SIDE * p[3] / 100
+            best = None
+            for side in (1, -1):
+                x = p[1] - math.sin(r) * d + side * math.cos(r) * sd
+                y = p[2] - math.cos(r) * d - side * math.sin(r) * sd
+                near = stand[np.abs(stand[:, 0] - x) + np.abs(stand[:, 1] - y) < 60]
+                room = float(np.min(np.hypot(near[:, 0] - x, near[:, 1] - y))) \
+                    if len(near) else 99.0
+                if city_ground[at(x, y)] and room >= PIGEON_ROOM and \
+                        (best is None or room > best[0]):
+                    best = (room, x, y)
+            if best:
+                spots.append((best[1], best[2], p[4]))
         order = benches.permutation(len(spots))
         roll = benches.uniform(0, 1, len(spots))
         taken = set()
