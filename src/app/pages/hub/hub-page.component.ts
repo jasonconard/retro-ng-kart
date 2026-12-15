@@ -263,6 +263,9 @@ export class HubPageComponent implements OnDestroy {
   readonly place = computed(() => {
     const hud = this.hub.hud();
     const race = this.hub.raceHud();
+    if (race?.battle) {
+      return `Bataille · ${race.name}`;
+    }
     if (race) {
       return `Course · ${race.name} · Tour ${race.lap} / ${race.laps}`;
     }

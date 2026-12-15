@@ -13,6 +13,7 @@ import { IslandSite } from "../../engine/hub/island";
 import {
   HubRaceMapFrame,
   HubRaceMapKart,
+  drawRaceMapArena,
   drawRaceMapKarts,
   drawRaceMapTrack,
   frameRaceMap,
@@ -204,7 +205,10 @@ export class HubMinimapComponent implements OnDestroy {
       image.width = canvas.width;
       image.height = canvas.width;
       const background = image.getContext("2d");
-      if (background) {
+      if (background && race.arena) {
+        // (an arena's battle: its floor under the dome, its boxes' places)
+        drawRaceMapArena(background, frame, line, race.arena.itemSpots);
+      } else if (background) {
         drawRaceMapTrack(
           background,
           frame,

@@ -352,6 +352,7 @@
       [place]="place()"
       [from]="pauseFrom()"
       [racing]="!!hub.raceHud()"
+      [battle]="!!hub.raceHud()?.battle"
       [together]="hub.onlineRacing()"
       [online]="online()"
       (carnet)="openCarnet()"

@@ -21,7 +21,13 @@
             @if (together()) {
               La course continue
             } @else {
-              {{ racing() ? "La course attend" : "Le jeu attend" }}
+              {{
+                battle()
+                  ? "La bataille attend"
+                  : racing()
+                    ? "La course attend"
+                    : "Le jeu attend"
+              }}
             }
           </h2>
 
@@ -61,8 +67,12 @@
                   <span class="item-index">02</span>
                 </span>
                 <span class="under">
-                  <i aria-hidden="true"></i>La course est abandonnée, le dôme se
-                  retire.
+                  <i aria-hidden="true"></i
+                  >{{
+                    battle()
+                      ? "La bataille est abandonnée, le dôme se retire."
+                      : "La course est abandonnée, le dôme se retire."
+                  }}
                 </span>
               </button>
             }
