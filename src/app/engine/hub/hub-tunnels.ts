@@ -612,6 +612,11 @@ export class TunnelTerrain implements TerrainProvider {
     return this.floored(x, y) ? false : this.island.isWater(x, y);
   }
 
+  /** Out on the sea (Island.isSea), not on a floor over it */
+  isSea(x: number, y: number): boolean {
+    return this.floored(x, y) ? false : this.island.isSea(x, y);
+  }
+
   wadeAt(x: number, y: number): number {
     return this.floored(x, y) ? 0 : this.island.wadeAt(x, y);
   }

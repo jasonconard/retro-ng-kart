@@ -411,6 +411,74 @@ export function nearestFree(
   return null;
 }
 
+/**
+ * Drowned: fished out onto the nearest shore (nearestShore), searched in
+ * rings SHORE_STEP px apart up to SHORE_REACH px, put SHORE_INLAND px past its edge; a
+ * shore within SHORE_RISE px of the water's height (not a cliff over it) taken first
+ */
+const SHORE_STEP = 8;
+const SHORE_REACH = 480;
+/**
+ * ...then (out at sea: the coast may be far, the kart drives on in the deep water
+ * while it sinks) in rings SHORE_FAR_STEP px apart up to SHORE_FAR_REACH px
+ */
+const SHORE_FAR_STEP = 32;
+const SHORE_FAR_REACH = 4000;
+const SHORE_INLAND = 14;
+const SHORE_RISE = 40;
+
+/**
+ * The shore nearest a kart drowned at (x, y): the nearest `dry` place (not the water,
+ * a wall, a prop...) with dry ground a little inland past it, the kart facing away
+ * from the water; the closest in height to the water among the nearest (not up a
+ * cliff over it when a beach is as near). Null: none within SHORE_FAR_REACH px.
+ */
+export function nearestShore(
+  x: number,
+  y: number,
+  dry: (x: number, y: number) => boolean,
+  heightAt: (x: number, y: number) => number
+): { x: number; y: number; rotation: number; h: number } | null {
+  const level = heightAt(x, y);
+  let best: { x: number; y: number; rotation: number; h: number } | null = null;
+  let bestRise = Infinity;
+  for (let r = SHORE_STEP; r <= SHORE_FAR_REACH;) {
+    const step = r <= SHORE_REACH ? SHORE_STEP : SHORE_FAR_STEP;
+    const count = Math.max(12, Math.round((2 * Math.PI * r) / step));
+    for (let k = 0; k < count; k++) {
+      const a = (2 * Math.PI * k) / count;
+      const ux = Math.sin(a);
+      const uy = Math.cos(a);
+      const px = x + ux * r;
+      const py = y + uy * r;
+      // (a little inland: not on the very edge of the water)
+      const ix = px + ux * SHORE_INLAND;
+      const iy = py + uy * SHORE_INLAND;
+      if (!dry(px, py) || !dry(ix, iy)) {
+        continue;
+      }
+      const h = heightAt(ix, iy);
+      const rise = Math.abs(h - level);
+      if (rise < bestRise) {
+        bestRise = rise;
+        best = {
+          x: ix,
+          y: iy,
+          rotation: ((Math.atan2(ux, uy) * 180) / Math.PI + 360) % 360,
+          h,
+        };
+      }
+    }
+    // (the nearest ring with a shore low enough: no farther; past the near rings,
+    // a shore however high: the nearest)
+    if (best && (bestRise <= SHORE_RISE || r >= SHORE_REACH)) {
+      return best;
+    }
+    r += step;
+  }
+  return best;
+}
+
 /** A prop: type (index in propTypes), map x, y, scale (1 = normal), rotation (rad) */
 export interface IslandProp {
   type: number;
@@ -2204,6 +2272,23 @@ export class Island implements TerrainProvider {
       return WADE_GROUND[0];
     }
     return ground;
+  }
+
+  /**
+   * Out on the sea (its floor at 0 or under, as the chunks leave it to the sea's
+   * waves' grid, drawn at the sea's level): not a river, a lake, nor a deck over it
+   */
+  isSea(x: number, y: number): boolean {
+    if (!this.inside(x, y)) {
+      return false;
+    }
+    const attr = this.attrAt(x, y);
+    return (
+      wetWord(attr) &&
+      (attr & ATTR_BIOME) === 0 &&
+      (attr & ATTR_LAVA) === 0 &&
+      this.heightAt(x, y) <= 0
+    );
   }
 
   isWater(x: number, y: number): boolean {

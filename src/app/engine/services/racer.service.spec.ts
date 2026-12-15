@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import {
   DROWN_SHARE,
+  JUMP_SUNK_MAX,
   RacerService,
   SLOPE_FREE,
   SLOPE_PULL,
@@ -132,6 +133,71 @@ describe("RacerService", () => {
       ticks(slow, 60);
       expect(slow.sunk).toBeCloseTo(0.3);
       service.terrain = null;
+    });
+  });
+
+  describe("hopping in the water", () => {
+    const deepWater = () => {
+      service.terrain = {
+        ground: () => 1,
+        isWater: () => true,
+        heightAt: () => 0,
+        waterDepth: () => 2,
+      };
+      const kart = racer(3);
+      kart.x = 5;
+      kart.y = 5;
+      kart.canJump = true;
+      return kart;
+    };
+
+    afterEach(() => {
+      service.terrain = null;
+    });
+
+    it("hops out of the water barely in it, not once sunk past the threshold", () => {
+      const kart = deepWater();
+      kart.sunk = 0.3;
+      service.jump(kart);
+      expect(kart.jumpStart).toBeGreaterThanOrEqual(0);
+      const deep = deepWater();
+      deep.sunk = JUMP_SUNK_MAX + 0.05;
+      service.jump(deep);
+      expect(deep.jumpStart).toBe(-1);
+      expect(deep.status).not.toBe(RacerStatus.jumping);
+      // (past the shallows' deepest level: its wheels off the bed)
+      expect(JUMP_SUNK_MAX).toBeGreaterThanOrEqual(1);
+      expect(JUMP_SUNK_MAX).toBeLessThan(DROWN_SHARE);
+    });
+
+    it("doesn't come up out of the water hopping: no hopping on forever", () => {
+      const kart = deepWater();
+      kart.sunk = 0.8;
+      kart.jumpStart = performance.now();
+      for (let i = 0; i < 60; i++) {
+        service.sink(kart);
+      }
+      expect(kart.sunk).toBeCloseTo(0.8);
+      // (hopping again as soon as it lands: drowned in the end all the same, no hop
+      // left once past the threshold)
+      kart.jumpStart = -1;
+      let drowned = false;
+      let lastHop = 0;
+      for (let i = 0; i < 2000 && !drowned; i++) {
+        drowned = service.sink(kart);
+        service.jump(kart);
+        if (kart.jumpStart >= 0) {
+          lastHop = kart.sunk;
+          for (let k = 0; k < 40; k++) {
+            service.sink(kart);
+          }
+          kart.jumpStart = -1;
+          kart.status = RacerStatus.normal;
+          kart.canJump = true;
+        }
+      }
+      expect(drowned).toBe(true);
+      expect(lastHop).toBeLessThanOrEqual(JUMP_SUNK_MAX);
     });
   });
 

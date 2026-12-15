@@ -56,7 +56,13 @@ import {
   RETRO_LINES,
   SettingsService,
 } from "../../shared/services/settings.service";
-import { ATTR_BRIDGE, Island, IslandSite, nearestFree } from "./island";
+import {
+  ATTR_BRIDGE,
+  Island,
+  IslandSite,
+  nearestFree,
+  nearestShore,
+} from "./island";
 import { Chunks } from "./chunks";
 import { disposeSignpostSites, HubProps, setSignpostSites } from "./hub-props";
 import { FarTerrain } from "./hub-far";
@@ -340,14 +346,12 @@ const PASSAGE_HALF = 40;
 /** Wading through the shallows (island.ts wadeAt, hub-wade.ts): how fast the kart sinks to its depth (ms) */
 const WADE_SINK_SMOOTHING = 120;
 /**
- * Drowned: fished out onto the nearest shore (HubService.shoreNear), searched in
- * rings SHORE_STEP px apart up to SHORE_REACH px, put SHORE_INLAND px past its edge; a
- * shore within SHORE_RISE px of the water's height (not a cliff over it) taken first
+ * Out at sea: the kart drawn down to the sea's surface (its level and its waves,
+ * under the sea's floor it rolls on), following it this fast (ms)
  */
-const SHORE_STEP = 8;
-const SHORE_REACH = 480;
-const SHORE_INLAND = 14;
-const SHORE_RISE = 40;
+const SEA_DROP_SMOOTHING = 80;
+/** ...the waves calmed around it (hub-water.ts WAVE_CALM) this fast (ms) */
+const SEA_CALM_SMOOTHING = 400;
 /** A site's name shows within this distance (map px) */
 const SITE_RANGE = 420;
 /** Ground under this value is a wall (the races' WALL) */
@@ -478,6 +482,10 @@ export class HubService {
   /** The shallows' depth share under the kart (0: out of them), how deep it is drawn */
   private wade = 0;
   private sink = 0;
+  /** Out at sea: how far under its floor the sea's surface is drawn there (px) */
+  private seaDrop = 0;
+  /** ...the share of the sea's waves calmed around it (0..1) */
+  private seaCalm = 0;
   private markers: HubMarkers | null = null;
   private farScene: Scene | null = null;
   private farCamera: PerspectiveCamera | null = null;
@@ -1074,6 +1082,8 @@ export class HubService {
     this.wadeLine = null;
     this.wade = 0;
     this.sink = 0;
+    this.seaDrop = 0;
+    this.seaCalm = 0;
     this.markers?.dispose();
     this.markers = null;
     this.weather = null;
@@ -1677,53 +1687,25 @@ export class HubService {
    * The shore nearest a kart drowned at (x, y): the nearest dry ground (not the
    * water, a wall, a prop, a gulf's brink) a little inland, the kart facing away from
    * the water; the closest in height to the water among the nearest (not up a cliff
-   * over it when a beach is as near). Null: none within SHORE_REACH px.
+   * over it when a beach is as near), far out at sea too (island.ts nearestShore).
+   * Null: none.
    */
   private shoreNear(x: number, y: number): HubReturn | null {
     const island = this.island;
     if (!island) {
       return null;
     }
-    const level = island.heightAt(x, y);
-    const dry = (px: number, py: number) =>
-      island.inside(px, py) &&
-      !island.isWet(px, py) &&
-      island.ground(px, py) > WALL &&
-      !(this.terrain?.perchedAt(px, py) ?? false) &&
-      this.safeGround(px, py);
-    let best: HubReturn | null = null;
-    let bestRise = Infinity;
-    for (let r = SHORE_STEP; r <= SHORE_REACH; r += SHORE_STEP) {
-      const count = Math.max(12, Math.round((2 * Math.PI * r) / SHORE_STEP));
-      for (let k = 0; k < count; k++) {
-        const a = (2 * Math.PI * k) / count;
-        const ux = Math.sin(a);
-        const uy = Math.cos(a);
-        const px = x + ux * r;
-        const py = y + uy * r;
-        // (a little inland: not on the very edge of the water)
-        const ix = px + ux * SHORE_INLAND;
-        const iy = py + uy * SHORE_INLAND;
-        if (!dry(px, py) || !dry(ix, iy)) {
-          continue;
-        }
-        const rise = Math.abs(island.heightAt(ix, iy) - level);
-        if (rise < bestRise) {
-          bestRise = rise;
-          best = {
-            x: ix,
-            y: iy,
-            rotation: ((Math.atan2(ux, uy) * 180) / Math.PI + 360) % 360,
-            h: island.heightAt(ix, iy),
-          };
-        }
-      }
-      // (the nearest ring with a shore low enough: no farther)
-      if (best && bestRise <= SHORE_RISE) {
-        return best;
-      }
-    }
-    return best;
+    return nearestShore(
+      x,
+      y,
+      (px, py) =>
+        island.inside(px, py) &&
+        !island.isWet(px, py) &&
+        island.ground(px, py) > WALL &&
+        !(this.terrain?.perchedAt(px, py) ?? false) &&
+        this.safeGround(px, py),
+      (px, py) => island.heightAt(px, py)
+    );
   }
 
   /**
@@ -2273,13 +2255,32 @@ export class HubService {
         : 0;
     this.sink +=
       (sunk - this.sink) * (1 - Math.exp(-delta / WADE_SINK_SMOOTHING));
+    // (out at sea, on its floor: down to its surface as drawn, the sea's level and
+    // its waves, so it sinks into it as into a river)
+    const atSea = !this.shoreCarry && terrain.isSea(x, y);
+    this.seaCalm +=
+      ((atSea ? 1 : 0) - this.seaCalm) *
+      (1 - Math.exp(-delta / SEA_CALM_SMOOTHING));
+    this.water?.calm(x, y, this.seaCalm);
+    const seaDrop =
+      atSea && !player.airborne
+        ? Math.max(
+            0,
+            terrain.heightAt(x, y) -
+              SEA_LEVEL +
+              (this.water?.surfaceDrop(x, y) ?? 0)
+          )
+        : 0;
+    this.seaDrop +=
+      (seaDrop - this.seaDrop) * (1 - Math.exp(-delta / SEA_DROP_SMOOTHING));
     obj.position.z =
       ground +
       player.zBeforeJump +
       this.racerService.getJumpHeight(player, now) +
       fall.z -
-      this.sink;
-    this.showWading(x, y, ground, delta);
+      this.sink -
+      this.seaDrop;
+    this.showWading(x, y, ground - this.seaDrop, delta);
     // (safe after a hit: blinking, as in the races)
     obj.visible =
       fall.visible &&

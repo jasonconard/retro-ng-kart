@@ -70,6 +70,12 @@ const SHALLOW_BAND = 14;
 const OPEN_BAND = 420;
 /** The waves: their height at a strong wind (px), faded beyond this (px) */
 const WAVE_HEIGHT = 5.5;
+/**
+ * Calmed around the kart out at sea (HubWater.calm): none within WAVE_CALM[0] px of
+ * it, all of them from WAVE_CALM[1] px on (the camera is close behind it, low: a
+ * crest there would hide it, the kart sinking into the sea as into a river)
+ */
+export const WAVE_CALM: readonly [number, number] = [24, 120];
 
 export interface HubWaterGridOptions {
   /** The waves' grid: half its side (px), its cell (px) */
@@ -87,6 +93,8 @@ const WATER_UNIFORMS = {
   uShoreUnit: { value: 1 },
   /** Where the waves fade out (px from the camera) */
   uWaveFar: { value: 1500 },
+  /** The waves calmed around the kart: its world xy, how much (0..1), unused */
+  uWaveCalm: { value: new Vector4(0, 0, 0, 0) },
   /**
    * The waters of another tint (island.json's `waterTints`, the first WATER_TINTS:
    * Valhalla's crater's spectral green, Gorge rouage's torrent's clear blue green):
@@ -179,6 +187,7 @@ uniform vec2 uShoreScale;
 uniform vec2 uShoreOffset;
 uniform float uShoreUnit;
 uniform float uWaveFar;
+uniform vec4 uWaveCalm;
 uniform vec4 uWaterTintBox[${WATER_TINTS}];
 uniform vec4 uWaterTint[${WATER_TINTS}];
 uniform vec2 uWindDir;
@@ -224,7 +233,8 @@ const VERTEX = /* glsl */ `
   #ifdef WATER_WAVES
     float waterDepth = smoothstep(10.0, 140.0, waterShore(waterWorld.xy));
     float waterFade = 1.0 - smoothstep(uWaveFar * 0.6, uWaveFar, distance(waterWorld.xy, cameraPosition.xy));
-    float waterAmp = ${WAVE_HEIGHT.toFixed(1)} * (0.25 + 0.75 * min(uWindStrength, 1.6)) * waterDepth * waterFade;
+    float waterCalm = 1.0 - uWaveCalm.z * (1.0 - smoothstep(${WAVE_CALM[0].toFixed(1)}, ${WAVE_CALM[1].toFixed(1)}, distance(waterWorld.xy, uWaveCalm.xy)));
+    float waterAmp = ${WAVE_HEIGHT.toFixed(1)} * (0.25 + 0.75 * min(uWindStrength, 1.6)) * waterDepth * waterFade * waterCalm;
     float waterH = waterWaves(waterWorld.xy, uWaterTime);
     // (only under the sea's level: never through a lake or a river near sea level)
     waterWorld.z += (waterH - 1.0) * waterAmp;
@@ -435,6 +445,48 @@ function grid(cells: number, cell: number): BufferGeometry {
   return geometry;
 }
 
+/**
+ * The sea's waves at a point, as its shader draws them (VERTEX, WATER_GLSL's
+ * waterWaves; not faded with the distance to the camera: near the kart): how far
+ * under the sea's level its surface is there (px, >= 0). `shore`: the point's
+ * distance to the shore (px, + in the water), `time`: uWaterTime, the wind's
+ * direction (world xy) and strength (HUB_WIND), `calm`: the share of the waves
+ * calmed there (0..1, WAVE_CALM)
+ */
+export function seaWaveDrop(
+  x: number,
+  y: number,
+  shore: number,
+  time: number,
+  windX: number,
+  windY: number,
+  windStrength: number,
+  calm = 0
+): number {
+  const t = Math.min(1, Math.max(0, (shore - 10) / 130));
+  const depth = t * t * (3 - 2 * t);
+  const amp =
+    WAVE_HEIGHT *
+    (0.25 + 0.75 * Math.min(windStrength, 1.6)) *
+    depth *
+    (1 - calm);
+  if (amp <= 0) {
+    return 0;
+  }
+  // (world xy: y north, the map's -y)
+  const px = x;
+  const py = -y;
+  const d1x = windX * 0.87 - windY * 0.5;
+  const d1y = windX * 0.5 + windY * 0.87;
+  const d2x = windX * 0.82 + windY * 0.57;
+  const d2y = -windX * 0.57 + windY * 0.82;
+  const w =
+    Math.sin((px * windX + py * windY) * 0.024 - time * 1.5) * 0.55 +
+    Math.sin((px * d1x + py * d1y) * 0.041 - time * 2.1 + 1.3) * 0.3 +
+    Math.sin((px * d2x + py * d2y) * 0.067 - time * 2.7 + 4.1) * 0.15;
+  return (1 - w) * amp;
+}
+
 export class HubWater {
   /** For the chunks' river and lake facets (no waves) */
   readonly material = waterMaterial(false, undefined, true);
@@ -445,6 +497,10 @@ export class HubWater {
   private readonly holeCenter = new Vector2();
   private readonly holeHalf = { value: 0 };
   private readonly cell: number;
+  /** The shore map's distances (its red, read back once it has loaded; null before) */
+  private shoreRed: Uint8Array | null = null;
+  private shoreWidth = 0;
+  private shoreHeight = 0;
 
   constructor(
     info: IslandInfo,
@@ -460,7 +516,9 @@ export class HubWater {
   ) {
     const stride = info.shoreStride ?? 2;
     const scale = info.shoreScale ?? 4;
-    const texture = new TextureLoader().load(shoreUrl);
+    const texture = new TextureLoader().load(shoreUrl, (loaded) =>
+      this.readShore(loaded.image as CanvasImageSource & { width: number })
+    );
     texture.flipY = false;
     texture.magFilter = LinearFilter;
     texture.minFilter = LinearFilter;
@@ -496,6 +554,77 @@ export class HubWater {
     farParent.add(this.plane);
   }
 
+  /** The shore map's red read back (the kart's sea surface, surfaceDrop) */
+  private readShore(image: CanvasImageSource & { width: number }) {
+    const width = image.width;
+    const height = (image as { height?: number }).height ?? 0;
+    const canvas =
+      typeof document === "undefined" ? null : document.createElement("canvas");
+    const context = canvas?.getContext("2d", { willReadFrequently: true });
+    if (!canvas || !context || !width || !height) {
+      return;
+    }
+    canvas.width = width;
+    canvas.height = height;
+    context.drawImage(image, 0, 0);
+    const rgba = context.getImageData(0, 0, width, height).data;
+    const red = new Uint8Array(width * height);
+    for (let k = 0; k < red.length; k++) {
+      red[k] = rgba[k * 4];
+    }
+    this.shoreRed = red;
+    this.shoreWidth = width;
+    this.shoreHeight = height;
+  }
+
+  /**
+   * How far under the sea's level its surface is at a map point now (px, >= 0: its
+   * waves' troughs, as drawn), 0 before the shore map has loaded
+   */
+  surfaceDrop(x: number, y: number): number {
+    const red = this.shoreRed;
+    if (!red) {
+      return 0;
+    }
+    const scale = WATER_UNIFORMS.uShoreScale.value;
+    const offset = WATER_UNIFORMS.uShoreOffset.value;
+    const i = Math.min(
+      this.shoreWidth - 1,
+      Math.max(0, Math.floor((x * scale.x + offset.x) * this.shoreWidth))
+    );
+    const j = Math.min(
+      this.shoreHeight - 1,
+      Math.max(0, Math.floor((y * scale.y + offset.y) * this.shoreHeight))
+    );
+    const shore =
+      (red[j * this.shoreWidth + i] - 128) * WATER_UNIFORMS.uShoreUnit.value;
+    const wind = HUB_WIND.uWindDir.value;
+    const c = WATER_UNIFORMS.uWaveCalm.value;
+    const span = WAVE_CALM[1] - WAVE_CALM[0];
+    const u = Math.min(
+      1,
+      Math.max(0, (Math.hypot(x - c.x, -y - c.y) - WAVE_CALM[0]) / span)
+    );
+    return seaWaveDrop(
+      x,
+      y,
+      shore,
+      WATER_UNIFORMS.uWaterTime.value,
+      wind.x,
+      wind.y,
+      HUB_WIND.uWindStrength.value,
+      c.z * (1 - u * u * (3 - 2 * u))
+    );
+  }
+
+  /**
+   * The waves calmed around the kart at a map point, by `share` (0..1; 0: none):
+   * every frame, out at sea
+   */
+  calm(x: number, y: number, share: number) {
+    WATER_UNIFORMS.uWaveCalm.value.set(x, -y, share, 0);
+  }
+
   /** Each frame: the time goes on, the sea follows the camera (world x, y) */
   update(dt: number, cameraX: number, cameraY: number) {
     WATER_UNIFORMS.uWaterTime.value += dt;
@@ -519,5 +648,6 @@ export class HubWater {
     this.planeMaterial.dispose();
     WATER_UNIFORMS.uShore.value?.dispose();
     WATER_UNIFORMS.uShore.value = null;
+    WATER_UNIFORMS.uWaveCalm.value.set(0, 0, 0, 0);
   }
 }

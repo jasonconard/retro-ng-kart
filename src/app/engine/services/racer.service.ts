@@ -121,6 +121,12 @@ const SINK_RATE = 0.02;
 const RISE_RATE = 0.06;
 const SINK_SPEED_EASE = 3;
 const SINK_TOP_LEVEL = 200;
+/**
+ * Sunk deeper than this (a depth share: past the shallows' deepest level, its wheels
+ * off the bed, over a third of it under the water), the kart can no longer hop: no
+ * hopping on forever in the deep water (nor out of it)
+ */
+export const JUMP_SUNK_MAX = 1;
 /** A prop's top the kart stands on: up to this much over it (map px, its bumps) */
 const SOLID_STEP = 1;
 /** In the air: a steep face higher than the kart (plus this) stops it too */
@@ -319,13 +325,16 @@ export class RacerService {
   /**
    * One tick in the water (or out of it): the kart sinks toward the water's depth
    * there (slower the faster it goes), comes up as it gets shallower. True when the
-   * water has closed over it (it drowns). In the air: up out of it.
+   * water has closed over it (it drowns). In the air: up out of it; hopping, as deep
+   * as it was (a hop doesn't take it out of the water).
    */
   public sink(racer: Racer): boolean {
-    const depth =
-      racer.airborne || racer.jumpStart >= 0
-        ? 0
-        : (this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0);
+    if (racer.jumpStart >= 0 && !racer.airborne) {
+      return racer.sunk >= DROWN_SHARE;
+    }
+    const depth = racer.airborne
+      ? 0
+      : (this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0);
     if (depth > racer.sunk) {
       const fast = Math.min(
         1,
@@ -826,6 +835,7 @@ export class RacerService {
   public jump(racer: Racer) {
     if (
       racer.canJump &&
+      racer.sunk <= JUMP_SUNK_MAX &&
       racer.status !== RacerStatus.drifting &&
       racer.status !== RacerStatus.jumping
     ) {

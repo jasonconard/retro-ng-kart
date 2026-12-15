@@ -21,6 +21,7 @@ import {
   floorShape,
   isDeck,
   nearestFree,
+  nearestShore,
   pointDepth,
   pointWords,
   solidBoxes,
@@ -533,5 +534,115 @@ describe("island shallows (the water the kart wades through)", () => {
     expect(ice.wadeAt(16, 16)).toBe(0);
     expect(ice.gripAt(16, 16)).toBe(ICE_GRIP);
     expect(ice.isWet(16, 16)).toBe(false);
+  });
+});
+
+describe("island sea (the open sea around it)", () => {
+  const MEADOW = 1;
+
+  /** An island of 3 x 3 points (one region): each point's word, height by column */
+  function island(attr: (i: number) => number, height: (i: number) => number) {
+    const info = {
+      cell: 16,
+      cols: 3,
+      rows: 3,
+      region: 2,
+      regionCols: 1,
+      regionRows: 1,
+      heightUnit: 1,
+      roadGround: 1,
+      propTypes: [],
+      sites: [],
+      biomes: [
+        { id: "sea", ground: 0 },
+        { id: "meadow", ground: 0.92 },
+      ],
+    };
+    const make = Island as unknown as new (
+      info: unknown,
+      base: string
+    ) => Island;
+    const result = new make(info, "");
+    (result as unknown as { regions: Map<number, IslandRegion> }).regions.set(
+      0,
+      new IslandRegion(
+        new Int16Array(9).map((_, k) => height(k % 3)),
+        new Uint16Array(9).map((_, k) => attr(k % 3))
+      )
+    );
+    return result;
+  }
+
+  it("sinks the kart in the deep sea as in a lake (driven on, slower)", () => {
+    const sea = island(
+      () => ATTR_WATER,
+      () => 0
+    );
+    expect(sea.isSea(16, 16)).toBe(true);
+    expect(sea.waterDepth(16, 16)).toBe(2);
+    expect(sea.ground(16, 16)).toBe(DEEP_GROUND);
+  });
+
+  it("is never a lake, a river, a deck over the sea, nor the land", () => {
+    const lake = island(
+      () => ATTR_WATER | MEADOW,
+      () => 0
+    );
+    expect(lake.isSea(16, 16)).toBe(false);
+    const deck = island(
+      () => ATTR_WATER | ATTR_BRIDGE,
+      () => 0
+    );
+    expect(deck.isSea(16, 16)).toBe(false);
+    const land = island(
+      () => MEADOW,
+      () => 0
+    );
+    expect(land.isSea(16, 16)).toBe(false);
+    // (a water point of the sea's biome above its level: a pond the chunks draw)
+    const high = island(
+      () => ATTR_WATER,
+      () => 30
+    );
+    expect(high.isSea(16, 16)).toBe(false);
+  });
+
+  it("fishes a kart drowned far out at sea back onto the coast", () => {
+    // (the coast: x under 0, the sea beyond; drowned 1500 px out)
+    const dry = (x: number) => x < 0;
+    const shore = nearestShore(
+      1500,
+      0,
+      (x) => dry(x),
+      (x) => (dry(x) ? 4 : 0)
+    );
+    expect(shore).not.toBeNull();
+    expect(shore!.x).toBeLessThan(0);
+    expect(shore!.x).toBeGreaterThan(-60);
+    expect(Math.abs(shore!.y)).toBeLessThan(200);
+    // (facing the land, away from the water: west)
+    expect(shore!.rotation).toBeGreaterThan(240);
+    expect(shore!.rotation).toBeLessThan(300);
+    expect(shore!.h).toBe(4);
+  });
+
+  it("takes a near beach over a cliff, finds none out of reach", () => {
+    // (a cliff 40 px west, a beach 200 px east)
+    const height = (x: number) => {
+      if (x < -40) {
+        return 300;
+      }
+      return x > 200 ? 2 : 0;
+    };
+    const shore = nearestShore(0, 0, (x) => x < -40 || x > 200, height);
+    expect(shore!.x).toBeGreaterThan(200);
+    expect(
+      nearestShore(
+        0,
+        0,
+        () => false,
+        () => 0
+      )
+    ).toBeNull();
   });
 });
