@@ -57,14 +57,15 @@ const DIFFICULTIES: readonly (readonly [string, Difficulty])[] = [
 const CARRIED_MOST = 2;
 /**
  * The circuits benched: its id, its two laps' most ticks at 150cc and 200cc (today:
- * 7 049 and 4 582 ticks for Circuit Tina, 6 874 and 6 147 for Frost Peak, 5 979 and
- * 4 230 for Dédale Ninja; one kart carried back, off the road in Frost Peak's hairpin
- * over the gorge at 200cc)
+ * 7 049 and 4 582 ticks for Circuit Tina, 6 767 and 5 213 for Frost Peak, 5 979 and
+ * 4 230 for Dédale Ninja, 6 821 and 4 411 for Jungle Volcanique; none carried back:
+ * Frost Peak's line hugs the inside of its hairpins, circuit_races.py `hug`)
  */
 const BENCHED: readonly [string, number, number][] = [
   ["tina", 8500, 5800],
   ["frost-peak", 8300, 6600],
   ["ninja-maze", 7300, 5300],
+  ["volcano-jungle", 8200, 5400],
 ];
 
 /** fetch, as the game's, on the files on the disk */

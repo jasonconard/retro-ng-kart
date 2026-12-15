@@ -2854,7 +2854,21 @@ crosses itself). Also raced there: Circuit Tina (its three
 curled walls the island's own, `features.json`; start 6 828, 11 998), Frost Peak (its
 banks in `features.json` `walls`, its tunnels open cuttings under their vaults, no
 portal; start 16 332, 5 535) and Dédale Ninja (its floors terraces of the island's
-relief; start 6 442, 4 457), each with the default margin. `circuit_races.py`
+relief; start 6 442, 4 457) and Jungle Volcanique (start 24 250, 8 782: its volcano's
+crater lake and streams the island's lava, inside its dome and off its road, the
+island's own volcano 2 700 px north of the dome; its eruptions, `world/volcano.ts`'s
+lava bombs, are its map apart's only: not on the island for now; its relief, the
+circuit's heightmap, laid with it), each with the default margin. Frost Peak's line
+hugs the inside of its tight bends (`hug`: [(x, y), reach, px] map px, its points
+within reach moved up to that much toward the side it turns to, 20 px off the road's
+edge, eased out by a cosine, `clearance` written 16 px at most there, the AIs' lanes
+closed: on the line, not 10 px outside it): a slow turner goes no tighter than ~80 px
+round at 1 px a tick, the centreline of its hairpin over the gorge is 51 px round, so
+at 200cc a kart ran wide, up the bank outside the hairpin west of the gorge or off the
+road out of the one over it, down into the gorge, and was carried back. Its hairpin
+west of the gorge (424, 975; 150, 14), over the gorge (785, 1245; 110, 16) and its way
+out (735, 1295; 110, 16), the bend into the gallery (225, 1215; 150, 12); seven
+neighbouring settings benched clean as well. `circuit_races.py`
 writes `races.json` beside `island.json` (format 1; the export calls it, or alone in
 2 s: `.venv/bin/python tools/hub/circuit_races.py`), everything in the island's frame
 (`to_island`), nothing computed at run time:
@@ -2904,8 +2918,11 @@ Migrating a circuit:
    Headless: add it to `BENCHED` in `src/app/engine/hub/race/island-races-bench.spec.ts`
    (the exported island read from the disk through a stubbed `fetch`: its regions,
    props' solids, `features.json`'s walls, banks and anti-gravity walls, the traps
-   left out; 7 AIs, 2 laps at 150 and 200cc, 2 carried back at most: today one, at
-   200cc in Frost Peak's hairpin over the gorge (off the road); under 1 s each).
+   left out; 7 AIs, 2 laps at 150 and 200cc, 2 carried back at most: today none, on
+   Circuit Tina, Frost Peak, Dédale Ninja and Jungle Volcanique; under 1 s each).
+   A kart carried back there: trace it (its place, speed, rotation, line index, road
+   flag a tick) back to where it left the road; a bend its line takes too tight for
+   the AIs' turning: `hug` (above).
 4. What this first slice does not handle yet: a circuit whose race needs walls the
    island does not have (Frost Peak's banks are in `features.json` `walls`: fine), its
    tunnels entered by a portal (the hub's tunnel floor follows the player's kart
