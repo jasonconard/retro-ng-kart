@@ -25,6 +25,14 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Actions } from "../ai/ai-driver";
 import { MoveAction, Racer } from "../models/racer";
+import {
+  ACCELERATION_BASE,
+  ACCELERATION_FADE,
+  ACCELERATION_PER_STAT,
+  BRAKE,
+  MAX_SPEED_BASE,
+  MAX_SPEED_PER_STAT,
+} from "../services/driver.service";
 import { Puffs } from "../arena/fx";
 import { LowPolyBuilder } from "../world/lowpoly";
 import {
@@ -97,14 +105,18 @@ const SQUASH_POP = 250;
 const SQUASH_SCALE = 0.3;
 /** The AIs look this far ahead for traps (map pixels) */
 export const AI_LOOK = 120;
-/** The AIs reckon on at least this speed (map pixels per tick) */
-const AI_MIN_SPEED = 1.4;
 /** Margins of the AIs' timing (ms) before / after crossing */
-export const AI_EARLY = 120;
-export const AI_LATE = 160;
-/** Closer than this (plus per speed unit), an AI brakes hard (map pixels) */
-const AI_BRAKE = 20;
-const AI_BRAKE_PER_SPEED = 8;
+const AI_EARLY = 60;
+const AI_LATE = 80;
+/**
+ * An AI waiting for a trap stops this far before its danger (map pixels): it gets
+ * there with some speed when it goes, it doesn't crawl through it
+ */
+const AI_STOP_BACK = 40;
+/** Its braking reckoned this much longer (a margin) */
+const AI_BRAKE_MARGIN = 1.25;
+/** An AI's run ahead reckoned this many ticks at most */
+const AI_RUN_TICKS = 600;
 /** An AI waits this long at most, then goes on regardless this long (ms) */
 const AI_MAX_WAIT = 2500;
 const AI_BRAVE = 1500;
@@ -123,11 +135,48 @@ export interface Runner {
   /** The kart can't go from where it is to (x, y) */
   blocks?(racer: Racer, x: number, y: number, t: number): boolean;
   /**
-   * Along the ray from o (unit d), a kart going at v (map pixels per ms): the distance
-   * of a danger on its way at the time it gets there, null: none
+   * Along the ray from o (unit d), a kart reaching each distance after eta(distance)
+   * ms: the trap on its way within AI_LOOK, not passed yet (where its danger starts
+   * and ends, and whether it's dangerous as the kart crosses it), null: none
    */
-  threat(o: Point2, d: Point2, v: number, t: number): number | null;
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null;
   dispose(): void;
+}
+
+/** Time (ms) a kart takes to cover a distance (map pixels) from where it is */
+export type Eta = (distance: number) => number;
+
+/** A trap across an AI's way: where its danger starts and ends (map pixels) */
+export interface TrapCrossing {
+  from: number;
+  to: number;
+  /** Dangerous while the kart crosses it (with the margins) */
+  danger: boolean;
+}
+
+/**
+ * A trap's crossing, from..to along the ray, dangerous when `danger` holds at some
+ * time the kart is in it (its margins round it), null: passed or out of sight
+ */
+export function crossing(
+  from: number,
+  to: number,
+  eta: Eta,
+  t: number,
+  danger: (t: number) => boolean
+): TrapCrossing | null {
+  if (to <= 0 || from > AI_LOOK) {
+    return null;
+  }
+  return {
+    from,
+    to,
+    danger: dangerDuring(
+      danger,
+      t + eta(from) - AI_EARLY,
+      t + eta(to) + AI_LATE
+    ),
+  };
 }
 
 /** Shared by the traps: puffs, shakes, sounds, squashed karts */
@@ -249,8 +298,11 @@ export class Traps implements TrapFx {
   }
 
   /**
-   * An AI's driving with the traps: it lifts off (or brakes) before a trap that will
-   * be firing (or down) when it gets there, and waits
+   * An AI's driving with the traps: going flat out from where it is (its speed now,
+   * its acceleration), it reckons when it crosses each trap ahead. One it can't stop
+   * before any more (or is in), it drives through flat out; one that would be firing
+   * (or down) as it crosses, it stops a little before (lifts off, then brakes) and
+   * waits for the moment it can cross it, and the ones past it, flat out: then it goes
    */
   aiActions(racer: Racer, actions: Actions): Actions {
     const t = this.time;
@@ -265,18 +317,36 @@ export class Traps implements TrapFx {
     const angle = racer.angle;
     const d: Point2 = [Math.sin(angle), Math.cos(angle)];
     const o: Point2 = [racer.x, racer.y];
-    const v = Math.max(racer.speed, AI_MIN_SPEED) / TICK_MS;
-    let nearest = Infinity;
+    const eta = aiEta(racer);
+    const crossings: TrapCrossing[] = [];
     for (const runner of this.runners) {
-      const distance = runner.threat(o, d, v, t);
-      if (distance !== null && distance < nearest) {
-        nearest = distance;
+      const found = runner.threat(o, d, eta, t);
+      if (found) {
+        crossings.push(found);
       }
     }
-    if (nearest === Infinity) {
+    crossings.sort((a, b) => a.from - b.from);
+    const stop = brakeDistance(racer) * AI_BRAKE_MARGIN;
+    // (the first one it must wait for: those before it crossed flat out)
+    const wait = crossings.find((trap) => trap.danger && trap.from > stop);
+    if (!wait) {
       this.waiting.delete(racer);
-      return actions;
+      if (crossings.length === 0) {
+        return actions;
+      }
+      // (traps ahead, clear as it goes flat out: flat out)
+      return {
+        ...actions,
+        [MoveAction.go_forward]: true,
+        [MoveAction.go_backward]: false,
+        [MoveAction.brake_turn]: false,
+        [MoveAction.no_move]: false,
+      };
     }
+    // (one it is committed to before: through it first, flat out)
+    const committed = crossings.some(
+      (trap) => trap.from <= stop && trap.from < wait.from
+    );
     // Waited too long (traps out of step): goes for it
     const since = this.waiting.get(racer) ?? t;
     this.waiting.set(racer, since);
@@ -287,11 +357,19 @@ export class Traps implements TrapFx {
     }
     // (waiting: not stuck against a wall)
     racer.ai.stuckTicks = 0;
-    // (or already braking for a bend)
+    if (committed) {
+      return {
+        ...actions,
+        [MoveAction.go_forward]: true,
+        [MoveAction.go_backward]: false,
+        [MoveAction.brake_turn]: false,
+        [MoveAction.no_move]: false,
+      };
+    }
+    // (lifts off, brakes to stop a bit before it, or already braking for a bend)
     const hard =
-      racer.speed > 0.4 &&
-      (nearest < AI_BRAKE + racer.speed * AI_BRAKE_PER_SPEED ||
-        !!actions[MoveAction.go_backward]);
+      racer.speed > 0.2 &&
+      (wait.from - AI_STOP_BACK <= stop || !!actions[MoveAction.go_backward]);
     return {
       ...actions,
       [MoveAction.go_forward]: false,
@@ -374,6 +452,74 @@ export class Traps implements TrapFx {
 }
 
 // ---- Helpers ----
+
+/** Speed (map pixels per tick) of an engine level for the kart now */
+function levelSpeed(racer: Racer): number {
+  return (
+    ((racer.bonus || 1) * (racer.ground || 1)) / Math.max(1, racer.difficulty)
+  );
+}
+
+/**
+ * An AI going flat out from where it is (DriverService: its engine level now, its
+ * acceleration fading near its top speed, its own pace): the time it takes to cover
+ * a distance (ms)
+ */
+export function aiEta(racer: Racer): Eta {
+  const ground = racer.ground || 1;
+  const max =
+    (MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) * ground;
+  const top = Math.max(
+    max * (racer.ai?.pace ?? 1) * (racer.ai?.skill ?? 1),
+    racer.accelerationLevel
+  );
+  const rate =
+    ACCELERATION_BASE + ACCELERATION_PER_STAT * racer.driver.stats.acceleration;
+  const k = levelSpeed(racer);
+  const run: number[] = [0];
+  let level = racer.accelerationLevel;
+  let covered = 0;
+  for (let tick = 0; tick < AI_RUN_TICKS && covered < AI_LOOK * 2; tick++) {
+    level =
+      level < 0
+        ? level + BRAKE
+        : Math.min(
+            top,
+            level + rate * (1 - ACCELERATION_FADE * Math.min(1, level / max))
+          );
+    covered += Math.max(0, level) * k;
+    run.push(covered);
+  }
+  return (distance) => {
+    if (distance <= 0) {
+      return 0;
+    }
+    // (the first tick it is there, in between two)
+    let lo = 0;
+    let hi = run.length - 1;
+    if (run[hi] < distance) {
+      return hi * TICK_MS;
+    }
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (run[mid] < distance) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    const step = run[hi] - run[lo];
+    const part = step > 0 ? (distance - run[lo]) / step : 1;
+    return (lo + part) * TICK_MS;
+  };
+}
+
+/** How far the kart goes braking from its speed now to a stop (map pixels) */
+export function brakeDistance(racer: Racer): number {
+  const level = Math.max(0, racer.accelerationLevel);
+  const ticks = level / BRAKE;
+  return ((level * (ticks + 1)) / 2) * levelSpeed(racer);
+}
 
 /** Height of the kart above the floor (in the air, hopping) */
 export function liftOf(racer: Racer, host: TrapHost, now: number): number {
@@ -637,35 +783,35 @@ class Laser implements Runner {
     this.lensMaterial.color.copy(this.color).multiplyScalar(lens);
   }
 
-  threat(o: Point2, d: Point2, v: number, t: number): number | null {
-    let nearest: number | null = null;
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
+    // (its beams on the way, as one: from the first to the last, dangerous if one is)
+    let near: TrapCrossing | null = null;
     this.beams.forEach((beam, i) => {
       if (beam.z > KART_TOP) {
         return;
       }
       const distance = raySegment(o, d, beam.a, beam.b);
-      // (too far, or on it already: go on)
-      if (
-        distance === null ||
-        distance > AI_LOOK ||
-        distance < LASER_REACH + 2
-      ) {
-        return;
-      }
-      const enter = t + (distance - LASER_REACH) / v - AI_EARLY;
-      const exit = t + (distance + LASER_REACH) / v + AI_LATE;
-      if (
-        dangerDuring(
-          (at) => laserState(this.trap, at, i).firing,
-          enter,
-          exit
-        ) &&
-        (nearest === null || distance < nearest)
-      ) {
-        nearest = distance;
+      const one =
+        distance === null
+          ? null
+          : crossing(
+              distance - LASER_REACH,
+              distance + LASER_REACH,
+              eta,
+              t,
+              (at) => laserState(this.trap, at, i).firing
+            );
+      if (one) {
+        near = near
+          ? {
+              from: Math.min(near.from, one.from),
+              to: Math.max(near.to, one.to),
+              danger: near.danger || one.danger,
+            }
+          : one;
       }
     });
-    return nearest;
+    return near;
   }
 
   dispose() {
@@ -884,19 +1030,16 @@ class Crusher implements Runner {
     );
   }
 
-  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
     const span = rayRect(o, d, this.trap, KART_MARGIN + 2);
-    if (!span || span[0] <= 0 || span[0] > AI_LOOK) {
-      return null;
-    }
-    const enter = t + span[0] / v - AI_EARLY;
-    const exit = t + span[1] / v + AI_LATE;
-    return dangerDuring(
-      (at) => crusherState(this.trap, at).height < BLOCK_HEIGHT,
-      enter,
-      exit
-    )
-      ? span[0]
+    return span
+      ? crossing(
+          span[0],
+          span[1],
+          eta,
+          t,
+          (at) => crusherState(this.trap, at).height < BLOCK_HEIGHT
+        )
       : null;
   }
 
@@ -1076,20 +1219,15 @@ class Arc implements Runner {
     }
   }
 
-  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
     const span = rayCircle(
       o,
       d,
       [this.trap.x, this.trap.y],
       this.trap.radius + 3
     );
-    if (!span || span[0] <= 0 || span[0] > AI_LOOK) {
-      return null;
-    }
-    const enter = t + span[0] / v - AI_EARLY;
-    const exit = t + span[1] / v + AI_LATE;
-    return dangerDuring((at) => this.state(at).firing, enter, exit)
-      ? span[0]
+    return span
+      ? crossing(span[0], span[1], eta, t, (at) => this.state(at).firing)
       : null;
   }
 
@@ -1271,7 +1409,7 @@ class Snowballs implements Runner {
     this.shadow.instanceMatrix.needsUpdate = true;
   }
 
-  threat(): number | null {
+  threat(): TrapCrossing | null {
     // (the AIs drive on: hit now and then, never held up)
     return null;
   }

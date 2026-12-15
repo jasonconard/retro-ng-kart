@@ -40,7 +40,6 @@ import {
 } from "./castle-trap";
 import {
   clearsBeam,
-  dangerDuring,
   KART_TOP,
   Point2,
   rayCircle,
@@ -48,15 +47,15 @@ import {
   raySegment,
 } from "./trap";
 import {
-  AI_EARLY,
-  AI_LATE,
-  AI_LOOK,
   colorBox,
+  crossing,
+  Eta,
   disposeTree,
   glowMaterial,
   liftOf,
   merge,
   Runner,
+  TrapCrossing,
   TrapFx,
 } from "./traps";
 
@@ -216,31 +215,25 @@ class Pendulum implements Runner {
     this.arm.rotation.y = -pendulumState(this.trap, t).angle;
   }
 
-  threat(o: Point2, d: Point2, v: number, t: number): number | null {
-    const crossing = pendulumCrossing(this.trap, o, d);
-    if (
-      !crossing ||
-      crossing.distance > AI_LOOK ||
-      crossing.distance < KART_HALF
-    ) {
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
+    const swing = pendulumCrossing(this.trap, o, d);
+    if (!swing) {
       return null;
     }
-    const enter = t + (crossing.distance - KART_HALF * 2) / v - AI_EARLY;
-    const exit = t + (crossing.distance + KART_HALF * 2) / v + AI_LATE;
-    return dangerDuring(
+    return crossing(
+      swing.distance - KART_HALF * 2,
+      swing.distance + KART_HALF * 2,
+      eta,
+      t,
       (at) => {
         const state = pendulumState(this.trap, at);
         return (
           state.height < KART_TOP &&
-          Math.abs(state.offset - crossing.offset) <
+          Math.abs(state.offset - swing.offset) <
             BLADE_HALF + KART_HALF + AI_MARGIN
         );
-      },
-      enter,
-      exit
-    )
-      ? crossing.distance
-      : null;
+      }
+    );
   }
 
   dispose() {
@@ -454,15 +447,10 @@ class Trapdoor implements Runner {
     }
   }
 
-  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
     const span = rayRect(o, d, this.trap, KART_HALF);
-    if (!span || span[0] <= 0 || span[0] > AI_LOOK) {
-      return null;
-    }
-    const enter = t + span[0] / v - AI_EARLY;
-    const exit = t + span[1] / v + AI_LATE;
-    return dangerDuring((at) => trapdoorHole(this.trap, at), enter, exit)
-      ? span[0]
+    return span
+      ? crossing(span[0], span[1], eta, t, (at) => trapdoorHole(this.trap, at))
       : null;
   }
 
@@ -761,24 +749,22 @@ class ShurikenLauncher implements Runner {
       warning > 0 ? (blink ? 0.4 : 0.12) * (0.4 + warning) : 0;
   }
 
-  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
     const distance = raySegment(o, d, this.trap.a, this.trap.b);
-    if (distance === null || distance > AI_LOOK || distance < KART_HALF) {
+    if (distance === null) {
       return null;
     }
     const p: Point2 = [o[0] + d[0] * distance, o[1] + d[1] * distance];
-    const enter = t + (distance - KART_HALF * 2) / v - AI_EARLY;
-    const exit = t + (distance + KART_HALF * 2) / v + AI_LATE;
-    return dangerDuring(
+    return crossing(
+      distance - KART_HALF * 2,
+      distance + KART_HALF * 2,
+      eta,
+      t,
       (at) =>
         shurikensAt(this.trap, at).some(
           (s) => Math.hypot(s.x - p[0], s.y - p[1]) < 14
-        ),
-      enter,
-      exit
-    )
-      ? distance
-      : null;
+        )
+    );
   }
 
   dispose() {
@@ -914,7 +900,7 @@ class FlameLantern implements Runner {
     }
   }
 
-  threat(o: Point2, d: Point2, v: number, t: number): number | null {
+  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
     const jet = { a: [this.trap.x, this.trap.y] as Point2, b: this.trap.to };
     const width = (this.trap.width ?? 10) / 2 + KART_HALF + AI_MARGIN;
     let distance = raySegment(o, d, jet.a, jet.b);
@@ -922,14 +908,15 @@ class FlameLantern implements Runner {
       const span = rayCircle(o, d, jet.b, width);
       distance = span && span[0] > 0 ? span[0] : null;
     }
-    if (distance === null || distance > AI_LOOK || distance < KART_HALF) {
-      return null;
-    }
-    const enter = t + (distance - width) / v - AI_EARLY;
-    const exit = t + (distance + width) / v + AI_LATE;
-    return dangerDuring((at) => flameJet(this.trap, at) !== null, enter, exit)
-      ? distance
-      : null;
+    return distance === null
+      ? null
+      : crossing(
+          distance - width,
+          distance + width,
+          eta,
+          t,
+          (at) => flameJet(this.trap, at) !== null
+        );
   }
 
   dispose() {
