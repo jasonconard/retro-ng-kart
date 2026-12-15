@@ -1,5 +1,6 @@
 @use "../../../../styles/menu" as *;
 @use "carnet-ui" as *;
+@use "../../../../styles/rr";
 
 // The notebook's grid (C01 Découvertes, C02 Faune; L-C01/02 phones, S-C01 667 × 375)
 
@@ -711,4 +712,178 @@
     border-radius: 14px;
     background: rgba(19, 42, 64, 0.82);
   }
+}
+
+// ---- Roam Riders (design/roam-riders.pen, « 4 · Pause », Carnet): gold for the chosen
+// tab and the cards, cyan for the regions, Exo 2 everywhere ----
+
+.sheet {
+  font-family: rr.$rr-font;
+}
+
+.titles {
+  .eyebrow {
+    @include rr.rr-eyebrow;
+  }
+  h2 {
+    @include rr.rr-display(32px);
+    @include rr.rr-gold-text;
+
+    @media #{$phone} {
+      font-size: 20px;
+    }
+  }
+}
+
+.tabs {
+  border-color: rr.$rr-line;
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.8);
+
+  button {
+    border-radius: 4px 10px 4px 10px;
+    color: rr.$rr-text-2;
+    font-family: rr.$rr-font;
+    font-style: italic;
+    font-weight: 900;
+    text-transform: uppercase;
+
+    app-icon,
+    small {
+      color: rr.$rr-text-3;
+    }
+    small {
+      font-family: rr.$rr-font;
+      font-style: normal;
+    }
+
+    &.on {
+      background: rr.$rr-gold-grad;
+      color: rr.$rr-ink;
+
+      app-icon,
+      small {
+        color: rgba(rr.$rr-ink, 0.7);
+      }
+    }
+  }
+}
+
+.progress-top {
+  color: rr.$rr-text-2;
+
+  b {
+    font-family: rr.$rr-font;
+    font-style: italic;
+    font-weight: 900;
+    color: rr.$rr-gold;
+  }
+}
+
+.bar {
+  background: #0b1826;
+
+  i {
+    background: linear-gradient(90deg, rr.$rr-cyan, rr.$rr-gold);
+  }
+}
+
+.chip,
+.side {
+  border-color: rr.$rr-line;
+  border-radius: 8px;
+  background: rgba(11, 24, 38, 0.7);
+  color: rr.$rr-text-2;
+  font-family: rr.$rr-font;
+  font-weight: 700;
+
+  &.on {
+    border: 2px solid rr.$rr-cyan;
+    background: #155a7a;
+    color: rr.$rr-text;
+
+    i {
+      background: rr.$rr-cyan;
+    }
+  }
+}
+
+.side .side-count,
+.chip small {
+  color: rr.$rr-text-3;
+}
+.side.on .side-count,
+.side.done .side-count {
+  color: rr.$rr-gold;
+}
+
+.sides-title,
+.side-note {
+  @include rr.rr-eyebrow(rr.$rr-text-3);
+  font-style: normal;
+}
+
+.card {
+  border: 1px solid rr.$rr-line;
+  border-radius: 4px 16px 4px 16px;
+  background: rr.$rr-panel-grad;
+  color: rr.$rr-text;
+
+  &.unknown {
+    border: 1px dashed rr.$rr-line;
+    background: rgba(8, 18, 29, 0.55);
+  }
+  &:focus-visible {
+    border-color: rr.$rr-gold;
+    outline: 2px solid rr.$rr-gold;
+    box-shadow: 0 0 18px rgba(255, 200, 61, 0.4);
+  }
+}
+
+.card-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.meta {
+  color: rr.$rr-text-2;
+  font-size: 11px;
+
+  app-icon {
+    color: rr.$rr-cyan;
+  }
+}
+
+.date.today {
+  color: rr.$rr-gold;
+}
+
+.new {
+  padding: 3px 7px;
+  border-radius: 3px 8px 3px 8px;
+  background: rr.$rr-gold-grad;
+  color: rr.$rr-ink;
+  font-family: rr.$rr-font;
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.open-hint {
+  background: rgba(8, 18, 29, 0.85);
+  font-family: rr.$rr-font;
+}
+
+.tag {
+  font-family: rr.$rr-font;
+  font-weight: 700;
+}
+
+.keys {
+  font-family: rr.$rr-font;
+}
+
+:host(.embedded) .sheet {
+  border-color: rr.$rr-line;
+  background: rgba(8, 18, 29, 0.55);
 }
