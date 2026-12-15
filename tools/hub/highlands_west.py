@@ -114,8 +114,9 @@ PLACES = [
             (SITE, FOX, 16, 18, 270, 130),
             (SITE, FOUNTAIN, -40, -4, 90, 120),
             (SITE, WISHES, 38, -10, 270, 120),
-            (TORO[0], TORO[1], -14, 36, 0, 60),
-            (TORO[0], TORO[1], 14, 36, 0, 60),
+            # (the stone lanterns framing the foxes, not in front of them)
+            (TORO[0], TORO[1], -30, 34, 0, 60),
+            (TORO[0], TORO[1], 30, 34, 0, 60),
             (TORO[0], TORO[1], -34, -36, 0, 60),
             (TORO[0], TORO[1], 34, -36, 0, 60),
             (TORII[0], TORII[1], 0, 50, 0, 48),
@@ -159,7 +160,8 @@ PLACES = [
             (BAMBOO[0], BAMBOO[1], 48, -6, 70, 100),
             (BAMBOO[0], BAMBOO[1], -50, -14, 110, 100),
             (TORO[0], TORO[1], -44, 30, 0, 65),
-            (TORO[0], TORO[1], 8, 44, 0, 65),
+            # (off the way in: on it, it hid the bathhouse)
+            (TORO[0], TORO[1], 40, 46, 0, 65),
             (LANTERN[0], LANTERN[1], 30, -30, 0, 100),
             ("helmist", 0, -16, 6, 0, 55),
             ("helmist", 0, 30, 20, 30, 45),

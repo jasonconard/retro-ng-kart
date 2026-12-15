@@ -1974,9 +1974,12 @@ rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales
 - `lay` (export, right after the crossroads' signposts: no post at the paths' ends,
   every other site, road, trail and prop stays where it was): each place (PLACES: its
   point, its platform's radius, its pieces in its own frame, its front down the slope
-  as it was) on a platform (`_platform`: a disc set at its ground's median, a ring as
-  wide eased into the relief, never the water, a road nor a circuit); the plants and
-  stones under its pieces removed, 5 to 9 rocks and pines (snowed in the snow) round
+  as it was, or a turn of its own: the hermitage's front on the gentle shelf
+  north-east of it, its back to the drop, where the kart can back off to see it) on a
+  platform (`_platform`: a disc set at its ground's median, a ring as wide eased into
+  the relief, never the water, a road nor a circuit); the plants and stones under its
+  pieces removed, the island's chalets on its core too (REPLACED: mountain_sites.py's
+  stone refuge stood where the Refuge du Grand Névé's goes), 5 to 9 rocks and pines (snowed in the snow) round
   it; then its path (`_path`: trails.py's shortest path, but up to PATH_GRADE = 0.62
   per cell, a mountain path the kart climbs) to the nearest road or path laid before
   it (the refuge's could join the hermitage's, the mine's the tower's), the ground
