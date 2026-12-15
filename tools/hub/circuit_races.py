@@ -20,7 +20,9 @@ x0, y0; one map px an island px):
   apart from the finish line, in the lap's direction: its track's centreline
   (circuits.py _centerline), the island's own anti-gravity corners spliced in (their
   arc: island_zones), smoothed where the road leaves room; `clearance`: each point's
-  distance to its road's edge (px: the AI's offsets, ai-driver.ts);
+  distance to its road's edge (px: the AI's offsets, ai-driver.ts); a spec's
+  `island_race` `hug`: its tight bends' line moved toward their inside, the AIs'
+  lanes closed there (hug, hug_lanes: Frost Peak's hairpins);
   `checkpointIndexes`: for each checkpoint, the line's point on it;
 - `boxes`: its item boxes, where its race has them (powers.ts placeBoxes, ported:
   item_boxes): rows of BOXES_PER_ROW across the racing line at BOX_ROWS shares of the
@@ -73,6 +75,13 @@ SMOOTH_ROOM = 24.0
 DOME_MARGIN = 72.0
 DOME_CELL = 8
 DOME_SIMPLIFY = 9.0
+#: A bend's line moved toward its inside (`hug`): the side it turns to measured over
+#: this many points each way, the moved line kept this far from the road's edge (px)
+HUG_CHORD = 6
+HUG_ROOM = 20.0
+#: ...and the AIs' lanes closed there: its clearance written this much at most (px:
+#: ai-driver.ts OFFSET_MIN_CLEARANCE, no offset)
+HUG_LANE = 16.0
 #: A checkpoint's line drawn on past its ends (racing-line.ts sealCheckpoint)
 SEAL_REACH = 160
 SEAL_ROAD = 0.9
@@ -256,6 +265,9 @@ def racing_line(spec, ground=None):
         # (smoothing cuts the corners: kept only where the road leaves room)
         ok = np.array([room_at(p) >= SMOOTH_ROOM for p in smooth])
         points = np.where(ok[:, None], smooth, points)
+    options = spec["island_race"] if isinstance(spec["island_race"], dict) else {}
+    for at, reach, by in options.get("hug", ()):
+        points = hug(points, at, reach, by, room_at)
     cps = checkpoints(spec)
     # (the line starts on the last checkpoint: the finish line)
     first = checkpoint_index(points, *cps[-1])
@@ -270,6 +282,51 @@ def racing_line(spec, ground=None):
     indexes.append(0)
     clearance = [room_at(p) for p in points]
     return points, clearance, indexes
+
+
+def hug(points, at, reach, by, room_at=None):
+    """A bend's line moved toward its inside (a spec's `island_race` `hug`: (x, y) map
+    px, `reach` px, `by` px): its points within `reach` of `at` moved up to `by` px
+    across it toward the side the line turns to there, eased out by their distance
+    (a cosine), never closer than HUG_ROOM px to the road's edge (`room_at`: the
+    distance to it at a point). The AIs aim ahead and turn no tighter than their
+    speed lets them (~80 px round at 1 px a tick, a slow turner): on a centreline
+    round a hairpin of 51 px they go wide, and speed up out of it before they are
+    round (the line straight again at their point of it); moved inward, the road
+    they run wide over is still the road, and the line's bend tighter, they take it
+    slower (speed-plan.ts). Frost Peak at 200cc: a kart up the bank outside its
+    hairpin west of the gorge, or off the road out of its hairpin over the gorge,
+    down into it, carried back"""
+    d = np.hypot(*(points - np.asarray(at, float)).T)
+    w = 0.5 * (1 + np.cos(np.pi * np.minimum(d / reach, 1.0)))
+    tangent = np.roll(points, -HUG_CHORD, axis=0) - np.roll(points, HUG_CHORD, axis=0)
+    tangent /= np.maximum(np.hypot(*tangent.T), 1e-9)[:, None]
+    before = points - np.roll(points, HUG_CHORD, axis=0)
+    after = np.roll(points, -HUG_CHORD, axis=0) - points
+    # (the side the line turns to, on the map, its y down: > 0 to the right of its way)
+    turn = np.sign(before[:, 0] * after[:, 1] - before[:, 1] * after[:, 0])
+    # (the normal to the right of its way, on the map)
+    normal = np.stack([-tangent[:, 1], tangent[:, 0]], axis=1)
+    moved = points.copy()
+    for i in np.flatnonzero(w > 0):
+        for share in np.linspace(1.0, 0.0, 11):
+            p = points[i] + normal[i] * turn[i] * by * w[i] * share
+            if room_at is None or room_at(p) >= HUG_ROOM or share == 0:
+                moved[i] = p
+                break
+    return moved
+
+
+def hug_lanes(spec, points, clearance):
+    """The clearance written (the AIs' room aside of the line, ai-driver.ts
+    offsetPoint): within a `hug`'s reach, no more than HUG_LANE px (no lane of its
+    own for a kart there: on the line, not 10 px outside it)"""
+    options = spec["island_race"] if isinstance(spec["island_race"], dict) else {}
+    out = np.asarray(clearance, float).copy()
+    for at, reach, _ in options.get("hug", ()):
+        near = np.hypot(*(points - np.asarray(at, float)).T) <= reach
+        out[near] = np.minimum(out[near], HUG_LANE)
+    return list(out)
 
 
 def item_boxes(points, clearance, rows=BOX_ROWS):
@@ -528,7 +585,7 @@ def race_data(spec):
         "checkpoints": cp_lines,
         "gates": gate_lines,
         "line": [v for p in line for v in p],
-        "clearance": [round(c, 1) for c in clearance],
+        "clearance": [round(c, 1) for c in hug_lanes(spec, points, clearance)],
         "checkpointIndexes": indexes,
         "boxes": [place(p) for p in item_boxes(
             points, clearance, (spec["island_race"] if isinstance(
@@ -776,6 +833,15 @@ def selftest():
     line = np.stack([np.full(60, 100.0), np.arange(60) * 3.0], axis=1)
     a, b = seal(ground, ((80.0, 90.0), (120.0, 90.0)), line, 30)
     assert a[0] == 80 - 20 - SEAL_OFFROAD and b[0] == 140 + 8, (a, b)
+    # (a bend hugged: its line moved toward its inside, eased out, kept off the
+    # road's edge, part of the way; nothing moved beyond its reach)
+    arc = np.stack([100 + 50 * np.cos(np.linspace(0, np.pi, 40)),
+                    100 + 50 * np.sin(np.linspace(0, np.pi, 40))], axis=1)
+    hugged = hug(arc, (100, 150), 30, 10, lambda p: 30.0)
+    assert np.allclose(hugged[[0, -1]], arc[[0, -1]])
+    assert np.hypot(*(hugged[19] - (100, 100))) < np.hypot(*(arc[19] - (100, 100))) - 9
+    kept = hug(arc, (100, 150), 30, 10, lambda p: 30.0 if p[1] > 145 else 10.0)
+    assert 145 < kept[19][1] < arc[19][1] - 3, kept[19]
     # (the boxes: rows across the line, narrower where the road is)
     boxes = item_boxes(line, [30.0] * 30 + [10.0] * 30)
     assert len(boxes) == len(BOX_ROWS) * BOXES_PER_ROW

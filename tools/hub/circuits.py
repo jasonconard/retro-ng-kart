@@ -253,6 +253,9 @@ CIRCUITS = [
         "road_half": 52,
         # Biomes: within `volcano_radius` of the volcano (circuit px) the volcano's
         "volcano_radius": 520,
+        # (raced on the island, under a dome: circuit_races.py; its volcano's crater
+        # and lava streams the island's lava, its eruptions left to its map apart)
+        "island_race": {"margin": 72},
     },
     {
         # Cratère: its start on the east of its floor, a spur road east out of the bowl
@@ -449,8 +452,14 @@ CIRCUITS = [
         "marks": {"snowpine": 1},
         "run": True,
         # (raced on the island, under a dome: circuit_races.py; its banks features.json
-        # `walls`, its tunnels open cuttings under their vaults)
-        "island_race": {"margin": 72},
+        # `walls`, its tunnels open cuttings under their vaults; its racing line moved
+        # toward the inside of its tight bends, the AIs' lanes closed there, `hug`:
+        # (x, y), reach, px: the hairpin west of the gorge, the hairpin over the gorge
+        # and its way out, the bend into the gallery; at 200cc a kart took them wide,
+        # off the road, up a bank or down into the gorge, and was carried back)
+        "island_race": {"margin": 72,
+                        "hug": [((424, 975), 150, 14), ((785, 1245), 110, 16),
+                                ((735, 1295), 110, 16), ((225, 1215), 150, 12)]},
     },
     {
         # Dédale Ninja: its Japanese castle in relief (tools/ninja_castle_map.py: a stone
