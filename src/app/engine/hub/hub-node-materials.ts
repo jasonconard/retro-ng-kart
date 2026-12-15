@@ -11,6 +11,7 @@ import {
 import type { WebGLRenderer } from "three";
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
 import type { Node, WebGPURenderer } from "three/webgpu";
+import type { HubGroundMode } from "./hub-ground";
 
 /*
  * The island's materials twice (the WebGPU migration, step 2): the GLSL one (kept, the
@@ -22,8 +23,9 @@ import type { Node, WebGPURenderer } from "three/webgpu";
  *
  * The node renderer on the island is a debug mode for now (`?hubRenderer=nodes`, or
  * `hubDebug.nodes()`): litByHub's light is translated (step 3: hubLit below, its
- * plain users and those with a node extension); the materials not yet translated (the
- * ground's look, the water, the props with their own patch...) are drawn by three's
+ * plain users and those with a node extension), the ground's look and the decals too
+ * (step 4: `ground`); the materials not yet translated (the water, the grass, the
+ * props with their own patch...) are drawn by three's
  * own conversion, their vertex colors raw, the remaining ShaderMaterials hidden
  * (`hideUntranslated`).
  */
@@ -121,8 +123,15 @@ export interface HubLitAlbedoIn {
   world: Node<"vec3">;
   /** The facet's world position (flat: vHubFacet) */
   facet: Node<"vec3">;
-  /** The facet's biome index (flat: vHubBiome) */
+  /**
+   * The fragment's biome (flat: vHubBiome; the one an extension before changed, a
+   * ground's join: hubBiomeAt)
+   */
   biome: Node<"float">;
+  /** The values so far (an extension before may have changed them; else 0, 0, 1) */
+  soft: Node<"float">;
+  swept: Node<"float">;
+  detail: Node<"float">;
 }
 
 /** What it may change (the others kept), as the GLSL hook's writable variables */
@@ -175,15 +184,24 @@ export interface HubNodeMaterials {
    * material (its node slots: the node renderer's conversion copies them)
    */
   wadeSprite(material: MeshBasicMaterial, uniforms: WadeUniforms): void;
-  /**
-   * hub-far.ts: litByHub's extension for the coarse island, its hole round the camera
-   * (the ground's look and the far water: step 4)
-   */
+  /** hub-far.ts: litByHub's extension for the coarse island, its hole round the camera */
   farHole(uniforms: FarHoleUniforms): HubLitExtra;
   /** hub-markers.ts: litByHub's extension for a pad, its glowing ring's waves */
   padLit(time: IUniform<number>): HubLitExtra;
   /** hub-fauna-track.ts: the creatures' hash of a foot into one pixel */
   faunaSeed(foot: IUniform<Vector2>): Material;
+  /**
+   * hub-ground.ts withHubGround: litByHub's extension for a ground material, the
+   * ground's look (its noise, its joins, its rock, its sands...), then the circuits'
+   * decals (hub-decals.ts)
+   */
+  ground(mode: HubGroundMode): HubLitExtra;
+  /** hub-far.ts: the far island's rivers and lakes (hub-water.ts FAR_WATER) */
+  farWater(): HubLitExtra;
+  /** hub-materials.ts withMaterialGrain: the pixel-art grain of marked faces */
+  grain(): HubLitExtra;
+  /** Extensions chained (hub/tsl/hub-lit.tsl.ts chainHubLit) */
+  chain(...extras: (HubLitExtra | undefined)[]): HubLitExtra;
 }
 
 let installed: HubNodeMaterials | null = null;

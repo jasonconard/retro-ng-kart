@@ -64,7 +64,8 @@ import type {
   WadeUniforms,
 } from "../hub-node-materials";
 import { hubWindHash } from "./hub-functions.tsl";
-import { hubLitMaterial } from "./hub-lit.tsl";
+import { farWaterLit, grainLit, groundLit } from "./hub-ground.tsl";
+import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
 
 /*
  * The TSL twins of the island's isolated materials (step 2 of the WebGPU migration),
@@ -468,4 +469,8 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   farHole: farHoleLit,
   padLit,
   faunaSeed: faunaSeedMaterial,
+  ground: groundLit,
+  farWater: farWaterLit,
+  grain: grainLit,
+  chain: chainHubLit,
 };

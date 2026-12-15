@@ -10,6 +10,7 @@ import {
   WebGLProgramParametersWithUniforms,
 } from "three";
 import { decalPatch, hubDecalsKey } from "./hub-decals";
+import { hubNodes } from "./hub-node-materials";
 import { IslandBiome } from "./island";
 import {
   hubBiomeSlotGlsl,
@@ -100,6 +101,11 @@ interface GroundLook {
  */
 const DUNE_WIND = (20 * Math.PI) / 180;
 const SAND_WIND = `vec2(${Math.cos(DUNE_WIND).toFixed(4)}, ${(-Math.sin(DUNE_WIND)).toFixed(4)})`;
+/** The same as numbers, rounded as the GLSL writes them (its TSL twin) */
+export const SAND_WIND_XY: readonly [number, number] = [
+  Number(Math.cos(DUNE_WIND).toFixed(4)),
+  Number((-Math.sin(DUNE_WIND)).toFixed(4)),
+];
 
 const NEUTRAL: GroundLook = {
   dry: [1.05, 1.04, 1],
@@ -324,7 +330,8 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
 const slots = <T>(make: () => T) =>
   Array.from({ length: hubBiomeSlots() }, make);
 
-const GROUND = {
+/** The ground's uniforms (the GLSL patch's; its TSL twin reads the same objects) */
+export const HUB_GROUND = {
   uHubGroundNoise: { value: makeNoise(256) },
   uGroundDry: { value: slots(() => new Color(1, 1, 1)) },
   uGroundLush: { value: slots(() => new Color(1, 1, 1)) },
@@ -345,38 +352,42 @@ const GROUND = {
  */
 export function setHubGroundBiomes(biomes: IslandBiome[]) {
   setHubBiomeCount(biomes.length);
-  if (GROUND.uGroundDry.value.length !== hubBiomeSlots()) {
-    GROUND.uGroundDry.value = slots(() => new Color(1, 1, 1));
-    GROUND.uGroundLush.value = slots(() => new Color(1, 1, 1));
-    GROUND.uGroundP.value = slots(() => new Vector4(0, 0, 0, 0));
-    GROUND.uGroundSpeck.value = slots(() => new Color(0.5, 0.5, 0.5));
-    GROUND.uGroundRock.value = slots(() => new Vector4(0.5, 0.5, 0.5, 0));
-    GROUND.uGroundQ.value = slots(() => new Vector4(0, 0, 0, 0));
-    GROUND.uGroundBase.value = slots(() => new Color(1, 1, 1));
+  if (HUB_GROUND.uGroundDry.value.length !== hubBiomeSlots()) {
+    HUB_GROUND.uGroundDry.value = slots(() => new Color(1, 1, 1));
+    HUB_GROUND.uGroundLush.value = slots(() => new Color(1, 1, 1));
+    HUB_GROUND.uGroundP.value = slots(() => new Vector4(0, 0, 0, 0));
+    HUB_GROUND.uGroundSpeck.value = slots(() => new Color(0.5, 0.5, 0.5));
+    HUB_GROUND.uGroundRock.value = slots(() => new Vector4(0.5, 0.5, 0.5, 0));
+    HUB_GROUND.uGroundQ.value = slots(() => new Vector4(0, 0, 0, 0));
+    HUB_GROUND.uGroundBase.value = slots(() => new Color(1, 1, 1));
   }
   biomes.forEach(({ id, color }, slot) => {
     const look: GroundLook = { ...NEUTRAL, ...LOOKS[id] };
     // (as the chunks' vertex colors: written as they are)
-    GROUND.uGroundBase.value[slot].setRGB(
+    HUB_GROUND.uGroundBase.value[slot].setRGB(
       color[0] / 255,
       color[1] / 255,
       color[2] / 255
     );
-    GROUND.uGroundDry.value[slot].setRGB(...look.dry);
-    GROUND.uGroundLush.value[slot].setRGB(...look.lush);
-    GROUND.uGroundP.value[slot].set(
+    HUB_GROUND.uGroundDry.value[slot].setRGB(...look.dry);
+    HUB_GROUND.uGroundLush.value[slot].setRGB(...look.lush);
+    HUB_GROUND.uGroundP.value[slot].set(
       look.patches,
       look.grain,
       look.ripples,
       look.specks
     );
-    GROUND.uGroundSpeck.value[slot].setRGB(...look.speck);
-    GROUND.uGroundRock.value[slot].set(...look.rock, look.strata);
-    GROUND.uGroundQ.value[slot].set(look.cracks, look.bands, 0, look.deep);
+    HUB_GROUND.uGroundSpeck.value[slot].setRGB(...look.speck);
+    HUB_GROUND.uGroundRock.value[slot].set(...look.rock, look.strata);
+    HUB_GROUND.uGroundQ.value[slot].set(look.cracks, look.bands, 0, look.deep);
   });
 }
 
-/** The `extra` of `litByHub` for a ground material, composed with another one */
+/**
+ * The `extra` of `litByHub` for a ground material, composed with another one. On a
+ * node renderer, its TSL twin too (`nodes`: the ground's look and the decals,
+ * hub/tsl/hub-ground.tsl.ts; another extension chained after them by the caller)
+ */
 export function withHubGround(
   mode: HubGroundMode,
   extra?: {
@@ -385,6 +396,7 @@ export function withHubGround(
   }
 ) {
   return {
+    nodes: hubNodes()?.ground(mode),
     key: `-ground-${mode}${hubDecalsKey()}${extra?.key ?? ""}`,
     patch: (shader: WebGLProgramParametersWithUniforms) => {
       groundPatch(shader, mode);
@@ -399,7 +411,7 @@ function groundPatch(
   shader: WebGLProgramParametersWithUniforms,
   mode: HubGroundMode
 ) {
-  Object.assign(shader.uniforms, GROUND);
+  Object.assign(shader.uniforms, HUB_GROUND);
   const plain = mode === "terrain";
   if (plain) {
     shader.vertexShader = shader.vertexShader

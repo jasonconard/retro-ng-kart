@@ -61,7 +61,7 @@ export function sharedUniform<T extends object>(
 export function sharedArray(
   name: string,
   source: GlslUniform<object[]>,
-  type: "vec4" | "vec3" | "vec2" = "vec4"
+  type: "vec4" | "vec3" | "vec2" | "color" = "vec4"
 ): UniformArrayNode<"vec4"> {
   const length = source.value.length;
   const node = uniformArray(source.value, type) as UniformArrayNode<"vec4">;
@@ -72,6 +72,44 @@ export function sharedArray(
       node.array = source.value;
     }
   });
+  return node;
+}
+
+/**
+ * One vec4 array gathering several groups of vectors (each uniform array is a uniform
+ * buffer of its own on a node renderer, 12 at most a stage: the ground's seven arrays
+ * by biome in one), refilled from the source objects each render (`read`: the same
+ * count each time; Color, Vector2/3/4 alike, padded with zeros)
+ */
+export function gatheredArray(
+  name: string,
+  read: () => readonly object[]
+): UniformArrayNode<"vec4"> {
+  const vectors = Array.from({ length: read().length }, () => new Vector4());
+  const node = uniformArray(vectors, "vec4") as UniformArrayNode<"vec4">;
+  node.setName(name);
+  node.setGroup(renderGroup);
+  const fill = () => {
+    const values = read();
+    for (const [k, vector] of vectors.entries()) {
+      const v = values[k] as {
+        r?: number;
+        g?: number;
+        b?: number;
+        x?: number;
+        y?: number;
+        z?: number;
+        w?: number;
+      };
+      if (v?.r === undefined) {
+        vector.set(v?.x ?? 0, v?.y ?? 0, v?.z ?? 0, v?.w ?? 0);
+      } else {
+        vector.set(v.r, v.g ?? 0, v.b ?? 0, 0);
+      }
+    }
+  };
+  fill();
+  node.onRenderUpdate(fill);
   return node;
 }
 
@@ -106,16 +144,34 @@ export function packedArray(
   return node;
 }
 
+/** How a followed texture is read: by gradients (textureGrad), in a layer (an array) */
+export interface TextureRead {
+  grad?: readonly [Node, Node];
+  layer?: Node;
+}
+
 /**
  * A texture sampler following the source (a fresh node per use: `sample(uv)`), its
- * name for the shaders
+ * name for the shaders. Its gradients and layer set on the node itself: three's
+ * `.grad()` and `.depth()` read a clone, which would neither follow the source nor
+ * keep the name (the clone, built first, holds the shared uniform)
  */
 export function followTexture(
   name: string,
   source: GlslUniform<Texture>
-): (uv: Node) => TextureNode {
-  return (uv) => {
+): (uv: Node, read?: TextureRead) => TextureNode {
+  return (uv, read) => {
     const node = texture(source.value, uv as never) as TextureNode;
+    const slots = node as unknown as {
+      gradNode: readonly Node[] | null;
+      depthNode: Node | null;
+    };
+    if (read?.grad) {
+      slots.gradNode = read.grad;
+    }
+    if (read?.layer) {
+      slots.depthNode = read.layer;
+    }
     node.setName(name);
     node.onRenderUpdate(() => source.value);
     return node;

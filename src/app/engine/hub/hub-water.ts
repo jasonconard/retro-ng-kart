@@ -41,17 +41,23 @@ import { IslandInfo } from "./island";
 export const WATER_TINTS = 3;
 
 /** Toon colors (linear): deep sea, open water, shallows, foam */
-const DEEP = "vec3(0.015, 0.13, 0.36)";
-const OPEN = "vec3(0.03, 0.27, 0.58)";
-const SHALLOW = "vec3(0.1, 0.55, 0.68)";
+const DEEP_RGB = [0.015, 0.13, 0.36] as const;
+const OPEN_RGB = [0.03, 0.27, 0.58] as const;
+const SHALLOW_RGB = [0.1, 0.55, 0.68] as const;
+const glslVec3 = (rgb: readonly number[]) => `vec3(${rgb.join(", ")})`;
+const DEEP = glslVec3(DEEP_RGB);
+const OPEN = glslVec3(OPEN_RGB);
+const SHALLOW = glslVec3(SHALLOW_RGB);
 /**
  * The rivers and lakes far away (hub-far.ts): their facets' own color (linear), the
  * open water's; the far ground's shader paints over it (`FAR_WATER`)
  */
 export const FAR_RIVER: [number, number, number] = [0.03, 0.27, 0.58];
 /** The shallows (linear): at their shallowest (the shore's edge), at their deepest */
-const FORD_EDGE = "vec3(0.4, 0.82, 0.72)";
-const FORD_LIMIT = "vec3(0.19, 0.66, 0.7)";
+const FORD_EDGE_RGB = [0.4, 0.82, 0.72] as const;
+const FORD_LIMIT_RGB = [0.19, 0.66, 0.7] as const;
+const FORD_EDGE = glslVec3(FORD_EDGE_RGB);
+const FORD_LIMIT = glslVec3(FORD_LIMIT_RGB);
 /**
  * The shore map's green (0..1, island1_map.py SHORE_WADE: 0 deep, 150 / 205 / 255
  * the levels 1..3): the shallows' color from FORD_IN[0] to FORD_IN[1] (all of it at
@@ -153,6 +159,29 @@ export const FAR_WATER = {
     uShoreUnit: WATER_UNIFORMS.uShoreUnit,
     uWaterTintBox: WATER_UNIFORMS.uWaterTintBox,
     uWaterTint: WATER_UNIFORMS.uWaterTint,
+  },
+  /**
+   * Its numbers, as the GLSL writes them (rounded alike: its TSL twin,
+   * hub/tsl/hub-ground.tsl.ts farWaterLit)
+   */
+  tones: {
+    deep: DEEP_RGB,
+    open: OPEN_RGB,
+    shallow: SHALLOW_RGB,
+    fordEdge: FORD_EDGE_RGB,
+    fordLimit: FORD_LIMIT_RGB,
+    shallowBand: SHALLOW_BAND,
+    openBand: OPEN_BAND,
+    tints: WATER_TINTS,
+    tintEdge: TINT_EDGE,
+    tintOpen: Number(TINT_OPEN.toFixed(2)),
+    fordIn: [Number(FORD_IN[0].toFixed(2)), Number(FORD_IN[1].toFixed(2))],
+    fordTone: [
+      Number(FORD_TONE[0].toFixed(2)),
+      Number(FORD_TONE[1].toFixed(2)),
+    ],
+    pebbles: Number(FAR_PEBBLES.toFixed(3)),
+    gain: Number(FAR_GAIN.toFixed(2)),
   },
   /** Before `main`: `vec3 hubFarWater(vec2 world)` (world x, y; linear) */
   glsl: /* glsl */ `

@@ -60,9 +60,10 @@ import {
  * chunks), the output linear (hub.service.ts): no conversion either way.
  *
  * Flat varyings: WebGL takes the triangle's last vertex, WGSL (WebGPU) its first.
- * The same on every vertex of a facet (the props' instances, the decks), alike;
- * a chunk's facet across two biomes may take the other one on WebGPU (`nodes`, the
- * WebGL 2 backend, is the GLSL's).
+ * The same on every vertex of a facet (the props' instances, the decks), alike; the
+ * chunks' facets made so too (chunks.ts flatFacets: their last vertex's biome and
+ * paint at all three, the WebGL look kept), a facet across two biomes the same on
+ * both.
  */
 
 type F = Node<"float">;
@@ -123,6 +124,24 @@ function instanceMatrixOf(builder: NodeBuilder, mesh: InstancedMesh): Node {
 }
 
 /**
+ * PART_VERTEX's hubModel (vertex): the model's matrix in the world, the instance's
+ * applied (`modelMatrix * instanceMatrix`), the mesh's when not instanced
+ */
+export const hubModel = Fn((builder: NodeBuilder) => {
+  const object = builder.object as InstancedMesh;
+  if (
+    object?.isInstancedMesh === true &&
+    (object.instanceMatrix as { isInstancedBufferAttribute?: boolean })
+      ?.isInstancedBufferAttribute === true
+  ) {
+    return modelWorldMatrix.mul(
+      instanceMatrixOf(builder, object) as Node<"mat4">
+    );
+  }
+  return modelWorldMatrix;
+}, "mat4") as unknown as () => Node<"mat4">;
+
+/**
  * LAMP_VERTEX's foot (vertex): the instance's origin in the world (`modelMatrix *
  * instanceMatrix * (0, 0, 0, 1)`), the mesh's when not instanced
  */
@@ -141,7 +160,7 @@ export const hubFoot = Fn((builder: NodeBuilder) => {
 }, "vec3") as unknown as () => V3;
 
 /** A varying passed on flat (the GLSL's `flat varying`) */
-function flat<T extends Node>(node: Node, name: string): T {
+export function flat<T extends Node>(node: Node, name: string): T {
   const out = varying(node as never, name);
   (
     out as unknown as {
@@ -184,10 +203,13 @@ export function chainHubLit(
         ? (input: HubLitAlbedoIn): HubLitAlbedoOut => {
             let out: HubLitAlbedoOut = {};
             for (const albedo of albedos) {
-              const given = {
+              const given: HubLitAlbedoIn = {
                 ...input,
                 albedo: out.albedo ?? input.albedo,
                 biome: out.biome ?? input.biome,
+                soft: out.soft ?? input.soft,
+                swept: out.swept ?? input.swept,
+                detail: out.detail ?? input.detail,
               };
               out = { ...out, ...albedo(given) };
             }
@@ -226,7 +248,17 @@ function litColor(extra: HubLitExtra | undefined): V4 {
     const albedo = decoded.xyz;
     const glow = decoded.w;
     // (the HUB_ALBEDO hook)
-    const out = extra?.albedo?.({ albedo, glow, world, facet, biome }) ?? {};
+    const out =
+      extra?.albedo?.({
+        albedo,
+        glow,
+        world,
+        facet,
+        biome,
+        soft: float(0),
+        swept: float(0),
+        detail: float(1),
+      }) ?? {};
     const lit = fn.hubLit(
       out.albedo ?? albedo,
       glow,

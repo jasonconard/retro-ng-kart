@@ -178,8 +178,8 @@ export class FarTerrain {
     geometry.computeBoundingSphere();
 
     setHubGroundBiomes(info.biomes);
-    // (a node renderer: litByHub's light and the hole, the ground's look and the far
-    // water left to step 4)
+    // (a node renderer: the far water, the ground's look and the decals, the hole)
+    const nodes = hubNodes();
     const material = litByHub(
       new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
       {
@@ -210,7 +210,11 @@ export class FarTerrain {
               );
           },
         }),
-        nodes: hubNodes()?.farHole(this.uniforms),
+        nodes: nodes?.chain(
+          nodes.farWater(),
+          nodes.ground("far"),
+          nodes.farHole(this.uniforms)
+        ),
       }
     );
     this.mesh = new Mesh(geometry, material);

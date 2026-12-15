@@ -168,6 +168,20 @@ interface RoadSamples {
   maxY: number;
 }
 
+/**
+ * A facet's flat attributes (its biome, painted or not: flat varyings) made the same
+ * at its three vertices, its last one's: the one a WebGL flat varying reads (its
+ * provoking vertex), so nothing changes there; WebGPU reads the first one, and a
+ * facet across two biomes would take the other one there (its weather, its look).
+ * The geometry's triangles one after the other (not indexed). In place
+ */
+export function flatFacets(values: number[]): number[] {
+  for (let k = 0; k + 2 < values.length; k += 3) {
+    values[k] = values[k + 1] = values[k + 2];
+  }
+  return values;
+}
+
 export class Chunks {
   private readonly chunks = new Map<number, Chunk>();
   /** The chunk being built, slice by slice (`building`) */
@@ -179,8 +193,7 @@ export class Chunks {
   } | null = null;
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    // (a node renderer: the light alone, the ground's look left to step 4)
-    { ...withHubGround("terrain"), nodes: {} }
+    withHubGround("terrain")
   );
   private readonly colors: Rgb[];
   /** Each vertex's biome (the weather's ground), filled with the positions */
@@ -216,8 +229,7 @@ export class Chunks {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
     }),
-    // (a node renderer: the light alone, the ground's look left to step 4)
-    { ...withHubGround("road"), nodes: {} }
+    withHubGround("road")
   );
   /** The rivers' and lakes' facets (HubWater's material: set before building) */
   waterMaterial: Material | null = null;
@@ -606,11 +618,11 @@ export class Chunks {
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
     geometry.setAttribute(
       "hubBiome",
-      new Float32BufferAttribute(this.vertexBiomes, 1)
+      new Float32BufferAttribute(flatFacets(this.vertexBiomes), 1)
     );
     geometry.setAttribute(
       "hubPlain",
-      new Float32BufferAttribute(this.vertexPlain, 1)
+      new Float32BufferAttribute(flatFacets(this.vertexPlain), 1)
     );
     geometry.setAttribute(
       "hubBank",
@@ -916,7 +928,7 @@ export class Chunks {
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
     geometry.setAttribute(
       "hubBiome",
-      new Float32BufferAttribute(this.vertexBiomes, 1)
+      new Float32BufferAttribute(flatFacets(this.vertexBiomes), 1)
     );
     geometry.computeBoundingSphere();
     return new Mesh(geometry, this.ribbonMaterial);

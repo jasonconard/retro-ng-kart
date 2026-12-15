@@ -11,6 +11,7 @@ import {
   WebGLProgramParametersWithUniforms,
 } from "three";
 import { GRAIN_ALONG } from "../world/lowpoly";
+import { HubLitExtra, hubNodes } from "./hub-node-materials";
 
 /**
  * Pixel-art materials on Gorge rouage's decor (its machinery, places and mine: the
@@ -45,7 +46,9 @@ export const MATERIAL = {
 
 /** The image (gorge_textures.py), the motifs' side (texels) and count */
 const IMAGE = "assets/hub/textures/gorge-materials.png";
-const SIDE = 32;
+/** The motifs' side (texels) */
+export const GRAIN_SIDE = 32;
+const SIDE = GRAIN_SIDE;
 const LAYERS = 6;
 /** A texel's size on the faces (world px) */
 export const GRAIN_PX = 0.6;
@@ -141,16 +144,25 @@ export function disposeHubMaterials() {
 /**
  * The grain on a prop material drawing variant parts (PART_VERTEX's: its `hubModel`
  * and `// HUB_VERTEX`): chained after its own patch, the motions of its parts
- * whatever they are (read from the model at rest)
+ * whatever they are (read from the model at rest). On a node renderer, its TSL twin
+ * chained after the patch's own (`nodes`; none: the material's colors raw there, as
+ * the patch's)
  */
 export function withMaterialGrain(extra: {
   key: string;
   patch: (shader: WebGLProgramParametersWithUniforms) => void;
+  nodes?: HubLitExtra;
 }): {
   key: string;
   patch: (shader: WebGLProgramParametersWithUniforms) => void;
+  nodes?: HubLitExtra;
 } {
+  const nodes = hubNodes();
   return {
+    nodes:
+      nodes && extra.nodes
+        ? nodes.chain(extra.nodes, nodes.grain())
+        : extra.nodes,
     key: `${extra.key}-grain`,
     patch: (shader) => {
       extra.patch(shader);

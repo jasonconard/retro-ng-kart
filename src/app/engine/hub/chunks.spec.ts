@@ -1,5 +1,6 @@
 import { Group, Mesh } from "three";
-import { CHUNK, Chunks, chunkSpans } from "./chunks";
+import { CHUNK, Chunks, chunkSpans, flatFacets } from "./chunks";
+import { ATTR_WATER } from "./island";
 import type { Island } from "./island";
 
 /** A flat meadow of 3 × 3 chunks, all loaded, one road across it */
@@ -97,6 +98,36 @@ describe("Chunks", () => {
     const box = last?.geometry.boundingBox;
     expect(box?.max.x).toBe(63 * 16);
     expect(box?.min.y).toBe(-CHUNK * 16);
+    chunks.dispose();
+  });
+
+  it("gives a facet one biome and one paint at its three vertices (flat on WebGL and WebGPU alike)", () => {
+    expect(flatFacets([1, 2, 3, 4, 4, 5])).toEqual([3, 3, 3, 5, 5, 5]);
+    // (two biomes in stripes, ponds: shore facets whose corners differ)
+    const island = fakeIsland();
+    island.info.biomes.push({
+      id: "forest",
+      name: "Forêt",
+      color: [40, 110, 50],
+      ground: 0.8,
+    });
+    island.pointAttr = (i: number, j: number) =>
+      (Math.floor(i / 3) % 2) | ((i + 2 * j) % 7 === 0 ? ATTR_WATER : 0);
+    const parent = new Group();
+    const chunks = new Chunks(island, parent, 1, 1, 0);
+    chunks.update(x, y, Infinity);
+    const seen = new Set<number>();
+    for (const mesh of meshes(parent)) {
+      for (const name of ["hubBiome", "hubPlain"]) {
+        const values = mesh.geometry.getAttribute(name).array;
+        for (let k = 0; k < values.length; k += 3) {
+          expect(values[k], name).toBe(values[k + 2]);
+          expect(values[k + 1], name).toBe(values[k + 2]);
+          seen.add(values[k]);
+        }
+      }
+    }
+    expect(seen.has(0) && seen.has(1)).toBe(true);
     chunks.dispose();
   });
 

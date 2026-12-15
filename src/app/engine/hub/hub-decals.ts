@@ -348,6 +348,23 @@ export function hubDecalsKey(): string {
     : "";
 }
 
+/** The decals as their shaders compile them in (their TSL twin reads them alike) */
+export interface HubDecalsLayout {
+  count: number;
+  pageCount: number;
+  /** Each decal's page, and its flags (by index) */
+  pages: readonly number[];
+  soft: readonly boolean[];
+  swept: readonly boolean[];
+  smooth: readonly boolean[];
+  crisp: readonly boolean[];
+}
+
+/** The decals now (read while a ground material's shaders are built) */
+export function hubDecalsLayout(): HubDecalsLayout {
+  return { count, pageCount, pages, soft, swept, smooth, crisp };
+}
+
 /**
  * A decal's colour at its texel point `dPx` (texels of its image): its page's nearest
  * texel (pixel art), or, `smooth`, its 4 texels around mixed by their alpha (the
