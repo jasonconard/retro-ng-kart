@@ -1,0 +1,630 @@
+import type { MeshBasicMaterial } from "three";
+import {
+  Discard,
+  Fn,
+  If,
+  abs,
+  attribute,
+  cameraPosition,
+  cameraProjectionMatrix,
+  cameraViewMatrix,
+  clamp,
+  cross,
+  dFdx,
+  dFdy,
+  distance,
+  dot,
+  float,
+  floor,
+  fract,
+  fwidth,
+  int,
+  length,
+  max,
+  min,
+  mix,
+  mod,
+  modelWorldMatrix,
+  modelWorldMatrixInverse,
+  normalize,
+  positionGeometry,
+  positionLocal,
+  positionWorld,
+  reflect,
+  select,
+  sign,
+  sin,
+  smoothstep,
+  step,
+  texture,
+  varying,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+// (three's values from three/webgpu, not "three": this chunk keeps to the node build)
+import { DoubleSide } from "three/webgpu";
+import type { Node, NodeBuilder, UniformArrayNode } from "three/webgpu";
+import { GORGE_MIST } from "../hub-mist";
+import type {
+  HubShaderMaterial,
+  MistUniforms,
+  WakeUniforms,
+  WaterNodeOptions,
+} from "../hub-node-materials";
+import { WAKE_PIXELS } from "../hub-wake";
+import { WATER_TSL } from "../hub-water";
+import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
+import { SHORE_EMPTY } from "./hub-ground.tsl";
+import { shaderTwin, uniformOf } from "./hub-materials.tsl";
+import {
+  followTexture,
+  followUniform,
+  gatheredArray,
+  sharedUniform,
+} from "./tsl-bind";
+
+/*
+ * The island's water, its wake and its mist in TSL (step 5 of the WebGPU migration),
+ * line for line the math of their GLSL (kept for the WebGLRenderer):
+ *
+ * - waterNodes (hub-water.ts waterMaterial: VERTEX, FRAGMENT): the sea's waves
+ *   rolling with the wind (calmed round the kart), the bands by the shore map, the
+ *   tinted lakes, the shallows and their pebbles, the foam (the shore's line, the
+ *   wave line, the open water's cells, the crests), the two flat tones and the
+ *   glints; the plane's hole round the waves' grid. In its basic material's node
+ *   slots (colorNode, positionNode), the scene's fog three's own, as the GLSL's;
+ * - wakeMaterial (hub-wake.ts): the ribbon's V, read at the center of its pixel-art
+ *   cell by the derivatives;
+ * - mistMaterial (hub-mist.ts gorgeMistMaterial): the sheets lifted off the canyon's
+ *   floor, faded by the rock, the camera, the fog and the range, torn by the noise.
+ *
+ * WGSL's uniformity: the implicit texture reads and the derivatives all at the top
+ * of the fragment, before any discard (taken last), the branches as selects.
+ */
+
+type F = Node<"float">;
+type V2 = Node<"vec2">;
+type V3 = Node<"vec3">;
+type V4 = Node<"vec4">;
+
+const v3 = (rgb: readonly number[]) => vec3(rgb[0], rgb[1], rgb[2]);
+
+// ---- hub-water.ts ----
+
+/** COMMON_GLSL's waterHash: a hash of a 2D point, 0..1 (pure: shared safely) */
+export const waterHash = Fn(([p]: [V2]) =>
+  fract(sin(dot(p, vec2(127.1, 311.7))).mul(43_758.5453))
+).setLayout({
+  name: "waterHash",
+  type: "float",
+  inputs: [{ name: "p", type: "vec2" }],
+}) as unknown as (p: Node) => F;
+
+/** COMMON_GLSL's waterNoise: a smooth value noise (pure: shared safely) */
+export const waterNoise = Fn(([p]: [V2]) => {
+  const i = floor(p).toVar();
+  const f = fract(p).toVar();
+  f.assign(f.mul(f).mul(vec2(3).sub(f.mul(2))));
+  return mix(
+    mix(waterHash(i), waterHash(i.add(vec2(1, 0))), f.x),
+    mix(waterHash(i.add(vec2(0, 1))), waterHash(i.add(vec2(1, 1))), f.x),
+    f.y
+  );
+}).setLayout({
+  name: "waterNoise",
+  type: "float",
+  inputs: [{ name: "p", type: "vec2" }],
+}) as unknown as (p: Node) => F;
+
+/** The water's own uniforms (WATER_UNIFORMS), as nodes */
+interface WaterInputs {
+  time: F;
+  /** The shore map read at a world point (its red and green) */
+  shore: (world: V2) => V4;
+  unit: F;
+  far: F;
+  calm: V4;
+  /** The tinted waters' boxes, then their colours (one uniform buffer) */
+  tints: UniformArrayNode<"vec4">;
+}
+
+function waterInputs(): WaterInputs {
+  const U = WATER_TSL.uniforms;
+  const map = followTexture("uShore", {
+    get value() {
+      return U.uShore.value ?? SHORE_EMPTY;
+    },
+  });
+  const scale = sharedUniform("uShoreScale", U.uShoreScale) as V2;
+  const offset = sharedUniform("uShoreOffset", U.uShoreOffset) as V2;
+  return {
+    time: followUniform("uWaterTime", U.uWaterTime),
+    shore: (world) =>
+      map(
+        vec2(world.x, world.y.negate()).mul(scale).add(offset)
+      ) as unknown as V4,
+    unit: followUniform("uShoreUnit", U.uShoreUnit),
+    far: followUniform("uWaveFar", U.uWaveFar),
+    calm: sharedUniform("uWaveCalm", U.uWaveCalm) as V4,
+    tints: gatheredArray("uWaterTints", () => [
+      ...U.uWaterTintBox.value,
+      ...U.uWaterTint.value,
+    ]),
+  };
+}
+
+/** COMMON_GLSL's waterShore: the distance to the shore (px: + in the water) */
+function waterShore(inputs: WaterInputs, world: V2): F {
+  return inputs.shore(world).x.mul(255).sub(128).mul(inputs.unit);
+}
+
+/** COMMON_GLSL's waterWaves: the waves' height (-1..1), rolling with the wind */
+function waterWaves(p: V2, t: F, d0: V2): F {
+  const d1 = vec2(
+    d0.x.mul(0.87).sub(d0.y.mul(0.5)),
+    d0.x.mul(0.5).add(d0.y.mul(0.87))
+  );
+  const d2 = vec2(
+    d0.x.mul(0.82).add(d0.y.mul(0.57)),
+    d0.x.negate().mul(0.57).add(d0.y.mul(0.82))
+  );
+  return sin(dot(p, d0).mul(0.024).sub(t.mul(1.5)))
+    .mul(0.55)
+    .add(sin(dot(p, d1).mul(0.041).sub(t.mul(2.1)).add(1.3)).mul(0.3))
+    .add(sin(dot(p, d2).mul(0.067).sub(t.mul(2.7)).add(4.1)).mul(0.15));
+}
+
+/**
+ * VERTEX's waves (WATER_WAVES): the vertex lowered in the troughs (local units, in
+ * the position's slot) and the crest passed on (vWaterCrest)
+ */
+function waterWaved(inputs: WaterInputs): { position: V3; crest: F } {
+  const T = WATER_TSL.tones;
+  const { wind } = hubTsl().uniforms;
+  const windDir = wind.uWindDir as V2;
+  const world = modelWorldMatrix.mul(vec4(positionGeometry, 1))
+    .xyz as unknown as V3;
+  const depth = smoothstep(10, 140, waterShore(inputs, world.xy));
+  const fade = float(1).sub(
+    smoothstep(
+      inputs.far.mul(0.6),
+      inputs.far,
+      distance(world.xy, cameraPosition.xy)
+    )
+  );
+  const calm = float(1).sub(
+    inputs.calm.z.mul(
+      float(1).sub(
+        smoothstep(
+          T.waveCalm[0],
+          T.waveCalm[1],
+          distance(world.xy, inputs.calm.xy)
+        )
+      )
+    )
+  );
+  const amp = float(T.waveHeight)
+    .mul(float(0.25).add(min(wind.uWindStrength, 1.6).mul(0.75)))
+    .mul(depth)
+    .mul(fade)
+    .mul(calm)
+    .toVar();
+  const h = waterWaves(world.xy, inputs.time, windDir).toVar();
+  // (only under the sea's level: never through a lake or a river near sea level)
+  const drop = h.sub(1).mul(amp);
+  const position = positionLocal.add(
+    modelWorldMatrixInverse.mul(vec4(0, 0, drop, 0)).xyz
+  ) as unknown as V3;
+  return { position, crest: h.mul(step(0.01, amp)) };
+}
+
+/** FRAGMENT: the water's color (the light applied: the basic pipeline adds none) */
+function waterColor(
+  inputs: WaterInputs,
+  crestNode: F,
+  options: WaterNodeOptions
+): V4 {
+  const T = WATER_TSL.tones;
+  const hole = options.hole;
+  const holeCenter = hole
+    ? (uniformOf<V2>("uWaterHoleCenter", { value: hole.center }) as V2)
+    : null;
+  const holeHalf = hole ? uniformOf<F>("uWaterHoleHalf", hole.half) : null;
+  return Fn((builder: NodeBuilder) => {
+    // (its own functions: a layout function's uniforms declared once per backend)
+    const { uniforms } = hubTsl();
+    const fn = hubBuildFunctions();
+    const L = uniforms.light;
+    const windDir = uniforms.wind.uWindDir as V2;
+    const sunDir = L.uSunDir as V3;
+    const sunColor = L.uSunColor as V3;
+    const night = L.uNight;
+    const vertexShore =
+      options.vertexShore && builder.geometry?.hasAttribute("hubShore");
+    const shoreAttr = (vertexShore
+      ? varying(attribute("hubShore", "vec2"), "vWaterShore")
+      : vec2(0)) as unknown as V2;
+    const crest = (options.waves
+      ? varying(crestNode as never, "vWaterCrest")
+      : float(0)) as unknown as F;
+    const world = positionWorld as unknown as V3;
+    const wP = world.xy.toVar() as unknown as V2;
+    const wT = inputs.time;
+    // (rivers, lakes: the distance to their drawn waterline near it, the shore map beyond)
+    const wD = mix(waterShore(inputs, wP), shoreAttr.x, shoreAttr.y).toVar();
+    const wWob = waterNoise(wP.mul(0.012).add(wT.mul(0.05)))
+      .sub(0.5)
+      .mul(30)
+      .add(
+        waterNoise(wP.mul(0.05).sub(wT.mul(0.1)))
+          .sub(0.5)
+          .mul(8)
+      )
+      .toVar();
+    const wAa = max(fwidth(wD), 0.5).toVar();
+    // The bands: shallows by the shore, open water, the deep sea far out
+    const wShallow = smoothstep(
+      float(T.shallowBand).sub(wAa),
+      float(T.shallowBand).add(wAa),
+      wD.add(wWob)
+    ).toVar();
+    const wDeep = smoothstep(
+      float(T.openBand).sub(wAa.mul(4)),
+      float(T.openBand).add(wAa.mul(4)),
+      wD.add(wWob.mul(3))
+    ).toVar();
+    const wCol = mix(v3(T.shallow), v3(T.open), wShallow).toVar();
+    wCol.assign(mix(wCol, v3(T.deep), wDeep));
+    // (a lake of another tint: inside its box)
+    const wMap = vec2(wP.x, wP.y.negate()).toVar() as unknown as V2;
+    const wTintGlow = vec3(0).toVar();
+    for (let k = 0; k < T.tints; k++) {
+      const box = inputs.tints.element(int(k) as never) as unknown as V4;
+      const tint = inputs.tints.element(
+        int(T.tints + k) as never
+      ) as unknown as V4;
+      const wBox = smoothstep(
+        vec2(0),
+        vec2(T.tintEdge),
+        min(wMap.sub(box.xy), box.zw.sub(wMap))
+      ).toVar() as unknown as V2;
+      const wTint = wBox.x.mul(wBox.y).toVar();
+      wCol.assign(
+        mix(wCol, tint.xyz.mul(mix(float(1), T.tintOpen, wShallow)), wTint)
+      );
+      wTintGlow.addAssign(tint.xyz.mul(tint.w.mul(wTint)));
+    }
+    // The shallows: lighter the shallower, the bed's pebbles through them, easing
+    // into the deep water
+    const wFordG = inputs
+      .shore(wP.add(vec2(wWob, wWob.negate()).mul(0.35)))
+      .y.toVar();
+    const wFord = smoothstep(T.fordIn[0], T.fordIn[1], wFordG);
+    const wFordCol = mix(
+      v3(T.fordLimit),
+      v3(T.fordEdge),
+      smoothstep(T.fordTone[0], T.fordTone[1], wFordG)
+    )
+      .mul(
+        float(1).sub(float(T.pebbles).mul(step(0.6, waterNoise(wP.mul(0.09)))))
+      )
+      .toVar();
+    wCol.assign(mix(wCol, wFordCol, wFord));
+    // The foam: a line on the shore, a wave line coming in and going back
+    const wLap = float(0.5)
+      .add(sin(wT.mul(1.1).add(waterNoise(wP.mul(0.004)).mul(6))).mul(0.5))
+      .toVar();
+    const wLine = float(11).add(wLap.mul(16));
+    const wFoam = float(1).sub(
+      smoothstep(
+        float(3.5).sub(wAa),
+        float(3.5).add(wAa),
+        wD.add(wWob.mul(0.15))
+      )
+    );
+    const wRing = float(1)
+      .sub(
+        smoothstep(
+          float(1.6).sub(wAa),
+          float(1.6).add(wAa),
+          abs(wD.add(wWob.mul(0.2)).sub(wLine))
+        )
+      )
+      .mul(step(0.35, waterNoise(wP.mul(0.03).add(wT.mul(0.07)))))
+      .mul(float(1).sub(wLap.mul(0.6)));
+    // Foam patterns on the open water: cell edges drifting with the wind, broken
+    const wQ = wP.mul(0.0085).sub(windDir.mul(wT).mul(0.05)).toVar();
+    const wCell = floor(wQ).toVar();
+    const wFr = fract(wQ).toVar();
+    const wF1 = float(8).toVar();
+    const wF2 = float(8).toVar();
+    for (let y = -1; y <= 1; y++) {
+      for (let x = -1; x <= 1; x++) {
+        const o = vec2(x, y);
+        const h = vec2(
+          waterHash(wCell.add(o)),
+          waterHash(wCell.add(o).add(17.3))
+        );
+        const moved = float(0.5).add(
+          sin(wT.mul(0.4).add(h.mul(6.2831))).mul(0.4)
+        );
+        const d = length(o.add(moved).sub(wFr)).toVar();
+        // (the GLSL's if / else if: the nearest two kept)
+        wF2.assign(select(d.lessThan(wF1), wF1, min(wF2, d)));
+        wF1.assign(min(wF1, d));
+      }
+    }
+    const wEdge = wF2.sub(wF1).toVar();
+    const wEdgeAa = max(fwidth(wEdge), 0.01).toVar();
+    const wPattern = float(1)
+      .sub(
+        smoothstep(float(0.035).sub(wEdgeAa), float(0.035).add(wEdgeAa), wEdge)
+      )
+      .mul(step(0.55, waterNoise(wP.mul(0.004).add(3))))
+      .mul(0.45)
+      .mul(smoothstep(30, 90, wD));
+    // Foam on the waves' crests
+    const wCrest = smoothstep(
+      0.62,
+      0.66,
+      crest.add(waterNoise(wP.mul(0.04)).sub(0.5).mul(0.3))
+    );
+    const wAll = max(
+      max(wFoam, wRing),
+      max(wPattern.mul(float(1).sub(wDeep.mul(0.5))), wCrest)
+    ).toVar();
+    // Two flat tones: the faces toward the sun lighter, a glint where it reflects
+    const wN = normalize(cross(dFdx(world), dFdy(world))).toVar();
+    wN.assign(wN.mul(sign(wN.z)));
+    const wSunFlat = normalize(sunDir.xy.add(vec2(0.0001)));
+    const wTone = float(0.8).add(
+      smoothstep(-0.03, 0.03, dot(wN.xy, wSunFlat)).mul(0.2)
+    );
+    const wView = normalize(cameraPosition.sub(world));
+    const wGlint = step(0.985, dot(reflect(sunDir.negate(), wN), wView))
+      .mul(step(0.6, waterNoise(wP.mul(0.08).add(wT.mul(0.6)))))
+      .mul(float(1).sub(night));
+    const wLight = (L.uAmbient as V3)
+      .add(sunColor.mul(max(sunDir.z, 0)).mul(wTone))
+      .add((L.uMoonColor as V3).mul(max((L.uMoonDir as V3).z, 0)))
+      .add(fn.hubGlowAt(world, night))
+      .toVar();
+    const wOut = wCol.mul(wLight).mul(1.15).toVar();
+    const wFoamCol = vec3(0.95, 0.98, 1).mul(
+      max(wLight, vec3(float(0.25).add(night.mul(0.15))))
+    );
+    wOut.assign(mix(wOut, wFoamCol, wAll));
+    wOut.addAssign(sunColor.mul(wGlint).mul(0.9));
+    wOut.addAssign(
+      wTintGlow.mul(night.mul(T.tintGlow)).mul(float(1).sub(wAll))
+    );
+    // (the plane beyond: nothing in the waves' square; taken last, after the
+    // derivatives: WGSL's uniformity)
+    if (holeCenter && holeHalf) {
+      const wHole = abs(world.xy.sub(holeCenter));
+      If(max(wHole.x, wHole.y).lessThan(holeHalf), () => {
+        Discard();
+      });
+    }
+    return vec4(wOut, 1);
+  }, "vec4")() as unknown as V4;
+}
+
+/**
+ * The water's look on its basic material (its node slots: the node renderer's
+ * conversion copies them; a WebGLRenderer ignores them, its onBeforeCompile instead)
+ */
+export function waterNodes(
+  material: MeshBasicMaterial,
+  options: WaterNodeOptions
+) {
+  const inputs = waterInputs();
+  const waved = options.waves ? waterWaved(inputs) : null;
+  const slots = material as unknown as {
+    colorNode: Node | null;
+    positionNode: Node | null;
+  };
+  slots.colorNode = waterColor(inputs, waved?.crest ?? float(0), options);
+  slots.positionNode = waved?.position ?? null;
+  material.needsUpdate = true;
+}
+
+// ---- hub-wake.ts ----
+
+/** The wake's GLSL bayer2 (mod: GLSL's, floored, as three's tsl_mod) */
+function bayer2(p: V2): F {
+  return mod(p.x.mul(2).add(p.y.mul(3)), 4);
+}
+
+function bayer4(p: V2): F {
+  const q = mod(p, vec2(4)).toVar() as unknown as V2;
+  return bayer2(mod(q, vec2(2)) as unknown as V2)
+    .mul(4)
+    .add(bayer2(floor(q.div(2)) as unknown as V2))
+    .add(0.5)
+    .div(16);
+}
+
+/**
+ * The wake's ribbon: vWake (x across, y the distance driven, z the fade, w along
+ * from the kart) read at the center of its pixel-art cell (the derivatives of the
+ * world position), the V's arms, the inner dashes, the stirred water and ripples
+ */
+export function wakeMaterial(
+  uniforms: WakeUniforms
+): HubShaderMaterial<WakeUniforms> {
+  const uTime = uniformOf<F>("uTime", uniforms.uTime);
+  const fragment = Fn(() => {
+    const vWake = varying(attribute("aWake", "vec4"), "vWake") as unknown as V4;
+    const vWorld = (positionWorld as unknown as V3).xy;
+    const cell = floor(vWorld.mul(WAKE_PIXELS)).toVar() as unknown as V2;
+    const off = cell.add(0.5).div(WAKE_PIXELS).sub(vWorld).toVar();
+    const dx = dFdx(vWorld).toVar();
+    const dy = dFdy(vWorld).toVar();
+    // (the derivatives out of the branch: WGSL's uniformity)
+    const wx = dFdx(vWake).toVar();
+    const wy = dFdy(vWake).toVar();
+    const det = dx.x.mul(dy.y).sub(dy.x.mul(dx.y)).toVar();
+    const a = off.x.mul(dy.y).sub(dy.x.mul(off.y)).div(det);
+    const b = dx.x.mul(off.y).sub(off.x.mul(dx.y)).div(det);
+    const w = select(
+      abs(det).greaterThan(1e-9),
+      vWake.add(wx.mul(a)).add(wy.mul(b)),
+      vWake
+    ).toVar() as unknown as V4;
+    const across = abs(w.x).toVar();
+    const fade = clamp(w.z, 0, 1).toVar();
+    const wobble = sin(w.y.mul(0.9).add(uTime.mul(6)).add(sign(w.x).mul(1.7)))
+      .mul(0.07)
+      .toVar();
+    // The arms: a white line along each edge, thicker near the kart, broken up as it fades
+    const thick = mix(float(0.1), float(0.2), fade).toVar();
+    const edge = float(0.84).add(wobble).toVar();
+    const arm = step(abs(across.sub(edge)), thick);
+    // A thinner inner line, in dashes
+    const inner = step(
+      abs(across.sub(float(0.6).add(wobble.mul(0.6)))),
+      0.05
+    ).mul(
+      step(
+        0.45,
+        fract(w.y.mul(0.11).sub(uTime.mul(0.4)).add(sign(w.x).mul(0.3)))
+      )
+    );
+    // Between the arms: the water stirred, lighter, crossed by ripples
+    const stirred = step(across, edge.sub(thick)).toVar();
+    const ripple = stirred
+      .mul(step(0.82, sin(w.y.mul(0.55).sub(uTime.mul(7)).add(across.mul(4)))))
+      .toVar();
+    const dither = bayer4(cell);
+    const lines = max(arm, inner.mul(0.8))
+      .mul(step(dither, fade.mul(2.6)))
+      .toVar();
+    const alpha = max(
+      lines.mul(0.92),
+      stirred.mul(ripple.mul(0.22).add(0.2)).mul(min(1, fade.mul(1.5)))
+    ).toVar();
+    If(alpha.lessThan(0.01), () => {
+      Discard();
+    });
+    const color = mix(
+      vec3(0.62, 0.95, 0.95),
+      vec3(0.96, 1, 1),
+      max(lines, ripple)
+    );
+    // (the tip under the kart: faded in over its first px)
+    return vec4(color, alpha.mul(smoothstep(0.5, 3, w.w)));
+  })();
+  const material = shaderTwin(uniforms, null, fragment, "hub-wake");
+  material.transparent = true;
+  material.depthWrite = false;
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -1;
+  material.polygonOffsetUnits = -4;
+  return material;
+}
+
+// ---- hub-mist.ts ----
+
+/**
+ * Gorge rouage's mist sheets: each vertex lifted off the canyon's floor (mistInfo:
+ * floor, rock, zone, the sheet's place), swelling slowly, its alpha faded before
+ * the rock, toward its top, near the camera, in the fog and toward the range, lit by
+ * the sky; the fragment torn by the drifting noise. `sheet`: a sheet's alpha at full
+ * mist (the profile's sheets)
+ */
+export function mistMaterial(
+  uniforms: MistUniforms,
+  sheet: number
+): HubShaderMaterial<MistUniforms> {
+  const M = GORGE_MIST;
+  const uAmount = uniformOf<F>("uAmount", uniforms["uAmount"]);
+  const uLift = uniformOf<F>("uLift", uniforms["uLift"]);
+  const uThick = uniformOf<F>("uThick", uniforms["uThick"]);
+  const uHubTime = uniformOf<F>("uHubTime", uniforms["uHubTime"]);
+  const uCamera = uniformOf<V3>("uCamera", uniforms["uCamera"]);
+  const uFog = uniformOf<V2>("uFog", uniforms["uFog"]);
+  const uRange = uniformOf<V2>("uRange", uniforms["uRange"]);
+  const uHorizon = uniformOf<V3>("uHorizon", uniforms["uHorizon"]);
+  const uAmbient = uniformOf<V3>("uAmbient", uniforms["uAmbient"]);
+  const uSunColor = uniformOf<V3>("uSunColor", uniforms["uSunColor"]);
+  const uSunDir = uniformOf<V3>("uSunDir", uniforms["uSunDir"]);
+  const noise = uniforms["uNoise"];
+
+  // (vertex)
+  const info = attribute("mistInfo", "vec4") as unknown as V4;
+  const t = info.w;
+  const position = positionGeometry as unknown as V3;
+  // (a slow swell along the sheet)
+  const swell = sin(
+    position.x.mul(0.0041).add(uHubTime.mul(0.13)).add(t.mul(5))
+  )
+    .mul(5)
+    .mul(sin(position.y.mul(0.0033).sub(uHubTime.mul(0.09))));
+  const w = vec3(
+    position.xy,
+    info.x.add(uLift).add(uThick.mul(t)).add(swell)
+  ).toVar() as unknown as V3;
+  const d = distance(w, uCamera).toVar();
+  const alpha = smoothstep(M.rockSoft[0], M.rockSoft[1], w.z.sub(info.y))
+    .mul(info.z)
+    // (thinner toward its top)
+    .mul(mix(float(1), M.top, t))
+    .mul(smoothstep(M.near[0], M.near[1], d))
+    .mul(
+      float(1).sub(smoothstep(uFog.x, max(uFog.x.add(1), uFog.y.mul(0.6)), d))
+    )
+    .mul(float(1).sub(smoothstep(uRange.x, uRange.y, d)));
+  const vAlpha = varying(
+    alpha.mul(uAmount).mul(sheet),
+    "vAlpha"
+  ) as unknown as F;
+  // (the sky's light: its horizon, the ambient, the sun brighter toward it; the
+  // power written out: x^5 of a base >= 0)
+  const view = normalize(w.sub(uCamera));
+  const g = max(dot(view, uSunDir), 0).toVar();
+  const glow = g.mul(g).mul(g).mul(g).mul(g);
+  const vColor = varying(
+    min(
+      vec3(1),
+      uHorizon
+        .mul(0.85)
+        .add(uAmbient.mul(0.45))
+        .add(uSunColor.mul(float(0.3).add(t.mul(0.2)).add(glow.mul(1.1))))
+    ),
+    "vColor"
+  ) as unknown as V3;
+  const vUv = varying(vec3(w.xy, t), "vUv") as unknown as V3;
+  const vertex = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(w, 1)));
+
+  // (fragment)
+  const fragment = Fn(() => {
+    // (drifting down the canyon: the scene's y is the map's -y)
+    const drift = vec2(M.drift[0], -M.drift[1]).mul(uHubTime).toVar();
+    const p = vUv.xy.sub(drift).toVar();
+    const read = (uv: Node) => {
+      const node = texture(noise.value, uv as never);
+      node.onObjectUpdate(() => noise.value);
+      return node as unknown as V4;
+    };
+    const n = read(p.div(M.scales[0]).add(vUv.z.mul(0.37)))
+      .x.mul(0.6)
+      .add(
+        read(p.sub(drift.mul(0.6)).div(M.scales[1]).add(vUv.z.mul(0.71))).x.mul(
+          0.4
+        )
+      );
+    const a = min(0.9, vAlpha.mul(smoothstep(0.22, 0.72, n))).toVar();
+    If(a.lessThan(0.003), () => {
+      Discard();
+    });
+    return vec4(vColor, a);
+  })();
+  const material = shaderTwin(uniforms, vertex, fragment, "hub-mist");
+  material.transparent = true;
+  material.depthWrite = false;
+  material.side = DoubleSide;
+  material.forceSinglePass = true;
+  return material;
+}

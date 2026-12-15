@@ -14,6 +14,7 @@ import {
   Vector4,
 } from "three";
 import { HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT } from "./hub-light";
+import { hubNodes } from "./hub-node-materials";
 import { HUB_WIND } from "./hub-wind";
 import { IslandInfo } from "./island";
 
@@ -209,6 +210,32 @@ vec3 hubFarWater(vec2 world) {
 `,
 };
 
+/**
+ * The near water's uniforms and numbers for its TSL twin (hub/tsl/hub-water.tsl.ts
+ * waterNodes: the same math as VERTEX and FRAGMENT below, line for line)
+ */
+export const WATER_TSL = {
+  uniforms: WATER_UNIFORMS,
+  tones: {
+    deep: DEEP_RGB,
+    open: OPEN_RGB,
+    shallow: SHALLOW_RGB,
+    fordEdge: FORD_EDGE_RGB,
+    fordLimit: FORD_LIMIT_RGB,
+    fordIn: FORD_IN,
+    fordTone: FORD_TONE,
+    pebbles: FORD_PEBBLES,
+    shallowBand: SHALLOW_BAND,
+    openBand: OPEN_BAND,
+    tints: WATER_TINTS,
+    tintEdge: TINT_EDGE,
+    tintOpen: TINT_OPEN,
+    tintGlow: TINT_GLOW,
+    waveHeight: WAVE_HEIGHT,
+    waveCalm: WAVE_CALM,
+  },
+};
+
 const COMMON_GLSL = /* glsl */ `
 uniform float uWaterTime;
 uniform sampler2D uShore;
@@ -375,6 +402,8 @@ function waterMaterial(
     color: 0xff_ff_ff,
     side: vertexShore ? DoubleSide : FrontSide,
   });
+  // (a node renderer: the TSL twin in the material's node slots, the GLSL unused)
+  hubNodes()?.water(material, { waves, hole, vertexShore });
   material.onBeforeCompile = (shader) => {
     Object.assign(
       shader.uniforms,
@@ -652,6 +681,11 @@ export class HubWater {
    */
   calm(x: number, y: number, share: number) {
     WATER_UNIFORMS.uWaveCalm.value.set(x, -y, share, 0);
+  }
+
+  /** The water's clock set (the debug views: the same waves and foam each capture) */
+  setTime(time: number) {
+    WATER_UNIFORMS.uWaterTime.value = time;
   }
 
   /** Each frame: the time goes on, the sea follows the camera (world x, y) */

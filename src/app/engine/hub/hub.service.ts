@@ -17,6 +17,7 @@ import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
 import { advanceHubTime, HUB_WIND, HubWind } from "./hub-wind";
 import {
+  FROZEN_WIND,
   freezeHubUniforms,
   HubDebugHost,
   HubDebugView,
@@ -2090,6 +2091,10 @@ export class HubService implements HubDebugHost {
       camera.position.x,
       camera.position.y
     );
+    // (a view point: the waves and the foam held too, the captures compared)
+    if (this.debugView) {
+      this.water.setTime(FROZEN_WIND.time);
+    }
     const farCamera = this.farCamera;
     farCamera.position.copy(camera.position);
     farCamera.quaternion.copy(camera.quaternion);

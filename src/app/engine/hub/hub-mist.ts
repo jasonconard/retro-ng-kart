@@ -18,6 +18,12 @@ import {
   Vector2,
   Vector3,
 } from "three";
+import {
+  HubShaderMaterial,
+  MistUniforms,
+  glslMaterial,
+  hubNodes,
+} from "./hub-node-materials";
 import { HUB_TIME } from "./hub-wind";
 import { ATTR_BIOME, ATTR_PORTAL, ATTR_TUNNEL } from "./island";
 
@@ -480,32 +486,48 @@ export function mistNoiseTexture(side: number = GORGE_MIST.noise): DataTexture {
   return texture;
 }
 
+/** A sheet's alpha at full mist with `layers` sheets (the same mist through them all) */
+export function mistSheetAlpha(layers: number): number {
+  return (
+    1 - (1 - GORGE_MIST.alpha) ** (GORGE_MIST.sheets / Math.max(1, layers))
+  );
+}
+
+/** The mist's uniforms (its GLSL material's and its TSL twin's) */
+export function gorgeMistUniforms(
+  /** Gone at this distance from the camera (px), faded over its last 30 % */
+  range = 30_000
+): MistUniforms {
+  return {
+    ...HUB_TIME,
+    uNoise: { value: mistNoiseTexture() },
+    uAmount: { value: 0 },
+    uLift: { value: 0 },
+    uThick: { value: 0 },
+    uCamera: { value: new Vector3() },
+    /** The scene's fog's near and far (px): the mist fades into it */
+    uFog: { value: new Vector2(1500, 30_000) },
+    /** The profile's range: the mist fading out from x to y (px) */
+    uRange: { value: new Vector2(range * 0.7, range) },
+    uHorizon: { value: new Color() },
+    uAmbient: { value: new Color() },
+    uSunColor: { value: new Color() },
+    uSunDir: { value: new Vector3(0, 0, 1) },
+  };
+}
+
+/** The mist's GLSL material (the WebGLRenderer's; its TSL twin: hub-water.tsl.ts) */
 export function gorgeMistMaterial(
   layers: number = GORGE_MIST.sheets,
   /** Gone at this distance from the camera (px), faded over its last 30 % */
-  range = 30_000
+  range = 30_000,
+  uniforms: MistUniforms = gorgeMistUniforms(range)
 ): ShaderMaterial {
   const glsl = (v: number) => v.toFixed(5);
-  const sheet =
-    1 - (1 - GORGE_MIST.alpha) ** (GORGE_MIST.sheets / Math.max(1, layers));
+  const sheet = mistSheetAlpha(layers);
   const [s0, s1] = GORGE_MIST.scales;
   return new ShaderMaterial({
-    uniforms: {
-      ...HUB_TIME,
-      uNoise: { value: mistNoiseTexture() },
-      uAmount: { value: 0 },
-      uLift: { value: 0 },
-      uThick: { value: 0 },
-      uCamera: { value: new Vector3() },
-      /** The scene's fog's near and far (px): the mist fades into it */
-      uFog: { value: new Vector2(1500, 30_000) },
-      /** The profile's range: the mist fading out from x to y (px) */
-      uRange: { value: new Vector2(range * 0.7, range) },
-      uHorizon: { value: new Color() },
-      uAmbient: { value: new Color() },
-      uSunColor: { value: new Color() },
-      uSunDir: { value: new Vector3(0, 0, 1) },
-    },
+    uniforms,
     vertexShader: /* glsl */ `
       attribute vec4 mistInfo;
       uniform float uAmount;
@@ -597,7 +619,7 @@ export class GorgeMist {
   /** Its pieces (each a fine and a coarse mesh), added once built */
   readonly group = new Group();
   readonly state: MistState = { amount: 0, lift: 0, thick: 0 };
-  private readonly material: ShaderMaterial;
+  private readonly material: HubShaderMaterial<MistUniforms>;
   private pieces: { bounds: Box3; fine: Mesh; coarse: Mesh }[] = [];
   private building = false;
   private built = false;
@@ -611,7 +633,11 @@ export class GorgeMist {
     private readonly range = 30_000,
     private readonly coarse = 30_000
   ) {
-    this.material = gorgeMistMaterial(layers, range);
+    // (its TSL twin on a node renderer: tsl/hub-water.tsl.ts mistMaterial)
+    const nodes = hubNodes();
+    this.material = nodes
+      ? nodes.mist(gorgeMistUniforms(range), mistSheetAlpha(layers))
+      : glslMaterial<MistUniforms>(gorgeMistMaterial(layers, range));
     this.group.visible = false;
   }
 

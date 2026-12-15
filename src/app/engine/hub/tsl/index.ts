@@ -12,6 +12,7 @@ export * from "./hub-ground.tsl";
 export * from "./hub-lit.tsl";
 export * from "./hub-materials.tsl";
 export * from "./hub-uniforms.tsl";
+export * from "./hub-water.tsl";
 export * from "./tsl-bind";
 export * from "./tsl-budget";
 

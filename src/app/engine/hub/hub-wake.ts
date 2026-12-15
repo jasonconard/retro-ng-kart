@@ -6,6 +6,12 @@ import {
   Scene,
   ShaderMaterial,
 } from "three";
+import {
+  HubShaderMaterial,
+  WakeUniforms,
+  glslMaterial,
+  hubNodes,
+} from "./hub-node-materials";
 
 /**
  * The wake behind the kart in the shallows: the points it went through (a ring buffer,
@@ -171,8 +177,8 @@ const FADE_FROM = 28;
 const FADE_TO = 70;
 /** The fields of a ribbon's point */
 const LINE = 7;
-/** The wake's pixel-art cells per px (a world px) */
-const WAKE_PIXELS = 4;
+/** The wake's pixel-art cells per px (a world px; its TSL twin's too) */
+export const WAKE_PIXELS = 4;
 
 const VERTEX = `
 attribute vec4 aWake;
@@ -240,7 +246,10 @@ void main() {
  */
 export class WakeRibbon {
   readonly trail: WakeTrail;
-  private readonly mesh: Mesh<BufferGeometry, ShaderMaterial> | null = null;
+  private readonly mesh: Mesh<
+    BufferGeometry,
+    HubShaderMaterial<WakeUniforms>
+  > | null = null;
   private readonly positions: Float32Array;
   private readonly wake: Float32Array;
   private readonly indices: Uint16Array;
@@ -279,16 +288,22 @@ export class WakeRibbon {
     geometry.setIndex(
       new BufferAttribute(this.indices, 1).setUsage(DynamicDrawUsage)
     );
-    const material = new ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -4,
-    });
+    const uniforms: WakeUniforms = { uTime: { value: 0 } };
+    // (its TSL twin on a node renderer: tsl/hub-water.tsl.ts wakeMaterial)
+    const material =
+      hubNodes()?.wake(uniforms) ??
+      glslMaterial<WakeUniforms>(
+        new ShaderMaterial({
+          uniforms,
+          vertexShader: VERTEX,
+          fragmentShader: FRAGMENT,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -4,
+        })
+      );
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 9;
