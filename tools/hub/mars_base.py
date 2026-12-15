@@ -488,6 +488,8 @@ def place_mars_base(fin, names, props, prop_types, cell, seed):
             continue
         _dig(h, cell, x, y, r, r * pick_d[k], hard)
         craters.append((x, y, r))
+    # (kept for mars_relief.py: its own craters and hills off these)
+    fin["mars_craters"] = list(craters)
     # --- The ground flattened under the pieces (each place's pieces on its own level:
     # its median, or its "level"), a ring blending in (not the roads, the water)
     for place in PLACES:

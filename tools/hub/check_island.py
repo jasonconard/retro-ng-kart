@@ -45,6 +45,7 @@ from alpine_north import check as check_alpine_north
 from highlands_west import check as check_highlands_west
 from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
+from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
 from gorge_mine import check as check_gorge_mine
@@ -1098,6 +1099,11 @@ def main():
     # the snails there, each in its biome, off the roads, the water and the lava
     more, fauna_report = check_biome_fauna(info, h, a, biomes, props)
     report["poorest biomes"] = fauna_report.get("poorest biomes", "")
+    problems += more
+    # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
+    # ground, off the roads and the water
+    more, relief_report = check_mars_relief(info, h, a, biomes, props)
+    report["tharsis"] = relief_report.get("tharsis", "")
     problems += more
     # Its sky (gorge_sky.py): the airship laid once, its gondola high over the ground
     # all round its loop

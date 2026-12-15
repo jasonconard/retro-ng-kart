@@ -120,10 +120,15 @@ const BAT = "#5a5360";
 const BAT_WING = "#463f4c";
 const PENGUIN = "#2c3440";
 
-/** A flat quad (two triangles), seen from both sides */
-function quad(b: LowPolyBuilder, p: [Vec, Vec, Vec, Vec], color: string) {
-  b.tri(p[0], p[1], p[2], color, true);
-  b.tri(p[0], p[2], p[3], color, true);
+/** A flat quad (two triangles), seen from both sides (`bright`: glowing at night) */
+function quad(
+  b: LowPolyBuilder,
+  p: [Vec, Vec, Vec, Vec],
+  color: string,
+  bright = false
+) {
+  b.tri(p[0], p[1], p[2], color, true, bright);
+  b.tri(p[0], p[2], p[3], color, true, bright);
 }
 
 // ---- The squirrel: up and down an oak's trunk ----
@@ -1447,6 +1452,8 @@ const PIGEON_WING = "#8e94a2";
 const PIGEON_FOOT = "#d97a68";
 const SALAMANDER = "#2c2826";
 const SALAMANDER_SPOT = "#f4b41e";
+/** Its orange: the spots between the yellow ones and its flanks' line, glowing */
+const SALAMANDER_GLOW = "#ff8a26";
 const SNAIL = "#cfc4aa";
 const SNAIL_DARK = "#8f846c";
 const SNAIL_SHELL = "#ecc486";
@@ -1527,24 +1534,43 @@ const pigeonPlace = (k: number, seed: number, t: number, out: Vector3) => {
 
 /**
  * A fire salamander facing +x (~4.4 long with its tail), flat on the ground: its black
- * body and head, yellow spots on its back and behind its eyes, its four splayed legs
+ * body and head, yellow and orange spots on its back, its tail and behind its eyes, an
+ * orange line along each flank (all glowing a little: seen on the forge valley's dark
+ * cinders, `bright`), its four splayed legs
  */
 function salamander(b: LowPolyBuilder, part: Part) {
   part(0, BODY, () => {
     b.box([0, 0, 0.15], 2.2, 0.8, 0.45, 0, SALAMANDER);
-    for (const [x, y] of [
-      [0.7, 0.2],
-      [0.15, -0.18],
-      [-0.55, 0.16],
-      [0.55, -0.22],
-      [-0.1, 0.22],
-      [-0.75, -0.16],
+    for (const [x, y, k] of [
+      [0.7, 0.2, 0],
+      [0.15, -0.18, 1],
+      [-0.55, 0.16, 0],
+      [0.55, -0.22, 0],
+      [-0.1, 0.22, 1],
+      [-0.75, -0.16, 1],
+      [0.95, -0.02, 1],
+      [-0.35, -0.02, 0],
     ]) {
       b.tri(
-        [x - 0.24, y - 0.12, 0.61],
-        [x + 0.24, y - 0.1, 0.61],
-        [x, y + 0.14, 0.61],
-        SALAMANDER_SPOT,
+        [x - 0.28, y - 0.14, 0.61],
+        [x + 0.28, y - 0.12, 0.61],
+        [x, y + 0.17, 0.61],
+        k ? SALAMANDER_GLOW : SALAMANDER_SPOT,
+        true,
+        true
+      );
+    }
+    // (its flanks' line, just off its sides)
+    for (const y of [-0.41, 0.41]) {
+      quad(
+        b,
+        [
+          [-1.05, y, 0.36],
+          [1.05, y, 0.36],
+          [1.05, y, 0.5],
+          [-1.05, y, 0.5],
+        ],
+        SALAMANDER_GLOW,
         true
       );
     }
@@ -1557,6 +1583,7 @@ function salamander(b: LowPolyBuilder, part: Part) {
         [1.5, y * 0.12, 0.57],
         [1.3, y * 0.33, 0.57],
         SALAMANDER_SPOT,
+        true,
         true
       );
     }
@@ -1577,13 +1604,12 @@ function salamander(b: LowPolyBuilder, part: Part) {
   });
   part(0, TAIL, () => {
     b.prism([-1.05, 0, 0.38], [-3.2, 0, 0.12], 0.3, 0.05, 4, SALAMANDER);
-    b.tri(
-      [-1.4, -0.1, 0.62],
-      [-1.4, 0.1, 0.62],
-      [-2, 0, 0.5],
-      SALAMANDER_SPOT,
-      true
-    );
+    for (const [x0, x1, z0, z1, color] of [
+      [-1.3, -1.9, 0.62, 0.5, SALAMANDER_SPOT],
+      [-2.15, -2.65, 0.45, 0.33, SALAMANDER_GLOW],
+    ] as const) {
+      b.tri([x0, -0.13, z0], [x0, 0.13, z0], [x1, 0, z1], color, true, true);
+    }
   });
 }
 

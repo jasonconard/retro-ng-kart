@@ -9,6 +9,7 @@ import {
 } from "three";
 import { HUB_PROFILES } from "./hub-profile";
 import {
+  DUST_DEVIL,
   FAR_MODEL_FROM,
   FIRST_CAPACITY,
   HubProps,
@@ -455,5 +456,16 @@ describe("hub props: the pieces drawn in one mesh each", () => {
     shown[0].geometry.computeBoundingBox();
     expect(shown[0].geometry.boundingBox?.max.z ?? 0).toBeGreaterThan(60);
     props.dispose();
+  });
+
+  it("draws Tharsis' dust devils light, culled round their whole loop", () => {
+    // (6 of them near Base Tharsis: a few hundred triangles in all)
+    const count = vertices("dustdevil");
+    expect(count).toBeGreaterThan(0);
+    expect(count / 3).toBeLessThanOrEqual(160);
+    const mesh = new PropMaterials().mesh("dustdevil", 8);
+    const sphere = mesh?.geometry.boundingSphere;
+    expect(sphere?.radius ?? 0).toBeGreaterThan(DUST_DEVIL.loop[0]);
+    mesh?.geometry.dispose();
   });
 });
