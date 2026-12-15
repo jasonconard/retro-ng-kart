@@ -124,6 +124,26 @@ export function propTypeRange(
 }
 
 /**
+ * A variant drawn in its own mesh's range (px, SPLIT_VARIANTS; `height`: its own
+ * model's, model units): a low one (a dry-stone wall, a row of solar panels, a log
+ * pile) as near as the low props (propTypeRange), unless a floor the kart drives on
+ * (FLOOR_PROPS: a landing pad) or a type seen afar; the type's range otherwise
+ */
+export function variantRange(
+  type: string,
+  variant: number,
+  range: number,
+  height: number,
+  low: number
+): number {
+  return height <= LOW_PROP_HEIGHT &&
+    FLOOR_PROPS[type]?.[variant] === undefined &&
+    !SEEN_AFAR.has(type)
+    ? range * low
+    : range;
+}
+
+/**
  * The props moved by the wind: how far their top bends at full strength (world px), how
  * much their leaves flutter (world px). The bend grows from the foot (still) to the top
  * (the model's height), the leaves (high vertices) shiver on top of it. Drawn in parts
@@ -19676,6 +19696,39 @@ export const OPEN_SITE = {
 };
 
 /**
+ * The Mars base's pieces (`marsbase`, model units, a map px each 1.5 at scale 100):
+ * the variants' bits; a dome's radius and height, the command dome's (the hub the
+ * others gather round), the radio tower's top, a tube's half length and radius (its
+ * axis' height), a greenhouse's half length and radius, a pad's radius and top, the
+ * rocket's height
+ */
+export const MARS_BASE = {
+  bits: {
+    dome: 1,
+    tube: 2,
+    greenhouse: 4,
+    dish: 8,
+    rover: 16,
+    lander: 32,
+    rocket: 64,
+    pad: 128,
+    solar: 256,
+    meteor: 512,
+    mast: 1024,
+    hub: 2048,
+    tower: 4096,
+    buggy: 8192,
+  },
+  dome: { radius: 14, height: 11 },
+  hub: { radius: 20, height: 26 },
+  tower: { top: 66 },
+  tube: { half: 20, radius: 3.2, axis: 3.8 },
+  greenhouse: { half: 15, radius: 7 },
+  pad: { radius: 22, top: 0.6 },
+  rocket: { top: 37 },
+} as const;
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -19701,6 +19754,12 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [GORGE_STEAM.bits.pool, GORGE_STEAM.bits.terrace],
+  // (the Mars base's pieces, mars_base.py: in one mesh, each of its ~30 pieces ran the
+  // whole base's ~13 500 vertices, the radio tower's lattice the most of it (~140 000
+  // triangles drawn near Base Tharsis, ~75 % of the frame's); one mesh each, ~7 000.
+  // And each one's height its own: the kart jumps over a row of solar panels, not over
+  // the radio tower)
+  marsbase: Object.values(MARS_BASE.bits),
 };
 
 /**
@@ -20234,6 +20293,8 @@ export class HubProps {
   private readonly variants: (Map<number, number> | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
+  /** Per variant's own mesh's slot (SPLIT_VARIANTS): its range, squared (variantRange) */
+  private readonly variantRanges2: number[];
   /** Per type: the distance its poorer model is drawn beyond (0: none, farModelFrom) */
   private readonly farFrom: number[];
   /** Per type: its instances' colors (the small things on the ground) */
@@ -20294,6 +20355,21 @@ export class HubProps {
       const height = geometry?.boundingBox?.max.z ?? Infinity;
       const r = propTypeRange(type, range, height, low);
       return r * r;
+    });
+    // (a low variant in its own mesh, a row of solar panels, a cairn: as near as the
+    // low props, its type's range set by its tallest)
+    this.variantRanges2 = [];
+    this.variants.forEach((slots, k) => {
+      for (const [variant, slot] of slots ?? []) {
+        const geometry = this.meshes[slot]?.geometry;
+        geometry?.computeBoundingBox();
+        // (the steam's puffs risen in the shader: not as low as their model)
+        const height = geometry?.getAttribute("hubPuff")
+          ? Infinity
+          : (geometry?.boundingBox?.max.z ?? Infinity);
+        const r = variantRange(types[k], variant, range, height, low);
+        this.variantRanges2[slot] = r * r;
+      }
     });
     this.farFrom = types.map((type, k) =>
       this.meshes[types.length + k] ? farModelFrom(type) : 0
@@ -20409,6 +20485,9 @@ export class HubProps {
             names[prop.type],
             propSlot(prop.type, types, d2, this.farFrom[prop.type])
           );
+          if (d2 > (this.variantRanges2[slot] ?? Infinity)) {
+            continue;
+          }
           const mesh = this.meshes[slot]!;
           const index = counts[slot];
           if (index >= MAX_PER_TYPE) {
@@ -20450,7 +20529,12 @@ export class HubProps {
       if (
         !mesh ||
         d2 > reach2 ||
-        (loaded && d2 <= this.ranges2[landmark.type]) ||
+        (loaded &&
+          d2 <=
+            Math.min(
+              this.ranges2[landmark.type],
+              this.variantRanges2[slot] ?? Infinity
+            )) ||
         counts[slot] >= MAX_PER_TYPE
       ) {
         continue;
@@ -27277,39 +27361,6 @@ const MARS_PAD = "#8c8782";
 const MARS_PAD_DARK = "#6f6a66";
 const MARS_PAD_MARK = "#f0e8d8";
 const MARS_LIGHT = "#fff2c4";
-
-/**
- * The Mars base's pieces (`marsbase`, model units, a map px each 1.5 at scale 100):
- * the variants' bits; a dome's radius and height, the command dome's (the hub the
- * others gather round), the radio tower's top, a tube's half length and radius (its
- * axis' height), a greenhouse's half length and radius, a pad's radius and top, the
- * rocket's height
- */
-export const MARS_BASE = {
-  bits: {
-    dome: 1,
-    tube: 2,
-    greenhouse: 4,
-    dish: 8,
-    rover: 16,
-    lander: 32,
-    rocket: 64,
-    pad: 128,
-    solar: 256,
-    meteor: 512,
-    mast: 1024,
-    hub: 2048,
-    tower: 4096,
-    buggy: 8192,
-  },
-  dome: { radius: 14, height: 11 },
-  hub: { radius: 20, height: 26 },
-  tower: { top: 66 },
-  tube: { half: 20, radius: 3.2, axis: 3.8 },
-  greenhouse: { half: 15, radius: 7 },
-  pad: { radius: 22, top: 0.6 },
-  rocket: { top: 37 },
-} as const;
 
 /** A point turned about z by `a` (radians) */
 function marsTurn(p: Vec, a: number): Vec {
