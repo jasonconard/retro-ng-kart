@@ -13,9 +13,11 @@ import {
   FIRST_CAPACITY,
   HubProps,
   LANDMARK_FAR_FROM,
+  MARS_BASE,
   MAX_PER_TYPE,
   PropMaterials,
   PropPlacer,
+  SPLIT_VARIANTS,
   faunaRadius,
   faunaReach,
   farModelFrom,
@@ -25,6 +27,7 @@ import {
   propSlot,
   propTypeRange,
   sendFirst,
+  variantRange,
 } from "./hub-props";
 import type { Island, IslandProp } from "./island";
 
@@ -360,5 +363,97 @@ describe("hub props: the ranges by type", () => {
     expect(propTypeRange("pine", 1000, 28, phone.lowRange)).toBe(1000);
     expect(propTypeRange("bridgedeck", 1000, 5, phone.lowRange)).toBe(1000);
     expect(propTypeRange("tinaprop", 1000, 2, phone.lowRange)).toBe(1000);
+  });
+});
+
+describe("hub props: the pieces drawn in one mesh each", () => {
+  /** A type's model's vertices (its variant's own, if given) */
+  const vertices = (type: string, variant?: number) =>
+    propModel(type, false, variant)?.getAttribute("position").count ?? 0;
+
+  it("draws the places' pieces in one light mesh each, a draw each", () => {
+    // (each instance runs its mesh's every vertex: one mesh for all the pieces made
+    // each of Base Tharsis' ~30 pieces run the whole base's ~13 500)
+    for (const type of ["marsbase", "alpinesite", "highsite", "opensite"]) {
+      const variants = SPLIT_VARIANTS[type] ?? [];
+      expect(variants.length, type).toBeGreaterThan(0);
+      // (a draw call per piece shown: a few at most)
+      expect(variants.length, type).toBeLessThanOrEqual(14);
+      let total = 0;
+      for (const variant of variants) {
+        const count = vertices(type, variant);
+        expect(count, `${type} ${variant}`).toBeGreaterThan(0);
+        expect(count, `${type} ${variant}`).toBeLessThanOrEqual(3000);
+        total += count;
+      }
+      // (its pieces each in theirs: none of them repeated)
+      expect(total, type).toBeLessThanOrEqual(vertices(type) + 1);
+    }
+    expect(SPLIT_VARIANTS["marsbase"]).toEqual(Object.values(MARS_BASE.bits));
+  });
+
+  it("draws Base Tharsis' pieces near within a frame's share", () => {
+    // (its pieces as laid, mars_base.py: 3 domes, 3 tubes, 2 greenhouses, 2 pads, 7
+    // rows of solar panels, 6 light masts, one of each other piece)
+    const { bits } = MARS_BASE;
+    const laid: [number, number][] = [
+      [bits.dome, 3],
+      [bits.tube, 3],
+      [bits.greenhouse, 2],
+      [bits.pad, 2],
+      [bits.solar, 7],
+      [bits.mast, 6],
+      [bits.dish, 1],
+      [bits.rover, 1],
+      [bits.lander, 1],
+      [bits.rocket, 1],
+      [bits.meteor, 1],
+      [bits.hub, 1],
+      [bits.tower, 1],
+      [bits.buggy, 1],
+    ];
+    const drawn = laid.reduce(
+      (sum, [bit, n]) => sum + vertices("marsbase", bit) * n,
+      0
+    );
+    expect(drawn / 3).toBeLessThan(10_000);
+  });
+
+  it("draws the low pieces as near as the low props, not the floors", () => {
+    const phone = HUB_PROFILES.phone;
+    const { bits } = MARS_BASE;
+    expect(
+      variantRange("marsbase", bits.solar, 1000, 4.6, phone.lowRange)
+    ).toBe(1000 * phone.lowRange);
+    expect(variantRange("marsbase", bits.tower, 1000, 74, phone.lowRange)).toBe(
+      1000
+    );
+    // (a landing pad: a floor driven over, seen as far as the rest)
+    expect(variantRange("marsbase", bits.pad, 1000, 0.6, phone.lowRange)).toBe(
+      1000
+    );
+  });
+
+  it("places a low piece afar no more, a tall one still", () => {
+    const { bits } = MARS_BASE;
+    // (1 200 px from the kart: within the props' range, beyond the low ones')
+    const piece = (hue: number, y: number) =>
+      ({ type: 0, x: 1300, y, rotation: 0, scale: 1, hue }) as IslandProp;
+    const parent = new Group();
+    const props = new HubProps(
+      fakeIsland(
+        [piece(bits.solar, 100), piece(bits.tower, 120)],
+        ["marsbase"]
+      ),
+      parent,
+      1700,
+      0.6
+    );
+    props.update(100, 100, true);
+    const shown = meshes(parent).filter((mesh) => mesh.visible);
+    expect(shown.length).toBe(1);
+    shown[0].geometry.computeBoundingBox();
+    expect(shown[0].geometry.boundingBox?.max.z ?? 0).toBeGreaterThan(60);
+    props.dispose();
   });
 });
