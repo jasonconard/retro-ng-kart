@@ -1,4 +1,4 @@
-import { ArenaGame, Difficulty, GameMode } from "../engine/models/rules";
+import { ArenaGame, Difficulty } from "../engine/models/rules";
 import { ChallengeRules, Criterion } from "../engine/models/challenge";
 import { CircuitWeather } from "../engine/models/circuit";
 import { DriverStats } from "../engine/models/driverStats";
@@ -33,84 +33,6 @@ export const STATS: { key: StatKey; label: string; short: string }[] = [
 
 /** Stat bonuses (+) and penalties (-) of a garage part */
 export type StatDeltas = Partial<Record<StatKey, number>>;
-
-export interface ModeInfo {
-  mode: GameMode;
-  index: string;
-  label: string;
-  description: string;
-  icon: string;
-  /** First page of the mode */
-  link: string[];
-  /** Steps shown in the top bar */
-  steps: string[];
-  /** Steps before the driver's (the arena: its game) */
-  firstStep?: number;
-}
-
-export const MODES: ModeInfo[] = [
-  {
-    mode: GameMode.race,
-    index: "01",
-    label: "Course",
-    description: "8 pilotes, 3 tours, un seul vainqueur.",
-    icon: "flag",
-    link: ["/pilote", GameMode.race],
-    steps: ["Pilote", "Garage", "Circuit"],
-  },
-  {
-    mode: GameMode.cup,
-    index: "02",
-    label: "Coupe",
-    description: "4 circuits à la suite, des points à chaque course.",
-    icon: "trophy",
-    link: ["/pilote", GameMode.cup],
-    steps: ["Pilote", "Garage", "Coupe"],
-  },
-  {
-    mode: GameMode.sandbox,
-    index: "03",
-    label: "Sandbox",
-    description: "Roule librement, sans chrono ni adversaire.",
-    icon: "map",
-    link: ["/pilote", GameMode.sandbox],
-    steps: ["Pilote", "Garage", "Circuit"],
-  },
-  {
-    mode: GameMode.challenge,
-    index: "04",
-    label: "Défi",
-    description: "4 mondes, 8 défis et un boss par monde.",
-    icon: "star",
-    link: ["/defis"],
-    steps: ["Monde", "Défi", "Pilote"],
-  },
-  {
-    mode: GameMode.arena,
-    index: "05",
-    label: "Arène",
-    description: "6 jeux : bataille, survie, bombe, zone, drapeau…",
-    icon: "swords",
-    link: ["/arene", "mode"],
-    steps: ["Mode", "Pilote", "Garage", "Arène"],
-    firstStep: 1,
-  },
-  {
-    mode: GameMode.hub,
-    index: "06",
-    label: "Île",
-    description: "Une île immense à explorer en kart (bêta).",
-    icon: "mountain",
-    link: ["/pilote", GameMode.hub],
-    steps: ["Pilote", "Garage", "Île"],
-  },
-];
-
-export function modeInfo(mode: GameMode): ModeInfo {
-  return MODES.find((info) => info.mode === mode) ?? MODES[0];
-}
-
-// ---- Circuits and arenas ----
 
 export interface Place {
   id: string;
