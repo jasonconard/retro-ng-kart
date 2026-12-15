@@ -61,14 +61,20 @@ describe("SettingsService", () => {
     expect(clean.stickSensitivity).toBe(1);
   });
 
-  it("keeps the renderer chosen, WebGL by default", () => {
-    expect(DEFAULT_SETTINGS.renderer).toBe("webgl");
+  it("keeps the renderer chosen, auto by default", () => {
+    expect(DEFAULT_SETTINGS.renderer).toBe("auto");
     expect(SettingsService.clean({ renderer: "webgpu" }).renderer).toBe(
       "webgpu"
     );
-    expect(SettingsService.clean({ renderer: "auto" }).renderer).toBe("auto");
-    expect(SettingsService.clean({ renderer: "vulkan" }).renderer).toBe(
-      "webgl"
+    expect(SettingsService.clean({ renderer: "webgl2" }).renderer).toBe(
+      "webgl2"
+    );
+    expect(SettingsService.clean({ renderer: "vulkan" }).renderer).toBe("auto");
+  });
+
+  it("moves the old classic WebGL (the old default) to auto", () => {
+    expect(SettingsService.clean({ renderer: "webgl" as never }).renderer).toBe(
+      "auto"
     );
   });
 });

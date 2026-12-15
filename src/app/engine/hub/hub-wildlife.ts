@@ -15,7 +15,9 @@ import type { FaunaTrack } from "./hub-fauna-track";
  * low-poly model per type, drawn as instances, moved entirely in its vertex shader;
  * no solid, no AI.
  *
- * Each has its model (its parts marked: WILD_PART), its motion (GLSL, see FAUNA) and
+ * Each has its model (its parts marked: WILD_PART), its motion (a motion script: a
+ * small C-like language read by tsl/motion-script.ts and turned into TSL, not a
+ * shader; see FAUNA) and
  * its track (the same motion here, for the notebook's mirror and pointer: KEEP IN
  * STEP), side by side.
  */
@@ -63,25 +65,6 @@ const BODY = 0;
 const LIMB = 1;
 const HEAD = 2;
 const TAIL = 3;
-
-/**
- * GLSL helpers of these motions (after FAUNA_GLSL's): a vertex's part (1 when its mark
- * is `mark`), a turn about y (the nose, x, up by `a`) and about x
- */
-export const WILD_GLSL = /* glsl */ `
-float hubIs(float mark) {
-  return 1.0 - step(0.5, abs(hubFauna.y - mark));
-}
-vec3 hubPitch(vec3 p, float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
-}
-vec3 hubRoll(vec3 p, float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
-}`;
 
 const TAU = 6.2831;
 const fract = (v: number) => v - Math.floor(v);
@@ -749,7 +732,8 @@ export const CAVE_SLOTS = 4;
 export const isCaveBat = (type: string, hue: number | undefined) =>
   type === "bat" && (hue ?? 0) >= CAVE_BAT_HUE;
 
-const glsl = (v: number) => v.toFixed(3);
+/** A number written into a motion script (a float) */
+const num = (v: number) => v.toFixed(3);
 const caveBat = (hue: number) =>
   CAVE_BATS[Math.min(CAVE_BATS.length - 1, Math.max(0, hue - CAVE_BAT_HUE))];
 
@@ -810,19 +794,19 @@ export function caveBatTrack(
   };
 }
 
-/** A mine's bat (GLSL: hubHue over CAVE_BAT_HUE): hung, or flying when scared */
-const CAVE_BAT_MOTION = /* glsl */ `
+/** A mine's bat (its motion: hubHue over CAVE_BAT_HUE): hung, or flying when scared */
+const CAVE_BAT_MOTION = /* motion */ `
       float hubPx = max(length(hubModel[0].xyz), 1e-3);
-      float hubRoom = step(${glsl(CAVE_BAT_HUE + 0.5)}, hubHue);
-      float hubRoof = mix(${glsl(CAVE_BATS[0].roof)}, ${glsl(CAVE_BATS[1].roof)}, hubRoom);
-      vec2 hubBox = mix(vec2(${CAVE_BATS[0].box.map(glsl).join(", ")}),
-        vec2(${CAVE_BATS[1].box.map(glsl).join(", ")}), hubRoom);
-      vec2 hubSpan = mix(vec2(${glsl(CAVE_BATS[0].low)}, ${glsl(CAVE_BATS[0].high)}),
-        vec2(${glsl(CAVE_BATS[1].low)}, ${glsl(CAVE_BATS[1].high)}), hubRoom);
+      float hubRoom = step(${num(CAVE_BAT_HUE + 0.5)}, hubHue);
+      float hubRoof = mix(${num(CAVE_BATS[0].roof)}, ${num(CAVE_BATS[1].roof)}, hubRoom);
+      vec2 hubBox = mix(vec2(${CAVE_BATS[0].box.map(num).join(", ")}),
+        vec2(${CAVE_BATS[1].box.map(num).join(", ")}), hubRoom);
+      vec2 hubSpan = mix(vec2(${num(CAVE_BATS[0].low)}, ${num(CAVE_BATS[0].high)}),
+        vec2(${num(CAVE_BATS[1].low)}, ${num(CAVE_BATS[1].high)}), hubRoom);
       int hubI = int(hubK + 0.5);
       vec2 hubRoost = vec2(
-        vec4(${CAVE_ROOST.map(([x]) => glsl(x)).join(", ")})[hubI],
-        vec4(${CAVE_ROOST.map(([, y]) => glsl(y)).join(", ")})[hubI]);
+        vec4(${CAVE_ROOST.map(([x]) => num(x)).join(", ")})[hubI],
+        vec4(${CAVE_ROOST.map(([, y]) => num(y)).join(", ")})[hubI]);
       // (scared: how long since, its colony's slot found by its foot; none: hung)
       float hubE = 1.0e4;
       for (int i = 0; i < ${CAVE_SLOTS}; i++) {
@@ -833,7 +817,7 @@ const CAVE_BAT_MOTION = /* glsl */ `
       }
       hubE -= hubK * 0.18;
       float hubF = smoothstep(0.0, 0.6, hubE)
-        * (1.0 - smoothstep(${glsl(CAVE_FLIGHT - 1.8)}, ${glsl(CAVE_FLIGHT)}, hubE));
+        * (1.0 - smoothstep(${num(CAVE_FLIGHT - 1.8)}, ${num(CAVE_FLIGHT)}, hubE));
       // (its flight: fast wandering loops within the box, never out of it)
       float hubU = uHubTime * 2.3 + hubK * 1.9 + hubSeed * 6.2831;
       float hubV = uHubTime * 1.7 + hubK * 2.7 + hubSeed * 3.1;
@@ -947,8 +931,8 @@ function burrow(b: LowPolyBuilder, part: Part) {
   });
 }
 
-/** Numbers written for GLSL (floats) */
-const glslList = (values: readonly number[]) =>
+/** Numbers written into a motion script (floats) */
+const numList = (values: readonly number[]) =>
   values.map((v) => v.toFixed(2)).join(", ");
 
 /** The sentinel's hips (pitched up round them), its place by the burrow */
@@ -1676,7 +1660,7 @@ export const WILDLIFE: Record<string, WildType> = {
     rides: "oak",
     range: 0.35,
     build: squirrel,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubC = fract(hubT * 0.05 + hubSeed);
       float hubZ = 1.5 + 9.0 * (smoothstep(0.0, 0.35, hubC) - smoothstep(0.5, 0.85, hubC));
       float hubA = hubSeed * 6.2831 + hubZ * 0.5;
@@ -1709,7 +1693,7 @@ export const WILDLIFE: Record<string, WildType> = {
       monkey(b, part, 0);
       monkey(b, part, 1);
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubC = fract(hubT * 0.04 + hubSeed);
       float hubUp = smoothstep(0.05, 0.4, hubC) - smoothstep(0.55, 0.9, hubC);
       float hubZ = 9.0 + 9.0 * hubUp;
@@ -1738,7 +1722,7 @@ export const WILDLIFE: Record<string, WildType> = {
   crocodile: {
     reach: 16,
     build: crocodile,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubA = hubDir * hubT * 0.05 + hubSeed * 6.2831;
       float hubJ = fract(hubT * 0.06 + hubSeed * 3.0);
@@ -1762,7 +1746,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 9,
     range: 0.35,
     build: scorpion,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubStep = sin(hubT * 0.4 + hubSeed * 6.2831);
       float hubMoving = 1.0 - abs(hubStep);
       float hubJ = fract(hubT * 0.1 + hubSeed * 3.0);
@@ -1790,7 +1774,7 @@ export const WILDLIFE: Record<string, WildType> = {
         reindeer(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubG = sin(hubT * 0.22 + hubK * 2.1 + hubSeed * 6.2831);
       float hubDown = smoothstep(-0.2, 0.5, hubG);
       float hubLook = (1.0 - hubDown) * sin(hubT * 0.9 + hubK * 1.7) * 0.5;
@@ -1816,7 +1800,7 @@ export const WILDLIFE: Record<string, WildType> = {
   fox: {
     reach: 15,
     build: fox,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubU = hubT * 0.28 + hubSeed * 6.2831;
       float hubA = hubDir * (hubU + 0.85 * sin(hubU));
@@ -1838,7 +1822,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 38,
     rides: "pine",
     build: owl,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubShown = smoothstep(0.45, 0.75, uNight);
       // (a white one: on a snowed fir, SWAY's snowpine bending 3 for the pine's 4)
       #ifdef USE_INSTANCING_COLOR
@@ -1871,7 +1855,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 10,
     range: 0.35,
     build: frog,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubL = hubT * 0.13 + hubSeed * 5.0;
       float hubS = clamp(fract(hubL) / 0.1, 0.0, 1.0);
       float hubHead = (floor(hubL) + smoothstep(0.0, 1.0, hubS)) * 2.4 + hubSeed * 6.2831;
@@ -1896,7 +1880,7 @@ export const WILDLIFE: Record<string, WildType> = {
         flamingo(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubG = sin(hubT * 0.3 + hubK * 2.3 + hubSeed * 6.2831);
       float hubDown = smoothstep(0.1, 0.7, hubG);
       vec3 hubNeck = vec3(1.0, 0.0, 4.3);
@@ -1921,7 +1905,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 9,
     range: 0.35,
     build: turtle,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubA = hubDir * hubT * 0.045 + hubSeed * 6.2831;
       vec3 hubB = transformed;
@@ -1943,7 +1927,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 11,
     range: 0.35,
     build: lizard,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubL = hubT * 0.15 + hubSeed * 4.0;
       float hubN = floor(hubL);
       float hubF = hubL - hubN;
@@ -1972,7 +1956,7 @@ export const WILDLIFE: Record<string, WildType> = {
   ibex: {
     reach: 13,
     build: ibex,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubL = hubT * 0.09 + hubSeed * 3.0;
       float hubS = clamp(fract(hubL) / 0.12, 0.0, 1.0);
       float hubHop = abs(sin(hubS * 6.2831)) * step(hubS, 0.999);
@@ -1997,7 +1981,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 11,
     range: 0.35,
     build: hare,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubL = hubT * 0.07 + hubSeed * 3.0;
       float hubF = fract(hubL);
       float hubWay = mod(floor(hubL), 2.0) < 0.5 ? 1.0 : -1.0;
@@ -2019,7 +2003,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 50,
     rides: "jungletree",
     build: parrot,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubShown = 1.0 - smoothstep(0.4, 0.7, uNight);
       float hubU = clamp(fract(hubT * 0.06 + hubSeed * 3.0) / 0.3, 0.0, 1.0);
       float hubFly = smoothstep(0.0, 0.08, hubU) * (1.0 - smoothstep(0.92, 1.0, hubU));
@@ -2050,8 +2034,8 @@ export const WILDLIFE: Record<string, WildType> = {
       }
     },
     // (in the mine: CAVE_BAT_MOTION, out by day too)
-    motion: /* glsl */ `
-      if (hubHue > ${glsl(CAVE_BAT_HUE - 0.5)}) {
+    motion: /* motion */ `
+      if (hubHue > ${num(CAVE_BAT_HUE - 0.5)}) {
         ${CAVE_BAT_MOTION}
       } else {
       float hubShown = smoothstep(0.45, 0.75, uNight);
@@ -2083,7 +2067,7 @@ export const WILDLIFE: Record<string, WildType> = {
         penguin(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubA = hubDir * (hubT * 0.1 - hubK * 0.55) + hubSeed * 6.2831;
       float hubRock = sin(hubT * 5.0 + hubK * 2.0);
@@ -2108,7 +2092,7 @@ export const WILDLIFE: Record<string, WildType> = {
       }
       burrow(b, part);
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       vec3 hubB = transformed;
       vec3 hubNeck = vec3(1.6, 0.0, 1.6);
       if (hubK > 1.5) {
@@ -2119,9 +2103,9 @@ export const WILDLIFE: Record<string, WildType> = {
         float hubCall = step(0.88, fract(hubT * 0.5 + hubSeed)) * hubUp;
         hubB = mix(hubB, hubTurn(hubPitch(hubB - hubNeck, 0.4 * hubCall),
           0.9 * sin(hubT * 0.8 + hubSeed * 5.0) * hubUp) + hubNeck, hubIs(2.0));
-        vec3 hubHip = vec3(${glslList(MARMOT_HIP)});
+        vec3 hubHip = vec3(${numList(MARMOT_HIP)});
         hubB = hubPitch(hubB - hubHip, 1.3 * hubUp) + hubHip;
-        hubP = hubTurn(hubTurn(hubB, 2.0) + vec3(${glslList(MARMOT_WATCH)}, 0.0),
+        hubP = hubTurn(hubTurn(hubB, 2.0) + vec3(${numList(MARMOT_WATCH)}, 0.0),
           hubSeed * 6.2831);
       } else {
         float hubC = fract(hubT * 0.05 + hubSeed * 3.0);
@@ -2154,7 +2138,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 16,
     range: 0.4,
     build: dipper,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       vec3 hubB = transformed;
       if (hubK > 0.5) {
         hubP = hubB;
@@ -2181,7 +2165,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 96,
     range: 0.9,
     build: falcon,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubShown = 1.0 - smoothstep(0.55, 0.85, uNight);
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubA = hubDir * hubT * ${FALCON_RING.speed.toFixed(2)} + hubSeed * 6.2831;
@@ -2209,7 +2193,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 14,
     range: 0.45,
     build: marsbot,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubU = hubT * 0.12 + hubSeed * 6.2831;
       float hubA = hubDir * (hubU + 0.95 * sin(hubU));
@@ -2237,7 +2221,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 13,
     range: 0.35,
     build: jerboa,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubC = fract(hubT * 0.08 + hubSeed * 3.0);
       float hubX = ${JERBOA_RUN.toFixed(1)} * smoothstep(0.0, 0.25, hubC)
         * (1.0 - smoothstep(0.5, 0.75, hubC));
@@ -2271,7 +2255,7 @@ export const WILDLIFE: Record<string, WildType> = {
         yak(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubG = sin(hubT * 0.18 + hubK * 2.6 + hubSeed * 6.2831);
       float hubDown = smoothstep(-0.3, 0.4, hubG);
       float hubLook = (1.0 - hubDown) * sin(hubT * 0.7 + hubK * 1.9) * 0.45;
@@ -2301,7 +2285,7 @@ export const WILDLIFE: Record<string, WildType> = {
         wolf(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubU = hubT * ${WOLF_LOOP.speed.toFixed(2)} + hubSeed * 6.2831;
       float hubA = hubDir * (hubU + 0.6 * sin(hubU) - hubK * ${WOLF_LOOP.gap.toFixed(2)});
@@ -2332,7 +2316,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 132,
     range: 0.9,
     build: eagle,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubShown = 1.0 - smoothstep(0.55, 0.85, uNight);
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubA = hubDir * hubT * ${EAGLE_RING.speed.toFixed(2)} + hubSeed * 6.2831;
@@ -2358,7 +2342,7 @@ export const WILDLIFE: Record<string, WildType> = {
         macaque(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubLook = sin(hubT * 0.45 + hubK * 2.1 + hubSeed * 6.2831) * 0.7;
       vec3 hubNeck = vec3(0.4, 0.0, 2.9);
       vec3 hubB = mix(transformed,
@@ -2395,7 +2379,7 @@ export const WILDLIFE: Record<string, WildType> = {
         duck(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubA = hubDir * (hubT * ${DUCK_LOOP.speed.toFixed(2)} + hubSeed * 6.2831
         - hubK * ${DUCK_LOOP.gap.toFixed(2)});
@@ -2429,7 +2413,7 @@ export const WILDLIFE: Record<string, WildType> = {
         pigeon(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubC = fract(hubT * ${PIGEON_CYCLE.toFixed(2)} + hubSeed * 3.0);
       float hubFly = smoothstep(0.0, 0.03, hubC)
         * (1.0 - smoothstep(${(PIGEON_FLIGHT - 0.04).toFixed(2)}, ${PIGEON_FLIGHT.toFixed(2)}, hubC));
@@ -2467,7 +2451,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 10,
     range: 0.35,
     build: salamander,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubU = hubT * ${SALAMANDER_SPEED.toFixed(2)} + hubSeed * 6.2831;
       float hubA = hubDir * (hubU + 0.9 * sin(hubU));
@@ -2498,7 +2482,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 6,
     range: 0.4,
     build: snail,
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
       float hubA = hubDir * hubT * ${SNAIL_SPEED.toFixed(3)} + hubSeed * 6.2831;
       float hubS = 0.5 + 0.5 * sin(hubT * 0.7 + hubSeed * 5.0);

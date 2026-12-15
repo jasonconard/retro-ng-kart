@@ -22,15 +22,7 @@ import {
   ATTR_WATER,
   IslandField,
 } from "./island";
-import {
-  HUB_GLOW,
-  HUB_GLOW_GLSL,
-  HUB_LIGHT,
-  hubBiomeSlots,
-  hubWetGlsl,
-} from "./hub-light";
-import { HUB_WIND, WIND_GLSL } from "./hub-wind";
-import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
+import { HUB_LIGHT } from "./hub-light";
 import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
 import { GrassIsland, generator, hash2 } from "./hub-grass";
 import { hubNodes } from "./hub-node-materials";
@@ -532,156 +524,11 @@ function rgb(hex: string): [number, number, number] {
 }
 
 /**
- * The cob's colors for the TSL twin, read when the GLSL below is written (at the
- * module's load: the same numbers, whatever the color management does later)
+ * The cob's colors, read at the module's load (the same numbers, whatever the color
+ * management does later)
  */
 const COB_HUSK_RGB = rgb(COB_HUSK);
 const COB_KERNEL_RGB = rgb(COB_KERNEL);
-
-/** A color as a GLSL vec3 (as written: linear) */
-function glslColor(hex: string): string {
-  const c = new Color(hex);
-  return `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`;
-}
-
-const vertexHead = (slots: number, kinds: number) => /* glsl */ `
-${WIND_GLSL}
-${TRAMPLE_GLSL}
-attribute vec4 aFoot;
-attribute vec3 aSide;
-attribute vec3 aPart;
-attribute vec4 iPos;
-attribute vec4 iShape;
-attribute vec4 iNormal;
-uniform vec3 uCropCenter;
-uniform vec4 uCropShape[${kinds}];
-uniform vec3 uCropFoot[${kinds}];
-uniform vec3 uCropTop[${kinds}];
-uniform vec3 uCropEar[${kinds}];
-uniform vec3 uCropGround[${kinds}];
-uniform vec3 uCropHeart[${kinds}];
-uniform vec4 uCropTall[${kinds}];
-uniform vec3 uCropCob[${kinds}];
-uniform vec4 uCropSun;
-uniform vec4 uHubCover[${slots}];
-${hubWetGlsl(slots)}
-uniform vec3 uSunDir;
-uniform vec3 uSunColor;
-uniform vec3 uMoonDir;
-uniform vec3 uMoonColor;
-uniform vec3 uAmbient;
-uniform float uNight;
-${HUB_GLOW_GLSL}
-varying vec3 vCropColor;
-void main() {`;
-
-const VERTEX_BODY = /* glsl */ `
-  // The distance to the crops' center: thinned (by rank), shrunk at the radius
-  float cDist = length(iPos.xy - uCropCenter.xy);
-  float cT = cDist / max(uCropCenter.z, 1.0);
-  float cKeep = mix(1.0, ${FAR_KEEP.toFixed(3)},
-    clamp((cT - ${INNER.toFixed(3)}) / ${(1 - INNER).toFixed(3)}, 0.0, 1.0));
-  float cLimit = cKeep * ${(1 + THIN_BAND).toFixed(3)};
-  float cScale = (1.0 - smoothstep(cLimit - ${THIN_BAND.toFixed(3)}, cLimit, iShape.y))
-    * (1.0 - smoothstep(0.8, 1.0, cT));
-  int cK = int(iShape.w + 0.5);
-  int cB = int(iNormal.z + 0.5);
-  vec4 cShape = uCropShape[cK];
-  vec4 cCover = uHubCover[cB];
-  float cHeight = iShape.x * cScale * (1.0 - 0.4 * cCover.a);
-  vec4 cTall = uCropTall[cK];
-  vec3 cCob = uCropCob[cK];
-  // (the share of the stalk's height: its stem up to the head, the head above; a
-  // leaf's its own, a cob's where it grows)
-  bool cIsHead = aPart.x > 0.5 && aPart.x < 1.5;
-  bool cIsLeaf = aPart.x > 1.5 && aPart.x < 2.5;
-  bool cIsCob = aPart.x > 2.5;
-  bool cIsHusk = aPart.x > 3.95;
-  float cHead = 1.0 - cShape.z;
-  float cUp = cIsLeaf ? aPart.y
-    : (cIsCob ? fract(aPart.x)
-    : (cIsHead ? cHead + aPart.y * cShape.z : aPart.y * cHead));
-  float cWidth = (cIsHead ? cShape.y * (aPart.x > 1.1 ? cTall.z : 1.0)
-    : (cIsLeaf ? cTall.x : cShape.w * (1.0 - 0.7 * aPart.y)))
-    * cScale * (1.0 + 0.5 * smoothstep(0.3, 1.0, cT));
-  // (the heads following the sun, all the same side whatever the tuft's turn: a little
-  // apart from each other; hinged at the stem's top, lowered as they bow)
-  bool cSun = cIsHead && cTall.y > 0.5;
-  vec3 cFace = vec3(1.0, 0.0, 0.0);
-  vec3 cOffset = vec3(0.0);
-  vec3 cWorldOffset = vec3(0.0);
-  if (cSun) {
-    float cJ = (iShape.z - 0.5) * 0.5;
-    cFace = uCropSun.xyz;
-    cFace.xy = vec2(cos(cJ) * cFace.x - sin(cJ) * cFace.y,
-      sin(cJ) * cFace.x + cos(cJ) * cFace.y);
-    vec3 cAcross = normalize(vec3(-cFace.y, cFace.x, 0.0));
-    vec3 cAlong = cross(cFace, cAcross);
-    cWorldOffset = cAcross * aSide.z * cWidth
-      + cAlong * aPart.y * cShape.z * cHeight;
-    cUp = cHead - 0.08 * uCropSun.w;
-  }
-  // (a cob out of the stem, leaning out: its kernels across the lean, the husk along)
-  if (cIsCob) {
-    vec3 cAxis = normalize(vec3(aSide.xy * 0.55, 0.85));
-    vec3 cSide = vec3(-aSide.y, aSide.x, 0.0);
-    if (cIsHusk) {
-      cSide = normalize(cross(cAxis, cSide));
-    }
-    cOffset = (cAxis * aPart.y * cCob.x
-      + cSide * aSide.z * (cIsHusk ? cCob.z : cCob.y)) * cScale;
-  }
-  vec2 cLocal = aFoot.xy * cShape.x * cScale + aFoot.zw * cHeight * cUp * cUp
-    + cOffset.xy + (cSun || cIsCob ? vec2(0.0) : aSide.xy * aSide.z * cWidth);
-  float cZ = cUp * cHeight;
-  float cC = cos(iPos.w);
-  float cS = sin(iPos.w);
-  vec3 cWorld = vec3(
-    iPos.x + cC * cLocal.x - cS * cLocal.y + cWorldOffset.x,
-    iPos.y + cS * cLocal.x + cC * cLocal.y + cWorldOffset.y,
-    iPos.z);
-  // The wind (the tuft's foot for its gusts), the kart pushing the stalks aside
-  vec2 cBend = hubWindOffset(iPos.xyz, cUp, cHeight * 0.55);
-  cBend += hubTrample(iPos.xy) * cUp * cUp * cHeight * 0.6;
-  float cLen = length(cBend);
-  float cMax = cZ * 0.9 + 0.001;
-  cBend *= min(1.0, cMax / max(cLen, 0.001));
-  cLen = min(cLen, cMax);
-  cWorld.xy += cBend;
-  cWorld.z += sqrt(max(cZ * cZ - cLen * cLen, 0.0)) + cOffset.z + cWorldOffset.z;
-  vec3 transformed = cWorld;
-
-  // The color: the stem darker at the foot, the head its own; a tint per tuft, a
-  // shade per stalk
-  // (a head's disc its heart, its back green when turned away from the camera; a
-  // cob's kernels yellow in its green husk)
-  vec3 cAlbedo = cIsHead
-    ? (aPart.x > 1.1 ? uCropHeart[cK] : uCropEar[cK] * (0.9 + 0.2 * aPart.y))
-    : (cIsCob
-      ? (cIsHusk ? ${glslColor(COB_HUSK)} : ${glslColor(COB_KERNEL)})
-        * (0.85 + 0.25 * aPart.y)
-      : mix(uCropFoot[cK], uCropTop[cK], cIsLeaf ? cUp : aPart.y)
-        * (cIsLeaf ? 1.08 : 1.0));
-  if (cSun && dot(cameraPosition - cWorld, cFace) < 0.0) {
-    cAlbedo = uCropFoot[cK] * 1.1;
-  }
-  cAlbedo *= (0.88 + 0.24 * iShape.z) * (1.0 + 0.07 * aPart.z);
-  float cWet = hubWetAt(cB);
-  cAlbedo *= 1.0 - 0.3 * cWet;
-  cAlbedo = mix(cAlbedo, cCover.rgb, clamp(cCover.a * (0.2 + 0.9 * cUp), 0.0, 1.0));
-  // (far away, the field's rows: they melt into them)
-  vec3 cGround = mix(uCropGround[cK] * (1.0 - 0.3 * cWet), cCover.rgb, cCover.a * 0.6);
-  cAlbedo = mix(cAlbedo, cGround, smoothstep(0.55, 1.0, cT) * 0.5);
-  vec3 cNormal = vec3(iNormal.xy, sqrt(max(1.0 - dot(iNormal.xy, iNormal.xy), 0.0)));
-  vec3 cLight = uAmbient
-    + uSunColor * max(dot(cNormal, uSunDir), 0.0)
-    + uMoonColor * max(dot(cNormal, uMoonDir), 0.0)
-    + hubGlowAt(cWorld, uNight);
-  vec3 cView = normalize(cWorld - cameraPosition);
-  float cThrough = pow(max(dot(cView, uSunDir), 0.0), 3.0) * cUp
-    * step(0.0, uSunDir.z);
-  vCropColor = cAlbedo * (cLight + uSunColor * cThrough * 0.4) * (0.8 + 0.2 * cUp);
-`;
 
 /** The farms' crops near the kart */
 export class HubCrops {
@@ -776,40 +623,12 @@ export class HubCrops {
         new Vector3(...(kind.tall?.cob ?? [0, 0, 0]))
       );
     }
-    const slots = hubBiomeSlots();
-    const kinds = names.length;
     this.triangles = tall ? CROP_TALL_TRIANGLES : CROP_TUFT_TRIANGLES;
 
     this.geometry = tall ? tallGeometry() : tuftGeometry();
     this.buffer = this.allocate(1024);
     this.material = new MeshBasicMaterial({ side: DoubleSide });
-    this.material.onBeforeCompile = (shader) => {
-      Object.assign(
-        shader.uniforms,
-        HUB_LIGHT,
-        HUB_GLOW,
-        HUB_WIND,
-        HUB_TRAMPLE,
-        this.uniforms
-      );
-      shader.vertexShader = shader.vertexShader
-        .replace("void main() {", vertexHead(slots, kinds))
-        .replace("#include <begin_vertex>", VERTEX_BODY);
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "void main() {",
-          `varying vec3 vCropColor;
-          void main() {`
-        )
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-          diffuseColor.rgb *= vCropColor;`
-        );
-    };
-    this.material.customProgramCacheKey = () =>
-      `hub-crops${slots}-${tall ? "tall" : "low"}`;
-    // (its TSL twin on a node renderer, which ignores onBeforeCompile)
+    // (placed, bent and lit in the vertex stage: hub/tsl/hub-grass.tsl.ts)
     hubNodes()?.crops(this.material, {
       uniforms: this.uniforms,
       farKeep: FAR_KEEP,

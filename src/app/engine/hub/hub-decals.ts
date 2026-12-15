@@ -7,7 +7,6 @@ import {
   TextureLoader,
   Vector2,
   Vector4,
-  WebGLProgramParametersWithUniforms,
 } from "three";
 import { IslandDecal, IslandDecalPage } from "./island";
 
@@ -337,18 +336,7 @@ export function disposeHubDecals() {
   masksVersion++;
 }
 
-/**
- * The decals' cache key part (their count, pages, softness, sweeping and smoothness are
- * compiled in)
- */
-export function hubDecalsKey(): string {
-  const bits = (flags: boolean[]) => flags.map((s) => (s ? 1 : 0)).join("");
-  return count
-    ? `-decals${count}-${pageCount}-${pages.join(".")}-${bits(soft)}-${bits(swept)}-${bits(smooth)}-${bits(crisp)}`
-    : "";
-}
-
-/** The decals as their shaders compile them in (their TSL twin reads them alike) */
+/** The decals as their shaders compile them in (hub/tsl/hub-ground.tsl.ts decalsLit) */
 export interface HubDecalsLayout {
   count: number;
   pageCount: number;
@@ -363,95 +351,4 @@ export interface HubDecalsLayout {
 /** The decals now (read while a ground material's shaders are built) */
 export function hubDecalsLayout(): HubDecalsLayout {
   return { count, pageCount, pages, soft, swept, smooth, crisp };
-}
-
-/**
- * A decal's colour at its texel point `dPx` (texels of its image): its page's nearest
- * texel (pixel art), or, `smooth`, its 4 texels around mixed by their alpha (the
- * edges across the texels smooth lines, not the texels' stairs)
- */
-function decalRead(k: number): string {
-  const p = pages[k];
-  if (!smooth[k]) {
-    return `vec4 dC = textureGrad(uDecalPages[${p}], (dCell.xy + dPx) / dPage, dGx, dGy);`;
-  }
-  // (`crisp`: the mix kept to the texels' edges up close: over two screen px, a
-  // quarter of a texel at least; seen from afar, a texel a screen px: as smooth)
-  const sharpen = crisp[k]
-    ? "\n      dF = clamp((dF - 0.5) / clamp(2.0 * dTex, 0.25, 1.0) + 0.5, 0.0, 1.0);"
-    : "";
-  return `vec2 dQ = dPx - 0.5;
-      vec2 dF = fract(dQ);${sharpen}
-      vec2 dB = floor(dQ) + 0.5;
-      vec4 dC = vec4(0.0);
-      for (int dJ = 0; dJ < 2; dJ++) {
-        for (int dI = 0; dI < 2; dI++) {
-          vec2 dO = vec2(float(dI), float(dJ));
-          vec2 dAt = clamp(dB + dO, dIn, dCell.zw - dIn);
-          vec4 dS = textureGrad(uDecalPages[${p}], (dCell.xy + dAt) / dPage, dGx, dGy);
-          vec2 dW2 = mix(1.0 - dF, dF, dO);
-          dC += vec4(dS.rgb * dS.a, dS.a) * dW2.x * dW2.y;
-        }
-      }
-      dC.rgb /= max(dC.a, 1e-4);`;
-}
-
-/**
- * One decal's code (unrolled: a sampler array is read at constant indices only)
- */
-function decalBlock(k: number): string {
-  const p = pages[k];
-  return `  {
-    vec4 dR = uDecalRects[${k}];
-    vec2 dUv = (vec2(vHubWorld.x, -vHubWorld.y) - dR.xy) / dR.z;
-    if (dUv.x >= 0.0 && dUv.y >= 0.0 && dUv.x <= 1.0 && dUv.y <= 1.0) {
-      vec4 dCell = uDecalCells[${k}];
-      vec2 dPage = uDecalPageSizes[${p}];
-      // (its own image's gradients: texels per map px, as its image alone)
-      vec2 dScale = dCell.zw / (dR.z * dPage);
-      vec2 dGx = dWx * dScale;
-      vec2 dGy = dWy * dScale;
-      // (its reads kept inside its rectangle: a texel of the mip level read, at
-      // least half a texel)
-      float dTex = max(length(dGx * dPage), length(dGy * dPage));
-      vec2 dIn = vec2(min(max(dTex, 0.5), 0.5 * min(dCell.z, dCell.w)));
-      vec2 dPx = clamp(dUv * dCell.zw, dIn, dCell.zw - dIn);
-      ${decalRead(k)}
-      vec2 dEdge = min(dUv, 1.0 - dUv) * dR.z;
-      // (not on the glowing lava: the island draws it)
-      float dK2 = smoothstep(0.0, dR.w, min(dEdge.x, dEdge.y)) * dC.a * (1.0 - hubGlow);
-      diffuseColor.rgb = mix(diffuseColor.rgb, dC.rgb, dK2);
-      hubDetail = mix(hubDetail, 1.0, dK2);${
-        soft[k] ? "\n      hubSoft = max(hubSoft, dK2);" : ""
-      }${swept[k] ? "\n      hubSwept = max(hubSwept, dK2);" : ""}
-    }
-  }`;
-}
-
-/** Paints the decals over a ground material's albedo (after the ground's texture) */
-export function decalPatch(shader: WebGLProgramParametersWithUniforms) {
-  if (!count) {
-    return;
-  }
-  Object.assign(shader.uniforms, HUB_DECALS);
-  shader.fragmentShader = shader.fragmentShader
-    .replace(
-      "void main() {",
-      `uniform sampler2D uDecalPages[${pageCount}];
-uniform vec2 uDecalPageSizes[${pageCount}];
-uniform vec4 uDecalRects[${count}];
-uniform vec4 uDecalCells[${count}];
-void main() {`
-    )
-    .replace(
-      "// HUB_ALBEDO",
-      `{
-  // (the map's px per screen px, computed out of the decals' tests: a derivative
-  // within a branch is undefined)
-  vec2 dWx = vec2(dFdx(vHubWorld.x), -dFdx(vHubWorld.y));
-  vec2 dWy = vec2(dFdy(vHubWorld.x), -dFdy(vHubWorld.y));
-${Array.from({ length: count }, (_, k) => decalBlock(k)).join("\n")}
-}
-// HUB_ALBEDO`
-    );
 }

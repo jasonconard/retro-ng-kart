@@ -15,13 +15,6 @@ import { WakeRibbon } from "./hub-wake";
  */
 export const WADE_VIEW_SINK: readonly [number, number] = [0.2, 0.36];
 
-/** The veil over the sprite's pixels under the water (linear), its share there */
-const VEIL = "vec3(0.12, 0.58, 0.62)";
-const VEIL_SHARE = 0.55;
-const VEIL_DEEP_SHARE = 0.8;
-/** The foam line on the sprite at the waterline: its thickness (px), its wobble */
-const FOAM_LINE = 0.35;
-const FOAM_WOBBLE = 0.2;
 /** A waterline that cuts nothing */
 const NO_LINE = -1e5;
 
@@ -37,9 +30,8 @@ export interface WadeLine {
 /**
  * The hub kart's sprite material (its own, not the races'): under `line`, its pixels
  * veiled in turquoise and drawn over the water in front of them (their depth pulled
- * toward the camera), a wobbling foam line at the surface. Its TSL twin set on the
- * same material too on a node renderer (its node slots: tsl/hub-materials.tsl.ts
- * wadeSprite), which ignores onBeforeCompile
+ * toward the camera), a wobbling foam line at the surface (its node slots:
+ * tsl/hub-materials.tsl.ts wadeSprite)
  */
 export function wadeSprite(material: MeshBasicMaterial): WadeLine {
   const uniforms: WadeLine = {
@@ -48,49 +40,6 @@ export function wadeSprite(material: MeshBasicMaterial): WadeLine {
     time: { value: 0 },
   };
   hubNodes()?.wadeSprite(material, uniforms);
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms["uWadeLine"] = uniforms.line;
-    shader.uniforms["uWadeProj"] = uniforms.proj;
-    shader.uniforms["uWadeTime"] = uniforms.time;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nvarying vec3 vWadeWorld;\nvarying float vWadeViewZ;"
-      )
-      .replace(
-        "#include <project_vertex>",
-        `#include <project_vertex>
-  vWadeWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
-  vWadeViewZ = mvPosition.z;`
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-uniform float uWadeLine;
-uniform vec2 uWadeProj;
-uniform float uWadeTime;
-varying vec3 vWadeWorld;
-varying float vWadeViewZ;`
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `float wadeLine = uWadeLine + ${FOAM_WOBBLE.toFixed(2)} * sin(vWadeWorld.x * 1.7 + vWadeWorld.y * 1.3 + uWadeTime * 7.0);
-  float wadeUnder = wadeLine - vWadeWorld.z;
-  float wadeDepth = gl_FragCoord.z;
-  if (wadeUnder > 0.0) {
-    outgoingLight = mix(outgoingLight, ${VEIL}, mix(${VEIL_SHARE.toFixed(2)}, ${VEIL_DEEP_SHARE.toFixed(2)}, smoothstep(0.0, 3.0, wadeUnder)));
-    // (over the water facet in front of it: its depth a little nearer)
-    float wadeZ = vWadeViewZ + 1.0 + wadeUnder * 2.5;
-    wadeDepth = (uWadeProj.x * wadeZ + uWadeProj.y) / -wadeZ * 0.5 + 0.5;
-  } else if (wadeUnder > -${FOAM_LINE.toFixed(2)}) {
-    outgoingLight = mix(outgoingLight, vec3(0.95, 0.98, 1.0), 0.85);
-  }
-  gl_FragDepth = wadeDepth;
-  #include <opaque_fragment>`
-      );
-  };
-  material.customProgramCacheKey = () => "hub-wade-sprite";
   material.needsUpdate = true;
   return uniforms;
 }

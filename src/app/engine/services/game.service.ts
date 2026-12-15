@@ -27,7 +27,6 @@ import {
   Texture,
   Vector2,
   Vector3,
-  WebGLRenderer,
 } from "three";
 import { forkJoin, Observable } from "rxjs";
 import { map, switchMap } from "rxjs/operators";
@@ -36,7 +35,6 @@ import {
   AnyRenderer,
   adaptPointsForWebGPU,
   createRenderer,
-  createWebGLRenderer,
 } from "../render/renderer-factory";
 import { Circuit } from "../models/circuit";
 import { RacerService } from "./racer.service";
@@ -602,8 +600,8 @@ export class GameService {
             ? createArenaMode(battle, this.arenaHost())
             : null;
 
-          // WebGL by default (the renderer it always was); WebGPU, chosen in the
-          // settings, initialised first (no frame drawn before)
+          // WebGPURenderer (WebGPU, or its WebGL 2 backend: the setting),
+          // initialised first (no frame drawn before)
           const scene = this.scene;
           const created = createRenderer({
             choice: this.settings.value.renderer,
@@ -617,9 +615,7 @@ export class GameService {
                 renderer.dispose();
                 return;
               }
-              if (webgpu) {
-                this.undoWebGPU = adaptPointsForWebGPU(scene, webgpu);
-              }
+              this.undoWebGPU = adaptPointsForWebGPU(scene, webgpu);
               this.mountRenderer(renderer);
               this.buildMinimap();
 
@@ -667,28 +663,31 @@ export class GameService {
   }
 
   /**
-   * WebGPU's device lost mid-race: the race goes on with a WebGL renderer (a new
-   * canvas in place of the old one)
+   * The device lost mid-race: the race goes on with a renderer on the WebGL 2
+   * backend (a new canvas in place of the old one; the points stay sprites)
    */
   private fallBackToWebGL() {
-    if (
-      !this.renderer ||
-      this.renderer instanceof WebGLRenderer ||
-      !this.container ||
-      !this.scene
-    ) {
+    const lost = this.renderer;
+    const scene = this.scene;
+    if (!lost || !this.container || !scene) {
       return;
     }
-    const lost = this.renderer;
-    this.undoWebGPU?.();
-    this.undoWebGPU = null;
     this.threeCanvas?.remove();
     try {
       lost.dispose();
     } catch {
       // (the device is gone already)
     }
-    this.mountRenderer(createWebGLRenderer(RACE_RENDERER).renderer);
+    void createRenderer({
+      choice: "webgl2",
+      ...RACE_RENDERER,
+    }).then(({ renderer }) => {
+      if (this.scene !== scene || this.renderer !== lost) {
+        renderer.dispose();
+        return;
+      }
+      this.mountRenderer(renderer);
+    });
   }
 
   /**

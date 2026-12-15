@@ -3,8 +3,8 @@ import { AudioService } from "../../engine/services/audio.service";
 import { HUB_PROFILES, HubProfileChoice } from "../../engine/hub/hub-profile";
 import { HUB_VIEWS, HubView } from "../../engine/hub/hub-camera";
 import {
-  RENDERER_CHOICES,
   RendererChoice,
+  rendererChoiceOf,
 } from "../../engine/render/renderer-choice";
 
 const STORAGE_KEY = "retro-ng-kart.settings.v1";
@@ -22,8 +22,8 @@ export interface Settings {
   muted: boolean;
   quality: Quality;
   /**
-   * The renderer of the races, the showroom and the island (WebGPU: experimental;
-   * the island built again when it changes)
+   * The renderer of the races, the garage and the island (auto: WebGPU where the
+   * browser has it, else WebGL 2; the island built again when it changes)
    */
   renderer: RendererChoice;
   /** The 3D in low resolution, scaled up (Nintendo 64 style) */
@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   effectsVolume: 8,
   muted: false,
   quality: "normal",
-  renderer: "webgl",
+  renderer: "auto",
   retroPixels: false,
   showFps: false,
   showMinimap: true,
@@ -199,9 +199,8 @@ export class SettingsService {
     if (!HUB_VIEWS.includes(result.hubView)) {
       result.hubView = DEFAULT_SETTINGS.hubView;
     }
-    if (!RENDERER_CHOICES.includes(result.renderer)) {
-      result.renderer = DEFAULT_SETTINGS.renderer;
-    }
+    // (the old classic WebGL, "webgl", was the default rather than a choice: auto)
+    result.renderer = rendererChoiceOf(result.renderer);
     if (!["normal", "light", "off"].includes(result.weather)) {
       result.weather = DEFAULT_SETTINGS.weather;
     }

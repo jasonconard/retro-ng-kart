@@ -1,14 +1,7 @@
-import {
-  Color,
-  LinearSRGBColorSpace,
-  MeshBasicMaterial,
-  ShaderChunk,
-  ShaderLib,
-} from "three";
-import type { WebGLProgramParametersWithUniforms } from "three";
+import { Color, LinearSRGBColorSpace } from "three";
 import { describe, expect, it } from "vitest";
 import { GRAIN_ALONG, LowPolyBuilder } from "../world/lowpoly";
-import { PropMaterials, propModel } from "./hub-props";
+import { propModel } from "./hub-props";
 import { GRAIN_ALONG_MATERIALS, MATERIAL } from "./hub-materials";
 
 /** The materials found on a model's vertices (their motif's quarter turn left out) */
@@ -44,26 +37,6 @@ function markedColors(type: string, colors: readonly string[]): string[] {
     }
   }
   return [...found];
-}
-
-/** A three.js shader with its includes written out */
-function resolve(source: string): string {
-  return source.replace(/#include <(\w+)>/g, (_, name: string) =>
-    resolve(ShaderChunk[name as keyof typeof ShaderChunk] as string)
-  );
-}
-
-/** A prop type's vertex shader, as its material builds it (its includes written out) */
-function vertexShader(type: string): string {
-  const material = new PropMaterials().mesh(type, 1)
-    ?.material as MeshBasicMaterial;
-  const shader = {
-    vertexShader: ShaderLib.basic.vertexShader,
-    fragmentShader: ShaderLib.basic.fragmentShader,
-    uniforms: {},
-  } as unknown as WebGLProgramParametersWithUniforms;
-  material.onBeforeCompile(shader, undefined as never);
-  return resolve(shader.vertexShader);
 }
 
 /** A box's faces' materials, by their normal's axis (the one they do not span) */
@@ -148,31 +121,6 @@ describe("the pixel-art materials (Gorge rouage's essay)", () => {
     b.tri([0, 0, 0], [1, 0, 0], [0, 1, 0], "#ffb040", false, true);
     const marks = b.mesh()?.geometry.getAttribute("hubMaterial").array;
     expect([...(marks ?? [])]).toEqual([1, 1, 1, 0, 0, 0]);
-  });
-
-  // (the gears' grain stood still on the screen while they turned: it was read from
-  // the place they had turned to, the motif drawn where the face is, not on it)
-  it("read the grain from the model at rest, whatever moves the parts", () => {
-    for (const type of ["gorgeworks", "gorgeprop", "gorgemine", "gorgehouse"]) {
-      const source = vertexShader(type);
-      const writes = [...source.matchAll(/vHubGrain\s*=\s*([^;]+);/g)];
-      expect(writes.length, type).toBe(1);
-      // (the attribute at rest and the instance's scale: nothing moved; the
-      // swizzles left out)
-      const read = new Set(writes[0][1].match(/(?<![\w.])[A-Z_a-z]\w*/g));
-      expect([...read].sort(), type).toEqual([
-        "hubModel",
-        "length",
-        "position",
-      ]);
-    }
-    // (the parts moved indeed, by `transformed`: the gears turned, the wagon rolled)
-    expect(vertexShader("gorgeworks")).toMatch(
-      /transformed\.x\s*=\s*hubTurn\.x/
-    );
-    expect(vertexShader("gorgemine")).toMatch(
-      /transformed\.y\s*\+=\s*hubAlong/
-    );
   });
 
   it("run the wood's grain along a post and a beam, the others' as drawn", () => {

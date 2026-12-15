@@ -22,17 +22,7 @@ import {
   Island,
   IslandBiome,
 } from "./island";
-import {
-  HUB_GLOW,
-  HUB_GLOW_GLSL,
-  HUB_HEADLIGHT_GLSL,
-  HUB_LIGHT,
-  hubBiomeSlots,
-  hubWetGlsl,
-  setHubBiomeCount,
-} from "./hub-light";
-import { HUB_WIND, WIND_GLSL } from "./hub-wind";
-import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
+import { hubBiomeSlots, setHubBiomeCount } from "./hub-light";
 import { hubDecalBare, hubDecalLush, hubDecalsVersion } from "./hub-decals";
 import { hubNodes } from "./hub-node-materials";
 
@@ -381,100 +371,6 @@ function clumpGeometry(): InstancedBufferGeometry {
   return geometry;
 }
 
-// ---- The shader ----
-
-/** The vertex shader's head (`slots`: the biome slots, hubBiomeSlots) */
-const vertexHead = (slots: number) => /* glsl */ `
-${WIND_GLSL}
-${TRAMPLE_GLSL}
-attribute vec2 aBlade;
-attribute vec4 iPos;
-attribute vec4 iShape;
-attribute vec2 iNormal;
-uniform vec3 uGrassCenter;
-uniform vec3 uGrassFoot[${slots}];
-uniform vec3 uGrassTip[${slots}];
-uniform vec3 uGrassGround[${slots}];
-uniform vec4 uGrassSpeck[${slots}];
-uniform vec4 uHubCover[${slots}];
-${hubWetGlsl(slots)}
-uniform vec3 uSunDir;
-uniform vec3 uSunColor;
-uniform vec3 uMoonDir;
-uniform vec3 uMoonColor;
-uniform vec3 uAmbient;
-uniform float uNight;
-${HUB_GLOW_GLSL}
-${HUB_HEADLIGHT_GLSL}
-varying vec3 vGrassColor;
-void main() {`;
-
-const VERTEX_BODY = /* glsl */ `
-  // The distance to the grass's center: thinned (by rank), shrunk at the radius
-  float gDist = length(iPos.xy - uGrassCenter.xy);
-  float gT = gDist / max(uGrassCenter.z, 1.0);
-  float gKeep = mix(1.0, ${FAR_KEEP.toFixed(3)},
-    clamp((gT - ${INNER.toFixed(3)}) / ${(1 - INNER).toFixed(3)}, 0.0, 1.0));
-  float gLimit = gKeep * ${(1 + THIN_BAND).toFixed(3)};
-  float gScale = (1.0 - smoothstep(gLimit - ${THIN_BAND.toFixed(3)}, gLimit, iShape.y))
-    * (1.0 - smoothstep(0.8, 1.0, gT));
-  int gB = int(iShape.w + 0.5);
-  vec4 gCover = uHubCover[gB];
-  // (snow on it: shorter)
-  float gHeight = iShape.x * gScale * (1.0 - 0.5 * gCover.a);
-  // (the far clumps, fewer, a little wider)
-  float gWide = iShape.x / ${MODEL_HEIGHT.toFixed(1)} * gScale
-    * (1.0 + 0.6 * smoothstep(0.3, 1.0, gT));
-  vec3 gLocal = vec3(position.xy * gWide, position.z / ${MODEL_HEIGHT.toFixed(1)} * gHeight);
-  float gC = cos(iPos.w);
-  float gS = sin(iPos.w);
-  vec3 gWorld = vec3(
-    iPos.x + gC * gLocal.x - gS * gLocal.y,
-    iPos.y + gS * gLocal.x + gC * gLocal.y,
-    iPos.z);
-  // The wind (the clump's foot for its gusts: the blades sway together), the kart
-  // pushing the blades aside and laying them down along its trail (hub-trample.ts)
-  float gFlex = aBlade.x;
-  vec2 gBend = hubWindOffset(iPos.xyz, gFlex, gHeight * 0.8);
-  gBend += hubTrample(iPos.xy) * gFlex * gFlex * gHeight * 0.9;
-  // (the blade keeps its length: bent, its tip comes down; never lies flat)
-  float gUp = gLocal.z;
-  float gLen = length(gBend);
-  float gMax = gUp * 0.9 + 0.001;
-  gBend *= min(1.0, gMax / max(gLen, 0.001));
-  gLen = min(gLen, gMax);
-  gWorld.xy += gBend;
-  gWorld.z += sqrt(max(gUp * gUp - gLen * gLen, 0.0));
-  vec3 transformed = gWorld;
-
-  // The color: darker at the foot, lighter at the tip, a tint per clump and per blade
-  vec3 gAlbedo = mix(uGrassFoot[gB], uGrassTip[gB], gFlex)
-    * (0.86 + 0.28 * iShape.z) * (1.0 + 0.08 * aBlade.y);
-  // (the biome's lighter clumps: the last of the tints, their tips most)
-  vec4 gSpeck = uGrassSpeck[gB];
-  gAlbedo = mix(gAlbedo, gSpeck.rgb,
-    step(1.0 - gSpeck.a, iShape.z) * step(0.001, gSpeck.a) * (0.35 + 0.65 * gFlex));
-  float gWet = hubWetAt(gB);
-  gAlbedo *= 1.0 - 0.3 * gWet;
-  // (the cover on the tips first)
-  gAlbedo = mix(gAlbedo, gCover.rgb, clamp(gCover.a * (0.3 + 0.9 * gFlex), 0.0, 1.0));
-  // (far away, the ground's color: they melt into it)
-  vec3 gGround = mix(uGrassGround[gB] * (1.0 - 0.32 * gWet), gCover.rgb, gCover.a * 0.6);
-  gAlbedo = mix(gAlbedo, gGround, smoothstep(0.5, 1.0, gT) * 0.55);
-  // Lit like the ground below (its normal), the sun shining through when facing it
-  vec3 gNormal = vec3(iNormal, sqrt(max(1.0 - dot(iNormal, iNormal), 0.0)));
-  vec3 gLight = uAmbient
-    + uSunColor * max(dot(gNormal, uSunDir), 0.0)
-    + uMoonColor * max(dot(gNormal, uMoonDir), 0.0)
-    + hubGlowAt(gWorld, uNight);
-  vec3 gView = normalize(gWorld - cameraPosition);
-  float gThrough = pow(max(dot(gView, uSunDir), 0.0), 3.0) * gFlex
-    * step(0.0, uSunDir.z);
-  // (the kart's headlights, as on the ground under the clump: hub-light.ts)
-  vGrassColor = (gAlbedo * (gLight + uSunColor * gThrough * 0.45)
-    + hubHeadlit(gAlbedo, gWorld, gNormal)) * (0.82 + 0.18 * gFlex);
-`;
-
 /** The island's grass near the kart */
 export class HubGrass {
   readonly mesh: Mesh<InstancedBufferGeometry, MeshBasicMaterial>;
@@ -553,32 +449,7 @@ export class HubGrass {
     this.data = new Float32Array(0);
     this.buffer = this.allocate(this.estimate());
     this.material = new MeshBasicMaterial({ side: DoubleSide });
-    this.material.onBeforeCompile = (shader) => {
-      Object.assign(
-        shader.uniforms,
-        HUB_LIGHT,
-        HUB_GLOW,
-        HUB_WIND,
-        HUB_TRAMPLE,
-        this.uniforms
-      );
-      shader.vertexShader = shader.vertexShader
-        .replace("void main() {", vertexHead(slots))
-        .replace("#include <begin_vertex>", VERTEX_BODY);
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "void main() {",
-          `varying vec3 vGrassColor;
-          void main() {`
-        )
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-          diffuseColor.rgb *= vGrassColor;`
-        );
-    };
-    this.material.customProgramCacheKey = () => `hub-grass${slots}`;
-    // (its TSL twin on a node renderer, which ignores onBeforeCompile)
+    // (placed, bent and lit in the vertex stage: hub/tsl/hub-grass.tsl.ts)
     hubNodes()?.grass(this.material, {
       uniforms: this.uniforms,
       farKeep: FAR_KEEP,

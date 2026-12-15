@@ -1,4 +1,3 @@
-import { ShaderMaterial, WebGLRenderTarget } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FaunaSeedReader,
@@ -17,7 +16,7 @@ function random(seed: number) {
   };
 }
 
-/** The shaders' fragment (GLSL and TSL alike), in 32-bit floats: a seed's 3 bytes */
+/** The seed pass's fragment, in 32-bit floats: a seed's 3 bytes */
 function seedBytes(seed: number): [number, number, number] {
   const f = Math.fround;
   let v = f(f(Math.min(Math.max(seed, 0), 0.999_999_94)) * 256);
@@ -28,34 +27,7 @@ function seedBytes(seed: number): [number, number, number] {
   return [r, g, b];
 }
 
-/** A WebGLRenderer as the reader uses it, its pixel the GPU's (bytes given) */
-function fakeWebGL(bytes: () => [number, number, number]) {
-  const calls: string[] = [];
-  let target: unknown = null;
-  const renderer = {
-    getRenderTarget: () => target,
-    setRenderTarget: (next: unknown) => {
-      calls.push(next ? "target" : "screen");
-      target = next;
-    },
-    render: () => calls.push("render"),
-    readRenderTargetPixels: (
-      from: unknown,
-      _x: number,
-      _y: number,
-      _w: number,
-      _h: number,
-      out: Uint8Array
-    ) => {
-      expect(from).toBeInstanceOf(WebGLRenderTarget);
-      calls.push("read");
-      out.set([...bytes(), 255]);
-    },
-  };
-  return { renderer: renderer as unknown as HubRenderer, calls };
-}
-
-/** A node renderer (WebGPURenderer) as the reader uses it: its reads asynchronous */
+/** A WebGPURenderer as the reader uses it: its reads asynchronous */
 function fakeNodes(bytes: () => [number, number, number]) {
   const calls: string[] = [];
   let target: unknown = null;
@@ -78,35 +50,6 @@ function fakeNodes(bytes: () => [number, number, number]) {
 describe("FaunaSeedReader: the creatures' seeds", () => {
   afterEach(() => setHubNodes(null));
 
-  it("keeps the WebGL path as it was (its GLSL, a synchronous read)", () => {
-    const reader = new FaunaSeedReader();
-    const quad = (reader as unknown as { quad: { material: ShaderMaterial } })
-      .quad;
-    expect(quad.material).toBeInstanceOf(ShaderMaterial);
-    expect(quad.material.vertexShader).toContain(
-      "return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);"
-    );
-    expect(quad.material.vertexShader).toContain(
-      "vSeed = hubWindHash(floor(uFoot));"
-    );
-    const next = random(7);
-    let bytes: [number, number, number] = [0, 0, 0];
-    const { renderer, calls } = fakeWebGL(() => bytes);
-    for (let k = 0; k < 2000; k++) {
-      bytes = [
-        Math.floor(next() * 256),
-        Math.floor(next() * 256),
-        Math.floor(next() * 256),
-      ];
-      const [r, g, b] = bytes;
-      // (the reader's former expression, bit for bit)
-      expect(reader.read(renderer, next() * 30_000, -next() * 30_000)).toBe(
-        (r + (g + b / 256) / 256) / 256
-      );
-    }
-    expect(calls.slice(0, 4)).toEqual(["target", "render", "read", "screen"]);
-  });
-
   it("decodes the shaders' 24 bits to the seed (10 000 seeds)", () => {
     const next = random(11);
     for (let k = 0; k < 10_000; k++) {
@@ -119,26 +62,26 @@ describe("FaunaSeedReader: the creatures' seeds", () => {
     }
   });
 
-  it("gives the node renderer exactly the WebGL path's seeds for the GPU's pixels", async () => {
+  it("gives the GPU's seeds for its pixels, read back asynchronously", async () => {
     setHubNodes(HUB_NODE_MATERIALS);
     const next = random(23);
     const feet = Array.from({ length: 500 }, () => [
       next() * 30_000,
       -next() * 30_000,
     ]);
-    // (the GPU's hash, whatever it is: the same pixel drawn for a foot by either path)
+    // (the GPU's hash, whatever it is)
     const gpu = new Map(
       feet.map(([x, y]) => [`${Math.floor(x)},${Math.floor(y)}`, next()])
     );
     let foot = "";
     const pixel = () => seedBytes(gpu.get(foot) ?? 0);
-    const webgl = fakeWebGL(pixel);
     const nodes = fakeNodes(pixel);
-    const glReader = new FaunaSeedReader();
     const nodeReader = new FaunaSeedReader();
     for (const [x, y] of feet) {
       foot = `${Math.floor(x)},${Math.floor(y)}`;
-      const expected = glReader.read(webgl.renderer, x, y);
+      // (the old synchronous WebGL reader's expression, bit for bit)
+      const [r, g, b] = pixel();
+      const expected = (r + (g + b / 256) / 256) / 256;
       let later: number | null = null;
       const now = nodeReader.read(nodes.renderer, x, y, (seed) => {
         later = seed;

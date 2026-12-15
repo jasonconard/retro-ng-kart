@@ -13,7 +13,6 @@ import {
   Vector2,
   Vector4,
 } from "three";
-import { HUB_GLOW, HUB_GLOW_GLSL, HUB_LIGHT } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
 import { HUB_WIND } from "./hub-wind";
 import { IslandInfo } from "./island";
@@ -45,10 +44,6 @@ export const WATER_TINTS = 3;
 const DEEP_RGB = [0.015, 0.13, 0.36] as const;
 const OPEN_RGB = [0.03, 0.27, 0.58] as const;
 const SHALLOW_RGB = [0.1, 0.55, 0.68] as const;
-const glslVec3 = (rgb: readonly number[]) => `vec3(${rgb.join(", ")})`;
-const DEEP = glslVec3(DEEP_RGB);
-const OPEN = glslVec3(OPEN_RGB);
-const SHALLOW = glslVec3(SHALLOW_RGB);
 /**
  * The rivers and lakes far away (hub-far.ts): their facets' own color (linear), the
  * open water's; the far ground's shader paints over it (`FAR_WATER`)
@@ -57,8 +52,6 @@ export const FAR_RIVER: [number, number, number] = [0.03, 0.27, 0.58];
 /** The shallows (linear): at their shallowest (the shore's edge), at their deepest */
 const FORD_EDGE_RGB = [0.4, 0.82, 0.72] as const;
 const FORD_LIMIT_RGB = [0.19, 0.66, 0.7] as const;
-const FORD_EDGE = glslVec3(FORD_EDGE_RGB);
-const FORD_LIMIT = glslVec3(FORD_LIMIT_RGB);
 /**
  * The shore map's green (0..1, island1_map.py SHORE_WADE: 0 deep, 150 / 205 / 255
  * the levels 1..3): the shallows' color from FORD_IN[0] to FORD_IN[1] (all of it at
@@ -161,10 +154,7 @@ export const FAR_WATER = {
     uWaterTintBox: WATER_UNIFORMS.uWaterTintBox,
     uWaterTint: WATER_UNIFORMS.uWaterTint,
   },
-  /**
-   * Its numbers, as the GLSL writes them (rounded alike: its TSL twin,
-   * hub/tsl/hub-ground.tsl.ts farWaterLit)
-   */
+  /** Its numbers (rounded: hub/tsl/hub-ground.tsl.ts farWaterLit) */
   tones: {
     deep: DEEP_RGB,
     open: OPEN_RGB,
@@ -184,36 +174,9 @@ export const FAR_WATER = {
     pebbles: Number(FAR_PEBBLES.toFixed(3)),
     gain: Number(FAR_GAIN.toFixed(2)),
   },
-  /** Before `main`: `vec3 hubFarWater(vec2 world)` (world x, y; linear) */
-  glsl: /* glsl */ `
-uniform sampler2D uShore;
-uniform vec2 uShoreScale;
-uniform vec2 uShoreOffset;
-uniform float uShoreUnit;
-uniform vec4 uWaterTintBox[${WATER_TINTS}];
-uniform vec4 uWaterTint[${WATER_TINTS}];
-vec3 hubFarWater(vec2 world) {
-  vec2 fMap = vec2(world.x, -world.y);
-  vec4 fShore = texture(uShore, fMap * uShoreScale + uShoreOffset);
-  float fD = (fShore.r * 255.0 - 128.0) * uShoreUnit;
-  float fShallow = smoothstep(${(SHALLOW_BAND - 10).toFixed(1)}, ${(SHALLOW_BAND + 10).toFixed(1)}, fD);
-  vec3 fCol = mix(${SHALLOW}, ${OPEN}, fShallow);
-  fCol = mix(fCol, ${DEEP}, smoothstep(${(OPEN_BAND - 40).toFixed(1)}, ${(OPEN_BAND + 40).toFixed(1)}, fD));
-  for (int k = 0; k < ${WATER_TINTS}; k++) {
-    vec2 fBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(fMap - uWaterTintBox[k].xy, uWaterTintBox[k].zw - fMap));
-    fCol = mix(fCol, uWaterTint[k].rgb * mix(1.0, ${TINT_OPEN.toFixed(2)}, fShallow), fBox.x * fBox.y);
-  }
-  vec3 fFord = mix(${FORD_LIMIT}, ${FORD_EDGE}, smoothstep(${FORD_TONE[0].toFixed(2)}, ${FORD_TONE[1].toFixed(2)}, fShore.g));
-  fCol = mix(fCol, fFord * ${FAR_PEBBLES.toFixed(3)}, smoothstep(${FORD_IN[0].toFixed(2)}, ${FORD_IN[1].toFixed(2)}, fShore.g));
-  return fCol * ${FAR_GAIN.toFixed(2)};
-}
-`,
 };
 
-/**
- * The near water's uniforms and numbers for its TSL twin (hub/tsl/hub-water.tsl.ts
- * waterNodes: the same math as VERTEX and FRAGMENT below, line for line)
- */
+/** The near water's uniforms and numbers (hub/tsl/hub-water.tsl.ts waterNodes) */
 export const WATER_TSL = {
   uniforms: WATER_UNIFORMS,
   tones: {
@@ -236,158 +199,6 @@ export const WATER_TSL = {
   },
 };
 
-const COMMON_GLSL = /* glsl */ `
-uniform float uWaterTime;
-uniform sampler2D uShore;
-uniform vec2 uShoreScale;
-uniform vec2 uShoreOffset;
-uniform float uShoreUnit;
-uniform float uWaveFar;
-uniform vec4 uWaveCalm;
-uniform vec4 uWaterTintBox[${WATER_TINTS}];
-uniform vec4 uWaterTint[${WATER_TINTS}];
-uniform vec2 uWindDir;
-uniform float uWindStrength;
-uniform float uWindPhase;
-float waterHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float waterNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x),
-    mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-/** The distance to the shore (px: + in the water) */
-float waterShore(vec2 world) {
-  vec2 uv = vec2(world.x, -world.y) * uShoreScale + uShoreOffset;
-  return (texture(uShore, uv).r * 255.0 - 128.0) * uShoreUnit;
-}
-/** The shallows there: the shore map's green (0 deep, the more the shallower) */
-float waterFord(vec2 world) {
-  vec2 uv = vec2(world.x, -world.y) * uShoreScale + uShoreOffset;
-  return texture(uShore, uv).g;
-}
-/** The waves' height (-1..1) and their crest share, rolling with the wind */
-float waterWaves(vec2 p, float t) {
-  vec2 d0 = uWindDir;
-  vec2 d1 = vec2(d0.x * 0.87 - d0.y * 0.5, d0.x * 0.5 + d0.y * 0.87);
-  vec2 d2 = vec2(d0.x * 0.82 + d0.y * 0.57, -d0.x * 0.57 + d0.y * 0.82);
-  float w = sin(dot(p, d0) * 0.024 - t * 1.5) * 0.55
-    + sin(dot(p, d1) * 0.041 - t * 2.1 + 1.3) * 0.3
-    + sin(dot(p, d2) * 0.067 - t * 2.7 + 4.1) * 0.15;
-  return w;
-}
-`;
-
-const VERTEX = /* glsl */ `
-  vec4 waterWorld = modelMatrix * vec4(transformed, 1.0);
-  #ifdef WATER_WAVES
-    float waterDepth = smoothstep(10.0, 140.0, waterShore(waterWorld.xy));
-    float waterFade = 1.0 - smoothstep(uWaveFar * 0.6, uWaveFar, distance(waterWorld.xy, cameraPosition.xy));
-    float waterCalm = 1.0 - uWaveCalm.z * (1.0 - smoothstep(${WAVE_CALM[0].toFixed(1)}, ${WAVE_CALM[1].toFixed(1)}, distance(waterWorld.xy, uWaveCalm.xy)));
-    float waterAmp = ${WAVE_HEIGHT.toFixed(1)} * (0.25 + 0.75 * min(uWindStrength, 1.6)) * waterDepth * waterFade * waterCalm;
-    float waterH = waterWaves(waterWorld.xy, uWaterTime);
-    // (only under the sea's level: never through a lake or a river near sea level)
-    waterWorld.z += (waterH - 1.0) * waterAmp;
-    vWaterCrest = waterH * step(0.01, waterAmp);
-  #else
-    vWaterCrest = 0.0;
-  #endif
-  vWaterWorld = waterWorld.xyz;
-  #ifdef WATER_VERTEX_SHORE
-    vWaterShore = hubShore;
-  #else
-    vWaterShore = vec2(0.0);
-  #endif
-  gl_Position = projectionMatrix * viewMatrix * waterWorld;
-`;
-
-const FRAGMENT = /* glsl */ `
-  vec2 wP = vWaterWorld.xy;
-  float wT = uWaterTime;
-  // (rivers, lakes: the distance to their drawn waterline near it, the shore map beyond)
-  float wD = mix(waterShore(wP), vWaterShore.x, vWaterShore.y);
-  float wWob = (waterNoise(wP * 0.012 + wT * 0.05) - 0.5) * 30.0
-    + (waterNoise(wP * 0.05 - wT * 0.1) - 0.5) * 8.0;
-  float wAa = max(fwidth(wD), 0.5);
-  // The bands: shallows by the shore, open water, the deep sea far out
-  float wShallow = smoothstep(${SHALLOW_BAND.toFixed(1)} - wAa, ${SHALLOW_BAND.toFixed(1)} + wAa, wD + wWob);
-  float wDeep = smoothstep(${OPEN_BAND.toFixed(1)} - wAa * 4.0, ${OPEN_BAND.toFixed(1)} + wAa * 4.0, wD + wWob * 3.0);
-  vec3 wCol = mix(${SHALLOW}, ${OPEN}, wShallow);
-  wCol = mix(wCol, ${DEEP}, wDeep);
-  // (a lake of another tint: inside its box)
-  vec2 wMap = vec2(wP.x, -wP.y);
-  vec3 wTintGlow = vec3(0.0);
-  for (int k = 0; k < ${WATER_TINTS}; k++) {
-    vec2 wBox = smoothstep(vec2(0.0), vec2(${TINT_EDGE.toFixed(1)}), min(wMap - uWaterTintBox[k].xy, uWaterTintBox[k].zw - wMap));
-    float wTint = wBox.x * wBox.y;
-    wCol = mix(wCol, uWaterTint[k].rgb * mix(1.0, ${TINT_OPEN.toFixed(2)}, wShallow), wTint);
-    wTintGlow += uWaterTint[k].rgb * (uWaterTint[k].a * wTint);
-  }
-  // The shallows: lighter the shallower, the bed's pebbles through them, easing
-  // into the deep water
-  float wFordG = waterFord(wP + vec2(wWob, -wWob) * 0.35);
-  float wFord = smoothstep(${FORD_IN[0].toFixed(2)}, ${FORD_IN[1].toFixed(2)}, wFordG);
-  vec3 wFordCol = mix(${FORD_LIMIT}, ${FORD_EDGE}, smoothstep(${FORD_TONE[0].toFixed(2)}, ${FORD_TONE[1].toFixed(2)}, wFordG));
-  wFordCol *= 1.0 - ${FORD_PEBBLES.toFixed(2)} * step(0.6, waterNoise(wP * 0.09));
-  wCol = mix(wCol, wFordCol, wFord);
-  // The foam: a line on the shore, a wave line coming in and going back
-  float wLap = 0.5 + 0.5 * sin(wT * 1.1 + waterNoise(wP * 0.004) * 6.0);
-  float wLine = 11.0 + wLap * 16.0;
-  float wFoam = 1.0 - smoothstep(3.5 - wAa, 3.5 + wAa, wD + wWob * 0.15);
-  float wRing = 1.0 - smoothstep(1.6 - wAa, 1.6 + wAa, abs(wD + wWob * 0.2 - wLine));
-  wRing *= step(0.35, waterNoise(wP * 0.03 + wT * 0.07)) * (1.0 - wLap * 0.6);
-  // Foam patterns on the open water: cell edges drifting with the wind, broken
-  vec2 wQ = wP * 0.0085 - uWindDir * wT * 0.05;
-  vec2 wCell = floor(wQ);
-  vec2 wFr = fract(wQ);
-  float wF1 = 8.0;
-  float wF2 = 8.0;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
-      vec2 o = vec2(float(x), float(y));
-      vec2 h = vec2(waterHash(wCell + o), waterHash(wCell + o + 17.3));
-      h = 0.5 + 0.4 * sin(wT * 0.4 + h * 6.2831);
-      float d = length(o + h - wFr);
-      if (d < wF1) {
-        wF2 = wF1;
-        wF1 = d;
-      } else if (d < wF2) {
-        wF2 = d;
-      }
-    }
-  }
-  float wEdge = wF2 - wF1;
-  float wEdgeAa = max(fwidth(wEdge), 0.01);
-  float wPattern = 1.0 - smoothstep(0.035 - wEdgeAa, 0.035 + wEdgeAa, wEdge);
-  wPattern *= step(0.55, waterNoise(wP * 0.004 + 3.0)) * 0.45 * smoothstep(30.0, 90.0, wD);
-  // Foam on the waves' crests
-  float wCrest = smoothstep(0.62, 0.66, vWaterCrest + (waterNoise(wP * 0.04) - 0.5) * 0.3);
-  float wAll = max(max(wFoam, wRing), max(wPattern * (1.0 - wDeep * 0.5), wCrest));
-  // Two flat tones: the faces toward the sun lighter, a glint where it reflects
-  vec3 wN = normalize(cross(dFdx(vWaterWorld), dFdy(vWaterWorld)));
-  wN *= sign(wN.z);
-  vec2 wSunFlat = normalize(uSunDir.xy + vec2(0.0001));
-  float wTone = 0.8 + 0.2 * smoothstep(-0.03, 0.03, dot(wN.xy, wSunFlat));
-  vec3 wView = normalize(cameraPosition - vWaterWorld);
-  float wGlint = step(0.985, dot(reflect(-uSunDir, wN), wView))
-    * step(0.6, waterNoise(wP * 0.08 + wT * 0.6)) * (1.0 - uNight);
-  vec3 wLight = uAmbient + uSunColor * max(uSunDir.z, 0.0) * wTone
-    + uMoonColor * max(uMoonDir.z, 0.0)
-    + hubGlowAt(vWaterWorld, uNight);
-  vec3 wOut = wCol * wLight * 1.15;
-  vec3 wFoamCol = vec3(0.95, 0.98, 1.0) * max(wLight, vec3(0.25 + 0.15 * uNight));
-  wOut = mix(wOut, wFoamCol, wAll);
-  wOut += uSunColor * wGlint * 0.9;
-  wOut += wTintGlow * (${TINT_GLOW.toFixed(2)} * uNight) * (1.0 - wAll);
-  diffuseColor.rgb = wOut;
-`;
-
 /**
  * A water material: the waves on (the sea's grid) or off (the plane, rivers, lakes);
  * `vertexShore`: the geometry has the `hubShore` attribute (the chunks' water facets)
@@ -402,67 +213,8 @@ function waterMaterial(
     color: 0xff_ff_ff,
     side: vertexShore ? DoubleSide : FrontSide,
   });
-  // (a node renderer: the TSL twin in the material's node slots, the GLSL unused)
+  // (its look in the material's node slots)
   hubNodes()?.water(material, { waves, hole, vertexShore });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(
-      shader.uniforms,
-      HUB_LIGHT,
-      HUB_GLOW,
-      HUB_WIND,
-      WATER_UNIFORMS
-    );
-    if (hole) {
-      shader.uniforms["uWaterHoleCenter"] = { value: hole.center };
-      shader.uniforms["uWaterHoleHalf"] = hole.half;
-    }
-    const defines =
-      (waves ? "#define WATER_WAVES\n" : "") +
-      (vertexShore ? "#define WATER_VERTEX_SHORE\n" : "");
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "void main() {",
-        `${defines}${COMMON_GLSL}
-        ${vertexShore ? "attribute vec2 hubShore;" : ""}
-        varying vec3 vWaterWorld;
-        varying float vWaterCrest;
-        varying vec2 vWaterShore;
-        void main() {`
-      )
-      .replace(
-        "#include <project_vertex>",
-        `#include <project_vertex>\n${VERTEX}`
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "void main() {",
-        `${defines}${COMMON_GLSL}
-        uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
-        uniform vec3 uMoonDir;
-        uniform vec3 uMoonColor;
-        uniform vec3 uAmbient;
-        uniform float uNight;
-        ${HUB_GLOW_GLSL}
-        ${hole ? "uniform vec2 uWaterHoleCenter;\nuniform float uWaterHoleHalf;" : ""}
-        varying vec3 vWaterWorld;
-        varying float vWaterCrest;
-        varying vec2 vWaterShore;
-        void main() {
-        ${
-          hole
-            ? `vec2 wHole = abs(vWaterWorld.xy - uWaterHoleCenter);
-        if (max(wHole.x, wHole.y) < uWaterHoleHalf) discard;`
-            : ""
-        }`
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>\n${FRAGMENT}`
-      );
-  };
-  material.customProgramCacheKey = () =>
-    `hub-water${waves ? "-waves" : ""}${hole ? "-hole" : ""}${vertexShore ? "-shore" : ""}`;
   return material;
 }
 
@@ -504,7 +256,7 @@ function grid(cells: number, cell: number): BufferGeometry {
 }
 
 /**
- * The sea's waves at a point, as its shader draws them (VERTEX, WATER_GLSL's
+ * The sea's waves at a point, as its shader draws them (hub/tsl/hub-water.tsl.ts
  * waterWaves; not faded with the distance to the camera: near the kart): how far
  * under the sea's level its surface is there (px, >= 0). `shore`: the point's
  * distance to the shore (px, + in the water), `time`: uWaterTime, the wind's

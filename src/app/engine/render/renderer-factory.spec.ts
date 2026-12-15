@@ -1,17 +1,17 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  ColorManagement,
   Points,
   PointsMaterial,
   Scene,
-  WebGLRenderer,
 } from "three";
 import {
   adaptPointsForWebGPU,
+  colorManaged,
   createRenderer,
   rendererLoaders,
   ThreeWebGPUModule,
-  wantsWebGPU,
 } from "./renderer-factory";
 import { rendererUsed } from "./renderer-choice";
 
@@ -21,13 +21,16 @@ class FakeWebGPURenderer {
     isWebGPUBackend: true,
   };
   static fail = false;
+  static made: FakeWebGPURenderer[] = [];
   readonly backend = FakeWebGPURenderer.backend;
   onDeviceLost: (info: { api: string; message: string }) => void = () =>
     undefined;
   readonly dispose = vi.fn();
-  constructor(readonly parameters: object) {}
+  constructor(readonly parameters: { forceWebGL?: boolean }) {
+    FakeWebGPURenderer.made.push(this);
+  }
   async init() {
-    if (FakeWebGPURenderer.fail) {
+    if (FakeWebGPURenderer.fail && !this.parameters.forceWebGL) {
       throw new Error("no adapter");
     }
     return this;
@@ -36,19 +39,15 @@ class FakeWebGPURenderer {
 
 describe("createRenderer", () => {
   const original = { ...rendererLoaders };
-  const webgl = { isWebGLRenderer: true } as unknown as WebGLRenderer;
-  let hasGpu: boolean;
   let adapter: boolean;
 
   beforeEach(() => {
-    hasGpu = false;
     adapter = true;
     FakeWebGPURenderer.backend = { isWebGPUBackend: true };
     FakeWebGPURenderer.fail = false;
+    FakeWebGPURenderer.made = [];
     rendererUsed.set(null);
-    rendererLoaders.hasWebGPU = () => hasGpu;
     rendererLoaders.adapter = vi.fn(async () => adapter);
-    rendererLoaders.webgl = vi.fn(() => webgl);
     rendererLoaders.webgpu = vi.fn(async () => ({
       WebGPURenderer: FakeWebGPURenderer,
     })) as unknown as typeof rendererLoaders.webgpu;
@@ -60,41 +59,36 @@ describe("createRenderer", () => {
     vi.restoreAllMocks();
   });
 
-  it("draws with WebGL by default, without loading three/webgpu", async () => {
-    const created = await createRenderer({ choice: "webgl", alpha: true });
-    expect(created.renderer).toBe(webgl);
-    expect(created.used).toBe("webgl");
-    expect(rendererLoaders.webgl).toHaveBeenCalledWith({ alpha: true });
-    expect(rendererLoaders.webgpu).not.toHaveBeenCalled();
-    expect(rendererUsed()).toBe("webgl");
-  });
-
-  it("auto: WebGL where the browser has no navigator.gpu", async () => {
-    expect(wantsWebGPU("auto")).toBe(false);
-    const created = await createRenderer({ choice: "auto" });
-    expect(created.used).toBe("webgl");
-    expect(rendererLoaders.webgpu).not.toHaveBeenCalled();
-  });
-
-  it("auto: WebGPU where the browser has it", async () => {
-    hasGpu = true;
-    const created = await createRenderer({ choice: "auto" });
+  it("auto: WebGPU where the browser gives an adapter", async () => {
+    const created = await createRenderer({ choice: "auto", alpha: true });
     expect(created.used).toBe("webgpu");
-    expect(created.renderer).toBeInstanceOf(FakeWebGPURenderer);
-    expect(created.webgpu).not.toBeNull();
+    expect(rendererUsed()).toBe("webgpu");
+    expect(
+      (created.renderer as unknown as FakeWebGPURenderer).parameters
+    ).toEqual({ alpha: true });
   });
 
-  it("auto: the classic WebGL where navigator.gpu gives no adapter", async () => {
-    hasGpu = true;
+  it("auto: the WebGL 2 backend without an adapter", async () => {
     adapter = false;
+    FakeWebGPURenderer.backend = { isWebGLBackend: true };
     const created = await createRenderer({ choice: "auto" });
-    expect(created.used).toBe("webgl");
-    expect(created.renderer).toBe(webgl);
-    expect(rendererLoaders.webgpu).not.toHaveBeenCalled();
+    expect(created.used).toBe("webgl2");
+    expect(
+      (created.renderer as unknown as FakeWebGPURenderer).parameters
+    ).toEqual({ forceWebGL: true });
   });
 
-  it("WebGPU asked: no adapter check (three's WebGL 2 backend then)", async () => {
-    adapter = false;
+  it("webgl2: the WebGL 2 backend forced, no adapter asked", async () => {
+    FakeWebGPURenderer.backend = { isWebGLBackend: true };
+    const created = await createRenderer({ choice: "webgl2" });
+    expect(rendererLoaders.adapter).not.toHaveBeenCalled();
+    expect(
+      (created.renderer as unknown as FakeWebGPURenderer).parameters
+    ).toEqual({ forceWebGL: true });
+    expect(rendererUsed()).toBe("webgl2");
+  });
+
+  it("webgpu: forced, no adapter asked (three falls back by itself)", async () => {
     const created = await createRenderer({ choice: "webgpu" });
     expect(created.used).toBe("webgpu");
     expect(rendererLoaders.adapter).not.toHaveBeenCalled();
@@ -114,25 +108,14 @@ describe("createRenderer", () => {
     });
   });
 
-  it("WebGPU without navigator.gpu: its WebGL 2 backend, told", async () => {
-    FakeWebGPURenderer.backend = { isWebGLBackend: true };
-    const created = await createRenderer({ choice: "webgpu" });
-    expect(created.used).toBe("webgpu-gl");
-    expect(rendererUsed()).toBe("webgpu-gl");
-  });
-
-  it("WebGPU failing to start: WebGL instead", async () => {
+  it("WebGPU failing to start: made again on the WebGL 2 backend", async () => {
     FakeWebGPURenderer.fail = true;
     const created = await createRenderer({ choice: "webgpu" });
-    expect(created.renderer).toBe(webgl);
-    expect(created.used).toBe("webgl");
-    expect(created.webgpu).toBeNull();
-  });
-
-  it("three/webgpu failing to load: WebGL instead", async () => {
-    rendererLoaders.webgpu = () => Promise.reject(new Error("offline"));
-    const created = await createRenderer({ choice: "webgpu" });
-    expect(created.used).toBe("webgl");
+    expect(FakeWebGPURenderer.made).toHaveLength(2);
+    expect(FakeWebGPURenderer.made[0].dispose).toHaveBeenCalled();
+    expect(
+      (created.renderer as unknown as FakeWebGPURenderer).parameters
+    ).toEqual({ forceWebGL: true });
   });
 
   it("passes a device lost on", async () => {
@@ -146,6 +129,25 @@ describe("createRenderer", () => {
       message: "gone",
     });
     expect(lost).toHaveBeenCalledWith("gone");
+  });
+});
+
+describe("colorManaged", () => {
+  it("turns three's color management on for the render, then back as it was", () => {
+    const was = ColorManagement.enabled;
+    ColorManagement.enabled = false;
+    try {
+      expect(colorManaged(() => ColorManagement.enabled)).toBe(true);
+      expect(ColorManagement.enabled).toBe(false);
+      expect(() =>
+        colorManaged(() => {
+          throw new Error("lost");
+        })
+      ).toThrow("lost");
+      expect(ColorManagement.enabled).toBe(false);
+    } finally {
+      ColorManagement.enabled = was;
+    }
   });
 });
 

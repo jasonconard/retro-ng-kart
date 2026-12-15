@@ -33,14 +33,14 @@ import type { Node, UniformArrayNode } from "three/webgpu";
 import type { CropShader, GrassShader } from "../hub-node-materials";
 import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
 import { gatheredArray } from "./tsl-bind";
+import { keyByNodes } from "./node-key";
 
 /*
- * The island's grass and the farms' crops in TSL (step 6 of the WebGPU migration):
- * their GLSL (hub-grass.ts, hub-crops.ts: `begin_vertex` replaced, the color lit in
- * the vertex stage) twinned line for line in a basic material's node slots, the
- * same instanced interleaved buffer read (iPos, iShape, iNormal: plain attributes,
- * the buffer's instancing followed by both backends), the same uniforms (the
- * per-crop arrays gathered in one: a uniform buffer each, 12 at most a stage):
+ * The island's grass and the farms' crops in TSL (hub-grass.ts, hub-crops.ts: placed
+ * and lit in the vertex stage; translated line for line from the old GLSL), in a
+ * basic material's node slots, an instanced interleaved buffer read (iPos, iShape,
+ * iNormal: plain attributes, the buffer's instancing followed by both backends),
+ * their uniforms (the per-crop arrays gathered in one: a uniform buffer each, 12 at most a stage):
  *
  * - positionNode: the clump (the tuft) placed in the world, thinned with the
  *   distance, bent by the wind (hubWindOffset) and by the kart (hubTrample: the
@@ -48,9 +48,9 @@ import { gatheredArray } from "./tsl-bind";
  *   (uCropSun), the cobs out of the stems;
  * - colorNode: its color lit in the vertex stage (a varying: the ambient, the sun
  *   and the moon on the ground's normal, the glow, the sun through the blades, the
- *   headlights on the grass), as the GLSL's vGrassColor / vCropColor.
+ *   headlights on the grass), the fragment's color times it.
  *
- * The GLSL's branches written as selects (pure expressions).
+ * The branches written as selects (pure expressions).
  */
 
 type F = Node<"float">;
@@ -60,7 +60,7 @@ type V3 = Node<"vec3">;
 type V4 = Node<"vec4">;
 type B = Node<"bool">;
 
-/** A value as the GLSL writes it (`toFixed(3)`) */
+/** A value rounded as the old GLSL wrote it (`toFixed(3)`) */
 const fixed = (value: number) => float(Number(value.toFixed(3)));
 
 /** A uniform array's element (its typed node) */
@@ -73,7 +73,7 @@ function attr<T extends Node>(name: string, type: "vec2" | "vec3" | "vec4"): T {
   return attribute(name, type) as unknown as T;
 }
 
-/** The thinning and the shrinking with the distance to the center (both GLSLs') */
+/** The thinning and the shrinking with the distance to the center (grass, crops) */
 function thinned(
   center: V3,
   foot: V4,
@@ -95,7 +95,7 @@ function thinned(
 
 /**
  * The bend (the wind and the kart's push) kept to the blade's length: its tip comes
- * down, never lies flat (both GLSLs'). Returns the xy offset and the height
+ * down, never lies flat (grass, crops). Returns the xy offset and the height
  */
 function bent(bend: V2, up: F): { xy: V2; z: F } {
   const len = length(bend) as F;
@@ -105,7 +105,7 @@ function bent(bend: V2, up: F): { xy: V2; z: F } {
   return { xy, z: sqrt(max(up.mul(up).sub(kept.mul(kept)), 0)) as F };
 }
 
-/** The light on the ground's normal (packed xy), the glow, as both GLSLs light */
+/** The light on the ground's normal (packed xy), the glow (grass, crops) */
 function groundLight(
   normalXY: V2,
   world: V3,
@@ -153,7 +153,7 @@ function setSlots(
     varyingProperty("vec3", varyingName).assign(graph.color as never);
     return graph.position;
   }, "vec3")() as unknown as Node;
-  // (GLSL: `diffuseColor.rgb *= vGrassColor`, the material's color white)
+  // (the material's color, white, times the lit color)
   slots.colorNode = vec4(
     (materialColor as unknown as V3).mul(
       varyingProperty("vec3", varyingName) as unknown as V3
@@ -161,6 +161,7 @@ function setSlots(
     1
   ) as unknown as Node;
   material.vertexColors = false;
+  keyByNodes(material);
   material.needsUpdate = true;
 }
 
@@ -272,7 +273,7 @@ function grassGraph(shader: GrassShader): Graph {
   return { position: world, color };
 }
 
-/** hub-grass.ts: the grass's clumps placed, bent and lit (its GLSL's twin) */
+/** hub-grass.ts: the grass's clumps placed, bent and lit */
 export function grassMaterial(
   material: MeshBasicMaterial,
   shader: GrassShader
@@ -471,7 +472,7 @@ function cropsGraph(shader: CropShader): Graph {
   return { position: world, color };
 }
 
-/** hub-crops.ts: the crops' tufts placed, bent and lit (its GLSL's twin) */
+/** hub-crops.ts: the crops' tufts placed, bent and lit */
 export function cropsMaterial(material: MeshBasicMaterial, shader: CropShader) {
   setSlots(material, () => cropsGraph(shader), "vCropColor");
 }

@@ -3,7 +3,6 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
-  DoubleSide,
   Float32BufferAttribute,
   Group,
   LinearFilter,
@@ -11,7 +10,6 @@ import {
   Mesh,
   RedFormat,
   RepeatWrapping,
-  ShaderMaterial,
   Sphere,
   Uint32BufferAttribute,
   UnsignedByteType,
@@ -19,10 +17,10 @@ import {
   Vector3,
 } from "three";
 import {
-  HubShaderMaterial,
+  HubUniformsMaterial,
   MistUniforms,
-  glslMaterial,
   hubNodes,
+  untranslated,
 } from "./hub-node-materials";
 import { HUB_TIME } from "./hub-wind";
 import { ATTR_BIOME, ATTR_PORTAL, ATTR_TUNNEL } from "./island";
@@ -493,7 +491,7 @@ export function mistSheetAlpha(layers: number): number {
   );
 }
 
-/** The mist's uniforms (its GLSL material's and its TSL twin's) */
+/** The mist's uniforms (its TSL material's: tsl/hub-water.tsl.ts mistMaterial) */
 export function gorgeMistUniforms(
   /** Gone at this distance from the camera (px), faded over its last 30 % */
   range = 30_000
@@ -514,85 +512,6 @@ export function gorgeMistUniforms(
     uSunColor: { value: new Color() },
     uSunDir: { value: new Vector3(0, 0, 1) },
   };
-}
-
-/** The mist's GLSL material (the WebGLRenderer's; its TSL twin: hub-water.tsl.ts) */
-export function gorgeMistMaterial(
-  layers: number = GORGE_MIST.sheets,
-  /** Gone at this distance from the camera (px), faded over its last 30 % */
-  range = 30_000,
-  uniforms: MistUniforms = gorgeMistUniforms(range)
-): ShaderMaterial {
-  const glsl = (v: number) => v.toFixed(5);
-  const sheet = mistSheetAlpha(layers);
-  const [s0, s1] = GORGE_MIST.scales;
-  return new ShaderMaterial({
-    uniforms,
-    vertexShader: /* glsl */ `
-      attribute vec4 mistInfo;
-      uniform float uAmount;
-      uniform float uLift;
-      uniform float uThick;
-      uniform float uHubTime;
-      uniform vec3 uCamera;
-      uniform vec2 uFog;
-      uniform vec2 uRange;
-      uniform vec3 uHorizon;
-      uniform vec3 uAmbient;
-      uniform vec3 uSunColor;
-      uniform vec3 uSunDir;
-      varying float vAlpha;
-      varying vec3 vColor;
-      varying vec3 vUv;
-      void main() {
-        float t = mistInfo.w;
-        vec3 w = vec3(position.xy, mistInfo.x + uLift + uThick * t);
-        // (a slow swell along the sheet)
-        w.z += 5.0 * sin(position.x * 0.0041 + uHubTime * 0.13 + t * 5.0)
-          * sin(position.y * 0.0033 - uHubTime * 0.09);
-        float alpha = smoothstep(${glsl(GORGE_MIST.rockSoft[0])},
-          ${glsl(GORGE_MIST.rockSoft[1])}, w.z - mistInfo.y) * mistInfo.z;
-        // (thinner toward its top)
-        alpha *= mix(1.0, ${glsl(GORGE_MIST.top)}, t);
-        float d = distance(w, uCamera);
-        alpha *= smoothstep(${glsl(GORGE_MIST.near[0])},
-          ${glsl(GORGE_MIST.near[1])}, d);
-        alpha *= 1.0 - smoothstep(uFog.x, max(uFog.x + 1.0, uFog.y * 0.6), d);
-        alpha *= 1.0 - smoothstep(uRange.x, uRange.y, d);
-        vAlpha = alpha * uAmount * ${glsl(sheet)};
-        // (the sky's light: its horizon, the ambient, the sun brighter toward it)
-        vec3 view = normalize(w - uCamera);
-        float glow = pow(max(dot(view, uSunDir), 0.0), 5.0);
-        vColor = min(vec3(1.0), uHorizon * 0.85 + uAmbient * 0.45
-          + uSunColor * (0.3 + 0.2 * t + glow * 1.1));
-        vUv = vec3(w.xy, t);
-        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uNoise;
-      uniform float uHubTime;
-      varying float vAlpha;
-      varying vec3 vColor;
-      varying vec3 vUv;
-      void main() {
-        // (drifting down the canyon: the scene's y is the map's -y)
-        vec2 drift = vec2(${glsl(GORGE_MIST.drift[0])}, -${glsl(GORGE_MIST.drift[1])})
-          * uHubTime;
-        vec2 p = vUv.xy - drift;
-        float n = texture2D(uNoise, p / ${glsl(s0)} + vUv.z * 0.37).r * 0.6
-          + texture2D(uNoise, (p - drift * 0.6) / ${glsl(s1)} + vUv.z * 0.71).r * 0.4;
-        float alpha = min(0.9, vAlpha * smoothstep(0.22, 0.72, n));
-        if (alpha < 0.003) {
-          discard;
-        }
-        gl_FragColor = vec4(vColor, alpha);
-      }`,
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    forceSinglePass: true,
-    fog: false,
-  });
 }
 
 /** Where the mist is built from: the island (its points, loaded by regions) */
@@ -619,7 +538,7 @@ export class GorgeMist {
   /** Its pieces (each a fine and a coarse mesh), added once built */
   readonly group = new Group();
   readonly state: MistState = { amount: 0, lift: 0, thick: 0 };
-  private readonly material: HubShaderMaterial<MistUniforms>;
+  private readonly material: HubUniformsMaterial<MistUniforms>;
   private pieces: { bounds: Box3; fine: Mesh; coarse: Mesh }[] = [];
   private building = false;
   private built = false;
@@ -633,11 +552,11 @@ export class GorgeMist {
     private readonly range = 30_000,
     private readonly coarse = 30_000
   ) {
-    // (its TSL twin on a node renderer: tsl/hub-water.tsl.ts mistMaterial)
-    const nodes = hubNodes();
-    this.material = nodes
-      ? nodes.mist(gorgeMistUniforms(range), mistSheetAlpha(layers))
-      : glslMaterial<MistUniforms>(gorgeMistMaterial(layers, range));
+    // (in TSL: tsl/hub-water.tsl.ts mistMaterial)
+    const uniforms = gorgeMistUniforms(range);
+    this.material =
+      hubNodes()?.mist(uniforms, mistSheetAlpha(layers)) ??
+      untranslated(uniforms);
     this.group.visible = false;
   }
 

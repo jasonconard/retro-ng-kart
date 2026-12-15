@@ -47,7 +47,7 @@ import { DoubleSide } from "three/webgpu";
 import type { Node, NodeBuilder, UniformArrayNode } from "three/webgpu";
 import { GORGE_MIST } from "../hub-mist";
 import type {
-  HubShaderMaterial,
+  HubUniformsMaterial,
   MistUniforms,
   WakeUniforms,
   WaterNodeOptions,
@@ -56,27 +56,28 @@ import { WAKE_PIXELS } from "../hub-wake";
 import { WATER_TSL } from "../hub-water";
 import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
 import { SHORE_EMPTY } from "./hub-ground.tsl";
-import { shaderTwin, uniformOf } from "./hub-materials.tsl";
+import { bareMaterial, uniformOf } from "./hub-materials.tsl";
 import {
   followTexture,
   followUniform,
   gatheredArray,
   sharedUniform,
 } from "./tsl-bind";
+import { keyByNodes } from "./node-key";
 
 /*
- * The island's water, its wake and its mist in TSL (step 5 of the WebGPU migration),
- * line for line the math of their GLSL (kept for the WebGLRenderer):
+ * The island's water, its wake and its mist in TSL (translated line for line from the
+ * old GLSL):
  *
- * - waterNodes (hub-water.ts waterMaterial: VERTEX, FRAGMENT): the sea's waves
+ * - waterNodes (hub-water.ts waterMaterial): the sea's waves
  *   rolling with the wind (calmed round the kart), the bands by the shore map, the
  *   tinted lakes, the shallows and their pebbles, the foam (the shore's line, the
  *   wave line, the open water's cells, the crests), the two flat tones and the
  *   glints; the plane's hole round the waves' grid. In its basic material's node
- *   slots (colorNode, positionNode), the scene's fog three's own, as the GLSL's;
+ *   slots (colorNode, positionNode), the scene's fog three's own;
  * - wakeMaterial (hub-wake.ts): the ribbon's V, read at the center of its pixel-art
  *   cell by the derivatives;
- * - mistMaterial (hub-mist.ts gorgeMistMaterial): the sheets lifted off the canyon's
+ * - mistMaterial (hub-mist.ts GorgeMist): the sheets lifted off the canyon's
  *   floor, faded by the rock, the camera, the fog and the range, torn by the noise.
  *
  * WGSL's uniformity: the implicit texture reads and the derivatives all at the top
@@ -92,7 +93,7 @@ const v3 = (rgb: readonly number[]) => vec3(rgb[0], rgb[1], rgb[2]);
 
 // ---- hub-water.ts ----
 
-/** COMMON_GLSL's waterHash: a hash of a 2D point, 0..1 (pure: shared safely) */
+/** waterHash: a hash of a 2D point, 0..1 (pure: shared safely) */
 export const waterHash = Fn(([p]: [V2]) =>
   fract(sin(dot(p, vec2(127.1, 311.7))).mul(43_758.5453))
 ).setLayout({
@@ -101,7 +102,7 @@ export const waterHash = Fn(([p]: [V2]) =>
   inputs: [{ name: "p", type: "vec2" }],
 }) as unknown as (p: Node) => F;
 
-/** COMMON_GLSL's waterNoise: a smooth value noise (pure: shared safely) */
+/** waterNoise: a smooth value noise (pure: shared safely) */
 export const waterNoise = Fn(([p]: [V2]) => {
   const i = floor(p).toVar();
   const f = fract(p).toVar();
@@ -154,12 +155,12 @@ function waterInputs(): WaterInputs {
   };
 }
 
-/** COMMON_GLSL's waterShore: the distance to the shore (px: + in the water) */
+/** waterShore: the distance to the shore (px: + in the water) */
 function waterShore(inputs: WaterInputs, world: V2): F {
   return inputs.shore(world).x.mul(255).sub(128).mul(inputs.unit);
 }
 
-/** COMMON_GLSL's waterWaves: the waves' height (-1..1), rolling with the wind */
+/** waterWaves: the waves' height (-1..1), rolling with the wind */
 function waterWaves(p: V2, t: F, d0: V2): F {
   const d1 = vec2(
     d0.x.mul(0.87).sub(d0.y.mul(0.5)),
@@ -350,7 +351,7 @@ function waterColor(
           sin(wT.mul(0.4).add(h.mul(6.2831))).mul(0.4)
         );
         const d = length(o.add(moved).sub(wFr)).toVar();
-        // (the GLSL's if / else if: the nearest two kept)
+        // (if / else if: the nearest two kept)
         wF2.assign(select(d.lessThan(wF1), wF1, min(wF2, d)));
         wF1.assign(min(wF1, d));
       }
@@ -412,8 +413,8 @@ function waterColor(
 }
 
 /**
- * The water's look on its basic material (its node slots: the node renderer's
- * conversion copies them; a WebGLRenderer ignores them, its onBeforeCompile instead)
+ * The water's look on its basic material (its node slots: WebGPURenderer's
+ * conversion copies them)
  */
 export function waterNodes(
   material: MeshBasicMaterial,
@@ -427,12 +428,13 @@ export function waterNodes(
   };
   slots.colorNode = waterColor(inputs, waved?.crest ?? float(0), options);
   slots.positionNode = waved?.position ?? null;
+  keyByNodes(material);
   material.needsUpdate = true;
 }
 
 // ---- hub-wake.ts ----
 
-/** The wake's GLSL bayer2 (mod: GLSL's, floored, as three's tsl_mod) */
+/** The wake's bayer2 (mod floored, as GLSL's and three's tsl_mod) */
 function bayer2(p: V2): F {
   return mod(p.x.mul(2).add(p.y.mul(3)), 4);
 }
@@ -453,7 +455,7 @@ function bayer4(p: V2): F {
  */
 export function wakeMaterial(
   uniforms: WakeUniforms
-): HubShaderMaterial<WakeUniforms> {
+): HubUniformsMaterial<WakeUniforms> {
   const uTime = uniformOf<F>("uTime", uniforms.uTime);
   const fragment = Fn(() => {
     const vWake = varying(attribute("aWake", "vec4"), "vWake") as unknown as V4;
@@ -516,7 +518,7 @@ export function wakeMaterial(
     // (the tip under the kart: faded in over its first px)
     return vec4(color, alpha.mul(smoothstep(0.5, 3, w.w)));
   })();
-  const material = shaderTwin(uniforms, null, fragment, "hub-wake");
+  const material = bareMaterial(uniforms, null, fragment, "hub-wake");
   material.transparent = true;
   material.depthWrite = false;
   material.polygonOffset = true;
@@ -537,7 +539,7 @@ export function wakeMaterial(
 export function mistMaterial(
   uniforms: MistUniforms,
   sheet: number
-): HubShaderMaterial<MistUniforms> {
+): HubUniformsMaterial<MistUniforms> {
   const M = GORGE_MIST;
   const uAmount = uniformOf<F>("uAmount", uniforms["uAmount"]);
   const uLift = uniformOf<F>("uLift", uniforms["uLift"]);
@@ -621,7 +623,7 @@ export function mistMaterial(
     });
     return vec4(vColor, a);
   })();
-  const material = shaderTwin(uniforms, vertex, fragment, "hub-mist");
+  const material = bareMaterial(uniforms, vertex, fragment, "hub-mist");
   material.transparent = true;
   material.depthWrite = false;
   material.side = DoubleSide;

@@ -11,15 +11,15 @@ import {
 } from "./tsl-bind";
 
 /*
- * The island's shared uniforms as TSL nodes (step 1 of the WebGPU migration: nothing
- * draws with them yet), fed by the very values the GLSL materials read (tsl-bind.ts):
+ * The island's shared uniforms as TSL nodes, fed by the very values the island's
+ * modules set (tsl-bind.ts):
  * HUB_LIGHT (the sun, the moon, the ambient, the night, the weather's ground per
  * biome, the headlights, the local lights, the underground), HUB_GLOW, HUB_WIND,
- * HUB_TIME, HUB_TRAMPLE. Each uniform keeps its GLSL name (the generated shaders
+ * HUB_TIME, HUB_TRAMPLE. Each uniform keeps its name (the generated shaders
  * read alike, the tests look them up).
  *
- * Built once per biome slot count (hubTsl(): the arrays' sizes are compiled in, as
- * the GLSL's), on demand: nothing here runs in the WebGL mode.
+ * Built once per biome slot count (hubTsl(): the arrays' sizes are compiled in), on
+ * demand (the island's start).
  */
 
 export interface HubLightNodes {

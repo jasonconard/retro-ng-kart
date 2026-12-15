@@ -56,26 +56,23 @@ import { flat, hubModel } from "./hub-lit.tsl";
 import { followTexture } from "./tsl-bind";
 
 /*
- * The props' own patches (hub-props.ts) in TSL (step 7a of the WebGPU migration):
- * litByHub's extensions, line for line the math of their GLSL (kept for the
- * WebGLRenderer, unchanged), the same numbers compiled in (propShaderNumbers, rounded
- * as the GLSL writes them):
+ * The props' own looks (hub-props.ts) in TSL: litByHub's extensions (translated line
+ * for line from the old GLSL patches), their numbers compiled in (propShaderNumbers,
+ * rounded as the old GLSL wrote them):
  *
- * - vertex (HUB_VERTEX, begin_vertex): the variant parts (PART_VERTEX: a part not
- *   shown folded into the foot, the beacons blinking, the cable car's cabins), the
- *   wind's sway (SWAY_VERTEX, the kart's trampling), the spinning parts, the falls'
- *   mist, the dust devils, the machinery (turning, rocking, sliding, the clocks'
- *   hands, the airship), the mine's life, the steam's puffs. The GLSL sets the moved
- *   vertex's world position (vHubWorld, gl_Position): here an offset from where
- *   litByHub put it (its model's place moved, the instance's matrix applied);
- * - vertex color (after color_vertex): the traffic lights, the clocks' dials lit at
- *   night, the mine's puddles glinting;
- * - albedo (HUB_ALBEDO): the signposts' names, the tint of the glowing parts, the
- *   falls' streaks, the dust devils' fading, the steam soft; after the light: the
- *   steam's moonlight.
+ * - vertex: the variant parts (a part not shown folded into the foot, the beacons
+ *   blinking, the cable car's cabins), the wind's sway (the kart's trampling), the
+ *   spinning parts, the falls' mist, the dust devils, the machinery (turning,
+ *   rocking, sliding, the clocks' hands, the airship), the mine's life, the steam's
+ *   puffs. The moved vertex: an offset from where litByHub put it (its model's place
+ *   moved, the instance's matrix applied);
+ * - vertex color: the traffic lights, the clocks' dials lit at night, the mine's
+ *   puddles glinting;
+ * - albedo: the signposts' names, the tint of the glowing parts, the falls' streaks,
+ *   the dust devils' fading, the steam soft; after the light: the steam's moonlight.
  *
- * `instanceMatrix` alone in the GLSL (a fall's axis, the mist's and the dust devils'
- * phase): the model's matrix times it here (the props' meshes stand at the scene's
+ * The instance's matrix (a fall's axis, the mist's and the dust devils' phase): the
+ * model's matrix times it (the props' meshes stand at the scene's
  * origin, their model's matrix the identity). The values a vertex hands to its
  * fragment go by a varying assigned in the position's flow (varyingProperty: a
  * `varying(node)` built from the fragment would leave its uniforms undeclared in the
@@ -92,7 +89,7 @@ interface Columns {
   element(index: Node): V4;
 }
 
-/** The numbers as the GLSL writes them (`v.toFixed(digits)`) */
+/** The numbers rounded as the old GLSL wrote them (`v.toFixed(digits)`) */
 const fixed = (value: number, digits: number) => Number(value.toFixed(digits));
 
 const TAU = 6.2831;
@@ -116,7 +113,7 @@ function attr<T extends Node>(
   )() as unknown as T;
 }
 
-/** A material's own uniform reading its GLSL's (a number followed each draw) */
+/** A material's own uniform reading a module's `{ value }` (followed each draw) */
 function own(name: string, source: IUniform<number> | undefined): F {
   const read = source ?? { value: 0 };
   return uniform(read.value)
@@ -349,7 +346,7 @@ function worksColor(N: PropShaderNumbers, color: V3): V3 {
   const W = N.works;
   const mode = attr<V3>("hubTurn", "vec3").z;
   const lit = smoothstep(0.1, 0.7, u.light.uNight);
-  // (a warm glow, never darkened; the GLSL's branch: not a hand, lit > 0)
+  // (a warm glow, never darkened; the branch: not a hand, lit > 0)
   return select(
     mode
       .greaterThan(W.nightLit - 0.5)

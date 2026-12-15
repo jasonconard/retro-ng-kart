@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Material,
   Mesh,
@@ -20,7 +21,7 @@ import { TslBackend, compileMaterial } from "./tsl-test-kit";
 
 const BACKENDS: TslBackend[] = ["glsl", "wgsl"];
 
-/** The flags a twin must share with its GLSL material */
+/** A material's flags (as the old GLSL materials had them) */
 function flags(material: Material) {
   return {
     transparent: material.transparent,
@@ -121,24 +122,16 @@ const MIST_ISLAND = {
 describe("the island's water, wake and mist in TSL (step 5)", () => {
   afterEach(() => setHubNodes(null));
 
-  it("keep their GLSL on the WebGL path", () => {
-    const { rivers, sea } = water();
+  it("stay plain while not installed (the tests' modules)", () => {
+    const { rivers } = water();
     expect(
       (rivers as unknown as { colorNode: unknown }).colorNode ?? null
     ).toBeNull();
-    expect(sea.customProgramCacheKey()).toBe("hub-water-waves");
-    expect(wakeMesh(wake()).material).toHaveProperty("type", "ShaderMaterial");
-    expect(mistMaterialOf(new GorgeMist(MIST_ISLAND, 3))).toHaveProperty(
-      "type",
-      "ShaderMaterial"
-    );
+    expect((wakeMesh(wake()).material as Material).visible).toBe(false);
+    expect(mistMaterialOf(new GorgeMist(MIST_ISLAND, 3)).visible).toBe(false);
   });
 
-  it("have their twins once installed, the same flags and uniforms", () => {
-    const glslWake = wakeMesh(wake()).material as Material & {
-      uniforms: object;
-    };
-    const glslMist = mistMaterialOf(new GorgeMist(MIST_ISLAND, 3));
+  it("have their TSL looks once installed, the old GLSL's flags and uniforms", () => {
     setHubNodes(HUB_NODE_MATERIALS);
     const { rivers, sea, plane } = water();
     for (const material of [rivers, sea, plane]) {
@@ -156,16 +149,29 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
       uniforms: object;
     };
     const tslMist = mistMaterialOf(new GorgeMist(MIST_ISLAND, 3));
-    for (const [glsl, tsl] of [
-      [glslWake, tslWake],
-      [glslMist, tslMist],
-    ]) {
+    for (const tsl of [tslWake, tslMist]) {
       expect(
         (tsl as unknown as { isNodeMaterial: boolean }).isNodeMaterial
       ).toBe(true);
-      expect(flags(tsl)).toEqual(flags(glsl));
-      expect(Object.keys(tsl.uniforms)).toEqual(Object.keys(glsl.uniforms));
     }
+    expect(flags(tslWake)).toEqual({
+      ...flags(new MeshBasicMaterial()),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -4,
+      // (a bare material's: one side drawn anyway)
+      forceSinglePass: true,
+    });
+    expect(Object.keys(tslWake.uniforms)).toEqual(["uTime"]);
+    expect(flags(tslMist)).toEqual({
+      ...flags(new MeshBasicMaterial()),
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      forceSinglePass: true,
+    });
   });
 
   describe.each(BACKENDS)("compiled for %s", (backend) => {

@@ -43,24 +43,23 @@ import {
   hubTsl,
   hubWindowColor,
 } from "./hub-functions.tsl";
+import { keyByNodes } from "./node-key";
 
 /*
- * litByHub (hub-light.ts) in TSL (step 3 of the WebGPU migration): the island's
- * shared light on a vertex-colored basic material, its node slots set (colorNode,
- * positionNode: the node renderer's conversion of the MeshBasicMaterial copies them),
- * the GLSL's order kept line for line:
+ * litByHub (hub-light.ts) in TSL: the island's shared light on a vertex-colored basic
+ * material, its node slots set (colorNode, positionNode: WebGPURenderer's conversion
+ * of the MeshBasicMaterial copies them), in this order:
  *
- * - vertex: the window lit at night decoded from the vertex color (LAMP_VERTEX,
- *   hubWindowColor, the instance's foot), passed on smooth as vColor; the world
+ * - vertex: the window lit at night decoded from the vertex color (hubWindowColor,
+ *   the instance's foot), passed on smooth as vColor; the world
  *   position (vHubWorld: three's positionWorld, instanced), the facet's (vHubFacet)
  *   and the biome (the `hubBiome` attribute, vHubBiome), flat;
  * - fragment: the color times the material's, the glow decoded (hubGlowDecode), the
- *   extension's albedo hook (HUB_ALBEDO), the facet's normal from the derivatives
+ *   extension's albedo hook, the facet's normal from the derivatives
  *   (hubFacetNormal), then hubLit (the weather's ground, the sun, the moon, the
  *   ambient, the glow map, the local lights, the underground, the headlights).
  *
- * The fog is three's own (the scene's linear Fog, its view depth: the GLSL's fog
- * chunks), the output linear (hub.service.ts): no conversion either way.
+ * The fog is three's own (the scene's linear Fog, its view depth), the output linear (hub.service.ts): no conversion either way.
  *
  * Flat varyings: WebGL takes the triangle's last vertex, WGSL (WebGPU) its first.
  * The same on every vertex of a facet (the props' instances, the decks), alike; the
@@ -177,7 +176,7 @@ export const hubFoot = Fn((builder: NodeBuilder) => {
   return modelWorldMatrix.mul(origin).xyz;
 }, "vec3") as unknown as () => V3;
 
-/** A varying passed on flat (the GLSL's `flat varying`) */
+/** A varying passed on flat (`flat varying`) */
 export function flat<T extends Node>(node: Node, name: string): T {
   const out = varying(node as never, name);
   (
@@ -189,7 +188,7 @@ export function flat<T extends Node>(node: Node, name: string): T {
 }
 
 /**
- * Extensions chained (the GLSL patches composed): their vertex offsets added, their
+ * Extensions chained: their vertex offsets added, their
  * albedo hooks in turn (each one given what the one before changed)
  */
 export function chainHubLit(
@@ -264,11 +263,11 @@ function litColor(extra: HubLitExtra | undefined): V4 {
     // declared once, by the first material only)
     const { uniforms } = hubTsl();
     const fn = hubBuildFunctions();
-    // (vertex: the window decoded, smooth; GLSL's vColor)
+    // (vertex: the window decoded, smooth: vColor)
     const raw = attributeOr(builder, "color", "vec3", vec3(1)) as V3;
     const foot = hubFoot();
     const window = hubWindowColor(raw, foot.xy, uniforms.light.uNight) as V3;
-    // (the extension's vertex color: the GLSL patches changing vColor)
+    // (the extension's vertex color)
     const color = varying(
       (extra?.color?.({
         color: window,
@@ -287,7 +286,7 @@ function litColor(extra: HubLitExtra | undefined): V4 {
     );
     const world = positionWorld as unknown as V3;
     // (fragment: `diffuseColor *= vColor`, the glow decoded)
-    // (tinted: the instance's color before the light, as the GLSL's vColor)
+    // (tinted: the instance's color before the light, in vColor)
     const tint =
       extra?.tinted && (builder.object as InstancedMesh)?.instanceColor
         ? color.mul(instanceColor as unknown as V3)
@@ -319,7 +318,7 @@ function litColor(extra: HubLitExtra | undefined): V4 {
       out.swept ?? float(0),
       out.detail ?? float(1)
     ) as V3;
-    // (the extension's light after the light: GLSL patches of its last line)
+    // (the extension's light after the light)
     const shown =
       extra?.light?.({
         color: lit,
@@ -372,7 +371,7 @@ function untintedOutput(material: MeshBasicMaterial) {
 }
 
 /**
- * litByHub on a node renderer: the light in a basic material's node slots (its
+ * litByHub: the light in a basic material's node slots (its
  * vertex colors read by the light itself: three's own product turned off)
  */
 export function hubLitMaterial(
@@ -389,5 +388,6 @@ export function hubLitMaterial(
     untintedOutput(material);
   }
   material.vertexColors = false;
+  keyByNodes(material);
   material.needsUpdate = true;
 }

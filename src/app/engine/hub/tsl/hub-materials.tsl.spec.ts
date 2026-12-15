@@ -40,67 +40,70 @@ const OUTLINE = [
   { x: 0, y: 400 },
 ];
 
-/** The flags a twin must share with its GLSL material */
-function flags(material: Material) {
-  return {
-    transparent: material.transparent,
-    depthWrite: material.depthWrite,
-    depthTest: material.depthTest,
-    blending: material.blending,
-    side: material.side,
-    forceSinglePass: material.forceSinglePass,
-  };
-}
-
-/** The GLSL material and its TSL twin, by the island's own module */
-function both<T>(make: () => T): [T, T] {
-  setHubNodes(null);
-  const glsl = make();
+/** A material made by the island's own module, the TSL materials installed */
+function installed<T>(make: () => T): T {
   setHubNodes(HUB_NODE_MATERIALS);
-  const tsl = make();
+  const made = make();
   setHubNodes(null);
-  return [glsl, tsl];
+  return made;
 }
 
-describe("the island's isolated materials in TSL (step 2)", () => {
+describe("the island's isolated materials in TSL", () => {
   afterEach(() => setHubNodes(null));
 
-  it("are only chosen once installed (the WebGL path: GLSL)", () => {
+  it("stand in hidden while not installed (the tests' modules)", () => {
     expect(hubNodes()).toBeNull();
     const parent = new Object3D();
     const dome = new HubDome(parent, OUTLINE, () => 0, 0);
-    expect(dome.mesh.material.type).toBe("ShaderMaterial");
-    expect(shaftRay().material.type).toBe("ShaderMaterial");
+    expect(dome.mesh.material.visible).toBe(false);
+    expect(shaftRay().material.visible).toBe(false);
   });
 
-  it("keep their GLSL twin's flags and uniforms", () => {
+  it("keep the flags and uniforms the old GLSL materials had", () => {
     const parent = new Object3D();
-    const [glslDome, tslDome] = both(
+    const dome = installed(
       () => new HubDome(parent, OUTLINE, () => 0, 0).mesh.material
     );
     expect(
-      (tslDome as unknown as { isNodeMaterial: boolean }).isNodeMaterial
+      (dome as unknown as { isNodeMaterial: boolean }).isNodeMaterial
     ).toBe(true);
-    expect(flags(tslDome)).toEqual(flags(glslDome));
-    expect(Object.keys(tslDome.uniforms)).toEqual(
-      Object.keys(glslDome.uniforms)
-    );
+    expect([dome.transparent, dome.depthWrite, dome.side]).toEqual([
+      true,
+      false,
+      DoubleSide,
+    ]);
+    expect(Object.keys(dome.uniforms)).toEqual([
+      "uTime",
+      "uShow",
+      "uColor",
+      "uGlow",
+    ]);
 
-    const [glslRay, tslRay] = both(() => shaftRay().material);
-    expect(flags(tslRay)).toEqual(flags(glslRay));
-    expect(tslRay.blending).toBe(AdditiveBlending);
-    expect(Object.keys(tslRay.uniforms)).toEqual(Object.keys(glslRay.uniforms));
+    const ray = installed(() => shaftRay().material);
+    expect([
+      ray.transparent,
+      ray.depthWrite,
+      ray.blending,
+      ray.side,
+      ray.forceSinglePass,
+    ]).toEqual([true, false, AdditiveBlending, DoubleSide, true]);
+    expect(Object.keys(ray.uniforms)).toEqual(["uStrength", "uTime", "uSky"]);
 
-    const [glslMirror, tslMirror] = both(() => {
-      const mirror = new HubMirror(1);
-      return (mirror as unknown as { quad: Mesh }).quad.material as Material & {
-        uniforms: Record<string, unknown>;
-      };
+    const mirror = installed(() => {
+      const quad = (new HubMirror(1) as unknown as { quad: Mesh }).quad;
+      return quad.material as Material & { uniforms: Record<string, unknown> };
     });
-    expect(flags(tslMirror)).toEqual(flags(glslMirror));
-    expect(Object.keys(tslMirror.uniforms)).toEqual(
-      Object.keys(glslMirror.uniforms)
-    );
+    expect([mirror.transparent, mirror.depthTest, mirror.depthWrite]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(Object.keys(mirror.uniforms)).toEqual([
+      "tMap",
+      "uSize",
+      "uRadius",
+      "uAlpha",
+    ]);
   });
 
   it("drive the same uniform objects (the island's code sets both alike)", () => {
@@ -175,14 +178,13 @@ describe("the island's isolated materials in TSL (step 2)", () => {
       });
       setHubNodes(HUB_NODE_MATERIALS);
       const line = wadeSprite(sprite);
-      // (the twin on the sprite's own material: its node slots, its GLSL patch kept)
+      // (on the sprite's own material: its node slots)
       expect(
         (sprite as unknown as { colorNode: unknown }).colorNode
       ).toBeTruthy();
       expect(
         (sprite as unknown as { depthNode: unknown }).depthNode
       ).toBeTruthy();
-      expect(sprite.onBeforeCompile).toBeTypeOf("function");
       const out = compileMaterial(sprite, new PlaneGeometry(2, 2), backend);
       expect(out.fragment).toMatch(/uWadeLine/);
       expect(out.fragment).toMatch(

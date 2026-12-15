@@ -6,12 +6,12 @@ import { setHubNodes } from "../hub-node-materials";
 import { PropMaterials, faunaReach, propModel } from "../hub-props";
 import { WILDLIFE, WILD_SIZES } from "../hub-wildlife";
 import {
-  GlslAlgebra,
-  GlslScope,
-  GlslType,
-  parseGlslMotion,
-  runGlslMotion,
-} from "./glsl-motion";
+  MotionAlgebra,
+  MotionScope,
+  MotionType,
+  parseMotion,
+  runMotion,
+} from "./motion-script";
 import { FAUNA_DEFINES } from "./hub-fauna.tsl";
 import { HUB_NODE_MATERIALS } from "./hub-materials.tsl";
 import { overBudget } from "./tsl-budget";
@@ -29,7 +29,7 @@ const SPECIES = [
   "wisps",
 ];
 
-// ---- The same walk on the CPU: GLSL's semantics on numbers ----
+// ---- The same walk on the CPU: the scripts' (GLSL's) semantics on numbers ----
 
 type Value = number | number[] | number[][];
 
@@ -96,7 +96,7 @@ const CPU_CALLS: Record<string, (...args: Value[]) => Value> = {
   vec4: construct(4),
 };
 
-const CPU_ALGEBRA: GlslAlgebra<Value> = {
+const CPU_ALGEBRA: MotionAlgebra<Value> = {
   num: (value) => value,
   binary: (op, a, b) => {
     switch (op) {
@@ -141,7 +141,7 @@ const CPU_ALGEBRA: GlslAlgebra<Value> = {
     return picked.length === 1 ? picked[0] : picked;
   },
   index: (value, index) => (value as Value[])[index as number] as Value,
-  declare: (type: GlslType, value) =>
+  declare: (type: MotionType, value) =>
     type === "float" || type === "int"
       ? value
       : construct(Number(type.at(-1)))(value),
@@ -183,7 +183,7 @@ function cpuMotion(
     hue?: number;
   }
 ): number[] {
-  const scope: GlslScope<Value> = {
+  const scope: MotionScope<Value> = {
     values: {
       transformed: input.p,
       hubFoot: [0, 0, 0],
@@ -234,7 +234,7 @@ function cpuMotion(
       },
     },
   };
-  runGlslMotion(parseGlslMotion(motion, FAUNA_DEFINES), CPU_ALGEBRA, scope);
+  runMotion(parseMotion(motion, FAUNA_DEFINES), CPU_ALGEBRA, scope);
   return scope.values["hubP"] as number[];
 }
 
@@ -243,14 +243,14 @@ function motionOf(type: string): string {
   return WILDLIFE[type].motion;
 }
 
-describe("the creatures' GLSL read (glsl-motion.ts)", () => {
+describe("the creatures' motion scripts read (motion-script.ts)", () => {
   const run = (source: string, values: Record<string, Value> = {}) => {
-    const scope: GlslScope<Value> = { values: { ...values } };
-    runGlslMotion(parseGlslMotion(source, FAUNA_DEFINES), CPU_ALGEBRA, scope);
+    const scope: MotionScope<Value> = { values: { ...values } };
+    runMotion(parseMotion(source, FAUNA_DEFINES), CPU_ALGEBRA, scope);
     return scope.values;
   };
 
-  it("reads GLSL's precedence, its unary minus and its ternary", () => {
+  it("reads the scripts' precedence (GLSL's), unary minus and ternary", () => {
     const out = run(`
       float a = 1.0 + 2.0 * 3.0 - 4.0 / 2.0;
       float b = -2.0 * 3.0 > -7.0 ? 1.0 : 0.0;
@@ -305,16 +305,14 @@ describe("the creatures' GLSL read (glsl-motion.ts)", () => {
   });
 
   it("throws on what it can't read", () => {
-    expect(() => parseGlslMotion("float a = b++;")).toThrow();
-    expect(() => parseGlslMotion("while (true) {}")).toThrow();
+    expect(() => parseMotion("float a = b++;")).toThrow();
+    expect(() => parseMotion("while (true) {}")).toThrow();
     expect(() => run("float a = unknownName;")).toThrow();
   });
 
   it("parses every creature's motion", () => {
     for (const type of Object.keys(WILDLIFE)) {
-      expect(() =>
-        parseGlslMotion(motionOf(type), FAUNA_DEFINES)
-      ).not.toThrow();
+      expect(() => parseMotion(motionOf(type), FAUNA_DEFINES)).not.toThrow();
     }
   });
 });

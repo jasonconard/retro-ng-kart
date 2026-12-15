@@ -4,7 +4,8 @@ import { MathUtils, Vector2 } from "three";
  * The island's wind: a direction and a speed changing over time (slow drift, gusts),
  * stronger with the weather (sandstorm, blizzard, storm). Shared by everything it moves:
  * the grass, the trees' leaves, the bushes, the weather's particles. The shaders read it
- * from HUB_WIND (uniforms, merged into a material's) and WIND_GLSL (helpers).
+ * from HUB_WIND (uniforms; their helpers, hubWindOffset and hubWindGust, in TSL:
+ * hub/tsl/hub-functions.tsl.ts).
  *
  * World coordinates: x east, y north (y = -map y), z up.
  */
@@ -38,56 +39,6 @@ export function advanceHubTime(dt: number, hour: number) {
   HUB_TIME.uHubTime.value = (HUB_TIME.uHubTime.value + dt) % TIME_WRAP;
   HUB_TIME.uHubHour.value = hour;
 }
-
-/**
- * GLSL helpers (declare the uniforms too): paste before main() in a vertex shader.
- *
- * - hubWindOffset(world, flex, amount): the displacement (world xy) of a vertex at
- *   `world` (world position), `flex` 0 at the foot (never moves) .. 1 at the tip,
- *   `amount` the bend at full strength (world px). A steady bend downwind growing with
- *   the strength, waves of gusts rolling across, a sway and a little flutter.
- * - hubWindGust(xy): 0..1, the gust passing over a point now.
- */
-export const WIND_GLSL = /* glsl */ `
-uniform vec2 uWindDir;
-uniform float uWindStrength;
-uniform float uWindPhase;
-uniform float uWindTravel;
-
-float hubWindHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float hubWindNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = hubWindHash(i);
-  float b = hubWindHash(i + vec2(1.0, 0.0));
-  float c = hubWindHash(i + vec2(0.0, 1.0));
-  float d = hubWindHash(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-float hubWindGust(vec2 xy) {
-  // (the field moving downwind: along the direction, minus the distance travelled)
-  vec2 side = vec2(-uWindDir.y, uWindDir.x);
-  vec2 p = vec2(dot(xy, uWindDir) - uWindTravel, dot(xy, side));
-  float n = hubWindNoise(p * vec2(0.0045, 0.0025)) * 0.65
-    + hubWindNoise(p * vec2(0.014, 0.009) + 17.0) * 0.35;
-  return smoothstep(0.3, 0.85, n);
-}
-vec2 hubWindOffset(vec3 world, float flex, float amount) {
-  float strength = uWindStrength;
-  float gust = hubWindGust(world.xy);
-  float phase = hubWindHash(floor(world.xy * 0.05)) * 6.2831;
-  float bend = strength * (0.45 + 0.75 * gust);
-  float sway = sin(uWindPhase * 2.3 + phase + dot(world.xy, uWindDir) * 0.02)
-    * (0.12 + 0.3 * strength);
-  float flutter = sin(uWindPhase * 7.1 + phase * 3.0) * 0.06 * (0.3 + strength);
-  vec2 side = vec2(-uWindDir.y, uWindDir.x);
-  float f = flex * flex;
-  return (uWindDir * (bend + sway) + side * flutter) * f * amount;
-}
-`;
 
 /** The calm wind's strength, and how much the weather's wind (0..1+) adds */
 const CALM = 0.18;

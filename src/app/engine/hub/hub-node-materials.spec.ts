@@ -1,19 +1,11 @@
-import {
-  BoxGeometry,
-  Mesh,
-  MeshBasicMaterial,
-  Object3D,
-  ShaderMaterial,
-} from "three";
 import { describe, expect, it } from "vitest";
 import {
-  hideUntranslated,
   hubNodePlan,
   hubRendererFlag,
-  isNodeRenderer,
+  untranslated,
 } from "./hub-node-materials";
 
-describe("the island's node renderer", () => {
+describe("the island's renderer", () => {
   it("reads the debug flag, null without it", () => {
     expect(hubRendererFlag("", "")).toBeNull();
     expect(hubRendererFlag("?hubRenderer=nodes", "")).toBe("nodes");
@@ -23,52 +15,43 @@ describe("the island's node renderer", () => {
     ).toBe("nodes-webgpu");
     expect(hubRendererFlag("", "#/hub", "nodes")).toBe("nodes");
     expect(hubRendererFlag("?hubRenderer=webgpu", "")).toBeNull();
-    expect(hubRendererFlag("?hubRenderer=webgl", "", "nodes")).toBe("webgl");
+    // (the classic WebGL is gone: its old flag ignored)
+    expect(hubRendererFlag("?hubRenderer=webgl", "")).toBeNull();
   });
 
-  it("follows the setting, the debug flag first, WebGL after a device lost", () => {
-    // (the setting: WebGL as always, WebGPU on its own, auto left to the factory)
-    expect(hubNodePlan(null, "webgl")).toBeNull();
-    expect(hubNodePlan(null, "webgpu")).toEqual({
-      choice: "webgpu",
-      forceWebGL: false,
-    });
+  it("follows the setting, the debug flag first, WebGL 2 after a device lost", () => {
     expect(hubNodePlan(null, "auto")).toEqual({
       choice: "auto",
       forceWebGL: false,
     });
-    // (the debug flag: to compare, whatever the setting)
-    expect(hubNodePlan("nodes", "webgl")).toEqual({
-      choice: "webgpu",
-      forceWebGL: true,
-    });
-    expect(hubNodePlan("nodes-webgpu", "webgl")).toEqual({
+    expect(hubNodePlan(null, "webgpu")).toEqual({
       choice: "webgpu",
       forceWebGL: false,
     });
-    expect(hubNodePlan("webgl", "webgpu")).toBeNull();
-    // (the device lost: WebGL until reloaded)
-    expect(hubNodePlan(null, "webgpu", true)).toBeNull();
-    expect(hubNodePlan(null, "auto", true)).toBeNull();
+    expect(hubNodePlan(null, "webgl2")).toEqual({
+      choice: "webgl2",
+      forceWebGL: false,
+    });
+    // (the debug flag: to compare, whatever the setting)
+    expect(hubNodePlan("nodes", "auto")).toEqual({
+      choice: "webgpu",
+      forceWebGL: true,
+    });
+    expect(hubNodePlan("nodes-webgpu", "webgl2")).toEqual({
+      choice: "webgpu",
+      forceWebGL: false,
+    });
+    // (the device lost: the WebGL 2 backend until reloaded)
+    expect(hubNodePlan(null, "webgpu", true)).toEqual({
+      choice: "webgpu",
+      forceWebGL: true,
+    });
   });
 
-  it("tells a node renderer from a WebGL one", () => {
-    expect(isNodeRenderer(null)).toBe(false);
-    expect(isNodeRenderer({} as never)).toBe(false);
-    expect(isNodeRenderer({ isWebGPURenderer: true } as never)).toBe(true);
-  });
-
-  it("hides the ShaderMaterials not translated yet, nothing else", () => {
-    const root = new Object3D();
-    const shader = new ShaderMaterial();
-    const basic = new MeshBasicMaterial();
-    root.add(
-      new Mesh(new BoxGeometry(), shader),
-      new Mesh(new BoxGeometry(), basic)
-    );
-    expect(hideUntranslated(root)).toBe(1);
-    expect(shader.visible).toBe(false);
-    expect(basic.visible).toBe(true);
-    expect(hideUntranslated(root)).toBe(0);
+  it("stands in a hidden material while the TSL materials are not installed", () => {
+    const uniforms = { uTime: { value: 0 } };
+    const material = untranslated(uniforms);
+    expect(material.visible).toBe(false);
+    expect(material.uniforms).toBe(uniforms);
   });
 });

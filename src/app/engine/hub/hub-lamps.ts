@@ -9,7 +9,7 @@ import {
   UNDER_AMBIENT,
 } from "./hub-light";
 import { GORGE_MINE } from "./hub-props";
-import { HubShaderMaterial, ShaftRayUniforms } from "./hub-node-materials";
+import { HubUniformsMaterial, ShaftRayUniforms } from "./hub-node-materials";
 import { shaftRay } from "./hub-shaft-ray";
 import { IslandTunnel, propGround } from "./hub-tunnels";
 import type { Island } from "./island";
@@ -67,7 +67,7 @@ interface LampSlot {
  * `localLights`, at most HUB_LOCAL_LIGHTS: the shaders' fixed count, no recompiling)
  * hung on the lanterns nearest the kart, passed from one to the next as it drives
  * (each fading out, the next fading in), on only while the kart is in the mine or at
- * its mouth (hub-light.ts HUB_LOCAL_GLSL: their light on every lit facet, the walls,
+ * its mouth (hub-light.ts HUB_LIGHT, its local lights: their light on every lit facet, the walls,
  * the floor, its rails, the wagons; the kart's sprite tinted here). Under the rock
  * the sun and the moon are kept out (the galleries' box, uUnderBox): the lanterns
  * make the light there. Elsewhere on the island nothing is computed.
@@ -81,7 +81,7 @@ export class HubLamps {
   private readonly top: number = 0;
   private lamps: Lamp[] = [];
   /** The daylight's ray down the shaft (hub.service adds it to the scene) */
-  readonly ray: Mesh<BufferGeometry, HubShaderMaterial<ShaftRayUniforms>> =
+  readonly ray: Mesh<BufferGeometry, HubUniformsMaterial<ShaftRayUniforms>> =
     shaftRay();
   /** 0..1: the daylight now (the sun's, a little moonlight) */
   private daylight = 0;

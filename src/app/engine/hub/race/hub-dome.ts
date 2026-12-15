@@ -1,18 +1,10 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  DoubleSide,
-  Mesh,
-  Object3D,
-  ShaderMaterial,
-} from "three";
+import { BufferAttribute, BufferGeometry, Color, Mesh, Object3D } from "three";
 import { Point } from "../../models/point";
 import {
   DomeUniforms,
-  HubShaderMaterial,
-  glslMaterial,
+  HubUniformsMaterial,
   hubNodes,
+  untranslated,
 } from "../hub-node-materials";
 
 /**
@@ -26,8 +18,8 @@ import {
  * Cheap on phones: one mesh, one draw call, a few hundred triangles (the outline cut
  * every DOME_STEP px at most, DOME_PROFILE's rows), a small unlit shader (a lattice of
  * bricks drifting up, a glow at its foot, no texture, no light, no fog: seen from the
- * other side of the circuit as from its foot), no depth written. Its TSL twin on a
- * node renderer (tsl/hub-materials.tsl.ts domeMaterial).
+ * other side of the circuit as from its foot), no depth written. In TSL:
+ * tsl/hub-materials.tsl.ts domeMaterial.
  */
 
 /** The outline's sides cut this long at most (px): the wall follows the relief */
@@ -45,50 +37,6 @@ export const DOME_PROFILE: readonly (readonly [number, number, number])[] = [
 /** It rises over this long (ms), sinks back over that long */
 const DOME_RISE = 900;
 const DOME_SINK = 650;
-/** Its bricks (px high, twice as long), drifting up (bricks a second) */
-const BRICK = 30;
-const DRIFT = 0.3;
-
-const VERTEX = /* glsl */ `
-attribute float aGround;
-attribute vec2 aWall;
-attribute float aFade;
-uniform float uShow;
-varying vec2 vWall;
-varying float vFade;
-void main() {
-  vWall = aWall;
-  vFade = aFade;
-  vec3 p = position;
-  // (rising out of the ground, sinking back into it)
-  p.z = aGround + (p.z - aGround) * uShow;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}
-`;
-
-const FRAGMENT = /* glsl */ `
-precision highp float;
-uniform float uTime;
-uniform float uShow;
-uniform vec3 uColor;
-uniform vec3 uGlow;
-varying vec2 vWall;
-varying float vFade;
-void main() {
-  // (rows of bricks, every other one shifted by half, drifting up)
-  vec2 g = vWall / vec2(${(BRICK * 2).toFixed(1)}, ${BRICK.toFixed(1)});
-  g.y -= uTime * ${DRIFT.toFixed(2)};
-  g.x += mod(floor(g.y), 2.0) * 0.5;
-  vec2 f = abs(fract(g) - 0.5);
-  float line = smoothstep(0.44, 0.49, max(f.x, f.y));
-  // (a glow at its foot, a slow wave going up)
-  float foot = exp(-max(vWall.y, 0.0) / 26.0);
-  float wave = 0.5 + 0.5 * sin(vWall.y * 0.035 - uTime * 2.2 + vWall.x * 0.006);
-  float alpha = (0.16 + 0.55 * line + 0.3 * foot + 0.08 * wave) * vFade * uShow;
-  vec3 color = mix(uColor, uGlow, clamp(line * 0.9 + foot * 0.6, 0.0, 1.0));
-  gl_FragColor = vec4(color, min(alpha, 0.92));
-}
-`;
 
 /** The closed outline with its long sides cut every `step` px at most */
 export function domeRing(outline: readonly Point[], step = DOME_STEP): Point[] {
@@ -175,7 +123,7 @@ export function domeShown(t: number, sinking: boolean): number {
 }
 
 export class HubDome {
-  readonly mesh: Mesh<BufferGeometry, HubShaderMaterial<DomeUniforms>>;
+  readonly mesh: Mesh<BufferGeometry, HubUniformsMaterial<DomeUniforms>>;
   private since: number;
   /** When it was raised (its lattice's clock) */
   private born: number;
@@ -195,19 +143,7 @@ export class HubDome {
       uColor: { value: new Color(0x44_40_f0) },
       uGlow: { value: new Color(0xa8_ec_ff) },
     };
-    const material =
-      hubNodes()?.dome(uniforms) ??
-      glslMaterial<DomeUniforms>(
-        new ShaderMaterial({
-          vertexShader: VERTEX,
-          fragmentShader: FRAGMENT,
-          uniforms,
-          transparent: true,
-          depthWrite: false,
-          side: DoubleSide,
-          fog: false,
-        })
-      );
+    const material = hubNodes()?.dome(uniforms) ?? untranslated(uniforms);
     this.mesh = new Mesh(domeGeometry(domeRing(outline), heightAt), material);
     this.mesh.renderOrder = 20;
     this.mesh.frustumCulled = false;

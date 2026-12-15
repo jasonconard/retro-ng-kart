@@ -106,7 +106,7 @@ describe("the props' own patches in TSL (step 7a)", () => {
     setHubNodes(null);
   });
 
-  it("leaves the WebGL path alone (no node slot, the GLSL patch)", () => {
+  it("leaves the props plain while the TSL materials are not installed", () => {
     for (const [type] of PATCHED) {
       const material = nodeMesh(materials, type).material as {
         colorNode?: unknown;

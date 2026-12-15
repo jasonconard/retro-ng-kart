@@ -49,33 +49,32 @@ import {
 } from "./hub-functions.tsl";
 import { hubModel } from "./hub-lit.tsl";
 import {
-  GlslAlgebra,
-  GlslScope,
-  GlslStmt,
-  GlslType,
-  parseGlslMotion,
-  runGlslMotion,
-} from "./glsl-motion";
+  MotionAlgebra,
+  MotionScope,
+  MotionStmt,
+  MotionType,
+  parseMotion,
+  runMotion,
+} from "./motion-script";
 import { followUniform, sharedArray } from "./tsl-bind";
 
 /*
- * The creatures in TSL (step 7b of the WebGPU migration): hub-props.ts faunaMaterial's
- * vertex patch (each creature's model moved by its motion: hub-wildlife.ts WILDLIFE,
- * hub-props.ts FAUNA) as litByHub's vertex extension. The motions are not copied:
- * their GLSL is parsed and walked over the TSL algebra below (glsl-motion.ts), the
- * same names given as the patch declares them (transformed, hubFoot, hubSeed, hubK,
- * hubWing, hubT, hubSize, hubHue, hubRide, hubModel, uNight, uHubTime, uCaveBats,
- * instanceColor), FAUNA_GLSL's and WILD_GLSL's helpers as TSL functions. Then as the
- * patch: the world position from hubP, the tree's sway at its height (hubWindOffset),
- * the light at the moved place (the offset). The tints applied before the light, as
- * the GLSL's vColor (`tinted`).
+ * The creatures in TSL: each creature's model moved by its motion (hub-wildlife.ts
+ * WILDLIFE, hub-props.ts FAUNA) as litByHub's vertex extension. The motions are
+ * motion scripts (data, a small C-like language): parsed and walked over the TSL
+ * algebra below (motion-script.ts), with the names they read (transformed, hubFoot,
+ * hubSeed, hubK, hubWing, hubT, hubSize, hubHue, hubRide, hubModel, uNight, uHubTime,
+ * uCaveBats, instanceColor) and their helpers (hubFlap, hubTurn, hubIs, hubPitch,
+ * hubRoll) as TSL functions. Then the world position from hubP, the tree's sway at
+ * its height (hubWindOffset), the light at the moved place (the offset). The tints
+ * applied before the light (`tinted`).
  */
 
 type F = Node<"float">;
 type V3 = Node<"vec3">;
 type AnyNode = Node & Record<string, unknown>;
 
-/** FAUNA_GLSL's hubFlap: a vertex's wing beat (`wing` 1: turned up by `angle`) */
+/** hubFlap: a vertex's wing beat (`wing` 1: turned up by `angle`) */
 export const hubFlap = Fn(([p, wing, angle]: [V3, F, F]) =>
   vec3(
     p.x,
@@ -92,7 +91,7 @@ export const hubFlap = Fn(([p, wing, angle]: [V3, F, F]) =>
   ],
 });
 
-/** FAUNA_GLSL's hubTurn: a turn about z */
+/** hubTurn: a turn about z */
 export const hubTurn = Fn(([p, a]: [V3, F]) => {
   const c = cos(a).toVar();
   const s = sin(a).toVar();
@@ -108,7 +107,7 @@ export const hubTurn = Fn(([p, a]: [V3, F]) => {
 
 type Call = (...args: Node[]) => Node;
 
-/** The GLSL builtins and constructors the motions call, as TSL's */
+/** The builtins and constructors the motions call, as TSL's */
 const BUILTINS: Record<string, Call> = {
   sin,
   cos,
@@ -153,13 +152,13 @@ const BINARY: Record<string, string> = {
   "||": "or",
 };
 
-const CONSTRUCTORS: Record<GlslType, Call> = {
+const CONSTRUCTORS: Record<MotionType, Call> = {
   float,
   int,
   vec2,
   vec3,
   vec4,
-} as unknown as Record<GlslType, Call>;
+} as unknown as Record<MotionType, Call>;
 
 const method = (node: Node, name: string, ...args: Node[]): Node => {
   const fn = (node as AnyNode)[name];
@@ -170,10 +169,10 @@ const method = (node: Node, name: string, ...args: Node[]): Node => {
 };
 
 /**
- * The GLSL walked as TSL: each construct its node (`a + b` add, `a ? b : c` select,
+ * A motion walked as TSL: each construct its node (`a + b` add, `a ? b : c` select,
  * a declaration a variable, an assignment `assign`, `if` If, `for` Loop)
  */
-export const TSL_ALGEBRA: GlslAlgebra<Node> = {
+export const TSL_ALGEBRA: MotionAlgebra<Node> = {
   num: (value, isInt) => (isInt ? int(value) : float(value)) as Node,
   binary: (op, a, b) => {
     const name = BINARY[op];
@@ -226,19 +225,19 @@ export const FAUNA_DEFINES: ReadonlySet<string> = new Set([
 ]);
 
 /** A motion's statements, parsed once (several materials may share a motion) */
-const parsed = new Map<string, GlslStmt[]>();
-export function faunaStatements(motion: string): GlslStmt[] {
+const parsed = new Map<string, MotionStmt[]>();
+export function faunaStatements(motion: string): MotionStmt[] {
   let statements = parsed.get(motion);
   if (!statements) {
-    statements = parseGlslMotion(motion, FAUNA_DEFINES);
+    statements = parseMotion(motion, FAUNA_DEFINES);
     parsed.set(motion, statements);
   }
   return statements;
 }
 
 /**
- * The names a motion reads (faunaMaterial's patch: its inputs, `hubP` and `hubRide`
- * as variables), FAUNA_GLSL's and WILD_GLSL's helpers (`hubIs` on the vertex's mark)
+ * The names a motion reads (faunaMaterial's inputs, `hubP` and `hubRide` as
+ * variables), its helpers (`hubIs` on the vertex's mark)
  */
 export function faunaScope(inputs: {
   transformed: Node;
@@ -254,7 +253,7 @@ export function faunaScope(inputs: {
   uHubTime: Node;
   uCaveBats: Node;
   instanceColor: Node;
-}): GlslScope<Node> {
+}): MotionScope<Node> {
   const declare = TSL_ALGEBRA.declare;
   const wing = inputs.hubWing as F;
   return {
@@ -330,8 +329,8 @@ export function faunaLit(shader: FaunaShader): HubLitExtra {
 
 /** A motion walked as TSL (inside a material's build) */
 export function runFaunaMotion(
-  statements: readonly GlslStmt[],
-  scope: GlslScope<Node>
+  statements: readonly MotionStmt[],
+  scope: MotionScope<Node>
 ) {
-  runGlslMotion(statements, TSL_ALGEBRA, scope);
+  runMotion(statements, TSL_ALGEBRA, scope);
 }

@@ -17,10 +17,10 @@ import { HUB_TIME, HUB_WIND } from "./hub-wind";
  *   "sunny", 22)`), `hubDebug.release()`
  *   (back to the game: the hour, the weather, the pause released).
  * Then capture the canvas (a screenshot, the same window size) before and after.
- * The island's renderer forced, whatever the setting (its TSL twins on a node
- * renderer, hub-node-materials.ts): `?hubRenderer=nodes` (WebGL 2 backend),
- * `nodes-webgpu` or `webgl`, or `hubDebug.nodes()` (`"webgpu"`, `"webgl"`: kept for
- * the tab's session, the page reloaded; `hubDebug.nodes(false)`: the setting's again).
+ * The island's renderer forced, whatever the setting (hub-node-materials.ts):
+ * `?hubRenderer=nodes` (WebGPURenderer on its WebGL 2 backend) or `nodes-webgpu`
+ * (on WebGPU), or `hubDebug.nodes()` (`"webgpu"`: kept for the tab's session, the
+ * page reloaded; `hubDebug.nodes(false)`: the setting's again).
  * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
  * the island's load), `hubDebug.perfGpu()` first for WebGPU's timestamp queries.
  * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
@@ -379,7 +379,7 @@ export function installHubDebug(host: HubDebugHost) {
       host.debugSeeds(feet),
     // (the CPU's and the GPU's time per frame, ~300 frames; the island's load)
     perf: (frames = 300) => host.debugPerf(frames),
-    // (the GPU's time on a node renderer: its timestamp queries, the island reloaded)
+    // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {
         sessionStorage.setItem(HUB_PERF_KEY, "1");
@@ -388,12 +388,11 @@ export function installHubDebug(host: HubDebugHost) {
       }
       location.reload();
     },
-    nodes: (on: boolean | "webgpu" | "webgl" = true) => {
+    nodes: (on: boolean | "webgpu" = true) => {
       if (on) {
-        const flag = { webgpu: "nodes-webgpu", webgl: "webgl" } as const;
         sessionStorage.setItem(
           HUB_RENDERER_KEY,
-          on === true ? "nodes" : flag[on]
+          on === true ? "nodes" : "nodes-webgpu"
         );
       } else {
         sessionStorage.removeItem(HUB_RENDERER_KEY);

@@ -4,7 +4,8 @@ import {
   gorgeMistAt,
   gorgeMistField,
   gorgeMistGeometry,
-  gorgeMistMaterial,
+  gorgeMistUniforms,
+  mistSheetAlpha,
   gorgeMistPieces,
   mistPieceLevel,
 } from "./hub-mist";
@@ -115,9 +116,7 @@ describe("Gorge rouage's morning mist", () => {
     expect(HUB_PROFILES.phone.mistSheets).toBeLessThan(
       HUB_PROFILES.desktop.mistSheets
     );
-    const alpha = (layers: number) =>
-      gorgeMistMaterial(layers).vertexShader.match(/uAmount \* ([\d.]+)/)![1];
-    expect(Number(alpha(3))).toBeGreaterThan(Number(alpha(5)));
+    expect(mistSheetAlpha(3)).toBeGreaterThan(mistSheetAlpha(5));
   });
 
   it("is cut in pieces in view and in range, coarser far: a phone draws a fraction of it", () => {
@@ -187,6 +186,6 @@ describe("Gorge rouage's morning mist", () => {
       HUB_PROFILES.desktop.mistRange
     );
     // (the mist fading to nothing at the profile's range: no piece cut short)
-    expect(gorgeMistMaterial(3, 2600).uniforms["uRange"].value.y).toBe(2600);
+    expect(gorgeMistUniforms(2600)["uRange"].value.y).toBe(2600);
   });
 });

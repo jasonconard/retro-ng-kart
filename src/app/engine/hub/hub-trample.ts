@@ -5,8 +5,9 @@ import { Vector4 } from "three";
  * first), each with the way it went and how hard it pressed (its speed then, fading
  * as the blades stand up again). Shared by everything low it drives through (the
  * grass, the farms' crops, the small flowers and tufts among the props): the shaders
- * read it from HUB_TRAMPLE (uniforms, merged into a material's) and TRAMPLE_GLSL
- * (helpers), all in the vertex shader (no loop over the instances on the CPU).
+ * read it from HUB_TRAMPLE (uniforms; their helper, hubTrample, in TSL:
+ * hub/tsl/hub-functions.tsl.ts), all in the vertex shader (no loop over the instances
+ * on the CPU).
  *
  * World coordinates: x east, y north (y = -map y), z up.
  */
@@ -38,57 +39,6 @@ export const HUB_TRAMPLE = {
   /** The box the trail touches (world min x, min y, max x, max y) */
   uTrampleBox: { value: new Vector4(-1e6, -1e6, -1e6, -1e6) },
 };
-
-/**
- * GLSL helper (declares the uniforms too): paste before main() in a vertex shader.
- *
- * hubTrample(xy): the push (world xy, 0..~1.6: times the bend wanted) on a blade whose
- * foot is at `xy`: away from the kart standing there, and along the trail forward
- * (where the kart went) and outward (to the sides of its path), as hard as it pressed.
- */
-export const TRAMPLE_GLSL = /* glsl */ `
-uniform vec4 uTrample[${TRAMPLE_MAX}];
-uniform float uTrampleCount;
-uniform vec4 uTrampleBox;
-
-vec2 hubTrample(vec2 xy) {
-  if (xy.x < uTrampleBox.x || xy.y < uTrampleBox.y
-      || xy.x > uTrampleBox.z || xy.y > uTrampleBox.w) {
-    return vec2(0.0);
-  }
-  // (the kart standing there: away from it)
-  vec2 away = xy - uTrample[0].xy;
-  float near = length(away);
-  vec2 push = away / max(near, 0.001)
-    * (1.0 - smoothstep(${(TRAMPLE_INNER + 1).toFixed(1)}, ${(TRAMPLE_OUTER + 8).toFixed(1)}, near));
-  // (the trail: the segment pressing the hardest)
-  vec2 best = vec2(0.0);
-  float most = 0.0;
-  for (int i = 0; i < ${TRAMPLE_MAX - 1}; i++) {
-    if (float(i) + 1.5 > uTrampleCount) {
-      break;
-    }
-    vec4 a = uTrample[i];
-    vec4 b = uTrample[i + 1];
-    vec2 ab = b.xy - a.xy;
-    float l2 = dot(ab, ab);
-    float t = l2 > 0.01 ? clamp(dot(xy - a.xy, ab) / l2, 0.0, 1.0) : 0.0;
-    vec2 way = mix(a.zw, b.zw, t);
-    float press = length(way);
-    vec2 off = xy - (a.xy + ab * t);
-    float press2 = press * (1.0 - smoothstep(${TRAMPLE_INNER.toFixed(1)}, ${TRAMPLE_OUTER.toFixed(1)}, length(off)));
-    if (press2 > most) {
-      vec2 fwd = way / max(press, 0.001);
-      vec2 side = vec2(-fwd.y, fwd.x);
-      float across = dot(off, side);
-      // (forward, and out to the side it stands on: less right under the wheels)
-      best = fwd * 1.1 + side * sign(across) * 0.6 * smoothstep(0.0, 4.0, abs(across));
-      most = press2;
-    }
-  }
-  return push * 0.7 + best * most;
-}
-`;
 
 /** One of the trail's points (map coordinates, the way it went, its pressure) */
 interface TramplePoint {

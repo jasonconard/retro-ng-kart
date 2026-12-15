@@ -29,6 +29,7 @@ import {
   modeInfo,
 } from "../../menu/catalog";
 import { MenuStateService } from "../../menu/menu-state.service";
+import { SettingsService } from "../../shared/services/settings.service";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { StatBarsComponent } from "../../menu/ui/stat-bars.component";
 import { IconComponent } from "../../menu/ui/icon.component";
@@ -77,6 +78,7 @@ export function deltaLabels(part: GaragePart) {
 export class GarageComponent {
   private router = inject(Router);
   readonly state = inject(MenuStateService);
+  private readonly settings = inject(SettingsService);
   private readonly showroom = viewChild(KartShowroomComponent);
 
   /** Route parameter */
@@ -155,13 +157,18 @@ export class GarageComponent {
 
   constructor() {
     effect(() => this.state.mode.set(this.mode()));
-    // the previews follow the driver and its parts (each one drawn once, cached)
+    // the previews follow the driver and its parts (each one drawn once, cached;
+    // drawn into a render target and read back asynchronously)
     effect(() => {
+      const choice = this.settings.value.renderer;
       const looks = VEHICLES.map(
         (v) => [v.id, this.state.lookWith({ vehicle: v.id })] as const
       );
       void Promise.all(
-        looks.map(async ([id, look]) => [id, await kartSnapshot(look)] as const)
+        looks.map(
+          async ([id, look]) =>
+            [id, await kartSnapshot(look, 240, 200, choice)] as const
+        )
       ).then((pairs) => {
         const driver = this.driver().id;
         if (looks[0][1].driver === driver) {

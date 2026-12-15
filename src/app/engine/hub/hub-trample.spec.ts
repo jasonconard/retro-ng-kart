@@ -1,6 +1,5 @@
 import {
   HUB_TRAMPLE,
-  TRAMPLE_GLSL,
   TRAMPLE_MAX,
   TRAMPLE_RECOVER,
   TRAMPLE_STEP,
@@ -84,10 +83,5 @@ describe("TrampleTrail", () => {
     trail.advance(1 / 60, 5000, 5000, true);
     expect(trail.points.length).toBe(0);
     expect(HUB_TRAMPLE.uTrample.value[0].z).toBe(0);
-  });
-
-  it("declares its uniforms for the shaders", () => {
-    expect(TRAMPLE_GLSL).toContain(`uniform vec4 uTrample[${TRAMPLE_MAX}]`);
-    expect(TRAMPLE_GLSL).toContain("vec2 hubTrample(vec2 xy)");
   });
 });

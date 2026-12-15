@@ -6,15 +6,15 @@ import type { HubRenderer } from "./hub-node-materials";
  * drawing a frame (performance.now round the renders: the screen's sync caps the
  * frame rate, not the work) and the GPU's when the browser tells it (WebGPU's
  * timestamp queries, the renderer made with trackTimestamp: the session's key below,
- * set before the island loads; WebGL: EXT_disjoint_timer_query_webgl2, where the
- * browser exposes it). Nothing measured while nobody asks.
+ * set before the island loads; on the WebGL 2 backend, where the browser exposes its
+ * timer query). Nothing measured while nobody asks.
  */
 
-/** The session's key: "1", the next node renderer made tracking the GPU's time */
+/** The session's key: "1", the next renderer made tracking the GPU's time */
 export const HUB_PERF_KEY = "retro-ng-kart.hubPerf";
 
 export interface HubPerfResult {
-  /** The renderer measured (webgl, webgpu, webgpu-gl) */
+  /** The renderer measured (webgpu, webgl2) */
   renderer: string;
   frames: number;
   /** The CPU's mean time drawing a frame (ms) */
@@ -26,10 +26,6 @@ export interface HubPerfResult {
   /** The island's load: its start to its first frame (ms) */
   load: number | null;
 }
-
-/** EXT_disjoint_timer_query_webgl2's names */
-const TIME_ELAPSED = 0x88_bf;
-const GPU_DISJOINT = 0x8f_bb;
 
 interface Measure {
   frames: number;
@@ -45,17 +41,12 @@ export class HubPerf {
   private measure: Measure | null = null;
   /** The frames the measure asked */
   private target = 0;
-  /** WebGL's timer queries in flight (one a frame) */
-  private queries: WebGLQuery[] = [];
-  private query: WebGLQuery | null = null;
 
   /** The island's start (its load measured to its first frame) */
   started() {
     this.startedAt = performance.now();
     this.load = null;
     this.measure = null;
-    this.queries = [];
-    this.query = null;
   }
 
   /** The island's load (ms), null: no frame yet */
@@ -77,22 +68,6 @@ export class HubPerf {
     });
   }
 
-  /** Before a frame's renders: WebGL's timer started (measuring only) */
-  gpuBegin(renderer: HubRenderer) {
-    const gl = this.measure && webgl(renderer);
-    if (!gl || this.query) {
-      return;
-    }
-    const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
-    if (!ext) {
-      return;
-    }
-    this.query = gl.createQuery();
-    if (this.query) {
-      gl.beginQuery(TIME_ELAPSED, this.query);
-    }
-  }
-
   /** After a frame's renders: its CPU time (ms), the GPU's asked */
   frame(renderer: HubRenderer, cpu: number) {
     this.load ??= performance.now() - this.startedAt;
@@ -102,19 +77,11 @@ export class HubPerf {
     }
     measure.frames++;
     measure.cpu += cpu;
-    const gl = webgl(renderer);
-    if (gl) {
-      if (this.query) {
-        gl.endQuery(TIME_ELAPSED);
-        this.queries.push(this.query);
-        this.query = null;
-      }
-      this.readQueries(gl, measure);
-    } else if (
+    if (
       (renderer as { backend?: { trackTimestamp?: boolean } }).backend
         ?.trackTimestamp
     ) {
-      // (WebGPU: the last frame's passes, resolved in the background)
+      // (the last frame's passes, resolved in the background)
       void (
         renderer as { resolveTimestampsAsync(type: string): Promise<unknown> }
       )
@@ -142,31 +109,6 @@ export class HubPerf {
       });
     }
   }
-
-  /** WebGL's finished timer queries read (ns), the disjoint ones dropped */
-  private readQueries(gl: WebGL2RenderingContext, measure: Measure) {
-    const disjoint = gl.getParameter(GPU_DISJOINT) as boolean;
-    while (this.queries.length > 0) {
-      const query = this.queries[0];
-      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
-        return;
-      }
-      this.queries.shift();
-      if (!disjoint) {
-        const ns = gl.getQueryParameter(query, gl.QUERY_RESULT) as number;
-        measure.gpu.push(ns / 1e6);
-      }
-      gl.deleteQuery(query);
-    }
-  }
-}
-
-/** The classic renderer's WebGL 2 context (null: a node renderer) */
-function webgl(renderer: HubRenderer): WebGL2RenderingContext | null {
-  return "getContext" in renderer &&
-    !(renderer as { isWebGPURenderer?: boolean }).isWebGPURenderer
-    ? (renderer.getContext() as WebGL2RenderingContext)
-    : null;
 }
 
 function round(ms: number): number {

@@ -319,30 +319,7 @@ export class HubMarkers {
     const padTime = this.padTime;
     const material = litByHub(
       new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-      {
-        key: "-pad",
-        patch: (shader) => {
-          shader.uniforms["uPadTime"] = padTime;
-          shader.vertexShader = shader.vertexShader
-            .replace("void main() {", "varying vec2 vPadLocal;\nvoid main() {")
-            .replace(
-              "// HUB_VERTEX",
-              "vPadLocal = position.xy;\n// HUB_VERTEX"
-            );
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              "void main() {",
-              "uniform float uPadTime;\nvarying vec2 vPadLocal;\nvoid main() {"
-            )
-            .replace(
-              "// HUB_ALBEDO",
-              `float padWave = 0.5 + 0.5 * sin(length(vPadLocal) * 0.2 - uPadTime * 4.0);
-              diffuseColor.rgb *= mix(1.0, 0.5 + 0.8 * padWave, hubGlow);
-              // HUB_ALBEDO`
-            );
-        },
-        nodes: hubNodes()?.padLit(padTime),
-      }
+      hubNodes()?.padLit(padTime)
     );
     mesh.material = material;
     this.disposables.push(mesh.geometry, material);
@@ -381,14 +358,15 @@ export class HubMarkers {
   }
 
   /**
-   * A pad's column of light: its bands rising (uPadTime), on its basic look; its TSL
-   * twin on a node renderer (tsl/hub-materials.tsl.ts padColumnMaterial)
+   * A pad's column of light: its bands rising (uPadTime), on its basic look (in TSL:
+   * tsl/hub-materials.tsl.ts padColumnMaterial)
    */
   private padColumn(color: Color, padTime: { value: number }): Material {
     const nodes = hubNodes();
     if (nodes) {
       return nodes.padColumn({ color, opacity: 0.4 }, padTime);
     }
+    // (the TSL materials not installed: its basic look, no bands)
     const light = new MeshBasicMaterial({
       color,
       vertexColors: true,
@@ -400,26 +378,6 @@ export class HubMarkers {
       forceSinglePass: true,
       fog: false,
     });
-    light.onBeforeCompile = (shader) => {
-      shader.uniforms["uPadTime"] = padTime;
-      shader.vertexShader = shader.vertexShader
-        .replace("void main() {", "varying float vPadZ;\nvoid main() {")
-        .replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\nvPadZ = position.z;"
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "void main() {",
-          "uniform float uPadTime;\nvarying float vPadZ;\nvoid main() {"
-        )
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-          diffuseColor.rgb *= 0.4 + 0.6 * (0.5 + 0.5 * sin(vPadZ * 0.12 - uPadTime * 5.0));`
-        );
-    };
-    light.customProgramCacheKey = () => "hub-pad-column";
     return light;
   }
 

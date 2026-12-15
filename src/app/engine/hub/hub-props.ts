@@ -17,7 +17,6 @@ import {
   SRGBColorSpace,
   Texture,
   Vector3,
-  WebGLProgramParametersWithUniforms,
 } from "three";
 import { LowPolyBuilder, PropBuilder, Vec } from "../world/lowpoly";
 import { CASTLE_PROPS } from "../world/props/castle";
@@ -35,7 +34,7 @@ import {
   SLOPED_PROPS,
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
-import { GLOW, LAMP, LAMP_IDS, litByHub } from "./hub-light";
+import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
 import {
   GRAIN_ALONG_MATERIALS,
@@ -52,9 +51,7 @@ import {
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { CAVE_BAT_SCARE } from "./hub-mine-bats";
-import { CAVE_SLOTS, WILD_GLSL, WILD_SIZES, WILDLIFE } from "./hub-wildlife";
-import { HUB_TIME, HUB_WIND, WIND_GLSL } from "./hub-wind";
-import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
+import { WILD_SIZES, WILDLIFE } from "./hub-wildlife";
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -194,85 +191,6 @@ const SWAY: Record<string, Sway> = {
     still: 4 | 8 | 16 | 32 | 64,
   },
 };
-
-/**
- * The wind in a prop's vertex shader: the vertex moved downwind by its height over the
- * model's, the gusts read at the trunk's foot (the whole tree sways as one), the leaves
- * fluttering each their own way. The world position (lighting, facets) and the screen
- * position follow.
- */
-const SWAY_VERTEX = /* glsl */ `
-  #ifdef USE_INSTANCING
-    vec3 hubFoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  #else
-    vec3 hubFoot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  #endif
-  float hubFlex = clamp(transformed.z / uSwayHeight, 0.0, 1.0);
-  vec2 hubSway = hubWindOffset(hubFoot, hubFlex, uSwayBend);
-  float hubLeaf = smoothstep(0.45, 0.8, hubFlex);
-  float hubSeed = hubWindHash(floor(transformed.xy * 0.7 + transformed.z * 1.3));
-  hubSway += vec2(
-      sin(uWindPhase * 8.3 + hubSeed * 6.2831),
-      cos(uWindPhase * 7.1 + hubSeed * 4.7)
-    ) * hubLeaf * uSwayLeaves * (0.35 + uWindStrength);
-  vHubWorld.xy += hubSway;
-  vHubFacet = vHubWorld;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
-  // HUB_VERTEX`;
-
-/**
- * The spinning part in a prop's vertex shader: its vertices turned around the axis
- * (model space, before the instance's matrix), the world position (lighting, facets)
- * and the screen position following.
- */
-const SPIN_VERTEX = /* glsl */ `
-  #ifdef USE_INSTANCING
-    mat4 hubModel = modelMatrix * instanceMatrix;
-  #else
-    mat4 hubModel = modelMatrix;
-  #endif
-  vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float hubAngle = hubSpin * (mix(uWindPhase, uHubTime, uSpinCurrent) * uSpinSpeed
-    + hubWindHash(floor(hubFoot.xy)) * 6.2831);
-  vec2 hubArm = vec2(transformed.x, transformed.z - uSpinHeight);
-  float hubCos = cos(hubAngle);
-  float hubSin = sin(hubAngle);
-  vec3 hubSpun = vec3(
-    hubArm.x * hubCos - hubArm.y * hubSin,
-    transformed.y,
-    uSpinHeight + hubArm.x * hubSin + hubArm.y * hubCos
-  );
-  vHubWorld = (hubModel * vec4(hubSpun, 1.0)).xyz;
-  vHubFacet = vHubWorld;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
-  // HUB_VERTEX`;
-
-/**
- * The part turning about the model's upright axis (a lighthouse's beam): its vertices
- * turned around z (model space), reaching out with the night (folded into the axis by
- * day: nothing drawn)
- */
-const SPIN_UPRIGHT_VERTEX = /* glsl */ `
-  #ifdef USE_INSTANCING
-    mat4 hubModel = modelMatrix * instanceMatrix;
-  #else
-    mat4 hubModel = modelMatrix;
-  #endif
-  vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float hubAngle = hubSpin * (mix(uWindPhase, uHubTime, uSpinCurrent) * uSpinSpeed
-    + hubWindHash(floor(hubFoot.xy)) * 6.2831);
-  vec2 hubArm = transformed.xy * mix(1.0, max(uNight, uSpinDay), hubSpin);
-  float hubCos = cos(hubAngle);
-  float hubSin = sin(hubAngle);
-  vec3 hubSpun = vec3(
-    hubArm.x * hubCos - hubArm.y * hubSin,
-    hubArm.x * hubSin + hubArm.y * hubCos,
-    transformed.z
-  );
-  vHubWorld = (hubModel * vec4(hubSpun, 1.0)).xyz;
-  vHubFacet = vHubWorld;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
-  // HUB_VERTEX`;
 
 const BARK = "#6b4a2b";
 const BARK_DARK = "#4e3520";
@@ -3672,7 +3590,7 @@ function harbourBoxMaterial(): MeshBasicMaterial {
       side: DoubleSide,
       map: harbourBoxAtlas(),
     }),
-    { key: "-part-box", patch: patchParts, nodes: hubNodes()?.props.parts() }
+    hubNodes()?.props.parts()
   );
 }
 
@@ -16384,59 +16302,12 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   potager: potagerParts,
 };
 
-/**
- * The variant parts in the vertex shader: a part not shown folded into the model's
- * foot; the cabins moved along the cables (a round trip in CABLE.trip units of the
- * wind's phase, easing in and out of the stations), the world position (lighting,
- * facets) and the screen position following
- */
-const PART_VERTEX = /* glsl */ `
-  #ifdef USE_INSTANCING
-    mat4 hubModel = modelMatrix * instanceMatrix;
-  #else
-    mat4 hubModel = modelMatrix;
-  #endif
-  float hubBit = hubPart.x > 0.5 ? mod(floor(hubHue / hubPart.x + 0.01), 2.0) : hubPart.y;
-  float hubShown = 1.0 - step(0.5, abs(hubBit - hubPart.y));
-  // (the beacons' lights: off most of each flash's period at night, each prop at its
-  // own moment)
-  float hubBlink = step(${(BLINK - 0.5).toFixed(1)}, hubPart.z);
-  // (its own name: the wind's sway, chained after it, has its hubFoot)
-  vec3 hubPartFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float hubFlash = fract(uHubTime / ${BLINK_PERIOD.toFixed(1)}
-    + hubWindHash(floor(hubPartFoot.xy)));
-  hubShown *= 1.0 - hubBlink * step(0.3, uNight) * step(${BLINK_ON.toFixed(2)}, hubFlash);
-  float hubTrip = abs(fract(uWindPhase / ${CABLE.trip.toFixed(1)}) * 2.0 - 1.0);
-  float hubAlong = smoothstep(0.05, 0.95, hubTrip) * ${CABLE.span.toFixed(1)};
-  float hubD = hubPart.z > 1.5 ? ${CABLE.span.toFixed(1)} - hubAlong : hubAlong;
-  vec3 hubP = transformed + step(0.5, hubPart.z) * (1.0 - hubBlink)
-    * vec3(0.0, hubD, hubD * ${CABLE.slope.toFixed(3)});
-  vHubWorld = (hubModel * vec4(hubP * hubShown, 1.0)).xyz;
-  vHubFacet = vHubWorld;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
-  // HUB_VERTEX`;
-
 /** A material drawing a prop's variant parts (PARTS), moving the cable car's cabins */
 function partMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    { key: "-part", patch: patchParts, nodes: hubNodes()?.props.parts() }
+    hubNodes()?.props.parts()
   );
-}
-
-/** The variant parts' vertex shader (PART_VERTEX) in a material's */
-function patchParts(shader: WebGLProgramParametersWithUniforms) {
-  Object.assign(shader.uniforms, HUB_WIND, HUB_TIME);
-  shader.vertexShader = shader.vertexShader
-    .replace(
-      "void main() {",
-      `${WIND_GLSL}
-      attribute vec3 hubPart;
-      attribute float hubHue;
-      uniform float uHubTime;
-      void main() {`
-    )
-    .replace("// HUB_VERTEX", PART_VERTEX);
 }
 
 /** The sites' names written on the signposts' arrows: the atlas, its rows */
@@ -16455,62 +16326,7 @@ const SIGNPOST_NAMES = {
 function signpostMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: "-signpost",
-      nodes: hubNodes()?.props.signpost(SIGNPOST_NAMES),
-      patch: (shader) => {
-        patchParts(shader);
-        Object.assign(shader.uniforms, SIGNPOST_NAMES);
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            `attribute vec2 hubLabel;
-            varying vec2 vHubLabel;
-            flat varying float vHubSite;
-            flat varying float vHubKm;
-            void main() {`
-          )
-          .replace(
-            "// HUB_VERTEX",
-            `vHubLabel = hubLabel;
-            vHubSite = mod(floor(hubHue / ${SIGNPOST_SITE.toFixed(1)} + 0.01), 64.0);
-            vHubKm = floor(hubHue / ${SIGNPOST_KM.toFixed(1)} + 0.01);
-            // HUB_VERTEX`
-          );
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            "void main() {",
-            `uniform sampler2D uSignNames;
-            uniform float uSignRows;
-            varying vec2 vHubLabel;
-            flat varying float vHubSite;
-            flat varying float vHubKm;
-            void main() {`
-          )
-          .replace(
-            "// HUB_ALBEDO",
-            `if (vHubLabel.x >= 0.0) {
-              // (its name over the whole board, or its short one and its distance:
-              // the atlas' columns, each a third of it)
-              float hubU = clamp(vHubLabel.x, 0.004, 0.996);
-              float hubV = clamp(vHubLabel.y, 0.0, 1.0);
-              float hubFar = step(0.5, vHubKm);
-              vec4 hubInk = texture2D(uSignNames,
-                vec2((hubFar + hubU) / 3.0, (vHubSite + hubV) / uSignRows));
-              if (hubFar > 0.5) {
-                vec4 hubKm = texture2D(uSignNames,
-                  vec2((2.0 + hubU) / 3.0, (vHubKm - 1.0 + hubV) / uSignRows));
-                hubInk = vec4(mix(hubInk.rgb, hubKm.rgb, hubKm.a),
-                  max(hubInk.a, hubKm.a));
-              }
-              diffuseColor.rgb = mix(diffuseColor.rgb, hubInk.rgb, hubInk.a);
-              // (lit by the lantern at night: readable in the dark)
-              hubGlow = max(hubGlow, ${SIGN_NIGHT.toFixed(2)} * uNight);
-            }
-            // HUB_ALBEDO`
-          );
-      },
-    }
+    hubNodes()?.props.signpost(SIGNPOST_NAMES)
   );
 }
 
@@ -16636,36 +16452,7 @@ function partSwayMaterial(height: number, sway: Sway): MeshBasicMaterial {
   };
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: "-part-sway",
-      nodes: hubNodes()?.props.partSway(uniforms),
-      patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, HUB_TIME, uniforms);
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            `${WIND_GLSL}
-            attribute vec3 hubPart;
-            attribute float hubHue;
-            uniform float uHubTime;
-            uniform float uSwayHeight;
-            uniform float uSwayBend;
-            uniform float uSwayLeaves;
-            uniform float uSwayStill;
-            void main() {`
-          )
-          .replace("// HUB_VERTEX", PART_VERTEX)
-          .replace(
-            "// HUB_VERTEX",
-            SWAY_VERTEX.replace(
-              "vHubWorld.xy += hubSway;",
-              `float hubStill = hubPart.x > 0.5
-                ? mod(floor(uSwayStill / hubPart.x + 0.01), 2.0) : 0.0;
-              vHubWorld.xy += hubSway * hubShown * (1.0 - hubStill);`
-            )
-          );
-      },
-    }
+    hubNodes()?.props.partSway(uniforms)
   );
 }
 
@@ -16689,34 +16476,7 @@ function swayMaterial(height: number, sway: Sway): MeshBasicMaterial {
   const trample = (sway.trample ?? 0) > 0;
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: trample ? "-sway-trample" : "-sway",
-      nodes: hubNodes()?.props.sway(uniforms, trample),
-      patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, HUB_TRAMPLE, uniforms);
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            `${WIND_GLSL}
-            ${trample ? TRAMPLE_GLSL : ""}
-            uniform float uSwayHeight;
-            uniform float uSwayBend;
-            uniform float uSwayLeaves;
-            uniform float uSwayTrample;
-            void main() {`
-          )
-          .replace(
-            "// HUB_VERTEX",
-            trample
-              ? SWAY_VERTEX.replace(
-                  "vHubWorld.xy += hubSway;",
-                  `hubSway += hubTrample(hubFoot.xy) * hubFlex * hubFlex * uSwayTrample;
-                  vHubWorld.xy += hubSway;`
-                )
-              : SWAY_VERTEX
-          );
-      },
-    }
+    hubNodes()?.props.sway(uniforms, trample)
   );
 }
 
@@ -16742,29 +16502,7 @@ function spinMaterial(
   };
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: upright ? "-spin-upright" : "-spin",
-      nodes: hubNodes()?.props.spin(uniforms, upright),
-      patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_WIND, HUB_TIME, uniforms);
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            `${WIND_GLSL}
-            attribute float hubSpin;
-            uniform float uHubTime;
-            uniform float uSpinCurrent;
-            uniform float uSpinHeight;
-            uniform float uSpinSpeed;
-            uniform float uSpinDay;
-            void main() {`
-          )
-          .replace(
-            "// HUB_VERTEX",
-            upright ? SPIN_UPRIGHT_VERTEX : SPIN_VERTEX
-          );
-      },
-    }
+    hubNodes()?.props.spin(uniforms, upright)
   );
 }
 
@@ -16772,24 +16510,7 @@ function spinMaterial(
 function tintMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: "-tint",
-      nodes: hubNodes()?.props.tint(),
-      patch: (shader) => {
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            "attribute vec3 hubTint;\nvarying vec3 vHubTint;\nvoid main() {"
-          )
-          .replace("// HUB_VERTEX", "vHubTint = hubTint;\n// HUB_VERTEX");
-        shader.fragmentShader = shader.fragmentShader
-          .replace("void main() {", "varying vec3 vHubTint;\nvoid main() {")
-          .replace(
-            "// HUB_ALBEDO",
-            "diffuseColor.rgb *= mix(vec3(1.0), vHubTint, hubGlow);\n// HUB_ALBEDO"
-          );
-      },
-    }
+    hubNodes()?.props.tint()
   );
 }
 
@@ -19095,7 +18816,7 @@ function withoutVariants(
 
 /**
  * A model with only the vertices an instance of `variant` shows (its parts' `marks`:
- * mask, wanted bit and motion per vertex, as PART_VERTEX reads them; those past the
+ * mask, wanted bit and motion per vertex, as the parts' shader reads them; those past the
  * marks always shown), whole triangles (the models are not indexed)
  */
 function variantModel(
@@ -19152,39 +18873,7 @@ const FALL_BAND = 16;
 function waterfallMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: "-fall",
-      nodes: hubNodes()?.props.waterfall(),
-      patch: (shader) => {
-        shader.uniforms["uWindPhase"] = HUB_WIND.uWindPhase;
-        shader.vertexShader = shader.vertexShader
-          .replace("void main() {", "varying float vFallAcross;\nvoid main() {")
-          .replace(
-            "// HUB_VERTEX",
-            `vec2 fallAxis = vec2(1.0, 0.0);
-            #ifdef USE_INSTANCING
-              fallAxis = normalize(instanceMatrix[0].xy + vec2(1e-6, 0.0));
-            #endif
-            vFallAcross = dot(vHubWorld.xy, fallAxis);
-            // HUB_VERTEX`
-          );
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            "void main() {",
-            "uniform float uWindPhase;\nvarying float vFallAcross;\nvoid main() {"
-          )
-          .replace(
-            "// HUB_ALBEDO",
-            `float fallColumn = floor(vFallAcross / ${FALL_COLUMN.toFixed(1)});
-            float fallSeed = fract(sin(fallColumn * 12.9898) * 43758.5453);
-            float hubStreak = fract(vHubWorld.z / ${FALL_BAND.toFixed(1)}
-              + uWindPhase * 1.6 + fallSeed);
-            diffuseColor.rgb *= 0.93 + 0.1 * fallSeed + 0.2 * step(0.72, hubStreak);
-            hubSwept = 1.0;
-            // HUB_ALBEDO`
-          );
-      },
-    }
+    hubNodes()?.props.waterfall()
   );
 }
 
@@ -19205,28 +18894,7 @@ function mistMaterial(): MeshBasicMaterial {
       opacity: MIST_OPACITY,
       depthWrite: false,
     }),
-    {
-      key: "-mist",
-      nodes: hubNodes()?.props.mist(),
-      patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_TIME);
-        shader.vertexShader = shader.vertexShader
-          .replace("void main() {", "uniform float uHubTime;\nvoid main() {")
-          .replace(
-            "#include <begin_vertex>",
-            /* glsl */ `#include <begin_vertex>
-            float hubPhase = 0.0;
-            #ifdef USE_INSTANCING
-              hubPhase = instanceMatrix[3].x * 0.013 + instanceMatrix[3].y * 0.017;
-            #endif
-            float hubWave = uHubTime * 0.7854 + hubPhase
-              + position.x * 0.3 + position.y * 0.22;
-            transformed.z += sin(hubWave) * (0.5 + position.z * 0.12);
-            transformed.xy *= 1.0 + 0.08 * sin(uHubTime * 1.0472 + hubPhase * 1.7
-              + position.z * 0.4);`
-          );
-      },
-    }
+    hubNodes()?.props.mist()
   );
 }
 
@@ -19239,8 +18907,6 @@ function mistMaterial(): MeshBasicMaterial {
  * column, soft (its facets' light evened out), no snow nor frost on it
  */
 function dustDevilMaterial(): MeshBasicMaterial {
-  const glsl = (v: number) => v.toFixed(4);
-  const { foot, height, loop, period, spin, twist, life } = DUST_DEVIL;
   return litByHub(
     new MeshBasicMaterial({
       vertexColors: true,
@@ -19251,52 +18917,7 @@ function dustDevilMaterial(): MeshBasicMaterial {
       opacity: DUST_DEVIL.opacity,
       depthWrite: false,
     }),
-    {
-      key: "-dustdevil",
-      nodes: hubNodes()?.props.dustDevil(),
-      patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_TIME);
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            "uniform float uHubTime;\nvarying vec2 vDust;\nvoid main() {"
-          )
-          .replace(
-            "#include <begin_vertex>",
-            /* glsl */ `#include <begin_vertex>
-            float hubSeed = 0.37;
-            #ifdef USE_INSTANCING
-              hubSeed = fract(sin(dot(floor(instanceMatrix[3].xy),
-                vec2(12.9898, 78.233))) * 43758.5453);
-            #endif
-            float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
-            float hubUp = clamp((position.z - ${glsl(foot)}) / ${glsl(height - foot)}, 0.0, 1.0);
-            float hubLife = 0.5 + 0.5 * sin(uHubTime * ${glsl((Math.PI * 2) / life)}
-              + hubSeed * 6.2831);
-            float hubGrow = smoothstep(0.0, 0.3, hubLife);
-            float hubA = hubDir * uHubTime * ${glsl(spin)} + position.z * ${glsl(twist)};
-            vec2 hubXY = mat2(cos(hubA), sin(hubA), -sin(hubA), cos(hubA)) * transformed.xy;
-            hubXY *= 1.0 + 0.12 * sin(uHubTime * 1.7 + position.z * 0.25 + hubSeed * 9.0);
-            hubXY += vec2(sin(uHubTime * 0.61 + hubSeed * 7.0 + position.z * 0.07),
-              cos(uHubTime * 0.47 + hubSeed * 5.0 + position.z * 0.05)) * hubUp * hubUp * 6.0;
-            float hubW = hubDir * uHubTime * ${glsl((Math.PI * 2) / period)} + hubSeed * 6.2831;
-            hubXY += vec2(cos(hubW) * ${glsl(loop[0])}, sin(hubW) * ${glsl(loop[1])})
-              + vec2(sin(hubW * 3.0 + hubSeed * 4.0), cos(hubW * 2.0)) * 2.5;
-            transformed = vec3(hubXY, transformed.z * mix(0.4, 1.0, hubGrow));
-            vDust = vec2(hubUp, hubGrow);`
-          );
-        shader.fragmentShader = shader.fragmentShader
-          .replace("void main() {", "varying vec2 vDust;\nvoid main() {")
-          .replace(
-            "// HUB_ALBEDO",
-            `diffuseColor.a *= mix(1.0, 0.35, vDust.x) * (1.0 - smoothstep(0.72, 1.0, vDust.x))
-          * mix(0.25, 1.0, vDust.y);
-        hubSoft = 1.0;
-        hubSwept = 1.0;
-        // HUB_ALBEDO`
-          );
-      },
-    }
+    hubNodes()?.props.dustDevil()
   );
 }
 
@@ -19311,31 +18932,9 @@ const SIGNAL_HALF = 6;
  */
 function signalMaterial(): MeshBasicMaterial {
   const off = new Color().setStyle(SIGNAL_OFF, LinearSRGBColorSpace);
-  const glsl = (v: number) => v.toFixed(4);
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: "-signal",
-      nodes: hubNodes()?.props.signal(off),
-      patch: (shader) => {
-        Object.assign(shader.uniforms, HUB_TIME);
-        shader.vertexShader = shader.vertexShader
-          .replace("void main() {", "uniform float uHubTime;\nvoid main() {")
-          .replace(
-            "#include <color_vertex>",
-            /* glsl */ `#include <color_vertex>
-            if (vColor.r > 1.5) {
-              float hubRed = step(13.1, position.z);
-              float hubHeadY = step(position.x, position.y);
-              float hubPhase = step(0.5, fract(uHubTime * ${glsl(0.5 / SIGNAL_HALF)}));
-              float hubRedOn = abs(hubHeadY - hubPhase);
-              float hubOn = mix(1.0 - hubRedOn, hubRedOn, hubRed);
-              vColor.rgb = mix(vec3(${glsl(off.r)}, ${glsl(off.g)}, ${glsl(off.b)}),
-                vColor.rgb, hubOn);
-            }`
-          );
-      },
-    }
+    hubNodes()?.props.signal(off)
   );
 }
 
@@ -19495,23 +19094,9 @@ function wisp(b: LowPolyBuilder, part: FaunaPart, k: number) {
 }
 
 /**
- * GLSL helpers of the creatures' vertex shaders: a vertex's wing beat (`wing` 1: turned
- * up by `angle` about the body's axis, x), a turn about z
- */
-const FAUNA_GLSL = /* glsl */ `
-attribute vec2 hubFauna;
-vec3 hubFlap(vec3 p, float wing, float angle) {
-  return vec3(p.x, mix(p.y, p.y * cos(angle), wing), p.z + wing * abs(p.y) * sin(angle));
-}
-vec3 hubTurn(vec3 p, float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
-}`;
-
-/**
  * The wildlife's types: their models (members and wings marked: `hubFauna`), their
- * motion (vertex shader, model units, before the instance's matrix: `hubK` the member,
+ * motion (a motion script: a small C-like language read by tsl/motion-script.ts and
+ * turned into TSL, not a shader; model units, before the instance's matrix: `hubK` the member,
  * `hubWing` the wing mark, `hubSeed` 0..1 from the instance's foot, `hubT` the wind's
  * phase: about a second each; sets `hubP`), their colors per instance (the prop's 6th
  * number)
@@ -19550,7 +19135,7 @@ const FAUNA: Record<
         bird(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubCount = 3.0 + floor(fract(hubSeed * 5.31) * 2.99);
       float hubShown = step(hubK, hubCount - 0.5) * (1.0 - smoothstep(0.55, 0.85, uNight));
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
@@ -19580,7 +19165,7 @@ const FAUNA: Record<
         butterfly(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubShown = 1.0 - smoothstep(0.4, 0.7, uNight);
       float hubU = hubT * 0.9 + hubK * 2.1 + hubSeed * 6.2831;
       float hubV = hubT * 0.7 + hubK * 1.3 + hubSeed * 3.7;
@@ -19613,7 +19198,7 @@ const FAUNA: Record<
       fish(b, part, 0);
       fish(b, part, 1);
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubLeaps = hubT * 0.11 + hubSeed + hubK * 0.47;
       float hubCycle = fract(hubLeaps);
       float hubS = hubCycle / 0.09;
@@ -19639,7 +19224,7 @@ const FAUNA: Record<
   crabs: {
     reach: 10,
     build: (b, part) => crab(b, part),
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubStep = sin(hubT * 0.35 + hubSeed * 6.2831);
       float hubMoving = 1.0 - abs(hubStep);
       hubP = transformed + vec3(smoothstep(-0.6, 0.6, hubStep) * 4.0 - 2.0, 0.0,
@@ -19663,7 +19248,7 @@ const FAUNA: Record<
         wisp(b, part, k);
       }
     },
-    motion: /* glsl */ `
+    motion: /* motion */ `
       float hubCount = 3.0 + floor(fract(hubSeed * 3.71) * 2.99);
       float hubShown = step(hubK, hubCount - 0.5) * smoothstep(0.45, 0.75, uNight);
       float hubU = hubT * 0.21 + hubK * 1.9 + hubSeed * 6.2831;
@@ -20053,60 +19638,10 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
   }
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    {
-      key: `-fauna-${type}`,
-      // (a node renderer: the same motion walked as TSL, hub/tsl/hub-fauna.tsl.ts)
-      nodes: hubNodes()?.fauna({
-        motion,
-        uniforms: { ...ride, ...CAVE_BAT_SCARE },
-      }),
-      patch: (shader) => {
-        // (the hub's clock, the mine's bats scared: CAVE_BATS)
-        Object.assign(
-          shader.uniforms,
-          HUB_WIND,
-          ride,
-          HUB_TIME,
-          CAVE_BAT_SCARE
-        );
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            `${WIND_GLSL}${FAUNA_GLSL}${WILD_GLSL}
-            attribute float hubHue;
-            uniform float uHubTime;
-            uniform vec4 uCaveBats[${CAVE_SLOTS}];
-            uniform float uRideHeight;
-            uniform float uRideBend;
-            uniform float uWildSize;
-            void main() {`
-          )
-          .replace(
-            "// HUB_VERTEX",
-            /* glsl */ `
-            #ifdef USE_INSTANCING
-              mat4 hubModel = modelMatrix * instanceMatrix;
-            #else
-              mat4 hubModel = modelMatrix;
-            #endif
-            vec3 hubFoot = (hubModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-            float hubSeed = hubWindHash(floor(hubFoot.xy));
-            float hubK = hubFauna.x;
-            float hubWing = hubFauna.y;
-            float hubT = uWindPhase;
-            vec3 hubP = transformed;
-            float hubSize = uWildSize / length(hubModel[0].xyz);
-            float hubRide = 1.0;
-            ${motion}
-            vHubWorld = (hubModel * vec4(hubP, 1.0)).xyz;
-            vHubWorld.xy += hubWindOffset(
-              hubFoot, clamp(hubP.z / uRideHeight, 0.0, 1.0), uRideBend * hubRide);
-            vHubFacet = vHubWorld;
-            gl_Position = projectionMatrix * viewMatrix * vec4(vHubWorld, 1.0);
-            // HUB_VERTEX`
-          );
-      },
-    }
+    hubNodes()?.fauna({
+      motion,
+      uniforms: { ...ride, ...CAVE_BAT_SCARE },
+    })
   );
 }
 
@@ -23980,11 +23515,7 @@ const HOUSE_GRAIN: Readonly<Record<string, number>> = {
 function houseMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    withMaterialGrain({
-      key: "-part",
-      patch: patchParts,
-      nodes: hubNodes()?.props.parts(),
-    })
+    withMaterialGrain(hubNodes()?.props.parts())
   );
 }
 
@@ -27241,96 +26772,13 @@ function openSiteParts(b: LowPolyBuilder, part: PropPart) {
 /**
  * The machinery's material: its variant parts (as partMaterial), its turning parts
  * (`hubTurn`: the axis' x and z, along the model's y, and its speed, see turnMarks)
- * turned in the vertex shader before anything else, on the hub's clock (the wheels,
+ * turned in the vertex stage before anything else, on the hub's clock (the wheels,
  * the gears: steady, meshing) or by the wind (the propellers, each at its own angle)
  */
 function worksMaterial(): MeshBasicMaterial {
-  const ship = GORGE_WORKS.airship;
-  // (the loop's numbers precise enough that the hub's clock's wrap jumps nothing)
-  const glsl = (v: number) => v.toFixed(6);
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    withMaterialGrain({
-      key: "-part-turn",
-      nodes: hubNodes()?.props.works(),
-      patch: (shader) => {
-        patchParts(shader);
-        shader.uniforms["uHubHour"] = HUB_TIME.uHubHour;
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "void main() {",
-            "attribute vec3 hubTurn;\nuniform float uHubHour;\nvoid main() {"
-          )
-          .replace(
-            "float hubBit =",
-            /* glsl */ `float hubTurnMode = hubTurn.z;
-            if (hubTurnMode > ${(HAND - 0.5).toFixed(1)}) {
-              // (a clock's hand: the island's hour, clockwise as its face is seen)
-              float hubK = hubTurnMode - ${HAND.toFixed(1)};
-              float hubFace = floor(hubK * 0.5 + 0.01);
-              float hubHand = 6.2831853 * mix(uHubHour / 12.0, fract(uHubHour),
-                step(0.5, hubK - 2.0 * hubFace));
-              hubHand *= abs(hubFace - 1.5) < 1.0 ? -1.0 : 1.0;
-              float hubOnX = step(1.5, hubFace);
-              vec2 hubArm = vec2(mix(transformed.x, transformed.y, hubOnX),
-                transformed.z) - hubTurn.xy;
-              vec2 hubNow = hubTurn.xy + vec2(
-                hubArm.x * cos(hubHand) - hubArm.y * sin(hubHand),
-                hubArm.x * sin(hubHand) + hubArm.y * cos(hubHand));
-              transformed = vec3(mix(hubNow.x, transformed.x, hubOnX),
-                mix(transformed.y, hubNow.x, hubOnX), hubNow.y);
-            } else if (hubTurnMode > ${(NIGHT_LIT - 0.5).toFixed(1)}) {
-              // (lit softly as the night falls: a warm glow, never darkened)
-              float hubLit = smoothstep(0.1, 0.7, uNight);
-              if (hubLit > 0.0) {
-                vColor.rgb = vec3(${GLOW.toFixed(1)}, 0.0, 0.0)
-                  + mix(vColor.rgb * 0.3, vec3(1.0, 0.84, 0.56), hubLit);
-              }
-            } else if (hubTurnMode > ${SLIDE_Z.toFixed(1)}) {
-              // (a slide along z or x, on the hub's clock)
-              float hubSlideX = step(${SLIDE_X.toFixed(1)}, hubTurnMode);
-              float hubSlide = hubTurn.x * sin((hubTurnMode - mix(
-                ${SLIDE_Z.toFixed(1)}, ${SLIDE_X.toFixed(1)}, hubSlideX)) * uHubTime
-                + hubTurn.y);
-              transformed.xz += vec2(hubSlideX, 1.0 - hubSlideX) * hubSlide;
-            } else {
-              float hubTurnAngle = hubTurnMode > ${ROCK.toFixed(1)}
-                ? ${ROCK_SWING.toFixed(2)} * sin((hubTurnMode - ${ROCK.toFixed(1)}) * uHubTime)
-                : hubTurnMode > 50.0
-                ? (hubTurnMode - 100.0) * uWindPhase
-                  + hubWindHash(floor(hubModel[3].xy)) * 6.2831
-                : hubTurnMode * uHubTime;
-              vec2 hubTurnArm = transformed.xz - hubTurn.xy;
-              float hubTurnCos = cos(hubTurnAngle);
-              float hubTurnSin = sin(hubTurnAngle);
-              transformed.x = hubTurn.x + hubTurnArm.x * hubTurnCos - hubTurnArm.y * hubTurnSin;
-              transformed.z = hubTurn.y + hubTurnArm.x * hubTurnSin + hubTurnArm.y * hubTurnCos;
-            }
-            if (abs(hubPart.x - ${GORGE_WORKS.bits.airship.toFixed(1)}) < 0.5) {
-              // (the airship round its loop: leaning into the turn, swaying and
-              // pitching a little, its nose along the way)
-              float hubLap = uHubTime * ${glsl((Math.PI * 2) / ship.period)};
-              vec2 hubAt = vec2(${glsl(ship.a)} * cos(hubLap), ${glsl(ship.b)} * sin(hubLap));
-              vec2 hubWay = vec2(${glsl(-ship.a)} * sin(hubLap), ${glsl(ship.b)} * cos(hubLap));
-              float hubHead = atan(hubWay.y, hubWay.x) - 1.5707963;
-              float hubLean = ${glsl(ship.lean)} + ${glsl(ship.sway[0])}
-                * sin(uHubTime * ${glsl((Math.PI * 2) / ship.sway[1])});
-              float hubPitch = ${glsl(ship.pitch[0])}
-                * sin(uHubTime * ${glsl((Math.PI * 2) / ship.pitch[1])});
-              vec3 hubQ = transformed;
-              hubQ.xz = vec2(hubQ.x * cos(hubLean) - hubQ.z * sin(hubLean),
-                hubQ.x * sin(hubLean) + hubQ.z * cos(hubLean));
-              hubQ.yz = vec2(hubQ.y * cos(hubPitch) - hubQ.z * sin(hubPitch),
-                hubQ.y * sin(hubPitch) + hubQ.z * cos(hubPitch));
-              transformed = vec3(
-                hubQ.x * cos(hubHead) - hubQ.y * sin(hubHead) + hubAt.x,
-                hubQ.x * sin(hubHead) + hubQ.y * cos(hubHead) + hubAt.y,
-                hubQ.z + ${glsl(ship.z)});
-            }
-            float hubBit =`
-          );
-      },
-    })
+    withMaterialGrain(hubNodes()?.props.works())
   );
 }
 
@@ -27344,91 +26792,9 @@ function worksMaterial(): MeshBasicMaterial {
  * wagons' grain, hub-materials.ts)
  */
 function mineMaterial(): MeshBasicMaterial {
-  const { wagon, lift, dripCycles, skip } = GORGE_MINE.life;
-  const glsl = (v: number) => v.toFixed(3);
-  const roof = GORGE_MINE.roof;
-  const [c0, c1, c2] = dripCycles;
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    withMaterialGrain({
-      key: "-part-mine",
-      nodes: hubNodes()?.props.mine(),
-      patch: (shader) => {
-        patchParts(shader);
-        shader.vertexShader = shader.vertexShader
-          .replace("void main() {", "attribute vec4 hubMine;\nvoid main() {")
-          .replace(
-            "float hubBit =",
-            /* glsl */ `float hubMineMode = hubMine.x;
-            if (hubMineMode > 0.5) {
-              float hubMineSeed = hubWindHash(floor(hubModel[3].xy));
-              if (hubMineMode < ${MINE_WHEEL + 0.5}) {
-                // (the wagon: to and fro, resting at each end, slowing into it)
-                float hubS = fract(uHubTime / ${glsl(wagon.cycle)} + hubMineSeed);
-                float hubRest = ${glsl(wagon.rest * 0.5)};
-                float hubGo = smoothstep(hubRest, 0.5, hubS)
-                  - smoothstep(0.5 + hubRest, 1.0, hubS);
-                float hubAlong = ${glsl(wagon.travel)} * (2.0 * hubGo - 1.0);
-                if (hubMineMode > ${MINE_WAGON + 0.5}) {
-                  // (a wheel: turned round its axle (y, z) as it rolls)
-                  float hubA = -hubAlong / ${glsl(wagon.wheel)};
-                  vec2 hubArm = transformed.yz - hubMine.yz;
-                  transformed.yz = hubMine.yz + vec2(
-                    hubArm.x * cos(hubA) - hubArm.y * sin(hubA),
-                    hubArm.x * sin(hubA) + hubArm.y * cos(hubA));
-                }
-                transformed.y += hubAlong;
-              } else if (hubMineMode < ${MINE_CABLE_FOOT + 0.5}) {
-                // (the lift: up, a rest at the top, down, a rest at the bottom)
-                float hubS = fract(uHubTime / ${glsl(lift.cycle)} + hubMineSeed);
-                float hubRest = ${glsl(lift.rest * 0.5)};
-                float hubUp = ${glsl(lift.rise)} * (smoothstep(hubRest, 0.5, hubS)
-                  - smoothstep(0.5 + hubRest, 1.0, hubS));
-                if (hubMineMode > ${MINE_CAGE + 0.5} && hubMineMode < ${MINE_PULLEY + 0.5}) {
-                  // (the pulley: turned round its axle (x, z) as the cable runs)
-                  float hubA = hubUp / ${glsl(lift.r)};
-                  vec2 hubArm = transformed.xz - hubMine.yz;
-                  transformed.xz = hubMine.yz + vec2(
-                    hubArm.x * cos(hubA) - hubArm.y * sin(hubA),
-                    hubArm.x * sin(hubA) + hubArm.y * cos(hubA));
-                } else {
-                  transformed.z += hubUp;
-                }
-              } else if (hubMineMode < ${MINE_RIPPLE_RING + 0.5}) {
-                // (a drop and its ripple: its cycle, its phase; some cycles skipped)
-                float hubCycle = hubMine.w < 1.0 ? ${glsl(c0)}
-                  : hubMine.w < 2.0 ? ${glsl(c1)} : ${glsl(c2)};
-                float hubN = uHubTime / hubCycle + fract(hubMine.w) + hubMineSeed * 7.0;
-                float hubT = fract(hubN);
-                float hubOn = step(${glsl(skip)},
-                  fract(sin(floor(hubN) * 12.9898 + hubMineSeed * 78.233) * 43758.5453));
-                if (hubMineMode < ${MINE_DROP_FALL + 0.5}) {
-                  // (swelling under the roof, then falling: gone as it lands)
-                  vec3 hubC = vec3(hubMine.yz, ${glsl(roof - 0.7)});
-                  float hubGrow = mix(0.35, 1.0, smoothstep(0.0, 0.55, hubT))
-                    * hubOn * step(hubT, 0.72);
-                  float hubFall = clamp((hubT - 0.55) / 0.17, 0.0, 1.0);
-                  transformed = hubC + (transformed - hubC) * hubGrow;
-                  transformed.z -= hubFall * hubFall * ${glsl(roof - 0.95)};
-                } else {
-                  // (the ripple: spreading from where it landed, then gone)
-                  float hubK = clamp((hubT - 0.72) / 0.28, 0.0, 1.0);
-                  float hubSize = mix(0.15, 1.0, sqrt(hubK)) * hubOn
-                    * step(0.72, hubT) * (1.0 - step(0.98, hubT));
-                  transformed.xy = hubMine.yz + (transformed.xy - hubMine.yz) * hubSize;
-                }
-              } else {
-                // (a puddle: its glint, the light on the water stirring)
-                #ifdef USE_COLOR
-                  vColor.rgb *= 1.0 + 0.22 * sin(uHubTime * 1.9
-                    + transformed.x * 1.3 + transformed.y * 0.9 + hubMineSeed * 6.2831);
-                #endif
-              }
-            }
-            float hubBit =`
-          );
-      },
-    })
+    withMaterialGrain(hubNodes()?.props.mine())
   );
 }
 
@@ -27490,15 +26856,6 @@ const STEAM_LANTERNS = 0.6;
  * at its own moment). Translucent, as a fall's mist
  */
 function steamMaterial(): MeshBasicMaterial {
-  const glsl = (v: number) => v.toFixed(3);
-  type Key = Exclude<keyof (typeof STEAM_KINDS)[number], never>;
-  const pick = (key: Key) =>
-    STEAM_KINDS.map((kind, k) =>
-      k < STEAM_KINDS.length - 1
-        ? `hubKind < ${k}.5 ? ${glsl(kind[key])} :`
-        : glsl(kind[key])
-    ).join(" ");
-  const wrap = (key: Key) => `(${pick(key)})`;
   return litByHub(
     new MeshBasicMaterial({
       vertexColors: true,
@@ -27509,63 +26866,13 @@ function steamMaterial(): MeshBasicMaterial {
       opacity: STEAM_OPACITY,
       depthWrite: false,
     }),
-    {
-      key: "-steam",
-      nodes: hubNodes()?.props.steam(),
-      patch: (shader) => {
-        patchParts(shader);
-        shader.vertexShader = shader.vertexShader
-          .replace("void main() {", "attribute vec4 hubPuff;\nvoid main() {")
-          .replace(
-            "float hubBit =",
-            /* glsl */ `if (hubPuff.w > 0.5) {
-              float hubKind = floor(hubPuff.w + 0.001) - 1.0;
-              float hubSeed = hubWindHash(floor(hubModel[3].xy));
-              float hubLife = ${wrap("life")};
-              float hubCycle = ${wrap("cycle")};
-              float hubT = fract(uHubTime / hubLife + fract(hubPuff.w) + hubSeed);
-              float hubBorn = uHubTime - hubT * hubLife;
-              float hubOpen = hubCycle > 0.0
-                ? step(fract(hubBorn / max(hubCycle, 1.0) + hubSeed * 3.7), ${wrap("open")})
-                : 1.0;
-              float hubSize = mix(${wrap("from")}, ${wrap("to")}, hubT)
-                * smoothstep(0.0, 0.15, hubT) * (1.0 - smoothstep(0.55, 1.0, hubT))
-                * hubOpen;
-              float hubEase = 1.0 - (1.0 - hubT) * (1.0 - hubT);
-              vec2 hubDown = (vec3(uWindDir, 0.0) * mat3(hubModel)).xy;
-              hubDown /= max(length(hubDown), 1e-4);
-              vec3 hubMove = vec3(hubDown * ${wrap("drift")} * hubT * hubT
-                * (0.4 + uWindStrength), 0.0);
-              hubMove.y += ${wrap("out")} * hubEase;
-              hubMove.z += ${wrap("rise")} * mix(hubEase, hubT * hubT,
-                step(${(STEAM_KINDS.length - 1.5).toFixed(1)}, hubKind));
-              transformed = hubPuff.xyz + (transformed - hubPuff.xyz) * hubSize + hubMove;
-            }
-            float hubBit =`
-          );
-        // (soft: its facets' light evened out, no snow nor frost on it)
-        // (at night: the moonlight it scatters, a little paler than the night's
-        // sky, and the lanterns' light round it more, as a mist does; no glow of
-        // its own)
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            "// HUB_ALBEDO",
-            "hubSoft = 1.0;\n        hubSwept = 1.0;\n        // HUB_ALBEDO"
-          )
-          .replace(
-            "hubNormal) * (1.0 - hubGlow);",
-            `hubNormal) * (1.0 - hubGlow);
-        diffuseColor.rgb += uNight * (vec3(${STEAM_NIGHT.map((v) => v.toFixed(3)).join(", ")})
-          + ${STEAM_LANTERNS.toFixed(2)} * hubGlowAt(vHubWorld, uNight));`
-          );
-      },
-    }
+    hubNodes()?.props.steam()
   );
 }
 
 /**
- * The numbers the props' patched shaders compile in, for their TSL twins on a node
- * renderer (hub/tsl/hub-props.tsl.ts: the same math, the same constants)
+ * The numbers the props' shaders compile in (hub/tsl/hub-props.tsl.ts: their motions,
+ * their constants)
  */
 export function propShaderNumbers() {
   return {

@@ -4,13 +4,12 @@ import {
   DynamicDrawUsage,
   Mesh,
   Scene,
-  ShaderMaterial,
 } from "three";
 import {
-  HubShaderMaterial,
+  HubUniformsMaterial,
   WakeUniforms,
-  glslMaterial,
   hubNodes,
+  untranslated,
 } from "./hub-node-materials";
 
 /**
@@ -177,68 +176,8 @@ const FADE_FROM = 28;
 const FADE_TO = 70;
 /** The fields of a ribbon's point */
 const LINE = 7;
-/** The wake's pixel-art cells per px (a world px; its TSL twin's too) */
+/** The wake's pixel-art cells per px (a world px) */
 export const WAKE_PIXELS = 4;
-
-const VERTEX = `
-attribute vec4 aWake;
-varying vec4 vWake;
-varying vec2 vWorld;
-void main() {
-  vWake = aWake;
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vWorld = world.xy;
-  gl_Position = projectionMatrix * viewMatrix * world;
-}`;
-
-/**
- * vWake: x across the ribbon (-1..1, the arms near its edges), y the distance driven
- * (px, fixed on the water), z the fade (age, distance, strength), w along from the kart
- * (px). Each fragment reads them at the center of its pixel-art cell (the derivatives
- * of the world position): square pixels laid on the water.
- */
-const FRAGMENT = `
-uniform float uTime;
-varying vec4 vWake;
-varying vec2 vWorld;
-float bayer2(vec2 p) { return mod(2.0 * p.x + 3.0 * p.y, 4.0); }
-float bayer4(vec2 p) {
-  vec2 q = mod(p, 4.0);
-  return (4.0 * bayer2(mod(q, 2.0)) + bayer2(floor(q / 2.0)) + 0.5) / 16.0;
-}
-void main() {
-  vec2 cell = floor(vWorld * ${WAKE_PIXELS.toFixed(1)});
-  vec2 off = (cell + 0.5) / ${WAKE_PIXELS.toFixed(1)} - vWorld;
-  vec2 dx = dFdx(vWorld);
-  vec2 dy = dFdy(vWorld);
-  float det = dx.x * dy.y - dy.x * dx.y;
-  vec4 w = vWake;
-  if (abs(det) > 1e-9) {
-    float a = (off.x * dy.y - dy.x * off.y) / det;
-    float b = (dx.x * off.y - off.x * dx.y) / det;
-    w += a * dFdx(vWake) + b * dFdy(vWake);
-  }
-  float across = abs(w.x);
-  float fade = clamp(w.z, 0.0, 1.0);
-  float wobble = 0.07 * sin(w.y * 0.9 + uTime * 6.0 + sign(w.x) * 1.7);
-  // The arms: a white line along each edge, thicker near the kart, broken up as it fades
-  float thick = mix(0.1, 0.2, fade);
-  float edge = 0.84 + wobble;
-  float arm = step(abs(across - edge), thick);
-  // A thinner inner line, in dashes
-  float inner = step(abs(across - (0.6 + wobble * 0.6)), 0.05)
-    * step(0.45, fract(w.y * 0.11 - uTime * 0.4 + sign(w.x) * 0.3));
-  // Between the arms: the water stirred, lighter, crossed by ripples
-  float stirred = step(across, edge - thick);
-  float ripple = stirred * step(0.82, sin(w.y * 0.55 - uTime * 7.0 + across * 4.0));
-  float dither = bayer4(cell);
-  float lines = max(arm, inner * 0.8) * step(dither, fade * 2.6);
-  float alpha = max(lines * 0.92, stirred * (0.2 + 0.22 * ripple) * min(1.0, fade * 1.5));
-  if (alpha < 0.01) discard;
-  vec3 color = mix(vec3(0.62, 0.95, 0.95), vec3(0.96, 1.0, 1.0), max(lines, ripple));
-  // (the tip under the kart: faded in over its first px)
-  gl_FragColor = vec4(color, alpha * smoothstep(0.5, 3.0, w.w));
-}`;
 
 /**
  * The wake drawn: the trail's points (and the kart, its tip) as one ribbon, rewritten
@@ -248,7 +187,7 @@ export class WakeRibbon {
   readonly trail: WakeTrail;
   private readonly mesh: Mesh<
     BufferGeometry,
-    HubShaderMaterial<WakeUniforms>
+    HubUniformsMaterial<WakeUniforms>
   > | null = null;
   private readonly positions: Float32Array;
   private readonly wake: Float32Array;
@@ -289,21 +228,8 @@ export class WakeRibbon {
       new BufferAttribute(this.indices, 1).setUsage(DynamicDrawUsage)
     );
     const uniforms: WakeUniforms = { uTime: { value: 0 } };
-    // (its TSL twin on a node renderer: tsl/hub-water.tsl.ts wakeMaterial)
-    const material =
-      hubNodes()?.wake(uniforms) ??
-      glslMaterial<WakeUniforms>(
-        new ShaderMaterial({
-          uniforms,
-          vertexShader: VERTEX,
-          fragmentShader: FRAGMENT,
-          transparent: true,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -4,
-        })
-      );
+    // (in TSL: tsl/hub-water.tsl.ts wakeMaterial)
+    const material = hubNodes()?.wake(uniforms) ?? untranslated(uniforms);
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 9;

@@ -1,17 +1,9 @@
+import { BufferGeometry, Color, Float32BufferAttribute, Mesh } from "three";
 import {
-  AdditiveBlending,
-  BufferGeometry,
-  Color,
-  DoubleSide,
-  Float32BufferAttribute,
-  Mesh,
-  ShaderMaterial,
-} from "three";
-import {
-  HubShaderMaterial,
-  glslMaterial,
+  HubUniformsMaterial,
   ShaftRayUniforms,
   hubNodes,
+  untranslated,
 } from "./hub-node-materials";
 import { GORGE_MINE } from "./hub-props";
 
@@ -157,10 +149,10 @@ export function shaftRayGeometry(): BufferGeometry {
 }
 
 /**
- * The ray's material: light added, by the hour (uStrength), the dust on uTime (its
- * TSL twin on a node renderer: tsl/hub-materials.tsl.ts shaftRayMaterial)
+ * The ray's material: light added, by the hour (uStrength), the dust on uTime (in
+ * TSL: tsl/hub-materials.tsl.ts shaftRayMaterial)
  */
-export function shaftRayMaterial(): HubShaderMaterial<ShaftRayUniforms> {
+export function shaftRayMaterial(): HubUniformsMaterial<ShaftRayUniforms> {
   const { foot } = GORGE_MINE.shaft;
   const { roof } = GORGE_MINE;
   const uniforms: ShaftRayUniforms = {
@@ -176,71 +168,13 @@ export function shaftRayMaterial(): HubShaderMaterial<ShaftRayUniforms> {
       ray: SHAFT_RAY.ray,
     });
   }
-  const glsl = (v: number) => v.toFixed(3);
-  const vec3 = (c: readonly number[]) => `vec3(${c.map(glsl).join(", ")})`;
-  return glslMaterial<ShaftRayUniforms>(
-    new ShaderMaterial({
-      uniforms,
-      vertexShader: /* glsl */ `
-      attribute float rayAlpha;
-      attribute float raySoft;
-      attribute vec4 rayDust;
-      uniform float uTime;
-      varying float vAlpha;
-      varying float vSky;
-      void main() {
-        vec4 mv;
-        float alpha = max(rayAlpha, 0.0);
-        if (rayDust.w > 0.0) {
-          // (a mote: down the ray from under the roof to the floor, again and again,
-          // swaying; brighter in the middle of its fall, twinkling)
-          float t = fract(rayDust.z + uTime * 0.018);
-          float z = mix(${glsl(roof - 1)}, 0.8, t);
-          float k = 1.0 - z / ${glsl(roof)};
-          vec3 c = vec3(
-            ${glsl(foot[0])} * k + rayDust.x * (1.0 + 4.0 * k)
-              + 0.6 * sin(uTime * 0.31 + rayDust.w),
-            ${glsl(foot[1])} * k + rayDust.y * (1.0 + 4.0 * k)
-              + 0.6 * cos(uTime * 0.23 + rayDust.w * 1.3),
-            z);
-          mv = modelViewMatrix * vec4(c, 1.0);
-          mv.xy += position.xy * length(modelMatrix[0].xyz);
-          alpha *= sin(t * 3.1416) * (0.55 + 0.45 * sin(uTime * 1.7 + rayDust.w * 3.0));
-        } else {
-          mv = modelViewMatrix * vec4(position, 1.0);
-          // (seen edge on, the cone's side fades: no hard outline)
-          vec3 n = normalize(normalMatrix * normal);
-          float facing = abs(dot(n, normalize(-mv.xyz)));
-          alpha *= mix(1.0, facing * facing, raySoft);
-        }
-        vAlpha = alpha;
-        vSky = step(rayAlpha, -0.5);
-        gl_Position = projectionMatrix * mv;
-      }`,
-      fragmentShader: /* glsl */ `
-      uniform float uStrength;
-      uniform vec3 uSky;
-      varying float vAlpha;
-      varying float vSky;
-      void main() {
-        vec3 color = mix(${vec3(SHAFT_RAY.ray)} * vAlpha * 0.5, uSky, vSky);
-        gl_FragColor = vec4(color * uStrength, 1.0);
-      }`,
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-      side: DoubleSide,
-      // (one pass: its two sides in one draw)
-      forceSinglePass: true,
-      fog: false,
-    })
-  );
+  return untranslated(uniforms);
 }
 
 /** The ray as a mesh (hidden until placed on a shaft) */
 export function shaftRay(): Mesh<
   BufferGeometry,
-  HubShaderMaterial<ShaftRayUniforms>
+  HubUniformsMaterial<ShaftRayUniforms>
 > {
   const mesh = new Mesh(shaftRayGeometry(), shaftRayMaterial());
   mesh.visible = false;

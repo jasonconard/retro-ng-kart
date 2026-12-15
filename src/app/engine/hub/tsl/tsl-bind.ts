@@ -4,17 +4,16 @@ import { Vector4 } from "three/webgpu";
 import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
 
 /*
- * The bridge from the island's GLSL uniforms (the `{ uName: { value } }` groups the
- * classic materials merge into theirs: HUB_LIGHT, HUB_WIND...) to TSL nodes, the same
- * values read by both paths, never copied twice:
+ * The bridge from the island's uniforms (the `{ uName: { value } }` groups its
+ * modules set: HUB_LIGHT, HUB_WIND...) to TSL nodes, the same values, never copied
+ * twice:
  *
  * - an object value (Vector2/3/4, Color, a Vector4[]): the node holds the very same
  *   object, mutated in place by the setters (`.copy`, `.set`): nothing to copy, no lag;
  * - a number (or a value the setters replace): the node reads the source back each
- *   render (`onRenderUpdate`), run by the node renderer only: a WebGLRenderer never
- *   calls it (no cost in the default mode);
+ *   render (`onRenderUpdate`);
  * - a Float32Array (the wetness, packed four to a vector): a vec4 array refilled from
- *   it each render, the GLSL packing kept (`hubWetAt` reads it the same way);
+ *   it each render, its packing kept (`hubWetAt` reads it so);
  * - a texture (replaced when loaded): a factory, a fresh texture node per use, each
  *   following the source each render (a node's sampled clones would keep the old one).
  *
@@ -24,7 +23,7 @@ import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
  * initial bundle (tsl-isolation.spec.ts checks it).
  */
 
-/** A GLSL uniform as the classic materials hold it */
+/** A uniform as the island's modules hold it (`{ value }`) */
 export interface GlslUniform<T = unknown> {
   value: T;
 }
@@ -77,7 +76,7 @@ export function sharedArray(
 
 /**
  * One vec4 array gathering several groups of vectors (each uniform array is a uniform
- * buffer of its own on a node renderer, 12 at most a stage: the ground's seven arrays
+ * buffer of its own, 12 at most a stage: the ground's seven arrays
  * by biome in one), refilled from the source objects each render (`read`: the same
  * count each time; Color, Vector2/3/4 alike, padded with zeros)
  */
@@ -115,7 +114,7 @@ export function gatheredArray(
 
 /**
  * A vec4 array refilled from a packed Float32Array each render (four floats a
- * vector, as the GLSL declares it)
+ * vector)
  */
 export function packedArray(
   name: string,

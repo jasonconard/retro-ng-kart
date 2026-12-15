@@ -101,7 +101,7 @@ export function compileTsl(
 
 /**
  * A whole material's shaders, written for a backend: a node material as it is, or a
- * classic one as the node renderer converts it (its node slots copied:
+ * classic one as WebGPURenderer converts it (its node slots copied:
  * NodeLibrary.fromMaterial), drawn on this geometry (its attributes)
  */
 export function compileMaterial(

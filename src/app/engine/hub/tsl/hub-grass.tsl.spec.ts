@@ -82,14 +82,13 @@ describe("the grass and the crops in TSL (step 6)", () => {
     setHubBiomeCount(15);
   });
 
-  it("leaves the WebGL path alone (no node slot, its GLSL patch)", () => {
+  it("leaves the grass plain while the TSL materials are not installed", () => {
     const grass = new HubGrass(fakeIsland(), new Group(), {
       radius: 400,
       density: 4,
     });
     const slots = grass.mesh.material as unknown as { positionNode?: unknown };
     expect(slots.positionNode).toBeUndefined();
-    expect(grass.mesh.material.onBeforeCompile).toBeTypeOf("function");
   });
 
   for (const backend of BACKENDS) {

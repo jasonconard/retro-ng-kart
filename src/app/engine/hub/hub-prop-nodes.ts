@@ -2,11 +2,10 @@ import type { Color, IUniform, Texture } from "three";
 import type { HubLitExtra } from "./hub-node-materials";
 
 /*
- * The props' materials with their own GLSL patch (hub-props.ts) on a node renderer
- * (step 7a of the WebGPU migration): litByHub's TSL extensions, their twins (built in
- * hub/tsl/hub-props.tsl.ts, read through hubNodes().props). Types only: this module
- * imports nothing at run time. Each extension reads the very uniform objects of its
- * GLSL patch (a material's own: its sway, its spin), the numbers both compile in from
+ * The props' materials with a look of their own (hub-props.ts): litByHub's TSL
+ * extensions (built in hub/tsl/hub-props.tsl.ts, read through hubNodes().props).
+ * Types only: this module imports nothing at run time. Each extension reads the
+ * uniform objects of its material (its sway, its spin) and the numbers of
  * hub-props.ts (propShaderNumbers).
  */
 
@@ -35,7 +34,7 @@ export interface SignpostNames {
   uSignRows: IUniform<number>;
 }
 
-/** litByHub's extensions of the props' own patches, their GLSL's math */
+/** litByHub's extensions of the props with a look of their own */
 export interface HubPropNodes {
   /** partMaterial: the variant parts (PART_VERTEX: hidden ones folded, cabins, beacons) */
   parts(): HubLitExtra;

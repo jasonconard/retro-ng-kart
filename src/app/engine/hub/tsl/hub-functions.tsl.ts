@@ -46,18 +46,17 @@ import { TRAMPLE_INNER, TRAMPLE_MAX, TRAMPLE_OUTER } from "../hub-trample";
 import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
 
 /*
- * The island's shared GLSL chunks in TSL (step 1 of the WebGPU migration: not yet on
- * any material), line for line the same math as their GLSL (hub-light.ts LAMP_VERTEX,
- * HUB_GLOW_GLSL, HUB_HEADLIGHT_GLSL, HUB_LOCAL_GLSL and litByHub's fragment; hub-wind.ts
- * WIND_GLSL; hub-trample.ts TRAMPLE_GLSL; hub-wildlife.ts WILD_GLSL), each a TSL
- * function with its layout (a real function in the generated GLSL / WGSL, its
- * arguments typed), named after its GLSL twin.
+ * The island's shared shader functions in TSL: the windows lit at night, the glow
+ * map, the headlights, the local lights and the light itself (hub-light.ts), the wind
+ * (hub-wind.ts), the trampled grass (hub-trample.ts), each a TSL function with its
+ * layout (a real function in the generated GLSL / WGSL, its arguments typed). (They
+ * were translated line for line from the old WebGL renderer's GLSL chunks, their
+ * names kept.)
  *
  * The material's part (the attribute `hubBiome`, the flat varyings, the instanced
- * world position, the `extra.patch` hooks as a TSL extension) is hub-lit.tsl.ts
- * (step 3); the per-material motions (FAUNA_GLSL's and the animals') step 7. The
- * light itself is split at the HUB_ALBEDO hook: hubGlowDecode (before it), hubLit
- * (after it).
+ * world position, the extension's hooks) is hub-lit.tsl.ts; the creatures' motions
+ * hub-fauna.tsl.ts. The light itself is split at the albedo hook: hubGlowDecode
+ * (before it), hubLit (after it).
  */
 
 type F = Node<"float">;
@@ -66,7 +65,7 @@ type V2 = Node<"vec2">;
 type V3 = Node<"vec3">;
 type V4 = Node<"vec4">;
 
-/** A GLSL float literal of a constant (as the GLSL chunks inline them) */
+/** A float literal of a constant (as the old GLSL chunks inlined them) */
 const f = (value: number) => float(value);
 
 // ---- Pure helpers (no uniform) ----

@@ -49,19 +49,15 @@ function chunkBox(): BufferGeometry {
   return geometry;
 }
 
-/** A ground material on the node renderer (litByHub with withHubGround's twin) */
+/** A ground material (litByHub with withHubGround's extension) */
 function groundMaterial(mode: HubGroundMode): MeshBasicMaterial {
   setHubNodes(HUB_NODE_MATERIALS);
-  const extra = withHubGround(mode);
   const nodes = hubNodes();
   const material = litByHub(
     new MeshBasicMaterial({ vertexColors: true }),
     mode === "far" && nodes
-      ? {
-          ...extra,
-          nodes: nodes.chain(nodes.farWater(), nodes.ground("far")),
-        }
-      : extra
+      ? nodes.chain(nodes.farWater(), nodes.ground("far"))
+      : withHubGround(mode)
   );
   setHubNodes(null);
   return material;
@@ -88,9 +84,9 @@ describe("the island's ground in TSL (step 4)", () => {
     setHubBiomeCount(15);
   });
 
-  it("leaves the WebGL path alone (no node twin, its GLSL patch)", () => {
+  it("leaves the materials plain while the TSL materials are not installed", () => {
     const extra = withHubGround("terrain");
-    expect(extra.nodes).toBeUndefined();
+    expect(extra).toBeUndefined();
     const material = litByHub(
       new MeshBasicMaterial({ vertexColors: true }),
       extra
@@ -98,9 +94,7 @@ describe("the island's ground in TSL (step 4)", () => {
     expect(
       (material as unknown as { colorNode?: unknown }).colorNode
     ).toBeUndefined();
-    expect(
-      withMaterialGrain({ key: "-x", patch: () => undefined }).nodes
-    ).toBeUndefined();
+    expect(withMaterialGrain(undefined)).toBeUndefined();
   });
 
   for (const backend of BACKENDS) {
@@ -167,7 +161,7 @@ describe("the island's ground in TSL (step 4)", () => {
       setHubNodes(HUB_NODE_MATERIALS);
       const material = litByHub(
         new MeshBasicMaterial({ vertexColors: true }),
-        withMaterialGrain({ key: "-x", patch: () => undefined, nodes: {} })
+        withMaterialGrain({})
       );
       setHubNodes(null);
       const out = compileObject(

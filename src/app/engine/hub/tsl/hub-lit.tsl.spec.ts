@@ -11,12 +11,7 @@ import {
 } from "three";
 import { float, positionGeometry, vec3 } from "three/tsl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  HUB_GLOW,
-  hubBiomeSlots,
-  litByHub,
-  setHubBiomeCount,
-} from "../hub-light";
+import { HUB_GLOW, litByHub, setHubBiomeCount } from "../hub-light";
 import { setHubNodes } from "../hub-node-materials";
 import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
 import { HUB_NODE_MATERIALS, farHoleLit, padLit } from "./hub-materials.tsl";
@@ -58,7 +53,7 @@ function nodeLit(
   return material;
 }
 
-/** litByHub's GLSL light's functions and uniforms, all in the TSL fragment */
+/** litByHub's light's functions and uniforms, all in the TSL fragment */
 const LIGHT_FUNCTIONS = [
   "hubLit",
   "hubGlowAt",
@@ -105,31 +100,21 @@ describe("litByHub in TSL (step 3)", () => {
     setHubBiomeCount(15);
   });
 
-  it("leaves the WebGL path alone (no node slot, its GLSL patch)", () => {
+  it("leaves a material plain while the TSL materials are not installed", () => {
     const material = litByHub(new MeshBasicMaterial({ vertexColors: true }));
     expect(
       (material as unknown as { colorNode?: unknown }).colorNode
     ).toBeUndefined();
     expect(material.vertexColors).toBe(true);
-    expect(material.customProgramCacheKey()).toBe(
-      `hub-light${hubBiomeSlots()}`
-    );
   });
 
-  it("lights the plain materials and those with an extension, not the others", () => {
+  it("lights the plain materials and those with an extension", () => {
     const plain = nodeLit();
     expect(plain.colorNode).toBeTruthy();
     expect(plain.positionNode).toBeNull();
     // (its vertex colors read by the light: three's product off)
     expect(plain.vertexColors).toBe(false);
-    const patched = nodeLit({ key: "-x", patch: () => undefined });
-    expect(patched.colorNode).toBeUndefined();
-    expect(patched.vertexColors).toBe(true);
-    const extended = nodeLit({
-      key: "-x",
-      patch: () => undefined,
-      nodes: {},
-    });
+    const extended = nodeLit({});
     expect(extended.colorNode).toBeTruthy();
   });
 
@@ -224,6 +209,21 @@ describe("litByHub in TSL (step 3)", () => {
         }
       }
     }
+  });
+
+  it("keys each material's program by its own graph (a plain material's key is shared)", () => {
+    const plain = nodeLit();
+    const moved = nodeLit({ vertex: () => ({ offset: vec3(0, 0, 1) }) });
+    expect(new MeshBasicMaterial().customProgramCacheKey()).toBe(
+      new MeshBasicMaterial({ color: 0xff_00_00 }).customProgramCacheKey()
+    );
+    expect(plain.customProgramCacheKey()).toMatch(/^hub-nodes,/);
+    expect(plain.customProgramCacheKey()).not.toBe(
+      moved.customProgramCacheKey()
+    );
+    expect(plain.customProgramCacheKey()).not.toBe(
+      nodeLit().customProgramCacheKey()
+    );
   });
 
   it("keeps its node slots through the node renderer's conversion", () => {

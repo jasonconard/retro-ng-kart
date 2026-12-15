@@ -1,12 +1,12 @@
 /*
- * The creatures' motions (hub-wildlife.ts WILDLIFE, hub-props.ts FAUNA: GLSL snippets
- * run in their vertex shader) read once more for a node renderer (step 7b of the
- * WebGPU migration): their GLSL parsed (the small part of the language they use),
- * then walked over an algebra. One walk, two algebras: TSL nodes (hub-fauna.tsl.ts,
- * the island's node materials) and plain numbers (the tests: the motion worked out on
- * the CPU, checked against the creatures' tracks). The GLSL stays the one source of
- * the motions (no second copy to keep in step), the translation is the same for all
- * of them, each construct mapped once.
+ * The creatures' motion scripts (hub-wildlife.ts WILDLIFE, hub-props.ts FAUNA: their
+ * `motion`, a small C-like language: data, not a shader any more) read and walked
+ * over an algebra. One walk, two algebras: TSL nodes (hub-fauna.tsl.ts, the island's
+ * materials) and plain numbers (the tests: the motion worked out on the CPU, checked
+ * against the creatures' tracks). The scripts stay the one source of the motions (no
+ * second copy to keep in step), the translation is the same for all of them, each
+ * construct mapped once. (They were GLSL run in the old WebGL renderer's vertex
+ * shaders: the syntax kept, so their translation is unchanged.)
  *
  * What it reads: `float|int|vec2|vec3|vec4 name = expr;`, `name (=|+=|-=|*=|/=) expr;`
  * (a component too: `hubB.y += ...`), `if (...) {...} else if (...) {...} else {...}`,
@@ -18,40 +18,40 @@
  * No three import: pure, loaded with hub/tsl (on demand) or by the tests.
  */
 
-export type GlslType = "float" | "int" | "vec2" | "vec3" | "vec4";
+export type MotionType = "float" | "int" | "vec2" | "vec3" | "vec4";
 
-export type GlslExpr =
+export type MotionExpr =
   | { k: "num"; value: number; int: boolean }
   | { k: "id"; name: string }
-  | { k: "call"; name: string; args: GlslExpr[] }
-  | { k: "bin"; op: string; a: GlslExpr; b: GlslExpr }
-  | { k: "un"; op: string; a: GlslExpr }
-  | { k: "tern"; c: GlslExpr; a: GlslExpr; b: GlslExpr }
-  | { k: "member"; obj: GlslExpr; field: string }
-  | { k: "index"; obj: GlslExpr; index: GlslExpr };
+  | { k: "call"; name: string; args: MotionExpr[] }
+  | { k: "bin"; op: string; a: MotionExpr; b: MotionExpr }
+  | { k: "un"; op: string; a: MotionExpr }
+  | { k: "tern"; c: MotionExpr; a: MotionExpr; b: MotionExpr }
+  | { k: "member"; obj: MotionExpr; field: string }
+  | { k: "index"; obj: MotionExpr; index: MotionExpr };
 
-export type GlslStmt =
-  | { k: "decl"; type: GlslType; name: string; init: GlslExpr }
+export type MotionStmt =
+  | { k: "decl"; type: MotionType; name: string; init: MotionExpr }
   | {
       k: "assign";
       name: string;
       field: string | null;
       op: string;
-      value: GlslExpr;
+      value: MotionExpr;
     }
-  | { k: "if"; cond: GlslExpr; then: GlslStmt[]; else: GlslStmt[] | null }
+  | { k: "if"; cond: MotionExpr; then: MotionStmt[]; else: MotionStmt[] | null }
   | {
       k: "for";
       name: string;
-      from: GlslExpr;
-      to: GlslExpr;
-      body: GlslStmt[];
+      from: MotionExpr;
+      to: MotionExpr;
+      body: MotionStmt[];
     };
 
 const TYPES = new Set<string>(["float", "int", "vec2", "vec3", "vec4"]);
 
 /** The preprocessor's part: `#ifdef`/`#ifndef`, `#else`, `#endif` (nested) */
-export function glslPreprocess(
+export function motionPreprocess(
   source: string,
   defines: ReadonlySet<string>
 ): string {
@@ -78,7 +78,7 @@ export function glslPreprocess(
       case "else": {
         const top = stack.at(-1);
         if (!top) {
-          throw new Error("glsl-motion: #else without #ifdef");
+          throw new Error("motion-script: #else without #ifdef");
         }
         top.keep = !top.keep;
 
@@ -86,19 +86,19 @@ export function glslPreprocess(
       }
       case "endif": {
         if (!stack.pop()) {
-          throw new Error("glsl-motion: #endif without #ifdef");
+          throw new Error("motion-script: #endif without #ifdef");
         }
 
         break;
       }
       default: {
-        throw new Error(`glsl-motion: unknown directive #${word}`);
+        throw new Error(`motion-script: unknown directive #${word}`);
       }
     }
     out.push("");
   }
   if (stack.length > 0) {
-    throw new Error("glsl-motion: #ifdef not closed");
+    throw new Error("motion-script: #ifdef not closed");
   }
   return out.join("\n");
 }
@@ -166,7 +166,7 @@ function tokenize(source: string): Token[] {
     }
     const op = OPERATORS.find((o) => source.startsWith(o, i));
     if (!op) {
-      throw new Error(`glsl-motion: unexpected "${c}"`);
+      throw new Error(`motion-script: unexpected "${c}"`);
     }
     tokens.push({ t: "op", v: op });
     i += op.length;
@@ -201,7 +201,7 @@ class Parser {
     const token = this.tokens[this.at++];
     if (token?.v !== v) {
       throw new Error(
-        `glsl-motion: expected "${v}", got "${token?.v ?? "end"}"`
+        `motion-script: expected "${v}", got "${token?.v ?? "end"}"`
       );
     }
   }
@@ -209,28 +209,28 @@ class Parser {
   private name(): string {
     const token = this.tokens[this.at++];
     if (token?.t !== "id") {
-      throw new Error(`glsl-motion: expected a name, got "${token?.v}"`);
+      throw new Error(`motion-script: expected a name, got "${token?.v}"`);
     }
     return token.v;
   }
 
-  program(): GlslStmt[] {
-    const out: GlslStmt[] = [];
+  program(): MotionStmt[] {
+    const out: MotionStmt[] = [];
     while (this.at < this.tokens.length) {
       out.push(this.statement());
     }
     return out;
   }
 
-  private block(): GlslStmt[] {
+  private block(): MotionStmt[] {
     if (!this.isOp("{")) {
       return [this.statement()];
     }
     this.expect("{");
-    const out: GlslStmt[] = [];
+    const out: MotionStmt[] = [];
     while (!this.isOp("}")) {
       if (this.at >= this.tokens.length) {
-        throw new Error("glsl-motion: block not closed");
+        throw new Error("motion-script: block not closed");
       }
       out.push(this.statement());
     }
@@ -238,7 +238,7 @@ class Parser {
     return out;
   }
 
-  private statement(): GlslStmt {
+  private statement(): MotionStmt {
     const token = this.peek();
     if (token?.t === "id" && token.v === "if") {
       this.at++;
@@ -246,7 +246,7 @@ class Parser {
       const cond = this.expression();
       this.expect(")");
       const then = this.block();
-      let otherwise: GlslStmt[] | null = null;
+      let otherwise: MotionStmt[] | null = null;
       if (this.peek()?.v === "else") {
         this.at++;
         otherwise = this.block();
@@ -262,13 +262,13 @@ class Parser {
       const from = this.expression();
       this.expect(";");
       if (this.name() !== name) {
-        throw new Error("glsl-motion: a for loop on another variable");
+        throw new Error("motion-script: a for loop on another variable");
       }
       this.expect("<");
       const to = this.expression();
       this.expect(";");
       if (this.name() !== name) {
-        throw new Error("glsl-motion: a for loop on another variable");
+        throw new Error("motion-script: a for loop on another variable");
       }
       this.expect("++");
       this.expect(")");
@@ -280,7 +280,7 @@ class Parser {
       this.expect("=");
       const init = this.expression();
       this.expect(";");
-      return { k: "decl", type: token.v as GlslType, name, init };
+      return { k: "decl", type: token.v as MotionType, name, init };
     }
     const name = this.name();
     let field: string | null = null;
@@ -290,14 +290,14 @@ class Parser {
     }
     const op = this.tokens[this.at++];
     if (op?.t !== "op" || !["=", "+=", "-=", "*=", "/="].includes(op.v)) {
-      throw new Error(`glsl-motion: expected an assignment, got "${op?.v}"`);
+      throw new Error(`motion-script: expected an assignment, got "${op?.v}"`);
     }
     const value = this.expression();
     this.expect(";");
     return { k: "assign", name, field, op: op.v, value };
   }
 
-  expression(): GlslExpr {
+  expression(): MotionExpr {
     const c = this.binary(0);
     if (!this.isOp("?")) {
       return c;
@@ -309,7 +309,7 @@ class Parser {
     return { k: "tern", c, a, b };
   }
 
-  private binary(level: number): GlslExpr {
+  private binary(level: number): MotionExpr {
     if (level >= LEVELS.length) {
       return this.unary();
     }
@@ -324,7 +324,7 @@ class Parser {
     }
   }
 
-  private unary(): GlslExpr {
+  private unary(): MotionExpr {
     if (this.isOp("-") || this.isOp("!")) {
       const op = this.tokens[this.at++].v;
       return { k: "un", op, a: this.unary() };
@@ -336,10 +336,10 @@ class Parser {
     return this.postfix(this.primary());
   }
 
-  private primary(): GlslExpr {
+  private primary(): MotionExpr {
     const token = this.tokens[this.at++];
     if (!token) {
-      throw new Error("glsl-motion: unexpected end");
+      throw new Error("motion-script: unexpected end");
     }
     if (token.t === "num") {
       return {
@@ -356,7 +356,7 @@ class Parser {
     if (token.t === "id") {
       if (this.isOp("(")) {
         this.at++;
-        const args: GlslExpr[] = [];
+        const args: MotionExpr[] = [];
         while (!this.isOp(")")) {
           args.push(this.expression());
           if (!this.isOp(")")) {
@@ -368,10 +368,10 @@ class Parser {
       }
       return { k: "id", name: token.v };
     }
-    throw new Error(`glsl-motion: unexpected "${token.v}"`);
+    throw new Error(`motion-script: unexpected "${token.v}"`);
   }
 
-  private postfix(expr: GlslExpr): GlslExpr {
+  private postfix(expr: MotionExpr): MotionExpr {
     for (;;) {
       if (this.isOp(".")) {
         this.at++;
@@ -389,18 +389,18 @@ class Parser {
 }
 
 /** A motion's statements (preprocessed with these defines) */
-export function parseGlslMotion(
+export function parseMotion(
   source: string,
   defines: ReadonlySet<string> = new Set()
-): GlslStmt[] {
-  return new Parser(tokenize(glslPreprocess(source, defines))).program();
+): MotionStmt[] {
+  return new Parser(tokenize(motionPreprocess(source, defines))).program();
 }
 
 /**
  * What a walk computes with: values (TSL nodes, numbers...) and the statements'
  * effects on its variables (a TSL variable assigned in place, a number replaced)
  */
-export interface GlslAlgebra<T> {
+export interface MotionAlgebra<T> {
   num(value: number, int: boolean): T;
   binary(op: string, a: T, b: T): T;
   unary(op: string, a: T): T;
@@ -410,7 +410,7 @@ export interface GlslAlgebra<T> {
   member(value: T, field: string): T;
   index(value: T, index: T): T;
   /** A variable declared with its first value (its type's) */
-  declare(type: GlslType, value: T): T;
+  declare(type: MotionType, value: T): T;
   /** A variable (or one of its components) assigned: what it holds now */
   store(variable: T, field: string | null, value: T): T;
   branch(cond: T, then: () => void, otherwise: (() => void) | null): void;
@@ -418,7 +418,7 @@ export interface GlslAlgebra<T> {
 }
 
 /** A walk's names: the inputs and variables (assignable), the helpers (functions) */
-export interface GlslScope<T> {
+export interface MotionScope<T> {
   values: Record<string, T>;
   functions?: Record<string, (...args: T[]) => T>;
 }
@@ -427,10 +427,10 @@ export interface GlslScope<T> {
  * The statements run over an algebra, from these names (assigned ones replaced in
  * `scope.values`: read the outputs there, e.g. `hubP`)
  */
-export function runGlslMotion<T>(
-  statements: readonly GlslStmt[],
-  algebra: GlslAlgebra<T>,
-  scope: GlslScope<T>
+export function runMotion<T>(
+  statements: readonly MotionStmt[],
+  algebra: MotionAlgebra<T>,
+  scope: MotionScope<T>
 ) {
   const functions = scope.functions ?? {};
   // (block scopes: the innermost last; the outermost is the caller's values)
@@ -462,7 +462,7 @@ export function runGlslMotion<T>(
     if (name in scope.values) {
       return { frame: null };
     }
-    throw new Error(`glsl-motion: unknown name "${name}"`);
+    throw new Error(`motion-script: unknown name "${name}"`);
   };
   const read = (name: string): T => {
     const { frame } = find(name);
@@ -476,7 +476,7 @@ export function runGlslMotion<T>(
       scope.values[name] = value;
     }
   };
-  const expr = (e: GlslExpr): T => {
+  const expr = (e: MotionExpr): T => {
     switch (e.k) {
       case "num":
         return algebra.num(e.value, e.int);
@@ -499,14 +499,14 @@ export function runGlslMotion<T>(
         return algebra.index(expr(e.obj), expr(e.index));
     }
   };
-  const block = (statements: readonly GlslStmt[]) => {
+  const block = (statements: readonly MotionStmt[]) => {
     frames.push(new Map());
     for (const s of statements) {
       statement(s);
     }
     frames.pop();
   };
-  const statement = (s: GlslStmt) => {
+  const statement = (s: MotionStmt) => {
     switch (s.k) {
       case "decl": {
         const frame = frames.at(-1);

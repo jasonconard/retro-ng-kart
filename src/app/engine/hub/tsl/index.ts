@@ -19,8 +19,8 @@ export * from "./tsl-bind";
 export * from "./tsl-budget";
 
 /**
- * The island's TSL twins installed: its modules build them instead of their GLSL
- * (the island on a node renderer, hub-node-materials.ts)
+ * The island's TSL materials installed: its modules build them (hub-node-materials.ts),
+ * once its renderer is made
  */
 export function installHubNodeMaterials() {
   setHubNodes(HUB_NODE_MATERIALS);

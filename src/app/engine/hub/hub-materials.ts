@@ -8,9 +8,7 @@ import {
   Texture,
   UnsignedByteType,
   Vector2,
-  WebGLProgramParametersWithUniforms,
 } from "three";
-import { GRAIN_ALONG } from "../world/lowpoly";
 import { HubLitExtra, hubNodes } from "./hub-node-materials";
 
 /**
@@ -142,113 +140,13 @@ export function disposeHubMaterials() {
 }
 
 /**
- * The grain on a prop material drawing variant parts (PART_VERTEX's: its `hubModel`
- * and `// HUB_VERTEX`): chained after its own patch, the motions of its parts
- * whatever they are (read from the model at rest). On a node renderer, its TSL twin
- * chained after the patch's own (`nodes`; none: the material's colors raw there, as
- * the patch's)
+ * The grain on a prop material drawing variant parts: chained after its own
+ * extension (hub/tsl: the motions of its parts whatever they are, read from the
+ * model at rest)
  */
-export function withMaterialGrain(extra: {
-  key: string;
-  patch: (shader: WebGLProgramParametersWithUniforms) => void;
-  nodes?: HubLitExtra;
-}): {
-  key: string;
-  patch: (shader: WebGLProgramParametersWithUniforms) => void;
-  nodes?: HubLitExtra;
-} {
+export function withMaterialGrain(
+  extra: HubLitExtra | undefined
+): HubLitExtra | undefined {
   const nodes = hubNodes();
-  return {
-    nodes:
-      nodes && extra.nodes
-        ? nodes.chain(extra.nodes, nodes.grain())
-        : extra.nodes,
-    key: `${extra.key}-grain`,
-    patch: (shader) => {
-      extra.patch(shader);
-      patchMaterialGrain(shader);
-    },
-  };
-}
-
-function patchMaterialGrain(shader: WebGLProgramParametersWithUniforms) {
-  Object.assign(shader.uniforms, HUB_MATERIALS);
-  shader.vertexShader = shader.vertexShader
-    .replace(
-      "void main() {",
-      `attribute float hubMaterial;
-      flat varying float vHubMaterial;
-      varying vec3 vHubGrain;
-      void main() {`
-    )
-    // (its place at rest in its model, `position`, never the moved one: the motif
-    // stuck to the face, turning with a gear, rolling with a wagon, whatever moved
-    // it before. The moved place would draw the motif where the face is, still on
-    // the screen while the part turns under it. In world px: the instance's scale)
-    .replace(
-      "// HUB_VERTEX",
-      `vHubMaterial = hubMaterial;
-      vHubGrain = position * length(hubModel[0].xyz);
-      // HUB_VERTEX`
-    );
-  shader.fragmentShader = shader.fragmentShader
-    .replace(
-      "void main() {",
-      `uniform mediump sampler2DArray uHubMaterials;
-      uniform vec2 uHubGrain;
-      flat varying float vHubMaterial;
-      varying vec3 vHubGrain;
-      void main() {`
-    )
-    .replace(
-      "// HUB_ALBEDO",
-      /* glsl */ `// (the derivatives out of the branch)
-      vec3 hubGrainDx = dFdx(vHubGrain);
-      vec3 hubGrainDy = dFdy(vHubGrain);
-      if (vHubMaterial > 0.5 && hubGlow < 0.5 && uHubGrain.y > 0.0) {
-        // (its layer; its motif turned a quarter, along the face's length)
-        float hubGrainAlong = step(${(GRAIN_ALONG - 0.5).toFixed(1)}, vHubMaterial);
-        float hubGrainLayer = vHubMaterial - ${GRAIN_ALONG.toFixed(1)} * hubGrainAlong - 1.0;
-        // (projected along the facet's main axis: its normal in the model)
-        vec3 hubGrainN = abs(cross(hubGrainDx, hubGrainDy));
-        vec2 hubGrainUv = vHubGrain.xz;
-        vec2 hubGrainDu = hubGrainDx.xz;
-        vec2 hubGrainDv = hubGrainDy.xz;
-        if (hubGrainN.z >= max(hubGrainN.x, hubGrainN.y)) {
-          hubGrainUv = vHubGrain.xy;
-          hubGrainDu = hubGrainDx.xy;
-          hubGrainDv = hubGrainDy.xy;
-        } else if (hubGrainN.x >= hubGrainN.y) {
-          hubGrainUv = vHubGrain.yz;
-          hubGrainDu = hubGrainDx.yz;
-          hubGrainDv = hubGrainDy.yz;
-        }
-        if (hubGrainAlong > 0.5) {
-          hubGrainUv = hubGrainUv.yx;
-          hubGrainDu = hubGrainDu.yx;
-          hubGrainDv = hubGrainDv.yx;
-        }
-        // (the rock's strata wider and softer: at the wood's scale and contrast they
-        // read as planks on a mine's walls)
-        float hubGrainRock = step(${(MATERIAL.rock - 1.5).toFixed(1)}, hubGrainLayer);
-        float hubGrainScale = uHubGrain.x * mix(1.0, ${(1 / GRAIN_ROCK_SCALE).toFixed(3)}, hubGrainRock);
-        hubGrainUv *= hubGrainScale;
-        hubGrainDu *= hubGrainScale;
-        hubGrainDv *= hubGrainScale;
-        // (the texels a screen pixel spans: faded out as they crowd, no shimmer)
-        float hubGrainFoot = max(length(hubGrainDu), length(hubGrainDv)) * ${SIDE.toFixed(1)};
-        float hubGrainK = uHubGrain.y * (1.0 - smoothstep(0.8, 2.5, hubGrainFoot))
-          * mix(1.0, ${GRAIN_ROCK_STRENGTH.toFixed(2)}, hubGrainRock);
-        if (hubGrainK > 0.0) {
-          float hubGrainF = textureGrad(uHubMaterials,
-            vec3(hubGrainUv, hubGrainLayer), hubGrainDu, hubGrainDv).r * 2.0;
-          // (on the darkest colors, its swing added too: their relief kept)
-          float hubGrainDark = 1.0 - smoothstep(0.0, ${GRAIN_DARK_UNDER.toFixed(3)},
-            dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
-          diffuseColor.rgb = max(diffuseColor.rgb * mix(1.0, hubGrainF, hubGrainK)
-            + (hubGrainF - 1.0) * hubGrainK * hubGrainDark * ${GRAIN_DARK.toFixed(3)}, 0.0);
-        }
-      }
-      // HUB_ALBEDO`
-    );
+  return nodes && extra ? nodes.chain(extra, nodes.grain()) : extra;
 }

@@ -3,14 +3,11 @@ import {
   IUniform,
   Material,
   MeshBasicMaterial,
-  Object3D,
-  ShaderMaterial,
   Texture,
   Vector2,
   Vector3,
   Vector4,
 } from "three";
-import type { WebGLRenderer } from "three";
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
 import type { Node, WebGPURenderer } from "three/webgpu";
 import type { RendererChoice } from "../render/renderer-choice";
@@ -18,39 +15,40 @@ import type { HubGroundMode } from "./hub-ground";
 import type { HubPropNodes } from "./hub-prop-nodes";
 
 /*
- * The island's materials twice (the WebGPU migration, step 2): the GLSL one (kept, the
- * WebGLRenderer's, the default) and its TSL twin, chosen when the island runs on a
- * node renderer (WebGPURenderer: no ShaderMaterial, no onBeforeCompile). The TSL
- * builders live in hub/tsl (hub-materials.tsl.ts: three/tsl, loaded on demand); this
- * module only holds them once loaded (`hubNodes()`: null on the WebGL path, nothing
- * changed there), so the island's modules pick a material without importing three/tsl.
+ * The island's materials in TSL (three's node materials: the island always runs on
+ * WebGPURenderer, on WebGPU or on its WebGL 2 backend). The TSL builders live in
+ * hub/tsl (hub-materials.tsl.ts: three/tsl, loaded on demand); this module only
+ * holds them once loaded (`hubNodes()`), so the island's modules pick a material
+ * without importing three/tsl. Not installed (the tests building the island's
+ * modules without a renderer): the plain materials, unlit.
  *
- * The node renderer on the island: the public setting's WebGPU (experimental, or
- * auto: hubNodePlan), or the debug flag (`?hubRenderer=nodes`, or `hubDebug.nodes()`,
- * to compare): litByHub's light is translated (step 3: hubLit below, its
- * plain users and those with a node extension), the ground's look and the decals too
- * (step 4: `ground`), the water, the wake and the mist (step 5: `water`, `wake`,
- * `mist`), the grass and the crops (step 6), the props with their own patch
- * (step 7a: `props`, hub/tsl/hub-props.tsl.ts), the creatures (step 7b). The
- * classic materials without a patch (the sky, the karts' toon, the sprites, the
- * signs' textures...) are three's own conversion; the points are sprites
- * (renderer-factory.ts adaptPointsForWebGPU); a ShaderMaterial left would be hidden
- * (`hideUntranslated`: none on the island since step 5).
+ * litByHub's light (hub/tsl/hub-lit.tsl.ts: `lit`, with a node extension, HubLitExtra,
+ * for the ground, the decals, the far island, the props with their own look, the
+ * creatures), the water, the wake and the mist, the grass and the crops, and the
+ * isolated materials (the races' dome, the mine's ray of light, the mirror's quad, the
+ * pads' columns, the wading kart, the creatures' seed pixel). The classic materials
+ * without a look of their own (the sky, the karts' toon, the sprites, the signs'
+ * textures...) are three's own conversion; the points are sprites (renderer-factory.ts
+ * adaptPointsForWebGPU).
  */
 
-/** The island's renderer: the WebGL one (the default) or a node renderer (debug) */
-export type HubRenderer = WebGLRenderer | WebGPURenderer;
+/** The island's renderer (WebGPURenderer, whatever its backend) */
+export type HubRenderer = WebGPURenderer;
 
-/** A material with its uniforms as the classic ones hold them (GLSL or TSL alike) */
-export type HubShaderMaterial<
+/** A material holding its uniforms (set by its code, read by its TSL nodes) */
+export type HubUniformsMaterial<
   U extends Record<string, IUniform> = Record<string, IUniform>,
 > = Material & { uniforms: U };
 
-/** A GLSL ShaderMaterial built on these uniforms, typed with them */
-export function glslMaterial<U extends Record<string, IUniform>>(
-  material: ShaderMaterial
-): HubShaderMaterial<U> {
-  return material as unknown as HubShaderMaterial<U>;
+/**
+ * A stand-in while the TSL materials are not installed (the tests): a plain basic
+ * material holding the uniforms (its code still sets them), drawing nothing
+ */
+export function untranslated<U extends Record<string, IUniform>>(
+  uniforms: U
+): HubUniformsMaterial<U> {
+  const material = new MeshBasicMaterial({ visible: false });
+  return Object.assign(material, { uniforms });
 }
 
 export interface DomeUniforms extends Record<string, IUniform> {
@@ -135,7 +133,7 @@ export interface PadColumnLook {
 }
 
 /**
- * What litByHub's TSL gives a vertex extension (its GLSL's `// HUB_VERTEX` hook):
+ * What litByHub's TSL gives a vertex extension:
  * nodes of the vertex stage
  */
 export interface HubLitVertexIn {
@@ -150,13 +148,13 @@ export interface HubLitVertexIn {
 export interface HubLitVertexOut {
   /**
    * The vertex moved (world units, added to its world position: projected and lit
-   * there, as the GLSL moving `gl_Position` and vHubWorld together)
+   * there)
    */
   offset?: Node<"vec3">;
 }
 
 /**
- * What litByHub's TSL gives an albedo extension (its GLSL's `// HUB_ALBEDO` hook):
+ * What litByHub's TSL gives an albedo extension:
  * nodes of the fragment stage
  */
 export interface HubLitAlbedoIn {
@@ -179,7 +177,7 @@ export interface HubLitAlbedoIn {
   detail: Node<"float">;
 }
 
-/** What it may change (the others kept), as the GLSL hook's writable variables */
+/** What it may change (the others kept) */
 export interface HubLitAlbedoOut {
   albedo?: Node<"vec3">;
   /** The biome whose weather the fragment gets (hubBiomeAt) */
@@ -198,7 +196,7 @@ export interface HubLitAlbedoOut {
 
 /**
  * What litByHub's TSL gives a vertex color extension (the vertex stage, after the
- * window decoded: the GLSL patches changing vColor)
+ * window decoded)
  */
 export interface HubLitColorIn {
   /** The vertex color (vColor: a lit window decoded) */
@@ -222,12 +220,10 @@ export interface HubLitLightIn {
 }
 
 /**
- * litByHub's extension point on a node renderer (its GLSL `extra.patch`'s twin):
- * functions run while the material's shaders are built (TSL: they may use `If`,
- * `Discard`, `toVar`...), receiving the hook's nodes and returning those they change.
- * Built in hub/tsl (three/tsl), handed to litByHub as `extra.nodes`; `{}`: the plain
- * light (the GLSL patch's look left out: a later step). Chain several with
- * `chainHubLit` (hub/tsl/hub-lit.tsl.ts)
+ * litByHub's extension point: functions run while the material's shaders are built
+ * (TSL: they may use `If`, `Discard`, `toVar`...), receiving the hook's nodes and
+ * returning those they change. Built in hub/tsl (three/tsl), handed to litByHub;
+ * `{}`: the plain light. Chain several with `chainHubLit` (hub/tsl/hub-lit.tsl.ts)
  */
 export interface HubLitExtra {
   vertex?: (vertex: HubLitVertexIn) => HubLitVertexOut;
@@ -237,13 +233,16 @@ export interface HubLitExtra {
   /** The lit color changed (after the light: a steam's moonlight) */
   light?: (light: HubLitLightIn) => Node<"vec3">;
   /**
-   * The instance's color applied to the vertex color before the light (the GLSL's
+   * The instance's color applied to the vertex color before the light (the old
    * vColor: the glow decoded after the tint), not to the lit color (three's own)
    */
   tinted?: boolean;
 }
 
-/** A creature's shader (hub-props.ts faunaMaterial): its motion (GLSL), its uniforms */
+/**
+ * A creature's shader (hub-props.ts faunaMaterial): its motion (a motion script,
+ * hub/tsl/motion-script.ts), its uniforms
+ */
 export interface FaunaShader {
   motion: string;
   uniforms: {
@@ -254,7 +253,7 @@ export interface FaunaShader {
   };
 }
 
-/** hub-water.ts waterMaterial's variants (its GLSL's defines and hole) */
+/** hub-water.ts waterMaterial's variants (its waves, its hole, its shore) */
 export interface WaterNodeOptions {
   /** The sea's grid: its waves rolling (WATER_WAVES) */
   waves: boolean;
@@ -272,28 +271,28 @@ export interface WakeUniforms extends Record<string, IUniform> {
 /** The mist's uniforms (hub-mist.ts gorgeMistUniforms) */
 export type MistUniforms = Record<string, IUniform>;
 
-/** The TSL twins of the island's isolated materials (hub/tsl/hub-materials.tsl.ts) */
+/** The island's TSL materials (hub/tsl/hub-materials.tsl.ts) */
 export interface HubNodeMaterials {
   /**
    * hub-light.ts litByHub: the island's light on a vertex-colored basic material
-   * (its node slots set: the node renderer's conversion copies them), an extension's
+   * (its node slots set: WebGPURenderer's conversion copies them), an extension's
    * hooks run in it
    */
   lit(material: MeshBasicMaterial, extra?: HubLitExtra): void;
   /** race/hub-dome.ts: the race's translucent wall */
-  dome(uniforms: DomeUniforms): HubShaderMaterial<DomeUniforms>;
+  dome(uniforms: DomeUniforms): HubUniformsMaterial<DomeUniforms>;
   /** hub-shaft-ray.ts: the light down the mine's air shaft */
   shaftRay(
     uniforms: ShaftRayUniforms,
     shape: ShaftRayShape
-  ): HubShaderMaterial<ShaftRayUniforms>;
+  ): HubUniformsMaterial<ShaftRayUniforms>;
   /** hub-mirror.ts: the mirror's image put into the toast's frame */
-  mirrorQuad(uniforms: MirrorUniforms): HubShaderMaterial<MirrorUniforms>;
+  mirrorQuad(uniforms: MirrorUniforms): HubUniformsMaterial<MirrorUniforms>;
   /** hub-markers.ts: a pad's column of light, its bands rising */
   padColumn(look: PadColumnLook, time: IUniform<number>): Material;
   /**
    * hub-wade.ts: the kart's sprite cut at the waterline, set on its own basic
-   * material (its node slots: the node renderer's conversion copies them)
+   * material (its node slots: WebGPURenderer's conversion copies them)
    */
   wadeSprite(material: MeshBasicMaterial, uniforms: WadeUniforms): void;
   /** hub-far.ts: litByHub's extension for the coarse island, its hole round the camera */
@@ -323,7 +322,7 @@ export interface HubNodeMaterials {
   props: HubPropNodes;
   /**
    * hub-props.ts faunaMaterial: litByHub's extension for a creature, its vertices
-   * moved by its motion (its GLSL walked as TSL: hub/tsl/hub-fauna.tsl.ts), tinted
+   * moved by its motion (its script walked as TSL: hub/tsl/hub-fauna.tsl.ts), tinted
    */
   fauna(shader: FaunaShader): HubLitExtra;
   /** Extensions chained (hub/tsl/hub-lit.tsl.ts chainHubLit) */
@@ -334,35 +333,28 @@ export interface HubNodeMaterials {
    */
   water(material: MeshBasicMaterial, options: WaterNodeOptions): void;
   /** hub-wake.ts: the wake's ribbon behind the kart in the shallows */
-  wake(uniforms: WakeUniforms): HubShaderMaterial<WakeUniforms>;
+  wake(uniforms: WakeUniforms): HubUniformsMaterial<WakeUniforms>;
   /** hub-mist.ts: Gorge rouage's mist sheets, `sheet` a sheet's alpha at full mist */
-  mist(uniforms: MistUniforms, sheet: number): HubShaderMaterial<MistUniforms>;
+  mist(
+    uniforms: MistUniforms,
+    sheet: number
+  ): HubUniformsMaterial<MistUniforms>;
 }
 
 let installed: HubNodeMaterials | null = null;
 
-/** The TSL twins, when the island runs on a node renderer (else null: GLSL) */
+/** The TSL materials, once installed (null: the tests, the island not started) */
 export function hubNodes(): HubNodeMaterials | null {
   return installed;
 }
 
-/** The TSL twins installed (the node renderer's island), or removed (null) */
+/** The TSL materials installed (the island's renderer ready), or removed (null) */
 export function setHubNodes(materials: HubNodeMaterials | null) {
   installed = materials;
 }
 
-/** Is it a node renderer (WebGPURenderer, whatever its backend) */
-export function isNodeRenderer(
-  renderer: HubRenderer | null | undefined
-): renderer is WebGPURenderer {
-  return (
-    (renderer as { isWebGPURenderer?: boolean } | null)?.isWebGPURenderer ===
-    true
-  );
-}
-
-/** The island's renderer asked by the debug flag (webgl: the classic one forced) */
-export type HubRendererFlag = "webgl" | "nodes" | "nodes-webgpu";
+/** The island's renderer asked by the debug flag */
+export type HubRendererFlag = "nodes" | "nodes-webgpu";
 
 /** The URL's parameter, the session's key (hubDebug.nodes()) */
 export const HUB_RENDERER_PARAM = "hubRenderer";
@@ -371,9 +363,8 @@ export const HUB_RENDERER_KEY = "retro-ng-kart.hubRenderer";
 /**
  * The island's renderer asked by the debug flag, to compare (the setting's choice
  * overridden): `?hubRenderer=nodes` (WebGPURenderer on its WebGL 2 backend),
- * `?hubRenderer=nodes-webgpu` (on WebGPU itself), `?hubRenderer=webgl` (the classic
- * WebGLRenderer), before the hash or in the hash route's query; else the session's
- * (`hubDebug.nodes()`); else null (the setting's)
+ * `?hubRenderer=nodes-webgpu` (on WebGPU itself), before the hash or in the hash
+ * route's query; else the session's (`hubDebug.nodes()`); else null (the setting's)
  */
 export function hubRendererFlag(
   search: string,
@@ -385,54 +376,28 @@ export function hubRendererFlag(
     new URLSearchParams(search).get(HUB_RENDERER_PARAM) ??
     new URLSearchParams(query).get(HUB_RENDERER_PARAM) ??
     stored;
-  return asked === "nodes" || asked === "nodes-webgpu" || asked === "webgl"
-    ? asked
-    : null;
+  return asked === "nodes" || asked === "nodes-webgpu" ? asked : null;
 }
 
-/** The node renderer the island asks the factory for (null: the classic WebGL) */
+/** The renderer the island asks the factory for */
 export interface HubNodePlan {
-  choice: Exclude<RendererChoice, "webgl">;
-  /** On three's WebGL 2 backend even where WebGPU is there (the debug's `nodes`) */
+  choice: RendererChoice;
+  /** On three's WebGL 2 backend even where WebGPU is there */
   forceWebGL: boolean;
 }
 
 /**
- * The island's renderer: the debug flag's if any, else the public setting's (WebGL:
- * the WebGLRenderer and the GLSL, as always; WebGPU: WebGPURenderer and the TSL
- * twins, three's WebGL 2 backend where WebGPU is missing; auto: WebGPU where the
- * browser gives an adapter, else the classic WebGL: renderer-factory.ts). A device
- * lost before (`lost`): the classic WebGL until the page is reloaded
+ * The island's renderer: the debug flag's if any (`nodes`: the WebGL 2 backend;
+ * `nodes-webgpu`: WebGPU), else the public setting's (renderer-factory.ts). A device
+ * lost before (`lost`): the WebGL 2 backend until the page is reloaded
  */
 export function hubNodePlan(
   flag: HubRendererFlag | null,
   setting: RendererChoice,
   lost = false
-): HubNodePlan | null {
-  if (flag === "nodes" || flag === "nodes-webgpu") {
+): HubNodePlan {
+  if (flag) {
     return { choice: "webgpu", forceWebGL: flag === "nodes" };
   }
-  if (flag === "webgl" || setting === "webgl" || lost) {
-    return null;
-  }
-  return { choice: setting, forceWebGL: false };
-}
-
-/**
- * The node renderer's island: the ShaderMaterials not yet translated (none of the
- * island's own since step 5: the mist and the wake have their twins) hidden (a node renderer can't draw them: a white default instead, an error
- * each build). Their objects kept as they are (their code still sets their uniforms)
- */
-export function hideUntranslated(root: Object3D): number {
-  let hidden = 0;
-  root.traverse((object) => {
-    const material = (object as { material?: Material | Material[] }).material;
-    for (const one of Array.isArray(material) ? material : [material]) {
-      if (one instanceof ShaderMaterial && one.visible) {
-        one.visible = false;
-        hidden++;
-      }
-    }
-  });
-  return hidden;
+  return { choice: setting, forceWebGL: lost };
 }

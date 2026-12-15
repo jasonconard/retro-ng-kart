@@ -1,11 +1,9 @@
-import { WebGLProgramParametersWithUniforms } from "three";
 import {
   HUB_DECALS,
   LUSH_REACH,
-  decalPatch,
   disposeHubDecals,
   hubDecalLush,
-  hubDecalsKey,
+  hubDecalsLayout,
   hubDecalsVersion,
   setHubDecals,
 } from "./hub-decals";
@@ -26,16 +24,6 @@ function decal(page: number, k: number): IslandDecal {
     soft: k % 2 === 0,
     swept: k % 3 === 0,
   };
-}
-
-function patched(): string {
-  const shader = {
-    uniforms: {},
-    fragmentShader: "void main() {\n// HUB_ALBEDO\n}",
-    vertexShader: "",
-  } as unknown as WebGLProgramParametersWithUniforms;
-  decalPatch(shader);
-  return shader.fragmentShader;
 }
 
 describe("the ground's decals", () => {
@@ -79,19 +67,18 @@ describe("the ground's decals", () => {
       { image: PIXEL, width: 4096, height: 4096 },
       { image: PIXEL, width: 2048, height: 768 },
     ]);
-    const code = patched();
-    expect(code).toContain("uniform sampler2D uDecalPages[2];");
-    expect(code).toContain("uniform vec4 uDecalRects[12];");
-    expect(code.match(/textureGrad\(uDecalPages\[0]/g)?.length).toBe(10);
-    expect(code.match(/textureGrad\(uDecalPages\[1]/g)?.length).toBe(2);
-    expect(code.match(/hubSoft = max/g)?.length).toBe(6);
+    const layout = hubDecalsLayout();
+    expect(layout.pageCount).toBe(2);
+    expect(layout.count).toBe(12);
+    expect(layout.pages.filter((page) => page === 0).length).toBe(10);
+    expect(layout.pages.filter((page) => page === 1).length).toBe(2);
+    expect(layout.soft.filter(Boolean).length).toBe(6);
     // (the swept ones keep the weather's cover off: hub-light.ts)
-    expect(code.match(/hubSwept = max/g)?.length).toBe(4);
+    expect(layout.swept.filter(Boolean).length).toBe(4);
     expect(HUB_DECALS.uDecalCells.value[11].toArray()).toEqual([
       768, 0, 768, 768,
     ]);
     expect(HUB_DECALS.uDecalPageSizes.value[1].toArray()).toEqual([2048, 768]);
-    expect(hubDecalsKey()).toContain("-decals12-2-");
   });
 
   it("take 32 decals and 4 pages at most (7 texture units with the ground's 3)", () => {
@@ -101,10 +88,10 @@ describe("the ground's decals", () => {
       decals,
       Array.from({ length: 6 }, () => ({ image: PIXEL, width: 64, height: 64 }))
     );
-    const code = patched();
-    expect(code).toContain("uniform sampler2D uDecalPages[4];");
+    const layout = hubDecalsLayout();
+    expect(layout.pageCount).toBe(4);
     // (32 at most)
-    expect(code).toContain("uniform vec4 uDecalRects[32];");
+    expect(layout.count).toBe(32);
   });
 
   it("read the smooth ones (the streets) between their texels, by their alpha", () => {
@@ -113,14 +100,10 @@ describe("the ground's decals", () => {
       [decal(0, 0), { ...decal(0, 1), smooth: true }],
       [{ image: PIXEL, width: 4096, height: 4096 }]
     );
-    const code = patched();
     // (one loop of 4 reads for the smooth one, a nearest read for the other)
-    expect(code.match(/textureGrad\(uDecalPages\[0]/g)?.length).toBe(2);
-    expect(code.match(/dC \+= vec4\(dS\.rgb \* dS\.a, dS\.a\)/g)?.length).toBe(
-      1
-    );
-    expect(hubDecalsKey()).toMatch(/-01-00$/);
-    expect(code).not.toContain("dF = clamp(");
+    const layout = hubDecalsLayout();
+    expect(layout.smooth).toEqual([false, true]);
+    expect(layout.crisp).toEqual([false, false]);
   });
 
   it("keep a crisp smooth one sharp up close (Gorge rouage's setts)", () => {
@@ -134,17 +117,14 @@ describe("the ground's decals", () => {
       ],
       [{ image: PIXEL, width: 4096, height: 4096 }]
     );
-    const code = patched();
-    // (the mix kept to the texels' edges, by the texels a screen px: once)
-    expect(
-      code.match(/dF = clamp\(\(dF - 0\.5\) \/ clamp\(2\.0 \* dTex/g)?.length
-    ).toBe(1);
-    expect(hubDecalsKey()).toMatch(/-110-010$/);
+    // (the mix kept to the texels' edges: the smooth and crisp one only)
+    const layout = hubDecalsLayout();
+    expect(layout.smooth).toEqual([true, true, false]);
+    expect(layout.crisp).toEqual([false, true, false]);
   });
 
   it("draw nothing without pages", () => {
     setHubDecals("", [decal(0, 0)], []);
-    expect(patched()).not.toContain("uDecalPages");
-    expect(hubDecalsKey()).toBe("");
+    expect(hubDecalsLayout().count).toBe(0);
   });
 });

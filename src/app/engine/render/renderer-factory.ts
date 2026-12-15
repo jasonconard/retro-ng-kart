@@ -1,30 +1,42 @@
 import {
   BufferAttribute,
+  ColorManagement,
   InstancedBufferAttribute,
   Object3D,
   Points,
   PointsMaterial,
-  WebGLRenderer,
-  WebGLRendererParameters,
 } from "three";
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
 import type * as ThreeWebGPU from "three/webgpu";
 import { RendererChoice, RendererUsed, rendererUsed } from "./renderer-choice";
 
 /*
- * The renderers' factory: WebGL (the default, the path the game always had), or
- * WebGPU (experimental: three's WebGPURenderer, node materials, falling back to its
- * own WebGL 2 backend where the browser has no WebGPU).
- *
- * WebGPURenderer ignores onBeforeCompile and has no ShaderMaterial: the views on it
- * have no GLSL (the classic races, the garage's showroom) or their TSL twins (the
- * island: hub-node-materials.ts, its GLSL kept for the WebGLRenderer, the default).
- * Auto: WebGPU only where the browser gives an adapter, else the classic WebGL (never
- * three's WebGL 2 backend: that one only when WebGPU is asked).
+ * The renderers' factory: always three's WebGPURenderer (node materials, TSL), on
+ * WebGPU where the browser gives an adapter, else on its own WebGL 2 backend (the
+ * fallback: the devices without WebGPU). three/webgpu is loaded on demand (the
+ * menus don't need it).
  */
 
 export type ThreeWebGPUModule = typeof ThreeWebGPU;
-export type AnyRenderer = WebGLRenderer | ThreeWebGPU.WebGPURenderer;
+
+/**
+ * A render with three's color management on (the menus' karts: the showroom, the
+ * garage's pictures). The island and the races turn it off for good when their
+ * modules load (their colors as written, the output linear), and WebGPURenderer's
+ * nodes then skip the sRGB output (and the textures' decoding) where the old
+ * WebGLRenderer always converted: the karts darker once a race or the island ran.
+ * On for the render only (the nodes are built during it).
+ */
+export function colorManaged<T>(render: () => T): T {
+  const was = ColorManagement.enabled;
+  ColorManagement.enabled = true;
+  try {
+    return render();
+  } finally {
+    ColorManagement.enabled = was;
+  }
+}
+export type AnyRenderer = ThreeWebGPU.WebGPURenderer;
 
 export interface RendererOptions {
   choice: RendererChoice;
@@ -32,32 +44,31 @@ export interface RendererOptions {
   alpha?: boolean;
   antialias?: boolean;
   powerPreference?: "high-performance" | "low-power";
-  preserveDrawingBuffer?: boolean;
   stencil?: boolean;
-  /** WebGPU only: WebGPURenderer on its WebGL 2 backend even where WebGPU is there */
+  /** On the WebGL 2 backend whatever the choice (a debug flag, a device lost) */
   forceWebGL?: boolean;
-  /** WebGPU only: the device lost (the renderer can't draw any more) */
+  /** The device lost (the renderer can't draw any more) */
   onDeviceLost?: (message: string) => void;
-  /** WebGPU only: the GPU's time measured (timestamp queries: the debug's measures) */
+  /** The GPU's time measured (timestamp queries: the debug's measures) */
   trackTimestamp?: boolean;
 }
 
 export interface CreatedRenderer {
   renderer: AnyRenderer;
   used: RendererUsed;
-  /** three/webgpu, loaded (WebGPU only): its node materials */
-  webgpu: ThreeWebGPUModule | null;
+  /** three/webgpu, loaded: its node materials */
+  webgpu: ThreeWebGPUModule;
 }
 
 /** Where the modules come from (replaced by the tests) */
 export const rendererLoaders = {
   webgpu: (): Promise<ThreeWebGPUModule> => import("three/webgpu"),
-  webgl: (parameters: WebGLRendererParameters) => new WebGLRenderer(parameters),
-  hasWebGPU: () => typeof navigator !== "undefined" && "gpu" in navigator,
-  /** Whether the browser gives a WebGPU adapter (auto: else the classic WebGL) */
+  /** Whether the browser gives a WebGPU adapter (auto: else the WebGL 2 backend) */
   adapter: async (): Promise<boolean> => {
-    const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } })
-      .gpu;
+    const gpu = (
+      globalThis.navigator as
+        { gpu?: { requestAdapter(): Promise<unknown> } } | undefined
+    )?.gpu;
     try {
       return !!(await gpu?.requestAdapter());
     } catch {
@@ -66,62 +77,60 @@ export const rendererLoaders = {
   },
 };
 
-/** Whether this choice asks for WebGPURenderer */
-export function wantsWebGPU(choice: RendererChoice): boolean {
-  return (
-    choice === "webgpu" || (choice === "auto" && rendererLoaders.hasWebGPU())
-  );
+/** Whether this choice draws on the WebGL 2 backend (auto: no WebGPU adapter) */
+async function onWebGL2(options: RendererOptions): Promise<boolean> {
+  if (options.forceWebGL || options.choice === "webgl2") {
+    return true;
+  }
+  // (webgpu forced: three falls back to WebGL 2 by itself where WebGPU is missing)
+  return options.choice === "auto" && !(await rendererLoaders.adapter());
 }
 
 /**
- * A renderer for a choice, ready to draw (WebGPU: initialised; WebGL at once, the
- * path as it always was). WebGPU failing (the module, its init): WebGL.
+ * A WebGPURenderer for a choice, initialised (ready to draw). WebGPU failing to
+ * start: made again on the WebGL 2 backend.
  */
 export async function createRenderer(
   options: RendererOptions
 ): Promise<CreatedRenderer> {
   const { choice, onDeviceLost, forceWebGL, trackTimestamp, ...parameters } =
     options;
-  // (auto: an adapter there, or the classic WebGL; WebGPU asked: three falls back to
-  // its WebGL 2 backend by itself)
-  if (
-    wantsWebGPU(choice) &&
-    (choice !== "auto" || forceWebGL || (await rendererLoaders.adapter()))
-  ) {
-    let renderer: ThreeWebGPU.WebGPURenderer | null = null;
+  const [webgpu, webgl2] = await Promise.all([
+    rendererLoaders.webgpu(),
+    onWebGL2({ choice, forceWebGL }),
+  ]);
+  const make = async (force: boolean) => {
+    const renderer = new webgpu.WebGPURenderer({
+      ...parameters,
+      ...(force ? { forceWebGL: true } : {}),
+      ...(trackTimestamp ? { trackTimestamp } : {}),
+    });
+    renderer.onDeviceLost = (info) => {
+      console.warn(`Rendu ${info.api} perdu : ${info.message}`);
+      onDeviceLost?.(info.message);
+    };
     try {
-      const webgpu = await rendererLoaders.webgpu();
-      renderer = new webgpu.WebGPURenderer({
-        ...parameters,
-        ...(forceWebGL ? { forceWebGL } : {}),
-        ...(trackTimestamp ? { trackTimestamp } : {}),
-      });
-      renderer.onDeviceLost = (info) => {
-        console.warn(`Rendu ${info.api} perdu : ${info.message}`);
-        onDeviceLost?.(info.message);
-      };
       await renderer.init();
-      const backend = renderer.backend as { isWebGPUBackend?: boolean };
-      const used: RendererUsed = backend.isWebGPUBackend
-        ? "webgpu"
-        : "webgpu-gl";
-      rendererUsed.set(used);
-      return { renderer, used, webgpu };
     } catch (error) {
-      console.warn("WebGPU indisponible, rendu WebGL", error);
-      renderer?.dispose();
+      renderer.dispose();
+      throw error;
     }
+    return renderer;
+  };
+  let renderer: ThreeWebGPU.WebGPURenderer;
+  try {
+    renderer = await make(webgl2);
+  } catch (error) {
+    if (webgl2) {
+      throw error;
+    }
+    console.warn("WebGPU indisponible, rendu WebGL 2", error);
+    renderer = await make(true);
   }
-  return createWebGLRenderer(parameters);
-}
-
-/** A WebGL renderer, at once (the default; a WebGPU device lost) */
-export function createWebGLRenderer(
-  parameters: WebGLRendererParameters
-): CreatedRenderer {
-  const renderer = rendererLoaders.webgl(parameters);
-  rendererUsed.set("webgl");
-  return { renderer, used: "webgl", webgpu: null };
+  const backend = renderer.backend as { isWebGPUBackend?: boolean };
+  const used: RendererUsed = backend.isWebGPUBackend ? "webgpu" : "webgl2";
+  rendererUsed.set(used);
+  return { renderer, used, webgpu };
 }
 
 /** The points drawn as sprites (adaptPointsForWebGPU): not adapted twice */
@@ -134,7 +143,7 @@ const ADAPTED = "webgpuSprites";
  * same texture. The points kept, their material hidden, the sprites their children
  * (removed and disposed with them); the material's look (color, opacity) and the
  * draw range followed each draw. Points already adapted left as they are (call it
- * again for new ones). Returns the undo (a WebGL renderer back).
+ * again for new ones). Returns the undo.
  */
 export function adaptPointsForWebGPU(
   root: Object3D,

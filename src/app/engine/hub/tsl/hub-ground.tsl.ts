@@ -73,11 +73,10 @@ import {
 } from "./tsl-bind";
 
 /*
- * The island's ground in TSL (step 4 of the WebGPU migration): litByHub's albedo
- * extensions twinning the GLSL patches line for line, the same uniforms read
- * (tsl-bind.ts), the same numbers:
+ * The island's ground in TSL: litByHub's albedo extensions (translated line for line
+ * from the old GLSL patches), the uniforms read through tsl-bind.ts:
  *
- * - groundLit (hub-ground.ts groundPatch): the biome's look from the tiling noise
+ * - groundLit (hub-ground.ts): the biome's look from the tiling noise
  *   at three scales (patches, grain, specks, ripples and dunes, the sand up close,
  *   the rock on the steep facets in strata, the canyon's bands, the cracked crusts),
  *   the joins between two biomes (`hubMix`), the painted facets and the ice
@@ -92,7 +91,7 @@ import {
  * WGSL's uniformity: a texture read with implicit derivatives (`texture`) and the
  * derivatives themselves only in uniform control flow, so they are all taken before
  * any `If` (`toVar`: emitted where called); the reads inside a branch go by their
- * gradients (`grad`), as the GLSL's textureGrad.
+ * gradients (`grad`, textureGrad).
  */
 
 type F = Node<"float">;
