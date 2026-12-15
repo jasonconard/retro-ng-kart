@@ -19,6 +19,7 @@ import {
   MARS_BASE,
   NIGHT_LIT,
   NINJA_FACE,
+  OPEN_SITE,
   PropMaterials,
   propModel,
   PropPlacer,
@@ -4095,5 +4096,37 @@ describe("hub props: the south-west's Mars base", () => {
     expect(
       piece(MARS_BASE.bits.rover).lit + piece(MARS_BASE.bits.rover).bright
     ).toBe(0);
+  });
+});
+
+describe("hub props: the open lands' places", () => {
+  it("blinks the volcano observatory's mast's beacon at night, on its top", () => {
+    const geometry = propModel("opensite");
+    const part = geometry?.getAttribute("hubPart");
+    const position = geometry?.getAttribute("position");
+    let mast = 0;
+    let beacon = 0;
+    let top = 0;
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== OPEN_SITE.bits.mast) {
+        continue;
+      }
+      if (part.getZ(i) === 3) {
+        beacon++;
+        expect(position?.getZ(i) ?? 0).toBeGreaterThan(29);
+      } else {
+        mast++;
+        top = Math.max(top, position?.getZ(i) ?? 0);
+      }
+    }
+    expect(mast).toBeGreaterThan(0);
+    expect(beacon).toBeGreaterThan(0);
+    // (the beacon over the lattice's top, nothing else blinking)
+    expect(top).toBeLessThan(31);
+    for (let i = 0; i < (part?.count ?? 0); i++) {
+      if (part?.getX(i) !== OPEN_SITE.bits.mast) {
+        expect(part?.getZ(i)).toBe(0);
+      }
+    }
   });
 });
