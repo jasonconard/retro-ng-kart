@@ -1,3 +1,4 @@
+import { capPixelRatio } from "../render/pixel-ratio";
 import { DestroyRef, Injectable, inject, signal } from "@angular/core";
 import {
   MoveAction,
@@ -461,6 +462,10 @@ export class GameService {
     if (!this.container || !this.camera || !this.renderer) {
       return;
     }
+    // (no size: the renderer's textures would be invalid, kept as they are)
+    if (!this.container.clientWidth || !this.container.clientHeight) {
+      return;
+    }
     this.camera.aspect =
       this.container.clientWidth / this.container.clientHeight;
     this.camera.updateProjectionMatrix();
@@ -480,7 +485,10 @@ export class GameService {
     if (retroPixels && this.container) {
       return RETRO_LINES / Math.max(1, this.container.clientHeight);
     }
-    return Math.min(window.devicePixelRatio, QUALITY_PIXEL_RATIO[quality]);
+    return capPixelRatio(
+      Math.min(window.devicePixelRatio, QUALITY_PIXEL_RATIO[quality]),
+      this.container
+    );
   }
 
   initScene(container: HTMLElement, race: Race): Observable<Race> {

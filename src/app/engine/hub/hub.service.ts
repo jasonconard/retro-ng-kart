@@ -1,3 +1,4 @@
+import { capPixelRatio } from "../render/pixel-ratio";
 import { firstValueFrom } from "rxjs";
 import {
   disposeHubDecals,
@@ -1273,6 +1274,11 @@ export class HubService implements HubDebugHost {
     if (!container || !this.renderer || !this.camera) {
       return;
     }
+    // (a container of no size — hidden, a window shrunk to nothing — : the
+    // renderer's textures would be invalid, every frame an error; kept as they are)
+    if (!container.clientWidth || !container.clientHeight) {
+      return;
+    }
     this.camera.aspect = container.clientWidth / container.clientHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(this.pixelRatio());
@@ -1326,7 +1332,10 @@ export class HubService implements HubDebugHost {
     if (this.settings.value.retroPixels && this.container) {
       return RETRO_LINES / Math.max(1, this.container.clientHeight);
     }
-    return Math.min(window.devicePixelRatio, this.resolution.ratio);
+    return capPixelRatio(
+      Math.min(window.devicePixelRatio, this.resolution.ratio),
+      this.container
+    );
   }
 
   /** The profile and the resolution following it (at the start) */
