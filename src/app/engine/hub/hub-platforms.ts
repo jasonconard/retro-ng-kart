@@ -77,9 +77,10 @@ export interface IslandDeck {
   id: string;
   /**
    * How it is drawn (hub-decks.ts): planks on trestle bents (of wood, of iron), slabs
-   * on stone arches
+   * on stone arches, planks hung from two cables between two portals (a rope bridge:
+   * its piers are its portals, their posts stop a kart on the ground)
    */
-  style: "trestle" | "iron" | "stone";
+  style: "trestle" | "iron" | "stone" | "suspended";
   /** Half its driven width (px), its guard rails' width beyond it */
   half: number;
   rim: number;
@@ -486,11 +487,20 @@ export class PlatformSet {
         } else {
           this.posts.push(pier[3], pier[4], pier[2], pier[6], pier[7], pier[2]);
         }
+        // (a rope bridge's portals' posts stand beyond its rims: asked too)
+        for (const k of [3, 6]) {
+          this.grow({
+            x0: pier[k] - DECK_PIER.post,
+            y0: pier[k + 1] - DECK_PIER.post,
+            x1: pier[k] + DECK_PIER.post,
+            y1: pier[k + 1] + DECK_PIER.post,
+          });
+        }
       }
     }
   }
 
-  private grow(ready: Ready) {
+  private grow(ready: Pick<Ready, "x0" | "y0" | "x1" | "y1">) {
     this.box[0] = Math.min(this.box[0], ready.x0);
     this.box[1] = Math.min(this.box[1], ready.y0);
     this.box[2] = Math.max(this.box[2], ready.x1);

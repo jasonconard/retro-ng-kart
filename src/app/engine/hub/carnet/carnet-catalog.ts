@@ -1,10 +1,10 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (67, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (68, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places; the
- * south-west's Mars four, the north mountain's five, the north-west heights' four, the
- * open lands' five) and the wildlife (36 species and two curiosities out of the
- * total: the wisps, Gorge rouage's airship). Coordinates
+ * south-west's Mars four, the north mountain's six (its rope bridge among them), the
+ * north-west heights' four, the open lands' five) and the wildlife (36 species and two
+ * curiosities out of the total: the wisps, Gorge rouage's airship). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
@@ -465,6 +465,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Une tour de pierre et sa guérite en bois sur une crête enneigée. D'en haut, on voit le squelette du dragon et toute la côte nord.",
     points: [p(20_656, 3776)],
+    radius: S,
+  },
+  // (tools/hub/decks.py `cimes-passerelle`: the rope bridge from the watchtower's
+  // shoulder over the hollow its trail climbs, its middle)
+  {
+    id: "pont-suspendu-cimes",
+    name: "Pont suspendu des Cimes",
+    region: "montagne",
+    biome: "snow",
+    description:
+      "Des planches qui grincent, deux câbles, des cordes en guise de garde-corps et beaucoup de vide en dessous : le pont de corde file de la tour de guet vers l'éperon d'en face. Il tangue un peu. Tout en bas, le sentier serpente dans le ravin.",
+    points: [p(20_477, 3753)],
     radius: S,
   },
   {

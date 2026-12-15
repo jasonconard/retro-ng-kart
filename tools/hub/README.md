@@ -4554,8 +4554,17 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   platform). Two decks, or two turns of one, may lie one over the other: each kart is
   on the one it came by (the highest it can step onto at its height).
 - **Its styles**: `trestle`, `iron` (the same bents and rails in dark iron, planks on
-  top: Gorge rouage's north-west viaduct) and `stone`; `span` sets a deck's piers
-  closer than 96 px (the stone bridge's: 60).
+  top: Gorge rouage's north-west viaduct), `stone` and `suspended` (a rope bridge, see
+  below); `span` sets a deck's piers closer than 96 px (the stone bridge's: 60).
+- **A rope bridge** (`suspended`): no pier between its two ends, but a portal at each
+  (`_portals`, island.json's `piers`: its end, the posts' top PORTAL 34 px over the
+  deck, its two posts PORTAL_OUT 5 px beyond its rims on the ground). `sag` droops it
+  at mid-span, `sag × (4u(1-u))²` under its profile (u: its share of the way): none
+  and level at its ends (no break of slope where the kart drives on), the kart rolls
+  on the droop. Its posts are piers' legs to the engine (hub-platforms.ts `pier`, a
+  6 px disc, higher than any kart beside them: a wall on the ground, the way between
+  them free; the platforms' box grown round them); its rope rails are rims (walls) as
+  any deck's. No MAX_SPAN for it (`SUSPENDED`).
 - **Its limits**: the inner edge's radius must stay over 40 px (centre line: half its
   width + 40; checked), its grade under 16 % (checked; a road of the island takes 30 %
   but a deck is driven at speed), two decks one over the other 40 px apart at least
@@ -4568,8 +4577,17 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   PC). `trestle`: planks, a hand rail, a board and posts, a bent at each pier (two
   legs, a cap, girts and cross braces every 44 px down to the higher foot). `stone`:
   slabs, parapets, an arch between two piers (its rise 0.45 of the span), the piers'
-  shafts. No shadow (the hub has none). The grass does not grow under a deck lying
-  less than 14 px over the ground (`Island.floorAt`).
+  shafts. `suspended`: loose planks (4 a segment, a gap between them, each a hair
+  askew and of its own length: ±0.35 px, the ground as driven unchanged) on two
+  stringers, two rope hand rails a side (6 and 12 px), two carrying cables from the
+  portals' tops (34 px) down to 16 px over the planks at mid-span, drawn in from the
+  posts to over the hand rails, a hanger at each point; each portal's two posts, its
+  lintel and a bar under it (27 and 34 px over the deck: far over the kart), its
+  cables' backstays down to a stake 26 px behind it. It sways, seen only (`SWAY`:
+  1 px across its way at mid-span, a 3.2 s period, a quarter px of heave; its
+  vertices moved each frame by their share of the way, sin(πu), while it is in the
+  near pass; the kart's ground stays still). No shadow (the hub has none). The grass
+  does not grow under a deck lying less than 14 px over the ground (`Island.floorAt`).
 - **Laid** (Gorge rouage): `gorge-lacets`, the plan's descent from the east plateau's
   rim (20 675, 17 150) to the low terrace (20 692, 18 094): 1 781 px, 271 to 50 px,
   13.5 % at most (the plan's 10 % was for a wall of 160 px; it is 220), two bends of
@@ -4580,10 +4598,22 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   viaduct in stone (to look at the second style), 410 px at y 16 960 (23 px north of
   the plan: the rim there), 160 px over the east arm's torrent, 2 piers. 5 480
   triangles (4 940 + 540), 2 draw calls, +5.4 KB in island.json, no new prop type.
+- **Laid** (the north mountain): `cimes-passerelle`, the « Pont suspendu des Cimes »,
+  a rope bridge from the Tour de guet des Cimes' levelled shoulder (20 614, 3 812),
+  where its trail ends, west to the spur facing the snowed massif (20 340, 3 694):
+  298 px, 40 px wide (`half` 20, rims 6), 496 to 479 px, a droop of 6 px, up to 57 px
+  over the hollow its trail climbs out of (the trail winds under it, 15 px off its
+  axis at the nearest, ~50 px below), 11.6 % at most. Two portals, a snowed pine, a
+  boulder and a crate removed under it and round its posts. 2 240 triangles, 1 draw
+  call, no new prop type. A place of the notebook (`pont-suspendu-cimes`). The natural
+  ravines of the north mountain are shallow (60 px at most across 120 to 300 px,
+  searched along its trails and over its whole range): this one is the deepest with a
+  place at one end and level ground at both.
 - `check_island.py` (`deck_faults`): the ends level with the ground (2 px on the axis,
   6 across) or with the deck they join, the grade, the radius, the ground never more
   than 1.5 px through a deck, the piers' feet on the ground, none on a road, in deep
-  water or through another deck, no stretch over 150 px without a pier, 40 px of room
+  water or through another deck, no stretch over 150 px without a pier (a rope
+  bridge's span excepted), 40 px of room
   over a road and over another deck, nothing standing through a deck.
   `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported island's
   decks alone and draws `etape3-dessus.png` and `etape3-profil.png`.

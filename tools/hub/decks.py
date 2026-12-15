@@ -18,13 +18,22 @@ A deck is described here (DECKS), off line:
   left of its way raised when positive: a right-hand bend's), 0 at its ends;
 - `style`: "trestle" (a deck of planks, wooden guard rails, tall cross-braced trestle
   bents down to the real ground under each leg), "iron" (the same, its bents and rails
-  of riveted iron) or "stone" (slabs, parapets, piers and arches);
+  of riveted iron), "stone" (slabs, parapets, piers and arches) or "suspended" (a rope
+  bridge: planks hung from two cables between a portal at each end, rope hand rails;
+  no pier between its portals);
+- `sag`: a suspended deck's droop at mid-span (px under its profile: a parabola, 0 at
+  its two ends; the kart rolls on it);
 - `span`: its piers this far apart at most (px; SPAN if not given);
 - `open`: the stretches without a guard rail, (from, to, side: "left", "right" of its
   way, or "both"); railed everywhere else (the kart falls off an open side onto what
   lies under it);
 - its two ends are abutments: on the ground there, at its height (or on another deck's
   end: the same point, the same height, the same way).
+
+A suspended deck's piers are its two portals (`portals`): at each end, two posts
+PORTAL_OUT px beyond its rims, their tops PORTAL px over the deck (`piers`' format: its
+end, the posts' top, its left then right post's foot on the ground); they stop a kart
+on the ground (hub-platforms.ts: a pier's leg, higher than any kart there).
 
 lay_decks samples each on the island as exported (a point every STEP px: x, y, height),
 stands its piers on the ground under them (a bent every SPAN px at most where the deck
@@ -84,6 +93,12 @@ PIER_SLIDE = 32.0
 MAX_SPAN = 150.0
 #: The styles on leaning bents (the others: upright piers)
 BENTS = ("trestle", "iron")
+#: The styles hung from cables: no pier between their portals (no MAX_SPAN), a portal at
+#: each end: its two posts PORTAL_OUT px beyond the rims, their tops PORTAL px over the
+#: deck (hub-decks.ts: the same)
+SUSPENDED = ("suspended",)
+PORTAL_OUT = 5.0
+PORTAL = 34.0
 #: A trestle bent's legs: this far inside the deck's edge at its top, leaning out by
 #: BATTER px per px down; a stone pier's sides: this far inside, upright
 LEG_INSET = 8.0
@@ -163,6 +178,14 @@ DECKS = [
      "line": [(20392, 17526.6), (20392, 17673.9)],
      "profile": [(0, "deck"), (6, "deck"), (-6, "deck"), (-1, "deck")], "ease": 36.0,
      "open": [(0, 99999, "both")]},
+    # The rope bridge of the north mountain (no part of Gorge rouage): from the Tour de
+    # guet des Cimes' levelled shoulder (alpine_north.py), where its trail ends, west
+    # over the hollow the trail climbs out of (57 px under the deck at most) to the
+    # spur facing the snowed massif; 298 px, 496 -> 479 px, its droop 6 px. The trail
+    # never passes under it (40 px off at least)
+    {"id": "cimes-passerelle", "style": "suspended", "half": 20.0, "rim": 6.0,
+     "line": [(20614, 3812), (20340, 3694)],
+     "profile": [(0, "ground"), (-1, "ground")], "ease": 24.0, "sag": 6.0},
 ]
 #: The decks steeper than MAX_GRADE: their own steepest grade (the shortcut's chute)
 GRADES = {"gorge-raccourci": 0.75}
@@ -256,6 +279,10 @@ def sample(deck, h, cell, laid=()):
         for dist, v in deck["profile"]:
             if dist == d and isinstance(v, str):
                 z[k] = named[v][k]
+    # (a suspended deck's droop: a parabola, none at its ends)
+    if deck.get("sag"):
+        u = s / s[-1]
+        z = z - deck["sag"] * (4 * u * (1 - u)) ** 2
     bank = _eased(deck.get("bank", [(0, 0.0)]), s, 0)
     return xy, z, bank, s
 
@@ -411,6 +438,23 @@ def _piers(deck, xy, z, s, h, attrs, cell, lower, rng):
     return piers
 
 
+def _portals(deck, xy, z, h, cell):
+    """A suspended deck's two portals, as its piers: at each end, its two posts
+    PORTAL_OUT px beyond its rims on the ground there, their tops PORTAL px over the
+    deck: [[x, y, top, lx, ly, lz, rx, ry, rz]]"""
+    _, normal = _frame(xy)
+    out = []
+    reach = deck["half"] + deck.get("rim", RIM) + PORTAL_OUT
+    for k in (0, len(xy) - 1):
+        feet = []
+        for side in (1.0, -1.0):
+            q = xy[k] + normal[k] * side * reach
+            feet += [q[0], q[1], height_at(h, cell, q[0], q[1])]
+        out.append([round(float(v), 1) for v in (xy[k][0], xy[k][1], z[k] + PORTAL,
+                                                  *feet)])
+    return out
+
+
 def _edges_ground(xy, wide, h, cell):
     """The ground under a deck's two edges at each point: [[left of its way, right]]
     (px). A stone deck's (hub-decks.ts): where a kart cannot drive under it (less
@@ -512,7 +556,8 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         if np.abs(bank).max() > 0:
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
-        laid["piers"] = _piers(deck, xy, z, s, h, attrs, cell, out, rng)
+        laid["piers"] = _portals(deck, xy, z, h, cell) if deck["style"] in SUSPENDED \
+            else _piers(deck, xy, z, s, h, attrs, cell, out, rng)
         if deck["style"] == "stone":
             laid["ground"] = _edges_ground(xy, deck["half"] + laid["rim"], h, cell)
         out.append(laid)
@@ -683,7 +728,7 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
         over = z - high >= PIER_MIN + 6
         marks = sorted(stations + [float(v) for v in s[~over]])
         gaps = np.diff(marks) if len(marks) > 1 else np.array([s[-1]])
-        if len(gaps) and gaps.max() > MAX_SPAN:
+        if len(gaps) and gaps.max() > MAX_SPAN and deck["style"] not in SUSPENDED:
             faults.append("%s: %d px without a pier at %d px" % (
                 name, gaps.max(), marks[int(gaps.argmax())]))
         # The room under it: over a road, over another deck
