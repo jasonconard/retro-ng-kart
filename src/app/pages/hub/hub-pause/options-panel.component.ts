@@ -1,7 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
   output,
   signal,
@@ -179,6 +183,26 @@ export class OptionsPanelComponent {
     () => this.rows().length + (this.section() === "general" ? 1 : 0)
   );
   readonly islandPercent = inject(ChallengeService).islandPercent;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    // The line chosen with the keys (or the pad) brought into view in its panel
+    effect(() => {
+      const focus = this.focus();
+      this.section();
+      afterNextRender(
+        () => {
+          const line =
+            focus < 0
+              ? this.host.nativeElement.querySelector(".section.focus")
+              : this.host.nativeElement.querySelector(".rows .focus");
+          line?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        },
+        { injector: this.injector }
+      );
+    });
+  }
 
   rowName(row: SettingRow): string {
     return this.i18n.language() === "en"
@@ -308,32 +332,51 @@ export class OptionsPanelComponent {
     }
     const focus = this.focus();
     const index = this.sections.findIndex((s) => s.id === this.section());
-    switch (event.key) {
-      case "ArrowUp":
-        this.focus.set(Math.max(-1, focus - 1));
-        return true;
-      case "ArrowDown":
-        this.focus.set(Math.min(this.lineCount() - 1, focus + 1));
-        return true;
-      case "ArrowLeft":
-      case "ArrowRight": {
-        const delta = event.key === "ArrowRight" ? 1 : -1;
-        if (focus < 0) {
-          const next = this.sections[index + delta];
+    // The left column (focus −1): ↑ ↓ the sections, → or Enter into their lines
+    if (focus < 0) {
+      switch (event.key) {
+        case "ArrowUp":
+        case "ArrowDown": {
+          const next =
+            this.sections[index + (event.key === "ArrowDown" ? 1 : -1)];
           if (next) {
             this.selectSection(next.id);
             this.focus.set(-1);
           }
           return true;
         }
-        const row = this.rows()[focus];
-        if (row) {
-          this.adjust(row, delta);
+        case "ArrowRight":
+        case "Enter":
+          event.preventDefault();
+          this.focus.set(0);
+          return true;
+      }
+      return false;
+    }
+    // The lines: ↑ ↓ between them (above the first: the column), ← → their value,
+    // Escape — or ← on a switch, the quit line — back to the column
+    const row = this.rows()[focus];
+    switch (event.key) {
+      case "ArrowUp":
+        this.focus.set(focus - 1);
+        return true;
+      case "ArrowDown":
+        this.focus.set(Math.min(this.lineCount() - 1, focus + 1));
+        return true;
+      case "Escape":
+        this.focus.set(-1);
+        return true;
+      case "ArrowLeft":
+      case "ArrowRight": {
+        const delta = event.key === "ArrowRight" ? 1 : -1;
+        if (!row || (row.kind === "toggle" && delta < 0)) {
+          this.focus.set(-1);
+        } else {
+          this.adjust(row, row.kind === "toggle" ? 0 : delta);
         }
         return true;
       }
       case "Enter": {
-        const row = this.rows()[focus];
         if (row?.kind === "toggle") {
           this.adjust(row, 0);
         } else if (

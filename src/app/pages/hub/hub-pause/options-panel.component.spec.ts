@@ -43,10 +43,22 @@ describe("OptionsPanelComponent", () => {
     const before = settings.settings().masterVolume;
     key("ArrowLeft");
     expect(settings.settings().masterVolume).toBe(Math.max(0, before - 1));
-    key("ArrowUp");
+    key("Escape");
     expect(panel.focus()).toBe(-1);
-    key("ArrowRight");
+    key("ArrowDown");
     expect(panel.section()).toBe("display");
+    key("ArrowUp");
+    expect(panel.section()).toBe("sound");
+    key("ArrowRight");
+    expect(panel.focus()).toBe(0);
+    // (a switch: ← back to the column)
+    panel.selectSection("display");
+    const toggle = panel.rows().findIndex((row) => row.kind === "toggle");
+    panel.focus.set(toggle);
+    key("ArrowLeft");
+    expect(panel.focus()).toBe(-1);
+    // (the column: Escape left to the pause, to close it)
+    expect(key("Escape")).toBe(false);
   });
 
   it("asks before going back to the title, and before erasing", () => {

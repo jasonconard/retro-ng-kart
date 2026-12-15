@@ -50,6 +50,9 @@ describe("RacePauseComponent", () => {
     expect(
       fixture.nativeElement.querySelector("app-options-panel")
     ).not.toBeNull();
+    // (from the lines: Escape back to the sections, again: out of the options)
+    pause.onKey(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(pause.optionsOpen()).toBe(true);
     pause.onKey(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(pause.optionsOpen()).toBe(false);
   });

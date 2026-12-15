@@ -1059,9 +1059,11 @@ $top-radius: 12px;
   background: $rr-gold;
 }
 
-// (no place in a race: the pause alone on the right)
-.info:not(:has(.status)) + .back,
-.info:not(:has(.status)) + .view-btn {
+// (no place in a race: the FPS, else the pause, alone on the right — the race's power
+// has the top left)
+.info:not(:has(.status)) .fps,
+.info:not(:has(.status, .fps)) + .back,
+.info:not(:has(.status, .fps)) + .view-btn {
   margin-left: auto;
 }
 

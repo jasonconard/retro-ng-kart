@@ -12,14 +12,17 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(220px, 360px) minmax(0, 1fr);
-  gap: 24px;
+  // (the eyebrow over both: the sections and the lines' panel start on one line)
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px 24px;
   height: 100%;
   min-height: 0;
 }
 
 .eyebrow {
   @include rr-eyebrow;
-  margin: 0 0 4px;
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .sections {
@@ -417,6 +420,8 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .options {
     grid-template-columns: 170px minmax(0, 1fr);
+    // (no eyebrow here: one row)
+    grid-template-rows: minmax(0, 1fr);
     gap: 10px;
   }
   .eyebrow,
